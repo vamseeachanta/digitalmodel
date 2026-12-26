@@ -4,12 +4,15 @@ The three-by-three Cramer solves below are algebraically the expanded
 cofactor expressions in Table 2-7.1 equations (18)-(27).
 """
 
-from math import log10
+from math import isfinite, log10
+
 from digitalmodel.common.inputs import require_inputs
 
 
 def flange_factors(K):
-    """Return the diameter-ratio factors T, U, Y and Z."""
+    """Return T, U, Y and Z for a finite diameter ratio K > 1."""
+    if not isfinite(K) or K <= 1:
+        raise ValueError(f"K must be finite and > 1, got {K}")
     k2 = K * K
     numerator = k2 * (1 + 8.55246 * log10(K)) - 1
     return {

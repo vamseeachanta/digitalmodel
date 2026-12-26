@@ -117,6 +117,16 @@ def test_neck_material_basis_is_required(case, key):
         analyze(case)
 
 
+@pytest.mark.parametrize("K", [
+    -1.0, 0.0, 0.5, 1.0, float("nan"), float("inf"), float("-inf"), True, False,
+])
+def test_flange_factors_reject_invalid_diameter_ratio(K):
+    from digitalmodel.structural.flange_analysis.factors import flange_factors
+
+    with pytest.raises(ValueError, match=r"^K must be finite and > 1, got "):
+        flange_factors(K)
+
+
 def test_published_diameter_and_tapered_hub_factors():
     # PVEng Heat Exchanger Sample PVE-4293 (2012), pp. 12-14; net geometry.
     from digitalmodel.structural.flange_analysis.factors import flange_factors, hub_factors
