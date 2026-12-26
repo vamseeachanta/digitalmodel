@@ -2,7 +2,8 @@
 
 Source: Unified Facilities Criteria UFC 4-159-03 *Design: Moorings*, 12 March
 2020 (superseded edition, free from the Whole Building Design Guide). Values and
-equation numbers only:
+equation numbers only. Source readings and moment origins are assumed pending
+publisher verification.
 
 - Eq. 4-2: transverse wind drag coefficient (adapted there from NCEL TN-1628)
 
@@ -26,14 +27,13 @@ waterline length as the ship length.
 Sign mapping (``screen_yaw_moment_coefficient``). UFC 4-159-03 3-5.3 and
 Figure 3-3 use a right-hand system: X forward, Y to port, Z up, with angle and
 moment positive counter-clockwise seen from above (bow to port); Figure 3-4 puts
-X = 0 at midships. The angle is the direction the load blows toward: in the
-4-4.2 example (p. 64) a 40 deg wind "has a longitudinal component on the stern",
-and Eq. 4-3 makes the transverse force positive (to port) for 0 to 180 deg. The
-wind yaw moment of 4-4.3 is about the centre of gravity; the current yaw moment
-of 4-5.4 is about the Z axis. The screen takes the load away from the tugs as
-positive and the moment about midships, bow away from the tugs positive. With
-the tugs to starboard the load blows toward port (90 deg) and the signs agree;
-with the tugs to port (270 deg) both signs flip. A moment about the centre of
+X = 0 at midships. Wind yaw (4-4.3) is taken about the centre of gravity
+and current yaw (4-5.4) about midships. The angle describes the direction
+of the load. Environmental loads act toward the tugs, at 90 deg for
+port tugs and 270 deg for starboard tugs. The resisting moment has the
+opposite physical sign. In screen coordinates positive yaw turns the bow
+away from the tugs, so use the port-load coefficients directly and mirror
+the starboard-load coefficients. A moment about the centre of
 gravity, x_g forward of midships, moves to midships as Cn + (x_g/L) Cy.
 """
 
@@ -180,7 +180,7 @@ def current_eccentricity_ratio(theta_deg: float, *, hull: str) -> float:
     return a + b * (t if t <= 180.0 else 360.0 - t)
 
 
-TUG_SIDES = {"starboard": 1.0, "port": -1.0}
+TUG_SIDES = {"starboard": -1.0, "port": 1.0}
 MOMENT_ORIGINS = ("centre_of_gravity", "midships")
 
 
@@ -190,7 +190,7 @@ def screen_yaw_moment_coefficient(*, ufc_yaw_coefficient: float, ufc_lateral_coe
     """UFC signed yaw coefficient to ``tug_push_alongside``'s convention.
 
     Inputs are the UFC values at the load angle (90 deg with the tugs to
-    starboard, 270 deg with the tugs to port), signed as in Figure 3-3. The
+    port, 270 deg with the tugs to starboard), signed as in Figure 3-3. The
     result is about midships, bow away from the tugs positive. ``about`` names
     the UFC moment origin: ``centre_of_gravity`` (wind, 4-4.3) or ``midships``.
     """
@@ -205,7 +205,7 @@ def screen_yaw_moment_coefficient(*, ufc_yaw_coefficient: float, ufc_lateral_coe
     sign = TUG_SIDES[tug_side]
     if sign * ufc_lateral_coefficient <= 0:
         raise ValueError(
-            f"the UFC lateral coefficient {ufc_lateral_coefficient!r} does not point away from "
+            f"the UFC lateral coefficient {ufc_lateral_coefficient!r} does not point toward "
             f"the tugs on the {tug_side} side (Figure 3-3: Y positive to port)")
     cn = ufc_yaw_coefficient
     if about == "centre_of_gravity":
@@ -242,7 +242,7 @@ def beam_coefficients(*, wind_ship_type: str, wind_yaw_row: str, current_hull: s
     if cg_forward_of_midships_m is not None:
         cn_w = screen_yaw_moment_coefficient(
             ufc_yaw_coefficient=cn_w, ufc_lateral_coefficient=cyw[wind_ship_type],
-            tug_side="starboard", about="centre_of_gravity",
+            tug_side="port", about="centre_of_gravity",
             cg_forward_of_midships_m=cg_forward_of_midships_m,
             ship_length_m=waterline_length_m)
 
@@ -261,12 +261,14 @@ def beam_coefficients(*, wind_ship_type: str, wind_yaw_row: str, current_hull: s
             "lateral_area_m2": _pos("longitudinal_area_m2", longitudinal_area_m2),
             "lateral_coefficient": cyw[wind_ship_type],
             "yaw_moment_coefficient": cn_w,
+            "moment_origin": "centre_of_gravity" if cg_forward_of_midships_m is None else "midships",
             "spread": {"lateral_coefficient": [min(cyw.values()), max(cyw.values())]},
         },
         "current": {
             "lateral_area_m2": _pos("waterline_length_m", waterline_length_m) * _pos("draft_m", draft_m),
             "lateral_coefficient": cyc,
             "yaw_moment_coefficient": cyc * ecc,
+            "moment_origin": "midships",
             "t_over_d": t_over_d,
             "chi": chi,
             "eccentricity_ratio": ecc,
@@ -274,13 +276,13 @@ def beam_coefficients(*, wind_ship_type: str, wind_yaw_row: str, current_hull: s
         },
         "ship_length_m": _pos("waterline_length_m", waterline_length_m),
         "references": [
-            f"{REFERENCE}: Eq. 4-2, 4-3 and Table 4-2 (transverse wind); Eq. 4-8 and Table 4-5 "
+            f"{REFERENCE} (assumed): Eq. 4-2, 4-3 and Table 4-2 (transverse wind); Eq. 4-8 and Table 4-5 "
             "(wind yaw); Eq. 4-10 (transverse current, Seelig et al. 1992); Eq. 4-25 and "
             "Table 4-10 (current yaw eccentricity)",
         ],
         "assumptions": [
-            "beam wind and current at 90 deg to the centerline; the screen signs (load away "
-            "from the tugs, bow away from the tugs positive) hold for tugs on either side "
+            "beam wind and current at 90 deg to the centerline; the screen signs (loads toward "
+            "the tugs, bow away from the tugs positive) hold for tugs on either side "
             "(UFC 4-159-03 Figure 3-3 mirrored)",
             "wind yaw uses L = LwL as the ship length",
             f"wind empirical C = {EMPIRICAL_C[wind_ship_type]} ({wind_ship_type}, Table 4-2); "

@@ -246,6 +246,13 @@ def test_curve_cannot_be_rendered_as_a_pass():
         builder().sections(data)
 
 
+@pytest.mark.parametrize("step", [
+    "m, n &lt; 801", "i, j &lt; 12", "q a⁴ = 0.02 × 800⁴ = 8.192 × 10⁹ N·mm²",
+])
+def test_rendered_bending_method_and_units(step):
+    assert step in (REPORT / "index.html").read_text(encoding="utf-8")
+
+
 def test_rendered_hand_steps_match_independent_values():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     section = page.split('<h2 id="s5">', 1)[1].split('<h2 id="s6">', 1)[0]

@@ -1,0 +1,1 @@
+- `digitalmodel.lookup.b401` tabulates galvanic anode mass and counts for bare steel and coatings I to IV across 297,600 stand-off, flush-mounted and bracelet cases. All six hand checks and 47 of 48 recorded tool counts agree. `lookup_anodes` flags climate and depth transitions. Use `b401_cell` for design counts. See [the worked examples](docs/lookup/b401/README.md).

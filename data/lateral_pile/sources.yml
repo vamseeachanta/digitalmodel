@@ -104,9 +104,9 @@ sources:
     publisher: Center for Highway Research, The University of Texas at Austin
     title: Welch, R.C. and Reese, L.C., Lateral Load Behavior of Drilled Shafts, Research Report No. 3-5-65-99
     edition: May 1972
-    locator: report not read in this run; equations cited through fhwa-sa-91-048 (reference list entry)
-    url: not retrieved in this run
-    retrieved: not retrieved in this run
+    locator: static curve cited through fhwa-sa-91-048 (reference list entry); cyclic curve read from the report page images in digitalmodel PR 8859, Research Report 89-10, Eq. 9.6 (p. 89), Eq. 10.8 (p. 103), Fig. 7.15d (p. 67), Fig. 9.2a (p. 87)
+    url: not recorded
+    retrieved: not recorded
     licence: not established; cited as fact
     evidence: tests/geotechnical/test_welch_reese_stiff_clay_py_7317.py
   reese-1997:

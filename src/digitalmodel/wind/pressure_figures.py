@@ -69,8 +69,8 @@ def chain_chart():
         if "; " in choice:
             out.append(_text(x + w/2, top + 134, choice.split("; ")[1], "s", "middle"))
     y = 240
-    out.append(_text(15, y, "Wind and current follow the same chain. Only wind has steps 1 and 2 of any size: a current is "
-                     "a mean over ten minutes or more (DNV-RP-C205 4.1.7.2, p45).", "s"))
+    out.append(_text(15, y, "Current speed uses a mean of at least ten minutes (DNV-RP-C205 4.1.7.2, p45). "
+                     "The vertical current profile still affects the force over the immersed depth.", "s"))
     out.append(_text(15, y + 20, "Colour gives the kind of step: blue speed and pressure, sky blue height, green density, "
                      "orange coefficient, purple area, grey direction, vermillion force.", "s"))
     return _close(out)
@@ -297,8 +297,9 @@ def matrix_chart(cells, models):
     top, row_h, bar = 80, 52, 13
     out = _open("matrix", 1160, top + row_h*len(bases) + 70,
                 "Steps 6 to 8: beam wind force on the generic ship (kN), pressure basis by coefficient model")
-    x0, scale = 400, 640/2600
-    for f in range(0, 2601, 500):
+    maximum = max(2600, max(c["F_kN"] for c in cells))
+    x0, scale = 400, 640/maximum
+    for f in range(0, int(maximum) + 1, 500):
         out.append(_vline(x0 + f*scale, top - 8, top + row_h*len(bases)))
         out.append(_text(x0 + f*scale, top + row_h*len(bases) + 16, f"{f}", "s", "middle"))
     for i, b in enumerate(bases):
@@ -318,7 +319,8 @@ def matrix_chart(cells, models):
         out.append(_rect(x, y - 11, 14, 14, MODEL_COLOURS[m], m))
         out.append(_text(x + 20, y, m))
         x += 50 + 7.5*len(m)
-    out.append(_text(x + 10, y, "Laden ship, 2900 m2, beam wind.", "s"))
+    condition = "Ballast" if cells[0]["ballast"] else "Laden"
+    out.append(_text(x + 10, y, f"{condition} ship, {cells[0]['A_m2']:g} m2, beam wind.", "s"))
     return _close(out)
 
 

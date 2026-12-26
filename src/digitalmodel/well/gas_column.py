@@ -23,7 +23,8 @@ Method:
 * Column, bottom up: ``n = round(TVD / step_ft)`` steps, linear temperature
   from ``T_bh`` to ``T_s``; each step iterates
   ``p2 = p1 exp(-0.01875 gamma_g dz / (T_avg Z_avg))`` from ``p2 = 0.8 p1``
-  (at most 10 passes). A pass whose update is under 0.1 psi stops the step
+  (at most 10 passes). Apply two updates to correct the seed pressure and
+  its Z estimate. From pass three, an update under 0.1 psi stops the step
   and keeps the ``p2`` it started from (test before assign).
 
 Golden-case agreement (issue #7827, synthetic inputs): pseudo-criticals,
@@ -167,12 +168,12 @@ def pressure_profile(p_bh: float, t_bh: float, t_s: float, tvd: float,
         t2 = t_bh + (t_s - t_bh) * i / n
         t_avg = 0.5 * (t1 + t2) + RANKINE_OFFSET
         p2 = 0.8 * p1
-        for _ in range(10):
+        for iteration in range(10):
             z2 = z_factor(p2, t2, pc)
             p_new = p1 * math.exp(-0.01875 * pc.gamma_g * dz / (t_avg * 0.5 * (z1 + z2)))
             # Test before assign: a converged pass keeps p2 (and its Z), so
             # the step returns the last pressure that Z was evaluated at.
-            if abs(p_new - p2) < 0.1:
+            if iteration >= 2 and abs(p_new - p2) < 0.1:
                 break
             p2 = p_new
         else:

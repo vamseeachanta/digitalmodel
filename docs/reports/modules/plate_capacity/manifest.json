@@ -2,12 +2,12 @@
   "artifacts": {
     "README.md": "13f9aa8d5c6b06dc1b8c41736049e20de84b8de000e0f6c3e725ef64b4af50a0",
     "changes.json": "97965f8a3c35c6ee0b82afb41327eaf816cca492e461b33914d8305ae3e96ebd",
-    "index.html": "97a01c83e430ea5b8a8604ef099b9404c35467b50e04e9f4631c4e36e20e1bf6",
+    "index.html": "e68b2c4ce69ba71ec5b74ea9f188308b288e7a85ccaec6ac781fe8a0d60c671c",
     "results.json": "d8b6ad314572eb06cc0345d43ed9e3890cfe5377fe2fd25cad609c7682b7f583"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_plate_capacity_module_report.py",
-  "generator_sha256": "2a3c20e60ffbb797b511d57b92deb16836f42fb4bd401e21f2508e9516db80d6",
+  "generator_sha256": "ce10d6f315bf423be5c170944925c8e21a051b7e6b7f0a511f9b7329ef671515",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "6c4973acf1439d2b0166fab158fc86241bb239f3",
@@ -23,12 +23,12 @@
     "src/digitalmodel/structural/plate_capacity/elastic_buckling.py": "92b1c939ed108c25c18a0e1dc9d479fbe7c68756f1f6eb6807542485b424dca3",
     "src/digitalmodel/structural/plate_capacity/perry_robertson.py": "8ebfa3744e82dbee73e9f64031d27271f398579fc5133d35823db4c121f992a2",
     "src/digitalmodel/structural/plate_capacity/stress_curve_212.py": "c433a65f66c3a578c33309cd3c811e95cb55d6196dda00c6521c32900a745374",
-    "tests/reporting/test_plate_capacity_module_report.py": "94106c73c60aef37201b78e1dc88f7ff296e8896213b7ecb300e8e8ea987ca90",
+    "tests/reporting/test_plate_capacity_module_report.py": "704d84b9a8479d167a20693bf8f9bc23fce31a2f7a5a03821cf22ac4411cd9c2",
     "tests/structural/mesh_machine/test_supported_square.py": "53300d4cbbfba9b3f01d33cf96d392d477597fc1b415c2f0491c99b44936bdcd",
     "tests/structural/plate_capacity/test_classical_elastic_buckling.py": "a9312dff7010c43b0f4a38126d68ef4d751f6502a3d05c70818bb654d3502754",
     "tests/structural/plate_capacity/test_elastic_buckling.py": "f5842aebd445bae773f96c09f84c3ead53a6618a568bd10395e5be42311a2339",
     "tests/structural/plate_capacity/test_perry_robertson.py": "12015503f7e151d39a4ebca638bdbbabd1db8208585b6b9da9c71bc02b14956c",
-    "tests/structural/plate_capacity/test_plate_buckling_212_rigidity.py": "9f4eb5c952ba6c9f03fe11eb5563541ae673dceb1857cdf822ec6da9a05cddf2",
+    "tests/structural/plate_capacity/test_plate_buckling_212_rigidity.py": "dc16eaf773d45b32ed6b8106e4468c088557273c59cd3d613e111a1b8caa8fe2",
     "tests/structural/plate_capacity/test_plate_capacity_bool_inputs.py": "432e0a6b53d65706bb41ad1114ee2fd6c01c346d10f57416cd7220c6e0a4905d"
   }
 }
