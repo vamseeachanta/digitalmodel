@@ -1113,6 +1113,7 @@ tests = [
   "tests/naval_architecture/test_holtrop_reproduction.py",
   "tests/naval_architecture/test_hull_cap.py",
   "tests/naval_architecture/test_hull_form.py",
+  "tests/naval_architecture/test_hull_girder_s11_citation.py",
   "tests/naval_architecture/test_hull_girder_screening.py",
   "tests/naval_architecture/test_hull_girder_screening_workflow.py",
   "tests/naval_architecture/test_hull_girder_smith.py",
@@ -4143,6 +4144,7 @@ tests = [
   "tests/marine_ops/test_operation_envelope.py",
   "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
   "tests/naval_architecture/test_docking_critical_instant.py",
+  "tests/naval_architecture/test_hull_girder_s11_citation.py",
   "tests/naval_architecture/test_vessel_fleet_adapter.py",
   "tests/orcaflex/test_fowt_mooring_workflow.py",
   "tests/orcawave/test_spec_validation.py",
@@ -4787,6 +4789,11 @@ tests = [
 [sources."src/digitalmodel/hull_girder_screening/"]
 tests = [
   "tests/naval_architecture/test_hull_girder_screening_workflow.py",
+]
+
+[sources."src/digitalmodel/hull_girder_screening/docs/"]
+tests = [
+  "tests/naval_architecture/test_hull_girder_s11_citation.py",
 ]
 
 [sources."src/digitalmodel/hull_wastage_screen/"]
@@ -6963,6 +6970,7 @@ tests = [
   "tests/naval_architecture/test_holtrop_power_example.py",
   "tests/naval_architecture/test_hull_cap.py",
   "tests/naval_architecture/test_hull_form.py",
+  "tests/naval_architecture/test_hull_girder_s11_citation.py",
   "tests/naval_architecture/test_hull_girder_screening.py",
   "tests/naval_architecture/test_hull_girder_screening_workflow.py",
   "tests/naval_architecture/test_hull_girder_smith.py",
@@ -7013,6 +7021,7 @@ tests = [
   "tests/naval_architecture/test_vessel_stability_screening_workflow.py",
   "tests/naval_architecture/test_wigley_geometry.py",
   "tests/naval_architecture/test_yaw_moment_sweep.py",
+  "tests/report_pack/test_hull_allowable_report.py",
   "tests/solvers/openfoam/test_calm_water_study_record.py",
   "tests/solvers/openfoam/test_hull_case.py",
   "tests/solvers/openfoam/test_hull_manifest.py",
@@ -7039,10 +7048,12 @@ tests = [
 [sources."src/digitalmodel/naval_architecture/tank_gauging/"]
 tests = [
   "tests/naval_architecture/test_docking_critical_instant.py",
+  "tests/naval_architecture/test_hull_girder_s11_citation.py",
   "tests/naval_architecture/test_tank_calibration.py",
   "tests/naval_architecture/test_tank_contents.py",
   "tests/naval_architecture/test_tank_corrections.py",
   "tests/naval_architecture/test_tank_free_surface.py",
+  "tests/report_pack/test_hull_allowable_report.py",
 ]
 
 [sources."src/digitalmodel/nde/"]
