@@ -1,0 +1,1 @@
+- `cylinder_pressure_limits`: the available wall is the exact difference of wall and supplemental thickness, rounded once (#7507).
