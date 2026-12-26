@@ -587,19 +587,77 @@ def test_report_records_revision_o_and_f32_f34():
         assert marker in text
 
 
-def test_report_f19_marks_not_public_as_assumed_and_names_isope_2012():
-    """Revision P: 'not public' is an assumption, and the published account is named."""
+def test_report_f19_marks_not_public_and_identity_as_assumed():
+    """Revision Q: 'not public' and the DeepStar test identity are assumptions."""
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     changes = (REPORT / "changes.json").read_text(encoding="utf-8")
     for body in (text, changes):
         assert "Neither is a public document" not in body
         assert "documents that are not public" not in body
+        assert "same DeepStar test" not in body
     assert "Sec. 5.2 is not public" not in text
-    assert text.count("assumed not public") >= 4  # Table 3, summary, F19, F31
-    url = "https://2hoffshore.com/knowledge/drilling-riser-structural-damping-test"
-    assert f'<a href="{url}">' in text
-    f19 = text[text.index("<b>F19, open (revision I).</b>"):]
-    assert "ISOPE 2012" in f19[:f19.index("</li>")]
+
+    def item(anchor, end="</li>"):
+        start = text.index(anchor)
+        return text[start:text.index(end, start)]
+
+    f19 = item("<b>F19, open (revision I).</b>")
+    f31 = item("<b>F31, open (revision M).</b>")
+    rev_i = item("<p>Revision I adds <code>damping</code>.", "</p>")
+    table3 = item("<td><code>damping.DAMPING_RATIOS</code></td>", "</tr>")
+    for part in (f19, f31, rev_i, table3):
+        assert "assumed not public" in part, part[:80]
+    assert "ISOPE 2012" in f19
+    assert "assumed to be the test the document number cites" in f19
     s9 = text[text.index('id="s9"'):text.index('id="s10"')]
     assert "ISOPE 2012" in s9 and "F19" in s9
-    assert "<td>P</td>" in text
+    assert "assumed to be the test the document number cites" in s9
+    assert "assumed to be the cited one" in rev_i
+    ref = item("<li>[P] 2H Offshore")
+    url = "https://2hoffshore.com/knowledge/drilling-riser-structural-damping-test"
+    assert f'<a href="{url}">' in ref
+    assert "assumed to be the test the document number cites" in ref
+    q = [c for c in json.loads(changes) if c["revision"] == "Q"]
+    assert len(q) == 1 and "assumed to be the test the document number cites" in q[0]["change"]
+    assert "<td>Q</td>" in text
+
+
+def assert_integrity_oracle(data):
+    """Revision P, integrity: screens by hand on synthetic SI inputs."""
+    ig = data["integrity"]
+    close(ig["effective_tension_n"], 1000e3 - 2e3 * 300.0)
+    close(ig["minimum_top_tension_n"], (2e3 * 300.0 + 50e3) * 1.2)
+    close(ig["collapse_pressure_pa"], 2.0 * 207e9 * (0.025 / 0.5) ** 3 / (1.0 - 0.3 ** 2))
+    close(ig["tensile_utilization"], 400e3 / (0.04 * 500e6))
+    close(ig["bending_moment_nm"], 500e3 * 2.0)
+    close(ig["combined_utilization"], 400e3 / 1000e3 + 1000e3 / 4000e3)
+    close(ig["annual_damage"], 1e5 / 1e7 + 2e4 / 4e6)
+    close(ig["life_years"], 1.0 / (1e5 / 1e7 + 2e4 / 4e6))
+    for key in ("f37_boolean_w_sub", "f38_moment_overflow", "f39_collapse_overflow",
+                "f40_tensile_overflow", "f40_combined_overflow", "f41_boolean_n_f",
+                "f41_text_n_f", "f41_missing_key", "f41_damage_overflow"):
+        assert ig[key].startswith("ValueError:"), ig[key]
+
+
+def test_committed_integrity_matches_hand_values():
+    assert_integrity_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_integrity_matches_hand_values():
+    assert_integrity_oracle(builder().calculate())
+
+
+def test_wrong_integrity_value_fails_oracle():
+    data = builder().calculate()
+    data["integrity"]["combined_utilization"] = 0.6
+    with pytest.raises(AssertionError):
+        assert_integrity_oracle(data)
+
+
+def test_report_records_revision_p_and_f37_f41():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F37, fixed (revision P).</b>", "<b>F38, fixed (revision P).</b>",
+                   "<b>F39, fixed (revision P).</b>", "<b>F40, fixed (revision P).</b>",
+                   "<b>F41, fixed (revision P).</b>", "Table 17.",
+                   "Revision P: integrity", "<td>P</td>"):
+        assert marker in text

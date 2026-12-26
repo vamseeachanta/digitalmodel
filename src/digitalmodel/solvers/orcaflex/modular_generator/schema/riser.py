@@ -54,6 +54,8 @@ class RiserLineType(BaseModel):
         min_bend_radius: Minimum bend radius (m). Optional.
         drag_coefficient: Drag coefficient or table name. Default 1.2.
         added_mass_coefficient: Added mass coefficient Ca. Default 1.0.
+        axial_added_mass_coefficient: Axial added mass coefficient Ca.
+            Default 0, the former hard-coded output.
         contact_diameter: Contact diameter for clash detection (m). Optional.
         drag_diameter: Normal and axial drag diameter (m). Optional; None
             writes the OrcaFlex default, the OD.
@@ -85,6 +87,7 @@ class RiserLineType(BaseModel):
     drag_coefficient: float | str = Field(default=1.2, description="Cd or table name")
     added_mass_coefficient: float = Field(default=1.0, ge=0, description="Ca")
     axial_drag_coefficient: float = Field(default=0.008, ge=0, description="Axial Cd")
+    axial_added_mass_coefficient: float = Field(default=0, ge=0, description="Axial Ca")
     drag_diameter: float | None = Field(
         default=None, gt=0,
         description="Normal and axial drag diameter (m); None: OrcaFlex default, the OD",
