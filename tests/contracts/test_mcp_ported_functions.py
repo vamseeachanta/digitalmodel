@@ -312,6 +312,27 @@ def _critical_power_capacity_screen(fn):
     return fn(1350.0, "N+1", [500.0] * 4, {"ambient": 0.95})
 
 
+def _tug_push_alongside(fn):
+    # Tool example (digitalmodel#7718): 200 m ship, 20 m/s wind, 0.5 m/s current, tugs 60 m
+    # forward and aft of midships, 50 tf bollard pull at 0.8 push. The forward position is pinned.
+    return fn(
+        ship_length_m=200.0, wind_speed_m_s=20.0, wind_lateral_area_m2=3000.0, wind_lateral_coefficient=0.9,
+        wind_yaw_moment_coefficient=0.05, current_speed_m_s=0.5, current_lateral_area_m2=2000.0,
+        current_lateral_coefficient=0.6, current_yaw_moment_coefficient=0.0, tug_forward_position_m=60.0,
+        tug_aft_position_m=-60.0, tug_bollard_pull_tf=50.0, push_fraction_of_bollard_pull=0.8,
+    )["positions"]["forward"]
+
+
+def _bollard_pull_from_brake_power(fn):
+    # Tool example: 1500 CV (1103.248125 kW) fixed-pitch tug; the ROM 3.1-99 range is pinned.
+    return fn(brake_power_kw=1103.248125, propeller="fixed_pitch")["bollard_pull_t"]
+
+
+def _ahead_thrust_at_speed(fn):
+    # Tool example: fixed pitch, 30 t bollard pull, 25 % speed.
+    return fn(propeller="fixed_pitch", speed_fraction=0.25, bollard_pull_t=30.0)
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())

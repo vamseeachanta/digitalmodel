@@ -295,3 +295,27 @@ functions:
     output: usable_kw
     expected: 1900.0
     source: hand, the tool example; four 500 kW modules in N+1 at a 0.95 ambient derating give 4 x 475 = 1900 kW usable (engine from #8074; tests/power/datacenter/test_critical_power_capacity_8057.py::test_n_plus_1_parallel_bus_hand_value; aceengineer-website#610 tests/parity/mcp-parity/critical_power_capacity_screen.json first case)
+
+  - path: digitalmodel.tug.push_alongside.tug_push_alongside
+    tool: tug_push_alongside
+    tool_file: mcp-server/tools/tug-push-alongside.js
+    parameters: [ship_length_m, wind_speed_m_s, wind_lateral_area_m2, wind_lateral_coefficient, wind_yaw_moment_coefficient, current_speed_m_s, current_lateral_area_m2, current_lateral_coefficient, current_yaw_moment_coefficient, tug_forward_position_m, tug_aft_position_m, tug_bollard_pull_tf, push_fraction_of_bollard_pull, tugs_forward, tugs_aft, air_density_kg_per_m3, water_density_kg_per_m3]
+    output: push_required_tf
+    expected: 47.71405117955673
+    source: website parity, tug_push_alongside "generic 200 m ship ... (the tool example)" (aceengineer-website tests/parity/mcp-parity/tug_push_alongside.json first case, push_required_forward_tf); by hand, wind 0.5 x 1.222 x 20^2 x 3000 x 0.9 = 659.88 kN, current 0.5 x 1025 x 0.5^2 x 2000 x 0.6 = 153.75 kN, F = 813.63 kN, M = 0.5 x 1.222 x 20^2 x 3000 x 200 x 0.05 = 7332 kN m, forward push (M + 60 F) / 120 = 467.915 kN = 47.714 tf at 1 tf = 9.80665 kN (digitalmodel#7718; the coefficients are caller inputs, their published values not established)
+
+  - path: digitalmodel.tug.rom31_bollard_pull.bollard_pull_from_brake_power
+    tool: tug_rom31_bollard_pull
+    tool_file: mcp-server/tools/tug-rom31-bollard-pull.js
+    parameters: [brake_power_kw, propeller]
+    output: mid
+    expected: 15.75
+    source: hand, the tool example; 1103.248125 kW = 1500 CV at 1 CV = 735.49875 W, fixed pitch in the 500-2000 CV band, K_PF mid 10.5, T_PF = 10.5 x 1500 / 1000 = 15.75 t (ROM 3.1-99 5.4.4, p. 159; tests/tug/test_rom31_bollard_pull_7718.py::test_fixed_pitch_1500_cv; aceengineer-website tests/parity/mcp-parity/tug_rom31_bollard_pull.json first case, bollard_pull_t_mid)
+
+  - path: digitalmodel.tug.rom31_speed_thrust.ahead_thrust_at_speed
+    tool: tug_rom31_speed_thrust
+    tool_file: mcp-server/tools/tug-rom31-speed-thrust.js
+    parameters: [propeller, speed_fraction, bollard_pull_t]
+    output: thrust_t
+    expected: 27.713139418254762
+    source: website parity, tug_rom31_speed_thrust "Fixed pitch, 30 t bollard pull, 25 % speed" (the tool example, tests/parity/mcp-parity/tug_rom31_speed_thrust.json first case); by hand, curve 1 reads 99.7 % at zero speed and 92.1 % at 25 % speed, 30 x 92.1 / 99.7 = 27.713 t (ROM 3.1-99 Figure 5.05, p. 154, digitised values in digitalmodel.tug.rom31_speed_thrust)
