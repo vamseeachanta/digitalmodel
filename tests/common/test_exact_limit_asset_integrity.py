@@ -158,7 +158,7 @@ def _calc(measured=0.95, required=0.1):
 def _level1(key, **kw):
     def run(x):
         args = dict(t_measured=0.95, t_required=0.1, t_nominal=1.0, design_pressure_psi=1000.0,
-                    smys_psi=52000.0, outer_diameter_in=24.0)
+                    smys_psi=52000.0, outer_diameter_in=24.0, design_factor=0.72)
         args.update({k: x if v is None else v for k, v in kw.items()})
         return rsf.check_ffs_level1(**args)[key]
     return run

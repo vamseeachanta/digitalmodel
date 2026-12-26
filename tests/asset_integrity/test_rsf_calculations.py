@@ -96,10 +96,10 @@ class TestCheckFFSLevel1:
             t_nominal=0.375,
             design_pressure_psi=1000.0,
             smys_psi=65000,
-            outer_diameter_in=12.75,
+            outer_diameter_in=12.75, design_factor=0.72,
         )
         assert result["acceptable"] is True
-        expected_mawp = 2.0 * 65000 * 1.0 * 0.350 / 12.75
+        expected_mawp = 2.0 * 65000 * 0.72 * 1.0 * 0.350 / 12.75
         assert result["mawp_psi"] == pytest.approx(expected_mawp, rel=1e-6)
 
     def test_reduced_mawp_case(self):
@@ -110,7 +110,7 @@ class TestCheckFFSLevel1:
             t_nominal=0.375,
             design_pressure_psi=2000.0,
             smys_psi=65000,
-            outer_diameter_in=12.75,
+            outer_diameter_in=12.75, design_factor=0.72,
         )
         assert result["mawp_psi"] < 2000.0
         assert result["mawp_reduced"] is True
@@ -124,26 +124,26 @@ class TestCheckFFSLevel1:
             t_nominal=0.375,
             design_pressure_psi=1000.0,
             smys_psi=65000,
-            outer_diameter_in=12.75,
+            outer_diameter_in=12.75, design_factor=0.72,
         )
         assert result["remaining_pressure_fraction"] > 1.0
 
     def test_invalid_outer_diameter_zero(self):
         """outer_diameter_in = 0 must raise ValueError."""
         with pytest.raises(ValueError, match="outer_diameter_in"):
-            check_ffs_level1(0.350, 0.150, 0.375, 1000.0, 65000, 0.0)
+            check_ffs_level1(0.350, 0.150, 0.375, 1000.0, 65000, 0.0, design_factor=0.72)
 
     def test_weld_efficiency_applied(self):
         """Weld efficiency factor scales MAWP linearly."""
         result_seamless = check_ffs_level1(
             t_measured=0.350, t_required=0.150, t_nominal=0.375,
             design_pressure_psi=1000.0, smys_psi=65000,
-            outer_diameter_in=12.75, weld_efficiency=1.0,
+            outer_diameter_in=12.75, weld_efficiency=1.0, design_factor=0.72,
         )
         result_welded = check_ffs_level1(
             t_measured=0.350, t_required=0.150, t_nominal=0.375,
             design_pressure_psi=1000.0, smys_psi=65000,
-            outer_diameter_in=12.75, weld_efficiency=0.85,
+            outer_diameter_in=12.75, weld_efficiency=0.85, design_factor=0.72,
         )
         assert result_welded["mawp_psi"] == pytest.approx(
             result_seamless["mawp_psi"] * 0.85, rel=1e-6
