@@ -23,6 +23,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from digitalmodel.common.validate import non_negative, positive
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode,
     DesignFactors,
@@ -32,7 +33,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     SafetyClass,
     WallThicknessAnalyzer,
 )
-from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
+from digitalmodel.structural.analysis.wall_thickness_lookup import _validate_grid_inputs
 from digitalmodel.structural.analysis.wall_thickness_parametric import (
     API_5L_GRADES,
     ParametricSweep,
@@ -92,44 +93,36 @@ class InteractiveReportBuilder:
         One trace per (code, check) combination.
         Color = code, dash pattern = check type.
         """
-        self._code_values = [c.value for c in codes]
-        fig = go.Figure()
-
+        _validate_grid_inputs(geometry, material, codes, safety_class, wt_steps=wt_steps)
+        wt_min = positive("wt_min", wt_min)
+        wt_max = positive("wt_max", wt_max)
+        if max(wt_min, wt_max) >= geometry.outer_diameter / 2:
+            raise ValueError("wt_min and wt_max must be below half the outer diameter")
+        loads = DesignLoads(
+            internal_pressure=non_negative("internal_pressure", internal_pressure),
+            external_pressure=non_negative("external_pressure", external_pressure),
+        )
         wt_values = np.linspace(wt_min, wt_max, wt_steps)
+        wt_mm = [w * 1000 for w in wt_values]
         factors = DesignFactors(safety_class=safety_class)
+        fig = go.Figure()
 
         for code in codes:
             code_color = CODE_COLORS.get(code.value, "#999")
-
-            # Run sweep for this code
             check_data: Dict[str, List[float]] = {}
-            valid_wts: List[float] = []
 
             for wt in wt_values:
-                if wt >= geometry.outer_diameter / 2 or wt <= 0:
-                    continue
-                try:
-                    geom = PipeGeometry(
-                        outer_diameter=geometry.outer_diameter,
-                        wall_thickness=wt,
-                        corrosion_allowance=geometry.corrosion_allowance,
-                        fabrication_tolerance=geometry.fabrication_tolerance,
-                    )
-                    loads = DesignLoads(
-                        internal_pressure=internal_pressure,
-                        external_pressure=external_pressure,
-                    )
-                    analyzer = WallThicknessAnalyzer(geom, material, loads, factors, code)
-                    result = analyzer.perform_analysis()
+                geom = PipeGeometry(
+                    outer_diameter=geometry.outer_diameter,
+                    wall_thickness=wt,
+                    corrosion_allowance=geometry.corrosion_allowance,
+                    fabrication_tolerance=geometry.fabrication_tolerance,
+                )
+                analyzer = WallThicknessAnalyzer(geom, material, loads, factors, code)
+                result = analyzer.perform_analysis()
+                for check_name, util_val in result.checks.items():
+                    check_data.setdefault(check_name, []).append(util_val)
 
-                    if not valid_wts or wt != valid_wts[-1]:
-                        valid_wts.append(wt)
-                    for check_name, util_val in result.checks.items():
-                        check_data.setdefault(check_name, []).append(util_val)
-                except (ValueError, ZeroDivisionError):
-                    continue
-
-            wt_mm = [w * 1000 for w in valid_wts]
             for check_name, utils in check_data.items():
                 dash = CHECK_DASHES.get(check_name, "solid")
                 fig.add_trace(go.Scatter(
@@ -154,6 +147,7 @@ class InteractiveReportBuilder:
             height=600,
         )
 
+        self._code_values = [c.value for c in codes]
         self._charts.append({
             "id": "chart-util-vs-wt",
             "title": "Utilisation vs Wall Thickness",
@@ -165,6 +159,8 @@ class InteractiveReportBuilder:
         comparison: PhaseComparisonResult,
     ):
         """Add a phase comparison bar chart with per-code grouping."""
+        if not isinstance(comparison, PhaseComparisonResult) or not comparison.results:
+            raise ValueError("comparison requires phase results")
         codes = comparison.codes
         self._code_values = list(set(self._code_values) | {c.value for c in codes})
 

@@ -1,0 +1,1 @@
+- Wall thickness reports and moment–tension tables preserve the pressure difference for unsigned inputs and reject invalid grids, missing pipe data and incomplete code selections. The report also rejects empty phase runs and exposes failed wall checks.

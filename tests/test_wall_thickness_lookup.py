@@ -4,6 +4,7 @@
 import os
 import tempfile
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -233,3 +234,41 @@ class TestMTLookupCSV:
             path = os.path.join(tmpdir, "sub", "dir", "lookup.csv")
             gen.to_csv(path)
             assert os.path.isfile(path)
+
+
+def test_unsigned_external_overpressure_at_origin():
+    config = make_config(
+        geometry=PipeGeometry(0.4, 0.02), material=PipeMaterial("synthetic", 400e6, 500e6),
+        codes=[DesignCode.ASME_B31_8], internal_pressure=np.uint32(0),
+        external_pressure=np.uint32(1_000_000), n_moment_steps=2, n_tension_steps=2,
+    )
+    origin = MTLookupGenerator(config).generate().iloc[0]
+    # Hand check in MPa. Propagation governs under external pressure.
+    assert origin.util_ASME_B31_8 == pytest.approx(1 / (0.8 * 24 * 400 * 0.05**2.4))
+    assert origin.allowable_ASME_B31_8
+
+
+def test_mixed_code_list_cannot_omit_failing_burst():
+    config = make_config(
+        geometry=PipeGeometry(0.4, 0.02), material=PipeMaterial("synthetic", 400e6, 500e6),
+        codes=[DesignCode.DNV_ST_F101, DesignCode.ASME_B31_8],
+        internal_pressure=30e6, external_pressure=0, n_moment_steps=2, n_tension_steps=2,
+    )
+    origin = MTLookupGenerator(config).generate().iloc[0]
+    assert origin.allowable_DNV_ST_F101
+    assert origin.util_ASME_B31_8 == pytest.approx(30 / (2 * 400 * 0.02 * 0.72 / 0.4))
+    assert not origin.allowable_ASME_B31_8
+    config.codes[1] = "ASME-B31.8"
+    with pytest.raises(ValueError, match="codes"):
+        MTLookupGenerator(config).generate()
+
+
+@pytest.mark.parametrize("name, value", [
+    ("codes", []), ("codes", None), ("safety_class", "high"),
+    ("geometry", None), ("material", None),
+    ("n_moment_steps", True), ("n_tension_steps", np.bool_(True)),
+    ("n_moment_steps", 0), ("n_tension_steps", "2"), ("n_tension_steps", float("nan")),
+])
+def test_lookup_refuses_invalid_inputs(name, value):
+    with pytest.raises(ValueError, match=name):
+        MTLookupGenerator(make_config(**{name: value})).generate()

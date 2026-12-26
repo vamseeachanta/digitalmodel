@@ -10,6 +10,7 @@ check for each design code, and outputs a CSV with utilisation values.
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional
@@ -17,6 +18,7 @@ from typing import List, Optional
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common.validate import non_negative
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode,
     DesignFactors,
@@ -29,6 +31,23 @@ from digitalmodel.structural.analysis.wall_thickness import (
 from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
 
 logger = logging.getLogger(__name__)
+
+
+def _validate_grid_inputs(geometry, material, codes, safety_class, **steps):
+    """Reject incomplete comparisons before computing grid bounds or traces."""
+    if not isinstance(geometry, PipeGeometry):
+        raise ValueError("geometry must be a PipeGeometry")
+    if not isinstance(material, PipeMaterial):
+        raise ValueError("material must be a PipeMaterial")
+    if not isinstance(safety_class, SafetyClass):
+        raise ValueError("safety_class must be a SafetyClass")
+    if not isinstance(codes, Collection) or len(codes) == 0:
+        raise ValueError("codes must be a nonempty collection")
+    if any(not isinstance(c, DesignCode) or c not in CODE_REGISTRY for c in codes):
+        raise ValueError("codes must contain registered DesignCode values")
+    for name, count in steps.items():
+        if isinstance(count, bool) or not isinstance(count, (int, np.integer)) or count < 1:
+            raise ValueError(f"{name} must be a positive integer")
 
 
 @dataclass
@@ -67,15 +86,19 @@ class MTLookupGenerator:
             util_{code}, allowable_{code}.
         """
         cfg = self.config
+        _validate_grid_inputs(
+            cfg.geometry, cfg.material, cfg.codes, cfg.safety_class,
+            n_moment_steps=cfg.n_moment_steps, n_tension_steps=cfg.n_tension_steps,
+        )
+        # Subtract pressures as floats so unsigned measurements cannot wrap.
+        internal_pressure = non_negative("internal_pressure", cfg.internal_pressure)
+        external_pressure = non_negative("external_pressure", cfg.external_pressure)
 
         # Determine grid bounds from maximum capacities across codes
         max_M_p = 0.0
         max_S_p = 0.0
         for code in cfg.codes:
-            strategy_cls = CODE_REGISTRY.get(code)
-            if strategy_cls is None:
-                continue
-            strategy = strategy_cls()
+            strategy = CODE_REGISTRY[code]()
             M_p = strategy.compute_plastic_moment(cfg.geometry, cfg.material)
             S_p = strategy.compute_plastic_tension(cfg.geometry, cfg.material)
             max_M_p = max(max_M_p, M_p)
@@ -98,17 +121,13 @@ class MTLookupGenerator:
                 }
 
                 loads = DesignLoads(
-                    internal_pressure=cfg.internal_pressure,
-                    external_pressure=cfg.external_pressure,
+                    internal_pressure=internal_pressure,
+                    external_pressure=external_pressure,
                     bending_moment=m_val,
                     effective_tension=t_val,
                 )
 
                 for code in cfg.codes:
-                    strategy_cls = CODE_REGISTRY.get(code)
-                    if strategy_cls is None:
-                        continue
-
                     analyzer = WallThicknessAnalyzer(
                         geometry=cfg.geometry,
                         material=cfg.material,
