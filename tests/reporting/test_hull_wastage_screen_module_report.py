@@ -295,6 +295,10 @@ def assert_global_oracle(data):
     assert g["incomplete_section"]["status"] == "NOT_EVALUATED"
     # F7: one web from keel to deck (top at D >= 0.9D) cannot sit in the neutral-axis zone.
     assert g["full_depth_web_refusal"] == "deck zone must match geometry above or crossing the 0.9D line"
+    # F9 (revision H): every member read at 0.200 mm, lower bound 0.200 - 0.200 = 0 mm.
+    assert g["consumed_section"] == {"status": "RENEW",
+                                     "reason": "Section contains a fully consumed member",
+                                     "consumed_members": ["bottom", "deck", "web"]}
 
 
 def test_committed_global_matches_hand_calculation():
@@ -470,3 +474,9 @@ def test_report_records_revision_g_stiffened_panel():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "Revision G" in page and "stiffened-panel path" in page
     assert "Table 12." in page
+
+
+def test_report_records_revision_h_and_finding_f9():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F9, fixed (revision H).</b>" in page
+    assert "the check is RENEW (Section contains a fully consumed member: bottom, deck, web)" in page
