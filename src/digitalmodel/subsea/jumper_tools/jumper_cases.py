@@ -16,11 +16,13 @@ dimensions (``span_m``, ``leg_height_m``, ``horizontal_m``, ``dip_m``,
 
 These templates are the repository's geometric convention, not published
 dimensions. Every dimension, pipe section and material value is a caller input.
-The mesh keeps sharp corners (``mesh_polyline``). :func:`bend_geometry` fits
+By default the mesh keeps sharp corners (``mesh_polyline``). :func:`bend_geometry` fits
 tangent arcs of one caller-given bend radius at the interior vertices: a bend
 through deflection angle theta trims ``R tan(theta / 2)`` from each adjacent
 leg and adds an arc of ``R theta``. It reports the bent centreline length and
 the straight length left on each leg, and refuses bends that overlap.
+:func:`mesh_bent_centreline` meshes that bent centreline: equal elements on
+each straight and equal chords on each arc, with every arc node on the circle.
 
 One public example spool (Orcina F06: leg lengths, 3D bends, pipe section) is
 read by :mod:`.f06_example_spool`; its ``f06_section`` gives a ``section``
@@ -29,7 +31,7 @@ mapping for :func:`expand_cases`.
 Not established in this slice (see #7301): published jumper dimensions beyond
 the F06 example, end connections (hub and connector types and loads), insulation and
 contents data, bend radii from a published source (the radius is a caller
-input) and bends in the mesh, a modular-generator or solver writer, and a row in
+input), a modular-generator or solver writer, and a row in
 the input-database register (#3954).
 """
 
@@ -45,7 +47,7 @@ from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import load_rigid_jumpers
 
 from ._validation import element_count
-from .jumper_fe_model import mesh_polyline
+from .jumper_fe_model import JumperMesh, _mesh, mesh_polyline
 from .jumper_section_properties import SectionInputs, calculate_section_properties
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[4] / "data" / "rigid_jumpers"
@@ -186,6 +188,76 @@ def bend_geometry(
     }
 
 
+def mesh_bent_centreline(
+    vertices: Sequence[Sequence[float]],
+    bend_radius_m: float,
+    *,
+    elements_per_straight: int,
+    elements_per_bend: int,
+) -> JumperMesh:
+    """Mesh the bent centreline of :func:`bend_geometry`: straights and tangent arcs.
+
+    At an interior vertex V with incoming unit direction a and outgoing b, the
+    arc starts at S = V - T a and ends at V + T b, with T = R tan(theta / 2).
+    Its centre is S + R n, where n is the unit part of b normal to a, and its
+    nodes are C - R cos(phi) n + R sin(phi) a for phi = k theta / elements_per_bend.
+    A straight left at zero length (two tangents meeting) gets no element; a
+    collinear vertex gets no arc. Geometry only: no ovalisation, wall thinning
+    or bend flexibility factor is modelled.
+
+    Raises:
+        ValueError: as :func:`bend_geometry` (overlapping bends, reversed line,
+            invalid vertices or radius), or an element count below 1.
+    """
+    element_count(elements_per_straight)
+    element_count(elements_per_bend)
+    geometry = bend_geometry(vertices, bend_radius_m)
+    radius = geometry["bend_radius_m"]
+    points = [tuple(float(v) for v in p) + (0.0,) * (3 - len(p)) for p in vertices]
+
+    def unit(p, q):
+        d = [b - a for a, b in zip(p, q)]
+        norm = math.sqrt(sum(x * x for x in d))
+        return [x / norm for x in d]
+
+    nodes: list[tuple[float, float, float]] = [points[0]]
+
+    def straight_to(target):
+        start = nodes[-1]
+        if math.dist(start, target) <= 1e-9 * max(1.0, max(abs(v) for v in target)):
+            return
+        for k in range(1, elements_per_straight + 1):
+            t = k / elements_per_straight
+            nodes.append(tuple((1 - t) * a + t * b for a, b in zip(start, target)))
+
+    for bend in geometry["bends"]:
+        i = bend["vertex_index"]
+        theta = math.radians(bend["deflection_deg"])
+        vertex = points[i]
+        if theta == 0.0:
+            straight_to(vertex)
+            continue
+        a = unit(points[i - 1], vertex)
+        b = unit(vertex, points[i + 1])
+        along = sum(x * y for x, y in zip(a, b))
+        normal = [y - along * x for x, y in zip(a, b)]
+        norm = math.sqrt(sum(x * x for x in normal))
+        normal = [x / norm for x in normal]
+        tangent = bend["tangent_length_m"]
+        start = tuple(v - tangent * x for v, x in zip(vertex, a))
+        centre = [v + radius * x for v, x in zip(start, normal)]
+        straight_to(start)
+        for k in range(1, elements_per_bend + 1):
+            phi = k * theta / elements_per_bend
+            nodes.append(tuple(
+                c - radius * math.cos(phi) * n + radius * math.sin(phi) * x
+                for c, n, x in zip(centre, normal, a)))
+    straight_to(points[-1])
+    if len(nodes) < 2:
+        raise ValueError("the bent centreline has no element")
+    return _mesh(nodes)
+
+
 def _positive_list(name: str, values: Any) -> list[float]:
     """A non-empty 1-D array of distinct finite values above zero, as Python floats."""
     if isinstance(values, (str, bytes)):
@@ -262,6 +334,7 @@ def expand_cases(
     elements_per_segment: int = 1,
     catalogue: str | Path = DEFAULT_CATALOGUE,
     bend_radius_m: float | None = None,
+    elements_per_bend: int | None = None,
 ) -> list[dict[str, Any]]:
     """Expand families x pipes x spans x leg heights into neutral case specs.
 
@@ -271,7 +344,10 @@ def expand_cases(
     combination, in the order family, pipe, span, leg height. With
     ``bend_radius_m`` each case also records :func:`bend_geometry` (bend list,
     ``bent_length_m``, ``minimum_straight_m``); ``length_m`` stays the
-    sharp-corner length of the mesh.
+    sharp-corner length. With ``elements_per_bend`` as well, the mesh is
+    :func:`mesh_bent_centreline` (``elements_per_segment`` elements on each
+    straight, ``elements_per_bend`` chords on each arc) and ``mesh_node_count``
+    counts its nodes; ``elements_per_bend`` without ``bend_radius_m`` is refused.
 
     Accepted inputs (each checked with :mod:`digitalmodel.common.validate`
     before any case is built, so a refused value never reaches a case):
@@ -302,6 +378,10 @@ def expand_cases(
     repeat is refused.
     """
     element_count(elements_per_segment)
+    if elements_per_bend is not None:
+        if bend_radius_m is None:
+            raise ValueError("elements_per_bend needs bend_radius_m")
+        element_count(elements_per_bend)
     if section is not None and not isinstance(section, Mapping):
         raise ValueError(f"section must be a mapping or None, got {section!r}")
     catalogue_rows = load_families(catalogue)
@@ -362,6 +442,11 @@ def expand_cases(
             bent = {"bend_radius_m": bends["bend_radius_m"], "bent_length_m": bends["length_m"],
                     "minimum_straight_m": bends["minimum_straight_m"], "bends": bends["bends"]}
             method += "; bends: tangent arcs of bend_radius_m (geometry only)"
+            if elements_per_bend is not None:
+                mesh = mesh_bent_centreline(
+                    vertices, bend_radius_m, elements_per_straight=elements_per_segment,
+                    elements_per_bend=elements_per_bend)
+                method += f"; mesh: tangent arcs, {elements_per_bend} chords per bend"
         cases.append({
             "case_id": f"{name}-{pipe['name']}-s{_tag(span)}"
                        + ("" if height is None else f"-h{_tag(height)}"),

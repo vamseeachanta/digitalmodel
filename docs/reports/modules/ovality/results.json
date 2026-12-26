@@ -1,0 +1,140 @@
+{
+  "allowance_m": {
+    "capped": 0.0035,
+    "capped_cap_above_relative": 0.00485775,
+    "relative": 0.00485775
+  },
+  "d_over_t": 25.5,
+  "f1_refused": [
+    "nominal_OD = nan",
+    "allowable = inf",
+    "nominal_OD = True",
+    "ovality_fraction = 2.0"
+  ],
+  "inputs": {
+    "axis_offset_m": 0.001,
+    "diameter_in": 12.75,
+    "out_of_roundness_mm": 2.3,
+    "profile_angles_deg": [
+      0.0,
+      45.0,
+      90.0,
+      135.0,
+      180.0,
+      270.0,
+      -90.0
+    ],
+    "refused": [
+      [
+        "nominal_OD",
+        "nan"
+      ],
+      [
+        "allowable",
+        "inf"
+      ],
+      [
+        "nominal_OD",
+        "True"
+      ],
+      [
+        "ovality_fraction",
+        "2.0"
+      ]
+    ],
+    "router_fraction": {
+      "nominal_OD": 323.85,
+      "ovality_fraction": 0.01
+    },
+    "router_mm": {
+      "allowable": 0.03,
+      "max_OD": 325.0,
+      "min_OD": 322.7,
+      "nominal_OD": 323.85
+    },
+    "summary_grid_step_deg": 15,
+    "synthetic_policy": {
+      "absolute_limit_m": 0.0035,
+      "relative_limit_fraction": 0.015
+    },
+    "wall_thickness_m": 0.0127
+  },
+  "pipe": {
+    "diameter_m": 0.32385,
+    "out_of_roundness_m": 0.0023,
+    "ovality_fraction": 0.007102053419793
+  },
+  "profile": {
+    "-90": {
+      "radial_difference_m": -0.000575,
+      "radius_m": 0.16135,
+      "x_m": -2.963951415636e-17,
+      "y_m": -0.16135
+    },
+    "0": {
+      "radial_difference_m": 0.000575,
+      "radius_m": 0.1625,
+      "x_m": 0.1625,
+      "y_m": 0.0
+    },
+    "135": {
+      "radial_difference_m": -1.056257864265e-19,
+      "radius_m": 0.161925,
+      "x_m": -0.1144982655436,
+      "y_m": 0.1144982655436
+    },
+    "180": {
+      "radial_difference_m": 0.000575,
+      "radius_m": 0.1625,
+      "x_m": -0.1625,
+      "y_m": 1.990051048614e-17
+    },
+    "270": {
+      "radial_difference_m": -0.000575,
+      "radius_m": 0.16135,
+      "x_m": -2.963951415636e-17,
+      "y_m": -0.16135
+    },
+    "45": {
+      "radial_difference_m": 3.520859547549e-20,
+      "radius_m": 0.161925,
+      "x_m": 0.1144982655436,
+      "y_m": 0.1144982655436
+    },
+    "90": {
+      "radial_difference_m": -0.000575,
+      "radius_m": 0.16135,
+      "x_m": 9.879838052121e-18,
+      "y_m": 0.16135
+    }
+  },
+  "router_diameters": {
+    "allowable": 0.03,
+    "max_OD": 325.0,
+    "min_OD": 322.7,
+    "nominal_OD": 323.85,
+    "out_of_roundness": 0.007102053419793,
+    "ovality_percent": 0.7102053419793,
+    "passes": true
+  },
+  "router_fraction": {
+    "allowable": 0.03,
+    "max_OD": 325.46925,
+    "min_OD": 322.23075,
+    "nominal_OD": 323.85,
+    "out_of_roundness": 0.01,
+    "ovality_percent": 1.0,
+    "passes": true
+  },
+  "summary": {
+    "axis_product_area_m2": 0.08237059588172,
+    "circle_area_m2": 0.08237163457079,
+    "diameter_difference_m": 0.0023,
+    "max_radial_difference_m": 0.000575,
+    "max_x_m": 0.1625,
+    "max_y_m": 0.16135,
+    "min_radial_difference_m": -0.000575,
+    "offset_max_x_m": 0.1635,
+    "offset_max_y_m": 0.16235
+  }
+}

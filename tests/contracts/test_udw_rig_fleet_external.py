@@ -98,6 +98,11 @@ def validate_rigs(rigs, sources):
                 validate_value(value, sources)
         if shared:
             validate_shared_source_dates(rig, sources["S5"])
+        # #7667 after-merge read: a .nan or .inf here reached the rig rows
+        # (drilling_riser rig interface). drilling_depth_ft may be null.
+        for field in ("water_depth_designed_ft", "water_depth_outfitted_ft",
+                      "hookload_short_tons"):
+            positive(field, rig[field]["value"])
         for stack in rig["bop_stacks"]["value"]:
             assert set(stack) == {"rating_psi", "rams", "count", "maker"}
             for field in ("rating_psi", "rams", "count"):
@@ -320,4 +325,15 @@ def test_fleet_statistics_layout_rejected(data, defect):
     else:
         block["scope"] = "Market-wide utilization."
     with pytest.raises((AssertionError, KeyError)):
+        validate_data(broken)
+
+
+@pytest.mark.parametrize("field", [
+    "water_depth_designed_ft", "water_depth_outfitted_ft", "hookload_short_tons",
+])
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0, True, "8,000"])
+def test_non_finite_or_non_positive_rig_number_rejected(data, field, bad):
+    broken = deepcopy(data)
+    broken["rigs"][-1][field]["value"] = bad
+    with pytest.raises((ValueError, TypeError)):
         validate_data(broken)

@@ -120,3 +120,17 @@ def test_reports_what_it_does_not_establish():
     assert "plug stand depth" in text
     assert "outside stiffeners" in text
     assert "A2.2" in r.reference and "A2.4" in r.reference
+
+
+def test_refuses_compartments_with_mixed_trapping_conditions():
+    # Spacings 3 m and 1 m with the plug standing 2 m: clay in the lower
+    # compartment, water in the upper one. One inside-wall model cannot hold both.
+    with pytest.raises(ValueError, match="compartment"):
+        run(stiffener_heights_m=[1.0, 4.0, 5.0], su_remoulded_upper_kpa=4.0)
+
+
+def test_three_stiffeners_all_water_trapped_all_bear():
+    r = run(stiffener_heights_m=[1.0, 2.0, 3.0], plug_stand_depth_m=4.0)
+    # su_av at depths 9, 8 and 7 m: 23, 21 and 19 kPa.
+    assert r.stiffener_bearing_kn == pytest.approx(7.5 * (23.0 + 21.0 + 19.0) * A_RING, rel=1e-12)
+    assert r.inside_wall_condition == "water trapped between stiffeners"

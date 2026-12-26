@@ -5,7 +5,9 @@ source and locator. Drag embedment anchors use the existing
 ``drag_anchor_capacity`` (NAVFAC SP-2209-OCN, Section 7.5.2, Equation 7-2,
 Table 7.5-1); its coefficients stay in ``anchors.DRAG_ANCHOR_POWER_LAW`` and the
 register must list the same anchor models. Vertically loaded plate anchors use
-``plate_anchors.plate_anchor_static_resistance`` (DNV-RP-E302 Sec. 3.2);
+``plate_anchors.plate_anchor_static_resistance`` (DNV-RP-E302 Sec. 3.2), or
+``plate_anchors.plate_anchor_static_resistance_layered`` in two-layer clay
+(Sec. 3.2.4, su,mean of Eqs. (3.7)-(3.8));
 dynamically installed (torpedo) anchors are ``not established``.
 
 The matrix expands anchor model x weight x soil into case specs, each carrying

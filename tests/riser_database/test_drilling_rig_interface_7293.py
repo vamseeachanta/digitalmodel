@@ -3,12 +3,15 @@
 Comparator: values are read here straight from
 ``data/drilling_rigs/udw_rig_fleet_external.yml`` and converted by hand with
 the exact definitions 1 ft = 0.3048 m and 1 short ton = 2000 lb =
-907.18474 kg (NIST SP 811, 2008, Appendix B.9). The module's conversion
-table is not used.
+907.18474 kg (NIST SP 811, 2008, Appendix B.9 and footnote 22). The
+module's conversion table is not used.
 """
 
+import datetime
+from copy import deepcopy
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -90,3 +93,64 @@ def test_rig_without_a_hookload_value_is_refused(tmp_path):
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(ValueError, match="hookload_short_tons"):
         rigs.load_rig_interfaces(path)
+
+
+NUMERIC_FIELDS = ("water_depth_designed_ft", "water_depth_outfitted_ft", "hookload_short_tons")
+
+
+def _write(tmp_path, data):
+    path = tmp_path / "rigs.yml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("field", NUMERIC_FIELDS)
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize("index", [0, 8])
+def test_non_finite_value_in_the_file_is_refused(tmp_path, field, bad, index):
+    # #7667 after-merge read: `value <= 0` is False for NaN and +inf.
+    data = yaml.safe_load(RIG_FILE.read_text(encoding="utf-8"))
+    data["rigs"][index][field]["value"] = bad
+    path = _write(tmp_path, data)
+    with pytest.raises(ValueError, match=field):
+        rigs.load_rig_interfaces(path)
+
+
+def test_span_refuses_a_nan_depth_in_the_last_row(tmp_path):
+    # min() and max() skip a NaN after the first item, so the span read
+    # 2438.4 m to 3048.0 m "over 9 rigs" with the last rig's depth unknown.
+    data = yaml.safe_load(RIG_FILE.read_text(encoding="utf-8"))
+    data["rigs"][-1]["water_depth_outfitted_ft"]["value"] = float("nan")
+    with pytest.raises(ValueError, match="water_depth_outfitted_ft"):
+        rigs.outfitted_water_depth_range_m(_write(tmp_path, data))
+
+
+@pytest.mark.parametrize("field", NUMERIC_FIELDS)
+def test_fully_missing_field_is_refused(tmp_path, field):
+    data = yaml.safe_load(RIG_FILE.read_text(encoding="utf-8"))
+    for rig in data["rigs"]:
+        rig.pop(field)
+    with pytest.raises(ValueError, match=field):
+        rigs.load_rig_interfaces(_write(tmp_path, data))
+
+
+@pytest.mark.parametrize("bad", [
+    0, -0.0, -8000, True, np.bool_(True), "8000", "8,000", complex(8000, 0),
+    np.timedelta64(8000), np.datetime64("2026-01-01"), datetime.timedelta(days=1),
+    datetime.date(2026, 1, 1), np.ma.masked, np.float64("nan"), np.float32("inf"),
+], ids=repr)
+@pytest.mark.parametrize("field", NUMERIC_FIELDS)
+def test_value_outside_the_domain_is_refused(field, bad):
+    rig = deepcopy(_source_rigs()[0])
+    rig[field]["value"] = bad
+    with pytest.raises(ValueError, match=field):
+        rigs._row(rig)
+
+
+@pytest.mark.parametrize("good", [np.int64(8000), np.int32(8000), np.float64(8000.0), 8000.0])
+def test_numpy_and_float_depths_are_accepted(good):
+    rig = deepcopy(_source_rigs()[0])
+    rig["water_depth_outfitted_ft"]["value"] = good
+    row = rigs._row(rig)
+    assert row["water_depth_outfitted_m"] == pytest.approx(2438.4, abs=1e-9)
+    assert type(row["water_depth_outfitted_m"]) is float

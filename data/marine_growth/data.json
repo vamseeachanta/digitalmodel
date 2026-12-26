@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "database": "marine_growth",
+  "units": {
+    "latitude_min_deg": "deg N",
+    "latitude_max_deg": "deg N",
+    "top_elevation_m": "m",
+    "bottom_elevation_m": "m",
+    "thickness_mm": "mm",
+    "density_kg_m3": "kg/m3"
+  },
+  "records": [
+    {
+      "id": "c205-2010-6742-56-59n-splash-to-40m",
+      "status": "cited",
+      "citation_id": "dnv-rp-c205-2010-sec-6-7-4-2",
+      "latitude_min_deg": 56.0,
+      "latitude_max_deg": 59.0,
+      "top_elevation_m": 2.0,
+      "bottom_elevation_m": -40.0,
+      "thickness_mm": 100.0,
+      "density_kg_m3": 1325.0
+    },
+    {
+      "id": "c205-2010-6742-56-59n-below-40m",
+      "status": "cited",
+      "citation_id": "dnv-rp-c205-2010-sec-6-7-4-2",
+      "latitude_min_deg": 56.0,
+      "latitude_max_deg": 59.0,
+      "top_elevation_m": -40.0,
+      "bottom_elevation_m": null,
+      "thickness_mm": 50.0,
+      "density_kg_m3": 1325.0
+    },
+    {
+      "id": "c205-2010-6742-59-72n-splash-to-40m",
+      "status": "cited",
+      "citation_id": "dnv-rp-c205-2010-sec-6-7-4-2",
+      "latitude_min_deg": 59.0,
+      "latitude_max_deg": 72.0,
+      "top_elevation_m": 2.0,
+      "bottom_elevation_m": -40.0,
+      "thickness_mm": 60.0,
+      "density_kg_m3": 1325.0
+    },
+    {
+      "id": "c205-2010-6742-59-72n-below-40m",
+      "status": "cited",
+      "citation_id": "dnv-rp-c205-2010-sec-6-7-4-2",
+      "latitude_min_deg": 59.0,
+      "latitude_max_deg": 72.0,
+      "top_elevation_m": -40.0,
+      "bottom_elevation_m": null,
+      "thickness_mm": 30.0,
+      "density_kg_m3": 1325.0
+    }
+  ]
+}

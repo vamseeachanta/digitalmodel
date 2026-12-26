@@ -14,7 +14,10 @@ between the positions x_fwd and x_aft (from midships, forward positive):
 
     F_fwd = (M - F x_aft) / (x_fwd - x_aft),     F_aft = F - F_fwd
 
-Push capacity per tug = push fraction x bollard pull.
+Push capacity per tug = push fraction x bollard pull. A push fraction within
+1e-9 relative of 1 counts as 1. Tugs needed is the fewest tugs whose
+utilisation passes, by the same 1e-9 relative rule as the verdict
+(``common.limits.within_limit``).
 
 The force and moment coefficients and the push fraction are inputs. The source
 of each value is not established here: ROM 3.1 coefficients, published tug
@@ -26,6 +29,11 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate
+from digitalmodel.tug._inputs import _checked, _is_bool
 from digitalmodel.tug.constants import (
     AIR_DENSITY_T_M3,
     GRAVITY_M_S2,
@@ -44,24 +52,42 @@ DEFAULT_WATER_DENSITY_KG_M3 = SEAWATER_DENSITY_T_M3 * 1000.0
 
 
 def _num(name: str, value, *, positive: bool = False, non_negative: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
-    v = float(value)
-    if not math.isfinite(v):
-        raise ValueError(f"{name} must be finite, got {value}")
-    if positive and v <= 0:
-        raise ValueError(f"{name} must be positive, got {value}")
-    if non_negative and v < 0:
-        raise ValueError(f"{name} must be non-negative, got {value}")
-    return v
+    """Finite (or positive, or non-negative) Python or NumPy real scalar, also in a 0-d array.
+
+    Other types are refused with ValueError (``tug._inputs._checked``).
+    """
+    check = validate.positive if positive else validate.non_negative if non_negative else validate.finite
+    return _checked(check, name, value)
 
 
 def _count(name: str, value) -> int | None:
+    """None, or a Python or NumPy integer of 0 or more; booleans, floats and arrays are refused."""
     if value is None:
         return None
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+    # numpy.timedelta64 is a numpy.signedinteger subclass; refuse it by name.
+    if (_is_bool(value) or isinstance(value, np.timedelta64)
+            or not isinstance(value, (int, np.integer)) or value < 0):
         raise ValueError(f"{name} must be a non-negative integer, got {value!r}")
-    return value
+    return int(value)
+
+
+def _tugs_needed(req_tf: float, capacity_tf: float) -> int:
+    """Fewest tugs whose utilisation passes ``within_limit(util, 1.0)``.
+
+    ``req_tf`` is finite and non-negative, ``capacity_tf`` finite and positive
+    (both checked by the caller). The count uses the same rule as the verdict,
+    so a row never reads "pass" with fewer tugs available than needed.
+    """
+    if req_tf <= 0:
+        return 0
+    ratio = req_tf / capacity_tf
+    if not math.isfinite(ratio):
+        raise ValueError("tugs needed is not finite: push required over capacity per tug "
+                         f"overflows a float ({req_tf!r} tf over {capacity_tf!r} tf)")
+    needed = math.ceil(ratio)
+    while needed > 1 and within_limit(req_tf / ((needed - 1) * capacity_tf), 1.0):
+        needed -= 1
+    return needed
 
 
 def tug_push_alongside(
@@ -104,8 +130,9 @@ def tug_push_alongside(
     n_aft = _count("tugs_aft", tugs_aft)
     if x_f <= x_a:
         raise ValueError("tug_forward_position_m must be forward of tug_aft_position_m")
-    if frac > 1.0:
+    if not within_limit(frac, 1.0):  # within 1e-9 relative of 1 counts as 1
         raise ValueError(f"push_fraction_of_bollard_pull must not exceed 1, got {frac}")
+    frac = min(frac, 1.0)  # on the limit counts as 1, as speed fraction and T/d do
 
     span = x_f - x_a
     # Wind per V^2 and the current part, so the limiting wind speed is exact.
@@ -147,12 +174,12 @@ def tug_push_alongside(
                 "pulling tugs are outside this screen"
             )
         else:
-            needed = math.ceil(req_tf / capacity_tf - 1e-12) if req_tf > 0 else 0
+            needed = _tugs_needed(req_tf, capacity_tf)
             row["tugs_needed"] = needed
             if n is not None:
                 util = req_tf / (n * capacity_tf) if n else (math.inf if req_tf > 0 else 0.0)
                 row.update(tugs_available=n, utilisation=util,
-                           status="pass" if util <= 1.0 else "fail")
+                           status="pass" if within_limit(util, 1.0) else "fail")
             else:
                 row.update(utilisation=req_tf / (needed * capacity_tf) if needed else 0.0,
                            status="sized")

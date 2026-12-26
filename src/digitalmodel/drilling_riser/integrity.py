@@ -18,15 +18,31 @@ import math
 from typing import Dict, Sequence
 
 from digitalmodel.code_checks.dnv_os_f101 import elastic_collapse_pressure
+from digitalmodel.common import validate as _v
 from digitalmodel.common._screening import at_limit, damage_sum, decimal_fraction
 from digitalmodel.drilling_riser.stackup import effective_tension, top_tension_required
 
 
+def _real(name: str, value: float) -> float:
+    """Return a finite real scalar; booleans and text raise ValueError naming ``name``."""
+    try:
+        return _v.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
+
+
 def _check(name: str, value: float, *, positive: bool = False) -> None:
-    """Refuse a non-finite or negative value, and zero when ``positive``."""
-    if not math.isfinite(value) or value < 0 or (positive and value == 0):
+    """Refuse a boolean, text, non-finite or negative value, and zero when ``positive``."""
+    number = _real(name, value)
+    if number < 0 or (positive and number == 0):
         kind = "positive" if positive else "non-negative"
         raise ValueError(f"{name} must be a finite, {kind} number, got {value}")
+
+
+def _finite_result(name: str, value: float) -> float:
+    if not math.isfinite(value):
+        raise ValueError(f"{name} is not finite for these inputs (overflow)")
+    return value
 
 
 def riser_effective_tension(t_top: float, w_sub: float, z: float) -> float:
@@ -54,7 +70,7 @@ def riser_effective_tension(t_top: float, w_sub: float, z: float) -> float:
     _check("t_top", t_top)
     _check("w_sub", w_sub)
     _check("z", z)
-    return effective_tension(t_top, w_sub * z, 1)
+    return _finite_result("effective tension", effective_tension(t_top, _finite_result("w_sub * z", w_sub * z), 1))
 
 
 def riser_collapse_pressure(E: float, t: float, D: float, nu: float) -> float:
@@ -87,7 +103,7 @@ def riser_collapse_pressure(E: float, t: float, D: float, nu: float) -> float:
     _check("D", D, positive=True)
     if t >= D / 2.0:
         raise ValueError(f"t must be below D / 2 = {D / 2.0}, got {t}")
-    if not 0.0 <= nu <= 0.5:
+    if not 0.0 <= _real("nu", nu) <= 0.5:
         raise ValueError(f"nu must be between 0 and 0.5, got {nu}")
     return elastic_collapse_pressure(D, t, E, nu)
 
@@ -130,11 +146,12 @@ def minimum_top_tension(
     _check("w_sub", w_sub)
     _check("L", L)
     _check("bop_weight", bop_weight)
-    if not math.isfinite(safety_factor) or safety_factor < 1.0:
+    if _real("safety_factor", safety_factor) < 1.0:
         raise ValueError(
             f"safety_factor must be a finite number >= 1, got {safety_factor}"
         )
-    return top_tension_required(w_sub * L + bop_weight, safety_factor)
+    load = _finite_result("w_sub * L + bop_weight", w_sub * L + bop_weight)
+    return _finite_result("top tension", top_tension_required(load, safety_factor))
 
 
 def tensile_utilization(t_eff: float, a_steel: float, f_y: float) -> float:
@@ -188,7 +205,7 @@ def bending_moment_from_offset(t_eff: float, delta: float) -> float:
     """
     _check("t_eff", t_eff)
     _check("delta", delta)
-    return t_eff * delta
+    return _finite_result("bending moment", t_eff * delta)
 
 
 def combined_loading_utilization(

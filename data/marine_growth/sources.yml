@@ -1,0 +1,23 @@
+# Row citation contract: schema.json defines every required citation field.
+# Required: title, publisher, url, catalogue_number, revision, date,
+# page, table, source_class and reuse_terms.
+# Each data row references a key below through citation_id.
+# Values were read from the free October 2010 PDF at the URL below (retrieved 2026-12-26).
+# Sec. 6.7.4.2 gives them for lack of site-specific information, after NORSOK N-003;
+# the small table there has no number, so the locator is the clause and page.
+# Elevations are relative to the still water level (+2 m to -40 m, and below -40 m).
+# Numerical values with clause locators only, never the standard's text.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  dnv-rp-c205-2010-sec-6-7-4-2:
+    title: "Environmental Conditions and Environmental Loads"
+    publisher: "Det Norske Veritas"
+    url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-C205.pdf"
+    catalogue_number: "DNV-RP-C205"
+    revision: "October 2010 (day not stated; the date field gives the month)"
+    date: "2010-10-01"
+    page: "Page 57, Sec. 6.7.4.2 (marine growth thickness, latitude 56-59 and 59-72 deg N; density)"
+    table: null
+    source_class: "standard_values"
+    reuse_terms: "Free download from the publisher, retrieved 2026-12-26; numerical values with clause locators only, no text reproduced. Thickness by water depth and latitude band, and the marine growth density."

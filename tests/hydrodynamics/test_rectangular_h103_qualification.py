@@ -305,6 +305,27 @@ def test_beyond_table_decreasing_limit_and_above_sentinel():
     assert _beyond()["sentinel_coverage"] == "WITHIN_SENTINEL"
 
 
+@pytest.mark.parametrize(
+    "last_value, limit_value",
+    [(0.6, 1.99), (0.7, 2.9), (2.9, 0.3), (1e17, 1.0)],
+)
+def test_beyond_table_on_sentinel_returns_the_node_value(last_value, limit_value):
+    """At r = sentinel the fraction (1e5-10)/(1e5-10) is exactly 1.0.
+
+    interp1d returns the node value limit_value there. The difference form
+    gives 0.6 + (1.99 - 0.6) * 1.0 = 1.9900000000000002 (an ulp above both
+    nodes) and, with sentinel 1000, 1e17 + (1 - 1e17) * 1.0 = 0.0, because
+    1 - 1e17 rounds to -1e17.
+    """
+    for sentinel in (1e5, 1e3):
+        result = _beyond(ratio=sentinel, sentinel_ratio=sentinel,
+                         last_value=last_value, limit_value=limit_value)
+        low, high = result["monotone_bounds"]
+        assert result["legacy_linear_value"] == limit_value
+        assert result["legacy_deviation_from_limit"] == 0.0
+        assert low <= result["legacy_linear_value"] <= high
+
+
 def test_beyond_table_accepts_numpy_integers():
     result = _beyond(ratio=np.int32(109), last_ratio=np.int64(10))
     assert result["legacy_linear_value"] == pytest.approx(1.1)
@@ -329,6 +350,16 @@ def test_beyond_table_accepts_numpy_integers():
         (np.ma.masked, TypeError),
         (datetime.timedelta(seconds=1), TypeError),
         (datetime.datetime(2026, 1, 1), TypeError),
+        (datetime.date(2026, 1, 1), TypeError),
+        (datetime.time(1, 0), TypeError),
+        (np.timedelta64(1, "s"), TypeError),
+        (np.datetime64("2026-01-01"), TypeError),
+        (np.complex128(1), TypeError),
+        (np.array(np.nan), ValueError),
+        (np.float64(np.nan), ValueError),
+        (np.ma.masked_array([1.0], mask=[True])[0], TypeError),
+        (" 2 ", TypeError),
+        ("1e5x", TypeError),
     ],
 )
 def test_beyond_table_refuses_invalid_scalars(field, invalid, error):
@@ -634,7 +665,8 @@ def test_heave_correction_numpy_integer_dimensions():
 @pytest.mark.parametrize(
     "inputs,exact",
     [
-        # 1 + 999 * (2e305 - 1) / (3e305 - 1) = 1 + 666 = 667 (to 1e-305).
+        # 1 + 999 * (2e305 - 1) / (3e305 - 1) = 667 - 333 / (3e305 - 1),
+        # which is 667 to within 1.1e-303.
         (dict(ratio=2e305, last_ratio=1, last_value=1, limit_value=1e3,
               sentinel_ratio=3e305), 667.0),
         # 1 + (1e308 - 1) * (1e308 - 1) / (1.5e308 - 1) = 1e308 / 1.5 = 6.667e307.

@@ -150,3 +150,15 @@ def test_reader_tension_capacities_without_required_fos_are_refused():
     with pytest.raises(ValueError, match="required_tension_fos"):
         read_collapse_result({"schema": SCHEMA, "pile_axial_tension_kn": {"B1": 400.0}},
                              pile_tension_capacities={"B1": 1200.0})
+
+
+def test_reader_takes_shaft_friction_of_a_pile_capacity_result_in_tension():
+    from digitalmodel.geotechnical.pile_capacity import alpha_method_capacity
+
+    cap = alpha_method_capacity(1.0, 20.0, 50.0, 100.0, tip_condition="closed")
+    doc = {"schema": SCHEMA, "pile_axial_tension_kn": {"B1": 1000.0}}
+    r = read_collapse_result(doc, pile_tension_capacities={"B1": cap},
+                             required_tension_fos=2.0, required_tension_fos_source=SOURCE)
+    # Qf = pi x 1.0 x 20 x 0.70711 x 50 = 2221.44 kN; the 353.43 kN tip is not used.
+    assert r.tension_piles.governing_fos == pytest.approx(2.22144, abs=1e-5)
+    assert r.tension_piles.rows[0].not_established

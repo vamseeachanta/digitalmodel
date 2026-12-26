@@ -1,0 +1,1 @@
+- Free-span factor catalogue holds DNV-RP-F105 (2006) Table 2-2 for safety classes low and high: gamma_k 1.0 and 1.30, with gamma_s and gamma_on for all classes (#7298).

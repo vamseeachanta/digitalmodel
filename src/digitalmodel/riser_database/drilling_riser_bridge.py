@@ -23,7 +23,10 @@ dictionary in OrcaFlex units (m, te, kN):
   first row is 2300 kN at zero length in the B01 row, a preloaded spring
   that no linear spring of positive unstretched length represents.
   ``initial_link_tension`` gives the table tension at the link length of
-  the generated geometry (no extrapolation outside the table).
+  the generated geometry (no extrapolation outside the table);
+* the case wave as one regular train named as in the source ('Wave 1') and
+  the case current, which must be zero: the case spec carries only the
+  reference speed, not the current direction or depth profile.
 
 The plan radius of the tensioner points and the top elevation are caller
 inputs (``BRIDGE_KEYS``); :func:`source_tensioner_geometry` reads them from
@@ -50,7 +53,9 @@ MODULAR_BRIDGE_GAPS = (
     "stiffness are not carried",
     "the flex joint and the LMRP and BOP are not written: the riser base is a pinned seabed "
     "anchor at the riser base height",
-    "the case wave and current are not written; only still water is written",
+    "the case wave is written as one regular train 'Wave 1' (type, height, period, heading); "
+    "the stream-function order of the source (5) is not carried, so the generator's default "
+    "applies; a non-zero current is refused: the case holds no current direction or profile",
 )
 
 
@@ -163,6 +168,15 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
                  "z_relative_to": "End A"}],
             "length_tension": table, "damping": t["damping_kn_s_m"]})
     seg = min(b["segment_length_m"], length)
+    wave, current = env["wave"], env["current"]
+    speed = _number("current reference_speed_m_per_s", current["reference_speed_m_per_s"])
+    if speed != 0.0:
+        raise ValueError(f"current reference speed {speed} m/s is not written: the case holds "
+                         "no current direction and profile")
+    trains = [{"name": "Wave 1", "type": wave["type"],
+               "height": _number("wave height_m", wave["height_m"]),
+               "period": _number("wave period_s", wave["period_s"]),
+               "direction": _number("wave heading_deg", wave["heading_deg"])}]
     return {
         "metadata": {"name": case["case_id"],
                      "description": f"Marine drilling riser on a {s['host_type']} host",
@@ -173,7 +187,8 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
             "seabed": {"type": "flat",
                        "stiffness": {"normal": b["seabed_normal_stiffness_kn_m_m2"],
                                      "shear": b["seabed_shear_stiffness_kn_m_m2"]}},
-            "current": {"speed": 0, "direction": 0},
+            "waves": {"trains": trains},
+            "current": {"speed": speed, "direction": 0},
             "wind": {"speed": 0, "direction": 0},
         },
         "riser": {

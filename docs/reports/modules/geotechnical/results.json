@@ -1014,6 +1014,59 @@
         "water_depth_m": 10.0
       }
     },
+    "lateral_soil_response": {
+      "extrapolated_depth_m": 12.0,
+      "fit": {
+        "c1_coefficients_per_deg_power": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "c2_coefficients_per_deg_power": [
+          2.0,
+          0.1,
+          0.0,
+          0.0
+        ],
+        "c3_coefficients_per_deg_power": [
+          10.0,
+          0.0,
+          0.01,
+          0.001
+        ],
+        "maximum_angle_deg": 40.0,
+        "minimum_angle_deg": 20.0
+      },
+      "friction_angles_deg": [
+        20.0,
+        30.0,
+        40.0
+      ],
+      "gamma_layer": {
+        "end_depth_m": 10.0,
+        "end_value_si": 11000.0,
+        "start_depth_m": 0.0,
+        "start_value_si": 9000.0
+      },
+      "inside_depths_m": [
+        0.0,
+        5.0,
+        10.0
+      ],
+      "layer": {
+        "end_depth_m": 10.0,
+        "end_value_si": 3000.0,
+        "start_depth_m": 0.0,
+        "start_value_si": 1000.0
+      },
+      "sand": {
+        "depth_m": 2.0,
+        "diameter_m": 1.0,
+        "friction_angle_deg": 30.0,
+        "subgrade_modulus_n_per_m3": 10000000.0
+      }
+    },
     "lateral_soil_springs": {
       "clay": {
         "depth_m": 5.0,
@@ -1396,6 +1449,114 @@
       "tributary_length_m": 2.0
     },
     "wall_m": 0.025
+  },
+  "lateral_soil_response": {
+    "coefficients": [
+      {
+        "c1_one": 1.0,
+        "c2_one": 4.0,
+        "c3_one": 22.0,
+        "friction_angle_deg": 20.0
+      },
+      {
+        "c1_one": 1.0,
+        "c2_one": 5.0,
+        "c3_one": 46.0,
+        "friction_angle_deg": 30.0
+      },
+      {
+        "c1_one": 1.0,
+        "c2_one": 6.0,
+        "c3_one": 90.0,
+        "friction_angle_deg": 40.0
+      }
+    ],
+    "falling_at_15_m": 0.0,
+    "gamma_at_2_m": 9400.0,
+    "inputs": {
+      "extrapolated_depth_m": 12.0,
+      "fit": {
+        "c1_coefficients_per_deg_power": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "c2_coefficients_per_deg_power": [
+          2.0,
+          0.1,
+          0.0,
+          0.0
+        ],
+        "c3_coefficients_per_deg_power": [
+          10.0,
+          0.0,
+          0.01,
+          0.001
+        ],
+        "maximum_angle_deg": 40.0,
+        "minimum_angle_deg": 20.0
+      },
+      "friction_angles_deg": [
+        20.0,
+        30.0,
+        40.0
+      ],
+      "gamma_layer": {
+        "end_depth_m": 10.0,
+        "end_value_si": 11000.0,
+        "start_depth_m": 0.0,
+        "start_value_si": 9000.0
+      },
+      "inside_depths_m": [
+        0.0,
+        5.0,
+        10.0
+      ],
+      "layer": {
+        "end_depth_m": 10.0,
+        "end_value_si": 3000.0,
+        "start_depth_m": 0.0,
+        "start_value_si": 1000.0
+      },
+      "sand": {
+        "depth_m": 2.0,
+        "diameter_m": 1.0,
+        "friction_angle_deg": 30.0,
+        "subgrade_modulus_n_per_m3": 10000000.0
+      }
+    },
+    "interpolations": [
+      {
+        "depth_m": 0.0,
+        "value_si": 1000.0
+      },
+      {
+        "depth_m": 5.0,
+        "value_si": 2000.0
+      },
+      {
+        "depth_m": 10.0,
+        "value_si": 3000.0
+      },
+      {
+        "depth_m": 12.0,
+        "value_si": 3400.0
+      }
+    ],
+    "refusals": {
+      "depth 12 m without extrapolation": "ValueError: depth outside layer interval",
+      "falling layer extrapolated to 19 m": "ValueError: extrapolated value is negative (-800.0) at depth 19.0 m",
+      "fit angle domain 40 to 20 deg": "ValueError: angle domain must have positive width",
+      "fit coefficients as a list": "ValueError: each cubic fit requires an immutable four-coefficient tuple",
+      "friction angle 45 deg (outside 20 to 40)": "ValueError: friction angle outside the qualified fit domain",
+      "layer end value 10**400": "ValueError: quantities must be finite",
+      "layer end value [3000.0]": "ValueError: quantities must be real numbers",
+      "layer start value None": "ValueError: quantities must be real numbers",
+      "sand_coefficients_one with a coefficient tuple": "ValueError: fit must be a SandCoefficientFit",
+      "sand_coefficients_one with fit None": "ValueError: fit must be a SandCoefficientFit"
+    },
+    "sand_ultimate_n_per_m": 131600.0
   },
   "lateral_soil_springs": {
     "clay_cyclic": [

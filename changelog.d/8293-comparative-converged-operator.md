@@ -1,0 +1,1 @@
+- The OrcaFlex comparative analysis counts converged lines through the shared absolute_residual criterion (|tension_diff_percent| <= 10 %, on the limit within rel_tol 1e-9) and refuses boolean, complex, time, infinite and non-numeric cells (#8293).

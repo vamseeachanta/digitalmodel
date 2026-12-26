@@ -1,0 +1,1 @@
+- The catenary usage page (`docs/domains/catenary/catenary_usage_analysis.md`) is rewritten against the current catenary packages, entry points and tests; a test checks that every path it names exists (#7600).

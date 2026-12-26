@@ -385,7 +385,8 @@ def beyond_table_sensitivity(
     sentinel_ratio; source is non-empty text naming the table. Scalars are
     checked by digitalmodel.common.validate.positive. For every finite input
     in this domain the legacy value is finite and lies between last_value and
-    limit_value. Above the sentinel the legacy call raises, so
+    limit_value; on the sentinel node it is limit_value exactly, as in
+    interp1d. Above the sentinel the legacy call raises, so
     legacy_linear_value is None.
     """
     r = validate.positive("ratio", ratio)
@@ -407,7 +408,13 @@ def beyond_table_sensitivity(
         # Divide first: the fraction lies in (0, 1], so the product cannot
         # overflow or underflow for finite inputs (the difference product can).
         fraction = (r - r_last) / (r_sentinel - r_last)
-        legacy = c_last + (c_inf - c_last) * fraction
+        # On the sentinel node return the node value, as interp1d does:
+        # c_last + (c_inf - c_last) * 1.0 rounds the difference and can land
+        # an ulp outside the bounds, or give 0.0 when c_last/c_inf > 2**53.
+        if fraction == 1.0:
+            legacy = c_inf
+        else:
+            legacy = c_last + (c_inf - c_last) * fraction
         deviation = abs(c_inf - legacy)
     low, high = min(c_last, c_inf), max(c_last, c_inf)
     return {
