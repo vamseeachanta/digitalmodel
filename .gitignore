@@ -496,6 +496,14 @@ docs/reports/*
 !/docs/reports/modules/marine_analysis/results.json
 !/docs/reports/modules/marine_analysis/manifest.json
 !/docs/reports/modules/marine_analysis/README.md
+# Retain the deterministic flange_analysis module report deliverables (#7990).
+!/docs/reports/modules/flange_analysis/
+/docs/reports/modules/flange_analysis/*
+!/docs/reports/modules/flange_analysis/index.html
+!/docs/reports/modules/flange_analysis/changes.json
+!/docs/reports/modules/flange_analysis/results.json
+!/docs/reports/modules/flange_analysis/manifest.json
+!/docs/reports/modules/flange_analysis/README.md
 # Retain the deterministic marine_engineering module report deliverables (#7849).
 !/docs/reports/modules/marine_engineering/
 /docs/reports/modules/marine_engineering/*
@@ -1102,6 +1110,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
 !/scripts/reports/build_structural_analysis_buckling_module_report.py
+!/scripts/reports/build_flange_analysis_module_report.py
 !/scripts/reports/build_plate_capacity_module_report.py
 !/scripts/reports/build_marine_analysis_module_report.py
 !/scripts/reports/build_marine_engineering_module_report.py
