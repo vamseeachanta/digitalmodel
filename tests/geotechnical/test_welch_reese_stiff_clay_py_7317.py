@@ -136,3 +136,62 @@ def test_solved_case_is_in_equilibrium():
     assert abs(out["force_balance_kn"]) < 1e-3
     assert abs(out["moment_balance_kn_m"]) < 1e-2
     assert out["head_displacement_m"] > 0
+
+
+# --- Cyclic loading (Welch and Reese 1972, CHR Research Report 89-10) -------
+# Comparator: Eq. 9.6 (C = 9.6 R**4, report p. 89) and Eq. 10.8
+# (y_c = y_s + y50 C log N, report p. 103), evaluated by hand with base-10
+# logarithms. The base is inferred from the report's Fig. 7.15d (p. 67) read by
+# eye against Fig. 9.2a (p. 87): at p/pu = 0.487 the fitted line rises from
+# y/y50 about 1.06 at N = 1 to about 1.73 at N = 20, a slope of 0.67 per
+# log10(20) = 0.52 (Eq. 9.6 gives 0.54; Fig. 9.2a plots C1 near 0.5), whereas a
+# natural logarithm would give 0.22.
+
+from digitalmodel.geotechnical.welch_reese_stiff_clay_py import (  # noqa: E402
+    welch_reese_1972_stiff_clay_cyclic_py,
+)
+
+
+def _hand_cyclic(y, n):
+    """Static point y_s = 16 y50 R**4 shifted by y50 9.6 R**4 log10 N."""
+    reach = Y50 * (16.0 + 9.6 * math.log10(n))
+    if y >= reach:
+        return PU
+    return PU * (y / reach) ** 0.25
+
+
+@pytest.mark.parametrize("n", [1, 20, 100])
+def test_cyclic_curve_matches_hand_evaluation_of_eq_10_8(n):
+    grid = tuple(sorted(set(GRID + (Y50 * (16.0 + 9.6 * math.log10(n)),))))
+    out = welch_reese_1972_stiff_clay_cyclic_py(CLAY, depth_m=X, diameter_m=B,
+                                                displacements_m=grid, cycles=n)
+    assert out.ultimate_kn_m == pytest.approx(504.0, rel=1e-12)
+    assert out.curve.resistances == pytest.approx(
+        tuple(_hand_cyclic(y, n) for y in grid), rel=1e-12, abs=1e-12)
+
+
+def test_cyclic_point_is_static_point_shifted_by_eq_10_8():
+    # Static point at p/pu = 0.487: y_s = 16 y50 R**4 (Eq. 3.27).
+    r = 0.487
+    ys = 16 * Y50 * r ** 4
+    yc = ys + Y50 * 9.6 * r ** 4 * math.log10(20)    # Eq. 10.8 with Eq. 9.6
+    assert yc == pytest.approx(ys * (1 + 0.6 * math.log10(20)), rel=1e-12)  # Eq. 9.8
+    out = welch_reese_1972_stiff_clay_cyclic_py(CLAY, depth_m=X, diameter_m=B,
+                                                displacements_m=(0.0, yc), cycles=20)
+    assert out.curve.resistances[1] == pytest.approx(r * PU, rel=1e-12)
+
+
+def test_one_cycle_is_the_static_curve():
+    static = welch_reese_1972_stiff_clay_static_py(CLAY, depth_m=X, diameter_m=B,
+                                                   displacements_m=GRID)
+    cyclic = welch_reese_1972_stiff_clay_cyclic_py(CLAY, depth_m=X, diameter_m=B,
+                                                   displacements_m=GRID, cycles=1)
+    assert cyclic.curve.resistances == pytest.approx(static.curve.resistances,
+                                                     rel=1e-12, abs=1e-12)
+
+
+@pytest.mark.parametrize("n", [0, 0.5, -3, float("nan")])
+def test_cycles_below_one_are_refused(n):
+    with pytest.raises(ValueError):
+        welch_reese_1972_stiff_clay_cyclic_py(CLAY, depth_m=X, diameter_m=B,
+                                              displacements_m=GRID, cycles=n)
