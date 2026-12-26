@@ -114,3 +114,18 @@ def test_unspecified_reference_inertia_is_refused(tmp_path):
     copy_dir = _copy_with(tmp_path, A02, "Arch", HydrodynamicInertia=[None, 459, 1938])
     with pytest.raises(ValueError, match="HydrodynamicInertia"):
         lsc.assembly_lumped_hydrodynamics(copy_dir, "Arch")
+
+
+def test_parent_tensors_stay_in_the_parent_axes(arch):
+    # 'Arch' is the parent: its own axes are the parent axes, so its
+    # InitialAttitude (a placement in global axes) does not turn its tensors.
+    # Local x has Ca^r 0, so an angular acceleration about x gives no moment.
+    assert lsc.assembly_rotational_added_moment(
+        arch, angular_acceleration_rad_s2=[1.0, 0.0, 0.0])["moment_nm"] == [0.0, 0.0, 0.0]
+    out = lsc.assembly_rotational_added_moment(arch, angular_acceleration_rad_s2=[0.0, 1.0, 0.0])
+    assert out["moment_nm"] == pytest.approx([0.0, -229_500.0, 0.0], abs=1e-9)
+    assert np.array(arch["rotational_added_inertia_tensor_kg_m2"]) == pytest.approx(
+        np.diag([0.0, 229_500.0, 387_600.0]), abs=1e-9)
+    # The translational added mass follows the same rule: diagonal along the parent axes.
+    added = np.array(arch["added_mass_tensor_kg"])
+    assert added == pytest.approx(np.diag(np.diag(added)), abs=1e-9)

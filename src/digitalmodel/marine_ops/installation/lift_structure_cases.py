@@ -511,7 +511,8 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
       (``docs/domains/orcaflex/reference/6d-buoys-lumped-properties.md``,
       "Fluid inertia specified by diagonal values"), the hydrodynamic mass
       ``~`` meaning volume x water density and a value in te otherwise. A
-      part turned by its ``InitialAttitude`` adds R A R^T, with R from
+      child part turned by its ``InitialAttitude`` adds R A R^T (the parent's
+      own axes are the parent axes, so its attitude turns nothing), with R from
       :func:`_axis_rotation`; diagonal values method only. ``added_mass_kg``
       is the diagonal of that tensor; for parts at attitude (0, 0, 0) it is
       the plain axis-wise sum;
@@ -634,7 +635,7 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
                                  "AddedInertiaCoefficient must be numbers ('~' is not read)")
             local_rot[axis][axis] = (float(inertia_ca[axis]) * float(inertia_ref[axis])
                                      * 1000.0)
-        if is_turned:
+        if is_turned and b is not parent:  # the parent axes are the parent buoy's own
             rotation = _axis_rotation(attitude)
             part_added = _turned_tensor(rotation, local)
             part_drag = _turned_tensor(rotation, local_drag)
