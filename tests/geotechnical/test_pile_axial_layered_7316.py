@@ -39,7 +39,7 @@ def _case(profile, penetration=20.0, tip="closed"):
 def test_clay_over_sand_hand_check():
     result = evaluate_case(_case(CLAY_OVER_SAND), catalogue_directory=DIRECTORY)
     # Clay 0-8 m: sigma' = 6 z at slice mid-depths; f = alpha su.
-    clay = math.fsum(_alpha(20.0, 6.0 * (i + 0.5)) * 20.0 for i in range(8))
+    clay = math.fsum(_alpha(20.0, 6.0 * 0.8 * (i + 0.5)) * 20.0 * 0.8 for i in range(10))
     # Sand 8-20 m: sigma' = 48 + 9 (z - 8) at every slice mid-depth (#7332 read);
     # the tip takes 156 kPa.
     sigmas = [48.0 + 9.0 * (i + 0.5) for i in range(12)]

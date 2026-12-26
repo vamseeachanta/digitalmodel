@@ -45,6 +45,8 @@ import warnings
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from digitalmodel.common.validate import non_negative
+
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE = ROOT / "examples" / "hydrodynamics" / "fender_design"
 
@@ -168,19 +170,32 @@ class Agreement:
     both_error: int = 0
     text_equal: int = 0
     disagree: list[tuple[str, str, str]] = field(default_factory=list)
+    missing: list[str] = field(default_factory=list)  # formula cells the reference did not evaluate
+    coverage: str = "complete"                        # "not established" when any cell is missing
 
 
 def compare(lo: dict[str, object], ref: dict[str, object], *, rel: float = 1e-9) -> Agreement:
-    """Agreement of LibreOffice values with a reference engine, over the formula cells of ``lo``."""
+    """Agreement of LibreOffice values with a reference engine, over the formula cells of ``lo``.
+
+    ``rel`` is a finite, non-negative relative tolerance. Two errors agree only
+    when their codes match (``#N/A`` against ``#DIV/0!`` is a disagreement).
+    A cell of ``lo`` that ``ref`` did not evaluate is listed in ``missing``
+    and makes ``coverage`` "not established".
+    """
+    rel = non_negative("rel", rel)
     a = Agreement()
     for key, x in sorted(lo.items()):
         if key not in ref:
+            a.missing.append(key)
             continue
         y = ref[key]
         a.cells += 1
         nx, ny = _number(x), _number(y)
-        if _is_error(x) and _is_error(y):
-            a.both_error += 1
+        if _is_error(x) or _is_error(y):
+            if _is_error(x) and _is_error(y) and str(x).upper() == str(y).upper():
+                a.both_error += 1
+            else:
+                a.disagree.append((key, repr(x), repr(y)))
         elif nx is not None and ny is not None and not (math.isnan(nx) or math.isnan(ny)):
             d = abs(nx - ny) / max(abs(nx), abs(ny), 1e-300)
             a.max_rel_diff = max(a.max_rel_diff, d if nx != ny else 0.0)
@@ -192,6 +207,8 @@ def compare(lo: dict[str, object], ref: dict[str, object], *, rel: float = 1e-9)
             a.text_equal += 1
         else:
             a.disagree.append((key, repr(x), repr(y)))
+    if a.missing:
+        a.coverage = "not established"
     return a
 
 
@@ -254,6 +271,7 @@ def run(work: Path) -> dict:
         row = {"formula_cells": len(lo), "seconds_libreoffice": round(t_lo, 2),
                "seconds_formulas": round(t_fx, 2), "vs_formulas": asdict(agree)}
         row["vs_formulas"]["disagree"] = agree.disagree[:20]
+        row["vs_formulas"]["missing"] = agree.missing[:20]
         if matched:
             worst = 0.0
             for i, m in enumerate(methods, start=2):

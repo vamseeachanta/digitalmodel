@@ -23,7 +23,7 @@ mid-depth, and the end bearing is evaluated separately at the tip depth L
 exactly; it over-reads a concave kink (the Table 1 friction limit, the clay
 alpha law) by a slice-squared term, for the sand limit beta gamma' h^2 / 8 per
 unit perimeter. ``slice_m`` is therefore bounded by a tenth of the shortest
-penetration (at least ten slices per pile); that bound is a choice of this
+penetration (at least ten slices per pile and per penetrated clay layer); that bound is a choice of this
 module, not a clause of the standard. Water depth is carried for the solver but does not enter
 the capacity, which depends on effective stress only.
 
@@ -286,7 +286,7 @@ def expand_cases(
     return cases
 
 
-def _strata(soil: dict[str, Any]) -> list[dict[str, Any]]:
+def _strata(soil: dict[str, Any], length: float) -> list[dict[str, Any]]:
     """Soil as a list of strata from the mudline: top, bottom, gamma', su law."""
     if soil["type"] != "layered":
         return [{"type": soil["type"], "top_m": 0.0, "bottom_m": math.inf,
@@ -298,6 +298,9 @@ def _strata(soil: dict[str, Any]) -> list[dict[str, Any]]:
     strata, top = [], 0.0
     for layer in soil["layers"]:
         bottom = top + layer["thickness_m"]
+        # A decimal interface such as 3.1 + 4.1 can fall just short of a 7.2 m tip.
+        if math.isclose(bottom, length, rel_tol=0.0, abs_tol=1e-9):
+            bottom = length
         strata.append({"type": layer["type"], "top_m": top, "bottom_m": bottom,
                        "gamma": layer["submerged_unit_weight_kn_m3"],
                        "su_top_kpa": layer.get("su_top_kpa"),
@@ -330,7 +333,7 @@ def _layers(case: dict[str, Any], directory: str | Path) -> list[dict[str, Any]]
     """Shaft slices, each with the stresses at its own mid-depth (no tip values)."""
     soil = case["soil"]
     length, slice_m = _slice_length(case)
-    strata = _strata(soil)
+    strata = _strata(soil, length)
     if strata[-1]["bottom_m"] < length - 1e-9:
         raise ValueError(f"layered profile does not reach the pile tip ({strata[-1]['bottom_m']:g} m "
                          f"< {length:g} m); soil below is not established")
@@ -344,6 +347,8 @@ def _layers(case: dict[str, Any], directory: str | Path) -> list[dict[str, Any]]
             sand = sand_parameters_from_catalogue(stratum["relative_density"], stratum["soil"],
                                                   directory)
         count = max(1, math.ceil((bottom - top) / slice_m - 1e-9))
+        if stratum["type"] == "clay":
+            count = max(10, count)
         thickness = (bottom - top) / count
         for index in range(count):
             z_mid = top + (index + 0.5) * thickness
@@ -360,7 +365,7 @@ def _layers(case: dict[str, Any], directory: str | Path) -> list[dict[str, Any]]
 def _tip_unit_bearing(case: dict[str, Any], directory: str | Path) -> float:
     """Unit end bearing (kPa) at the tip depth L: Sec. 8.1.3, Eq. 20 or Sec. 8.1.4, Eq. 22."""
     length = case["geometry"]["penetration_m"]
-    strata = _strata(case["soil"])
+    strata = _strata(case["soil"], length)
     # The tip stratum is the deepest one that starts above the tip.
     stratum = [s for s in strata if s["top_m"] < length][-1]
     if stratum["type"] == "clay":
@@ -372,9 +377,14 @@ def _tip_unit_bearing(case: dict[str, Any], directory: str | Path) -> float:
 def _evaluate_cpt_case(case: dict[str, Any], direction: str) -> dict[str, Any]:
     """Unified CPT-based capacity of a ``type: cpt`` case (Lehane et al. 2020)."""
     geometry, soil = case["geometry"], case["soil"]
-    _check_cpt_profile(soil)
-    diameter, wall = geometry["outer_diameter_m"], geometry["wall_thickness_m"]
+    _slice_length(case)
+    diameter = validate.positive("outer_diameter_m", geometry["outer_diameter_m"])
+    wall = geometry["wall_thickness_m"]
     if wall is not None:
+        if geometry["tip_condition"] is not None:
+            raise ValueError("a CPT case cannot specify both wall_thickness_m and tip_condition")
+        wall = validate.in_range("wall_thickness_m", wall, 0.0, diameter / 2,
+                                 low_inclusive=False, high_inclusive=False)
         inner = diameter - 2.0 * wall
     elif geometry["tip_condition"] == "closed":
         inner = 0.0

@@ -132,9 +132,9 @@ def test_layered_tip_is_in_the_bottom_stratum_and_slices_stay_mid_depth():
     result = evaluate_case(case, catalogue_directory=DIRECTORY)
     # Sand 8-20 m: sigma' = 48 + 9 (z - 8) is linear and below the cap (0.46 x 156 = 71.8),
     # so the sand shaft is exact: 0.46 x pi x 12 x (48 + 156) / 2 = 1769.4 kN.
-    clay = math.fsum(min(1.0, 0.5 * (20.0 / (6.0 * (i + 0.5))) ** -0.5
-                         if 20.0 <= 6.0 * (i + 0.5) else 0.5 * (20.0 / (6.0 * (i + 0.5))) ** -0.25)
-                     * 20.0 for i in range(8)) * math.pi
+    clay = math.fsum(min(1.0, 0.5 * (20.0 / (6.0 * 0.8 * (i + 0.5))) ** -0.5
+                         if 20.0 <= 6.0 * 0.8 * (i + 0.5) else 0.5 * (20.0 / (6.0 * 0.8 * (i + 0.5))) ** -0.25)
+                     * 20.0 * 0.8 for i in range(10)) * math.pi
     sand = 0.46 * math.pi * 12.0 * (48.0 + 156.0) / 2.0
     assert result["skin_friction_kn"] == pytest.approx(clay + sand, rel=1e-12)
     assert result["end_bearing_kn"] == pytest.approx(40.0 * 156.0 * math.pi / 4.0, rel=1e-12)
@@ -315,3 +315,32 @@ def test_cpt_column_with_nan_or_missing_is_refused():
         with pytest.raises(ValueError):
             expand_cases(water_depths_m=[100.0], diameters_m=[1.0], penetrations_m=[20.0],
                          soil_profiles=[bad], tip_condition="closed")
+
+
+def _clay_layer(thickness, su):
+    return {"type": "clay", "thickness_m": thickness, "submerged_unit_weight_kn_m3": 6.0,
+            "su_top_kpa": su, "su_gradient_kpa_per_m": 0.0}
+
+
+@pytest.mark.parametrize("penetration", [7.2, 7.20001])
+def test_tip_at_decimal_interface_or_just_inside_sand(penetration):
+    profile = {"name": "split", "status": "synthetic", "basis": "assumed", "type": "layered",
+               "layers": [_clay_layer(3.1, 10), _clay_layer(4.1, 10), {**SAND, "thickness_m": 5}]}
+    case, = expand_cases(water_depths_m=[100], diameters_m=[1], penetrations_m=[penetration],
+                         soil_profiles=[profile], tip_condition="closed", slice_m=0.1)
+    # Eq. 20 on the interface, Eq. 22 after entering the sand.
+    q = 9 * 10 if penetration == 7.2 else 40 * (6 * 7.2 + 10 * (penetration - 7.2))
+    assert evaluate_case(case)["end_bearing_kn"] == pytest.approx(q * math.pi / 4)
+
+
+def test_thin_clay_crust_agrees_with_integrated_alpha_law():
+    profile = {"name": "crust", "status": "synthetic", "basis": "assumed", "type": "layered",
+               "layers": [_clay_layer(2, 500), _clay_layer(18, 10)]}
+    case, = expand_cases(water_depths_m=[100], diameters_m=[1], penetrations_m=[20],
+                         soil_profiles=[profile], tip_condition="closed", slice_m=2)
+    # Eq. 17 and 18: integrate z**0.25 to 2 m, then sqrt(z) until alpha reaches 1.
+    cap = 40 / 6
+    crust = 500 * (12 / 500)**0.25 / 1.25
+    lower = math.sqrt(60) * (cap**1.5 - 2**1.5) / 3 + 10 * (20 - cap)
+    expected = math.pi * (crust + lower + 9 * 10 / 4)
+    assert evaluate_case(case)["total_capacity_kn"] == pytest.approx(expected, rel=0.01)
