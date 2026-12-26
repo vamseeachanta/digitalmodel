@@ -263,7 +263,6 @@ rows:
       error in percent, built by mooring_analysis/comprehensive_analysis/pretension.py)
     class: gap
     follow_up: 8293
-
   - module: src/digitalmodel/solvers/openfoam/validation/__init__.py
     line: 192
     operator: >-
