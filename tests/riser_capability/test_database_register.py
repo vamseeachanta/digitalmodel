@@ -572,9 +572,9 @@ def test_spudcan_penetration_catalogue_is_registered_and_recounted(builder):
     assert all(r["status"] == "cited" for r in records)
     row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
     assert row["category"] == "Soil"
-    # Hossain et al. (2019) Sites 2 to 5, with Site 5 also on its weighted-average
-    # clay strength, are the five catalogue rows (#7342, #7321).
-    assert row["count"] == len(records) == 5
+    # Hossain et al. (2019) Sites 1 to 5, with Site 5 also on its weighted-average
+    # clay strength, are the six catalogue rows (#7342, #7321).
+    assert row["count"] == len(records) == 6
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
@@ -754,8 +754,8 @@ def test_regional_metocean_is_registered_with_resolved_citations(builder):
     # GoM West and West-Central, Buchan Deep, buoy 44008, PIL200, Rottnest Island 02, Exmouth and Cape Naturaliste 02 (#7617).
     # PIL100 (#7311).
     # Albacora P-25 (#7310). NDBC 42002 West Gulf (#7308).
-    # Ekofisk platform (#7309). Buoy 44017 (#7312). PIRATA 6S 8E, West Africa (#7310).
-    assert row["count"] == len(regions) == 14
+    # Ekofisk platform (#7309). Buoy 44017 (#7312). PIRATA 6S 8E, West Africa (#7310). Heidrun platform (#7309).
+    assert row["count"] == len(regions) == 15
     assert row["unit"] == "regions"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per region and nested entry resolved in sources.yml"
@@ -1110,6 +1110,22 @@ def test_rigid_jumper_families_are_registered_and_recounted(builder):
     assert row["category"] == "Rigid jumpers and spools"
     # Inverted-U, M, U and Z-spool families (#7454).
     assert row["count"] == len(records) == 4
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7302: the flexible jumper catalogue is a register row with recounted, cited records.
+def test_flexible_jumper_catalogue_is_registered_and_recounted(builder):
+    path = "data/flexible_jumpers/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/flexible_jumpers/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" and r["citation_id"] in citations for r in records)
+    # The rows are read from the public OrcaFlex A03 example model, not from a project.
+    assert {citations[r["citation_id"]]["source_class"] for r in records} == {"public_example_model"}
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Flexible jumpers"
+    # A03 production, gas-injection and water-injection jumpers.
+    assert row["count"] == len(records) == 3
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
