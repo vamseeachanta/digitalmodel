@@ -61,7 +61,11 @@ soft-string form of Johancsik, Friesen and Dawson (1984), "Torque and Drag in
 Directional Wells - Prediction and Measurement", JPT 36(6), SPE-11380-PA, an
 element of buoyed weight ``W`` on a straight path (no dogleg, so no tension
 term) has the normal force ``N = |W| sin(theta)`` and the torque loss
-``mu N r``. Here ``W`` per metre is the sheet weight in air less the
+``mu N r``. With the optional ``turn_rate_deg_per_30m`` the path keeps its
+inclination and turns in azimuth at a constant rate ``a``, so the element
+normal force ``sqrt((T da sin(theta))^2 + (T dtheta + W sin(theta))^2)``
+becomes ``sin(theta) sqrt((a T)^2 + W^2)`` per metre, with ``T`` the
+effective tension at each joint midpoint (one element per joint). Here ``W`` per metre is the sheet weight in air less the
 closed-end displacement plus the capacity times their fluid weights, and
 ``r`` is half the sheet tool-joint OD (the tool joints touch the wall). The
 torque falls linearly along each joint type, from the surface torque toward
@@ -121,8 +125,9 @@ NOT_ESTABLISHED = (
     "tool-joint torsional yield only; the premium column gives no tool-joint torque "
     "values, so with condition='premium' the tool-joint torque is not screened",
     "torque loss to wall friction: without wall_contact the surface torque is carried "
-    "unchanged down the string; with it, a straight inclined string only (no doglegs, no "
-    "tension term, axial ledger kept vertical)",
+    "unchanged down the string; with it, a constant inclination, straight or with a "
+    "constant azimuth turn rate (no build or drop of inclination, no drag, axial ledger "
+    "kept vertical)",
     "tool joint and upset lengths: the joint is one equivalent section, so the stretch is an upper bound",
 )
 
@@ -307,7 +312,9 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
     ``slips`` (optional) holds ``slip_length_m``, ``taper_angle_deg`` and
     ``friction_coefficient`` for the slip-crush check of the top joint type.
     ``wall_contact`` (optional) holds ``inclination_deg`` (0 <= theta < 90)
-    and ``friction_factor`` (>= 0) for the torque loss to wall friction, see
+    and ``friction_factor`` (>= 0), and optionally ``turn_rate_deg_per_30m``
+    (>= 0, azimuth turn at constant inclination), for the torque loss to wall
+    friction, see
     the module docstring; without it the torque is carried unchanged.
     """
     if not isinstance(source, str) or not source.strip():
@@ -336,17 +343,21 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
                 "slip_length_m", "taper_angle_deg", "friction_coefficient"}:
             raise ValueError("slips must give slip_length_m, taper_angle_deg and "
                              "friction_coefficient, and nothing else")
-    sin_theta = mu_w = 0.0
+    sin_theta = mu_w = turn_rad_m = 0.0
     if wall_contact is not None:
-        if not isinstance(wall_contact, dict) or set(wall_contact) != {
-                "inclination_deg", "friction_factor"}:
+        if not isinstance(wall_contact, dict) or not (
+                {"inclination_deg", "friction_factor"} <= set(wall_contact)
+                <= {"inclination_deg", "friction_factor", "turn_rate_deg_per_30m"}):
             raise ValueError("wall_contact must give inclination_deg and friction_factor, "
-                             "and nothing else")
+                             "optionally turn_rate_deg_per_30m, and nothing else")
         theta = _number(wall_contact["inclination_deg"], "inclination_deg")
         if theta >= 90.0:
             raise ValueError("inclination_deg must be < 90")
         mu_w = _number(wall_contact["friction_factor"], "friction_factor")
         sin_theta = math.sin(math.radians(theta))
+        if "turn_rate_deg_per_30m" in wall_contact:
+            turn = _number(wall_contact["turn_rate_deg_per_30m"], "turn_rate_deg_per_30m")
+            turn_rad_m = math.radians(turn) / 30.0
 
     def q(value: float, unit: str, status: str = "assumed", basis: str = src) -> Quantity:
         return Quantity(value, unit, status, basis)
@@ -375,8 +386,17 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         eq_a_o = row["closed_end_displacement_l_m"] * L_PER_M
         eq_a_i = row["capacity_l_m"] * L_PER_M
         w_e = g * (row["adjusted_weight_lb_ft"] * LB / FT - rho_o * eq_a_o + rho_i * eq_a_i)
-        loss = (mu_w * abs(w_e) * sin_theta * (sec.depth_bottom_m - sec.depth_top_m)
-                * row["tool_joint_od_in"] * IN / 2)
+        length = sec.depth_bottom_m - sec.depth_top_m
+        r_tj = row["tool_joint_od_in"] * IN / 2
+        if turn_rad_m == 0.0:
+            loss = mu_w * abs(w_e) * sin_theta * length * r_tj
+        else:
+            # One element per joint, effective tension at the joint midpoint.
+            dl = length / count
+            te_t, te_b = sec.effective_tension_top_n, sec.effective_tension_bottom_n
+            loss = mu_w * sin_theta * r_tj * dl * sum(
+                math.hypot(turn_rad_m * (te_t + (te_b - te_t) * (j + 0.5) / count), w_e)
+                for j in range(count))
         t_top, t_left = t_left, max(t_left - loss, 0.0)
         t_sec = sign * t_top
         tube = row if condition == "new" else row["premium"]
@@ -430,7 +450,11 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
                    "torque_reaches_bottom": t_left > 0.0 or torque == 0.0,
                    "method": ("Johancsik, Friesen and Dawson (1984), JPT 36(6), SPE-11380-PA, "
                               "soft string: N = |W| sin(theta), torque loss mu N r, "
-                              "r = tool-joint OD / 2, straight inclined path")}
+                              "r = tool-joint OD / 2, "
+                              + ("straight inclined path" if turn_rad_m == 0.0 else
+                                 "constant inclination with an azimuth turn (dogleg): "
+                                 "N = sin(theta) sqrt((T a)^2 + W^2) per metre, T the "
+                                 "effective tension at each joint midpoint"))}
     keys = ("tube_utilisation", "tool_joint_utilisation", "combined_utilisation")
     gov = max(out, key=lambda s: max(s[k] for k in keys))
     tkeys = ("make_up_torque_utilisation", "tool_joint_torsion_utilisation")

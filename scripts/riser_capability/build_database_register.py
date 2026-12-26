@@ -35,6 +35,7 @@ INPUTS = (
     ("Tensioners", "data/riser_tensioners/data.json", "records", "records"),
     ("Steel catenary risers", "data/scr_configurations/data.json", "records", "records"),
     ("Steel catenary risers", "data/scr_design_bases/data.json", "records", "published design bases"),
+    ("Steel catenary risers", "data/scr_field_installations/data.json", "records", "named-field installations"),
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_string_joints/data.json", "records",
@@ -59,6 +60,7 @@ INPUTS = (
     ("Vessels", "data/vessels/processed/crane_summary.csv", "", "rows"),
     ("Vessels", "data/vessels/processed/particulars.csv", "", "rows"),
     ("Vessels", "data/vessels/processed/rao_datasets.csv", "", "rows"),
+    ("Vessels", "data/floating_hosts/data.json", "records", "floating host records"),
     ("Floating wind platforms", "data/floating_wind_platforms/data.json", "records", "records"),
     ("Subsea structures for lifting and installation", "data/subsea_lift_structures/data.json", "records",
      "structure records"),
@@ -81,7 +83,7 @@ INPUTS = (
 )
 # Rule lists counted by the "rules" selector of data/environmental_load_cases (#7288).
 LOAD_CASE_RULES = ("return_period_rules", "combination_rules", "direction_count_rules",
-                   "associated_return_period_rules", "alignment_rules")
+                   "associated_return_period_rules", "alignment_rules", "dominant_effect_candidate_rules")
 # Category, directory, count unit, member suffixes excluded by name. One direct member is one file.
 LIBRARIES = (
     ("Line pipe and tubulars", "config/pipe/", "pipe configuration files", (".bat",)),
@@ -104,6 +106,7 @@ NON_CATALOGUE = {
         "DATASET_CITATIONS", "EXCLUDED_DATASETS", "GUSSET_CHECK_LENGTH_MM", "WELD_GROUPS"),
     "src/digitalmodel/fatigue/fatlas_growth_multiaxial.py": ("DATASETS", "GROWTH_CASES", "STEEL_FAMILIES"),
     "src/digitalmodel/fatigue/fatg.py": ("FATG_BLOCK_FACTORS", "FATG_DIRECTION_FACTOR_PRESETS", "FATG_SPREADING_MATRIX"),
+    "src/digitalmodel/fatigue/fatigue_margin.py": ("METHOD_REFERENCES_MARGIN", "METHOD_REFERENCES_RAINFLOW"),
 }
 FATIGUE_ROOT = "src/digitalmodel/fatigue"
 # Only the checkout's trusted implementations may be executed, even for a copied input tree.
@@ -218,6 +221,17 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
                     raise ValueError(f"{relative}: {row.get('id', f'record {index}')} citation_id "
                                      f"{row['citation_id']!r} is not in sources.yml")
             provenance = "citation_id per row resolved in sources.yml"
+        elif "citation_ids" in fields and "citations" in sources:
+            citations = sources["citations"]
+            keys = set(citations) if isinstance(citations, dict) else {c.get("id") for c in citations if isinstance(c, dict)}
+            for index, row in enumerate(records):
+                name = row.get("id", f"record {index}")
+                if not row.get("citation_ids"):
+                    raise ValueError(f"{relative}: {name} has no citation_ids")
+                unresolved = sorted(set(row["citation_ids"]) - keys)
+                if unresolved:
+                    raise ValueError(f"{relative}: {name} citation_ids {unresolved} are not in sources.yml")
+            provenance = "citation_ids per row resolved in sources.yml"
     elif selector == "rules":
         data = read_json(root, relative)
         records = [row for key in LOAD_CASE_RULES for row in array(data[key], key)]
@@ -526,7 +540,10 @@ def render(register: dict) -> dict[str, bytes]:
              "| 18 | 2026-12-25 | Count the subsea lift-structure catalogue (#7305); resolve each citation_id of a records row in sources.yml. Recount the regional metocean regions (8 after #7617). |",
              "| 19 | 2026-12-25 | Count the buoy-record wave scatter catalogue (#7313) under Metocean; resolve each citation_id of a records row in sources.yml. |",
              "| 20 | 2026-12-25 | Count the DNV-OS-E301 (2010) associated return-period and alignment rules (#7288) in the load-case row (12 rule rows); resolve each citation_id in sources.yml. |",
-             "| 21 | 2026-12-25 | Count the SCR touchdown soil catalogue (#7289) under Soil; read record fields of a schema that holds one of several row kinds (oneOf). |", "",
+             "| 21 | 2026-12-25 | Count the SCR touchdown soil catalogue (#7289) under Soil; read record fields of a schema that holds one of several row kinds (oneOf). |",
+             "| 22 | 2026-12-25 | Recount the published SCR design bases (#7289): 4 after the SI paper row (Ogbeifun et al. 2021, Table 2). |",
+             "| 23 | 2026-12-25 | Count the DNV-OS-E301 (2010) A206 dominant-effect candidates (#7288) in the load-case row (16 rule rows). |",
+             "| 24 | 2026-12-26 | Count the floating host catalogue (#7304) under Vessels; resolve each citation_ids entry in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
