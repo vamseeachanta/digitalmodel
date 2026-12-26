@@ -55,7 +55,9 @@ routes:
   C5: '#7150'
 c1_c3_limits: 'The ANSYS runner (ansys/runner.py and ansys/cylinder_runner.py) launches through the supervisors
   of ansys/cylinder_process.py; C1 and C3 of that launch path are assessed in the cylinder_process.py row,
-  by reading runner.py and cylinder_runner.py. ghs/_owned_process.py launches through ctypes CreateProcessW, outside the subprocess scan; it
+  by reading runner.py and cylinder_runner.py. Callers of cylinder_runner.launch_case that add partial
+  controls before launch (ansys/cylinder_adapter.py make_execution_adapters, ansys/cylinder_canary.py _preflight,
+  ansys/cylinder_diagnostic_preflight.py) were not assessed in that row. ghs/_owned_process.py launches through ctypes CreateProcessW, outside the subprocess scan; it
   has no row and was not assessed.'
 rows:
 - module: src/digitalmodel/ansys/analysis_intake.py
