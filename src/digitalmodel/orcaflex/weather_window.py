@@ -419,9 +419,9 @@ class WoWEstimate(BaseModel):
 
         Domain: hs_limit and time_step_hours are finite positive real scalars
         (TypeError for booleans, text, None or complex). hs_timeseries is a
-        1-D series of nonnegative real numbers or NaN; bytes-like or text
-        records, booleans, complex, time values, None and masked entries are
-        refused with ValueError. An Hs within 1e-9 relative of hs_limit counts
+        1-D series of nonnegative real numbers or NaN; bytes, str or
+        list-of-text records, booleans, complex, time values, None and masked
+        entries are refused with ValueError. An Hs within 1e-9 relative of hs_limit counts
         as on it. The step count is the duration over the time step, rounded
         up unless within 1e-9 relative of a whole number; a count that is not
         a finite positive integer is refused with ValueError.
