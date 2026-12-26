@@ -103,9 +103,11 @@ class MemberCapacityChecker:
         With buckling_curve_y and buckling_curve_z (EN 1993-1-1 Table 6.2
         curve per axis: "a0", "a", "b", "c" or "d") chi is the 6.3.1.2
         reduction min(chi_y, chi_z), lambda_bar = sqrt(N_Rk / N_cr), and the
-        result carries COMBINED_CURVE_REFERENCE. The 6.3.1.2(4) waiver
-        (N / N_cr <= 0.04) is not applied. The sum stays linear, without the
-        6.3.3 interaction factors. Without the curves the Euler screen below
+        result carries COMBINED_CURVE_REFERENCE. No slenderness or N / N_cr
+        waiver of buckling is applied (assumed: EN 1993-1-1 6.3.1.2(4) lets
+        buckling be ignored for N / N_cr <= 0.04; that paragraph and threshold
+        are not checked against a published copy). The sum stays linear,
+        without the 6.3.3 interaction factors. Without the curves the Euler screen below
         is used.
 
         This is not the EN 1993-1-1 member check. chi is the Euler ratio
@@ -149,7 +151,8 @@ class MemberCapacityChecker:
                 (tension: this screen has no tension-plus-bending check, use
                 check_tension_member); a design resistance is zero or
                 infinite; only one buckling curve is given; or a curve is not
-                one of a0, a, b, c, d (a non-text curve is a TypeError).
+                one of a0, a, b, c, d (a non-text curve is a TypeError, also
+                when the other curve is None).
         """
         N = _v.finite("N", N)
         M_y = _v.finite("M_y", M_y)
@@ -168,12 +171,12 @@ class MemberCapacityChecker:
                 "not covered by this screen, use check_tension_member with the tension "
                 "as a positive force"
             )
-        if (buckling_curve_y is None) != (buckling_curve_z is None):
-            raise ValueError("give both buckling_curve_y and buckling_curve_z, or neither")
         for name, curve in (("buckling_curve_y", buckling_curve_y),
                             ("buckling_curve_z", buckling_curve_z)):
             if curve is not None and not isinstance(curve, str):
                 raise TypeError(f"{name} must be text (a0, a, b, c or d), got {curve!r}")
+        if (buckling_curve_y is None) != (buckling_curve_z is None):
+            raise ValueError("give both buckling_curve_y and buckling_curve_z, or neither")
         fy = _v.positive("material.yield_strength", self.material.yield_strength)
 
         # Capacities

@@ -1,7 +1,8 @@
 """#6740: check_combined_loading can take chi from the EN 1993-1-1 6.3.1.2 curves.
 
 With buckling_curve_y and buckling_curve_z given, chi is the 6.3.1.2 reduction
-(Eqs. 6.49 and 6.50 with the Table 6.1 imperfection factor) per axis, and the
+(Eq. 6.49 with lambda_bar = sqrt(A f_y / N_cr) and the Table 6.1
+imperfection factor) per axis, and the
 smaller one governs. Without them the Euler-ratio screen is unchanged. The sum
 stays linear: the 6.3.3 interaction factors are not applied.
 """
@@ -94,3 +95,12 @@ def test_non_text_curve_refused(bad):
 def test_nan_force_still_refused_with_curves():
     with pytest.raises(ValueError):
         _check(n=float("nan"), buckling_curve_y="b", buckling_curve_z="b")
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), float("nan"), 1, b"b"])
+def test_non_text_curve_is_type_error_even_when_other_curve_is_none(bad):
+    # Round 2 nit: the pairing check used to run first and raise ValueError.
+    with pytest.raises(TypeError, match="buckling_curve_y"):
+        _check(buckling_curve_y=bad)
+    with pytest.raises(TypeError, match="buckling_curve_z"):
+        _check(buckling_curve_z=bad)
