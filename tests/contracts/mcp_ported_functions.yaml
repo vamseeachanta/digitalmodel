@@ -411,6 +411,22 @@ functions:
     expected: 2048.364153627311
     source: website parity, generator_sizing_screen "Synthetic 1800 kW site at 1500 m and 40 C, 1000 kW units, n+1 (the tool example)" (aceengineer-website#655, digitalmodel fdeec718); by hand, altitude derating 1 - 0.01 x (1500 - 1000)/100 = 0.95, temperature derating 1 - 0.005 x (40 - 25) = 0.925, combined 0.87875, 1800 / 0.87875 = 2048.364 kW; the call also checks 3 units running and 4 in total (1000 kW units, n+1) and the step dip 0.15 x 1100 / (3750 + 0.15 x 1100) = 4.2146 % (step 400 / 0.8 + 600 = 1100 kVA). The derating rates are caller inputs, not ISO 8528 or ISO 3046-1 values (digitalmodel#8065)
 
+  - path: digitalmodel.power.generation_screens.microgrid_load_step_screen
+    tool: microgrid_load_step_screen
+    tool_file: mcp-server/tools/microgrid-load-step-screen.js
+    parameters: [inertia_constant_h_s, droop_pct, system_mva, step_load_mw, spinning_reserve_mw, governor_time_constant_s, load_damping_pu, nominal_frequency_hz, nadir_limit_hz, rocof_limit_hz_per_s]
+    output: frequency_nadir_deviation_hz
+    expected: -0.38953081775768245
+    source: hand, the tool example; 100 MVA island, H 5 s, 5 % droop, Tg 0.5 s, 10 MW step with 20 MW reserve, D 0, 60 Hz (aceengineer-website#643, digitalmodel#8065). Swing equation and droop governor (Kundur 1994, sections 3.9 and 11.1) give 5 s^2 + 10 s + 20 = 0, so wn = 2 rad/s and zeta = 0.5; x(t) = -0.02 [1/4 - (1/4) e^(-t) (cos sqrt(3) t - sin(sqrt(3) t) / sqrt(3))], whose minimum is at sqrt(3) t = 2 pi / 3, t = 1.2092 s, where the bracket is (1 + e^(-1.2092)) / 4; nadir deviation -0.02 x 0.324608 x 60 = -0.389531 Hz. The call also checks RoCoF -0.1 / (2 x 5) x 60 = -0.6 Hz/s, steady state -0.1 x 0.05 x 60 = -0.3 Hz and no load shed (step below reserve)
+
+  - path: digitalmodel.power.generation_screens.generation_capacity_reliability
+    tool: generation_capacity_reliability
+    tool_file: mcp-server/tools/generation-capacity-reliability.js
+    parameters: [unit_ratings_mw, forced_outage_rates, load_mw, n_plus_k]
+    output: loss_of_load_probability
+    expected: 0.0396
+    source: hand, the tool example; two 50 MW units at q = 0.02 serving a constant 60 MW load lose it when either is out, so LOLP = 1 - 0.98^2 = 2 x 0.02 x 0.98 + 0.02^2 = 0.0392 + 0.0004 = 0.0396 (two-state capacity outage table, Billinton and Allan 1996, chapter 2; aceengineer-website#630, digitalmodel#8065). The call also checks the N+1 case, 50 MW left after the largest unit is out, margin -10 MW, fails; expected available capacity 2 x 50 x 0.98 = 98 MW. The forced outage rate is a caller input, not an IEEE 493 value
+
   - path: digitalmodel.geotechnical.seabed_nonlinear_soil.initial_penetration_curve
     tool: seabed_penetration_resistance
     tool_file: mcp-server/tools/seabed-penetration-resistance.js
