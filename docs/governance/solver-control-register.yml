@@ -1,7 +1,7 @@
 # Solver control register (#2096). Generated rows were reviewed by hand; the test
 # tests/governance/test_solver_control_register.py keeps them in step with the code.
 issue: '#6961 (part of #2096); C1 and C3: slice 2 of #2096; C4 and C5: slice 3 of #2096; run_owned: slice 4 of #2096'
-assessed: 2026-12-24 against origin/main 62d969c6; C1 and C3 against db459d74; C4 against a233c1f1; C5 against f934289d; rows for ansys/cylinder_process.py, solvers/openfoam/smoke.py and solvers/openfoam/gmsh_bridge.py against 5410d670, with C1 and C3 of the cylinder_process.py row against 7bc95a76; solvers/benchmark/solvers.py line numbers moved +5 by #8349 and repinned against 7bc95a76 (cited text unchanged); solvers/calculix/fem_chain.py lines moved +7 by #8432 and repinned against 7bc95a76 (cited text unchanged)
+assessed: 2026-12-24 against origin/main 62d969c6; C1 and C3 against db459d74; C4 against a233c1f1; C5 against f934289d; rows for ansys/cylinder_process.py, solvers/openfoam/smoke.py and solvers/openfoam/gmsh_bridge.py against 5410d670, with C1 and C3 of the cylinder_process.py row against 7bc95a76; solvers/benchmark/solvers.py line numbers moved +5 by #8349 and repinned against 7bc95a76 (cited text unchanged); solvers/calculix/fem_chain.py lines moved +7 by #8432 and +22 by #8516 and repinned against ea7bb921 (cited text unchanged); hydrodynamics/diffraction/orcawave_runner.py lines moved by #8484 (+9 at the launch, +7 at the C4 line), repinned and its C1 and C3 notes reassessed against ea7bb921 (grades unchanged)
 scope:
 - src/digitalmodel/ansys
 - src/digitalmodel/solvers
@@ -118,7 +118,7 @@ rows:
   - 24
   - 73
   C1: absent
-  C1_note: 'partial, assessed on the MAPDL launch path through this supervisor: ansys/runner.py refuses the launch (failure_kind launch_packet) unless deck, executable and argv match an approved_launch_packet, but only when one is given (opt-in); ansys/cylinder_runner.py launch_case checks the deck basename and that executable, directory and deck exist, then launches with no packet or hash binding (its docstring leaves hash pinning to the caller)'
+  C1_note: 'partial, assessed on the MAPDL launch path through this supervisor: ansys/runner.py refuses the launch (failure_kind launch_packet) unless deck, executable and argv match an approved_launch_packet, but only when one is given (opt-in); ansys/cylinder_runner.py launch_case checks the deck basename and that executable, directory and deck exist, then launches with no packet or hash binding (its docstring leaves hash pinning to the caller); its in-repo caller ansys/cylinder_adapter.py launch checks the executable SHA-256 against the approval and validate_deck requires the exact frozen deck bytes, but argv is not bound to an approved packet'
   C1_evidence:
   - file: src/digitalmodel/ansys/runner.py
     line: 321
@@ -320,14 +320,14 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/calculix/fem_chain.py
   calls:
-  - 252
+  - 274
   C1: not-assessed
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/solvers/calculix/fem_chain.py
-    line: 257
+    line: 279
   C3: not-assessed
   C4: present
   C4_note: 'FRD fields follow the CalculiX 2.22 labels and refuse a malformed header; each DAT total force header needs one following line of three finite reals or is refused'
@@ -731,26 +731,30 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
   calls:
-  - 1129
+  - 1138
   C1: absent
-  C1_note: 'argv is built from the executable, input file and extra arguments; no digest or approved packet binds the inputs, runtime or argv'
+  C1_note: 'partial: execute() refuses the subprocess launch (failure_kind launch_packet) unless the staged input and mesh files, executable and argv match an approved_launch_packet, and refuses the OrcFxAPI path when one is set, but only when one is given (opt-in; None launches unbound, and the OrcFxAPI path is unbound)'
   C1_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1126
+    line: 570
+  - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
+    line: 1135
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1134
+    line: 1143
   C3: absent
-  C3_note: 'no licence check, classification or recovery found around the launch'
+  C3_note: 'partial: licence-denial text on stdout or stderr (and in an OrcFxAPI error) is classed as failure_kind license, never a result; no licence check runs before the launch and no recovery is attempted'
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1129
+    line: 597
+  - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
+    line: 1138
   C4: absent
   C4_note: 'OrcFxAPI attribute conventions are stated as unverified; only empty arrays are refused; no check of the stated shapes found in the read path'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 836}]
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 843}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py
