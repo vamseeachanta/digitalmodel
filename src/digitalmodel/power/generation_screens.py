@@ -88,24 +88,30 @@ def _finite(name: str, value: Any, *, positive: bool = True, allow_zero: bool = 
     return v
 
 
-def _settling_from_envelope(envelope, x_ss_abs: float, time_scale: float, band: float = 0.02) -> float:
+def _settling_from_envelope(
+    envelope, x_ss_abs: float, time_scale: float, band: float = 0.02, start: float = 0.0
+) -> float:
     """Time after which the transient envelope stays within ``band`` of ``x_ss``.
 
-    ``envelope(t)`` bounds ``|x(t) - x_ss|`` and decays to zero. The crossing is
-    bracketed by doubling and then bisected, so it holds for an underdamped,
-    critically damped or overdamped response alike.
+    ``envelope(t)`` bounds ``|x(t) - x_ss|`` and decays to zero monotonically from
+    ``start`` onward; the search begins there, so a response whose transient
+    passes through zero and grows again (a critically damped one with terms of
+    opposite sign) is not cut off at its first entry into the band. The crossing
+    is bracketed by doubling and then bisected.
     """
     target = band * x_ss_abs
     if target <= 0:
         return math.inf
-    hi = max(time_scale, 1e-9)
+    lo = max(0.0, start)
+    hi = max(lo + time_scale, lo + 1e-9)
     for _ in range(200):
         if envelope(hi) <= target:
             break
         hi *= 2.0
     else:
         return math.inf
-    lo = 0.0
+    if envelope(lo) <= target:
+        return lo
     for _ in range(200):
         mid = 0.5 * (lo + hi)
         if envelope(mid) > target:
@@ -160,8 +166,15 @@ def _step_response(h: float, r: float, d: float, tg: float, p: float) -> dict[st
             x_n = x_ss + (c1 + c2 * t_n) * math.exp(rr * t_n)
         else:
             t_n, x_n = math.inf, x_ss
+        # |c1 + c2 t| exp(rr t) falls to zero at t = -c1 / c2 and rises again to a
+        # peak at c2 + rr (c1 + c2 t) = 0; search from that peak so the crossing
+        # found is the last one.
+        t_peak = -1.0 / rr - c1 / c2 if c2 != 0 else 0.0
         settling = _settling_from_envelope(
-            lambda t: abs(c1 + c2 * t) * math.exp(rr * t), abs(x_ss), 1.0 / abs(rr)
+            lambda t: abs(c1 + c2 * t) * math.exp(rr * t),
+            abs(x_ss),
+            1.0 / abs(rr),
+            start=max(0.0, t_peak),
         )
     return {
         "x_nadir": min(x_n, x_ss),
@@ -253,13 +266,17 @@ def microgrid_load_step_screen(
             if not within:
                 # Deviation is linear in the step in this model.
                 shed_nadir = step * (1.0 - allowed / nadir_dev)
+    if shed_reserve > 0:
+        # Only the nadir-derived requirement rests on the saturated governor.
+        shed_nadir = 0.0
     rocof_within = None
+    shed_rocof = 0.0
     if rocof_limit_hz_per_s is not None:
         rocof_within = abs(rocof) <= rocof_limit_hz_per_s
         if not rocof_within:
-            shed_nadir = max(shed_nadir, step * (1.0 - rocof_limit_hz_per_s / abs(rocof)))
-    if shed_reserve > 0:
-        shed_nadir = 0.0
+            # The initial RoCoF is set by inertia alone, so this requirement holds
+            # whether or not the governor can deliver the step.
+            shed_rocof = step * (1.0 - rocof_limit_hz_per_s / abs(rocof))
     if nadir_limit_hz is None and rocof_limit_hz_per_s is None:
         warnings.append(
             "no frequency or RoCoF limit given: limits are not held here; give the "
@@ -285,7 +302,7 @@ def microgrid_load_step_screen(
         "settling_time_s": settling,
         "settling_band_pct": 2.0,
         "nadir_within_limit": within,
-        "load_shed_required_mw": max(shed_reserve, shed_nadir),
+        "load_shed_required_mw": max(shed_reserve, shed_nadir, shed_rocof),
         "warnings": warnings,
         "review": [],
         "screening_notice": SCREENING_NOTICE,
