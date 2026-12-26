@@ -554,6 +554,14 @@ docs/reports/*
 !/docs/reports/modules/process_diagrams/changes.json
 !/docs/reports/modules/process_diagrams/results.json
 !/docs/reports/modules/process_diagrams/manifest.json
+# foam_system module report (#7993)
+!/docs/reports/modules/foam_system/
+/docs/reports/modules/foam_system/*
+!/docs/reports/modules/foam_system/README.md
+!/docs/reports/modules/foam_system/index.html
+!/docs/reports/modules/foam_system/changes.json
+!/docs/reports/modules/foam_system/results.json
+!/docs/reports/modules/foam_system/manifest.json
 
 # riser_results module report (#7991)
 !/docs/reports/modules/riser_results/
@@ -1133,6 +1141,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_process_piping_module_report.py
 !/scripts/reports/build_process_diagrams_module_report.py
+!/scripts/reports/build_foam_system_module_report.py
 !/scripts/reports/build_riser_results_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py

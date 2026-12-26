@@ -1,6 +1,6 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Revision R of the process_piping report: the pipe_flexibility screen, H18 (#7112).
+"""Revisions R and S of the process_piping report: H18 and the F15 to F17 refusals (#7112).
 
 Kept apart from test_process_piping_module_report.py because that file is a
 bound source of the report: editing it would change the digest the reviewed
@@ -90,19 +90,21 @@ def test_fresh_run_matches_h18():
     check(pipe_flexibility_screen(**inputs))
 
 
-def test_open_findings_are_recorded_as_observed():
-    """F15 to F17 are open: the report records what the code does today."""
+def test_findings_f15_to_f17_are_refused():
+    """F15 to F17 are fixed in revision S: each probe is now a ValueError."""
     flex = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["flexibility"]
-    findings = flex["open_findings"]
-    assert findings["f15_subnormal_leg"].startswith("ZeroDivisionError")
-    assert findings["f16_huge_leg"].startswith("OverflowError")
-    assert findings["f17_string_legs"] == "accepted"
-    assert findings["f17_bool_leg"] == "accepted"
+    findings = flex["findings"]
+    assert findings["f15_subnormal_leg"].startswith("ValueError") and "underflow" in findings["f15_subnormal_leg"]
+    assert findings["f16_huge_leg"].startswith("ValueError") and "overflow" in findings["f16_huge_leg"]
+    assert findings["f17_string_legs"].startswith("ValueError: leg_lengths_m")
+    assert findings["f17_bool_leg"].startswith("ValueError: leg_lengths_m")
+    assert findings == builder().calculate_flexibility()["flexibility"]["findings"]
 
 
-def test_report_names_revision_r_and_h18():
+def test_report_names_revisions_r_and_s_and_h18():
     html = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "pipe_flexibility.py" in html
     assert "[H18]" in html
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "R"
+    assert [c["revision"] for c in changes[-3:]] == ["R", "S", "T"]
+    assert "F17 (fixed)" in html and "(open)" not in html
