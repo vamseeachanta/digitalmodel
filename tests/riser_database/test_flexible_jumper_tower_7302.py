@@ -1,0 +1,115 @@
+"""Riser tower and top can below the flexible jumpers (#7302).
+
+Source: the public OrcaFlex example A03 "Jumper to high tower", converted copy
+in docs/domains/orcaflex/examples/modular/A03/A03 Jumper to high tower/
+includes/: 08_buoys.yml 6D buoy 'Top Can' (spar buoy, mass 350 te, five
+cylinders of OD 10 m and length 8 m), 07_lines.yml lines 'Tower' and
+'Product Riser1' to 'Product Riser4' (End A on 'Top Can', End B anchored,
+length 1270 m), 05_line_types.yml 'Support' (OD 1.34 m, ID 1.25 m) and
+'Production Riser' (OD 0.3 m, ID 0.28 m), homogeneous pipe of material
+density 7.85 te/m3, and 03_environment.yml water density 1.025 te/m3.
+"""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from digitalmodel.riser_database.flexible_jumper_cases import (
+    DATABASE_DIR,
+    ROOT,
+    STANDARD_GRAVITY,
+    can_net_buoyancy_n,
+    extract_tower,
+    load_jumper_rows,
+    tower_lines_submerged_weight_n,
+)
+
+A03 = ROOT / "docs/domains/orcaflex/examples/modular/A03/A03 Jumper to high tower"
+G = STANDARD_GRAVITY
+
+
+@pytest.fixture(scope="module")
+def tower():
+    return extract_tower(A03, "Top Can")
+
+
+def test_can_spar_buoy_data_in_si(tower):
+    can = tower["can"]
+    assert can["buoy_type"] == "spar_buoy"
+    assert can["mass_kg"] == pytest.approx(350_000.0)
+    assert can["moments_of_inertia_kg_m2"] == pytest.approx([62.025e6, 62.025e6, 4.05e6])
+    assert can["centre_of_mass_m"] == pytest.approx([-0.5, 0.0, 5.0])
+    assert can["stack_base_centre_m"] == pytest.approx([0.0, 0.0, -20.0])
+    assert can["initial_position_m"] == pytest.approx(
+        [288.819479118465, 0.0159878659499251, -61.262885511286])
+    assert len(can["cylinders"]) == 5
+    top = can["cylinders"][0]
+    assert top["outer_diameter_m"] == 10.0 and top["length_m"] == 8.0
+    assert top["drag_area_m2"] == {"normal": 48.0, "axial": 14.0}
+    assert top["drag_coefficient"] == {"normal": 0.8, "axial": 0.85}
+    assert top["added_mass_coefficient"] == {"normal": 1.0, "axial": 0.06}
+    assert [c["drag_area_m2"]["axial"] for c in can["cylinders"]] == [14, 0, 0, 0, 14]
+
+
+def test_tower_lines_hang_from_the_can_stack_base(tower):
+    lines = {line["name"]: line for line in tower["lines"]}
+    assert sorted(lines) == ["Product Riser1", "Product Riser2", "Product Riser3",
+                             "Product Riser4", "Tower"]
+    support = lines["Tower"]
+    assert support["line_type"] == "Support"
+    assert support["pipe"] == {"outer_diameter_m": 1.34, "inner_diameter_m": 1.25,
+                               "material_density_kg_m3": 7850.0,
+                               "youngs_modulus_pa": 212e9}
+    assert support["length_m"] == 1270.0
+    assert support["contents_density_kg_m3"] == 0.0
+    assert support["position_on_can_m"] == [0.0, 0.0, -20.0]
+    assert support["anchor_position_m"] == [220.0, 0.0, 0.67]
+    assert lines["Product Riser1"]["contents_density_kg_m3"] == pytest.approx(860.0)
+
+
+def test_can_net_buoyancy_hand_check(tower):
+    # Fully submerged: V = 5 * pi/4 * 10^2 * 8 = 3141.593 m3 (base at
+    # z = -81.263 m, stack length 40 m, either stacking direction).
+    volume = 5 * math.pi / 4 * 10.0 ** 2 * 8.0
+    assert volume == pytest.approx(3141.593, abs=1e-3)
+    expected = (1025.0 * volume - 350_000.0) * G
+    assert can_net_buoyancy_n(tower, water_density_kg_m3=1025.0) == pytest.approx(expected)
+    assert expected / 1e3 == pytest.approx(28_146.4, abs=0.1)  # kN
+
+
+def test_tower_lines_submerged_weight_hand_check(tower):
+    def w(od, id_, rho_c):  # kg/m in water, homogeneous steel pipe
+        steel = 7850.0 * math.pi / 4 * (od ** 2 - id_ ** 2)
+        return steel - 1025.0 * math.pi / 4 * od ** 2 + rho_c * math.pi / 4 * id_ ** 2
+
+    support = w(1.34, 1.25, 0.0)
+    riser = w(0.30, 0.28, 860.0)
+    assert support == pytest.approx(-8.37, abs=0.01)  # air-filled support is buoyant
+    assert riser == pytest.approx(52.02, abs=0.01)
+    expected = (support + 4 * riser) * 1270.0 * G
+    total = tower_lines_submerged_weight_n(tower, water_density_kg_m3=1025.0)
+    assert total == pytest.approx(expected)
+    assert total / 1e3 == pytest.approx(2487.3, abs=0.1)  # kN
+
+
+def test_catalogue_rows_name_the_extracted_can():
+    for row in load_jumper_rows(DATABASE_DIR):
+        tower = extract_tower(ROOT / row["source_dir"], row["end_b"]["buoy_name"])
+        assert tower["can"]["initial_position_m"] == row["end_b"]["buoy_initial_position_m"]
+
+
+def test_refuses_a_buoy_that_is_not_a_spar_buoy(tmp_path):
+    import shutil
+
+    import yaml
+
+    copy = tmp_path / "A03"
+    shutil.copytree(A03, copy)
+    path = copy / "includes" / "08_buoys.yml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["6DBuoys"][0]["BuoyType"] = "Lumped buoy"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="spar buoy"):
+        extract_tower(copy, "Top Can")

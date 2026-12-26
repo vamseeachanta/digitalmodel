@@ -248,7 +248,7 @@ and 20,917.069 kN from the table (0.21 %), and phi' 1, c' 5, B 1 gives 64.493 kN
 | Nc = 2 + pi at phi = 0 | module | Molina and Kellezi (2016), 25th EYGEC, ISSMGE online library, Eq. 2 (2 + pi, additive undrained form); USACE EM 1110-1-1905, Table 4-4, phi = 0 row (cited by the first reader, not read; HTTP 403 here) | confirmed |
 | Ngamma = 1.5 (Nq - 1) tan phi (Brinch Hansen 1970) | module | Lyamin, Salgado, Sloan and Prezzi, "Two- and three-dimensional bearing capacity of footings in sand" (author copy, Purdue, 26 Nov 2006), Eq. 5; Qureshi et al., Eq. 35 | confirmed |
 | sgamma = 1 - 0.4 B/L | module | Lyamin et al., Table 1; Qureshi et al., Eq. 38 | confirmed |
-| sq = 1 + (B/L) tan phi | module | Lyamin et al., Table 1 and Qureshi et al., Eq. 22, both give this as **Vesic's** (1973) form; both give Brinch Hansen's (1970) as 1 + (B/L) sin phi (Eq. 36) | confirmed as Vesic's form; the module labels its factors Brinch Hansen |
+| sq = 1 + (B/L) tan phi | module | Lyamin et al., Table 1 and Qureshi et al., Eq. 22, both give this as **Vesic's** (1973) form; both give Brinch Hansen's (1970) as 1 + (B/L) sin phi (Eq. 36) | confirmed as Vesic's form; the module attributes it to Vesic (1973) in the `_shape_factors` docstring (#8204) |
 | dq = 1 + 2 tan phi (1 - sin phi)^2 k, k = D/B (D/B <= 1), arctan(D/B) above; dgamma = 1 | module (arctan(D/B) above D/B = 1 since #6073; before, k was held at 1) | Lyamin et al., Table 2; Qureshi et al., Eqs. 26-31 | confirmed |
 | sc = 1 + (B/L) Nq/Nc | module | Qureshi et al., Eqs. 19 and 37 | **assumed** (one source) |
 | Drained dc = 1 + 0.4 k for phi' > 0 (#6300) | module | Brinch Hansen (1970), DGI Bulletin 28, not read here. Lyamin et al., Table 2 gives only dq and dgamma, no dc | **assumed** |
