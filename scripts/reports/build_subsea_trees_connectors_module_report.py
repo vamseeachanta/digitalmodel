@@ -17,7 +17,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-REVIEWED_REVISION = "88bea35d98c71dca3483a0ccd488f3d6ad3a57b8"
+REVIEWED_REVISION = "5ca2ebb6579a919be2659eb07f37436184877f4a"
 SCRIPT = "scripts/reports/build_subsea_trees_connectors_module_report.py"
 TEST = "tests/reporting/test_subsea_trees_connectors_module_report.py"
 DESTINATION = "docs/reports/modules/subsea_trees_connectors"

@@ -231,6 +231,25 @@ def test_pinned_revision_holds_the_inspected_package_bytes():
         pytest.skip(str(missing))
 
 
+def test_pinned_revision_is_in_the_checked_out_history():
+    """The pin must be an ancestor of HEAD, so a squash merge keeps it on main (#8503).
+
+    A pin to a pull request branch commit passes wherever that branch was fetched
+    but fails on a clone of main alone; this check fails in both places.
+    """
+    revision = builder().REVIEWED_REVISION
+    try:
+        shallow = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], cwd=ROOT,
+                                 capture_output=True, text=True, check=False)
+    except OSError:
+        pytest.skip("git is unavailable")
+    if shallow.returncode or shallow.stdout.strip() == "true":
+        pytest.skip("history is shallow or not a git checkout")
+    ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", revision, "HEAD"],
+                              cwd=ROOT, capture_output=True, check=False)
+    assert ancestor.returncode == 0, f"reviewed revision {revision} is not an ancestor of HEAD"
+
+
 @pytest.mark.parametrize("group,key,factor", [
     ("geometry", "area_m2", 2), ("bending", "stress_pa", -1),
     ("tree", "rate_ceiling_m3_s", 2), ("handoff", "downstream_pressure_pa", -1),
