@@ -22,8 +22,8 @@ theory), with the same elevation convention as ``FreespanVIVFatigue``.
 Not established in this slice (see #7298): dynamic soil stiffness at the span
 shoulders (the F105 soil tables were not read here), so every case is
 ``incomplete`` and its boundary condition is a caller choice; sea states by
-region beyond the one cited scatter; safety classes low and high for gamma_on
-and gamma_k.
+region beyond the one cited scatter. The catalogue holds Table 2-2 for safety
+classes low, normal and high (gamma_k by class; gamma_s and gamma_on for all).
 
 :func:`to_modular_spec` writes a pinned-pinned case as a modular-generator
 spec (a line between two anchors); static equilibrium is not run, see
@@ -111,7 +111,7 @@ def factors_from_catalogue(
     if missing:
         raise ValueError(
             f"{', '.join(missing)} for safety class {safety_class!r}: {NOT_ESTABLISHED} "
-            "in data/free_span (the catalogue holds safety class normal only)"
+            "in data/free_span (the catalogue holds safety classes low, normal and high)"
         )
     return result
 
