@@ -396,6 +396,7 @@ def assert_drivability_oracle(data):
     for got, want in zip(lp["masses_kg"], [mass / 2, mass, mass, mass, mass / 2]):
         close(got, want)
     assert len(lp["masses_kg"]) == p["segments"] + 1
+    assert len(lp["stiffnesses_n_m"]) == p["segments"]
     for got in lp["stiffnesses_n_m"]:
         close(got, k)
     close(lp["recommended_time_step_s"], 0.1 * math.sqrt((mass / 2) / k))
@@ -403,16 +404,26 @@ def assert_drivability_oracle(data):
           2 * (2 * math.sqrt(1.5 * mass / k) + (p["segments"] - 2) * math.sqrt(2 * mass / k)))
     # Free rod at a uniform 1 m/s: rigid translation, no stress, kinetic energy of the total mass.
     fr = dv["free_rod"]
-    v0, t = dv["inputs"]["free_rod"]["velocity_m_s"], dv["inputs"]["free_rod"]["duration_s"]
+    free = dv["inputs"]["free_rod"]
+    v0 = validate.positive("free velocity", free["velocity_m_s"])
+    t = validate.positive("free duration", free["duration_s"])
+    close(validate.positive("free time step", free["time_step_s"]), 2e-5)
+    assert len(fr["final_displacement_m"]) == p["segments"] + 1
     for got in fr["final_displacement_m"]:
         assert got == pytest.approx(v0 * t, rel=1e-9)
-    assert fr["max_abs_stress_pa"] == 0.0
+    assert validate.non_negative("free stress", fr["max_abs_stress_pa"]) == 0.0
+    assert validate.non_negative("free residual", fr["max_abs_residual_j"]) <= 1e-12 * fr["kinetic_j"]
     close(fr["kinetic_j"], 0.5 * p["density_kg_m3"] * p["area_m2"] * p["length_m"] * v0**2)
     # Impact on the free pile: ram speed from the delivered energy, momentum conserved.
     im, h = dv["impact"], dv["inputs"]["hammer"]
-    close(im["ram_velocity_m_s"], math.sqrt(2 * h["energy_j"] / h["mass_kg"]))
+    close(validate.positive("impact time step", h["time_step_s"]), 2e-5)
+    close(validate.positive("cushion stiffness", h["cushion_stiffness_n_m"]), 1e9)
+    duration = validate.positive("impact duration", h["duration_s"])
+    # OpenStax University Physics Vol. 1, §§7.2, 8.1, 12.3 and 17.2.
+    ram_speed = math.sqrt(2 * h["energy_j"] / h["mass_kg"])
+    close(im["ram_velocity_m_s"], ram_speed)
     close(im["initial_energy_j"], h["energy_j"])
-    assert im["momentum_end_kg_m_s"] == pytest.approx(h["mass_kg"] * math.sqrt(2 * h["energy_j"] / h["mass_kg"]), rel=1e-9)
+    assert im["momentum_end_kg_m_s"] == pytest.approx(h["mass_kg"] * ram_speed, rel=1e-9)
     # Rounding-level ledger: 1e-12 of the 1e4 J blow is 1e-8 J (the API gives about 2.2e-11 J).
     assert validate.non_negative("impact residual", im["max_abs_residual_j"]) <= 1e-12 * h["energy_j"]
     assert im["settled"] is False and im["permanent_set_m"] is None
@@ -421,15 +432,19 @@ def assert_drivability_oracle(data):
     # at F = Z*v0. This is a reference bound for this mesh and blow.
     wave_speed = math.sqrt(p["youngs_modulus_pa"] / p["density_kg_m3"])
     impedance = p["youngs_modulus_pa"] * p["area_m2"] / wave_speed
-    ram_speed = math.sqrt(2 * h["energy_j"] / h["mass_kg"])
     assert wave_speed == pytest.approx(5047.5, rel=1e-4)
-    assert 2 * p["length_m"] / wave_speed > h["duration_s"]
+    transit = p["length_m"] / wave_speed
+    assert transit < duration < 2 * transit
     close(impedance * ram_speed, 1252996.408614167)
     peak = validate.positive("peak cushion force", im["peak_cushion_force_n"])
     assert peak <= impedance * ram_speed
     # The head segment exceeds Z*v0/A by 3.8 % on this four-segment mesh.
     stresses = validate.non_negative_values("peak stresses", im["max_compressive_stress_pa"])
     assert stresses.shape == (p["segments"],)
+    # All segments see compression in this blow (L/c < 2 ms). Each spring's
+    # energy (stress*A)^2/(2*k) cannot exceed the delivered 10 kJ.
+    assert np.all(stresses > 0)
+    assert stresses.max() <= math.sqrt(2 * k * h["energy_j"]) / p["area_m2"]
     rf = dv["refusals"]
     assert rf["pile length True (F23)"].startswith("ValueError: length must be a finite real number")
     assert rf["hammer mass True (F23)"].startswith("ValueError: hammer mass must be a finite real number")
@@ -446,20 +461,19 @@ def test_api_replay_drivability_matches_hand_values():
     assert_drivability_oracle(builder().calculate())
 
 
-@pytest.mark.parametrize("bad", [1.10, 1.0e3, float("nan"), True, None, -1.0, "1.2e6",
+@pytest.mark.parametrize("bad", [0, 1e300, float("nan"), True, None, -1.0, "1.2e6",
                                  np.True_, np.timedelta64(1238887, "s"), complex(1.2e6, 0)])
 def test_drivability_oracle_refuses_bad_cushion_force(bad):
-    """A cushion force 10 % high, NaN, a boolean, None, negative or text must not pass the oracle."""
-    data = builder().calculate()
-    im = data["drivability"]["impact"]
-    im["peak_cushion_force_n"] = im["peak_cushion_force_n"] * bad if isinstance(bad, float) and bad > 1 else bad
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["drivability"]["impact"]["peak_cushion_force_n"] = bad
     with pytest.raises((AssertionError, TypeError, ValueError)):
         assert_drivability_oracle(data)
 
 
-@pytest.mark.parametrize("bad", [float("nan"), True, None, -1.0, "1e8", complex(1e8, 0)])
+@pytest.mark.parametrize("bad", [float("nan"), True, None, -1.0, 0.0, 1e300, "1e8",
+                                 math.nextafter(4e8, math.inf), complex(1e8, 0)])
 def test_drivability_oracle_refuses_bad_peak_stress(bad):
-    data = builder().calculate()
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     data["drivability"]["impact"]["max_compressive_stress_pa"][-1] = bad
     with pytest.raises((AssertionError, TypeError, ValueError)):
         assert_drivability_oracle(data)
@@ -467,24 +481,61 @@ def test_drivability_oracle_refuses_bad_peak_stress(bad):
 
 @pytest.mark.parametrize("kind", [np.float64, np.float32, np.int64, int])
 def test_drivability_oracle_accepts_numpy_real_types(kind):
-    data = builder().calculate()
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     im = data["drivability"]["impact"]
     im["peak_cushion_force_n"] = kind(1238887)
     im["max_compressive_stress_pa"] = [kind(x) for x in im["max_compressive_stress_pa"]]
     assert_drivability_oracle(data)
 
 
-def test_drivability_oracle_refuses_missing_stress_and_large_residual():
-    data = builder().calculate()
-    data["drivability"]["impact"]["max_compressive_stress_pa"] = data["drivability"]["impact"]["max_compressive_stress_pa"][:-1]
+def test_drivability_oracle_refuses_missing_stress():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    impact = data["drivability"]["impact"]
+    impact["max_compressive_stress_pa"].pop()
     with pytest.raises(AssertionError):
         assert_drivability_oracle(data)
-    data = builder().calculate()
-    del data["drivability"]["impact"]["max_compressive_stress_pa"]
+    del impact["max_compressive_stress_pa"]
     with pytest.raises(KeyError):
         assert_drivability_oracle(data)
-    data = builder().calculate()
-    data["drivability"]["impact"]["max_abs_residual_j"] *= 1e3
+
+
+@pytest.mark.parametrize(("group", "field", "bad"), [
+    ("impact", "max_abs_residual_j", math.nextafter(1e-8, math.inf)),
+    ("impact", "max_abs_residual_j", -1e-12),
+    ("impact", "max_abs_residual_j", False),
+    ("pile", "stiffnesses_n_m", []),
+    ("free_rod", "final_displacement_m", []),
+    ("free_rod", "max_abs_stress_pa", False),
+    ("free_rod", "max_abs_residual_j", float("nan")),
+    ("free_rod", "max_abs_residual_j", 1.0),
+    ("hammer", "duration_s", -0.002),
+    ("hammer", "duration_s", False),
+    ("hammer", "duration_s", 10 / math.sqrt(2e11 / 7850)),
+    ("hammer", "duration_s", 20 / math.sqrt(2e11 / 7850)),
+    ("hammer", "cushion_stiffness_n_m", None),
+    ("hammer", "time_step_s", 0),
+    ("free_rod", "time_step_s", "0.00002"),
+    ("free_rod", "velocity_m_s", True),
+])
+def test_drivability_oracle_refuses_invalid_case(group, field, bad):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    dv = data["drivability"]
+    target = dv["inputs"] if field in dv["inputs"].get(group, {}) else dv
+    assert field in target[group]
+    target[group][field] = bad
+    with pytest.raises((AssertionError, TypeError, ValueError)):
+        assert_drivability_oracle(data)
+
+
+def test_drivability_oracle_impact_limits():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    impact = data["drivability"]["impact"]
+    limit = 0.01 * math.sqrt(7850 * 2e11) * math.sqrt(10)
+    impact["peak_cushion_force_n"] = limit
+    impact["max_abs_residual_j"] = 1e-8
+    impact["max_compressive_stress_pa"][0] = 4e8
+    assert_drivability_oracle(data)
+    impact["peak_cushion_force_n"] = math.nextafter(limit, math.inf)
     with pytest.raises(AssertionError):
         assert_drivability_oracle(data)
 
