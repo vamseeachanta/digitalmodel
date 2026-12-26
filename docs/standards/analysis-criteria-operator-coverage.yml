@@ -41,6 +41,11 @@
 # (design_checks.py, executive_summary.py: covered by the utils.py row), the overall
 # verdict, which only aggregates each check's shown_pass (models/report.py:52), and
 # display rounding against the limit (number_text, display_round).
+# results_analysis also excludes statistical outlier scores against a threshold factor
+# (anomaly_detection.py:230, :250, :540; data_validator.py:804), the missing-data
+# fraction (data_validator.py:323), and effect-size, correlation and p-value
+# classification (sensitivity_analysis.py, statistical_analysis.py); none compares a
+# response with an engineering limit.
 schema_version: 1
 search_command: >-
   grep -rnE "(<=|>=| < | > ).*(tol|tolerance|limit|allowable|threshold|criteri)|(tol|tolerance|limit|allowable|threshold)[a-z_]* *(<=|>=|<|>)"
@@ -72,6 +77,7 @@ packages:
       - src/digitalmodel/solvers/orcaflex/universal
       - src/digitalmodel/solvers/orcaflex/utils
       - src/digitalmodel/solvers/orcaflex/reporting
+      - src/digitalmodel/solvers/orcaflex/results_analysis
   - path: src/digitalmodel/hydrodynamics/diffraction
     status: not-yet-enumerated
   - path: src/digitalmodel/solvers/openfoam
@@ -372,3 +378,27 @@ rows:
     reason: >-
       Colour bands of a non-negative utilisation against positive upper bounds; they
       colour a bar and set no verdict.
+  - module: src/digitalmodel/solvers/orcaflex/results_analysis/anomaly_detection.py
+    line: 337
+    operator: >-
+      value < limit.min_value, value > limit.max_value, then the warning_min and
+      warning_max bounds (lines 342, 348, 353)
+    class: signed-by-design
+    reason: >-
+      Separate lower and upper bounds on the signed value form a two-sided band; a
+      value below the minimum and one above the maximum are different violations, so
+      the signed comparison is the criterion.
+  - module: src/digitalmodel/solvers/orcaflex/results_analysis/data_validator.py
+    line: 460
+    operator: >-
+      abs(max_val) > typical_max or abs(min_val) > typical_max (local absolute
+      residual against zero); the min and max range checks at lines 432 and 444 are signed
+    class: gap
+    follow_up: 8428
+  - module: src/digitalmodel/solvers/orcaflex/results_analysis/comparative_analysis.py
+    line: 740
+    operator: >-
+      abs(percent_diff) < 5 (local relative error in percent against the reference
+      mean, line 94; also lines 916, 953)
+    class: gap
+    follow_up: 8425
