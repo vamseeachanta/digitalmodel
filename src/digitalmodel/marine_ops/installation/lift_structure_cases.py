@@ -335,9 +335,13 @@ def _checked_buoy(b: dict[str, Any], is_parent: bool) -> dict[str, Any]:
     if b["BuoyType"] == "Lumped buoy":
         validate.non_negative(f"{name} Volume", b["Volume"])
     elif b["BuoyType"] == "Spar buoy":
+        if not isinstance(b["Cylinders"], list) or not b["Cylinders"]:
+            raise ValueError(f"{name} Cylinders must be a non-empty list")
         for c in b["Cylinders"]:
-            for key in ("CylinderOuterDiameter", "CylinderInnerDiameter", "CylinderLength"):
-                validate.non_negative(f"{name} {key}", c[key])
+            od, inner, _ = (validate.non_negative(f"{name} {key}", c[key]) for key in (
+                "CylinderOuterDiameter", "CylinderInnerDiameter", "CylinderLength"))
+            if inner > od:
+                raise ValueError(f"{name} cylinder inner diameter {inner!r} exceeds outer diameter {od!r}")
     return {k: (v if k == "mass_te" else [float(x) for x in v]) for k, v in checked.items()}
 
 
