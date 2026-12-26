@@ -1,0 +1,1 @@
+- Flexible jumper modular specs can hold all three A03 jumpers on the one tower can in one spec, so each jumper's load on the free lumped can is present (#7302).
