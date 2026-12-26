@@ -303,3 +303,11 @@ functions:
     output: z
     expected: 65.06172035169753
     source: website parity, box_hydro_coefficients "digitalmodel #7737 golden case 1, 6 x 4 x 0.5 m box, solid (the tool example)", added_mass_z_te (aceengineer-website#586, digitalmodel ae139fbd); the heave added mass A_z of golden case 1, 65.06172 te in tests/hydrodynamics/test_box_hydro_coefficients.py::GOLDEN (DNV-RP-H103 (April 2011) Table A-2 with the 4.6.3.3 lambda correction; digitalmodel#7737)
+
+  - path: digitalmodel.geotechnical.suction_caisson_installation.suction_caisson_installation
+    tool: suction_caisson_installation
+    tool_file: mcp-server/tools/suction-caisson-installation.js
+    parameters: [diameter_m, wall_thickness_m, penetration_m, su_dss_avg_kpa, su_tip_avg_kpa, alpha, nc_tip, nc_heave, submerged_unit_weight_kn_m3, submerged_weight_kn, self_weight_penetration_m]
+    output: required_underpressure_kpa
+    expected: 142.2372299819373
+    source: website parity, suction_caisson_installation "Synthetic 5 m caisson at 10 m, the engine hand case (the tool example)" (aceengineer-website#638, digitalmodel adc01c81); by hand, DNV-RP-E303 (2005) Eqs. (A-1) and (A-2), Q = (99.5 x 0.5 x 20 + 0.124375 x (7.5 x 30 + 6 x 10)) pi = 1030.446875 pi kN, required = (Q - 500)/(6.125625 pi) = 142.2372 kPa (tests/geotechnical/test_suction_caisson_installation_7318.py::test_hand_worked_case; digitalmodel#7318)
