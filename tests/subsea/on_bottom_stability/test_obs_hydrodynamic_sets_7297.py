@@ -7,6 +7,9 @@ the Hywind Buchan Deep Metocean Design Basis RE2014-002 Rev 2 Table 3.8,
 100-year Hs 13.8 m with associated mean Tp 16.5 s (basis ``assumed``).
 """
 
+from datetime import datetime
+
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.on_bottom_stability.stability_cases import (
@@ -119,3 +122,33 @@ def test_without_sets_the_case_ids_are_unchanged():
     )
     assert [c["case_id"] for c in cases] == ["p324-c0.04-sand_rock-l1"]
     assert "hydrodynamic_set" not in cases[0]["environment"]
+
+
+def test_sets_combine_with_the_table_3_1_roughness():
+    """The sea-state axis and the seabed roughness option act together on each case."""
+    sets = hydrodynamic_input_sets(["gom_west"], return_periods_years=[10, 100],
+                                   water_depths_m=[1500])
+    cases = expand_cases(
+        pipes=PIPES, coating_thicknesses_m=[0.04], soils=["sand_rock"], peak_load_sets=LOADS,
+        friction_coefficients={"sand_rock": 0.6}, table="3-6", seabed="medium_sand",
+        hydrodynamic_sets=sets, **DENSITIES,
+    )
+    assert [c["environment"]["seabed_roughness"]["z0_m"] for c in cases] == [4e-5, 4e-5]
+    gaps = evaluate_case(cases[0])["gaps"]
+    assert "not established: Table 3-1" not in gaps
+    assert len(gaps) == 4  # peak loads, friction, near-bed current and seabed wave velocity
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.True_, None, float("nan"), float("inf"), 0.0, -5.0, "100", 1 + 0j,
+    np.ma.masked, datetime(2026, 1, 1), np.timedelta64(1, "s"),
+], ids=repr)
+def test_bad_set_water_depth_is_refused(bad):
+    sets = hydrodynamic_input_sets(["gom_west"], return_periods_years=[100],
+                                   water_depths_m=[1500])
+    with pytest.raises((TypeError, ValueError), match="hydrodynamic set water_depth_m"):
+        expand_cases(
+            pipes=PIPES, coating_thicknesses_m=[0.04], soils=["sand_rock"],
+            peak_load_sets=LOADS, friction_coefficients={"sand_rock": 0.6}, table="3-6",
+            hydrodynamic_sets=[{**sets[0], "water_depth_m": bad}], **DENSITIES,
+        )

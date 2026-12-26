@@ -1,0 +1,1 @@
+- Write the SLWR End A flex-joint moment-angle table (deg, kN.m) as a riser `end_stiffness_tables` entry named at End A, so the bridge no longer pins End A; `EndStiffnessTable` now refuses negative, boolean and other non-real entries (part of #7290).
