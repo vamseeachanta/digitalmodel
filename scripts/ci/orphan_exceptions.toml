@@ -449,6 +449,7 @@ paths = [
 issue = 7993
 reason = "No automatic domain command selects tests/fire_safety; its sibling foam tests are in the baseline list above. Enrol this file with the directory."
 paths = [
+    "tests/fire_safety/test_foam_concentrate_scenario_7993.py",
     "tests/fire_safety/test_foam_sizing_input_checks.py",
 ]
 
