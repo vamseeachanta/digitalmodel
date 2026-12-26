@@ -91,8 +91,10 @@ def test_numpy_scalar_inputs_match_python_floats():
             base.peak_joint_combined_axial_stress_signed_pa, rel=1e-12)
 
 
-BAD_SCALARS = [True, np.bool_(True), math.nan, np.float64(math.nan), math.inf, np.timedelta64(5),
-               np.datetime64("2026-01-01"), 1 + 0j, "5e6", np.ma.masked]
+WRONG_TYPE = [True, np.bool_(True), np.timedelta64(5), np.datetime64("2026-01-01"), 1 + 0j, "5e6",
+              np.ma.masked]
+NOT_FINITE = [math.nan, np.float64(math.nan), math.inf]
+BAD_SCALARS = WRONG_TYPE + NOT_FINITE
 REQUIRED = ["length_m", "outer_diameter_m", "wall_thickness_m", "steel_density_kg_m3",
             "youngs_modulus_pa", "contents_density_kg_m3", "seawater_density_kg_m3",
             "top_offset_m", "current_load_n_per_m", "minimum_tension_factor",
@@ -101,22 +103,32 @@ OPTIONAL = ["tension_factor", "top_internal_pressure_pa", "allowable_stress_pa"]
 
 
 @pytest.mark.parametrize("name", REQUIRED + OPTIONAL)
-@pytest.mark.parametrize("bad", BAD_SCALARS, ids=repr)
-def test_every_scalar_input_refuses_non_real_values(name, bad):
-    with pytest.raises((TypeError, ValueError), match=name):
+@pytest.mark.parametrize("bad", WRONG_TYPE, ids=repr)
+def test_every_scalar_input_refuses_wrong_type_with_type_error(name, bad):
+    with pytest.raises(TypeError, match=name):
+        screen_ttr_tapered_stress_joint(**dict(CASE, **{name: bad}))
+
+
+@pytest.mark.parametrize("name", REQUIRED + OPTIONAL)
+@pytest.mark.parametrize("bad", NOT_FINITE, ids=repr)
+def test_every_scalar_input_refuses_nan_and_infinity_with_value_error(name, bad):
+    with pytest.raises(ValueError, match=name):
         screen_ttr_tapered_stress_joint(**dict(CASE, **{name: bad}))
 
 
 @pytest.mark.parametrize("name", REQUIRED)
 def test_required_scalar_input_refuses_none(name):
-    with pytest.raises((TypeError, ValueError), match=name):
+    with pytest.raises(TypeError, match=name):
         screen_ttr_tapered_stress_joint(**dict(CASE, **{name: None}))
 
 
 def test_top_tension_refuses_non_real_values():
     case = {k: v for k, v in CASE.items() if k != "tension_factor"}
-    for bad in BAD_SCALARS + [-1.0, 0.0]:
-        with pytest.raises((TypeError, ValueError), match="top_tension_n"):
+    for bad in WRONG_TYPE:
+        with pytest.raises(TypeError, match="top_tension_n"):
+            screen_ttr_tapered_stress_joint(**case, top_tension_n=bad)
+    for bad in NOT_FINITE + [-1.0, 0.0]:
+        with pytest.raises(ValueError, match="top_tension_n"):
             screen_ttr_tapered_stress_joint(**case, top_tension_n=bad)
 
 
@@ -126,31 +138,50 @@ def test_top_tension_refuses_non_real_values():
     ("allowable_stress_pa", -1.0), ("top_internal_pressure_pa", -1.0),
 ])
 def test_scalar_domain_bounds(name, bad):
-    with pytest.raises((TypeError, ValueError), match=name):
+    with pytest.raises(ValueError, match=name):
         screen_ttr_tapered_stress_joint(**dict(CASE, **{name: bad}))
 
 
-@pytest.mark.parametrize("bad", [True, np.bool_(True), 2.5, 61.0, 1, np.timedelta64(61), "61", None, math.nan])
-def test_n_joint_points_must_be_a_whole_number_of_at_least_two(bad):
-    with pytest.raises((TypeError, ValueError), match="n_joint_points"):
+@pytest.mark.parametrize("bad, exc", [
+    (True, TypeError), (np.bool_(True), TypeError), (np.timedelta64(61), TypeError), ("61", TypeError),
+    (None, TypeError), (2.5, ValueError), (61.0, ValueError), (1, ValueError), (np.int32(1), ValueError),
+    (math.nan, ValueError),
+])
+def test_n_joint_points_must_be_a_whole_number_of_at_least_two(bad, exc):
+    with pytest.raises(exc, match="n_joint_points"):
         screen_ttr_tapered_stress_joint(**dict(CASE, n_joint_points=bad))
 
 
+def test_n_joint_points_accepts_numpy_int32():
+    r = screen_ttr_tapered_stress_joint(**dict(CASE, n_joint_points=np.int32(31)))
+    assert r.joint_compression_side_axial_stress_pa.shape == (31,)
+
+
 @pytest.mark.parametrize("bad", [
-    [(math.nan, 0.00688)], [(0.1143, True)], [(0.1143, np.timedelta64(1))], [(0.1143, -0.00688)],
-    np.ma.masked_array([[0.1143, 0.00688]], mask=[[0, 1]]), [(0.1143 + 0j, 0.00688)], [0.1143], None, "x",
+    [(math.nan, 0.00688)], [(0.1143, True)], [(0.1143, None)], [(0.1143, np.timedelta64(1))],
+    [(0.1143, -0.00688)], np.ma.masked_array([[0.1143, 0.00688]], mask=[[0, 1]]),
+    [(0.1143 + 0j, 0.00688)], [0.1143], None, "x",
 ])
-def test_inner_strings_refuse_bad_pairs(bad):
+def test_inner_strings_refuse_bad_pairs_with_value_error(bad):
     case = {k: v for k, v in CASE.items() if k != "top_internal_pressure_pa"}
-    with pytest.raises((TypeError, ValueError), match="inner_strings"):
+    with pytest.raises(ValueError, match="inner_strings"):
         screen_ttr_tapered_stress_joint(**dict(case, inner_strings=bad))
 
 
-@pytest.mark.parametrize("bad", [
-    (True, 1.2), (math.nan, 1.2), (np.timedelta64(1), 1.2), (1.2 + 0j, 1.2),
-    np.ma.masked_array([1.2, 1.2], mask=[0, 1]), "12", (1.2,), (0.9, 1.2),
+@pytest.mark.parametrize("bad, exc", [
+    ((True, 1.2), TypeError), ((None, 1.2), TypeError), ((np.timedelta64(1), 1.2), TypeError),
+    ((1.2 + 0j, 1.2), TypeError), (np.ma.masked_array([1.2, 1.2], mask=[0, 1]), TypeError),
+    ("12", TypeError), ((math.nan, 1.2), ValueError), ((1.0, math.inf), ValueError),
+    ((1.2,), ValueError), ((), ValueError), ((0.9, 1.2), ValueError), ((1.0, 1.0 - 1e-12), ValueError),
 ])
-def test_stress_concentration_factors_refuse_bad_values(bad):
-    with pytest.raises((TypeError, ValueError), match="stress_concentration_factors|stress concentration"):
+def test_stress_concentration_factors_refuse_bad_values(bad, exc):
+    with pytest.raises(exc, match="stress_concentration_factors|stress concentration"):
         screen_ttr_tapered_stress_joint(**dict(CASE, allowable_stress_pa=300.0e6,
                                                joint_end_stress_concentration_factors=bad))
+
+
+def test_stress_concentration_factors_accept_numpy_scalars():
+    r = screen_ttr_tapered_stress_joint(**dict(CASE, allowable_stress_pa=300.0e6,
+                                               joint_end_stress_concentration_factors=(np.int32(1),
+                                                                                       np.float32(1.5))))
+    assert r.joint_end_stress_concentration_factors == (1.0, 1.5)

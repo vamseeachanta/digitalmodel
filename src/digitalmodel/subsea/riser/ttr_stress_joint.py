@@ -292,10 +292,15 @@ def screen_ttr_tapered_stress_joint(
     least 1, caller values) multiply the axial-plus-bending stress at the two
     end sections; they need the allowable.
 
-    Accepted inputs (checked with :mod:`digitalmodel.common.validate`; a
-    bool, NumPy bool, None, text, complex, masked, datetime or timedelta
-    value raises TypeError, NaN, infinity or a value outside its domain
-    ValueError):
+    Accepted inputs (checked with :mod:`digitalmodel.common.validate`; for a
+    scalar input, a bool, NumPy bool, None (where None is not an option), text,
+    complex, masked, datetime or timedelta value raises TypeError, and NaN,
+    infinity or a value outside its domain raises ValueError; a malformed
+    ``inner_strings`` (None, text, a wrong shape, or an element that is a bool,
+    None, text, complex, masked, time, NaN or not positive) raises ValueError;
+    a ``joint_end_stress_concentration_factors`` element of the wrong type
+    raises TypeError, as each factor is checked as a scalar, and a wrong count,
+    NaN, infinity or a factor below 1 raises ValueError):
     ``length_m``, ``outer_diameter_m``, ``wall_thickness_m`` (below half the
     OD), ``steel_density_kg_m3``, ``youngs_modulus_pa``,
     ``seawater_density_kg_m3``, ``minimum_tension_factor``,
@@ -364,13 +369,11 @@ def screen_ttr_tapered_stress_joint(
     if joint_end_stress_concentration_factors is not None:
         if allowable_stress_pa is None:
             raise ValueError("joint_end_stress_concentration_factors need allowable_stress_pa")
-        if isinstance(joint_end_stress_concentration_factors, (str, bytes)):
+        # Each factor is checked on its own, as on main: a wrong-type factor raises TypeError.
+        scf = tuple(validate.finite("joint_end_stress_concentration_factors", f)
+                    for f in joint_end_stress_concentration_factors)
+        if len(scf) != 2:
             raise ValueError("give two stress concentration factors: wellhead end and joint top")
-        factors = validate.finite_values("joint_end_stress_concentration_factors",
-                                         joint_end_stress_concentration_factors)
-        if factors.shape != (2,):
-            raise ValueError("give two stress concentration factors: wellhead end and joint top")
-        scf = (float(factors[0]), float(factors[1]))
         if not all(f >= 1.0 for f in scf):
             raise ValueError(f"stress concentration factors must be finite and at least 1, got {scf}")
     bore = outer_diameter_m - 2.0 * wall_thickness_m
