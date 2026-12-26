@@ -1,0 +1,948 @@
+{
+ "replies": {
+  "limit_b1_zero_thickness_exponent": {
+   "args": {
+    "allowable_damage": 1,
+    "design_life_years": 25,
+    "detail_class": "B1",
+    "environment": "air",
+    "histogram_period_years": 1,
+    "stress_histogram": [
+     {
+      "cycles": 200000,
+      "stress_range_mpa": 150
+     },
+     {
+      "cycles": 5000000,
+      "stress_range_mpa": 90
+     }
+    ],
+    "thickness_mm": 100
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "allowable_damage": 1,
+    "bins": [
+     {
+      "allowable_cycles": 2586038.366418587,
+      "cycles": 200000,
+      "damage_per_histogram_period": 0.07733837308724102,
+      "stress_range_mpa": 150,
+      "thickness_corrected_stress_range_mpa": 150
+     },
+     {
+      "allowable_cycles": 23702134.203333184,
+      "cycles": 5000000,
+      "damage_per_histogram_period": 0.21095146779216448,
+      "stress_range_mpa": 90,
+      "thickness_corrected_stress_range_mpa": 90
+     }
+    ],
+    "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+    "fatigue_life_years": 3.468731318972526,
+    "miner_damage_over_design_life": 7.207246021985138,
+    "pass_fail": "FAIL",
+    "sn_curve": {
+     "log10_a1": 15.117,
+     "log10_a2": 17.146,
+     "m1": 4,
+     "m2": 5,
+     "reference_thickness_mm": 25,
+     "slope_change_cycles": 10000000,
+     "thickness_exponent_k": 0
+    }
+   },
+   "warnings": []
+  },
+  "limit_code_values_exact_knee": {
+   "args": {
+    "allowable_damage": 0.7,
+    "code_values": {
+     "clause": "2.4",
+     "edition": "test",
+     "standard": "Example curve",
+     "values": [
+      {
+       "field": "m1",
+       "unit": "dimensionless",
+       "value": 3
+      },
+      {
+       "field": "log10_a1",
+       "unit": "dimensionless",
+       "value": 12
+      },
+      {
+       "field": "m2",
+       "unit": "dimensionless",
+       "value": 5
+      },
+      {
+       "field": "log10_a2",
+       "unit": "dimensionless",
+       "value": 16
+      },
+      {
+       "field": "slope_change_cycles",
+       "unit": "cycles",
+       "value": 1000000
+      },
+      {
+       "field": "thickness_exponent_k",
+       "unit": "dimensionless",
+       "value": 0.2
+      },
+      {
+       "field": "reference_thickness_mm",
+       "unit": "mm",
+       "value": 25
+      }
+     ]
+    },
+    "design_life_years": 5,
+    "detail_class": "D",
+    "environment": "air",
+    "histogram_period_years": 1,
+    "stress_histogram": [
+     {
+      "cycles": 100000,
+      "stress_range_mpa": 100
+     },
+     {
+      "cycles": 1000000,
+      "stress_range_mpa": 50
+     }
+    ],
+    "thickness_mm": 25
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "cannot_represent": "This tool puts the supplied values into the formulas of the edition we checked. If your edition uses another formula, or needs a value that is not listed, this tool cannot represent it and the result must not be used for that edition.",
+    "changed_values": [
+     {
+      "field": "log10_a1",
+      "ours": 12.164,
+      "results_if_only_this_changes": {
+       "fatigue_life_years": 3.1111111111111125,
+       "miner_damage_over_design_life": 1.1249999999999996
+      },
+      "supplied": 12,
+      "unit": "dimensionless"
+     },
+     {
+      "field": "log10_a2",
+      "ours": 15.606,
+      "results_if_only_this_changes": {
+       "fatigue_life_years": 7.014110802570708,
+       "miner_damage_over_design_life": 0.498994113226331
+      },
+      "supplied": 16,
+      "unit": "dimensionless"
+     },
+     {
+      "field": "slope_change_cycles",
+      "ours": 10000000,
+      "results_if_only_this_changes": {
+       "fatigue_life_years": 2.1527754291605596,
+       "miner_damage_over_design_life": 1.6258082253218435
+      },
+      "supplied": 1000000,
+      "unit": "cycles"
+     }
+    ],
+    "differences": [
+     {
+      "difference": -0.07359130973153183,
+      "difference_percent": -10.0831932572578,
+      "main_cause": "log10_a2",
+      "quantity": "miner_damage_over_design_life",
+      "with_our_values": 0.7298413097315317,
+      "with_supplied_values": 0.6562499999999999
+     },
+     {
+      "difference": 0.5377703070537496,
+      "difference_percent": 11.213913863852474,
+      "main_cause": "log10_a2",
+      "quantity": "fatigue_life_years",
+      "with_our_values": 4.795563026279584,
+      "with_supplied_values": 5.333333333333334
+     }
+    ],
+    "formulas": "log10 N = log10 a - m log10 S: log10_a1 and m1 at and above the knee stress of the first slope at slope_change_cycles, log10_a2 and m2 below it, or one slope in free corrosion. Above the reference thickness S is multiplied by (t / t_ref)^k. Damage is the sum of n / N.",
+    "kept_from_our_method": [
+     "No cap for low-cycle fatigue is applied. A stress range with fewer than 1e4 allowable cycles is outside the curve range: it is calculated and warned about, and no PASS is given.",
+     "There is no fatigue limit: the second slope continues to the lowest stress range."
+    ],
+    "statement": "Values supplied by the user from Example curve test, clause 2.4. Not checked by AceEngineer.",
+    "summary": "miner_damage_over_design_life is 0.6562 with the supplied values and 0.7298 with ours (-10.08 %). Main cause: log10_a2. Values that differ: log10_a1, log10_a2, slope_change_cycles.",
+    "with_our_values": {
+     "allowable_damage": 0.7,
+     "bins": [
+      {
+       "allowable_cycles": 1458814.2602753467,
+       "cycles": 100000,
+       "damage_per_histogram_period": 0.06854882264526624,
+       "stress_range_mpa": 100,
+       "thickness_corrected_stress_range_mpa": 100
+      },
+      {
+       "allowable_cycles": 12916652.574963365,
+       "cycles": 1000000,
+       "damage_per_histogram_period": 0.07741943930104013,
+       "stress_range_mpa": 50,
+       "thickness_corrected_stress_range_mpa": 50
+      }
+     ],
+     "edition_basis": "Follows DNV-RP-C203 2011-10. A later edition (2024-10, amended 2025-10) exists and was not checked.",
+     "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+     "fatigue_life_years": 4.795563026279584,
+     "miner_damage_over_design_life": 0.7298413097315317,
+     "pass_fail": "FAIL",
+     "sn_curve": {
+      "log10_a1": 12.164,
+      "log10_a2": 15.606,
+      "m1": 3,
+      "m2": 5,
+      "reference_thickness_mm": 25,
+      "slope_change_cycles": 10000000,
+      "thickness_exponent_k": 0.2
+     }
+    },
+    "with_supplied_values": {
+     "allowable_damage": 0.7,
+     "bins": [
+      {
+       "allowable_cycles": 1000000,
+       "cycles": 100000,
+       "damage_per_histogram_period": 0.1,
+       "stress_range_mpa": 100,
+       "thickness_corrected_stress_range_mpa": 100
+      },
+      {
+       "allowable_cycles": 32000000.000000022,
+       "cycles": 1000000,
+       "damage_per_histogram_period": 0.03124999999999998,
+       "stress_range_mpa": 50,
+       "thickness_corrected_stress_range_mpa": 50
+      }
+     ],
+     "code": {
+      "clause": "2.4",
+      "edition": "test",
+      "standard": "Example curve"
+     },
+     "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+     "fatigue_life_years": 5.333333333333334,
+     "miner_damage_over_design_life": 0.6562499999999999,
+     "sn_curve": {
+      "log10_a1": 12,
+      "log10_a2": 16,
+      "m1": 3,
+      "m2": 5,
+      "reference_thickness_mm": 25,
+      "slope_change_cycles": 1000000,
+      "thickness_exponent_k": 0.2
+     },
+     "verdicts": [
+      {
+       "field": "pass_fail",
+       "rests_on": "values supplied by the user, not checked by AceEngineer",
+       "value": "PASS"
+      }
+     ]
+    }
+   },
+   "warnings": [
+    "Values supplied by the user from Example curve test, clause 2.4. Not checked by AceEngineer.",
+    "The passing verdict in with_supplied_values rests on values supplied by the user, not checked by AceEngineer."
+   ]
+  },
+  "limit_d_air_exact_knee_and_tabulated_limit": {
+   "args": {
+    "allowable_damage": 1,
+    "design_life_years": 10,
+    "detail_class": "D",
+    "environment": "air",
+    "histogram_period_years": 1,
+    "stress_histogram": [
+     {
+      "cycles": 1000000,
+      "stress_range_mpa": 52.642115454076695
+     },
+     {
+      "cycles": 1000000,
+      "stress_range_mpa": 52.63
+     }
+    ],
+    "thickness_mm": 25
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "allowable_damage": 1,
+    "bins": [
+     {
+      "allowable_cycles": 10000000,
+      "cycles": 1000000,
+      "damage_per_histogram_period": 0.1,
+      "stress_range_mpa": 52.642115454076695,
+      "thickness_corrected_stress_range_mpa": 52.642115454076695
+     },
+     {
+      "allowable_cycles": 9996158.872685118,
+      "cycles": 1000000,
+      "damage_per_histogram_period": 0.10003842603307735,
+      "stress_range_mpa": 52.63,
+      "thickness_corrected_stress_range_mpa": 52.63
+     }
+    ],
+    "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+    "fatigue_life_years": 4.999039533707614,
+    "miner_damage_over_design_life": 2.0003842603307738,
+    "pass_fail": "FAIL",
+    "sn_curve": {
+     "log10_a1": 12.164,
+     "log10_a2": 15.606,
+     "m1": 3,
+     "m2": 5,
+     "reference_thickness_mm": 25,
+     "slope_change_cycles": 10000000,
+     "thickness_exponent_k": 0.2
+    }
+   },
+   "warnings": []
+  },
+  "limit_thickness_equals_reference_25": {
+   "args": {
+    "allowable_damage": 1,
+    "design_life_years": 25,
+    "detail_class": "D",
+    "environment": "air",
+    "histogram_period_years": 1,
+    "stress_histogram": [
+     {
+      "cycles": 100000,
+      "stress_range_mpa": 80
+     }
+    ],
+    "thickness_mm": 25
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "allowable_damage": 1,
+    "bins": [
+     {
+      "allowable_cycles": 2849246.602100286,
+      "cycles": 100000,
+      "damage_per_histogram_period": 0.03509699719437632,
+      "stress_range_mpa": 80,
+      "thickness_corrected_stress_range_mpa": 80
+     }
+    ],
+    "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+    "fatigue_life_years": 28.492466021002862,
+    "miner_damage_over_design_life": 0.877424929859408,
+    "pass_fail": "PASS",
+    "sn_curve": {
+     "log10_a1": 12.164,
+     "log10_a2": 15.606,
+     "m1": 3,
+     "m2": 5,
+     "reference_thickness_mm": 25,
+     "slope_change_cycles": 10000000,
+     "thickness_exponent_k": 0.2
+    }
+   },
+   "warnings": []
+  },
+  "nonlinear_d_free_corrosion_no_knee": {
+   "args": {
+    "allowable_damage": 1,
+    "design_life_years": 20,
+    "detail_class": "D",
+    "environment": "free_corrosion",
+    "histogram_period_years": 1,
+    "stress_histogram": [
+     {
+      "cycles": 1000000,
+      "stress_range_mpa": 30
+     },
+     {
+      "cycles": 10000,
+      "stress_range_mpa": 100
+     }
+    ],
+    "thickness_mm": 40
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "allowable_damage": 1,
+    "bins": [
+     {
+      "allowable_cycles": 13588272.45605772,
+      "cycles": 1000000,
+      "damage_per_histogram_period": 0.07359287232676844,
+      "stress_range_mpa": 30,
+      "thickness_corrected_stress_range_mpa": 32.95681629918354
+     },
+     {
+      "allowable_cycles": 366883.3563135585,
+      "cycles": 10000,
+      "damage_per_histogram_period": 0.0272566193802846,
+      "stress_range_mpa": 100,
+      "thickness_corrected_stress_range_mpa": 109.85605433061178
+     }
+    ],
+    "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+    "fatigue_life_years": 9.915766386852932,
+    "miner_damage_over_design_life": 2.016989834141061,
+    "pass_fail": "FAIL",
+    "sn_curve": {
+     "log10_a1": 11.687,
+     "log10_a2": null,
+     "m1": 3,
+     "m2": null,
+     "reference_thickness_mm": 25,
+     "slope_change_cycles": null,
+     "thickness_exponent_k": 0.2
+    }
+   },
+   "warnings": []
+  },
+  "nonlinear_thickness_moves_bin_across_knee": {
+   "args": {
+    "allowable_damage": 1,
+    "design_life_years": 20,
+    "detail_class": "D",
+    "environment": "air",
+    "histogram_period_years": 1,
+    "stress_histogram": [
+     {
+      "cycles": 400000,
+      "stress_range_mpa": 50
+     }
+    ],
+    "thickness_mm": 50
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "allowable_damage": 1,
+    "bins": [
+     {
+      "allowable_cycles": 7699667.82712651,
+      "cycles": 400000,
+      "damage_per_histogram_period": 0.05195029304910659,
+      "stress_range_mpa": 50,
+      "thickness_corrected_stress_range_mpa": 57.434917749851756
+     }
+    ],
+    "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+    "fatigue_life_years": 19.249169567816278,
+    "miner_damage_over_design_life": 1.0390058609821318,
+    "pass_fail": "FAIL",
+    "sn_curve": {
+     "log10_a1": 12.164,
+     "log10_a2": 15.606,
+     "m1": 3,
+     "m2": 5,
+     "reference_thickness_mm": 25,
+     "slope_change_cycles": 10000000,
+     "thickness_exponent_k": 0.2
+    }
+   },
+   "warnings": []
+  },
+  "published_d_seawater_cp_fatigue_limit_at_1e7": {
+   "args": {
+    "allowable_damage": 1,
+    "design_life_years": 25,
+    "detail_class": "D",
+    "environment": "seawater_cp",
+    "histogram_period_years": 25,
+    "stress_histogram": [
+     {
+      "cycles": 5000000,
+      "stress_range_mpa": 52.63
+     }
+    ],
+    "thickness_mm": 25
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "allowable_damage": 1,
+    "bins": [
+     {
+      "allowable_cycles": 9996158.872685118,
+      "cycles": 5000000,
+      "damage_per_histogram_period": 0.5001921301653868,
+      "stress_range_mpa": 52.63,
+      "thickness_corrected_stress_range_mpa": 52.63
+     }
+    ],
+    "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+    "fatigue_life_years": 49.98079436342559,
+    "miner_damage_over_design_life": 0.5001921301653868,
+    "pass_fail": "PASS",
+    "sn_curve": {
+     "log10_a1": 11.764,
+     "log10_a2": 15.606,
+     "m1": 3,
+     "m2": 5,
+     "reference_thickness_mm": 25,
+     "slope_change_cycles": 1000000,
+     "thickness_exponent_k": 0.2
+    }
+   },
+   "warnings": []
+  },
+  "typical_d_air_three_bins_both_segments": {
+   "args": {
+    "allowable_damage": 0.5,
+    "design_life_years": 20,
+    "detail_class": "D",
+    "environment": "air",
+    "histogram_period_years": 0.5,
+    "stress_histogram": [
+     {
+      "cycles": 1000,
+      "stress_range_mpa": 120
+     },
+     {
+      "cycles": 20000,
+      "stress_range_mpa": 70
+     },
+     {
+      "cycles": 300000,
+      "stress_range_mpa": 40
+     }
+    ],
+    "thickness_mm": 25
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "allowable_damage": 0.5,
+    "bins": [
+     {
+      "allowable_cycles": 844221.2154371218,
+      "cycles": 1000,
+      "damage_per_histogram_period": 0.0011845236553102007,
+      "stress_range_mpa": 120,
+      "thickness_corrected_stress_range_mpa": 120
+     },
+     {
+      "allowable_cycles": 4253102.799636579,
+      "cycles": 20000,
+      "damage_per_histogram_period": 0.004702449233465264,
+      "stress_range_mpa": 70,
+      "thickness_corrected_stress_range_mpa": 70
+     },
+     {
+      "allowable_cycles": 39418495.40699261,
+      "cycles": 300000,
+      "damage_per_histogram_period": 0.007610640561049466,
+      "stress_range_mpa": 40,
+      "thickness_corrected_stress_range_mpa": 40
+     }
+    ],
+    "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+    "fatigue_life_years": 18.521792828734668,
+    "miner_damage_over_design_life": 0.5399045379929972,
+    "pass_fail": "FAIL",
+    "sn_curve": {
+     "log10_a1": 12.164,
+     "log10_a2": 15.606,
+     "m1": 3,
+     "m2": 5,
+     "reference_thickness_mm": 25,
+     "slope_change_cycles": 10000000,
+     "thickness_exponent_k": 0.2
+    }
+   },
+   "warnings": []
+  },
+  "typical_d_seawater_cp_above_and_below_knee": {
+   "args": {
+    "allowable_damage": 1,
+    "design_life_years": 10,
+    "detail_class": "D",
+    "environment": "seawater_cp",
+    "histogram_period_years": 1,
+    "stress_histogram": [
+     {
+      "cycles": 100000,
+      "stress_range_mpa": 90
+     },
+     {
+      "cycles": 2000000,
+      "stress_range_mpa": 60
+     }
+    ],
+    "thickness_mm": 25
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "allowable_damage": 1,
+    "bins": [
+     {
+      "allowable_cycles": 796659.0089455573,
+      "cycles": 100000,
+      "damage_per_histogram_period": 0.1255242191164801,
+      "stress_range_mpa": 90,
+      "thickness_corrected_stress_range_mpa": 90
+     },
+     {
+      "allowable_cycles": 5190912.975406449,
+      "cycles": 2000000,
+      "damage_per_histogram_period": 0.385288678403128,
+      "stress_range_mpa": 60,
+      "thickness_corrected_stress_range_mpa": 60
+     }
+    ],
+    "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+    "fatigue_life_years": 1.9576639604359518,
+    "miner_damage_over_design_life": 5.108128975196081,
+    "pass_fail": "FAIL",
+    "sn_curve": {
+     "log10_a1": 11.764,
+     "log10_a2": 15.606,
+     "m1": 3,
+     "m2": 5,
+     "reference_thickness_mm": 25,
+     "slope_change_cycles": 1000000,
+     "thickness_exponent_k": 0.2
+    }
+   },
+   "warnings": []
+  },
+  "unusual_all_bins_zero_cycles": {
+   "args": {
+    "allowable_damage": 1,
+    "design_life_years": 25,
+    "detail_class": "D",
+    "environment": "air",
+    "histogram_period_years": 1,
+    "stress_histogram": [
+     {
+      "cycles": 0,
+      "stress_range_mpa": 80
+     },
+     {
+      "cycles": 0,
+      "stress_range_mpa": 40
+     }
+    ],
+    "thickness_mm": 25
+   },
+   "error": "Input refused. at least one bin must have more than zero cycles. Correct the inputs named above and call again."
+  },
+  "unusual_bin_below_1e4_cycles_outside_curve_range": {
+   "args": {
+    "allowable_damage": 1,
+    "design_life_years": 10,
+    "detail_class": "D",
+    "environment": "air",
+    "histogram_period_years": 1,
+    "stress_histogram": [
+     {
+      "cycles": 100,
+      "stress_range_mpa": 550
+     },
+     {
+      "cycles": 100000,
+      "stress_range_mpa": 60
+     }
+    ],
+    "thickness_mm": 25
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "allowable_damage": 1,
+    "bins": [
+     {
+      "allowable_cycles": 8768.229964089236,
+      "cycles": 100,
+      "damage_per_histogram_period": 0.01140481036760617,
+      "stress_range_mpa": 550,
+      "thickness_corrected_stress_range_mpa": 550
+     },
+     {
+      "allowable_cycles": 6753769.723496974,
+      "cycles": 100000,
+      "damage_per_histogram_period": 0.01480654569137751,
+      "stress_range_mpa": 60,
+      "thickness_corrected_stress_range_mpa": 60
+     }
+    ],
+    "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+    "fatigue_life_years": 38.15140268781553,
+    "miner_damage_over_design_life": 0.2621135605898368,
+    "pass_fail": "OUTSIDE_CURVE_RANGE",
+    "sn_curve": {
+     "log10_a1": 12.164,
+     "log10_a2": 15.606,
+     "m1": 3,
+     "m2": 5,
+     "reference_thickness_mm": 25,
+     "slope_change_cycles": 10000000,
+     "thickness_exponent_k": 0.2
+    }
+   },
+   "warnings": [
+    "A stress range gives fewer than 1e4 allowable cycles (550 MPa after the thickness correction). There the S-N curve is outside its range, which starts at 1e4 cycles: the allowable cycles, damage and life are the curve formula extended below 1e4 cycles and are not established. No PASS is given; FAIL is given only when the bins within the curve range alone exceed allowable_damage. Check that stress_range_mpa holds stress ranges (not amplitudes) in MPa (a value in ksi must be multiplied by 6.895). A real stress range this large needs a low-cycle fatigue method.",
+    "A stress range gives fewer than 1e5 allowable cycles. The low-cycle cap of DNV-RP-C203 in that range is not applied, so its damage may be understated."
+   ]
+  },
+  "unusual_code_values_missing_fields_refused": {
+   "args": {
+    "allowable_damage": 1,
+    "code_values": {
+     "clause": "2.4",
+     "edition": "test",
+     "standard": "Example curve",
+     "values": [
+      {
+       "field": "m1",
+       "unit": "dimensionless",
+       "value": 3
+      },
+      {
+       "field": "log10_a1",
+       "unit": "dimensionless",
+       "value": 12
+      }
+     ]
+    },
+    "design_life_years": 5,
+    "detail_class": "D",
+    "environment": "air",
+    "histogram_period_years": 1,
+    "stress_histogram": [
+     {
+      "cycles": 100000,
+      "stress_range_mpa": 100
+     },
+     {
+      "cycles": 1000000,
+      "stress_range_mpa": 50
+     }
+    ],
+    "thickness_mm": 25
+   },
+   "error": "Input refused. code_values lacks m2, log10_a2, slope_change_cycles, thickness_exponent_k, reference_thickness_mm. Every value must come from the user's edition: a missing one is not filled from ours. Correct the inputs named above and call again."
+  },
+  "unusual_zero_cycle_bins_omitted": {
+   "args": {
+    "allowable_damage": 1,
+    "design_life_years": 25,
+    "detail_class": "D",
+    "environment": "air",
+    "histogram_period_years": 1,
+    "stress_histogram": [
+     {
+      "cycles": 0,
+      "stress_range_mpa": 900
+     },
+     {
+      "cycles": 100000,
+      "stress_range_mpa": 80
+     },
+     {
+      "cycles": 0,
+      "stress_range_mpa": 30
+     }
+    ],
+    "thickness_mm": 25
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "allowable_damage": 1,
+    "bins": [
+     {
+      "allowable_cycles": 2849246.602100286,
+      "cycles": 100000,
+      "damage_per_histogram_period": 0.03509699719437632,
+      "stress_range_mpa": 80,
+      "thickness_corrected_stress_range_mpa": 80
+     }
+    ],
+    "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+    "fatigue_life_years": 28.492466021002862,
+    "miner_damage_over_design_life": 0.877424929859408,
+    "pass_fail": "PASS",
+    "sn_curve": {
+     "log10_a1": 12.164,
+     "log10_a2": 15.606,
+     "m1": 3,
+     "m2": 5,
+     "reference_thickness_mm": 25,
+     "slope_change_cycles": 10000000,
+     "thickness_exponent_k": 0.2
+    }
+   },
+   "warnings": []
+  },
+  "unusual_zero_design_life_refused": {
+   "args": {
+    "allowable_damage": 1,
+    "design_life_years": 0,
+    "detail_class": "D",
+    "environment": "air",
+    "histogram_period_years": 1,
+    "stress_histogram": [
+     {
+      "cycles": 100000,
+      "stress_range_mpa": 80
+     }
+    ],
+    "thickness_mm": 25
+   },
+   "error": "Input refused. design_life_years: must be greater than 0 years, received 0 years. Enter a value greater than 0 and at most 100 years."
+  }
+ },
+ "schema": {
+  "$defs": {
+   "id": {
+    "maxLength": 40,
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9 .,:/()&+-]*$",
+    "type": "string"
+   }
+  },
+  "additionalProperties": false,
+  "properties": {
+   "allowable_damage": {
+    "exclusiveMinimum": 0,
+    "maximum": 1,
+    "title": "1/DFF [dimensionless]",
+    "type": "number"
+   },
+   "code_values": {
+    "additionalProperties": false,
+    "properties": {
+     "clause": {
+      "$ref": "#/$defs/id"
+     },
+     "edition": {
+      "$ref": "#/$defs/id"
+     },
+     "standard": {
+      "$ref": "#/$defs/id"
+     },
+     "values": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "field": {
+         "maxLength": 40,
+         "type": "string"
+        },
+        "unit": {
+         "maxLength": 20,
+         "type": "string"
+        },
+        "value": {
+         "title": "[in the unit stated beside it]",
+         "type": "number"
+        }
+       },
+       "required": [
+        "field",
+        "value",
+        "unit"
+       ],
+       "type": "object"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "type": "array"
+     }
+    },
+    "required": [
+     "standard",
+     "edition",
+     "clause",
+     "values"
+    ],
+    "type": "object"
+   },
+   "design_life_years": {
+    "exclusiveMinimum": 0,
+    "maximum": 100,
+    "title": "[years]",
+    "type": "number"
+   },
+   "detail_class": {
+    "enum": [
+     "B1",
+     "B2",
+     "C",
+     "C1",
+     "C2",
+     "D",
+     "E",
+     "F",
+     "F1",
+     "F3",
+     "G",
+     "W1",
+     "W2",
+     "W3"
+    ]
+   },
+   "environment": {
+    "enum": [
+     "air",
+     "seawater_cp",
+     "free_corrosion"
+    ]
+   },
+   "histogram_period_years": {
+    "exclusiveMinimum": 0,
+    "maximum": 100,
+    "title": "[years]",
+    "type": "number"
+   },
+   "stress_histogram": {
+    "items": {
+     "additionalProperties": false,
+     "properties": {
+      "cycles": {
+       "maximum": 10000000000,
+       "minimum": 0,
+       "title": "[count]",
+       "type": "number"
+      },
+      "stress_range_mpa": {
+       "exclusiveMinimum": 0,
+       "maximum": 1000,
+       "title": "[MPa] (ksi \u00d7 6.895)",
+       "type": "number"
+      }
+     },
+     "required": [
+      "stress_range_mpa",
+      "cycles"
+     ],
+     "type": "object"
+    },
+    "maxItems": 200,
+    "minItems": 1,
+    "type": "array"
+   },
+   "thickness_mm": {
+    "maximum": 200,
+    "minimum": 3,
+    "title": "Plate at weld [mm]",
+    "type": "number"
+   }
+  },
+  "required": [
+   "detail_class",
+   "environment",
+   "thickness_mm",
+   "stress_histogram",
+   "histogram_period_years",
+   "design_life_years",
+   "allowable_damage"
+  ],
+  "type": "object"
+ }
+}

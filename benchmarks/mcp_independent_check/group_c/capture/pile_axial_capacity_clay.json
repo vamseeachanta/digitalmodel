@@ -1,0 +1,311 @@
+{
+ "replies": {
+  "limit_all_lower_schema_limits": {
+   "args": {
+    "bearing_capacity_factor": 5,
+    "effective_overburden_kpa": 10,
+    "embedded_length_m": 10,
+    "outside_diameter_m": 0.3,
+    "tip_condition": "closed",
+    "undrained_shear_strength_kpa": 10
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "alpha": 0.5,
+    "end_bearing_kn": 3.5342917352885173,
+    "shaft_friction_kn": 47.12388980384689,
+    "strength_ratio": 1,
+    "tip_condition": "closed (stated by the caller)",
+    "total_capacity_kn": 50.65818153913541,
+    "unit_end_bearing_kpa": 50,
+    "unit_shaft_friction_kpa": 5
+   },
+   "warnings": []
+  },
+  "limit_alpha_reaches_cap_psi_quarter": {
+   "args": {
+    "effective_overburden_kpa": 100,
+    "embedded_length_m": 20,
+    "outside_diameter_m": 0.6,
+    "tip_condition": "closed",
+    "undrained_shear_strength_kpa": 25
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "alpha": 1,
+    "end_bearing_kn": 63.617251235193315,
+    "shaft_friction_kn": 942.4777960769379,
+    "strength_ratio": 0.25,
+    "tip_condition": "closed (stated by the caller)",
+    "total_capacity_kn": 1006.0950473121312,
+    "unit_end_bearing_kpa": 225,
+    "unit_shaft_friction_kpa": 25
+   },
+   "warnings": []
+  },
+  "limit_bearing_factor_twelve": {
+   "args": {
+    "bearing_capacity_factor": 12,
+    "effective_overburden_kpa": 160,
+    "embedded_length_m": 45,
+    "outside_diameter_m": 1.5,
+    "tip_condition": "closed",
+    "undrained_shear_strength_kpa": 80
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "alpha": 0.7071067811865476,
+    "end_bearing_kn": 1696.4600329384882,
+    "shaft_friction_kn": 11995.78393302759,
+    "strength_ratio": 0.5,
+    "tip_condition": "closed (stated by the caller)",
+    "total_capacity_kn": 13692.243965966078,
+    "unit_end_bearing_kpa": 960,
+    "unit_shaft_friction_kpa": 56.568542494923804
+   },
+   "warnings": []
+  },
+  "limit_open_lower_bound_takes_shaft": {
+   "args": {
+    "effective_overburden_kpa": 50,
+    "embedded_length_m": 10,
+    "outside_diameter_m": 3,
+    "tip_condition": "open_lower_bound",
+    "undrained_shear_strength_kpa": 200
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "alpha": 0.3535533905932738,
+    "end_bearing_kn": 6664.324407237549,
+    "shaft_friction_kn": 6664.324407237549,
+    "strength_ratio": 4,
+    "tip_condition": "open-ended, wall not given: lower bound for any wall",
+    "total_capacity_kn": 13328.648814475098,
+    "unit_end_bearing_kpa": 1800,
+    "unit_shaft_friction_kpa": 70.71067811865476
+   },
+   "warnings": [
+    "Su/sigma_v' is above 3. Check alpha against pile load tests in similar strongly overconsolidated clay."
+   ]
+  },
+  "limit_psi_equals_one_knee": {
+   "args": {
+    "effective_overburden_kpa": 100,
+    "embedded_length_m": 50,
+    "outside_diameter_m": 1.2,
+    "tip_condition": "plugged",
+    "undrained_shear_strength_kpa": 100
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "alpha": 0.5,
+    "end_bearing_kn": 1017.876019763093,
+    "shaft_friction_kn": 9424.77796076938,
+    "strength_ratio": 1,
+    "tip_condition": "plugged (stated by the caller)",
+    "total_capacity_kn": 10442.653980532472,
+    "unit_end_bearing_kpa": 900,
+    "unit_shaft_friction_kpa": 50
+   },
+   "warnings": []
+  },
+  "nonlinear_alpha_capped_soft_clay": {
+   "args": {
+    "effective_overburden_kpa": 500,
+    "embedded_length_m": 15,
+    "outside_diameter_m": 0.5,
+    "tip_condition": "closed",
+    "undrained_shear_strength_kpa": 10
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "alpha": 1,
+    "end_bearing_kn": 17.671458676442587,
+    "shaft_friction_kn": 235.61944901923448,
+    "strength_ratio": 0.02,
+    "tip_condition": "closed (stated by the caller)",
+    "total_capacity_kn": 253.29090769567708,
+    "unit_end_bearing_kpa": 90,
+    "unit_shaft_friction_kpa": 10
+   },
+   "warnings": [
+    "alpha is capped at 1.0 because Su/sigma_v' is below 0.25. Check whether the clay is still consolidating."
+   ]
+  },
+  "nonlinear_overconsolidated_psi_four": {
+   "args": {
+    "effective_overburden_kpa": 50,
+    "embedded_length_m": 60,
+    "outside_diameter_m": 2,
+    "tip_condition": "closed",
+    "undrained_shear_strength_kpa": 200
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "alpha": 0.3535533905932738,
+    "end_bearing_kn": 5654.8667764616275,
+    "shaft_friction_kn": 26657.297628950197,
+    "strength_ratio": 4,
+    "tip_condition": "closed (stated by the caller)",
+    "total_capacity_kn": 32312.164405411822,
+    "unit_end_bearing_kpa": 1800,
+    "unit_shaft_friction_kpa": 70.71067811865476
+   },
+   "warnings": [
+    "Su/sigma_v' is above 3. Check alpha against pile load tests in similar strongly overconsolidated clay."
+   ]
+  },
+  "nonlinear_thin_wall_unplugged_governs": {
+   "args": {
+    "effective_overburden_kpa": 50,
+    "embedded_length_m": 10,
+    "outside_diameter_m": 3,
+    "undrained_shear_strength_kpa": 200,
+    "wall_thickness_m": 0.03
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "alpha": 0.3535533905932738,
+    "end_bearing_kn": 7034.88654887553,
+    "shaft_friction_kn": 6664.324407237549,
+    "strength_ratio": 4,
+    "tip_condition": "unplugged",
+    "total_capacity_kn": 13699.210956113078,
+    "unit_end_bearing_kpa": 1800,
+    "unit_shaft_friction_kpa": 70.71067811865476
+   },
+   "warnings": [
+    "Su/sigma_v' is above 3. Check alpha against pile load tests in similar strongly overconsolidated clay."
+   ]
+  },
+  "typical_closed_tip_psi_half": {
+   "args": {
+    "effective_overburden_kpa": 200,
+    "embedded_length_m": 40,
+    "outside_diameter_m": 0.9,
+    "tip_condition": "closed",
+    "undrained_shear_strength_kpa": 100
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "alpha": 0.7071067811865476,
+    "end_bearing_kn": 572.5552611167399,
+    "shaft_friction_kn": 7997.189288685059,
+    "strength_ratio": 0.5,
+    "tip_condition": "closed (stated by the caller)",
+    "total_capacity_kn": 8569.744549801799,
+    "unit_end_bearing_kpa": 900,
+    "unit_shaft_friction_kpa": 70.71067811865476
+   },
+   "warnings": []
+  },
+  "typical_tool_example_open_wall_plugs": {
+   "args": {
+    "effective_overburden_kpa": 150,
+    "embedded_length_m": 30,
+    "outside_diameter_m": 1,
+    "undrained_shear_strength_kpa": 60,
+    "wall_thickness_m": 0.025
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "alpha": 0.7905694150420948,
+    "end_bearing_kn": 424.11500823462205,
+    "shaft_friction_kn": 4470.564719608245,
+    "strength_ratio": 0.4,
+    "tip_condition": "plugged",
+    "total_capacity_kn": 4894.679727842867,
+    "unit_end_bearing_kpa": 540,
+    "unit_shaft_friction_kpa": 47.43416490252569
+   },
+   "warnings": []
+  },
+  "unusual_strength_above_schema_refused": {
+   "args": {
+    "effective_overburden_kpa": 150,
+    "embedded_length_m": 30,
+    "outside_diameter_m": 1,
+    "tip_condition": "closed",
+    "undrained_shear_strength_kpa": 250
+   },
+   "error": "Input refused. undrained_shear_strength_kpa: must be at most 200 kPa, received 250 kPa. Enter a value from 10 to 200 kPa."
+  },
+  "unusual_wall_and_tip_condition_refused": {
+   "args": {
+    "effective_overburden_kpa": 150,
+    "embedded_length_m": 30,
+    "outside_diameter_m": 1,
+    "tip_condition": "closed",
+    "undrained_shear_strength_kpa": 60,
+    "wall_thickness_m": 0.025
+   },
+   "error": "Input refused. give either wall_thickness_m for an open-ended pile, or tip_condition (closed, plugged or open_lower_bound). An open-ended pile is not taken as plugged by default (API RP 2GEO Section 8.1.2). Received: wall_thickness_m 0.025 m."
+  },
+  "unusual_wall_half_diameter_refused": {
+   "args": {
+    "effective_overburden_kpa": 100,
+    "embedded_length_m": 20,
+    "outside_diameter_m": 0.5,
+    "undrained_shear_strength_kpa": 50,
+    "wall_thickness_m": 0.25
+   },
+   "error": "Input refused. wall_thickness_m must be less than half of outside_diameter_m. Received: outside_diameter_m 0.5 m; wall_thickness_m 0.25 m. Correct the inputs named above and call again."
+  }
+ },
+ "schema": {
+  "additionalProperties": false,
+  "properties": {
+   "bearing_capacity_factor": {
+    "maximum": 12,
+    "minimum": 5,
+    "title": "Default 9 [dimensionless]",
+    "type": "number"
+   },
+   "effective_overburden_kpa": {
+    "maximum": 500,
+    "minimum": 10,
+    "title": "Shaft average [kPa]",
+    "type": "number"
+   },
+   "embedded_length_m": {
+    "maximum": 100,
+    "minimum": 10,
+    "title": "[m]",
+    "type": "number"
+   },
+   "outside_diameter_m": {
+    "maximum": 3,
+    "minimum": 0.3,
+    "title": "[m]",
+    "type": "number"
+   },
+   "tip_condition": {
+    "enum": [
+     "closed",
+     "plugged",
+     "open_lower_bound"
+    ],
+    "title": "No default. Lower bound for unknown wall"
+   },
+   "undrained_shear_strength_kpa": {
+    "maximum": 200,
+    "minimum": 10,
+    "title": "[kPa]",
+    "type": "number"
+   },
+   "wall_thickness_m": {
+    "maximum": 0.25,
+    "minimum": 0.001,
+    "title": "Open only, t < D/2 [m]",
+    "type": "number"
+   }
+  },
+  "required": [
+   "outside_diameter_m",
+   "embedded_length_m",
+   "undrained_shear_strength_kpa",
+   "effective_overburden_kpa"
+  ],
+  "type": "object"
+ }
+}
