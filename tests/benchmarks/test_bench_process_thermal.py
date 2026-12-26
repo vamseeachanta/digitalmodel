@@ -270,3 +270,126 @@ def test_numpy_int32_bad_input_reaches_the_validator():
     case["kwargs"]["x"]["kwargs"]["numerator"] = np.int32(4)
     out = run._refusal(case)
     assert out["refused"] is False and out["result"] == 4
+
+
+@pytest.mark.parametrize("actual, expected", [(1, True), (0, False), (2**63 - 1, 2**63 - 2)])
+def test_exact_comparisons_keep_types_and_integer_precision(actual, expected):
+    assert not run._within(actual, expected, {"abs": 0})[0]
+
+
+@pytest.mark.parametrize("bad", [True, float("inf"), -1, float("nan"), None, "1", []])
+def test_bad_tolerance_cannot_pass_even_with_a_valid_fallback(bad):
+    assert not run._within(2, 1, {"rel": 1, "abs": bad})[0]
+
+
+@pytest.mark.parametrize("value", [True, 1.5, "7", []])
+def test_int64_fixture_does_not_coerce_nonintegers(value):
+    with pytest.raises(ValueError, match="int64"):
+        run._build({"int64": value})
+
+
+def test_int64_limits_and_inclusive_tolerance():
+    for value in (-(2**63), 2**63 - 1):
+        assert run._build({"int64": value}) == value
+    assert run._within(101, 100, {"rel": 0.01})[0]
+    assert run._within(13, 10, {"rel": 0.3})[0]
+    assert run._within(99, 100, {"abs": 1})[0]
+
+
+def test_refusal_requires_a_specific_rule():
+    case = _case("dw-nan-flow-refused")
+    case["inputs"]["refuses"]["match"] = ""
+    assert not run.run([case])[0]["passes"]
+    del case["inputs"]["refuses"]
+    assert not run.run([case])[0]["passes"]
+
+
+def test_empty_expected_cannot_pass():
+    case = _case("heat-plane-wall")
+    case["expected"] = {}
+    assert not run.run([case])[0]["passes"]
+
+
+def test_wrong_instance_class_cannot_pass_by_member_name_alone():
+    case = _case("anchor-force-12in-50K")
+    case["function"] = case["call"] = "builtins:str.fully_restrained_thermal_force"
+    assert not run.run([case])[0]["passes"]
+
+
+def test_documented_function_must_be_the_call():
+    case = _case("heat-plane-wall")
+    case["function"] = "math:sqrt"
+    assert not run.run([case])[0]["passes"]
+
+
+@pytest.mark.parametrize("ids", [["missing"], ["heat-plane-wall", "missing"]])
+def test_unknown_selection_is_an_error(ids):
+    with pytest.raises(SystemExit) as exc:
+        run.main(["--strict", *(arg for name in ids for arg in ("--id", name))])
+    assert exc.value.code == 2
+
+
+def test_empty_case_file_is_an_error(tmp_path):
+    path = tmp_path / "empty.yaml"
+    path.write_text("cases: []", encoding="utf-8")
+    with pytest.raises(ValueError, match="empty"):
+        run.load_cases(path)
+
+
+def test_iso8861_heat_case_records_the_combustion_credit():
+    case = _case("iso8861-heat-governs")
+    # Inventions 7(3) 78 (2022), eqs. 2–5, with the benchmark's 12.5 K rise.
+    qc = 2000 * 0.002 / 1.13
+    gross = 300 / (1.13 * 1.01 * 12.5)
+    assert case["expected"]["q"] == pytest.approx(gross + 0.6 * qc)
+    assert "omits the credit" not in case["assumed"]
+    low = _case("iso8861-combustion-governs")
+    assert run._resolve(low["call"])(*run._build(low["args"])).q_heat_m3s == 0
+    assert "gross" in low["hand_calculation"].lower()
+
+
+def test_mixed_float_and_integer_do_not_lose_a_unit():
+    assert not run._within(float(2**63), 2**63 - 1, {"abs": 0})[0]
+
+
+def test_large_opposite_signs_at_relative_limit():
+    assert run._within(1e308, -1e308, {"rel": 2})[0]
+
+
+def test_broken_refusal_is_never_a_null_success():
+    case = _case("dw-nan-flow-refused")
+    case["inputs"]["kwargs"]["length_m"] = -1
+    case["expected"]["refused"] = None
+    assert not run.run([case])[0]["passes"]
+
+
+def test_property_cannot_silently_drop_arguments():
+    case = {"id": "property", "call": "builtins:complex.real",
+            "instance": {"new": "builtins:complex", "args": [2, 3]},
+            "args": [False], "expected": {"real": 2}, "units": {"real": "-"}}
+    assert not run.run([case])[0]["passes"]
+
+
+def test_rti_balance_does_not_rule_out_simultaneous_losses():
+    case = _case("dc-return-temperature-index")
+    # Equal 20% bypass and recirculation leave the two mass flows equal.
+    supply = case["kwargs"]["t_supply_c"]
+    rise = case["kwargs"]["dt_equipment_k"]
+    exhaust = supply + rise / 0.8
+    assert 0.8 * exhaust + 0.2 * supply == case["kwargs"]["t_return_c"]
+    assert run.run_case(case)["rows"][0]["actual"] == 100
+    assert "no bypass, no recirculation" not in case["hand_calculation"]
+
+
+@pytest.mark.parametrize("grade, minimum", [("s355", 470), ("s275", 410)])
+def test_tensile_band_includes_three_mm(grade, minimum):
+    case = _case(f"mat-en10025-{grade}-tensile-3-16mm")
+    assert "3 <= t <= 16 mm" in case["hand_calculation"]
+    assert case["expected"]["smts"] == minimum
+
+
+def test_nontext_assumption_cannot_hide_a_failure(tmp_path):
+    path = tmp_path / "cases.yaml"
+    path.write_text("cases: [{id: bad, assumed: .nan}]", encoding="utf-8")
+    with pytest.raises(ValueError, match="assumed"):
+        run.load_cases(path)

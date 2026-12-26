@@ -1119,7 +1119,7 @@ cases:
       EN 10025-2 tensile Rm for S355: 510-680 MPa below 3 mm, 470-630 MPa for 3 to 100 mm
       (values as quoted by Salzgitter Flachstahl and Metinvest grade sheets)
   hand_calculation: >-
-    The registry labels its EN 10025-2 rows "t <= 16 mm". For 3 < t <= 16 mm the minimum
+    The registry labels its EN 10025-2 rows "t <= 16 mm". For 3 <= t <= 16 mm the minimum
     tensile strength is 470 MPa; 510 MPa holds only below 3 mm.
 
 - id: mat-en10025-s275-tensile-3-16mm
@@ -1134,7 +1134,7 @@ cases:
     ref: >-
       EN 10025-2 Rm for S275: 430-580 MPa below 3 mm, 410-560 MPa for 3 to 100 mm (thyssenkrupp
       S275JR product sheet; Metinvest grade sheet)
-  hand_calculation: For 3 < t <= 16 mm the minimum tensile strength is 410 MPa; 430 MPa holds only below 3 mm.
+  hand_calculation: For 3 <= t <= 16 mm the minimum tensile strength is 410 MPa; 430 MPa holds only below 3 mm.
 
 - id: mat-en10025-s355-yield
   function: digitalmodel.materials.grades:smys_mpa
@@ -1448,7 +1448,7 @@ cases:
   tolerance: {rel: 1.0e-12}
   units: {t_return_c: C, t_supply_c: C, dt_equipment_k: K, rti: "%"}
   source: {type: textbook, ref: Herrlin (2007) RTI = (T_return - T_supply) / dT_equipment x 100 %}
-  hand_calculation: 15 / 15 x 100 = 100 % (no bypass, no recirculation).
+  hand_calculation: 15 / 15 x 100 = 100 %. Equal bypass and recirculation can cancel in this index.
 
 # ===========================================================================
 # Engine-room ventilation, ISO 8861:1998 (thermal.iso8861)
@@ -1468,9 +1468,9 @@ cases:
       ISO 8861:1998 cl. 5.2 (q_c = P m_ad / rho, m_ad 0.0020 kg/(kW s) four-stroke, rho 1.13 kg/m3)
       and cl. 5.1 (total at least the larger of q_c + q_h and 1.5 q_c), ISO preview pages
   hand_calculation: >-
-    q_c = 2000 x 0.0020 / 1.13 = 3.539823 m3/s; q_h = 20 / (1.13 x 1.01 x 12.5) = 1.40191 m3/s;
-    q_c + q_h = 4.94173 < 1.5 q_c = 5.309735 m3/s, so 1.5 q_c governs (any combustion-air credit
-    in q_h only lowers q_c + q_h).
+    q_c = 2000 x 0.0020 / 1.13 = 3.539823 m3/s. Gross heat airflow = 20 / (1.13 x 1.01 x 12.5)
+    = 1.40191 m3/s. Even before the credit, 4.94173 < 1.5 q_c = 5.309735 m3/s.
+    With the credit, q_h = max(1.40191 - 0.4 x 3.539823, 0) = 0 m3/s. The same limit governs.
 
 - id: iso8861-heat-governs
   function: digitalmodel.thermal.iso8861:ventilation
@@ -1485,7 +1485,8 @@ cases:
     the heat-removal formula with the combustion-air credit q_h = Phi/(rho c dT) - 0.4 q_c is shown
     in two public sources (Inventions 7(3) 78, 2022, eqs. 2-5, stated as per ISO 8861; and a Physics
     Forums thread), but the ISO 8861 text itself was not inspected and the paper uses dT = 10 K, not
-    the 12.5 K used here; the module omits the credit. Unscored until the ISO assumptions are confirmed
+    the 12.5 K used here. The module applies the credit (#6418). The basis for 12.5 K
+    remains unconfirmed here, so this case stays unscored.
   source: {type: standard, ref: "ISO 8861:1998 cl. 5.3 heat-removal airflow; Inventions 7(3) 78 (2022) eqs. 2-5"}
   hand_calculation: >-
     q_h = 300 / (1.13 x 1.01 x 12.5) - 0.4 x 3.539823 = 21.02865 - 1.41593 = 19.61272;

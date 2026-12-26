@@ -34,7 +34,7 @@ Case format (the format of benchmarks/hydrodynamics/run.py; see cases.yaml):
 * ``units``: unit of every kwarg or adapter input and every expected output.
 * ``inputs.refuses`` (refusal adapter): the exception, error text, input and a
   valid value for that input; see ``_refusal``.
-* ``assumed``: present when the expected value could not be confirmed from two
+* ``assumed``: reason the expected value could not be confirmed from two
   sources. The case runs and is printed, but it is left out of the score.
 """
 
@@ -47,6 +47,7 @@ import inspect
 import math
 import re
 import sys
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, Callable
 
@@ -98,7 +99,10 @@ def _build(value: Any) -> Any:
             start, stop, num = value["linspace"]
             return np.linspace(float(start), float(stop), int(num))
         if "int64" in value:
-            return np.int64(value["int64"])
+            n = value["int64"]
+            if isinstance(n, bool) or not isinstance(n, (int, np.integer)):
+                raise ValueError("int64 requires an integer")
+            return np.int64(n)
         return {k: _build(v) for k, v in value.items()}
     if isinstance(value, list):
         return [_build(v) for v in value]
@@ -323,21 +327,23 @@ def _refusal(inp: dict) -> dict:
 # Comparison and reporting
 # ---------------------------------------------------------------------------
 def _within(actual: Any, expected: Any, tol: dict) -> tuple[bool, float | None]:
-    if isinstance(expected, bool) or isinstance(expected, str) or expected is None:
-        return actual == expected, None
-    if actual is None or isinstance(actual, (str, bool)):
+    if isinstance(actual, np.generic):
+        actual = actual.item()
+    if isinstance(expected, (bool, str)) or expected is None:
+        return type(actual) is type(expected) and actual == expected, None
+    if any(type(v) not in (int, float) for v in (actual, expected, *tol.values())):
         return False, None
-    actual = float(actual)
-    if not math.isfinite(actual):
+    if any(isinstance(v, float) and not math.isfinite(v)
+           for v in (actual, expected, *tol.values())):
         return False, math.inf
-    error = actual - expected
-    rel = abs(error) / abs(expected) if expected else (math.inf if error else 0.0)
-    limit_ok = False
-    if "abs" in tol and abs(error) <= tol["abs"]:
-        limit_ok = True
-    if "rel" in tol and rel <= tol["rel"]:
-        limit_ok = True
-    return limit_ok, rel
+    if any(v < 0 for v in tol.values()):
+        return False, None
+    # Exact subtraction preserves int64 differences and avoids float overflow.
+    error = abs(Fraction(actual) - Fraction(expected))
+    rel = error / abs(Fraction(expected)) if expected else (math.inf if error else 0)
+    rel = float(rel) if rel <= sys.float_info.max else math.inf
+    ok = error <= tol.get("abs", -1) or rel <= tol.get("rel", -1)
+    return ok, rel
 
 
 def _tolerance_for(case: dict, name: str) -> dict:
@@ -383,21 +389,36 @@ def _no_numeric_strings(value: Any, where: str) -> None:
 
 def run_case(case: dict) -> dict:
     """Run one case; return its outputs, comparison rows and verdict."""
+    if not case["expected"]:
+        raise ValueError("empty expected outputs")
+    target = case["inputs"]["call"] if "adapter" in case else case["call"]
+    if case.get("function", target) != target:
+        raise ValueError("documented function differs from call")
     _check_units(case)
     for key in ("args", "kwargs", "inputs", "expected", "instance"):
         _no_numeric_strings(case.get(key), key)
     if "adapter" in case:
         fn, _ = ADAPTERS[case["adapter"]]
-        result = fn(dict(case["inputs"]))
+        inputs = case["inputs"]
+        if not isinstance(case["expected"].get("refused"), bool):
+            raise ValueError("refusal cases require a boolean refused expectation")
+        if case["expected"]["refused"]:
+            rule = inputs.get("refuses")
+            if not rule or not rule.get("match", "").strip():
+                raise ValueError("expected refusal needs a rule with a nonempty match")
+        result = fn(dict(inputs))
         outputs = {name: result[name] for name in case["expected"]}
         detail = result.get("result")
     else:
         detail = None
-        target = case["call"]
         if "instance" in case:
-            _module, _, attr = target.partition(":")
-            _cls, _, member = attr.rpartition(".")
-            obj = getattr(_build(case["instance"]), member)
+            cls, _, member = target.rpartition(".")
+            instance = _build(case["instance"])
+            if not isinstance(instance, _resolve(cls)):
+                raise ValueError(f"instance does not match {cls}")
+            obj = getattr(instance, member)
+            if not callable(obj) and (case.get("args") or case.get("kwargs")):
+                raise ValueError(f"property {target} takes no arguments")
             result = obj(*[_build(v) for v in case.get("args", [])],
                          **{k: _build(v) for k, v in case.get("kwargs", {}).items()}) \
                 if callable(obj) else obj
@@ -423,6 +444,13 @@ def run_case(case: dict) -> dict:
 def load_cases(path: Path = DEFAULT_CASES) -> list[dict]:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     cases = data["cases"]
+    if not cases:
+        raise ValueError("empty benchmark")
+    for case in cases:
+        if "assumed" in case:
+            reason = case["assumed"]
+            if not isinstance(reason, str) or not reason.strip():
+                raise ValueError(f"{case['id']}: assumed requires a reason")
     ids = [c["id"] for c in cases]
     duplicates = {i for i in ids if ids.count(i) > 1}
     if duplicates:
@@ -478,7 +506,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     cases = load_cases(args.cases)
     if args.id:
-        cases = [c for c in cases if c["id"] in set(args.id)]
+        requested = set(args.id)
+        unknown = requested - {c["id"] for c in cases}
+        if unknown:
+            parser.error(f"unknown case ids: {sorted(unknown)}")
+        cases = [c for c in cases if c["id"] in requested]
     results = run(cases)
     passed = report(results)
     scored = sum(not r["assumed"] for r in results)
