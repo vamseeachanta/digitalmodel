@@ -345,6 +345,7 @@ paths = [
     "tests/solver/test_licensed_e2e_arbitrary_mesh.py",
     "tests/solver/test_solver_queue.py",
     "tests/solvers/benchmark/test_cases.py",
+    "tests/solvers/benchmark/test_inactive_controls_2132.py",
     "tests/solvers/benchmark/test_receipt_cardinality.py",
     "tests/solvers/benchmark/test_report.py",
     "tests/solvers/benchmark/test_runner.py",
