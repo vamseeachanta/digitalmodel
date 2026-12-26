@@ -48,6 +48,7 @@ from dataclasses import dataclass, field
 from typing import Optional, Sequence
 
 from digitalmodel.citations.schema import Citation, validate_citation
+from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.pipeline.thermal_expansion import free_thermal_expansion
 
 from ._basis import _BASIS_ROOT, nonnegative, positive
@@ -171,7 +172,7 @@ class FlexibilityScreen:
     minimum_nominal_thickness_m: float
     nominal_wall_adequate: bool
     available_wall_m: float
-    mawp_pa: float
+    mawp_pa: Optional[float]
     free_thermal_growth_m: float
     absorbed_growth_m: float
     allowable_stress_range_pa: float
@@ -187,10 +188,35 @@ class FlexibilityScreen:
     citations: tuple[Citation, ...] = field(default_factory=tuple)
 
 
+#: Published maximum of the ASME B31.3 stress-range factor f. B31.3 302.3.5
+#: permits f above 1 only for qualifying low-cycle ferrous piping; the value of
+#: the maximum is taken from a public secondary source and was not verified
+#: against the governing edition, so it bounds the input and nothing more.
+#: https://docs.hexagonppm.com/r/en-US/CAESAR-II-Users-Guide/Version-14/1473848
+MAX_STRESS_RANGE_FACTOR = 1.2
+
+
 def _fraction(name: str, value: float) -> None:
     positive(**{name: value})
     if value > 1:
         raise ValueError(f"{name} must be <= 1")
+
+
+def _stress_range_factor(value: float) -> float:
+    """f: positive, and at most the published maximum of 1.2.
+
+    Refusing everything above 1 would block the low-cycle case B31.3 302.3.5
+    permits, so f above 1 is accepted and reported with the qualification it
+    carries; the caller states the material, temperature and cycle count that
+    justify it.
+    """
+    positive(stress_range_factor=value)
+    if value > MAX_STRESS_RANGE_FACTOR:
+        raise ValueError(
+            f"stress_range_factor must be <= {MAX_STRESS_RANGE_FACTOR} "
+            "(published maximum of the B31.3 stress-range factor)"
+        )
+    return float(value)
 
 
 def allowable_displacement_stress_range(
@@ -215,7 +241,7 @@ def allowable_displacement_stress_range(
         cold_allowable_stress_pa=cold_allowable_stress_pa,
         hot_allowable_stress_pa=hot_allowable_stress_pa,
     )
-    _fraction("stress_range_factor", stress_range_factor)
+    _stress_range_factor(stress_range_factor)
     base = stress_range_factor * (
         1.25 * cold_allowable_stress_pa + 0.25 * hot_allowable_stress_pa
     )
@@ -291,6 +317,12 @@ def mawp_from_wall(
     P = 2 S E W t / (D - 2 Y t). Pressure design only: no sustained,
     occasional, displacement or external-pressure load is included, and the
     component rating of flanges and valves is not screened here.
+
+    The 304.1.2(b) boundary binds the inverse as it binds the forward
+    equation: a wall at or above D/6, or a resulting P/(S E) above 0.385,
+    needs special consideration and is refused rather than returned as an
+    ASME MAWP. ``pressure_thickness`` refuses the same case when that wall is
+    the required one.
     """
     positive(
         available_wall_m=available_wall_m,
@@ -300,9 +332,20 @@ def mawp_from_wall(
     denominator = outside_diameter_m - 2 * y * available_wall_m
     if denominator <= 0:
         raise ValueError("available_wall_m: D - 2 Y t must be positive")
-    return (
+    if within_limit(outside_diameter_m / 6, available_wall_m):
+        raise ValueError(
+            "available_wall_m >= D/6: B31.3 304.1.2(b) special consideration "
+            "required; MAWP from eq. (3a) is not established for this wall"
+        )
+    pressure = (
         2 * allowable_stress_pa * quality_factor * weld_strength_factor * available_wall_m
     ) / denominator
+    if not within_limit(pressure / (allowable_stress_pa * quality_factor), 0.385):
+        raise ValueError(
+            "P/(S E) > 0.385 at this wall: B31.3 304.1.2(b) special "
+            "consideration required; MAWP from eq. (3a) is not established"
+        )
+    return pressure
 
 
 def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
@@ -347,14 +390,22 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         raise ValueError(
             "nominal_wall_m leaves no wall after mill tolerance and allowances"
         )
-    mawp = mawp_from_wall(
-        available_wall_m=available,
-        outside_diameter_m=case.outside_diameter_m,
-        allowable_stress_pa=case.allowable_stress_pa,
-        quality_factor=case.quality_factor,
-        weld_strength_factor=case.weld_strength_factor,
-        y=case.y,
-    )
+    mawp: Optional[float] = None
+    mawp_note: Optional[str] = None
+    try:
+        mawp = mawp_from_wall(
+            available_wall_m=available,
+            outside_diameter_m=case.outside_diameter_m,
+            allowable_stress_pa=case.allowable_stress_pa,
+            quality_factor=case.quality_factor,
+            weld_strength_factor=case.weld_strength_factor,
+            y=case.y,
+        )
+    except ValueError as refusal:
+        mawp_note = (
+            "MAWP is not established at the ordered wall: "
+            f"{refusal}. The flexibility results below are unaffected."
+        )
 
     growth = free_thermal_expansion(
         case.anchor_spacing_m,
@@ -386,6 +437,14 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
     criterion_value: Optional[float] = None
     criterion_satisfied: Optional[bool] = None
     notes: list[str] = []
+    if mawp_note is not None:
+        notes.append(mawp_note)
+    if case.stress_range_factor > 1:
+        notes.append(
+            "Stress-range factor f above 1 is permitted by B31.3 302.3.5 only "
+            "for qualifying low-cycle ferrous piping; the material, "
+            "temperature and cycle count behind it are the caller's to state."
+        )
     if case.simplified_criterion_constant is not None:
         positive(simplified_criterion_constant=case.simplified_criterion_constant)
         if case.straight_line_distance_m is None:
@@ -524,7 +583,7 @@ def pipe_flexibility_screen(
         "pressure_design_thickness_mm": r.pressure_design_thickness_m * 1000.0,
         "minimum_nominal_thickness_mm": r.minimum_nominal_thickness_m * 1000.0,
         "nominal_wall_adequate": r.nominal_wall_adequate,
-        "mawp_barg": r.mawp_pa / 1e5,
+        "mawp_barg": None if r.mawp_pa is None else r.mawp_pa / 1e5,
         "free_thermal_growth_mm": r.free_thermal_growth_m * 1000.0,
         "allowable_stress_range_mpa": r.allowable_stress_range_pa / 1e6,
         "liberal_allowance_applied": r.liberal_allowance_applied,
