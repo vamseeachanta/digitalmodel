@@ -1,8 +1,14 @@
 # Mudmat calculator input validation
 
-The mudmat calculator rejects NaN, positive infinity, negative infinity, and
-Boolean values for every supplied numeric argument. A `ValueError` names the
-argument before bearing or sliding arithmetic starts. This applies to soil
+The mudmat calculator accepts a finite real scalar for every supplied numeric
+argument: a Python or NumPy integer or float (for example `np.int32`,
+`np.float32` or a 0-d array), `Decimal` or `Fraction`, each used as a float. It
+rejects NaN, positive infinity, negative infinity, Python and NumPy Booleans,
+masked values, dates, times, `timedelta`, `np.datetime64`, `np.timedelta64`,
+complex values, text and arrays of one or more elements, and `None` for a
+required argument. Each rejection is a `ValueError` that names the argument,
+raised before bearing or sliding arithmetic starts (#8204, through
+`digitalmodel.common.validate.finite`). This applies to soil
 arguments even when the selected drainage condition does not use them.
 
 ## Revision history
@@ -13,6 +19,7 @@ arguments even when the selected drainage condition does not use them.
 | 2 | 2026-10-20 | Validate horizontal load and safety factor before summary output, collect the examples in normal tests, and identify the example values as synthetic. |
 | 3 | 2026-10-20 | Fail sliding screening when positive load has no positive resistance, check hand-derived capacities, and explain configuration coercion limits. |
 | 4 | 2026-12-10 | Add the `horizontal_load_kn` calculator argument, which lowers the bearing capacity through the load-inclination factors. |
+| 5 | 2026-12-26 | State the wider calculator input domain of #8204: NumPy Booleans, masked values, dates, text and complex values are refused, `None` in a required input gives `ValueError`, and `Decimal` and `Fraction` are accepted. |
 
 ## Input contract
 
@@ -143,7 +150,8 @@ configuration strings, including horizontal load and safety factor. Normal
 pytest collection runs this document through `doctest.testfile`. The finite
 eccentricity regressions are retained. The workflow adds horizontal-load and
 safety-factor validation and corrects screening for nonpositive sliding
-resistance; the calculator's finite-input guard remains unchanged.
+resistance; the calculator's finite-input guard is unchanged by that
+work (#8204 later widened it, as described at the top of this page).
 
 Other geotechnical calculators require a separate audit. Reading the current
 source gives the following inventory; it does not establish exhaustive input

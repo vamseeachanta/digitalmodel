@@ -27351,23 +27351,23 @@ families:
     signals: []
   - path: src/digitalmodel/geotechnical/mudmat.py
     symbol: bearing_capacity_factors
-    line: 77
+    line: 106
     kind: function
     what: Evaluates the existing bearing-capacity factor expressions.
     relation: independent
     module: geotechnical/mudmat.py
-    file_sha256: fba50eeaea220cd1673c8d5522c3f14eb1d02fd3c05fdd924c99e7b9dbaa256f
-    body_sha256: f43bd3e2d64622948687e38d30a437d77e86f435af98a3e6d581e68e1050fdd4
+    file_sha256: bdafb591168b6313cfe8096d8247f2193d5b4fb6eae8c827e1a0c5709420cb6b
+    body_sha256: 5802dae8a4f651af8e0dfe473d0d2614011ef1e57bfe3d835e971517cdf6189c
     signals: []
   - path: src/digitalmodel/geotechnical/mudmat.py
     symbol: mudmat_bearing_capacity
-    line: 173
+    line: 201
     kind: function
     what: Evaluates effective-area bearing and base-sliding capacity.
     relation: independent
     module: geotechnical/mudmat.py
-    file_sha256: fba50eeaea220cd1673c8d5522c3f14eb1d02fd3c05fdd924c99e7b9dbaa256f
-    body_sha256: 1a46129bd95064975f91864b2f184e81e950ef65bffbe8f94d95b643a5e59ea5
+    file_sha256: bdafb591168b6313cfe8096d8247f2193d5b4fb6eae8c827e1a0c5709420cb6b
+    body_sha256: 99f4f2356d3188dd9139db9b40add0614fca796651de6f571a3e8d3ee16a4fd5
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: stress_reduction_factor
@@ -43947,7 +43947,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/mudmat.py
   symbol: _validate_finite_inputs
-  line: 68
+  line: 80
   families:
   - irregular-frequency-treatment
   disposition: needs_review
