@@ -156,7 +156,7 @@ Main class for pipe stress analysis under combined loading.
 
 **Methods:**
 - `calculate_pressure_stresses(internal_pressure, external_pressure=0)` - Pressure-induced stresses
-- `calculate_combined_stress(loading)` - Combined loading analysis
+- `calculate_combined_stress(loading, fibre=None)` - Combined loading analysis; checks both outer fibres and reports the governing one (`fibre=1` or `fibre=-1` gives a single fibre)
 - `calculate_maximum_tension(bending_moment)` - Maximum allowable tension
 - `generate_interaction_envelope(moment_range)` - Tension-moment envelope
 

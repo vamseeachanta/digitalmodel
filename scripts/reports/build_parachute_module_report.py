@@ -18,7 +18,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/structural/parachute"
-REVIEWED_REVISION = "09089a121a16069c4b657d1a320a630a23ab1dd5"
+REVIEWED_REVISION = "5751a9c1ab6253081cda0ff87cd2dd22de6c48d2"
 WORKED = f"{PACKAGE}/docs/worked-synthetic-canopy-drag.md"
 FRAME_TEST = "tests/structural/parachute/test_frame_solver.py"
 REVIEWED_MODULES = ["parachute_drag", "frame_model", "frame_geometry_3d", "frame_solver", "member_check"]
@@ -29,7 +29,9 @@ SOURCES = [f"{PACKAGE}/{name}.py" for name in REVIEWED_MODULES] + [
 CHANGES = [{"revision": "A", "date": "2026-10-28", "change":
             "Initial method inventory and synthetic drag and cantilever calculations establish arithmetic evidence and explicit limits."},
            {"revision": "B", "date": "2026-10-28", "change":
-            "Computed outputs use 13 significant digits to remove backend roundoff from delivered bytes; input precision and independent arithmetic checks are retained."}]
+            "Computed outputs use 13 significant digits to remove backend roundoff from delivered bytes; input precision and independent arithmetic checks are retained."},
+           {"revision": "C", "date": "2026-12-26", "change":
+            "Rebinds the reviewed source revision to main commit 5751a9c1 (the merge of #5456), which holds the bound package bytes. The earlier revision 09089a12 is not a commit of main (#8557). No reported value changes."}]
 INPUTS = {
     # Synthetic assumptions: WORKED input table and FRAME_TEST TestCantileverBeam.
     "drag": {"chute_diameter_ft": 5.0, "cd": 1.1, "cx": 1.25, "rho": 0.0023,

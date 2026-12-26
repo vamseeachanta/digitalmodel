@@ -6,7 +6,7 @@
     3.511069576737
   ],
   "equivalent_transfer": 2.795084971875,
-  "f1_boolean_shaft_power_w": 1.0,
+  "f1_boolean_shaft_power_refusal": "added resistance must be a number, not a boolean",
   "gate_heading_60_reason": "heading outside the +/-45 degree bow sector",
   "gate_heading_60_resistance_n": null,
   "gate_heading_60_status": "NOT_EVALUATED",
