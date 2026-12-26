@@ -101,3 +101,9 @@ def test_project_legend_can_identify_a_final_element():
 def test_unknown_endpoint_identifies_the_bad_reference():
     with pytest.raises(ValueError, match="unknown"):
         check_sheet({"L": LINE}, {}, [Connection("L", "unknown")], [])
+
+
+@pytest.mark.parametrize("value", [float("nan"), b"PT-101", 101])
+def test_non_text_tag_is_an_invalid_tag_finding(value):
+    assert found(items={"a": Item("instrument", value, 3)}, index=[]) == [("invalid-tag", "a")]
+    assert found(items={}, index=[value]) == [("invalid-tag", value)]

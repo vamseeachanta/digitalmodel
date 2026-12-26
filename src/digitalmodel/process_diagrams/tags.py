@@ -21,6 +21,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from digitalmodel.common import validate
+
 # ISA-5.1 first letters (measured variable / initiating variable).
 VARIABLES: dict[str, str] = {
     "A": "analysis", "B": "burner or combustion", "C": "user's choice",
@@ -66,7 +68,18 @@ _LINE_RE = re.compile(
 
 
 class TagError(ValueError):
-    """Raised when a string is not a well-formed ISA-5.1 tag or line number."""
+    """Raised when a value is not a well-formed ISA-5.1 tag or line number.
+
+    A value that is not text at all (``None``, NaN, a number, ``bytes``) is
+    refused with this error too, so a caller needs to catch only ``TagError``.
+    """
+
+
+def _as_text(name: str, value: object) -> str:
+    try:
+        return validate.text(name, value)
+    except TypeError as exc:
+        raise TagError(str(exc)) from exc
 
 
 @dataclass(frozen=True)
@@ -146,7 +159,10 @@ def parse_tag(text: str) -> Tag:
     Project-specific tags that are common in oil and gas but outside strict
     ISA usage — ``SDV`` shutdown valve, ``BDV`` blowdown valve — parse, but
     they parse against the ISA reading of each letter, not the house meaning.
+
+    Accepts a ``str`` only; any other type raises :class:`TagError`.
     """
+    text = _as_text("tag", text)
     m = _TAG_RE.match(text.strip().upper())
     if not m:
         raise TagError(f"not a well-formed ISA-5.1 tag: {text!r}")
@@ -223,7 +239,10 @@ def parse_line_number(text: str) -> LineNumber:
 
     A new line number is assigned whenever size, service, or piping class
     changes, so these three fields together are what makes a run distinct.
+
+    Accepts a ``str`` only; any other type raises :class:`TagError`.
     """
+    text = _as_text("line number", text)
     m = _LINE_RE.match(text.strip().upper())
     if not m:
         raise TagError(f"not a well-formed line number: {text!r}")

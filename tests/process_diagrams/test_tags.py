@@ -142,3 +142,20 @@ class TestLineNumbers:
     def test_rejects_malformed_line_numbers(self, bad):
         with pytest.raises(TagError):
             parse_line_number(bad)
+
+
+NOT_TEXT = [float("nan"), None, b"PT-101", 101, True, 1.5j, __import__("numpy").int32(7),
+            __import__("datetime").timedelta(1), ["PT-101"]]
+
+
+@pytest.mark.parametrize("value", NOT_TEXT, ids=lambda v: type(v).__name__)
+@pytest.mark.parametrize("parse", [parse_tag, parse_line_number])
+def test_non_text_is_refused_with_tag_error(parse, value):
+    with pytest.raises(TagError, match="must be text"):
+        parse(value)
+
+
+def test_numpy_text_parses_like_str():
+    np = pytest.importorskip("numpy")
+    assert parse_tag(np.str_("PT-101")).loop == "101"
+    assert parse_line_number(np.str_('2"-PG-1001-A1A')).size_in == 2.0

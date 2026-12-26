@@ -168,3 +168,10 @@ class TestSymbols:
 
     def test_pump_impeller_flips_for_a_right_to_left_run(self):
         assert symbols.pump(100, 100) != symbols.pump(100, 100, flip=True)
+
+
+@pytest.mark.parametrize("value", [float("nan"), None, b"PT-101", 101])
+@pytest.mark.parametrize("method", ["add_instrument", "add_control_valve"])
+def test_non_text_tag_is_refused_with_tag_error(sheet, method, value):
+    with pytest.raises(TagError, match="must be text"):
+        getattr(sheet, method)(100, 100, value)
