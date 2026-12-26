@@ -367,6 +367,15 @@ def _arc_flash_incident_energy_lee(fn):
     assert result.within_ieee_1584_voltage_range is False
     return result
 
+def _tolerance_stackup_1d(fn):
+    # Tool example: housing 30.5 +/- 0.2 less spacer 10 +/- 0.1 and shaft 20 +/- 0.2, RSS.
+    chain = [
+        {"name": "housing", "nominal": 30.5, "tol": 0.2},
+        {"name": "spacer", "nominal": 10, "tol": 0.1, "direction": -1},
+        {"name": "shaft", "nominal": 20, "tol": 0.2, "direction": -1},
+    ]
+    return fn(chain, method="rss", lower_spec=0, upper_spec=1)["rss"]
+
 
 CALLS = {
     name[1:]: call

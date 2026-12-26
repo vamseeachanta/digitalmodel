@@ -335,3 +335,11 @@ functions:
     output: incident_energy_j_per_cm2
     expected: 176.76493686320705
     source: website parity, arc_flash_incident_energy_lee "hand-worked case of digitalmodel test_arc_flash_lee_8056.py (the tool example)" (digitalmodel 48796ee8); by hand, Ralph Lee (1982) E = 2.142e6 x 34.5 kV x 20 kA x 0.1 s / 914.4^2 mm2 = 176.765 J/cm2 (42.248 cal/cm2 at 4.184 J/cal); the call also checks the boundary sqrt(2.142e6 x 34.5 x 20 x 0.1 / 5.0208) = 5425.60 mm at 1.2 cal/cm2, and that 34.5 kV lies outside the IEEE 1584-2018 voltage range (digitalmodel#8056)
+
+  - path: digitalmodel.specialized.manufacturing.tolerance_stackup.tolerance_stackup_1d
+    tool: tolerance_stackup_1d
+    tool_file: mcp-server/tools/tolerance-stackup-1d.js
+    parameters: [dimension_chain, method, samples, lower_spec, upper_spec, sigma_level, seed]
+    output: half_band
+    expected: 0.30000000000000004
+    source: website parity, tolerance_stackup_1d "Synthetic housing, spacer and shaft, RSS, gap 0 to 1 (the tool example)" (aceengineer-website#632, tests/parity/mcp-parity/tolerance_stackup_1d.json first case, rss.half_band); by hand, RSS half band = sqrt(0.2^2 + 0.1^2 + 0.2^2) = 0.3
