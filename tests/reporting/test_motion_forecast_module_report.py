@@ -135,3 +135,41 @@ def test_report_has_ten_sections_and_revision_table():
         assert f'id="s{k}"' in text
     assert "F8, fixed" in text and "0.05747 m/s" in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def assert_loop_oracle(data):
+    """Hand values for the measured-motion loop (revision C, #7107).
+
+    Two records of 11 samples: heave residual +0.5 m in one and -0.25 m in the
+    other, yaw unrecorded (NaN) in both. Pooled bias (11 x 0.5 - 11 x 0.25) / 22
+    = 0.125 m; pooled RMSE sqrt((0.25 + 0.0625) / 2) = 0.395285 m. States
+    GO GO MARGINAL NO_GO GO GO GO MARGINAL: GO alone 5 / 8 = 0.625 operable with
+    a longest run of 3; GO + MARGINAL 7 / 8 = 0.875 with a longest run of 4.
+    """
+    s = data["loop"]
+    assert s["heave"]["n_samples"] == 22
+    assert s["heave"]["bias_m"] == pytest.approx(0.125, rel=1e-12)
+    assert s["heave"]["rmse_m"] == pytest.approx(math.sqrt(0.15625), rel=1e-12)
+    assert s["heave"]["correlation_median"] is None  # constant residual series
+    assert s["yaw"] == {"n_samples": 0, "rmse": None, "bias": None,
+                        "correlation_median": None}
+    assert s["states"] == ["GO", "GO", "MARGINAL", "NO_GO", "GO", "GO", "GO", "MARGINAL"]
+    assert (s["go_only"]["operable_fraction"], s["go_only"]["longest_operable_run"]) == (0.625, 3)
+    assert (s["with_marginal"]["operable_fraction"], s["with_marginal"]["longest_operable_run"]) == (0.875, 4)
+    assert "DecisionState" in s["text_state_refusal"]
+    assert "n_bins" in s["zero_bins_refusal"]
+
+
+def test_committed_loop_results_match_hand_calculation():
+    assert_loop_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_matches_loop_hand_calculation():
+    assert_loop_oracle(builder().calculate())
+
+
+def test_wrong_loop_value_fails_oracle():
+    data = builder().calculate()
+    data["loop"]["heave"]["rmse_m"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_loop_oracle(data)
