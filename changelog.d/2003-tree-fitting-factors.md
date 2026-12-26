@@ -1,0 +1,1 @@
+- Subsea tree chokes can now use fitting loss coefficients to calculate Fp and FLP for the liquid choking pressure drop. The helpers include short concentric reducer and Bernoulli coefficients (Fisher, *Control Valve Sourcebook — Oil & Gas*, 2013, pp. 3-3 to 3-5, part of #2003).
