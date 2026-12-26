@@ -1,0 +1,1 @@
+- Gmsh INP export (#1675): `GMSHMeshGenerator.export_mesh_inp` now writes Tetrahedron 10 and Hexahedron 20 elements in CalculiX C3D10 and C3D20 node order. Before, the mid-edge nodes were copied in Gmsh order: two C3D10 nodes and eight C3D20 nodes sat on the wrong edges.
