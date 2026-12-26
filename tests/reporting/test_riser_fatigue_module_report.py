@@ -106,3 +106,20 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_report_describes_period_check_and_knee_continuation():
+    module = builder()
+    page = module.render(module.calculate())
+    assert "histogram_period_years" in page and "histogram_basis.period_years" in page
+    assert "N = 10⁶ × (ΔS<sub>knee</sub> / ΔS)⁵" in page
+    assert "not independently confirmed" in page
+
+
+def test_worked_verdict_tracks_calculation():
+    module = builder()
+    data = module.calculate()
+    data["worked"] = module.run(scf=1.5)
+    data["inputs"] = dict(data["inputs"], scf=1.5)
+    worked = module.render(data).split('id="s5"')[1].split('id="s6"')[0]
+    assert "FAIL" in worked and "PASS" not in worked

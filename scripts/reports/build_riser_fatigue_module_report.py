@@ -23,8 +23,19 @@ CHANGES = [{
         "of 6.430 read PASS at DFF 0.1. assess_touchdown_fatigue now raises "
         "ValueError for a DFF below 1."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": (
+        "The DFF limit now covers VIV-only segments. The touchdown check refuses "
+        "numeric text and SCF below unity. The calculation shows the actual "
+        "knee continuation, histogram duration check and usage margin."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py", "touchdown.py", "validation.py")] + [
+    f"{PACKAGE}/workflow.py",
+    "src/digitalmodel/riser_database/getters.py",
+    "src/digitalmodel/common/limits.py",
+    "src/digitalmodel/fatigue/_deterministic.py",
     "src/digitalmodel/fatigue/c203_sn_tables.py",
     "src/digitalmodel/fatigue/damage.py",
     "src/digitalmodel/fatigue/sn_curves.py",
@@ -152,6 +163,11 @@ def render(data):
     esc = html.escape
     i, w = data["inputs"], data["worked"]
     b1, b2 = w["bins"]
+    factor = max(1, i["wall_thickness_mm"] / 25) ** F1_CP["k"]
+    knee = (10 ** F1_CP["log_a1"] / F1_CP["n_knee"]) ** (1 / F1_CP["m1"])
+    s1, s2 = b1["stress_corrected_mpa"], b2["stress_corrected_mpa"]
+    if not s2 < knee <= s1:
+        raise ValueError("The worked example requires one bin on each S-N segment")
     history = "".join(
         f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
         for r in CHANGES)
@@ -178,8 +194,8 @@ nav a {{ margin-right: 1em; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For the synthetic two-bin histogram on a 32.000 mm wall with class F1 in seawater with cathodic protection, SCF 1.2 and the class thickness exponent 0.25, the public API gives an annual damage of {w['annual_damage']:.5e} and a design-life damage of {w['design_life_damage']:.5f} over 25 years [H, S]. With DFF 10 the allowable damage is 0.1, the usage factor is {w['usage_factor']:.4f} and the verdict is {w['pass_fail']} against the criterion usage ≤ 1 [S]. The unfactored life (D = 1) is {w['fatigue_life_years']:.1f} years. The first bin lies on the m = 3 segment and the second on the m = 5 segment beyond the 10⁶-cycle knee; both agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
-<p>The code review found one defect, now fixed (F1): a DFF below 1 was accepted, which set the allowable damage above 1. At DFF 0.1 a design-life damage of 6.430, past the Miner limit, read PASS. <code>assess_touchdown_fatigue</code> now raises ValueError for a DFF below 1. Five further findings are recorded in section 8 without a change in method. This report covers the touchdown core that the package exports; the other package files are listed in section 2.</p>
+<p>For the synthetic two-bin histogram on a {i['wall_thickness_mm']:.3f} mm wall with class F1 in seawater with cathodic protection, SCF {i['scf']:g} and the class thickness exponent 0.25, the public API gives an annual damage of {w['annual_damage']:.5e} and a design-life damage of {w['design_life_damage']:.5f} over 25 years [H, S]. With DFF {i['dff']:g} the allowable damage is {w['allowable_damage']:g}, the usage factor is {w['usage_factor']:.4f} and the verdict is {w['pass_fail']} against the criterion usage ≤ 1 [S]. The margin (1 − usage) is {1 - w['usage_factor']:.4f}. The unfactored life (D = 1) is {w['fatigue_life_years']:.1f} years. The first bin lies on the m = 3 segment and the second on the m = 5 segment beyond the 10⁶-cycle knee; both agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>Screening result. Verify with a qualified engineer before use. A DFF below unity formerly allowed damage above 1 to pass. The check now rejects such factors for both wave and VIV-only cases. Section 8 records the input checks and method limits.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -197,12 +213,14 @@ nav a {{ margin-right: 1em; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>Corrected stress range ΔS = ΔS<sub>nom</sub> · SCF · (t / t<sub>ref</sub>)<sup>k</sup> for t &gt; t<sub>ref</sub>, with no correction for t ≤ t<sub>ref</sub>. Allowable cycles log N = log a1 − m1 log ΔS for N ≤ 10⁶ and log N = log a2 − m2 log ΔS beyond. Damage per period D = Σ n<sub>i</sub>/N<sub>i</sub>; annual damage D / period; design-life damage D<sub>a</sub> · life; D = 1 life 1 / D<sub>a</sub>; usage factor D<sub>life</sub> · DFF; PASS when the usage factor is at most 1 [S, D].</p>
+<p>Corrected stress range ΔS = ΔS<sub>nom</sub> · SCF · (t / t<sub>ref</sub>)<sup>k</sup> for t &gt; t<sub>ref</sub>, with no correction for t ≤ t<sub>ref</sub>. At or above the knee stress, log₁₀ N = log₁₀ a1 − m1 log₁₀ ΔS. Below it the engine continues from the knee with N = 10⁶ × (ΔS<sub>knee</sub> / ΔS)⁵ [Q]. Damage per period D = Σ n<sub>i</sub>/N<sub>i</sub>; annual damage D / period; design-life damage D<sub>a</sub> · life; D = 1 life 1 / D<sub>a</sub>; usage factor D<sub>life</sub> · DFF; PASS when the usage factor is at most 1 with relative tolerance 1e-9 for floating-point equality [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>
-<p>Thickness factor (32/25)<sup>0.25</sup> = 1.28<sup>0.25</sup> = 1.063659. Bin 1: ΔS = 50 × 1.2 × 1.063659 = 63.820 MPa; the knee stress is 10<sup>(11.299 − 6)/3</sup> = 58.389 MPa, so bin 1 is on the m = 3 segment: N = 10<sup>11.299</sup> / 63.820³ = {b1['allowable_cycles']:.6e}; D = 1 000 / N = {b1['damage']:.6e}. Bin 2: ΔS = 15 × 1.2 × 1.063659 = 19.146 MPa, below the knee stress, so m = 5 from the knee as the engine evaluates it: N = 10⁶ × (58.389 / 19.146)⁵ = {b2['allowable_cycles']:.6e}; D = 500 000 / N = {b2['damage']:.6e} [H].</p>
-<p>Annual damage {w['annual_damage']:.6e}; design-life damage × 25 = {w['design_life_damage']:.6f}; usage factor × 10 = {w['usage_factor']:.6f}, at most 1, so PASS; D = 1 life {w['fatigue_life_years']:.2f} years [H].</p>
+<p>The thickness factor is ({i['wall_thickness_mm']:g}/25)<sup>0.25</sup> = {factor:.6f}. The knee stress is 10<sup>(11.299 − 6)/3</sup> = {knee:.3f} MPa. Calculations use unrounded values [H, D].</p>
+<p>Bin 1 gives ΔS = {b1['stress_range_mpa']:g} × {i['scf']:g} × {factor:.6f} ≈ {s1:.3f} MPa. Above the knee, N = 10<sup>11.299</sup> / ΔS³ = {b1['allowable_cycles']:.6e} and D = {b1['cycles']:g} / N = {b1['damage']:.6e} [H].</p>
+<p>Bin 2 gives ΔS = {b2['stress_range_mpa']:g} × {i['scf']:g} × {factor:.6f} ≈ {s2:.3f} MPa. Below the knee, N = 10⁶ × (ΔS<sub>knee</sub> / ΔS)⁵ = {b2['allowable_cycles']:.6e} and D = {b2['cycles']:g} / N = {b2['damage']:.6e} [H].</p>
+<p>Annual damage is {w['annual_damage']:.6e}. Over {i['design_life_years']:g} years damage reaches {w['design_life_damage']:.6f}. Multiplication by DFF {i['dff']:g} gives usage {w['usage_factor']:.6f} against a limit of 1, hence {w['pass_fail']}. Unfactored life is {w['fatigue_life_years']:.2f} years [H].</p>
 <table><thead><tr><th>Nominal ΔS [MPa]</th><th>Corrected ΔS [MPa]</th><th>Cycles [-]</th><th>Allowable N [-]</th><th>Damage [-]</th></tr></thead><tbody>{bin_rows}</tbody></table>
 <p class="caption">Table 4. Worked-example bins from the public API.</p>
 <h2 id="s6">6. Checks</h2>
@@ -215,12 +233,12 @@ nav a {{ margin-right: 1em; }}
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> A DFF below 1 was accepted. Allowable damage 1/DFF then exceeded 1, and a design-life damage of 6.430 read PASS at DFF 0.1. DNV-OS-F201 DFFs held in the repository are 3, 6 and 10; DFF 1 is the unfactored Miner check. A DFF below 1 now raises ValueError [S, T].</li>
+<li><b>F1, fixed.</b> A DFF below 1 was accepted. Allowable damage 1/DFF then exceeded 1, and a design-life damage of 6.430 read PASS at DFF 0.1. The repository assigns DFFs of 3, 6 and 10 to DNV-OS-F201 (2010), section 5. DFF 1 is the unfactored Miner check. A DFF below 1 now raises ValueError even when wave loading is excluded [S, T].</li>
 <li><b>F2, open.</b> An explicit thickness exponent may not be below the class value, so k = 0.10 for tubular butt welds made from one side cannot be applied; <code>c203_sn_tables</code> lists that value as not covered, and its clause locator is not established here; a single-sided girth weld therefore takes the class k [S].</li>
-<li><b>F3, open.</b> Numeric inputs given as text are accepted by <code>validation.finite_number</code> (booleans are refused) [S].</li>
-<li><b>F4, open.</b> The stress histogram is taken as given; the hot-spot basis, the rainflow counting and the histogram period are evidence strings, not checked values [S].</li>
+<li><b>F3, fixed.</b> The typed touchdown assessment rejects numeric text and booleans. SCF below 1 could reduce stress and bypass the evidence required at unity. Both SCF and DFF must now be at least 1 [S, T].</li>
+<li><b>F4, evidence limit.</b> The check requires a positive <code>histogram_period_years</code> equal to <code>histogram_basis.period_years</code> and a non-empty evidence description. The actual observation period, hot-spot basis and rainflow counts are not established by these checks [S].</li>
 <li><b>F5, open.</b> The S-N constants are the October 2011 edition; later-edition differences are recorded only as reported values in <code>c203_sn_tables.LATER_EDITION_REPORTED</code> [D].</li>
-<li><b>F6, open.</b> The core S-N engine runs the m = 5 segment on from the m = 3 knee stress (58.389 MPa for F1 with CP) rather than from the tabulated log a2 = 14.832, whose own knee stress is 58.398 MPa. For bin 2 the tabulated form gives N 0.077 % higher, so the engine's damage is the larger; the table's rounding is the source of the gap [D, S].</li>
+<li><b>F6, rounding agreement.</b> The core S-N engine runs the m = 5 segment on from the m = 3 knee stress (58.389 MPa for F1 with CP) rather than from the tabulated log a2 = 14.832, whose own knee stress is 58.398 MPa. For bin 2 the tabulated form gives N 0.077 % higher. The difference is consistent with rounding of the intercepts [D, S].</li>
 <li>NOT_EVALUATED: stress extraction from a global riser model, rainflow counting, VIV and installation fatigue, the low-cycle cap below 10⁵ cycles, fracture mechanics and any code acceptance beyond the usage-factor check.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -230,7 +248,8 @@ nav a {{ margin-right: 1em; }}
 <ul>
 <li>[H] Synthetic inputs and the arithmetic in sections 4 and 5.</li>
 <li>[D] DNV-RP-C203 Fatigue design of offshore steel structures, October 2011: section 2.4 and Table 2-2, as values held in <code>src/digitalmodel/fatigue/c203_sn_tables.py</code>; no text is reproduced.</li>
-<li>[S] Module source; digests below.</li>
+<li>[Q] <a href="https://pypi.org/project/qats/5.5.0/">QATS 5.5.0</a>, <code>qats.fatigue.sn.SNCurve</code> and <code>minersum</code>, cross-check the knee, thickness factor and cumulative damage equations. The edition-specific DNV tables and clause references were not independently confirmed. The SCF and DFF floors are assessment input limits [S].</li>
+<li>[S] Module source and repository safety-class mapping. Digests appear below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
@@ -245,8 +264,8 @@ README = """# Riser fatigue module report
 The [module report](index.html) reviews the touchdown-zone core of
 `src/digitalmodel/riser_fatigue`, works a synthetic two-bin histogram by hand
 on both DNV-RP-C203 S-N segments, and sweeps wall thickness and SCF. It
-records one fixed defect (a design fatigue factor below 1 was accepted) and
-five open findings.
+records the DFF and SCF limits, the typed input checks and the remaining
+limits of the evidence.
 
 Rebuild from the repository root:
 

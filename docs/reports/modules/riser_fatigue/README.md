@@ -3,8 +3,8 @@
 The [module report](index.html) reviews the touchdown-zone core of
 `src/digitalmodel/riser_fatigue`, works a synthetic two-bin histogram by hand
 on both DNV-RP-C203 S-N segments, and sweeps wall thickness and SCF. It
-records one fixed defect (a design fatigue factor below 1 was accepted) and
-five open findings.
+records the DFF and SCF limits, the typed input checks and the remaining
+limits of the evidence.
 
 Rebuild from the repository root:
 
