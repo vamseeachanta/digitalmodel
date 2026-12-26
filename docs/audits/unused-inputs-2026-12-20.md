@@ -1,6 +1,6 @@
 # Unused workflow inputs · 20 December 2026
 
-**After the third part (PRO-107), no offline registry workflow of that sweep has an open engineering input without effect (`ship-design-seasam`, added later, has four; see #6532 below), and the engine refuses a misspelled top-level or `default` key before it merges the input; 50 workflows still accept a misspelled key inside their own block without a message (79 before `mooring-fatigue` and `synthetic-rope-mooring-fatigue` declared their keys on 22 December 2026, 77 before the 22 atlas and library queries did on 25 December 2026, and 55 before five geotechnical workflows did on 26 December 2026).**
+**After the third part (PRO-107), no offline registry workflow of that sweep has an open engineering input without effect (`ship-design-seasam`, added later, has four; see #6532 below), and the engine refuses a misspelled top-level or `default` key before it merges the input; 47 workflows still accept a misspelled key inside their own block without a message (79 before `mooring-fatigue` and `synthetic-rope-mooring-fatigue` declared their keys on 22 December 2026, 77 before the 22 atlas and library queries did on 25 December 2026, 55 before five geotechnical workflows did on 26 December 2026, and 50 before `weather-window`, `lifting-lug-design` and `passing-ship` did the same day).**
 The 76 open rows of 21 workflows are now used, named beside the result in `inputs_not_used`, or marked harmless with the reason; the sample FFT of `time-series` read built-in defaults instead of its `fft` block and now reads it. A nightly test runs the sweep so that a new workflow cannot add a silent input.
 The 13 pass or fail workflows left open by PRO-91 now refuse a misspelled key in their block and name, beside the result, each supplied input their method does not read; the inputs that are used but had no effect in the example are marked harmless with the reason. The list is in [unused-inputs-2026-12-20.csv](unused-inputs-2026-12-20.csv), with one row per changed or added input (issue #5415, jobs PRO-91 and PRO-99).
 
@@ -34,12 +34,12 @@ uv run --python 3.12 --no-sources --extra test python scripts/audits/unused_inpu
 | Status | Rows |
 |---|---:|
 | used (the change altered the result) | 1,102 |
-| refused with a message by the workflow | 236 |
+| refused with a message by the workflow | 239 |
 | refused by the engine before the merge (top-level and `default` keys, PRO-107) | 212 |
 | harmless, with the reason | 93 |
 | reported beside the result (`inputs_not_used` or not evaluated) | 88 |
 | fixed (PRO-91, PRO-107) | 11 |
-| open: a misspelled key inside a workflow block, accepted silently | 68 |
+| open: a misspelled key inside a workflow block, accepted silently | 65 |
 | not run | 22 |
 
 Counts are from the PRO-107 rerun on 20 December 2026 (1,832 rows, the same rows as before).
@@ -107,4 +107,4 @@ Each correction has a test in `tests/workflows/test_unused_inputs_5415_part3_{a,
 
 **Corrected on 26 December 2026:** `anchor-capacity`, `pile-capacity`, `scour-assessment`, `mudmat-bearing-capacity` and `liquefaction-triggering` run through the routers of `geotechnical/cfg_workflows.py`, which is pinned by the scour implementation-map family. The engine route checks each block first against the keys its router reads (`digitalmodel.geotechnical.cfg_inputs.BLOCK_KEYS`), with the nested blocks read with `.get` (`design`, `soil`, `caisson`, `foundation`, `loads`, `seismic`, `outputs`, each `soil_layers` entry), so a misspelled optional input no longer falls back to its default. `case` holds names and notes and is not checked. 5 rows move from open to refused. Tests: `tests/workflows/test_geotechnical_unknown_keys_5415.py`.
 
-**Still open:** 68 rows in 50 workflows: a misspelled key inside a workflow block is accepted silently. Each needs a declared key set in its router (`refuse_unknown_keys`).
+**Still open:** 65 rows in 47 workflows: a misspelled key inside a workflow block is accepted silently. Each needs a declared key set in its router (`refuse_unknown_keys`).

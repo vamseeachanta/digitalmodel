@@ -41,7 +41,9 @@ E02 and E03 set tensions. ``slay_pipeline`` writes the ``Pipeline`` block
 corrosion coating supplied by the caller. ``slider_line_types`` gives the E02
 and E03 tensioner slider line types (General category, from the source
 ``05_line_types.yml``); ``slay_pipeline`` writes their sections with the segment
-count and the slider as a General-category line type.
+count and the slider as a General-category line type. ``slay_vessel`` writes
+the ``Vessel`` block from a row's source vessel type draught and placement,
+with the beam and draft supplied by the caller.
 """
 
 from __future__ import annotations
@@ -438,6 +440,56 @@ def slay_tensioner(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> di
 
 
 
+def slay_vessel(row_id: str, *, beam_m: float, draft_m: float,
+                directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
+    """Modular-generator ``equipment.vessel`` block of a row's source vessel.
+
+    ``loa`` is the source vessel type length, ``displacement`` the Draught1
+    mass (kg to te) and ``gyration_radii`` sqrt(I/M) of the diagonal of its
+    inertia tensor, so the generator writes the source mass and inertia back.
+    ``cog`` is the source centre of mass and ``position`` and ``orientation``
+    are the source vessel placement. The source vessel type holds no beam or
+    draft, so the caller gives both; the generator writes neither when a
+    displacement is given.
+
+    Raises:
+        ValueError: beam or draft is not a finite positive number.
+    """
+    for name, value in (("beam_m", beam_m), ("draft_m", draft_m)):
+        if not (math.isfinite(value) and value > 0):
+            raise ValueError(f"{name} must be a finite positive number, got {value!r}")
+    row = pipelay_row(row_id, directory)
+    vessel = row["vessel"]
+    mass_te = _check_writable(vessel["mass_kg"], "vessel mass") / 1000.0
+    radii = [math.sqrt(_check_writable(i, "vessel inertia") / 1000.0 / mass_te)
+             for i in vessel["inertia_diagonal_kg_m2"]]
+    block = {
+        "name": "Vessel1",
+        "properties": {
+            "loa": _check_writable(vessel["type_length_m"], "vessel type length"),
+            "beam": float(beam_m),
+            "draft": float(draft_m),
+            "displacement": mass_te,
+            "cog": [float(v) for v in vessel["centre_of_mass_m"]],
+            "gyration_radii": radii,
+        },
+        "position": [float(v) for v in vessel["initial_position_m"]],
+        "orientation": [float(v) for v in vessel["orientation_deg"]],
+    }
+    return {
+        "vessel": block,
+        "notes": [
+            "beam and draft are caller assumptions: the source vessel type holds neither, "
+            "and the generator writes neither when a displacement is given",
+            "mass, inertia and centre of mass are the source Draught1 values; the source "
+            "displacement RAOs and its motion settings (PrimaryMotion None, "
+            "SuperimposedMotion RAOs + harmonics) are not carried: the generator writes "
+            "its own vessel motion defaults",
+        ],
+        "source": _source(row),
+    }
+
+
 def slider_line_types(row_id: str,
                       directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
     """Tensioner slider line types of a row's ``Pipe`` line sections.
@@ -529,7 +581,8 @@ def slay_pipeline(
         notes.append(
             f"tensioner slider sections {sorted(sliders)} are written as General-category "
             "line types from the source (te/m, kN, kN.m2), with their segment count; the "
-            "generator's uniform-pipe S-lay seeds refuse them, so End B needs slay_end_b_x")
+            "S-lay taut-span seed takes them on the stinger arc with their own weight; the "
+            "J-lay seed and a slider beyond the arc refuse them (End B then needs slay_end_b_x)")
     return {"pipeline": block, "notes": notes, "source": _source(row)}
 
 

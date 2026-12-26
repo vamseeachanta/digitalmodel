@@ -50,7 +50,8 @@ def _matrix():
 def test_catalogue_is_the_default_and_loads():
     assert DEFAULT_CATALOGUE == CATALOGUE
     rows = load_on_bottom_stability(CATALOGUE)
-    assert len(rows) == 8
+    # Tables 3-5 to 3-8 x safety classes low, normal, high x two soils.
+    assert len(rows) == 24
     assert all(row["citation"]["catalogue_number"] == "DNV-RP-F109" for row in rows)
 
 
@@ -62,13 +63,12 @@ def test_spot_values_match_the_cited_tables(table):
     assert sand["source"] == f"DNV-RP-F109 (2010) Table {table}, safety class normal, sand_rock"
 
 
-@pytest.mark.parametrize("safety_class", ["low", "high"])
-def test_other_safety_classes_are_not_established(safety_class):
+def test_an_unlisted_cell_is_not_established():
     with pytest.raises(ValueError, match="not established"):
-        safety_factor_from_catalogue("3-6", "clay", safety_class)
+        safety_factor_from_catalogue("3-9", "clay", "normal")
 
 
-def test_a_value_below_one_is_refused(tmp_path):
+def test_a_normal_value_below_the_low_one_is_refused(tmp_path):
     for name in ("schema.json", "sources.yml"):
         (tmp_path / name).write_text((CATALOGUE / name).read_text(encoding="utf-8"),
                                      encoding="utf-8")
