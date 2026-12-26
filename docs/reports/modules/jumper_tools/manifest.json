@@ -1,0 +1,26 @@
+{
+  "artifacts": {
+    "README.md": "603bf749326e0e07bbf4f0422834a9addfbd8dda117bae6190d9ba6ba1d56617",
+    "changes.json": "fe5f550509455eab75f1982c8291de2eb9e13b2d18425ca9e114e2036aefbeef",
+    "index.html": "975fff788c1cb4130f28334d6409164998a7ec0c1e90196f9a4eea8b2be99e3d",
+    "results.json": "bf4e673ffcecf17fc1eb5985af4afc5d131f195b27dae6479dca7982e8da9219"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "docs/domains/subsea/jumper_tools.html": "a256eb088fdaa4194eafa5217fb988b7588c565ddec18cedf9b1c8c0054f11bf",
+    "scripts/reports/build_jumper_tools_module_report.py": "dd9806579a081e841bed7e9f0fc6750e8efe34ce0707b2a93ad367344e769e0e",
+    "src/digitalmodel/subsea/jumper_tools/__init__.py": "cec41d9d526fdb21fce28137350dcdb62dd814a76501320d6ec98b08507383d2",
+    "src/digitalmodel/subsea/jumper_tools/_validation.py": "b55a9c6b2ec517b5e3686e8e49e5e23d435e80a5be455e5e1428bd57a22beea0",
+    "src/digitalmodel/subsea/jumper_tools/f06_example_spool.py": "224a4739a845d5d89d9973448db831f42a9524d9d555bb3d5ae63b7372f9db9e",
+    "src/digitalmodel/subsea/jumper_tools/jumper_cases.py": "014534c0b30ad72f3ca544259a6f98070aca3b32f9987ce3b7c09210628522f0",
+    "src/digitalmodel/subsea/jumper_tools/jumper_catenary_config.py": "11710dafd9022de5673b229d43a57767431a825c0b10de9ebcf78ada14d3dcf8",
+    "src/digitalmodel/subsea/jumper_tools/jumper_fe_model.py": "ee1bfbda3ffe182352cceb8100e95c7c9e8a52a2089cfb619883a3709257a828",
+    "src/digitalmodel/subsea/jumper_tools/jumper_section_properties.py": "a2cf2be8e566e065ea10c92da75cf4a386fbbdee6137a69a2837f9a186758669",
+    "src/digitalmodel/subsea/jumper_tools/workbook_formulas.py": "3cf26c792f13da0032adf14cdf68e10134e9eb1d65bbfe12e62e5fcf205f9b19",
+    "tests/reporting/test_jumper_tools_module_report.py": "59d22df79fbdff0971d6b2f09ed3d24cd1157e35f2f33229b5de6b5bc2190568",
+    "tests/subsea/jumper_tools/test_bend_vertices_7865.py": "a55ec7e0cb107ceacfe8dcd9c5969451d515c2b5eca1d1dee9b42f39fa73274c"
+  }
+}

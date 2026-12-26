@@ -213,6 +213,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_cathodic_protection_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_jumper_tools_module_report.py": (
+        "renders the subsea jumper tools analysis under "
+        "docs/reports/modules/jumper_tools, not docs/api; "
+        "tests/reporting/test_jumper_tools_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_mooring_analysis_module_report.py": (
         "renders the mooring catenary analysis under "
         "docs/reports/modules/mooring_analysis, not docs/api; "
