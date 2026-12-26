@@ -375,7 +375,11 @@ MODULAR_BRIDGE_GAPS = (
     "a hydropneumatic tensioner in the case is written as caller-supplied linear springs",
     "a spar keel guide is written as four horizontal linear spring/damper links of caller-supplied "
     "lateral stiffness and no preload, in place of the rigid pinned support of the keel-guide "
-    "screen; guide clearance, friction, hull pitch and the keel-joint taper are not carried",
+    "screen; a radial clearance is written as a dead-band length-tension table on each link, "
+    "exact for motion along a link axis (the four links bound a square, not the circular gap "
+    "of solve_ttr_keel_spring, off those axes), and the table covers link lengths 0 to 2 r; "
+    "friction, hull pitch, the keel-joint rotational stiffness and the keel-joint taper are "
+    "not carried",
     "without a stress joint the line is one uniform section, pinned at the seabed anchor",
     "a tapered stress joint is written as stepped sections at the taper wall of each section "
     "midpoint, so its weight and stiffness differ from the linear taper of the screen by the "
@@ -386,6 +390,9 @@ MODULAR_BRIDGE_GAPS = (
 
 
 KEEL_GUIDE_KEYS = ("elevation_m", "lateral_stiffness_kn_per_m", "link_length_m")
+#: Optional keel-guide key: radial gap between riser and guide (m), as
+#: ``guide_clearance_m`` of :func:`~digitalmodel.subsea.riser.ttr_keel_spring.solve_ttr_keel_spring`.
+KEEL_GUIDE_OPTIONAL_KEYS = ("clearance_m",)
 #: Plan angles [deg] of the keel-guide links, in vessel axes; opposed pairs on x and y.
 KEEL_GUIDE_ANGLES_DEG = (0.0, 90.0, 180.0, 270.0)
 
@@ -441,7 +448,10 @@ def _stress_joint(joint: dict[str, Any], length: float, wall: float) -> dict[str
 
 def _keel_guide(guide: dict[str, Any], c: dict[str, Any],
                 joint: dict[str, Any] | None) -> dict[str, Any]:
-    g = _require("keel_guide", guide, KEEL_GUIDE_KEYS)
+    given = guide
+    if isinstance(guide, dict):
+        given = {k: v for k, v in guide.items() if k not in KEEL_GUIDE_OPTIONAL_KEYS}
+    g = _require("keel_guide", given, KEEL_GUIDE_KEYS)
     if c["host_type"] != "spar":
         raise ValueError(f"a keel guide is a spar hull support; host_type is {c['host_type']!r}")
     zk = validate.positive("keel_guide elevation_m", g["elevation_m"])
@@ -453,7 +463,14 @@ def _keel_guide(guide: dict[str, Any], c: dict[str, Any],
     if joint is not None and not zk > joint["length_m"]:
         raise ValueError(f"keel_guide elevation_m {zk} m must be above the stress joint top "
                          f"({joint['length_m']} m)")
-    return {"elevation_m": zk, "lateral_stiffness_kn_per_m": k, "link_length_m": r}
+    out = {"elevation_m": zk, "lateral_stiffness_kn_per_m": k, "link_length_m": r}
+    if "clearance_m" in guide:
+        gap = validate.non_negative("keel_guide clearance_m", guide["clearance_m"])
+        if not gap < r:
+            raise ValueError(f"keel_guide clearance_m {gap} m must be less than the link "
+                             f"length {r} m")
+        out["clearance_m"] = gap
+    return out
 
 
 def _keel_guide_links(guide: dict[str, Any], c: dict[str, Any]) -> list[dict[str, Any]]:
@@ -471,11 +488,20 @@ def _keel_guide_links(guide: dict[str, Any], c: dict[str, Any]) -> list[dict[str
                 {"object_name": "TTR", "x": 0.0, "y": 0.0, "z": c["length_m"] - zk,
                  "z_relative_to": "End A"},
             ],
-            "unstretched_length": r,
-            # Two opposed links act in each horizontal direction.
-            "stiffness": guide["lateral_stiffness_kn_per_m"] / 2.0,
             "damping": 0,
         })
+        if "clearance_m" in guide:
+            # Dead band of the radial gap c: no tension from r - c to 2 r (riser
+            # within c of the host point, or moving away from this link), then a
+            # compression of slope K. Only the link towards the motion acts, so a
+            # pair gives K max(|u| - c, 0), the solve_ttr_keel_spring guide force.
+            k, gap = guide["lateral_stiffness_kn_per_m"], guide["clearance_m"]
+            links[-1]["length_tension"] = [[0.0, -k * (r - gap)], [r - gap, 0.0],
+                                           [2.0 * r, 0.0]]
+        else:
+            links[-1]["unstretched_length"] = r
+            # Two opposed links act in each horizontal direction.
+            links[-1]["stiffness"] = guide["lateral_stiffness_kn_per_m"] / 2.0
     return links
 
 
@@ -546,7 +572,15 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
             length (no preload in the written geometry) and stiffness half
             the lateral stiffness, so an opposed pair gives the lateral
             stiffness. A large stiffness approaches the rigid pinned guide
-            of the screen; its value is a caller input.
+            of the screen; its value is a caller input. The optional key
+            ``clearance_m`` (finite, at least zero and less than the link
+            length) is the radial gap ``c`` of
+            :func:`~digitalmodel.subsea.riser.ttr_keel_spring.solve_ttr_keel_spring`.
+            Each link is then a nonlinear spring, rows
+            ``[[0, -K (r - c)], [r - c, 0], [2 r, 0]]`` (m, kN): zero tension
+            from ``r - c`` to ``2 r`` and a compression of slope ``K``
+            below, so an opposed pair carries ``K max(|u| - c, 0)`` for an
+            in-line riser displacement ``u``.
 
     Accepted domain: the case is checked as in :func:`run_ttr_case` (the
     line length is water depth plus top elevation). In ``bridge`` (checked
