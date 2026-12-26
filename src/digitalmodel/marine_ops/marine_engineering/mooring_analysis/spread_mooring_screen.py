@@ -14,6 +14,13 @@ Each line uses the elastic multi-segment catenary of
 platform translates in surge and sway only (no yaw, heave, pitch or roll); the
 line forces on the platform are the horizontal tensions at the fairleads.
 
+Two pattern checks (#7849 F1) are reported, not refused: the resultant of the
+pretension forces at zero offset (a spread that does not balance there has no
+zero-load reference, so "pretension" does not describe its rest state), and, per
+case, the lines whose fairlead has moved past its own anchor along the line's
+layout azimuth (the line then pulls the platform outward). Either adds a
+warning; the values are still returned.
+
 Only the quasi-static offset after a line is lost is reported. The transient
 overshoot after a line breaks is not included; it needs a time-domain analysis.
 
@@ -248,6 +255,33 @@ def _clearance(line: Line, res: ms.MultiSegmentResult, offset: np.ndarray, depth
     }
 
 
+BALANCE_TOLERANCE = 1e-6  # zero-offset resultant over the sum of horizontal pretensions
+
+
+def _pattern_check(lines: list[Line], depth: float) -> dict:
+    """Resultant of the horizontal pretension forces at zero offset."""
+    forces = [_line_state(line, np.zeros(2), depth)[1] for line in lines]
+    resultant = sum(forces, np.zeros(2))
+    total = sum(float(np.hypot(*f)) for f in forces)
+    residual = float(np.hypot(*resultant))
+    return {
+        "zero_load_residual_N": residual,
+        "zero_load_residual_ratio": residual / total,
+        "tolerance_ratio": BALANCE_TOLERANCE,
+        "balanced": residual <= BALANCE_TOLERANCE * total,
+    }
+
+
+def _past_anchor(lines: list[Line], offset: np.ndarray) -> list[str]:
+    """Lines whose displaced fairlead is at or beyond its anchor along the layout azimuth."""
+    past = []
+    for line in lines:
+        direction = np.array([math.cos(line.azimuth), math.sin(line.azimuth)])
+        if float((line.anchor - (line.fairlead[:2] + offset)) @ direction) <= 0.0:
+            past.append(line.name)
+    return past
+
+
 def _case(lines: list[Line], load: np.ndarray, depth: float, removed: str | None, hull_points: list[dict]):
     active = [line for line in lines if line.name != removed]
     offset = _equilibrium(active, load, depth)
@@ -287,6 +321,7 @@ def _case(lines: list[Line], load: np.ndarray, depth: float, removed: str | None
         "offset_m": float(np.hypot(*offset)),
         "offset_x_m": float(offset[0]),
         "offset_y_m": float(offset[1]),
+        "lines_past_anchor": _past_anchor(active, offset),
         "stiffness_N_per_m": k.tolist(),
         "lines": line_rows,
         "min_safety_factor": governing["min_safety_factor"],
@@ -307,12 +342,27 @@ def screen(inputs: dict[str, Any]) -> dict[str, Any]:
     """
     depth, lines, load, heading, hull_points = _parse(inputs)
     _place_anchors(lines, depth)
+    pattern = _pattern_check(lines, depth)
     intact = _case(lines, load, depth, None, hull_points)
     removed = [_case(lines, load, depth, line.name, hull_points) for line in lines]
     worst = min(removed, key=lambda c: c["min_safety_factor"])
     largest = max(removed, key=lambda c: c["offset_m"])
     unit = np.array([math.cos(heading), math.sin(heading)])
     k_intact = np.array(intact["stiffness_N_per_m"])
+    warnings = []
+    if not pattern["balanced"]:
+        warnings.append(
+            "pretension pattern does not balance at zero offset: resultant "
+            f"{pattern['zero_load_residual_N']:.3f} N "
+            f"({pattern['zero_load_residual_ratio']:.3e} of the summed horizontal pretension); "
+            "the platform is not at rest at zero offset under zero load"
+        )
+    for case in [intact, *removed]:
+        if case["lines_past_anchor"]:
+            warnings.append(
+                f"{case['case']}: platform has passed the anchor of "
+                f"{', '.join(case['lines_past_anchor'])}; the result is outside the anchor pattern"
+            )
     return {
         "method": {
             "formula": FORMULA,
@@ -325,6 +375,8 @@ def screen(inputs: dict[str, Any]) -> dict[str, Any]:
                 "station in the line's vertical plane; negative means contact"
             ),
         },
+        "pattern_check": pattern,
+        "warnings": warnings,
         "anchors": {line.name: [float(v) for v in line.anchor] for line in lines},
         "intact": intact,
         "intact_stiffness_along_load_N_per_m": float(unit @ k_intact @ unit),

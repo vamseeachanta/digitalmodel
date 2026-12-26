@@ -82,3 +82,46 @@ def test_bad_pump_capacities_refused(bad):
 def test_below_deck_flag_must_be_bool():
     with pytest.raises(TypeError):
         bilge_pumps_ok([11.0, 11.0], 1)
+
+
+# Follow-up to #6686 (after-merge read): 2/21 replaces 2/12 to 2/19, so the
+# 1/9 ii takeover limit (brought to barges by 2/17) does not reach a
+# jetty-moored barge; 2/21.2 sets only the 1 h self-contained supply.
+@pytest.mark.parametrize("takeover", [60.0, 46.0, np.float64(45.1), np.int64(3600)])
+def test_jetty_barge_takeover_time_not_limited(takeover):
+    assert emergency_power_ok("jetty_moored_barge", 1.0, takeover) is True
+    assert emergency_power_ok("jetty_moored_barge", np.int32(1), takeover) is True
+    assert emergency_power_ok("jetty_moored_barge", 0.99, takeover) is False
+
+
+def test_jetty_barge_result_independent_of_takeover_input():
+    with_t = emergency_power_ok("jetty_moored_barge", 1.0, 60.0)
+    assert with_t == emergency_power_ok("jetty_moored_barge", 1.0)
+
+
+@pytest.mark.parametrize("bad", [math.nan, np.float64("nan"), math.inf, -1.0])
+def test_jetty_barge_bad_takeover_still_refused(bad):
+    with pytest.raises(ValueError):
+        emergency_power_ok("jetty_moored_barge", 1.0, bad)
+
+
+@pytest.mark.parametrize("bad", [True, "60", np.bool_(True)])
+def test_jetty_barge_non_numeric_takeover_still_refused(bad):
+    with pytest.raises(TypeError):
+        emergency_power_ok("jetty_moored_barge", 1.0, bad)
+
+
+def test_takeover_limit_kept_for_offshore_and_barge_near_shore():
+    # 1/9 ii for offshore units; 2/17 brings 1/9 in for barges on shore power.
+    assert emergency_power_ok("offshore", 18.0, 60.0) is False
+    assert emergency_power_ok("barge_near_shore", 6.0, 60.0) is False
+    assert emergency_power_ok("barge_near_shore", 6.0, np.int64(45)) is True
+    with pytest.raises(ValueError):
+        emergency_power_ok("barge_near_shore", 6.0, math.nan)
+
+
+def test_all_missing_pump_column_refused():
+    pd = pytest.importorskip("pandas")
+    with pytest.raises(ValueError):
+        bilge_pumps_ok(pd.Series([math.nan, math.nan]), True)
+    assert bilge_pumps_ok(pd.Series([11, 11], dtype="int64"), True) is True

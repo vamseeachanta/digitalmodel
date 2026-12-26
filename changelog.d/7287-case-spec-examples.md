@@ -1,0 +1,1 @@
+- parametrics.case_spec_examples (#7287): curated solver-neutral case spec examples in `data/case_spec_examples/` with schema, sources and a loader. Every numeric value is cited (MoorPy 1.3.0 chain coefficients) or listed as an example input. The first example is a 76 mm chain line for the MoorDyn writer.
