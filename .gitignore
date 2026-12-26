@@ -644,6 +644,14 @@ docs/reports/*
 !/docs/reports/modules/pipe_cross_section/changes.json
 !/docs/reports/modules/pipe_cross_section/results.json
 !/docs/reports/modules/pipe_cross_section/manifest.json
+# riser_study module report (#7989)
+!/docs/reports/modules/riser_study/
+/docs/reports/modules/riser_study/*
+!/docs/reports/modules/riser_study/README.md
+!/docs/reports/modules/riser_study/index.html
+!/docs/reports/modules/riser_study/changes.json
+!/docs/reports/modules/riser_study/results.json
+!/docs/reports/modules/riser_study/manifest.json
 # signal_processing core module report (#7847)
 !/docs/reports/modules/signal_processing/
 /docs/reports/modules/signal_processing/*
@@ -1120,6 +1128,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_floating_wind_module_report.py
 !/scripts/reports/build_drilling_riser_module_report.py
 !/scripts/reports/build_geotechnical_module_report.py
+!/scripts/reports/build_riser_study_module_report.py
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py

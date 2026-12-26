@@ -1,2 +1,2 @@
 - NDE module report (`docs/reports/modules/nde/index.html`) with a synthetic pulse travel time worked by hand and a sampling-interval sweep; `pulse_peak_time` now raises ValueError for an integer beyond the float range and TypeError for booleans and non-real samples.
-- The capability-report inventory counts the NDE report (95 discovered reports after the merge of main).
+- The capability-report inventory counts the NDE report (96 discovered reports after the merge of main).
