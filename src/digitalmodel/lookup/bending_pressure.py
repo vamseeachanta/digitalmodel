@@ -6,7 +6,7 @@ formula is repeated here.
 
 **F101 table** (:func:`build_f101_table`). Each cell calls
 :func:`digitalmodel.subsea.pipeline.pipeline_pressure_dnv.dnv_combined_loading_check`,
-the DNV-ST-F101 combined-loading screen of the pipeline module, once per safety
+the legacy combined-loading screen of the pipeline module, once per safety
 class (low, normal, high: a categorical input, so the classes are columns of
 one cell, not an axis). Axes:
 
@@ -40,9 +40,12 @@ seamless factor. Axes: ``D_t`` 5 to 50, ``smys_mpa``, ``p_e_mpa`` 0 to 40,
 from __future__ import annotations
 
 import math
+from numbers import Integral
 from typing import Any, Mapping, Optional, Sequence
 
 from digitalmodel.code_checks import dnv_os_f101 as cc
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.lookup.invariants import Invariant, Monotone, NoNaN, RowRule, Violation
 from digitalmodel.lookup.table import LookupResult, Table, _num, lookup, sweep
 from digitalmodel.subsea.pipeline import pipeline_pressure as pp
@@ -144,13 +147,25 @@ F101_FLAGS = (
 )
 
 
+def _number(name: str, raw: Any) -> float:
+    """Validate before sweep or float conversion can turn a flag into a load."""
+    try:
+        if name in ("D_t", "smys_mpa", "s_p_kn", "m_p_knm", "p_c_mpa"):
+            return positive(name, raw)
+        if name == "s_kn":
+            return finite(name, raw)
+        return non_negative(name, raw)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 def _material(smys_mpa: float) -> pp.PipeMaterial:
     """The library grade with this SMYS, else a material with that SMYS.
 
     SMTS does not enter the combined check; a non-library SMYS (a refinement
     midpoint) gets SMTS = SMYS.
     """
-    s = float(smys_mpa)
+    s = _number("smys_mpa", smys_mpa)
     for m in pp.MATERIAL_LIBRARY.values():
         if m.SMYS == s:
             return m
@@ -160,9 +175,12 @@ def _material(smys_mpa: float) -> pp.PipeMaterial:
 def f101_cell(D_t: float, p_e_mpa: float, m_knm: float, s_kn: float, smys_mpa: float) -> dict:
     """One cell of the F101 table: the module per safety class and the reference."""
     D = D_M
-    t = D / float(D_t)
+    D_t = _number("D_t", D_t)
+    t = D / D_t
     mat = _material(smys_mpa)
-    M, S, p_e = float(m_knm) * 1e3, float(s_kn) * 1e3, float(p_e_mpa)
+    M = _number("m_knm", m_knm) * 1e3
+    S = _number("s_kn", s_kn) * 1e3
+    p_e = _number("p_e_mpa", p_e_mpa)
     out: dict[str, Any] = {}
     f_y = pp.ALPHA_U * mat.SMYS * 1e6
     m_p_fy = cc.plastic_moment_capacity(D, t, f_y)
@@ -184,21 +202,28 @@ def f101_cell(D_t: float, p_e_mpa: float, m_knm: float, s_kn: float, smys_mpa: f
             out["p_c_mpa"] = r["p_c"]
             out["pressure_ratio"] = r["pressure_ratio"]
     out["util_normal_capped"] = min(out["util_normal"], UTIL_CAP)
-    out["in_lcc_d_t_range"] = float(D_t) <= LCC_MAX_D_T
+    out["in_lcc_d_t_range"] = D_t <= LCC_MAX_D_T
     return out
 
 
 def api_cell(D_t: float, p_e_mpa: float, strain: float, ovality: float, smys_mpa: float) -> dict:
     """One cell of the API table: the module for the four factor pairs."""
     D = D_M
-    t = D / float(D_t)
+    D_t = _number("D_t", D_t)
+    t = D / D_t
+    strain = _number("strain", strain)
+    p_e_mpa = _number("p_e_mpa", p_e_mpa)
+    smys_mpa = _number("smys_mpa", smys_mpa)
+    ovality = _number("ovality", ovality)
     out: dict[str, Any] = {}
     for col, manufacturing, condition in API_COLUMNS:
         r = pp.api_combined_loading_external_check(
-            float(strain), float(p_e_mpa), P_I_MPA, D, t, float(smys_mpa),
-            ovality=float(ovality), condition=condition, manufacturing=manufacturing,
+            strain, p_e_mpa, P_I_MPA, D, t, smys_mpa,
+            ovality=ovality, condition=condition, manufacturing=manufacturing,
         )
-        out[f"util_{col}"] = r["utilization"]
+        # A zero or NaN capacity drops the pressure term in the underlying check.
+        positive("p_c_mpa", r["p_c"])
+        out[f"util_{col}"] = finite(f"util_{col}", r["utilization"])
         out[f"pass_{col}"] = bool(r["pass"])
         out["p_c_mpa"] = r["p_c"]
         out["epsilon_b"] = r["epsilon_b"]
@@ -215,18 +240,30 @@ def _as_flags(table: Table, flags: Sequence[str]) -> Table:
 
 def in_criterion_range(row: Mapping[str, Any]) -> bool:
     """15 <= D/t <= 45 and |S|/S_p < 0.4, S_p on f_y = alpha_U SMYS (2013 limits)."""
-    d_t = float(row["D_t"])
-    s_p = pp.ALPHA_U * _num(row["s_p_kn"])
+    d_t = _number("D_t", row["D_t"])
+    s_p = pp.ALPHA_U * _number("s_p_kn", row["s_p_kn"])
     return (LCC_MIN_D_T <= d_t <= LCC_MAX_D_T
-            and abs(_num(row["s_kn"])) / s_p < LCC_MAX_AXIAL_RATIO)
+            and not within_limit(LCC_MAX_AXIAL_RATIO * s_p, abs(_number("s_kn", row["s_kn"]))))
 
 
-def _grid(base: Mapping[str, Sequence[float]], given: Optional[Mapping]) -> dict:
-    given = dict(given or {})
+def _grid(base: Mapping[str, Sequence[float]], given: Optional[Mapping],
+          refine: bool, max_cells: int) -> dict:
+    if not isinstance(refine, bool):
+        raise ValueError("refine must be boolean")
+    if isinstance(max_cells, bool) or not isinstance(max_cells, Integral) or max_cells < 1:
+        raise ValueError("max_cells must be a positive integer")
+    if given is not None and not isinstance(given, Mapping):
+        raise ValueError("grid must be a mapping")
+    given = given or {}
     unknown = set(given) - set(base)
     if unknown:
         raise KeyError(f"unknown axes {sorted(unknown)}; the axes are {list(base)}")
-    return {a: list(given.get(a, v)) for a, v in base.items()}
+    grid = dict(base)
+    for axis, values in given.items():
+        if isinstance(values, (str, bytes)):
+            raise ValueError(f"{axis} needs a sequence of numbers")
+        grid[axis] = [_number(axis, v) for v in values]
+    return grid
 
 
 def build_f101_table(
@@ -237,7 +274,7 @@ def build_f101_table(
 ) -> Table:
     """Sweep :func:`f101_cell`; ``grid`` overrides axis values by name."""
     table = sweep(
-        f101_cell, _grid(F101_AXES, grid),
+        f101_cell, _grid(F101_AXES, grid, refine, max_cells),
         flags=tuple(f"pass_{sc}" for sc in SAFETY_CLASSES),
         refine_tol={"util_normal_capped": UTIL_TOL},
         refine=refine,
@@ -269,7 +306,7 @@ def build_api_table(
 ) -> Table:
     """Sweep :func:`api_cell`; ``grid`` overrides axis values by name."""
     table = sweep(
-        api_cell, _grid(API_AXES, grid),
+        api_cell, _grid(API_AXES, grid, refine, max_cells),
         flags=tuple(f"pass_{c}" for c, _, _ in API_COLUMNS),
         refine_tol={"util_capped": UTIL_TOL},
         refine=refine,
@@ -300,7 +337,8 @@ class AbsMonotone(Invariant):
 
     def __init__(self, output: str, along: str, *, rel_tol: float = 1e-9,
                  name: Optional[str] = None) -> None:
-        self.output, self.along, self.rel_tol = output, along, rel_tol
+        self.output, self.along = output, along
+        self.rel_tol = _number("rel_tol", rel_tol)
         self.name = name or f"{output} non-decreasing in |{along}|"
 
     def evaluate(self, table: Table) -> tuple[list, int]:
@@ -347,6 +385,8 @@ def f101_invariants(with_reference: bool = True) -> list:
     ``with_reference``, the same checks on the reference and the rule that the
     module passes only where the reference passes.
     """
+    if not isinstance(with_reference, bool):
+        raise ValueError("with_reference must be boolean")
     util = [f"util_{sc}" for sc in SAFETY_CLASSES]
     ref = [f"ref_util_{sc}" for sc in SAFETY_CLASSES]
     cols = util + (ref if with_reference else [])
@@ -405,14 +445,13 @@ def api_invariants() -> list:
 # ---------------------------------------------------------------------------
 # Known causes of invariant breaks and probe results
 # ---------------------------------------------------------------------------
-#: Issue number of each distinct error. #6195 (D/t above 50 accepted by the
-#: API function) predates this table, which stays within D/t 50.
+#: Issue number of each distinct error.
 KNOWN_CAUSES: dict[str, Optional[int]] = {
     "thin_wall_plastic_moment": 6369,
     "f101_interaction_form": 6368,
     "f101_input_refusal": 6370,
     "f101_net_internal_pressure": 6371,
-    "api_d_t_above_50": 6195,
+    "api_d_t_above_50": 6195,  # Historical, fixed by #6450.
 }
 
 
@@ -445,9 +484,9 @@ def _module_terms(row: Mapping[str, Any], sc: str, change: str = "") -> float:
     """Module utilisation squared at ``row`` with the named differences applied."""
     g = pp.GAMMA_M * (pp.GAMMA_SC_BUCKLING[sc] if "G" in change else pp.GAMMA_SC[sc])
     cap = pp.ALPHA_U if "C" in change else 1.0
-    a = g * abs(_num(row["m_knm"])) / (cap * _num(row["m_p_knm"]))
-    b = g * abs(_num(row["s_kn"])) / (cap * _num(row["s_p_kn"]))
-    q = _num(row["p_e_mpa"]) / _num(row["p_c_mpa"])
+    a = g * abs(_number("m_knm", row["m_knm"])) / (cap * _number("m_p_knm", row["m_p_knm"]))
+    b = g * abs(_number("s_kn", row["s_kn"])) / (cap * _number("s_p_kn", row["s_p_kn"]))
+    q = _number("p_e_mpa", row["p_e_mpa"]) / _number("p_c_mpa", row["p_c_mpa"])
     if "P" in change:
         q *= pp.GAMMA_M * pp.GAMMA_SC_BUCKLING[sc]
     if "F" in change:
@@ -465,25 +504,22 @@ def split_disagreements(rows) -> dict:
     one, and between the rebuilt reference (all four applied) and the stored
     reference: both near zero shows the four differences are the whole story.
     """
-    counts: dict[str, dict] = {}
+    counts = {sc: dict.fromkeys((*DIFFERENCES, "none alone", "cells"), 0)
+              for sc in SAFETY_CLASSES}
     worst = 0.0
-    for sc in SAFETY_CLASSES:
-        c = {d: 0 for d in DIFFERENCES}
-        c["none alone"] = 0
-        c["cells"] = 0
-        for r in rows:
+    for r in rows:
+        for sc, c in counts.items():
             if not (r[f"pass_{sc}"] and not r[f"ref_pass_{sc}"]):
                 continue
             c["cells"] += 1
             worst = max(worst,
-                        abs(math.sqrt(_module_terms(r, sc)) - _num(r[f"util_{sc}"])),
-                        abs(math.sqrt(_module_terms(r, sc, "PCGF")) - _num(r[f"ref_util_{sc}"])))
+                        abs(math.sqrt(_module_terms(r, sc)) - _number(f"util_{sc}", r[f"util_{sc}"])),
+                        abs(math.sqrt(_module_terms(r, sc, "PCGF")) - _number(f"ref_util_{sc}", r[f"ref_util_{sc}"])))
             alone = [d for d in DIFFERENCES if _module_terms(r, sc, d) > 1.0]
             for d in alone:
                 c[d] += 1
             if not alone:
                 c["none alone"] += 1
-        counts[sc] = c
     return {"by_class": counts, "check": worst}
 
 
@@ -550,7 +586,7 @@ def range_probes() -> list:
 
 def lookup_checked(table: Table, outputs: Optional[Sequence[str]] = None,
                    **point: float) -> LookupResult:
-    """:func:`digitalmodel.lookup.lookup` that refuses a boolean, non-finite or out-of-sign input.
+    """Look up a point with finite real coordinates and no unknown inputs.
 
     ``D_t`` and ``smys_mpa`` must be positive; ``p_e_mpa``, ``m_knm``,
     ``strain`` and ``ovality`` non-negative; ``s_kn`` may take either sign.
@@ -570,19 +606,8 @@ def lookup_checked(table: Table, outputs: Optional[Sequence[str]] = None,
         unknown = [c for c in outputs if c not in table.outputs]
         if unknown:
             raise KeyError(f"{unknown} are not columns of the table; the outputs are {table.outputs}")
-    clean = {}
-    for a in table.inputs:
-        if a not in point:
-            raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
-        raw = point[a]
-        if isinstance(raw, bool) or type(raw).__name__ == "bool_":
-            raise ValueError(f"{a} must be a number, not a boolean")
-        v = float(raw)
-        if not math.isfinite(v):
-            raise ValueError(f"{a} must be finite, got {raw!r}")
-        if a in ("D_t", "smys_mpa") and v <= 0.0:
-            raise ValueError(f"{a} must be positive, got {raw!r}")
-        if a in ("p_e_mpa", "m_knm", "strain", "ovality") and v < 0.0:
-            raise ValueError(f"{a} must be non-negative, got {raw!r}")
-        clean[a] = v
-    return lookup(table, clean, outputs)
+    # Preserve extra keys for lookup's fixed-input and unknown-key checks.
+    for axis in table.inputs:
+        if axis in point:
+            point[axis] = _number(axis, point[axis])
+    return lookup(table, point, outputs)

@@ -248,3 +248,100 @@ def test_summary_reports_overall_and_restricted_maxima():
         assert row[f"ref_util_{sc}"] == pytest.approx(restricted[sc]["value"], rel=1e-12, abs=0)
         assert row[f"pass_{sc}"] and 15.0 <= restricted[sc]["inputs"]["D_t"] <= 45.0
     assert overall["high"] == pytest.approx(1.446673, abs=1e-6)
+
+@pytest.mark.parametrize("cell,build,point", [
+    (bp.f101_cell, bp.build_f101_table, dict(D_t=20, p_e_mpa=0, m_knm=0, s_kn=-1000, smys_mpa=448)),
+    (bp.api_cell, bp.build_api_table, dict(D_t=20, p_e_mpa=0, strain=0, ovality=0, smys_mpa=448)),
+])
+def test_cells_grids_and_lookups_validate_before_conversion(cell, build, point):
+    grid = {k: [v] for k, v in point.items()}
+    table = build(grid, refine=False)
+    assert bp.lookup_checked(table, **point).trusted
+    for axis, value in point.items():
+        invalid = [True, np.bool_(False), None, str(value), "", [], math.nan, math.inf, 10**500]
+        if axis != "s_kn":
+            invalid.append(-1)
+        if axis in ("D_t", "smys_mpa"):
+            invalid.append(0)
+        for bad in invalid:
+            p = {**point, axis: bad}
+            with pytest.raises(ValueError, match=axis):
+                cell(**p)
+            with pytest.raises(ValueError, match=axis):
+                build({**grid, axis: [bad]}, refine=False)
+            with pytest.raises(ValueError, match=axis):
+                bp.lookup_checked(table, **p)
+    with pytest.raises(ValueError, match="p_i_mpa"):
+        bp.lookup_checked(table, **point, p_i_mpa=20)
+    assert not bp.lookup_checked(table, **dict(point, p_e_mpa=1e308)).trusted
+
+
+@pytest.mark.parametrize("strength", [1e308, 1e-323, 1e-320])
+def test_api_cannot_pass_with_invalid_capacity_or_nonfinite_result(strength):
+    with pytest.raises(ValueError):
+        bp.api_cell(20, 40, 0, 0, strength)
+
+
+def test_api_geometry_limits_and_pressure_sign():
+    assert bp.api_cell(50, 0, 0, 0, 448)["pass_seamless_installation"]
+    for ratio in (2, 50.01):
+        with pytest.raises(ValueError):
+            bp.api_cell(ratio, 0, 0, 0, 448)
+    with pytest.raises(ValueError, match="p_e_mpa"):
+        bp.api_cell(20, -5, 0, 0, 448)
+
+
+def test_axial_limit_excludes_equality_and_invalid_capacities():
+    for ratio in (15, 45):
+        row = dict(D_t=ratio, s_p_kn=1000, s_kn=-383.99)
+        assert bp.in_criterion_range(row)
+        for force in (-384, 384):
+            assert not bp.in_criterion_range(dict(row, s_kn=force))
+        for capacity in (0, -1, math.inf, True, "1000"):
+            with pytest.raises(ValueError, match="s_p_kn"):
+                bp.in_criterion_range(dict(row, s_p_kn=capacity))
+
+
+def test_disagreements_count_each_class_in_a_single_pass():
+    # H6 passes the module and fails the normal-class reference.
+    row = dict(D_t=20, p_e_mpa=20, m_knm=400, s_kn=0, smys_mpa=448)
+    row.update(bp.f101_cell(**row))
+    split = bp.split_disagreements(iter([row]))
+    assert split["by_class"]["normal"]["cells"] == 1
+    assert split["by_class"]["normal"]["P"] == 1
+
+
+def test_invalid_controls_cannot_disable_checks_or_cell_cap():
+    for bad in (math.nan, math.inf, True, -1, "1"):
+        with pytest.raises(ValueError):
+            bp.AbsMonotone("util_normal", "s_kn", rel_tol=bad)
+        for build, grid in ((bp.build_f101_table, SMALL_F101), (bp.build_api_table, SMALL_API)):
+            with pytest.raises(ValueError, match="max_cells"):
+                build(grid, refine=False, max_cells=bad)
+    with pytest.raises(ValueError, match="refine"):
+        bp.build_api_table(SMALL_API, refine="False")
+    with pytest.raises(ValueError, match="with_reference"):
+        bp.f101_invariants(with_reference=None)
+
+
+def test_accuracy_requires_positive_sample_size(api_small):
+    from scripts.lookup import build_bending_pressure_tables as builder
+
+    for n in (0, -1, False):
+        with pytest.raises(ValueError, match="positive"):
+            builder.accuracy(api_small, bp.api_cell, "util_seamless_installation", n, None)
+
+def test_axial_limit_excludes_equality_after_rounding():
+    # At D/t 15 and X60, 0.384 S_p and 0.4 (0.96 S_p) differ by one ulp.
+    row = bp.f101_cell(15, 0, 0, 0, 413)
+    for sign in (-1, 1):
+        force = sign * 0.384 * row["s_p_kn"]
+        assert not bp.in_criterion_range(dict(row, D_t=15, s_kn=force))
+
+
+def test_disagreement_check_cannot_report_zero_error_for_missing_data():
+    row = dict(D_t=20, p_e_mpa=20, m_knm=400, s_kn=0, smys_mpa=448)
+    row.update(bp.f101_cell(**row))
+    for field in ("p_c_mpa", "s_p_kn", "util_normal", "ref_util_normal", "m_knm"):
+        with pytest.raises(ValueError, match=field):
+            bp.split_disagreements([{**row, field: math.nan}])

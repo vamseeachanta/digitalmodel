@@ -63,6 +63,8 @@ def accuracy(table, cell, col, n, rng):
     Error is absolute in utilisation, counted only where the direct value is
     at most 2 (the refinement cap): above that the grid is left coarse.
     """
+    if type(n) is not int or n < 1:
+        raise ValueError("points must be a positive integer")
     errs, untrusted, t_lookup, t_direct, k = [], 0, 0.0, 0.0, 0
     for _ in range(n):
         p = {a: rng.uniform(v[0], v[-1]) for a, v in table.axes.items()}
@@ -99,6 +101,8 @@ def main(argv=None):
     ap.add_argument("--docs", default=str(ROOT / "docs" / "lookup" / "bending_pressure"))
     ap.add_argument("--points", type=int, default=2000)
     args = ap.parse_args(argv)
+    if args.points < 1:
+        ap.error("--points must be a positive integer")
     out, docs = Path(args.out), Path(args.docs)
     out.mkdir(parents=True, exist_ok=True)
     docs.mkdir(parents=True, exist_ok=True)

@@ -1,9 +1,9 @@
 # Bending with external pressure: lookup tables (P14 module 20)
 
-**Answer.** There are two tables with 541,440 cells in all. The F101 combined-loading table has 391,680 cells and the API RP 1111 bending-strain table has 149,760. The F101 table has 203,009 invariant breaks with two causes:
+**Answer.** There are two tables with 541,440 cells in all. The legacy F101 combined-loading screen has 391,680 cells and the API RP 1111 bending-strain table has 149,760. The F101 table has 203,009 invariant breaks with two causes:
 
-- **177,784 thin-wall breaks (#6369).** Below D/t 3, a thicker wall raises the utilisation, because M_p = SMYS (D - t)^2 t falls once t > D/3. The function accepts any wall below D/2.
-- **25,225 form breaks (#6368).** Counted over the three safety classes, these are cells the module passes and the DNV external-overpressure form fails. Its worst case passes a pipe at 99.8 % of its collapse pressure (D/t 30, p_e 15 MPa, X65, no moment or force), where the reference gives 1.447 in the high class.
+- **177,784 thin-wall breaks (#6369).** Below D/t 3, a thicker wall can raise the utilisation, because M_p = SMYS (D - t)^2 t falls once t > D/3. The function accepts any wall below D/2.
+- **25,225 form breaks (#6368).** Counted over the three safety classes, these are cells the module passes and the external-overpressure reference calculation fails. Its worst case passes a pipe at 99.8 % of its collapse pressure (D/t 30, p_e 15 MPa, X65, no moment or force), where the reference gives 1.447 in the high class.
 
 The API table has no break. The out-of-range probes found #6370 (NaN, infinite, negative and boolean loads accepted) and #6371 (net internal pressure judged against the collapse pressure). The Deckhand tool `pipe_bending_external_pressure` gives the same utilisation, to the last bit, at 34 nodes of the API table. No Deckhand tool calls the F101 function.
 
@@ -41,7 +41,7 @@ Fixed inputs: D = 0.3239 m, internal pressure 0, f_0 = 0.005, E = 207,000 MPa an
 
 | axis | range | nodes |
 |---|---|---|
-| `D_t` | 5 to 50 (50 is the Eq. (13) limit; #6195 records that the function does not enforce it) | 24 |
+| `D_t` | 5 to 50 (the function enforces the Eq. (13) upper limit of 50 since #6450) | 24 |
 | `p_e_mpa` | 0 to 40 MPa | 15 |
 | `strain` | bending strain, 0 to 0.01 | 13 |
 | `ovality` | 0 to 0.03, as (Dmax - Dmin)/(Dmax + Dmin) | 8 |
@@ -51,8 +51,8 @@ Both sweeps refined where a pass flag flipped or the utilisation, capped at 2, m
 
 ## How to read the tables
 
-- Rebuild them with `python scripts/lookup/build_bending_pressure_tables.py`. This writes `reports/lookup/bending_pressure/{f101_combined,api_bending}.{csv,parquet,meta.json}` and the violation lists (git ignores them), plus `summary.json` here. It took about 2 minutes.
-- Interpolate with `bending_pressure.lookup_checked(table, outputs, **point)`. It refuses NaN, boolean or out-of-sign inputs. Every boolean column is a flag and is never interpolated: the module verdicts `pass_<class>`, the reference verdicts `ref_pass_<class>` and the range flag `in_lcc_d_t_range` (`F101_FLAGS`). Where a flag is the same at every corner of the cell its value is in `result.flags`. Where it changes, it is listed in `result.flag_boundary` and `result.trusted` is false. A point outside the grid is clamped and is also not trusted. Asking `lookup_checked` to interpolate a flag, or a column the table lacks, raises an error. Only the module pass flags drive refinement, so the grid is unchanged.
+- Rebuild them with `python scripts/lookup/build_bending_pressure_tables.py`. This writes `reports/lookup/bending_pressure/{f101_combined,api_bending}.{csv,parquet,meta.json}` and the violation lists (git ignores them), plus `summary.json` here. The measured build time is in `summary.json`. Parquet output requires PyArrow.
+- Interpolate with `bending_pressure.lookup_checked(table, outputs, **point)`. The cell functions, grid builders and lookup reject non-finite numbers, booleans, text and negative magnitudes. Axial force is signed. The lookup rejects unknown inputs, including an internal pressure override. Every boolean column is a flag and is never interpolated: the module verdicts `pass_<class>`, the reference verdicts `ref_pass_<class>` and the range flag `in_lcc_d_t_range` (`F101_FLAGS`). Where a flag is the same at every corner with positive interpolation weight its value is in `result.flags`. Where it changes, it is listed in `result.flag_boundary` and `result.trusted` is false. A point outside the grid is clamped and is also not trusted. Asking `lookup_checked` to interpolate a flag, or a column the table lacks, raises an error. Only the module pass flags drive refinement, so the grid is unchanged.
 - **Other diameters.** The function depends on D only through t/D, M/D^3 and S/D^2. A cell therefore holds for another diameter D' at the same D/t, pressure and grade, with M scaled by (D'/D)^3 and S by (D'/D)^2. A test checks this at D' = 0.762 m.
 - **Interpolation error** at 2,000 random points (absolute, in utilisation, where the direct value is at most 2):
 
@@ -63,7 +63,7 @@ Both sweeps refined where a pass flag flipped or the utilisation, capped at 2, m
 
   Most random F101 points fail by a wide margin, so only 169 of them were compared. 285 F101 points and 435 API points sit on a flag boundary and are not trusted.
 - **Screening only.** The tables and the functions they call are screening aids. A direct call removes the interpolation error but not the form disagreement: at H6 below, the module passes at 0.932353 where the reference fails at 1.06222. A design decision needs an applicable, verified design check, not this table or these functions.
-- **Validity.** `in_lcc_d_t_range` marks D/t <= 45, the upper limit of the DNV load-controlled criterion. Cells outside it, and cells with |S|/S_p of 0.4 or more, are in the table because the function accepts them, not because the criterion covers them.
+- **Validity.** `in_lcc_d_t_range` marks D/t <= 45, the upper limit of the DNV load-controlled criterion. This flag alone does not establish applicability. The restricted counts below also require D/t >= 15 and |S|/S_p < 0.4. Equality within the repository rounding tolerance is excluded at that strict limit.
 
 ## Invariants (`f101_invariants`, `api_invariants`)
 
@@ -142,7 +142,11 @@ For API, U = (f_i eps/eps_b + p_e/(f_o p_c))/g, with eps_b = t/(2D), p_c = p_y p
 | E = 207,000 MPa, nu = 0.3 | the module's defaults | **assumed** |
 | API RP 1111 factors 3.33 and 2.0, 0.7 and 0.6, g = 1/(1 + 20 delta), eps_b = t/(2D), D/t <= 50 | the module and tool docstrings (2009 edition, May 2011 errata); the standard is not free, and no second public source was found | **assumed** |
 
-Both DNV editions are DNV's own publications, read in the public PDFs. Only values are quoted here. The 2021 DNV-ST-F101 text was not read.
+The confirmation column records the original source review. Independent verification against the publisher PDFs is **not established** because they were inaccessible during the second read. The module uses a legacy interaction screen. Compliance with DNV-ST-F101 (2021) is **not established**.
+
+The collapse calculation follows the equation attributed to EPRG (2022), Sec. 3.1, Eq. (3) in `pipeline_pressure_dnv`. The reference uses the external-pressure branch attributed to DNV-OS-F101 (2013), Sec. 5 D605, Eq. (5.28) in `local_buckling_lcc`. Its equation number is unverified. The API screen uses the module's 2009 Eq. (10) and Sec. 4.3.2.2 Eq. (13) implementation with the printed collapse factors. It omits the May 2011 erratum adjustment.
+
+An independent calculation solved the dimensionless collapse equation with Brent's method and evaluated both interaction calculations at every node. All 541,440 rows agreed within 1% and all verdicts matched. A separate multilinear interpolation reproduced both seeded error samples.
 
 ## Probes (`range_probes`)
 
@@ -152,4 +156,4 @@ Both DNV editions are DNV's own publications, read in the public PDFs. Only valu
 - p_e = -5 MPa returns 0.40442 and p_li = -5 MPa returns 0.55485;
 - M_Sd = True is read as 1 N m (0.26925).
 
-All of these are #6370. With p_li = 20 and p_e = 10 MPa (net internal), it returns 0.466550, the same as with p_li = 0 (#6371). The tests ask only that each accepted probe has a known cause, so they stay green once the function refuses these inputs.
+All of these are #6370. With p_li = 20 and p_e = 10 MPa (net internal), it returns 0.466550, the same as with p_li = 0 (#6371). These probes call the pipeline function directly. The lookup accepts only external overpressure with zero internal pressure.
