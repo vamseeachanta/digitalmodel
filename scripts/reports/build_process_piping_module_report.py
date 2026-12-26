@@ -25,7 +25,7 @@ SPEC = kit.ReportSpec(
              "flange class selection and shell test, a bolt-up screen, and a looped "
              "Hazen-Williams network checked against EPANET",
     package=PACKAGE,
-    reviewed_revision="5dbc986f6d375466a8659d295d979cf0eac2748b",
+    reviewed_revision="d88b06c44ba6470264ac9274be18b6061a50e306",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -119,7 +119,12 @@ SPEC = kit.ReportSpec(
               "inputs that overflow (L = 1e308 m, K = 1e308, dz = 1e308 m, Q = 1e-308 m3/s), "
               "a NaN gas outlet velocity for a density of 1e-308 kg/m3 and an infinite "
               "erosional velocity for C = 1e308, and size_line could select such a candidate. "
-              "Each is now refused with ValueError. No reported value changes."}],
+              "Each is now refused with ValueError. No reported value changes."},
+             {"revision": "O", "date": "2026-12-25", "change":
+              "Rebinds the reviewed source revision to main commit d88b06c4 (the merge of "
+              "#8026), which holds the bound bytes. Revision N named branch commit 5dbc986f, "
+              "which the squash merge dropped, so the ancestry test failed on main. No "
+              "reported value changes."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"
