@@ -348,3 +348,115 @@ def test_summary_refuses_a_row_it_would_otherwise_skip(register, column, value):
 def test_summary_refuses_an_empty_ranking(register):
     with pytest.raises(ValueError, match="no rows"):
         summarize_ranking(rbi_rank_register(register, default_cof="C").iloc[:0])
+
+
+def test_decimal_rsf_boundary_governs_interval():
+    # 0.99 / 0.90 = 1.10 and (12 - 10) / 0.05 = 40 yr. Both are PoF 1.
+    result = screen_component(
+        "J", "D", current_mm=12, required_mm=10, corrosion_rate_mm_yr=0.05,
+        rsf=0.99, rsf_a=0.90,
+    )
+    assert (result.risk_score, result.recommended_interval_yr) == (4, 10)
+    assert pof_category(rsf=0.945, rsf_a=0.90)[0] == 2  # exactly 1.05
+    assert pof_category(rsf=0.944999, rsf_a=0.90)[0] == 3
+
+
+@pytest.mark.parametrize("inputs", [
+    {"remaining_life_yr": float("nan")}, {"remaining_life_yr": -1},
+    {"remaining_life_yr": True}, {"remaining_life_yr": float("inf")},
+    {"rsf": 1.2, "rsf_a": 0.9}, {"rsf": 1, "rsf_a": 1.1},
+    {"remaining_life_yr": 20, "corrosion_rate_mm_yr": False},
+])
+def test_pof_refuses_invalid_condition(inputs):
+    # Level2Engine limits both strength factors to 1. Unbounded life needs zero rate.
+    with pytest.raises((TypeError, ValueError)):
+        pof_category(**inputs)
+
+
+@pytest.mark.parametrize("settings", [
+    {"life_ratio_edges": ()}, {"life_ratio_edges": (1, 2, 4, 8)},
+    {"rsf_margin_edges": (0.9, 1, 1.05, 1.1)}, {"reference_interval_yr": True},
+    {"high_corrosion_rate_mm_yr": float("nan")},
+    {"band_interval_cap_yr": {"HIGH": 2}},
+    {"band_interval_cap_yr": {**PARAMS.band_interval_cap_yr, "LOW": None}},
+    {"band_interval_cap_yr": {**PARAMS.band_interval_cap_yr, "HIGH": float("nan")}},
+])
+def test_bad_policy_cannot_issue_an_interval(settings):
+    # (13 - 10) / 0.3 = 10 yr. Default PoF 3 + 1, score 4 * 5, cap 2 yr.
+    inputs = dict(current_mm=13, required_mm=10, corrosion_rate_mm_yr=0.3)
+    assert screen_component("J", "E", **inputs).recommended_interval_yr == 2
+    with pytest.raises((TypeError, ValueError), match=next(iter(settings))):
+        screen_component("J", "E", **inputs, params=RBIParameters(**settings))
+
+
+@pytest.mark.parametrize("cell", [(True, 4), (1.5, 4), (4, True), (4, 1.5)])
+def test_matrix_requires_two_whole_categories(cell):
+    with pytest.raises((TypeError, ValueError)):
+        risk_band(*cell)
+
+
+@pytest.mark.parametrize("overrides", [
+    {"corrosion_rate_in_per_yr": False}, {"rsf": True}, {"t_measured_min_in": True},
+    {"remaining_life_yr": True},
+    {"decision": {"corrosion_rate_in_per_yr": False}, "remaining_life_yr": float("inf")},
+])
+def test_ffs_projection_does_not_convert_flags_to_measurements(overrides):
+    overrides = overrides.copy()
+    rate = overrides.pop("corrosion_rate_in_per_yr", None)
+    with pytest.raises((TypeError, ValueError)):
+        screen_ffs_result(_ffs_result(**overrides), "D", corrosion_rate_in_per_yr=rate)
+
+
+def _numeric_register():
+    return pd.DataFrame(dict(component=[1], joint_id=[1], measured_avg_wt_mm=[12.0],
+                             min_required_wt_mm=[10.0], corrosion_rate_mm_per_year=[0.2]))
+
+
+def test_numeric_joint_keeps_mapped_consequence():
+    # Life = 2 / 0.2 = 10 yr. PoF 3 x E (5) = 15, min(5, 4) = 4 yr.
+    row = rbi_rank_register(_numeric_register(), cof_by_joint={"1": "E"}, default_cof="A").iloc[0]
+    assert (row.joint_id, row.risk_score, row.recommended_interval_yr) == ("1", 15, 4)
+
+
+@pytest.mark.parametrize("change", [
+    {"corrosion_rate_mm_per_year": False}, {"joint_id": None}, {"joint_id": " "}, {},
+])
+def test_register_requires_identified_measurements(change):
+    frame = _numeric_register()
+    with pytest.raises((TypeError, ValueError)):
+        rbi_rank_register(frame.assign(**change) if change else frame.iloc[:0], default_cof="A")
+
+
+def _two_ranks():
+    return pd.DataFrame(dict(joint_id=["A", "B"], risk_band=["HIGH", "MEDIUM"],
+                             risk_score=["16", "9"], recommended_interval_yr=["2", "10"],
+                             pof_category=[4, 3]))
+
+
+def test_summary_compares_numbers_even_for_csv_text():
+    summary = summarize_ranking(_two_ranks())
+    assert summary["min_recommended_interval_yr"] == 2
+    assert summary["max_risk_score"] == 16
+
+
+def test_summary_uses_highest_risk_even_after_reordering():
+    ranks = _two_ranks().assign(risk_score=[16, 9], recommended_interval_yr=[2, 10])
+    assert summarize_ranking(ranks.iloc[::-1])["most_critical"]["joint_id"] == "A"
+
+
+@pytest.mark.parametrize("change", [
+    {"pof_category": [4, None]}, {"pof_category": [4, 2.5]},
+    {"risk_score": [16, 26]}, {"recommended_interval_yr": [2, -1]},
+    {"recommended_interval_yr": [2, True]},
+])
+def test_summary_refuses_invalid_counts_or_intervals(change):
+    with pytest.raises(ValueError, match="invalid rows"):
+        summarize_ranking(_two_ranks().assign(**change))
+
+
+@pytest.mark.parametrize("base", [True, -1, float("nan")])
+def test_invalid_plan_cannot_set_an_interval(base):
+    plan = _plan()
+    plan.next_inspection_interval_years = base
+    with pytest.raises((TypeError, ValueError)):
+        recommend_interval("HIGH", plan)

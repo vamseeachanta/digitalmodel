@@ -224,3 +224,99 @@ def test_fleet_rollup_on_real_register():
     assert all(x["high_fatigue_qualified"] <= x["fit_joints"] for x in c)
     # the register has repairs by campaign 1 (worst joint: 3.46 yr < 3x margin)
     assert c[0]["high_fatigue_qualified"] < 26
+
+
+def test_maximum_length_stays_on_passing_side():
+    # Modified B31G hand inversion at 3000 psi, area ratio 0.85 * 0.70.
+    # Intact pressure 2 * 90000 * 0.875 / 21 = 7500 psi, factor 1.39.
+    env = level1_flaw_envelope(21, WT, "X80", 3000, depth_fracs=[0.70])
+    (length,) = env["max_acceptable_length_in"]
+    m = 0.595 / (1 - 7500 * (1 - 0.595) / (3000 * 1.39))
+    z = (0.6275 - math.sqrt(0.6275**2 - 4 * 0.003375 * (m**2 - 1))) / 0.00675
+    assert length == pytest.approx(math.sqrt(z * 21 * WT), abs=1e-10)
+    assert modified_b31g(21, WT, 0.70 * WT, length, 80000).safe_pressure_psi >= 3000
+
+
+def test_base_cap_includes_equality():
+    # 0.85 * 0.404 = 0.3434 in, exactly at the cap. Verify the search ceiling.
+    from digitalmodel.asset_integrity.ffs_acceptance_curves import _pipe_safe_pressure
+
+    assert _pipe_safe_pressure("dnv", 12, 0.404, 0.3434, 40, "X52") > 200
+    env = level1_flaw_envelope(12, 0.404, "X52", 200, method="dnv", depth_fracs=[0.85])
+    assert env["max_acceptable_length_in"] == [40]
+
+
+@pytest.mark.parametrize("fracs", [[], [-0.05], [False], [0], [1.2]])
+def test_growth_cannot_hide_invalid_depth(fracs):
+    with pytest.raises((ValueError, TypeError)):
+        level1_flaw_envelope(21, WT, "X80", 3000, depth_fracs=fracs,
+                             corrosion_rate_in_per_yr=0.05, campaign_years=2)
+
+
+def test_weld_needs_positive_bore():
+    with pytest.raises(ValueError):
+        level1_flaw_envelope(2, 1, "X80", 3000, region="weld", depth_fracs=[0.2])
+
+
+@pytest.mark.parametrize("args", [
+    (21, True, 80000), (21, math.nan, 80000), (21, WT, -80000), (21, WT, 0),
+])
+def test_collapse_requires_dimensions_and_positive_strength(args):
+    with pytest.raises((ValueError, TypeError)):
+        collapse_pressure_psi(*args)
+
+
+@pytest.mark.parametrize("grade, settings", [
+    ("X80", {"design_factor": 1.5}), ("X80", {"differential_head_fraction": True}),
+    ("BAD", {}),
+])
+def test_depth_refuses_unknown_grade_or_impossible_factors(grade, settings):
+    # At unit factor: 3879.029854 psi / 0.4444 psi/ft = 8728.69 ft.
+    assert acceptable_water_depth_ft(21, WT, "X80", design_factor=1) == pytest.approx(8728.69)
+    with pytest.raises((ValueError, TypeError)):
+        acceptable_water_depth_ft(21, WT, grade, **settings)
+
+
+def test_placement_margin_cannot_waive_campaign_life():
+    with pytest.raises(ValueError, match="zone_margins"):
+        place_joint("J", 2, WT, od_in=21, grade="X80", campaign_water_depth_ft=4000,
+                    campaign_years=3, zone_margins={"mid": 0.5})
+
+
+def test_placement_does_not_wrap_life_requirement():
+    import numpy as np
+
+    # 5 * 30 = 150 years, far more than the two available.
+    result = place_joint("J", 2, WT, od_in=21, grade="X80", campaign_water_depth_ft=4000,
+                         campaign_years=np.int8(5), zone_margins={"mid": np.int8(30)})
+    assert result.verdict == "REPAIR"
+
+
+@pytest.mark.parametrize("life, years, margin", [(True, 1, 1), (2, 3, 0.5)])
+def test_fleet_requires_numeric_life_and_full_horizon(life, years, margin):
+    frame = pd.DataFrame(dict(component=["Line A"], joint_id=["J"], min_life_years=[life]))
+    with pytest.raises(ValueError):
+        fleet_rollup(frame, campaign_years=years, high_fatigue_margin=margin, n_campaigns=1)
+
+
+def test_depth_rounding_cannot_overstate_the_boundary():
+    env = level1_flaw_envelope(21, WT, "X80", 3000, depth_fracs=[0.653])
+    (d,), (length,) = env["depth_in"], env["max_acceptable_length_in"]
+    assert d == 0.653 * WT
+    assert modified_b31g(21, WT, d, length, 80000).safe_pressure_psi >= 3000
+
+
+def test_numpy_flag_cannot_supply_campaign_duration():
+    import numpy as np
+
+    with pytest.raises(ValueError, match="campaign_years"):
+        place_joint("J", 2, WT, od_in=21, grade="X80", campaign_water_depth_ft=4000,
+                    campaign_years=np.bool_(True))
+
+
+def test_unused_id_category_does_not_create_a_repair():
+    frame = pd.DataFrame(dict(component=["Line A"], min_life_years=[4],
+                              joint_id=pd.Categorical(["J"], categories=["J", "K"])))
+    result = fleet_rollup(frame, campaign_years=1, n_campaigns=1, high_fatigue_margin=1)
+    assert result["n_joints"] == 1
+    assert result["campaigns"][0]["repair_joints"] == 0
