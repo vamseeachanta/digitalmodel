@@ -110,6 +110,7 @@ tests = [
   "tests/materials/test_grade_matrix.py",
   "tests/materials/test_line_pipe.py",
   "tests/materials/test_psl1_example.py",
+  "tests/pipelines/test_api_rp_1102.py",
   "tests/process_piping/test_bolting.py",
   "tests/process_piping/test_example.py",
   "tests/process_piping/test_line_sizing.py",
@@ -1090,6 +1091,7 @@ tests = [
   "tests/naval_architecture/test_curves_of_form_offsets.py",
   "tests/naval_architecture/test_damage_stability.py",
   "tests/naval_architecture/test_damage_stability_screening.py",
+  "tests/naval_architecture/test_docking_critical_instant.py",
   "tests/naval_architecture/test_en400_material_vectors.py",
   "tests/naval_architecture/test_en400_worked_examples.py",
   "tests/naval_architecture/test_engineering_strain.py",
@@ -2491,6 +2493,7 @@ tests = [
   "tests/nde/",
   "tests/orcaflex/",
   "tests/orcawave/",
+  "tests/pipelines/",
   "tests/postprocess/",
   "tests/power/",
   "tests/process_piping/",
@@ -2625,6 +2628,7 @@ tests = [
   "tests/nde/",
   "tests/orcaflex/",
   "tests/orcawave/",
+  "tests/pipelines/",
   "tests/postprocess/",
   "tests/power/",
   "tests/process_piping/",
@@ -4120,9 +4124,11 @@ tests = [
   "tests/marine_ops/test_envelope_validation.py",
   "tests/marine_ops/test_operation_envelope.py",
   "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
+  "tests/naval_architecture/test_docking_critical_instant.py",
   "tests/naval_architecture/test_vessel_fleet_adapter.py",
   "tests/orcaflex/test_fowt_mooring_workflow.py",
   "tests/orcawave/test_spec_validation.py",
+  "tests/pipelines/",
   "tests/power/commissioning/",
   "tests/report_pack/test_alt_fuel_report_pack_demo.py",
   "tests/report_pack/test_foam_report_pack.py",
@@ -6898,6 +6904,7 @@ tests = [
   "tests/naval_architecture/test_curves_of_form_offsets.py",
   "tests/naval_architecture/test_damage_stability.py",
   "tests/naval_architecture/test_damage_stability_screening.py",
+  "tests/naval_architecture/test_docking_critical_instant.py",
   "tests/naval_architecture/test_en400_worked_examples.py",
   "tests/naval_architecture/test_engineering_strain.py",
   "tests/naval_architecture/test_floating_platform_stability.py",
@@ -6990,6 +6997,7 @@ tests = [
 
 [sources."src/digitalmodel/naval_architecture/tank_gauging/"]
 tests = [
+  "tests/naval_architecture/test_docking_critical_instant.py",
   "tests/naval_architecture/test_tank_calibration.py",
   "tests/naval_architecture/test_tank_contents.py",
   "tests/naval_architecture/test_tank_corrections.py",
@@ -7241,6 +7249,12 @@ tests = [
   "tests/scripts/test_run_shard.py",
   "tests/workflows/test_durable_workflows.py",
   "tests/workflows/test_lifting_lug_design.py",
+]
+
+[sources."src/digitalmodel/pipelines/"]
+tests = [
+  "tests/docs/test_digitalmodel_routing_contract.py",
+  "tests/pipelines/",
 ]
 
 [sources."src/digitalmodel/power/"]
