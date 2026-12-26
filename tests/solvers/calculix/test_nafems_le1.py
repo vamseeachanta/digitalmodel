@@ -1,7 +1,6 @@
 """NAFEMS LE1 deck: offline generation checks and optional native ccx run (#6790)."""
 
 import math
-import os
 import shutil
 import subprocess
 from datetime import timedelta
@@ -71,6 +70,14 @@ def test_refuses_out_of_range_radial(tmp_path, bad):
         le1.write_deck(tmp_path / "le1.inp", bad)
 
 
+def test_docstring_licences_match_the_cited_sources():
+    """FEATool is under the Precise Simulation licence, not MIT (#6909 read)."""
+    doc = " ".join(le1.__doc__.split())
+    assert "both MIT" not in doc
+    assert "axia-fem gen_nafems.py, MIT;" in doc
+    assert "FEATool ex_planestress5.m, Precise Simulation licence;" in doc
+
+
 def test_reads_point_d_stress_and_error(tmp_path):
     def rec(node, values):
         return " -1" + f"{node:10d}" + "".join(f"{v:12.5E}" for v in values)
@@ -95,7 +102,7 @@ def test_native_fine_mesh_within_two_percent(tmp_path):
     deck = le1.write_deck(tmp_path / "le1.inp", le1.MESH_LADDER[-1])
     run = subprocess.run([shutil.which("ccx"), "-i", deck.stem], cwd=tmp_path,
                          capture_output=True, text=True, timeout=120,
-                         env={**os.environ, "OMP_NUM_THREADS": "1"})
+                         env={"OMP_NUM_THREADS": "1"})
     assert run.returncode == 0 and "*ERROR" not in run.stdout, run.stdout[-2000:]
     error = le1.relative_error(le1.read_point_d_stress(tmp_path, "le1"))
     assert math.isfinite(error) and abs(error) <= le1.PASS_BAND, error

@@ -1,4 +1,4 @@
-"""Strict ccx thread counts, checked before launch (issue 3040).
+"""Strict ccx thread counts and launch environment (issue 3040).
 
 subprocess.run is replaced, so no solver is started.
 """
@@ -20,9 +20,9 @@ def chain(tmp_path, monkeypatch):
     class Done:
         returncode, stdout, stderr = 0, "", ""
 
-    monkeypatch.setattr(module, "is_calculix_available", lambda: True)
+    monkeypatch.setattr(module.shutil, "which", lambda name: f"/opt/ccx/bin/{name}")
     monkeypatch.setattr(
-        module.subprocess, "run", lambda *a, **k: calls.append(k) or Done()
+        module.subprocess, "run", lambda *a, **k: calls.append((a, k)) or Done()
     )
     fem = FEMChain(work_dir=tmp_path)
     fem._inp_path = tmp_path / "fem_analysis.inp"
@@ -33,7 +33,7 @@ def chain(tmp_path, monkeypatch):
 @pytest.mark.parametrize("value", [1, 4, np.int32(2), np.int64(3), np.uint8(1)])
 def test_integer_thread_counts_reach_the_solver(chain, value):
     assert chain.solve(n_threads=value)["success"] is True
-    assert chain.calls[0]["env"]["OMP_NUM_THREADS"] == str(int(value))
+    assert chain.calls[0][1]["env"]["OMP_NUM_THREADS"] == str(int(value))
 
 
 @pytest.mark.parametrize(
@@ -52,4 +52,21 @@ def test_non_integer_thread_counts_are_refused_before_launch(chain, value):
 def test_non_positive_thread_counts_are_refused_before_launch(chain, value):
     with pytest.raises(ValueError):
         chain.solve(n_threads=value)
+    assert chain.calls == []
+
+
+def test_child_gets_only_the_thread_count_and_resolved_executable(chain, monkeypatch):
+    monkeypatch.setenv("LD_PRELOAD", "/hostile/libhook.so")
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/hostile")
+    monkeypatch.setenv("PATH", "/hostile/bin")
+    chain.solve(n_threads=np.int32(2))
+    (args,), kwargs = chain.calls[0]
+    assert kwargs["env"] == {"OMP_NUM_THREADS": "2"}
+    assert args == ["/opt/ccx/bin/ccx", "-i", "fem_analysis"]
+
+
+def test_missing_ccx_is_refused_before_launch(chain, monkeypatch):
+    monkeypatch.setattr(module.shutil, "which", lambda name: None)
+    with pytest.raises(RuntimeError, match="ccx"):
+        chain.solve()
     assert chain.calls == []

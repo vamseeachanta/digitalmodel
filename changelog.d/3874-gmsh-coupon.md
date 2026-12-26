@@ -1,0 +1,1 @@
+- Gmsh tensile coupon (#3874): `gmsh_meshing.tensile_coupon` gives the quarter outline of a flat gauge-section coupon (gauge, circular fillet, grip) with a closed-form area and meshes it as plane quadrilaterals.

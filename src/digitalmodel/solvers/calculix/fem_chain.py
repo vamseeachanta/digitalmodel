@@ -22,6 +22,21 @@ from .inp_writer import ELEMENT_TYPE_MAP, INPWriter
 from .result_parser import CalculiXResultParser
 
 
+# Gmsh puts the last two mid-edge nodes of a 10-node tetrahedron on corner
+# pairs (2, 3) and (1, 3), zero-based (Gmsh reference manual, "Node ordering",
+# Tetrahedron10). CalculiX C3D10 wants (1, 3) then (2, 3) (CalculiX 2.24
+# manual, section 6.2.7 and Fig. 63). INPWriter copies connectivity unchanged,
+# so the swap is made at extraction, as in ``digitalmodel.cad.bracket_sweep``.
+GMSH_TET10_TO_C3D10 = [0, 1, 2, 3, 4, 5, 6, 7, 9, 8]
+
+
+def _element_order(order) -> int:
+    """Accept the integer 1 (linear) or 2 (quadratic) tetrahedron order."""
+    if isinstance(order, bool) or not isinstance(order, numbers.Integral) or order not in (1, 2):
+        raise ValueError(f"Expected element order 1 or 2, got {order!r}")
+    return int(order)
+
+
 def is_calculix_available() -> bool:
     """Check whether the CalculiX solver (ccx) is on PATH."""
     return shutil.which("ccx") is not None
@@ -96,6 +111,9 @@ class FEMChain:
         hole_r: float,
         thickness: float,
         element_size: float,
+        *,
+        rim_size_mm: float | None = None,
+        element_order: int = 1,
     ) -> dict:
         """
         Create a 3D plate-with-hole geometry via gmsh and mesh it.
@@ -103,8 +121,15 @@ class FEMChain:
         Uses quarter-symmetry: only the first quadrant is modelled, with
         symmetry boundary conditions on x=0 and y=0 faces.
 
+        ``rim_size_mm`` is the mesh size next to the hole (the Threshold
+        field's SizeMin). None keeps the original r/8.
+
+        ``element_order`` 1 gives C3D4 tetrahedra; 2 gives C3D10, with the
+        mid-edge nodes placed on the geometry (Gmsh ``setOrder(2)``).
+
         Returns dict with mesh statistics.
         """
+        element_order = _element_order(element_order)
         try:
             import gmsh
         except (ImportError, OSError) as exc:
@@ -137,7 +162,9 @@ class FEMChain:
             )
             gmsh.model.mesh.field.add("Threshold", 2)
             gmsh.model.mesh.field.setNumber(2, "InField", 1)
-            gmsh.model.mesh.field.setNumber(2, "SizeMin", hole_r / 8)
+            gmsh.model.mesh.field.setNumber(
+                2, "SizeMin", hole_r / 8 if rim_size_mm is None else rim_size_mm,
+            )
             gmsh.model.mesh.field.setNumber(2, "SizeMax", element_size)
             gmsh.model.mesh.field.setNumber(2, "DistMin", hole_r * 0.2)
             gmsh.model.mesh.field.setNumber(2, "DistMax", hole_r * 5)
@@ -145,6 +172,8 @@ class FEMChain:
 
             gmsh.option.setNumber("Mesh.Algorithm3D", 1)
             gmsh.model.mesh.generate(3)
+            if element_order == 2:
+                gmsh.model.mesh.setOrder(2)
 
             self._extract_gmsh_data(gmsh)
             self._identify_plate_sets(gmsh, hw, hh, thickness, hole_r)
@@ -225,26 +254,30 @@ class FEMChain:
         Domain (issue 3040): ``n_threads`` is a Python or NumPy integer >= 1,
         checked before launch. Booleans, floats (even 2.0), text, NaN, masked,
         complex, Decimal and time values are refused, not passed to ccx.
+
+        ``ccx`` is resolved on the parent's ``PATH`` to an absolute path before
+        launch. The child gets only ``OMP_NUM_THREADS``; no inherited variable
+        (``PATH``, ``LD_PRELOAD``, ``LD_LIBRARY_PATH``) reaches it.
         """
         positive("FEMChain.solve n_threads", n_threads)  # bool, text, NaN, complex
         if not isinstance(n_threads, numbers.Integral):
             raise TypeError(f"n_threads must be an integer count, got {n_threads!r}")
         n_threads = int(n_threads)
-        if not is_calculix_available():
+        ccx = shutil.which("ccx")
+        if ccx is None:
             raise RuntimeError("CalculiX (ccx) not found in PATH")
         if self._inp_path is None:
             raise RuntimeError("No INP file — call setup_analysis first")
 
         job = self._inp_path.stem
-        env = {"OMP_NUM_THREADS": str(n_threads)}
 
         result = subprocess.run(
-            ["ccx", "-i", job],
+            [str(Path(ccx).absolute()), "-i", job],
             cwd=str(self.work_dir),
             capture_output=True,
             text=True,
             timeout=300,
-            env={**__import__("os").environ, **env},
+            env={"OMP_NUM_THREADS": str(n_threads)},
         )
 
         return {
@@ -316,6 +349,8 @@ class FEMChain:
 
     def run_plate_validation(
         self, sigma_applied: float = 100.0, *, side_mm: float = 200.0,
+        rim_size_mm: float | None = None,
+        element_order: int = 1,
     ) -> dict:
         """
         Full chain: plate with hole -> mesh -> solve -> Kt.
@@ -327,7 +362,14 @@ class FEMChain:
         Net-section Kt = gross-section Kt * (W - d)/W, where d = 2 * hole_r.
         At W/d = 10 the finite-width strip correction is small but nonzero;
         the existing 5% test criterion is retained, without applying a correction.
+        ``rim_size_mm`` sets the mesh size at the hole (default r/8 = 1.25 mm);
+        it must be positive and no larger than the 8 mm global size.
+        ``element_order`` is 1 (C3D4, the default) or 2 (C3D10). The far-edge
+        load stays as equal nodal forces for both orders; on C3D10 this is not
+        the consistent nodal load of a uniform traction, an assumption confined
+        to the x = W/2 edge, 9 hole radii from the rim (Saint-Venant).
         """
+        element_order = _element_order(element_order)
         hole_r = 10.0
         if not np.isfinite(side_mm) or side_mm <= 2 * hole_r:
             raise ValueError("Square side must exceed the hole diameter")
@@ -336,9 +378,14 @@ class FEMChain:
         plate_w = plate_h = side_mm
         thickness = 1.0
         element_size = 8.0
+        if rim_size_mm is not None and not (
+            np.isfinite(rim_size_mm) and 0 < rim_size_mm <= element_size
+        ):
+            raise ValueError("Expected a rim mesh size in (0, 8] mm")
 
         stats = self.create_plate_with_hole(
             plate_w, plate_h, hole_r, thickness, element_size,
+            rim_size_mm=rim_size_mm, element_order=element_order,
         )
 
         # Equal nodal forces on the x = W/2 face of the quarter model
@@ -398,6 +445,8 @@ class FEMChain:
             if not np.isin(enodes, node_tags).all():
                 raise ValueError("Element connectivity references an absent node")
             conn = enodes.reshape(-1, npn)
+            if name == "Tetrahedron 10":
+                conn = conn[:, GMSH_TET10_TO_C3D10]
             elements[name] = {
                 "connectivity": conn - 1,  # 0-based
                 "dimension": dim,
