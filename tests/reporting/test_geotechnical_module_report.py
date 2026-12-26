@@ -403,10 +403,14 @@ def test_section_8_lists_drainage_screen_as_worked():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert ("(the drainage screen and <code>to_database_rows</code> are inventoried, "
             "not worked)") not in text
-    assert ("<code>sand_state</code>, <code>assess_drainage</code>, "
+    section = text.partition('<h2 id="s8">')[2].partition('<h2 id="s9">')[0]
+    limits = section.partition("<li>NOT_EVALUATED:")[2].partition("</li>")[0]
+    assert ("CPT-based methods are not covered), CPT interpretation beyond "
+            "<code>correct_cpt</code>, <code>normalise_cpt</code>, <code>undrained_strength</code>, "
+            "<code>sand_state</code>, <code>assess_drainage</code>, "
             "<code>correct_partial_drainage</code> and <code>to_database_rows</code>, "
             "the quantitative partial-drainage correction (no published backbone fit "
-            "is held), published drainage bands") in text
+            "is held), published drainage bands") in limits
 
 
 def assert_drivability_oracle(data):
