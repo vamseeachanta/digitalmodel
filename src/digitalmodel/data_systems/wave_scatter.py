@@ -133,6 +133,7 @@ import csv
 import gzip
 import json
 import math
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -190,6 +191,10 @@ NDBC_42001_2019_2023_MWD = (
 NDBC_42040_2019_2023 = _ROOT / "data" / DATABASE / "series" / "ndbc_42040_2019_2023_hourly.csv"
 NDBC_42040_2019_2023_MWD = (
     _ROOT / "data" / DATABASE / "series" / "ndbc_42040_2019_2023_hourly_mwd.csv"
+)
+NDBC_44017_2015_2022 = _ROOT / "data" / DATABASE / "series" / "ndbc_44017_2015_2022_hourly.csv"
+NDBC_44017_2015_2022_MWD = (
+    _ROOT / "data" / DATABASE / "series" / "ndbc_44017_2015_2022_hourly_mwd.csv"
 )
 
 # Bin widths of the catalogue rows. They are a counting choice of this
@@ -847,12 +852,72 @@ def build_ndbc_42040_multiyear_record(
     }
 
 
+def build_ndbc_44017_2015_2022_record(
+    path: str | Path = NDBC_44017_2015_2022,
+    direction_path: str | Path = NDBC_44017_2015_2022_MWD,
+) -> dict[str, Any]:
+    """Catalogue row of NDBC station 44017 (Montauk Point), 2015-2022, from the held extract.
+
+    The extract was built by ``scripts/data/ndbc_stdmet_wave_hourly.py`` from
+    the yearly historical stdmet files 44017h2015 to 44017h2022 (the used
+    record nearest each top of hour within 30 minutes). 2023 is left out: the
+    station was recovered on 10 Feb 2023 and 44017h2023 gives 495 hours. Hs
+    reaches 6.95 m and DPD 21.05 s, so the Tp edges run to 23 s. Position and
+    water depth are those of the NDBC station page as read on 26 Dec 2026. The
+    direction table counts the MWD of the same chosen records (``--mwd``
+    extract of the same script).
+    """
+    for name, value in (("path", path), ("direction_path", direction_path)):
+        if not isinstance(value, (str, Path)) or not value:
+            raise ValueError(f"{name} must be a non-empty file path")
+    rows = read_hourly(path)
+    if any((r["hs_m"] is None) != (r["tp_s"] is None) for r in rows):
+        raise ValueError("Hs and Tp must both be present or both be missing")
+    valid = [r for r in rows if r["hs_m"] is not None]
+    if not valid:
+        raise ValueError("no valid Hs and Tp pairs")
+    if (rows[0]["time_utc"] != datetime(2015, 1, 1, tzinfo=timezone.utc)
+            or rows[-1]["time_utc"] != datetime(2022, 12, 31, 23, tzinfo=timezone.utc)):
+        raise ValueError("expected the 2015-2022 UTC record for station 44017")
+    direction = direction_distribution(rows, read_hourly_direction(direction_path))
+    hours = Counter(r["time_utc"].year for r in valid)
+    peak = max(valid, key=lambda r: r["hs_m"])
+    return {
+        "id": "ndbc-44017-2015-2022",
+        "status": "cited",
+        "citation_id": "ndbc-44017-stdmet-2015-2022",
+        "station": {"publisher_id": "44017", "latitude_deg": 40.693, "longitude_deg": -72.049,
+                    "water_depth_m": 48.0},
+        "period_basis": "dominant_wave_period_dpd",
+        "record": record_summary(rows),
+        "hs_edges_m": list(HS_EDGES_M),
+        "tp_edges_s": list(TP_EDGES_SWELL_S),
+        "counts": count_scatter([r["hs_m"] for r in valid], [r["tp_s"] for r in valid],
+                                tp_edges_s=TP_EDGES_SWELL_S),
+        "wave_direction": direction,
+        "not_established": [
+            "long-term statistics outside 2015-2022: other years of the buoy are not"
+            " counted",
+            f"partial years: 2017, 2018, 2019 and 2020 hold {hours[2017]:,}, {hours[2018]:,},"
+            f" {hours[2019]:,} and {hours[2020]:,} of 8,760, 8,760, 8,760 and 8,784 hours with"
+            f" both Hs and Tp; 2015, 2016, 2021 and 2022 hold {hours[2015]:,}, {hours[2016]:,},"
+            f" {hours[2021]:,} and {hours[2022]:,}",
+            "deployment positions during 2015-2022: the stdmet files hold no position;"
+            " the station-page position of 26 Dec 2026 is used",
+            f"storm extremes and return-period values: the largest hourly Hs, {peak['hs_m']:g} m on"
+            f" {peak['time_utc']:%Y-%m-%d}, is a measured value, not a design extreme",
+            "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
+            " only; no spectral directional data are counted",
+        ],
+    }
+
+
 RECORD_BUILDERS = (build_record, build_dotwa_rottnest_record, build_dotwa_exmouth_record,
                    build_dotwa_cape_naturaliste_record, build_ndbc_44008_multiyear_record,
                    build_ndbc_42002_multiyear_record, build_ndbc_44008_2015_2018_record,
                    build_ndbc_44008_2008_2013_record, build_ndbc_44008_1999_2007_record,
                    build_ndbc_42001_multiyear_record, build_ndbc_42040_multiyear_record,
-                   build_ndbc_44008_1982_1995_record)
+                   build_ndbc_44008_1982_1995_record, build_ndbc_44017_2015_2022_record)
 
 
 def load_wave_scatter(directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:

@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import sys
 
+from jsonschema import Draft202012Validator, ValidationError
 import pyarrow.parquet as parquet
 import yaml
 
@@ -294,24 +295,43 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
                 raise ValueError(f"{relative}: {row['id']} citation_id {row['citation_id']!r} is not in sources.yml")
         provenance = "citation_id per row resolved in sources.yml"
     elif selector == "methods":
-        records = array(read_json(root, relative)[selector], selector)
+        data = read_json(root, relative)
+        schema = read_json(root, str(Path(relative).with_name("schema.json")))
+        try:
+            Draft202012Validator(schema).validate(data)
+        except ValidationError as error:
+            raise ValueError(f"{relative}: {error.json_path} failed {error.validator} validation") from error
+        records = data["methods"]
         count = len(records)
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        if not isinstance(sources, dict) or not isinstance(sources.get("sources"), dict):
+            raise ValueError(f"{relative}: sources.yml sources must be a mapping")
+        known = sources["sources"]
         provenance = "source_ids per row resolved in sources.yml"
+        seen = set()
         for row in records:
+            mid = row["id"]
+            if mid in seen:
+                raise ValueError(f"{relative}: duplicate method id {mid}")
+            seen.add(mid)
             if "source_ids" in row:
-                ids = set(row["source_ids"])
-            else:
-                # data/anchors (#7320): one source_id per row; null only on a not-established method.
-                provenance = "source_id per established row resolved in sources.yml"
-                if row.get("source_id") is None:
-                    if row.get("status") != "not established":
-                        raise ValueError(f"{relative}: {row['id']} has no source but is {row.get('status')!r}")
-                    continue
-                ids = {row["source_id"]}
-            unresolved = sorted(ids - set(sources["sources"]))
-            if unresolved:
-                raise ValueError(f"{relative}: {row['id']} source ids {unresolved} are not in sources.yml")
+                unresolved = sorted(set(row["source_ids"]) - known.keys())
+                if unresolved:
+                    raise ValueError(f"{relative}: {mid} source ids {unresolved} are not in sources.yml")
+                continue
+            # Anchors (#7320) have a single source and a locator keyed by method id.
+            provenance = "source_id and locator per cited row resolved in sources.yml"
+            sid = row["source_id"]
+            if sid is None and row["status"] == "not established":
+                continue
+            if not sid or not sid.strip():
+                raise ValueError(f"{relative}: {mid} has no source but is {row['status']!r}")
+            source = known.get(sid)
+            if not isinstance(source, dict):
+                raise ValueError(f"{relative}: {mid} source_id {sid!r} is missing or invalid in sources.yml")
+            locators = source.get("locators")
+            if not isinstance(locators, dict) or not row["locator"].strip() or locators.get(mid) != row["locator"]:
+                raise ValueError(f"{relative}: sources.yml {sid} has no matching locator for {mid}")
     elif selector == "examples":
         records = array(read_json(root, relative)[selector], selector)
         count = len(records)
@@ -635,7 +655,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 40 | 2026-12-26 | Count the marine riser and tensioner rows of the nine cited drillships (#7293); resolve each source_key in the file's sources list. |",
              "| 41 | 2026-12-26 | Count the Hobbs (1984) Table 1 lateral buckling mode constants (#7299); resolve each citation_id in sources.yml. |",
              "| 42 | 2026-12-26 | Count the published top-tensioned riser design bases (#7292); resolve each record citation_id in sources.yml. |",
-             "| 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |", "",
+             "| 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |",
+             "| 44 | 2026-12-26 | Check each cited anchor method locator against sources.yml (#7320). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
