@@ -34,6 +34,11 @@ viscosity applicability, flashing behaviour or cavitation damage.
 (FLP/Fp)**2 * (P1 - FF*Pv), same page, with FLP and Fp supplied by the caller.
 ``liquid_critical_pressure_ratio`` evaluates FF = 0.96 - 0.28*sqrt(Pv/Pc),
 ch. 3 p. 3-4; the source's figures 3-1 and 3-2 give the same factor graphically.
+``reducer_resistance_coefficient``, ``bernoulli_coefficient``,
+``piping_geometry_factor`` and ``combined_recovery_factor`` evaluate K1, K2,
+KB, Fp and FLP from fitting coefficients, pp. 3-4–3-5, with N2 = 890 for
+inches (Table 3-2, p. 3-2). Fittings other than short concentric reducers
+need caller-supplied K values.
 """
 
 from __future__ import annotations
@@ -139,6 +144,85 @@ def liquid_critical_pressure_ratio(vapor_pressure_psi: float,
             raise ValueError("vapor pressure must not exceed critical pressure")
         ratio = 1.0
     return 0.96 - 0.28 * math.sqrt(ratio)
+
+
+N2_INCH = 890.0  # Fisher (2013), Table 3-2, p. 3-2: N2 with d in inches.
+
+
+def _pipe_ratio(valve_size: float, pipe_id: float) -> float:
+    """Return d/D for a pipe no smaller than the valve; d/D within 1e-9 of 1 is 1."""
+    valve_size = positive("valve_size", valve_size)
+    pipe_id = positive("pipe_id", pipe_id)
+    if math.isclose(valve_size, pipe_id, rel_tol=1e-9):
+        return 1.0
+    if pipe_id < valve_size:
+        raise ValueError("pipe diameter must not be below the valve size")
+    return valve_size / pipe_id
+
+
+def reducer_resistance_coefficient(valve_size: float, pipe_id: float,
+                                   position: str) -> float:
+    """Return K of a short concentric reducer (Fisher 2013, ch. 3 p. 3-4).
+
+    Inlet reducer K1 = 0.5*(1 - (d/D)**2)**2; outlet K2 = 1.0*(1 - (d/D)**2)**2.
+    Domain: d > 0 and D >= d in the same length unit (D within rel_tol=1e-9
+    below d counts as D = d, giving 0); position is "inlet" or "outlet".
+    """
+    ratio = _pipe_ratio(valve_size, pipe_id)
+    if not isinstance(position, str):
+        raise TypeError("position must be text")
+    weights = {"inlet": 0.5, "outlet": 1.0}
+    if position not in weights:
+        raise ValueError('position must be "inlet" or "outlet"')
+    return weights[position] * (1 - ratio**2) ** 2
+
+
+def bernoulli_coefficient(valve_size: float, pipe_id: float) -> float:
+    """Return KB = 1 - (d/D)**4 (Fisher 2013, ch. 3 p. 3-4).
+
+    Domain as ``reducer_resistance_coefficient``. KB1 and KB2 cancel when the
+    inlet and outlet pipes are the same size.
+    """
+    return 1 - _pipe_ratio(valve_size, pipe_id) ** 4
+
+
+def piping_geometry_factor(sum_k: float, cv: float, valve_size_in: float) -> float:
+    """Return Fp = [1 + (SK/N2)*(Cv/d**2)**2]**-0.5 (Fisher 2013, ch. 3 p. 3-4).
+
+    SK = K1 + K2 + KB1 - KB2; Cv at full travel; d in inches, N2 = 890.
+    Domain: SK >= 0, Cv > 0, d > 0, so 0 < Fp <= 1; SK = 0 gives Fp = 1. A net
+    negative SK (Fp above unity) is outside ``liquid_critical_drop_with_fittings``.
+    A result that underflows to zero raises ValueError.
+    """
+    sum_k = non_negative("sum_k", sum_k)
+    cv = positive("cv", cv)
+    valve_size_in = positive("valve_size_in", valve_size_in)
+    # hypot(1, a) = sqrt(1 + a**2), a = sqrt(SK/N2)*Cv/d**2; avoids overflow.
+    term = math.sqrt(sum_k / N2_INCH) * cv / valve_size_in / valve_size_in
+    return positive("piping_geometry_factor", 1 / math.hypot(1, term))
+
+
+def combined_recovery_factor(recovery_factor: float, inlet_k: float, cv: float,
+                             valve_size_in: float) -> float:
+    """Return FLP = [(KI/N2)*(Cv/d**2)**2 + 1/FL**2]**-0.5 (Fisher 2013, p. 3-5).
+
+    KI = K1 + KB1 of the inlet fittings; FL is the valve's no-fittings
+    recovery factor; Cv at full travel; d in inches, N2 = 890. Evaluated as
+    FL/sqrt(1 + FL**2*(KI/N2)*(Cv/d**2)**2), algebraically identical, so KI = 0
+    returns FL. Domain: FL in (0, 1] (within rel_tol=1e-9 above 1 counts as 1),
+    KI >= 0, Cv > 0, d > 0. A result that underflows to zero raises ValueError.
+    """
+    recovery_factor = finite("recovery_factor", recovery_factor)
+    if recovery_factor > 1 and math.isclose(recovery_factor, 1, rel_tol=1e-9):
+        recovery_factor = 1.0
+    recovery_factor = in_range("recovery_factor", recovery_factor, 0, 1,
+                               low_inclusive=False)
+    inlet_k = non_negative("inlet_k", inlet_k)
+    cv = positive("cv", cv)
+    valve_size_in = positive("valve_size_in", valve_size_in)
+    term = math.sqrt(inlet_k / N2_INCH) * cv / valve_size_in / valve_size_in
+    return positive("combined_recovery_factor",
+                    recovery_factor / math.hypot(1, recovery_factor * term))
 
 
 def trim_cv(full_open_cv: float, opening: float, characteristic: str,

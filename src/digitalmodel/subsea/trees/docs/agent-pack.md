@@ -19,14 +19,18 @@ the well temperature range and a sourced catalogue entry.
 | `bore_capacity` | Diameter (m), density (kg/m³) and SI coefficient to port limits | [src/digitalmodel/subsea/trees/flow_capacity.py:L42-L54] |
 | `FlowHandoff` | Two rates (m³/s), outlet pressure (Pa) and joint capacity flag | [src/digitalmodel/subsea/trees/flow_capacity.py:L58-L64] |
 | `flow_handoff` | Rates, capacities and pressure budget (Pa) to unchanged rates and remaining pressure | [src/digitalmodel/subsea/trees/flow_capacity.py:L67-L92] |
-| `liquid_critical_drop` | Absolute inlet and vapour psi, recovery and critical factors to limiting psi | [src/digitalmodel/subsea/trees/pressure_control.py:L53-L86] |
-| `liquid_critical_drop_with_fittings` | Absolute inlet and vapour psi, FLP, Fp and critical factor to limiting psi | [src/digitalmodel/subsea/trees/pressure_control.py:L89-L123] |
-| `liquid_critical_pressure_ratio` | Absolute vapour and critical pressure to FF | [src/digitalmodel/subsea/trees/pressure_control.py:L126-L141] |
-| `trim_cv` | Full Cv, travel fraction and characteristic to effective Cv | [src/digitalmodel/subsea/trees/pressure_control.py:L144-L165] |
-| `valve_pressure_drop` | U.S. gal/min, Cv and specific gravity to loss in psi | [src/digitalmodel/subsea/trees/pressure_control.py:L168-L180] |
-| `series_pressure_drop` | Common U.S. gal/min, valve coefficients and specific gravity to total loss in psi | [src/digitalmodel/subsea/trees/pressure_control.py:L183-L193] |
-| `ChokeFlow` | U.S. gal/min, effective differential (psi) and regime | [src/digitalmodel/subsea/trees/pressure_control.py:L197-L202] |
-| `liquid_choke_flow` | Absolute pressures, Cv, specific gravity and limiting psi to capped flow | [src/digitalmodel/subsea/trees/pressure_control.py:L205-L222] |
+| `liquid_critical_drop` | Absolute inlet and vapour psi, recovery and critical factors to limiting psi | [src/digitalmodel/subsea/trees/pressure_control.py:L58-L91] |
+| `liquid_critical_drop_with_fittings` | Absolute inlet and vapour psi, FLP, Fp and critical factor to limiting psi | [src/digitalmodel/subsea/trees/pressure_control.py:L94-L128] |
+| `liquid_critical_pressure_ratio` | Absolute vapour and critical pressure to FF | [src/digitalmodel/subsea/trees/pressure_control.py:L131-L146] |
+| `reducer_resistance_coefficient` | Valve size and pipe bore (same unit) and position to concentric reducer K | [src/digitalmodel/subsea/trees/pressure_control.py:L163-L177] |
+| `bernoulli_coefficient` | Valve size and pipe bore (same unit) to KB | [src/digitalmodel/subsea/trees/pressure_control.py:L180-L186] |
+| `piping_geometry_factor` | Fitting K sum, full-travel Cv and valve size (in) to Fp | [src/digitalmodel/subsea/trees/pressure_control.py:L189-L202] |
+| `combined_recovery_factor` | FL, inlet K plus KB1, full-travel Cv and valve size (in) to FLP | [src/digitalmodel/subsea/trees/pressure_control.py:L205-L225] |
+| `trim_cv` | Full Cv, travel fraction and characteristic to effective Cv | [src/digitalmodel/subsea/trees/pressure_control.py:L228-L249] |
+| `valve_pressure_drop` | U.S. gal/min, Cv and specific gravity to loss in psi | [src/digitalmodel/subsea/trees/pressure_control.py:L252-L264] |
+| `series_pressure_drop` | Common U.S. gal/min, valve coefficients and specific gravity to total loss in psi | [src/digitalmodel/subsea/trees/pressure_control.py:L267-L277] |
+| `ChokeFlow` | U.S. gal/min, effective differential (psi) and regime | [src/digitalmodel/subsea/trees/pressure_control.py:L281-L286] |
+| `liquid_choke_flow` | Absolute pressures, Cv, specific gravity and limiting psi to capped flow | [src/digitalmodel/subsea/trees/pressure_control.py:L289-L306] |
 | `TreeEntry` | Equipment geometry (m), mass (kg), rating (Pa), range (°C) and source | [src/digitalmodel/subsea/trees/tree_catalog.py:L40-L102] |
 | `TreeCatalog` | Immutable collection with unique keys | [src/digitalmodel/subsea/trees/tree_catalog.py:L105-L139] |
 | `TreeCatalog.get` | Stable key to one entry or KeyError | [src/digitalmodel/subsea/trees/tree_catalog.py:L119-L124] |
@@ -43,8 +47,9 @@ and report rated minus design pressure. Convert catalogue Pa and °C to psi and 
 For turbulent liquid, `pressure_control.py` cites Emerson, *Control Valve Handbook*,
 sixth edition §5.8.3 for Cv and Fisher, *Control Valve Sourcebook — Oil & Gas*
 (2013), p. 3-5 for the no-fittings differential FL²(P₁ − FF Pv).
-With attached fittings the same page gives (FLP/Fp)²(P₁ − FF Pv); FLP and Fp are
-caller inputs. FF = 0.96 − 0.28√(Pv/Pc) is from p. 3-4.
+With attached fittings the same page gives (FLP/Fp)²(P₁ − FF Pv). FLP and Fp come
+from fitting K values (pp. 3-4–3-5, N2 = 890 for inches), or the caller supplies
+them. FF = 0.96 − 0.28√(Pv/Pc) is from p. 3-4.
 
 ## 4. Worked examples and regression examples
 
@@ -82,7 +87,7 @@ the source, pressure margin, trim factors and velocity basis. Independent review
 
 `digitalmodel.common.limits.within_limit` compares the port rates. The field
 workflow consumes the handoff and applies jumper losses separately
-[src/digitalmodel/subsea/trees/__init__.py:L18-L24].
+[src/digitalmodel/subsea/trees/__init__.py:L19-L25].
 
 ## 10. Coverage and open items
 
