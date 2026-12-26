@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "3fbe3521ef17d1f512058385741148a58c2ababc8856573b54f42d571e9244f5",
     "changes.json": "86417442ce9dd84a4f24378a8006f18c19daf64297bd0f34b660d4f9822ea0f1",
-    "index.html": "fdc4e8dc35364ba685dbc9152f49c9c2fdaaa5cbdd515e8740ee73a86302cebc",
+    "index.html": "c7c9df49cc6d8530ce4ee9d248a9ec22f6265e83b376a641a2dbed184c7dd82e",
     "results.json": "af600f76ccc22f7d91a2a33f53053d5c1cf3d06cb08e83f09ff306e0cc57851f"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -14,7 +14,7 @@
     "src/digitalmodel/thermal/__init__.py": "9922abc2be9f132b559a14a0d3d5396d40758cbc41b30fe2e48c80703d088d44",
     "src/digitalmodel/thermal/cold_plate.py": "d233e4fbea8db6c57953e47af898e0fc60d2c26ef966fd64ba69e58e9d062a7e",
     "src/digitalmodel/thermal/datacenter.py": "d314d0cd3212b145b0f7f51311d828d7915f9172c137e49b4a3ce658cdba9dd8",
-    "src/digitalmodel/thermal/iso8861.py": "3ac8ec3c6c2dc847054c0fdd80fdce99fe5ec5caf7a58d07a662a82e8f3f0f85",
+    "src/digitalmodel/thermal/iso8861.py": "71fda29bfd7da16105ec9c54d40b91ea1e781c647dcf39043738ef6dfd24e611",
     "src/digitalmodel/thermal/liquid_cooling.py": "f976e655a7d5ec0a447a35aab1edd3149d70cb401ff48e21eb47a05e7118ebf1",
     "src/digitalmodel/thermal/lumped_network.py": "252a99ebe3154a342b4af1abe15c415e1205a23accec8fe5240d76c3be60f5bf",
     "src/digitalmodel/thermal/natick.py": "ac691d730d25405fd94522e7f7585092c5a3bc8fe6e4c920f4fcf765e55a9aef",
