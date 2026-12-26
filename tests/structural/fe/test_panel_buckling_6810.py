@@ -28,7 +28,11 @@ from digitalmodel.structural.structural_analysis.panel_buckling import (
 
 TEE = StiffenerGeometry(180, 9, 80, 12, 720)
 GEOMETRY = StiffenedPanelGeometry(3000, 10, TEE)
-PANELS = {"P1": PanelDefinition(GEOMETRY, STEEL_GRADE_A, stress_ratio=0.5)}
+# Q = 1.0 for ordinary strength steel (Grade A), ABS 3-2-A4/7.1 and 3-2-1/5.3.
+PANELS = {
+    "P1": PanelDefinition(GEOMETRY, STEEL_GRADE_A, stress_ratio=0.5, q_factor=1.0,
+                          as_built_flange_thickness=12)
+}
 CRITERIA = [
     PanelBucklingCriterion(
         panel="P1",
@@ -50,7 +54,7 @@ def test_mapped_utilisation_equals_direct_abs_call():
     direct = abs_panel_check(
         GEOMETRY, STEEL_GRADE_A, compression_mpa=100.0, shear_mpa=50.0, stress_ratio=0.5
     )
-    rows = {r["mode"]: r for r in out["rows"] if r["status"] != "NOT_EVALUATED"}
+    rows = {r["mode"]: r for r in out["rows"] if r["mode"] in ABS_MODES}
     assert tuple(rows) == ABS_MODES == tuple(m.mode for m in direct.modes)
     for m in direct.modes:
         assert rows[m.mode]["utilisation"] == pytest.approx(m.utilisation, rel=1e-12)
@@ -65,10 +69,12 @@ def test_mapped_utilisation_equals_direct_abs_call():
     assert out["status"] == "PASS"
 
 
-def test_negative_shear_uses_magnitude_and_tension_is_zero_compression():
+def test_negative_shear_uses_magnitude_and_tension_takes_the_7_1_minimum():
+    # Tension is no compression, raised to the 3-2-A4/7.1 minimum 30/Q = 30 MPa.
     out = assess_panel_buckling([_stress(sigma_x=40.0, tau=-50.0)], PANELS, CRITERIA)
     rows = {r["mode"]: r for r in out["rows"]}
-    assert rows["plate compression"]["working_mpa"] == 0.0
+    assert rows["plate compression"]["working_mpa"] == 30.0
+    assert rows["plate compression"]["minimum_working_mpa"] == 30.0
     assert rows["plate shear"]["working_mpa"] == 50.0
 
 

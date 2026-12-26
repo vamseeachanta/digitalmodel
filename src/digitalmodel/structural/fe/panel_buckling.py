@@ -7,9 +7,20 @@ ABS (2024) 3-2-A4 check,
 :func:`digitalmodel.structural.structural_analysis.abs_buckling_workflow.abs_panel_check`,
 for a longitudinally framed bay:
 
-- compression along the stiffeners = max(0, -sigma_x);
+- compression along the stiffeners = max(0, -sigma_x), raised to the
+  3-2-A4/7.1 minimum working compression of 30/Q MPa, where Q is the
+  material factor of 3-2-1/5.3 (1.0 for ordinary strength steel) given on
+  the panel definition; without Q the compression modes are NOT_EVALUATED,
+  never a pass (after-merge read of #6941, point 1);
 - shear = |tau|;
 - the stress ratio is a property of the panel definition, not of the FE row.
+
+The 3-2-A4/3.3.3 flange rule (b_f/t_f <= 15, b_f half the flange width of a
+tee, all of it for an angle, t_f as built) gives a ``stiffener flange`` row
+for a tee or angle: PASS or FAIL when the panel definition gives the as-built
+flange thickness, NOT_EVALUATED when it does not. A flat bar has no row
+(after-merge read of #6941, point 2). Both clauses were checked against the
+ABS 2023 text (Part 3, pp. 61, 409 and 411).
 
 That check has no mode for compression across the stiffeners, so a panel
 with sigma_y < 0 gets a ``plate transverse compression`` row that is
@@ -23,9 +34,10 @@ No rule text is held here; the mode clauses are those of the ABS module.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 
-from digitalmodel.common.validate import finite, in_range
+from digitalmodel.common.validate import finite, in_range, positive
 from digitalmodel.structural.structural_analysis.abs_buckling_workflow import (
     abs_panel_check,
 )
@@ -38,6 +50,10 @@ __all__ = ["PanelBucklingCriterion", "PanelDefinition", "assess_panel_buckling"]
 
 UNIT = "MPa"
 TRANSVERSE_MODE = "plate transverse compression"
+FLANGE_MODE = "stiffener flange"
+FLANGE_CLAUSE = "3-2-A4/3.3.3"
+FLANGE_LIMIT = 15.0  # 3-2-A4/3.3.3: b_f/t_f <= 15
+MINIMUM_WORKING_MPA = 30.0  # 3-2-A4/7.1: sigma_a = minimum 30/Q N/mm2
 _STRESS_KEYS = ("sigma_x", "sigma_y", "tau")
 # Mode names of abs_panel_check, in its output order (a test pins the match).
 ABS_MODES = (
@@ -57,11 +73,21 @@ def _text(where: str, value: object) -> str:
 
 @dataclass(frozen=True)
 class PanelDefinition:
-    """Net scantlings and material of one panel (mm, MPa), as the ABS module takes them."""
+    """Net scantlings and material of one panel (mm, MPa), as the ABS module takes them.
+
+    Domain: ``stress_ratio`` a finite real in [0, 1]; ``q_factor`` None or a
+    finite real in (0, 1], the 3-2-1/5.3 material factor (1.0 ordinary
+    strength steel, 0.78 H32, 0.72 H36, 0.68 or 0.66 H40);
+    ``as_built_flange_thickness`` None or a finite real > 0 mm, for a tee or
+    angle only. Booleans, NumPy booleans, masked values, NaN, infinities,
+    complex, time values and text are refused.
+    """
 
     geometry: StiffenedPanelGeometry
     material: MaterialProperties
     stress_ratio: float = 1.0
+    q_factor: float | None = None
+    as_built_flange_thickness: float | None = None
 
     def __post_init__(self):
         if not isinstance(self.geometry, StiffenedPanelGeometry):
@@ -71,6 +97,24 @@ class PanelDefinition:
         object.__setattr__(
             self, "stress_ratio", in_range("stress_ratio", self.stress_ratio, 0, 1)
         )
+        if self.q_factor is not None:
+            object.__setattr__(
+                self, "q_factor",
+                in_range("q_factor", self.q_factor, 0, 1, low_inclusive=False),
+            )
+        if self.as_built_flange_thickness is not None:
+            if self.geometry.stiffener.section_type == "flatbar":
+                raise ValueError("as_built_flange_thickness applies to a tee or angle, "
+                                 "not a flat bar")
+            object.__setattr__(
+                self, "as_built_flange_thickness",
+                positive("as_built_flange_thickness", self.as_built_flange_thickness),
+            )
+
+    @property
+    def minimum_working_mpa(self) -> float | None:
+        """3-2-A4/7.1 floor 30/Q MPa, or None when Q is not given."""
+        return None if self.q_factor is None else MINIMUM_WORKING_MPA / self.q_factor
 
 
 @dataclass(frozen=True)
@@ -102,7 +146,8 @@ def _stress_row(i: int, r: object) -> tuple[str, dict[str, float]]:
     return panel, stresses
 
 
-def _row(panel, mode, mode_clause, working, criterion, utilisation, status):
+def _row(panel, mode, mode_clause, working, criterion, utilisation, status,
+         minimum=None):
     return {
         "location": panel,
         "quantity": f"buckling {mode}",
@@ -110,6 +155,7 @@ def _row(panel, mode, mode_clause, working, criterion, utilisation, status):
         "mode_clause": mode_clause,
         "value": working,
         "working_mpa": working,
+        "minimum_working_mpa": minimum,
         "unit": UNIT,
         "utilisation": utilisation,
         "criterion": criterion,
@@ -117,18 +163,55 @@ def _row(panel, mode, mode_clause, working, criterion, utilisation, status):
     }
 
 
+def _flange_row(panel, definition, criterion, check):
+    """The 3-2-A4/3.3.3 row of a tee or angle; None for a flat bar."""
+    if definition is not None and definition.geometry.stiffener.section_type == "flatbar":
+        return None
+    row = {
+        "location": panel,
+        "quantity": "flange width-to-thickness b_f/t_f",
+        "mode": FLANGE_MODE,
+        "mode_clause": FLANGE_CLAUSE,
+        "value": None,
+        "working_mpa": None,
+        "minimum_working_mpa": None,
+        "limit": FLANGE_LIMIT,
+        "unit": "-",
+        "utilisation": None,
+        "criterion": criterion,
+        "status": "NOT_EVALUATED",
+    }
+    if check is not None and check.flange_complies is not None:
+        row["value"] = check.flange_ratio
+        row["utilisation"] = check.flange_ratio / FLANGE_LIMIT
+        row["status"] = "PASS" if check.flange_complies else "FAIL"
+    return row
+
+
 def assess_panel_buckling(stresses, panels, criteria) -> dict:
     """One utilisation row per panel and buckling mode from FE panel stresses.
 
     ``stresses``: rows with ``panel``, ``sigma_x``, ``sigma_y``, ``tau`` and
-    ``unit`` (must be ``"MPa"``); a missing, non-numeric or non-finite stress
-    is refused. ``panels``: mapping of panel id to :class:`PanelDefinition`.
-    ``criteria``: :class:`PanelBucklingCriterion` rows (or dicts), at most one
-    per panel. A panel with a criterion row but no definition is refused.
+    ``unit`` (must be ``"MPa"``); each stress a finite real (sign free), so a
+    missing, None, NaN, infinite, boolean, masked, complex, time or text
+    stress is refused. ``panels``: mapping of panel id to
+    :class:`PanelDefinition`. ``criteria``: :class:`PanelBucklingCriterion`
+    rows (or dicts), at most one per panel. A panel with a criterion row but
+    no definition is refused.
+
+    The compression modes use sigma_a = max(-sigma_x, 30/Q) (3-2-A4/7.1);
+    a panel without Q gets them NOT_EVALUATED. A tee or angle gets a
+    3-2-A4/3.3.3 flange row.
 
     Status per row is PASS, FAIL or NOT_EVALUATED; overall FAIL if any row
     fails, else NOT_EVALUATED if any row is unevaluated, else PASS.
     """
+    if stresses is None or isinstance(stresses, (str, bytes, Mapping)):
+        raise ValueError("panel stress table must be a sequence of rows")
+    if not isinstance(panels, Mapping):
+        raise ValueError("panels must be a mapping of panel id to PanelDefinition")
+    if criteria is None or isinstance(criteria, (str, bytes, Mapping)):
+        raise ValueError("criteria must be a sequence of criterion rows")
     stresses = list(stresses)
     if not stresses:
         raise ValueError("panel stress table is empty; nothing to assess")
@@ -151,20 +234,35 @@ def assess_panel_buckling(stresses, panels, criteria) -> dict:
                 raise ValueError(f"panel {panel!r} has a criterion row but no definition")
         elif not isinstance(definition, PanelDefinition):
             raise ValueError(f"panel {panel!r} definition must be a PanelDefinition")
+        minimum = None if definition is None else definition.minimum_working_mpa
         compression = max(0.0, -s["sigma_x"])
+        if minimum is not None:
+            compression = max(compression, minimum)
         shear = abs(s["tau"])
+        check = None
         if criterion is None or definition is None:
             for mode in ABS_MODES:
                 working = shear if mode == "plate shear" else compression
-                rows.append(_row(panel, mode, None, working, None, None, "NOT_EVALUATED"))
+                rows.append(_row(panel, mode, None, working, None, None, "NOT_EVALUATED",
+                                 None if mode == "plate shear" else minimum))
         else:
             check = _check(definition, compression, shear)
             ref = asdict(criterion)
             for m in check.modes:
+                if m.mode != "plate shear" and minimum is None:
+                    # The 7.1 floor cannot be applied without Q: not a pass.
+                    rows.append(_row(panel, m.mode, m.clause, m.working_mpa, ref, None,
+                                     "NOT_EVALUATED"))
+                    continue
                 rows.append(
                     _row(panel, m.mode, m.clause, m.working_mpa, ref, m.utilisation,
-                         "PASS" if m.passes else "FAIL")
+                         "PASS" if m.passes else "FAIL",
+                         None if m.mode == "plate shear" else minimum)
                 )
+        flange = _flange_row(panel, definition,
+                             None if criterion is None else asdict(criterion), check)
+        if flange is not None:
+            rows.append(flange)
         if s["sigma_y"] < 0:
             rows.append(
                 _row(panel, TRANSVERSE_MODE, None, -s["sigma_y"],
@@ -188,5 +286,6 @@ def _check(definition: PanelDefinition, compression: float, shear: float):
         compression_mpa=compression,
         shear_mpa=shear,
         stress_ratio=definition.stress_ratio,
+        as_built_flange_thickness=definition.as_built_flange_thickness,
     )
 

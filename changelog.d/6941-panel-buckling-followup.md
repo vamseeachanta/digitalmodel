@@ -1,0 +1,1 @@
+- FE panel buckling (`structural.fe.panel_buckling`) now raises the working compression to the ABS 3-2-A4/7.1 minimum of 30/Q MPa (Q on `PanelDefinition`; without Q the compression modes are NOT_EVALUATED) and reports a 3-2-A4/3.3.3 `stiffener flange` row (b_f/t_f <= 15) for tees and angles (after-merge read of #6941).
