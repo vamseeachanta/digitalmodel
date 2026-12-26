@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for survey_qa: public inventory of patch_test, one synthetic worked example (roll fit with one noisy sounding, roll correction, pitch, yaw and latency) checked by hand, open findings F1 (text and boolean inputs are coerced to numbers) and F2 (a generated non-positive apparent depth is reported as an invalid depth_m), and the NOT_EVALUATED limits. The module is unchanged.",
+    "date": "2026-12-26",
+    "revision": "A"
+  }
+]

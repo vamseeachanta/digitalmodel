@@ -1,0 +1,195 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Build the survey_qa module report from committed code.
+
+Revision A covers ``patch_test`` (synthetic MBES patch-test geometry): public
+inventory, one synthetic worked example of the roll fit and correction and the
+pitch, yaw and latency inverses checked by hand, open findings F1 and F2, and
+the NOT_EVALUATED limits. The module is not changed by this report.
+Both --scratch (outside the checkout) and --output-dir must be explicit.
+"""
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import module_report_kit as kit  # noqa: E402
+
+PACKAGE = "src/digitalmodel/subsea/survey_qa"
+SPEC = kit.ReportSpec(
+    slug="survey_qa",
+    title="Survey QA (MBES patch test) module analysis",
+    subtitle="Synthetic reciprocal-line roll fit and correction, pitch, yaw and latency inverses",
+    package=PACKAGE,
+    reviewed_revision="6a49980b5aa46d6581487bc9b712bcd591b1b4f0",
+    builder="scripts/reports/build_survey_qa_module_report.py",
+    report_test="tests/reporting/test_survey_qa_module_report.py",
+    sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "patch_test")]
+            + ["docs/domains/subsea/survey_qa/patch_test_example.md",
+               "tests/subsea/survey_qa/test_patch_test.py"],
+    changes=[{"revision": "A", "date": "2026-12-26", "change":
+              "Initial module report for survey_qa: public inventory of patch_test, one synthetic "
+              "worked example (roll fit with one noisy sounding, roll correction, pitch, yaw and "
+              "latency) checked by hand, open findings F1 (text and boolean inputs are coerced to "
+              "numbers) and F2 (a generated non-positive apparent depth is reported as an invalid "
+              "depth_m), and the NOT_EVALUATED limits. The module is unchanged."}],
+    readme_intro=("inventories the public functions of `src/digitalmodel/subsea/survey_qa`,\n"
+                  "checks the reciprocal-line roll fit and correction and the pitch, yaw and latency\n"
+                  "inverses of `patch_test` against hand calculations on one synthetic example, and\n"
+                  "records open findings F1 and F2. Real-survey calibration and IHO S-44 acceptance are `NOT_EVALUATED`."),
+)
+INPUTS = {
+    "roll": {"across_track_m": [-10.0, -5.0, 0.0, 5.0, 10.0], "depth_m": 20.0, "roll_deg": 0.5,
+             "forward_noise_m": [0.01, 0.0, 0.0, 0.0, 0.0]},
+    "pitch": {"along_track_shift_m": 0.7, "depth_m": 20.0},
+    "yaw": {"along_track_shift_m": 0.5, "first_across_track_m": -10.0, "second_across_track_m": 10.0},
+    "latency": {"along_track_shift_m": 0.32, "first_speed_m_s": 6.0, "second_speed_m_s": 2.0},
+}
+
+
+def calculate(scratch):
+    """Run the public functions on the synthetic inputs."""
+    kit.check_scratch(scratch)
+    import math
+    from digitalmodel.subsea.survey_qa import (
+        ReciprocalSwaths, correct_roll, estimate_latency, estimate_pitch, estimate_roll,
+        estimate_yaw, synthetic_roll_swaths,
+    )
+
+    ri = INPUTS["roll"]
+    pair = synthetic_roll_swaths(ri["across_track_m"], depth_m=ri["depth_m"], roll_deg=ri["roll_deg"],
+                                 forward_noise_m=ri["forward_noise_m"])
+    roll = estimate_roll(pair)
+    corrected = correct_roll(pair, roll.roll_deg)
+    wrong_sign = correct_roll(pair, -roll.roll_deg)
+    pi, yi, li = INPUTS["pitch"], INPUTS["yaw"], INPUTS["latency"]
+    pitch = estimate_pitch(pi["along_track_shift_m"], depth_m=pi["depth_m"])
+    yaw = estimate_yaw(yi["along_track_shift_m"], first_across_track_m=yi["first_across_track_m"],
+                       second_across_track_m=yi["second_across_track_m"])
+    latency = estimate_latency(li["along_track_shift_m"], first_speed_m_s=li["first_speed_m_s"],
+                               second_speed_m_s=li["second_speed_m_s"])
+    refused = []
+    for label, call in (
+            ("estimate_pitch depth = nan", lambda: estimate_pitch(0.7, depth_m=math.nan)),
+            ("estimate_latency equal speeds", lambda: estimate_latency(0.3, first_speed_m_s=2.0,
+                                                                         second_speed_m_s=2.0)),
+            ("estimate_yaw equal coordinates", lambda: estimate_yaw(0.5, first_across_track_m=3.0,
+                                                                     second_across_track_m=3.0)),
+            ("ReciprocalSwaths one coordinate", lambda: ReciprocalSwaths((1.0, 1.0), (20.0, 20.0),
+                                                                          (20.0, 20.0))),
+            ("synthetic_roll_swaths roll = 90", lambda: synthetic_roll_swaths((-1.0, 1.0), depth_m=20.0,
+                                                                               roll_deg=90.0))):
+        try:
+            call()
+        except ValueError:
+            refused.append(label)
+    # F1: text and booleans pass float() coercion; a text sequence is split into characters.
+    text_pair = ReciprocalSwaths("12", "34", "56")
+    f1 = {"text_swaths_across_track_m": text_pair.across_track_m,
+          "text_swaths_forward_depth_m": text_pair.forward_depth_m,
+          "pitch_from_text_deg": estimate_pitch("0.7", depth_m="20"),
+          "pitch_with_depth_true_deg": estimate_pitch(0.7, depth_m=True)}
+    # F2: a valid depth_m and roll_deg whose apparent depth y*tan(r) exceeds depth.
+    try:
+        synthetic_roll_swaths((-10.0, 10.0), depth_m=20.0, roll_deg=89.99)
+        f2 = "accepted"
+    except ValueError as exc:
+        f2 = str(exc)
+    return kit.canonical({
+        "inputs": INPUTS,
+        "roll": {"roll_deg": roll.roll_deg, "vertical_offset_m": roll.vertical_offset_m,
+                 "fit_rmse_m": roll.fit_rmse_m, "sample_count": roll.sample_count,
+                 "forward_depth_m": pair.forward_depth_m, "reverse_depth_m": pair.reverse_depth_m},
+        "corrected": {"forward_depth_m": corrected.forward_depth_m,
+                      "reverse_depth_m": corrected.reverse_depth_m,
+                      "max_abs_mismatch_m": max(abs(a - b) for a, b in zip(
+                          corrected.forward_depth_m, corrected.reverse_depth_m))},
+        "wrong_sign_max_abs_mismatch_m": max(abs(a - b) for a, b in zip(
+            wrong_sign.forward_depth_m, wrong_sign.reverse_depth_m)),
+        "pitch_deg": pitch,
+        "yaw_deg": yaw,
+        "latency_s": latency,
+        "refused": refused,
+        "f1": f1,
+        "f2_message": f2,
+    })
+
+
+def sections(data):
+    """The ten section bodies."""
+    import math
+
+    ro, co = data["roll"], data["corrected"]
+    tan_r = math.tan(math.radians(0.5))
+    numbers = kit.number_rows([
+        ("Fitted roll bias", f'{ro["roll_deg"]:.6f}', "deg", "[P, H1]"),
+        ("Fitted vertical offset a", f'{ro["vertical_offset_m"]:.6f}', "m", "[P, H1]"),
+        ("Fit RMS of dz about the line", f'{ro["fit_rmse_m"]:.6f}', "m", "[P, H1]"),
+        ("Sample count", str(ro["sample_count"]), "dimensionless", "[P, H1]"),
+        ("Largest forward − reverse mismatch after correction", f'{co["max_abs_mismatch_m"]:.6f}', "m", "[P, H2]"),
+        ("Same with the wrong-sign correction", f'{data["wrong_sign_max_abs_mismatch_m"]:.6f}', "m", "[P, H2]"),
+        ("Pitch bias, 0.7 m shift at 20 m", f'{data["pitch_deg"]:.6f}', "deg", "[P, H3]"),
+        ("Yaw bias, 0.5 m shift, y −10 and +10 m", f'{data["yaw_deg"]:.6f}', "deg", "[P, H4]"),
+        ("Latency, 0.32 m shift, 6 and 2 m/s", f'{data["latency_s"]:.6f}', "s", "[P, H5]"),
+    ])
+    inv = kit.inventory(PACKAGE, [
+        ("patch_test", "across-track m, depths m positive down, roll deg; shifts m, depth m, speeds m/s "
+                       "→ roll, pitch, yaw deg, vertical offset and fit RMS m, latency s"),
+    ])
+    f1 = data["f1"]
+    corrected_rows = [(f"{y:g}", f"{zf:.6f}", f"{zr:.6f}", f"{zf - zr:.6f}") for y, zf, zr in zip(
+        INPUTS["roll"]["across_track_m"], co["forward_depth_m"], co["reverse_depth_m"])]
+    return [
+        f"<p>The public functions of <code>survey_qa.patch_test</code> reproduce independent hand values for one synthetic patch test. With one 0.010 m sounding error on the forward line, the roll fit returns {ro['roll_deg']:.6f}° against the injected 0.5°, a vertical offset of {ro['vertical_offset_m']:.6f} m and a fit RMS of {ro['fit_rmse_m']:.6f} m [H1]; the shift of the roll value is the least-squares effect of that error, not a fitting fault. <code>correct_roll</code> removes the opposing roll terms and leaves a largest mismatch of {co['max_abs_mismatch_m']:.6f} m, while the wrong sign leaves {data['wrong_sign_max_abs_mismatch_m']:.6f} m [H2]. Pitch {data['pitch_deg']:.6f}° [H3], yaw {data['yaw_deg']:.6f}° [H4] and latency {data['latency_s']:.6f} s [H5] match the closed-form inverses at relative 1e-12. Two open findings are recorded: F1, text and boolean inputs are coerced to numbers, and F2, a generated non-positive apparent depth is reported as an invalid <code>depth_m</code>. Real-survey calibration, feature matching and IHO S-44 acceptance are NOT_EVALUATED.</p>",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>; the module is not changed by this report. The package estimates multibeam echo-sounder (MBES) patch-test biases from a planar model of the line geometries of the NOAA Field Procedures Manual (2020), section 1.5.6.2, as cited by the module [N]; the manual itself is not re-read in this report. The relations are the module's own derivations, documented in [W]. This revision covers every public function and class of <code>patch_test</code>; <code>__init__</code> only re-exports them.</p>{inv}",
+        "<p>All inputs are synthetic; none is a field recommendation or an acquisition limit.</p>"
+        + kit.table(["Input", "Value and units", "Basis"], [
+            ("Roll profiles", "across-track y = −10, −5, 0, 5, 10 m in one shared frame; flat bottom at 20 m; injected roll 0.5°", "Synthetic, as in [W]"),
+            ("Roll sounding error", "forward line +0.010 m at y = −10 m, all other soundings exact", "Synthetic"),
+            ("Pitch", "reciprocal nadir shift 0.7 m at a common depth of 20 m", "Synthetic"),
+            ("Yaw", "shift x_first − x_second = 0.5 m; reported y_first = −10 m, y_second = +10 m", "Synthetic"),
+            ("Latency", "shift 0.32 m; first speed 6 m/s, second speed 2 m/s, same heading", "Synthetic"),
+        ], "Table 3.1. Synthetic inputs of the worked example."),
+        "<p>[P] Roll: z_f = d + y tan r + n_f and z_r = d − y tan r + n_r; dz = z_f − z_r is fitted by ordinary least squares to dz = a + b y [L], b = Σ(y − ȳ)(dz − mean dz)/Σ(y − ȳ)², a = mean dz − b ȳ, and r̂ = atan(b/2). The fit RMS is √(Σ e²/n) of the residuals e = dz − a − b y. <code>correct_roll</code> sets z_f − y tan r̂ and z_r + y tan r̂ and keeps the offset a. Pitch: dx = 2 d tan p, p = atan(dx/(2 d)). Yaw: dx = (y_second − y_first) tan h. Latency: dx = (v_first − v_second) t. Angles in degrees, principal tangent branch [W].</p>",
+        f"<p>[H1] ȳ = 0 and Σy² = 100 + 25 + 0 + 25 + 100 = 250 m². dz = 2 y tan 0.5° + n with n = (0.010, 0, 0, 0, 0) m. Then b = 2 tan 0.5° + Σ y n/250 = 2 × {tan_r:.10f} − 0.100/250 = {2 * tan_r - 0.0004:.10f}, so r̂ = atan({tan_r - 0.0002:.10f}) = {math.degrees(math.atan(tan_r - 0.0002)):.6f}°. a = mean dz = 0.010/5 = 0.002000 m. The residuals e = n − 0.002 + 0.0004 y are 0.004, −0.004, −0.002, 0, 0.002 m; Σe² = 40 × 10⁻⁶ m², and the RMS is √(8 × 10⁻⁶) = 0.002828 m. With n = 5 and two fitted parameters, the RMS has three residual degrees of freedom; it describes the fit, not survey accuracy.</p>"
+        f"<p>[H2] tan r̂ = tan 0.5° − 0.0002, so the corrected depths are z_f = 20 + n + 0.0002 y and z_r = 20 − 0.0002 y; their difference is a + e = n + 0.0004 y, largest 0.010 − 0.004 = 0.006000 m at y = −10 m. The wrong sign leaves 4 y tan 0.5° − 0.0004 y + n, largest in magnitude at y = 10 m: 40 × {tan_r:.10f} − 0.004 = {40 * tan_r - 0.004:.6f} m.</p>"
+        + kit.table(["y (m)", "Corrected z_f (m)", "Corrected z_r (m)", "z_f − z_r (m)"], corrected_rows,
+                    "Table 5.1. Roll-corrected profiles; z_f − z_r equals a + e of H1.")
+        + f"<p>[H3] p = atan(0.7/(2 × 20)) = atan(0.0175) = {math.degrees(math.atan(0.0175)):.6f}°.</p>"
+        f"<p>[H4] h = atan(0.5/(10 − (−10))) = atan(0.025) = {math.degrees(math.atan(0.025)):.6f}°.</p>"
+        "<p>[H5] t = 0.32/(6 − 2) = 0.080000 s.</p>",
+        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H5 at relative 1e-12 (absolute 1e-15 m for the near-zero mismatch). A negative control regenerates a consistent report with a wrong roll value and requires the hand checks to fail. Two clean builds must give identical bytes, every manifest digest is read back, and the bound package sources must equal the reviewed revision. The module's own tests [T] are bound by the manifest and are not changed. The refusals listed below were observed by the builder: "
+        + ", ".join(html_escape(r) for r in data["refused"]) + ".</p>",
+        "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
+        + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
+        "<p>F1 (open). <code>_finite</code> converts with <code>float()</code>, so text and booleans pass as numbers, and <code>_values</code> iterates any sequence. <code>ReciprocalSwaths(\"12\", \"34\", \"56\")</code> is accepted as across-track "
+        f"{list(f1['text_swaths_across_track_m'])} m with depths {list(f1['text_swaths_forward_depth_m'])} m, one coordinate per character. <code>estimate_pitch(\"0.7\", depth_m=\"20\")</code> returns {f1['pitch_from_text_deg']:.6f}°, and <code>depth_m=True</code> is read as 1 m and returns {f1['pitch_with_depth_true_deg']:.6f}°. No error is raised in either case. A later change should refuse <code>str</code>, <code>bytes</code> and <code>bool</code> where a number or a numeric sequence is required.</p>"
+        f"<p>F2 (open, message only). <code>synthetic_roll_swaths((-10, 10), depth_m=20, roll_deg=89.99)</code> raises <code>ValueError(\"{html_escape(data['f2_message'])}\")</code>: depth_m = 20 m is valid, and the non-positive value is the generated apparent depth d − y tan r. The refusal is correct; the message names the wrong quantity. The same message comes from <code>correct_roll</code> when a correction drives a depth to zero or below.</p>"
+        "<p>Observation, not a defect: <code>estimate_latency</code> divides by v_first − v_second without a conditioning check, so speeds of 2 and 2.0000000000000004 m/s give a latency of order 10¹⁵ s. The module documents that near-identical speeds or lever arms amplify noise and sets no threshold [W].</p>"
+        "<p>NOT_EVALUATED: real or recorded survey data, automatic feature matching, sloping or feature swath generation, jointly injected or coupled offsets and the order of the calibration steps, ray tracing, sound velocity, heave, time synchronisation and acquisition metadata, instrument corrector signs, and IHO S-44 acceptance (no order, edition or total propagated uncertainty input is present). The NOAA manual and the NIST least-squares page are cited as the module cites them and are not re-read here.</p>",
+        "<p>A later revision should record the resolution of F1 and F2 once the module refuses text and boolean inputs and names the generated apparent depth, and should extend the worked example once sloping or feature swaths and coupled offsets are generated.</p>",
+        f"<ul><li>[P] {kit.source_link(PACKAGE + '/patch_test.py')}: swaths, roll fit and correction, pitch, yaw and latency.</li>"
+        f"<li>[I] {kit.source_link(PACKAGE + '/__init__.py')}: public re-exports.</li>"
+        f"<li>[W] {kit.source_link('docs/domains/subsea/survey_qa/patch_test_example.md')}: derivations, sign conventions and limits.</li>"
+        "<li>[N] NOAA, Field Procedures Manual (2020), section 1.5.6.2, pp. 26–28, as cited by [P]: <a href=\"https://nauticalcharts.noaa.gov/publications/docs/standards-and-requirements/fpm/field_procedures_manual_2020.pdf\">nauticalcharts.noaa.gov</a>.</li>"
+        "<li>[L] NIST/SEMATECH e-Handbook of Statistical Methods, section 4.4.3.1, Least Squares, as cited by [P]: <a href=\"https://www.itl.nist.gov/div898/handbook/pmd/section4/pmd431.htm\">itl.nist.gov</a>.</li>"
+        f"<li>[T] {kit.source_link('tests/subsea/survey_qa/test_patch_test.py')}: the module's own tests.</li>"
+        f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
+        "<li>[H1] to [H5]: hand calculations in section 5.</li></ul>",
+    ]
+
+
+def html_escape(text):
+    import html
+
+    return html.escape(text)
+
+
+def build(scratch, output_dir):
+    """Write the five deliverables."""
+    data = calculate(scratch)
+    kit.build(SPEC, data, sections(data), output_dir)
+
+
+if __name__ == "__main__":
+    kit.main(build, __doc__)
