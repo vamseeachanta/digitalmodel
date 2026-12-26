@@ -1,6 +1,6 @@
 # OrcaFlex & OrcaWave Manuals and References
 
-Last Updated: 2026-04-10
+Last Updated: 2026-12-26
 
 ## Official Online Documentation
 
@@ -146,31 +146,27 @@ model.SaveSimulation("output.sim")
 
 ## In-Repo Documentation Map
 
+Checked against the tree on 26 Dec 2026 (#7600). Every path below exists.
+
 ### Skills (agent capabilities)
-| Skill | Path |
-|-------|------|
-| OrcaFlex core agent | `.claude/skills/engineering/orcaflex-agents/orcaflex/` |
-| OrcaWave core agent | `.claude/skills/engineering/orcawave-agents/orcawave/` |
-| Line wizard | `.claude/skills/orcaflex-line-wizard/` |
-| Batch manager | `.claude/skills/orcaflex-batch-manager/` |
-| File conversion | `.claude/skills/orcaflex-file-conversion/` |
-| Post-processing | `.claude/skills/orcaflex-post-processing/` |
-| Static debug | `.claude/skills/orcaflex-static-debug/` |
-| Vessel setup | `.claude/skills/orcaflex-vessel-setup/` |
-| Modal analysis | `.claude/skills/orcaflex-modal-analysis/` |
-| Installation analysis | `.claude/skills/orcaflex-installation-analysis/` |
-| Mooring iteration | `.claude/skills/orcaflex-mooring-iteration/` |
-| Extreme analysis | `.claude/skills/orcaflex-extreme-analysis/` |
-| Operability | `.claude/skills/orcaflex-operability/` |
-| RAO import | `.claude/skills/orcaflex-rao-import/` |
-| Results comparison | `.claude/skills/orcaflex-results-comparison/` |
-| Visualization | `.claude/skills/orcaflex-visualization/` |
-| Code check | `.claude/skills/orcaflex-code-check/` |
-| OrcaWave mesh gen | `.claude/skills/orcawave-mesh-generation/` |
-| OrcaWave damping sweep | `.claude/skills/orcawave-damping-sweep/` |
-| OrcaWave multi-body | `.claude/skills/orcawave-multi-body/` |
-| OrcaWave QTF analysis | `.claude/skills/orcawave-qtf-analysis/` |
-| OrcaWave to OrcaFlex | `.claude/skills/orcawave-to-orcaflex/` |
+| Skill | Path | Purpose |
+|-------|------|---------|
+| OrcaFlex agent | `.claude/skills/engineering/orcaflex-agents/orcaflex/` | OrcaFlex analysis guidance and API notes |
+| OrcaFlex template library | `.claude/skills/eng/orcaflex-template-library/` | Find a public modular `spec.yml` by structure type or catalogue name |
+| OrcaFlex jumper analysis | `.claude/skills/orcaflex-jumper-analysis/` | Jumper-library cases and parametric YAML |
+| Diffraction spec converter | `.claude/skills/diffraction-spec-converter/` | DiffractionSpec YAML to AQWA or OrcaWave decks; legacy deck import |
+| Fatigue assessment | `.claude/skills/fatigue-assessment/` | Load-block fatigue damage from stress histories |
+
+The other 21 skills that this table listed before (the OrcaWave core agent,
+line wizard, batch manager, file conversion, post-processing and others) are
+no longer in this repository.
+
+### Code
+| Area | Path |
+|------|------|
+| OrcaFlex solver tools, modular model generator | `src/digitalmodel/solvers/orcaflex/`, `src/digitalmodel/solvers/orcaflex/modular_generator/` |
+| OrcaWave tools | `src/digitalmodel/orcawave/` |
+| Private help retrieval | `scripts/retrieve_orcina_help.py` (see below) |
 
 ### Domain Docs
 | Doc | Path | Purpose |
@@ -179,44 +175,23 @@ model.SaveSimulation("output.sim")
 | File requirements | `docs/domains/orcaflex/FILE_REQUIREMENTS.md` | Format specs |
 | Human-friendly YAML | `docs/domains/orcaflex/HUMAN_FRIENDLY_YAML_FORMAT.md` | Readable format guide |
 | Batch YAML | `docs/domains/orcaflex/orcaflex-batch-yml.md` | Batch config format |
-| Examples catalog | `docs/domains/orcaflex/examples/catalog/` | 55 analyzed examples |
-| OrcaWave examples | `docs/domains/orcawave/examples/` | L01-L04 worked examples |
-| Batch processing notes | SKILL.md (orcaflex agent) | API integration learnings |
+| Examples catalogue | `docs/domains/orcaflex/examples/catalog/` | Download statistics and listing of the public Orcina examples (55 OrcaFlex files in 40 archives, `complete_catalog.md`) |
+| Modular examples | `docs/domains/orcaflex/examples/modular/` | Converted copies of the public examples in the modular layout (50 folders) |
+| OrcaWave examples | `docs/domains/orcawave/examples/` | L01 to L06 examples and their parameter reference |
 
-### Examples Knowledge Base
-- 55 official OrcaFlex examples analyzed
-- Index: `.claude/skills/engineering/orcaflex-agents/orcaflex/context/examples_index.json`
-- Knowledge: `.claude/skills/engineering/orcaflex-agents/orcaflex/context/examples_knowledge.json`
-- Summary: `.claude/skills/engineering/orcaflex-agents/orcaflex/context/examples_knowledge_summary.md`
+The examples knowledge base under the OrcaFlex agent's `context/` folder
+(`examples_index.json`, `examples_knowledge.json`,
+`examples_knowledge_summary.md`) is no longer in this repository; the
+catalogue and modular folders above replace it.
 
 ## LLM Ingestion Notes
 
-### Current State
-No dedicated "knowledge base" skill exists in the ecosystem. The closest pipeline is the
-document-index-pipeline at `.claude/skills/data/document-index-pipeline/` which handles
-the 1M+ document corpus (Phase A-G pipeline for O&G standards). That pipeline is designed
-for PDF extraction and classification, not for web-scraped HTML documentation.
-
-### Recommended Ingestion Approach
-1. **Download offline help**: Use the OrcaFlexHelp.zip and OrcaWaveHelp.zip download links
-   above to get the complete HTML documentation locally
-2. **Convert to markdown**: Use markitdown (already in the repo venv) to convert HTML help
-   topics to markdown for LLM consumption
-3. **Store on ace drive**: Per project convention (#1540), generated/extracted data goes to
-   the ace drive, not git: `${ACE_DATA_ROOT}/digitalmodel/docs/orcaflex-help/` and
-   `${ACE_DATA_ROOT}/digitalmodel/docs/orcawave-help/`
-4. **Index**: Add entries to the document-index pipeline (Phase A) pointing to the
-   converted markdown files
-5. **Skill reference**: Update the orcaflex and orcawave agent SKILL.md files to point to
-   the local help paths
-
-### What a knowledge-base Skill Would Need
-- Web scraper targeting `www.orcina.com/webhelp/` HTML structure
-- HTML-to-markdown converter (markitdown available)
-- Chunking strategy respecting topic boundaries (one .htm page = one chunk)
-- Metadata extraction (topic title, section hierarchy, cross-references)
-- Storage convention: `${LLM_WIKI_PATH}/<product>/`
-- Search/retrieval index for agent queries
+No document-index pipeline or knowledge-base skill is held in this repository.
+The earlier plan to convert the offline help (OrcaFlexHelp.zip, OrcaWaveHelp.zip)
+to Markdown on a private data drive is superseded by the private help retrieval
+below; the historical drive locations are not evidence that a converted corpus
+exists. Orcina help text is licensed: it is read from the private corpus by
+pointer and is never copied into this repository.
 
 ## Private help retrieval
 
