@@ -83,7 +83,7 @@
       "additionalProperties": false,
       "required": ["locator", "source_value", "source_unit"],
       "properties": {
-        "locator": {"type": "string", "minLength": 1},
+        "locator": {"type": "string", "pattern": "\\S"},
         "source_value": {"type": "number", "exclusiveMinimum": 0},
         "source_unit": {"enum": ["m", "t", "LT"]},
         "status": {"enum": ["matches", "other quantity"]},
@@ -116,13 +116,26 @@
               "citation_id": {"type": "string", "minLength": 1},
               "revision": {
                 "type": "object",
-                "additionalProperties": false,
-                "required": ["oldid", "timestamp", "url"],
-                "properties": {
-                  "oldid": {"type": ["integer", "null"], "minimum": 1},
-                  "timestamp": {"type": ["string", "null"]},
-                  "url": {"type": "string", "pattern": "^https://"}
-                }
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "required": ["oldid", "timestamp", "url"],
+                    "properties": {
+                      "oldid": {"type": "integer", "minimum": 1},
+                      "timestamp": {"type": "string", "minLength": 1},
+                      "url": {"type": "string", "pattern": "^https://en\\.wikipedia\\.org/"}
+                    }
+                  },
+                  {
+                    "additionalProperties": false,
+                    "required": ["commit", "line", "url"],
+                    "properties": {
+                      "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+                      "line": {"type": "integer", "minimum": 2},
+                      "url": {"type": "string", "pattern": "^https://github\\.com/"}
+                    }
+                  }
+                ]
               },
               "values": {
                 "type": "object",
@@ -138,7 +151,7 @@
             }
           }
         },
-        "not_reread": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}}
+        "not_reread": {"const": {}}
       }
     },
     "sources": {

@@ -1,7 +1,7 @@
 """Floating hosts (#7304): every held value re-read from its source with a locator.
 
 ``data/floating_hosts/reread.json`` records, per row, the source revision read on
-2026-12-26, the infobox or body-text locator of each value, the value and unit as
+2026-12-26, the article or CSV locator of each value, the value and unit as
 printed, and a status. These tests pin the re-read against ``data.json``.
 """
 
@@ -18,6 +18,7 @@ from digitalmodel.marine_ops.floating_hosts import DIMENSIONS, load_hosts
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data" / "floating_hosts"
+DRILLSHIP = "drill_gustoprd12000_1"
 
 
 @pytest.fixture(scope="module")
@@ -25,18 +26,15 @@ def hosts():
     return {row["id"]: row for row in load_hosts(DATA)}
 
 
-def test_every_row_is_reread_or_names_why_not(hosts):
+def test_every_row_is_reread(hosts):
     reread = json.loads((DATA / "reread.json").read_text(encoding="utf-8"))
-    assert set(reread["rows"]) | set(reread["not_reread"]) == set(hosts)
-    assert not set(reread["rows"]) & set(reread["not_reread"])
-    assert set(reread["not_reread"]) == {"drill_gustoprd12000_1"}
+    assert set(reread["rows"]) == set(hosts)
+    assert reread["not_reread"] == {}
 
 
 def test_every_held_value_has_a_locator(hosts):
     for host_id, host in hosts.items():
         reread = host["reread"]
-        if reread is None:
-            continue
         held = {name for name in DIMENSIONS if host["principal_dimensions"][name] is not None}
         assert set(reread["values"]) == held, host_id
         for entry in reread["values"].values():
@@ -76,9 +74,8 @@ def test_thunder_horse_beam_is_held_as_printed(hosts):
 
 def test_every_reread_value_matches_its_field(hosts):
     for host_id, host in hosts.items():
-        if host["reread"] is not None:
-            for name, entry in host["reread"]["values"].items():
-                assert entry["status"] == "matches", (host_id, name)
+        for name, entry in host["reread"]["values"].items():
+            assert entry["status"] == "matches", (host_id, name)
 
 
 def _copy(tmp_path: Path) -> Path:
@@ -143,10 +140,10 @@ def test_loader_refuses_a_held_value_of_another_quantity(tmp_path):
         load_hosts(target)
 
 
-def test_every_reread_row_records_its_revision(hosts):
+def test_every_wikipedia_row_records_its_revision(hosts):
     # Each Wikipedia read pins the revision: oldid, timestamp and an oldid URL.
     for host_id, host in hosts.items():
-        if host["reread"] is None:
+        if host_id == DRILLSHIP:
             continue
         revision = host["reread"]["revision"]
         assert isinstance(revision["oldid"], int), host_id
@@ -159,3 +156,87 @@ def test_searose_revision(hosts):
     revision = hosts["searose_fpso"]["reread"]["revision"]
     assert revision["oldid"] == 1383170018
     assert revision["timestamp"] == "2026-11-01T09:37:26Z"
+
+
+def test_drillship_dimensions_from_public_csv(hosts):
+    # worldenergydata vessel_fleet, drilling_rigs.csv, line 1200 (header on line 1).
+    host = hosts[DRILLSHIP]
+    read = host["reread"]
+    revision = read["revision"]
+    assert revision["commit"] == "446315df1a70ffdcdcfc6afc3ecee1e5900dcc24"
+    assert revision["line"] == 1200
+    assert revision["url"].endswith("/drilling_rigs.csv#L1200")
+    assert "assumed" in host["name"]
+    assert read["citation_id"] == "drill_gustoprd12000_1-1"
+    assert set(read["values"]) == {"loa_m", "beam_m"}
+    dims = host["principal_dimensions"]
+    for field, column, expected in [("loa_m", "LOA_M", 187.45), ("beam_m", "BEAM_M", 39.01)]:
+        assert read["values"][field]["locator"] == column
+        assert read["values"][field]["source_value"] == dims[field] == expected
+    # Bounding rectangle only. By hand, 187.45 × (39 + 0.01) = 7310.55 + 1.8745 m².
+    assert dims["loa_m"] * dims["beam_m"] == pytest.approx(7312.4245, abs=1e-9)
+    assert dims["draft_m"] is None and "draft_m" in host["gaps"]
+    assert all("draft_operating_m" not in c["fields"] for c in host["citations"])
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("commit", "446315d"), ("commit", "a" * 40), ("line", 1199), ("line", 1),
+    ("line", True), ("line", None), ("line", "1200"), ("line", 1200.5),
+    ("url", "https://github.com/example/wrong.csv#L1200"), ("oldid", 123),
+])
+def test_loader_refuses_invalid_csv_revision(tmp_path, field, bad):
+    target = _copy(tmp_path)
+    path = target / "reread.json"
+    reread = json.loads(path.read_text(encoding="utf-8"))
+    reread["rows"][DRILLSHIP]["revision"][field] = bad
+    path.write_text(json.dumps(reread), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError):
+        load_hosts(target)
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("locator", "BEAM_M"), ("locator", " "), ("source_value", 187.451),
+    ("source_value", None), ("source_value", True), ("source_value", "187.45"),
+    ("source_value", float("nan")), ("source_value", float("inf")), ("source_value", 0),
+])
+def test_loader_refuses_bad_csv_value(tmp_path, field, bad):
+    target = _copy(tmp_path)
+    path = target / "reread.json"
+    reread = json.loads(path.read_text(encoding="utf-8"))
+    reread["rows"][DRILLSHIP]["values"]["loa_m"][field] = bad
+    path.write_text(json.dumps(reread), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError):
+        load_hosts(target)
+
+
+def test_design_article_cannot_substitute_for_csv(tmp_path):
+    target = _copy(tmp_path)
+    path = target / "reread.json"
+    reread = json.loads(path.read_text(encoding="utf-8"))
+    reread["rows"][DRILLSHIP]["citation_id"] = "drill_gustoprd12000_1-3"
+    path.write_text(json.dumps(reread), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="CSV revision"):
+        load_hosts(target)
+
+
+def test_unsupported_draft_cannot_be_reinstated(tmp_path):
+    target = _copy(tmp_path)
+    path = target / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    row = next(r for r in data["records"] if r["id"] == DRILLSHIP)
+    row["principal_dimensions"]["draft_m"] = 9.91
+    row["gaps"].remove("draft_m")
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="exactly the held values"):
+        load_hosts(target)
+
+
+def test_cannot_bypass_csv_check_by_removing_the_read(tmp_path):
+    target = _copy(tmp_path)
+    path = target / "reread.json"
+    reread = json.loads(path.read_text(encoding="utf-8"))
+    del reread["rows"][DRILLSHIP]
+    reread["not_reread"][DRILLSHIP] = "not checked"
+    path.write_text(json.dumps(reread), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError):
+        load_hosts(target)

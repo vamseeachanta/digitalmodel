@@ -39,9 +39,9 @@ Gyradii are rarely public; these were filled from documented relations (see `gyr
 - FSRU Independence: kxx <- estimated:kxx=0.35*beam
 - FSRU Independence: kyy <- estimated:kyy=0.25*length_bp
 - FSRU Independence: kzz <- estimated:kzz=0.26*length_bp
-- GustoMSC PRD12000-class DP drillship (class-level record): kxx <- estimated:kxx=0.35*beam
-- GustoMSC PRD12000-class DP drillship (class-level record): kyy <- estimated:kyy=0.25*length_bp
-- GustoMSC PRD12000-class DP drillship (class-level record): kzz <- estimated:kzz=0.26*length_bp
+- Drillship (GustoMSC PRD12000 class link assumed): kxx <- estimated:kxx=0.35*beam
+- Drillship (GustoMSC PRD12000 class link assumed): kyy <- estimated:kyy=0.25*length_bp
+- Drillship (GustoMSC PRD12000 class link assumed): kzz <- estimated:kzz=0.26*length_bp
 - SSCV Sleipnir: kxx <- estimated:kxx=0.35*beam
 - SSCV Sleipnir: kyy <- estimated:kyy=0.25*length_bp
 - SSCV Sleipnir: kzz <- estimated:kzz=0.26*length_bp

@@ -15,11 +15,10 @@ semi-submersible).
 Loader and case generator: `digitalmodel.marine_ops.floating_hosts`
 (`load_hosts`, `expand_cases`). Tests: `tests/marine_ops/test_floating_hosts_7304.py`.
 
-- `reread.json`: the re-read of 26 Dec 2026. For each Wikipedia row it gives
-  the article revision, and for each held value the infobox or body-text
-  locator, the value and unit as printed and a status. The loader refuses a
-  held value without a locator or one that differs from the printed value,
-  converted to SI (1 LT = 1.0160469088 t), by more than 1e-5 relative.
+The 26 Dec 2026 re-read in `reread.json` pins each dimension to a Wikipedia
+revision and article location or a CSV commit, line and column. Values must
+match exactly in metres or tonnes. For displacement in long tons the loader
+multiplies by 1.0160469088 t/LT and rounds to the nearest whole tonne.
 
 Findings of the re-read:
 
@@ -34,9 +33,31 @@ Findings of the re-read:
   `estimated:` as for the other rows.
 - FPSO Noble Seillean: the displacement is in the body text; the infobox field
   is blank.
-- SeaRose FPSO: the displacement is printed as 187,100 long tons (190,102 t).
-  The revision id is not recorded because the MediaWiki API refused the request.
+- The SeaRose FPSO infobox (revision 1383170018) gives 187,100 long tons.
+  The conversion gives 190,102.38 t, which rounds to the published 190,102 t.
 
-Not established: fairlead and hang-off positions, hull-library meshes and RAO
-sets for every row; spar and TLP hosts. The GustoMSC PRD12000 class row was not
-re-read.
+## Drillship dimensions and case limits
+
+Use the [fleet CSV, revision 446315d, line 1200](https://github.com/vamseeachanta/worldenergydata/blob/446315df1a70ffdcdcfc6afc3ecee1e5900dcc24/packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/_data/curated/drilling_rigs.csv#L1200)
+for the example hull. Its `LOA_M` is 187.45 m and `BEAM_M` is 39.01 m.
+The bounding rectangle has area 187.45 × (39 + 0.01) = 7,310.55 + 1.8745
+= 7,312.4245 m². This gives no waterplane area or displacement.
+
+The PRD12000 class link is **assumed** because `RIG_DESIGN` is blank.
+Operating draft is **not established**. The CSV has no `DRAFT_M` value and
+the [former draft source](https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/offshore_assets/curated/drilling_rigs.csv.md)
+no longer supplies public data. The [public source review](https://github.com/vamseeachanta/digitalmodel/issues/7304#issuecomment-8096397666)
+reports that the Offshore article (1 Nov 2006, moonpool description) covers
+the design but gives no principal dimensions. Its water depth rating cannot
+stand in for operating draft.
+
+`expand_cases` requires a known positive operating draft and water depth
+strictly greater than draft. It rejects both this drillship and Terra Nova
+until a public draft is available. For example, the SeaRose infobox draught
+is 18.043 m. An assumed water depth of 18.043 m gives zero difference and
+is rejected. At an assumed 20 m, the difference is 1.957 m. This check
+establishes only the geometric input condition. Operational clearance is
+not evaluated.
+
+Fairlead and hang-off positions, hull-library meshes, RAO sets, spar hosts
+and TLP hosts remain not established.

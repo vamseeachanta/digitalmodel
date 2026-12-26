@@ -12,7 +12,7 @@ builder for a floating host from particulars exists, so nothing is written for
 OrcaFlex and nothing is run in a licensed solver.
 
 ``reread.json`` records the source revision, locator and printed value of
-every held value of each Wikipedia row (re-read 2026-12-26); the loader refuses
+every held value from Wikipedia or the fleet CSV (re-read 2026-12-26). The loader refuses
 a held value without one or one that differs.
 
 Limits: fairlead and hang-off positions, hull-library meshes and RAO sets are
@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -98,29 +99,43 @@ def load_hosts(directory: str | Path) -> list[dict[str, Any]]:
         if set(row["gaps"]) != expected:
             raise CatalogueValidationError(f"{row['id']}: gaps do not list exactly the null fields")
         result.append({**row, "citations": [citations[key] for key in row["citation_ids"]],
-                       "reread": _check_reread(row, reread)})
+                       "reread": _check_reread(row, reread, citations)})
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
-    if set(reread["rows"]) | set(reread["not_reread"]) != seen or (
-            set(reread["rows"]) & set(reread["not_reread"])):
-        raise CatalogueValidationError("re-read must list every row once, as read or not read")
+    if set(reread["rows"]) != seen:
+        raise CatalogueValidationError("re-read must list exactly the catalogue rows")
     return result
 
 
-def _check_reread(row: dict[str, Any], reread: dict[str, Any]) -> dict[str, Any] | None:
+def _check_reread(row: dict[str, Any], reread: dict[str, Any],
+                  citations: dict[str, Any]) -> dict[str, Any]:
     """Return the row's re-read record after checking it against the held values.
 
     Each held (non-null) dimension needs a located source value of the same
     quantity (status ``matches``, not ``other quantity``), in a unit of
-    its kind (``SOURCE_UNITS``) that, converted
-    to SI with ``unit_factors_to_si``, equals the held value to 1e-5 relative
-    (the long-ton displacement is held as the rounded tonne value).
+    its kind (``SOURCE_UNITS``). Only the long-ton displacement needs
+    rounding to whole tonnes.
     """
     entry = reread["rows"].get(row["id"])
     if entry is None:
-        return None
+        raise CatalogueValidationError(f"{row['id']}: missing re-read")
     if entry["citation_id"] not in row["citation_ids"]:
         raise CatalogueValidationError(f"{row['id']}: re-read cites a source the row does not")
+    source = citations[entry["citation_id"]]
+    revision = entry["revision"]
+    url = source["url"]
+    if "commit" in revision:
+        if (url != revision["url"] or f"/blob/{revision['commit']}/" not in url
+                or not url.endswith(f".csv#L{revision['line']}")):
+            raise CatalogueValidationError(f"{row['id']}: inconsistent CSV revision or line")
+        columns = {field.upper() for field in source["fields"]}
+        for name, value in entry["values"].items():
+            if value["locator"] != name.upper() or value["locator"] not in columns:
+                raise CatalogueValidationError(f"{row['id']}: wrong CSV column for {name}")
+    else:
+        article = url.replace("/wiki/", "/w/index.php?title=")
+        if revision["url"] != f"{article}&oldid={revision['oldid']}":
+            raise CatalogueValidationError(f"{row['id']}: inconsistent Wikipedia revision")
     dims = row["principal_dimensions"]
     held = {name for name in DIMENSIONS if dims[name] is not None}
     if set(entry["values"]) != held:
@@ -136,33 +151,36 @@ def _check_reread(row: dict[str, Any], reread: dict[str, Any]) -> dict[str, Any]
         if value["status"] == "other quantity":
             raise CatalogueValidationError(
                 f"{row['id']}: re-read {name} is another quantity in the source; it cannot be held")
-        si = value["source_value"] * factors[value["source_unit"]]
-        if not math.isclose(si, dims[name], rel_tol=1e-5):
+        si = value["source_value"]
+        if value["source_unit"] == "LT":
+            si *= factors["LT"]
+            if not math.isfinite(si):
+                raise CatalogueValidationError(f"{row['id']}: {name} exceeds tonne range")
+            si = round(si)
+        if si != dims[name]:
             raise CatalogueValidationError(f"{row['id']}: re-read {name} differs from the held value")
     return entry
 
 
-def _positive(values: Iterable[float], name: str) -> list[float]:
-    values = list(values)
-    if not values:
-        raise ValueError(f"{name} must not be empty")
-    for value in values:
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
-                or not math.isfinite(value) or value <= 0):
-            raise ValueError(f"{name} must be finite and positive")
-    if len(set(values)) != len(values):
-        raise ValueError(f"{name} must be unique")
-    return [float(value) for value in values]
+def _positive(value: Any, name: str) -> float:
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not 0 < value <= sys.float_info.max):
+        raise ValueError(f"{name} must be finite and positive")
+    return float(value)
 
 
 def _sea_states(states: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    if not states:
+    if not isinstance(states, list) or not states:
         raise ValueError("sea_states must not be empty")
     names = set()
     for state in states:
+        if (not isinstance(state, dict) or not isinstance(state.get("name"), str)
+                or not state["name"].strip()):
+            raise ValueError("every sea state needs a name")
         if not isinstance(state.get("source"), str) or not state["source"].strip():
             raise ValueError("every sea state needs a named source")
-        _positive([state["hs_m"], state["tp_s"], state["gamma"]], "hs_m, tp_s and gamma")
+        for field in ("hs_m", "tp_s", "gamma"):
+            _positive(state.get(field), field)
         names.add(state["name"])
     if len(names) != len(states):
         raise ValueError("sea state names must be unique")
@@ -179,15 +197,31 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
 
     Raises:
         ValueError: empty or non-positive depths, a sea state without a source,
-            or a water depth not greater than the row's draft.
+            an unknown draft, or a water depth not greater than the row's draft.
     """
-    depths = _positive(water_depths_m, "water_depths_m")
+    if not isinstance(water_depths_m, Iterable) or isinstance(water_depths_m, (str, bytes, dict)):
+        raise ValueError("water_depths_m must be a sequence of depths")
+    depths = [_positive(value, "water_depths_m") for value in water_depths_m]
+    if not depths or len(set(depths)) != len(depths):
+        raise ValueError("water_depths_m must be nonempty and unique")
     states = _sea_states(sea_states)
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("rows must contain at least one host")
     cases = []
     for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("principal_dimensions"), dict):
+            raise ValueError("each host must supply principal_dimensions")
         dims = row["principal_dimensions"]
+        if dims.get("draft_m") is None or "draft_m" in row["gaps"]:
+            raise ValueError(f"{row['id']}: draft_m not established")
+        for field in DIMENSIONS:
+            if field in row["gaps"]:
+                if dims.get(field) is not None:
+                    raise ValueError(f"{row['id']}: {field} is a declared gap")
+            else:
+                _positive(dims.get(field), field)
         for depth in depths:
-            if dims["draft_m"] is not None and depth <= dims["draft_m"]:
+            if depth <= dims["draft_m"]:
                 raise ValueError(f"{row['id']}: water depth {depth:g} m does not exceed the "
                                  f"draft {dims['draft_m']:g} m")
             for state in states:

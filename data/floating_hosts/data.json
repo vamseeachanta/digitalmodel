@@ -10,7 +10,7 @@
   },
   "conventions": {
     "null": "not established; never assumed zero",
-    "values": "Each value equals the cited entry of the row's vessel_record in data/vessels/processed/particulars.csv, as transcribed from the source into data/vessels/raw/floating__particulars.json; the source revision and locator of each held value of the Wikipedia rows are in reread.json",
+    "values": "Each value equals the cited entry of the row's vessel_record in data/vessels/processed/particulars.csv. See data/vessels/raw/floating__particulars.json for the transcription and reread.json for revisions and locators.",
     "loa_m": "length overall; for the semi-submersible row, the hull length the source gives",
     "draft_m": "operating draft as the source gives it",
     "estimates": "radii of gyration and centres of gravity in data/vessels are estimates and are not carried here"
@@ -259,13 +259,13 @@
       "id": "drill_gustoprd12000_1",
       "status": "cited",
       "vessel_record": "drill_gustoprd12000_1",
-      "name": "GustoMSC PRD12000-class DP drillship (class-level record)",
+      "name": "Drillship (GustoMSC PRD12000 class link assumed)",
       "host_type": "drillship",
       "principal_dimensions": {
         "loa_m": 187.45,
         "beam_m": 39.01,
         "depth_m": null,
-        "draft_m": 9.91,
+        "draft_m": null,
         "displacement_t": null
       },
       "fairlead_positions": null,
@@ -274,11 +274,11 @@
       "rao_set": null,
       "citation_ids": [
         "drill_gustoprd12000_1-1",
-        "drill_gustoprd12000_1-2",
         "drill_gustoprd12000_1-3"
       ],
       "gaps": [
         "depth_m",
+        "draft_m",
         "displacement_t",
         "fairlead_positions",
         "hang_off_positions",

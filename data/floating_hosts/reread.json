@@ -2,7 +2,7 @@
   "schema_version": 1,
   "database": "floating_hosts",
   "reread_date": "2026-12-26",
-  "method": "Each Wikipedia article was read as wikitext (MediaWiki API, revision content) and each held value located in the infobox or body text. source_value and source_unit are the value and unit as printed; status 'matches' means the printed quantity is the held field, 'other quantity' means the number equals the held value but the source names a different quantity.",
+  "method": "Wikipedia locators refer to the infobox or body text of the pinned article revision. CSV locators name columns on the pinned file line (header on line 1). A match concerns the quantity and value only.",
   "unit_factors_to_si": {
     "m": 1.0,
     "t": 1.0,
@@ -273,9 +273,31 @@
         }
       },
       "in_source_not_held": {}
+    },
+    "drill_gustoprd12000_1": {
+      "citation_id": "drill_gustoprd12000_1-1",
+      "revision": {
+        "commit": "446315df1a70ffdcdcfc6afc3ecee1e5900dcc24",
+        "line": 1200,
+        "url": "https://github.com/vamseeachanta/worldenergydata/blob/446315df1a70ffdcdcfc6afc3ecee1e5900dcc24/packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/_data/curated/drilling_rigs.csv#L1200"
+      },
+      "values": {
+        "loa_m": {
+          "locator": "LOA_M",
+          "source_value": 187.45,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "beam_m": {
+          "locator": "BEAM_M",
+          "source_value": 39.01,
+          "source_unit": "m",
+          "status": "matches"
+        }
+      },
+      "in_source_not_held": {},
+      "note": "RIG_DESIGN and DRAFT_M are blank. The PRD12000 class link is assumed. Operating draft is not established. The Offshore design article describes the moonpool and supplies no principal dimensions."
     }
   },
-  "not_reread": {
-    "drill_gustoprd12000_1": "class-level record from worldenergydata drilling_rigs.csv and an Offshore magazine article; not re-read in this slice"
-  }
+  "not_reread": {}
 }
