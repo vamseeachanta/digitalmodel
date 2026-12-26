@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to E (#7103)."""
+"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to W (#7103)."""
 
 import hashlib
 import importlib.util
@@ -222,7 +222,7 @@ def test_wrong_sand_value_fails_oracle():
 
 def test_wrong_resistance_value_fails_oracle():
     data = builder().calculate()
-    data["pile_resistance"]["axial"]["open_end_bearing_kn"] = 6283.185307179586  # full base, not capped
+    data["pile_resistance"]["axial"]["open_end_bearing_kn"] = 6283.185307179586  # the cap, which does not bind
     with pytest.raises(AssertionError):
         assert_oracle(data)
 
@@ -1105,4 +1105,158 @@ def test_report_records_revision_u_and_f39_f40():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<b>F39, fixed (revision U).</b>", "<b>F40, fixed (revision U).</b>", "Table 4aj.",
                    "Table 4ak.", "<td>U</td>", "tabulated_py_curve"):
+        assert marker in page
+
+
+def assert_tabulated_py_curves_oracle(data):
+    # Revision V. tabulated_py_curves: F = F0 + (y - y0)(F1 - F0)/(y1 - y0) on a
+    # force table; p = F / (D L); p(z) linear in depth; F(+-y) = +-p D L (1 + s).
+    tc = data["tabulated_py_curves"]
+    s = tc["inputs"]
+
+    def lerp(x, xs, vs):
+        k = max(j for j in range(len(xs) - 1) if xs[j] <= x)
+        return vs[k] + (vs[k + 1] - vs[k]) * (x - xs[k]) / (xs[k + 1] - xs[k])
+
+    f = s["force_curve"]
+    for row in tc["force_evaluations"]:
+        hand = lerp(row["displacement_m"], f["displacement_m"], f["force_n"])
+        assert row["force_n"] == pytest.approx(hand, rel=1e-12)
+    forces = {row["displacement_m"]: row["force_n"] for row in tc["force_evaluations"]}
+    assert forces[0.03] == pytest.approx(4000.0, rel=1e-12)
+    assert forces[0.125] == pytest.approx(5500.0, rel=1e-12)
+    area = s["diameter_m"] * s["tributary_length_m"]
+    assert tc["pressure_from_force_pa"] == pytest.approx(forces[0.03] / area, rel=1e-12)
+    assert tc["pressure_from_force_pa"] == pytest.approx(2000.0, rel=1e-12)
+    assert tc["force_from_line_resistance_n"] == pytest.approx(
+        s["line_resistance_n_per_m"] * s["integration_length_m"], rel=1e-12)
+    q = s["quantum_n"]
+    assert tc["rounded_force_n"] == pytest.approx(math.ceil(s["force_to_round_n"] / q) * q, rel=1e-12)
+    a, b = s["pressure_curves"]
+    z = s["depth_m"]
+    w = (z - a["depth_m"]) / (b["depth_m"] - a["depth_m"])
+    mid = [pa + w * (pb - pa) for pa, pb in zip(a["pressure_pa"], b["pressure_pa"])]
+    assert tc["depth_pressure_pa"] == pytest.approx(mid, rel=1e-12)
+    assert tc["depth_pressure_pa"] == pytest.approx([0.0, 3400.0, 2800.0], rel=1e-12)
+    factor = area * (1 + s["sensitivity_ratio"])
+    positive = [(y, p * factor) for y, p in zip(a["displacement_m"][1:], mid[1:])]
+    hand = [(-y, -fv) for y, fv in reversed(positive)] + [(0.0, 0.0)] + positive
+    got = [(p["displacement_m"], p["force_n"]) for p in tc["springs"]]
+    assert len(got) == len(hand)
+    for (gy, gf), (hy, hf) in zip(got, hand):
+        assert gy == pytest.approx(hy, rel=1e-12)
+        assert gf == pytest.approx(hf, rel=1e-12)
+    assert got[-2][1] == pytest.approx(8500.0, rel=1e-12)
+    assert got[-1][1] == pytest.approx(7000.0, rel=1e-12)
+    for key, text in tc["refusals"].items():
+        assert text.startswith("ValueError: "), key
+
+
+def test_committed_tabulated_py_curves_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_tabulated_py_curves_oracle(data)
+
+
+def test_api_replay_tabulated_py_curves_match_hand_values():
+    assert_tabulated_py_curves_oracle(builder().calculate())
+
+
+def test_wrong_tabulated_py_curves_value_fails_oracle():
+    data = builder().calculate()
+    data["tabulated_py_curves"]["springs"][-1]["force_n"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_tabulated_py_curves_oracle(data)
+
+
+def test_report_records_revision_v_and_f41_f42():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F41, fixed (revision V).</b>", "<b>F42, fixed (revision V).</b>", "Table 4am.",
+                   "Table 4an.", "Table 4ao.", "<td>V</td>", "symmetric_spring_points"):
+        assert marker in page
+
+
+def assert_lateral_soil_springs_oracle(data):
+    # Revision W. lateral_soil_springs: clay F = (p/pu) pu D h at y = r yc with
+    # p/pu = 0.5 r^(1/3) (cyclic: capped at 0.72, softened to 0.72 z/XR between
+    # r = 3 and 15); sand F = h A pu tanh(k z y / (A pu)); tail F_last x factor.
+    ls = data["lateral_soil_springs"]
+    c = ls["inputs"]["clay"]
+    yc = 2.5 * c["strain_at_half_strength_one"] * c["diameter_m"]
+    pu = min(3 * c["undrained_strength_pa"] + c["effective_unit_weight_n_per_m3"] * c["depth_m"]
+             + c["empirical_j_one"] * c["undrained_strength_pa"] * c["depth_m"] / c["diameter_m"],
+             9 * c["undrained_strength_pa"])
+    assert pu == pytest.approx(150000.0, rel=1e-12)
+    assert ls["clay_ultimate_pressure_pa"] == pytest.approx(pu, rel=1e-12)
+    xr = max(6 * c["diameter_m"] * c["undrained_strength_pa"]
+             / (c["effective_unit_weight_n_per_m3"] * c["diameter_m"]
+                + c["empirical_j_one"] * c["undrained_strength_pa"]), 2.5 * c["diameter_m"])
+    assert ls["clay_transition_depth_m"] == pytest.approx(xr, rel=1e-12)
+    scale = pu * c["diameter_m"] * ls["inputs"]["tributary_length_m"]
+
+    def mirrored(positive):
+        return [(-y, -f) for y, f in reversed(positive)] + [(0.0, 0.0)] + positive
+
+    def same(got, hand):
+        assert len(got) == len(hand)
+        for (gy, gf), (hy, hf) in zip(got, hand):
+            assert gy == pytest.approx(hy, rel=1e-12, abs=1e-15)
+            assert gf == pytest.approx(hf, rel=1e-12, abs=1e-9)
+
+    def pts(curve):
+        return [(p["displacement_m"], p["force_n"]) for p in curve]
+
+    st = ls["inputs"]["clay_static"]
+    pos = [(yc * r, scale * 0.5 * r ** (1 / 3)) for r in st["ratios"]]
+    pos.append((st["tail_displacement_m"], pos[-1][1] * st["tail_factor_one"]))
+    same(pts(ls["clay_static"]), mirrored(pos))
+    assert pts(ls["clay_static"])[-2][1] == pytest.approx(300000.0, rel=1e-12)
+    cy = ls["inputs"]["clay_cyclic"]
+    dr = min(1.0, c["depth_m"] / xr)
+    fr = [min(0.5 * r ** (1 / 3), 0.72) if r <= 3 else 0.72 * (1 - (1 - dr) * min((r - 3) / 12, 1))
+          for r in cy["ratios"]]
+    pos = [(yc * r, scale * f) for r, f in zip(cy["ratios"], fr)]
+    pos.append((cy["tail_displacement_m"], pos[-1][1] * cy["tail_factor_one"]))
+    same(pts(ls["clay_cyclic"]), mirrored(pos))
+    assert [f for _, f in pos[:5]] == pytest.approx([150000.0, 216000.0, 189000.0, 162000.0, 162000.0],
+                                                    rel=1e-12)
+    s = ls["inputs"]["sand"]
+    pu_s = min((s["c1_one"] * s["depth_m"] + s["c2_one"] * s["diameter_m"])
+               * s["effective_unit_weight_n_per_m3"] * s["depth_m"],
+               s["c3_one"] * s["diameter_m"] * s["effective_unit_weight_n_per_m3"] * s["depth_m"])
+    a_pu = max(3 - 0.8 * s["depth_m"] / s["diameter_m"], 0.9) * pu_s
+    assert a_pu == pytest.approx(143000.0, rel=1e-12)
+    kz = s["subgrade_modulus_n_per_m3"] * s["depth_m"]
+    sc = ls["inputs"]["sand_curve"]
+    y_t = a_pu * math.atanh(sc["target_resistance_fraction_one"]) / kz
+    h = ls["inputs"]["tributary_length_m"]
+    pos = [(y_t * f, h * a_pu * math.tanh(kz * y_t * f / a_pu)) for f in sc["fractions"]]
+    pos.append((sc["tail_displacement_m"], pos[-1][1] * sc["tail_factor_one"]))
+    same(pts(ls["sand_static"]), mirrored(pos))
+    assert pos[1][1] == pytest.approx(257400.0, rel=1e-12)
+    assert ls["fraction_at_ratio_27"] == pytest.approx(1.5, rel=1e-15)
+    for key, text in ls["refusals"].items():
+        assert text.startswith("ValueError: "), key
+
+
+def test_committed_lateral_soil_springs_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_lateral_soil_springs_oracle(data)
+
+
+def test_api_replay_lateral_soil_springs_match_hand_values():
+    assert_lateral_soil_springs_oracle(builder().calculate())
+
+
+def test_wrong_lateral_soil_springs_value_fails_oracle():
+    data = builder().calculate()
+    data["lateral_soil_springs"]["clay_cyclic"][-3]["force_n"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_lateral_soil_springs_oracle(data)
+
+
+def test_report_records_revision_w_and_f43_to_f45():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F43, fixed (revision W).</b>", "<b>F44, fixed (revision W).</b>",
+                   "<b>F45, fixed (revision W).</b>", "Table 4ap.", "Table 4aq.", "Table 4ar.",
+                   "Table 4as.", "<td>W</td>", "sand_spring_curve"):
         assert marker in page

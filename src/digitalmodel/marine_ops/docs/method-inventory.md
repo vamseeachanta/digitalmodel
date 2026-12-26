@@ -24,7 +24,8 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 14 | 2026-12-24 | Add the `dp_thrust_allocation.py` helper `_rate_rows` (rate limits on the thrust change, #3929) and the moved `allocate_thrust` line; correct the stated total to 153 definitions. |
 | 15 | 2026-12-24 | Update the line numbers of the two `dp_capability_plot.py` definitions and three `operation_envelope.py` helpers after both plot functions began to check the output extension with the shared `common/figure_path.py` (after-merge read of #6919). The definitions and their relations are unchanged. |
 | 16 | 2026-12-25 | Add the `dp_thrust_allocation.py` helper `_least_cost` and the moved `_rate_rows`, `allocate_thrust` and `dp_capability.py` lines (after-merge read of #7071: held thrusters and limits that are just met); add `floating_hosts.py` (floating host catalogue, #7304), which #7433 merged without inventory rows; correct the stated total to 24 files and 159 definitions. |
-| 17 | 2026-12-25 | Update the line numbers of the three `dp_capability_table.py` definitions after the follow-up to #6793 (fixed-thruster limits, worst-case failure points, thrust at the tolerance compared with `common.limits.within_limit`). The definitions and their relations are unchanged. |
+| 17 | 2026-12-25 | Add the `dp_thrust_allocation.py` helper `_frank_wolfe` (least cost in the last widened pass when SLSQP fails) and the moved `_rate_rows`, `_least_cost` and `allocate_thrust` lines (after-merge read of #7632); correct the stated total to 160 definitions. |
+| 18 | 2026-12-25 | Update the line numbers of the three `dp_capability_table.py` definitions after the follow-up to #6793 (fixed-thruster limits, worst-case failure points, thrust at the tolerance compared with `common.limits.within_limit`). The definitions and their relations are unchanged. |
 
 ## Evidence and search scope
 
@@ -86,7 +87,7 @@ source comparison. Formal registration of missing families remains open.
 | `dp_capability_plot.py` | 2 |
 | `dp_capability_table.py` | 3 |
 | `dp_environment_loads.py` | 5 |
-| `dp_thrust_allocation.py` | 3 |
+| `dp_thrust_allocation.py` | 4 |
 | `envelope_numerics.py` | 8 |
 | `failure_sequence.py` | 5 |
 | `floating_hosts.py` | 5 |
@@ -100,7 +101,7 @@ source comparison. Formal registration of missing families remains open.
 | `rudder_forces.py` | 7 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 24 direct files and 159 explicit definitions.
+Total: 24 direct files and 160 explicit definitions.
 
 ## Direct definitions
 
@@ -163,9 +164,10 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_environment_loads.py` | `combined_load` | 61 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `combined_load.load` | 68 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `environment_loads` | 77 | DP capability polar | wrapper | not mapped |
-| `dp_thrust_allocation.py` | `_rate_rows` | 70 | DP thrust allocation | helper | not mapped |
-| `dp_thrust_allocation.py` | `_least_cost` | 118 | DP thrust allocation | helper | not mapped |
-| `dp_thrust_allocation.py` | `allocate_thrust` | 177 | DP thrust allocation | independent | not mapped |
+| `dp_thrust_allocation.py` | `_rate_rows` | 71 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `_least_cost` | 119 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `_frank_wolfe` | 205 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `allocate_thrust` | 236 | DP thrust allocation | independent | not mapped |
 | `envelope_numerics.py` | `positive` | 10 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `finite_grid` | 15 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `validate_operation` | 24 | envelope validation and quadrature | helper | not mapped |
