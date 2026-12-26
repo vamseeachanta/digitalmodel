@@ -153,3 +153,38 @@ def test_two_point_profile_integrates_the_shaft_between_the_cpt_nodes():
                                           inner_diameter_m=0.0, penetration_m=20.0,
                                           load_direction="tension")
     assert tension.shaft_kn == pytest.approx(fine_tension.shaft_kn, rel=1e-3)
+
+
+def test_review_case_error_is_about_0_00315_percent_not_within_0_003():
+    # After-merge read of #8507: the review case gives 4481.765053 kN against a 1e-4 m
+    # midpoint integral of 4481.906249 kN; (4481.906249 - 4481.765053) / 4481.906249
+    # = 0.141196 / 4481.906249 = 3.15036e-5 = 0.00315 %, above the 0.003 % first stated.
+    depth = np.array([0.0, 21.5])
+    cap = fugro05_axial_capacity(depth, np.full(2, 10000.0), 10.0 * depth,
+                                 outer_diameter_m=1.0, inner_diameter_m=0.0, penetration_m=20.0)
+    z = np.arange(0.0, 20.0, 1e-4) + 5e-5
+    h_r = (20.0 - z) / 0.5
+    shape = np.where(h_r >= 4.0, np.maximum(h_r, 1e-300) ** -0.9, 4.0 ** -0.9 * h_r / 4.0)
+    reference = math.pi * float(np.sum(0.08 * 10000.0 * (z / 10.0) ** 0.05 * shape) * 1e-4)
+    error = (reference - cap.shaft_kn) / reference
+    assert error == pytest.approx(3.15036e-5, rel=1e-4)
+    assert 3.0e-5 < error < 3.2e-5
+
+
+def test_shaft_still_depends_slightly_on_cpt_sampling():
+    # After-merge read of #8507: closed D 1 m, L 100 m, qc 15 MPa, s'v = 10 z. Two CPT
+    # nodes give 12581.482403 kN; 10151 nodes (10 mm) give 12581.625332 kN. The grid
+    # reduces the dependence (0.142929 / 12581.625332 = 1.136e-5) but does not remove it,
+    # and the limits say so.
+    def shaft(depth):
+        return fugro05_axial_capacity(depth, np.full(depth.size, 15000.0), 10.0 * depth,
+                                      outer_diameter_m=1.0, inner_diameter_m=0.0,
+                                      penetration_m=100.0).shaft_kn
+    sparse, dense = shaft(np.array([0.0, 101.5])), shaft(np.linspace(0.0, 101.5, 10151))
+    assert sparse == pytest.approx(12581.482403, abs=1e-5)
+    assert dense == pytest.approx(12581.625332, abs=1e-5)
+    assert (dense - sparse) / dense == pytest.approx(1.136e-5, rel=1e-3)
+    limits = fugro05_axial_capacity(np.array([0.0, 101.5]), np.full(2, 15000.0),
+                                    np.array([0.0, 1015.0]), outer_diameter_m=1.0,
+                                    inner_diameter_m=0.0, penetration_m=100.0).limits
+    assert any("reduces, not removes" in item and "sampled" in item for item in limits)
