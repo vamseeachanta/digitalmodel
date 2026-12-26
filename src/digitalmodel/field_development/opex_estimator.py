@@ -176,8 +176,8 @@ def estimate_opex(
     """
     # --- Validation ---
     # #6299: NaN passed the <= / < checks and gave a NaN OPEX.
-    _v.finite("production_capacity_bopd", production_capacity_bopd)
-    _v.finite("field_age_years", field_age_years)
+    production_capacity_bopd = _v.finite("production_capacity_bopd", production_capacity_bopd)
+    field_age_years = _v.finite("field_age_years", field_age_years)
     if production_capacity_bopd <= 0:
         raise ValueError(
             f"production_capacity_bopd must be positive, got {production_capacity_bopd!r}. "

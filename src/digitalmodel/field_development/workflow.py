@@ -43,6 +43,7 @@ from digitalmodel.field_development.concept_selection import (
     concept_selection,
 )
 from digitalmodel.field_development.economics import (
+    DEFAULT_RECOVERY_FACTOR,
     EconomicsInput,
     EconomicsResult,
     FiscalRegime,
@@ -66,7 +67,7 @@ class FieldDevelopmentSpec:
     # Required
     field_name: str
     water_depth_m: float
-    reservoir_size_mmbbl: float
+    reservoir_size_mmbbl: float  # original oil in place
     production_capacity_bopd: float
     oil_price_usd_per_bbl: float
     discount_rate: float
@@ -171,6 +172,7 @@ def _spec_to_economics_input(
         abex_usd_mm=spec.abex_usd_mm,
         carbon_cost_usd_per_tonne=spec.carbon_cost_usd_per_tonne,
         region=spec.region,
+        tieback_distance_km=spec.distance_to_infra_km if host_type == "Subsea_Tieback" else None,
     )
 
 
@@ -197,10 +199,13 @@ def evaluate_field_development(
     # Step 1: Concept selection
     concept = concept_selection(
         water_depth=spec.water_depth_m,
-        reservoir_size_mmbbl=spec.reservoir_size_mmbbl,
+        reservoir_size_mmbbl=spec.reservoir_size_mmbbl * DEFAULT_RECOVERY_FACTOR,
         distance_to_infra_km=spec.distance_to_infra_km,
         fluid_type=spec.fluid_type,
     )
+
+    if not concept.ranked_options or concept.ranked_options[0].score <= 0:
+        raise ValueError(f"No viable host concepts for water_depth_m={spec.water_depth_m}")
 
     # Step 2: Economics evaluation for the selected host
     econ_input = _spec_to_economics_input(spec, concept.selected_host.value)
@@ -240,7 +245,7 @@ def compare_concepts(
 
     concept = concept_selection(
         water_depth=spec.water_depth_m,
-        reservoir_size_mmbbl=spec.reservoir_size_mmbbl,
+        reservoir_size_mmbbl=spec.reservoir_size_mmbbl * DEFAULT_RECOVERY_FACTOR,
         distance_to_infra_km=spec.distance_to_infra_km,
         fluid_type=spec.fluid_type,
     )

@@ -447,3 +447,53 @@ class TestPhysicsSanity:
             area = math.pi * c["inner_diameter_m"] ** 2 / 4.0
             rate = c["velocity_m_per_s"] * area * 86_400.0
             assert rate == pytest.approx(SWEEP_KWARGS["rate_m3_per_day"], rel=1e-9)
+
+
+def _export_config():
+    return {
+        "field": {"name": "Synthetic"},
+        "surface": dict(kind="synthetic", nx=2, ny=2, x_min_m=0, x_max_m=2200,
+                        y_min_m=0, y_max_m=100, base_elevation_m=-100, amplitude_m=0,
+                        x_wavelength_m=100, y_wavelength_m=100),
+        "assets": [
+            dict(id="W", kind="well", x_m=0, y_m=0, rate_m3_per_day=300),
+            dict(id="M", kind="manifold", x_m=100, y_m=0),
+            dict(id="H", kind="host", x_m=2100, y_m=0),
+        ],
+        "connections": [
+            {"id": "J", "kind": "jumper", "from": "W", "to": "M", "roughness_m": 0.000045},
+            {"id": "E", "kind": "flowline", "from": "M", "to": "H", "roughness_m": 0.000045},
+        ],
+    }
+
+
+def _sweep_export(config):
+    skipped = []
+    fluid = dict(density_kg_per_m3=850, viscosity_pa_s=0.002)
+    rows = sweep_layout_flowlines(build_layout_model(config), fluid, 2000, 1500,
+                                  skipped_connections=skipped)
+    return {row["id"]: row for row in rows}, {row["id"] for row in skipped}
+
+
+def test_unresolved_export():
+    config = _export_config()
+    config["assets"].append(dict(id="U", kind="well", x_m=200, y_m=0))
+    config["connections"].append({**config["connections"][0], "id": "K", "from": "U"})
+    rows, skipped = _sweep_export(config)
+    assert "E" not in rows and skipped == {"K", "E"}
+    config["connections"][1]["rate_m3_per_day"] = 600
+    assert _sweep_export(config)[0]["E"]["selected"]["nps"] == 4
+
+
+@pytest.mark.parametrize("host_z,pressure", [(-98, 1841.27), (-100, 1857.94)])
+def test_connected_well_is_counted_once(host_z, pressure):
+    # At 300 m3/d, f=0.026149 and v=0.728014 m/s give 158.73 kPa
+    # friction over 2100 m. A 2 m descent adds 850 * g * 2 / 1000 kPa.
+    config = _export_config()
+    config["surface"]["base_elevation_m"] = host_z
+    config["assets"][0]["z_m"] = -100
+    config["assets"][1].update(kind="tree", x_m=0, z_m=-98)
+    row = _sweep_export(config)[0]["E"]
+    assert row["rate_m3_per_day"] == 300
+    assert row["selected"]["nps"] == 3
+    assert row["selected"]["arrival_pressure_kpa"] == pytest.approx(pressure, abs=0.01)

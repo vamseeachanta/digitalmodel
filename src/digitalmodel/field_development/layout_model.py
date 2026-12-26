@@ -67,11 +67,12 @@ from typing import Any, Optional
 import numpy as np
 import yaml
 
+from digitalmodel.common.validate import finite, in_range, positive
 from digitalmodel.marine_ops.marine_analysis.catenary.simplified import (
     SimplifiedCatenarySolver,
 )
 
-from .onshore_layout import TerrainGrid, build_terrain
+from .onshore_layout import TerrainGrid, _drape_leg, build_terrain
 
 # --- schema vocabulary -------------------------------------------------------
 #: Recognized asset kinds (surface-placed field infrastructure). The renewables
@@ -195,6 +196,8 @@ class RoutedConnection:
     voltage_kv: Optional[float] = None
     conductor_size_mm2: Optional[float] = None
     properties: dict[str, Any] = field(default_factory=dict)
+    riser_shape: str = "straight"
+    riser_hangoff_deg: Optional[float] = None
 
 
 @dataclass
@@ -316,7 +319,7 @@ def _validate_schema(config: dict[str, Any], source: str) -> None:
             if key not in spec:
                 raise ValueError(f"{source}: asset {asset_id!r} missing {key!r}")
         rated_power = spec.get("rated_power_mw")
-        if rated_power is not None and float(rated_power) <= 0.0:
+        if rated_power is not None and finite("rated_power_mw", rated_power) <= 0.0:
             raise ValueError(
                 f"{source}: asset {asset_id!r} rated_power_mw must be > 0 "
                 f"(got {rated_power})"
@@ -375,6 +378,8 @@ def _validate_electrical(
                 f"power-only asset {ref!r} ({ref_kind!r}); use an electrical "
                 f"connection ({sorted(ELECTRICAL_CONNECTION_KINDS)})"
             )
+    if spec.get("conductor_size_mm2") is not None:
+        positive("conductor_size_mm2", spec["conductor_size_mm2"])
     voltage = spec.get("voltage_kv")
     if voltage is not None:
         if not electrical:
@@ -383,7 +388,7 @@ def _validate_electrical(
                 f"but is not an electrical kind "
                 f"({sorted(ELECTRICAL_CONNECTION_KINDS)})"
             )
-        if float(voltage) <= 0.0:
+        if finite("voltage_kv", voltage) <= 0.0:
             raise ValueError(
                 f"{source}: connection {conn_id!r} voltage_kv must be > 0 "
                 f"(got {voltage})"
@@ -420,26 +425,6 @@ def _place_asset(spec: dict[str, Any], surface: TerrainGrid) -> LayoutAsset:
     )
 
 
-def _drape_leg(
-    surface: TerrainGrid,
-    p0: tuple[float, float],
-    p1: tuple[float, float],
-    sample_spacing_m: float,
-) -> np.ndarray:
-    """One straight plan leg p0 -> p1, sampled and draped over the surface.
-
-    Returns an (n+1, 3) array including both endpoints; z is the bilinear
-    surface elevation at each sample.
-    """
-    plan_length = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
-    n_segments = max(1, int(math.ceil(plan_length / sample_spacing_m)))
-    t = np.linspace(0.0, 1.0, n_segments + 1)
-    xs = p0[0] + t * (p1[0] - p0[0])
-    ys = p0[1] + t * (p1[1] - p0[1])
-    zs = np.array([surface.elevation_at(x, y) for x, y in zip(xs, ys)])
-    return np.column_stack([xs, ys, zs])
-
-
 def _catenary_riser_polyline(
     p_prev_xy: tuple[float, float],
     host_xyz: tuple[float, float, float],
@@ -463,7 +448,7 @@ def _catenary_riser_polyline(
         return None
     try:
         result = SimplifiedCatenarySolver().solve_from_angle(
-            angle_deg=float(hangoff_deg), vertical_distance=water_depth_m
+            angle_deg=hangoff_deg, vertical_distance=water_depth_m
         )
     except (ValueError, TypeError, ArithmeticError):
         return None
@@ -475,13 +460,16 @@ def _catenary_riser_polyline(
     leg_length = float(np.linalg.norm(approach))
     if (
         not all(math.isfinite(v) and v > 0 for v in (arc, span, radius))
-        or span >= leg_length
+        or leg_length == 0
+        or (span > leg_length and not math.isclose(span, leg_length, rel_tol=1e-12))
     ):
         return None
     direction = approach / leg_length
     n_segments = max(1, int(math.ceil(arc / sample_spacing_m)))
     xs = np.linspace(0.0, span, n_segments + 1)
     xy = np.asarray(host_xyz[:2]) - (span - xs[:, None]) * direction
+    if math.isclose(span, leg_length, rel_tol=1e-12):
+        xy[0] = p_prev_xy
     zs = host_xyz[2] - water_depth_m + radius * (np.cosh(xs / radius) - 1)
     curve = np.column_stack([xy, zs])
     if not np.isfinite(curve).all():
@@ -521,7 +509,12 @@ def route_connection(
     under the host. Touchdown is placed at that datum and may lie off the
     terrain on a sloping seabed.
     """
+    sample_spacing_m = positive("sample_spacing_m", sample_spacing_m)
     riser_shape = spec.get("riser_shape", "straight")
+    hangoff = spec.get("riser_hangoff_deg")
+    if "riser_hangoff_deg" in spec:
+        hangoff = in_range("riser_hangoff_deg", hangoff, 0, 90,
+                           low_inclusive=False, high_inclusive=False)
     if riser_shape not in ("straight", "catenary"):
         raise ValueError(
             f"unknown riser_shape {riser_shape!r}; expected 'straight' or 'catenary'"
@@ -540,7 +533,9 @@ def route_connection(
 
     legs = []
     for p0, p1 in zip(plan_points[:-1], plan_points[1:]):
-        leg = _drape_leg(surface, p0, p1, sample_spacing_m)
+        # Off-surface endpoints use the specified spacing to define the riser.
+        leg = _drape_leg(surface, p0, p1, sample_spacing_m,
+                         include_crossings=a.on_surface and b.on_surface)
         legs.append(leg if not legs else leg[1:])  # drop duplicate joint point
     path = np.vstack(legs)
 
@@ -548,12 +543,16 @@ def route_connection(
         seabed_z = surface.elevation_at(b.x_m, b.y_m)
         curve = _catenary_riser_polyline(
             plan_points[-2], (b.x_m, b.y_m, b.z_m), b.z_m - seabed_z,
-            spec.get("riser_hangoff_deg", _DEFAULT_RISER_HANGOFF_DEG),
+            hangoff if hangoff is not None else _DEFAULT_RISER_HANGOFF_DEG,
             sample_spacing_m,
         )
-        if curve is not None:
+        if curve is not None and tuple(curve[0, :2]) == plan_points[-2]:
+            # Touchdown coincides with the last waypoint or starting asset.
+            path = np.vstack([*legs[:-1], curve[1:]]) if len(legs) > 1 else curve
+        elif curve is not None:
             seabed_leg = _drape_leg(
-                surface, plan_points[-2], tuple(curve[0, :2]), sample_spacing_m
+                surface, plan_points[-2], tuple(curve[0, :2]), sample_spacing_m,
+                include_crossings=False,
             )
             seabed_leg[-1] = curve[0]  # share the exact touchdown point
             prefix = [*legs[:-1], seabed_leg if len(legs) == 1 else seabed_leg[1:]]
@@ -591,6 +590,8 @@ def route_connection(
         roughness_m=None if roughness is None else float(roughness),
         voltage_kv=None if voltage is None else float(voltage),
         conductor_size_mm2=None if conductor is None else float(conductor),
+        riser_shape=riser_shape,
+        riser_hangoff_deg=hangoff,
         properties=extras,
     )
 
@@ -611,7 +612,9 @@ def build_layout_model(
     asset_map = {a.asset_id: a for a in assets}
 
     routing = config.get("routing") or {}
-    sample_spacing = float(routing.get("sample_spacing_m", _DEFAULT_SAMPLE_SPACING_M))
+    sample_spacing = positive(
+        "sample_spacing_m", routing.get("sample_spacing_m", _DEFAULT_SAMPLE_SPACING_M)
+    )
     connections = [
         route_connection(spec, asset_map, surface, sample_spacing)
         for spec in config["connections"]
@@ -679,6 +682,10 @@ def layout_model_to_config(model: FieldLayoutModel) -> dict[str, Any]:
             cspec["voltage_kv"] = c.voltage_kv
         if c.conductor_size_mm2 is not None:
             cspec["conductor_size_mm2"] = c.conductor_size_mm2
+        if c.riser_shape != "straight":
+            cspec["riser_shape"] = c.riser_shape
+        if c.riser_hangoff_deg is not None:
+            cspec["riser_hangoff_deg"] = c.riser_hangoff_deg
         cspec.update(c.properties)
         connections.append(cspec)
     return {

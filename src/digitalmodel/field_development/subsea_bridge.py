@@ -119,6 +119,11 @@ class SubseaFieldCatalog:
                 "SubseaFieldCatalog requires at least one field. "
                 "Check that the JSON data file is not empty."
             )
+        for field in fields:
+            if not math.isfinite(field.water_depth_m):
+                raise ValueError("water_depth_m must be finite")
+            if not math.isfinite(field.capacity_bopd):
+                raise ValueError("capacity_bopd must be finite")
         self._fields: list[GoMField] = list(fields)
 
     # ------------------------------------------------------------------
@@ -274,6 +279,10 @@ class SubseaFieldCatalog:
         >>> catalog.query(water_depth_min_m=1500, water_depth_max_m=2500)
         >>> catalog.query(host_type="Semi")
         """
+        for name, bound in (("water_depth_min_m", water_depth_min_m),
+                            ("water_depth_max_m", water_depth_max_m)):
+            if bound is not None and not math.isfinite(bound):
+                raise ValueError(f"{name} must be finite")
         if (
             water_depth_min_m is not None
             and water_depth_max_m is not None
@@ -402,14 +411,16 @@ class SubseaFieldCatalog:
         >>> match.field.name
         'Whale'
         """
-        if water_depth <= 0:
+        if not math.isfinite(water_depth) or water_depth <= 0:
             raise ValueError(
                 f"water_depth must be positive, got {water_depth!r}."
             )
-        if production_capacity <= 0:
+        if not math.isfinite(production_capacity) or production_capacity <= 0:
             raise ValueError(
                 f"production_capacity must be positive, got {production_capacity!r}."
             )
+        if not (0 < depth_weight < 1 and 0 < capacity_weight < 1):
+            raise ValueError("depth_weight and capacity_weight must be in (0, 1)")
         if not math.isclose(depth_weight + capacity_weight, 1.0, rel_tol=1e-6):
             raise ValueError(
                 f"depth_weight ({depth_weight}) + capacity_weight ({capacity_weight}) "
