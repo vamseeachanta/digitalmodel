@@ -265,7 +265,7 @@ functions:
     parameters: [equipment_weight_kn, pad_dims_m, soil_allowable_bearing_kpa, soil_class, lateral_force_kn, lateral_load, sds, force_height_m, eccentricity_m, pad_weight_kn, anchor_spacing_m]
     output: q_max_kpa
     expected: 31.09
-    source: hand, the tool example; 200 kN skid on a 4 m x 3 m, 72 kN pad on IBC 2021 class 4 sand, Fp 40 kN at 1.5 m, SDS 1.0 g. ASCE 7-16 12.4.2.3 (5) gives P = 1.14 x 272 = 310.08 kN and M = 0.7 x 40 x 1.5 = 42 kN m, e = 42 / 310.08 = 0.13545 m <= L / 6, q_max = 310.08 / 12 x (1 + 6 e / 4) = 25.84 + 42 x 6 / (3 x 16) = 31.09 kPa (the bearing entry of the result; aceengineer-website#654, digitalmodel#8061)
+    source: hand, the tool example; 200 kN skid on a 4 m x 3 m, 72 kN pad on IBC 2021 class 4 sand, an assumed synthetic lateral input of 40 kN at 1.5 m (website parity fixture), below the ASCE 7-16 Eq. 13.3-3 minimum of 60 kN (0.3 x 1.0 x 1.0 x 200) and not a calculated Fp, SDS 1.0 g. ASCE 7-16 2.4.5 combination 8, with seismic effects from 12.4.2, gives P = 1.14 x 272 = 310.08 kN and M = 0.7 x 40 x 1.5 = 42 kN m, e = 42 / 310.08 = 0.13545 m <= L / 6, q_max = 310.08 / 12 x (1 + 6 e / 4) = 25.84 + 42 x 6 / (3 x 16) = 31.09 kPa (the bearing entry of the result; aceengineer-website#654, digitalmodel#8061)
 
   - path: digitalmodel.materials.weld_preheat.weld_preheat
     tool: weld_preheat
@@ -411,6 +411,22 @@ functions:
     expected: 2048.364153627311
     source: website parity, generator_sizing_screen "Synthetic 1800 kW site at 1500 m and 40 C, 1000 kW units, n+1 (the tool example)" (aceengineer-website#655, digitalmodel fdeec718); by hand, altitude derating 1 - 0.01 x (1500 - 1000)/100 = 0.95, temperature derating 1 - 0.005 x (40 - 25) = 0.925, combined 0.87875, 1800 / 0.87875 = 2048.364 kW; the call also checks 3 units running and 4 in total (1000 kW units, n+1) and the step dip 0.15 x 1100 / (3750 + 0.15 x 1100) = 4.2146 % (step 400 / 0.8 + 600 = 1100 kVA). The derating rates are caller inputs, not ISO 8528 or ISO 3046-1 values (digitalmodel#8065)
 
+  - path: digitalmodel.power.generation_screens.microgrid_load_step_screen
+    tool: microgrid_load_step_screen
+    tool_file: mcp-server/tools/microgrid-load-step-screen.js
+    parameters: [inertia_constant_h_s, droop_pct, system_mva, step_load_mw, spinning_reserve_mw, governor_time_constant_s, load_damping_pu, nominal_frequency_hz, nadir_limit_hz, rocof_limit_hz_per_s]
+    output: frequency_nadir_deviation_hz
+    expected: -0.38953081775768245
+    source: hand, the tool example; 100 MVA island, H 5 s, 5 % droop, Tg 0.5 s, 10 MW step with 20 MW reserve, D 0, 60 Hz (aceengineer-website#643, digitalmodel#8065). Swing equation and droop governor (Kundur 1994, sections 3.9 and 11.1) give 5 s^2 + 10 s + 20 = 0, so wn = 2 rad/s and zeta = 0.5; x(t) = -0.02 [1/4 - (1/4) e^(-t) (cos sqrt(3) t - sin(sqrt(3) t) / sqrt(3))], whose minimum is at sqrt(3) t = 2 pi / 3, t = 1.2092 s, where the bracket is (1 + e^(-1.2092)) / 4; nadir deviation -0.02 x 0.324608 x 60 = -0.389531 Hz. The call also checks RoCoF -0.1 / (2 x 5) x 60 = -0.6 Hz/s, steady state -0.1 x 0.05 x 60 = -0.3 Hz and no load shed (step below reserve)
+
+  - path: digitalmodel.power.generation_screens.generation_capacity_reliability
+    tool: generation_capacity_reliability
+    tool_file: mcp-server/tools/generation-capacity-reliability.js
+    parameters: [unit_ratings_mw, forced_outage_rates, load_mw, n_plus_k]
+    output: loss_of_load_probability
+    expected: 0.0396
+    source: hand, the tool example; two 50 MW units at q = 0.02 serving a constant 60 MW load lose it when either is out, so LOLP = 1 - 0.98^2 = 2 x 0.02 x 0.98 + 0.02^2 = 0.0392 + 0.0004 = 0.0396 (two-state capacity outage table, Billinton and Allan 1996, chapter 2; aceengineer-website#630, digitalmodel#8065). The call also checks the N+1 case, 50 MW left after the largest unit is out, margin -10 MW, fails; expected available capacity 2 x 50 x 0.98 = 98 MW. The forced outage rate is a caller input, not an IEEE 493 value
+
   - path: digitalmodel.geotechnical.seabed_nonlinear_soil.initial_penetration_curve
     tool: seabed_penetration_resistance
     tool_file: mcp-server/tools/seabed-penetration-resistance.js
@@ -516,3 +532,35 @@ functions:
     output: total_kn
     expected: 7911.196047017801
     source: website parity, pile_axial_capacity_sand_cpt "Synthetic uniform sand on a 1 m grid, qc 10 MPa, closed-ended 1 m pile at 20 m (the tool example)" (aceengineer-website#636, tests/parity/mcp-parity/pile_axial_capacity_sand_cpt.json first case, digitalmodel e7bf7cd1; main 8fabc19c gives the same value); by hand, Lehane et al. (2020) Table 5 base q_b0.1 = (0.12 + 0.38 x Are) x qp with Are = 1 (closed-ended) and qp = 10000 kPa gives 5000 kPa, base 5000 x pi x 1^2 / 4 = 3926.991 kN; the call also checks that base, Are = 1 and PLR = 0; the shaft 3984.205 kN is the engine's integral of Table 4 on the 1 m grid, not a hand value (synthetic profile, no site data; digitalmodel#7316)
+
+  - path: digitalmodel.geotechnical.pile_axial_icp05.icp05_axial_capacity
+    tool: pile_axial_capacity_sand_icp05
+    tool_file: mcp-server/tools/pile-axial-capacity-sand-icp05.js
+    parameters: [depth_m, qc_kpa, sigma_v_kpa, outer_diameter_m, inner_diameter_m, penetration_m, delta_f_deg, relative_density, load_direction]
+    output: total_kn
+    expected: 5959.040659421058
+    source: website parity, pile_axial_capacity_sand_icp05 "Synthetic uniform sand on a 1 m grid, qc 10 MPa, closed-ended 1 m pile at 20 m, delta_f 29 deg (the tool example)" (aceengineer-website#672, merged b143cbe5, tests/parity/mcp-parity/pile_axial_capacity_sand_icp05.json first case, digitalmodel 3a8af295); by hand, Gandina (2018) Table 2.2 closed-ended qb0.1 / qc,avg = max(1 - 0.5 log10(1 / 0.036), 0.3) = max(0.278, 0.3) = 0.3 with qc,avg = 10000 kPa, base 0.3 x 10000 x pi x 1^2 / 4 = 2356.194 kN; the call also checks that base, qc,avg and R* = 0.5 m; the shaft 3602.846 kN is the engine's integral of Table 2.1 on the 1 m grid, not a hand value (synthetic profile, no site data; log read as log10 is an assumption of the module; digitalmodel#7316)
+
+  - path: digitalmodel.geotechnical.spudcan_clay_crust.stiff_over_soft_clay_screen
+    tool: spudcan_clay_crust_punch_through
+    tool_file: mcp-server/tools/spudcan-clay-crust-punch-through.js
+    parameters: [diameter_m, crust_thickness_m, su_crust_kpa, su_soft_kpa, soft_bottom_m, crust_weight_kn_m3, soft_weight_kn_m3, preload_kn, crust_cone_factor, depths_m, soft_gradient_kpa_m]
+    output: peak_load_kn
+    expected: 17049.42333103181
+    source: website parity, spudcan_clay_crust_punch_through "assumed 12 m spudcan, 3 m crust of 80 kPa over 15 kPa soft clay, 30,000 kN preload (the tool example)" (aceengineer-website#592, tests/parity/mcp-parity/spudcan_clay_crust_punch_through.json first case, digitalmodel 302017e4); by hand, the module's cylindrical punching form with 4 alpha = 3 at the seabed, 6.05 x 15 + 3 x 80 x 3 / 12 = 90.75 + 60 = 150.75 kPa, x pi x 12^2 / 4 = 17049.42 kN; the call also checks that 6.05 governs over 6.34 (155.1 kPa) and the punch-through flag at 30000 kN (assumed synthetic profile, no site data; digitalmodel#7713)
+
+  - path: digitalmodel.geotechnical.spudcan_zheng_2016.zheng_2016_peak_screen
+    tool: spudcan_stiff_over_soft_zheng_2016
+    tool_file: mcp-server/tools/spudcan-stiff-over-soft-zheng-2016.js
+    parameters: [diameter_m, crust_thickness_m, su_crust_kpa, su_soft_kpa, soft_gradient_kpa_m, q_u0_kpa]
+    output: q_peak_kpa
+    expected: 233.75462899347792
+    source: website parity, spudcan_stiff_over_soft_zheng_2016 "the tool example, Lee et al. (2022) Table 2, test T1 geometry, D = 12 m, t/D = 1, 36 kPa over 14 kPa, k = 0" (aceengineer-website#595, tests/parity/mcp-parity/spudcan_stiff_over_soft_zheng_2016.json first case, digitalmodel 448fe47b); q_peak is the engine's evaluation of the Zheng et al. (2016) fit as restated in Lee et al. (2022) Eqs. 2, 3, 6 and 7, not a hand value; by hand, the call checks peak_load_kn = q_peak x pi x 12^2 / 4 and the normalised inputs su_b / su_t = 14 / 36, t / D = 1 (digitalmodel#7713)
+
+  - path: digitalmodel.geotechnical.pile_capacity.alpha_method_capacity
+    tool: pile_axial_capacity_clay
+    tool_file: mcp-server/tools/pile-axial-capacity-clay.js
+    parameters: [D, L, Su, sigma_v, Nc, wall_thickness_m, tip_condition]
+    output: total_capacity_kn
+    expected: 4894.679727842867
+    source: 'website parity, pile_axial_capacity_clay "open-ended, 25 mm wall: the plugged tip governs" (the tool example; tests/parity/mcp-parity/pile_axial_capacity_clay.json, digitalmodel 94f20076); by hand, API RP 2GEO Sec. 8.1.3 with psi = 60 / 150 = 0.4, alpha = 0.5 x 0.4^-0.5 = 0.790569, f = 47.434 kPa, shaft 47.434 x pi x 1 x 30 = 4470.565 kN; tip Nc Su Ap = 9 x 60 x pi / 4 = 424.115 kN plugged, less than the unplugged 41.351 + 0.95 x 4470.565 = 4288.388 kN (Sec. 8.1.2); total 4894.680 kN; the call also checks alpha, the tip and its basis (synthetic case, no site data; digitalmodel#7316)'
