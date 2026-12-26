@@ -2,12 +2,14 @@
 # # Licensed under the MIT License. See LICENSE file for details.
 
 import importlib.util
+import io
 import json
 import posixpath
 import re
 import shlex
 import subprocess
 import sys
+import tarfile
 import textwrap
 from pathlib import Path
 
@@ -1297,11 +1299,17 @@ def test_real_manifest_pins_exist_and_select_contracts(monkeypatch: pytest.Monke
     domains = detector.parse_domains(root / "tests/DOMAINS.md")
     routes = head_pinned_domains(detector, domains)
     all_names = {d.name for d in domains}
-    readers = {
-        path: detector.git_file_text("HEAD", path) for path in tracked
-        if path.startswith("tests/") and path.endswith(".py")
-        and (Path(path).name.startswith("test_") or path.endswith("_test.py"))
-    }
+    # One archive read of tests/ at HEAD, not one git show per module (#5509).
+    with tarfile.open(fileobj=io.BytesIO(subprocess.check_output(
+        ["git", "archive", "--format=tar", "HEAD", "--", "tests/"],
+    ))) as archive:
+        readers = {
+            member.name: archive.extractfile(member).read().decode("utf-8")
+            for member in archive.getmembers()
+            if member.isfile() and member.name in tracked and member.name.endswith(".py")
+            and (Path(member.name).name.startswith("test_") or member.name.endswith("_test.py"))
+        }
+    assert len(readers) > 1000
     for manifest, pins in records.items():
         folder = Path(manifest).parent.as_posix() if "/" in manifest else manifest
         owning_tests = [path for path, text in readers.items() if folder in text]
@@ -2005,3 +2013,60 @@ def test_matrix_orders_only_selected_domains_by_recorded_seconds(tmp_path):
     assert detector.longest_first(domains, owners, timings) == domains
     timings.write_text(json.dumps({"a": 4, "b": 3, "c": 3, "d": 90}))
     assert detector.longest_first(domains, owners, timings) == [domains[2], domains[1], domains[0]]
+
+
+def test_record_readers_come_from_one_grep_per_revision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Nested record folders, a non-UTF-8 reader and a helper share one grep (#5509)."""
+    detector = load_detector_module()
+    init_repo(tmp_path)
+    write_pin_domains(tmp_path / "DOMAINS.md")
+    files = {
+        "src/a.py": b"A = 1\n", "src/b.py": b"B = 1\n",
+        "records/manifest.json": json.dumps({"src/a.py": "a" * 64}).encode(),
+        "records/deep/manifest.json": json.dumps({"src/b.py": "b" * 64}).encode(),
+        # Holds both folder strings: it reads both records.
+        "tests/citations/test_deep.py": b'PATH = "records/deep/manifest.json"\n',
+        # Latin-1 byte beside the shorter folder string only.
+        "tests/orcaflex/test_top.py": b'PATH = "records/manifest.json"  # \xe9\n',
+        # Not a test module: never a reader.
+        "tests/orcaflex/helper.py": b'PATH = "records/deep/manifest.json"\n',
+    }
+    for name, data in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_bytes(data)
+    head = commit_all(tmp_path, "nested records")
+    domains = detector.parse_domains(tmp_path / "DOMAINS.md")
+    real_run = subprocess.run
+    greps = []
+
+    def count_grep(args, **kwargs):
+        if args[:2] == ["git", "grep"]:
+            greps.append(args)
+        return real_run(args, **kwargs)
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(detector.subprocess, "run", count_grep)
+    routes = detector.git_pinned_domains(head, domains)
+    assert routes == {
+        "src/a.py": {"contracts", "citations", "orcaflex"},
+        "records/manifest.json": {"contracts", "citations", "orcaflex"},
+        "src/b.py": {"contracts", "citations"},
+        "records/deep/manifest.json": {"contracts", "citations"},
+    }
+    assert len(greps) == 1
+
+
+def test_folder_readers_without_searchable_folders_run_no_git(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No folder, or only folders with a line break, gets no readers (full matrix)."""
+    detector = load_detector_module()
+
+    def no_git(args, **kwargs):
+        raise AssertionError(args)
+
+    monkeypatch.setattr(detector.subprocess, "run", no_git)
+    assert detector.git_folder_readers("HEAD", set()) == {}
+    assert detector.git_folder_readers("HEAD", {"a\nb", "c\rd"}) == {"a\nb": [], "c\rd": []}

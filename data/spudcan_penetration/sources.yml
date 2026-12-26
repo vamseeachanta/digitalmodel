@@ -1,0 +1,32 @@
+# Row citation contract: schema.json defines every required citation field.
+# Required: title, publisher, url, catalogue_number, revision, date,
+# page, table, source_class and reuse_terms.
+# Each data row references a key below through citation_id.
+# Different value locators require separate citation entries.
+# Selected numerical facts only; the accepted manuscript states CC BY-NC-ND,
+# so no source text, table or figure is reproduced.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  hossain-2019-site-3:
+    title: "Measured and Calculated Spudcan Penetration Profiles for Case Histories in Sand-over-Clay (Hossain et al. 2019, accepted manuscript)"
+    publisher: "University of Western Australia research repository"
+    url: "https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/45701479/hossaintxt.pdf"
+    catalogue_number: null
+    revision: "Accepted manuscript; SHA-256 recorded in examples/data/jackup_screening/manifest.json (hossain_2019_manuscript); manuscript submitted July 2018 and revised October 2018; publication day and month not established, the date field gives the year"
+    date: "2019-01-01"
+    page: "Table 1 (p. 29) and Table 2 (p. 30), Site 3 rows; section 4.1(c), p. 16: Hu prediction, preload, no punch-through and final embedment; equation 1 (p. 5) interface strength datum"
+    table: "Tables 1-2"
+    source_class: "public_paper"
+    reuse_terms: "CC BY-NC-ND (accepted manuscript); selected numerical facts as transcribed in examples/data/jackup_screening/inputs.json and tests/geotechnical/test_spudcan.py; no text, table or figure reproduced"
+  hossain-2019-site-2:
+    title: "Measured and Calculated Spudcan Penetration Profiles for Case Histories in Sand-over-Clay (Hossain et al. 2019, accepted manuscript)"
+    publisher: "University of Western Australia research repository"
+    url: "https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/45701479/hossaintxt.pdf"
+    catalogue_number: null
+    revision: "Accepted manuscript; SHA-256 recorded in examples/data/jackup_screening/manifest.json (hossain_2019_manuscript); manuscript submitted July 2018 and revised October 2018; publication day and month not established, the date field gives the year"
+    date: "2019-01-01"
+    page: "Table 1 (p. 29) and Table 2 (p. 30), Site 2 rows; section 4.1(b), pp. 15-16: preload, punch-through on all three legs and final penetration; equation 1 (p. 5) interface strength datum"
+    table: "Tables 1-2"
+    source_class: "public_paper"
+    reuse_terms: "CC BY-NC-ND (accepted manuscript); selected numerical facts as transcribed in tests/geotechnical/test_spudcan.py; no text, table or figure reproduced"

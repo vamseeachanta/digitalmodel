@@ -105,6 +105,7 @@ def concrete_crushing_strain(bending_strain: float, strain_concentration_factor:
     concentration factor from the composite-section (Verley & Ness) response.
     """
     _nonnegative(bending_strain=bending_strain)
+    _v.real("strain_concentration_factor", strain_concentration_factor)
     if not math.isfinite(strain_concentration_factor) or strain_concentration_factor < 1.0:
         raise ValueError("strain_concentration_factor must be finite and >= 1.0")
     return strain_concentration_factor * bending_strain
@@ -183,9 +184,26 @@ def concrete_crushing_check(
 
 
 def minimum_route_radius(
-    bottom_tension: float, lateral_friction: float, submerged_weight_per_length: float
+    bottom_tension: float,
+    lateral_friction: float,
+    submerged_weight_per_length: float,
+    *,
+    passive_resistance_per_length: float = 0.0,
+    safety_factor: float = 1.0,
 ) -> float:
-    """Minimum stable route / lay radius ``R = F / (S * W)``.
+    """Minimum stable route / lay radius ``R = gamma * F / (S * W + F_R)``.
+
+    On a route curve the tensioned pipe pushes sideways with ``F / R`` per
+    length; the seabed holds it with friction ``S * W`` plus the passive
+    resistance ``F_R`` of the embedded pipe. With the defaults (``F_R = 0``,
+    ``gamma = 1``) this is ``R = F / (S * W)``, as before. Units are
+    consistent (for example N, N/m and m); nothing is converted.
+
+    Reference: the lateral equilibrium of a tensioned pipe on a curve, for
+    example Palmer and King, *Subsea Pipeline Engineering*, 2nd ed. (2008),
+    the chapter on route curves. Unconfirmed: the chapter and the equation
+    were not checked (issue #7834). The safety factor applied to the tension
+    follows the legacy design workbook until a published source is confirmed.
 
     Parameters
     ----------
@@ -195,16 +213,28 @@ def minimum_route_radius(
         Coefficient of lateral pipe-soil friction S [-].
     submerged_weight_per_length : float
         Submerged unit weight W of the pipeline [force/length].
+    passive_resistance_per_length : float, keyword-only
+        Passive lateral soil resistance F_R from embedment [force/length],
+        finite and >= 0; default 0.
+    safety_factor : float, keyword-only
+        Safety factor gamma on the tension [-], finite and >= 1; default 1.
 
     Returns
     -------
     float
         Minimum stable route radius [length].
     """
-    _nonnegative(bottom_tension=bottom_tension)
+    _nonnegative(bottom_tension=bottom_tension,
+                 passive_resistance_per_length=passive_resistance_per_length)
     _positive(lateral_friction=lateral_friction,
-              submerged_weight_per_length=submerged_weight_per_length)
-    return bottom_tension / (lateral_friction * submerged_weight_per_length)
+              submerged_weight_per_length=submerged_weight_per_length,
+              safety_factor=safety_factor)
+    if safety_factor < 1.0:
+        raise ValueError(f"safety_factor must be >= 1, got {safety_factor}")
+    resistance = lateral_friction * submerged_weight_per_length + passive_resistance_per_length
+    if resistance <= 0.0:
+        raise ValueError("lateral resistance S * W + F_R must be > 0")
+    return safety_factor * bottom_tension / resistance
 
 
 def route_radius_factor_of_safety(planned_radius: float, minimum_radius: float) -> float:
@@ -235,6 +265,7 @@ DEFAULT_MIN_REPAIR_LENGTH: float = 0.050  # 50 mm in metres
 def _validate_weld(total_weld_length, allowable_fraction, minimum_repair_length):
     _positive(total_weld_length=total_weld_length)
     _nonnegative(minimum_repair_length=minimum_repair_length)
+    _v.real("allowable_fraction", allowable_fraction)
     if not 0.0 < allowable_fraction <= 1.0:
         raise ValueError("allowable_fraction must be in (0, 1]")
 

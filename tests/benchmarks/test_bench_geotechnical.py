@@ -27,8 +27,7 @@ _spec.loader.exec_module(run)
 
 CASES = run.load_cases()
 
-_NUMPY_INT = "#5987: _finite/_number refuse NumPy integers (isinstance int, float)"
-_PILE_INPUTS = "#5988: pile_capacity does not check D or layer thickness"
+_NUMPY_INT = "#5987: _finite/_number refuse NumPy integers (isinstance int, float)"  # pile_resistance fixed after #7327
 _MUDMAT_SIGN = "#5990: mudmat_bearing_capacity accepts negative su and c'"
 _HANSEN_DEPTH = ("#5989: undrained Hansen sc x dc product (cross term) and k held at 1 for D/B > 1; "
                  "Hansen phi = 0 adds s'c + d'c")
@@ -36,10 +35,6 @@ _HANSEN_DEPTH = ("#5989: undrained Hansen sc x dc product (cross term) and k hel
 # Case id -> issue for a known discrepancy (do not change the module here).
 KNOWN_GAPS: dict[str, str] = {
     "py-int64-depth": _NUMPY_INT,
-    "sandlat-int64-depth": _NUMPY_INT,
-    "pile-alpha-nan-diameter": _PILE_INPUTS,
-    "pile-alpha-negative-diameter": _PILE_INPUTS,
-    "pile-multilayer-negative-thickness": _PILE_INPUTS,
     "mudmat-undrained-embedded-DB0p5": _HANSEN_DEPTH,
     "mudmat-undrained-deep-DB2": _HANSEN_DEPTH,
     "mudmat-negative-su": _MUDMAT_SIGN,

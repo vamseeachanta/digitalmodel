@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "database": "environmental_load_cases",
+  "units": {"return_period_years": "year", "direction_count": "count"},
+  "return_period_rules": [
+    {"id": "permanent-mooring-uls", "status": "cited", "citation_id": "iso19901-7-dis-2004-6.4.2.2.1",
+     "application": "permanent mooring, ULS environmental design event (exceptions in 6.4.2.2.2 to 6.4.2.2.4 not encoded)",
+     "comparator": "equal", "return_period_years": 100},
+    {"id": "mobile-mooring-away", "status": "cited", "citation_id": "iso19901-7-dis-2004-6.4.2.3.1",
+     "application": "mobile mooring beyond the mooring footprint of other installations, ULS",
+     "comparator": "at_least", "return_period_years": 5},
+    {"id": "mobile-mooring-cyclone-floor", "status": "cited", "citation_id": "iso19901-7-dis-2004-6.4.2.3.1",
+     "application": "mobile mooring, reduced tropical-cyclone-season return period after evacuation and risk analysis: lower bound",
+     "comparator": "at_least", "return_period_years": 1},
+    {"id": "mobile-mooring-near-installations", "status": "cited", "citation_id": "iso19901-7-dis-2004-6.4.2.3.2",
+     "application": "mobile mooring within the mooring footprint of other installations, ULS",
+     "comparator": "at_least", "return_period_years": 10},
+    {"id": "als-neglect-above", "status": "cited", "citation_id": "iso19901-7-dis-2004-6.4.5",
+     "application": "ALS accidental events that may be neglected",
+     "comparator": "above", "return_period_years": 10000}
+  ],
+  "combination_rules": [
+    {"id": "iso19901-7-a6422-wave", "status": "cited", "citation_id": "iso19901-7-dis-2004-a.6.4.2.2",
+     "governing": "wave", "associated": ["wind", "current"]},
+    {"id": "iso19901-7-a6422-wind", "status": "cited", "citation_id": "iso19901-7-dis-2004-a.6.4.2.2",
+     "governing": "wind", "associated": ["wave", "current"]},
+    {"id": "iso19901-7-a6422-current", "status": "cited", "citation_id": "iso19901-7-dis-2004-a.6.4.2.2",
+     "governing": "current", "associated": ["wave", "wind"]}
+  ],
+  "direction_count_rules": [
+    {"id": "fls-direction-count", "status": "cited", "citation_id": "iso19901-7-dis-2004-9.3.3.1",
+     "application": "FLS long-term environment, typical number of directions",
+     "minimum": 8, "maximum": 12}
+  ],
+  "associated_return_period_rules": [
+    {"id": "dnv-os-e301-a205", "status": "cited", "citation_id": "dnv-os-e301-2010-ch2-sec1-a205",
+     "application": "ULS and ALS mooring line response in Norwegian waters and some other extra-tropical locations; less adequate as current load effects grow (A205) and not necessarily adequate with significant VIM (Ch.2 Sec.1 D401)",
+     "return_periods_years": {"wave": 100, "wind": 100, "current": 10}}
+  ],
+  "alignment_rules": [
+    {"id": "dnv-os-e301-b507-collinear", "status": "cited", "citation_id": "dnv-os-e301-2010-ch2-sec1-b507",
+     "application": "weather-vaneing units dependent on heading control without site-specific direction data (B506, B507); also freely weather-vaneing units (B508)",
+     "wave_relative_to_bow_deg": 15, "wind_relative_to_wave_deg": 0, "current_relative_to_wave_deg": 0},
+    {"id": "dnv-os-e301-b507-non-collinear", "status": "cited", "citation_id": "dnv-os-e301-2010-ch2-sec1-b507",
+     "application": "weather-vaneing units dependent on heading control without site-specific direction data (B506, B507); also freely weather-vaneing units (B508); wind and current from the same side",
+     "wave_relative_to_bow_deg": 0, "wind_relative_to_wave_deg": 30, "current_relative_to_wave_deg": 45}
+  ],
+  "dominant_effect_candidate_rules": [
+    {"id": "dnv-os-e301-a206-squall-other-1yr", "status": "cited", "citation_id": "dnv-os-e301-2010-ch2-sec1-a206",
+     "application": "ULS and ALS mooring line response where environmental effects combine in more complex ways: each likely dominant effect takes a 100-year return period in turn, and the range of potentially critical cases is to be shown covered (A206)",
+     "dominant": "squall_wind", "dominant_return_period_years": 100, "wave_basis": "wind seas arising from the squall",
+     "other_effects": {"basis": "return_period", "return_period_years": 1}},
+    {"id": "dnv-os-e301-a206-squall-other-absent", "status": "cited", "citation_id": "dnv-os-e301-2010-ch2-sec1-a206",
+     "application": "ULS and ALS mooring line response where environmental effects combine in more complex ways: each likely dominant effect takes a 100-year return period in turn, and the range of potentially critical cases is to be shown covered (A206)",
+     "dominant": "squall_wind", "dominant_return_period_years": 100, "wave_basis": "wind seas arising from the squall",
+     "other_effects": {"basis": "absent", "extent": "some or all other effects"}},
+    {"id": "dnv-os-e301-a206-current-other-5pct", "status": "cited", "citation_id": "dnv-os-e301-2010-ch2-sec1-a206",
+     "application": "ULS and ALS mooring line response where environmental effects combine in more complex ways: each likely dominant effect takes a 100-year return period in turn, and the range of potentially critical cases is to be shown covered (A206)",
+     "dominant": "current", "dominant_return_period_years": 100,
+     "other_effects": {"basis": "exceedance_probability", "probability": 0.05}},
+    {"id": "dnv-os-e301-a206-current-other-95pct", "status": "cited", "citation_id": "dnv-os-e301-2010-ch2-sec1-a206",
+     "application": "ULS and ALS mooring line response where environmental effects combine in more complex ways: each likely dominant effect takes a 100-year return period in turn, and the range of potentially critical cases is to be shown covered (A206)",
+     "dominant": "current", "dominant_return_period_years": 100,
+     "other_effects": {"basis": "exceedance_probability", "probability": 0.95}}
+  ],
+  "not_established": [
+    "Associated (non-governing) return periods or conditional values for the ISO/DIS 19901-7 event types: A.6.4.2.2 names associated conditions without a numeric return period; the caller supplies them. DNV-OS-E301 (October 2010) Ch.2 Sec.1 A205 gives one combination (associated_return_period_rules); A206 gives dominant-effect candidates (dominant_effect_candidate_rules) without magnitudes for the other effects, which the caller supplies.",
+    "Relative wind, wave and current direction offsets in general: ISO/DIS 19901-7 clause 7.4.6 requires the most unfavourable site-consistent combination without a numeric offset. DNV-OS-E301 (October 2010) Ch.2 Sec.1 B507 gives offsets for weather-vaneing units without site data (alignment_rules); other units take caller offsets.",
+    "Values of the published ISO 19901-7 editions, API RP 2SK and DNV-OS-E301 editions other than October 2010 have not been checked in this dataset."
+  ]
+}

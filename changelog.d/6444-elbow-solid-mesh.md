@@ -1,0 +1,1 @@
+- Add `elbow_solid_mesh`, a C3D20 solid mesh of a 90 degree elbow through the wall thickness, sharing the shell mesh mid-surface and layout, for the elbow benchmark (#6444).

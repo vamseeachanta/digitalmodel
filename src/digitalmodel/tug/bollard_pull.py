@@ -194,8 +194,8 @@ def required_bollard_pull(
     Tug efficiency is the fraction of rated pull available at the towline.
     Compare required_bp_t with bollard_pull(...).bp_ahead_t.
 
-    Det Norske Veritas, DNV-OS-C301 (2012), Ch. 2 Sec. 1 B101 gives the
-    wind force per part. DNV-RP-H103 (2011), §3.2.4.1 gives quadratic drag,
+    Det Norske Veritas, DNV-OS-C301 (April 2011), Ch. 2 Sec. 1 B101 gives the
+    wind force per part, with air at 1.222 kg/m³. DNV-RP-H103 (2011), §3.2.4.1 gives quadratic drag,
     applied here to the bow, and §§7.2.6.3–4 give efficiency and zero-speed
     wave drift (Table 7-1). Local gravity affects wave drift. With densities
     in t/m³ the forces are in kN. One tonne-force is always 9.80665 kN
@@ -237,19 +237,38 @@ def required_bollard_pull(
             raise ValueError(
                 "wind areas and coefficients must be finite and nonnegative"
             )
-        effective_area += math.prod(factors)
+        effective_area += math.prod(float(v) for v in factors)
 
-    wind_pressure = 0.5 * AIR_DENSITY_T_M3 * wind_speed_m_s**2
-    current_pressure = 0.5 * SEAWATER_DENSITY_T_M3 * current_speed_m_s**2
-    wind = wind_pressure * effective_area / GRAVITY_M_S2
-    current = current_pressure * bow_area_m2 * drag_coefficient / GRAVITY_M_S2
-    drift_kn = SEAWATER_DENSITY_T_M3 * gravity_m_s2 * beam_m * (reflection_coefficient * hs_m) ** 2 / 8
-    drift = drift_kn / GRAVITY_M_S2
-    tow_force = wind + current + drift
+    # #6400: work in Python floats, so overflow raises or gives inf without a
+    # NumPy warning, and refuse any result that is not finite.
+    wind_speed, current_speed, hs, beam = (
+        float(v) for v in (wind_speed_m_s, current_speed_m_s, hs_m, beam_m)
+    )
+    try:
+        wind_pressure = 0.5 * AIR_DENSITY_T_M3 * wind_speed**2
+        current_pressure = 0.5 * SEAWATER_DENSITY_T_M3 * current_speed**2
+        wind = wind_pressure * effective_area / GRAVITY_M_S2
+        current = (
+            current_pressure * float(bow_area_m2) * float(drag_coefficient)
+            / GRAVITY_M_S2
+        )
+        drift_kn = (
+            SEAWATER_DENSITY_T_M3 * float(gravity_m_s2) * beam
+            * (float(reflection_coefficient) * hs) ** 2 / 8
+        )
+        drift = drift_kn / GRAVITY_M_S2
+        tow_force = wind + current + drift
+        required = tow_force / float(tug_efficiency)
+    except OverflowError:
+        required = math.inf
+    if not math.isfinite(required):
+        raise ValueError(
+            "required bollard pull is not finite: the inputs overflow a float"
+        )
     return RequiredBollardPull(
         wind_t=wind,
         current_t=current,
         wave_drift_t=drift,
         tow_force_t=tow_force,
-        required_bp_t=tow_force / tug_efficiency,
+        required_bp_t=required,
     )

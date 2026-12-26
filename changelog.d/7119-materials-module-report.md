@@ -1,0 +1,1 @@
+- Materials module report: grade matrix and API 5L line-pipe catalog reviewed, worked example X52 NPS 10 STD; `line_pipe` refuses a boolean size and a non-API 5L grade (#7119).

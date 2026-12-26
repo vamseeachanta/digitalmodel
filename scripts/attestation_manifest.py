@@ -10,7 +10,7 @@ sections 1.1 and 4; recorded load/statics evidence alone cannot promote L2/L3.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 import copy
 from datetime import datetime
 import hashlib
@@ -128,17 +128,42 @@ def generate_one(source: Path, output: Path) -> None:
     ModularModelGenerator(source).generate(output)
 
 
-def _alternate_schema(source: Path) -> bool:
-    # Same discriminator as scripts/audit_all_specs.py::_is_different_schema.
+def _alternate_schema(source: Path) -> str | None:
+    """Label a non-ProjectInputSpec schema, or return None for the standard schema.
+
+    Same labels and precedence as scripts/audit_all_specs.py::_is_different_schema.
+    """
     data = yaml.safe_load(source.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
-        return False
+        return None
+    if "moored_vessel" in data or "passing_ship" in data:
+        return "passing_ship"
     env = data.get("environment", {})
-    return (
-        any(k in data for k in ("moored_vessel", "passing_ship", "pipe", "jumper"))
-        or isinstance(env, dict)
+    if (
+        isinstance(env, dict)
         and "metocean" in env
-    )
+        or "pipe" in data
+        or "jumper" in data
+    ):
+        return "jumper_installation"
+    return None
+
+
+def generate_jumper(source: Path, output: Path) -> None:
+    """Use the existing offline jumper installation converter, unchanged.
+
+    The converter assumes the M-profile orientation and hub clearance, pending
+    general-arrangement verification (jumper_to_modular_spec.py).
+    """
+    from digitalmodel.marine_ops.installation.jumper_input import generate_input
+
+    generate_input(source, output)
+
+
+# Alternate-schema label -> offline generator. Passing ship has no OrcaFlex backend.
+ADAPTERS: Mapping[str, Callable[[Path, Path], None]] = {
+    "jumper_installation": generate_jumper,
+}
 
 
 def _bundle_digests(output: Path, master: str) -> dict:
@@ -210,8 +235,14 @@ def generate_cases(
     root: Path,
     output: Path,
     generator: Callable[[Path, Path], None] | None = None,
+    adapters: Mapping[str, Callable[[Path, Path], None]] | None = None,
 ) -> dict:
-    """Generate independent cases; refuse stale outputs and changed source bytes."""
+    """Generate independent cases; refuse stale outputs and changed source bytes.
+
+    Alternate schemas use the adapter registered for their label (default
+    ``ADAPTERS``); a label without an adapter is recorded ``NOT_EVALUATED``.
+    """
+    adapters = ADAPTERS if adapters is None else adapters
     _validate_manifest(manifest)
     root, output = Path(root).resolve(), Path(output).absolute()
     if output.exists() or output.is_symlink():
@@ -232,16 +263,20 @@ def generate_cases(
             statics={"status": "NOT_EVALUATED"},
         )
         try:
-            if _alternate_schema(source):
+            label = _alternate_schema(source)
+            target = output / relative_path(case["master"]).parent
+            if label is None:
+                (generator or generate_one)(source, target)
+                case["generation"] = {"status": "PASS"}
+            elif label in adapters:
+                adapters[label](source, target)
+                case["generation"] = {"status": "PASS", "adapter": label}
+            else:
                 case["generation"] = {
                     "status": "NOT_EVALUATED",
-                    "error": "alternate schema requires an explicit adapter",
+                    "error": f"alternate schema requires an explicit adapter: {label}",
                 }
                 continue
-            (generator or generate_one)(
-                source, output / relative_path(case["master"]).parent
-            )
-            case["generation"] = {"status": "PASS"}
         except ImportError:
             raise
         except Exception as exc:

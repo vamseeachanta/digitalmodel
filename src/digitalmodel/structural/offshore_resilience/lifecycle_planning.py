@@ -8,13 +8,15 @@ Connects to:
 
 References
 ----------
-BSEE Notice-to-Lessees NTL-2016-N07 — Decommissioning Requirements.
+30 CFR 250 Subpart Q — Decommissioning Activities (US OCS).
 API RP 2A-WSD — Appendix A (Grouted pile connections).
 OSPAR Decision 98/3 — Disposal of Disused Offshore Installations.
 """
 
 from __future__ import annotations
 
+import math
+import numbers
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Dict, List, Optional
@@ -117,7 +119,7 @@ def decom_flags_for_design_choices(
             category="pile_removal",
             description=(
                 "Piles planned for leave-in-situ disposal may face regulatory "
-                "challenge under BSEE NTL-2016-N07 and OSPAR Decision 98/3."
+                "challenge under 30 CFR 250 Subpart Q and OSPAR Decision 98/3."
             ),
             severity=DecomFlagSeverity.HIGH,
             mitigation=(
@@ -172,23 +174,53 @@ def score_tieback_accommodation(
     ----------
     manifold_future_slots : int
         Number of unoccupied connection slots on the manifold reserved
-        for future wells or satellite tiebacks (0 = none).
+        for future wells or satellite tiebacks (0 = none). An integer >= 0
+        (Python or NumPy integer); booleans, floats, NaN and text are refused.
     pipeline_layout : PipelineLayout
-        Routing topology; LOOP is most flexible for future laterals.
+        Routing topology; LOOP is most flexible for future laterals. A
+        PipelineLayout member or its value text ("single_trunk",
+        "daisy_chain", "loop"); anything else is refused.
     mudmat_expansion_margin_pct : float
         Additional mudmat footprint reserved for future template/receiver
-        additions (percentage of current mudmat area; >= 0).
+        additions (percentage of current mudmat area). A finite real number
+        >= 0 (Python or NumPy); booleans, NaN, infinity and text are refused.
 
     Returns
     -------
     float
         Tieback accommodation score in [0, 1].
+
+    Raises
+    ------
+    ValueError
+        If any input is outside the domain above.
     """
-    if mudmat_expansion_margin_pct < 0.0:
+    if (
+        isinstance(manifold_future_slots, bool)
+        or not isinstance(manifold_future_slots, numbers.Integral)
+        or manifold_future_slots < 0
+    ):
         raise ValueError(
-            "mudmat_expansion_margin_pct must be >= 0.0; "
-            f"got {mudmat_expansion_margin_pct}"
+            "manifold_future_slots must be an integer >= 0; "
+            f"got {manifold_future_slots!r}"
         )
+    if (
+        isinstance(mudmat_expansion_margin_pct, bool)
+        or not isinstance(mudmat_expansion_margin_pct, numbers.Real)
+        or not math.isfinite(mudmat_expansion_margin_pct)
+        or mudmat_expansion_margin_pct < 0.0
+    ):
+        raise ValueError(
+            "mudmat_expansion_margin_pct must be a finite number >= 0.0; "
+            f"got {mudmat_expansion_margin_pct!r}"
+        )
+    try:
+        pipeline_layout = PipelineLayout(pipeline_layout)
+    except ValueError:
+        raise ValueError(
+            "pipeline_layout must be one of "
+            f"{[m.value for m in PipelineLayout]}; got {pipeline_layout!r}"
+        ) from None
 
     # --- Manifold slot score (0 slots → 0, 4+ slots → 1) ---
     slot_score = min(manifold_future_slots / 4.0, 1.0)

@@ -76,7 +76,7 @@ class TestHydrostaticPressure:
         rho = 1025.0
         h = np.array([0.0, 100.0, 1000.0])
         got = hydrostatic_pressure(rho, h)
-        expected = rho * 9.81 * h
+        expected = rho * 9.80665 * h  # default is g_n (#6179)
         np.testing.assert_allclose(got, expected, rtol=1e-12)
 
 
@@ -110,10 +110,15 @@ class TestSeabedPressure:
             None,
             np.array([np.nan, None], dtype=object),
             _nested_object(101325.0),  # review round 4: nested cells refused
+            # Issue #6674: text and time dtypes are not real numbers.
+            "100",
+            np.array([101325], dtype="timedelta64[s]"),
+            np.array([np.timedelta64("NaT", "s")]),
         ],
         ids=[
             "nan", "inf", "-inf", "float32-nan", "array-with-nan",
             "nonnumeric-text", "none", "object-nan-none", "nested-object-real",
+            "numeric-text", "timedelta64", "nat",
         ],
     )
     def test_non_finite_surface_pressure_refused(self, surface):
@@ -170,7 +175,7 @@ class TestSeabedPressure:
     def test_negative_gauge_surface_pressure_allowed(self):
         # A negative gauge surface pressure is physically meaningful.
         got = seabed_pressure(1025.0, 100.0, surface_pressure=-5000.0)
-        assert got == pytest.approx(-5000.0 + 1025.0 * 9.81 * 100.0, rel=1e-12)
+        assert got == pytest.approx(-5000.0 + 1025.0 * 9.80665 * 100.0, rel=1e-12)
 
     def test_numpy_integer_surface_pressure_accepted(self):
         got = seabed_pressure(1025.0, 1000.0, np.int32(101325), gravity=9.80665)
@@ -182,13 +187,13 @@ class TestSeabedPressure:
             warnings.simplefilter("error")
             got = seabed_pressure(1025.0, 100.0, surface)
         np.testing.assert_allclose(
-            np.asarray(got, dtype=float), [1_005_525.0, 1_106_850.0], rtol=1e-12
+            np.asarray(got, dtype=float), [1_005_181.625, 1_106_506.625], rtol=1e-12
         )
 
     def test_array_surface_pressure_kept_elementwise(self):
         got = seabed_pressure(1025.0, 100.0, np.array([0.0, 101325.0]))
         np.testing.assert_allclose(
-            got, np.array([0.0, 101325.0]) + 1025.0 * 9.81 * 100.0, rtol=1e-12
+            got, np.array([0.0, 101325.0]) + 1025.0 * 9.80665 * 100.0, rtol=1e-12
         )
 
 

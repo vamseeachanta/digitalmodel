@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "database": "regional_soil_profiles",
+  "description": "Published soil profiles grouped by region and soil type. Each parameter names a row of data/geotechnical/geotech_database.yaml; values, units, depth ranges and confidence grades are resolved from that row. A region without a row is listed with the gap named; no value is filled in.",
+  "regions": [
+    {
+      "id": "gulf_of_mexico",
+      "label": "Gulf of Mexico (US)",
+      "not_established": "only a generic normally consolidated design clay (source S03, grade C); no measured site profile, no sand row and no unit weight row"
+    },
+    {
+      "id": "north_sea",
+      "label": "North Sea",
+      "not_established": "no row of the geotechnical database comes from a North Sea seabed site; the Norwegian land test sites are listed under norway_ngts"
+    },
+    {
+      "id": "norwegian_sea",
+      "label": "Norwegian Sea",
+      "not_established": "only CPT and T-bar factors for the Luva field (grade B, reported from an earlier study); no strength or unit weight profile"
+    },
+    {
+      "id": "norway_ngts",
+      "label": "Norway, land test sites of the Norwegian GeoTest Sites (NGTS)",
+      "not_established": "the rows describe land research sites, not offshore seabed; their use for an offshore region is the user's decision"
+    },
+    {
+      "id": "west_africa",
+      "label": "West Africa",
+      "not_established": "no row of the geotechnical database comes from West Africa; soft clay profiles there need a public, free source read with locators"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "ngts_onsoy_soft_clay_unit_ii",
+      "region": "norway_ngts",
+      "soil_type": "clay",
+      "sites": ["Onsøy", "Onsøy, Norway"],
+      "description": "NGTS Onsøy soft clay, Unit II: total unit weight, su in triaxial compression at 2-5 m and su ratio at 5-20 m",
+      "parameters": {
+        "total_unit_weight_kn_m3": "P02",
+        "su_triaxial_compression_kpa": "P11",
+        "su_ratio_triaxial_compression": "P12",
+        "constant_volume_friction_angle_deg": "P16",
+        "cone_factor_nkt": "P17",
+        "plasticity_index_percent": "P05"
+      },
+      "not_established": {
+        "su_above_2_m": "row P11 covers 2-5 m; no row gives su between the ground surface and 2 m"
+      }
+    },
+    {
+      "id": "ngts_oysand_sandy_silt_unit_ii",
+      "region": "norway_ngts",
+      "soil_type": "sand",
+      "sites": ["Øysand", "Øysand, Norway"],
+      "description": "NGTS Øysand deltaic sandy-silty soil, Unit II: unit weight, relative density and friction angles",
+      "parameters": {
+        "total_unit_weight_kn_m3": "P23",
+        "relative_density_percent": "P25",
+        "peak_friction_angle_deg": "P26",
+        "critical_state_friction_angle_deg": "P27"
+      },
+      "not_established": {}
+    },
+    {
+      "id": "gom_generic_nc_clay",
+      "region": "gulf_of_mexico",
+      "soil_type": "clay",
+      "sites": ["Gulf of Mexico (generic)"],
+      "description": "Generic normally consolidated deepwater clay design profile, Gulf of Mexico: su at the mudline, su gradient and Atterberg limits",
+      "parameters": {
+        "su_mudline_kpa": "P30",
+        "su_gradient_kpa_per_m": "P31",
+        "plastic_limit_percent": "P32",
+        "liquid_limit_percent": "P33"
+      },
+      "not_established": {
+        "total_unit_weight_kn_m3": "source S03 rows give no unit weight for this profile",
+        "su_law_lower_limit": "the rows give no depth below which the linear su law stops holding"
+      }
+    },
+    {
+      "id": "luva_deepwater_soft_clay",
+      "region": "norwegian_sea",
+      "soil_type": "clay",
+      "sites": ["Luva field", "Luva field, Norwegian Sea"],
+      "description": "Luva field deep-water soft clay, Norwegian Sea: recommended CPT and T-bar factors (reported in S01 from an earlier study)",
+      "parameters": {
+        "cone_factor_nkt": "P19",
+        "t_bar_factor": "P20"
+      },
+      "not_established": {
+        "su_profile": "no row gives su, unit weight or depth range for the Luva clay"
+      }
+    }
+  ]
+}

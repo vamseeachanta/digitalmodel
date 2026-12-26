@@ -1,0 +1,1 @@
+- Added a table and CSV export of the DP capability polar: heading, level, its square root, utilisation and active thrusters (#3929).

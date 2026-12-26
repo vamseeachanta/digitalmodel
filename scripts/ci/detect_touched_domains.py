@@ -77,14 +77,55 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/riser_database/structure_properties/", ("infrastructure-core", "subsea")),
     ("data/riser_buoyancy/", ("infrastructure-core", "subsea")),
     ("data/riser_coatings/", ("infrastructure-core", "subsea")),
+    ("data/flexible_riser_configurations/", ("subsea",)),
+    ("data/steel_lazy_wave_risers/", ("subsea",)),
+    ("data/drilling_riser_stackups/", ("subsea",)),
+    ("data/landing_strings/", ("subsea",)),
+    ("data/landing_string_joints/", ("subsea",)),
     ("data/riser_joints/", ("infrastructure-core", "subsea")),
     ("data/riser_tensioners/", ("infrastructure-core", "subsea")),
+    ("data/scr_configurations/", ("infrastructure-core", "subsea")),
+    ("data/scr_design_bases/", ("infrastructure-core", "subsea")),
+    ("data/scr_field_installations/", ("infrastructure-core", "subsea")),
+    ("data/scr_touchdown_soil/", ("infrastructure-core", "subsea")),
+    ("data/pipelay_installation/", ("infrastructure-core", "subsea")),
     ("data/line_pipe/", ("infrastructure-core", "subsea")),
+    ("data/umbilicals/", ("subsea",)),
     ("data/flexible_pipe/", ("infrastructure-core", "subsea")),
     ("data/soil_stiffness/", ("infrastructure-core", "subsea")),
     ("data/geotechnical/", ("subsea",)),
+    ("data/pile_axial_capacity/", ("infrastructure-core", "subsea")),
+    ("data/mooring_chain/", ("infrastructure-core", "subsea")),
     ("data/fatigue/", ("subsea",)),
+    ("data/floating_wind_platforms/", ("subsea",)),
+    ("data/fixed_wind_supports/", ("subsea",)),
+    ("data/jacket_frames/", ("subsea",)),
     ("data/rao_database.parquet", ("subsea",)),
+    ("data/spudcan_penetration/", ("subsea",)),
+    # Read by subsea/pipeline/free_span/span_cases.py and counted by the register (both subsea), #7298.
+    ("data/free_span/", ("subsea",)),
+    # Read by data_systems/environmental_load_cases.py (infrastructure-core) and counted by the register (subsea), #7288.
+    ("data/environmental_load_cases/", ("infrastructure-core", "subsea")),
+    # Read by geotechnical/lateral_pile_cases.py (specialized) and counted by the register (subsea), #7317.
+    ("data/lateral_pile/", ("specialized", "subsea")),
+    # Read by parametrics/case_spec_examples.py (tests in orcaflex-solver) and counted by the register (subsea), #7287.
+    ("data/case_spec_examples/", ("orcaflex-solver", "subsea")),
+    # Read by data_systems/regional_metocean.py (infrastructure-core) and subsea/pipeline/free_span (subsea), and counted by the register (subsea), #7309.
+    ("data/regional_metocean/", ("infrastructure-core", "subsea")),
+    # Read by data_systems/wave_scatter.py and regional_metocean.py (infrastructure-core) and subsea/pipeline/free_span (subsea), and counted by the register (subsea), #7313.
+    ("data/wave_scatter/", ("infrastructure-core", "subsea")),
+    # Read by marine_ops/installation/lift_structure_cases.py (marine-ops-other) and counted by the register (subsea), #7305.
+    ("data/subsea_lift_structures/", ("marine-ops-other", "subsea")),
+    # Read by marine_ops/floating_hosts.py and counted by the register (subsea), #7304.
+    ("data/floating_hosts/", ("subsea",)),
+    # Read by geotechnical/pipe_soil_inputs.py (specialized) and counted by the register (subsea), #7322.
+    ("data/pipe_soil/", ("specialized", "subsea")),
+    # Read by geotechnical/regional_soil_profiles.py (specialized) and counted by the register (subsea), #7315.
+    ("data/regional_soil_profiles/", ("specialized", "subsea")),
+    # Read by subsea/on_bottom_stability/stability_cases.py and counted by the register (both subsea), #7297.
+    ("data/on_bottom_stability/", ("subsea",)),
+    # Read by subsea/on_bottom_stability/stability_cases.py (seabed roughness, Table 3-1), #7297.
+    ("data/seabed_roughness/", ("subsea",)),
     ("data/rao_database.manifest.json", ("subsea",)),
     ("data/drilling_rigs/", ("subsea",)),
     ("data/vessels/", ("subsea",)),
@@ -311,6 +352,56 @@ def git_pinned_paths(ref: str) -> set[str]:
     return {pin for pins in git_record_pins(ref).values() for pin in pins}
 
 
+def git_folder_readers(ref: str, folders: set[str]) -> dict[str, list[str]]:
+    """Map each folder string to the test modules under tests/ that contain it.
+
+    One ``git grep`` finds every test file holding any of the strings, and one
+    ``git cat-file --batch`` reads those files. A file reads a folder when its
+    bytes contain the folder string, as a per-folder ``git grep -F`` would
+    find it (#5509). A folder string with a line break is not searched and
+    gets no readers, so its record selects every shard. Git read failures
+    propagate.
+    """
+    readers: dict[str, list[str]] = {folder: [] for folder in folders}
+    searched = {folder for folder in folders if "\n" not in folder and "\r" not in folder}
+    if not searched:
+        return readers
+    patterns = [arg for folder in sorted(searched) for arg in ("-e", folder)]
+    result = subprocess.run(
+        ["git", "grep", "-l", "-z", "-F", *patterns, ref, "--", "tests/"],
+        check=False, text=True, encoding="utf-8", capture_output=True,
+    )
+    if result.returncode not in (0, 1):
+        raise subprocess.CalledProcessError(result.returncode, result.args)
+    candidates = [
+        item.removeprefix(f"{ref}:") for item in result.stdout.split("\0")
+        if item and (
+            posixpath.basename(item).startswith("test_") and item.endswith(".py")
+            or item.endswith("_test.py")
+        )
+    ]
+    if not candidates:
+        return readers
+    batch = subprocess.run(
+        ["git", "cat-file", "--batch"],
+        input="".join(f"{ref}:{path}\n" for path in candidates).encode("utf-8"),
+        check=True, capture_output=True,
+    )
+    output, offset = batch.stdout, 0
+    for path in candidates:
+        end = output.index(b"\n", offset)
+        header = output[offset:end].split()
+        if len(header) != 3 or header[1] != b"blob":
+            raise subprocess.CalledProcessError(1, batch.args, output[offset:end])
+        size = int(header[2])
+        data = output[end + 1:end + 1 + size]
+        offset = end + 2 + size
+        for folder in searched:
+            if folder.encode("utf-8") in data:
+                readers[folder].append(path)
+    return readers
+
+
 def git_pinned_domains(ref: str, domains: list[Domain]) -> dict[str, set[str]]:
     """Route each record and its pins to contracts and its committed test readers.
 
@@ -320,21 +411,11 @@ def git_pinned_domains(ref: str, domains: list[Domain]) -> dict[str, set[str]]:
     """
     all_names = {domain.name for domain in domains}
     routes: dict[str, set[str]] = {}
-    for manifest, pins in git_record_pins(ref).items():
-        folder = posixpath.dirname(manifest) or manifest
-        result = subprocess.run(
-            ["git", "grep", "-l", "-z", "-F", "-e", folder, ref, "--", "tests/"],
-            check=False, text=True, encoding="utf-8", capture_output=True,
-        )
-        if result.returncode not in (0, 1):
-            raise subprocess.CalledProcessError(result.returncode, result.args)
-        readers = [
-            item.removeprefix(f"{ref}:") for item in result.stdout.split("\0")
-            if item and (
-                posixpath.basename(item).startswith("test_") and item.endswith(".py")
-                or item.endswith("_test.py")
-            )
-        ]
+    records = git_record_pins(ref)
+    folders = {posixpath.dirname(manifest) or manifest for manifest in records}
+    readers_of = git_folder_readers(ref, folders)
+    for manifest, pins in records.items():
+        readers = readers_of[posixpath.dirname(manifest) or manifest]
         names = {"contracts"}
         for reader in readers:
             owners = mapped_domain_names(reader) or {

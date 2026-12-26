@@ -1,4 +1,5 @@
 """Regression contracts for the reviewed S-lay input correction; no solver."""
+import math
 import json
 from copy import deepcopy
 from pathlib import Path
@@ -66,10 +67,11 @@ def test_declared_layout_and_anchor(case_id, arc, end_b):
     assert bottom[1:4] == pytest.approx([end_b, 0, 0.485])
     vessel = VesselBuilder(spec, BuilderContext()).build()["Vessels"][0]
     supports = vessel["Supports"]
-    assert len(supports) == len(stinger.rollers) + 12
-    firing = supports[:12]
+    count = math.ceil(stinger.firing_line_length / stinger.firing_line_spacing)
+    assert len(supports) == len(stinger.rollers) + count
+    firing = supports[:count]
     assert [r["SupportPosition"][0] for r in firing] == pytest.approx(
-        [-31.1 - 5*k for k in range(12)])
+        [-31.1 - stinger.firing_line_spacing*k for k in range(count)])
     assert all(r["SupportPosition"][2] == -1.485 for r in firing)
     assert all(r["SupportType"] == "Support type2" for r in firing)
     winch = WinchBuilder(spec, BuilderContext()).build()["Winches"][0]
@@ -102,6 +104,33 @@ def test_conformity_is_separate_from_design_acceptance():
     assert criteria["overbend_strain_limit"]["status"] == "not established"
     assert "DNV-ST-F101" in str(criteria["overbend_strain_limit"])
     assert "concrete" in str(criteria["overbend_strain_limit"]).lower()
+
+
+S1_LABEL = "1.10 factor is maintainer-adopted"
+S1_NOT_STANDARD = "not derived from a published standard"
+
+
+def test_conformity_factor_basis_is_recorded():
+    """#2625 item 1: the S1 1.10 factor is labelled maintainer-adopted."""
+    s1 = json.loads((CAMPAIGN / "criteria.json").read_text(encoding="utf-8"))[
+        "criteria"]["stinger_conformity"]
+    assert "maintainer-adopted" in s1["factor_basis"]
+    assert S1_NOT_STANDARD in s1["factor_basis"]
+    # The limit is unchanged: 1.10 * 0.762 / (2 * 150) = 0.002794.
+    assert math.isclose(s1["numeric_limit"], 1.10 * 0.762 / 300, rel_tol=1e-9)
+
+
+@pytest.mark.parametrize("name", ["analysis.html", "table-b-references.md"])
+def test_documents_label_the_conformity_factor(name):
+    text = " ".join((CAMPAIGN / name).read_text(encoding="utf-8").split())
+    assert S1_LABEL in text and S1_NOT_STANDARD in text
+
+
+def test_probe_docstring_labels_the_conformity_factor():
+    import inspect
+    from digitalmodel.solvers.orcaflex.modular_generator import slay_probe
+    doc = " ".join(inspect.getdoc(slay_probe.evaluate_static_acceptance).split())
+    assert S1_LABEL in doc and S1_NOT_STANDARD in doc
 
 
 def test_anchor_span_probes_are_retired():
