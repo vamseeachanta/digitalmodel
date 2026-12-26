@@ -27,8 +27,10 @@ added). A thruster with zero change is held at its previous thrust and leaves
 the program. The balance is solved through its null space, a linear program
 finds a feasible start and SLSQP the least cost from it, in variables in
 which the cost is a plain sum of squares, at most 1 at the start (cost weights
-within a ratio of 1e6, as checked against independent QP solvers); if either fails, the
-limits are widened by a small fraction of ``_LIMIT_RTOL`` and the solve is
+within a ratio of 1e6); a limit row that the balance fixes leaves SLSQP and is
+checked after it. The least cost was checked against independent exact solvers
+on azimuth-led layouts and on propeller, tunnel and fixed-line layouts with at
+most one azimuth (#7090 reads 4 to 8); if either fails, the limits are widened by a small fraction of ``_LIMIT_RTOL`` and the solve is
 repeated; if SLSQP fails in the last pass, Frank-Wolfe steps find the least
 cost within a stated duality gap. The result is checked against the balance
 in the caller's units.
@@ -135,7 +137,10 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
     cost(zw) + |v|^2 with no linear term; v is divided by the square root of
     the start's cost, so the objective SLSQP sees is at most 1 at the start
     and its absolute ``ftol`` is relative to the cost (#7090 reads 4 to 7).
-    When zw meets every limit it is returned as it is.
+    When zw meets every limit it is returned as it is. A limit row that the
+    balance fixes (its share in v at most 1e-9 of its length) is constant on
+    the balance and leaves SLSQP; the linear programs and the final limit
+    check keep it (#7090 read 8).
     If the linear program finds none, or SLSQP fails, the next pass
     widens every limit by the next ``_RELAX`` margin and starts from the
     first feasible start found. A limit that is just met (a rate limit a
@@ -198,8 +203,14 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
     if np.max(-b_v, initial=0.0) <= 0.0 and np.all(np.abs(a_eq @ zw - b_eq) <= eq_tol):
         return zw  # the least cost of the balance meets every limit: exact, no SLSQP stop
     length = np.linalg.norm(a_v, axis=1)
-    length = np.where(length > 0.0, length, 1.0)
-    a_v, b_v = a_v / length[:, None], b_v / length
+    # A row that the balance fixes (its share in v at most 1e-9 of its length in
+    # W-scaled z) is constant on the balance: its length in v is rounding noise,
+    # and dividing by it turns that noise into a full-size limit. Such rows leave
+    # SLSQP; the linear programs keep them and the check below still applies them
+    # (#7090 read 8).
+    moving = length > 1e-9 * np.linalg.norm(a_ub * root, axis=1)
+    length = length[moving]
+    a_v, b_v = a_v[moving] / length[:, None], b_v[moving] / length
     cost_w0 = float(zw @ (cost_w * zw))
     start = None
     message = ""
@@ -285,8 +296,9 @@ def allocate_thrust(
     environment load): three finite reals. ``weights`` holds one finite
     positive cost weight per thruster, in thruster order (default 1 each),
     the largest at most ``_MAX_WEIGHT_RATIO`` (1e6) times the smallest: the
-    least cost is checked against an independent QP solver up to that ratio,
-    and beyond it the solve can raise or end measurably above that cost
+    least cost was checked against independent exact solvers up to that ratio
+    on azimuth-led layouts and on propeller, tunnel and fixed-line layouts
+    with at most one azimuth (#7090 reads 4 to 8), and beyond it the solve can raise or end measurably above that cost
     (#7090 reads 4 and 5). The solve uses
     the weights divided by the largest, so the thrust does not depend on the
     weight unit or overall scale; ``cost`` is reported with the caller's

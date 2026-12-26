@@ -864,3 +864,88 @@ def test_tiny_demand_split(d):
     a = allocate_thrust(_pair(), (d, 0.0, 0.0))
     assert a.thrust_kN["T1"][0] == pytest.approx(0.5 * d, rel=1e-9)
     assert a.thrust_kN["T2"][0] == pytest.approx(0.5 * d, rel=1e-9)
+
+
+def _bow_stern_propeller(y_p):
+    # A non-reversing propeller P and three tunnels on the centre line (#7090 read 8).
+    tun = dict(azimuth=False, direction_deg=90.0)
+    return [Thruster("P", -28.0, y_p, 100.0, azimuth=False, direction_deg=0.0, reverse_fraction=0.0),
+            Thruster("T0", 30.0, 0.0, 100.0, **tun), Thruster("T1", -10.0, 0.0, 100.0, **tun),
+            Thruster("T2", -20.0, 0.0, 100.0, **tun)]
+
+
+# By hand, weights (1, 1, 1, 10): Fx = 0 gives P = 0 on its bound. For (0, Fy, Mz) the
+# sway and yaw rows give T0 = (Mz + 10 Fy) / 40 + 0.25 T2 and T1 = (30 Fy - Mz) / 40 - 1.25 T2;
+# the cost T0^2 + T1^2 + 10 T2^2 is least at T2 = -2 (0.25 a - 1.25 b) / 23.25,
+# a and b the constant parts. (0, 1, 50): a = 1.5, b = -0.5, T2 = -2/23.25, cost 2.41398.
+# (0, 0, 100): a = 2.5, b = -2.5, T2 = -7.5/23.25, cost 11.2903.
+@pytest.mark.parametrize("y_p", [5.0, -5.0])
+@pytest.mark.parametrize("demand, t2, cost", [
+    ((0.0, 1.0, 50.0), -2.0 / 23.25, 2.413978494624),
+    ((0.0, 0.0, 100.0), -7.5 / 23.25, 11.290322580645),
+])
+def test_limit_fixed_by_the_balance_keeps_the_least_cost(y_p, demand, t2, cost):
+    a = allocate_thrust(_bow_stern_propeller(y_p), demand, weights=(1, 1, 1, 10))
+    assert a.feasible and a.cost == pytest.approx(cost, rel=1e-9)
+    assert a.thrust_kN["T2"][1] == pytest.approx(t2, rel=1e-7)
+    assert abs(a.thrust_kN["P"][0]) <= 1e-9
+
+
+def test_negative_surge_on_a_non_reversing_propeller_is_infeasible():
+    # Only P gives surge and it cannot reverse: a surge of -1 kN cannot be met.
+    a = allocate_thrust(_bow_stern_propeller(5.0), (-1.0, 1.0, 50.0), weights=(1, 1, 1, 10))
+    assert not a.feasible and a.cost == math.inf
+
+
+def _line_least_cost(ts, demand, w):
+    # Exact least cost for fixed and tunnel thrusters: each thrust is free, at its upper
+    # or at its lower bound; every combination's equality program is solved, the
+    # cheapest one inside the bounds kept (convex, so it is the optimum).
+    import itertools
+    d = [math.radians(t.direction_deg) for t in ts]
+    a = np.array([[math.cos(v) for v in d], [math.sin(v) for v in d],
+                  [t.x_m * math.sin(v) - t.y_m * math.cos(v) for t, v in zip(ts, d)]])
+    hi = np.array([t.max_thrust_kN for t in ts])
+    lo = -np.array([t.reverse_fraction * t.max_thrust_kN for t in ts])
+    root = 1.0 / np.sqrt(np.asarray(w, float))
+    best = math.inf
+    for state in itertools.product((0, 1, -1), repeat=len(ts)):
+        rows, rhs = [a], [np.asarray(demand, float)]
+        for i, s in enumerate(state):
+            if s:
+                e = np.zeros((1, len(ts)))
+                e[0, i] = 1.0
+                rows.append(e)
+                rhs.append([hi[i] if s > 0 else lo[i]])
+        m, r = np.vstack(rows), np.concatenate(rhs)
+        x = root * np.linalg.lstsq(m * root, r, rcond=None)[0]
+        if np.max(np.abs(m @ x - r)) <= 1e-9 * max(1.0, np.max(np.abs(r))) \
+                and np.all(x <= hi + 1e-9) and np.all(x >= lo - 1e-9):
+            best = min(best, float(np.sum(np.asarray(w) * x * x)))
+    return best
+
+
+def test_sweep_of_propeller_and_tunnel_layouts_matches_the_exact_least_cost():
+    # 120 seeded layouts: one propeller (some non-reversing), one to three tunnels,
+    # some with a fixed thruster at a random angle; weights up to a ratio of 100.
+    rng = np.random.default_rng(8)
+    tun = dict(azimuth=False, direction_deg=90.0)
+    checked = 0
+    for _ in range(120):
+        ts = [Thruster("P", float(rng.integers(-40, -20)), float(rng.integers(-8, 9)), 100.0,
+                       azimuth=False, direction_deg=float(rng.choice([0.0, 180.0])),
+                       reverse_fraction=float(rng.choice([0.0, 0.5, 1.0])))]
+        ts += [Thruster(f"T{i}", float(rng.integers(-40, 41)), 0.0, 100.0, **tun)
+               for i in range(int(rng.integers(1, 4)))]
+        if rng.random() < 0.3:
+            ts.append(Thruster("F", float(rng.integers(-30, 31)), float(rng.integers(-8, 9)), 100.0,
+                               azimuth=False, direction_deg=float(rng.integers(0, 360))))
+        w = rng.choice([1.0, 10.0, 100.0], len(ts))
+        demand = (float(rng.choice([0.0, rng.normal() * 30])), float(rng.normal() * 30),
+                  float(rng.normal() * 900))
+        exact = _line_least_cost(ts, demand, w)
+        a = allocate_thrust(ts, demand, weights=w)
+        if math.isfinite(exact):
+            checked += 1
+            assert a.feasible and a.cost <= exact * (1 + 1e-9) + 1e-12
+    assert checked >= 40
