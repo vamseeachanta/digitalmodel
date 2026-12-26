@@ -798,16 +798,25 @@ def engine(
         from digitalmodel.geotechnical.cfg_workflows import AnchorCapacityWorkflow
 
         anchor_capacity = AnchorCapacityWorkflow()
+        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
+
+        refuse_unknown_geotechnical_keys(cfg_base, "anchor_capacity")  # #5415
         cfg_base = anchor_capacity.router(cfg_base)
     elif basename == "pile_capacity":
         from digitalmodel.geotechnical.cfg_workflows import PileCapacityWorkflow
 
         pile_capacity = PileCapacityWorkflow()
+        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
+
+        refuse_unknown_geotechnical_keys(cfg_base, "pile_capacity")  # #5415
         cfg_base = pile_capacity.router(cfg_base)
     elif basename == "scour":
         from digitalmodel.geotechnical.cfg_workflows import ScourWorkflow
 
         scour = ScourWorkflow()
+        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
+
+        refuse_unknown_geotechnical_keys(cfg_base, "scour")  # #5415
         cfg_base = scour.router(cfg_base)
         # Inputs the scour screen does not read, beside the result (#5415, PRO-107).
         if isinstance(cfg_base.get("scour"), dict):
@@ -820,6 +829,9 @@ def engine(
         )
 
         mudmat = MudmatBearingCapacityWorkflow()
+        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
+
+        refuse_unknown_geotechnical_keys(cfg_base, "mudmat_bearing_capacity")  # #5415
         cfg_base = mudmat.router(cfg_base)
     elif basename == "slope_stability":
         from digitalmodel.geotechnical.slope_workflow import SlopeStabilityWorkflow
@@ -829,6 +841,9 @@ def engine(
         from digitalmodel.geotechnical.cfg_workflows import LiquefactionWorkflow
 
         liquefaction = LiquefactionWorkflow()
+        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
+
+        refuse_unknown_geotechnical_keys(cfg_base, "liquefaction")  # #5415
         cfg_base = liquefaction.router(cfg_base)
     elif basename == "response_spectrum":
         from digitalmodel.seismic.response_spectrum.workflow import (

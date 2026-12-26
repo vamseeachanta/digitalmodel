@@ -296,6 +296,14 @@ functions:
     expected: 1900.0
     source: hand, the tool example; four 500 kW modules in N+1 at a 0.95 ambient derating give 4 x 475 = 1900 kW usable (engine from #8074; tests/power/datacenter/test_critical_power_capacity_8057.py::test_n_plus_1_parallel_bus_hand_value; aceengineer-website#610 tests/parity/mcp-parity/critical_power_capacity_screen.json first case)
 
+  - path: digitalmodel.infrastructure.base_solvers.hydrodynamics.box_hydro_coefficients.box_hydro_coefficients
+    tool: box_hydro_coefficients
+    tool_file: mcp-server/tools/box-hydro-coefficients.js
+    parameters: [weight_air_te, weight_water_te, length_m, width_m, height_m, perforation_pct, xg_m, yg_m, zg_m, rotation_branch_ratio]
+    output: z
+    expected: 65.06172035169753
+    source: website parity, box_hydro_coefficients "digitalmodel #7737 golden case 1, 6 x 4 x 0.5 m box, solid (the tool example)", added_mass_z_te (aceengineer-website#586, digitalmodel ae139fbd); the heave added mass A_z of golden case 1, 65.06172 te in tests/hydrodynamics/test_box_hydro_coefficients.py::GOLDEN (DNV-RP-H103 (April 2011) Table A-2 with the 4.6.3.3 lambda correction; digitalmodel#7737)
+
   - path: digitalmodel.specialized.manufacturing.tolerance_stackup.tolerance_stackup_1d
     tool: tolerance_stackup_1d
     tool_file: mcp-server/tools/tolerance-stackup-1d.js

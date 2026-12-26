@@ -1,0 +1,22 @@
+{
+  "artifacts": {
+    "README.md": "9d6e6090f2e684c5f553f57f4eecee763c3b55b156a4bea44ca23ad9c36bcc40",
+    "changes.json": "165162a74c5e35f5184de453826df093cc73612754579ac20850bb8f39023451",
+    "index.html": "235d171b2fb8765f76c8df99c9a5ecf47b06250a6cf488eaa6725727ff456c45",
+    "results.json": "e4517326b2682d189d609272788db90cf5cdb7aadf1a57dc29224cf16ebcacef"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_nde_module_report.py": "da59af6a63aa9704f0840de1f9de2106489cc841b1be635b89b7810f70377986",
+    "src/digitalmodel/nde/__init__.py": "7ef19df059ca9e50ff84db1e9747122767b544c3bcc0b5364a1343534636742b",
+    "src/digitalmodel/nde/docs/agent-pack.md": "34733674327787eadb3839f5b2ac9eef9b651dacb67f3abd55d6f62d89cc4842",
+    "src/digitalmodel/nde/pulse_timing.py": "920b9a7fe59f047489a1ce91851cfa78f5a25182d594666313d565431558d31a",
+    "src/digitalmodel/nde/well_acoustic/__init__.py": "3448adfa757210b38a1e7878c5f76ab9b845ea67781a1803f28f32087d7d0ea0",
+    "src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py": "024eb6049b856de746733166dff4481511c8bfb11cd2ade638fa1038492b0175",
+    "tests/nde/test_pulse_timing.py": "21db57fd5bf0c0cff98422af51e62fd045c7bf632d6dcfe7edaff7121f2182d2",
+    "tests/reporting/test_nde_module_report.py": "d25edbeef51a7fe7ada1052dd736aea7159272572f8b005d0bf4863f9620bf5a"
+  }
+}
