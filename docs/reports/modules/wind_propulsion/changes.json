@@ -1,0 +1,12 @@
+[
+  {
+    "change": "Initial module report for #7994, covering aero and sources: API inventory, the Circ.896 power-law height correction, the apparent-wind triangle, wing-sail and rotor forces, the CFx route and the steady heel angle worked by hand on synthetic polars; fix F1 (NaN and infinite inputs passed the sign checks), open findings F2 to F4. performance is inventoried and left to revision B.",
+    "date": "2026-12-25",
+    "revision": "A"
+  },
+  {
+    "change": "Fix F4: sail_forces and sail_forces_true_wind gave the same side force and heel moment for a port and a starboard wind; both now carry the side of the wind angle (positive for 0 to 180 deg, negative for 180 to 360 deg or below 0 deg), and so do the side columns of performance.unit_coefficient_table. The worked example (TWA 90 deg) is unchanged. performance moves to a later revision.",
+    "date": "2026-12-26",
+    "revision": "B"
+  }
+]

@@ -13,7 +13,8 @@ Limits: water depth is recorded but does not enter the screen, which uses
 effective stresses only (buoyancy, dynamics, cyclic loading and scour are
 excluded). The post-peak and mobilisation branches are the illustrative
 connections documented in the spudcan module. Site 2 is a documented false
-negative of this formulation and stays one. No solver writer exists for
+negative of this formulation and stays one; at its published preload the
+Site 3 screen agrees with the field record (no punch-through). No solver writer exists for
 spudcans yet; the neutral spec is the interface for one.
 """
 
@@ -57,8 +58,10 @@ def load_spudcan_cases(directory: str | Path, *,
                        allow_synthetic: bool = False) -> list[dict[str, Any]]:
     """Return validated catalogue rows, each with its resolved ``citation``.
 
-    Checks the schema, unit table, row citations, the synthetic opt-in and the
-    Hu calibration bounds of every row (through ``SandOverClay.validate``).
+    Checks the schema, unit table, row citations, the synthetic opt-in, that
+    an observed final penetration range is [low, high] with low <= high (equal
+    within ``rel_tol=1e-9`` counts as equal), and the Hu calibration bounds of
+    every row (through ``SandOverClay.validate``).
 
     Raises:
         CatalogueValidationError: files, schema, citations or values fail.
@@ -104,6 +107,10 @@ def load_spudcan_cases(directory: str | Path, *,
             raise CatalogueValidationError("synthetic row and citation status disagree")
         if synthetic and not allow_synthetic:
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
+        observed = row["published"]["observed_final_penetration_m"]
+        if observed is not None and observed[0] > observed[1] and not math.isclose(
+                observed[0], observed[1], rel_tol=1e-9):
+            raise CatalogueValidationError(f"{row['id']}: observed penetration range is reversed")
         try:
             profile_from_row(row).validate()
         except ValueError as exc:
