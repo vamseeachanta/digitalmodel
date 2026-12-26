@@ -7,9 +7,12 @@ class ParallelProcessComponents():
 
     def get_number_of_workers(self, percentage_utilization=90):
         import math
-        available_cpus = self.available_cpu_count()
-        number_of_workers = math.floor(available_cpus * percentage_utilization/100)
-        return number_of_workers
+        from digitalmodel.common import validate
+
+        percent = validate.in_range("percentage_utilization", percentage_utilization,
+                                    0, 100, low_inclusive=False)
+        # The flaw growth callers pass this directly to multiprocessing.Pool.
+        return max(1, math.floor(self.available_cpu_count() * percent / 100))
 
     def write(self, i, x):
         return (i, "---", x)

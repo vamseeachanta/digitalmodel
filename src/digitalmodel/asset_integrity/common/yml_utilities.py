@@ -22,6 +22,21 @@ read_data = ReadData()
 library_name = __name__.rsplit('.', 1)[0]  # resolves to the asset_integrity package name
 
 
+class _InputLoader(yaml.SafeLoader):
+    """Check explicit keys before YAML merge keys expand inherited defaults."""
+
+    def flatten_mapping(self, node):
+        seen = set()
+        for key_node, _ in node.value:
+            if key_node.tag == 'tag:yaml.org,2002:merge':
+                continue
+            key = self.construct_object(key_node, deep=True)
+            if key in seen:
+                raise ValueError(f"Duplicate input {key!r} at line {key_node.start_mark.line + 1}")
+            seen.add(key)
+        super().flatten_mapping(node)
+
+
 def ymlInput(defaultYml, updateYml=None):
 
     if not is_file_valid_func(defaultYml):
@@ -29,7 +44,7 @@ def ymlInput(defaultYml, updateYml=None):
 
     with open(defaultYml, 'r') as ymlfile:
         try:
-            cfg = yaml.safe_load(ymlfile)
+            cfg = yaml.load(ymlfile, Loader=_InputLoader)
         except yaml.composer.ComposerError:
             cfg = yml_read_stream(defaultYml)
 
@@ -39,7 +54,7 @@ def ymlInput(defaultYml, updateYml=None):
         # (#3279 A87). updateYml=None is the only intentionally absent overlay.
         try:
             with open(updateYml, 'r') as ymlfile:
-                cfgUpdateValues = yaml.safe_load(ymlfile)
+                cfgUpdateValues = yaml.load(ymlfile, Loader=_InputLoader)
         except (OSError, yaml.YAMLError) as exc:
             raise ValueError(
                 f"Requested update overlay {updateYml} could not be loaded: {exc}"
@@ -61,8 +76,9 @@ def update_deep(d, u):
         if not isinstance(d, Mapping):
             d = u
         elif isinstance(v, Mapping):
-            r = update_deep(d.get(k, {}), v)
-            d[k] = r
+            # Another load case may reference the same YAML anchor.
+            base = d.get(k)
+            d[k] = update_deep(dict(base) if isinstance(base, Mapping) else {}, v)
         else:
             d[k] = u[k]
 
@@ -73,11 +89,13 @@ def yml_read_stream(yaml_file_name):
     stream_dict = {}
     try:
         with open(yaml_file_name, 'r') as ymlfile:
-            docs = yaml.safe_load_all(ymlfile)
+            docs = yaml.load_all(ymlfile, Loader=_InputLoader)
             if type(docs) is types.GeneratorType:
                 for doc in docs:
                     if type(doc) is dict:
                         stream_dict = update_deep(stream_dict, doc)
+    except ValueError:
+        raise
     except Exception:
         raise Exception("Stopping Program")
 
