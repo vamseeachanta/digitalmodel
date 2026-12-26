@@ -28,7 +28,10 @@ region beyond the one cited scatter. The catalogue holds Table 2-2 for safety
 classes low, normal and high (gamma_k and eta by class; gamma_s and gamma_on
 for all) and Table 2-3 gamma_f by class and free-span type. The cases carry
 the screening factors and the allowable fatigue damage eta under ``criteria``.
-No fatigue damage is computed here. ``gamma_f_from_catalogue`` reads the
+``evaluate_case`` computes no fatigue damage; :func:`fatigue_screen_case`
+does, for a caller span type and exposure: gamma_f on the natural frequency
+in the response (Table 2-3), the Sec. 2.6.2 damage and the Sec. 2.4.1
+criterion eta T_life >= T_exposure. ``gamma_f_from_catalogue`` reads the
 frequency factor separately when the span type is known.
 
 :func:`to_modular_spec` writes a pinned-pinned case as a modular-generator
@@ -542,7 +545,6 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     requires the ULS check of Sec. 2.5, which is not made here.
     """
     inp = _span_input(case)
-    csf_gap = _CSF_GAP if inp.concrete_stiffness_factor > 0 else _COATING_GAP
     freq = SpanNaturalFrequency(inp).compute()
     weight = submerged_weight_n_per_m(case)
     limits = SpanAllowableLength(inp, submerged_weight_N_m=max(weight, 0.0)).limits()
@@ -557,11 +559,115 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "allowable_span_m": limits.allowable_m,
         "governing_criterion": limits.criterion,
         "span_within_screen": case["geometry"]["span_length_m"] <= limits.allowable_m,
-        "gaps": [case["soil"]["dynamic_stiffness"],
-                 f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
-        + ([csf_gap] if case["geometry"].get("coatings")
-           or inp.concrete_stiffness_factor > 0 else []),
+        "gaps": _case_gaps(case, inp),
         "method": case["method"],
+    }
+
+
+def _case_gaps(case: dict[str, Any], inp: PipeSpanInput) -> list[str]:
+    """Gaps shared by every screen of a case: soil, ULS and coating stiffness."""
+    csf_gap = _CSF_GAP if inp.concrete_stiffness_factor > 0 else _COATING_GAP
+    return ([case["soil"]["dynamic_stiffness"],
+             f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
+            + ([csf_gap] if case["geometry"].get("coatings")
+               or inp.concrete_stiffness_factor > 0 else []))
+
+
+_FATIGUE_GAPS = (
+    "single state: the case's current (and sea state, when given) is taken to act for the "
+    f"whole exposure; the long-term integration over current and scatter of {STANDARD} "
+    "Sec. 2.4.8 is not made here",
+    "cross-flow cycle rate is the still-water fn,CF, not the response frequency "
+    f"fn,CF-RES of {STANDARD} Sec. 4.2.4; cross-flow induced in-line motion "
+    "(fv = 2 fn,CF-RES, Sec. 4.2.3) is not included",
+    "structural and hydrodynamic damping ratios are the PipeSpanInput defaults, "
+    "not case inputs",
+)
+
+
+def fatigue_screen_case(
+    case: dict[str, Any],
+    *,
+    span_type: str,
+    exposure_years: float,
+    sn_curve_class: str,
+    sn_environment: str,
+) -> dict[str, Any]:
+    """VIV fatigue screen of one case against the DNV-RP-F105 (2006) criterion.
+
+    Reads eta (Table 2-2) and gamma_f (Table 2-3) for the case's safety class
+    and ``span_type`` (one of ``SPAN_TYPES``) through
+    :func:`fatigue_criteria_from_catalogue`. gamma_f divides the natural
+    frequency where the response is read (Table 2-3 comments), so the IL and
+    CF amplitudes come at the design reduced velocity ``V_Rd = V_R gamma_f``
+    (Sec. 4.3.4 and 4.4 guidance notes); the cycle rate stays the unfactored
+    ``fn`` (Sec. 2.6.2, ``f_v`` of Sec. 4.2.3). gamma_s and gamma_k are the
+    case's own criteria. The damage over the exposure is
+    ``T_exposure * (D_IL + D_CF)`` per year, checked against the Sec. 2.4.1
+    criterion ``eta * T_life >= T_exposure``.
+
+    ``exposure_years``, ``sn_curve_class`` (DNV-RP-C203 class) and
+    ``sn_environment`` (``"in_air"`` or ``"seawater_cp"``) are caller
+    inputs; none is defaulted. The status stays ``incomplete`` (see ``gaps``).
+    """
+    from dataclasses import replace
+
+    from . import FreespanVIVFatigue
+    from .models import EnvironmentType
+    from .span_fatigue_damage import SpanFatigueDamage
+
+    if isinstance(exposure_years, bool):
+        raise ValueError("exposure_years must be a number of years")
+    exposure_years = validate.positive("exposure_years", exposure_years)
+    if not isinstance(sn_curve_class, str) or not sn_curve_class.strip():
+        raise ValueError("sn_curve_class must be a DNV-RP-C203 class name")
+    try:
+        environment = EnvironmentType(sn_environment)
+    except ValueError as exc:
+        raise ValueError(f"sn_environment {sn_environment!r}: use 'in_air' or "
+                         "'seawater_cp'") from exc
+    criteria = fatigue_criteria_from_catalogue(case["criteria"]["safety_class"], span_type)
+    gamma_f, eta = criteria["gamma_f"]["value"], criteria["eta"]["value"]
+
+    inp = replace(_span_input(case), sn_curve_class=sn_curve_class, environment=environment)
+    freq = SpanNaturalFrequency(inp).compute()
+    env = case["environment"]
+    uc, uw = env["current_velocity_ms"], env["wave_velocity_ms"]
+    diameter = case["geometry"].get("outer_diameter_m", case["geometry"]["od_m"])
+    alpha = uc / (uc + uw) if uc + uw > 0.0 else 1.0
+    kc = uw * env.get("wave_period_tu_s", 0.0) / diameter
+    design = FreespanVIVFatigue(
+        inp, max(submerged_weight_n_per_m(case), 0.0), alpha=alpha, KC=kc,
+        natural_frequencies=(freq.fn_IL_hz / gamma_f, freq.fn_CF_hz / gamma_f),
+    ).assess()
+    d_il = SpanFatigueDamage(inp, freq.fn_IL_hz, design.il_stress_mpa).damage_per_year()
+    d_cf = SpanFatigueDamage(inp, freq.fn_CF_hz, design.cf_stress_mpa).damage_per_year()
+    per_year = d_il + d_cf
+    life = 1.0 / per_year if per_year > 0.0 else math.inf
+    return {
+        "case_id": case["case_id"],
+        "status": "incomplete",
+        "criteria": {name: dict(value) for name, value in criteria.items()},
+        "span_type": span_type,
+        "exposure_years": exposure_years,
+        "sn_curve_class": sn_curve_class,
+        "sn_environment": environment.value,
+        "fn_IL_hz": freq.fn_IL_hz,
+        "fn_CF_hz": freq.fn_CF_hz,
+        "design_reduced_velocity_IL": design.Ur_IL,
+        "design_reduced_velocity_CF": design.Ur_CF,
+        "il_A_over_D": design.il_A_over_D,
+        "cf_A_over_D": design.cf_A_over_D,
+        "il_stress_range_mpa": design.il_stress_mpa,
+        "cf_stress_range_mpa": design.cf_stress_mpa,
+        "damage_per_year": per_year,
+        "fatigue_life_years": life,
+        "exposure_damage": per_year * exposure_years,
+        "utilisation": per_year * exposure_years / eta,
+        "meets_fatigue_criterion": bool(eta * life >= exposure_years),
+        "gaps": [*_case_gaps(case, inp), *_FATIGUE_GAPS],
+        "method": f"{STANDARD} Sec. 2.4.1 criterion, Sec. 2.6.2 damage with gamma_f on "
+                  "the natural frequency (Table 2-3), Sec. 4 response models",
     }
 
 

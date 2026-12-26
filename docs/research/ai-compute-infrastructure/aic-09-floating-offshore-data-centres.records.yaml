@@ -1,0 +1,202 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-09-floating-offshore-data-centres.md
+issue: 5855
+checked: '2026-12-22'
+level: L6
+notes:
+- Status words are as of 22 Dec 2026. "claim" marks a company statement that no independent source confirms.
+- Computed values say so and show their inputs.
+- Source ids refer to aic-09-floating-offshore-data-centres.sources.yaml.
+records:
+  projects:
+  - id: P01
+    name: Nautilus Stockton1 / Poseidon One
+    owner: Nautilus Data Technologies; sold to Elah Holdings (Poseidon Two) Dec 2026
+    location: Port of Stockton, San Joaquin River, California, USA
+    type: river barge, moored at port
+    hull: 230 ft (70.1 m) deck barge Eli M, built 1969 [F2, F58]; 235 ft (71.6 m) in 2016 plan [F3]
+    it_capacity_mw: 7 design (3 x 2 MW + 1 x 1 MW modules) [F1]; about 6.5 critical IT, 5.58 leased (2024) [F4]; 5.6 in service (2026) [F2]
+    power: grid connection, made about 48 h after arrival [F1]
+    cooling: river water, filtered, through a heat exchanger to a fresh-water loop and rear-door coolers [F1]; typical raw flow about 4,500 gpm of an approximate 12,000 gpm total capacity from eight pumps [F58]; project estimate in the amended permit notice about 6.5 million US gal/day (4,514 gpm), effluent not expected to rise more than 4 F (2.2 K) over intake [F64]; compliance limit 20 F (11.1 K) over the receiving water, same-day daily averages at EFF-001 and INF-001 [F64]; neither is measured operation
+    pue: 1.15 or lower (company expectation, not measured) [F1]
+    approvals: eight listed (one CEQA analysis, seven agencies) [F1]; Port of Stockton CEQA lead and approving agency, notice of determination posted 21 Sep 2018 [F57]; water board notice of applicability 24 Jan 2019 [F59], superseded by the amended notice of 8 Jan 2024 [F64]
+    status: operating since 2021 [F1]; sold Dec 2026 [F2]
+    sources: [F1, F2, F3, F4, F49, F57, F58, F59, F64]
+  - id: P02
+    name: Keppel floating data centre, Loyang
+    owner: Keppel Data Centre Fund II
+    location: Loyang, Singapore (Loyang Offshore Supply Base) [F5, F7]
+    type: near-shore floating, four storeys [F5]
+    hull: barge-shaped steel hull about 101 m x 57 m x 7 m, maximum draft 4.0 m (preliminary) [F8]; site 7,580 m2 sea space and 9,870 m2 land [F5, F8]
+    it_capacity_mw: up to 19.2 MW IT load per EIA [F8]; 25 reported by W.Media [F5]; kept distinct, no later design revising the IT load found
+    mooring: retention pile system with rollers, vertical tidal movement allowed, lateral displacement restrained [F8]
+    power: grid assumed; LNG and possibly hydrogen on-site generation studied in 2020 [F7]
+    cooling: closed-loop seawater cooling; design outfall 4,800 m3/h, rise not more than 5 C above ambient [F8]
+    pue: not published
+    status: EIA report Rev 6 dated 1 Jun 2025 [F8], URA publication date 3 Jun 2025 [F61], filing date not confirmed; permit pending Nov 2025 [F6]; construction began Q1 2026, completion 2028, pre-leased to a hyperscaler [F5]
+    sources: [F5, F6, F7, F8, F61]
+  - id: P03
+    name: Yokohama offshore floating green data center demonstration
+    owner: NYK, NTT Facilities, Eurus Energy, MUFG Bank, City of Yokohama [F9]
+    location: off Osanbashi Pier, Yokohama, Japan [F9]
+    type: port mini-float with a container data centre [F9]
+    hull: 25 m x 80 m float [F9]
+    it_capacity_mw: not published
+    power: 44 kW solar and a 358 kWh PowerX battery [F11, F53], battery output 80 kW [F54]; off-grid on renewables only [F9, F11]
+    cooling: seawater (general statement) [F10]
+    pue: not published
+    status: demonstration began 25 Mar 2026, runs through fiscal 2026; tests salt and vibration resistance, operational stability, energy management [F12]
+    sources: [F9, F10, F11, F12, F53, F54]
+  - id: P04
+    name: NYK port-quay floating data centre concept
+    owner: NYK, NTT Facilities, Eurus Energy, MUFG Bank [F13]
+    location: Japanese ports, none named [F13]
+    type: floating units moored at existing quays [F13]
+    it_capacity_mw: not disclosed [F13]
+    status: concept, Oct 2026 [F13]
+    sources: [F13]
+  - id: P05
+    name: MOL / Hitachi used-ship floating data centre
+    owner: Mitsui O.S.K. Lines, Hitachi, Hitachi Systems [F14]
+    location: Japan first, then Malaysia and USA [F14]
+    type: converted second-hand vessel; example given is a car carrier with about 54,000 m2 of floor area [F14]
+    it_capacity_mw: not published
+    power: reuse of onboard generation is a stated option (claim) [F14]
+    cooling: seawater or river water (claim) [F14]
+    status: MOU 30 Mar 2026; operation 2027 or later [F14]
+    sources: [F14]
+  - id: P06
+    name: Denv-R Nantes
+    owner: Denv-R, float by GEPS Techno [F15, F16]
+    location: Quai Wilson, Loire, Nantes, France [F15]
+    type: river float on two floaters [F16]
+    it_capacity_mw: 0.1 to 0.2 [F16]
+    cooling: patented heat exchanger in the river flow, no pumping; river warming about 0.003 C (company estimate) [F16]
+    status: inaugurated 8 Oct 2024 [F15]
+    sources: [F15, F16, F50]
+  - id: P07
+    name: Samsung Heavy Industries 50 MW standard model
+    owner: Samsung Heavy Industries [F28]
+    type: barge, 190 m x 60 m x 20 m [F28]
+    it_capacity_mw: 50 [F28]
+    power: 80 MW LNG-fuelled onboard generation, N+1; two 10,000 m3 LNG tanks [F28]
+    cooling: seawater free cooling and LNG regasification cold energy (claim) [F28]
+    class: ABS and Lloyd's Register AiP, Apr 2026 [F28]; ABS design approval agreement Aug 2026 [F24]
+    status: design
+    sources: [F24, F28]
+  - id: P08
+    name: Samsung Heavy Industries 200 MW design
+    owner: Samsung Heavy Industries [F24]
+    it_capacity_mw: 200 [F24]
+    class: ABS AiP, by Aug 2026 [F24]
+    status: concept
+    sources: [F24, F27]
+  - id: P09
+    name: Samsung Heavy / Mousterian Texas floating data centre
+    owner: Mousterian (developer), Samsung Heavy Industries (builder) [F29, F30]
+    location: Texas river or Houston-area waterway, beside a gas-fired power plant [F30, F31, F32]
+    type: moored barge units in sheltered water [F32]
+    it_capacity_mw: 50 per unit; project could be two units [F29, F32]
+    grid_context: ERCOT large-load queue about 474 GW (June 2026), about 90 percent data centres and crypto mining combined [F51]; a Large Load is 75 MW or more of aggregate site peak demand behind one or more common points of interconnection or service delivery points, so a common service delivery point alone is enough [F65]; energization approvals for data-centre Large Loads paused after the letter of 3 Aug 2026 (exact start not confirmed), resumed 18 Dec 2026 only for loads that completed Planning Guide 9.6, passed Batch Zero eligibility verification and are classed Base Load not Subject to Additional Study [F51, F52]; 50 MW is critical IT [F29], so one unit plus 25 MW of coincident other load reaches 75 MW and two units at full IT load reach 100 MW before auxiliaries; a single-unit exemption is unproven
+    sources: [F29, F30, F31, F32, F51, F52, F65]
+    power: grid-connected [F32]; site beside a combined-cycle plant [F30]
+    cooling: bulk non-evaporative cooling, no potable water, no process discharge (claim) [F30]
+    status: engineering contract Aug 2026 [F29]; basic design nearly complete, order expected, no tenant signed (Nov 2026) [F32]
+  - id: P10
+    name: Hanwha Ocean 60 MW floating data centre
+    owner: Hanwha Ocean [F25]
+    it_capacity_mw: 60 [F25]
+    class: ABS AiP 28 Sep 2026 [F25]
+    status: concept
+    sources: [F25, F26, F27]
+  - id: P11
+    name: HD KSOE 100 MW barge-mounted power plant
+    owner: HD Korea Shipbuilding & Offshore Engineering [F26]
+    type: barge power plant for data centres, not a data centre [F26]
+    power: HiMSEN medium-speed gas engines, up to 100 MW, exported to shore [F26]
+    class: ABS AiP, about 30 Sep 2026 [F26]
+    status: concept
+    sources: [F26]
+  - id: P12
+    name: Aikido AO60DC and Norway prototype
+    owner: Aikido Technologies [F33, F34]
+    location: prototype near Stavanger, Norway; first commercial unit in UK waters [F33, F34]
+    type: floating wind platform, centre column and three outer columns; data halls in the ballast legs [F33, F34]
+    it_capacity_mw: 0.1 prototype (press claim; Aikido's own 100 kW figure is for its 1:4 scale floating wind platform) [F34, F35, F67]; 10 to 12 per platform commercial, 3 to 4 per leg [F34]
+    power: 15 to 18 MW turbine, batteries, grid as backup [F34]; prototype grid-connected with batteries [F33]
+    cooling: closed fresh-water loop, heat to sea through tank walls [F33, F34]
+    pue: 1.08 (company expectation) [F34]
+    status: prototype leaving Louisiana Dec 2026, installed early 2027, about two years at sea; commercial 2028 [F33, F34]
+    cost: Enova grant for the prototype; amount not repeated here (repository rule on prices) [F33]
+    sources: [F33, F34, F35, F67]
+  - id: P13
+    name: Offshore Data Center LLC Gulf platforms
+    owner: Offshore Data Center LLC, with Kalypso, Riverway, Horton do Brasil [F36, F37]
+    location: US Gulf, no site named [F36]
+    type: newbuild platforms and evaluation of idle existing platforms [F36, F37]
+    it_capacity_mw: concepts up to 1 GW (claim) [F37]
+    power: stranded or reinjected gas [F37]
+    status: plans and evaluation only, Oct 2026 [F36, F37]
+    sources: [F36, F37]
+  - id: P14
+    name: Aker BP / Armada offshore modular data centre
+    owner: Aker BP, Armada [F38]
+    location: an installation on the Norwegian Continental Shelf, not named [F38]
+    type: modular edge data centre on an offshore installation [F38]
+    it_capacity_mw: not stated
+    use: local AI model execution for offshore data processing (operator workload, not third-party hosting) [F62]
+    status: agreed Mar 2026 [F38]
+    sources: [F38, F62]
+  - id: P15
+    name: Pilot Energy / Kala Data, Cliff Head plant
+    owner: Pilot Energy, Kala Data [F39]
+    location: onshore Cliff Head plant site near Dongara, Western Australia [F39]
+    type: onshore modules at an oil and gas plant, not a platform [F39]
+    it_capacity_mw: 1 MW first module, 0.4 MW live; 4 MW planned [F39]
+    power: existing gas-fired generators on site [F39]
+    status: partly operating from late Apr 2026 [F39]
+    sources: [F39]
+  - id: P16
+    name: Orcadian Energy Gigagrid, North Sea
+    owner: Orcadian Energy [F40]
+    location: Earlham and Orwell gas fields, UK North Sea [F40]
+    it_capacity_mw: not stated for the Dec 2026 LOI [F56]; Baxtel reported a data centre of up to 200 MW for the earlier July 2026 proposal [F40], which does not establish the new IT load
+    power: 200 MW offshore power station proposed in the Dec 2026 LOI, gas from Earlham and Orwell, to supply a risercloud data centre [F56]
+    status: 5 Oct 2026 non-exclusive joint development agreement with an unnamed US developer ended by mutual consent, Orcadian continues with other partners [F55]; 14 Dec 2026 non-binding, non-exclusive LOI with risercloud for a 2027 concept study [F56]; no signed tenancy or committed build
+    sources: [F40, F55, F56]
+  computed:
+  - id: C01
+    quantity: Water flow to remove 7 MW at 2.2 K rise (hypothetical full-load case)
+    inputs: 7 MW heat (Nautilus design IT [F1]); 2.2 K rise (project estimate of 4 F over intake; 4 F x 5/9 = 2.222 K) [F64]; seawater density 1025 kg/m3 and cp 3990 J/kg K (assumed)
+    method: V = Q / (rho cp dT)
+    result: 7,000,000 / (1,025 x 3,990 x 2.2) = 0.778 m3/s = 2,801 m3/h = 12,332 US gpm
+    check: 2.8 percent above the approximate 12,000 gpm total capacity of eight pumps; at 12,000 gpm the same model removes 6.81 MW [F58]. Typical raw flow about 4,500 gpm = 1,022 m3/h [F58]. Project estimate in the amended permit notice 6.5 million US gal/day / 1,440 = 4,514 gpm; 6,500,000 x 0.003785411784 / 86,400 = 0.28478 m3/s = 1,025 m3/h, at up to 4 F [F64]. That flow removes 0.28478 x 1,025 x 3,990 x 2.2 / 1,000,000 = 2.56 MW at 2.2 K, or 2.59 MW at approximately 2.222 K (20/9 K exactly). The permit's compliance limit is 20 F (11.1 K) over the receiving water [F64]. Establishes neither the operating outfall nor a pump shortfall in service.
+  - id: C02
+    quantity: Seawater flow to remove 50 MW
+    inputs: 50 MW heat (SHI model IT [F28]); rise 5 K and 2.2 K (assumed); rho cp as C01
+    result: 8,800 m3/h at 5 K; 20,000 m3/h at 2.2 K
+    compare: Prelude FLNG intake about 50,000 m3/h through eight 1 m pipes from 150 m [F45]; Keppel design outfall 4,800 m3/h at up to 5 K carries 4,800 / 3,600 x 1,025 x 3,990 x 5 = 27.3 MW of heat [F8]
+  - id: C03
+    quantity: Onboard LNG endurance, SHI 50 MW model
+    inputs: 20,000 m3 LNG [F28]; LNG density 0.45 t/m3, LHV 50 GJ/t, gas-engine efficiency 0.45, average electrical load 60 MW (all assumed)
+    result: 20,000 x 0.45 x 50 x 0.45 = 202,500 GJ electric = 56,250 MWh; / 60 MW = about 940 h = about 39 days between bunkerings
+  - id: C04
+    quantity: Generation-to-IT ratio, SHI 50 MW model
+    inputs: 80 MW generation, 50 MW IT [F28]
+    result: 1.6; includes the N+1 spare set and cooling, so it is not a PUE
+  - id: C05
+    quantity: IT power per unit of footprint
+    inputs: SHI 50 MW on 190 m x 60 m [F28]; Keppel 19.2 MW IT on 7,580 m2 sea space and a 101 m x 57 m hull [F8]
+    result: SHI 50,000 kW / 11,400 m2 = 4.39 kW/m2 of hull plan; Keppel 19,200 kW / 7,580 m2 = 2.53 kW/m2 of sea space and 19,200 / 5,757 = 3.34 kW/m2 of hull plan. Using the press figure of 25 MW would give 3.30 kW/m2 of sea space, 30.2 percent higher
+  - id: C06
+    quantity: Sale price against asking price, Nautilus Stockton
+    inputs: 2024 asking price, about 6.5 MW of critical IT installed, 5.58 MW leased [F4]; 2026 sale price, 40 percent cash and 60 percent seller financing, 5.6 MW serving customers [F2]; the amounts are in the sources and are not repeated here (repository rule on prices)
+    result: sale / asking = 0.5556 on the same installed basis, so 44.4 percent below asking; per serving MW the sale price per MW is 6.5 / 5.6 = 1.161 times the installed-basis figure
+  - id: C07
+    quantity: Run-rate EBITDA margin and price multiple, Poseidon One
+    inputs: company run-rate revenue and adjusted EBITDA estimates at 5.6 MW, and the sale price [F2]; amounts not repeated here (repository rule on prices)
+    result: adjusted EBITDA before overhead and fees / revenue = 0.361 (36.1 percent); sale price / EBITDA = 3.85 times [F2]
+  - id: C08
+    quantity: IT-to-turbine ratio, Aikido AO60DC
+    inputs: 10 to 12 MW IT, 15 to 18 MW turbine [F34]
+    result: IT alone 10 / 15 = 12 / 18 = 0.667; with PUE 1.08 as a constant proxy [F34], facility demand 10.8 / 15 = 12.96 / 18 = 0.72. Neither ratio sets an instantaneous dispatch threshold; battery state, grid import and load profile are not published
