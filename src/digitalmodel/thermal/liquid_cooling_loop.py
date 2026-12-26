@@ -42,10 +42,15 @@ Method
   (a fixed hydraulic resistance; stated in ``assumptions``). The loop pressure
   drop is the branch drop plus both. Without them, header, CDU and
   quick-disconnect losses are not established and the loop drop is the branch
-  drop alone. No series or rated value is built in.
+  drop alone. No series or rated value is built in. Series segments are
+  reported row by row and flagged in transitional flow as branch segments are.
 * Pump operating point: the tabulated pump curve (L/min, kPa; linear between
   points, pressure not rising with flow) intersected with the system curve of
-  the same branches, a closed loop without static head.
+  the same branches, a closed loop without static head. The pressure residual
+  at the bisected flow is checked against SPLIT_REL_TOL of the pump pressure:
+  when a segment sits on the Re 2300 jump the system curve can jump across a
+  flat pump curve without meeting it, and the pump point is then not
+  established (pump None, flagged).
 * Junction temperature T_j = T_return + R P: the cold-plate resistance R
   (junction to local coolant) at the highest coolant temperature in the loop,
   so a chip at the branch outlet is covered. Spreading and flow dependence of R
@@ -263,6 +268,11 @@ def _segment_state(q: float, seg: tuple[float, float, float, float], rho: float,
     return v, re, f, (f * length / d + k) * rho * v * v / 2.0
 
 
+def _regime(re: float) -> str:
+    return ("laminar" if re < LAMINAR_LIMIT_RE else
+            "transitional" if re < TURBULENT_LIMIT_RE else "turbulent")
+
+
 def _branch_dp(q: float, branch, rho: float, mu: float) -> float:
     if q <= 0:
         return 0.0
@@ -447,8 +457,7 @@ def liquid_cooling_loop_screen(
         segs = []
         for j, s in enumerate(b):
             v, re, f, dps = _segment_state(qi, s, rho, mu)
-            regime = ("laminar" if re < LAMINAR_LIMIT_RE else
-                      "transitional" if re < TURBULENT_LIMIT_RE else "turbulent")
+            regime = _regime(re)
             if regime == "transitional":
                 flags.append(f"branch {i} segment {j}: transitional flow (Re = {re:.0f}); "
                              "Colebrook value used, friction not established")
@@ -458,6 +467,15 @@ def liquid_cooling_loop_screen(
                             "flow_fraction": qi / q,
                             "pressure_drop_kpa": _branch_dp(qi, b, rho, mu) / 1000.0,
                             "segments": segs})
+    series_rows = []
+    for j, s in enumerate(series):
+        v, re, f, dps = _segment_state(q, s, rho, mu)
+        regime = _regime(re)
+        if regime == "transitional":
+            flags.append(f"series segment {j}: transitional flow (Re = {re:.0f}); "
+                         "Colebrook value used, friction not established")
+        series_rows.append({"velocity_m_s": v, "reynolds": re, "friction_factor": f,
+                            "regime": regime, "pressure_drop_kpa": dps / 1000.0})
     if len(branches) > 1:
         fr = [r["flow_fraction"] for r in branch_rows]
         imbalance = max(fr) / min(fr)
@@ -478,11 +496,13 @@ def liquid_cooling_loop_screen(
     if pts is None:
         not_established.append("pump operating point (no pump_curve given)")
     else:
-        def gap(q_lpm: float) -> float:
+        def system_kpa(q_lpm: float) -> float:
             qq = q_lpm / 60000.0
-            sys_kpa = (0.0 if qq <= 0 else
-                       (_split(qq, branches, rho, mu)[1] + _series_dp(qq, series, rated, rho, mu)) / 1000.0)
-            return _interp(pts, q_lpm) - sys_kpa
+            return (0.0 if qq <= 0 else
+                    (_split(qq, branches, rho, mu)[1] + _series_dp(qq, series, rated, rho, mu)) / 1000.0)
+
+        def gap(q_lpm: float) -> float:
+            return _interp(pts, q_lpm) - system_kpa(q_lpm)
 
         lo, hi = pts[0][0], pts[-1][0]
         if gap(lo) < 0 or gap(hi) > 0:
@@ -499,13 +519,24 @@ def liquid_cooling_loop_screen(
                     hi = mid
             q_op = 0.5 * (lo + hi)
             need = flow.volume_flow_lpm
-            pump = {"flow_lpm": q_op, "flow_gpm": q_op / 60000.0 / US_GALLON_M3 * 60.0,
-                    "pressure_kpa": _interp(pts, q_op),
-                    "required_flow_lpm": need,
-                    "flow_margin_pct": (q_op - need) / need * 100.0,
-                    "meets_required_flow": q_op >= need}
-            if q_op < need:
-                flags.append(f"pump delivers {q_op:.1f} L/min against {need:.1f} L/min required")
+            p_op = _interp(pts, q_op)
+            residual_kpa_op = abs(p_op - system_kpa(q_op))
+            limit_kpa_op = SPLIT_REL_TOL * p_op
+            if residual_kpa_op <= limit_kpa_op or math.isclose(residual_kpa_op, limit_kpa_op, rel_tol=1e-9):
+                pump = {"flow_lpm": q_op, "flow_gpm": q_op / 60000.0 / US_GALLON_M3 * 60.0,
+                        "pressure_kpa": p_op, "residual_kpa": residual_kpa_op,
+                        "required_flow_lpm": need,
+                        "flow_margin_pct": (q_op - need) / need * 100.0,
+                        "meets_required_flow": q_op >= need}
+                if q_op < need:
+                    flags.append(f"pump delivers {q_op:.1f} L/min against {need:.1f} L/min required")
+            else:
+                flags.append(f"pump curve and system curve do not meet: at {q_op:.3f} L/min the pump "
+                             f"gives {p_op:.6f} kPa and the system needs {system_kpa(lo):.6f} to "
+                             f"{system_kpa(hi):.6f} kPa either side (a segment sits on the Re 2300 "
+                             "friction jump)")
+                not_established.append("pump operating point (the system curve jumps across the pump "
+                                       "curve at the Re 2300 laminar/turbulent friction jump)")
 
     t_j = headroom = None
     if r_cp is not None and p_chip is not None:
@@ -536,6 +567,7 @@ def liquid_cooling_loop_screen(
         hydraulics["branch_pressure_drop_kpa"] = dp / 1000.0 if split_ok else None
         hydraulics["series_pressure_drop_kpa"] = (_branch_dp(q, series, rho, mu) / 1000.0
                                                   if series else 0.0)
+        hydraulics["series_segments"] = series_rows
         hydraulics["rated_losses"] = [
             {**x, "pressure_drop_kpa": x["rated_pressure_drop_kpa"] * (q_lpm / x["rated_flow_lpm"]) ** 2}
             for x in rated]
