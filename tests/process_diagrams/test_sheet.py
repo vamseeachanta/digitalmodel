@@ -247,3 +247,13 @@ def test_sheet_marker_id_requires_nonempty_text_without_spaces(sheet, bad):
 def test_sheet_marker_id_round_trips_xml_characters(sheet):
     marker = 'pipe"&arrow'
     assert ET.fromstring(sheet.render(marker)).find("defs/marker").get("id") == marker
+
+
+@pytest.mark.parametrize("option", [
+    {"actuator": "typo"}, {"actuator": None}, {"actuator": float("nan")},
+    {"vertical_run": "False"}, {"fail": False}, {"fail": 0},
+])
+def test_valve_rejects_options_that_would_draw_the_wrong_symbol(sheet, option):
+    with pytest.raises((TypeError, ValueError)):
+        sheet.add_control_valve(0, -10, "FV-101", **option)
+    assert sheet.lint() == []

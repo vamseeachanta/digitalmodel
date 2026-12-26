@@ -81,3 +81,9 @@ def test_million_sample_broadband_matches_pylife():
 def test_malformed_method_cannot_silently_select_astm(bad):
     with pytest.raises((TypeError, ValueError), match="method"):
         RainflowCounter(method=bad)
+
+
+@pytest.mark.parametrize("bad", [np.nan, True, "2", "", [], -1, 0, 1e308])
+def test_rainflow_bin_count_must_be_a_positive_integer(bad):
+    with pytest.raises((TypeError, ValueError), match="bin_count"):
+        RainflowCounter(bin_count=bad)

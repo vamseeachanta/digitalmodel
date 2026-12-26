@@ -179,7 +179,13 @@ def test_analogue_rejects_invalid_dimensions(catalog, bad):
             catalog.find_gom_analogue(depth, capacity)
 
 
-@pytest.mark.parametrize("depth_weight", [-1, 0, 1, 2, True])
-def test_analogue_requires_both_weights_inside_unit_interval(catalog, depth_weight):
+@pytest.mark.parametrize("depth_weight", [-1, 2, True])
+def test_analogue_rejects_out_of_range_or_boolean_weights(catalog, depth_weight):
     with pytest.raises((TypeError, ValueError)):
         catalog.find_gom_analogue(2200, 100000, depth_weight, 1 - depth_weight)
+
+
+@pytest.mark.parametrize("depth_weight", [0, 1])
+def test_analogue_single_dimension_is_a_valid_limit(catalog, depth_weight):
+    result = catalog.find_gom_analogue(1067, 100000, depth_weight, 1 - depth_weight)
+    assert result.score == 1

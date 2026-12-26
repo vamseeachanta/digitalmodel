@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import math
 from numbers import Real
-from typing import Literal
+from typing import Literal, get_args
 
 from .geometry import _n, escape
 
@@ -127,6 +127,12 @@ def control_valve(cx: float, cy: float, actuator: Actuator = "diaphragm",
     sheet the anti-surge recycle valve is typically the only ``FO`` among
     otherwise ``FC`` valves, and reversing that wrecks the machine.
     """
+    if actuator not in get_args(Actuator):
+        raise ValueError(f"Unknown actuator: {actuator!r}")
+    if not isinstance(vertical_run, bool):
+        raise TypeError("vertical_run must be boolean")
+    if fail is not None and not isinstance(fail, str):
+        raise TypeError("fail must be text or None")
     for name, value in (("cx", cx), ("cy", cy)):
         if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
             raise ValueError(f"{name} must be a finite coordinate")
