@@ -4,7 +4,9 @@ The [module report](index.html) reviews `pipeline_cost_model` in
 `src/digitalmodel/economics` (revision A). It prices a synthetic 24 m pipe by hand through
 the steel, coating and weld base and the eight installed-cost categories,
 and sweeps the wall thickness. It records two fixed defects (F1, F2: an
-input whose category was not evaluated was dropped) and two open findings.
+input whose category was not evaluated was dropped) and two open findings;
+revision D fixes one of them (F3: a misspelt `capex_sensitivity` key raised
+TypeError) and leaves F4 open.
 
 Revision B reviews `lng_terminal_cost` on a synthetic reference class of
 ten rows built on chosen multipliers: the fit, the 10 mtpa estimate and the

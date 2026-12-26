@@ -2,7 +2,8 @@
 # Licensed under the MIT License. See LICENSE file for details.
 
 """Build the economics module report (#8241): revision A, pipeline_cost_model;
-revision B, lng_terminal_cost and revision C, lng_export_economics."""
+revision B, lng_terminal_cost; revision C, lng_export_economics and
+revision D, the capex_sensitivity key check (F3)."""
 
 import argparse
 import ast
@@ -51,6 +52,15 @@ CHANGES = [{
         "partial grid inputs and out-of-range shares. F7 bounds payback by "
         "the contract, including zero-rate discounting. F8 withholds margin "
         "when a route omits port costs."
+    ),
+}, {
+    "revision": "D", "date": "2026-12-26",
+    "change": (
+        "Fixes F3: capex_sensitivity passed case keys through, so a misspelt "
+        "key such as vesel_day_rate raised TypeError from "
+        "estimate_pipeline_cost. A key that neither estimate_pipeline_capex "
+        "nor estimate_pipeline_cost accepts now raises ValueError naming the "
+        "key and the case index."
     ),
 }]
 SOURCES = [
@@ -499,7 +509,7 @@ nav a {{ margin-right: 1em; }}
 <p>[H9] Load = 100,000 × 0.8 × 500 / 1000 × 50 = 2 million MMBtu. One laden day loses 20,000 MMBtu. FOB = 4 × 1.125 + 2.5 = 7 USD/MMBtu. Freight = (2 × 100,000 + 56,000 + 20,000 × 7) / 1,980,000 = 0.20 USD/MMBtu. The cargo loses 1,980,000 × (7.20 − 7.10) = 198,000 USD.</p>
 <p>[H10] In million USD, annual cash = 60 × 2.5 − 30 = 120. Discount factors are 1 / 1.25 = 0.8 and 0.8² = 0.64. After year one, 144 − 96 = 48 remains against year two's 76.8. At the lower fee, cash = 60 × 2 − 30 = 90 and its present value is 90 × 1.44 = 129.6. The required fee is (144 / A + 30) / 60 for A = 2 simple or 1.44 discounted.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/field_development/test_pipeline_cost_model.py</code> covers the base arithmetic, input refusals, weld-count boundaries, the category groups and the sensitivity helper; it now also refuses F1 and F2. <code>tests/reporting/test_economics_module_report.py</code> repeats H1 to H4 on the committed <a href="results.json">results.json</a> and on a fresh run, checks that a wrong value fails, rebuilds the report byte for byte and reads back the manifest digests [T]. For revision B it repeats H5 to H7, and <code>tests/field_development/test_lng_terminal_cost.py</code> covers the fit, the interval, the exclusions, the overrun reference, the sensitivity bars and, new, the F5 refusals [T]. The comparator is hand arithmetic; no second cost model is compared.</p>
+<p><code>tests/field_development/test_pipeline_cost_model.py</code> covers the base arithmetic, input refusals, weld-count boundaries, the category groups and the sensitivity helper; it now also refuses F1, F2 and F3. <code>tests/reporting/test_economics_module_report.py</code> repeats H1 to H4 on the committed <a href="results.json">results.json</a> and on a fresh run, checks that a wrong value fails, rebuilds the report byte for byte and reads back the manifest digests [T]. For revision B it repeats H5 to H7, and <code>tests/field_development/test_lng_terminal_cost.py</code> covers the fit, the interval, the exclusions, the overrun reference, the sensitivity bars and, new, the F5 refusals [T]. The comparator is hand arithmetic; no second cost model is compared.</p>
 <p>Revision C checks H8 to H10 to relative 1e-12 [T]. The independent payment check uses 200,000 USD principal, 180 monthly payments and 7.5% / 12 per period [P]. With assumed unit volume per period and zero operating cost, the fee equals the magnitude of the published payment. This checks the annuity only. <code>tests/field_development/test_lng_export_economics.py</code> checks refusal paths, the term boundary and missing port charges.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Category</th><th>Cost [USD]</th><th>Hand form [USD]</th><th>Status</th></tr></thead><tbody>{breakdown}
@@ -517,7 +527,7 @@ nav a {{ margin-right: 1em; }}
 <ul>
 <li><b>F1, fixed.</b> <code>estimate_pipeline_capex</code> read <code>mobilisation_cost</code> only inside the vessel group. Given without <code>vessel_day_rate</code> and <code>lay_rate_m_per_day</code>, a mobilisation of 500 USD, or a NaN, was dropped without a note and installation stayed NOT_EVALUATED. A nonzero value is now refused with ValueError [S, T].</li>
 <li><b>F2, fixed.</b> <code>tie_in_ends</code> was read only with <code>tie_in_cost_per_end</code>. A count of 4, or of −1, without the per-end cost was dropped. A count other than the default 2 is now refused without the per-end cost [S, T].</li>
-<li><b>F3, open.</b> <code>capex_sensitivity</code> passes case keys through; a misspelt key such as <code>vesel_day_rate</code> raises TypeError from <code>estimate_pipeline_cost</code>, not the ValueError the other refusals use [S].</li>
+<li><b>F3, fixed.</b> <code>capex_sensitivity</code> passed case keys through; a misspelt key such as <code>vesel_day_rate</code> raised TypeError from <code>estimate_pipeline_cost</code>, not the ValueError the other refusals use. A key that neither <code>estimate_pipeline_capex</code> nor <code>estimate_pipeline_cost</code> accepts, in a case or in the common inputs, now raises ValueError naming the key and the case index [S, T].</li>
 <li><b>F4, open.</b> Concrete volume is taken over the steel OD, so the anti-corrosion coating thickness is left out of the concrete inner diameter; the docstring states this [S].</li>
 <li><b>F5, fixed.</b> <code>load_reference_class</code> refused a capacity only when it was blank or <code>&lt;= 0</code>; NaN passes that test, and costs, escalation factors and growth were read with no check. A NaN capacity or cost gave NaN coefficients with no error, and a zero or negative cost a log domain error that named no row. Capacity, FID and latest cost and escalation must now be positive and finite, and growth finite; the error names the project and the column [S, T].</li>
 <li><b>F6, fixed.</b> Numeric text, booleans, fractional terms and excess contracted shares could enter the calculation. Missing source text and partial grid inputs are now refused too [S, T].</li>
@@ -528,7 +538,7 @@ nav a {{ margin-right: 1em; }}
 <li>NOT_EVALUATED: every rate and density (the module supplies arithmetic only), waste, procurement allowance, tax, escalation and contingency, field-joint coating, and the other {n_other} modules of the package.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 is recommended to raise ValueError naming the unknown key. A case with known residuals should check the prediction interval of <code>lng_terminal_cost</code>. Project estimates need cited, dated rates.</p>
+<p>A case with known residuals should check the prediction interval of <code>lng_terminal_cost</code>. Project estimates need cited, dated rates.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -550,7 +560,9 @@ The [module report](index.html) reviews `pipeline_cost_model` in
 `{PACKAGE}` (revision A). It prices a synthetic 24 m pipe by hand through
 the steel, coating and weld base and the eight installed-cost categories,
 and sweeps the wall thickness. It records two fixed defects (F1, F2: an
-input whose category was not evaluated was dropped) and two open findings.
+input whose category was not evaluated was dropped) and two open findings;
+revision D fixes one of them (F3: a misspelt `capex_sensitivity` key raised
+TypeError) and leaves F4 open.
 
 Revision B reviews `lng_terminal_cost` on a synthetic reference class of
 ten rows built on chosen multipliers: the fit, the 10 mtpa estimate and the

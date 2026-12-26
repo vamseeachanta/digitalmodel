@@ -24,7 +24,7 @@ import math
 import numpy as np
 
 from digitalmodel.wind.mooring import _froya, npd_spectrum, older_api_gust
-from digitalmodel.wind.sources import load_register
+from digitalmodel.wind.sources import load_register, positive_number
 
 U0 = 25.0
 SEEDS = tuple(range(5))
@@ -98,7 +98,11 @@ def record(spectrum, u0: float, seed: int, dt: float = DT, duration: float = DUR
 
 def largest_mean(speed, seconds: float, dt: float = DT) -> float:
     """Largest complete running mean over ``seconds``; windows do not wrap."""
-    count = int(round(seconds/dt))
+    seconds = positive_number(seconds, "seconds")
+    dt = positive_number(dt, "dt")
+    count = round(seconds/dt)
+    if not 1 <= count <= len(speed) or not math.isclose(count * dt, seconds):
+        raise ValueError("window must contain a whole number of samples within the record")
     return float(np.convolve(speed, np.ones(count)/count, mode="valid").max())
 
 
@@ -110,6 +114,8 @@ def formula_gust(name: str, seconds: float, u0: float = U0):
     """
     if name == "NPD":
         return _froya().speed(u0, seconds, 10)/u0
+    if name != "API":
+        raise ValueError("spectrum must be API or NPD")
     if seconds > _api_gust()["t_max"]:
         return None
     return older_api_gust(seconds)
@@ -117,8 +123,12 @@ def formula_gust(name: str, seconds: float, u0: float = U0):
 
 def band_variance(spectrum, u0: float, low_s: float, high_s: float, dt: float = DT, duration: float = DURATION):
     """Variance of the record lines with periods from low_s to high_s, (m/s)^2."""
-    freq = np.fft.rfftfreq(int(round(duration/dt)), dt)[1:-1]
-    keep = (freq >= 1/high_s) & (freq <= 1/low_s)
+    n = round(duration/dt)
+    bins = np.arange(1, n // 2)
+    freq = bins / duration
+    first = math.ceil(math.nextafter(duration / high_s, -math.inf))
+    last = math.floor(math.nextafter(duration / low_s, math.inf))
+    keep = (bins >= first) & (bins <= last)
     return float(spectrum(freq[keep], u0).sum()/duration)
 
 

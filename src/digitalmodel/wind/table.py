@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from numbers import Real
 from typing import Any, Mapping, Sequence
 
 
@@ -41,7 +42,7 @@ class ResultsTable:
             pairs = [
                 (row[self.label], float(row[column]))
                 for row in self.rows
-                if isinstance(row.get(column), (int, float))
+                if isinstance(row.get(column), Real)
                 and not isinstance(row.get(column), bool)
                 and math.isfinite(float(row[column]))
             ]

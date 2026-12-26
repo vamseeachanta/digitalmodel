@@ -92,6 +92,7 @@
       "discharge_after_kw": 50.0,
       "f13_energy_asked_kwh": 100.0,
       "f13_energy_available_kwh": 40.0,
+      "f13_energy_delivered_kwh": 40.0,
       "f13_soc_after": 0.1,
       "island_discharge_after_kw": 0.0,
       "setpoint_kw": 50.0,
