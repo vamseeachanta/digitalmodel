@@ -116,17 +116,24 @@ def chain_ea_kn(diameter_mm: float, stud_type: str) -> float:
     return CHAIN_EA_COEFFICIENTS[stud_type] * d ** 2
 
 
+def _chain_diameter_mm(diameter_mm: float) -> float:
+    # The break-load polynomial reaches zero at 44 / 0.08 = 550 mm.
+    # This mathematical bound does not establish a certified size range.
+    return validate.in_range("Chain diameter", diameter_mm, 0, 550,
+                             low_inclusive=False, high_inclusive=False)
+
+
 def chain_mbl_kn(grade: str, diameter_mm: float) -> float:
     """Minimum breaking load (kN), DNV-OS-E302 (2008) Table C1 break load (#4363).
 
-    ``diameter_mm`` must be a finite real scalar above zero (Python or NumPy);
-    booleans, None, text, complex, NaN and inf raise. ValueError for a grade
-    with no coefficient in this repository.
+    ``diameter_mm`` must be a finite real scalar in (0, 550) mm.
+    Reject an unknown grade or a load that underflows to zero.
     """
     if grade not in CHAIN_MBL_COEFFICIENTS:
         raise ValueError(f"no breaking-load coefficient in this repository for chain grade {grade}")
-    d = validate.positive("Chain diameter", diameter_mm)
-    return CHAIN_MBL_COEFFICIENTS[grade] * d ** 2 * (44 - 0.08 * d)
+    d = _chain_diameter_mm(diameter_mm)
+    load = CHAIN_MBL_COEFFICIENTS[grade] * d ** 2 * (44 - 0.08 * d)
+    return validate.positive("Chain breaking load", load)
 
 
 def chain_proof_load_kn(grade: str, diameter_mm: float, stud_type: str = 'studlink') -> float:
@@ -249,9 +256,7 @@ class ChainDatabaseClient(BaseAPIClient):
         Returns:
             Complete chain specification dict
         """
-        if not np.isfinite(diameter) or diameter <= 0:
-            raise ValueError("Chain diameter must be finite and positive")
-        diameter_m = diameter / 1000  # Convert to meters
+        diameter = _chain_diameter_mm(diameter)
 
         if grade not in self.GRADE_FACTORS:
             raise KeyError(f"unknown chain grade {grade!r}")
@@ -271,6 +276,8 @@ class ChainDatabaseClient(BaseAPIClient):
 
         # Submerged mass (in seawater, density 1025 kg/m³)
         submerged_mass = mass_per_meter * CHAIN_SUBMERGED_FACTOR
+        if round(submerged_mass, 2) == 0:
+            raise ValueError("Chain diameter gives zero submerged mass at catalogue precision")
 
         # Axial stiffness EA (kN), studless coefficient while the construction is
         # unspecified (was 0.25 fill x 200 GPa, 54 % low); get_chain applies the

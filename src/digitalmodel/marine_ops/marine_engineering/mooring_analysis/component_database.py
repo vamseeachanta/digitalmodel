@@ -127,7 +127,7 @@ class ChainProperties:
         Parameters
         ----------
         diameter : float
-            Nominal diameter [mm], a finite real scalar above zero; booleans,
+            Nominal diameter [mm], a finite real scalar in (0, 550). Booleans,
             None, text, complex, NaN and inf raise.
         grade : ChainGrade
             Chain grade
@@ -153,15 +153,13 @@ class ChainProperties:
         diameter = validate.positive("Chain diameter", diameter)
 
         stud_type = "studlink" if link_type == LinkType.STUD_LINK else "studless"
-        # Axial stiffness EA (kN), not a modulus (#5434, PRO-118).
-        ea = chain_ea_kn(diameter, stud_type)
-
-        # Grade formula of #5426 (#5432): 21.9 d^2 is a mass coefficient.
+        # Check the break-load domain before squaring the diameter for EA.
         mbl = chain_mbl_kn(ChainGrade(grade).value, diameter)
+        ea = chain_ea_kn(diameter, stud_type)
 
         # Mass per metre in air and submerged (#4363), kg/m
         weight_air = chain_mass_kg_per_m(diameter, stud_type)
-        weight_water = weight_air * CHAIN_SUBMERGED_FACTOR
+        weight_water = validate.positive("Submerged chain mass", weight_air * CHAIN_SUBMERGED_FACTOR)
 
         # Minimum bend radius (typically 4-6× diameter)
         bend_radius = 5.0 * diameter / 1000  # m

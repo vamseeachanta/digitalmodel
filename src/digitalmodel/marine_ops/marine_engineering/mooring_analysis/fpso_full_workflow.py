@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 from scipy.optimize import least_squares
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
     EnvironmentalConditions,
@@ -176,8 +177,9 @@ class FPSOMooringFullWorkflow:
     PROPERTY_SOURCES = {
         "mbl": "DNV-OS-E302 (Oct 2008) Ch.2 Sec.2 Table C1 break load, c d^2 (44 - 0.08 d) kN",
         "ea": 'Orcina OrcaFlex help "Chain": 101.0 d^2 kN stud link, 85.4 d^2 kN studless',
-        "weight": 'Orcina OrcaFlex help "Chain" (Ramnas data): 0.0219 d^2 kg/m stud link, '
-                  "0.0199 d^2 kg/m studless",
+        "weight": 'Orcina OrcaFlex help "Chain" (Ramnas data), mass in air with d in mm: '
+                  "0.0219 d^2 kg/m stud link, 0.0199 d^2 kg/m studless. "
+                  "Submerged mass uses the model density factor (1 - 1025/7850).",
     }
     SCREENING_VERDICT = (
         "screening result: chain MBL, EA and weight come from published generic "
@@ -186,7 +188,7 @@ class FPSOMooringFullWorkflow:
     )
 
     def _chain_properties(self, mooring: dict) -> ChainProperties:
-        diameter = float(mooring["chain_diameter"])
+        diameter = validate.real("chain_diameter", mooring["chain_diameter"])
         if not math.isfinite(diameter) or diameter <= 0:
             raise ValueError("chain_diameter must be finite and positive")
         grade = str(mooring.get("chain_grade", "R4"))
@@ -411,8 +413,12 @@ class FPSOMooringFullWorkflow:
         equilibrium: dict,
         line_tensions: list[dict],
     ) -> dict:
-        max_tension = max(line["top_tension_N"] for line in line_tensions)
+        # A later NaN can be silently ignored by both min and max.
+        for line in line_tensions:
+            validate.positive("top_tension_N", line["top_tension_N"])
+            validate.positive("safety_factor", line["safety_factor"])
         max_line = max(line_tensions, key=lambda item: item["top_tension_N"])
+        max_tension = max_line["top_tension_N"]
         result = {
             "inputs": {key: dict(cfg[key]) for key in (
                 "vessel", "environment", "mooring"

@@ -67,6 +67,27 @@ def test_formula_chain_refuses_bad_diameter(diameter):
         ChainProperties.from_excel_formula(diameter, ChainGrade.R4, LinkType.STUDLESS)
 
 
+@pytest.mark.parametrize("diameter", [1e-200, 550, 551, 1e140, 1e308])
+def test_break_load_must_remain_positive_and_finite(diameter):
+    # 44 - 0.08 d reaches zero at 550 mm. Tiny d can underflow on squaring.
+    with pytest.raises(ValueError):
+        chain_mbl_kn("R4", diameter)
+    with pytest.raises(ValueError):
+        ChainProperties.from_excel_formula(diameter, ChainGrade.R4, LinkType.STUDLESS)
+
+
+@pytest.mark.parametrize("diameter", [True, np.array([76]), 1e-200, 1e308])
+def test_unrated_grade_still_requires_a_valid_diameter(diameter):
+    with pytest.raises((TypeError, ValueError)):
+        ChainDatabaseClient()._generate_chain_spec("R6", diameter)
+
+
+def test_formula_chain_rejects_mass_underflow():
+    # The mass coefficient is smaller than the R4 breaking-load coefficient.
+    with pytest.raises(ValueError, match="mass"):
+        ChainProperties.from_excel_formula(1e-161, ChainGrade.R4, LinkType.STUDLESS)
+
+
 @pytest.mark.parametrize("diameter", [Decimal("76"), Fraction(76), np.int32(76),
                                       np.float32(76.0), np.array(76), 76])
 def test_formula_chain_accepts_real_scalar_diameters(diameter):
