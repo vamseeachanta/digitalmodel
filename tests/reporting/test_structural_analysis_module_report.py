@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_structural_analysis_module_report.py"
 REPORT = ROOT / "docs/reports/modules/structural_analysis"
 ARTIFACTS = {"index.html", "results.json", "changes.json", "manifest.json", "README.md"}
-REVISION = "5a039d9719926aee52d4b2c3b08f3b7600a1dbf2"
+REVISION = "9b8dd40d67820b6d142637e76ef5e41150daa31d"
 
 # Synthetic inputs [H], repeated here rather than read from the builder.
 D, T, C, F = 0.324, 0.018, 0.001, 0.125

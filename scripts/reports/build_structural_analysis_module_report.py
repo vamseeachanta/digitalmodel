@@ -14,7 +14,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/structural/analysis"
-REVIEWED_REVISION = "5a039d9719926aee52d4b2c3b08f3b7600a1dbf2"
+REVIEWED_REVISION = "9b8dd40d67820b6d142637e76ef5e41150daa31d"
 CHANGES = [{
     "revision": "A", "date": "2026-12-18",
     "change": "Initial module report added to expose the input, method and answer chain of the core wall-thickness checks, with PipeMaterial input-domain validation added for non-finite properties and Poisson's ratio outside (-1, 0.5].",
