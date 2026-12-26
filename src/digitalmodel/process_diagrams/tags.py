@@ -138,7 +138,10 @@ def parse_tag(text: str) -> Tag:
       because as a succeeding letter it means "actuator" and never appears
       there (position tags put Z first: ``ZV``, ``ZC``, ``ZT``).
     - Any other modifier letter is read as a modifier only when letters follow
-      it, so ``PDT-101`` is a differential pressure transmitter.
+      it, so ``PDT-101`` is a differential pressure transmitter. Where only a
+      function modifier (H, L, HH, LL) follows and the letter is also a
+      succeeding letter (S, Q, X), it is the function: ``LSHH-102`` is a level
+      switch high-high and ``PSV-101`` keeps S as the safety modifier.
 
     Project-specific tags that are common in oil and gas but outside strict
     ISA usage — ``SDV`` shutdown valve, ``BDV`` blowdown valve — parse, but
@@ -169,6 +172,11 @@ def parse_tag(text: str) -> Tag:
         if len(rest) >= len(suffix) and rest.endswith(suffix):
             function_modifier, rest = suffix, rest[: -len(suffix)]
             break
+
+    if modifier not in (None, "Z") and not rest and modifier in FUNCTIONS:
+        # Only a function modifier followed: S, Q or X is then the function
+        # letter, so LSHH is a level switch high-high, not "level, safety".
+        modifier, rest = None, modifier
 
     if not rest and modifier is None and function_modifier is None:
         raise TagError(f"tag {text!r} has no succeeding (function) letter")
@@ -220,15 +228,13 @@ def parse_line_number(text: str) -> LineNumber:
     if not m:
         raise TagError(f"not a well-formed line number: {text!r}")
     size = m.group("size")
-    if "-" in size:  # e.g. 1-1/2"
-        whole, frac = size.split("-")
-        num, den = frac.split("/")
-        size_in = float(whole) + float(num) / float(den)
-    elif "/" in size:
-        num, den = size.split("/")
-        size_in = float(num) / float(den)
-    else:
-        size_in = float(size)
+    whole, _, frac = size.rpartition("-") if "-" in size else ("0", "", size)
+    num, _, den = frac.partition("/")
+    if den and float(den) == 0:
+        raise TagError(f"line size has a zero denominator: {text!r}")
+    size_in = float(whole) + (float(num) / float(den) if den else float(num))
+    if size_in <= 0:
+        raise TagError(f"line size must be positive: {text!r}")
     return LineNumber(
         raw=text.strip(),
         size_in=size_in,

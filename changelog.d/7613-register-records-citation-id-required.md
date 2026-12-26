@@ -1,0 +1,1 @@
+- The input-database register now stops generation when a `records` row has a null, missing or non-text `citation_id`, or is not a mapping, when `sources.yml` `citations` is not a mapping or list, or when a catalogue has no `records` array; before, such rows passed as "citation_id per row resolved in sources.yml" (follow-up to #7613).

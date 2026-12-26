@@ -583,12 +583,15 @@ def sand_state(point: NormalisedCPT, *, conditions: SandConditions) -> SandState
     if missing:
         return unavailable("sand applicability not confirmed: " + ", ".join(missing))
     qtn = _number("Qtn", point.qtn, minimum=0)
+    # A NaN Ic compares False with the Ic<1.6 gate below, so it is refused here
+    # (review finding F22, #7103: a NaN Ic returned Dr as EVALUATED).
+    ic = _number("Ic", point.ic)
     if qtn == 0:
         return unavailable("Qtn must be positive")
     density = sqrt(qtn / 350)  # G22 p. 49, simple young clean sand equation.
     phi = 17.6 + 11 * log10(qtn)  # G22 p. 53, clean rounded quartz equation.
     dr_reason = ""
-    if point.ic >= 1.6:  # G22 p. 49 states Ic<1.6 for this simplified equation.
+    if ic >= 1.6:  # G22 p. 49 states Ic<1.6 for this simplified equation.
         dr_reason = "Ic is outside the simple clean-sand range (Ic<1.6)"
     elif not 0 < density <= 1:  # Relative density definition: G22 p. 48.
         dr_reason = "relative density outside the physical fraction interval"

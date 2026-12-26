@@ -114,3 +114,19 @@ def test_schema_refuses_an_unknown_parameter(tmp_path):
     (copy / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(PileAxialSoilError, match="validation failed"):
         load_pile_axial_soils(copy)
+
+
+def test_an_unread_clause_locator_is_marked_assumed():
+    # API RP 2GEO (2011) is paywalled; its Sec. 8 numbering has not been read
+    # (after-merge read of #7431). A clause locator stated in the module text
+    # must say so instead of being stated as fact.
+    import re
+
+    import digitalmodel.geotechnical.pile_axial_soil as module
+
+    doc = " ".join(module.__doc__.split())
+    hits = list(re.finditer(r"Sec\. 8\.1\.3", doc))
+    assert hits, "the module text names the API alpha method's clause"
+    for hit in hits:
+        assert doc[hit.end():].startswith(", locator assumed, not read"), doc[hit.start():hit.end() + 40]
+    assert "piles.skin_friction_clay" in doc

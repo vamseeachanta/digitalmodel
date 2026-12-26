@@ -10,7 +10,10 @@ import math
 import pytest
 
 from digitalmodel.geotechnical.pile_capacity import alpha_method_capacity
-from digitalmodel.technical_safety.pile_fos_summary import summarise_pile_fos
+from digitalmodel.technical_safety.pile_fos_summary import (
+    summarise_pile_fos,
+    summarise_pile_tension_fos,
+)
 
 SOURCE = "synthetic required FOS for the test, not a code value"
 
@@ -92,3 +95,99 @@ def test_bad_inputs_are_refused(loads, caps, kw):
 def test_required_fos_has_no_default():
     with pytest.raises(TypeError):
         summarise_pile_fos({"P1": 100.0}, {"P1": 1000.0})
+
+
+# Tension piles (#3840 item 4): FOS = caller tension capacity / tension load [kN].
+
+
+def test_tension_fos_by_hand_and_governing_pile():
+    s = summarise_pile_tension_fos({"B1": 400.0, "B2": 900.0}, {"B1": 1200.0, "B2": 1350.0},
+                                   required_fos=2.0, required_fos_source=SOURCE)
+    # 1200 / 400 = 3.0 and 1350 / 900 = 1.5 < 2.0.
+    assert [r.fos for r in s.rows] == [pytest.approx(3.0), pytest.approx(1.5)]
+    assert s.governing_id == "B2" and s.below_required_ids == ("B2",)
+    assert s.status == "below_required" and s.margin == pytest.approx(-0.5)
+    assert s.loading == "tension"
+    assert "in tension" in s.note
+    assert s.rows[0].capacity_basis == "caller tension capacity [kN]"
+
+
+def test_compression_summary_keeps_its_loading_label():
+    s = summarise_pile_fos({"A1": 100.0}, {"A1": 300.0}, required_fos=2.0,
+                           required_fos_source=SOURCE)
+    assert s.loading == "compression"
+
+
+def _hand_shaft_kn():
+    # Shaft friction only: pi x 1.0 x 20 x 0.70711 x 50 = 2221.44 kN (no 353.43 kN tip).
+    return math.pi * 20.0 * (0.5 * 0.5 ** -0.5) * 50.0
+
+
+def test_pile_capacity_result_gives_shaft_friction_only_in_tension():
+    # API RP 2A-WSD 21st ed. Sec. 6.4.1: pullout capacity not above Qf (#3840, #7316).
+    cap = alpha_method_capacity(1.0, 20.0, 50.0, 100.0, tip_condition="closed")
+    assert round(_hand_shaft_kn(), 2) == 2221.44
+    s = summarise_pile_tension_fos({"B1": 1000.0, "B2": 1200.0}, {"B1": cap, "B2": cap},
+                                   required_fos=2.0, required_fos_source=SOURCE)
+    row = s.rows[0]
+    assert row.capacity_kn == pytest.approx(_hand_shaft_kn(), rel=1e-12)
+    assert row.capacity_kn < cap.total_capacity_kn  # the end bearing is dropped
+    assert row.fos == pytest.approx(2.22144, abs=1e-5)
+    # B2: 2221.44 / 1200 = 1.851 < 2.0; with the 2574.87 kN total it would read 2.146.
+    assert s.governing_id == "B2" and s.status == "below_required"
+    assert s.governing_fos == pytest.approx(_hand_shaft_kn() / 1200.0, rel=1e-12)
+    assert "no end bearing" in row.capacity_basis and "6.4.1" in row.capacity_basis
+    assert any("pile weight" in g for g in row.not_established)
+    assert any("not established" in g for g in row.not_established)
+
+
+def test_axial_capacity_result_gives_shaft_friction_only_in_tension():
+    from digitalmodel.geotechnical.piles import axial_capacity
+
+    layers = [{"type": "clay", "thickness_m": 20.0, "sigma_v_kpa": 100.0, "su_kpa": 50.0}]
+    res = axial_capacity(1.0, 20.0, layers, tip_condition="closed")
+    s = summarise_pile_tension_fos({"B1": 1000.0}, {"B1": res}, required_fos=2.0,
+                                   required_fos_source=SOURCE)
+    assert s.rows[0].capacity_kn == pytest.approx(res.skin_friction_kn, rel=1e-12)
+    assert s.rows[0].capacity_kn == pytest.approx(_hand_shaft_kn(), rel=1e-9)
+
+
+def _tension_case(direction="tension"):
+    from digitalmodel.geotechnical.pile_axial_cases import evaluate_case, expand_cases
+
+    profile = {"name": "clay-uniform", "status": "synthetic", "basis": "test, not a site",
+               "type": "clay", "su_mudline_kpa": 50.0, "su_gradient_kpa_per_m": 0.0,
+               "submerged_unit_weight_kn_m3": 5.0}
+    case = expand_cases(water_depths_m=[100.0], diameters_m=[1.0], penetrations_m=[20.0],
+                        soil_profiles=[profile], load_direction=direction,
+                        tip_condition="closed")[0]
+    return evaluate_case(case)
+
+
+def test_pile_axial_cases_tension_result_is_accepted():
+    res = _tension_case()
+    s = summarise_pile_tension_fos({"B1": 500.0}, {"B1": res}, required_fos=2.0,
+                                   required_fos_source=SOURCE)
+    assert s.rows[0].capacity_kn == pytest.approx(res["skin_friction_kn"], rel=1e-12)
+    assert s.rows[0].fos == pytest.approx(res["skin_friction_kn"] / 500.0, rel=1e-12)
+    assert s.rows[0].not_established == tuple(res["not_established"])
+    assert "6.4.1" in s.rows[0].capacity_basis
+
+
+def test_pile_axial_cases_compression_result_is_refused_for_tension():
+    with pytest.raises(ValueError, match="compression"):
+        summarise_pile_tension_fos({"B1": 500.0}, {"B1": _tension_case("compression")},
+                                   required_fos=2.0, required_fos_source=SOURCE)
+
+
+def test_caller_tension_value_has_no_gaps_listed():
+    s = summarise_pile_tension_fos({"B1": 500.0}, {"B1": 1500.0}, required_fos=2.0,
+                                   required_fos_source=SOURCE)
+    assert s.rows[0].not_established == ()
+
+
+@pytest.mark.parametrize("load", [-400.0, 0.0, float("nan"), True])
+def test_tension_load_must_be_a_positive_magnitude(load):
+    with pytest.raises(ValueError):
+        summarise_pile_tension_fos({"B1": load}, {"B1": 1200.0}, required_fos=2.0,
+                                   required_fos_source=SOURCE)

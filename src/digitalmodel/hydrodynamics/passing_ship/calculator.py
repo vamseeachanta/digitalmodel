@@ -72,7 +72,7 @@ class ResultCache:
         # Sort keys for consistent hashing
         sorted_params = sorted(kwargs.items())
         key_str = json.dumps(sorted_params, sort_keys=True, default=str)
-        return hashlib.md5(key_str.encode()).hexdigest()
+        return hashlib.sha256(key_str.encode()).hexdigest()
     
     def get(self, **kwargs) -> Optional[ForceResults]:
         """Get cached result if available."""

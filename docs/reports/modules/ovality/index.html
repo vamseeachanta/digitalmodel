@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipe ovality module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Pipe ovality module analysis</h1><p>Out-of-roundness from diameters, harmonic radial profile and caller-supplied roundness limits</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The public functions of <code>structural/ovality</code> reproduce independent hand values for one synthetic 12.75 in pipe with a 2.3 mm diameter difference: ovality q/D = 0.007102 [H1], the harmonic radii 0.162500, 0.161925 and 0.161350 m at 0°, 45° and 90° [H2], the sampled summary [H3], the capped allowance [H4] and both routes of the workflow router [H5]. Fix F1: the router accepted NaN, infinity, booleans, text and an ovality fraction of 2 or more, and wrote a CSV row and a verdict for them; it now raises <code>ValueError</code> and writes nothing. Open findings F2 to F4 are listed in section 8. API 5L and DNV-OS-F101 acceptance limits, collapse and physical validation are NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #8002: API inventory, the diameter and fraction routes of the workflow router, the harmonic radial profile, its sampled summary and the capped roundness allowance worked by hand on one synthetic 12.75 in pipe; fix F1 (the router accepted NaN, infinity, booleans, text and a fraction of 2 or more), open findings F2 to F4.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>99c38bcff69f26bfd14245033500eebc3655d697</code> with the correction F1 of this report. The package has two entry points: the <code>pipe_ovality</code> engine workflow [W], which turns three diameters or a fraction into an out-of-roundness and a pass/fail against an allowable, and the harmonic profile helpers [P], which describe an oval section as r(θ) = D/2 (1 + S cos 2θ). The knowledge pack [A] records the provenance of the harmonic method. Both entry points are geometry only.</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/structural/ovality/harmonic_profile.py">harmonic_profile</a></td><td><code>HarmonicPipe [line 65]<br>HarmonicPipe.ovality_fraction() [line 84]<br>HarmonicPipe.from_inches_and_mm(diameter_in, out_of_roundness_mm) [line 102]<br>RoundnessLimit [line 114]<br>RoundnessAllowance [line 123]<br>capped_roundness_limit(inputs) [line 130]<br>diameter_thickness_ratio(diameter_m, thickness_m) [line 146]<br>ProfilePoint [line 158]<br>sample_profile(pipe, angles_deg) [line 170]<br>ProfileSummary [line 196]<br>summarize_profile(pipe, angles_deg, axis_offset_m) [line 210]</code></td><td>D m, q m (or in and mm), angles deg, axis offset m, caller policy fraction and cap m → ovality, radial profile m, sampled axes m, area proxies m², allowance m</td></tr><tr><td><a href="../../../../src/digitalmodel/structural/ovality/workflow.py">workflow</a></td><td><code>router(cfg) [line 21]</code></td><td>configuration mapping with nominal_OD, max_OD and min_OD (any one length unit) or a fraction, optional allowable → out-of-roundness, verdict, one CSV row</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic; the policy fraction and cap are not taken from any code.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Diameter</td><td>12.75 in = 0.32385 m (exact inch factor 0.0254 m)</td><td>Synthetic</td></tr><tr><td>Diameter difference q</td><td>2.3 mm</td><td>Synthetic</td></tr><tr><td>Wall thickness</td><td>12.700 mm</td><td>Synthetic</td></tr><tr><td>Profile angles</td><td>0, 45, 90, 135, 180, 270 and −90°</td><td>Synthetic</td></tr><tr><td>Summary grid</td><td>0 to 360° in 15° steps; axis offset 0.001 m</td><td>Synthetic</td></tr><tr><td>Roundness policy</td><td>fraction 0.015; cap 0.0035 m, then 0.01 m</td><td>Synthetic, not a code value</td></tr><tr><td>Router, diameter route</td><td>nominal 323.85 mm, max 325.0 mm, min 322.7 mm, allowable 0.03</td><td>Synthetic; the base config values</td></tr><tr><td>Router, fraction route</td><td>nominal 323.85 mm, O = 0.01, allowable default</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>[W] O = (D_max − D_min)/D_nom; with a fraction O instead, D_max = D (1 + O/2) and D_min = D (1 − O/2). The verdict is O ≤ allowable (<code>within_limit</code>); the allowable defaults to 0.03. [P] S = (q/D)/2 and r(θ) = D/2 (1 + S cos 2θ), so r − D/2 = (q/4) cos 2θ; x = r cos θ, y = r sin θ. The summary takes max(x) and max(y) over the samples, the area proxy π max(x) max(y), the reference circle π (D/2)² and the diameter difference 2 (max Δr − min Δr). The enclosed area of the harmonic curve is π (D/2)² (1 + S²/2), which the code does not return. The allowance is D f and min(D f, cap), both from the caller.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] D = 12.75 × 0.0254 = 0.32385 m; q = 0.0023 m; q/D = 0.0023/0.32385 = 0.007102053; D/t = 0.32385/0.0127 = 25.500.</p><p>[H2] q/4 = 0.000575 m and D/2 = 0.161925 m. At 0° and 180°: r = 0.162500 m; at 45° and 135°: cos 90° = 0, r = 0.161925 m; at 90°, 270° and −90°: r = 0.161350 m. At 0°, x = 0.162500 m and y = 0.</p><p>[H3] On the 15° grid max(x) = 0.162500 m at 0°. y = (R + a) s − 2 a s³ with s = sin θ, R = 0.161925 m and a = 0.000575 m; dy/ds = R + a − 6 a s² &gt; 0 for s ≤ 1 because R &gt; 5a, so max(y) = R − a = 0.161350 m at 90°. Area proxy π × 0.1625 × 0.16135 = π (R² − a²) = 0.082370596 m²; circle π × 0.161925² = 0.082371635 m²; the enclosed area π R² (1 + S²/2) = 0.082372154 m² is larger than both, so the proxy is 1.891e-5 relative below the enclosed area. Diameter difference 2 (0.000575 + 0.000575) = 0.0023 m = q. Offset axes 0.163500 and 0.162350 m.</p><p>[H4] D f = 0.32385 × 0.015 = 0.00485775 m; min(0.00485775, 0.0035) = 0.0035 m; with a 0.01 m cap the relative value 0.00485775 m governs.</p><p>[H5] Diameter route: (325.0 − 322.7)/323.85 = 0.007102053, 0.710 %, ≤ 0.03 so it passes. Fraction route: 323.85 × 1.005 = 325.46925 mm and 323.85 × 0.995 = 322.23075 mm.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares the delivered results and a fresh run with H1 to H5 at relative 1e-12. A negative control regenerates a consistent report with a wrong ovality and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Fix F1 has its own tests [T], which fail on the reviewed revision (13 failed, 1 passed).</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Diameter D (12.75 in)</td><td>0.32385</td><td>m</td><td>[P, H1]</td></tr><tr><td>Diameter difference q (2.3 mm)</td><td>0.0023</td><td>m</td><td>[P, H1]</td></tr><tr><td>Ovality q/D</td><td>0.007102053</td><td>dimensionless</td><td>[P, H1]</td></tr><tr><td>D/t at t = 12.700 mm</td><td>25.500</td><td>dimensionless</td><td>[P, H1]</td></tr><tr><td>Radius at 0°</td><td>0.162500</td><td>m</td><td>[P, H2]</td></tr><tr><td>Radius at 45°</td><td>0.161925</td><td>m</td><td>[P, H2]</td></tr><tr><td>Radius at 90°</td><td>0.161350</td><td>m</td><td>[P, H2]</td></tr><tr><td>Sampled max x (15° grid)</td><td>0.162500</td><td>m</td><td>[P, H3]</td></tr><tr><td>Sampled max y (15° grid)</td><td>0.161350</td><td>m</td><td>[P, H3]</td></tr><tr><td>Axis-product area proxy π max(x) max(y)</td><td>0.082370596</td><td>m²</td><td>[P, H3]</td></tr><tr><td>Reference circle area π (D/2)²</td><td>0.082371635</td><td>m²</td><td>[P, H3]</td></tr><tr><td>Diameter difference from the samples</td><td>0.0023</td><td>m</td><td>[P, H3]</td></tr><tr><td>Relative allowance D f (f = 0.015, synthetic)</td><td>0.00485775</td><td>m</td><td>[P, H4]</td></tr><tr><td>Capped allowance, cap 0.0035 m (synthetic)</td><td>0.0035</td><td>m</td><td>[P, H4]</td></tr><tr><td>Router out-of-roundness, diameter route</td><td>0.007102053</td><td>dimensionless</td><td>[W, H5]</td></tr><tr><td>Router max_OD, fraction route O = 0.01</td><td>325.46925</td><td>mm</td><td>[W, H5]</td></tr><tr><td>Router min_OD, fraction route O = 0.01</td><td>322.23075</td><td>mm</td><td>[W, H5]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (corrected). <code>router</code> read every number through <code>float()</code> with only a sign check, so NaN passed every <code>&lt;= 0</code> test: a NaN nominal diameter or allowable, an infinite maximum diameter, <code>True</code> as a 1 mm diameter and a fraction of 2 (minimum diameter 0) all wrote a CSV row and a verdict. The router now raises <code>ValueError</code> for each before any file is written. Tests [T] fail on the reviewed revision.</p><p>F2 (open). The router applies a default allowable of 0.03 when none is given. No source for the value is named in the module, while <code>harmonic_profile</code> states that no acceptance defaults are supplied. A change of the default alters verdicts and needs an owner decision and a cited code value.</p><p>F3 (open). The diameter route does not check that D_min ≤ D_nom ≤ D_max; diameters 330 and 329 mm on a 323.85 mm nominal give O = 1/323.85 = 0.00309 and pass. Whether such inputs are an error or a valid measurement basis is not established.</p><p>F4 (open). The workflow docstring names the DNV-OS-F101 ovality parameter O0 = (D_max − D_min)/D; the edition and clause are not stated, and <code>harmonic_profile</code> records the API 5L 44th edition locator only as named by the source workbook. Neither is checked here against the code text.</p><p>NOT_EVALUATED: API 5L and DNV-OS-F101 out-of-roundness limits, collapse and combined-load effects of ovality, wall stresses, FE solutions, sampled-maximum convergence on other grids and physical validation.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>The cited out-of-roundness limit should be read from the code editions before F2 is resolved; the default allowable should then carry its source or be removed. A diameter-ordering check (F3) should follow an owner decision on the measurement basis.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[W] <a href="../../../../src/digitalmodel/structural/ovality/workflow.py">src/digitalmodel/structural/ovality/workflow.py</a>: engine router, both routes and the verdict.</li><li>[P] <a href="../../../../src/digitalmodel/structural/ovality/harmonic_profile.py">src/digitalmodel/structural/ovality/harmonic_profile.py</a>: harmonic profile, summary, allowance and D/t.</li><li>[A] <a href="../../../../src/digitalmodel/structural/ovality/docs/agent-pack.md">src/digitalmodel/structural/ovality/docs/agent-pack.md</a>: module knowledge pack.</li><li>[T] <a href="../../../../tests/structural/ovality/test_workflow_input_checks_8002.py">tests/structural/ovality/test_workflow_input_checks_8002.py</a>: tests of fix F1.</li><li>[Q] <a href="../../../../tests/reporting/test_ovality_module_report.py">tests/reporting/test_ovality_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H5]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/structural/ovality/__init__.py">src/digitalmodel/structural/ovality/__init__.py</a>; SHA-256: <code>4304900c6c8a6931ba3733b5b79486a74486cf8a3fc1fa5f60e4c3818337037f</code></li><li><a href="../../../../src/digitalmodel/structural/ovality/harmonic_profile.py">src/digitalmodel/structural/ovality/harmonic_profile.py</a>; SHA-256: <code>38032907a108d040f48a2cc0bcae8321e367bf6cdab984125e35f0dc77674789</code></li><li><a href="../../../../src/digitalmodel/structural/ovality/workflow.py">src/digitalmodel/structural/ovality/workflow.py</a>; SHA-256: <code>ab681f86da5287d8539c2aaa18441afc69ab4758516a09d27502ac45f01236a8</code></li><li><a href="../../../../src/digitalmodel/structural/ovality/docs/agent-pack.md">src/digitalmodel/structural/ovality/docs/agent-pack.md</a>; SHA-256: <code>97e2729bb067177e057c90f2dd0d794f86c975793f88191ca43e6750052b6ea9</code></li><li><a href="../../../../tests/structural/ovality/test_workflow_input_checks_8002.py">tests/structural/ovality/test_workflow_input_checks_8002.py</a>; SHA-256: <code>2308c0d9ef713e4acecd59770d3c34f3e55bf9b4d604059644b22ef6283186c5</code></li><li><a href="../../../../tests/reporting/test_ovality_module_report.py">tests/reporting/test_ovality_module_report.py</a>; SHA-256: <code>874b9f909b3a51771c6e9530df329b7ec3d5ab48bee764f0aee7f2695a364049</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;allowance_m&quot;: {
+    &quot;capped&quot;: 0.0035,
+    &quot;capped_cap_above_relative&quot;: 0.00485775,
+    &quot;relative&quot;: 0.00485775
+  },
+  &quot;d_over_t&quot;: 25.5,
+  &quot;f1_refused&quot;: [
+    &quot;nominal_OD = nan&quot;,
+    &quot;allowable = inf&quot;,
+    &quot;nominal_OD = True&quot;,
+    &quot;ovality_fraction = 2.0&quot;
+  ],
+  &quot;inputs&quot;: {
+    &quot;axis_offset_m&quot;: 0.001,
+    &quot;diameter_in&quot;: 12.75,
+    &quot;out_of_roundness_mm&quot;: 2.3,
+    &quot;profile_angles_deg&quot;: [
+      0.0,
+      45.0,
+      90.0,
+      135.0,
+      180.0,
+      270.0,
+      -90.0
+    ],
+    &quot;refused&quot;: [
+      [
+        &quot;nominal_OD&quot;,
+        &quot;nan&quot;
+      ],
+      [
+        &quot;allowable&quot;,
+        &quot;inf&quot;
+      ],
+      [
+        &quot;nominal_OD&quot;,
+        &quot;True&quot;
+      ],
+      [
+        &quot;ovality_fraction&quot;,
+        &quot;2.0&quot;
+      ]
+    ],
+    &quot;router_fraction&quot;: {
+      &quot;nominal_OD&quot;: 323.85,
+      &quot;ovality_fraction&quot;: 0.01
+    },
+    &quot;router_mm&quot;: {
+      &quot;allowable&quot;: 0.03,
+      &quot;max_OD&quot;: 325.0,
+      &quot;min_OD&quot;: 322.7,
+      &quot;nominal_OD&quot;: 323.85
+    },
+    &quot;summary_grid_step_deg&quot;: 15,
+    &quot;synthetic_policy&quot;: {
+      &quot;absolute_limit_m&quot;: 0.0035,
+      &quot;relative_limit_fraction&quot;: 0.015
+    },
+    &quot;wall_thickness_m&quot;: 0.0127
+  },
+  &quot;pipe&quot;: {
+    &quot;diameter_m&quot;: 0.32385,
+    &quot;out_of_roundness_m&quot;: 0.0023,
+    &quot;ovality_fraction&quot;: 0.007102053419793
+  },
+  &quot;profile&quot;: {
+    &quot;-90&quot;: {
+      &quot;radial_difference_m&quot;: -0.000575,
+      &quot;radius_m&quot;: 0.16135,
+      &quot;x_m&quot;: -2.963951415636e-17,
+      &quot;y_m&quot;: -0.16135
+    },
+    &quot;0&quot;: {
+      &quot;radial_difference_m&quot;: 0.000575,
+      &quot;radius_m&quot;: 0.1625,
+      &quot;x_m&quot;: 0.1625,
+      &quot;y_m&quot;: 0.0
+    },
+    &quot;135&quot;: {
+      &quot;radial_difference_m&quot;: -1.056257864265e-19,
+      &quot;radius_m&quot;: 0.161925,
+      &quot;x_m&quot;: -0.1144982655436,
+      &quot;y_m&quot;: 0.1144982655436
+    },
+    &quot;180&quot;: {
+      &quot;radial_difference_m&quot;: 0.000575,
+      &quot;radius_m&quot;: 0.1625,
+      &quot;x_m&quot;: -0.1625,
+      &quot;y_m&quot;: 1.990051048614e-17
+    },
+    &quot;270&quot;: {
+      &quot;radial_difference_m&quot;: -0.000575,
+      &quot;radius_m&quot;: 0.16135,
+      &quot;x_m&quot;: -2.963951415636e-17,
+      &quot;y_m&quot;: -0.16135
+    },
+    &quot;45&quot;: {
+      &quot;radial_difference_m&quot;: 3.520859547549e-20,
+      &quot;radius_m&quot;: 0.161925,
+      &quot;x_m&quot;: 0.1144982655436,
+      &quot;y_m&quot;: 0.1144982655436
+    },
+    &quot;90&quot;: {
+      &quot;radial_difference_m&quot;: -0.000575,
+      &quot;radius_m&quot;: 0.16135,
+      &quot;x_m&quot;: 9.879838052121e-18,
+      &quot;y_m&quot;: 0.16135
+    }
+  },
+  &quot;router_diameters&quot;: {
+    &quot;allowable&quot;: 0.03,
+    &quot;max_OD&quot;: 325.0,
+    &quot;min_OD&quot;: 322.7,
+    &quot;nominal_OD&quot;: 323.85,
+    &quot;out_of_roundness&quot;: 0.007102053419793,
+    &quot;ovality_percent&quot;: 0.7102053419793,
+    &quot;passes&quot;: true
+  },
+  &quot;router_fraction&quot;: {
+    &quot;allowable&quot;: 0.03,
+    &quot;max_OD&quot;: 325.46925,
+    &quot;min_OD&quot;: 322.23075,
+    &quot;nominal_OD&quot;: 323.85,
+    &quot;out_of_roundness&quot;: 0.01,
+    &quot;ovality_percent&quot;: 1.0,
+    &quot;passes&quot;: true
+  },
+  &quot;summary&quot;: {
+    &quot;axis_product_area_m2&quot;: 0.08237059588172,
+    &quot;circle_area_m2&quot;: 0.08237163457079,
+    &quot;diameter_difference_m&quot;: 0.0023,
+    &quot;max_radial_difference_m&quot;: 0.000575,
+    &quot;max_x_m&quot;: 0.1625,
+    &quot;max_y_m&quot;: 0.16135,
+    &quot;min_radial_difference_m&quot;: -0.000575,
+    &quot;offset_max_x_m&quot;: 0.1635,
+    &quot;offset_max_y_m&quot;: 0.16235
+  }
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #8002: API inventory, the diameter and fraction routes of the workflow router, the harmonic radial profile, its sampled summary and the capped roundness allowance worked by hand on one synthetic 12.75 in pipe; fix F1 (the router accepted NaN, infinity, booleans, text and a fraction of 2 or more), open findings F2 to F4.&quot;,
+    &quot;date&quot;: &quot;2026-12-25&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "allowance_m": {
+    "capped": 0.0035,
+    "capped_cap_above_relative": 0.00485775,
+    "relative": 0.00485775
+  },
+  "d_over_t": 25.5,
+  "f1_refused": [
+    "nominal_OD = nan",
+    "allowable = inf",
+    "nominal_OD = True",
+    "ovality_fraction = 2.0"
+  ],
+  "inputs": {
+    "axis_offset_m": 0.001,
+    "diameter_in": 12.75,
+    "out_of_roundness_mm": 2.3,
+    "profile_angles_deg": [
+      0.0,
+      45.0,
+      90.0,
+      135.0,
+      180.0,
+      270.0,
+      -90.0
+    ],
+    "refused": [
+      [
+        "nominal_OD",
+        "nan"
+      ],
+      [
+        "allowable",
+        "inf"
+      ],
+      [
+        "nominal_OD",
+        "True"
+      ],
+      [
+        "ovality_fraction",
+        "2.0"
+      ]
+    ],
+    "router_fraction": {
+      "nominal_OD": 323.85,
+      "ovality_fraction": 0.01
+    },
+    "router_mm": {
+      "allowable": 0.03,
+      "max_OD": 325.0,
+      "min_OD": 322.7,
+      "nominal_OD": 323.85
+    },
+    "summary_grid_step_deg": 15,
+    "synthetic_policy": {
+      "absolute_limit_m": 0.0035,
+      "relative_limit_fraction": 0.015
+    },
+    "wall_thickness_m": 0.0127
+  },
+  "pipe": {
+    "diameter_m": 0.32385,
+    "out_of_roundness_m": 0.0023,
+    "ovality_fraction": 0.007102053419793
+  },
+  "profile": {
+    "-90": {
+      "radial_difference_m": -0.000575,
+      "radius_m": 0.16135,
+      "x_m": -2.963951415636e-17,
+      "y_m": -0.16135
+    },
+    "0": {
+      "radial_difference_m": 0.000575,
+      "radius_m": 0.1625,
+      "x_m": 0.1625,
+      "y_m": 0.0
+    },
+    "135": {
+      "radial_difference_m": -1.056257864265e-19,
+      "radius_m": 0.161925,
+      "x_m": -0.1144982655436,
+      "y_m": 0.1144982655436
+    },
+    "180": {
+      "radial_difference_m": 0.000575,
+      "radius_m": 0.1625,
+      "x_m": -0.1625,
+      "y_m": 1.990051048614e-17
+    },
+    "270": {
+      "radial_difference_m": -0.000575,
+      "radius_m": 0.16135,
+      "x_m": -2.963951415636e-17,
+      "y_m": -0.16135
+    },
+    "45": {
+      "radial_difference_m": 3.520859547549e-20,
+      "radius_m": 0.161925,
+      "x_m": 0.1144982655436,
+      "y_m": 0.1144982655436
+    },
+    "90": {
+      "radial_difference_m": -0.000575,
+      "radius_m": 0.16135,
+      "x_m": 9.879838052121e-18,
+      "y_m": 0.16135
+    }
+  },
+  "router_diameters": {
+    "allowable": 0.03,
+    "max_OD": 325.0,
+    "min_OD": 322.7,
+    "nominal_OD": 323.85,
+    "out_of_roundness": 0.007102053419793,
+    "ovality_percent": 0.7102053419793,
+    "passes": true
+  },
+  "router_fraction": {
+    "allowable": 0.03,
+    "max_OD": 325.46925,
+    "min_OD": 322.23075,
+    "nominal_OD": 323.85,
+    "out_of_roundness": 0.01,
+    "ovality_percent": 1.0,
+    "passes": true
+  },
+  "summary": {
+    "axis_product_area_m2": 0.08237059588172,
+    "circle_area_m2": 0.08237163457079,
+    "diameter_difference_m": 0.0023,
+    "max_radial_difference_m": 0.000575,
+    "max_x_m": 0.1625,
+    "max_y_m": 0.16135,
+    "min_radial_difference_m": -0.000575,
+    "offset_max_x_m": 0.1635,
+    "offset_max_y_m": 0.16235
+  }
+}
+</script>
+</main></body></html>
