@@ -217,6 +217,7 @@ def router(cfg: dict) -> dict:
             "pump_head_ok": hyd_result.pump_head_ok,
             "pump_flow_ok": hyd_result.pump_flow_ok,
             "max_velocity_m_s": hyd_result.max_velocity_m_s,
+            "warnings": list(hyd_result.warnings),
         }
 
     cfg["foam_system_sizing"] = {

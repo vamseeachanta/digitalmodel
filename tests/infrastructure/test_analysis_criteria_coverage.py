@@ -193,6 +193,24 @@ def test_orcaflex_mooring_analysis_is_enumerated(register, name, cls, marker):
     assert marker in (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
 
 
+ORCAFLEX = "src/digitalmodel/solvers/orcaflex"
+ORCAFLEX_SMALL_SUB_PACKAGES = (
+    "analysis", "browser", "core", "examples_integration", "format_converter",
+    "model_generator", "post_process", "preprocess", "semantic_diff", "universal", "utils",
+)
+
+
+def test_orcaflex_small_sub_packages_are_enumerated(register):
+    """The small orcaflex sub-packages are enumerated, and the mooring
+    convergence count in analysis/comparative.py has a shared-operator row (part of #2122)."""
+    roots = enumerated_roots(register)
+    for name in ORCAFLEX_SMALL_SUB_PACKAGES:
+        assert f"{ORCAFLEX}/{name}" in roots, name
+    rows = {row["module"]: row for row in register["rows"]}
+    row = rows[f"{ORCAFLEX}/analysis/comparative.py"]
+    line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+    assert "CONVERGED_CRITERION.evaluate(" in line, line
+
 VALIDATION = "src/digitalmodel/solvers/openfoam/validation"
 VALIDATION_VERDICT_MODULES = {
     "__init__.py": "def within_tolerance(",

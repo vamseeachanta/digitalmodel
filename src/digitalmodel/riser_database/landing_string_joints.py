@@ -73,7 +73,10 @@ tension ``T`` on a path of curvature ``b`` carries a lateral load ``T b`` per
 metre toward the centre of curvature, which in a build lies on the high side,
 so the element normal force per metre is
 ``sqrt((a T sin(theta))^2 + (W sin(theta) - b T)^2)``: the tension term
-opposes the weight in a build and adds to it in a drop. The sign of the
+opposes the weight in a build and adds to it in a drop. In a build the term
+``W sin(theta) - b T`` can change sign inside a joint, so each joint is
+integrated in pieces split at that sign change (8-point Gauss-Legendre per
+piece) rather than from one midpoint value. The sign of the
 paper's ``T dtheta`` term follows its element convention, which is not checked
 here; the sign used is the curvature-load sign above. The inclination at the
 bottom of the string must stay in ``0 <= theta < 90``.
@@ -100,6 +103,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
@@ -305,6 +309,63 @@ def _tool_joint_torque(row: dict[str, Any], condition: str, torque_n_m: float,
             "tool_joint_torsion_utilisation": t / (ratio * tj_torsion)}
 
 
+_GL_X, _GL_W = (tuple(v) for v in np.polynomial.legendre.leggauss(8))
+
+
+def _build_normal_force_integral(w_e: float, te_top: float, te_bottom: float, z_top: float,
+                                 length: float, count: int, theta_top: float, b: float,
+                                 a: float) -> float:
+    """Integral over one joint type of sqrt((a T sin(theta))^2 + (w sin(theta) - b T)^2).
+
+    ``theta = theta_top + b z`` with ``z`` the depth from the top of the string
+    (``theta_top`` is the inclination at the string top, so the inclination
+    carries on across joint types) and ``T`` falls linearly from ``te_top`` at
+    ``z_top`` to ``te_bottom``. The signed lateral load ``g = w sin(theta) - b T`` can change
+    sign inside a joint (the tension load cancels the weight), where the
+    magnitude has a kink. Each joint is split at the stationary point of ``g``
+    (``cos(theta) = T'/w``), so ``g`` is monotone on each piece, then at its
+    zero, found by bisection; each piece takes an 8-point Gauss-Legendre rule.
+    """
+    slope = (te_bottom - te_top) / length
+
+    def g(z: float) -> float:
+        return w_e * math.sin(theta_top + b * z) - b * (te_top + slope * (z - z_top))
+
+    def n(z: float) -> float:
+        s_th = math.sin(theta_top + b * z)
+        return math.hypot(a * (te_top + slope * (z - z_top)) * s_th, g(z))
+
+    stationary = []
+    if w_e != 0.0 and abs(slope / w_e) <= 1.0:
+        th = math.acos(slope / w_e)
+        for t in (th, -th):  # theta is in [0, 90) deg here; both signs for safety
+            stationary.append((t - theta_top) / b)
+    total = 0.0
+    dl = length / count
+    for j in range(count):
+        z0, z1 = z_top + j * dl, z_top + (j + 1) * dl
+        cuts = sorted({z0, z1, *(z for z in stationary if z0 < z < z1)})
+        points = [cuts[0]]
+        for lo, hi in zip(cuts, cuts[1:]):
+            g_lo, g_hi = g(lo), g(hi)
+            if g_lo * g_hi < 0.0:
+                x0, x1 = lo, hi
+                for _ in range(100):
+                    mid = 0.5 * (x0 + x1)
+                    if mid in (x0, x1):
+                        break
+                    if g(x0) * g(mid) > 0.0:
+                        x0 = mid
+                    else:
+                        x1 = mid
+                points.append(0.5 * (x0 + x1))
+            points.append(hi)
+        for lo, hi in zip(points, points[1:]):
+            half, centre = 0.5 * (hi - lo), 0.5 * (hi + lo)
+            total += half * sum(wt * n(centre + half * x) for x, wt in zip(_GL_X, _GL_W))
+    return total
+
+
 def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n: float,
                    inside_fluid_density_kg_m3: float, outside_fluid_density_kg_m3: float,
                    surface_pressure_pa: float, gravity_m_s2: float, youngs_modulus_pa: float,
@@ -416,17 +477,12 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         length = sec.depth_bottom_m - sec.depth_top_m
         r_tj = row["tool_joint_od_in"] * IN / 2
         if build_rad_m != 0.0:
-            # One element per joint: tension, inclination and normal force at the
-            # joint midpoint; the tension term T b opposes the weight in a build.
-            dl = length / count
-            te_t, te_b = sec.effective_tension_top_n, sec.effective_tension_bottom_n
-            total = 0.0
-            for j in range(count):
-                f = (j + 0.5) / count
-                te = te_t + (te_b - te_t) * f
-                s_th = math.sin(theta_rad + build_rad_m * (sec.depth_top_m + length * f))
-                total += math.hypot(turn_rad_m * te * s_th, w_e * s_th - build_rad_m * te)
-            loss = mu_w * r_tj * dl * total
+            # The tension term T b opposes the weight in a build, so the signed
+            # lateral load can change sign inside a joint; the integral is split
+            # there (see _build_normal_force_integral).
+            loss = mu_w * r_tj * _build_normal_force_integral(
+                w_e, sec.effective_tension_top_n, sec.effective_tension_bottom_n,
+                sec.depth_top_m, length, count, theta_rad, build_rad_m, turn_rad_m)
         elif turn_rad_m == 0.0:
             loss = mu_w * abs(w_e) * sin_theta * length * r_tj
         else:
@@ -492,8 +548,9 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
                               "r = tool-joint OD / 2, "
                               + ("build or drop of inclination (b, + build) with azimuth "
                                  "turn a: N = sqrt((a T sin(theta))^2 + (W sin(theta) - b T)^2) "
-                                 "per metre, theta = theta_top + b z, T and theta at each "
-                                 "joint midpoint" if build_rad_m != 0.0 else
+                                 "per metre, theta = theta_top + b z, integrated along each "
+                                 "joint (8-point Gauss-Legendre, split where "
+                                 "W sin(theta) - b T changes sign)" if build_rad_m != 0.0 else
                                  "straight inclined path" if turn_rad_m == 0.0 else
                                  "constant inclination with an azimuth turn (dogleg): "
                                  "N = sin(theta) sqrt((T a)^2 + W^2) per metre, T the "
