@@ -18,6 +18,8 @@
 # time-directory ordering (cli.py) and the class bands of mesh levels (admissibility.py:126).
 # orcaflex is enumerated by sub-package. mooring_tension_iteration also excludes the
 # line-length clamps (line_manager.py:126, :132, :278), which limit a step and set no verdict.
+# mooring_analysis also excludes the eigenvalue zero clamp (natural_periods.py:317),
+# a rounding bound on each mode that sets no verdict.
 schema_version: 1
 search_command: >-
   grep -rnE "(<=|>=| < | > ).*(tol|tolerance|limit|allowable|threshold|criteri)|(tol|tolerance|limit|allowable|threshold)[a-z_]* *(<=|>=|<|>)"
@@ -36,6 +38,7 @@ packages:
     status: partly-enumerated
     enumerated_paths:
       - src/digitalmodel/solvers/orcaflex/mooring_tension_iteration
+      - src/digitalmodel/solvers/orcaflex/mooring_analysis
   - path: src/digitalmodel/hydrodynamics/diffraction
     status: not-yet-enumerated
   - path: src/digitalmodel/solvers/openfoam
@@ -175,6 +178,33 @@ rows:
     operator: "abs(volume - expected) / max(abs(expected), 1e-12) > .005 (local relative error)"
     class: gap
     follow_up: 7057
+  - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/pretension.py
+    line: 77
+    operator: >-
+      abs(tension_diff_percent) <= tolerance * 100 (local relative error in %; also
+      line 121)
+    class: gap
+    follow_up: 8226
+  - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/fender_forces.py
+    line: 135
+    operator: >-
+      within_limit(critical_utilization * 100, util) from digitalmodel.common.limits
+      (overload); util >= warning_utilization * 100 (line 130)
+    class: signed-by-design
+    reason: >-
+      Demand-versus-capacity check: fender force over a capacity refused unless
+      positive (line 115). A fender carries compression only, so a negative force is
+      no load and must not count as an overload; a magnitude would be wrong here.
+  - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/natural_periods.py
+    line: 177
+    operator: >-
+      min_val <= period <= max_val (typical-period plausibility band; also the
+      frequency band at line 341)
+    class: signed-by-design
+    reason: >-
+      Two-sided bands on a natural period or frequency, which is non-negative (an
+      unstable mode is NaN and fails); the signed comparison is the magnitude
+      comparison.
   - module: src/digitalmodel/ansys/scordelis_lo_deck.py
     line: 128
     operator: "(value - REFERENCE_DEFLECTION) / REFERENCE_DEFLECTION (signed relative error)"
