@@ -205,6 +205,52 @@ def test_licensed_rows_assess_c1_and_c3(rows):
             assert rows[module][control] in ASSESSED, (module, control)
 
 
+def _check_launchers_not_exempt(rows):
+    """A row whose C2 is present or absent launches a solver, so C1 and C3 cannot be
+    not-applicable ("the module's subprocess calls do not launch a solver"); they are
+    assessed or left not-assessed (#8254 second-reader point 1).
+
+    Accepted input: a mapping of module path to a row mapping with ``C1``, ``C2`` and
+    ``C3`` keys (a missing key raises KeyError). It refuses only the not-applicable
+    case; any other non-value (null, ``.nan``, numbers, booleans) is refused by
+    ``test_c2_assessed_and_other_controls_valid``.
+    """
+    for module, row in rows.items():
+        if row["C2"] in {"present", "absent"}:
+            for control in SLICE2:
+                assert row[control] != "not-applicable", (module, control)
+
+
+def test_solver_launchers_are_not_marked_not_applicable_for_c1_and_c3(rows):
+    _check_launchers_not_exempt(rows)
+
+
+@pytest.mark.parametrize("c2", ["present", "absent"])
+@pytest.mark.parametrize("control", SLICE2)
+def test_a_launcher_row_with_c1_or_c3_not_applicable_is_refused(c2, control):
+    row = {"C2": c2, "C1": "absent", "C3": "absent", control: "not-applicable"}
+    with pytest.raises(AssertionError, match=control):
+        _check_launchers_not_exempt({"m.py": row})
+
+
+@pytest.mark.parametrize("value", [None, float("nan"), np.nan, True, np.bool_(True),
+                                   0, np.int32(1), np.timedelta64(1, "s"), 1 + 2j, ""])
+def test_a_non_value_in_a_launcher_row_is_refused_by_the_value_check(value):
+    row = {"C2": "absent", "C1": value, "C3": "absent"}
+    _check_launchers_not_exempt({"m.py": row})  # not not-applicable, so not this check's case
+    assert not any(value == v for v in ASSESSED | {"not-assessed"}), value
+
+
+def test_a_launcher_row_without_c1_raises():
+    with pytest.raises(KeyError):
+        _check_launchers_not_exempt({"m.py": {"C2": "present", "C3": "absent"}})
+
+
+def test_a_non_launcher_row_may_mark_c1_and_c3_not_applicable():
+    _check_launchers_not_exempt({"m.py": {"C2": "not-applicable", "C1": "not-applicable",
+                                          "C3": "not-applicable"}})
+
+
 def _check_c4_c5(register, rows):
     for control in SLICE3:
         assert _is_text(register.get(f"{control.lower()}_present_means")), control

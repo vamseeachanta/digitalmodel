@@ -1,7 +1,7 @@
 # Solver control register (#2096). Generated rows were reviewed by hand; the test
 # tests/governance/test_solver_control_register.py keeps them in step with the code.
 issue: '#6961 (part of #2096); C1 and C3: slice 2 of #2096; C4 and C5: slice 3 of #2096; run_owned: slice 4 of #2096'
-assessed: 2026-12-24 against origin/main 62d969c6; C1 and C3 against db459d74; C4 against a233c1f1; C5 against f934289d
+assessed: 2026-12-24 against origin/main 62d969c6; C1 and C3 against db459d74; C4 against a233c1f1; C5 against f934289d; rows for ansys/cylinder_process.py, solvers/openfoam/smoke.py and solvers/openfoam/gmsh_bridge.py against 5410d670, with C1 and C3 of the cylinder_process.py row against 7bc95a76; solvers/benchmark/solvers.py line numbers moved +5 by #8349 and repinned against 7bc95a76 (cited text unchanged); solvers/calculix/fem_chain.py lines moved +7 by #8432 and repinned against 7bc95a76 (cited text unchanged)
 scope:
 - src/digitalmodel/ansys
 - src/digitalmodel/solvers
@@ -54,8 +54,8 @@ routes:
   C4: '#7149'
   C5: '#7150'
 c1_c3_limits: 'The ANSYS runner (ansys/runner.py and ansys/cylinder_runner.py) launches through the supervisors
-  of ansys/cylinder_process.py, which has a row; C1 and C3 of runner.py and cylinder_runner.py themselves were
-  not assessed. ghs/_owned_process.py launches through ctypes CreateProcessW, outside the subprocess scan; it
+  of ansys/cylinder_process.py; C1 and C3 of that launch path are assessed in the cylinder_process.py row,
+  by reading runner.py and cylinder_runner.py. ghs/_owned_process.py launches through ctypes CreateProcessW, outside the subprocess scan; it
   has no row and was not assessed.'
 rows:
 - module: src/digitalmodel/ansys/analysis_intake.py
@@ -117,8 +117,17 @@ rows:
   calls:
   - 24
   - 73
-  C1: not-applicable
-  C1_note: 'process supervisor only: it starts the argv its caller passes; packet binding is in the callers (ansys/runner.py verify_launch_packet, ansys/cylinder_runner.py runs an already-approved case), not assessed in this row'
+  C1: absent
+  C1_note: 'partial, assessed on the MAPDL launch path through this supervisor: ansys/runner.py refuses the launch (failure_kind launch_packet) unless deck, executable and argv match an approved_launch_packet, but only when one is given (opt-in); ansys/cylinder_runner.py launch_case checks the deck basename and that executable, directory and deck exist, then launches with no packet or hash binding (its docstring leaves hash pinning to the caller)'
+  C1_evidence:
+  - file: src/digitalmodel/ansys/runner.py
+    line: 321
+  - file: src/digitalmodel/ansys/runner.py
+    line: 324
+  - file: src/digitalmodel/ansys/cylinder_runner.py
+    line: 112
+  - file: src/digitalmodel/ansys/cylinder_runner.py
+    line: 118
   C2: present
   finding: 'present on Windows, partial on POSIX. WindowsSupervisor starts the child with creationflags
     0x08000004 (CREATE_SUSPENDED | CREATE_NO_WINDOW), assigns its handle to a Job Object with KILL_ON_JOB_CLOSE
@@ -141,8 +150,17 @@ rows:
     line: 83
   - file: src/digitalmodel/ansys/cylinder_process.py
     line: 112
-  C3: not-applicable
-  C3_note: 'no licence handling in the supervisor; licence-failure classification is in ansys/runner.py, not assessed in this row'
+  C3: absent
+  C3_note: 'partial, assessed on the MAPDL launch path through this supervisor: ansys/runner.py classes licence-denial text on stdout, stderr or the log as failure_kind license, never a result; no licence check runs before launch in runner.py (the seat check is in ansys/mapdl_queue.py, for queued jobs only), and ansys/cylinder_runner.py launch_case returns raw streams with no licence classification'
+  C3_evidence:
+  - file: src/digitalmodel/ansys/runner.py
+    line: 500
+  - file: src/digitalmodel/ansys/runner.py
+    line: 593
+  - file: src/digitalmodel/ansys/runner.py
+    line: 607
+  - file: src/digitalmodel/ansys/cylinder_runner.py
+    line: 111
   C4: not-applicable
   C4_note: 'returns exit status and process counts; no solver output parsed'
   C5: not-applicable
@@ -220,37 +238,37 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/benchmark/solvers.py
   calls:
-  - 359
-  - 408
+  - 364
+  - 413
   C1: present
   C1_note: 'opt-in (#7049): run_mapdl records the deck, executable and argv before launch and, with approved_launch_packet from mapdl_launch_packet, refuses a differing launch (failure_kind launch_packet); a deck changed during the run fails either way; the pack runner passes no approved packet; OpenFOAM utilities are not bound'
   C1_evidence:
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 351
+    line: 356
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 353
+    line: 358
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 362
+    line: 367
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found (MAPDL -smp benchmark and OpenFOAM utilities)
   evidence:
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 359
+    line: 364
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 408
+    line: 413
   C3: absent
   C3_note: 'no licence check before the MAPDL launch; a licence denial in bench.out, stdout or stderr is classed as failure_kind license ahead of the exit code (#7392); any other return code than 0 or 8, or a missing fingerprint, fails as solver_error with the log tail'
   C3_evidence:
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 359
-  - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 369
+    line: 364
   - file: src/digitalmodel/solvers/benchmark/solvers.py
     line: 374
+  - file: src/digitalmodel/solvers/benchmark/solvers.py
+    line: 379
   C4: present
   C4_note: 'missing MAPDL elapsed time fails the case; the core count is None without the exact line; parsers in cases.py and the AQWA extractor were not assessed in this row'
-  C4_evidence: [{file: src/digitalmodel/solvers/benchmark/solvers.py, line: 379}]
+  C4_evidence: [{file: src/digitalmodel/solvers/benchmark/solvers.py, line: 384}]
   C5: present
   C5_note: 'native output reaches the results only as allow-listed keys; error text from native logs is passed through sanitise, which removes host names, licence servers and directories (user names are not matched)'
   C5_evidence: [{file: src/digitalmodel/solvers/benchmark/runner.py, line: 64}, {file: src/digitalmodel/solvers/benchmark/runner.py, line: 97}]
@@ -302,14 +320,14 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/calculix/fem_chain.py
   calls:
-  - 245
+  - 252
   C1: not-assessed
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/solvers/calculix/fem_chain.py
-    line: 250
+    line: 257
   C3: not-assessed
   C4: present
   C4_note: 'FRD fields follow the CalculiX 2.22 labels and refuse a malformed header; each DAT total force header needs one following line of three finite reals or is refused'
