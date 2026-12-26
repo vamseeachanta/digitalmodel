@@ -8,8 +8,11 @@
 <h1>S-lay installation analysis — prepared campaign</h1>
 <h2>Summary</h2>
 <p>Six generic still-water S-lay models are prepared by the repository builders.
-Schema and cross-builder checks establish structural consistency only. Native runs attempted: 0;
+Schema and cross-builder checks establish structural consistency only. Native runs attempted on the regenerated inputs: 0;
 native runs completed: 0; qualified results: 0. Installation acceptance is not established.
+The case table records an earlier reported d0-t0 attempt at retired revision <code>beba96c933</code>: OrcaFlex 11.6c
+statics did not converge (error 27) for the master and the anchor-span probe. Its source record is not retained in this repository,
+so that outcome is historical only and is not evidence for these inputs.
 The builders use depth-specific stingers, a 60.0 m firing line, declared stiff-estimate anchors
 and tension from statics and the first stage. Touchdown, sag-bend and stiff closure are
 NOT_EVALUATED: published reference pending, #2608. Sourced workflow criteria and a timed-case record are defined;
@@ -24,6 +27,7 @@ a timed canary and independent comparison before the remaining cases.</p>
 <tr><td>3</td><td>2026-10-22</td><td>Link the inspected public cable source and row-specific evidence gaps; retain NOT_EVALUATED because stiff-pipe reference answers and comparison criteria are missing.</td></tr>
 <tr><td>4</td><td>2026-12-24</td><td>Add the declared-layout schematics of the six cases, generated from the models without a solver; no result or acceptance changes.</td></tr>
 <tr><td>5</td><td>2026-12-24</td><td>Remove the unsourced comparison bands proposed for the three pending Table B rows; they remain NOT_EVALUATED and no row status changes.</td></tr>
+<tr><td>6</td><td>2026-12-25</td><td>State that the native-run counts cover the regenerated inputs and cite the earlier reported attempt, whose source record is not retained; no result or acceptance changes.</td></tr>
 <caption>Table 1. Revision history.</caption></table>
 <h2>Basis and scope</h2>
 <p><a href="case-table.yml">Case table</a> holds every explicit input, its basis and six cases.
@@ -99,7 +103,8 @@ criterion. Repository workflow requirements are distinguished from missing numer
 No licensed allowable is reproduced or inferred. Force-balance, mesh-comparison, catenary-agreement
 and S2 design strain thresholds are <strong>not established</strong>; a null criterion cannot pass.
 S1 stinger conformity is defined separately as strain no greater than 1.10*D/(2R),
-approximately 0.00279, plus zero force on the last stinger support. D/(2R) = 0.00254
+approximately 0.00279, plus zero force on the last stinger support. The 1.10 factor is maintainer-adopted;
+it is not derived from a published standard (#2625). D/(2R) = 0.00254
 is the D/(2R) screen. S2 cites DNV-ST-F101 simplified laying criteria and requires
 a qualified concrete-crushing strength and support contact-pressure basis.</p>
 <table><tr><th>Item</th><th>Status</th><th>Evidence or next criterion</th></tr>

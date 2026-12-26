@@ -44,6 +44,7 @@ with the next revision of that report.
 from __future__ import annotations
 
 import math
+import sys
 from dataclasses import dataclass, field
 from typing import Optional, Sequence
 
@@ -196,6 +197,45 @@ class FlexibilityScreen:
 MAX_STRESS_RANGE_FACTOR = 1.2
 
 
+_NORMAL_MIN = sys.float_info.min
+
+
+def _normal(name: str, value: float) -> float:
+    """Refuse a positive power that overflowed or underflowed a float (#7112, F15, F16)."""
+    if not math.isfinite(value):
+        raise ValueError(f"{name} overflows a float")
+    if value < _NORMAL_MIN:
+        raise ValueError(f"{name} underflows a float")
+    return value
+
+
+def _power(name: str, base: float, exponent: int) -> float:
+    """base**exponent, refused with ValueError when it leaves the normal float range."""
+    try:
+        value = base**exponent
+    except OverflowError:
+        raise ValueError(f"{name} overflows a float") from None
+    return _normal(name, value)
+
+
+def _leg_lengths(values: object) -> tuple[float, ...]:
+    """Each leg validated as a number before conversion (#7112, F17).
+
+    A string or bytes value is refused whole: iterated, "6" was one 6 m leg and
+    "60" legs of 6 m and 0 m. A Boolean item is refused rather than read as 1 m.
+    """
+    if isinstance(values, (str, bytes, bytearray)):
+        raise ValueError(
+            "leg_lengths_m must be a sequence of numbers, not a string"
+        )
+    legs = tuple(values)
+    if not legs:
+        raise ValueError("leg_lengths_m must contain at least one leg length")
+    for leg in legs:
+        positive(leg_lengths_m=leg)
+    return tuple(float(leg) for leg in legs)
+
+
 def _fraction(name: str, value: float) -> None:
     positive(**{name: value})
     if value > 1:
@@ -286,10 +326,14 @@ def guided_cantilever_leg(
         raise ValueError("nominal_wall_m must be less than half the outside diameter")
     inner = outside_diameter_m - 2 * nominal_wall_m
     inertia = math.pi * (outside_diameter_m**4 - inner**4) / 64
+    # #7112 F15 and F16: a leg of 1e-200 m underflowed L^2 to 0.0 and raised
+    # ZeroDivisionError, and a leg of 1e300 m raised OverflowError in L^3.
+    square = _power("leg_length_m squared", leg_length_m, 2)
+    cube = _power("leg_length_m cubed", leg_length_m, 3)
     numerator = 3 * elastic_modulus_pa * outside_diameter_m * absorbed_growth_m
-    stress = numerator / leg_length_m**2
+    stress = numerator / square
     required = math.sqrt(numerator / allowable_stress_range_pa)
-    force = 12 * elastic_modulus_pa * inertia * absorbed_growth_m / leg_length_m**3
+    force = 12 * elastic_modulus_pa * inertia * absorbed_growth_m / cube
     utilisation = stress / allowable_stress_range_pa
     return GuidedCantileverLeg(
         leg_length_m=leg_length_m,
@@ -362,11 +406,7 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         corrosion_allowance_m=case.corrosion_allowance_m,
         mechanical_allowance_m=case.mechanical_allowance_m,
     )
-    legs = tuple(float(leg) for leg in case.leg_lengths_m)
-    if not legs:
-        raise ValueError("leg_lengths_m must contain at least one leg length")
-    for leg in legs:
-        positive(leg_lengths_m=leg)
+    legs = _leg_lengths(case.leg_lengths_m)
 
     wall = pressure_thickness(
         PressureDesign(
@@ -563,7 +603,7 @@ def pipe_flexibility_screen(
         design_temperature_c=design_temp_c,
         install_temperature_c=install_temp_c,
         anchor_spacing_m=anchor_spacing_m,
-        leg_lengths_m=tuple(leg_lengths_m),
+        leg_lengths_m=_leg_lengths(leg_lengths_m),
         thermal_expansion_coefficient_per_c=thermal_expansion_coefficient_per_c,
         elastic_modulus_pa=elastic_modulus_gpa * 1e9,
         cold_allowable_stress_pa=cold_allowable_stress_mpa * 1e6,
