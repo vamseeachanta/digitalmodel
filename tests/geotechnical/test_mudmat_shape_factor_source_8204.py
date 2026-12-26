@@ -5,8 +5,9 @@ sq = 1 + (B'/L') tan(phi') is listed as Vesic's (1973) form by Lyamin et al.
 (1970) own form as 1 + (B'/L') sin(phi') (Qureshi et al., Eq. 36).
 sgamma = 1 - 0.4 B'/L' is listed by Lyamin et al., Table 1, for both Brinch
 Hansen (1970) and Vesic (1973). The module keeps the tan form
-and states the source of each factor in the ``_shape_factors`` docstring,
-which the atlas fingerprint (ast-v2) ignores, so no atlas is rebuilt.
+and states the source of each factor in the ``_shape_factors`` docstring.
+The result label (``STANDARD``) is code, so the mudmat atlas is rebuilt; its
+grid values do not change.
 """
 
 from __future__ import annotations
