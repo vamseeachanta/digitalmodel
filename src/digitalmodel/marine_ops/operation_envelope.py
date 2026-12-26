@@ -360,7 +360,9 @@ def plot_envelopes(results: dict[str, EnvelopeResult], out_path) -> Optional[obj
     title names a single vessel (knowledge-pack item S09). Return None
     only when the optional top-level matplotlib package is absent. Transitive
     import, backend initialization and rendering errors propagate unchanged.
-    Close the plot's figure even when rendering or saving fails.
+    Close the plot's figure even when rendering or saving fails. An
+    ``out_path`` without a figure format extension raises ``ValueError``
+    before drawing, so the returned path is the file written (#6919 follow-up).
 
     Issue #2768: this qualifies plotting availability, without changing result
     validation, heading conventions or out-of-band response sensitivity.
@@ -381,9 +383,10 @@ def plot_envelopes(results: dict[str, EnvelopeResult], out_path) -> Optional[obj
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from pathlib import Path
 
-    out_path = Path(out_path)
+    from digitalmodel.common.figure_path import figure_path
+
+    out_path = figure_path(out_path)
     fig, ax = plt.subplots(figsize=(7.5, 4.8))
     try:
         (vessel,) = vessels

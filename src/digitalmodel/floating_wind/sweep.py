@@ -40,9 +40,10 @@ References
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .economics import ProjectEconomics, compute_lcoe
 
@@ -71,6 +72,17 @@ class LeverChange(BaseModel):
     )
     scale: float | None = Field(None, description="Relative multiplier (e.g. 0.75)")
     value: float | None = Field(None, description="Absolute replacement value")
+
+    @field_validator("scale", "value", mode="before")
+    @classmethod
+    def _finite_number(cls, v: Any) -> Any:
+        # #7105 F18: a boolean was read as 1 (value=True made a CAPEX line $1/kW).
+        if isinstance(v, bool):
+            raise ValueError("must be a number, not a boolean")
+        # #7105 F17: an infinite or NaN lever gave an infinite or NaN LCOE.
+        if isinstance(v, (int, float)) and not math.isfinite(v):
+            raise ValueError("must be finite")
+        return v
 
     @model_validator(mode="after")
     def _exactly_one(self) -> "LeverChange":
@@ -113,22 +125,38 @@ def _current(econ: ProjectEconomics, group: str | None, field: str) -> float:
 
 
 def apply_change(econ: ProjectEconomics, change: LeverChange) -> ProjectEconomics:
-    """Return a copy of ``econ`` with a single lever change applied."""
+    """Return a validated copy of ``econ`` with a single lever change applied.
+
+    The changed project is checked by the same model rules as any input, so a
+    change that leaves a field out of range raises ``ValidationError``. An
+    integer field (``turbine_count``, ``financial.design_life_years``) must
+    land on a whole number; it is not rounded.
+    """
     group, field = _split(change.path)
+    current = _current(econ, group, field)
+    if isinstance(current, bool) or not isinstance(current, (int, float)):
+        raise ValueError(f"field {change.path!r} is not numeric")
     if change.value is not None:
         new_val: Any = change.value
     else:
-        new_val = _current(econ, group, field) * change.scale
-    # Preserve int-typed fields (e.g. design_life_years).
-    if isinstance(_current(econ, group, field), int) and not isinstance(
-        new_val, bool
-    ):
-        new_val = round(new_val)
+        new_val = current * change.scale
+    if isinstance(current, int):
+        # #7105 F19: round() hid a lever that gave 25.25 years as 25 years.
+        whole = round(new_val)
+        if abs(new_val - whole) > 1e-9 * max(1.0, abs(new_val)):
+            raise ValueError(
+                f"{change.path!r} must be a whole number; the change gives {new_val!r}"
+            )
+        new_val = whole
 
+    # #7105 F17: model_copy does not validate, so a capacity factor of 1.5 or
+    # a discount rate of 0 was computed as a valid project.
+    data = econ.model_dump()
     if group is None:
-        return econ.model_copy(update={field: new_val})
-    sub = getattr(econ, group).model_copy(update={field: new_val})
-    return econ.model_copy(update={group: sub})
+        data[field] = new_val
+    else:
+        data[group][field] = new_val
+    return ProjectEconomics.model_validate(data)
 
 
 def _apply_scenario(

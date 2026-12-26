@@ -128,3 +128,41 @@ def test_builder_writes_wake_perturbation(tmp_path) -> None:
     assert f"volVectorFieldValue U ({u:.12g} 0 0)" in text
     assert f"volVectorFieldValue U ({u:.12g} {0.5 * u:.12g} 0)" in text
     assert "box (0.05 0 -0.1) (0.3 0.1 0.2);" in text
+
+
+def _touch_pair():
+    """Sine lift, period 5 s, with one lobe folded below zero (#6888 review)."""
+    t = np.arange(2001) * 0.05  # 100 samples per cycle
+    cl = np.sin(2 * np.pi * t / 5.0)
+    cl[::100] = 0.0
+    cl[50::100] = 0.0
+    cl[1525:1575] = -np.abs(cl[1525:1575])  # dips back below zero: no crossing
+    a = cl.copy()
+    a[1550] = -1e-3  # dip peak just below zero
+    b = cl.copy()
+    b[1550] = 0.0  # dip peak exactly zero: touches, does not cross
+    return t, a, b
+
+
+def test_zero_touch_from_below_is_not_a_crossing() -> None:
+    t, a, b = _touch_pair()
+    sa = settled_cycle_statistics(t, np.ones_like(t), a, n_cycles=10)
+    sb = settled_cycle_statistics(t, np.ones_like(t), b, n_cycles=10)
+    # Ten whole cycles from 50 s to 100 s: f = 10 / 50 = 0.2 for both.
+    assert sa.frequency == pytest.approx(0.2, rel=1e-12)
+    assert sb.frequency == sa.frequency
+    assert sb.window == sa.window == (50.0, 100.0)
+
+
+def test_zero_run_then_rise_is_one_crossing() -> None:
+    # (-, 0, 0, +) crosses once, at the first zero; (-, 0, 0, -) does not cross.
+    from digitalmodel.solvers.openfoam.validation.cylinder_stats import _up_crossings
+
+    t = np.arange(6.0)
+    assert _up_crossings(t, np.array([-1.0, 0, 0, 1, -1, -1])).tolist() == [1.0]
+    assert _up_crossings(t, np.array([-1.0, 0, 0, -1, -1, -1])).tolist() == []
+    # A zero on the last sample is kept: the record ends on the crossing.
+    assert _up_crossings(t, np.array([1.0, -1, -1, -1, -1, 0])).tolist() == [5.0]
+    assert _up_crossings(t, np.array([1.0, -1, -1, -1, 0, 0])).tolist() == [4.0]
+    # Integer input gives the same answer.
+    assert _up_crossings(t, np.array([-1, 0, -1, 0, 2, 1])).tolist() == [3.0]

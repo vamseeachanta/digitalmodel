@@ -40,9 +40,11 @@ Key reported quantities (see :class:`MetalLossFFSResult`):
   ``sigma_y`` (no biaxial interaction, #6739). The numbers above then cover
   only ``sigma_x`` and ``tau``. The panel routes refuse a nonzero ``sigma_y``.
 
-Every stress, thickness, loss, patch and material input is a real, finite
-scalar (NumPy integers accepted); bool, None, NaN, infinity, complex, text and
-masked values are refused.
+Every stress, thickness, loss, patch and tolerance input, and each material
+property the buckling check uses (yield strength, Young's modulus, Poisson's
+ratio), is a real, finite scalar (NumPy integers accepted); bool, None, NaN,
+infinity, complex, text and masked values are refused. Ultimate strength and
+density are not used here and are left to ``MaterialProperties``.
 
 Units are consistent with the rest of ``structural_analysis``: lengths/thickness
 in mm, stresses in MPa.
@@ -110,8 +112,9 @@ def _positive(**values: float) -> None:
 def _validate_buckling_inputs(geometry, material, sigma_x, sigma_y, tau, gamma_m):
     _positive(yield_strength=material.yield_strength,
               youngs_modulus=material.youngs_modulus, gamma_m=gamma_m)
-    if not -1 < material.poissons_ratio <= 0.5:
-        raise ValueError("poissons_ratio must be in (-1, 0.5]")
+    # in_range refuses bool: a chained compare read False as nu = 0 (#6885 read).
+    _v.in_range("poissons_ratio", material.poissons_ratio, -1, 0.5,
+                low_inclusive=False)
     for name, value in (("sigma_x", sigma_x), ("sigma_y", sigma_y), ("tau", tau)):
         _v.finite(name, value)
     if isinstance(geometry, StiffenedPanelGeometry):
