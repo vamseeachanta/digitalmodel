@@ -1,0 +1,1 @@
+- Subsea tree `pressure_control` adds `liquid_critical_drop_with_fittings`, the attached-fittings liquid choking differential (FLP/Fp)²(P1 − FF·Pv), and `liquid_critical_pressure_ratio`, FF = 0.96 − 0.28·√(Pv/Pc) (Fisher, *Control Valve Sourcebook — Oil & Gas*, 2013, ch. 3 pp. 3-4–3-5). No existing result changes (part of #2003).

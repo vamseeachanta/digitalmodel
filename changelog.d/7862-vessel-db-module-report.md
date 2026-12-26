@@ -1,0 +1,1 @@
+- Module report for the `marine_ops/vessel_db` mass-properties path (`docs/reports/modules/vessel_db/`, #7862). With no LBP the radius provenance now names LOA; the OrcaWave body block refuses a record with a radius gap, and non-finite beam or length raise ValueError.

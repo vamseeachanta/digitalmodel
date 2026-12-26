@@ -125,6 +125,29 @@ sources:
       2025 4,618 / 8,760, 0 (file ends in August). Years 2018 to 2021, 2023 and 2024
       hold at least 70 % of their hours and are used: 47,260 hours. Speeds are held to
       0.1 m/s.
+  isd_011025_heidrun:
+    publisher: NOAA National Centers for Environmental Information (NCEI)
+    title: Integrated Surface Database (ISD), station 011025-99999 "HEIDRUN" (Norway, ICAO ENHE), hourly wind
+    edition_or_date: yearly files 2013 to 2025, read 26 Dec 2026
+    url: https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/011025-99999-{YEAR}.gz
+    locators:
+      norwegian_sea_heidrun_011025: "file data/regional_metocean/isd_011025_heidrun_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_011025_hourly.py; completeness table in sources.yml"
+    retrieved: "2026-12-26"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      Position 65.333 N 7.317 E and elevation 80 m (isd-history.csv and every record).
+      Every record of the 2013 to 2025 files is report type FM-15 (METAR), about two
+      reports an hour; only FM-15 reports are read. Hours with a valid wind record by
+      calendar year (valid / hours, calm, variable): 2013 8,684 / 8,760, 29, 87;
+      2014 8,717 / 8,760, 43, 114; 2015 8,710 / 8,760, 36, 62; 2016 8,721 / 8,784, 38, 75;
+      2017 8,682 / 8,760, 29, 73; 2018 8,646 / 8,760, 36, 62; 2019 8,695 / 8,760, 34, 89;
+      2020 8,739 / 8,784, 28, 57; 2021 8,606 / 8,760, 23, 108; 2022 8,686 / 8,760, 15, 60;
+      2023 8,643 / 8,760, 32, 87; 2024 8,386 / 8,784, 10, 64; 2025 5,591 / 8,760, 1, 42
+      (file ends in August). Years 2013 to 2024 hold at least 70 % of their hours and
+      are used: 103,915 hours. The largest hourly speed, 39.6 m/s at 2024-02-01 00:00 UTC,
+      lies in a run of hours above 25 m/s from 31 Jan to 1 Feb 2024 and is kept.
+      Speeds are held to 0.1 m/s; METAR reports speed in knots, so the values fall on
+      knot steps.
   isd_868905_albacora_p25:
     publisher: NOAA National Centers for Environmental Information (NCEI)
     title: Integrated Surface Database (ISD), station 868905-99999 "ALBACORA P25 OIL PLATFORM" (Brazil; METAR identifier SBLB in the record remarks), hourly wind
@@ -158,3 +181,40 @@ sources:
       Government. The statistics are computed by scripts/data/imos_current_profile.py
       (8 m bins from 6 m, one ADCP cell per bin, run with --bin-size 8 --first-edge 6 --top 86; bins kept with at least 90 % of the fullest bin's samples); the file
       is not held in the repository and its sha256 is stored with the profile.
+  isd_996330_44017:
+    publisher: NOAA National Centers for Environmental Information (NCEI)
+    title: Integrated Surface Database (ISD), station 996330-99999 "23 NAUTICAL MILES SOUTHWEST OF MONTAUK P" (WMO number of NDBC buoy 44017), hourly wind
+    edition_or_date: yearly files 1991, 1992, 1994, 2001 to 2004 and 2008, read 25 Dec 2026
+    url: https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/996330-99999-{YEAR}.gz
+    locators:
+      us_east_montauk_44017: "file data/regional_metocean/isd_996330_44017_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_44017_hourly.py; completeness table in sources.yml"
+    retrieved: "2026-12-25"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      Position 40.700 N 72.000 W (isd-history.csv). Hours with a valid wind record
+      by calendar year (valid / hours, calm): 1991, 1992, 1994 and 2001 0 (fewer than
+      6 records each); 2002 2,756 / 8,760, 12; 2003 8,419 / 8,760, 45; 2004 7,927 /
+      8,784, 78; 2008 1,630 / 8,784, 30. No ISD file for 1993, 1995 to 2000 and 2005
+      to 2007. Years 2003 and 2004 hold at least 70 % of their hours and are used:
+      16,346 hours. Speeds are whole m/s.
+  gtmba_pirata_6s8e_daily_currents:
+    publisher: NOAA Pacific Marine Environmental Laboratory (PMEL), Global Tropical Moored Buoy Array (GTMBA) Project Office; PIRATA array
+    title: "TAO/TRITON, RAMA, and PIRATA Buoys, Daily, 1977-present, Currents (ERDDAP dataset pmelTaoDyCur), station 6s8e"
+    edition_or_date: ERDDAP refresh of 2026-12-03 (dataset history attribute); station record 2006-06-28 to 2019-08-08
+    url: "https://data.pmel.noaa.gov/pmel/erddap/tabledap/pmelTaoDyCur.csv?station,longitude,latitude,time,depth,U_320,V_321,CS_300,CD_310,QCS_5300,QCD_5310,SCS_6300,CIC_7300&station=%226s8e%22"
+    locators:
+      west_africa_pirata_6s8e: "file data/regional_metocean/pirata_6s8e_daily_currents.csv (ERDDAP tabledap pmelTaoDyCur, station 6s8e), columns time, depth, U_320, V_321, QCS_5300; quality codes 1 to 3 only; processing in summarise_daily_current_file"
+    retrieved: "2026-12-26"
+    licence: "Free use and redistribution, per the dataset licence attribute; acknowledgement of the GTMBA Project Office of NOAA/PMEL requested"
+    note: >-
+      The held file is the ERDDAP CSV response for the URL above, unchanged; its sha256 is
+      stored with each profile. 9,580 rows (two depth rows per day);
+      2,367 rows carry quality code 2 (none carries 1 or 3): 1,720 days at 10 m
+      (2006-06-28 to 2017-03-18, instrument code 40, Sontek) and 647 days at 12 m
+      (2017-03-20 to 2019-08-08, instrument code 42, not listed in the dataset's code table).
+      Quality codes per the QCS_5300 description: 0 missing, 1 highest, 2 standard, 3 lower,
+      4 questionable, 5 bad; 1 to 3 are used. Daily averages are computed from 00:00Z and
+      stamped 12:00Z (dataset summary). Speeds are the magnitude of U_320 and V_321
+      (cm/s, converted to m/s); they agree with CS_300 within 0.0011 m/s. Site water depth
+      4091 m: GEBCO 2020 grid at 6S 8E read through https://api.opentopodata.org/v1/gebco2020
+      on 2026-12-26, not the mooring's recorded depth.

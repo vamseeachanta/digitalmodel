@@ -1,5 +1,5 @@
 # ABOUTME: Regional metocean criteria in one schema for all regions; Gulf of Mexico (#7308), North Sea (#7309),
-# ABOUTME: US East Coast (#7312), North West Australia (#7311), WA buoy scatters (#7313), Brazil (#7310). Loads extremes, scatter references, wind statistics
+# ABOUTME: US East Coast (#7312), North West Australia (#7311), WA buoy scatters (#7313), Brazil and West Africa (#7310). Loads extremes, scatter references, wind statistics
 # ABOUTME: and measured current profiles; expands solver-neutral cases.
 """Regional metocean criteria.
 
@@ -40,6 +40,9 @@ solver-neutral sea-state case per scatter bin with the marginal wind
 statistics attached. ``python -m digitalmodel.data_systems.regional_metocean
 --check`` recomputes the wind statistics and fails when ``data.json`` differs.
 
+A second US East Coast region, ``us_east_montauk_44017``, holds wind
+statistics only, from the 2003 and 2004 ISD 996330 record of NDBC buoy 44017.
+
 Western Australia buoy scatters (#7313): the regions
 ``sw_australia_rottnest_island_02``, ``nw_australia_exmouth`` and
 ``sw_australia_cape_naturaliste_02`` hold no extremes, wind or current. Each
@@ -73,6 +76,7 @@ import json
 import math
 import sys
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
@@ -368,6 +372,43 @@ def expand_current_profile_matrix(
         raise RegionalMetoceanError("region_ids must not be empty")
     return [case for rid in ids for case in current_profile_cases(
         rid, statistics=stats, directions_deg=directions, catalogue=catalogue)]
+
+
+def summarise_daily_current_file(
+    path: str | Path, *, depth_m: float, bin_half_width_m: float = 1.0,
+) -> tuple[list[dict[str, Any]], int]:
+    """Current speed statistics at one depth from a GTMBA daily current CSV (ERDDAP).
+
+    Reads a ``pmelTaoDyCur`` tabledap CSV response (columns ``time``,
+    ``depth``, ``U_320``, ``V_321`` in cm/s and ``QCS_5300``; the second line
+    holds the units). Only quality codes 1 to 3 are used, as the dataset's
+    ``QCS_5300`` description advises. Velocities are converted to m/s and
+    summarised by :func:`summarise_current_profile` in one bin of
+    ``depth_m +/- bin_half_width_m``.
+
+    Returns:
+        ``(bins, valid_days)``: the bin statistics and the number of daily
+        means used (each daily mean is stamped 12:00 UTC, so one per day).
+    """
+    times, depths, us, vs = [], [], [], []
+    with Path(path).open("r", encoding="utf-8", newline="") as handle:
+        rows = csv.DictReader(handle)
+        next(rows, None)  # units line
+        for row in rows:
+            if not 1.0 <= float(row["QCS_5300"]) <= 3.0:
+                continue
+            depth = float(row["depth"])
+            if abs(depth - depth_m) >= bin_half_width_m:
+                continue
+            stamp = datetime.fromisoformat(row["time"].replace("Z", "+00:00"))
+            times.append(stamp.timestamp() / 86400.0)
+            depths.append(depth)
+            us.append(float(row["U_320"]) / 100.0)
+            vs.append(float(row["V_321"]) / 100.0)
+    if not times:
+        raise RegionalMetoceanError(f"no valid daily current at {depth_m:g} m in {Path(path).name}")
+    edges = [depth_m - bin_half_width_m, depth_m + bin_half_width_m]
+    return summarise_current_profile(times, depths, us, vs, bin_edges_m=edges, min_coverage=1.0)
 
 
 def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> dict[str, Any]:

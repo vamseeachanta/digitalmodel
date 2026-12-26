@@ -38,7 +38,12 @@ modular-generator S-lay spec (vessel; the pipeline grade and coating are caller 
 where the catalogue holds them: the E01 simple-geometry support path and the
 E02 and E03 set tensions. ``slay_pipeline`` writes the ``Pipeline`` block
 (``schema/pipeline.py``) from a row's pipe and line sections, with the grade and
-corrosion coating supplied by the caller.
+corrosion coating supplied by the caller. ``slider_line_types`` gives the E02
+and E03 tensioner slider line types (General category, from the source
+``05_line_types.yml``); ``slay_pipeline`` writes their sections with the segment
+count and the slider as a General-category line type. ``slay_vessel`` writes
+the ``Vessel`` block from a row's source vessel type draught and placement,
+with the beam and draft supplied by the caller.
 """
 
 from __future__ import annotations
@@ -135,6 +140,7 @@ def load_pipelay_installation(
             if {s["support_type"] for s in row["support_path"]["supports"]} - set(names):
                 raise CatalogueValidationError("support path names a support type the row lacks")
         _check_line_sections(row["line_sections"], row["line_length_m"])
+        _check_slider_line_types(row)
         result.append({**row, "contents_method": method, "citation": citation})
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
@@ -149,6 +155,21 @@ def _check_line_sections(sections: list[dict[str, Any]], line_length: float) -> 
     if not math.isclose(sum(s["length_m"] for s in sections), line_length,
                         rel_tol=1e-12, abs_tol=1e-9):
         raise CatalogueValidationError("line sections must sum to the line length")
+
+
+def _check_slider_line_types(row: dict[str, Any]) -> None:
+    """A slider section (given by segment count) names a slider line type, and back."""
+    sliders = [t["name"] for t in row["slider_line_types"]]
+    if len(sliders) != len(set(sliders)):
+        raise CatalogueValidationError("slider line type names must be unique within a row")
+    used = {s["line_type"] for s in row["line_sections"] if s["number_of_segments"] is not None}
+    if used != set(sliders):
+        raise CatalogueValidationError(
+            "slider sections and slider line types disagree: each section given by segment "
+            "count needs its slider line type, and each slider line type a section")
+    for slider in row["slider_line_types"]:
+        if slider["inner_diameter_m"] >= slider["outer_diameter_m"]:
+            raise CatalogueValidationError("slider inner diameter must be below outer diameter")
 
 
 def _check_support_path(path: dict[str, Any], stinger: dict[str, Any]) -> None:
@@ -419,6 +440,70 @@ def slay_tensioner(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> di
 
 
 
+def slay_vessel(row_id: str, *, beam_m: float, draft_m: float,
+                directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
+    """Modular-generator ``equipment.vessel`` block of a row's source vessel.
+
+    ``loa`` is the source vessel type length, ``displacement`` the Draught1
+    mass (kg to te) and ``gyration_radii`` sqrt(I/M) of the diagonal of its
+    inertia tensor, so the generator writes the source mass and inertia back.
+    ``cog`` is the source centre of mass and ``position`` and ``orientation``
+    are the source vessel placement. The source vessel type holds no beam or
+    draft, so the caller gives both; the generator writes neither when a
+    displacement is given.
+
+    Raises:
+        ValueError: beam or draft is not a finite positive number.
+    """
+    for name, value in (("beam_m", beam_m), ("draft_m", draft_m)):
+        if not (math.isfinite(value) and value > 0):
+            raise ValueError(f"{name} must be a finite positive number, got {value!r}")
+    row = pipelay_row(row_id, directory)
+    vessel = row["vessel"]
+    mass_te = _check_writable(vessel["mass_kg"], "vessel mass") / 1000.0
+    radii = [math.sqrt(_check_writable(i, "vessel inertia") / 1000.0 / mass_te)
+             for i in vessel["inertia_diagonal_kg_m2"]]
+    block = {
+        "name": "Vessel1",
+        "properties": {
+            "loa": _check_writable(vessel["type_length_m"], "vessel type length"),
+            "beam": float(beam_m),
+            "draft": float(draft_m),
+            "displacement": mass_te,
+            "cog": [float(v) for v in vessel["centre_of_mass_m"]],
+            "gyration_radii": radii,
+        },
+        "position": [float(v) for v in vessel["initial_position_m"]],
+        "orientation": [float(v) for v in vessel["orientation_deg"]],
+    }
+    return {
+        "vessel": block,
+        "notes": [
+            "beam and draft are caller assumptions: the source vessel type holds neither, "
+            "and the generator writes neither when a displacement is given",
+            "mass, inertia and centre of mass are the source Draught1 values; the source "
+            "displacement RAOs and its motion settings (PrimaryMotion None, "
+            "SuperimposedMotion RAOs + harmonics) are not carried: the generator writes "
+            "its own vessel motion defaults",
+        ],
+        "source": _source(row),
+    }
+
+
+def slider_line_types(row_id: str,
+                      directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
+    """Tensioner slider line types of a row's ``Pipe`` line sections.
+
+    Each entry is the source OrcaFlex General-category line type of a slider
+    section (one segment) in m, kg and N: OD and ID, mass per metre, EI, EA, GJ,
+    Poisson ratio, normal and axial drag and added-mass coefficients and seabed
+    lateral friction. The source leaves the y entries of EI, Ca and Cd blank.
+    Rows without a slider section give an empty list. ``slay_pipeline`` writes
+    these sections as the generator's ``general_line_types``.
+    """
+    return [dict(t) for t in pipelay_row(row_id, directory)["slider_line_types"]]
+
+
 def slay_pipeline(
     row_id: str,
     *,
@@ -431,7 +516,9 @@ def slay_pipeline(
     Dimensions are the row's OD and wall ``(OD - ID) / 2``; ``youngs_modulus``
     is the row's E in kN/m^2 (Pa / 1000) and ``poissons_ratio`` the row's value.
     Each source line section becomes a segment of the source line type with its
-    length and target segment length.
+    length and target segment length; a tensioner slider section keeps its
+    segment count and its General-category line type (``general_line_types``,
+    from ``slider_line_types`` in te/m, kN and kN.m2).
 
     The catalogue holds neither a steel grade nor a coating: every source pipe
     has coating thickness 0, and the generator schema needs a grade from its
@@ -444,9 +531,8 @@ def slay_pipeline(
 
     Raises:
         ValueError: grade or coating not given, grade outside the generator's
-            material table, a section with a line type other than the pipe
-            (a tensioner slider) or given by segment count, or a steel density
-            the generator does not use.
+            material table, pipe sections of more than one line type or given
+            by segment count, or a steel density the generator does not use.
     """
     from digitalmodel.solvers.orcaflex.modular_generator.builders.linetype_builder import (
         MATERIAL_PROPERTIES,
@@ -466,29 +552,64 @@ def slay_pipeline(
     generator_density = MATERIAL_PROPERTIES[material.upper()]["MaterialDensity"] * 1000.0
     if not math.isclose(pipe["steel_density_kg_m3"], generator_density, rel_tol=1e-12):
         raise ValueError("row steel density differs from the generator's 7.85 te/m^3")
-    pipe_types = {s["line_type"] for s in row["line_sections"]
-                  if s["target_segment_length_m"] is not None}
-    if len(pipe_types) != 1 or any(s["number_of_segments"] is not None
-                                   for s in row["line_sections"]):
-        raise ValueError(f"row {row_id!r} has a tensioner slider section (its own line type, "
-                         "one segment); the generator gives every segment the pipe's "
-                         "properties, so the block is not written")
+    sliders = {t["name"]: t for t in row["slider_line_types"]}
+    pipe_types = {s["line_type"] for s in row["line_sections"]} - set(sliders)
+    if len(pipe_types) != 1 or any(s["target_segment_length_m"] is None
+                                   for s in row["line_sections"]
+                                   if s["line_type"] in pipe_types):
+        raise ValueError(f"row {row_id!r}: the pipe sections are not one line type given "
+                         "by target segment length; the block is not written")
     od, bore = pipe["outer_diameter_m"], pipe["inner_diameter_m"]
     block = {
         "name": "Pipe",
         "material": material.upper(),
         "dimensions": {"outer_diameter": od, "wall_thickness": (od - bore) / 2.0},
         "coatings": {"corrosion": dict(corrosion_coating), "weight": []},
-        "segments": [{"type": s["line_type"], "length": s["length_m"],
-                      "segment_length": s["target_segment_length_m"]}
-                     for s in row["line_sections"]],
+        "segments": [_segment(s) for s in row["line_sections"]],
         "youngs_modulus": _check_writable(pipe["youngs_modulus_pa"], "Young's modulus") / 1000.0,
         "poissons_ratio": pipe["poisson_ratio"],
     }
+    if sliders:
+        block["general_line_types"] = [_general_line_type(t) for t in sliders.values()]
     notes = [
         f"material {material.upper()} is a caller assumption; the source gives no grade",
         f"corrosion coating {corrosion_coating} is a caller assumption; the source "
         f"pipe has coating thickness {pipe['coating_thickness_m']:g} m",
         "hydrodynamic coefficients are the generator's defaults, not the source line type's",
     ]
+    if sliders:
+        notes.append(
+            f"tensioner slider sections {sorted(sliders)} are written as General-category "
+            "line types from the source (te/m, kN, kN.m2), with their segment count; the "
+            "S-lay taut-span seed takes them on the stinger arc with their own weight; the "
+            "J-lay seed and a slider beyond the arc refuse them (End B then needs slay_end_b_x)")
     return {"pipeline": block, "notes": notes, "source": _source(row)}
+
+
+def _segment(section: dict[str, Any]) -> dict[str, Any]:
+    """Generator segment of a source line section: target length or count."""
+    segment = {"type": section["line_type"], "length": section["length_m"]}
+    if section["number_of_segments"] is not None:
+        segment["number_of_segments"] = section["number_of_segments"]
+    else:
+        segment["segment_length"] = section["target_segment_length_m"]
+    return segment
+
+
+def _general_line_type(slider: dict[str, Any]) -> dict[str, Any]:
+    """Generator ``general_line_types`` entry of a slider, from kg and N to te and kN."""
+    return {
+        "name": slider["name"],
+        "outer_diameter": slider["outer_diameter_m"],
+        "inner_diameter": slider["inner_diameter_m"],
+        "mass_per_length": slider["mass_per_length_kg_m"] / 1000.0,
+        "bending_stiffness": slider["bending_stiffness_n_m2"] / 1000.0,
+        "axial_stiffness": slider["axial_stiffness_n"] / 1000.0,
+        "torsional_stiffness": slider["torsional_stiffness_n_m2"] / 1000.0,
+        "poissons_ratio": slider["poisson_ratio"],
+        "drag_coefficient_normal": slider["drag_coefficient_normal"],
+        "drag_coefficient_axial": slider["drag_coefficient_axial"],
+        "added_mass_coefficient_normal": slider["added_mass_coefficient_normal"],
+        "added_mass_coefficient_axial": slider["added_mass_coefficient_axial"],
+        "seabed_lateral_friction": slider["seabed_lateral_friction_coefficient"],
+    }

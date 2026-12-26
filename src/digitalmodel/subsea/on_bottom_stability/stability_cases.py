@@ -6,7 +6,9 @@
 gamma_SC of ``data/on_bottom_stability`` (Sec. 3.6.3, Tables 3-5 to 3-8,
 safety class normal). ``seabed_roughness_from_catalogue`` reads the seabed
 roughness z0 of ``data/seabed_roughness`` (Sec. 3.4.2, Table 3-1).
-``expand_cases`` turns pipe sections and parameter
+``peak_load_coefficients_from_catalogue`` reads C_Y* and C_Z* of
+``data/f109_peak_load_coefficients`` (Sec. 3.6, Tables 3-9 and 3-10) for one
+K* and M*. ``expand_cases`` turns pipe sections and parameter
 ranges into solver-neutral case specs (geometry, material, environment,
 soil, load case, criteria). ``evaluate_case`` checks one spec with the
 existing engine: submerged weight by
@@ -28,9 +30,9 @@ sets as an optional further axis. The near-bed current at the F109
 reference height and the seabed wave velocity are not computed: the
 regional tables give surface current and sea-state parameters only.
 
-Not established in this slice (see #7297): the peak load coefficients of
-Tables 3-9 and 3-10 (so peak loads are caller inputs and every case is
-``incomplete``); the soil friction coefficients; safety classes low and high; the design conditions of
+Not established in this slice (see #7297): peak loads from Tables 3-9 and
+3-10 inside each case spec, since U*, V* and T* at the pipe are not derived
+(so peak loads are caller inputs and every case is ``incomplete``); the soil friction coefficients; safety classes low and high; the design conditions of
 Tables 3-5 and 3-7; passive resistance; multilayer coatings; a solver writer;
 the near-bed current and the seabed wave velocity of each hydrodynamic set.
 """
@@ -44,6 +46,7 @@ from typing import Any
 
 from digitalmodel.common import validate as _v
 from digitalmodel.data_systems.engineering_databases import (
+    load_f109_peak_load_coefficients,
     load_on_bottom_stability,
     load_seabed_roughness,
 )
@@ -53,6 +56,7 @@ from .dnv_rp_f109 import absolute_stability_margin, submerged_weight_per_meter
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[4] / "data" / "on_bottom_stability"
 DEFAULT_ROUGHNESS_CATALOGUE = DEFAULT_CATALOGUE.parent / "seabed_roughness"
+DEFAULT_PEAK_COEFFICIENT_CATALOGUE = DEFAULT_CATALOGUE.parent / "f109_peak_load_coefficients"
 NOT_ESTABLISHED = "not established"
 STANDARD = "DNV-RP-F109 (2010)"
 SOILS = ("sand_rock", "clay")
@@ -175,6 +179,71 @@ def seabed_roughness_from_catalogue(
         f"seabed roughness for {seabed!r}: {NOT_ESTABLISHED} in data/seabed_roughness "
         f"(Table 3-1 classes: {classes})"
     )
+
+
+def _bracket(grid: list[float], x: float) -> tuple[int, int, float]:
+    """Return the grid indices around ``x`` and the weight of the upper one."""
+    for i, value in enumerate(grid):
+        if x == value:
+            return i, i, 0.0
+        if x < value:
+            return i - 1, i, (x - grid[i - 1]) / (value - grid[i - 1])
+    raise AssertionError("x lies above the grid")  # callers clamp or refuse first
+
+
+def peak_load_coefficients_from_catalogue(
+    k_star: float,
+    m_star: float,
+    directory: str | Path = DEFAULT_PEAK_COEFFICIENT_CATALOGUE,
+    *,
+    interpolation: str | None = None,
+) -> dict[str, Any]:
+    """Return C_Y* (Table 3-9) and C_Z* (Table 3-10) for one K* and M*.
+
+    DNV-RP-F109 (2010) Sec. 3.6, page 18. K* above 140 takes the K* >= 140
+    column. Below K* = 2.5, C_Y* = C_Y*(K* = 2.5) * 2.5 / K* (the rule under
+    Table 3-10) and C_Z* takes the K* <= 2.5 column. The page states no
+    interpolation rule for these tables, so a K* or M* between table heads
+    raises ValueError naming the gap unless the caller passes
+    ``interpolation="linear"`` (linear in K* and in M*, the caller's choice,
+    named in ``method``). M* above 10 is outside both tables and raises.
+    """
+    if interpolation not in (None, "linear"):
+        raise ValueError("interpolation must be None or 'linear'")
+    k = _v.positive("k_star", k_star)
+    m = _v.non_negative("m_star", m_star)
+    tables = load_f109_peak_load_coefficients(directory)
+    k_grid, m_grid = tables["C_Y"]["k_star"], tables["C_Y"]["m_star"]
+    if m > m_grid[-1]:
+        raise ValueError(
+            f"peak load coefficients at M* = {m}: {NOT_ESTABLISHED}; Tables 3-9 and "
+            f"3-10 end at M* = {m_grid[-1]}"
+        )
+    k_low = min(max(k, k_grid[0]), k_grid[-1])
+    i0, i1, wm = _bracket(m_grid, m)
+    j0, j1, wk = _bracket(k_grid, k_low)
+    on_grid = i0 == i1 and j0 == j1
+    if not on_grid and interpolation is None:
+        raise ValueError(
+            f"peak load coefficients at K* = {k}, M* = {m}: {NOT_ESTABLISHED}; the value "
+            "lies between table heads and page 18 states no interpolation rule for "
+            "Tables 3-9 and 3-10; pass interpolation='linear' to choose one"
+        )
+    result: dict[str, Any] = {}
+    for name, table in tables.items():
+        v = table["values"]
+        low = v[i0][j0] * (1 - wk) + v[i0][j1] * wk
+        high = v[i1][j0] * (1 - wk) + v[i1][j1] * wk
+        result[name] = low * (1 - wm) + high * wm
+    if k < k_grid[0]:
+        result["C_Y"] *= k_grid[0] / k
+    result["k_star"], result["m_star"] = k, m
+    result["source"] = f"{STANDARD} Tables 3-9 and 3-10"
+    result["method"] = (
+        "table entry" if on_grid
+        else "linear interpolation in K* and M* (caller choice; no rule stated on page 18)"
+    )
+    return result
 
 
 def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
