@@ -70,6 +70,7 @@ import numpy as np
 # S11 wave bending moment / shear force already validated in this package.
 from digitalmodel.naval_architecture.hull_girder_strength import (
     SectionModulusCheck,
+    _s11_scalar,
     bending_distribution_factor,
     rule_block_coefficient,
     section_modulus_check,
@@ -80,6 +81,7 @@ from digitalmodel.naval_architecture.hull_girder_strength import (
     wave_length_applicable,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite_values, non_negative_values
 
 G_M_S2 = 9.81  # m/s^2 (tonnes-force -> kN)
 RHO_SEAWATER_T_M3 = 1.025
@@ -420,15 +422,15 @@ def _check_stations(x, **distributions) -> None:
     Station positions are signed coordinates and may repeat at a step in the
     load; weight and buoyancy per metre are finite and >= 0 (#5364).
     """
-    xs = np.asarray(x, dtype=float)
-    if xs.ndim != 1 or xs.size < 2 or not np.isfinite(xs).all():
+    xs = finite_values("stations x", x)
+    if xs.ndim != 1 or xs.size < 2:
         raise ValueError("stations x must be at least two finite positions")
-    if np.any(np.diff(xs) < 0.0):
+    if np.any(xs[1:] < xs[:-1]):
         raise ValueError("stations x must not descend")
     for name, values in distributions.items():
-        arr = np.asarray(values, dtype=float)
-        if not (np.isfinite(arr).all() and (arr >= 0.0).all()):
-            raise ValueError(f"{name} must be finite and >= 0 at every station")
+        arr = non_negative_values(name, values)
+        if arr.shape != xs.shape:
+            raise ValueError(f"{name} must have one value per station")
 
 
 def _cumtrapz(y: np.ndarray, x: np.ndarray) -> np.ndarray:
@@ -862,12 +864,13 @@ def rule_wave_loads(
     """
     _check_stations(x)
     x = np.asarray(x, dtype=float)
-    span = float(x[-1] - x[0])
-    length = span if length_m is None else float(length_m)
-    if not all(isfinite(v) and v > 0.0 for v in (length, beam_m, block_coefficient)):
-        raise ValueError(
-            "length_m, beam_m and block_coefficient must be finite and positive"
-        )
+    span = float(x[-1]) - float(x[0])
+    if not isfinite(span) or span <= 0.0:
+        raise ValueError("stations x must have a finite positive span")
+    length = span if length_m is None else _s11_scalar("length_m", length_m)
+    beam_m = _s11_scalar("beam_m", beam_m)
+    if beam_m <= 0.0:
+        raise ValueError("beam_m must be positive")
     cb = rule_block_coefficient(block_coefficient)
     c = wave_coefficient(length)
     if length < 90.0:
@@ -887,6 +890,9 @@ def rule_wave_loads(
     bm_hog_amid = 0.19 * c * length**2 * beam_m * cb                 # kN·m
     bm_sag_amid = -0.11 * c * length**2 * beam_m * (cb + 0.7)        # kN·m
     sf_base = 0.30 * c * length * beam_m * (cb + 0.7)                # kN
+
+    if not all(map(isfinite, (bm_hog_amid, bm_sag_amid, sf_base))):
+        raise ValueError("beam_m is too large for the wave loads")
 
     xi = np.clip((x - x[0]) / span, 0.0, 1.0)
     m_factor = np.array([bending_distribution_factor(v) for v in xi])
