@@ -1,0 +1,1 @@
+- bha_database: module report with worked example, builder and rebuild test; the R7 available weight on bit stops at the first HWDP or drill pipe, so drill pipe is no longer counted (#7869).
