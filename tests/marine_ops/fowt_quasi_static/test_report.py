@@ -260,6 +260,39 @@ def test_mooring_force_properties_use_meganewtons():
     assert 'Minimum Breaking Load 22.29 MN' in design
 
 
+def _tree(directory):
+    return {path.relative_to(directory).as_posix(): path.read_bytes()
+            for path in sorted(directory.rglob('*')) if path.is_file()}
+
+
+@pytest.mark.parametrize('destination', ['html', 'manifest'])
+@pytest.mark.parametrize('source', ['BASIS', 'INPUT', 'SOURCES'])
+def test_destination_hard_linked_to_an_input_is_refused(tmp_path, monkeypatch,
+                                                        destination, source):
+    # Names are fixed and distinct, but a destination hard-linked to an input
+    # is the same file: the write replaced the input and broke its digest.
+    from digitalmodel.marine_ops.fowt_quasi_static import report
+    root, output_dir = tmp_path/'root', tmp_path/'out'
+    for name in (report.BASIS, report.INPUT, report.SOURCES):
+        (root/name).parent.mkdir(parents=True, exist_ok=True)
+        (root/name).write_bytes((ROOT/name).read_bytes())
+    output_dir.mkdir()
+    names = {'html': 'fowt-volturnus-mooring-analysis.html',
+             'manifest': 'fowt-volturnus-mooring-analysis.manifest.json'}
+    try:
+        (output_dir/names[destination]).hardlink_to(root/getattr(report, source))
+    except OSError as error:
+        pytest.skip(f'Hard links unavailable: {error}')
+    # Isolate the file operations from case validation and plotting.
+    monkeypatch.setattr(report, 'validate_cases', lambda cases: None)
+    monkeypatch.setattr(report, '_document_sections',
+                        lambda basis, results: ['<section>synthetic</section>'])
+    before = _tree(tmp_path)
+    with pytest.raises(ValueError, match='distinct'):
+        report.build_report(root, {'cases': []}, output_dir)
+    assert _tree(tmp_path) == before
+
+
 def test_report_rebuild_is_independent_of_caller_plot_settings(tmp_path):
     import matplotlib
     from digitalmodel.marine_ops.fowt_quasi_static.report import build_report

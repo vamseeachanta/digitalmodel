@@ -12,8 +12,24 @@ import re
 from importlib import metadata
 from pathlib import Path
 
+from digitalmodel._output_paths import validate_output_paths
+
 # Version of this local evidence contract, not an engineering criterion.
 SCHEMA_VERSION = 1
+
+
+def evidence_paths(summary_path: Path) -> tuple[Path, Path, Path]:
+    """Return the summary, input-copy and manifest paths, refusing aliases.
+
+    Distinct names are not distinct files: a hard link would let one write
+    replace another file of the bundle. Callers that write the summary must
+    call this before that write, not only through ``write_evidence_manifest``.
+    """
+    summary_path = Path(summary_path)
+    input_path = summary_path.with_name(summary_path.name + ".input.json")
+    manifest_path = summary_path.with_name(summary_path.name + ".manifest.json")
+    validate_output_paths(summary_path, input_path, manifest_path)
+    return summary_path, input_path, manifest_path
 
 
 def write_evidence_manifest(summary_path: Path, input_bytes: bytes) -> Path:
@@ -23,9 +39,8 @@ def write_evidence_manifest(summary_path: Path, input_bytes: bytes) -> Path:
     captured before router mutates its argument. Package metadata supplies the
     tool revision (distribution version); no source revision is inferred.
     """
-    summary_path = Path(summary_path)
-    input_path = summary_path.with_name(summary_path.name + ".input.json")
-    manifest_path = summary_path.with_name(summary_path.name + ".manifest.json")
+    # Rechecked here for direct callers that wrote the summary themselves.
+    summary_path, input_path, manifest_path = evidence_paths(summary_path)
     input_path.write_bytes(input_bytes)
     try:
         tool_revision = metadata.version("digitalmodel")

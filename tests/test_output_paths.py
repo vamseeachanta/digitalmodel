@@ -124,3 +124,22 @@ def test_symlink_fixture_skips_only_privilege_errors(
                 pytest.fail("An unexpected symlink error was converted to a skip")
         assert caught.value is failure
     assert calls == fail_on
+
+
+@pytest.mark.parametrize("ending", [".", " ", ". ", " .."])
+@pytest.mark.parametrize("segment", ["file", "folder"])
+def test_windows_trimmed_endings_are_rejected_before_creation(tmp_path, ending, segment):
+    # Windows trims trailing periods and spaces, so "report.json." opens
+    # "report.json"; resolve() keeps the ending and no file exists yet.
+    if segment == "file":
+        first, second = tmp_path / "report.json", tmp_path / ("report.json" + ending)
+    else:
+        first, second = tmp_path / "out" / "a.json", tmp_path / ("out" + ending) / "a.json"
+    with pytest.raises(ValueError, match="distinct"):
+        validate_output_paths(first, second)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_names_differing_inside_are_still_distinct(tmp_path):
+    validate_output_paths(tmp_path / "report.json", tmp_path / "report.json.md",
+                          tmp_path / "report", tmp_path / "...")

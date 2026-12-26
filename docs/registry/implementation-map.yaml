@@ -3848,7 +3848,7 @@ families:
     delegates_to:
     - {path: src/digitalmodel/orcaflex/pipelay_analysis.py, symbol: JLayConfig.calculate_sagbend}
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
+    file_sha256: a2ec3ef144802914de3377776f95f1e9f63759b765f563ea947db4fbba35b266
     body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
   - path: *aa9e31d180b
     symbol: _lazy_row
@@ -27583,7 +27583,7 @@ families:
     what: Routes J-lay and reel-lay requests and adds the minimum stinger radius to both summaries.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
+    file_sha256: a2ec3ef144802914de3377776f95f1e9f63759b765f563ea947db4fbba35b266
     body_sha256: 6e181e57f03ebb3ea963918cddd6c72c8ebebd877e56fb08fa3dd17ad59ae60f
     signals: []
     delegates_to:
@@ -27600,7 +27600,7 @@ families:
     what: Compares the calculated sagbend strain with the supplied limit and optionally checks laying and welding.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
+    file_sha256: a2ec3ef144802914de3377776f95f1e9f63759b765f563ea947db4fbba35b266
     body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
     signals: []
     delegates_to:
@@ -27615,7 +27615,7 @@ families:
     what: Requests the residual curvature screen, optional lay-only operability and, when an aligner radius is given, the reeling-cycle ECA inputs from reeling_stages (outside this family's source paths).
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
+    file_sha256: a2ec3ef144802914de3377776f95f1e9f63759b765f563ea947db4fbba35b266
     body_sha256: b795c1f5e3dd78f4d79bb17c6e79ebbc307e29b99beab2a11d78e302024b2b1c
     signals: []
     delegates_to:
@@ -27630,7 +27630,7 @@ families:
     what: Computes reeling strain, residual curvature and midspan offset after straightening.
     relation: independent
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
+    file_sha256: a2ec3ef144802914de3377776f95f1e9f63759b765f563ea947db4fbba35b266
     body_sha256: 3aea4757f8e5a3d15a558b2695c5891227b54f7c175206c8115d61ee008afeb1
     signals: []
   - path: src/digitalmodel/pipelay/workflow.py
@@ -27640,7 +27640,7 @@ families:
     what: Selects the applicable wave height limit and requests a lay rate table.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
+    file_sha256: a2ec3ef144802914de3377776f95f1e9f63759b765f563ea947db4fbba35b266
     body_sha256: 867ffb5c5ba434eeceb6fd128d1e3efb6cee228864660141da701715d0d5c058
     signals: []
     delegates_to:

@@ -45,7 +45,7 @@ from digitalmodel.orcaflex.pipelay_analysis import (
 from digitalmodel.pipelay.validation import (
     OUTPUT_DEFAULTS, validate_outputs, validate_settings, validate_units,
 )
-from digitalmodel.pipelay.evidence import write_evidence_manifest
+from digitalmodel.pipelay.evidence import evidence_paths, write_evidence_manifest
 from digitalmodel.pipelay.moment_curvature import TubeSection
 from digitalmodel.pipelay.reeling_stages import reeling_cycle_eca_inputs
 from digitalmodel.common.limits import within_limit
@@ -261,7 +261,10 @@ def _write_summary(cfg: dict, output_cfg: dict, payload: Dict[str, Any]) -> Path
     directory = Path(output_cfg.get("directory", "results/pipelay"))
     if not directory.is_absolute():
         directory = Path(cfg.get("_config_dir_path", Path.cwd())) / directory
-    directory.mkdir(parents=True, exist_ok=True)
     summary_path = directory / output_cfg.get("summary_json", "pipelay_summary.json")
+    # All three evidence paths are refused as aliases before the summary write;
+    # a summary hard-linked to earlier evidence would otherwise replace it.
+    evidence_paths(summary_path)
+    directory.mkdir(parents=True, exist_ok=True)
     summary_path.write_text(text, encoding="utf-8", newline="\n")
     return summary_path
