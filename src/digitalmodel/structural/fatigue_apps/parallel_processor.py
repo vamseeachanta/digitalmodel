@@ -120,28 +120,28 @@ class ParallelFatigueProcessor:
             
         Returns:
             Tuple of (result, processing_time)
+
+        Raises:
+            Any exception from ``process_fatigue_condition`` (for example a
+            ``ValueError`` for a tension range outside the tension-stress
+            table), unchanged, so the sequential and parallel paths agree.
         """
         start_time = time.time()
-        
-        try:
-            result = self.base_processor.process_fatigue_condition(
-                config_name=task.config_name,
-                condition=task.condition,
-                strut_num=task.strut_num
-            )
-            
-            processing_time = time.time() - start_time
-            
-            if result:
-                logger.debug(f"Task {task.task_id} completed in {processing_time:.2f}s")
-            else:
-                logger.warning(f"Task {task.task_id} returned no result")
-            
-            return result, processing_time
-            
-        except Exception as e:
-            logger.error(f"Task {task.task_id} failed: {str(e)}")
-            return None, time.time() - start_time
+
+        result = self.base_processor.process_fatigue_condition(
+            config_name=task.config_name,
+            condition=task.condition,
+            strut_num=task.strut_num
+        )
+
+        processing_time = time.time() - start_time
+
+        if result:
+            logger.debug(f"Task {task.task_id} completed in {processing_time:.2f}s")
+        else:
+            logger.warning(f"Task {task.task_id} returned no result")
+
+        return result, processing_time
     
     def process_batch_parallel(self,
                               tasks: List[ProcessingTask],
@@ -155,9 +155,16 @@ class ParallelFatigueProcessor:
             
         Returns:
             List of fatigue results
+
+        Raises:
+            The first task exception, re-raised with the same type and the
+            failing task id after every task has finished, so no row is
+            dropped silently. ``self.failed_tasks`` then names every task that
+            raised or returned no result.
         """
         results = []
         failed_tasks = []
+        task_errors = []
         
         # Choose executor type
         executor_class = ThreadPoolExecutor if self.use_threading else ProcessPoolExecutor
@@ -194,6 +201,7 @@ class ParallelFatigueProcessor:
                 except Exception as e:
                     logger.error(f"Task {task.task_id} exception: {str(e)}")
                     failed_tasks.append(task)
+                    task_errors.append((task, e))
                 
                 if self.show_progress:
                     pbar.update(1)
@@ -210,8 +218,19 @@ class ParallelFatigueProcessor:
         logger.info(f"  Successful: {len(results)}")
         logger.info(f"  Failed: {len(failed_tasks)}")
         logger.info(f"  Total time: {sum(self.processing_times.values()):.2f}s")
-        logger.info(f"  Average time: {np.mean(list(self.processing_times.values())):.2f}s")
-        
+        if self.processing_times:
+            logger.info(f"  Average time: {np.mean(list(self.processing_times.values())):.2f}s")
+
+        if task_errors:
+            task, error = min(task_errors, key=lambda item: item[0].task_id)
+            message = (f"{len(task_errors)} of {len(tasks)} tasks failed; "
+                       f"first: {task.task_id}: {error}")
+            try:
+                wrapped = type(error)(message)
+            except Exception:
+                wrapped = RuntimeError(message)
+            raise wrapped from error
+
         return results
     
     def process_by_configuration(self,

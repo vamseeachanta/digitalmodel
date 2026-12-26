@@ -1,0 +1,1 @@
+- The NAFEMS LE1 CalculiX module docstring no longer calls the FEATool example MIT-licensed; it is under the Precise Simulation licence, and only its published numbers are cited. The native LE1 test now gives `ccx` only `OMP_NUM_THREADS` (#6790).

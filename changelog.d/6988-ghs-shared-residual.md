@@ -1,0 +1,1 @@
+- GHS box-oracle comparison evaluates each tolerance check with the shared `absolute_residual` criterion and records operator, unit, comparator and source; `Quantity` accepts an exact `Fraction` so repeating references stay exact (#6988).

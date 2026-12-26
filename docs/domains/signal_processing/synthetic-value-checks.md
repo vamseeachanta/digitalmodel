@@ -5,8 +5,9 @@
 A synthetic single tone checks Fourier amplitude, frequency resolution and
 spectral energy against hand calculations. Additional tests check digital
 filter gain, command output contracts, compatibility adapters and error
-recovery. Inverse FFT reconstruction retains the input length and the
-even-length Nyquist coefficient in spectrum attributes. Strict expected
+recovery. Inverse FFT reconstruction retains the input length in spectrum
+attributes; the even-length Nyquist coefficient is the last spectrum row, at
+exactly fs/2 (#6000). Strict expected
 failures retain the correct averaging and command-output expectations where
 the current code does not satisfy them. These checks establish numerical
 behaviour for the chosen inputs; they do not qualify field measurements or
@@ -18,13 +19,14 @@ fatigue designs.
 |---|---|---|
 | 0 | 2026-10-22 | Added synthetic hand calculations and executable checks to expose numerical and interface gaps. |
 | 1 | 2026-10-26 | Documented the inverse FFT plan and attribute-retention limit alongside its analytic checks. |
+| 2 | 2026-12-23 | The even-length Nyquist coefficient moved from attributes to the last row at exactly fs/2, with amplitude \|X\|/N (#6000). Spectra with the older attribute still filter and invert. |
 
 ## Plan-lite: inverse FFT reconstruction
 
 **Objective:** Recover the original odd or even sample count and coefficients
 without changing displayed spectral bins or normalization.
 
-**Bounded steps:** The transform will retain the original sample count and
+**Bounded steps (revision 1; superseded for Nyquist by revision 2):** The transform will retain the original sample count and
 omitted even-length Nyquist coefficient in DataFrame attributes. Filtering
 will apply the same frequency cutoff mask to that coefficient. The inverse
 transform will use the retained sample count and preserve the existing
@@ -148,9 +150,12 @@ library is used by the new tests or example.
 
 ## Findings and way forward
 
-The legacy window average divides by `number_of_windows + 1`. With two
-identical windows the expected peak raw power is 262144.0, but the result is
-174762.7, which is 33.3 % low. The strict tests retain the hand answer.
+The legacy window average divided by `number_of_windows + 1`. With two
+identical windows the expected peak raw power is 262144.0; the old result was
+174762.7, which is 33.3 % low. Issue #6004 changed the divisor to the window
+count in both classes and in the `infrastructure.utils` copy, so the result
+is now 262144.0 and the strict tests assert the hand answer without an
+expected-failure marker.
 The variant also emits pandas chained-assignment warnings when setting peak
 flags. The test explicitly requires those existing warnings under pandas 2.2;
 behaviour under pandas 3 is not established.
