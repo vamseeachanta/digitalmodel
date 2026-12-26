@@ -18,10 +18,10 @@ SPEC = kit.ReportSpec(
     title="Hull library module analysis",
     subtitle="Hull form lookup, panel mesh scaling, RAO database queries and RAO-based motion screening",
     package=PACKAGE,
-    reviewed_revision="f111c88ff43854375d85d69f7d08af7db62451ee",
+    reviewed_revision="6784ff8ce5caa9ac2592bf84d86e553b6eee9442",
     builder="scripts/reports/build_hull_library_module_report.py",
     report_test="tests/reporting/test_hull_library_module_report.py",
-    sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "lookup", "mesh_scaler", "rao_database", "catalog")]
+    sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "_panel_geometry", "lookup", "mesh_scaler", "rao_database", "catalog")]
             + [f"{PACKAGE}/docs/agent-pack.md", f"{PACKAGE}/docs/worked-panel-scaling.md",
                "src/digitalmodel/hydrodynamics/wave_spectra.py"],
     changes=[{"revision": "A", "date": "2026-12-24", "change":
@@ -36,7 +36,10 @@ SPEC = kit.ReportSpec(
               "corrected to 3.448712 and 0.031787; F2 (#6747) remains open."},
              {"revision": "C", "date": "2026-12-26", "change":
               "Main f111c88ff uses signed draft (#7220) and resolves F2 (#6747) with stated screening "
-              "coefficients (#6853). Recalculated displacement ratios and checked a dry mesh."}],
+              "coefficients (#6853). Recalculated displacement ratios and checked a dry mesh."},
+             {"revision": "D", "date": "2026-12-26", "change":
+              "Rechecked mirrored dimensions and the motion screen with refined spectral sampling "
+              "and integration at the RAO band edges."}],
     readme_intro=("inventories the public lookup, mesh-scaling, RAO-database and\n"
                   "motion-screening API of `src/digitalmodel/hydrodynamics/hull_library`, checks\n"
                   "them against hand calculations on synthetic inputs and records the fixes for\n"
@@ -231,12 +234,12 @@ def sections(data):
             ("RAOs", "1000 frequencies 0.01-10 rad/s; headings 0°, 90°, 180°; heave 1 m/m; pitch 0.01 rad/m (0.573 deg/m); zero phase", "Synthetic"),
             ("Point relative to COG", "(30, 0, 0) m", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[L] distance d = √((ΔL/200)² + (ΔB/40)² + (ΔT/12)²) with the package's reference lengths 200, 40 and 12 m; score = e^−d; a best score below <code>MIN_SIMILARITY_SCORE</code> = 0.05 is refused. The reference lengths and the 0.05 threshold are local screening conventions stated in the source, not physical tolerances. Scale factors are target/candidate per axis; displacement ratio is target/candidate and does not enter the score. [M] Parametric scaling multiplies x, y and z by sx, sy, sz and recomputes normals and areas; validation requires relative error strictly below 1 % in each target dimension, panel areas above 1e-4 m² and normals with dot(n, centre − centroid) &gt; −1e-6, and counts panels with edge ratio above 10. [R] Query bounds are inclusive; reversed or NaN bounds raise. [C] The JONSWAP spectrum is sampled on the response grid 0.02-8 rad/s, 400 points, and rescaled so 4√m0 = Hs; the response spectrum is |RAO|² S(ω), the RAO is linear-interpolated with zero outside its range and the significant amplitude is 2√m0. The vertical acceleration magnitude is ω² |heave − pitch·dx + roll·dy|, with deg/m rotations converted to rad/m. The common phase reversal from the second derivative drops out of the magnitude.</p>",
+        "<p>[L] distance d = √((ΔL/200)² + (ΔB/40)² + (ΔT/12)²) with the package's reference lengths 200, 40 and 12 m; score = e^−d; a best score below <code>MIN_SIMILARITY_SCORE</code> = 0.05 is refused. The reference lengths and the 0.05 threshold are local screening conventions stated in the source, not physical tolerances. Scale factors are target/candidate per axis; displacement ratio is target/candidate and does not enter the score. [M] Parametric scaling multiplies x, y and z by sx, sy, sz and recomputes normals and areas; validation requires relative error strictly below 1 % in each target dimension, panel areas above 1e-4 m² and normals with dot(n, centre − centroid) &gt; −1e-6, and counts panels with edge ratio above 10. [R] Query bounds are inclusive; reversed or NaN bounds raise. [C] The JONSWAP spectrum is sampled on the response grid 0.02-8 rad/s, 7981 points, and rescaled so 4√m0 = Hs. The response grid includes band edges and resolves varying transfers between RAO samples. The response spectrum is |RAO|² S(ω), the RAO is linear-interpolated with zero outside its range and the significant amplitude is 2√m0. The vertical acceleration magnitude is ω² |heave − pitch·dx + roll·dy|, with deg/m rotations converted to rad/m. The common phase reversal from the second derivative drops out of the magnitude.</p>",
         "<p>[H1] Target (260, 44, 13) m. FPSO-260 (260, 46, 14): d = √(0 + 0.05² + (1/12)²) = 0.097183, score = 0.907390. LNGC-250 (250, 43, 11.5): d = √(0.05² + 0.025² + 0.125²) = 0.136931, score = 0.872031. LNGC-300 (300, 50, 13): d = √(0.2² + 0.15²) = 0.25, score = 0.778801. FPSO-260 factors 1, 44/46 = 0.956522, 13/14 = 0.928571; with assumed Cb = 0.85 and density 1.025 t/m³, Δ = 0.85 × 1.025 × 260 × 46 × 14 = 145 882.1 t. The displacement ratio is 100 000/145 882.1 = 0.685485. Target (1000, 44, 13) against FPSO-320 (320, 60, 18): d = √(11.56 + 0.16 + 0.173611) = √11.893611 = 3.448712, score = 0.031787 &lt; 0.05, refused.</p>"
         "<p>[H2] Factors 150/100 = 1.5, 25/20 = 1.25, 7/5 = 1.4. Areas: bottom 100 × 20 = 2000 → 150 × 25 = 3750 m²; side 100 × 5 = 500 → 150 × 7 = 1050 m²; end 20 × 5 = 100 → 25 × 7 = 175 m²; total 3200 → 6200 m². Uniform ×2 multiplies the area by 4: 12 800 m². Edge ratios: bottom 150/25 = 6, sides 150/7 = 21.428571, ends 25/7 = 3.571429; two panels exceed 10.</p>"
         "<p>[H3] Of 1.0, 1.5 and 2.0, the inclusive range [1.0, 1.5] holds 1.0 and 1.5: v0 and v1.</p>"
         "<p>[H4] With 4√m0 = Hs on the grid and a unit heave RAO across the whole grid, heave = 2√m0 = Hs/2 = 2 m. A constant pitch RAO of 0.01 rad/m gives 0.01 × 2 = 0.02 rad.</p>"
-        "<p>[H5] The vertical displacement terms are −pitch · dx and heave. Both acceleration magnitudes carry ω², so the ratio of significant values is |0.01 × 30| = 0.3 for this nonzero spectrum. On the stated grid, trapezoidal integration with σ = 0.07 below the peak and 0.09 above gives 2√m4 = 2.241431 m/s² for unit heave and 0.3 × 2.241431 = 0.672429 m/s² for pitch. The fourth moment depends on the upper cutoff. 0.5729578 deg/m × π/180 = 0.01 rad/m, so the deg/m input must give the same value.</p>",
+        "<p>[H5] The vertical displacement terms are −pitch · dx and heave. Both acceleration magnitudes carry ω², so the ratio of significant values is |0.01 × 30| = 0.3 for this nonzero spectrum. On the stated grid, trapezoidal integration with σ = 0.07 below the peak and 0.09 above gives 2√m4 = 2.241466 m/s² for unit heave and 0.3 × 2.241466 = 0.672440 m/s² for pitch. The fourth moment depends on the upper cutoff. 0.5729578 deg/m × π/180 = 0.01 rad/m, so the deg/m input must give the same value.</p>",
         "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H5: relative 1e-12 for closed forms and 1e-9 for spectral ratios. A negative control regenerates a consistent report with a wrong lookup score and requires the hand checks to fail. Two clean builds must give identical bytes, every manifest digest is read back and the reviewed revision must hold the bound source bytes. The F1 datum cases are pinned: with the keel at z = 0 the default <code>waterline_z = 0</code> reads draft 0 m and fails the bounding-box check, and <code>waterline_z = 5</code> m reads draft 5 m and passes it. Raising the keel to 5 m above the waterline gives −5 m and fails. The F2 checks cover every built-in coefficient and all three displacement ratios.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
@@ -249,7 +252,7 @@ def sections(data):
         f"<ul><li>[L] {kit.source_link(PACKAGE + '/lookup.py')}: nearest-hull lookup, built-in hulls, score threshold.</li>"
         f"<li>[M] {kit.source_link(PACKAGE + '/mesh_scaler.py')}: uniform, parametric and target scaling and validation.</li>"
         f"<li>[R] {kit.source_link(PACKAGE + '/rao_database.py')}: RAO store and inclusive range query.</li>"
-        f"<li>[C] {kit.source_link(PACKAGE + '/catalog.py')}: spectral motions and point accelerations; response grid from {kit.source_link('src/digitalmodel/hydrodynamics/wave_spectra.py')} (RESPONSE_FREQ_MAX 8 rad/s, RESPONSE_N_POINTS 400).</li>"
+        f"<li>[C] {kit.source_link(PACKAGE + '/catalog.py')}: spectral motions and point accelerations; response grid from {kit.source_link('src/digitalmodel/hydrodynamics/wave_spectra.py')} (RESPONSE_FREQ_MAX 8 rad/s, RESPONSE_N_POINTS 400, with 20 subdivisions per interval in the catalog).</li>"
         f"<li>[A] {kit.source_link(PACKAGE + '/docs/agent-pack.md')}: module knowledge pack.</li>"
         f"<li>[W] {kit.source_link(PACKAGE + '/docs/worked-panel-scaling.md')}: worked panel-scaling example.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
