@@ -459,3 +459,10 @@ def test_erosional_velocity_requires_real_finite_inputs(bad):
 def test_erosional_velocity_rejects_unrepresentable_limit():
     with pytest.raises(ValueError):
         erosional_velocity_api_rp_14e(0.001, 1e308)
+
+
+def test_erosional_velocity_keeps_representable_subnormal_ratio():
+    # When C and density are equal, C / sqrt(density) = sqrt(density).
+    tiny = math.ulp(0.0)
+    expected = math.sqrt(tiny) * math.sqrt(0.45359237 / 0.3048)
+    assert erosional_velocity_api_rp_14e(tiny, tiny) == pytest.approx(expected, rel=1e-12, abs=0)

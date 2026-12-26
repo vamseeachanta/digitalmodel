@@ -93,3 +93,10 @@ def test_rainflow_bin_count_must_be_a_positive_integer(bad):
 def test_histogram_requires_a_representable_bin_count(bins):
     with pytest.raises(ValueError, match="bin_count"):
         RainflowCounter(bin_count=bins)
+
+
+def test_histogram_bin_edges_must_fit_numpy_byte_limit():
+    # A float64 array needs eight bytes for each of n + 1 edges.
+    max_edges = np.iinfo(np.intp).max // 8
+    with pytest.raises(ValueError, match="bin_count"):
+        RainflowCounter(bin_count=max_edges)

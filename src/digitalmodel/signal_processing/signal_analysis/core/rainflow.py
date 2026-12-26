@@ -39,8 +39,8 @@ class RainflowCounter:
         if bin_count is not None and (
             isinstance(bin_count, (bool, np.timedelta64))
             or not isinstance(bin_count, (int, np.integer))
-            # NumPy needs one more edge than there are bins.
-            or not 0 < int(bin_count) < np.iinfo(np.intp).max
+            # The byte size of the n + 1 floating-point edges must fit np.intp.
+            or not 0 < int(bin_count) < np.iinfo(np.intp).max // np.dtype(float).itemsize
         ):
             raise ValueError("bin_count must be a positive integer with representable bin edges")
         self.method = method

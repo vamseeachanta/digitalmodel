@@ -133,9 +133,17 @@ def control_valve(cx: float, cy: float, actuator: Actuator = "diaphragm",
         raise TypeError("vertical_run must be boolean")
     if fail is not None and not isinstance(fail, str):
         raise TypeError("fail must be text or None")
-    for name, value in (("cx", cx), ("cy", cy)):
-        if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
+    half_width, half_height = (9, 12) if vertical_run else (12, 9)
+    for name, value, offset in (("cx", cx, half_width), ("cy", cy, half_height)):
+        if isinstance(value, bool) or not isinstance(value, Real):
             raise ValueError(f"{name} must be a finite coordinate")
+        try:
+            center = float(value)
+        except OverflowError as exc:
+            raise ValueError(f"{name} must fit in a float") from exc
+        if not math.isfinite(center) or _n(center - offset) == _n(center + offset):
+            raise ValueError(f"{name} must give distinct finite valve edges")
+    cx, cy = float(cx), float(cy)
     out = gate(cx, cy, vertical_run)
     if vertical_run:
         ax, ay = cx + 22, cy

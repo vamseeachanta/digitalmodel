@@ -117,7 +117,8 @@ def erosional_velocity_api_rp_14e(density_kg_per_m3: float, c_factor: float) -> 
     c = positive("c_factor", c_factor)
     # Take square roots separately so subnormal densities do not round to zero.
     root_density = math.sqrt(density) * math.sqrt(_LB_PER_FT3_PER_KG_PER_M3)
-    return positive("erosional velocity", _M_PER_FT * c / root_density)
+    # Apply the unit conversion to the denominator so a tiny C survives.
+    return positive("erosional velocity", c / (root_density / _M_PER_FT))
 
 
 # ---------------------------------------------------------------------------

@@ -537,15 +537,51 @@ def test_washout_at_ratio_limit_is_not_an_event():
 
 
 @pytest.mark.parametrize("column", ["rop", "wob", "rpm", "time_s"])
-@pytest.mark.parametrize("missing", [math.nan, None, pd.NA])
+@pytest.mark.parametrize("missing", [math.nan, None, pd.NA, math.inf, -math.inf, True, "50", ""])
 def test_incomplete_washout_data_preserves_kick(column, missing):
     df = _make_df(120)
-    if missing is None or missing is pd.NA:
-        df[column] = df[column].astype(object)
+    df[column] = df[column].astype(object)
     df.loc[10, column] = missing
-    df.loc[60:, "rop"] = 80.0  # A partial baseline would suggest washout.
+    df.loc[60:, "rop"] = 80.0  # 80 / 50 = 1.60 > 1.30
     df.loc[80:, "flow_out"] = 660.0  # (660 - 600) / 600 = 10% > 5%
-    events = _detector().detect(df)
+    with pytest.warns(RuntimeWarning, match=column):
+        events = _detector().detect(df)
+    assert [(e.dysfunction_type, e.start_time) for e in events] == [
+        (DysfunctionType.WASHOUT, 60.0),
+        (DysfunctionType.KICK, 80.0)
+    ]
+
+
+def test_missing_sample_does_not_hide_washout_or_shift_baseline():
+    df = _make_df(120)
+    df.loc[10, "rop"] = math.nan
+    df.loc[60:, "rop"] = 80
+    with pytest.warns(RuntimeWarning, match="rop"):
+        events = _detector().detect(df)
+    assert [(e.dysfunction_type, e.start_time) for e in events] == [
+        (DysfunctionType.WASHOUT, 60.0)
+    ]
+
+
+def test_insufficient_washout_baseline_warns_and_keeps_independent_kick():
+    df = _make_df(120)
+    df.loc[4:59, "rop"] = math.inf
+    df.loc[60:, "rop"] = 80
+    df.loc[80:, "flow_out"] = 660
+    with pytest.warns(RuntimeWarning, match="washout not evaluated"):
+        events = _detector().detect(df)
     assert [(e.dysfunction_type, e.start_time) for e in events] == [
         (DysfunctionType.KICK, 80.0)
+    ]
+
+
+def test_washout_uses_five_complete_initial_rows_and_first_valid_event_time():
+    df = _make_df(12)
+    df.loc[0, "rpm"] = math.nan
+    df.loc[6:, "rop"] = 80
+    df.loc[6, "time_s"] = math.nan
+    with pytest.warns(RuntimeWarning, match="rpm.*time_s"):
+        events = _detector().detect(df)
+    assert [(e.dysfunction_type, e.start_time) for e in events] == [
+        (DysfunctionType.WASHOUT, 7.0)
     ]

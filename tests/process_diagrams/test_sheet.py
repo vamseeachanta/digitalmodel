@@ -262,3 +262,13 @@ def test_valve_rejects_options_that_would_draw_the_wrong_symbol(sheet, option):
 def test_blank_valve_action_is_missing(sheet):
     sheet.add_control_valve(10, 20, "FV-101", fail="  ")
     assert sheet.lint() == ["control valve FV-101 has no fail action annotated"]
+
+
+@pytest.mark.parametrize("coordinate", [10**400, 1e308, -1e308])
+def test_control_valve_requires_distinct_body_edges(sheet, coordinate):
+    # The 24-unit body must not collapse to a single x coordinate.
+    with pytest.raises(ValueError, match="cx"):
+        sheet.add_control_valve(coordinate, 0, "FV-101")
+    with pytest.raises(ValueError, match="cy"):
+        sheet.add_control_valve(0, coordinate, "FV-101", vertical_run=True)
+    assert not sheet.loops()

@@ -28,6 +28,7 @@ pandas (required). rop_models / hydraulics imported with graceful ImportError fa
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
@@ -169,8 +170,9 @@ class DysfunctionDetector:
         df : DataFrame with columns as defined in _REQUIRED_COLS.
              Rows sorted by time_s in ascending order.
              May be empty — returns [] in that case.
-             Missing WOB, RPM, ROP or time samples preclude washout
-             assessment. Other checks retain the original rows.
+             Invalid WOB, RPM, ROP or time samples raise a warning.
+             Washout uses complete rows on each side of the original
+             baseline boundary. Other checks retain the original rows.
 
         Returns
         -------
@@ -186,15 +188,33 @@ class DysfunctionDetector:
 
         events: list[DysfunctionEvent] = []
 
-        # Keep the flow and pit records intact even when washout lacks data.
-        # Other detectors call float(), which cannot read None or pandas.NA.
-        missing = df[_WASHOUT_COLS].isna().any()
-        for column in missing.index[missing]:
-            df[column] = df[column].to_numpy(dtype=float, na_value=math.nan)
+        # Preserve the time window and all independent flow and pit readings.
+        baseline_end = min(n // 2, 60)
+        invalid = []
+        for column in _WASHOUT_COLS:
+            values = []
+            for sample in df[column]:
+                try:
+                    values.append(finite(column, sample))
+                except (TypeError, ValueError):
+                    values.append(math.nan)
+                    if column not in invalid:
+                        invalid.append(column)
+            df[column] = values
+
+        washout = df
+        if invalid:
+            washout = df.dropna(subset=_WASHOUT_COLS)
+            baseline_end = int((washout.index < baseline_end).sum())
+            status = ("washout not evaluated" if baseline_end < 5 or baseline_end == len(washout)
+                      else "washout uses complete rows only")
+            warnings.warn(
+                f"Invalid samples in {', '.join(invalid)}: {status}",
+                RuntimeWarning, stacklevel=2,
+            )
 
         events.extend(self._detect_stick_slip(df))
-        if not missing.any():
-            events.extend(self._detect_washout(df))
+        events.extend(self._detect_washout(washout, baseline_end=baseline_end))
         events.extend(self._detect_bit_balling(df))
         events.extend(self._detect_wellbore_instability(df))
         events.extend(self._detect_kick(df))
@@ -269,22 +289,25 @@ class DysfunctionDetector:
             )
         ]
 
-    def _detect_washout(self, df: pd.DataFrame) -> list[DysfunctionEvent]:
+    def _detect_washout(
+        self, df: pd.DataFrame, *, baseline_end: int | None = None
+    ) -> list[DysfunctionEvent]:
         """
         Washout: actual ROP > washout_rop_ratio × fixed initial baseline ROP,
         while WOB and RPM remain within washout_param_tol of their baseline values.
 
-        Baseline is the mean of the first half of the window (or first 60 rows).
+        At least five complete rows from the first half (at most 60 rows)
+        are needed. detect() supplies their count after screening the window.
         """
         n = len(df)
-        baseline_end = min(n // 2, 60)
+        if baseline_end is None:
+            baseline_end = min(n // 2, 60)
+            for column in _WASHOUT_COLS:
+                for sample in df[column]:
+                    finite(column, sample)
         if baseline_end < 5:
             return []
 
-        # Pandas means skip NaN, which would silently change the baseline.
-        for column in _WASHOUT_COLS:
-            for sample in df[column]:
-                finite(column, sample)
         baseline_wob = float(df["wob"].iloc[:baseline_end].mean())
         baseline_rpm = float(df["rpm"].iloc[:baseline_end].mean())
         baseline_rop = float(df["rop"].iloc[:baseline_end].mean())
