@@ -1,0 +1,1 @@
+- `weld_preheat`: a CET of exactly 0.20 and a CE(IIW) of exactly 0.45 no longer get wrong flags from float error; boron is checked against the CET composition limit B up to 0.005 %; inputs are checked with `digitalmodel.common.validate` (NumPy integers accepted); the IIW document numbers are marked assumed (follow-up to #7648).

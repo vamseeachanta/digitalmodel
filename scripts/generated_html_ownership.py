@@ -215,6 +215,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_hipps_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_uncertainty_module_report.py": (
+        "renders the uncertainty analysis under docs/reports/modules/uncertainty, "
+        "not docs/api; tests/reporting/test_uncertainty_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_corrosion_allowance_module_report.py": (
         "renders the corrosion_allowance analysis under docs/reports/modules/corrosion_allowance, "
         "not docs/api; tests/reporting/test_corrosion_allowance_module_report.py verifies "
