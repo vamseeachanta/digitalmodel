@@ -4,36 +4,42 @@
 
 Properties come from the cited catalogue ``data/mooring_chain`` only:
 
-- breaking load, R4: DNVGL-OS-E302 (July 2018) Table 1, p. 30;
-  ORQ: API Spec 2F (6th ed., 1997) p. 6;
-- proof load, R3 to R5 by construction: DNV-OS-E302 (Oct 2008) Ch.2 Sec.2
-  Table C1, p. 22;
+- breaking load, R3, R3S, R4, R4S and R5, and proof load, R3 to R5 by
+  construction: DNV-OS-E302 (Oct 2008, amended Oct 2009) Ch.2 Sec.2 Table C1,
+  p. 22; ORQ breaking load: API Spec 2F (6th ed., 1997) p. 6;
 - mass in air and axial stiffness by construction: Orcina OrcaFlex help "Chain".
 
 A property with no catalogue row is returned as ``None`` with
 ``not established`` and the gap named; no uncited coefficient is substituted.
-Breaking loads for R3, R3S, R4S, R5 and R6 are not established here.
+R6 is not established here.
+
+Accepted diameters: 74 to 210 mm, the nominal sizes DNV-OS-E302 (Oct 2008)
+Ch.2 Sec.2 Table C2, p. 22 tabulates. A row's own ``diameter_range_mm``, where
+given, narrows this further. Above 366.7 mm (2 * 44 / (3 * 0.08)) the form
+c d^2 (44 - 0.08 d) falls, and at 550 mm it is zero, so it cannot be
+extrapolated. A diameter in metres (0.084) is refused, not read as 0.084 mm.
 
 ``expand_cases`` builds solver-neutral case specs (geometry, materials,
 environment, soil, load case). ``to_modular_segment`` writes one case as a
 ``MooringSegment`` mapping of the OrcaFlex modular generator, with the
 breaking load and stiffness given explicitly; it refuses a case whose breaking
 load is not established, because the router would otherwise use its own
-uncited coefficient. Mass is not passed: the segment schema refuses
-``mass_per_length`` for chain, and the router applies 0.0219 d^2 kg/m (the stud
-link value) to every chain, 10 % above the studless catalogue value (#4363).
+uncited coefficient, and a grade the segment schema does not list (ORQ). Mass
+is not passed: the segment schema refuses ``mass_per_length`` for chain, and
+the router applies 0.0219 d^2 kg/m (the stud link value) to every chain, 10 %
+above the studless catalogue value (#4363).
 
 Not covered here (see #7303): wire rope, polyester and other fibre ropes,
-connectors, cited diameter ranges, spread, turret and CALM layouts.
+connectors, spread, turret and CALM layouts.
 """
 
 from __future__ import annotations
 
 import itertools
-import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import load_mooring_chain
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "mooring_chain"
@@ -48,25 +54,30 @@ _PROPERTIES = {
 }
 
 
+# DNV-OS-E302 (Oct 2008) Ch.2 Sec.2 Table C2, p. 22: nominal diameters 74 to 210 mm.
+DIAMETER_RANGE_MM = (74.0, 210.0)
+# Grades the OrcaFlex modular generator's ChainGrade lists.
+SEGMENT_GRADES = ("R3", "R3S", "R4", "R4S", "R5")
+
+
 def _diameter(value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError("chain diameter must be a number in mm")
-    if not math.isfinite(value) or value <= 0:
-        raise ValueError("chain diameter must be finite and positive")
-    return float(value)
+    return validate.in_range("diameter_mm", value, *DIAMETER_RANGE_MM)
 
 
 def _positive_list(name: str, values: Any) -> list[float]:
+    numbers = validate.finite_values(name, values)
+    if numbers.ndim != 1 or numbers.size == 0:
+        raise ValueError(f"{name} must be a non-empty one-dimensional list")
+    return [validate.positive(name, value) for value in numbers]
+
+
+def _label_list(name: str, values: Any) -> list[Any]:
+    if isinstance(values, (str, bytes)):
+        raise TypeError(f"{name} must be a list of labels, not one string {values!r}")
     values = list(values)
     if not values:
         raise ValueError(f"{name} must not be empty")
-    result = []
-    for value in values:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) \
-                or not math.isfinite(value) or value <= 0:
-            raise ValueError(f"{name} values must be finite positive numbers")
-        result.append(float(value))
-    return result
+    return values
 
 
 def _source(citation: dict[str, Any]) -> str:
@@ -87,7 +98,9 @@ def chain_properties(
 
     Args:
         grade: Chain grade label, for example ``"R4"`` or ``"ORQ"``.
-        diameter_mm: Nominal diameter d (mm).
+        diameter_mm: Nominal diameter d (mm), a real number in
+            ``DIAMETER_RANGE_MM`` = [74, 210] and in the row's own
+            ``diameter_range_mm`` where one is given.
         construction: ``"studless"`` or ``"studlink"``.
 
     Returns:
@@ -114,6 +127,8 @@ def chain_properties(
                             f"coefficient for {grade} {construction} chain")
             continue
         (row,) = found
+        if row["diameter_range_mm"] is not None:
+            validate.in_range(f"diameter_mm for {row['id']}", d, *row["diameter_range_mm"])
         c = row["coefficient"]
         result[key] = c * d**2 * (44 - 0.08 * d) if row["formula"] == "c_d2_44_minus_0p08d" else c * d**2
         sources[key] = _source(row["citation"])
@@ -140,16 +155,15 @@ def expand_cases(
     depths = _positive_list("water_depths_m", water_depths_m)
     diameters = _positive_list("diameters_mm", diameters_mm)
     lengths = _positive_list("line_length_m", line_length_m)
-    grades = list(grades)
-    constructions = list(constructions)
-    if not grades or not constructions:
-        raise ValueError("grades and constructions must not be empty")
+    grades = _label_list("grades", grades)
+    constructions = _label_list("constructions", constructions)
     cases = []
     for depth, grade, construction, diameter, length in itertools.product(
             depths, grades, constructions, diameters, lengths):
         props = chain_properties(grade, diameter, construction, directory)
         cases.append({
-            "case_id": f"wd{depth:g}-{grade.lower()}-{construction}-d{diameter:g}-l{length:g}",
+            "case_id": (f"wd{depth:.12g}-{grade.lower()}-{construction}"
+                        f"-d{diameter:.12g}-l{length:.12g}"),
             "geometry": {"nominal_diameter_mm": diameter, "line_length_m": length},
             "materials": {"component": "chain", **props},
             "environment": {"water_depth_m": depth},
@@ -157,20 +171,36 @@ def expand_cases(
             "load_case": {"type": "line_properties", "note": "no environmental load applied"},
             "method": "data/mooring_chain coefficients (#7303)",
         })
+    ids = [case["case_id"] for case in cases]
+    repeated = sorted({i for i in ids if ids.count(i) > 1})
+    if repeated:
+        raise ValueError(f"duplicate case_id {repeated[0]!r}: repeated or too-close input values")
     return cases
 
 
 def to_modular_segment(case: dict[str, Any], segment_length_m: float = 5.0) -> dict[str, Any]:
-    """Write one case as a modular-generator ``MooringSegment`` mapping."""
+    """Write one case as a modular-generator ``MooringSegment`` mapping.
+
+    Args:
+        case: One case from ``expand_cases``.
+        segment_length_m: Target FE segment length (m), finite and positive;
+            ``MooringSegment`` caps it at 50 m.
+    """
+    segment_length = validate.positive("segment_length_m", segment_length_m)
     materials = case["materials"]
     if materials["breaking_load_kn"] is None:
         raise ValueError(materials["sources"]["breaking_load_kn"])
+    if materials["grade"] not in SEGMENT_GRADES:
+        raise ValueError(f"grade {materials['grade']!r} is not one of the MooringSegment "
+                         f"grades {SEGMENT_GRADES}")
+    diameter = _diameter(case["geometry"]["nominal_diameter_mm"])
     return {
         "type": "chain",
-        "diameter": case["geometry"]["nominal_diameter_mm"] / 1000.0,
-        "length": case["geometry"]["line_length_m"],
+        "diameter": diameter / 1000.0,
+        "length": validate.positive("line_length_m", case["geometry"]["line_length_m"]),
         "grade": materials["grade"],
-        "breaking_load": materials["breaking_load_kn"],
-        "axial_stiffness": materials["axial_stiffness_kn"],
-        "segment_length": segment_length_m,
+        "breaking_load": validate.positive("breaking_load_kn", materials["breaking_load_kn"]),
+        "axial_stiffness": validate.positive("axial_stiffness_kn",
+                                             materials["axial_stiffness_kn"]),
+        "segment_length": segment_length,
     }

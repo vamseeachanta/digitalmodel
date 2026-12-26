@@ -1,0 +1,20 @@
+{
+  "artifacts": {
+    "README.md": "fe073643fa92602e2d0311824541095efa651e3cac1ead3a4d7f77ca1ebd0fdf",
+    "changes.json": "759e6a7052522d15b8bab08dfd4b6d8c1d177c52101166428ef91d7898d6b915",
+    "index.html": "15d114631b56409d84e53dfe3f174a7686cddedfbc962d314f2f71b11f44fb21",
+    "results.json": "df0c273302fafaac6ff40daa2bac70fe66b690e3f8af0474d3717f29c8a8814f"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_control_systems_module_report.py": "bb90410578e6bf782f73e83e750bdf7fa3fd05d634ca27268ed9c8213969d5f1",
+    "src/digitalmodel/subsea/control_systems/__init__.py": "3442fb7115945ee0eae183e381c8d48861e20a66e668c894ee30979689c4ba95",
+    "src/digitalmodel/subsea/control_systems/architecture.py": "7894d66ff1a3e27ea8566f7f09c06b48ae0fcadb9e344899e5f5e4aef3f29b0d",
+    "src/digitalmodel/subsea/control_systems/reliability.py": "babbd5a5c5601f8b14568822490ffb491f95d0b503aa843b78387181a9387649",
+    "tests/reporting/test_control_systems_module_report.py": "e5e2b15c9f05499998f081c42d91649a01c97b92c1c84154fa5f8dafd65bf62a",
+    "tests/subsea/control_systems/test_review_8001.py": "27774584a86bd6a3a1fcbaaacc49e7db3c49aa91c4f51ace65af47f3ef8e4356"
+  }
+}

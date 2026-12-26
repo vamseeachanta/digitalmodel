@@ -416,6 +416,17 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
     still resolve to the same period are refused. ``iterations`` is a positive
     integer; a mode that does not settle within it, or whose stiffness
     eigenvalue is not positive, is refused with ValueError.
+
+    Yaw is uncoupled: ``K66 = omega^2 (M66 + A66(omega))``. The result's
+    ``yaw_coupling`` gives the yaw column of ``M + A(omega)`` (``M16`` to
+    ``M56``, SI) and of the stiffness (``K16`` to ``K56``) at the yaw
+    frequency, lists the terms larger than ``1e-6 sqrt(|X_ii X_66|)``, and
+    carries a note when any is listed, since the coupled mode then differs
+    from the reported yaw (F41). ``yaw_coupling["coupled_periods"]`` holds the
+    coupled sway, roll and yaw periods, solved over sway, roll and yaw in the
+    same way as surge-heave-pitch (the yaw mode starts from the uncoupled
+    yaw); ``periods["yaw"]`` stays the uncoupled value. The full 6x6 coupling
+    (surge-heave-pitch with sway-roll-yaw) is not solved.
     """
     if (isinstance(iterations, bool) or not isinstance(iterations, numbers.Integral)
             or iterations < 1):
@@ -432,10 +443,40 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
     stiffness = mooring_stiffness(model, q0)
     stiffness[2:5, 2:5] += model.k_hydro
     mass = rigid_mass_matrix(model)
-    dofs = [0, 2, 4]
+    periods = _coupled_periods(stiffness, mass, added, [0, 2, 4],
+                               {"surge": 140.0, "heave": 20.0, "pitch": 28.0}, iterations)
+    if not stiffness[5, 5] > 0.0:
+        raise ValueError(f"yaw stiffness is not positive ({stiffness[5, 5]:.6g})")
+    period = 90.0
+    for _ in range(iterations):
+        omega = 2 * math.pi / period
+        new = 2 * math.pi * math.sqrt((mass[5, 5] + added(omega)[5, 5]) / stiffness[5, 5])
+        if abs(new - period) < 1e-9:
+            break
+        period = new
+    else:
+        raise ValueError(f"yaw period did not settle in {iterations} iterations")
+    periods["yaw"] = new
+    coupling = _yaw_coupling(mass + added(2 * math.pi / new), stiffness)
+    coupling["coupled_periods"] = _coupled_periods(
+        stiffness, mass, added, [1, 3, 5], {"sway": 140.0, "roll": 28.0, "yaw": new},
+        iterations)
+    return {"periods": periods, "mooring_stiffness": stiffness - _hydro6(model),
+            "yaw_coupling": coupling}
+
+
+def _coupled_periods(stiffness: np.ndarray, mass: np.ndarray, added, dofs: list[int],
+                     guesses: dict[str, float], iterations: int) -> dict[str, float]:
+    """Periods (s) of the modes coupled over ``dofs``, one per name in ``guesses``.
+
+    Each mode iterates T -> 2 pi / sqrt(lambda) with the added mass at its own
+    frequency, from its guess. Modes are assigned one to one to the names by the
+    assignment with the largest total mass-weighted share v_j (M v)_j; a
+    non-positive eigenvalue, a mode that does not settle in ``iterations`` or
+    two names on the same period are refused with ValueError.
+    """
     sub = np.ix_(dofs, dofs)
     periods = {}
-    guesses = {"surge": 140.0, "heave": 20.0, "pitch": 28.0}
     for index, (name, guess) in enumerate(guesses.items()):
         period = guess
         for _ in range(iterations):
@@ -461,23 +502,39 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
         else:
             raise ValueError(f"{name} period did not settle in {iterations} iterations")
         periods[name] = new
-    coupled = list(periods.items())
-    for (name_a, t_a), (name_b, t_b) in itertools.combinations(coupled, 2):
+    for (name_a, t_a), (name_b, t_b) in itertools.combinations(list(periods.items()), 2):
         if math.isclose(t_a, t_b, rel_tol=1e-9):
             raise ValueError(f"{name_a} and {name_b} resolve to the same mode ({t_a:g} s)")
-    if not stiffness[5, 5] > 0.0:
-        raise ValueError(f"yaw stiffness is not positive ({stiffness[5, 5]:.6g})")
-    period = 90.0
-    for _ in range(iterations):
-        omega = 2 * math.pi / period
-        new = 2 * math.pi * math.sqrt((mass[5, 5] + added(omega)[5, 5]) / stiffness[5, 5])
-        if abs(new - period) < 1e-9:
-            break
-        period = new
-    else:
-        raise ValueError(f"yaw period did not settle in {iterations} iterations")
-    periods["yaw"] = new
-    return {"periods": periods, "mooring_stiffness": stiffness - _hydro6(model)}
+    return periods
+
+
+_DOF_NAMES = ("surge", "sway", "heave", "roll", "pitch")
+
+
+def _and(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _yaw_coupling(total_mass: np.ndarray, stiffness: np.ndarray) -> dict:
+    """Yaw column of M + A and K at the yaw frequency, and the terms that couple."""
+    mass_terms, stiffness_terms, coupled = {}, {}, []
+    for prefix, matrix, terms in (("M", total_mass, mass_terms), ("K", stiffness, stiffness_terms)):
+        for i in range(5):
+            key = f"{prefix}{i + 1}6"
+            value = float(matrix[i, 5])
+            terms[key] = value
+            if abs(value) > 1e-6 * math.sqrt(abs(matrix[i, i] * matrix[5, 5])):
+                coupled.append(key)
+    note = None
+    if coupled:
+        dofs = sorted({_DOF_NAMES[int(key[1]) - 1] for key in coupled},
+                      key=_DOF_NAMES.index)
+        verb = "couples" if len(coupled) == 1 else "couple"
+        note = ("yaw is the uncoupled period from K66 and M66 + A66; "
+                f"{_and(coupled)} {verb} yaw with {_and(dofs)}, so the "
+                "coupled mode differs; the sway-roll-yaw solve is in coupled_periods")
+    return {"basis": "uncoupled", "mass_terms": mass_terms,
+            "stiffness_terms": stiffness_terms, "coupled_terms": coupled, "note": note}
 
 
 def _hydro6(model: Model) -> np.ndarray:

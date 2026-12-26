@@ -279,6 +279,43 @@ CHANGES = [{
         "path. The uncoupled yaw leaves out the m c_x sway-yaw coupling; on this "
         "hull the coupled sway-roll-yaw period is 0.085 % longer."
     ),
+}, {
+    "revision": "W", "date": "2026-12-26",
+    "change": (
+        "Completes F1. Revision A refused a Python boolean count, but a NumPy "
+        "boolean (np.True_, a 0-d boolean array or a 0-d object array holding "
+        "True) still passed, so design_life_years=np.True_ gave a one-year life "
+        "and $1,989.78/MWh for the base case, and a boolean in any float field "
+        "was read as 1 or 0. Every numeric field of FinancialParameters, "
+        "CapexBreakdown and ProjectEconomics, and the year of opex_year_usd, now "
+        "pass digitalmodel.common.validate first, which refuses every boolean "
+        "kind, NaN, infinities, None, text, complex, masked and time values. "
+        "Every value that is still accepted gives the same result; numeric "
+        "text, one-element arrays and 0-d object arrays, which were read as "
+        "numbers before, are now refused."
+    ),
+}, {
+    "revision": "X", "date": "2026-12-26",
+    "change": (
+        "Fixes F41 with a note in the result. natural_periods now returns "
+        "yaw_coupling: the yaw column of M + A(w) and of K at the yaw frequency "
+        "(M16 to M56, K16 to K56), the terms larger than 1e-6 sqrt(|X_ii X_66|) "
+        "and, when any is listed, a note that the yaw period is uncoupled and "
+        "the coupled mode is not solved. On the revision V hull the note names "
+        "M26 = m c_x and M46 = -m c_x c_z; with the centre of mass on the yaw "
+        "axis no term is listed and the note is None. The periods are unchanged."
+    ),
+}, {
+    "revision": "Y", "date": "2026-12-26",
+    "change": (
+        "Solves the coupled sway-roll-yaw modes beside the F41 note. "
+        "natural_periods now returns yaw_coupling['coupled_periods']: the sway, "
+        "roll and yaw periods from the same fixed-point iteration and one-to-one "
+        "mode assignment as surge-heave-pitch, over sway, roll and yaw. On the "
+        "revision V hull each matches an independent determinant root within "
+        "1e-6 relative, and the coupled yaw is the root revision V named. "
+        "periods['yaw'] stays the uncoupled value; the full 6x6 coupling is not solved."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/economics.py",
@@ -323,18 +360,20 @@ SOURCES = [
     "tests/floating_wind/test_fowt_free_thrust_equilibrium_7105.py",
     "tests/floating_wind/test_fowt_natural_periods_7105.py",
     "tests/floating_wind/test_fowt_natural_periods_frequency_7105.py",
+    "tests/floating_wind/test_fowt_yaw_coupling_note_7105.py",
+    "tests/floating_wind/test_fowt_sway_roll_yaw_coupled_7105.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
 INVENTORY = {
     "HOURS_PER_YEAR": ("-", "8760 h."),
-    "FinancialParameters": ("Discount rate d in (0, 1); OPEX escalation g in [0, 1); design life N [years], integer.", "Settings record; ValidationError outside the ranges, for non-finite values and for a boolean life."),
-    "CapexBreakdown": ("Seven overnight CAPEX components [$/kW], each finite and >= 0.", "Components and total_per_kw [$/kW]."),
+    "FinancialParameters": ("Discount rate d in (0, 1); OPEX escalation g in [0, 1); design life N [years], integer >= 1; each a finite real or NumPy number.", "Settings record; ValidationError outside the ranges and for a boolean of any kind, NaN, an infinity, None, text, complex or a time value."),
+    "CapexBreakdown": ("Seven overnight CAPEX components [$/kW], each a finite real >= 0, not a boolean.", "Components and total_per_kw [$/kW]."),
     "ProjectEconomics": ("Turbine rating [MW], count (integer), capacity factor; site provenance; FinancialParameters; CapexBreakdown; OPEX [$/kW/yr]; DECOMEX [$/kW].", "Project record; farm capacity [MW, kW]; from_mapping and from_yaml."),
     "LCOEResult": ("-", "LCOE [$/MWh]; discounted TOTEX, CAPEX, OPEX and DECOMEX [$]; AEP and discounted energy [MWh]; per-MWh split."),
     "annual_energy_production_mwh": ("ProjectEconomics.", "AEP = P 8760 CF [MWh/yr]."),
     "capex_total_usd": ("ProjectEconomics.", "Overnight CAPEX at t = 0 [$]."),
-    "opex_year_usd": ("ProjectEconomics; operating year >= 1.", "OPEX_0 (1 + g)^(t - 1) [$]."),
+    "opex_year_usd": ("ProjectEconomics; operating year, a whole number >= 1, not a boolean.", "OPEX_0 (1 + g)^(t - 1) [$]."),
     "decomex_total_usd": ("ProjectEconomics.", "DECOMEX at t = N [$]."),
     "compute_lcoe": ("ProjectEconomics.", "LCOEResult."),
     "base_case": ("-", "The packaged public base case, 15 MW x 33."),
@@ -480,6 +519,18 @@ def calculate():
         f1 = "accepted"
     except ValueError as exc:
         f1 = f"ValidationError: {exc.errors()[0]['msg']}"
+    import numpy as np
+
+    def numpy_refused(**fields):
+        # Revision W: a NumPy boolean passed the revision A check (F1).
+        data = base.model_dump()
+        for key, value in fields.items():
+            (data["financial"] if key in data["financial"] else data)[key] = value
+        try:
+            ec.ProjectEconomics.model_validate(data)
+        except ValueError as exc:
+            return f"ValidationError: {exc.errors()[0]['msg']}"
+        return "accepted"
     return {
         **calculate_drivers(econ, base),
         "screening": calculate_screening(),
@@ -508,6 +559,9 @@ def calculate():
         "base_case": {"inputs": base.model_dump(), "result": ec.compute_lcoe(base).model_dump()},
         "discount_sweep": [sweep(d) for d in i["discount_sweep"]],
         "f1_boolean_life": f1,
+        "f1_numpy_boolean_life": numpy_refused(design_life_years=np.True_),
+        "f1_numpy_boolean_count": numpy_refused(turbine_count=np.array(True, dtype=object)),
+        "f1_numpy_boolean_capacity_factor": numpy_refused(capacity_factor=np.True_),
     }
 
 
@@ -1042,6 +1096,11 @@ def calculate_natural_frequency():
                                          for name, value in a_inf["periods"].items()},
         "yaw_coupled_s": round(coupled, 6),
         "yaw_coupling_gap_pct": round(100.0 * (coupled / yaw - 1.0), 4),
+        "yaw_coupled_terms": list(out["yaw_coupling"]["coupled_terms"]),
+        "yaw_coupling_note": out["yaw_coupling"]["note"],
+        # Revision Y: the module's own coupled sway-roll-yaw solve.
+        "coupled_periods_s": {name: round(value, 6) for name, value
+                              in out["yaw_coupling"]["coupled_periods"].items()},
     }
 
 
@@ -1446,7 +1505,7 @@ nav a {{ margin-right: 1em; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>The synthetic 100 MW project (10 &times; 10 MW, capacity factor 0.40, CAPEX 4,000 $/kW, OPEX 100 $/kW/yr escalating at 2 %, DECOMEX 200 $/kW, 5 % discount rate, 20 years) has an LCOE of {r['lcoe_usd_per_mwh']:.3f} $/MWh [H, S]. CAPEX is {r['capex_per_mwh']:.3f} $/MWh of that, OPEX {r['opex_per_mwh']:.3f} and DECOMEX {r['decomex_per_mwh']:.3f}. The engine agrees with closed-form annuity sums to a relative tolerance of 1e-12 [T]. The packaged base case (15 MW &times; 33) gives {br['lcoe_usd_per_mwh']:.3f} $/MWh. The module states that this reproduces the $184/MWh of its public source; that figure is not checked against the source here [S].</p>
-<p>The code review found two defects, now fixed. A boolean was read as a count: <code>design_life_years=True</code> became a one-year life, which gave $1,989.78/MWh for the base case, and <code>turbine_count=True</code> became one turbine. Infinite inputs were accepted: an infinite turbine rating gave a NaN LCOE, which no ranking can order, and an infinite cost gave an infinite LCOE. Both are now refused with a ValidationError. Three further findings are recorded in section 8.</p>
+<p>The code review found two defects, now fixed. A boolean was read as a count: <code>design_life_years=True</code> became a one-year life, which gave $1,989.78/MWh for the base case, and <code>turbine_count=True</code> became one turbine. Revision A refused only a Python boolean; a NumPy boolean such as <code>np.True_</code> still gave the one-year life and $1,989.78/MWh until revision W. Infinite inputs were accepted: an infinite turbine rating gave a NaN LCOE, which no ranking can order, and an infinite cost gave an infinite LCOE. Both are now refused with a ValidationError. Three further findings are recorded in section 8.</p>
 <p>Revision B adds the reliability and scaling drivers. A 50 % failure-rate reduction with the module's default coefficients (93 % of OPEX failure-driven, 3.3 % energy lost to failures) cuts OPEX to {rl['opex_per_kw_year']:.3f} $/kW/yr and raises the capacity factor to {rl['capacity_factor']:.5f}; the synthetic LCOE falls to {rl['result']['lcoe_usd_per_mwh']:.3f} $/MWh [H8]. Re-costing the synthetic project from 10 MW to 20 MW turbines (10 of them) with synthetic scaling bases gives CAPEX {sc['capex_per_kw']:.0f} $/kW, OPEX {sc['opex_per_kw_year']:.0f} $/kW/yr and an LCOE of {sc['result']['lcoe_usd_per_mwh']:.3f} $/MWh [H9]. Both agree with closed-form annuities to 1e-12 [T]. The review found two defects in the drivers, now fixed: <code>scale_economics</code> did not validate the scaled project, so <code>turbine_count=True</code> gave one turbine and $1,395.62/MWh for the base case (F6), and <code>ReliabilityScenario</code> read <code>failure_rate_reduction=True</code> as a 100 % reduction (F7).</p>
 <p>Revision C adds the concept screen. A synthetic spar (diameter 15 m, draft 120 m, 3,000 t of steel) carrying the module's IEA 15 MW reference topside displaces {sp['displacement_t']:,.1f} t, needs {sp['ballast_mass_t']:,.1f} t of ballast and has GM {sp['GM_m']:.3f} m. Its heave and pitch periods are {sp['heave_natural_period_s']:.3f} s and {sp['pitch_natural_period_s']:.3f} s [H10]. Against two synthetic sea states (Tp 10 s and 14 s) and a 100 kN/m mooring with a 30 m allowable offset, every check passes, and the check with the smallest margin is {esc(scr['governing_check'])} ({scr['governing_margin']:.3f}, in the check's own unit) [H10, T]. The review found three defects, now fixed: an infinite peak period passed the motion check (F8), a reversed or NaN modal band passed periods inside it and a half-given mooring skipped the offset check (F9), and an empty load-case list gave no reason (F10).</p>
 <p>Revision D adds the semi-submersible floater. A synthetic semi (three columns of 12.5 m diameter on a 40 m radius, draft 20 m, pontoons 7 m high with 10,000 m&sup3;, 4,000 t of steel) carrying the same topside displaces {smp['displacement_t']:,.1f} t, needs {smp['ballast_mass_t']:,.1f} t of ballast and has GM {smp['GM_m']:.3f} m. Its heave and pitch periods are {smp['heave_natural_period_s']:.3f} s and {smp['pitch_natural_period_s']:.3f} s [H11]. Against the same sea states and mooring the variant {'passes every check' if sm['passed'] else 'fails at least one check'}; the check with the smallest margin is {esc(sm['governing_check'])} ({sm['governing_margin']:.3f}, in the check's own unit) [H11, T]. The review found two defects, now fixed: infinite inputs gave a NaN or infinite GM or period while the concept stayed feasible, and a boolean was read as a 1 m column (F12); columns that overlap on their ring were accepted (F13).</p>
@@ -1536,7 +1595,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Case</th><th>CAPEX [$/MWh]</th><th>OPEX [$/MWh]</th><th>DECOMEX [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody>{split_rows}</tbody></table>
 <p class="caption">Table 5. Levelised cost split from the public API.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/floating_wind/test_economics_inputs_7105.py</code> checks the refusals; <code>tests/floating_wind/test_sweep_inputs_7105.py</code> checks the sweep refusals and H14 on the packaged base case. <code>tests/reporting/test_floating_wind_module_report.py</code> recomputes the synthetic case and every sweep row from the closed-form annuities, and checks that the per-MWh split sums to the LCOE. It does this on the committed <a href="results.json">results.json</a> and on a fresh API call. It also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic with closed forms that the engine does not use. The base-case figure is a regression value of the module, not an independent comparison [S]. Revision H: <code>tests/floating_wind/test_tradespace_report_7105.py</code> checks the front against a brute-force filter, checks the correlations against the statistics module, and checks the F20 and F21 refusals. The two refusal tests failed on the unfixed code (2 failed, 2 passed). Revision I: <code>tests/floating_wind/test_tradespace_economics_report_7105.py</code> recomputes the LCOE step from the closed-form annuity, checks the front over LCOE and margin, and checks the F22 and F23 refusals; it failed on the unfixed code (3 failed, 2 passed). Revision J: <code>tests/floating_wind/test_economics_report_7105.py</code> compares every CAPEX and TOTEX cell of the rendered sheet with its closed form and checks the F24 refusal; it failed on the unfixed code (1 failed, 2 passed). Revision K: <code>tests/floating_wind/test_economics_workflow_report_7105.py</code> compares the router summary with the closed forms, runs the engine-merged shape (base-case fields beside <code>project</code>) and checks the F25 and F26 refusals; it failed on the unfixed code (6 failed, 2 passed). Revision M: <code>tests/floating_wind/test_qualification_inputs_7105.py</code> checks H20 and the F27 to F30 refusals; it failed on the unfixed code (9 failed, 2 passed). Revision N: <code>tests/floating_wind/test_standardization_inputs_7105.py</code> checks H21 and the F31 to F33 refusals; it failed on the unfixed code (9 failed, 4 passed). Revision O: <code>tests/floating_wind/test_fowt_static_checks_inputs_7105.py</code> checks H22 and the F34 refusals; it failed on the unfixed code (8 failed, 5 passed). Revision P: <code>tests/floating_wind/test_fowt_mooring_stiffness_7105.py</code> checks H23 and the F35 refusals; it failed on the unfixed code (5 failed, 5 passed); the NaN and infinite steps were already refused, by <code>solve_catenary</code> with a message about the line, not the step. Revision Q: <code>tests/floating_wind/test_fowt_equilibrium_7105.py</code> checks H24 and the F36 refusals; it failed on the unfixed code (10 failed, 5 passed). Revision R: <code>tests/floating_wind/test_fowt_spread_stiffness_7105.py</code> checks H25 and the F37 refusals; it failed on the unfixed code (7 failed, 3 passed). Revision S: <code>tests/floating_wind/test_fowt_thrust_equilibrium_7105.py</code> checks H26 and the F38 refusals; it failed on the unfixed code (7 failed, 7 passed). Revision T: <code>tests/floating_wind/test_fowt_free_thrust_equilibrium_7105.py</code> checks H27; it passed on the unfixed module (5 passed), as no defect was found, and the revision T report checks failed on the unfixed builder (4 failed). Revision U: <code>tests/floating_wind/test_fowt_natural_periods_7105.py</code> checks H28 and the F39 and F40 refusals; it failed on the unfixed code (11 failed, 1 passed), and its one-to-one assignment cases with a centre of mass off the origin failed on the first F40 fix (3 failed, 12 passed). Revision V: <code>tests/floating_wind/test_fowt_natural_periods_frequency_7105.py</code> checks H29 and F41; it passed on the unfixed module (6 passed), as no defect was found, and the revision V report checks failed on the unfixed builder (4 failed).</p>
+<p><code>tests/floating_wind/test_economics_inputs_7105.py</code> checks the refusals; <code>tests/floating_wind/test_sweep_inputs_7105.py</code> checks the sweep refusals and H14 on the packaged base case. <code>tests/reporting/test_floating_wind_module_report.py</code> recomputes the synthetic case and every sweep row from the closed-form annuities, and checks that the per-MWh split sums to the LCOE. It does this on the committed <a href="results.json">results.json</a> and on a fresh API call. It also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic with closed forms that the engine does not use. The base-case figure is a regression value of the module, not an independent comparison [S]. Revision H: <code>tests/floating_wind/test_tradespace_report_7105.py</code> checks the front against a brute-force filter, checks the correlations against the statistics module, and checks the F20 and F21 refusals. The two refusal tests failed on the unfixed code (2 failed, 2 passed). Revision I: <code>tests/floating_wind/test_tradespace_economics_report_7105.py</code> recomputes the LCOE step from the closed-form annuity, checks the front over LCOE and margin, and checks the F22 and F23 refusals; it failed on the unfixed code (3 failed, 2 passed). Revision J: <code>tests/floating_wind/test_economics_report_7105.py</code> compares every CAPEX and TOTEX cell of the rendered sheet with its closed form and checks the F24 refusal; it failed on the unfixed code (1 failed, 2 passed). Revision K: <code>tests/floating_wind/test_economics_workflow_report_7105.py</code> compares the router summary with the closed forms, runs the engine-merged shape (base-case fields beside <code>project</code>) and checks the F25 and F26 refusals; it failed on the unfixed code (6 failed, 2 passed). Revision M: <code>tests/floating_wind/test_qualification_inputs_7105.py</code> checks H20 and the F27 to F30 refusals; it failed on the unfixed code (9 failed, 2 passed). Revision N: <code>tests/floating_wind/test_standardization_inputs_7105.py</code> checks H21 and the F31 to F33 refusals; it failed on the unfixed code (9 failed, 4 passed). Revision O: <code>tests/floating_wind/test_fowt_static_checks_inputs_7105.py</code> checks H22 and the F34 refusals; it failed on the unfixed code (8 failed, 5 passed). Revision P: <code>tests/floating_wind/test_fowt_mooring_stiffness_7105.py</code> checks H23 and the F35 refusals; it failed on the unfixed code (5 failed, 5 passed); the NaN and infinite steps were already refused, by <code>solve_catenary</code> with a message about the line, not the step. Revision Q: <code>tests/floating_wind/test_fowt_equilibrium_7105.py</code> checks H24 and the F36 refusals; it failed on the unfixed code (10 failed, 5 passed). Revision R: <code>tests/floating_wind/test_fowt_spread_stiffness_7105.py</code> checks H25 and the F37 refusals; it failed on the unfixed code (7 failed, 3 passed). Revision S: <code>tests/floating_wind/test_fowt_thrust_equilibrium_7105.py</code> checks H26 and the F38 refusals; it failed on the unfixed code (7 failed, 7 passed). Revision T: <code>tests/floating_wind/test_fowt_free_thrust_equilibrium_7105.py</code> checks H27; it passed on the unfixed module (5 passed), as no defect was found, and the revision T report checks failed on the unfixed builder (4 failed). Revision U: <code>tests/floating_wind/test_fowt_natural_periods_7105.py</code> checks H28 and the F39 and F40 refusals; it failed on the unfixed code (11 failed, 1 passed), and its one-to-one assignment cases with a centre of mass off the origin failed on the first F40 fix (3 failed, 12 passed). Revision V: <code>tests/floating_wind/test_fowt_natural_periods_frequency_7105.py</code> checks H29 and F41; it passed on the unfixed module (6 passed), as no defect was found, and the revision V report checks failed on the unfixed builder (4 failed). Revision X: <code>tests/floating_wind/test_fowt_yaw_coupling_note_7105.py</code> checks the F41 note on the H29 hull and its absence with the centre of mass on the yaw axis; it failed on the unfixed code (2 failed, 1 passed). Revision Y: <code>tests/floating_wind/test_fowt_sway_roll_yaw_coupled_7105.py</code> checks the coupled sway, roll and yaw periods against the H29 determinant roots, the coupled yaw against the uncoupled yaw with the centre on the axis and sway-roll against surge-pitch on the symmetric hull; it failed on the unfixed code (4 failed).</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Discount rate [%]</th><th>Discounted energy [MWh]</th><th>Discounted TOTEX [M$]</th><th>CAPEX share [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 6. Synthetic project against discount rate, other inputs unchanged.</p>
@@ -1551,7 +1610,7 @@ nav a {{ margin-right: 1em; }}
 <p>The discount rate acts mainly through CAPEX. CAPEX is spent at t = 0, while the energy is discounted over the life, so the CAPEX share of LCOE rises with the rate. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> A boolean was accepted as an integer count. <code>design_life_years=True</code> gave a one-year life ($1,989.78/MWh for the base case), and <code>turbine_count=True</code> gave one turbine. Both now raise <code>{esc(data['f1_boolean_life'])}</code> [S, T].</li>
+<li><b>F1, fixed.</b> A boolean was accepted as an integer count. <code>design_life_years=True</code> gave a one-year life ($1,989.78/MWh for the base case), and <code>turbine_count=True</code> gave one turbine. Both now raise <code>{esc(data['f1_boolean_life'])}</code> [S, T]. Revision A tested only for a Python <code>bool</code>, so <code>np.True_</code>, <code>np.array(True)</code> and <code>np.array(True, dtype=object)</code> still gave the one-year life and one turbine, and a boolean in a float field (capacity factor, rating, a cost) was read as 1 or 0. Revision W checks every numeric field with <code>digitalmodel.common.validate</code> before pydantic reads it: <code>design_life_years=np.True_</code> raises <code>{esc(data['f1_numpy_boolean_life'])}</code>, <code>turbine_count=np.array(True, dtype=object)</code> raises <code>{esc(data['f1_numpy_boolean_count'])}</code> and <code>capacity_factor=np.True_</code> raises <code>{esc(data['f1_numpy_boolean_capacity_factor'])}</code> [S, T]. <code>opex_year_usd</code> refuses a boolean or fractional year the same way.</li>
 <li><b>F2, fixed.</b> Infinite inputs passed the range constraints. An infinite turbine rating gave a NaN LCOE, and an infinite CAPEX component or OPEX gave an infinite LCOE. The three input models now refuse non-finite numbers [S, T].</li>
 <li><b>F3, open.</b> CAPEX is overnight at t = 0. There is no construction-period spend profile or interest during construction, so the LCOE of a multi-year build is understated relative to a phased-spend model [S].</li>
 <li><b>F4, open.</b> AEP is constant over the life: there is no degradation, wake loss beyond the capacity factor, or ramp-up year [S].</li>
@@ -1591,7 +1650,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F38, fixed (revision S).</b> <code>equilibrium</code> took the hub position without a check. A NaN, infinite or boolean hub was accepted, and with <code>free=(0,)</code> the H26 thrust case returned a surge of 1.465 m as if the hub were valid, because the hub enters only the moments; a text or wrong-length hub failed inside NumPy. A list or integer hub is now taken as floats. Now: <code>{esc(th['f38_nan_hub'][:120])}</code>; <code>{esc(th['f38_boolean_hub'][:120])}</code> [S, T].</li>
 <li><b>F39, fixed (revision U).</b> <code>natural_periods</code> took <code>iterations=0</code>, skipped the period iteration and returned the starting guesses, 140, 20, 28 and 90 s, as the periods; a boolean count was read as 1. Now: <code>{esc(nat['f39_zero_iterations'][:120])}</code> [S, T].</li>
 <li><b>F40, fixed (revision U).</b> <code>natural_periods</code> named each coupled mode by the eigenvalue nearest a fixed guess (surge 140 s, heave 20 s, pitch 28 s). A hull with a 16.3 s heave and a 6.6 s pitch reported 16.3 s for both. The coupled modes are now assigned one to one by the largest total mass-weighted share, so a centre of mass off the origin that couples heave and pitch cannot put one mode under two names; two names that still resolve to the same period are refused. A stiffness eigenvalue that is not positive failed inside SciPy with an unrelated message, and a period that did not settle was returned without a note; both are now refused. Now: <code>{esc(nat['f40_negative_pitch'][:120])}</code> [S, T].</li>
-<li><b>F41, open (revision V).</b> <code>natural_periods</code> reports an uncoupled yaw period from M<sub>66</sub> and K<sub>66</sub>. With the centre of mass off the yaw axis, m c<sub>x</sub> couples sway and yaw, and the coupled sway-roll-yaw mode on the H29 hull is {nfq['yaw_coupling_gap_pct']:.3f} % longer ({nfq['yaw_coupled_s']:.6f} s against {nfq['periods_s']['yaw']:.6f} s). The docstring states the yaw is uncoupled; the result does not. A note in the result, or a coupled sway-roll-yaw solve, is recommended [S, T].</li>
+<li><b>F41, fixed (revision X).</b> <code>natural_periods</code> reports an uncoupled yaw period from M<sub>66</sub> and K<sub>66</sub>. With the centre of mass off the yaw axis, m c<sub>x</sub> couples sway and yaw, and the coupled sway-roll-yaw mode on the H29 hull is {nfq['yaw_coupling_gap_pct']:.3f} % longer ({nfq['yaw_coupled_s']:.6f} s against {nfq['periods_s']['yaw']:.6f} s). Until revision X the docstring stated that the yaw is uncoupled and the result did not. The result now carries <code>yaw_coupling</code>: the yaw column of M + A(&omega;) and of K at the yaw frequency, the terms that couple ({esc(', '.join(nfq['yaw_coupled_terms']))} on this hull) and the note <q>{esc(nfq['yaw_coupling_note'])}</q> [S, T]. Revision Y solves the coupled modes in the module: <code>yaw_coupling["coupled_periods"]</code> gives sway {nfq['coupled_periods_s']['sway']:.6f} s, roll {nfq['coupled_periods_s']['roll']:.6f} s and yaw {nfq['coupled_periods_s']['yaw']:.6f} s, each within 1e-6 relative of an independent determinant root [H29, T]. The reported <code>periods["yaw"]</code> stays the uncoupled value; the full 6x6 coupling of surge-heave-pitch with sway-roll-yaw is not solved.</li>
 <li>Catenary limits as the module states: one line type, equal line lengths, zero seabed friction, the seabed at the anchor elevation; the line equations neglect current and line dynamics [S].</li>
 <li>Standardisation limits: the learning rate, the reference count and the discount fraction are module inputs; the packaged LR 0.90 and reference 100 units have no cited calibration in this report, and the lever applies the same factor to every learning component [S].</li>
 <li>Qualification limits: the packaged weights and thresholds, and the mapping of TRL 0 to 7 onto a linear 0 to 1 scale, are module inputs with no cited calibration; the gate is a ranking aid, not a DNV-RP-A203 qualification [S].</li>
@@ -1599,7 +1658,7 @@ nav a {{ margin-right: 1em; }}
 <li>NOT_EVALUATED: taxes, subsidies and revenue; financing structure; currency year of the cost bases; the reliability and scaling calibration (Table 7) against the Wood plc / A. Whooley (2021) slides the module cites, which this run did not read; the barge KB and BM for a hull that is not a box (F16); the calibration of the qualification weights and thresholds; the calibration of the learning rate and reference count; the natural periods of a mode above the highest tabulated frequency, where the added mass is held at the last row (revision V has none); and the FOWT model builders.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F5 is recommended as a note in the result, or as a refusal of site fields that do not affect cost. F3 and F4 need a decision before results change. The calibration in Table 7 should be checked against the cited slides by a reader who holds them. A cited basis for the F15 factors and the F16 barge assumptions, a note on the uncoupled yaw (F41), and the FOWT model builders, should be the next report revisions.</p>
+<p>F5 is recommended as a note in the result, or as a refusal of site fields that do not affect cost. F3 and F4 need a decision before results change. The calibration in Table 7 should be checked against the cited slides by a reader who holds them. A cited basis for the F15 factors and the F16 barge assumptions, a coupled sway-roll-yaw solve beside the F41 note, and the FOWT model builders, should be the next report revisions.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -1658,7 +1717,10 @@ and two more fixed defects (F39, F40). Revision V adds those periods with an
 added mass that changes with frequency and a centre of mass off the origin,
 checked against independent determinant roots; no defect was found, and one
 open finding records that the uncoupled yaw leaves out the sway-yaw coupling
-(F41).
+(F41). Revision W completes F1: a NumPy boolean, or a boolean in any
+float field, is now refused too. Revision X fixes F41 with a note in the
+result that names the terms coupling yaw to the other degrees of freedom.
+Revision Y solves the coupled sway-roll-yaw modes beside that note.
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
