@@ -36,7 +36,9 @@ Hand checks (closed form, no solver):
   volume, and the buoyancy, weight in water, added mass and drag of a lumped
   row scaled by it (#7305).
 - ``assembly_totals``: mass, displaced volume, submerged weight and centre
-  of mass over a parent buoy and its attached buoys (F01 Manifold block).
+  of mass over a parent buoy and its attached 6D buoys (F01 Manifold block).
+  Lines with an end on the assembly (the F01 framework tubes) are not
+  summed; they are named in ``lines_not_summed`` and ``not_established``.
 - ``assembly_lumped_hydrodynamics``: fully submerged added mass, Cd x drag
   area and slam area sums over the lumped parts of such an assembly, spar
   parts excluded.
@@ -84,6 +86,7 @@ import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -277,13 +280,73 @@ def _child_buoy(buoy: dict[str, Any]) -> dict[str, Any]:
 
 
 def _component_volume_m3(buoy: dict[str, Any]) -> float:
+    """Displaced volume of one 6D buoy, m3.
+
+    Accepted domain: a lumped ``Volume`` that is a finite real >= 0; for a
+    spar buoy a non-empty ``Cylinders`` list, each with finite real outer
+    diameter, inner diameter and length >= 0 and inner diameter not above
+    outer. Booleans, NaN, None, text, time and complex values are refused
+    (``digitalmodel.common.validate``).
+    """
+    name = buoy["Name"]
     if buoy["BuoyType"] == "Lumped buoy":
-        return float(buoy["Volume"])
+        return validate.non_negative(f"{name} Volume", buoy["Volume"])
     if buoy["BuoyType"] == "Spar buoy":
-        return sum(math.pi / 4.0 * (float(c["CylinderOuterDiameter"]) ** 2
-                                    - float(c["CylinderInnerDiameter"]) ** 2)
-                   * float(c["CylinderLength"]) for c in buoy["Cylinders"])
+        cylinders = buoy["Cylinders"]
+        if not isinstance(cylinders, list) or not cylinders:
+            raise ValueError(f"{name} Cylinders must be a non-empty list")
+        volume = 0.0
+        for k, c in enumerate(cylinders):
+            od = validate.non_negative(f"{name} cylinder {k} outer diameter",
+                                       c["CylinderOuterDiameter"])
+            id_ = validate.non_negative(f"{name} cylinder {k} inner diameter",
+                                        c["CylinderInnerDiameter"])
+            length = validate.non_negative(f"{name} cylinder {k} length", c["CylinderLength"])
+            if id_ > od:
+                raise ValueError(f"{name} cylinder {k} inner diameter {id_!r} "
+                                 f"exceeds outer diameter {od!r}")
+            volume += math.pi / 4.0 * (od ** 2 - id_ ** 2) * length
+        return volume
     raise ValueError(f"buoy type {buoy['BuoyType']!r} is not supported")
+
+
+_LINE_CONNECTION_KEY = "Connection"
+
+
+def _lines_on_assembly(source_dir: Path, part_names: set[str]) -> list[str]:
+    """Names of the lines in ``07_lines.yml`` with an end on an assembly part.
+
+    Accepted domain: no ``07_lines.yml`` (no lines), or a ``Lines`` list in
+    which each line has a text ``Name`` and an end-connection table: either a
+    ``Connection`` list of text names or the OrcaFlex combined key whose
+    first field is ``Connection`` (rows of [name, x, y, z, ...]). Anything
+    else raises ``ValueError`` or ``TypeError``; no line is passed over
+    silently.
+    """
+    path = source_dir / "includes" / "07_lines.yml"
+    if not path.is_file():
+        return []
+    lines = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("Lines") or []
+    if not isinstance(lines, list):
+        raise ValueError("07_lines.yml Lines must be a list")
+    found = []
+    for line in lines:
+        name = line.get("Name") if isinstance(line, dict) else None
+        if not isinstance(name, str):
+            raise TypeError(f"a line Name must be text, got {name!r}")
+        keys = [k for k in line if isinstance(k, str)
+                and k.split(",")[0].strip() == _LINE_CONNECTION_KEY]
+        if len(keys) != 1:
+            raise ValueError(f"line {name!r} has no single Connection table")
+        table = line[keys[0]]
+        if not isinstance(table, list) or not table:
+            raise ValueError(f"line {name!r} Connection table must be a non-empty list")
+        ends = [row[0] if isinstance(row, list) and row else row for row in table]
+        if not all(isinstance(end, str) for end in ends):
+            raise TypeError(f"line {name!r} end connections must be text, got {ends!r}")
+        if any(end in part_names for end in ends):
+            found.append(name)
+    return found
 
 
 def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
@@ -318,7 +381,25 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
     scaling of lumped child buoys would be needed. They are listed in
     ``not_established``. :func:`assembly_lumped_hydrodynamics` gives the fully
     submerged sums over the lumped parts.
+
+    Only 6D buoys are summed. A line with an end on the parent or on a
+    child (in F01, the 30 framework tubes Frame 1 to Frame 30 on the Main
+    Buoy) is not: mass, displaced volume, submerged weight, centre of mass
+    and inertia then cover the buoys only. Such lines are named in
+    ``lines_not_summed`` and the gap is the first ``not_established`` entry.
+
+    Accepted domain: ``source_dir`` a path to a modular SI example;
+    ``parent_name`` text naming a buoy in ``08_buoys.yml``. Each part's
+    ``Mass`` and lumped ``Volume`` a finite real >= 0, ``MomentsOfInertia``
+    three finite reals >= 0, ``CentreOfMass``, ``InitialPosition`` (children)
+    and ``InitialAttitude`` (children) three finite reals each, the water
+    ``Density`` a finite real > 0 and the summed mass > 0. NumPy integer and
+    float scalars are accepted; booleans, NaN, infinity, None, text, time,
+    complex and masked values and lists of the wrong length are refused
+    with ``TypeError`` or ``ValueError`` (``digitalmodel.common.validate``).
     """
+    if not isinstance(parent_name, str):
+        raise TypeError(f"parent_name must be text, got {parent_name!r}")
     source_dir = Path(source_dir)
     general = _include(source_dir, "01_general.yml")["General"]
     if general.get("UnitsSystem") != "SI":
@@ -335,24 +416,44 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
     parts = [_named(buoys, parent_name), *children]
     components = []
     by_type: dict[str, int] = {}
+    def three(name: str, values: Any, check: Callable[[str, Any], Any]) -> list[float]:
+        array = check(name, values)
+        if array.shape != (3,):
+            raise ValueError(f"{name} must hold three values, got {values!r}")
+        return [float(v) for v in array]
+
     for index, b in enumerate(parts):
-        local = _floats(b["CentreOfMass"])
-        centre = local if index == 0 else _turned_offset(
-            _floats(b["InitialPosition"]), _floats(b["InitialAttitude"]), local)
+        label = b["Name"]
+        local = three(f"{label} CentreOfMass", b["CentreOfMass"], validate.finite_values)
+        moments = three(f"{label} MomentsOfInertia", b["MomentsOfInertia"],
+                        validate.non_negative_values)
+        part_mass_kg = validate.non_negative(f"{label} Mass", b["Mass"]) * 1000.0
+        if index == 0:
+            centre, rotation = local, _IDENTITY
+        else:
+            position = three(f"{label} InitialPosition", b["InitialPosition"],
+                             validate.finite_values)
+            attitude = three(f"{label} InitialAttitude", b["InitialAttitude"],
+                             validate.finite_values)
+            centre = _turned_offset(position, attitude, local)
+            rotation = _axis_rotation(attitude)
         own = [[0.0] * 3 for _ in range(3)]
-        for axis, value in enumerate(_floats(b["MomentsOfInertia"])):
+        for axis, value in enumerate(moments):
             own[axis][axis] = value * 1000.0
-        rotation = _IDENTITY if index == 0 else _axis_rotation(_floats(b["InitialAttitude"]))
         components.append({"name": b["Name"], "buoy_type": b["BuoyType"],
-                           "mass_kg": float(b["Mass"]) * 1000.0,
+                           "mass_kg": part_mass_kg,
                            "displaced_volume_m3": _component_volume_m3(b),
                            "centre_of_mass_m": centre,
                            "inertia_about_own_centre_kg_m2": _turned_tensor(rotation, own)})
         by_type[b["BuoyType"]] = by_type.get(b["BuoyType"], 0) + 1
-    mass = sum(c["mass_kg"] for c in components)
+    mass = validate.positive("assembly mass", sum(c["mass_kg"] for c in components))
     volume = sum(c["displaced_volume_m3"] for c in components)
-    rho = float(env["Density"]) * 1000.0
+    rho = validate.positive("water Density", env["Density"]) * 1000.0
+    lines = _lines_on_assembly(source_dir, {b["Name"] for b in parts})
     not_established = [
+        *([f"lines with an end on the assembly ({len(lines)}: {', '.join(lines)}): "
+           "not summed, so mass, displaced volume, submerged weight, centre of mass "
+           "and inertia cover the 6D buoys only"] if lines else []),
         "assembly drag, added mass and slam inputs",
         "immersion dependence of lumped child buoys (OrcaFlex scaling rule not held)",
     ]
@@ -377,6 +478,7 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
         "submerged_weight_n": (mass - rho * volume) * STANDARD_GRAVITY,
         "centre_of_mass_m": centre_of_mass,
         "inertia_kg_m2": inertia,
+        "lines_not_summed": lines,
         "not_established": not_established,
     }
 

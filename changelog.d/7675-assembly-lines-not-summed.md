@@ -1,0 +1,1 @@
+- Subsea lift structures: `assembly_totals` names the lines with an end on the assembly (the 30 F01 frame tubes) in `lines_not_summed` and a first `not_established` entry, since its mass, centre of mass and inertia cover the 6D buoys only; every numeric input is checked with `digitalmodel.common.validate` (follow-up to #7675).
