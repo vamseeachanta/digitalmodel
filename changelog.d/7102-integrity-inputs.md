@@ -1,0 +1,1 @@
+- Drilling riser `integrity`: the tension, collapse and moment screens refuse booleans and text by argument name (F37), and inputs whose product overflows to an infinite tension or moment (F38); each raises ValueError (#7102).
