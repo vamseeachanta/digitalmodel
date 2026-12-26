@@ -333,3 +333,9 @@ def test_agent_pack_header_matches_reviewed_revision():
     header = pack.read_text(encoding="utf-8").splitlines()[2]
     pin = header.split("source revision `", 1)[1].split("`", 1)[0]
     assert len(pin) >= 7 and builder().REVIEWED_REVISION.startswith(pin)
+
+
+def test_revision_letters_are_unique_and_consecutive():
+    """A merge of two branches must not leave two rows with one revision letter."""
+    letters = [row["revision"] for row in builder().CHANGES]
+    assert letters == [chr(ord("A") + index) for index in range(len(letters))]
