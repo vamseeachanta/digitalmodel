@@ -98,5 +98,10 @@
     "change": "Adds the equilibrium under a steady thrust with heave and pitch free: the revision P spread on a synthetic hull with K33 = 1.0e6 N/m and K55 = 1.0e9 N m/rad, pushed by 200 kN at a 100 m hub with free=(0, 2, 4), checked against an independent Newton solve of the surge, heave and pitch balances with its own rotation, catenary inversion and loads (H27). No defect was found in this path; the module matches the hand solve within 1e-6 m and 1e-8 rad.",
     "date": "2026-12-25",
     "revision": "T"
+  },
+  {
+    "change": "Adds the natural periods of a whole fowt_static_checks model: the revision P spread on a synthetic hull with its centre of mass at the origin and a constant added mass, checked against the closed-form heave and yaw periods and the 2x2 surge-pitch eigenvalues with the revision R closed-form mooring stiffness (H28). Two defects are fixed. iterations=0 returned the starting guesses as the periods and a boolean count was taken (F39). Each mode was the eigenvalue nearest a fixed guess, so a hull with a 16 s heave and a 6.6 s pitch reported 16 s for both; the coupled modes are now assigned one to one to surge, heave and pitch by the largest total mass-weighted share, and a non-positive stiffness eigenvalue or a period that does not settle is refused (F40).",
+    "date": "2026-12-25",
+    "revision": "U"
   }
 ]
