@@ -3,6 +3,174 @@
     "awa_deg": 59.03624347,
     "aws_mps": 11.66190379
   },
+  "fuel_chain": {
+    "consumed": {
+      "bog_exceeds_consumption": false,
+      "bog_handling": "consumed",
+      "bog_lost_kg": 71.28411296,
+      "boil_off": {
+        "bog_kg_per_day": 71.28411296,
+        "bog_rate_percent_per_day": 3.168168218,
+        "full_load_liquid_mass_kg": 2250.010355,
+        "heat_leak_w": 367.9712313
+      },
+      "gross_tank_volume_m3": 34.51889103,
+      "legs": [
+        {
+          "bog_consumed_kg": 59.40342747,
+          "bog_exceeds_consumption": false,
+          "bog_generated_kg": 59.40342747,
+          "bog_lost_kg": 0.0,
+          "distance_nm": 200.0,
+          "duration_h": 20.0,
+          "fuel_burned_kg": 1320.440147,
+          "index": 0,
+          "leg_type": "sea",
+          "speed_kn": 10.0
+        },
+        {
+          "bog_consumed_kg": 0.0,
+          "bog_exceeds_consumption": false,
+          "bog_generated_kg": 71.28411296,
+          "bog_lost_kg": 71.28411296,
+          "distance_nm": 0.0,
+          "duration_h": 24.0,
+          "fuel_burned_kg": 0.0,
+          "index": 1,
+          "leg_type": "port",
+          "speed_kn": 0.0
+        },
+        {
+          "bog_consumed_kg": 29.70171374,
+          "bog_exceeds_consumption": false,
+          "bog_generated_kg": 29.70171374,
+          "bog_lost_kg": 0.0,
+          "distance_nm": 100.0,
+          "duration_h": 10.0,
+          "fuel_burned_kg": 660.2200734,
+          "index": 2,
+          "leg_type": "sea",
+          "speed_kn": 10.0
+        }
+      ],
+      "net_tank_volume_m3": 31.75737975,
+      "port_dwell_h": 24.0,
+      "required_fuel_mass_kg": 2250.010355,
+      "sea_hours": 30.0,
+      "tank": {
+        "diameter_m": 2.063790694,
+        "gross_volume_m3": 34.51889103,
+        "length_m": 10.31895347,
+        "surface_area_m2": 73.59424626
+      },
+      "total_distance_nm": 300.0,
+      "total_voyage_hours": 54.0,
+      "voyage_fuel_kg": 2178.726242,
+      "warnings": []
+    },
+    "electrical_power_kw": 1100.0,
+    "fuel_mass_flow_kg_per_h": 66.02200734,
+    "inputs": {
+      "chain": {
+        "eta_electric_drivetrain": 0.95,
+        "eta_fuel_cell_lhv": 0.5,
+        "fuel_margin_fraction": 0.1,
+        "hotel_load_kw": 100.0,
+        "shaft_power_kw": 950.0
+      },
+      "fuel": {
+        "density_kg_per_m3": 70.85,
+        "heat_of_vaporization_kj_per_kg": 446.0,
+        "lhv_mj_per_kg": 119.96,
+        "storage_temperature_k": 20.28
+      },
+      "legs": [
+        [
+          "sea",
+          200.0,
+          10.0
+        ],
+        [
+          "port",
+          24.0
+        ],
+        [
+          "sea",
+          100.0,
+          10.0
+        ]
+      ],
+      "tank": {
+        "insulation_heat_flux_w_per_m2": 5.0,
+        "length_to_diameter": 5.0,
+        "ullage_fraction": 0.08
+      }
+    },
+    "lost": {
+      "bog_exceeds_consumption": false,
+      "bog_handling": "lost",
+      "bog_lost_kg": 164.8032899,
+      "boil_off": {
+        "bog_kg_per_day": 73.24590662,
+        "bog_rate_percent_per_day": 3.125452682,
+        "full_load_liquid_mass_kg": 2343.529532,
+        "heat_leak_w": 378.0980828
+      },
+      "gross_tank_volume_m3": 35.95363033,
+      "legs": [
+        {
+          "bog_consumed_kg": 0.0,
+          "bog_exceeds_consumption": false,
+          "bog_generated_kg": 61.03825552,
+          "bog_lost_kg": 61.03825552,
+          "distance_nm": 200.0,
+          "duration_h": 20.0,
+          "fuel_burned_kg": 1320.440147,
+          "index": 0,
+          "leg_type": "sea",
+          "speed_kn": 10.0
+        },
+        {
+          "bog_consumed_kg": 0.0,
+          "bog_exceeds_consumption": false,
+          "bog_generated_kg": 73.24590662,
+          "bog_lost_kg": 73.24590662,
+          "distance_nm": 0.0,
+          "duration_h": 24.0,
+          "fuel_burned_kg": 0.0,
+          "index": 1,
+          "leg_type": "port",
+          "speed_kn": 0.0
+        },
+        {
+          "bog_consumed_kg": 0.0,
+          "bog_exceeds_consumption": false,
+          "bog_generated_kg": 30.51912776,
+          "bog_lost_kg": 30.51912776,
+          "distance_nm": 100.0,
+          "duration_h": 10.0,
+          "fuel_burned_kg": 660.2200734,
+          "index": 2,
+          "leg_type": "sea",
+          "speed_kn": 10.0
+        }
+      ],
+      "net_tank_volume_m3": 33.0773399,
+      "port_dwell_h": 24.0,
+      "required_fuel_mass_kg": 2343.529532,
+      "sea_hours": 30.0,
+      "tank": {
+        "diameter_m": 2.091996504,
+        "gross_volume_m3": 35.95363033,
+        "length_m": 10.45998252,
+        "surface_area_m2": 75.61961656
+      },
+      "total_distance_nm": 300.0,
+      "total_voyage_hours": 54.0,
+      "voyage_fuel_kg": 2178.726242,
+      "warnings": []
+    }
+  },
   "inputs": {
     "polar": {
       "awa_deg": [
