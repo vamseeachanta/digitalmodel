@@ -41,6 +41,11 @@ from digitalmodel.data_systems.engineering_databases import (
 
 DATABASE = "floating_hosts"
 DIMENSIONS = ("loa_m", "beam_m", "depth_m", "draft_m", "displacement_t")
+#: Source units accepted for each field of the re-read, checked before the
+#: conversion: ``m`` and ``t`` both convert with factor 1, so a length recorded
+#: in tonnes would otherwise pass when the number matches.
+SOURCE_UNITS = {"loa_m": ("m",), "beam_m": ("m",), "depth_m": ("m",), "draft_m": ("m",),
+                "displacement_t": ("t", "LT")}
 _ALWAYS_GAPS = ("fairlead_positions", "hang_off_positions", "hull_library_id", "rao_set")
 
 
@@ -105,7 +110,9 @@ def load_hosts(directory: str | Path) -> list[dict[str, Any]]:
 def _check_reread(row: dict[str, Any], reread: dict[str, Any]) -> dict[str, Any] | None:
     """Return the row's re-read record after checking it against the held values.
 
-    Each held (non-null) dimension needs a located source value that, converted
+    Each held (non-null) dimension needs a located source value of the same
+    quantity (status ``matches``, not ``other quantity``), in a unit of
+    its kind (``SOURCE_UNITS``) that, converted
     to SI with ``unit_factors_to_si``, equals the held value to 1e-5 relative
     (the long-ton displacement is held as the rounded tonne value).
     """
@@ -122,6 +129,13 @@ def _check_reread(row: dict[str, Any], reread: dict[str, Any]) -> dict[str, Any]
         raise CatalogueValidationError(f"{row['id']}: re-read lists a held value as not held")
     factors = reread["unit_factors_to_si"]
     for name, value in entry["values"].items():
+        if value["source_unit"] not in SOURCE_UNITS[name]:
+            raise CatalogueValidationError(
+                f"{row['id']}: re-read {name} source_unit {value['source_unit']!r} is not one of "
+                f"{SOURCE_UNITS[name]}")
+        if value["status"] == "other quantity":
+            raise CatalogueValidationError(
+                f"{row['id']}: re-read {name} is another quantity in the source; it cannot be held")
         si = value["source_value"] * factors[value["source_unit"]]
         if not math.isclose(si, dims[name], rel_tol=1e-5):
             raise CatalogueValidationError(f"{row['id']}: re-read {name} differs from the held value")

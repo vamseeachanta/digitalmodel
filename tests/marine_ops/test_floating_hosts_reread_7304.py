@@ -53,20 +53,32 @@ def test_spot_values_as_printed(hosts):
     assert noble["locator"].startswith("body text")
 
 
-def test_terra_nova_depth_is_the_infobox_height(hosts):
+def test_terra_nova_depth_is_not_held(hosts):
     # Wikipedia, Terra Nova FPSO, rev 1335667775: infobox "height" = 91 ft 8 in = 27.94 m.
-    # The infobox gives no "depth"; the held depth_m is the height field.
-    entry = hosts["terra_nova_fpso"]["reread"]["values"]["depth_m"]
-    assert entry["locator"] == "infobox ship/characteristics, height"
-    assert entry["status"] == "other quantity"
+    # The infobox gives no "depth", so the moulded depth is not established.
+    row = hosts["terra_nova_fpso"]
+    assert row["principal_dimensions"]["depth_m"] is None
+    assert "depth_m" in row["gaps"]
+    assert "depth_m" not in row["reread"]["values"]
+    assert "27.94 m" in row["reread"]["note"]
 
 
-def test_thunder_horse_beam_is_in_the_source_but_not_held(hosts):
+def test_thunder_horse_beam_is_held_as_printed(hosts):
     # Wikipedia, Thunder Horse PDQ, rev 1366843397: infobox beam = 112 m.
     row = hosts["thunder_horse_pdq"]
-    assert row["principal_dimensions"]["beam_m"] is None
-    extra = row["reread"]["in_source_not_held"]["beam_m"]
-    assert extra["source_value"] == 112 and extra["source_unit"] == "m"
+    assert row["principal_dimensions"]["beam_m"] == 112.0
+    entry = row["reread"]["values"]["beam_m"]
+    assert entry["locator"] == "infobox ship/characteristics, beam"
+    assert entry["source_value"] == 112 and entry["source_unit"] == "m"
+    assert entry["status"] == "matches"
+    assert row["reread"]["in_source_not_held"] == {}
+
+
+def test_every_reread_value_matches_its_field(hosts):
+    for host_id, host in hosts.items():
+        if host["reread"] is not None:
+            for name, entry in host["reread"]["values"].items():
+                assert entry["status"] == "matches", (host_id, name)
 
 
 def _copy(tmp_path: Path) -> Path:
@@ -90,4 +102,42 @@ def test_loader_refuses_held_value_without_reread(tmp_path):
     del reread["rows"]["fatih_drillship"]["values"]["loa_m"]
     (target / "reread.json").write_text(json.dumps(reread), encoding="utf-8")
     with pytest.raises(CatalogueValidationError, match="re-read"):
+        load_hosts(target)
+
+
+@pytest.mark.parametrize("field, unit", [
+    ("draft_m", "t"),             # a length recorded in tonnes (factor 1, same number)
+    ("draft_m", "LT"),
+    ("displacement_t", "m"),      # a mass recorded in metres
+    ("draft_m", "ft"),            # a unit the file does not hold
+])
+def test_loader_refuses_a_source_unit_of_the_wrong_kind(tmp_path, field, unit):
+    # Codex review r5059673714: m and t both convert with factor 1, so the unit
+    # must be tied to the field before the conversion.
+    target = _copy(tmp_path)
+    reread = json.loads((target / "reread.json").read_text(encoding="utf-8"))
+    row = next(r for r in reread["rows"].values() if field in r["values"])
+    row["values"][field]["source_unit"] = unit
+    (target / "reread.json").write_text(json.dumps(reread), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="source_unit"):
+        load_hosts(target)
+
+
+def test_yavuz_draft_recorded_in_tonnes_is_refused(tmp_path):
+    target = _copy(tmp_path)
+    reread = json.loads((target / "reread.json").read_text(encoding="utf-8"))
+    reread["rows"]["yavuz_drillship"]["values"]["draft_m"]["source_unit"] = "t"
+    (target / "reread.json").write_text(json.dumps(reread), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="source_unit"):
+        load_hosts(target)
+
+
+def test_loader_refuses_a_held_value_of_another_quantity(tmp_path):
+    # #7304: a re-read status "other quantity" means the source names a
+    # different quantity, so the value cannot be held under this field.
+    target = _copy(tmp_path)
+    reread = json.loads((target / "reread.json").read_text(encoding="utf-8"))
+    reread["rows"]["yavuz_drillship"]["values"]["draft_m"]["status"] = "other quantity"
+    (target / "reread.json").write_text(json.dumps(reread), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="other quantity"):
         load_hosts(target)

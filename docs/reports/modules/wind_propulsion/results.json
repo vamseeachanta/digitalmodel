@@ -4,14 +4,52 @@
     "aws_mps": 12.79264635253,
     "tws_at_zref_mps": 11.2983096391
   },
+  "available_effective_power": {
+    "feff_peff_kw": 658.8714285714,
+    "probability_used": 0.6,
+    "q": 2
+  },
+  "circ896_matrix": {
+    "cells": 1872,
+    "feff_peff_kw": 554.5370132902,
+    "probability_total": 0.996,
+    "probability_used": 0.5014,
+    "q": 1049
+  },
   "f1_refused": [
     "sail_forces aws = nan",
     "sail_forces rho = inf",
     "heel_angle_deg displacement = nan",
     "Rig area = nan"
   ],
+  "f5_refused": [
+    "WindBin tws10 = nan",
+    "HullResistance resistance = nan",
+    "available_effective_power eta_d = 0"
+  ],
   "heel_deg": 0.472656521711,
   "inputs": {
+    "aep": {
+      "cells": [
+        [
+          100.0,
+          0.0,
+          0.3
+        ],
+        [
+          50.0,
+          5.0,
+          0.3
+        ],
+        [
+          10.0,
+          0.0,
+          0.4
+        ]
+      ],
+      "eta_d": 0.7,
+      "v_ref_kn": 12.0
+    },
     "heel": {
       "displacement_t": 20000.0,
       "gm_m": 1.5
@@ -21,6 +59,20 @@
       30.0,
       400.0
     ],
+    "hull": {
+      "resistance_kn": [
+        40.0,
+        160.0,
+        360.0,
+        640.0
+      ],
+      "speed_mps": [
+        2.0,
+        4.0,
+        6.0,
+        8.0
+      ]
+    },
     "refused": [
       [
         "sail_forces aws",
@@ -64,6 +116,24 @@
       ],
       "z_ref_m": 20.0
     },
+    "route": {
+      "bins": [
+        [
+          10.0,
+          90.0,
+          0.5
+        ],
+        [
+          10.0,
+          0.0,
+          0.2
+        ]
+      ],
+      "eta_d": 0.7,
+      "hours": 1000.0,
+      "sfoc_g_per_kwh": 180.0,
+      "ship_speed_mps": 6.0
+    },
     "ship_speed_mps": 6.0,
     "stow_aws_mps": 26.0,
     "twa_deg": 90.0,
@@ -89,6 +159,8 @@
     "ittc_wind_assisted_power_prediction",
     "knot_factor_0p5144",
     "limit_force_to_resistance",
+    "open_top_bin_centre_25p5",
+    "operational_domain_basis",
     "operational_limit_zero_force",
     "secondary_effects_ignored",
     "side_force_and_list_documented",
@@ -103,6 +175,30 @@
     "side_force_n": 6431.25,
     "thrust_n": 45937.5
   },
+  "route_saving": {
+    "bins": [
+      {
+        "power_saving_kw": 1017.324818774,
+        "thrust_kn": 118.6878955237
+      },
+      {
+        "power_saving_kw": 0.0,
+        "thrust_kn": -54.983791133
+      }
+    ],
+    "drag_penalty_kw": 94.25792765658,
+    "expected_power_saving_kw": 508.6624093871,
+    "fuel_saved_t": 91.55923368968,
+    "max_heel_moment_knm": 6872.973891626,
+    "required_shaft_power_kw": 3085.714285714,
+    "saving_fraction": 0.1648442993384
+  },
+  "speed_estimate": {
+    "converged": true,
+    "resistance_kn": 115.0151348114,
+    "sail_thrust_kn": 115.0151452705,
+    "speed_mps": 3.250252246857
+  },
   "stowed": {
     "notes": [
       "above max_aws_mps: rig stowed, force zero (Circ.896 2.4.4.2)"
@@ -111,7 +207,8 @@
     "thrust_n": 0.0
   },
   "to_verify": [
-    "ittc_wind_assisted_power_prediction"
+    "ittc_wind_assisted_power_prediction",
+    "open_top_bin_centre_25p5"
   ],
   "wind_at_height_mps": {
     "10": 10.0,

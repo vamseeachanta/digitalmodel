@@ -53,6 +53,8 @@ LEE_CONSTANT_J = 2.142e6
 """Lee constant for E in J/cm2 with V in kV, I_bf in kA, t in s and D in mm."""
 CAL_PER_CM2_IN_J = 4.184
 """Thermochemical calorie [J]."""
+IEEE_1584_MIN_KV = 0.208
+"""Bottom of the IEEE 1584-2018 empirical model voltage range [kV]."""
 IEEE_1584_MAX_KV = 15.0
 """Top of the IEEE 1584-2018 empirical model voltage range [kV]."""
 
@@ -115,10 +117,20 @@ def arc_flash_incident_energy_lee(
         "arc-flash boundary", math.sqrt(numerator / boundary_j)
     )
 
-    within = volts <= IEEE_1584_MAX_KV or math.isclose(
+    below = volts < IEEE_1584_MIN_KV and not math.isclose(
+        volts, IEEE_1584_MIN_KV, rel_tol=1e-9
+    )
+    above = volts > IEEE_1584_MAX_KV and not math.isclose(
         volts, IEEE_1584_MAX_KV, rel_tol=1e-9
     )
+    within = not below and not above
     warnings = []
+    if below:
+        warnings.append(
+            "system voltage is below the IEEE 1584-2018 empirical range (0.208 kV to 15 kV); "
+            "the Lee value is reported, and its accuracy at this voltage is not established "
+            "by this module"
+        )
     if within:
         warnings.append(
             "system voltage is within the IEEE 1584-2018 empirical range (0.208 kV to 15 kV), "

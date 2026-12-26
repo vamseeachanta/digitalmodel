@@ -1,0 +1,14 @@
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  chen-et-al-2025:
+    title: "A Novel Steel Lazy Wave Riser Configuration for Ultra-Deepwater"
+    publisher: "Chen, Karuppanan, Perumal, Ovinis, Lim and Vijaya Kumar; Civil Engineering Journal 11(1) (2025), pp. 33-43; open-access copy deposited at Birmingham City University"
+    url: "https://www.open-access.bcu.ac.uk/16482/"
+    catalogue_number: "doi:10.28991/CEJ-2025-011-01-03; BCU open-access eprint 16482"
+    revision: "Published version; retrieved 2026-12-26"
+    date: "2025-01-01"
+    page: "Page 35 (section 2, Tables 1 and 2); page 36 (Table 3, section 3.1 line lengths); page 37 (section 3.2 bend radius limit); page 39 (section 4.2 hang-off angle)"
+    table: "Table 1: 10\" Steel Riser Properties; Table 2: Buoy Properties; Table 3: Flexible Joint Properties"
+    source_class: "public_paper"
+    reuse_terms: "CC BY 4.0, as printed on page 33 of the article. Only numerical values are recorded here with their locators; no text, figure or table is reproduced."

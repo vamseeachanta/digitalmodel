@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drilling module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Drilling module analysis</h1><p>Static maximum anticipated surface pressure (MASP) screens for a vertical well</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The static MASP screens of <code>well/drilling/masp.py</code> reproduce independent hand values for a synthetic vertical well in 5000 ft of water: pore pressure 14 040.000 psi at 20 000 ft [H1]; a signed shut-in surface pressure of −208.000 psi, so the mud column holds the 500 ft influx [H1]; a mudline differential of 1 196.000 psi [H2]; and a governing full-evacuation MASP of 11 960.000 psi against 1 560.000 psi at the shoe [H3]. The influx occupies 22.948 bbl [H4]. No defect changes a reported value. Open findings: F1, a shoe case with FG below MW returns a negative pressure without a flag; F2, an overbalance above the mud weight returns a negative pore pressure; F3, the other eleven modules of the package are not covered. Well-control approval is NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7856: API inventory of the static MASP screens in masp; a synthetic deepwater well worked by hand through pore pressure, shut-in and mudline pressures, the evacuation and shoe cases and the annular volumes; open findings F1 (shoe case below the mud weight returned unflagged), F2 (overbalance above the mud weight gives a negative pore pressure) and F3 (the other eleven modules outside the report).</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>e0161057e85cc044c559e530e0b22702a069544b</code>. <code>well/drilling</code> holds twelve modules: casing seats, cementing, dual gradient, dysfunction detection, hydraulics, MASP, pore pressure, rig calculations, ROP models, swab and surge, well-bore design and wellbore stability. This revision covers <code>masp</code>, which takes its 0.052 psi/ft/ppg constant from <code>casing_seats</code>. The rest are follow-ups (F3).</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/well/drilling/masp.py">masp</a></td><td><code>bottom_hole_pressure(MW, TD, dMW_ob) [line 109]<br>shut_in_surface_pressure(TD, MW, h_i, rho_i, dMW_ob, P_app) [line 115]<br>mudline_differential(WD, TD, MW, h_i, rho_i, rho_sw, dMW_ob, P_app) [line 127]<br>masp_partial_evacuation(TD, MW, rho_i, f_hc, dMW_ob) [line 143]<br>masp_full_evacuation(TD, MW, rho_i, dMW_ob) [line 154]<br>masp_shoe(D_shoe, FG, MW, dFG) [line 162]<br>annular_volume_bbl(D_h, D_p, length_ft) [line 168]<br>MaspScreen [line 179]<br>masp_screen(WD, TD, D_shoe, MW, FG, h_i, D_h, D_p, rho_i, rho_sw, dMW_ob, dFG, f_hc, P_app) [line 196]</code></td><td>TVD ft, densities ppg, diameters in → static MASP cases in psi and annular volumes in bbl; MaspScreen names the governing case</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and describe no particular well. Densities are typical values, not well data.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Depths (TVD from one datum)</td><td>water depth 5000 ft, TD 20 000 ft, shoe 15 000 ft</td><td>Synthetic</td></tr><tr><td>Mud and formation</td><td>MW 14.0 ppg, overbalance 0.5 ppg, FG 16.0 ppg, FG margin 0 ppg</td><td>Synthetic</td></tr><tr><td>Influx</td><td>height 500 ft at the bit, 2.0 ppg; evacuated fraction 0.33</td><td>Synthetic</td></tr><tr><td>Sea water</td><td>8.6 ppg</td><td>Synthetic</td></tr><tr><td>Geometry</td><td>hole 8.500 in, pipe 5.000 in</td><td>Synthetic</td></tr><tr><td>Applied surface pressure</td><td>0 psi</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>[M] Static hydrostatics for a vertical well, g = 0.052 psi/ft/ppg. Pore pressure P_bh = g(MW − dMW_ob)TD. Shut-in with influx height h_i at the bit: P_s = P_bh − g ρ_i h_i − g MW (TD − h_i) + P_app. Mudline differential with the riser displaced to sea water: P_ml = P_bh − g ρ_i h_i − g MW (TD − h_i − WD) − g ρ_sw WD + P_app. Partial evacuation: P_bh − g TD (f_hc ρ_i + (1 − f_hc) MW). Full evacuation: P_bh − g ρ_i TD. Shoe-limited: g D_shoe (FG + dFG − MW). Annular volume: (π/4)(D_h² − D_p²)/144 × L/5.615 bbl. The governing MASP is the largest of the four surface cases, uncapped by the shoe. There is no gas expansion, temperature or circulation term.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] P_bh = 0.052 × 13.5 × 20 000 = 14 040.000 psi. P_s = 14 040 − 0.052 × 2.0 × 500 − 0.052 × 14.0 × 19 500 = 14 040 − 52 − 14 196 = −208.000 psi.</p><p>[H2] P_ml = 14 040 − 52 − 0.052 × 14.0 × 14 500 − 0.052 × 8.6 × 5000 = 14 040 − 52 − 10 556 − 2236 = 1 196.000 psi.</p><p>[H3] Partial: 14 040 − 0.052 × 20 000 × (0.33 × 2.0 + 0.67 × 14.0) = 14 040 − 1040 × 10.04 = 3 598.400 psi. Full: 14 040 − 0.052 × 2.0 × 20 000 = 11 960.000 psi. Shoe: 0.052 × 15 000 × (16.0 − 14.0) = 1 560.000 psi. The full-evacuation case governs.</p><p>[H4] (π/4)(8.5² − 5.0²)/144 = 0.785398 × 47.25/144 = 0.257709 ft²; × 500/5.615 = 22.948 bbl; over the 15 000 ft below the mudline, 688.447 bbl.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares the delivered results and a fresh run with H1 to H4 at relative tolerance 1e-12. A negative control regenerates a consistent report with a wrong full-evacuation MASP and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] hold the golden cases of the legacy workbook from issue #7826 and the input refusals.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Pore pressure at TD</td><td>14040.000</td><td>psi</td><td>[M, H1]</td></tr><tr><td>Shut-in surface pressure (signed)</td><td>-208.000</td><td>psi</td><td>[M, H1]</td></tr><tr><td>Mudline differential, riser in sea water</td><td>1196.000</td><td>psi</td><td>[M, H2]</td></tr><tr><td>Partial evacuation, f_hc 0.33</td><td>3598.400</td><td>psi</td><td>[M, H3]</td></tr><tr><td>Full evacuation</td><td>11960.000</td><td>psi</td><td>[M, H3]</td></tr><tr><td>Shoe-limited</td><td>1560.000</td><td>psi</td><td>[M, H3]</td></tr><tr><td>Governing MASP</td><td>11960.000</td><td>psi</td><td>[M, H3]</td></tr><tr><td>Influx volume, 500 ft</td><td>22.948</td><td>bbl</td><td>[M, H4]</td></tr><tr><td>Annulus below mudline</td><td>688.447</td><td>bbl</td><td>[M, H4]</td></tr><tr><td>F1: shoe case at FG 13 ppg</td><td>-780.000</td><td>psi</td><td>[M, section 8]</td></tr><tr><td>F2: pore pressure at MW 10, dMW_ob 12 ppg</td><td>-1040.000</td><td>psi</td><td>[M, section 8]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (open). <code>masp_shoe</code> returns g D_shoe (FG + dFG − MW) signed: with FG 13 ppg below MW 14 ppg it returns −780.000 psi. A mud weight above the fracture gradient means the shoe is already broken down, but no flag says so, unlike <code>mud_column_holds_well</code> for the shut-in case. A flag or refusal is the intended fix in the next revision.</p><p>F2 (open). <code>bottom_hole_pressure</code> checks MW and dMW_ob separately, so dMW_ob 12 ppg with MW 10 ppg returns a pore pressure of −1 040.000 psi. Refusing dMW_ob ≥ MW is the intended fix.</p><p>F3 (open). Casing seats, cementing, dual gradient, dysfunction detection, hydraulics, pore pressure, rig calculations, ROP models, swab and surge, well-bore design and wellbore stability are not reviewed here. Their results are not established by this report.</p><p>NOT_EVALUATED: gas expansion and migration, temperature and deviation; the influx density and evacuated fraction of a real well (f_hc 0.33 is a legacy workbook choice, not a code value); API Std 53 conformance; well-control approval.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>The next revision should fix F1 and F2 with tests that fail on this revision, then extend the report to <code>rig_calcs</code> and <code>casing_seats</code>, one module at a time (F3).</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[M] <a href="../../../../src/digitalmodel/well/drilling/masp.py">src/digitalmodel/well/drilling/masp.py</a>: static MASP screens; the module cites Bourgoyne et al., <em>Applied Drilling Engineering</em>, SPE Textbook vol. 2 (1986), ch. 4, API Std 53 and the IADC <em>Drilling Manual</em>, editions not confirmed.</li><li>[K] <a href="../../../../src/digitalmodel/well/drilling/casing_seats.py">src/digitalmodel/well/drilling/casing_seats.py</a>: the constant PPG_TO_PSI_PER_FT = 0.052.</li><li>[T] <a href="../../../../tests/well/drilling/test_masp.py">tests/well/drilling/test_masp.py</a>: module tests with the issue #7826 golden cases.</li><li>[Q] <a href="../../../../tests/reporting/test_drilling_module_report.py">tests/reporting/test_drilling_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H4]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/well/drilling/__init__.py">src/digitalmodel/well/drilling/__init__.py</a>; SHA-256: <code>d427ed28e4c5370097b309b9db7f9877665404372517e2160edc5ad6d9619eed</code></li><li><a href="../../../../src/digitalmodel/well/drilling/masp.py">src/digitalmodel/well/drilling/masp.py</a>; SHA-256: <code>c9ed982f37802df477f53aa77f0a10b3a46e18e6dc32738e0ddb3a306dbe4b10</code></li><li><a href="../../../../src/digitalmodel/well/drilling/casing_seats.py">src/digitalmodel/well/drilling/casing_seats.py</a>; SHA-256: <code>d12084258466e638006945a720daf66c889a3a1e12c42066f21cbedc2f5ee2ca</code></li><li><a href="../../../../tests/well/drilling/test_masp.py">tests/well/drilling/test_masp.py</a>; SHA-256: <code>6795133b36c9d28d519e0daa26ea010324097b7b2d79712be7437c5dbbbfa5d8</code></li><li><a href="../../../../tests/reporting/test_drilling_module_report.py">tests/reporting/test_drilling_module_report.py</a>; SHA-256: <code>091abbafe07e406ddac0f4676c7a906c75b34f51130e9b4b897ff5421f70cd5a</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;annulus_below_mudline_bbl&quot;: 688.4472992826,
+  &quot;bottom_hole_psi&quot;: 14040.0,
+  &quot;f1_shoe_fg_below_mw_psi&quot;: -780.0,
+  &quot;f2_negative_pore_psi&quot;: -1040.0,
+  &quot;governing_case&quot;: &quot;full_evacuation&quot;,
+  &quot;influx_volume_bbl&quot;: 22.94824330942,
+  &quot;inputs&quot;: {
+    &quot;D_h&quot;: 8.5,
+    &quot;D_p&quot;: 5.0,
+    &quot;D_shoe&quot;: 15000.0,
+    &quot;FG&quot;: 16.0,
+    &quot;MW&quot;: 14.0,
+    &quot;P_app&quot;: 0.0,
+    &quot;TD&quot;: 20000.0,
+    &quot;WD&quot;: 5000.0,
+    &quot;dFG&quot;: 0.0,
+    &quot;dMW_ob&quot;: 0.5,
+    &quot;f_hc&quot;: 0.33,
+    &quot;h_i&quot;: 500.0,
+    &quot;rho_i&quot;: 2.0,
+    &quot;rho_sw&quot;: 8.6
+  },
+  &quot;masp_full_psi&quot;: 11960.0,
+  &quot;masp_partial_psi&quot;: 3598.4,
+  &quot;masp_psi&quot;: 11960.0,
+  &quot;masp_shoe_psi&quot;: 1560.0,
+  &quot;mud_column_holds_well&quot;: true,
+  &quot;mudline_differential_psi&quot;: 1196.0,
+  &quot;shut_in_surface_psi&quot;: -208.0
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #7856: API inventory of the static MASP screens in masp; a synthetic deepwater well worked by hand through pore pressure, shut-in and mudline pressures, the evacuation and shoe cases and the annular volumes; open findings F1 (shoe case below the mud weight returned unflagged), F2 (overbalance above the mud weight gives a negative pore pressure) and F3 (the other eleven modules outside the report).&quot;,
+    &quot;date&quot;: &quot;2026-12-25&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "annulus_below_mudline_bbl": 688.4472992826,
+  "bottom_hole_psi": 14040.0,
+  "f1_shoe_fg_below_mw_psi": -780.0,
+  "f2_negative_pore_psi": -1040.0,
+  "governing_case": "full_evacuation",
+  "influx_volume_bbl": 22.94824330942,
+  "inputs": {
+    "D_h": 8.5,
+    "D_p": 5.0,
+    "D_shoe": 15000.0,
+    "FG": 16.0,
+    "MW": 14.0,
+    "P_app": 0.0,
+    "TD": 20000.0,
+    "WD": 5000.0,
+    "dFG": 0.0,
+    "dMW_ob": 0.5,
+    "f_hc": 0.33,
+    "h_i": 500.0,
+    "rho_i": 2.0,
+    "rho_sw": 8.6
+  },
+  "masp_full_psi": 11960.0,
+  "masp_partial_psi": 3598.4,
+  "masp_psi": 11960.0,
+  "masp_shoe_psi": 1560.0,
+  "mud_column_holds_well": true,
+  "mudline_differential_psi": 1196.0,
+  "shut_in_surface_psi": -208.0
+}
+</script>
+</main></body></html>

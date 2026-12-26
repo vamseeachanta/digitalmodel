@@ -30,6 +30,13 @@ Method
   different configuration; give it as ``{"n": 2N, "k": N}``.
 - Subsystems in the cooling path (chillers, pumps, CDUs, towers, header) are in
   series: plant availability is the product.
+- Block-diagram helpers: ``series_availability`` (product, TM 5-698-1 Eq. 2-9
+  and Eq. 4-1) and ``parallel_availability`` (``1 - prod(1 - A_i)``, Eq. 2-10
+  and Eq. 4-4) reduce a diagram of independent blocks. The koon binomial above
+  is TM 5-698-1 Eq. 4-2 (m of n). The tests pin the manual's printed worked
+  cases (Eqs. 2-9, 2-10 and 4-1 to 4-5). A parallel block assumes perfect
+  switching; TM 5-698-1 para 4-5a(7) notes that a pure OR inflates the
+  availability when the switching (valves, controls, operator) can fail.
 
 Configuration labels: ``"N"``, ``"N+1"``, ``"N+2"``, ``"2N"``, or
 ``{"n": n, "k": k}`` for distributed redundancy (k of n units carry the load).
@@ -67,6 +74,8 @@ __all__ = [
     "koon_mttf",
     "koon_failure_frequency",
     "koon_mtbf",
+    "series_availability",
+    "parallel_availability",
     "units_for_configuration",
     "cooling_redundancy_screen",
 ]
@@ -79,6 +88,9 @@ REFERENCES = [
     "slide 12 k-out-of-n binomial; slides 29 and 32 koon MTTF",
     "Kuo and Zuo, Optimal Reliability Modeling: Principles and Applications "
     "(Wiley, 2003), Section 7.4.2, eq. (7.131): repairable koon MTBF",
+    "US Army TM 5-698-1 (19 Jan 2007, public release): Eq. 4-2 m of n "
+    "availability; Eqs. 2-9 and 2-10 series and parallel availability (page 2-9); "
+    "worked cases Eqs. 4-1 and 4-3 to 4-5 (pages 4-8 to 4-10)",
     "Steady-state unit availability A = MTBF / (MTBF + MTTR), exponential failure "
     "and repair, independent repair per unit",
     "Failure-rate data: user supplied (IEEE 493 values not held here: not established)",
@@ -157,6 +169,32 @@ def koon_mtbf(n: int, k: int, mtbf_h: float, mttr_h: float) -> float:
     if not math.isfinite(result):
         raise ValueError("koon MTBF exceeds the float range for these inputs")
     return result
+
+
+def _availabilities(values: Sequence[float]) -> list[float]:
+    if values is None or isinstance(values, (str, bytes, Mapping)) or len(values) == 0:
+        raise ValueError("give a non-empty list of block availabilities")
+    out = []
+    for i, a in enumerate(values):
+        if isinstance(a, bool) or not isinstance(a, (int, float)) or not math.isfinite(a) \
+                or not 0.0 <= a <= 1.0:
+            raise ValueError(f"availability [{i}] must be a number in [0, 1], got {a!r}")
+        out.append(float(a))
+    return out
+
+
+def series_availability(values: Sequence[float]) -> float:
+    """Availability of independent blocks in series: the product (TM 5-698-1 Eq. 2-9)."""
+    return math.prod(_availabilities(values))
+
+
+def parallel_availability(values: Sequence[float]) -> float:
+    """Availability of independent parallel paths, any one sufficient.
+
+    ``1 - prod(1 - A_i)`` (TM 5-698-1 Eq. 2-10). Switching between paths is
+    taken as perfect; a switching element can be put in series with a path.
+    """
+    return 1.0 - math.prod(1.0 - a for a in _availabilities(values))
 
 
 def units_for_configuration(
