@@ -343,3 +343,87 @@ def test_exact_decimal_design_pressure_passes_the_hoop_check(d, t, smys, f, e, p
                                  cyclic_longitudinal_stress=0.0, smys=smys,
                                  design_factor=f, joint_factor=e)
     assert not over.stress_checks_pass
+
+
+def test_small_pipe_does_not_lose_pressure_and_pass():
+    # D/t = 10, so the mean and outside hoop stresses are 4.5p and 5p.
+    r = crossing_stress_check(**{**X52, "outside_diameter": 1e-200, "wall_thickness": 1e-201,
+                                 "smys": 2e-200, "design_factor": 1.0}, pressure=1e-200)
+    assert r.hoop_pressure_stress == pytest.approx(4.5e-200, abs=0)
+    assert r.hoop_utilisation == pytest.approx(2.5)
+    assert not r.stress_checks_pass
+
+
+@pytest.mark.parametrize("d,t,p,expected", [
+    (1e308, 1e307, 10.0, 50.0),  # pD overflows
+    (1e200, 1e-200, 1e-200, 5e199),  # D/t overflows
+    (5 * math.ulp(0.0), 2 * math.ulp(0.0), 4.0, 5.0),  # D/2 rounds down to t
+])
+def test_hoop_stress_uses_the_full_ratio(d, t, p, expected):
+    assert barlow_hoop_stress(p, d, t) == pytest.approx(expected)
+    assert mean_diameter_hoop_stress(p, d, t) == pytest.approx(expected - p / 2)
+
+
+def test_small_joint_factor_does_not_round_the_hoop_limit_up_to_a_pass():
+    # F * E rounds back up to F, but the joint reduces the limit by 40%.
+    f = math.ulp(0.0)
+    r = crossing_stress_check(**{**X52, "design_factor": f, "smys": 1e300},
+                              pressure=1.5e-25, joint_factor=0.6)
+    assert r.hoop_allowable_stress == pytest.approx((1e300 * f) * 0.6, abs=0)
+    assert r.hoop_utilisation > 1
+    assert not r.stress_checks_pass
+
+
+def test_subnormal_limit_does_not_hide_an_overload():
+    # Both stress and allowable round to the smallest float. Demand is 1/0.6 times capacity.
+    tiny = math.ulp(0.0)
+    r = crossing_stress_check(**{**X52, "smys": tiny, "design_factor": 0.6,
+                                 "cyclic_hoop_stress": tiny}, pressure=0)
+    assert r.effective_utilisation == pytest.approx(1 / 0.6)
+    assert not r.stress_checks_pass
+
+
+def test_opposite_principal_stresses_have_a_finite_von_mises_result():
+    # Principal stresses (+s, -s, 0) give sqrt(3) * s even when 2s overflows.
+    r = crossing_stress_check(**{**X52, "cyclic_hoop_stress": 1e308},
+                              pressure=0, thermal_stress=1e308)
+    assert r.effective_stress == pytest.approx(math.sqrt(3) * 1e308)
+    assert not r.stress_checks_pass
+
+
+@pytest.mark.parametrize("change,field", [
+    ({"smys": 1e-310}, "effective_utilisation"),
+    ({"joint_factor": 1e-310}, "hoop_utilisation"),
+])
+def test_refuses_infinite_utilisation(change, field):
+    with pytest.raises(ValueError, match=field):
+        crossing_stress_check(**{**BASE, **change})
+
+
+@pytest.mark.parametrize("field", ["pressure", "earth_load_stress", "cyclic_hoop_stress",
+                                   "cyclic_longitudinal_stress", "thermal_stress", "poisson_ratio"])
+def test_nonzero_input_must_not_disappear_during_conversion(field):
+    from decimal import Decimal
+
+    with pytest.raises(ValueError, match=field):
+        crossing_stress_check(**{**BASE, field: Decimal("-1e-500")})
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("effective_stress", -1.0), ("hoop_allowable_stress", math.inf),
+    ("s1", None), ("s2", math.nan), ("barlow_hoop_stress", True),
+    ("hoop_utilisation", ""), ("allowable_stress", 0.0),
+])
+def test_invalid_result_cannot_report_a_pass(field, bad):
+    from dataclasses import replace
+
+    with pytest.raises((TypeError, ValueError), match=field):
+        replace(crossing_stress_check(**BASE), **{field: bad})
+
+
+@pytest.mark.parametrize("field", ["design_factor", "joint_factor", "temperature_factor"])
+def test_factor_above_one_must_not_round_down_to_one(field):
+    from decimal import Decimal
+
+    with pytest.raises(ValueError, match=field):
+        crossing_stress_check(**{**BASE, field: Decimal("1.00000000000000001")})
