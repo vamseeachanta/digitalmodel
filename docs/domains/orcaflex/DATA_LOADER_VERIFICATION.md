@@ -2,7 +2,7 @@
 
 **Date:** 2025-11-04
 **Component:** `CALMBuoyDataLoader`
-**Location:** `src/digitalmodel/modules/orcaflex/modular_input_validation/data_loader.py`
+**Location:** `src/digitalmodel/solvers/orcaflex/modular_input_validation/data_loader.py`
 
 ## Verification Summary
 

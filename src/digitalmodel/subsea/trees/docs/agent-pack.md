@@ -15,20 +15,20 @@ the well temperature range and a sourced catalogue entry.
 | `TreeRatingResult` | Pressure margin (psi), utilisation and envelope flags | [src/digitalmodel/subsea/trees/design_checks.py:L90-L121] |
 | `select_rated_working_pressure` | Design psi to smallest covering discrete rating in psi | [src/digitalmodel/subsea/trees/design_checks.py:L124-L143] |
 | `tree_rating_check` | Design and rated psi, class and well range (°F) to combined result | [src/digitalmodel/subsea/trees/design_checks.py:L146-L222] |
-| `BoreCapacity` | Positive velocity (m/s) and rate (m³/s) ceilings | [src/digitalmodel/subsea/trees/flow_capacity.py:L34-L44] |
-| `bore_capacity` | Diameter (m), density (kg/m³) and SI coefficient to port limits | [src/digitalmodel/subsea/trees/flow_capacity.py:L47-L54] |
+| `BoreCapacity` | Positive velocity (m/s) and rate (m³/s) ceilings | [src/digitalmodel/subsea/trees/flow_capacity.py:L30-L39] |
+| `bore_capacity` | Diameter (m), density (kg/m³) and SI coefficient to port limits | [src/digitalmodel/subsea/trees/flow_capacity.py:L42-L54] |
 | `FlowHandoff` | Two rates (m³/s), outlet pressure (Pa) and joint capacity flag | [src/digitalmodel/subsea/trees/flow_capacity.py:L58-L64] |
-| `flow_handoff` | Rates, capacities and pressure budget (Pa) to unchanged rates and remaining pressure | [src/digitalmodel/subsea/trees/flow_capacity.py:L67-L81] |
-| `liquid_critical_drop` | Absolute inlet and vapour psi, recovery and critical factors to limiting psi | [src/digitalmodel/subsea/trees/pressure_control.py:L52-L85] |
-| `trim_cv` | Full Cv, travel fraction and characteristic to effective Cv | [src/digitalmodel/subsea/trees/pressure_control.py:L88-L100] |
-| `valve_pressure_drop` | U.S. gal/min, Cv and specific gravity to loss in psi | [src/digitalmodel/subsea/trees/pressure_control.py:L103-L111] |
-| `series_pressure_drop` | Common U.S. gal/min, valve coefficients and specific gravity to total loss in psi | [src/digitalmodel/subsea/trees/pressure_control.py:L114-L119] |
-| `ChokeFlow` | U.S. gal/min, effective differential (psi) and regime | [src/digitalmodel/subsea/trees/pressure_control.py:L123-L128] |
-| `liquid_choke_flow` | Absolute pressures, Cv, specific gravity and limiting psi to capped flow | [src/digitalmodel/subsea/trees/pressure_control.py:L131-L145] |
-| `TreeEntry` | Equipment geometry (m), mass (kg), rating (Pa), range (°C) and source | [src/digitalmodel/subsea/trees/tree_catalog.py:L31-L71] |
-| `TreeCatalog` | Immutable collection with unique keys | [src/digitalmodel/subsea/trees/tree_catalog.py:L75-L101] |
-| `TreeCatalog.get` | Stable key to one entry or KeyError | [src/digitalmodel/subsea/trees/tree_catalog.py:L86-L91] |
-| `TreeCatalog.select` | Orientation, minimum bore (m) and pressure (Pa) to matching entries | [src/digitalmodel/subsea/trees/tree_catalog.py:L93-L101] |
+| `flow_handoff` | Rates, capacities and pressure budget (Pa) to unchanged rates and remaining pressure | [src/digitalmodel/subsea/trees/flow_capacity.py:L67-L92] |
+| `liquid_critical_drop` | Absolute inlet and vapour psi, recovery and critical factors to limiting psi | [src/digitalmodel/subsea/trees/pressure_control.py:L49-L82] |
+| `trim_cv` | Full Cv, travel fraction and characteristic to effective Cv | [src/digitalmodel/subsea/trees/pressure_control.py:L85-L106] |
+| `valve_pressure_drop` | U.S. gal/min, Cv and specific gravity to loss in psi | [src/digitalmodel/subsea/trees/pressure_control.py:L109-L121] |
+| `series_pressure_drop` | Common U.S. gal/min, valve coefficients and specific gravity to total loss in psi | [src/digitalmodel/subsea/trees/pressure_control.py:L124-L134] |
+| `ChokeFlow` | U.S. gal/min, effective differential (psi) and regime | [src/digitalmodel/subsea/trees/pressure_control.py:L138-L143] |
+| `liquid_choke_flow` | Absolute pressures, Cv, specific gravity and limiting psi to capped flow | [src/digitalmodel/subsea/trees/pressure_control.py:L146-L163] |
+| `TreeEntry` | Equipment geometry (m), mass (kg), rating (Pa), range (°C) and source | [src/digitalmodel/subsea/trees/tree_catalog.py:L40-L102] |
+| `TreeCatalog` | Immutable collection with unique keys | [src/digitalmodel/subsea/trees/tree_catalog.py:L105-L139] |
+| `TreeCatalog.get` | Stable key to one entry or KeyError | [src/digitalmodel/subsea/trees/tree_catalog.py:L119-L124] |
+| `TreeCatalog.select` | Orientation, minimum bore (m) and pressure (Pa) to matching entries | [src/digitalmodel/subsea/trees/tree_catalog.py:L126-L139] |
 
 Table 1. Public definitions and their implementation.
 

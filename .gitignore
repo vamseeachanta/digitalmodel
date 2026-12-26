@@ -488,6 +488,46 @@ docs/reports/*
 !/docs/reports/modules/parametric_hull_analysis/manifest.json
 !/docs/reports/modules/parametric_hull_analysis/README.md
 
+# Retain the deterministic rao_tabulation module report deliverables (#8003).
+!/docs/reports/modules/rao_tabulation/
+/docs/reports/modules/rao_tabulation/*
+!/docs/reports/modules/rao_tabulation/index.html
+!/docs/reports/modules/rao_tabulation/changes.json
+!/docs/reports/modules/rao_tabulation/results.json
+!/docs/reports/modules/rao_tabulation/manifest.json
+!/docs/reports/modules/rao_tabulation/README.md
+# Retain the deterministic flange_analysis module report deliverables (#7990).
+!/docs/reports/modules/flange_analysis/
+/docs/reports/modules/flange_analysis/*
+!/docs/reports/modules/flange_analysis/index.html
+!/docs/reports/modules/flange_analysis/changes.json
+!/docs/reports/modules/flange_analysis/results.json
+!/docs/reports/modules/flange_analysis/manifest.json
+!/docs/reports/modules/flange_analysis/README.md
+# Retain the deterministic marine_engineering module report deliverables (#7849).
+!/docs/reports/modules/marine_engineering/
+/docs/reports/modules/marine_engineering/*
+!/docs/reports/modules/marine_engineering/index.html
+!/docs/reports/modules/marine_engineering/changes.json
+!/docs/reports/modules/marine_engineering/results.json
+!/docs/reports/modules/marine_engineering/manifest.json
+!/docs/reports/modules/marine_engineering/README.md
+# Retain the deterministic plate_capacity module report deliverables (#7844).
+!/docs/reports/modules/plate_capacity/
+/docs/reports/modules/plate_capacity/*
+!/docs/reports/modules/plate_capacity/index.html
+!/docs/reports/modules/plate_capacity/changes.json
+!/docs/reports/modules/plate_capacity/results.json
+!/docs/reports/modules/plate_capacity/manifest.json
+!/docs/reports/modules/plate_capacity/README.md
+# Retain the deterministic current_loads module report deliverables (#7986).
+!/docs/reports/modules/current_loads/
+/docs/reports/modules/current_loads/*
+!/docs/reports/modules/current_loads/index.html
+!/docs/reports/modules/current_loads/changes.json
+!/docs/reports/modules/current_loads/results.json
+!/docs/reports/modules/current_loads/manifest.json
+!/docs/reports/modules/current_loads/README.md
 # Retain the deterministic structural_analysis_buckling module report deliverables (#3311).
 !/docs/reports/modules/structural_analysis_buckling/
 /docs/reports/modules/structural_analysis_buckling/*
@@ -506,6 +546,14 @@ docs/reports/*
 !/docs/reports/modules/hipps/manifest.json
 !/docs/reports/modules/hipps/README.md
 
+# corrosion_allowance module report (#7122)
+!/docs/reports/modules/corrosion_allowance/
+/docs/reports/modules/corrosion_allowance/*
+!/docs/reports/modules/corrosion_allowance/README.md
+!/docs/reports/modules/corrosion_allowance/index.html
+!/docs/reports/modules/corrosion_allowance/changes.json
+!/docs/reports/modules/corrosion_allowance/results.json
+!/docs/reports/modules/corrosion_allowance/manifest.json
 # process_piping module report (#7112)
 !/docs/reports/modules/process_piping/
 /docs/reports/modules/process_piping/*
@@ -514,6 +562,31 @@ docs/reports/*
 !/docs/reports/modules/process_piping/changes.json
 !/docs/reports/modules/process_piping/results.json
 !/docs/reports/modules/process_piping/manifest.json
+# process_diagrams module report (#7985)
+!/docs/reports/modules/process_diagrams/
+/docs/reports/modules/process_diagrams/*
+!/docs/reports/modules/process_diagrams/README.md
+!/docs/reports/modules/process_diagrams/index.html
+!/docs/reports/modules/process_diagrams/changes.json
+!/docs/reports/modules/process_diagrams/results.json
+!/docs/reports/modules/process_diagrams/manifest.json
+# foam_system module report (#7993)
+!/docs/reports/modules/foam_system/
+/docs/reports/modules/foam_system/*
+!/docs/reports/modules/foam_system/README.md
+!/docs/reports/modules/foam_system/index.html
+!/docs/reports/modules/foam_system/changes.json
+!/docs/reports/modules/foam_system/results.json
+!/docs/reports/modules/foam_system/manifest.json
+
+# riser_results module report (#7991)
+!/docs/reports/modules/riser_results/
+/docs/reports/modules/riser_results/*
+!/docs/reports/modules/riser_results/README.md
+!/docs/reports/modules/riser_results/index.html
+!/docs/reports/modules/riser_results/changes.json
+!/docs/reports/modules/riser_results/results.json
+!/docs/reports/modules/riser_results/manifest.json
 # hull_wastage_screen module report (#7120)
 !/docs/reports/modules/hull_wastage_screen/
 /docs/reports/modules/hull_wastage_screen/*
@@ -570,6 +643,47 @@ docs/reports/*
 !/docs/reports/modules/weather_window/changes.json
 !/docs/reports/modules/weather_window/results.json
 !/docs/reports/modules/weather_window/manifest.json
+# well_barriers module report (#7864)
+!/docs/reports/modules/well_barriers/
+/docs/reports/modules/well_barriers/*
+!/docs/reports/modules/well_barriers/README.md
+!/docs/reports/modules/well_barriers/index.html
+!/docs/reports/modules/well_barriers/changes.json
+!/docs/reports/modules/well_barriers/results.json
+!/docs/reports/modules/well_barriers/manifest.json
+# control_systems module report (#8001)
+!/docs/reports/modules/control_systems/
+/docs/reports/modules/control_systems/*
+!/docs/reports/modules/control_systems/README.md
+!/docs/reports/modules/control_systems/index.html
+!/docs/reports/modules/control_systems/changes.json
+!/docs/reports/modules/control_systems/results.json
+!/docs/reports/modules/control_systems/manifest.json
+# intervention module report (#7995)
+!/docs/reports/modules/intervention/
+/docs/reports/modules/intervention/*
+!/docs/reports/modules/intervention/README.md
+!/docs/reports/modules/intervention/index.html
+!/docs/reports/modules/intervention/changes.json
+!/docs/reports/modules/intervention/results.json
+!/docs/reports/modules/intervention/manifest.json
+
+# safety_case module report (#7987)
+!/docs/reports/modules/safety_case/
+/docs/reports/modules/safety_case/*
+!/docs/reports/modules/safety_case/README.md
+!/docs/reports/modules/safety_case/index.html
+!/docs/reports/modules/safety_case/changes.json
+!/docs/reports/modules/safety_case/results.json
+!/docs/reports/modules/safety_case/manifest.json
+# jumper_installation module report (#8000)
+!/docs/reports/modules/jumper_installation/
+/docs/reports/modules/jumper_installation/*
+!/docs/reports/modules/jumper_installation/README.md
+!/docs/reports/modules/jumper_installation/index.html
+!/docs/reports/modules/jumper_installation/changes.json
+!/docs/reports/modules/jumper_installation/results.json
+!/docs/reports/modules/jumper_installation/manifest.json
 # pipe_cross_section module report (#3310)
 !/docs/reports/modules/pipe_cross_section/
 /docs/reports/modules/pipe_cross_section/*
@@ -578,6 +692,22 @@ docs/reports/*
 !/docs/reports/modules/pipe_cross_section/changes.json
 !/docs/reports/modules/pipe_cross_section/results.json
 !/docs/reports/modules/pipe_cross_section/manifest.json
+# riser_study module report (#7989)
+!/docs/reports/modules/riser_study/
+/docs/reports/modules/riser_study/*
+!/docs/reports/modules/riser_study/README.md
+!/docs/reports/modules/riser_study/index.html
+!/docs/reports/modules/riser_study/changes.json
+!/docs/reports/modules/riser_study/results.json
+!/docs/reports/modules/riser_study/manifest.json
+# signal_processing core module report (#7847)
+!/docs/reports/modules/signal_processing/
+/docs/reports/modules/signal_processing/*
+!/docs/reports/modules/signal_processing/README.md
+!/docs/reports/modules/signal_processing/index.html
+!/docs/reports/modules/signal_processing/changes.json
+!/docs/reports/modules/signal_processing/results.json
+!/docs/reports/modules/signal_processing/manifest.json
 # cathodic_protection module report (#7101)
 !/docs/reports/modules/cathodic_protection/
 /docs/reports/modules/cathodic_protection/*
@@ -586,6 +716,30 @@ docs/reports/*
 !/docs/reports/modules/cathodic_protection/changes.json
 !/docs/reports/modules/cathodic_protection/results.json
 !/docs/reports/modules/cathodic_protection/manifest.json
+# riser_bom module report (#7996)
+!/docs/reports/modules/riser_bom/
+/docs/reports/modules/riser_bom/*
+!/docs/reports/modules/riser_bom/README.md
+!/docs/reports/modules/riser_bom/index.html
+!/docs/reports/modules/riser_bom/changes.json
+!/docs/reports/modules/riser_bom/results.json
+!/docs/reports/modules/riser_bom/manifest.json
+# w2w_gangway module report (#7999)
+!/docs/reports/modules/w2w_gangway/
+/docs/reports/modules/w2w_gangway/*
+!/docs/reports/modules/w2w_gangway/README.md
+!/docs/reports/modules/w2w_gangway/index.html
+!/docs/reports/modules/w2w_gangway/changes.json
+!/docs/reports/modules/w2w_gangway/results.json
+!/docs/reports/modules/w2w_gangway/manifest.json
+# viv_analysis vortex shedding module report (#7850)
+!/docs/reports/modules/viv_analysis/
+/docs/reports/modules/viv_analysis/*
+!/docs/reports/modules/viv_analysis/README.md
+!/docs/reports/modules/viv_analysis/index.html
+!/docs/reports/modules/viv_analysis/changes.json
+!/docs/reports/modules/viv_analysis/results.json
+!/docs/reports/modules/viv_analysis/manifest.json
 # Flexible-pipe module report: builder, README and runtime-qualified goldens (#3343).
 !/docs/reports/modules/flexible_pipes/
 /docs/reports/modules/flexible_pipes/*
@@ -644,6 +798,23 @@ docs/reports/*
 !/docs/reports/modules/aqwa/manifest.json
 !/docs/reports/modules/aqwa/README.md
 
+# on_bottom_stability module report (#7858)
+!/docs/reports/modules/on_bottom_stability/
+/docs/reports/modules/on_bottom_stability/*
+!/docs/reports/modules/on_bottom_stability/README.md
+!/docs/reports/modules/on_bottom_stability/index.html
+!/docs/reports/modules/on_bottom_stability/changes.json
+!/docs/reports/modules/on_bottom_stability/results.json
+!/docs/reports/modules/on_bottom_stability/manifest.json
+
+# installation_pamphlet module report (#7992)
+!/docs/reports/modules/installation_pamphlet/
+/docs/reports/modules/installation_pamphlet/*
+!/docs/reports/modules/installation_pamphlet/README.md
+!/docs/reports/modules/installation_pamphlet/index.html
+!/docs/reports/modules/installation_pamphlet/changes.json
+!/docs/reports/modules/installation_pamphlet/results.json
+!/docs/reports/modules/installation_pamphlet/manifest.json
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -999,6 +1170,16 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_control_systems_module_report.py
+!/scripts/reports/build_intervention_module_report.py
+!/scripts/reports/build_riser_bom_module_report.py
+!/scripts/reports/build_installation_pamphlet_module_report.py
+!/scripts/reports/build_jumper_installation_module_report.py
+!/scripts/reports/build_signal_processing_module_report.py
+!/scripts/reports/build_viv_analysis_module_report.py
+!/scripts/reports/build_w2w_gangway_module_report.py
+!/scripts/reports/build_well_barriers_module_report.py
+!/scripts/reports/build_safety_case_module_report.py
 !/scripts/reports/build_materials_module_report.py
 !/scripts/reports/build_production_engineering_module_report.py
 !/scripts/reports/build_reservoir_module_report.py
@@ -1006,14 +1187,24 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_floating_wind_module_report.py
 !/scripts/reports/build_drilling_riser_module_report.py
 !/scripts/reports/build_geotechnical_module_report.py
+!/scripts/reports/build_riser_study_module_report.py
 !/scripts/reports/build_hipps_module_report.py
+!/scripts/reports/build_corrosion_allowance_module_report.py
 !/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_process_piping_module_report.py
+!/scripts/reports/build_process_diagrams_module_report.py
+!/scripts/reports/build_foam_system_module_report.py
+!/scripts/reports/build_riser_results_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
 !/scripts/reports/build_structural_analysis_buckling_module_report.py
+!/scripts/reports/build_rao_tabulation_module_report.py
+!/scripts/reports/build_flange_analysis_module_report.py
+!/scripts/reports/build_plate_capacity_module_report.py
+!/scripts/reports/build_current_loads_module_report.py
+!/scripts/reports/build_marine_engineering_module_report.py
 !/scripts/reports/build_parametric_hull_analysis_module_report.py
 !/scripts/reports/build_pipe_capacity_module_report.py
 !/scripts/reports/build_fatigue_apps_module_report.py
@@ -1021,6 +1212,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/module_report_kit.py
 !/scripts/reports/build_fatigue_module_report.py
 !/scripts/reports/build_offshore_resilience_module_report.py
+!/scripts/reports/build_on_bottom_stability_module_report.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)

@@ -96,6 +96,7 @@
      "enum": [
       "pile",
       "cone",
+      "suction_anchor",
       "manifold",
       "plet",
       "template",
@@ -175,13 +176,20 @@
      }
     },
     "added_mass_coefficient": {
-     "type": "array",
-     "minItems": 3,
-     "maxItems": 3,
-     "items": {
-      "type": "number",
-      "minimum": 0
-     }
+     "anyOf": [
+      {
+       "type": "array",
+       "minItems": 3,
+       "maxItems": 3,
+       "items": {
+        "type": "number",
+        "minimum": 0
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
     },
     "slam_area_m2": {
      "anyOf": [
@@ -265,6 +273,27 @@
            "type": "number"
           }
          }
+        },
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "type",
+          "component_count",
+          "direction_deg"
+         ],
+         "properties": {
+          "type": {
+           "const": "user_specified_components"
+          },
+          "component_count": {
+           "type": "integer",
+           "minimum": 1
+          },
+          "direction_deg": {
+           "type": "number"
+          }
+         }
         }
        ]
       },
@@ -296,6 +325,164 @@
      "items": {
       "type": "string",
       "minLength": 1
+     }
+    },
+    "cylinders": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "outer_diameter_m",
+       "inner_diameter_m",
+       "length_m",
+       "axial_drag_area_m2",
+       "drag_coefficient",
+       "added_mass_coefficient",
+       "slam_coefficient_entry",
+       "slam_coefficient_exit"
+      ],
+      "properties": {
+       "outer_diameter_m": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "inner_diameter_m": {
+        "type": "number",
+        "minimum": 0
+       },
+       "length_m": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "axial_drag_area_m2": {
+        "type": "number",
+        "minimum": 0
+       },
+       "drag_coefficient": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "number",
+         "minimum": 0
+        }
+       },
+       "added_mass_coefficient": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "number",
+         "minimum": 0
+        }
+       },
+       "slam_coefficient_entry": {
+        "type": "number",
+        "minimum": 0
+       },
+       "slam_coefficient_exit": {
+        "type": "number",
+        "minimum": 0
+       }
+      }
+     }
+    },
+    "child_buoys": {
+     "type": "array",
+     "minItems": 1,
+     "description": "Lumped child buoys connected to the structure buoy (not the slam buoy), as the example gives them",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "name",
+       "position_on_parent_m",
+       "height_m",
+       "mass_kg",
+       "volume_m3",
+       "hydrodynamic_mass_kg",
+       "added_mass_coefficient",
+       "fluid_acceleration_force_coefficient",
+       "drag_area_m2",
+       "drag_coefficient",
+       "slam_area_m2"
+      ],
+      "properties": {
+       "name": {
+        "type": "string",
+        "minLength": 1
+       },
+       "position_on_parent_m": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number"
+        }
+       },
+       "height_m": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "mass_kg": {
+        "type": "number",
+        "minimum": 0
+       },
+       "volume_m3": {
+        "type": "number",
+        "minimum": 0
+       },
+       "hydrodynamic_mass_kg": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": 0
+        }
+       },
+       "added_mass_coefficient": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": 0
+        }
+       },
+       "fluid_acceleration_force_coefficient": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number"
+        }
+       },
+       "drag_area_m2": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": 0
+        }
+       },
+       "drag_coefficient": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": 0
+        }
+       },
+       "slam_area_m2": {
+        "type": "number",
+        "minimum": 0
+       }
+      }
      }
     }
    }
