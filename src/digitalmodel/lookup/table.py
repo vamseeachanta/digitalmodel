@@ -18,6 +18,7 @@ import json
 import math
 import time
 from dataclasses import dataclass, field
+from numbers import Integral, Real
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Mapping, Optional, Sequence
 
@@ -307,15 +308,31 @@ class LookupResult:
     flags: dict = field(default_factory=dict)  # flag value where uniform over the cell
     cell: list = field(default_factory=list)  # inputs of the cell corners
     nan_outputs: list = field(default_factory=list)  # outputs with a NaN weighted corner
+    nonfinite_mix: list = field(default_factory=list)  # finite and inf/NaN corners mixed, or NaN
+    checks_failed: list = field(default_factory=list)  # reasons from the table's lookup check
+    bool_mix: list = field(default_factory=list)  # boolean outputs that differ over the cell
 
     @property
     def trusted(self) -> bool:
-        return not self.outside_grid and not self.flag_boundary and not self.nan_outputs
+        return not (self.outside_grid or self.flag_boundary or self.nonfinite_mix
+                    or self.checks_failed or self.bool_mix or self.nan_outputs)
+
+
+def _is_bool(x: Any) -> bool:
+    """True for a Python or NumPy boolean (not for 0/1 numbers)."""
+    return isinstance(x, bool) or getattr(getattr(x, "dtype", None), "kind", None) == "b"
 
 
 def _coord(point: Mapping[str, Any], axis: str) -> float:
     """``point[axis]`` as a float; a NaN or infinite value is refused."""
-    x = float(point[axis])
+    value = point[axis]
+    if (_is_bool(value) or not isinstance(value, Real)
+            or getattr(getattr(value, "dtype", None), "kind", None) == "m"):
+        raise ValueError(f"axis {axis!r} requires a real number")
+    try:
+        x = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"axis {axis!r} is out of range") from exc
     if not math.isfinite(x):
         raise ValueError(f"axis {axis!r} has a non-finite value {x!r}")
     return x
@@ -347,6 +364,16 @@ def lookup(
     Flags are compared by value, so a step or regime column can be a flag.
     An output with a NaN at a corner of positive weight (a refusal) is listed
     in ``nan_outputs`` and the result is not trusted.
+    Outputs whose corners mix finite and infinite or NaN values, or whose
+    value is NaN, are listed in ``nonfinite_mix`` (the interpolated value is
+    then infinite or NaN, not a blend). An output the table does not hold
+    raises ``KeyError``. A registered ``table.meta["lookup_check"]`` checks
+    in-grid points, uniform flags and requested values. It returns reasons
+    to distrust the result in ``checks_failed``.
+    A requested boolean flag is not interpolated: where every touching corner holds the same
+    value it is returned as that ``bool``; where they differ the value is
+    ``None`` and the column is listed in ``bool_mix``, so a decision cannot
+    come back as a truthy fraction.
     A NaN or infinite coordinate raises ``ValueError`` naming the axis. A
     point key that is neither a swept input nor a fixed input at its fixed
     value raises ``ValueError``: the table does not cover that input.
@@ -363,6 +390,9 @@ def lookup(
             raise ValueError(f"input {k!r}={v!r} differs from the table's fixed value "
                              f"{table.fixed[k]!r}")
     outputs = list(dict.fromkeys(outputs or table.outputs))
+    unknown = [c for c in outputs if c not in table.outputs and c not in table.flags]
+    if unknown:
+        raise KeyError(f"table has no output columns {unknown}")
     brackets = {}
     outside = []
     for a in table.inputs:
@@ -374,6 +404,9 @@ def lookup(
     corners = []
     flag_vals: dict[str, dict] = {f: {} for f in table.flags}
     nan_outputs: list = []
+    finite: dict[str, set] = {c: set() for c in outputs}
+    bools: dict[str, set] = {c: set() for c in outputs}
+    numeric: set = set()
     choices = []
     for a in table.inputs:
         i, w = brackets[a]
@@ -391,13 +424,51 @@ def lookup(
             v = row.get(f)
             flag_vals[f].setdefault(_flag_key(v), v)
         for c in outputs:
-            x = _num(row.get(c))
-            if math.isnan(x) and c not in nan_outputs:
+            raw = row.get(c)
+            if _is_bool(raw):
+                bools[c].add(bool(raw))
+                continue
+            numeric.add(c)
+            v = _num(raw)
+            if math.isnan(v) and c not in nan_outputs:
                 nan_outputs.append(c)
-            acc[c] += weight * x
+            if not isinstance(raw, str):  # text columns (a governing-screen name) are not judged
+                finite[c].add(math.isfinite(v))
+            acc[c] += weight * v
     boundary = [f for f, s in flag_vals.items() if len(s) > 1]
     uniform = {f: next(iter(s.values())) for f, s in flag_vals.items() if len(s) == 1}
-    return LookupResult(acc, outside, boundary, uniform, corners, nan_outputs)
+    bool_mix = []
+    for c, s in bools.items():
+        if not s:
+            continue
+        if len(s) > 1 or c in numeric:  # differing corners, or booleans mixed with numbers
+            bool_mix.append(c)
+            acc[c] = None
+        else:
+            acc[c] = next(iter(s))
+    mixed = [c for c, s in finite.items()
+             if c not in bool_mix and (len(s) > 1 or (s and math.isnan(acc[c])))]
+    result = LookupResult(acc, outside, boundary, uniform, corners, nonfinite_mix=mixed,
+                          nan_outputs=nan_outputs)
+    result.bool_mix = bool_mix
+    hook = _lookup_check(table)
+    if hook is not None and not outside:
+        pt = {a: _coord(point, a) for a in table.inputs}
+        result.checks_failed = list(hook(pt, {**uniform, **acc}))
+    return result
+
+
+def _lookup_check(table: Table) -> Optional[Callable]:
+    """The table's own post-lookup check, if its meta names one in this package."""
+    ref = table.meta.get("lookup_check")
+    if ref is None:
+        return None
+    # The sidecar is data. It may select only a known validation function.
+    if ref == "digitalmodel.lookup.free_span:lookup_check":
+        from .free_span import lookup_check
+
+        return lookup_check
+    raise ValueError(f"unknown lookup_check {ref!r}")
 
 
 def spread(
@@ -417,6 +488,8 @@ def spread(
     the point when it lies on one, else the two bracketing nodes. NaN cells
     are counted, not hidden.
     """
+    if isinstance(ring, bool) or not isinstance(ring, Integral) or ring < 0:
+        raise ValueError("ring must be a non-negative integer")
     ranges = []
     for a in table.inputs:
         vals = table.axes[a]
@@ -438,9 +511,9 @@ def spread(
         if math.isnan(v):
             n_nan += 1
             continue
-        if v < lo_v:
+        if lo_at is None or v < lo_v:
             lo_v, lo_at = v, table.inputs_of(row)
-        if v > hi_v:
+        if hi_at is None or v > hi_v:
             hi_v, hi_at = v, table.inputs_of(row)
     centre = lookup(table, point, [output])
     return {
@@ -454,6 +527,9 @@ def spread(
         "nan_cells": n_nan,
         "outside_grid": centre.outside_grid,
         "flag_boundary": centre.flag_boundary,
+        "nonfinite_mix": centre.nonfinite_mix,
+        "checks_failed": centre.checks_failed,
+        "bool_mix": centre.bool_mix,
     }
 
 
