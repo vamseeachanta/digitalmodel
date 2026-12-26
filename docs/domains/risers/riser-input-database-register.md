@@ -57,8 +57,9 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 29 | 2026-12-26 | Count the mudmat soil profiles (#7319) under Soil; resolve each parameter row in the geotechnical database. |
 | 30 | 2026-12-26 | Recount the regional metocean regions (9 after the Campos Basin platform wind, #7310). |
 | 31 | 2026-12-26 | Recount the regional metocean regions (10 after the PIL100 current profile, #7311). |
-| 32 | 2026-12-26 | Count the ITTC 7.5-02-01-03 (2011) Table 3 standard seawater rows (#7314) under Metocean. |
-| 33 | 2026-12-26 | Count the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth zones (#7314) under Metocean. |
+| 32 | 2026-12-26 | Count the rigid jumper and spool family templates (#7301). |
+| 33 | 2026-12-26 | Count the ITTC 7.5-02-01-03 (2011) Table 3 standard seawater rows (#7314) under Metocean. |
+| 34 | 2026-12-26 | Count the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth zones (#7314) under Metocean. |
 
 Table 1. Register revision history.
 
@@ -85,6 +86,7 @@ Table 1. Register revision history.
 | Landing strings and completion/workover strings | `data/landing_string_joints/data.json` | json | 2 | joint records | populated | citation_id per row resolved in sources.yml | none |
 | Pipelay installation | `data/pipelay_installation/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline free spans | `data/free_span/data.json` | json | 6 | safety factor records | populated | citation_id per row resolved in sources.yml | none |
+| Rigid jumpers and spools | `data/rigid_jumpers/data.json` | json | 4 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |
 | Soil | `data/spudcan_penetration/data.json` | json | 2 | records | populated | citation_id per row resolved in sources.yml | none |
@@ -101,7 +103,7 @@ Table 1. Register revision history.
 | Vessel RAOs | `data/rao_database.parquet` | parquet | 4 | rows | populated | sources in rao_database.manifest.json entries | none |
 | Metocean | `data/vessels/processed/metocean_criteria.csv` | csv | 7 | rows | populated | n_citations | none |
 | Metocean | `data/environmental_load_cases/data.json` | json | 16 | load-case rule rows | populated | citation_id per row resolved in sources.yml | none |
-| Metocean | `data/regional_metocean/data.json` | json | 10 | regions | populated | citation_id per region and nested entry resolved in sources.yml | none |
+| Metocean | `data/regional_metocean/data.json` | json | 11 | regions | populated | citation_id per region and nested entry resolved in sources.yml | none |
 | Metocean | `data/wave_scatter/data.json` | json | 7 | buoy scatter diagrams | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/seawater_properties/data.json` | json | 30 | seawater property rows | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/marine_growth/data.json` | json | 4 | marine growth zones | populated | citation_id per row resolved in sources.yml | none |
