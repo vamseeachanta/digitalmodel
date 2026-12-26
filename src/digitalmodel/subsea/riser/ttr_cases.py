@@ -28,8 +28,11 @@ top tension as linear tensioner links (#3976) whose vertical tension in the
 generated geometry is ``TF`` times the written line weight. Line hydrodynamics, mesh, tensioner
 layout and seabed stiffness are caller inputs. An optional tapered stress
 joint at the wellhead (as in :mod:`.ttr_stress_joint`) is written as stepped
-line sections with a caller-supplied end bending stiffness at the anchor; the
-keel-joint model is not carried (see ``MODULAR_BRIDGE_GAPS``).
+line sections with a caller-supplied end bending stiffness at the anchor. An
+optional spar keel guide (as in :mod:`.ttr_keel`) is written as four horizontal
+linear spring/damper links of caller-supplied lateral stiffness from the host
+to the riser node at the keel; see ``MODULAR_BRIDGE_GAPS`` for what is not
+carried.
 ``stress_joint_step_difference`` compares the stepped joint weight and the
 tensioner target with the exact taper of
 :func:`~digitalmodel.subsea.riser.ttr_stress_joint.screen_ttr_tapered_stress_joint`.
@@ -370,14 +373,21 @@ MODULAR_BRIDGE_GAPS = (
     "in the generated geometry and statics changes it by the link stiffness x top movement",
     "inner strings add weight only; their bending and axial stiffness are not carried",
     "a hydropneumatic tensioner in the case is written as caller-supplied linear springs",
-    "the keel joint (spar keel guide) is not carried; without a stress joint the line is one "
-    "uniform section, pinned at the seabed anchor",
+    "a spar keel guide is written as four horizontal linear spring/damper links of caller-supplied "
+    "lateral stiffness and no preload, in place of the rigid pinned support of the keel-guide "
+    "screen; guide clearance, friction, hull pitch and the keel-joint taper are not carried",
+    "without a stress joint the line is one uniform section, pinned at the seabed anchor",
     "a tapered stress joint is written as stepped sections at the taper wall of each section "
     "midpoint, so its weight and stiffness differ from the linear taper of the screen by the "
     "step approximation (stress_joint_step_difference reports the weight and top-tension "
     "difference, c2 Lj^3 / (12 n^2)); the wellhead end stiffness is a caller input, not a clamp",
     "a distributed current load has no OrcaFlex equivalent here; only zero current is written",
 )
+
+
+KEEL_GUIDE_KEYS = ("elevation_m", "lateral_stiffness_kn_per_m", "link_length_m")
+#: Plan angles [deg] of the keel-guide links, in vessel axes; opposed pairs on x and y.
+KEEL_GUIDE_ANGLES_DEG = (0.0, 90.0, 180.0, 270.0)
 
 
 STRESS_JOINT_KEYS = ("length_m", "base_wall_thickness_m", "section_count",
@@ -429,6 +439,46 @@ def _stress_joint(joint: dict[str, Any], length: float, wall: float) -> dict[str
             "wellhead_bending_stiffness_kn_m_per_rad": k}
 
 
+def _keel_guide(guide: dict[str, Any], c: dict[str, Any],
+                joint: dict[str, Any] | None) -> dict[str, Any]:
+    g = _require("keel_guide", guide, KEEL_GUIDE_KEYS)
+    if c["host_type"] != "spar":
+        raise ValueError(f"a keel guide is a spar hull support; host_type is {c['host_type']!r}")
+    zk = validate.positive("keel_guide elevation_m", g["elevation_m"])
+    k = validate.positive("keel_guide lateral_stiffness_kn_per_m", g["lateral_stiffness_kn_per_m"])
+    r = validate.positive("keel_guide link_length_m", g["link_length_m"])
+    if not zk < c["water_depth_m"]:
+        raise ValueError(f"keel_guide elevation_m {zk} m above the wellhead must be below mean "
+                         f"water level (water depth {c['water_depth_m']} m)")
+    if joint is not None and not zk > joint["length_m"]:
+        raise ValueError(f"keel_guide elevation_m {zk} m must be above the stress joint top "
+                         f"({joint['length_m']} m)")
+    return {"elevation_m": zk, "lateral_stiffness_kn_per_m": k, "link_length_m": r}
+
+
+def _keel_guide_links(guide: dict[str, Any], c: dict[str, Any]) -> list[dict[str, Any]]:
+    """Four spring/damper links, host (vessel axes) to the riser node at the keel."""
+    r, zk = guide["link_length_m"], guide["elevation_m"]
+    links = []
+    for i, deg in enumerate(KEEL_GUIDE_ANGLES_DEG, start=1):
+        a = math.radians(deg)
+        # Snap the cosine and sine of the right angles so opposed links mirror exactly.
+        x, y = round(math.cos(a), 12) * r + 0.0, round(math.sin(a), 12) * r + 0.0
+        links.append({
+            "name": f"KeelGuide_{i}", "link_type": "spring_damper",
+            "connections": [
+                {"object_name": "Host", "x": x, "y": y, "z": zk - c["water_depth_m"]},
+                {"object_name": "TTR", "x": 0.0, "y": 0.0, "z": c["length_m"] - zk,
+                 "z_relative_to": "End A"},
+            ],
+            "unstretched_length": r,
+            # Two opposed links act in each horizontal direction.
+            "stiffness": guide["lateral_stiffness_kn_per_m"] / 2.0,
+            "damping": 0,
+        })
+    return links
+
+
 def _joint_steps(joint: dict[str, Any], wall: float) -> list[tuple[int, float, float]]:
     """Stepped joint sections ``(k, wall, length)`` from the joint top (k = n) to the wellhead (k = 1)."""
     n, lj, tb = joint["section_count"], joint["length_m"], joint["base_wall_thickness_m"]
@@ -457,7 +507,8 @@ def _written_weight_n(c: dict[str, Any], joint: dict[str, Any] | None) -> float:
 
 
 def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
-                    stress_joint: dict[str, Any] | None = None) -> dict[str, Any]:
+                    stress_joint: dict[str, Any] | None = None,
+                    keel_guide: dict[str, Any] | None = None) -> dict[str, Any]:
     """Write one TTR case spec as a modular-generator ``ProjectInputSpec`` dict.
 
     Units out are OrcaFlex units: m, te, kN. The line type mass per length
@@ -482,6 +533,20 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
             wellhead) spans ``z`` in ``[(k-1) Lj/n, k Lj/n]`` at the taper
             wall of its midpoint. The tensioner target is then
             ``TF sum(w_i L_i)`` over the written sections.
+        keel_guide: Optional keel guide of a spar host, every key of
+            ``KEEL_GUIDE_KEYS``: guide elevation above the wellhead ``z_k``
+            (m, as ``keel_elevation_m`` of
+            :func:`~digitalmodel.subsea.riser.ttr_keel.screen_ttr_keel_guide`),
+            lateral stiffness of the guide in each horizontal direction
+            (kN/m) and the plan length of each link (m). It is written as
+            links ``KeelGuide_1..4`` at the plan angles
+            ``KEEL_GUIDE_ANGLES_DEG``, from the host at ``z_k - water depth``
+            in vessel axes to the riser node at arc length ``L - z_k`` from
+            End A. Each link has unstretched length equal to the link
+            length (no preload in the written geometry) and stiffness half
+            the lateral stiffness, so an opposed pair gives the lateral
+            stiffness. A large stiffness approaches the rigid pinned guide
+            of the screen; its value is a caller input.
 
     Accepted domain: the case is checked as in :func:`run_ttr_case` (the
     line length is water depth plus top elevation). In ``bridge`` (checked
@@ -492,11 +557,15 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
     finite; ``tensioner_count`` is a positive Python or NumPy integer. In
     ``stress_joint``: length and base wall finite and positive, the end
     stiffness finite and non-negative, ``section_count`` a positive integer.
+    In ``keel_guide``: every value finite and positive, the elevation below
+    the water depth and, with a stress joint, above the joint top.
 
     Raises:
         ValueError: A bridge key is missing or unknown, or the case holds a
             non-zero distributed current load, or a stress-joint input is
-            missing, unknown or out of range.
+            missing, unknown or out of range, or a keel guide is given for a
+            TLP, at or above mean water level, or at or below the stress
+            joint top.
         TypeError: A value is not a real scalar (from ``validate``).
     """
     c = _checked(case)
@@ -520,6 +589,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
     casing_type = _line_type("ttr_casing", od, bore, riser, b)
     line_types = [casing_type]
     joint = None if stress_joint is None else _stress_joint(stress_joint, length, wall)
+    guide = None if keel_guide is None else _keel_guide(keel_guide, c, joint)
     uniform = length if joint is None else length - joint["length_m"]
     sections = [{"line_type": "ttr_casing", "length": uniform,
                  "segment_length": min(b["segment_length_m"], uniform)}]
@@ -553,6 +623,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
                        "primary_motion": "None", "superimposed_motion": "None",
                        "included_in_statics": "None"},
             "line_types": line_types,
+            "links": [] if guide is None else _keel_guide_links(guide, c),
             "lines": [{
                 "name": "TTR",
                 "configuration": "free_hanging",
@@ -603,20 +674,9 @@ def stress_joint_step_difference(case: dict[str, Any], *,
         ValueError: A stress-joint input is missing, unknown or out of range,
             or the screen rejects the case.
     """
-    from digitalmodel.subsea.riser.ttr_stress_joint import screen_ttr_tapered_stress_joint
-
     c = _checked(case)
-    riser, crit = c["riser"], c["criteria"]
-    joint = _stress_joint(stress_joint, c["length_m"], riser["wall_thickness_m"])
-    screen = screen_ttr_tapered_stress_joint(
-        length_m=c["length_m"], outer_diameter_m=riser["outer_diameter_m"],
-        wall_thickness_m=riser["wall_thickness_m"], youngs_modulus_pa=riser["youngs_modulus_pa"],
-        top_offset_m=c["top_offset_m"], current_load_n_per_m=c["current_load_n_per_m"],
-        minimum_tension_factor=crit["minimum_tension_factor"],
-        stroke_capacity_m=crit["stroke_capacity_m"],
-        stress_joint_length_m=joint["length_m"],
-        stress_joint_base_wall_thickness_m=joint["base_wall_thickness_m"],
-        tension_factor=c["tension_factor"], **_densities(c))
+    joint = _stress_joint(stress_joint, c["length_m"], c["riser"]["wall_thickness_m"])
+    screen = _tapered_screen(c, joint)
     written = _written_weight_n(c, joint)
     exact = screen.total_submerged_weight_n
     tf = c["tension_factor"]
@@ -629,4 +689,150 @@ def stress_joint_step_difference(case: dict[str, Any], *,
         "written_top_tension_n": tf * written,
         "screen_top_tension_n": screen.top_tension_n,
         "top_tension_difference_n": screen.top_tension_n - tf * written,
+    }
+
+
+def _tapered_screen(c: dict[str, Any], joint: dict[str, Any]):
+    """:func:`screen_ttr_tapered_stress_joint` for a checked case and joint."""
+    from digitalmodel.subsea.riser.ttr_stress_joint import screen_ttr_tapered_stress_joint
+
+    riser, crit = c["riser"], c["criteria"]
+    return screen_ttr_tapered_stress_joint(
+        length_m=c["length_m"], outer_diameter_m=riser["outer_diameter_m"],
+        wall_thickness_m=riser["wall_thickness_m"], youngs_modulus_pa=riser["youngs_modulus_pa"],
+        top_offset_m=c["top_offset_m"], current_load_n_per_m=c["current_load_n_per_m"],
+        minimum_tension_factor=crit["minimum_tension_factor"],
+        stroke_capacity_m=crit["stroke_capacity_m"],
+        stress_joint_length_m=joint["length_m"],
+        stress_joint_base_wall_thickness_m=joint["base_wall_thickness_m"],
+        tension_factor=c["tension_factor"], **_densities(c))
+
+
+#: Grid intervals per stepped section at the finer of the two stepped solves.
+_STEP_NODES_PER_SECTION = 16
+_STEP_MAX_INTERVALS = 200_000
+
+
+def _relative(value: float, reference: float) -> float:
+    """``(value - reference) / reference``; 0 when both are zero (an unloaded riser), inf when only the reference is."""
+    if reference == 0.0:
+        return 0.0 if value == 0.0 else math.copysign(math.inf, value)
+    return (value - reference) / reference
+
+
+def stress_joint_step_bending(case: dict[str, Any], *,
+                              stress_joint: dict[str, Any]) -> dict[str, Any]:
+    """Bending of the stepped stress joint of :func:`to_modular_spec` against the tapered screen.
+
+    The stepped joint (``section_count`` sections at the taper wall of each
+    section midpoint, each with its own ``EI`` and submerged weight) is solved
+    on the beam of
+    :func:`~digitalmodel.subsea.riser.ttr_stress_joint.screen_ttr_tapered_stress_joint`:
+    clamped at the wellhead, pinned at the host offset, top tension
+    ``TF sum(w_i L_i)`` as the bridge writes it. The bridge's wellhead end
+    stiffness is not used, so that only the stepping differs from the screen.
+    The stepped solve runs on two uniform grids, the finer with about
+    ``16`` intervals per section, and the wellhead moment and peak joint
+    bending stress are extrapolated to zero spacing at first order
+    (``2 f_fine - f_coarse``), since ``EI`` jumps at the section ends; the
+    grid nodes fall on the section ends when the line length is a whole
+    number of section lengths, otherwise ``grid_relative_change`` is larger. The
+    bending stress of each section is ``|M| (OD_i / 2) / I_i`` at the grid
+    nodes in it and at its two ends.
+
+    The wellhead section has the wall ``tb + (t - tb) / (2 n)``, below the
+    taper's base wall ``tb``, so the peak stress at the wellhead is overstated
+    at first order in ``1 / n``; the wellhead moment converges faster. This is
+    a representation check of the stepped joint on the same solver, not an
+    independent validation; the bridge's OrcaFlex statics are not run.
+
+    Args:
+        case: A case from :func:`ttr_case`.
+        stress_joint: The same mapping passed to :func:`to_modular_spec`.
+
+    Returns:
+        ``section_count``; ``stepped_base_moment_nm``, ``screen_base_moment_nm``
+        and ``base_moment_relative_difference``; ``stepped_peak_stress_pa``,
+        ``screen_peak_stress_pa``, ``peak_stress_relative_difference`` and the
+        two peak locations (m above the wellhead); ``base_section_stiffness_ratio``
+        (``EI`` of the wellhead section over the taper's ``EI`` at the wellhead);
+        ``grid_relative_change``, the larger relative change of the two stepped
+        values between the fine grid and the extrapolation. With no top offset
+        and no current both models carry no bending, and every relative
+        difference is 0.
+
+    Raises:
+        ValueError: A stress-joint input is missing, unknown or out of range,
+            or the screen rejects the case.
+    """
+    from digitalmodel.subsea.riser.ttr_stress_joint import _solve
+
+    c = _checked(case)
+    riser, length = c["riser"], c["length_m"]
+    od, wall = riser["outer_diameter_m"], riser["wall_thickness_m"]
+    joint = _stress_joint(stress_joint, length, wall)
+    screen = _tapered_screen(c, joint)
+    bore, dens, e_mod = od - 2.0 * wall, _densities(c), riser["youngs_modulus_pa"]
+    n, lj = joint["section_count"], joint["length_m"]
+    dz = lj / n
+    walls = np.array([t for _, t, _ in sorted(_joint_steps(joint, wall))])
+    ods = bore + 2.0 * walls
+    inertia = math.pi / 64.0 * (ods**4 - bore**4)
+    w_sec = np.array([submerged_weight_n_per_m(outer_diameter_m=o, wall_thickness_m=t, **dens)
+                      for o, t in zip(ods, walls)])
+    w_r = submerged_weight_n_per_m(outer_diameter_m=od, wall_thickness_m=wall, **dens)
+    edges = np.concatenate([[0.0], np.cumsum(w_sec * dz)])
+    written = _written_weight_n(c, joint)
+    t_base = c["tension_factor"] * written - written
+
+    def section(z):
+        return np.clip(np.floor(np.asarray(z, dtype=float) / dz).astype(int), 0, n - 1)
+
+    def ei_of(z):
+        z = np.asarray(z, dtype=float)
+        return e_mod * np.where(z < lj, inertia[section(z)], math.pi / 64.0 * (od**4 - bore**4))
+
+    def tension_of(z):
+        z = np.asarray(z, dtype=float)
+        zj = np.minimum(z, lj)
+        k = section(zj)
+        return t_base + edges[k] + w_sec[k] * (zj - k * dz) + w_r * np.maximum(z - lj, 0.0)
+
+    def solve(intervals):
+        z, _, moment, _ = _solve(length, c["top_offset_m"], c["current_load_n_per_m"],
+                                 intervals, ei_of, tension_of)
+        best, where = 0.0, 0.0
+        for k in range(n):
+            z0, z1 = k * dz, (k + 1) * dz
+            zz = np.concatenate([[z0], z[(z > z0) & (z < z1)], [z1]])
+            stress = np.abs(np.interp(zz, z, moment)) * (ods[k] / 2.0) / inertia[k]
+            j = int(np.argmax(stress))
+            if stress[j] > best:
+                best, where = float(stress[j]), float(zz[j])
+        return float(moment[0]), best, where
+
+    coarse_n = math.ceil(length / dz * _STEP_NODES_PER_SECTION / 2)
+    lam = math.sqrt(e_mod * float(inertia[-1]) / (c["tension_factor"] * written))
+    coarse_n = max(coarse_n, math.ceil(length / (lam / 40.0)))
+    per = length / dz
+    if abs(per - round(per)) < 1e-9:  # grid nodes on the section ends
+        coarse_n = math.ceil(coarse_n / round(per)) * round(per)
+    coarse_n = min(coarse_n, _STEP_MAX_INTERVALS // 2)
+    m_c, s_c, _ = solve(coarse_n)
+    m_f, s_f, at = solve(2 * coarse_n)
+    m_x, s_x = 2.0 * m_f - m_c, 2.0 * s_f - s_c
+    ei_taper_base = math.pi / 64.0 * ((bore + 2.0 * joint["base_wall_thickness_m"]) ** 4 - bore**4)
+    return {
+        "section_count": n,
+        "stepped_base_moment_nm": m_x,
+        "screen_base_moment_nm": screen.base_moment_nm,
+        "base_moment_relative_difference": _relative(m_x, screen.base_moment_nm),
+        "stepped_peak_stress_pa": s_x,
+        "screen_peak_stress_pa": screen.peak_joint_bending_stress_pa,
+        "peak_stress_relative_difference":
+            _relative(s_x, screen.peak_joint_bending_stress_pa),
+        "stepped_peak_stress_location_m": at,
+        "screen_peak_stress_location_m": screen.peak_joint_bending_stress_location_m,
+        "base_section_stiffness_ratio": float(inertia[0]) / ei_taper_base,
+        "grid_relative_change": max(abs(_relative(m_f, m_x)), abs(_relative(s_f, s_x))),
     }

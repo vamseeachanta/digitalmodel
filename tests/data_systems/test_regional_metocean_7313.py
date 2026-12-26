@@ -101,6 +101,9 @@ def test_catalogue_still_records_north_west_shelf_cyclone_extremes_as_open(catal
 
 
 def test_cape_naturaliste_region_names_the_uncounted_waverider_fl_years(catalogue):
-    # The 2004-2010 files name another instrument (Datawell Waverider FL); they are not counted.
+    # Source attribute ``instrument``: the files up to 2010-02-10 name Datawell Waverider FL;
+    # the 2010-02-11 to 2010-12-31 file names the MK III but lies before the 2011 window.
     reason = catalogue.regions["sw_australia_cape_naturaliste_02"]["not_established"]
-    assert "2004-2010" in reason and "Waverider FL" in reason
+    assert "2004-2010 files name another instrument" not in reason
+    assert "up to 2010-02-10" in reason and "Waverider FL" in reason
+    assert "2010-02-11 to 2010-12-31" in reason and "MK III" in reason
