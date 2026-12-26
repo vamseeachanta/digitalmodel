@@ -214,6 +214,7 @@ flowchart LR
     sp0 --> p0
     ap0_0["docs/api/artificial-lift/dynacard-troubleshooting.json<br/>committed"]
     sp0 --> ap0_0
+    ap0_0 --> tidy
   end
   subgraph g_buckling["buckling"]
     p1["docs/api/buckling/ship-panel-buckling.html<br/>inline, no generator"]

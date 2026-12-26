@@ -401,6 +401,60 @@ def sloshing_resonance_rows(doc: dict | None = None) -> list[dict]:
     return out
 
 
+#: Health status labels of scripts/capabilities/build_dynacard_troubleshooting.py
+#: `_health_status`.
+_DYNACARD_SEVERITY = frozenset({"normal", "warning", "critical", "failure"})
+
+
+def _whole(name: str, value: object, low: int) -> int:
+    number = non_negative(name, value)
+    if not number.is_integer() or number < low:
+        raise ValueError(f"{name} must be a whole number >= {low}, got {value!r}")
+    return int(number)
+
+
+def dynacard_case_rows(doc: dict | None = None) -> list[dict]:
+    """cases[] with nested metrics -> one row per synthetic card failure mode.
+
+    Domain: mode, title, classification and model_version non-empty text, each
+    mode once; severity one of _DYNACARD_SEVERITY; confidence in [0, 1]; seed a
+    whole number >= 0 and n_points >= 1; fluid, peak and minimum loads (lbf)
+    finite, peak >= minimum; card area (in-lbf) and area vs healthy (%)
+    non-negative. Values are copied, not solved; symptom, actions and the
+    differential list are page text and are not published.
+    """
+    doc = _load("artificial-lift/dynacard-troubleshooting.json") if doc is None else doc
+    cases = doc["cases"]
+    if not isinstance(cases, list) or not cases:
+        raise ValueError("cases must be a non-empty list")
+    out: list[dict] = []
+    seen = set()
+    for c in cases:
+        mode = _text("mode", c["mode"])
+        if mode in seen:
+            raise ValueError(f"duplicate dynacard mode {mode!r}")
+        seen.add(mode)
+        severity = _text("severity", c["severity"])
+        if severity not in _DYNACARD_SEVERITY:
+            raise ValueError(f"unknown dynacard severity {severity!r}")
+        m = c["metrics"]
+        loads = {k: finite(k, m[k])
+                 for k in ("fluid_load_lbs", "peak_load_lbs", "min_load_lbs")}
+        if loads["peak_load_lbs"] < loads["min_load_lbs"]:
+            raise ValueError(f"{mode} peak load is below its minimum load")
+        out.append({
+            "mode": mode, "title": _text("title", c["title"]), "severity": severity,
+            "classification": _text("classification", c["classification"]),
+            "confidence": in_range("confidence", c["confidence"], 0, 1),
+            "model_version": _text("model_version", c["model_version"]),
+            "seed": _whole("seed", c["seed"], 0),
+            "n_points": _whole("n_points", c["n_points"], 1),
+            **loads,
+            **{k: non_negative(k, m[k]) for k in ("card_area_inlb", "area_vs_healthy_pct")},
+        })
+    return out
+
+
 #: dataset id -> {table name: builder}. Grouped per the epic's decision 1 — one dataset
 #: per coherent projection, several capabilities to a dataset.
 DATASETS = {
@@ -412,7 +466,7 @@ DATASETS = {
         "cathodic_protection": cathodic_protection_rows,
         "galvanic_compatibility": galvanic_rows,
     },
-    "digitalmodel-artificial-lift": {"ipr": ipr_rows},
+    "digitalmodel-artificial-lift": {"ipr": ipr_rows, "dynacard_cases": dynacard_case_rows},
     "digitalmodel-mooring": {"anchor_holding": anchor_holding_rows},
     "digitalmodel-hydro": {
         "ship_resistance": ship_resistance_rows,

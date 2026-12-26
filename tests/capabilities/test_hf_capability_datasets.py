@@ -295,7 +295,7 @@ def test_original_json_export_command_includes_new_tables(tmp_path, monkeypatch)
         )
         == 330
     )
-    assert len(list(tmp_path.rglob("*.json"))) == 14  # 12 + two sloshing tables
+    assert len(list(tmp_path.rglob("*.json"))) == 15  # 12 + two sloshing + dynacard
 
 
 def _casing_doc():
@@ -624,3 +624,107 @@ def test_sloshing_curve_frequency_limits(key, lc, limit):
     point[1] = np.nextafter(limit, np.inf)
     with pytest.raises(ValueError, match="omega1"):
         builder.sloshing_master_curve_rows(doc)
+
+
+def _dynacard_doc():
+    """Arbitrary projection inputs shaped like dynacard-troubleshooting.json."""
+    case = {"mode": "NORMAL", "seed": 7, "title": "t", "severity": "normal",
+            "symptom": "s", "actions": ["a"], "classification": "NORMAL",
+            "confidence": 1.0, "differential": [], "model_version": "1.0",
+            "metrics": {"fluid_load_lbs": 9.0, "peak_load_lbs": 15.0,
+                        "min_load_lbs": 4.0, "card_area_inlb": 11.0,
+                        "area_vs_healthy_pct": 100.0},
+            "n_points": 100}
+    return {"cases": [case, {**case, "mode": "ROD_PARTING", "severity": "failure",
+                             "classification": "ROD_PARTING", "confidence": 0.5,
+                             "metrics": {**case["metrics"], "min_load_lbs": -1.0}}]}
+
+
+def test_dynacard_cases_flatten_metrics_one_row_per_case():
+    rows = builder.dynacard_case_rows(_dynacard_doc())
+    assert [r["mode"] for r in rows] == ["NORMAL", "ROD_PARTING"]
+    assert rows[1] == {
+        "mode": "ROD_PARTING", "title": "t", "severity": "failure",
+        "classification": "ROD_PARTING", "confidence": 0.5,
+        "model_version": "1.0", "seed": 7, "n_points": 100,
+        "fluid_load_lbs": 9.0, "peak_load_lbs": 15.0, "min_load_lbs": -1.0,
+        "card_area_inlb": 11.0, "area_vs_healthy_pct": 100.0,
+    }
+
+
+def test_dynacard_cases_accept_numpy_integers():
+    doc = _dynacard_doc()
+    doc["cases"][0].update(seed=np.int32(7), n_points=np.int64(100))
+    doc["cases"][0]["metrics"]["peak_load_lbs"] = np.int32(15)
+    row = builder.dynacard_case_rows(doc)[0]
+    assert (row["seed"], row["n_points"], row["peak_load_lbs"]) == (7, 100, 15.0)
+    assert type(row["seed"]) is int and type(row["n_points"]) is int
+
+
+@pytest.mark.parametrize("bad", [float("nan"), None, True, np.bool_(True), 1j, "7",
+                                 float("inf"), np.datetime64("2026-01-01"),
+                                 np.ma.masked])
+@pytest.mark.parametrize("where", ["confidence", "seed", "n_points", "fluid_load_lbs",
+                                   "min_load_lbs", "card_area_inlb",
+                                   "area_vs_healthy_pct"])
+def test_dynacard_projection_refuses_non_finite_or_non_real(bad, where):
+    doc = _dynacard_doc()
+    case = doc["cases"][0]
+    (case if where in case else case["metrics"])[where] = bad
+    with pytest.raises((TypeError, ValueError)):
+        builder.dynacard_case_rows(doc)
+
+
+@pytest.mark.parametrize("change", [
+    lambda c: c.update(severity="minor"),
+    lambda c: c.update(mode=""),
+    lambda c: c.update(title=7),
+    lambda c: c.update(classification=None),
+    lambda c: c.update(confidence=1.0000001),
+    lambda c: c.update(confidence=-0.1),
+    lambda c: c.update(seed=7.5),
+    lambda c: c.update(n_points=0),
+    lambda c: c["metrics"].update(card_area_inlb=-1.0),
+    lambda c: c["metrics"].update(peak_load_lbs=3.0),  # below min_load_lbs
+    lambda c: c["metrics"].pop("fluid_load_lbs"),
+    lambda c: c.pop("metrics"),
+])
+def test_dynacard_projection_refuses_malformed_records(change):
+    doc = _dynacard_doc()
+    change(doc["cases"][0])
+    with pytest.raises((KeyError, TypeError, ValueError)):
+        builder.dynacard_case_rows(doc)
+
+
+@pytest.mark.parametrize("cases", [[], {}, "", None])
+def test_dynacard_projection_refuses_empty_or_non_list_cases(cases):
+    with pytest.raises((TypeError, ValueError)):
+        builder.dynacard_case_rows({"cases": cases})
+
+
+def test_dynacard_projection_refuses_duplicate_modes():
+    doc = _dynacard_doc()
+    doc["cases"][1]["mode"] = "NORMAL"
+    with pytest.raises(ValueError, match="duplicate"):
+        builder.dynacard_case_rows(doc)
+
+
+def test_dynacard_edges_are_on_the_limits():
+    """Confidence exactly 0 and 1, zero area and peak equal to min are kept."""
+    doc = _dynacard_doc()
+    doc["cases"][0].update(confidence=0.0)
+    doc["cases"][1].update(confidence=0.1 * 10)  # 1.0 built from decimal steps
+    doc["cases"][0]["metrics"].update(card_area_inlb=0.0, area_vs_healthy_pct=0.0,
+                                      peak_load_lbs=4.0)
+    rows = builder.dynacard_case_rows(doc)
+    assert [r["confidence"] for r in rows] == [0.0, 1.0]
+
+
+def test_committed_dynacard_sidecar_projects_eight_cases():
+    """build_dynacard_troubleshooting.py USE_CASES: eight modes, the healthy
+    baseline at exactly 100.0 % of its own card area."""
+    rows = builder.DATASETS["digitalmodel-artificial-lift"]["dynacard_cases"]()
+    assert len(rows) == 8 and len({r["mode"] for r in rows}) == 8
+    normal = next(r for r in rows if r["mode"] == "NORMAL")
+    assert normal["area_vs_healthy_pct"] == 100.0
+    assert normal["card_area_inlb"] == 1130246.0
