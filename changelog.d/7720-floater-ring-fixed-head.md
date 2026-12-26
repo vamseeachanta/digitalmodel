@@ -1,0 +1,1 @@
+- `ring_main_mesh` takes `supply_heads_m`: further supply nodes held at a fixed piezometric head, their flows found by Newton iteration around the Hardy Cross balance (#7720).
