@@ -16,9 +16,9 @@ with a named source. ``run_case`` solves a spec with the static axial ledger of
 ``digitalmodel.drilling_riser.landing_string`` (hydrostatic fluids, effective
 payload). ``expand_matrix`` varies payload, overpull and annulus fluid density.
 
-Not established by this slice: open-water C/WO riser rows, joint-by-joint
-stack-ups with tool joints, EDP/LRP and surface-tree masses, and the
-modular-generator bridge (the B01 string is a line inside another line).
+Joint-by-joint stack-ups with tool joints, grade and tensile yields from
+public data sheets are in ``landing_string_joints``. Not established by this
+module: open-water C/WO riser rows and EDP/LRP and surface-tree masses.
 """
 
 from __future__ import annotations

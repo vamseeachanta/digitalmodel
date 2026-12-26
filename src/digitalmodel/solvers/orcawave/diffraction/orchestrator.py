@@ -235,13 +235,14 @@ class OrcaWaveOrchestrator:
         logger.info(f"Executing: {batch_script}")
         
         try:
-            # Pass configuration file as argument
+            # No shell=True (Bandit B602). On Windows a .bat still runs
+            # under cmd.exe, which parses the command line, so a config
+            # path must not contain % or &.
             result = subprocess.run(
                 [str(batch_script), str(self.config_path)],
                 cwd=str(self.scripts_dir),
                 capture_output=True,
                 text=True,
-                shell=True
             )
             
             # #7050: a licence denial is its own failure kind and outranks
