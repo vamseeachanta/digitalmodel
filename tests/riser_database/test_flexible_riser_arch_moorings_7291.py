@@ -119,13 +119,17 @@ def test_arch_hydrodynamics(rows):
         assert arch["added_mass_coefficient"] == [0.7, 0.3, 2.6]
 
 
-def test_moorings_reach_the_neutral_case_and_the_bridge_still_refuses(rows):
+def test_moorings_reach_the_neutral_case_and_the_bridge(rows):
     waves = [{"name": "source", "height_m": 7.0, "period_s": 8.0}]
     (case,) = expand_cases([rows["orcina-a02-steep-s"]], waves=waves, vessel_offsets_m=[0.0])
     geometry = case["geometry"]
     assert geometry["arch_moorings"] == rows["orcina-a02-steep-s"]["arch_moorings"]
+    names = [line["name"] for line in to_modular_spec(case)["riser"]["lines"]]
+    assert names[2:] == ["Tether E", "Tether W", "Bridle NE", "Bridle SE", "Bridle NW",
+                         "Bridle SW"]
+    (pliant,) = expand_cases([rows["orcina-a02-pliant-s"]], waves=waves, vessel_offsets_m=[0.0])
     with pytest.raises(ValueError, match="mid-water arch"):
-        to_modular_spec(case)
+        to_modular_spec(pliant)
 
 
 def _copy_with(tmp_path, change):

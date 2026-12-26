@@ -30,7 +30,7 @@ DATABASES = frozenset(
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
         "seabed_roughness", "seawater_properties", "marine_growth", "f110_friction_bounds",
-        "f109_peak_load_coefficients",
+        "f109_peak_load_coefficients", "f109_soil_friction",
         "slwr_design_bases",
     }
 )
@@ -40,6 +40,8 @@ DATABASES = frozenset(
 # Basis: docs/plans/engineering-databases-plan-lite.md, Numerical validation basis;
 # PEP 485 (2015), "Proposed Implementation", https://peps.python.org/pep-0485/.
 CONSISTENCY_REL_TOL = 1e-6
+# ITTC 7.5-02-01-03 (2011) tables held in data/seawater_properties (#7314).
+SEAWATER_TABLES = ("Table 3", "Table 4")
 # DNV-RP-F109 (2010) Sec. 3.6: the table that holds each peak load coefficient.
 F109_PEAK_COEFFICIENT_TABLES = {"C_Y": "Table 3-9", "C_Z": "Table 3-10"}
 # M* row heads of Tables 3-9 and 3-10 (page 18), smallest first.
@@ -153,6 +155,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             raise CatalogueValidationError(
                 f"{row['coefficient']} citation table must be {expected}"
             )
+    elif database == "f109_soil_friction":
+        pass  # Sec. 3.4.6 states the values in text, not a table; the schema bounds them.
     elif database == "seabed_roughness":
         if citation["table"] != "Table 3-1":
             raise CatalogueValidationError("seabed roughness citation table must be Table 3-1")
@@ -214,13 +218,14 @@ def _half_last_digit(value: float, significant: int) -> float:
 
 
 def _check_seawater_row(row: dict[str, Any], citation: dict[str, Any]) -> None:
-    """ITTC 7.5-02-01-03 (2011) Table 3: nu = mu / rho to the printed rounding.
+    """ITTC 7.5-02-01-03 (2011) Tables 3 and 4: nu = mu / rho to the printed rounding.
 
-    Table 3 prints mu to 1e-6 Pa s and nu to five significant figures, so
+    Both tables print mu to 1e-6 Pa s and nu to five significant figures, so
     |nu rho - mu| may reach 0.5e-6 Pa s plus half a last digit of nu times rho.
     """
-    if citation["table"] != "Table 3":
-        raise CatalogueValidationError("seawater properties citation table must be Table 3")
+    if citation["table"] not in SEAWATER_TABLES:
+        raise CatalogueValidationError(
+            "seawater properties citation table must be Table 3 or Table 4")
     nu, rho, mu = (row[k] for k in (
         "kinematic_viscosity_m2_s", "density_kg_m3", "dynamic_viscosity_pa_s"))
     bound = 0.5e-6 + _half_last_digit(nu, 5) * rho
@@ -705,8 +710,29 @@ def load_free_span(
 def load_on_bottom_stability(
     directory: str | Path, *, allow_synthetic: bool = False
 ) -> list[dict[str, Any]]:
-    """Load the validated on-bottom stability safety factor catalogue (#7297)."""
-    return load_database("on_bottom_stability", directory, allow_synthetic=allow_synthetic)
+    """Load the validated on-bottom stability safety factor catalogue (#7297).
+
+    Each (table, soil, safety class) cell appears once, and within each table
+    and soil the factors present must increase strictly from safety class low
+    to normal to high, as in DNV-RP-F109 (2010) Tables 3-5 to 3-8.
+    """
+    rows = load_database("on_bottom_stability", directory, allow_synthetic=allow_synthetic)
+    cells: dict[tuple[str, str], dict[str, float]] = {}
+    for row in rows:
+        by_class = cells.setdefault((row["table"], row["soil"]), {})
+        if row["safety_class"] in by_class:
+            raise CatalogueValidationError(
+                f"duplicate gamma_SC cell: Table {row['table']}, {row['soil']}, "
+                f"safety class {row['safety_class']}"
+            )
+        by_class[row["safety_class"]] = row["value"]
+    for (table, soil), by_class in cells.items():
+        values = [by_class[c] for c in ("low", "normal", "high") if c in by_class]
+        if any(b <= a for a, b in zip(values, values[1:])):
+            raise CatalogueValidationError(
+                f"gamma_SC for Table {table}, {soil} must increase low < normal < high"
+            )
+    return rows
 
 
 def load_seabed_roughness(
@@ -728,6 +754,20 @@ def load_seabed_roughness(
     return rows
 
 
+def load_f109_soil_friction(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the DNV-RP-F109 (2010) Sec. 3.4.6 soil friction catalogue (#7297).
+
+    One row per soil and pipe coating; a duplicate is refused.
+    """
+    rows = load_database("f109_soil_friction", directory, allow_synthetic=allow_synthetic)
+    keys = [(row["soil"], row["pipe_coating"]) for row in rows]
+    if len(set(keys)) != len(keys):
+        raise CatalogueValidationError("duplicate soil and pipe coating")
+    return rows
+
+
 def load_f110_friction_bounds(
     directory: str | Path, *, allow_synthetic: bool = False
 ) -> list[dict[str, Any]]:
@@ -745,24 +785,44 @@ def load_f110_friction_bounds(
 
 
 def load_seawater_properties(
-    directory: str | Path, *, allow_synthetic: bool = False
+    directory: str | Path, *, allow_synthetic: bool = False, table: str = "Table 3"
 ) -> list[dict[str, Any]]:
-    """Load the standard seawater catalogue, ITTC 7.5-02-01-03 (2011) Table 3 (#7314).
+    """Load the rows of one table of the seawater catalogue, ITTC 7.5-02-01-03 (2011) (#7314).
 
-    Rows run from the coldest to the warmest temperature at one salinity;
-    temperature must increase strictly, and density, dynamic and kinematic
-    viscosity must fall from row to row, as in the table (1 to 30 degC).
+    ``table`` is ``"Table 3"`` (the default: standard salinity, 1 to 30 degC)
+    or ``"Table 4"`` (15 degC, absolute salinity 10 to 40 g/kg). Table 3 rows
+    run from the coldest to the warmest temperature at one salinity; density,
+    dynamic and kinematic viscosity must fall from row to row. Table 4 rows
+    run from the lowest to the highest salinity at one temperature; density,
+    dynamic and kinematic viscosity must rise and vapour pressure must fall,
+    as in the printed table.
     """
-    rows = load_database("seawater_properties", directory, allow_synthetic=allow_synthetic)
-    temperatures = [row["temperature_c"] for row in rows]
-    if any(b <= a for a, b in zip(temperatures, temperatures[1:])):
-        raise CatalogueValidationError("temperature_c must increase from row to row")
+    if table not in SEAWATER_TABLES:
+        raise ValueError(f"table must be Table 3 or Table 4, not {table!r}")
+    every = load_database("seawater_properties", directory, allow_synthetic=allow_synthetic)
+    rows = [row for row in every if row["citation"]["table"] == table]
+    if not rows:
+        raise CatalogueValidationError(f"the catalogue holds no {table} rows")
+    axis, fixed, label = (
+        ("temperature_c", "absolute_salinity_g_kg", "one absolute salinity")
+        if table == "Table 3"
+        else ("absolute_salinity_g_kg", "temperature_c", "one temperature")
+    )
+    steps = [row[axis] for row in rows]
+    if any(b <= a for a, b in zip(steps, steps[1:])):
+        raise CatalogueValidationError(f"{axis} must increase from row to row")
+    rising = table == "Table 4"
     for key in ("density_kg_m3", "dynamic_viscosity_pa_s", "kinematic_viscosity_m2_s"):
         values = [row[key] for row in rows]
-        if any(b >= a for a, b in zip(values, values[1:])):
-            raise CatalogueValidationError(f"{key} must fall as temperature rises")
-    if len({row["absolute_salinity_g_kg"] for row in rows}) != 1:
-        raise CatalogueValidationError("Table 3 rows share one absolute salinity")
+        if any((b <= a) if rising else (b >= a) for a, b in zip(values, values[1:])):
+            trend = "rise as salinity rises" if rising else "fall as temperature rises"
+            raise CatalogueValidationError(f"{key} must {trend}")
+    if rising:
+        pressures = [row["vapour_pressure_mpa"] for row in rows]
+        if any(b >= a for a, b in zip(pressures, pressures[1:])):
+            raise CatalogueValidationError("vapour_pressure_mpa must fall as salinity rises")
+    if len({row[fixed] for row in rows}) != 1:
+        raise CatalogueValidationError(f"{table} rows share {label}")
     return rows
 
 

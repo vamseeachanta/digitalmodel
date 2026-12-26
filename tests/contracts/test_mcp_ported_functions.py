@@ -339,6 +339,20 @@ def _box_hydro_coefficients(fn):
     return result["added_mass"]["A"]
 
 
+def _chilled_water_plant_screen(fn):
+    # Issue #8043 tool example: 1 MW, 7 to 13 degC, 350 kW chillers N+1, f = 0.02 on a 200 m main.
+    result = fn(
+        it_load_kw=1000.0, supply_c=7.0, return_c=13.0, chiller_capacity_kw=350.0,
+        redundancy="N+1", pump_capacity_m3_s=0.025, velocity_limit_m_s=2.0,
+        candidate_bores_m=[0.15, 0.2, 0.25],
+        main={"length_m": 200.0, "friction_factor": 0.02, "minor_loss_k": 10.0},
+        fixed_head_m=15.0, pump_efficiency=0.75,
+    )
+    assert (result["chillers"]["required"], result["chillers"]["installed"]) == (3, 4)
+    assert result["main"]["bore_m"] == 0.2
+    assert math.isclose(result["pump_power"]["shaft_power_w"], 9063.457146974608, rel_tol=REL_TOL)
+    return result
+
 def _buried_pipe_cover_screen(fn):
     # Tool example (#7717 test case): 0.8 m sand and 1.0 m rock over a 0.5 m pipe.
     layers = [
@@ -357,6 +371,56 @@ def _buried_pipe_cover_screen(fn):
         flotation_safety_factor=1.0,
         required_download_n_per_m=6000,
     )
+
+
+def _arc_flash_incident_energy_lee(fn):
+    # Issue #8056 tool example: Lee method, 34.5 kV, 20 kA, 0.1 s at 914.4 mm.
+    result = fn(system_voltage_kv=34.5, bolted_fault_current_ka=20.0, clearing_time_s=0.1,
+                working_distance_mm=914.4)
+    assert math.isclose(result.arc_flash_boundary_mm, 5425.60056504308, rel_tol=REL_TOL)
+    assert result.within_ieee_1584_voltage_range is False
+    return result
+
+def _tolerance_stackup_1d(fn):
+    # Tool example: housing 30.5 +/- 0.2 less spacer 10 +/- 0.1 and shaft 20 +/- 0.2, RSS.
+    chain = [
+        {"name": "housing", "nominal": 30.5, "tol": 0.2},
+        {"name": "spacer", "nominal": 10, "tol": 0.1, "direction": -1},
+        {"name": "shaft", "nominal": 20, "tol": 0.2, "direction": -1},
+    ]
+    return fn(chain, method="rss", lower_spec=0, upper_spec=1)["rss"]
+
+
+def _generator_sizing_screen(fn):
+    # Issue #8065 tool example: 1800 kW peak at 1500 m and 40 C, 1000 kW units, n+1.
+    result = fn(
+        [900, 1800, 1200], 400.0, 600.0, 0.8, 1500.0, 40.0, "n+1",
+        unit_rating_kw=1000.0, altitude_derate_pct_per_100m=1.0, derate_above_altitude_m=1000.0,
+        temp_derate_pct_per_c=0.5, derate_above_temp_c=25.0, xd_subtransient_pu=0.15,
+    )
+    assert (result["units_running"], result["units_total"]) == (3, 4)
+    assert math.isclose(result["voltage_dip_pct"], 100.0 * 165.0 / 3915.0, rel_tol=REL_TOL)
+    return result
+
+
+# Issue #7322 tool example: soft clay at the branch edge z/D = 0.05/0.5 = 0.1.
+_SEABED = dict(contact_diameter_m=0.5, su_mudline_kpa=1.0, su_gradient_kpa_per_m=1.5, a=6.0, b=0.25)
+
+
+def _bearing_factor(fn):
+    return fn(0.05 / 0.5, a=6.0, b=0.25)
+
+
+def _ultimate_penetration_resistance_kn_per_m(fn):
+    return fn(penetration_m=0.05, **_SEABED)
+
+
+def _initial_penetration_curve(fn):
+    curve = fn(penetrations_m=[0.05], k_max=200.0, **_SEABED)
+    resistance = float(curve["resistance_kn_per_m"][0])
+    assert math.isclose(float(curve["secant_stiffness_kpa"][0]), resistance / 0.05, rel_tol=REL_TOL)
+    assert math.isclose(float(curve["secant_stiffness_kpa"][0]), 34.54382426169287, rel_tol=REL_TOL)
+    return resistance
 
 
 CALLS = {

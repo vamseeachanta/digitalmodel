@@ -23,7 +23,6 @@
 - Comparison of the system mass with the definition report. The system mass in `basis.yml` is the sum of the ElastoDyn masses (`mass_components`); the blade mass depends on the integration rule by 0.41 % (see `../nrel5mw-rotor/blade_mass.yml`), and mooring line mass is excluded.
 - Nominal line diameter: the MAP input gives the volume-equivalent diameter only.
 - Minimum breaking load.
-- Fairlead pretension. As elastic bars, the eight tendons (EA 1.5E9 N, 151.73 m unstretched over a 152.11 m span) carry 3833.3 kN each at the top, 30,667 kN in all, against a buoyancy surplus of 31,250 kN (1025 kg/m³ × 12179.6 m³ less the system mass). The remainder closes at a 7 mm heave rise. This is a hand balance of the inputs, not a published pretension.
+- Fairlead pretension. As elastic bars, the eight tendons (EA 1.5E9 N, 151.73 m unstretched over a 152.11 m span) carry 3833.3 kN each at the top, 30,667 kN in all, against a buoyancy surplus of 31,250 kN (1025 kg/m³ × 12179.6 m³ less the system mass). The remainder closes at a 7 mm heave rise; `fowt_static_checks.equilibrium`, which solves a tendon as an elastic bar below a span of 1e-6 L, gives 7.145 mm and a mean tendon tension of 3904.0 kN at that rise. This is a balance of the inputs, not a published pretension.
 - Report values, because the definition report was not read for this file.
-- Still-water equilibrium in `fowt_static_checks`: its catenary solve does not converge for a vertical tendon (zero horizontal span), so the TLP spec has only the hand elastic-bar balance in its test.
 - Member drag in the OrcaFlex spec: the HydroDyn member drag (SimplCd 0.6, SimplAxCd 1.0) is not modelled.
