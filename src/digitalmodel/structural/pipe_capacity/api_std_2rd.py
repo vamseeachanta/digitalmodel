@@ -3,6 +3,8 @@
 import math
 from numbers import Real
 
+from digitalmodel.common import validate
+
 
 def is_finite_real(value):
     """Return whether a non-Boolean real is finite in the calculation precision."""
@@ -15,21 +17,33 @@ def is_finite_real(value):
 
 
 def resolve_pressure_value(value):
+    """Return a pressure in psi from a plain value or a fluid column.
+
+    Accepted domain: a finite real scalar (Python or NumPy, any sign; callers
+    that size against external pressure refuse a negative value), or a dict
+    whose ``fluid_density`` (psi/in) and ``fluid_column`` (ft) are finite,
+    nonnegative reals, giving ``fluid_density * fluid_column * 12``.
+    Booleans, NumPy Booleans, numeric strings, complex, datetime, timedelta,
+    masked and non-finite values raise ValueError (checked with
+    ``digitalmodel.common.validate``, whose TypeError is re-raised as ValueError
+    to keep the callers' documented contract).
+    """
     if value is None:
         raise ValueError("A pressure value is required")
-    if isinstance(value, bool):
-        raise ValueError("A Boolean pressure is invalid")
     if isinstance(value, dict):
         if value.get("fluid_density") is None or value.get("fluid_column") is None:
             raise ValueError("Column pressure requires both fluid_density and fluid_column")
-        if any(isinstance(value[field], bool) for field in ("fluid_density", "fluid_column")):
-            raise ValueError("Boolean fluid-column fields are invalid for column pressure")
-        density = float(value["fluid_density"])
-        if not math.isfinite(density) or density < 0:
-            raise ValueError("Fluid density must be finite and nonnegative")
-        pressure = density * float(value["fluid_column"]) * 12.0
+        try:
+            density = validate.non_negative("pressure fluid_density", value["fluid_density"])
+            column = validate.non_negative("pressure fluid_column", value["fluid_column"])
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        pressure = density * column * 12.0
     else:
-        pressure = float(value)
+        try:
+            pressure = validate.real("pressure", value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
     if not math.isfinite(pressure):
         raise ValueError("The resolved pressure must be finite")
     return pressure

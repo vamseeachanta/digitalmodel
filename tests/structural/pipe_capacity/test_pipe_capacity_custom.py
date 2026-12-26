@@ -18,6 +18,8 @@ Engineering values use realistic pipe dimensions (e.g., 12.75" OD, X65 steel).
 """
 
 import math
+
+import numpy as np
 import pytest
 
 from digitalmodel.structural.pipe_capacity.custom.PipeCapacity import (
@@ -120,6 +122,56 @@ class TestResolvePressureValue:
     def test_dict_with_zero_column(self):
         value = {"fluid_density": 0.4433, "fluid_column": 0.0}
         assert _resolve_pressure_value(value) == 0.0
+
+    # #4349: a numeric string ("1000" gave 1,000 psi), a NumPy Boolean
+    # (np.True_ gave 1 psi), complex, timedelta and datetime values are not
+    # pressures, whether given directly or as either fluid-column field.
+    NOT_REAL = [
+        "1000", "abc", "", np.True_, np.bool_(False), 1 + 0j,
+        np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+        np.ma.masked, [1000.0],
+    ]
+
+    @pytest.mark.parametrize("value", NOT_REAL, ids=repr)
+    def test_non_real_pressure_is_rejected(self, value):
+        with pytest.raises(ValueError, match="pressure"):
+            _resolve_pressure_value(value)
+
+    @pytest.mark.parametrize("field", ["fluid_density", "fluid_column"])
+    @pytest.mark.parametrize("value", NOT_REAL + [True, None], ids=repr)
+    def test_non_real_fluid_column_field_is_rejected(self, field, value):
+        column = {"fluid_density": 0.4433, "fluid_column": 5000.0, field: value}
+        with pytest.raises(ValueError, match="fluid_"):
+            _resolve_pressure_value(column)
+
+    @pytest.mark.parametrize("field", ["fluid_density", "fluid_column"])
+    @pytest.mark.parametrize("value", [float("nan"), float("inf"), -1.0])
+    def test_nonfinite_or_negative_fluid_column_field_is_rejected(self, field, value):
+        column = {"fluid_density": 0.4433, "fluid_column": 5000.0, field: value}
+        with pytest.raises(ValueError, match="finite"):
+            _resolve_pressure_value(column)
+
+    def test_missing_fluid_column_field_is_rejected(self):
+        with pytest.raises(ValueError, match="fluid_column"):
+            _resolve_pressure_value({"fluid_density": 0.4433})
+
+    @pytest.mark.parametrize(
+        "value", [np.int32(1500), np.int64(1500), np.float32(1500.0), np.array(1500.0)],
+        ids=repr,
+    )
+    def test_numpy_real_pressure_is_accepted(self, value):
+        assert _resolve_pressure_value(value) == 1500.0
+
+    def test_numpy_fluid_column_fields_are_accepted(self):
+        # 0.5 psi/ft * 100 ft * 12 = 600, the 12 kept from the existing column rule.
+        column = {"fluid_density": np.float64(0.5), "fluid_column": np.int32(100)}
+        assert _resolve_pressure_value(column) == 600.0
+
+    def test_zero_and_negative_plain_pressure_keep_their_value(self):
+        # Callers that size against external pressure refuse a negative value
+        # themselves; the resolver keeps a finite plain pressure unchanged.
+        assert _resolve_pressure_value(0) == 0.0
+        assert _resolve_pressure_value(-14.7) == -14.7
 
 
 class TestIsDnvF101:
