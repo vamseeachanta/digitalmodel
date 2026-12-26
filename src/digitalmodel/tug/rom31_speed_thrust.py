@@ -141,7 +141,9 @@ def ahead_thrust_at_speed(*, propeller: str, speed_fraction: float,
     """
     if propeller not in CURVES:
         raise ValueError(f"propeller must be one of {sorted(CURVES)}, got {propeller!r}")
-    x = _fraction(speed_fraction) * 100.0
+    # Rounded so that station fractions such as 0.55 (55.00000000000001 after
+    # the product) land on their station and not in the next range.
+    x = round(_fraction(speed_fraction) * 100.0, 9)
     bp = _bollard_pull(bollard_pull_t)
     curve = CURVES[propeller]
     start = curve[0][1]

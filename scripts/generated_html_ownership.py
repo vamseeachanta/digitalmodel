@@ -105,6 +105,18 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_viv_analysis_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_installation_pamphlet_module_report.py": (
+        "renders the installation pamphlet splash-zone analysis under "
+        "docs/reports/modules/installation_pamphlet, not docs/api; "
+        "tests/reporting/test_installation_pamphlet_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_riser_results_module_report.py": (
+        "renders the riser results exchange analysis under "
+        "docs/reports/modules/riser_results, not docs/api; "
+        "tests/reporting/test_riser_results_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_jumper_installation_module_report.py": (
         "renders the jumper installation load-screen analysis under "
         "docs/reports/modules/jumper_installation, not docs/api; "
