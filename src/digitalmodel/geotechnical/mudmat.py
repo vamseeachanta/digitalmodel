@@ -45,6 +45,10 @@ from typing import Literal
 
 from digitalmodel.common.limits import within_limit
 
+# Label carried in every result. The drained sq and sgamma are Vesic's (1973)
+# forms, not Brinch Hansen's (1970); see ``_shape_factors`` (issue #8204).
+STANDARD = "DNV-RP-C212 / Brinch Hansen (1970); drained sq, sgamma: Vesic (1973)"
+
 
 @dataclass
 class BearingCapacityResult:
@@ -321,7 +325,7 @@ def mudmat_bearing_capacity(
     vertical_capacity = q_ult * area_eff
 
     return BearingCapacityResult(
-        standard="DNV-RP-C212 / Brinch Hansen (1970)",
+        standard=STANDARD,
         condition=condition,
         Nc=nc,
         Nq=nq,

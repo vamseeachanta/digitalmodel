@@ -46,7 +46,9 @@ def test_selection_and_full_trace_match_independent_arithmetic(sizing, inputs):
         assert row.allowable_sliding_kn == 10 * width**2 / 2
         assert row.bearing_pass is (width >= 2)
         assert row.sliding_pass is (width >= 2)
-        assert row.standard == "DNV-RP-C212 / Brinch Hansen (1970)"
+        assert row.standard == (
+            "DNV-RP-C212 / Brinch Hansen (1970); drained sq, sgamma: Vesic (1973)"
+        )
 
 
 @pytest.mark.parametrize("vertical,horizontal,selected", [
