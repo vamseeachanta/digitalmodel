@@ -70,7 +70,8 @@ def test_negative_margin_escalates(monkeypatch):
     assert result.lead_time_margin_s == pytest.approx(math.sqrt(20000.0) - 160.0, rel=1e-12)
     assert result.lead_time_margin_s < 0.0
     assert result.status == drift_off.ESCALATE
-    assert result.point_of_disconnect_m == 0.0  # disconnect now, at x0
+    # disconnect now, at the offset at t_now (F35): 0.5 x 0.01 x 100^2 = 50 m
+    assert result.point_of_disconnect_m == pytest.approx(50.0, abs=1e-12)
 
 
 def test_zero_margin_escalates(monkeypatch):

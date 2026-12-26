@@ -73,5 +73,10 @@
     "change": "Adds operability_screening: the verdict band uc x (1 -/+ eps) at two synthetic atlas points, worked by hand (OPERABLE at 0.838, ESCALATE at 1.014 whose band straddles 1.0), and the direct run reproducing an atlas node. Fix F32: a boolean or string offset or current, and a boolean depth, tension, length or stroke, were read as numbers and gave a verdict. Fix F33: the direct run screened a negative current as the same positive speed. Fix F34: the direct run raised OverflowError or ZeroDivisionError. Each now raises ValueError; negative and infinite atlas points still escalate.",
     "date": "2026-12-25",
     "revision": "O"
+  },
+  {
+    "change": "Fix F35: when drift_off_screen escalated because the elapsed time t_now_s made the lead-time margin non-positive, it reported the start offset x0 as the point of disconnect. x0 is the offset at thruster loss, so the 100 s row of Table 8 read 5.000 m; it now reads the offset at t_now, 5 + 0.5 x 0.0060319875 x 100^2 = 35.160 m, and the result flags an offset at or past the watch circle. drift_off_screen now also refuses a boolean or non-finite riser length, tension, bottom tension or von Mises factor, and an empty or incomplete config instead of reading it as the default.",
+    "date": "2026-12-25",
+    "revision": "P"
   }
 ]

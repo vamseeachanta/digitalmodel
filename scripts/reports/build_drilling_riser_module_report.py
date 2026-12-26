@@ -194,6 +194,18 @@ CHANGES = [{
         "F34: the direct run raised OverflowError or ZeroDivisionError. Each now "
         "raises ValueError; negative and infinite atlas points still escalate."
     ),
+}, {
+    "revision": "P", "date": "2026-12-25",
+    "change": (
+        "Fix F35: when drift_off_screen escalated because the elapsed time t_now_s "
+        "made the lead-time margin non-positive, it reported the start offset x0 as "
+        "the point of disconnect. x0 is the offset at thruster loss, so the 100 s row "
+        "of Table 8 read 5.000 m; it now reads the offset at t_now, "
+        "5 + 0.5 x 0.0060319875 x 100^2 = 35.160 m, and the result flags an offset at "
+        "or past the watch circle. drift_off_screen now also refuses a boolean or "
+        "non-finite riser length, tension, bottom tension or von Mises factor, and an "
+        "empty or incomplete config instead of reading it as the default."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + [
     "scripts/reports/build_drilling_riser_module_report.py",
@@ -206,6 +218,7 @@ SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + 
     "tests/drilling_riser/test_oilfield_weight_buildup_report_7102.py",
     "tests/drilling_riser/test_landing_oilfield_report_7102.py",
     "tests/drilling_riser/test_drift_off_margin_7102.py",
+    "tests/drilling_riser/test_drift_off_disconnect_point_7102.py",
     "tests/drilling_riser/test_drift_off_sweep_end_7102.py",
     "tests/drilling_riser/test_damping_report_7102.py",
     "tests/drilling_riser/test_response_correction_report_7102.py",
@@ -272,12 +285,12 @@ INVENTORY = {
     "drift_off.DRIFT_OFF": ("-", "Status 'drift_off': EDS can start before the limit."),
     "drift_off.ESCALATE": ("-", "Status 'escalate': at or over the limit, or lead-time margin <= 0 s (F15)."),
     "drift_off.load_config": ("Path; default CONFIG_PATH.", "Config dict from YAML."),
-    "drift_off.DriftOffResult": ("-", "Record: watch circle [m], governing limit, forces [N], time to limit [s], point of disconnect [m], lead-time margin [s], status, provenance."),
+    "drift_off.DriftOffResult": ("-", "Record: watch circle [m], governing limit, forces [N], time to limit [s], point of disconnect [m] (offset at t - t_EDS, or at t_now on escalate, F35), lead-time margin [s], status, provenance."),
     "drift_off.environmental_force_n": ("EnvironmentalConditions (Hs [m], Tp [s], current [m/s], wind [m/s], headings [deg]); config vessel [m, t, m2].",
                                         "(total force [N], components [kN]); wave drift rho g Hs^2 B R^2 / 16, current and wind 0.5 rho Cd A V^2, vector sum; ValueError for a force <= 0."),
     "drift_off.watch_circle_limit": ("Condition; riser section; water depth, length [m]; tension [N]; criteria; offset sweep [% of depth], default 0 to 20 in 0.25.",
                                      "(largest allowable offset on the sweep [m], governing limit name)."),
-    "drift_off.drift_off_screen": ("DPState; condition; riser inputs; config; x0 [m], v0 [m/s], t_now [s].",
+    "drift_off.drift_off_screen": ("DPState; condition; riser inputs > 0; config with m_eff, t_EDS > 0 and eta in [0, 1]; x0 [m], v0 [m/s] finite; t_now [s] >= 0 (F35).",
                                    "DriftOffResult: t = (-v0 + sqrt(v0^2 + 2 a (r - x0))) / a with a = F_net / m_eff,low; margin t - t_EDS - t_now."),
     "stackup.SAFETY_FACTOR_TENSION": ("-", "1.25, a project default; the module states it is not an API RP 16Q factor."),
     "stackup.F_WT_DEFAULT": ("-", "1.05 submerged weight tolerance factor."),
@@ -1107,7 +1120,7 @@ nav a {{ margin-right: 1em; }}
 <p>Tool passage (revision E): radial clearance c = (ID - OD) / 2; minimum bore ID<sub>min</sub> = OD + 2 c; connector spacing = connector length + tool length + margin, the margin defaulting to 1.5 m [S]. The module returns numbers only; it gives no pass or fail and does not compare a clearance with a criterion.</p>
 <p>Landing string (revision F): A<sub>o</sub> = &pi; D&sup2;/4, A<sub>i</sub> = &pi; (D - 2t)&sup2;/4; p<sub>o</sub> = &rho;<sub>o</sub> g z, p<sub>i</sub> = p<sub>s</sub> + &rho;<sub>i</sub> g z; T<sub>e</sub> = T<sub>w</sub> - p<sub>i</sub> A<sub>i</sub> + p<sub>o</sub> A<sub>o</sub>; w<sub>e</sub> = g (&rho;<sub>s</sub> A<sub>s</sub> + &rho;<sub>i</sub> A<sub>i</sub> - &rho;<sub>o</sub> A<sub>o</sub>); T<sub>e,top</sub> = T<sub>e,bottom</sub> + w<sub>e</sub> L from the effective payload plus overpull; hook load = T<sub>w</sub>(0) - p<sub>s</sub> A<sub>i</sub>; stretch = mean T<sub>w</sub> L / (E A<sub>s</sub>). The module cites OpenStax University Physics Volume 1 (2016), sections 12.3, 14.1 and 14.4 [S]. Bore stress: Lam&eacute; hoop stress at the bore, radial stress -p<sub>i</sub>, von Mises from the principal differences, utilisation against yield times the caller ratio [S].</p>
 <p>Oilfield tally (revision F): w = A / 144 &times; 490 lb/ft; fluid weight = volume / 5.614583 &times; 42 &times; ppg; a closed-end pipe displaces its full outside volume; module upthrust = V (&rho;<sub>b</sub> - &rho;<sub>sw</sub>); top tension = factor &times; wet weight; G = ppg &times; 1728 / 231 / 144; p<sub>s</sub> = p<sub>res</sub> - G TVD. The module cites Bourgoyne et al., Applied Drilling Engineering (1986), Ch. 4, NIST Handbook 44 for 231 in&sup3; per gallon and the USNA EN400 sheet for the water densities [S].</p>
-<p>Drift-off (revision G): F<sub>drift</sub> = &rho; g H<sub>s</sub>&sup2; B R&sup2; / 16; F<sub>current</sub> = 0.5 &rho; C<sub>d</sub> L T V&sup2;; F<sub>wind</sub> = 0.5 &rho;<sub>air</sub> C<sub>d</sub> A V&sup2;; the three are summed as vectors by heading. F<sub>net</sub> = F<sub>env</sub> - &eta; T<sub>surviving</sub>; a = F<sub>net</sub> / m<sub>eff,low</sub>; r - x<sub>0</sub> = v<sub>0</sub> t + a t&sup2; / 2 gives the time to limit; margin = t - t<sub>EDS</sub> - t<sub>now</sub>; the point of disconnect is the offset at t - t<sub>EDS</sub>. The watch circle is the largest offset on the 0 to 20 % sweep at which every envelope check is allowable, converted to metres [S]. Status: station_held when F<sub>net</sub> &le; 0, escalate when x<sub>0</sub> &ge; r or the margin is &le; 0 s (F15), otherwise drift_off [S].</p>
+<p>Drift-off (revision G): F<sub>drift</sub> = &rho; g H<sub>s</sub>&sup2; B R&sup2; / 16; F<sub>current</sub> = 0.5 &rho; C<sub>d</sub> L T V&sup2;; F<sub>wind</sub> = 0.5 &rho;<sub>air</sub> C<sub>d</sub> A V&sup2;; the three are summed as vectors by heading. F<sub>net</sub> = F<sub>env</sub> - &eta; T<sub>surviving</sub>; a = F<sub>net</sub> / m<sub>eff,low</sub>; r - x<sub>0</sub> = v<sub>0</sub> t + a t&sup2; / 2 gives the time to limit; margin = t - t<sub>EDS</sub> - t<sub>now</sub>; the point of disconnect is the offset at t - t<sub>EDS</sub> for drift_off and, for escalate (disconnect now), the offset at t<sub>now</sub>, x<sub>0</sub> + v<sub>0</sub> t<sub>now</sub> + a t<sub>now</sub>&sup2; / 2, flagged when it is at or past r (F35). The watch circle is the largest offset on the 0 to 20 % sweep at which every envelope check is allowable, converted to metres [S]. Status: station_held when F<sub>net</sub> &le; 0, escalate when x<sub>0</sub> &ge; r or the margin is &le; 0 s (F15), otherwise drift_off [S].</p>
 <p>Damping (revision I): C = &alpha; M + &beta; K; &alpha; = 2 &zeta; &omega;<sub>1</sub> &omega;<sub>2</sub> / (&omega;<sub>1</sub> + &omega;<sub>2</sub>) [1/s], &beta; = 2 &zeta; / (&omega;<sub>1</sub> + &omega;<sub>2</sub>) [s]; the modal ratio is &zeta;<sub>n</sub> = &alpha; / (2 &omega;<sub>n</sub>) + &beta; &omega;<sub>n</sub> / 2 with &omega;<sub>n</sub> = 2 &pi; f, the standard Rayleigh relations [S]. <code>structural_damping_ratio</code> reads a fixed table of ratios by material and joint type (Table 10) [S].</p>
 <p>Response correction (revision J): per joint, a least-squares line m = s p + b is fitted to (measured, predicted) angle magnitudes; fewer than 8 finite pairs, s outside 0.5 to 2.0 or |b| above 1.0 deg escalate to the identity model, and a query outside the fitted range of p escalates [S]. The corrected angle is clip(s p + b, 0, 30) deg; the tracking value is the larger joint value, and the decision angle is max(corrected, raw) so the correction only tightens [S]. Utilisation U = max(&theta; / &theta;<sub>mean</sub>, (&theta; + &theta;<sub>dyn</sub>) / &theta;<sub>max</sub>), with the limits from the caller's criteria [S]. The von Mises channel is not corrected [S].</p>
 <p>Conductor moment (revision K): the conductor below the mudline is a semi-infinite beam on a Winkler foundation, EI y&#8243;&#8243; + k y = 0 with &beta; = (k / (4 EI))<sup>1/4</sup>, loaded at its top by the shear H and the stand-off moment M<sub>0</sub> = H h<sub>stack</sub>; M(x) = M<sub>0</sub> e<sup>-&beta;x</sup>(cos &beta;x + sin &beta;x) + (H / &beta;) e<sup>-&beta;x</sup> sin &beta;x, after Het&eacute;nyi, Beams on Elastic Foundation (1946), as the module cites it [S]. dM/dx = H at the mudline, and the peak lies where tan &beta;x = 1 / (1 + 2 &beta; h<sub>stack</sub>) [H]. The model is static, with one Winkler modulus and no conductor axial load [S].</p>
@@ -1140,7 +1153,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision G: drift-off</h3>
 <p>Force: wave drift 1,025 &times; 9.81 &times; 3.0&sup2; &times; 40 &times; 1.0&sup2; / 16 = {dc['wave_drift_kn']:.3f} kN; current 0.5 &times; 1,025 &times; 1.0 &times; 230 &times; 12 &times; 0.3&sup2; = {dc['current_kn']:.3f} kN; wind 0.5 &times; 1.225 &times; 1.0 &times; 4,000 &times; 15&sup2; = {dc['wind_kn']:.3f} kN; collinear, so F<sub>env</sub> = {d0['f_env_n'] / 1e3:.3f} kN. Acceleration: {d0['f_env_n']:,.3f} / 1.5e8 = {d0['f_env_n'] / 1.5e8:.9f} m/s&sup2; with no thrust credit. Watch circle from the API: {d0['r_watch_m']:.3f} m, {100 * d0['r_watch_m'] / 1500:.2f} % of 1,500 m. Time: 2 &times; ({d0['r_watch_m']:.3f} - 5.000) / a = {2 * (d0['r_watch_m'] - 5.0) * 1.5e8 / d0['f_env_n']:.3f} s&sup2;, t = {d0['time_to_limit_s']:.3f} s. Margin {d0['time_to_limit_s']:.3f} - 60 - 0 = {d0['lead_time_margin_s']:.3f} s; disconnect offset 5 + a &times; {d0['time_to_limit_s'] - 60:.3f}&sup2; / 2 = {d0['point_of_disconnect_m']:.3f} m [H].</p>
 <table><thead><tr><th>Elapsed time t<sub>now</sub> [s]</th><th>Time to limit [s]</th><th>Lead-time margin [s]</th><th>Point of disconnect [m]</th><th>Status</th></tr></thead><tbody>{drift_rows}</tbody></table>
-<p class="caption">Table 8. Drift-off screen of the generic drillship against elapsed time; before fix F15 the 100 s row read drift_off with a negative margin.</p>
+<p class="caption">Table 8. Drift-off screen of the generic drillship against elapsed time; before fix F15 the 100 s row read drift_off with a negative margin, and before fix F35 (revision P) its point of disconnect read the 5.000 m start offset instead of the offset at 100 s.</p>
 <h3>Revision I: damping</h3>
 <p>&omega;<sub>1</sub> = 2&pi; &times; 0.05 = {dm['omega_1']:.9f} rad/s; &omega;<sub>2</sub> = 2&pi; &times; 0.5 = {dm['omega_2']:.9f} rad/s. &alpha; = 2 &times; 0.01 &times; {dm['omega_1']:.6f} &times; {dm['omega_2']:.6f} / {dm['omega_1'] + dm['omega_2']:.6f} = {dm['alpha']:.9f} 1/s; &beta; = 0.02 / {dm['omega_1'] + dm['omega_2']:.6f} = {dm['beta']:.9f} s. At the geometric mean the ratio is 2 &zeta; sqrt(&omega;<sub>1</sub> &omega;<sub>2</sub>) / (&omega;<sub>1</sub> + &omega;<sub>2</sub>) = 0.02 &times; sqrt(10) / 11 = {dm['rows'][2]['zeta']:.6f} [H].</p>
 <table><thead><tr><th>Frequency [Hz]</th><th>Modal damping ratio [-]</th></tr></thead><tbody>{damp_rows}</tbody></table>
@@ -1220,6 +1233,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F32, fixed (revision O).</b> <code>screen_operability</code> read <code>True</code> as a 1 % offset and the string "2" as 2 %, and <code>screen_operability_direct</code> read a water depth of <code>True</code> as 1 m and returned OPERABLE. Now: <code>{esc(sg['f32_boolean_offset'])}</code>; <code>{esc(sg['f32_string_current'])}</code>; <code>{esc(sg['f32_boolean_depth'])}</code> [S, T].</li>
 <li><b>F33, fixed (revision O).</b> The direct run screened a current of -0.5 m/s as +0.5 m/s, while the atlas screen escalates it as out of range. Now: <code>{esc(sg['f33_negative_current'])}</code>. A negative atlas offset still gives {sg['negative_offset_light']} [S, T].</li>
 <li><b>F34, fixed (revision O).</b> The direct run raised <code>ZeroDivisionError</code> for a riser length of 0 m and <code>OverflowError</code> for a 10<sup>300</sup> % offset. Now: <code>{esc(sg['f34_zero_length'])}</code>; <code>{esc(sg['f34_offset_overflow'])}</code> [S, T].</li>
+<li><b>F35, fixed (revision P).</b> The F15 escalate branch of <code>drift_off_screen</code> returned the start offset x<sub>0</sub> as the point of disconnect. Times count from thruster loss, when the vessel is at x<sub>0</sub>, so 100 s later the model puts it at 5 + 0.5 &times; 0.0060319875 &times; 100&sup2; = {dr['rows'][2]['point_of_disconnect_m']:.3f} m; the 100 s row of Table 8 read 5.000 m. Escalate means disconnect now, so the point of disconnect is now the offset at t<sub>now</sub>, and <code>provenance["point_of_disconnect_past_watch_circle"]</code> flags one at or past the watch circle. The over-the-limit branch follows the same definition; with t<sub>now</sub> = 0 no value changes [S, T].</li>
 <li><b>F31, open (revision M).</b> H<sub>s,limit</sub> = allowable / RAO compares RAO &times; H<sub>s</sub> with the allowable, so the allowable is a significant motion height (double amplitude) when the RAO is amplitude per amplitude; the docstring calls it an amplitude. The cited 2H-TNE-0050-03 Sec. 5.2 is not public, so the intended basis is not established [S].</li>
 <li>Operability limits as the module states: one RAO value at the critical period, not a spectral response; every scatter entry counts once, with no occurrence probability; the watch circle is a percentage of water depth supplied by the caller [S].</li>
 <li>Conductor capacity limits as the module states: clay only; set-up coefficient 0.055 derived for Gulf of Mexico clays; the correlation is stated to about 10 days; the cement bond stress and the Matlock J are caller inputs. No conductor capacity is compared with a field record or a second method [S].</li>
@@ -1265,7 +1279,7 @@ and oilfield weight tally of `landing_string` and `oilfield_weight_buildup`
 (revision F), and the drift-off screen of `drift_off` (revision G), with the F16 fix of revision H, and the Rayleigh damping of `damping` (revision I), and the flex-joint response correction of `response_correction` (revision J), and the wellhead conductor moment of `conductor_response` (revision K), and the
 jetted conductor capacity of `conductor_capacity` (revision L), and the Hs limit,
 operability fraction and watch circle of `operability` (revision M), and the
-atlas and direct verdicts of `operability_screening` (revision O). It records twenty-five fixed defects (a negative failure count read
+atlas and direct verdicts of `operability_screening` (revision O). It records twenty-six fixed defects (a negative failure count read
 PASS; a fractional failure count was truncated; a huge integer heave raised
 OverflowError; a float overflow in the section properties raised OverflowError
 or gave inf; a float overflow in the joint properties gave inf; a float overflow in the
@@ -1279,7 +1293,7 @@ OverflowError, F24; a boolean or -inf section length, F25; negative widths and
 diameters, F26; unchecked scatter entries, F28; an Hs limit or watch circle
 that overflowed to inf, F29; an empty scatter read 0.0, F30, revision N; boolean and string inputs read as
 numbers, F32; a negative current screened as positive, F33; overflow and a zero
-length raised the wrong error, F34) and nine open findings. The other drilling_riser modules are not covered yet.
+length raised the wrong error, F34; an escalate point of disconnect at the start offset, F35) and nine open findings. The other drilling_riser modules are not covered yet.
 
 Rebuild from the repository root:
 

@@ -294,11 +294,15 @@ def assert_drift_oracle(data):
         assert row["t_now_s"] == t_now
         assert row["time_to_limit_s"] == pytest.approx(t, rel=1e-12)
         assert row["lead_time_margin_s"] == pytest.approx(t - 60.0 - t_now, rel=1e-12)
-    close(rows[0]["point_of_disconnect_m"], 5.0 + 0.5 * a * (t - 60.0) ** 2)
+    for row in rows[:2]:  # drift_off: the offset at t - t_EDS = 55.163 s, 14.178 m
+        close(row["point_of_disconnect_m"], 5.0 + 0.5 * a * (t - 60.0) ** 2)
+    assert rows[1]["point_of_disconnect_m"] == pytest.approx(14.177697, abs=1e-6)
     assert [row["status"] for row in rows] == ["drift_off", "drift_off", "escalate"]
-    # F15: 115.163 - 60 - 100 < 0 s must escalate, at the 5 m start offset.
+    # F15: 115.163 - 60 - 100 < 0 s must escalate. F35: disconnect now, at the
+    # offset at t_now = 100 s, 5 + 0.5 x 0.0060319875 x 100^2 = 35.160 m, not x0.
     assert rows[2]["lead_time_margin_s"] < 0.0
-    assert rows[2]["point_of_disconnect_m"] == 5.0
+    close(rows[2]["point_of_disconnect_m"], 5.0 + 0.5 * a * 100.0**2)
+    assert rows[2]["point_of_disconnect_m"] == pytest.approx(35.1599375, abs=1e-9)
 
 
 def test_committed_drift_off_matches_hand_values():
@@ -323,6 +327,15 @@ def test_report_records_revision_g_and_f15_f16():
                    "Table 8.", "Revision G: drift-off", "<td>H</td>"):
         assert marker in text
     assert "<b>F16, open" not in text
+
+
+def test_report_records_revision_p_and_f35():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F35, fixed (revision P).</b>", "<td>P</td>", "35.160 m",
+                   "before fix F35 (revision P)"):
+        assert marker in text
+    # Table 8, 100 s row: escalate at the offset at t_now, not the 5.000 m start.
+    assert "<td>100</td><td>115.163</td><td>-44.837</td><td>35.160</td><td>escalate</td>" in text
 
 
 def assert_damping_oracle(data):
