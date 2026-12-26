@@ -60,14 +60,15 @@
       "citation": {
         "clause_title": "not established from the opened catalogue metadata",
         "edition": "Rev.10, December 2020",
-        "implementation_edition": "Rev.7, 2010; edition equivalence not established",
+        "clause": "S11.3.1.1",
+        "implementation_edition": "Rev.10, December 2020",
         "number": "IACS UR S11",
         "publisher": "IACS",
         "title": "Longitudinal Strength Standard"
       },
       "key": "permissible_stress",
       "label": "not established",
-      "reason": "Numerical reproduction is not authorized by the opened publication terms. The catalogue edition differs from the implementation basis.",
+      "reason": "Numerical reproduction is not authorized by the opened publication terms. Material-factor applicability is not established.",
       "required_evidence": "Applicable edition and clause title, reproduction permission and material-factor applicability.",
       "source": "iacs_catalogue",
       "units": "MPa",

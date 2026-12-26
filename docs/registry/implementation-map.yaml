@@ -6949,13 +6949,13 @@ families:
     body_sha256: 52e8528bf24228757aa50d36b6b982e34bb4d30fe4d0bb3ec6668344b60240ae
   - path: src/digitalmodel/parametric/query.py
     symbol: _write_result
-    line: 588
+    line: 651
     kind: writer
     what: *ae08252f3a6
     signals: *aeef24b049b
     relation: independent
     module: parametric/query.py
-    file_sha256: 4a5c363295a52eec813529c86de3d0cfd73904da02e9f3aa8ed8730359ae76e7
+    file_sha256: 006f43a2e8a581cf8d6f8997c7cd70f74e69435b4455135a1344c4d03537d067
     body_sha256: efc68fe20aadd207789413a655319678a630ab0c101e261b6e7c095624af3880
   - path: &ac40d73cf52 src/digitalmodel/parametrics/pilots.py
     symbol: orcawave_depth_sweep.runner
@@ -26755,7 +26755,7 @@ families:
     body_sha256: 58659f8a04fbecd9ce8be02626ef53be28702d87ab98624e4630f944e67c0e06
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: oval_tank_periods
-    line: 228
+    line: 238
     kind: function
     what: Evaluates finite-depth dispersion periods using equivalent rectangular tank geometry.
     signals:
@@ -26763,8 +26763,8 @@ families:
     - water_depth|omega|seabed|wave_number|wavenumber
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: ff7fbcfbcf61ac22dc7d5fe1de032e25109177f78f1f924c2eff655b084c39ca
-    body_sha256: 16a24238e7f45aeb096851cc528cd827fa8e69bbdad3f3eba19bba11ed38751b
+    file_sha256: 6f7153cf43a920817342a0cfcef9f01bdd4d1c4e9eb09eac38b9370c43c96b4b
+    body_sha256: 0e9762d8c4eb27df2e431794e091fdddde5713a09ce2add6fa1c5d53a7371166
   identical_groups: *aaffc5c7843
   notes: Discovered during the spectrum and stability search; routes use finite-depth iteration, deep-water approximations and velocity transfer functions.
   discovered: true
@@ -27143,82 +27143,82 @@ families:
   implementations:
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: rectangular_tank_periods
-    line: 142
+    line: 149
     kind: function
     what: Evaluates antisymmetric linear modal periods for a rectangular tank.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: ff7fbcfbcf61ac22dc7d5fe1de032e25109177f78f1f924c2eff655b084c39ca
+    file_sha256: 6f7153cf43a920817342a0cfcef9f01bdd4d1c4e9eb09eac38b9370c43c96b4b
     body_sha256: 319ecf1a76515c19dc3d23b6ebddab3ed3c99ea9bfe87d594883f3fd50117f72
     signals: []
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: cylindrical_tank_periods
-    line: 165
+    line: 172
     kind: function
     what: Evaluates lateral cylindrical-tank modal periods using stored derivative roots.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: ff7fbcfbcf61ac22dc7d5fe1de032e25109177f78f1f924c2eff655b084c39ca
+    file_sha256: 6f7153cf43a920817342a0cfcef9f01bdd4d1c4e9eb09eac38b9370c43c96b4b
     body_sha256: 7be98a073843b982ebd10e01e3b622716e46b52c6b1f075eb6371456eac8f3c9
     signals: []
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: api650_convective_period
-    line: 186
+    line: 193
     kind: function
     what: Evaluates the existing simplified cylindrical convective-period expression.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: ff7fbcfbcf61ac22dc7d5fe1de032e25109177f78f1f924c2eff655b084c39ca
+    file_sha256: 6f7153cf43a920817342a0cfcef9f01bdd4d1c4e9eb09eac38b9370c43c96b4b
     body_sha256: 2ec1564ac55b2aca85757d467799c48f784c469f9092c465a0f1694c53a346db
     signals: []
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: oval_tank_periods
-    line: 228
+    line: 238
     kind: function
     what: Estimates oval-tank periods using equivalent free-surface geometry.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: ff7fbcfbcf61ac22dc7d5fe1de032e25109177f78f1f924c2eff655b084c39ca
-    body_sha256: 16a24238e7f45aeb096851cc528cd827fa8e69bbdad3f3eba19bba11ed38751b
+    file_sha256: 6f7153cf43a920817342a0cfcef9f01bdd4d1c4e9eb09eac38b9370c43c96b4b
+    body_sha256: 0e9762d8c4eb27df2e431794e091fdddde5713a09ce2add6fa1c5d53a7371166
     signals: []
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: horizontal_cylinder_periods
-    line: 267
+    line: 298
     kind: function
     what: Adapts oval geometry to a horizontal circular cylinder.
     relation: delegate
     module: hydrodynamics/sloshing.py
-    file_sha256: ff7fbcfbcf61ac22dc7d5fe1de032e25109177f78f1f924c2eff655b084c39ca
+    file_sha256: 6f7153cf43a920817342a0cfcef9f01bdd4d1c4e9eb09eac38b9370c43c96b4b
     body_sha256: 822a8af083bac4c4aa504a7ac74e2c5f540bee7e59afa223fcd3fd2a1c7cd6ed
     signals: []
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: resonance_check
-    line: 280
+    line: 311
     kind: function
     what: Compares natural and excitation periods using a supplied relative tolerance.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: ff7fbcfbcf61ac22dc7d5fe1de032e25109177f78f1f924c2eff655b084c39ca
+    file_sha256: 6f7153cf43a920817342a0cfcef9f01bdd4d1c4e9eb09eac38b9370c43c96b4b
     body_sha256: 22d40b0fd7dfb6fa8e91aaf00386b4f9a2e92e1737e0f358b64dc118ae2ce5c7
     signals: []
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: screen_tank
-    line: 313
+    line: 344
     kind: function
     what: Combines selected analytical periods and resonance flags.
     relation: delegate
     module: hydrodynamics/sloshing.py
-    file_sha256: ff7fbcfbcf61ac22dc7d5fe1de032e25109177f78f1f924c2eff655b084c39ca
+    file_sha256: 6f7153cf43a920817342a0cfcef9f01bdd4d1c4e9eb09eac38b9370c43c96b4b
     body_sha256: d6d9d5cd5da6999cc05515256692a438804bcc5c689d09016e50e5ce4af6d1b6
     signals: []
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: router
-    line: 361
+    line: 392
     kind: function
     what: Routes configuration to analytical sloshing geometry and screening helpers.
     relation: delegate
     module: hydrodynamics/sloshing.py
-    file_sha256: ff7fbcfbcf61ac22dc7d5fe1de032e25109177f78f1f924c2eff655b084c39ca
+    file_sha256: 6f7153cf43a920817342a0cfcef9f01bdd4d1c4e9eb09eac38b9370c43c96b4b
     body_sha256: 56d24974fb29eb86c502c8cd58f2e95ea84bac6091000bdad1076a49c02bf029
     signals: []
   identical_groups: []
@@ -27351,23 +27351,23 @@ families:
     signals: []
   - path: src/digitalmodel/geotechnical/mudmat.py
     symbol: bearing_capacity_factors
-    line: 77
+    line: 89
     kind: function
     what: Evaluates the existing bearing-capacity factor expressions.
     relation: independent
     module: geotechnical/mudmat.py
-    file_sha256: fba50eeaea220cd1673c8d5522c3f14eb1d02fd3c05fdd924c99e7b9dbaa256f
-    body_sha256: f43bd3e2d64622948687e38d30a437d77e86f435af98a3e6d581e68e1050fdd4
+    file_sha256: 373ed2bea64e63c6be661fd0071042fdc915d681660efcb6415ee50f460f7a95
+    body_sha256: 62a16e9d337eb22ee0596b586b032652bbbda38050c4a61c316a58cc42833e8f
     signals: []
   - path: src/digitalmodel/geotechnical/mudmat.py
     symbol: mudmat_bearing_capacity
-    line: 173
+    line: 208
     kind: function
     what: Evaluates effective-area bearing and base-sliding capacity.
     relation: independent
     module: geotechnical/mudmat.py
-    file_sha256: fba50eeaea220cd1673c8d5522c3f14eb1d02fd3c05fdd924c99e7b9dbaa256f
-    body_sha256: 1a46129bd95064975f91864b2f184e81e950ef65bffbe8f94d95b643a5e59ea5
+    file_sha256: 373ed2bea64e63c6be661fd0071042fdc915d681660efcb6415ee50f460f7a95
+    body_sha256: 571a88a9a9f71f20c48637ef4e1a8e6f0c3cad8fbc47b8a69e8e45790645f5cd
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: stress_reduction_factor
@@ -27426,7 +27426,7 @@ families:
     what: Routes anchor-capacity configuration to pure calculators.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 12aa8b4aaa0744aa80b46a6fba29286fbe9a8a416ce678501e9c95e12e5cfe68
+    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
     body_sha256: 1b71a8cb44843bba91351a52ded6c7c0f45b1bb5bd2074c2a5abfd843c4ad6c2
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
@@ -27436,7 +27436,7 @@ families:
     what: Routes pile-capacity configuration to pure calculators.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 12aa8b4aaa0744aa80b46a6fba29286fbe9a8a416ce678501e9c95e12e5cfe68
+    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
     body_sha256: 74fa2ae179af3378fb270a127e1f5190521c3f5d3227f753b60a3e1de57279c4
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
@@ -27446,18 +27446,18 @@ families:
     what: Routes foundation-capacity configuration to the mudmat calculator.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 12aa8b4aaa0744aa80b46a6fba29286fbe9a8a416ce678501e9c95e12e5cfe68
-    body_sha256: 0672ad6dba8789d8b8147f7aa1a6e1dad54291e90fcb51ff27a09ad0fb693717
+    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
+    body_sha256: b0a1864b4df1809a23f1e2b9c3ed7babc740f92ddb84f13a5e5227719c466a47
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: LiquefactionWorkflow.router
-    line: 325
+    line: 331
     kind: function
     what: Routes soil-layer configuration to liquefaction screening.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 12aa8b4aaa0744aa80b46a6fba29286fbe9a8a416ce678501e9c95e12e5cfe68
-    body_sha256: 60079031f10d394116eebaa26f5953b8312483132bab33b6cca6e6fd64ea43b8
+    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
+    body_sha256: a7cdb4964fe9897a0a3b0131184f4fd3eea6b1b2ddb826395b870c0264dc71e2
     signals: []
   - path: src/digitalmodel/geotechnical/workflow.py
     symbol: GeotechnicalWorkflow.router
@@ -27578,7 +27578,7 @@ families:
     what: Routes configuration to pipeline and monopile scour calculators and records results.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 12aa8b4aaa0744aa80b46a6fba29286fbe9a8a416ce678501e9c95e12e5cfe68
+    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
     body_sha256: 327c48b3d1dca144be65f4fb3ee8b343e68f5cd3ff31d4133a1f56924ef345f3
     signals: []
   identical_groups: []
@@ -37547,7 +37547,7 @@ rejected_candidates:
   reason: JONSWAP sea-state input record; it does not define a design wave.
 - path: src/digitalmodel/hydrodynamics/sloshing.py
   symbol: SloshingResult
-  line: 70
+  line: 73
   families:
   - sloshing
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
@@ -37589,7 +37589,7 @@ rejected_candidates:
   reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/geotechnical/cfg_workflows.py
   symbol: LiquefactionWorkflow
-  line: 322
+  line: 328
   families:
   - geotechnics
   reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
@@ -40607,7 +40607,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_lumped_hydrodynamics
-  line: 384
+  line: 774
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -42994,21 +42994,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/offering_catalog.py
   symbol: validate
-  line: 479
+  line: 490
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/part9_inspection.py
   symbol: _valid
-  line: 95
+  line: 97
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/part9_inspection.py
   symbol: _growth_parameters_valid
-  line: 157
+  line: 159
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -43953,7 +43953,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/mudmat.py
   symbol: _validate_finite_inputs
-  line: 68
+  line: 69
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -50575,14 +50575,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_drag_force_n
-  line: 737
+  line: 1235
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: drag_force_n
-  line: 1112
+  line: 1825
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -51100,14 +51100,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/tug/rom31_beam_coefficients.py
   symbol: beam_wind_force_t
-  line: 178
+  line: 176
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/tug/rom31_beam_coefficients.py
   symbol: beam_current_force_t
-  line: 197
+  line: 195
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -59997,35 +59997,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_lumped_hydrodynamics
-  line: 384
+  line: 774
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_drag_force_n
-  line: 737
+  line: 1235
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: submerged_weight_n
-  line: 1049
+  line: 1730
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: submerged_weight_at_immersion_n
-  line: 1089
+  line: 1796
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: drag_force_n
-  line: 1112
+  line: 1825
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -61838,14 +61838,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/tug/rom31_beam_coefficients.py
   symbol: beam_wind_force_t
-  line: 178
+  line: 176
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/tug/rom31_beam_coefficients.py
   symbol: beam_current_force_t
-  line: 197
+  line: 195
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -62426,7 +62426,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/sloshing.py
   symbol: _period_from_omega_sq
-  line: 128
+  line: 135
   families:
   - linear-wave-kinematics
   disposition: needs_review
@@ -62475,35 +62475,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: _water_depth
-  line: 137
+  line: 165
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: _airy
-  line: 612
+  line: 1047
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: _airy_phase
-  line: 620
+  line: 1055
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: airy_surface_elevation
-  line: 625
+  line: 1060
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_wave_kinematics
-  line: 647
+  line: 1145
   families:
   - linear-wave-kinematics
   disposition: needs_review
