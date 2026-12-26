@@ -21,6 +21,7 @@ Membership establishes neither numerical correctness nor design suitability.
 | 8 | 2026-12-24 | Added the riser database family at `8a8a29a81` (#6725), covering its four method families, and rejected `get_buoyancy_tension_factor` as an on-bottom stability candidate. |
 | 9 | 2026-12-24 | `run_reel_lay` now adds the reeling-cycle ECA inputs on request (#5870), so its body digest, the `pipelay/workflow.py` file digest and five member lines were refreshed. No member was added or removed. |
 | 10 | 2026-12-26 | `api650_convective_period` now refuses NaN, infinity, bool and an underflowed H/D ratio (#6297), so its body digest, the `hydrodynamics/sloshing.py` file digest and five member lines were refreshed. No member was added or removed. |
+| 11 | 2026-12-26 | The regeneration at `fdeec718a` (#8397) added `gumbel_mpm` as an extreme-statistics name awaiting review; the text now states it apart from the 30 names that were read (#8510). No member was added or removed. |
 
 ## Scope and method
 
@@ -67,7 +68,10 @@ A full regeneration can rebuild groups across all families.
 
 The inventory holds 82 members. The 30 other matching names in the same source
 files were read and are not members: they are result records, classes that hold a
-mapped method, configuration adapters, input checks and simple accessors. These
+mapped method, configuration adapters, input checks and simple accessors. One
+more name, `gumbel_mpm` in `drilling_riser/postprocess/extremes.py`, was found by
+the regeneration at `fdeec718a` (#8397) and awaits review
+(`disposition: needs_review`), so it is not among the 30 or the members. These
 counts cover the listed files only.
 
 ## Pipelay screening routes

@@ -30,6 +30,16 @@ FLEET_ROW_FIELDS = {
     "segment", "quarter_ended", "utilization_pct",
     "average_daily_revenue_usd", "revenue_efficiency_pct",
 }
+NOBLE_ROW_FIELDS = {
+    "segment", "quarter_ended", "average_rig_utilization_pct",
+    "operating_days", "average_dayrate_usd",
+}
+FLOATER_ROW_FIELDS = {"rig", "rig_type", "design", "year_delivered", "section"}
+FLOATER_OPTIONAL = {"stacked_location", "status_as_published"}
+FLOATER_SECTIONS = {
+    "Drillships": "drillship", "Stacked": "drillship",
+    "Semisubmersible": "semisubmersible",
+}
 
 
 def iso_date(value):
@@ -162,6 +172,118 @@ def validate_fleet_statistics(block, sources):
     assert quarters == ["2026-06-30", "2026-03-31", "2025-06-30"]
 
 
+def validate_other_contractor_floaters(block, sources):
+    """S7 Valaris floater rows: rig, design and year as printed, no ratings."""
+    assert set(block) == {
+        "contractor", "source_key", "as_published_on", "checked", "page",
+        "scope", "rows",
+    }
+    assert block["contractor"] == "Valaris"
+    assert block["source_key"] == "S7"
+    assert block["source_key"] in sources
+    assert "Valaris" in sources["S7"]["title"]
+    assert block["as_published_on"] == sources[block["source_key"]]["published"]
+    iso_date(block["checked"])
+    positive("page", block["page"])
+    positive_integer(block["page"])
+    assert block["page"] == 3
+    assert "not a census" in block["scope"]
+    report_year = date.fromisoformat(block["as_published_on"]).year
+    names = []
+    for row in block["rows"]:
+        assert FLOATER_ROW_FIELDS <= set(row) <= FLOATER_ROW_FIELDS | FLOATER_OPTIONAL
+        assert isinstance(row["rig"], str) and row["rig"].startswith("VALARIS ")
+        assert isinstance(row["design"], str) and row["design"].strip()
+        assert FLOATER_SECTIONS[row["section"]] == row["rig_type"]
+        for key in FLOATER_OPTIONAL & row.keys():
+            assert isinstance(row[key], str) and row[key].strip(), key
+        year = row["year_delivered"]
+        assert isinstance(year, (int, np.integer)) and not isinstance(year, bool)
+        in_range("year_delivered", year, 1950, report_year)
+        if row["section"] == "Drillships":
+            assert "stacked_location" not in row
+        else:
+            assert "stacked_location" in row
+        names.append(row["rig"])
+    assert len(names) == len(set(names)) == 14
+
+
+S7_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+             "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+S7_CONTRACT_FIELDS = {"rig", "location", "start", "end", "dayrate_usd"}
+
+
+def s7_month(value):
+    """S7 prints contract months as 'Mon YY'; YY is read as 20YY."""
+    assert isinstance(value, str)
+    match = re.fullmatch(r"([A-Z][a-z]{2}) (\d{2})", value)
+    assert match and match[1] in S7_MONTHS, value
+    return 2000 + int(match[2]), S7_MONTHS.index(match[1]) + 1
+
+
+def validate_other_contractor_contracts(block, sources, drillships):
+    """S7 Valaris floater contract rows; blank day rates are not_disclosed."""
+    assert set(block) == {
+        "contractor", "source_key", "as_published_on", "checked", "page",
+        "scope", "rows",
+    }
+    assert block["contractor"] == "Valaris" and block["source_key"] == "S7"
+    assert block["as_published_on"] == sources["S7"]["published"]
+    iso_date(block["as_published_on"])
+    iso_date(block["checked"])
+    positive_integer(block["page"])
+    assert block["page"] == 3
+    assert "not a census" in block["scope"]
+    assert len(block["rows"]) == 16
+    for row in block["rows"]:
+        assert S7_CONTRACT_FIELDS <= set(row) <= S7_CONTRACT_FIELDS | {"letter_of_award"}
+        assert row["rig"] in drillships
+        assert isinstance(row["location"], str) and row["location"].strip()
+        assert s7_month(row["start"]) <= s7_month(row["end"])
+        if "letter_of_award" in row:
+            assert row["letter_of_award"] is True
+        dayrate = row["dayrate_usd"]
+        if not (isinstance(dayrate, str) and dayrate == "not_disclosed"):
+            assert isinstance(dayrate, (int, np.integer)) and not isinstance(
+                dayrate, (bool, np.bool_))
+            positive("dayrate_usd", dayrate)
+
+
+def whole_number(name, value):
+    """A count or dollar figure printed as a whole number; bool and float refused."""
+    assert isinstance(value, (int, np.integer)) and not isinstance(value, (bool, np.bool_)), name
+    positive(name, value)
+
+
+def validate_noble_statistics(block, sources):
+    """S9 Noble Operational Information, Floaters rows, three quarter columns."""
+    assert set(block) == {
+        "contractor", "source_key", "as_published_on", "checked", "scope",
+        "definitions", "rows",
+    }
+    assert block["contractor"] == "Noble" and block["source_key"] == "S9"
+    assert "Noble" in sources["S9"]["title"]
+    assert block["as_published_on"] == sources["S9"]["published"]
+    iso_date(block["checked"])
+    assert sources["S9"]["checked"] == block["checked"]
+    assert "not a market-wide figure" in block["scope"]
+    assert set(block["definitions"]) == {
+        "average_rig_utilization_pct", "operating_days", "average_dayrate_usd",
+    }
+    quarters = []
+    for row in block["rows"]:
+        assert set(row) == NOBLE_ROW_FIELDS
+        assert row["segment"] == "Floaters"
+        iso_date(row["quarter_ended"])
+        quarters.append(row["quarter_ended"])
+        utilization = row["average_rig_utilization_pct"]
+        assert not isinstance(utilization, (bool, np.bool_))
+        in_range("average_rig_utilization_pct", utilization, 0, 100)
+        whole_number("operating_days", row["operating_days"])
+        whole_number("average_dayrate_usd", row["average_dayrate_usd"])
+    assert quarters == ["2026-09-30", "2025-09-30", "2026-06-30"]
+
+
 def validate_data(data):
     assert list(data)[:5] == [
         "schema_version", "data_class", "source_of_entries", "checked", "limits",
@@ -170,13 +292,22 @@ def validate_data(data):
     assert data["source_of_entries"] == "research note on the issue"
     assert data["checked"] == "2026-10-11"
     limits = "\n".join(data["limits"])
-    assert "Other contractors: zero verified rig rows." in limits
+    assert "Other contractors: zero verified rig rows in the research note." in limits
     assert '"Only two 20K rigs worldwide" is not proven by this note' in limits
-    assert "Semisubmersibles: zero verified rows." in limits
+    assert "Semisubmersibles: zero verified rows in the research note." in limits
+    assert "other_contractor_floaters" in limits
+    statements = "\n".join(item["statement"] for item in data["not_verified"])
+    assert "Semisubmersibles: zero verified rows in the research note." in statements
+    assert "Other contractors: zero verified rig rows in the research note." in statements
+    assert "so the note reports no rig row from them" in statements
+    assert statements.count("S7 was read again on 2026-12-25 for other_contractor_floaters") == 2
+    assert "zero verified rows." not in statements
+    assert "zero verified rig rows." not in statements
+    assert "so no rig row is reported" not in statements
     assert "must not be read as a census" in limits
     assert "no trend or forecast is implied" in limits
     keys = [source["key"] for source in data["sources"]]
-    assert keys == [f"S{i}" for i in range(1, 9)]
+    assert keys == [f"S{i}" for i in range(1, 10)]
     sources = {source["key"]: source for source in data["sources"]}
     for source in sources.values():
         parsed = urlparse(source["url"])
@@ -184,10 +315,16 @@ def validate_data(data):
         assert not re.search(r"\s", source["url"])
         if source["key"] == "S8":
             assert source["checked"] == data["fleet_operating_statistics"]["checked"]
-        else:
+        elif source["key"] != "S9":
             assert source["checked"] == data["checked"]
     validate_fleet_statistics(data["fleet_operating_statistics"], sources)
+    validate_noble_statistics(data["other_contractor_operating_statistics"], sources)
     validate_rigs(data["rigs"], sources)
+    validate_other_contractor_floaters(data["other_contractor_floaters"], sources)
+    drillships = {row["rig"] for row in data["other_contractor_floaters"]["rows"]
+                  if row["section"] == "Drillships"}
+    validate_other_contractor_contracts(
+        data["other_contractor_contracts"], sources, drillships)
     assert len(data["contracts"]) == 18
     names = {rig["name"]["value"] for rig in data["rigs"]}
     for row in data["contracts"]:
@@ -328,6 +465,170 @@ def test_fleet_statistics_layout_rejected(data, defect):
         validate_data(broken)
 
 
+# Every S7 row as printed on page 3: rig -> (design, year delivered, section).
+S7_FLOATER_ROWS = {
+    "VALARIS DS-18": ("GustoMSC P10000", 2015, "Drillships"),
+    "VALARIS DS-17": ("GustoMSC P10000", 2014, "Drillships"),
+    "VALARIS DS-16": ("GustoMSC P10000", 2014, "Drillships"),
+    "VALARIS DS-15": ("GustoMSC P10000", 2014, "Drillships"),
+    "VALARIS DS-12": ("DSME 12000", 2013, "Drillships"),
+    "VALARIS DS-10": ("Samsung GF12000", 2017, "Drillships"),
+    "VALARIS DS-9": ("Samsung GF12000", 2015, "Drillships"),
+    "VALARIS DS-8": ("Samsung GF12000", 2015, "Drillships"),
+    "VALARIS DS-7": ("Samsung 96K", 2013, "Drillships"),
+    "VALARIS DS-4": ("Samsung 96K", 2010, "Drillships"),
+    "VALARIS DS-14": ("DSME 12000", 2023, "Stacked"),
+    "VALARIS DS-13": ("DSME 12000", 2023, "Stacked"),
+    "VALARIS DS-11": ("DSME 12000", 2013, "Stacked"),
+    "VALARIS MS-1": ("F&G ExD Millennium, Moored", 2011, "Semisubmersible"),
+}
+
+
+def test_other_contractor_floater_values(data):
+    block = data["other_contractor_floaters"]
+    assert block["source_key"] == "S7"
+    assert [
+        (row["rig"], (row["design"], row["year_delivered"], row["section"]))
+        for row in block["rows"]
+    ] == list(S7_FLOATER_ROWS.items())
+    rows = {row["rig"]: row for row in block["rows"]}
+    assert [row["rig"] for row in block["rows"]][0] == "VALARIS DS-18"
+    assert [row["rig"] for row in block["rows"]][-1] == "VALARIS MS-1"
+    assert rows["VALARIS DS-18"] == {
+        "rig": "VALARIS DS-18", "rig_type": "drillship",
+        "design": "GustoMSC P10000", "year_delivered": 2015,
+        "section": "Drillships",
+    }
+    assert rows["VALARIS DS-4"]["year_delivered"] == 2010
+    assert rows["VALARIS DS-14"]["year_delivered"] == 2023
+    assert rows["VALARIS DS-11"]["design"] == "DSME 12000"
+    assert rows["VALARIS DS-15"]["status_as_published"] == (
+        "Rig is warm stacked in Las Palmas, Spain")
+    assert rows["VALARIS MS-1"] == {
+        "rig": "VALARIS MS-1", "rig_type": "semisubmersible",
+        "design": "F&G ExD Millennium, Moored", "year_delivered": 2011,
+        "section": "Semisubmersible", "stacked_location": "Malaysia",
+        "status_as_published": "Warm stacked",
+    }
+    sections = [row["section"] for row in block["rows"]]
+    assert sections.count("Drillships") == 10
+    assert sections.count("Stacked") == 3
+    assert sections.count("Semisubmersible") == 1
+    for row in block["rows"]:
+        assert not {"bop_stacks", "water_depth_rated_ft", "generation"} & row.keys()
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("year_delivered", float("nan")),
+    ("year_delivered", None),
+    ("year_delivered", True),
+    ("year_delivered", np.bool_(True)),
+    ("year_delivered", 2015.0),
+    ("year_delivered", "2015"),
+    ("year_delivered", complex(2015, 0)),
+    ("year_delivered", 2027),
+    ("year_delivered", np.int32(1949)),
+    ("year_delivered", np.timedelta64(2015, "D")),
+    ("year_delivered", np.datetime64("2015")),
+    ("rig_type", "semisubmersible"),
+    ("section", "Jackups"),
+    ("rig", "DS-18"),
+    ("design", ""),
+    ("design", None),
+])
+def test_invalid_other_contractor_floater_rejected(data, field, bad):
+    broken = deepcopy(data)
+    broken["other_contractor_floaters"]["rows"][0][field] = bad
+    with pytest.raises((AssertionError, ValueError, TypeError, KeyError)):
+        validate_data(broken)
+
+
+BAD_TEXT = [float("nan"), np.nan, None, "", " ", 0, np.int32(3), True]
+
+
+@pytest.mark.parametrize("bad", BAD_TEXT)
+@pytest.mark.parametrize("rig, field", [
+    ("VALARIS DS-15", "status_as_published"),
+    ("VALARIS MS-1", "status_as_published"),
+    ("VALARIS DS-18", "status_as_published"),
+    ("VALARIS DS-14", "stacked_location"),
+    ("VALARIS MS-1", "stacked_location"),
+])
+def test_floater_optional_text_rejected(data, rig, field, bad):
+    broken = deepcopy(data)
+    row = next(row for row in broken["other_contractor_floaters"]["rows"]
+               if row["rig"] == rig)
+    row[field] = bad
+    with pytest.raises((AssertionError, ValueError, TypeError, KeyError)):
+        validate_data(broken)
+
+
+@pytest.mark.parametrize("bad", [
+    float("nan"), np.nan, None, "", "3", 0, -3, 4, 3.5, 3.0, True, np.bool_(True),
+    np.int32(3), np.timedelta64(3, "D"), complex(3, 0),
+])
+def test_floater_page_rejected(data, bad):
+    broken = deepcopy(data)
+    broken["other_contractor_floaters"]["page"] = bad
+    with pytest.raises((AssertionError, ValueError, TypeError, KeyError)):
+        validate_data(broken)
+
+
+@pytest.mark.parametrize("index, old, new", [
+    (0, "Semisubmersibles: zero verified rows in the research note.",
+     "Semisubmersibles: zero verified rows."),
+    (1, "so the note reports no rig row from them",
+     "so no rig row is reported from them"),
+    (1, "S7 was read again on 2026-12-25 for other_contractor_floaters", "S7"),
+])
+def test_not_verified_floater_wording_pinned(data, index, old, new):
+    broken = deepcopy(data)
+    item = broken["not_verified"][index]
+    assert old in item["statement"]
+    item["statement"] = item["statement"].replace(old, new)
+    with pytest.raises(AssertionError):
+        validate_data(broken)
+
+
+@pytest.mark.parametrize("year", [np.int32(2026), np.int64(1950), 2026])
+def test_other_contractor_floater_year_edges_accepted(data, year):
+    block = deepcopy(data["other_contractor_floaters"])
+    block["rows"][0]["year_delivered"] = year
+    sources = {source["key"]: source for source in data["sources"]}
+    validate_other_contractor_floaters(block, sources)
+
+
+@pytest.mark.parametrize("defect", [
+    "missing_column", "unknown_source", "transocean_report_s1",
+    "transocean_results_s8", "market_scope", "rating_added",
+    "duplicate_rig", "stacked_without_location", "active_with_location",
+])
+def test_other_contractor_floater_layout_rejected(data, defect):
+    broken = deepcopy(data)
+    block = broken["other_contractor_floaters"]
+    if defect == "missing_column":
+        for row in block["rows"]:
+            row.pop("design")
+    elif defect == "unknown_source":
+        block["source_key"] = "S9"
+    elif defect == "transocean_report_s1":
+        block["source_key"] = "S1"
+    elif defect == "transocean_results_s8":
+        block["source_key"] = "S8"
+    elif defect == "market_scope":
+        block["scope"] = "Market-wide census of floaters."
+    elif defect == "rating_added":
+        block["rows"][0]["bop_stacks"] = [{"rating_psi": 15000}]
+    elif defect == "duplicate_rig":
+        block["rows"][1]["rig"] = block["rows"][0]["rig"]
+    elif defect == "stacked_without_location":
+        block["rows"][-2].pop("stacked_location")
+    else:
+        block["rows"][0]["stacked_location"] = "Spain"
+    with pytest.raises((AssertionError, KeyError)):
+        validate_data(broken)
+
+
 @pytest.mark.parametrize("field", [
     "water_depth_designed_ft", "water_depth_outfitted_ft", "hookload_short_tons",
 ])
@@ -337,3 +638,187 @@ def test_non_finite_or_non_positive_rig_number_rejected(data, field, bad):
     broken["rigs"][-1][field]["value"] = bad
     with pytest.raises((ValueError, TypeError)):
         validate_data(broken)
+
+
+# S7 printed page 3, floater contract rows in print order:
+# (rig, location, start, end, day rate or not_disclosed); customer names are not transcribed.
+S7_CONTRACT_ROWS = [
+    ("VALARIS DS-18", "Undisclosed", "Nov 26", "May 27", "not_disclosed"),
+    ("VALARIS DS-18", "Gulf of America", "Jun 27", "Dec 29", "not_disclosed"),
+    ("VALARIS DS-17", "Brazil", "Mar 26", "Jan 28", "not_disclosed"),
+    ("VALARIS DS-16", "Gulf of America", "Jun 24", "Jun 26", "not_disclosed"),
+    ("VALARIS DS-16", "Gulf of America", "Jun 26", "Dec 28", "not_disclosed"),
+    ("VALARIS DS-15", "Cote d'Ivoire", "Sep 26", "May 27", "not_disclosed"),
+    ("VALARIS DS-12", "Egypt", "Apr 26", "Apr 27", "not_disclosed"),
+    ("VALARIS DS-10", "Nigeria", "Jun 26", "Jul 28", "not_disclosed"),
+    ("VALARIS DS-9", "Angola", "Jul 22", "Jul 26", "not_disclosed"),
+    ("VALARIS DS-9", "Angola", "Jul 26", "Jul 28", "not_disclosed"),
+    ("VALARIS DS-8", "Brazil", "Dec 23", "Dec 26", 428000),
+    ("VALARIS DS-8", "Brazil", "Mar 27", "May 29", "not_disclosed"),
+    ("VALARIS DS-7", "Angola", "Jun 24", "Oct 26", "not_disclosed"),
+    ("VALARIS DS-7", "Angola", "Oct 26", "Sep 27", "not_disclosed"),
+    ("VALARIS DS-4", "Brazil", "Dec 24", "Nov 27", "not_disclosed"),
+    ("VALARIS DS-4", "Brazil", "Nov 27", "Oct 30", "not_disclosed"),
+]
+
+
+def test_other_contractor_contract_values(data):
+    block = data["other_contractor_contracts"]
+    assert block["source_key"] == "S7" and block["page"] == 3
+    assert [
+        (r["rig"], r["location"], r["start"], r["end"], r["dayrate_usd"])
+        for r in block["rows"]
+    ] == S7_CONTRACT_ROWS
+    assert [r for r in block["rows"] if r.get("letter_of_award")] == [block["rows"][0]]
+    stacked = {r["rig"] for r in data["other_contractor_floaters"]["rows"]
+               if r["section"] != "Drillships"}
+    assert not stacked & {r["rig"] for r in block["rows"]}
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("dayrate_usd", float("nan")), ("dayrate_usd", float("inf")),
+    ("dayrate_usd", 0), ("dayrate_usd", -428000), ("dayrate_usd", None),
+    ("dayrate_usd", True), ("dayrate_usd", np.bool_(True)),
+    ("dayrate_usd", 428000.0), ("dayrate_usd", "428,000"),
+    ("dayrate_usd", complex(428000, 0)), ("dayrate_usd", np.timedelta64(1, "D")),
+    ("dayrate_usd", np.datetime64("2026-01-01")), ("dayrate_usd", "Not Disclosed"),
+    ("start", "Dec-23"), ("start", "Dec 2023"), ("start", None), ("start", float("nan")),
+    ("end", "Dec 22"), ("end", "Dex 26"), ("end", ""),
+    ("rig", "VALARIS DS-99"), ("rig", "VALARIS DS-14"), ("rig", None),
+    ("location", ""), ("location", None), ("location", np.nan), ("location", 0),
+    ("location", " "), ("location", True), ("customer", "Shell"),
+    ("letter_of_award", False), ("letter_of_award", "yes"),
+])
+def test_invalid_other_contractor_contract_rejected(data, field, bad):
+    broken = deepcopy(data)
+    broken["other_contractor_contracts"]["rows"][10][field] = bad
+    with pytest.raises((AssertionError, ValueError, TypeError, KeyError)):
+        validate_data(broken)
+
+
+@pytest.mark.parametrize("defect", [
+    "missing_block", "missing_column", "transocean_source", "page", "market_scope",
+    "row_count", "unknown_key", "report_month",
+])
+def test_other_contractor_contract_layout_rejected(data, defect):
+    broken = deepcopy(data)
+    block = broken["other_contractor_contracts"]
+    if defect == "missing_block":
+        broken.pop("other_contractor_contracts")
+    elif defect == "missing_column":
+        for row in block["rows"]:
+            row.pop("location")
+    elif defect == "transocean_source":
+        block["source_key"] = "S1"
+    elif defect == "page":
+        block["page"] = np.int32(3)
+    elif defect == "market_scope":
+        block["scope"] = "Market-wide dayrates."
+    elif defect == "row_count":
+        block["rows"].pop()
+    elif defect == "unknown_key":
+        block["rows"][0]["bop_rating_psi"] = 15000
+    else:
+        block["as_published_on"] = "2026-13-05"
+    with pytest.raises((AssertionError, ValueError, TypeError, KeyError)):
+        validate_data(broken)
+
+
+@pytest.mark.parametrize("start, end, dayrate", [
+    ("Dec 26", "Dec 26", 428000),          # one-month term: start equals end
+    ("Jan 00", "Dec 99", 1),               # first and last two-digit years
+    ("Dec 23", "Dec 26", np.int32(428000)),
+    ("Dec 23", "Dec 26", np.int64(428000)),
+])
+def test_other_contractor_contract_edges_accepted(data, start, end, dayrate):
+    block = deepcopy(data["other_contractor_contracts"])
+    row = block["rows"][10]
+    row.update(start=start, end=end, dayrate_usd=dayrate)
+    sources = {source["key"]: source for source in data["sources"]}
+    floaters = {r["rig"] for r in data["other_contractor_floaters"]["rows"]
+                if r["section"] == "Drillships"}
+    validate_other_contractor_contracts(block, sources, floaters)
+
+
+# S9 Operational Information, Floaters rows as printed:
+# quarter ended -> (average rig utilization %, operating days, average dayrate USD).
+S9_FLOATER_ROWS = {
+    "2026-09-30": (63, 1398, 403113),
+    "2025-09-30": (65, 1488, 423489),
+    "2026-06-30": (59, 1335, 412650),
+}
+
+
+def test_noble_floater_statistics_values(data):
+    block = data["other_contractor_operating_statistics"]
+    printed = {row["quarter_ended"]: (
+        row["average_rig_utilization_pct"], row["operating_days"],
+        row["average_dayrate_usd"]) for row in block["rows"]}
+    assert printed == S9_FLOATER_ROWS
+    source = next(s for s in data["sources"] if s["key"] == "S9")
+    assert source["published"] == "2026-10-26"
+    assert source["url"].endswith(
+        "/1895262/000189526226000147/exhibit991-q32026pressrele.htm")
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("average_rig_utilization_pct", float("nan")),
+    ("average_rig_utilization_pct", None),
+    ("average_rig_utilization_pct", True),
+    ("average_rig_utilization_pct", np.bool_(True)),
+    ("average_rig_utilization_pct", "63 %"),
+    ("average_rig_utilization_pct", 163),
+    ("average_rig_utilization_pct", -1),
+    ("average_rig_utilization_pct", complex(63, 0)),
+    ("operating_days", 0),
+    ("operating_days", 1398.5),
+    ("operating_days", "1,398"),
+    ("operating_days", np.bool_(True)),
+    ("operating_days", np.int32(-1398)),
+    ("average_dayrate_usd", float("inf")),
+    ("average_dayrate_usd", None),
+    ("average_dayrate_usd", True),
+    ("quarter_ended", "2026-09-31"),
+    ("segment", "Jackups"),
+])
+def test_invalid_noble_statistic_rejected(data, field, bad):
+    broken = deepcopy(data)
+    broken["other_contractor_operating_statistics"]["rows"][0][field] = bad
+    with pytest.raises((AssertionError, ValueError, TypeError)):
+        validate_data(broken)
+
+
+@pytest.mark.parametrize("defect", [
+    "missing_column", "missing_block", "market_scope", "wrong_source",
+    "checked_mismatch", "quarter_order",
+])
+def test_noble_statistics_layout_rejected(data, defect):
+    broken = deepcopy(data)
+    block = broken["other_contractor_operating_statistics"]
+    if defect == "missing_column":
+        for row in block["rows"]:
+            row.pop("operating_days")
+    elif defect == "missing_block":
+        broken.pop("other_contractor_operating_statistics")
+    elif defect == "market_scope":
+        block["scope"] = "Market-wide floater utilization."
+    elif defect == "wrong_source":
+        block["source_key"] = "S8"
+    elif defect == "checked_mismatch":
+        block["checked"] = "2026-12-27"
+    else:
+        block["rows"].reverse()
+    with pytest.raises((AssertionError, KeyError)):
+        validate_data(broken)
+
+
+@pytest.mark.parametrize("utilization, days, dayrate", [
+    (0, 1, 1), (100, 1, 1), (0.0, np.int32(1398), np.int64(403113)),
+    (np.float64(100.0), 1398, 403113), (100.0 * (1 - 1e-12), 1, 1),
+])
+def test_noble_statistic_edges_accepted(data, utilization, days, dayrate):
+    block = deepcopy(data["other_contractor_operating_statistics"])
+    block["rows"][0].update(average_rig_utilization_pct=utilization,
+                            operating_days=days, average_dayrate_usd=dayrate)
+    sources = {source["key"]: source for source in data["sources"]}
+    validate_noble_statistics(block, sources)

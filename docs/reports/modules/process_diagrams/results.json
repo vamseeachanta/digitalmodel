@@ -218,7 +218,9 @@
   },
   "sheet": {
     "lint": [
-      "control valve LV-101 has no fail action annotated"
+      "control valve LV-101 has no fail action annotated",
+      "tag LIC-101 is used 2 times",
+      "tag PZHH-102 is used 2 times"
     ],
     "loop_text_with_suffix_F5": true,
     "loops": {

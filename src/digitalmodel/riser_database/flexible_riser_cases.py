@@ -57,8 +57,9 @@ Limits:
 - The pliant-S rows (A02 Pliant S, East and West pairs) have the same two-line
   layout on the 6D buoy 'Arch'; each lower line also carries its seabed
   tether (``lower_line.tether``, from 11_links.yml, no clamp), and the same
-  ``arch_buoy`` and ``arch_moorings`` fields; the bridge refuses both rows,
-  because it writes no link on the lower line of an arch riser.
+  ``arch_buoy`` and ``arch_moorings`` fields. The bridge writes them as the
+  steep-S arch model plus that tether as a riser link from the anchor to the
+  lower line, at the held arclength from the held end.
 - The steep wave base is a drawing shape in the example; the bridge anchors
   End B at the base height. Bend stiffeners are not carried.
 - Waves other than a row's own and vessel offsets are parametric inputs, not
@@ -811,9 +812,6 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
     """Write a neutral case as a ``ProjectInputSpec`` dictionary (m, te, kN)."""
     geometry, materials, env, soil = (case["geometry"], case["materials"],
                                       case["environment"], case["soil"])
-    if "arch_buoy" in geometry and "tether" in geometry["lower_line"]:
-        raise ValueError("the bridge does not build a two-line riser on a mid-water arch "
-                         "with a seabed tether on the lower line: not established")
     if "clamp_buoy" in geometry:
         raise ValueError("the bridge does not build a two-line riser on a 6D spar buoy "
                          "clamp with a tether line: not established")
@@ -953,7 +951,9 @@ def _arch_modular_spec(case: dict[str, Any], line_types: list[dict[str, Any]],
     the upper line's buoy end and both lower-line ends is the catalogue's
     (``infinite`` is a fixed end, written as OrcaFlex ``Infinity``); the host
     end and the chain ends keep the generator's 0 (pinned), as in the example. Segment lengths are 1 m or the
-    section length if shorter. ``ARCH_BRIDGE_GAPS`` names what is not carried.
+    section length if shorter. A seabed tether on the lower line (pliant-S) is
+    written as a riser link from the anchor to the line at its held arclength
+    and end. ``ARCH_BRIDGE_GAPS`` names what is not carried.
     """
     geometry, materials, env, soil = (case["geometry"], case["materials"],
                                       case["environment"], case["soil"])
@@ -1010,7 +1010,22 @@ def _arch_modular_spec(case: dict[str, Any], line_types: list[dict[str, Any]],
         return math.inf if value == "infinite" else value / 1000.0
     # The generator has no steep-S label; the label does not change the built
     # lines (the umbilical writer uses the same one).
-    label = {"steep_s": "steep_wave"}[geometry["configuration"]]
+    label = {"steep_s": "steep_wave", "pliant_s": "pliant_wave"}[geometry["configuration"]]
+    links: dict[str, Any] = {}
+    if "tether" in lower:
+        tether = lower["tether"]
+        links = {"links": [{
+            "name": tether["link"],
+            "link_type": "tether",
+            "connections": [
+                {"object_name": "Anchored", "x": tether["anchor_position_m"][0],
+                 "y": tether["anchor_position_m"][1], "z": tether["anchor_position_m"][2]},
+                {"object_name": lower["line_name"], "x": 0.0, "y": 0.0,
+                 "z": tether["line_arclength_m"], "z_relative_to": tether["arclength_from"]},
+            ],
+            "unstretched_length": tether["unstretched_length_m"],
+            "stiffness": tether["axial_stiffness_n"] / 1000.0,
+        }]}
     return {
         "metadata": {"name": case["case_id"],
                      "description": f"Flexible {geometry['configuration']} riser on a mid-water arch",
@@ -1044,6 +1059,7 @@ def _arch_modular_spec(case: dict[str, Any], line_types: list[dict[str, Any]],
                 "added_mass_coefficient": list(arch["added_mass_coefficient"]),
             }],
             "line_types": line_types,
+            **links,
             "lines": [
                 {"name": case["sources"]["line_name"],
                  "configuration": label,

@@ -58,10 +58,22 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_report_evidence_audit.py checks output stability "
         "and stale-input handling without executing report builders"
     ),
+    "scripts/reports/build_bha_database_module_report.py": (
+        "renders the BHA database analysis under "
+        "docs/reports/modules/bha_database, not docs/api; "
+        "tests/reporting/test_bha_database_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_capping_stack_module_report.py": (
         "renders the scalar capping-stack analysis under docs/reports/modules/capping_stack, "
         "not docs/api; tests/reporting/test_capping_stack_module_report.py verifies "
         "byte-identical rebuilds and independent hand balances"
+    ),
+    "scripts/reports/build_catenary_riser_module_report.py": (
+        "renders the catenary riser static-path analysis under "
+        "docs/reports/modules/catenary_riser, not docs/api; "
+        "tests/reporting/test_catenary_riser_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_offshore_container_module_report.py": (
         "renders the offshore-container screening analysis under "
@@ -73,6 +85,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the structural FE workflow analysis under "
         "docs/reports/modules/structural_fe, not docs/api; "
         "tests/reporting/test_structural_fe_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_manifolds_module_report.py": (
+        "renders the subsea manifolds analysis under "
+        "docs/reports/modules/manifolds, not docs/api; "
+        "tests/reporting/test_manifolds_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_materials_module_report.py": (
@@ -105,6 +123,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_well_barriers_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_seismic_module_report.py": (
+        "renders the seismic analysis under docs/reports/modules/seismic, "
+        "not docs/api; tests/reporting/test_seismic_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_signal_processing_module_report.py": (
         "renders the signal-processing core rainflow and spectral analysis under "
         "docs/reports/modules/signal_processing, not docs/api; "
@@ -116,6 +139,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "docs/reports/modules/riser_bom, not docs/api; "
         "tests/reporting/test_riser_bom_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_viv_screening_module_report.py": (
+        "renders the viv_screening analysis under docs/reports/modules/viv_screening, "
+        "not docs/api; tests/reporting/test_viv_screening_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_w2w_gangway_module_report.py": (
         "renders the walk-to-work gangway analysis under "
@@ -158,6 +186,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "docs/reports/modules/installation_pamphlet, not docs/api; "
         "tests/reporting/test_installation_pamphlet_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_riser_database_module_report.py": (
+        "renders the riser_database core review under "
+        "docs/reports/modules/riser_database, not docs/api; "
+        "tests/reporting/test_riser_database_module_report.py verifies "
+        "byte reproduction, digest bindings and hand counts"
     ),
     "scripts/reports/build_riser_results_module_report.py": (
         "renders the riser results exchange analysis under "
@@ -213,11 +247,22 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_cathodic_protection_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_jumper_tools_module_report.py": (
+        "renders the subsea jumper tools analysis under "
+        "docs/reports/modules/jumper_tools, not docs/api; "
+        "tests/reporting/test_jumper_tools_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_mooring_analysis_module_report.py": (
         "renders the mooring catenary analysis under "
         "docs/reports/modules/mooring_analysis, not docs/api; "
         "tests/reporting/test_mooring_analysis_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_motion_forecast_module_report.py": (
+        "renders the motion_forecast analysis under docs/reports/modules/motion_forecast, "
+        "not docs/api; tests/reporting/test_motion_forecast_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_parachute_module_report.py": (
         "renders the parachute analysis under docs/reports/modules/parachute, "
@@ -243,6 +288,11 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_hipps_module_report.py": (
         "renders the HIPPS analysis under docs/reports/modules/hipps, "
         "not docs/api; tests/reporting/test_hipps_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_economics_module_report.py": (
+        "renders the economics analysis under docs/reports/modules/economics, "
+        "not docs/api; tests/reporting/test_economics_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_uncertainty_module_report.py": (
@@ -277,10 +327,38 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_reservoir_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_code_checks_module_report.py": (
+        "renders the code_checks analysis under docs/reports/modules/code_checks, "
+        "not docs/api; tests/reporting/test_code_checks_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_code_sensitivity_module_report.py": (
+        "renders the code_sensitivity analysis under docs/reports/modules/code_sensitivity, "
+        "not docs/api; tests/reporting/test_code_sensitivity_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_module_report.py": (
+        "renders the field_development analysis under "
+        "docs/reports/modules/field_development, not docs/api; "
+        "tests/reporting/test_field_development_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_timeline_module_report.py": (
+        "renders the field_development timeline analysis under "
+        "docs/reports/modules/field_development_timeline, not docs/api; "
+        "tests/reporting/test_field_development_timeline_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_floating_wind_module_report.py": (
         "renders the floating_wind analysis under docs/reports/modules/floating_wind, "
         "not docs/api; tests/reporting/test_floating_wind_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_custom_module_report.py": (
+        "renders the asset_integrity/custom pipe-sizing analysis under "
+        "docs/reports/modules/custom, not docs/api; "
+        "tests/reporting/test_custom_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_drilling_riser_module_report.py": (
         "renders the drilling_riser analysis under docs/reports/modules/drilling_riser, "
@@ -297,9 +375,29 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_riser_study_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_technical_safety_module_report.py": (
+        "renders the technical_safety analysis under docs/reports/modules/technical_safety, "
+        "not docs/api; tests/reporting/test_technical_safety_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_power_module_report.py": (
+        "renders the power analysis under docs/reports/modules/power, "
+        "not docs/api; tests/reporting/test_power_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_thermal_module_report.py": (
         "renders the thermal analysis under docs/reports/modules/thermal, "
         "not docs/api; tests/reporting/test_thermal_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_wave_loads_module_report.py": (
+        "renders the wave_loads analysis under docs/reports/modules/wave_loads, "
+        "not docs/api; tests/reporting/test_wave_loads_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_alt_fuel_ship_sizing_module_report.py": (
+        "renders the alt_fuel_ship_sizing analysis under docs/reports/modules/alt_fuel_ship_sizing, "
+        "not docs/api; tests/reporting/test_alt_fuel_ship_sizing_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_weather_window_module_report.py": (
