@@ -27,8 +27,9 @@ shoulders (the F105 soil tables were not read here), so every case is
 region beyond the one cited scatter. The catalogue holds Table 2-2 for safety
 classes low, normal and high (gamma_k and eta by class; gamma_s and gamma_on
 for all) and Table 2-3 gamma_f by class and free-span type. The cases carry
-the screening factors; eta and gamma_f are read on request and not yet applied
-to a fatigue damage sum here.
+the screening factors and the allowable fatigue damage eta under ``criteria``.
+No fatigue damage is computed here. ``gamma_f_from_catalogue`` reads the
+frequency factor separately when the span type is known.
 
 :func:`to_modular_spec` writes a pinned-pinned case as a modular-generator
 spec (a line between two anchors); static equilibrium is not run, see
@@ -87,6 +88,7 @@ WAVE_METHOD = (
     "theory at the pipe centre (free_span.wave_velocity.compute_wave_velocity)"
 )
 FACTORS = ("gamma_IL", "gamma_CF", "gamma_on_IL", "gamma_on_CF", "gamma_k", "gamma_s")
+CRITERIA = FACTORS + ("eta",)  # Table 2-2 damage limit, excluded from PipeSpanInput
 # DNV-RP-F105 (2006) Table 2-3 rows, the free-span types of its guidance note.
 SPAN_TYPES = ("very_well_defined", "well_defined", "not_well_defined")
 _SOIL_GAP = (
@@ -96,25 +98,42 @@ _SOIL_GAP = (
 
 
 def factors_from_catalogue(
-    safety_class: str = "normal", directory: str | Path = DEFAULT_CATALOGUE
+    safety_class: str = "normal", directory: str | Path = DEFAULT_CATALOGUE,
+    *, include_eta: bool = False,
 ) -> dict[str, dict[str, Any]]:
-    """Return each factor's value and source for one safety class.
+    """Read the six screening factors, optionally including the Table 2-2 damage limit."""
+    if not isinstance(include_eta, bool):
+        raise ValueError("include_eta must be a boolean")
+    return _catalogue_values(CRITERIA if include_eta else FACTORS, safety_class, directory)
 
-    A row of class ``all`` applies to every class. Raises ValueError naming the
-    gap when the catalogue holds no value of a factor for the class.
-    """
-    rows = load_free_span(directory)
+
+def _catalogue_values(
+    names: tuple[str, ...], safety_class: str, directory: str | Path,
+    span_type: str | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Require one unambiguous value and source for each requested criterion."""
+    if not isinstance(safety_class, str) or safety_class not in ("low", "normal", "high"):
+        raise ValueError(f"safety_class {safety_class!r}: {NOT_ESTABLISHED} in data/free_span")
+    if "gamma_f" in names and (not isinstance(span_type, str) or span_type not in SPAN_TYPES):
+        raise ValueError(f"span_type {span_type!r}: {NOT_ESTABLISHED} in data/free_span")
+    if not isinstance(directory, (str, Path)) or not directory:
+        raise ValueError("directory must be a non-empty catalogue path")
     result: dict[str, dict[str, Any]] = {}
-    for row in rows:
-        if row["factor"] not in FACTORS or row["safety_class"] not in ("all", safety_class):
+    for row in load_free_span(directory):
+        name = row["factor"]
+        if name not in names or row["safety_class"] not in ("all", safety_class):
             continue
-        result[row["factor"]] = {"value": row["value"], "source": _row_source(row)}
-    missing = [name for name in FACTORS if name not in result]
+        if name == "gamma_f" and row["span_type"] != span_type:
+            continue
+        if name in result:
+            raise ValueError(f"duplicate {name} for safety class {safety_class} in data/free_span")
+        result[name] = {"value": row["value"], "source": _row_source(row)}
+    missing = [name for name in names if name not in result]
     if missing:
-        raise ValueError(
-            f"{', '.join(missing)} for safety class {safety_class!r}: {NOT_ESTABLISHED} "
-            "in data/free_span (the catalogue holds safety classes low, normal and high)"
-        )
+        where = f"safety class {safety_class!r}"
+        if span_type is not None:
+            where += f" and span type {span_type!r}"
+        raise ValueError(f"{', '.join(missing)} for {where}: {NOT_ESTABLISHED} in data/free_span")
     return result
 
 
@@ -139,23 +158,14 @@ def fatigue_criteria_from_catalogue(
     ``SPAN_TYPES``. Raises ValueError naming the gap when the catalogue holds
     no value for the class or span type.
     """
-    rows = load_free_span(directory)
-    result: dict[str, dict[str, Any]] = {}
-    for row in rows:
-        if row["safety_class"] != safety_class:
-            continue
-        if row["factor"] == "eta" or (
-            row["factor"] == "gamma_f" and row.get("span_type") == span_type
-        ):
-            result[row["factor"]] = {"value": row["value"], "source": _row_source(row)}
-    missing = [name for name in ("eta", "gamma_f") if name not in result]
-    if missing:
-        raise ValueError(
-            f"{', '.join(missing)} for safety class {safety_class!r} and span type "
-            f"{span_type!r}: {NOT_ESTABLISHED} in data/free_span (the catalogue holds "
-            f"safety classes low, normal and high and span types {', '.join(SPAN_TYPES)})"
-        )
-    return result
+    return _catalogue_values(("eta", "gamma_f"), safety_class, directory, span_type)
+
+
+def gamma_f_from_catalogue(
+    safety_class: str, span_type: str, directory: str | Path = DEFAULT_CATALOGUE
+) -> dict[str, Any]:
+    """Read the DNV-RP-F105 (2006) Table 2-3 divisor for natural frequency and its source."""
+    return _catalogue_values(("gamma_f",), safety_class, directory, span_type)["gamma_f"]
 
 
 def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
@@ -258,7 +268,7 @@ def expand_cases(
         water_depth_m = validate.positive("water_depth_m", water_depth_m)
     effective_axial_force_n = validate.finite("effective_axial_force_n", effective_axial_force_n)
     BoundaryConditionF105(boundary_condition)
-    factors = factors_from_catalogue(safety_class, catalogue)
+    factors = factors_from_catalogue(safety_class, catalogue, include_eta=True)
     states = _sea_states(sea_states, water_depth_m)
 
     cases = []
@@ -295,7 +305,7 @@ def expand_cases(
                           "content_density_kgm3": float(content_density_kgm3),
                           "effective_axial_force_n": float(effective_axial_force_n)},
             "criteria": {"safety_class": safety_class,
-                         **{name: dict(factors[name]) for name in FACTORS}},
+                         **{name: dict(factors[name]) for name in CRITERIA}},
             "method": f"{STANDARD} Sec. 2.3 screening, "
                       "Sec. 6.7.2 natural frequency (fundamental mode)",
         })
