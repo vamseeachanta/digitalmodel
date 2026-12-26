@@ -339,6 +339,15 @@ def _buried_pipe_cover_screen(fn):
     )
 
 
+def _arc_flash_incident_energy_lee(fn):
+    # Issue #8056 tool example: Lee method, 34.5 kV, 20 kA, 0.1 s at 914.4 mm.
+    result = fn(system_voltage_kv=34.5, bolted_fault_current_ka=20.0, clearing_time_s=0.1,
+                working_distance_mm=914.4)
+    assert math.isclose(result.arc_flash_boundary_mm, 5425.60056504308, rel_tol=REL_TOL)
+    assert result.within_ieee_1584_voltage_range is False
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
