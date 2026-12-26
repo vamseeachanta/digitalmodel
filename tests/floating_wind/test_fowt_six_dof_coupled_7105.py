@@ -109,3 +109,28 @@ def test_hand_solve_of_h29_needs_no_cross_terms():
         for i in (0, 2, 4):
             for j in (1, 3, 5):
                 assert abs(x[i, j]) <= 1e-9 * math.sqrt(abs(x[i, i] * x[j, j])), (i, j)
+
+
+
+def test_nearly_symmetric_hull_with_a_small_lateral_offset_is_solved():
+    """A 1 mm lateral offset passes the cross-term gate while surge and sway stay
+    within 1e-9 of each other; distinct eigenpairs with close periods are not
+    refused. Each period makes K - omega^2 (M + A(omega)) singular (hand M, K
+    and A), and the 1 mm coupling moves no period by 1e-6 from its block value."""
+    cog = (0.0, 1.0e-3, -8.0)
+    model, data, _ = model_and_data(cog)
+    out = natural_periods(model, data, np.zeros(6))
+    six = out["coupled_periods_6dof"]
+    assert six["basis"] == "solved"
+    _, _, span = model_and_data(cog)
+    k = hand_mooring_stiffness(span)
+    k[2:5, 2:5] += np.diag([K33_H, K55_H, K55_H])
+    mm = hand_mass(cog)
+    for name, period in six["periods"].items():
+        omega = 2 * math.pi / period
+        sv = np.linalg.svd(k - omega * omega * (mm + hand_added(omega)), compute_uv=False)
+        assert sv[-1] / sv[0] < 1e-9, name
+    blocks = {**out["periods"], **out["yaw_coupling"]["coupled_periods"]}
+    for name in DOFS:
+        assert six["periods"][name] == pytest.approx(blocks[name], rel=1e-6), name
+    assert six["periods"]["surge"] == pytest.approx(six["periods"]["sway"], rel=1e-6)

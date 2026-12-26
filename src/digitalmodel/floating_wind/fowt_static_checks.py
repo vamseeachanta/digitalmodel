@@ -508,10 +508,13 @@ def _coupled_periods(stiffness: np.ndarray, mass: np.ndarray, added, dofs: list[
     frequency, from its guess. Modes are assigned one to one to the names by the
     assignment with the largest total mass-weighted share v_j (M v)_j; a
     non-positive eigenvalue, a mode that does not settle in ``iterations`` or
-    two names on the same period are refused with ValueError.
+    two names on the same mode are refused with ValueError. Two names are on
+    the same mode when their periods agree within 1e-9 and their mode shapes
+    are parallel (|cos| > 1 - 1e-6); distinct shapes with equal or nearly
+    equal periods, as on a symmetric hull, are kept.
     """
     sub = np.ix_(dofs, dofs)
-    periods = {}
+    periods, shapes = {}, {}
     for index, (name, guess) in enumerate(guesses.items()):
         period = guess
         for _ in range(iterations):
@@ -537,8 +540,10 @@ def _coupled_periods(stiffness: np.ndarray, mass: np.ndarray, added, dofs: list[
         else:
             raise ValueError(f"{name} period did not settle in {iterations} iterations")
         periods[name] = new
+        shapes[name] = vectors[:, pick] / np.linalg.norm(vectors[:, pick])
     for (name_a, t_a), (name_b, t_b) in itertools.combinations(list(periods.items()), 2):
-        if math.isclose(t_a, t_b, rel_tol=1e-9):
+        parallel = abs(float(shapes[name_a] @ shapes[name_b])) > 1.0 - 1e-6
+        if math.isclose(t_a, t_b, rel_tol=1e-9) and parallel:
             raise ValueError(f"{name_a} and {name_b} resolve to the same mode ({t_a:g} s)")
     return periods
 
