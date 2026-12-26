@@ -40,11 +40,13 @@ def test_spot_values_match_cited_records(hosts):
     # Wikipedia, Terra Nova FPSO, accessed 2026-06-18 (data/vessels record).
     assert terra["loa_m"] == 292.2
     assert terra["beam_m"] == 45.5
-    assert terra["depth_m"] == 27.94
+    # The 27.94 m printed there is the infobox height, not a depth (#7304 re-read).
+    assert terra["depth_m"] is None
     assert terra["displacement_t"] == 193000.0
     assert terra["draft_m"] is None
     # Wikipedia, Thunder Horse PDQ, accessed 2026-06-18.
     assert rows["thunder_horse_pdq"]["principal_dimensions"]["draft_m"] == 30.0
+    assert rows["thunder_horse_pdq"]["principal_dimensions"]["beam_m"] == 112.0
     assert rows["thunder_horse_pdq"]["host_type"] == "semi-submersible"
 
 
