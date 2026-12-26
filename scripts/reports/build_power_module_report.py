@@ -3,7 +3,7 @@
 
 """Build the power module report (#7106): microgrid droop control core
 (revisions A and B), analysis/load_flow (revision C) and
-microgrid/bess_controller (revision D)."""
+microgrid/bess_controller (revisions D and E)."""
 
 import argparse
 import ast
@@ -63,6 +63,15 @@ CHANGES = [{
         "soc_max and a negative time step was accepted (F12). Both are now "
         "refused with ValueError. update_soc clamps SOC without reporting the "
         "energy beyond the limit (F13, open)."
+    ),
+}, {
+    "revision": "E", "date": "2026-12-26",
+    "change": (
+        "Fixes F13: update_soc clamped SOC to its limits and returned nothing, "
+        "so the energy beyond soc_min or soc_max was lost without a report. It "
+        "now returns the energy actually delivered in kWh (positive = "
+        "discharge); 50 kW for 2 h from 0.50 SOC returns 40 kWh against the "
+        "100 kWh asked."
     ),
 }]
 SOURCES = [
@@ -197,7 +206,7 @@ def calculate_bess():
     setpoint = c.compute_power_setpoint(b["request_kw"])
     c.update_soc(setpoint, b["dt_hours"])
     f13 = ctrl(b["start_soc"])
-    f13.update_soc(b["max_power_kw"], 2.0)
+    f13_delivered = f13.update_soc(b["max_power_kw"], 2.0)
     return {
         "inputs": b,
         "soc_sweep": sweep,
@@ -210,6 +219,7 @@ def calculate_bess():
             "f13_energy_asked_kwh": b["max_power_kw"] * 2.0,
             "f13_energy_available_kwh": (b["start_soc"] - b["soc_min"]) * b["capacity_kwh"],
             "f13_soc_after": f13.soc,
+            "f13_energy_delivered_kwh": f13_delivered,
         },
         "f11_nan_soc": refused(lambda: BESSController(100.0, 50.0, soc=float("nan"))),
         "f11_zero_capacity": refused(lambda: BESSController(0.0, 50.0)),
@@ -359,7 +369,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/power/microgrid/test_droop_inputs_7106.py</code> checks input limits, convergence and that served plus unserved load equals the load at full capacity. <code>tests/reporting/test_power_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call. Frequencies are checked to 1e-4 Hz below saturation, and every row is checked for a power balance within 0.01 kW and utilisation within 0.002 percentage points. The test also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic on synthetic inputs; no measured island data or second implementation is compared.</p>
 <p>For revision C, <code>tests/power/analysis/test_load_flow.py</code> and <code>test_reference_cases.py</code> cover Y, the tap convention and a solved three-bus case. <code>tests/power/analysis/test_load_flow_inputs_7106.py</code> covers F8 and F9. The report test checks each converged two-bus case against the closed form to 1e-5 (the solver stops at a 1e-6 pu mismatch), the zero active loss, and that 5.5 pu does not converge [T].</p>
-<p>For revision D, <code>tests/power/microgrid/test_bess_controller.py</code> covers the derating, clamping and SOC update, and <code>test_bess_inputs_7106.py</code> covers F11 and F12. The report test checks every row of Table 8 against the hand limits to 1e-9 kW, the worked step and the F13 case [T].</p>
+<p>For revision D, <code>tests/power/microgrid/test_bess_controller.py</code> covers the derating, clamping and SOC update, and <code>test_bess_inputs_7106.py</code> covers F11 to F13. The report test checks every row of Table 8 against the hand limits to 1e-9 kW, the worked step and the F13 case [T].</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Load [kW]</th><th>Frequency [Hz]</th><th>A [kW]</th><th>B [kW]</th><th>Unserved [kW]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 6. Load sweep, generators A and B in droop, 60 Hz nominal.</p>
@@ -382,11 +392,11 @@ nav a {{ margin-right: 1em; }}
 <li><b>F10, open.</b> When <code>converged</code> is false the bus and branch results are the last iterate, not a solution, and they are not kept in <a href="results.json">results.json</a>. A caller must check the flag. <code>v_min_pu</code> and <code>v_max_pu</code> are stored but not compared with the result, and PV reactive limits are not applied [S].</li>
 <li><b>F11, fixed.</b> <code>BESSController</code> accepted a NaN SOC, because NaN fails both <code>soc &lt; soc_min</code> and <code>soc &gt; soc_max</code>. It also accepted zero capacity (a division by zero at the first step), negative or infinite power, and SOC limits outside 0 to 1. Each is now refused (<code>{esc(bd['f11_nan_soc'])}</code>; <code>{esc(bd['f11_zero_capacity'])}</code>) [S, T].</li>
 <li><b>F12, fixed.</b> A NaN request failed <code>requested_kw &gt;= 0</code>, took the charge branch and returned a NaN setpoint. In <code>update_soc</code> a NaN power or time step set SOC to soc_max, because min(0.9, NaN) is 0.9, and a negative time step ran the battery backwards. These are now refused (<code>{esc(bd['f12_nan_request'])}</code>; <code>{esc(bd['f12_negative_dt'])}</code>) [S, T].</li>
-<li><b>F13, open.</b> <code>update_soc</code> clamps SOC to its limits and returns nothing. 50 kW for 2 h from 0.50 SOC asks {bw['f13_energy_asked_kwh']:.0f} kWh, but only {bw['f13_energy_available_kwh']:.0f} kWh lie above soc_min; SOC ends at {bw['f13_soc_after']:.2f} and the 60 kWh shortfall is not reported. A caller must clamp the power with <code>compute_power_setpoint</code> and keep the step short against the derating band [S].</li>
+<li><b>F13, fixed in revision E.</b> <code>update_soc</code> clamped SOC to its limits and returned nothing. 50 kW for 2 h from 0.50 SOC asks {bw['f13_energy_asked_kwh']:.0f} kWh, but only {bw['f13_energy_available_kwh']:.0f} kWh lie above soc_min; SOC ends at {bw['f13_soc_after']:.2f}, and the shortfall was not reported. <code>update_soc</code> now returns the energy actually delivered, {bw['f13_energy_delivered_kwh']:.3f} kWh here (positive = discharge), so the caller can compare it with the energy asked [S, T].</li>
 <li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>commissioning</code>, <code>datacenter</code>, the rest of <code>microgrid</code>, <code>protection</code> and <code>protocols</code>.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>A separate no-load speed setting would extend the model (F7). For the load flow, a non-converged result should carry no bus values, and voltage limit flags should be added (F10). For the battery, <code>update_soc</code> should return the energy delivered so a shortfall is visible (F13); that changes its interface and is left to a separate change. The other sub-packages should each receive a report revision. A frequency study for a real island should use the governor settings from the generator data sheets.</p>
+<p>A separate no-load speed setting would extend the model (F7). For the load flow, a non-converged result should carry no bus values, and voltage limit flags should be added (F10). The other sub-packages should each receive a report revision. A frequency study for a real island should use the governor settings from the generator data sheets.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -420,7 +430,8 @@ Revision D reviews `{MODULE_D}`: the SOC derating limits are worked by hand
 at ten SOC values, with a clamp-then-step example. It records two fixed input
 faults (F11: invalid constructor numbers; F12: NaN requests and invalid time
 steps) and one open finding (F13: `update_soc` clamps without reporting the
-energy beyond the limit).
+energy beyond the limit). Revision E fixes F13: `update_soc` now returns the
+energy actually delivered in kWh.
 
 Rebuild from the repository root:
 

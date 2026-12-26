@@ -280,3 +280,26 @@ def test_tiny_build_preserves_pressure_depth_during_combined_motion():
     result = _screen(MOTION | {"build_rate_deg_per_30m": 1e-18}, torque_lbf_ft=40000)
     assert result["sections"][0]["true_vertical_depth_bottom_m"] == pytest.approx(
         100 * JOINT_M * math.sqrt(3) / 2)
+
+
+def test_combined_utilisation_sets_depth_when_wall_tension_peaks_at_top():
+    result = _screen({"inclination_deg": 75, "friction_factor": 0.28,
+                      "inclined_axial_ledger": True, "trip": "slack_off"})
+    sec = result["sections"][0]
+    assert sec["tube_wall_tension_max_n"] == sec["tube_wall_tension_top_n"]
+    # Equal heads cancel in von Mises, leaving payload divided by tube area.
+    area = math.pi / 4 * (6.625**2 - 5.375**2) * IN**2
+    assert sec["von_mises_max_pa"] == pytest.approx(PAYLOAD / area)
+    assert result["governing"]["utilisation"] == pytest.approx(0.157060, abs=1e-6)
+    assert sec["governing_depth_m"] == pytest.approx(100 * JOINT_M)
+
+
+@pytest.mark.parametrize("build", [0.0, 0.25])
+def test_pure_trip_reports_only_the_upward_drag_integration(build):
+    res = _screen({"inclination_deg": 40, "friction_factor": 0.25,
+                   "build_rate_deg_per_30m": build, "turn_rate_deg_per_30m": 1,
+                   "inclined_axial_ledger": True, "trip": "pick_up"})
+    method = res["wall_contact"]["method"]
+    assert "upward" in method and "W cos(theta) + mu N" in method
+    assert "4th-order Runge-Kutta" in method
+    assert all(term not in method for term in ("torque loss", "Gauss-Legendre", "midpoint"))
