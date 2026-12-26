@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Drilling module analysis",
     subtitle="Casing seats, static kick tolerance and maximum anticipated surface pressure (MASP)",
     package=PACKAGE,
-    reviewed_revision="63c26c22134f6259325f161d5a0ce4ee62a95ec8",
+    reviewed_revision="85e91a9e60fe5bb43db9c55d25181bdd530e357e",
     builder="scripts/reports/build_drilling_module_report.py",
     report_test="tests/reporting/test_drilling_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "masp", "casing_seats", "dual_gradient")]
@@ -41,7 +41,7 @@ SPEC = kit.ReportSpec(
               "ValueError. F3 stays open."},
              {"revision": "C", "date": "2026-12-26", "change":
               "F3 adds casing_seats. Compare bottom-up and top-down seats and check kick "
-              "tolerance against public issue #3842. Fix F4 (invalid fracture requirement) "
+              "tolerance against public issue #3842. Fix F4 (invalid or unmet fracture requirement) "
               "and F5 (numeric wraparound and unrepresentable inputs). Ten modules remain."}],
     readme_intro=("compares bottom-up casing seats with the conventional top-down grid "
                   "and checks static kick tolerance against [#3842](https://github.com/"
@@ -262,9 +262,10 @@ def sections(data):
         "<p>F3 (open). Results for cementing, dual gradient, dysfunction detection, hydraulics, "
         "pore pressure, rig calculations, ROP models, swab and surge, well-bore design and wellbore "
         "stability are not established by this report.</p>"
-        "<p>F4 (fixed, revision C). A manual section could report a passing volume with a missing "
-        "or invalid fracture requirement. A positive shoe margin now requires a valid threshold "
-        "between MW and FG. At zero or negative margin there is no tolerance [K].</p>"
+        "<p>F4 (fixed, revision C). A manual section requires a finite fracture EMW requirement "
+        "at least equal to MW. If shoe FG falls below the requirement, the section fails even "
+        "when the calculated volume meets the minimum. At zero or negative shoe margin there "
+        "is no tolerance [K].</p>"
         "<p>F5 (fixed, revision C). Unsigned arithmetic could reverse a falling gradient or wrap "
         "kick demand below the available margin. The screen uses validated floats and refuses "
         "unrepresentable capacities and grid steps that cannot advance reliably [K].</p>"

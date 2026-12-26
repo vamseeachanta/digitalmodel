@@ -1,16 +1,16 @@
 {
   "artifacts": {
     "README.md": "277e46fbb90e8c87f9559adfcd984e7391f6bf3785d477fb1a6fa85e60bd3239",
-    "changes.json": "90f2403bd1bde702f12d188c3dde36bdf7096c42966a71e9b64ace1e1ef2b6ab",
-    "index.html": "53f54ad391afe73bd7561bed5d86ed248db53b00e13a80431703be74b0df8850",
+    "changes.json": "f67b6cc6d7e1c8b7ec3d184d956cda89cd45ed6a1e9c2325d94c107496a4dfbb",
+    "index.html": "e7cc1e8145ceaef782bd8997be827dea5a3a1838ff830f516cedc6cdd215b6ab",
     "results.json": "971c4cabd4ebad994c887c5c9fe308d53e6ec071d4ff9bcec558620847001bf0"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_drilling_module_report.py",
-  "generator_sha256": "b0338caf7563bd3058fc8daa82e1732555e9a3a2f72c2271aa5567c667708ed3",
+  "generator_sha256": "d1f074a751719e72b8abd8f1eac5e7fc53139d5ace838fda3289fbc5c772c476",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "63c26c22134f6259325f161d5a0ce4ee62a95ec8",
+  "reviewed_source_revision": "85e91a9e60fe5bb43db9c55d25181bdd530e357e",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -19,11 +19,11 @@
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
     "src/digitalmodel/common/validate.py": "2fffad9d96fdf04e3b623b167ab776beb55695d9f37880f4045055d8247c0e62",
     "src/digitalmodel/well/drilling/__init__.py": "d427ed28e4c5370097b309b9db7f9877665404372517e2160edc5ad6d9619eed",
-    "src/digitalmodel/well/drilling/casing_seats.py": "99b22d243e49462f211a4b3160214638517a9973d62c6ac85f793697a45b61e6",
+    "src/digitalmodel/well/drilling/casing_seats.py": "41664d258fa704555a01586dadf8f0665e4dc15c4ea534507c55f89ab2da5771",
     "src/digitalmodel/well/drilling/dual_gradient.py": "b2fa737c24ddd9efd66f75c077698ee929fdfa061c15cd5f7682570f05ce64aa",
     "src/digitalmodel/well/drilling/masp.py": "cbd1e68625b306d3529b946795bd83d8e657bfc5ad2f4b05362f711a0cdce0ad",
     "tests/reporting/test_drilling_module_report.py": "23db4c726bc0173fe7736d5afcab26328b0371ab887592540abdd1bdae70bbc1",
-    "tests/well/drilling/test_casing_seats.py": "735f32c8f1ab06017d8625a3007cdd8a7deea3340fb4fbfc30fd89b545447141",
+    "tests/well/drilling/test_casing_seats.py": "bbbc8c73994a5e3a6d108711e9aec0f77fc24eb67a140f36a2e8c96fd4eb39a3",
     "tests/well/drilling/test_masp.py": "6795133b36c9d28d519e0daa26ea010324097b7b2d79712be7437c5dbbbfa5d8",
     "tests/well/drilling/test_masp_revision_b_7856.py": "2cc4f2a9e079b8e1516fd0e767e927247b9df39a5eb3a639f2951e585a37dcf7"
   }
