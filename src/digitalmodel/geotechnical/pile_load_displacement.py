@@ -194,7 +194,7 @@ def head_displacement_at_load(result: dict[str, Any], head_load_kn: float) -> di
             low = mid
         else:
             high = mid
-        if high - low <= 1e-15 + 1e-13 * high:
+        if high - low <= 1e-13 * high:
             break
     answer = _march(model["segments"], model["tip_qz_kn"], model["axial_stiffness_kn"], high,
                     free)
