@@ -389,6 +389,9 @@ def test_layered_case_spec_keeps_all_four_layers_and_is_not_screened():
     lambda layers: layers[2].update(bottom_m=6.1),    # zero thickness
     lambda layers: layers.__delitem__(slice(2, None)),  # two layers: use sand_over_clay
     lambda layers: layers[1].update(type="sand"),    # clay layer without sand fields
+    lambda layers: layers[3].update(su_gradient_kpa_m=-1.19),  # -5.026 kPa at 27.1 m
+    lambda layers: layers[3].update(su_top_kpa=16, su_gradient_kpa_m=-1,
+                                    bottom_m=26.7),  # zero at the bottom
 ])
 def test_loader_rejects_a_discontinuous_or_degenerate_layered_row(tmp_path, mutate):
     target = tmp_path / "spudcan_penetration"
@@ -398,4 +401,15 @@ def test_loader_rejects_a_discontinuous_or_degenerate_layered_row(tmp_path, muta
     mutate(row["soil"]["layers"])
     (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError):
+        load_spudcan_cases(target)
+
+
+def test_layered_row_reconciles_area_with_equivalent_diameter(tmp_path):
+    target = tmp_path / "spudcan_penetration"
+    shutil.copytree(CATALOGUE, target)
+    data = json.loads((target / "data.json").read_text(encoding="utf-8"))
+    row = next(r for r in data["records"] if r["id"] == "hossain-2019-site-1")
+    row["spudcan"]["area_m2"] = 143.6  # 12.1 m diameter gives 114.990 m²
+    (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="area and equivalent diameter"):
         load_spudcan_cases(target)

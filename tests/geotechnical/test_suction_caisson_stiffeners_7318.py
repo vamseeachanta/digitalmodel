@@ -114,6 +114,13 @@ def test_refuses_bad_stiffener_inputs(change):
         run(**change)
 
 
+@pytest.mark.parametrize("dss, average", [(0, 2), (1.5, 0), (0, 0)])
+def test_refuses_identically_zero_clay_strength(dss, average):
+    with pytest.raises(ValueError, match="su_dss|su_av"):
+        run(stiffener_heights_m=[3.0], su_dss_mudline_kpa=0, su_av_mudline_kpa=0,
+            su_dss_gradient_kpa_m=dss, su_av_gradient_kpa_m=average)
+
+
 def test_reports_what_it_does_not_establish():
     r = run(stiffener_heights_m=[3.0])
     text = " ".join(r.not_established)
@@ -127,6 +134,30 @@ def test_refuses_compartments_with_mixed_trapping_conditions():
     # compartment, water in the upper one. One inside-wall model cannot hold both.
     with pytest.raises(ValueError, match="compartment"):
         run(stiffener_heights_m=[1.0, 4.0, 5.0], su_remoulded_upper_kpa=4.0)
+
+
+@pytest.mark.parametrize("heights", [[2.1, 4.1], [2.1, 4.1, 6.1]])
+def test_decimal_spacing_equal_to_stand_traps_clay(heights):
+    r = run(stiffener_heights_m=heights, su_remoulded_upper_kpa=4.0)
+    # A2.2: 7.9 m of remoulded clay, then mean DSS strength 18.425 kPa.
+    inside = PI * 4.95 * (7.9 * 4 + 0.5 * 2.1 * 18.425)
+    bearing = 7.5 * 20.8 * A_RING
+    assert r.inside_shear_kn == pytest.approx(inside)
+    assert r.stiffener_bearing_kn == pytest.approx(bearing)
+    assert r.required_underpressure_kpa == pytest.approx((OUTSIDE + inside + bearing + TIP - 500) / A_IN)
+    with pytest.raises(ValueError, match="su_remoulded_upper_kpa"):
+        run(stiffener_heights_m=heights)
+
+
+def test_decimal_gap_at_stand_with_shorter_gap_is_mixed():
+    with pytest.raises(ValueError, match="mixed compartment"):
+        run(stiffener_heights_m=[1, 2, 3.3], plug_stand_depth_m=1.3, su_remoulded_upper_kpa=4)
+
+
+def test_decimal_gap_at_stand_with_longer_gap_is_clay():
+    r = run(stiffener_heights_m=[1, 2.5, 3.8], plug_stand_depth_m=1.3, su_remoulded_upper_kpa=4)
+    assert r.inside_wall_condition == "clay trapped between stiffeners"
+    assert r.stiffener_bearing_kn == pytest.approx(7.5 * 23 * A_RING)
 
 
 def test_three_stiffeners_all_water_trapped_all_bear():

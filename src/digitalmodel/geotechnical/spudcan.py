@@ -77,9 +77,13 @@ class SandOverClay:
             raise ValueError('base cone angle must be greater than 7 and less than 90 degrees')
         if not 20 <= self.critical_state_friction_deg <= 40:
             raise ValueError('critical-state friction angle must lie in [20, 40] degrees')
-        equivalent_area = math.pi * self.diameter_m**2 / 4
-        if abs(self.area_m2 / equivalent_area - 1) > 0.02:
-            raise ValueError('area and equivalent diameter differ by more than 2 percent')
+        _check_equivalent_area(self.diameter_m, self.area_m2)
+
+
+def _check_equivalent_area(diameter_m: float, area_m2: float) -> None:
+    equivalent_area = math.pi * diameter_m**2 / 4
+    if abs(area_m2 / equivalent_area - 1) > 0.02:
+        raise ValueError('area and equivalent diameter differ by more than 2 percent')
 
 
 def clay_resistance_kpa(su_kpa: float, gradient_kpa_m: float, diameter_m: float) -> float:

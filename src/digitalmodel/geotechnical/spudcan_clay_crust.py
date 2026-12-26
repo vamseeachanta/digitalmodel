@@ -116,6 +116,7 @@ def net_pressure_kpa(profile: StiffOverSoftClay, diameter_m: float, depth_m: flo
                      factor: float) -> tuple[float, str]:
     """Net bearing pressure and mechanism at a bearing-plane depth."""
     k = profile.soft_gradient_kpa_m
+    finite("soft_gradient_kpa_m", k)
     if k > 0.0:
         if factor != FACTORS["punching_6.34"]:
             raise ValueError("a soft-clay gradient is defined for the 6.34 factor only")

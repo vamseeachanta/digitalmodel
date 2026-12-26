@@ -188,7 +188,8 @@ def stiffened_caisson_installation(
 
     Strength profiles are linear in depth below the mudline: su_DSS for wall shear
     and su_av (average of triaxial compression, extension and DSS) at the skirt
-    tip and at each stiffener. ``stiffener_heights_m`` are measured up from the
+    tip and at each stiffener. Both profiles must be positive below the mudline.
+    ``stiffener_heights_m`` are measured up from the
     skirt tip; a stiffener is in the soil when its height is below the penetration.
 
     Section A2.2 rules applied to the inside wall:
@@ -213,6 +214,10 @@ def stiffened_caisson_installation(
     sdk = non_negative("su_dss_gradient_kpa_m", su_dss_gradient_kpa_m)
     sa0 = non_negative("su_av_mudline_kpa", su_av_mudline_kpa)
     sak = non_negative("su_av_gradient_kpa_m", su_av_gradient_kpa_m)
+    if sd0 == sdk == 0:
+        raise ValueError("su_dss strength must be positive below the mudline")
+    if sa0 == sak == 0:
+        raise ValueError("su_av strength must be positive below the mudline")
     a = in_range("alpha", _snap(positive("alpha", alpha), 1.0), 0.0, 1.0, low_inclusive=False)
     nc_t = positive("nc_tip", nc_tip)
     nc_h = non_negative("nc_heave", nc_heave)
@@ -265,7 +270,7 @@ def stiffened_caisson_installation(
             # A2.2: water is trapped where the plug stands deeper than the
             # distance between stiffeners. One inside-wall model holds only
             # when every compartment has the same condition.
-            water = {stand > h1 - h0 for h0, h1 in zip(embedded, embedded[1:])}
+            water = {stand > _snap(h1 - h0, stand) for h0, h1 in zip(embedded, embedded[1:])}
             if len(water) > 1:
                 raise ValueError("stiffener spacings give water in one compartment and clay in "
                                  "another; mixed compartment conditions are not modelled")

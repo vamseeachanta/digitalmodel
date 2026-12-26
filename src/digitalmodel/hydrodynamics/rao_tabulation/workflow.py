@@ -29,7 +29,9 @@ def router(cfg: dict) -> dict:
     method = _interpolation_method(settings)
     rows = _interpolated_rows(rao_data, queries, method)
     csv_path = _results_csv_path(cfg, settings)
-    _write_results_csv(csv_path, rows)
+    config = (cfg.get("default") or {}).get("config") or {}
+    overwrite = (config.get("overwrite") or {}).get("output") is True
+    _write_results_csv(csv_path, rows, overwrite=overwrite)
 
     peak = max(rows, key=lambda row: float(row["heave"]))
     cfg["rao_tabulation"] = {
@@ -188,9 +190,15 @@ def _query_heading(query: dict[str, Any], index: int) -> float:
     return _query_number(heading, f"query_points[{index}].heading_deg")
 
 
+def _is_boolean(value: Any) -> bool:
+    if isinstance(value, np.ndarray) and value.size == 1:
+        value = value.item()
+    return isinstance(value, (bool, np.bool_))
+
+
 def _query_number(value: Any, name: str) -> float:
     """A finite number; booleans are refused, not read as 0 or 1 (#8003 F1)."""
-    if isinstance(value, (bool, np.bool_)):
+    if _is_boolean(value):
         raise ValueError(f"rao_tabulation {name} must be a number, not a boolean")
     number = float(value)
     if not math.isfinite(number):
@@ -279,10 +287,10 @@ def _input_stem(cfg: dict) -> str:
     return str(cfg.get("basename", "rao_tabulation"))
 
 
-def _write_results_csv(path: Path, rows: list[dict[str, float]]) -> None:
+def _write_results_csv(path: Path, rows: list[dict[str, float]], *, overwrite: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fieldnames = ["period_s", "heading_deg", *DOFS, *PHASE_COLUMNS]
-    with path.open("w", newline="") as stream:
+    with path.open("w" if overwrite else "x", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(rows)
@@ -292,7 +300,7 @@ def _float_vector(value: Any, name: str) -> np.ndarray:
     raw = value if isinstance(value, np.ndarray) else np.asarray(value, dtype=object)
     if raw.dtype == bool or (
         raw.dtype == object
-        and any(isinstance(item, (bool, np.bool_)) for item in raw.ravel())
+        and any(_is_boolean(item) for item in raw.ravel())
     ):
         raise ValueError(f"{name} must be numbers, not booleans")
     values = np.asarray(value, dtype=float)

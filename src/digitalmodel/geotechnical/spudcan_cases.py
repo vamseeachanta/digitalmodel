@@ -48,7 +48,7 @@ from digitalmodel.data_systems.engineering_databases import (
     _UniqueSafeLoader,
 )
 from digitalmodel.common.validate import non_negative_values, positive
-from digitalmodel.geotechnical.spudcan import SandOverClay, punch_through_screen
+from digitalmodel.geotechnical.spudcan import SandOverClay, _check_equivalent_area, punch_through_screen
 
 DATABASE = "spudcan_penetration"
 METHOD = {
@@ -125,6 +125,7 @@ def load_spudcan_cases(directory: str | Path, *,
             raise CatalogueValidationError(f"{row['id']}: observed penetration range is reversed")
         try:
             if row["profile_type"] == "layered":
+                _check_equivalent_area(**row["spudcan"])
                 _check_layers(row["soil"]["layers"])
             else:
                 profile_from_row(row).validate()
@@ -144,6 +145,11 @@ def _check_layers(layers: list[dict[str, Any]]) -> None:
             raise ValueError(f"layer {index} does not start where the layer above ends")
         if layer["bottom_m"] <= layer["top_m"]:
             raise ValueError(f"layer {index} has no thickness")
+        if layer["type"] == "clay":
+            # The schema checks the top. A linear profile also needs a positive bottom.
+            thickness = layer["bottom_m"] - layer["top_m"]
+            if layer["su_top_kpa"] + layer["su_gradient_kpa_m"] * thickness <= 0:
+                raise ValueError(f"layer {index} clay strength must stay positive at the bottom")
         top = layer["bottom_m"]
 
 
