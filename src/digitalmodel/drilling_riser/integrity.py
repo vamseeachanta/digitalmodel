@@ -45,6 +45,14 @@ def _finite_result(name: str, value: float) -> float:
     return value
 
 
+def _ratio(name: str, value) -> float:
+    """Convert an exact ratio to float; an overflow raises ValueError (F40)."""
+    try:
+        return _finite_result(name, at_limit(value))
+    except OverflowError:
+        raise ValueError(f"{name} is not finite for these inputs (overflow)") from None
+
+
 def riser_effective_tension(t_top: float, w_sub: float, z: float) -> float:
     """Return the riser effective tension at depth z below the top.
 
@@ -105,7 +113,7 @@ def riser_collapse_pressure(E: float, t: float, D: float, nu: float) -> float:
         raise ValueError(f"t must be below D / 2 = {D / 2.0}, got {t}")
     if not 0.0 <= _real("nu", nu) <= 0.5:
         raise ValueError(f"nu must be between 0 and 0.5, got {nu}")
-    return elastic_collapse_pressure(D, t, E, nu)
+    return _finite_result("collapse pressure", elastic_collapse_pressure(D, t, E, nu))
 
 
 def minimum_top_tension(
@@ -180,7 +188,7 @@ def tensile_utilization(t_eff: float, a_steel: float, f_y: float) -> float:
     _check("a_steel", a_steel, positive=True)
     _check("f_y", f_y, positive=True)
     resistance = decimal_fraction(a_steel) * decimal_fraction(f_y)
-    return at_limit(decimal_fraction(t_eff) / resistance)
+    return _ratio("tensile utilization", decimal_fraction(t_eff) / resistance)
 
 
 def bending_moment_from_offset(t_eff: float, delta: float) -> float:
@@ -242,7 +250,7 @@ def combined_loading_utilization(
     _check("M_allow", M_allow, positive=True)
     axial = decimal_fraction(t_eff) / decimal_fraction(t_allow)
     bending = decimal_fraction(M) / decimal_fraction(M_allow)
-    return at_limit(axial + bending)
+    return _ratio("combined utilization", axial + bending)
 
 
 def annual_fatigue_damage(
@@ -265,16 +273,23 @@ def annual_fatigue_damage(
         Annual fatigue damage (fraction of life per year); 0.0 for an empty sequence.
 
     Raises:
-        ValueError: If a value is outside its range; the message gives the sea state index.
+        ValueError: If a key is missing, a value is a boolean, text or outside its range, or
+            the damage overflows; the message gives the sea state index.
 
     Reference: [C203], linear cumulative damage (Palmgren-Miner).
     """
     fractions = []
     for i, ss in enumerate(sea_states):
+        for key in ("n_cycles", "N_f"):
+            if key not in ss:
+                raise ValueError(f"sea_states[{i}] has no '{key}'")
         _check(f"sea_states[{i}]['n_cycles']", ss["n_cycles"])
-        if not ss["N_f"] > 0:
-            raise ValueError(
-                f"sea_states[{i}]['N_f'] must be positive, got {ss['N_f']}"
-            )
-        fractions.append(ss["n_cycles"] / ss["N_f"])
-    return damage_sum(fractions)
+        name = f"sea_states[{i}]['N_f']"
+        try:
+            n_f = _v.real(name, ss["N_f"])
+        except TypeError as exc:
+            raise ValueError(str(exc)) from None
+        if not n_f > 0:
+            raise ValueError(f"{name} must be positive, got {ss['N_f']}")
+        fractions.append(_finite_result(f"sea_states[{i}] damage", ss["n_cycles"] / n_f))
+    return _finite_result("annual fatigue damage", damage_sum(fractions))
