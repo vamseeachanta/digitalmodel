@@ -160,12 +160,14 @@ def head_displacement_at_load(result: dict[str, Any], head_load_kn: float) -> di
 
     The answer is ``established`` only when the head load reached matches the
     target to a relative 1e-9 (``math.isclose``). Otherwise it is ``not
-    established`` with ``reached_head_load_kn``. This happens on a
-    compressible pile (large lam L, lam = sqrt(k p / EA), k the initial t-z
-    slope): the march from the tip cannot trace head loads below a floor
-    above zero, because there the upper shaft carries the load with the tip
-    at rest. Shorter elements (lam h of 0.1 or less) lower the per-point
-    error but do not remove the floor.
+    established`` with ``reached_head_load_kn``. The bisection stops on a
+    relative bracket width (1e-13 of the upper tip displacement) with no
+    absolute floor, so a small head load on a compressible pile (large lam L,
+    lam = sqrt(k p / EA), k the initial t-z slope), where the upper shaft
+    carries the load with the tip almost at rest (1e-17 m in the #8324 case),
+    is still resolved. The 1e-9 check is a guard for the most compressible
+    piles, where the tip displacement needed is below what 200 halvings of
+    the bracket reach (about 1e-125 m at lam = 2 /m over 150 m).
 
     ``head_load_kn`` must be a finite positive real scalar (Python or NumPy);
     booleans, NaN, None, text, complex and time values are refused.
