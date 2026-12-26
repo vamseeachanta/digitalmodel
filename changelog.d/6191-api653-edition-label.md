@@ -1,0 +1,1 @@
+- Correct the API 653 edition label in the tank-settlement workflow and FFS offering catalog: 5th edition (2014) with Addendum 4 (2025); no sixth edition exists (#6191).

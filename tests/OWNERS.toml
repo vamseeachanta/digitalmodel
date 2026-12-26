@@ -102,6 +102,7 @@ tests = [
   "tests/engineering_validation/pipe_sizing/test_industry_standards.py",
   "tests/engineering_validation/pipe_sizing/test_production_validation.py",
   "tests/engineering_validation/pipe_sizing/test_property_based.py",
+  "tests/lookup/test_b401_lookup.py",
   "tests/materials/test_audit_regressions.py",
   "tests/materials/test_database.py",
   "tests/materials/test_ffs_material_library.py",
@@ -293,6 +294,7 @@ tests = [
   "tests/cross_repo/test_standards_compliance.py",
   "tests/docs/test_agent_pack_functions.py",
   "tests/docs/test_agent_pack_node_ids.py",
+  "tests/docs/test_aic09_floating_note.py",
   "tests/docs/test_codex_exec_stdin_runbook.py",
   "tests/docs/test_corrosion_agent_pack.py",
   "tests/docs/test_diffraction_benchmark_readiness.py",
@@ -2480,6 +2482,7 @@ tests = [
   "tests/installation/",
   "tests/integration/",
   "tests/lifting_lug/",
+  "tests/lookup/",
   "tests/marine_ops/",
   "tests/materials/",
   "tests/motion_forecast/",
@@ -2613,6 +2616,7 @@ tests = [
   "tests/installation/",
   "tests/integration/",
   "tests/lifting_lug/",
+  "tests/lookup/",
   "tests/marine_ops/",
   "tests/materials/",
   "tests/motion_forecast/",
@@ -3449,6 +3453,7 @@ tests = [
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
   "tests/hydrodynamics/rao_analysis/test_rao_analysis.py",
   "tests/infrastructure/installation/",
+  "tests/lookup/test_b401_lookup.py",
   "tests/marine_ops/marine_engineering/test_cathodic_protection_dnv.py",
   "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
   "tests/orcaflex/test_fowt_mooring_workflow.py",
@@ -3636,6 +3641,7 @@ tests = [
   "tests/installation/test_pamphlet_confidentiality.py",
   "tests/installation/test_pipelay_screening.py",
   "tests/integration/",
+  "tests/lookup/test_b401_lookup.py",
   "tests/marine_ops/fowt_quasi_static/test_report.py",
   "tests/marine_ops/installation/test_four_point_skew.py",
   "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py",
@@ -4097,6 +4103,7 @@ tests = [
   "tests/installation/test_pamphlet_confidentiality.py",
   "tests/integration/",
   "tests/lifting_lug/",
+  "tests/lookup/test_b401_lookup.py",
   "tests/marine_ops/fowt_quasi_static/test_report.py",
   "tests/marine_ops/marine_analysis/test_cli_exit_status_6599.py",
   "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py",
@@ -6135,6 +6142,11 @@ tests = [
   "tests/workflows/test_welded_padeye_study.py",
 ]
 
+[sources."src/digitalmodel/lookup/"]
+tests = [
+  "tests/lookup/",
+]
+
 [sources."src/digitalmodel/m.py"]
 tests = [
   "tests/scripts/test_public_surface_snapshot.py",
@@ -7414,6 +7426,7 @@ tests = [
   "tests/installation/test_installation_pamphlet.py",
   "tests/installation/test_pamphlet_confidentiality.py",
   "tests/integration/",
+  "tests/lookup/test_b401_lookup.py",
   "tests/marine_ops/fowt_quasi_static/test_report.py",
   "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py",
   "tests/marine_ops/marine_engineering/test_cathodic_protection_dnv.py",
