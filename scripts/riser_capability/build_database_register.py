@@ -62,6 +62,7 @@ INPUTS = (
     ("Metocean", "data/regional_metocean/data.json", "regions", "regions"),
     ("Metocean", "data/wave_scatter/data.json", "records", "buoy scatter diagrams"),
     ("Metocean", "data/seawater_properties/data.json", "records", "seawater property rows"),
+    ("Metocean", "data/marine_growth/data.json", "records", "marine growth zones"),
     ("Standards crosswalk", "data/riser_database/standards_crosswalk.csv", "", "rows"),
     ("Vessels (drillship basis)", "data/vessels/processed/drillship_basis.json", "dimensions_m", "drillship dimension rows"),
     ("Vessels", "data/vessels/processed/crane_summary.csv", "", "rows"),
@@ -590,7 +591,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 29 | 2026-12-26 | Count the mudmat soil profiles (#7319) under Soil; resolve each parameter row in the geotechnical database. |",
              "| 30 | 2026-12-26 | Recount the regional metocean regions (9 after the Campos Basin platform wind, #7310). |",
              "| 31 | 2026-12-26 | Recount the regional metocean regions (10 after the PIL100 current profile, #7311). |",
-             "| 32 | 2026-12-26 | Count the ITTC 7.5-02-01-03 (2011) Table 3 standard seawater rows (#7314) under Metocean. |", "",
+             "| 32 | 2026-12-26 | Count the ITTC 7.5-02-01-03 (2011) Table 3 standard seawater rows (#7314) under Metocean. |",
+             "| 33 | 2026-12-26 | Count the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth zones (#7314) under Metocean. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

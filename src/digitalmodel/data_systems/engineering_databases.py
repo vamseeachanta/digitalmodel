@@ -29,7 +29,7 @@ DATABASES = frozenset(
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
-        "seabed_roughness", "seawater_properties",
+        "seabed_roughness", "seawater_properties", "marine_growth",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -143,6 +143,12 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             raise CatalogueValidationError("seabed roughness citation table must be Table 3-1")
     elif database == "seawater_properties":
         _check_seawater_row(row, citation)
+    elif database == "marine_growth":
+        if not row["latitude_min_deg"] < row["latitude_max_deg"]:
+            raise CatalogueValidationError("latitude band must have min below max")
+        bottom = row["bottom_elevation_m"]
+        if bottom is not None and not bottom < row["top_elevation_m"]:
+            raise CatalogueValidationError("elevation band must have bottom below top")
     elif database == "scr_configurations":
         for bore in ("riser_pipe_id_m", "flowline_id_m"):
             if row[bore] >= row["od_m"]:
@@ -708,6 +714,33 @@ def load_seawater_properties(
             raise CatalogueValidationError(f"{key} must fall as temperature rises")
     if len({row["absolute_salinity_g_kg"] for row in rows}) != 1:
         raise CatalogueValidationError("Table 3 rows share one absolute salinity")
+    return rows
+
+
+def load_marine_growth(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the marine growth catalogue, DNV-RP-C205 (2010) Sec. 6.7.4.2 (#7314).
+
+    Within each latitude band the elevation zones must be contiguous from the
+    top down, the last reaching the seabed (``bottom_elevation_m`` null), and
+    each lower zone must be thinner than the one above it, as in the clause.
+    """
+    rows = load_database("marine_growth", directory, allow_synthetic=allow_synthetic)
+    bands: dict[tuple[float, float], list[dict[str, Any]]] = {}
+    for row in rows:
+        bands.setdefault((row["latitude_min_deg"], row["latitude_max_deg"]), []).append(row)
+    edges = sorted(bands)
+    if any(b[0] < a[1] for a, b in zip(edges, edges[1:])):
+        raise CatalogueValidationError("latitude bands must not overlap")
+    for zones in bands.values():
+        if zones[-1]["bottom_elevation_m"] is not None:
+            raise CatalogueValidationError("the deepest zone must reach the seabed")
+        for upper, lower in zip(zones, zones[1:]):
+            if lower["top_elevation_m"] != upper["bottom_elevation_m"]:
+                raise CatalogueValidationError("elevation zones must be contiguous")
+            if not lower["thickness_mm"] < upper["thickness_mm"]:
+                raise CatalogueValidationError("a lower zone must be thinner than the one above")
     return rows
 
 

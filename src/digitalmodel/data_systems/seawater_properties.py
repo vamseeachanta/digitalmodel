@@ -12,6 +12,11 @@ rows of Appendix B are not held.
 solver-neutral case specs with an ``environment.water`` block. The water
 properties are uniform over the depth; a temperature or salinity profile with
 depth is not established in this catalogue.
+
+``marine_growth_at`` returns the DNV-RP-C205 (2010) Sec. 6.7.4.2 thickness and
+density, given there for lack of site-specific data (after NORSOK N-003), for
+latitudes 56 to 72 deg N. Other latitudes, elevations above +2 m and the
+shared band edge at 59 deg N are ``not established``.
 """
 
 from __future__ import annotations
@@ -20,9 +25,14 @@ from itertools import product
 from pathlib import Path
 from typing import Any
 
-from digitalmodel.data_systems.engineering_databases import load_seawater_properties
+from digitalmodel.data_systems.engineering_databases import (
+    load_marine_growth,
+    load_seawater_properties,
+)
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "seawater_properties"
+DEFAULT_MARINE_GROWTH_CATALOGUE = DEFAULT_CATALOGUE.parent / "marine_growth"
+MARINE_GROWTH_SOURCE = "DNV-RP-C205 (2010) Sec. 6.7.4.2"
 NOT_ESTABLISHED = "not established"
 SOURCE = "ITTC 7.5-02-01-03 (2011) Table 3"
 _FIELDS = (
@@ -68,3 +78,41 @@ def seawater_environment_cases(
             "environment": {"water": water},
         })
     return cases
+
+
+def marine_growth_at(
+    latitude_deg: float,
+    elevation_m: float,
+    directory: str | Path = DEFAULT_MARINE_GROWTH_CATALOGUE,
+) -> dict[str, Any]:
+    """Return the marine growth row at a latitude (deg N) and elevation (m, still water level 0).
+
+    A zone holds its top and bottom elevations ("+2 to -40 m" holds -40 m;
+    "below -40 m" starts under it). A latitude on an edge shared by two bands
+    matches both and is not established.
+
+    Raises:
+        ValueError: No single row holds the point (not established).
+    """
+    rows = load_marine_growth(directory)
+    band_top: dict[tuple[float, float], float] = {}
+    for row in rows:
+        band = (row["latitude_min_deg"], row["latitude_max_deg"])
+        band_top[band] = max(band_top.get(band, row["top_elevation_m"]), row["top_elevation_m"])
+    matches = []
+    for row in rows:
+        band = (row["latitude_min_deg"], row["latitude_max_deg"])
+        if not band[0] <= latitude_deg <= band[1]:
+            continue
+        top, bottom = row["top_elevation_m"], row["bottom_elevation_m"]
+        # Only the topmost zone holds its top edge; each zone holds its bottom edge.
+        below_top = elevation_m <= top if top == band_top[band] else elevation_m < top
+        if below_top and (bottom is None or elevation_m >= bottom):
+            matches.append(row)
+    if len(matches) != 1:
+        raise ValueError(
+            f"marine growth at {latitude_deg} deg N, {elevation_m} m: {NOT_ESTABLISHED} in "
+            f"data/marine_growth ({MARINE_GROWTH_SOURCE} covers 56-59 and 59-72 deg N, "
+            "+2 m down to the seabed)"
+        )
+    return matches[0]
