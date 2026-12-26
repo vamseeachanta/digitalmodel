@@ -40,7 +40,11 @@ def check_values(
     values = positive + nonnegative + signed
     if any(not isinstance(v, Real) or isinstance(v, bool) for v in values):
         raise ValueError("quantities must be real numbers")
-    if not all(isfinite(v) for v in values):
+    try:
+        finite = all(isfinite(v) for v in values)
+    except OverflowError:  # an integer too large for a float (#7103 F45)
+        finite = False
+    if not finite:
         raise ValueError("quantities must be finite")
     if any(v <= 0 for v in positive) or any(v < 0 for v in nonnegative):
         raise ValueError("quantity outside its positive or nonnegative domain")

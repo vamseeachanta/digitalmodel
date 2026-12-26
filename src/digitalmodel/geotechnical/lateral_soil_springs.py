@@ -46,6 +46,26 @@ def clay_resistance_fraction_one(displacement_ratio_one: float) -> float:
     return 0.5 * float(displacement_ratio_one) ** (1 / 3)
 
 
+def _sequence(values, name: str) -> tuple:
+    """A list or tuple as a tuple; anything else is refused (#7103 F43)."""
+    if not isinstance(values, (list, tuple)):
+        raise ValueError(f"{name} must be a list or tuple, got {type(values).__name__}")
+    return tuple(values)
+
+
+def _spring_points(values) -> tuple[SpringPoint, ...]:
+    points = _sequence(values, "positive_points")
+    if not all(isinstance(p, SpringPoint) for p in points):
+        raise ValueError("positive_points must hold SpringPoint values")
+    return points
+
+
+def _point_of(point, kind: type) -> None:
+    """Refuse a soil point of the wrong class (#7103 F44)."""
+    if not isinstance(point, kind):
+        raise ValueError(f"point must be a {kind.__name__}, got {type(point).__name__}")
+
+
 def _ordered_positive(values: tuple[float, ...]) -> None:
     if not values:
         raise ValueError("at least one positive knot is required")
@@ -67,6 +87,7 @@ def symmetric_spring_points(
     handles monotonic ``PYCurve`` tables in kN link form; this helper exists
     because cyclic soft-clay knots can soften and repeat displacements.
     """
+    positive_points = _spring_points(positive_points)
     _ordered_positive(tuple(p.displacement_m for p in positive_points))
     check_values(positive=(tail_displacement_m, tail_factor_one),
                   nonnegative=tuple(p.force_n for p in positive_points))
@@ -91,7 +112,8 @@ def clay_spring_curve(
     cube root to 3, linear softening to 15, then the depth-reduced plateau.
     The 0.72 cap closes the rounded-source junction at 3 without a force jump.
     """
-    ratios = tuple(positive_displacement_ratios_one)
+    _point_of(point, ClayPoint)
+    ratios = _sequence(positive_displacement_ratios_one, "positive_displacement_ratios_one")
     _ordered_positive(ratios)
     check_values(positive=(tributary_length_m,), nonnegative=())
     if not isinstance(cyclic, bool):
@@ -127,7 +149,8 @@ def sand_spring_curve(
     Knots are positive fractions, at most one, of the displacement producing
     the supplied target fraction of A pu. Depth must be positive for inversion.
     """
-    fractions = tuple(displacement_fractions_one)
+    _point_of(point, SandPoint)
+    fractions = _sequence(displacement_fractions_one, "displacement_fractions_one")
     _ordered_positive(fractions)
     check_values(positive=(tributary_length_m, target_resistance_fraction_one), nonnegative=())
     fractions = tuple(float(f) for f in fractions)
