@@ -133,10 +133,102 @@ def test_bad_pile_target_raises(target):
 def test_default_pile_target_unchanged():
     # 80 short tons = 80 x 8.896443 = 711.71544 kN; D2 pinned at 39.155 ft in #6547.
     assert gtb._required_d2_ft() == pytest.approx(39.155, rel=1e-4)
-    assert gtb._required_d2_ft(target_kn=np.int64(712)) == pytest.approx(39.155, rel=1e-3)
+    # Integrating the capped API clay adhesion over the two layers gives
+    # 39.15513 ft at 80 tons. At the tip, the extra resistance is 4400 lbf/ft.
+    assert gtb._required_d2_ft(target_kn=np.int64(712)) == pytest.approx(39.16967, rel=1e-4)
 
 
 def test_numpy_integer_ref_and_tolerance_grade():
     item = _item("X", "seepage", [_ans("a", np.int64(100), np.int32(1))])
     assert gtb.grade(item, {"a": np.int16(101)})[0]
     assert not gtb.grade(item, {"a": np.int64(102)})[0]
+
+@pytest.mark.parametrize("target", [True, np.bool_(True), "712", None, 10**400])
+def test_pile_target_requires_a_real_finite_scalar(target):
+    with pytest.raises(ValueError, match="target"):
+        gtb._required_d2_ft(target)
+
+
+def test_pile_search_includes_both_endpoints():
+    upper = gtb._clay_shaft_kn(0, 10, 500, 0, 120)
+    maximum = upper + gtb._clay_shaft_kn(10, 500, 1100, 1200, 130)
+    assert gtb._required_d2_ft(upper) == 0
+    assert gtb._required_d2_ft(upper / 2) == 0
+    assert gtb._required_d2_ft(maximum) == 500
+    with pytest.raises(ValueError, match="not reached"):
+        gtb._required_d2_ft(np.nextafter(maximum, np.inf))
+
+
+@pytest.mark.parametrize("method, cause", [
+    ("seepge", "unknown method: seepge"),
+    ("seepage", "not scripted"),
+    ("pile_group", "missing tool"),
+])
+def test_reused_id_cannot_credit_another_method(method, cause):
+    q = gtb.CASES["GT-001"]()["q_ult_psf"]
+    item = _item("GT-001", method, [_ans("q_ult_psf", q)], family="gt_cited.fhwa_ex_8_1")
+    report = gtb.evaluate([item])
+    assert report["by_method"][method] == {"items": 1, "scripted": 0, "passed": 0}
+    assert report["misses"][0]["cause"] == cause
+
+
+@pytest.mark.parametrize("bad", [
+    None, "bad", {"problem_id": [], "method": "seepage"},
+    {"problem_id": "GT-001", "method": {}},
+    _item("GT-001", "shallow_bearing", [_ans(1, 1)]),
+    _item("GT-001", "shallow_bearing", [_ans("", 1)]),
+    _item("GT-001", "shallow_bearing", [_ans("q_ult_psf", 10**400)]),
+])
+def test_malformed_row_does_not_stop_batch(bad):
+    report = gtb.evaluate([bad, _item("Z", "seepage", [])])
+    first, second = report["misses"]
+    assert first["cause"].startswith("malformed item:")
+    assert second["problem_id"] == "Z"
+
+
+@pytest.mark.parametrize("ref, tol, given", [
+    (True, 1, 1), (np.bool_(False), 1, 0), (np.inf, 1, 1),
+    (1, True, 1), (1, np.inf, 2), (1, -1, 1),
+    ("true", 1, True), ("nan", 1, np.nan), ("", 1, ""),
+    (1, 1, 10**400), (1e308, 2, 0), (1e308, 100, -1e308),
+    (2**60, 0, 2**60 + 1),
+])
+def test_invalid_or_out_of_tolerance_values_never_pass(ref, tol, given):
+    assert not gtb.grade({"answers": [_ans("a", ref, tol)]}, {"a": given})[0]
+
+
+def test_large_numpy_integers_at_tolerance_limit():
+    ref = np.int64(5 * 10**18)
+    item = {"answers": [_ans("a", ref, np.int64(10))]}
+    assert gtb.grade(item, {"a": 55 * 10**17})[0]
+    assert not gtb.grade(item, {"a": 55 * 10**17 + 1})[0]
+
+
+
+def test_grade_rejects_malformed_containers():
+    item = {"answers": [_ans("a", 1)]}
+    assert gtb.grade(item, "bad") == (False, [])
+    assert gtb.grade({"answers": None}, {}) == (False, [])
+    assert gtb.grade(None, {}) == (False, [])
+
+
+def test_bad_json_line_is_a_miss_and_preserves_following_item(tmp_path):
+    path = tmp_path / "items.jsonl"
+    path.write_text('{"bad":\n{"problem_id": "Z", "method": "seepage"}\n', encoding="utf-8-sig")
+    first, second = gtb.evaluate(gtb.load_items(path))["misses"]
+    assert first["cause"] == "malformed item: invalid JSON on line 1"
+    assert second["problem_id"] == "Z"
+
+
+@pytest.mark.parametrize("limit, direction", [(0.99, 0), (1.01, 2)])
+def test_decimal_tolerance_is_inclusive(limit, direction):
+    item = {"answers": [_ans("a", 1)]}
+    assert gtb.grade(item, {"a": limit})[0]
+    assert not gtb.grade(item, {"a": np.nextafter(limit, direction)})[0]
+
+
+@pytest.mark.parametrize("field", ["family", "answers"])
+def test_array_field_is_a_miss(field):
+    item = _item("GT-001", "shallow_bearing", [_ans("q_ult_psf", 1)])
+    item[field] = np.array([1, 2])
+    assert len(gtb.evaluate([item])["misses"]) == 1
