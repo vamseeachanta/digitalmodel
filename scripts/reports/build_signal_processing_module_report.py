@@ -148,9 +148,9 @@ def calculate():
                      "self_check": bool(counter.validate_against_astm())},
         "fft": {"rows": fft_rows, "spectrum_mean_square": float(spec.power.sum() * fs / n),
                 "n_bins": len(spec), "nyquist_hz": float(spec.frequency.iloc[-1]),
-                "linear_detrend_sine_amplitude": float(linear.magnitude.iloc[bins[1]]),
-                # The fitted intercept removes DC. Round only this residual
-                # so BLAS-dependent noise near zero does not change the record.
+                # Least-squares roundoff varies with BLAS. Stabilize both
+                # detrended bins in the report, leaving the API unchanged.
+                "linear_detrend_sine_amplitude": round(float(linear.magnitude.iloc[bins[1]]), 14),
                 "linear_detrend_dc": round(float(linear.magnitude.iloc[0]), 14)},
         "statistics": {k: float(stats[k]) for k in
                        ("mean", "std", "rms", "min", "max", "crest_factor", "zero_crossings")},
@@ -275,7 +275,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <table><thead><tr><th>Offset [bins]</th><th>Tone [Hz]</th><th>Peak bin</th><th>Peak amplitude</th><th>Ratio to 2.0</th><th>Σ PSD f<sub>s</sub>/N</th><th>Mean square in time</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 8. Off-bin leakage sweep of the 5 Hz sine, rectangular window, <code>detrend='none'</code>; other tones as the worked record.</p>
 <figure>{figure}<figcaption>Figure 1. Peak FFT amplitude over the tone amplitude against the tone's offset from bin 5, from the public API; dashed lines at 1.0 and at the large-N half-bin value 2/π [H, S].</figcaption></figure>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<p>The tables use rounded values. In <a href="results.json">results.json</a>, only the two linearly detrended FFT amplitudes are rounded to 14 decimal places to account for differences between least-squares implementations.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>compute_spectrum</code> and <code>window_averaged_fft</code> took the rate as <code>sampling_rate or self.sampling_rate</code>, so an explicit 0 was replaced by the constructor rate without a message; 64 Hz data analysed with a constructor rate of 100 Hz came out with a 50 Hz Nyquist frequency. Only a missing rate (None) now falls back, and on every method a zero, negative or non-finite rate raises ValueError and a non-real rate (bool, text, complex, datetime or timedelta, <code>np.timedelta64</code> included) raises TypeError [S, T].</li>
@@ -295,7 +295,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li>[S] Module source; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
-<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<p>Delivery files: <a href="results.json">calculation results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''

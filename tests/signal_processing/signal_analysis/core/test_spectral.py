@@ -8,6 +8,8 @@ DC signals, white noise) to verify correctness.
 """
 
 import math
+from decimal import Decimal
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -695,6 +697,7 @@ class TestFindPeaks:
 
     @pytest.mark.parametrize("freq", [
         [0, True, 2, 3, 4],
+        [0.0, 2**53 + 1, 2, 3, 4],
         np.ma.array(np.arange(5), mask=[0, 1, 0, 0, 0]),
     ])
     def test_gap_frequencies_do_not_hide_invalid_integer_cells(self, freq):
@@ -724,6 +727,27 @@ class TestFindPeaks:
     def test_negative_peak_count_is_not_a_slice(self):
         with pytest.raises(ValueError, match="n_peaks"):
             SpectralAnalyzer().find_peaks(self._nonuniform_spectrum(), n_peaks=-1)
+
+    def test_distinct_powers_do_not_form_a_false_plateau(self):
+        # The adjacent integers compare equal after conversion to binary64.
+        b = 2**53
+        assert self._peak_freqs(np.arange(5), 1, [0, b, b + 1, 0, 0]) == [2]
+
+    def test_threshold_above_peak_does_not_round_down(self):
+        b = 2**53
+        s = pd.DataFrame({"frequency": [0, 1, 2], "power": [0, b, 0]})
+        assert SpectralAnalyzer().find_peaks(s, threshold=b + 1).empty
+        assert SpectralAnalyzer().find_peaks(s, threshold=b)["frequency"].tolist() == [1]
+
+    def test_power_order_is_numeric_even_for_reversed_categories(self):
+        power = pd.Categorical([0, 2, 0, 1, 0], categories=[2, 1, 0])
+        s = pd.DataFrame({"frequency": np.arange(5), "power": power})
+        peaks = SpectralAnalyzer().find_peaks(s, min_distance=1, n_peaks=1)
+        assert peaks["frequency"].tolist() == [1]
+
+    def test_negative_power_cannot_underflow_to_zero(self):
+        with pytest.raises(ValueError, match="power"):
+            self._peak_freqs(np.arange(5), 1, [0, Decimal("-1e-400"), 0, 1, 0])
 
     def test_min_distance_unsigned_arrow_power_keeps_stronger_peak(self):
         s = pd.DataFrame({"frequency": np.arange(5),

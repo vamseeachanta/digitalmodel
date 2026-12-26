@@ -419,8 +419,11 @@ class SpectralAnalyzer:
         power = spectrum['power'].values
         freq = spectrum['frequency'].values
         
+        height = None
         if threshold is not None:
-            threshold = _validate.finite("threshold", threshold)
+            height = _validate.finite("threshold", threshold)
+            if isinstance(threshold, (np.generic, np.ndarray)):
+                threshold = threshold.item()
         if n_peaks is not None:
             if not pd.api.types.is_integer(n_peaks):
                 raise TypeError("n_peaks must be an integer")
@@ -430,10 +433,25 @@ class SpectralAnalyzer:
         # SciPy counts distance in samples. Apply the Hz rule separately
         # because a single bin count cannot represent a nonuniform grid.
         heights = _validate.non_negative_values("power", power)
-        peak_indices, _ = scipy.signal.find_peaks(heights, height=threshold)
+        # SciPy converts to binary64. Use dense ranks when that could
+        # merge distinct powers into a plateau or lower the threshold.
+        values = np.asarray(power)
+        scores = heights
+        if (values.dtype.kind == "O" or values.dtype.itemsize > 8
+                or (values.dtype.kind in "iu" and np.any(values > 2**53))
+                or threshold != height):
+            if values.dtype.kind == "O":
+                values = np.array([x.item() if isinstance(x, np.generic) else x
+                                   for x in values], dtype=object)
+            levels, scores = np.unique(values, return_inverse=True)
+            if len(levels) and levels[0] < 0:  # a negative may cast to -0.0
+                raise ValueError("power must be non-negative")
+            if threshold is not None:
+                height = bisect.bisect_left(levels.tolist(), threshold)
+        peak_indices, _ = scipy.signal.find_peaks(scores, height=height)
         if min_distance is not None:
             peak_indices = self._select_peaks_by_hz(
-                peak_indices, freq, power, min_distance)
+                peak_indices, freq, scores, min_distance)
 
         # Create peaks DataFrame
         peaks_df = pd.DataFrame({
@@ -442,8 +460,8 @@ class SpectralAnalyzer:
             'magnitude': np.sqrt(heights[peak_indices])
         })
         
-        # Sort by power
-        peaks_df = peaks_df.sort_values('power', ascending=False, kind='stable')
+        # Numeric order is independent of a categorical column's ordering.
+        peaks_df = peaks_df.iloc[np.argsort(-scores[peak_indices], kind="stable")]
         
         # Limit number of peaks
         if n_peaks is not None:
@@ -486,6 +504,8 @@ class SpectralAnalyzer:
         as_float = _validate.finite_values("frequency", freq)
         # Compare each value as a Python number: NumPy rounds an integer
         # scalar to float64 before comparing, which hides the loss.
+        if dtype is None:  # mixed sequences may already have rounded integers
+            raw = np.asarray(freq, dtype=object)
         if raw.dtype != as_float.dtype and not all(
                 a == (int(x) if isinstance(x, np.integer) else x)
                 for a, x in zip(as_float.tolist(), raw.tolist())):
