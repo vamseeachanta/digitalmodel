@@ -30,7 +30,7 @@ SPEC = kit.ReportSpec(
     title="Structural analysis buckling and capacity module analysis",
     subtitle="Von Mises stress, plate and column buckling, tension and combined member checks",
     package=PACKAGE,
-    reviewed_revision="f111c88ff43854375d85d69f7d08af7db62451ee",
+    reviewed_revision="cd009678d741a98028c2757e59aa78ea3fd02e7c",
     builder="scripts/reports/build_structural_analysis_buckling_module_report.py",
     report_test="tests/reporting/test_structural_analysis_buckling_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -67,6 +67,10 @@ SPEC = kit.ReportSpec(
               "F3 (#6739) identifies which modes use transverse stress and which leave it unchecked "
               "(#6815, #6885, #6923, #6943). F4 (#6740) compares the default and curve-based axial "
               "results after revision D. Section 10 records the source checks and their limits. "
+              "The worked results are unchanged."},
+             {"revision": "F", "date": "2026-12-26", "change":
+              "Revision cd00967 includes the #6292 input checks for stress and buckling. "
+              "Negative elastic buckling stress and slenderness are refused. "
               "The worked results are unchanged."}],
     readme_intro=("inventories the stress, buckling and capacity API of\n"
                   "`src/digitalmodel/structural/structural_analysis` (the `structural/analysis`\n"
