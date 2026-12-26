@@ -3,5 +3,10 @@
     "change": "Initial module report for #7990: API inventory, the PVEng (2008) integral flange worked by hand (gasket width, bolt loads, moments) and against the published stresses, the bolt-spacing correction, a pressure sweep and the tapered-to-uniform hub limit; fix F1 (boolean temperature, oversized integers and non-mapping input refused with ValueError) and open findings F2 to F4.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Fix F5: flange_factors refuses K <= 1, NaN, infinity, booleans and integers too large for a float with ValueError naming K; results for finite K > 1 are unchanged.",
+    "date": "2026-12-26",
+    "revision": "B"
   }
 ]

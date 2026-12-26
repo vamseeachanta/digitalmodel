@@ -22,7 +22,7 @@ SPEC = kit.ReportSpec(
     title="Flange analysis module analysis",
     subtitle="ASME VIII-1 Appendix 2 integral flange rating on the PVEng (2008) example",
     package=PACKAGE,
-    reviewed_revision="6e933119c18db4719451f29476911795ead7cbc6",
+    reviewed_revision="0d3c41ed97ffe9246353eaa3ee91e71dd7898793",
     builder="scripts/reports/build_flange_analysis_module_report.py",
     report_test="tests/reporting/test_flange_analysis_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "calculations", "factors", "render", "workflow")]
@@ -33,11 +33,14 @@ SPEC = kit.ReportSpec(
               "by hand (gasket width, bolt loads, moments) and against the published stresses, the "
               "bolt-spacing correction, a pressure sweep and the tapered-to-uniform hub limit; fix F1 "
               "(boolean temperature, oversized integers and non-mapping input refused with ValueError) "
-              "and open findings F2 to F4."}],
+              "and open findings F2 to F4."},
+             {"revision": "B", "date": "2026-12-26", "change":
+              "Fix F5: flange_factors refuses K <= 1, NaN, infinity, booleans and integers too large "
+              "for a float with ValueError naming K; results for finite K > 1 are unchanged."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/structural/flange_analysis`, works the PVEng (2008) integral\n"
-                  "flange by hand and against its published values, and records fix F1 and open\n"
-                  "findings F2 to F4. Material qualification, leakage and physical validation are\n"
+                  "flange by hand and against its published values, and records fixes F1 and F5\n"
+                  "and open findings F2 to F4. Material qualification, leakage and physical validation are\n"
                   "`NOT_EVALUATED`."),
 )
 CASE = {  # PVEng, Loads on Flanges - The ASME Way (2008), pp. 12-14 (as pinned in the package tests).
@@ -92,7 +95,7 @@ def calculate(scratch):
     import math
 
     from digitalmodel.structural.flange_analysis.calculations import analyze
-    from digitalmodel.structural.flange_analysis.factors import hub_factors
+    from digitalmodel.structural.flange_analysis.factors import flange_factors, hub_factors
 
     def variant(**design):
         case = deepcopy(CASE)
@@ -109,6 +112,9 @@ def calculate(scratch):
             "settings = []": _refused(lambda: analyze([])),
             "bolts.count = 2": _refused(lambda: analyze(dict(deepcopy(CASE), bolts=dict(CASE["bolts"], count=2)))),
             "hub_stress_multiplier = 2.0": _refused(lambda: analyze(variant(hub_stress_multiplier=2.0))),
+            "flange_factors(K = 1)": _refused(lambda: flange_factors(1.0)),
+            "flange_factors(K = nan)": _refused(lambda: flange_factors(float("nan"))),
+            "flange_factors(K = true)": _refused(lambda: flange_factors(True)),
         }
     h0 = math.sqrt(CASE["geometry"]["B"] * CASE["geometry"]["g0"])
     g0 = CASE["geometry"]["g0"]
@@ -223,6 +229,7 @@ def sections(data):
         + kit.table(["P (psi)", "Governing check", "Utilisation", "Status"], sweep_rows,
                     f"Table 7.2. Pressure sweep on the same flange. While the gasket seating load W<sub>m2</sub>, independent of P, sets A<sub>m</sub>, seating S<sub>H</sub> utilisation stays at {gov_seat:.6f}. Operating S<sub>H</sub> utilisation rises in proportion to P, so it governs above P = {p_cross:.2f} psi and reaches 1.5 S<sub>f</sub> = 30000 psi at P = {p_limit:.2f} psi [H7]. At 500 psi W<sub>m2</sub> still sets A<sub>m</sub> while operating S<sub>H</sub> governs."),
         "<p>F1 (corrected). <code>temperature_F</code> was checked with <code>float()</code>, so <code>true</code> passed as a reported 1 °F and was echoed into the report; a numeric string also passed. An integer too large for a float raised <code>OverflowError</code>, and a list or <code>None</code> in place of the settings raised <code>AttributeError</code>, where the module documents <code>ValueError</code>. A temperature must now be a finite real number or null, oversized numbers raise <code>ValueError</code> naming the field, and a non-mapping input raises <code>ValueError</code>. Tests [T2] fail on the reviewed revision.</p>"
+        "<p>F5 (corrected). <code>flange_factors(K)</code> divides by K − 1 and K² − 1 and takes log<sub>10</sub>K, so K = 1 raised <code>ZeroDivisionError</code>, K ≤ 0 a math domain error, 0 &lt; K &lt; 1 and infinity returned meaningless factors, NaN propagated, and <code>true</code> was read as K = 1. K must now be a finite real number above 1; a boolean is refused, and every refusal is a <code>ValueError</code> naming K. Results for finite K &gt; 1 equal the Fig 2-7.1 closed forms exactly [T1]. The rating itself cannot reach K ≤ 1, because the geometry check requires B &lt; A.</p>"
         "<p>F2 (open). <code>bolts.count</code> is accepted only when <code>type(count) is int</code>, so a numpy integer from a table is refused, while other inputs accept numpy numbers. The rule is strict rather than wrong; it is left as is.</p>"
         "<p>F3 (open). The workflow writes the summary JSON, checks CSV and HTML report in place and replaces earlier results without notice.</p>"
         "<p>F4 (open). Whether the Appendix 2 text prints π or the rounded 0.785 and 3.14 is not established, because the standard text is not held; the package follows desk decision PRO-139 (#5467), which gives the higher required bolt load.</p>"
