@@ -175,3 +175,17 @@ def test_numpy_non_real_mass_is_refused(monkeypatch, value):
 def test_arguments_outside_the_domain_are_refused(source_dir, parent):
     with pytest.raises(TypeError):
         assembly_totals(source_dir, parent)
+
+
+@pytest.mark.parametrize("cylinders, message", [("inner above outer", "exceeds outer"),
+                                                ([], "non-empty"), (None, "non-empty")])
+def test_spar_without_a_positive_wall_or_cylinders_is_refused(tmp_path, cylinders, message):
+    """An inner diameter above the outer would count a negative displaced volume."""
+    def edit(d):
+        spar = next(b for b in d["6DBuoys"] if b["BuoyType"] == "Spar buoy")
+        if cylinders == "inner above outer":
+            spar["Cylinders"][0]["CylinderInnerDiameter"] = spar["Cylinders"][0]["CylinderOuterDiameter"] + 1.0
+        else:
+            spar["Cylinders"] = cylinders
+    with pytest.raises(ValueError, match=message):
+        assembly_totals(_edited(tmp_path, "08_buoys.yml", edit), "Main Buoy")

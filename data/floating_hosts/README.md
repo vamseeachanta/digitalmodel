@@ -23,11 +23,15 @@ Loader and case generator: `digitalmodel.marine_ops.floating_hosts`
 
 Findings of the re-read:
 
-- Terra Nova FPSO: the held `depth_m` 27.94 m is the infobox `height`
-  (91 ft 8 in); the article gives no depth. Its status is `other quantity`:
-  the moulded depth is not established.
-- Thunder Horse PDQ: the infobox gives a beam of 112 m, which the vessel record
-  does not hold; it is listed under `in_source_not_held`.
+- Terra Nova FPSO: the 27.94 m first held as `depth_m` is the infobox `height`
+  (91 ft 8 in); the article gives no depth. The vessel record now holds it as
+  `height_m`, and `depth_m` is null: the moulded depth is not established.
+  The loader refuses a held value whose re-read status is `other quantity`.
+- Thunder Horse PDQ: the infobox beam of 112 m is now held as `beam_m`. The
+  vessel record had it under `beam_width_m`, a key the vessel loader does not
+  read, so the beam was blank in `particulars.csv`. With the beam held, the
+  vessel table also gains the estimate kxx = 0.35 × beam = 39.2 m, marked
+  `estimated:` as for the other rows.
 - FPSO Noble Seillean: the displacement is in the body text; the infobox field
   is blank.
 - SeaRose FPSO: the displacement is printed as 187,100 long tons (190,102 t).

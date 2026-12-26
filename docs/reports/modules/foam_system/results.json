@@ -66,6 +66,51 @@
       "rated_flow_lpm": 3600.0,
       "rated_head_m": 120.0
     },
+    "pump_redundancy": {
+      "capacity_fraction": 1.0,
+      "demand": {
+        "flow_lpm": 3400.0,
+        "head_m": 100.0
+      },
+      "required_systems": [
+        2,
+        3
+      ],
+      "systems": [
+        [
+          "FP-A",
+          3600.0,
+          120.0,
+          "gen-1",
+          "room-A",
+          "caisson-1"
+        ],
+        [
+          "FP-B",
+          3400.0,
+          100.0,
+          "gen-2",
+          "room-B",
+          "caisson-2"
+        ],
+        [
+          "FP-C",
+          4000.0,
+          130.0,
+          "Gen-1",
+          "room-C",
+          "caisson-3"
+        ],
+        [
+          "FP-D",
+          3000.0,
+          140.0,
+          "gen-3",
+          "room-D",
+          "caisson-4"
+        ]
+      ]
+    },
     "reserve_percent": 100.0,
     "runs": [
       [
@@ -142,5 +187,51 @@
   "proportioner": {
     "ok": true,
     "utilization_percent": 85.0
+  },
+  "pump_redundancy": {
+    "checks": {
+      "FP-A": {
+        "flow_margin_lpm": 200.0,
+        "flow_ok": true,
+        "head_ok": true,
+        "qualifies": true
+      },
+      "FP-B": {
+        "flow_margin_lpm": 0.0,
+        "flow_ok": true,
+        "head_ok": true,
+        "qualifies": true
+      },
+      "FP-C": {
+        "flow_margin_lpm": 600.0,
+        "flow_ok": true,
+        "head_ok": true,
+        "qualifies": true
+      },
+      "FP-D": {
+        "flow_margin_lpm": -400.0,
+        "flow_ok": false,
+        "head_ok": true,
+        "qualifies": false
+      }
+    },
+    "common_mode_pairs": [
+      [
+        "FP-A",
+        "FP-C",
+        [
+          "power"
+        ]
+      ]
+    ],
+    "independent_set": [
+      "FP-A",
+      "FP-B"
+    ],
+    "meets_requirement_n2": true,
+    "meets_requirement_n3": false,
+    "required_flow_lpm": 3400.0,
+    "shortfall_n2": 0,
+    "shortfall_n3": 1
   }
 }

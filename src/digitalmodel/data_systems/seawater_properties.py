@@ -5,8 +5,12 @@
 ``seawater_at`` returns the ITTC 7.5-02-01-03 (2011, rev. 02) Table 3 row for
 one tabulated temperature (1 to 30 degC in 1 degC steps, absolute salinity
 35.16504 g/kg). A temperature that is not a row is ``not established`` here:
-the table is not interpolated, and other salinities (Table 4) and the 0.1 degC
-rows of Appendix B are not held.
+the table is not interpolated, and the 0.1 degC rows of Appendix B are not
+held.
+
+``seawater_at_salinity`` returns the Table 4 row at 15 degC for one tabulated
+absolute salinity (10 to 40 g/kg in 1 g/kg steps). Other salinities, and other
+salinities at temperatures other than 15 degC, are ``not established``.
 
 ``seawater_environment_cases`` expands temperatures and water depths into
 solver-neutral case specs with an ``environment.water`` block. The water
@@ -35,6 +39,7 @@ DEFAULT_MARINE_GROWTH_CATALOGUE = DEFAULT_CATALOGUE.parent / "marine_growth"
 MARINE_GROWTH_SOURCE = "DNV-RP-C205 (2010) Sec. 6.7.4.2"
 NOT_ESTABLISHED = "not established"
 SOURCE = "ITTC 7.5-02-01-03 (2011) Table 3"
+SALINITY_SOURCE = "ITTC 7.5-02-01-03 (2011) Table 4"
 _FIELDS = (
     "temperature_c", "absolute_salinity_g_kg", "density_kg_m3",
     "dynamic_viscosity_pa_s", "kinematic_viscosity_m2_s", "vapour_pressure_mpa",
@@ -59,6 +64,24 @@ def seawater_at(temperature_c: float, directory: str | Path = DEFAULT_CATALOGUE)
     raise ValueError(
         f"seawater properties at {temperature_c} degC: {NOT_ESTABLISHED} in "
         f"data/seawater_properties ({SOURCE} rows are 1 to 30 degC in 1 degC steps)"
+    )
+
+
+def seawater_at_salinity(
+    absolute_salinity_g_kg: float, directory: str | Path = DEFAULT_CATALOGUE
+) -> dict[str, Any]:
+    """Return the Table 4 row (15 degC) at ``absolute_salinity_g_kg`` (g/kg), with its citation.
+
+    Raises:
+        ValueError: The salinity is not a tabulated row (not established).
+    """
+    for row in load_seawater_properties(directory, table="Table 4"):
+        if row["absolute_salinity_g_kg"] == float(absolute_salinity_g_kg):
+            return row
+    raise ValueError(
+        f"seawater properties at {absolute_salinity_g_kg} g/kg: {NOT_ESTABLISHED} in "
+        f"data/seawater_properties ({SALINITY_SOURCE} rows are 10 to 40 g/kg in 1 g/kg "
+        "steps at 15 degC)"
     )
 
 
