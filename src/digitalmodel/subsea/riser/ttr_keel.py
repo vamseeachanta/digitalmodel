@@ -31,9 +31,9 @@ from dataclasses import dataclass
 from digitalmodel.drilling_riser.riser_response import (
     _FD_MAX_INTERVALS,
     _FD_MIN_INTERVALS,
-    TENSION_CONSTANT,
     _fd_solve,
 )
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 from digitalmodel.drilling_riser.riser_response_base_spring import _fd_solve_base_spring
 from digitalmodel.subsea.riser.ttr_screening import (
@@ -121,14 +121,47 @@ def screen_ttr_keel_guide(
     ``length_m`` runs from the wellhead to the tensioner; give exactly one of
     ``top_tension_n`` (at the tensioner) or ``tension_factor`` (on the full
     length). Other inputs are those of :func:`screen_ttr`.
+
+    Accepted inputs (checked with :mod:`digitalmodel.common.validate`; a
+    boolean, None, complex, timedelta, datetime, masked value or text raises
+    TypeError, a value outside its domain ValueError): those of
+    :func:`screen_ttr`, and ``keel_elevation_m`` finite in ``(0, length_m]``;
+    a keel elevation within ``rel_tol=1e-9`` of ``length_m`` counts as at the
+    top (#8218).
+
+    The tension-factor verdict is
+    :attr:`TTRKeelGuideResult.tension_factor_within_criterion`, on the full
+    length. ``result.span.tension_factor_within_criterion`` judges the lower
+    span alone (keel tension over the span weight), reads higher and is not
+    the riser verdict.
     """
     if (top_tension_n is None) == (tension_factor is None):
         raise ValueError("give exactly one of top_tension_n or tension_factor")
-    L, zk = float(length_m), float(keel_elevation_m)
-    if not (math.isfinite(L) and L > 0):
-        raise ValueError(f"length_m must be positive, got {length_m!r}")
-    if not (math.isfinite(zk) and 0.0 < zk <= L):
-        raise ValueError(f"keel_elevation_m must be in (0, length_m = {L}], got {keel_elevation_m!r}")
+    L = validate.positive("length_m", length_m)
+    zk = validate.finite("keel_elevation_m", keel_elevation_m)
+    if math.isclose(zk, L, rel_tol=1e-9):
+        zk = L
+    zk = validate.in_range("keel_elevation_m", zk, 0.0, L, low_inclusive=False)
+    outer_diameter_m = validate.positive("outer_diameter_m", outer_diameter_m)
+    wall_thickness_m = validate.positive("wall_thickness_m", wall_thickness_m)
+    steel_density_kg_m3 = validate.positive("steel_density_kg_m3", steel_density_kg_m3)
+    youngs_modulus_pa = validate.positive("youngs_modulus_pa", youngs_modulus_pa)
+    contents_density_kg_m3 = validate.non_negative("contents_density_kg_m3", contents_density_kg_m3)
+    seawater_density_kg_m3 = validate.positive("seawater_density_kg_m3", seawater_density_kg_m3)
+    X = validate.finite("top_offset_m", top_offset_m)
+    w = validate.finite("current_load_n_per_m", current_load_n_per_m)
+    if top_tension_n is not None:
+        top_tension_n = validate.positive("top_tension_n", top_tension_n)
+    else:
+        tension_factor = validate.positive("tension_factor", tension_factor)
+    pairs = validate.finite_values("inner_strings", inner_strings)
+    if pairs.size and (pairs.ndim != 2 or pairs.shape[1] != 2):
+        raise ValueError(f"inner_strings must be (OD, wall) pairs in m, got shape {pairs.shape}")
+    if (pairs <= 0).any():
+        raise ValueError("inner_strings OD and wall must be finite and positive")
+    inner_strings = [(float(od), float(wall)) for od, wall in pairs.reshape(-1, 2)]
+    # minimum_tension_factor, stroke_capacity_m, n_nodes and the base
+    # stiffness are checked by screen_ttr below before any result is formed.
     w_s = submerged_weight_n_per_m(
         outer_diameter_m=outer_diameter_m, wall_thickness_m=wall_thickness_m,
         inner_strings=inner_strings, steel_density_kg_m3=steel_density_kg_m3,
@@ -136,8 +169,10 @@ def screen_ttr_keel_guide(
         seawater_density_kg_m3=seawater_density_kg_m3)
     if w_s <= 0:
         raise ValueError(f"submerged weight {w_s:.3f} N/m is not positive; tension factor undefined")
-    t_top = float(top_tension_n) if top_tension_n is not None else float(tension_factor) * w_s * L
+    t_top = top_tension_n if top_tension_n is not None else tension_factor * w_s * L
     t_keel = t_top - w_s * (L - zk)
+    if t_keel <= 0:
+        raise ValueError(f"keel effective tension {t_keel:.1f} N is not positive")
     span = screen_ttr(
         length_m=zk, outer_diameter_m=outer_diameter_m, wall_thickness_m=wall_thickness_m,
         inner_strings=inner_strings, steel_density_kg_m3=steel_density_kg_m3,
@@ -148,13 +183,9 @@ def screen_ttr_keel_guide(
         base_rotational_stiffness_nm_per_rad=base_rotational_stiffness_nm_per_rad)
     bore = outer_diameter_m - 2.0 * wall_thickness_m
     ei = youngs_modulus_pa * math.pi / 64.0 * (outer_diameter_m**4 - bore**4)
-    X, w = float(top_offset_m), float(current_load_n_per_m)
-    if span.response.tension_model == TENSION_CONSTANT:
-        t_mean = 0.5 * (t_keel + span.base_tension_n)
-        force = t_mean * X / zk - w * zk / 2.0
-    else:
-        k = None if base_rotational_stiffness_nm_per_rad is None else float(base_rotational_stiffness_nm_per_rad)
-        force = _keel_force(zk, X, span.base_tension_n, t_keel, ei, w, k)
+    # screen_ttr always passes the base tension, so the span is "varying".
+    k = span.base_rotational_stiffness_nm_per_rad if base_rotational_stiffness_nm_per_rad is not None else None
+    force = _keel_force(zk, X, span.base_tension_n, t_keel, ei, w, k)
     gaps = tuple(s for s in span.not_established if not s.startswith("Keel-joint contact")) + KEEL_NOT_ESTABLISHED
     return TTRKeelGuideResult(
         span=span,
