@@ -61,7 +61,9 @@ def entry_file(entry: dict, key: str, data_dir: Path = DATA_DIR) -> Path:
 def _corners(value) -> list[float] | None:
     """Six finite coordinates from [[x, y, z], [x, y, z]], else None."""
     try:
-        if len(value) != 2 or any(len(corner) != 3 for corner in value):
+        if isinstance(value, dict) or len(value) != 2 or any(
+            isinstance(corner, dict) or len(corner) != 3 for corner in value
+        ):
             return None
         coords = [_real(c) for corner in value for c in corner]
     except TypeError:

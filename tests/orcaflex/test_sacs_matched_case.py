@@ -581,3 +581,33 @@ def test_relative_limit_includes_rounded_endpoint():
 
     assert _close(1.0, 1.0 - TOL_REL)
     assert not _close(1.0, math.nextafter(1.0 - TOL_REL, 0.0))
+
+
+@pytest.mark.parametrize("offset_y_cm, length_m", [(1212, 57.56156), (-1212, 59.76397)])
+def test_offset_onto_existing_joint_counts_once(offset_y_cm, length_m):
+    from digitalmodel.orcaflex.sacs_matched_case import K_CONNECTION, K_LINE_TYPE
+
+    # Move end A from 201 to 102 or 103. The converter writes five decimals.
+    text = _edit_line(TEXT, "MEMBER OFFSETS", 36, 53, f"{-1350:6}{offset_y_cm:6}{-5700:6}")
+    doc = load_orcaflex_yml(YML)
+    brace = _line(doc, "201-202")
+    brace[K_CONNECTION][0][1:4] = [-7, offset_y_cm / 100, -45]
+    brace[K_LINE_TYPE][0][1:] = [length_m, length_m]
+    checks = check_model(parse_sacinp(text), doc)
+    count = next(c for c in checks if c.name.startswith("node count"))
+    assert count.expected == count.actual == 7  # six joints plus the remaining offset end
+    assert tally(checks) == EXPECTED_TALLY
+
+
+def test_single_end_at_position_limit_and_just_outside():
+    from digitalmodel.orcaflex.sacs_matched_case import K_CONNECTION, TOL_POSITION_M
+
+    model = parse_sacinp(TEXT)
+    doc = load_orcaflex_yml(YML)
+    end = _line(doc, "101-201")[K_CONNECTION][1]
+    limit = 6.5 + TOL_POSITION_M
+    for x, expected in [(limit, True), (math.nextafter(limit, math.inf), False)]:
+        end[1] = x
+        checks = check_model(model, doc)
+        assert next(c for c in checks if c.name.startswith("line end positions")).passed is expected
+        assert next(c for c in checks if c.name.startswith("node count")).passed is expected

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import math
 import numbers
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -81,6 +82,32 @@ def _close(a: float, b: float, rel: float = TOL_REL, abs_: float = 0.0) -> bool:
 
 def _within(actual: float, expected: float, tolerance: float) -> bool:
     return math.isfinite(actual) and expected - tolerance <= actual <= expected + tolerance
+
+
+def _position_error(a: Point, b: Point) -> float:
+    """Euclidean distance, keeping an inclusive single-axis limit after subtraction."""
+    distance = math.dist(a, b)
+    if distance > TOL_POSITION_M:
+        # For example, (6.5 + 0.001) - 6.5 is slightly greater than 0.001.
+        if sum(x != y for x, y in zip(a, b)) == 1 and all(
+            _within(x, y, TOL_POSITION_M) for x, y in zip(a, b)
+        ):
+            return TOL_POSITION_M
+    return distance
+
+
+def _node_count(points: set[Point]) -> int:
+    """Count global positions within the same tolerance as the member ends."""
+    # Only representatives within one tolerance along X can match.
+    nearby: deque[Point] = deque()
+    count = 0
+    for point in sorted(points):
+        while nearby and point[0] > nearby[0][0] + TOL_POSITION_M:
+            nearby.popleft()
+        if not any(_position_error(point, node) <= TOL_POSITION_M for node in nearby):
+            nearby.append(point)
+            count += 1
+    return count
 
 
 def _real(value) -> float | None:
@@ -306,11 +333,10 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
     names_match = sorted(m.name for m in model.members) == sorted(lines)
     add(Check("line names = SACS member labels", "all", "all" if names_match else "differ", "exact",
               _status(names_match)))
-    # Count distinct points here. The per-member check below applies the position tolerance.
-    expected_nodes = {p for m in model.members for p in model.member_ends(m)}
-    actual_nodes = {p for pair in ends.values() for p in pair if p is not None}
-    add(Check("node count (joints and offset ends, global)", len(expected_nodes), len(actual_nodes), "exact",
-              _status(len(expected_nodes) == len(actual_nodes)), f"{len(model.joints)} joints in the sacinp"))
+    expected_nodes = _node_count({p for m in model.members for p in model.member_ends(m)})
+    actual_nodes = _node_count({p for pair in ends.values() for p in pair if p is not None})
+    add(Check("node count (joints and offset ends, global)", expected_nodes, actual_nodes, "exact",
+              _status(expected_nodes == actual_nodes), f"{len(model.joints)} joints in the sacinp"))
 
     # geometry, offsets and lengths (global) ----------------------------------------
     sections = {name: _sections(line) for name, line in lines.items()}
@@ -327,7 +353,7 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
         if act_a is None or act_b is None:
             worst_pos = math.inf
         else:
-            worst_pos = max(worst_pos, math.dist(exp_a, act_a), math.dist(exp_b, act_b))
+            worst_pos = max(worst_pos, _position_error(act_a, exp_a), _position_error(act_b, exp_b))
         length = lengths[m.name]
         if not math.isfinite(length):
             length = math.inf
@@ -398,7 +424,7 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
     for p in model.plates:
         name = f"PLATE_{p.name}"
         at = place.mass_point(name) if name in plate_buoys else None
-        err = math.dist(model.plate_centroid(p), at) if at else math.inf
+        err = _position_error(at, model.plate_centroid(p)) if at else math.inf
         carried = name in plate_buoys and place.reaches(name, COG_BUOY)
         add(Check(f"plate {p.name} centroid, global (error, m)", 0.0, round(err, 6),
                   f"<= {TOL_POSITION_M} m, connected to {COG_BUOY}", _status(err <= TOL_POSITION_M and carried),
@@ -449,7 +475,7 @@ def _load_checks(model: SacsModel, buoys: dict, plate_buoys: dict, place: _Place
         best, best_d = None, math.inf
         for cand in unused:
             at = place.mass_point(cand)
-            d = math.dist(point, at) if at is not None else math.inf
+            d = _position_error(at, point) if at is not None else math.inf
             # Several cases may put different loads at the same joint.
             if (d <= TOL_POSITION_M and masses[cand] is not None
                     and _within(masses[cand], mass, TOL_MASS_ROUNDING_T) and place.reaches(cand, COG_BUOY)):

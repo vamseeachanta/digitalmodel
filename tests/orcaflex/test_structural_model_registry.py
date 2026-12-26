@@ -148,3 +148,9 @@ def test_registry_tolerances_include_both_endpoints():
     assert verify_entry(entry) == []
     entry["bounding_box_m"][0][0] = np.nextafter(entry["bounding_box_m"][0][0], -np.inf)
     assert any("bounding_box_m" in problem for problem in verify_entry(entry))
+
+
+def test_mapping_keys_are_not_box_coordinates():
+    entry = _tripod()
+    entry["bounding_box_m"] = [dict.fromkeys(corner) for corner in entry["bounding_box_m"]]
+    assert any("bounding_box_m" in p for p in verify_entry(entry))
