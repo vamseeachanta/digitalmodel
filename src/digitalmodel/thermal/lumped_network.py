@@ -19,8 +19,7 @@ from digitalmodel.common import validate
 # digitalmodel.common.validate. Booleans, NumPy booleans, masked entries, NaN,
 # infinities, None, timedelta and datetime values (np.timedelta64 included),
 # complex values and text are refused with ValueError for every input. Each
-# function then refuses, with ValueError, a result that is not finite, and a
-# resistance that underflows to 0 K/W from positive inputs.
+# function then refuses a non-finite result with ValueError.
 
 
 @dataclass(frozen=True)
@@ -38,6 +37,7 @@ class ConvectionResult:
             _finite_result(name, value, nonzero=True)
             if value < 0:
                 raise ValueError(f"{name} is negative for these inputs, got {value!r}")
+            object.__setattr__(self, name, value)
 
 
 def _scalar(

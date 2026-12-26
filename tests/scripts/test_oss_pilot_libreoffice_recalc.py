@@ -13,6 +13,7 @@ import sys
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 _PILOT = (Path(__file__).resolve().parents[2] / "scripts" / "oss_pilots"
@@ -91,3 +92,30 @@ def test_fender_workbook_two_engines_and_hand_case(tmp_path):
     refused, methods, _ = cases["refused"]
     lo = pilot.cached_values(pilot.recalculate(refused, tmp_path / "lo"))
     assert all(lo[f"METHODS!J{i}"] == "#N/A" for i in range(2, len(methods) + 2))
+
+
+def test_compare_needs_the_same_error_code():
+    """#N/A against #DIV/0! is a disagreement, not two errors that agree."""
+    a = pilot.compare({"S!A1": "#N/A", "S!A2": "#N/A"}, {"S!A1": "#DIV/0!", "S!A2": "#N/A"})
+    assert (a.cells, a.both_error) == (2, 1)
+    assert a.disagree == [("S!A1", "'#N/A'", "'#DIV/0!'")]
+
+
+def test_compare_lists_cells_the_reference_did_not_evaluate():
+    full = pilot.compare({"S!A1": 1.0}, {"S!A1": 1.0})
+    assert (full.missing, full.coverage) == ([], "complete")
+    a = pilot.compare({"S!A1": 1.0, "S!A2": 2.0, "S!B9": "#N/A"}, {"S!A1": 1.0})
+    assert a.cells == 1 and a.missing == ["S!A2", "S!B9"]
+    assert a.coverage == "not established"
+
+
+@pytest.mark.parametrize("rel", [True, np.bool_(False), float("nan"), float("inf"), -1e-9, None,
+                                 "1e-9", 1j])
+def test_compare_refuses_a_bad_tolerance(rel):
+    with pytest.raises((TypeError, ValueError)):
+        pilot.compare({"S!A1": 1.0}, {"S!A1": 1.0}, rel=rel)
+
+
+@pytest.mark.parametrize("rel", [0, 0.0, np.int32(0), np.float64(1e-9)])
+def test_compare_accepts_a_tolerance_on_the_limit(rel):
+    assert pilot.compare({"S!A1": 0.1 * 3}, {"S!A1": 0.1 * 3}, rel=rel).numeric_equal == 1

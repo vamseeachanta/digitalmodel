@@ -237,3 +237,13 @@ def test_finite_inputs_give_a_finite_result_or_value_error(key):
             assert math.isfinite(value), (key, args, value)
             if key in NONZERO or isinstance(result, net.ConvectionResult):
                 assert value > 0, (key, args, value)
+
+
+def test_convection_result_keeps_checked_values_when_input_arrays_change():
+    nu, h = np.array(55.0), np.array(171.69)
+    result = net.ConvectionResult("duct", nu, h, ())
+    nu[...] = np.nan
+    h[...] = -1.0
+    assert result.nusselt == 55.0
+    assert result.h_w_m2k == 171.69
+    assert type(result.nusselt) is type(result.h_w_m2k) is float
