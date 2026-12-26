@@ -35,7 +35,8 @@ c3_present_means: a licence check fails closed before launch and a licence denia
 c4_present_means: a parser of native solver output accepts only a layout it names or checks, and refuses
   or returns not established otherwise; parsers in other modules are assessed only where the row cites them
 c5_fixture_scan: tests/governance/test_native_fixture_headers.py scans every committed fixture under tests/fixtures/solver
-  for user, host and licence header text
+  for user home and UNC host paths, e-mail addresses, licence fields, user or machine variables, company-style
+  machine names, the native .owr/.sim header string slot (empty or host-removed only) and workbook author fields
 c5_present_means: native solver text that a module writes to a public or published path is inspected and
   host, licence or user fields are removed first; not-applicable means the module promotes no native header
 routes:

@@ -2,8 +2,14 @@
 
 Every file under ``tests/fixtures/solver`` is read as bytes. ASCII and UTF-16LE
 text runs are searched for a user home path, a UNC host path, an e-mail address,
-a licence key, server or holder field and an environment dump of the user or
-machine name. Workbooks (``.xlsx``) are unzipped and every member is searched the
+a licence key, server or holder field, an environment dump of the user or
+machine name and a company-style machine name (letters, a hyphen, letters or
+digits ending in a digit). The native header string slot of an ``.owr`` or
+``.sim`` file (after ``0xFF 0xFA`` and 13 zero bytes, a ``0x0E`` tag and a 16-bit
+little-endian length) must be empty or ``host-removed``; every committed ``.owr``
+and ``.sim`` fixture must have that slot, so a new layout fails until it is read.
+The slot is assumed to hold the saving machine, user or licence name: the Orcina
+documentation for it was not found. Workbooks (``.xlsx``) are unzipped and every member is searched the
 same way; their document author fields must be blank, ``(removed)`` or
 ``openpyxl``, and an OrcaFlex/OrcaWave header line in ``Summary!A2`` may name only
 the saving program in its trailing ``by`` field.
@@ -39,7 +45,10 @@ FORBIDDEN = {
     ),
     "licence field": re.compile(r"licen[cs]e[ _-]?(?:key|server|holder|owner|file|id)\b", re.I),
     "user or machine variable": re.compile(r"\b(?:USERNAME|USERDOMAIN|COMPUTERNAME|HOSTNAME|LOGNAME)\s*=", re.I),
+    "machine name": re.compile(r"\b[A-Z]{2,}-[A-Z0-9]{2,}\d\b"),
 }
+SLOT_OK = {"", "host-removed"}  # the redaction placeholder keeps the slot length (12) and every offset
+_SLOT = re.compile(rb"\xff\xfa\x00{13}\x0e(?P<n>[\x00-\xff]{2})")
 AUTHOR_OK = {"", "(removed)", "openpyxl"}
 # 'OrcaFlex 11.6c: L00_test01.owr (modified 7:45 PM on 9/24/2026 by OrcaFlex 11.6c)'
 HEADER = re.compile(r"^Orca(?:Flex|Wave) [^:]+: .+ \(modified .+ by (?P<by>.+)\)$")
@@ -62,8 +71,18 @@ def _text_runs(data) -> list[str]:
     return runs
 
 
+def _header_slots(data) -> list[str]:
+    """Values of the native header string slot; bytes past the end of the data are not read."""
+    data = _require_bytes(data)
+    slots = []
+    for m in _SLOT.finditer(data):
+        size = int.from_bytes(m.group("n"), "little")
+        slots.append(data[m.end():m.end() + size].decode("latin-1"))
+    return slots
+
+
 def _text_findings(data) -> list[tuple[str, str]]:
-    found = []
+    found = [("header string slot", slot) for slot in _header_slots(data) if slot not in SLOT_OK]
     for run in _text_runs(data):
         for label, pattern in FORBIDDEN.items():
             hit = pattern.search(run)
@@ -133,6 +152,13 @@ def test_fixture_carries_no_user_host_or_licence_text(path):
     assert not found, f"{path.name}: redact before public use: {found}"
 
 
+@pytest.mark.parametrize("path", [p for p in _fixtures() if p.suffix in BINARY], ids=lambda p: p.name)
+def test_native_fixture_has_a_redacted_header_slot(path):
+    slots = _header_slots(path.read_bytes())
+    assert slots, f"{path.name}: header string slot not found; read the new layout and extend the scan"
+    assert set(slots) <= SLOT_OK, f"{path.name}: redact the header string slot with a same-length placeholder"
+
+
 # --- the scanner itself -------------------------------------------------------------------
 
 # Planted examples are built at run time so the repository's own identifier scan does not flag them.
@@ -148,11 +174,34 @@ _WIN = "C:" + _BS + "Users" + _BS
     ("License server: 1055@lichost", "licence field"),
     ("licence_holder Some Company", "licence field"),
     ("COMPUTERNAME=WS-1234", "user or machine variable"),
+    ("saved on " + "ACME" + "-" + "HOST001", "machine name"),
 ])
 @pytest.mark.parametrize("encoding", ["ascii", "utf-16-le"])
 def test_scanner_finds_each_kind_in_ascii_and_utf16(text, label, encoding):
     data = b"\x00\x01\xff" + text.encode(encoding) + b"\x00\xfe"
     assert label in [kind for kind, _ in _text_findings(data)]
+
+
+# The fixture layout: 0xFF 0xFA, 13 zero bytes, the 0x0E tag, length 12 (0x0C 0x00), the value, 0xFF 0xFE.
+def _slot(value: bytes) -> bytes:
+    return b"\x00\xff\xfa" + b"\x00" * 13 + b"\x0e" + len(value).to_bytes(2, "little") + value + b"\xff\xfe"
+
+
+@pytest.mark.parametrize("value", [b"acme" + b"host0001", b"ACME" + b"-" + b"HOST001", b"J Doe", b"x"])
+def test_header_slot_value_is_found(value):
+    assert ("header string slot", value.decode()) in _text_findings(_slot(value))
+
+
+@pytest.mark.parametrize("value", [b"host-removed", b""])
+def test_redacted_header_slot_passes(value):
+    assert _header_slots(_slot(value)) == [value.decode()]
+    assert _text_findings(_slot(value)) == []
+
+
+def test_header_slot_reads_no_bytes_past_the_end():
+    data = b"\xff\xfa" + b"\x00" * 13 + b"\x0e\x0c\x00" + b"ab"
+    assert _header_slots(data) == ["ab"]
+    assert _header_slots(b"\xff\xfa" + b"\x00" * 13 + b"\x0e\x0c") == []
 
 
 def test_scanner_passes_plain_solver_text():
@@ -168,6 +217,8 @@ def test_scanner_refuses_input_that_is_not_bytes(bad):
         _text_findings(bad)
     with pytest.raises(TypeError, match="expected bytes"):
         _workbook_findings(bad)
+    with pytest.raises(TypeError, match="expected bytes"):
+        _header_slots(bad)
 
 
 @pytest.mark.parametrize("cell, by", [
