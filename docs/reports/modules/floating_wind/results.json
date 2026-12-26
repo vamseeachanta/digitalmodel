@@ -587,6 +587,11 @@
       0.0,
       -8.0
     ],
+    "coupled_periods_s": {
+      "roll": 23.853159,
+      "sway": 66.254462,
+      "yaw": 128.264175
+    },
     "infinite_frequency_periods_s": {
       "heave": 44.49997,
       "pitch": 22.516471,
@@ -600,7 +605,12 @@
       "yaw": 128.155639
     },
     "yaw_coupled_s": 128.264175,
-    "yaw_coupling_gap_pct": 0.0847
+    "yaw_coupled_terms": [
+      "M26",
+      "M46"
+    ],
+    "yaw_coupling_gap_pct": 0.0847,
+    "yaw_coupling_note": "yaw is the uncoupled period from K66 and M66 + A66; M26 and M46 couple yaw with sway and roll, so the coupled mode differs; the sway-roll-yaw solve is in coupled_periods"
   },
   "packaged_calibration": {
     "reliability_100": 139.5387410391955,
