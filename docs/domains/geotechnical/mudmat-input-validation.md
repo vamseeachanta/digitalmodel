@@ -5,7 +5,9 @@ The mudmat calculator passes every numeric argument through
 positive infinity, negative infinity and out-of-domain values raise a
 `ValueError`; Booleans (including `np.bool_` and 0-d Boolean arrays), arrays
 with one or more elements, masked values, `timedelta64`, `datetime64`, complex
-values, text and `None` for a required argument raise a `TypeError`. Both name
+values, text and `None` for any argument other than
+`undrained_shear_strength_kpa`, `friction_angle_deg` and
+`interface_friction_angle_deg` raise a `TypeError`. Both name
 the argument. NumPy integer and float scalars and 0-d numeric arrays are
 accepted and converted to `float`. `condition` and `eccentricity_axis` must be
 text. This applies to soil
@@ -20,17 +22,26 @@ arguments even when the selected drainage condition does not use them.
 | 3 | 2026-10-20 | Fail sliding screening when positive load has no positive resistance, check hand-derived capacities, and explain configuration coercion limits. |
 | 4 | 2026-12-10 | Add the `horizontal_load_kn` calculator argument, which lowers the bearing capacity through the load-inclination factors. |
 | 5 | 2026-12-25 | Route the numeric arguments through `digitalmodel.common.validate` (#7896): 0-d Boolean and 1-element arrays are refused, and Booleans now raise `TypeError`. |
+| 6 | 2026-12-25 | State the domain of each argument, the `None` change for defaulted arguments, and the re-recorded atlas; remove text that predates revision 5. |
 
 ## Input contract
 
-Both `bearing_capacity_factors(phi_deg)` and `mudmat_bearing_capacity(...)`
-validate finiteness. The mudmat numeric arguments are:
+`bearing_capacity_factors(phi_deg)` accepts a finite, zero or positive
+`phi_deg` (`validate.non_negative`). `mudmat_bearing_capacity(...)` checks its
+12 numeric arguments with these `digitalmodel.common.validate` domains:
 
-- `width_b_m`, `length_l_m`, `embedment_depth_m`;
-- `submerged_unit_weight_kn_m3`, `undrained_shear_strength_kpa`,
-  `friction_angle_deg`, `effective_cohesion_kpa`,
-  `interface_friction_angle_deg`;
-- `vertical_load_kn`, `moment_knm`, `horizontal_load_kn` (zero or positive).
+- positive (`validate.positive`): `width_b_m`, `length_l_m`,
+  `vertical_load_kn`;
+- zero or positive (`validate.non_negative`): `embedment_depth_m`,
+  `submerged_unit_weight_kn_m3`, `horizontal_load_kn`;
+- finite only (`validate.finite`): `moment_knm`, `moment_other_axis_knm`,
+  `undrained_shear_strength_kpa`, `friction_angle_deg`,
+  `effective_cohesion_kpa`, `interface_friction_angle_deg`.
+
+A negative drained `friction_angle_deg` is refused by
+`bearing_capacity_factors`, so the message names `phi_deg`. `moment_knm`,
+`moment_other_axis_knm` and `effective_cohesion_kpa` default to 0; passing
+`None` for them raises a `TypeError` (before revision 5 it was read as 0).
 
 The three optional arguments `undrained_shear_strength_kpa`, `friction_angle_deg`,
 and `interface_friction_angle_deg` may be `None` where the selected condition
@@ -41,8 +52,11 @@ angle in the drained sliding calculation.
 Python's [3.11 `math.isfinite` reference](https://docs.python.org/3.11/library/math.html#math.isfinite)
 defines NaN and both infinities as non-finite, and zero as finite. Boolean rejection
 is an additional calculator contract. The existing physical range checks still
-apply after this validation. No additional engineering coefficient, friction-angle
-limit, or unit-weight sign limit is introduced.
+apply after this validation (for example B <= L and the overturning check). No
+engineering coefficient or upper friction-angle limit is introduced. Shear
+strength, effective cohesion and interface angle are checked for finiteness
+only; a sign limit for them is not established here and is left to a follow-up
+issue.
 
 ## Worked example
 
@@ -140,7 +154,8 @@ configuration strings, including horizontal load and safety factor. Normal
 pytest collection runs this document through `doctest.testfile`. The finite
 eccentricity regressions are retained. The workflow adds horizontal-load and
 safety-factor validation and corrects screening for nonpositive sliding
-resistance; the calculator's finite-input guard remains unchanged.
+resistance. Revision 5 replaces the calculator's own finite-input guard with
+`digitalmodel.common.validate`.
 
 Other geotechnical calculators require a separate audit. Reading the current
 source gives the following inventory; it does not establish exhaustive input
@@ -157,4 +172,5 @@ validation or change any of these modules.
 Finite input alone does not guarantee finite output: extreme finite values may
 overflow. Wider physical validity limits, overflow handling, and validation in
 other calculators remain outside this change.
-Atlas data and calculator source bytes are retained.
+Revision 5 changes the calculator source, so the mudmat atlas is re-recorded
+under a new fingerprint; its grid values are unchanged.
