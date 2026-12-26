@@ -82,10 +82,11 @@ class Sheet:
         from .symbols import control_valve
 
         parsed = parse_tag(tag)
+        valve = control_valve(cx, cy, fail=fail, **kwargs)
         self._tags.append(parsed)
         if not fail:
             self._valves_without_fail.append(parsed.raw)
-        return self.add(control_valve(cx, cy, fail=fail, **kwargs))
+        return self.add(valve)
 
     def note(self, text: str) -> int:
         """Append a numbered note and return its number, for flagging."""
@@ -126,6 +127,9 @@ class Sheet:
     # ----------------------------------------------------------------- render
     def render(self, marker_id: str = "arrow") -> str:
         """Render the sheet as an inline ``<svg>`` fragment (no ``xmlns``)."""
+        if not isinstance(marker_id, str) or not marker_id or any(c.isspace() for c in marker_id):
+            raise ValueError("marker_id must be a nonempty string without whitespace")
+        marker_id = escape(marker_id)
         parts = [
             f'<svg viewBox="0 0 {_n(self.width)} {_n(self.height)}" role="img" '
             f'width="{_n(self.width)}" aria-label="{escape(self.aria_label)}">',

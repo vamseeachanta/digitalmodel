@@ -1,0 +1,1 @@
+- Align engineering examples with current calculations, flag the ship anode shortfall and reject invalid screening, detection and drawing inputs.

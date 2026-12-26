@@ -518,3 +518,19 @@ class TestMultipleDysfunctions:
         df = _make_df(10)
         result = det.detect(df)
         assert isinstance(result, list)
+
+
+@pytest.mark.parametrize("column", ["wob", "rpm", "rop", "time_s"])
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, None, "50", ""])
+def test_washout_rejects_invalid_samples(column, bad):
+    df = _make_df(12)
+    df[column] = df[column].astype(object)
+    df.loc[0, column] = bad
+    with pytest.raises((ValueError, TypeError), match=column):
+        _detector()._detect_washout(df)
+
+
+def test_washout_at_ratio_limit_is_not_an_event():
+    df = _make_df(12)
+    df.loc[6:, "rop"] = 65.0  # 65 / 50 = 1.30
+    assert _detector()._detect_washout(df) == []

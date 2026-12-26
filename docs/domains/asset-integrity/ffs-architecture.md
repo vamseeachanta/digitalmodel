@@ -14,7 +14,7 @@ basename) is retained for backward compatibility but is **not** extended.
 | | Canonical (Phase 1) | Legacy |
 |---|---|---|
 | Location | `assessment/` (`grid_parser`, `ffs_router`, `level1_screener`, `level2_engine`, `ffs_decision`, `measurement_sufficiency`, `ffs_coordinator`) | `common/API579_components.py` |
-| Style | small, single-responsibility, unit-tested modules | one ~1300-line module, config/YAML-driven |
+| Style | small, single-responsibility, unit-tested modules | `API579_components` class, config/YAML-driven |
 | Entry | `assess_component(component, grid)` → `FFSAssessmentResult` | `engine` basename `API579` → GML/LML methods |
 | Tests | ~100 focused tests | legacy integration tests |
 | Status | **canonical — build here** | frozen; do not extend |

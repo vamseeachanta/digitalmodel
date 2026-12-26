@@ -112,9 +112,9 @@ class WellboreHydraulics:
         """
         if self.flow_rate == 0.0:
             return 0.0
-        return 24.51 * self.flow_rate / (
-            self.hole_diameter ** 2 - self.pipe_od ** 2
-        )
+        # Divide before multiplying to avoid overflow at high flow rates.
+        area_term = self.hole_diameter ** 2 - self.pipe_od ** 2
+        return finite("annular_velocity", self.flow_rate / area_term * 24.51)
 
     def pressure_drop_annulus(self) -> float:
         """

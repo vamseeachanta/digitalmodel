@@ -15,7 +15,7 @@ A comprehensive, unified signal analysis module for Digital Model that consolida
 
 ### Key Advantages
 - **No OrcaFlex Dependency in the core**: `core`, `fatigue` and `filters` are Python on NumPy, SciPy and pandas
-- **Industry Standards**: Compliant with ASTM E1049-85, DNV, API, and BS standards
+- **Scope**: The rainflow tests check a worked ASTM E1049-85 case. Compliance of the full analysis with a design standard is not established.
 - **Modular Design**: Clean separation of concerns with dedicated submodules
 - **Full Test Coverage**: Comprehensive unit and integration tests
 - **Legacy Support**: Seamless migration path from existing code
@@ -207,9 +207,8 @@ fft_result = adapter.window_average_fft(config, signal, time_step)
 
 ## Examples
 
-Complete working examples are available in:
-- `examples/signal_processing/signal_analysis/basic_usage.py` - Usage example
-- `tests/signal_processing/signal_analysis/test_signal_integration.py` - Integration test scenarios
+The integration tests include a synthetic signal and a complete filtering
+example in `TestSignalAnalysisIntegration.test_filtering_workflow`.
 
 ## Testing
 
@@ -221,8 +220,8 @@ python -m pytest tests/signal_processing/signal_analysis/
 # Integration tests
 python -m pytest tests/signal_processing/signal_analysis/test_signal_integration.py
 
-# Usage examples
-python examples/signal_processing/signal_analysis/basic_usage.py
+# Filtering example
+python -m pytest tests/signal_processing/signal_analysis/test_signal_integration.py -k test_filtering_workflow
 ```
 
 ## Contributing

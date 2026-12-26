@@ -30,10 +30,12 @@ class RainflowCounter:
         Parameters
         ----------
         method : str, default='astm'
-            'half_cycle' splits closed cycles; any other value counts as 'astm'
+            'half_cycle' splits closed cycles. Other nonblank names count as 'astm'.
         bin_count : int, optional
             Number of bins for histogram generation
         """
+        if not isinstance(method, str) or not method.strip():
+            raise ValueError("method must be a nonblank string")
         self.method = method
         self.bin_count = bin_count
         self.cycles = None

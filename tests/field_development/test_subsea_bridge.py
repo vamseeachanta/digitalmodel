@@ -170,3 +170,16 @@ class TestSubseaFieldCatalog:
         depths = [f.water_depth_m for f in catalog.fields]
         assert min(depths) < 1000  # Mars at 896m
         assert max(depths) > 2800  # Stones at 2900m
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, None, "100", ""])
+def test_analogue_rejects_invalid_dimensions(catalog, bad):
+    for depth, capacity in ((bad, 100000), (2200, bad)):
+        with pytest.raises((TypeError, ValueError)):
+            catalog.find_gom_analogue(depth, capacity)
+
+
+@pytest.mark.parametrize("depth_weight", [-1, 0, 1, 2, True])
+def test_analogue_requires_both_weights_inside_unit_interval(catalog, depth_weight):
+    with pytest.raises((TypeError, ValueError)):
+        catalog.find_gom_analogue(2200, 100000, depth_weight, 1 - depth_weight)

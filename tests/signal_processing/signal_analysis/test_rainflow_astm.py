@@ -75,3 +75,9 @@ def test_million_sample_broadband_matches_pylife():
     assert miner_damage(cycles["range"], cycles["count"]) == pytest.approx(
         miner_damage(reference.stress_range, reference.cycles), rel=1e-9, abs=0
     )
+
+
+@pytest.mark.parametrize("bad", [np.nan, None, True, "", [], -1, 0, 1e308])
+def test_malformed_method_cannot_silently_select_astm(bad):
+    with pytest.raises((TypeError, ValueError), match="method"):
+        RainflowCounter(method=bad)

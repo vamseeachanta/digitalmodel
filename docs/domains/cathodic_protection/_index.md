@@ -128,9 +128,9 @@ record remaining gaps per value. These observations do not qualify experimental 
 
 | Router key | Standard | Helper module |
 |------------|----------|---------------|
-| `ABS_gn_ships_2018` | ABS Guidance Notes on Cathodic Protection of Ships, December 2017 (key misnamed; not renamed) | in-file |
+| `ABS_gn_ships_2018` | ABS Guidance Notes on Cathodic Protection of Ships, December 2017 (key misnamed; not renamed) | engine adapter |
 | `ABS_gn_ships_2018_legacy` | Deprecated legacy ABS ships path (uncited) | engine adapter |
-| `DNV_RP_F103_2010` | DNV-RP-F103 October 2010 (2016 tables not yet in the repo); legacy-router key only, the engine-adapter key is `DNV_RP_F103` | in-file; `cp_DNV_RP_F103_2010.py` is an older standalone |
+| `DNV_RP_F103_2010` | DNV-RP-F103 October 2010 (the engine adapter maps 2016 to the 2019 republication with a warning); legacy-router key only, the engine-adapter key is `DNV_RP_F103` | in-file; `cp_DNV_RP_F103_2010.py` is an older standalone |
 | `ABS_gn_offshore_2018` | ABS Guidance Notes on Cathodic Protection of Offshore Structures, December 2018 | in-file |
 | `DNV_RP_B401_offshore` | DNV-RP-B401; `design_data.edition` selects 2005 / 2010 / 2017 / 2021 (requires #2207 or later); reports initial / mean / final demand, `governing_case`, `recommended_anode_count`, `provenance` and `citations` | `cp_DNV_RP_B401_2021.py` on `b401_tables.py` |
 

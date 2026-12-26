@@ -1,16 +1,16 @@
 """Islanding detection — ROCOF and vector shift methods.
 
 Implements rate-of-change-of-frequency (ROCOF) via linear regression
-and voltage vector shift detection per IEEE 1547.4 §6.4.
-
-References
-----------
-IEEE 1547.4-2011 §6.4 — Islanding detection requirements.
+and voltage vector shift detection. A basis in IEEE 1547.4-2011 §6.4
+for the trip settings is not established. Both thresholds must be finite
+and positive. A trip occurs at or above either threshold.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+from digitalmodel.common.validate import positive
 
 
 @dataclass
@@ -26,9 +26,9 @@ class DetectionResult:
     vector_shift_value : float
         Computed vector shift [degrees].
     rocof_tripped : bool
-        True if |ROCOF| exceeded threshold.
+        True if |ROCOF| reached the threshold.
     vector_shift_tripped : bool
-        True if vector shift exceeded threshold.
+        True if vector shift reached the threshold.
     """
 
     tripped: bool
@@ -54,8 +54,8 @@ class IslandDetector:
         rocof_threshold: float = 1.0,
         vector_shift_threshold: float = 10.0,
     ) -> None:
-        self.rocof_threshold = rocof_threshold
-        self.vector_shift_threshold = vector_shift_threshold
+        self.rocof_threshold = positive("rocof_threshold", rocof_threshold)
+        self.vector_shift_threshold = positive("vector_shift_threshold", vector_shift_threshold)
 
     @staticmethod
     def compute_rocof(

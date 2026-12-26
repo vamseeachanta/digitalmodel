@@ -444,3 +444,9 @@ class TestIntegrationFieldScenario:
         dp_large = wh_large.pressure_drop_annulus()
         dp_slim = wh_slim.pressure_drop_annulus()
         assert dp_slim > dp_large
+
+
+def test_annular_velocity_avoids_intermediate_overflow():
+    # 24.51 / (8.5² - 4.5²) = 0.471346... ft/min per gal/min.
+    well = WellboreHydraulics(4.5, 3.826, 8.5, 10.5, 1e308, 8000, 18, 12)
+    assert well.annular_velocity() == pytest.approx(4.71346153846e307)

@@ -13,6 +13,8 @@ system, a diamond for the safety instrumented system.
 
 from __future__ import annotations
 
+import math
+from numbers import Real
 from typing import Literal
 
 from .geometry import _n, escape
@@ -125,6 +127,9 @@ def control_valve(cx: float, cy: float, actuator: Actuator = "diaphragm",
     sheet the anti-surge recycle valve is typically the only ``FO`` among
     otherwise ``FC`` valves, and reversing that wrecks the machine.
     """
+    for name, value in (("cx", cx), ("cy", cy)):
+        if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
+            raise ValueError(f"{name} must be a finite coordinate")
     out = gate(cx, cy, vertical_run)
     if vertical_run:
         ax, ay = cx + 22, cy

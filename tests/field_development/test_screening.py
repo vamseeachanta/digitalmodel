@@ -447,3 +447,15 @@ class TestPhysicsSanity:
             area = math.pi * c["inner_diameter_m"] ** 2 / 4.0
             rate = c["velocity_m_per_s"] * area * 86_400.0
             assert rate == pytest.approx(SWEEP_KWARGS["rate_m3_per_day"], rel=1e-9)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, None, "100", ""])
+def test_erosional_velocity_requires_real_finite_inputs(bad):
+    for rho, c in ((bad, 100), (850, bad)):
+        with pytest.raises((TypeError, ValueError)):
+            erosional_velocity_api_rp_14e(rho, c)
+
+
+def test_erosional_velocity_rejects_unrepresentable_limit():
+    with pytest.raises(ValueError):
+        erosional_velocity_api_rp_14e(0.001, 1e308)

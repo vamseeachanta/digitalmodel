@@ -228,3 +228,22 @@ class TestAgentPackLintClaims:
                    if line.startswith("| `tests/process_diagrams/test_sheet.py` |"))
         assert "Recount: 33 at `308950485`" in row
         assert 26 + 4 + 3 == 33
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, None, "", "1"])
+def test_invalid_control_valve_position_leaves_sheet_unchanged(sheet, bad):
+    for x, y in ((bad, 10), (10, bad)):
+        with pytest.raises((ValueError, TypeError)):
+            sheet.add_control_valve(x, y, "FV-101", fail=None)
+    assert sheet.lint() == []
+
+
+@pytest.mark.parametrize("bad", [float("nan"), None, True, "", "two words", 0, -1, 1e308])
+def test_sheet_marker_id_requires_nonempty_text_without_spaces(sheet, bad):
+    with pytest.raises((TypeError, ValueError)):
+        sheet.render(marker_id=bad)
+
+
+def test_sheet_marker_id_round_trips_xml_characters(sheet):
+    marker = 'pipe"&arrow'
+    assert ET.fromstring(sheet.render(marker)).find("defs/marker").get("id") == marker

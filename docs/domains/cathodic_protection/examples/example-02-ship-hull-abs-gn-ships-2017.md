@@ -281,7 +281,11 @@ longer duration (25 vs 5 years) in the anode mass formula M = I × t × 8760 / (
 **25-year Python configuration change** — set `"design_life": 25` in `design_data`.
 All other parameters remain identical. The table above is legacy arithmetic; the current
 route with the block above returns a mass of 4,635 kg at 5 years and 23,175 kg at
-25 years, with mass-basis counts of 160 and 800 anodes (recommended: 282 and 800).
+25 years, with mass-basis counts of 160 and 800 anodes. Final current governs at
+5 years (282 anodes). Mass governs at 25 years (800 anodes). The unchanged layout
+selects 230 × 2 = 460 anodes in both runs, **340 anodes short** at 25 years.
+The printed `anode_count` is the selected count. The governing requirement is
+`recommended_anode_count`.
 
 ---
 

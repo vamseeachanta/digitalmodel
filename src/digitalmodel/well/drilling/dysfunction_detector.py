@@ -34,6 +34,8 @@ from typing import Optional
 
 import pandas as pd
 
+from digitalmodel.common.validate import finite
+
 # ---------------------------------------------------------------------------
 # Optional sibling imports — graceful stub fallback
 # ---------------------------------------------------------------------------
@@ -269,6 +271,10 @@ class DysfunctionDetector:
         if baseline_end < 5:
             return []
 
+        # Pandas means skip NaN, which would silently change the baseline.
+        for column in ("wob", "rpm", "rop", "time_s"):
+            for sample in df[column]:
+                finite(column, sample)
         baseline_wob = float(df["wob"].iloc[:baseline_end].mean())
         baseline_rpm = float(df["rpm"].iloc[:baseline_end].mean())
         baseline_rop = float(df["rop"].iloc[:baseline_end].mean())

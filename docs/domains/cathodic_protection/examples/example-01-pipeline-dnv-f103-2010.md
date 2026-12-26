@@ -171,10 +171,10 @@ Attenuation length (simplified):
 La = sqrt((D × WT × ρ_coating) / (4 × ρ_steel × ln(D/d)))
 ```
 
-Where ρ_coating is coating resistivity (Ω·m). For a high-quality 3LPE system, La
-is typically in the range 200–500 m, confirming that a single anode at the pipe
-mid-point may not deliver adequate protection at both ends of a 10 km section.
-The code computes La = 251 m for the default coating resistivity value.
+Here d is the inner diameter, D − 2 × WT = 0.2985 m. With the route's assumed
+bulk coating resistivity of 1 Ω·m and steel resistivity of 2.0 × 10⁻⁷ Ω·m,
+La = 250.93 m, rounded to 251 m. This simplified estimate does not establish
+protection at either end of the 10 km line.
 
 ---
 
