@@ -15,6 +15,9 @@ length and head in m, power in W.
   Glycol mixtures are not tabulated here: their properties are not established
   and a caller with a glycol loop should not use this screen.
 * Plant count: n = ceil(load / unit capacity) units carry the design day.
+  Decimal unit ratings are multiplied before conversion to float. A difference
+  of one float step at the load counts as zero for sizing and spare capacity
+  when that step is less than half a unit and smaller than the load.
   "N" installs n, "N+1" installs n + 1 and "2N" installs 2n. The spare capacity
   is installed capacity minus load, also with one unit out of service.
   Chillers are counted on heat load and pumps on flow. Which redundancy a site
@@ -39,6 +42,7 @@ than the screen resolution, but this is not quantified here).
 from __future__ import annotations
 
 import math
+from decimal import Decimal
 from typing import Any, Sequence
 
 from digitalmodel.common.validate import finite, in_range, non_negative, positive
@@ -115,15 +119,27 @@ def plant_count(load: float, unit_capacity: float, redundancy: str) -> dict[str,
     ratio = finite("load / unit_capacity", q / u)
     if ratio >= 2**53:
         raise ValueError("load / unit_capacity exceeds single-unit resolution")
-    # Check the actual capacity before rounding down at a whole-unit boundary.
+
+    # Multiply the stated rating before rounding. The load itself can be a
+    # rounded sum or flow, so allow one step without hiding a whole unit.
+    rating = Decimal(str(u))
+    step = math.ulp(q)
+    tolerance = step if step < min(q, u / 2) else 0.0
+
+    def capacity_for(count: int) -> float:
+        capacity = float(count * rating)
+        if abs(capacity - q) <= tolerance:
+            return q
+        return capacity
+
     n = math.floor(ratio)
-    if n * u < q:
+    if capacity_for(n) < q:
         n += 1
     installed = {"N": n, "N+1": n + 1, "2N": 2 * n}[redundancy]
-    capacity = finite("installed_capacity", installed * u)
+    capacity = finite("installed_capacity", capacity_for(installed))
     return {"redundancy": redundancy, "required": n, "installed": installed,
             "installed_capacity": capacity, "spare_capacity": capacity - q,
-            "spare_capacity_one_unit_out": (installed - 1) * u - q}
+            "spare_capacity_one_unit_out": capacity_for(installed - 1) - q}
 
 
 def select_bore(flow_m3_s: float, candidate_bores_m: Sequence[float],
@@ -219,7 +235,8 @@ def chilled_water_plant_screen(
         lo, hi = (positive(f"delta_t_range_k[{i}]", x) for i, x in enumerate(delta_t_range_k))
         if lo > hi:
             raise ValueError(f"delta_t_range_k low must not exceed high, got {lo!r} and {hi!r}")
-        dt = flow.delta_t_k
+        # Compare the stated decimal temperatures at inclusive range limits.
+        dt = float(Decimal(str(tr)) - Decimal(str(ts)))
         if not lo <= dt <= hi:
             # Extra digits distinguish a shortfall that rounds to the limit.
             fmt = "" if round(dt, 3) in (round(lo, 3), round(hi, 3)) else ".3f"

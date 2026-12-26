@@ -208,8 +208,45 @@ def test_non_real_scalars_are_type_error(name, bad):
         chilled_water_plant_screen(**dict(BASE, **{name: bad}))
 
 
+@pytest.mark.parametrize("supply, ret, limits", [
+    (5.2, 11.2, (6, 9)),
+    (6.7, 12.7, (6, 9)),
+    (5.3, 11.3, (3, 6)),
+])
+def test_decimal_temperature_rise_on_inclusive_limit(supply, ret, limits):
+    # Each pair differs by exactly 6 K in the stated decimal temperatures.
+    r = chilled_water_plant_screen(**dict(BASE, supply_c=supply, return_c=ret,
+                                          delta_t_range_k=limits))
+    assert r["warnings"] == []
+
+
+@pytest.mark.parametrize("it, other, rating, duty", [
+    (100.0, 1.4, 33.8, 3),  # 101.4 kW = 3 x 33.8 kW
+    (14.3, 14.4, 4.1, 7),  # 28.7 kW = 7 x 4.1 kW
+])
+def test_decimal_chiller_load_on_n_plus_one_boundary(it, other, rating, duty):
+    r = chilled_water_plant_screen(**dict(BASE, it_load_kw=it, non_it_load_kw=other,
+                                          chiller_capacity_kw=rating))
+    c = r["chillers"]
+    assert (c["required"], c["installed"]) == (duty, duty + 1)
+    assert c["spare_capacity_one_unit_out"] == 0.0
+
+
+def test_decimal_plant_capacity_at_exact_load():
+    c = plant_count(1.05, 0.35, "N")
+    assert (c["required"], c["installed"]) == (3, 3)
+    assert c["installed_capacity"] == 1.05
+    assert c["spare_capacity"] == 0.0
+
+
+def test_plant_count_roundoff_cannot_hide_a_second_step_or_a_whole_unit():
+    assert plant_count(1.05 + 2 * math.ulp(1.05), 0.35, "N")["required"] == 4
+    assert plant_count(math.ulp(0.0), 1.0, "N")["required"] == 1
+    assert plant_count(2**52 + 1, 1.0, "N")["required"] == 2**52 + 1
+
+
 def test_small_shortfalls_require_more_capacity_and_a_larger_bore():
-    # Three units leave a negative margin, however small.
+    # Three units leave a negative margin beyond arithmetic roundoff.
     assert plant_count(1050.0000001, 350.0, "N")["required"] == 4
     assert plant_count(1050.01, 350.0, "N")["required"] == 4
     # Flow just above the limit on the 0.2 m bore.
