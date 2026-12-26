@@ -38,7 +38,9 @@ modular-generator S-lay spec (vessel; the pipeline grade and coating are caller 
 where the catalogue holds them: the E01 simple-geometry support path and the
 E02 and E03 set tensions. ``slay_pipeline`` writes the ``Pipeline`` block
 (``schema/pipeline.py``) from a row's pipe and line sections, with the grade and
-corrosion coating supplied by the caller.
+corrosion coating supplied by the caller. ``slider_line_types`` gives the E02
+and E03 tensioner slider line types (General category, from the source
+``05_line_types.yml``); ``slay_pipeline`` does not write their sections.
 """
 
 from __future__ import annotations
