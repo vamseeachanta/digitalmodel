@@ -6,6 +6,8 @@ Edition: DNV-RP-F105, February 2006. Two screens are solved for the span length 
 1. In-line VIV (Sec. 2.3.3):
        fn_IL / gamma_IL > Uc / (VR_onset_IL D) x (1 - (L/D)/250) / alpha
        alpha = max(Uc / (Uc + Uw), 0.6)
+   D is the outer diameter including coating (Sec. 2.3.3 and the Sec. 1.14 symbol
+   list), ``hydrodynamic_diameter(inp)``, in both the 1/D and the L/D terms.
 2. Cross-flow VIV (Sec. 2.3.4):
        fn_CF / gamma_CF > (Uc + Uw) / (VR_onset_CF D)
 
@@ -35,6 +37,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from typing import Callable
+
+from digitalmodel.common import validate
 
 from .models import BoundaryConditionF105, PipeSpanInput, hydrodynamic_diameter
 from .span_natural_frequency import (
@@ -197,6 +201,11 @@ class SpanAllowableLength:
     external_frequencies (fn_IL, fn_CF) [Hz] of the span of inp.span_length_m
                          from a modal analysis. They are scaled with 1/L² in
                          place of the straight-beam frequency.
+
+    Accepted domain: inp as in ``_validate_span_input``; submerged_weight_N_m a real
+    scalar, finite and >= 0; m_e, EI and both external frequencies None (m_e, EI) or
+    real scalars, finite and > 0. Booleans, NumPy booleans, masked values, NaN, time
+    spans, dates, complex values and text are refused.
     """
 
     def __init__(
@@ -209,6 +218,7 @@ class SpanAllowableLength:
     ) -> None:
         _validate_span_input(inp)
         _validate_finite("submerged_weight_N_m", submerged_weight_N_m, minimum=0.0)
+        validate.non_negative("submerged_weight_N_m", submerged_weight_N_m)
         if inp.wave_velocity_ms is None and any(
             value is not None for value in (inp.Hs_m, inp.Tp_s, inp.water_depth_m)
         ):
@@ -223,6 +233,12 @@ class SpanAllowableLength:
         self._external = external_frequencies
         _validate_finite("EI", self._EI, strictly_positive=True)
         _validate_finite("m_e", self._m_e, strictly_positive=True)
+        validate.positive("EI", self._EI)
+        validate.positive("m_e", self._m_e)
+        if external_frequencies is not None:
+            fn_il, fn_cf = external_frequencies
+            validate.positive("external fn_IL", fn_il)
+            validate.positive("external fn_CF", fn_cf)
 
     # ------------------------------------------------------------------
     # Fallback geometry helpers (used when EI/m_e not supplied)
@@ -280,7 +296,9 @@ class SpanAllowableLength:
         if velocity <= 0.0:
             return math.inf
         demand = _in_line_demand(inp, velocity)
-        ld_limit = _LD_DIVISOR * inp.od_m
+        # F105 (2006) Sec. 2.3.3 (p.15): D in (1 - (L/D)/250) is the outer diameter
+        # including coating, as in the 1/D term; Ds would denote the steel diameter.
+        ld_limit = _LD_DIVISOR * hydrodynamic_diameter(inp)
 
         def margin(length: float) -> float:
             return self._frequency(length, 0) / inp.gamma_IL - demand * (1.0 - length / ld_limit)
