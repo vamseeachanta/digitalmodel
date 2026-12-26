@@ -15,15 +15,17 @@ Method and locators (values and clause numbers only)
   2017, "Seismic Design of Nonbuilding Structures and Nonstructural Components".
 - Vertical seismic effect ``Ev = 0.2 SDS D`` (ASCE 7-16 12.4.2.2), carried in
   the ASD combinations of 12.4.2.3: combination 5 ``(1.0 + 0.14 SDS) D + 0.7 Eh``
-  for bearing and combination 8 ``(0.6 - 0.14 SDS) D + 0.7 Eh`` for overturning,
-  sliding and anchor uplift. Redundancy factor 1.0 (13.3.1).
-- Wind: ASD combinations 5 ``D + 0.6 W`` (bearing) and 7 ``0.6 D + 0.6 W``
-  (stability) of ASCE 7-16 2.4.1. The nominal wind force ``W`` on the
+  and combination 8 ``(0.6 - 0.14 SDS) D + 0.7 Eh``. Bearing takes the worst of
+  D, 5 and 8 (at partial contact the reduced dead load gives the higher peak);
+  overturning, sliding and anchor uplift use 8. Redundancy factor 1.0 (13.3.1).
+- Wind: ASD combinations 5 ``D + 0.6 W`` and 7 ``0.6 D + 0.6 W`` of ASCE 7-16
+  2.4.1, used the same way. The nominal wind force ``W`` on the
   equipment is a user input: wind pressure from a wind speed (ASCE 7-16
   Chapter 29) is not established in this module.
 - Soil: IBC 2021 Table 1806.2 presumptive load-bearing values by class of
   material (vertical pressure, lateral sliding friction coefficient times the
-  dead load, or cohesion times contact area), with 1806.3.2: for class 5 the
+  dead load, or cohesion times contact area, here the contact area ``B x``
+  contact length of the stability combination), with 1806.3.2: for class 5 the
   sliding resistance is not more than one-half the dead load. Read from the
   2021 Illinois Building Code (IBC 2021 as adopted) on UpCodes, retrieved
   26 Dec 2026. No one-third increase is applied (IBC 1806.1 permits it only
@@ -56,6 +58,8 @@ from __future__ import annotations
 
 import math
 from typing import Any, Sequence
+
+import numpy as np
 
 __all__ = [
     "PSF_TO_KPA",
@@ -110,6 +114,11 @@ def _num(name: str, value: Any, *, positive: bool = False, nonneg: bool = False)
     if nonneg and v < 0:
         raise ValueError(f"{name} must be >= 0")
     return v
+
+
+def _over(value: float, limit: float) -> bool:
+    """True when ``value`` is above ``limit``; a value on the limit counts as on it."""
+    return value > limit and not math.isclose(value, limit, rel_tol=1e-9)
 
 
 def presumptive_soil_values(soil_class: int) -> dict:
@@ -239,27 +248,35 @@ def equipment_pad_bearing_check(
     h_f = k_h * h_force
     m_lat = h_f * lever
 
-    # Bearing: worst of gravity alone (D) and the lateral combination.
+    # Bearing: worst of gravity alone (D), the lateral combination and the
+    # stability combination (reduced dead load gives the higher peak at partial contact).
     gravity = _pressure(dead, we * ecc if ecc >= 0 else -we * ecc, length, width)
     p_b = k_bear * dead
     m_b = m_lat + k_bear * we * ecc
     lateral = _pressure(p_b, abs(m_b), length, width)
-    cases = [("D", gravity), (combos["bearing"], lateral)]
-    if any(c["q_max_kpa"] is None for _, c in cases):
-        gov_name, gov = next((n, c) for n, c in cases if c["q_max_kpa"] is None)
+    p_s = k_stab * dead
+    m_s = m_lat + k_stab * we * ecc
+    if p_s > 0:
+        stability = _pressure(p_s, abs(m_s), length, width)
+    else:  # net uplift: the pad leaves the soil
+        stability = {"eccentricity_m": None, "full_contact": False, "q_max_kpa": None,
+                     "q_min_kpa": None, "contact_length_m": 0.0}
+    cases = [("D", gravity, dead), (combos["bearing"], lateral, p_b),
+             (combos["stability"], stability, p_s)]
+    if any(c["q_max_kpa"] is None for _, c, _ in cases):
+        gov_name, gov, p_gov = next(x for x in cases if x[1]["q_max_kpa"] is None)
     else:
-        gov_name, gov = max(cases, key=lambda nc: nc[1]["q_max_kpa"])
+        gov_name, gov, p_gov = max(cases, key=lambda x: x[1]["q_max_kpa"])
     bearing = dict(gov)
     bearing.update({
         "combination": gov_name,
-        "vertical_kn": dead if gov_name == "D" else p_b,
+        "vertical_kn": p_gov,
         "allowable_kpa": allowable,
         "allowable_source": allowable_source,
         "utilisation": None if gov["q_max_kpa"] is None else gov["q_max_kpa"] / allowable,
     })
 
     # Overturning about the pad toe, stability combination.
-    p_s = k_stab * dead
     m_res = p_s * length / 2.0 - k_stab * we * ecc
     if m_lat > 0:
         ot_ratio = m_res / m_lat
@@ -275,14 +292,17 @@ def equipment_pad_bearing_check(
         sliding = {"resistance_kn": None, "demand_kn": h_f, "ratio": None,
                    "note": "not established: sliding resistance needs a soil class"}
     else:
+        area = width * stability["contact_length_m"]
         if soil["friction_coefficient"] is not None:
-            res = soil["friction_coefficient"] * p_s
+            res = max(soil["friction_coefficient"] * p_s, 0.0)
             basis = "friction coefficient x dead load (IBC Table 1806.2)"
         else:
-            res = min(soil["cohesion_kpa"] * length * width, 0.5 * p_s)
-            basis = "cohesion x contact area, not more than half the dead load (IBC 1806.3.2)"
+            res = max(min(soil["cohesion_kpa"] * area, 0.5 * p_s), 0.0)
+            basis = ("cohesion x contact area of the stability combination, not more "
+                     "than half the dead load (IBC Table 1806.2 note, 1806.3.2)")
         ratio = res / h_f if h_f > 0 else None
         sliding = {"resistance_kn": res, "demand_kn": h_f, "ratio": ratio,
+                   "contact_area_m2": area,
                    "required_ratio": 1.0, "basis": basis, "combination": combos["stability"]}
 
     anchorage = None
@@ -295,14 +315,14 @@ def equipment_pad_bearing_check(
                              "13.4.2 not established here"}
 
     failed, open_items = [], []
-    if bearing["utilisation"] is None or bearing["utilisation"] > 1.0:
+    if bearing["utilisation"] is None or _over(bearing["utilisation"], 1.0):
         failed.append("bearing")
-    if overturning["ratio"] is not None and overturning["ratio"] < 1.0:
+    if overturning["ratio"] is not None and _over(1.0, overturning["ratio"]):
         failed.append("overturning")
     if sliding["ratio"] is None:
         if h_f > 0:
             open_items.append("sliding")
-    elif sliding["ratio"] < 1.0:
+    elif _over(1.0, sliding["ratio"]):
         failed.append("sliding")
     passes = False if failed else (None if open_items else True)
 
@@ -340,6 +360,7 @@ def rack_floor_load_screen(
     support: str = "simply_supported",
     fy_psi: float = 60000.0,
     concentrated_load_allowance_kn: float | None = None,
+    supports_partitions: bool = False,
 ) -> dict:
     """Rack weight against a floor live-load allowance, with a span-to-depth flag.
 
@@ -347,7 +368,16 @@ def rack_floor_load_screen(
     distance between row centrelines (rack depth plus aisle), so one rack's bay
     is ``width x aisle_pitch_m``. The allowances are the caller's (design live
     load of the floor and its concentrated load); none are held here.
+    ``supports_partitions`` (bool or NumPy bool) is True when the slab supports
+    or is attached to partitions or other construction likely to be damaged by
+    large deflections: Table 7.3.1.1 does not cover it (7.3.1.1), so the
+    computed deflection of 7.3.2 is flagged as needed. ``detailed_analysis_needed``
+    is True when a check fails, None when none fails but one is not established,
+    and False otherwise.
     """
+    if not isinstance(supports_partitions, (bool, np.bool_)):
+        raise TypeError("supports_partitions must be True or False")
+    partitions = bool(supports_partitions)
     w = _num("rack_weight_kn", rack_weight_kn, positive=True)
     if isinstance(footprint_m, (str, bytes)) or len(footprint_m) != 2:
         raise ValueError("footprint_m must be (width, depth)")
@@ -381,14 +411,18 @@ def rack_floor_load_screen(
         not_established.append("span-to-depth flag: no slab_thickness_m given")
     else:
         thick = _num("slab_thickness_m", slab_thickness_m, positive=True)
-        deflection_needed = thick < h_min
+        deflection_needed = _over(h_min, thick)
+    if partitions:
+        deflection_needed = True  # outside the scope of Table 7.3.1.1
 
     u_util = uniform / allow
     detailed = (
-        u_util > 1.0
-        or (conc_util is not None and conc_util > 1.0)
+        _over(u_util, 1.0)
+        or (conc_util is not None and _over(conc_util, 1.0))
         or bool(deflection_needed)
     )
+    if not detailed and not_established:
+        detailed = None
     return {
         "uniform_load_kpa": uniform,
         "uniform_utilisation": u_util,
@@ -399,6 +433,7 @@ def rack_floor_load_screen(
         "minimum_thickness_m": h_min,
         "slab_thickness_m": thick,
         "deflection_check_needed": deflection_needed,
+        "supports_partitions": partitions,
         "detailed_analysis_needed": detailed,
         "not_established": not_established,
         "edition_basis": "ACI 318-19 Table 7.3.1.1 (normalweight concrete); allowances user supplied",
