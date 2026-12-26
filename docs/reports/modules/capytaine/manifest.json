@@ -2,15 +2,15 @@
   "artifacts": {
     "README.md": "0b5743f77172d34dbb9b6c5a8785a88eb2803bcbaacbe9143c7bf111e955106a",
     "changes.json": "fc38b848b2c95d7ff051d2909e002921c0b2009ef48b0eaf96105eacb7ed36c8",
-    "index.html": "2eb2385f0ab909ba5d21993104e09b207d6dc76060cc589dfa0ca149f133dce6",
+    "index.html": "b0cf1ac25be48b342e51b703c0d5646ed7893252c0d5280ee8064ac848106ed4",
     "results.json": "fcf468586af91b88cdf9681136d47e5a1f0a445f08abaa8ced65823f55207da7"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_capytaine_module_report.py",
-  "generator_sha256": "a414b0a56dd1d7d843e630f85b9225862a4f3f887702ca97e0a132e6f1aab66d",
+  "generator_sha256": "93c1c83d3962122fa3ffb26fbeaa3c81acdb8c9053df8a5f2aef95b4fce28889",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "d884cd630934c83eab73106afa5ea02df13fb920",
+  "reviewed_source_revision": "7352ddadb95434280a14db0e6cf64205b6055209",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -20,7 +20,7 @@
     "src/digitalmodel/hydrodynamics/capytaine/cylinder_benchmark_report.py": "570358ea53af303d854ce97a93c71d1dca9534cd000a19e4d9094f3ffdddfcea",
     "src/digitalmodel/hydrodynamics/capytaine/docs/agent-pack.md": "6aa1d8adf9a2c012d425357c1e14a6a9edcca8da3a5f77ddc5682e1028a44bea",
     "src/digitalmodel/hydrodynamics/capytaine/lid.py": "1f78851ce9724df8ca3b34a5ce2241e6ca449581644f8d40486fcc79c060bd26",
-    "src/digitalmodel/hydrodynamics/capytaine/manifest.yaml": "ef88784b98c358f2f5bf73b6a867e7063da714d58a0005fb9f029ccda710ef32",
+    "src/digitalmodel/hydrodynamics/capytaine/manifest.yaml": "7ab9c6ef411ff973d89730ddefe41a21eaabe1c4becc633ae10a9cbb373c2196",
     "src/digitalmodel/hydrodynamics/capytaine/mean_drift.py": "c08cffd550e61ef5949dba47beb90bc8c50c9aa73f3e8d7359cfcb8f7ba67101",
     "src/digitalmodel/hydrodynamics/capytaine/mesh_adapter.py": "6ceaac973392ec0a971e4b01994d6ad913fc65db9fc2001c31c1c18cd9015c57",
     "src/digitalmodel/hydrodynamics/capytaine/models.py": "4c2aaf06f74f17fc24535c3bd901121d3200986a5c56fa378eea2ce660b3d329",
