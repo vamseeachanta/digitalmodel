@@ -13,5 +13,10 @@
     "change": "Fix F4 (#8197): Sheet.lint counts a repeated tag by parsed letters and loop, so case and the (SIS) suffix no longer hide it; H6 lint updated; open findings F3 and F5.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit 02865036 (the merge of #8203), which holds the bound bytes. Revision C named branch commit e656e188, which the squash merge dropped, so the reviewed-revision test failed on main (#8586). No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "D"
   }
 ]

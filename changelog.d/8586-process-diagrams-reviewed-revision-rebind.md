@@ -1,0 +1,1 @@
+- `process_diagrams` module report revision D: the reviewed source revision is rebound to main commit 02865036, which holds the bound bytes; branch commit e656e188 was dropped by the squash merge of #8203 (#8586). No reported value changes; only the revision-D history entry and the rebuilt artifact digests in `manifest.json` differ.
