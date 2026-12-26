@@ -354,12 +354,6 @@ modules:
     owner_wiki: docs/domains/fire_safety/technical-safety-screens.html
     key_tests: [tests/technical_safety/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#technical_safety
-  - module: life_science
-    entry_point: src/digitalmodel/life_science/
-    maturity: development
-    owner_wiki: src/digitalmodel/life_science/README.md
-    key_tests: [tests/life_science/test_pk_safety_screens_8067.py]
-    operator_map_row: docs/maps/digitalmodel-operator-map.md#life_science
   - module: thermal
     entry_point: src/digitalmodel/thermal/
     maturity: development

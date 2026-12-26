@@ -77,12 +77,12 @@ def test_report_states_declared_inputs_only_and_keeps_counts_and_anchors():
     report = _report()
     assert '<h2 id="layout-schematics">Layout schematics</h2>' in report
     assert report.index('id="layout-schematics"') < report.index('id="analytical-method"')
-    assert "Native runs attempted: 0" in report
+    assert "Native runs attempted on the regenerated inputs: 0" in report
     assert "suspended configuration is not computed" in report
     assert "1.485 m from the pipe axis, normal to the support path" in report
     for anchor in ("acceptance-assessment", "native-results", "driver-retention", "analytical-method"):
         assert f'id="{anchor}"' in report
     rows = re.findall(r"<tr><td>(\d+)</td><td>(\d{4}-\d{2}-\d{2})</td>", report)
-    assert [int(r) for r, _ in rows] == [0, 1, 2, 3, 4, 5]
+    assert [int(r) for r, _ in rows] == [0, 1, 2, 3, 4, 5, 6]
     assert rows[4][1] == "2026-12-24"
     assert rows[5][1] == "2026-12-24"

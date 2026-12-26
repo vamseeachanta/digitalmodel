@@ -1,0 +1,1 @@
+- `uncertainty`: module report with a worked example and a Latin Hypercube Arps study; `run_matrix` refuses boolean evaluator outputs, which had summarised as 1.0 or 0.0 (#7114).
