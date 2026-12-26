@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from digitalmodel.common.validate import finite
+
 from .geometry import _n, escape
 from .tags import Tag, TagError, parse_tag
 
@@ -68,13 +70,26 @@ class Sheet:
         Raises :class:`~digitalmodel.process_diagrams.tags.TagError` on a
         malformed tag, which catches typos at build time rather than at
         drawing review.
+
+        Accepted input: ``cx`` and ``cy`` are finite real scalars (Python or
+        NumPy; booleans, NaN, infinity, None, text and complex values raise
+        ``TypeError`` or ``ValueError``); ``tag`` is text (anything else raises
+        ``TypeError``). Nothing is recorded when an input is refused.
+
+        The bubble is drawn from the parsed tag: the letter block on the top
+        line and the loop number alone on the bottom line, both upper case.
+        A ``(SIS)`` suffix is kept on the recorded tag but not drawn; the
+        ``sis`` bubble kind is what shows the function on the sheet.
         """
         from .symbols import bubble
 
+        cx = finite("cx", cx)
+        cy = finite("cy", cy)
+        if not isinstance(tag, str):
+            raise TypeError(f"tag must be text, got {tag!r}")
         parsed = parse_tag(tag)
         self._tags.append(parsed)
-        letters, loop = parsed.raw.split("-", 1)
-        return self.add(bubble(cx, cy, letters, loop, **kwargs))
+        return self.add(bubble(cx, cy, parsed.letters, parsed.loop, **kwargs))
 
     def add_control_valve(self, cx: float, cy: float, tag: str,
                           fail: str | None = "FC", **kwargs) -> "Sheet":
