@@ -8,5 +8,10 @@
     "change": "Check RAO coordinates against each endpoint and reject invalid numeric inputs in grids and criteria. Require two times for velocity and use second-order end differences with three or more samples. This reduces the initial velocity error in the worked example from 42.5% to 0.86%.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Review skill and feedback of the measured-motion loop and work them by hand: pooled heave bias 0.125 m and RMSE 0.395285 m over two records, and the operable fraction of eight go/no-go states. Three fixes: a DOF with no finite residual reported RMSE and bias 0.0 from zero samples and now reports None (F9); operability_summary read the text 'GO' as not operable and now refuses any value that is not a DecisionState (F10); error_vs_lead_time returned an empty curve for n_bins 0 or below and read True as one bin, and now refuses them (F11).",
+    "date": "2026-12-26",
+    "revision": "C"
   }
 ]
