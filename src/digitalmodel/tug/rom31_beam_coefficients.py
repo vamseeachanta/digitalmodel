@@ -2,18 +2,18 @@
 
 Source: Puertos del Estado, ROM 3.1-99 *Proyecto de la configuración marítima
 de los puertos; canales de acceso y áreas de flotación* (Spanish edition, free
-PDF from puertos.es). Values and locators only:
+PDF from puertos.es). Table and clause readings are assumed
+pending publisher verification.
 
 - Table 4.1 (p. 127-131), wind on the ship. Simplified form
 
       R_V = (rho/2g) C_VF V_vr^2 (A_TV cos^2 a + A_LV sin^2 a)
-          = C_VF V_vr^2 (A_TV cos^2 a + A_LV sin^2 a) / 16000      [t]
+          ≈ C_VF V_vr^2 (A_TV cos^2 a + A_LV sin^2 a) / 16000      [t]
 
   with rho = 1.225e-3 t/m3 (specific weight of air), g = 9.81 m/s2 and C_VF
   between 1.0 and 1.3 (1.3 without model tests). At a = 90 deg, tan(phi) is
   infinite, phi = 90 deg and F_TV = R_V. The general form uses C_VT, about
-  1.25 at a = 90 deg; as printed on p. 127 its second term repeats C_VL and
-  cos^2, so only the C_VT definition is used here, as part of the spread.
+  1.25 at a = 90 deg. Only the C_VT definition enters the spread.
   Yaw about the centre of gravity: M_TV = F_TV e_v = F_TV K_ev L, L the overall
   length, eccentricity positive toward the bow; K_ev by superstructure
   position and loading (p. 130-131).
@@ -30,8 +30,8 @@ Mapping onto the drag form of ``tug_push_alongside`` (F = 1/2 rho V^2 A C_y,
 M = 1/2 rho V^2 A L C_n): the ROM (gamma/2g) with gamma in t/m3 is 1/2 rho with
 rho = 1000 gamma kg/m3, apart from g = 9.81 against 1 tf = 9.80665 kN (0.034 %).
 So C_y = C_VF for wind on A_LV, and C_y = C_CT + C_r A_TCF/A_LC for current on
-A_LC. With positive eccentricity toward the bow, a load pushing the ship away
-from the tugs turns the bow away from them, whichever side the tugs are on,
+A_LC. With positive eccentricity toward the bow, a load toward the tugs requires
+a resisting moment that turns the bow away from them on either side,
 so C_n = K_ev C_y about the centre of gravity in the screen's sign. A centre of
 gravity x_g forward of midships moves the moment to midships as
 C_n + (x_g/L) C_y.
@@ -45,7 +45,7 @@ from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.tug._inputs import _checked
 
-REFERENCE = "Puertos del Estado ROM 3.1-99 (Spanish edition)"
+REFERENCE = "Puertos del Estado ROM 3.1-99 (Spanish edition, readings assumed)"
 
 #: Table 4.1: specific weight of air, t/m3, and gravity, m/s2.
 AIR_SPECIFIC_WEIGHT_T_M3 = 1.225e-3
@@ -240,6 +240,7 @@ def beam_coefficients(*, wind_lateral_area_m2: float, ship_length_overall_m: flo
     cr = _nonneg("friction_coefficient", friction_coefficient)
     x_g = None if cg_forward_of_midships_m is None else _finite(
         "cg_forward_of_midships_m", cg_forward_of_midships_m)
+    origin = "centre_of_gravity" if x_g is None else "midships"
     shift = 0.0 if x_g is None else x_g / loa
 
     kev_row = WIND_ECCENTRICITY_AT_BEAM[superstructure]
@@ -260,6 +261,7 @@ def beam_coefficients(*, wind_lateral_area_m2: float, ship_length_overall_m: flo
             "lateral_area_m2": a_lv,
             "lateral_coefficient": cvf,
             "yaw_moment_coefficient": cn_w,
+            "moment_origin": origin,
             "eccentricity_coefficient": kev,
             "spread": {"lateral_coefficient": [wind_spread[0], wind_spread[-1]],
                        "yaw_moment_coefficient": cn_w_range},
@@ -268,6 +270,7 @@ def beam_coefficients(*, wind_lateral_area_m2: float, ship_length_overall_m: flo
             "lateral_area_m2": lpp * d,
             "lateral_coefficient": cy_c,
             "yaw_moment_coefficient": cn_c,
+            "moment_origin": origin,
             "pressure_coefficient": cct,
             "friction_part": cr * ratio,
             "spread": {"lateral_coefficient": cy_c_range},
@@ -282,8 +285,8 @@ def beam_coefficients(*, wind_lateral_area_m2: float, ship_length_overall_m: flo
             "friction, C_r, p. 135-136); 5.7.3 a) (holding safety coefficient 1.25, p. 163)",
         ],
         "assumptions": [
-            "beam wind and current at 90 deg to the centreline; positive eccentricity toward "
-            "the bow turns the bow away from the tugs, on either side",
+            "beam wind and current act toward the tugs. For a forward eccentricity the "
+            "required resisting moment turns the bow away from the tugs",
             f"wind form factor C_VF = {cvf:g} (Table 4.1 simplified form; 1.3 without model "
             "tests); spread over C_VF 1.0 to 1.3 and the general-form C_VT 1.25",
             f"K_ev = {kev:g} ({superstructure} superstructure, {loading}); yaw spread over the "
@@ -300,10 +303,8 @@ def beam_coefficients(*, wind_lateral_area_m2: float, ship_length_overall_m: flo
             "transfer to midships needs cg_forward_of_midships_m, which was not given",
             "C_CT is a caller input within 1.00 to 6.00; the Table 4.2 readings and deep-water "
             "rule in current_transverse_factor are assumed pending verification",
-            "the Table 4.1 general form as printed repeats C_VL cos^2 in its second term; its "
-            "beam value rests on the C_VT definition (1.25 at 90 deg) only",
-            "the tug push-mode loss with speed (Figure 5.05) is a curve, not transcribed; push "
-            "fractions in waves and with speed are not established",
+            "Figure 5.05 is assumed to describe ahead thrust. Push fractions in waves "
+            "and with speed are not established",
         ) if g],
     }
 
@@ -313,17 +314,23 @@ def spread_against_ufc(rom_beam: dict, ufc_beam: dict) -> dict:
 
     Ratios are ROM over UFC of the drag-form products C_y A (force) and
     C_n A L (moment) at the same speed and density; the densities each source
-    prescribes are compared separately. A yaw ratio is ``None`` when the UFC
-    yaw coefficient is zero to within 1e-12.
+    prescribes are compared separately. Yaw ratios require matching moment origins
+    and a UFC yaw coefficient greater than 1e-12 in absolute value.
     """
     def product(side: dict, key: str, length: float = 1.0) -> float:
         return float(side[key]) * float(side["lateral_area_m2"]) * length
 
     out: dict = {}
+    notes = []
     for load in ("wind", "current"):
         r, u = rom_beam[load], ufc_beam[load]
         out[f"{load}_lateral_force_ratio"] = (
             product(r, "lateral_coefficient") / product(u, "lateral_coefficient"))
+        if not r.get("moment_origin") or r["moment_origin"] != u.get("moment_origin"):
+            out[f"{load}_yaw_moment_ratio"] = None
+            notes.append(f"{load} yaw ratio not established because moment origins "
+                         "differ or are missing")
+            continue
         m_u = product(u, "yaw_moment_coefficient", ufc_beam["ship_length_m"])
         m_r = product(r, "yaw_moment_coefficient", rom_beam["ship_length_m"])
         # A UFC yaw coefficient within 1e-12 of zero (for example Eq. 4-8 at its
@@ -339,9 +346,9 @@ def spread_against_ufc(rom_beam: dict, ufc_beam: dict) -> dict:
         "air": AIR_SPECIFIC_WEIGHT_T_M3 * 1000.0 / AIR_DENSITY_TABLE_4_1_KG_M3,
         "water": SEAWATER_SPECIFIC_WEIGHT_T_M3 * 1000.0 / SEAWATER_DENSITY_TABLE_4_1_KG_M3,
     }
-    out["notes"] = [
-        "ROM 3.1-99 wind speed is a 1-minute mean at 10 m (15 s for ships under 25 m); "
+    out["notes"] = notes + [
+        "Assumed ROM 3.1-99 wind speed is a 1-minute mean at 10 m (15 s for ships under 25 m); "
         "UFC 4-159-03 uses its own wind averaging: compare forces at speeds on the same basis",
-        "ROM current speed is a 1-minute mean at half the draft (Table 4.2)",
+        "Assumed ROM current speed is a 1-minute mean at half the draft (Table 4.2)",
     ]
     return out
