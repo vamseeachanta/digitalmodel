@@ -16,6 +16,7 @@ import math
 
 import pytest
 
+from digitalmodel.power.protection import fault_current
 from digitalmodel.power.protection.fault_current import (
     ROOT_THREE,
     fault_current_point_to_point,
@@ -170,3 +171,37 @@ def test_the_fault_current_scales_with_the_transformer_rating():
         2.0 * one.fault_current_infinite_source_a, **EXACT
     )
     assert math.isfinite(two.fault_current_a)
+
+
+def test_unknown_utility_angle_can_reverse_a_scalar_rating_pass():
+    case = dict(EXAMPLE, primary_short_circuit_a=4400,
+                transformer_percent_r=1, transformer_percent_x=5.662376)
+    r = fault_current_point_to_point(**case, equipment_rating_a=25000)
+    # A utility X/R of 1 gives equal real and imaginary components.
+    component = 100 * 1500e3 / (math.sqrt(6) * 13200 * 4400)
+    z = math.hypot(1 + component, 5.662376 + component)
+    actual = 100 * 1500e3 / (math.sqrt(3) * 480 * z)
+    assert actual == pytest.approx(25686.92, abs=0.01)
+    assert r.fault_current_a == pytest.approx(24916.41, abs=0.01)
+    assert r.fault_current_a < 25000 < actual
+    assert r.rating_satisfied is None
+    assert any("equal impedance angles" in w for w in r.warnings)
+    for rating, expected in [(r.fault_current_a, None), (r.fault_current_infinite_source_a, True)]:
+        assert fault_current_point_to_point(**case, equipment_rating_a=rating).rating_satisfied is expected
+
+
+def test_published_formulas_convert_volts_and_kva():
+    assert full_load_current(1500, 480) == pytest.approx(1804.220, abs=0.001)
+    assert source_percent_impedance(1500, 13200, 6740)[1] == pytest.approx(154097.096, abs=0.001)
+    for doc in (fault_current.__doc__, full_load_current.__doc__):
+        assert "1000 kVA / (sqrt(3) V_LL)" in doc
+    for doc in (fault_current.__doc__, source_percent_impedance.__doc__):
+        assert "V_LL,primary I_SC,primary / 1000" in doc
+
+
+def test_references_exclude_unverified_method_and_tolerance_claims():
+    r = fault_current_point_to_point(**EXAMPLE)
+    for doc in (fault_current.__doc__, *r.references):
+        assert "IEEE 141" not in doc and "IEEE 551" not in doc
+        assert "C57.12.00" not in doc
+    assert any("tolerance" in w for w in r.warnings)
