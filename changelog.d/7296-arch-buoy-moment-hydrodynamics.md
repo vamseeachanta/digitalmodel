@@ -1,0 +1,1 @@
+- Umbilicals: the typed riser buoy takes optional drag area moments, drag moment coefficients, hydrodynamic inertia and added inertia coefficients; the A02 steep-S writer carries the Arch initial attitude and these data, each equal to the native `08_buoys.yml` row (part of #7296).
