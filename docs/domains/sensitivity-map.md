@@ -164,7 +164,7 @@ and required inputs first. See the [codes register](codes-register.md) and YAML 
 | Key | Code families in digitalmodel | Scope and limits |
 |---|---|---|
 | `line` | ISO 13623, PD 8010-2, ASME B31.4, ASME B31.8, API RP 1111, DNV-OS-F101 | Separate pipe pressure, collapse and propagation strategies. The register lists ISO 13623 (2017), PD 8010-2 (2015), B31.4 (2019), B31.8 (2020), API RP 1111 (2015) and DNV-OS-F101 (2013). Match fluid, design format, resistance and load factors. A hoop check does not return an unfactored burst pressure. |
-| `riser` | API RP 2RD, API STD 2RD, DNV-ST-F201 | Riser strategies only. Separate working stress and factored design. F201 covers containment and combined loading here. The register labels RP 2RD as 2013. Equivalence to the 1998 RP in US2 is not established. |
+| `riser` | API RP 2RD, API STD 2RD, DNV-ST-F201 | Riser strategies only. Separate working stress and factored design. F201 covers containment and combined loading here. The register labels RP 2RD as 1998. Equivalence of this implementation to that RP (US2) is not established. |
 | `interaction` | DNV-OS-F101, DNV-ST-F101 | OS 2013 propagation method. The DNV-type collapse and combined checks do not establish ST 2021 qualification. |
 | `loss` | ASME B31G | Original and modified metal-loss methods, 2012 basis. Check flow stress, defect representation and the criterion before comparing. |
 | `cp` | DNV-RP-F103, ISO 15589-2 | Pipeline anodes only. F103 supports 2010 and 2019 with 2021 an alias. ISO uses 2004. Rebuild the coating and joint inputs. |

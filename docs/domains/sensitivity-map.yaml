@@ -587,7 +587,8 @@ other_python:
       - structural/analysis/wall_thickness_codes/api_std_2rd.py
       - structural/analysis/wall_thickness_codes/dnv_st_f201.py
     scope: Riser strategies only. Separate working stress and factored design. F201 covers containment and
-      combined loading here. The register labels RP 2RD as 2013. Equivalence to the 1998 RP in US2 is not established.
+      combined loading here. The register labels RP 2RD as 1998. Equivalence of this implementation to that RP
+      (US2) is not established.
   interaction:
     codes: [DNV-OS-F101, DNV-ST-F101]
     sources: [subsea/pipeline/pipeline_pressure_dnv.py]
