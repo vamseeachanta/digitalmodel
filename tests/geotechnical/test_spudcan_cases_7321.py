@@ -91,7 +91,8 @@ def test_loader_refuses_a_reversed_or_nonfinite_penetration_range(tmp_path):
     target = tmp_path / "spudcan_penetration"
     shutil.copytree(CATALOGUE, target)
     data = json.loads((target / "data.json").read_text(encoding="utf-8"))
-    for bad in ([1.6, 1.0], [1.0, "1.6"], [True, 1.6], [1.0, None]):
+    for bad in ([1.6, 1.0], [1.0, "1.6"], [True, 1.6], [1.0, None],
+                [float("nan"), 1.6], [-1.0, 1.6], [1.0], [1.0, 1.3, 1.6]):
         data["records"][0]["published"]["observed_final_penetration_m"] = bad
         (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
         with pytest.raises(CatalogueValidationError):
