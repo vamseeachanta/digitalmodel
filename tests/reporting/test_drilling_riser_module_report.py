@@ -638,7 +638,8 @@ def test_report_f19_marks_not_public_and_identity_as_assumed():
     assert "link is not established" in f19
     assert "ISOPE 2012" in f19
     assert "assumed to be the test the document number cites" in f19
-    s9 = text[text.index('id="s9"'):text.index('id="s10"')]
+    # The changes panel repeats the citation and cannot establish what section 9 says.
+    s9 = item('<h2 id="s9">', "</p>")
     assert "each ratio" in s9 and "buoyant" in s9
     assert "ISOPE 2012" in s9 and "F19" in s9
     assert "assumed to be the test the document number cites" in s9
