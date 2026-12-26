@@ -1,0 +1,1 @@
+- `airy_surface_elevation` and `assembly_wave_kinematics` give a linear regular wave's surface at the lumped parts and its particle velocity and acceleration at each part's centre of wetted volume (DNV-RP-C205 Table 3-1, Wheeler stretching optional); `assembly_lumped_hydrodynamics` now returns `water_depth_m` (part of #7305).
