@@ -80,10 +80,11 @@ def test_maximum_tension_uses_full_bending_stress(analyzer, moment, tension_hand
 
 
 def _fibre_utilizations(analyzer, force, moment):
-    # The combined-stress API evaluates one signed fibre per call.
+    # fibre=1 evaluates one signed fibre per call (the default reports the
+    # governing fibre, #8564); reversing the moment gives the other fibre.
     return [
         analyzer.calculate_combined_stress(
-            LoadingCondition(axial_force=force, bending_moment=m)
+            LoadingCondition(axial_force=force, bending_moment=m), fibre=1
         )["von_mises"] / SIGMA_ALLOW
         for m in (moment, -moment)
     ]
