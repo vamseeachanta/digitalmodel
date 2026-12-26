@@ -1,6 +1,7 @@
 # ABOUTME: Golden tests for the canonical material-grade matrix — published
 # ABOUTME: reference strengths, legacy back-compat adapters, and lookup behavior.
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -121,6 +122,19 @@ def test_en_registry_rejects_unknown_names_and_strength_overrides(bad):
         grades._en(bad)
     with pytest.raises(TypeError):
         grades._en("S275", 275.0, bad)
+
+
+def test_s355_validation_row_matches_registry():
+    document = (
+        Path(__file__).resolve().parents[2]
+        / "docs/domains/materials/grade-matrix-validation-2026-06-28.md"
+    ).read_text(encoding="utf-8")
+    grade = get("S355")
+    rows = [line for line in document.splitlines() if line.startswith("| S355 |")]
+    assert rows == [
+        f"| S355 | {grade.smys_mpa:g} | {grade.smts_mpa:g} | "
+        f"{grade.standard}, 3.000 mm ≤ t ≤ 16.000 mm |"
+    ]
 
 
 def test_s420_cannot_default_to_part_two():
