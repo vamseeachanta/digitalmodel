@@ -65,9 +65,9 @@
     {
       "id": "touchdown_stiffness",
       "quantity": "SCR touchdown non-linear seabed stiffness and degradation",
-      "reference": "published non-linear seabed models (not yet selected)",
+      "reference": "Randolph and Quiggin (2009), OMAE2009-79259, Eqs (1)-(15), pp. 4-5 (open access: www.orcina.com/wp-content/uploads/OMAE2009-79259.pdf); per-mode equations in digitalmodel.geotechnical.seabed_nonlinear_soil",
       "status": "not established",
-      "gap": "no open-access model paper is recorded in the repository source lists"
+      "gap": "not wired into the case matrix or the OrcaFlex seabed (the bridge takes a caller stiffness); mode switching and state tracking over a time history are not implemented; Eq (14) before suction has started is not defined in the paper; the paper gives typical ranges, not defaults, for a, b, Kmax, fsuc, lambda_suc, lambda_rep and fb"
     }
   ]
 }
