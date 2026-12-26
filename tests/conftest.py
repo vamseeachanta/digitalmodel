@@ -256,9 +256,9 @@ collect_ignore = [
     # tests/workflows/integration: these modules collect but are red under the
     # root config (measured, #4982). Most patch modules that do not exist
     # (digitalmodel.analysis, .migration, .preprocessing, .stress_testing,
-    # infrastructure.validation attributes); test_cross_module_integration and
-    # test_template_validation also ask for fixtures defined nowhere.
-    str(_tests_dir / "workflows/integration/test_cross_module_integration.py"),  # 7 passed, 3 errors
+    # infrastructure.validation attributes); test_template_validation also asks
+    # for fixtures defined nowhere. test_cross_module_integration was rewritten
+    # against the real go_by_folder scanner and analyzer and collects again.
     str(_tests_dir / "workflows/integration/test_full_pipeline_workflow.py"),  # 9 failed
     str(_tests_dir / "workflows/integration/test_integration_performance.py"),  # 11 failed
     str(_tests_dir / "workflows/integration/test_legacy_compatibility.py"),  # 7 failed

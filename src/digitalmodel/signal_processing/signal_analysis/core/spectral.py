@@ -12,6 +12,8 @@ from typing import Union, Tuple, Optional, Dict, Any
 import logging
 import warnings
 
+from digitalmodel.common import validate as _validate
+
 logger = logging.getLogger(__name__)
 
 
@@ -48,11 +50,10 @@ class SpectralAnalyzer:
         fs = self.sampling_rate if sampling_rate is None else sampling_rate
         if fs is None:
             raise ValueError("Sampling rate must be provided")
-        if isinstance(fs, np.timedelta64) or not 0 < float(fs) < np.inf:
-            raise ValueError(
-                f"Sampling rate must be positive and finite, got {fs!r}"
-            )
-        return fs
+        # validate.positive refuses NaN, inf and <= 0 (ValueError) and any
+        # non-real scalar (TypeError): bool, NumPy bool, masked, complex,
+        # text, datetime and timedelta, np.timedelta64 included.
+        return _validate.positive("sampling_rate", fs)
 
     def compute_spectrum(self, signal: Union[list, np.ndarray],
                         sampling_rate: Optional[float] = None,
@@ -65,7 +66,13 @@ class SpectralAnalyzer:
         signal : array-like
             Input signal
         sampling_rate : float, optional
-            Sampling rate (uses self.sampling_rate if not provided)
+            Sampling rate in Hz; only None falls back to self.sampling_rate
+            (an explicit 0 is refused, #7847). Every method (fft, welch,
+            periodogram) accepts a finite positive real scalar: a Python or
+            NumPy int or float, Fraction or Decimal. It raises ValueError
+            for NaN, inf or <= 0, and TypeError for bool, NumPy bool,
+            masked, complex, text, datetime and timedelta values
+            (np.timedelta64 included), as digitalmodel.common.validate does.
         **kwargs
             Additional parameters for specific methods
             
@@ -110,14 +117,24 @@ class SpectralAnalyzer:
         -------
         pd.DataFrame
             Spectrum DataFrame
+
+        Raises
+        ------
+        ValueError
+            For a NaN, infinite, zero or negative ``fs``, or a ``detrend``
+            other than 'none', 'mean' or 'linear'. A NaN or infinite sample
+            is not checked here: with detrend 'none' or 'mean' it
+            propagates to the spectrum, as main's tests for #5994 and
+            #6000 require; with the default 'linear', scipy's detrend
+            raises ValueError.
+        TypeError
+            For an ``fs`` that is not a real scalar (bool, NumPy bool,
+            masked, complex, text, datetime, timedelta).
         """
-        # A NaN, infinite, zero or negative rate (or a timedelta64, which
-        # float() would read as its raw count) has no meaningful frequency
-        # axis; NaN would give NaN frequencies with finite magnitudes.
-        if isinstance(fs, np.timedelta64) or not 0 < float(fs) < np.inf:
-            raise ValueError(
-                f"Sampling rate must be positive and finite, got {fs!r}"
-            )
+        # A NaN, infinite, zero or negative rate has no meaningful frequency
+        # axis; NaN would give NaN frequencies with finite magnitudes. A
+        # bool or np.timedelta64 (a NumPy integer) is not a rate at all.
+        fs = _validate.positive("sampling_rate", fs)
 
         # Detrend signal; any other string used to mean "none" silently.
         if detrend not in ('none', 'mean', 'linear'):
@@ -279,7 +296,9 @@ class SpectralAnalyzer:
         overlap : float, default=0.5
             Overlap fraction (0 to 1)
         sampling_rate : float, optional
-            Sampling rate
+            Sampling rate in Hz, checked as in compute_spectrum (only None
+            falls back; ValueError for NaN, inf or <= 0, TypeError for a
+            non-real value)
         window_function : str
             Window function name
             
@@ -540,11 +559,11 @@ class SpectralAnalyzer:
         # Set method for PSD
         self.method = method
         
-        # Compute spectrum
-        psd = self.compute_spectrum(signal, sampling_rate, **kwargs)
-        
-        # Restore original method
-        self.method = original_method
+        # Compute spectrum; restore the method even when the input is refused
+        try:
+            psd = self.compute_spectrum(signal, sampling_rate, **kwargs)
+        finally:
+            self.method = original_method
         
         # Ensure it's labeled as PSD
         if 'power' in psd.columns:

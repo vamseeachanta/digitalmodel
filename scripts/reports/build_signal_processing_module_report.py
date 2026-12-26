@@ -24,6 +24,20 @@ CHANGES = [{
         "constructor rate, which put the spectrum on a wrong frequency axis. "
         "An unknown detrend string is now refused; it had meant no detrend."
     ),
+}, {
+    "revision": "B", "date": "2026-12-25",
+    "change": (
+        "The sampling rate of every method is now checked with "
+        "digitalmodel.common.validate.positive. A zero, negative or "
+        "non-finite rate still raises ValueError; a bool, NumPy bool, "
+        "masked, complex, text, datetime or timedelta rate (np.timedelta64 "
+        "included) now raises TypeError. True had been read as 1 Hz, main's "
+        "fft path had taken '4' as 4 Hz, and an np.timedelta64 rate had "
+        "raised ValueError. A rate of 10**400 had raised OverflowError and "
+        "now raises ValueError; a Decimal rate had raised TypeError on "
+        "welch, periodogram and window_averaged_fft and now works "
+        "(#6002 follow-up)."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -35,6 +49,7 @@ SOURCES = [
     "scripts/reports/build_signal_processing_module_report.py",
     "tests/reporting/test_signal_processing_module_report.py",
     "tests/signal_processing/signal_analysis/test_spectral_input_refusals_7847.py",
+    "tests/signal_processing/signal_analysis/core/test_fft_nyquist_bin.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -244,7 +259,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <table><thead><tr><th>Range</th><th>Count</th></tr></thead><tbody>{range_rows}</tbody></table>
 <p class="caption">Table 5. Rainflow counts by range from the public API; the hand count above gives the same values.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_signal_processing_module_report.py</code> checks the rainflow rows against the hand count written out as literals and against an independent three-point counter in the test file, which does not call the module. It checks the FFT amplitudes and PSD against a direct DFT sum in pure Python and against the closed forms of section 5, checks Parseval on every sweep row, rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/signal_processing/signal_analysis/test_spectral_input_refusals_7847.py</code> checks the two fixed refusals [T]. The comparator classes are hand calculation, a published worked example and an independent implementation; no measured record or cross-solver comparison is made.</p>
+<p><code>tests/reporting/test_signal_processing_module_report.py</code> checks the rainflow rows against the hand count written out as literals and against an independent three-point counter in the test file, which does not call the module. It checks the FFT amplitudes and PSD against a direct DFT sum in pure Python and against the closed forms of section 5, checks Parseval on every sweep row, rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/signal_processing/signal_analysis/test_spectral_input_refusals_7847.py</code> checks the two fixed refusals, and <code>tests/signal_processing/signal_analysis/core/test_fft_nyquist_bin.py</code> checks that a non-real rate raises TypeError [T]. The comparator classes are hand calculation, a published worked example and an independent implementation; no measured record or cross-solver comparison is made.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Bin</th><th>Frequency [Hz]</th><th>Amplitude [unit]</th><th>PSD [unit²/Hz]</th></tr></thead><tbody>{fft_rows}</tbody></table>
 <p class="caption">Table 6. FFT path, <code>detrend='none'</code>: the three tones of the worked record. The spectrum has {ff['n_bins']} one-sided bins to the Nyquist frequency {ff['nyquist_hz']:g} Hz.</p>
@@ -261,7 +276,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> <code>compute_spectrum</code> and <code>window_averaged_fft</code> took the rate as <code>sampling_rate or self.sampling_rate</code>, so an explicit 0 was replaced by the constructor rate without a message; 64 Hz data analysed with a constructor rate of 100 Hz came out with a 50 Hz Nyquist frequency. Only a missing rate (None) now falls back, and a zero, negative, non-finite or timedelta rate raises ValueError on every method [S, T].</li>
+<li><b>F1, fixed.</b> <code>compute_spectrum</code> and <code>window_averaged_fft</code> took the rate as <code>sampling_rate or self.sampling_rate</code>, so an explicit 0 was replaced by the constructor rate without a message; 64 Hz data analysed with a constructor rate of 100 Hz came out with a 50 Hz Nyquist frequency. Only a missing rate (None) now falls back, and on every method a zero, negative or non-finite rate raises ValueError and a non-real rate (bool, text, complex, datetime or timedelta, <code>np.timedelta64</code> included) raises TypeError [S, T].</li>
 <li><b>F2, fixed.</b> The FFT path accepted any <code>detrend</code> string and treated every value other than <code>'mean'</code> and <code>'linear'</code> as no detrend. Values other than <code>'none'</code>, <code>'mean'</code> and <code>'linear'</code> now raise ValueError [S, T].</li>
 <li><b>F3, open.</b> <code>RainflowCounter</code> accepts any method string. The docstring lists <code>'simplified'</code> and <code>'full_cycle'</code>, which give the same rows as <code>'astm'</code>; only <code>'half_cycle'</code> differs. The CLI offers an undocumented <code>'rainflow'</code> choice. A refusal would change the CLI, so it is left for a decision [S].</li>
 <li><b>F4, open.</b> The FFT default is <code>detrend='linear'</code>. On the worked record, a whole number of periods, the linear fit removes part of the sine: the 5 Hz amplitude becomes {ff['linear_detrend_sine_amplitude']:.6f} instead of 2.0 and the DC value {ff['linear_detrend_dc']:.6f} instead of 1.5 [S, H]. Callers that need tone amplitudes should pass <code>detrend='none'</code> or <code>'mean'</code>.</li>
