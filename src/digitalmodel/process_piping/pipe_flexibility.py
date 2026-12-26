@@ -1,6 +1,9 @@
 """Pipe flexibility and wall-thickness screen: ASME B31.3 plus guided cantilever.
 
-One screening pass over a straight run between two anchors: required wall and
+The B31.3-2024 clause references and their applicability are assumed pending
+edition verification. The local record corroborates (3a) for 2008 only.
+
+One screening pass over a run between two anchors: required wall and
 MAWP under ASME B31.3-2024 304.1.2(a) eq. (3a), free thermal growth, the
 allowable displacement stress range of 302.3.5(d) eq. (1a)/(1b), and the
 guided-cantilever leg length, bending stress range and anchor force for each
@@ -26,11 +29,12 @@ Scope and conservatism, stated because the verdict depends on them:
 * the guided-cantilever method assumes legs parallel to the coordinate axes,
   no end rotation, a two-anchor layout with no intermediate restraint, and no
   fitting flexibility or stress intensification;
-* a utilisation at or below 1 is not a code exemption. ASME B31.3 319.4.1
-  exempts a layout from formal analysis only on its own criterion, whose
-  constant K1 is not built in: supply ``simplified_criterion_constant`` and
-  ``straight_line_distance_m`` from the governing edition, or the screen
-  returns ``formal_analysis_required`` True.
+* the assumed 319.4.1 screen uses the resultant movement of the two ends
+  under uniform heating or cooling with fixed anchors. Its flag
+  ``formal_analysis_required`` stays True unless the caller supplies K1
+  (``simplified_criterion_constant``) and ``straight_line_distance_m`` and
+  the criterion passes. Check leg adequacy separately. A code exemption
+  is not established by this calculation.
 
 No material allowables, stress tables, moduli, expansion coefficients or
 criterion constants are supplied by this module. Every one is caller input.
@@ -76,7 +80,7 @@ _RECORDS = {
         "asme-b31-3",
         "ASME",
         "2024",
-        "302.3.5(d), eq. (1a) and (1b); 319.2.3; 319.4.1 (criterion constant is caller input)",
+        "302.3.5(d), eq. (1a) and (1b); 319.2.3; 319.4.1 (assumed, K1 supplied by caller)",
     ),
     "guided_cantilever": (
         "guided-cantilever",
@@ -107,8 +111,10 @@ def _citations(*keys: str) -> tuple[Citation, ...]:
 
 
 EDITION_BASIS = (
-    "ASME B31.3-2024 304.1.2(a) eq. (3a), 302.3.5(d) eq. (1a)/(1b), 319.4.1; "
-    "guided cantilever from beam theory (no edition)."
+    "ASME B31.3-2024 304.1.2(a) eq. (3a), 302.3.5(d) eq. (1a)/(1b), "
+    "319.2.3 and 319.4.1. Clause references and applicability assumed pending "
+    "edition verification. Code exemption is not established. The "
+    "guided cantilever follows beam theory."
 )
 
 
@@ -269,7 +275,7 @@ def allowable_displacement_stress_range(
     stress_range_factor: float,
     sustained_longitudinal_stress_pa: Optional[float] = None,
 ) -> DisplacementStressRange:
-    """S_A by ASME B31.3-2024 302.3.5(d).
+    """S_A with assumed ASME B31.3-2024 302.3.5(d) attribution and applicability.
 
     Eq. (1a): S_A = f (1.25 Sc + 0.25 Sh). When the sustained longitudinal
     stress S_L is supplied, the liberal allowance of eq. (1b),
@@ -362,7 +368,7 @@ def mawp_from_wall(
     weld_strength_factor: float,
     y: float,
 ) -> float:
-    """Inverse of ASME B31.3 eq. (3a) at the available wall, Pa gauge.
+    """Inverse of assumed ASME B31.3 eq. (3a) at the available wall, Pa gauge.
 
     t = P D / [2 (S E W + P Y)] rearranges to
     P = 2 S E W t / (D - 2 Y t). Pressure design only: no sustained,
@@ -468,10 +474,11 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
             f"{refusal}. The flexibility results below are unaffected."
         )
 
+    delta_t = float(case.design_temperature_c) - float(case.install_temperature_c)
     growth = free_thermal_expansion(
         case.anchor_spacing_m,
         case.thermal_expansion_coefficient_per_c,
-        float(case.design_temperature_c) - float(case.install_temperature_c),
+        delta_t,
     )
     absorbed = abs(growth)
 
@@ -493,6 +500,8 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         )
         for leg in legs
     )
+    if math.fsum(legs) >= case.anchor_spacing_m:
+        raise ValueError("leg_lengths_m must total less than the developed anchor_spacing_m")
     governing = max(results, key=lambda leg: leg.utilisation)
 
     criterion_value: Optional[float] = None
@@ -502,7 +511,7 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         notes.append(mawp_note)
     if case.stress_range_factor > 1:
         notes.append(
-            "Stress-range factor f above 1 is permitted by B31.3 302.3.5 only "
+            "The screen assumes B31.3 302.3.5 permits stress-range factor f above 1 only "
             "for qualifying low-cycle ferrous piping; the material, "
             "temperature and cycle count behind it are the caller's to state."
         )
@@ -518,18 +527,24 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
                 "straight_line_distance_m must be less than anchor_spacing_m "
                 "(L - U = 0 leaves the 319.4.1 criterion indeterminate)"
             )
-        # D in mm and the resultant movement y in mm, (L - U) in m, as the
-        # criterion is written; the constant K1 carries those units.
+        # Uniform strain scales the end-to-end vector, so opposing legs
+        # cancel. The guided legs above still take the full developed growth.
+        movement = abs(free_thermal_expansion(
+            case.straight_line_distance_m, case.thermal_expansion_coefficient_per_c, delta_t
+        ))
+        # D and movement in mm, L - U in m.
         span_squared = _power("span squared", span, 2)
-        criterion_value = case.outside_diameter_m * 1000.0 * absorbed * 1000.0 / span_squared
+        criterion_value = case.outside_diameter_m * 1000.0 * movement * 1000.0 / span_squared
         if absorbed:
             _normal("simplified_criterion_value", criterion_value)
         criterion_satisfied = within_limit(
             criterion_value, case.simplified_criterion_constant
         )
         notes.append(
-            "ASME B31.3 319.4.1 criterion screened with the caller's constant "
-            f"K1 = {case.simplified_criterion_constant:g}; it applies only to a "
+            "Assumed ASME B31.3 319.4.1 criterion with the caller's constant "
+            f"K1 = {case.simplified_criterion_constant:g} and resultant movement "
+            f"{movement * 1000:g} mm under uniform temperature change between "
+            "fixed anchors. The screen assumes a "
             "two-anchor layout with no intermediate restraint."
         )
     else:
