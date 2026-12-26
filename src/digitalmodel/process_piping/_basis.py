@@ -20,18 +20,6 @@ _RECORDS = {
         "304.1.1; 304.1.2(a), eq. (3a); 304.1.2(b)",
     ),
     "hydro": ("asme-b31-3", "ASME", "2024", "345.4.2, eq. (24); 345.2.1(a)"),
-    "flexibility": (
-        "asme-b31-3",
-        "ASME",
-        "2024",
-        "302.3.5(d), eq. (1a) and (1b); 319.2.3; 319.4.1 (criterion constant is caller input)",
-    ),
-    "guided_cantilever": (
-        "guided-cantilever",
-        "Public engineering references",
-        "2026-12-26",
-        "Guided-cantilever leg L = sqrt(3 E D delta / SA); fixed-guided beam M = 6EI delta/L^2",
-    ),
     "b31_1": (
         "asme-b31-1",
         "ASME",

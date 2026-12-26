@@ -34,6 +34,11 @@ Scope and conservatism, stated because the verdict depends on them:
 
 No material allowables, stress tables, moduli, expansion coefficients or
 criterion constants are supplied by this module. Every one is caller input.
+
+Import path: ``digitalmodel.process_piping.pipe_flexibility``. The screen is
+not re-exported from the package ``__init__`` yet, because that file's bytes
+are bound by the process_piping module report manifest; the export belongs
+with the next revision of that report.
 """
 
 from __future__ import annotations
@@ -42,10 +47,10 @@ import math
 from dataclasses import dataclass, field
 from typing import Optional, Sequence
 
-from digitalmodel.citations.schema import Citation
+from digitalmodel.citations.schema import Citation, validate_citation
 from digitalmodel.subsea.pipeline.thermal_expansion import free_thermal_expansion
 
-from ._basis import citations, nonnegative, positive
+from ._basis import _BASIS_ROOT, nonnegative, positive
 from .pressure import PressureDesign, pressure_thickness
 
 __all__ = [
@@ -59,6 +64,45 @@ __all__ = [
     "screen_flexibility",
     "pipe_flexibility_screen",
 ]
+
+#: Source records for this screen, kept here rather than in the package
+#: register ``_basis._RECORDS`` because that file's bytes are bound by the
+#: process_piping module report's manifest; moving them belongs with the next
+#: revision of that report.
+_RECORDS = {
+    "flexibility": (
+        "asme-b31-3",
+        "ASME",
+        "2024",
+        "302.3.5(d), eq. (1a) and (1b); 319.2.3; 319.4.1 (criterion constant is caller input)",
+    ),
+    "guided_cantilever": (
+        "guided-cantilever",
+        "Public engineering references",
+        "2026-12-26",
+        "Guided-cantilever leg L = sqrt(3 E D delta / SA); fixed-guided beam M = 6 E I delta / L^2",
+    ),
+}
+
+
+def _citations(*keys: str) -> tuple[Citation, ...]:
+    """Resolve every requested source record or fail before calculation."""
+    resolved = []
+    for key in keys:
+        code, publisher, revision, section = _RECORDS[key]
+        citation = Citation(
+            code_id=code,
+            publisher=publisher,
+            revision=revision,
+            section=section,
+            wiki_path=f"wikis/{code}.md",
+            source_sibling="generic",
+            note="Public-reference locator only; no reproduced standard tables.",
+        )
+        validate_citation(citation, repo_root=_BASIS_ROOT)
+        resolved.append(citation)
+    return tuple(resolved)
+
 
 EDITION_BASIS = (
     "ASME B31.3-2024 304.1.2(a) eq. (3a), 302.3.5(d) eq. (1a)/(1b), 319.4.1; "
@@ -186,7 +230,7 @@ def allowable_displacement_stress_range(
         if liberal > base:
             value = liberal
             liberal_applied = True
-    return DisplacementStressRange(value, liberal_applied, citations("flexibility"))
+    return DisplacementStressRange(value, liberal_applied, _citations("flexibility"))
 
 
 def guided_cantilever_leg(
@@ -411,7 +455,7 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         notes=tuple(notes),
         review_block=(),
         citations=tuple(wall.citations)
-        + citations("flexibility", "guided_cantilever"),
+        + _citations("flexibility", "guided_cantilever"),
     )
 
 
