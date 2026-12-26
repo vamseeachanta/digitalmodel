@@ -28,6 +28,7 @@ paths = [
     "tests/riser_database/test_flexible_riser_pliant_wave_7291.py",
     "tests/riser_database/test_flexible_riser_pliant_wave_detailed_7291.py",
     "tests/riser_database/test_flexible_riser_pliant_s_7291.py",
+    "tests/riser_database/test_flexible_riser_pliant_s_bridge_7291.py",
     "tests/riser_database/test_flexible_riser_pliant_tether_domain_7462.py",
     "tests/riser_database/test_flexible_riser_steep_s_7291.py",
     "tests/riser_database/test_flexible_riser_steep_s_bridge_7291.py",
@@ -472,6 +473,7 @@ paths = [
     "tests/fire_safety/test_foam_concentrate_scenario_7993.py",
     "tests/fire_safety/test_foam_sizing_input_checks.py",
     "tests/fire_safety/test_foam_transition_flag_7993.py",
+    "tests/fire_safety/test_foam_criteria_library_loader_7993.py",
     "tests/fire_safety/test_pump_common_mode_spelling_7993.py",
 ]
 
