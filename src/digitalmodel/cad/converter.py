@@ -23,9 +23,10 @@ class DwgConverter:
     fields, format specifications and conversions are refused. No shell is
     used. Supply an absolute executable path or an executable available on PATH.
     The caller supplies a writable scratch directory and a timeout in seconds:
-    a real, finite value > 0 and <= ``threading.TIMEOUT_MAX`` (the longest
-    wait the platform's subprocess and lock calls accept; a larger value
-    overflowed on Windows). Python and NumPy integers and floats are accepted;
+    a real, finite value > 0 and <= ``threading.TIMEOUT_MAX``, the lock-wait
+    limit, used as a safe bound for the subprocess wait (on Windows that wait
+    takes slightly more, and a far larger value such as 1e300 s wrapped its
+    millisecond count and timed out at once). Python and NumPy integers and floats are accepted;
     booleans, None, NaN, text, complex, masked and time values are refused.
     The tool must preserve coordinate values and units in its DXF output.
     """

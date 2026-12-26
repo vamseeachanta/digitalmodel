@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review, a synthetic dynamic extreme case and a static functional case worked by hand through build_documents, and the validator's refusals of tampered documents. F1: an integer too large for a float raised OverflowError from number(), vector() and final_touchdown(), which the command line does not catch; it is now a ValueError. F2: a boolean case-row value was read as 1 or 0 by float(); a true fatigue_stationary_seconds accepted a 1 s history. It is now refused.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]
