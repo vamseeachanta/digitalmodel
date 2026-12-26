@@ -1025,6 +1025,12 @@ modules:
     owner_wiki: docs/domains/README.md
     key_tests: [tests/well_access/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#well_access
+  - module: commissioning
+    entry_point: src/digitalmodel/commissioning/
+    maturity: development
+    owner_wiki: src/digitalmodel/commissioning/README.md
+    key_tests: [tests/commissioning/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#commissioning
   - module: common
     entry_point: src/digitalmodel/common/
     maturity: development
