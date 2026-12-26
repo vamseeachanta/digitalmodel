@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy and the cited criteria library",
     package=PACKAGE,
-    reviewed_revision="c363cfa24b970f70f3fac8f168227d770292e1b5",
+    reviewed_revision="31423c7e6b615bd865db6477fe703b4f16fdc29b",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -62,7 +62,10 @@ SPEC = kit.ReportSpec(
               "citation note came out as the text None (F10). Revision E's reviewed revision "
               "11a7187b is not on main; its bytes were merged as 10df1fdb (#8422). The reviewed "
               "revision is the fix commit of the pull request; it is to be rebound to the merge "
-              "commit on main. No earlier reported value changes."}],
+              "commit on main. No earlier reported value changes."},
+             {"revision": "G", "date": "2026-12-26", "change":
+              "Binds revision F to main commit 31423c7e (#8528), which holds the reviewed "
+              "criteria library and all other bound sources (#8557). No reported value changes."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"
