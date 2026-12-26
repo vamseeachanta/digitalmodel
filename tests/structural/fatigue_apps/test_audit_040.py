@@ -117,7 +117,7 @@ def test_invalid_scale(tmp_path, scale):
 @pytest.fixture
 def processors(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    table = tmp_path / batch.STRESS_TABLE_PATH
+    table = tmp_path / "input" / "tension_range_to_stress_range_function.csv"
     table.parent.mkdir()
     table.write_text("Tension Range (kN),Stress Range (Mpa)\n0,0\n500,500\n")
     handler = batch.ProductionDataHandler(tmp_path)
@@ -130,8 +130,8 @@ def processors(tmp_path, monkeypatch):
     signal = np.array([0., 100., 0., 200., 0.])
     handler.load_strut_data = lambda name, ref, i: (
         np.arange(5) * 0.1, signal if ref.startswith("wind") else signal * 0)
-    plain = batch.IntegratedFatigueProcessor(handler, CURVE)
-    named = IntegratedFatigueProcessorWithNaming(handler)
+    plain = batch.IntegratedFatigueProcessor(handler, CURVE, stress_table_path=str(table))
+    named = IntegratedFatigueProcessorWithNaming(handler, stress_table_path=str(table))
     named.fatigue_calculator = FatigueDamageCalculator(CURVE)
     return plain, named
 

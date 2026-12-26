@@ -4,8 +4,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, MutableMapping
 from datetime import date
+from os import PathLike
 from pathlib import Path
 
 from digitalmodel.asset_integrity.part9_inspection import assess_inspection
@@ -53,6 +54,8 @@ def router(cfg: dict) -> dict:
     written paths stay in report metadata outside the in-memory result so report
     dates and temporary roots cannot change its hash. The issue date is caller-supplied.
     """
+    if not isinstance(cfg, MutableMapping):
+        raise ValueError("cfg must be a mutable mapping")
     result = assess_inspection(cfg.get("part9_inspection"))
     report_cfg = cfg.get("part9_report", {})
     if not isinstance(report_cfg, Mapping):
@@ -61,9 +64,12 @@ def router(cfg: dict) -> dict:
     if issue_date is not None:
         if not isinstance(issue_date, str) or date.fromisoformat(issue_date).isoformat() != issue_date:
             raise ValueError("part9_report.issue_date must be an ISO date")
+    output_dir = report_cfg.get("output_dir")
+    if output_dir and not isinstance(output_dir, (str, PathLike)):
+        raise ValueError("part9_report.output_dir must be a path")
     cfg["part9_report"] = {**report_cfg, "report_html": _report(result, issue_date or "not issued")}
-    if report_cfg.get("output_dir"):
-        output = Path(report_cfg["output_dir"])
+    if output_dir:
+        output = Path(output_dir)
         if not output.is_absolute():
             output = Path(cfg.get("_config_dir_path", ".")) / output
         output.mkdir(parents=True, exist_ok=True)

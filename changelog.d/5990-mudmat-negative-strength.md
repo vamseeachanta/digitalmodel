@@ -1,0 +1,1 @@
+- Mudmat screening rejects non-real inputs and overflowing capacities before reporting a pass. It checks both moments in configuration files, avoids integer wraparound and retains precision for small positive friction angles (#5990).
