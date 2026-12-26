@@ -1,0 +1,1 @@
+- Add the solver control register `docs/governance/solver-control-register.yml`: one row per subprocess launcher module under ansys, solvers and hydrodynamics (31), with C2 timeout containment assessed (18 absent, 13 not-applicable, none present) and C1, C3-C5 left not-assessed; a test keeps the rows in step with an AST scan (#6961, part of #2096).

@@ -102,7 +102,14 @@ def sagbend_stress(*, bending_strain: float, effective_tension_n: float, depth_m
 
 def sagbend_check(name: str, *, bending_strain: float, effective_tension_n: float,
                   depth_m: float, section: PipeSection, dynamic_factor: float = 1.0) -> Check:
-    """Equivalent stress against 87 % of SMYS."""
+    """Equivalent stress against 87 % of SMYS.
+
+    ``dynamic_factor`` multiplies the bending strain. As in
+    :func:`overbend_check` it must be a finite real scalar above zero; 0, a
+    negative value, NaN, infinity, None, a boolean or text is refused.
+    """
+    _v.non_negative("bending_strain", bending_strain)
+    _v.positive("dynamic_factor", dynamic_factor)
     stress = sagbend_stress(bending_strain=bending_strain * dynamic_factor,
                             effective_tension_n=effective_tension_n, depth_m=depth_m,
                             section=section)
