@@ -57,7 +57,6 @@ Warpage (thin-layer beam theory):
 from __future__ import annotations
 
 import math
-from numbers import Real
 from typing import Any, Mapping, Sequence
 
 from digitalmodel.common import validate as _v
@@ -75,15 +74,10 @@ MM2 = 1e-6
 
 
 def _real(name: str, value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a real number, got {value!r}")
     try:
-        x = float(value)
-    except OverflowError:
-        raise ValueError(f"{name} must be finite, got an integer too large for a float") from None
-    if not math.isfinite(x):
-        raise ValueError(f"{name} must be finite, got {value!r}")
-    return x
+        return _v.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _positive(name: str, value: Any) -> float:
