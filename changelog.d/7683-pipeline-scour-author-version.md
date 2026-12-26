@@ -1,0 +1,1 @@
+- Geotechnical module report revision J now cites the pages of the Larsen, Fuhrman and Sumer (2016) author version for each equation, Table 1 and the worked example it quotes; no computed value changes (follow-up to #7683, #7103).
