@@ -86,7 +86,7 @@
         },
         {
           "path": "src/digitalmodel/solvers/ghs/runner.py",
-          "sha256": "364c67969ad59d4b19d81f3c07f3d416bb2b516c2c9161a52e381ef20d75981b"
+          "sha256": "1ba928fb876271b98fb043bf928a023445c3a36ec3115163ebbca341baaeab3c"
         }
       ],
       "observations": {
@@ -103,7 +103,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/workflows/orcaflex_reproduce.py",
-          "sha256": "b55829f21be631d8e956b8f5f3cdab02f41b8499737b40f309637247b0bce9a3"
+          "sha256": "c5356cb28e53db02836956ec1a386a1fed5cd7cabda708054b8e3854f4bf3a25"
         }
       ],
       "observations": {
@@ -120,12 +120,12 @@
       "sources": [
         {
           "path": "src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py",
-          "sha256": "2891d1fedc272fc5e0dbba57ed8e723b40c091282086e02a406512ebd59f7c53"
+          "sha256": "39b1087c1f6855fee655ebd78db7aa2550be1b009bf41284be1811562441f143"
         }
       ],
       "observations": {
         "termination_requested": "_phase2_orcawave_execution has no explicit tree termination or process budget around the batch invocation.",
-        "root_exited": "subprocess.run waits for the shell-launched batch process and checks its return code.",
+        "root_exited": "subprocess.run waits for the batch process. Phase 2 checks captured output and the return code.",
         "whole_owned_job_drained": "The inspected method supplies no whole-job drain observation before later phases.",
         "cleanup_unknown": "Exceptions return failure but no explicit cleanup-unknown state or durable interlock is established here."
       },
@@ -137,7 +137,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py",
-          "sha256": "f7d71b942e0d0341149cd933d79976ed02763e0d268c849363275284bb8c5e74"
+          "sha256": "f02e2486faaa5aa5e969c3e411e6c8e7107c5fbb85c31a0d6501d6da205a46f5"
         },
         {
           "path": "src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_ef_server.py",
@@ -158,7 +158,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/solvers/orcaflex/parallel_runner.py",
-          "sha256": "ba4269042d285a5a976ad7f90af6019dad326263ba11d5af5f3a0edccc0cb10a"
+          "sha256": "9e1d0a05e9d3c50702b1edd695f8e179c945060bf81931e6f79b391a7864bad5"
         }
       ],
       "observations": {
@@ -175,7 +175,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/solvers/openfoam/runner.py",
-          "sha256": "03fa5fc1f013163b3ab73455fc9f730b51719b734def5a5eb45233b4cacb0684"
+          "sha256": "ae43af11cf7c315806d8969e4b851042d22e8083bf39f6f714c9e26dc106c799"
         }
       ],
       "observations": {
@@ -192,7 +192,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/solvers/calculix/fem_chain.py",
-          "sha256": "655c1b86f3828bfda54afe6dd2b0a445543fee1a127ecad174ea218d887f9cae"
+          "sha256": "bc98d888390f19891e7109246d18569a91d42e127a45ddfa2609c637fc523e5a"
         }
       ],
       "observations": {

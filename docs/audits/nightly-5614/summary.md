@@ -17,7 +17,7 @@ values, acceptance limits or report snapshots changed in this repair.
 | `test_no_new_silent_input[platform-screen]` | The input audit lacked the framework plot flag. | Record the flag's disposition. | #5684 |
 | `test_no_new_silent_input[code-sensitivity]` | The same flag was absent for this workflow. | Record the flag's disposition. | #5684 |
 | `test_implementation_map_references` | Buoy methods moved to a base class. Later, #5672 consolidated the OpenFOAM helpers. | Reference the shared definitions. This branch adds a test that checks unresolved counts against the recorded candidates. | #5562, #5700 and [this branch][pr] (test) |
-| `test_repository_inventory_is_current_and_explicitly_bounded` | The OrcaFlex pool source changed. Later, #5672 changed the OpenFOAM runner. | Review the changed sources and renew their digests. This branch adds a test that checks each pinned source has a revision record. | #5562, #5700 and [this branch][pr] (test) |
+| `test_repository_inventory_is_current_and_explicitly_bounded` | The OrcaFlex pool source changed. Later, #5672 changed the OpenFOAM runner. | Review the changed sources and renew their digests. This branch reviews seven later source changes, renews their digests and checks their revision records. | #5562, #5700 and [this branch][pr] |
 | `test_ocimf_database_performance` | Six interpolations at an exact table point took 1.227 ms per query against a 1 ms limit. | Read the existing grid values directly at exact points. Retain interpolation between points. | [This branch][pr] |
 | `test_check_mode_reproduces_and_detects_drift` | The runner reported a byte mismatch. Changing BLAS kernels locally reproduced last-digit drift in two relative period differences. | Use x64 for both subsea matrices and one OpenBLAS thread. Select Haswell when AVX2 and FMA are available. Keep the byte comparison. | [This branch][pr] |
 
@@ -28,7 +28,7 @@ Table 1. Failures grouped by prior repair, recurring source changes and new fixe
 The nightly log did not include the differing riser bytes. Local runs with the
 Nehalem and Sandybridge kernels differed from the reference by 0.00000001 in
 one or two relative differences. All stored periods, verdicts and Markdown
-matched. The Haswell run reproduced both files byte for byte. CPUs without
+matched. Haswell reproduced all nine current files byte for byte. CPUs without
 AVX2 and FMA keep their native kernel and can still show the rounding difference.
 
 The merged lookup and main returned identical coefficients by `repr` for

@@ -220,13 +220,21 @@ def test_repository_inventory_is_current_and_explicitly_bounded(auditor):
             "orcaflex-reproduce", "orcawave-batch", "aqwa-external-force"} <= ids
 
 
-@pytest.mark.parametrize("entry_id", ["orcaflex-pool", "openfoam-detached"])
-def test_source_pin_has_a_review_in_the_history(auditor, entry_id):
+@pytest.mark.parametrize("entry_id, filename", [
+    ("ghs-sentinel", "runner.py"),
+    ("orcaflex-reproduce", "orcaflex_reproduce.py"),
+    ("orcawave-batch", "orchestrator.py"),
+    ("aqwa-external-force", "aqwa_utilities.py"),
+    ("orcaflex-pool", "parallel_runner.py"),
+    ("openfoam-detached", "runner.py"),
+    ("calculix-chain", "fem_chain.py"),
+])
+def test_source_pin_has_a_review_in_the_history(auditor, entry_id, filename):
     """A digest refresh alone cannot record the review required by #5461."""
     docs = ROOT / "docs/validation"
     inventory = auditor["load_inventory"](docs / "solver-cleanup-inventory.json")
     entry = next(row for row in inventory["entries"] if row["id"] == entry_id)
-    source, = entry["sources"]
+    source, = [item for item in entry["sources"] if Path(item["path"]).name == filename]
     history = (docs / "solver-cleanup-audit.md").read_text(encoding="utf-8")
     revisions = history.split("## Revision history", 1)[1].split("\n## ", 1)[0]
     assert any(
