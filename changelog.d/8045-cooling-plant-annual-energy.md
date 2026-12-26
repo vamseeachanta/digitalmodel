@@ -1,0 +1,1 @@
+- Thermal: `cooling_plant_annual_energy` screens a data-center cooling plant (air-cooled, water-cooled, dry-cooler or water-side economizer) for annual cooling energy, partial PUE, tower make-up water and WUE over hourly or bin-hour weather, with an EPW reader and the Stull (2011) wet bulb (#8045).
