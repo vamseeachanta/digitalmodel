@@ -249,7 +249,30 @@ def test_config_valid_screening_inputs_preserve_summary(
 
 
 @pytest.mark.parametrize("horizontal", [0.0, 100.0])
-@pytest.mark.parametrize("angle,cohesion", [(0.0, 0.0), (-10.0, 0.0), (0.0, -1.0)])
+@pytest.mark.parametrize("angle,cohesion,argument", [
+    (-10.0, 0.0, "interface_friction_angle_deg"),
+    (0.0, -1.0, "effective_cohesion_kpa"),
+])
+def test_config_negative_sliding_inputs_are_refused(
+    tmp_path, horizontal, angle, cohesion, argument
+):
+    # #5990: a negative interface angle or cohesion is refused, not screened.
+    from digitalmodel.geotechnical.cfg_workflows import MudmatBearingCapacityWorkflow
+
+    cfg = configuration(tmp_path, "drained")
+    workflow = cfg["mudmat_bearing_capacity"]
+    workflow["soil"].update(
+        interface_friction_angle_deg=angle, effective_cohesion_kpa=cohesion
+    )
+    workflow["loads"].update(
+        vertical_kN=100.0, moment_kNm=0.0, horizontal_kN=horizontal
+    )
+    with pytest.raises(ValueError, match=argument):
+        MudmatBearingCapacityWorkflow().router(cfg)
+
+
+@pytest.mark.parametrize("horizontal", [0.0, 100.0])
+@pytest.mark.parametrize("angle,cohesion", [(0.0, 0.0)])
 def test_config_nonpositive_sliding_capacity_screening(
     tmp_path, horizontal, angle, cohesion
 ):
