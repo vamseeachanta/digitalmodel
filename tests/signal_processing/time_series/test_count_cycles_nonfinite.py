@@ -8,6 +8,7 @@ of ranges inf, inf and 5. ``fatigue.rainflow_count`` already refuses NaN and
 infinity with a ValueError.
 """
 from collections import deque
+from decimal import Decimal
 
 import numpy as np
 import pandas as pd
@@ -249,7 +250,7 @@ def test_narrow_float_scalars_in_object_array_are_widened(tsc):
     ids=["list", "array", "series"],
 )
 def test_boolean_samples_count_as_one_and_zero(tsc, history):
-    # As before #6086 (float cast): True is 1, False is 0. Two half cycles of
+    # As in #6086 (float cast): True is 1, False is 0. Two half cycles of
     # range |0 - 1| = 1, mean 0.5. NumPy boolean subtraction raised TypeError.
     df, _ = tsc.count_cycles(history)
     assert df["range"].tolist() == [1, 1]
@@ -322,3 +323,114 @@ def test_text_and_bytes_input_raises(tsc, history):
 def test_mapping_and_set_input_raises(tsc, history):
     with pytest.raises(ValueError, match="ordered sequence"):
         tsc.count_cycles(history)
+
+
+@pytest.mark.parametrize("value", [None, np.nan, False, 0, -1, 10**400, 1j])
+def test_scalar_is_not_a_history(tsc, value):
+    with pytest.raises(ValueError, match="time_series"):
+        tsc.count_cycles(value)
+
+
+def test_masked_sample_is_missing_even_with_finite_backing_data(tsc):
+    history = np.ma.array([0, 6, 0], mask=[False, True, False])
+    with pytest.raises(ValueError, match="first at index 1"):
+        tsc.count_cycles(history)
+
+
+@pytest.mark.parametrize(
+    "history",
+    [
+        np.array([1, 2, 1], dtype="timedelta64[ns]"),
+        [np.timedelta64(1, "s")],
+        np.array([np.timedelta64("NaT")]),
+        pd.Series([bytearray(b"5")], dtype=object),
+    ],
+)
+def test_non_numeric_samples_are_not_counts(tsc, history):
+    with pytest.raises(ValueError, match="time_series"):
+        tsc.count_cycles(history)
+
+
+def test_decimal_history_still_counts(tsc):
+    # Hand count: the two steps from 0 to 1/4 and back have midpoint 1/8.
+    df, _ = tsc.count_cycles([Decimal(0), Decimal("0.25"), Decimal(0)])
+    assert df["range"].tolist() == [0.25, 0.25]
+    assert df["mean"].tolist() == [0.125, 0.125]
+
+
+@pytest.mark.parametrize("make", [list, lambda xs: np.array(xs, dtype=object)])
+def test_float_neighbours_do_not_round_an_integer_peak(tsc, make):
+    # Both endpoints are exactly 2**53. The integer peak is one unit higher.
+    df, _ = tsc.count_cycles(make([float(PEAK), PEAK + 1, float(PEAK)]))
+    assert df["range"].tolist() == [1, 1]
+    assert df["count"].tolist() == [0.5, 0.5]
+
+
+def test_float64_slope_product_underflow_keeps_reversal(tsc):
+    # The product -2**-1200 rounds to zero, but the peak and mean are exact.
+    df, _ = tsc.count_cycles([0.0, 2.0**-600, 0.0])
+    assert df["range"].tolist() == [2.0**-600] * 2
+    assert df["mean"].tolist() == [2.0**-601] * 2
+
+
+@pytest.mark.parametrize("peak", [1.5 * 2.0**1023, 3 * 2**1022])
+def test_large_finite_mean_survives_sum_overflow(tsc, peak):
+    # Base and peak are 2 and 3 times 2**1022. Their sum overflows float64,
+    # but the difference is 2**1022 and the midpoint is 5 * 2**1021.
+    base = peak - 2**1022
+    df, _ = tsc.count_cycles([base, peak, base])
+    assert df["range"].tolist() == [2**1022] * 2
+    assert df["mean"].tolist() == [5 * 2**1021] * 2
+
+
+@pytest.mark.parametrize(
+    "history",
+    [[-2.0**1023, 2.0**1023, -2.0**1023], [10**400, 10**400 + 1, 10**400]],
+)
+def test_unrepresentable_float_result_raises(tsc, history):
+    with pytest.raises(ValueError, match="time_series"):
+        tsc.count_cycles(history)
+
+def test_fractional_range_does_not_round_integer_range_in_output(tsc):
+    # The two outer steps span the integer peak. The inner full cycle spans 0.5.
+    peak = PEAK + 1
+    df, data = tsc.count_cycles([0.0, peak, 0.0, 0.5, 0.0])
+    assert df["range"].tolist() == [peak, 0.5, peak]
+    assert list(data["range"].values()) == [peak, 0.5, peak]
+
+
+def test_integer_range_can_exceed_float_maximum(tsc):
+    # The endpoints differ by 2**1024, with an exactly representable mean of 0.
+    peak = 2**1023
+    df, _ = tsc.count_cycles([-peak, peak, -peak])
+    assert df["range"].tolist() == [2**1024] * 2
+    assert df["mean"].tolist() == [0.0, 0.0]
+
+
+@pytest.mark.skipif(
+    np.finfo(np.longdouble).maxexp <= 1024, reason="no wider exponent range"
+)
+@pytest.mark.parametrize("exponent", [-1200, 1200])
+def test_wide_float_survives_table_construction(tsc, exponent):
+    # Both the peak and its midpoint lie outside the float64 exponent range.
+    peak = np.ldexp(np.longdouble(1), exponent)
+    df, data = tsc.count_cycles(np.array([0, peak, 0]))
+    assert df["range"].tolist() == [peak, peak]
+    assert list(data["mean"].values()) == [peak / 2, peak / 2]
+
+
+def test_nonzero_decimal_range_cannot_silently_become_zero(tsc):
+    with pytest.raises(ValueError, match="time_series"):
+        tsc.count_cycles([0, Decimal("1e-500"), 0])
+
+@pytest.mark.skipif(
+    np.finfo(np.longdouble).maxexp <= 1024, reason="no wider exponent range"
+)
+@pytest.mark.parametrize("limit", ["tiny", "smallest_subnormal", "max"])
+def test_wide_float_reversal_at_exponent_limits(tsc, limit):
+    # For a triangular history both ranges equal the peak, even if squaring
+    # the peak overflows or underflows when looking for a reversal.
+    peak = getattr(np.finfo(np.longdouble), limit)
+    df, _ = tsc.count_cycles(np.array([0, peak, 0]))
+    assert df["range"].tolist() == [peak, peak]
+    assert df["count"].tolist() == [0.5, 0.5]

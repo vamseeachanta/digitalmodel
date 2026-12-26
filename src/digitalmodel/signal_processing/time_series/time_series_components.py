@@ -17,6 +17,8 @@ import math
 import numbers
 import os
 import warnings
+from decimal import Decimal
+from fractions import Fraction
 
 # Issue deprecation warning
 warnings.warn(
@@ -49,8 +51,10 @@ viz_templates = VisualizationTemplates()
 
 
 def _is_integer_sample(v):
-    # Python bool is an Integral; NumPy bool is not, so name it here.
-    return isinstance(v, (numbers.Integral, np.bool_))
+    # NumPy treats timedeltas as integers and booleans as non-integers.
+    return isinstance(v, (numbers.Integral, np.bool_)) and not isinstance(
+        v, np.timedelta64
+    )
 
 
 # Inputs that already carry a dtype; everything else is materialized as a list.
@@ -70,7 +74,7 @@ def _cycle_samples(time_series):
     a float cast rounds 2**53 + 1 to 2**53, and NumPy integer arithmetic wraps
     on overflow. Any input that is not a NumPy or pandas array (a list,
     tuple, deque, range, iterator, ...) becomes a list, and a list of ints is
-    checked element by element before NumPy sees it, because np.asarray
+    checked before numeric dtype inference, because np.asarray
     infers float64 for ints that span the int64 boundary. Floats narrower
     than float64 are widened to float64, because rainflow multiplies
     successive differences and sums neighbours, which underflow or overflow
@@ -80,7 +84,8 @@ def _cycle_samples(time_series):
     Text, bytes, mappings and sets are refused before that list() call:
     bytes iterate as character codes, a mapping iterates its keys and drops
     its values, a set has no sample order, and an empty string would pass
-    the integer check vacuously.
+    the integer check vacuously. Mixed histories that need exact arithmetic
+    use object arrays to retain the original values.
     """
     if isinstance(time_series, (str, bytes, bytearray)):
         raise ValueError(
@@ -91,16 +96,18 @@ def _cycle_samples(time_series):
             "time_series must be an ordered sequence of samples, "
             f"not a {type(time_series).__name__}"
         )
+    if isinstance(time_series, np.ma.MaskedArray) and np.ma.is_masked(time_series):
+        bad = np.flatnonzero(np.ma.getmaskarray(time_series))
+        raise ValueError(f"time_series has a masked sample (first at index {bad[0]})")
     if not isinstance(time_series, _ARRAY_TYPES):
-        # Any other sequence or iterator (deque, range, array.array, ...)
-        # becomes a list, so the integer check below runs before NumPy
-        # infers a dtype.
-        time_series = list(time_series)
-    if isinstance(time_series, list) and all(
-        _is_integer_sample(v) for v in time_series
-    ):
-        return [int(v) for v in time_series]
-    raw = np.asarray(time_series)
+        try:
+            time_series = list(time_series)
+        except TypeError as exc:
+            raise ValueError("time_series must be a 1-D sequence") from exc
+        # Preserve each type until validation, even with mixed ints and floats.
+        raw = np.asarray(time_series, dtype=object)
+    else:
+        raw = np.asarray(time_series)
     if raw.ndim != 1:
         raise ValueError(
             f"time_series must be a 1-D sequence (got {raw.ndim} dimensions)"
@@ -114,29 +121,34 @@ def _cycle_samples(time_series):
         finite = np.isfinite(raw)
         samples = raw.astype(np.promote_types(raw.dtype, np.float64), copy=False)
     else:
-        finite = np.empty(raw.shape, dtype=bool)
         samples = []
+        finite = np.ones(raw.shape, dtype=bool)
+        float_dtype = None
+        needs_exact = False
         for i, v in enumerate(raw):
             if isinstance(v, (complex, np.complexfloating)):
                 raise ValueError(
                     "time_series must hold real numbers, not complex values"
                 )
-            if isinstance(v, (str, bytes)):
+            if _is_integer_sample(v):
+                v = int(v)
+                needs_exact |= abs(v) >= 2**53
+            elif v is None or v is pd.NA or v is pd.NaT:
+                finite[i] = False
+            elif isinstance(v, (float, np.floating)):
+                finite[i] = np.isfinite(v)
+                float_dtype = np.promote_types(float_dtype or np.float64, type(v))
+            elif isinstance(v, (Decimal, Fraction)):
+                finite[i] = not isinstance(v, Decimal) or v.is_finite()
+                needs_exact = True
+                float_dtype = float_dtype or np.float64
+            else:
                 raise ValueError(
                     f"time_series must hold real numbers (got {v!r} at index {i})"
                 )
-            if _is_integer_sample(v):
-                finite[i] = True
-                samples.append(int(v))
-                continue
-            if isinstance(v, np.floating) and v.dtype.itemsize < 8:
-                v = float(v)
             samples.append(v)
-            try:
-                finite[i] = math.isfinite(float(v))
-            except (TypeError, ValueError):
-                # None or pd.NA: a missing sample.
-                finite[i] = False
+        if float_dtype is not None and finite.all():
+            samples = np.asarray(samples, dtype=object if needs_exact else float_dtype)
     if not finite.all():
         bad = np.flatnonzero(~finite)
         raise ValueError(
@@ -747,7 +759,7 @@ class TimeSeriesComponents:
     def count_cycles(self, time_series: array) -> pd.DataFrame:
         """
         https://pypi.org/project/rainflow/
-        ASTM E1049-85 rainflow cycle counting algorythm for fatigue analysis
+        Rainflow cycle counting for fatigue analysis (ASTM E1049-85).
         """
         logging.debug("Rainflow count from time series ... BEGIN")
 
@@ -756,12 +768,55 @@ class TimeSeriesComponents:
         values = _cycle_samples(time_series)
 
         df_columns = ["range", "mean", "count", "i_start", "i_end"]
-        df = pd.DataFrame(rainflow.extract_cycles(values), columns=df_columns)
-        dict = df.to_dict()
-
+        # Preserve the sample precision when pandas builds the range and mean
+        # columns. Its inference on rows can narrow longdouble through float64.
+        floating = isinstance(values, np.ndarray) and values.dtype.kind == "f"
+        exact = isinstance(values, np.ndarray) and values.dtype == object
+        types = [values.dtype, values.dtype, float, int, int] if floating else [
+            object, float, float, int, int
+        ]
+        if not exact:
+            try:
+                with np.errstate(over="raise", under="raise", invalid="raise"):
+                    cycles = rainflow.extract_cycles(values)
+                    if floating:
+                        cycles = np.fromiter(cycles, dtype=list(zip(df_columns, types)))
+                    df = pd.DataFrame(cycles, columns=df_columns)
+            except (FloatingPointError, OverflowError):
+                # A slope product can underflow or a sum can overflow even
+                # when the reversal and its midpoint are representable.
+                exact = True
+        if exact:
+            # A common scale preserves range comparisons. Keep the library's
+            # intermediate float mean in bounds, then use the original units.
+            scale = 2 ** int(np.finfo(values.dtype).maxexp) if floating else 2
+            try:
+                scaled = [Fraction(*v.as_integer_ratio()) / scale for v in values]
+                rows = []
+                for r, _, n, i, j in rainflow.extract_cycles(scaled):
+                    if floating:
+                        a, b = values[i], values[j]
+                        with np.errstate(over="raise", under="ignore"):
+                            span = abs(a - b)
+                            if max(abs(a), abs(b)) > np.finfo(values.dtype).max / 2:
+                                mean = a / 2 + b / 2
+                            else:
+                                mean = (a + b) / 2
+                    else:
+                        span = scale * r
+                        span = int(span) if span.denominator == 1 else float(span)
+                        if r and not span:
+                            raise ValueError("time_series range underflows float")
+                        mean = float(scaled[i] + scaled[j])
+                    rows.append((span, mean, n, i, j))
+                # A fractional range in another row must not round a large int.
+                df = pd.DataFrame(rows, columns=df_columns, dtype=object)
+                df = df.astype(dict(zip(df_columns, types)))
+            except (FloatingPointError, OverflowError) as exc:
+                raise ValueError("time_series cycle result exceeds float limits") from exc
         logging.debug("Rainflow count from time series ... END")
 
-        return df, dict
+        return df, df.to_dict()
 
     def perform_custom_calculation_1(self):
         """
