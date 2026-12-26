@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the field_development production-profile core (production_profile, production_schedule, water_production): public API review, one synthetic well and a two-well field worked by hand with Arps decline, watercut water, gas and reserves categories, and an Arps exponent sweep. No correctness defect was found in the reviewed functions, so no code is changed; five open findings are recorded.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]
