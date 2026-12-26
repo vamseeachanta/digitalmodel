@@ -133,7 +133,7 @@ class ResultExporter:
         
         if rows:
             columns = dict.fromkeys(key for row in rows for key in row)
-            stream = NamedTemporaryFile('w', dir=filepath.parent, newline='', delete=False)
+            stream = NamedTemporaryFile('w', dir=filepath.parent, newline='', delete=False, encoding='utf-8')
             temporary = Path(stream.name)
             try:
                 with stream:
