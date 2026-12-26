@@ -37,7 +37,17 @@ class RiserBuoysBuilder(BaseBuilder):
 
     @staticmethod
     def _build_buoy(buoy) -> dict[str, Any]:
-        return {
+        """One lumped buoy; optional moment data are written only when given.
+
+        Keys follow the native lumped-buoy order (A02 ``08_buoys.yml``).
+        """
+        optional = {
+            "DragAreaMoment": buoy.drag_area_moment,
+            "DragMomentCoefficient": buoy.drag_moment_coefficient,
+            "HydrodynamicInertia": buoy.hydrodynamic_inertia,
+            "AddedInertiaCoefficient": buoy.added_inertia_coefficient,
+        }
+        row = {
             "Name": buoy.name,
             "BuoyType": "Lumped buoy",
             "Connection": buoy.connection,
@@ -50,6 +60,16 @@ class RiserBuoysBuilder(BaseBuilder):
             "Height": buoy.height,
             "CentreOfVolume": list(buoy.centre_of_volume),
             "DragArea": list(buoy.drag_area),
+            "DragAreaMoment": None,
             "DragForceCoefficient": list(buoy.drag_coefficient),
+            "DragMomentCoefficient": None,
+            "HydrodynamicInertia": None,
             "AddedMassCoefficient": list(buoy.added_mass_coefficient),
+            "AddedInertiaCoefficient": None,
         }
+        for key, value in optional.items():
+            if value is None:
+                del row[key]
+            else:
+                row[key] = list(value)
+        return row

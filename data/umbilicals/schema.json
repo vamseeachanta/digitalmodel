@@ -395,6 +395,7 @@
               "mass_kg",
               "volume_m3",
               "initial_position_m",
+              "initial_attitude_deg",
               "line_end",
               "position_on_buoy_m",
               "hydrodynamics",
@@ -433,6 +434,15 @@
                 "items": {
                   "type": "number"
                 }
+              },
+              "initial_attitude_deg": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                },
+                "description": "InitialAttitude rx, ry, rz (deg) of the buoy as the example gives it: the starting attitude for statics."
               },
               "line_end": {
                 "enum": [
