@@ -43,7 +43,9 @@ added mass that changes with frequency and a centre of mass off the origin,
 checked against independent determinant roots; no defect was found, and one
 open finding records that the uncoupled yaw leaves out the sway-yaw coupling
 (F41). Revision W completes F1: a NumPy boolean, or a boolean in any
-float field, is now refused too.
+float field, is now refused too. Revision X fixes F41 with a note in the
+result that names the terms coupling yaw to the other degrees of freedom.
+Revision Y solves the coupled sway-roll-yaw modes beside that note.
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
