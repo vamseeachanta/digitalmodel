@@ -1,4 +1,4 @@
-# Tutorial 1- Load LISP Program and Run Calculation
+# Tutorial 2- Draw an Object (draft)
 
 Objective: FOr a given drawing, calculate length of the object
 

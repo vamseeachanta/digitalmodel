@@ -28,7 +28,10 @@ Pure functions and dataclasses for:
    load x transverse outreach (or a direct heeling moment), static
    equilibrium heel angle, and cited criteria (max equilibrium heel,
    residual righting-energy ratio) — thresholds are config-supplied and
-   MUST be cited; 46 CFR 173 Subpart B states neither of these two.
+   MUST be cited. 46 CFR 173 Subpart B states no numeric heel limit and
+   no residual-area ratio (173.020(d) gives deck-immersion/bilge-emergence
+   or half-freeboard/half-draft heel limits for the 173.020(c) route);
+   cite the source of the job's values.
 7. **Max-KG screening**: iterate the fluid KG to the limiting value per
    criterion at a given displacement -> KG-limit table.
 
@@ -63,6 +66,7 @@ from digitalmodel.naval_architecture.reference_constants import (
     RHO_SEAWATER_T_M3 as RHO_SEAWATER_T_M3,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import positive
 
 
 # -- citations (foam_system pattern) ------------------------------------------
@@ -572,6 +576,44 @@ def _require_supplied_angle(name: str, angle_deg: float | None) -> None:
         raise ValueError(f"{name} must be finite and > 0 when supplied")
 
 
+def check_half_freeboard_against_deck_edge(
+    max_heel_deg: float,
+    deck_edge_immersion_deg: float | None,
+    half_freeboard_immersion_deg: float | None,
+    half_freeboard_not_limiting: bool,
+) -> None:
+    """Refuse a 170.170 T input that contradicts a supplied deck-edge angle.
+
+    Half the freeboard immerses before the deck edge, so the half-freeboard
+    angle cannot exceed the deck-edge angle, and it cannot be "not limiting"
+    when the deck edge itself immerses below ``max_heel_deg``. Without a
+    deck-edge angle nothing is checked.
+
+    Accepted input domain: ``deck_edge_immersion_deg`` is None or a finite
+    real scalar > 0 (``digitalmodel.common.validate.positive``); NaN, inf,
+    zero, negative, booleans, text and other non-real values are refused,
+    so a supplied deck edge is never ignored.
+    """
+    if deck_edge_immersion_deg is None:
+        return
+    deck_edge = positive("deck_edge_immersion_deg", deck_edge_immersion_deg)
+    if (
+        half_freeboard_immersion_deg is not None
+        and float(half_freeboard_immersion_deg) > deck_edge
+    ):
+        raise ValueError(
+            f"half_freeboard_immersion_deg {float(half_freeboard_immersion_deg):g} "
+            f"exceeds deck_edge_immersion_deg {deck_edge:g}; half the freeboard "
+            "immerses before the deck edge"
+        )
+    if half_freeboard_not_limiting and deck_edge < max_heel_deg:
+        raise ValueError(
+            f"half_freeboard_not_limiting contradicts deck_edge_immersion_deg "
+            f"{deck_edge:g} below max_heel_deg {max_heel_deg:g}; the half-freeboard "
+            "angle is lower still and limits T"
+        )
+
+
 # -- IMO IS Code 2008 Part A intact criteria ---------------------------------------
 
 
@@ -707,9 +749,10 @@ class WeatherCriterion:
     """46 CFR 170.170 weather-criterion inputs — all config-supplied, cited.
 
     ``GM_required = P * A * H / (W * tan(T))`` with T the lesser of
-    ``max_heel_deg`` (14 deg in the rule) and the deck-edge immersion
-    angle. The wind pressure ``P`` depends on service (ocean / partially
-    protected / protected) and the rule edition — it is a cited config
+    ``max_heel_deg`` (14 deg in the rule) and the heel at which one half of
+    the freeboard to the deck edge is immersed (170.170(a); not the
+    deck-edge immersion angle, #6054). The wind pressure ``P`` depends on
+    service (ocean / partially protected / protected) and the rule edition — it is a cited config
     input, never a baked-in value.
     """
 
@@ -732,15 +775,22 @@ def weather_criterion_cfr_170_170(
     weather: WeatherCriterion,
     displacement_t: float,
     gm_fluid_m: float,
-    deck_edge_immersion_deg: float | None = None,
+    *,
+    half_freeboard_immersion_deg: float | None = None,
 ) -> CriterionResult:
-    """46 CFR 170.170 weather criterion: GM (fluid) >= P*A*H / (W*tan(T))."""
+    """46 CFR 170.170 weather criterion: GM (fluid) >= P*A*H / (W*tan(T)).
+
+    ``half_freeboard_immersion_deg`` is the heel at which half the freeboard
+    to the deck edge is immersed; None means it is not below ``max_heel_deg``.
+    It is keyword-only: the fourth positional slot used to be the deck-edge
+    angle, and a legacy positional call must fail, not bind to a new meaning.
+    """
     if not math.isfinite(displacement_t) or displacement_t <= 0.0:
         raise ValueError("weather criterion: displacement_t must be > 0 and finite")
-    _require_supplied_angle("deck_edge_immersion_deg", deck_edge_immersion_deg)
+    _require_supplied_angle("half_freeboard_immersion_deg", half_freeboard_immersion_deg)
     heel = weather.max_heel_deg
-    if deck_edge_immersion_deg is not None:
-        heel = min(heel, deck_edge_immersion_deg)
+    if half_freeboard_immersion_deg is not None:
+        heel = min(heel, float(half_freeboard_immersion_deg))
     required = (
         weather.wind_pressure_t_m2
         * weather.windage_area_m2
@@ -768,7 +818,8 @@ class CraneHeelingCase:
     Either a direct ``heeling_moment_t_m`` or ``hook_load_t`` x
     ``transverse_outreach_m`` (moment about centreline at zero heel).
     The heeling arm varies as ``HA(phi) = HM * cos(phi) / W`` — the
-    form of 46 CFR 173.025(c), ``HA = HA0 cos(T)``.
+    form of 46 CFR 173.025(c), ``HA = HA0 cos(T)`` (stated in the
+    counterballasted-vessel section; used here only for the arm's form).
     """
 
     name: str
@@ -803,8 +854,10 @@ class CraneHeelingCase:
 class LiftingCriteria:
     """Lifting criteria — thresholds config-supplied and cited.
 
-    46 CFR 173 Subpart B states no equilibrium-heel limit and no area
-    ratio; cite the source the job's values come from.
+    46 CFR 173 Subpart B states no numeric heel limit and no
+    residual-area ratio (173.020(d) gives deck-immersion/bilge-emergence or
+    half-freeboard/half-draft heel limits for the 173.020(c) route); cite
+    the source of the job's values.
 
     ``max_equilibrium_heel_deg``: static heel under the lift must not
     exceed this angle, nor the deck-edge immersion or downflooding angle
@@ -1086,6 +1139,9 @@ def max_kg_screening(
     deck_edge_immersion_deg: float | None = None,
     tolerance_m: float = 1e-4,
     include_imo: bool = True,
+    *,
+    half_freeboard_immersion_deg: float | None = None,
+    half_freeboard_not_limiting: str | None = None,
 ) -> list[KgLimit]:
     """Limiting fluid KG per criterion at one displacement (KG-limit row).
 
@@ -1096,9 +1152,36 @@ def max_kg_screening(
     criteria that still pass at KG = KM (not limiting below KM).
     ``include_imo=False`` leaves out the IMO intact set, to match a screen
     that does not apply it.
+
+    With ``weather`` the 170.170 T needs ``half_freeboard_immersion_deg`` or
+    a written ``half_freeboard_not_limiting`` reason (not both). The
+    deck-edge angle feeds the lifting check only and never stands in for it.
     """
     if km_m <= 0.0:
         raise ValueError("max KG screening: km_m must be > 0")
+    if weather is not None:
+        reason = (
+            half_freeboard_not_limiting.strip()
+            if isinstance(half_freeboard_not_limiting, str)
+            else ""
+        )
+        if half_freeboard_immersion_deg is None and not reason:
+            raise ValueError(
+                "max KG screening: the weather criterion needs "
+                "half_freeboard_immersion_deg or a half_freeboard_not_limiting "
+                "reason (deck_edge_immersion_deg is not the 170.170 T)"
+            )
+        if half_freeboard_immersion_deg is not None and reason:
+            raise ValueError(
+                "max KG screening: give half_freeboard_immersion_deg or "
+                "half_freeboard_not_limiting, not both"
+            )
+        check_half_freeboard_against_deck_edge(
+            weather.max_heel_deg,
+            deck_edge_immersion_deg,
+            half_freeboard_immersion_deg,
+            bool(reason),
+        )
     if not math.isfinite(tolerance_m) or tolerance_m <= 0.0:
         raise ValueError("max KG screening: tolerance_m must be finite and > 0")
 
@@ -1112,7 +1195,10 @@ def max_kg_screening(
         if weather is not None:
             results.append(
                 weather_criterion_cfr_170_170(
-                    weather, displacement_t, km_m - kg, deck_edge_immersion_deg
+                    weather,
+                    displacement_t,
+                    km_m - kg,
+                    half_freeboard_immersion_deg=half_freeboard_immersion_deg,
                 )
             )
         if lifting_case is not None and lifting is not None:

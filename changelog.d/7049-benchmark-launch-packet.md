@@ -1,0 +1,1 @@
+- The solver baseline pack's MAPDL leg records the deck, executable and argv before launch; with `approved_launch_packet` (from `mapdl_launch_packet`) a differing launch is refused with `failure_kind: launch_packet`, and a deck changed during the run fails the same way (C1, #7049).

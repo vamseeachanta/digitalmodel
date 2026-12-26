@@ -1,0 +1,1 @@
+- `assembly_wave_inertia` gives the fluid inertia load of each lumped part from the linear-wave acceleration at its centre of wetted volume, Cm x hydrodynamic mass x fluid acceleration less Ca x hydrodynamic mass x assembly acceleration, scaled by proportion wet; `assembly_lumped_hydrodynamics` now lists each part's added-mass and fluid-inertia tensors (part of #7305).

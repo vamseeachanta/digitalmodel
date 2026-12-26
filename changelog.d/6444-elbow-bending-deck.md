@@ -1,0 +1,1 @@
+- Add `elbow_bending_deck` and `moment_rotation` for the elbow bending benchmark: a two-step NLGEOM CalculiX deck (internal pressure, then a rigid end rotation tied by linear equations) and the reader for the end moment against end rotation (#6444).

@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from typing import Dict, Tuple
 import numpy as np
 
+from digitalmodel.common import validate as _v
+
 
 @dataclass
 class StressState:
@@ -159,10 +161,9 @@ class PlateGeometry:
     thickness: float    # t (mm)
 
     def __post_init__(self) -> None:
+        # Real, finite and > 0 mm; bool, None, text and complex are refused (#6739).
         for field_name in ("length", "width", "thickness"):
-            value = getattr(self, field_name)
-            if not math.isfinite(value) or value <= 0:
-                raise ValueError(f"plate {field_name} must be finite and > 0 mm, got {value}")
+            _v.positive(f"plate {field_name} (mm)", getattr(self, field_name))
 
 
 @dataclass
@@ -175,6 +176,9 @@ class BucklingResult:
     mode: str
     passes: bool
     code_reference: str = ""   # governing code (set per buckling mode)
+    # Applied inputs the check accepted but did not evaluate, e.g. ("sigma_y",);
+    # utilization and passes then cover only the evaluated inputs (#6739).
+    not_evaluated: Tuple[str, ...] = ()
 
 
 @dataclass

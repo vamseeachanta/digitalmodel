@@ -1,0 +1,1 @@
+- `process_piping`: module report revision C adds `line_sizing` (velocity screen, Darcy-Weisbach head loss and smallest-NPS selection, two-phase erosional velocity and both gas branches) with synthetic lines checked by hand (H8 to H12); `size_line` refuses a bare string schedule, which iterated as single characters and reported no candidate without a reason (F2) (#7112).

@@ -213,5 +213,17 @@ def vertical_motion_at(
 
 
 def time_derivative(t: np.ndarray, x: np.ndarray) -> np.ndarray:
-    """Numerical derivative dx/dt on a (possibly non-uniform) grid."""
-    return np.gradient(x, t)
+    """Differentiate on an increasing grid, using three points where possible."""
+    from digitalmodel.common.validate import finite_values
+
+    t = finite_values("time", t)
+    if t.ndim != 1 or t.size < 2 or np.any(t[1:] <= t[:-1]):
+        raise ValueError("time must contain at least two strictly increasing samples")
+    # Preserve NaNs in motion arrays so rolling_decision can issue NO-GO.
+    if type(x) is not np.ndarray or x.dtype.kind not in "iuf":
+        x = finite_values("series", x)
+    if x.shape != t.shape:
+        raise ValueError("series must have one value per time sample")
+    if t.size == 2:
+        return np.gradient(x, t)
+    return np.gradient(x, t, edge_order=2)
