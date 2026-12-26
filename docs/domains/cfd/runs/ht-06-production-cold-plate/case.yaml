@@ -1,0 +1,38 @@
+# HT-06 of docs/domains/cfd/cfd-programme-2026-12.md. Read by make_case.py and reduce.py.
+# Representative production-pitch skived-fin plate; no vendor drawing is public, so every
+# dimension below is an assumed, round value of the kind published for GPU cold plates.
+id: HT-06
+name: Production-pitch cold plate with manifold, resolved and porous
+solver: chtMultiRegionSimpleFoam
+power_w: 1000.0          # whole plate; the half model carries 500 W
+flows_l_min: [1.0, 1.5, 2.0]
+inlet_c: 30.0
+geometry_mm:             # half plate; symmetry plane along the flow through the middle of the central channel
+  channel: 0.3           # channel width
+  fin: 0.2               # fin thickness: pitch 0.5 mm
+  fins_half: 40          # fins in the half plate: 79 channels and 80 fins across the whole plate
+  fin_height: 3.0
+  base: 2.0
+  length: 40.0           # fin block along the flow
+  header_x: 6.0          # inlet and outlet manifold, each 6 mm along the flow
+  header_depth: 6.0      # manifold depth: 3 mm above the fin tips
+  port_half_y: 6.15      # inlet and outlet port, 12.3 mm wide over the manifold depth, centred on the plate
+  heater_x0: 7.0         # heater (die footprint) 26.0 x 31.3 mm, centred on the fin block
+  heater_x: 26.0
+  heater_half_y: 15.65
+water: {rho: 995.0, cp: 4178.0, mu: 7.5e-4, k: 0.62}
+copper: {k: 390.0}
+# Cells: across a channel and a fin; along the manifold, the fin block either side of the heater and the heater;
+# up the base, the fins and the manifold above the fins; porous model, cells per pitch across the flow.
+# The refinement ratio is 1.5 from coarse to medium and 4/3 from medium to fine in every direction.
+grids:
+  coarse: {channel: 4, fin: 2, header_x: 6, edge_x: 12, heater_x: 44, base: 4, fin_height: 10, header_extra: 4, porous_per_pitch: 0.5}
+  medium: {channel: 6, fin: 3, header_x: 9, edge_x: 18, heater_x: 66, base: 6, fin_height: 15, header_extra: 6, porous_per_pitch: 0.75}
+  fine: {channel: 8, fin: 4, header_x: 12, edge_x: 24, heater_x: 88, base: 8, fin_height: 20, header_extra: 8, porous_per_pitch: 1.0}
+iterations: 1500
+relaxation: {p_rgh: 0.3, U: 0.7, h: 0.95}
+pass: {porous_against_resolved_pct: 5.0}
+# Porous model: resistance across the fins as a multiple of the resistance along them. OpenFOAM's
+# DarcyForchheimer treats the trace of the resistance implicitly and the rest explicitly, so a large
+# factor stalls the pressure solution (1e4 did: pressure drop swung by 16 to 74 % at the end).
+porous: {lateral_factor: 10.0}
