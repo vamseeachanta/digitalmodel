@@ -1,0 +1,1 @@
+- The revision A `subsea.survey_qa` report inventories the public API and checks a synthetic roll correction by hand, including the depth offset that remains.

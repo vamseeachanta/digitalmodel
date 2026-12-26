@@ -223,6 +223,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_vertical_riser_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_survey_qa_module_report.py": (
+        "renders docs/reports/modules/survey_qa/index.html. "
+        "tests/reporting/test_survey_qa_module_report.py checks the delivered "
+        "bytes, source digests and hand calculation"
+    ),
     "scripts/reports/build_subsea_trees_connectors_module_report.py": (
         "renders docs/reports/modules/subsea_trees_connectors. "
         "tests/reporting/test_subsea_trees_connectors_module_report.py checks "

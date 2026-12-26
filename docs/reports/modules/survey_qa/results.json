@@ -1,0 +1,43 @@
+{
+  "corrected_swaths": {
+    "across_track_m": [
+      -8.0,
+      0.0,
+      8.0
+    ],
+    "forward_depth_m": [
+      20.05,
+      20.02,
+      20.05
+    ],
+    "reverse_depth_m": [
+      19.95,
+      19.98,
+      19.95
+    ]
+  },
+  "estimate": {
+    "fit_rmse_m": 0.02828427124746,
+    "roll_deg": 0.7161599454704,
+    "sample_count": 3,
+    "vertical_offset_m": 0.08
+  },
+  "iho_s44_acceptance": "NOT_EVALUATED",
+  "synthetic_swaths": {
+    "across_track_m": [
+      -8.0,
+      0.0,
+      8.0
+    ],
+    "forward_depth_m": [
+      19.95,
+      20.02,
+      20.15
+    ],
+    "reverse_depth_m": [
+      20.05,
+      19.98,
+      19.85
+    ]
+  }
+}
