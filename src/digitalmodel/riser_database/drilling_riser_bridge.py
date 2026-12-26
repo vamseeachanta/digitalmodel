@@ -24,7 +24,11 @@ dictionary in OrcaFlex units (m, te, kN):
   that no linear spring of positive unstretched length represents.
   ``initial_link_tension`` gives the table tension at the link length of
   the generated geometry (no extrapolation outside the table);
-* the case wave as one regular train named as in the source ('Wave 1');
+* the case wave as one regular train named as in the source ('Wave 1'),
+  with the case's ``stream_function_order`` (B01: 5) written as the train's
+  ``WaveStreamFunctionOrder`` through ``environment.raw_properties``, so the
+  generator default does not stand in for it. An order is refused unless it
+  is a positive integer on a ``dean_stream`` wave;
 * the case current: reference speed, reference direction and the depth
   profile of (depth, factor) rows, written as the generator's interpolated
   current. The profile needs two or more rows with increasing depth,
@@ -57,9 +61,9 @@ MODULAR_BRIDGE_GAPS = (
     "stiffness are not carried",
     "the flex joint and the LMRP and BOP are not written: the riser base is a pinned seabed "
     "anchor at the riser base height",
-    "the case wave is written as one regular train 'Wave 1' (type, height, period, heading); "
-    "the stream-function order of the source (5) is not carried, so the generator's default "
-    "applies",
+    "the case wave is written as one regular train 'Wave 1' (type, height, period, heading "
+    "and, for a Dean stream wave, the stream function order); a case without an order gets "
+    "the generator's default",
     "the current profile is written without its rotation column; a profile with a non-zero "
     "rotation is refused",
 )
@@ -124,6 +128,21 @@ def _current(current: dict[str, Any]) -> dict[str, Any]:
             raise ValueError("current profile depths must be increasing")
         rows.append([depth, factor])
     return {"speed": speed, "direction": direction, "profile": rows}
+
+
+def _stream_order_raw_train(wave: dict[str, Any]) -> list[dict[str, Any]] | None:
+    """Raw ``WaveTrains`` base layer carrying the case stream function order, or ``None``."""
+    if "stream_function_order" not in wave:
+        return None
+    order = wave["stream_function_order"]
+    if isinstance(order, bool) or not isinstance(order, int) or order < 1:
+        raise ValueError(f"wave stream function order must be a positive integer, got {order!r}")
+    if wave["type"] != "dean_stream":
+        raise ValueError(f"a wave stream function order applies to a dean_stream wave only, "
+                         f"not {wave['type']!r}")
+    # The generator's own defaults for a train without a raw layer, plus the order.
+    return [{"Name": "Wave 1", "WaveOrigin": [0, 0], "WaveTimeOrigin": 0,
+             "WaveStreamFunctionOrder": order}]
 
 
 def initial_link_tension(table: list[list[float]], length: float) -> float:
@@ -208,6 +227,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     seg = min(b["segment_length_m"], length)
     wave, current = env["wave"], env["current"]
     written_current = _current(current)
+    raw_trains = _stream_order_raw_train(wave)
     trains = [{"name": "Wave 1", "type": wave["type"],
                "height": _number("wave height_m", wave["height_m"]),
                "period": _number("wave period_s", wave["period_s"]),
@@ -225,6 +245,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
             "waves": {"trains": trains},
             "current": written_current,
             "wind": {"speed": 0, "direction": 0},
+            **({"raw_properties": {"WaveTrains": raw_trains}} if raw_trains else {}),
         },
         "riser": {
             "vessel": {"name": "Host", "type_name": "Vessel Type1",

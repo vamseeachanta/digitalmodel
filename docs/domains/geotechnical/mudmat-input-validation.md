@@ -23,20 +23,23 @@ arguments even when the selected drainage condition does not use them.
 | 4 | 2026-12-10 | Add the `horizontal_load_kn` calculator argument, which lowers the bearing capacity through the load-inclination factors. |
 | 5 | 2026-12-25 | Route the numeric arguments through `digitalmodel.common.validate` (#7896): 0-d Boolean and 1-element arrays are refused, and Booleans now raise `TypeError`. |
 | 6 | 2026-12-25 | State the domain of each argument, the `None` change for defaulted arguments, and the re-recorded atlas; remove text that predates revision 5. |
+| 7 | 2026-12-26 | Merge the #5990 sign and range checks (non-negative shear strength and cohesion, interface and friction angles below 90 deg) with the revision 5 validation, and re-record the atlas. |
 
 ## Input contract
 
-`bearing_capacity_factors(phi_deg)` accepts a finite, zero or positive
-`phi_deg` (`validate.non_negative`). `mudmat_bearing_capacity(...)` checks its
+`bearing_capacity_factors(phi_deg)` accepts a finite `phi_deg` in [0, 90) deg
+(`validate.non_negative`, then a check below 90 deg from #5990). `mudmat_bearing_capacity(...)` checks its
 12 numeric arguments with these `digitalmodel.common.validate` domains:
 
 - positive (`validate.positive`): `width_b_m`, `length_l_m`,
   `vertical_load_kn`;
 - zero or positive (`validate.non_negative`): `embedment_depth_m`,
   `submerged_unit_weight_kn_m3`, `horizontal_load_kn`;
-- finite only (`validate.finite`): `moment_knm`, `moment_other_axis_knm`,
-  `undrained_shear_strength_kpa`, `friction_angle_deg`,
-  `effective_cohesion_kpa`, `interface_friction_angle_deg`.
+- finite (`validate.finite`), then a sign or range check (#5990):
+  `undrained_shear_strength_kpa` and `effective_cohesion_kpa` zero or positive,
+  `interface_friction_angle_deg` in [0, 90) deg, and `friction_angle_deg` in
+  [0, 90) deg through `bearing_capacity_factors` in the drained condition;
+- finite only (`validate.finite`): `moment_knm`, `moment_other_axis_knm`.
 
 A negative drained `friction_angle_deg` is refused by
 `bearing_capacity_factors`, so the message names `phi_deg`. `moment_knm`,
@@ -53,11 +56,17 @@ angle in the drained sliding calculation.
 Python's [3.11 `math.isfinite` reference](https://docs.python.org/3.11/library/math.html#math.isfinite)
 defines NaN and both infinities as non-finite, and zero as finite. Boolean rejection
 is an additional calculator contract. The existing physical range checks still
-apply after this validation (for example B <= L and the overturning check). No
-engineering coefficient or upper friction-angle limit is introduced. Shear
-strength, effective cohesion and interface angle are checked for finiteness
-only; a sign limit for them is not established here and is left to a follow-up
-issue.
+apply after this validation (for example B <= L and the overturning check). No additional engineering coefficient or unit-weight
+sign limit is introduced.
+
+Sign and range checks (#5990): `undrained_shear_strength_kpa` and
+`effective_cohesion_kpa` must be non-negative, `interface_friction_angle_deg` must
+lie in [0, 90) deg, and the friction angle must be below 90 deg. Each violation
+raises `ValueError`. Before this check a negative strength or interface angle gave
+a negative capacity, and a friction angle of 89.9 deg ended in `OverflowError`,
+because `exp(pi tan(phi))` in Nq exceeds the float range above about 89.75 deg;
+that overflow now also raises `ValueError`. These are input-domain limits, not
+design limits on the friction angle.
 
 ## Worked example
 
@@ -143,8 +152,9 @@ For a positive horizontal load, zero or negative sliding resistance now gives
 infinite sliding utilization and a `fail` screening status. Zero horizontal
 load gives zero sliding utilization, including when resistance is nonpositive;
 bearing screening still applies. This prevents a missing sliding resistance
-from being reported as a sliding pass. It does not validate the physical basis
-of a negative interface angle or effective cohesion.
+from being reported as a sliding pass. A negative interface angle or effective
+cohesion is refused before this point (#5990), so nonpositive resistance arises
+only from zero strength and zero interface angle.
 
 ## Scope and remaining audit
 
@@ -171,7 +181,8 @@ validation or change any of these modules.
 | `liquefaction.py` | Acceleration, magnitude, stress and required safety factor include positivity comparisons. | Audit scalar and layer inputs. |
 
 Finite input alone does not guarantee finite output: extreme finite values may
-overflow. Wider physical validity limits, overflow handling, and validation in
-other calculators remain outside this change.
+overflow. The friction-angle overflow above about 89.75 deg is refused by the #5990
+check below 90 deg. Wider physical validity limits and validation in other
+calculators remain outside this change.
 Revision 5 changes the calculator source, so the mudmat atlas is re-recorded
 under a new fingerprint; its grid values are unchanged.

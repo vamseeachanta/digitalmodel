@@ -17,8 +17,9 @@ z_plate -/+ (WF / b)(2i - 1), b = 8 (zones of 1.5 WF) for z_plate > z1 and b = 2
 profile across both zones the sums return su(z_plate), as Sec. 3.2.4 states for
 plates more than 1.5 WF into the stiff layer.
 
-Not covered: the cyclic loading factor Ucy (Sec. 3.2.5), so this is the static
-resistance, not RC; the design resistance of Sec. 3.3; and the keying distance. Sec. 5.1 refers keying
+This is the static resistance Rs, not RC: the cyclic loading factor Ucy
+(Sec. 3.2.5) and the design resistance of Sec. 3.3 are in ``plate_anchor_cyclic``.
+Not covered: the keying distance. Sec. 5.1 refers keying
 to Appendix I, whose Sec. I2 Eq. (I-2) gives a tentative keying distance
 dz_k = (0.60 +/- 0.20) WF for push-in plate anchors with a keying flap (it may
 double without a flap and is less for drag-in anchors), added to the calculated

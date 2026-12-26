@@ -5,7 +5,8 @@ the utilisation ratios a submitter declared, and reports the governing failure
 mode. Slice 1 covers rigid-pipeline pressure containment and external-pressure
 collapse through :mod:`digitalmodel.code_checks.dnv_os_f101`. A packet with
 code ``API-RP-2A-WSD`` goes to :mod:`.plan_appraisal_members` (tubular member
-checks). Other codes are rejected (fail closed) until their slices land.
+checks) and ``DNVGL-ST-N001`` to :mod:`.plan_appraisal_lifting` (padeye
+lift points). Other codes are rejected (fail closed) until their slices land.
 
 Packet (consistent units, e.g. mm / MPa); unknown keys are rejected::
 
@@ -184,6 +185,10 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
         from digitalmodel.code_checks.plan_appraisal_members import run_member_appraisal
 
         return run_member_appraisal(packet)
+    if code == "DNVGL-ST-N001":  # padeye lift points, plan_appraisal_lifting (#5825)
+        from digitalmodel.code_checks.plan_appraisal_lifting import run_lifting_appraisal
+
+        return run_lifting_appraisal(packet)
     if code not in SUPPORTED_CODES:
         raise ValueError(
             f"unsupported code {packet.get('code')!r}; supported: {SUPPORTED_CODES}"

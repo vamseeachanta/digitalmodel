@@ -30,6 +30,10 @@ https://www.emerson.com/is/content/emerson/en/final-control/pressure-management/
 FL and FF are required, independently qualified inputs. This helper accepts
 positive unit-interval factors only; it does not determine equipment factors,
 viscosity applicability, flashing behaviour or cavitation damage.
+``liquid_critical_drop_with_fittings`` is the attached-fittings form,
+(FLP/Fp)**2 * (P1 - FF*Pv), same page, with FLP and Fp supplied by the caller.
+``liquid_critical_pressure_ratio`` evaluates FF = 0.96 - 0.28*sqrt(Pv/Pc),
+ch. 3 p. 3-4; the source's figures 3-1 and 3-2 give the same factor graphically.
 """
 
 from __future__ import annotations
@@ -38,7 +42,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from digitalmodel.common.validate import in_range, non_negative, positive
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
 
 # Every numeric input of this module is a real scalar (Python or NumPy integer
 # or float). Booleans, None, complex, text, dates and masked values raise
@@ -61,7 +65,7 @@ def liquid_critical_drop(
     result to ``liquid_choke_flow`` for the same inlet and valve condition.
 
     Fisher (2013), ch. 3 p. 3-5 gives the equation. Attached fittings require
-    FLP/Fp instead of FL and remain outside this helper. Invalid inputs or a
+    FLP/Fp instead of FL: use ``liquid_critical_drop_with_fittings``. Invalid inputs or a
     differential that underflows to zero raise ValueError.
     """
     upstream_psi = positive("upstream_psi", upstream_psi)
@@ -80,6 +84,61 @@ def liquid_critical_drop(
     # FL squared alone underflows; algebraically identical to the cited square.
     critical_drop = recovery_factor * (recovery_factor * corrected_pressure)
     return positive("critical_drop", critical_drop)
+
+
+def liquid_critical_drop_with_fittings(
+    upstream_psi: float,
+    vapor_pressure_psi: float,
+    combined_recovery_factor: float,
+    piping_geometry_factor: float,
+    critical_pressure_ratio: float,
+) -> float:
+    """Return the attached-fittings liquid choking differential in psi.
+
+    Fisher (2013), ch. 3 p. 3-5: (FLP/Fp)**2 * (P1 - FF*Pv). Pressures are
+    absolute and vapor pressure must be below upstream pressure. FLP and Fp
+    are required inputs, already evaluated (pp. 3-4–3-5); this helper does
+    not compute them. Domain: P1 > 0, Pv >= 0, FLP, Fp and FF in (0, 1].
+    A factor within rel_tol=1e-9 above unity counts as unity. Fp above unity
+    (a net negative fitting loss sum) is outside this domain.
+    The quotient FLP/Fp is not bounded. Invalid inputs or a differential that
+    underflows to zero raise ValueError.
+    """
+    upstream_psi = positive("upstream_psi", upstream_psi)
+    vapor_pressure_psi = non_negative("vapor_pressure_psi", vapor_pressure_psi)
+    factors = []
+    for name, value in (("combined_recovery_factor", combined_recovery_factor),
+                        ("piping_geometry_factor", piping_geometry_factor),
+                        ("critical_pressure_ratio", critical_pressure_ratio)):
+        value = finite(name, value)
+        # A factor within rel_tol=1e-9 above unity counts as on the limit.
+        if value > 1 and math.isclose(value, 1, rel_tol=1e-9):
+            value = 1.0
+        factors.append(in_range(name, value, 0, 1, low_inclusive=False))
+    combined_recovery_factor, piping_geometry_factor, critical_pressure_ratio = factors
+    if vapor_pressure_psi >= upstream_psi:
+        raise ValueError("vapor pressure must be below upstream pressure")
+    quotient = combined_recovery_factor / piping_geometry_factor
+    corrected_pressure = upstream_psi - critical_pressure_ratio * vapor_pressure_psi
+    return positive("critical_drop", quotient * (quotient * corrected_pressure))
+
+
+def liquid_critical_pressure_ratio(vapor_pressure_psi: float,
+                                   critical_pressure_psi: float) -> float:
+    """Estimate FF = 0.96 - 0.28*sqrt(Pv/Pc) (Fisher 2013, ch. 3 p. 3-4).
+
+    Both pressures are absolute in the same unit. Domain: Pc > 0 and
+    0 <= Pv <= Pc; a Pv within rel_tol=1e-9 above Pc counts as Pv = Pc.
+    The source also gives FF as figures 3-1 and 3-2; this is the equation.
+    """
+    vapor_pressure_psi = non_negative("vapor_pressure_psi", vapor_pressure_psi)
+    critical_pressure_psi = positive("critical_pressure_psi", critical_pressure_psi)
+    ratio = vapor_pressure_psi / critical_pressure_psi
+    if ratio > 1:
+        if not math.isclose(vapor_pressure_psi, critical_pressure_psi, rel_tol=1e-9):
+            raise ValueError("vapor pressure must not exceed critical pressure")
+        ratio = 1.0
+    return 0.96 - 0.28 * math.sqrt(ratio)
 
 
 def trim_cv(full_open_cv: float, opening: float, characteristic: str,

@@ -1,1 +1,0 @@
-- Plane stress state at a point (stress transformation, principal stresses, Mohr's circle, von Mises and Tresca with the zero through-wall principal) for the Deckhand tool `plane_stress_state` (aceengineer-website#649).
