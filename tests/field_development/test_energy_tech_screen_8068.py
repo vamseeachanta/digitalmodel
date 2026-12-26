@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.economics import energy_tech_screen as ets
@@ -245,3 +246,39 @@ def test_trl_note_does_not_credit_a_caller_citation():
     assert "assumed to be on the DOE technology readiness scale" in note
     assert "DOE G 413.3-4A, TRL 1 to 9" in note
     assert "the source of the level is not established" in note
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"technology": float("nan")},
+        {"technology": None},
+        {"trl": np.True_},
+        {"trl": True},
+        {"trl": 6.5},
+        {"trl": float("nan")},
+        {"trl": "6"},
+        {"capacity_factor_range": (True, 0.5)},
+        {"wacc_range": (np.False_, 0.09)},
+        {"wacc_range": (0.05, 0.09 + 0j)},
+        {"capacity_factor_range": (None, 0.5)},
+    ],
+)
+def test_screen_refuses_non_real_and_boolean_inputs(override):
+    kw = dict(_PLANT, wacc=0.07)
+    kw.update(override)
+    with pytest.raises((TypeError, ValueError)):
+        ets.energy_tech_screen(**kw)
+
+
+def test_screen_accepts_numpy_integer_inputs_on_the_limits():
+    out = ets.energy_tech_screen(
+        technology="reference case", capacity_factor=np.float64(1.0), capex_usd_per_kw=np.int32(1000),
+        fixed_om_usd_per_kw_yr=np.int32(20), variable_om_usd_per_mwh=np.int64(2),
+        fuel_usd_per_mwh=np.int32(0), wacc=np.int32(0), life_years=np.int32(30),
+        trl=np.int32(9), wacc_range=(0, 0.1 * 3),
+    )
+    assert out["trl"] == 9
+    assert ets.energy_tech_screen(wacc=0.07, trl=np.int64(1), **_PLANT)["trl"] == 1
+    # i = 0, CF 1: 1000 / 30 / 8.76 + 20 / 8.76 + 2.
+    assert math.isclose(out["lcoe_usd_per_mwh"], 1000 / 30 / 8.76 + 20 / 8.76 + 2, rel_tol=1e-12)

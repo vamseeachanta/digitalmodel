@@ -148,8 +148,17 @@ def energy_tech_screen(
 
     ``capacity_factor_range`` and ``wacc_range`` each add a low, reference and
     high row to ``sensitivity``; ``lcoe_band_usd_per_mwh`` spans every row.
+
+    Accepted inputs: ``technology`` non-blank text; ``capacity_factor`` in
+    (0, 1]; the four costs finite and non-negative; ``wacc`` finite and
+    non-negative; ``life_years`` finite and positive; ``trl`` None or a whole
+    number from 1 to 9; ``cost_basis`` None or text; each range two finite
+    reals in the same domain as its reference value. Booleans, NaN, complex
+    values and other non-real entries are refused.
     """
-    name = str(technology).strip()
+    if not isinstance(technology, str):
+        raise TypeError(f"technology must be text, got {technology!r}")
+    name = technology.strip()
     if not name:
         raise ValueError("technology must name the technology being screened")
     _v.non_negative("capex_usd_per_kw", capex_usd_per_kw)
@@ -161,9 +170,10 @@ def energy_tech_screen(
     source = cost_basis.strip() if cost_basis is not None else ""
     level: int | None = None
     if trl is not None:
-        if isinstance(trl, bool) or int(trl) != trl:
+        number = _v.in_range("trl", trl, 1, 9)
+        if not number.is_integer():
             raise ValueError(f"trl must be a whole number from 1 to 9, got {trl!r}")
-        level = int(_v.in_range("trl", int(trl), 1, 9))
+        level = int(number)
 
     def screen(cf: float, rate: float) -> dict[str, Any]:
         return _lcoe(
@@ -174,13 +184,13 @@ def energy_tech_screen(
     reference = screen(capacity_factor, wacc)
     sensitivity: dict[str, list[dict[str, float]]] = {}
     if capacity_factor_range is not None:
-        low, high = (float(x) for x in capacity_factor_range)
+        low, high = (_v.finite("capacity_factor_range", x) for x in capacity_factor_range)
         rows = []
         for cf in (low, float(capacity_factor), high):
             rows.append({"capacity_factor": cf, "lcoe_usd_per_mwh": screen(cf, wacc)["lcoe_usd_per_mwh"]})
         sensitivity["capacity_factor"] = rows
     if wacc_range is not None:
-        low, high = (float(x) for x in wacc_range)
+        low, high = (_v.finite("wacc_range", x) for x in wacc_range)
         rows = []
         for rate in (low, float(wacc), high):
             rows.append({"wacc": rate, "lcoe_usd_per_mwh": screen(capacity_factor, rate)["lcoe_usd_per_mwh"]})
