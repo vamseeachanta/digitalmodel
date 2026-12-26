@@ -121,15 +121,17 @@ class TestMinimumSlipRingTension:
             mud_density_kn_m3=14.0,
             mud_column_m=1500.0,
             seawater_density_kn_m3=10.05,
-            seawater_column_m=1500.0,
+            seawater_column_m=1450.0,
             f_wt=1.05,
             f_bt=0.96,
         )
-        # T = 2000*1.05 - 800*0.96 + 0.15*(14*1500 - 10.05*1500)
-        # T = 2100 - 768 + 0.15*(21000 - 15075)
-        # T = 2100 - 768 + 0.15*5925
-        # T = 2100 - 768 + 888.75 = 2220.75
-        assert result == pytest.approx(2220.75, rel=0.01)
+        # Unequal columns, so swapping Hm and Hw changes the answer
+        # (with both at 1500 m the swap passed).
+        # T = 2000*1.05 - 800*0.96 + 0.15*(14*1500 - 10.05*1450)
+        # T = 2100 - 768 + 0.15*(21000 - 14572.5)
+        # T = 2100 - 768 + 0.15*6427.5
+        # T = 2100 - 768 + 964.125 = 2296.125 (swapped columns: 2115.75)
+        assert result == pytest.approx(2296.125, rel=1e-12)
 
     def test_slip_ring_tension_increases_with_weight(self):
         """Heavier riser requires more tension."""

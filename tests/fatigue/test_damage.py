@@ -88,11 +88,27 @@ class TestMinerDamage:
 
 class TestDesignLifeCheck:
     def test_safe_design(self, simple_histogram, f_curve):
+        """Hand check on the DNV-RP-C203 (2011) Table 2-1 F curve in air.
+
+        Table values: m1 = 3, log a1 = 11.855; m2 = 5, log a2 = 15.091; knee
+        stress S_D = 10**((11.855 - 7)/3) = 41.527 MPa. get_sn_curve keeps
+        S_D and lowers the knee cycles so the m2 segment equals the table
+        (sn_curves._knee_cycles_on_safe_side); the m1 segment then has
+        log a1' = 15.091 - (2/3)*4.855 = 11.854333, a 0.153 % shorter life.
+        Bins 120, 100, 80 and 60 MPa lie on the m1 segment:
+          (1e3*120**3 + 5e3*100**3 + 2e4*80**3 + 8e4*60**3) / 10**11.854333
+          = 3.4248e10 / 7.1504e11 = 0.0478963
+        The 40 MPa bin lies below the knee:
+          5e5 * 40**5 / 10**15.091 = 5.12e13 / 1.2331e15 = 0.0415212
+        Annual damage 0.0894175, life 11.1835 years, so the 25-year target
+        fails: damage 2.235437, life factor 0.447340. The old assertion
+        ``pass_fail in ("PASS", "FAIL")`` could not fail.
+        """
         result = design_life_check(simple_histogram, f_curve, target_years=25)
-        # Moderate loading should pass for 25 years
-        assert result["pass_fail"] in ("PASS", "FAIL")
-        assert result["life_factor"] > 0
-        assert result["years_to_failure"] > 0
+        assert result["pass_fail"] == "FAIL"
+        assert result["damage"] == pytest.approx(2.2354374, rel=1e-6)
+        assert result["years_to_failure"] == pytest.approx(11.183494, rel=1e-6)
+        assert result["life_factor"] == pytest.approx(0.44733974, rel=1e-6)
 
     def test_annual_factor_scales_damage(self, simple_histogram, f_curve):
         r1 = design_life_check(simple_histogram, f_curve, annual_cycles_factor=1.0)
