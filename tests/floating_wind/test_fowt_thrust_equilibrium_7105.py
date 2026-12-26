@@ -5,7 +5,7 @@ H = 1.0 MN and V = 0.5 MN with the hull at the origin) and pushes the hull in
 surge only (``free=(0,)``) with a thrust of 200 kN along +x. The comparator
 solves the surge balance independently: each line's (H, V) comes from a
 bisection inversion of the grounded elastic catenary written here (Jonkman
-2007, NREL/TP-500-41958, Sec. 4.2, zero seabed friction), and the offset x
+2007, NREL/TP-500-41958, Sec. 2.5, zero seabed friction), and the offset x
 from a bisection on
 
     T + sum_i H_i(x) u_i,x(x) = 0,
