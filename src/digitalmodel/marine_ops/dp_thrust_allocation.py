@@ -135,7 +135,7 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
     cost(zw) + |v|^2 with no linear term; v is divided by the square root of
     the start's cost, so the objective SLSQP sees is at most 1 at the start
     and its absolute ``ftol`` is relative to the cost (#7090 reads 4 to 7).
-    When zw meets every limit it is the result.
+    When zw meets every limit it is returned as it is.
     If the linear program finds none, or SLSQP fails, the next pass
     widens every limit by the next ``_RELAX`` margin and starts from the
     first feasible start found. A limit that is just met (a rate limit a
@@ -187,16 +187,16 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
     # solution and M'WM = I (from the SVD of a_eq W^-1/2), so the cost is exactly
     # cost_w0 + |v|^2: no linear term, nothing to cancel, whatever the weights.
     # With v = sigma u, sigma the square root of the start's cost, SLSQP sees
-    # |u|^2 <= 1 and its absolute ftol is relative to that cost; each limit row
-    # is divided by its length in v (#7090 reads 4 to 6). The linear programs
-    # and Frank-Wolfe stay in y.
+    # |u|^2 <= 1 and its absolute ftol is relative to that cost. Each limit row
+    # is divided by its length in v, so no row dominates SLSQP's merit function
+    # (#7090 reads 4 to 7). The linear programs and Frank-Wolfe stay in y.
     root = 1.0 / np.sqrt(cost_w)
     a_w = a_eq * root
     zw = root * (np.linalg.pinv(a_w) @ b_eq)
     m_w = root[:, None] * np.linalg.svd(a_w)[2][rank:].T
     a_v, b_v = a_ub @ m_w, b_ub - a_ub @ zw
     if np.max(-b_v, initial=0.0) <= 0.0 and np.all(np.abs(a_eq @ zw - b_eq) <= eq_tol):
-        return zw  # the least cost of the balance meets every limit
+        return zw  # the least cost of the balance meets every limit: exact, no SLSQP stop
     length = np.linalg.norm(a_v, axis=1)
     length = np.where(length > 0.0, length, 1.0)
     a_v, b_v = a_v / length[:, None], b_v / length
