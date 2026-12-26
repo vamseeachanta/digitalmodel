@@ -49,6 +49,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 21 | 2026-12-25 | Count the SCR touchdown soil catalogue (#7289) under Soil; read record fields of a schema that holds one of several row kinds (oneOf). |
 | 22 | 2026-12-25 | Recount the published SCR design bases (#7289): 4 after the SI paper row (Ogbeifun et al. 2021, Table 2). |
 | 23 | 2026-12-25 | Count the DNV-OS-E301 (2010) A206 dominant-effect candidates (#7288) in the load-case row (16 rule rows). |
+| 24 | 2026-12-26 | Count the floating host catalogue (#7304) under Vessels; resolve each citation_ids entry in sources.yml. |
 
 Table 1. Register revision history.
 
@@ -92,6 +93,7 @@ Table 1. Register revision history.
 | Vessels | `data/vessels/processed/crane_summary.csv` | csv | 11 | rows | populated | n_citations | none |
 | Vessels | `data/vessels/processed/particulars.csv` | csv | 42 | rows | populated | n_citations | none |
 | Vessels | `data/vessels/processed/rao_datasets.csv` | csv | 26 | rows | populated | primary_url | none |
+| Vessels | `data/floating_hosts/data.json` | json | 9 | floating host records | populated | citation_ids per row resolved in sources.yml | none |
 | Floating wind platforms | `data/floating_wind_platforms/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
 | Subsea structures for lifting and installation | `data/subsea_lift_structures/data.json` | json | 3 | structure records | populated | citation_id per row resolved in sources.yml | none |
 | Umbilicals and dynamic power cables | `data/umbilicals/data.json` | json | 6 | umbilical line types | populated | citation_id per row resolved in sources.yml | none |
