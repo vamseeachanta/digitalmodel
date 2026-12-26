@@ -42,6 +42,8 @@
   },
   "bolting": {
     "bolt_count_6": "ValueError: supported bolt counts are 4, 8, 12, 16 and 32",
+    "f12_huge_bolt_count": "ValueError: bolt_count is too large for a float",
+    "f12_subnormal_gasket_area": "ValueError: assembly gasket stress overflowed a float; check the input magnitudes",
     "passes_8_bolts": [
       {
         "bolt_order": [
@@ -515,6 +517,10 @@
   "laminar_friction_factor": 0.064,
   "line_sizing": {
     "bare_string_schedule_refused": true,
+    "f13_refusals": {
+      "long_line": "ValueError: pressure_drop_pa overflowed a float (inf); check flow, length, K, elevation, density, viscosity and C",
+      "tiny_flow": "ValueError: pressure_drop_pa overflowed a float (nan); check flow, length, K, elevation, density, viscosity and C"
+    },
     "gas_isothermal": {
       "friction_factor": 0.01638495387177,
       "method": "isothermal",
@@ -623,6 +629,12 @@
     "npsha_m": 11.61399088756
   },
   "pressure": {
+    "f14_refusals": {
+      "huge_pipe": "ValueError: outer radius squared overflows a float",
+      "tiny_design_allowable": "ValueError: required test pressure overflows a float",
+      "tiny_pipe": "ValueError: outer radius squared underflows a float",
+      "underflowing_se": "ValueError: allowable_stress_pa: S*E*W underflows a float"
+    },
     "hydrotest": {
       "thick_wall": {
         "component_limit_satisfied": true,
