@@ -854,9 +854,7 @@ def ring_main_mesh(
     or a second main at a known pressure). The flow each one supplies is
     unknown: it is found by Newton iteration on those flows, each step a
     Hardy Cross balance with the flows given, until every fixed-head node is
-    within 1e-9 m of its head (a finite-difference Jacobian). The pseudo-loop
-    form of Hardy Cross for fixed-head nodes solves the same equations
-    (Jeppson, Analysis of Flow in Pipe Networks, 1976). A negative flow means
+    within 1e-9 m of its head (a finite-difference Jacobian). A negative flow means
     the node takes water from the network; it is reported in ``warnings``.
     Supply nodes on a pump curve are not established.
     """
