@@ -2,15 +2,15 @@
   "artifacts": {
     "README.md": "b27cc6e13dfe7a55f2cfcf4ea413d8ba064877b5894720bd25096a34f6540062",
     "changes.json": "7e87c2a77982873f2c4de65ba933aca99287ca8a2ca69cb49c2003b11594ea20",
-    "index.html": "ea8d83b8ef4ff59687e86939f29ea06d91b1b68285c97c270c5dba22512d403f",
+    "index.html": "84fa9581dd26d7941604499da6059c591ca5cbe6efe172d656bab9bc3831535c",
     "results.json": "f81dcf901df35343cfe10f0d8d25347713d3ed0adddb18319c022c1db8d1b8a2"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_hull_library_module_report.py",
-  "generator_sha256": "caec2dcc77d942fa40f391c1ca53f67d9495774a5aefdaf93c4fe4428103a708",
+  "generator_sha256": "ac3e62e47185a3ce661c31ed91a2dab5eaa19c74b8afaf218eef3753cf3d8e02",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "f111c88ff43854375d85d69f7d08af7db62451ee",
+  "reviewed_source_revision": "726227236812c15f092ad5859f363b4aee7cc698",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -22,7 +22,7 @@
     "src/digitalmodel/hydrodynamics/hull_library/lookup.py": "ed0469a78bc5d0953e11af9e3fccb37e7070c1b5600f2029918d004e59f83bda",
     "src/digitalmodel/hydrodynamics/hull_library/mesh_scaler.py": "6581a30c93a9d27929a25db9c28922a86c789802d69a305d5626bd0b010066c8",
     "src/digitalmodel/hydrodynamics/hull_library/rao_database.py": "3ef9549cd84bb40ebdc2e6741e746289c17f8f6d4de536af15e7c0e1e6c031a9",
-    "src/digitalmodel/hydrodynamics/wave_spectra.py": "7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086",
+    "src/digitalmodel/hydrodynamics/wave_spectra.py": "f6d0f118dd73f245922d8ab14fbfd69522f791a3f767420d599fa13f2b61d92f",
     "tests/reporting/test_hull_library_module_report.py": "9c8e7c554588c6b4f1ba96447cd1fa622408ed73965d222022ddd26b09a26dbc"
   }
 }
