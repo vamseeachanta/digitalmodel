@@ -58,6 +58,6 @@ the catalogue and register. The last command emits one YAML document per case.
 export PYTHONPATH=src
 python -m scripts.riser_capability.build_slor_bsr_catalogue --check
 python scripts/riser_capability/build_database_register.py --check
-python -m pytest tests/riser_database/test_slor_bsr_cases_7295.py -q
+python -m pytest tests/riser_capability/test_slor_bsr_cases_7295.py -q
 python -m digitalmodel.riser_database.slor_bsr_cases
 ```
