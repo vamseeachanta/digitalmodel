@@ -1,0 +1,1 @@
+- `thermal.package_thermal.package_warpage_screen(..., die_layers=n)`: the top n layers cover only the die, so the substrate bends under the die and runs on with its own curvature beyond it (straight for one layer). Without it, results are unchanged. The warpage inputs now go through the shared validator (#8060).
