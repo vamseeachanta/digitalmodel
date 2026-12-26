@@ -10,6 +10,7 @@ Numerical comparison tolerances below concern arithmetic, not design acceptance.
 
 from dataclasses import FrozenInstanceError, asdict, replace
 from datetime import datetime, timedelta
+from decimal import Decimal
 from math import log10, sqrt
 from pathlib import Path
 import runpy
@@ -480,6 +481,13 @@ def test_resistance_domain_edges_are_accepted(value):
 )
 def test_invalid_resistance_is_refused(value):
     with pytest.raises((TypeError, ValueError)):
+        correct_partial_drainage(value, drainage())
+
+
+@pytest.mark.parametrize("value", [Decimal("-1e-400"), Decimal("1e-400")])
+def test_nonzero_resistance_cannot_underflow_to_zero(value):
+    """Both magnitudes are below half the smallest positive binary64 value."""
+    with pytest.raises(ValueError, match="resistance_pa"):
         correct_partial_drainage(value, drainage())
 
 

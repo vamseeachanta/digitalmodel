@@ -476,8 +476,8 @@ def correct_partial_drainage(
 
     ``resistance_pa`` is None (a row without qn, reported NOT_EVALUATED with no
     measured value) or a finite real scalar >= 0 Pa; booleans, NaN, infinity,
-    complex values, text and masked entries are refused. ``assessment`` must be
-    a ``DrainageAssessment``.
+    complex values, text and masked entries are refused. A nonzero resistance
+    must remain nonzero as a float. ``assessment`` must be a ``DrainageAssessment``.
     """
     if not isinstance(assessment, DrainageAssessment):
         raise TypeError("assessment must be a DrainageAssessment")
@@ -487,6 +487,8 @@ def correct_partial_drainage(
             reason += "; " + assessment.reason
         return DrainageCorrection(None, None, NOT_EVALUATED, reason)
     measured = non_negative("resistance_pa", resistance_pa)
+    if measured == 0 and resistance_pa != 0:
+        raise ValueError("resistance_pa underflows to zero as a float")
     reason = "published backbone fit and its calibration are unavailable"
     if assessment.status != EVALUATED:
         reason += "; " + assessment.reason
