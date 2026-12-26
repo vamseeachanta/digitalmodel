@@ -1,0 +1,1 @@
+- `subsea.pipeline.uplift_resistance.jetted_clay_uplift`: DNV-RP-F110 (October 2007) Table B-8 jetted-clay uplift resistance, with the consolidated height by Eq. (B.31) and (B.32) and the trench-wall limit by Eq. (B.33) (#7717).
