@@ -7406,6 +7406,7 @@
   "tests/scripts/test_suggest_model.py": "platform",
   "tests/scripts/test_synthetic_tank_3d_smoke.py": "platform",
   "tests/scripts/test_testing_script_imports.py": "platform",
+  "tests/scripts/test_testmon_shadow.py": "platform",
   "tests/scripts/test_thermal_ci_registration.py": "platform",
   "tests/scripts/test_trust_report.py": "platform",
   "tests/scripts/test_unit_borders.py": "platform",
