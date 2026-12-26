@@ -310,3 +310,14 @@ def test_report_retains_small_geometry(block, tmp_path):
     assert "Shell tilt: 0.04 mm/m." in report
     assert "<td>tilt_angle_deg</td><td>0.00229</td>" in report
     assert "<td>maximum_absolute_residual_mm</td><td>0.02</td>" in report
+
+
+@pytest.mark.parametrize("section,key,value", [
+    ("edge", "radial_extent_m", 11),
+    ("bottom_profile", "distances_m", [0, 1, 3, 11]),
+])
+def test_survey_cannot_span_more_than_the_diameter(block, section, key, value):
+    """The longest straight chord in a tank of radius 5 m is 10 m."""
+    block[section][key] = value
+    with pytest.raises(ValueError, match="diameter_m"):
+        assess(block)

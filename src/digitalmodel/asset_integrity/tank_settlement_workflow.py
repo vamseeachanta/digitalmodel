@@ -81,6 +81,11 @@ def assess(block):
         else:
             flags.append(f"MISSING_{name.upper()}_SURVEY")
             notes.append(f"No {name} survey supplied; missing measurements are not zero.")
+    # No straight survey chord can exceed the tank diameter.
+    if geometry["edge"] and geometry["edge"]["radial_extent_m"] > tank["diameter_m"]:
+        raise ValueError("edge radial_extent_m exceeds diameter_m")
+    if geometry["bottom"] and geometry["bottom"]["profile_span_m"] > tank["diameter_m"]:
+        raise ValueError("bottom_profile span exceeds diameter_m")
     checks = {name: {"status": "NOT_EVALUATED", "allowable": None,
                      "reason": CRITERIA_GAP}
               for name in ("planar_tilt", "out_of_plane", "edge", "bottom")}
