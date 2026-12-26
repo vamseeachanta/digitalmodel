@@ -292,6 +292,30 @@ rows:
   C4_evidence: [{file: src/digitalmodel/solvers/calculix/nozzle.py, line: 77}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
+- module: src/digitalmodel/solvers/elmer/coaxial.py
+  calls:
+  - 236
+  - 241
+  C1: not-assessed
+  C2: absent
+  finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
+    or job containment found (ElmerGrid and ElmerSolver)
+  evidence:
+  - file: src/digitalmodel/solvers/elmer/coaxial.py
+    line: 235
+  - file: src/digitalmodel/solvers/elmer/coaxial.py
+    line: 236
+  - file: src/digitalmodel/solvers/elmer/coaxial.py
+    line: 241
+  C3: not-assessed
+  C4: present
+  C4_note: 'SaveData tables are read by the column names in their .names file; an empty table, an invalid
+    column number, nonfinite values, a scalars.dat without exactly one row or a line.dat with the wrong
+    sample count are refused'
+  C4_evidence: [{file: src/digitalmodel/solvers/elmer/coaxial.py, line: 259}, {file: src/digitalmodel/solvers/elmer/coaxial.py,
+      line: 244}]
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/ghs/_sentinel.py
   calls:
   - 33

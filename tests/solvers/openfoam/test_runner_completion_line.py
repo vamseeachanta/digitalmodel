@@ -93,6 +93,7 @@ def test_exit_code_and_markers_still_win_over_missing_end():
     assert "FOAM FATAL ERROR" in _detect("--> FOAM FATAL ERROR\nEnd\n")
 
 
+@pytest.mark.usefixtures("foam_install")
 def test_runner_fails_a_stage_whose_log_lacks_end(tmp_path: Path, monkeypatch):
     case = tmp_path / "case"
     for sub in ("system", "constant", "0"):
