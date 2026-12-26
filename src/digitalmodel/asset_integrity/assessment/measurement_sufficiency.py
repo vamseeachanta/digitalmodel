@@ -162,7 +162,7 @@ class MeasurementSufficiency:
         reasons: list = []
         actions: list = []
 
-        if not math.isfinite(rsf) or level2_result.get("verdict") == "NOT_EVALUATED":
+        def unevaluated_strength() -> SufficiencyResult:
             reasons.append(
                 "Level 2 strength was not evaluated; field "
                 "measurements cannot be judged sufficient for a verdict."
@@ -176,6 +176,9 @@ class MeasurementSufficiency:
                 status="ESCALATE", confidence="low",
                 reasons=reasons, actions=actions, metrics=metrics,
             )
+
+        if not math.isfinite(rsf):
+            return unevaluated_strength()
         # A sufficiency verdict needs the Level 1 thickness margin (#3279 A17).
         margin_in = _real(level1_result.get("margin_in"), "level1_result['margin_in']")
         # margin_in = t_mm - t_min; a Level 1 ACCEPT with a negative margin
@@ -285,6 +288,10 @@ class MeasurementSufficiency:
             )
 
         # --- Precedence 3: data adequate → sufficient or escalate by verdict ---
+        # A finite reference RSF cannot authorize demobilisation. Preserve
+        # any specific TAKE_MORE actions above when field data are incomplete.
+        if level2_result.get("verdict") == "NOT_EVALUATED":
+            return unevaluated_strength()
         if l1_pass and within_limit(rsf_a, rsf):
             comfortable = metrics["t_margin_in"] >= 2.0 * self.ut_tolerance_in
             reasons.append(
