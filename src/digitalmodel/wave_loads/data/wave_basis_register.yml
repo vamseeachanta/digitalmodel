@@ -175,7 +175,15 @@ values:
     clause: "Sec. 6.7.2.1-6.7.2.2, p. 56 wake amplification factor psi(KC) for KC < 12 (equations not checked against the page image)"
     clause_status: to verify
     assumed: "not confirmed in the 23 Dec 2026 multi-source check: expressions match C205 2010 6.7.2.2 and 2014 exactly; DNV only; docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml (wave.dnv.wake_amplification)"
-    meaning: "KC dependence of the drag coefficient below KC = 12"
+    meaning: "Below KC = 12 evaluate psi at C_DS = 0.65 and 1.05 and interpolate linearly in C_DS between them."
+  dnv.cd.steady_current_ratio:
+    value: 0.4
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.7.2.4, p. 56, steady Cd option for U > 0.4 u_m"
+    clause_status: to verify
+    assumed: "The current threshold comes from the review calculation. Independent confirmation against the publisher copy is pending."
+    meaning: "Ratio of uniform current speed to wave velocity amplitude above which the Morison comparison uses C_DS."
   dnv.cd.wake_amplification_high_kc:
     value: null
     unit: "-"

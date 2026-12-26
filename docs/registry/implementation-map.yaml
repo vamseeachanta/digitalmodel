@@ -38325,7 +38325,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: load_riser_tensioners
-  line: 787
+  line: 1026
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -43694,14 +43694,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: CatalogueValidationError
-  line: 51
+  line: 60
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: _validate
-  line: 506
+  line: 625
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -58940,21 +58940,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: load_lateral_buckling
-  line: 633
+  line: 752
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: load_on_bottom_stability
-  line: 675
+  line: 794
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: load_riser_buoyancy
-  line: 766
+  line: 1005
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -60557,7 +60557,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/process_piping/floater_screen.py
   symbol: fire_water_demand
-  line: 791
+  line: 1170
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -62209,7 +62209,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: load_seabed_roughness
-  line: 682
+  line: 822
   families:
   - linear-wave-kinematics
   disposition: needs_review

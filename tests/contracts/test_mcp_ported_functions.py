@@ -627,6 +627,20 @@ def _output(result, output):
 
 
 @pytest.mark.contracts
+def test_cover_screen_source_keeps_fixture_and_hand_calculation():
+    source = next(e["source"] for e in ENTRIES if e["tool"] == "buried_pipe_cover_screen")
+    assert "#7717" in source and "buried_pipe_cover_screen.json" in source
+    assert "7091.43 N/m" in source
+
+
+@pytest.mark.contracts
+def test_pad_bearing_source_names_asd_combination():
+    entry = next(e for e in ENTRIES if e["tool"] == "equipment_pad_bearing_check")
+    assert "ASCE 7-16 2.4.5 (8)" in entry["source"]
+    assert entry["expected"] == 31.09
+
+
+@pytest.mark.contracts
 def test_table_and_calls_cover_the_same_functions():
     names = [_id(e) for e in ENTRIES]
     assert len(names) == len(set(names)), "duplicate function names in the table"

@@ -46,6 +46,10 @@ S1, S2, SI = 33.98233389229489, 34.78393276594215, 23.72414455730424
 A = math.pi * D**2 / 4
 CD_DNV, CM_DNV = 1.415287004223545, 1.6558416363253716
 
+SMOOTH = dict(diameter_m=2.0, water_depth_m=30.0, wave_height_m=1.0, wave_period_s=8.0,
+              current_speed_ms=2.0, roughness_m=0.0, surface="smooth", storm_type="tropical",
+              kinematics_factor=0.90, stretching="none")
+
 
 def _peak(cd, cm, fk, b, current, stretch=False, n=200_000):
     """Grid maximum of the closed-form F(theta) on [0, pi/2] (Wheeler: times (1 + a cos/d))."""
@@ -62,6 +66,69 @@ def _peak(cd, cm, fk, b, current, stretch=False, n=200_000):
 
 def _row(result, code):
     return next(r for r in result["codes"] if r["code"] == code)
+
+
+def test_current_dominated_drag_uses_steady_cd():
+    # C205 (2010) 6.7.2.4, U = 2 > 0.4 x 0.4085 m/s. Airy peak from F(theta) above.
+    row = _row(code_sensitivity("morison_member", SMOOTH, DNV), DNV)
+    assert row["steps"]["drag coefficient"]["value"] == pytest.approx(0.65)
+    assert row["value"] == pytest.approx(114477, abs=1)
+    assert "6.7.2.4" in row["basis"]
+
+
+def test_current_dominated_high_kc_needs_no_wake_figure():
+    case = dict(SMOOTH, diameter_m=1, wave_height_m=6)
+    row = _row(code_sensitivity("morison_member", case, DNV), DNV)
+    assert row["steps"]["drag coefficient"]["value"] == pytest.approx(0.65)
+    assert row["steps"]["inertia coefficient"]["value"] == pytest.approx(1.6)
+
+
+def test_deep_short_wave_resolves_surface_layer():
+    case = dict(SMOOTH, diameter_m=1.2, water_depth_m=3000, wave_height_m=0.74,
+                wave_period_s=2, current_speed_ms=0)
+    row = _row(code_sensitivity("morison_member", case, API), API)
+    # Deep-water Airy integrals, tanh(kd) = 1 to machine precision.
+    inertia = RHO * 1.6 * math.pi * 1.2**2 / 4 * 0.9 * 9.80665 * 0.37
+    drag = 0.5 * RHO * 0.65 * 1.2 * 0.9**2 * 9.80665 * 0.37**2 / 2
+    assert row["value"] == pytest.approx(inertia, rel=1e-7)
+    assert row["steps"]["drag-only base shear"]["value"] == pytest.approx(drag, rel=1e-7)
+
+
+def test_intermediate_roughness_interpolates_wake_factors():
+    case = dict(SMOOTH, diameter_m=3, wave_height_m=1.5, wave_period_s=6,
+                current_speed_ms=0, roughness_m=0.003, surface="rough")
+    steps = _row(code_sensitivity("morison_member", case, DNV), DNV)["steps"]
+    # C205 (2010) 6.7.2.2, KC = 1.575 and C_DS = 0.85, halfway between endpoints.
+    psi = (0.2969230769230769 + 0.4657142857142857) / 2
+    assert steps["drag coefficient"]["value"] == pytest.approx(0.85 * psi)
+    assert steps["drag-only base shear"]["value"] == pytest.approx(1396.65, abs=0.01)
+
+
+@pytest.mark.parametrize("surface,k", [("smooth", 0.020), ("rough", 0.0002)])
+def test_contradictory_surface_at_endpoints(surface, k):
+    with pytest.raises(ValueError, match="surface"):
+        code_sensitivity("morison_member", dict(SMOOTH, roughness_m=k, surface=surface), API)
+
+
+def test_high_kc_factor_above_figure_ordinate():
+    case = dict(SMOOTH, diameter_m=1, wave_height_m=6, current_speed_ms=0, psi_high_kc=10)
+    with pytest.raises(ValueError, match="psi_high_kc"):
+        code_sensitivity("morison_member", case, DNV)
+
+
+def test_low_kc_shared_coefficients_and_iso_source():
+    result = code_sensitivity("morison_member", SMOOTH, API)
+    api, iso = _row(result, API), _row(result, ISO)
+    assert api["value"] == iso["value"] == pytest.approx(106362, abs=1)
+    assert "same storm coefficients at every KC" in result["note"]
+    assert "caller-supplied" in iso["basis"] and "Table A.2" in iso["basis"]
+    assert "[confirmed]" in iso["basis"] and "Every clause" not in result["note"]
+
+
+def test_drag_scaling_with_current():
+    result = code_sensitivity("morison_member", SMOOTH, API)
+    assert "wave-only drag" in result["note"] and "(F_k u + b U)" in result["note"]
+    assert _row(result, API)["steps"]["drag-only base shear"]["value"] == pytest.approx(95108.86, abs=0.01)
 
 
 def test_closed_forms_reproduce_the_written_values():
@@ -209,6 +276,8 @@ def test_reynolds_below_the_post_critical_range_is_noted():
     ("kinematics_factor", 0.90, "outside"),          # extratropical range 0.95-1.0
     ("storm_type", "monsoon", "storm_type"),
     ("structure", "tripod", "structure"),
+    ("structure", [], "structure"),
+    ("structure", {}, "structure"),
     ("surface", "smooth", "rough"),                  # Delta 0.0133 > 1e-2 is fully rough under C_DS
     ("roughness_m", -0.01, "roughness"),
     ("current_speed_ms", -0.5, "current"),

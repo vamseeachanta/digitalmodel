@@ -963,6 +963,8 @@ def ring_main_mesh(
             n = _node_name(name, key)
             if n not in nodes:
                 raise ValueError(f"{name} names node {n!r}, which no pipe connects")
+            if name == "supply_heads_m" and n in out:
+                raise ValueError(f"{name} has duplicate fixed head for node {n!r}")
             out[n] = out.get(n, 0.0) + _number(f"{name}[{n!r}]", value, allow_zero=True,
                                                allow_negative=allow_negative)
         return out
@@ -1026,13 +1028,13 @@ def ring_main_mesh(
                                               kinematic_viscosity_m2_s))
     live_pipes = [parsed[i][0] for i in live]
     names = list(fixed) + list(curves)
-    stated, stated_total = dict(feed), given
+    stated = dict(feed)
 
     def balance(extra: list[float]):
         supplied = dict(stated)
         supplied.update(zip(names, extra))
-        demands = {n: (take.get(n, 0.0) - supplied.get(n, 0.0)) / 3600.0 for n in reach}
-        demands[root] = -(total - stated_total - math.fsum(extra)) / 3600.0
+        demands = {n: (take.get(n, 0.0) - supplied.get(n, 0.0)) / 3600.0 for n in reach if n != root}
+        demands[root] = -math.fsum(demands.values())
         return solve_network(live_pipes, demands, reference_node=root, reference_head_m=0.0,
                              fluid=fluid, method="colebrook", tolerance_m=1e-10)
 
@@ -1048,8 +1050,14 @@ def ring_main_mesh(
             return [heads_now[n] - (fixed[n] if n in fixed else _curve_head(curves[n], q))
                     for n, q in zip(names, x)]
 
-        for _ in range(60):
+        try:
             r = misfit(extra)
+        except RuntimeError:
+            # A single supply can stall the initial loop balance. Share the
+            # remaining demand with the reference node and retry once.
+            extra = [(total - given) / (len(names) + 1)] * len(names)
+            r = misfit(extra)
+        for _ in range(60):
             head_residual = max(abs(v) for v in r)
             if head_residual <= 1e-9:
                 break
@@ -1071,7 +1079,7 @@ def ring_main_mesh(
                 except RuntimeError:
                     r_trial = None
                 if r_trial is not None and max(abs(v) for v in r_trial) < head_residual:
-                    extra = trial
+                    extra, r = trial, r_trial
                     break
                 t *= 0.5
             else:

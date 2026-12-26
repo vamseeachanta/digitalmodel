@@ -59,22 +59,30 @@ def _c_pi(cds: float) -> float:
     return 1.50 - 0.024 * (12.0 / cds - 10.0)
 
 
+def _check_psi_high_kc(value: float) -> float:
+    psi = _positive(value, "psi_high_kc")
+    if psi > 2.0:
+        raise ValueError("psi_high_kc exceeds 2 (DNV-RP-C205 2010 Figure 6-5)")
+    return psi
+
+
 def dnv_wake_amplification(kc: float, cds: float, psi_high_kc: float | None = None) -> float:
     """DNV-RP-C205 wake amplification factor psi(KC) (register ``dnv.cd.wake_amplification``)."""
     kc = _check_kc(kc)
     _check_cds(cds)
-    cp = _c_pi(cds)
     if kc >= 12.0:
         if psi_high_kc is None:
             raise MissingCodeValue(
                 "dnv.cd.wake_amplification_high_kc: psi for KC >= 12 is read from a figure in "
                 "DNV-RP-C205 Sec. 6.7.2; pass psi_high_kc")
-        # A zero, negative or non-finite psi gave a zero or negative Cd (#7111).
-        try:
-            psi = _positive(psi_high_kc, "psi_high_kc")
-        except ValueError as exc:
-            raise ValueError(f"psi_high_kc must be finite and > 0, got {psi_high_kc!r}") from exc
-        return psi
+        return _check_psi_high_kc(psi_high_kc)
+    # C205 (2010) 6.7.2.2. All KC branches add the same offset at both
+    # endpoints, so interpolating C_pi interpolates the wake factors exactly.
+    if 0.65 < cds < 1.05:
+        fraction = (cds - 0.65) / (1.05 - 0.65)
+        cp = _c_pi(0.65) + fraction * (_c_pi(1.05) - _c_pi(0.65))
+    else:
+        cp = _c_pi(cds)
     if kc >= 2.0:
         return cp + 0.10 * (kc - 12.0)
     if kc >= 0.75:

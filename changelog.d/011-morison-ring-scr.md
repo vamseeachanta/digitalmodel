@@ -1,0 +1,1 @@
+- Correct Morison loads for dominant current, short waves and intermediate roughness. Check wave inputs, fixed-head ring balances and riser section lengths and drag entries. Correct the API and ISO comparison and the cover and bearing references.

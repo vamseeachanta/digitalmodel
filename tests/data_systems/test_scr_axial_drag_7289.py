@@ -101,3 +101,22 @@ def test_loader_refuses_negative_cdz(tmp_path):
 
     with pytest.raises(catalogues.CatalogueValidationError):
         catalogues.load_scr_configurations(_bad_catalogue(tmp_path, negative))
+
+
+@pytest.mark.parametrize("edit", ["duplicate", "missing"])
+def test_axial_drag_requires_each_source_type_once(tmp_path, edit):
+    target = tmp_path / "scr_configurations"
+    shutil.copytree(DIRECTORY, target)
+    path = target / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    row = data["records"][0]
+    axial = row["axial_drag"]["line_type_cdz"]
+    normal = row["normal_drag"]["line_type_cdn"]
+    if edit == "duplicate":
+        axial.append({"line_type": "Riser Pipe", "cdz": 0.008})
+        normal.append(copy.copy(normal[2]))
+    else:
+        assert axial.pop(1)["line_type"] == normal.pop(1)["line_type"] == "Straked"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(catalogues.CatalogueValidationError, match="line type"):
+        catalogues.load_scr_configurations(target)

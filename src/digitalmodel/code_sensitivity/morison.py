@@ -64,10 +64,10 @@ def check_inputs(inputs: Mapping[str, Any]) -> None:
         raise ValueError("surface must be 'smooth' or 'rough' (API RP 2A-WSD / ISO 19902 coefficient set)")
     # One surface, two descriptions: refuse a pair that DNV C_DS(Delta) places at the other end.
     ratio = roughness / inputs["diameter_m"]
-    if inputs["surface"] == "smooth" and ratio > 1e-2:
-        raise ValueError(f"surface 'smooth' with k/D = {ratio:.3g} > 1e-2: DNV-RP-C205 treats it as fully rough")
-    if inputs["surface"] == "rough" and ratio < 1e-4:
-        raise ValueError(f"surface 'rough' with k/D = {ratio:.3g} < 1e-4: DNV-RP-C205 treats it as smooth")
+    if inputs["surface"] == "smooth" and ratio >= 1e-2:
+        raise ValueError(f"surface 'smooth' with k/D = {ratio:.3g} >= 1e-2: DNV-RP-C205 treats it as fully rough")
+    if inputs["surface"] == "rough" and ratio <= 1e-4:
+        raise ValueError(f"surface 'rough' with k/D = {ratio:.3g} <= 1e-4: DNV-RP-C205 treats it as smooth")
     if inputs["storm_type"] not in _STORMS:
         raise ValueError(f"storm_type must be one of {_STORMS}")
     fk = _finite("kinematics_factor", inputs["kinematics_factor"])
@@ -79,12 +79,13 @@ def check_inputs(inputs: Mapping[str, Any]) -> None:
         raise ValueError(f"kinematics_factor {fk} outside {key} range {low}-{high} for a "
                          f"{inputs['storm_type']} storm")
     blockage = _wave_register()["api2a.current.blockage"].require()
-    if inputs["structure"] not in blockage:
+    if not isinstance(inputs["structure"], str) or inputs["structure"] not in blockage:
         raise ValueError(f"structure must be one of {sorted(blockage)} (api2a.current.blockage)")
     if inputs["stretching"] not in ("wheeler", "none"):
         raise ValueError("stretching must be 'wheeler' or 'none'")
     if inputs["psi_high_kc"] is not None:
-        _finite("psi_high_kc", inputs["psi_high_kc"])
+        from digitalmodel.wave_loads.coefficients import _check_psi_high_kc
+        _check_psi_high_kc(_finite("psi_high_kc", inputs["psi_high_kc"]))
     from digitalmodel.wave_loads.theory import breaking_height, wave_number
     h, t, d = inputs["wave_height_m"], inputs["wave_period_s"], inputs["water_depth_m"]
     hb = breaking_height(t, d)
@@ -100,8 +101,8 @@ def run(code: str):
     def calculate(inputs: Mapping[str, Any]) -> CodeRun:
         from digitalmodel.current_loads.codes import dnv_cd_reynolds_check, dnv_cd_steady
         from digitalmodel.current_loads.profiles import slab_profile
-        from digitalmodel.wave_loads.coefficients import (api_coefficients, dnv_coefficients, iso_coefficients,
-                                                          keulegan_carpenter)
+        from digitalmodel.wave_loads.coefficients import (Coefficients, api_coefficients, dnv_cm, dnv_coefficients,
+                                                          iso_coefficients, keulegan_carpenter)
         from digitalmodel.wave_loads.loads import morison_member_load
         from digitalmodel.wave_loads.sources import MissingCodeValue
 
@@ -114,19 +115,25 @@ def run(code: str):
             fk = float(reg["dnv.kinematics_factor"].require())
             blockage = 1.0
             kc = keulegan_carpenter(fk * u_m, period, diameter)
-            try:
-                coeff = dnv_coefficients(kc, inputs["roughness_m"] / diameter, inputs["psi_high_kc"])
-            except MissingCodeValue as exc:
-                raise NotAvailable(f"KC = {kc:.2f} >= 12: {exc}") from None
             cds = dnv_cd_steady(inputs["roughness_m"] / diameter)
+            steady_key = "dnv.cd.steady_current_ratio"
+            if inputs["current_speed_ms"] > reg[steady_key].require() * u_m:
+                coeff = Coefficients(cds, dnv_cm(kc, cds), (steady_key, "dnv.cm.kc"))
+                drag_basis = _cite(steady_key)
+            else:
+                try:
+                    coeff = dnv_coefficients(kc, inputs["roughness_m"] / diameter, inputs["psi_high_kc"])
+                except MissingCodeValue as exc:
+                    raise NotAvailable(f"KC = {kc:.2f} >= 12: {exc}") from None
+                drag_basis = _cite("dnv.cd.wake_amplification")
+                if kc >= 12.0:
+                    drag_basis = _cite("dnv.cd.wake_amplification_high_kc")
+                    notes.append(f"psi = {inputs['psi_high_kc']} at KC >= 12 is a caller input from Figure 6-5")
             extra = {"steady-flow drag coefficient C_DS": Step(cds, DEFAULT_VALUE),
                      "wake amplification factor psi": Step(coeff.cd / cds, DEFAULT_VALUE)}
-            if kc >= 12.0:
-                notes.append(f"psi = {inputs['psi_high_kc']} at KC >= 12 is a caller input read from the "
-                             "DNV-RP-C205 figure; the register does not hold the curve")
             basis = ("DNV-RP-C205 (October 2010). " + _cite("dnv.cd.steady_smooth", "dnv.cd.steady_rough",
                                                              register=_current_register())
-                     + "; " + _cite("dnv.cd.wake_amplification", "dnv.cm.kc", "dnv.kinematics_factor")
+                     + "; " + drag_basis + "; " + _cite("dnv.cm.kc", "dnv.kinematics_factor")
                      + "; current blockage: no DNV-RP-C205 rule held, none applied (not established)")
             fmt = "Cd and Cm by roughness and KC; F_k 1.0; no blockage"
         else:
@@ -141,14 +148,19 @@ def run(code: str):
                                                               "api2a.kinematics_factor", "api2a.current.blockage")
                          + "; KC adjustment of Cd and Cm (commentary) not held: not established")
             else:
-                basis = ("ISO 19902 and ISO 19901-1 (editions not recorded). "
+                basis = ("ISO 19902 and ISO 19901-1. "
                          + _cite("iso19902.cd_cm", "iso19901.kinematics_factor", "iso19902.current.rule"))
-            fmt = "storm Cd and Cm by surface; F_k by storm type; blockage by structure"
+            factor = "API storm range" if code == API else "caller-supplied ISO spreading factor"
+            fmt = f"storm Cd and Cm by surface; F_k from {factor}; API blockage by structure"
         current = slab_profile(inputs["current_speed_ms"], depth) if inputs["current_speed_ms"] > 0 else None
+
+        # Gauss points nearest the surface are O(depth / n_z²) apart.
+        # Resolve the Airy drag layer of thickness 1/(2k) even in deep water.
+        n_z = max(64, math.ceil(3.5 * math.sqrt(wave.k * depth)))
 
         def load(cd: float, cm: float):
             return morison_member_load(wave, diameter, cd, cm, current=current, kinematics_factor=fk,
-                                       blockage=blockage)
+                                       blockage=blockage, n_z=n_z)
 
         both, drag, inertia = load(coeff.cd, coeff.cm), load(coeff.cd, 0.0), load(0.0, coeff.cm)
         re = dnv_cd_reynolds_check(diameter, fk * u_m + blockage * inputs["current_speed_ms"])
@@ -193,17 +205,16 @@ MORISON_MEMBER = ModuleEntry(
         OtherCode("API RP 2A-WSD commentary KC adjustment", "Cd and Cm KC adjustment figures not held "
                   "(register api2a.coeff.kc_adjustment); the API row uses the storm values unadjusted"),
         OtherCode("DNV-RP-C205 psi at KC >= 12", "read from a figure the register does not hold; "
-                  "the DNV row needs psi_high_kc as an input there"),
+                  "the DNV row needs psi_high_kc unless the steady Cd option applies"),
         OtherCode("NORSOK N-003", "no function in digitalmodel.wave_loads"),
         OtherCode("Stream-function wave rows", "theory is held common here; the theory step is in "
                   "digitalmodel.wave_loads.codes.spread_by_step"),
     ),
-    note="Physics: DNV-RP-C205 Cd and Cm follow KC and roughness (drag amplification near KC 10, inertia "
-         "falling with KC); API RP 2A-WSD and ISO 19902 use storm values calibrated for high KC, so the two "
-         "agree at high KC and part below it. Reynolds number decides whether post-critical values apply at all. "
-         "Convention: F_k (DNV 1.0 for a long-crested design wave; API/ISO 0.85-1.0 by storm type) scales "
-         "velocity and acceleration, so drag by F_k squared; the current blockage factor (API/ISO by structure, "
-         "none held for DNV) scales the current only. ISO 19902 holds the API values. "
-         "Every clause in the wave register is 'to verify'; the C_DS clause (Sec. 6.7.1.5 p. 56) is confirmed.",
+    note="DNV-RP-C205 uses KC and roughness, with steady Cd for U > 0.4 u_m and F_k = 1. "
+         "The API and ISO rows use the same storm coefficients at every KC and share the API blockage "
+         "factor b and caller-supplied F_k. Only API supplies the storm ranges checked here. "
+         "Each row reports clause status from the registers. F_k scales wave velocity u and acceleration. "
+         "The wave-only drag scales with F_k squared. With current U, drag varies as "
+         "(F_k u + b U) |F_k u + b U|.",
     check_inputs=check_inputs,
 )

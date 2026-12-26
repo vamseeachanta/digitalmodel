@@ -357,7 +357,8 @@ def _check_straked_section(section: dict[str, Any], row: dict[str, Any]) -> None
     top = row.get("flex_joint_section") or row.get("stress_joint") or {"length_m": 0.0}
     if not math.isclose(section["start_arc_length_m"], top["length_m"], rel_tol=1e-12, abs_tol=1e-12):
         raise CatalogueValidationError("straked section: must start at the end of the End A section")
-    if top["length_m"] + section["length_m"] + row["flowline_section"]["length_m"] >= row["line_length_m"]:
+    used = top["length_m"] + section["length_m"] + row["flowline_section"]["length_m"]
+    if used > row["line_length_m"] or math.isclose(used, row["line_length_m"], rel_tol=1e-12, abs_tol=1e-12):
         raise CatalogueValidationError("straked section: End A, straked and flowline must leave riser pipe")
     cdn = {item["line_type"]: item["cdn"] for item in row.get("normal_drag", {}).get("line_type_cdn", [])}
     if section["line_type"] in cdn and cdn[section["line_type"]] != section["cdn"]:
@@ -374,7 +375,11 @@ def _check_axial_drag(drag: dict[str, Any], row: dict[str, Any]) -> None:
     if normal and names != normal:
         raise CatalogueValidationError("axial drag: line types differ from normal_drag (names and order)")
     straked = row["straked_section"]
-    if dict(zip(names, (item["cdz"] for item in cdz))).get(straked["line_type"], straked["cdz"]) != straked["cdz"]:
+    top = row.get("flex_joint_section") or row["stress_joint"]
+    required = {top["line_type"], straked["line_type"], "Riser Pipe", row["flowline_section"]["line_type"]}
+    if len(required) != 4 or len(names) != 4 or set(names) != required:
+        raise CatalogueValidationError("axial drag: expected each of the four section line types exactly once")
+    if cdz[names.index(straked["line_type"])]["cdz"] != straked["cdz"]:
         raise CatalogueValidationError("axial drag: Cdz differs from the straked section for its line type")
 
 

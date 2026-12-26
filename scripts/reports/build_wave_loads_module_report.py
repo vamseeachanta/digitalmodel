@@ -52,7 +52,7 @@ INVENTORY = {
     "api_coefficients": ("Surface smooth or rough.", "API RP 2A-WSD storm Cd and Cm from the register."),
     "dnv_cm": ("KC [-]; C_DS [-].", "DNV-RP-C205 C_M = 2.0 for KC < 3, else max(2.0 - 0.044 (KC - 3), 1.6 - (C_DS - 0.65))."),
     "dnv_coefficients": ("KC [-]; roughness k/D [-]; psi at KC >= 12 [-].", "Cd = C_DS psi(KC) and Cm."),
-    "dnv_wake_amplification": ("KC [-]; C_DS [-]; psi at KC >= 12 [-].", "psi(KC) for KC < 12; the caller psi at KC >= 12, which must be finite and > 0."),
+    "dnv_wake_amplification": ("KC [-]; C_DS [-]; psi at KC >= 12 [-].", "psi(KC) for KC < 12. At KC >= 12 the caller supplies 0 < psi <= 2 (Figure 6-5)."),
     "keulegan_carpenter": ("u_m [m/s]; T [s]; D [m].", "KC = u_m T / D; finite real inputs only."),
     "RHO_SEAWATER": ("-", "1025 kg/m3."),
     "WaveLoad": ("-", "Maximum base shear [N] and seabed overturning moment [N m] with their phases, crest velocity and inputs."),
@@ -210,6 +210,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>Per metre f = 0.5 &rho; Cd D |u| u + &rho; Cm (&pi; D<sup>2</sup>/4) a, with u = F<sub>k</sub> u<sub>w</sub> + b U<sub>c</sub>(s') and a = F<sub>k</sub> (T<sub>app</sub>/T) du<sub>w</sub>/dt. Base shear F = &int; f dz and seabed moment M = &int; f (z + d) dz, each maximised over the cycle (720-point phase scan and a bounded refinement). KC = u<sub>m</sub> T / D at still water level. DNV-RP-C205: Cd = C<sub>DS</sub> &psi;(KC), &psi; = C<sub>&pi;</sub> + 0.10 (KC - 12) for 2 &le; KC &lt; 12, C<sub>&pi;</sub> - 1.0 for 0.75 &le; KC &lt; 2, C<sub>&pi;</sub> - 1.0 - 2.0 (KC - 0.75) below, C<sub>&pi;</sub> = 1.50 - 0.024 (12 / C<sub>DS</sub> - 10); C<sub>M</sub> = 2.0 for KC &lt; 3, else max(2.0 - 0.044 (KC - 3), 1.6 - (C<sub>DS</sub> - 0.65)) [S, R].</p>
+<p>For KC below 12 the wake equations use the smooth and rough endpoints. At intermediate roughness, interpolate &psi; linearly between the values at C<sub>DS</sub> = 0.65 and 1.05 (DNV-RP-C205 2010, 6.7.2.2) [S, R].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>

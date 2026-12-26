@@ -109,6 +109,23 @@ def test_spot_values():
         assert section["id_m"] == pytest.approx(row["riser_pipe_id_m"], rel=1e-12)
 
 
+def test_spar_requires_positive_riser_length_beyond_roundoff(tmp_path):
+    directory = tmp_path / "catalogue"
+    shutil.copytree(DIRECTORY, directory)
+    path = directory / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    row = next(r for r in data["records"] if r["id"] == "a05-spar-flexjoint")
+    # 2990.088 - 2.7432 - 600 = 2387.3448 m, leaving no riser pipe.
+    row["flowline_section"]["length_m"] = 600
+    row["straked_section"]["length_m"] = 2387.3448
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(catalogues.CatalogueValidationError, match="leave riser pipe"):
+        catalogues.load_scr_configurations(directory)
+    row["straked_section"]["length_m"] -= 0.001
+    path.write_text(json.dumps(data), encoding="utf-8")
+    catalogues.load_scr_configurations(directory)
+
+
 @pytest.mark.parametrize("edit", ["missing", "od", "bore", "start", "length", "cdn", "layer"])
 def test_bad_straked_section_refused(tmp_path, edit):
     directory = tmp_path / "catalogue"
