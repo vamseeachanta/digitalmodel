@@ -28,9 +28,12 @@ leaves out is named in ``MODULAR_BRIDGE_GAPS``. Nothing is run in a licensed
 solver.
 
 Limits:
-- The balance leaves out the flexible jumpers hung from the can (catalogued
-  separately, #7302) and any coating; it is a static screen, not the static
-  solution, which the solver finds.
+- ``tower_balance`` leaves out the flexible jumpers hung from the can
+  (catalogued separately, #7302) and any coating; ``tower_balance_with_jumpers``
+  adds each jumper's vertical load on the can from an elastic catenary between
+  its cited end positions (``jumper_can_load``), with the can at its initial
+  position. Both are static screens, not the static solution, which the solver
+  finds.
 - The base is the example's anchor point; base foundation, tether and
   flex-joint or stress-joint data are not given in the example and are
   recorded as not established.
@@ -498,3 +501,137 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
             "lines": lines,
         },
     }
+
+
+def _elastic_catenary_ends(H: float, v0: float, w: float, length: float, ea: float
+                           ) -> tuple[float, float]:
+    """Span and rise of an elastic catenary (Irvine 1981, eq. 2.8 form), m.
+
+    ``H`` is the horizontal tension and ``v0`` the vertical tension component
+    at End A (positive up the line); the vertical component at arc length
+    ``s`` of the unstretched line is ``v0 + w s``.
+    """
+    v1 = v0 + w * length
+    span = H * length / ea + H / w * (math.asinh(v1 / H) - math.asinh(v0 / H))
+    rise = (w * length**2 / (2.0 * ea) + v0 * length / ea
+            + H / w * (math.hypot(1.0, v1 / H) - math.hypot(1.0, v0 / H)))
+    return span, rise
+
+
+def jumper_can_load(jumper: dict[str, Any],
+                    contents_density_kg_m3: float | None = None) -> dict[str, float | str]:
+    """Static load of one flexible jumper on the can, from an elastic catenary, N.
+
+    ``jumper`` is a ``data/flexible_jumpers`` row whose End B hangs from the
+    can. The line hangs between the row's End A and End B positions
+    (:func:`digitalmodel.riser_database.flexible_jumper_cases.end_positions_m`,
+    the can at its initial position) in the vertical plane through them, with
+    the submerged weight per metre ``w`` of
+    :func:`~digitalmodel.riser_database.flexible_jumper_cases.submerged_weight_n_m`
+    and the line type's axial stiffness ``EA``. With span ``h``, rise
+    ``v = z_B - z_A`` and unstretched length ``L``, the inextensible catenary
+    (``sqrt(L^2 - v^2) = 2 a sinh(h / (2 a))``, ``a = H / w``) seeds a Newton
+    solution of the elastic catenary end equations (Irvine, Cable Structures,
+    1981, the elastic catenary with both supports fixed) for the horizontal
+    tension ``H`` and the vertical tension ``V_A`` at End A. The vertical load
+    on the can is ``V_A + w L``, positive downward on the can.
+
+    Refuses a line of more than one line type, a non-positive submerged
+    weight and a line no longer than its chord. Bending stiffness, current and
+    the can's static offset are not carried.
+    """
+    from digitalmodel.riser_database.flexible_jumper_cases import (
+        end_positions_m,
+        submerged_weight_n_m,
+    )
+
+    types = {s["line_type"] for s in jumper["sections"]}
+    if len(types) != 1:
+        raise ValueError(f"jumper {jumper['id']!r} has line types {sorted(types)}; "
+                         "a single-type catenary is required")
+    w = submerged_weight_n_m(jumper, contents_density_kg_m3=contents_density_kg_m3)
+    if not w > 0:
+        raise ValueError(f"jumper {jumper['id']!r} submerged weight {w:.3f} N/m is not positive")
+    ea = validate.positive("axial_stiffness_n",
+                           jumper["line_types"][next(iter(types))]["axial_stiffness_n"])
+    length = sum(validate.positive("section length_m", s["length_m"]) for s in jumper["sections"])
+    a_end, b_end = end_positions_m(jumper)
+    h = math.hypot(b_end[0] - a_end[0], b_end[1] - a_end[1])
+    v = b_end[2] - a_end[2]
+    if not h > 0:
+        raise ValueError(f"jumper {jumper['id']!r} ends are vertically aligned; not handled")
+    if not length > math.hypot(h, v) * (1.0 + 1e-9):
+        raise ValueError(f"jumper {jumper['id']!r} length {length} m is not longer than its chord")
+    target = math.sqrt(length**2 - v**2)
+    # 2 a sinh(h / 2a) falls monotonically from infinity to h as a grows.
+    lo, hi = h * 1e-6, h
+    while 2.0 * hi * math.sinh(h / (2.0 * hi)) > target:
+        hi *= 2.0
+    while 2.0 * lo * math.sinh(min(h / (2.0 * lo), 700.0)) < target:
+        lo /= 2.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if 2.0 * mid * math.sinh(h / (2.0 * mid)) > target:
+            lo = mid
+        else:
+            hi = mid
+    a = 0.5 * (lo + hi)
+    x0 = h / 2.0 - a * math.asinh(v / (2.0 * a * math.sinh(h / (2.0 * a))))
+    H, v0 = w * a, -w * a * math.sinh(x0 / a)
+    for _ in range(100):
+        fx, fz = _elastic_catenary_ends(H, v0, w, length, ea)
+        rx, rz = fx - h, fz - v
+        if abs(rx) < 1e-10 * h and abs(rz) < 1e-10 * max(h, abs(v)):
+            break
+        dh, dv = 1e-7 * H, 1e-7 * max(abs(v0), w * length)
+        jx1, jz1 = _elastic_catenary_ends(H + dh, v0, w, length, ea)
+        jx2, jz2 = _elastic_catenary_ends(H, v0 + dv, w, length, ea)
+        j11, j21 = (jx1 - fx) / dh, (jz1 - fz) / dh
+        j12, j22 = (jx2 - fx) / dv, (jz2 - fz) / dv
+        det = j11 * j22 - j12 * j21
+        step_h = (rx * j22 - rz * j12) / det
+        step_v = (j11 * rz - j21 * rx) / det
+        H = max(H - step_h, 0.5 * H)
+        v0 -= step_v
+    else:
+        raise ValueError(f"jumper {jumper['id']!r}: elastic catenary did not converge")
+    vertical_b = v0 + w * length
+    peak = max(math.hypot(H, v0), math.hypot(H, vertical_b))
+    return {"jumper_id": jumper["id"], "submerged_weight_n_m": w, "length_m": length,
+            "axial_stiffness_n": ea, "span_m": h, "rise_m": v, "horizontal_tension_n": H,
+            "vertical_load_on_can_n": vertical_b, "vertical_load_at_host_n": -v0,
+            "vertical_load_on_can_inextensible_n": w * a * math.sinh((h - x0) / a),
+            "peak_axial_strain": peak / ea,
+            "basis": "elastic catenary between the row's end positions, can at its "
+                     "initial position; bending stiffness and current excluded"}
+
+
+def tower_balance_with_jumpers(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
+                               riser_contents_density_kg_m3: float | None = None
+                               ) -> dict[str, Any]:
+    """:func:`tower_balance` with the vertical loads of the jumpers hung from the can.
+
+    Every jumper must hang from this row's can (``end_b.buoy_name`` equal to
+    ``can_name``) in the same source model (``source_dir``). Each jumper's
+    vertical load on the can (:func:`jumper_can_load`) is added to the
+    suspended weight; the jumpers keep their own contents.
+    """
+    base = tower_balance(row, riser_contents_density_kg_m3)
+    loads = []
+    for jumper in jumpers:
+        if (jumper["end_b"].get("buoy_name") != row["can_name"]
+                or jumper["source_dir"] != row["source_dir"]):
+            raise ValueError(f"jumper {jumper['id']!r} does not hang from can {row['can_name']!r} "
+                             f"of {row['id']!r}")
+        loads.append(jumper_can_load(jumper))
+    if not loads:
+        raise ValueError("no jumper given; use tower_balance")
+    jumper_total = sum(item["vertical_load_on_can_n"] for item in loads)
+    suspended = base["suspended_weight_n"] + jumper_total
+    buoyancy = base["can_net_buoyancy_n"]
+    return {"can_net_buoyancy_n": buoyancy, "suspended_weight_n": suspended,
+            "jumper_vertical_load_n": jumper_total, "jumpers": loads,
+            "base_uplift_n": buoyancy - suspended,
+            "uplift_ratio": buoyancy / suspended if suspended > 0 else math.inf,
+            "basis": "static screen; jumpers by elastic catenary at the can's initial "
+                     "position; coating, can offset and base foundation excluded"}
