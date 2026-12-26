@@ -15,6 +15,7 @@ from __future__ import annotations
 import pytest
 import yaml
 
+from digitalmodel.common.validate import finite, finite_values
 from digitalmodel.floating_wind.iea15_orcaflex_spec import thrust_at
 from digitalmodel.floating_wind.oc4_orcaflex_spec import ROTOR_FILE, load_rotor_performance
 
@@ -70,6 +71,11 @@ SOURCES = ROTOR_FILE.parent / "SOURCES.md"
 
 
 def _derived_pitch(rows: list, wind: float) -> float:
+    """Linear interpolation of the pitch column of ``rows`` at ``wind`` (m/s).
+
+    ``wind`` must be a finite real scalar inside the table's wind range.
+    """
+    wind = finite("wind", wind)
     for lower, upper in zip(rows, rows[1:]):
         if lower[0] <= wind <= upper[0]:
             f = (wind - lower[0]) / (upper[0] - lower[0])
@@ -86,8 +92,11 @@ def test_sources_pitch_range_matches_tables(check, label, low, high):
     derived = load_rotor_performance()["rotor_performance"]["value"]
     dpitch = [_derived_pitch(derived, r[0]) - r[1]
               for r in check["hawc2_rows"]["value"] if low <= r[0] <= high]
+    # min()/max() skip a NaN that is not the first element (#8328 second read).
+    dpitch = finite_values("derived minus HAWCStab2 pitch", dpitch)
+    assert dpitch.size, label
     row = next(line for line in SOURCES.read_text(encoding="utf-8").splitlines()
                if line.startswith(f"| {label} |"))
     found = re.search(r"derived pitch (\d+\.\d) to (\d+\.\d) degree above HAWCStab2", row)
     assert found, row
-    assert (float(found[1]), float(found[2])) == (round(min(dpitch), 1), round(max(dpitch), 1))
+    assert (float(found[1]), float(found[2])) == (round(float(dpitch.min()), 1), round(float(dpitch.max()), 1))
