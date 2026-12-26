@@ -1,1 +1,1 @@
-- Tank gauging module report: a synthetic box tank worked by hand from sounding to free-surface GM loss, with builder and rebuild test (`docs/reports/modules/tank_gauging/`, #7998). The capability-report inventory counts the new page (90 discovered reports).
+- Tank gauging module report: a synthetic box tank worked by hand from sounding to free-surface GM loss, with builder and rebuild test (`docs/reports/modules/tank_gauging/`, #7998). The capability-report inventory counts the new page.

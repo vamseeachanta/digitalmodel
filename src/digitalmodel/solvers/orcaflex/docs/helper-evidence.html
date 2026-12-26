@@ -317,7 +317,7 @@ client (<code>requests</code>, <code>httpx</code>, <code>aiohttp</code>, <code>s
 <code>http.client</code> or <code>urllib.request</code>); mocked calls are not
 distinguished. <strong>offline</strong>: neither. The root and OrcaFlex conftest files are
 offline by the same trace. Subdirectory tests, imports loaded by name at run time and
-third-party packages are not traced. Test file counts: 125 files; 64 offline,
+third-party packages are not traced. Test file counts: 128 files; 67 offline,
 61 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
 <table>
   <caption>Static dependency status of each top-level OrcaFlex test file; no test is executed for this table.</caption>
@@ -369,6 +369,7 @@ third-party packages are not traced. Test file counts: 125 files; 64 offline,
   <tr data-test-file="test_legacy_library_review_regressions.py" data-test-status="offline"><td><code>test_legacy_library_review_regressions.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_legacy_library_sanitisation.py" data-test-status="offline"><td><code>test_legacy_library_sanitisation.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_library_generator.py" data-test-status="offline"><td><code>test_library_generator.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_library_round_trip.py" data-test-status="offline"><td><code>test_library_round_trip.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_line_sections_5434.py" data-test-status="offline"><td><code>test_line_sections_5434.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_load_offset.py" data-test-status="interface-dependent"><td><code>test_load_offset.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_load_orcaflex_files.py" data-test-status="offline"><td><code>test_load_orcaflex_files.py</code></td><td>offline</td></tr>
@@ -425,6 +426,8 @@ third-party packages are not traced. Test file counts: 125 files; 64 offline,
   <tr data-test-file="test_slay_load_form.py" data-test-status="interface-dependent"><td><code>test_slay_load_form.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_slay_millimetre_coordinates.py" data-test-status="offline"><td><code>test_slay_millimetre_coordinates.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_native_readback.py" data-test-status="offline"><td><code>test_slay_native_readback.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_pending_bands.py" data-test-status="offline"><td><code>test_slay_pending_bands.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_slay_prior_native_record.py" data-test-status="offline"><td><code>test_slay_prior_native_record.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_qa_followup.py" data-test-status="offline"><td><code>test_slay_qa_followup.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_reader_followup.py" data-test-status="offline"><td><code>test_slay_reader_followup.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_slay_reference_basis.py" data-test-status="offline"><td><code>test_slay_reference_basis.py</code></td><td>offline</td></tr>

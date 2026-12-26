@@ -161,6 +161,15 @@
       "status": "ACCEPT"
     },
     "accept_local_status": "ACCEPT",
+    "consumed_section": {
+      "consumed_members": [
+        "bottom",
+        "deck",
+        "web"
+      ],
+      "reason": "Section contains a fully consumed member",
+      "status": "RENEW"
+    },
     "full_depth_web_refusal": "deck zone must match geometry above or crossing the 0.9D line",
     "incomplete_section": {
       "reason": "Contributing section completeness must be confirmed",
