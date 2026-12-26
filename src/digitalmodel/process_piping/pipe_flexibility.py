@@ -35,10 +35,10 @@ Scope and conservatism, stated because the verdict depends on them:
 No material allowables, stress tables, moduli, expansion coefficients or
 criterion constants are supplied by this module. Every one is caller input.
 
-Import path: ``digitalmodel.process_piping.pipe_flexibility``. The screen is
-not re-exported from the package ``__init__`` yet, because that file's bytes
-are bound by the process_piping module report manifest; the export belongs
-with the next revision of that report.
+Import path: ``digitalmodel.process_piping.pipe_flexibility``; every name in
+``__all__`` is also re-exported from ``digitalmodel.process_piping`` (report
+revision V, #7112). The package-level ``pipe_flexibility_screen`` is this
+module's function, not the one of the same name in ``flexibility_screen``.
 """
 
 from __future__ import annotations

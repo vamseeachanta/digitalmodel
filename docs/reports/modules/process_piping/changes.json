@@ -103,5 +103,10 @@
     "change": "The general NOT_EVALUATED list still named the Net1 loop check of the network solver, which H17 has made since revision G. It now names the network solver against published loop results, since Net1 publishes inputs only and is checked against an EPANET 2.2 run. No reported value changes.",
     "date": "2026-12-26",
     "revision": "U"
+  },
+  {
+    "change": "Re-exports the pipe flexibility screen from the package __init__: every name in pipe_flexibility.__all__ is now importable from digitalmodel.process_piping and is the same object. The package-level pipe_flexibility_screen is the pipe_flexibility function, not the one of the same name in flexibility_screen.py (#8064), which this report does not cover. Binds branch commit 76e86dfc, which holds the new __init__.py and pipe_flexibility.py. No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "V"
   }
 ]
