@@ -29,6 +29,11 @@ SPEC = kit.ReportSpec(
               "fixes F1 (S, Q or X before a bare function modifier is the function letter) and F2 "
               "(zero line size and zero denominator refused with TagError), open findings F3 to F5."},
              {"revision": "B", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit 640d3625 (the merge of "
+              "#8006), which holds the bound bytes. Revision A named branch commit 81e74a4d, "
+              "which the squash merge dropped, so the reviewed-revision test failed on main "
+              "(#8189). No reported value changes."},
+             {"revision": "C", "date": "2026-12-26", "change":
               "Fix F4 (#8197): Sheet.lint counts a repeated tag by parsed letters and loop, so case "
               "and the (SIS) suffix no longer hide it; H6 lint updated; open findings F3 and F5."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"

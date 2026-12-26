@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty and tree-network hydraulics",
     package=PACKAGE,
-    reviewed_revision="436ead9e1a320679b572fdb4e3e6df645ab8b946",
+    reviewed_revision="88d4fab2df2b3e7c1725a2d71226c17fc5d54d5e",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -28,10 +28,21 @@ SPEC = kit.ReportSpec(
               "Initial module report for #7993: public API inventory of foam_system, a synthetic "
               "two-area deck worked by hand through demand, concentrate, proportioner and "
               "Hazen-Williams network, a Darcy-Weisbach run, fixes F1 to F3 (non-finite and "
-              "impossible inputs refused) and open findings F4 to F6."}],
+              "impossible inputs refused) and open findings F4 to F6."},
+             {"revision": "B", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit a55c07bd (the merge of #8019), which "
+              "holds the bound bytes. Revision A named 436ead9e, a pull request branch commit the squash "
+              "merge left out of main. No reported value changes. F4 to F6 stay open."},
+             {"revision": "C", "date": "2026-12-26", "change":
+              "Fixes F4 and F5. concentrate_quantity now takes the hose streams counted in the demand "
+              "when none are passed (3300.000 L, not 2340.000 L) and refuses a list that differs; it "
+              "names the area whose volume governs and warns, in its result and in the routed workflow, "
+              "when that is not the area whose flow "
+              "governs. F6 stays open. The reviewed revision is the fix commit of the pull request; "
+              "it is to be rebound to the merge commit on main."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
-                  "records fixes F1 to F3 and open findings F4 to F6. All rates are synthetic;\n"
+                  "records fixes F1 to F5 and open finding F6. All rates are synthetic;\n"
                   "values from NFPA 11, the FSS Code or class rules are `NOT_EVALUATED`."),
 )
 # Synthetic inputs (round numbers); the same deck as tests/fire_safety/test_foam_system_sizing.py.
@@ -87,7 +98,9 @@ def calculate(scratch):
         "concentrate": {"area_l": conc.area_concentrate_l, "hose_l": conc.hose_concentrate_l,
                         "base_l": conc.base_concentrate_l, "reserve_l": conc.reserve_concentrate_l,
                         "total_l": conc.total_concentrate_l, "injection_lpm": conc.injection_rate_lpm,
-                        "total_without_hose_list_F4_l": conc_no_hose.total_concentrate_l},
+                        "total_hose_list_defaulted_F4_l": conc_no_hose.total_concentrate_l,
+                        "concentrate_area_F5": conc.concentrate_area,
+                        "warnings_F5": list(conc.warnings)},
         "proportioner": {"utilization_percent": check.utilization_percent, "ok": check.ok},
         "network": {"runs": {r.to_node: {"flow_lpm": r.flow_lpm, "velocity_m_s": r.velocity_m_s,
                                          "headloss_m": r.headloss_m} for r in net.runs},
@@ -158,16 +171,17 @@ def sections(data):
         "<p>F1 (fixed). <code>FoamCriterion</code>, <code>ProtectedArea</code> and <code>HoseStream</code> checked only the sign. NaN fails every comparison, so a NaN rate, time, area or flow was accepted and the demand came out as NaN. Infinite values were accepted too. A hose stream also accepted a negative duration, which gave a negative hose concentrate, and a bool or fractional count. All of these now raise <code>ValueError</code>.</p>"
         "<p>F2 (fixed). <code>concentrate_quantity</code> accepted a NaN or infinite <code>reserve_percent</code>, so the total concentrate came out as NaN or infinite. It now refuses both.</p>"
         "<p>F3 (fixed). <code>hazen_williams_headloss_m</code>, <code>PipeRun</code>, <code>Terminal</code> and <code>Pump</code> accepted NaN and infinite inputs; <code>darcy_weisbach_headloss_m</code> already refused them. They now raise <code>ValueError</code>.</p>"
-        f"<p>F4 (open). <code>concentrate_quantity</code> takes the hose streams as a separate argument, although <code>foam_demand</code> already counted their flow. When the list is left out, the total is {c['total_without_hose_list_F4_l']:.3f} L instead of {c['total_l']:.3f} L, with no warning. The routed workflow passes the list.</p>"
-        "<p>F5 (open). Under the max policy, the demand uses the area with the largest flow, but the concentrate uses the area with the largest volume. When these are different areas, the design flow and the stored concentrate describe different fire scenarios. The behaviour is documented in the docstring, but nothing reports it.</p>"
+        f"<p>F4 (corrected, revision C). <code>concentrate_quantity</code> took the hose streams as a separate argument, although <code>foam_demand</code> already counted their flow. When the list was left out, the total was 2340.000 L instead of 3300.000 L, with no warning. It now takes <code>demand.hose_streams</code> when none are passed ({c['total_hose_list_defaulted_F4_l']:.3f} L here) and refuses a list that differs from them. Tests [T] fail on the revision before the fix.</p>"
+        f"<p>F5 (corrected, revision C). Under the max policy, the demand uses the area with the largest flow, but the concentrate uses the area with the largest volume. When these were different areas, the design flow and the stored concentrate described different fire scenarios and nothing reported it. <code>ConcentrateResult</code> now names the volume-governing area in <code>concentrate_area</code> ({c['concentrate_area_F5']} here) and returns a warning when it differs from <code>demand.governing_area</code>; the deck gives {len(c['warnings_F5'])} warnings. Tests [T].</p>"
         "<p>F6 (open). <code>darcy_weisbach_headloss_m</code> applies the turbulent Swamee-Jain factor from Re = 2300 upwards, so it covers the transition range without a flag.</p>"
         "<p>NOT_EVALUATED: application rates, discharge times and reserve policies from NFPA 11, the SOLAS II-2 / FSS Code and class rules; the values in the shipped criteria library (several are flagged VERIFY AGAINST SOURCE); the pump redundancy screen and the workflow; foam-solution properties other than water-like flow.</p>",
-        "<p>A follow-up report should work <code>pump_redundancy</code> and <code>criteria_library</code>. F4 to F6 should each get an issue with a failing test. The library's flagged rates need to be checked against the purchased editions before they are used in a deliverable.</p>",
+        "<p>A follow-up report should work <code>pump_redundancy</code> and <code>criteria_library</code>. F6 should get a failing test. The library's flagged rates need to be checked against the purchased editions before they are used in a deliverable.</p>",
         f"<ul><li>[Z] {kit.source_link(PACKAGE + '/sizing.py')}: demand, concentrate, proportioner, Hazen-Williams, Darcy-Weisbach and the tree network.</li>"
         f"<li>[L] {kit.source_link(PACKAGE + '/criteria_library.py')}: cited criteria library loader (inventory only).</li>"
         f"<li>[P] {kit.source_link(PACKAGE + '/pump_redundancy.py')}: fire-water pump redundancy (inventory only).</li>"
         f"<li>[W] {kit.source_link(PACKAGE + '/workflow.py')}: routed workflow (inventory only).</li>"
         "<li>Swamee, P. K. and Jain, A. K. (1976), Explicit equations for pipe-flow problems, J. Hydraulics Div. ASCE 102(5): the friction-factor form named in <code>sizing.py</code>.</li>"
+        f"<li>[T] {kit.source_link('tests/fire_safety/test_foam_concentrate_scenario_7993.py')}: tests of fixes F4 and F5.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
         "<li>[H1] to [H5]: hand calculations in section 5.</li></ul>",
     ]
