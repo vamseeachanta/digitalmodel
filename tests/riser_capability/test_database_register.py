@@ -1,11 +1,13 @@
 """Independent counts, integrity failures and reproducibility for #3954."""
 import csv
+import datetime
 import importlib.util
 import json
 import shutil
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -933,3 +935,92 @@ def test_unresolved_citation_ids_entry_stops_the_count(builder, tmp_path):
     (folder / "data.json").write_text(json.dumps({"records": rows}), encoding="utf-8")
     with pytest.raises(ValueError, match="no citation_ids"):
         builder.count_input(tmp_path, "data/example/data.json", "records")
+
+
+# Follow-up to #7613: a records row with no usable citation_id, or a row that is not a mapping,
+# must stop generation, not pass as "citation_id per row resolved in sources.yml".
+def _lift_records(inputs):
+    path = inputs / "data/subsea_lift_structures/data.json"
+    return path, json.loads(path.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["null_first", "null_last", "key_missing", "nan", "true", "int", "list",
+     "dict", "stray_string_row", "null_row"],
+)
+def test_subsea_lift_structure_row_without_citation_id_stops_generation(builder, inputs, case):
+    path, data = _lift_records(inputs)
+    records = data["records"]
+    if case == "null_first":
+        records[0]["citation_id"] = None
+    elif case == "null_last":
+        records[-1]["citation_id"] = None
+    elif case == "key_missing":
+        del records[0]["citation_id"]
+    elif case == "nan":
+        records[0]["citation_id"] = float("nan")
+    elif case == "true":
+        records[0]["citation_id"] = True
+    elif case == "int":
+        records[0]["citation_id"] = 1
+    elif case == "list":
+        records[0]["citation_id"] = ["orcina-f01"]
+    elif case == "dict":
+        records[0]["citation_id"] = {"id": "orcina-f01"}
+    elif case == "stray_string_row":
+        records.append("stray")
+    elif case == "null_row":
+        records.append(None)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="has no citation_id"):
+        builder.count_input(inputs, "data/subsea_lift_structures/data.json", "records")
+
+
+def test_subsea_lift_structure_citation_id_column_missing_in_every_row_stops_generation(builder, inputs):
+    path, data = _lift_records(inputs)
+    for row in data["records"]:
+        del row["citation_id"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="has no citation_id"):
+        builder.build_register(inputs)
+
+
+@pytest.mark.parametrize("citations", [None, "orcina-f01", 3])
+def test_subsea_lift_structure_malformed_sources_citations_stop_generation(builder, inputs, citations):
+    path = inputs / "data/subsea_lift_structures/sources.yml"
+    sources = yaml.safe_load(path.read_text(encoding="utf-8"))
+    sources["citations"] = citations
+    path.write_text(yaml.safe_dump(sources), encoding="utf-8")
+    with pytest.raises(ValueError, match="citations must be a mapping or a list"):
+        builder.count_input(inputs, "data/subsea_lift_structures/data.json", "records")
+
+
+def test_subsea_lift_structure_missing_records_key_stops_generation(builder, inputs):
+    path, data = _lift_records(inputs)
+    del data["records"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="has no records array"):
+        builder.count_input(inputs, "data/subsea_lift_structures/data.json", "records")
+
+
+def test_subsea_lift_structure_resolved_rows_still_count(builder, inputs):
+    assert builder.count_input(inputs, "data/subsea_lift_structures/data.json", "records") == (
+        3, "citation_id per row resolved in sources.yml", "populated")
+
+
+# JSON cannot carry NumPy, datetime or complex values; feed them in-memory to show they are refused too.
+@pytest.mark.parametrize(
+    "value",
+    [np.int64(1), np.bool_(True), np.float64("nan"), np.timedelta64(1, "D"), np.datetime64("2026-12-25"),
+     datetime.date(2026, 12, 25), datetime.timedelta(days=1), 1 + 2j, b"orcina-f01", np.ma.masked],
+    ids=repr,
+)
+def test_subsea_lift_structure_non_text_citation_id_in_memory_is_refused(builder, inputs, monkeypatch, value):
+    relative = "data/subsea_lift_structures/data.json"
+    data = json.loads((inputs / relative).read_text(encoding="utf-8"))
+    data["records"][1]["citation_id"] = value
+    original = builder.read_json
+    monkeypatch.setattr(builder, "read_json", lambda root, rel: data if rel == relative else original(root, rel))
+    with pytest.raises(ValueError, match="has no citation_id"):
+        builder.count_input(inputs, relative, "records")

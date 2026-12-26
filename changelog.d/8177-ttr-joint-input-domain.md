@@ -1,0 +1,1 @@
+- The tapered TTR stress-joint screen refuses NaN or infinite top offset and current load, and checks every scalar input with `digitalmodel.common.validate` (#8177).

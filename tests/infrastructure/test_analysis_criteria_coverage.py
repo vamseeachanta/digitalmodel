@@ -111,6 +111,16 @@ def test_openfoam_warm_start_is_enumerated(register):
     assert "src/digitalmodel/solvers/openfoam/warm_start" in enumerated_roots(register)
 
 
+def test_orcaflex_mooring_tension_iteration_is_enumerated(register):
+    """The tension-iteration convergence rule has a row (part of #2122)."""
+    sub = "src/digitalmodel/solvers/orcaflex/mooring_tension_iteration"
+    assert sub in enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    row = rows[sub + "/tension_analyzer.py"]
+    assert row["class"] == "gap" and row["follow_up"] > 0, row
+    assert "def line_converged(" in (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+
+
 def test_enumerated_packages_list_every_operator_caller(register):
     """A module that calls a shared or limit operator in an enumerated package has a row."""
     assert unlisted_modules(register, (SHARED_IMPORT, "within_limit(")) == []
