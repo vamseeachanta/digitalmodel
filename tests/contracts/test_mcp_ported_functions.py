@@ -452,6 +452,30 @@ def _generator_sizing_screen(fn):
     return result
 
 
+def _microgrid_load_step_screen(fn):
+    # Issue #8065 tool example: 100 MVA island, H 5 s, 5 % droop, Tg 0.5 s, 10 MW step, 20 MW reserve.
+    result = fn(5.0, 5.0, 100.0, 10.0, 20.0, governor_time_constant_s=0.5)
+    t_nadir = 2.0 * math.pi / (3.0 * math.sqrt(3.0))
+    assert math.isclose(result["time_to_nadir_s"], t_nadir, rel_tol=REL_TOL)
+    assert math.isclose(
+        result["frequency_nadir_deviation_hz"], -0.02 * 0.25 * (1.0 + math.exp(-t_nadir)) * 60.0, rel_tol=REL_TOL
+    )
+    assert math.isclose(result["rocof_hz_per_s"], -0.6, rel_tol=REL_TOL)
+    assert math.isclose(result["steady_state_deviation_hz"], -0.3, rel_tol=REL_TOL)
+    assert (result["damping_ratio"], result["natural_frequency_rad_s"]) == pytest.approx((0.5, 2.0), rel=REL_TOL)
+    assert result["load_shed_required_mw"] == 0.0
+    return result
+
+
+def _generation_capacity_reliability(fn):
+    # Issue #8065 tool example: two 50 MW units at q = 0.02, constant 60 MW load, N+1.
+    result = fn([50.0, 50.0], [0.02, 0.02], 60.0, n_plus_k=1)
+    assert result["n_plus_k"]["passes"] is False
+    assert math.isclose(result["n_plus_k"]["margin_mw"], -10.0, rel_tol=REL_TOL)
+    assert math.isclose(result["expected_available_capacity_mw"], 98.0, rel_tol=REL_TOL)
+    return result
+
+
 
 
 # Issue #7322 tool example: soft clay at the branch edge z/D = 0.05/0.5 = 0.1.
@@ -698,3 +722,59 @@ def test_unconfirmed_source_readings_are_marked_assumed(path):
     assert len(sources) == 1, f"{path} must appear once in the table"
     missing = [m for m in ASSUMED_ATTRIBUTIONS[path] if m not in sources[0]]
     assert missing == [], f"{path} source note lacks the assumed marking: {missing}"
+
+
+# After-merge read of #8394: the pad row's clause locator and its lateral input.
+PAD_PATH = "digitalmodel.structural.equipment_support.equipment_pad_bearing_check"
+SEISMIC_PATH = "digitalmodel.structural.equipment_support.nonstructural_seismic_force"
+
+
+def _pad_source():
+    sources = [e["source"] for e in ENTRIES if e["path"] == PAD_PATH]
+    assert len(sources) == 1, f"{PAD_PATH} must appear once in the table"
+    return sources[0]
+
+
+@pytest.mark.contracts
+def test_pad_row_cites_the_asce_7_16_asd_seismic_combination():
+    # ASCE 7-16 moved the ASD seismic combinations to 2.4.5; (1.0 + 0.14 SDS) D
+    # + 0.7 Eh is combination 8 there (WoodWorks cantilever diaphragm example, p. 15).
+    source = _pad_source()
+    assert "12.4.2.3" not in source
+    assert "ASCE 7-16 2.4.5 combination 8" in source
+
+
+@pytest.mark.contracts
+def test_pad_row_lateral_input_below_the_chapter_13_minimum_is_marked_synthetic():
+    pad = resolve(PAD_PATH)
+    seen = {}
+
+    def spy(*args, **kwargs):
+        seen.update(kwargs)
+        return pad(*args, **kwargs)
+
+    CALLS["equipment_pad_bearing_check"](spy)
+    # Eq. 13.3-3 minimum for the example's 200 kN skid at SDS 1.0 g, Ip 1.0:
+    # 0.3 x 1.0 x 1.0 x 200 = 60 kN (Eq. 13.3-1 gives 0.4 x 1 x 1 x 200 / 2.5 = 32 kN).
+    fp_min = resolve(SEISMIC_PATH)(200.0, seen["sds"], 1.0, 2.5, 1.0, 0.0, 10.0)
+    assert fp_min["fp_kn"] == pytest.approx(60.0, rel=REL_TOL)
+    assert fp_min["governing"] == "Eq. 13.3-3 (lower bound)"
+    assert seen["lateral_force_kn"] < fp_min["fp_kn"]
+    source = _pad_source()
+    assert "Fp 40" not in source, "a lateral input below Eq. 13.3-3 is not a calculated Fp"
+    assert "assumed synthetic lateral input of 40 kN" in source
+    assert "below the ASCE 7-16 Eq. 13.3-3 minimum of 60 kN" in source
+
+
+@pytest.mark.contracts
+def test_pad_example_at_the_chapter_13_minimum_fails_sliding():
+    # Same example with Fp = 60 kN: M = 0.7 x 60 x 1.5 = 63 kN m,
+    # q_max = 310.08 / 12 + 6 x 63 / (3 x 16) = 25.84 + 7.875 = 33.715 kPa;
+    # sliding 0.25 x (0.6 - 0.14) x 272 / (0.7 x 60) = 31.28 / 42 = 0.744762 < 1.
+    result = resolve(PAD_PATH)(
+        200.0, (4.0, 3.0), soil_class=4, lateral_force_kn=60.0, lateral_load="seismic",
+        sds=1.0, force_height_m=1.5, pad_weight_kn=72.0, anchor_spacing_m=2.0,
+    )
+    assert result["bearing"]["q_max_kpa"] == pytest.approx(33.715, rel=REL_TOL)
+    assert result["sliding"]["ratio"] == pytest.approx(31.28 / 42.0, rel=REL_TOL)
+    assert result["passes"] is False

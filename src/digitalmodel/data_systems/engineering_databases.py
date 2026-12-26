@@ -23,6 +23,8 @@ import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate as _v
+
 DATABASES = frozenset(
     {
         "lateral_buckling",
@@ -45,6 +47,9 @@ CONSISTENCY_REL_TOL = 1e-6
 SEAWATER_TABLES = ("Table 3", "Table 4", "Appendix B")
 # DNV-RP-F109 (2010) Sec. 3.6: the table that holds each peak load coefficient.
 F109_PEAK_COEFFICIENT_TABLES = {"C_Y": "Table 3-9", "C_Z": "Table 3-10"}
+# Locator of the DNV-RP-F109 (2010) friction coefficients (#7297, after-merge read of #8423);
+# stability_cases.friction_coefficient_from_catalogue names it in its source.
+F109_FRICTION_LOCATOR = "Page 14, Sec. 3.4.6"
 # M* row heads of Tables 3-9 and 3-10 (page 18), smallest first.
 F109_PEAK_COEFFICIENT_M_ROWS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1.0, 2.0, 5.0, 10.0)
 # Mooring chain coefficient forms (#7303): breaking and proof loads are
@@ -101,6 +106,17 @@ def _finite(value: Any) -> None:
             _finite(item)
 
 
+def _catalogue_number(check: Any, name: str, value: object) -> float:
+    """Apply a digitalmodel.common.validate check; report a catalogue error.
+
+    The error names the field and the check, not the value (as load_database).
+    """
+    try:
+        return check(name, value)
+    except (TypeError, ValueError):
+        raise CatalogueValidationError(f"{name}: {check.__name__} check failed") from None
+
+
 def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -> None:
     if database == "line_pipe":
         if 2 * row["wt_m"] >= row["od_m"]:
@@ -150,6 +166,14 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "on_bottom_stability":
         if citation["table"] != f"Table {row['table']}":
             raise CatalogueValidationError("row table and citation table disagree")
+        # Domain of gamma_SC: a finite real number > 0; >= 1.0 for safety classes
+        # normal and high (Tables 3-5 to 3-8 hold 1.32 to 2.54 there). The schema
+        # states the same floor; this check holds if a schema copy is relaxed.
+        value = _catalogue_number(_v.positive, f"gamma_SC {row['id']}", row["value"])
+        if row["safety_class"] in ("normal", "high") and value < 1.0:
+            raise CatalogueValidationError(
+                f"gamma_SC {row['id']}: safety class {row['safety_class']} needs at least 1.0"
+            )
     elif database == "f110_friction_bounds":
         if citation["table"] != "Table 4-1":
             raise CatalogueValidationError("F110 friction bound citation table must be Table 4-1")
@@ -160,7 +184,20 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
                 f"{row['coefficient']} citation table must be {expected}"
             )
     elif database == "f109_soil_friction":
-        pass  # Sec. 3.4.6 states the values in text, not a table; the schema bounds them.
+        # Sec. 3.4.6 states the values in text, not a table; the schema bounds them.
+        # friction_coefficient_from_catalogue reports this locator, so a citation
+        # naming another page, clause or a table is refused here.
+        _catalogue_number(_v.positive, f"friction coefficient {row['id']}",
+                          row["friction_coefficient"])
+        page = citation["page"]
+        if not isinstance(page, str) or not page.startswith(F109_FRICTION_LOCATOR):
+            raise CatalogueValidationError(
+                f"F109 soil friction citation page must start with {F109_FRICTION_LOCATOR!r}"
+            )
+        if citation["table"] is not None:
+            raise CatalogueValidationError(
+                "F109 soil friction citation names no table (Sec. 3.4.6 text)"
+            )
     elif database == "seabed_roughness":
         if citation["table"] != "Table 3-1":
             raise CatalogueValidationError("seabed roughness citation table must be Table 3-1")
