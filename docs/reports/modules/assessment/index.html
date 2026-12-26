@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asset integrity assessment module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Asset integrity assessment module analysis</h1><p>Exact Paris-law integration of a supplied piecewise-linear ΔK(a) history</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p><code>fe_crack_growth.growth_life</code> integrates a supplied piecewise-linear ΔK(a) history exactly and reproduces independent hand values: 212 500 cycles for a rising-then-constant history with C = 1e-11 and m = 3 [H1]; 26 562.5 cycles with ΔK doubled, a factor of 2³ [H2]; 52 725 887.2 cycles in the m = 1 logarithmic limit [H3]; and arrest at 0.002333 m after 6 250 000 cycles where a falling ΔK reaches the threshold [H4]. Extrapolation beyond the table is refused. No defect was found in this module. Open finding F1: the other sixteen modules of the package are not covered. Material data and code acceptance are NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7851: API inventory of fe_crack_growth; a synthetic ΔK(a) history worked by hand through growth life, the ΔK multiplier, the m = 1 limit and threshold arrest; open finding F1 (the other sixteen modules outside the report).</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>e0161057e85cc044c559e530e0b22702a069544b</code>. <code>asset_integrity/assessment</code> holds seventeen modules: the API 579-style fitness-for-service screeners and router (<code>level1_screener</code>, <code>level2_engine</code>, <code>level3_escalation</code>, <code>ffs_*</code>), pitting, the crack FAD, the FE crack screen, grid parsing, measurement sufficiency, the screening report and <code>fe_crack_growth</code>. This revision covers <code>fe_crack_growth</code>, which takes no licensed table value. The rest are follow-ups (F1).</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/asset_integrity/assessment/fe_crack_growth.py">fe_crack_growth</a></td><td><code>scalar(value, name, positive) [line 20]<br>basis(value, name) [line 35]<br>table_pairs(table, name) [line 42]<br>interpolate(table, x) [line 57]<br>growth_life(table, law, multiplier) [line 105]</code></td><td>ΔK(a) table (m, MPa√m), Paris law C, m, threshold, E ratio → cycles to the last depth or the arrest depth and cycles</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic. The Paris constants are illustrative magnitudes, not material data for any steel.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Paris law</td><td>C 1e-11 m/cycle/(MPa√m)^m, m 3 (and 1 for H3), threshold 2 MPa√m, E ratio 1, threshold unchanged</td><td>Synthetic</td></tr><tr><td>Rising history</td><td>a 0.001, 0.005, 0.010 m; ΔK 10, 20, 20 MPa√m</td><td>Synthetic</td></tr><tr><td>Falling history</td><td>a 0.001, 0.003 m; ΔK 4, 1 MPa√m</td><td>Synthetic</td></tr><tr><td>ΔK multiplier</td><td>2</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>[G] Paris law da/dN = C ΔK^m (AFGROW Handbook for Damage Tolerant Design, 2002, section 2.2.5, Eq. 2.2.7). With ΔK linear in a on each segment, slope s = (K1 − K0)/Δa, the cycles are N = (K1^(1−m) − K0^(1−m))/(C s (1 − m)), ln(K1/K0)/(C s) for m = 1 and Δa/(C K^m) for constant ΔK. The multiplier and the E ratio scale every ΔK. ΔK at or below the threshold arrests growth; on a linear segment the arrest depth is a0 + Δa (K0 − K_th)/(K0 − K1). No near-threshold law, retardation or load interaction is modelled.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] Segment 1: s = (20 − 10)/0.004 = 2500 MPa√m/m; N1 = (20⁻² − 10⁻²)/(1e-11 × 2500 × (−2)) = 0.0075/5e-8 = 150 000 cycles. Segment 2, constant ΔK: N2 = 0.005/(1e-11 × 20³) = 62 500 cycles. N = 212 500 cycles. The minimum ΔK/threshold is 10/2 = 5. ΔK at 3 mm interpolates to 15 MPa√m.</p><p>[H2] Doubling ΔK multiplies every ΔK^m by 2³: 212 500/2³ = 26 562.5 cycles.</p><p>[H3] m = 1: ln 2/(1e-11 × 2500) + 0.005/(1e-11 × 20) = 27 725 887.2 + 25 000 000 = 52 725 887.2 cycles.</p><p>[H4] ΔK falls from 4 to 1 over 0.002 m and reaches the 2 MPa√m threshold at a = 0.001 + 0.002 × (4 − 2)/(4 − 1) = 0.002333 m. s = −1500 MPa√m/m; N = (2⁻² − 4⁻²)/(1e-11 × (−1500) × (−2)) = 0.1875/3e-8 = 6 250 000 cycles. The last depth is not reached, so the life to it is left empty.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares the delivered results and a fresh run with H1 to H4 at relative tolerance 1e-12. A negative control regenerates a consistent report with a wrong growth life and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover input refusal, threshold equality and divergent arrest.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Growth life, m = 3</td><td>212500.000</td><td>cycles</td><td>[G, H1]</td></tr><tr><td>Minimum ΔK/threshold</td><td>5.000</td><td>dimensionless</td><td>[G, H1]</td></tr><tr><td>Growth life, ΔK × 2</td><td>26562.500</td><td>cycles</td><td>[G, H2]</td></tr><tr><td>Growth life, m = 1</td><td>52725887.222</td><td>cycles</td><td>[G, H3]</td></tr><tr><td>Arrest depth</td><td>0.002</td><td>m</td><td>[G, H4]</td></tr><tr><td>Cycles to arrest</td><td>6250000.000</td><td>cycles</td><td>[G, H4]</td></tr><tr><td>ΔK interpolated at 3 mm</td><td>15.000</td><td>MPa√m</td><td>[G, H1]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (open). The fitness-for-service screeners and router, pitting, the crack FAD, the FE crack screen, grid parsing, measurement sufficiency and the screening report are not reviewed here. Their results are not established by this report.</p><p>NOT_EVALUATED: Paris constants and thresholds for any material; the ΔK(a) history, which the caller supplies from FE or handbook solutions; near-threshold and short-crack behaviour; code acceptance under API 579-1/ASME FFS-1, BS 7910 or DNV-RP-C210.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>The next revision should extend the report to <code>crack_fad</code> and <code>fe_crack_screen</code>, then to the fitness-for-service modules one at a time (F1).</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[G] <a href="../../../../src/digitalmodel/asset_integrity/assessment/fe_crack_growth.py">src/digitalmodel/asset_integrity/assessment/fe_crack_growth.py</a>: piecewise-linear Paris integration; AFGROW Handbook for Damage Tolerant Design (2002), section 2.2.5, Eq. 2.2.7, as cited in the module.</li><li>[T] <a href="../../../../tests/asset_integrity/test_fe_crack_screen.py">tests/asset_integrity/test_fe_crack_screen.py</a>: module tests.</li><li>[Q] <a href="../../../../tests/reporting/test_assessment_module_report.py">tests/reporting/test_assessment_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H4]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/asset_integrity/assessment/__init__.py">src/digitalmodel/asset_integrity/assessment/__init__.py</a>; SHA-256: <code>81722859a2fe7b7283c0bbec133883f2a2f1cbf5a4404288206145e6b4caeb9b</code></li><li><a href="../../../../src/digitalmodel/asset_integrity/assessment/fe_crack_growth.py">src/digitalmodel/asset_integrity/assessment/fe_crack_growth.py</a>; SHA-256: <code>cb892461a75783b48b07f290b17237bf493b9dcf6c4ab7d8598b60609a470861</code></li><li><a href="../../../../tests/asset_integrity/test_fe_crack_screen.py">tests/asset_integrity/test_fe_crack_screen.py</a>; SHA-256: <code>730de0d199f503679d627f846b8c3e43259a8e62f5a5b21cf036d2a0c1b7592e</code></li><li><a href="../../../../tests/reporting/test_assessment_module_report.py">tests/reporting/test_assessment_module_report.py</a>; SHA-256: <code>b635a997680ddf01e26746dff0dd0d4945c968e2de5594150678ff4353e0a3e0</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;arrest_a_m&quot;: 0.002333333333333,
+  &quot;arrest_cycles&quot;: null,
+  &quot;arrest_cycles_to_arrest&quot;: 6250000.0,
+  &quot;arrest_status&quot;: &quot;ARRESTED&quot;,
+  &quot;base_cycles&quot;: 212500.0,
+  &quot;base_minimum_threshold_ratio&quot;: 5.0,
+  &quot;base_status&quot;: &quot;FINITE&quot;,
+  &quot;doubled_cycles&quot;: 26562.5,
+  &quot;extrapolation_refused&quot;: true,
+  &quot;inputs&quot;: {
+    &quot;falling_table&quot;: [
+      [
+        0.001,
+        4.0
+      ],
+      [
+        0.003,
+        1.0
+      ]
+    ],
+    &quot;law&quot;: {
+      &quot;basis&quot;: &quot;synthetic report input&quot;,
+      &quot;c&quot;: 1e-11,
+      &quot;e_ratio&quot;: 1.0,
+      &quot;m&quot;: 3.0,
+      &quot;threshold&quot;: 2.0,
+      &quot;threshold_rule&quot;: &quot;unchanged&quot;
+    },
+    &quot;multiplier&quot;: 2.0,
+    &quot;rising_table&quot;: [
+      [
+        0.001,
+        10.0
+      ],
+      [
+        0.005,
+        20.0
+      ],
+      [
+        0.01,
+        20.0
+      ]
+    ]
+  },
+  &quot;interpolated_k_at_3mm&quot;: 15.0,
+  &quot;m1_cycles&quot;: 52725887.2224
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #7851: API inventory of fe_crack_growth; a synthetic ΔK(a) history worked by hand through growth life, the ΔK multiplier, the m = 1 limit and threshold arrest; open finding F1 (the other sixteen modules outside the report).&quot;,
+    &quot;date&quot;: &quot;2026-12-25&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "arrest_a_m": 0.002333333333333,
+  "arrest_cycles": null,
+  "arrest_cycles_to_arrest": 6250000.0,
+  "arrest_status": "ARRESTED",
+  "base_cycles": 212500.0,
+  "base_minimum_threshold_ratio": 5.0,
+  "base_status": "FINITE",
+  "doubled_cycles": 26562.5,
+  "extrapolation_refused": true,
+  "inputs": {
+    "falling_table": [
+      [
+        0.001,
+        4.0
+      ],
+      [
+        0.003,
+        1.0
+      ]
+    ],
+    "law": {
+      "basis": "synthetic report input",
+      "c": 1e-11,
+      "e_ratio": 1.0,
+      "m": 3.0,
+      "threshold": 2.0,
+      "threshold_rule": "unchanged"
+    },
+    "multiplier": 2.0,
+    "rising_table": [
+      [
+        0.001,
+        10.0
+      ],
+      [
+        0.005,
+        20.0
+      ],
+      [
+        0.01,
+        20.0
+      ]
+    ]
+  },
+  "interpolated_k_at_3mm": 15.0,
+  "m1_cycles": 52725887.2224
+}
+</script>
+</main></body></html>
