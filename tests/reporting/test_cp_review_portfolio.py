@@ -35,7 +35,7 @@ def test_release_allowlist_checks_values_not_only_names() -> None:
 def test_review_document_identity_is_neutral_and_unissued() -> None:
     doc = contract.review_document("S01", "Jacket")
     assert doc["number"] == "R2281-CP-001-00"
-    assert doc["revision_history"][0]["description"] == "Internal review draft"
+    assert doc["revision_history"][0]["description"] == "Worked example for public reading"
     assert doc["approved_by"] == "Pending"
     with pytest.raises(ValueError):
         contract.review_document("../private", "Wrong")
@@ -99,3 +99,66 @@ def test_b401_2021_citation_uses_matching_edition_page_only() -> None:
     assert canonical_citations([older]) == [older]
     year_label = {**record, "revision": "2021"}
     assert canonical_citations([year_label])[0]["revision"] == "2021-05"
+
+
+def test_document_register_labels_worked_examples_not_client_work() -> None:
+    import json
+    register = json.loads((ROOT / "scripts/reporting/cp_portfolio_documents.json")
+                          .read_text("utf-8"))
+    for case_id, doc in register.items():
+        if case_id == "S04":  # client-derived hull input, pending release; not relabelled
+            continue
+        title = doc["title"].split(": ", 1)[1]
+        assert doc == contract.review_document(case_id, title)
+        assert doc["title"].startswith("CP worked example: ")
+        assert doc["client"] == "None: worked example, not client work"
+        assert doc["revision_history"][0]["description"] == "Worked example for public reading"
+
+
+def test_fixture_data_basis_comes_from_the_release_record() -> None:
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts/reporting"))
+    from build_cp_review_portfolio import fixture_basis
+    assert fixture_basis("monopile.yml") == "synthetic"
+    assert fixture_basis("manifold.yml") == "synthetic"
+    with pytest.raises(ValueError, match="data basis"):
+        fixture_basis("ships.yml")
+
+
+def test_index_names_only_verified_synthetic_packs_as_synthetic(tmp_path: Path) -> None:
+    import json
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts/reporting"))
+    from build_cp_review_portfolio import write_index
+    coverage = json.loads((ROOT / "docs/domains/cathodic_protection/reports/coverage.json")
+                          .read_text("utf-8"))
+    write_index(tmp_path, coverage["rows"])
+    page = (tmp_path / "index.html").read_text("utf-8")
+    assert ("S01, S02, S03, S05, S06, S07, S08, S09, S10, S11: worked examples on "
+            "synthetic data, not client work.") in page
+    assert ("S04: release blocked; the input is client-derived and pending release. Its "
+            "historical report is kept without a rebuild.") in page
+    assert '<a href="cases/S04/report.html">' in page
+    assert "A, B, C, D, E: no report; no data basis is claimed here." in page
+    assert "not published" not in page
+    assert "Worked examples on synthetic data" not in page
+
+
+def test_index_note_follows_pack_state_and_report() -> None:
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts/reporting"))
+    from build_cp_review_portfolio import data_basis_note
+    synthetic = {"pack_state": "verified", "source_class": "synthetic_repository_regression",
+                 "report": "r.html"}
+    assert data_basis_note([{"id": "S01", **synthetic}]) == (
+        "<p>S01: worked example on synthetic data, not client work.</p>")
+    note = data_basis_note([
+        {"id": "X", "pack_state": "verified", "source_class": float("nan"), "report": "x"},
+        {"id": "Y", "pack_state": "blocked", "source_class": "client_derived_a", "report": "y"},
+        {"id": "Z", "pack_state": "blocked", "source_class": "client_derived_a", "report": "z"},
+        {"id": "<b>", "pack_state": "blocked"}])
+    assert "Y, Z: release blocked; the input is client-derived and pending release. Their " \
+        "historical reports are kept without a rebuild." in note
+    assert "X: report linked below; no data basis is claimed here." in note
+    assert "&lt;b&gt;: no report; no data basis is claimed here." in note
+    assert "not published" not in note

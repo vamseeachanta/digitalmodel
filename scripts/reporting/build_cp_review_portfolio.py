@@ -144,6 +144,14 @@ def load_fixture(filename: str) -> dict[str, Any]:
     return dict(yaml.safe_load((FIXTURES / filename).read_text("utf-8")))
 
 
+def fixture_basis(filename: str) -> str:
+    """Label a report from its fixture release record, never from its file name."""
+    release = json.loads(Path(__file__).with_name("cp_portfolio_inputs.json").read_text("utf-8"))
+    if release.get(filename, {}).get("source_class") != "synthetic_repository_regression":
+        raise ValueError("no released synthetic data basis for this fixture")
+    return "synthetic"
+
+
 def check_existing_pack(folder: Path) -> None:
     """Do not overwrite reviewer work or a locally modified review package."""
     if (folder / "checksums.json").exists():
@@ -270,7 +278,8 @@ def build_case(case: tuple[str, str, str], destination: Path,
     check_existing_pack(folder)
     folder.mkdir(parents=True, exist_ok=True)
     write_report(spec, folder, "report", pdf="off")
-    page = render_review(spec, case_id)
+    page = render_review(spec, case_id, data_basis=fixture_basis(filename),
+                         results=routed["results"])
     (folder / "report.html").write_text(page, encoding="utf-8", newline="\n")
     seed = comment_seed(page, case_id, "00")
     validate_comments(page, seed)
@@ -299,13 +308,13 @@ def write_changes(folder: Path) -> None:
     (folder / "CHANGES.html").write_text(
         '<!doctype html><html lang="en"><meta charset="utf-8"><title>Report changes</title>'
         '<h1>Portfolio presentation changes</h1><p>Existing solver results retained. '
-        'Added ten review sections, comment transfer controls, exact-file sidecar, '
-        'review-only document identity and phase/component evidence anchors. '
+        'Added ten worked-example sections, comment transfer controls, exact-file sidecar, '
+        'worked-example document identity and phase/component evidence anchors. '
         'B401:2021 citation labels are normalized to the owned May 2021 wiki page; '
         'original adapter labels remain in source-citations.json. '
         'No shared engine, template or numerical kernel changed.</p><p>'
-        'Comprehensive visual/UI/print review deferred by owner. Engineer-of-record '
-        'acceptance remains pending; calculation FAIL is retained. '
+        'Comprehensive visual/UI/print review deferred by owner. Worked examples on '
+        'synthetic data, not client work; calculation FAIL is retained. '
         '<a href="https://github.com/vamseeachanta/digitalmodel/issues/2284">Shared citation defect</a>.</p></html>', encoding="utf-8")
 
 
@@ -338,6 +347,51 @@ def benchmark_rows(destination: Path) -> list[dict[str, Any]]:
     return rows
 
 
+PUBLIC_USE = {"client-use-with-eor-check": "worked example only; not for design use"}
+
+
+def _report_state(row: dict[str, Any]) -> str:
+    if not row.get("report"):
+        return "none"
+    return "kept" if row.get("pack_state") == "blocked" else "linked"
+
+
+def data_basis_note(rows: list[dict[str, Any]]) -> str:
+    """Name only verified synthetic packs as synthetic; state the rest from their rows.
+
+    The wording comes from ``pack_state`` and ``report``, not from a publication claim:
+    a blocked row that still links a report says the report is kept without a rebuild.
+    """
+    synthetic = [row["id"] for row in rows if row.get("pack_state") == "verified"
+                 and row.get("source_class") == "synthetic_repository_regression"]
+    rest = [row for row in rows if row["id"] not in synthetic]
+    client = [row for row in rest
+              if str(row.get("source_class", "")).startswith("client_derived")]
+    others = [row for row in rest if row not in client]
+    if not synthetic:
+        text = "No row is a verified worked example on synthetic data."
+    elif len(synthetic) == 1:
+        text = f"{synthetic[0]}: worked example on synthetic data, not client work."
+    else:
+        text = f"{', '.join(synthetic)}: worked examples on synthetic data, not client work."
+    for group, basis in ((client, "the input is client-derived and pending release"),
+                         (others, "no data basis is claimed here")):
+        for state in ("kept", "linked", "none"):
+            ids = [row["id"] for row in group if _report_state(row) == state]
+            if not ids:
+                continue
+            many = len(ids) > 1
+            lead, tail = {
+                "kept": ("release blocked", " Their historical reports are kept without a "
+                         "rebuild." if many else " Its historical report is kept without "
+                         "a rebuild."),
+                "linked": ("report linked below", ""),
+                "none": ("no report", ""),
+            }[state]
+            text += f" {', '.join(ids)}: {lead}; {basis}.{tail}"
+    return f"<p>{html.escape(text)}</p>"
+
+
 def write_index(destination: Path, rows: list[dict[str, Any]]) -> None:
     summary = coverage_summary(rows)
     write_json(destination / "coverage.json", {"summary": summary, "rows": rows,
@@ -353,10 +407,10 @@ def write_index(destination: Path, rows: list[dict[str, Any]]) -> None:
             title = f'<a href="{row["report"]}">{title}</a>'
         entries.append(f"<tr><td>{row['id']}</td><td>{title}</td>"
                        f"<td>{row['pack_state']}</td><td>{html.escape(row.get('calculation_result', 'Not assessed'))}</td>"
-                       f"<td>{html.escape(row.get('use_status', row.get('reason', '')))}</td></tr>")
+                       f"<td>{html.escape(PUBLIC_USE.get(row.get('use_status', ''), row.get('use_status', row.get('reason', ''))))}</td></tr>")
     page = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
-    page += '<title>CP module review portfolio</title><style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:1rem}td,th{padding:.6rem;border:1px solid #ccc;text-align:left}table{border-collapse:collapse}div{overflow:auto}</style>'
-    page += '<h1>CP module review portfolio — incomplete</h1><p>Internal review drafts — not issued. Engineering acceptance pending. Comprehensive visual/UI/print review deferred by owner.</p>'
+    page += '<title>CP worked examples</title><style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:1rem}td,th{padding:.6rem;border:1px solid #ccc;text-align:left}table{border-collapse:collapse}div{overflow:auto}</style>'
+    page += '<h1>CP worked examples — incomplete</h1>' + data_basis_note(rows) + '<p>No engineering acceptance is implied. Comprehensive visual/UI/print review deferred by owner.</p>'
     page += f'<p>{summary["verified"]} of {summary["required"]} packs verified. Benchmark blockers do not count as completed reports.</p>'
     page += '<p>Calculation PASS does not establish route eligibility or engineering approval. Proposed reporting conventions apply only to this portfolio.</p>'
     page += '<div><table><tr><th>Case</th><th>Structure</th><th>Pack</th><th>Calculation</th><th>Use status / gap</th></tr>'
@@ -370,7 +424,7 @@ def main() -> None:
     parser.add_argument("--publish-candidate", type=Path)
     parser.add_argument("--release-register", type=Path)
     parser.add_argument("--partial-review", action="store_true",
-                        help="Publish explicitly incomplete internal review work; never goal completion")
+                        help="Publish explicitly incomplete worked-example packs; never goal completion")
     args = parser.parse_args()
     if args.publish_candidate:
         from cp_portfolio_storage import publish

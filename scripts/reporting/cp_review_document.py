@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import numbers
 import re
 from pathlib import Path
 from typing import Any
@@ -20,51 +21,173 @@ DECISIONS = {"pending", "accept", "revise", "reject"}
 _CONFIG = re.compile(r'<script id="cp-review-config" type="application/json">(.*?)</script>', re.S)
 
 
-def _draft_control(spec: ReportSpec) -> None:
+DATA_BASIS = {
+    "synthetic": "Worked example on synthetic data, not client work.",
+    "published-geometry": ("Worked example on published geometry with synthetic cathodic "
+                           "protection inputs, not client work."),
+}
+_USE_STATUS = ("Use status: approved for client use subject to an engineer-of-record "
+               "check of this deliverable.")
+_PUBLIC_USE_STATUS = "Use status: worked example only; not for design use."
+
+
+def _public_control(spec: ReportSpec) -> None:
     document = spec.document
     histories = document.revision_history
-    if not histories or any("draft" not in row.description.lower() for row in histories):
-        raise ValueError("Every revision must explicitly identify an internal draft")
+    if not histories or any("worked example" not in row.description.lower()
+                            for row in histories):
+        raise ValueError("Every revision must identify a worked example")
     signoffs = [document.checked_by, document.approved_by]
     signoffs.extend(value for row in histories for value in (row.checked, row.approved))
     if any(value.strip().lower() not in {"", "pending", "not assigned"} for value in signoffs):
         raise ValueError("Review portfolio must not carry completed human signoffs")
 
 
-def _sections(spec: ReportSpec) -> list[Section]:
+def _public_use_status(spec: ReportSpec) -> None:
+    """Replace the adapter's client-use sentence in the presentation copy only."""
+    for section in [*spec.sections, *spec.appendices]:
+        for block in section.blocks:
+            if isinstance(block, StatusBlock):
+                block.detail = block.detail.replace(_USE_STATUS, _PUBLIC_USE_STATUS)
+            elif isinstance(block, TextBlock):
+                block.markdown = block.markdown.replace(_USE_STATUS, _PUBLIC_USE_STATUS)
+
+
+def _count(value: Any) -> int | None:
+    """Return an integer anode count; refuse bools, floats, NaN and text."""
+    if isinstance(value, numbers.Integral) and not isinstance(value, bool):
+        return int(value)
+    return None
+
+
+_FLAT_CHECKS = (("count_by_initial_current", "initial current-output"),
+                ("count_by_final_current", "final current-output"),
+                ("count_by_mass", "anode-mass"))
+
+
+def _flat_change(check: dict[str, Any]) -> str | None:
+    needed = _count(check.get("recommended_anode_count"))
+    installed = _count(check.get("anode_count"))
+    if check.get("adequate") is not False or needed is None or installed is None \
+            or needed <= installed:
+        return None
+    governing = [label for key, label in _FLAT_CHECKS if _count(check.get(key)) == needed]
+    if not governing:
+        return None
+    text = f"Use at least {needed} anodes instead of {installed} ({needed - installed} more). "
+    if governing == ["anode-mass"]:
+        return text + ("The anode-mass check sets this count; rerun the calculation to "
+                       "confirm any other arrangement.")
+    current = [label for label in governing if label != "anode-mass"]
+    names = " and ".join(label.replace(" current-output", "") for label in current)
+    verb = "check sets" if len(current) == 1 else "checks set"
+    tail = "" if "anode-mass" in governing else ", not the anode mass"
+    return text + (f"The {names} current-output {verb} this count{tail}. Longer anodes "
+                   "have lower resistance and more output each, so fewer of them may pass; "
+                   "rerun the calculation to confirm any other arrangement.")
+
+
+def _governing(status: dict[str, Any]) -> str:
+    """Name the governing check from the verdict record, or say none is named."""
+    reason = status.get("reason")
+    parts = [f"{key.replace('_', ' ')} {status[key]}"
+             for key in ("governing_case", "governing_component")
+             if isinstance(status.get(key), str) and status[key]]
+    reason = reason if isinstance(reason, str) and reason.strip() else ""
+    if reason and parts:
+        named = f"{reason} ({', '.join(parts)})"
+    else:
+        named = reason or ", ".join(parts)
+    return (f"The governing check is: {named}." if named else
+            "The calculation records name no governing check.")
+
+
+def _phase_failures(results: dict[str, Any]) -> list[str]:
+    """List each life-phase family whose output check fails or that needs anodes."""
+    phases = (results.get("riser_base_assessment") or {}).get("phases")
+    found = []
+    for phase in phases if isinstance(phases, list) else []:
+        if not isinstance(phase, dict) or not isinstance(phase.get("families"), dict):
+            continue
+        for name, family in sorted(phase["families"].items()):
+            if not isinstance(family, dict):
+                continue
+            checks = family.get("output_checks") or {}
+            failed = sorted(k.replace("_", " ") for k, v in checks.items()
+                            if isinstance(v, dict) and v.get("result") == "FAIL")
+            extra = _count(family.get("additional_anode_count"))
+            if failed or (extra is not None and extra > 0):
+                found.append(f"{phase.get('name', 'unnamed')} phase, {name} family"
+                             + (f" ({' and '.join(failed)} fail)" if failed else ""))
+    return found
+
+
+def _family_change(check: dict[str, Any], results: dict[str, Any]) -> str | None:
+    """Name the governing check for a family-shaped design; publish no count.
+
+    The family counts are each family checked on its own. A component share or a
+    life phase can still fail with them, so they are not a replacement design.
+    """
+    families = check.get("families")
+    if not isinstance(families, dict) or not families:
+        return None
+    status = results.get("status") if isinstance(results.get("status"), dict) else {}
+    text = _governing(status)
+    phases = _phase_failures(results)
+    if phases:
+        text += " Failing life-phase checks: " + "; ".join(phases) + "."
+    return (text + " This report does not derive a replacement arrangement: each anode "
+            "family is checked separately, and so are component shares and life phases "
+            "where the case has them; the per-family counts in the records do not show that every check passes. "
+            "See the family, component and phase records in the calculation "
+            "appendices, revise the arrangement and rerun the calculation.")
+
+
+def _recommendation(results: dict[str, Any]) -> str:
+    """State the design change from the calculated counts; never invent one."""
+    verdict = results.get("status", {}).get("result")
+    if verdict == "PASS":
+        return "No design change is needed for this worked example."
+    if verdict != "FAIL":
+        return ("Design adequacy is not established; the calculation records give no PASS "
+                "or FAIL verdict. Rerun the calculation before drawing a conclusion.")
+    check = results.get("current_output_verification") or {}
+    if isinstance(check, dict):
+        change = _family_change(check, results) or _flat_change(check)
+        if change:
+            return change
+    return ("A case-specific design change is not established; the calculation records "
+            "available to this report name no replacement count. Revise the arrangement "
+            "and rerun the calculation.")
+
+
+def _sections(spec: ReportSpec, label: str, recommendation: str) -> list[Section]:
     source_links = "\n".join(f"- [{s.title}](#{s.key})" for s in spec.sections)
     findings = _findings(spec)
     texts = (
-        "Internal review draft. No engineering acceptance is implied. Calculation "
-        "PASS/FAIL and route use restrictions remain in the original adequacy records.\n\n"
-        + findings + "\n\nIndependent engineering review is required before design use.",
-        "This module regression report supports engineering review. It is not a client "
-        "issue or an installation instruction. The proposed reporting standard is applied "
-        "to this portfolio only; global adoption remains pending.",
+        f"{label} No engineering acceptance is implied.\n\n" + findings
+        + f"\n\nRecommendation: {recommendation}",
+        f"{label} It shows how the repository calculation runs and reports. It is not "
+        "a design for a real structure or an installation instruction.",
         "The complete input echo and original design-basis tables below preserve the "
         "calculation inputs. Reproduction files are supplied alongside this report.",
-        "The existing CP route calculates the results without portfolio-layer numerical "
-        "changes. Original method notes and citations remain in the calculation appendices.",
+        "The existing CP calculation produces the results; this presentation layer "
+        "changes no numbers. Method notes and citations are in the calculation appendices.",
         "The original numerical tables, status records and figures are retained in the "
         "following keyed calculation appendices:\n\n" + source_links,
-        _findings(spec, numbered=True) + "\n\nA failed assessed arrangement remains FAIL; a recommended count "
-        "is not independently accepted. Comparator class: source analytical criterion. "
-        "Independent validation and numerical uncertainty bounds are not supplied; "
-        "plausibility verdict: not evaluated. Review focus: qualify the physical inputs, "
-        "criterion and anode arrangement. Preparer recommendation: resolve failures "
-        "and obtain EOR review; reviewer decision remains pending.",
-        "Comprehensive desktop/mobile, print and comment-control review is deferred by "
-        "the owner. Independent engineering review, input qualification and EOR acceptance "
-        "remain pending. Legacy or unevaluated limitations remain in the source records.",
-        "Resolve the recorded adequacy failures and evidence gaps, qualify the input "
-        "basis, and obtain independent engineering review before design use. Record "
-        "comments and unresolved decisions in the matching JSON sidecar.",
+        _findings(spec, numbered=True) + "\n\nA failed arrangement remains FAIL. Comparator "
+        "class: source analytical criterion. Independent validation and numerical "
+        "uncertainty bounds are not supplied; plausibility verdict: not evaluated.",
+        "The inputs are illustrative and are not qualified for a real structure. "
+        "Independent engineering review has not been done. Desktop, mobile and print "
+        "layout review is deferred by the owner. Other limitations are in the source records.",
+        recommendation + " Comments and open decisions go in the matching JSON sidecar.",
         "Standards citations, edition labels and source provenance below remain the "
         "calculation basis. Presentation standard: proposed engineering reporting "
-        f"conventions, revision `{STANDARD_REVISION}` (review draft).",
-        "CP: cathodic protection. EOR: engineer of record. PASS/FAIL: satisfaction of "
-        "the specified calculation checks, not engineering acceptance. A: ampere; "
-        "kg: kilogram; m: metre; yr: year. Table units remain explicit in source records.",
+        f"conventions, revision `{STANDARD_REVISION}` (proposed).",
+        "CP: cathodic protection. PASS/FAIL: satisfaction of the specified calculation "
+        "checks, not engineering acceptance. A: ampere; kg: kilogram; m: metre; "
+        "yr: year. Table units remain explicit in source records.",
     )
     return [Section(key=f"review-{i}", title=title, blocks=[TextBlock(markdown=text)])
             for i, (title, text) in enumerate(zip(SECTION_TITLES, texts), 1)]
@@ -130,14 +253,19 @@ destination. Re-load the saved JSON to verify the durable copy.</p>
 <pre id="cp-preview"></pre></section>'''
 
 
-def render_review(spec: ReportSpec, case_id: str) -> str:
-    """Render ten review sections and preserve original evidence as appendices."""
+def render_review(spec: ReportSpec, case_id: str, *, data_basis: str,
+                  results: dict[str, Any]) -> str:
+    """Render ten worked-example sections and preserve original evidence as appendices."""
     if not re.fullmatch(r"[A-Z][A-Z0-9_-]{0,39}", case_id):
         raise ValueError("case_id must be a bounded public identifier")
-    _draft_control(spec)
-    revised = spec.model_copy(deep=True)
-    revised.sections = _sections(spec)
-    revised.appendices = [*spec.sections, *spec.appendices, *_result_cards(spec)]
+    if data_basis not in DATA_BASIS:
+        raise ValueError("unknown data basis; label it synthetic or published-geometry")
+    _public_control(spec)
+    source = spec.model_copy(deep=True)
+    _public_use_status(source)
+    revised = source.model_copy(deep=True)
+    revised.sections = _sections(source, DATA_BASIS[data_basis], _recommendation(results))
+    revised.appendices = [*source.sections, *source.appendices, *_result_cards(source)]
     reserved = {s.key for s in revised.sections}
     if any(s.key in reserved for s in revised.appendices):
         raise ValueError("Source section collides with review section IDs")
