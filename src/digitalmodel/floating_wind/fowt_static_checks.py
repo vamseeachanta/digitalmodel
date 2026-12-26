@@ -21,6 +21,7 @@ both buoyancy and weight moment-arm terms.
 
 from __future__ import annotations
 
+import itertools
 import math
 import numbers
 from dataclasses import dataclass
@@ -30,6 +31,9 @@ from scipy.linalg import eig
 from scipy.optimize import fsolve
 
 KILO = 1000.0
+# Span, as a fraction of the line length, below which a line is solved as a
+# vertical elastic bar; fsolve stalls on the catenary for a span of 1e-11 m.
+_VERTICAL_SPAN = 1.0e-6
 
 
 # --------------------------------------------------------------- catenary
@@ -80,11 +84,38 @@ def _check_number(name: str, value) -> None:
 
 def solve_catenary(span: float, rise: float, length: float, w: float, ea: float,
                    guess: tuple[float, float] | None = None) -> tuple[float, float]:
-    """Return fairlead (H, V) in N for a horizontal span and vertical rise (m)."""
+    """Return fairlead (H, V) in N for a horizontal span and vertical rise (m).
+
+    A span below ``1e-6 L`` (a vertical tendon) is an elastic bar: stretched length
+    ``L + (V L - w L^2 / 2) / EA`` equals the rise, so ``H = 0`` and
+    ``V = EA (rise - L) / L + w L / 2``, with ``H`` from the near-vertical
+    limit ``span = H (ln(V / Va) / w + L / EA)``. A vertical line whose anchor end
+    would carry less than zero tension (slack) is refused. A taut line whose
+    chord is longer than ``length`` starts from the bar tension along the
+    chord, which lets a near-vertical tendon converge.
+    """
     for name, value in (("span", span), ("rise", rise), ("length", length), ("w", w), ("ea", ea)):
         _check_number(name, value)
+    chord = math.hypot(span, rise)
+    if 0.0 <= span < _VERTICAL_SPAN * length:
+        for name, value in (("rise", rise), ("length", length), ("w", w), ("ea", ea)):
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and > 0, got {value}")
+        v = ea * (rise - length) / length + 0.5 * w * length
+        va = v - w * length
+        if va <= 0.0:
+            raise ValueError(
+                f"vertical line is slack: anchor-end tension {va:.6g} N <= 0 "
+                f"for rise {rise} m and length {length} m; a slack tendon is not modelled")
+        # Near vertical, asinh(V/H) = ln(2V/H) to (H/V)^2, so the span is
+        # H (ln(V/Va) / w + L / EA); V is the bar tension to the same order.
+        return span / (math.log(v / va) / w + length / ea), v
     if guess is None:
-        guess = (max(w * span * 0.5, 1.0e3), w * min(length, rise * 2.0))
+        if chord > length:
+            bar = ea * (chord - length) / length + 0.5 * w * length
+            guess = (bar * span / chord, bar * rise / chord + 0.5 * w * length)
+        else:
+            guess = (max(w * span * 0.5, 1.0e3), w * min(length, rise * 2.0))
 
     def residual(p):
         h, v = abs(p[0]) + 1e-6, abs(p[1])
@@ -194,7 +225,8 @@ def mooring_loads(model: Model, q: np.ndarray) -> tuple[np.ndarray, list[dict]]:
                 f"line from anchor {anchor[2] - model.seabed_z:.3f} m above the seabed "
                 "reaches the grounded branch; seabed contact below an elevated "
                 "anchor is not modelled")
-        force = np.array([*(h * horizontal / span), -v])
+        direction = horizontal / span if span > 0.0 else np.zeros(2)
+        force = np.array([*(h * direction), -v])
         arm = fair - q[:3]
         total[:3] += force
         total[3:] += np.cross(arm, force)
@@ -232,14 +264,44 @@ def equilibrium(model: Model, thrust: float = 0.0, hub: np.ndarray | None = None
     """Solve static equilibrium in the listed degrees of freedom (others held at zero).
 
     The thrust is applied in ``steps`` equal increments, each solve starting
-    from the previous solution.
+    from the previous solution. ``thrust`` (N) and ``tilt_deg`` must be finite
+    numbers, ``steps`` a positive integer and ``free`` distinct degrees of
+    freedom 0 to 5; a boolean is refused (F36, issue 7105). ``hub`` (m, hull
+    axes) is where the thrust acts; None places it at the hull origin. It must
+    hold three finite real numbers and is taken as floats; a boolean, NaN or
+    infinite entry, a text or a wrong shape is refused (F38, issue 7105).
     """
-    hub = np.zeros(3) if hub is None else hub
+    for name, value in (("thrust", thrust), ("tilt_deg", tilt_deg)):
+        if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
+                or not math.isfinite(value)):
+            raise ValueError(f"{name} must be a finite number, got {value!r}")
+    if (isinstance(steps, (bool, np.bool_)) or not isinstance(steps, numbers.Integral)
+            or steps < 1):
+        raise ValueError(f"steps must be a positive integer, got {steps!r}")
+    free = tuple(free)
+    if (not free or len(set(free)) != len(free)
+            or any(isinstance(j, (bool, np.bool_)) or not isinstance(j, numbers.Integral)
+                   or not 0 <= j <= 5
+                   for j in free)):
+        raise ValueError(f"free must be distinct degrees of freedom 0 to 5, got {free!r}")
+    hub = np.zeros(3) if hub is None else _check_hub(hub)
     x = np.zeros(len(free))
     for fraction in np.linspace(0.0, 1.0, steps + 1)[1:] if thrust else [0.0]:
         result = _equilibrium_step(model, thrust * fraction, hub, tilt_deg, free, x)
         x = result["position"][list(free)]
     return result
+
+
+def _check_hub(hub) -> np.ndarray:
+    """Three finite real numbers as floats; booleans, text and other shapes are refused."""
+    raw = np.asarray(hub)
+    has_bool = raw.dtype == np.bool_ or (raw.dtype == object) or any(
+        isinstance(x, (bool, np.bool_)) for x in (hub if isinstance(hub, (list, tuple)) else ()))
+    if (raw.shape != (3,) or has_bool or not np.issubdtype(raw.dtype, np.number)
+            or np.issubdtype(raw.dtype, np.complexfloating)
+            or not np.all(np.isfinite(raw))):
+        raise ValueError(f"hub must be three finite real numbers (m, hull axes), got {hub!r}")
+    return raw.astype(float)
 
 
 def _equilibrium_step(model: Model, thrust: float, hub: np.ndarray, tilt_deg: float,
@@ -265,6 +327,27 @@ def _equilibrium_step(model: Model, thrust: float, hub: np.ndarray, tilt_deg: fl
 
 def mooring_stiffness(model: Model, q0: np.ndarray, step: float = 0.01,
                       angle: float = 1e-4) -> np.ndarray:
+    """6x6 mooring stiffness about the hull origin at ``q0`` by central differences.
+
+    ``step`` (m) and ``angle`` (rad) are the finite-difference increments and
+    must be finite and positive; a boolean is refused (F35, issue 7105).
+    ``q0`` must hold six finite real numbers. It is copied as floats, so an
+    integer array no longer truncates the step to zero, and a boolean array, or
+    a list holding a boolean, is refused (F37, issue 7105).
+    """
+    for name, value in (("step", step), ("angle", angle)):
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value) or value <= 0.0):
+            raise ValueError(f"{name} must be a finite positive number, got {value!r}")
+    raw = np.asarray(q0)
+    mixed_bool = raw.dtype == object or any(
+        isinstance(x, (bool, np.bool_)) for x in (q0 if isinstance(q0, (list, tuple)) else ()))
+    if (raw.shape != (6,) or raw.dtype == np.bool_ or mixed_bool
+            or not np.issubdtype(raw.dtype, np.number)
+            or np.issubdtype(raw.dtype, np.complexfloating)
+            or not np.all(np.isfinite(raw))):
+        raise ValueError(f"q0 must be six finite real numbers, got {q0!r}")
+    q0 = raw.astype(float)
     k = np.zeros((6, 6))
     for j in range(6):
         d = step if j < 3 else angle
@@ -357,7 +440,38 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
     for every mode, which reproduces time-domain models whose radiation
     memory does not recover the low-frequency added mass. In both cases the
     spec radiation is first checked against the data (``check_spec_radiation``).
+
+    The coupled modes are assigned one to one to surge, heave and pitch by
+    the assignment with the largest total mass-weighted share v_j (M v)_j,
+    so a mode is never reported under another mode's name; two names that
+    still resolve to the same period are refused. ``iterations`` is a positive
+    integer; a mode that does not settle within it, or whose stiffness
+    eigenvalue is not positive, is refused with ValueError.
+
+    Yaw is uncoupled: ``K66 = omega^2 (M66 + A66(omega))``. The result's
+    ``yaw_coupling`` gives the yaw column of ``M + A(omega)`` (``M16`` to
+    ``M56``, SI) and of the stiffness (``K16`` to ``K56``) at the yaw
+    frequency, lists the terms larger than ``1e-6 sqrt(|X_ii X_66|)``, and
+    carries a note when any is listed, since the coupled mode then differs
+    from the reported yaw (F41). ``yaw_coupling["coupled_periods"]`` holds the
+    coupled sway, roll and yaw periods, solved over sway, roll and yaw in the
+    same way as surge-heave-pitch (the yaw mode starts from the uncoupled
+    yaw); ``periods["yaw"]`` stays the uncoupled value.
+
+    ``coupled_periods_6dof`` couples the two blocks. Its ``cross_terms``
+    lists each term of K, and of M + A(omega) at the six block frequencies,
+    that joins a surge-heave-pitch degree of freedom to a sway-roll-yaw one
+    and exceeds ``1e-9 sqrt(|X_ii X_jj|)``. A centre of gravity off the x-z
+    plane gives such terms (M16, M34, M45, M56). When there are none the
+    matrices are block diagonal: ``basis`` is ``"blocks uncoupled"`` and
+    ``periods`` are the block periods. Otherwise ``basis`` is ``"solved"``
+    and the six periods are solved over all six degrees of freedom in the
+    same way, each mode starting from its block period. ``periods`` and
+    ``coupled_periods`` of the result stay the block values.
     """
+    if (isinstance(iterations, bool) or not isinstance(iterations, numbers.Integral)
+            or iterations < 1):
+        raise ValueError(f"iterations must be a positive integer, got {iterations!r}")
     check_spec_radiation(model, data)
     if infinite_frequency_added_mass:
         a_inf = model.rho * np.array(
@@ -370,21 +484,10 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
     stiffness = mooring_stiffness(model, q0)
     stiffness[2:5, 2:5] += model.k_hydro
     mass = rigid_mass_matrix(model)
-    dofs = [0, 2, 4]
-    sub = np.ix_(dofs, dofs)
-    periods = {}
-    guesses = {"surge": 140.0, "heave": 20.0, "pitch": 28.0}
-    for name, guess in guesses.items():
-        period = guess
-        for _ in range(iterations):
-            omega = 2 * math.pi / period
-            values, vectors = eig(stiffness[sub], (mass + added(omega))[sub])
-            candidates = 2 * math.pi / np.sqrt(np.real(values))
-            new = float(candidates[np.argmin(abs(candidates - period))])
-            if abs(new - period) < 1e-9:
-                break
-            period = new
-        periods[name] = period
+    periods = _coupled_periods(stiffness, mass, added, [0, 2, 4],
+                               {"surge": 140.0, "heave": 20.0, "pitch": 28.0}, iterations)
+    if not stiffness[5, 5] > 0.0:
+        raise ValueError(f"yaw stiffness is not positive ({stiffness[5, 5]:.6g})")
     period = 90.0
     for _ in range(iterations):
         omega = 2 * math.pi / period
@@ -392,8 +495,117 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
         if abs(new - period) < 1e-9:
             break
         period = new
-    periods["yaw"] = period
-    return {"periods": periods, "mooring_stiffness": stiffness - _hydro6(model)}
+    else:
+        raise ValueError(f"yaw period did not settle in {iterations} iterations")
+    periods["yaw"] = new
+    coupling = _yaw_coupling(mass + added(2 * math.pi / new), stiffness)
+    coupling["coupled_periods"] = _coupled_periods(
+        stiffness, mass, added, [1, 3, 5], {"sway": 140.0, "roll": 28.0, "yaw": new},
+        iterations)
+    lateral = coupling["coupled_periods"]
+    blocks = {"surge": periods["surge"], "sway": lateral["sway"],
+              "heave": periods["heave"], "roll": lateral["roll"],
+              "pitch": periods["pitch"], "yaw": lateral["yaw"]}
+    cross = _cross_block_terms(stiffness, [mass + added(2 * math.pi / t)
+                                           for t in blocks.values()])
+    if cross:
+        six = {"basis": "solved", "cross_terms": cross,
+               "periods": _coupled_periods(stiffness, mass, added, [0, 1, 2, 3, 4, 5],
+                                           blocks, iterations)}
+    else:
+        six = {"basis": "blocks uncoupled", "cross_terms": [], "periods": blocks}
+    return {"periods": periods, "mooring_stiffness": stiffness - _hydro6(model),
+            "yaw_coupling": coupling, "coupled_periods_6dof": six}
+
+
+def _cross_block_terms(stiffness: np.ndarray, masses: list[np.ndarray]) -> list[str]:
+    """Terms joining surge-heave-pitch to sway-roll-yaw above 1e-9 of their diagonal."""
+    found = []
+    for prefix, matrices in (("K", [stiffness]), ("M", masses)):
+        for i in (0, 2, 4):
+            for j in (1, 3, 5):
+                if any(abs(x[i, j]) > 1e-9 * math.sqrt(abs(x[i, i] * x[j, j]))
+                       or abs(x[j, i]) > 1e-9 * math.sqrt(abs(x[i, i] * x[j, j]))
+                       for x in matrices):
+                    found.append(f"{prefix}{min(i, j) + 1}{max(i, j) + 1}")
+    return found
+
+
+def _coupled_periods(stiffness: np.ndarray, mass: np.ndarray, added, dofs: list[int],
+                     guesses: dict[str, float], iterations: int) -> dict[str, float]:
+    """Periods (s) of the modes coupled over ``dofs``, one per name in ``guesses``.
+
+    Each mode iterates T -> 2 pi / sqrt(lambda) with the added mass at its own
+    frequency, from its guess. Modes are assigned one to one to the names by the
+    assignment with the largest total mass-weighted share v_j (M v)_j; a
+    non-positive eigenvalue, a mode that does not settle in ``iterations`` or
+    two names on the same mode are refused with ValueError. Two names are on
+    the same mode when their periods agree within 1e-9 and their mode shapes
+    are parallel (|cos| > 1 - 1e-6); distinct shapes with equal or nearly
+    equal periods, as on a symmetric hull, are kept.
+    """
+    sub = np.ix_(dofs, dofs)
+    periods, shapes = {}, {}
+    for index, (name, guess) in enumerate(guesses.items()):
+        period = guess
+        for _ in range(iterations):
+            omega = 2 * math.pi / period
+            m_sub = (mass + added(omega))[sub]
+            values, vectors = eig(stiffness[sub], m_sub)
+            vectors = np.real(vectors)
+            share = vectors * (m_sub @ vectors)
+            share = np.abs(share) / np.sum(np.abs(share), axis=0)
+            # One mode per degree of freedom: the assignment with the largest
+            # total share, so two names never take the same eigenpair.
+            best = max(itertools.permutations(range(len(dofs))),
+                       key=lambda perm: sum(share[i, perm[i]] for i in range(len(dofs))))
+            pick = best[index]
+            value = values[pick]
+            if not (np.isfinite(value) and abs(value.imag) <= 1e-9 * abs(value.real)
+                    and value.real > 0.0):
+                raise ValueError(f"{name} stiffness eigenvalue is not positive ({value.real:.6g})")
+            new = 2 * math.pi / math.sqrt(value.real)
+            if abs(new - period) < 1e-9:
+                break
+            period = new
+        else:
+            raise ValueError(f"{name} period did not settle in {iterations} iterations")
+        periods[name] = new
+        shapes[name] = vectors[:, pick] / np.linalg.norm(vectors[:, pick])
+    for (name_a, t_a), (name_b, t_b) in itertools.combinations(list(periods.items()), 2):
+        parallel = abs(float(shapes[name_a] @ shapes[name_b])) > 1.0 - 1e-6
+        if math.isclose(t_a, t_b, rel_tol=1e-9) and parallel:
+            raise ValueError(f"{name_a} and {name_b} resolve to the same mode ({t_a:g} s)")
+    return periods
+
+
+_DOF_NAMES = ("surge", "sway", "heave", "roll", "pitch")
+
+
+def _and(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _yaw_coupling(total_mass: np.ndarray, stiffness: np.ndarray) -> dict:
+    """Yaw column of M + A and K at the yaw frequency, and the terms that couple."""
+    mass_terms, stiffness_terms, coupled = {}, {}, []
+    for prefix, matrix, terms in (("M", total_mass, mass_terms), ("K", stiffness, stiffness_terms)):
+        for i in range(5):
+            key = f"{prefix}{i + 1}6"
+            value = float(matrix[i, 5])
+            terms[key] = value
+            if abs(value) > 1e-6 * math.sqrt(abs(matrix[i, i] * matrix[5, 5])):
+                coupled.append(key)
+    note = None
+    if coupled:
+        dofs = sorted({_DOF_NAMES[int(key[1]) - 1] for key in coupled},
+                      key=_DOF_NAMES.index)
+        verb = "couples" if len(coupled) == 1 else "couple"
+        note = ("yaw is the uncoupled period from K66 and M66 + A66; "
+                f"{_and(coupled)} {verb} yaw with {_and(dofs)}, so the "
+                "coupled mode differs; the sway-roll-yaw solve is in coupled_periods")
+    return {"basis": "uncoupled", "mass_terms": mass_terms,
+            "stiffness_terms": stiffness_terms, "coupled_terms": coupled, "note": note}
 
 
 def _hydro6(model: Model) -> np.ndarray:

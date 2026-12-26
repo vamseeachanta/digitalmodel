@@ -97,6 +97,8 @@ def test_f12_plain_tuples_are_refused_with_value_error():
 def test_f13_overflowing_results_are_refused():
     with pytest.raises(ValueError, match="overflow"):
         sand_lateral_resistance(SandPoint(1e308, 1.0, 1e308, 1.0, 1.0, 1.0))
+    with pytest.raises(ValueError, match="overflow"):  # int inputs (#7327 after-merge read)
+        sand_lateral_resistance(SandPoint(10**200, 1, 10**200, 1, 1, 1))
     with pytest.raises(ValueError, match="overflow"):
         rigid_pile_response((ResistanceNode(0.0, 1e308), ResistanceNode(1.0, 1e308)),
                             top_depth_m=0.0, load_depth_m=-1.0, pivot_depth_m=1.0)

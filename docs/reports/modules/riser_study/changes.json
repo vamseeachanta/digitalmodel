@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review of results_exchange and riser_strength_runs, a twelve-case synthetic export batch worked by hand (U1 0.880 governing, wall delta -25.000 %, excursion ratio 0.300, SLWR/SCR touchdown delta -25.000 %). Fix F1: build_strength accepted a boolean touchdown window and raised TypeError for a text or None window or a reference pair that is not text. Fix F2: validate_result raised TypeError for an unhashable result kind and portable_path for a value that is not text; each is now ValueError.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

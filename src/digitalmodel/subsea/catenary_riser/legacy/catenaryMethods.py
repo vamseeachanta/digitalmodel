@@ -12,17 +12,18 @@ from digitalmodel.common import validate as _v
 
 
 def catenaryEquation(data):
+    """DEPRECATED legacy dict API; use digitalmodel.marine_ops.marine_analysis.catenary.
+
+    Supplied F, w, d (N, N/m, m) and q (degrees from vertical) must be real, finite
+    and positive, with q below 90; None means absent. Booleans, NaN, text, complex,
+    masked and date values are refused. F and w select the force route; otherwise q and
+    d select the angle route and F is input only. "X" alone is not implemented.
     """
-    DEPRECATED: This legacy dict-based catenary API is deprecated.
-
-    Please use the modern API from digitalmodel.marine_ops.marine_analysis.catenary instead:
-        from digitalmodel.marine_ops.marine_analysis.catenary import CatenarySolver, CatenaryInput
-
-    For backward compatibility, use the adapter:
-        from digitalmodel.marine_ops.marine_analysis.catenary import catenaryEquation
-
-    This function will be removed in a future version.
-    """
+    if data.get("q") is not None:
+        _v.in_range("data.q", data["q"], 0, 90, low_inclusive=False, high_inclusive=False)
+    for key in ("F", "w", "d"):
+        if data.get(key) is not None:
+            _v.positive(f"data.{key}", data[key])
     warnings.warn(
         "catenaryEquation is deprecated. "
         "Use marine_engineering.catenary.CatenarySolver for new code, or "
@@ -38,7 +39,6 @@ def catenaryEquation(data):
         from .catenary_equation import CatenaryCalculator
         CatenaryCalculator().calculate(data)
         data["W"] = data["w"] * data["S"]
-
         return data
 
     elif data.get("q") is not None:

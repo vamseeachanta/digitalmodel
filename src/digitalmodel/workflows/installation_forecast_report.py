@@ -6,10 +6,12 @@ import hashlib
 from html import escape
 import io
 import json
+import math
 from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.workflows.installation_forecast import benchmark
 
 
@@ -61,13 +63,39 @@ def _evaluate(arrays, metadata):
     return results
 
 
-def _missing(value):
-    return value is None or value != value
+def _metric(value):
+    """A finite real metric; None for a missing, non-finite, boolean, complex or text value."""
+    try:
+        return validate.finite('forecast metric', value)
+    except (TypeError, ValueError):
+        return None
 
 
 def _number(value):
-    """A missing or NaN metric reads 'not evaluated' (#5438)."""
-    return 'not evaluated' if _missing(value) else f'{value:.5g}'
+    """A metric that is not a finite real number reads 'not evaluated' (#5438)."""
+    number = _metric(value)
+    return 'not evaluated' if number is None else f'{number:.5g}'
+
+
+def _count(value):
+    """A sample count that is not a whole non-negative number reads 'not evaluated'."""
+    try:
+        number = validate.non_negative('sample count', value)
+    except (TypeError, ValueError):
+        return 'not evaluated'
+    return str(int(number)) if number.is_integer() else 'not evaluated'
+
+
+def _comparison(methods):
+    """AR against the best naive baseline; a tie within rel_tol 1e-9 is no advantage."""
+    ar = _metric(methods.get('autoregression', {}).get('rmse'))
+    naive = [_metric(methods.get(name, {}).get('rmse')) for name in ('persistence', 'history_mean')]
+    if ar is None or None in naive:
+        return 'not evaluated'
+    best = min(naive)
+    if ar < best and not math.isclose(ar, best, rel_tol=1e-9):
+        return 'Lower observed RMSE'
+    return 'No advantage over best naive baseline'
 
 
 def _metrics_table(results, metadata):
@@ -77,17 +105,12 @@ def _metrics_table(results, metadata):
         groups = {'All origins pooled': result['metrics'], **result['origin_metrics']}
         for origin, group in groups.items():
             for lead, methods in group.items():
-                ar = methods['autoregression']['rmse']
-                naive = [methods['persistence']['rmse'], methods['history_mean']['rmse']]
-                if _missing(ar) or any(_missing(v) for v in naive):
-                    verdict = 'not evaluated'
-                else:
-                    verdict = ('Lower observed RMSE' if ar < min(naive)
-                               else 'No advantage over best naive baseline')
+                verdict = _comparison(methods)
                 for method, metrics in methods.items():
-                    cells = [escape(channel), origin, lead, method, unit, _number(metrics['rmse']),
-                             _number(metrics['bias']), _number(metrics['correlation']),
-                             str(metrics['sample_count']), verdict if method == 'autoregression' else '']
+                    cells = [escape(channel), origin, lead, method, unit, _number(metrics.get('rmse')),
+                             _number(metrics.get('bias')), _number(metrics.get('correlation')),
+                             _count(metrics.get('sample_count')),
+                             verdict if method == 'autoregression' else 'naive baseline']
                     rows.append('<tr>' + ''.join(f'<td>{cell}</td>' for cell in cells) + '</tr>')
     headers = ['Channel', 'Origin', 'Horizon (s)', 'Method', 'Units', 'RMSE', 'Bias', 'Correlation', 'Samples', 'Comparison']
     return '<table><tr>' + ''.join(f'<th>{h}</th>' for h in headers) + '</tr>' + ''.join(rows) + '</table>'

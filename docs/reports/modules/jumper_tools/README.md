@@ -3,8 +3,8 @@
 The [module report](index.html) reviews `src/digitalmodel/subsea/jumper_tools`
 and works one synthetic coated jumper section by hand into a flexible
 catenary, a catenary mesh, an inverted-U polyline mesh and tangent-arc bends.
-It records one fixed defect (non-finite and two-coordinate vertices accepted
-by `bend_geometry`) and four open findings. It computes geometry, weight and
+It records one fixed defect (non-finite and mixed-dimension vertices accepted
+by `bend_geometry`), one gap since closed and three open findings. It computes geometry, weight and
 tension only, not stress or code capacity.
 
 Rebuild from the repository root:

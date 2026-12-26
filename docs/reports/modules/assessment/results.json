@@ -1,0 +1,48 @@
+{
+  "arrest_a_m": 0.002333333333333,
+  "arrest_cycles": null,
+  "arrest_cycles_to_arrest": 6250000.0,
+  "arrest_status": "ARRESTED",
+  "base_cycles": 212500.0,
+  "base_minimum_threshold_ratio": 5.0,
+  "base_status": "FINITE",
+  "doubled_cycles": 26562.5,
+  "extrapolation_refused": true,
+  "inputs": {
+    "falling_table": [
+      [
+        0.001,
+        4.0
+      ],
+      [
+        0.003,
+        1.0
+      ]
+    ],
+    "law": {
+      "basis": "synthetic report input",
+      "c": 1e-11,
+      "e_ratio": 1.0,
+      "m": 3.0,
+      "threshold": 2.0,
+      "threshold_rule": "unchanged"
+    },
+    "multiplier": 2.0,
+    "rising_table": [
+      [
+        0.001,
+        10.0
+      ],
+      [
+        0.005,
+        20.0
+      ],
+      [
+        0.01,
+        20.0
+      ]
+    ]
+  },
+  "interpolated_k_at_3mm": 15.0,
+  "m1_cycles": 52725887.2224
+}

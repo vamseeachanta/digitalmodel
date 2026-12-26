@@ -22,8 +22,8 @@ CHANGES = [{
         "carried by hand into a flexible catenary, a catenary mesh, an "
         "inverted-U polyline mesh and tangent-arc bends. bend_geometry now "
         "refuses a vertex with a NaN or infinite coordinate, which had given a "
-        "zero-angle bend and a NaN length, and a vertex with two coordinates, "
-        "which had been truncated by zip."
+        "zero-angle bend and a NaN length, and a line that mixes two- and "
+        "three-coordinate vertices, which had been truncated by zip."
     ),
 }]
 SOURCES = [
@@ -53,6 +53,7 @@ INVENTORY = {
 # Public functions outside the package __all__, reviewed but not worked here.
 OTHER = {
     "jumper_cases.bend_geometry": "Tangent-arc bends of one radius at interior vertices; worked in section 5.",
+    "jumper_cases.mesh_bent_centreline": "Mesh of the straights and tangent arcs; covered by tests/subsea/jumper_tools.",
     "jumper_cases.family_vertices, load_families, expand_cases": "Rigid jumper family templates (data/rigid_jumpers) into neutral case specs; covered by tests/subsea/jumper_tools/test_jumper_cases_7301.py.",
     "f06_example_spool.read_f06_spool, f06_section": "Orcina F06 example spool reader; covered by tests/subsea/jumper_tools/test_f06_example_spool_7301.py.",
     "workbook_formulas.extract_formulas": "Workbook formula reader (openpyxl, optional); comparison status NOT_EVALUATED.",
@@ -184,7 +185,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic coated pipe of outside diameter 250.000 mm, wall 20.000 mm and coating 5.000 mm, filled with contents of 800 kg/m³, the public API gives a steel area of {s['pipe_area_m2'] * 1e4:.3f} cm², a second moment of area of {s['second_moment_m4'] * 1e6:.3f} × 10⁻⁶ m⁴ and a submerged weight of {s['submerged_weight_n_m']:.3f} N/m [H, S]. Hung as a flexible catenary with a horizontal tension of 50 kN and a rise of 20 m, the suspended length is {c['suspended_length_m']:.3f} m over a span of {c['suspended_span_m']:.3f} m, the top tension is {c['top_tension_n'] / 1000:.3f} kN and the hang-off angle is {math.degrees(c['hangoff_angle_from_vertical_rad']):.3f} deg from vertical; {c['grounded_length_m']:.3f} m of the 150 m length lies on the seabed [H, S]. Two 90 deg bends of radius 1 m shorten a 30 m inverted-U centreline to {bd['length_m']:.4f} m [H, S]. All values agree with the closed forms in section 5 to a relative tolerance of 1e-12 [T].</p>
-<p>The code review found one defect, now fixed: <code>bend_geometry</code> accepted a vertex with a NaN or infinite coordinate and returned a zero-angle bend and a NaN length, and a two-coordinate vertex was truncated by <code>zip</code>. Both now raise ValueError. Four findings are recorded in section 8 without a change in method. No bending, soil reaction, stress or code acceptance check is made.</p>
+<p>The code review found one defect, now fixed: <code>bend_geometry</code> accepted a vertex with a NaN or infinite coordinate and returned a zero-angle bend and a NaN length, and a two-coordinate vertex among three-coordinate ones was truncated by <code>zip</code>. Both now raise ValueError. Three open findings are recorded in section 8. No bending, soil reaction, stress or code acceptance check is made.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -233,15 +234,15 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> <code>bend_geometry</code> converted vertices with <code>float</code> but did not check them. A NaN corner made the deflection cosine NaN, which the clamp turned into 1, so the corner read as straight and the length came out NaN; an infinite coordinate behaved the same way. A two-coordinate vertex was paired by <code>zip</code> with the first two coordinates of its neighbours. Vertices now need three finite coordinates [S, T].</li>
+<li><b>F1, fixed.</b> <code>bend_geometry</code> converted vertices with <code>float</code> but did not check them. A NaN corner made the deflection cosine NaN, which the clamp turned into 1, so the corner read as straight and the length came out NaN; an infinite coordinate behaved the same way. A two-coordinate vertex was paired by <code>zip</code> with the first two coordinates of its neighbours. Every vertex now needs finite coordinates, all with two or all with three [S, T].</li>
 <li><b>F2, open.</b> The catenary is inextensible and has a horizontal tangent at a frictionless flat seabed. Axial stretch, seabed slope and friction, bending stiffness and current loading are not modelled, so it is a configuration screen for a flexible jumper and not a rigid-jumper method [S, W].</li>
-<li><b>F3, open.</b> <code>mesh_polyline</code> keeps sharp corners while <code>bend_geometry</code> reports bent lengths; a mesh with the bends in it is not established (as recorded in <code>jumper_cases</code>) [S].</li>
+<li><b>F3, fixed.</b> <code>mesh_polyline</code> keeps sharp corners while <code>bend_geometry</code> reports bent lengths. <code>jumper_cases.mesh_bent_centreline</code> now meshes the straights and the tangent arcs; it is covered by tests/subsea/jumper_tools and not worked here [S].</li>
 <li><b>F4, open.</b> Rigid jumper family templates are the repository's geometric convention, not published dimensions; end connections, insulation and bend radii from a published source are not established [S].</li>
 <li><b>F5, open.</b> The original workbooks named in the calculation basis are absent from the checkout, so <code>extract_formulas</code> has been run on synthetic workbooks only; workbook equivalence is NOT_EVALUATED [W].</li>
 <li>NOT_EVALUATED: bending and combined stress, code checks (for example pipeline or riser design codes), fatigue, VIV, soil reaction, thermal expansion, end-connection loads and any FE solution of the meshes.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 is the next geometric step: a mesh that follows the tangent arcs, so the bent length and the meshed length agree. F4 needs published jumper dimensions before the case specs can carry a source. The section and catenary functions are candidates for a Deckhand tool once a stated use (for example, a flexible jumper configuration screen) is chosen.</p>
+<p>F4 is the next step: it needs published jumper dimensions before the case specs can carry a source. The section and catenary functions are candidates for a Deckhand tool once a stated use (for example, a flexible jumper configuration screen) is chosen.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -263,8 +264,8 @@ README = """# Subsea jumper tools module report
 The [module report](index.html) reviews `src/digitalmodel/subsea/jumper_tools`
 and works one synthetic coated jumper section by hand into a flexible
 catenary, a catenary mesh, an inverted-U polyline mesh and tangent-arc bends.
-It records one fixed defect (non-finite and two-coordinate vertices accepted
-by `bend_geometry`) and four open findings. It computes geometry, weight and
+It records one fixed defect (non-finite and mixed-dimension vertices accepted
+by `bend_geometry`), one gap since closed and three open findings. It computes geometry, weight and
 tension only, not stress or code capacity.
 
 Rebuild from the repository root:

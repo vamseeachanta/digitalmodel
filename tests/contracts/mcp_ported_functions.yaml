@@ -249,6 +249,22 @@ functions:
     expected: 500.0
     source: hand, ellipse a = 20 mm, b = 10 mm, load normal to the a-axis, Kt = 1 + 2 a / b = 5, 5 x 100 MPa = 500 MPa (Inglis 1913; aceengineer-website#550 golden case)
 
+  - path: digitalmodel.structural.equipment_support.nonstructural_seismic_force
+    tool: nonstructural_seismic_force
+    tool_file: mcp-server/tools/nonstructural-seismic-force.js
+    parameters: [wp_kn, sds, ap, rp, ip, z_m, h_m]
+    output: fp_kn
+    expected: 50.0
+    source: hand, the tool example; ASCE 7-16 Eq. 13.3-1 Fp = 0.4 x 2.5 x 1.0 x 100 / (6 / 1.5) x (1 + 2 x 5 / 10) = 50 kN, between the Eq. 13.3-3 lower bound 45 kN and the Eq. 13.3-2 upper bound 240 kN (aceengineer-website#614, digitalmodel#8061)
+
+  - path: digitalmodel.structural.equipment_support.equipment_pad_bearing_check
+    tool: equipment_pad_bearing_check
+    tool_file: mcp-server/tools/equipment-pad-bearing-check.js
+    parameters: [equipment_weight_kn, pad_dims_m, soil_allowable_bearing_kpa, soil_class, lateral_force_kn, lateral_load, sds, force_height_m, eccentricity_m, pad_weight_kn, anchor_spacing_m]
+    output: q_max_kpa
+    expected: 31.09
+    source: hand, the tool example; 200 kN skid on a 4 m x 3 m, 72 kN pad on IBC 2021 class 4 sand, Fp 40 kN at 1.5 m, SDS 1.0 g. ASCE 7-16 12.4.2.3 (5) gives P = 1.14 x 272 = 310.08 kN and M = 0.7 x 40 x 1.5 = 42 kN m, e = 42 / 310.08 = 0.13545 m <= L / 6, q_max = 310.08 / 12 x (1 + 6 e / 4) = 25.84 + 42 x 6 / (3 x 16) = 31.09 kPa (the bearing entry of the result; aceengineer-website#654, digitalmodel#8061)
+
   - path: digitalmodel.materials.weld_preheat.weld_preheat
     tool: weld_preheat
     tool_file: mcp-server/tools/weld-preheat.js
@@ -263,3 +279,67 @@ functions:
     output: rt_n
     expected: 1792190.5516663478
     source: website parity, H82 p. 170 numerical example at 25 kn (printed RT 1793.26 kN; this value is -0.06 %), aceengineer-website#573 tests/parity/mcp-parity/hull_resistance_holtrop.json first case, by_speed[2].rt_n; tests/naval_architecture/test_hull_resistance_holtrop_7715.py::test_published_example_at_25_knots
+
+  - path: digitalmodel.weather_window.persistence.hs_persistence
+    tool: hs_persistence
+    tool_file: mcp-server/tools/hs-persistence.js
+    parameters: [k, lam, h_t, x]
+    output: tau_calm_mean_days
+    expected: 4.4649173791022045
+    source: issue golden case 1 (digitalmodel#7835), k = 1.8, lam = 2.0 m, h_t = 2.5 m gives P = 0.77559454 and tau_l = P/(1 - P) A (-ln(1 - P))^(-beta) / 24 = 4.46491738 days with C = 0.80960888, A = 38.8982813 h, beta = 0.564711 (Kuwashima and Hogben 1986 form, constants not established against the paper; tests/weather_window/test_persistence.py::test_hs_persistence_screen_case1; aceengineer-website#599)
+
+  - path: digitalmodel.thermal.cooling_redundancy.cooling_redundancy_screen
+    tool: cooling_redundancy_screen
+    tool_file: mcp-server/tools/cooling-redundancy-screen.js
+    parameters: [it_load_kw, subsystems, header, header_mtbf_h, header_mttr_h]
+    output: availability
+    expected: 0.999702
+    source: hand, 2-out-of-3 chillers of 500 kW on a 1000 kW load, MTBF 990 h and MTTR 10 h give A = 990/1000 = 0.99 and A_s = 3 A^2 - 2 A^3 = 0.999702 (Rausand, System Reliability Theory, Chapter 4 slides, NTNU RAMS Group v0.1, slide 12 k-out-of-n binomial); header MTBF not given, so the header is left out of the product (aceengineer-website#608 tool test, digitalmodel#8044)
+
+  - path: digitalmodel.thermal.fire_water_demand_screen.fire_water_demand_screen
+    tool: fire_water_demand_screen
+    tool_file: mcp-server/tools/fire-water-demand-screen.js
+    parameters: [hazard_class, criteria, system_type, design_area_ft2, ceiling_height_ft, supervised_monitored, hose_from_tank, overage_factor, sprinkler_flow_gpm, sprinkler_k, sprinkler_coverage_ft2, path]
+    output: base_of_riser_pressure_psi
+    expected: 25.864775072922022
+    source: website parity, fire_water_demand_screen "Ordinary Hazard Group 1 with a K 5.6 remote sprinkler and a 4 in feed path, 20 ft rise" (aceengineer-website#609); by hand, q = 0.15 x 130 = 19.5 gpm, p_end = (19.5/5.6)^2 = 12.1253 psi, Q = 0.15 x 1500 = 225 gpm, f = 4.52 x 225^1.85/(120^1.85 x 4.026^4.87) = 0.0163853 psi/ft over 250 + 60 ft = 5.0795 psi, elevation 0.433 x 20 = 8.66 psi, total 25.8648 psi
+
+  - path: digitalmodel.power.datacenter.critical_power_capacity.critical_power_capacity_screen
+    tool: critical_power_capacity_screen
+    tool_file: mcp-server/tools/critical-power-capacity-screen.js
+    parameters: [design_it_load_kw, topology, path_ratings_kw, derating_factors, maintenance_mode]
+    output: usable_kw
+    expected: 1900.0
+    source: hand, the tool example; four 500 kW modules in N+1 at a 0.95 ambient derating give 4 x 475 = 1900 kW usable (engine from #8074; tests/power/datacenter/test_critical_power_capacity_8057.py::test_n_plus_1_parallel_bus_hand_value; aceengineer-website#610 tests/parity/mcp-parity/critical_power_capacity_screen.json first case)
+
+  - path: digitalmodel.infrastructure.base_solvers.hydrodynamics.box_hydro_coefficients.box_hydro_coefficients
+    tool: box_hydro_coefficients
+    tool_file: mcp-server/tools/box-hydro-coefficients.js
+    parameters: [weight_air_te, weight_water_te, length_m, width_m, height_m, perforation_pct, xg_m, yg_m, zg_m, rotation_branch_ratio]
+    output: z
+    expected: 65.06172035169753
+    source: website parity, box_hydro_coefficients "digitalmodel #7737 golden case 1, 6 x 4 x 0.5 m box, solid (the tool example)", added_mass_z_te (aceengineer-website#586, digitalmodel ae139fbd); the heave added mass A_z of golden case 1, 65.06172 te in tests/hydrodynamics/test_box_hydro_coefficients.py::GOLDEN (DNV-RP-H103 (April 2011) Table A-2 with the 4.6.3.3 lambda correction; digitalmodel#7737)
+
+  - path: digitalmodel.thermal.chilled_water_plant.chilled_water_plant_screen
+    tool: chilled_water_plant_screen
+    tool_file: mcp-server/tools/chilled-water-plant-screen.js
+    parameters: [it_load_kw, supply_c, return_c, chiller_capacity_kw, redundancy, pump_capacity_m3_s, velocity_limit_m_s, candidate_bores_m, main, fixed_head_m, pump_efficiency, non_it_load_kw, branch, delta_t_range_k, pump_redundancy]
+    output: pump_head_m
+    expected: 17.44754202313318
+    source: website parity, chilled_water_plant_screen "Synthetic 1 MW hall, 7 to 13 degC, 350 kW chillers N+1, fixed f = 0.02 on a 200 m main (the tool example; digitalmodel test BASE)" (aceengineer-website#652, digitalmodel 71aa4269); by hand, water at the 10 degC mean from the engine's property table (999.702 kg/m3, 4195.16 J/kg K), m = 1000 kW / (4.19516 x 6 K) = 39.7283 kg/s, Q = 0.0397402 m3/s, 0.2 m bore at 1.26497 m/s, friction 0.02 x 200 / 0.2 x v^2 / 2g = 1.63169 m, minor 10 x v^2 / 2g = 0.81585 m, head 15 + 2.44754 = 17.44754 m; the call also checks 3 of 4 chillers and the shaft power rho g Q H / 0.75 = 9063.46 W. Hand arithmetic, not a published hydronic worked example (not established, digitalmodel#8043)
+
+  - path: digitalmodel.subsea.pipeline.cover_screen.buried_pipe_cover_screen
+    tool: buried_pipe_cover_screen
+    tool_file: mcp-server/tools/buried-pipe-cover-screen.js
+    parameters: [pipe_outer_diameter_m, pipe_submerged_weight_n_per_m, pipe_specific_gravity, trench_depth_m, trench_bottom_width_m, trench_side_slope_h_per_v, bedding_thickness_m, layers, required_download_n_per_m, required_download, flotation_safety_factor, seawater_density_kg_per_m3, berm_crest_width_m, berm_side_slope_h_per_v, uplift_friction_angle_deg, uplift_roughness, uplift_remoulded_shear_strength_n_per_m2, uplift_clay_roughness, uplift_jetted_clay]
+    output: overburden_block_n_per_m
+    expected: 7091.427066177871
+    source: website parity, buried_pipe_cover_screen "digitalmodel #7717 test case with a factor of 1.0 and a 6 kN/m demand (the tool example)" (aceengineer-website tests/parity/mcp-parity/buried_pipe_cover_screen.json first case); by hand, the block of pipe width from the springline up, D (H + D/2) - pi D^2/8 with H = 1.3 m of cover (0.3 m sand at 9000 N/m3 and 1.0 m rock at 11000 N/m3) is 0.5 (0.55 x 9000 + 1.0 x 11000) - (pi 0.25/8) x 9000 = 7975 - 883.57 = 7091.43 N/m
+
+  - path: digitalmodel.specialized.manufacturing.tolerance_stackup.tolerance_stackup_1d
+    tool: tolerance_stackup_1d
+    tool_file: mcp-server/tools/tolerance-stackup-1d.js
+    parameters: [dimension_chain, method, samples, lower_spec, upper_spec, sigma_level, seed]
+    output: half_band
+    expected: 0.30000000000000004
+    source: website parity, tolerance_stackup_1d "Synthetic housing, spacer and shaft, RSS, gap 0 to 1 (the tool example)" (aceengineer-website#632, tests/parity/mcp-parity/tolerance_stackup_1d.json first case, rss.half_band); by hand, RSS half band = sqrt(0.2^2 + 0.1^2 + 0.2^2) = 0.3
