@@ -355,6 +355,13 @@ def assert_drainage_oracle(data):
     assert ex["u2_row2"] == "NOT_EVALUATED"
     assert ex["su_row0"] == repr(950e3 / 15.0)
     assert ex["round_trip_equal"] is True
+    # NOT_EVALUATED rows: 5 m and 10 m each lack the backbone and Dr (2 + 2);
+    # 15 m, without u2, lacks u2 1, corrected 4, normalised 5, velocity and
+    # regime 2, backbone 1, Su, Dr and phi' 3 = 16; total 20.
+    assert ex["not_evaluated_rows"] == 2 + 2 + (1 + 4 + 5 + 2 + 1 + 3) == 20
+    # The correction keeps the measured qn at 5 m: qt - sigma_v = 950 kPa.
+    assert dr["correction"]["measured_resistance_pa"] == pytest.approx(950e3, rel=1e-12)
+    assert dr["correction"]["status"] == "NOT_EVALUATED"
 
 
 def test_committed_drainage_matches_hand_values():
@@ -377,6 +384,29 @@ def test_report_records_revision_h():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("Drainage screen and database export (revision H)", "Table 4i.", "Table 4j."):
         assert marker in text
+
+
+@pytest.mark.parametrize("path, value", [
+    (("export", "not_evaluated_rows"), 19),
+    (("correction", "measured_resistance_pa"), 900e3),
+])
+def test_wrong_drainage_count_or_qn_fails_oracle(path, value):
+    data = builder().calculate()
+    data["cpt_drainage"][path[0]][path[1]] = value
+    with pytest.raises(AssertionError):
+        assert_drainage_oracle(data)
+
+
+def test_section_8_lists_drainage_screen_as_worked():
+    # After-merge read of #7645: section 8 still called the revision H work
+    # "inventoried, not worked".
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert ("(the drainage screen and <code>to_database_rows</code> are inventoried, "
+            "not worked)") not in text
+    assert ("<code>sand_state</code>, <code>assess_drainage</code>, "
+            "<code>correct_partial_drainage</code> and <code>to_database_rows</code>, "
+            "the quantitative partial-drainage correction (no published backbone fit "
+            "is held), published drainage bands") in text
 
 
 def assert_drivability_oracle(data):
