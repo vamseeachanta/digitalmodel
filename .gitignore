@@ -1170,3 +1170,6 @@ docs/reports/abstracted-hulls/*
 !/docs/reports/modules/production_engineering/changes.json
 !/docs/reports/modules/production_engineering/results.json
 !/docs/reports/modules/production_engineering/manifest.json
+# Optional pytest-testmon cross-check (make testmon-check, issue #5806)
+.testmondata*
+.venv-testmon/

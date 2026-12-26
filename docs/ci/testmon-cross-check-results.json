@@ -1,0 +1,271 @@
+[
+  {
+    "merge": "2e1e3297",
+    "base": "126c6dd61ae8ddb7553aff2d71e0661e916921dd",
+    "applied_non_test_changes": [
+      "changelog.d/5728-iso19901-spreading.md",
+      "docs/domains/wave/README.md",
+      "src/digitalmodel/code_sensitivity/morison.py",
+      "src/digitalmodel/wave_loads/data/wave_basis_register.yml"
+    ],
+    "scope_files": 55,
+    "gate_files": 55,
+    "build": {
+      "seconds": 40.9,
+      "files": 48,
+      "tests": 956,
+      "exit": 0
+    },
+    "reference": {
+      "seconds": 22.9,
+      "files": 48,
+      "tests": 956,
+      "exit": 0
+    },
+    "fast_gate": {
+      "seconds": 20.2,
+      "files": 48,
+      "tests": 956,
+      "exit": 0,
+      "caught": []
+    },
+    "testmon": {
+      "seconds": 8.3,
+      "files": 48,
+      "tests": 20,
+      "exit": 0,
+      "caught": []
+    },
+    "regressions": [],
+    "pr": 5729,
+    "dir_min": 3
+  },
+  {
+    "merge": "7924088f",
+    "base": "9724bf882ad84c7764875ced0c2cbaa1f98aab2d",
+    "applied_non_test_changes": [
+      "changelog.d/5721-c201-kappa-flatbar.md",
+      "src/digitalmodel/infrastructure/calculations/plate_buckling.py",
+      "src/digitalmodel/infrastructure/calculations/plate_buckling_combined.py",
+      "src/digitalmodel/structural/plate_capacity/docs/method_coverage.md",
+      "src/digitalmodel/structural/structural_analysis/panel_buckling.py"
+    ],
+    "scope_files": 422,
+    "gate_files": 87,
+    "build": {
+      "seconds": 109.3,
+      "files": 418,
+      "tests": 13540,
+      "exit": 1
+    },
+    "reference": {
+      "seconds": 67.4,
+      "files": 418,
+      "tests": 13543,
+      "exit": 1
+    },
+    "fast_gate": {
+      "seconds": 21.3,
+      "files": 83,
+      "tests": 2259,
+      "exit": 1,
+      "caught": [
+        "tests.structural.structural_analysis.test_grillage_buckling::test_governing_mode_switches_with_layout"
+      ]
+    },
+    "testmon": {
+      "seconds": 22.5,
+      "files": 418,
+      "tests": 381,
+      "exit": 1,
+      "caught": [
+        "tests.asset_integrity.hull_wastage_screen.test_survey::test_synthetic_survey_golden",
+        "tests.asset_integrity.hull_wastage_screen.test_workflow::test_example_workflow",
+        "tests.structural.structural_analysis.test_grillage_buckling::test_governing_mode_switches_with_layout"
+      ]
+    },
+    "regressions": [
+      "tests.asset_integrity.hull_wastage_screen.test_survey::test_synthetic_survey_golden",
+      "tests.asset_integrity.hull_wastage_screen.test_workflow::test_example_workflow",
+      "tests.structural.structural_analysis.test_grillage_buckling::test_governing_mode_switches_with_layout"
+    ],
+    "pr": 5722,
+    "dir_min": 3
+  },
+  {
+    "merge": "e5bbe87b",
+    "base": "9337e159f0dde8e0d5b93b01bd3beaf765cd3563",
+    "applied_non_test_changes": [
+      "changelog.d/4979-hull-orchestration-status.md",
+      "src/digitalmodel/hydrodynamics/hull_library/analysis_setup.py",
+      "src/digitalmodel/hydrodynamics/hull_library/panel_inventory.py",
+      "src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py"
+    ],
+    "scope_files": 590,
+    "gate_files": 51,
+    "build": {
+      "seconds": 540.4,
+      "files": 587,
+      "tests": 16118,
+      "exit": 1
+    },
+    "reference": {
+      "seconds": 236.1,
+      "files": 587,
+      "tests": 16118,
+      "exit": 1
+    },
+    "fast_gate": {
+      "seconds": 14.3,
+      "files": 48,
+      "tests": 1149,
+      "exit": 1,
+      "caught": [
+        "tests.hydrodynamics.hull_library.test_rao_registry_identity::test_caller_uses_newest_retained_revision",
+        "tests.hydrodynamics.hull_library.test_rao_registry_identity::test_legacy_index_is_discoverable_but_not_promoted"
+      ]
+    },
+    "testmon": {
+      "seconds": 23.6,
+      "files": 587,
+      "tests": 130,
+      "exit": 1,
+      "caught": [
+        "tests.hydrodynamics.hull_library.test_rao_registry_identity::test_caller_uses_newest_retained_revision",
+        "tests.hydrodynamics.hull_library.test_rao_registry_identity::test_legacy_index_is_discoverable_but_not_promoted"
+      ]
+    },
+    "regressions": [
+      "tests.hydrodynamics.hull_library.test_rao_registry_identity::test_caller_uses_newest_retained_revision",
+      "tests.hydrodynamics.hull_library.test_rao_registry_identity::test_legacy_index_is_discoverable_but_not_promoted"
+    ],
+    "pr": 5751,
+    "dir_min": 3
+  },
+  {
+    "merge": "a7905c7d",
+    "base": "c2015519e40ab7658a794b5e4eac3479518a7b32",
+    "applied_non_test_changes": [
+      "changelog.d/rope-ea-basis.md",
+      "docs/domains/mooring/berth-stiffness.md",
+      "docs/domains/mooring/berth-worked-example.html",
+      "docs/domains/mooring/berth-worked-example.md",
+      "examples/mooring/berth_worked_example.py",
+      "src/digitalmodel/data/marine_engineering/aqwa/rope.csv",
+      "src/digitalmodel/data/marine_engineering/aqwa/rope_average_break.csv",
+      "src/digitalmodel/data/marine_engineering/aqwa/rope_stretch.csv",
+      "src/digitalmodel/data/marine_engineering/aqwa/sources.csv",
+      "src/digitalmodel/subsea/mooring_analysis/berth_stiffness.py"
+    ],
+    "scope_files": 626,
+    "gate_files": 34,
+    "build": {
+      "seconds": 545.2,
+      "files": 625,
+      "tests": 17337,
+      "exit": 1
+    },
+    "reference": {
+      "seconds": 258.6,
+      "files": 625,
+      "tests": 17337,
+      "exit": 1
+    },
+    "fast_gate": {
+      "seconds": 18.5,
+      "files": 33,
+      "tests": 652,
+      "exit": 1,
+      "caught": [
+        "tests.hydrodynamics.diffraction.test_aqwa_reference_data::test_q12_stiffness_reproduces_the_published_elongation",
+        "tests.subsea.mooring_analysis.test_berth_stiffness::test_catalogue_row_is_read",
+        "tests.subsea.mooring_analysis.test_berth_stiffness::test_hyper_xii_ea_is_flagged_as_an_estimate",
+        "tests.subsea.mooring_analysis.test_berth_stiffness::test_line_with_tail_at_its_pretension",
+        "tests.subsea.mooring_analysis.test_berth_stiffness::test_line_with_tail_is_two_springs_in_series",
+        "tests.subsea.mooring_analysis.test_berth_stiffness::test_one_line_pp_pet_and_hmpe_at_60_m",
+        "tests.subsea.mooring_analysis.test_berth_stiffness_example::test_hmpe_lines_are_flagged_as_estimates",
+        "tests.subsea.mooring_analysis.test_berth_stiffness_example::test_table_values",
+        "tests.subsea.mooring_analysis.test_berth_worked_example::test_80_t_ropes_from_the_catalogue",
+        "tests.subsea.mooring_analysis.test_berth_worked_example::test_key_results"
+      ]
+    },
+    "testmon": {
+      "seconds": 82.6,
+      "files": 625,
+      "tests": 97,
+      "exit": 1,
+      "caught": [
+        "tests.subsea.mooring_analysis.test_berth_stiffness::test_catalogue_row_is_read",
+        "tests.subsea.mooring_analysis.test_berth_stiffness::test_hyper_xii_ea_is_flagged_as_an_estimate",
+        "tests.subsea.mooring_analysis.test_berth_stiffness::test_line_with_tail_at_its_pretension",
+        "tests.subsea.mooring_analysis.test_berth_stiffness::test_line_with_tail_is_two_springs_in_series",
+        "tests.subsea.mooring_analysis.test_berth_stiffness::test_one_line_pp_pet_and_hmpe_at_60_m",
+        "tests.subsea.mooring_analysis.test_berth_worked_example::test_80_t_ropes_from_the_catalogue"
+      ]
+    },
+    "regressions": [
+      "tests.hydrodynamics.diffraction.test_aqwa_reference_data::test_q12_stiffness_reproduces_the_published_elongation",
+      "tests.subsea.mooring_analysis.test_berth_stiffness::test_catalogue_row_is_read",
+      "tests.subsea.mooring_analysis.test_berth_stiffness::test_hyper_xii_ea_is_flagged_as_an_estimate",
+      "tests.subsea.mooring_analysis.test_berth_stiffness::test_line_with_tail_at_its_pretension",
+      "tests.subsea.mooring_analysis.test_berth_stiffness::test_line_with_tail_is_two_springs_in_series",
+      "tests.subsea.mooring_analysis.test_berth_stiffness::test_one_line_pp_pet_and_hmpe_at_60_m",
+      "tests.subsea.mooring_analysis.test_berth_stiffness_example::test_hmpe_lines_are_flagged_as_estimates",
+      "tests.subsea.mooring_analysis.test_berth_stiffness_example::test_table_values",
+      "tests.subsea.mooring_analysis.test_berth_worked_example::test_80_t_ropes_from_the_catalogue",
+      "tests.subsea.mooring_analysis.test_berth_worked_example::test_key_results"
+    ],
+    "pr": 5677,
+    "dir_min": 3
+  },
+  {
+    "merge": "31bc8da9",
+    "base": "ff7b410ac78b81f6ef405a6352e9091d58949489",
+    "applied_non_test_changes": [
+      "atlases/fpso_mooring_full/16554ca09c6b/grid.parquet",
+      "atlases/fpso_mooring_full/16554ca09c6b/manifest.yaml",
+      "atlases/fpso_mooring_full/16554ca09c6b/surrogate.json",
+      "atlases/fpso_mooring_full/16554ca09c6b/validation.json",
+      "atlases/fpso_mooring_full/default.txt",
+      "atlases/historical-provenance.json",
+      "src/digitalmodel/data_systems/data_procurement/mooring/database_clients/chain_db_client.py",
+      "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/component_database.py",
+      "src/digitalmodel/solvers/orcaflex/modular_generator/routers/mooring_router.py"
+    ],
+    "scope_files": 206,
+    "gate_files": 206,
+    "build": {
+      "seconds": 111.1,
+      "files": 195,
+      "tests": 5662,
+      "exit": 1
+    },
+    "reference": {
+      "seconds": 55.8,
+      "files": 195,
+      "tests": 5662,
+      "exit": 1
+    },
+    "fast_gate": {
+      "seconds": 58.4,
+      "files": 195,
+      "tests": 5662,
+      "exit": 1,
+      "caught": [
+        "tests.parametric.test_fpso_atlas_query_current_4354::test_shipped_query_interpolates_instead_of_escalating"
+      ]
+    },
+    "testmon": {
+      "seconds": 21.1,
+      "files": 195,
+      "tests": 218,
+      "exit": 1,
+      "caught": []
+    },
+    "regressions": [
+      "tests.parametric.test_fpso_atlas_query_current_4354::test_shipped_query_interpolates_instead_of_escalating"
+    ],
+    "pr": 5682,
+    "dir_min": 1000
+  }
+]
