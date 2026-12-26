@@ -1,0 +1,55 @@
+source_type: guideline
+source_description: Synthetic bollard pulls at the towline and bridle rule transitions, without a short-line increase.
+category: marine
+extracted_date: "2026-12-25"
+
+case: &case
+  use_as_test: true
+  provenance_type: closed_form_evaluation
+  source: Noble Denton 0030/ND, Guidelines for Marine Transportations
+  source_version: Rev 6.1, 28 June 2016
+  source_section: Sections 13.2.1 and 13.2.4
+  source_table: Table 13-1
+  description: Required towline breaking load and ultimate capacity per leg of a symmetric bridle
+  formula: >-
+    For pull B in tonnes-force the multiplier is 2 in benign areas, otherwise
+    (220 - B)/60 bounded by 2 and 3. For required load R = B times multiplier,
+    each leg requires R + min(R/4, 40) tonnes-force.
+  input_units: {bp_tf: tf, area: '-'}
+  output_units: {towline_tf: tf, leg_tf: tf}
+  absolute_tolerance: {towline_tf: 1.0e-10, leg_tf: 1.0e-10}
+  tolerance_basis: Only rounding in conversion between tonnes-force and newtons at 9806.65 N/tf.
+
+worked_examples:
+  - <<: *case
+    id: nd0030_general_30
+    inputs: {bp_tf: 30, area: general}
+    outputs: {towline_tf: 90, leg_tf: 112.5}
+  - <<: *case
+    id: nd0030_general_40
+    inputs: {bp_tf: 40, area: general}
+    outputs: {towline_tf: 120, leg_tf: 150}
+  - <<: *case
+    id: nd0030_general_60
+    inputs: {bp_tf: 60, area: general}
+    outputs: {towline_tf: 160, leg_tf: 200}
+  - <<: *case
+    id: nd0030_general_70
+    inputs: {bp_tf: 70, area: general}
+    outputs: {towline_tf: 175, leg_tf: 215}
+  - <<: *case
+    id: nd0030_general_100
+    inputs: {bp_tf: 100, area: general}
+    outputs: {towline_tf: 200, leg_tf: 240}
+  - <<: *case
+    id: nd0030_general_120
+    inputs: {bp_tf: 120, area: general}
+    outputs: {towline_tf: 240, leg_tf: 280}
+  - <<: *case
+    id: nd0030_benign_30
+    inputs: {bp_tf: 30, area: benign}
+    outputs: {towline_tf: 60, leg_tf: 75}
+  - <<: *case
+    id: nd0030_benign_70
+    inputs: {bp_tf: 70, area: benign}
+    outputs: {towline_tf: 140, leg_tf: 175}
