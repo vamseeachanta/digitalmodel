@@ -11,6 +11,7 @@ pinned in that file, not outputs of the new module.
 
 import json
 import math
+import re
 import shutil
 from pathlib import Path
 
@@ -328,4 +329,4 @@ def test_each_row_citation_names_its_own_site():
     # Guards against a row pointing at another site's locator.
     for row_id, row in rows().items():
         site = row_id.split("-")[3]
-        assert f"Site {site} " in row["citation"]["page"] or f"Site {site}," in row["citation"]["page"]
+        assert re.search(rf"\bSite {site}\b", row["citation"]["page"]), row_id
