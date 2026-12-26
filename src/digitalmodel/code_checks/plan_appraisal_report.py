@@ -6,14 +6,21 @@ renders a ``run_appraisal`` result as a Markdown verification report. The
 renderer reports values only; it never decides a pass itself. A missing or
 non-finite utilisation is printed as "not computed", never as a pass, and it
 withholds every affirmative summary verdict and the governing value. Packet
-files with a repeated key at any mapping level are rejected, because both
-parsers would otherwise keep only the last value without warning.
+files with a repeated key at any mapping level (YAML merge sources included)
+are rejected, because both parsers would otherwise keep only the last value
+without warning. YAML scalars whose number value differs between PyYAML
+(which reads plain scalars by the YAML 1.1 types) and the YAML 1.2 core schema
+are rejected too: untagged ``040`` (32 or 40) and ``0o50`` (a string or 40),
+and explicitly typed ``!!int 040`` or ``!!int '040'`` (32 or 40). ``00`` and
+``01`` read the same and load. A number-like scalar with the non-specific tag
+``!`` is rejected: YAML 1.2 makes it a string, PyYAML a number (``! 040``).
 """
 
 from __future__ import annotations
 
 import json
 import math
+import re
 from numbers import Real
 from pathlib import Path
 from typing import Any
@@ -46,14 +53,14 @@ def load_packet(path: str | Path) -> dict[str, Any]:
             data = json.loads(text, object_pairs_hook=_unique_json_object)
         else:
             data = yaml.load(text, Loader=_UniqueKeySafeLoader)  # noqa: S506
-    except _DuplicateKeyError as exc:
+    except _PacketFormatError as exc:
         raise ValueError(f"packet file {path.name}: {exc}") from None
     if not isinstance(data, dict):
         raise ValueError(f"packet file {path.name} must hold a mapping at top level")
     return data
 
 
-class _DuplicateKeyError(ValueError):
+class _PacketFormatError(ValueError):
     pass
 
 
@@ -61,32 +68,192 @@ def _unique_json_object(pairs: list) -> dict:
     seen: dict = {}
     for key, value in pairs:
         if key in seen:
-            raise _DuplicateKeyError(f"duplicate key {key!r} in a JSON object")
+            raise _PacketFormatError(f"duplicate key {key!r} in a JSON object")
         seen[key] = value
     return seen
 
 
-class _UniqueKeySafeLoader(yaml.SafeLoader):
-    """SafeLoader that rejects a repeated mapping key (YAML 1.2.2 section 3.2.1)."""
+_MERGE_TAG = "tag:yaml.org,2002:merge"
+_INT_TAG = "tag:yaml.org,2002:int"
+_FLOAT_TAG = "tag:yaml.org,2002:float"
+# The YAML 1.2 core schema (YAML 1.2.2 section 10.3.2) for numbers. PyYAML
+# resolves plain scalars by the YAML 1.1 types instead, whatever the %YAML
+# directive says, so each untagged plain scalar is read both ways below.
+_CORE_INT = (
+    (re.compile(r"[-+]?[0-9]+"), lambda s: int(s, 10)),
+    (re.compile(r"0o[0-7]+"), lambda s: int(s[2:], 8)),
+    (re.compile(r"0x[0-9a-fA-F]+"), lambda s: int(s[2:], 16)),
+)
+_CORE_FLOAT = re.compile(r"[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?")
+_CORE_INF = re.compile(r"([-+]?)\.(?:inf|Inf|INF)")
+_CORE_NAN = re.compile(r"\.(?:nan|NaN|NAN)")
 
-    def construct_mapping(self, node, deep=False):
-        if isinstance(node, yaml.MappingNode):
-            seen = set()
-            for key_node, _ in node.value:
-                if key_node.tag == "tag:yaml.org,2002:merge":
-                    continue  # "<<" merge keys may legitimately repeat
-                key = self.construct_object(key_node, deep=True)
-                try:
-                    repeated = key in seen
-                    seen.add(key)
-                except TypeError:
-                    continue  # unhashable key; the base class reports it
-                if repeated:
-                    mark = key_node.start_mark
-                    raise _DuplicateKeyError(
-                        f"duplicate key {key!r} at line {mark.line + 1}"
+
+def _core_number(text: str) -> int | float | None:
+    """The YAML 1.2 core value of a plain scalar if it is a number, else None."""
+    for pattern, convert in _CORE_INT:
+        if pattern.fullmatch(text):
+            return convert(text)
+    if _CORE_FLOAT.fullmatch(text):
+        return float(text)
+    inf = _CORE_INF.fullmatch(text)
+    if inf:
+        return -math.inf if inf.group(1) == "-" else math.inf
+    if _CORE_NAN.fullmatch(text):
+        return math.nan
+    return None
+
+
+def _same_number(a: Any, b: Any) -> bool:
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, float) and math.isnan(a):
+        return math.isnan(b)
+    return a == b
+
+
+class _UniqueKeySafeLoader(yaml.SafeLoader):
+    """SafeLoader for packets that cannot be read two ways.
+
+    Rejects a repeated mapping key (YAML 1.2.2 section 3.2.1) in every source
+    mapping, including inline merge sources, and more than one ``<<`` key in a
+    mapping (the YAML 1.1 merge type takes several sources as one sequence).
+    A single merge with an explicit override still loads. Reads every untagged
+    plain scalar under both the YAML 1.1 types (as PyYAML does) and the YAML
+    1.2 core schema, and rejects it when either reading is a number and the
+    two values differ: ``040`` (32 or 40), ``0o50`` (a string or 40), ``4e1``
+    (a string or 40). Equal readings such as ``00`` and ``01`` load. A scalar
+    tagged ``!!int`` or ``!!float``, quoted or not, is read both ways too and
+    rejected when PyYAML's value differs from the core value or the payload
+    is not a core number of that type: ``!!int 040`` (32 or 40), ``!!int
+    1_000``. A scalar with the non-specific tag ``!`` is a string (YAML
+    1.2.2 section 10.3.2), but PyYAML resolves it like a plain scalar
+    (``! 040`` as 32), so a ``!`` scalar that looks like a number is
+    rejected. Quoted untagged scalars and ``!!str`` stay strings, whatever
+    the ``%YAML`` directive.
+    """
+
+    def __init__(self, stream):
+        super().__init__(stream)
+        self._checked: set[int] = set()
+
+    def flatten_mapping(self, node):
+        # PyYAML calls this on each mapping it constructs and, recursively, on
+        # each merge source before copying that source's pairs into the
+        # target, so every original mapping is checked here exactly once,
+        # before flattening adds the merged (and overridden) pairs to it.
+        if id(node) not in self._checked:
+            self._checked.add(id(node))
+            self._reject_repeated_keys(node)
+        super().flatten_mapping(node)
+
+    def _reject_repeated_keys(self, node):
+        seen = set()
+        merges = 0
+        for key_node, _ in node.value:
+            mark = key_node.start_mark
+            if key_node.tag == _MERGE_TAG:
+                merges += 1
+                if merges > 1:
+                    raise _PacketFormatError(
+                        f"duplicate key '<<' at line {mark.line + 1}; list "
+                        "several merge sources in one sequence"
                     )
-        return super().construct_mapping(node, deep=deep)
+                continue
+            key = self.construct_object(key_node, deep=True)
+            try:
+                repeated = key in seen
+                seen.add(key)
+            except TypeError:
+                continue  # unhashable key; the base class reports it
+            if repeated:
+                raise _PacketFormatError(
+                    f"duplicate key {key!r} at line {mark.line + 1}"
+                )
+
+    def compose_scalar_node(self, anchor):
+        event = self.peek_event()
+        node = super().compose_scalar_node(anchor)
+        if event.tag == "!":
+            self._reject_non_specific_number(node)
+        elif event.tag is None:
+            if event.implicit[0]:
+                self._reject_version_dependent_number(node)
+        elif node.tag in (_INT_TAG, _FLOAT_TAG):
+            self._reject_ambiguous_typed_number(node)
+        return node
+
+    def _reject_version_dependent_number(self, node):
+        core = _core_number(node.value)
+        if node.tag in (_INT_TAG, _FLOAT_TAG):
+            pyyaml = self._pyyaml_number(node)
+        elif core is None:
+            return  # neither reading is a number here
+        else:
+            pyyaml = node.value  # a string (or other type) under PyYAML
+        if core is None or not _same_number(pyyaml, core):
+            self._reject(node, pyyaml, core, typed=False)
+
+    def _reject_non_specific_number(self, node):
+        # YAML 1.2 core makes a "!" scalar a string; PyYAML resolves it like a
+        # plain scalar ("! 040" is 32) and ruamel.yaml as a 1.2 plain scalar
+        # (40). Three readings, so a "!" scalar that looks like a number is
+        # refused. Other "!" scalars keep PyYAML's reading.
+        if node.tag in (_INT_TAG, _FLOAT_TAG) or _core_number(node.value) is not None:
+            raise _PacketFormatError(
+                f"number ! {node.value!r} at line "
+                f"{node.start_mark.line + 1} has the non-specific tag '!', which "
+                "YAML 1.2 reads as a string and PyYAML as a number; drop the "
+                "'!' and write a plain decimal, or tag it !!str"
+            )
+
+    def _reject_ambiguous_typed_number(self, node):
+        core = _core_typed(node.value, node.tag)
+        pyyaml = self._pyyaml_number(node)
+        if core is None or not _same_number(pyyaml, core):
+            self._reject(node, pyyaml, core, typed=True)
+
+    def _pyyaml_number(self, node):
+        construct = (yaml.SafeLoader.construct_yaml_int if node.tag == _INT_TAG
+                     else yaml.SafeLoader.construct_yaml_float)  # fmt: skip
+        try:
+            return construct(self, node)
+        except (ValueError, IndexError):
+            return None  # PyYAML cannot read it as that type
+
+    @staticmethod
+    def _reject(node, pyyaml, core, *, typed):
+        shown = f"{_short_tag(node.tag)} {node.value!r}" if typed else repr(node.value)
+        raise _PacketFormatError(
+            f"number {shown} at line {node.start_mark.line + 1} reads "
+            f"differently under PyYAML ({_reading(pyyaml, node, typed)}) and "
+            f"YAML 1.2 ({_reading(core, node, typed)}); write it as a plain "
+            "decimal (for example 40, not 040)"
+        )
+
+
+def _core_typed(text: str, tag: str) -> int | float | None:
+    """The YAML 1.2 core value of an ``!!int`` or ``!!float`` payload, else None."""
+    if tag == _INT_TAG:
+        for pattern, convert in _CORE_INT:
+            if pattern.fullmatch(text):
+                return convert(text)
+        return None
+    if _CORE_FLOAT.fullmatch(text) or _CORE_INF.fullmatch(text) or _CORE_NAN.fullmatch(text):
+        return float(_core_number(text))
+    return None
+
+
+def _short_tag(tag: str) -> str:
+    return "!!" + tag.rsplit(":", 1)[-1]
+
+
+def _reading(value: Any, node: Any, typed: bool) -> str:
+    if typed and value is None:
+        return f"not a valid {_short_tag(node.tag)}"
+    if value is None or isinstance(value, str):
+        return f"the string {node.value!r}"
+    return repr(value)
 
 
 def _is_number(value: Any) -> bool:
@@ -178,11 +345,13 @@ def appraisal_markdown(result: dict[str, Any], *, title: str | None = None) -> s
     else:
         code_pass = _verdict(result["code_pass"], rows, missing)
     within_unity = _verdict(result["passes"], rows, missing)
-    if missing or not _available(gov["utilization"]):
+    if missing:
+        governing = f"not determined (utilisation not computed for {_where(missing)})"
+    elif not _available(gov["utilization"]):
+        # Every check row has its ratio; only the result summary lacks one.
         governing = (
-            "not determined (utilisation not computed for "
-            + (_where(missing) or f"{_cell(gov['case'])} / {_cell(gov['check'])}")
-            + ")"
+            "not stated (the result summary has no governing utilisation; "
+            "every check row was computed)"
         )
     else:
         governing = (
