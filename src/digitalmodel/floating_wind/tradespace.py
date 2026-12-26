@@ -130,7 +130,8 @@ def pareto_front(
     """Return the non-dominated metric records over ``objectives``.
 
     ``objectives`` accepts :class:`Objective` instances, ``(key, direction)``
-    tuples or ``{"key", "direction"}`` dicts. By default the front is taken over
+    tuples or ``{"key", "direction"}`` dicts. A key that no metric record holds
+    raises ``ValueError``. By default the front is taken over
     all *feasible* variants; set ``passed_only`` to restrict to variants that
     passed every screening check.
     """
@@ -140,6 +141,7 @@ def pareto_front(
     if passed_only:
         variants = [v for v in variants if v.passed]
     records = [variant_metrics(v) for v in variants]
+    _require_keys(records, [o.key for o in objs], "objective")
 
     front: list[dict[str, Any]] = []
     for i, rec in enumerate(records):
@@ -151,6 +153,17 @@ def pareto_front(
         if not dominated:
             front.append(rec)
     return front
+
+
+def _require_keys(records: list[dict], keys: list[str], what: str) -> None:
+    """Refuse a key that no metric record holds (a misspelt key would
+    otherwise return every record as the front, or drop the column)."""
+    known = set().union(*records) if records else set()
+    missing = [k for k in keys if k not in known]
+    if records and missing:
+        raise ValueError(
+            f"unknown {what} key(s) {missing}; metric keys are {sorted(known)}"
+        )
 
 
 def _coerce_objectives(objectives) -> list[Objective]:
@@ -177,12 +190,16 @@ def correlation_map(
     Returns a nested dict ``{col: {col2: r}}``. Columns that are constant across
     the variant set (zero variance, e.g. a fixed parameter) are dropped, since
     their correlation is undefined. By default every numeric column is used;
-    pass ``columns`` to restrict (e.g. swept params vs a single response).
+    pass ``columns`` to restrict (e.g. swept params vs a single response); a
+    column that no metric record holds raises ``ValueError``. A column with a
+    missing value (``None``) in any record is dropped.
     """
     records = metric_records(results, feasible_only=feasible_only)
     if not records:
         return {}
 
+    if columns is not None:
+        _require_keys(records, columns, "column")
     numeric = _numeric_columns(records, columns)
     series = {
         col: [r[col] for r in records]

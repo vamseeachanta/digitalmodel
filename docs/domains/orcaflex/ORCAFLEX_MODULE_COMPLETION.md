@@ -126,7 +126,7 @@ CORE_AVAILABLE
 - Batch processing workflows
 - Integration with other modules
 
-### 4. CI/CD Automation (`.github/workflows/orcaflex-tests.yml`)
+### 4. CI/CD Automation (formerly `.github/workflows/orcaflex-tests.yml`; now covered by `.github/workflows/quality-gates-by-domain.yml`)
 
 **Test Matrix**:
 - OS: Ubuntu, Windows

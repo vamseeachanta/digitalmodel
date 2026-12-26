@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "database": "spudcan_penetration",
+  "units": {
+    "diameter_m": "m",
+    "area_m2": "m2",
+    "sand_thickness_m": "m",
+    "interface_su_kpa": "kPa",
+    "clay_gradient_kpa_m": "kPa/m",
+    "sand_submerged_weight_kn_m3": "kN/m3",
+    "clay_submerged_weight_kn_m3": "kN/m3",
+    "relative_density": "1",
+    "preload_kn": "kN",
+    "predicted_peak_kn": "kN",
+    "observed_final_penetration_m": "m"
+  },
+  "records": [
+    {
+      "id": "hossain-2019-site-3",
+      "status": "cited",
+      "citation_id": "hossain-2019-site-3",
+      "region": "Gulf of Mexico (published anonymized site)",
+      "profile_type": "sand_over_clay",
+      "spudcan": {"diameter_m": 12.1, "area_m2": 114.7},
+      "soil": {
+        "sand_thickness_m": 4.9,
+        "interface_su_kpa": 22.13,
+        "clay_gradient_kpa_m": 0.93,
+        "sand_submerged_weight_kn_m3": 9.4,
+        "clay_submerged_weight_kn_m3": 7.3,
+        "relative_density": 0.637,
+        "su_datum": "interface"
+      },
+      "published": {
+        "preload_kn": 35600,
+        "predicted_peak_kn": 46600,
+        "prediction_method": "Hu et al. (2015) formulation as evaluated in the source",
+        "observed_final_penetration_m": [1.0, 1.6],
+        "observed_punch_through": false,
+        "gaps": null
+      }
+    },
+    {
+      "id": "hossain-2019-site-2",
+      "status": "cited",
+      "citation_id": "hossain-2019-site-2",
+      "region": "Gulf of Mexico (published anonymized site)",
+      "profile_type": "sand_over_clay",
+      "spudcan": {"diameter_m": 13.5, "area_m2": 143.6},
+      "soil": {
+        "sand_thickness_m": 7.0,
+        "interface_su_kpa": 17.87,
+        "clay_gradient_kpa_m": 1.31,
+        "sand_submerged_weight_kn_m3": 9.4,
+        "clay_submerged_weight_kn_m3": 6.7,
+        "relative_density": 0.649,
+        "su_datum": "interface"
+      },
+      "published": {
+        "preload_kn": 53400,
+        "predicted_peak_kn": null,
+        "prediction_method": null,
+        "observed_final_penetration_m": [15.8, 18.5],
+        "observed_punch_through": true,
+        "gaps": "The source gives its Hu et al. (2015) peak for Site 2 only as a 12% difference from the measured peak (section 4.1(b)); a peak in kN is not established."
+      }
+    }
+  ]
+}

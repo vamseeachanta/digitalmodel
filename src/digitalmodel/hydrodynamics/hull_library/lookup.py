@@ -19,71 +19,51 @@ from .panel_catalog import PanelCatalog, PanelCatalogEntry
 # Built-in fallback hull set
 # ---------------------------------------------------------------------------
 
-_BUILTIN_HULLS: list[dict] = [
-    {
-        "hull_id": "FST-100",
-        "loa_m": 100.0,
-        "beam_m": 18.0,
-        "draft_m": 5.5,
-        "displacement_t": 3000,
-    },
-    {
-        "hull_id": "FST-150",
-        "loa_m": 150.0,
-        "beam_m": 25.0,
-        "draft_m": 7.0,
-        "displacement_t": 8000,
-    },
-    {
-        "hull_id": "LNGC-250",
-        "loa_m": 250.0,
-        "beam_m": 43.0,
-        "draft_m": 11.5,
-        "displacement_t": 90000,
-    },
-    {
-        "hull_id": "LNGC-300",
-        "loa_m": 300.0,
-        "beam_m": 50.0,
-        "draft_m": 13.0,
-        "displacement_t": 130000,
-    },
-    {
-        "hull_id": "FPSO-260",
-        "loa_m": 260.0,
-        "beam_m": 46.0,
-        "draft_m": 14.0,
-        "displacement_t": 110000,
-    },
-    {
-        "hull_id": "FPSO-320",
-        "loa_m": 320.0,
-        "beam_m": 60.0,
-        "draft_m": 18.0,
-        "displacement_t": 220000,
-    },
-    {
-        "hull_id": "BOX-50",
-        "loa_m": 50.0,
-        "beam_m": 12.0,
-        "draft_m": 2.0,
-        "displacement_t": 300,
-    },
-    {
-        "hull_id": "SEMI-100",
-        "loa_m": 100.0,
-        "beam_m": 80.0,
-        "draft_m": 22.0,
-        "displacement_t": 50000,
-    },
+_SEAWATER_T_M3 = 1.025
+
+#: Block coefficients assumed for the built-in hulls (#6747). They are typical
+#: screening values for each form, not taken from a cited source; BOX-50 is a
+#: rectangular box, so Cb = 1 by geometry. Displacement = Cb * 1.025 * L * B * T.
+_ASSUMED_BLOCK_COEFFICIENT: dict[str, float] = {
+    "FST": 0.85,  # floating storage tanker, full form (assumed)
+    "FPSO": 0.85,  # ship-shaped FPSO, full form (assumed)
+    "LNGC": 0.75,  # LNG carrier, finer form (assumed)
+    "BOX": 1.0,  # rectangular box
+}
+
+_BUILTIN_DIMENSIONS: list[tuple[str, float, float, float]] = [
+    ("FST-100", 100.0, 18.0, 5.5),
+    ("FST-150", 150.0, 25.0, 7.0),
+    ("LNGC-250", 250.0, 43.0, 11.5),
+    ("LNGC-300", 300.0, 50.0, 13.0),
+    ("FPSO-260", 260.0, 46.0, 14.0),
+    ("FPSO-320", 320.0, 60.0, 18.0),
+    ("BOX-50", 50.0, 12.0, 2.0),
+    ("SEMI-100", 100.0, 80.0, 22.0),
 ]
+
+
+def _builtin_hull(hull_id: str, loa_m: float, beam_m: float, draft_m: float) -> dict:
+    """Built-in record; a semi-submersible gets no displacement, because its
+    L x B x T box encloses open water and Cb is not defined for it."""
+    cb = _ASSUMED_BLOCK_COEFFICIENT.get(hull_id.split("-")[0])
+    displacement = None if cb is None else cb * _SEAWATER_T_M3 * loa_m * beam_m * draft_m
+    return {
+        "hull_id": hull_id,
+        "loa_m": loa_m,
+        "beam_m": beam_m,
+        "draft_m": draft_m,
+        "block_coefficient": cb,
+        "displacement_t": displacement,
+    }
+
+
+_BUILTIN_HULLS: list[dict] = [_builtin_hull(*dims) for dims in _BUILTIN_DIMENSIONS]
 
 # Normalisation reference values (order-of-magnitude typical for the fleet)
 _NORM_LOA_M = 200.0
 _NORM_BEAM_M = 40.0
 _NORM_DRAFT_M = 12.0
-
-_SEAWATER_T_M3 = 1.025
 
 #: Best score below which no hull is returned. Local screening convention, not a
 #: physical limit: the normalised distance is then above 3, i.e. the dimensions
@@ -116,7 +96,8 @@ class HullMatch:
     matched_entry: Any
     source: str
     #: Target over candidate displacement. None when either is not known.
-    #: It does not enter the similarity score (HL-17).
+    #: It does not enter the similarity score (HL-17). Built-in displacements
+    #: come from an assumed block coefficient, so against them it is a screen.
     displacement_ratio: Optional[float] = None
 
 

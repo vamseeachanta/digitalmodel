@@ -1,0 +1,1025 @@
+{
+  "depth_sweep": [
+    {
+      "governing_phase": "in_air_bending",
+      "hs_m": 2.0,
+      "jumper_id": "SYN-J20",
+      "jumper_name": "Synthetic 20 m jumper",
+      "length_m": 20.0,
+      "max_utilisation": 0.0872,
+      "overall_status": "GO",
+      "phase_utilisations": {
+        "in_air_bending": 0.0872,
+        "lift_off": 0.036,
+        "lowering": 0.0225,
+        "splash_zone": 0.0527,
+        "tie_in": 0.0004
+      },
+      "phases": {
+        "in_air_bending": {
+          "allowable_stress_mpa": 270.0,
+          "bending_moment_knm": 9.41,
+          "bending_stress_mpa": 23.54,
+          "lift_daf": 1.2,
+          "lift_daf_basis": "given by the caller",
+          "lift_span_m": 8.0,
+          "phase": "in_air_bending",
+          "status": "PASS",
+          "utilisation": 0.0872,
+          "w_eff_n_per_m": 1176.8,
+          "weight_per_m_n": 980.66
+        },
+        "lift_off": {
+          "crane_swl_te": 100.0,
+          "daf": 1.2,
+          "daf_basis": "given by the caller",
+          "hook_load_te": 3.6,
+          "mass_total_kg": 3000.0,
+          "phase": "lift_off",
+          "status": "PASS",
+          "utilisation": 0.036
+        },
+        "lowering": {
+          "allowable_te": 170.0,
+          "dynamic_load_kn": 2.47,
+          "max_tension_te": 3.82,
+          "phase": "lowering",
+          "static_tension_kn": 35.0,
+          "status": "PASS",
+          "utilisation": 0.0225,
+          "wire_mbl_te": 200.0
+        },
+        "splash_zone": {
+          "crane_swl_te": 100.0,
+          "daf": 1.3,
+          "drag_force_kn": 0.38,
+          "hook_load_splash_te": 5.27,
+          "phase": "splash_zone",
+          "slamming_force_kn": 9.97,
+          "status": "PASS",
+          "utilisation": 0.0527,
+          "v_rel_ms": 1.611,
+          "v_wave_ms": 1.111
+        },
+        "tie_in": {
+          "current_load_n_per_m": 38.4375,
+          "deflection_mm": 0.0202,
+          "phase": "tie_in",
+          "resultant_load_n_per_m": 38.44,
+          "self_weight_load_n_per_m": 0.0,
+          "status": "PASS",
+          "tiein_span_m": 4.48,
+          "tolerance_mm": 50.0,
+          "utilisation": 0.0004
+        }
+      },
+      "tp_s": 5.66,
+      "vessel": "Synthetic vessel",
+      "vessel_id": "SYN-V1",
+      "water_depth_m": 500.0
+    },
+    {
+      "governing_phase": "in_air_bending",
+      "hs_m": 2.0,
+      "jumper_id": "SYN-J20",
+      "jumper_name": "Synthetic 20 m jumper",
+      "length_m": 20.0,
+      "max_utilisation": 0.0872,
+      "overall_status": "GO",
+      "phase_utilisations": {
+        "in_air_bending": 0.0872,
+        "lift_off": 0.036,
+        "lowering": 0.0375,
+        "splash_zone": 0.0527,
+        "tie_in": 0.0004
+      },
+      "phases": {
+        "in_air_bending": {
+          "allowable_stress_mpa": 270.0,
+          "bending_moment_knm": 9.41,
+          "bending_stress_mpa": 23.54,
+          "lift_daf": 1.2,
+          "lift_daf_basis": "given by the caller",
+          "lift_span_m": 8.0,
+          "phase": "in_air_bending",
+          "status": "PASS",
+          "utilisation": 0.0872,
+          "w_eff_n_per_m": 1176.8,
+          "weight_per_m_n": 980.66
+        },
+        "lift_off": {
+          "crane_swl_te": 100.0,
+          "daf": 1.2,
+          "daf_basis": "given by the caller",
+          "hook_load_te": 3.6,
+          "mass_total_kg": 3000.0,
+          "phase": "lift_off",
+          "status": "PASS",
+          "utilisation": 0.036
+        },
+        "lowering": {
+          "allowable_te": 170.0,
+          "dynamic_load_kn": 2.47,
+          "max_tension_te": 6.37,
+          "phase": "lowering",
+          "static_tension_kn": 60.0,
+          "status": "PASS",
+          "utilisation": 0.0375,
+          "wire_mbl_te": 200.0
+        },
+        "splash_zone": {
+          "crane_swl_te": 100.0,
+          "daf": 1.3,
+          "drag_force_kn": 0.38,
+          "hook_load_splash_te": 5.27,
+          "phase": "splash_zone",
+          "slamming_force_kn": 9.97,
+          "status": "PASS",
+          "utilisation": 0.0527,
+          "v_rel_ms": 1.611,
+          "v_wave_ms": 1.111
+        },
+        "tie_in": {
+          "current_load_n_per_m": 38.4375,
+          "deflection_mm": 0.0202,
+          "phase": "tie_in",
+          "resultant_load_n_per_m": 38.44,
+          "self_weight_load_n_per_m": 0.0,
+          "status": "PASS",
+          "tiein_span_m": 4.48,
+          "tolerance_mm": 50.0,
+          "utilisation": 0.0004
+        }
+      },
+      "tp_s": 5.66,
+      "vessel": "Synthetic vessel",
+      "vessel_id": "SYN-V1",
+      "water_depth_m": 1000.0
+    },
+    {
+      "governing_phase": "in_air_bending",
+      "hs_m": 2.0,
+      "jumper_id": "SYN-J20",
+      "jumper_name": "Synthetic 20 m jumper",
+      "length_m": 20.0,
+      "max_utilisation": 0.0872,
+      "overall_status": "GO",
+      "phase_utilisations": {
+        "in_air_bending": 0.0872,
+        "lift_off": 0.036,
+        "lowering": 0.0525,
+        "splash_zone": 0.0527,
+        "tie_in": 0.0004
+      },
+      "phases": {
+        "in_air_bending": {
+          "allowable_stress_mpa": 270.0,
+          "bending_moment_knm": 9.41,
+          "bending_stress_mpa": 23.54,
+          "lift_daf": 1.2,
+          "lift_daf_basis": "given by the caller",
+          "lift_span_m": 8.0,
+          "phase": "in_air_bending",
+          "status": "PASS",
+          "utilisation": 0.0872,
+          "w_eff_n_per_m": 1176.8,
+          "weight_per_m_n": 980.66
+        },
+        "lift_off": {
+          "crane_swl_te": 100.0,
+          "daf": 1.2,
+          "daf_basis": "given by the caller",
+          "hook_load_te": 3.6,
+          "mass_total_kg": 3000.0,
+          "phase": "lift_off",
+          "status": "PASS",
+          "utilisation": 0.036
+        },
+        "lowering": {
+          "allowable_te": 170.0,
+          "dynamic_load_kn": 2.47,
+          "max_tension_te": 8.92,
+          "phase": "lowering",
+          "static_tension_kn": 85.0,
+          "status": "PASS",
+          "utilisation": 0.0525,
+          "wire_mbl_te": 200.0
+        },
+        "splash_zone": {
+          "crane_swl_te": 100.0,
+          "daf": 1.3,
+          "drag_force_kn": 0.38,
+          "hook_load_splash_te": 5.27,
+          "phase": "splash_zone",
+          "slamming_force_kn": 9.97,
+          "status": "PASS",
+          "utilisation": 0.0527,
+          "v_rel_ms": 1.611,
+          "v_wave_ms": 1.111
+        },
+        "tie_in": {
+          "current_load_n_per_m": 38.4375,
+          "deflection_mm": 0.0202,
+          "phase": "tie_in",
+          "resultant_load_n_per_m": 38.44,
+          "self_weight_load_n_per_m": 0.0,
+          "status": "PASS",
+          "tiein_span_m": 4.48,
+          "tolerance_mm": 50.0,
+          "utilisation": 0.0004
+        }
+      },
+      "tp_s": 5.66,
+      "vessel": "Synthetic vessel",
+      "vessel_id": "SYN-V1",
+      "water_depth_m": 1500.0
+    },
+    {
+      "governing_phase": "in_air_bending",
+      "hs_m": 2.0,
+      "jumper_id": "SYN-J20",
+      "jumper_name": "Synthetic 20 m jumper",
+      "length_m": 20.0,
+      "max_utilisation": 0.0872,
+      "overall_status": "GO",
+      "phase_utilisations": {
+        "in_air_bending": 0.0872,
+        "lift_off": 0.036,
+        "lowering": 0.0675,
+        "splash_zone": 0.0527,
+        "tie_in": 0.0004
+      },
+      "phases": {
+        "in_air_bending": {
+          "allowable_stress_mpa": 270.0,
+          "bending_moment_knm": 9.41,
+          "bending_stress_mpa": 23.54,
+          "lift_daf": 1.2,
+          "lift_daf_basis": "given by the caller",
+          "lift_span_m": 8.0,
+          "phase": "in_air_bending",
+          "status": "PASS",
+          "utilisation": 0.0872,
+          "w_eff_n_per_m": 1176.8,
+          "weight_per_m_n": 980.66
+        },
+        "lift_off": {
+          "crane_swl_te": 100.0,
+          "daf": 1.2,
+          "daf_basis": "given by the caller",
+          "hook_load_te": 3.6,
+          "mass_total_kg": 3000.0,
+          "phase": "lift_off",
+          "status": "PASS",
+          "utilisation": 0.036
+        },
+        "lowering": {
+          "allowable_te": 170.0,
+          "dynamic_load_kn": 2.47,
+          "max_tension_te": 11.47,
+          "phase": "lowering",
+          "static_tension_kn": 110.0,
+          "status": "PASS",
+          "utilisation": 0.0675,
+          "wire_mbl_te": 200.0
+        },
+        "splash_zone": {
+          "crane_swl_te": 100.0,
+          "daf": 1.3,
+          "drag_force_kn": 0.38,
+          "hook_load_splash_te": 5.27,
+          "phase": "splash_zone",
+          "slamming_force_kn": 9.97,
+          "status": "PASS",
+          "utilisation": 0.0527,
+          "v_rel_ms": 1.611,
+          "v_wave_ms": 1.111
+        },
+        "tie_in": {
+          "current_load_n_per_m": 38.4375,
+          "deflection_mm": 0.0202,
+          "phase": "tie_in",
+          "resultant_load_n_per_m": 38.44,
+          "self_weight_load_n_per_m": 0.0,
+          "status": "PASS",
+          "tiein_span_m": 4.48,
+          "tolerance_mm": 50.0,
+          "utilisation": 0.0004
+        }
+      },
+      "tp_s": 5.66,
+      "vessel": "Synthetic vessel",
+      "vessel_id": "SYN-V1",
+      "water_depth_m": 2000.0
+    },
+    {
+      "governing_phase": "in_air_bending",
+      "hs_m": 2.0,
+      "jumper_id": "SYN-J20",
+      "jumper_name": "Synthetic 20 m jumper",
+      "length_m": 20.0,
+      "max_utilisation": 0.0872,
+      "overall_status": "GO",
+      "phase_utilisations": {
+        "in_air_bending": 0.0872,
+        "lift_off": 0.036,
+        "lowering": 0.0825,
+        "splash_zone": 0.0527,
+        "tie_in": 0.0004
+      },
+      "phases": {
+        "in_air_bending": {
+          "allowable_stress_mpa": 270.0,
+          "bending_moment_knm": 9.41,
+          "bending_stress_mpa": 23.54,
+          "lift_daf": 1.2,
+          "lift_daf_basis": "given by the caller",
+          "lift_span_m": 8.0,
+          "phase": "in_air_bending",
+          "status": "PASS",
+          "utilisation": 0.0872,
+          "w_eff_n_per_m": 1176.8,
+          "weight_per_m_n": 980.66
+        },
+        "lift_off": {
+          "crane_swl_te": 100.0,
+          "daf": 1.2,
+          "daf_basis": "given by the caller",
+          "hook_load_te": 3.6,
+          "mass_total_kg": 3000.0,
+          "phase": "lift_off",
+          "status": "PASS",
+          "utilisation": 0.036
+        },
+        "lowering": {
+          "allowable_te": 170.0,
+          "dynamic_load_kn": 2.47,
+          "max_tension_te": 14.02,
+          "phase": "lowering",
+          "static_tension_kn": 135.0,
+          "status": "PASS",
+          "utilisation": 0.0825,
+          "wire_mbl_te": 200.0
+        },
+        "splash_zone": {
+          "crane_swl_te": 100.0,
+          "daf": 1.3,
+          "drag_force_kn": 0.38,
+          "hook_load_splash_te": 5.27,
+          "phase": "splash_zone",
+          "slamming_force_kn": 9.97,
+          "status": "PASS",
+          "utilisation": 0.0527,
+          "v_rel_ms": 1.611,
+          "v_wave_ms": 1.111
+        },
+        "tie_in": {
+          "current_load_n_per_m": 38.4375,
+          "deflection_mm": 0.0202,
+          "phase": "tie_in",
+          "resultant_load_n_per_m": 38.44,
+          "self_weight_load_n_per_m": 0.0,
+          "status": "PASS",
+          "tiein_span_m": 4.48,
+          "tolerance_mm": 50.0,
+          "utilisation": 0.0004
+        }
+      },
+      "tp_s": 5.66,
+      "vessel": "Synthetic vessel",
+      "vessel_id": "SYN-V1",
+      "water_depth_m": 2500.0
+    },
+    {
+      "governing_phase": "lowering",
+      "hs_m": 2.0,
+      "jumper_id": "SYN-J20",
+      "jumper_name": "Synthetic 20 m jumper",
+      "length_m": 20.0,
+      "max_utilisation": 0.0975,
+      "overall_status": "GO",
+      "phase_utilisations": {
+        "in_air_bending": 0.0872,
+        "lift_off": 0.036,
+        "lowering": 0.0975,
+        "splash_zone": 0.0527,
+        "tie_in": 0.0004
+      },
+      "phases": {
+        "in_air_bending": {
+          "allowable_stress_mpa": 270.0,
+          "bending_moment_knm": 9.41,
+          "bending_stress_mpa": 23.54,
+          "lift_daf": 1.2,
+          "lift_daf_basis": "given by the caller",
+          "lift_span_m": 8.0,
+          "phase": "in_air_bending",
+          "status": "PASS",
+          "utilisation": 0.0872,
+          "w_eff_n_per_m": 1176.8,
+          "weight_per_m_n": 980.66
+        },
+        "lift_off": {
+          "crane_swl_te": 100.0,
+          "daf": 1.2,
+          "daf_basis": "given by the caller",
+          "hook_load_te": 3.6,
+          "mass_total_kg": 3000.0,
+          "phase": "lift_off",
+          "status": "PASS",
+          "utilisation": 0.036
+        },
+        "lowering": {
+          "allowable_te": 170.0,
+          "dynamic_load_kn": 2.47,
+          "max_tension_te": 16.57,
+          "phase": "lowering",
+          "static_tension_kn": 160.0,
+          "status": "PASS",
+          "utilisation": 0.0975,
+          "wire_mbl_te": 200.0
+        },
+        "splash_zone": {
+          "crane_swl_te": 100.0,
+          "daf": 1.3,
+          "drag_force_kn": 0.38,
+          "hook_load_splash_te": 5.27,
+          "phase": "splash_zone",
+          "slamming_force_kn": 9.97,
+          "status": "PASS",
+          "utilisation": 0.0527,
+          "v_rel_ms": 1.611,
+          "v_wave_ms": 1.111
+        },
+        "tie_in": {
+          "current_load_n_per_m": 38.4375,
+          "deflection_mm": 0.0202,
+          "phase": "tie_in",
+          "resultant_load_n_per_m": 38.44,
+          "self_weight_load_n_per_m": 0.0,
+          "status": "PASS",
+          "tiein_span_m": 4.48,
+          "tolerance_mm": 50.0,
+          "utilisation": 0.0004
+        }
+      },
+      "tp_s": 5.66,
+      "vessel": "Synthetic vessel",
+      "vessel_id": "SYN-V1",
+      "water_depth_m": 3000.0
+    }
+  ],
+  "hs_sweep": [
+    {
+      "governing_phase": "in_air_bending",
+      "hs_m": 1.0,
+      "jumper_id": "SYN-J20",
+      "jumper_name": "Synthetic 20 m jumper",
+      "length_m": 20.0,
+      "max_utilisation": 0.0872,
+      "overall_status": "GO",
+      "phase_utilisations": {
+        "in_air_bending": 0.0872,
+        "lift_off": 0.036,
+        "lowering": 0.0375,
+        "splash_zone": 0.0479,
+        "tie_in": 0.0004
+      },
+      "phases": {
+        "in_air_bending": {
+          "allowable_stress_mpa": 270.0,
+          "bending_moment_knm": 9.41,
+          "bending_stress_mpa": 23.54,
+          "lift_daf": 1.2,
+          "lift_daf_basis": "given by the caller",
+          "lift_span_m": 8.0,
+          "phase": "in_air_bending",
+          "status": "PASS",
+          "utilisation": 0.0872,
+          "w_eff_n_per_m": 1176.8,
+          "weight_per_m_n": 980.66
+        },
+        "lift_off": {
+          "crane_swl_te": 100.0,
+          "daf": 1.2,
+          "daf_basis": "given by the caller",
+          "hook_load_te": 3.6,
+          "mass_total_kg": 3000.0,
+          "phase": "lift_off",
+          "status": "PASS",
+          "utilisation": 0.036
+        },
+        "lowering": {
+          "allowable_te": 170.0,
+          "dynamic_load_kn": 2.47,
+          "max_tension_te": 6.37,
+          "phase": "lowering",
+          "static_tension_kn": 60.0,
+          "status": "PASS",
+          "utilisation": 0.0375,
+          "wire_mbl_te": 200.0
+        },
+        "splash_zone": {
+          "crane_swl_te": 100.0,
+          "daf": 1.3,
+          "drag_force_kn": 0.38,
+          "hook_load_splash_te": 4.79,
+          "phase": "splash_zone",
+          "slamming_force_kn": 6.35,
+          "status": "PASS",
+          "utilisation": 0.0479,
+          "v_rel_ms": 1.285,
+          "v_wave_ms": 0.785
+        },
+        "tie_in": {
+          "current_load_n_per_m": 38.4375,
+          "deflection_mm": 0.0202,
+          "phase": "tie_in",
+          "resultant_load_n_per_m": 38.44,
+          "self_weight_load_n_per_m": 0.0,
+          "status": "PASS",
+          "tiein_span_m": 4.48,
+          "tolerance_mm": 50.0,
+          "utilisation": 0.0004
+        }
+      },
+      "tp_s": 4.0,
+      "vessel": "Synthetic vessel",
+      "vessel_id": "SYN-V1",
+      "water_depth_m": 1000.0
+    },
+    {
+      "governing_phase": "in_air_bending",
+      "hs_m": 1.5,
+      "jumper_id": "SYN-J20",
+      "jumper_name": "Synthetic 20 m jumper",
+      "length_m": 20.0,
+      "max_utilisation": 0.0872,
+      "overall_status": "GO",
+      "phase_utilisations": {
+        "in_air_bending": 0.0872,
+        "lift_off": 0.036,
+        "lowering": 0.0375,
+        "splash_zone": 0.0504,
+        "tie_in": 0.0004
+      },
+      "phases": {
+        "in_air_bending": {
+          "allowable_stress_mpa": 270.0,
+          "bending_moment_knm": 9.41,
+          "bending_stress_mpa": 23.54,
+          "lift_daf": 1.2,
+          "lift_daf_basis": "given by the caller",
+          "lift_span_m": 8.0,
+          "phase": "in_air_bending",
+          "status": "PASS",
+          "utilisation": 0.0872,
+          "w_eff_n_per_m": 1176.8,
+          "weight_per_m_n": 980.66
+        },
+        "lift_off": {
+          "crane_swl_te": 100.0,
+          "daf": 1.2,
+          "daf_basis": "given by the caller",
+          "hook_load_te": 3.6,
+          "mass_total_kg": 3000.0,
+          "phase": "lift_off",
+          "status": "PASS",
+          "utilisation": 0.036
+        },
+        "lowering": {
+          "allowable_te": 170.0,
+          "dynamic_load_kn": 2.47,
+          "max_tension_te": 6.37,
+          "phase": "lowering",
+          "static_tension_kn": 60.0,
+          "status": "PASS",
+          "utilisation": 0.0375,
+          "wire_mbl_te": 200.0
+        },
+        "splash_zone": {
+          "crane_swl_te": 100.0,
+          "daf": 1.3,
+          "drag_force_kn": 0.38,
+          "hook_load_splash_te": 5.04,
+          "phase": "splash_zone",
+          "slamming_force_kn": 8.21,
+          "status": "PASS",
+          "utilisation": 0.0504,
+          "v_rel_ms": 1.462,
+          "v_wave_ms": 0.962
+        },
+        "tie_in": {
+          "current_load_n_per_m": 38.4375,
+          "deflection_mm": 0.0202,
+          "phase": "tie_in",
+          "resultant_load_n_per_m": 38.44,
+          "self_weight_load_n_per_m": 0.0,
+          "status": "PASS",
+          "tiein_span_m": 4.48,
+          "tolerance_mm": 50.0,
+          "utilisation": 0.0004
+        }
+      },
+      "tp_s": 4.9,
+      "vessel": "Synthetic vessel",
+      "vessel_id": "SYN-V1",
+      "water_depth_m": 1000.0
+    },
+    {
+      "governing_phase": "in_air_bending",
+      "hs_m": 2.0,
+      "jumper_id": "SYN-J20",
+      "jumper_name": "Synthetic 20 m jumper",
+      "length_m": 20.0,
+      "max_utilisation": 0.0872,
+      "overall_status": "GO",
+      "phase_utilisations": {
+        "in_air_bending": 0.0872,
+        "lift_off": 0.036,
+        "lowering": 0.0375,
+        "splash_zone": 0.0527,
+        "tie_in": 0.0004
+      },
+      "phases": {
+        "in_air_bending": {
+          "allowable_stress_mpa": 270.0,
+          "bending_moment_knm": 9.41,
+          "bending_stress_mpa": 23.54,
+          "lift_daf": 1.2,
+          "lift_daf_basis": "given by the caller",
+          "lift_span_m": 8.0,
+          "phase": "in_air_bending",
+          "status": "PASS",
+          "utilisation": 0.0872,
+          "w_eff_n_per_m": 1176.8,
+          "weight_per_m_n": 980.66
+        },
+        "lift_off": {
+          "crane_swl_te": 100.0,
+          "daf": 1.2,
+          "daf_basis": "given by the caller",
+          "hook_load_te": 3.6,
+          "mass_total_kg": 3000.0,
+          "phase": "lift_off",
+          "status": "PASS",
+          "utilisation": 0.036
+        },
+        "lowering": {
+          "allowable_te": 170.0,
+          "dynamic_load_kn": 2.47,
+          "max_tension_te": 6.37,
+          "phase": "lowering",
+          "static_tension_kn": 60.0,
+          "status": "PASS",
+          "utilisation": 0.0375,
+          "wire_mbl_te": 200.0
+        },
+        "splash_zone": {
+          "crane_swl_te": 100.0,
+          "daf": 1.3,
+          "drag_force_kn": 0.38,
+          "hook_load_splash_te": 5.27,
+          "phase": "splash_zone",
+          "slamming_force_kn": 9.97,
+          "status": "PASS",
+          "utilisation": 0.0527,
+          "v_rel_ms": 1.611,
+          "v_wave_ms": 1.111
+        },
+        "tie_in": {
+          "current_load_n_per_m": 38.4375,
+          "deflection_mm": 0.0202,
+          "phase": "tie_in",
+          "resultant_load_n_per_m": 38.44,
+          "self_weight_load_n_per_m": 0.0,
+          "status": "PASS",
+          "tiein_span_m": 4.48,
+          "tolerance_mm": 50.0,
+          "utilisation": 0.0004
+        }
+      },
+      "tp_s": 5.66,
+      "vessel": "Synthetic vessel",
+      "vessel_id": "SYN-V1",
+      "water_depth_m": 1000.0
+    },
+    {
+      "governing_phase": "in_air_bending",
+      "hs_m": 2.5,
+      "jumper_id": "SYN-J20",
+      "jumper_name": "Synthetic 20 m jumper",
+      "length_m": 20.0,
+      "max_utilisation": 0.0872,
+      "overall_status": "GO",
+      "phase_utilisations": {
+        "in_air_bending": 0.0872,
+        "lift_off": 0.036,
+        "lowering": 0.0375,
+        "splash_zone": 0.055,
+        "tie_in": 0.0004
+      },
+      "phases": {
+        "in_air_bending": {
+          "allowable_stress_mpa": 270.0,
+          "bending_moment_knm": 9.41,
+          "bending_stress_mpa": 23.54,
+          "lift_daf": 1.2,
+          "lift_daf_basis": "given by the caller",
+          "lift_span_m": 8.0,
+          "phase": "in_air_bending",
+          "status": "PASS",
+          "utilisation": 0.0872,
+          "w_eff_n_per_m": 1176.8,
+          "weight_per_m_n": 980.66
+        },
+        "lift_off": {
+          "crane_swl_te": 100.0,
+          "daf": 1.2,
+          "daf_basis": "given by the caller",
+          "hook_load_te": 3.6,
+          "mass_total_kg": 3000.0,
+          "phase": "lift_off",
+          "status": "PASS",
+          "utilisation": 0.036
+        },
+        "lowering": {
+          "allowable_te": 170.0,
+          "dynamic_load_kn": 2.47,
+          "max_tension_te": 6.37,
+          "phase": "lowering",
+          "static_tension_kn": 60.0,
+          "status": "PASS",
+          "utilisation": 0.0375,
+          "wire_mbl_te": 200.0
+        },
+        "splash_zone": {
+          "crane_swl_te": 100.0,
+          "daf": 1.3,
+          "drag_force_kn": 0.38,
+          "hook_load_splash_te": 5.5,
+          "phase": "splash_zone",
+          "slamming_force_kn": 11.66,
+          "status": "PASS",
+          "utilisation": 0.055,
+          "v_rel_ms": 1.742,
+          "v_wave_ms": 1.242
+        },
+        "tie_in": {
+          "current_load_n_per_m": 38.4375,
+          "deflection_mm": 0.0202,
+          "phase": "tie_in",
+          "resultant_load_n_per_m": 38.44,
+          "self_weight_load_n_per_m": 0.0,
+          "status": "PASS",
+          "tiein_span_m": 4.48,
+          "tolerance_mm": 50.0,
+          "utilisation": 0.0004
+        }
+      },
+      "tp_s": 6.32,
+      "vessel": "Synthetic vessel",
+      "vessel_id": "SYN-V1",
+      "water_depth_m": 1000.0
+    },
+    {
+      "governing_phase": "in_air_bending",
+      "hs_m": 3.0,
+      "jumper_id": "SYN-J20",
+      "jumper_name": "Synthetic 20 m jumper",
+      "length_m": 20.0,
+      "max_utilisation": 0.0872,
+      "overall_status": "GO",
+      "phase_utilisations": {
+        "in_air_bending": 0.0872,
+        "lift_off": 0.036,
+        "lowering": 0.0375,
+        "splash_zone": 0.0571,
+        "tie_in": 0.0004
+      },
+      "phases": {
+        "in_air_bending": {
+          "allowable_stress_mpa": 270.0,
+          "bending_moment_knm": 9.41,
+          "bending_stress_mpa": 23.54,
+          "lift_daf": 1.2,
+          "lift_daf_basis": "given by the caller",
+          "lift_span_m": 8.0,
+          "phase": "in_air_bending",
+          "status": "PASS",
+          "utilisation": 0.0872,
+          "w_eff_n_per_m": 1176.8,
+          "weight_per_m_n": 980.66
+        },
+        "lift_off": {
+          "crane_swl_te": 100.0,
+          "daf": 1.2,
+          "daf_basis": "given by the caller",
+          "hook_load_te": 3.6,
+          "mass_total_kg": 3000.0,
+          "phase": "lift_off",
+          "status": "PASS",
+          "utilisation": 0.036
+        },
+        "lowering": {
+          "allowable_te": 170.0,
+          "dynamic_load_kn": 2.47,
+          "max_tension_te": 6.37,
+          "phase": "lowering",
+          "static_tension_kn": 60.0,
+          "status": "PASS",
+          "utilisation": 0.0375,
+          "wire_mbl_te": 200.0
+        },
+        "splash_zone": {
+          "crane_swl_te": 100.0,
+          "daf": 1.3,
+          "drag_force_kn": 0.38,
+          "hook_load_splash_te": 5.71,
+          "phase": "splash_zone",
+          "slamming_force_kn": 13.3,
+          "status": "PASS",
+          "utilisation": 0.0571,
+          "v_rel_ms": 1.86,
+          "v_wave_ms": 1.36
+        },
+        "tie_in": {
+          "current_load_n_per_m": 38.4375,
+          "deflection_mm": 0.0202,
+          "phase": "tie_in",
+          "resultant_load_n_per_m": 38.44,
+          "self_weight_load_n_per_m": 0.0,
+          "status": "PASS",
+          "tiein_span_m": 4.48,
+          "tolerance_mm": 50.0,
+          "utilisation": 0.0004
+        }
+      },
+      "tp_s": 6.93,
+      "vessel": "Synthetic vessel",
+      "vessel_id": "SYN-V1",
+      "water_depth_m": 1000.0
+    }
+  ],
+  "inputs": {
+    "case": {
+      "depth_m": 1000.0,
+      "hs_m": 2.0
+    },
+    "common": {
+      "i_steel_m4": 5e-05,
+      "mass_per_meter": {
+        "total_air_kg_per_m": 100.0
+      },
+      "od_m": 0.25,
+      "smys_pa": 450000000.0,
+      "weight_per_meter": {
+        "air_n_per_m": 980.665,
+        "submerged_n_per_m": 500.0
+      },
+      "youngs_modulus_pa": 200000000000.0
+    },
+    "jumper": {
+      "configuration": {
+        "horizontal_span_m": 16.0
+      },
+      "id": "SYN-J20",
+      "length_m": 20.0,
+      "name": "Synthetic 20 m jumper"
+    },
+    "settings": {
+      "bending_allowable": 0.6,
+      "ca_cylinder": 1.0,
+      "cable_unit_weight_sub_n_per_m": 50.0,
+      "cd_cylinder": 1.2,
+      "cs_slamming": 3.0,
+      "daf_liftoff": 1.2,
+      "daf_splash": 1.3,
+      "go_marginal_threshold": 0.85,
+      "gravity_m_s2": 9.80665,
+      "lift_location": null,
+      "lift_moment_coeff": 8.0,
+      "lift_span_fraction": 0.5,
+      "lift_span_m": null,
+      "nogo_utilisation": 1.0,
+      "rigging_mass_kg": 1000.0,
+      "seawater_density_kg_m3": 1025.0,
+      "splash_submerged_length_m": 10.0,
+      "tie_in_tolerance_mm": 50.0,
+      "tiein_deflection_coeff": 76.8,
+      "tiein_include_self_weight": false,
+      "tiein_unsupported_span_fraction": 0.28,
+      "tiein_unsupported_span_m": null,
+      "tp_coefficient": 4.0,
+      "v_current": 0.5,
+      "v_lowering": 0.5,
+      "wire_allowable_factor": 0.85
+    },
+    "sweep_depth_m": [
+      500.0,
+      1000.0,
+      1500.0,
+      2000.0,
+      2500.0,
+      3000.0
+    ],
+    "sweep_hs_m": [
+      1.0,
+      1.5,
+      2.0,
+      2.5,
+      3.0
+    ],
+    "vessel": {
+      "crane_main": {
+        "main_wire_mbl_te": 200.0,
+        "swl_max_te": 100.0
+      },
+      "id": "SYN-V1",
+      "motion_characteristics": {
+        "heave_rao": {
+          "peak_amplitude_m_per_m": 0.5
+        }
+      },
+      "name": "Synthetic vessel"
+    }
+  },
+  "worked": {
+    "governing_phase": "in_air_bending",
+    "hs_m": 2.0,
+    "jumper_id": "SYN-J20",
+    "jumper_name": "Synthetic 20 m jumper",
+    "length_m": 20.0,
+    "max_utilisation": 0.0872,
+    "overall_status": "GO",
+    "phase_utilisations": {
+      "in_air_bending": 0.0872,
+      "lift_off": 0.036,
+      "lowering": 0.0375,
+      "splash_zone": 0.0527,
+      "tie_in": 0.0004
+    },
+    "phases": {
+      "in_air_bending": {
+        "allowable_stress_mpa": 270.0,
+        "bending_moment_knm": 9.41,
+        "bending_stress_mpa": 23.54,
+        "lift_daf": 1.2,
+        "lift_daf_basis": "given by the caller",
+        "lift_span_m": 8.0,
+        "phase": "in_air_bending",
+        "status": "PASS",
+        "utilisation": 0.0872,
+        "w_eff_n_per_m": 1176.8,
+        "weight_per_m_n": 980.66
+      },
+      "lift_off": {
+        "crane_swl_te": 100.0,
+        "daf": 1.2,
+        "daf_basis": "given by the caller",
+        "hook_load_te": 3.6,
+        "mass_total_kg": 3000.0,
+        "phase": "lift_off",
+        "status": "PASS",
+        "utilisation": 0.036
+      },
+      "lowering": {
+        "allowable_te": 170.0,
+        "dynamic_load_kn": 2.47,
+        "max_tension_te": 6.37,
+        "phase": "lowering",
+        "static_tension_kn": 60.0,
+        "status": "PASS",
+        "utilisation": 0.0375,
+        "wire_mbl_te": 200.0
+      },
+      "splash_zone": {
+        "crane_swl_te": 100.0,
+        "daf": 1.3,
+        "drag_force_kn": 0.38,
+        "hook_load_splash_te": 5.27,
+        "phase": "splash_zone",
+        "slamming_force_kn": 9.97,
+        "status": "PASS",
+        "utilisation": 0.0527,
+        "v_rel_ms": 1.611,
+        "v_wave_ms": 1.111
+      },
+      "tie_in": {
+        "current_load_n_per_m": 38.4375,
+        "deflection_mm": 0.0202,
+        "phase": "tie_in",
+        "resultant_load_n_per_m": 38.44,
+        "self_weight_load_n_per_m": 0.0,
+        "status": "PASS",
+        "tiein_span_m": 4.48,
+        "tolerance_mm": 50.0,
+        "utilisation": 0.0004
+      }
+    },
+    "tp_s": 5.66,
+    "vessel": "Synthetic vessel",
+    "vessel_id": "SYN-V1",
+    "water_depth_m": 1000.0
+  }
+}

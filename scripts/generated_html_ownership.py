@@ -75,10 +75,112 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_structural_fe_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_materials_module_report.py": (
+        "renders the materials grade-matrix and line-pipe analysis under "
+        "docs/reports/modules/materials, not docs/api; "
+        "tests/reporting/test_materials_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_production_engineering_module_report.py": (
+        "renders the production engineering inflow performance analysis under "
+        "docs/reports/modules/production_engineering, not docs/api; "
+        "tests/reporting/test_production_engineering_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_process_diagrams_module_report.py": (
+        "renders the process_diagrams P&ID grammar, geometry and sheet-check analysis under "
+        "docs/reports/modules/process_diagrams, not docs/api; "
+        "tests/reporting/test_process_diagrams_module_report.py verifies "
+        "byte reproduction, digest bindings and hand derivations"
+    ),
+    "scripts/reports/build_safety_case_module_report.py": (
+        "renders the safety-case ALARP and MAH register analysis under "
+        "docs/reports/modules/safety_case, not docs/api; "
+        "tests/reporting/test_safety_case_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_well_barriers_module_report.py": (
+        "renders the well barriers pressure-test and cement-bond analysis under "
+        "docs/reports/modules/well_barriers, not docs/api; "
+        "tests/reporting/test_well_barriers_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_signal_processing_module_report.py": (
+        "renders the signal-processing core rainflow and spectral analysis under "
+        "docs/reports/modules/signal_processing, not docs/api; "
+        "tests/reporting/test_signal_processing_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_riser_bom_module_report.py": (
+        "renders the riser BOM costing analysis under "
+        "docs/reports/modules/riser_bom, not docs/api; "
+        "tests/reporting/test_riser_bom_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_w2w_gangway_module_report.py": (
+        "renders the walk-to-work gangway analysis under "
+        "docs/reports/modules/w2w_gangway, not docs/api; "
+        "tests/reporting/test_w2w_gangway_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_viv_analysis_module_report.py": (
+        "renders the VIV analysis vortex shedding core analysis under "
+        "docs/reports/modules/viv_analysis, not docs/api; "
+        "tests/reporting/test_viv_analysis_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_current_loads_module_report.py": (
+        "renders the current loads module report under "
+        "docs/reports/modules/current_loads, not docs/api; "
+        "tests/reporting/test_current_loads_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_installation_pamphlet_module_report.py": (
+        "renders the installation pamphlet splash-zone analysis under "
+        "docs/reports/modules/installation_pamphlet, not docs/api; "
+        "tests/reporting/test_installation_pamphlet_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_riser_results_module_report.py": (
+        "renders the riser results exchange analysis under "
+        "docs/reports/modules/riser_results, not docs/api; "
+        "tests/reporting/test_riser_results_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_jumper_installation_module_report.py": (
+        "renders the jumper installation load-screen analysis under "
+        "docs/reports/modules/jumper_installation, not docs/api; "
+        "tests/reporting/test_jumper_installation_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_pipe_cross_section_module_report.py": (
         "renders the pipe cross-section analysis under "
         "docs/reports/modules/pipe_cross_section, not docs/api; "
         "tests/reporting/test_pipe_cross_section_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_control_systems_module_report.py": (
+        "renders the subsea control-systems analysis under "
+        "docs/reports/modules/control_systems, not docs/api; "
+        "tests/reporting/test_control_systems_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_intervention_module_report.py": (
+        "renders the well intervention analysis under "
+        "docs/reports/modules/intervention, not docs/api; "
+        "tests/reporting/test_intervention_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_on_bottom_stability_module_report.py": (
+        "renders the on-bottom stability absolute-check analysis under "
+        "docs/reports/modules/on_bottom_stability, not docs/api; "
+        "tests/reporting/test_on_bottom_stability_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_cathodic_protection_module_report.py": (
+        "renders the cathodic protection formula-kernel analysis under "
+        "docs/reports/modules/cathodic_protection, not docs/api; "
+        "tests/reporting/test_cathodic_protection_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_mooring_analysis_module_report.py": (
@@ -116,6 +218,46 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_uncertainty_module_report.py": (
         "renders the uncertainty analysis under docs/reports/modules/uncertainty, "
         "not docs/api; tests/reporting/test_uncertainty_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_corrosion_allowance_module_report.py": (
+        "renders the corrosion_allowance analysis under docs/reports/modules/corrosion_allowance, "
+        "not docs/api; tests/reporting/test_corrosion_allowance_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_hull_wastage_screen_module_report.py": (
+        "renders the hull_wastage_screen analysis under docs/reports/modules/hull_wastage_screen, "
+        "not docs/api; tests/reporting/test_hull_wastage_screen_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_reservoir_module_report.py": (
+        "renders the reservoir analysis under docs/reports/modules/reservoir, "
+        "not docs/api; tests/reporting/test_reservoir_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_floating_wind_module_report.py": (
+        "renders the floating_wind analysis under docs/reports/modules/floating_wind, "
+        "not docs/api; tests/reporting/test_floating_wind_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_drilling_riser_module_report.py": (
+        "renders the drilling_riser analysis under docs/reports/modules/drilling_riser, "
+        "not docs/api; tests/reporting/test_drilling_riser_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_geotechnical_module_report.py": (
+        "renders the geotechnical analysis under docs/reports/modules/geotechnical, "
+        "not docs/api; tests/reporting/test_geotechnical_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_riser_study_module_report.py": (
+        "renders the riser_study analysis under docs/reports/modules/riser_study, "
+        "not docs/api; tests/reporting/test_riser_study_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_thermal_module_report.py": (
+        "renders the thermal analysis under docs/reports/modules/thermal, "
+        "not docs/api; tests/reporting/test_thermal_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_weather_window_module_report.py": (

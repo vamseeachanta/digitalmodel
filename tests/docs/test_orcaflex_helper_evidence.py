@@ -11,6 +11,7 @@ import ast
 import importlib.util
 import inspect
 import logging
+import math
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -35,13 +36,23 @@ def analysis_class():
         for node in tree.body
         if isinstance(node, ast.ClassDef) and node.name == CLASS_NAME
     )
+    # #2130: the constructor checks solver_threads with this module function.
+    threads = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "_solver_threads"
+    )
     future = ast.ImportFrom(
         module="__future__", names=[ast.alias(name="annotations")], level=0
     )
     isolated = ast.fix_missing_locations(
-        ast.Module(body=[future, selected], type_ignores=[])
+        ast.Module(body=[future, threads, selected], type_ignores=[])
     )
+    from digitalmodel.common import validate
+
     namespace = {
+        "math": math,
+        "validate": validate,
         "Path": Path,
         "os": SimpleNamespace(name="posix"),
         "logger": logging.getLogger(__name__),
@@ -275,6 +286,29 @@ def test_helper_import_classifier_cases(source, expected):
     assert _interface_import(source) == expected
 
 
+def _inventory_summary(page):
+    """The page's [none, gate, direct] inventory counts, or None without the sentence."""
+    summary = re.search(r"(\d+) without an interface import, (\d+) through the gate, "
+                        r"(\d+) direct", re.sub(r"\s+", " ", page))
+    return list(map(int, summary.groups())) if summary else None
+
+
+@pytest.mark.parametrize(
+    ("page", "expected"),
+    [
+        ("<p>55 without an interface import, 18 through the gate, 7 direct.</p>", [55, 18, 7]),
+        ("<p>55 without an\ninterface import, 18 through\nthe gate, 7 direct.</p>", [55, 18, 7]),
+        ("<p>0 without an interface import, 0 through the gate, 0 direct.</p>", [0, 0, 0]),
+        ("<p>Reach counts: 9 sibling, 14 outside, 32 closed.</p>", None),
+        ("<p>55 without an interface import, 18 through the gate.</p>", None),
+        ("", None),
+    ],
+)
+def test_helper_inventory_summary_cases(page, expected):
+    """Line-wrapped sentences parse; a missing or partial sentence gives None."""
+    assert _inventory_summary(page) == expected
+
+
 def test_helper_import_inventory_matches_source():
     """Every directly contained helper is listed once with its import class."""
     page = (MODULE / "docs/helper-evidence.html").read_text(encoding="utf-8")
@@ -285,7 +319,10 @@ def test_helper_import_inventory_matches_source():
         for path in sorted(MODULE.glob("*.py"))
     }
     assert dict(rows) == actual
-    network = {"requests", "urllib", "http", "socket", "httpx", "aiohttp"}
+    counts = [list(actual.values()).count(c) for c in ("none", "gate", "direct")]
+    assert sum(counts) == len(actual)
+    assert _inventory_summary(page) == counts
+    network ={"requests", "urllib", "http", "socket", "httpx", "aiohttp"}
     for path in MODULE.glob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Import):

@@ -1,0 +1,24 @@
+# Sources of the anchor methods in data.json. Locators are per method row.
+schema_version: 1
+sources:
+  navfac_sp2209:
+    publisher: Naval Facilities Engineering Command (NAVFAC), US Navy
+    title: SP-2209-OCN, Handbook for Marine Geotechnical Engineering
+    edition_or_date: February 2012
+    locators: {drag_embedment: "Section 7.5.2, Equation 7-2, Table 7.5-1"}
+    retrieved: transcribed before December 2026 into digitalmodel.geotechnical.anchors
+    licence: approved for public release, distribution unlimited (US Government work)
+  dnv_rp_e303:
+    publisher: DNV
+    title: DNV-RP-E303, Geotechnical design and installation of suction anchors in clay
+    edition_or_date: October 2005
+    locators: {suction_caisson_installation: "Appendix A, Eq. (A-1), (A-2), (A-3), Section A2.4"}
+    retrieved: 2026-12-25, rules.dnv.com/docs/pdf/dnvpm/codes/docs/2005-10/RP-E303.pdf
+    licence: DNV terms; equations restated and values only, with clause locators
+  dnv_rp_e302:
+    publisher: DNV
+    title: DNV-RP-E302, Design and installation of plate anchors in clay
+    edition_or_date: not read
+    locators: {vertically_loaded_plate: not read}
+    retrieved: not read
+    licence: DNV terms; values only, with clause locators, once read

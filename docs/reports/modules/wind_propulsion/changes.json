@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #7994, covering aero and sources: API inventory, the Circ.896 power-law height correction, the apparent-wind triangle, wing-sail and rotor forces, the CFx route and the steady heel angle worked by hand on synthetic polars; fix F1 (NaN and infinite inputs passed the sign checks), open findings F2 to F4. performance is inventoried and left to revision B.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

@@ -1,0 +1,1 @@
+- Geotechnical module report revision P: py_curves clay_tz, clay_qz and clay_tz_kraft worked by hand on synthetic tables; F31 (degradation type), F32 (int too large for a float) and F33 (kraft load_ratios not a sequence) refused with ValueError (part of #7103).

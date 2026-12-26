@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "database": "pipe_soil",
+  "description": "Seabed soil inputs for pipe-soil interaction cases. Each parameter names a row of data/geotechnical/geotech_database.yaml; values and units are resolved from that row and its source.",
+  "seabeds": [
+    {
+      "id": "gom_generic_nc_clay",
+      "soil_type": "clay",
+      "description": "Generic normally consolidated deepwater clay profile, Gulf of Mexico",
+      "parameters": {
+        "su_mudline_pa": "P30",
+        "su_gradient_pa_per_m": "P31"
+      },
+      "not_established": {
+        "total_unit_weight_n_per_m3": "source S03 rows give no unit weight for this profile",
+        "sensitivity": "source S03 rows give no sensitivity for this profile"
+      }
+    },
+    {
+      "id": "onsoy_soft_clay",
+      "soil_type": "clay",
+      "description": "NGTS Onsøy soft clay research site, Norway",
+      "parameters": {
+        "total_unit_weight_n_per_m3": "P01",
+        "su_pa": "P11",
+        "sensitivity": "P15"
+      },
+      "not_established": {
+        "su_at_pipe_depth": "row P11 covers 2-5 m; no row gives su in the top 1 m where a pipe embeds"
+      }
+    },
+    {
+      "id": "oysand_sandy_silt",
+      "soil_type": "sand",
+      "description": "Øysand deltaic sandy-silty research site, Norway",
+      "parameters": {
+        "total_unit_weight_n_per_m3": "P23",
+        "critical_state_friction_angle_deg": "P27"
+      },
+      "not_established": {}
+    }
+  ],
+  "methods": [
+    {
+      "id": "vertical_embedment",
+      "quantity": "as-laid pipe embedment z/D from submerged weight and soil strength",
+      "reference": "DNV-RP-F114, Pipe-soil interaction for submarine pipelines",
+      "status": "not established",
+      "gap": "equation and clause locators not read: the standard could not be opened from this run"
+    },
+    {
+      "id": "axial_friction",
+      "quantity": "axial breakout and residual friction factors",
+      "reference": "DNV-RP-F114, Pipe-soil interaction for submarine pipelines",
+      "status": "not established",
+      "gap": "equation and clause locators not read: the standard could not be opened from this run"
+    },
+    {
+      "id": "lateral_friction",
+      "quantity": "lateral breakout and residual friction factors",
+      "reference": "DNV-RP-F114; Verley and Sotberg (1994), doi 10.1115/1.2920143",
+      "status": "not established",
+      "gap": "equations not read: the standard and the paper could not be opened from this run"
+    },
+    {
+      "id": "touchdown_stiffness",
+      "quantity": "SCR touchdown non-linear seabed stiffness and degradation",
+      "reference": "published non-linear seabed models (not yet selected)",
+      "status": "not established",
+      "gap": "no open-access model paper is recorded in the repository source lists"
+    }
+  ]
+}

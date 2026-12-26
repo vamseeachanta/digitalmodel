@@ -1,0 +1,569 @@
+"""Steel lazy-wave risers (SLWR): cited catalogue, neutral case specs, OrcaFlex bridge.
+
+The catalogue in ``data/steel_lazy_wave_risers/`` holds SLWR configurations
+read from public examples, one citation per row. The first row is the public
+OrcaFlex example A05 "Lazy wave with FPSO" (Orcina, OrcaFlex 11.5e), whose
+converted copy is held in ``docs/domains/orcaflex/examples/modular/A05/``.
+Every number equals the example value times its unit factor
+(``SOURCE_FIELDS``); a test reads the example files back so the two cannot
+drift. The example's units are ft, lb, kip and ksf.
+
+``expand_cases`` turns rows x water depths x regular waves x contents
+conditions into solver-neutral case specs. ``to_modular_spec`` writes one as
+a ``ProjectInputSpec`` dictionary for the OrcaFlex modular generator riser
+builders. Nothing is run in a licensed solver.
+
+Limits:
+- A water depth other than the row's own scales every section after the flex
+  joint and the anchor offset by the depth ratio. That keeps the layout
+  similar; it does not establish a static configuration, which the solver
+  finds.
+- Normal drag follows the example's Reynolds-number tables: "Generic Drag"
+  for the flex joint and bare sections, "Lazy Buoyed drag" for the buoyed
+  section, each carried in the row (``drag_reynolds_tables``) and the neutral
+  spec, and written by the bridge as OrcaFlex variable data that the line
+  types name, with the example's kinematic viscosity (15e-6 ft2/s) and
+  flow-direction Reynolds number. The straked section keeps its constant
+  Cdn of 1.6. ``drag_subcritical`` holds each table's first value, the
+  plateau below Re 2.4e5. Not carried: the example's axial drag coefficients
+  (straked 0.25, buoyed 0.1008) and the buoyed drag diameter (1.04 ft); the
+  bridge writes the generator's axial Cd and the line OD.
+- The flex-joint rotation stiffness table (restoring moment against
+  deflection angle, the example's End A connection) is carried in the row and
+  the neutral spec (``geometry.end_a_bending_stiffness``). The bridge writes
+  it as a riser ``end_stiffness_tables`` entry (kN.m) named at End A, which
+  the modular generator emits as OrcaFlex variable data, as in the example. The example's End B ``Infinity`` x-bending entry is not carried: End B is
+  written pinned.
+- Touchdown soil is linear elastic stiffness only; soil type is not
+  established. Waves other than the example's own are parametric inputs,
+  not site data.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from typing import Any, Iterable
+
+import yaml
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError, ValidationError
+
+from digitalmodel.common import validate as _v
+from digitalmodel.data_systems.engineering_databases import (
+    CatalogueValidationError,
+    _citation_address,
+    _finite,
+    _unique_pairs,
+    _UniqueSafeLoader,
+)
+
+DATABASE = "steel_lazy_wave_risers"
+ROOT = Path(__file__).resolve().parents[3]
+DATABASE_DIR = ROOT / "data" / DATABASE
+
+# Exact unit factors: ft, lb (avoirdupois) and kip (1000 lbf).
+FT = 0.3048
+LB = 0.45359237
+KIP = 4448.2216152605
+KSF = KIP / FT**2  # Pa per kip/ft2
+PCF = LB / FT**3  # kg/m3 per lb/ft3
+KIP_PER_FT3 = KIP / FT**3  # N/m/m2 per kip/ft/ft2
+
+_LT = "05_line_types.yml"
+_ENV = "03_environment.yml"
+_LINE = ("07_lines.yml", "Lines", ("Name", "Riser with Flexjoint"))
+
+# Catalogue field -> (include file, key path, unit factor). A path element
+# ("Name", value) selects the list item with that name.
+SOURCE_FIELDS: dict[str, tuple[str, tuple[Any, ...], float]] = {
+    "water_depth_m": (_ENV, ("Environment", "WaterDepth"), FT),
+    "pipe.outer_diameter_m": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "OD"), FT),
+    "pipe.inner_diameter_m": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "ID"), FT),
+    "pipe.steel_density_kg_m3": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "MaterialDensity"), PCF),
+    "pipe.youngs_modulus_pa": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "E"), KSF),
+    "pipe.poisson_ratio": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "PoissonRatio"), 1.0),
+    "pipe.smys_pa": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "APIRP2RDSMYS"), KSF),
+    "lining.thickness_m": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "LiningThickness"), FT),
+    "lining.density_kg_m3": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "LiningMaterialDensity"), PCF),
+    "coating_bare.thickness_m": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "CoatingThickness"), FT),
+    "coating_bare.density_kg_m3": (
+        _LT, ("LineTypes", ("Name", "Lazy Bare"), "CoatingMaterialDensity"), PCF),
+    "coating_straked.0.thickness_m": ("02_var_data.yml", (
+        "VariableData", "Coatingsorlinings", ("Name", "Coating and Strakes"),
+        "LayerThickness, LayerMaterialDensity", 0, 0), FT),
+    "coating_straked.0.density_kg_m3": ("02_var_data.yml", (
+        "VariableData", "Coatingsorlinings", ("Name", "Coating and Strakes"),
+        "LayerThickness, LayerMaterialDensity", 0, 1), PCF),
+    "coating_straked.1.thickness_m": ("02_var_data.yml", (
+        "VariableData", "Coatingsorlinings", ("Name", "Coating and Strakes"),
+        "LayerThickness, LayerMaterialDensity", 1, 0), FT),
+    "coating_straked.1.density_kg_m3": ("02_var_data.yml", (
+        "VariableData", "Coatingsorlinings", ("Name", "Coating and Strakes"),
+        "LayerThickness, LayerMaterialDensity", 1, 1), PCF),
+    "drag_subcritical.bare": ("02_var_data.yml", (
+        "VariableData", "Dragcoefficient", ("Name", "Generic Drag"),
+        "IndependentValue, DependentValue", 0, 1), 1.0),
+    "drag_subcritical.buoyed": ("02_var_data.yml", (
+        "VariableData", "Dragcoefficient", ("Name", "Lazy Buoyed drag"),
+        "IndependentValue, DependentValue", 0, 1), 1.0),
+    "drag_subcritical.straked": (_LT, ("LineTypes", ("Name", "Lazy Straked"), "Cdn"), 1.0),
+    "buoyed_section.outer_diameter_m": (_LT, ("LineTypes", ("Name", "Lazy Buoyed"), "OD"), FT),
+    "buoyed_section.inner_diameter_m": (_LT, ("LineTypes", ("Name", "Lazy Buoyed"), "ID"), FT),
+    "buoyed_section.mass_per_length_kg_m": (
+        _LT, ("LineTypes", ("Name", "Lazy Buoyed"), "MassPerUnitLength"), LB / FT),
+    "buoyed_section.axial_stiffness_n": (_LT, ("LineTypes", ("Name", "Lazy Buoyed"), "EA"), KIP),
+    "buoyed_section.bending_stiffness_nm2": (
+        _LT, ("LineTypes", ("Name", "Lazy Buoyed"), "EI", 0), KIP * FT**2),
+    "hang_off.declination_deg": (_LINE[0], (
+        _LINE[1], _LINE[2],
+        "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
+        "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, ConnectionzRelativeTo",
+        0, 5), 1.0),
+    "hang_off.position_on_host_m.0": (_LINE[0], (_LINE[1], _LINE[2], "_connection", 0, 1), FT),
+    "hang_off.position_on_host_m.2": (_LINE[0], (_LINE[1], _LINE[2], "_connection", 0, 3), FT),
+    "touchdown_anchor_m.0": (_LINE[0], (_LINE[1], _LINE[2], "_connection", 1, 1), FT),
+    "touchdown_anchor_m.2": (_LINE[0], (_LINE[1], _LINE[2], "_connection", 1, 3), FT),
+    "hang_off.host_position_m.0": ("06_vessels.yml", (
+        "Vessels", ("Name", "FPSO"), "InitialPosition", 0), FT),
+    "hang_off.host_position_m.2": ("06_vessels.yml", (
+        "Vessels", ("Name", "FPSO"), "InitialPosition", 2), FT),
+    "contents.density_kg_m3": (_LINE[0], (_LINE[1], _LINE[2], "ContentsDensity"), PCF),
+    "contents.pressure_pa": (_LINE[0], (_LINE[1], _LINE[2], "ContentsPressure"), KSF),
+    "seabed.normal_stiffness_n_m_m2": (_ENV, ("Environment", "SeabedNormalStiffness"), KIP_PER_FT3),
+    "seabed.shear_stiffness_n_m_m2": (_ENV, ("Environment", "SeabedShearStiffness"), KIP_PER_FT3),
+    "seabed.lateral_friction": (
+        _LT, ("LineTypes", ("Name", "Lazy Bare"), "SeabedLateralFrictionCoefficient"), 1.0),
+    "seabed.axial_friction": (
+        _LT, ("LineTypes", ("Name", "Lazy Bare"), "SeabedAxialFrictionCoefficient"), 1.0),
+    "source_environment.water_density_kg_m3": (_ENV, ("Environment", "Density"), PCF),
+    "source_environment.wave.height_m": (_ENV, (
+        "Environment", "WaveTrains", ("Name", "Wave"), "WaveHeight"), FT),
+    "source_environment.wave.period_s": (_ENV, (
+        "Environment", "WaveTrains", ("Name", "Wave"), "WavePeriod"), 1.0),
+    "source_environment.wave.direction_deg": (_ENV, (
+        "Environment", "WaveTrains", ("Name", "Wave"), "WaveDirection"), 1.0),
+    "source_environment.current_reference_speed_m_s": (
+        _ENV, ("Environment", "RefCurrentSpeed"), FT),
+    "drag_reynolds_tables.kinematic_viscosity_m2_s": (
+        _ENV, ("Environment", "KinematicViscosity"), FT**2),
+}
+
+_CONNECTION_KEY = SOURCE_FIELDS["hang_off.declination_deg"][1][2]
+_SECTION_KEY = "LineType, Length, TargetSegmentLength"
+# Example line type -> catalogue section name.
+SECTION_NAMES = {"Flex joint": "flex_joint", "Lazy Straked": "straked",
+                 "Lazy Bare": "bare", "Lazy Buoyed": "buoyed"}
+
+
+def _read_include(source_dir: Path, name: str) -> dict[str, Any]:
+    text = (source_dir / "includes" / name).read_text(encoding="utf-8")
+    return yaml.safe_load(text)
+
+
+def source_value(source_dir: str | Path, field: str) -> float:
+    """Return the example value for a ``SOURCE_FIELDS`` entry, in SI units."""
+    include, path, factor = SOURCE_FIELDS[field]
+    value: Any = _read_include(Path(source_dir), include)
+    for part in path:
+        if part == "_connection":
+            part = _CONNECTION_KEY
+        if isinstance(part, tuple):
+            key, wanted = part
+            value = next(item for item in value if item.get(key) == wanted)
+        else:
+            value = value[part]
+    return float(value) * factor
+
+
+def source_flex_joint_stiffness(source_dir: str | Path) -> tuple[list[float], list[float]]:
+    """Return the example's End A bending stiffness table (deg, N.m).
+
+    The line's ``ConnectionxBendingStiffness`` at End A names a variable-data
+    table of restoring moment (kip.ft) against deflection angle (deg); the
+    y-bending value ``~`` means the same as x.
+    """
+    source_dir = Path(source_dir)
+    lines = _read_include(source_dir, _LINE[0])[_LINE[1]]
+    line = next(item for item in lines if item["Name"] == _LINE[2][1])
+    end_a = line["ConnectionxBendingStiffness, ConnectionyBendingStiffness"][0]
+    if not isinstance(end_a[0], str) or end_a[1] is not None:
+        raise ValueError("End A bending stiffness is not an isotropic variable-data table")
+    tables = _read_include(source_dir, "02_var_data.yml")["VariableData"]["Bendingconnectionstiffness"]
+    table = next(item for item in tables if item["Name"] == end_a[0])
+    pairs = table["IndependentValue, DependentValue"]
+    return ([float(angle) for angle, _ in pairs],
+            [float(moment) * KIP * FT for _, moment in pairs])
+
+
+def source_drag_table(source_dir: str | Path, name: str) -> tuple[list[float], list[float]]:
+    """Return the example's normal drag table ``name`` (Reynolds number, Cd).
+
+    Both columns are dimensionless, so no unit factor applies.
+    """
+    tables = _read_include(Path(source_dir), "02_var_data.yml")["VariableData"]["Dragcoefficient"]
+    table = next(item for item in tables if item["Name"] == name)
+    pairs = table["IndependentValue, DependentValue"]
+    return [float(re) for re, _ in pairs], [float(cd) for _, cd in pairs]
+
+
+def _check_drag_tables(row: dict[str, Any]) -> None:
+    tables = row["drag_reynolds_tables"]
+    named: list[str] = []
+    for kind in ("bare", "buoyed"):
+        table = tables[kind]
+        reynolds, cdn = table["reynolds_number"], table["cdn"]
+        if len(reynolds) != len(cdn) or any(b <= a for a, b in zip(reynolds, reynolds[1:])):
+            raise CatalogueValidationError(
+                f"{kind} drag table needs equal lengths and increasing Reynolds numbers")
+        if not math.isclose(cdn[0], row["drag_subcritical"][kind], rel_tol=1e-6):
+            raise CatalogueValidationError(
+                f"{kind} drag table starts at Cd {cdn[0]}, not drag_subcritical "
+                f"{row['drag_subcritical'][kind]}")
+        named.extend(table["line_types"])
+    if sorted(named) != ["bare", "buoyed", "flex_joint"]:
+        raise CatalogueValidationError(
+            "drag tables shall name flex_joint, bare and buoyed once each")
+    if tables["bare"]["source_name"] == tables["buoyed"]["source_name"]:
+        raise CatalogueValidationError("drag table names shall differ")
+
+
+def source_sections(source_dir: str | Path) -> list[dict[str, Any]]:
+    """Merge consecutive example sections of one line type (lengths in m)."""
+    lines = _read_include(Path(source_dir), "07_lines.yml")["Lines"]
+    line = next(item for item in lines if item["Name"] == "Riser with Flexjoint")
+    merged: list[dict[str, Any]] = []
+    for line_type, length, _segment in line[_SECTION_KEY]:
+        name = SECTION_NAMES[line_type]
+        if merged and merged[-1]["line_type"] == name:
+            merged[-1]["length_m"] += float(length) * FT
+        else:
+            merged.append({"line_type": name, "length_m": float(length) * FT})
+    return merged
+
+
+def load_slwr_rows(directory: str | Path = DATABASE_DIR, *,
+                   allow_synthetic: bool = False) -> list[dict[str, Any]]:
+    """Return validated rows, each with its resolved ``citation``.
+
+    Raises:
+        CatalogueValidationError: files, schema or citations fail.
+    """
+    directory = Path(directory)
+    try:
+        schema = json.loads((directory / "schema.json").read_text(encoding="utf-8"),
+                            object_pairs_hook=_unique_pairs)
+        Draft202012Validator.check_schema(schema)
+        if schema["properties"]["database"]["const"] != DATABASE:
+            raise CatalogueValidationError("schema database does not match request")
+        data = json.loads((directory / "data.json").read_text(encoding="utf-8"),
+                          object_pairs_hook=_unique_pairs)
+        sources = yaml.load((directory / "sources.yml").read_text(encoding="utf-8"),
+                            Loader=_UniqueSafeLoader)
+        _finite(data)
+        Draft202012Validator(schema).validate(data)
+        Draft202012Validator({"$ref": "#/$defs/sources", "$defs": schema["$defs"]}).validate(sources)
+    except CatalogueValidationError:
+        raise
+    except ValidationError as exc:
+        location = ".".join(str(part) for part in exc.absolute_path) or "document"
+        raise CatalogueValidationError(f"{location}: {exc.validator} validation failed") from None
+    except (OSError, ValueError, TypeError, KeyError, RecursionError,
+            yaml.YAMLError, SchemaError):
+        raise CatalogueValidationError("cannot read catalogue files or schema") from None
+    citations = sources["citations"]
+    seen: set[str] = set()
+    used: set[str] = set()
+    result = []
+    for row in data["records"]:
+        if row["id"] in seen:
+            raise CatalogueValidationError("duplicate row id")
+        seen.add(row["id"])
+        if row["citation_id"] not in citations:
+            raise CatalogueValidationError("unresolved row citation")
+        used.add(row["citation_id"])
+        citation = citations[row["citation_id"]]
+        _citation_address(citation["url"])
+        synthetic = citation["source_class"] == "synthetic_fixture"
+        if synthetic != (row["status"] == "synthetic"):
+            raise CatalogueValidationError("synthetic row and citation status disagree")
+        if synthetic and not allow_synthetic:
+            raise CatalogueValidationError("synthetic rows require explicit opt-in")
+        if row["pipe"]["inner_diameter_m"] >= row["pipe"]["outer_diameter_m"]:
+            raise CatalogueValidationError("pipe inner diameter must be below outer diameter")
+        table = row["flex_joint_stiffness"]
+        angles, moments = table["angle_deg"], table["moment_n_m"]
+        if (len(angles) != len(moments) or angles[0] != 0 or moments[0] != 0
+                or any(b <= a for a, b in zip(angles, angles[1:]))):
+            raise CatalogueValidationError(
+                "flex-joint stiffness table needs equal lengths, zero moment at zero angle "
+                "and increasing angles")
+        _check_drag_tables(row)
+        result.append({**row, "citation": citation})
+    if used != set(citations):
+        raise CatalogueValidationError("unreferenced citation")
+    return result
+
+
+def _ring(inner_d: float, thickness: float) -> float:
+    """Area of a layer of ``thickness`` on a circle of diameter ``inner_d`` (m2)."""
+    return math.pi / 4 * ((inner_d + 2 * thickness) ** 2 - inner_d**2)
+
+
+def homogeneous_line_properties(row: dict[str, Any], kind: str) -> dict[str, float]:
+    """Mass, stiffness and diameters of a steel section with its layers.
+
+    ``kind`` is ``bare``, ``straked`` or ``flex_joint`` (the flex joint is
+    bare steel with the lining, as in the example). Coatings sit outside the
+    steel OD and the lining inside the steel ID, as for an OrcaFlex
+    homogeneous pipe line type; EA and EI are those of the steel alone.
+    """
+    pipe, lining = row["pipe"], row["lining"]
+    od, id_ = pipe["outer_diameter_m"], pipe["inner_diameter_m"]
+    steel_area = math.pi / 4 * (od**2 - id_**2)
+    mass = pipe["steel_density_kg_m3"] * steel_area
+    bore = id_ - 2 * lining["thickness_m"]
+    mass += lining["density_kg_m3"] * _ring(bore, lining["thickness_m"])
+    layers = {"bare": [row["coating_bare"]], "straked": row["coating_straked"],
+              "flex_joint": []}[kind]
+    outer = od
+    for layer in layers:
+        mass += layer["density_kg_m3"] * _ring(outer, layer["thickness_m"])
+        outer += 2 * layer["thickness_m"]
+    return {
+        "outer_diameter_m": outer,
+        "inner_diameter_m": bore,
+        "mass_per_length_kg_m": mass,
+        "axial_stiffness_n": pipe["youngs_modulus_pa"] * steel_area,
+        "bending_stiffness_nm2": pipe["youngs_modulus_pa"] * math.pi / 64 * (od**4 - id_**4),
+        "stress_od_m": od,
+        "stress_id_m": id_,
+    }
+
+
+def _positive(values: Iterable[float], name: str) -> list[float]:
+    values = list(values)
+    if not values:
+        raise ValueError(f"{name} must not be empty")
+    for value in values:
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value) or value <= 0):
+            raise ValueError(f"{name} must be finite and positive")
+    if len(set(values)) != len(values):
+        raise ValueError(f"{name} must be unique")
+    return [float(value) for value in values]
+
+
+def _tag(value: float) -> str:
+    return f"{value:g}".replace(".", "p")
+
+
+def _drag_table_names(row: dict[str, Any]) -> dict[str, str | None]:
+    names: dict[str, str | None] = {"straked": None}
+    for kind in ("bare", "buoyed"):
+        table = row["drag_reynolds_tables"][kind]
+        names.update({line_type: table["source_name"] for line_type in table["line_types"]})
+    return names
+
+
+def _drag_tables(row: dict[str, Any]) -> list[dict[str, Any]]:
+    return [{"name": row["drag_reynolds_tables"][kind]["source_name"],
+             "reynolds_number": list(row["drag_reynolds_tables"][kind]["reynolds_number"]),
+             "drag_coefficient": list(row["drag_reynolds_tables"][kind]["cdn"])}
+            for kind in ("bare", "buoyed")]
+
+
+def _line_types(row: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Line-type properties; ``drag_coefficient`` is the subcritical Cd and
+    ``drag_table`` names the Reynolds-number table (``None``: constant Cd)."""
+    drag = row["drag_subcritical"]
+    tables = _drag_table_names(row)
+    types = {kind: {**homogeneous_line_properties(row, kind),
+                    "drag_coefficient": drag["straked" if kind == "straked" else "bare"]}
+             for kind in ("flex_joint", "straked", "bare")}
+    buoyed = row["buoyed_section"]
+    types["buoyed"] = {
+        "outer_diameter_m": buoyed["outer_diameter_m"],
+        "inner_diameter_m": buoyed["inner_diameter_m"],
+        "mass_per_length_kg_m": buoyed["mass_per_length_kg_m"],
+        "axial_stiffness_n": buoyed["axial_stiffness_n"],
+        "bending_stiffness_nm2": buoyed["bending_stiffness_nm2"],
+        "stress_od_m": row["pipe"]["outer_diameter_m"],
+        "stress_id_m": row["pipe"]["inner_diameter_m"],
+        "drag_coefficient": drag["buoyed"],
+    }
+    for kind, props in types.items():
+        props["drag_table"] = tables[kind]
+    return types
+
+
+def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
+                 waves: list[dict[str, Any]],
+                 contents: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Expand rows x water depths x regular waves x contents into neutral case specs.
+
+    ``waves`` items: ``name``, ``height_m``, ``period_s`` (Dean stream, in the
+    row's wave direction). ``contents`` items: ``name`` and ``density_kg_m3``:
+    ``None`` keeps the row's cited contents, ``"seawater"`` uses the row's
+    water density (flooded), a number is a parametric input.
+    """
+    depths = _positive(water_depths_m, "water_depths_m")
+    if not waves or not contents:
+        raise ValueError("waves and contents must not be empty")
+    for wave in waves:
+        _positive([wave["height_m"]], "wave height_m")
+        _positive([wave["period_s"]], "wave period_s")
+    cases = []
+    for row in rows:
+        env = row["source_environment"]
+        for depth in depths:
+            scale = depth / row["water_depth_m"]
+            sections = []
+            for index, section in enumerate(row["sections"]):
+                factor = 1.0 if index == 0 and section["line_type"] == "flex_joint" else scale
+                sections.append({"line_type": section["line_type"],
+                                 "length_m": section["length_m"] * factor})
+            host_x = row["hang_off"]["host_position_m"][0] + row["hang_off"]["position_on_host_m"][0]
+            anchor = list(row["touchdown_anchor_m"])
+            anchor[0] = host_x + (anchor[0] - host_x) * scale
+            for wave in waves:
+                for condition in contents:
+                    density = condition["density_kg_m3"]
+                    if density is None:
+                        density = row["contents"]["density_kg_m3"]
+                    elif density == "seawater":
+                        density = env["water_density_kg_m3"]
+                    else:
+                        density = _positive([density], "contents density_kg_m3")[0]
+                    cited_wave = (wave["height_m"] == env["wave"]["height_m"]
+                                  and wave["period_s"] == env["wave"]["period_s"])
+                    cases.append({
+                        "case_id": (f"{row['id']}_d{_tag(depth)}_{wave['name']}"
+                                    f"_{condition['name']}"),
+                        "geometry": {
+                            "type": "steel_lazy_wave_riser",
+                            "host_type": row["host_type"],
+                            "hang_off": dict(row["hang_off"]),
+                            "touchdown_anchor_m": anchor,
+                            "sections": sections,
+                            "total_length_m": sum(s["length_m"] for s in sections),
+                            "end_a_bending_stiffness": {
+                                "angle_deg": list(row["flex_joint_stiffness"]["angle_deg"]),
+                                "moment_n_m": list(row["flex_joint_stiffness"]["moment_n_m"])},
+                            "depth_scaling": ("none: cited layout" if scale == 1.0 else
+                                              f"sections after the flex joint and anchor offset x {scale:.6g}; "
+                                              "static configuration not established"),
+                        },
+                        "materials": {
+                            "pipe": dict(row["pipe"]),
+                            "line_types": _line_types(row),
+                            "drag_tables": _drag_tables(row),
+                            "contents": {"density_kg_m3": density,
+                                         "pressure_pa": row["contents"]["pressure_pa"]},
+                        },
+                        "environment": {
+                            "water_depth_m": depth,
+                            "water_density_kg_m3": env["water_density_kg_m3"],
+                            "kinematic_viscosity_m2_s":
+                                row["drag_reynolds_tables"]["kinematic_viscosity_m2_s"],
+                            "reynolds_number_calculation":
+                                row["drag_reynolds_tables"]["reynolds_number_calculation"],
+                            "waves": {"type": "dean_stream", "height_m": wave["height_m"],
+                                      "period_s": wave["period_s"],
+                                      "direction_deg": env["wave"]["direction_deg"]},
+                            "wave_source": ("cited: row source environment" if cited_wave
+                                            else "parametric input, not site data"),
+                            "current": "not included",
+                        },
+                        "soil": dict(row["seabed"]),
+                        "load_case": {"type": "regular_wave", "wave": wave["name"],
+                                      "contents": condition["name"]},
+                        "sources": {"row_id": row["id"], "citation_id": row["citation_id"],
+                                    "source_dir": row["source_dir"],
+                                    "gaps": list(row["gaps"])},
+                    })
+    return cases
+
+
+FLEX_JOINT_TABLE_NAME = "Flexjoint Stiffness"  # A05 02_var_data.yml table name
+
+
+def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
+    """Write a neutral case as a ``ProjectInputSpec`` dictionary (m, te, kN)."""
+    geometry, materials, env = case["geometry"], case["materials"], case["environment"]
+    hang_off, soil = geometry["hang_off"], case["soil"]
+    end_a_table = geometry["end_a_bending_stiffness"]
+    line_types = []
+    for name, props in materials["line_types"].items():
+        line_types.append({
+            "name": name,
+            "outer_diameter": props["outer_diameter_m"],
+            "inner_diameter": props["inner_diameter_m"],
+            "mass_per_length": props["mass_per_length_kg_m"] / 1000.0,
+            "bending_stiffness": props["bending_stiffness_nm2"] / 1000.0,
+            "axial_stiffness": props["axial_stiffness_n"] / 1000.0,
+            "poisson_ratio": materials["pipe"]["poisson_ratio"],
+            "drag_coefficient": (props["drag_coefficient"] if props["drag_table"] is None
+                                 else props["drag_table"]),
+            "seabed_lateral_friction": soil["lateral_friction"],
+            "seabed_axial_friction": soil["axial_friction"],
+            "stress_od": props["stress_od_m"],
+            "stress_id": props["stress_id_m"],
+        })
+    sections = [{"line_type": s["line_type"], "length": s["length_m"],
+                 "segment_length": min(5.0, s["length_m"]) if s["line_type"] == "flex_joint"
+                 else 10.0}
+                for s in geometry["sections"]]
+    return {
+        "metadata": {"name": case["case_id"], "description": "Steel lazy-wave riser (SLWR)",
+                     "structure": "riser", "operation": "production",
+                     "project": "SLWR input database (#7290)", "version": "1.0"},
+        "environment": {
+            "water": {"depth": env["water_depth_m"],
+                      "density": env["water_density_kg_m3"] / 1000.0},
+            "seabed": {"type": "flat",
+                       "stiffness": {"normal": soil["normal_stiffness_n_m_m2"] / 1000.0,
+                                     "shear": soil["shear_stiffness_n_m_m2"] / 1000.0}},
+            "waves": {"type": "dean_stream", "height": env["waves"]["height_m"],
+                      "period": env["waves"]["period_s"],
+                      "direction": env["waves"]["direction_deg"], "stream_order": 5},
+            "current": {"speed": 0, "direction": 0},
+            "wind": {"speed": 0, "direction": 0},
+            "raw_properties": {
+                "KinematicViscosity": _v.positive(
+                    "kinematic_viscosity_m2_s", env["kinematic_viscosity_m2_s"]),
+                "ReynoldsNumberCalculation": env["reynolds_number_calculation"],
+            },
+        },
+        "riser": {
+            "vessel": {"name": "Host", "type_name": "Vessel Type1",
+                       "position": list(hang_off["host_position_m"]),
+                       "orientation": [0, 0, hang_off["host_heading_deg"]]},
+            "line_types": line_types,
+            "drag_tables": [dict(table) for table in materials["drag_tables"]],
+            "end_stiffness_tables": [{
+                "name": FLEX_JOINT_TABLE_NAME,
+                "angle": [_v.non_negative("end A angle_deg", a) for a in end_a_table["angle_deg"]],
+                "moment": [_v.non_negative("end A moment_n_m", m) / 1000.0
+                           for m in end_a_table["moment_n_m"]],
+            }],
+            "lines": [{
+                "name": "SLWR",
+                "configuration": "lazy_wave",
+                "end_a": {"type": "vessel", "name": "Host",
+                          "position": list(hang_off["position_on_host_m"]),
+                          "declination": hang_off["declination_deg"], "azimuth": 0,
+                          "bending_stiffness_table": FLEX_JOINT_TABLE_NAME},
+                "end_b": {"type": "anchor", "position": list(geometry["touchdown_anchor_m"]),
+                          "declination": 90, "azimuth": 0},
+                "sections": sections,
+                "contents": {"density": materials["contents"]["density_kg_m3"] / 1000.0,
+                             "pressure": materials["contents"]["pressure_pa"] / 1000.0},
+                "statics_method": "Catenary",
+                "statics_step2": "Full statics",
+                "lay_azimuth": 180,
+            }],
+        },
+        "simulation": {"time_step": 0.1, "stages": [18, 144]},
+    }
