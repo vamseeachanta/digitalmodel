@@ -328,9 +328,13 @@ needs both `{input}` and `{output}`. On Linux and macOS shell quoting rules
 apply, so a backslash escapes the next character. On Windows backslashes are
 kept and one pair of surrounding double or single quotes is removed from each
 argument, so `C:\tools\dwg2dxf.exe {input} {output}` works unquoted and a path
-with spaces is quoted. The timeout is in seconds, > 0 and at most
-`threading.TIMEOUT_MAX`, the longest wait the platform accepts. A relative
-`--output` is taken from the current directory. A DWG row
+with spaces is quoted. Quotes inside an argument are kept as literal
+characters, so `--out="{output}"` is passed with its quotes; write such an
+argument without quotes. The timeout is in seconds, > 0 and at most
+`threading.TIMEOUT_MAX`, the lock-wait limit, used as a safe bound for the
+subprocess wait. `--output` is made absolute with `os.path.abspath`: a
+relative path is taken from the current directory and `..` is removed as
+text, so `--output ../exports` works. A DWG row
 (`"format": "dwg"`) has the checks input, dwg_to_dxf, geometry_and_units,
 json, svg and artifacts; it counts only when all six pass. The converter reads
 the retained `source.dwg` snapshot and writes its `converted.dxf` and

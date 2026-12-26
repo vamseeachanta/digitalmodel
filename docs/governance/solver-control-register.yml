@@ -356,8 +356,8 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/runner.py
   calls:
-  - 675
-  - 756
+  - 707
+  - 788
   C1: not-assessed
   C2: absent
   finding: 'partial: the detached path starts the solver in its own session and kills the process group
@@ -365,19 +365,19 @@ rows:
     a subprocess.run timeout, which kills the direct child only'
   evidence:
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 675
+    line: 707
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 681
+    line: 713
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 761
+    line: 793
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 893
+    line: 925
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 936
+    line: 968
   C3: not-assessed
   C4: absent
   C4_note: 'a stage is a success when its exit code is 0 and no error or divergence marker appears; no positive completion line is required'
-  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/runner.py, line: 819}]
+  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/runner.py, line: 851}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/warm_start/checks.py
@@ -565,7 +565,7 @@ rows:
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
     line: 100
   C3: absent
-  C3_note: 'partial: run_aqwa_analysis_as_subprocess classes licence-denial text on stdout, stderr or a fresh MES as failure_kind license (#7050); no licence check runs before launch, and is_license_available instantiates an OrcaFlex model, not an AQWA licence check'
+  C3_note: 'partial: run_aqwa_analysis_as_subprocess classes licence-denial text on stdout, stderr, a fresh MES or a fresh LIS, each scanned and labelled as its own source, as failure_kind license (#7050); no licence check runs before launch, and is_license_available instantiates an OrcaFlex model, not an AQWA licence check'
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
     line: 25
@@ -646,18 +646,18 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py
   calls:
-  - 233
-  - 240
+  - 245
+  - 252
   C1: not-assessed
   C2: not-applicable
   reason: git log for fixture provenance; not a solver launch
   C3: not-assessed
   C4: present
   C4_note: 'source fields not matched by the header pattern are recorded as not stated in source; unstated units are not inferred'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 107}]
-  C5: absent
-  C5_note: 'the whole native Summary!A2 header, including its by <name> field, is stored as the source description and written to the public data/rao_database.manifest.json; no inspection or redaction found'
-  C5_evidence: [{file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 115}, {file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 347}]
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 116}]
+  C5: present
+  C5_note: 'the native Summary!A2 header is matched against NATIVE_HEADER before it is stored; on a match its by <name> field is dropped and the statement records redacted [by] with the reason, then the manifest is written to the public data/rao_database.manifest.json; a header that does not match the exact pattern is stored whole (all in-repo native headers match)'
+  C5_evidence: [{file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 124}, {file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 129}, {file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 359}]
 - module: src/digitalmodel/hydrodynamics/passing_ship/benchmark_report.py
   calls:
   - 97
