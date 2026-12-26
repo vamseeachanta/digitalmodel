@@ -175,6 +175,26 @@ def test_two_repairable_votes_in_series():
     assert result["concurrently_maintainable"] is False  # single header
 
 
+def test_derated_capacity_matches_two_of_three_at_full_load():
+    # 2 * (700 kW * 70%) = 980 kW. TM 5-698-1 Eq. 4-2 at p = 10/11.
+    capacity = 700 * 0.7
+    assert units_for_configuration(980, capacity, "N+1") == (3, 2, 1)
+    stage = dict(_stage(), unit_capacity_kw=capacity, configuration="N+1")
+    result = cooling_redundancy_screen(980, [stage], header="ring")
+    row = result["subsystems"][0]
+    assert row["availability"] == pytest.approx(1300 / 1331, abs=1e-15)
+    assert row["installed_capacity_kw"] == 1470
+    assert row["spare_capacity_kw"] == 490
+    assert row["comparison"][0]["spare_capacity_kw"] == 0
+    assert result["concurrently_maintainable"] is True
+
+
+def test_derating_roundoff_does_not_hide_an_overload():
+    capacity = 700 * 0.7
+    assert units_for_configuration(math.nextafter(980, math.inf), capacity, "N") == (3, 3, 1)
+    assert units_for_configuration(980, math.nextafter(capacity, 0), "N") == (3, 3, 1)
+
+
 def test_load_just_above_two_units_cannot_lose_a_unit():
     load = math.nextafter(1000, math.inf)
     with pytest.raises(ValueError, match="cannot carry"):

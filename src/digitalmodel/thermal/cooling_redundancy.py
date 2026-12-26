@@ -40,7 +40,9 @@ Method
 
 Configuration labels: ``"N"``, ``"N+1"``, ``"N+2"``, ``"2N"``, or
 ``{"n": n, "k": k}`` for distributed redundancy (k of n units carry the load).
-N is ``ceil(load / unit capacity)``.
+N is ``ceil(load / unit capacity)``. A capacity one float step below its
+15-significant-digit rating is treated as that rating to allow for derating
+roundoff. The load is never rounded down.
 
 Concurrent maintainability (one unit or one header segment out for planned work
 without loss of cooling): a koon subsystem passes when ``n - 1 >= k``; 2N passes
@@ -207,12 +209,23 @@ def parallel_availability(values: Sequence[float]) -> float:
     return 1.0 - math.prod(1.0 - a for a in _availabilities(values))
 
 
+def _unit_capacity(name: str, value: float) -> float:
+    """Use the same derated rating for unit counts and reported capacity."""
+    capacity = validate.positive(name, value)
+    # Binary64 preserves 15 decimal digits. Correct only a one-step shortfall
+    # such as 700 * 0.7 = 489.99999999999994 kW, without relaxing the load.
+    rating = float(format(capacity, ".15g"))
+    if math.isfinite(rating) and rating == math.nextafter(capacity, math.inf):
+        return rating
+    return capacity
+
+
 def units_for_configuration(
     load_kw: float, unit_capacity_kw: float, configuration: Any
 ) -> tuple[int, int, int]:
     """Return (units installed, units needed for the load, trains)."""
     load_kw = validate.positive("load_kw", load_kw)
-    unit_capacity_kw = validate.positive("unit_capacity_kw", unit_capacity_kw)
+    unit_capacity_kw = _unit_capacity("unit_capacity_kw", unit_capacity_kw)
     # Compare the supplied decimal kW values without an epsilon that could
     # silently discard an overload or turn a small positive load into zero.
     n_req = math.ceil(Fraction(str(load_kw)) / Fraction(str(unit_capacity_kw)))
@@ -311,7 +324,7 @@ def cooling_redundancy_screen(
     plant_downtime = 0.0
     for sub in subsystems:
         name = str(sub.get("name", "subsystem"))
-        cap = validate.positive(f"{name} unit_capacity_kw", sub.get("unit_capacity_kw"))
+        cap = _unit_capacity(f"{name} unit_capacity_kw", sub.get("unit_capacity_kw"))
         mtbf, mttr = sub.get("mtbf_h"), sub.get("mttr_h")
         if ("mtbf_h" in sub or "mttr_h" in sub) and (mtbf is None or mttr is None):
             raise ValueError(f"{name}: give both mtbf_h and mttr_h, or neither")
