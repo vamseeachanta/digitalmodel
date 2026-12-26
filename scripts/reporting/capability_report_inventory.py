@@ -10,6 +10,11 @@ coverage and gaps are separate. Source changes require a new review and new
 source digests; a rebuild never silently updates an observation. RETAINED means
 an accessible result record and criterion, never engineering qualification.
 
+Discovery counts and the discovery hash change with every new report page, so
+the written outputs omit them (DISCOVERY_FIELDS, #8157) and a report pull request
+leaves both files unchanged. The CLI prints them; the nightly rebuild test checks
+the saved files and that every reviewed path is still discovered.
+
 HTML links always target the publication location docs/audits, even when outputs
 are staged elsewhere. Both outputs are byte deterministic for unchanged inputs;
 there is no generated timestamp. Observation time is retained verbatim.
@@ -32,6 +37,7 @@ STEM = 'capability-report-inventory'
 STATUSES = ('RETAINED', 'INDICATIVE', 'MISSING', 'UNKNOWN')
 DEFAULT_ROOTS = ('docs/reports', 'docs/domains/openfoam', 'docs/benchmarks',
                  'docs/subsea/cross_sections')
+DISCOVERY_FIELDS = ('discovered_report_count', 'unreviewed_report_count', 'discovery_sha256')
 EXCLUDED_PARTS = {'private', 'confidential', '.git', '.agents', '.claude', 'audits'}
 
 
@@ -266,8 +272,9 @@ def build_inventory(root: Path, observations: dict) -> dict:
     unreviewed = len(set(discovered) - reviewed)
     if unreviewed:
         gaps.append({'report_id': None, 'kind': 'coverage', 'priority': 3,
-                     'action': f'Review {unreviewed} additional tracked HTML pages in the declared roots; '
-                               'these include supporting pages and are not counts of missing reports.'})
+                     'action': 'Review the additional tracked HTML pages in the declared roots '
+                               '(the builder prints the count); these include supporting pages '
+                               'and are not counts of missing reports.'})
     gaps.sort(key=lambda gap: (gap['priority'], gap['report_id'] or '', gap['kind']))
     return {
         'schema_version': 1, 'source_revision': revision, 'observations': observations,
@@ -318,8 +325,9 @@ def render_html(document: dict) -> str:
               f'<p>Observation time: {escape(observations["observed_at"])}. '
               f'Source revision: <code>{document["source_revision"]}</code>.</p>',
               '<p>Discovery roots: ' + ', '.join(escape(p) for p in observations['scope_roots']) + '.</p>',
-              f'<p>{document["generated"]["discovered_report_count"]} tracked HTML pages were enumerated; '
-              f'{document["generated"]["unreviewed_report_count"]} are outside the reviewed subset. '
+              '<p>Each build enumerates the tracked HTML pages in these roots and prints how many '
+              'are outside the reviewed subset; the counts are not saved here, so a new report page '
+              'leaves this inventory unchanged. '
               'Supporting pages are included in discovery. This is not a complete repository census.</p>',
               '<p>Only tracked, public paths are eligible. No report producer or solver runs. '
               'Audit outputs are excluded from discovery and source hashes. '
@@ -359,8 +367,17 @@ def render_html(document: dict) -> str:
     return '\n'.join(parts) + '\n'
 
 
+def published(document: dict) -> dict:
+    """Return the saved form: the document without the per-page discovery fields."""
+    saved = copy.deepcopy(document)
+    for key in DISCOVERY_FIELDS:
+        saved['generated'].pop(key, None)
+    return saved
+
+
 def write_outputs(document: dict, out_dir: Path) -> None:
     """Write only the two named artifacts, refusing symlink output targets."""
+    document = published(document)
     out_dir.mkdir(parents=True, exist_ok=True)
     targets = [out_dir / f'{STEM}.json', out_dir / f'{STEM}.html']
     if out_dir.is_symlink() or any(path.is_symlink() for path in targets):
@@ -410,7 +427,9 @@ def main(argv=None) -> int:
         write_outputs(document, args.out_dir)
     except InventoryError as exc:
         parser.exit(2, f'inventory rejected: {exc}\n')
-    print(json.dumps(document['generated']['counts'], sort_keys=True))
+    print(json.dumps({**document['generated']['counts'],
+                      **{key: document['generated'][key] for key in DISCOVERY_FIELDS}},
+                     sort_keys=True))
     return 0
 
 

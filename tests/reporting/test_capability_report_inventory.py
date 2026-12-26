@@ -243,8 +243,10 @@ def test_changed_discovery_is_a_gap(sample, monkeypatch):
 def test_saved_inventory_rebuilds_and_counts_agree():
     saved = ROOT / 'docs/audits/capability-report-inventory.json'
     result = inv.build_inventory(ROOT, inv.read_observations(saved))
-    assert result == json.loads(saved.read_text())
+    assert inv.published(result) == json.loads(saved.read_text())
     assert inv.render_html(result) == saved.with_suffix('.html').read_text()
+    reviewed = {r['report_path'] for r in result['reports'] if r.get('report_path')}
+    assert result['generated']['discovered_report_count'] >= len(reviewed)
     assert sum(result['generated']['counts'].values()) == len(result['reports'])
     cfd = next(r for r in result['reports'] if r['id'] == 'cfd-calm-water')
     assert cfd['evidence_status'] == 'INDICATIVE'

@@ -279,6 +279,15 @@ docs/reports/*
 # Open the parent and exclude module directories before named exceptions.
 !/docs/reports/modules/
 /docs/reports/modules/*
+# Any module report keeps its five deliverables with no new entry here (#8157).
+# A named block below still overrides this for a module with other files.
+!/docs/reports/modules/*/
+/docs/reports/modules/*/*
+!/docs/reports/modules/*/index.html
+!/docs/reports/modules/*/changes.json
+!/docs/reports/modules/*/results.json
+!/docs/reports/modules/*/manifest.json
+!/docs/reports/modules/*/README.md
 
 # Preserve the GIS module report and its rebuild sources.
 !/docs/reports/modules/gis/
@@ -1066,6 +1075,8 @@ docs/reports/abstracted-hulls/*
 # Reproducible vessel seakeeping module documentation
 !/scripts/reports/
 /scripts/reports/*
+# Module report builders need no new entry here (#8157).
+!/scripts/reports/build_*_module_report.py
 !/scripts/reports/build_structural_analysis_module_report.py
 !/scripts/reports/build_vessel_seakeeping_module_report.py
 !/scripts/reports/build_capping_stack_module_report.py

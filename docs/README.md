@@ -66,6 +66,8 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 
 ## Module reports
 
+A new module report pull request does not edit `.gitignore` or the capability inventory in `docs/audits/` (#8157). Generic `.gitignore` rules keep the five deliverables (`index.html`, `results.json`, `changes.json`, `manifest.json`, `README.md`) of any `docs/reports/modules/<slug>/` folder and `scripts/reports/build_<slug>_module_report.py`. The inventory saves no discovery counts, so a new page leaves it unchanged. A report still adds its row to this table.
+
 | Report | Contents |
 |---|---|
 | [Flexible-pipe module analysis](reports/modules/flexible_pipes/index.html) | Synthetic full-wall geometry and mass example from `subsea/flexible_pipes`, independent radius-based check, CPython 3.11 and 3.12 rebuild goldens and `NOT_EVALUATED` structural and API 17J limits |
