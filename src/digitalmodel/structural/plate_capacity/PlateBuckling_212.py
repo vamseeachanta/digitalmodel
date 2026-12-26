@@ -11,18 +11,21 @@ from DataProvision.parameters_Buckling212_All import *
 from math import sqrt
 
 from digitalmodel.common import validate
+from digitalmodel.structural.plate_capacity.stress_curve_212 import stress_curve_212
 from digitalmodel.structural.structural_analysis.girder_web_frame import (
     web_shear_buckling_coefficient,
 )
 
-# Accepted inputs (#7844): lengths, moduli, yield point, the table constants
-# and x2 real, finite and positive; v in [0, 0.5); sig_1, sig_2, lam_2 and
-# l2_p real and finite. Booleans, NaN, None, complex and text are refused.
+# Check the compression inputs before printing any of the alternatives.
+_curve = stress_curve_212(
+    b_p=b_p, t_p=t_p, k_5=k_5, x2=x2, sig_y=sig_y, sig_1=sig_1, sig_2=sig_2,
+)
+
 for _name in ("l1_p", "b_p", "t_p", "E", "E_t", "sig_y",
-              "k_1", "k_3", "k_5", "l3_p", "x2"):
+              "k_1", "k_3", "l3_p"):
     globals()[_name] = validate.positive(_name, globals()[_name])
 v = validate.in_range("v", v, 0.0, 0.5, high_inclusive=False)
-for _name in ("sig_1", "sig_2", "lam_2", "l2_p"):
+for _name in ("lam_2", "l2_p"):
     globals()[_name] = validate.finite(_name, globals()[_name])
 
 
@@ -99,30 +102,10 @@ if(l2_p>=1):
 if(l3_p<=1):
     print("the value of the critical stress",sig_cr9)
 
-# Buckling stress curves
-
-n=sqrt(sig_y**2)/4770
-                 
-sig_cr10=1.8*sig_y-n*((b_p/t_p)/sqrt(k_5))
-
-x1=((b_p/t_p)/sqrt(k_5))                 
-
-sig_cr11=(4434/x1)**2
-
-#The compressive load at stage
-
-sig_cr12=(4434/x2)**2  # x2=((b_p/t_p)/sqrt(k_5))
-    
-a_1=20*0.25
-
-p_1=a_1*sig_cr12
-
-# The total compressive load at this atage of loading
-
-a_2=5*0.25
-
-a_3=4.5*0.25
-
-P_2=a_2*sig_1+a_3*sig_2
-
-p_3=a_2*sig_1
+# Keep the legacy names for script callers. The ordinates are alternatives,
+# including values above yield. No design capacity has been established.
+capacity_status = _curve.capacity_status
+x1, n = _curve.x1, _curve.n
+sig_cr10, sig_cr11, sig_cr12 = _curve.sig_cr10, _curve.sig_cr11, _curve.sig_cr12
+a_1, a_2, a_3 = _curve.a_1, _curve.a_2, _curve.a_3
+p_1, P_2, p_3 = _curve.p_1, _curve.P_2, _curve.p_3

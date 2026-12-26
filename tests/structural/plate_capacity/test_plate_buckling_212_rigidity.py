@@ -144,3 +144,61 @@ def test_poisson_ratio_range(monkeypatch, nu):
 def test_poisson_ratio_edges_accepted(monkeypatch):
     assert run(monkeypatch, v=0.0)["v"] == 0.0
     assert run(monkeypatch, v=np.float32(0.3))["v"] == pytest.approx(0.3, rel=1e-7)
+
+
+def test_stress_curves_and_loads(monkeypatch):
+    # H6 and H7. Synthetic square, MIT 2.080J (Fall 2013), Lecture 11
+    # §11.2, Eqs. 11.15–11.16: m = 1 gives k = 4. Only k is sourced
+    # there. The empirical constants and strip areas are legacy assumptions.
+    out = run(monkeypatch, l1_p=25, b_p=25, t_p=0.25, k_1=4, k_5=4,
+              sig_y=36000, sig_1=24000, sig_2=8000, x2=40)
+    assert out["sig_cr1"] == pytest.approx(4 * math.pi**2 * 30e6 / 10.92e4, rel=2e-6)
+    assert out["x1"] == 50
+    assert out["n"] == pytest.approx(400 / 53)
+    assert out["sig_cr10"] == pytest.approx(64800 - 20000 / 53, rel=1e-12)
+    assert out["sig_cr10"] > out["sig_y"]
+    assert out["capacity_status"] == "NOT_EVALUATED"
+    assert out["sig_cr11"] == pytest.approx(7864.1424, rel=1e-12)
+    assert out["sig_cr12"] == pytest.approx(12287.7225, rel=1e-12)
+    assert (out["a_1"], out["a_2"], out["a_3"]) == (5, 1.25, 1.125)
+    assert out["p_1"] == pytest.approx(61438.6125, rel=1e-12)
+    assert out["P_2"] == 39000
+    assert out["p_3"] == 30000
+
+
+@pytest.mark.parametrize("name", ["sig_1", "sig_2"])
+@pytest.mark.parametrize("bad", [-1, math.nextafter(INPUTS["sig_y"], math.inf)])
+def test_compression_outside_assumed_range_is_refused(monkeypatch, name, bad):
+    with pytest.raises(ValueError, match=name):
+        run(monkeypatch, **{name: bad})
+
+
+def test_zero_compression_and_equal_curve_abscissas(monkeypatch):
+    out = run(monkeypatch, b_p=20, t_p=0.25, k_5=4, x2=40, sig_1=0, sig_2=0)
+    assert out["P_2"] == out["p_3"] == 0
+    assert out["sig_cr11"] == out["sig_cr12"] == pytest.approx(12287.7225)
+    assert out["capacity_status"] == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("name", ["b_p", "t_p", "k_5", "x2", "sig_y", "sig_1", "sig_2"])
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf, None, False, np.bool_(True), "1", 1j])
+def test_curve_api_refuses_invalid_scalars(name, bad):
+    from digitalmodel.structural.plate_capacity.stress_curve_212 import stress_curve_212
+
+    inputs = {key: INPUTS[key] for key in ("b_p", "t_p", "k_5", "x2", "sig_y", "sig_1", "sig_2")}
+    inputs[name] = bad
+    with pytest.raises((TypeError, ValueError), match=name):
+        stress_curve_212(**inputs)
+
+
+@pytest.mark.parametrize("changes, field", [
+    ({"b_p": 1e5}, "sig_cr10"),  # negative extrapolation
+    ({"t_p": 1e-310}, "x1"),
+    ({"x2": 1e-200}, "sig_cr12"),
+    ({"x2": 1e200}, "sig_cr12"),
+    ({"x2": 5e-151}, "p_1"),  # finite stress but force overflows
+    ({"sig_y": 1e308}, "sig_cr10"),
+])
+def test_unrepresentable_or_nonpositive_curve_values_are_refused(monkeypatch, changes, field):
+    with pytest.raises(ValueError, match=field):
+        run(monkeypatch, **changes)
