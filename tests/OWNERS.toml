@@ -751,6 +751,7 @@ extras = [
 
 [shards.infrastructure-core]
 tests = [
+  "tests/benchmarks/test_bench_drilling_window.py",
   "tests/benchmarks/test_benchmark_classification.py",
   "tests/benchmarks/test_catenary_closed_form_inputs.py",
   "tests/benchmarks/test_cp_benchmarks.py",
@@ -3958,6 +3959,7 @@ tests = [
   "tests/asset_integrity/test_part9_workflow.py",
   "tests/asset_integrity/test_pipeline_defect_screen.py",
   "tests/asset_integrity/test_pipeline_ffs_assessment.py",
+  "tests/benchmarks/test_bench_drilling_window.py",
   "tests/benchmarks/test_cp_benchmarks.py",
   "tests/cathodic_protection/test_abs_ships_rebuild.py",
   "tests/cathodic_protection/test_abs_tables.py",
@@ -10409,6 +10411,7 @@ tests = [
 
 [sources."src/digitalmodel/well/"]
 tests = [
+  "tests/benchmarks/test_bench_drilling_window.py",
   "tests/capabilities/test_pore_pressure_explorer.py",
   "tests/well/barriers/test_leak_path.py",
   "tests/well/barriers/test_permanent.py",
@@ -10441,6 +10444,7 @@ tests = [
 
 [sources."src/digitalmodel/well/drilling/"]
 tests = [
+  "tests/benchmarks/test_bench_drilling_window.py",
   "tests/capabilities/test_pore_pressure_explorer.py",
   "tests/well/barriers/test_leak_path.py",
   "tests/well/barriers/test_permanent.py",

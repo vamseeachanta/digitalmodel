@@ -233,6 +233,14 @@ def test_numeric_specs_do_not_coerce_invalid_inputs(spec):
     {"expected": {"raises": "object"}, "args": ["bad"]},
     {"assumed": "false"},
     {"units": {"v": ""}},
+    {"args": [1, 2], "expected": {"raises": "TypeError"}},
+    {"call": "builtins:int.real", "instance": {"new": "builtins:int", "args": [1]}},
+    {"call": "builtins:list.count", "instance": {"new": "builtins:str", "args": ["x"]},
+     "args": ["x"]},
+    {"args": [2], "tolerance": {"rel": 1, "vv": {"rel": 0}}},
+    {"tolerance": {"rel": 0, "v": False}},
+    {"tolerance": {"rel": 0, "v": -1}},
+    {"args": ["bad"], "expected": {"raises": "ValueError"}, "tolerance": {"abs": -1}},
 ])
 def test_invalid_case_is_a_scored_failure(changes):
     case = {"id": "bad", "call": "builtins:float", "args": [1],
@@ -266,3 +274,12 @@ def test_breakout_uses_problem_6_1_tensile_strength():
 def test_very_large_relative_error_on_limit():
     assert run._within(1e308, -1e308, {"rel": 2}) == (True, 2)
     assert not run._within(1e308, -1e308, {"rel": math.nextafter(2, 0)})[0]
+
+
+def test_valid_property_and_refusal_cases():
+    case = {"id": "property", "call": "builtins:int.real",
+            "instance": {"new": "builtins:int", "args": [1]},
+            "expected": {"v": 1}, "units": {"v": "-"}}
+    assert run.run_case(case)["passes"]
+    assert run._raised({"call": "builtins:float", "args": [None],
+                        "expected": {"raises": "TypeError"}}) == "TypeError"

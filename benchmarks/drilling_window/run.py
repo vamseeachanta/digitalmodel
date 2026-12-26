@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import inspect
 import math
 import sys
 from fractions import Fraction
@@ -150,11 +151,13 @@ def _within(actual: Any, expected: Any, tol: dict) -> tuple[bool, float | None]:
         actual = actual.item()
     if isinstance(expected, np.generic):
         expected = expected.item()
+    if not isinstance(tol, dict) or not all(
+        k in ("abs", "rel") and _number(t) and 0 <= t < math.inf for k, t in tol.items()
+    ):
+        return False, None
     if isinstance(expected, (bool, str)) or expected is None:
         return isinstance(actual, type(expected)) and actual == expected, None
     if not (_number(actual) and _number(expected)):
-        return False, None
-    if not all(_number(t) and 0 <= t < math.inf for t in tol.values()):
         return False, None
     if not (abs(actual) < math.inf and abs(expected) < math.inf):
         return False, math.inf
@@ -168,7 +171,11 @@ def _within(actual: Any, expected: Any, tol: dict) -> tuple[bool, float | None]:
 
 def _tolerance_for(case: dict, name: str) -> dict:
     tol = case.get("tolerance", {"rel": 1e-6})
-    if name in tol and isinstance(tol[name], dict):
+    if not isinstance(tol, dict) or tol.keys() - {"abs", "rel"} - case["expected"].keys():
+        raise ValueError("tolerance must name abs, rel or an expected output")
+    if name in tol and name not in ("rel", "abs"):
+        if not isinstance(tol[name], dict):
+            raise ValueError(f"tolerance for {name!r} needs a mapping")
         return tol[name]
     return {k: v for k, v in tol.items() if k in ("rel", "abs")}
 
@@ -224,9 +231,14 @@ def _prepare_call(case: dict) -> Callable[[], Any]:
     func = _resolve(target)
     if "instance" in case:
         instance = _build(case["instance"])
-        func = getattr(instance, target.rsplit(".", 1)[-1])
+        owner, _, name = target.rpartition(".")
+        if not owner or not isinstance(instance, _resolve(owner)):
+            raise ValueError(f"instance does not match {target!r}")
         if not callable(func):
-            return lambda: func
+            if case.get("args") or case.get("kwargs"):
+                raise ValueError("a property takes no arguments")
+            return lambda: getattr(instance, name)
+        func = getattr(instance, name)
     return partial(func, *[_build(v) for v in case.get("args", [])],
                    **{k: _build(v) for k, v in case.get("kwargs", {}).items()})
 
@@ -241,6 +253,9 @@ def _raised(case: dict) -> str:
     if not isinstance(wanted, str) or not wanted.isidentifier():
         raise ValueError("raises needs an exception class name")
     invoke = _prepare_call(case)
+    # A binding error occurs before the API can reject the input.
+    if wanted in ("TypeError", "Exception", "BaseException"):
+        inspect.signature(invoke).bind()
     try:
         result = invoke()
     except Exception as exc:  # the refusal under test
