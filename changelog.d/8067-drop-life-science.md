@@ -1,4 +1,1 @@
-Removed the `life_science` module (one-compartment PK and safety-margin screens).
-Biology research is out of scope for the ecosystem (owner decision, 26 Dec 2026);
-issue #8067 is closed as not planned and the module, its tests and its registry
-entries are reverted.
+- life_science (#8067): remove the one-compartment PK and safety-margin screens, their tests and their registry entries. Biology research is out of scope for the ecosystem (owner decision, 26 Dec 2026), so the issue is closed as not planned and the merged part is reverted.
