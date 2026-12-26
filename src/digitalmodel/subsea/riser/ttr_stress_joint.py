@@ -47,6 +47,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.sparse.linalg import spsolve
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.riser.ttr_screening import NOT_ESTABLISHED as _SCREEN_GAPS
 from digitalmodel.subsea.riser.ttr_screening import STANDARD_GRAVITY, submerged_weight_n_per_m
@@ -167,12 +168,6 @@ class TTRTaperedJointResult:
         return self.geometric_stroke_m / self.stroke_capacity_m
 
 
-def _finite_positive(name: str, value: float) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be a positive finite number, got {value!r}")
-    return float(value)
-
-
 def _solve(L, X, w, n, ei_of, tension_of):
     """Nodal deflection and moment on ``n`` uniform intervals (clamped base, pinned top).
 
@@ -277,21 +272,49 @@ def screen_ttr_tapered_stress_joint(
     With inner strings the tension sharing between strings is not
     established, so the pressures are refused.
 
-    ``allowable_stress_pa`` (caller value, for example a basic allowable times a
-    design case factor under API STD 2RD; this module holds none) adds the von
+    ``allowable_stress_pa`` (caller value, assumed; this module holds none and
+    does not check it against a standard. API STD 2RD Method 1 is a tension and
+    moment interaction with the pressures, not this von Mises check) adds the von
     Mises utilisation of each joint section and the
     ``joint_von_mises_within_allowable`` verdict; it needs the pressures.
     ``joint_end_stress_concentration_factors`` (wellhead end, joint top; each at
     least 1, caller values) multiply the axial-plus-bending stress at the two
     end sections; they need the allowable.
+
+    Accepted inputs (checked with :mod:`digitalmodel.common.validate`; a
+    boolean, None, complex, timedelta, masked value or text raises TypeError,
+    a value outside its domain ValueError): lengths, diameters, walls, the
+    steel and seawater densities, Young's modulus, the tension inputs, the
+    stroke capacity and the allowable are finite and positive; the contents
+    density and the top pressure finite and nonnegative; ``top_offset_m`` and
+    ``current_load_n_per_m`` finite of either sign; ``n_joint_points`` a whole
+    number of at least 2; ``inner_strings`` finite positive (OD, wall) pairs.
     """
     if (top_tension_n is None) == (tension_factor is None):
         raise ValueError("give exactly one of top_tension_n or tension_factor")
-    L = _finite_positive("length_m", length_m)
-    _finite_positive("stroke_capacity_m", stroke_capacity_m)
-    lj = _finite_positive("stress_joint_length_m", stress_joint_length_m)
-    tj = _finite_positive("stress_joint_base_wall_thickness_m", stress_joint_base_wall_thickness_m)
-    E = _finite_positive("youngs_modulus_pa", youngs_modulus_pa)
+    L = validate.positive("length_m", length_m)
+    outer_diameter_m = validate.positive("outer_diameter_m", outer_diameter_m)
+    wall_thickness_m = validate.positive("wall_thickness_m", wall_thickness_m)
+    steel_density_kg_m3 = validate.positive("steel_density_kg_m3", steel_density_kg_m3)
+    contents_density_kg_m3 = validate.non_negative("contents_density_kg_m3", contents_density_kg_m3)
+    seawater_density_kg_m3 = validate.positive("seawater_density_kg_m3", seawater_density_kg_m3)
+    X = validate.finite("top_offset_m", top_offset_m)
+    w = validate.finite("current_load_n_per_m", current_load_n_per_m)
+    validate.positive("minimum_tension_factor", minimum_tension_factor)
+    validate.positive("stroke_capacity_m", stroke_capacity_m)
+    if top_tension_n is not None:
+        top_tension_n = validate.positive("top_tension_n", top_tension_n)
+    else:
+        tension_factor = validate.positive("tension_factor", tension_factor)
+    lj = validate.positive("stress_joint_length_m", stress_joint_length_m)
+    tj = validate.positive("stress_joint_base_wall_thickness_m", stress_joint_base_wall_thickness_m)
+    E = validate.positive("youngs_modulus_pa", youngs_modulus_pa)
+    validate.positive("n_joint_points", n_joint_points)  # refuses bool, NaN, timedelta and text
+    if not isinstance(n_joint_points, (int, np.integer)):
+        raise ValueError(f"n_joint_points must be a whole number, got {n_joint_points!r}")
+    pairs = validate.finite_values("inner_strings", inner_strings)
+    if pairs.size and (pairs.ndim != 2 or pairs.shape[1] != 2 or (pairs <= 0).any()):
+        raise ValueError("inner_strings must be (OD, wall) pairs in m, each finite and positive")
     if lj >= L:
         raise ValueError(f"stress_joint_length_m {lj} m must be shorter than the riser {L} m")
     if tj < wall_thickness_m:
@@ -300,23 +323,20 @@ def screen_ttr_tapered_stress_joint(
         raise ValueError("n_joint_points must be >= 2")
     pressures = top_internal_pressure_pa is not None
     if pressures:
-        p_top = top_internal_pressure_pa
-        if isinstance(p_top, bool) or not isinstance(p_top, (int, float)) or not math.isfinite(p_top) or p_top < 0:
-            raise ValueError(f"top_internal_pressure_pa must be a non-negative finite gauge pressure, got {p_top!r}")
+        p_top = validate.non_negative("top_internal_pressure_pa", top_internal_pressure_pa)
         if len(inner_strings) > 0:
             raise ValueError("true wall tension with inner strings needs the tension sharing between strings, "
                              "which is not established; give no pressures or no inner strings")
     if allowable_stress_pa is not None:
-        a = allowable_stress_pa
-        if isinstance(a, bool) or not isinstance(a, (int, float)) or not math.isfinite(a) or a <= 0:
-            raise ValueError(f"allowable_stress_pa must be a positive finite stress, got {a!r}")
+        allowable_stress_pa = validate.positive("allowable_stress_pa", allowable_stress_pa)
         if not pressures:
             raise ValueError("the von Mises utilisation needs top_internal_pressure_pa")
     scf = None
     if joint_end_stress_concentration_factors is not None:
         if allowable_stress_pa is None:
             raise ValueError("joint_end_stress_concentration_factors need allowable_stress_pa")
-        scf = tuple(float(f) for f in joint_end_stress_concentration_factors)
+        scf = tuple(validate.finite("joint_end_stress_concentration_factors", f)
+                    for f in joint_end_stress_concentration_factors)
         if len(scf) != 2:
             raise ValueError("give two stress concentration factors: wellhead end and joint top")
         if not all(math.isfinite(f) and f >= 1.0 for f in scf):
@@ -365,7 +385,6 @@ def screen_ttr_tapered_stress_joint(
     def tension_of(z):
         return t_base + cumulative_weight(z)
 
-    X, w = float(top_offset_m), float(current_load_n_per_m)
     lam = math.sqrt(float(ei_of(lj)) / t_top)
     h_target = min(lam / 40.0, lj / 50.0)
     n = int(min(max(math.ceil(L / h_target), _MIN_INTERVALS), _MAX_INTERVALS // 2))

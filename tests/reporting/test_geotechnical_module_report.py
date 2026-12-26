@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to W (#7103)."""
+"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to X (#7103)."""
 
 import hashlib
 import importlib.util
@@ -222,7 +222,7 @@ def test_wrong_sand_value_fails_oracle():
 
 def test_wrong_resistance_value_fails_oracle():
     data = builder().calculate()
-    data["pile_resistance"]["axial"]["open_end_bearing_kn"] = 6283.185307179586  # full base, not capped
+    data["pile_resistance"]["axial"]["open_end_bearing_kn"] = 6283.185307179586  # the cap, which does not bind
     with pytest.raises(AssertionError):
         assert_oracle(data)
 
@@ -1259,4 +1259,52 @@ def test_report_records_revision_w_and_f43_to_f45():
     for marker in ("<b>F43, fixed (revision W).</b>", "<b>F44, fixed (revision W).</b>",
                    "<b>F45, fixed (revision W).</b>", "Table 4ap.", "Table 4aq.", "Table 4ar.",
                    "Table 4as.", "<td>W</td>", "sand_spring_curve"):
+        assert marker in page
+
+
+def assert_lateral_soil_response_oracle(data):
+    # Revision X. sand_coefficients_one: C = a0 + a1 phi + a2 phi^2 + a3 phi^3 with
+    # synthetic C1 (1, 0, 0, 0), C2 (2, 0.1, 0, 0), C3 (10, 0, 0.01, 0.001) on 20-40 deg.
+    # linear_property_at_depth: v0 + (z - z0)(v1 - v0)/(z1 - z0).
+    lx = data["lateral_soil_response"]
+    for phi, row in zip((20.0, 30.0, 40.0), lx["coefficients"]):
+        assert row["friction_angle_deg"] == phi
+        assert row["c1_one"] == pytest.approx(1.0, rel=1e-15)
+        assert row["c2_one"] == pytest.approx(2 + 0.1 * phi, rel=1e-15)
+        assert row["c3_one"] == pytest.approx(10 + 0.01 * phi ** 2 + 0.001 * phi ** 3, rel=1e-15)
+    assert [r["c3_one"] for r in lx["coefficients"]] == pytest.approx([22.0, 46.0, 90.0], rel=1e-15)
+    for row in lx["interpolations"]:
+        z = row["depth_m"]
+        assert row["value_si"] == pytest.approx(1000 + z * 200, rel=1e-15, abs=1e-9)
+    assert [r["depth_m"] for r in lx["interpolations"]] == [0.0, 5.0, 10.0, 12.0]
+    assert lx["falling_at_15_m"] == 0.0
+    assert lx["gamma_at_2_m"] == pytest.approx(9400.0, rel=1e-15)
+    # (C1 z + C2 D) gamma' z = (2 + 5) x 9400 x 2 against C3 D gamma' z = 46 x 9400 x 2.
+    assert lx["sand_ultimate_n_per_m"] == pytest.approx(131600.0, rel=1e-15)
+    assert len(lx["refusals"]) >= 8
+    for key, text in lx["refusals"].items():
+        assert text.startswith("ValueError: "), key
+
+
+def test_committed_lateral_soil_response_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_lateral_soil_response_oracle(data)
+
+
+def test_api_replay_lateral_soil_response_match_hand_values():
+    assert_lateral_soil_response_oracle(builder().calculate())
+
+
+def test_wrong_lateral_soil_response_value_fails_oracle():
+    data = builder().calculate()
+    data["lateral_soil_response"]["coefficients"][1]["c3_one"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_lateral_soil_response_oracle(data)
+
+
+def test_report_records_revision_x_and_f46_to_f48():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F46, fixed (revision X).</b>", "<b>F47, fixed (revision X).</b>",
+                   "<b>F48, fixed (revision X).</b>", "Table 4at.", "Table 4au.", "Table 4av.",
+                   "<td>X</td>", "sand_coefficients_one", "linear_property_at_depth"):
         assert marker in page
