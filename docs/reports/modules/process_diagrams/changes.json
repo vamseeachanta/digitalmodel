@@ -3,5 +3,10 @@
     "change": "Initial module report for #7985: public API inventory, a synthetic tag, line-number, pipe-run, connected-sheet and sheet-lint example checked against hand derivations, fixes F1 (S, Q or X before a bare function modifier is the function letter) and F2 (zero line size and zero denominator refused with TagError), open findings F3 to F5.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Fix F4 (#8197): Sheet.lint counts a repeated tag by parsed letters and loop, so case and the (SIS) suffix no longer hide it; H6 lint updated; open findings F3 and F5.",
+    "date": "2026-12-26",
+    "revision": "B"
   }
 ]
