@@ -30,6 +30,7 @@ DATABASES = frozenset(
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
         "seabed_roughness", "pipe_soil_dynamic_stiffness", "seawater_properties", "marine_growth",
+        "f110_friction_bounds",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -138,6 +139,9 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "on_bottom_stability":
         if citation["table"] != f"Table {row['table']}":
             raise CatalogueValidationError("row table and citation table disagree")
+    elif database == "f110_friction_bounds":
+        if citation["table"] != "Table 4-1":
+            raise CatalogueValidationError("F110 friction bound citation table must be Table 4-1")
     elif database == "seabed_roughness":
         if citation["table"] != "Table 3-1":
             raise CatalogueValidationError("seabed roughness citation table must be Table 3-1")
@@ -745,6 +749,22 @@ def load_pipe_soil_dynamic_stiffness(
     classes = [row["soil_class"] for row in rows]
     if len(set(classes)) != len(classes):
         raise CatalogueValidationError("duplicate soil class")
+    return rows
+
+
+def load_f110_friction_bounds(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load DNV-RP-F110 (2007) Table 4-1 friction bound pairs (#7299).
+
+    Each row is one axial and lateral bound pair (LB, BE or UB) to analyse for
+    a design scenario of a pipeline left exposed on the seabed. A scenario may
+    not list the same pair twice.
+    """
+    rows = load_database("f110_friction_bounds", directory, allow_synthetic=allow_synthetic)
+    keys = [(row["design_scenario"], row["axial_bound"], row["lateral_bound"]) for row in rows]
+    if len(set(keys)) != len(keys):
+        raise CatalogueValidationError("duplicate design scenario bound pair")
     return rows
 
 

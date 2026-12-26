@@ -86,3 +86,34 @@ def test_expand_cases_meshes_bends_when_asked():
     assert bent["method"].endswith("; mesh: tangent arcs, 6 chords per bend")
     with pytest.raises(ValueError, match="bend_radius_m"):
         expand_cases(**{**common, "bend_radius_m": None}, elements_per_bend=6)
+
+
+def test_nearly_collinear_vertex_gets_no_arc_and_no_division_by_zero():
+    # (1, 2, 19) lies on the line from the origin to (2, 4, 38); rounding gives
+    # a deflection angle too small to fix a bend plane (#8304 review).
+    vertices = [(0.0, 0.0, 0.0), (1.0, 2.0, 19.0), (2.0, 4.0, 38.0)]
+    mesh = mesh_bent_centreline(vertices, 1.0, elements_per_straight=2, elements_per_bend=4)
+    assert len(mesh.elements) == 4
+    assert mesh.nodes_m[2] == pytest.approx(vertices[1], abs=1e-9)
+    assert mesh.nodes_m[-1] == pytest.approx(vertices[-1], abs=1e-12)
+    assert sum(mesh.chord_lengths_m) == pytest.approx(2 * math.sqrt(366.0), rel=1e-12)
+
+
+def test_short_straight_far_from_the_origin_is_kept():
+    # A 0.5 m straight at x = 1e9 m: the skip tolerance must follow the leg
+    # length, not the coordinate size (#8304 review).
+    vertices = [(1e9, 0.0, 0.0), (1e9 + 0.5, 0.0, 0.0)]
+    mesh = mesh_bent_centreline(vertices, 1.0, elements_per_straight=2, elements_per_bend=2)
+    assert len(mesh.elements) == 2
+    assert mesh.nodes_m[0] == (1e9, 0.0, 0.0)
+    assert mesh.nodes_m[-1] == (1e9 + 0.5, 0.0, 0.0)
+    assert sum(mesh.chord_lengths_m) == pytest.approx(0.5, rel=1e-12)
+
+
+def test_bend_far_from_the_origin_keeps_its_short_straights():
+    # The L shape shifted by 1e9 m in x: same element count as at the origin.
+    shift = 1e9
+    shifted = [(x + shift, y, z) for x, y, z in L_SHAPE]
+    mesh = mesh_bent_centreline(shifted, 1.0, elements_per_straight=2, elements_per_bend=6)
+    assert len(mesh.elements) == 10
+    assert mesh.nodes_m[-1] == shifted[-1]
