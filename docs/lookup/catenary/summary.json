@@ -12,9 +12,9 @@
    "length_m": 6
   },
   "cells": 3150,
-  "build_seconds": 0.05983350899987272,
+  "build_seconds": 0.1578391500000862,
   "violations": {
-   "valid cell is finite": 0,
+   "outputs match status and physical bounds": 0,
    "fairlead tension at least H": 0,
    "offset non-decreasing in H": 0,
    "fairlead tension non-decreasing in H": 0,
@@ -101,10 +101,10 @@
    "lift-off": 22707
   },
   "near_liftoff_cells": 519,
-  "build_seconds": 2.2772014930001205,
+  "build_seconds": 5.184644791000096,
   "refine_capped": true,
   "violations": {
-   "valid cell is finite": 0,
+   "outputs match status and physical bounds": 0,
    "fairlead tension at least H": 0,
    "offset non-decreasing in H": 0,
    "fairlead tension non-decreasing in H": 0,
@@ -114,14 +114,14 @@
    "grounded length and span consistent": 0
   },
   "checked": {
-   "valid cell is finite": 57915,
-   "fairlead tension at least H": 57915,
+   "outputs match status and physical bounds": 57915,
+   "fairlead tension at least H": 35208,
    "offset non-decreasing in H": 31797,
    "fairlead tension non-decreasing in H": 31797,
    "vertical load non-decreasing in weight": 32391,
    "arc length non-increasing in weight": 32391,
-   "elastic not stiffer than inextensible": 57915,
-   "grounded length and span consistent": 57915
+   "elastic not stiffer than inextensible": 35208,
+   "grounded length and span consistent": 35208
   }
  },
  "issue_wording_invariant_3": {
@@ -131,8 +131,8 @@
  },
  "timing": {
   "points": 2000,
-  "lookup_us": 120.95234499997787,
-  "direct_call_us": 14.827475499942011,
+  "lookup_us": 172.47763349996603,
+  "direct_call_us": 25.016395500017552,
   "trusted_points_away_from_flags": 1075,
   "rel_error_fairlead_tension_median": 2.220446049250313e-16,
   "rel_error_fairlead_tension_p99": 6.661338147750939e-16,
@@ -160,6 +160,6 @@
   "ea_kn": 2000000.0,
   "depth_m": 300.0,
   "length_m": 1000.0,
-  "bytes": 65749
+  "bytes": 56394
  }
 }

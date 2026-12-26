@@ -1,8 +1,8 @@
 # Single-line mooring catenary as a lookup table (pilot P14, third module)
 
-**Answer.** The catenary table has 57,915 cells. Every cell meets all four invariants of issue
-#6135 (0 violations), so no finding issue is opened. Of the cells, 35,208 hold a grounded
-catenary and 22,707 are lift-off cells, which the module refuses. 519 valid cells lie within 5 %
+**The 35,208 grounded cells pass all four physical checks with the weight direction
+corrected below.** The other 22,707 of 57,915 cells exceed the available line length.
+They carry a lift-off flag and no physical result. 519 valid cells lie within 5 %
 of lift-off. The public `mooring_catenary` tool was run on every cell at EA = 1e5 kN (the tool
 ignores EA). It agrees with the table on all 11,736 valid cells to 4.4e-16 relative, and it
 refuses all 7,569 lift-off cells. The issue words invariant 3 as "a heavier line hangs a longer
@@ -15,11 +15,11 @@ direction, together with the rise in vertical load.
 * `src/digitalmodel/lookup/catenary.py`: the cell function and the axes, the four invariants
   and the count of the issue's wording. Each cell calls
   `CatenaryAnalyzer.solve_catenary` and `calculate_stiffness`
-  (`digitalmodel.subsea.mooring_analysis.catenary`) and repeats no formula. The catenary module
+  (`digitalmodel.subsea.mooring_analysis.catenary`). The catenary module
   and the sweep tool (`lookup/table.py`) are unchanged.
 * `scripts/lookup/build_catenary_table.py` builds the full table and writes `summary.json` and
   the chart in this folder. The table and the violation list go to `reports/lookup/catenary/`,
-  which git ignores. With `--website PATH` the script also runs the website tool on every cell.
+  which git ignores. With `--website PATH` the script also runs the website tool once per distinct input.
 * `tests/lookup/test_catenary_lookup.py` contains:
   * five hand-checked cells;
   * a lift-off cell and the near-lift-off flag;
@@ -42,9 +42,8 @@ grounded fractions differ by more than 0.1, fairlead angles by more than 5°, or
 (`lifted_off`, `near_liftoff`) flips. Refinement stopped at the 60,000-cell cap after 57,915
 cells.
 
-The axes cover fibre rope to heavy chain and shallow to deep water. The sweep tool adds
-midpoints on every axis, so the lift-off boundary is resolved in tension, length and depth
-together.
+The axes cover fibre rope to heavy chain and shallow to deep water. The sweep adds
+midpoints on all axes except EA. A change in flag brackets the boundary between samples.
 
 ## Outputs per cell
 
@@ -57,17 +56,18 @@ touchdown. EA enters only the series horizontal stiffness, not the geometry.
 
 ## Invariants
 
-1. **Fairlead tension at least H.** Checked on 57,915 cells.
+1. **Fairlead tension at least H.** Checked on 35,208 grounded cells.
 2. **More offset never needs less tension.** Along every grid line in H, the anchor offset and
    the fairlead tension are both non-decreasing: 31,797 neighbour pairs each.
 3. **Heavier line at the same H.** The vertical load w s is non-decreasing in weight, and the arc
    s = sqrt(z² + 2 z H / w) is non-increasing: 32,391 pairs each. The issue's wording (arc
    longer) holds in 0 pairs.
 4. **Elastic never stiffer than inextensible.** The series stiffness
-   1 / (1/k_geom + s/EA) is not above k_geom nor above EA/s. Checked on 57,915 cells.
+   1 / (1/k_geom + s/EA) is not above k_geom nor above EA/s. Checked on 35,208 grounded cells.
 
-Each valid cell must also be finite, with grounded length ≥ 0 and span ≤ arc. No cell violates
-any check.
+The status and output checks cover all 57,915 rows. A grounded result needs finite physical
+values with grounded length ≥ 0 and span ≤ arc. A refusal needs NaN outputs. The 5 % flag
+excludes equality within 1e-12 relative tolerance.
 
 ## Hand-checked cells
 
@@ -80,7 +80,15 @@ working uses w = m · 9.81 / 1000 kN/m and a = H/w, then:
 * k_geom = w / (acosh(1 + z/a) − 2z/s);
 * k_h = 1 / (1/k_geom + s/EA).
 
-The fairlead tension also equals H + wz, which is the second check.
+The fairlead tension also equals H + wz. The independent check uses the grounded equations
+in [MoorPy 1.3.0](https://pypi.org/project/MoorPy/1.3.0/), `Catenary.py`, `eval_func_cat`
+(lines 1207–1217) in the inextensible limit. With V = ws, invert the derivative of (X, z)
+with respect to (H, V) to obtain the two inextensible stiffnesses. The suspended length
+decreases as weight increases because ds/dw = −zH/(w²s). The series compliance s/EA is
+a model assumption. Agreement with a fully elastic line is not established.
+
+Across all grounded cells the largest relative difference for the 12 outputs was
+2.19e-12 or less. Screening result. Verify with a qualified engineer before use.
 
 | m, EA, z, H, L | s, m | T, kN (= H + wz) | X, m | k_h, kN/m |
 |---|---|---|---|---|
@@ -96,7 +104,7 @@ every output (`test_spot_cells_match_hand_calculation`).
 ## Website tool
 
 The `mooring_catenary` tool (`mcp-server/tools/mooring-catenary.js`, aceengineer-website at
-`c6f946f`) was run offline with node 22 on the 19,305 cells at EA = 1e5 kN:
+`c6f946f`) was run offline with Node.js 24 on the 19,305 cells at EA = 1e5 kN:
 
 | Result | Cells |
 |---|---|
@@ -111,23 +119,24 @@ Table 3: Website tool against the table.
 The two sides use different tolerances at the lift-off boundary. The module raises
 `LiftOffError` when the arc exceeds the line by more than 1e-12 relative. The tool uses the
 service's 1e-9 relative rule, so it accepts an arc up to 1e-9 longer than the line and reports
-grounded length 0. For example, at m 100 kg/m, z 100 m and L 500 m, H 1e-9 above the lift-off
-tension w (L² − z²) / (2z) = 1,177.2 kN is refused by the module and accepted by the tool. The
-gap lies far inside one grid step and changes no table cell. It is recorded here and not opened
-as an issue.
+grounded length 0. At m = 100 kg/m, z = 100 m and L = 500 m, lift-off occurs at
+H = w (L² − z²) / (2z) = 1,177.2 kN. At 1,177.2 × (1 + 1e-9) kN the suspended arc is
+500.00000024 m. The module refuses this input and the tool accepts it. The tolerance
+difference changes no grid cell.
 
 ## Use and speed
 
-One lookup takes 121 µs and one direct call 15 µs. The table is not a speed-up; the module is
-closed form. Away from flagged cells, interpolated fairlead tension differs from the direct call
-by at most 8.9e-16 relative, over 1,075 random points. T = H + wz is linear in each axis, so
+In this 2,000-point run one lookup averaged 172 µs and one direct call 25 µs.
+The direct calculation is faster. At the 1,075 unflagged points, interpolated fairlead
+tension differs from the direct call by at most 8.9e-16 relative. T = H + wz is linear in each axis, so
 interpolation of it is exact. Other outputs, such as stiffness and offset, are not linear; read
 those with `spread` or at grid nodes.
 
 ![Fairlead tension against offset, depth 300 m, line 1,000 m](catenary_tension_vs_offset.png)
 
 Figure 1: Table cells at depth 300 m, line 1,000 m and EA 2e6 kN, one curve per submerged weight.
-Each curve ends at lift-off.
+Each curve ends at its last grounded sample. At 10 kg/m the last sample has H = 100 kN,
+while lift-off occurs at 148.785 kN.
 
 ## Rebuild
 

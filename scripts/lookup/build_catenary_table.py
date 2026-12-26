@@ -10,7 +10,7 @@ Writes the table (CSV, Parquet when pyarrow imports, meta JSON) and the full
 violation list to ``--out`` (ignored by git), and ``summary.json`` plus the chart
 ``catenary_tension_vs_offset.png`` to ``--docs``. With ``--website`` the public
 ``mooring_catenary`` tool (``mcp-server/tools/mooring-catenary.js``, run by
-``node``) is evaluated on every table cell and compared with it.
+``node``) is evaluated at one EA per distinct input and compared with it.
 """
 
 from __future__ import annotations
@@ -43,11 +43,15 @@ for (const c of cells) {
   const args = {horizontal_tension_kn: c.h_kn, height_m: c.depth_m, length_m: c.length_m,
     submerged_weight_kg_per_m: c.weight_kg_m};
   let r = null, err = null;
-  try { r = tool.compute(args).result; } catch (e) { err = e.message; }
+  try { r = tool.compute(args).result; } catch (e) {
+    if (!e.message?.includes('suspended arc length')) throw e;
+    err = e.message;
+  }
   if (c.lifted_off) { if (err) out.lift_off_refused++; else out.lift_off_accepted.push(args); continue; }
   if (err) { out.valid_refused.push({args, err}); continue; }
   out.compared++;
   for (const [k, t] of Object.entries(pairs)) {
+    if (!Number.isFinite(r[t]) || !Number.isFinite(c[k])) throw new Error('Invalid ' + k);
     const rel = Math.abs(r[t] - c[k]) / Math.max(Math.abs(c[k]), 1e-12);
     if (!(k in out.worst_rel) || rel > out.worst_rel[k]) out.worst_rel[k] = rel;
   }
@@ -59,6 +63,8 @@ console.log(JSON.stringify(out));
 
 
 def _time_lookups(table, n=2000, seed=6135):
+    if type(n) is not int or not 1 <= n <= sys.maxsize:
+        raise ValueError("n must be a positive sample count within the platform size limit")
     rng = random.Random(seed)
     pts = []
     for _ in range(n):
@@ -80,7 +86,7 @@ def _time_lookups(table, n=2000, seed=6135):
     errs = []
     for p in pts:
         lr = lookup(table, p, ["fairlead_tension_kn"])
-        if lr.trusted and not any(lr.flags.values()):
+        if lr.trusted and not any(lr.flags[key] for key in catenary.FLAGS):
             direct = catenary.catenary_cell(**p)["fairlead_tension_kn"]
             errs.append(abs(lr.values["fairlead_tension_kn"] / direct - 1))
     errs.sort()
@@ -96,7 +102,7 @@ def _time_lookups(table, n=2000, seed=6135):
 
 
 def _website(table, website: Path) -> dict:
-    tool = website / "mcp-server" / "tools" / "mooring-catenary.js"
+    tool = website.resolve() / "mcp-server" / "tools" / "mooring-catenary.js"
     rev = subprocess.run(["git", "-C", str(website), "rev-parse", "HEAD"], capture_output=True,
                          text=True, check=True).stdout.strip()
     keys = ("weight_kg_m", "depth_m", "h_kn", "length_m", "fairlead_tension_kn", "arc_length_m",
@@ -136,9 +142,9 @@ def _chart(table, path):
     ax.set_yscale("log")
     ax.set_xlabel("anchor to fairlead offset X = grounded length + span, m")
     ax.set_ylabel("fairlead tension, kN")
-    ax.set_title("Grounded catenary on main: depth 300 m, line 1,000 m\n"
-                 "points = table cells; each curve ends at lift-off", fontsize=9)
-    ax.legend(fontsize=8, title="submerged weight", title_fontsize=8, loc="upper left")
+    ax.set_title("Grounded catenary: depth 300 m, line 1,000 m\n"
+                 "Curves end at the last grounded sample", fontsize=9)
+    ax.legend(fontsize=8, title="submerged weight", title_fontsize=8, loc="upper left", ncol=3)
     ax.grid(alpha=0.3, which="both")
     fig.tight_layout()
     fig.savefig(path, dpi=110)
@@ -216,7 +222,12 @@ def main(argv=None):
     print(json.dumps({k: v for k, v in summary["refined_table"].items() if k != "axis_values"},
                      indent=1))
     print(json.dumps(summary.get("website_tool"), indent=1))
-    return 0 if report.ok else 1
+    if args.website:
+        tool = summary["website_tool"]
+        if (tool["lift_off_accepted"] or tool["valid_refused"]
+                or max(tool["worst_rel"].values(), default=0) > 1e-12):
+            return 1
+    return 0 if base_report.ok and report.ok else 1
 
 
 if __name__ == "__main__":
