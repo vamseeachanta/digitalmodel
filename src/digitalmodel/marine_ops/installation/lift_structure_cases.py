@@ -63,9 +63,9 @@ Limits:
 - A user-specified wave-component train (F07) is carried by type, component
   count and direction only; its components stay in the source file, so a
   case built on the ``source`` sea state cannot be rerun from the case alone.
-- The F07 child buoys for trapped water and for the axial added mass once
-  the cap reaches the surface are not read; the suction anchor row is the
-  dry stack only.
+- The F07 child buoys (trapped water, top-cap axial added mass) are held in
+  ``child_buoys`` as the example's inputs; the hand checks leave them out,
+  and how their forces scale with immersion is not established.
 """
 
 from __future__ import annotations
@@ -182,6 +182,9 @@ def extract_row(source_dir: str | Path, buoy_name: str,
     ``slam_buoy_name`` names a child buoy that carries the slam area, as in
     the F01 lowered cone; without it the slam area is ``None``. A spar buoy
     adds its ``cylinders`` and the lumped equivalents of the module docstring.
+    The lumped buoys connected to the structure, other than the slam buoy,
+    are returned in ``child_buoys`` (F07: trapped water, top-cap axial added
+    mass), te converted to kg; the key is absent when there are none.
     """
     source_dir = Path(source_dir)
     general = _include(source_dir, "01_general.yml")["General"]
