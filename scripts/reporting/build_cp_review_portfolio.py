@@ -351,7 +351,8 @@ PUBLIC_USE = {"client-use-with-eor-check": "worked example only; not for design 
 
 
 def _report_state(row: dict[str, Any]) -> str:
-    if not row.get("report"):
+    report = row.get("report")
+    if not isinstance(report, str) or not report.strip():
         return "none"
     return "kept" if row.get("pack_state") == "blocked" else "linked"
 
@@ -363,6 +364,9 @@ def data_basis_note(rows: list[dict[str, Any]]) -> str:
     a blocked row that still links a report says the report is kept without a rebuild.
     """
     synthetic = [row["id"] for row in rows if row.get("pack_state") == "verified"
+                 and _report_state(row) == "linked"
+                 and isinstance(row.get("verification"), dict)
+                 and row["verification"].get("passed") is True
                  and row.get("source_class") == "synthetic_repository_regression"]
     rest = [row for row in rows if row["id"] not in synthetic]
     client = [row for row in rest
@@ -403,11 +407,14 @@ def write_index(destination: Path, rows: list[dict[str, Any]]) -> None:
     entries = []
     for row in rows:
         title = html.escape(row["title"])
-        if row.get("report"):
-            title = f'<a href="{row["report"]}">{title}</a>'
+        if _report_state(row) != "none":
+            title = f'<a href="{html.escape(row["report"])}">{title}</a>'
+        use = row.get("use_status", row.get("reason"))
+        if not isinstance(use, str) or not use.strip():
+            use = "not established"
         entries.append(f"<tr><td>{row['id']}</td><td>{title}</td>"
                        f"<td>{row['pack_state']}</td><td>{html.escape(row.get('calculation_result', 'Not assessed'))}</td>"
-                       f"<td>{html.escape(PUBLIC_USE.get(row.get('use_status', ''), row.get('use_status', row.get('reason', ''))))}</td></tr>")
+                       f"<td>{html.escape(PUBLIC_USE.get(use, use))}</td></tr>")
     page = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
     page += '<title>CP worked examples</title><style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:1rem}td,th{padding:.6rem;border:1px solid #ccc;text-align:left}table{border-collapse:collapse}div{overflow:auto}</style>'
     page += '<h1>CP worked examples — incomplete</h1>' + data_basis_note(rows) + '<p>No engineering acceptance is implied. Comprehensive visual/UI/print review deferred by owner.</p>'

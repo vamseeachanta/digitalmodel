@@ -44,18 +44,23 @@ def _public_control(spec: ReportSpec) -> None:
 
 
 def _public_use_status(spec: ReportSpec) -> None:
-    """Replace the adapter's client-use sentence in the presentation copy only."""
+    """Retain independent validation requirements in the presentation copy."""
+    def public(text: str) -> str:
+        return text.replace(_USE_STATUS, _PUBLIC_USE_STATUS).replace(
+            "not for client use", "not for design use"
+        )
+
     for section in [*spec.sections, *spec.appendices]:
         for block in section.blocks:
             if isinstance(block, StatusBlock):
-                block.detail = block.detail.replace(_USE_STATUS, _PUBLIC_USE_STATUS)
+                block.detail = public(block.detail)
             elif isinstance(block, TextBlock):
-                block.markdown = block.markdown.replace(_USE_STATUS, _PUBLIC_USE_STATUS)
+                block.markdown = public(block.markdown)
 
 
 def _count(value: Any) -> int | None:
     """Return an integer anode count; refuse bools, floats, NaN and text."""
-    if isinstance(value, numbers.Integral) and not isinstance(value, bool):
+    if isinstance(value, numbers.Integral) and not isinstance(value, bool) and value >= 0:
         return int(value)
     return None
 
@@ -69,22 +74,34 @@ def _flat_change(check: dict[str, Any]) -> str | None:
     needed = _count(check.get("recommended_anode_count"))
     installed = _count(check.get("anode_count"))
     if check.get("adequate") is not False or needed is None or installed is None \
-            or needed <= installed:
+            or installed < 1 or needed <= installed:
         return None
-    governing = [label for key, label in _FLAT_CHECKS if _count(check.get(key)) == needed]
+    governing = []
+    for key, label in _FLAT_CHECKS:
+        count = _count(check.get(key))
+        if count is None or count > needed:
+            return None
+        if count == needed:
+            governing.append(label)
     if not governing:
         return None
-    text = f"Use at least {needed} anodes instead of {installed} ({needed - installed} more). "
+    warning = check.get("final_geometry_warning")
+    lead = "The calculation gives" if warning else "Use at least"
+    text = f"{lead} {needed} anodes instead of {installed} ({needed - installed} more). "
+    action = (" Resolve the anode mass and geometry discrepancy and rerun the calculation "
+              "before selecting a count." if warning else
+              " Rerun the calculation to confirm any other arrangement.")
     if governing == ["anode-mass"]:
-        return text + ("The anode-mass check sets this count; rerun the calculation to "
-                       "confirm any other arrangement.")
+        return text + "The anode-mass check sets this count." + action
     current = [label for label in governing if label != "anode-mass"]
     names = " and ".join(label.replace(" current-output", "") for label in current)
     verb = "check sets" if len(current) == 1 else "checks set"
     tail = "" if "anode-mass" in governing else ", not the anode mass"
-    return text + (f"The {names} current-output {verb} this count{tail}. Longer anodes "
-                   "have lower resistance and more output each, so fewer of them may pass; "
-                   "rerun the calculation to confirm any other arrangement.")
+    return text + f"The {names} current-output {verb} this count{tail}." + action
+
+
+def _record(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
 
 
 def _governing(status: dict[str, Any]) -> str:
@@ -92,7 +109,7 @@ def _governing(status: dict[str, Any]) -> str:
     reason = status.get("reason")
     parts = [f"{key.replace('_', ' ')} {status[key]}"
              for key in ("governing_case", "governing_component")
-             if isinstance(status.get(key), str) and status[key]]
+             if isinstance(status.get(key), str) and status[key].strip()]
     reason = reason if isinstance(reason, str) and reason.strip() else ""
     if reason and parts:
         named = f"{reason} ({', '.join(parts)})"
@@ -104,7 +121,7 @@ def _governing(status: dict[str, Any]) -> str:
 
 def _phase_failures(results: dict[str, Any]) -> list[str]:
     """List each life-phase family whose output check fails or that needs anodes."""
-    phases = (results.get("riser_base_assessment") or {}).get("phases")
+    phases = _record(results.get("riser_base_assessment")).get("phases")
     found = []
     for phase in phases if isinstance(phases, list) else []:
         if not isinstance(phase, dict) or not isinstance(phase.get("families"), dict):
@@ -112,7 +129,7 @@ def _phase_failures(results: dict[str, Any]) -> list[str]:
         for name, family in sorted(phase["families"].items()):
             if not isinstance(family, dict):
                 continue
-            checks = family.get("output_checks") or {}
+            checks = _record(family.get("output_checks"))
             failed = sorted(k.replace("_", " ") for k, v in checks.items()
                             if isinstance(v, dict) and v.get("result") == "FAIL")
             extra = _count(family.get("additional_anode_count"))
@@ -131,8 +148,7 @@ def _family_change(check: dict[str, Any], results: dict[str, Any]) -> str | None
     families = check.get("families")
     if not isinstance(families, dict) or not families:
         return None
-    status = results.get("status") if isinstance(results.get("status"), dict) else {}
-    text = _governing(status)
+    text = _governing(_record(results.get("status")))
     phases = _phase_failures(results)
     if phases:
         text += " Failing life-phase checks: " + "; ".join(phases) + "."
@@ -143,22 +159,41 @@ def _family_change(check: dict[str, Any], results: dict[str, Any]) -> str | None
             "appendices, revise the arrangement and rerun the calculation.")
 
 
-def _recommendation(results: dict[str, Any]) -> str:
+def _passed(checks: Any) -> bool:
+    """Family checks may nest individual check verdicts."""
+    if isinstance(checks, dict):
+        return bool(checks) and all(_passed(value) for value in checks.values())
+    return checks is True
+
+
+def _verification_passed(check: dict[str, Any]) -> bool:
+    if "adequate" not in check and "result" not in check:
+        return False
+    flags = ("adequate", "mass_meets_requirement", "initial_meets_demand", "final_meets_demand")
+    return (all(check.get(key, True) is True for key in flags)
+            and check.get("result", "PASS") == "PASS"
+            and _passed(check.get("checks", True)))
+
+
+def _recommendation(results: dict[str, Any], *, report_failed: bool = False) -> str:
     """State the design change from the calculated counts; never invent one."""
-    verdict = results.get("status", {}).get("result")
+    results = _record(results)
+    status = _record(results.get("status"))
+    verdict = status.get("result")
+    check = _record(results.get("current_output_verification"))
     if verdict == "PASS":
+        if (report_failed or not _passed(status.get("checks", True))
+                or ("current_output_verification" in results and not _verification_passed(check))
+                or _phase_failures(results)):
+            return ("Design adequacy is not established. Resolve failed or unevaluated "
+                    "checks before relying on the overall PASS.")
         return "No design change is needed for this worked example."
     if verdict != "FAIL":
         return ("Design adequacy is not established; the calculation records give no PASS "
                 "or FAIL verdict. Rerun the calculation before drawing a conclusion.")
-    check = results.get("current_output_verification") or {}
-    if isinstance(check, dict):
-        change = _family_change(check, results) or _flat_change(check)
-        if change:
-            return change
-    return ("A case-specific design change is not established; the calculation records "
-            "available to this report name no replacement count. Revise the arrangement "
-            "and rerun the calculation.")
+    change = _family_change(check, results) if "families" in check else _flat_change(check)
+    return change or ("A case-specific design change is not established. The records do "
+                      "not support a replacement count. Review the checks and rerun the calculation.")
 
 
 def _sections(spec: ReportSpec, label: str, recommendation: str) -> list[Section]:
@@ -264,7 +299,10 @@ def render_review(spec: ReportSpec, case_id: str, *, data_basis: str,
     source = spec.model_copy(deep=True)
     _public_use_status(source)
     revised = source.model_copy(deep=True)
-    revised.sections = _sections(source, DATA_BASIS[data_basis], _recommendation(results))
+    failed = any(isinstance(block, StatusBlock) and block.status == "FAIL"
+                 for section in [*source.sections, *source.appendices] for block in section.blocks)
+    revised.sections = _sections(source, DATA_BASIS[data_basis],
+                                 _recommendation(results, report_failed=failed))
     revised.appendices = [*source.sections, *source.appendices, *_result_cards(source)]
     reserved = {s.key for s in revised.sections}
     if any(s.key in reserved for s in revised.appendices):

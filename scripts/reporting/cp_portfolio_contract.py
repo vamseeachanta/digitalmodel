@@ -29,6 +29,10 @@ def review_document(case_id: str, title: str) -> dict[str, Any]:
     """Assign worked-example identities; never impersonate client/job numbers."""
     if case_id not in REQUIRED_IDS:
         raise ValueError("unknown case identity")
+    if case_id == "S04":
+        raise ValueError("hull input release pending; retain the historical document")
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError("a worked example needs a title")
     sequence = REQUIRED_IDS.index(case_id) + 1
     return {
         "number": f"R2281-CP-{sequence:03d}-00", "revision": "00",

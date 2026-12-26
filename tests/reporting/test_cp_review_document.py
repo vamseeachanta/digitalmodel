@@ -262,7 +262,7 @@ def public_source() -> ReportSpec:
 FAIL_RESULTS = {"status": {"result": "FAIL", "governing_case": "final"},
                 "current_output_verification": {
                     "adequate": False, "anode_count": 25, "anode_count_source": "mass",
-                    "count_by_mass": 25, "count_by_final_current": 40,
+                    "count_by_mass": 25, "count_by_initial_current": 3, "count_by_final_current": 40,
                     "recommended_anode_count": 40}}
 
 
@@ -293,7 +293,7 @@ def test_fail_recommendation_uses_the_calculated_counts() -> None:
 
 def test_pass_needs_no_design_change_and_unknown_fail_is_not_established() -> None:
     passed = {"status": {"result": "PASS"}}
-    text = visible_text(api().render_review(public_source(), "S06", data_basis="synthetic",
+    text = visible_text(api().render_review(source(), "S06", data_basis="synthetic",
                                             results=passed))
     assert "No design change is needed for this worked example." in text
     text = visible_text(api().render_review(public_source(), "S07", data_basis="synthetic",
@@ -398,3 +398,69 @@ def test_data_basis_and_revision_label_are_required() -> None:
     spec.document.revision_history[0].description = "Issued"
     with pytest.raises(ValueError, match="worked example"):
         api().render_review(spec, "S02", data_basis="synthetic", results=FAIL_RESULTS)
+
+
+@pytest.mark.parametrize("changes", [
+    {"anode_count": -1}, {"anode_count": 0}, {"count_by_initial_current": 45},
+    {"count_by_mass": -1}, {"count_by_mass": True}, {"count_by_mass": float("nan")},
+    {"count_by_mass": None}, {"families": []},
+])
+def test_no_count_from_invalid_or_contradictory_sizing_records(changes: dict) -> None:
+    text = api()._recommendation(_flat_fail(**changes))
+    assert "not established" in text and "Use at least" not in text
+
+
+def test_missing_sizing_case_cannot_establish_a_governing_count() -> None:
+    results = _flat_fail()
+    del results["current_output_verification"]["count_by_initial_current"]
+    assert "not established" in api()._recommendation(results)
+
+
+def test_geometry_warning_limits_the_count_to_the_calculation() -> None:
+    # S02. A solid fresh cylinder holds pi * 0.06² * 0.9 * 2750 = 27.99 kg, below 150 kg.
+    text = api()._recommendation(_flat_fail(final_geometry_warning="inconsistent net mass"))
+    assert "40 anodes" in text and "15 more" in text
+    assert "Use at least" not in text and "Longer anodes" not in text
+    assert "geometry" in text and "mass" in text and "rerun" in text
+
+
+@pytest.mark.parametrize("value", [None, float("nan"), True, "PASS", [], 0, -1, 10**100])
+def test_malformed_status_and_phase_records_cannot_grant_approval(value: object) -> None:
+    module = api()
+    assert "not established" in module._recommendation({"status": value})
+    results = _committed("S09")
+    results["riser_base_assessment"] = value
+    assert "phase_output" in module._recommendation(results)
+    malformed = {"status": {"result": "PASS"}, "current_output_verification": value}
+    assert "not established" in module._recommendation(malformed)
+
+
+@pytest.mark.parametrize("verification", [
+    {}, {"adequate": True, "final_meets_demand": False},
+    {"result": "PASS", "checks": {"sea": {"mass": False}}},
+])
+def test_pass_requires_consistent_verification(verification: dict) -> None:
+    results = {"status": {"result": "PASS"}, "current_output_verification": verification}
+    assert "not established" in api()._recommendation(results)
+
+
+def test_pass_does_not_override_failure_or_missing_output_check() -> None:
+    module = api()
+    passed = {"status": {"result": "PASS"}}
+    page = module.render_review(public_source(), "S02", data_basis="synthetic", results=passed)
+    assert "No design change" not in page and "not established" in page
+    for results in (_committed("S05"), _flat_fail(), _committed("S09")):
+        results["status"]["result"] = "PASS"
+        text = module._recommendation(results)
+        assert "No design change" not in text and "not established" in text
+
+
+@pytest.mark.parametrize("restriction", [
+    "without an independent check.", "pending an independent engineering validation.",
+])
+def test_public_wording_preserves_independent_review_restrictions(restriction: str) -> None:
+    spec = public_source()
+    spec.sections[0].blocks[-1].detail = "Use status: not for client use " + restriction
+    text = visible_text(api().render_review(spec, "S07", **PUBLIC))
+    assert "client use" not in text
+    assert "not for design use " + restriction in text

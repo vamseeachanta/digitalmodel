@@ -14,6 +14,11 @@ contract = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(contract)
 
 
+@pytest.fixture(autouse=True)
+def reporting_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.syspath_prepend(str(ROOT / "scripts/reporting"))
+
+
 def test_registry_requires_every_row_and_unique_ids() -> None:
     rows = [{"id": key} for key in contract.REQUIRED_IDS]
     contract.validate_registry(rows)
@@ -60,8 +65,6 @@ def test_phase_child_requires_resolvable_specific_result_and_anchor() -> None:
 
 
 def test_pack_verifier_rejects_changed_report_and_missing_citations(tmp_path: Path) -> None:
-    import sys
-    sys.path.insert(0, str(ROOT / "scripts/reporting"))
     from build_cp_review_portfolio import write_json, write_receipt, verify_pack
     (tmp_path / "report.html").write_text("<html>FAIL</html>")
     write_json(tmp_path / "results.json", {"status": {"result": "FAIL"}})
@@ -78,8 +81,6 @@ def test_pack_verifier_rejects_changed_report_and_missing_citations(tmp_path: Pa
 
 
 def test_existing_comments_are_never_silently_reset(tmp_path: Path) -> None:
-    import sys
-    sys.path.insert(0, str(ROOT / "scripts/reporting"))
     from build_cp_review_portfolio import check_existing_pack, write_json
     write_json(tmp_path / "report.comments.json", {"comments": [{"text": "Keep this"}]})
     with pytest.raises(ValueError, match="review comments"):
@@ -116,8 +117,6 @@ def test_document_register_labels_worked_examples_not_client_work() -> None:
 
 
 def test_fixture_data_basis_comes_from_the_release_record() -> None:
-    import sys
-    sys.path.insert(0, str(ROOT / "scripts/reporting"))
     from build_cp_review_portfolio import fixture_basis
     assert fixture_basis("monopile.yml") == "synthetic"
     assert fixture_basis("manifold.yml") == "synthetic"
@@ -127,8 +126,6 @@ def test_fixture_data_basis_comes_from_the_release_record() -> None:
 
 def test_index_names_only_verified_synthetic_packs_as_synthetic(tmp_path: Path) -> None:
     import json
-    import sys
-    sys.path.insert(0, str(ROOT / "scripts/reporting"))
     from build_cp_review_portfolio import write_index
     coverage = json.loads((ROOT / "docs/domains/cathodic_protection/reports/coverage.json")
                           .read_text("utf-8"))
@@ -145,11 +142,9 @@ def test_index_names_only_verified_synthetic_packs_as_synthetic(tmp_path: Path) 
 
 
 def test_index_note_follows_pack_state_and_report() -> None:
-    import sys
-    sys.path.insert(0, str(ROOT / "scripts/reporting"))
     from build_cp_review_portfolio import data_basis_note
     synthetic = {"pack_state": "verified", "source_class": "synthetic_repository_regression",
-                 "report": "r.html"}
+                 "report": "r.html", "verification": {"passed": True}}
     assert data_basis_note([{"id": "S01", **synthetic}]) == (
         "<p>S01: worked example on synthetic data, not client work.</p>")
     note = data_basis_note([
@@ -162,3 +157,29 @@ def test_index_note_follows_pack_state_and_report() -> None:
     assert "X: report linked below; no data basis is claimed here." in note
     assert "&lt;b&gt;: no report; no data basis is claimed here." in note
     assert "not published" not in note
+
+
+def test_index_requires_a_verified_report_and_handles_missing_use_status(tmp_path: Path) -> None:
+    import json
+    from build_cp_review_portfolio import data_basis_note, write_index
+    rows = json.loads((ROOT / "docs/domains/cathodic_protection/reports/coverage.json")
+                      .read_text("utf-8"))["rows"]
+    first = rows[0]
+    for change in ({"verification": {"passed": False}}, {"verification": {}},
+                   {"report": None}, {"report": True}):
+        note = data_basis_note([{**first, **change}])
+        assert "not client work" not in note
+    first["use_status"] = None
+    write_index(tmp_path, rows)
+    assert "not established" in (tmp_path / "index.html").read_text("utf-8")
+
+
+def test_blocked_hull_cannot_receive_worked_example_metadata() -> None:
+    with pytest.raises(ValueError, match="release"):
+        contract.review_document("S04", "Ship hull")
+
+
+@pytest.mark.parametrize("title", [None, True, float("nan"), "", " ", 0, -1, 10**100])
+def test_worked_example_needs_a_real_title(title: object) -> None:
+    with pytest.raises(ValueError, match="title"):
+        contract.review_document("S01", title)
