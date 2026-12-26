@@ -613,6 +613,17 @@ def _icp05_axial_capacity(fn):
     return result
 
 
+def _fault_current_point_to_point(fn):
+    # Issue #8056 tool example (IAEI Magazine, July/August 2018): 1500 kVA, 5.75 %Z, 480 V on 13200 V at 6740 A.
+    result = fn(transformer_kva=1500.0, transformer_percent_z=5.75, secondary_volts_ll=480.0,
+                primary_volts_ll=13200.0, primary_short_circuit_a=6740.0)
+    fla = 1500e3 / (math.sqrt(3.0) * 480.0)
+    assert math.isclose(result.full_load_current_a, fla, rel_tol=REL_TOL)
+    assert math.isclose(result.fault_current_infinite_source_a, fla * 100.0 / 5.75, rel_tol=REL_TOL)
+    assert result.x_over_r is None
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
