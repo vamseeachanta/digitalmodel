@@ -31,9 +31,15 @@ effective tension of the written model is therefore
     ``w_e L + payload + rho_w g A_o min(max(hook_z, 0), L)``,
 
 which is the ledger's hook load less the overpull, ``w_e L + payload``, only
-when the hook is at or below MWL. The bridge refuses a lower end, or a clump
-whose height reaches above it, at or above MWL, so the payload is always fully
-wet. No static analysis is run here.
+when the hook is at or below MWL. The clump type is aligned with the line
+axes, and End B is vertical, so the clump is centred on End B and spans
+``bottom_z +/- payload_height_m / 2`` (OrcaFlex help, Attachments: Clumps,
+https://www.orcina.com/webhelp/OrcaFlex/Content/html/Attachments,Clumps.htm:
+a clump aligned with line axes "is centred at the connecting node, and extends
+for half its height either side"; where it pierces the surface, buoyancy is
+applied in proportion to its immersed length). The bridge refuses a clump top
+``bottom_z + payload_height_m / 2`` at or above MWL, so the payload is always
+fully wet. No static analysis is run here.
 Hook elevation, clump volume and height, segment length and seabed stiffness
 are caller inputs (``BRIDGE_KEYS``); none is defaulted. ``MODULAR_BRIDGE_GAPS``
 lists what is not carried.
@@ -46,8 +52,8 @@ refused as not a real scalar, and NaN or infinity as not finite):
   ``payload_volume_m3`` and ``payload_height_m`` positive;
   ``seabed_normal_stiffness_kn_m_m2`` and ``seabed_shear_stiffness_kn_m_m2``
   non-negative; ``hook_elevation_m`` finite, with
-  ``L - depth < hook_z < L - payload_height_m`` (lower end above the seabed,
-  clump top below MWL);
+  ``L - depth < hook_z < L - payload_height_m / 2`` (lower end above the
+  seabed, top of the clump centred on the lower end below MWL);
 * case: string length, water depth, gravity, OD, steel density, Young's
   modulus and seawater density positive; ID in (0, OD); inside and outside
   fluid densities and payload non-negative; ``line_types`` not empty.
@@ -110,8 +116,8 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
             value, None, complex, time value or text).
         ValueError: A bridge key is missing or unknown, a case field is
             missing, a numeric input is not finite or outside its domain, the
-            string would reach the seabed, the lower end or the clump would
-            reach the sea surface, or the line mass would not be positive.
+            string would reach the seabed, the top of the clump (half its
+            height above the lower end) would reach the sea surface, or the line mass would not be positive.
     """
     validate_case_spec(case)
     if not isinstance(bridge, dict):
@@ -158,9 +164,10 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     if bottom_z <= -depth:
         raise ValueError(f"string lower end {bottom_z:.3f} m is at or below the seabed "
                          f"(-{depth} m): string length {length} m from hook elevation {hook_z} m")
-    if bottom_z + height >= 0.0:
-        raise ValueError(f"string lower end {bottom_z:.3f} m with clump height {height} m reaches "
-                         "the sea surface: the payload must be fully wet for the effective "
+    if bottom_z + height / 2.0 >= 0.0:
+        raise ValueError(f"clump centred on the string lower end {bottom_z:.3f} m with height "
+                         f"{height} m reaches the sea surface (its top is half its height above "
+                         "the lower end): the payload must be fully wet for the effective "
                          "payload mapping")
     a_o = math.pi / 4.0 * od**2
     a_s = a_o - math.pi / 4.0 * bore**2

@@ -98,16 +98,27 @@ def test_the_gaps_name_the_dry_length_over_weight():
     assert "min(max(hook_z, 0), L)" in text
 
 
-@pytest.mark.parametrize("hook_z", [2000.0, 1035.0, 1032.0])
+@pytest.mark.parametrize("hook_z", [2000.0, 1035.0, 1033.6, 1033.5])
 def test_a_lower_end_or_clump_at_or_above_the_sea_surface_is_refused(hook_z):
-    # Lower end at hook_z - 1035 m; the 3 m clump must stay below MWL.
+    # Lower end at hook_z - 1035 m. The 3 m clump is centred on the lower end
+    # (OrcaFlex help, Clumps: aligned with line axes), so its top is 1.5 m above
+    # it: 1033.5 puts the top at MWL, 1033.6 at +0.1 m.
     with pytest.raises(ValueError, match="sea surface"):
         bridge_mod.to_modular_spec(_spec(), bridge={**BRIDGE, "hook_elevation_m": hook_z})
 
 
-def test_a_clump_just_below_the_sea_surface_is_accepted():
-    data = bridge_mod.to_modular_spec(_spec(), bridge={**BRIDGE, "hook_elevation_m": 1031.9})
-    assert data["riser"]["lines"][0]["end_b"]["position"][2] == pytest.approx(-3.1)
+@pytest.mark.parametrize("hook_z, end_b_z", [(1033.4, -1.6), (1032.0, -3.0)])
+def test_a_clump_just_below_the_sea_surface_is_accepted(hook_z, end_b_z):
+    # 1033.4: clump spans -3.1 to -0.1 m; 1032.0: -4.5 to -1.5 m. Both fully wet.
+    data = bridge_mod.to_modular_spec(_spec(), bridge={**BRIDGE, "hook_elevation_m": hook_z})
+    assert data["riser"]["lines"][0]["end_b"]["position"][2] == pytest.approx(end_b_z)
+
+
+def test_the_surface_threshold_is_half_the_clump_height():
+    edge = 1035.0 - 3.0 / 2.0
+    bridge_mod.to_modular_spec(_spec(), bridge={**BRIDGE, "hook_elevation_m": edge - 1e-9})
+    with pytest.raises(ValueError, match="sea surface"):
+        bridge_mod.to_modular_spec(_spec(), bridge={**BRIDGE, "hook_elevation_m": edge})
 
 
 BAD_SCALARS = [float("nan"), float("inf"), None, True, np.bool_(True), np.timedelta64(1, "s"),
