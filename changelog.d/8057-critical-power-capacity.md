@@ -1,1 +1,1 @@
-- Critical power capacity and redundancy screen: usable kW per path, worst single failure, concurrent maintainability (#8057).
+- Critical power capacity and redundancy screen (`critical_power_capacity_screen`) and path availability (`power_path_availability`): usable kW per path after caller-supplied deratings, firm capacity for N, N+1, N+2, 2N and block-redundant topologies, the worst single-failure shortfall with the single points of failure named, and a capacity-outage table with the loss-of-load probability.
