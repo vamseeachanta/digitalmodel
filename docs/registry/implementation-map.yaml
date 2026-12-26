@@ -27320,18 +27320,18 @@ families:
     what: Evaluates the existing bearing-capacity factor expressions.
     relation: independent
     module: geotechnical/mudmat.py
-    file_sha256: 8485e2e0c36e5e4ed6b009dff822a21e7ebce36fc986725367072013fa8d585a
-    body_sha256: 034619582152238800cd9638a1033eea72dd015afb723f0ab4b84e49bc691fb2
+    file_sha256: fba50eeaea220cd1673c8d5522c3f14eb1d02fd3c05fdd924c99e7b9dbaa256f
+    body_sha256: f43bd3e2d64622948687e38d30a437d77e86f435af98a3e6d581e68e1050fdd4
     signals: []
   - path: src/digitalmodel/geotechnical/mudmat.py
     symbol: mudmat_bearing_capacity
-    line: 164
+    line: 173
     kind: function
     what: Evaluates effective-area bearing and base-sliding capacity.
     relation: independent
     module: geotechnical/mudmat.py
-    file_sha256: 8485e2e0c36e5e4ed6b009dff822a21e7ebce36fc986725367072013fa8d585a
-    body_sha256: 18efb3b33fc7d8f9321e4c610612f5cfd559f629b6ebe183383c6fb38a52ec64
+    file_sha256: fba50eeaea220cd1673c8d5522c3f14eb1d02fd3c05fdd924c99e7b9dbaa256f
+    body_sha256: 1a46129bd95064975f91864b2f184e81e950ef65bffbe8f94d95b643a5e59ea5
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: stress_reduction_factor
