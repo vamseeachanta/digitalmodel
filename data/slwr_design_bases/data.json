@@ -1,0 +1,132 @@
+{
+ "schema_version": 1,
+ "database": "slwr_design_bases",
+ "units": {
+  "water_depth_m": "m, as printed",
+  "hang_off_angle_from_vertical_deg": "deg from vertical, as printed",
+  "line_length_m": "m, total line length as printed",
+  "nominal_size_in": "in, nominal size as printed; not an outer diameter",
+  "od_m": "m, as printed",
+  "id_m": "m, as printed",
+  "mass_te_per_m": "te/m, as printed",
+  "smys_mpa": "MPa, as printed",
+  "allowable_tension_kn": "kN, as printed",
+  "minimum_bend_radius_m": "m, as printed in the table",
+  "bending_stiffness_printed": "kN.m2, the printed text, kept verbatim",
+  "bending_stiffness_kn_m2": "kN.m2; null where the printed value is not established",
+  "axial_stiffness_kn_per_m": "kN/m, as printed",
+  "diameter_m": "m, as printed",
+  "poisson_ratio": "dimensionless",
+  "added_mass_normal": "dimensionless, as printed",
+  "current_speed_range_m_s": "m/s, [low, high] studied",
+  "current_direction_range_deg": "deg, [low, high] studied"
+ },
+ "records": [
+  {
+   "id": "chen-2025-semisub-3000m-slwr",
+   "status": "cited",
+   "citation_id": "chen-et-al-2025",
+   "configuration": "slwr",
+   "host_type": "semisubmersible",
+   "water_depth_m": 3000.0,
+   "hang_off_angle_from_vertical_deg": 7.0,
+   "line_length_m": 5102.0,
+   "pipe": {
+    "nominal_size_in": 10.0,
+    "od_m": 0.356,
+    "id_m": 0.256,
+    "mass_te_per_m": 0.184,
+    "smys_mpa": 448.0,
+    "allowable_tension_kn": 5000.0,
+    "minimum_bend_radius_m": 3.675,
+    "bending_stiffness_printed": "124.869",
+    "bending_stiffness_kn_m2": null
+   },
+   "buoys": null,
+   "flex_joint": {
+    "diameter_m": 0.305,
+    "mass_te_per_m": 0.175,
+    "bending_stiffness_kn_m2": 46500.0,
+    "axial_stiffness_kn_per_m": 4730000.0,
+    "poisson_ratio": 0.3,
+    "added_mass_normal": 1.0
+   },
+   "current_speed_range_m_s": [
+    0.5,
+    2.0
+   ],
+   "current_direction_range_deg": [
+    0.0,
+    180.0
+   ],
+   "gaps": [
+    "wall thickness: not printed; OD 0.356 m and ID 0.256 m imply 0.050 m, and a 10 in nominal size does not match a 0.356 m OD (14 in), so the size basis is not established",
+    "bending stiffness: printed as 124.869 kN.m2 (Table 1); steel at E 207 GPa over this OD and ID gives about 1.2e5 kN.m2, so the printed figure may use a decimal point as a thousands separator; not established",
+    "buoy inner diameter: Table 2 prints 0.248 m, smaller than the 0.356 m riser OD the modules sit on; not established",
+    "minimum bend radius: Table 1 prints 3.675 m and the section 3.2 text (page 37) gives a limit of 3.75 m",
+    "touchdown soil, buoyancy section lengths and positions, contents density and vessel motions: not printed in the tables read",
+    "which buoy of Table 2 the conventional SLWR carries: not stated"
+   ]
+  },
+  {
+   "id": "chen-2025-semisub-3000m-sslwr",
+   "status": "cited",
+   "citation_id": "chen-et-al-2025",
+   "configuration": "shaped_slwr",
+   "host_type": "semisubmersible",
+   "water_depth_m": 3000.0,
+   "hang_off_angle_from_vertical_deg": 7.0,
+   "line_length_m": 5102.0,
+   "pipe": {
+    "nominal_size_in": 10.0,
+    "od_m": 0.356,
+    "id_m": 0.256,
+    "mass_te_per_m": 0.184,
+    "smys_mpa": 448.0,
+    "allowable_tension_kn": 5000.0,
+    "minimum_bend_radius_m": 3.675,
+    "bending_stiffness_printed": "124.869",
+    "bending_stiffness_kn_m2": null
+   },
+   "buoys": [
+    {
+     "name": "large",
+     "role": "upper",
+     "od_m": 0.77,
+     "id_m": 0.248,
+     "mass_te_per_m": 0.12
+    },
+    {
+     "name": "small",
+     "role": "lower",
+     "od_m": 0.679,
+     "id_m": 0.248,
+     "mass_te_per_m": 0.096
+    }
+   ],
+   "flex_joint": {
+    "diameter_m": 0.305,
+    "mass_te_per_m": 0.175,
+    "bending_stiffness_kn_m2": 46500.0,
+    "axial_stiffness_kn_per_m": 4730000.0,
+    "poisson_ratio": 0.3,
+    "added_mass_normal": 1.0
+   },
+   "current_speed_range_m_s": [
+    0.5,
+    2.0
+   ],
+   "current_direction_range_deg": [
+    0.0,
+    180.0
+   ],
+   "gaps": [
+    "wall thickness: not printed; OD 0.356 m and ID 0.256 m imply 0.050 m, and a 10 in nominal size does not match a 0.356 m OD (14 in), so the size basis is not established",
+    "bending stiffness: printed as 124.869 kN.m2 (Table 1); steel at E 207 GPa over this OD and ID gives about 1.2e5 kN.m2, so the printed figure may use a decimal point as a thousands separator; not established",
+    "buoy inner diameter: Table 2 prints 0.248 m, smaller than the 0.356 m riser OD the modules sit on; not established",
+    "minimum bend radius: Table 1 prints 3.675 m and the section 3.2 text (page 37) gives a limit of 3.75 m",
+    "touchdown soil, buoyancy section lengths and positions, contents density and vessel motions: not printed in the tables read"
+   ]
+  }
+ ]
+}

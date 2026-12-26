@@ -91,3 +91,17 @@ def test_tensioner_table_is_keyed_as_link_length_not_stroke():
     spec_tensioners = drs.base_case_spec(ROW)["structure"]["tensioners"]
     assert "stroke_tension_m_kn" not in spec_tensioners
     assert spec_tensioners["link_length_tension_m_kn"][0] == [0.0, 2300.0]
+
+
+def test_a_stream_function_order_on_another_wave_theory_is_refused(tmp_path):
+    import json
+    import shutil
+
+    from digitalmodel.data_systems.engineering_databases import CatalogueValidationError
+
+    directory = shutil.copytree(drs.DATABASE_DIR, tmp_path / drs.DATABASE)
+    data = json.loads((directory / "data.json").read_text(encoding="utf-8"))
+    data["records"][0]["source_environment"]["wave_theory"] = "airy"
+    (directory / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="stream function order"):
+        drs.load_stackups(directory)

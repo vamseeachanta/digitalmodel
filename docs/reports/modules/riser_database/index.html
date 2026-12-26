@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riser database module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Riser database module report</h1>
+<p>Public riser reference tables, their fail-closed loader and the cited riser design-factor getters; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The public riser database loads five tables with 144 rows in all, and each row count equals the count read independently from the CSV files and the manifest [S, T]. Of the 84 stack-up handles, 32 name a rig class and all 32 resolve to a row of the rig interface table [S, T]. The factor arithmetic from the module constants gives an allowable fatigue damage of 1/DFF = 0.1000 for the High safety class, and a von Mises allowable of 301.5 MPa for a synthetic SMYS of 450 MPa with the design factor 0.67 [H, S].</p>
+<p>The code review found two defects, now fixed. A malformed manifest table entry escaped as KeyError or TypeError instead of the loader's RiserDatabaseError (F1), and the DNV safety class factor accepted a boolean override, returning 1.0 for True (F2). Four findings remain open in section 8. The design factor 0.67 is 0.5 % above the 2/3 that the getter docstring names (F4). The package holds identifiers and well-known scalar factors only; licensed table values resolve through the private wiki and are not evaluated in this report.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report of the core sub-package (loader, citation getters, code-check getter): code review, database load and join worked by hand, factor arithmetic. A malformed manifest table entry (digest missing or not 64 hex characters, entry not a mapping, table list not a mapping) now raises RiserDatabaseError; it had escaped as KeyError or TypeError, against the loader&#x27;s fail-closed contract. A boolean override of the DNV safety class factor is now refused; True had returned 1.0.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/riser_database</code> holds the riser domain database: five public reference tables under <code>data/riser_database/</code>, a loader that checks each file against a SHA-256 and row count in the manifest, and getters that return riser design factors as cited values whose citation identity is checked against a standards wiki page [S]. This report covers the core sub-package: <code>loader.py</code>, <code>getters.py</code>, <code>code_check_getters.py</code> and the names in <code>__all__</code>. The case catalogues and bridges in the same folder (flexible riser, SLWR, hybrid riser tower, flexible jumper, drilling riser stack-up, landing string and rig-interface modules) are outside this report and are listed for follow-up reports.</p>
+<h2 id="s3">3. Input basis</h2>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Synthetic SMYS for the von Mises allowable</td><td>450</td><td>MPa</td><td>[H]; not a material grade</td></tr>
+<tr><td>Synthetic annual fatigue damage</td><td>0.003</td><td>1/year</td><td>[H]</td></tr>
+<tr><td>Synthetic design life</td><td>25</td><td>years</td><td>[H]</td></tr>
+<tr><td>DFF Low, Normal, High</td><td>3.0, 6.0, 10.0</td><td>-</td><td>[S] <code>RISER_DFF_BY_SAFETY_CLASS</code>; cited to DNV-OS-F201 (2010) Sec.5</td></tr>
+<tr><td>gamma_SC Low, Normal, High</td><td>1.04, 1.14, 1.26</td><td>-</td><td>[S] legacy code-check defaults; cited to DNV-OS-F201 (2010) Sec.5</td></tr>
+<tr><td>Von Mises design factor</td><td>0.67</td><td>-</td><td>[S]; cited to API STD 2RD (2013) Sec.5</td></tr>
+<tr><td>f_wt; f_bt</td><td>1.05; 0.96</td><td>-</td><td>[S]; cited to API RP 16Q (1993) Sec.3.3</td></tr>
+<tr><td>Flex-joint mean; max angle</td><td>2.0; 4.0</td><td>deg</td><td>[S]; cited to API RP 16Q (1993), no clause number held (F6)</td></tr>
+<tr><td>SCF default</td><td>1.0</td><td>-</td><td>[S]; neutral default, methodology cited to DNV-RP-C203</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources. The factor values were not checked against the standards in this report; section 8 states the status.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>The loader reads <code>manifest.yaml</code> with a YAML loader that refuses repeated keys, requires exactly the five known tables, reads each CSV with a 5 MiB cap, compares its SHA-256 and row count with the manifest, checks the column order against the row type, parses numeric cells as plain finite decimals and refuses duplicate keys. Any failure raises <code>RiserDatabaseError</code> and nothing is loaded. A lookup of an unknown key raises; there is no default or fuzzy match [S].</p>
+<p>Each getter builds a citation (code id, publisher, revision, section, wiki path), validates it against the wiki page fail-closed and returns the value with its units. An override replaces the value and the note keeps the standard value. <code>riser_citations</code> returns an empty mapping with a one-time warning only when no wiki can be found at all [S].</p>
+<p>Factor arithmetic used here: allowable damage D<sub>allow</sub> = 1/DFF; life damage ratio = D<sub>life</sub> · DFF, at most 1 to pass; von Mises allowable &sigma;<sub>allow</sub> = DF · SMYS [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>DEFAULT_DB_ROOT</code></td><td>-</td><td>Path of the public tables, data/riser_database. [S]</td></tr><tr><td><code>AmjigEnvelopeCriteria</code></td><td>-</td><td>Record of three cited AMJIG criteria for one mode. [S]</td></tr><tr><td><code>MaterialSnScfDffRow</code></td><td>-</td><td>Row: S-N curve reference, SCF and DFF getter names, code id. [S]</td></tr><tr><td><code>RiserConfigRow</code></td><td>-</td><td>Row: configuration id, riser type, source path, depth [m], OD and wall [mm]. [S]</td></tr><tr><td><code>RiserDatabase</code></td><td>Database root path.</td><td>Fail-closed in-memory view of five tables; unknown keys raise. [S]</td></tr><tr><td><code>RiserDatabaseError</code></td><td>Table name; reason.</td><td>Loader and lookup error. [S]</td></tr><tr><td><code>RigRiserInterfaceRow</code></td><td>-</td><td>Row: rig-class tensioner, stroke and moonpool data [kips, ft]. [S]</td></tr><tr><td><code>RiserStackupRow</code></td><td>-</td><td>Row: stack-up handle, topology class, depth band, rig reference. [S]</td></tr><tr><td><code>StandardsCrosswalkRow</code></td><td>-</td><td>Row: code id, clause identifier and wiki path; no values. [S]</td></tr><tr><td><code>get_amjig_envelope_criteria</code></td><td>Operating mode; wiki root.</td><td>Cited criteria read from the private wiki page. [S]</td></tr><tr><td><code>get_buoyancy_tension_factor</code></td><td>Optional override in (0, 1]; wiki root.</td><td>Cited f_bt [-]. [S]</td></tr><tr><td><code>get_dnv_safety_class_factor</code></td><td>Safety class; optional override &gt; 0; wiki root.</td><td>Cited gamma_SC [-]. [S]</td></tr><tr><td><code>get_flexjoint_angle_limit</code></td><td>&#x27;mean&#x27; or &#x27;max&#x27;; optional override (0, 90]; wiki root.</td><td>Cited angle [deg]. [S]</td></tr><tr><td><code>get_riser_dff</code></td><td>Optional safety class; optional override &gt; 0; wiki root.</td><td>Cited DFF [-]. [S]</td></tr><tr><td><code>get_riser_scf</code></td><td>Optional override &gt; 0; wiki root.</td><td>Cited SCF [-]. [S]</td></tr><tr><td><code>get_tension_weight_factor</code></td><td>Optional override &gt; 0; wiki root.</td><td>Cited f_wt [-]. [S]</td></tr><tr><td><code>get_von_mises_design_factor</code></td><td>Optional override in (0, 1]; wiki root.</td><td>Cited design factor [-]. [S]</td></tr><tr><td><code>riser_citations</code></td><td>Optional wiki root.</td><td>Five cited factors, or {} in standalone mode. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Database: the manifest declares 42, 5, 3, 84 and 10 rows; a plain count of data lines in each CSV gives the same, 144 in all. In <code>riser_stackup.csv</code>, 32 rows carry a non-empty <code>rig_ref</code>, and each matches one <code>rig_ref</code> of <code>rig_riser_interface.csv</code> [T].</p>
+<p>Fatigue: D<sub>life</sub> = 0.003 × 25 = 0.075. With DFF 3, 6 and 10 the ratio D<sub>life</sub> · DFF is 0.225, 0.450 and 0.750, each at most 1; with the High-class DFF 10 the life damage could rise to 0.100 before the limit [H].</p>
+<p>Stress: &sigma;<sub>allow</sub> = 0.67 × 450 = 301.5 MPa. With the exact 2/3 it would be 300.0 MPa; the module value is 1.5 MPa (0.5 %) higher (F4) [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_riser_database_module_report.py</code> counts the CSV rows with the standard <code>csv</code> module, joins the stack-up and rig tables by hand, repeats the factor arithmetic with numbers written out, checks the committed <a href="results.json">results.json</a> against those values, rebuilds the report byte for byte and checks the manifest digests. The same file holds the F1 and F2 regressions [T]. The comparator class is hand counting and hand arithmetic; the factor values themselves have no independent comparator in this report.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Table</th><th>Rows</th></tr></thead><tbody><tr><td><code>config_catalog</code></td><td>42</td></tr><tr><td><code>standards_crosswalk</code></td><td>5</td></tr><tr><td><code>material_sn_scf_dff</code></td><td>3</td></tr><tr><td><code>riser_stackup</code></td><td>84</td></tr><tr><td><code>rig_riser_interface</code></td><td>10</td></tr></tbody></table>
+<p class="caption">Table 4. Rows loaded per table; each equals the manifest count.</p>
+<table><thead><tr><th>Riser type</th><th>Configurations</th></tr></thead><tbody><tr><td>SCR</td><td>1</td></tr><tr><td>SLWR</td><td>1</td></tr><tr><td>TTR</td><td>1</td></tr><tr><td>catenary</td><td>3</td></tr><tr><td>drilling</td><td>4</td></tr><tr><td>flexible</td><td>1</td></tr><tr><td>lazy_s</td><td>2</td></tr><tr><td>lazy_wave</td><td>2</td></tr><tr><td>lift</td><td>1</td></tr><tr><td>pipe_section</td><td>20</td></tr><tr><td>pliant_s</td><td>1</td></tr><tr><td>pliant_wave</td><td>1</td></tr><tr><td>running_bop</td><td>1</td></tr><tr><td>steep_s</td><td>1</td></tr><tr><td>steep_wave</td><td>1</td></tr><tr><td>tower_jumper</td><td>1</td></tr></tbody></table>
+<p class="caption">Table 5. Configuration catalogue by riser type.</p>
+<table><thead><tr><th>Tensioner capacity basis</th><th>Rig rows</th></tr></thead><tbody><tr><td>(none held)</td><td>5</td></tr><tr><td>per_unit</td><td>3</td></tr><tr><td>system</td><td>1</td></tr><tr><td>unconfirmed</td><td>1</td></tr></tbody></table>
+<p class="caption">Table 6. Rig interface rows by capacity basis.</p>
+<table><thead><tr><th>Safety class</th><th>DFF [-]</th><th>1/DFF [-]</th><th>D<sub>life</sub> · DFF [-]</th><th>Against 1.0</th><th>gamma_SC [-]</th></tr></thead><tbody><tr><td>Low</td><td>3.0</td><td>0.3333</td><td>0.225</td><td>within</td><td>1.04</td></tr><tr><td>Normal</td><td>6.0</td><td>0.1667</td><td>0.450</td><td>within</td><td>1.14</td></tr><tr><td>High</td><td>10.0</td><td>0.1000</td><td>0.750</td><td>within</td><td>1.26</td></tr></tbody></table>
+<p class="caption">Table 7. Factor arithmetic by safety class for the synthetic life damage 0.075.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> A manifest table entry without a <code>sha256</code>, with a non-text digest, given as text instead of a mapping, or a <code>tables</code> list instead of a mapping raised KeyError or TypeError. The module docstring promises RiserDatabaseError for a malformed table. The digest must now be 64 lower-case hex characters and each case raises RiserDatabaseError [S, T].</li>
+<li><b>F2, fixed.</b> <code>get_dnv_safety_class_factor(override=True)</code> returned gamma_SC = 1.0, because <code>float(True)</code> is 1.0. The other getters refuse booleans. A boolean override now raises ValueError [S, T].</li>
+<li><b>F3, open.</b> <code>get_riser_dff</code> trims and lower-cases the safety class and maps "medium" to "normal"; <code>get_dnv_safety_class_factor</code> takes only the exact words. " Normal " gives DFF 6.0 but raises for gamma_SC [S]. One rule for both is recommended.</li>
+<li><b>F4, open.</b> <code>RISER_VON_MISES_DESIGN_FACTOR</code> is 0.67 while the getter docstring names the 2/3 operating case; the allowable is 0.5 % higher than 2/3 · SMYS. Whether API STD 2RD states 0.67 or 2/3 is not established here; the standard was not opened in this run [S].</li>
+<li><b>F5, open.</b> The gamma_SC values are retained legacy defaults; the module's own note says the factor and clause were not validated against the licensed copy [S].</li>
+<li><b>F6, open.</b> The flex-joint angle getter cites API RP 16Q with the section "operating limits (flex-joint angle)" and no clause number [S].</li>
+<li>NOT_EVALUATED: citation resolution against the wiki pages (the report build does not read the wiki), the AMJIG criteria values (licensed, wiki only), every factor value against its standard, and the riser case catalogues and bridges named in section 2.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 is a small change with a test. F4 needs the API STD 2RD clause before any value moves, because the factor feeds the operating envelope. F5 and F6 need the standard text in the private wiki. Module reports for the case catalogues should follow, one per catalogue.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report of the core sub-package (loader, citation getters, code-check getter): code review, database load and join worked by hand, factor arithmetic. A malformed manifest table entry (digest missing or not 64 hex characters, entry not a mapping, table list not a mapping) now raises RiserDatabaseError; it had escaped as KeyError or TypeError, against the loader&#x27;s fail-closed contract. A boolean override of the DNV safety class factor is now refused; True had returned 1.0.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5.</li>
+<li>[S] Module source and the public tables; digests below.</li>
+<li>[T] The test file named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/riser_database/__init__.py</code>; SHA-256: <code>7c3119b2b3c38306e8087025d6f2e81b925dc9befe1b2277a0233e43e21dc508</code></li><li><code>src/digitalmodel/riser_database/loader.py</code>; SHA-256: <code>94a7e3483be981dfb38719a1c279911dc5abacbf0b12d0267edfffc5729d2849</code></li><li><code>src/digitalmodel/riser_database/getters.py</code>; SHA-256: <code>1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9</code></li><li><code>src/digitalmodel/riser_database/code_check_getters.py</code>; SHA-256: <code>065dc869b8c1a8a7f19cc25ade9ae2cfef6184b03e9302b23d3816d6da7df673</code></li><li><code>data/riser_database/manifest.yaml</code>; SHA-256: <code>4bb19e26f2928bf2f6c175f2f5b4791bbbb27a61ca963e5b79fa7d96b1b4d1ed</code></li><li><code>scripts/reports/build_riser_database_module_report.py</code>; SHA-256: <code>20cc63acaa7a1d51e3ca918c0291619faaed4180eea620b695acc4c95ea2ec4d</code></li><li><code>tests/reporting/test_riser_database_module_report.py</code>; SHA-256: <code>4fece926e428fd67798318ef603fcdf0f4c67ce5ddd38cbf47e37391caa60bb7</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"allowable_damage_by_class": {"high": 0.1, "low": 0.3333333333333333, "normal": 0.16666666666666666}, "capacity_basis": {"(none held)": 5, "per_unit": 3, "system": 1, "unconfirmed": 1}, "config_riser_types": {"SCR": 1, "SLWR": 1, "TTR": 1, "catenary": 3, "drilling": 4, "flexible": 1, "lazy_s": 2, "lazy_wave": 2, "lift": 1, "pipe_section": 20, "pliant_s": 1, "pliant_wave": 1, "running_bop": 1, "steep_s": 1, "steep_wave": 1, "tower_jumper": 1}, "crosswalk_code_ids": ["amjig-2000", "api-rp-16q", "api-std-2rd", "dnv-os-f201", "dnv-rp-c203"], "dff_by_class": {"high": 10.0, "low": 3.0, "normal": 6.0}, "f_bt": 0.96, "f_wt": 1.05, "flexjoint_max_deg": 4.0, "flexjoint_mean_deg": 2.0, "gamma_sc_by_class": {"high": 1.26, "low": 1.04, "normal": 1.14}, "inputs": {"design_life_years": 25.0, "fatigue_damage_per_year": 0.003, "smys_mpa": 450.0}, "life_damage": 0.075, "life_damage_ratio_by_class": {"high": 0.75, "low": 0.22499999999999998, "normal": 0.44999999999999996}, "row_counts": {"config_catalog": 42, "material_sn_scf_dff": 3, "rig_riser_interface": 10, "riser_stackup": 84, "standards_crosswalk": 5}, "scf": 1.0, "stackups_rig_ref_resolved": 32, "stackups_with_rig_ref": 32, "von_mises_allowable_mpa": 301.5, "von_mises_allowable_two_thirds_mpa": 300.0, "von_mises_design_factor": 0.67}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report of the core sub-package (loader, citation getters, code-check getter): code review, database load and join worked by hand, factor arithmetic. A malformed manifest table entry (digest missing or not 64 hex characters, entry not a mapping, table list not a mapping) now raises RiserDatabaseError; it had escaped as KeyError or TypeError, against the loader's fail-closed contract. A boolean override of the DNV safety class factor is now refused; True had returned 1.0.", "date": "2026-12-25", "revision": "A"}]</script></body></html>

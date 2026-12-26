@@ -40,6 +40,19 @@ COLLECTS_BUT_RED = {
     "tests/hydrodynamics/hull_library/test_hull_library_expansion.py": (
         "WRK-110 hull profiles, panels and catalog entries are not in data/"
     ),
+    **{
+        f"tests/workflows/integration/{name}": (
+            "patches modules or uses fixtures that do not exist (#4982)"
+        )
+        for name in (
+            "test_cross_module_integration.py",
+            "test_full_pipeline_workflow.py",
+            "test_integration_performance.py",
+            "test_legacy_compatibility.py",
+            "test_multi_module_interaction.py",
+            "test_template_validation.py",
+        )
+    },
 }
 
 PLUGIN = '''
