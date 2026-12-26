@@ -42,6 +42,8 @@
   },
   "bolting": {
     "bolt_count_6": "ValueError: supported bolt counts are 4, 8, 12, 16 and 32",
+    "f12_huge_bolt_count": "ValueError: bolt_count is too large for a float",
+    "f12_subnormal_gasket_area": "ValueError: assembly gasket stress overflowed a float; check the input magnitudes",
     "passes_8_bolts": [
       {
         "bolt_order": [
@@ -206,6 +208,53 @@
       "unrounded_psig": 1065.0
     }
   },
+  "flexibility": {
+    "open_findings": {
+      "f15_subnormal_leg": "ZeroDivisionError: float division by zero",
+      "f16_huge_leg": "OverflowError: (34, 'Numerical result out of range')",
+      "f17_bool_leg": "accepted",
+      "f17_string_legs": "accepted"
+    },
+    "screen": {
+      "allowable_stress_range_mpa": 205.0,
+      "edition_basis": "ASME B31.3-2024 304.1.2(a) eq. (3a), 302.3.5(d) eq. (1a)/(1b), 319.4.1; guided cantilever from beam theory (no edition).",
+      "formal_analysis_required": true,
+      "free_thermal_growth_mm": 46.8,
+      "governing_leg_length_m": 3.0,
+      "governing_utilisation": 2.561443902439,
+      "legs": [
+        {
+          "adequate": true,
+          "anchor_force_kn": 6.092440222894,
+          "bending_stress_range_mpa": 131.274,
+          "leg_length_m": 6.0,
+          "required_leg_length_m": 4.801353467716,
+          "utilisation": 0.6403609756098
+        },
+        {
+          "adequate": false,
+          "anchor_force_kn": 48.73952178315,
+          "bending_stress_range_mpa": 525.096,
+          "leg_length_m": 3.0,
+          "required_leg_length_m": 4.801353467716,
+          "utilisation": 2.561443902439
+        }
+      ],
+      "liberal_allowance_applied": false,
+      "mawp_barg": 79.20260389125,
+      "minimum_nominal_thickness_mm": 3.100041169205,
+      "nominal_wall_adequate": true,
+      "notes": [
+        "ASME B31.3 319.4.1 criterion screened with the caller's constant K1 = 213.2; it applies only to a two-anchor layout with no intermediate restraint.",
+        "Guided-cantilever utilisation 2.56 > 1 on the 3 m leg: at least 4.80 m is required, or an expansion loop or joint.",
+        "Every leg is screened against the whole free growth of the run; growth shared between legs is not credited."
+      ],
+      "pressure_design_thickness_mm": 1.212536023055,
+      "review_block": [],
+      "simplified_criterion_satisfied": false,
+      "simplified_criterion_value": 218.79
+    }
+  },
   "inputs": {
     "b31_1": {
       "allowable_stress_pa": 130000000.0,
@@ -311,6 +360,31 @@
       "group": "S1",
       "lowest_row": "-20 to 100 F",
       "source": "synthetic table, process_piping report revision F"
+    },
+    "flexibility": {
+      "allowable_stress_mpa": 138.0,
+      "anchor_spacing_m": 30.0,
+      "cold_allowable_stress_mpa": 138.0,
+      "corrosion_allowance_mm": 1.5,
+      "design_pressure_barg": 20.0,
+      "design_temp_c": 150.0,
+      "elastic_modulus_gpa": 200.0,
+      "hot_allowable_stress_mpa": 130.0,
+      "install_temp_c": 20.0,
+      "leg_lengths_m": [
+        6.0,
+        3.0
+      ],
+      "mill_tolerance_fraction": 0.125,
+      "outside_diameter_mm": 168.3,
+      "quality_factor": 1.0,
+      "simplified_criterion_constant": 213.2,
+      "straight_line_distance_m": 24.0,
+      "stress_range_factor": 1.0,
+      "thermal_expansion_coefficient_per_c": 1.2e-05,
+      "wall_thickness_mm": 7.11,
+      "weld_strength_factor": 1.0,
+      "y": 0.4
     },
     "gas_flows_m3_s": {
       "gas_isothermal": 0.1,
@@ -515,6 +589,10 @@
   "laminar_friction_factor": 0.064,
   "line_sizing": {
     "bare_string_schedule_refused": true,
+    "f13_refusals": {
+      "long_line": "ValueError: pressure_drop_pa overflowed a float (inf); check flow, length, K, elevation, density, viscosity and C",
+      "tiny_flow": "ValueError: pressure_drop_pa overflowed a float (nan); check flow, length, K, elevation, density, viscosity and C"
+    },
     "gas_isothermal": {
       "friction_factor": 0.01638495387177,
       "method": "isothermal",
@@ -623,6 +701,12 @@
     "npsha_m": 11.61399088756
   },
   "pressure": {
+    "f14_refusals": {
+      "huge_pipe": "ValueError: outer radius squared overflows a float",
+      "tiny_design_allowable": "ValueError: required test pressure overflows a float",
+      "tiny_pipe": "ValueError: outer radius squared underflows a float",
+      "underflowing_se": "ValueError: allowable_stress_pa: S*E*W underflows a float"
+    },
     "hydrotest": {
       "thick_wall": {
         "component_limit_satisfied": true,
