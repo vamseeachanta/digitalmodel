@@ -57,6 +57,8 @@ def test_c3d10_mid_edge_nodes_follow_calculix_order(tmp_path):
         assert np.abs(straight[:, 4 + k] - mid).max() < 1e-9, f"node {5 + k}"
 
 
+@pytest.mark.slow  # about 2 min (0.625 mm mesh: 364k nodes): outside the PR fast gate
+@pytest.mark.timeout(900)
 @pytest.mark.skipif(
     not (GMSH_AVAILABLE and is_calculix_available()),
     reason="Requires gmsh and CalculiX (ccx)",
