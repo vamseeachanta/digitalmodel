@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/tug"
+REVIEWED_REVISION = "bc9fc2b9554e1d324f7a6c316bd5d44f249b9cba"
 MODULES = ("__init__", "_inputs", "constants", "bollard_pull", "towline", "fendering")
 SPEC = kit.ReportSpec(
     slug="tug",
@@ -21,7 +22,7 @@ SPEC = kit.ReportSpec(
     subtitle="Bollard pull, escort force, required bollard pull, towline MBL, snap-back energy "
              "and berthing energy",
     package=PACKAGE,
-    reviewed_revision="bc9fc2b9554e1d324f7a6c316bd5d44f249b9cba",
+    reviewed_revision=REVIEWED_REVISION,
     builder="scripts/reports/build_tug_module_report.py",
     report_test="tests/reporting/test_tug_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -33,7 +34,11 @@ SPEC = kit.ReportSpec(
              {"revision": "B", "date": "2026-12-26", "change":
               "Recomputed on the module's current air density, 0.001222 t/m3 (DNV-OS-C301, "
               "April 2011, Ch. 2 Sec. 1 B101; it was 0.00122): tow wind force 9.952 to 9.969 t "
-              "and required pull 22.176 to 22.197 t. No other value changes."}],
+              "and required pull 22.176 to 22.197 t. No other value changes."},
+             {"revision": "C", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit bc9fc2b9 (the squash merge "
+              "of #7185), which holds the bound source bytes. The earlier revision 47d2da49 is "
+              "not a commit of main (#8532). No reported value changes."}],
     readme_intro=("inventories the bollard pull, towline and fendering API of\n"
                   "`src/digitalmodel/tug`, works one synthetic example against independent\n"
                   "hand calculations and records fix F1 and open findings F2 and F3. All\n"
