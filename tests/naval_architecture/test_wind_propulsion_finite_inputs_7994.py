@@ -1,0 +1,69 @@
+"""Fix F1 of the wind_propulsion module report (#7994): non-finite inputs are refused.
+
+On the reviewed revision the sign checks ``x < 0`` and ``x <= 0`` let NaN
+through, so ``sail_forces``, ``force_from_coefficient``, ``heel_angle_deg``
+and ``Rig`` returned or carried NaN forces and angles without an error.
+"""
+import math
+
+import pytest
+
+from digitalmodel.wind_propulsion.aero import (
+    AngleCoefficients, Rig, force_from_coefficient, heel_angle_deg, sail_forces,
+)
+from digitalmodel.wind_propulsion.sources import Source
+
+NAN, INF = math.nan, math.inf
+SRC = Source("synthetic polar", "test table", "to verify")
+POLAR = AngleCoefficients((0.0, 180.0), (1.0, 1.0), (0.1, 0.1), SRC)
+
+
+def _rig(**kw):
+    args = dict(rig_type="wing_sail", area_m2=100.0, coefficients=POLAR, z_ref_m=20.0, heel_lever_m=15.0)
+    args.update(kw)
+    return Rig(**args)
+
+
+@pytest.mark.parametrize("aws, rho", [(NAN, 1.225), (INF, 1.225), (10.0, NAN), (10.0, INF)])
+def test_sail_forces_refuses_non_finite(aws, rho):
+    with pytest.raises(ValueError, match="finite"):
+        sail_forces(_rig(), aws, 90.0, rho)
+
+
+def test_sail_forces_refuses_non_finite_angle():
+    with pytest.raises(ValueError, match="finite"):
+        sail_forces(_rig(), 10.0, NAN)
+
+
+@pytest.mark.parametrize("args", [(NAN, 10.0, 100.0), (1.0, NAN, 100.0), (1.0, 10.0, NAN),
+                                  (1.0, INF, 100.0), (1.0, 10.0, INF)])
+def test_force_from_coefficient_refuses_non_finite(args):
+    with pytest.raises(ValueError, match="finite"):
+        force_from_coefficient(*args)
+
+
+def test_force_from_coefficient_refuses_non_finite_rho():
+    with pytest.raises(ValueError, match="finite"):
+        force_from_coefficient(1.0, 10.0, 100.0, rho=NAN)
+
+
+@pytest.mark.parametrize("disp, gm", [(NAN, 2.0), (INF, 2.0), (1000.0, NAN), (1000.0, INF)])
+def test_heel_angle_refuses_non_finite(disp, gm):
+    with pytest.raises(ValueError, match="finite"):
+        heel_angle_deg(1.0e6, disp, gm)
+
+
+@pytest.mark.parametrize("kw", [{"area_m2": NAN}, {"area_m2": INF}, {"z_ref_m": NAN},
+                                {"heel_lever_m": NAN}, {"heel_lever_m": INF}, {"count": True}])
+def test_rig_refuses_non_finite_or_boolean(kw):
+    with pytest.raises(ValueError):
+        _rig(**kw)
+
+
+def test_valid_case_still_gives_the_hand_value():
+    # AWA 90 deg: X = L = 0.5 * 1.225 * 10^2 * 100 * 1.0 = 6125 N; Y = D = 612.5 N.
+    f = sail_forces(_rig(), 10.0, 90.0)
+    assert f.thrust_n == pytest.approx(6125.0, rel=1e-12)
+    assert f.side_force_n == pytest.approx(612.5, rel=1e-12)
+    assert heel_angle_deg(f.heel_moment_nm, 1000.0, 2.0) == pytest.approx(
+        math.degrees(math.asin(612.5 * 15.0 / (1.0e6 * 9.80665 * 2.0))), rel=1e-12)
