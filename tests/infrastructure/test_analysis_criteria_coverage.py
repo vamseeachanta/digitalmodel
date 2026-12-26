@@ -216,6 +216,7 @@ VALIDATION_VERDICT_MODULES = {
     "__init__.py": "def within_tolerance(",
     "cylinder_stats.py": "settled = ",
     "double_body_form_factor.py": "stable = ",
+    "floating_body.py": "monotone = all(p2 <= p1 * 1.05",
     "free_surface_closed_form.py": "verdict = PASS if",
     "kcs_step1.py": '"passed": abs(actual - expected) <= bound',
     "maccamy_fuchs.py": "within_force = ",
@@ -225,6 +226,12 @@ VALIDATION_VERDICT_MODULES = {
     "wave_excited_body.py": '"rao": bool(abs(rao - 1.0) <= RAO_TOLERANCE)',
     "wave_excited_body_rao.py": '"within_band": bool(rel_err <= band)',
 }
+
+
+def test_wave_tank_exclusion_identifies_the_input_check():
+    source = (ROOT / VALIDATION / "wave_tank.py").read_text().splitlines()
+    assert "0.0 < kh < SHALLOW_WATER_KH_LIMIT" in source[157]
+    assert "wave_tank.py:158" in REGISTER.read_text()
 
 
 def test_openfoam_validation_is_enumerated(register):

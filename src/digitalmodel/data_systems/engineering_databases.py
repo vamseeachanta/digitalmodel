@@ -178,6 +178,11 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "f110_friction_bounds":
         if citation["table"] != "Table 4-1":
             raise CatalogueValidationError("F110 friction bound citation table must be Table 4-1")
+        if (citation["catalogue_number"] != "DNV-RP-F110"
+                or not citation["date"].startswith("2007-10-")
+                or not citation["revision"].startswith("October 2007")
+                or citation["source_class"] != "standard_values"):
+            raise CatalogueValidationError("expected DNV-RP-F110, October 2007")
     elif database == "f109_peak_load_coefficients":
         expected = F109_PEAK_COEFFICIENT_TABLES[row["coefficient"]]
         if citation["table"] != expected:
@@ -802,6 +807,19 @@ def _join_rows(
         result.append({**row, "citation": citation})
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
+    if database == "f110_friction_bounds":
+        pairs = {(r["design_scenario"], r["axial_bound"], r["lateral_bound"]) for r in rows}
+        if len(pairs) != len(rows):
+            raise CatalogueValidationError("duplicate design scenario bound pair")
+        if pairs != {
+            ("no_global_buckling", "BE", "LB"),
+            ("maybe_global_buckling", "LB", "LB"),
+            ("maybe_global_buckling", "LB", "BE"),
+            ("global_buckling", "LB", "LB"),
+            ("global_buckling", "BE", "BE"),
+            ("global_buckling", "UB", "UB"),
+        }:
+            raise CatalogueValidationError("expected all six F110 Table 4-1 scenario pairs")
     return result
 
 
@@ -952,11 +970,7 @@ def load_f110_friction_bounds(
     a design scenario of a pipeline left exposed on the seabed. A scenario may
     not list the same pair twice.
     """
-    rows = load_database("f110_friction_bounds", directory, allow_synthetic=allow_synthetic)
-    keys = [(row["design_scenario"], row["axial_bound"], row["lateral_bound"]) for row in rows]
-    if len(set(keys)) != len(keys):
-        raise CatalogueValidationError("duplicate design scenario bound pair")
-    return rows
+    return load_database("f110_friction_bounds", directory, allow_synthetic=allow_synthetic)
 
 
 def load_seawater_properties(

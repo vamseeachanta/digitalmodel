@@ -18675,7 +18675,7 @@ families:
     signals: *a811d300025
     relation: independent
     module: *aede32f5f2c
-    file_sha256: 96442d7c7c81a206d2c98454cab6de15fa97f380a955350a5fd8ad2e3b9b76b6
+    file_sha256: 70a3dcae1daca13a0d9df34a16b4efc4dbaff69094a408673950e45aa64b8e65
     body_sha256: 57d606c7af0300622f550fe6c8d4df186b7e506c2687d2162838b4f21ccaa300
   - path: *a2dbfd744c7
     symbol: RainflowFatigue.count_cycles
@@ -18685,7 +18685,7 @@ families:
     signals: *a811d300025
     relation: independent
     module: *aede32f5f2c
-    file_sha256: 96442d7c7c81a206d2c98454cab6de15fa97f380a955350a5fd8ad2e3b9b76b6
+    file_sha256: 70a3dcae1daca13a0d9df34a16b4efc4dbaff69094a408673950e45aa64b8e65
     body_sha256: 273d61662e07364e6b9e3fcc804363d0ac37e85cb171f4dabc1678176f149e6a
   - path: *a2dbfd744c7
     symbol: MinersRuleDamage.compute
@@ -18695,27 +18695,27 @@ families:
     signals: *a799f0be845
     relation: independent
     module: *aede32f5f2c
-    file_sha256: 96442d7c7c81a206d2c98454cab6de15fa97f380a955350a5fd8ad2e3b9b76b6
+    file_sha256: 70a3dcae1daca13a0d9df34a16b4efc4dbaff69094a408673950e45aa64b8e65
     body_sha256: cc27a7789fba061ebd0ffff5695eb0d1e388150858824dc308d45df44a8c10e9
   - path: *a2dbfd744c7
     symbol: ScatterDiagramFatigue.compute
-    line: 507
+    line: 504
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *aede32f5f2c
-    file_sha256: 96442d7c7c81a206d2c98454cab6de15fa97f380a955350a5fd8ad2e3b9b76b6
+    file_sha256: 70a3dcae1daca13a0d9df34a16b4efc4dbaff69094a408673950e45aa64b8e65
     body_sha256: 296906030849ce87c838b142e2e16c996e8779fa025922f9522521bce34e07e1
   - path: *a2dbfd744c7
     symbol: compute_fatigue_life
-    line: 676
+    line: 673
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: *aede32f5f2c
-    file_sha256: 96442d7c7c81a206d2c98454cab6de15fa97f380a955350a5fd8ad2e3b9b76b6
+    file_sha256: 70a3dcae1daca13a0d9df34a16b4efc4dbaff69094a408673950e45aa64b8e65
     body_sha256: e2e106de599612e3009f8dfea7daa3448b80d9490247345339684935aa2f4565
   - path: &aadac58c6a4 src/digitalmodel/marine_ops/reservoir/analysis.py
     symbol: StratigraphicAnalysis.add_well_analysis
@@ -38313,7 +38313,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: load_riser_tensioners
-  line: 787
+  line: 1103
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -43682,14 +43682,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: CatalogueValidationError
-  line: 51
+  line: 66
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: _validate
-  line: 506
+  line: 693
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -58914,21 +58914,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: load_lateral_buckling
-  line: 633
+  line: 833
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: load_on_bottom_stability
-  line: 675
+  line: 875
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: load_riser_buoyancy
-  line: 766
+  line: 1082
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -59208,7 +59208,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/seabed_nonlinear_soil.py
   symbol: soil_extra_buoyancy_kn_per_m
-  line: 331
+  line: 332
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -61581,7 +61581,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/global_buckling/buckling_cases.py
   symbol: evaluate_case
-  line: 304
+  line: 307
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -62183,7 +62183,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: load_seabed_roughness
-  line: 682
+  line: 903
   families:
   - linear-wave-kinematics
   disposition: needs_review
@@ -62246,7 +62246,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/seabed_nonlinear_soil.py
   symbol: SeabedSoilModelError
-  line: 47
+  line: 48
   families:
   - linear-wave-kinematics
   disposition: needs_review
