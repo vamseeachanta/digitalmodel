@@ -7247,6 +7247,7 @@
   "tests/riser_database/test_flexible_jumper_tower_7302.py": "subsea",
   "tests/riser_database/test_flexible_riser_arch_moorings_7291.py": "subsea",
   "tests/riser_database/test_flexible_riser_cases_7291.py": "subsea",
+  "tests/riser_database/test_flexible_riser_cases_after_merge_7383.py": "subsea",
   "tests/riser_database/test_flexible_riser_pliant_s_7291.py": "subsea",
   "tests/riser_database/test_flexible_riser_pliant_s_bridge_7291.py": "subsea",
   "tests/riser_database/test_flexible_riser_pliant_tether_domain_7462.py": "subsea",
