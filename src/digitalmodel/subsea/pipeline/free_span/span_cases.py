@@ -7,7 +7,7 @@
 sections and parameter ranges into solver-neutral case specs (geometry,
 material, environment, soil, load case, criteria). ``evaluate_case`` screens
 one spec with the existing engine: natural frequencies by
-:class:`SpanNaturalFrequency` (Sec. 6.8) and the allowable span by
+:class:`SpanNaturalFrequency` (Sec. 6.7.2, fundamental mode) and the allowable span by
 :class:`SpanAllowableLength` (Sec. 2.3).
 
 Pipe sections, steel and content densities, span lengths, gaps, currents and
@@ -23,7 +23,24 @@ Not established in this slice (see #7298): dynamic soil stiffness at the span
 shoulders (the F105 soil tables were not read here), so every case is
 ``incomplete`` and its boundary condition is a caller choice; sea states by
 region beyond the one cited scatter; safety classes low and high for gamma_on
-and gamma_k; coating and concrete weight; a solver writer.
+and gamma_k.
+
+:func:`to_modular_spec` writes a pinned-pinned case as a modular-generator
+spec (a line between two anchors); static equilibrium is not run, see
+``MODULAR_BRIDGE_GAPS``.
+
+Coating and concrete layers (``pipe["coatings"]``, caller inputs: name,
+thickness, density, from the steel outwards) enter the submerged weight,
+the effective mass (their mass) and, through the outer coated diameter, the
+added mass, the gap ratio e/D and the onset reduced velocities. Bending
+stiffness is the steel pipe's unless the case carries the opt-in key
+``geometry.concrete_stiffness_factor`` (CSF, for example the ``csf`` of
+:func:`concrete_stiffness_for_case`); :func:`evaluate_case` then applies it as
+F105 Sec. 6.7.2 does. A coated case without the key names the stiffening gap.
+
+:func:`region_sea_states` reads them by region of ``data/regional_metocean``,
+following the region's scatter references. Regions without a scatter raise
+``not established``.
 
 :func:`scatter_sea_states` reads the sea states from a cited row of
 ``data/wave_scatter`` (first row: NDBC station 44008, 2023), each with its
@@ -38,13 +55,17 @@ import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
+from digitalmodel.common import validate
 from digitalmodel.data_systems import wave_scatter
 from digitalmodel.data_systems.engineering_databases import load_free_span
 
+from .concrete_stiffening import concrete_stiffness_factor
 from .models import BoundaryConditionF105, PipeSpanInput
 from .span_allowable_length import SpanAllowableLength
 from .span_natural_frequency import SpanNaturalFrequency
-from .wave_velocity import compute_wave_velocity
+from .wave_velocity import compute_wave_velocity, jonswap_gamma
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[5] / "data" / "free_span"
 NOT_ESTABLISHED = "not established"
@@ -95,18 +116,26 @@ def factors_from_catalogue(
 
 
 def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
-    values = list(values)
-    if not values:
+    """Return a non-empty 1-D sequence of finite reals as floats.
+
+    Accepted domain: Python or NumPy real numbers (NumPy integer and float
+    types included), each greater than zero when ``positive`` and at least
+    zero otherwise. ``digitalmodel.common.validate`` refuses booleans,
+    masked entries, NaN, infinities, None, time values, complex values and
+    text; a scalar where a sequence is due, and an empty sequence, are
+    refused here.
+    """
+    numbers = validate.non_negative_values(name, values)
+    if numbers.ndim != 1:
+        raise ValueError(f"{name} must be a one-dimensional sequence of numbers")
+    if numbers.size == 0:
         raise ValueError(f"{name} must not be empty")
-    out = []
-    for value in values:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) \
-                or not math.isfinite(value):
-            raise ValueError(f"{name} values must be finite numbers")
-        if value < 0 or (positive and value == 0):
-            raise ValueError(f"{name} values must be {'positive' if positive else 'non-negative'}")
-        out.append(float(value))
-    return out
+    if positive:
+        return [validate.positive(name, value) for value in numbers]
+    return [validate.non_negative(name, value) for value in numbers]
+
+
+_COATING_KEYS = {"name", "thickness_m", "density_kgm3"}
 
 
 def _check_pipe(pipe: dict[str, Any]) -> None:
@@ -116,6 +145,22 @@ def _check_pipe(pipe: dict[str, Any]) -> None:
     od, wt = _numbers("pipe od_m and wt_m", [pipe["od_m"], pipe["wt_m"]], positive=True)
     if 2 * wt >= od:
         raise ValueError(f"pipe {pipe['name']!r}: wall must be less than half the OD")
+    _coatings(pipe)
+
+
+def _coatings(pipe: dict[str, Any]) -> list[dict[str, Any]]:
+    """Validated coating layers of a pipe, from the steel outwards."""
+    layers = []
+    for layer in pipe.get("coatings", []) or []:
+        if not isinstance(layer, dict) or set(layer) != _COATING_KEYS:
+            raise ValueError(f"pipe {pipe['name']!r}: a coating needs exactly "
+                             f"{sorted(_COATING_KEYS)}")
+        thickness, density = _numbers("coating thickness_m and density_kgm3",
+                                      [layer["thickness_m"], layer["density_kgm3"]],
+                                      positive=True)
+        layers.append({"name": str(layer["name"]), "thickness_m": thickness,
+                       "density_kgm3": density})
+    return layers
 
 
 def expand_cases(
@@ -148,6 +193,11 @@ def expand_cases(
     velocity, as before. A sea state may also carry ``probability``,
     ``hours``, ``basis`` and ``scatter_case`` (see :func:`scatter_sea_states`);
     other keys are refused.
+
+    A pipe may carry ``coatings``: a list of ``{"name", "thickness_m",
+    "density_kgm3"}`` from the steel outwards (caller inputs). Each case then
+    records them with ``geometry.outer_diameter_m``; they enter the submerged
+    weight only (see the module note).
     """
     if not pipes:
         raise ValueError("pipes must not be empty")
@@ -156,13 +206,14 @@ def expand_cases(
     spans = _numbers("span_lengths_m", span_lengths_m, positive=True)
     gaps = _numbers("gaps_m", gaps_m, positive=False)
     currents = _numbers("current_velocities_ms", current_velocities_ms, positive=False)
-    _numbers("densities", [steel_density_kgm3, content_density_kgm3, water_density_kgm3],
-             positive=True)
+    # An empty pipe (content density 0, the as-laid phase of F105 Sec. 2.3.1)
+    # is a valid case, as in the engine; steel and water must be positive.
+    steel_density_kgm3 = validate.positive("steel_density_kgm3", steel_density_kgm3)
+    content_density_kgm3 = validate.non_negative("content_density_kgm3", content_density_kgm3)
+    water_density_kgm3 = validate.positive("water_density_kgm3", water_density_kgm3)
     if water_depth_m is not None:
-        _numbers("water_depth_m", [water_depth_m], positive=True)
-    if isinstance(effective_axial_force_n, bool) or not isinstance(
-            effective_axial_force_n, (int, float)) or not math.isfinite(effective_axial_force_n):
-        raise ValueError("effective_axial_force_n must be a finite number")
+        water_depth_m = validate.positive("water_depth_m", water_depth_m)
+    effective_axial_force_n = validate.finite("effective_axial_force_n", effective_axial_force_n)
     BoundaryConditionF105(boundary_condition)
     factors = factors_from_catalogue(safety_class, catalogue)
     states = _sea_states(sea_states, water_depth_m)
@@ -174,11 +225,14 @@ def expand_cases(
         environment: dict[str, Any] = {
             "water_depth_m": water_depth_m, "current_velocity_ms": current,
             "wave_velocity_ms": 0.0, "water_density_kgm3": float(water_density_kgm3)}
+        coatings = _coatings(pipe)
+        outer_diameter = float(pipe["od_m"]) + 2 * sum(c["thickness_m"] for c in coatings)
         if state is not None:
             case_id += f"-hs{state['hs_m']:g}-tp{state['tp_s']:g}"
+            # Kinematics at the centre of the coated pipe (gap + outer diameter / 2).
             wave = compute_wave_velocity(Hs=state["hs_m"], Tp=state["tp_s"],
                                          water_depth_m=water_depth_m,
-                                         pipe_elevation_m=gap, pipe_od_m=float(pipe["od_m"]))
+                                         pipe_elevation_m=gap, pipe_od_m=outer_diameter)
             environment.update(sea_state=dict(state), wave_velocity_ms=wave.Uw_ms,
                                wave_period_tu_s=wave.Tu_s, wave_velocity_method=WAVE_METHOD)
         cases.append({
@@ -186,6 +240,7 @@ def expand_cases(
             "status": "incomplete",
             "geometry": {
                 "pipe": pipe["name"], "od_m": float(pipe["od_m"]), "wt_m": float(pipe["wt_m"]),
+                "coatings": coatings, "outer_diameter_m": outer_diameter,
                 "span_length_m": span, "seabed_gap_m": gap, "sag_m": 0.0,
                 "boundary_condition": boundary_condition,
             },
@@ -198,7 +253,8 @@ def expand_cases(
                           "effective_axial_force_n": float(effective_axial_force_n)},
             "criteria": {"safety_class": safety_class,
                          **{name: dict(factors[name]) for name in FACTORS}},
-            "method": f"{STANDARD} Sec. 2.3 screening, Sec. 6.8 natural frequency",
+            "method": f"{STANDARD} Sec. 2.3 screening, "
+                      "Sec. 6.7.2 natural frequency (fundamental mode)",
         })
     return cases
 
@@ -235,10 +291,11 @@ def _occurrence(state: dict[str, Any], index: int) -> dict[str, Any]:
     out: dict[str, Any] = {}
     if "probability" in state:
         value = state["probability"]
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
-                or not math.isfinite(value) or not 0.0 <= value <= 1.0):
-            raise ValueError(f"sea_states[{index}] probability must lie in [0, 1]")
-        out["probability"] = float(value)
+        try:
+            out["probability"] = validate.in_range(
+                f"sea_states[{index}] probability", value, 0.0, 1.0)
+        except TypeError as exc:
+            raise ValueError(f"sea_states[{index}] probability must lie in [0, 1]") from exc
     if "hours" in state:
         value = state["hours"]
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
@@ -284,6 +341,40 @@ def scatter_sea_states(row_id: str, *, min_probability: float = 0.0,
     return {"water_depth_m": float(depth), "sea_states": states}
 
 
+def region_sea_states(region_id: str, *, min_probability: float = 0.0) -> dict[str, Any]:
+    """Sea states for ``expand_cases`` from a region of ``data/regional_metocean``.
+
+    Follows the region's ``scatter_diagrams`` references to ``data/wave_scatter``
+    and returns the sea states of :func:`scatter_sea_states` for each of them, in
+    the listed order. Raises ValueError for an unknown region, for a region that
+    lists no scatter (``not established``) and for references whose station water
+    depths differ (one depth per case set).
+
+    Returns ``{"region", "water_depth_m", "scatter_records", "sea_states"}``.
+    """
+    from digitalmodel.data_systems import regional_metocean
+
+    catalogue = regional_metocean.load_regional_metocean()
+    if region_id not in catalogue.regions:
+        raise ValueError(f"unknown region {region_id!r} in data/regional_metocean")
+    region = catalogue.regions[region_id]
+    refs = [ref["record_id"] for ref in region["scatter_diagrams"]]
+    if not refs:
+        raise ValueError(f"{region_id}: sea states {NOT_ESTABLISHED}; the region lists no "
+                         "scatter diagram in data/regional_metocean")
+    depths: set[float] = set()
+    states: list[dict[str, Any]] = []
+    for record_id in refs:
+        out = scatter_sea_states(record_id, min_probability=min_probability)
+        depths.add(out["water_depth_m"])
+        states.extend(out["sea_states"])
+    if len(depths) > 1:
+        raise ValueError(f"{region_id}: scatter stations lie in different water depths "
+                         f"{sorted(depths)} m; pass one record to scatter_sea_states")
+    return {"region": region_id, "water_depth_m": depths.pop(),
+            "scatter_records": refs, "sea_states": states}
+
+
 def _span_input(case: dict[str, Any]) -> PipeSpanInput:
     g, m, env, load = case["geometry"], case["material"], case["environment"], case["load_case"]
     crit = {name: case["criteria"][name]["value"] for name in FACTORS}
@@ -296,19 +387,98 @@ def _span_input(case: dict[str, Any]) -> PipeSpanInput:
         wave_velocity_ms=env["wave_velocity_ms"],
         seabed_gap_m=g["seabed_gap_m"], bc=BoundaryConditionF105(g["boundary_condition"]),
         sag_m=g["sag_m"], effective_axial_force_N=load["effective_axial_force_n"],
+        coating_mass_kgm=coating_mass_kg_per_m(case),
+        hydrodynamic_od_m=g.get("outer_diameter_m", g["od_m"]),
+        concrete_stiffness_factor=case_concrete_stiffness_factor(case),
         **crit,
     )
 
 
+def case_concrete_stiffness_factor(case: dict[str, Any]) -> float:
+    """The case's opt-in ``geometry.concrete_stiffness_factor`` (CSF), 0 when absent.
+
+    A caller input, for example the ``csf`` of :func:`concrete_stiffness_for_case`;
+    it must be a finite number of at least 0 (F105 Sec. 6.2.5 gives CSF >= 0).
+    """
+    value = case["geometry"].get("concrete_stiffness_factor", 0.0)
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or value < 0):
+        raise ValueError(f"case {case['case_id']!r}: geometry.concrete_stiffness_factor "
+                         f"must be a finite number >= 0, got {value!r}")
+    return float(value)
+
+
+def coating_mass_kg_per_m(case: dict[str, Any]) -> float:
+    """Mass of the coating layers per metre [kg/m], each a ring on the diameter below it."""
+    g = case["geometry"]
+    diameter, mass = g["od_m"], 0.0
+    for layer in g.get("coatings", []):
+        outside = diameter + 2 * layer["thickness_m"]
+        mass += math.pi / 4 * (outside**2 - diameter**2) * layer["density_kgm3"]
+        diameter = outside
+    return mass
+
+
 def submerged_weight_n_per_m(case: dict[str, Any]) -> float:
-    """Bare steel pipe plus contents minus displaced water [N/m]; no coating."""
+    """Steel, contents and coating layers minus displaced water [N/m].
+
+    Each layer is a ring on the diameter below it; the water displaced is that
+    of the outer (coated) diameter. A case without ``coatings`` is the bare pipe.
+    """
     g, m, env, load = case["geometry"], case["material"], case["environment"], case["load_case"]
     od, wt = g["od_m"], g["wt_m"]
     steel = math.pi / 4 * (od**2 - (od - 2 * wt) ** 2)
     bore = math.pi / 4 * (od - 2 * wt) ** 2
-    outer = math.pi / 4 * od**2
-    return GRAVITY_M_S2 * (steel * m["steel_density_kgm3"] + bore * load["content_density_kgm3"]
-                           - outer * env["water_density_kgm3"])
+    mass = (steel * m["steel_density_kgm3"] + bore * load["content_density_kgm3"]
+            + coating_mass_kg_per_m(case))
+    diameter = od + 2 * sum(layer["thickness_m"] for layer in g.get("coatings", []))
+    return GRAVITY_M_S2 * (mass - math.pi / 4 * diameter**2 * env["water_density_kgm3"])
+
+
+def concrete_stiffness_for_case(
+    case: dict[str, Any],
+    *,
+    layer: str,
+    concrete_strength_pa: float,
+    corrosion_coating: str,
+    pipe_joint_length_m: float | None = None,
+    field_joint_length_m: float | None = None,
+) -> dict[str, Any]:
+    """CSF of the case's coating layer named ``layer`` (F105 Sec. 6.2.5 and 6.2.7).
+
+    The concrete sits on the diameter below it (steel OD plus inner layers).
+    Reported only: :func:`evaluate_case` keeps the steel bending stiffness, as
+    F105 Sec. 6.2.3 normally disregards the coating's stiffening, unless the
+    caller sets ``case["geometry"]["concrete_stiffness_factor"]`` to its ``csf``.
+    """
+    g, m = case["geometry"], case["material"]
+    diameter = g["od_m"]
+    for coating in g.get("coatings", []):
+        if coating["name"] == layer:
+            return concrete_stiffness_factor(
+                steel_od_m=g["od_m"], steel_wt_m=g["wt_m"],
+                steel_e_modulus_pa=m["e_modulus_pa"],
+                concrete_inner_diameter_m=diameter,
+                concrete_thickness_m=coating["thickness_m"],
+                concrete_strength_pa=concrete_strength_pa,
+                corrosion_coating=corrosion_coating,
+                pipe_joint_length_m=pipe_joint_length_m,
+                field_joint_length_m=field_joint_length_m,
+            )
+        diameter += 2 * coating["thickness_m"]
+    raise ValueError(f"case {case['case_id']!r} has no coating layer named {layer!r}")
+
+
+_COATING_GAP = (
+    f"{NOT_ESTABLISHED}: concrete stiffening of the coating ({STANDARD} Sec. 6.2, CSF); "
+    "bending stiffness is the steel pipe's, while the coating mass and the coated "
+    "diameter enter the effective mass, added mass and onset screens"
+)
+_CSF_GAP = (
+    f"{NOT_ESTABLISHED}: field-joint bending stress check that {STANDARD} Sec. 6.2.5 "
+    "requires when the concrete stiffness factor (CSF, applied here as in Sec. 6.7.2) "
+    "is used"
+)
 
 
 def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
@@ -319,6 +489,7 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     requires the ULS check of Sec. 2.5, which is not made here.
     """
     inp = _span_input(case)
+    csf_gap = _CSF_GAP if inp.concrete_stiffness_factor > 0 else _COATING_GAP
     freq = SpanNaturalFrequency(inp).compute()
     weight = submerged_weight_n_per_m(case)
     limits = SpanAllowableLength(inp, submerged_weight_N_m=max(weight, 0.0)).limits()
@@ -329,10 +500,267 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "fn_CF_hz": freq.fn_CF_hz,
         "submerged_weight_n_per_m": weight,
         "wave_velocity_ms": case["environment"]["wave_velocity_ms"],
+        "concrete_stiffness_factor": inp.concrete_stiffness_factor,
         "allowable_span_m": limits.allowable_m,
         "governing_criterion": limits.criterion,
         "span_within_screen": case["geometry"]["span_length_m"] <= limits.allowable_m,
         "gaps": [case["soil"]["dynamic_stiffness"],
-                 f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"],
+                 f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
+        + ([csf_gap] if case["geometry"].get("coatings")
+           or inp.concrete_stiffness_factor > 0 else []),
         "method": case["method"],
+    }
+
+
+# Bridge inputs of ``to_modular_spec``: none is defaulted.
+BRIDGE_KEYS = ("torsional_stiffness_kn_m2", "poisson_ratio", "drag_coefficient",
+               "added_mass_coefficient", "segment_length_m",
+               "seabed_normal_stiffness_kn_m_m2", "seabed_shear_stiffness_kn_m_m2",
+               "seabed_lateral_friction", "seabed_axial_friction")
+
+MODULAR_BRIDGE_GAPS = (
+    "static equilibrium is not run (no OrcaFlex licence); the unstretched length sets "
+    "the axial-strain force EA strain = S, before sag under self-weight adds tension",
+    "the solver's effective tension adds the external-pressure and Poisson term "
+    "(1 - 2 nu) po ao on the outer coated area (no bore), which the length does not "
+    "offset; the model's effective axial force differs from S by it (predicted_statics "
+    "reports the term)",
+    f"{NOT_ESTABLISHED}: shoulder soil stiffness; the span ends are pinned anchors "
+    "(pinned-pinned only) and the shoulders are not modelled",
+    "contents are folded into the line mass (no bore, no internal pressure); the "
+    "submerged weight equals the case's",
+    "bending stiffness is the steel pipe's (concrete stiffening is not established)",
+    "Datum is a placeholder vessel that the riser schema requires; no line connects to it",
+)
+
+
+def _bridge(bridge: Any) -> dict[str, float]:
+    if not isinstance(bridge, dict):
+        raise ValueError("bridge must be a mapping")
+    missing = [k for k in BRIDGE_KEYS if k not in bridge]
+    extra = sorted(set(bridge) - set(BRIDGE_KEYS))
+    if missing or extra:
+        raise ValueError(f"bridge: missing {missing}, unknown {extra}; no value is defaulted")
+    for key in BRIDGE_KEYS:
+        value = bridge[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value) or value < 0:
+            raise ValueError(f"{key} must be a finite non-negative number")
+    if bridge["segment_length_m"] <= 0:
+        raise ValueError("segment_length_m must be positive")
+    return {k: float(bridge[k]) for k in BRIDGE_KEYS}
+
+
+def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str, Any]:
+    """Write one free-span case as a modular-generator spec dict.
+
+    The span is a line along global x between two anchors ``L`` apart, each at
+    the centreline height ``e + D/2`` above a flat seabed (``e`` the gap, ``D``
+    the outer coated diameter). Line ends are pinned (end bending stiffness
+    0), so only ``pinned-pinned`` cases are written. The line type carries
+    the steel ``EI`` and ``EA``, the outer coated diameter and the mass of
+    steel, contents and coatings with no bore, so its submerged weight is
+    :func:`submerged_weight_n_per_m`. The unstretched length is
+    ``L0 = L / (1 + S / EA)``, so that the axial-strain force ``EA strain``
+    equals the case effective axial force ``S`` (tension positive) before
+    sag and pressure terms (see ``MODULAR_BRIDGE_GAPS``); a compression at or past the Euler load
+    ``pi^2 EI / L^2`` is refused. Current is uniform, cross-flow (towards
+    +y, 90 deg). A case with a sea state gets a JONSWAP train from the same
+    direction, with the gamma that set its wave velocity
+    (:func:`~.wave_velocity.jonswap_gamma`). See ``MODULAR_BRIDGE_GAPS``.
+
+    Args:
+        case: A case from :func:`expand_cases` with ``water_depth_m``.
+        bridge: Every key of ``BRIDGE_KEYS`` (torsional stiffness kN.m2,
+            Poisson ratio, drag and added-mass coefficients, segment length m,
+            seabed stiffness kN/m/m2, friction coefficients).
+    """
+    b = _bridge(bridge)
+    g, m, env, load = case["geometry"], case["material"], case["environment"], case["load_case"]
+    if g["boundary_condition"] != BoundaryConditionF105.PINNED_PINNED.value:
+        raise ValueError(f"{case['case_id']}: {g['boundary_condition']} ends are "
+                         f"{NOT_ESTABLISHED} in the writer (pinned anchors only)")
+    depth = env["water_depth_m"]
+    if depth is None:
+        raise ValueError(f"{case['case_id']}: water_depth_m is required for the spec")
+    od, wt, span = g["od_m"], g["wt_m"], g["span_length_m"]
+    d_out = g.get("outer_diameter_m", od)
+    d_in = od - 2 * wt
+    e = m["e_modulus_pa"]
+    ea = e * math.pi / 4 * (od**2 - d_in**2)
+    ei = e * math.pi / 64 * (od**4 - d_in**4)
+    force = load["effective_axial_force_n"]
+    euler = math.pi**2 * ei / span**2
+    if force <= -euler:
+        raise ValueError(f"{case['case_id']}: compression {-force:.6g} N is at or past the "
+                         f"pinned-pinned Euler load {euler:.6g} N")
+    rho_w = env["water_density_kgm3"]
+    mass = submerged_weight_n_per_m(case) / GRAVITY_M_S2 + rho_w * math.pi / 4 * d_out**2
+    length = span / (1.0 + force / ea)
+    height = g["seabed_gap_m"] + d_out / 2
+    line_type = f"pipe_{g['pipe']}"
+    environment: dict[str, Any] = {
+        "water": {"depth": depth, "density": rho_w / 1000.0},
+        "seabed": {"stiffness": {"normal": b["seabed_normal_stiffness_kn_m_m2"],
+                                 "shear": b["seabed_shear_stiffness_kn_m_m2"]}},
+        "current": {"speed": env["current_velocity_ms"], "direction": 90.0},
+        "wind": {"speed": 0, "direction": 0},
+    }
+    state = env.get("sea_state")
+    if state is not None:
+        gamma = jonswap_gamma(state["hs_m"], state["tp_s"])
+        environment["waves"] = {"type": "jonswap", "height": state["hs_m"],
+                                "tp": state["tp_s"], "direction": 90.0}
+        # Through the raw wave-train layer, so that gamma = 1.0 is kept.
+        environment["raw_properties"] = {"WaveTrains": [{
+            "Name": "Wave 1", "WaveJONSWAPParameters": "Partially specified",
+            "WaveTp": state["tp_s"], "WaveGamma": gamma}]}
+
+    def end(x: float, azimuth: float) -> dict[str, Any]:
+        return {"type": "anchor", "position": [x, 0.0, height], "declination": 90.0,
+                "azimuth": azimuth, "bending_stiffness": 0}
+
+    return {
+        "metadata": {"name": case["case_id"],
+                     "description": f"Free span, {STANDARD} screening case",
+                     "structure": "riser", "operation": "in-place",
+                     "project": "Pipeline free-span cases (#7298)", "version": "1.0"},
+        "environment": environment,
+        "riser": {
+            "vessel": {"name": "Datum", "type_name": "Vessel Type1",
+                       "position": [0.0, 0.0, 0.0], "orientation": [0, 0, 0]},
+            "line_types": [{
+                "name": line_type,
+                "description": f"{g['pipe']}: steel EI and EA, outer coated diameter",
+                "outer_diameter": d_out, "inner_diameter": 0,
+                "mass_per_length": mass / 1000.0,
+                "bending_stiffness": ei / 1000.0,
+                "axial_stiffness": ea / 1000.0,
+                "torsional_stiffness": b["torsional_stiffness_kn_m2"],
+                "poisson_ratio": b["poisson_ratio"],
+                "drag_coefficient": b["drag_coefficient"],
+                "added_mass_coefficient": b["added_mass_coefficient"],
+                "seabed_lateral_friction": b["seabed_lateral_friction"],
+                "seabed_axial_friction": b["seabed_axial_friction"],
+            }],
+            "lines": [{
+                "name": "Span",
+                "configuration": "catenary",
+                "end_a": end(0.0, 0.0),
+                "end_b": end(float(span), 180.0),
+                "sections": [{"line_type": line_type, "length": length,
+                              "segment_length": min(b["segment_length_m"], length)}],
+                "contents": {"density": 0.0},
+                "statics_method": "Catenary",
+                "statics_step2": "Full statics",
+            }],
+        },
+    }
+
+
+STATICS_GAPS = (
+    "small-slope extensible beam-column: the axial strain force is uniform along the span "
+    "and the stretch is half the integral of the squared slope; geometric stiffening "
+    "beyond that is not included",
+    "the effective tension is the axial-strain force plus the pressure and Poisson term "
+    "(1 - 2 nu) po ao (no bore), "
+    "after the OrcaFlex line theory; po is the gauge hydrostatic pressure at the "
+    "centreline, uniform over the span, and ao is the line type outer diameter's area "
+    "(stress diameters are not written, so the solver's defaults are assumed to be these)",
+    "drag is 0.5 rho Cd D U^2 on the outer coated diameter with the full cross-flow "
+    "current, uniform over the span; the drag reduction of the sagged line's slope is "
+    "not included",
+    "seabed contact is flagged, not solved: a span with touches_seabed true is not a "
+    "free span in this solution",
+)
+
+_SERIES_TERMS = 100_000  # odd sine terms; moment truncation error ~1e-10 relative
+
+
+def predicted_statics(spec: dict[str, Any]) -> dict[str, Any]:
+    """Closed-form static equilibrium of a span spec from :func:`to_modular_spec`.
+
+    The span is solved without a solver as a pinned-pinned extensible beam-column
+    under a uniform load: the submerged weight (vertical, from the line type mass
+    and outer diameter) and the cross-flow current drag (lateral). Both share one
+    mode shape, so the sag lies along their resultant. The deflection is the sine
+    series ``v = sum b_n sin(n pi x / L)`` over odd ``n`` with
+    ``b_n = 4 q / (n pi) / (EI a^4 + T a^2)``, ``a = n pi / L``, the solution
+    of ``EI v'''' - T v'' = q`` with ``v = v'' = 0`` at both ends. The axial force ``T`` solves
+    ``T = EA (L / L0 - 1) + EA s / L0`` with the sag stretch
+    ``s = 1/2 int v'^2 dx``. ``T`` in the beam-column is the effective tension
+    ``Te = EA eps + (1 - 2 nu) po ao``: Orcina, OrcaFlex help, "Line theory:
+    Calculation stage 1 tension forces", ``Te = Tw + (po ao - pi ai)`` and
+    ``Tw = EA eps - 2 nu (po ao - pi ai)`` (torque and damping terms are zero in
+    these statics), with no bore (``pi ai = 0``). See ``STATICS_GAPS``.
+
+    Returns the loads (N/m), axial-strain force ``EA eps`` (``axial_force_n``, N),
+    the pressure and Poisson term and the effective tension (N), midspan sag (m, resultant,
+    vertical downward and lateral), midspan moment (N.m), seabed clearance
+    (m, gap less the vertical sag) and the ``touches_seabed`` flag.
+    """
+    from scipy.optimize import brentq
+
+    riser = spec["riser"]
+    line, lt = riser["lines"][0], riser["line_types"][0]
+    pos_a, pos_b = line["end_a"]["position"], line["end_b"]["position"]
+    span = math.dist(pos_a, pos_b)
+    length = sum(s["length"] for s in line["sections"])
+    ei, ea = lt["bending_stiffness"] * 1e3, lt["axial_stiffness"] * 1e3
+    d_out = lt["outer_diameter"]
+    rho_w = spec["environment"]["water"]["density"] * 1e3
+    weight = GRAVITY_M_S2 * (lt["mass_per_length"] * 1e3 - rho_w * math.pi / 4 * d_out**2)
+    u = spec["environment"]["current"]["speed"]
+    drag = 0.5 * rho_w * lt["drag_coefficient"] * d_out * u**2
+    load = math.hypot(weight, drag)
+    gap = pos_a[2] - d_out / 2
+    depth = spec["environment"]["water"]["depth"]
+    p_o = rho_w * GRAVITY_M_S2 * (depth - pos_a[2])
+    term = (1.0 - 2.0 * lt["poisson_ratio"]) * p_o * math.pi / 4 * d_out**2
+
+    n = np.arange(1, 2 * _SERIES_TERMS, 2, dtype=float)
+    a = n * math.pi / span
+    q_n = 4.0 * load / (n * math.pi)
+    sign = np.where((n % 4) == 1, 1.0, -1.0)  # sin(n pi / 2) for odd n
+    euler = math.pi**2 * ei / span**2
+    base = ea * (span / length - 1.0)
+
+    def coefficients(force: float) -> np.ndarray:
+        return q_n / (ei * a**4 + force * a**2)
+
+    def residual(force: float) -> float:
+        b = coefficients(force)
+        stretch = 0.25 * span * float(np.sum(b**2 * a**2))
+        return force - term - base - ea * stretch / length
+
+    if load == 0.0:
+        force = base + term
+    else:
+        lower = -euler * (1.0 - 1e-12)
+        upper = max(base + term, 0.0) + max(euler, 1.0)
+        while residual(upper) <= 0.0:
+            upper *= 2.0
+        force = brentq(residual, lower, upper, xtol=1e-12, rtol=1e-14, maxiter=500)
+    b = coefficients(force)
+    sag = float(np.sum(b * sign))
+    moment = ei * float(np.sum(b * a**2 * sign))
+    vertical = sag * weight / load if load else 0.0
+    lateral = sag * drag / load if load else 0.0
+    return {
+        "span_length_m": span,
+        "weight_n_per_m": weight,
+        "drag_n_per_m": drag,
+        "axial_force_n": float(force) - term,
+        "pressure_poisson_term_n": term,
+        "effective_tension_n": float(force),
+        "euler_load_n": euler,
+        "midspan_sag_m": sag,
+        "sag_vertical_m": vertical,
+        "sag_lateral_m": lateral,
+        "midspan_moment_n_m": moment,
+        "seabed_clearance_m": gap - vertical,
+        "touches_seabed": bool(vertical > gap),
+        "method": "extensible pinned-pinned beam-column, EI v'''' - T v'' = q, "
+                  "odd sine series",
+        "gaps": list(STATICS_GAPS),
     }

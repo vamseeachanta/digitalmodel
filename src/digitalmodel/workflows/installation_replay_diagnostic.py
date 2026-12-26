@@ -11,6 +11,8 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, TableStyle, PageBreak, Spacer
 
+from digitalmodel.common import validate
+
 
 def _load(paths):
     records, sources = [], []
@@ -32,7 +34,12 @@ def _validate(lineage, summary, comparison):
         raise ValueError('Selected case identity differs')
     if comparison.get('settings') != lineage['manifest'].get('comparison'):
         raise ValueError('Saved tolerance settings differ')
-    for row in rows:
+    settings = comparison['settings']
+    if not isinstance(settings, dict):
+        raise ValueError('Pinned tolerance settings required')
+    absolute = validate.non_negative('absolute_tolerance', settings.get('absolute_tolerance'))
+    relative = validate.non_negative('relative_tolerance', settings.get('relative_tolerance'))
+    for index, row in enumerate(rows):
         if type(row.get('passed')) is not bool or row['channel'] not in cases[0]['channels']:
             raise ValueError('Invalid metric verdict or channel identity')
         for key in ('actual', 'reference', 'absolute_difference', 'tolerance'):
@@ -40,9 +47,25 @@ def _validate(lineage, summary, comparison):
                 raise ValueError('Finite numeric comparison required')
         if row['absolute_difference'] < 0 or row['tolerance'] < 0:
             raise ValueError('Negative difference or tolerance')
+        _check_row(index, row, absolute, relative)
     if summary.get('engineering_acceptance') != 'NOT EVALUATED':
         raise ValueError('Diagnostic requires unqualified engineering acceptance')
     return cases[0]
+
+
+def _close(a, b):
+    return math.isclose(a, b, rel_tol=1e-9, abs_tol=0.0)
+
+
+def _check_row(index, row, absolute, relative):
+    """Bind a saved row to the pinned rule; a difference on its tolerance counts as within it."""
+    if not _close(row['absolute_difference'], abs(row['actual'] - row['reference'])):
+        raise ValueError(f'Metric row {index}: absolute_difference is not |actual - reference|')
+    if not _close(row['tolerance'], absolute + relative * abs(row['reference'])):
+        raise ValueError(f'Metric row {index}: tolerance is not the pinned absolute + relative x |reference|')
+    within = row['absolute_difference'] <= row['tolerance'] or _close(row['absolute_difference'], row['tolerance'])
+    if row['passed'] is not within:
+        raise ValueError(f'Metric row {index}: saved verdict contradicts its difference and tolerance')
 
 
 def _units(row, case):
@@ -100,7 +123,7 @@ def _html(lineage, case, comparison, sources, output):
 <style>body{{font:15px Arial;line-height:1.5;margin:35px;max-width:1400px}}h1{{color:#9a2a13}}table{{border-collapse:collapse;width:100%}}td,th{{padding:7px;border:1px solid #ccd3d8;text-align:left;overflow-wrap:anywhere}}code{{overflow-wrap:anywhere}}th{{background:#edf2f5}}.notice{{border:2px solid #ad421e;padding:15px}}</style></head><body>
 <h1>FAILED numerical reproduction — diagnostic only</h1><p class="notice">{escape(_message(lineage, comparison))}</p>
 <h2>1. Saved case and execution context</h2><table>{context}</table><p>Table 1. Saved lineage and selected case; units are stated in labels or field suffixes. Reference identity is transcribed from the pinned manifest, not independently re-read here.</p><p>Saved case status: {escape(str(case.get('status', 'Not recorded')))}. VERIFIED denotes source-evidence verification, not a passed numerical reproduction.</p>
-<h2>2. Comparison basis</h2><p>Saved absolute tolerance: {settings['absolute_tolerance']}; saved relative tolerance: {settings['relative_tolerance']}. Recorded rule: absolute tolerance + relative tolerance × |reference|. Absolute tolerance has each metric's unit; relative tolerance is dimensionless. Each row below shows the saved combined tolerance in its stated unit. No values, tolerances or verdicts are recomputed.</p>
+<h2>2. Comparison basis</h2><p>Saved absolute tolerance: {settings['absolute_tolerance']}; saved relative tolerance: {settings['relative_tolerance']}. Recorded rule: absolute tolerance + relative tolerance × |reference|. Absolute tolerance has each metric's unit; relative tolerance is dimensionless. Each row below shows the saved combined tolerance in its stated unit. Each saved row was checked against this rule before rendering; no values, tolerances or verdicts are rewritten.</p>
 <p>Saved failure: {escape(str(lineage.get('error', 'Not recorded')))}</p>
 <h2>3. All failed comparisons</h2><details open><summary>{len(_failure_rows(comparison))} failed metrics</summary><table><thead><tr>{''.join(f'<th>{h}</th>' for h in headers)}</tr></thead><tbody>{rows}</tbody></table></details><p>Table 2. Complete failed-metric list in saved comparison order.</p>
 <h2>4. Evidence and disposition</h2><ul>{evidence}</ul><p>This render is valid only with a COMPLETED render-receipt.json and no .incomplete marker in its directory. Cause and remedy are not established by this diagnostic. The original failed pilot and historical evidence remain unchanged. This diagnostic is not an approved engineering report or an operating-limit assessment.</p></body></html>'''
@@ -141,7 +164,7 @@ def _pdf(lineage, case, comparison, sources, path):
         flow.extend([_paragraph(source['name'], styles['Heading3']), _paragraph('Source: ' + source['link'], small), _paragraph('SHA-256: ' + source['sha256'], small)])
     flow.extend([_paragraph('The full comparison is retained as comparison.json at the recorded source location. The companion HTML includes every failed row.', body),
                  _paragraph('Saved failure: ' + str(lineage.get('error', 'Not recorded')), body),
-                 _paragraph('Engineering acceptance: NOT EVALUATED. Cause and remedy are not established. No tolerance was widened, no comparison recomputed, and no solver executed by this renderer. Any created simulation remains retained for diagnosis according to the saved lineage.', body),
+                 _paragraph('Engineering acceptance: NOT EVALUATED. Cause and remedy are not established. No tolerance was widened. Each saved row was checked against the pinned rule before rendering; no values, tolerances or verdicts were rewritten, and no solver was executed by this renderer. Any created simulation remains retained for diagnosis according to the saved lineage.', body),
                  _paragraph('Render validity requires a COMPLETED render-receipt.json and no .incomplete marker in the output directory.', body)])
     SimpleDocTemplate(str(path), pagesize=A4, leftMargin=40, rightMargin=40, topMargin=36, bottomMargin=36).build(flow)
 

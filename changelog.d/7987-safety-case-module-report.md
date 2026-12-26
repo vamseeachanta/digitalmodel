@@ -1,0 +1,1 @@
+- Safety-case module report: ALARP region, gross-disproportion check, MAH register and a two-threat bow-tie LOPA with the required SIF worked by hand, with builder and rebuild test (`docs/reports/modules/safety_case/`, #7987). `risk_from_likelihood_consequence` now refuses a product that overflows to infinity.

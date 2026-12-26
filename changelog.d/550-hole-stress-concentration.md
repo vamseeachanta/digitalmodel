@@ -1,0 +1,1 @@
+- Hole stress concentration screen (Inglis 1913 ellipse, Kirsch 1898 circle) for the Deckhand tool `hole_stress_concentration` (aceengineer-website#550).
