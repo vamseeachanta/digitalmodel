@@ -1,0 +1,1 @@
+- `process_piping.pressure` refuses float overflow and underflow with `ValueError` (F14, #7112): `hydrotest_pressure` no longer returns a NaN yield limit that skipped the yield screen, and `pressure_thickness` no longer raises `ZeroDivisionError` when S × E underflows; module report revision P.

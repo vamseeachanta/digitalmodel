@@ -1,0 +1,1 @@
+- Fix `TimeSeriesComponents.count_cycles`: a NaN or infinite sample now raises `ValueError` instead of silently dropping every range that crosses it (#5966).

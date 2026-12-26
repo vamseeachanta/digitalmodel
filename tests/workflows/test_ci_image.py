@@ -123,6 +123,41 @@ def test_snapshot_checkout_matches_a_depth_two_checkout(origin, tmp_path):
     assert "+odd" in patch and "+k2" in patch
 
 
+def test_history_step_fetches_the_blobs_evidence_tests_read(origin, tmp_path):
+    """The history step leaves no blob of main's history missing (#5816).
+
+    Before it fetched blobs, --unshallow on the blob-less image clone brought
+    commits and trees only, and the provenance tests, which read old blobs
+    with GIT_NO_LAZY_FETCH=1, failed with "Unavailable legacy evidence"."""
+    from tests.workflows.test_ci_triggers import load_workflow
+
+    snapshot = tmp_path / "snapshot"
+    assert run("snapshot", str(snapshot), workspace=origin["source"], url=origin["url"]).returncode == 0
+    workspace = tmp_path / "workspace"
+    shutil.copytree(snapshot, workspace, symlinks=True)
+    ref = "refs/remotes/pull/7/merge"
+    assert run("checkout", origin["merge"], ref, workspace=workspace, url=origin["url"]).returncode == 0
+    old = git("rev-parse", f"{origin['snapshot']}:gone/old.txt", cwd=workspace)
+
+    job = load_workflow("pr-fast.yml")["jobs"]["pr-tests"]
+    step = next(s for s in job["steps"] if s["name"] == "Fetch the history of main")
+    runner = tmp_path / "runner"
+    runner.mkdir()
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env["RUNNER_TEMP"] = str(runner)
+    done = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=workspace, env=env,
+                          capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+
+    missing = git("rev-list", "--objects", "--missing=print", "HEAD", "refs/remotes/origin/main",
+                  cwd=workspace)
+    assert [line for line in missing.splitlines() if line.startswith("?")] == []
+    offline = {**env, "GIT_NO_LAZY_FETCH": "1"}
+    blob = subprocess.run(["git", "cat-file", "blob", old], cwd=workspace, env=offline,
+                          capture_output=True, text=True)
+    assert blob.returncode == 0 and blob.stdout == "old\n", blob.stderr
+
+
 def test_workflow_falls_back_to_the_full_checkout_without_the_image():
     from tests.workflows.test_ci_triggers import load_workflow
 
@@ -200,3 +235,38 @@ def test_history_step_brings_old_main_blobs_into_the_image_checkout(tmp_path):
         blob = subprocess.run(["git", "cat-file", "-p", spec], cwd=workspace, env=offline,
                               capture_output=True, text=True)
         assert blob.returncode == 0 and blob.stdout == text, (spec, blob.stderr)
+
+
+def test_build_keeps_the_warmed_test_environment(origin, tmp_path):
+    """`uv cache prune` deletes cached `uv run --with` environments (uv 0.14).
+
+    A prune after the warm-up left the image without the gate's assetutilities
+    environment, so every runner installed 145 packages again (about 21 s).
+    Run `build` with logging stand-ins for uv and mksquashfs: no prune may follow
+    the warm-up command."""
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    calls = tmp_path / "uv-calls.txt"
+    (stubs / "uv").write_text(f'#!/bin/sh\necho "$*" >> "{calls}"\n', encoding="utf-8")
+    (stubs / "mksquashfs").write_text('#!/bin/sh\ntouch "$3"\n', encoding="utf-8")
+    for stub in stubs.iterdir():
+        stub.chmod(0o755)
+    workspace = origin["source"]
+    (workspace / "tests").mkdir(exist_ok=True)
+    (workspace / "tests/OWNERS.toml").write_text('[shards.cfd]\nextras = ["test", "cfd"]\n', encoding="utf-8")
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env.update(PATH=f"{stubs}{os.pathsep}{env['PATH']}", TMPDIR=str(scratch), CI_IMAGE_SUDO="",
+               CI_IMAGE_ENV_DIR=str(tmp_path / "dm-ci"), CI_IMAGE_WORKSPACE=str(workspace),
+               REPOSITORY_URL=origin["url"])
+    result = subprocess.run(["bash", str(SCRIPT), "build", str(tmp_path / "image.sqfs")], env=env,
+                            capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stderr
+    lines = calls.read_text(encoding="utf-8").splitlines()
+    warm = [i for i, line in enumerate(lines)
+            if line.startswith("run ") and "--extra test --with assetutilities @ git+" in line]
+    assert len(warm) == 1, lines
+    assert not [line for line in lines[warm[0]:] if line.startswith("cache prune")], lines
+    # The extras' wheels are still cached before the warm-up.
+    assert any("sync" in line and "--extra cfd" in line for line in lines[:warm[0]]), lines

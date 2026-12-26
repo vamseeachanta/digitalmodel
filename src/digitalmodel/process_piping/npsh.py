@@ -1,4 +1,4 @@
-"""Pump suction screen: net positive suction head available (NPSHa) and margin.
+"""Pump suction screen (NPSHa and margin) and total dynamic head (TDH).
 
 SI units. Steady energy balance from the suction liquid surface to the pump
 suction datum (impeller eye centreline):
@@ -17,12 +17,16 @@ recommendation for the application); no default margin is applied. Not
 covered: dissolved-gas release, transient suction pressure, NPSHr correction
 for liquids other than cold water, and inducer or suction-specific-speed
 checks.
+
+A result that overflows a float (an infinite or undefined head) raises
+ValueError; it is never returned (#7112, F11).
 """
 
 from dataclasses import dataclass
 from fractions import Fraction
+from math import isfinite
 
-from ._basis import nonnegative, positive
+from ._basis import _isfinite, is_real, nonnegative, positive
 
 GRAVITY_M_S2 = 9.80665
 
@@ -64,12 +68,14 @@ def npsh_available(
             "vapour_pressure_pa_abs exceeds surface_pressure_pa_abs: "
             "the liquid boils at the surface"
         )
-    rho_g = density_kg_m3 * GRAVITY_M_S2
-    return (
-        (surface_pressure_pa_abs - vapour_pressure_pa_abs) / rho_g
-        + surface_height_m
-        - suction_loss_m
+    rho_g = float(density_kg_m3) * GRAVITY_M_S2
+    npsha = (
+        (float(surface_pressure_pa_abs) - float(vapour_pressure_pa_abs)) / rho_g
+        + float(surface_height_m)
+        - float(suction_loss_m)
     )
+    _no_overflow(npsha_m=npsha, pressure_head_m=float(surface_pressure_pa_abs) / rho_g)
+    return npsha
 
 
 def check_suction(
@@ -124,8 +130,90 @@ def check_suction(
 
 
 def _finite(**values: float) -> None:
+    """Finite real scalars; an integer too large for a float is a ValueError (F11)."""
     for name, value in values.items():
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        if not is_real(value) or not _isfinite(name, value):
             raise ValueError(f"{name} must be a finite number")
-        if value != value or value in (float("inf"), float("-inf")):
-            raise ValueError(f"{name} must be a finite number")
+
+
+def _no_overflow(**values: float) -> None:
+    """Refuse a computed head that overflowed a float (inf or nan), F11."""
+    for name, value in values.items():
+        if not isfinite(value):
+            raise ValueError(f"{name} overflowed a float ({value!r}); check the inputs")
+
+
+@dataclass(frozen=True)
+class PumpHead:
+    pressure_head_m: float
+    static_head_m: float
+    velocity_head_m: float
+    loss_head_m: float
+    tdh_m: float
+    notes: tuple[str, ...]
+
+
+def total_dynamic_head(
+    *,
+    source_pressure_pa: float,
+    destination_pressure_pa: float,
+    density_kg_m3: float,
+    source_elevation_m: float,
+    destination_elevation_m: float,
+    suction_loss_m: float,
+    discharge_loss_m: float,
+    source_velocity_m_s: float = 0.0,
+    destination_velocity_m_s: float = 0.0,
+) -> PumpHead:
+    """Pump total dynamic head (TDH) in metres of liquid, steady energy balance.
+
+        TDH = (p_dest - p_src) / (rho g) + (z_dest - z_src)
+              + (v_dest^2 - v_src^2) / (2 g) + h_suction + h_discharge
+
+    Taken from the source liquid surface to the destination point. Both
+    pressures are on the same basis (both absolute or both gauge). Elevations
+    share one datum. Losses are the friction plus minor losses at the duty flow,
+    for example from water_pipelines.rising_main.darcy_weisbach_head_loss.
+    Velocities default to zero (large vessels). A negative TDH is reported:
+    the flow then runs by gravity and pressure without a pump.
+    """
+    _finite(
+        source_pressure_pa=source_pressure_pa,
+        destination_pressure_pa=destination_pressure_pa,
+        source_elevation_m=source_elevation_m,
+        destination_elevation_m=destination_elevation_m,
+    )
+    positive(density_kg_m3=density_kg_m3)
+    nonnegative(
+        suction_loss_m=suction_loss_m,
+        discharge_loss_m=discharge_loss_m,
+        source_velocity_m_s=source_velocity_m_s,
+        destination_velocity_m_s=destination_velocity_m_s,
+    )
+    rho_g = float(density_kg_m3) * GRAVITY_M_S2
+    pressure = (float(destination_pressure_pa) - float(source_pressure_pa)) / rho_g
+    static = float(destination_elevation_m) - float(source_elevation_m)
+    v_dest = float(destination_velocity_m_s)
+    v_src = float(source_velocity_m_s)
+    # v * v gives inf on overflow; float ** 2 raises OverflowError (F11).
+    velocity = (v_dest * v_dest - v_src * v_src) / (2.0 * GRAVITY_M_S2)
+    loss = float(suction_loss_m) + float(discharge_loss_m)
+    tdh = pressure + static + velocity + loss
+    _no_overflow(
+        pressure_head_m=pressure,
+        static_head_m=static,
+        velocity_head_m=velocity,
+        loss_head_m=loss,
+        tdh_m=tdh,
+    )
+    notes = ["Pressures must share one basis (both absolute or both gauge)."]
+    if tdh <= 0:
+        notes.append("TDH is not positive: the flow runs by gravity and pressure alone.")
+    return PumpHead(
+        pressure_head_m=pressure,
+        static_head_m=static,
+        velocity_head_m=velocity,
+        loss_head_m=loss,
+        tdh_m=tdh,
+        notes=tuple(notes),
+    )

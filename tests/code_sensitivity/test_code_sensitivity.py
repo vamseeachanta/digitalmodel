@@ -199,3 +199,19 @@ def test_the_worked_example_table_is_current():
     readme = example.README.read_text(encoding="utf-8")
     assert f"{example.START}\n{example.table(example.run())}\n{example.END}" in readme
     assert example.FIGURE.is_file()
+
+
+def test_comparable_pass_and_fail_are_reported_even_if_chosen_has_no_verdict():
+    from dataclasses import replace
+    from digitalmodel.code_sensitivity import CodeEntry, CodeRun
+    from digitalmodel.code_sensitivity.core import run_module
+
+    def entry(label, verdict):
+        return CodeEntry(label, "synthetic", lambda _: CodeRun(1.0, verdict, {}, "synthetic"), "test")
+
+    module = replace(REGISTRY["towline_mbl"], codes=(
+        entry("chosen", None), entry("passes", True), entry("fails", False),
+    ))
+    result = run_module(module, {"bollard_pull_t": 60}, "chosen")
+    assert result["verdict_changes"]
+    assert result["codes_with_another_verdict"] == []  # no pairwise verdict against the chosen code

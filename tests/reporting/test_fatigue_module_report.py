@@ -49,9 +49,10 @@ def assert_hand_values(data):
     assert nb["damage_rate_per_s"] == pytest.approx(rate, rel=1e-6, abs=0)
     assert nb["damage_rate_per_s"] == pytest.approx(1.452980e-10, rel=1e-6, abs=0)
     assert nb["life_s"] == pytest.approx(1 / rate, rel=1e-6, abs=0)
-    # F1 (open): default cap returns 1e7 forward while the inverse gives 10 MPa at 1e9.
+    # F1 (closed, #6738): the cap gives 1e7 forward; past the cap the inverse
+    # is the fatigue limit, 0 MPa, not (A/1e9)^(1/3) = 10 MPa.
     assert data["cap_probe"]["forward_cycles"] == pytest.approx(1e7, **EXACT)
-    assert data["cap_probe"]["inverse_stress_at_A_over_S_m_MPa"] == pytest.approx(10.0, rel=1e-12)
+    assert data["cap_probe"]["inverse_stress_at_A_over_S_m_MPa"] == 0.0
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -96,3 +97,66 @@ def test_rendered_miner_step_is_unambiguous():
     assert 2 / 10**6 + 1 / (1.25 * 10**5) == pytest.approx(1e-5, rel=1e-12)
     assert "D = 2/10⁶ + 1/(1.25 × 10⁵) = 2 × 10⁻⁶ + 8 × 10⁻⁶ = 10⁻⁵." in section
     assert "1/1.25 × 10⁵" not in section
+
+
+def _manifest():
+    return json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+
+
+def test_reviewed_revision_holds_the_bound_source_bytes():
+    # #5921 after-merge read: the report named the pre-fix commit while binding
+    # the post-fix damage_accumulation.py digest.
+    module = builder()
+    try:
+        module.kit.check_reviewed_revision(module.SPEC, _manifest())
+    except LookupError as error:
+        pytest.skip(str(error))
+
+
+def test_reviewed_revision_is_in_the_history_of_head():
+    # #7529: a squash merge leaves a branch-only commit out of main, and the
+    # main-after-merge clone, which fetches main only, then cannot find it.
+    module = builder()
+    revision = module.SPEC.reviewed_revision
+    if module.kit._git("cat-file", "-e", f"{revision}^{{commit}}").returncode:
+        if module.kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+            pytest.skip(f"{revision} is not in this shallow checkout")
+    ancestor = module.kit._git("merge-base", "--is-ancestor", revision, "HEAD")
+    assert ancestor.returncode == 0, f"reviewed revision {revision} is not in the history of HEAD"
+
+
+@pytest.mark.parametrize("revision", [
+    "7b434eb4ded08a52c121bd37975f2119a723cb2c",  # pre-fix accumulator
+    "7b434eb4ded0",  # abbreviated
+    "7B434EB4DED08A52C121BD37975F2119A723CB2C",  # upper case
+    "0" * 40,  # well formed, not a commit
+    "nan",
+    "",
+])
+def test_wrong_or_malformed_revision_is_refused(revision):
+    module = builder()
+    spec = copy.copy(module.SPEC)
+    spec.reviewed_revision = revision
+    manifest = dict(_manifest(), reviewed_source_revision=revision)
+    try:
+        with pytest.raises(AssertionError):
+            module.kit.check_reviewed_revision(spec, manifest)
+    except LookupError as error:
+        pytest.skip(str(error))
+
+
+def test_source_missing_from_manifest_or_revision_is_refused():
+    module = builder()
+    manifest = _manifest()
+    sources = dict(manifest["sources"])
+    sources.pop("src/digitalmodel/structural/fatigue/damage_accumulation.py")
+    with pytest.raises(AssertionError, match="not bound"):
+        module.kit.check_reviewed_revision(module.SPEC, dict(manifest, sources=sources))
+    spec = copy.copy(module.SPEC)
+    spec.sources = [*spec.sources, "src/digitalmodel/structural/fatigue/no_such_module.py"]
+    sources = dict(manifest["sources"], **{spec.sources[-1]: "0" * 64})
+    try:
+        with pytest.raises(AssertionError, match="does not exist"):
+            module.kit.check_reviewed_revision(spec, dict(manifest, sources=sources))
+    except LookupError as error:
+        pytest.skip(str(error))

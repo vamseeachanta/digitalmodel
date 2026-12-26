@@ -1,0 +1,391 @@
+# ABOUTME: Closed-form thermal resistance and convection relations at chosen inputs, evaluated with
+# ABOUTME: Python math outside digitalmodel; #161
+source_type: literature
+source_description: 'Closed-form steady thermal resistance and convection relations (Bergman, Lavine, Incropera and DeWitt,
+  7th ed., chapters 3, 7 and 8): plane wall, cylindrical shell, series and parallel circuits, node temperature, straight fin
+  efficiency and fin arrays, Dittus-Boelter, Gnielinski and flat-plate correlations. Inputs are synthetic test choices, not
+  values printed in the source. Outputs are the formulas evaluated in double precision with Python math outside digitalmodel
+  (comparator class closed-form).'
+extracted_date: '2026-12-24'
+category: thermal
+subcategory: closed_form_thermal
+worked_examples:
+- id: plane_wall_1
+  description: Plane wall 0.2 m thick, k 0.72 W/(m K), face area 10 m2
+  provenance_type: closed_form_evaluation
+  source: Bergman, T.L., Lavine, A.S., Incropera, F.P. and DeWitt, D.P., Fundamentals of Heat and Mass Transfer, 7th edition,
+    John Wiley and Sons, 2011
+  source_version: 7th edition (2011)
+  source_section: Chapter 3, one-dimensional steady conduction, plane wall thermal resistance. Chapter, section, equation
+    and table numbers are those named in the engine docstrings and the thermal README; they were not re-confirmed against
+    a copy of the source in this change.
+  formula: R = L/(k A)
+  inputs:
+    thickness: 0.2
+    conductivity: 0.72
+    area: 10.0
+  input_units:
+    thickness: m
+    conductivity: W/(m K)
+    area: m2
+  outputs:
+    R: 0.027777777777777783
+  output_units:
+    R: K/W
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations (the
+    engine uses fsum, log1p or a rescaled reciprocal sum in places), so only operation order and rounding separate them; 1e-12
+    relative bounds that with margin.
+  use_as_test: true
+- id: cylinder_shell_1
+  description: 'Insulation shell on a pipe: r_i 0.05 m, r_o 0.08 m, k 0.055 W/(m K), length 1 m'
+  provenance_type: closed_form_evaluation
+  source: Bergman, T.L., Lavine, A.S., Incropera, F.P. and DeWitt, D.P., Fundamentals of Heat and Mass Transfer, 7th edition,
+    John Wiley and Sons, 2011
+  source_version: 7th edition (2011)
+  source_section: Chapter 3, radial conduction through a cylindrical shell. Chapter, section, equation and table numbers are
+    those named in the engine docstrings and the thermal README; they were not re-confirmed against a copy of the source in
+    this change.
+  formula: R = ln(r_o/r_i)/(2 pi k L)
+  inputs:
+    inner_radius: 0.05
+    outer_radius: 0.08
+    conductivity: 0.055
+    length: 1.0
+  input_units:
+    inner_radius: m
+    outer_radius: m
+    conductivity: W/(m K)
+    length: m
+  outputs:
+    R: 1.3600618339198056
+  output_units:
+    R: K/W
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations (the
+    engine uses fsum, log1p or a rescaled reciprocal sum in places), so only operation order and rounding separate them; 1e-12
+    relative bounds that with margin.
+  use_as_test: true
+- id: series_parallel_1
+  description: Three resistances in series and, separately, three in parallel
+  provenance_type: closed_form_evaluation
+  source: Bergman, T.L., Lavine, A.S., Incropera, F.P. and DeWitt, D.P., Fundamentals of Heat and Mass Transfer, 7th edition,
+    John Wiley and Sons, 2011
+  source_version: 7th edition (2011)
+  source_section: 'Chapter 3, thermal circuits: series and parallel resistances. Chapter, section, equation and table numbers
+    are those named in the engine docstrings and the thermal README; they were not re-confirmed against a copy of the source
+    in this change.'
+  formula: R_series = sum(R_i); R_parallel = 1/sum(1/R_i)
+  inputs:
+    series:
+    - 0.1
+    - 0.25
+    - 0.05
+    parallel:
+    - 0.2
+    - 0.3
+    - 0.6
+  input_units:
+    series: K/W
+    parallel: K/W
+  outputs:
+    R_series: 0.4
+    R_parallel: 0.1
+  output_units:
+    R_series: K/W
+    R_parallel: K/W
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations (the
+    engine uses fsum, log1p or a rescaled reciprocal sum in places), so only operation order and rounding separate them; 1e-12
+    relative bounds that with margin.
+  use_as_test: true
+- id: composite_wall_node_1
+  description: Wall 0.15 m thick, k 0.5 W/(m K), area 4 m2, inside h 10 W/(m2 K), outside h 25 W/(m2 K); 600 W rejected to
+    -5 C ambient
+  provenance_type: closed_form_evaluation
+  source: Bergman, T.L., Lavine, A.S., Incropera, F.P. and DeWitt, D.P., Fundamentals of Heat and Mass Transfer, 7th edition,
+    John Wiley and Sons, 2011
+  source_version: 7th edition (2011)
+  source_section: Chapter 3, thermal circuit with convection and conduction in series; node temperature T = T_inf + q R_tot.
+    Chapter, section, equation and table numbers are those named in the engine docstrings and the thermal README; they were
+    not re-confirmed against a copy of the source in this change.
+  formula: R_tot = 1/(h_i A) + L/(k A) + 1/(h_o A); T_node = T_amb + Q R_tot
+  inputs:
+    h_inside: 10.0
+    h_outside: 25.0
+    thickness: 0.15
+    conductivity: 0.5
+    area: 4.0
+    heat_load: 600.0
+    ambient: -5.0
+  input_units:
+    h_inside: W/(m2 K)
+    h_outside: W/(m2 K)
+    thickness: m
+    conductivity: W/(m K)
+    area: m2
+    heat_load: W
+    ambient: degC
+  outputs:
+    R_total: 0.11
+    T_node: 61.0
+  output_units:
+    R_total: K/W
+    T_node: degC
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations (the
+    engine uses fsum, log1p or a rescaled reciprocal sum in places), so only operation order and rounding separate them; 1e-12
+    relative bounds that with margin.
+  use_as_test: true
+- id: fin_efficiency_1
+  description: Straight rectangular aluminium-like fin, 20 mm high, 50 mm wide, 1 mm thick, h 50 W/(m2 K)
+  provenance_type: closed_form_evaluation
+  source: Bergman, T.L., Lavine, A.S., Incropera, F.P. and DeWitt, D.P., Fundamentals of Heat and Mass Transfer, 7th edition,
+    John Wiley and Sons, 2011
+  source_version: 7th edition (2011)
+  source_section: 'Chapter 3, extended surfaces: straight fin of uniform cross section with an adiabatic tip. Chapter, section,
+    equation and table numbers are those named in the engine docstrings and the thermal README; they were not re-confirmed
+    against a copy of the source in this change.'
+  formula: m = sqrt(h P/(k A_c)), P = 2(w + t), A_c = w t; eta = tanh(m H)/(m H); transverse Bi = h A_c/(k P) < 0.1
+  inputs:
+    height: 0.02
+    width: 0.05
+    thickness: 0.001
+    conductivity: 200.0
+    h: 50.0
+  input_units:
+    height: m
+    width: m
+    thickness: m
+    conductivity: W/(m K)
+    h: W/(m2 K)
+  outputs:
+    m: 22.583179581272432
+    mH: 0.45166359162544867
+    eta: 0.9371256109341353
+    Bi: 0.00012254901960784314
+  output_units:
+    m: 1/m
+    mH: '-'
+    eta: '-'
+    Bi: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations (the
+    engine uses fsum, log1p or a rescaled reciprocal sum in places), so only operation order and rounding separate them; 1e-12
+    relative bounds that with margin.
+  use_as_test: true
+- id: fin_array_1
+  description: Ten fins of fin_efficiency_1 on 0.004 m2 of exposed base; zero-fin case gives the bare base
+  provenance_type: closed_form_evaluation
+  source: Bergman, T.L., Lavine, A.S., Incropera, F.P. and DeWitt, D.P., Fundamentals of Heat and Mass Transfer, 7th edition,
+    John Wiley and Sons, 2011
+  source_version: 7th edition (2011)
+  source_section: 'Chapter 3, fin arrays: overall surface resistance with fin efficiency. Chapter, section, equation and table
+    numbers are those named in the engine docstrings and the thermal README; they were not re-confirmed against a copy of
+    the source in this change.'
+  formula: R = 1/[h (A_b + N eta P H)]; N = 0 gives 1/(h A_b)
+  inputs:
+    height: 0.02
+    width: 0.05
+    thickness: 0.001
+    conductivity: 200.0
+    h: 50.0
+    fin_count: 10
+    exposed_base_area: 0.004
+  input_units:
+    height: m
+    width: m
+    thickness: m
+    conductivity: W/(m K)
+    h: W/(m2 K)
+    fin_count: '-'
+    exposed_base_area: m2
+  outputs:
+    R: 0.8651505997694076
+    R_no_fins: 5.0
+  output_units:
+    R: K/W
+    R_no_fins: K/W
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations (the
+    engine uses fsum, log1p or a rescaled reciprocal sum in places), so only operation order and rounding separate them; 1e-12
+    relative bounds that with margin.
+  use_as_test: true
+- id: dittus_boelter_heating_1
+  description: Water-like fluid in a 20 mm smooth tube, Re 50000, Pr 4, fluid heating; exponent n = 0.4
+  provenance_type: closed_form_evaluation
+  source: Bergman, T.L., Lavine, A.S., Incropera, F.P. and DeWitt, D.P., Fundamentals of Heat and Mass Transfer, 7th edition,
+    John Wiley and Sons, 2011
+  source_version: 7th edition (2011)
+  source_section: Chapter 8, fully developed turbulent flow in a circular tube (Dittus-Boelter). Chapter, section, equation
+    and table numbers are those named in the engine docstrings and the thermal README; they were not re-confirmed against
+    a copy of the source in this change.
+  formula: Nu = 0.023 Re^0.8 Pr^n, n = 0.4 heating, 0.3 cooling; h = Nu k/D_h
+  inputs:
+    reynolds: 50000.0
+    prandtl: 4.0
+    conductivity: 0.6
+    hydraulic_diameter: 0.02
+    length: 1.0
+    fluid_mode: heating
+  input_units:
+    reynolds: '-'
+    prandtl: '-'
+    conductivity: W/(m K)
+    hydraulic_diameter: m
+    length: m
+    fluid_mode: '-'
+  outputs:
+    Nu: 230.0000000000001
+    h: 6900.000000000003
+  output_units:
+    Nu: '-'
+    h: W/(m2 K)
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations (the
+    engine uses fsum, log1p or a rescaled reciprocal sum in places), so only operation order and rounding separate them; 1e-12
+    relative bounds that with margin.
+  use_as_test: true
+- id: dittus_boelter_cooling_1
+  description: Water-like fluid in a 20 mm smooth tube, Re 50000, Pr 4, fluid cooling; exponent n = 0.3
+  provenance_type: closed_form_evaluation
+  source: Bergman, T.L., Lavine, A.S., Incropera, F.P. and DeWitt, D.P., Fundamentals of Heat and Mass Transfer, 7th edition,
+    John Wiley and Sons, 2011
+  source_version: 7th edition (2011)
+  source_section: Chapter 8, fully developed turbulent flow in a circular tube (Dittus-Boelter). Chapter, section, equation
+    and table numbers are those named in the engine docstrings and the thermal README; they were not re-confirmed against
+    a copy of the source in this change.
+  formula: Nu = 0.023 Re^0.8 Pr^n, n = 0.4 heating, 0.3 cooling; h = Nu k/D_h
+  inputs:
+    reynolds: 50000.0
+    prandtl: 4.0
+    conductivity: 0.6
+    hydraulic_diameter: 0.02
+    length: 1.0
+    fluid_mode: cooling
+  input_units:
+    reynolds: '-'
+    prandtl: '-'
+    conductivity: W/(m K)
+    hydraulic_diameter: m
+    length: m
+    fluid_mode: '-'
+  outputs:
+    Nu: 200.22662955810864
+    h: 6006.798886743259
+  output_units:
+    Nu: '-'
+    h: W/(m2 K)
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations (the
+    engine uses fsum, log1p or a rescaled reciprocal sum in places), so only operation order and rounding separate them; 1e-12
+    relative bounds that with margin.
+  use_as_test: true
+- id: gnielinski_1
+  description: Smooth 10 mm tube, Re 20000, Pr 5, length 0.5 m
+  provenance_type: closed_form_evaluation
+  source: Bergman, T.L., Lavine, A.S., Incropera, F.P. and DeWitt, D.P., Fundamentals of Heat and Mass Transfer, 7th edition,
+    John Wiley and Sons, 2011
+  source_version: 7th edition (2011)
+  source_section: Chapter 8, Gnielinski correlation with the smooth-tube friction factor (0.790 ln Re - 1.64)^-2. Chapter,
+    section, equation and table numbers are those named in the engine docstrings and the thermal README; they were not re-confirmed
+    against a copy of the source in this change.
+  formula: f = (0.790 ln Re - 1.64)^-2; Nu = (f/8)(Re - 1000) Pr/[1 + 12.7 (f/8)^0.5 (Pr^(2/3) - 1)]; h = Nu k/D_h
+  inputs:
+    reynolds: 20000.0
+    prandtl: 5.0
+    conductivity: 0.6
+    hydraulic_diameter: 0.01
+    length: 0.5
+  input_units:
+    reynolds: '-'
+    prandtl: '-'
+    conductivity: W/(m K)
+    hydraulic_diameter: m
+    length: m
+  outputs:
+    f: 0.026151429145930653
+    Nu: 129.55371649592487
+    h: 7773.222989755492
+  output_units:
+    f: '-'
+    Nu: '-'
+    h: W/(m2 K)
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations (the
+    engine uses fsum, log1p or a rescaled reciprocal sum in places), so only operation order and rounding separate them; 1e-12
+    relative bounds that with margin.
+  use_as_test: true
+- id: flat_plate_laminar_1
+  description: Air-like flow over an isothermal plate 0.5 m long, Re_L 2e5, Pr 0.71
+  provenance_type: closed_form_evaluation
+  source: Bergman, T.L., Lavine, A.S., Incropera, F.P. and DeWitt, D.P., Fundamentals of Heat and Mass Transfer, 7th edition,
+    John Wiley and Sons, 2011
+  source_version: 7th edition (2011)
+  source_section: Chapter 7, laminar flow over an isothermal flat plate, average Nusselt number. Chapter, section, equation
+    and table numbers are those named in the engine docstrings and the thermal README; they were not re-confirmed against
+    a copy of the source in this change.
+  formula: Nu_L = 0.664 Re_L^0.5 Pr^(1/3); h = Nu_L k/L
+  inputs:
+    reynolds: 200000.0
+    prandtl: 0.71
+    conductivity: 0.0263
+    length: 0.5
+  input_units:
+    reynolds: '-'
+    prandtl: '-'
+    conductivity: W/(m K)
+    length: m
+  outputs:
+    Nu: 264.9125461374562
+    h: 13.934399926830197
+  output_units:
+    Nu: '-'
+    h: W/(m2 K)
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations (the
+    engine uses fsum, log1p or a rescaled reciprocal sum in places), so only operation order and rounding separate them; 1e-12
+    relative bounds that with margin.
+  use_as_test: true
+- id: flat_plate_mixed_1
+  description: Air-like flow over an isothermal plate 2 m long, Re_L 2e6, Pr 0.71, transition at Re_x 5e5
+  provenance_type: closed_form_evaluation
+  source: Bergman, T.L., Lavine, A.S., Incropera, F.P. and DeWitt, D.P., Fundamentals of Heat and Mass Transfer, 7th edition,
+    John Wiley and Sons, 2011
+  source_version: 7th edition (2011)
+  source_section: Section 7.2.3, Eq. 7.38 (mixed boundary layer, Re_x,c = 5e5); range from Table 7.7. Chapter, section, equation
+    and table numbers are those named in the engine docstrings and the thermal README; they were not re-confirmed against
+    a copy of the source in this change.
+  formula: Nu_L = (0.037 Re_L^0.8 - 871) Pr^(1/3); h = Nu_L k/L
+  inputs:
+    reynolds: 2000000.0
+    prandtl: 0.71
+    conductivity: 0.0263
+    length: 2.0
+  input_units:
+    reynolds: '-'
+    prandtl: '-'
+    conductivity: W/(m K)
+    length: m
+  outputs:
+    Nu: 2849.1153571542327
+    h: 37.46586694657816
+  output_units:
+    Nu: '-'
+    h: W/(m2 K)
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. Engine and formula perform the same few floating-point operations (the
+    engine uses fsum, log1p or a rescaled reciprocal sum in places), so only operation order and rounding separate them; 1e-12
+    relative bounds that with margin.
+  use_as_test: true

@@ -1,0 +1,1 @@
+- `tests/contracts/mcp_ported_functions.yaml` pins `nonstructural_seismic_force` (Fp 50 kN) and `equipment_pad_bearing_check` (bearing q_max 31.09 kPa) at their Deckhand tool examples (part of #8061).

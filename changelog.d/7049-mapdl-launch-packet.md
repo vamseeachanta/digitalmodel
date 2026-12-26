@@ -1,0 +1,1 @@
+- `ANSYSRunner` and `MapdlQueue` adopt the launch packet: `ANSYSRunner.launch_packet()` and `MapdlQueue.launch_packets()` record the deck, executable and argv, and `ANSYSRunConfig.approved_launch_packet` or `MapdlQueue(approved_launch_packets=...)` refuses a differing launch with `failure_kind="launch_packet"` (part of #7049).

@@ -1,0 +1,1 @@
+- `compare_with_prediction` now requires the screened mode (no default mode 1; fractional or Boolean modes refused), refuses nonfinite or negative measured damage rates instead of reporting no damage, and reports rates equal to within roundoff as equal (#5938 follow-up).

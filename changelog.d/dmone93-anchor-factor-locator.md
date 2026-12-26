@@ -1,0 +1,1 @@
+- Anchor screening factor 1.5 is labelled a project assumption: the DNV-OS-E301 July 2021 clause and factor are unverified, and the October 2010 locator (Ch.2 Sec.4 F101) is named separately as 2010. The mooring one-pager now advertises the ABS April 2022 DEC quasi-static line factors 2.00/1.43 that the screen uses (#6067).

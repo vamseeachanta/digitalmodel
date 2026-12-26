@@ -168,15 +168,35 @@ def test_asme_viii_rows_disagree_with_their_own_knee():
     # 82.7 MPa, stated knee 1e6 cycles.
     #   S(1e6) = 10**((13.60 - 6) / 3.5) = 10**2.1714 = 148.4 MPa, not 82.7.
     #   N(82.7) = 10**(13.60 - 3.5 * log10(82.7)) = 10**6.889 = 7.74e6.
-    # Bolting-110: N(48.3) = 10**(17.90 - 5 * 1.6839) = 10**9.480 = 3.02e9.
-    # Every row reaches its fatigue limit between 4e6 and 3e9 cycles, so the
-    # constants are not the curves they are labelled as.
-    hand = {"Ferritic-110": 7.74e6, "Bolting-110": 3.02e9}
+    # Bolting-110: N(48.3) = 10**(17.90 - 5 * 1.683947) = 10**9.480264
+    #   = 3,021,790,463 cycles (the largest).
+    # Austenitic-110: N(93.1) = 10**(13.50 - 3.5 * 1.968950) = 10**6.608676
+    #   = 4,061,403 cycles (the smallest).
+    # Every row reaches its fatigue limit between about 4.06 million and
+    # 3.02 billion cycles, so the constants are not the curves they are
+    # labelled as (#5886 review: the bound was misstated as 3e9).
+    hand = {
+        "Ferritic-110": 7.74e6, "Austenitic-110": 4.061403e6,
+        "Bolting-110": 3.021790e9,
+    }
+    n_at_limits = []
     for c in get_catalog().curves:
         if not c.curve_id.startswith("ASME-VIII:"):
             continue
         assert c.n_transition == 1e6
         n_at_limit = 10 ** (c.log_a1 - c.m1 * math.log10(c.endurance_limit))
-        assert 4e6 < n_at_limit < 3.1e9
+        n_at_limits.append(n_at_limit)
         if c.curve_class in hand:
             assert n_at_limit == pytest.approx(hand[c.curve_class], rel=1e-2)
+    assert min(n_at_limits) == pytest.approx(4.061403e6, rel=1e-6)
+    assert max(n_at_limits) == pytest.approx(3.021790e9, rel=1e-6)
+
+
+def test_asme_refusal_states_the_bounds_it_tests():
+    # The refusal text must state the range the test above computes
+    # (#5886 review: it said "between 4e6 and 3e9", which excludes
+    # Bolting-110 at 3.02e9).
+    rec = next(c for c in get_catalog().curves if c.curve_id == "ASME-VIII:Bolting-110:air")
+    assert "3e9" not in rec.unconfirmed
+    assert "4.06 million" in rec.unconfirmed
+    assert "3.02 billion" in rec.unconfirmed
