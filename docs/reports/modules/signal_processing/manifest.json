@@ -1,0 +1,23 @@
+{
+  "artifacts": {
+    "README.md": "4f9705ee727b7cd6ca09548010cfe14f7f85e29118b7c63c81fa24dcea1c17c4",
+    "changes.json": "f324c8e95c7ef073c7e0afc5c488e52529ed0dd8a16f4adf21a262201414139c",
+    "index.html": "d5b801889446f7656b778c0f8526f7e968ec53ae48f14333185bfff62c8c78b8",
+    "results.json": "596a511d95c357a7da420807d7609e8a1adc51c3584eaa30a72172800af4fd6e"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_signal_processing_module_report.py": "ad44a08b83a62f0febade30e6cc3eb9271a4ff318b85070f73fafeb948f8973a",
+    "src/digitalmodel/fatigue/counting_contract.py": "3a5f30fecbb1471c35128d460f80b6279e32182e0a21ceddbfa6e2c0ce1021dc",
+    "src/digitalmodel/signal_processing/signal_analysis/core/__init__.py": "6412e2726d59b599063613a4cf824fb8b7134d4027cc88e3a2abc2da4dda9048",
+    "src/digitalmodel/signal_processing/signal_analysis/core/rainflow.py": "cc5fa74cd30d1debccb939fe3568fb05b12439254dbb22e04fc34b8b5a292957",
+    "src/digitalmodel/signal_processing/signal_analysis/core/spectral.py": "db97d19d4e7c0f85d4b21bec1a5b464d0db8d5beb4bcc53fcef1ba3e7dee5f57",
+    "src/digitalmodel/signal_processing/signal_analysis/core/timeseries.py": "543b4eb1a0aab73c45f5c434c6b35cf4c8a15109ef01146bddf1e0876258dad8",
+    "src/digitalmodel/structural/rainflow_cycles.py": "35188d6ca040cc8e5141a37e9736afeb7c69f9196182fc31e86cb45f63c32cd3",
+    "tests/reporting/test_signal_processing_module_report.py": "1043d898689a9967300b9ac96c111be2842772550907592e43c857c3c71adcf5",
+    "tests/signal_processing/signal_analysis/test_spectral_input_refusals_7847.py": "626001e4a3ae32851fe1728cd38b19199cc4b619dd3be581f4add805c18a1877"
+  }
+}

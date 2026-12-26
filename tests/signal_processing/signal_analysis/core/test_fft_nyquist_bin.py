@@ -3,9 +3,10 @@
 """Input domain of the FFT path of SpectralAnalyzer (#6002 follow-up, PR 6095).
 
 The Nyquist row and the one-sided PSD are on main (#6000). These checks
-cover what this PR adds on top: the FFT sampling rate is checked with
-digitalmodel.common.validate, the detrend name is checked, and compute_psd
-puts the analyzer's method back when an input is refused. NaN samples are
+cover what this PR adds on top: the sampling rate of every method is
+checked with digitalmodel.common.validate (non-real rates raise TypeError),
+and compute_psd puts the analyzer's method back when an input is refused.
+The detrend check is main's (#7847). NaN samples are
 left to propagate, as main's #5994 and #6000 tests require.
 
 Reference record: x = [3, 0, 1, 0] at 4 Hz, detrend 'none'. X = [4, 2, 4]
@@ -65,16 +66,34 @@ def test_non_real_analyzer_rate_raises_type_error(fs):
 @pytest.mark.parametrize(
     "fs", [False, np.bool_(False), np.ma.masked, ""], ids=repr
 )
-def test_falsy_non_real_rate_does_not_fall_back(fs):
-    """On main these fell back to the analyzer's 4 Hz and returned [1, 0.5, 1]."""
+def test_falsy_non_real_rate_raises_type_error(fs):
+    """Main reads these as 0 Hz and raises ValueError; they are not rates."""
     with pytest.raises(TypeError, match="sampling_rate must be a real scalar"):
         _psd(fs, analyzer_fs=4)
 
 
-@pytest.mark.parametrize("fs", [0, 0.0], ids=repr)
-def test_zero_rate_still_falls_back_to_analyzer_rate(fs):
-    """Kept from main: an explicit 0 means 'use the analyzer's rate'."""
-    np.testing.assert_allclose(_psd(fs, analyzer_fs=4)["psd"], EXPECTED_PSD)
+@pytest.mark.parametrize("method", ["welch", "periodogram"])
+@pytest.mark.parametrize("fs", NON_REAL_RATES + [np.ma.masked], ids=repr)
+def test_non_real_rate_refused_on_scipy_methods(fs, method):
+    """The rate check sits in _resolve_rate, shared by every method."""
+    analyzer = SpectralAnalyzer(sampling_rate=4, method=method)
+    with pytest.raises(TypeError, match="sampling_rate must be a real scalar"):
+        analyzer.compute_spectrum(RECORD, fs)
+
+
+@pytest.mark.parametrize("fs", NON_REAL_RATES, ids=repr)
+def test_non_real_rate_refused_on_window_averaged_fft(fs):
+    with pytest.raises(TypeError, match="sampling_rate must be a real scalar"):
+        SpectralAnalyzer(sampling_rate=4).window_averaged_fft(
+            RECORD, window_size=4, sampling_rate=fs
+        )
+
+
+@pytest.mark.parametrize("fs", [np.nan, np.inf, -4, 0, 0.0, np.int32(0)], ids=repr)
+def test_bad_real_rate_raises_value_error_not_fallback(fs):
+    """Main's #7847 refuses an explicit 0; it is not replaced by 4 Hz."""
+    with pytest.raises(ValueError, match="sampling_rate must be finite"):
+        _psd(fs, analyzer_fs=4)
 
 
 @pytest.mark.parametrize(
@@ -86,14 +105,6 @@ def test_real_rate_types_accepted(fs):
     s = _psd(fs)
     np.testing.assert_allclose(s["psd"], EXPECTED_PSD, rtol=0, atol=1e-15)
     np.testing.assert_allclose(s["frequency"], [0.0, 1.0, 2.0], rtol=0, atol=0)
-
-
-@pytest.mark.parametrize("detrend", ["lineer", "", None, True, "constant"],
-                         ids=repr)
-def test_unknown_detrend_raises(detrend):
-    """Main silently skipped detrending for any unknown name."""
-    with pytest.raises(ValueError, match="detrend must be"):
-        _psd(4, detrend=detrend)
 
 
 def test_refused_rate_restores_analyzer_method():

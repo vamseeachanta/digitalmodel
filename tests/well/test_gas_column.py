@@ -1,0 +1,125 @@
+"""Golden cases for the real-gas static column and shut-in WHP (#7827).
+
+Synthetic inputs from the issue. Pseudo-criticals, gas gravity and Z are pinned
+at the issue's 1e-6 relative tolerance. Density and gradient carry the issue's
+459.69 vs 459.67 degF-to-degR difference (2.8e-5 relative, wider than the
+issue's 1e-5). The stepwise wellhead pressure is pinned at the issue's 1e-5
+relative tolerance; see the module docstring for the step's convergence test.
+"""
+from __future__ import annotations
+
+import pytest
+
+from digitalmodel.well.tubulars.casing_design import DEFAULT_GAS_GRADIENT_PSI_FT
+from digitalmodel.well.gas_column import (
+    gas_density,
+    gas_gradient_psi_ft,
+    pressure_profile,
+    pseudo_criticals,
+    shut_in_wellhead_pressure,
+    shut_in_wellhead_pressure_ode,
+    z_factor,
+)
+
+ORDER = ("N2", "C1", "CO2", "C2", "H2S", "C3", "iC4", "nC4", "iC5", "nC5", "C6")
+
+CASES = [
+    # composition mol %, p_bh, TVD, T_bh, T_s, (Tpc', Ppc', gamma, Z, rho, G, WHP)
+    ((1, 90, 2, 4, 0, 2, 0.5, 0.5, 0, 0, 0), 10000.0, 15000.0, 250.0, 60.0,
+     (362.241406, 672.159491, 0.630662, 1.387722, 17.279975, 0.12, 8049.4289)),
+    ((0.5, 80, 5, 6, 5, 2, 0.5, 0.5, 0.25, 0.25, 0), 15000.0, 20000.0, 300.0, 70.0,
+     (379.815701, 693.133007, 0.708076, 1.721627, 21.913585, 0.152178, 11754.0172)),
+    ((1, 75, 0, 10, 0, 6, 2, 3, 1, 1, 1), 6000.0, 10000.0, 200.0, 50.0,
+     (418.6924, 659.007, 0.800233, 1.071875, 18.323199, 0.127244, 4610.7495)),
+]
+
+
+def _comp(values):
+    return dict(zip(ORDER, values))
+
+
+@pytest.mark.parametrize("comp,p_bh,tvd,t_bh,t_s,exp", CASES)
+def test_golden_cases(comp, p_bh, tvd, t_bh, t_s, exp):
+    tpc, ppc, gamma, z_exp, rho_exp, g_exp, whp_exp = exp
+    pc = pseudo_criticals(_comp(comp))
+    assert pc.tpc_r == pytest.approx(tpc, rel=1e-6)
+    assert pc.ppc_psia == pytest.approx(ppc, rel=1e-6)
+    assert pc.gamma_g == pytest.approx(gamma, rel=1e-6)
+    z = z_factor(p_bh, t_bh, pc)
+    assert z == pytest.approx(z_exp, rel=1e-6)
+    rho = gas_density(p_bh, t_bh, z, pc.mw)
+    assert rho == pytest.approx(rho_exp, rel=5e-5)
+    assert gas_gradient_psi_ft(p_bh, t_bh, pc) == pytest.approx(g_exp, rel=5e-5)
+    whp = shut_in_wellhead_pressure(p_bh, t_bh, t_s, tvd, _comp(comp))
+    assert whp == pytest.approx(whp_exp, rel=1e-5)
+
+
+def test_zero_depth_returns_bottom_hole_pressure():
+    comp = _comp(CASES[0][0])
+    assert shut_in_wellhead_pressure(10000.0, 250.0, 60.0, 0.0, comp) == 10000.0
+
+
+def test_c7_plus_is_refused():
+    comp = _comp(CASES[0][0]) | {"C7+": 1.0}
+    with pytest.raises(ValueError, match="C7"):
+        pseudo_criticals(comp)
+
+
+def test_profile_runs_bottom_up_and_ends_at_whp():
+    comp, p_bh, tvd, t_bh, t_s, _ = CASES[0]
+    prof = pressure_profile(p_bh, t_bh, t_s, tvd, _comp(comp))
+    assert prof[0].depth_ft == tvd and prof[0].pressure_psia == p_bh
+    assert prof[-1].depth_ft == pytest.approx(0.0, abs=1e-9)
+    assert prof[-1].pressure_psia == shut_in_wellhead_pressure(
+        p_bh, t_bh, t_s, tvd, _comp(comp))
+    assert all(a.pressure_psia > b.pressure_psia for a, b in zip(prof, prof[1:]))
+
+
+def test_bottom_gradient_against_constant_used_by_casing_design():
+    """Records the difference; no assertion on its size."""
+    for comp, p_bh, _tvd, t_bh, _ts, _ in CASES:
+        g = gas_gradient_psi_ft(p_bh, t_bh, pseudo_criticals(_comp(comp)))
+        diff = g - DEFAULT_GAS_GRADIENT_PSI_FT
+        assert diff == pytest.approx(g - 0.1)
+
+
+def test_invalid_inputs():
+    comp = _comp(CASES[0][0])
+    with pytest.raises(ValueError):
+        shut_in_wellhead_pressure(-1.0, 250.0, 60.0, 1000.0, comp)
+    with pytest.raises(ValueError):
+        shut_in_wellhead_pressure(1000.0, 250.0, 60.0, -10.0, comp)
+    with pytest.raises(ValueError):
+        pseudo_criticals({"C1": 0.0})
+    with pytest.raises(ValueError):
+        pseudo_criticals({"Ar": 1.0, "C1": 99.0})
+
+
+@pytest.mark.parametrize("comp,p_bh,tvd,t_bh,t_s,exp", CASES)
+def test_ode_variant_within_issue_tolerance_of_golden_whp(comp, p_bh, tvd, t_bh, t_s, exp):
+    """Issue #7827: an ODE-integrated dp/dz = rho/144 may differ by up to 0.05 %."""
+    whp_exp = exp[-1]
+    whp = shut_in_wellhead_pressure_ode(p_bh, t_bh, t_s, tvd, _comp(comp))
+    assert whp == pytest.approx(whp_exp, rel=5e-4)
+    step = shut_in_wellhead_pressure(p_bh, t_bh, t_s, tvd, _comp(comp))
+    assert whp == pytest.approx(step, rel=5e-4)
+
+
+def test_ode_variant_zero_depth_and_invalid_inputs():
+    comp = _comp(CASES[0][0])
+    assert shut_in_wellhead_pressure_ode(10000.0, 250.0, 60.0, 0.0, comp) == 10000.0
+    with pytest.raises(ValueError):
+        shut_in_wellhead_pressure_ode(10000.0, 250.0, 60.0, -1.0, comp)
+    with pytest.raises(ValueError):
+        shut_in_wellhead_pressure_ode(10000.0, 250.0, 60.0, 1000.0, comp, rtol=0.0)
+
+
+@pytest.mark.parametrize("comp, p_bh, tvd, t_bh, t_s, exp", CASES)
+def test_z_factor_uses_the_shared_gas_pvt_hall_yarborough(comp, p_bh, tvd, t_bh, t_s, exp):
+    import digitalmodel.well.gas_column as gas_column
+    from digitalmodel.production_engineering.gas_pvt import z_hall_yarborough
+
+    assert not hasattr(gas_column, "_z_hall_yarborough")
+    pc = pseudo_criticals(_comp(comp))
+    shared, _ = z_hall_yarborough(t_bh + 459.67, p_bh, pc.tpc_r, pc.ppc_psia)
+    assert z_factor(p_bh, t_bh, pc) == shared

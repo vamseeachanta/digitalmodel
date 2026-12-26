@@ -1,0 +1,559 @@
+"""Pipe flexibility and wall-thickness screen: ASME B31.3 plus guided cantilever.
+
+One screening pass over a straight run between two anchors: required wall and
+MAWP under ASME B31.3-2024 304.1.2(a) eq. (3a), free thermal growth, the
+allowable displacement stress range of 302.3.5(d) eq. (1a)/(1b), and the
+guided-cantilever leg length, bending stress range and anchor force for each
+perpendicular leg offered to absorb that growth.
+
+Reuse, not repetition:
+
+* wall thickness and the ordered-wall rules come from
+  :func:`digitalmodel.process_piping.pressure.pressure_thickness`, the function
+  behind the Deckhand ``pipe_wall_thickness`` tool;
+* free growth comes from
+  :func:`digitalmodel.subsea.pipeline.thermal_expansion.free_thermal_expansion`,
+  the function behind the Deckhand ``thermal_growth`` tool.
+
+Neither formula is written again here. MAWP is the algebraic inverse of eq.
+(3a) at the available wall and is derived in :func:`mawp_from_wall`.
+
+Scope and conservatism, stated because the verdict depends on them:
+
+* every leg is screened against the whole free growth of the run, so the
+  screen does not distribute growth between legs and is conservative for a
+  loop with more than one absorbing leg;
+* the guided-cantilever method assumes legs parallel to the coordinate axes,
+  no end rotation, a two-anchor layout with no intermediate restraint, and no
+  fitting flexibility or stress intensification;
+* a utilisation at or below 1 is not a code exemption. ASME B31.3 319.4.1
+  exempts a layout from formal analysis only on its own criterion, whose
+  constant K1 is not built in: supply ``simplified_criterion_constant`` and
+  ``straight_line_distance_m`` from the governing edition, or the screen
+  returns ``formal_analysis_required`` True.
+
+No material allowables, stress tables, moduli, expansion coefficients or
+criterion constants are supplied by this module. Every one is caller input.
+
+Import path: ``digitalmodel.process_piping.pipe_flexibility``. The screen is
+not re-exported from the package ``__init__`` yet, because that file's bytes
+are bound by the process_piping module report manifest; the export belongs
+with the next revision of that report.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Optional, Sequence
+
+from digitalmodel.citations.schema import Citation, validate_citation
+from digitalmodel.subsea.pipeline.thermal_expansion import free_thermal_expansion
+
+from ._basis import _BASIS_ROOT, nonnegative, positive
+from .pressure import PressureDesign, pressure_thickness
+
+__all__ = [
+    "FlexibilityCase",
+    "DisplacementStressRange",
+    "GuidedCantileverLeg",
+    "FlexibilityScreen",
+    "allowable_displacement_stress_range",
+    "guided_cantilever_leg",
+    "mawp_from_wall",
+    "screen_flexibility",
+    "pipe_flexibility_screen",
+]
+
+#: Source records for this screen, kept here rather than in the package
+#: register ``_basis._RECORDS`` because that file's bytes are bound by the
+#: process_piping module report's manifest; moving them belongs with the next
+#: revision of that report.
+_RECORDS = {
+    "flexibility": (
+        "asme-b31-3",
+        "ASME",
+        "2024",
+        "302.3.5(d), eq. (1a) and (1b); 319.2.3; 319.4.1 (criterion constant is caller input)",
+    ),
+    "guided_cantilever": (
+        "guided-cantilever",
+        "Public engineering references",
+        "2026-12-26",
+        "Guided-cantilever leg L = sqrt(3 E D delta / SA); fixed-guided beam M = 6 E I delta / L^2",
+    ),
+}
+
+
+def _citations(*keys: str) -> tuple[Citation, ...]:
+    """Resolve every requested source record or fail before calculation."""
+    resolved = []
+    for key in keys:
+        code, publisher, revision, section = _RECORDS[key]
+        citation = Citation(
+            code_id=code,
+            publisher=publisher,
+            revision=revision,
+            section=section,
+            wiki_path=f"wikis/{code}.md",
+            source_sibling="generic",
+            note="Public-reference locator only; no reproduced standard tables.",
+        )
+        validate_citation(citation, repo_root=_BASIS_ROOT)
+        resolved.append(citation)
+    return tuple(resolved)
+
+
+EDITION_BASIS = (
+    "ASME B31.3-2024 304.1.2(a) eq. (3a), 302.3.5(d) eq. (1a)/(1b), 319.4.1; "
+    "guided cantilever from beam theory (no edition)."
+)
+
+
+@dataclass(frozen=True)
+class FlexibilityCase:
+    """One run between two anchors, in SI units (Pa, m, C, dimensionless).
+
+    ``anchor_spacing_m`` is the developed length of pipe between the anchors,
+    used both for free growth and, with ``straight_line_distance_m``, for the
+    319.4.1 criterion. ``leg_lengths_m`` are the perpendicular legs available
+    to absorb that growth. Allowable stresses, the modulus, the expansion
+    coefficient, f, E, W and Y are read by the caller from the governing
+    material and code edition.
+    """
+
+    outside_diameter_m: float
+    nominal_wall_m: float
+    corrosion_allowance_m: float
+    mill_tolerance_fraction: float
+    design_pressure_pa: float
+    design_temperature_c: float
+    install_temperature_c: float
+    anchor_spacing_m: float
+    leg_lengths_m: Sequence[float]
+    thermal_expansion_coefficient_per_c: float
+    elastic_modulus_pa: float
+    cold_allowable_stress_pa: float
+    hot_allowable_stress_pa: float
+    stress_range_factor: float
+    allowable_stress_pa: float
+    quality_factor: float
+    weld_strength_factor: float
+    y: float
+    mechanical_allowance_m: float = 0.0
+    sustained_longitudinal_stress_pa: Optional[float] = None
+    simplified_criterion_constant: Optional[float] = None
+    straight_line_distance_m: Optional[float] = None
+
+
+@dataclass(frozen=True)
+class DisplacementStressRange:
+    stress_range_pa: float
+    liberal_allowance_applied: bool
+    citations: tuple[Citation, ...] = ()
+
+
+@dataclass(frozen=True)
+class GuidedCantileverLeg:
+    leg_length_m: float
+    required_leg_length_m: float
+    bending_stress_range_pa: float
+    utilisation: float
+    anchor_force_n: float
+    second_moment_of_area_m4: float
+    adequate: bool
+
+
+@dataclass(frozen=True)
+class FlexibilityScreen:
+    pressure_design_thickness_m: float
+    minimum_finished_thickness_m: float
+    minimum_nominal_thickness_m: float
+    nominal_wall_adequate: bool
+    available_wall_m: float
+    mawp_pa: float
+    free_thermal_growth_m: float
+    absorbed_growth_m: float
+    allowable_stress_range_pa: float
+    liberal_allowance_applied: bool
+    legs: tuple[GuidedCantileverLeg, ...]
+    governing_leg: GuidedCantileverLeg
+    simplified_criterion_value: Optional[float]
+    simplified_criterion_satisfied: Optional[bool]
+    formal_analysis_required: bool
+    edition_basis: str
+    notes: tuple[str, ...]
+    review_block: tuple[str, ...]
+    citations: tuple[Citation, ...] = field(default_factory=tuple)
+
+
+def _fraction(name: str, value: float) -> None:
+    positive(**{name: value})
+    if value > 1:
+        raise ValueError(f"{name} must be <= 1")
+
+
+def allowable_displacement_stress_range(
+    *,
+    cold_allowable_stress_pa: float,
+    hot_allowable_stress_pa: float,
+    stress_range_factor: float,
+    sustained_longitudinal_stress_pa: Optional[float] = None,
+) -> DisplacementStressRange:
+    """S_A by ASME B31.3-2024 302.3.5(d).
+
+    Eq. (1a): S_A = f (1.25 Sc + 0.25 Sh). When the sustained longitudinal
+    stress S_L is supplied, the liberal allowance of eq. (1b),
+    S_A = f [1.25 (Sc + Sh) - S_L], is returned instead when it is larger;
+    eq. (1b) is never returned below eq. (1a).
+
+    Sc, Sh and f are caller inputs: Sc and Sh from the material allowable at
+    the cold and hot condition, f the stress-range factor for the expected
+    number of equivalent full cycles.
+    """
+    positive(
+        cold_allowable_stress_pa=cold_allowable_stress_pa,
+        hot_allowable_stress_pa=hot_allowable_stress_pa,
+    )
+    _fraction("stress_range_factor", stress_range_factor)
+    base = stress_range_factor * (
+        1.25 * cold_allowable_stress_pa + 0.25 * hot_allowable_stress_pa
+    )
+    liberal_applied = False
+    value = base
+    if sustained_longitudinal_stress_pa is not None:
+        nonnegative(sustained_longitudinal_stress_pa=sustained_longitudinal_stress_pa)
+        liberal = stress_range_factor * (
+            1.25 * (cold_allowable_stress_pa + hot_allowable_stress_pa)
+            - sustained_longitudinal_stress_pa
+        )
+        if liberal > base:
+            value = liberal
+            liberal_applied = True
+    return DisplacementStressRange(value, liberal_applied, _citations("flexibility"))
+
+
+def guided_cantilever_leg(
+    *,
+    leg_length_m: float,
+    outside_diameter_m: float,
+    nominal_wall_m: float,
+    absorbed_growth_m: float,
+    elastic_modulus_pa: float,
+    allowable_stress_range_pa: float,
+) -> GuidedCantileverLeg:
+    """One perpendicular leg as a fixed-guided beam carrying the displacement.
+
+    sigma = 3 E D delta / L^2, L_required = sqrt(3 E D delta / S_A) and the
+    anchor force V = 12 E I delta / L^3, with I from the nominal wall (the
+    corrosion allowance is not deducted from the stiffness).
+    """
+    positive(
+        leg_length_m=leg_length_m,
+        outside_diameter_m=outside_diameter_m,
+        nominal_wall_m=nominal_wall_m,
+        elastic_modulus_pa=elastic_modulus_pa,
+        allowable_stress_range_pa=allowable_stress_range_pa,
+    )
+    nonnegative(absorbed_growth_m=absorbed_growth_m)
+    if 2 * nominal_wall_m >= outside_diameter_m:
+        raise ValueError("nominal_wall_m must be less than half the outside diameter")
+    inner = outside_diameter_m - 2 * nominal_wall_m
+    inertia = math.pi * (outside_diameter_m**4 - inner**4) / 64
+    numerator = 3 * elastic_modulus_pa * outside_diameter_m * absorbed_growth_m
+    stress = numerator / leg_length_m**2
+    required = math.sqrt(numerator / allowable_stress_range_pa)
+    force = 12 * elastic_modulus_pa * inertia * absorbed_growth_m / leg_length_m**3
+    utilisation = stress / allowable_stress_range_pa
+    return GuidedCantileverLeg(
+        leg_length_m=leg_length_m,
+        required_leg_length_m=required,
+        bending_stress_range_pa=stress,
+        utilisation=utilisation,
+        anchor_force_n=force,
+        second_moment_of_area_m4=inertia,
+        adequate=utilisation <= 1.0,
+    )
+
+
+def mawp_from_wall(
+    *,
+    available_wall_m: float,
+    outside_diameter_m: float,
+    allowable_stress_pa: float,
+    quality_factor: float,
+    weld_strength_factor: float,
+    y: float,
+) -> float:
+    """Inverse of ASME B31.3 eq. (3a) at the available wall, Pa gauge.
+
+    t = P D / [2 (S E W + P Y)] rearranges to
+    P = 2 S E W t / (D - 2 Y t). Pressure design only: no sustained,
+    occasional, displacement or external-pressure load is included, and the
+    component rating of flanges and valves is not screened here.
+    """
+    positive(
+        available_wall_m=available_wall_m,
+        outside_diameter_m=outside_diameter_m,
+        allowable_stress_pa=allowable_stress_pa,
+    )
+    denominator = outside_diameter_m - 2 * y * available_wall_m
+    if denominator <= 0:
+        raise ValueError("available_wall_m: D - 2 Y t must be positive")
+    return (
+        2 * allowable_stress_pa * quality_factor * weld_strength_factor * available_wall_m
+    ) / denominator
+
+
+def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
+    """Screen one two-anchor run: wall, growth, leg utilisation and verdict."""
+    positive(
+        outside_diameter_m=case.outside_diameter_m,
+        nominal_wall_m=case.nominal_wall_m,
+        anchor_spacing_m=case.anchor_spacing_m,
+        elastic_modulus_pa=case.elastic_modulus_pa,
+        design_pressure_pa=case.design_pressure_pa,
+        thermal_expansion_coefficient_per_c=case.thermal_expansion_coefficient_per_c,
+    )
+    nonnegative(
+        corrosion_allowance_m=case.corrosion_allowance_m,
+        mechanical_allowance_m=case.mechanical_allowance_m,
+    )
+    legs = tuple(float(leg) for leg in case.leg_lengths_m)
+    if not legs:
+        raise ValueError("leg_lengths_m must contain at least one leg length")
+    for leg in legs:
+        positive(leg_lengths_m=leg)
+
+    wall = pressure_thickness(
+        PressureDesign(
+            pressure_pa=case.design_pressure_pa,
+            outside_diameter_m=case.outside_diameter_m,
+            allowable_stress_pa=case.allowable_stress_pa,
+            quality_factor=case.quality_factor,
+            weld_strength_factor=case.weld_strength_factor,
+            y=case.y,
+            corrosion_allowance_m=case.corrosion_allowance_m,
+            mechanical_allowance_m=case.mechanical_allowance_m,
+            mill_tolerance_fraction=case.mill_tolerance_fraction,
+        )
+    )
+    available = (
+        case.nominal_wall_m * (1 - case.mill_tolerance_fraction)
+        - case.corrosion_allowance_m
+        - case.mechanical_allowance_m
+    )
+    if available <= 0:
+        raise ValueError(
+            "nominal_wall_m leaves no wall after mill tolerance and allowances"
+        )
+    mawp = mawp_from_wall(
+        available_wall_m=available,
+        outside_diameter_m=case.outside_diameter_m,
+        allowable_stress_pa=case.allowable_stress_pa,
+        quality_factor=case.quality_factor,
+        weld_strength_factor=case.weld_strength_factor,
+        y=case.y,
+    )
+
+    growth = free_thermal_expansion(
+        case.anchor_spacing_m,
+        case.thermal_expansion_coefficient_per_c,
+        case.design_temperature_c - case.install_temperature_c,
+    )
+    absorbed = abs(growth)
+
+    allowable = allowable_displacement_stress_range(
+        cold_allowable_stress_pa=case.cold_allowable_stress_pa,
+        hot_allowable_stress_pa=case.hot_allowable_stress_pa,
+        stress_range_factor=case.stress_range_factor,
+        sustained_longitudinal_stress_pa=case.sustained_longitudinal_stress_pa,
+    )
+
+    results = tuple(
+        guided_cantilever_leg(
+            leg_length_m=leg,
+            outside_diameter_m=case.outside_diameter_m,
+            nominal_wall_m=case.nominal_wall_m,
+            absorbed_growth_m=absorbed,
+            elastic_modulus_pa=case.elastic_modulus_pa,
+            allowable_stress_range_pa=allowable.stress_range_pa,
+        )
+        for leg in legs
+    )
+    governing = max(results, key=lambda leg: leg.utilisation)
+
+    criterion_value: Optional[float] = None
+    criterion_satisfied: Optional[bool] = None
+    notes: list[str] = []
+    if case.simplified_criterion_constant is not None:
+        positive(simplified_criterion_constant=case.simplified_criterion_constant)
+        if case.straight_line_distance_m is None:
+            raise ValueError(
+                "straight_line_distance_m is required with simplified_criterion_constant"
+            )
+        positive(straight_line_distance_m=case.straight_line_distance_m)
+        span = case.anchor_spacing_m - case.straight_line_distance_m
+        if span <= 0:
+            raise ValueError(
+                "straight_line_distance_m must be less than anchor_spacing_m "
+                "(L - U = 0 leaves the 319.4.1 criterion indeterminate)"
+            )
+        # D in mm and the resultant movement y in mm, (L - U) in m, as the
+        # criterion is written; the constant K1 carries those units.
+        criterion_value = (
+            case.outside_diameter_m * 1000.0 * absorbed * 1000.0 / span**2
+        )
+        criterion_satisfied = criterion_value <= case.simplified_criterion_constant
+        notes.append(
+            "ASME B31.3 319.4.1 criterion screened with the caller's constant "
+            f"K1 = {case.simplified_criterion_constant:g}; it applies only to a "
+            "two-anchor layout with no intermediate restraint."
+        )
+    else:
+        notes.append(
+            "No ASME B31.3 319.4.1 criterion constant supplied: the layout is "
+            "not exempted from formal flexibility analysis by this screen."
+        )
+
+    if not governing.adequate:
+        notes.append(
+            "Guided-cantilever utilisation "
+            f"{governing.utilisation:.2f} > 1 on the {governing.leg_length_m:g} m leg: "
+            f"at least {governing.required_leg_length_m:.2f} m is required, or an "
+            "expansion loop or joint."
+        )
+    notes.append(
+        "Every leg is screened against the whole free growth of the run; growth "
+        "shared between legs is not credited."
+    )
+    if not wall.minimum_nominal_thickness_m <= case.nominal_wall_m:
+        notes.append(
+            "Ordered wall is below the B31.3 minimum nominal wall for pressure "
+            "containment."
+        )
+
+    formal_required = criterion_satisfied is not True
+
+    return FlexibilityScreen(
+        pressure_design_thickness_m=wall.pressure_thickness_m,
+        minimum_finished_thickness_m=wall.minimum_finished_thickness_m,
+        minimum_nominal_thickness_m=wall.minimum_nominal_thickness_m,
+        nominal_wall_adequate=case.nominal_wall_m >= wall.minimum_nominal_thickness_m,
+        available_wall_m=available,
+        mawp_pa=mawp,
+        free_thermal_growth_m=growth,
+        absorbed_growth_m=absorbed,
+        allowable_stress_range_pa=allowable.stress_range_pa,
+        liberal_allowance_applied=allowable.liberal_allowance_applied,
+        legs=results,
+        governing_leg=governing,
+        simplified_criterion_value=criterion_value,
+        simplified_criterion_satisfied=criterion_satisfied,
+        formal_analysis_required=formal_required,
+        edition_basis=EDITION_BASIS,
+        notes=tuple(notes),
+        review_block=(),
+        citations=tuple(wall.citations)
+        + _citations("flexibility", "guided_cantilever"),
+    )
+
+
+def pipe_flexibility_screen(
+    *,
+    outside_diameter_mm: float,
+    wall_thickness_mm: float,
+    design_pressure_barg: float,
+    design_temp_c: float,
+    install_temp_c: float,
+    leg_lengths_m: Sequence[float],
+    anchor_spacing_m: float,
+    corrosion_allowance_mm: float,
+    mill_tolerance_fraction: float,
+    allowable_stress_mpa: float,
+    cold_allowable_stress_mpa: float,
+    hot_allowable_stress_mpa: float,
+    elastic_modulus_gpa: float,
+    thermal_expansion_coefficient_per_c: float,
+    quality_factor: float,
+    weld_strength_factor: float,
+    y: float,
+    stress_range_factor: float = 1.0,
+    mechanical_allowance_mm: float = 0.0,
+    sustained_longitudinal_stress_mpa: Optional[float] = None,
+    simplified_criterion_constant: Optional[float] = None,
+    straight_line_distance_m: Optional[float] = None,
+) -> dict:
+    """Screening entry point in practical units (mm, barg, C, m, MPa, GPa).
+
+    Thin unit wrapper over :func:`screen_flexibility`; the maths lives there.
+    Returns a flat mapping for the Deckhand port, with the edition basis and an
+    empty review block when nothing needs an engineer's attention beyond the
+    stated notes.
+    """
+    case = FlexibilityCase(
+        outside_diameter_m=outside_diameter_mm / 1000.0,
+        nominal_wall_m=wall_thickness_mm / 1000.0,
+        corrosion_allowance_m=corrosion_allowance_mm / 1000.0,
+        mill_tolerance_fraction=mill_tolerance_fraction,
+        design_pressure_pa=design_pressure_barg * 1e5,
+        design_temperature_c=design_temp_c,
+        install_temperature_c=install_temp_c,
+        anchor_spacing_m=anchor_spacing_m,
+        leg_lengths_m=tuple(leg_lengths_m),
+        thermal_expansion_coefficient_per_c=thermal_expansion_coefficient_per_c,
+        elastic_modulus_pa=elastic_modulus_gpa * 1e9,
+        cold_allowable_stress_pa=cold_allowable_stress_mpa * 1e6,
+        hot_allowable_stress_pa=hot_allowable_stress_mpa * 1e6,
+        stress_range_factor=stress_range_factor,
+        allowable_stress_pa=allowable_stress_mpa * 1e6,
+        quality_factor=quality_factor,
+        weld_strength_factor=weld_strength_factor,
+        y=y,
+        mechanical_allowance_m=mechanical_allowance_mm / 1000.0,
+        sustained_longitudinal_stress_pa=(
+            None
+            if sustained_longitudinal_stress_mpa is None
+            else sustained_longitudinal_stress_mpa * 1e6
+        ),
+        simplified_criterion_constant=simplified_criterion_constant,
+        straight_line_distance_m=straight_line_distance_m,
+    )
+    r = screen_flexibility(case)
+    return {
+        "pressure_design_thickness_mm": r.pressure_design_thickness_m * 1000.0,
+        "minimum_nominal_thickness_mm": r.minimum_nominal_thickness_m * 1000.0,
+        "nominal_wall_adequate": r.nominal_wall_adequate,
+        "mawp_barg": r.mawp_pa / 1e5,
+        "free_thermal_growth_mm": r.free_thermal_growth_m * 1000.0,
+        "allowable_stress_range_mpa": r.allowable_stress_range_pa / 1e6,
+        "liberal_allowance_applied": r.liberal_allowance_applied,
+        "legs": [
+            {
+                "leg_length_m": leg.leg_length_m,
+                "required_leg_length_m": leg.required_leg_length_m,
+                "bending_stress_range_mpa": leg.bending_stress_range_pa / 1e6,
+                "utilisation": leg.utilisation,
+                "anchor_force_kn": leg.anchor_force_n / 1000.0,
+                "adequate": leg.adequate,
+            }
+            for leg in r.legs
+        ],
+        "governing_leg_length_m": r.governing_leg.leg_length_m,
+        "governing_utilisation": r.governing_leg.utilisation,
+        "simplified_criterion_value": r.simplified_criterion_value,
+        "simplified_criterion_satisfied": r.simplified_criterion_satisfied,
+        "formal_analysis_required": r.formal_analysis_required,
+        "edition_basis": r.edition_basis,
+        "notes": list(r.notes),
+        "review_block": list(r.review_block),
+        "citations": [
+            {
+                "code_id": c.code_id,
+                "publisher": c.publisher,
+                "revision": c.revision,
+                "section": c.section,
+            }
+            for c in r.citations
+        ],
+    }

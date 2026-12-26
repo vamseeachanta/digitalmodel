@@ -40,6 +40,21 @@ class SpectralAnalyzer:
         self.method = method
         self.last_spectrum = None
         
+    def _resolve_rate(self, sampling_rate):
+        """Rate for one call: the argument, else the constructor rate.
+
+        Only a missing rate (None) falls back to the constructor rate. An
+        explicit 0 used to be read as "not given" by ``sampling_rate or
+        self.sampling_rate`` and silently replaced (#7847).
+        """
+        fs = self.sampling_rate if sampling_rate is None else sampling_rate
+        if fs is None:
+            raise ValueError("Sampling rate must be provided")
+        # validate.positive refuses NaN, inf and <= 0 (ValueError) and any
+        # non-real scalar (TypeError): bool, NumPy bool, masked, complex,
+        # text, datetime and timedelta, np.timedelta64 included.
+        return _validate.positive("sampling_rate", fs)
+
     def compute_spectrum(self, signal: Union[list, np.ndarray],
                         sampling_rate: Optional[float] = None,
                         **kwargs) -> pd.DataFrame:
@@ -51,11 +66,12 @@ class SpectralAnalyzer:
         signal : array-like
             Input signal
         sampling_rate : float, optional
-            Sampling rate in Hz (uses self.sampling_rate if not provided,
-            or if it is 0). The FFT method accepts a finite positive real
-            scalar: a Python or NumPy int or float, Fraction or Decimal. It
-            raises ValueError for NaN, inf or <= 0, and TypeError for bool,
-            NumPy bool, masked, complex, text, datetime and timedelta values
+            Sampling rate in Hz; only None falls back to self.sampling_rate
+            (an explicit 0 is refused, #7847). Every method (fft, welch,
+            periodogram) accepts a finite positive real scalar: a Python or
+            NumPy int or float, Fraction or Decimal. It raises ValueError
+            for NaN, inf or <= 0, and TypeError for bool, NumPy bool,
+            masked, complex, text, datetime and timedelta values
             (np.timedelta64 included), as digitalmodel.common.validate does.
         **kwargs
             Additional parameters for specific methods
@@ -65,15 +81,7 @@ class SpectralAnalyzer:
         pd.DataFrame
             DataFrame with columns: frequency, magnitude, power, phase
         """
-        if self.method == 'fft' and sampling_rate is not None and not sampling_rate:
-            # A falsy rate other than 0 (False, np.False_, np.ma.masked, "")
-            # would otherwise fall back to self.sampling_rate unnoticed.
-            _validate.non_negative("sampling_rate", sampling_rate)
-
-        # Get sampling rate
-        fs = sampling_rate or self.sampling_rate
-        if fs is None:
-            raise ValueError("Sampling rate must be provided")
+        fs = self._resolve_rate(sampling_rate)
         
         # Convert to numpy array
         signal = np.asarray(signal)
@@ -125,12 +133,12 @@ class SpectralAnalyzer:
         # axis; NaN would give NaN frequencies with finite magnitudes. A
         # bool or np.timedelta64 (a NumPy integer) is not a rate at all.
         fs = _validate.positive("sampling_rate", fs)
-        if not isinstance(detrend, str) or detrend not in ('none', 'mean', 'linear'):
+
+        # Detrend signal; any other string used to mean "none" silently.
+        if detrend not in ('none', 'mean', 'linear'):
             raise ValueError(
                 f"detrend must be 'none', 'mean' or 'linear', got {detrend!r}"
             )
-
-        # Detrend signal
         if detrend == 'mean':
             signal = signal - np.mean(signal)
         elif detrend == 'linear':
@@ -286,7 +294,9 @@ class SpectralAnalyzer:
         overlap : float, default=0.5
             Overlap fraction (0 to 1)
         sampling_rate : float, optional
-            Sampling rate
+            Sampling rate in Hz, checked as in compute_spectrum (only None
+            falls back; ValueError for NaN, inf or <= 0, TypeError for a
+            non-real value)
         window_function : str
             Window function name
             
@@ -295,10 +305,7 @@ class SpectralAnalyzer:
         pd.DataFrame
             Averaged spectrum DataFrame
         """
-        # Get sampling rate
-        fs = sampling_rate or self.sampling_rate
-        if fs is None:
-            raise ValueError("Sampling rate must be provided")
+        fs = self._resolve_rate(sampling_rate)
         
         # Convert to numpy array
         signal = np.asarray(signal)

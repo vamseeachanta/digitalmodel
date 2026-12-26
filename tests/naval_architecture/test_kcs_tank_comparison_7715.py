@@ -118,3 +118,63 @@ def test_gaps_are_named(result):
 def test_unverified_readback_is_named_as_a_gap():
     text = " ".join(kt._not_established("pending"))
     assert "comparator readback" in text and "pending" in text
+
+
+# --- Rudder resistance RAPP (H82 p. 167), #7715 rudder item ------------------
+# Comparators: SIMMAN 2008 KCS geometry page, "S of rudder" 0.1152 m^2 at
+# scale 31.599 (MOERI model, Lpp 7.2786 m); H82 p. 167 table "Approximate
+# 1+k2 values": rudder behind stern 1.3-1.5, rudder behind skeg 1.5-2.0.
+# RAPP = 0.5 rho V^2 S_APP (1+k2) CF, computed here with math only.
+
+
+# Derived CT difference [%] at Fr 0.260 for 1+k2 = 1.3, 1.5, 2.0.
+PINNED_RUDDER_FR26 = [7.184253, 7.371312, 7.838961]
+
+
+@pytest.fixture(scope="module")
+def rudder():
+    return kt.kcs_rudder_sensitivity()
+
+
+def test_rudder_inputs_are_the_sourced_values(rudder):
+    assert rudder["rudder_wetted_area_m2"] == 0.1152
+    assert [c["rudder_1_plus_k2"] for c in rudder["cases"]] == [1.3, 1.5, 2.0]
+    assert rudder["stern_shape_cstern"] == 0
+    assert "simman2008.dk/KCS/kcs_geometry.htm" in rudder["rudder_source"]
+
+
+def test_rudder_rapp_is_the_h82_appendage_formula(rudder, result):
+    bare = {p["froude_lpp"]: p for p in result["cases"][1]["points"]}
+    for case in rudder["cases"]:
+        k2 = case["rudder_1_plus_k2"]
+        for p in case["points"]:
+            b = bare[p["froude_lpp"]]
+            v, cf = b["speed_m_s"], b["cf_ittc57"]
+            rapp = 0.5 * 999.5 * v ** 2 * 0.1152 * k2 * cf
+            assert p["rapp_n"] == pytest.approx(rapp, rel=1e-12)
+            assert p["rt_n"] == pytest.approx(b["rt_n"] + rapp, rel=1e-12)
+            ct = p["rt_n"] / (0.5 * 999.5 * v ** 2 * 9.5531)
+            assert p["ct_holtrop"] == pytest.approx(ct, rel=1e-12)
+            assert p["percent_difference"] == pytest.approx(
+                100.0 * (ct - b["ct_efd"]) / b["ct_efd"], rel=1e-12)
+
+
+def test_rudder_raises_the_difference_at_service_speed(rudder, result):
+    base = result["cases"][1]["points"][4]["percent_difference"]
+    fr26 = [c["points"][4] for c in rudder["cases"]]
+    assert all(p["percent_difference"] > base for p in fr26)
+    # Derived values of this method at Fr 0.260, Cstern 0 (pinned, not validation).
+    assert [round(p["percent_difference"], 6) for p in fr26] == pytest.approx(
+        PINNED_RUDDER_FR26, abs=1e-6)
+
+
+def test_rudder_gap_names_the_rudder_class(rudder):
+    text = " ".join(rudder["not_established"])
+    assert "horn rudder" in text
+    assert "rudder area" not in text
+
+
+@pytest.mark.parametrize("bad", [[], [True], [0.9], [float("nan")], ["1.5"]])
+def test_rudder_k2_refuses_bad_values(bad):
+    with pytest.raises(ValueError):
+        kt.kcs_rudder_sensitivity(rudder_k2_values=bad)
