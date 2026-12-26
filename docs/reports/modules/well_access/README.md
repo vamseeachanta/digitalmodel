@@ -3,7 +3,8 @@
 [index.html](index.html) inventories the lifecycle core of
 `src/digitalmodel/well_access` (age-banded intervention demand, resource-pool
 loading and lifecycle uptime), works a synthetic 10-well field for dry-tree and
-subsea access against hand calculations and records open findings F1 to F5. The
+subsea access against hand calculations and records findings F1 to F5 (F1
+fixed in revision B, F2 to F5 open). The
 demand projection, calibration, recovery comparison and router modules are
 outside this revision. Calibration against field history is `NOT_EVALUATED`.
 
