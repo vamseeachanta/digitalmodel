@@ -79,6 +79,7 @@ import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -830,8 +831,30 @@ def submerged_weight_n(row: dict[str, Any]) -> float:
     return (row["mass_kg"] - _rho(row) * row["displaced_volume_m3"]) * STANDARD_GRAVITY
 
 
-#: Ends of a spar stack that can enter the water first (#7305).
+#: Ends of a spar stack that can enter the water first (#7305), by the
+#: OrcaFlex numbering: cylinders are numbered backwards along the stack axis,
+#: so the first cylinder listed is at the top of the stack and the last listed
+#: sits at ``StackBaseCentre``, the lowest local z.
 IMMERSED_FROM = ("stack_base", "stack_top")
+
+_CYLINDER_FIELDS = ("outer_diameter_m", "inner_diameter_m", "length_m")
+
+
+def _stack_from_base(row: dict[str, Any]) -> list[tuple[float, float, float]]:
+    """(OD, ID, L) of each cylinder of a spar row, from the stack base upward."""
+    cylinders = row.get("cylinders")
+    if not isinstance(cylinders, (list, tuple)) or not cylinders:
+        raise ValueError(f"{row.get('id')}: partial immersion needs a cylinder stack (spar row)")
+    stack = []
+    for index, cyl in enumerate(cylinders):
+        if not isinstance(cyl, dict) or any(k not in cyl for k in _CYLINDER_FIELDS):
+            raise ValueError(f"cylinder {index} needs {_CYLINDER_FIELDS}, got {cyl!r}")
+        od = validate.positive(f"cylinder {index} outer_diameter_m", cyl["outer_diameter_m"])
+        inner = validate.in_range(f"cylinder {index} inner_diameter_m", cyl["inner_diameter_m"], 0.0, od)
+        length = validate.positive(f"cylinder {index} length_m", cyl["length_m"])
+        stack.append((od, inner, length))
+    # OrcaFlex lists the top cylinder first; the stack base is the last listed.
+    return stack[::-1]
 
 
 def submerged_volume_m3(row: dict[str, Any], immersion_m: float, *,
@@ -839,28 +862,32 @@ def submerged_volume_m3(row: dict[str, Any], immersion_m: float, *,
     """Displaced volume of a spar-stack row immersed ``immersion_m`` along its axis, m3.
 
     For splash-zone hand checks (#7305). The stack axis is taken vertical and
-    the water surface flat; ``immersed_from`` names the end that is lowest,
-    ``"stack_base"`` (the first cylinder of the source stack) or
-    ``"stack_top"`` (the last). It has no default: the lowering orientation is
-    a caller input. Each cylinder contributes pi/4 (OD^2 - ID^2) times its
-    immersed length, the same wall-and-cap volume as the fully submerged row.
-    Lumped rows (no cylinder stack) are refused.
+    the water surface flat; ``immersed_from`` names the end that is lowest.
+    OrcaFlex numbers spar cylinders backwards along the axis, so
+    ``"stack_base"`` is the end at ``StackBaseCentre``, the last cylinder
+    listed (for F07, the open end of the bucket), and ``"stack_top"`` is the
+    first cylinder listed (for F07, the 0.05 m top cap). It has no default:
+    the lowering orientation is a caller input. Each cylinder contributes
+    pi/4 (OD^2 - ID^2) times its immersed length, the same wall-and-cap
+    volume as the fully submerged row. Lumped rows (no cylinder stack) are
+    refused.
+
+    Accepted domain: ``immersion_m`` a finite real >= 0 (above the stack
+    height the whole stack is wet); ``immersed_from`` exactly one of
+    :data:`IMMERSED_FROM`; each cylinder with a finite OD > 0, ID in [0, OD]
+    and L > 0. Booleans, NaN, None, complex, timedelta, datetime, masked
+    entries and text numbers are refused (``digitalmodel.common.validate``).
     """
-    cylinders = row.get("cylinders")
-    if not cylinders:
-        raise ValueError(f"{row.get('id')}: partial immersion needs a cylinder stack (spar row)")
-    if immersed_from not in IMMERSED_FROM:
+    stack = _stack_from_base(row)
+    if not isinstance(immersed_from, str) or immersed_from not in IMMERSED_FROM:
         raise ValueError(f"immersed_from must be one of {IMMERSED_FROM}, got {immersed_from!r}")
-    h = float(immersion_m)
-    if not math.isfinite(h) or h < 0.0:
-        raise ValueError(f"immersion_m must be finite and >= 0, got {immersion_m!r}")
-    order = cylinders if immersed_from == "stack_base" else list(reversed(cylinders))
+    h = validate.non_negative("immersion_m", immersion_m)
+    order = stack if immersed_from == "stack_base" else stack[::-1]
     volume = 0.0
     start = 0.0
-    for cyl in order:
-        length = cyl["length_m"]
+    for od, inner, length in order:
         wet = min(max(h - start, 0.0), length)
-        volume += math.pi / 4.0 * (cyl["outer_diameter_m"] ** 2 - cyl["inner_diameter_m"] ** 2) * wet
+        volume += math.pi / 4.0 * (od**2 - inner**2) * wet
         start += length
     return volume
 
@@ -871,10 +898,16 @@ def submerged_weight_at_immersion_n(row: dict[str, Any], immersion_m: float, *,
 
     Static only: no slam, no water exit, no trapped-water or child-buoy force
     (#7305). Equals the dry weight at 0 and :func:`submerged_weight_n` once the
-    whole stack is immersed.
+    whole stack is immersed. Accepted domain: as :func:`submerged_volume_m3`,
+    plus ``mass_kg`` a finite real >= 0 and the source water density a finite
+    real > 0.
     """
     volume = submerged_volume_m3(row, immersion_m, immersed_from=immersed_from)
-    return (row["mass_kg"] - _rho(row) * volume) * STANDARD_GRAVITY
+    mass = validate.non_negative("mass_kg", row.get("mass_kg"))
+    env = row.get("source_environment")
+    rho = validate.positive("water_density_kg_m3",
+                            env.get("water_density_kg_m3") if isinstance(env, dict) else None)
+    return (mass - rho * volume) * STANDARD_GRAVITY
 
 
 def added_mass_kg(row: dict[str, Any]) -> list[float] | None:
