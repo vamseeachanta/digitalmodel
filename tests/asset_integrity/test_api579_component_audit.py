@@ -1,0 +1,190 @@
+"""Synthetic inch/psi cases. The pressure stub P = 1000 t isolates wall inputs."""
+
+import math
+import sys
+
+import pandas as pd
+import pytest
+
+from digitalmodel.asset_integrity.common.API579_components import API579_components
+
+from .test_fail_open_3279_api579_components import _gml, _gml_cfg, _lml, _lml_cfg
+from .test_fail_open_3279_lml_folias import _cfg, _data, _evaluate
+from .test_fail_open_3279_lml_folias import _lml_cfg as _profile_cfg
+
+
+def test_loss_patch_axes_and_bounds(tmp_path):
+    component = API579_components(_gml_cfg(tmp_path, None))
+    patch = dict(grid_length=8, axial_length=2, circumferencial_length=5,
+                 wt_to_nominal_outside_loss_area=1, wt_to_nominal_loss_area=0.6)
+    grid = component.simulate_wt_grid(patch)
+    # 8 axial stations by floor(pi * 4) = 12 circumferential stations.
+    assert grid.shape == (8, 12)
+    loss = grid < 0.5
+    assert loss.any(axis=1).sum() == 2
+    assert loss.any(axis=0).sum() == 5
+    assert grid.min().min() == pytest.approx(0.3)
+
+
+@pytest.mark.parametrize("extent", [0, 9, True])
+def test_invalid_patch_cannot_disappear_or_exceed_grid(tmp_path, extent):
+    with pytest.raises(ValueError, match="axial_length"):
+        API579_components(_gml_cfg(tmp_path, None)).simulate_wt_grid(dict(
+            grid_length=8, axial_length=extent, circumferencial_length=5,
+            wt_to_nominal_outside_loss_area=1, wt_to_nominal_loss_area=0.6))
+
+
+def test_full_window_uses_each_reading_once(tmp_path):
+    # 1.500 / 4 = 0.375. Rate (0.500 - 0.375)/10 = 0.0125, life 0.075/0.0125.
+    cfg = _gml_cfg(tmp_path, [[0.32, 0.36, 0.40, 0.42]])
+    result = _gml(cfg)
+    assert result["GML_MAWP"][0][0]["t"] == pytest.approx(0.375)
+    assert result["Circumference"][0]["Rem. Life (yrs)"] == pytest.approx(6)
+
+
+def test_windows_are_saved_at_each_start_even_when_lengths_differ(tmp_path):
+    cfg = _gml_cfg(tmp_path, [[0.50, 0.25, 0.28, 0.46]])
+    _gml(cfg)
+    means = pd.read_csv(tmp_path / "case_Circumference_0_Tmean_df.csv", index_col=0)
+    # Consecutive windows contain 2, 3, 4 and 4 readings, wrapping at the edge.
+    assert means.iloc[0].tolist() == pytest.approx([0.75/2, 0.99/3, 1.49/4, 1.49/4])
+
+
+def test_circumference_length_is_independent_of_origin(tmp_path):
+    cfg = _gml_cfg(tmp_path, [[0.4] * 4])
+    cfg.ReadingSets[0]["grid"]["columns"] = [10, 11, 12, 13]
+    assert _gml(cfg)["Circumference"][0]["Len (inch)"] == 13 - 10
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("Age", -10), ("Age", 0), ("Age", None), ("Age", math.nan),
+    ("FCARateFloor", math.nan), ("FutureCorrosionRate", 0),
+    ("FutureCorrosionRate", True), ("FutureCorrosionRate", "0.01"),
+    ("FutureCorrosionRate", math.nan), ("FutureCorrosionRate", -1),
+    ("NominalWT", math.nan),
+])
+def test_life_requires_valid_wall_time_and_rate(field, bad):
+    data = dict(tmm=0.35, FCAml=0.1, tmin=0.3, NominalWT=0.5, tam=0.4,
+                Age=10, FutureCorrosionRate="Historical", FCARateFloor=0.001)
+    component = API579_components({})
+    # 0.100 remaining / (0.100 lost in 10 years) = 10 years.
+    assert component.GMLAcceptability(data)["remainingLife"] == pytest.approx(10)
+    with pytest.raises((ValueError, TypeError), match=field):
+        component.GMLAcceptability({**data, field: bad})
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("RSFa", 0), ("RSFa", -1), ("NominalID", 0), ("NominalID", None),
+    ("tmin", 0.2),  # reference wall = 2 * 0.200 - 0.400 = 0
+])
+def test_length_requires_valid_geometry_and_strength(field, bad):
+    data = dict(tmin=0.3, NominalID=3, RSFa=0.9)
+    with pytest.raises((TypeError, ValueError), match=field):
+        API579_components({}).GMLAssessmentLengthEvaluation([0.4, 0.4], {**data, field: bad})
+
+
+@pytest.mark.parametrize("samples", [[-0.1], [], [math.nan], [False]])
+def test_fca_cannot_add_wall_or_pass_without_samples(tmp_path, samples):
+    cfg = _gml_cfg(tmp_path, [[0.4] * 4], pressure=430)
+    cfg.default["Analysis"]["GML"]["FCA"] = samples
+    with pytest.raises(ValueError, match="FCA"):
+        _gml(cfg)
+
+
+@pytest.mark.parametrize("pressure", [False, -1, None])
+def test_invalid_demand_cannot_establish_allowance(pressure):
+    with pytest.raises((TypeError, ValueError), match="pressure"):
+        API579_components({})._allowable_fca(pressure, [0, 0.1], [500, 400])
+
+
+def _profile(**changes):
+    cfg = _profile_cfg([0, 1, 2])
+    cfg.LML["LTA"][0].update(changes)
+    component = API579_components(cfg)
+    component.getMAWP = lambda t, cfg: 1000 * t
+    return component.lml()["Result"]["LML"][0][0]
+
+
+def test_lml_background_weights_each_remaining_cell_once():
+    row = _profile(sIndex=[0, 2], grid={
+        "values": [[0.3, 0.4], [0.3, 0.4], [0.6, 0.5]], "index": [0, 0.5, 1]})
+    # Four outside readings sum to 1.900, giving 0.475 and stub pressure 475.
+    assert row["tc"] == pytest.approx(1.9 / 4)
+    assert row["MAWP"] == pytest.approx(475)
+
+
+def test_saved_flaw_parameter_matches_full_flaw_and_level_one_factor():
+    row = _profile()
+    # s = 1 - 0 + 1, ID = 25 - 2 * 0.500, tc = 0.500. Synthetic Mt = 1 + lambda.
+    expected = 1.285 * 2 / math.sqrt(24 * 0.5)
+    assert row["Flaw Parameter"] == pytest.approx(expected)
+    assert row["Mt, L1"] == pytest.approx(1 + expected)
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("FCA", [-0.1]), ("FCA", []), ("FCANonFlawRatio", -1),
+    ("sIndex", [0, 99]), ("cIndex", [-2, 1]), ("Lmsd", math.inf),
+])
+def test_lml_rejects_invalid_allowance_or_geometry(field, bad):
+    with pytest.raises(ValueError, match=field):
+        _profile(**{"FCA": [0.1], field: bad})
+
+
+def test_boolean_gml_readings_are_not_one_inch(tmp_path):
+    cfg = _gml_cfg(tmp_path, [[True, True]])
+    cfg.Outer_Pipe["Geometry"].update(tmin=0.8, Design_WT=1)
+    with pytest.raises(ValueError, match="wall"):
+        _gml(cfg)
+
+
+@pytest.mark.parametrize("bad", [True, math.nan])
+def test_invalid_lml_background_must_not_supply_pressure(bad):
+    with pytest.raises(ValueError, match="wall"):
+        _profile(grid={"values": [[0.3, 0.4], [0.3, 0.4], [0.4, bad]]})
+
+
+@pytest.mark.parametrize("walls, x", [([True, 0.4], [0, 1]), ([0.3, 0.5], [0, True]),
+                                     ([0.3, 0.5], ["0", "1"])])
+def test_invalid_profile_measurements_are_not_cast_to_numbers(walls, x):
+    with pytest.raises(ValueError, match="finite numeric"):
+        API579_components({}).LMLLevel2Intervals(pd.DataFrame(walls, index=x))
+
+
+def test_both_lml_plots_label_the_design_wall(monkeypatch):
+    module = sys.modules[API579_components.__module__]
+    cfg = _lml_cfg()
+    cfg.default["config"]["generate_plots"] = True
+    cfg.LML["LTA"][0]["grid"]["values"] = [[4., 4., 8.], [4., 4., 8.], [8., 8., 8.]]
+    labels = []
+    for name in ("plotContourf", "DataFrame_To_Image", "DataFrameArray_To_xlsx_openpyxl"):
+        monkeypatch.setattr(module, name, lambda *args, **kwargs: None)
+    monkeypatch.setattr(module, "plotCustom", lambda df, opts: labels.append(
+        opts["TextFields"][2]["Text"]))
+    _lml(cfg)
+    assert [float(label.split("=")[1]) for label in labels] == [10, 10]
+
+
+@pytest.mark.parametrize("rt", [-0.1, 0])
+def test_consumed_ligament_cannot_have_positive_capacity(rt):
+    with pytest.raises(ValueError, match="Rt"):
+        _evaluate(_data(Rt=rt, LongitudinalFlawLengthParameter=1 if rt else 0),
+                  _cfg((0, 1), (1, 1.05)))
+
+
+def test_bulging_factor_below_unity_cannot_amplify_strength():
+    with pytest.raises(ValueError, match="Mt"):
+        _evaluate(_data(Rt=0.3, LongitudinalFlawLengthParameter=1), _cfg((0, 1), (1, 0.8)))
+
+
+@pytest.mark.parametrize("level", [1, 2])
+@pytest.mark.parametrize("lam, mt, rt, target, pressure", [
+    (1, 1, 0.3, 1, 1000),
+    (0.3, 1.1, 0.21, 0.95, 784.380306),
+    (25, 5, 0.91, 0.98, 945.592086),
+])
+def test_screen_cannot_bypass_requested_strength(level, lam, mt, rt, target, pressure):
+    # Uniform wall. RSF = Rt*Mt/(Mt-1+Rt), P = 1000 min(1, RSF/target).
+    data = _data(LongitudinalFlawLengthParameter=lam, Rt=rt, AARatio=rt, RSFa=target)
+    result = _evaluate(data, _cfg((0, lam), (1, mt)), level)
+    assert result["MAWPr"] == pytest.approx(pressure)
+    assert result["MAWPrEvaluation"] is (pressure < 1000)

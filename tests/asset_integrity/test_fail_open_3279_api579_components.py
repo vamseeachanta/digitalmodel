@@ -116,9 +116,8 @@ def test_a66_failed_life_ratio_withholds_life_only(tmp_path):
     tmm 0.25): limit = max(0.5*0.3, 0.2*0.5, 0.1) = 0.15.
     Life (allowance 0.4375 - 0.3 = 0.1375): (0.25 - 0.1375)/0.15 = 0.75 < 1.
     Rows: (0.25 - 0)/0.15 = 1.667 and (0.25 - 0.05)/0.15 = 1.333, both pass.
-    MAWP uses the smallest window average. The legacy second averaging pass
-    repeats cells, so that window is (0.25, 0.25, 0.5, 0.5) with tam 0.375;
-    with the stub MAWP = 1000 t the rows are 375 and 325.
+    All four rotations have the same mean. With the stub MAWP = 1000 t,
+    the rows are 1000 * 0.4375 and 1000 * (0.4375 - 0.05).
     """
     result = _gml(_gml_cfg(tmp_path, [[0.5, 0.5, 0.25, 0.5]] * 2))
     summary = result["Circumference"][0]
@@ -128,7 +127,7 @@ def test_a66_failed_life_ratio_withholds_life_only(tmp_path):
     assert summary["WT Acceptability Status"] == "ACCEPTABLE"
     rows = result["GML_MAWP"][0]
     assert [r["Local WT Ratio"] for r in rows] == pytest.approx([5 / 3, 4 / 3])
-    assert [r["MAWP"] for r in rows] == pytest.approx([375.0, 325.0])
+    assert [r["MAWP"] for r in rows] == pytest.approx([437.5, 387.5])
 
 
 def test_a66_row_failing_table_4_4_is_withheld_and_caps_allowable_fca(tmp_path):
