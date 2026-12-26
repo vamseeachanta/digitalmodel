@@ -16,7 +16,8 @@ Revision D reviews `microgrid/bess_controller`: the SOC derating limits are work
 at ten SOC values, with a clamp-then-step example. It records two fixed input
 faults (F11: invalid constructor numbers; F12: NaN requests and invalid time
 steps) and one open finding (F13: `update_soc` clamps without reporting the
-energy beyond the limit).
+energy beyond the limit). Revision E fixes F13: `update_soc` now returns the
+energy actually delivered in kWh.
 
 Rebuild from the repository root:
 
