@@ -4,7 +4,8 @@
 """Build the wind_propulsion module report (#7994) from committed code.
 
 Revision A covers ``aero`` (apparent wind, height correction, sail and rotor
-forces, heel) and ``sources``. ``performance`` is inventoried only.
+forces, heel) and ``sources``; revision B adds fix F4 (the side force keeps
+the side of the wind). ``performance`` is inventoried only.
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 """
 from pathlib import Path
@@ -19,22 +20,28 @@ SPEC = kit.ReportSpec(
     title="Wind-assisted propulsion module analysis",
     subtitle="Apparent wind, Circ.896 height correction, sail and rotor forces and steady heel",
     package=PACKAGE,
-    reviewed_revision="6e933119c18db4719451f29476911795ead7cbc6",
+    reviewed_revision="401dbf07ca1da1278faf33780155c673a8ab124d",
     builder="scripts/reports/build_wind_propulsion_module_report.py",
     report_test="tests/reporting/test_wind_propulsion_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "aero", "performance", "sources")]
             + [f"{PACKAGE}/data/README.md",
-               "tests/naval_architecture/test_wind_propulsion_finite_inputs_7994.py"],
+               "tests/naval_architecture/test_wind_propulsion_finite_inputs_7994.py",
+               "tests/naval_architecture/test_wind_propulsion_side_sign_7994.py"],
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #7994, covering aero and sources: API inventory, the "
               "Circ.896 power-law height correction, the apparent-wind triangle, wing-sail and rotor "
               "forces, the CFx route and the steady heel angle worked by hand on synthetic polars; "
               "fix F1 (NaN and infinite inputs passed the sign checks), open findings F2 to F4. "
-              "performance is inventoried and left to revision B."}],
+              "performance is inventoried and left to revision B."},
+             {"revision": "B", "date": "2026-12-26", "change":
+              "Fix F4: sail_forces and sail_forces_true_wind gave the same side force and heel "
+              "moment for a port and a starboard wind; both now carry the side of the wind angle "
+              "(positive for 0 to 180 deg, negative for 180 to 360 deg or below 0 deg). The worked "
+              "example (TWA 90 deg) is unchanged. performance moves to a later revision."}],
     readme_intro=("inventories the public API of `src/digitalmodel/wind_propulsion`,\n"
                   "checks the apparent-wind, height-correction, sail-force, rotor and heel functions of\n"
-                  "`aero` against hand calculations on synthetic polars and records fix F1 and open\n"
-                  "findings F2 to F4. `performance` (speed, route saving, Circ.896 available power)\n"
+                  "`aero` against hand calculations on synthetic polars and records fixes F1 and F4\n"
+                  "and open findings F2 and F3. `performance` (speed, route saving, Circ.896 available power)\n"
                   "is inventoried only. Real rig polars and physical validation are `NOT_EVALUATED`."),
 )
 INPUTS = {
@@ -134,7 +141,7 @@ def sections(data):
     to_verify = ", ".join(f"<code>{k}</code>" for k in data["to_verify"]) or "none"
     return [
         f"<p>The <code>aero</code> functions of <code>wind_propulsion</code> reproduce independent hand values for a synthetic two-unit wing sail and a synthetic rotor. The 10 m/s true wind becomes {wz['30']:.6f} m/s at 30 m by the 1/9 power law [H1]. The apparent wind is {aw['aws_mps']:.6f} m/s at {aw['awa_deg']:.6f}° [H2]. The wing gives thrust {w['thrust_n']:.3f} N and side force {w['side_force_n']:.3f} N [H3], and the CFx route returns the same thrust [H4]. The rotor results are in [H5] and the steady heel of {data['heel_deg']:.6f}° in [H6]. Fix F1: NaN and infinite inputs passed the sign checks of <code>sail_forces</code>, <code>force_from_coefficient</code>, <code>heel_angle_deg</code> and <code>Rig</code> and gave NaN forces and angles; they now raise <code>ValueError</code>. The polars are synthetic, so no rig is assessed. <code>performance</code> is left to revision B; real rig polars and physical validation are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the correction F1 of this report. The package is a concept-design screen of wind-assisted propulsion after IMO MEPC.1/Circ.896 [S]. Every lift and drag polar is a caller input carrying a <code>Source</code>; the package holds only the Circ.896 values listed in <code>REFERENCES</code>. This revision covers <code>aero</code> and <code>sources</code>; <code>performance</code> and the data files [D] are inventoried.</p>{inventory}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the correction F4 of this report (F1 is on the reviewed revision). The package is a concept-design screen of wind-assisted propulsion after IMO MEPC.1/Circ.896 [S]. Every lift and drag polar is a caller input carrying a <code>Source</code>; the package holds only the Circ.896 values listed in <code>REFERENCES</code>. This revision covers <code>aero</code> and <code>sources</code>; <code>performance</code> and the data files [D] are inventoried.</p>{inventory}",
         "<p>All rig inputs are synthetic; the constant polars are not a published rig.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Ship speed; true wind at 10 m; true wind angle", "6 m/s; 10 m/s; 90° (beam)", "Synthetic"),
@@ -157,15 +164,15 @@ def sections(data):
         "<p>F1 (corrected). The sign checks <code>aws_mps &lt; 0</code>, <code>rho &lt;= 0</code>, <code>area_m2 &lt;= 0</code> and <code>displacement_t &lt;= 0</code> are false for NaN, so <code>sail_forces</code> returned NaN forces for a NaN wind or angle, <code>force_from_coefficient</code> a NaN force, <code>heel_angle_deg</code> a NaN or zero heel for a NaN or infinite displacement, and <code>Rig</code> held a NaN area or heel lever. Each now raises <code>ValueError</code>; <code>Rig.count</code> refuses <code>True</code>. Tests [T] fail on the reviewed revision.</p>"
         "<p>F2 (open). <code>sail_forces</code> applies the stowage limit to the apparent wind at <code>z_ref</code>; Circ.896 para 2.4.4.2 is cited for it, but whether the limit is stated on apparent or true wind is not established here.</p>"
         f"<p>F3 (open). <code>REFERENCES</code> entries still marked <code>to verify</code>: {to_verify}. The ITTC 7.5-04-01-01.1 clause behind the 1/9 exponent is also noted as to verify.</p>"
-        "<p>F4 (open). <code>apparent_wind</code> folds the true wind angle to [0, 180]; the side of the side force is therefore lost, and the heel moment carries no sign for port or starboard wind.</p>"
-        "<p>NOT_EVALUATED: real rig polars (none is built in), rig-rig and hull-rig interaction, wind gradient across the rig height, the <code>performance</code> module (revision B), and physical validation.</p>",
-        "<p>Revision B should work <code>performance</code> by hand: the speed estimate against a caller resistance curve, the route saving and the Circ.896 para 2.3.1 available effective power with the Appendix 2 wind matrix [D]. The F3 locators should be read in their documents.</p>",
+        "<p>F4 (corrected, revision B). <code>apparent_wind</code> and <code>sail_forces</code> fold the wind angle to [0, 180] for the polar, so a port wind gave the same side force and heel moment as the starboard wind. <code>side_force_n</code> and <code>heel_moment_nm</code> now carry <code>side_sign</code> of the input angle: positive for 0 to 180 deg, negative for 180 to 360 deg or below 0 deg, with the rig taken as mirror-symmetric. Circ.896 states no side convention; this one is the module's own. Thrust and the folded angle are unchanged. Tests [T] fail on the reviewed revision.</p>"
+        "<p>NOT_EVALUATED: real rig polars (none is built in), rig-rig and hull-rig interaction, wind gradient across the rig height, the <code>performance</code> module (a later revision), and physical validation.</p>",
+        "<p>A later revision should work <code>performance</code> by hand: the speed estimate against a caller resistance curve, the route saving and the Circ.896 para 2.3.1 available effective power with the Appendix 2 wind matrix [D]. The F3 locators should be read in their documents.</p>",
         f"<ul><li>[A] {kit.source_link(PACKAGE + '/aero.py')}: apparent wind, height correction, forces and heel.</li>"
         f"<li>[P] {kit.source_link(PACKAGE + '/performance.py')}: speed, route saving and available power (inventoried).</li>"
         f"<li>[R] {kit.source_link(PACKAGE + '/sources.py')}: Source records and REFERENCES.</li>"
         f"<li>[D] {kit.source_link(PACKAGE + '/data/README.md')}: data files and their sources.</li>"
         "<li>[S] IMO MEPC.1/Circ.896 (14 December 2021), Annex part 2: paras 2.3.1, 2.4.2, 2.4.3.1.3, 2.4.3.1.6, 2.4.4.2, as recorded in [R]; values only.</li>"
-        f"<li>[T] {kit.source_link('tests/naval_architecture/test_wind_propulsion_finite_inputs_7994.py')}: tests of fix F1.</li>"
+        f"<li>[T] {kit.source_link('tests/naval_architecture/test_wind_propulsion_finite_inputs_7994.py')}: tests of fix F1; {kit.source_link('tests/naval_architecture/test_wind_propulsion_side_sign_7994.py')}: tests of fix F4.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
         "<li>[H1] to [H6]: hand calculations in section 5.</li></ul>",
     ]
