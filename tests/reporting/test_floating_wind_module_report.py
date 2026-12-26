@@ -1101,3 +1101,97 @@ def test_report_records_revision_af_oc3_member_drag():
     assert "Morison.f90" in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision AF adds the OC3 spar builder" in readme
+
+
+OPERATIONAL = {"name": "operational", "hs_m": 3.0, "tp_s": 10.0, "steady_load_kN": 1500.0}
+
+
+def assert_revision_ae(data):
+    """Revision AE: the trade-space margins name their one sea state (#7660 read)."""
+    assert data["inputs"]["tradespace"]["load_case"] == "operational"
+    assert data["tradespace"]["load_case"] == OPERATIONAL
+    # Revision C used two sea states; the trade space uses only the first.
+    assert [c["tp_s"] for c in data["inputs"]["load_cases"]] == [10.0, 14.0]
+
+
+def test_committed_revision_ae_records_tradespace_load_case():
+    assert_revision_ae(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_ae():
+    assert_revision_ae(builder().calculate())
+
+
+def test_wrong_revision_ae_load_case_fails_oracle():
+    data = builder().calculate()
+    data["tradespace"]["load_case"] = dict(OPERATIONAL, tp_s=14.0)
+    with pytest.raises(AssertionError):
+        assert_revision_ae(data)
+
+
+def test_report_states_tradespace_sea_state():
+    """Section 2, H15 and the Table 5d caption say the margins are Tp 10 s only."""
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    sec2 = text[text.index("<p>Revision H adds the trade space."):]
+    sec2 = sec2[:sec2.index("</p>")]
+    h15 = text[text.index("<p>[H15] Trade space."):]
+    h15 = h15[:h15.index("</p>")]
+    cap = text[text.index("Table 5d. Spar sweep"):]
+    cap = cap[:cap.index("</p>")]
+    for part in (sec2, h15, cap):
+        assert "operational sea state only" in part or "operational load case only" in part
+        assert "Hs 3 m, Tp 10 s" in part
+        assert "Tp 14 s" in part
+    assert "<td>AE</td>" in text
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert {c["revision"]: c["change"] for c in changes}["AE"].startswith("States the sea state")
+    assert "Revision AE states" in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
+def test_tradespace_load_case_must_name_one_case(monkeypatch):
+    mod = builder()
+    monkeypatch.setitem(mod.INPUTS["tradespace"], "load_case", "storm")
+    with pytest.raises(ValueError, match="storm"):
+        mod.tradespace_load_case()
+
+
+def test_tradespace_refuses_duplicate_case():
+    mod = builder()
+    mod.INPUTS["load_cases"].append(dict(OPERATIONAL))
+    with pytest.raises(ValueError, match="exactly one"):
+        mod.tradespace_load_case()
+
+
+@pytest.mark.parametrize("field", ["hs_m", "tp_s", "steady_load_kN"])
+def test_tradespace_refuses_invalid_case_numbers(field):
+    import numpy as np
+
+    mod = builder()
+    case = mod.INPUTS["load_cases"][0]
+    for bad in (np.bool_(True), "10", True, None, math.nan, math.inf, "", -1):
+        case[field] = bad
+        with pytest.raises(ValueError, match=field):
+            mod.tradespace_load_case()
+    case[field] = 0
+    if field == "steady_load_kN":
+        assert mod.tradespace_load_case()[field] == 0
+    else:
+        with pytest.raises(ValueError, match=field):
+            mod.tradespace_load_case()
+
+
+def test_render_refuses_severe_case_under_operational_caption():
+    mod = builder()
+    mod.INPUTS["tradespace"]["load_case"] = "severe"
+    data = mod.calculate()
+    assert data["tradespace"]["load_case"]["tp_s"] == 14.0
+    with pytest.raises(ValueError, match="operational"):
+        mod.render(data)
+
+
+def test_render_refuses_mismatched_tradespace_record():
+    mod = builder()
+    data = mod.calculate()
+    data["tradespace"]["load_case"]["tp_s"] = 14.0
+    with pytest.raises(ValueError, match="operational"):
+        mod.render(data)

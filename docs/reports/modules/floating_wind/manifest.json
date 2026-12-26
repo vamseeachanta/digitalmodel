@@ -1,9 +1,9 @@
 {
   "artifacts": {
-    "README.md": "63a2f4dab9c15c518bae55ba2ae5a0d69ddc99960bba18d71c9f4bccfa9a0ba1",
-    "changes.json": "d72d0c8ff750a60d00a5e8f05776800fb375bea1774e294c23804eb5fe9d888d",
-    "index.html": "3a9e447696c5fb680c247b05a90bedd679e462124f427106db5278f2ba962ae2",
-    "results.json": "20e094e58769c1822699628154ed5eda5c724f36c1435c3baee258ca878aa1bb"
+    "README.md": "89255af2194cb2b64406b38d5878f63f8017e1a25e25d994c368584bdb14934c",
+    "changes.json": "5185f4f623de34b99747dd1e29c28f40a8474abe7a6f38f743d92c83c3ed7496",
+    "index.html": "cdc7e77907d35bad0069072a59e73c8d92e1be27af28cca3727fd26aa2134da2",
+    "results.json": "4e88b402eceae473ad7533eebc9ccfe16f7388f93002408b79745b87aa7c82ed"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
@@ -12,7 +12,7 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "docs/domains/orcaflex/wind/fowt-oc3-hywind/basis.yml": "c6e5bc65cf19687e4d1b09f545d77623bde9ded177820185beabd23c267f900c",
     "docs/domains/orcaflex/wind/fowt-oc3-hywind/generator_data.yml": "ab7b79b9891d4ef60e50ed7656ef51dbd7b62ceca2437fdc7887d8d09f93ba48",
-    "scripts/reports/build_floating_wind_module_report.py": "8a22553bade95093120de1408fa68b5b0c9917a67b11fb4858199f6a934aa4c4",
+    "scripts/reports/build_floating_wind_module_report.py": "aeae34208e04395c2c3e00c67c4006a470a264b60821e4abdb9fc3cdf99a06c4",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/economies_of_scale.yml": "b2765ab83955fb2e8e7129747db3216608913957caaeffd1dab971a76636bc50",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/floating_wind_economics.yml": "c13964744481826177d8304d797baedea1de70fe816764a26551ab1d35a32efe",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/standardization.yml": "387dd285f35ef18e2031b7ad7600177bab68890529b781abbe5d422e0b596d2e",
@@ -65,6 +65,6 @@
     "tests/floating_wind/test_tlp_inputs_7105.py": "c85b35667d57fe81996d5479ee998ae75aac38b675f2ee8f7fe4d4caad7f3410",
     "tests/floating_wind/test_tradespace_economics_report_7105.py": "9476fd011c4506b257051d6065996dc6d5e4ee617ed1470d6d356c35f0ac1019",
     "tests/floating_wind/test_tradespace_report_7105.py": "ad6ba4c1c450d920186933c3d35bb82aca6b980dee5996d0ca59c4bb1d37fe34",
-    "tests/reporting/test_floating_wind_module_report.py": "0da8d88cce99897db541776b23c0e0acd82302e1e4513188544eb0f69446d099"
+    "tests/reporting/test_floating_wind_module_report.py": "5a574905266db1b33ca44aa2448d41ea1a50cdf7f5e741e74a8ed4a822d018a0"
   }
 }
