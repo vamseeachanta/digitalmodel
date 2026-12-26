@@ -5,7 +5,8 @@
 columns of each cell). All 47 invariants hold in every cell. The whitelist of known causes is
 empty, so a return of either fault below fails the tests.
 
-Nothing breaks:
+The pass flags compare hydrostatic demand with resistance at 1,000 m. They do not
+establish code compliance. Above 3% ovality, a separate assessment is needed (Table 4).
 
 * more ovality never raises the collapse pressure, in any of the eight capacity columns;
 * a thicker wall (lower D/t) never lowers it, and a higher SMYS or alpha_fab never lowers it;
@@ -13,28 +14,30 @@ Nothing breaks:
   2.2e-16. With f0 floored at 0.005, it equals #6009's p_c in every cell to 5.6e-14. The design
   check's p_c, at the cell's alpha_fab, equals the characteristic p_c at max(f0, 0.005) exactly
   in all 198,000 cells, and #6009's p_c in the 4,400 zero-ovality cells to 4.1e-14 (3.2e-14 at alpha_fab 1);
-* p_c stays below p_el, p_p and the round-pipe value. The safety classes and API routes are in
+* p_c never exceeds p_el, p_p and the round-pipe value. The safety classes and API routes are in
   order.
 
-History. Two module faults that this table found were fixed on main before it merged:
+History. Two module faults that this table found were fixed on main:
 
 * **#6383, fixed by #6541.** `dnv_external_collapse_check` had no fabrication-factor input and
-  took alpha_fab = 1.0. On the earlier base, its p_c was above the characteristic p_c in all
-  158,400 cells with alpha_fab < 1, by up to 1.1764 times (D/t 5, f0 0, SMYS 245 MPa, alpha_fab
+  took alpha_fab = 1.0. On the original grid (0eac7fef), its p_c exceeded the pressure at
+  max(f0, 0.005) with the cell's fabrication factor in all 158,400 cells with alpha_fab < 1, by up to 1.1764 times (D/t 5, f0 0, SMYS 245 MPa, alpha_fab
   0.85), and 1,877 cells passed the normal class at 1,000 m that fail at the cell's alpha_fab.
+  Pass flags drive refinement, so changing the check also changes the grid nodes.
   The check now takes `alpha_fab` and the table passes it. The build re-counts both figures:
   ratio 1.0 and 0 such cells (`summary.json`, `design_check_fabrication_factor`).
 * **#6384, fixed by #6548.** `dnv_collapse_pressure` and the check accepted booleans (`f_0=True`
   read as 100 % ovality) and a Poisson's ratio above 0.5. They now refuse bool, None and text
-  (TypeError) and hold -1 < nu <= 0.5, so nu = 0.5 is still accepted.
+  and hold -1 < nu <= 0.5, so nu = 0.5 is still accepted.
 
-Accepted inputs of `cell`: real scalars as `digitalmodel.common.validate` defines them: Python
-int, float, Fraction or Decimal, and NumPy integer or float, including a 0-d array of one (NumPy
-int32, int64 and float32 give the same cell as Python floats). Bool, None, text, complex, 1-d
-arrays, dates and durations (`np.timedelta64`, which NumPy makes a subclass of its signed integer)
-raise TypeError. D/t and SMYS must be finite and above 0 (`validate.positive`, ValueError, checked
-in `cell`); the repository functions then refuse D/t <= 2, ovality below 0 or not finite, and
-alpha_fab outside (0, 1].
+Both `cell` and `build_table` accept finite real scalars as defined by
+`digitalmodel.common.validate`, including Decimal, Fraction, NumPy numbers and zero-dimensional
+numeric arrays. They reject booleans, text, dates, durations, complex values and arrays with
+one or more dimensions as nodes. Each node requires D/t > 2, SMYS > 0, 0 <= f0 < 2 and
+0 < alpha_fab <= 1. The geometric upper bound follows from Dmin = D (1 - f0/2) > 0.
+It does not extend the table's range of 0 to 0.05. The cell raises ValueError if arithmetic
+fails or either #6009 solver differs by more than 1% from the floored pressure. This is a
+numerical check. The table retains its tighter invariant tolerances.
 
 The Deckhand `ovality_collapse` tool (website commit c6f946f9) matches the module bit for bit in
 all 50 like-for-like cases. In those cases `smys_mpa` is entered as 0.96 SMYS alpha_fab, the
@@ -53,8 +56,8 @@ The pipeline modules are unchanged by this PR.
   calls the repository code and repeats no formula. The sweep tool from #5801 (`sweep`, `lookup`,
   `spread`, `check`, `save`) is used unchanged.
 * `scripts/lookup/build_ovality_collapse_table.py`: builds the table and writes `summary.json` to
-  this folder. The table (CSV 98.8 MB, Parquet 16.2 MB, meta JSON) and the full violation list go
-  to `reports/lookup/ovality_collapse/`, which git ignores. It builds in about 70 s.
+  this folder. The table (CSV 98.8 MB, Parquet 23.5 MB, meta JSON) and the full violation list go
+  to `reports/lookup/ovality_collapse/`, which git ignores. The refined grid took 48 s to build before export.
 * `scripts/lookup/capture_ovality_collapse_deckhand.py` and
   `tests/lookup/data/ovality_collapse_deckhand_cells.json`: 100 Deckhand answers, captured from
   `mcp-server/local.js` at the website commit that the public service reported. One case was also
@@ -99,10 +102,10 @@ r.values, r.trusted, r.flag_boundary
 spread(t, p, "p_c_mpa", hold=("smys_mpa", "alpha_fab"))
 ```
 
-* `lookup` interpolates multilinearly. Over 2,000 random points the committed build took 119
-  microseconds per lookup, against 125 for a direct cell; an earlier run of the same build gave
-  63 and 123. Timings depend on the machine and its load, so the lookup is not reliably faster. Relative error of p_c:
-  median 0.26 %, 99th percentile 2.65 %, maximum 3.05 %. The knock-down `knockdown`
+* `lookup` interpolates multilinearly. Over 2,000 random points the committed build took 74
+  microseconds per lookup and 211 for a direct cell. Timings depend on the machine and its load.
+  The relative errors for p_c were 0.26 % at the median, 2.65 % at the 99th percentile
+  and 3.05 % at the maximum. The knock-down `knockdown`
   interpolates better (median 0.015 %, 99th percentile 0.84 %, maximum 2.2 %). Where 3 % matters, call the cell directly.
 * `r.trusted` is False when the point is outside the grid or when a pass flag differs across the
   cell. At the example point the DSAW flag changes inside the cell (`flag_boundary`
@@ -142,7 +145,7 @@ API: p_y = 2 SMYS t/D, p_c = p_y p_el / sqrt(p_y^2 + p_el^2), allowable 0.7 p_c/
 | 12 | 0.03 | 555 | 1.00 | 263.2784 | 88.8000 | 69.6844 | 88.8000 | 69.6844 | 53.1536 | 87.2704 | 0.7692 | 46.9918 |
 | 60 | 0 | 245 | 0.93 | 2.1062 | 7.2912 | 2.1062 | 2.1062 | 1.9267 | 1.4697 | 2.0395 | 1.0000 | 1.4276 |
 
-Table 3: Hand-checked cells (pressures in MPa). The table matches every value to 9e-16 relative.
+Table 3: Hand-checked cells (pressures in MPa). The unrounded p_c values match the independent cubic roots to 9e-16 relative.
 In rows 2 and 3 (f0 at or above 0.005) the check's p_c equals the characteristic p_c. In row 5
 it is below, because the check floors f0 = 0 at 0.005. Before #6541 the check used alpha_fab = 1
 and gave 10.7874, 4.7221 and 1.9397 MPa (allowable normal 8.2284, 3.6019 and 1.4796 MPa). The D/t 12 row
@@ -150,8 +153,10 @@ equals the #6009 hand cell (69.6844 MPa).
 
 ## Sources of the values
 
-Only values are quoted; no licensed text is kept. Each value was checked against the documents
-below.
+Table 4 records the original source checks. The independent numerical review reproduced the
+cubic and its elastic and plastic terms against the published Deckhand implementation
+(`mcp-server/tools/ovality-collapse.js`, c6f946f9). Direct verification against the DNV, BSEE,
+EPRG and TU Delft documents was not established in this review because access was blocked.
 
 | Value | Source 1 | Source 2 | Status |
 |---|---|---|---|

@@ -6,8 +6,8 @@ formula is repeated here.
 
 Axes:
 
-* ``D_t``: outer diameter over wall thickness, 5 to 100 (the function accepts
-  any D/t above 2; DNV states no D/t limit for system collapse);
+* ``D_t``: outer diameter over wall thickness, 5 to 100. A positive bore
+  requires D/t above 2;
 * ``ovality``: initial ovality f0 = (Dmax - Dmin)/D, 0 to 0.05 (the Deckhand
   tool's upper limit; DNV asks for a separate assessment above 0.03);
 * ``smys_mpa``: SMYS of the API 5L grades B, X42, X46, X52, X56, X60, X65,
@@ -43,6 +43,8 @@ depend on the depth.
 
 from __future__ import annotations
 
+import math
+from numbers import Integral
 from typing import Optional, Sequence
 
 from digitalmodel.code_checks.dnv_os_f101 import MINIMUM_OVALITY
@@ -102,13 +104,23 @@ def cell(D_t: float, ovality: float, smys_mpa: float, alpha_fab: float) -> dict:
     Accepted inputs: real scalars as ``digitalmodel.common.validate`` defines
     them (Python int, float, Fraction or Decimal; NumPy integer or float,
     including a 0-d array of one). Bool, None, text, complex, dates and
-    durations (``np.timedelta64``) raise TypeError. ``D_t`` and ``smys_mpa``
-    must be finite and > 0 (``validate.positive``, here); the repository
-    functions then refuse D/t <= 2, ovality < 0 or non-finite, and alpha_fab
-    outside (0, 1].
+    durations (``np.timedelta64``) raise TypeError. Require D/t > 2, SMYS > 0,
+    0 <= ovality < 2 and 0 < alpha_fab <= 1. Reject unresolved comparisons.
     """
     D_t = _v.positive("D_t", D_t)
+    if D_t <= 2:
+        raise ValueError("D_t must exceed 2")
     smys_mpa = _v.positive("smys_mpa", smys_mpa)
+    # D is the mean diameter, so D_min = D (1 - f0/2) must be positive.
+    ovality = _v.in_range("ovality", ovality, 0, 2, high_inclusive=False)
+    alpha_fab = _v.in_range("alpha_fab", alpha_fab, 0, 1, low_inclusive=False)
+    try:
+        return _pressures(D_t, ovality, smys_mpa, alpha_fab)
+    except (OverflowError, ZeroDivisionError) as exc:
+        raise ValueError("D_t, smys_mpa or alpha_fab exceeds numerical range") from exc
+
+
+def _pressures(D_t, ovality, smys_mpa, alpha_fab):
     t = D_M / D_t
     mat = PipeMaterial(name="grade", SMYS=smys_mpa, SMTS=SMTS_OVER_SMYS * smys_mpa)
     kw = {"E": E_MPA, "nu": NU, "alpha_fab": alpha_fab}
@@ -117,6 +129,12 @@ def cell(D_t: float, ovality: float, smys_mpa: float, alpha_fab: float) -> dict:
     f_floor = max(ovality, MINIMUM_OVALITY)
     p_c_floor = dnv_collapse_pressure(D_M, t, mat, f_0=f_floor, **kw)
     ref = round_table.collapse_cell(D_t, ovality, smys_mpa, alpha_fab)
+    # Outside the grid, cancellation or absolute solver tolerances can
+    # produce a different root even when both pressures are finite.
+    if p_c_floor <= 0 or not all(
+        math.isclose(p_c_floor, ref[key], rel_tol=0.01) for key in ("p_c_mpa", "p_c_st_mpa")
+    ):
+        raise ValueError("Collapse solvers disagree by more than 1% or lost positive pressure")
     out = {
         "p_c_mpa": p_c,
         "p_c_round_mpa": p_c_round,
@@ -184,7 +202,17 @@ def build_table(
     pass flag at :data:`DESIGN_DEPTH_M` flips.
     """
     given = {"D_t": D_t, "ovality": ovality, "smys_mpa": smys_mpa, "alpha_fab": alpha_fab}
-    grid = {k: list(given[k]) if given[k] is not None else v for k, v in axes().items()}
+    if not isinstance(refine, bool):
+        raise TypeError("refine must be boolean")
+    if not isinstance(max_cells, Integral):
+        raise TypeError("max_cells must be an integer")
+    _v.positive("max_cells", max_cells)
+    ratio_tol = _v.non_negative("ratio_tol", ratio_tol)
+    # sweep converts nodes to float before calling cell, losing input types.
+    grid = axes()
+    for name, nodes in given.items():
+        if nodes is not None:
+            grid[name] = [_v.finite(name, node) for node in nodes]
     table = sweep(
         cell,
         grid,
@@ -242,6 +270,8 @@ def _zero_check(r) -> bool:
 
 def invariants(with_axes: bool = True) -> list:
     """Declared invariants of the table."""
+    if not isinstance(with_axes, bool):
+        raise TypeError("with_axes must be boolean")
     out = [
         NoNaN(),
         NotAbove("p_c_mpa", "p_c_round_mpa", name="ovality never raises p_c above the round pipe"),

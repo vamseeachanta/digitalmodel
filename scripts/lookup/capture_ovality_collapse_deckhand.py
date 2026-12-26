@@ -45,6 +45,8 @@ EXTRA = [  # edges: zero ovality, the 0.005 floor either side, the tool's 0.05 l
 
 
 def cases(n: int = 40, seed: int = 21) -> list:
+    if type(n) is not int or n < 0:
+        raise ValueError("n must be a nonnegative integer")
     rng = random.Random(seed)
     ax = oc.axes()
     cells = [{a: rng.choice(v) for a, v in ax.items()} for _ in range(n)]
@@ -81,6 +83,8 @@ def main(argv=None):
     proc = subprocess.run(["node", str(Path(args.server) / "local.js")],
                           input="\n".join(lines) + "\n", capture_output=True, text=True,
                           timeout=300, check=False)
+    if proc.returncode:
+        raise RuntimeError(f"Local server exited with status {proc.returncode}")
     replies = {}
     for line in proc.stdout.splitlines():
         msg = json.loads(line)
@@ -90,6 +94,8 @@ def main(argv=None):
         body = json.loads(msg["result"]["content"][0]["text"]) if "result" in msg else {}
         c["result"] = body.get("result")
         c["error"] = msg.get("error") or (None if body.get("result") else body)
+    if any(c["error"] or not c["result"] for c in cs):
+        raise RuntimeError("Incomplete capture, leaving the previous fixture unchanged")
     doc = {"tool": "ovality_collapse", "website_commit": args.commit,
            "server": "mcp-server/local.js at that commit", "cases": cs}
     Path(args.out).write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8", newline="\n")

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import math
 import warnings
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
@@ -232,3 +233,99 @@ def test_deckhand_tool_matches_the_module():
     worst = max(c["result"]["collapse_pressure_mpa"] / oc.cell(**c["cell"])["p_c_mpa"]
                 for c in cases if c["form"] == "smys")
     assert math.isclose(worst, 1.2248, abs_tol=1e-4)
+
+
+@pytest.mark.parametrize("index", [1, 3])
+@pytest.mark.parametrize("convert", [Decimal, np.array])
+def test_cell_normalizes_real_scalars_before_all_checks(index, convert):
+    args = [20.0, 0.01, 450.0, 0.85]
+    expected = oc.cell(*args)
+    args[index] = convert(str(args[index])) if convert is Decimal else convert(args[index])
+    assert oc.cell(*args) == expected
+
+
+@pytest.mark.parametrize("index, value", [
+    (0, "20"), (1, False), (2, True), (3, np.bool_(True)),
+    (3, np.timedelta64(1)), (2, np.array([450.])),
+])
+def test_grid_rejects_non_real_nodes_before_float_conversion(index, value):
+    grid = [[20.0], [0.01], [450.0], [1.0]]
+    grid[index] = [value]
+    with pytest.raises(TypeError, match=list(oc.axes())[index]):
+        oc.build_table(*grid, refine=False)
+
+
+@pytest.mark.parametrize("options", [
+    {"max_cells": float("nan")}, {"max_cells": True}, {"max_cells": 1.5},
+    {"ratio_tol": float("nan")}, {"ratio_tol": -0.01}, {"ratio_tol": True},
+    {"refine": "False"}, {"refine": None},
+])
+def test_grid_rejects_invalid_refinement_controls(options):
+    with pytest.raises((TypeError, ValueError), match=next(iter(options))):
+        oc.build_table([20.0], [0.01], [450.0], [1.0], **options)
+
+
+def test_invariant_switch_cannot_silently_drop_axis_checks():
+    with pytest.raises(TypeError, match="with_axes"):
+        oc.invariants(with_axes=None)
+
+
+@pytest.mark.parametrize("index, bad", [
+    (0, 1e90), (0, 1e4), (1, 2.0), (1, 1e90), (2, 1e20),
+    (2, 1e300), (2, 5e-324), (3, 5e-324),
+])
+def test_cell_refuses_impossible_geometry_or_unresolved_pressures(index, bad):
+    args = [20.0, 0.01, 450.0, 1.0]
+    args[index] = bad
+    with pytest.raises(ValueError):
+        oc.cell(*args)
+
+
+@pytest.mark.parametrize("status", [0, 1])
+def test_failed_capture_preserves_existing_record(tmp_path, monkeypatch, status):
+    from scripts.lookup import capture_ovality_collapse_deckhand as capture
+
+    out = tmp_path / "answers.json"
+    out.write_text("previous", encoding="utf-8")
+    reply = capture.subprocess.CompletedProcess([], status, stdout="")
+    monkeypatch.setattr(capture.subprocess, "run", lambda *a, **kw: reply)
+    with pytest.raises(RuntimeError):
+        capture.main(["--server", str(tmp_path), "--commit", "test", "--out", str(out)])
+    assert out.read_text(encoding="utf-8") == "previous"
+
+
+@pytest.mark.parametrize("n", [True, -1])
+def test_capture_refuses_invalid_sample_count(n):
+    from scripts.lookup import capture_ovality_collapse_deckhand as capture
+
+    with pytest.raises((TypeError, ValueError), match="n"):
+        capture.cases(n=n)
+
+
+@pytest.mark.parametrize("n", [True, 0, -1])
+def test_timing_refuses_invalid_sample_count(table, n):
+    from scripts.lookup import build_ovality_collapse_table as build
+
+    with pytest.raises((TypeError, ValueError), match="n"):
+        build._time_lookups(table, n=n)
+
+
+def test_fabrication_comparison_respects_roundoff_at_limit(table):
+    from scripts.lookup import build_ovality_collapse_table as build
+
+    row = dict(table[0], pass_normal=True)
+    row["p_water_mpa"] = math.nextafter(row["p_c_floor_mpa"] / (1.15 * 1.14), math.inf)
+    single = type(table)([row], axes={k: [row[k]] for k in table.inputs},
+                         outputs=table.outputs, flags=table.flags)
+    count = "normal_class_pass_where_alpha_fab_fails_at_design_depth"
+    assert build._fab_overstatement(single)[count] == 0
+    row["p_water_mpa"] *= 1.01
+    assert build._fab_overstatement(single)[count] == 1
+
+
+def test_published_file_sizes_match_generated_summary():
+    docs = Path(__file__).resolve().parents[2] / "docs" / "lookup" / "ovality_collapse"
+    sizes = json.loads((docs / "summary.json").read_text(encoding="utf-8"))["refined_grid"]["file_bytes"]
+    readme = (docs / "README.md").read_text(encoding="utf-8")
+    for label in ("CSV", "Parquet"):
+        assert f"{label} {sizes[label.lower()] / 1e6:.1f} MB" in readme

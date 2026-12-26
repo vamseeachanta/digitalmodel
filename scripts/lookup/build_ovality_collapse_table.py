@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from digitalmodel.common.limits import within_limit  # noqa: E402
 from digitalmodel.lookup import check, lookup, save, spread  # noqa: E402
 from digitalmodel.lookup import ovality_collapse as oc  # noqa: E402
 
@@ -49,6 +50,8 @@ def _ranges(violations, name, axes):
 
 
 def _time_lookups(table, n=2000, seed=21):
+    if type(n) is not int or n <= 0:
+        raise ValueError("n must be a positive integer")
     rng = random.Random(seed)
     lo = {a: v[0] for a, v in table.axes.items()}
     hi = {a: v[-1] for a, v in table.axes.items()}
@@ -92,7 +95,7 @@ def _fab_overstatement(table):
         if worst is None or x > worst[0]:
             worst = (x, table.inputs_of(r))
     flips = [r for r in table if r["pass_normal"]
-             and r["p_water_mpa"] > r["p_c_floor_mpa"] / (1.15 * 1.14)]
+             and not within_limit(r["p_water_mpa"], r["p_c_floor_mpa"] / (1.15 * 1.14))]
     return {"max_ratio": worst[0], "at": worst[1],
             "normal_class_pass_where_alpha_fab_fails_at_design_depth": len(flips)}
 

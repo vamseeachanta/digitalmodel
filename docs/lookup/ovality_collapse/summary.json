@@ -25,7 +25,7 @@
    "alpha_fab": 3
   },
   "cells": 5616,
-  "build_seconds": 0.7731643940205686,
+  "build_seconds": 1.1625235359999806,
   "violations": {},
   "violating_cells": 0
  },
@@ -57,7 +57,7 @@
   "cells": 198000,
   "refine_passes": 2,
   "refine_capped": true,
-  "build_seconds": 37.874229128996376,
+  "build_seconds": 48.159317423999994,
   "file_bytes": {
    "csv": 98788858,
    "meta": 2919,
@@ -722,8 +722,8 @@
  },
  "timing": {
   "points": 2000,
-  "lookup_us": 118.98004350950941,
-  "direct_cell_us": 125.49432850209996,
+  "lookup_us": 74.4231769999999,
+  "direct_cell_us": 210.87970299998915,
   "rel_error_p_c_mpa_median": 0.002599270555103894,
   "rel_error_p_c_mpa_p99": 0.02651829630779723,
   "rel_error_p_c_mpa_max": 0.030452012898993797,
