@@ -21,7 +21,7 @@ SPEC = kit.ReportSpec(
     title="Plate capacity module analysis",
     subtitle="Classical elastic plate buckling, Perry-Robertson first-yield strut strength and square-plate bending",
     package=PACKAGE,
-    reviewed_revision="b9db0af46c56556f09f312be7fc644f6146ac6a1",
+    reviewed_revision="fe0c5a6540cae08783255ebb94c67603454fdd14",
     builder="scripts/reports/build_plate_capacity_module_report.py",
     report_test="tests/reporting/test_plate_capacity_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -38,7 +38,7 @@ SPEC = kit.ReportSpec(
               "F2 (legacy calculators outside the report)."},
              {"revision": "B", "date": "2026-12-25", "change":
               "F1 fixed: the scalar checks of elastic_buckling, classical_elastic_buckling and "
-              "perry_robertson refuse booleans, so plate_buckling_coefficient(True) raises ValueError "
+              "perry_robertson refuse Python booleans, so plate_buckling_coefficient(True) raises ValueError "
               "instead of returning 4.0. The tests in test_plate_capacity_bool_inputs.py fail on "
               "revision A. No reported value changes."},
              {"revision": "C", "date": "2026-12-25", "change":
@@ -52,11 +52,14 @@ SPEC = kit.ReportSpec(
               "solution (G, 12 x 12 even polynomial terms, exact rational arithmetic). The edge coefficient -0.0513 lies "
               "within half a unit of its last digit. Open finding F3: the centre moment "
               "coefficient 0.0231 is 0.85 % above the Galerkin 0.022905 and alpha 0.00126 is "
-              "0.42 % below 0.0012653. No code or reported value changes."}],
+              "0.42 % below 0.0012653. No code or reported value changes."},
+             {"revision": "D.1", "date": "2026-12-26", "change":
+              "Extend the F1 scalar checks to NumPy booleans in all three closed-form modules. "
+              "The reported engineering values are unchanged."}],
     readme_intro=("inventories the closed-form core of\n"
                   "`src/digitalmodel/structural/plate_capacity` (square and rectangular elastic plate\n"
                   "buckling and the Perry-Robertson first-yield strut), works a synthetic steel plate\n"
-                  "and strut against hand calculations, records finding F1 as fixed in revision B\n"
+                  "and strut against hand calculations, records the F1 fixes in revisions B and D.1\n"
                   "and open finding F2. Revision C adds the small-deflection square-plate bending\n"
                   "coefficients of `elastic_bending` (H4, H5) and checks the simply supported ones\n"
                   "against a Navier double series. Revision D checks the clamped\n"
@@ -228,12 +231,16 @@ def _refuses(function, case):
 
 
 def _refuses_bool(function):
-    """F1 check: True if a boolean aspect ratio raises ValueError."""
-    try:
-        function(True)
-    except ValueError:
-        return True
-    return False
+    """F1 checks Python and NumPy boolean aspect ratios."""
+    import numpy as np
+
+    for flag in (True, False, np.bool_(True), np.bool_(False)):
+        try:
+            function(flag)
+        except ValueError:
+            continue
+        return False
+    return True
 
 
 def sections(data):
@@ -275,7 +282,7 @@ def sections(data):
     s = 1 + 0.2 + lam**2
     root = (s**2 - 4 * lam**2) ** 0.5
     return [
-        f"<p>The closed-form core of <code>structural/plate_capacity</code> reproduces independent hand values for a synthetic steel plate and strut: square-plate elastic buckling stress {data['square_sigma_cr_MPa']:.3f} MPa with k = 4 [H1]; a 2000 × 800 mm plate governed by m = 3 half-waves with k = {data['k_min']:.6f} and σ_cr = {data['rect_sigma_cr_MPa']:.3f} MPa [H2]; and a pinned strut at L/r = 80 and η = 0.2 reaching first yield at {data['strut_stress_MPa']:.3f} MPa, {data['strut_strength_ratio']:.6f} of f_y [H3]. Revision C adds <code>elastic_bending</code>: an 800 mm square plate, t = 12.000 mm, under 0.02 MPa deflects {ss['w_mm']:.6f} mm at the centre with a centre surface stress of {ss['sigma_x_mpa']:.6f} MPa when simply supported [H4], and {cl['w_mm']:.6f} mm with {cl['sigma_x_mpa']:.3f} MPa at the centre and {cl['edge_sigma_x_mpa']:.3f} MPa at the edge midpoint when clamped [H5]. The rounded simply supported coefficients 0.00406 and 0.0479 lie within half a unit of their last digit of a Navier double series ({data['navier_alpha']:.7f} and {data['navier_beta']:.6f}) [N]. Revision D checks the clamped coefficients against a Ritz-Galerkin solution [G]: the edge coefficient −0.0513 agrees with {data['galerkin_edge']:.6f} to its stated digits, but the centre moment coefficient 0.0231 is {100 * (0.0231 / data['galerkin_beta'] - 1):.2f} % above the Galerkin {data['galerkin_beta']:.6f} and α 0.00126 is {100 * (1 - 0.00126 / data['galerkin_alpha']):.2f} % below {data['galerkin_alpha']:.7f} (open finding F3). No defect changes a reported value. Finding F1 is fixed in revision B: booleans are refused, and <code>plate_buckling_coefficient(True)</code> raises ValueError (refused: {data['f1_boolean_aspect_refused']}). Open finding F2: the legacy calculators of the package are not covered. Clause conformance is NOT_EVALUATED.</p>",
+        f"<p>The closed-form core of <code>structural/plate_capacity</code> reproduces independent hand values for a synthetic steel plate and strut: square-plate elastic buckling stress {data['square_sigma_cr_MPa']:.3f} MPa with k = 4 [H1]; a 2000 × 800 mm plate governed by m = 3 half-waves with k = {data['k_min']:.6f} and σ_cr = {data['rect_sigma_cr_MPa']:.3f} MPa [H2]; and a pinned strut at L/r = 80 and η = 0.2 reaching first yield at {data['strut_stress_MPa']:.3f} MPa, {data['strut_strength_ratio']:.6f} of f_y [H3]. Revision C adds <code>elastic_bending</code>: an 800 mm square plate, t = 12.000 mm, under 0.02 MPa deflects {ss['w_mm']:.6f} mm at the centre with a centre surface stress of {ss['sigma_x_mpa']:.6f} MPa when simply supported [H4], and {cl['w_mm']:.6f} mm with {cl['sigma_x_mpa']:.3f} MPa at the centre and {cl['edge_sigma_x_mpa']:.3f} MPa at the edge midpoint when clamped [H5]. The rounded simply supported coefficients 0.00406 and 0.0479 lie within half a unit of their last digit of a Navier double series ({data['navier_alpha']:.7f} and {data['navier_beta']:.6f}) [N]. Revision D checks the clamped coefficients against a Ritz-Galerkin solution [G]: the edge coefficient −0.0513 agrees with {data['galerkin_edge']:.6f} to its stated digits, but the centre moment coefficient 0.0231 is {100 * (0.0231 / data['galerkin_beta'] - 1):.2f} % above the Galerkin {data['galerkin_beta']:.6f} and α 0.00126 is {100 * (1 - 0.00126 / data['galerkin_alpha']):.2f} % below {data['galerkin_alpha']:.7f} (open finding F3). No defect changes a reported value. The F1 checks refuse Python booleans (revision B) and NumPy booleans (revision D.1). <code>plate_buckling_coefficient(True)</code> raises ValueError (refused: {data['f1_boolean_aspect_refused']}). Open finding F2: the legacy calculators of the package are not covered. Clause conformance is NOT_EVALUATED.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package holds three closed-form modules with their own tests, the small-deflection bending coefficients in <code>elastic_bending</code> (which take a mesh-machine <code>PlateCase</code>) and a set of legacy calculators (<code>plateBucklingCal_*</code>, <code>PlateBuckling_212</code>, <code>StiffnerBuckling_Cal</code>, <code>calculations</code>, <code>DataProvision</code>). Revisions A and B cover the three closed-form modules; revision C adds <code>elastic_bending</code>. The legacy calculators are follow-ups (F2).</p>{inventory}",
         "<p>All inputs are synthetic. Steel properties are typical values, not a grade specification.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
@@ -297,7 +304,7 @@ def sections(data):
         "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H5 at relative tolerance 1e-12, recomputes the Navier series [N] and the Galerkin solution [G] with its own code, and checks the three refusals of <code>elastic_bending</code>. A negative control regenerates a consistent report with a wrong strut stress and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover input refusal, mode transitions and limits; the mesh-machine test [M] checks <code>elastic_bending</code> on its own 1000 mm plate.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
-        "<p>F1 (fixed in revision B). In revision A the input checks used <code>isfinite</code> and sign tests only, so <code>True</code> and <code>False</code> passed as 1 and 0: <code>plate_buckling_coefficient(True)</code> returned 4.0 and <code>perry_robertson_stress</code> accepted boolean modulus, yield strength and slenderness. Every scalar check of the three modules now refuses a boolean with ValueError, as <code>half_waves</code> already did; the tests [B] fail on revision A.</p>"
+        "<p>F1 (revisions B and D.1). In revision A the input checks used <code>isfinite</code> and sign tests only, so <code>True</code> and <code>False</code> passed as 1 and 0: <code>plate_buckling_coefficient(True)</code> returned 4.0 and <code>perry_robertson_stress</code> accepted boolean modulus, yield strength and slenderness. Revision B rejected Python booleans. Revision D.1 extends the refusal to NumPy boolean scalars, including a false imperfection parameter previously treated as zero [B].</p>"
         "<p>F2 (open). The legacy calculators (<code>plateBucklingCal_G</code> to <code>_K</code>, <code>PlateBuckling_212</code>, <code>StiffnerBuckling_Cal</code>, <code>calculations</code>, <code>DataProvision</code>) are not reviewed here. Their results are not established by this report.</p>"
         "<p>Revision C review of <code>elastic_bending</code>: no defect needing a code change. The refusals hold for a non-square plate, ν = 0.25 and a clamped case given to the simply supported helper. The coefficients are fixed at ν = 0.3 by an exact float comparison, so a ν read as 0.30000000000000004 is refused; this is recorded, not changed. The values of NASA TM-100928 Tables I–II and ADINA A.25 were not read for this report; the simply supported coefficients are checked against the series [N], and revision D checks the clamped coefficients against the Galerkin solution [G].</p>"
         "<p>F3 (open, revision D). The clamped centre coefficients do not round from the converged Galerkin solution [G]: the module's β 0.0231 gives a centre moment and surface stress 0.85 % above G, and its α 0.00126 a centre deflection 0.42 % below G. The edge-midpoint coefficient −0.0513, which governs the clamped surface stress, agrees with G. The cited source values (ADINA A.25) were not read for this report, so whether the rounding came from that source or from PR #5585 is not established. No code change is made here: replacing the coefficients changes the mesh-machine reference values [M] and needs the owner's choice of the cited basis.</p>"

@@ -509,7 +509,10 @@ def concrete_stiffness_for_case(
     """
     g, m = case["geometry"], case["material"]
     diameter = g["od_m"]
-    for coating in g.get("coatings", []):
+    coatings = g.get("coatings", [])
+    if sum(coating["name"] == layer for coating in coatings) > 1:
+        raise ValueError(f"multiple coating layers named {layer!r}")
+    for coating in coatings:
         if coating["name"] == layer:
             return concrete_stiffness_factor(
                 steel_od_m=g["od_m"], steel_wt_m=g["wt_m"],

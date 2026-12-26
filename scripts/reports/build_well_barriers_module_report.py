@@ -66,6 +66,9 @@ CHANGES = [{
         "one open finding (F7, synchronized proof tests) is recorded. Every sub-module of the "
         "package is now covered."
     ),
+}, {
+    "revision": "F", "date": "2026-12-26",
+    "change": "Correct the coordinate, hold-time and round-off descriptions. Protect existing files during rebuilds. Calculation results are unchanged.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "basis.py", "pressure_test.py", "cement_bond.py", "plug_placement.py",
@@ -85,7 +88,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
 ]
 LATER = "Follow-up report; not reviewed here."
 INVENTORY = {
-    "PressureTestCriteria": ("Test pressure (> 0), hold [min] (> 0), allowed decline (>= 0), all in the caller's pressure unit; basis text.",
+    "PressureTestCriteria": ("Test pressure (> 0) and allowed decline (>= 0) in the caller's pressure unit, hold duration in minutes (> 0), basis text.",
                              "Frozen criteria record; plain floats."),
     "PressureTestResult": ("-", "passes; start, end and minimum pressure; decline; recorded minutes; defects; criteria."),
     "assess_pressure_test": ("Times [min], strictly increasing; pressures (>= 0); PressureTestCriteria.",
@@ -628,7 +631,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Revision C: for the synthetic zone at {perm['inputs']['zone']['top_md_m']:.1f} m MD, <code>screen_permanent_barriers</code> qualifies two of four envelopes with base margins of {perm['cases'][0]['margins_mpa'][0]:.1f} and {perm['cases'][0]['margins_mpa'][1]:.1f} MPa, meets the synthetic count of two, and holds the screen for a shared independence group, a single envelope and an unknown gas-migration observation (Tables 11 and 12) [S, H].</p>
 <p>Revision D: for six synthetic well states at {tbd['inputs']['base_required']} required envelopes, <code>assess_well_states</code> passes {', '.join(s['state'] for s in tb_base['states'] if s['passes'])} and fails {', '.join(tb_base['failed_states'])}; the overall result does not pass because any failed state fails it (Tables 13 and 14) [H, S]. Every state outcome at one, two and three required envelopes agrees with an independent combination search written in the rebuild test [T].</p>
 <p>Revision E: for a synthetic graph of reservoir, tubing and A-annulus with surface and aquifer sinks, <code>rank_leak_paths</code> gives a nominal union probability of {lbase['surface']['probability']['nominal']:.7e} to surface (three minimal paths, two sharing the DHSV event) and {lbase['aquifer']['probability']['nominal']:.7e} to the aquifer, and ranks surface first on risk scores of {lbase['surface']['risk']['nominal']:.7e} against {lbase['aquifer']['risk']['nominal']:.7e} (Tables 15 and 16) [H, S]. Every band of every case agrees with an independent path search and inclusion-exclusion written in the rebuild test [T].</p>
-<p>The code review found no defect needing a code change in the two checks: non-finite, negative, Boolean, text and multi-dimensional inputs are refused, and each inclusive limit holds within float round-off. Four open findings on the two checks (F1 to F4) and two on <code>two_barrier</code> (F5, F6) and one on <code>leak_path</code> (F7) are recorded in section 8. No criterion value is embedded; the module neither supplies nor checks a standard's numbers.</p>
+<p>Times and depths may be negative but must be finite and strictly increasing. Pressure readings must be nonnegative and bond indices must lie in [0, 1]. The bond-index threshold has no round-off allowance. Four open findings on the two checks (F1 to F4) and two on <code>two_barrier</code> (F5, F6) and one on <code>leak_path</code> (F7) are recorded in section 8. No criterion value is embedded; the module neither supplies nor checks a standard's numbers.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -646,7 +649,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s4">4. Method and public API inventory</h2>
 <p><b>Pressure test.</b> The hold starts at the first reading t₀. The end pressure is linearly interpolated at t₀ + hold; later readings are ignored. Decline = start − end. The minimum covers every reading in the hold and the interpolated end. Defects: <code>below_test_pressure</code> when the minimum is below the test pressure, <code>decline</code> when the decline exceeds the allowance, <code>short_record</code> when the record ends before the hold does (the end is then the last reading) [S].</p>
 <p><b>Cement bond.</b> A sample is bonded when its index is at least the minimum. A segment between consecutive samples is bonded only when both end samples are bonded. A run is an unbroken chain of bonded segments, of length base − top. The longest run decides acceptance (the shallowest on a tie); the defect is <code>bond_length</code> when it is shorter than the minimum [S].</p>
-<p>Both checks treat a value within 64 machine epsilons of the largest operand as meeting an inclusive limit (<code>basis.short_of</code>, <code>basis.exceeds</code>) [S].</p>
+<p>Hold duration, minimum pressure, pressure decline and bonded length use a round-off allowance of 64 machine epsilons times the largest absolute limit or supplied operand, with a scale of at least one (<code>basis.short_of</code>, <code>basis.exceeds</code>). Bond indices are compared directly. An index just below the threshold leaves the sample unbonded [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>
@@ -700,7 +703,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F6, open.</b> Element names are compared exactly, so "casing" and "Casing" are two elements and a shared casing written two ways is not detected. Whether two envelopes share a physical element that has two names, or whether an element's position makes it common to both envelopes, is not assessed [S].</li>
 <li>Revision E: no defect needing a code change was found in <code>leak_path</code>. Two distinct events in one common-cause group, λ_high·τ above 0.1, a connection leaving a sink, an unknown node or event and a sink without a consequence scenario raise ValueError [S, T].</li>
 <li><b>F7, open.</b> A series term is the product of the per-event averages, which is exact only for the documented independent random proof-test phases. When the events are tested together, the time average of λ₁t·λ₂t over one interval is λ₁λ₂τ²/3 against the product λ₁λ₂τ²/4, so a two-event term is understated by a factor of 4/3 and an n-event term by 2ⁿ/(n + 1), 2 for three events. The flag <code>independent_events_and_test_phases_assumed</code> names the assumption; whether a well's proof tests are synchronized is not assessed [S, H].</li>
-<li>No defect needing a code change was found in the two checks. Probes of non-finite, negative, Boolean, text and two-dimensional inputs and of Boolean criteria all raise ValueError [S, T].</li>
+<li>Negative pressure readings, bond indices and decline allowances are refused. Test pressure, hold duration and required bonded length must be positive. The minimum bond index must be in (0, 1]. Time and depth coordinates have no lower bound [S, T].</li>
 <li>NOT_EVALUATED: any standard's test pressure, hold time, allowed decline, bond index or length; inflow (negative) tests; temperature correction; log quality control; any standard's required envelope count per well state; the barrier element acceptance criteria; any failure rate from a data handbook; an annual leak frequency, release rate or acceptance verdict, which the leak-path module does not give.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -746,13 +749,37 @@ calculation against `results.json`, a byte-identical rebuild and the manifest.
 """
 
 
+def _check_outputs(directory, outputs):
+    """Only replace unmodified artifacts of a previous well barriers build."""
+    manifest = directory / "manifest.json"
+    targets = [manifest, *(directory / name for name in outputs)]
+    for path in targets:
+        if path.is_symlink() or (path.exists() and (not path.is_file() or path.stat().st_nlink > 1)):
+            raise FileExistsError(f"Refusing to replace {path.name}")
+    if not any(path.exists() for path in targets):
+        return
+    try:
+        previous = json.loads(manifest.read_text(encoding="utf-8"))
+        owned = "scripts/reports/build_well_barriers_module_report.py" in previous["sources"]
+        digests = previous["artifacts"]
+        if owned and all(hashlib.sha256((directory / name).read_bytes()).hexdigest() == digests[name]
+                         for name in outputs):
+            return
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    raise FileExistsError("Output files are unrelated, incomplete or modified. Choose a fresh directory.")
+
+
 def build(output_dir):
     """Write deterministic artifacts and bind their bytes in a manifest."""
+    if not str(output_dir).strip():
+        raise ValueError("output directory must not be blank")
     data = calculate()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"index.html": render(data), "results.json": json_text(data),
                "changes.json": json_text(CHANGES), "README.md": README}
+    _check_outputs(output_dir, outputs)
     for name, text in outputs.items():
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
     manifest = {
@@ -766,8 +793,11 @@ def build(output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
-    build(parser.parse_args().output_dir)
+    parser.add_argument("--output-dir", required=True)
+    output_dir = parser.parse_args().output_dir
+    if not output_dir.strip():
+        parser.error("--output-dir must not be blank")
+    build(output_dir)
 
 
 if __name__ == "__main__":

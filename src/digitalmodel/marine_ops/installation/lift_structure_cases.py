@@ -27,14 +27,14 @@ Hand checks (closed form, no solver):
 - ``submerged_weight_n``: (M - rho V) g, fully submerged.
 - ``submerged_weight_at_immersion_n``: (M - rho V(h)) g for a spar-stack row
   immersed h along a vertical axis from the end the caller names (#7305).
-- ``added_mass_kg``: Ca rho V on each local axis, as for an OrcaFlex lumped
-  buoy with diagonal added-mass coefficients.
+- ``added_mass_kg``: Ca times the local reference mass on each axis of a
+  lumped buoy. An unspecified mass defaults to rho V.
 - ``drag_force_n``: 0.5 rho Cd A v_i |v| on each local axis of a lumped row,
   and the cross-flow form (|v_n| on x and y, |v_z| on z) for a spar row.
 - ``lumped_proportion_wet`` and ``lumped_loads_at_depth``: the OrcaFlex
   lumped-buoy proportion wet PW = h_wet / h from the depth of the centre of
-  volume, and the buoyancy, weight in water, added mass and drag of a lumped
-  row scaled by it (#7305).
+  volume. PW scales buoyancy, added mass and drag. Weight in water is
+  dry weight minus scaled buoyancy (#7305).
 - ``assembly_totals``: mass, displaced volume, submerged weight, centre
   of mass and inertia over a parent buoy, its attached buoys and the lines
   with both ends on it (F01 Manifold block: 60 buoys and 30 framework tubes).
@@ -272,6 +272,10 @@ def extract_row(source_dir: str | Path, buoy_name: str,
     }
     if "cylinders" in shape:
         row["cylinders"] = shape["cylinders"]
+    else:
+        masses = _hydro_axes(buoy, "HydrodynamicMass", default=None, nonnegative=True)
+        if any(m is not None for m in masses):
+            row["hydrodynamic_mass_kg"] = [None if m is None else m * 1000.0 for m in masses]
     children = [_child_buoy(b) for b in buoys
                 if b["Connection"] == buoy_name and b["Name"] != slam_buoy_name]
     if children:
@@ -1874,14 +1878,16 @@ def submerged_weight_at_immersion_n(row: dict[str, Any], immersion_m: float, *,
 
 
 def added_mass_kg(row: dict[str, Any]) -> list[float] | None:
-    """Added mass Ca rho V on each local axis (x, y, z), kg.
+    """Added mass Ca times reference mass (default rho V) on each local axis, kg.
 
     ``None`` for a row without lumped coefficients (a spar buoy).
     """
     if row["added_mass_coefficient"] is None:
         return None
     displaced = _rho(row) * row["displaced_volume_m3"]
-    return [ca * displaced for ca in row["added_mass_coefficient"]]
+    references = row.get("hydrodynamic_mass_kg", (None, None, None))
+    return [ca * (displaced if mass is None else mass)
+            for ca, mass in zip(row["added_mass_coefficient"], references, strict=True)]
 
 
 def drag_force_n(row: dict[str, Any], velocity_m_s: Iterable[float]) -> list[float]:
@@ -1952,7 +1958,7 @@ def lumped_loads_at_depth(row: dict[str, Any], centre_of_volume_depth_m: float,
     - wetted volume PW V and buoyancy rho g PW V ("6D buoy theory: Overview",
       "Proportion wet" and "Buoyancy");
     - weight in water (M - rho PW V) g;
-    - added mass PW Ca rho V on each local axis: the instantaneous reference
+    - added mass PW Ca M_ref on each local axis: the instantaneous reference
       mass is PW M_ref ("6D buoy theory: Lumped buoy added mass, damping and
       drag", "Added mass");
     - drag PW x :func:`drag_force_n`: the factor p is PW for hydrodynamics

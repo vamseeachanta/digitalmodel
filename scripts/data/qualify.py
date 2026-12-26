@@ -28,8 +28,8 @@ from pathlib import Path, PurePosixPath
 import stat
 import sys
 
-CODE_SUFFIXES = {".py", ".sh", ".bash", ".bat", ".cmd", ".ps1", ".m", ".r", ".js", ".ts", ".exe", ".dll", ".so"}
-CONFIG_SUFFIXES = {".yml", ".yaml", ".json", ".toml", ".ini", ".cfg", ".conf", ".dat", ".inp", ".lis"}
+CODE_SUFFIXES = {".py", ".sh", ".bash", ".bat", ".cmd", ".ps1", ".m", ".r", ".js", ".ts", ".exe", ".dll", ".so", ".lsp", ".cpp"}
+CONFIG_SUFFIXES = {".yml", ".yaml", ".json", ".toml", ".ini", ".cfg", ".conf", ".dat", ".inp", ".lis", ".geo"}
 CONFIG_NAMES = {"makefile", "dockerfile", "pyproject.toml", "setup.cfg", "requirements.txt"}
 DOC_DIRS = {"docs", "doc", "documentation", "00_docs"}
 SKIP_DIRS = {".git", "__pycache__", ".venv", "node_modules"}
@@ -72,8 +72,8 @@ def classify(root, rel):
     return "data"
 
 
-def repository_files(root):
-    for top, dirs, files in os.walk(root):
+def repository_files(root, onerror=None):
+    for top, dirs, files in os.walk(root, onerror=onerror):
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
         for name in sorted(files):
             yield Path(top, name).relative_to(root).as_posix()
@@ -86,7 +86,11 @@ def qualify(root, candidates):
     wanted = {rel: PurePosixPath(rel).name.encode() for rel in rels}
     arguments = {rel: argument_pattern(rel) for rel in rels}
     consumers, callers, unreadable = {}, {}, []
-    for other in repository_files(root):
+
+    def record_error(error):
+        unreadable.append(Path(error.filename).relative_to(root).as_posix())
+
+    for other in repository_files(root, onerror=record_error):
         if other in wanted:
             continue
         try:
@@ -102,11 +106,14 @@ def qualify(root, candidates):
                 callers[rel] = other
     rows = []
     for rel in rels:
-        if not (root / rel).is_file():
-            row = ("", "RETAIN_UNRESOLVED", "missing")
+        try:
+            kind = classify(root, rel) if (root / rel).is_file() else None
+        except OSError:
+            row = ("", "RETAIN_UNRESOLVED", f"unreadable:{rel}")
         else:
-            kind = classify(root, rel)
-            if kind in ("executable", "configuration"):
+            if kind is None:
+                row = ("", "RETAIN_UNRESOLVED", "missing")
+            elif kind in ("executable", "configuration"):
                 row = (kind, "RETAIN_REQUIRED", f"kind:{kind}")
             elif rel in consumers:
                 row = (kind, "RETAIN_REQUIRED", f"consumer:{consumers[rel]}")

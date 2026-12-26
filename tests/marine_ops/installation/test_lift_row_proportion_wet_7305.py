@@ -17,12 +17,14 @@ The hand values below use the row's height, volume, Ca, Cd and area with
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import pytest
 
 from digitalmodel.marine_ops.installation.lift_structure_cases import (
     DATABASE_DIR,
     drag_force_n,
+    extract_row,
     load_lift_structures,
     lumped_loads_at_depth,
     lumped_proportion_wet,
@@ -101,3 +103,25 @@ def test_spar_rows_are_refused(rows):
 def test_rejects_non_finite_depth(cone, bad):
     with pytest.raises(ValueError):
         lumped_proportion_wet(cone, bad)
+
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def test_trapped_water_reference_masses(rows):
+    # F01 Trapped water, includes/08_buoys.yml, Buoy2: 72.45 t, 72.45 t, default.
+    row = extract_row(ROOT / rows["orcina-f01-trapped-water-pile"]["source_dir"], "Lumped Buoy2")
+    loads = lumped_loads_at_depth(row, 0.0, [0.0] * 3)
+    assert loads["added_mass_kg"] == pytest.approx(
+        [29704.50, 29704.50, 0.5 * 0.08 * 1025 * 21.598449])
+    assert row["hydrodynamic_mass_kg"] == [72450, 72450, None]
+
+
+def test_half_wet_weight_basis(cone):
+    from digitalmodel.marine_ops.installation import lift_structure_cases
+
+    loads = lumped_loads_at_depth(cone, 0.0, [0.0] * 3)
+    assert loads["weight_in_water_n"] == pytest.approx(1525885.07, abs=0.01)
+    change = ROOT / "changelog.d/7305-lumped-proportion-wet.md"
+    for text in (lift_structure_cases.__doc__, change.read_text(encoding="utf-8")):
+        assert "dry weight minus" in " ".join(text.split())

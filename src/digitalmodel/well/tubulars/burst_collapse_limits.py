@@ -13,7 +13,7 @@ inputs are taken in psi and lbf only; the legacy workbook's unit guessing
 a negative residual stress in psi.
 
 Axial load enters collapse once, through the API axial-stress-equivalent
-yield ``Ypa`` (API TR 5C3 Formula 8,
+yield ``Ypa`` (assumed API Bulletin 5C3, 6th edition (1994), Formula 8,
 :func:`~digitalmodel.well.tubulars.api_5c3_collapse.axial_stress_equivalent_yield`):
 pass ``Ypa`` as ``yield_psi``. The legacy Timoshenko macro misspelt its axial
 argument, so its axial correction never ran; that defect is not ported.
@@ -29,15 +29,16 @@ References (editions and coefficients not confirmed against the publications):
   limit pressure.
 * Lame thick-cylinder solution, e.g. Timoshenko, *Strength of Materials*,
   part II.
-* Tamano, Mimaki and Yanagimoto, ASME *J. Energy Resources Technology*
-  (1983/1985): coefficients 1.47, 0.0808, 0.00114, 0.1412.
-* API TR 5C3 / ISO 10400: API burst row and the axial yield reduction.
+* Tamano et al., Nippon Steel Technical Report No. 26 (July 1985), as
+  reported by DEA-130, Sec. 8.2.7.4 and reference 7 (coefficients 1.47,
+  0.0808, 0.00114, 0.1412).
+* API TR 5C3 / ISO 10400: API burst row.
 """
 from __future__ import annotations
 
 import math
 
-from digitalmodel.common.validate import finite, positive
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
 from digitalmodel.well.tubulars.casing import internal_yield_pressure
 
 E_PSI = 30.0e6
@@ -71,7 +72,8 @@ def burst_limits(
     With ``x = D/t``, ``ro = D/2``, ``ri = ro - t`` and ``k = ro/ri``. Returns
     ``{row: {"pressure_psi": float, "basis": str}}``. ``uts_psi`` defaults to
     ``yield_psi`` in the thin-wall rupture row. ``axial_lbf`` (tension
-    positive) is used by the plastic-failure row only.
+    positive) is used by the plastic-failure row only. A single upper pressure
+    limit requires the wall to be within yield at zero pressure.
     """
     _check_pipe(od, wt, yield_psi)
     finite("axial_lbf", axial_lbf)
@@ -85,13 +87,13 @@ def burst_limits(
     ri = ro - wt
     k = ro / ri
     area = math.pi * (ro ** 2 - ri ** 2)
+    if abs(axial_lbf) > area * sy:
+        raise ValueError("axial load exceeds the plastic capacity of the wall")
     beta = ri ** 2 * math.log(ri / ro) / (ro ** 2 - ri ** 2)
     a = beta ** 2 + 0.75
     b = 2.0 * axial_lbf * beta / area
     c = (axial_lbf / area) ** 2 - sy ** 2
     disc = b ** 2 - 4.0 * a * c
-    if disc < 0.0:
-        raise ValueError("axial load exceeds the plastic capacity of the wall")
     plastic_axial = (-b + math.sqrt(disc)) * math.log(ri / ro) / (-2.0 * a)
 
     rows = {
@@ -118,7 +120,9 @@ def burst_limits(
     return {name: {"pressure_psi": p, "basis": basis} for name, (p, basis) in rows.items()}
 
 
-def _check_collapse(d_over_t: float, yield_psi: float) -> None:
+def _check_collapse(d_over_t: float, yield_psi: float, ovality_pct: float, nu: float) -> None:
+    non_negative("ovality_pct", ovality_pct)
+    in_range("nu", nu, -1.0, 0.5, low_inclusive=False, high_inclusive=False)
     positive("yield_psi", yield_psi)
     finite("d_over_t", d_over_t)
     if not d_over_t > 2.0:
@@ -140,12 +144,13 @@ def timoshenko_collapse(
     ``P^2 - r P + Py Pe = 0``. ``ovality_pct`` is ``(Dmax - Dmin)/Dmean`` in %.
     ``yield_psi`` is the axial-stress-equivalent yield ``Ypa``.
     """
-    _check_collapse(d_over_t, yield_psi)
-    finite("ovality_pct", ovality_pct)
+    _check_collapse(d_over_t, yield_psi, ovality_pct, nu)
     positive("E", E)
     x = d_over_t
     py = 2.0 * yield_psi / x
     pe = 2.0 * E / ((1.0 - nu ** 2) * x ** 3)
+    if ovality_pct == 0:
+        return min(py, pe)
     r = py + pe * (1.0 + 1.5 * ovality_pct / 100.0 * x)
     return 0.5 * (r - math.sqrt(r ** 2 - 4.0 * py * pe))
 
@@ -167,10 +172,10 @@ def tamano_collapse(
     inputs; ``sr`` negative in compression), and
     ``P = (Peo + Pgo)/2 - sqrt((Peo - Pgo)^2/4 + Peo Pgo H)``.
     ``yield_psi`` is the axial-stress-equivalent yield ``Ypa``.
+    A real, nonnegative pressure requires a nonnegative radicand and H <= 1.
     """
-    _check_collapse(d_over_t, yield_psi)
-    finite("ovality_pct", ovality_pct)
-    finite("eccentricity_pct", eccentricity_pct)
+    _check_collapse(d_over_t, yield_psi, ovality_pct, nu)
+    non_negative("eccentricity_pct", eccentricity_pct)
     finite("residual_stress_psi", residual_stress_psi)
     positive("E", E)
     x = d_over_t
@@ -178,4 +183,8 @@ def tamano_collapse(
     pgo = 2.0 * yield_psi * (x - 1.0) / x ** 2 * (1.0 + 1.47 / (x - 1.0))
     h = (0.0808 * ovality_pct + 0.00114 * eccentricity_pct
          - 0.1412 * residual_stress_psi / yield_psi)
-    return 0.5 * (peo + pgo) - math.sqrt(0.25 * (peo - pgo) ** 2 + peo * pgo * h)
+    radicand = 0.25 * (peo - pgo) ** 2 + peo * pgo * h
+    if radicand < 0 or h > 1:
+        raise ValueError("Tamano inputs give no real nonnegative collapse pressure")
+    # Rationalize the smaller root to retain zero capacity at H = 1.
+    return peo * pgo * (1 - h) / (0.5 * (peo + pgo) + math.sqrt(radicand))

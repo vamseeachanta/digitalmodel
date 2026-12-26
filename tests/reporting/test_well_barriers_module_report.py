@@ -488,3 +488,58 @@ def test_report_records_revision_e_leak_path():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<td>E</td>", "Table 15.", "Table 16.", "rank_leak_paths", "F7, open"):
         assert marker in page
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_blank_output_refused_before_path_conversion(tmp_path, monkeypatch, blank):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", [str(SCRIPT), "--output-dir", blank])
+    with pytest.raises(SystemExit) as exc:
+        builder().main()
+    assert exc.value.code == 2
+    assert not list(tmp_path.iterdir())
+
+
+def test_build_protects_unrelated_files_before_any_writes(tmp_path):
+    module = builder()
+    readme = tmp_path / "README.md"
+    readme.write_text("unrelated")
+    with pytest.raises(FileExistsError):
+        module.build(tmp_path)
+    assert readme.read_text() == "unrelated"
+    assert list(tmp_path.iterdir()) == [readme]
+
+
+def test_rebuild_preserves_local_edits(tmp_path):
+    module = builder()
+    module.build(tmp_path)
+    module.build(tmp_path)
+    readme = tmp_path / "README.md"
+    readme.write_text("local edits")
+    with pytest.raises(FileExistsError):
+        module.build(tmp_path)
+    assert readme.read_text() == "local edits"
+
+
+def test_report_distinguishes_coordinates_and_pressure_units():
+    from digitalmodel.well.barriers import (
+        CementBondCriteria, PressureTestCriteria, assess_cement_bond, assess_pressure_test,
+    )
+
+    assert assess_pressure_test([-5, 25], [5000, 4964], PressureTestCriteria(4900, 30, 50, "H")).passes
+    assert assess_cement_bond([-5, 5], [.8, .8], CementBondCriteria(.8, 10, "H")).passes
+    module = builder()
+    html = module.render(module.calculate())
+    assert "Times and depths may be negative" in html
+    assert "hold duration in minutes" in html
+
+
+def test_report_distinguishes_direct_bond_index_comparison():
+    from digitalmodel.well.barriers import CementBondCriteria, assess_cement_bond
+
+    criteria = CementBondCriteria(.8, 10, "H")
+    for index, length in ((.7 + .1, 0), (.8, 12)):
+        result = assess_cement_bond([2010, 2022], [.8, index], criteria)
+        assert result.longest_bonded_length == length
+    module = builder()
+    assert "Bond indices are compared directly" in module.render(module.calculate())

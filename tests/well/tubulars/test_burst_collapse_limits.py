@@ -120,3 +120,57 @@ def test_collapse_rejects_invalid_inputs():
         timoshenko_collapse(1.0, 80000.0, 0.5)
     with pytest.raises(ValueError):
         tamano_collapse(20.0, float("inf"), 0.5, 5.0, 0.0)
+
+
+def test_negative_imperfections_rejected():
+    with pytest.raises(ValueError, match="ovality_pct"):
+        timoshenko_collapse(14, 110000, -0.1)
+    with pytest.raises(ValueError, match="ovality_pct"):
+        tamano_collapse(14, 110000, -0.1, 5, 0)
+    with pytest.raises(ValueError, match="eccentricity_pct"):
+        tamano_collapse(20, 80000, 0.5, -10, 0)
+
+
+@pytest.mark.parametrize("nu", [float("nan"), float("inf"), -1, 0.5, 0.6, 1])
+@pytest.mark.parametrize("solver,args", [
+    (timoshenko_collapse, (20, 80000, 0.5)),
+    (tamano_collapse, (20, 80000, 0.5, 5, 0)),
+])
+def test_isotropic_poisson_range(solver, args, nu):
+    with pytest.raises(ValueError, match="nu"):
+        solver(*args, nu=nu)
+
+
+def test_round_ring_at_elastic_yield_intersection():
+    # D/t = sqrt(E / ((1 - nu**2) Y)), so both roots equal 2Y / (D/t).
+    assert timoshenko_collapse(22.52077091419692, 65000, 0) == pytest.approx(5772.448931, abs=ABS)
+
+
+@pytest.mark.parametrize("force", [860000, -860000])
+def test_axial_overload_has_no_single_burst_limit(force):
+    # Wall area pi * (3.5**2 - 3**2) in^2 gives 816814.09 lbf at yield.
+    with pytest.raises(ValueError, match="axial"):
+        burst_limits(7, 0.5, 80000, axial_lbf=force)
+
+
+def test_tamano_rejects_negative_capacity():
+    reduced = axial_stress_equivalent_yield(80000, axial_wall_stress(7, 0.5, 810000))
+    assert reduced == pytest.approx(1318.466527)
+    with pytest.raises(ValueError, match="Tamano"):
+        tamano_collapse(14, reduced, 0.5, 5, -15000)
+
+
+def test_tamano_requires_real_root_and_allows_signed_residual():
+    with pytest.raises(ValueError, match="Tamano"):
+        tamano_collapse(20, 80000, 0.1, 2, 10000)
+    assert tamano_collapse(20, 80000, 0.5, 5, 10000) > 0
+    assert tamano_collapse(20, 80000, 1 / 0.0808, 0, 0) == 0
+
+
+def test_collapse_sources_distinguish_editions():
+    from digitalmodel.well.tubulars import burst_collapse_limits
+
+    references = " ".join(burst_collapse_limits.__doc__.split())
+    assert "API Bulletin 5C3, 6th edition (1994), Formula 8" in references
+    assert "Nippon Steel Technical Report No. 26" in references
+    assert "DEA-130" in references
