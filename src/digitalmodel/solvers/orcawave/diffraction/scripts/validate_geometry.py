@@ -11,12 +11,15 @@ import os
 import sys
 import struct
 import logging
+from math import hypot
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
 import numpy as np
 from dataclasses import dataclass
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import time
+
+from digitalmodel.common.validate import finite_values
 
 # Setup logging
 logging.basicConfig(
@@ -45,7 +48,81 @@ class MeshStatistics:
     max_panel_area: float
     centroid: np.ndarray
     waterline_area: Optional[float] = None
-    
+    # Issue 2738, row S084: `volume` is the absolute signed volume, so the
+    # winding is reported here, per closed shell (faces connected through
+    # shared edges; shells touching only at a vertex stay separate):
+    # "outward" or "inward" when every shell has that sign; "mixed" when
+    # shells differ (for example one reversed demi-hull, or an inner void
+    # shell); "inconsistent" when a directed edge repeats; "undetermined"
+    # when the surface is open (the usual OrcaWave panel mesh, cut at the
+    # waterline) or a shell's volume is zero within rounding.
+    orientation: str = "undetermined"
+
+
+def _shell_volume_signs(vertices, faces, vertex_ids):
+    """Return the set of signed-volume signs (1, -1 or 0) of each shell.
+
+    Inputs are the validated finite (n, 3) float vertices, (m, 3) integer
+    faces and welded vertex ids of `_compute_mesh_statistics`. Shells are
+    the edge-connected components of the welded faces (union-find over
+    faces joined by a shared undirected edge; a shared vertex alone does
+    not join two shells). Each shell's
+    volume V = sum(r0 . (e1 x e2)) / 6 is summed about the mean c of its
+    triangle corners (r0 = v0 - c). Translation leaves a closed shell's
+    volume unchanged (CGAL 6.0, Polygon_mesh_processing::volume).
+    A shell counts as zero when |V| <= 64 * eps * sum(scale) / 6.
+    The local tolerance uses the larger of (|r0| + |c|) * |e1 x e2|
+    and the sum of the absolute products in each determinant. The |c|
+    term accounts for coordinate rounding far from the origin.
+    """
+    parent = list(range(len(faces)))
+
+    def find(node):
+        while parent[node] != node:
+            parent[node] = parent[parent[node]]
+            node = parent[node]
+        return node
+
+    # Faces join a shell only through a shared undirected welded edge, so two
+    # closed shells that touch at one vertex stay two shells. A closed shell
+    # is always edge-connected, so no genuine shell is split.
+    welded = vertex_ids[faces]
+    first_face_of_edge = {}
+    for face_id, (a, b, c) in enumerate(welded.tolist()):
+        for edge in ((a, b), (b, c), (c, a)):
+            key = (edge[0], edge[1]) if edge[0] < edge[1] else (edge[1], edge[0])
+            other = first_face_of_edge.setdefault(key, face_id)
+            root, other_root = find(face_id), find(other)
+            if other_root != root:
+                parent[other_root] = root
+    shells = {}
+    for face_id, face in enumerate(faces):
+        shells.setdefault(find(face_id), []).append(face)
+    signs = set()
+    for shell_faces in shells.values():
+        triangles = vertices[np.asarray(shell_faces)]
+        reference = triangles.reshape(-1, 3).mean(axis=0)
+        r0 = triangles[:, 0] - reference
+        e1 = triangles[:, 1] - triangles[:, 0]
+        e2 = triangles[:, 2] - triangles[:, 0]
+        # Keep both products of each cross component. For nearly parallel
+        # edges their difference alone hides cancellation (see Shewchuk,
+        # orient3d, determinant permanent).
+        j, k = [1, 2, 0], [2, 0, 1]
+        forward = e1[:, j] * e2[:, k]
+        backward = e1[:, k] * e2[:, j]
+        cross = forward - backward
+        total = np.einsum("ij,ij->i", r0, cross).sum() / 6.0
+        permanent = (abs(r0) * (abs(forward) + abs(backward))).sum(axis=1)
+        scale = ((np.hypot.reduce(r0, axis=1) + hypot(*reference))
+                 * np.hypot.reduce(cross, axis=1))
+        bound = 64 * np.finfo(float).eps * np.maximum(scale, permanent).sum() / 6.0
+        if not np.isfinite(total) or not np.isfinite(bound):
+            raise ValueError("vertices exceed the range for shell volume")
+        signs.add(0 if abs(total) <= bound else int(np.sign(total)))
+    return signs
+
+
 class GeometryValidator:
     """Validates geometry files for OrcaWave analysis"""
     
@@ -237,15 +314,17 @@ class GeometryValidator:
         """Compute comprehensive mesh statistics"""
         
         # Triangle contract: existing STL readers and G4-CLOSURE fixture.
-        vertices = np.asarray(vertices, dtype=float)
-        if (vertices.ndim != 2 or vertices.shape[1] != 3 or not len(vertices)
-                or not np.isfinite(vertices).all()):
+        # Refuses NaN, infinity, boolean, complex, masked and time values.
+        vertices = finite_values("vertices", vertices)
+        if vertices.ndim != 2 or vertices.shape[1] != 3 or not len(vertices):
             raise ValueError("Expected nonempty finite three-coordinate vertices")
         if not len(faces):
             raise ValueError("Expected nonempty triangular faces")
         for face in faces:
             if len(face) != 3 or any(
                 not isinstance(index, (int, np.integer))
+                # bool subclasses int; np.timedelta64 subclasses np.integer.
+                or isinstance(index, (bool, np.timedelta64))
                 or index < 0 or index >= len(vertices) for index in face
             ):
                 raise ValueError("Expected triangular faces with valid integer indices")
@@ -261,6 +340,8 @@ class GeometryValidator:
         _, vertex_ids = np.unique(vertices, axis=0, return_inverse=True)
         vertex_ids = vertex_ids.reshape(-1)
         edge_counts = {}
+        directed_edges = set()
+        consistent_winding = True
         unique_faces = set()
         duplicate_faces = False
         for face in vertex_ids[faces]:
@@ -268,6 +349,10 @@ class GeometryValidator:
             duplicate_faces |= key in unique_faces
             unique_faces.add(key)
             for a, b in zip(face, np.roll(face, -1)):
+                # A consistently wound closed surface traverses each edge
+                # once in each direction.
+                consistent_winding &= (a, b) not in directed_edges
+                directed_edges.add((a, b))
                 edge = tuple(sorted((a, b)))
                 edge_counts[edge] = edge_counts.get(edge, 0) + 1
         num_edges = len(edge_counts)
@@ -290,11 +375,12 @@ class GeometryValidator:
             if len(face) >= 3:
                 v0, v1, v2 = vertices[face[0]], vertices[face[1]], vertices[face[2]]
                 
-                # Triangle area (Heron's formula)
+                # Triangle area from the cross product. hypot avoids
+                # overflowing or underflowing the squared components.
                 edge1 = v1 - v0
                 edge2 = v2 - v0
                 cross = np.cross(edge1, edge2)
-                area = 0.5 * np.linalg.norm(cross)
+                area = 0.5 * hypot(*cross)
                 surface_area += area
                 
                 min_area = min(min_area, area)
@@ -305,14 +391,19 @@ class GeometryValidator:
                 
                 # Aspect ratio
                 edges = [
-                    np.linalg.norm(v1 - v0),
-                    np.linalg.norm(v2 - v1),
-                    np.linalg.norm(v0 - v2)
+                    hypot(*edge1),
+                    hypot(*(v2 - v1)),
+                    hypot(*edge2),
                 ]
-                if min(edges) > 0:
-                    aspect = max(edges) / min(edges)
-                    max_aspect = max(max_aspect, aspect)
+                # Issue 2738, row S083: a zero-length edge makes the edge
+                # ratio unbounded, so the face reports infinity instead of
+                # being skipped behind the other faces' maximum.
+                aspect = (max(edges) / min(edges) if min(edges) > 0
+                          else float('inf'))
+                max_aspect = max(max_aspect, aspect)
         
+        if not np.isfinite([volume, surface_area, *centroid]).all():
+            raise ValueError("vertices exceed the range for mesh statistics")
         volume = abs(volume)
         
         # Duplicate vertices in topology context (issue 2738, row S085).
@@ -338,6 +429,25 @@ class GeometryValidator:
             and all(a != b and count == 2 for (a, b), count in edge_counts.items())
         )
         
+        # S084: the sign of the divergence-theorem volume gives the winding
+        # only for a closed, consistently wound surface, and only per shell:
+        # disjoint shells share no edge, so a reversed shell would otherwise
+        # be subtracted from the net volume and hidden.
+        if not is_watertight:
+            orientation = "undetermined"
+        elif not consistent_winding:
+            orientation = "inconsistent"
+        else:
+            signs = _shell_volume_signs(vertices, faces, vertex_ids)
+            if 0 in signs:
+                orientation = "undetermined"
+            elif signs == {1}:
+                orientation = "outward"
+            elif signs == {-1}:
+                orientation = "inward"
+            else:
+                orientation = "mixed"
+
         # Waterline area (assuming z=0 is waterline)
         waterline_vertices = vertices[np.abs(vertices[:, 2]) < 0.1]
         if len(waterline_vertices) > 0:
@@ -368,7 +478,8 @@ class GeometryValidator:
             min_panel_area=min_area,
             max_panel_area=max_area,
             centroid=centroid,
-            waterline_area=waterline_area
+            waterline_area=waterline_area,
+            orientation=orientation,
         )
     
     def generate_report(self) -> str:
@@ -395,6 +506,7 @@ class GeometryValidator:
             report.append(f"Volume: {stats.volume:.2f} m³")
             report.append(f"Surface Area: {stats.surface_area:.2f} m²")
             report.append(f"Watertight: {'yes' if stats.is_watertight else 'no'}")
+            report.append(f"Orientation: {stats.orientation}")
             report.append(
                 f"Duplicates: {'has duplicates' if stats.has_duplicate_vertices else 'no duplicates'}"
             )
@@ -561,7 +673,11 @@ def main():
                 'volume': float(stats.volume),
                 'surface_area': float(stats.surface_area),
                 'is_watertight': bool(stats.is_watertight),
-                'max_aspect_ratio': float(stats.max_aspect_ratio),
+                'orientation': stats.orientation,
+                # Unbounded ratio (S083) is written as null, not Infinity.
+                'max_aspect_ratio': (float(stats.max_aspect_ratio)
+                                     if np.isfinite(stats.max_aspect_ratio)
+                                     else None),
                 'quality_score': validator._assess_quality(stats)
             }
         

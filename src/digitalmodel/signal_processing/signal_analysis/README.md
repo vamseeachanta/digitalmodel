@@ -187,7 +187,7 @@ S-N curve implementations for fatigue analysis.
 
 **Supported Standards:**
 - DNV, in air (Classes B1, B2, C, C1, C2, D, E, F, F1, F3, G, W1, W2, W3)
-- API (`X`, `X_prime`, `WJ`): the constants carry no citation and `WJ` differs from `API-RP-2A:WJ:air` in `digitalmodel.fatigue.sn_library`; use the library curve (#6281)
+- API RP 2A-WSD WJ (tubular joints) from `digitalmodel.fatigue.sn_library`; X and X' refuse to run as unconfirmed
 - BS (Classes B, C, D, E, F, F2, G, W)
 
 ## Migration from Legacy Code

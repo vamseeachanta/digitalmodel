@@ -290,8 +290,15 @@ def test_pipe_period():
     assert pipe_period(2000, 1000) == pytest.approx(4.0)
 
 
+# The surge-screen worked values below (e.g. a = 1232.103459 m/s) were
+# hand-checked with ductile iron at E 170 GPa. They test the screen logic,
+# not the default material, so the fixture pins that modulus (issue #6182
+# moved the MATERIALS default to 172 GPa).
+DI_170 = PipeMaterial("ductile_iron", 170e9, 0.28, "test fixture, 170 GPa")
+
+
 def _screen(**kw):
-    base = dict(length_m=3000, diameter_m=0.3, wall_m=0.008, material="ductile_iron",
+    base = dict(length_m=3000, diameter_m=0.3, wall_m=0.008, material=DI_170,
                 support="anchored_throughout", velocity_change_m_s=1.2,
                 closure_time_s=0.0, steady_head_m=40.0, allowable_head_m=250.0)
     base.update(kw)
@@ -566,3 +573,48 @@ def test_non_real_or_non_finite_inputs_refused(bad):
         darcy_weisbach_head_loss(0.1, 0.3, bad, 4.5e-5)
     with pytest.raises(ValueError, match="velocity_change_m_s must be finite"):
         joukowsky_head_rise(1000.0, bad)
+
+
+# Issue #6182: default material values against two public sources, Bentley
+# HAMMER help Table 14-2 and Sydney Water transient-analysis guideline
+# D0002125 v1 Table 1 (cites AWWA M32, 2017). PVC nu 0.45 (0.45 to 0.46);
+# ductile iron E 172 GPa in both.
+def test_pvc_poisson_ratio_matches_public_sources():
+    assert MATERIALS["pvc"].poisson_ratio == pytest.approx(0.45)
+
+
+def test_ductile_iron_modulus_matches_public_sources():
+    assert MATERIALS["ductile_iron"].elastic_modulus == pytest.approx(172e9)
+
+
+def test_pvc_anchored_wave_speed_with_source_poisson_ratio():
+    # Issue #6182: E 3.0 GPa, D/e 16, c1 = 1 - 0.45^2 = 0.7975 -> 461.2 m/s
+    # (446.7 m/s with the old nu 0.38).
+    mat = MATERIALS["pvc"]
+    c1 = restraint_factor("anchored_throughout", mat.poisson_ratio)
+    a = korteweg_wave_speed(0.16, 0.01, mat.elastic_modulus, c1=c1)
+    assert a == pytest.approx(461.2, abs=0.05)
+
+
+def test_ductile_iron_anchored_wave_speed_with_source_modulus():
+    # Issue #6182: D/e 300/7, nu 0.28 -> 1208.2 m/s (1205.9 m/s at 170 GPa).
+    mat = MATERIALS["ductile_iron"]
+    c1 = restraint_factor("anchored_throughout", mat.poisson_ratio)
+    a = korteweg_wave_speed(0.3, 0.007, mat.elastic_modulus, c1=c1)
+    assert a == pytest.approx(1208.2, abs=0.05)
+
+
+def test_material_basis_names_public_sources():
+    for key in ("pvc", "ductile_iron"):
+        basis = MATERIALS[key].basis
+        assert "assumed" in basis
+        assert "HAMMER" in basis and "Sydney Water" in basis
+
+
+def test_restraint_factor_unusual_poisson_inputs():
+    np = pytest.importorskip("numpy")
+    assert restraint_factor("anchored_throughout", np.float32(0.45)) == pytest.approx(
+        0.7975, rel=1e-6)
+    assert restraint_factor("anchored_throughout", np.int32(0)) == 1.0
+    with pytest.raises(ValueError):
+        restraint_factor("anchored_throughout", float("nan"))

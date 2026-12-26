@@ -15,7 +15,7 @@ edition (December 2000) with Supplement 3 (October 2007), Eq. 6.4.2-3
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from digitalmodel.geotechnical.piles import (
     skin_friction_clay,
@@ -24,6 +24,18 @@ from digitalmodel.geotechnical.piles import (
     STANDARD,
     DEFAULT_NC,
 )
+
+
+@dataclass
+class LayerFriction:
+    """Shaft friction of one layer (#7103 F5)."""
+
+    thickness_m: float
+    su_kpa: float
+    sigma_v_kpa: float
+    alpha: float
+    unit_skin_friction_kpa: float
+    skin_friction_kn: float
 
 
 @dataclass
@@ -37,6 +49,9 @@ class PileCapacityResult:
     unit_skin_friction_kpa: float
     standard: str = STANDARD
     tip_condition: str = "not stated"  # basis of end_bearing_kn, see piles.tip_resistance
+    # #7103 F5: alpha and unit_skin_friction_kpa above are the tip layer's;
+    # this holds every layer, top to bottom.
+    layers: list[LayerFriction] = field(default_factory=list)
 
 
 def alpha_method_capacity(
@@ -71,6 +86,10 @@ def alpha_method_capacity(
         PileCapacityResult with total capacity and breakdown.
     """
     # #5364: refuse NaN and values with no physical meaning.
+    # #7103: D = -1 m gave a capacity of -1868 kN.
+    v = float(D)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"D must be finite and > 0, got {D!r}")
     v = float(L)
     if not (math.isfinite(v) and v > 0):
         raise ValueError(f"L must be finite and > 0, got {L!r}")
@@ -103,6 +122,8 @@ def alpha_method_capacity(
         alpha=sf.alpha,
         unit_skin_friction_kpa=sf.unit_friction_kpa,
         tip_condition=tip_basis,
+        layers=[LayerFriction(float(L), float(Su), float(sigma_v), sf.alpha,
+                              sf.unit_friction_kpa, skin_friction_kn)],
     )
 
 
@@ -130,10 +151,13 @@ def alpha_method_capacity_multilayer(
 
     Returns:
         PileCapacityResult with total capacity, skin friction, end bearing,
-        plus alpha and unit_skin_friction from the last (tip) layer.
+        plus alpha and unit_skin_friction from the last (tip) layer, and
+        ``layers`` with alpha, f and skin friction of every layer.
 
     Raises:
-        ValueError: If layers is empty, or the tip is not stated.
+        ValueError: If layers is empty, a layer is not a 3-item
+            (thickness_m, Su_kpa, sigma_v_kpa) sequence, a layer thickness is
+            not finite and positive, or the tip is not stated.
     """
     # #5364: refuse NaN and values with no physical meaning.
     v = float(D)
@@ -144,18 +168,30 @@ def alpha_method_capacity_multilayer(
         raise ValueError(f"Nc must be finite and > 0, got {Nc!r}")
     if not layers:
         raise ValueError("layers must not be empty")
+    # #7103 F3: a tuple of the wrong length raised a bare unpacking error.
+    for index, layer in enumerate(layers, start=1):
+        if isinstance(layer, (str, bytes)) or not hasattr(layer, "__len__") or len(layer) != 3:
+            raise ValueError(
+                f"layer {index} must be (thickness_m, Su_kpa, sigma_v_kpa), got {layer!r}")
 
     perimeter = math.pi * D
 
     total_skin_friction_kn = 0.0
+    layer_records: list[LayerFriction] = []
 
-    for thickness, su, sigma_v in layers:
+    for index, (thickness, su, sigma_v) in enumerate(layers, start=1):
+        # #7103: a negative layer subtracted its friction; NaN gave NaN.
+        v = float(thickness)
+        if not (math.isfinite(v) and v > 0):
+            raise ValueError(f"layer {index} thickness must be finite and > 0 m, got {thickness!r}")
         sf = skin_friction_clay(
             undrained_shear_strength_kpa=su,
             effective_overburden_kpa=sigma_v,
         )
         layer_skin_kn = sf.unit_friction_kpa * perimeter * thickness
         total_skin_friction_kn += layer_skin_kn
+        layer_records.append(LayerFriction(float(thickness), float(su), float(sigma_v), sf.alpha,
+                                           sf.unit_friction_kpa, layer_skin_kn))
 
     # End bearing from tip (last) layer
     tip_thickness, tip_su, tip_sigma_v = layers[-1]
@@ -178,4 +214,5 @@ def alpha_method_capacity_multilayer(
         alpha=sf_tip.alpha,
         unit_skin_friction_kpa=sf_tip.unit_friction_kpa,
         tip_condition=tip_basis,
+        layers=layer_records,
     )
