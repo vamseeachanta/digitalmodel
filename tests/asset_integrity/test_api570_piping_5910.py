@@ -628,3 +628,97 @@ def test_zero_d_arrays_and_numpy_ints_read_as_their_values():
     assert bad["status"] == "refused"
     nan = ap.run_tool(nps2_args(readings=walls(np.array(np.nan, dtype=np.float32), 3.0)))
     assert nan["status"] == "refused"
+
+
+@pytest.mark.parametrize("temperature", [-273.15, -1e308])
+def test_temperature_must_be_above_absolute_zero(temperature):
+    assert ap.run_tool(nps2_args(design_temperature_c=temperature))["status"] == "refused"
+    assert ap.run_tool(nps2_args(design_temperature_c=-1))["status"] == "ok"
+
+
+def test_required_life_cannot_be_negative():
+    assert ap.run_tool(nps2_args(required_remaining_life_years=-1))["status"] == "refused"
+    assert ap.run_tool(nps2_args(required_remaining_life_years=0))["status"] == "ok"
+
+
+@pytest.mark.parametrize("index", [0, 1, 2])
+def test_every_reading_needs_a_positive_bore(index):
+    # Even the intermediate reading omitted from LT and ST belongs to this pipe.
+    readings = [*NPS2_READINGS[:1], dict(date="2018-06-01", thickness_mm=3.8), *NPS2_READINGS[1:]]
+    readings[index] = dict(readings[index], thickness_mm=30.15)  # 60.3 - 2 * 30.15 = 0
+    assert ap.run_tool(nps2_args(readings=readings))["status"] == "refused"
+
+
+@pytest.mark.parametrize("date", ["20200101", "2020-W01-3"])
+def test_reading_date_matches_calendar_date_schema(date):
+    readings = [dict(date=date, thickness_mm=3.6), NPS2_READINGS[-1]]
+    assert ap.run_tool(nps2_args(readings=readings))["status"] == "refused"
+
+
+@pytest.mark.parametrize("candidate", [dict(CAND_A, source=False), ap.Candidate("X", 115, 1, np.nan)])
+def test_source_must_be_text_on_both_paths(candidate):
+    assert ap.run_tool(nps2_args(candidate_materials=[candidate]))["status"] == "refused"
+
+
+def test_equal_effective_stresses_keep_first_candidate():
+    # B31.3 (3a) uses SE = 140 * 0.81 = 113.4 MPa for both.
+    cands = [ap.Candidate("first", 140, 0.81), ap.Candidate("second", 113.4, 1)]
+    r = ap.assess_piping(**nps2_args(candidate_materials=cands))
+    assert r["t_min"]["governing_material"] == "first"
+    assert r["t_min"]["pressure_design_thickness_mm"] == pytest.approx(120.6 / 228.4)
+
+
+@pytest.mark.parametrize("three", [False, True])
+def test_decimal_loss_governs_life_as_well_as_date(three):
+    # API 570 §§7.1.2, 7.2. Loss 1e-15 mm / 4 yr, margin 1.200 mm.
+    readings = walls(3.000000000000001, 3.0)
+    if three:
+        readings.insert(0, dict(date="2016-01-01", thickness_mm=3.0))
+    r = ap.assess_piping(**nps2_args(readings=readings, required_remaining_life_years=5e15))
+    assert r["screening_status"] == "fail"
+    assert r["governing_rate_mm_yr"] == pytest.approx(2.5e-16, abs=0)
+    assert r["remaining_life_years"] == pytest.approx(4.8e15)
+
+
+@pytest.mark.parametrize("first", [[], [("2020-01-01", 4)]])
+def test_unrepresentable_rate_is_refused(first):
+    # 1e308 mm in one day exceeds the finite mm/yr range.
+    with pytest.raises(ValueError, match="rate"):
+        ap.corrosion_rates(first + [("2023-12-31", 1e308), ("2024-01-01", 3)])
+
+
+def test_integer_loss_cannot_round_to_zero():
+    # Rounding both to 1e16 would give an unbounded life.
+    with pytest.raises(ValueError, match="precision"):
+        ap.corrosion_rates(walls(10**16 + 1, 10**16))
+
+
+@pytest.mark.skipif(np.finfo(np.longdouble).nmant <= 52, reason="no extended precision")
+def test_extended_precision_cannot_round_up_to_a_whole_day():
+    years = np.nextafter(np.longdouble(4), np.longdouble(0))
+    with pytest.raises(ValueError, match="precision"):
+        ap.next_inspection_date("2024-01-01", years)
+
+
+@pytest.mark.parametrize("bad", [True, float("nan"), "", 0, -1])
+def test_stated_maximum_does_not_validate_a_bad_class(bad):
+    with pytest.raises((ValueError, TypeError)):
+        ap.code_max_interval(bad, 6)
+    assert ap.code_max_interval("2", 6) == (6, "stated")
+
+
+def test_decimal_margin_cannot_round_up_to_required_life():
+    # 5.6e-9 mm / 0.1 mm/yr = 5.6e-8 yr, below the requirement by more than 1e-9 relative.
+    r = ap.assess_piping(**nps2_args(
+        readings=walls(3.4000000056, 3.0000000056), structural_minimum_mm=3,
+        required_remaining_life_years=5.600000015e-8,
+    ))
+    assert r["screening_status"] == "fail"
+    assert r["remaining_life_years"] == pytest.approx(5.6e-8, rel=1e-12, abs=0)
+
+
+def test_elapsed_rate_overflow_cannot_govern():
+    from digitalmodel.asset_integrity import inspection_planning
+
+    with pytest.raises(ValueError, match="rate"):
+        inspection_planning.api570_corrosion_rates(1e308, 4, 3, 0.02, 0.01)

@@ -23,7 +23,8 @@ The day count for the date is computed exactly (fractions) from the decimals
 the inputs read as, then floored: an exact whole number of days keeps its day,
 and any real fraction is dropped. Accepted numbers: Python int and float, NumPy
 integer and floating scalars, and 0-d NumPy arrays of these. Larger arrays,
-booleans, NaN and inf are refused.
+booleans, NaN and inf are refused. Integers and extended-precision inputs
+whose stated decimals would change on conversion to float are also refused.
 
 Unknown material: every stated candidate is evaluated and the one with the
 lowest S x E (the thickest t) governs. The result names it and states that
@@ -53,8 +54,8 @@ TOOL_NAME = "api570_piping_inspection"
 NOTICE = "Screening result. A qualified inspector or engineer reviews it before use."
 
 #: Maximum thickness-measurement interval by API 570 piping class, years.
-#: Values only, as API 570 4th and 5th editions list them (§6.3.3 table);
-#: confirm against the edition in use. Injection points are their own row.
+#: Screening assumptions for API 570 §6.3.3 and Table 1. Confirm these
+#: values against the edition in use. Injection points are their own row.
 CLASS_MAX_INTERVAL_YEARS: dict[str, float] = {
     "1": 5.0,
     "2": 10.0,
@@ -63,7 +64,7 @@ CLASS_MAX_INTERVAL_YEARS: dict[str, float] = {
 }
 
 METHOD_REFERENCES = (
-    "API 570 §7.1.2: long-term and short-term corrosion rates",
+    "API 570 (5th ed.) §7.1.2: long-term and short-term corrosion rates",
     "API 570 §7.2: remaining life = (t_actual - t_required) / corrosion rate",
     "API 570 §6.3.3 and interval table: interval <= half remaining life and <= class maximum",
     "ASME B31.3-2024 304.1.2(a) eq. (3a): t = PD / (2(SEW + PY))",
@@ -83,20 +84,27 @@ DEFAULT_W_MAX_TEMPERATURE_C = 427.0
 # ---------------------------------------------------------------------------
 
 
-def _as_decimal(value: Any) -> Any:
+def _as_decimal(value: Any, name: str = "value") -> Any:
     """A float32 or float16 scalar becomes the shortest decimal that reproduces it.
 
     Widening float32 2.2 gives 2.200000047683716, which reads as 4.8e-8 mm above
     a 2.2 mm limit and would pass a wall that equals it. Reading the float32's own
     shortest decimal (2.2) keeps the precision the input had. Rounding down
-    (float32 1.8 = 1.7999999523) is treated the same way. Other values pass
-    through unchanged and are validated by the caller. A 0-d array is read as
-    the scalar it holds; larger arrays pass through and are refused.
+    (float32 1.8 = 1.7999999523) is treated the same way. A 0-d array is read
+    as the scalar it holds. The caller validates the resulting scalar.
     """
     if isinstance(value, np.ndarray) and value.ndim == 0:
         value = value[()]
     if isinstance(value, np.floating) and np.finfo(value.dtype).bits < 64:
         return float(str(value))
+    # A lossy conversion could erase measured loss or round an interval up.
+    if (
+        isinstance(value, (int, np.integer)) and abs(int(value)) >= 2**53
+        or isinstance(value, np.floating) and value.itemsize > 8
+    ):
+        number = _v.finite(name, value)
+        if _q(number) != Fraction(str(value)):
+            raise ValueError(f"{name} would lose precision as a float")
     return value
 
 
@@ -106,19 +114,19 @@ def _q(value: float) -> Fraction:
 
 
 def _positive(name: str, value: Any) -> float:
-    return _v.positive(name, _as_decimal(value))
+    return _v.positive(name, _as_decimal(value, name))
 
 
 def _non_negative(name: str, value: Any) -> float:
-    return _v.non_negative(name, _as_decimal(value))
+    return _v.non_negative(name, _as_decimal(value, name))
 
 
 def _finite(name: str, value: Any) -> float:
-    return _v.finite(name, _as_decimal(value))
+    return _v.finite(name, _as_decimal(value, name))
 
 
 def _in_range(name: str, value: Any, low: float, high: float) -> float:
-    return _v.in_range(name, _as_decimal(value), low, high)
+    return _v.in_range(name, _as_decimal(value, name), low, high)
 
 
 # ---------------------------------------------------------------------------
@@ -133,7 +141,10 @@ def _as_date(name: str, value: Any) -> _dt.date:
         return value
     if isinstance(value, str):
         try:
-            return _dt.date.fromisoformat(value)
+            parsed = _dt.date.fromisoformat(value)
+            if parsed.isoformat() != value:
+                raise ValueError
+            return parsed
         except ValueError as exc:
             raise ValueError(f"{name} must be an ISO date YYYY-MM-DD, got {value!r}") from exc
     raise TypeError(f"{name} must be a date or an ISO date string, got {value!r}")
@@ -239,18 +250,31 @@ class DatedRates:
 def corrosion_rates(readings: Any) -> DatedRates:
     """LT (first to latest) and ST (second-latest to latest) from dated readings.
 
-    With three or more readings this calls
-    :func:`inspection_planning.api570_corrosion_rates`; the larger rate
+    With three or more readings this shares the selection rule with
+    :func:`inspection_planning.api570_corrosion_rates`. The larger rate
     governs and a short-term spike is never averaged away. With two readings
     LT and ST are the same interval and the note says so. Intermediate
     readings other than the previous one do not enter either rate.
     """
-    rs, notes = parse_readings(readings)
+    return _dated_rates(*parse_readings(readings))
+
+
+def _loss_per_day(start: Reading, end: Reading) -> Fraction:
+    return (_q(start.thickness_mm) - _q(end.thickness_mm)) / (end.date - start.date).days
+
+
+def _annual_rate(start: Reading, end: Reading) -> float:
+    exact = _loss_per_day(start, end) * Fraction(DAYS_PER_YEAR)
+    rate = _v.finite("corrosion rate", exact)
+    if exact and not rate:
+        raise ValueError("corrosion rate underflows a float")
+    return rate
+
+
+def _dated_rates(rs: list[Reading], notes: list[str]) -> DatedRates:
     initial, previous, actual = rs[0], rs[-2], rs[-1]
+    rate = _annual_rate(initial, actual)
     if len(rs) == 2:
-        rate = (initial.thickness_mm - actual.thickness_mm) / years_between(
-            initial.date, actual.date
-        )
         notes.append("two readings only: long-term and short-term are the same interval")
         if rate > 0.0:
             basis, governing = "single-interval", rate
@@ -265,13 +289,7 @@ def corrosion_rates(readings: Any) -> DatedRates:
             )
         return DatedRates(rate, rate, governing, basis, initial, previous, actual, notes)
 
-    r = _ip.api570_corrosion_rates(
-        initial.thickness_mm,
-        previous.thickness_mm,
-        actual.thickness_mm,
-        years_between(initial.date, actual.date),
-        years_between(previous.date, actual.date),
-    )
+    r = _ip._governing_rates(rate, _annual_rate(previous, actual))
     return DatedRates(
         r.long_term_mm_yr, r.short_term_mm_yr, r.governing_mm_yr, r.governing_basis,
         initial, previous, actual, notes + r.notes,
@@ -330,11 +348,13 @@ def _candidate(i: int, item: Any) -> Candidate:
             )
         s = item["allowable_stress_mpa"]
         e = item["quality_factor"]
-        src = str(item.get("source") or "stated by the user")
+        src = item.get("source", "stated by the user")
     else:
         raise TypeError(f"candidate_materials[{i}] must be a mapping with name and S")
     if not isinstance(name, str) or not name.strip():
         raise ValueError(f"candidate_materials[{i}] needs a name")
+    if not isinstance(src, str) or not src.strip():
+        raise ValueError(f"candidate_materials[{i}] source must be nonempty text")
     s = _positive(f"{name} allowable_stress_mpa", s)
     e = _positive(f"{name} quality_factor", e)
     if e > 1.0:
@@ -365,6 +385,8 @@ def piping_tmin(
     p = _positive("design_pressure_mpa", design_pressure_mpa)
     d = _positive("outside_diameter_mm", outside_diameter_mm)
     temp = _finite("design_temperature_c", design_temperature_c)
+    if temp <= -273.15:
+        raise ValueError("design_temperature_c must be above absolute zero")
     if not isinstance(material_known, bool):
         raise TypeError("material_known must be true or false")
     c_mech = _non_negative("mechanical_allowance_mm", mechanical_allowance_mm)
@@ -433,7 +455,9 @@ def piping_tmin(
         )
         rows.append((c, res.pressure_thickness_m * 1e3, res.minimum_finished_thickness_m * 1e3))
     # Thickest t governs; ties keep the first stated candidate.
-    gov, t, tm = max(rows, key=lambda r: r[1])
+    gov, t, tm = min(
+        rows, key=lambda row: _q(row[0].allowable_stress_mpa) * _q(row[0].quality_factor)
+    )
 
     # The numerical maximum: on a tie (1.800 against 1.7999999999999998) the
     # larger value is kept, and the structural minimum is named.
@@ -510,10 +534,10 @@ def code_max_interval(
     piping_class: Any = None, code_max_interval_years: Any = None
 ) -> tuple[float, str]:
     """Maximum interval: the stated value, else the API 570 class row."""
-    if code_max_interval_years is not None:
-        return _positive("code_max_interval_years", code_max_interval_years), "stated"
     if piping_class is None:
-        raise ValueError("state piping_class (1, 2, 3, injection_point) or code_max_interval_years")
+        if code_max_interval_years is None:
+            raise ValueError("state piping_class (1, 2, 3, injection_point) or code_max_interval_years")
+        return _positive("code_max_interval_years", code_max_interval_years), "stated"
     if isinstance(piping_class, bool):
         raise TypeError("piping_class must be 1, 2, 3 or injection_point")
     key = str(int(piping_class)) if isinstance(piping_class, int) else str(piping_class).strip()
@@ -521,6 +545,8 @@ def code_max_interval(
         raise ValueError(
             f"piping_class must be one of {', '.join(CLASS_MAX_INTERVAL_YEARS)}, got {piping_class!r}"
         )
+    if code_max_interval_years is not None:
+        return _positive("code_max_interval_years", code_max_interval_years), "stated"
     years = CLASS_MAX_INTERVAL_YEARS[key]
     return years, f"API 570 class {key} maximum {years:g} yr (confirm against the edition in use)"
 
@@ -534,10 +560,7 @@ def _interval_days(rates: DatedRates, tmin: TminResult, max_years: float) -> Fra
     """
     cap = _q(max_years) * Fraction(DAYS_PER_YEAR)
     t_a = _q(rates.actual.thickness_mm)
-    per_day = max(
-        (_q(r.thickness_mm) - t_a) / (rates.actual.date - r.date).days
-        for r in (rates.initial, rates.previous)
-    )
+    per_day = max(_loss_per_day(r, rates.actual) for r in (rates.initial, rates.previous))
     if per_day <= 0:
         return cap
     return max(min((t_a - tmin.t_min_exact) / (2 * per_day), cap), Fraction(0))
@@ -566,10 +589,14 @@ def assess_piping(
     (no pass on unverified readings), unless the latest wall is already at or
     below t-min, which fails at once.
     """
-    rates = corrosion_rates(readings)
+    ordered, notes = parse_readings(readings)
+    diameter = _positive("outside_diameter_mm", outside_diameter_mm)
+    if any(2.0 * r.thickness_mm >= diameter for r in ordered):
+        raise ValueError("a wall reading is at least half the outside diameter")
+    rates = _dated_rates(ordered, notes)
     tmin = piping_tmin(
         design_pressure_mpa=design_pressure_mpa,
-        outside_diameter_mm=outside_diameter_mm,
+        outside_diameter_mm=diameter,
         design_temperature_c=design_temperature_c,
         candidate_materials=candidate_materials,
         material_known=material_known,
@@ -581,23 +608,24 @@ def assess_piping(
     )
     max_years, max_basis = code_max_interval(piping_class, code_max_interval_years)
     actual = rates.actual
-    if 2.0 * actual.thickness_mm >= _positive("outside_diameter_mm", outside_diameter_mm):
-        raise ValueError("latest reading is at least half the outside diameter")
+    if required_remaining_life_years is not None:
+        required_remaining_life_years = _non_negative(
+            "required_remaining_life_years", required_remaining_life_years
+        )
 
     # A wall equal to t-min (within 1e-9 relative, float32 inputs read as their decimal)
     # is at t-min: no margin, no life.
     at_or_below = within_limit(actual.thickness_mm, tmin.t_min_mm)
-    if rates.governing_basis == "unresolved" and not at_or_below:
-        raise ValueError(
-            "readings show wall gain with no measured loss; verify the readings — no pass granted"
-        )
-    plan = _ip.plan_inspection(
-        current_mm=actual.thickness_mm,
-        # At t-min the planner gets zero margin, so it fails on the same decision.
-        required_mm=max(tmin.t_min_mm, actual.thickness_mm) if at_or_below else tmin.t_min_mm,
+    # Use the same decimal margin as the date calculation. Equality within
+    # the screen tolerance still means zero life, including on wall gain.
+    margin = _q(actual.thickness_mm) - tmin.t_min_exact
+    plan = _ip._plan_from_margin(
+        allowance_remaining=0.0 if at_or_below else float(margin),
         code_max_interval_years=max_years,
         corrosion_rate=rates.governing_mm_yr,
-        required_remaining_life_years=_as_decimal(required_remaining_life_years),
+        required_remaining_life_years=required_remaining_life_years,
+        rate_notes=[],
+        unresolved_gain=rates.governing_basis == "unresolved",
     )
     if plan.screening_status == "fail" and at_or_below:
         next_date = actual.date
@@ -667,7 +695,7 @@ TOOL_INPUT_SCHEMA: dict[str, Any] = {
         },
         "design_pressure_mpa": {"title": "Design pressure, gauge (MPa)", **_NUM, "exclusiveMinimum": 0},
         "outside_diameter_mm": {"title": "Outside diameter (mm)", **_NUM, "exclusiveMinimum": 0},
-        "design_temperature_c": {"title": "Design temperature (C)", **_NUM},
+        "design_temperature_c": {"title": "Design temperature (C)", **_NUM, "exclusiveMinimum": -273.15},
         "material_known": {"title": "Material confirmed by records or PMI", "type": "boolean"},
         "candidate_materials": {
             "title": "Candidate materials with S at design temperature (MPa) and E",
@@ -691,7 +719,7 @@ TOOL_INPUT_SCHEMA: dict[str, Any] = {
         "corrosion_allowance_mm": {"title": "Corrosion allowance inside t-min (mm)", **_NUM},
         "y": {"title": "Coefficient Y (-)", **_NUM},
         "weld_strength_factor": {"title": "Weld strength reduction factor W (-)", **_NUM},
-        "required_remaining_life_years": {"title": "Required remaining life (yr)", **_NUM},
+        "required_remaining_life_years": {"title": "Required remaining life (yr)", **_NUM, "minimum": 0},
     },
 }
 

@@ -6,7 +6,7 @@ The allowable stresses are round made-up values, not ASME B31.3 Table A-1
 values. Outside diameters and schedule 40 walls are the public ASME B36.10M
 dimensions.
 
-Equations: rates API 570 §7.1.2; remaining life §7.2; interval §6.3.3 and the
+Equations: rates API 570 (5th ed.) §7.1.2; remaining life §7.2; interval §6.3.3 and the
 class table; t = PD/(2(SEW + PY)), ASME B31.3-2024 304.1.2(a) eq. (3a); t_m = t + c,
 304.1.1 eq. (2). Y = 0.4 and W = 1.0. Years = days / 365.25.
 
@@ -49,6 +49,12 @@ Table 2. NPS 3 readings (synthetic).
   The next inspection is 2024-03-01 + 3286 d = 2033-02-28. Rounding RL to 18.000 yr
   first would give floor(3287.25) = 3287 d and 2033-03-01, so the unrounded value
   is carried.
+
+The [inspection example](pipeline-inspection-example.md) checks the rate,
+remaining life and half-life arithmetic. The [pressure example](../process-piping/pressure-aware-sizing.md)
+checks the pressure equation and addition of allowances. Verification of
+the class limits and default factors against the licensed editions is
+not established. Confirm them for the material and edition in use.
 
 Physical validation of these numbers against field data is not established.
 They are synthetic and are checked only against the hand calculation above.
