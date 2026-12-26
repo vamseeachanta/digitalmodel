@@ -356,8 +356,8 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/runner.py
   calls:
-  - 675
-  - 756
+  - 707
+  - 788
   C1: not-assessed
   C2: absent
   finding: 'partial: the detached path starts the solver in its own session and kills the process group
@@ -365,19 +365,19 @@ rows:
     a subprocess.run timeout, which kills the direct child only'
   evidence:
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 675
+    line: 707
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 681
+    line: 713
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 761
+    line: 793
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 893
+    line: 925
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 936
+    line: 968
   C3: not-assessed
   C4: absent
   C4_note: 'a stage is a success when its exit code is 0 and no error or divergence marker appears; no positive completion line is required'
-  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/runner.py, line: 819}]
+  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/runner.py, line: 851}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/warm_start/checks.py
