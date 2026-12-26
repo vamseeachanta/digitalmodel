@@ -254,6 +254,7 @@ extras = [
 tests = [
   "tests/citations/test_depth_band_reference.py",
   "tests/citations/test_hydrostatic_value.py",
+  "tests/citations/test_provision_source_check_safety_subsea.py",
   "tests/citations/test_registry.py",
   "tests/citations/test_resolver.py",
   "tests/citations/test_resolver_link_boundaries.py",
@@ -3355,6 +3356,7 @@ tests = [
   "tests/asset_integrity/test_qra_mooring_failure.py",
   "tests/asset_integrity/test_qra_vessel_collision.py",
   "tests/asset_integrity/test_safety_case_example.py",
+  "tests/citations/test_provision_source_check_safety_subsea.py",
 ]
 
 [sources."src/digitalmodel/base_configs/"]
@@ -4062,6 +4064,7 @@ tests = [
   "tests/cathodic_protection/test_sensitivity.py",
   "tests/cathodic_protection/test_stray_current.py",
   "tests/cathodic_protection/test_test_vectors.py",
+  "tests/citations/test_provision_source_check_safety_subsea.py",
   "tests/docs/test_standards_citation_audit.py",
   "tests/drilling_riser/global_model/test_fatigue_channels.py",
   "tests/drilling_riser/stackup_drawing/test_workflow.py",
@@ -4689,6 +4692,11 @@ tests = [
   "tests/asset_integrity/test_qra_vessel_collision.py",
   "tests/asset_integrity/test_safety_case_example.py",
   "tests/report_pack/test_foam_report_pack.py",
+]
+
+[sources."src/digitalmodel/foam_system/data/"]
+tests = [
+  "tests/citations/test_provision_source_check_safety_subsea.py",
 ]
 
 [sources."src/digitalmodel/geotechnical/"]
@@ -6190,6 +6198,7 @@ tests = [
 [sources."src/digitalmodel/lifting_lug/"]
 tests = [
   "tests/benchmarks/test_bench_signal_statistics.py",
+  "tests/citations/test_provision_source_check_safety_subsea.py",
   "tests/lifting_lug/",
   "tests/workflows/test_durable_workflows.py",
   "tests/workflows/test_lifting_lug_design.py",
@@ -10310,6 +10319,11 @@ tests = [
   "tests/asset_integrity/test_qra_mooring_failure.py",
   "tests/asset_integrity/test_qra_vessel_collision.py",
   "tests/asset_integrity/test_safety_case_example.py",
+]
+
+[sources."src/digitalmodel/technical_safety/data/"]
+tests = [
+  "tests/citations/test_provision_source_check_safety_subsea.py",
 ]
 
 [sources."src/digitalmodel/tests/"]
