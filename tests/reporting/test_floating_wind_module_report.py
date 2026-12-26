@@ -1008,10 +1008,36 @@ def test_report_records_revision_ab_platform_builder():
     for key in ("f44_orcaflex_on_oc4", "f44_upper_case_iea15"):
         assert pb[key].startswith("ValueError: case builder must be one of"), key
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AB"
-    assert changes[-1]["change"].startswith("Records F44")
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["AB"].startswith("Records F44")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AB</td>" in text
     assert "F44, fixed (revision AB)" in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision AB records F44" in readme
+
+
+def test_report_records_revision_ac_mass_basis_disposition():
+    """Revision AC: the F45 iea15_mass_basis sentence follows its own flags (#7105)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    mb = data["mass_basis_disposition"]
+    packaged = mb["packaged"]
+    assert packaged["deviation"] > 0.0
+    assert not packaged["draft_at_model_mass_within_tolerance"]
+    assert packaged["draft_at_published_mass_within_tolerance"]
+    assert "outside the 0.05 m draft tolerance" in packaged["disposition"]
+    equal = mb["f45_published_equal_to_model"]
+    assert equal["published_system_mass"] == packaged["system_mass"]
+    assert not equal["draft_at_published_mass_within_tolerance"]
+    assert "also outside it" in equal["disposition"]
+    above = mb["f45_published_one_percent_above_model"]
+    assert above["deviation"] < 0.0
+    assert f"{100.0 * -above['deviation']:.2f} % below" in above["disposition"]
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "AC"
+    assert changes[-1]["change"].startswith("Fixes F45")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AC</td>" in text
+    assert "F45, fixed (revision AC)" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AC fixes F45" in readme

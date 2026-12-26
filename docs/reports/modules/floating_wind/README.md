@@ -50,6 +50,7 @@ Revision Z adds the full 6x6 coupling of the two blocks.
 Revision AA adds `fowt_flexible_body`, worked by hand, and two more fixed
 defects (F42, F43).
 Revision AB records F44, the unknown-builder refusal of `platform_cases`.
+Revision AC fixes F45, the `iea15_mass_basis` disposition sentence.
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
