@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="0d2ea7f7d53f146ccb80cf1960cc3e71dce7db3b",
+    reviewed_revision="3dc40baf2d3c42d2767ecc03a26878210f42bae3",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -58,7 +58,12 @@ SPEC = kit.ReportSpec(
               "fits and unrepresentable lives. Later inventory entries move another "
               "17 lines. No report result changed."},
              {"revision": "G", "date": "2026-12-26", "change":
-              "Reviewed source revision moved to 0d2ea7f (#5433 D7). "
+              "Reviewed source revision moved to 3dc40ba (#4275 item U3). "
+              "Response PSD calculations interpolate array power gains from the input "
+              "grid and reject duplicate input frequencies, invalid transfer function "
+              "values and nonfinite results. No report result changed."},
+             {"revision": "H", "date": "2026-12-26", "change":
+              "Reviewed source revision moved to MERGESHA (#5433 D7). "
               "CriticalPlaneAnalysis with criterion findley now searches planes "
               "through the shared findley_history_range and refuses bad histories; "
               "later inventory entries move. No report result changed."}],
