@@ -11,6 +11,7 @@ import csv
 import io
 import json
 import math
+import re
 import sys
 import time
 from pathlib import Path
@@ -75,7 +76,7 @@ def collect(url):
 def refused_as_intended(error, names):
     """The tool's own refusal, naming every input the case makes invalid."""
     return (isinstance(error, str) and error.startswith(REFUSAL_PREFIX)
-            and all(name in error for name in names))
+            and all(re.search(rf"\b{re.escape(name)}\b", error) for name in names))
 
 
 def value(result, field):
@@ -92,7 +93,12 @@ def value(result, field):
 def compare(expected, actual, rel):
     if expected is None or isinstance(expected, (bool, str)):
         return "", type(actual) is type(expected) and actual == expected
-    if isinstance(actual, bool) or not isinstance(actual, (int, float)) or not math.isfinite(actual):
+    if isinstance(actual, bool) or not isinstance(actual, (int, float)):
+        return "", False
+    try:
+        if not math.isfinite(actual):
+            return "", False
+    except OverflowError:
         return "", False
     # Relative to a nonzero reference, absolute (ZERO_ABS) for a zero one; never both.
     d = (actual - expected) / expected if expected else actual - expected
@@ -114,7 +120,8 @@ def rows(capture):
     out = []
     for c in CASES:
         item = capture.get(c["tool"], {}).get(c["case"])
-        if item is None or item["args"] != c["args"]:
+        # Python container equality treats False as 0 and True as 1, even in nested inputs.
+        if item is None or json.dumps(item.get("args"), sort_keys=True) != json.dumps(c["args"], sort_keys=True):
             raise SystemExit(f"capture is missing or stale for {c['tool']} {c['case']}")
         base = [c["tool"], c["case"], c["kind"]]
         tol = f"{c['rel']:g}"
@@ -128,6 +135,12 @@ def rows(capture):
         if "error" in item:
             out.append(base + ["result", "a result", item["error"][:120], "", tol, "FAIL"])
             continue
+        if c["tool"] == "semisub_heave":
+            grid = value(item["result"], "rao_table")
+            if (not isinstance(grid, list) or len(grid) != 26
+                    or any(value(row, "period_s") != t for t, row in enumerate(grid, 5))):
+                out.append(base + ["rao_table.period_s", "5 to 30 by 1", "invalid grid", "", "", "FAIL"])
+                continue
         for field, x in c["expected"].items():
             if field == "warning":
                 text = " ".join(item["warnings"])
@@ -137,7 +150,8 @@ def rows(capture):
                 continue
             y = value(item["result"], field)
             diff, ok = compare(x, y, c["rel"])
-            out.append(base + [field, fmt(x), fmt(y), diff, tol, "pass" if ok else "FAIL"])
+            limit = f"{ZERO_ABS:g}" if type(x) in (int, float) and x == 0 else tol
+            out.append(base + [field, fmt(x), fmt(y), diff, limit, "pass" if ok else "FAIL"])
     return out
 
 
@@ -145,7 +159,7 @@ def table(capture):
     stream = io.StringIO()
     writer = csv.writer(stream, lineterminator="\n")
     writer.writerow(["tool", "case", "kind", "field", "expected", "returned",
-                     "relative_difference", "tolerance", "verdict"])
+                     "difference", "tolerance", "verdict"])
     writer.writerows(rows(capture))
     return stream.getvalue()
 

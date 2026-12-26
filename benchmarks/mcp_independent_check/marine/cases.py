@@ -192,6 +192,8 @@ for name, kind, args in (
 
 # ---------------------------------------------------------------- sling_tension
 def sling(p, ang):
+    if not 0 <= ang < 90:
+        raise ValueError("angle from vertical must be in [0, 90) degrees")
     v = p / 2
     t = v / cos(radians(ang))
     h = t * sin(radians(ang))
@@ -420,9 +422,9 @@ for name, kind, args in (
     a, e = scatter(*args)
     case("scatter_workability", name, kind, a, e, NOTE_SC, COUNT, UNITS_SC)
 case("scatter_workability", "all_zero_counts", "unusual",
-     dict(Hs=HS, Tp=TP, counts=[[0] * 3] * 4, limits=2.0), dict(warning="occurrence is zero"),
-     "0 of 0 occurrences: the percentage is undefined; the tool must refuse or say so. "
-     "A 0 % with a zero-total warning meets this",
+     dict(Hs=HS, Tp=TP, counts=[[0] * 3] * 4, limits=2.0),
+     dict(operability_pct=0, warning="occurrence is zero"),
+     "0 of 0 occurrences: the percentage is undefined. Check the reported 0 % and zero-total warning.",
      COUNT, UNITS_SC)
 
 
@@ -508,6 +510,9 @@ case("tank_sloshing_period", "fill_below_minimum", "unusual",
 
 # ---------------------------------------------------------------- semisub_heave
 def j1(x):
+    # Only the small-argument series is needed here (kR < 1 for every column).
+    if not abs(x) <= 1:
+        raise ValueError("J1 series requires |kR| <= 1")
     term, total, m = x / 2, 0.0, 0
     while True:
         total += term

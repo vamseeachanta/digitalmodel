@@ -33,13 +33,6 @@ REFUSE = CASES_MODULE.REFUSE
 CASES = CASES_MODULE.CASES
 TF = 9.80665  # kN per tonne-force
 
-# Module fields that differ from the independent value: the finding, kept visible. Only the
-# named field is excused; every other field of the case is still checked.
-MODULE_FINDINGS = {
-    ("semisub_stability", "ring_cross_pontoon_trim", "flooded.0.trim_by_stern_m"):
-        "#6198: flooded trim uses the transverse free-surface correction for longitudinal stability",
-}
-
 # Fields the port adds that the ported module function does not return. Every other expected
 # field must come back from the module.
 PORT_ONLY = {
@@ -259,7 +252,10 @@ def _close(expected, actual, rel):
         return False
     # Python returns -0.0 for the trim of a centred compartment; compare as numbers. The limit is
     # relative to a nonzero reference; only a zero reference takes the absolute ZERO_ABS.
-    actual = float(actual)
+    try:
+        actual = float(actual)
+    except OverflowError:
+        return False
     if not math.isfinite(actual):
         return False
     if expected == 0:
@@ -275,20 +271,14 @@ def _parity_problems(c, got):
         if field in skip:
             continue
         actual = got.get(field, "absent")
-        if not _close(expected, actual, max(c["rel"], 1e-9)):
+        if not _close(expected, actual, c["rel"]):
             out.append((field, expected, actual))
     return out
 
 
 @pytest.mark.parametrize("c", NUMERIC, ids=[f"{c['tool']}-{c['case']}" for c in NUMERIC])
 def test_module_matches_independent_value(c):
-    problems = _parity_problems(c, ADAPTERS[c["tool"]](c["args"]))
-    known = [p for p in problems if (c["tool"], c["case"], p[0]) in MODULE_FINDINGS]
-    assert [p for p in problems if p not in known] == []
-    excused = [f for (t, n, f) in MODULE_FINDINGS if (t, n) == (c["tool"], c["case"])]
-    assert len(known) == len(excused), f"finding fixed, remove it from MODULE_FINDINGS: {excused}"
-    if known:
-        pytest.xfail("; ".join(MODULE_FINDINGS[c["tool"], c["case"], p[0]] for p in known))
+    assert _parity_problems(c, ADAPTERS[c["tool"]](c["args"])) == []
 
 
 def test_parity_rejects_missing_fields_and_booleans():
@@ -310,11 +300,13 @@ def test_parity_rejects_missing_fields_and_booleans():
 NAN_VALUE = float("nan")
 
 
-def test_trim_finding_reproduces_in_module():
-    """The module's damaged trim equals the value computed with the transverse correction."""
+def test_flooded_trim_matches_longitudinal_correction():
+    """#6491 fixed the module after the capture, which still shows #6198."""
     c = next(x for x in CASES if x["case"] == "ring_cross_pontoon_trim")
     got = _semi(c["args"])["flooded.0.trim_by_stern_m"]
-    assert got == pytest.approx(-12.263051216, rel=1e-6)
+    saved = _capture()[c["tool"]][c["case"]]["result"]["flooded"][0]
+    assert saved["trim_by_stern_m"] == pytest.approx(-12.263051216, rel=1e-6)
+    assert got == pytest.approx(-13.459591822, rel=1e-6)
     assert c["expected"]["flooded.0.trim_by_stern_m"] == pytest.approx(-13.459591822, rel=1e-6)
 
 
@@ -543,3 +535,57 @@ def test_references_do_not_depend_on_the_python_sum_algorithm(monkeypatch):
             continue
         for key, want in c["expected"].items():
             assert _close(want, other["expected"][key], 1e-12), (c["case"], key)
+
+
+def test_refusal_requires_whole_input_name():
+    assert not CHECK.refused_as_intended("Input refused. other_length_m", ("length_m",))
+
+
+def test_capture_arguments_distinguish_false_from_zero():
+    cap = _capture()
+    cap["sling_tension"]["vertical_legs"]["args"]["angle_from_vertical_deg"] = False
+    with pytest.raises(SystemExit, match="stale"):
+        CHECK.rows(cap)
+
+
+@pytest.mark.parametrize("bad", [NAN, None, True, "0", [], -1, 100, 10**400])
+def test_zero_occurrences_need_zero_workability_and_warning(bad):
+    cap = _capture()
+    tool, name = "scatter_workability", "all_zero_counts"
+    cap[tool][name]["result"]["operability_pct"] = bad
+    assert (tool, name) in CHECK.summary(cap)[-1]
+
+
+@pytest.mark.parametrize("change", ["period", "extra"])
+def test_heave_replay_rejects_invalid_period_grid(change):
+    cap = _capture()
+    tool, name = "semisub_heave", "single_column_deep"
+    table = cap[tool][name]["result"]["rao_table"]
+    if change == "period":
+        table[0]["period_s"] = 0
+    else:
+        table.append(table[-1])
+    assert (tool, name) in CHECK.summary(cap)[-1]
+
+
+def test_ballast_residual_reports_the_limit_used():
+    row = _row(_capture(), "semisub_stability", "twin_weight_equals_displacement",
+               "ballast.required_t")
+    assert float(row[7]) == CASES_MODULE.ZERO_ABS < abs(float(row[6]))
+    assert row[-1] == "FAIL"
+
+
+def test_oversized_integer_fails_both_comparisons():
+    assert not _close(1, 10**400, 1e-9)
+    assert not CHECK.compare(1, 10**400, 1e-9)[1]
+
+
+def test_heave_series_rejects_nonfinite_or_unbounded_arguments():
+    for x in (1e308, NAN, math.inf):
+        with pytest.raises(ValueError):
+            CASES_MODULE.j1(x)
+
+
+def test_horizontal_sling_has_no_finite_reference_tension():
+    with pytest.raises(ValueError):
+        CASES_MODULE.sling(200, 90)

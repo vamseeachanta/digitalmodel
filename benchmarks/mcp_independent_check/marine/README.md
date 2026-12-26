@@ -1,12 +1,12 @@
 # Independent MCP check, marine tools
 
-**100 of 108 cases pass on 14 tools. Five distinct errors, each with an issue.** Four are in the website port and one is in digitalmodel. 23 fields fail in 8 cases:
+**100 of 108 cases passed on 14 tools at website revision `c6f946f`.** The recorded run had 23 failed fields in 8 cases. Four findings concerned the website port and one concerned digitalmodel. These results describe the saved responses. The gravity and heave differences are below 1% and agree at screening precision, though they exceed the tighter replay limits.
 
 - **`bollard_pull_required` (website #511).** `gravity_m_s2` scales wind and current but not wave drift, the reverse of the module.
-- **`semisub_stability` (website #512).** The port lacks the module's rounding snap at the ballast boundary. Tanks filled exactly by the ballast keep a free-surface correction, so GM reads 0.47 m low.
+- **`semisub_stability` (website #512).** The port lacks the module's rounding snap at the ballast boundary. Tanks filled exactly by the ballast keep a free-surface correction, so transverse GM reads 0.474 m low and longitudinal GM reads 1.003 m low.
 - **`semisub_stability` (website #513).** A hull 930 t heavier than its displacement is reported as having sufficient ballast, with a +930 t margin.
 - **`semisub_heave` (website #514).** The added-mass term uses the pressure factor cosh k(z+h)/cosh kh where the module uses the vertical-acceleration factor sinh k(z+h)/sinh kh. In 1000 m water the RAO reads low by 1.01e-6 at 27 s, rising to 4.88e-6 at 30 s, in both ring cases (8 fields).
-- **`semisub_stability` in digitalmodel (#6198), and so also the tool.** Flooded trim uses the transverse free-surface correction where it needs the longitudinal one, so trim reads 8.9 % low.
+- **`semisub_stability` in digitalmodel (#6198), and so also the tool.** The captured trim was −12.263 m, 8.9 % low in magnitude. PR #6491 corrected the module to use the longitudinal free-surface correction. Its trim now matches the independent −13.460 m.
 
 [Cases and calculations](cases.py) · [Results by field](results.csv) · [Live responses](capture.json) · [Sources](sources.md)
 
@@ -24,17 +24,17 @@ python3 -B benchmarks/mcp_independent_check/marine/check.py --live https://www.a
 
 The replay rebuilds the case table from `capture.json` and requires it to equal `results.csv`. The case values are the same on Python 3.11 and 3.12: sums of floats that set a reference use `math.fsum`, because Python 3.12 changed how `sum()` rounds floats. `--live` sends one JSON-RPC POST per case, at most 150 a minute, and rewrites both files.
 
-`tests/benchmarks/test_mcp_marine_independent_check.py` runs the replay, then runs each digitalmodel function the tools are ported from on the same cases. It also sends those functions NaN and NumPy integer (int32, int64) inputs, which JSON cannot carry to the tool, and zero inputs. Every expected field must come back from the module, except fields only the port returns, which the test lists. The module matches every independent value except the #6198 trim field, which alone is marked xfail.
+`tests/benchmarks/test_mcp_marine_independent_check.py` runs the replay, then runs each digitalmodel function the tools are ported from on the same cases. It also sends those functions NaN and NumPy integer (int32, int64) inputs, which JSON cannot carry to the tool, and zero inputs. Every expected field must come back from the module, except fields only the port returns, which the test lists. All compared module fields now match, including flooded trim.
 
 ## How a case is judged
 
 - Every expected value is computed in `cases.py` from a closed form or a published worked example, never from digitalmodel or the port.
 - Each case states its units, a relative tolerance and its basis.
 - Closed forms use 1e-9 relative tolerance, and iterative heave solutions and the semisub hydrostatics 1e-6. Cases with wind and published examples use 0.2 to 0.5 %, because of the spread in air density and printed rounding. The sloshing cross-check against linear theory uses 1 %. Each case states its own tolerance.
-- A tolerance is relative to its reference: a field passes when |returned − expected| ≤ tolerance × |expected|, with no absolute allowance, however small the reference. Only a zero reference, which has no scale, takes an absolute tolerance, `ZERO_ABS` = 1e-12 in the field's units. The module-parity test uses the same rule.
+- A tolerance is relative to its reference: a field passes when |returned − expected| ≤ tolerance × |expected|, with no absolute allowance, however small the reference. Only a zero reference, which has no scale, takes an absolute tolerance, `ZERO_ABS` = 1e-12 in the field's units. The module-parity test uses the same rule. In the CSV, `difference` and `tolerance` are in the field's units for a zero reference and relative for other numeric references.
 - Booleans, labels and nulls must match exactly.
-- A `refuse` case passes only when the tool's own refusal (`Input refused.`) names the invalid input. An HTTP, JSON-RPC or tool-not-listed error fails the case in the replay, and `--live` aborts without writing. A warning case passes when a returned warning contains the stated text.
-- `semisub_heave` cases check the tool's whole table, 5 to 30 s.
+- A `refuse` case passes only when the tool's own refusal (`Input refused.`) names the invalid input as a whole identifier. An HTTP, JSON-RPC or tool-not-listed error fails the case in the replay, and `--live` aborts without writing. A warning case passes when a returned warning contains the stated text.
+- `semisub_heave` cases check the period grid and all 26 responses from 5 to 30 s.
 - Relative differences below 1e-12 are written as 0. They are the last bits of the platform's maths library, and the smallest tolerance is 1e-9.
 - A coefficient or rule confirmed by only one source is marked "assumed". This applies to the API 650 sloshing coefficients, the DNV-RP-C205 roughness curve, the towline 40 t and 100 t breakpoints with the 2.0 plateau above 100 t, the bridle-leg rule and the air density.
 

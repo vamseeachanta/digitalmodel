@@ -19,7 +19,13 @@ Values only are used from each source. A coefficient or rule backed by one sourc
 | S13 | DNV-OS-C301, April 2011, Ch. 2 Sec. 1 B101, <https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2011-04/Os-C301.pdf> | wind force 0.5 Cs Ch ρ V² A, ρ = 1.222 kg/m³ |
 | S14 | US Army Corps of Engineers, EM 1110-2-1100, Coastal Engineering Manual, Part II-1, Example Problem II-1-1 | T = 10 s: d = 200 m gives L = 156 m; d = 3 m gives L = 53.2 m |
 
-Notes:
+## Independent review
+
+The numerical checks used SciPy's standard gravity and first zero of J1′ (S12), a separate dispersion solver and box hydrostatics. The two 10 s wavelengths were 156.078 m and 53.146 m. The berthing example gave 37.69353 kJ. These agree with the rounded examples within their stated tolerances.
+
+Independent confirmation of the source passages is **not established**. The linked publications and the USACE manual were inaccessible during review. The edition and clause references above, the PIANC attribution and the Faltinsen and SNAME chapter references remain unverified in this review.
+
+## Notes
 
 - DNV texts are the legacy editions on DNV's own rules server. Later editions were not checked: DNV-RP-F109 (2021), DNV-RP-C205 (2025), DNV-ST-N001 (2023, whose Table 11-18 the tool cites) and API 650 (14th edition).
 - No public copy of Noble Denton 0030/ND Table 13-1 or of API 650 Annex E was read. File-sharing copies of standards were not used.
