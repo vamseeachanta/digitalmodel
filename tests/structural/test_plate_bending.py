@@ -31,3 +31,25 @@ def test_deflection_limit():
     assert PB.deflection_limit(2000.0, 250.0, cap_mm=12.0) == 8.0
     with pytest.raises(ValueError):
         PB.deflection_limit(2000.0, 200.0, 0.0)
+
+
+@pytest.mark.parametrize("function,args", [
+    (PB.plate_self_weight_pressure, (True, 7850)),
+    (PB.uniform_load_stress, (0.5, False, 1000, 10)),
+    (PB.uniform_load_deflection, (0.03, math.nan, 1000, 200000, 10)),
+    (PB.equivalent_load_radius, (True, 10)),
+    (PB.central_load_stress, (1000, 10, 500, 10, math.nan)),
+    (PB.central_load_deflection, (False, 1000, 500, 200000, 10)),
+    (PB.patch_load_stress, (1.5, False, 10)),
+    (PB.deflection_limit, (2000, True, None)),
+])
+def test_refuse_nonphysical_scalars(function, args):
+    with pytest.raises((TypeError, ValueError)):
+        function(*args)
+
+
+@pytest.mark.parametrize("radius,poisson", [(400, 0.3), (10, -2), (10, 0.7)])
+def test_central_circle_must_fit_and_material_must_be_stable(radius, poisson):
+    # Diameter <= b. Positive shear and bulk moduli require 1+nu > 0, 1-2nu > 0 (nu=0.5 is the incompressible limit).
+    with pytest.raises(ValueError):
+        PB.central_load_stress(1000, 10, 500, radius, 0.2, poisson)

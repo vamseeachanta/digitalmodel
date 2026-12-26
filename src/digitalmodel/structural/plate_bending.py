@@ -26,6 +26,8 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common.validate import finite, in_range, positive
+
 __all__ = [
     "plate_self_weight_pressure",
     "uniform_load_stress",
@@ -40,8 +42,7 @@ __all__ = [
 
 def _pos(**values: float) -> None:
     for name, value in values.items():
-        if not (math.isfinite(value) and value > 0.0):
-            raise ValueError(f"{name} must be finite and > 0, got {value}")
+        positive(name, value)
 
 
 def plate_self_weight_pressure(thickness: float, density: float, gravity: float = 9.81) -> float:
@@ -53,14 +54,14 @@ def plate_self_weight_pressure(thickness: float, density: float, gravity: float 
 def uniform_load_stress(beta: float, pressure: float, short_side: float, thickness: float) -> float:
     """``beta q b^2 / t^2``."""
     _pos(short_side=short_side, thickness=thickness)
-    return beta * pressure * short_side**2 / thickness**2
+    return finite("beta", beta) * finite("pressure", pressure) * short_side**2 / thickness**2
 
 
 def uniform_load_deflection(alpha: float, pressure: float, short_side: float, youngs_modulus: float,
                             thickness: float) -> float:
     """``alpha q b^4 / (E t^3)``."""
     _pos(short_side=short_side, youngs_modulus=youngs_modulus, thickness=thickness)
-    return alpha * pressure * short_side**4 / (youngs_modulus * thickness**3)
+    return finite("alpha", alpha) * finite("pressure", pressure) * short_side**4 / (youngs_modulus * thickness**3)
 
 
 def equivalent_load_radius(radius: float, thickness: float) -> float:
@@ -75,7 +76,11 @@ def central_load_stress(load: float, thickness: float, short_side: float, equiva
                         beta: float, poisson: float = 0.3) -> float:
     """``3 W / (2 pi t^2) [(1 + nu) ln(2 b / (pi r'_o)) + beta]``."""
     _pos(thickness=thickness, short_side=short_side, equivalent_radius=equivalent_radius)
-    return 3.0 * load / (2.0 * math.pi * thickness**2) * (
+    if equivalent_radius > short_side / 2:
+        raise ValueError("equivalent_radius exceeds half the short side")
+    poisson = in_range("poisson", poisson, -1, 0.5, low_inclusive=False)
+    beta = finite("beta", beta)
+    return 3.0 * finite("load", load) / (2.0 * math.pi * thickness**2) * (
         (1.0 + poisson) * math.log(2.0 * short_side / (math.pi * equivalent_radius)) + beta)
 
 
@@ -83,13 +88,13 @@ def central_load_deflection(alpha: float, load: float, short_side: float, youngs
                             thickness: float) -> float:
     """``alpha W b^2 / (E t^3)``."""
     _pos(short_side=short_side, youngs_modulus=youngs_modulus, thickness=thickness)
-    return alpha * load * short_side**2 / (youngs_modulus * thickness**3)
+    return finite("alpha", alpha) * finite("load", load) * short_side**2 / (youngs_modulus * thickness**3)
 
 
 def patch_load_stress(beta: float, load: float, thickness: float) -> float:
     """``beta W / t^2``."""
     _pos(thickness=thickness)
-    return beta * load / thickness**2
+    return finite("beta", beta) * finite("load", load) / thickness**2
 
 
 def deflection_limit(span_mm: float, ratio: float = 200.0, cap_mm: float | None = 6.0) -> float:

@@ -8,8 +8,10 @@ No standard document or solver binding is needed to use this kernel.
 """
 
 from dataclasses import dataclass
-from math import isfinite
+from numbers import Integral
 from typing import Iterable
+
+from digitalmodel.common.validate import finite
 
 
 @dataclass
@@ -24,11 +26,23 @@ class RainflowCycle:
 
 
 def count_reversals(reversals: Iterable[float], indices: Iterable[int]) -> list[RainflowCycle]:
-    """Count an already extracted sequence of reversals using the shared kernel."""
+    """Count alternating reversals with one increasing sample index per point."""
     cycles = []
     stack = []
 
-    for reversal, index in zip(reversals, indices):
+    previous_index = -1
+    rising = None
+    for raw, index in zip(reversals, indices, strict=True):
+        if not isinstance(index, Integral) or isinstance(index, bool) or index <= previous_index:
+            raise ValueError("reversal indices must be strictly increasing nonnegative integers")
+        previous_index = index
+        # Convert before subtraction so unsigned sensor readings cannot wrap.
+        reversal = finite("rainflow reversal", raw)
+        if stack:
+            previous = stack[-1][0]
+            if reversal == previous or (reversal > previous) == rising:
+                raise ValueError("reversals must alternate between peaks and valleys")
+            rising = reversal > previous
         stack.append((reversal, index))
 
         while len(stack) >= 3:
@@ -81,9 +95,7 @@ def extract_reversals(signal: Iterable[float]) -> tuple[list[float], list[int]]:
     """
     points = []
     for index, raw in enumerate(signal):
-        value = float(raw)
-        if not isfinite(value):
-            raise ValueError("rainflow signal must contain finite values")
+        value = finite("rainflow signal", raw)
         if not points or value != points[-1][0]:
             points.append((value, index))
     reversals = points[:1]

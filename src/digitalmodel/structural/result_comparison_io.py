@@ -20,6 +20,7 @@ from digitalmodel.structural.result_comparison import (
     ComparisonReport,
     ResultKey,
     ResultValue,
+    _finite,
 )
 
 Table = dict[ResultKey, ResultValue]
@@ -85,36 +86,40 @@ def frame_tables(
     reactions: Table = {}
     for number, name in nodes.items():
         start = 3 * order[number]
-        ux, uy, rz = (float(v) for v in result.displacements[start:start + 3])
+        ux, uy, rz = result.displacements[start:start + 3]
         for label, value in (("ux", ux), ("uy", uy)):
             displacements[ResultKey(name, "translation", label, "node")] = ResultValue(
-                value, length_unit, frame)
+                _finite(value, label), length_unit, frame)
         if rotational:
             displacements[ResultKey(name, "rotation", "rz", "node")] = ResultValue(
-                rz, "rad", frame)
+                _finite(rz, "rz"), "rad", frame)
         support = result.reactions.get(number)
         if support is None:
             continue
         for label in ("fx", "fy"):
             reactions[ResultKey(name, "force", label, "node")] = ResultValue(
-                float(support[label]), force_unit, frame)
+                _finite(support[label], label), force_unit, frame)
         if rotational:
             reactions[ResultKey(name, "moment", "mz", "node")] = ResultValue(
-                float(support["mz"]), moment_unit, frame)
+                _finite(support["mz"], "mz"), moment_unit, frame)
     member_forces: Table = {}
     if members is not None:
         _unique(members, "members")
-        rows = {row["id"]: row for row in result.member_forces}
+        rows = {}
+        for row in result.member_forces:
+            if row["id"] in rows:
+                raise ValueError(f"duplicate solver member: {row['id']}")
+            rows[row["id"]] = row
         for number, name in members.items():
             if number not in rows:
                 raise ValueError(f"unknown solver member: {number}")
             for end in ("i", "j"):
                 for label in ("axial", "shear"):
                     member_forces[ResultKey(name, "force", label, end)] = ResultValue(
-                        float(rows[number][f"{label}_{end}"]), force_unit, member_frame)
+                        _finite(rows[number][f"{label}_{end}"], label), force_unit, member_frame)
                 if rotational:
                     member_forces[ResultKey(name, "moment", "moment", end)] = ResultValue(
-                        float(rows[number][f"moment_{end}"]), moment_unit, member_frame)
+                        _finite(rows[number][f"moment_{end}"], "moment"), moment_unit, member_frame)
     return {"reactions": reactions, "displacements": displacements,
             "member_forces": member_forces}
 
@@ -185,7 +190,9 @@ def dynamic_amplification(
         other = peak[key]
         if (base.unit, base.coordinate_frame) != (other.unit, other.coordinate_frame):
             raise ValueError("static and peak units and frames must match")
-        factors[key] = abs(other.value) / abs(base.value) if base.value else None
+        denominator = _finite(base.value, "static result")
+        numerator = _finite(other.value, "peak result")
+        factors[key] = abs(numerator) / abs(denominator) if denominator else None
     return factors
 
 
