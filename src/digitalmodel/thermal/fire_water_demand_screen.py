@@ -1,4 +1,4 @@
-"""Data-center fire-protection water demand screen (#8046).
+"""Data-center fire-protection water demand screen (#8046, part of the #8042 data-center screens).
 
 MCP-ready: plain JSON numbers in, a dict out, US customary units (gpm, psi,
 ft, gal) with the flow and tank volume also in SI. Shaped for the Deckhand

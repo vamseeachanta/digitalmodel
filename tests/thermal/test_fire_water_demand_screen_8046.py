@@ -14,7 +14,7 @@ import math
 
 import pytest
 
-from digitalmodel.technical_safety.fire_water_demand_screen import (
+from digitalmodel.thermal.fire_water_demand_screen import (
     fire_water_demand_screen,
     hazen_williams_psi_per_ft,
 )
