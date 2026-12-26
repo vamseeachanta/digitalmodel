@@ -55,6 +55,18 @@ def _q(a: float, c: float) -> float:
 
 def _resultants(a: float, b: float, y0: float) -> tuple[float, float]:
     """H_c / su and T_c / su for rotation about (0, y0)."""
+    # P = integral r dA, H = P', T = P - y0 H. Avoid cancellation at both limits.
+    if y0 < 1e-6 * b:
+        # Taylor expansion about pure torsion, P''(0) = 4 q'(b).
+        horizontal = 4 * b * math.asinh(a / b) * y0
+        return horizontal, 4 * _p(a, b) - 0.5 * y0 * horizontal
+    if y0 > 100 * max(a, b):
+        # Expand r in 1/y0, averaging x², y² and x⁴ over the rectangle.
+        # T/area = <x²>/y0 + (2<x²y²> - <x⁴>/2)/y0³ + O(y0^-5).
+        area = 4 * a * b
+        x2 = (a / y0)**2 / 3
+        correction = x2 * (2 * (b / y0)**2 / 3 - 0.3 * (a / y0)**2)
+        return area * (1 - x2 / 2 - 0.75 * correction), area * y0 * (x2 + correction)
     low, high = -b - y0, b - y0
     horizontal = 2.0 * (_q(a, low) - _q(a, high))
     polar = 2.0 * (_p(a, high) - _p(a, low))
@@ -92,14 +104,15 @@ def horizontal_torsion_sliding(
     low, high = 0.0, 1.0  # y0 = scale * s / (1 - s); T_c / H_c falls as s rises
     for _ in range(200):
         middle = 0.5 * (low + high)
+        if middle == low or middle == high:
+            break
         h_c, t_c = _resultants(a, b, scale * middle / (1.0 - middle))
         if t_c > ratio * h_c:
             low = middle
         else:
             high = middle
-        if high - low <= 1e-16:
-            break
     y0 = scale * low / (1.0 - low)
     h_c, t_c = (su * value for value in _resultants(a, b, y0))
-    return {**out, "horizontal_capacity_kn": h_c, "torsion_path_capacity_knm": ratio * h_c,
-            "rotation_centre_m": y0, "utilisation": horizontal / h_c}
+    utilisation = torsion / t_c if y0 < scale else horizontal / h_c
+    return {**out, "horizontal_capacity_kn": h_c, "torsion_path_capacity_knm": t_c,
+            "rotation_centre_m": y0, "utilisation": utilisation}

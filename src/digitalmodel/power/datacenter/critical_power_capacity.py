@@ -7,10 +7,10 @@ topology check by hand-checkable arithmetic, not a design or a certification.
 Method
 ------
 - Usable rating of each path or module is its rating times the product of the
-  user's derating factors (each in (0, 1]). A 0.8 factor is how a user would
-  apply the 125 % continuous-load sizing of NEC (NFPA 70, 2020) 215.2(A)(1)
-  and 215.3 to equipment not listed for 100 % continuous operation; the
-  module does not apply it by itself.
+  user's derating factors (each in (0, 1]). The example 0.8 = 1/1.25 is an
+  assumed equipment derating, applied only if supplied. The feeder provisions
+  of NEC (NFPA 70, 2020) 215.2(A)(1) and 215.3 and their applicability to
+  equipment ratings have not been verified.
 - Topologies (Uptime Institute Tier concepts, cited by concept only:
   concurrent maintainability and fault tolerance):
 
@@ -44,7 +44,7 @@ Not established by this module: failure and forced-outage data (IEEE 493
 values are not held; the user supplies them with their own source); switchgear,
 transfer switches, controls, cables and the distribution below the paths;
 transfer times and ride-through; generator start reliability and fuel; common
-cause failures. Each of these lowers the true capacity or availability.
+cause failures. Dependencies can change availability in either direction.
 """
 
 from __future__ import annotations
@@ -74,8 +74,8 @@ NOTICE = (
 REFERENCES = [
     "Uptime Institute Tier Standard: Topology, concepts of concurrent maintainability "
     "and fault tolerance (assumed topology, edition and clause not established)",
-    "NEC (NFPA 70), 2020 edition, 215.2(A)(1) and 215.3: continuous load at 125 % "
-    "(a user derating factor of 0.8); Article 645 (information technology equipment) "
+    "NEC (NFPA 70), 2020 edition, 215.2(A)(1) and 215.3: feeder provisions and "
+    "applicability unverified (assumed equipment derating 0.8 = 1/1.25). Article 645 (information technology equipment) "
     "and Article 708 (critical operations power systems) cited by article only",
     "Billinton and Allan, Reliability Evaluation of Power Systems, 2nd ed. (1996), "
     "Chapter 2: capacity outage probability table and loss-of-load probability",
@@ -486,7 +486,8 @@ def power_path_availability(
         "references": list(REFERENCES[2:]),
         "warnings": [
             "Independent two-state units assumed. Common-cause failure, repair crews "
-            "and switching are outside this capacity screen."
+            "and switching are outside this capacity screen. Dependencies can change "
+            "availability in either direction."
         ],
     }
     if n_plus_k is not _OMITTED:

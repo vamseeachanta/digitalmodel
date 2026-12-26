@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.specialized.manufacturing.tolerance_stackup import (
@@ -140,3 +141,43 @@ def test_duplicate_link_names_keep_every_variance_contribution():
     ]
     contrib = tolerance_stackup_1d(chain, method="rss")["variance_contribution_percent"]
     assert contrib == {"washer": pytest.approx(100.0)}
+
+
+def test_constant_draws_have_no_capability_indices():
+    mc = tolerance_stackup_1d([{"nominal": 0.1, "tol": 0}], "monte_carlo",
+                              lower_spec=0, upper_spec=0.2)["monte_carlo"]
+    assert mc["mean"] == 0.1 and mc["std"] == 0
+    assert mc["capability"] == dict.fromkeys(("cp", "cpk", "cpu", "cpl"))
+
+
+def test_decimal_gap_at_inclusive_spec():
+    links = [{"nominal": 10.1, "tol": 0}, {"nominal": 10, "tol": 0, "direction": -1}]
+    result = tolerance_stackup_1d(links, "monte_carlo", lower_spec=0.1, upper_spec=0.2)
+    assert result["worst_case"] == {"min": 0.1, "max": 0.1, "within_spec": True}
+    for method in ("rss", "monte_carlo"):
+        assert result[method]["mean"] == 0.1
+        assert result[method]["percent_out_of_spec"] == 0
+    # 0.40 +/- 0.35. A genuinely narrower interval must still fail.
+    assert tolerance_stackup_1d(CHAIN, lower_spec=0.05, upper_spec=0.75)["worst_case"]["within_spec"]
+    assert not tolerance_stackup_1d(CHAIN, lower_spec=math.nextafter(0.05, 1))["worst_case"]["within_spec"]
+
+
+@pytest.mark.parametrize("extra", [{"plus": 0.3}, {"minus": 0.2}, {"plus": 0.3, "minus": 0.2}])
+def test_conflicting_bands_are_refused(extra):
+    with pytest.raises(ValueError, match="tol"):
+        tolerance_stackup_1d([{"nominal": 10, "tol": 0.01, **extra}], lower_spec=9.9, upper_spec=10.1)
+
+
+def test_numpy_boolean_is_not_a_direction():
+    with pytest.raises(ValueError, match="direction"):
+        tolerance_stackup_1d([{"nominal": 10, "tol": 0.01, "direction": np.bool_(True)}])
+
+
+def test_rss_warning_depends_on_computed_band():
+    links = [{"nominal": 1, "tol": 0.25, "sigma_level": 5},
+             *[{"nominal": 1, "tol": 0.1, "distribution": "uniform"}] * 2]
+    result = tolerance_stackup_1d(links)
+    # 0.25² + 2(0.1²) = 9(0.05² + 2(0.1²/3)).
+    assert (3 * result["rss"]["sigma"])**2 == pytest.approx(0.0825)
+    assert not result["warnings"]
+    assert tolerance_stackup_1d(links[:1])["warnings"]

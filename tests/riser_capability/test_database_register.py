@@ -1405,3 +1405,20 @@ def test_anchor_invalid_methods_stop_generation(builder, tmp_path, defect):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="methods|drag_embedment"):
         builder.count_input(tmp_path, "data/anchors/data.json", "methods")
+
+
+@pytest.mark.parametrize("row, source", [
+    ({"citation_ids": ["s1"]}, None),
+    ({"citation_ids": {"s1": None}}, {}),
+    ({"citation_ids": ["s1", "s1"]}, {}),
+    ({"citation_ids": [["s1"]]}, {}),
+    (None, {}),
+])
+def test_plural_citations_require_objects_and_unique_string_ids(builder, tmp_path, row, source):
+    # Synthetic records using the floating host schema's citation_ids constraints.
+    schema = {"properties": {"records": {"items": {"properties": {"citation_ids": {}}}}}}
+    (tmp_path / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    (tmp_path / "data.json").write_text(json.dumps({"records": [row]}), encoding="utf-8")
+    (tmp_path / "sources.yml").write_text(yaml.safe_dump({"citations": {"s1": source}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="citation_ids"):
+        builder.count_input(tmp_path, "data.json", "records")

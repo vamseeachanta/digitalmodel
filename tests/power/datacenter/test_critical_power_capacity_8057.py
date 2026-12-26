@@ -22,6 +22,8 @@ from itertools import product
 
 import pytest
 
+from digitalmodel.power.datacenter import critical_power_capacity as power
+
 from digitalmodel.power.datacenter.critical_power_capacity import (
     capacity_outage_table,
     critical_power_capacity_screen,
@@ -367,3 +369,18 @@ def test_refuse_bad_controls_and_overflow():
         power_path_availability([1e308, 1e308], [0, 0], 1)
     with pytest.raises(ValueError, match="unit_ratings"):
         capacity_outage_table([1e20, 1], [0.5, 0.5])
+
+
+def test_dependence_can_raise_or_lower_availability():
+    # Both units required. Coincident outages give 0.98, disjoint ones 0.96.
+    result = power_path_availability([500, 500], [0.02, 0.02], 900)
+    assert 0.96 < result["availability"] == 0.9604 < 0.98
+    assert "either direction" in power.__doc__
+    assert any("either direction" in w for w in result["warnings"])
+
+
+def test_equipment_derating_is_an_assumption():
+    result = critical_power_capacity_screen(800, "N", [1000], 1 / 1.25)
+    assert result["usable_kw"] == 800
+    assert "assumed equipment derating" in power.__doc__
+    assert any("assumed equipment derating" in r and "215.3" in r for r in result["references"])

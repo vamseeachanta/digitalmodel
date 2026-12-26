@@ -418,8 +418,8 @@ class SNCurve:
         Basquin's equation: S_a = sigma_f * (2N)^b, with S_a = S / 2
 
         Basquin's law is written in the alternating stress (amplitude),
-        half the stress range (Dowling, Mechanical Behavior of Materials,
-        4th ed., 2013, Sec. 9.7), so N = 0.5 * (S / (2 sigma_f))^(1/b) (#6143).
+        half the stress range (MIT 2.002, Lecture 21, Spring 2004,
+        p. 31, Eqs. 15a–15b), so N = 0.5 * (S / (2 sigma_f))^(1/b) (#6143).
 
         Parameters
         ----------

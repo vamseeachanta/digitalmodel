@@ -103,7 +103,9 @@ gets torsion_sliding_utilisation from :func:`digitalmodel.geotechnical.
 mudmat_torsion.horizontal_torsion_sliding` (Dunne 2016 interface solution) on
 the effective base B' x L' with su at base level; above 1 the case fails and
 "sliding with torsion" governs when it is the largest utilisation. Skirt side
-resistance is not counted in it, and torsion does not reduce the bearing
+resistance is excluded even at T = 0. With H along B and eccentricity on L,
+the torsion reference point is unspecified, so that combination is refused.
+Torsion does not reduce the bearing
 capacity here (not established). A drained case with the key is refused.
 ``vh_envelope`` takes the same optional ``torsion_knm``: each envelope point
 also passes this check, so torsion caps the horizontal reach of the envelope.
@@ -255,10 +257,15 @@ def _feasible(base, soil, vertical: float, horizontal: float, moment: float,
 def _torsion_utilisation(base, soil, vertical: float, horizontal: float, moment: float,
                          moment_other: float, torsion: float) -> float:
     """Dunne (2016) H-T sliding utilisation on B' x L' with su at base level."""
+    if horizontal and moment_other:
+        raise ValueError("torsion_knm with H and moment_other_axis_knm needs a torsion reference point")
+    su = _su_base(base, soil)
+    if su == 0:
+        return math.inf if horizontal or torsion else 0.0
     return horizontal_torsion_sliding(
         width_b_m=base["width_b_m"] - 2.0 * abs(moment) / vertical,
         length_l_m=base["length_l_m"] - 2.0 * abs(moment_other) / vertical,
-        su_kpa=_su_base(base, soil), horizontal_load_kn=horizontal,
+        su_kpa=su, horizontal_load_kn=horizontal,
         torsion_knm=torsion)["utilisation"]
 
 
@@ -509,9 +516,8 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     resistance_factor_source. On this convention, the one the factored
     envelope of ``vh_envelope`` uses, a load outside the factored envelope
     never passes. An overturned case fails with bearing_utilisation_factored
-    inf. A case with ``torsion_knm`` also fails status_factored when its
-    torsion_sliding_utilisation (unfactored: no torsion factor is applied
-    here) exceeds 1, as ``status`` does. A load with no horizontal component
+    inf. With torsion, torsion_sliding_utilisation_factored checks gamma_s H
+    at unchanged T against the same interface limit. A load with no horizontal component
     has sliding utilisation 0, even on a base with no sliding resistance. When
     H is above the sliding resistance the base slides: governing is
     "sliding" and bearing_utilisation is nan (not applicable), with a note.
@@ -542,9 +548,13 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         else:
             bearing = _utilisation(factors[0] * vertical, factored.vertical_capacity_kn)
         worst = _worst(bearing, sliding)
-    torsion = result.get("torsion_sliding_utilisation")
-    torsion_fails = (torsion is not None and torsion > 1.0
-                     and not math.isclose(torsion, 1.0, rel_tol=1e-9))
+    torsion_fails = False
+    if "torsion_sliding_utilisation" in result:
+        utilisation = _torsion_utilisation(
+            base, soil, load["vertical_kn"], factors[1] * load["horizontal_kn"],
+            load["moment_knm"], load["moment_other_axis_knm"], load["torsion_knm"])
+        result["torsion_sliding_utilisation_factored"] = utilisation
+        torsion_fails = utilisation > 1.0 and not math.isclose(utilisation, 1.0, rel_tol=1e-9)
     return {**result, "bearing_utilisation_factored": bearing,
             "sliding_utilisation_factored": sliding,
             "status_factored": "pass" if worst <= 1.0 and not torsion_fails else "fail",
@@ -611,11 +621,7 @@ def _evaluate_unfactored(case: dict[str, Any]) -> dict[str, Any]:
                status="pass" if worst <= 1.0 else "fail", governing=governing, notes=notes)
     if torsion is None:
         return out
-    check = horizontal_torsion_sliding(
-        width_b_m=base["width_b_m"] - 2.0 * abs(moment) / vertical,
-        length_l_m=base["length_l_m"] - 2.0 * abs(other) / vertical,
-        su_kpa=_su_base(base, soil), horizontal_load_kn=horizontal, torsion_knm=torsion)
-    utilisation = check["utilisation"]
+    utilisation = _torsion_utilisation(base, soil, vertical, horizontal, moment, other, torsion)
     if utilisation > worst:
         out["governing"] = "sliding with torsion"
     if utilisation > 1.0 and not math.isclose(utilisation, 1.0, rel_tol=1e-9):
