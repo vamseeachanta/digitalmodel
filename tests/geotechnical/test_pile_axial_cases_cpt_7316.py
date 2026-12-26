@@ -87,3 +87,16 @@ def test_cpt_profile_must_reach_below_the_tip():
     short = {**CPT, "depth_m": DEPTH[:42], "qc_kpa": QC[:42]}  # ends at 20.5 m < 21.5 m
     with pytest.raises(ValueError, match="L \\+ 1.5 D"):
         evaluate_case(_case(short))
+
+
+@pytest.mark.parametrize("block, key, bad", [
+    ("geometry", "wall_thickness_m", True), ("geometry", "wall_thickness_m", 1.0),
+    ("geometry", "tip_condition", "unknown"), ("geometry", "tip_condition", "closed"),
+    ("soil", "slice_m", math.nan), ("soil", "slice_m", 20),
+])
+def test_cpt_rechecks_spec_before_computing_inner_diameter(block, key, bad):
+    case = _case()
+    case["geometry"].update(outer_diameter_m=2.0, wall_thickness_m=0.05)
+    case[block][key] = bad
+    with pytest.raises((ValueError, TypeError)):
+        evaluate_case(case)

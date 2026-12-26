@@ -28,6 +28,7 @@ paths = [
     "tests/riser_database/test_flexible_riser_pliant_wave_7291.py",
     "tests/riser_database/test_flexible_riser_pliant_wave_detailed_7291.py",
     "tests/riser_database/test_flexible_riser_pliant_s_7291.py",
+    "tests/riser_database/test_flexible_riser_pliant_s_bridge_7291.py",
     "tests/riser_database/test_flexible_riser_pliant_tether_domain_7462.py",
     "tests/riser_database/test_flexible_riser_steep_s_7291.py",
     "tests/riser_database/test_flexible_riser_steep_s_bridge_7291.py",
@@ -165,6 +166,7 @@ paths = [
     "tests/floating_wind/test_fowt_six_dof_coupled_7105.py",
     "tests/floating_wind/test_fowt_flexible_body_7105.py",
     "tests/floating_wind/test_platform_cases_builder_7105.py",
+    "tests/floating_wind/test_iea15_mass_basis_disposition_7105.py",
     "tests/floating_wind/test_standardization_inputs_7105.py",
     "tests/floating_wind/test_reliability.py",
     "tests/floating_wind/test_report.py",
@@ -318,6 +320,7 @@ paths = [
     "tests/pipelay/test_reeling_stages.py",
     "tests/pipelay/test_review_clearance_index.py",
     "tests/pipelay/test_vessel_motion_check.py",
+    "tests/process_diagrams/test_agent_pack_citations.py",
     "tests/process_diagrams/test_check.py",
     "tests/process_diagrams/test_geometry.py",
     "tests/process_diagrams/test_sheet.py",
@@ -472,6 +475,7 @@ paths = [
     "tests/fire_safety/test_foam_concentrate_scenario_7993.py",
     "tests/fire_safety/test_foam_sizing_input_checks.py",
     "tests/fire_safety/test_foam_transition_flag_7993.py",
+    "tests/fire_safety/test_foam_criteria_library_loader_7993.py",
     "tests/fire_safety/test_pump_common_mode_spelling_7993.py",
 ]
 

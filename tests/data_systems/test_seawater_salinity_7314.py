@@ -113,5 +113,5 @@ def test_kinematic_viscosity_rule_applies_to_table_4(tmp_path):
 
 
 def test_unknown_table_is_refused():
-    with pytest.raises(ValueError, match="Table 3 or Table 4"):
+    with pytest.raises(ValueError, match="table must be one of Table 3, Table 4, Appendix B"):
         load_seawater_properties(CATALOGUE, table="Table 5")
