@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "e66c9d6ab2b29471c54413502a33d0d98d7ba9ecc5c33e19f520599dc2907561",
     "changes.json": "24dc45455d13d3575cd90c1e244f00557480ad40293870645eaddee8930aef7b",
-    "index.html": "51c16045035eee09caf612188f8ceb5a3147c0e098a2a870e04ade2dbbf790d0",
+    "index.html": "e39e0427c0d89700a3f279a00dec5aecf94a8c485904d7676c1995bdb8ab5520",
     "results.json": "4ffa9c0bd9fa6f50187447dfefd9fecd76ad60aa30adbf7fab0b867b9c5fdc4c"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -19,7 +19,7 @@
     "src/digitalmodel/code_sensitivity/towline.py": "fbc5e2553ed4e6b42a5a24b572627c4f25a97cc8671492aebf15f11bf6d97491",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
     "src/digitalmodel/corrosion_allowance/allowance.py": "861a72cf8cf353a33f16f571ca17d38e94ee5b6f1c7b485401dfd0f214d06218",
-    "src/digitalmodel/corrosion_allowance/data/corrosion_basis_register.yml": "a6611200d2b4afaf698909a1b6279316feeb76ce4b7d360b2261ea284f4fa70f",
+    "src/digitalmodel/corrosion_allowance/data/corrosion_basis_register.yml": "9935be709c7016235d47738e3f12049614816c271a72e062a26c502bf9a561a8",
     "src/digitalmodel/tug/constants.py": "0e703efb289125d53ade9f9c454928204bc31b83b50746676d5d1b182997dfe0",
     "src/digitalmodel/tug/towline.py": "536222b7330157764acfd55e037498daf2df21b0c72ec4f0f00104faa7785365",
     "src/digitalmodel/wind/mooring.py": "cfdebcab26d2ab2e905235a7a6da568aab7943118f805799329129d65854fde9",
