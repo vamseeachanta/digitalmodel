@@ -36,8 +36,8 @@ sample. The Newmark average-acceleration step of
 oscillator, so matching its PSA would leave the record's true PSA off by
 far more than tolerance_ln. The peak is taken at the samples, as in
 :func:`digitalmodel.seismic.spectrum.elastic_response_spectrum`; between
-samples the response can peak higher, by up to 1 - cos(pi h / T) (4.9 % at
-h = T/10).
+samples the response can peak higher (about 5 % at h = T/10 for a
+harmonic response; not a bound).
 """
 
 from __future__ import annotations
@@ -132,7 +132,8 @@ def match_to_target_spectrum(
     Returns the last iterate even when not converged; check ``converged``.
 
     Raises:
-        ValueError: Any input outside the domain above.
+        TypeError: A setting that is None, boolean, complex, a time value or text.
+        ValueError: Any other input outside the domain above.
     """
     time = finite_values("time_s", time_s)
     acc = finite_values("ground_acceleration_m_s2", ground_acceleration_m_s2)
