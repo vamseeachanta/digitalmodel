@@ -1,0 +1,1 @@
+- Floater marine-systems screen: `ring_main_mesh` balances a fire-water ring main with cross-connections (several loops), closed valves and further supply nodes at stated flows through the existing Hardy Cross `solve_network`; `fire_water_demand` takes it when `ring_main` has `pipes` (part of #7720).
