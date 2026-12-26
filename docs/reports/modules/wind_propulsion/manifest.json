@@ -7,7 +7,7 @@
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_wind_propulsion_module_report.py",
-  "generator_sha256": "5468f09f58f37e9e9ffb951550319421559ec65caaeab0f6d03d81ba820ccc13",
+  "generator_sha256": "936f31120ab388563490d070d87872fac59427e02f344b7ce85e964891c9a901",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
   "reviewed_source_revision": "71aa4269f815c83a7fe66f778c8526640ca701be",
