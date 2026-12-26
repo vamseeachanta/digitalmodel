@@ -56,6 +56,8 @@ INPUTS = (
     ("Pipeline on-bottom stability", "data/on_bottom_stability/data.json", "records", "records"),
     ("Pipeline on-bottom stability", "data/seabed_roughness/data.json", "records", "seabed roughness records"),
     ("Soil", "data/mudmat_soil/data.json", "soils", "soil profiles"),
+    ("Flexible riser configurations", "data/flexible_riser_configurations/data.json", "records",
+     "configuration records"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
@@ -595,7 +597,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 31 | 2026-12-26 | Recount the regional metocean regions (10 after the PIL100 current profile, #7311). |",
              "| 32 | 2026-12-26 | Count the rigid jumper and spool family templates (#7301). |",
              "| 33 | 2026-12-26 | Count the ITTC 7.5-02-01-03 (2011) Table 3 standard seawater rows (#7314) under Metocean. |",
-             "| 34 | 2026-12-26 | Count the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth zones (#7314) under Metocean. |", "",
+             "| 34 | 2026-12-26 | Count the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth zones (#7314) under Metocean. |",
+             "| 35 | 2026-12-26 | Count the flexible riser configuration catalogue (#7291); resolve each record citation_id in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
