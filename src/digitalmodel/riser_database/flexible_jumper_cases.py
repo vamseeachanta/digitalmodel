@@ -25,8 +25,10 @@ Limits:
 - The tower can is a 6D buoy in the example. ``to_modular_spec`` writes a
   modular-generator spec with the can held fixed: End B is a ``fixed`` end
   at the can connection's initial global position, so can motion and the
-  can's static equilibrium are not modelled. The can's spar-buoy data and
-  the riser tower below it are not carried. The mesh target (2 m) and the
+  can's static equilibrium are not modelled. ``extract_tower`` reads the
+  can's spar-buoy data and the anchored tower lines below it, with two
+  hand checks (``can_net_buoyancy_n``, ``tower_lines_submerged_weight_n``);
+  the bridge does not yet write them. The mesh target (2 m) and the
   simulation stages are modelling choices, not source values.
 - Normal drag is the first (subcritical) value of the example's Reynolds
   number drag table; the Reynolds dependence is dropped.
@@ -179,6 +181,121 @@ def extract_row(source_dir: str | Path, line_name: str) -> dict[str, Any]:
                         "direction_deg": float(env["RefCurrentDirection"])},
         },
     }
+
+
+def _axis_pair(pair: list[Any]) -> dict[str, float]:
+    return {"normal": float(pair[0]), "axial": float(pair[1])}
+
+
+def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
+    """Read the tower can and the lines hanging from it, in SI units.
+
+    The can must be a spar buoy (a stack of cylinders). Each line whose End A
+    is on the can and whose End B is anchored is a tower line; its line type
+    must be a homogeneous pipe. Values are converted from te, te/m3 and kPa
+    to kg, kg/m3 and Pa; nothing is computed.
+    """
+    source_dir = Path(source_dir)
+    general = _include(source_dir, "01_general.yml")["General"]
+    if general.get("UnitsSystem") != "SI":
+        raise ValueError("extract_tower reads SI examples only")
+    buoy = _named(_include(source_dir, "08_buoys.yml")["6DBuoys"], buoy_name)
+    if buoy.get("BuoyType") != "Spar buoy":
+        raise ValueError("the tower can must be a spar buoy")
+    if any(float(v) != 0.0 for v in buoy["InitialAttitude"]):
+        raise ValueError("the tower can must start level")
+    cylinders = []
+    for cyl in buoy["Cylinders"]:
+        if float(cyl["CylinderInnerDiameter"]) != 0.0:
+            raise ValueError("hollow can cylinders are not supported")
+        cylinders.append({
+            "outer_diameter_m": float(cyl["CylinderOuterDiameter"]),
+            "length_m": float(cyl["CylinderLength"]),
+            "drag_area_m2": _axis_pair(cyl["DragArea"]),
+            "drag_coefficient": _axis_pair(cyl["DragForceCoefficient"]),
+            "added_mass_coefficient": _axis_pair(cyl["AddedMassForceCoefficient"]),
+        })
+    types = _include(source_dir, "05_line_types.yml")["LineTypes"]
+    lines = []
+    for line in _include(source_dir, "07_lines.yml")["Lines"]:
+        end_a, end_b = line[_CONNECTION]
+        if end_a[0] != buoy_name or end_b[0] != "Anchored":
+            continue
+        (section,) = line[_SECTIONS]
+        lt = _named(types, section[0])
+        if lt.get("Category") != "Homogeneous pipe":
+            raise ValueError("tower line types must be homogeneous pipes")
+        if float(lt["ID"]) >= float(lt["OD"]):
+            raise ValueError("tower line inner diameter must be below outer")
+        lines.append({
+            "name": line["Name"],
+            "line_type": lt["Name"],
+            "pipe": {"outer_diameter_m": float(lt["OD"]),
+                     "inner_diameter_m": float(lt["ID"]),
+                     "material_density_kg_m3": float(lt["MaterialDensity"]) * 1000.0,
+                     "youngs_modulus_pa": float(lt["E"]) * 1000.0},
+            "length_m": float(section[1]),
+            "contents_density_kg_m3": float(line["ContentsDensity"]) * 1000.0,
+            "position_on_can_m": [float(v) for v in end_a[1:4]],
+            "anchor_position_m": [float(v) for v in end_b[1:4]],
+        })
+    if not lines:
+        raise ValueError("no anchored line hangs from the tower can")
+    return {
+        "can": {
+            "name": buoy["Name"],
+            "buoy_type": "spar_buoy",
+            "initial_position_m": [float(v) for v in buoy["InitialPosition"]],
+            "mass_kg": float(buoy["Mass"]) * 1000.0,
+            "moments_of_inertia_kg_m2": [float(v) * 1000.0 for v in buoy["MomentsOfInertia"]],
+            "centre_of_mass_m": [float(v) for v in buoy["CentreOfMass"]],
+            "stack_base_centre_m": [float(v) for v in buoy["StackBaseCentre"]],
+            "cylinders": cylinders,
+        },
+        "lines": lines,
+    }
+
+
+def _positive_density(value: float) -> float:
+    value = float(value)
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError("water density must be finite and positive")
+    return value
+
+
+def can_net_buoyancy_n(tower: dict[str, Any], *, water_density_kg_m3: float) -> float:
+    """Net upward force on the fully submerged can, N: ``(rho_w * V - m) * g``.
+
+    ``V`` is the sum of the solid cylinder volumes ``pi / 4 * D^2 * L``. The
+    caller confirms full submergence; in A03 the stack spans 40 m from a
+    base about 81 m below the surface.
+    """
+    rho_w = _positive_density(water_density_kg_m3)
+    can = tower["can"]
+    volume = sum(math.pi / 4 * c["outer_diameter_m"] ** 2 * c["length_m"]
+                 for c in can["cylinders"])
+    return (rho_w * volume - can["mass_kg"]) * STANDARD_GRAVITY
+
+
+def tower_lines_submerged_weight_n(tower: dict[str, Any], *,
+                                   water_density_kg_m3: float) -> float:
+    """Total weight in water of the tower lines with contents, N.
+
+    Per line ``(rho_s * pi / 4 * (OD^2 - ID^2) - rho_w * pi / 4 * OD^2 +
+    rho_c * pi / 4 * ID^2) * g * L``. A negative line weight (an air-filled
+    support pipe) is buoyant. This is a weight sum, not the tower's static
+    tension, which the solver finds with the jumper loads.
+    """
+    rho_w = _positive_density(water_density_kg_m3)
+    total = 0.0
+    for line in tower["lines"]:
+        pipe = line["pipe"]
+        area_o = math.pi / 4 * pipe["outer_diameter_m"] ** 2
+        area_i = math.pi / 4 * pipe["inner_diameter_m"] ** 2
+        mass = pipe["material_density_kg_m3"] * (area_o - area_i)
+        total += ((mass - rho_w * area_o + line["contents_density_kg_m3"] * area_i)
+                  * STANDARD_GRAVITY * line["length_m"])
+    return total
 
 
 def load_jumper_rows(directory: str | Path = DATABASE_DIR, *,
