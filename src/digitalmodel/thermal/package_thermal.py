@@ -37,8 +37,8 @@ Warpage (thin-layer beam theory):
   bi-metal formula (S. Timoshenko, "Analysis of bi-metal thermostats",
   J. Opt. Soc. Am. 11(3), 1925, pp. 233-255, eq. for 1/rho); the test checks
   it to 1e-9.
-* The moduli are used as given: pass E for a beam or E / (1 - nu) for a
-  biaxially bent plate; the choice is the caller's.
+* For perfect-bond warpage, pass E for a beam or E / (1 - nu) for
+  equibiaxial bending. The die-edge strip uses E and omits biaxial coupling.
 * The warpage over a span is the sagitta of a circular arc of that curvature,
   R - sqrt(R^2 - (L/2)^2), over the die diagonal and the substrate diagonal.
   By default every layer covers the span. With ``die_layers=n`` the top n
@@ -47,7 +47,8 @@ Warpage (thin-layer beam theory):
   for one layer, which then runs straight along the tangent at the die edge).
   Deflection and slope are continuous at the edge. It is a strip along the
   diagonal from the same beam theory; the curvature is assumed uniform up to
-  the die edge, so the short edge zone where shear builds up is neglected.
+  the die edge. For a single die layer on one substrate layer, use
+  ``package_die_edge_screen`` to estimate strip shear across a compliant bond.
 * Warpage limits by package size (JEDEC JESD22-B112 and related documents)
   are not built in: the values are not established in this module. A caller
   limit ``warpage_limit_um`` is compared when given.
@@ -395,6 +396,134 @@ def package_warpage_screen(
             "die smaller than substrate (local bending under the footprint)" if footprint is None
             else "shear build-up zone at the die edge",
             "temperature-dependent CTE and modulus, viscoelastic mould compound",
+        ],
+        "review": {},
+    }
+
+
+def _transfer_factors(z: float) -> tuple[float, float, float]:
+    """Centre curvature, edge slope and die rise factors for z = half span / transfer length."""
+    if z < 0.01:
+        # Maclaurin forms avoid subtracting nearly equal terms for a soft bond.
+        q = z * z
+        centre = q * (1 / 2 - q * (5 / 24 - q * 61 / 720))
+        slope = q * (1 / 3 - q * (2 / 15 - q * 17 / 315))
+        rise = q * (5 / 24 - q * (61 / 720 - q * 1385 / 40320))
+    else:
+        # 1 - sech(z) = 2 tanh²(z/2) / (1 + tanh²(z/2)), bounded even for long bonds.
+        t2 = math.tanh(z / 2) ** 2
+        centre = 2 * t2 / (1 + t2)
+        slope = 1 - math.tanh(z) / z
+        rise = 0.5 - centre / z / z
+    return centre, slope, rise
+
+
+def package_die_edge_screen(
+    die_dims_mm: Sequence[float],
+    substrate_dims_mm: Sequence[float],
+    layer_cte_ppm_per_k: Sequence[float],
+    layer_moduli_gpa: Sequence[float],
+    layer_thicknesses_mm: Sequence[float],
+    reflow_delta_t_c: float,
+    *,
+    interface_shear_stiffness_mpa_per_mm: float,
+    edge_shear_limit_mpa: float,
+    warpage_limit_um: float,
+) -> dict[str, Any]:
+    """Estimate diagonal strip shear and bow under a uniform thermal change.
+
+    Give substrate then die, uniaxial Young's moduli, and effective bond
+    stiffness per area (shear modulus / bond thickness). A centred die and
+    a thin, linear slip interface are assumed. See thermal/README.md §1–2
+    for the force balance, assumed small-strain bounds and hand check.
+    The shear value and margin apply only to the strip. It omits biaxial
+    stress from Poisson coupling and corner concentrations. Either strip
+    shear or the larger of the compliant and perfect-bond substrate bows
+    can exceed a caller limit. Otherwise the status is "not established"
+    because the strip cannot bound peak die shear.
+    """
+    die = _dims("die_dims_mm", die_dims_mm)
+    sub = _dims("substrate_dims_mm", substrate_dims_mm)
+    if any(d > s for d, s in zip(sorted(die), sorted(sub))):
+        raise ValueError("die_dims_mm must fit in substrate_dims_mm")
+    for name, pair in (("layer_cte_ppm_per_k", layer_cte_ppm_per_k),
+                       ("layer_moduli_gpa", layer_moduli_gpa),
+                       ("layer_thicknesses_mm", layer_thicknesses_mm)):
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            raise ValueError(f"{name} must contain two values (substrate, die)")
+    alpha = [_v.finite(f"layer_cte_ppm_per_k[{i}]", x) for i, x in enumerate(layer_cte_ppm_per_k)]
+    dt = _v.finite("reflow_delta_t_c", reflow_delta_t_c)
+    stiffness = _v.positive("interface_shear_stiffness_mpa_per_mm", interface_shear_stiffness_mpa_per_mm)
+    shear_limit = _v.positive("edge_shear_limit_mpa", edge_shear_limit_mpa)
+    bow_limit = _v.positive("warpage_limit_um", warpage_limit_um)
+    if any(abs(x * 1e-6 * dt) > 0.01 for x in alpha):
+        raise ValueError("layer_cte_ppm_per_k and reflow_delta_t_c exceed assumed 1% free strain")
+    mismatch = (alpha[1] - alpha[0]) * 1e-6 * dt
+
+    # SI, per unit width. Equal and opposite axial forces form a couple
+    # across the centroid spacing d. Common bending adds d²/D to compliance.
+    a = _v.positive("die half diagonal", math.hypot(*die) * MM / 2)
+    b = _v.positive("substrate half diagonal", math.hypot(*sub) * MM / 2)
+    e1, e2 = [_v.positive(f"layer_moduli_gpa[{i}]", x) * 1e9 for i, x in enumerate(layer_moduli_gpa)]
+    h1, h2 = [_v.positive(f"layer_thicknesses_mm[{i}]", x) * MM
+              for i, x in enumerate(layer_thicknesses_mm)]
+    d = (h1 + h2) / 2
+    axial1 = _v.positive("substrate modulus x thickness", e1 * h1)
+    axial2 = _v.positive("die modulus x thickness", e2 * h2)
+    bending = _v.positive("flexural rigidity", (axial1 * h1 * h1 + axial2 * h2 * h2) / 12)
+    compliance = _v.positive("axial compliance", 1 / axial1 + 1 / axial2 + d * d / bending)
+    beta = _v.positive("inverse transfer length", math.sqrt(stiffness * 1e9 * compliance))
+    z = _v.positive("die half diagonal / transfer length", a * beta)
+    centre, slope, rise = _transfer_factors(z)
+    force = mismatch / compliance
+    curvature = force * d / bending
+    if abs(curvature * a) > 0.1:
+        raise ValueError("die_dims_mm and curvature exceed assumed small-slope bound of 0.1")
+
+    shear = abs(force) * beta * math.tanh(z) / 1e6
+    die_um = abs(curvature) * a * a * rise * 1e6
+    sub_um = die_um + abs(curvature) * a * slope * (b - a) * 1e6
+    bonded_um = _stepped_warpage_um(curvature, 0.0, 2 * a, 2 * b)
+    centre_k = curvature * centre
+    transfer_mm = 1 / (beta * MM)
+    values = (shear, die_um, sub_um, bonded_um, abs(centre_k))
+    loaded = alpha[0] != alpha[1] and dt != 0
+    if not all(math.isfinite(x) for x in values) or (loaded and min(values) <= 0):
+        raise ValueError("die-edge response outside the float range")
+    governing = max(bonded_um, sub_um)
+    shear_margin = shear_limit - shear
+    shear_status = "exceeds limit" if shear_margin < 0 else "not established"
+    bow_margin = bow_limit - governing
+    return {
+        "tool": "package_die_edge_screen",
+        "status": "exceeds limit" if bow_margin < 0 else shear_status,
+        "screening_notice": "Screening result. Verify with a qualified engineer before use.",
+        "transfer_length_mm": _v.positive("transfer_length_mm", transfer_mm),
+        "cte_mismatch_strain": abs(mismatch),
+        "centre_curvature_1_m": centre_k,
+        "edge_shear_status": shear_status,
+        "edge_shear_mpa": shear,
+        "edge_shear_limit_mpa": shear_limit,
+        "edge_shear_margin_mpa": shear_margin,
+        "die_warpage_um": die_um,
+        "substrate_warpage_um": sub_um,
+        "perfect_bond_substrate_warpage_um": bonded_um,
+        "governing_warpage_um": governing,
+        "warpage_limit_um": bow_limit,
+        "warpage_margin_um": bow_margin,
+        "basis": "Caller limits on diagonal strip shear and the larger substrate bow. "
+                 "A nonnegative strip margin cannot establish peak die shear. "
+                 "Assumed linear shear spring and small rotations along the diagonal.",
+        "references": [
+            "thermal/README.md, die-edge screen v1 §1 (assumed shear transfer model)",
+            "NIST DLMF, online edition §§4.28(i), 4.33 (hyperbolic functions and series)",
+            "Timoshenko (1925), JOSA 11, 233–255, doi:10.1364/JOSA.11.000233 "
+            "(perfect-bond curvature only)",
+        ],
+        "not_established": [
+            "JEDEC JESD22-B112 edition, clause and size limits",
+            "peak die shear including biaxial stress from Poisson coupling and corner concentrations",
+            "peel, yielding and temperature-dependent bond properties",
         ],
         "review": {},
     }
