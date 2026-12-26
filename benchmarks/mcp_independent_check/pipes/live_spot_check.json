@@ -1,0 +1,20 @@
+{
+ "note": "Fields copied from the public MCP service on 23 Dec 2026; every response reported code.commit c6f946f914a353106bfc9ce883aae396c6fa74b7. One case per tool. check.py compares each field with observations.json, which a local copy of that commit produced.",
+ "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+ "cases": {
+  "pipe_burst/design_pass": {"burst_pressure_mpa": 45.76412337662338, "design_pressure_limit_mpa": 32.95016883116884, "utilisation": 0.7587214538443133, "pass_fail": "PASS"},
+  "pipe_collapse/seamless_1500m": {"collapse_pressure_mpa": 34.147467792890986, "water_pressure_mpa": 15.082875, "allowable_pressure_mpa": 23.90322745502369, "utilisation": 0.6309974261166169, "pass_fail": "PASS"},
+  "pipe_combined_loading/operational": {"utilisation": 0.4854477121961852, "combined_load_ratio": 0.4369029409765667, "yield_tension_kn": 6923.253394421971, "pass_fail": "PASS"},
+  "pipe_pressure_containment_dnv/normal": {"burst_resistance_mpa": 51.50264323389223, "maop_mpa": 35.77640770083583, "f_cb_mpa": 432},
+  "pipe_wall_thickness/b31_4": {"governing_code": "ASME B31.4", "governing_nominal_thickness_mm": 6.520771329365079},
+  "pipe_bending_external_pressure/installation": {"utilisation": 0.45395213031256254, "collapse_pressure_mpa": 34.147467792890986, "ovality_reduction_factor": 0.9090909090909091, "pass_fail": "PASS"},
+  "ovality_collapse/typical": {"collapse_pressure_mpa": 37.41156344582387, "elastic_collapse_pressure_mpa": 53.816751314388355, "plastic_collapse_pressure_mpa": 44.180302562519294},
+  "propagating_buckle/deep": {"propagating_buckle_pressure_mpa": 7.794541588905636, "transition_water_depth_m": 775.1713372522449, "arrestor_water_depth_limit_m": 620.137069801796, "external_to_propagating_ratio": 3.87011213628476, "depth_exceeds_transition": true},
+  "submerged_pipe_weight/concrete_flooded": {"submerged_weight_n_per_m": 4080.5306631837902, "coated_diameter_m": 0.628, "steel_mass_kg_per_m": 230.2888621488655},
+  "slay_strain/checked": {"sagbend_allowable_strain": 0.010124136238945838, "overbend_allowable_strain": 0.011156642061242247, "sagbend_utilisation": 0.1893197323503533, "pass_fail": "PASS"},
+  "thermal_growth/pipeline_spool": {"free_growth_m": 0.7020000000000001, "free_growth_mm": 702.0000000000001, "thermal_strain": 0.0007019999999999999},
+  "jtube_pull_in/incline_30": {"top_tension_kn": 38.66025403784438, "rise_m": 39.99999999999999},
+  "morison_pipe_loads/typical": {"drag_n_per_m": 278.96399999999994, "inertia_n_per_m": 233.60289996480333, "total_horizontal_n_per_m": 512.5668999648033, "lift_n_per_m": 278.964},
+  "seabed_pressure/seawater_1000m_abs": {"seabed_pressure_pa": 10153141.25, "seabed_pressure_psi": 1472.5886377552688, "column_pressure_rise_pa": 10051816.25}
+ }
+}
