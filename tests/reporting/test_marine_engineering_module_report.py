@@ -172,3 +172,19 @@ def test_rendered_hand_steps_match_independent_values():
         "A = 2π × 84² / 4 = 11 083.539 mm²",
     ):
         assert text in section, text
+
+
+def test_regenerated_wrong_calm_damage_fails_hand_checks(tmp_path, monkeypatch):
+    module = builder()
+    original = module.calculate
+
+    def wrong(scratch):
+        data = copy.deepcopy(original(scratch))
+        data["calm_buoy_fatigue"]["lines"]["L1"]["damage"] *= 1.01
+        return data
+
+    monkeypatch.setattr(module, "calculate", wrong)
+    module.build(tmp_path / "scratch", tmp_path / "out")
+    with pytest.raises(AssertionError):
+        assert_calm_hand_values(
+            json.loads((tmp_path / "out/results.json").read_text(encoding="utf-8"))["calm_buoy_fatigue"])
