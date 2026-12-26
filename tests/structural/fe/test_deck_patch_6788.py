@@ -394,7 +394,8 @@ def test_refuses_girder_planes_that_collapse_nodes(kw):
 
 
 # Round 3 read: np.timedelta64 is a NumPy integer and passed numbers.Real, so
-# load_n and footprint read a ns or unit-less value as a tick count.
+# load_n and footprint read year, month, ns and finer, unit-less and very
+# large values as tick counts (other units raised TypeError).
 _FP = (250, 750, 250, 750)
 
 

@@ -52,8 +52,8 @@ def _real(name, value, positive=True):
 
     Accepted: a Python or NumPy integer or float, a Decimal or Fraction, or
     a 0-d numeric array.
-    Refused with ValueError: bool, np.bool_, np.timedelta64 (a NumPy integer
-    that would be read as a tick count), np.datetime64, complex, text, None,
+    Refused with ValueError: bool, np.bool_, np.timedelta64 (a NumPy integer,
+    refused in every unit), np.datetime64, complex, text, None,
     NaN, infinity, an integer too large for a float, and zero or a negative
     value when ``positive``.
     """
