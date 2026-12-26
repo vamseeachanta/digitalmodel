@@ -284,6 +284,7 @@ paths = [
     "tests/marine_ops/vessel_db/test_loader.py",
     "tests/marine_ops/vessel_db/test_mass_properties.py",
     "tests/marine_ops/vessel_db/test_promote.py",
+    "tests/marine_ops/vessel_db/test_vessel_db_review.py",
     "tests/marine_ops/vessel_db/test_wed_adapter.py",
     "tests/marine_ops/w2w_gangway/test_operability.py",
     "tests/marine_ops/w2w_gangway/test_relative_motion.py",
