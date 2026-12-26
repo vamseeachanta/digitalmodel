@@ -23,5 +23,10 @@
     "change": "PowerLawSNCurve and BilinearSNCurve get_allowable_cycles refuse a NaN, infinite, negative or non-numeric stress range (#6564 item 5); a NaN range gave infinite life or 0 cycles before. Reviewed source revision moved to the fix commit 56b78f4. No result changed.",
     "date": "2026-12-25",
     "revision": "E"
+  },
+  {
+    "change": "Reviewed source revision ac9f266 (#6564) rejects byte buffers and nested masked ranges. Extreme stresses retain representable lives or raise ValueError when the range or life cannot be represented. Bilinear curves return arrays for numeric sequences. The worked results are unchanged.",
+    "date": "2026-12-26",
+    "revision": "F"
   }
 ]
