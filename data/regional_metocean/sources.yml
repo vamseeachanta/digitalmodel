@@ -195,3 +195,25 @@ sources:
       (cm/s, converted to m/s); they agree with CS_300 within 0.0011 m/s. Site water depth
       4091 m: GEBCO 2020 grid at 6S 8E read through https://api.opentopodata.org/v1/gebco2020
       on 2026-12-26, not the mooring's recorded depth.
+  gtmba_pirata_6s8e_daily_wind:
+    publisher: NOAA Pacific Marine Environmental Laboratory (PMEL), Global Tropical Moored Buoy Array (GTMBA) Project Office; PIRATA array
+    title: "TAO/TRITON, RAMA, and PIRATA Buoys, Daily, 1977-present, Wind (ERDDAP dataset pmelTaoDyW), station 6s8e"
+    edition_or_date: ERDDAP refresh of 2026-12-03 (dataset history attribute); station record 2006-06-28 to 2019-08-08
+    url: "https://coastwatch.pfeg.noaa.gov/erddap/tabledap/pmelTaoDyW.csv?station,longitude,latitude,time,depth,WU_422,WV_423,WS_401,QWS_5401,SWS_6401,WD_410,QWD_5410,SWD_6410&station=%226s8e%22"
+    locators:
+      west_africa_pirata_6s8e: "file data/regional_metocean/pirata_6s8e_daily_wind.csv (ERDDAP tabledap pmelTaoDyW, station 6s8e, depth -4.0 m), columns time, WU_422, WV_423, WS_401, QWS_5401, QWD_5410; quality codes 1 to 3 only; processing in summarise_daily_wind_file"
+    retrieved: "2026-12-26"
+    licence: "Free use and redistribution, per the dataset licence attribute; acknowledgement of the GTMBA Project Office of NOAA/PMEL requested"
+    note: >-
+      The held file is the ERDDAP CSV response for the URL above, unchanged
+      (sha256 82afc3236364275dc3d3491bb60315c67e7d14b27af62490ea7be54d26a825cf).
+      The data.pmel.noaa.gov ERDDAP answers this dataset with an HTTP 302 to the
+      coastwatch.pfeg.noaa.gov copy, which was read. 4,790 daily rows, all at depth
+      -4.0 m (positive down: 4 m above the sea surface). QWS_5401: 2,050 rows code 2,
+      11 code 1, 311 code 5 (bad) and 2,418 code 0 (missing); codes 1 to 3 are used,
+      2,061 days. Quality codes per the QWS_5401 description:
+      0 missing, 1 highest, 2 standard, 3 lower, 4 questionable, 5 bad. Daily averages
+      are computed from 00:00Z and stamped 12:00Z (dataset summary). WD_410 equals
+      atan2(WU_422, WV_423) within 4.5 deg (rounding at low speed), the direction the
+      wind blows toward; the stored sectors use the direction it blows from. No valid
+      daily wind speed falls in 2008 to 2012.

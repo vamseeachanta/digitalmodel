@@ -64,6 +64,14 @@ Brazil (#7310): the region ``brazil_campos_albacora_p25`` holds wind
 statistics only, from the 2020 to 2024 ISD 868905 record of the Albacora P-25
 platform (Campos Basin) held in ``data/regional_metocean``. The anemometer
 height is ``null`` (not established) and is carried into cases as such.
+
+West Africa (#7310): the region ``west_africa_pirata_6s8e`` holds no extremes
+or waves. It carries the daily current means of the PIRATA 6S 8E mooring
+(:func:`summarise_daily_current_file`) and its daily 4 m wind means
+(:func:`summarise_daily_wind_file`, 2,061 days in 2006-2019), both held in
+``data/regional_metocean``. The wind block sets ``series_format`` to
+``gtmba_erddap_daily_wind`` so the ``--check`` run reads it with the daily
+reader; daily means understate hourly winds and gusts.
 """
 
 from __future__ import annotations
@@ -420,12 +428,6 @@ def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> 
     zero speed); the calm share is reported beside it. Direction sectors are
     centred on north and count the hours that carry a direction.
     """
-    from digitalmodel.wind_energy.resource import (
-        fit_weibull_mle,
-        fit_weibull_moments,
-        sector_frequencies,
-    )
-
     speeds, directions, years = [], [], set()
     with gzip.open(Path(path), "rt", encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
@@ -435,6 +437,46 @@ def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> 
             years.add(int(row["time_utc"][:4]))
             if row["wdir_deg"] != "":
                 directions.append(float(row["wdir_deg"]))
+    return _wind_statistics(speeds, directions, years, n_sectors, hours_per_sample=1)
+
+
+def summarise_daily_wind_file(path: str | Path, n_sectors: int = 12) -> dict[str, Any]:
+    """Wind statistics from a GTMBA daily wind CSV (ERDDAP ``pmelTaoDyW``).
+
+    Reads the tabledap CSV response (columns ``time``, ``WU_422``, ``WV_423``,
+    ``WS_401`` in m/s and ``QWS_5401``, ``QWD_5410``; the second line holds the
+    units). Only quality codes 1 to 3 are used, as the ``QWS_5401`` and
+    ``QWD_5410`` descriptions advise. ``WD_410`` is the direction the wind
+    blows toward (it equals ``atan2(WU_422, WV_423)``), so the sectors use the
+    direction the wind blows from, ``atan2(-WU_422, -WV_423)``, as the hourly
+    ISD series do. Each daily mean counts as 24 record hours; the statistics
+    describe daily means, which smooth hourly peaks and gusts.
+    """
+    speeds, directions, years = [], [], set()
+    with Path(path).open("r", encoding="utf-8", newline="") as handle:
+        rows = csv.DictReader(handle)
+        next(rows, None)  # units line
+        for row in rows:
+            if not 1.0 <= float(row["QWS_5401"]) <= 3.0:
+                continue
+            speeds.append(float(row["WS_401"]))
+            years.add(int(row["time"][:4]))
+            if 1.0 <= float(row["QWD_5410"]) <= 3.0:
+                u, v = float(row["WU_422"]), float(row["WV_423"])
+                directions.append(math.degrees(math.atan2(-u, -v)) % 360.0)
+    return _wind_statistics(speeds, directions, years, n_sectors, hours_per_sample=24)
+
+
+def _wind_statistics(
+    speeds: list[float], directions: list[float], years: set[int], n_sectors: int,
+    *, hours_per_sample: int,
+) -> dict[str, Any]:
+    from digitalmodel.wind_energy.resource import (
+        fit_weibull_mle,
+        fit_weibull_moments,
+        sector_frequencies,
+    )
+
     if len(speeds) < 2:
         raise RegionalMetoceanError("the wind series has fewer than two speeds")
     mle = fit_weibull_mle(speeds)
@@ -443,8 +485,8 @@ def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> 
     std = math.sqrt(sum((u - mean) ** 2 for u in speeds) / len(speeds))
     return {
         "years_used": sorted(years),
-        "record_hours": len(speeds),
-        "calm_hours": sum(1 for u in speeds if u == 0.0),
+        "record_hours": len(speeds) * hours_per_sample,
+        "calm_hours": sum(1 for u in speeds if u == 0.0) * hours_per_sample,
         "mean_m_s": round(mean, 3),
         "std_m_s": round(std, 3),
         "max_m_s": round(max(speeds), 3),
@@ -679,7 +721,10 @@ def check_wind_resources(
         if wind is None:
             continue
         path = series.get(rid, _ROOT / wind["series_file"])
-        computed = compute_wind_resource(path, wind["direction_sector_count"])
+        if wind.get("series_format") == "gtmba_erddap_daily_wind":
+            computed = summarise_daily_wind_file(path, wind["direction_sector_count"])
+        else:
+            computed = compute_wind_resource(path, wind["direction_sector_count"])
         if any(wind[key] != value for key, value in computed.items()):
             drifted.append(rid)
     return drifted

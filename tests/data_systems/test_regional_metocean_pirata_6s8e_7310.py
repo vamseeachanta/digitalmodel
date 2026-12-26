@@ -91,14 +91,15 @@ def test_summary_refuses_a_depth_without_data():
         summarise_daily_current_file(SERIES, depth_m=50.0)
 
 
-def test_region_holds_no_extremes_scatter_or_wind_and_says_why(catalogue):
+def test_region_holds_no_extremes_or_scatter_and_says_why(catalogue):
     region = catalogue.regions[REGION]
     with pytest.raises(RegionalMetoceanError, match=NOT_ESTABLISHED):
         extreme_values(catalogue, REGION, 100)
     with pytest.raises(RegionalMetoceanError, match="no scatter diagram listed"):
         operational_cases(REGION, catalogue=catalogue)
-    assert "wind_resource" not in region
-    for gap in ("waves", "wind", "daily means", "Angola"):
+    # daily 4 m wind means are held since the wind slice; see the _wind_7310 test module
+    assert region["wind_resource"]["series_format"] == "gtmba_erddap_daily_wind"
+    for gap in ("waves", "hourly winds", "daily means", "Angola"):
         assert gap in region["not_established"]
     assert "west_africa" in catalogue.not_established
 
