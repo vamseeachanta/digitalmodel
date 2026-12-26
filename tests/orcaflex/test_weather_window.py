@@ -340,10 +340,18 @@ class TestScatterOccurrenceValidation:
                 )
             sd.total_probability_below(1.0)
 
-    @pytest.mark.parametrize("bad", [b"1", np.timedelta64(1)])
+    @pytest.mark.parametrize(
+        "bad",
+        [b"1", np.timedelta64(1)]
+        + [np.timedelta64(5, u) for u in ("ns", "ps", "fs", "as", "Y", "M")]
+        + [np.datetime64(5, u) for u in ("ns", "ps", "fs", "as")]
+        + [np.datetime64("2020-01-01T00:00:00", "ns")],
+    )
     def test_cells_main_accepted_now_refused(self, bad):
         # Main read a bytes cell b"1" and a generic np.timedelta64(1) as 1
-        # (second-reader round-3 NOTE 3); neither is a count.
+        # (second-reader round-3 NOTE 3); neither is a count. Main also read
+        # these time cells as their ticks or unit counts: 5 gave a share of
+        # (5 + 1) / (5 + 3) = 0.75 at Hs <= 1 (second reader, round 5, CHANGES 1).
         with pytest.raises(ValueError):
             self._sd([[bad, 1.0], [2.0, 3.0]])
 
