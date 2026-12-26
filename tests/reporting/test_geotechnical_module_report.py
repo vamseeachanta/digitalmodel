@@ -9,7 +9,10 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
+
+from digitalmodel.common import validate
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_geotechnical_module_report.py"
@@ -410,8 +413,21 @@ def assert_drivability_oracle(data):
     close(im["ram_velocity_m_s"], math.sqrt(2 * h["energy_j"] / h["mass_kg"]))
     close(im["initial_energy_j"], h["energy_j"])
     assert im["momentum_end_kg_m_s"] == pytest.approx(h["mass_kg"] * math.sqrt(2 * h["energy_j"] / h["mass_kg"]), rel=1e-9)
-    assert abs(im["max_abs_residual_j"]) <= 1e-9 * h["energy_j"]
-    assert im["peak_cushion_force_n"] > 0 and im["settled"] is False and im["permanent_set_m"] is None
+    # Rounding-level ledger: 1e-12 of the 1e4 J blow is 1e-8 J (the API gives about 2.2e-11 J).
+    assert validate.non_negative("impact residual", im["max_abs_residual_j"]) <= 1e-12 * h["energy_j"]
+    # Hand bound: before the toe reflection returns (2L/c = 3.96 ms > the 2 ms run) the head sees a
+    # rod of impedance Z = A*sqrt(rho*E) = 396,232.255 N s/m, moving slower than the ram, so the
+    # cushion force stays below Z*v0 = 396,232.255 * sqrt(10) = 1,252,996.41 N (the API gives 1,238,887 N).
+    impedance = p["area_m2"] * math.sqrt(p["density_kg_m3"] * p["youngs_modulus_pa"])
+    close(impedance * math.sqrt(2 * h["energy_j"] / h["mass_kg"]), 1252996.408614167)
+    assert 2 * p["length_m"] / math.sqrt(p["youngs_modulus_pa"] / p["density_kg_m3"]) > h["duration_s"]
+    peak = validate.positive("peak cushion force", im["peak_cushion_force_n"])
+    assert peak <= impedance * math.sqrt(2 * h["energy_j"] / h["mass_kg"])
+    # Peak stresses are API values with no hand bound on a 4-segment mesh (the head segment exceeds
+    # Z*v0/A by 3.8 %); only their count and domain are checked.
+    stresses = validate.non_negative_values("peak stresses", im["max_compressive_stress_pa"])
+    assert stresses.shape == (p["segments"],)
+    assert im["settled"] is False and im["permanent_set_m"] is None
     rf = dv["refusals"]
     assert rf["pile length True (F23)"].startswith("ValueError: length must be a finite real number")
     assert rf["hammer mass True (F23)"].startswith("ValueError: hammer mass must be a finite real number")
@@ -426,6 +442,49 @@ def test_committed_drivability_matches_hand_values():
 
 def test_api_replay_drivability_matches_hand_values():
     assert_drivability_oracle(builder().calculate())
+
+
+@pytest.mark.parametrize("bad", [1.10, 1.0e3, float("nan"), True, None, -1.0, "1.2e6",
+                                 np.True_, np.timedelta64(1238887, "s"), complex(1.2e6, 0)])
+def test_drivability_oracle_refuses_bad_cushion_force(bad):
+    """A cushion force 10 % high, NaN, a boolean, None, negative or text must not pass the oracle."""
+    data = builder().calculate()
+    im = data["drivability"]["impact"]
+    im["peak_cushion_force_n"] = im["peak_cushion_force_n"] * bad if isinstance(bad, float) and bad > 1 else bad
+    with pytest.raises((AssertionError, TypeError, ValueError)):
+        assert_drivability_oracle(data)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), True, None, -1.0, "1e8", complex(1e8, 0)])
+def test_drivability_oracle_refuses_bad_peak_stress(bad):
+    data = builder().calculate()
+    data["drivability"]["impact"]["max_compressive_stress_pa"][-1] = bad
+    with pytest.raises((AssertionError, TypeError, ValueError)):
+        assert_drivability_oracle(data)
+
+
+@pytest.mark.parametrize("kind", [np.float64, np.float32, np.int64, int])
+def test_drivability_oracle_accepts_numpy_real_types(kind):
+    data = builder().calculate()
+    im = data["drivability"]["impact"]
+    im["peak_cushion_force_n"] = kind(1238887)
+    im["max_compressive_stress_pa"] = [kind(x) for x in im["max_compressive_stress_pa"]]
+    assert_drivability_oracle(data)
+
+
+def test_drivability_oracle_refuses_missing_stress_and_large_residual():
+    data = builder().calculate()
+    data["drivability"]["impact"]["max_compressive_stress_pa"] = data["drivability"]["impact"]["max_compressive_stress_pa"][:-1]
+    with pytest.raises(AssertionError):
+        assert_drivability_oracle(data)
+    data = builder().calculate()
+    del data["drivability"]["impact"]["max_compressive_stress_pa"]
+    with pytest.raises(KeyError):
+        assert_drivability_oracle(data)
+    data = builder().calculate()
+    data["drivability"]["impact"]["max_abs_residual_j"] *= 1e3
+    with pytest.raises(AssertionError):
+        assert_drivability_oracle(data)
 
 
 def test_wrong_drivability_value_fails_oracle():
