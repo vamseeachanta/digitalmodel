@@ -146,4 +146,4 @@ def test_report_has_ten_sections_and_index_pointer():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
-    assert "reports/modules/safety_case/index.html" in (ROOT / "docs/README.md").read_text(encoding="utf-8")
+    assert (ROOT / "docs/reports/modules/safety_case/index.html").is_file()

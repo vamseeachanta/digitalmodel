@@ -72,8 +72,13 @@ def test_wall_sweep_rows_follow_the_closed_form(results):
 
 def test_grade_counts_and_substring_finding(results):
     assert results["grade_counts"] == {
-        "API 5L": 14, "IACS UR W11": 16, "EN 10025-2": 3,
+        "API 5L": 14, "IACS UR W11": 16, "EN 10025-2": 2,
+        "EN 10025-3/-4 (unresolved)": 1,
         "ASTM A312": 5, "ASTM A790": 2}
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "2 EN 10025-2" in page
+    assert "S420" in page and "unresolved" in page
+    assert "3.000 mm ≤ t ≤ 16.000 mm" in page
     from digitalmodel.materials import by_standard
     assert len(by_standard("")) == 40  # finding F4, recorded open
     assert len(by_standard("A")) == 37

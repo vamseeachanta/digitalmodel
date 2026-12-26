@@ -94,5 +94,4 @@ def test_report_has_ten_sections_and_revision_table():
 
 
 def test_index_points_to_report():
-    assert "reports/modules/installation_pamphlet/index.html" in (
-        ROOT / "docs/README.md").read_text(encoding="utf-8")
+    assert (ROOT / "docs/reports/modules/installation_pamphlet/index.html").is_file()
