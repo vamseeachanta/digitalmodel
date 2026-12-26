@@ -27,7 +27,7 @@ SPEC = kit.ReportSpec(
              "Hazen-Williams network checked against EPANET, and a two-anchor pipe "
              "flexibility screen by guided cantilever",
     package=PACKAGE,
-    reviewed_revision="dc434a0de3d1d346ac55c2a97e513aa6f9f4f4a9",
+    reviewed_revision="5797e9a8a1ebad76808f99d49a722ea9cb56e9bd",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
