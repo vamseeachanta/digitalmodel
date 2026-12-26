@@ -5,8 +5,9 @@ builds its expected factor of safety from ``layer.csr``, the value under
 test, so a wrong CSR inside ``assess_liquefaction`` (for example the total
 and effective stresses swapped) still passes there (the workflow registry
 golden run catches that one). Its rd checks also copy two branch formulas
-but never probe the branch limits or the deeper branches, and no other test
-does. These tests pin the same layer to numbers worked by hand.
+but never probe the branch limits. The #7103 tests cover deeper layers at
+25 and 31 m. These cases check both sides of each cutoff and the workflow
+layer against independent hand values.
 
 Formulas (Youd et al. 2001, NCEER summary paper, Eqs. 1, 2a-b, 4, 23, 24):
     rd = 1 - 0.00765 z            z <= 9.15 m      (Youd Eq. 2a)
@@ -22,6 +23,8 @@ extension, taken from Utah DOT report UT-21.20 (2021), Eq. 13:
 The 25, 30 and 35 m cases below pin that extension only; they are not
 checks of Youd et al. and do not show the method holds deeper than 23 m.
 """
+
+import math
 
 import pytest
 
@@ -68,10 +71,14 @@ def test_layer_factor_of_safety_hand_value():
     ("depth_m", "rd"),
     [
         (9.15, 0.9300025),   # 1 - 0.00765 * 9.15 (upper end of branch 1)
+        # The next float above each cutoff must use the next branch.
+        (math.nextafter(9.15, math.inf), 0.929695),  # 1.174 - 0.0267 * 9.15
         (9.5, 0.92035),      # 1.174 - 0.0267 * 9.5
         (23.0, 0.5599),      # 1.174 - 0.0267 * 23 (upper end of branch 2)
+        (math.nextafter(23.0, math.inf), 0.56),     # 0.744 - 0.008 * 23
         (25.0, 0.544),       # 0.744 - 0.008 * 25 (UT-21.20 extension)
         (30.0, 0.504),       # 0.744 - 0.008 * 30 (UT-21.20, end of branch 3)
+        (math.nextafter(30.0, math.inf), 0.5),
         (35.0, 0.5),         # UT-21.20 extension: constant below 30 m
     ],
 )

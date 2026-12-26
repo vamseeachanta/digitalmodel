@@ -178,8 +178,8 @@ class TestEstimateOpexScaling:
 # ---------------------------------------------------------------------------
 
 class TestEstimateOpexPerBbl:
-    def test_opex_per_bbl_within_gom_range(self):
-        """GoM deepwater OPEX per bbl: typically $15-50/bbl."""
+    def test_semi_opex_per_bbl_at_reference_age(self):
+        """Check the model's screening assumptions at 150,000 bopd."""
         est = estimate_opex(
             host_type=HostType.SEMI,
             production_capacity_bopd=150_000,
