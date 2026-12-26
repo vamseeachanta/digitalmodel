@@ -3,7 +3,7 @@
 Source: Puertos del Estado, ROM 3.1-99 *Proyecto de la configuración marítima
 de los puertos; canales de acceso y áreas de flotación* (Spanish edition, free
 PDF from puertos.es), 5.4.4 *Tracción a punto fijo (bollard pull)*, p. 159.
-Values and locators only:
+Power bands and coefficients are assumed pending publisher verification.
 
     T_PF = K_PF W_R / 1000
 
@@ -39,7 +39,7 @@ from digitalmodel.common.validate import positive
 from digitalmodel.tug._inputs import _checked
 from digitalmodel.tug.constants import BP_FACTOR_T_PER_KW, Propulsion
 
-REFERENCE = "Puertos del Estado ROM 3.1-99 (Spanish edition): 5.4.4, p. 159"
+REFERENCE = "Puertos del Estado ROM 3.1-99 (Spanish edition): 5.4.4, p. 159 (assumed)"
 
 #: Metric horsepower, W per CV (75 kgf m/s, standard gravity 9.80665 m/s2).
 W_PER_CV = 75.0 * 9.80665

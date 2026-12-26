@@ -304,3 +304,32 @@ functions:
     output: [list_deg, trim_change_m, draft_change_fwd_m, gm_t_m]
     expected: [1.730463961529385, -0.36772216547497444, 0.2838610827374872, 3.245098039215687]
     source: "hand, box barge 100 x 20 x 5 m at rho 1.025 t/m3 (KM = T/2 + B^2/(12T), MCT = D (T/2 + L^2/(12T) - KG) / L); w = 205 t at 30 m forward of LCF and 5 m to starboard; trim = -w 30 / MCT; tan(list) = (w 5 / D1) / (KM - KG1); a wall-sided box with KM at the new draft gives 1.773 deg (-2.4 % spread) in tests/process_piping/test_floater_list_trim_7720.py; inputs assumed, not a published case"
+
+  - path: digitalmodel.power.protection.arc_flash.arc_flash_incident_energy
+    issue: 8056
+    tool: arc_flash_incident_energy
+    standard: IEEE 1584-2018 §4.2, Eqs. (1)–(25) for VCB, Annex D.2 (locators assumed from public examples)
+    parameters: [bolted_fault_current_ka, system_voltage_kv, gap_mm, electrode_config, working_distance_mm, clearing_time_s, enclosure_size_mm]
+    units:
+      bolted_fault_current_ka: symmetrical rms kA
+      system_voltage_kv: line-to-line kV
+      gap_mm: mm
+      electrode_config: VCB, or open-air VOA or HOA for Lee above 15 kV
+      working_distance_mm: mm
+      clearing_time_s: s, scalar or normal and reduced times for VCB
+      enclosure_size_mm: width, height and depth in mm for VCB
+      output: incident energy in J/cm² and cal/cm², arcing current in kA, boundary in mm
+    limits:
+      refused: invalid quantities, voltage below 0.208 kV, distance below 305 mm, unsupported geometry or current outside the voltage-dependent range
+      server_only: none proposed
+    inputs:
+      bolted_fault_current_ka: 45
+      system_voltage_kv: 0.48
+      gap_mm: 32
+      electrode_config: VCB
+      working_distance_mm: 609.6
+      clearing_time_s: {normal: 0.0613, reduced: 0.319}
+      enclosure_size_mm: [610, 610, 254]
+    output: incident_energy_j_per_cm2
+    expected: 53.1563283689902
+    source: Regression value for the governing reduced current. Public Annex D.2 example gives 53.156 J/cm² (D.103) in LiaungYip/arcflash at 2a4bd82, checked separately to 1e-3 relative in test_arc_flash_1584_8056.py.
