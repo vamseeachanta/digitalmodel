@@ -1,0 +1,1 @@
+- Batch fatigue analysis requires an explicit tension–stress CSV and rejects tension ranges outside the table (#6749).
