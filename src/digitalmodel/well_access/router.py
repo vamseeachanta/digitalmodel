@@ -142,10 +142,9 @@ def _render_note(summary_payload: dict[str, Any]) -> str:
             f"| Deferred backlog (subsea − dry-tree), events | "
             f"{d['deferred_backlog_delta_events']:+.2f} | positive = subsea defers more |"
         )
-        lines.append(
-            f"| Mobilisation (subsea − dry-tree), days | "
-            f"{d['mobilisation_delta_days']:+.0f} | sign-aware, see note below |"
-        )
+        mobilisation = d["mobilisation_delta_days"]
+        value = "NOT_EVALUATED" if mobilisation is None else f"{mobilisation:+.0f}"
+        lines.append(f"| Mobilisation (subsea − dry-tree), days | {value} | see note below |")
         lines.append("")
         lines.append(c["interpretation"])
         lines.append("")

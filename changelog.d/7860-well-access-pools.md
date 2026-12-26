@@ -1,1 +1,1 @@
-- Well access rejects invalid resource inputs and compares separate dry-tree and subsea pools. Module report revision C checks mobilisation and a vessel capacity shortfall by hand (#7860).
+- Well access rejects invalid resource inputs and compares separate dry-tree and subsea pools. Uptime and backlog remain available with no pools or only WED heavy-fleet supply. Module report revision C checks mobilisation and a vessel capacity shortfall by hand (#7860).

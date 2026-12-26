@@ -224,8 +224,9 @@ def sections(data):
             ("NaN lead", data["f2_refusals"]["mobilisation_lead_days"]),
         ], "Table 8.2. F2 probes on the subsea LWI case.") +
         "<p>F3 (fixed in C). The comparison now accepts separate pool lists [H4]. "
-        "Passing one list still models shared pools and labels that assumption. "
-        "The resulting delta isolates the effect of event counts.</p>"
+        "One nonempty list models shared pools. The resulting delta isolates the effect "
+        "of event counts. With no pools, uptime and backlog remain available. "
+        "The mobilisation delta is NOT_EVALUATED unless pools cover every intervention class.</p>"
         f"<p>The {kit.source_link('examples/workflows/well-access/input.yml', 'workflow example')} "
         "sets <code>comparison.resources.dry_tree</code> and <code>comparison.resources.subsea</code> "
         "separately. The primary run uses <code>resources</code>.</p>"

@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import math
 from dataclasses import replace
 from decimal import Decimal
@@ -1107,7 +1108,6 @@ def test_comparison_uses_each_capacity_lead_and_batch_policy():
     "pools",
     [
         None,
-        [],
         {"dry_tree": DRY_POOLS},
         {"dry_tree": DRY_POOLS, "subsea": []},
         {"dry_tree": None, "subsea": SUB_POOLS},
@@ -1150,14 +1150,18 @@ def test_unassessed_capacity_is_labelled():
     assert "NOT_EVALUATED" in " ".join(result.notes)
 
 
-def test_example_routes_distinct_pools(tmp_path):
+def _example_config(tmp_path):
     example = (
         Path(__file__).resolve().parents[2] / "examples/workflows/well-access/input.yml"
     )
     cfg = yaml.safe_load(example.read_text(encoding="utf-8"))
     cfg["_config_dir_path"] = example.parent
     cfg["well_access"]["outputs"]["directory"] = str(tmp_path)
-    result = router(cfg)["well_access"]
+    return cfg
+
+
+def test_example_routes_distinct_pools(tmp_path):
+    result = router(_example_config(tmp_path))["well_access"]
     comparison = result["comparison"]
     assert (
         result["primary"]["resources"] == comparison["dry_tree"]["summary"]["resources"]
@@ -1166,3 +1170,78 @@ def test_example_routes_distinct_pools(tmp_path):
     # Example calibration. 8 wells x (3 x .12 + 7 x .18 + 15 x .26) x .8 = 35.328 LWI.
     sub = {r["resource_class"]: r for r in comparison["subsea"]["summary"]["resources"]}
     assert sub["lwi_vessel"]["mobilisation_days"] == pytest.approx(35.328 * 10)
+
+
+@pytest.mark.parametrize("wed_supply", [False, True])
+def test_example_comparison_without_configured_pools(tmp_path, wed_supply):
+    cfg = _example_config(tmp_path)
+    params = cfg["well_access"]
+    del params["resources"]
+    del params["comparison"]["resources"]
+    if wed_supply:
+        params["wed_calibration"] = {"use_wed_supply": True}
+
+    result = router(cfg)["well_access"]
+    payload = json.loads(Path(result["summary_json"]).read_text(encoding="utf-8"))
+    note = Path(result["note_md"]).read_text(encoding="utf-8")
+    comparison = payload["comparison"]
+    # Shipped calibration gives 44.16 LWI, 7.8 workovers and 3.04 recompletions.
+    # Subsea defers 44.16 x .2 + 7.8 x .4 + 3.04 x .55 = 13.624 events.
+    assert comparison["deltas"] == {
+        "uptime_delta": 0.0119,
+        "deferred_backlog_delta_events": 13.624,
+        "mobilisation_delta_days": None,
+    }
+    assert "NOT_EVALUATED" in comparison["interpretation"]
+    assert "Mobilisation (subsea − dry-tree), days | NOT_EVALUATED" in note
+    dry = payload["primary"]
+    assert dry == comparison["dry_tree"]["summary"]
+    assert dry["total_realized_events"] == 55
+    assert dry["uptime"]["field_uptime"] == round(
+        0.95 * (1 - (44.16 * 8 + 7.8 * 45 + 3.04 * 60) / (8 * 25 * 365)), 4
+    )
+    if wed_supply:
+        # Snapshot GoM supply, 2 units at 70% utilisation, 45 days per campaign.
+        (modu,) = dry["resources"]
+        assert modu["resource_class"] == "modu"
+        assert modu["available_days"] == 511 * 25
+        assert modu["demand_days"] == pytest.approx(7.8 * 45 + 3.04 * 60 + 10.84 * 45)
+        assert dry["unassessed_resource_classes"] == ["lwi_vessel"]
+        assert "lwi_vessel" in note
+        assert any("lwi_vessel" in n and "NOT_EVALUATED" in n for n in dry["notes"])
+    else:
+        assert dry["resources"] == comparison["subsea"]["summary"]["resources"] == []
+
+
+def test_explicit_incomplete_pools_still_refused(tmp_path):
+    cfg = _example_config(tmp_path)
+    params = cfg["well_access"]
+    params["resources"] = params["resources"][:1]
+    params["wed_calibration"] = {"use_wed_supply": True}
+    with pytest.raises(ValueError, match="missing resource pools.*lwi_vessel"):
+        router(cfg)
+
+
+def test_wed_primary_leaves_explicit_comparison_pools_intact(tmp_path):
+    cfg = _example_config(tmp_path)
+    del cfg["well_access"]["resources"]
+    cfg["well_access"]["wed_calibration"] = {"use_wed_supply": True}
+    result = router(cfg)["well_access"]
+    (modu,) = result["primary"]["resources"]
+    assert modu["available_days"] == 511 * 25
+    # Shipped subsea leads. 35.328 LWI visits and 6.048 heavy campaigns.
+    comparison = result["comparison"]
+    assert comparison["deltas"]["mobilisation_delta_days"] == pytest.approx(
+        35.328 * 10 + (7.8 * 0.6 + 3.04 * 0.45) * 45
+    )
+
+
+def test_wed_unknown_fleet_refused(tmp_path):
+    cfg = _example_config(tmp_path)
+    del cfg["well_access"]["resources"]
+    cfg["well_access"]["wed_calibration"] = {
+        "use_wed_supply": True,
+        "resource_class": "moduu",
+    }
+    with pytest.raises(ValueError, match="moduu"):
+        router(cfg)
