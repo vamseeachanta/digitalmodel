@@ -252,6 +252,23 @@
   "f1_boolean_life": "ValidationError: Value error, design_life_years must be an integer, not a boolean",
   "f6_boolean_count": "ValidationError: Value error, turbine_count must be an integer, not a boolean",
   "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a number, not a boolean",
+  "free_thrust": {
+    "heave_m": -0.006778124,
+    "line_h_n": [
+      874160.722,
+      1071212.78,
+      1071212.78
+    ],
+    "line_v_n": [
+      468951.614,
+      516740.957,
+      516740.957
+    ],
+    "mass_kg": 10097042.568,
+    "mooring_fx_n": -199952.806,
+    "pitch_rad": 0.02172468531,
+    "surge_m": 1.739771636
+  },
   "inputs": {
     "barge": {
       "beam": 50.0,
@@ -281,6 +298,13 @@
       0.08,
       0.1
     ],
+    "free_thrust": {
+      "g": 9.80665,
+      "k33_n_per_m": 1000000.0,
+      "k55_n_m_per_rad": 1000000000.0,
+      "rho": 1025.0,
+      "volume_m3": 10000.0
+    },
     "load_cases": [
       {
         "hs_m": 3.0,
@@ -295,6 +319,72 @@
         "tp_s": 14.0
       }
     ],
+    "natural": {
+      "added_nd": [
+        5000.0,
+        10000.0,
+        10000000.0,
+        0.0,
+        2000000.0
+      ],
+      "g": 9.80665,
+      "inertia_kg_m2": [
+        20000000000.0,
+        20000000000.0,
+        10000000000.0
+      ],
+      "k33_n_per_m": 300000.0,
+      "k55_n_m_per_rad": 2000000000.0,
+      "mass_kg": 10000000.0,
+      "rho": 1025.0
+    },
+    "natural_frequency": {
+      "cog_m": [
+        3.0,
+        0.0,
+        -8.0
+      ],
+      "infinite_nd": [
+        3000.0,
+        6000.0,
+        6000000.0,
+        -5000.0,
+        1200000.0
+      ],
+      "rows": [
+        [
+          100.0,
+          6000.0,
+          12000.0,
+          12000000.0,
+          -20000.0,
+          2400000.0
+        ],
+        [
+          40.0,
+          5000.0,
+          10000.0,
+          10000000.0,
+          -15000.0,
+          2000000.0
+        ],
+        [
+          15.0,
+          4000.0,
+          8000.0,
+          8000000.0,
+          -10000.0,
+          1600000.0
+        ]
+      ],
+      "zero_nd": [
+        7000.0,
+        14000.0,
+        14000000.0,
+        -25000.0,
+        2800000.0
+      ]
+    },
     "qualification": {
       "mature_semi": [
         7,
@@ -423,6 +513,15 @@
       "turbine_count": 10,
       "turbine_rating_mw": 10.0
     },
+    "thrust": {
+      "hub_m": [
+        0.0,
+        0.0,
+        100.0
+      ],
+      "small_thrust_n": 1000.0,
+      "thrust_n": 200000.0
+    },
     "tlp": {
       "column_diameter": 10.0,
       "column_radius": 30.0,
@@ -462,6 +561,43 @@
         3500.0
       ]
     }
+  },
+  "natural": {
+    "f39_zero_iterations": "ValueError: iterations must be a positive integer, got 0",
+    "f40_negative_pitch": "ValueError: pitch stiffness eigenvalue is not positive (-3.30378)",
+    "f40_periods_s": {
+      "heave": 16.264121,
+      "pitch": 6.405122,
+      "surge": 56.036633,
+      "yaw": 37.848805
+    },
+    "periods_s": {
+      "heave": 49.811293,
+      "pitch": 24.052641,
+      "surge": 65.33549,
+      "yaw": 125.128545
+    }
+  },
+  "natural_frequency": {
+    "cog_m": [
+      3.0,
+      0.0,
+      -8.0
+    ],
+    "infinite_frequency_periods_s": {
+      "heave": 44.49997,
+      "pitch": 22.516471,
+      "surge": 60.449746,
+      "yaw": 121.279133
+    },
+    "periods_s": {
+      "heave": 50.701063,
+      "pitch": 23.865571,
+      "surge": 66.471008,
+      "yaw": 128.155639
+    },
+    "yaw_coupled_s": 128.264175,
+    "yaw_coupling_gap_pct": 0.0847
   },
   "packaged_calibration": {
     "reliability_100": 139.5387410391955,
@@ -849,6 +985,18 @@
         "pct_vs_base": -11.111111111111118
       }
     ]
+  },
+  "thrust": {
+    "f38_boolean_hub": "ValueError: hub must be three finite real numbers (m, hull axes), got [0.0, 0.0, True]",
+    "f38_nan_hub": "ValueError: hub must be three finite real numbers (m, hull axes), got [nan, 0.0, 100.0]",
+    "line_h_n": [
+      874313.405,
+      1071310.364,
+      1071310.364
+    ],
+    "mooring_fx_n": -200000.0,
+    "small_surge_m": 0.007058927,
+    "surge_m": 1.464946585
   },
   "tlp": {
     "f14_boolean_diameter": "ValidationError: Value error, must be a number, not a boolean",

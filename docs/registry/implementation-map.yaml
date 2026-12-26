@@ -1103,17 +1103,17 @@ families:
     body_sha256: a53053af133cf4711e5352aed717dbe373b65073956c754d66966f234cdcc423
   - path: &ad62d2dc32b src/digitalmodel/orcaflex/pipelay_analysis.py
     symbol: &aa219209f04 JLayConfig.calculate_sagbend
-    line: 286
+    line: 296
     kind: function
     what: *a072da784e4
     signals: *abfbf37eaef
     relation: independent
     module: &a595831fd2c orcaflex/pipelay_analysis.py
-    file_sha256: 9bfbf6ebbab02728a1582ed44a9e1581817db372d761388dc7143efdc26a381a
+    file_sha256: 3c2b0e7fd96af6fe0044ae52312181103f3196443f5dc90bd56d3ccadab08d92
     defects:
     - issue: 2050
       affected: not_applicable
-      evidence: 'src/digitalmodel/orcaflex/pipelay_analysis.py:L286-L326'
+      evidence: 'src/digitalmodel/orcaflex/pipelay_analysis.py:L296-L336'
     body_sha256: b9507e2f62261de69a949dca3828f42b5df554bec87c78e8e887cf01a10bea3d
   - path: &af346a9131f src/digitalmodel/orcaflex/riser_config.py
     symbol: &ae2fcc2dd48 SCRDesignInput.calculate_geometry
@@ -3770,13 +3770,13 @@ families:
     body_sha256: be865c6b9e85a6c2e57393ea36b7655d011e60b9729ac74129967a02c0f5da28
   - path: *ad62d2dc32b
     symbol: *aa219209f04
-    line: 286
+    line: 296
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: independent
     module: *a595831fd2c
-    file_sha256: 9bfbf6ebbab02728a1582ed44a9e1581817db372d761388dc7143efdc26a381a
+    file_sha256: 3c2b0e7fd96af6fe0044ae52312181103f3196443f5dc90bd56d3ccadab08d92
     body_sha256: b9507e2f62261de69a949dca3828f42b5df554bec87c78e8e887cf01a10bea3d
   - path: *af346a9131f
     symbol: *ae2fcc2dd48
@@ -27295,23 +27295,23 @@ families:
     signals: []
   - path: src/digitalmodel/geotechnical/anchors.py
     symbol: drag_anchor_capacity
-    line: 170
+    line: 201
     kind: function
     what: Applies the US Navy handbook power law by anchor model and soil.
     relation: independent
     module: geotechnical/anchors.py
-    file_sha256: 65e32ed177c9e9adbdcb63f1c34661035a9621652f50221bac3fb4aa59a809e8
-    body_sha256: e6675b95d898c8783bb49d40da4850171f7cfc79e28d483cc8fa5959bae8b1f6
+    file_sha256: a21623ac93878ccd99af5a18de8582351be36140ae0a3ed00517359f420c8e97
+    body_sha256: 6adcc6feea5cc84a2b0e384f27d19ad9d2e165e0bc2b62c13283e1c6c30ea57a
     signals: []
   - path: src/digitalmodel/geotechnical/anchors.py
     symbol: suction_anchor_capacity
-    line: 260
+    line: 300
     kind: function
     what: Returns the weaker of two caisson uplift mechanisms.
     relation: independent
     module: geotechnical/anchors.py
-    file_sha256: 65e32ed177c9e9adbdcb63f1c34661035a9621652f50221bac3fb4aa59a809e8
-    body_sha256: e3a88df37e46efed9751b8ae2c10d7adef41c809381560f979a2bc8713d9c13e
+    file_sha256: a21623ac93878ccd99af5a18de8582351be36140ae0a3ed00517359f420c8e97
+    body_sha256: 5f19c941db9aa7c73de895904be4558dc1fbdd6d7825a85965e7a15d055737dc
     signals: []
   - path: src/digitalmodel/geotechnical/mudmat.py
     symbol: bearing_capacity_factors
@@ -27648,22 +27648,22 @@ families:
       symbol: LayOperability.generate_operability_table
   - path: src/digitalmodel/orcaflex/pipelay_analysis.py
     symbol: JLayConfig.calculate_sagbend
-    line: 286
+    line: 296
     kind: function
     what: Calculates flexible-line equilibrium, derived top tension and sagbend strain.
     relation: independent
     module: orcaflex/pipelay_analysis.py
-    file_sha256: 9bfbf6ebbab02728a1582ed44a9e1581817db372d761388dc7143efdc26a381a
+    file_sha256: 3c2b0e7fd96af6fe0044ae52312181103f3196443f5dc90bd56d3ccadab08d92
     body_sha256: b9507e2f62261de69a949dca3828f42b5df554bec87c78e8e887cf01a10bea3d
     signals: []
   - path: src/digitalmodel/orcaflex/pipelay_analysis.py
     symbol: LayOperability.generate_operability_table
-    line: 363
+    line: 373
     kind: function
     what: Samples the lay rate at successive significant wave heights.
     relation: delegate
     module: orcaflex/pipelay_analysis.py
-    file_sha256: 9bfbf6ebbab02728a1582ed44a9e1581817db372d761388dc7143efdc26a381a
+    file_sha256: 3c2b0e7fd96af6fe0044ae52312181103f3196443f5dc90bd56d3ccadab08d92
     body_sha256: 4f78e49ed648e8ee674b430a5603accabe0647545ab5ac66de9110a13a2a3ee9
     signals: []
     delegates_to:
@@ -27671,22 +27671,22 @@ families:
       symbol: LayOperability.lay_rate_at_hs
   - path: src/digitalmodel/orcaflex/pipelay_analysis.py
     symbol: LayOperability.lay_rate_at_hs
-    line: 347
+    line: 357
     kind: function
     what: Applies the laying and optional welding limits and calculates rate degradation.
     relation: independent
     module: orcaflex/pipelay_analysis.py
-    file_sha256: 9bfbf6ebbab02728a1582ed44a9e1581817db372d761388dc7143efdc26a381a
+    file_sha256: 3c2b0e7fd96af6fe0044ae52312181103f3196443f5dc90bd56d3ccadab08d92
     body_sha256: 587e3e192459c42ed78261e500dbd198e8044725cdb6cb110d90ae68182439ae
     signals: []
   - path: src/digitalmodel/orcaflex/pipelay_analysis.py
     symbol: calculate_stinger_radius
-    line: 377
+    line: 387
     kind: function
     what: Calculates minimum radius from pipe diameter and allowable overbend strain.
     relation: independent
     module: orcaflex/pipelay_analysis.py
-    file_sha256: 9bfbf6ebbab02728a1582ed44a9e1581817db372d761388dc7143efdc26a381a
+    file_sha256: 3c2b0e7fd96af6fe0044ae52312181103f3196443f5dc90bd56d3ccadab08d92
     body_sha256: 18bc8c714d9a5a316a1aff674f3efe50eb0ca83ac884dbd96524bf5dcb4188cb
     signals: []
   identical_groups: []
@@ -37514,19 +37514,19 @@ rejected_candidates:
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/anchors.py
   symbol: DragAnchorResult
-  line: 84
+  line: 112
   families:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/anchors.py
   symbol: SuctionAnchorResult
-  line: 104
+  line: 132
   families:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/anchors.py
   symbol: check_anchor_fos
-  line: 133
+  line: 161
   families:
   - geotechnics
   reason: Compares a supplied capacity-to-demand ratio with a supplied criterion; no soil or anchor capacity is calculated.
@@ -45722,7 +45722,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad62d2dc32b
   symbol: PipelayPipeProperties.validate_annulus
-  line: 74
+  line: 75
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -58350,21 +58350,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad62d2dc32b
   symbol: PipelayPipeProperties.validate_annulus
-  line: 74
+  line: 75
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad62d2dc32b
   symbol: PipelayPipeProperties.submerged_weight_per_m
-  line: 104
+  line: 105
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad62d2dc32b
   symbol: SLayConfig._require_positive_submerged_weight
-  line: 163
+  line: 164
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
