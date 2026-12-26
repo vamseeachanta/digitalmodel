@@ -13,6 +13,8 @@ from pathlib import Path
 
 import yaml
 
+from digitalmodel.common.validate import positive
+
 from .admissibility import evaluate
 from .checks import cold_reference_statistics, evaluate_checkpoint, stop_and_fallback
 from .decision import decide
@@ -118,7 +120,9 @@ def _reference(args, target: Path) -> tuple[dict, Path]:
                      else _campaign(target) / "warm_start")
     path = reference_dir / f"level_{args.mesh_level}.yml"
     data = yaml.safe_load(path.read_text()) if path.exists() else {}
-    if args.n_cold:
+    if not isinstance(data, dict):
+        raise ValueError(f"expected a cold reference mapping in {path}")
+    if args.n_cold is not None:
         data["n_cold"] = args.n_cold
     if "n_cold" not in data:
         raise ValueError(f"n_cold absent; pass --n-cold or create {path}")
@@ -399,10 +403,14 @@ def check(args) -> int:
     recorded, record_dir = _reference(args, target)
     level_path = record_dir / f"level_{args.mesh_level}.yml"
     reference = _checkpoint_reference(args, target, recorded, level_path)
-    n_cold = int(reference["n_cold"]); n_abort = args.n_abort or int((n_cold/3)//args.checkpoint*args.checkpoint)
     try:
+        n_cold = positive("n_cold", reference["n_cold"])
+        checkpoint = positive("checkpoint", args.checkpoint)
+        n_abort = args.n_abort
+        if n_abort is None:
+            n_abort = int((n_cold / 3) // checkpoint * checkpoint)
         result = evaluate_checkpoint(target, reference, n_cold=n_cold, n_abort=n_abort,
-                                     checkpoint=args.checkpoint, hop=args.hop)
+                                     checkpoint=checkpoint, hop=args.hop)
     except TypeError as exc:  # a quoted or non-number record value (#7149)
         raise ValueError(f"cold reference {level_path}: {exc}") from exc
     reason = result.reason or f"iteration={result.iteration}"

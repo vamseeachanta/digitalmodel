@@ -174,37 +174,37 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/benchmark/solvers.py
   calls:
-  - 359
-  - 408
+  - 364
+  - 413
   C1: present
   C1_note: 'opt-in (#7049): run_mapdl records the deck, executable and argv before launch and, with approved_launch_packet from mapdl_launch_packet, refuses a differing launch (failure_kind launch_packet); a deck changed during the run fails either way; the pack runner passes no approved packet; OpenFOAM utilities are not bound'
   C1_evidence:
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 351
+    line: 356
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 353
+    line: 358
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 362
+    line: 367
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found (MAPDL -smp benchmark and OpenFOAM utilities)
   evidence:
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 359
+    line: 364
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 408
+    line: 413
   C3: absent
   C3_note: 'no licence check before the MAPDL launch; a licence denial in bench.out, stdout or stderr is classed as failure_kind license ahead of the exit code (#7392); any other return code than 0 or 8, or a missing fingerprint, fails as solver_error with the log tail'
   C3_evidence:
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 359
-  - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 369
+    line: 364
   - file: src/digitalmodel/solvers/benchmark/solvers.py
     line: 374
+  - file: src/digitalmodel/solvers/benchmark/solvers.py
+    line: 379
   C4: present
   C4_note: 'missing MAPDL elapsed time fails the case; the core count is None without the exact line; parsers in cases.py and the AQWA extractor were not assessed in this row'
-  C4_evidence: [{file: src/digitalmodel/solvers/benchmark/solvers.py, line: 379}]
+  C4_evidence: [{file: src/digitalmodel/solvers/benchmark/solvers.py, line: 384}]
   C5: present
   C5_note: 'native output reaches the results only as allow-listed keys; error text from native logs is passed through sanitise, which removes host names, licence servers and directories (user names are not matched)'
   C5_evidence: [{file: src/digitalmodel/solvers/benchmark/runner.py, line: 64}, {file: src/digitalmodel/solvers/benchmark/runner.py, line: 97}]
@@ -256,14 +256,14 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/calculix/fem_chain.py
   calls:
-  - 245
+  - 274
   C1: not-assessed
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/solvers/calculix/fem_chain.py
-    line: 250
+    line: 279
   C3: not-assessed
   C4: present
   C4_note: 'FRD fields follow the CalculiX 2.22 labels and refuse a malformed header; each DAT total force header needs one following line of three finite reals or is refused'
@@ -385,47 +385,47 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/warm_start/checks.py
   calls:
-  - 164
-  - 188
+  - 192
+  - 216
   C1: not-assessed
   C2: absent
   finding: foamDictionary runs with no timeout; the relaunch is a detached shell (start_new_session) with
     no budget or poller found
   evidence:
   - file: src/digitalmodel/solvers/openfoam/warm_start/checks.py
-    line: 164
+    line: 192
   - file: src/digitalmodel/solvers/openfoam/warm_start/checks.py
-    line: 188
+    line: 216
   C3: not-assessed
   C4: present
-  C4_note: 'the bounding and mass-drift checks need the interFoam Phase-1 volume fraction line named in ALPHA_LINE, observed in an OpenFOAM v2312 log excerpt (#7149); a log without it gives ABORT log_unrecognised from the checkpoint on and never OK; other solvers and versions are not established'
-  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/warm_start/checks.py, line: 125}]
+  C4_note: 'R3/R4 require two ALPHA_LINE readings from one interFoam log and reject conflicting solver or version headers (OpenFOAM v2312, #7149). An unknown layout cannot give OK and aborts at the checkpoint. Other layouts are not established.'
+  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/warm_start/checks.py, line: 155}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/warm_start/cli.py
   calls:
-  - 221
-  - 237
-  - 253
-  - 262
-  - 319
-  - 336
+  - 225
+  - 241
+  - 257
+  - 266
+  - 323
+  - 340
   C1: not-assessed
   C2: absent
   finding: relaunches are detached shells (start_new_session) with no budget or poller found
   evidence:
   - file: src/digitalmodel/solvers/openfoam/warm_start/cli.py
-    line: 221
+    line: 225
   - file: src/digitalmodel/solvers/openfoam/warm_start/cli.py
-    line: 237
+    line: 241
   - file: src/digitalmodel/solvers/openfoam/warm_start/cli.py
-    line: 253
+    line: 257
   - file: src/digitalmodel/solvers/openfoam/warm_start/cli.py
-    line: 262
+    line: 266
   - file: src/digitalmodel/solvers/openfoam/warm_start/cli.py
-    line: 319
+    line: 323
   - file: src/digitalmodel/solvers/openfoam/warm_start/cli.py
-    line: 336
+    line: 340
   C3: not-assessed
   C4: not-applicable
   C4_note: 'reads its own marker and script files; native fields go through fields.py and checks.py'
@@ -625,26 +625,26 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
   calls:
-  - 1129
+  - 1138
   C1: absent
   C1_note: 'argv is built from the executable, input file and extra arguments; no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1126
+    line: 1135
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1134
+    line: 1143
   C3: absent
   C3_note: 'no licence check, classification or recovery found around the launch'
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1129
+    line: 1138
   C4: absent
   C4_note: 'OrcFxAPI attribute conventions are stated as unverified; only empty arrays are refused; no check of the stated shapes found in the read path'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 836}]
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 843}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py

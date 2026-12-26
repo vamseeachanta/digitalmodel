@@ -680,9 +680,9 @@ def _write_checkpoint_history(case: Path, pressure: list[float], viscous=-100.0,
                               log=True) -> None:
     path = case / "postProcessing" / "forces_hull" / "0" / "force.dat"
     path.parent.mkdir(parents=True)
-    if log:  # the interFoam alpha line the log checks need (#7149)
+    if log:  # two endpoints for the mass-drift check (#7149)
         (case / "log.interFoam").write_text(
-            "Phase-1 volume fraction = 0.5  Min(alpha.water) = 0  Max(alpha.water) = 1\n")
+            "Phase-1 volume fraction = 0.5  Min(alpha.water) = 0  Max(alpha.water) = 1\n" * 2)
     with path.open("w") as stream:
         for iteration, value in enumerate(pressure):
             total = value + viscous
