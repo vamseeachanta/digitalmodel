@@ -511,7 +511,8 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
       (``docs/domains/orcaflex/reference/6d-buoys-lumped-properties.md``,
       "Fluid inertia specified by diagonal values"), the hydrodynamic mass
       ``~`` meaning volume x water density and a value in te otherwise. A
-      part turned by its ``InitialAttitude`` adds R A R^T, with R from
+      child part turned by its ``InitialAttitude`` adds R A R^T (the parent's
+      own axes are the parent axes, so its attitude turns nothing), with R from
       :func:`_axis_rotation`; diagonal values method only. ``added_mass_kg``
       is the diagonal of that tensor; for parts at attitude (0, 0, 0) it is
       the plain axis-wise sum;
@@ -539,7 +540,18 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
       part also carries its proportion-wet-scaled ``added_mass_tensor_kg``
       (Ca x hydrodynamic mass) and ``fluid_inertia_tensor_kg`` (Cm x
       hydrodynamic mass, Cm ``~`` meaning 1 + Ca), turned into the parent
-      axes, for :func:`assembly_wave_inertia`.
+      axes, for :func:`assembly_wave_inertia`, and its proportion-wet-scaled
+      ``rotational_added_inertia_tensor_kg_m2`` for
+      :func:`assembly_rotational_added_moment`;
+    - ``rotational_added_inertia_tensor_kg_m2`` (3 x 3, parent axes, kg.m2):
+      the sum over the lumped parts of R diag(Ca^r I_ref) R^T x PW, with
+      I_ref the part's ``HydrodynamicInertia`` (te.m2) and Ca^r its
+      ``AddedInertiaCoefficient`` (``6d-buoys-lumped-properties.md``,
+      "Fluid inertia specified by diagonal values"). Orcina, "6D buoy
+      theory: Lumped buoy added mass, damping and drag" (retrieved
+      26 Dec 2026): the instantaneous reference inertia is PW I_ref. A
+      ``~`` reference inertia is refused: ``~`` is defined for the
+      translational hydrodynamic mass only.
 
     ``slam_area_m2`` is the sum of the constant-coefficient slam areas, and
     ``slam_entry_cs_area_m2`` and ``slam_exit_cs_area_m2`` the sums of
@@ -579,6 +591,7 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
     wet_by_part: dict[str, float] | None = None if parent_depth_m is None else {}
     eta_by_part: dict[str, float] | None = None if surface_elevation_m is None else {}
     added = [[0.0] * 3 for _ in range(3)]
+    rotational = [[0.0] * 3 for _ in range(3)]
     cd_area = [[0.0] * 3 for _ in range(3)]
     slam_area = slam_entry = slam_exit = 0.0
     lumped, spars, turned, turned_slam = 0, [], [], []
@@ -598,6 +611,9 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         local_drag = [[0.0] * 3 for _ in range(3)]
         local_moment_drag = [[0.0] * 3 for _ in range(3)]
         local_cm = [[0.0] * 3 for _ in range(3)]
+        local_rot = [[0.0] * 3 for _ in range(3)]
+        inertia_ref = b.get("HydrodynamicInertia", [0.0, 0.0, 0.0])
+        inertia_ca = b.get("AddedInertiaCoefficient", [0.0, 0.0, 0.0])
         cm_values = b.get("FluidAccelerationForceCoefficient", [None, None, None])
         moment_area = b.get("DragAreaMoment", [0.0, 0.0, 0.0])
         moment_cd = b.get("DragMomentCoefficient", [0.0, 0.0, 0.0])
@@ -612,14 +628,23 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             local_drag[axis][axis] = (float(b["DragForceCoefficient"][axis])
                                       * float(b["DragArea"][axis]))
             local_moment_drag[axis][axis] = float(moment_cd[axis]) * float(moment_area[axis])
-        if is_turned:
+            # Rotational: reference hydrodynamic inertia (te.m2) x added inertia
+            # coefficient; '~' is defined for the translational mass only.
+            if inertia_ref[axis] is None or inertia_ca[axis] is None:
+                raise ValueError(f"lumped part {b['Name']!r}: HydrodynamicInertia and "
+                                 "AddedInertiaCoefficient must be numbers ('~' is not read)")
+            local_rot[axis][axis] = (float(inertia_ca[axis]) * float(inertia_ref[axis])
+                                     * 1000.0)
+        if is_turned and b is not parent:  # the parent axes are the parent buoy's own
             rotation = _axis_rotation(attitude)
             part_added = _turned_tensor(rotation, local)
             part_drag = _turned_tensor(rotation, local_drag)
             part_moment_drag = _turned_tensor(rotation, local_moment_drag)
             part_cm = _turned_tensor(rotation, local_cm)
+            part_rot = _turned_tensor(rotation, local_rot)
         else:
             part_added, part_drag, part_cm = local, local_drag, local_cm
+            part_rot = local_rot
             part_moment_drag = local_moment_drag
         wet = 1.0
         own_centre = _floats(b["CentreOfVolume"])
@@ -647,10 +672,13 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
                            "added_mass_tensor_kg": [[wet * v for v in row]
                                                     for row in part_added],
                            "fluid_inertia_tensor_kg": [[wet * v for v in row]
-                                                       for row in part_cm]})
+                                                       for row in part_cm],
+                           "rotational_added_inertia_tensor_kg_m2": [[wet * v for v in row]
+                                                                     for row in part_rot]})
         for i in range(3):
             for j in range(3):
                 added[i][j] += wet * part_added[i][j]
+                rotational[i][j] += wet * part_rot[i][j]
                 cd_area[i][j] += wet * part_drag[i][j]
         area = float(b["LumpedBuoySlamArea"])
         if is_turned:
@@ -672,7 +700,7 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         "surface given as a static snapshot eta(x, y): vertical depth below it, not normal "
         "to the tangent plane of a sloped surface; wave kinematics only through "
         "assembly_wave_kinematics (linear regular wave)",
-        "rotational added inertia of the parts and shielding between parts",
+        "shielding between parts",
     ]
     if spars:
         not_established.insert(0, "added mass and drag of the spar parts "
@@ -694,6 +722,7 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         "water_depth_m": _water_depth(env),
         "added_mass_tensor_kg": added,
         "added_mass_kg": [added[axis][axis] for axis in range(3)],
+        "rotational_added_inertia_tensor_kg_m2": rotational,
         "drag_cd_area_tensor_m2": cd_area,
         "drag_cd_area_m2": [cd_area[axis][axis] for axis in range(3)],
         "lumped_drag_parts": drag_parts,
@@ -743,6 +772,69 @@ def airy_surface_elevation(wave: Any, *, heading_deg: float = 0.0,
         return float(wave.surface(_airy_phase(wave, float(x), float(y), heading_deg, time_s)))
 
     return eta
+
+
+def doppler_airy_wave(height_m: float, period_s: float, depth_m: float, *,
+                      current_m_s: Iterable[float], heading_deg: float = 0.0,
+                      stretching: str = "wheeler") -> dict[str, Any]:
+    """Linear wave of absolute period ``period_s`` on a uniform current (#7305).
+
+    ``period_s`` is the period seen at a fixed point; ``current_m_s`` the
+    uniform current [x, y, z] in the parent axes (z must be 0) and
+    ``heading_deg`` the wave direction as in :func:`airy_surface_elevation`.
+    The in-line current V = c_x cos(beta) + c_y sin(beta) Doppler-shifts the
+    wave: k solves (omega - k V)^2 = g k tanh(k d), omega = 2 pi / T, and the
+    intrinsic period is T_app = 2 pi / (omega - k V), the period in the frame
+    moving with the current, by
+    :func:`digitalmodel.wave_loads.theory.apparent_period` (register row
+    ``api2a.current.doppler`` in ``wave_loads/data/wave_basis_register.yml``,
+    API RP 2A-WSD Sec. 2.3.1b(1), clause status: to verify; DNV-RP-C205,
+    October 2010, Sec. 6.1.2.3 prefers a wave/current interaction theory
+    where one is available). The current component across the heading does
+    not shift the wave.
+
+    ``wave`` is the :class:`~digitalmodel.wave_loads.theory.AiryWave` of
+    period T_app, so its k is the Doppler k and its particle velocities use
+    sigma = 2 pi / T_app. Its phase runs at sigma; the fixed-point phase
+    k x - omega t at absolute time t is reached by passing
+    ``time_s = time_factor * t`` (time_factor = T_app / T) to
+    :func:`airy_surface_elevation` and :func:`assembly_wave_kinematics`.
+    ``current_m_s`` is returned for :func:`assembly_wave_drag`, which adds it
+    to the wave velocity. The kinematics' acceleration is the intrinsic-frame
+    sigma^2 term, not the fixed-point local derivative omega sigma; that and
+    a sheared current profile are listed in ``not_established``.
+    """
+    from digitalmodel.wave_loads.theory import AiryWave, apparent_period
+
+    current = _three_finite(current_m_s, "current_m_s")
+    if current[2] != 0.0:
+        raise ValueError("current_m_s must be horizontal: a vertical current component "
+                         f"{current[2]} m/s is not a Doppler shift")
+    heading = _finite_number(heading_deg, "heading_deg")
+    beta = math.radians(heading)
+    inline = current[0] * math.cos(beta) + current[1] * math.sin(beta)
+    if abs(inline) < 1e-15:
+        inline = 0.0
+    intrinsic, k, _ = apparent_period(period_s, depth_m, inline)
+    wave = AiryWave(height=height_m, period=intrinsic, depth=depth_m, stretching=stretching)
+    return {
+        "wave": wave,
+        "absolute_period_s": float(period_s),
+        "intrinsic_period_s": intrinsic,
+        "wave_number_rad_m": k,
+        "inline_current_m_s": inline,
+        "current_m_s": current,
+        "heading_deg": heading,
+        "time_factor": intrinsic / float(period_s),
+        "method": "Doppler shift (omega - k V)^2 = g k tanh(k d) on a uniform in-line "
+                  "current; wave_loads.theory.apparent_period",
+        "not_established": [
+            "fixed-point local acceleration (omega sigma): the kinematics give the "
+            "intrinsic-frame sigma^2 term",
+            "sheared current profile in the shift: only a uniform current is taken",
+            "API RP 2A-WSD Sec. 2.3.1b(1) sub-clause and figure: to verify",
+        ],
+    }
 
 
 def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: float = 0.0,
@@ -998,8 +1090,9 @@ def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
     the still-water z of its load point (not stretched), between the two
     points that bracket it; a part outside the profile is refused, not
     extrapolated. The current used at each part is returned in
-    ``current_by_part_m_s``. Wave-current interaction is not modelled: the
-    profile is added to the wave velocity as given.
+    ``current_by_part_m_s``. Wave-current interaction is not modelled here:
+    the profile is added to the wave velocity as given. For a uniform current,
+    build the wave with :func:`doppler_airy_wave` to Doppler-shift it.
     """
     current = _three_finite(current_m_s, "current_m_s")
     profile = None
@@ -1044,7 +1137,7 @@ def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
         "not_established": [
             "fluid inertia load from the wave acceleration: see assembly_wave_inertia",
             "wave-current interaction: the current (uniform or profile) is added to the wave "
-            "velocity as given",
+            "velocity as given; a uniform current's Doppler shift is in doppler_airy_wave",
             "slam at the surface crossing, shielding between parts and the spar parts",
         ],
     }
@@ -1165,11 +1258,61 @@ def assembly_wave_inertia(hydro: dict[str, Any], kinematics: dict[str, Any], *,
         "method": "lumped-buoy fluid acceleration load Cm M_ref a and added mass Ca M_ref, "
                   "diagonal values, scaled by proportion wet",
         "not_established": [
-            "rotational added inertia of the parts and the angular acceleration of the "
-            "assembly (the sea is irrotational, so it has no rotational fluid acceleration load)",
+            "the angular acceleration of the assembly: its rotational added inertia moment is "
+            "assembly_rotational_added_moment (the sea is irrotational, so there is no "
+            "rotational fluid acceleration load)",
             "full-matrix fluid inertia: only the diagonal values method is read",
             "the spar parts (added-mass reference volume not held), shielding between parts "
             "and the rate of change of the wetted added mass at the surface crossing",
+        ],
+    }
+
+
+def assembly_rotational_added_moment(hydro: dict[str, Any], *,
+                                     angular_acceleration_rad_s2: Iterable[float]
+                                     ) -> dict[str, Any]:
+    """Rotational added inertia moment of the lumped parts, N m (#7305).
+
+    ``hydro`` is the result of :func:`assembly_lumped_hydrodynamics` and
+    ``angular_acceleration_rad_s2`` the assembly's angular acceleration
+    relative to earth, parent axes. Per wet lumped part p, with T_p its
+    proportion-wet-scaled ``rotational_added_inertia_tensor_kg_m2``:
+
+        m_p = -T_p omega'
+
+    Orcina, "6D buoy theory: Lumped buoy added mass, damping and drag",
+    https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoytheory,Lumpedbuoyaddedmass,dampinganddrag.htm
+    (retrieved 26 Dec 2026), diagonal values: m_A = -Ca^r Delta_I omega_b',
+    Delta_I = PW I_ref, with no rotational analogue of the Cm Delta_M a_f
+    term (the sea is irrotational). The moment is a pure moment, so it is
+    the same about any point. As with the added-mass term of
+    :func:`assembly_wave_inertia`, it is the added-inertia reaction written
+    as a load; a solver that puts the added inertia in the virtual mass
+    matrix does not apply it as a load. Parts with a zero tensor are left
+    out of ``moment_by_part_nm``.
+    """
+    alpha = _three_finite(angular_acceleration_rad_s2, "angular_acceleration_rad_s2")
+    total = [0.0, 0.0, 0.0]
+    by_part: dict[str, list[float]] = {}
+    for part in hydro["lumped_drag_parts"]:
+        tensor = part["rotational_added_inertia_tensor_kg_m2"]
+        if not any(v != 0.0 for row in tensor for v in row):
+            continue
+        m = [-sum(tensor[i][k] * alpha[k] for k in range(3)) for i in range(3)]
+        for i in range(3):
+            total[i] += m[i]
+        by_part[part["name"]] = m
+    return {
+        "moment_nm": total,
+        "angular_acceleration_rad_s2": alpha,
+        "moment_by_part_nm": by_part,
+        "method": "lumped-buoy rotational added inertia -Ca^r PW I_ref omega', diagonal values",
+        "not_established": [
+            "the translational added-mass load of each part from the assembly's angular "
+            "acceleration (alpha x r at its load point) is not included; "
+            "assembly_wave_inertia takes one translational structure acceleration for all parts",
+            "full-matrix fluid inertia: only the diagonal values method is read",
+            "the spar parts (added-mass reference volume not held)",
         ],
     }
 

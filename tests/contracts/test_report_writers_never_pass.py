@@ -884,6 +884,56 @@ def _forecast_metrics(kind: str, tmp: Path) -> Probe:
     return Probe(table, _tr(table, "<td>history_mean</td>"))
 
 
+def _replay_diagnostic(kind: str, tmp: Path) -> Probe:
+    from digitalmodel.workflows.installation_replay_diagnostic import render_diagnostic
+
+    settings = {"absolute_tolerance": 1.0, "relative_tolerance": 0}
+    lineage = {"status": "failed", "manifest": {
+        "case_index": 0, "comparison": settings,
+        "inputs": {"reference_summary": {"path": "reference.json", "sha256": "b" * 64}}}}
+    case = {"index": 0, "hs_m": 1.5, "tp_s": 8.0, "seed": 7, "run_dir": "pilot/run",
+            "channels": {"sling": {"units": "kN"}}}
+    if kind == "missing":
+        case.update(hs_m=None, tp_s=NAN, seed=True, settings={"buildup_s": None})
+    actual = 11.000000002  # difference 1.000000002 just over the 1.0 tolerance
+    row = {"channel": "sling", "metric": "maximum", "actual": actual, "reference": 10,
+           "absolute_difference": abs(actual - 10), "tolerance": 1.0, "passed": False}
+    files = {"lineage": lineage,
+             "summary": {"engineering_acceptance": "NOT EVALUATED", "cases": [case]},
+             "comparison": {"passed": False, "settings": settings, "metrics": [row]}}
+    (tmp / "pilot").mkdir()
+    paths = []
+    for name, value in files.items():
+        paths.append(tmp / "pilot" / f"{name}.json")
+        paths[-1].write_text(json.dumps(value), encoding="utf-8")
+    page = render_diagnostic(*paths, tmp / "diagnostic")["html"].read_text(encoding="utf-8")
+    assert "1.000000002" in _tr(page, "<td>maximum</td>")
+    return Probe(page, _tr(page, "<th>Hs (m)</th>"))
+
+
+def _added_mass_comparison(kind: str, tmp: Path) -> Probe:
+    from digitalmodel.workflows.installation_added_mass_comparison import render_html
+
+    # A diagnostic with no acceptance: the "failed" case is a demand without capacity.
+    value = 1250.0 if kind == "failed" else NAN
+    case = {"id": "c0-f1", "source_case_index": 0, "factor": 1.0, "added_mass_t": 4.0,
+            "sample_count": 601, "extraction_interval_s": [20.0, 80.0],
+            "logging_interval_s": 0.1, "warnings": []}
+    point = {"value": value, "case_id": "c0-f1", "hs_m": 1.5, "tp_s": 8.0,
+             "object": "Wire", "position": "End A"}
+    result = {
+        "cases": [case], "limitations": [],
+        "rankings": [{"factor": 1.0, "metric": "maximum_tension_kN",
+                      "treatment": "As-observed, unfiltered",
+                      "governing": point if kind == "failed" else None}],
+        "comparisons": [{"case_id": "c0-f1", "factor": 1.0, "object": "Wire",
+                         "position": "End A", "values": {"maximum_tension_kN": value},
+                         "absolute_delta_from_factor_1": {"maximum_tension_kN": None}}],
+    }
+    page = render_html(result)
+    return Probe(page, _tr(page, "<td>End A</td><td>maximum_tension_kN</td>"))
+
+
 _VALIDATION_REPORTERS = (
     "digitalmodel.solvers.orcaflex.modular_input_validation.reporters"
 )
@@ -1087,6 +1137,18 @@ WRITERS: tuple[Writer, ...] = (
         ("_metrics_table",),
         _forecast_metrics,
     ),
+    Writer(
+        "installation failed-replay diagnostic",
+        "digitalmodel.workflows.installation_replay_diagnostic",
+        ("render_diagnostic", "_html", "_pdf"),
+        _replay_diagnostic,
+    ),
+    Writer(
+        "installation added-mass diagnostic comparison",
+        "digitalmodel.workflows.installation_added_mass_comparison",
+        ("render_html", "_findings", "_summary_rows"),
+        _added_mass_comparison,
+    ),
 )
 
 
@@ -1192,14 +1254,12 @@ EXCLUDED: dict[str, str] = {
     "structural/fatigue_apps/cli_load_scaling.py": _NOT_YET,
     "structural/fatigue_apps/validate_load_scaling_interactive.py": "interactive input() "
     "script; left open in the PRO-112 audit",
-    "workflows/installation_added_mass_comparison.py": _NOT_YET,
     "workflows/installation_envelope_dashboard.py": _NOT_YET,
     "workflows/installation_envelope_pdf.py": _NOT_YET + "; PDF output",
     "workflows/installation_full_report.py": _NOT_YET,
     "workflows/installation_full_report_pdf.py": _NOT_YET + "; PDF output",
     "workflows/installation_partial_report.py": _NOT_YET,
     "workflows/installation_pdf_appendices.py": _NOT_YET + "; PDF output",
-    "workflows/installation_replay_diagnostic.py": _NOT_YET,
     "workflows/installation_replay_report.py": _NOT_YET,
     "workflows/openfoam_batch_config.py": _DECK,
     "workflows/subsea_lowering.py": _NOT_YET,

@@ -72,7 +72,8 @@ _FINE = ("silt", "clay")
 JETTED_CLAY_KEYS = ("roughness", "trench_width_m", "fluidised_height_m",
                     "consolidation_coefficient_m2_per_year", "time_years",
                     "wall_friction_angle_deg")
-JETTED_CLAY_OPTIONAL = ("k_gamma",)
+JETTED_CLAY_OPTIONAL = ("k_gamma", "wall_shear_strength_pa", "wall_adhesion_factor",
+                        "wall_vertical_effective_stress_pa")
 
 
 def _finite_positive(name: str, value: float, allow_zero: bool = False) -> float:
@@ -315,7 +316,7 @@ def buried_pipe_cover_screen(
                 set(JETTED_CLAY_KEYS) <= set(uplift_jetted_clay)
                 <= set(JETTED_CLAY_KEYS + JETTED_CLAY_OPTIONAL)):
             raise ValueError(f"uplift_jetted_clay must give {', '.join(JETTED_CLAY_KEYS)}, "
-                             "optionally k_gamma, and nothing else")
+                             f"optionally {', '.join(JETTED_CLAY_OPTIONAL)}, and nothing else")
     if clay and uplift_friction_angle_deg is not None:
         raise ValueError("give uplift_friction_angle_deg (sand) or "
                          "uplift_remoulded_shear_strength_n_per_m2 (clay), not both")

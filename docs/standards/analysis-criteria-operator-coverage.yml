@@ -37,6 +37,22 @@
 # and download rate limits (examples_integration/*downloader.py:80).
 # The search finds no hit in format_converter, model_generator, post_process, preprocess,
 # semantic_diff or utils.
+# reporting also excludes the section builders that pass within_limit on to uc_colour
+# (design_checks.py, executive_summary.py: covered by the utils.py row), the overall
+# verdict, which only aggregates each check's shown_pass (models/report.py:52), and
+# display rounding against the limit (number_text, display_round).
+# results_analysis also excludes statistical outlier scores against a threshold factor
+# (anomaly_detection.py:230, :250, :540; data_validator.py:804), the missing-data
+# fraction (data_validator.py:323), and effect-size, correlation and p-value
+# classification (sensitivity_analysis.py, statistical_analysis.py); none compares a
+# response with an engineering limit.
+# modular_generator also excludes schema and router input checks (matrix symmetry in
+# schema/generic.py:292, schema/fowt.py:209, routers/fowt_router.py:50; the blade tip
+# station in schema/beam_blade.py:155; the seabed position in schema/root.py:247;
+# wave phase in schema/wave_drift.py:76), iteration caps (schema/campaign.py:403,
+# :593), the segment boundary snap (builders/riser_lines_builder.py:189), the axis
+# offset input check (slay_probe.py:87) and node and station searches in
+# slay_readback.py; none compares a response with a limit.
 schema_version: 1
 search_command: >-
   grep -rnE "(<=|>=| < | > ).*(tol|tolerance|limit|allowable|threshold|criteri)|(tol|tolerance|limit|allowable|threshold)[a-z_]* *(<=|>=|<|>)"
@@ -67,6 +83,9 @@ packages:
       - src/digitalmodel/solvers/orcaflex/semantic_diff
       - src/digitalmodel/solvers/orcaflex/universal
       - src/digitalmodel/solvers/orcaflex/utils
+      - src/digitalmodel/solvers/orcaflex/reporting
+      - src/digitalmodel/solvers/orcaflex/results_analysis
+      - src/digitalmodel/solvers/orcaflex/modular_generator
   - path: src/digitalmodel/hydrodynamics/diffraction
     status: not-yet-enumerated
   - path: src/digitalmodel/solvers/openfoam
@@ -328,3 +347,84 @@ rows:
       rel_err <= band, rel_err = abs(rao_cfd - rao_ref) / rao_ref (local relative error, line 264)
     class: gap
     follow_up: 8286
+  - module: src/digitalmodel/solvers/orcaflex/reporting/models/design_checks.py
+    line: 20
+    operator: within_limit(self.uc, 1.0) from digitalmodel.common.limits
+    class: signed-by-design
+    reason: >-
+      The utilisation is a demand over an allowable, a non-negative ratio against a
+      positive upper limit; the signed comparison is the magnitude comparison. The
+      supplied pass_fail is kept only when it agrees (shown_pass, line 33).
+  - module: src/digitalmodel/solvers/orcaflex/reporting/models/mesh.py
+    line: 24
+    operator: "max_adjacent_ratio < MESH_ADJACENT_RATIO_LIMIT (3.0), PASS or WARNING"
+    class: signed-by-design
+    reason: >-
+      The adjacent segment length ratio is a non-negative mesh-quality measure against
+      a one-sided upper limit; only a high ratio is a defect, and the strict comparison
+      gives WARNING at the limit, as the docstring states.
+  - module: src/digitalmodel/solvers/orcaflex/reporting/extractors/aggregator.py
+    line: 157
+    operator: "worst < 3.0 (worst adjacent segment ratio), PASS or WARNING"
+    class: signed-by-design
+    reason: >-
+      Same one-sided ratio limit as models/mesh.py:24, written as the literal 3.0
+      (equal to MESH_ADJACENT_RATIO_LIMIT); the report shows shown_verdict, which
+      re-derives the verdict from the ratio and the constant.
+  - module: src/digitalmodel/solvers/orcaflex/reporting/extractors/mesh_extractor.py
+    line: 42
+    operator: "worst_ratio < 3.0 (worst adjacent segment ratio), PASS or WARNING"
+    class: signed-by-design
+    reason: >-
+      Same one-sided ratio limit as models/mesh.py:24, written as the literal 3.0
+      (equal to MESH_ADJACENT_RATIO_LIMIT); the report shows shown_verdict, which
+      re-derives the verdict from the ratio and the constant.
+  - module: src/digitalmodel/solvers/orcaflex/reporting/section_builders/utils.py
+    line: 87
+    operator: "not within_limit(0.8, uc) and within_limit(uc, 1.0) (bar colour bands)"
+    class: signed-by-design
+    reason: >-
+      Colour bands of a non-negative utilisation against positive upper bounds; they
+      colour a bar and set no verdict.
+  - module: src/digitalmodel/solvers/orcaflex/results_analysis/anomaly_detection.py
+    line: 337
+    operator: >-
+      value < limit.min_value, value > limit.max_value, then the warning_min and
+      warning_max bounds (lines 342, 348, 353)
+    class: signed-by-design
+    reason: >-
+      Separate lower and upper bounds on the signed value form a two-sided band; a
+      value below the minimum and one above the maximum are different violations, so
+      the signed comparison is the criterion.
+  - module: src/digitalmodel/solvers/orcaflex/results_analysis/data_validator.py
+    line: 460
+    operator: >-
+      abs(max_val) > typical_max or abs(min_val) > typical_max (local absolute
+      residual against zero, typical_max from ENGINEERING_LIMITS at lines 102-118 in the
+      limit's base unit); the min and max range checks at lines 432 and 444 are signed
+    class: gap
+    follow_up: 8428
+  - module: src/digitalmodel/solvers/orcaflex/results_analysis/comparative_analysis.py
+    line: 740
+    operator: >-
+      abs(percent_diff) < 5 (local relative error in percent against the reference
+      mean, line 94; also lines 916, 953)
+    class: gap
+    follow_up: 8425
+  - module: src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py
+    line: 468
+    operator: "tension_value > capacity_kn gives FAIL (tensioner capacity check, kN)"
+    class: signed-by-design
+    reason: >-
+      The applied tension is positive by its field constraint (gt=0) and is checked
+      against a positive capacity; only a tension above capacity fails, so the
+      signed comparison is the magnitude comparison.
+  - module: src/digitalmodel/solvers/orcaflex/modular_generator/slay_probe.py
+    line: 249
+    operator: >-
+      abs(lift_off_arc - reference) <= 5 + 1e-12 and abs(departure_angle - reference)
+      <= 3 + 1e-12 (local absolute residuals against Table B, line 251); the wire
+      length band, End A reaction, S1 conformity and grounded tension rows
+      (lines 244-253) are signed bounds
+    class: gap
+    follow_up: 8429
