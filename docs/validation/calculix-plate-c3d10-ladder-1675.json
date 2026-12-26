@@ -1,0 +1,56 @@
+{
+  "issue": "https://github.com/vamseeachanta/digitalmodel/issues/1675",
+  "date": "2026-12-26",
+  "scope": "Quadratic-tetrahedron (C3D10) mesh ladder of the plate-with-hole Kt on the fixed 200 mm domain of run_plate_validation; the rim mesh size (Gmsh Threshold SizeMin) halves from 2.5 mm to 0.625 mm. Global size 8 mm, load, supports and the max |sxx| within 3 r read-out are those of the C3D4 ladder in calculix-plate-mesh-ladder-1675.json.",
+  "base_commit": "87821e62eb6ccf2ebbeb93ec0034bac610cdb897",
+  "environment": {
+    "platform": "linux-64, isolated cloud sandbox",
+    "python": "3.12",
+    "packages": {
+      "calculix": {"version": "2.21", "source": "Ubuntu package calculix-ccx 2.21-1"},
+      "gmsh": {"version": "5.0.0", "source": "PyPI wheel gmsh 5.0.0"}
+    },
+    "commercial_solver_loaded": false
+  },
+  "node_order": {
+    "finding": "Gmsh Tetrahedron 10 lists the last two mid-edge nodes on corner pairs (2, 3) and (1, 3), zero-based; CalculiX C3D10 expects (1, 3) then (2, 3). FEMChain._extract_gmsh_data copied the Gmsh order unchanged before this change.",
+    "fix": "connectivity columns [0, 1, 2, 3, 4, 5, 6, 7, 9, 8] at extraction, the swap already used in digitalmodel.cad.bracket_sweep",
+    "check": "tests/solvers/fea/test_plate_c3d10_ladder_1675.py::test_c3d10_mid_edge_nodes_follow_calculix_order: every mid-edge node of an element away from the hole lies at the midpoint of its CalculiX edge within 1e-9 mm"
+  },
+  "criterion": {
+    "quantity": "percent change of Kt over the last two meshes",
+    "limit_pct": 2,
+    "basis": "screening limit chosen for the #1675 ladders, the same 2 % as the #6788 deck-patch criterion; not a code requirement"
+  },
+  "ladder": {
+    "rim_sizes_mm": [2.5, 1.25, 0.625],
+    "hole_sxx_mpa": [305.643, 310.033, 309.156],
+    "kt": [3.05643, 3.10033, 3.09156],
+    "n_nodes": [23222, 93536, 364456],
+    "n_elements": [11405, 46512, 181801],
+    "element_type": "C3D10",
+    "step_time_last_converged": [1.0, 1.0, 1.0],
+    "solve_time_s": [3.0, 17.3, 103.6],
+    "changes_pct": [1.416, 0.284],
+    "observed_order_last_three": null,
+    "observed_order_basis": "Celik et al. (2008), J. Fluids Eng. 130(7) 078001, Eqs. 3 and 4 with constant r = 2; not defined because the differences change sign"
+  },
+  "c3d4_rerun_same_environment": {
+    "rim_sizes_mm": [2.5, 1.25],
+    "kt": [2.67795, 2.9685],
+    "n_nodes": [3940, 15722],
+    "n_elements": [11405, 46512],
+    "note": "C3D4 on the same Gmsh 5.0.0 meshes as the first two C3D10 rows; the C3D4 receipt (CalculiX 2.23, Gmsh 4.15.2) gives 2.65628 and 2.98715 on meshes of 11396 and 46537 elements."
+  },
+  "status": "NUMERICALLY_CONVERGED",
+  "findings": [
+    "Kt on C3D10 changes by 1.416 % and then 0.284 % over the three meshes, inside the 2 % screening limit, so the C3D10 read-out is numerically converged by that limit at a rim size of 0.625 mm.",
+    "The differences change sign (+0.0439, -0.0088), so no observed order and no Richardson-extrapolated Kt are reported.",
+    "At the same 2.5 mm rim size C3D10 gives Kt 3.056 where C3D4 gives 2.678. The C3D4 receipt's finest value, 3.150 at 0.3125 mm, lies 1.9 % above the C3D10 value at 0.625 mm; the C3D4 ladder is not in its asymptotic range and does not bound the Kt."
+  ],
+  "not_established": [
+    "Why the converged C3D10 Kt of 3.09 exceeds Kirsch's infinite-plate 3.0 by 3.1 %: the finite-width (W/d = 10) gross-section reference has no read source here, and the share of nodal extrapolation in the max |sxx| read-out is not separated.",
+    "A fourth C3D10 mesh at 0.3125 mm: not run (about 1.4 million nodes, past the 300 s ccx limit of FEMChain.solve).",
+    "Independent review of the qualification receipt (plan step 6)."
+  ]
+}
