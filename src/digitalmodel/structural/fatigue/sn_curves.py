@@ -1020,10 +1020,19 @@ class SNDataFitting:
         """
         Fit power law S-N curve to test data
 
+        Ordinary least squares of log10 N on log10 S. Every row is taken as
+        a failure: run-outs are not recognised, so give failures only or
+        use ``digitalmodel.fatigue.fatlas_benchmark.fit_sn``, which treats
+        run-outs as right-censored lives. On failure-only data the two give
+        the same slope and intercept (#5433 D6).
+
         Parameters
         ----------
         test_data : pd.DataFrame
-            Test data with stress ranges and cycles to failure
+            Test data with stress ranges and cycles to failure. Each entry
+            of both columns is a real number, finite and above zero;
+            NaN, None, booleans, complex, time and text entries are refused
+            (``ValueError``), as is a missing column.
         stress_col : str, default='stress_range'
             Column name for stress ranges
         cycles_col : str, default='cycles_to_failure'
@@ -1032,24 +1041,29 @@ class SNDataFitting:
         Returns
         -------
         curve : PowerLawSNCurve
-            Fitted S-N curve
+            Fitted S-N curve, ``fatigue_limit`` 0.0: failure-only data do
+            not establish an endurance limit. Life above 1e7 cycles is
+            capped at the ``PowerLawSNCurve`` default ``cutoff_cycles``.
         statistics : dict
             Fitting statistics
         """
         if len(test_data) < 3:
             raise ValueError("Need at least 3 data points for curve fitting")
 
-        # Extract data
-        S = test_data[stress_col].values
-        N = test_data[cycles_col].values
-
-        # Remove invalid data
-        valid_mask = (S > 0) & (N > 0) & np.isfinite(S) & np.isfinite(N)
-        S = S[valid_mask]
-        N = N[valid_mask]
-
-        if len(S) < 3:
-            raise ValueError("Insufficient valid data points for fitting")
+        for col in (stress_col, cycles_col):
+            if col not in test_data.columns:
+                raise ValueError(f"test_data has no column {col!r}")
+            # finite_values casts numeric text in an object column; refuse it here.
+            if not pd.api.types.is_numeric_dtype(test_data[col]):
+                raise ValueError(f"{col} must be a numeric column, got {test_data[col].dtype}")
+        S = validate.finite_values(stress_col, test_data[stress_col].to_numpy())
+        N = validate.finite_values(cycles_col, test_data[cycles_col].to_numpy())
+        for col, values in ((stress_col, S), (cycles_col, N)):
+            if (values <= 0).any():
+                raise ValueError(f"{col} entries must be above zero")
+        # Stresses one rounding step apart, such as 0.1 * 3 and 0.3, are one level.
+        if np.isclose(S.min(), S.max(), rtol=1e-9, atol=0.0):
+            raise ValueError("Need at least 2 distinct stress ranges to fit a slope")
 
         # Log-log linear regression: log(N) = log(A) - m * log(S)
         log_S = np.log10(S)
@@ -1068,12 +1082,9 @@ class SNDataFitting:
         r_squared = 1 - np.sum(residuals**2) / np.sum((log_N - np.mean(log_N))**2)
         rmse = np.sqrt(np.mean(residuals**2))
 
-        # Estimate fatigue limit (if data spans wide enough range)
-        if np.max(N) / np.min(N) > 100:
-            # Use 10% quantile stress as rough fatigue limit estimate
-            fatigue_limit = np.percentile(S, 10)
-        else:
-            fatigue_limit = 0.0
+        # Every row failed, so no endurance limit is established. The former
+        # 10th-percentile estimate gave infinite life where specimens broke.
+        fatigue_limit = 0.0
 
         # Create fitted curve
         curve = PowerLawSNCurve(
