@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="16d3b96080b23eeb3d199d87824bae4bdbe4b17d",
+    reviewed_revision="22b98351b4cbc42b69b49a80b84eb0582606c80c",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -56,7 +56,10 @@ SPEC = kit.ReportSpec(
               "Reviewed source revision moved to 16d3b96 (#5433 D6). "
               "SNDataFitting.fit_power_law rejects ambiguous columns, flat or rising "
               "fits and unrepresentable lives. Later inventory entries move another "
-              "17 lines. No report result changed."}],
+              "17 lines. No report result changed."},
+             {"revision": "G", "date": "2026-12-26", "change":
+              "The reviewed revision is 22b9835, the squash merge of #8450 on main. "
+              "It holds the same source files as revision F. All calculated results are unchanged."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records finding F1, fixed for issue #6738. All inputs are\n"

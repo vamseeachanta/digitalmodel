@@ -28,5 +28,10 @@
     "change": "Reviewed source revision moved to 16d3b96 (#5433 D6). SNDataFitting.fit_power_law rejects ambiguous columns, flat or rising fits and unrepresentable lives. Later inventory entries move another 17 lines. No report result changed.",
     "date": "2026-12-26",
     "revision": "F"
+  },
+  {
+    "change": "The reviewed revision is 22b9835, the squash merge of #8450 on main. It holds the same source files as revision F. All calculated results are unchanged.",
+    "date": "2026-12-26",
+    "revision": "G"
   }
 ]
