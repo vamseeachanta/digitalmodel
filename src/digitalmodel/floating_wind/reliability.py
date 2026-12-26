@@ -51,7 +51,8 @@ class ReliabilityScenario(BaseModel):
     operations sensitivity; both are inputs and can be overridden per project.
     """
 
-    model_config = ConfigDict(allow_inf_nan=False)
+    model_config = ConfigDict(allow_inf_nan=False, validate_assignment=True,
+                              revalidate_instances="always")
 
     failure_rate_reduction: float = Field(
         ...,
@@ -78,7 +79,7 @@ class ReliabilityScenario(BaseModel):
     # (int, float, Decimal, Fraction, NumPy integer or float, or a 0-d array
     # of one) inside the field's range. Refused: bool and np.bool_, NaN,
     # infinities, None, text, complex, masked entries, np.timedelta64,
-    # np.datetime64, datetime values and arrays (validate.finite).
+    # np.datetime64, datetime values and non-scalar arrays (validate.finite).
     _numbers = field_validator(
         "failure_rate_reduction",
         "failure_related_opex_fraction",
@@ -106,6 +107,8 @@ def apply_reliability(
     OPEX is scaled down by the failure-related fraction; the capacity factor is
     raised by the recovered availability (capped at 1.0).
     """
+    # model_copy(update=...) bypasses field and assignment validation.
+    scenario = ReliabilityScenario.model_validate(scenario)
     new_opex = econ.opex_per_kw_year * scenario.opex_multiplier
     new_cf = min(1.0, econ.capacity_factor * (1.0 + scenario.availability_gain))
     return econ.model_copy(

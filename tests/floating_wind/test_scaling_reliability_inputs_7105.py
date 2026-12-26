@@ -93,3 +93,14 @@ def test_numpy_reduction_gives_the_python_value():
         got = lcoe_with_reliability(
             base_case(), ReliabilityScenario(failure_rate_reduction=value))
         assert got.lcoe_usd_per_mwh == expected
+
+
+@pytest.mark.parametrize("field", _RELIABILITY_FIELDS)
+@pytest.mark.parametrize("bad", [np.True_, np.array(True), math.nan, -0.1])
+def test_reliability_revalidates_assignment_and_unchecked_copies(field, bad):
+    scenario = ReliabilityScenario(failure_rate_reduction=0.5)
+    with pytest.raises(ValueError, match=field):
+        setattr(scenario, field, bad)
+    unchecked = scenario.model_copy(update={field: bad})
+    with pytest.raises(ValueError, match=field):
+        lcoe_with_reliability(base_case(), unchecked)
