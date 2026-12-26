@@ -75,11 +75,12 @@ def load_case_2_1() -> Dict:
 
 def _not_established(readback_status: str) -> list:
     gaps = [
-        "rudder resistance: the tank CT includes the rudder, and the "
-        "rudder area and 1+k2 are not in the repository, so RAPP is "
-        "omitted from the prediction",
+        "rudder resistance: the tank CT includes the rudder; RAPP is "
+        "omitted from this bare-hull prediction and reported over the "
+        "H82 1+k2 span by kcs_rudder_sensitivity",
         "sinkage and trim: the model was free to heave and pitch; the "
-        "prediction uses the even-keel design waterline",
+        "prediction uses the even-keel design waterline, and "
+        "kcs_attitude_comparison repeats it at the measured attitude",
         "Cstern for KCS: no sourced value; -10, 0 and +10 span the H82 "
         "p. 166 table",
     ]
@@ -90,9 +91,10 @@ def _not_established(readback_status: str) -> list:
     return gaps
 
 
-def _model_hull(scale: float) -> Dict:
-    """Full-scale grid inputs scaled to the model by lengths 1/scale."""
-    h = kcs_holtrop_inputs()["hull_inputs"]
+def _model_hull(scale: float, h: Dict | None = None) -> Dict:
+    """Full-scale inputs ``h`` (default: the even-keel grid) scaled by 1/scale."""
+    if h is None:
+        h = kcs_holtrop_inputs()["hull_inputs"]
     lwl = h["length_waterline_m"] / scale
     beam = h["beam_m"] / scale
     draft = h["draft_m"] / scale
@@ -110,6 +112,38 @@ def _model_hull(scale: float) -> Dict:
     }
 
 
+def _predict_point(hull: Dict, s_hm: float, k1: float, cstern: float,
+                   fr: float, ct_efd: float, tank: Dict) -> Dict:
+    """Model RT and CT of ``hull`` at Froude number ``fr`` (on the tank Lpp)."""
+    rho, nu, s0 = tank["rho_kg_m3"], tank["nu_m2_s"], tank["wetted_surface_m2"]
+    rho_ratio = rho / RHO_SW
+    v = fr * math.sqrt(G * tank["lpp_m"])
+    re = v * hull["lwl"] / nu
+    cf = ittc_1957_cf(re)
+    q = 0.5 * rho * v ** 2
+    rf = q * s_hm * cf
+    rw = hm.wave_resistance(speed_ms=v, cstern=cstern, **hull) * rho_ratio
+    rb = hm.bulbous_bow_resistance(v, hull["abt"], hull["tf"],
+                                   hull["hb"]) * rho_ratio
+    rtr = hm.transom_resistance(v, hull["at"], hull["beam"], hull["cwp"],
+                                hull["lwl"]) * rho_ratio
+    rt = k1 * rf + rw + rb + rtr
+    ct = rt / (q * s0)
+    return {
+        "froude_lpp": fr,
+        "speed_m_s": v,
+        "reynolds_lwl": re,
+        "cf_ittc57": cf,
+        "cw_holtrop_s": rw / (q * s_hm),
+        "cb_bulb_holtrop_s": rb / (q * s_hm),
+        "ctr_holtrop_s": rtr / (q * s_hm),
+        "rt_n": rt,
+        "ct_holtrop": ct,
+        "ct_efd": ct_efd,
+        "percent_difference": 100.0 * (ct - ct_efd) / ct_efd,
+    }
+
+
 def kcs_tank_comparison(
     cstern_values: Sequence[int] = (-10, 0, 10),
 ) -> Dict:
@@ -124,43 +158,16 @@ def kcs_tank_comparison(
         raise ValueError("cstern_values must contain at least one value")
     tank = load_case_2_1()
     scale = KCS_LPP_M / tank["lpp_m"]
-    rho, nu, s0 = tank["rho_kg_m3"], tank["nu_m2_s"], tank["wetted_surface_m2"]
     hull = _model_hull(scale)
     s_hm = hm.wetted_surface_holtrop(hull["lwl"], hull["beam"], hull["draft"],
                                      hull["cb"], hull["cm"], hull["cwp"],
                                      hull["abt"])
-    rho_ratio = rho / RHO_SW
     cases = []
     for cstern in cstern_values:
         k1 = hm.form_factor_k1(hull["lwl"], hull["beam"], hull["draft"],
                                hull["cp"], hull["lcb_pct"], cstern)
-        points = []
-        for fr, ct_efd in tank["points"]:
-            v = fr * math.sqrt(G * tank["lpp_m"])
-            re = v * hull["lwl"] / nu
-            cf = ittc_1957_cf(re)
-            q = 0.5 * rho * v ** 2
-            rf = q * s_hm * cf
-            rw = hm.wave_resistance(speed_ms=v, cstern=cstern, **hull) * rho_ratio
-            rb = hm.bulbous_bow_resistance(v, hull["abt"], hull["tf"],
-                                           hull["hb"]) * rho_ratio
-            rtr = hm.transom_resistance(v, hull["at"], hull["beam"], hull["cwp"],
-                                        hull["lwl"]) * rho_ratio
-            rt = k1 * rf + rw + rb + rtr
-            ct = rt / (q * s0)
-            points.append({
-                "froude_lpp": fr,
-                "speed_m_s": v,
-                "reynolds_lwl": re,
-                "cf_ittc57": cf,
-                "cw_holtrop_s": rw / (q * s_hm),
-                "cb_bulb_holtrop_s": rb / (q * s_hm),
-                "ctr_holtrop_s": rtr / (q * s_hm),
-                "rt_n": rt,
-                "ct_holtrop": ct,
-                "ct_efd": ct_efd,
-                "percent_difference": 100.0 * (ct - ct_efd) / ct_efd,
-            })
+        points = [_predict_point(hull, s_hm, k1, cstern, fr, ct_efd, tank)
+                  for fr, ct_efd in tank["points"]]
         cases.append({
             "stern_shape_cstern": cstern,
             "form_factor_1_plus_k1": k1,
@@ -180,5 +187,77 @@ def kcs_tank_comparison(
         "references": list(hm.REFERENCES) + [
             "CFD Workshop Tokyo 2015, Case 2.1 instructions and vary_Fr_2-1.xls "
             "(rho 999.5 kg/m^3, nu 1.27e-6 m^2/s, S0/Lpp^2 = 0.1803 with rudder)",
+        ],
+    }
+
+
+#: Rudder wetted area of the KCS tank model (MOERI, scale 31.599, Lpp
+#: 7.2786 m), "S of rudder (m2)" on the SIMMAN 2008 KCS geometry page
+#: (full scale 115 m^2; page retrieved 25 Dec 2026, SHA-256 4ba2e252...).
+KCS_MODEL_RUDDER_AREA_M2 = 0.1152
+KCS_RUDDER_SOURCE = (
+    "SIMMAN 2008, KCS Geometry and Conditions, "
+    "http://www.simman2008.dk/KCS/kcs_geometry.htm, row 'S of rudder (m2)', "
+    "MOERI model column (scale 31.599); retrieved 2026-12-25, page SHA-256 "
+    "4ba2e2525b6328a2c46af7f9abab4b60fb94d936486fbb8cbcc7525dae20947a"
+)
+#: H82 p. 167, table "Approximate 1+k2 values": rudder behind stern 1.3-1.5,
+#: rudder behind skeg 1.5-2.0. The three values span both rows.
+RUDDER_K2_SPAN = (1.3, 1.5, 2.0)
+
+
+def kcs_rudder_sensitivity(
+    rudder_k2_values: Sequence[float] = RUDDER_K2_SPAN,
+    cstern: int = 0,
+) -> Dict:
+    """Case 2.1 comparison with the rudder resistance RAPP added.
+
+    RAPP = 0.5 rho V^2 S_APP (1+k2) CF (H82 p. 167), with the model CF of
+    the bare-hull prediction, the tank rho and the SIMMAN 2008 model rudder
+    area. Each 1+k2 value gives RT = (1 + k1) RF + RAPP + RW + RB + RTR and
+    CT on the workshop S0. The KCS semi-balanced horn rudder is neither row
+    of the H82 table exactly, so the span 1.3 to 2.0 is reported.
+    """
+    if not rudder_k2_values:
+        raise ValueError("rudder_k2_values must contain at least one value")
+    for k2 in rudder_k2_values:
+        if isinstance(k2, bool) or not isinstance(k2, (int, float)) \
+                or not math.isfinite(k2) or k2 < 1.0:
+            raise ValueError(f"1+k2 must be a finite number >= 1, got {k2!r}")
+    bare = kcs_tank_comparison(cstern_values=(cstern,))
+    rho = bare["tank"]["rho_kg_m3"]
+    s0 = bare["tank"]["wetted_surface_m2"]
+    s_r = KCS_MODEL_RUDDER_AREA_M2
+    cases = []
+    for k2 in rudder_k2_values:
+        points = []
+        for b in bare["cases"][0]["points"]:
+            q = 0.5 * rho * b["speed_m_s"] ** 2
+            rapp = q * s_r * k2 * b["cf_ittc57"]
+            rt = b["rt_n"] + rapp
+            ct = rt / (q * s0)
+            points.append({
+                "froude_lpp": b["froude_lpp"],
+                "rapp_n": rapp,
+                "rt_n": rt,
+                "ct_holtrop": ct,
+                "ct_efd": b["ct_efd"],
+                "percent_difference": 100.0 * (ct - b["ct_efd"]) / b["ct_efd"],
+            })
+        cases.append({"rudder_1_plus_k2": float(k2), "points": points})
+    gaps = [g for g in bare["not_established"] if not g.startswith("rudder")]
+    gaps.insert(0, "rudder 1+k2: the KCS semi-balanced horn rudder is not a "
+                "row of the H82 p. 167 table (behind stern 1.3-1.5, behind "
+                "skeg 1.5-2.0), so the span is reported, not one value")
+    return {
+        "method": "Holtrop-Mennen 1982 at model scale with RAPP, without RA",
+        "stern_shape_cstern": cstern,
+        "rudder_wetted_area_m2": s_r,
+        "rudder_source": KCS_RUDDER_SOURCE,
+        "cases": cases,
+        "not_established": gaps,
+        "references": bare["references"] + [
+            "H82 p. 167, table 'Approximate 1+k2 values'",
+            KCS_RUDDER_SOURCE,
         ],
     }

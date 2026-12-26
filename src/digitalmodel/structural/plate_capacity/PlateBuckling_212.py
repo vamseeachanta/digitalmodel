@@ -32,15 +32,15 @@ from math import sqrt
 
 # Buckling of plates in edge compression.
 
-sig_cr1=(k_1*3.14159**2*E/12*(1-v**2))*(t_p/b_p)**2
+sig_cr1=(k_1*3.14159**2*E/(12*(1-v**2)))*(t_p/b_p)**2
 
 # If crictical stress is below the proportional limit if(sig_cr>p),Then
 
 lam_1=E_t/E
 
-sig_cr2=(3.14159**2*E*lam_1/12*(1-v**2))*((t_p/b_p)**2)*k_1
+sig_cr2=(3.14159**2*E*lam_1/(12*(1-v**2)))*((t_p/b_p)**2)*k_1
 
-sig_cr3=(3.14159**2*E*sqrt(lam_1)/12*(1-v**2))*((t_p/b_p)**2)*k_1 # For better result
+sig_cr3=(3.14159**2*E*sqrt(lam_1)/(12*(1-v**2)))*((t_p/b_p)**2)*k_1 # For better result
 
 sig_cr4=(2.710*10**7*sqrt(lam_1))*((t_p/b_p)**2)*k_1              # For steel
 
@@ -60,9 +60,9 @@ sig_cr6=(sig_y*(sig_cr5/sqrt(lam_2))**2)/(0.1836*sig_y**2+(sig_cr5/sqrt(lam_2))*
 
 k_2=5.34+(4/sqrt(l1_p))    # from Table2         #length of plate
 
-t_cr1=(k_2*3.14159**2*E/12*(1-v**2))*(t_p/b_p)**2
+t_cr1=(k_2*3.14159**2*E/(12*(1-v**2)))*(t_p/b_p)**2
 
-sig_cr7=(sqrt(3)*k_2*3.14159**2*E/12*(1-v**2))*(t_p/b_p)**2
+sig_cr7=(sqrt(3)*k_2*3.14159**2*E/(12*(1-v**2)))*(t_p/b_p)**2
 
 t_cr2=sig_cr7/sqrt(3)        # Usually considered   # From Table 2
 
@@ -70,9 +70,9 @@ k_4=(l3_p+(1/l3_p))**2
 
  # Considering table 3
 
-sig_cr8=(sqrt(3)*k_3*3.14159**2*E/12*(1-v**2))*(t_p/b_p)**2
+sig_cr8=(sqrt(3)*k_3*3.14159**2*E/(12*(1-v**2)))*(t_p/b_p)**2
 
-sig_cr9=(sqrt(3)*k_4*3.14159**2*E/12*(1-v**2))*(t_p/b_p)**2
+sig_cr9=(sqrt(3)*k_4*3.14159**2*E/(12*(1-v**2)))*(t_p/b_p)**2
 
 if(l2_p>=1):
     print("the value of the critical stress",sig_cr8)
