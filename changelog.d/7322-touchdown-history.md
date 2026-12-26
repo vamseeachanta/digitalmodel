@@ -1,0 +1,1 @@
+- Pipe-soil cases can now calculate cyclic clay resistance and extra buoyancy from a prescribed touchdown history and export a nonlinear OrcaFlex seabed with sourced inputs.

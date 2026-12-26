@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from digitalmodel.common import validate
 
 
 class Water(BaseModel):
@@ -45,6 +47,42 @@ class SeabedStiffness(BaseModel):
         return 0 if v is None else v
 
 
+NONLINEAR_MODEL = "Nonlinear soil model"
+
+
+class NonlinearSoil(BaseModel):
+    """OrcaFlex 11.6b SI keys from docs/domains/orcaflex/risers/production/scr.yml,
+    Environment, lines 156-167. Assumed SI mapping of Randolph and Quiggin
+    (2009), OMAE2009-79259, Eqs (1)-(15). No solver defaults inferred.
+    """
+
+    model_config = ConfigDict(strict=True, extra="forbid", allow_inf_nan=False)
+    su_mudline_kpa: float = Field(ge=0, serialization_alias="SoilShearStrengthAtMudline")
+    su_gradient_kpa_per_m: float = Field(ge=0, serialization_alias="SoilShearStrengthGradient")
+    density_te_m3: float = Field(gt=0, serialization_alias="SoilDensity")
+    a: float = Field(gt=0, serialization_alias="SoilPenetrationResistanceParama")
+    b: float = Field(gt=0, serialization_alias="SoilPenetrationResistanceParamb")
+    f_b: float = Field(ge=1, serialization_alias="SoilBuoyancyFactor")
+    k_max: float = Field(gt=0, serialization_alias="SoilNormalisedMaximumStiffness")
+    f_suc: float = Field(ge=0, le=1, serialization_alias="SoilSuctionResistanceRatio")
+    lambda_suc: float = Field(gt=0, serialization_alias="SoilNormalisedSuctionDecayDistance")
+    lambda_rep: float = Field(ge=0, serialization_alias="SoilRepenetrationOffsetAfterUplift")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _scalar(cls, value: Any) -> float:
+        try:
+            return validate.finite("nonlinear soil parameter", value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
+    @model_validator(mode="after")
+    def _strength(self) -> NonlinearSoil:
+        if self.su_mudline_kpa == self.su_gradient_kpa_per_m == 0:
+            raise ValueError("nonlinear soil shear strength cannot be identically zero")
+        return self
+
+
 class Seabed(BaseModel):
     """
     Seabed properties including slope and soil characteristics.
@@ -59,10 +97,32 @@ class Seabed(BaseModel):
 
     slope: float = Field(default=0, ge=-90, le=90, description="Seabed slope (degrees)")
     stiffness: SeabedStiffness = Field(..., description="Soil stiffness parameters")
+    nonlinear_soil: NonlinearSoil | None = Field(default=None, exclude_if=lambda v: v is None)
     friction_coefficient: float | None = Field(
         default=None, ge=0, le=1.5,
         description="Pipeline seabed lateral friction (None: line-type default 0.5)",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _nonlinear_inputs(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "nonlinear_soil" in data:
+            if data["nonlinear_soil"] is None:
+                raise ValueError("omit nonlinear_soil for an elastic seabed")
+            stiffness = data.get("stiffness")
+            if isinstance(stiffness, SeabedStiffness):
+                stiffness = stiffness.model_dump(exclude_unset=True)
+            if not isinstance(stiffness, dict) or "shear" not in stiffness:
+                raise ValueError("nonlinear_soil requires explicit shear stiffness")
+            for key, value in (("shear", stiffness["shear"]), ("normal", stiffness.get("normal", 0)),
+                               ("slope", data.get("slope", 0))):
+                try:
+                    validate.finite(key, value)
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+            if stiffness.get("normal", 0) != 0:
+                raise ValueError("elastic normal stiffness conflicts with nonlinear_soil")
+        return data
 
     @field_validator("slope", mode="before")
     @classmethod

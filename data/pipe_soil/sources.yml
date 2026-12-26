@@ -1,4 +1,4 @@
-# Sources of the seabed rows in data.json. The values themselves live in
+# Sources of the seabed and touchdown rows in data.json. Soil values live in
 # data/geotechnical/geotech_database.yaml (transcribed 2026-10-12, research
 # note on the geotechnical database issue); each locator below is the row's.
 schema_version: 1
@@ -27,3 +27,19 @@ sources:
     locators: {P30: Fig. 3, P31: Fig. 3 and text}
     retrieved: "2026-10-12"
     licence: terms not stated (US agency-funded report); cited as fact
+  S04:
+    publisher: ASME
+    title: "Randolph and Quiggin, Non-linear hysteretic seabed model for catenary pipeline contact"
+    edition_or_date: "2009, OMAE2009-79259"
+    url: https://www.orcina.com/wp-content/uploads/OMAE2009-79259.pdf
+    locators: {touchdown_stiffness: "Fig. 1, pp. 2-3, Eqs (1)-(15), pp. 4-5, normalised stiffness p. 5"}
+    retrieved: "2026-12-25"  # Date recorded in seabed_nonlinear_soil.py
+    licence: Public author copy, reuse terms not established. Numerical checks via repository tests.
+  S05:
+    publisher: digitalmodel
+    title: "Public SI model export"
+    edition_or_date: "OrcaFlex 11.6b, 2026-01-17"
+    url: https://github.com/vamseeachanta/digitalmodel/blob/3e6c000b7bef3fa962d261efa8cc57c3a870aa19/docs/domains/orcaflex/risers/production/scr.yml#L156-L167
+    locators: {touchdown_stiffness: "Environment, SeabedModel through SoilRepenetrationOffsetAfterUplift"}
+    retrieved: "2026-12-26"
+    licence: Public repository, key names only. Solver behaviour not established.
