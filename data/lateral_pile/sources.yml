@@ -58,8 +58,10 @@ sources:
     edition: August 1993
     locator: >-
       Chapter 3, Response of Stiff Clay below the Water Surface, pp. 328-335:
-      Eqs. 3.14-3.22 (static), Eqs. 3.23-3.26 (cyclic), Fig. 3.7 (A_s, A_c),
-      Table 3.2 (k), Table 3.3 (eps50); Response of Stiff Clay above the
+      Eqs. 3.14-3.22 (static), Eqs. 3.23-3.26 (cyclic), Fig. 3.7 (A_s, A_c;
+      p. 330), Table 3.2 (k, static and cyclic) and Table 3.3 (eps50): Tables
+      3.2 and 3.3 on p. 331 (PDF page 353), read first-hand 2026-12-26, with the
+      Table 3.2 footnote averaging su to 5 pile diameters; Response of Stiff Clay above the
       Water Table, pp. 336-339: step 2 (Eqs. 3.8-3.9 with average c and
       J = 0.5), Eq. 3.10 (p. 326), Eq. 3.27 and step 5 (static), Eqs.
       3.28-3.29 (cyclic); equations read from the page images (PDF SHA-256
@@ -69,7 +71,8 @@ sources:
     licence: U.S. government work (public domain)
     evidence: >-
       tests/geotechnical/test_reese_stiff_clay_py_7317.py,
-      tests/geotechnical/test_welch_reese_stiff_clay_py_7317.py
+      tests/geotechnical/test_welch_reese_stiff_clay_py_7317.py,
+      tests/geotechnical/test_reese_stiff_clay_table_average_7317.py
   caltrans-py-2026:
     publisher: California Department of Transportation, Geotechnical Services
     title: Geotechnical Design Parameters for p-y Curves
