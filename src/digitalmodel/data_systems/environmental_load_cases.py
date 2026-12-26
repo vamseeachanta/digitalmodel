@@ -86,7 +86,8 @@ MAGNITUDES = {"wave": ("hs_m", "tp_s"), "wind": ("speed_m_s",),
 
 # Every rule table of data.json; each row has a unique id and a citation_id.
 RULE_TABLES = ("return_period_rules", "combination_rules", "direction_count_rules",
-               "associated_return_period_rules", "alignment_rules")
+               "associated_return_period_rules", "alignment_rules",
+               "dominant_effect_candidate_rules")
 
 
 class RuleValidationError(ValueError):
@@ -167,6 +168,36 @@ def combination_return_periods(rules: Mapping[str, Any], rule_id: str) -> dict:
     citation = rules["citations"][row["citation_id"]]
     return {"rule": rule_id, "return_periods_years": dict(row["return_periods_years"]),
             "application": row["application"], "clause": citation["clause"],
+            "designation": citation["designation"], "date": citation["date"]}
+
+
+def dominant_effect_candidates(rules: Mapping[str, Any]) -> dict[str, Any]:
+    """Cited dominant-effect candidates (DNV-OS-E301, October 2010, Ch.2 Sec.1 A206).
+
+    Each candidate gives the dominant effect (``squall_wind`` or ``current``)
+    its return period and states the level of the other effects that act with
+    it: a return period, absent, or a probability of exceedance. The clause
+    gives no magnitudes; the caller supplies the site values at those levels.
+
+    Returns:
+        ``candidates`` (``{rule id: {"dominant", "dominant_return_period_years",
+        "wave_basis", "other_effects", "application"}}``, ``wave_basis`` None
+        where the row states none) with the ``clause``, ``designation`` and
+        ``date`` of the citation.
+    """
+    rows = rules["dominant_effect_candidate_rules"]
+    if not rows:
+        raise ValueError("no dominant-effect candidate rules in the dataset")
+    citations = {row["citation_id"] for row in rows}
+    if len(citations) != 1:
+        raise ValueError(f"candidate rules cite more than one clause: {sorted(citations)}")
+    citation = rules["citations"][citations.pop()]
+    candidates = {row["id"]: {"dominant": row["dominant"],
+                              "dominant_return_period_years": row["dominant_return_period_years"],
+                              "wave_basis": row.get("wave_basis"),
+                              "other_effects": dict(row["other_effects"]),
+                              "application": row["application"]} for row in rows}
+    return {"candidates": candidates, "clause": citation["clause"],
             "designation": citation["designation"], "date": citation["date"]}
 
 

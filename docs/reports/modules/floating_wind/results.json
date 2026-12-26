@@ -319,6 +319,25 @@
         "tp_s": 14.0
       }
     ],
+    "natural": {
+      "added_nd": [
+        5000.0,
+        10000.0,
+        10000000.0,
+        0.0,
+        2000000.0
+      ],
+      "g": 9.80665,
+      "inertia_kg_m2": [
+        20000000000.0,
+        20000000000.0,
+        10000000000.0
+      ],
+      "k33_n_per_m": 300000.0,
+      "k55_n_m_per_rad": 2000000000.0,
+      "mass_kg": 10000000.0,
+      "rho": 1025.0
+    },
     "qualification": {
       "mature_semi": [
         7,
@@ -494,6 +513,22 @@
         3000.0,
         3500.0
       ]
+    }
+  },
+  "natural": {
+    "f39_zero_iterations": "ValueError: iterations must be a positive integer, got 0",
+    "f40_negative_pitch": "ValueError: pitch stiffness eigenvalue is not positive (-3.30378)",
+    "f40_periods_s": {
+      "heave": 16.264121,
+      "pitch": 6.405122,
+      "surge": 56.036633,
+      "yaw": 37.848805
+    },
+    "periods_s": {
+      "heave": 49.811293,
+      "pitch": 24.052641,
+      "surge": 65.33549,
+      "yaw": 125.128545
     }
   },
   "packaged_calibration": {
