@@ -627,6 +627,15 @@ docs/reports/*
 !/docs/reports/modules/well_barriers/changes.json
 !/docs/reports/modules/well_barriers/results.json
 !/docs/reports/modules/well_barriers/manifest.json
+
+# safety_case module report (#7987)
+!/docs/reports/modules/safety_case/
+/docs/reports/modules/safety_case/*
+!/docs/reports/modules/safety_case/README.md
+!/docs/reports/modules/safety_case/index.html
+!/docs/reports/modules/safety_case/changes.json
+!/docs/reports/modules/safety_case/results.json
+!/docs/reports/modules/safety_case/manifest.json
 # jumper_installation module report (#8000)
 !/docs/reports/modules/jumper_installation/
 /docs/reports/modules/jumper_installation/*
@@ -643,6 +652,14 @@ docs/reports/*
 !/docs/reports/modules/pipe_cross_section/changes.json
 !/docs/reports/modules/pipe_cross_section/results.json
 !/docs/reports/modules/pipe_cross_section/manifest.json
+# riser_study module report (#7989)
+!/docs/reports/modules/riser_study/
+/docs/reports/modules/riser_study/*
+!/docs/reports/modules/riser_study/README.md
+!/docs/reports/modules/riser_study/index.html
+!/docs/reports/modules/riser_study/changes.json
+!/docs/reports/modules/riser_study/results.json
+!/docs/reports/modules/riser_study/manifest.json
 # signal_processing core module report (#7847)
 !/docs/reports/modules/signal_processing/
 /docs/reports/modules/signal_processing/*
@@ -1102,6 +1119,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_signal_processing_module_report.py
 !/scripts/reports/build_viv_analysis_module_report.py
 !/scripts/reports/build_well_barriers_module_report.py
+!/scripts/reports/build_safety_case_module_report.py
 !/scripts/reports/build_materials_module_report.py
 !/scripts/reports/build_production_engineering_module_report.py
 !/scripts/reports/build_reservoir_module_report.py
@@ -1109,6 +1127,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_floating_wind_module_report.py
 !/scripts/reports/build_drilling_riser_module_report.py
 !/scripts/reports/build_geotechnical_module_report.py
+!/scripts/reports/build_riser_study_module_report.py
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
