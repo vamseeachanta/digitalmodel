@@ -1007,7 +1007,8 @@ def fire_water_demand(
     offtakes must total the demand, and the pump head is set by the governing
     offtake node. A ``ring_main`` with ``pipes`` is the keyword set of
     ``ring_main_mesh`` (cross-connections, further supplies at stated flows),
-    with the same rule.
+    with the same rule; the pump check is refused when it has further supplies
+    (``supply_flows_m3_h``), since its head assumes they run.
     ``pump_systems`` are ``{"name", "flow_m3_h", "head_m", "common_mode"}``;
     ``redundancy`` is ``{"required_independent_systems", "capacity_fraction",
     "standard", "edition", "clause"}``.
@@ -1062,6 +1063,11 @@ def fire_water_demand(
         if "pump_head_m" not in result:
             raise ValueError("pump check needs ring_main and remote_pressure_required_kpa "
                              "to set the pump head")
+        if ring_main.get("supply_flows_m3_h"):
+            raise ValueError(
+                "pump check with ring_main supply_flows_m3_h is not established: the head is "
+                "found with the further supplies running, not the duty each pump system "
+                "must meet on its own")
         if not isinstance(redundancy, dict):
             raise ValueError("redundancy must be a mapping")
         criteria = PumpRedundancyCriteria(

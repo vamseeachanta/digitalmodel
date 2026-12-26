@@ -184,3 +184,20 @@ def test_bad_mesh_inputs_are_refused(bad, match):
     kw.update(bad)
     with pytest.raises(ValueError, match=match):
         ring_main_mesh(**kw)
+
+
+def test_pump_redundancy_with_an_assisting_supply_is_refused():
+    # The head found with a second supply running is not the duty each pump
+    # system must meet on its own, so the redundancy check is refused.
+    zones = [{"name": "a", "area_m2": 600.0, "application_rate_lpm_m2": 10.0}]
+    network = dict(PIPE, pipes=_pipes(TWO_LOOPS), supply_node="0",
+                   offtakes_m3_h={"2": 200.0, "4": 160.0}, supply_flows_m3_h={"3": 100.0})
+    redundancy = {"required_independent_systems": 2, "capacity_fraction": 1.0,
+                  "standard": "user basis", "edition": "project", "clause": "pumps"}
+    pumps = [{"name": "p1", "flow_m3_h": 400.0, "head_m": 120.0,
+              "common_mode": {"power": "A"}},
+             {"name": "p2", "flow_m3_h": 400.0, "head_m": 120.0, "common_mode": {"power": "A"}}]
+    with pytest.raises(ValueError, match="supply_flows_m3_h"):
+        fire_water_demand(deluge_zones=zones, rate_basis=BASIS, ring_main=network,
+                          remote_pressure_required_kpa=700.0, pump_systems=pumps,
+                          redundancy=redundancy)
