@@ -11,11 +11,10 @@ length and head in m, power in W.
   2008 viscosity), retrieved 26 Dec 2026. Between rows the properties are
   linear in temperature; they are evaluated at the mean of supply and return,
   and the supply and return temperatures must both lie on the 5 to 15 degC
-  rows (a value within rel 1e-9 of an edge counts as on it).
+  rows. The input limits are inclusive without rounding.
   Glycol mixtures are not tabulated here: their properties are not established
   and a caller with a glycol loop should not use this screen.
-* Plant count: n = ceil(load / unit capacity) units carry the design day (a
-  ratio within rel 1e-9 of a whole number counts as it);
+* Plant count: n = ceil(load / unit capacity) units carry the design day.
   "N" installs n, "N+1" installs n + 1 and "2N" installs 2n. The spare capacity
   is installed capacity minus load, also with one unit out of service.
   Chillers are counted on heat load and pumps on flow. Which redundancy a site
@@ -66,16 +65,18 @@ NIST_WATER_ISOBAR_0101325_MPA: tuple[tuple[float, float, float, float], ...] = (
 )
 WATER_SOURCE = ("NIST Chemistry WebBook SRD 69, Thermophysical Properties of Fluid Systems, "
                 "water, isobar 0.101325 MPa, 5 to 15 degC (retrieved 2026-12-26)")
+FLOW_CHECK = (
+    "Evaporator mass flow only: LBNL Buildings v12.0.0, EnergyPlus "
+    "IndirectAbsorptionChiller.dat, columns 2-5 at 25800 and 26400 s "
+    "(lines 446 and 456). Screening result. Verify with a qualified engineer before use."
+)
 REDUNDANCY = ("N", "N+1", "2N")
 
 
 def _table_temperature(name: str, value: Any) -> float:
-    """A finite temperature on the 5 to 15 degC rows; within rel 1e-9 of an edge snaps to it."""
+    """A finite temperature within the tabulated range."""
     t = finite(name, value)
     lo, hi = NIST_WATER_ISOBAR_0101325_MPA[0][0], NIST_WATER_ISOBAR_0101325_MPA[-1][0]
-    for edge in (lo, hi):
-        if math.isclose(t, edge, rel_tol=1e-9):
-            t = edge
     try:
         return in_range(name, t, lo, hi)
     except ValueError:
@@ -100,17 +101,28 @@ def water_properties(temperature_c: float) -> dict[str, float]:
             "dynamic_viscosity_pa_s": mu, "kinematic_viscosity_m2_s": mu / rho}
 
 
+def _redundancy(name: str, value: str) -> str:
+    if not isinstance(value, str) or value not in REDUNDANCY:
+        raise ValueError(f"{name} must be one of {REDUNDANCY}, got {value!r}")
+    return value
+
+
 def plant_count(load: float, unit_capacity: float, redundancy: str) -> dict[str, Any]:
     """Units that carry ``load`` and the installed count for N, N+1 or 2N (same units)."""
     q = positive("load", load)
     u = positive("unit_capacity", unit_capacity)
-    if not isinstance(redundancy, str) or redundancy not in REDUNDANCY:
-        raise ValueError(f"redundancy must be one of {REDUNDANCY}, got {redundancy!r}")
-    ratio = q / u
-    n = max(1, round(ratio)) if math.isclose(ratio, round(ratio), rel_tol=1e-9) else math.ceil(ratio)
+    _redundancy("redundancy", redundancy)
+    ratio = finite("load / unit_capacity", q / u)
+    if ratio >= 2**53:
+        raise ValueError("load / unit_capacity exceeds single-unit resolution")
+    # Check the actual capacity before rounding down at a whole-unit boundary.
+    n = math.floor(ratio)
+    if n * u < q:
+        n += 1
     installed = {"N": n, "N+1": n + 1, "2N": 2 * n}[redundancy]
+    capacity = finite("installed_capacity", installed * u)
     return {"redundancy": redundancy, "required": n, "installed": installed,
-            "installed_capacity": installed * u, "spare_capacity": installed * u - q,
+            "installed_capacity": capacity, "spare_capacity": capacity - q,
             "spare_capacity_one_unit_out": (installed - 1) * u - q}
 
 
@@ -121,15 +133,17 @@ def select_bore(flow_m3_s: float, candidate_bores_m: Sequence[float],
     limit = positive("velocity_limit_m_s", velocity_limit_m_s)
     if not isinstance(candidate_bores_m, (list, tuple)) or not candidate_bores_m:
         raise ValueError("candidate_bores_m must be a non-empty list or tuple of bores in m")
-    bores = sorted(positive(f"candidate_bores_m[{i}]", d) for i, d in enumerate(candidate_bores_m))
-    for d in bores:
-        v = q / (math.pi * d * d / 4.0)
-        if v <= limit or math.isclose(v, limit, rel_tol=1e-9):
+    candidates = []
+    for i, diameter in enumerate(candidate_bores_m):
+        d = positive(f"candidate_bores_m[{i}]", diameter)
+        area = positive(f"candidate_bores_m[{i}] area", math.pi * (d * d) / 4.0)
+        candidates.append((d, positive("velocity_m_s", q / area)))
+    for d, v in sorted(candidates):
+        if v <= limit:
             return {"status": "sized", "bore_m": d, "velocity_m_s": v}
-    v = q / (math.pi * bores[-1] ** 2 / 4.0)
     return {"status": "not established", "bore_m": None, "velocity_m_s": None,
-            "gap": (f"no candidate bore keeps {q:.6g} m3/s at or below {limit:.3f} m/s "
-                    f"(largest {bores[-1]:.3f} m gives {v:.3f} m/s)")}
+            "gap": (f"no candidate bore keeps {q:.6g} m3/s at or below {limit} m/s "
+                    f"(largest {d} m gives {v} m/s)")}
 
 
 def _not_none(name: str, spec: dict[str, Any], key: str) -> Any:
@@ -157,6 +171,9 @@ def _pipe_loss(name: str, spec: Any, flow: float, bores, limit, water) -> dict[s
     # The bulk modulus is not used by the head loss and is not tabulated here.
     fluid = Fluid(water["density_kg_m3"], math.nan, water["kinematic_viscosity_m2_s"])
     loss = pipe_head_loss(pipe, flow, fluid=fluid)
+    positive(f"{name}.head_loss_m", loss.head_loss_m)
+    positive(f"{name}.reynolds", loss.reynolds)
+    positive(f"{name}.friction_head_m", loss.friction_head_m)
     return {**pick, "flow_m3_s": flow, "reynolds": loss.reynolds,
             "friction_factor": loss.friction_factor, "friction_head_m": loss.friction_head_m,
             "minor_head_m": loss.minor_head_m, "head_loss_m": loss.head_loss_m}
@@ -176,7 +193,8 @@ def chilled_water_plant_screen(
     ``flow_fraction`` (0 to 1] of the plant flow and is the index circuit.
     ``length_m`` is the supply plus return length; a friction key given as
     None is refused. Non-real inputs raise TypeError. ``pump_redundancy``
-    defaults to ``redundancy``. Shaped for the Deckhand tool
+    defaults to ``redundancy``. The optional ``delta_t_range_k`` takes positive
+    inclusive limits. Shaped for the Deckhand tool
     ``chilled_water_plant_screen``.
     """
     it = positive("it_load_kw", it_load_kw)
@@ -198,16 +216,18 @@ def chilled_water_plant_screen(
     if delta_t_range_k is not None:
         if not isinstance(delta_t_range_k, (list, tuple)) or len(delta_t_range_k) != 2:
             raise ValueError("delta_t_range_k must be (low, high) in K")
-        lo, hi = (finite(f"delta_t_range_k[{i}]", x) for i, x in enumerate(delta_t_range_k))
+        lo, hi = (positive(f"delta_t_range_k[{i}]", x) for i, x in enumerate(delta_t_range_k))
         if lo > hi:
             raise ValueError(f"delta_t_range_k low must not exceed high, got {lo!r} and {hi!r}")
         dt = flow.delta_t_k
-        on_edge = math.isclose(dt, lo, rel_tol=1e-9) or math.isclose(dt, hi, rel_tol=1e-9)
-        if not (lo <= dt <= hi or on_edge):
-            warnings.append(f"delta T {flow.delta_t_k:.3f} K is outside the stated range "
-                            f"{lo:.3f} to {hi:.3f} K")
+        if not lo <= dt <= hi:
+            # Extra digits distinguish a shortfall that rounds to the limit.
+            fmt = "" if round(dt, 3) in (round(lo, 3), round(hi, 3)) else ".3f"
+            warnings.append(f"delta T {dt:{fmt}} K is outside the stated range "
+                            f"{lo:{fmt}} to {hi:{fmt}} K")
     chillers = plant_count(load_kw, chiller_capacity_kw, redundancy)
-    pumps = plant_count(q, pump_capacity_m3_s, pump_redundancy or redundancy)
+    pump_mode = redundancy if pump_redundancy is None else _redundancy("pump_redundancy", pump_redundancy)
+    pumps = plant_count(q, pump_capacity_m3_s, pump_mode)
     main_r = _pipe_loss("main", main, q, candidate_bores_m, velocity_limit_m_s, water)
     branch_r = None
     if branch is not None:
@@ -246,6 +266,7 @@ def chilled_water_plant_screen(
         "warnings": warnings,
         "references": [
             WATER_SOURCE,
+            FLOW_CHECK,
             "energy balance Q = m cp dT (thermal.liquid_cooling.coolant_flow)",
             "Darcy-Weisbach with Colebrook-White and minor losses "
             "(process_piping.hydraulics.pipe_head_loss)",
@@ -253,7 +274,7 @@ def chilled_water_plant_screen(
         ],
         "not_established": [
             "glycol mixture properties", "velocity limit basis (caller value)",
-            "equipment pressure drops (caller fixed head)", "comparison with a published "
-            "hydronic worked example",
+            "equipment pressure drops (caller fixed head)",
+            "published comparison for plant counts, loop hydraulics and pump power",
         ],
     }

@@ -1,0 +1,1 @@
+- Two published EnergyPlus cases check chilled-water mass flow. The screen rejects invalid pump settings and prevents rounding from masking capacity or velocity shortfalls (part of #8043).

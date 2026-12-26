@@ -1,7 +1,7 @@
-"""Issue #8043: chilled-water plant and loop sizing screen, checked by hand.
+"""Issue #8043: chilled-water plant hand checks and published evaporator flows.
 
-Water properties are the NIST Chemistry WebBook (SRD 69) isobar at
-0.101325 MPa; every other input is synthetic.
+Water properties use NIST Chemistry WebBook SRD 69, isobar 0.101325 MPa.
+Inputs outside the EnergyPlus rows below are assumed.
 """
 
 import datetime
@@ -162,18 +162,20 @@ def test_each_endpoint_must_be_within_the_nist_rows(supply, ret):
         chilled_water_plant_screen(**dict(BASE, supply_c=supply, return_c=ret))
 
 
-@pytest.mark.parametrize("supply, ret", [(5.0, 3 * 0.1 * 50), (5 - 1e-12, 15 + 1e-12)])
-def test_endpoints_on_the_table_edges_are_accepted(supply, ret):
-    # 3 * 0.1 * 50 is 15.000000000000002 in binary; it counts as on the 15 C row.
+def test_endpoints_on_the_table_edges_are_accepted():
+    supply, ret = 5.0, 15.0
     r = chilled_water_plant_screen(**dict(BASE, supply_c=supply, return_c=ret))
     assert r["flow"]["delta_t_k"] == pytest.approx(10.0, rel=1e-9)
     assert r["water"]["temperature_c"] == pytest.approx(10.0, rel=1e-9)
     assert water_properties(ret)["density_kg_m3"] == 999.103
 
 
-def test_just_outside_the_table_edge_is_refused():
+@pytest.mark.parametrize("supply, ret", [
+    (7.0, 15.001), (5.0, 3 * 0.1 * 50), (5 - 1e-12, 15.0), (5.0, 15 + 1e-12),
+])
+def test_just_outside_the_table_edge_is_refused(supply, ret):
     with pytest.raises(ValueError, match="5 to 15"):
-        chilled_water_plant_screen(**dict(BASE, supply_c=7.0, return_c=15.001))
+        chilled_water_plant_screen(**dict(BASE, supply_c=supply, return_c=ret))
 
 
 @pytest.mark.parametrize("leg", ["main", "branch"])
@@ -206,14 +208,14 @@ def test_non_real_scalars_are_type_error(name, bad):
         chilled_water_plant_screen(**dict(BASE, **{name: bad}))
 
 
-def test_edges_count_as_on_them():
-    # 1050.0000001 / 350 is 3 within rel 1e-9: three units, not four.
-    assert plant_count(1050.0000001, 350.0, "N")["required"] == 3
+def test_small_shortfalls_require_more_capacity_and_a_larger_bore():
+    # Three units leave a negative margin, however small.
+    assert plant_count(1050.0000001, 350.0, "N")["required"] == 4
     assert plant_count(1050.01, 350.0, "N")["required"] == 4
-    # A flow giving exactly the limit on the 0.2 m bore, built as callers do.
+    # Flow just above the limit on the 0.2 m bore.
     q = 2.0 * math.pi * 0.2 ** 2 / 4.0 * (1 + 1e-12)
-    assert select_bore(q, [0.15, 0.2, 0.25], 2.0)["bore_m"] == 0.2
-    # 13.1 - 7.1 is 5.999999999999999 in binary; it is on the stated 6 K edge.
+    assert select_bore(q, [0.15, 0.2, 0.25], 2.0)["bore_m"] == 0.25
+    # The 6 K edge itself is included.
     r = chilled_water_plant_screen(**dict(BASE, supply_c=7.1, return_c=13.1, delta_t_range_k=(6.0, 9.0)))
     assert r["warnings"] == []
 
@@ -227,3 +229,86 @@ def test_range_and_branch_inputs_are_refused(change, error, match):
     with pytest.raises(error, match=match):
         chilled_water_plant_screen(**dict(BASE, **change))
 
+
+# LBNL Buildings v12.0.0, Fluid.Chillers.Validation.AbsorptionIndirectSteam_EnergyPlus.
+# https://github.com/lbl-srg/modelica-buildings/blob/v12.0.0/Buildings/Resources/Data/Fluid/Chillers/Validation/IndirectAbsorptionChiller/IndirectAbsorptionChiller.dat#L445-L456
+# Columns 2-5 are cooling W, inlet (return) C, outlet (supply) C and kg/s.
+# The publication checks evaporator mass flow only. See thermal/README.md
+# for the assumed loop and the independent hand calculation.
+@pytest.mark.parametrize(
+    "watts, return_c, published, hand_mass, hand_l_s, bore, duty_pumps, head, shaft",
+    [
+        pytest.param(7908, 14.88, 0.2301, 0.22966782, 0.22975303, 0.015, 1, 7.64298, 22.9521, id="25800s"),
+        pytest.param(6708, 11.09, 0.3620, 0.36159693, 0.36167215, 0.020, 2, 6.62178, 31.3082, id="26400s"),
+    ],
+)
+def test_energyplus_evaporator_flow_and_assumed_loop(
+    watts, return_c, published, hand_mass, hand_l_s, bore, duty_pumps, head, shaft
+):
+    result = chilled_water_plant_screen(
+        it_load_kw=watts / 1000, supply_c=6.67, return_c=return_c,
+        chiller_capacity_kw=10, redundancy="N+1", pump_capacity_m3_s=0.0003,
+        velocity_limit_m_s=1.5, candidate_bores_m=[0.015, 0.020],
+        main={"length_m": 20, "friction_factor": 0.02, "minor_loss_k": 4},
+        fixed_head_m=5, pump_efficiency=0.75,
+    )
+    flow = result["flow"]
+    # Assumed 0.3% comparison band allows for property and row precision differences.
+    assert flow["mass_flow_kg_s"] == pytest.approx(published, rel=0.003)
+    assert flow["mass_flow_kg_s"] == pytest.approx(hand_mass, abs=5e-9)
+    assert flow["volume_flow_l_s"] == pytest.approx(hand_l_s, abs=5e-9)
+    assert result["chillers"]["required"] == 1
+    assert result["chillers"]["installed"] == 2
+    assert result["main"]["bore_m"] == bore
+    assert result["pumps"]["required"] == duty_pumps
+    assert result["pumps"]["installed"] == duty_pumps + 1
+    assert result["pump_head_m"] == pytest.approx(head, abs=5e-6)
+    assert result["pump_power"]["shaft_power_w"] == pytest.approx(shaft, abs=5e-5)
+    assert any("IndirectAbsorptionChiller.dat" in ref for ref in result["references"])
+    assert any("hydraulic" in gap for gap in result["not_established"])
+
+
+def test_energyplus_previous_row_exceeds_water_range():
+    # 25,740 s, line 445. A valid mean does not qualify a 15.30 C return.
+    with pytest.raises(ValueError, match="return_c"):
+        chilled_water_plant_screen(**dict(BASE, it_load_kw=7.988, non_it_load_kw=0,
+                                          supply_c=6.67, return_c=15.30))
+
+
+@pytest.mark.parametrize("bad", [False, 0, "", [], "invalid", math.nan])
+def test_invalid_pump_redundancy_cannot_inherit_chiller_setting(bad):
+    with pytest.raises(ValueError, match="pump_redundancy"):
+        chilled_water_plant_screen(**dict(BASE, pump_redundancy=bad))
+
+
+@pytest.mark.parametrize("bad", [None, True, "1", math.nan, math.inf, 0, -1])
+def test_delta_t_limits_require_positive_numbers(bad):
+    with pytest.raises((TypeError, ValueError), match="delta_t_range_k"):
+        chilled_water_plant_screen(**dict(BASE, delta_t_range_k=(bad, 6)))
+
+
+def test_undersized_main_cannot_establish_pump_duty():
+    # A limit just below the hand velocity still rules out this bore.
+    r = chilled_water_plant_screen(**dict(BASE, candidate_bores_m=[0.2],
+                                          velocity_limit_m_s=1.264968721))
+    assert r["main"]["status"] == "not established"
+    assert r["pump_head_m"] is None
+    assert r["pump_power"]["status"] == "not established"
+
+
+def test_delta_t_just_below_the_stated_range_warns():
+    r = chilled_water_plant_screen(**dict(BASE, delta_t_range_k=(6.000000001, 7)))
+    assert any("outside" in warning and "6.000000001" in warning for warning in r["warnings"])
+
+
+@pytest.mark.parametrize("change, match", [
+    ({"candidate_bores_m": [1e-200]}, "candidate_bores_m"),
+    ({"candidate_bores_m": [0.2, 1e200]}, "candidate_bores_m"),
+    ({"candidate_bores_m": [1e200]}, "candidate_bores_m"),
+    ({"chiller_capacity_kw": 1e-20}, "unit_capacity"),
+    ({"chiller_capacity_kw": 1e-310}, "unit_capacity"),
+    ({"pump_capacity_m3_s": 1e308}, "installed_capacity"),
+])
+def test_out_of_range_arithmetic_is_refused(change, match):
+    with pytest.raises(ValueError, match=match):
+        chilled_water_plant_screen(**dict(BASE, **change))

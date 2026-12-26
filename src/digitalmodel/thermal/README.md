@@ -35,3 +35,59 @@ For an external isothermal plate, the two plate functions return length-average 
 The equations follow *Fundamentals of Heat and Mass Transfer*, 7th ed., chapters 3, 7 and 8. The mixed-plate correlation and its range are given in section 7.2.3, Eq. 7.38 and Table 7.7.
 
 Eleven closed-form vectors for these relations are in `tests/fixtures/test_vectors/thermal/closed_form_thermal.yaml`. Their outputs were evaluated with Python `math` outside digitalmodel, and `tests/thermal/test_closed_form_thermal_vectors_161.py` checks the engine against them at a relative tolerance of 1e-12 (issue 161).
+
+## Chilled-water plant sizing check (#8043)
+
+At the assumed 1.5 m/s limit, the smaller load needs the larger pipe.
+The temperature rise falls from 8.21 K to 4.42 K, so flow increases.
+The 15 mm bore would reach 2.047 m/s in the second case. The 20 mm bore
+leaves 0.349 m/s of margin.
+
+| Time (s) | Cooling (W) | Supply → return (°C) | Published (kg/s) | Screen (kg/s) | Difference |
+|---:|---:|---:|---:|---:|---:|
+| 25,800 | 7,908 | 6.67 → 14.88 | 0.2301 | 0.229668 | −0.188% |
+| 26,400 | 6,708 | 6.67 → 11.09 | 0.3620 | 0.361597 | −0.111% |
+
+Table 1. Evaporator mass flow against the public EnergyPlus simulation in
+[LBNL Buildings v12.0.0, IndirectAbsorptionChiller.dat, lines 446 and 456](https://github.com/lbl-srg/modelica-buildings/blob/v12.0.0/Buildings/Resources/Data/Fluid/Chillers/Validation/IndirectAbsorptionChiller/IndirectAbsorptionChiller.dat#L445-L456).
+Use zero-based columns 2–5 for cooling duty, inlet, outlet and mass flow.
+The evaporator outlet supplies the loop. The preceding point at 25,740 s
+has a 15.30 °C inlet and exceeds the screen's 15 °C limit.
+
+The [validation model, lines 152–160](https://github.com/lbl-srg/modelica-buildings/blob/v12.0.0/Buildings/Fluid/Chillers/Validation/AbsorptionIndirectSteam_EnergyPlus.mo#L152-L160)
+identifies the EnergyPlus 9.2 example. The exact simulation build is
+not established. The assumed comparison tolerance is ±0.3% of published
+mass flow to allow for water property differences and rounded inputs.
+The hand checks use the precision of the last digit shown in the tests.
+
+### Hand calculation
+
+Interpolate [NIST Chemistry WebBook SRD 69, water](https://webbook.nist.gov/cgi/fluid.cgi?ID=C7732185&Action=Page),
+0.101325 MPa isobar, at the mean temperature. The 10 and 11 °C rows
+give 4193.951 J/(kg K) and 999.62915 kg/m³ at 10.775 °C. The 8 and 9 °C
+rows give 4197.0684 J/(kg K) and 999.79204 kg/m³ at 8.88 °C.
+
+- At 25,800 s, 7908 / (4193.951 × 8.21) = 0.22966782 kg/s.
+  Dividing by density gives 0.22975303 L/s after conversion.
+- At 26,400 s, 6708 / (4197.0684 × 4.42) = 0.36159693 kg/s.
+  The same conversion gives 0.36167215 L/s.
+
+For the assumed loop, assign the entire load to IT, use 10 kW chillers,
+0.30 L/s pumps and N+1 for each. One duty chiller plus one spare covers
+both cases. Pump duty rises from one to two units, plus one spare.
+Assume a 20 m round trip, Darcy factor 0.02, minor loss coefficient 4,
+5 m fixed head and 75% pump efficiency. With flow Q in m³/s and bore D
+in m, v = 4Q/(πD²), H = 5 + (0.02 × 20/D + 4)v²/(2g) and shaft power
+is mass flow × g × H / 0.75, with g = 9.80665 m/s².
+
+| Time (s) | Bore (mm) | Velocity (m/s) | Head (m) | Shaft power (W) |
+|---:|---:|---:|---:|---:|
+| 25,800 | 15 | 1.30014 | 7.64298 | 22.9521 |
+| 26,400 | 20 | 1.15124 | 6.62178 | 31.3082 |
+
+Table 2. Hand checks for the assumed loop. Published comparisons for
+unit counts, hydraulics and power are not established.
+
+Run `python -m pytest tests/thermal/test_chilled_water_plant_8043.py`.
+
+Screening result. Verify with a qualified engineer before use.
