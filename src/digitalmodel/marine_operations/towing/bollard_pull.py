@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
 
+from ._validation import efficiency as check_efficiency
 from ._validation import nonnegative, positive
 
 
@@ -28,8 +29,7 @@ def check_bollard_pull(
     """
     positive(continuous_bp_n=continuous_bp_n)
     nonnegative(required_pull_n=required_pull_n)
-    if not 0 < efficiency <= 1:
-        raise ValueError("efficiency must be in (0, 1]")
+    efficiency = check_efficiency(efficiency)
     effective = continuous_bp_n * efficiency
     return BollardPullCheck(
         required_pull_n / efficiency, effective, effective - required_pull_n

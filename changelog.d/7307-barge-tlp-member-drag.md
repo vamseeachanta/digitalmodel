@@ -1,0 +1,1 @@
+- floating wind: the ITI barge and MIT/NREL TLP OrcaFlex generator specs carry the HydroDyn member strip-theory drag as diagonal hull quadratic damping (barge surge 92.52716 kN/(m/s)^2, pitch 1480.43456 kN.m/(rad/s)^2); `member_quadratic_damping` gains `axial_drag="omit"` and `marine_growth_depths=0`; axial (heave) member drag is not represented (#7307).

@@ -205,17 +205,20 @@ def test_completed_run_checks_independent_force_balance(tmp_path, monkeypatch):
     pressure = 1000.0 * velocity**2 / 2
     drag = cylinder_tests.CYLINDER_RE100_CD * pressure * area
     frequency = cylinder_tests.CYLINDER_RE100_STROUHAL * velocity / cfg.diameter
-    count, cycles = 64, 5
+    cycles = 20
+    count = 64 * cycles
     fs = frequency * count / cycles
     times = np.arange(count) / fs
+    # A start-up drag spike in the first 3 cycles, outside the last 15.
+    startup = np.where(np.arange(count) < 3 * 64, drag, 0.0)  # doubles drag
     history = SimpleNamespace(
         times=times,
-        total_fx=np.full(count, drag),
-        total_fy=np.sin(2 * np.pi * frequency * times),
+        total_fx=drag + startup,
+        total_fy=np.sin(2 * np.pi * frequency * times + 0.1),
     )
-    assert np.mean(history.total_fx) / (pressure * area) == pytest.approx(
-        cylinder_tests.CYLINDER_RE100_CD
-    )
+    # The whole-record mean (Cd 1.5525) misses the 5 % gate; the settled one does not.
+    whole_cd = np.mean(history.total_fx) / (pressure * area)
+    assert whole_cd == pytest.approx(1.35 * 1.15)
     monkeypatch.setattr(cylinder_tests, "solver_capable", lambda path: True)
 
     def completed(runner, case):

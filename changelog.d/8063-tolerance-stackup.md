@@ -1,0 +1,1 @@
+- Add a one-dimensional tolerance stack-up screen `digitalmodel.specialized.manufacturing.tolerance_stackup.tolerance_stackup_1d` (worst case, RSS, Monte Carlo, Cp and Cpk per NIST/SEMATECH 6.1.6); the DFM feature check remains open (part of #8063).

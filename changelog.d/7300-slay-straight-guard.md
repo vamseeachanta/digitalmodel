@@ -1,0 +1,1 @@
+- `slay_stinger` refuses a support path with straight-section supports when the first curved roller is not at the curve start, because the generator writes those supports at that roller's rewritten z offset (#7300).

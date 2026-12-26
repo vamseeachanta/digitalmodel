@@ -30,15 +30,20 @@ Method
 2. **Match** compartments by centroid, because names differ between models:
 
    * pass 1, one to one: every centroid component within ``tolerance_m`` and the gross volume
-     within ``volume_tolerance``;
+     within ``volume_tolerance`` of side A's, ``|B - A| / A``;
    * pass 2, groups: one tank on one side against two to ``max_group`` tanks on the other.
      The group's centroid is the volume-weighted mean of its members and its volume, weight
-     and free-surface moment are their sums; the same centroid and volume tests apply;
+     and free-surface moment are their sums; the same centroid test and the same A-relative
+     volume test apply whichever side holds the group;
    * pass 3, one to one on centroid only, every tolerance times ``loose_factor``: these are
      the pairs whose volume disagrees (a partial definition or an un-deducted void).
 
-   Each pass is greedy on the normalised centroid distance, with names breaking ties, so the
-   result does not depend on row order.
+   Passes 1 and 3 are greedy on the normalised centroid distance, with names breaking ties.
+   Pass 2 visits the single tanks from the largest gross volume down, first in A, then in
+   B, and repeats until no group is found. For each single it keeps the ``group_candidates``
+   nearest tanks of the other side and picks the group with the smallest A-relative volume
+   error, then the smallest centroid distance, then the fewest members, then the name. No
+   pass depends on row order.
 3. **Report** for each match the % difference ``(B - A) / A * 100`` of volume, weight and
    FSM as reported, and of volume and weight at equal permeability and SpGr (gross volume
    ``V / mu``, weight ``W / (mu * SpGr)``), with the centroid differences in metres.
@@ -52,13 +57,22 @@ Method
      ``partial_volume_fraction`` below the larger's and its TCG lies at least
      ``outboard_shift_m`` further outboard;
    * ``un-deducted void``: the gross volume of one side is at least ``void_volume_fraction``
-     higher and the centroid has moved by at least ``centroid_shift_m``;
+     higher and the largest single-axis centroid change (not the vector distance) is at
+     least ``centroid_shift_m``;
    * ``permeability or SpGr convention``: the reported volume, weight or FSM differs by more than
      ``convention_fraction`` while the value at equal permeability and SpGr agrees within it;
    * ``weight differs from volume x SpGr``: inside one table, ``weight_t`` disagrees with
-     ``volume_m3 * spgr`` (net basis) by more than ``convention_fraction``.
+     ``volume_m3 * spgr`` (net basis) by more than ``convention_fraction``. Each member of a
+     group is checked on its own and named, so errors of opposite sign cannot cancel.
 
+   "At least" and "within" include the limit, with a roundoff allowance of 1e-9 (so
+   ``40.05 - 40 = 0.04999999999999716`` m meets 0.05 m); "more than" excludes it. A NaN
+   difference is never "within" a limit.
    A flag is a screening indication for the reviewer, not a finding on the model.
+
+   Every default threshold is a project choice, not a value from a code or standard:
+   matching tolerance 1.0, 0.5, 0.5 m and 10 % volume, groups of up to 4 from 8 candidates,
+   centroid-only pass at 3.0, 1.5, 1.5 m; flags at 20 % and 0.10 m, 3 % and 0.05 m, 0.5 %.
 
 Free-surface moment
 -------------------
@@ -67,9 +81,22 @@ The free-surface moment of a rectangular tank of length ``l`` (along the ship) a
 surface times the liquid density). A longitudinal centre-line bulkhead halves ``b`` in each
 tank and so quarters the total; a group of two half tanks therefore reads -75 % FSM against
 the undivided tank. That is a real difference in free-surface effect, reported as such.
+The formula ``M_fs = l * b**3 * rho / 12`` and the sum of the moments of the tanks are in
+UK MCA, MSIS 43 Rev 05.23, Part B, Annex 1, 2.1.1, p. 103. The synthetic examples also
+scale FSM by the permeability; whether a source program does so is not established. The
+equal-basis FSM ``FSM / (mu * SpGr)`` compares like with like only when both programs
+scale FSM by the volume permeability. A group's equal-basis weight and FSM are the sums of
+each member's own normalised value.
 
-Missing values in ``permeability``, ``spgr``, ``weight_t`` or ``fsm_tm`` leave the affected
-differences as ``None`` (not established); they are never taken as zero.
+Missing values in ``spgr``, ``weight_t`` or ``fsm_tm`` leave the affected differences as
+``None`` (not established); they are never taken as zero. A missing ``permeability`` does
+the same on a ``"gross"`` table. On a ``"net"`` table (the default) it is an exception:
+the gross volume, which every matching pass uses, is not established, so the row is
+rejected with that reason and takes no part. Give that table as ``"gross"`` when its
+``volume_m3`` is the moulded volume.
+
+The command line refuses an output path that names an input table, or one file for both
+outputs (also through a link), before it writes anything.
 
 Command line::
 
@@ -84,6 +111,8 @@ import csv
 import itertools
 import math
 import numbers
+import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional, Sequence
@@ -148,21 +177,37 @@ class Compartment:
     weight_t: Optional[float]
     centroid_m: tuple                 # (LCG, TCG, VCG) in the common frame
     fsm_tm: Optional[float]
+    members: tuple = ()               # the single compartments of a group; () for a single
 
     @property
     def name(self) -> str:
         return " + ".join(self.names)
 
     @property
+    def singles(self) -> tuple:
+        """The single compartments this row stands for (itself when it is not a group)."""
+        return self.members or (self,)
+
+    @property
     def weight_equal_basis(self) -> Optional[float]:
-        """Weight at permeability 1 and SpGr 1: ``W / (mu * SpGr)`` on the net basis."""
+        """Weight at permeability 1 and SpGr 1: ``W / (mu * SpGr)`` on the net basis.
+
+        A group sums each member's own normalised weight; dividing the summed weight by a
+        mean permeability and SpGr would be wrong when the members differ."""
+        if self.members:
+            return _sum_or_none([m.weight_equal_basis for m in self.members])
         if self.weight_t is None or self.permeability is None or self.spgr is None:
             return None
         return self.weight_t / (self.permeability * self.spgr)
 
     @property
     def fsm_equal_basis(self) -> Optional[float]:
-        """FSM at permeability 1 and SpGr 1 (free-surface second moment, m^4)."""
+        """FSM at permeability 1 and SpGr 1 (free-surface second moment, m^4).
+
+        A group sums each member's own normalised FSM. This assumes the source program
+        scales FSM by the volume permeability; see the module notes."""
+        if self.members:
+            return _sum_or_none([m.fsm_equal_basis for m in self.members])
         if self.fsm_tm is None or self.permeability is None or self.spgr is None:
             return None
         return self.fsm_tm / (self.permeability * self.spgr)
@@ -399,8 +444,9 @@ def load_tank_table(table: Any, frame: Optional[TableFrame] = None, *, label: st
 
     Returns ``(compartments, rejected)``. A missing required column, a duplicate name, a
     permeability outside (0, 1] or a non-positive SpGr raises ValueError naming the row.
-    A non-finite or non-positive volume or a non-finite centroid rejects that row, with the
-    reason, instead of failing the table.
+    A non-finite or non-positive volume, a non-finite centroid or a gross volume
+    (``volume / permeability`` on a net basis) that overflows to inf rejects that row, with
+    the reason, instead of failing the table.
     """
     frame = frame or TableFrame()
     rename = dict(column_map or {})
@@ -446,6 +492,10 @@ def load_tank_table(table: Any, frame: Optional[TableFrame] = None, *, label: st
             rejected.append(RejectedRow(label, name, "permeability missing, so the gross volume "
                                         "of a net-basis table is not established"))
             continue
+        if not math.isfinite(gross):
+            rejected.append(RejectedRow(label, name, f"gross volume {volume!r} / {perm!r} "
+                                        "overflows; it is not a finite number"))
+            continue
         compartments.append(Compartment(
             names=(name,), volume_m3=volume, gross_volume_m3=gross, permeability=perm,
             spgr=spgr, weight_t=_cell(r.get("weight_t")),
@@ -488,7 +538,29 @@ def _group(members: Sequence[Compartment]) -> Compartment:
         spgr = sum(m.gross_volume_m3 * m.permeability * m.spgr for m in members) / net
     return Compartment(names=tuple(n for m in members for n in m.names), volume_m3=volume,
                        gross_volume_m3=gross, permeability=perm, spgr=spgr, weight_t=weight,
-                       centroid_m=centroid, fsm_tm=_sum_or_none([m.fsm_tm for m in members]))
+                       centroid_m=centroid, fsm_tm=_sum_or_none([m.fsm_tm for m in members]),
+                       members=tuple(s for m in members for s in m.singles))
+
+
+_EPS = 1e-9   # roundoff allowance on a fraction or a length in metres
+
+
+def _at_least(value: float, limit: float) -> bool:
+    """``value >= limit`` with a roundoff allowance (40.05 - 40 is 0.04999999999999716).
+    NaN as value or limit gives False."""
+    return value >= limit - _EPS * max(1.0, abs(limit))
+
+
+def _at_most(value: float, limit: float) -> bool:
+    """``value <= limit`` with the same allowance. NaN as value or limit gives False, so a
+    NaN error never reads as "within" (``not _more_than`` would read it as within)."""
+    return value <= limit + _EPS * max(1.0, abs(limit))
+
+
+def _more_than(value: float, limit: float) -> bool:
+    """``value > limit`` beyond roundoff, so a value equal to the limit is not 'more'.
+    NaN gives False: use it only where False is the safe answer (no flag, keep a member)."""
+    return value > limit + _EPS * max(1.0, abs(limit))
 
 
 def _distance(a: Compartment, b: Compartment, tol: tuple) -> float:
@@ -500,7 +572,25 @@ def _within(a: Compartment, b: Compartment, tol: tuple) -> bool:
 
 
 def _volume_close(a: Compartment, b: Compartment, fraction: float) -> bool:
-    return abs(b.gross_volume_m3 - a.gross_volume_m3) <= fraction * a.gross_volume_m3 + 1e-12
+    """Gross volumes within ``fraction`` of side A's (the A-relative test of every pass)."""
+    return _at_most(_volume_error(a, b), fraction)
+
+
+def _volume_error(a: Compartment, b: Compartment) -> float:
+    """``|B - A| / A`` on gross volume; ``a`` is always the table-A side."""
+    return abs(b.gross_volume_m3 - a.gross_volume_m3) / a.gross_volume_m3
+
+
+def _group_too_large(one_volume: float, group_volume: float, one_is_a: bool,
+                     fraction: float) -> bool:
+    """True when a group of ``group_volume`` fails the final ``|B - A| / A`` test (with its
+    roundoff allowance) by being too large. The error grows with the group volume once the
+    group is larger than the single, so a lower bound on a group's volume that fails here
+    means every group containing it fails."""
+    if group_volume <= one_volume:
+        return False
+    a, b = (one_volume, group_volume) if one_is_a else (group_volume, one_volume)
+    return _more_than(abs(b - a) / a, fraction)
 
 
 def _pairs(left: list, right: list, tol: tuple, volume_fraction: Optional[float]) -> list:
@@ -523,20 +613,34 @@ def _pairs(left: list, right: list, tol: tuple, volume_fraction: Optional[float]
     return pairs
 
 
-def _best_group(one: Compartment, pool: list, tol: MatchTolerances) -> Optional[tuple]:
-    limit = one.gross_volume_m3 * (1 + tol.volume_tolerance)
-    near = sorted((c for c in pool if c.gross_volume_m3 < limit),
+def _best_group(one: Compartment, pool: list, tol: MatchTolerances,
+                one_is_a: bool = True) -> Optional[tuple]:
+    """Best group from ``pool`` for the single ``one``. The volume test and the ranking use
+    ``|B - A| / A`` whichever side the single is on, as in pass 1."""
+    f = tol.volume_tolerance
+    # A group has at least two members, so a member's group holds at least the member plus
+    # its smallest distinct partner. Drop a member whose lightest pair already fails the
+    # final volume test, before the pool is cut to ``group_candidates``.
+    vols = sorted((c.gross_volume_m3, i) for i, c in enumerate(pool))
+
+    def lightest_pair(i: int, c: Compartment) -> float:
+        partner = vols[1][0] if vols[0][1] == i else vols[0][0]
+        return c.gross_volume_m3 + partner
+
+    near = sorted((c for i, c in enumerate(pool) if len(pool) >= 2
+                   and not _group_too_large(one.gross_volume_m3, lightest_pair(i, c),
+                                            one_is_a, f)),
                   key=lambda c: (_distance(one, c, tol.tolerance_m), c.name))
     near = near[:tol.group_candidates]
     best = None
     for size in range(2, min(tol.max_group, len(near)) + 1):
         for combo in itertools.combinations(near, size):
             group = _group(sorted(combo, key=lambda c: c.name))
-            if not (_within(one, group, tol.tolerance_m)
-                    and _volume_close(one, group, tol.volume_tolerance)):
+            a, b = (one, group) if one_is_a else (group, one)
+            if not (_within(a, b, tol.tolerance_m) and _volume_close(a, b, f)):
                 continue
-            key = (abs(group.gross_volume_m3 / one.gross_volume_m3 - 1),
-                   _distance(one, group, tol.tolerance_m), size, group.name)
+            key = (_volume_error(a, b), _distance(one, group, tol.tolerance_m), size,
+                   group.name)
             if best is None or key < best[0]:
                 best = (key, combo, group)
     return None if best is None else (best[1], best[2])
@@ -546,30 +650,35 @@ def _flags(a: Compartment, b: Compartment, tol: MatchTolerances) -> tuple:
     flags = []
     small, large, small_side = (a, b, "A") if a.gross_volume_m3 <= b.gross_volume_m3 else (b, a, "B")
     large_side = "B" if small_side == "A" else "A"
-    deficit = 1 - small.gross_volume_m3 / large.gross_volume_m3
+    deficit = (large.gross_volume_m3 - small.gross_volume_m3) / large.gross_volume_m3
+    excess = (large.gross_volume_m3 - small.gross_volume_m3) / small.gross_volume_m3
     outboard = abs(small.centroid_m[1]) - abs(large.centroid_m[1])
+    # largest single-axis change (Chebyshev), not the vector distance
     shift = max(abs(a.centroid_m[i] - b.centroid_m[i]) for i in range(3))
-    if deficit >= tol.partial_volume_fraction and outboard >= tol.outboard_shift_m:
+    if _at_least(deficit, tol.partial_volume_fraction) and \
+            _at_least(outboard, tol.outboard_shift_m):
         flags.append(f"partial definition in {small_side}: gross volume {100 * deficit:.1f} % "
                      f"below, TCG {outboard:.3f} m further outboard")
-    elif large.gross_volume_m3 / small.gross_volume_m3 - 1 >= tol.void_volume_fraction and \
-            shift >= tol.centroid_shift_m:
-        excess = 100 * (large.gross_volume_m3 / small.gross_volume_m3 - 1)
-        flags.append(f"un-deducted void in {large_side}: gross volume {excess:.1f} % higher, "
-                     f"centroid moved {shift:.3f} m")
+    elif _at_least(excess, tol.void_volume_fraction) and _at_least(shift, tol.centroid_shift_m):
+        flags.append(f"un-deducted void in {large_side}: gross volume {100 * excess:.1f} % "
+                     f"higher, centroid moved {shift:.3f} m")
     conv = tol.convention_fraction
     for quantity, equal in (("volume", "volume_equal_basis"), ("weight", "weight_equal_basis"),
                             ("fsm", "fsm_equal_basis")):
         raw, norm = _pct(_quantity(a, quantity), _quantity(b, quantity)), \
             _pct(_quantity(a, equal), _quantity(b, equal))
-        if raw is not None and norm is not None and abs(raw) > 100 * conv >= abs(norm):
+        # compare fractions, as the member weight check below does (same roundoff unit)
+        if raw is not None and norm is not None and _more_than(abs(raw) / 100, conv) \
+                and _at_most(abs(norm) / 100, conv):
             flags.append(f"permeability or SpGr convention: {quantity} {_fmt(raw)} % as "
                          f"reported, {_fmt(norm)} % at equal basis")
-    for side, c in (("A", a), ("B", b)):
-        if (len(c.names) == 1 and c.weight_t is not None and c.spgr is not None
-                and c.permeability is not None):
+    # each member on its own: in a group, errors of opposite sign cancel in the sum
+    for side, row in (("A", a), ("B", b)):
+        for c in row.singles:
+            if c.weight_t is None or c.spgr is None or c.permeability is None:
+                continue
             net = c.gross_volume_m3 * c.permeability
-            if abs(c.weight_t / (net * c.spgr) - 1) > conv:
+            if _more_than(abs(c.weight_t / (net * c.spgr) - 1), conv):
                 flags.append(f"weight differs from volume x SpGr in {side} `{c.name}`")
     return tuple(flags)
 
@@ -614,7 +723,7 @@ def compare_tank_tables(table_a: Any, table_b: Any, *, frame_a: Optional[TableFr
         for side in ("a", "b"):
             singles, pool = (left, right) if side == "a" else (right, left)
             for one in sorted(singles, key=lambda c: (-c.gross_volume_m3, c.name)):
-                found = _best_group(one, pool, tol)
+                found = _best_group(one, pool, tol, one_is_a=side == "a")
                 if found is None:
                     continue
                 members, group = found
@@ -687,8 +796,80 @@ def _parser() -> argparse.ArgumentParser:
     return p
 
 
+_WINDOWS = os.name == "nt"
+
+
+def _windows_key(p: Path) -> str:
+    """The name Windows opens for ``p``: case folded, and each component's trailing dots
+    and spaces dropped (Microsoft KB 2829981), so ``same.out.`` and ``SAME.OUT`` are
+    ``same.out``."""
+    parts = re.split(r"[\\/]", str(Path(p).resolve()))
+    return "\\".join(x if x in (".", "..") else x.rstrip(". ") for x in parts).lower()
+
+
+def _windows_ambiguous(p: Path) -> bool:
+    """True when a path component ends in a dot or a space, which Windows strips."""
+    return any(x not in (".", "..") and x != x.rstrip(". ")
+               for x in re.split(r"[\\/]", str(p)))
+
+
+def _windows_unsupported(p: Path) -> Optional[str]:
+    r"""Why Windows could open ``p`` as an alias of a plain name, or None. Two forms are
+    refused: a ``\\?\`` or ``\\.\`` namespace prefix (Win32 file namespaces), and a
+    colon after the drive, which names a file stream (``same.out::$DATA`` is the unnamed
+    data stream of ``same.out``, so the file itself)."""
+    text = str(p)
+    if text.replace("/", "\\").startswith(("\\\\?\\", "\\\\.\\", "\\??\\")):
+        return "uses a \\\\?\\ or \\\\.\\ namespace prefix"
+    rest = text[2:] if re.match(r"^[A-Za-z]:", text) else text
+    if ":" in rest:
+        return "names a file stream (a colon after the drive)"
+    return None
+
+
+def _same_path(p: Path, q: Path, windows: bool = False) -> bool:
+    """True when two paths name one file (same resolved path, or a link to it). With
+    ``windows``, paths that differ only in case or trailing dots and spaces are one file."""
+    if Path(p).resolve() == Path(q).resolve():
+        return True
+    if windows and _windows_key(p) == _windows_key(q):
+        return True
+    try:
+        return os.path.samefile(p, q)
+    except OSError:              # one of them does not exist yet
+        return False
+
+
+def _output_clash(args, windows: Optional[bool] = None) -> Optional[str]:
+    """A message when an output path would overwrite an input or the other output.
+    ``windows`` (default: running on Windows) adds the Windows name rules."""
+    windows = _WINDOWS if windows is None else windows
+    outputs = [(f"--{k}", getattr(args, k)) for k in ("csv", "markdown") if getattr(args, k)]
+    inputs = [("table A", Path(args.table_a)), ("table B", Path(args.table_b))]
+    if windows:
+        for flag, out in outputs:
+            why = _windows_unsupported(out)
+            if why:
+                return (f"{flag} {out!s} {why}, which Windows can open as another name "
+                        "for a plain file; give a plain path")
+            if _windows_ambiguous(out):
+                return (f"{flag} {out!s} ends a name in a dot or a space, which Windows "
+                        "drops; give the name without it")
+    for flag, out in outputs:
+        for label, src in inputs:
+            if _same_path(out, src, windows):
+                return f"{flag} {out} is {label}; refusing to overwrite an input table"
+    if len(outputs) == 2 and _same_path(outputs[0][1], outputs[1][1], windows):
+        return f"--csv and --markdown both name {outputs[0][1]}; give two different files"
+    return None
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = _parser().parse_args(argv)
+    clash = _output_clash(args)
+    if clash:
+        print(f"error: {clash}")
+        return 2
     try:
         result = compare_tank_tables(
             args.table_a, args.table_b,
@@ -704,6 +885,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.csv:
         result.write_csv(args.csv)
     if args.markdown:
+        if args.csv and _same_path(args.csv, args.markdown):
+            # Backstop for any alias the name checks miss (e.g. an 8.3 short name): the
+            # CSV now exists, so samefile sees it; stop rather than overwrite it.
+            print(f"error: --markdown {args.markdown} is the --csv file {args.csv}; "
+                  "the Markdown report was not written")
+            return 2
         result.write_markdown(args.markdown)
     print(result.to_markdown())
     return 0

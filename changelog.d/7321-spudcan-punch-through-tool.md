@@ -1,0 +1,1 @@
+- Add `geotechnical.spudcan_tool.spudcan_punch_through`, an MCP-ready spudcan punch-through screen (Hu et al. 2015 equations 4-14) over keyword SI inputs with a JSON result, a load-penetration curve that is not extrapolated below the investigated depth, and a worked example pinned to the cited Hossain et al. (2019) Site 3 row (part of #7321).
