@@ -97,3 +97,22 @@ def test_bollard_pull_rejected(bad):
 def test_unknown_propeller_rejected():
     with pytest.raises(ValueError):
         ahead_thrust_at_speed(propeller="azimuth", speed_fraction=0.2)
+
+
+def test_station_fractions_return_the_station_not_the_band():
+    # 0.55 * 100 is 55.00000000000001 in floating point; the 55 % station is
+    # the last separate reading (fixed pitch 74.0, Voith-Schneider 63.9).
+    r = ahead_thrust_at_speed(propeller="fixed_pitch", speed_fraction=0.55)
+    assert r["status"] == "digitised"
+    assert r["thrust_percent"] == pytest.approx(74.0, abs=1e-9)
+    assert r["speed_percent"] == 55.0
+    r = ahead_thrust_at_speed(propeller="voith_schneider", speed_fraction=0.55)
+    assert r["thrust_percent"] == pytest.approx(63.9, abs=1e-9)
+    # just above 55 % is still the band
+    assert ahead_thrust_at_speed(propeller="fixed_pitch",
+                                 speed_fraction=0.5501)["status"] == "band"
+    # 0.9 and 0.29 also carry float residue (90.00000000000001, 28.999999999999996)
+    r = ahead_thrust_at_speed(propeller="fixed_pitch", speed_fraction=0.9)
+    assert r["status"] == "common" and r["speed_percent"] == 90.0
+    assert ahead_thrust_at_speed(propeller="fixed_pitch",
+                                 speed_fraction=0.29)["speed_percent"] == 29.0

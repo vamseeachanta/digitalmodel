@@ -36,9 +36,15 @@ the spread, checked against a closed-form linearisation, and one more fixed
 defect (F37). Revision S adds the surge equilibrium of the spread under a
 steady thrust, checked against an independent bisection solve, and one more
 fixed defect (F38). Revision T frees heave and pitch under the same thrust,
-checked against an independent Newton solve; no defect was found.
-Revision U completes F1: a NumPy boolean, or a boolean in any float field,
-is now refused too. The other floating_wind sub-modules are not covered yet.
+checked against an independent Newton solve; no defect was found. Revision U
+adds the natural periods of the moored hull, checked against closed forms,
+and two more fixed defects (F39, F40). Revision V adds those periods with an
+added mass that changes with frequency and a centre of mass off the origin,
+checked against independent determinant roots; no defect was found, and one
+open finding records that the uncoupled yaw leaves out the sway-yaw coupling
+(F41). Revision W completes F1: a NumPy boolean, or a boolean in any
+float field, is now refused too.
+The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
 
