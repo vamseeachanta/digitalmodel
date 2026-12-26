@@ -1,0 +1,1 @@
+- `assembly_drag_moment_nm` gives the drag moment of an assembly's lumped parts about the parent origin or a given point, each part's drag applied at its centre of wetted volume; `assembly_lumped_hydrodynamics` now lists each part's load point and scaled drag tensor (part of #7305).

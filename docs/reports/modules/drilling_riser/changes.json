@@ -68,5 +68,10 @@
     "change": "Fix F30: operability_fraction gave 0.0 for an empty scatter, which read as never operable although no sea state was evaluated; an empty list, tuple or array now raises ValueError, and the two tests that pinned 0.0 now assert the refusal. The operability atlas is rebuilt for the new operability.py digest with an identical grid. F31 stays open.",
     "date": "2026-12-25",
     "revision": "N"
+  },
+  {
+    "change": "Adds operability_screening: the verdict band uc x (1 -/+ eps) at two synthetic atlas points, worked by hand (OPERABLE at 0.838, ESCALATE at 1.014 whose band straddles 1.0), and the direct run reproducing an atlas node. Fix F32: a boolean or string offset or current, and a boolean depth, tension, length or stroke, were read as numbers and gave a verdict. Fix F33: the direct run screened a negative current as the same positive speed. Fix F34: the direct run raised OverflowError or ZeroDivisionError. Each now raises ValueError; negative and infinite atlas points still escalate.",
+    "date": "2026-12-25",
+    "revision": "O"
   }
 ]

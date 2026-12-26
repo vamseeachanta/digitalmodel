@@ -10,9 +10,9 @@ from the top of the bedding upward. The screen reports:
 - the submerged weight of soil in the vertical block of pipe width D above the
   springline. It is the zero-shear term of the vertical slip model. For one
   layer it is gamma' H D + gamma' D^2 (1/2 - pi/8), H being the cover over the
-  crown. The shear term that adds to it (uplift factor of DNV-RP-F110, 2007,
-  Sec. 8.3) is NOT established here; its factors have not been checked
-  against public sources;
+  crown. The shear term that adds to it, DNV-RP-F110 (October 2007) App. B.3,
+  is reported for one sand layer when a friction angle is given
+  (``uplift_resistance.py``); the download check keeps the zero-shear term;
 - flotation in water, DNV-RP-F109 (October 2010) Sec. 3.2, Eq. (3.1):
   gamma_W / s_g <= 1.00 with gamma_W = 1.1, the factor F109 gives when a low
   probability of negative buoyancy is not documented;
@@ -50,6 +50,7 @@ from typing import Mapping, Sequence
 from digitalmodel.subsea.pipeline.download_demand import (
     required_download_n_per_m as _read_required_download,
 )
+from digitalmodel.subsea.pipeline.uplift_resistance import sand_uplift_spread
 
 #: Standard gravity, m/s^2 (CGPM 1901, exact).
 G = 9.80665
@@ -108,6 +109,8 @@ def buried_pipe_cover_screen(
     seawater_density_kg_per_m3: float = 1025.0,
     berm_crest_width_m: float | None = None,
     berm_side_slope_h_per_v: float | None = None,
+    uplift_friction_angle_deg: float | None = None,
+    uplift_roughness: float | None = None,
 ) -> dict:
     """Screen a trench and cover stack over a buried pipe (see module docstring).
 
@@ -121,6 +124,13 @@ def buried_pipe_cover_screen(
     The required download is given as ``required_download_n_per_m`` or as
     ``required_download`` (``{value, unit}``, as in ``upheaval_buckling.py``),
     not both.
+
+    ``uplift_friction_angle_deg`` (and ``uplift_roughness`` for the KP model)
+    adds the DNV-RP-F110 (October 2007) App. B.3 sand uplift resistance, with
+    the shear term, for every f model (``uplift_resistance.sand_uplift_spread``).
+    It is reported only for one sand layer from below the springline to the
+    top of the cover, without a berm. The download check keeps the zero-shear
+    overburden.
     """
     d = _finite_positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
     w_sub = _finite_positive("pipe_submerged_weight_n_per_m",
@@ -272,6 +282,24 @@ def buried_pipe_cover_screen(
         if req_from_input is not None:
             download["required_input"] = dict(required_download)
 
+    if uplift_friction_angle_deg is None:
+        uplift = {"status": "not established",
+                  "reason": "no uplift_friction_angle_deg supplied; the overburden is the "
+                            "zero-shear term only (DNV-RP-F110, October 2007, App. B.3)"}
+    elif (berm_height > 0.0 or springline_layer is None
+          or springline_layer[0] != parsed[-1][0] or parsed[-1][1] != "sand"):
+        uplift = {"status": "not established",
+                  "reason": "the DNV-RP-F110 App. B.3 sand model is applied to one sand "
+                            "layer from below the springline to the top of the cover, "
+                            "without a berm; layered covers are not established"}
+    else:
+        uplift = sand_uplift_spread(
+            pipe_outer_diameter_m=d, cover_height_m=cover,
+            submerged_unit_weight_n_per_m3=parsed[-1][4],
+            friction_angle_deg=uplift_friction_angle_deg, roughness=uplift_roughness)
+        uplift["status"] = "established"
+        uplift["layer"] = parsed[-1][0]
+
     return {
         "cover_over_crown_m": cover,
         "overburden_block_n_per_m": overburden,
@@ -280,11 +308,7 @@ def buried_pipe_cover_screen(
         "liquefied_backfill": liquefied,
         "vertical_stability_in_water": in_water,
         "sinking": sinking,
-        "uplift_shear_resistance": {
-            "status": "not established",
-            "reason": "the shear term of the vertical slip model (uplift factor, "
-                      "DNV-RP-F110 2007 Sec. 8.3, TO CONFIRM) has not been checked "
-                      "against public sources; the overburden is the zero-shear term only"},
+        "uplift_shear_resistance": uplift,
         "download": download,
         "warnings": warnings,
         "assumptions": [

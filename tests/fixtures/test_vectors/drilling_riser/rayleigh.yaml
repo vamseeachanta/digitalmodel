@@ -1,0 +1,45 @@
+source_type: manual
+source_description: Rayleigh coefficients for equal modal damping at two synthetic riser frequencies.
+category: drilling_riser
+extracted_date: "2026-12-25"
+
+case: &case
+  use_as_test: true
+  provenance_type: closed_form_evaluation
+  tolerance_kind: relative
+  tolerance: 1.0e-12
+  tolerance_basis: Double precision rounding of the closed form at the stated inputs.
+  source: Victor Saouma, MERLIN Theory Manual, University of Colorado Boulder
+  source_version: 10 July 2010
+  source_url: https://civil.colorado.edu/~saouma/files/theory.pdf
+  source_section: Chapter 9, Eqs. (9.59) and (9.60)
+  formula: beta = 2 zeta / (omega_1 + omega_2), alpha = beta omega_1 omega_2
+  description: Mass and stiffness coefficients for two target modes
+  input_units: {omega_1: rad/s, omega_2: rad/s, zeta: '-'}
+  output_units: {alpha: 1/s, beta: s}
+
+worked_examples:
+  - <<: *case
+    id: merlin_rayleigh_1
+    inputs: {omega_1: 0.5, omega_2: 2, zeta: 0.03}
+    outputs: {alpha: 0.024, beta: 0.024}
+  - <<: *case
+    id: merlin_rayleigh_2
+    inputs: {omega_1: 0.3, omega_2: 1.5, zeta: 0.02}
+    outputs: {alpha: 0.01, beta: 0.02222222222222222}
+  - <<: *case
+    id: merlin_rayleigh_3
+    inputs: {omega_1: 0.1, omega_2: 0.5, zeta: 0.003}
+    outputs: {alpha: 0.0005, beta: 0.01}
+  - <<: *case
+    id: merlin_rayleigh_4
+    inputs: {omega_1: 0.2, omega_2: 4, zeta: 0.01}
+    outputs: {alpha: 0.00380952380952381, beta: 0.004761904761904762}
+  - <<: *case
+    id: merlin_rayleigh_5
+    inputs: {omega_1: 1, omega_2: 3, zeta: 0.015}
+    outputs: {alpha: 0.0225, beta: 0.0075}
+  - <<: *case
+    id: merlin_rayleigh_6
+    inputs: {omega_1: 2, omega_2: 2.2, zeta: 0.005}
+    outputs: {alpha: 0.01047619047619048, beta: 0.002380952380952381}

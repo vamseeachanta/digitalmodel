@@ -7,7 +7,7 @@
 sections and parameter ranges into solver-neutral case specs (geometry,
 material, environment, soil, load case, criteria). ``evaluate_case`` screens
 one spec with the existing engine: natural frequencies by
-:class:`SpanNaturalFrequency` (Sec. 6.8) and the allowable span by
+:class:`SpanNaturalFrequency` (Sec. 6.7.2, fundamental mode) and the allowable span by
 :class:`SpanAllowableLength` (Sec. 2.3).
 
 Pipe sections, steel and content densities, span lengths, gaps, currents and
@@ -33,8 +33,10 @@ Coating and concrete layers (``pipe["coatings"]``, caller inputs: name,
 thickness, density, from the steel outwards) enter the submerged weight,
 the effective mass (their mass) and, through the outer coated diameter, the
 added mass, the gap ratio e/D and the onset reduced velocities. Bending
-stiffness is the steel pipe's: concrete stiffening (F105 Sec. 6.2) is not
-established in this slice and is named in every evaluated coated case.
+stiffness is the steel pipe's unless the case carries the opt-in key
+``geometry.concrete_stiffness_factor`` (CSF, for example the ``csf`` of
+:func:`concrete_stiffness_for_case`); :func:`evaluate_case` then applies it as
+F105 Sec. 6.7.2 does. A coated case without the key names the stiffening gap.
 
 :func:`region_sea_states` reads them by region of ``data/regional_metocean``,
 following the region's scatter references. Regions without a scatter raise
@@ -55,9 +57,11 @@ from typing import Any
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems import wave_scatter
 from digitalmodel.data_systems.engineering_databases import load_free_span
 
+from .concrete_stiffening import concrete_stiffness_factor
 from .models import BoundaryConditionF105, PipeSpanInput
 from .span_allowable_length import SpanAllowableLength
 from .span_natural_frequency import SpanNaturalFrequency
@@ -112,18 +116,23 @@ def factors_from_catalogue(
 
 
 def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
-    values = list(values)
-    if not values:
+    """Return a non-empty 1-D sequence of finite reals as floats.
+
+    Accepted domain: Python or NumPy real numbers (NumPy integer and float
+    types included), each greater than zero when ``positive`` and at least
+    zero otherwise. ``digitalmodel.common.validate`` refuses booleans,
+    masked entries, NaN, infinities, None, time values, complex values and
+    text; a scalar where a sequence is due, and an empty sequence, are
+    refused here.
+    """
+    numbers = validate.non_negative_values(name, values)
+    if numbers.ndim != 1:
+        raise ValueError(f"{name} must be a one-dimensional sequence of numbers")
+    if numbers.size == 0:
         raise ValueError(f"{name} must not be empty")
-    out = []
-    for value in values:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) \
-                or not math.isfinite(value):
-            raise ValueError(f"{name} values must be finite numbers")
-        if value < 0 or (positive and value == 0):
-            raise ValueError(f"{name} values must be {'positive' if positive else 'non-negative'}")
-        out.append(float(value))
-    return out
+    if positive:
+        return [validate.positive(name, value) for value in numbers]
+    return [validate.non_negative(name, value) for value in numbers]
 
 
 _COATING_KEYS = {"name", "thickness_m", "density_kgm3"}
@@ -197,13 +206,14 @@ def expand_cases(
     spans = _numbers("span_lengths_m", span_lengths_m, positive=True)
     gaps = _numbers("gaps_m", gaps_m, positive=False)
     currents = _numbers("current_velocities_ms", current_velocities_ms, positive=False)
-    _numbers("densities", [steel_density_kgm3, content_density_kgm3, water_density_kgm3],
-             positive=True)
+    # An empty pipe (content density 0, the as-laid phase of F105 Sec. 2.3.1)
+    # is a valid case, as in the engine; steel and water must be positive.
+    steel_density_kgm3 = validate.positive("steel_density_kgm3", steel_density_kgm3)
+    content_density_kgm3 = validate.non_negative("content_density_kgm3", content_density_kgm3)
+    water_density_kgm3 = validate.positive("water_density_kgm3", water_density_kgm3)
     if water_depth_m is not None:
-        _numbers("water_depth_m", [water_depth_m], positive=True)
-    if isinstance(effective_axial_force_n, bool) or not isinstance(
-            effective_axial_force_n, (int, float)) or not math.isfinite(effective_axial_force_n):
-        raise ValueError("effective_axial_force_n must be a finite number")
+        water_depth_m = validate.positive("water_depth_m", water_depth_m)
+    effective_axial_force_n = validate.finite("effective_axial_force_n", effective_axial_force_n)
     BoundaryConditionF105(boundary_condition)
     factors = factors_from_catalogue(safety_class, catalogue)
     states = _sea_states(sea_states, water_depth_m)
@@ -243,7 +253,8 @@ def expand_cases(
                           "effective_axial_force_n": float(effective_axial_force_n)},
             "criteria": {"safety_class": safety_class,
                          **{name: dict(factors[name]) for name in FACTORS}},
-            "method": f"{STANDARD} Sec. 2.3 screening, Sec. 6.8 natural frequency",
+            "method": f"{STANDARD} Sec. 2.3 screening, "
+                      "Sec. 6.7.2 natural frequency (fundamental mode)",
         })
     return cases
 
@@ -280,10 +291,11 @@ def _occurrence(state: dict[str, Any], index: int) -> dict[str, Any]:
     out: dict[str, Any] = {}
     if "probability" in state:
         value = state["probability"]
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
-                or not math.isfinite(value) or not 0.0 <= value <= 1.0):
-            raise ValueError(f"sea_states[{index}] probability must lie in [0, 1]")
-        out["probability"] = float(value)
+        try:
+            out["probability"] = validate.in_range(
+                f"sea_states[{index}] probability", value, 0.0, 1.0)
+        except TypeError as exc:
+            raise ValueError(f"sea_states[{index}] probability must lie in [0, 1]") from exc
     if "hours" in state:
         value = state["hours"]
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
@@ -377,8 +389,23 @@ def _span_input(case: dict[str, Any]) -> PipeSpanInput:
         sag_m=g["sag_m"], effective_axial_force_N=load["effective_axial_force_n"],
         coating_mass_kgm=coating_mass_kg_per_m(case),
         hydrodynamic_od_m=g.get("outer_diameter_m", g["od_m"]),
+        concrete_stiffness_factor=case_concrete_stiffness_factor(case),
         **crit,
     )
+
+
+def case_concrete_stiffness_factor(case: dict[str, Any]) -> float:
+    """The case's opt-in ``geometry.concrete_stiffness_factor`` (CSF), 0 when absent.
+
+    A caller input, for example the ``csf`` of :func:`concrete_stiffness_for_case`;
+    it must be a finite number of at least 0 (F105 Sec. 6.2.5 gives CSF >= 0).
+    """
+    value = case["geometry"].get("concrete_stiffness_factor", 0.0)
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or value < 0):
+        raise ValueError(f"case {case['case_id']!r}: geometry.concrete_stiffness_factor "
+                         f"must be a finite number >= 0, got {value!r}")
+    return float(value)
 
 
 def coating_mass_kg_per_m(case: dict[str, Any]) -> float:
@@ -408,10 +435,49 @@ def submerged_weight_n_per_m(case: dict[str, Any]) -> float:
     return GRAVITY_M_S2 * (mass - math.pi / 4 * diameter**2 * env["water_density_kgm3"])
 
 
+def concrete_stiffness_for_case(
+    case: dict[str, Any],
+    *,
+    layer: str,
+    concrete_strength_pa: float,
+    corrosion_coating: str,
+    pipe_joint_length_m: float | None = None,
+    field_joint_length_m: float | None = None,
+) -> dict[str, Any]:
+    """CSF of the case's coating layer named ``layer`` (F105 Sec. 6.2.5 and 6.2.7).
+
+    The concrete sits on the diameter below it (steel OD plus inner layers).
+    Reported only: :func:`evaluate_case` keeps the steel bending stiffness, as
+    F105 Sec. 6.2.3 normally disregards the coating's stiffening, unless the
+    caller sets ``case["geometry"]["concrete_stiffness_factor"]`` to its ``csf``.
+    """
+    g, m = case["geometry"], case["material"]
+    diameter = g["od_m"]
+    for coating in g.get("coatings", []):
+        if coating["name"] == layer:
+            return concrete_stiffness_factor(
+                steel_od_m=g["od_m"], steel_wt_m=g["wt_m"],
+                steel_e_modulus_pa=m["e_modulus_pa"],
+                concrete_inner_diameter_m=diameter,
+                concrete_thickness_m=coating["thickness_m"],
+                concrete_strength_pa=concrete_strength_pa,
+                corrosion_coating=corrosion_coating,
+                pipe_joint_length_m=pipe_joint_length_m,
+                field_joint_length_m=field_joint_length_m,
+            )
+        diameter += 2 * coating["thickness_m"]
+    raise ValueError(f"case {case['case_id']!r} has no coating layer named {layer!r}")
+
+
 _COATING_GAP = (
     f"{NOT_ESTABLISHED}: concrete stiffening of the coating ({STANDARD} Sec. 6.2, CSF); "
     "bending stiffness is the steel pipe's, while the coating mass and the coated "
     "diameter enter the effective mass, added mass and onset screens"
+)
+_CSF_GAP = (
+    f"{NOT_ESTABLISHED}: field-joint bending stress check that {STANDARD} Sec. 6.2.5 "
+    "requires when the concrete stiffness factor (CSF, applied here as in Sec. 6.7.2) "
+    "is used"
 )
 
 
@@ -423,6 +489,7 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     requires the ULS check of Sec. 2.5, which is not made here.
     """
     inp = _span_input(case)
+    csf_gap = _CSF_GAP if inp.concrete_stiffness_factor > 0 else _COATING_GAP
     freq = SpanNaturalFrequency(inp).compute()
     weight = submerged_weight_n_per_m(case)
     limits = SpanAllowableLength(inp, submerged_weight_N_m=max(weight, 0.0)).limits()
@@ -433,12 +500,14 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "fn_CF_hz": freq.fn_CF_hz,
         "submerged_weight_n_per_m": weight,
         "wave_velocity_ms": case["environment"]["wave_velocity_ms"],
+        "concrete_stiffness_factor": inp.concrete_stiffness_factor,
         "allowable_span_m": limits.allowable_m,
         "governing_criterion": limits.criterion,
         "span_within_screen": case["geometry"]["span_length_m"] <= limits.allowable_m,
         "gaps": [case["soil"]["dynamic_stiffness"],
                  f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
-        + ([_COATING_GAP] if case["geometry"].get("coatings") else []),
+        + ([csf_gap] if case["geometry"].get("coatings")
+           or inp.concrete_stiffness_factor > 0 else []),
         "method": case["method"],
     }
 
