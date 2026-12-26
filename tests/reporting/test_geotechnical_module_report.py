@@ -415,19 +415,21 @@ def assert_drivability_oracle(data):
     assert im["momentum_end_kg_m_s"] == pytest.approx(h["mass_kg"] * math.sqrt(2 * h["energy_j"] / h["mass_kg"]), rel=1e-9)
     # Rounding-level ledger: 1e-12 of the 1e4 J blow is 1e-8 J (the API gives about 2.2e-11 J).
     assert validate.non_negative("impact residual", im["max_abs_residual_j"]) <= 1e-12 * h["energy_j"]
-    # Hand bound: before the toe reflection returns (2L/c = 3.96 ms > the 2 ms run) the head sees a
-    # rod of impedance Z = A*sqrt(rho*E) = 396,232.255 N s/m, moving slower than the ram, so the
-    # cushion force stays below Z*v0 = 396,232.255 * sqrt(10) = 1,252,996.41 N (the API gives 1,238,887 N).
-    impedance = p["area_m2"] * math.sqrt(p["density_kg_m3"] * p["youngs_modulus_pa"])
-    close(impedance * math.sqrt(2 * h["energy_j"] / h["mass_kg"]), 1252996.408614167)
-    assert 2 * p["length_m"] / math.sqrt(p["youngs_modulus_pa"] / p["density_kg_m3"]) > h["duration_s"]
+    assert im["settled"] is False and im["permanent_set_m"] is None
+    # Continuous rod before the toe reflection (2L/c = 3.96 ms, run = 2 ms).
+    # Z = EA/c = A*sqrt(rho*E). The ram only slows, so dF/dt = k(v - F/Z) <= 0
+    # at F = Z*v0. This is a reference bound for this mesh and blow.
+    wave_speed = math.sqrt(p["youngs_modulus_pa"] / p["density_kg_m3"])
+    impedance = p["youngs_modulus_pa"] * p["area_m2"] / wave_speed
+    ram_speed = math.sqrt(2 * h["energy_j"] / h["mass_kg"])
+    assert wave_speed == pytest.approx(5047.5, rel=1e-4)
+    assert 2 * p["length_m"] / wave_speed > h["duration_s"]
+    close(impedance * ram_speed, 1252996.408614167)
     peak = validate.positive("peak cushion force", im["peak_cushion_force_n"])
-    assert peak <= impedance * math.sqrt(2 * h["energy_j"] / h["mass_kg"])
-    # Peak stresses are API values with no hand bound on a 4-segment mesh (the head segment exceeds
-    # Z*v0/A by 3.8 %); only their count and domain are checked.
+    assert peak <= impedance * ram_speed
+    # The head segment exceeds Z*v0/A by 3.8 % on this four-segment mesh.
     stresses = validate.non_negative_values("peak stresses", im["max_compressive_stress_pa"])
     assert stresses.shape == (p["segments"],)
-    assert im["settled"] is False and im["permanent_set_m"] is None
     rf = dv["refusals"]
     assert rf["pile length True (F23)"].startswith("ValueError: length must be a finite real number")
     assert rf["hammer mass True (F23)"].startswith("ValueError: hammer mass must be a finite real number")
@@ -490,6 +492,14 @@ def test_drivability_oracle_refuses_missing_stress_and_large_residual():
 def test_wrong_drivability_value_fails_oracle():
     data = builder().calculate()
     data["drivability"]["pile"]["stiffnesses_n_m"][0] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_drivability_oracle(data)
+
+
+def test_overstated_cushion_force_fails_oracle():
+    # After-merge read of #7669: a cushion force 10 % high survived the oracle.
+    data = builder().calculate()
+    data["drivability"]["impact"]["peak_cushion_force_n"] *= 1.10
     with pytest.raises(AssertionError):
         assert_drivability_oracle(data)
 

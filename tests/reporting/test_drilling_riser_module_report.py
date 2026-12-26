@@ -8,6 +8,7 @@ import importlib.util
 import json
 import math
 from pathlib import Path
+import re
 
 import pytest
 
@@ -464,6 +465,27 @@ def test_report_records_revision_k_and_f22_f23():
         assert marker in text
 
 
+def revision_k_history_pct(entries):
+    """The grid shortfall the revision K history line prints, as text."""
+    (entry,) = [c for c in entries if c["revision"] == "K"]
+    found = re.findall(r"reads (\d+\.\d+) % below it", entry["change"])
+    assert len(found) == 1, entry["change"]
+    return found[0]
+
+
+def test_revision_k_history_shortfall_matches_results():
+    """After-merge read of #7698: the K history line printed 0.027 %; the value rounds to 0.026 %."""
+    cd = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["conductor"]
+    shortfall = 100.0 * (cd["peak_moment_nm"] - cd["grid_max_moment_nm"]) / cd["peak_moment_nm"]
+    close(round(shortfall, 9), cd["grid_shortfall_pct"])
+    assert f"{shortfall:.3f}" == "0.026"
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert revision_k_history_pct(changes) == f"{cd['grid_shortfall_pct']:.3f}"
+    assert revision_k_history_pct(builder().CHANGES) == f"{cd['grid_shortfall_pct']:.3f}"
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "0.027 %" not in text
+
+
 def assert_capacity_oracle(data):
     """Revision L, conductor_capacity: overburden, averaged Su, friction, Q(t) and Matlock by hand."""
     cc = data["capacity"]
@@ -648,7 +670,8 @@ def assert_operations_envelope_oracle(data):
     close(oe["shedding_foam_hz"], 0.2 * 0.5 / 1.2446)
     for key in ("f35_fractional_failed", "f35_nan_mud", "f36_nan_speed", "f36_boolean_diameter",
                 "f42_nan_length", "f42_boolean_length", "f42_nan_depth", "f42_negative_drill_floor",
-                "f43_budget_overflow"):
+                "f43_budget_overflow", "f44_thick_wall", "f44_nan_diameter", "f44_boolean_mass",
+                "f45_nan_depth", "f45_nan_ratio"):
         assert oe[key].startswith("ValueError:"), oe[key]
 
 
@@ -671,6 +694,13 @@ def test_report_records_revision_q_and_f35_f36_f42_f43():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<b>F35, fixed (revision Q).</b>", "<b>F36, fixed (revision Q).</b>",
                    "<b>F42, fixed (revision Q).</b>", "<b>F43, fixed (revision Q).</b>",
-                   "<b>F44, open (revision Q).</b>", "<b>F45, open (revision Q).</b>",
                    "Table 18.", "Revision Q: operations envelope", "<td>Q</td>"):
         assert marker in text
+
+
+def test_report_records_revision_r_and_f44_f45_fixed():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F44, fixed (revision R).</b>", "<b>F45, fixed (revision R).</b>",
+                   "<td>R</td>"):
+        assert marker in text
+    assert "F44, open" not in text and "F45, open" not in text

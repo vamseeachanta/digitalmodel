@@ -41,7 +41,9 @@ E02 and E03 set tensions. ``slay_pipeline`` writes the ``Pipeline`` block
 corrosion coating supplied by the caller. ``slider_line_types`` gives the E02
 and E03 tensioner slider line types (General category, from the source
 ``05_line_types.yml``); ``slay_pipeline`` writes their sections with the segment
-count and the slider as a General-category line type.
+count and the slider as a General-category line type. ``slay_vessel`` writes
+the ``Vessel`` block from a row's source vessel type draught and placement,
+with the beam and draft supplied by the caller.
 """
 
 from __future__ import annotations
@@ -309,14 +311,19 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
     firing-line supports itself, at ``firing_line_spacing`` from the curve start
     forward, with the first roller's type and z offset: the block takes the
     spacing from the source straight supports and refuses the row if a source
-    station would be lost or the straight supports differ in type or offset.
+    station would be lost, the straight supports differ in type or offset, or
+    the first curved roller is not at the curve start (its rewritten z offset
+    would move the straight supports).
     Stations the generator adds are listed in ``notes``.
 
     ``support_types`` gives the geometry of the roller support types as
     ``equipment.support_types`` entries (``support_type_blocks``). Not carried:
     the support stiffness (the generator writes its defaults; the source unit
-    basis is not established) and the direction of the z offset (the generator
-    applies it vertically). Equivalence of the
+    basis is not established) and the roller orientation. The source z offset
+    is normal to the path; the generator applies it vertically, so each
+    curved-section roller's arc length and offset are rewritten to land on the
+    source position (``z_offset_correction`` gives the largest shift a
+    vertical offset would make). Equivalence of the
     generated model with the source model is not established by this block.
 
     Raises:
@@ -356,6 +363,10 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
                for s in on_straight):
             raise ValueError("straight-section supports differ from the first roller in "
                              "type or z offset; the generator uses the first roller's")
+        if round(first["arc_length_m"], 9) != round(straight, 9):
+            raise ValueError("straight-section supports are written at the first curved "
+                             "roller's z offset, and the first curved roller is not at the "
+                             "curve start: its path-normal rewrite would move them")
     count = math.ceil(straight / spacing) if straight else 0
     generated = {round(index * spacing, 9) for index in range(count)}
     source = {round(s["arc_length_m"], 9) for s in on_straight}
@@ -364,15 +375,14 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
     for arc in sorted(generated - source):
         notes.append(f"the generator adds a firing-line support at source arclength {arc:g} m "
                      "that the source model does not hold")
+    rollers, shift = _normal_offset_rollers(on_curve, straight, radius)
     origin = path["origin_position_m"]
     block = {
         "radius": radius,
         "firing_line_length": straight,
         "firing_line_spacing": spacing,
         "sections": [{"length": curved, "bend_radius": radius}],
-        "rollers": [{"arc_length": s["arc_length_m"] - straight,
-                     "support_type": s["support_type"], "z_offset": s["z_offset_m"]}
-                    for s in on_curve],
+        "rollers": rollers,
         "origin_position": [origin[0] - straight, origin[1], origin[2]],
         "origin_orientation": [180, 0, 0],
     }
@@ -381,10 +391,50 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
     notes.append("support stiffness is not carried: the generator writes its default "
                  "normal and shear stiffness; the unit basis of the source values is "
                  "not established")
-    notes.append("z offsets are applied vertically by the generator; the source "
-                 "offset direction is not checked here")
+    notes.append("roller arc lengths and z offsets are rewritten so that the generator's "
+                 "vertical offset places each curved-section roller at the source position, "
+                 "offset normal to the path; the roller orientation is not carried (the "
+                 "generator writes [0, 0, 0], the source supports follow the path)")
     return {"stinger": block, "support_types": blocks, "notes": notes,
-            "source": _source(row)}
+            "z_offset_correction": shift, "source": _source(row)}
+
+
+def _normal_offset_rollers(supports: list[dict[str, Any]], straight: float,
+                           radius: float) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Generator rollers that reproduce source supports offset normal to the path.
+
+    OrcaFlex measures a simple-path support's z offset along the support path
+    z axis, normal to the path at its arc length (OrcaFlex help, "Supports:
+    Data", Simple geometry). The generator offsets a roller vertically from
+    its arc on the curve. A source support at angle theta = (s - L) / R with
+    offset z lies at x = -(R + z) sin(theta), z_rel = -R (1 - cos(theta)) +
+    z cos(theta) from the curve start. The roller that lands there has
+    sin(theta') = (R + z) sin(theta) / R and vertical offset
+    z_rel + R (1 - cos(theta')).
+    """
+    rollers = []
+    horizontal = vertical = 0.0
+    for support in supports:
+        theta = (support["arc_length_m"] - straight) / radius
+        offset = support["z_offset_m"]
+        sine = (radius + offset) * math.sin(theta) / radius
+        if not -1.0 <= sine <= 1.0 or theta > math.pi / 2:
+            raise ValueError(f"support at arclength {support['arc_length_m']:g} m: its "
+                             "path-normal offset cannot be written as a vertical roller "
+                             "offset on the generator's curve")
+        moved = math.asin(sine)
+        target_z = -radius * (1.0 - math.cos(theta)) + offset * math.cos(theta)
+        rollers.append({"arc_length": radius * moved,
+                        "support_type": support["support_type"],
+                        "z_offset": target_z + radius * (1.0 - math.cos(moved))})
+        horizontal = max(horizontal, abs(offset * math.sin(theta)))
+        vertical = max(vertical, abs(offset * (1.0 - math.cos(theta))))
+    return rollers, {
+        "direction": "normal to the support path (path z axis)",
+        "basis": "OrcaFlex help, Supports: Data, Simple support geometry",
+        "max_horizontal_m": horizontal,
+        "max_vertical_m": vertical,
+    }
 
 
 def support_type_blocks(row_id: str,
@@ -436,6 +486,56 @@ def slay_tensioner(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> di
         "source": _source(row),
     }
 
+
+
+def slay_vessel(row_id: str, *, beam_m: float, draft_m: float,
+                directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
+    """Modular-generator ``equipment.vessel`` block of a row's source vessel.
+
+    ``loa`` is the source vessel type length, ``displacement`` the Draught1
+    mass (kg to te) and ``gyration_radii`` sqrt(I/M) of the diagonal of its
+    inertia tensor, so the generator writes the source mass and inertia back.
+    ``cog`` is the source centre of mass and ``position`` and ``orientation``
+    are the source vessel placement. The source vessel type holds no beam or
+    draft, so the caller gives both; the generator writes neither when a
+    displacement is given.
+
+    Raises:
+        ValueError: beam or draft is not a finite positive number.
+    """
+    for name, value in (("beam_m", beam_m), ("draft_m", draft_m)):
+        if not (math.isfinite(value) and value > 0):
+            raise ValueError(f"{name} must be a finite positive number, got {value!r}")
+    row = pipelay_row(row_id, directory)
+    vessel = row["vessel"]
+    mass_te = _check_writable(vessel["mass_kg"], "vessel mass") / 1000.0
+    radii = [math.sqrt(_check_writable(i, "vessel inertia") / 1000.0 / mass_te)
+             for i in vessel["inertia_diagonal_kg_m2"]]
+    block = {
+        "name": "Vessel1",
+        "properties": {
+            "loa": _check_writable(vessel["type_length_m"], "vessel type length"),
+            "beam": float(beam_m),
+            "draft": float(draft_m),
+            "displacement": mass_te,
+            "cog": [float(v) for v in vessel["centre_of_mass_m"]],
+            "gyration_radii": radii,
+        },
+        "position": [float(v) for v in vessel["initial_position_m"]],
+        "orientation": [float(v) for v in vessel["orientation_deg"]],
+    }
+    return {
+        "vessel": block,
+        "notes": [
+            "beam and draft are caller assumptions: the source vessel type holds neither, "
+            "and the generator writes neither when a displacement is given",
+            "mass, inertia and centre of mass are the source Draught1 values; the source "
+            "displacement RAOs and its motion settings (PrimaryMotion None, "
+            "SuperimposedMotion RAOs + harmonics) are not carried: the generator writes "
+            "its own vessel motion defaults",
+        ],
+        "source": _source(row),
+    }
 
 
 def slider_line_types(row_id: str,
