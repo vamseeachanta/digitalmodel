@@ -31,6 +31,7 @@ DATABASES = frozenset(
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
         "seabed_roughness", "seawater_properties", "marine_growth", "f110_friction_bounds",
         "f109_peak_load_coefficients",
+        "slwr_design_bases",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -201,6 +202,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         _check_scr_field_installation(row)
     elif database == "scr_touchdown_soil":
         _check_scr_touchdown_soil(row)
+    elif database == "slwr_design_bases":
+        _check_slwr_design_basis(row)
     else:
         raise CatalogueValidationError("no engineering checks for database")
 
@@ -469,6 +472,22 @@ PSF_PA = 4.4482216152605 / 0.09290304
 # rounding of three printed numbers (rough: 7.74 - 1.22 x 1.75 = 5.605 against
 # 5.60). 0.01 bounds that; it is a transcription check, not a design tolerance.
 PRINTED_COEFFICIENT_ABS_TOL = 0.01
+
+
+def _check_slwr_design_basis(row: dict[str, Any]) -> None:
+    """Checks for a published SLWR design-basis row (#7290).
+
+    Every ID is less than its OD (pipe and buoys), and each studied range is
+    given low to high. Values are held as printed; a printed value the row
+    cannot confirm is ``null`` with a ``gaps`` entry, not corrected.
+    """
+    parts = [row["pipe"], *(row["buoys"] or [])]
+    if any(part["id_m"] >= part["od_m"] for part in parts):
+        raise CatalogueValidationError("ID must be less than OD")
+    for key in ("current_speed_range_m_s", "current_direction_range_deg"):
+        low, high = row[key]
+        if low > high:
+            raise CatalogueValidationError(f"{key} range must be given low to high")
 
 
 def _check_scr_touchdown_soil(row: dict[str, Any]) -> None:
@@ -866,6 +885,20 @@ def load_scr_design_bases(
     reads cited parametric ranges from them.
     """
     return load_database("scr_design_bases", directory, allow_synthetic=allow_synthetic)
+
+
+def load_slwr_design_bases(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load published steel lazy-wave riser design bases (#7290).
+
+    Each row holds one published SLWR configuration as printed: host, water
+    depth, hang-off angle, line length, pipe, buoys, flex joint and the
+    current ranges studied, with ``gaps`` naming what the source does not
+    establish. ``_check_slwr_design_basis`` gives the checks applied. The rows
+    are not full model inputs.
+    """
+    return load_database("slwr_design_bases", directory, allow_synthetic=allow_synthetic)
 
 
 def load_scr_touchdown_soil(
