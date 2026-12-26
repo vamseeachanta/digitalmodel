@@ -37,6 +37,7 @@ densely on those two axes alone; interpolate ratios there.
 from __future__ import annotations
 
 import math
+import sys
 from typing import Optional, Sequence
 
 import numpy as np
@@ -90,16 +91,16 @@ RATIOS = ("b31g_rsf", "mb31g_rsf", "dnvb_rsf", "dnva_normal_ratio")
 
 #: Flags that drive refinement (all sit at fixed d/t or L/sqrt(Dt) values).
 SWEEP_FLAGS = ("b31g_flagged", "dnv_flagged", "b31g_long", "mb31g_long")
-#: Flags added after the sweep (they never flip on the grid, or the pressure is
-#: continuous across them), so lookup still reports them as boundaries.
+#: Report these boundaries to lookup without refining categorical or endpoint jumps.
 EXTRA_FLAGS = (
+    "grade", "through_wall",
     "dnva_limit_low", "dnva_limit_normal", "dnva_limit_high",
     "b31g_refused", "mb31g_refused", "dnvb_refused", "dnva_refused",
 )
 
 
 def _grade(smys_psi: float) -> str:
-    g = _GRADE_BY_SMYS.get(float(smys_psi))
+    g = _GRADE_BY_SMYS.get(_real("smys_psi", smys_psi))
     if g is None:
         raise ValueError(
             f"smys_psi={smys_psi!r} is not a tabulated grade: {sorted(_GRADE_BY_SMYS)}")
@@ -120,7 +121,13 @@ def _real(name: str, x) -> float:
             or not isinstance(x, (int, float, np.integer, np.floating))):
         raise ValueError(f"{name} must be a real number, got {type(x).__name__} {x!r}")
     try:
-        return float(x)
+        value = float(x)
+        # Wider NumPy scalars can round onto a valid endpoint or grade.
+        if isinstance(x, np.longdouble) and x != value:
+            if (name == "smys_psi" or value == 0 or
+                    (name == "d_t" and not 0 <= x <= 1)):
+                raise ValueError(f"{name} loses precision at a limit")
+        return value
     except OverflowError as e:
         raise ValueError(f"{name} is too large for a float, got {x!r}") from e
 
@@ -130,6 +137,23 @@ def _finite_positive(name: str, x) -> float:
     if not math.isfinite(v) or v <= 0.0:
         raise ValueError(f"{name} must be finite and positive, got {x!r}")
     return v
+
+
+def _count(name, x, minimum):
+    if (isinstance(x, (bool, np.timedelta64)) or not isinstance(x, (int, np.integer))
+            or not minimum <= int(x) <= sys.maxsize):
+        raise ValueError(f"{name} must be an integer from {minimum} to {sys.maxsize}")
+    return int(x)
+
+
+def _length_parameter(D, t, L):
+    product = D * t
+    if not 0 < product < math.inf:
+        raise ValueError("D and t must give a finite, positive D*t")
+    z = L * L / product
+    if not math.isfinite(z) or (L and z == 0):
+        raise ValueError("L and D*t must give a representable L²/(D*t)")
+    return z
 
 
 def cell(d_t: float, L_ratio: float, D_t: float, D_in: float, smys_psi: float) -> dict:
@@ -145,7 +169,6 @@ def cell(d_t: float, L_ratio: float, D_t: float, D_in: float, smys_psi: float) -
     L_ratio = _finite_positive("L_ratio", L_ratio)
     D_t = _finite_positive("D_t", D_t)
     D = _finite_positive("D_in", D_in)
-    _real("smys_psi", smys_psi)
     if D_t <= 1.0:
         raise ValueError(f"D_t must be above 1 (t < D), got {D_t!r}")
     grade = _grade(smys_psi)
@@ -153,10 +176,24 @@ def cell(d_t: float, L_ratio: float, D_t: float, D_in: float, smys_psi: float) -
     t = D / D_t
     d = min(d_t * t, t)
     L = L_ratio * math.sqrt(D * t)
-    z = L * L / (D * t)
+    if L == 0 or (d_t and d == 0):
+        raise ValueError("L_ratio or d_t produced an unrepresentable dimension")
+    z = _length_parameter(D, t, L)
+    if not math.isclose(z, L_ratio * L_ratio, rel_tol=1e-12):
+        raise ValueError("D_in and D_t cannot preserve L_ratio")
+    # Round-tripping the normalised length can put the solver on the wrong
+    # side of a branch. Nudge only when its physical z disagrees with the input.
+    for limit in (20.0, 50.0):
+        long = L_ratio > math.sqrt(limit)
+        if (z > limit) != long:
+            L = math.nextafter(math.sqrt(limit * (D * t)), math.inf if long else 0.0)
+            z = _length_parameter(D, t, L)
+            if (z > limit) != long:
+                raise ValueError("L_ratio cannot resolve the length limit")
     nan = math.nan
     row = {"grade": grade, "smts_psi": smts, "t_in": t, "d_in": d, "L_in": L, "z": z}
 
+    row["through_wall"] = d_t == 1.0
     for key, fn in (("b31g", cp.b31g_original), ("mb31g", cp.modified_b31g)):
         try:
             r = fn(D, t, d, L, smys)
@@ -222,9 +259,10 @@ def part_a_depth_limits() -> dict:
 
 
 def depth_axis(n: int = 21) -> list:
-    """d/t from 0 to 1 in ``n`` equal steps, plus the boundary probes."""
-    if isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n < 2:
-        raise ValueError(f"n must be an integer of at least 2 (0 and 1), got {n!r}")
+    """Include both endpoints in ``n`` equally spaced nodes, then add probes."""
+    n = _count("n", n, 2)
+    if n > 10**12 + 1:
+        raise ValueError("n exceeds the depth axis resolution of 12 decimal places")
     vals = [round(i / (n - 1), 12) for i in range(n)]
     vals += [0.80 * (1.0 + PROBE), 0.85 * (1.0 + PROBE), 0.999]
     vals += list(part_a_depth_limits().values())
@@ -272,14 +310,30 @@ def build_table(
     ratio_tol: float = 0.02,
     max_passes: int = 8,
 ) -> Table:
-    """Sweep the four methods (defaults: the full grid).
+    """Sweep the four methods (the published build sets max_cells=600_000).
 
     Refinement inserts a midpoint where a ratio column changes by more than
     ``ratio_tol`` between neighbours or a :data:`SWEEP_FLAGS` flag flips.
     """
     base = axes()
     given = {"d_t": d_t, "L_ratio": L_ratio, "D_t": D_t, "D_in": D_in, "smys_psi": smys_psi}
-    grid = {k: list(v) if v is not None else base[k] for k, v in given.items()}
+    grid = base
+    for name, values in given.items():
+        if values is not None:
+            if isinstance(values, (str, bytes)) or not isinstance(values, (Sequence, np.ndarray)):
+                raise ValueError(f"{name} must be a sequence of numbers")
+            if isinstance(values, np.ndarray) and values.ndim != 1:
+                raise ValueError(f"{name} must be a one-dimensional axis")
+            grid[name] = [_real(name, x) for x in values]
+            if not grid[name]:
+                raise ValueError(f"{name} cannot be empty")
+    if not isinstance(refine, (bool, np.bool_)):
+        raise ValueError("refine must be boolean")
+    max_cells = _count("max_cells", max_cells, 1)
+    max_passes = _count("max_passes", max_passes, 0)
+    ratio_tol = _real("ratio_tol", ratio_tol)
+    if not math.isfinite(ratio_tol) or ratio_tol < 0:
+        raise ValueError("ratio_tol must be finite and non-negative")
     table = sweep(
         cell,
         grid,
@@ -397,9 +451,9 @@ def numpy_probe() -> dict:
         s = GRADES["X65"][0 if key.endswith("b31g") else 1]
         ref = _pressure(fn(24.0, 0.5, 0.25, 6.0, s))
         worst = 0.0
-        for typ in (np.int64, np.float32, np.float64):
-            args = (typ(24), typ(0.5) if typ is not np.int64 else 0.5,
-                    typ(0.25) if typ is not np.int64 else 0.25, typ(6), typ(s))
+        for typ in (np.int32, np.int64, np.float32, np.float64):
+            args = (typ(24), typ(0.5) if typ not in (np.int32, np.int64) else 0.5,
+                    typ(0.25) if typ not in (np.int32, np.int64) else 0.25, typ(6), typ(s))
             got = _pressure(fn(*args))
             worst = max(worst, abs(got / ref - 1.0))
         out[key] = worst
@@ -490,13 +544,17 @@ def _through_wall(key, col, intact):
 
 def _class_order(row) -> bool:
     lo, no, hi = row["dnva_low_psi"], row["dnva_normal_psi"], row["dnva_high_psi"]
+    if row["dnva_refused"]:
+        return all(math.isnan(x) for x in (lo, no, hi))
     return hi <= no * (1 + 1e-12) and no <= lo * (1 + 1e-12)
 
 
 def _flag_matches(row) -> bool:
-    b = row["d_t"] > 0.80 * (1 + 1e-9)
-    n = row["d_t"] > 0.85 * (1 + 1e-9)
-    return row["b31g_flagged"] == b and row["dnv_flagged"] == n
+    depth = row["d_in"] / row["t_in"]
+    b = depth > 0.80 and not math.isclose(depth, 0.80, rel_tol=1e-9)
+    n = depth > 0.85 and not math.isclose(depth, 0.85, rel_tol=1e-9)
+    return (row["b31g_flagged"] == (b and not row["b31g_refused"])
+            and row["dnv_flagged"] == (n and not row["dnvb_refused"]))
 
 
 def invariants(with_axes: bool = True) -> list:
@@ -519,6 +577,8 @@ def invariants(with_axes: bool = True) -> list:
         RowRule("Part A allowable: high <= normal <= low safety class", _class_order),
         RowRule("validity flags set beyond d/t 0.80 (B31G) and 0.85 (DNV) only", _flag_matches),
     ]
+    if not isinstance(with_axes, (bool, np.bool_)):
+        raise ValueError("with_axes must be boolean")
     if with_axes:
         for col, _ in METHODS.values():
             out += [
@@ -550,9 +610,18 @@ TOOL_FIELDS = {
 }
 
 
-def direct_dnvb(D: float, t: float, d: float, L: float, smts_psi: float) -> dict:
+def direct_dnvb(D: float, t: float, d: float, L: float, smts_psi: float,
+                *, temperature_c: Optional[float] = None) -> dict:
     """``dnv_f101_single_defect`` at physical inputs (in, psi), as tool-check columns."""
-    r = f101.dnv_f101_single_defect(D, t, d, L, smts_psi)
+    D, t = _finite_positive("D", D), _finite_positive("t", t)
+    d, L = _real("d", d), _real("L", L)
+    smts_psi = _finite_positive("smts_psi", smts_psi)
+    _length_parameter(D, t, L)
+    if temperature_c is not None:
+        temperature_c = _real("pipe_temperature_c", temperature_c)
+    r = f101.dnv_f101_single_defect(D, t, d, L, smts_psi, temperature_c=temperature_c)
+    if not 0 < r.intact_pressure_psi < math.inf:
+        raise ValueError("D, t and smts_psi must give a representable intact pressure")
     return {"dnvb_cap_psi": r.capacity_pressure_psi, "dnvb_intact_psi": r.intact_pressure_psi,
             "dnvb_Q": r.Q, "flags": list(r.applicability.flags)}
 
@@ -564,12 +633,28 @@ def tool_check(cases, rel: float = 1e-12) -> dict:
     ``refused`` message. A refusal matches when the module flags the cell
     (outside its applicability) or refuses it too.
     """
+    if not isinstance(cases, Sequence) or not cases:
+        raise ValueError("cases must contain at least one capture")
+    rel = _real("rel", rel)
+    if not math.isfinite(rel) or rel < 0:
+        raise ValueError("rel must be finite and non-negative")
     compared, mismatches, worst = 0, [], 0.0
     for c in cases:
+        if not isinstance(c, dict) or not isinstance(c.get("args"), dict):
+            raise ValueError("cases must contain capture dictionaries with args")
         a = c["args"]
+        if not {"outside_diameter_in", "wall_thickness_in", "defect_depth_in",
+                "defect_length_in", "smts_psi"} <= a.keys() or not c.get("name"):
+            raise ValueError("each capture needs a name and the five pipe inputs")
+        if "refused" in c:
+            if "result" in c or not isinstance(c["refused"], str) or not c["refused"].strip():
+                raise ValueError("expected only a refusal message")
+        elif not isinstance(c.get("result"), dict):
+            raise ValueError("expected a captured result or refusal")
         try:
             m = direct_dnvb(a["outside_diameter_in"], a["wall_thickness_in"],
-                            a["defect_depth_in"], a["defect_length_in"], a["smts_psi"])
+                            a["defect_depth_in"], a["defect_length_in"], a["smts_psi"],
+                            temperature_c=a.get("pipe_temperature_c"))
         except ValueError as exc:
             m = {"refused": str(exc)}
         if c.get("refused"):
@@ -584,13 +669,16 @@ def tool_check(cases, rel: float = 1e-12) -> dict:
                                "module": m["refused"]})
             continue
         for field, col in TOOL_FIELDS.items():
-            x, y = float(c["result"][field]), float(m[col])
-            if not (math.isfinite(x) and math.isfinite(y)):
-                # NaN or infinity on either side: a match only when both are the
-                # same infinity (NaN never equals anything).
-                diff = 0.0 if x == y else math.inf
+            x, y = c["result"].get(field), m[col]
+            try:
+                x, y = _real(field, x), _real(col, y)
+            except ValueError:
+                diff = math.inf
             else:
-                diff = abs(x - y) / max(abs(x), abs(y)) if (x or y) else 0.0
+                if math.isfinite(x) and math.isfinite(y):
+                    diff = abs(x - y) / max(abs(x), abs(y)) if (x or y) else 0.0
+                else:
+                    diff = math.inf
             worst = max(worst, diff)
             compared += 1
             if diff > rel:

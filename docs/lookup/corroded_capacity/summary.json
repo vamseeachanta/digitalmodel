@@ -124,7 +124,7 @@
     ]
    }
   },
-  "build_seconds": 29.394960983656347
+  "build_seconds": 15.860797855999976
  },
  "full_table": {
   "axes": {
@@ -190,11 +190,11 @@
     ]
    }
   },
-  "build_seconds": 161.80044845771044,
+  "build_seconds": 87.69414737700004,
   "file_bytes": {
-   "csv": 239649090,
-   "meta": 3612,
-   "parquet": 12061731
+   "csv": 243218863,
+   "meta": 3634,
+   "parquet": 12065522
   }
  },
  "ratio_table": {
@@ -261,11 +261,11 @@
     ]
    }
   },
-  "build_seconds": 9.328058968298137,
+  "build_seconds": 6.136827002000018,
   "file_bytes": {
-   "csv": 16208338,
-   "meta": 9674,
-   "parquet": 3143456
+   "csv": 16448105,
+   "meta": 9703,
+   "parquet": 3143983
   }
  },
  "through_wall": {
@@ -469,8 +469,8 @@
  },
  "timing": {
   "points": 2000,
-  "lookup_us": 241.8127004057169,
-  "direct_cell_us": 104.44631893187761,
+  "lookup_us": 191.5049069999668,
+  "direct_cell_us": 48.653464999972584,
   "full_table_rel_error": {
    "b31g_pf_psi": {
     "points": 1948,

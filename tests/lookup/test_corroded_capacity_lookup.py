@@ -246,3 +246,126 @@ def test_ratio_table_is_two_dimensional():
     assert {k: len(v) for k, v in rt.axes.items() if len(v) > 1}.keys() == {"d_t", "L_ratio"}
     report = check(rt, cc.invariants())
     assert {v.invariant for v in report.violations} <= set(cc.KNOWN_CAUSES)
+
+
+@pytest.mark.parametrize("z, key, fraction", [(20, "b31g", 1 / 3), (50, "mb31g", 0.425)])
+def test_length_limit_uses_short_branch(z, key, fraction):
+    # ORNL/TM-2019/1192, Table 3.1. Equality takes the square-root branch.
+    m = math.sqrt(17 if z == 20 else 1 + 0.6275 * z - 0.003375 * z**2)
+    limit = math.sqrt(z)
+    for diameter in (4.5, 24, 48):
+        for ratio in cc.SLENDERNESS_NODES:
+            at = cc.cell(0.5, limit, ratio, diameter, 52_000)
+            assert not at[f"{key}_long"]
+            assert at[f"{key}_rsf"] == pytest.approx((1 - fraction) / (1 - fraction / m))
+            above = cc.cell(0.5, math.nextafter(limit, math.inf), ratio, diameter, 52_000)
+            assert above[f"{key}_long"]
+
+
+@pytest.mark.parametrize("length, diameter", [(1e308, 24), (1e-308, 24), (1, 1e308), (1, 1e-308)])
+def test_unrepresentable_geometry(length, diameter):
+    with pytest.raises(ValueError):
+        cc.cell(0.5, length, 30, diameter, 65_000)
+
+
+def test_lookup_does_not_blend_grades_or_a_leak(table):
+    pt = dict(d_t=0.3, L_ratio=1, D_t=30, D_in=48, smys_psi=60_000)
+    assert "grade" in lookup(table, pt).flag_boundary
+    assert "through_wall" in lookup(table, dict(pt, smys_psi=65_000, d_t=0.9995)).flag_boundary
+
+
+def test_refused_dnv_columns_are_not_class_order_or_flag_failures():
+    for ratio in (1.01, 2):
+        t = cc.build_table([0.9], [1], [ratio], [24], [65_000], refine=False)
+        assert t[0]["dnva_refused"] and t[0]["dnvb_refused"]
+        assert not check(t, cc.invariants()).violations
+
+
+@pytest.mark.parametrize("key, value", [
+    ("d_t", [True]), ("L_ratio", ["1"]), ("D_t", [np.timedelta64(30)]),
+    ("D_in", [np.array(24)]), ("smys_psi", ["65000"]), ("D_in", "4"),
+    ("ratio_tol", math.nan), ("ratio_tol", -0.1), ("ratio_tol", True),
+    ("max_passes", -1), ("max_passes", True), ("max_cells", math.inf),
+    ("max_cells", True), ("refine", "false"),
+])
+def test_sweep_rejects_invalid_axes_and_controls(key, value):
+    inputs = dict(d_t=[0.5], L_ratio=[1], D_t=[30], D_in=[24], smys_psi=[65_000])
+    with pytest.raises(ValueError, match=key):
+        cc.build_table(**{**inputs, key: value})
+
+
+@pytest.mark.parametrize("count", [np.timedelta64(3), 10**13, 10**400])
+def test_impossible_axis_count(count):
+    with pytest.raises(ValueError, match="n"):
+        cc.depth_axis(count)
+
+
+@pytest.mark.parametrize("rel", [math.nan, math.inf, -1, True, "1", None])
+def test_invalid_comparison_tolerance(rel):
+    with pytest.raises(ValueError, match="rel"):
+        cc.tool_check(_capture_with("Q", 2), rel=rel)
+
+
+@pytest.mark.parametrize("value", ["1.0", True, None, [], 10**400])
+def test_tool_check_requires_numeric_results(value):
+    case = _capture_with("Q", value)[0]
+    case["args"].update(defect_depth_in=0, defect_length_in=0)
+    assert "Q" in [m["field"] for m in cc.tool_check([case])["mismatches"]]
+
+
+def test_tool_check_rejects_empty_evidence():
+    with pytest.raises(ValueError, match="cases"):
+        cc.tool_check([])
+
+
+def test_tool_check_never_matches_two_infinities(monkeypatch):
+    cases = _capture_with("Q", math.inf)
+    monkeypatch.setattr(cc, "direct_dnvb", lambda *a, **kw: dict.fromkeys(cc.TOOL_FIELDS.values(), math.inf))
+    assert len(cc.tool_check(cases)["mismatches"]) == 3
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(24), 10**400, 1e308, 1e-308])
+def test_direct_dnvb_rejects_unusable_lengths(bad):
+    with pytest.raises(ValueError):
+        cc.direct_dnvb(24, 0.5, 0.25, bad, 77_600)
+
+
+@pytest.mark.parametrize("depth", [0.8 * (1 + 1e-9), 0.85 * (1 + 1e-9)])
+def test_flag_check_uses_the_solver_relative_tolerance(depth):
+    t = cc.build_table([depth], [1], [30], [24], [65_000], refine=False)
+    assert not check(t, cc.invariants()).violations
+
+
+def test_axis_checks_cannot_be_disabled_by_invalid_switch():
+    with pytest.raises(ValueError, match="with_axes"):
+        cc.invariants(None)
+
+
+def test_subnormal_geometry_does_not_change_normalised_length():
+    with pytest.raises(ValueError):
+        cc.cell(0.5, 1.5, 30, 1e-161, 65_000)
+
+
+@pytest.mark.skipif(np.finfo(np.longdouble).eps == np.finfo(float).eps,
+                    reason="longdouble has no extra precision")
+def test_float_conversion_does_not_round_into_range():
+    depth = np.nextafter(np.longdouble(1), np.longdouble(2))
+    strength = np.nextafter(np.longdouble(65_000), np.longdouble(65_001))
+    with pytest.raises(ValueError, match="d_t"):
+        cc.cell(depth, 1, 30, 24, 65_000)
+    with pytest.raises(ValueError, match="smys_psi"):
+        cc.build_table([0.5], [1], [30], [24], [strength])
+
+
+@pytest.mark.parametrize("change", [{"refused": True}, {"result": {"Q": 1}}, {"args": {}}])
+def test_tool_check_requires_one_outcome_and_complete_inputs(change):
+    cases = json.loads((DOCS / "deckhand_capture.json").read_text())["cases"]
+    refusal = next(c for c in cases if "refused" in c)
+    with pytest.raises(ValueError):
+        cc.tool_check([{**refusal, **change}])
+
+
+def test_tool_check_respects_temperature_limit():
+    case = _capture_with("Q", math.sqrt(1 + 0.31 * 0.5**2))[0]
+    case["args"]["pipe_temperature_c"] = 51
+    assert cc.tool_check([case])["mismatches"]
