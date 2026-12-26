@@ -30,6 +30,8 @@ from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.common import validate
+
 from .deck_patch import DeckPatch, build_mesh, write_calculix
 
 _TOL = 1e-2   # mm; FRD prints coordinates to 6 significant digits
@@ -97,10 +99,16 @@ def _pedestal(patch: DeckPatch):
 
 
 def beam_section_stress(patch: DeckPatch, z: float) -> dict:
-    """Thin-ring P/A + M y / I terms (MPa) at height z (mm) above the plate."""
+    """Thin-ring P/A + M y / I terms (MPa) at height z (mm) above the plate.
+
+    Domain: ``patch`` is a DeckPatch with a pedestal (its constructor checks
+    the pedestal and its load); ``z`` is a real scalar with 0 < z < height.
+    Booleans, NaN, None, text and time values are refused by
+    ``validate.in_range``.
+    """
     cx, cy, r, h, t = _pedestal(patch)
-    if not (math.isfinite(z) and 0.0 < z < h):
-        raise ValueError("z must lie inside the pedestal height")
+    z = validate.in_range("z (inside the pedestal height)", z, 0.0, h,
+                          low_inclusive=False, high_inclusive=False)
     fx, fy, fz, mx, my, _ = patch.pedestal_load
     d = h - z                                   # top centre above the section
     area, inertia = 2 * math.pi * r * t, math.pi * r ** 3 * t
@@ -122,17 +130,36 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
     at their mean angle; ``node_peak_rel_diff`` compares their largest
     magnitude with the beam peak and ``max_node_dev_rel`` is the largest
     |node - beam(theta)| over the beam peak. The fit hides higher harmonics;
-    the node values do not. ``node_dev_harmonics_rel`` splits node - beam
-    into cos/sin k theta amplitudes, k = 0 .. 4, over the beam peak, and
-    ``node_dev_residual_rel`` is the largest part left after them (None with
-    fewer than 10 node pairs). For the test deck at per_bay 8 the k = 2 term
+    the node values do not. node - beam is fitted by least squares with
+    cos/sin k theta, k = 0 .. 4, at the node angles.
+    ``node_dev_harmonics_rel`` gives the amplitude of each harmonic,
+    hypot(cos, sin), over the beam peak. That drops the phase, so
+    ``node_dev_cos_sin_rel`` also gives the signed (cos, sin) coefficients
+    over the beam peak (k = 0: (constant, 0.0)). ``node_dev_residual_rel``
+    is the largest part left after the fit. It measures only the part of the
+    deviation outside the fitted harmonics. It does not bound the
+    discretisation or stress-recovery error: an error shaped like a fitted
+    harmonic is absorbed in that harmonic. All three are None with fewer
+    than 10 node pairs. For the test deck at per_bay 8 the second harmonic
     carries most of the deviation. It falls as the base plate stiffens
-    (5.89 % at plate_t 10 mm, 0.41 % at 80 mm), so base-plate flexibility is
-    its main source on this deck.
+    (5.89 % at plate_t 10 mm, 0.41 % at 80 mm, CalculiX 2.23), so base-plate
+    flexibility is its main source on this deck.
+
+    Domain: ``patch`` as for ``beam_section_stress``; ``xyz`` is an (n, 3)
+    array of node coordinates (mm) and ``stress`` an (n, 6) array (MPa), as
+    ``read_frd_stress`` returns, both real and finite (``validate.finite_values``
+    refuses NaN, None, booleans, masked entries, text, time and complex
+    values); ``z`` as for ``beam_section_stress``.
     """
     cx, cy, r, _, t = _pedestal(patch)
-    beam = beam_section_stress(patch, z)
-    xyz, stress = np.asarray(xyz, float), np.asarray(stress, float)
+    beam = beam_section_stress(patch, z)       # validates z
+    z = float(z)
+    xyz = validate.finite_values("xyz", xyz)
+    stress = validate.finite_values("stress", stress)
+    if xyz.ndim != 2 or xyz.shape[1] != 3:
+        raise ValueError(f"xyz must be an (n, 3) array, got shape {xyz.shape}")
+    if stress.shape != (len(xyz), 6):
+        raise ValueError(f"stress must be an ({len(xyz)}, 6) array, got shape {stress.shape}")
     rho = np.hypot(xyz[:, 0] - cx, xyz[:, 1] - cy)
     level = np.abs(xyz[:, 2] - z) < _TOL
     coefs, residual, count, faces = [], 0.0, 0, []
@@ -156,7 +183,7 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
     th_m = np.angle(np.exp(1j * th_in[ok]) + np.exp(1j * th_out[pair[ok]]))
     s_m = (s_in[ok] + s_out[pair[ok]]) / 2
     beam_m = beam["axial_mpa"] + beam["cos_mpa"] * np.cos(th_m) + beam["sin_mpa"] * np.sin(th_m)
-    harmonics, harm_residual = _deviation_harmonics(th_m, s_m - beam_m)
+    harmonics, harm_residual, signed = _deviation_harmonics(th_m, s_m - beam_m)
     a, b, c = np.mean(coefs, axis=0)
     bend_fe, bend_beam = math.hypot(b, c), math.hypot(beam["cos_mpa"], beam["sin_mpa"])
     peak_fe, peak_beam = abs(a) + bend_fe, abs(beam["axial_mpa"]) + bend_beam
@@ -174,6 +201,8 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
             "max_node_dev_rel": float(np.max(np.abs(s_m - beam_m))) / peak_beam,
             "node_dev_harmonics_rel": None if harmonics is None
             else tuple(v / peak_beam for v in harmonics),
+            "node_dev_cos_sin_rel": None if signed is None
+            else tuple((c / peak_beam, s / peak_beam) for c, s in signed),
             "node_dev_residual_rel": None if harm_residual is None
             else harm_residual / peak_beam}
 
@@ -182,20 +211,32 @@ _N_HARMONICS = 4
 
 
 def _deviation_harmonics(theta, deviation):
-    """Least-squares amplitudes (MPa) of cos/sin k theta, k = 0 .. 4, and the largest residual.
+    """Least-squares fit of cos/sin k theta, k = 0 .. 4: amplitudes, largest residual, signed terms.
 
-    The node angles need not be uniform. Fewer than 2 * 4 + 2 pairs: (None, None).
+    Returns (amplitudes, residual, signed) in the units of ``deviation``:
+    amplitude k is hypot(cos_k, sin_k) (k = 0: |constant|); signed holds the
+    (cos_k, sin_k) pairs (k = 0: (constant, 0.0)). The node angles need not be
+    uniform. Fewer than 2 * 4 + 2 pairs: (None, None, None).
+
+    Domain: ``theta`` (rad) and ``deviation`` are 1-D arrays of one length,
+    real and finite (``validate.finite_values``).
     """
+    theta = validate.finite_values("theta", theta)
+    deviation = validate.finite_values("deviation", deviation)
+    if theta.ndim != 1 or deviation.shape != theta.shape:
+        raise ValueError(f"theta and deviation must be 1-D of one length, got "
+                         f"{theta.shape} and {deviation.shape}")
     if len(theta) < 2 * _N_HARMONICS + 2:
-        return None, None
+        return None, None, None
     cols = [np.ones_like(theta)]
     for k in range(1, _N_HARMONICS + 1):
         cols += [np.cos(k * theta), np.sin(k * theta)]
     basis = np.column_stack(cols)
     coef, *_ = np.linalg.lstsq(basis, deviation, rcond=None)
-    amps = [abs(float(coef[0]))] + [math.hypot(coef[2 * k - 1], coef[2 * k])
-                                    for k in range(1, _N_HARMONICS + 1)]
-    return amps, float(np.max(np.abs(basis @ coef - deviation)))
+    signed = [(float(coef[0]), 0.0)] + [(float(coef[2 * k - 1]), float(coef[2 * k]))
+                                        for k in range(1, _N_HARMONICS + 1)]
+    amps = [abs(signed[0][0])] + [math.hypot(c, s) for c, s in signed[1:]]
+    return amps, float(np.max(np.abs(basis @ coef - deviation))), signed
 
 
 def _rel(diff: float, ref: float):
