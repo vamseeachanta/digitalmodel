@@ -1,1 +1,1 @@
-- Free-span factor catalogue holds DNV-RP-F105 (2006) Table 2-2 eta (1.0, 0.5, 0.25) and Table 2-3 gamma_f by free-span type and safety class, read by `fatigue_criteria_from_catalogue` (#7298).
+- Free-span factor catalogue holds DNV-RP-F105 (2006) Table 2-2 eta (1.0, 0.5, 0.25) and Table 2-3 gamma_f (p. 18) by free-span type and safety class, read by `fatigue_criteria_from_catalogue` (#7298).
