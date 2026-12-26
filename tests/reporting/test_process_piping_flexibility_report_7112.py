@@ -1,6 +1,6 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Revision R of the process_piping report: the pipe_flexibility screen, H18 (#7112).
+"""Revisions R and S of the process_piping report: the pipe_flexibility screen, H18, and the F15 to F17 refusals (#7112).
 
 Kept apart from test_process_piping_module_report.py because that file is a
 bound source of the report: editing it would change the digest the reviewed
