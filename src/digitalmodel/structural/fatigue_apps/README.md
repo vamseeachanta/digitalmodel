@@ -109,6 +109,7 @@ ranges, counts = counter.count_cycles(time_series_data)
 Calculates fatigue damage using S-N curves and Miner's linear damage accumulation rule.
 
 ```python
+import numpy as np
 from digitalmodel.structural.fatigue_apps import FatigueDamageCalculator, SNCurveParameters
 
 # Define S-N curve
@@ -123,7 +124,9 @@ sn_curve = SNCurveParameters(
 
 # Calculate damage
 calculator = FatigueDamageCalculator(sn_curve=sn_curve, scf=1.0)
-damage = calculator.calculate_damage(stress_ranges, cycle_counts)
+stress_ranges = np.array([100.0])  # MPa
+cycle_counts = np.array([1.0])
+damage = calculator.calculate_damage(stress_ranges, cycle_counts)  # about 9.62e-7
 ```
 
 ### 3. Reference Seastate Processor (`reference_seastate_processor.py`)
@@ -234,7 +237,7 @@ Effective_Tension = Scaled_Wind_Tension + Scaled_Wave_Tension
 - `fatigue_analysis_results.csv`: Detailed results for each strut/condition/configuration (command line and Python API)
 - `analysis_summary.json`: Configuration summaries and overall fatigue life (Python API `ReferenceSeaStateProcessor.save_results` only)
 - `fatigue_analysis_report.md`: Markdown-formatted report (Python API only)
-- `configuration_summary.json`: Configuration summary (command line only)
+- `configuration_summary.json`: Configuration summary from the command line or `integrated_processor.main`
 
 ### Visualizations
 

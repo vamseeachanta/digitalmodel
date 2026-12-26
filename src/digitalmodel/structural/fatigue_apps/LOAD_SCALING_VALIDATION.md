@@ -38,7 +38,7 @@ F_target = F_ref × (V_target / 10)²
 
 **Mathematical Proof**:
 ```
-Given: Wave force F ∝ H (linear wave theory)
+Assume inertia-dominated loading with fixed period and depth, so F ∝ H
 Reference condition: Hs_ref = 0.5 m, F_ref = F₀
 Target condition: Hs_target, F_target = ?
 
@@ -99,7 +99,7 @@ Linear scaling with H holds for inertia-dominated loading; drag-dominated
 loading grows faster than linearly with H
 ```
 
-**Validation**: The linear relationship is valid for small amplitude waves ✓
+At fixed period and depth without a steady current, doubling wave height doubles inertia and quadruples drag. Check that drag is negligible before applying the linear scale factor.
 
 ### 2.3 Superposition Validity
 

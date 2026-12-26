@@ -31,6 +31,7 @@ from typing import List, Optional, Tuple, Union
 import numpy as np
 from pydantic import BaseModel, Field
 from digitalmodel.common.inputs import require_inputs
+from digitalmodel.common.validate import positive
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -352,8 +353,7 @@ def recommended_readout_distances(
     list[float]
         Distances in mm.
     """
-    require_inputs(plate_thickness=(plate_thickness, 'positive'))  # #5364
-    t = plate_thickness
+    t = positive("plate_thickness", plate_thickness)
     if method == "linear":
         return [0.4 * t, 1.0 * t]
     elif method == "quadratic":

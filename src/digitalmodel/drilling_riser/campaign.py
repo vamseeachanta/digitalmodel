@@ -62,6 +62,8 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common import validate as _v
+
 from .global_model.open_water import OpenWaterRiserSpec
 from .global_model.spec import RiserGlobalModelSpec
 from .postprocess.stress_range import JOINT_LENGTH_M, SPLIT_MARK
@@ -272,7 +274,7 @@ def seeded_statics(model, spec: RiserGlobalModelSpec, *, seed_pct: float = SEED_
 
 CURRENT_RAMP = (0.25, 0.5, 0.75, 1.0)
 CALIBRATION_TOL = 1.0e-6
-# statics paths, tried in order (W4 batch-1 probes, 2026-09-27): the static state is path-independent but the solver
+# all statics paths (statics_paths sets the order) (W4 batch-1 probes, 2026-09-27): the static state is path-independent but the solver
 # is not - a full-current start diverges for some model variants, a still-water continuation flips the ring to the
 # yawed branch at large offsets for others
 STATICS_PATHS = ("current_at_seed", "ramp_at_seed", "ramp_at_target", "fine_steps", "direct_at_target",
@@ -396,7 +398,8 @@ def calibrate_line_tension(model, spec: RiserGlobalModelSpec, *, solve, tol: flo
 
 
 def _ring_yaw_deg(model) -> float:
-    return (float(model["TensionRing"].StaticResult("Rotation 3")) + 180.0) % 360.0 - 180.0
+    yaw = _v.finite("ring yaw", model["TensionRing"].StaticResult("Rotation 3"))
+    return (yaw + 180.0) % 360.0 - 180.0
 
 
 def _statics_path(model, spec: RiserGlobalModelSpec, path: str, *, speed: float, step: float, solve,
@@ -571,7 +574,7 @@ def robust_statics(model, spec: RiserGlobalModelSpec, params: dict, *, reload=No
     """Statics by the first path that converges with the ring on the physical branch (yaw within 1 deg after every
     solve); ``reload()`` restores the loaded model between attempts. The paths are ``params["statics_paths"]`` or
     ``statics_paths(current=...)`` in that order, and the last path that succeeded for the same model variant is
-    tried first. ``STATICS_PATHS`` names all 11 paths:
+    tried first. Without ``reload`` only the first path is attempted. ``STATICS_PATHS`` names all 11 paths:
 
     * ``current_at_seed`` - the W2 path: full current, continuation from the -2 % WD seed to the case offset in
       <= ``statics_step_pct`` % WD steps;
@@ -598,7 +601,8 @@ def robust_statics(model, spec: RiserGlobalModelSpec, params: dict, *, reload=No
     """
     from digitalmodel.solvers.orcaflex.parallel_runner import CaseFailed
 
-    step = float(params.get("statics_step_pct", STEP_PCT))
+    step = _v.positive("statics_step_pct", params.get("statics_step_pct", STEP_PCT))
+    heading = _v.finite("heading_deg", params.get("heading_deg", 0.0))
     speed = float(model.environment.RefCurrentSpeed) if spec.current is not None else 0.0
     n_calls = [0]
 
@@ -626,7 +630,7 @@ def robust_statics(model, spec: RiserGlobalModelSpec, params: dict, *, reload=No
         path_start = n_calls[0]
         try:
             _statics_path(model, spec, path, speed=speed, step=step, solve=solve,
-                          heading_deg=float(params.get("heading_deg", 0.0)))
+                          heading_deg=heading)
             chosen = path
             break
         except Exception as exc:  # noqa: BLE001 - a path failure is recorded and the next path tried

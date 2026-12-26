@@ -218,7 +218,7 @@ sn_curve:
     m1: 3.0
     log_a2: 15.362
     m2: 5.0
-    threshold_cycles: 1.0e7
+    threshold_cycles: 10000000
     endurance_limit: 0.0  # MPa; no endurance limit is applied
 
 design_criteria:

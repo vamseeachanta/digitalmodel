@@ -82,8 +82,10 @@ class OpenWaterRiserSpec(BaseModel):
     tension_frame: TensionFrame
     tensioners: TopTension
     rotary_z_m: float
-    rotary_mass_kg: float = Field(10.0, gt=0, description="small lumped body on the rotary constraint (numerical: "
-                                  "gives its free rotations inertia; without it the implicit solution is unstable)")
+    rotary_mass_kg: float = Field(
+        10.0, gt=0, strict=True, allow_inf_nan=False,
+        description="Small lumped body on the rotary constraint. Its inertia stabilises free rotations.",
+    )
     rotary_inertia_kgm2: float = Field(10.0, gt=0)
     upper: list[LineSection] = Field(..., min_length=1)
     riser: list[LineSection] = Field(..., min_length=2)

@@ -180,3 +180,27 @@ def test_verdict_is_worst_of_the_served_gauges(loop):
         expect, _ = _roll_verdict(p, wave_hs_m=float(met["wave_hs_m"]),
                                   hs_ceiling_m=twin_loop.STATIC_SCREEN_HS_CEILING_M)
         assert p["go_no_go"] == DISPLAY_LABEL[expect]
+
+@pytest.mark.parametrize("field,bad", [
+    ("wave_hs_m", -1), ("wave_hs_m", True), ("hs_ceiling_m", float("nan")),
+    ("hs_ceiling_m", float("inf")), ("hs_ceiling_m", True), ("hs_ceiling_m", -1e-10),
+])
+def test_invalid_seastate_cannot_clear_the_guard(field, bad):
+    args = {"wave_hs_m": 0.0, "hs_ceiling_m": 1.0, field: bad}
+    assert _roll_verdict(_point(), **args)[0] is DecisionState.NO_GO
+
+
+@pytest.mark.parametrize("bad", [True, "0.5"])
+def test_replay_does_not_coerce_wave_height(bad):
+    with pytest.raises(TypeError, match="wave_hs_m"):
+        run_twin_loop([{**_MET[0], "wave_hs_m": bad}], _TRACK[:1])
+
+
+@pytest.mark.parametrize("fields", [
+    {"operability_uc": None}, {"operability_uc": float("nan")}, {"operability_uc": 1.2},
+    {"operability_uc": -1}, {"flexjoint_uc": False}, {"flexjoint_uc": -1},
+    {"drift_status": "drift_off", "lead_time_margin_s": float("inf")},
+    {"drift_status": "drift_off", "lead_time_margin_s": True},
+])
+def test_invalid_gauge_cannot_clear_verdict(fields):
+    assert _roll_verdict(_point(**fields), wave_hs_m=0, hs_ceiling_m=1)[0] is DecisionState.NO_GO

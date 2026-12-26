@@ -143,7 +143,7 @@ def test_combined_pressure_reduces_capacity(strategy, geometry, material):
     ],
 )
 def test_combined_matches_legacy_method1(od, t, smys, smts, pi, pe, moment, tension):
-    """New SI combined check == legacy Method 1 utilisation (machine precision).
+    """New SI combined check == legacy Method 1 utilisation (relative tolerance 1e-9).
 
     The legacy ``calculate_method1_limits`` carries inconsistent internal unit
     conversions (yield_tension via a kip->kN factor; yield_moment via a
@@ -428,3 +428,42 @@ def test_calc_note_prints_the_pressure_limit_branches(geometry, material):
     assert details["f_d_corrected"] == 0.0 and u == 0.0
     assert util(limit, tension=1.0)[0] == math.inf
     assert util(math.nextafter(limit, math.inf))[0] == math.inf
+
+def test_note_preserves_failure_when_case_names_repeat(geometry, material):
+    cases = [RiserLoadCase("same", "extreme", internal_pressure=100e6),
+             RiserLoadCase("same", "operating")]
+    results = screen_riser_cases(geometry, material, cases)
+    note = build_calc_note(geometry, material, DesignCode.API_STD_2RD, results, "test")
+    assert "**Overall status:** FAIL" in note
+    rows = [line for line in note.splitlines() if "| same |" in line]
+    assert rows[0].endswith("| FAIL |") and rows[1].endswith("| PASS |")
+
+
+@pytest.mark.parametrize("bad", [float("nan"), True, -1, 1.1, float("inf")])
+def test_note_refuses_invalid_or_contradictory_pass(geometry, material, bad):
+    result = CaseScreenResult("case", "operating", checks={"combined": bad}, max_utilisation=bad)
+    with pytest.raises((ValueError, TypeError), match="utilisation"):
+        build_calc_note(geometry, material, DesignCode.API_STD_2RD, [result], "test")
+
+
+def test_note_external_pressure_limit_uses_collapse_capacity(geometry, material, strategy):
+    import math
+
+    # Model collapse capacity from the elastic and yield pressures (Pa).
+    ratio = 0.02144 / 0.27305
+    elastic = 2 * 207e9 * ratio**3 / (1 - 0.3**2)
+    plastic = 2 * 448e6 * ratio
+    capacity = elastic * plastic / math.hypot(elastic, plastic)
+    cases = [RiserLoadCase("external", "operating", external_pressure=15e6)]
+    note = build_calc_note(geometry, material, DesignCode.API_STD_2RD,
+                           screen_riser_cases(geometry, material, cases), "test")
+    assert "otherwise p_c" in note and "F_d = 0.80" in note
+    assert "pressure_margin" in note
+    limit = 0.8 * strategy._collapse_pressures(geometry, material)[2]
+    assert limit == pytest.approx(0.8 * capacity, rel=1e-12)
+    for p, tension, expected in [(limit, 0, 0), (limit, 1, math.inf),
+                                 (math.nextafter(limit, math.inf), 0, math.inf)]:
+        loads = DesignLoads(external_pressure=p, effective_tension=tension)
+        assert strategy._check_combined(geometry, material, loads)[0] == expected
+    loads = DesignLoads(external_pressure=math.nextafter(limit, 0), effective_tension=1)
+    assert math.isfinite(strategy._check_combined(geometry, material, loads)[0])
