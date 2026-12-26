@@ -57,6 +57,30 @@ _MARIN_KEYS = ("ka", "kb", "kc", "kd", "ke", "kf")
 _CORRECTIONS = ("goodman", "gerber", "none")
 
 
+_REPEAT_SAMPLE_LIMIT = 3_000_000
+
+
+def _corrected_range(s: float, sm: float, correction: str, sut: float | None) -> float:
+    """Mean-stress corrected stress range. No benefit for a compressive mean."""
+    if sut is None or sm <= 0.0:
+        return s
+    ratio = sm / sut
+    denom = 1.0 - ratio if correction == "goodman" else 1.0 - ratio * ratio
+    if denom <= 0.0:
+        raise ValueError("cycle mean stress reaches Sut: static failure")
+    return s / denom
+
+
+def _damage_of(history: list[float], m: float, a: float, correction: str,
+               sut: float | None) -> float:
+    """Palmgren-Miner damage of one counting of ``history``."""
+    total = 0.0
+    for c in count_cycles(history):
+        s_eq = _corrected_range(float(c.range_value), float(c.mean_value), correction, sut)
+        total += c.count * (s_eq / a) ** m
+    return total
+
+
 def _finite(name: str, value, *, positive: bool = False, nonneg: bool = False) -> float:
     if isinstance(value, bool):
         raise ValueError(f"{name} must be a number")
@@ -185,18 +209,36 @@ def fatigue_margin_screen(
     else:
         n_good = 1.0 / (sa / se + sm / sut)
         r = 2.0 * sm * se / (sut * sa)
-        n_gerb = 0.5 * (sut / sm) ** 2 * (sa / se) * (-1.0 + math.sqrt(1.0 + r * r))
+        # Rationalised positive root of n Sa / Se + (n Sm / Sut)^2 = 1. The algebraically
+        # equal form 0.5 (Sut/Sm)^2 (Sa/Se) (-1 + sqrt(1 + r^2)) cancels for a small mean
+        # stress: at Sa = 70 MPa and Sm = 1e-6 MPa, 1 + r^2 rounds to 1.0 and the factor
+        # came out 0.0 against the correct Se / Sa (#8062). This form approaches the
+        # zero-mean value continuously.
+        n_gerb = 2.0 * (se / sa) / (1.0 + math.sqrt(1.0 + r * r))
         n_sod = 1.0 / (sa / se + sm / sy) if sy is not None else None
 
+    # The elastic peak carries Kt, not Kf: with q < 1 the fatigue stresses are
+    # reduced and a yield check on them understates the peak.
+    peak_elastic = kt_v * (sa_nom + abs(sm_nom))
     if sy is None:
         not_established.append(
             "Soderberg factor and first-cycle yield: yield_strength_mpa not given"
         )
         n_yield = None
+        n_peak = None
     else:
         n_yield = sy / (sa + abs(sm))
+        n_peak = sy / peak_elastic
         if n_yield < 1.0:
-            warnings.append("first-cycle yield: sigma_max exceeds Sy")
+            warnings.append(
+                "first-cycle yield (Langer, on the Kf fatigue stresses): sigma_max exceeds Sy"
+            )
+        if n_peak < 1.0:
+            warnings.append(
+                f"elastic peak stress {peak_elastic:g} MPa (Kt x nominal) exceeds Sy "
+                f"{sy:g} MPa: local yielding, so the elastic stress concentration "
+                "no longer describes the notch"
+            )
 
     fos = {"goodman": n_good, "gerber": n_gerb, "soderberg": n_sod}
     governing = min((k for k in fos if fos[k] is not None), key=lambda k: fos[k])
@@ -249,6 +291,15 @@ def fatigue_margin_screen(
         "governing_criterion": governing,
         "governing_factor_of_safety": fos[governing],
         "first_cycle_yield_factor_of_safety": n_yield,
+        "first_cycle_yield_criterion": (
+            "Langer line on the Kf-amplified stresses: n = Sy / (sigma_a + |sigma_m|)"
+        ),
+        "elastic_peak_stress_mpa": peak_elastic,
+        "elastic_peak_yield_factor_of_safety": n_peak,
+        "elastic_peak_yield_criterion": (
+            "n = Sy / (Kt (sigma_a,nom + |sigma_m,nom|)), the elastic peak, "
+            "independent of the notch sensitivity"
+        ),
         "basquin": {"a_mpa": a, "b": b, "relation": "Sf = a N^b, 1e3 <= N <= 1e6"},
         "equivalent_reversed_stress_mpa": s_rev,
         "infinite_life": infinite,
@@ -317,17 +368,8 @@ def rainflow_miner_damage(
     compressive = False
     for c in raw:
         s, sm = float(c.range_value), float(c.mean_value)
-        s_eq = s
-        if sut is not None and sm > 0.0:
-            ratio = sm / sut
-            if mean_stress_correction == "goodman":
-                denom = 1.0 - ratio
-            else:
-                denom = 1.0 - ratio * ratio
-            if denom <= 0.0:
-                raise ValueError("cycle mean stress reaches Sut: static failure")
-            s_eq = s / denom
-        elif sut is not None and sm < 0.0:
+        s_eq = _corrected_range(s, sm, mean_stress_correction, sut)
+        if sut is not None and sm < 0.0:
             compressive = True
         d = c.count * (s_eq / a) ** m
         damage += d
@@ -346,6 +388,68 @@ def rainflow_miner_damage(
     if not cycles:
         warnings.append("no stress cycles in the history")
 
+    # Whether the block closes is decided by the damage of a repeated pass, not by
+    # the presence of a residual half cycle: the kernel leaves residues even for a
+    # history that repeats linearly. The steady-state damage of a repeated block is
+    # the marginal damage of one more pass, D(n+1) - D(n), constant once the residue
+    # pattern repeats; counting three passes establishes it.
+    residual_half_cycles = sum(1 for c in cycles if c["count"] == 0.5)
+    per_block = None
+    block_closed = False
+    if cycles:
+        if len(history) * 3 <= _REPEAT_SAMPLE_LIMIT:
+            d2 = _damage_of(history * 2, m, a, mean_stress_correction, sut)
+            d3 = _damage_of(history * 3, m, a, mean_stress_correction, sut)
+            marginal = d3 - d2
+            if marginal > 0.0 and math.isclose(marginal, d2 - damage, rel_tol=1e-9):
+                per_block = marginal
+                block_closed = math.isclose(per_block, damage, rel_tol=1e-9)
+                if not block_closed:
+                    warnings.append(
+                        f"the block does not close on itself ({residual_half_cycles} "
+                        "residual half cycle(s) pair across passes): the damage of one "
+                        f"pass, {damage:g}, is not the damage of each pass in a repeated "
+                        f"block, {per_block:g}"
+                    )
+            else:
+                warnings.append(
+                    "steady-state damage per repeated block not established: the "
+                    "marginal damage of a further pass is not yet constant over "
+                    "three passes"
+                )
+        else:
+            warnings.append(
+                f"history longer than {_REPEAT_SAMPLE_LIMIT // 3} samples: the repeated "
+                "block is not counted, so no repeat count is reported"
+            )
+
+    not_established: list[str] = []
+    if per_block is not None and per_block > 0.0:
+        if damage >= 1.0:
+            # The affine relation D(n) = per_block n + c holds at whole passes; it
+            # cannot be read backwards to a fraction of the first pass, and doing so
+            # returned a negative repeat count.
+            repeats = None
+            warnings.append(
+                f"unit damage is reached within the first pass (D = {damage:g}): the "
+                "repeated-block relation holds at whole passes only, so no repeat "
+                "count is reported"
+            )
+            not_established.append(
+                "repeats to failure: failure falls inside the first pass; count the "
+                "history itself to place it"
+            )
+        else:
+            # D(n) = per_block n + c, with c from the first pass; failure at D = 1.
+            repeats = (1.0 - (damage - per_block)) / per_block
+    else:
+        repeats = None
+        if cycles:
+            not_established.append(
+                "repeats to failure: the steady-state damage per repeated block is "
+                "not established"
+            )
+
     return {
         "inputs": {
             "samples": len(history),
@@ -361,8 +465,18 @@ def rainflow_miner_damage(
         ],
         "total_cycles": sum(c["count"] for c in cycles),
         "damage": damage,
-        "repeats_to_failure": (1.0 / damage) if damage > 0.0 else None,
+        "block_closed": block_closed,
+        "residual_half_cycles": residual_half_cycles,
+        "steady_state_damage_per_block": per_block,
+        "repeats_to_failure": repeats,
+        "repeats_to_failure_basis": (
+            "D(n) = (damage per repeated block) n + c, with c set by the first pass; "
+            "failure at D = 1. For a block that closes on itself the damage per block "
+            "is the one-pass damage; otherwise it is the marginal damage of a further "
+            "pass, D(3) - D(2), checked against D(2) - D(1)"
+        ),
         "warnings": warnings,
+        "not_established": not_established,
         "method_references": list(METHOD_REFERENCES_RAINFLOW),
         "screening_notice": SCREENING_NOTICE,
         "review": {},
