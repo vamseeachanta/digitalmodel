@@ -13,9 +13,17 @@ its footnote 22): 1 ft = 0.3048 m (bold, exact, in B.9) and 1 short ton =
 derivation from 2000 lb and footnote 22, 1 lb = 0.45359237 kg). The hookload
 is given as a mass; no value of gravity is assumed.
 
-The rig records give no riser joint types, buoyancy modules, tensioner
-capacity, LMRP mass or mud density; each row names these as not
-established. ``outfitted_water_depth_range_m`` is the span of the cited rows
+Each row also carries the rig's marine riser and riser tensioners, read from
+``data/drilling_rigs/udw_rig_riser_systems.yml``: the same spec sheets (S3 to
+S5), retrieved 2026-12-26, with each sheet's row text kept beside its
+numbers. Capacities are given in kips and kN (1 kip = 1000 lbf, 1 short
+ton-force = 2000 lbf, 1 lbf = 0.45359237 kg x 9.80665 m/s^2, NIST SP 811,
+2008, Appendix B.9 and footnote 22). On every sheet the combined capacity is
+twice the count times the rating "each"; ``combined_over_count_times_rating``
+reports that ratio and the stated combined figure is the one used.
+
+The records give no buoyancy modules, LMRP mass or mud density; each row
+names these as not established. ``outfitted_water_depth_range_m`` is the span of the cited rows
 for drift-off and connected study ranges; the records cover nine drillships
 of one contractor and are not a census of the fleet.
 """
@@ -31,14 +39,16 @@ from digitalmodel.common.validate import positive
 
 ROOT = Path(__file__).resolve().parents[3]
 RIG_FILE = ROOT / "data" / "drilling_rigs" / "udw_rig_fleet_external.yml"
+SYSTEMS_FILE = ROOT / "data" / "drilling_rigs" / "udw_rig_riser_systems.yml"
 
 M_PER_FT = 0.3048  # exact, international foot
 KG_PER_SHORT_TON = 2000 * 0.45359237  # exact, 2000 lb
+N_PER_LBF = 0.45359237 * 9.80665  # exact, standard gravity
+KIPS_PER_UNIT = {"kips": 1.0, "st": 2.0}  # short ton-force = 2000 lbf
 
 _GAP = ("not established: the rig record (data/drilling_rigs/"
         "udw_rig_fleet_external.yml) does not give it")
-GAP_ITEMS = ("riser_joint_types", "buoyancy_modules", "tensioner_capacity",
-             "lmrp_mass", "mud_density")
+GAP_ITEMS = ("buoyancy_modules", "lmrp_mass", "mud_density")
 _FIELDS = ("rig_type", "water_depth_designed_ft", "water_depth_outfitted_ft",
            "bop_stacks", "hookload_short_tons")
 
@@ -89,15 +99,67 @@ def _row(rig: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def load_rig_interfaces(path: str | Path = RIG_FILE) -> list[dict[str, Any]]:
+def _kips(entry: Any, field: str) -> float:
+    if not isinstance(entry, dict) or entry.get("unit") not in KIPS_PER_UNIT:
+        raise ValueError(f"{field} unit must be one of {sorted(KIPS_PER_UNIT)}, got "
+                         f"{entry.get('unit') if isinstance(entry, dict) else entry!r}")
+    try:
+        value = positive(field, entry.get("value"))
+    except TypeError as exc:
+        raise ValueError(f"{field} must be a real number, got {entry.get('value')!r}") from exc
+    return value * KIPS_PER_UNIT[entry["unit"]]
+
+
+def _optional_ft_to_m(value: Any, field: str) -> float | None:
+    if value is None:
+        return None
+    try:
+        return positive(field, value) * M_PER_FT
+    except TypeError as exc:
+        raise ValueError(f"{field} must be a real number, got {value!r}") from exc
+
+
+def _systems(rec: dict[str, Any]) -> dict[str, Any]:
+    riser = dict(rec["marine_riser"])
+    riser["joint_length_m"] = _optional_ft_to_m(riser.get("joint_length_ft"), "joint_length_ft")
+    t = dict(rec["riser_tensioners"])
+    count = int(positive("riser_tensioners count", t.get("count")))
+    each = _kips(t.get("rating_each"), "rating_each")
+    combined = _kips(t.get("combined_capacity"), "combined_capacity")
+    t.update({
+        "rating_each_kips": each,
+        "combined_capacity_kips": combined,
+        "combined_capacity_kN": combined * N_PER_LBF,  # kip -> kN: x 1000 lbf, / 1000 N
+        "combined_over_count_times_rating": combined / (count * each),
+        "stroke_m": _optional_ft_to_m(t.get("stroke_ft"), "stroke_ft"),
+        "max_stroke_m": _optional_ft_to_m(t.get("max_stroke_ft"), "max_stroke_ft"),
+    })
+    return {"marine_riser": riser, "riser_tensioners": t}
+
+
+def load_rig_interfaces(path: str | Path = RIG_FILE,
+                        systems_path: str | Path = SYSTEMS_FILE) -> list[dict[str, Any]]:
     """Return one rig-interface row per rig record, in source order.
 
     Raises:
         ValueError: a record lacks a water depth, BOP stack or hookload value,
-            or a water depth or hookload is not a finite number above zero.
+            or a water depth or hookload is not a finite number above zero;
+            the riser-system file does not name the same rigs; or a tensioner
+            rating or capacity is not above zero or not in kips or st.
     """
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    return [_row(rig) for rig in data["rigs"]]
+    rows = [_row(rig) for rig in data["rigs"]]
+    systems = yaml.safe_load(Path(systems_path).read_text(encoding="utf-8"))
+    by_rig = {rec["rig"]: rec for rec in systems["rigs"]}
+    names = [row["rig"] for row in rows]
+    if sorted(by_rig) != sorted(names):
+        raise ValueError(f"riser-system rigs {sorted(by_rig)} differ from the rig file {names}")
+    for row in rows:
+        rec = by_rig[row["rig"]]
+        row.update(_systems(rec))
+        row["sources"]["marine_riser"] = rec["source_key"]
+        row["sources"]["riser_tensioners"] = rec["source_key"]
+    return rows
 
 
 def rig_interface(name: str, path: str | Path = RIG_FILE) -> dict[str, Any]:
