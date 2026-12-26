@@ -1,0 +1,1 @@
+- `commissioning_script_generator` and `energization_readiness_check`: pre-functional and functional test scripts with witness and hold points, and an energization gate with an explicit gap list (#8066).

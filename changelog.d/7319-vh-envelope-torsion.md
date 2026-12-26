@@ -1,0 +1,1 @@
+- `mudmat_vhm.vh_envelope` takes an optional `torsion_knm` (undrained only): each envelope point also passes the Dunne (2016) horizontal-torsion sliding check on the effective base, as `evaluate_case` applies it (#7319).

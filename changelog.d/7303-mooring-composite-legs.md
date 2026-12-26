@@ -1,0 +1,1 @@
+- Mooring spread cases take multi-segment chain-rope-chain legs: `chain_segment` (cited R4 chain rows), `composite_spread_case` and `expand_composite_matrix`, with a leg-length reach check (#7303).

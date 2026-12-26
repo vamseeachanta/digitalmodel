@@ -68,6 +68,27 @@ def test_zero_tolerance_counts_as_declared():
     assert audit_module.missing_metadata({**COMPLETE, "absolute_tolerance": 0.0}, {}) == []
 
 
+def test_numerical_targets_require_distinct_enabled_literature_cases(tmp_path):
+    def case(identifier, **changes):
+        return {**COMPLETE, "id": identifier, **changes}
+
+    write(tmp_path, "pipelines/burst.yaml", vectors(
+        "standard", COMPLETE, case("duplicate"), case("off", use_as_test=False),
+        case("unit", input_units={"z": "m"}), case("text", outputs={"y": "ok"}),
+        case("flag", outputs={"y": True}), case("nan", outputs={"y": float("nan")}),
+        case("blank", source_url="  "), case("no_numbers", inputs={"x": "word"}),
+        case("missing", printed_page=None), case("negative", absolute_tolerance=-1),
+        case("wrong", absolute_tolerance={"other": 0.1}),
+        case("exact", absolute_tolerance=0), case("relative", absolute_tolerance=None,
+                                                  tolerance=1e-6, tolerance_kind="relative")))
+    write(tmp_path, "fatigue/other.yaml", vectors("paper", case("duplicate")))
+    write(tmp_path, "fatigue/code.yaml", vectors("python", case("circular")))
+    targets = audit_module.audit(tmp_path)["numerical_targets"]
+    assert targets["pipelines"] == {"target": 5, "found": 3, "met": False}
+    assert targets["fatigue"]["found"] == 0
+    assert targets["total"] == {"target": 200, "found": 3, "met": False}
+
+
 def test_malformed_records_are_reported_not_dropped(tmp_path):
     write(tmp_path, "a/one.yaml", vectors("textbook", COMPLETE))
     write(tmp_path, "b/two.yaml", vectors("textbook", COMPLETE, "text",
@@ -119,3 +140,60 @@ def test_repository_fixtures_are_readable():
     assert summary["unreadable_files"] == []
     assert summary["domains"]["naval_architecture"]["complete_metadata"] >= 2
     assert all(" id " not in item["problem"] for item in summary["diagnostics"])
+    targets = summary["numerical_targets"]
+    assert targets["total"]["found"] >= 200
+    assert len(targets) - 1 >= 15
+    assert {key: row for key, row in targets.items() if not row["met"]} == {}
+
+
+def read_yaml(path):
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def test_document_queries_resolve_to_index_entries_and_enabled_cases():
+    fixtures = audit_module.DEFAULT_ROOT
+    catalogue = read_yaml(fixtures / "document_intelligence/high-value-sources.yaml")
+    register = read_yaml(ROOT / "src/digitalmodel/citations/edition_evidence.yaml")
+    editions = {r["id"]: r for r in register["records"]}
+    pages = ROOT / "tests/citations/fixtures/knowledge/wikis"
+    wiki = []
+    for page in pages.glob("*/wiki/standards/*.md"):
+        text = page.read_text(encoding="utf-8")
+        if text.startswith("---"):
+            wiki.append(yaml.safe_load(text.split("---", 2)[1]))
+
+    queries = catalogue["index_queries"]
+    assert len({q["domain"] for q in queries if "record" in q}) >= 5
+    for q in queries:
+        assert q["document"]
+        if "record" in q:
+            record = editions[q["record"]]
+            assert record["verified_against"] and record["evidence"]
+        else:
+            matches = [p for p in wiki if all(p.get(k) == v for k, v in q["wiki"].items())]
+            assert len(matches) == 1, q
+        data = read_yaml(fixtures / q["domain"] / q["fixture"])
+        assert data["category"] == q["domain"]
+        assert any(v["use_as_test"] is True and not audit_module.missing_metadata(v, data)
+                   for v in data["worked_examples"])
+
+
+def test_shared_parameter_aliases_resolve_in_multiple_domains():
+    fixtures = audit_module.DEFAULT_ROOT
+    shared = read_yaml(fixtures / "shared_parameters.yaml")
+    symbols = {row["symbol"] for group in ("physical_constants", "material_properties",
+                                          "hydrodynamic_coefficients") for row in shared[group]}
+    aliases = shared["shared_inputs"]
+    assert {"C_d", "C_m", "rho_sw", "f_y"} <= aliases.keys() <= symbols
+    fields = set()
+    for domain in {domain for row in aliases.values() for domain in row}:
+        for path in (fixtures / domain).glob("*.yaml"):
+            for case in read_yaml(path).get("worked_examples", []):
+                if case.get("use_as_test") is True:
+                    for name, unit in case.get("input_units", {}).items():
+                        if name in case["inputs"]:
+                            fields.add((domain, name, unit))
+    for row in aliases.values():
+        assert len(row) >= 2
+        for domain, (name, unit) in row.items():
+            assert (domain, name, unit) in fields

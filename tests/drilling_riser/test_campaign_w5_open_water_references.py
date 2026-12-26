@@ -128,18 +128,30 @@ def test_frame_stroke_tension_vessel_and_time_fields():
 def test_units_match_declaration_or_are_marked_assumed():
     s = surface()
     declared = ast.literal_eval(top("UNITS"))
-    fields = {**s["point_variable_units"], **s["range_variable_units"]}
-    undeclared = sorted(set(fields) - set(declared))
+    maps = ("point_variable_units", "range_variable_units")
+    # Check each map on its own: te, tw and m are in both, and a merged dict
+    # would compare only the range unit of those keys.
+    undeclared = sorted(set().union(*(s[m] for m in maps)) - set(declared))
     assert undeclared == s["undeclared_in_UNITS"]
-    for key, unit in fields.items():
-        if key in declared:
-            assert unit == declared[key]
-        else:
-            assert "not declared in UNITS" in unit
+    for m in maps:
+        for key, unit in s[m].items():
+            if key in declared:
+                assert unit == declared[key], (m, key)
+            else:
+                assert "not declared in UNITS" in unit, (m, key)
     assert s["state_units"]["stroke"] == declared["stroke"]
-    for key in ("frame", "vessel", "top_tension"):
-        text = json.dumps(s["state_units"][key])
-        assert "assumed" in text and "not declared in UNITS" in text, key
+    # Check each frame and vessel unit on its own: one marked value must not
+    # cover an unmarked one. top_tension is a single unit string.
+    state = s["state_units"]
+    units = [
+        (key, sub, unit)
+        for key in ("frame", "vessel")
+        for sub, unit in state[key].items()
+    ]
+    units.append(("top_tension", None, state["top_tension"]))
+    for key, sub, unit in units:
+        assert isinstance(unit, str), (key, sub)
+        assert "assumed" in unit and "not declared in UNITS" in unit, (key, sub)
     assert s["consumer_evidence_ref"] is None
     assert s["status"] == "NOT_EVALUATED"
     assert s["conditions"] and s["limitations"] and s["source_revision"]
