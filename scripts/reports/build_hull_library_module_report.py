@@ -63,9 +63,8 @@ INPUTS = {
 def _box(length, beam, draft, z_top=0.0):
     """Open-top box below z_top with outward normals: bottom, two sides, two ends."""
     import numpy as np
-    from digitalmodel.hydrodynamics.bemrosetta.models.mesh_models import PanelMesh
-
     from digitalmodel.common import validate
+    from digitalmodel.hydrodynamics.bemrosetta.models.mesh_models import PanelMesh
 
     length = validate.positive("length", length)
     beam = validate.positive("beam", beam)
@@ -74,15 +73,9 @@ def _box(length, beam, draft, z_top=0.0):
     xs, ys, zs = (0.0, length), (-beam / 2, beam / 2), (z_top - draft, z_top)
     vertices = np.array([[x, y, z] for x in xs for y in ys for z in zs], float)
 
-    def v(i, j, k):
-        return i * 4 + j * 2 + k
-
+    # Vertex index = 4 * x_index + 2 * y_index + z_index.
     panels = np.array([
-        [v(0, 0, 0), v(0, 1, 0), v(1, 1, 0), v(1, 0, 0)],
-        [v(0, 0, 0), v(1, 0, 0), v(1, 0, 1), v(0, 0, 1)],
-        [v(0, 1, 0), v(0, 1, 1), v(1, 1, 1), v(1, 1, 0)],
-        [v(0, 0, 0), v(0, 0, 1), v(0, 1, 1), v(0, 1, 0)],
-        [v(1, 0, 0), v(1, 1, 0), v(1, 1, 1), v(1, 0, 1)],
+        [0, 2, 6, 4], [0, 4, 5, 1], [2, 3, 7, 6], [0, 1, 3, 2], [4, 6, 7, 5],
     ])
     with np.errstate(over="ignore", invalid="ignore"):
         mesh = PanelMesh(vertices=vertices, panels=panels, name="box")
@@ -97,6 +90,7 @@ def calculate(scratch):
         raise ValueError("Specify a non-empty scratch directory")
     kit.check_scratch(scratch)
     import numpy as np
+    from digitalmodel.common import validate
     from digitalmodel.hydrodynamics.hull_library import (
         HullCatalog, HullLookup, HullLookupTarget, HullProfile, HullStation, HullType,
         RAODatabase, RAODatabaseEntry, ScaleDimensions, SeaStateDefinition, get_hull_form,
@@ -131,13 +125,11 @@ def calculate(scratch):
     freqs = np.linspace(*rr["freq_rad_s"][:2], int(rr["freq_rad_s"][2]))
     heads = np.array(rr["headings_deg"])
 
-    def rao(heave=0.0, pitch=0.0, unit=None):
+    def rao(heave=0.0, pitch=0.0):
         amp = np.zeros((freqs.size, heads.size, 6))
-        amp[:, :, 2], amp[:, :, 4] = heave, pitch
-        data = RAOData(frequencies=freqs, directions=heads, amplitudes=amp, phases=np.zeros_like(amp))
-        if unit:
-            data.rotation_unit = unit
-        return data
+        amp[:, :, 2] = validate.non_negative("heave", heave)
+        amp[:, :, 4] = validate.non_negative("pitch", pitch)
+        return RAOData(frequencies=freqs, directions=heads, amplitudes=amp, phases=np.zeros_like(amp))
 
     db = RAODatabase()
     for i, value in enumerate(q["stored_length_scale"]):
@@ -151,12 +143,18 @@ def calculate(scratch):
     ss_in = INPUTS["sea_state"]
     ss = SeaStateDefinition(significant_height=ss_in["hs_m"], peak_period=ss_in["tp_s"],
                             gamma=ss_in["gamma"], heading=ss_in["heading_deg"])
-    motions = catalog.compute_motions("box", ss, rao(rr["heave_m_per_m"], rr["pitch_rad_per_m"]))
     lever = tuple(rr["point_minus_cog_m"])
-    acc_heave = catalog.compute_accelerations("box", ss, rao(heave=rr["heave_m_per_m"]), lever, (0.0, 0.0, 0.0))
-    acc_pitch = catalog.compute_accelerations("box", ss, rao(pitch=rr["pitch_rad_per_m"]), lever, (0.0, 0.0, 0.0))
-    acc_pitch_deg = catalog.compute_accelerations("box", ss, rao(pitch=rr["pitch_deg_per_m"], unit="deg/m"),
-                                                  lever, (0.0, 0.0, 0.0))
+    cog = (0.0, 0.0, 0.0)
+    degrees = rao(pitch=rr["pitch_deg_per_m"])
+    degrees.rotation_unit = "deg/m"
+    try:
+        with np.errstate(over="raise", invalid="raise"):
+            motions = catalog.compute_motions("box", ss, rao(rr["heave_m_per_m"], rr["pitch_rad_per_m"]))
+            acc_heave = catalog.compute_accelerations("box", ss, rao(heave=rr["heave_m_per_m"]), lever, cog)
+            acc_pitch = catalog.compute_accelerations("box", ss, rao(pitch=rr["pitch_rad_per_m"]), lever, cog)
+            acc_pitch_deg = catalog.compute_accelerations("box", ss, degrees, lever, cog)
+    except FloatingPointError as exc:
+        raise ValueError("Invalid heave or pitch response power") from exc
     return kit.canonical({
         "inputs": INPUTS,
         "lookup": [{"hull_id": m.hull_id, "score": m.similarity_score, "factors": m.scaling_factors,

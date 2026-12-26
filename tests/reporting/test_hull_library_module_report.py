@@ -196,3 +196,14 @@ def test_empty_scratch_outside_checkout_is_refused(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     with pytest.raises(ValueError, match="scratch"):
         builder().calculate("")
+
+
+@pytest.mark.parametrize("key, value", [
+    ("heave_m_per_m", True), ("pitch_rad_per_m", "0.01"), ("pitch_deg_per_m", -0.5),
+    ("heave_m_per_m", None), ("pitch_rad_per_m", math.nan), ("heave_m_per_m", 1e308),
+])
+def test_rao_amplitudes_cannot_be_coerced_or_overflow(tmp_path, key, value):
+    module = builder()
+    module.INPUTS["rao"][key] = value
+    with pytest.raises((TypeError, ValueError), match="heave|pitch"):
+        module.calculate(tmp_path)
