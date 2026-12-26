@@ -50,6 +50,12 @@ references the 2015-2022 NDBC 44017 Hs-Tp scatter of ``data/wave_scatter``
 (48 m). The wind and wave years do not overlap, so no joint wind-wave
 distribution is held.
 
+A third US East Coast region, ``us_east_ny_bight_44025`` (#7312), holds no
+wind, current or extremes. It references the 2015-2022 NDBC 44025 Hs-Tp
+scatter of ``data/wave_scatter`` (New York Bight, 30 NM south of Islip, NY,
+40.2 m), so :func:`operational_cases` gives one sea-state case per scatter bin
+with the wind ``not established``.
+
 Western Australia buoy scatters (#7313): the regions
 ``sw_australia_rottnest_island_02``, ``nw_australia_exmouth`` and
 ``sw_australia_cape_naturaliste_02`` hold no extremes, wind or current. Each
