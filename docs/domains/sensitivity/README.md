@@ -16,7 +16,7 @@ The state columns record available verdicts, governing checks and solver notes.
 | [sn_fatigue_life](sn_fatigue_life.png) · [CSV](sn_fatigue_life.csv) | synthetic curve | Life factor | 0.882857 | nonlinear | `code_values.values.log10_a2` | -94.92 | +88.38 |
 | [semisub_heave](semisub_heave.png) · [CSV](semisub_heave.csv) | damped | Peak heave RAO (m/m) | 1.19132 | nonlinear | `members[2].z_bottom_m` | +52.79 | -23.37 |
 | [semisub_stability](semisub_stability.png) · [CSV](semisub_stability.csv) | flooded | Damaged GM (m) | 3.56834 | nonlinear | `columns_m.spacing_trans` | -35.94 | +39.89 |
-| [mudmat_bearing_capacity](mudmat_bearing_capacity.png) · [CSV](mudmat_bearing_capacity.csv) | drained | Vertical capacity (kN) | 13240 | nonlinear | `friction_angle_deg` | -30.60 | +47.07 |
+| [mudmat_bearing_capacity](mudmat_bearing_capacity.png) · [CSV](mudmat_bearing_capacity.csv) | drained | Vertical capacity (kN) | 13302.5 | nonlinear | `friction_angle_deg` | -30.65 | +47.16 |
 | [mudmat_bearing_capacity](mudmat_bearing_capacity.png) · [CSV](mudmat_bearing_capacity.csv) | undrained | Vertical capacity (kN) | 6850.58 | nonlinear | `width_b_m` | -13.08 | +13.31 |
 | [jtube_pull_in](jtube_pull_in.png) · [CSV](jtube_pull_in.csv) | installation | Top tension (kN) | 64.6404 | linear | `back_tension_kn` | -8.19 | +8.19 |
 | [scatter_workability](scatter_workability.png) · [CSV](scatter_workability.csv) | interpolated | Operable share (%) | 64.7059 | nonlinear | `limits.Tp[1]` | +45.45 | +0.00 |

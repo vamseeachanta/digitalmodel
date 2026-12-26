@@ -1,24 +1,27 @@
 # Mudmat bearing capacity as a lookup table (P14 module 10)
 
 **Answer.** Seven tables hold 888,920 cells (481,896 in the base grids). The invariants break in
-1,599 neighbour pairs, and every pair has one of two known causes. (1) In drained mode the capacity
-at phi' = 0 is higher than at phi' = 0.1 deg for the same soil and loads: 816 pairs in `cphi_loads`
-(138 in its base grid), largest drop 15.4 %, filed as #6300. (2) In `clay_footprint` the capacity
+1,539 neighbour pairs, and every pair has one of two known causes. (1) In drained mode the capacity
+at phi' = 0 is higher than at phi' = 0.1 deg for the same soil and loads: 756 pairs in `cphi_loads`
+(120 in its base grid), largest drop 15.1 %, filed as #6300. Since #6300, dc = 1 + 0.4 k on both
+sides of phi' = 0, so the drop comes from sc and ic only. (2) In `clay_footprint` the capacity
 falls as D rises across D = B': 783 pairs, largest drop 1.27 %, none in the base grid. Since #6073
 the module uses Brinch Hansen's k = arctan(D/B') above D/B' = 1, so k falls from 1 to pi/4 there and
 stays below 1 up to D/B' = tan 1 = 1.557 (#6027). No other invariant breaks: capacity never falls as
 the footprint or the strength rises, never rises with more horizontal load or moment, and
 utilisation never falls as the loads rise. Seven hand-calculated cells, at eight points, agree with
-the table to within the rounding of the hand figures. Twelve outputs of the Deckhand tool
-`mudmat_bearing_capacity` agree with the table nodes to 4.6e-16, relative; the two others have
-D > B', where the tool still holds k at 1, and are left out (capacities 2.97 % and 1.26 % apart).
+the table to within the rounding of the hand figures. Ten outputs of the Deckhand tool
+`mudmat_bearing_capacity` agree with the table nodes to 4.6e-16, relative. Four are left out: two
+have D > B', where the tool still holds k at 1 (capacities 2.97 % and 1.26 % apart), and two are
+drained with c' > 0 and D > 0, where the tool still uses the dc that #6300 replaced (0.21 % and
+0.27 % apart).
 
 The module has no strength gradient (one uniform su per call) and implements one method only:
 Brinch Hansen's general bearing-capacity equation, citing DNV-RP-C212. It has no separate API RP
 2GEO method. So the tables have no su-gradient axis and no second method.
 
-A lookup is slower than a direct call. In the last build one lookup took about 120 to 480 µs, and one
-direct call about 21 to 26 µs (timings vary with the machine and the run). The tables are for review: the invariant sweep, the spread over neighbouring cells, and a
+A lookup is slower than a direct call. In the last build one lookup took about 120 to 830 µs, and one
+direct call about 22 to 52 µs (timings vary with the machine and the run). The tables are for review: the invariant sweep, the spread over neighbouring cells, and a
 record that a tool or another code can be checked against.
 
 ## What is built
@@ -96,7 +99,7 @@ On every cell: capacity, q_ult and sliding resistance are finite and not negativ
 V / capacity (infinite where the base slides). A cell that overturns has NaN outputs and the
 `overturns` flag.
 
-**Result: 1,599 violations, none without a known cause.** 816 are "capacity non-decreasing in phi"
+**Result: 1,539 violations, none without a known cause.** 756 are "capacity non-decreasing in phi"
 in `cphi_loads`, all at phi' = 0 next to phi' = 0.1 deg (cause `drained_phi_zero_branch`, #6300).
 783 are "capacity non-decreasing in D" in `clay_footprint` (1,566 cells), all with D/B' <= 1 at the
 lower depth and 1 < D/B' < 1.557 at the upper one, where arctan(D/B') is below the lower depth's k
@@ -113,16 +116,18 @@ table sweeps h and e as ratios, and V is a proportional load factor.
 
 At phi' = 0 the drained branch uses the undrained forms with c' in place of su: sc = 1 + 0.2 B'/L',
 dc = 1 + 0.4 k, ic = 0.5 + 0.5 sqrt(1 - m), m = H/(A' c'). Just above 0 it uses the drained forms,
-whose limits are sc = 1 + 0.1945 B'/L', dc = 1 + 0.389 k and ic = 1 - 0.486 m. The largest drop in
-the table is 15.4 % (c' 44.7 kPa, B 1 m, V 100 kN, h 0.75). At c' 44.72 kPa, B 1 m, V 100 kN and
-H 75 kN, the capacity regains its phi' = 0 value only at phi' = 3.86 deg. The Deckhand tool takes
+whose limits are sc = 1 + 0.1945 B'/L' and ic = 1 - 0.486 m; dc = 1 + 0.4 k there too (#6300). The
+largest drop in the table is 15.1 % (c' 100 kPa, B 5 m, V 10,000 kN, h 0.418). At c' 44.72 kPa,
+B 1 m, V 100 kN and H 75 kN the drop is 15.1 %, and the capacity regains its phi' = 0 value only at
+phi' = 3.87 deg. The Deckhand tool takes
 phi' from 1 deg, so it cannot reach phi' = 0.
 
 ![capacity against phi near 0, and utilisation against eccentricity](mudmat_breaks_and_loads.png)
 
 Figure 1: Left, drained capacity for c' 5 kPa near phi' = 0: the diamonds (phi' = 0) lie above the
-curves for phi' > 0, by much when H > 0 and slightly at H = 0 (sc 1.1 against 1.0972, dc 1.04
-against 1.0389). Right, undrained utilisation against eccentricity: it rises with e and with H. The
+curves just above phi' = 0, by much when H > 0 and slightly at H = 0 (at H = 0 only up to
+about phi' = 0.04 deg; the curve is above the diamond from there) (sc 1.1 against 1.0972; dc is
+1.04 on both sides). Right, undrained utilisation against eccentricity: it rises with e and with H. The
 H/V = 0.25 line ends where the base slides (e above 1.875 m); the other two leave the plot at
 utilisation 2. The H/V = 0 line steps up at e = 2.25 m, where B' = 5 - 2e = 0.5 m = D, so
 k changes from D/B' to arctan(D/B').
@@ -168,7 +173,7 @@ r.flags       # {"bearing_ok": True, "slides": False, "overturns": False, ...}
 | `sand_footprint` | 782 | 3.6 % | 14.2 % | 17.1 % | 10.4 % |
 | `sand_loads_B` | 81 | 11.0 % | 29.0 % | 29.4 % | 37.7 % |
 | `sand_loads_L` | 126 | 8.1 % | 23.2 % | 28.7 % | 54.2 % |
-| `cphi_loads` | 270 | 16.5 % | 98.8 % | 171 % | 140 % |
+| `cphi_loads` | 272 | 16.5 % | 98.8 % | 171 % | 139 % |
 
 Table 3: Interpolation error. The load tables have six axes, so a few nodes per axis is all a
 180,000-cell cap allows, and the sand capacity varies strongly with phi', B' = B - 2e and the
@@ -181,7 +186,7 @@ Nc(0) = 2 + pi = 5.141593; for phi' > 0, Nq = exp(pi tan phi') tan^2(45 + phi'/2
 Nc = (Nq - 1) cot phi', Ngamma = 1.5 (Nq - 1) tan phi'. B' = B - 2e, A' = B' L', k = D/B'.
 Undrained: sc = 1 + 0.2 B'/L', dc = 1 + 0.4 k, ic = 0.5 + 0.5 sqrt(1 - H/(A' su)),
 q = su Nc sc dc ic + gamma' D. Drained: sc = 1 + (B'/L') Nq/Nc, sq = 1 + (B'/L') tan phi',
-sgamma = 1 - 0.4 B'/L', dq = 1 + 2 tan phi' (1 - sin phi')^2 k, dc = dq - (1 - dq)/(Nc tan phi'),
+sgamma = 1 - 0.4 B'/L', dq = 1 + 2 tan phi' (1 - sin phi')^2 k, dc = 1 + 0.4 k (#6300),
 r = H/(V + A' c' cot phi'), iq = (1 - 0.5 r)^5, igamma = (1 - 0.7 r)^5, ic = iq - (1 - iq)/(Nc tan phi').
 These are the module's forms (see "Values and sources"). They were coded again separately for these
 checks, without importing the module.
@@ -204,30 +209,36 @@ checks, without importing the module.
   **Capacity = 27,431.71 kN.** Table 27,431.708.
 * **H5 (c'-phi soil with H).** B 5, L 10, D 0.5, phi' 20, c' 20, gamma' 8, V 1,000, H 100.
   Nc = 14.83471, Nq = 6.399394, Ngamma = 2.947828, sc = 1.215690, sq = 1.181985, dq = 1.031515,
-  dc = 1.037352, r = 100/(1,000 + 50 x 20/tan 20) = 0.026685, iq = 0.935045, igamma = 0.910028,
-  ic = 0.923015. q = 345.3559 + 29.1823 + 42.9217 = 417.4598 kPa. **Capacity = 20,872.99 kN.** Table
-  20,872.992.
+  k = 0.1, dc = 1.04, r = 100/(1,000 + 50 x 20/tan 20) = 0.026685, iq = 0.935045, igamma = 0.910028,
+  ic = 0.923015. q = 346.2374 + 29.1823 + 42.9217 = 418.3414 kPa. **Capacity = 20,917.07 kN.** Table
+  20,917.069.
 * **H6 (clay, base slides).** B 1, L 1, su 5, V 100, H 10. Sliding resistance su A' = 5 kN < 10 kN,
   so the base slides. **Capacity = 0**, utilisation infinite. Table 0.
 * **H7 (the break).** Drained, B 5, L 10, D 0.5, c' 1, gamma' 8, V 100, H 5. At phi' = 0: sc = 1.1,
   dc = 1.04, ic = 0.5 + 0.5 sqrt(1 - 5/50) = 0.974342, q = 5.141593 x 1.1 x 1.04 x 0.974342 + 4 =
   9.731060 kPa, **capacity = 486.553 kN**. At phi' = 0.1: Nc = 5.164731, Nq = 1.009014,
-  sc = 1.097683, dc = 1.038937, ic = 0.951337, q = 9.642960 kPa, **capacity = 482.148 kN**. Table
-  486.5530 and 482.1480.
+  sc = 1.097683, dc = 1.04, ic = 0.951337, q = 9.648693 kPa, **capacity = 482.435 kN**. Table
+  486.5530 and 482.4347.
 
 ## Deckhand tool against the table
 
 The Deckhand MCP tool `mudmat_bearing_capacity` (server commit c6f946f9, a JavaScript port of
 `mudmat_bearing_capacity`) was called at 14 table nodes, in all seven tables. The calls cover the
 smallest and largest footprint and strength, phi' 1 and 45, a base that slides, moment across B and
-along L, D > B' (two cells), and c' > 0 with H. At the twelve cells with D < B',
-capacity, sliding resistance, q_ult, the effective dimensions and all eleven factors agree to
-4.6e-16, relative. One call through the chat connector gave the same numbers as the captured
+along L, D > B' (two cells), and c' > 0 with H. At the ten cells with D < B' and no drained c' > 0,
+capacity, sliding resistance, q_ult and the effective dimensions agree to 4.6e-16, relative; all
+eleven factors agree at seven of them, and at the other three dc is not compared (see below). One call through the chat connector gave the same numbers as the captured
 endpoint response. The tool still holds k at 1 above D/B' = 1, and the module has used
 k = arctan(D/B') there since #6073, so the two D > B' cells differ: clay B 1, L/B 3, D 2, su 50 gives
 1,187.717 kN from the tool and 1,222.975 kN from the table (2.97 % above the tool), and sand B 10, L/B 5, D 20,
 phi' 45 gives 23,580,391 kN and 23,877,931 kN (1.26 %). The test and `summary.json` leave them out
-(`deckhand.skipped`, with the reason) until the tool is ported again.
+(`deckhand.skipped`, with the reason) until the tool is ported again. The tool was also captured
+before #6300, so it gives a drained dc = dq - (1 - dq)/(Nc tan phi') where the module gives
+1 + 0.4 k. With c' = 0 the dc term is zero, so the three drained c' = 0 cells with D < B' are compared
+without dc: dc is not compared at those three cells. (A fourth drained c' = 0 cell, sand B 10,
+L/B 5, D 20, is one of the two D > B' cells skipped above.) The two cells with c' > 0 are skipped: phi' 20, c' 20, B 5 gives 20,872.992 kN from the tool
+and 20,917.069 kN from the table (0.21 %), and phi' 1, c' 5, B 1 gives 64.493 kN and 64.664 kN
+(0.27 %).
 
 ## Values and sources
 
@@ -240,6 +251,7 @@ phi' 45 gives 23,580,391 kN and 23,877,931 kN (1.26 %). The test and `summary.js
 | sq = 1 + (B/L) tan phi | module | Lyamin et al., Table 1 and Qureshi et al., Eq. 22, both give this as **Vesic's** (1973) form; both give Brinch Hansen's (1970) as 1 + (B/L) sin phi (Eq. 36) | confirmed as Vesic's form; the module attributes it to Vesic (1973) in the `_shape_factors` docstring (#8204) |
 | dq = 1 + 2 tan phi (1 - sin phi)^2 k, k = D/B (D/B <= 1), arctan(D/B) above; dgamma = 1 | module (arctan(D/B) above D/B = 1 since #6073; before, k was held at 1) | Lyamin et al., Table 2; Qureshi et al., Eqs. 26-31 | confirmed |
 | sc = 1 + (B/L) Nq/Nc | module | Qureshi et al., Eqs. 19 and 37 | **assumed** (one source) |
+| Drained dc = 1 + 0.4 k for phi' > 0 (#6300) | module | Brinch Hansen (1970), DGI Bulletin 28, not read here. Lyamin et al., Table 2 gives only dq and dgamma, no dc | **assumed** |
 | Undrained sc = 1 + 0.2 B/L, dc = 1 + 0.4 k | module (as a product; the Brinch Hansen form is additive, #5989) | Qureshi et al., Eqs. 18, 27 (additive s'c, d'c); Molina and Kellezi, Eq. 2 (additive form, no values) | **assumed** (values from one source) |
 | iq = (1 - 0.5 H/(V + A c cot phi))^5, igamma = (1 - 0.7 H/(...))^5, ic = iq - (1 - iq)/(Nq - 1) | module | Qureshi et al., Eqs. 39-41. Van Baars, "100 year Prandtl's wedge" (University of Luxembourg report), Eq. 12.3, attributes a different inclination form to Brinch Hansen (1970) | **assumed** (one source; another differs) |
 | Undrained ic = 0.5 + 0.5 sqrt(1 - H/(A' su)) | module (as a product) | not found in a public source fetched here | **assumed** |
@@ -259,6 +271,6 @@ and the 5.14 there is in a denominator.
 python scripts/lookup/build_mudmat_table.py
 ```
 
-The last build took about 100 s for the refined tables and 24 s for the base grids, plus the
+The last build took about 110 s for the refined tables and 29 s for the base grids, plus the
 timing sample, and the build peaks at about 0.7 GB of
 memory. The numbers in this README come from `summary.json`; timings vary from run to run.

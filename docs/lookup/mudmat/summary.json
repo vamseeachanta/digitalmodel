@@ -6,11 +6,11 @@
  },
  "cells_refined_total": 888920,
  "cells_base_total": 481896,
- "violations_total": 1599,
+ "violations_total": 1539,
  "violations_unexplained": 0,
  "build_seconds": {
-  "base": 23.505806919187307,
-  "refined": 98.18997513130307
+  "base": 29.106741869822145,
+  "refined": 110.34803254250437
  },
  "tables": {
   "clay_footprint": {
@@ -113,7 +113,7 @@
     "violating_cells": 1566,
     "file_bytes": {
      "csv": 16663807,
-     "meta": 1959,
+     "meta": 1960,
      "parquet": 2292144
     }
    },
@@ -126,8 +126,8 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 116.08532350510359,
-    "direct_call_us": 20.96777781844139,
+    "lookup_us": 117.73499846458435,
+    "direct_call_us": 22.716987878084183,
     "trusted_points": 781,
     "rel_error_median": 0.027612056157482346,
     "rel_error_p99": 0.11946052262274341,
@@ -248,8 +248,8 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 462.36006543040276,
-    "direct_call_us": 20.717511884868145,
+    "lookup_us": 560.6963504105806,
+    "direct_call_us": 32.126608304679394,
     "trusted_points": 135,
     "rel_error_median": 0.024592531225253653,
     "rel_error_p99": 0.0711939253144931,
@@ -357,7 +357,7 @@
     "violating_cells": 0,
     "file_bytes": {
      "csv": 43064709,
-     "meta": 1532,
+     "meta": 1531,
      "parquet": 3475031
     }
    },
@@ -370,8 +370,8 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 481.66265804320574,
-    "direct_call_us": 20.78239433467388,
+    "lookup_us": 449.5039964094758,
+    "direct_call_us": 22.105515003204346,
     "trusted_points": 189,
     "rel_error_median": 0.020238526948096764,
     "rel_error_p99": 0.06451032697130044,
@@ -463,9 +463,9 @@
     "unexplained": 0,
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 21680431,
+     "csv": 21475191,
      "meta": 1884,
-     "parquet": 2474034
+     "parquet": 2437508
     }
    },
    "flag_counts": {
@@ -477,8 +477,8 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 121.45571503788233,
-    "direct_call_us": 25.468860752880573,
+    "lookup_us": 129.73736133426428,
+    "direct_call_us": 27.38868072628975,
     "trusted_points": 782,
     "rel_error_median": 0.03649784623090735,
     "rel_error_p99": 0.14157549664412133,
@@ -586,9 +586,9 @@
     "unexplained": 0,
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 56241056,
-     "meta": 1488,
-     "parquet": 1853608
+     "csv": 55634096,
+     "meta": 1489,
+     "parquet": 1847831
     }
    },
    "flag_counts": {
@@ -600,8 +600,8 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 465.2722319588065,
-    "direct_call_us": 23.972432129085064,
+    "lookup_us": 830.0115764141083,
+    "direct_call_us": 51.670764572918415,
     "trusted_points": 81,
     "rel_error_median": 0.10998224343723847,
     "rel_error_p99": 0.2897998225602959,
@@ -709,9 +709,9 @@
     "unexplained": 0,
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 60933883,
-     "meta": 1488,
-     "parquet": 2251873
+     "csv": 59882563,
+     "meta": 1489,
+     "parquet": 2238071
     }
    },
    "flag_counts": {
@@ -723,8 +723,8 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 415.9863134846091,
-    "direct_call_us": 24.507896974682808,
+    "lookup_us": 446.7383874580264,
+    "direct_call_us": 25.742915458977222,
     "trusted_points": 126,
     "rel_error_median": 0.08102030181702201,
     "rel_error_p99": 0.23180202515657228,
@@ -756,7 +756,7 @@
      "finite and utilisation = V / capacity": 0,
      "capacity non-decreasing in B": 0,
      "sliding non-decreasing in B": 0,
-     "capacity non-decreasing in phi": 138,
+     "capacity non-decreasing in phi": 120,
      "sliding non-decreasing in phi": 0,
      "capacity non-decreasing in c": 0,
      "sliding non-decreasing in c": 0,
@@ -812,7 +812,7 @@
      "finite and utilisation = V / capacity": 0,
      "capacity non-decreasing in B": 0,
      "sliding non-decreasing in B": 0,
-     "capacity non-decreasing in phi": 816,
+     "capacity non-decreasing in phi": 756,
      "sliding non-decreasing in phi": 0,
      "capacity non-decreasing in c": 0,
      "sliding non-decreasing in c": 0,
@@ -820,37 +820,37 @@
      "utilisation non-decreasing in V": 0
     },
     "violations_by_cause": {
-     "capacity non-decreasing in phi | drained_phi_zero_branch": 816
+     "capacity non-decreasing in phi | drained_phi_zero_branch": 756
     },
     "largest_drop": {
-     "fraction": 0.15430023655373915,
+     "fraction": 0.15128259160061974,
      "cells": [
       {
        "phi": 0.0,
-       "h": 0.75,
-       "c": 44.721359549995796,
-       "B": 1.0,
-       "V": 100.0
+       "h": 0.4183300132670378,
+       "c": 100.0,
+       "B": 5.0,
+       "V": 10000.0
       },
       {
        "phi": 0.1,
-       "h": 0.75,
-       "c": 44.721359549995796,
-       "B": 1.0,
-       "V": 100.0
+       "h": 0.4183300132670378,
+       "c": 100.0,
+       "B": 5.0,
+       "V": 10000.0
       }
      ]
     },
     "unexplained": 0,
-    "violating_cells": 1632,
+    "violating_cells": 1512,
     "file_bytes": {
-     "csv": 22505848,
+     "csv": 21866930,
      "meta": 1700,
-     "parquet": 2935536
+     "parquet": 2931716
     }
    },
    "flag_counts": {
-    "bearing_ok": 32422,
+    "bearing_ok": 32450,
     "slides": 15811,
     "overturns": 0,
     "deep_embedment": 0,
@@ -858,14 +858,14 @@
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 214.0499223023653,
-    "direct_call_us": 25.54926835000515,
-    "trusted_points": 270,
-    "rel_error_median": 0.16505884360775958,
-    "rel_error_p99": 0.9879789546839413,
-    "rel_error_max": 1.714462353968079,
-    "flag_boundary_points": 187,
-    "rel_error_max_at_flag_boundary": 1.4035032499347075,
+    "lookup_us": 222.32504468411207,
+    "direct_call_us": 27.41084434092045,
+    "trusted_points": 272,
+    "rel_error_median": 0.16494264223368227,
+    "rel_error_p99": 0.9878247106623491,
+    "rel_error_max": 1.7134823129313235,
+    "flag_boundary_points": 185,
+    "rel_error_max_at_flag_boundary": 1.3884360444651171,
     "points_without_capacity": 543
    }
   }
@@ -1033,38 +1033,6 @@
     "tool_governing": "sliding",
     "table_slides": false,
     "table_deep_embedment": false
-   },
-   {
-    "table": "cphi_loads",
-    "inputs": {
-     "phi": 20.0,
-     "c": 20.0,
-     "B": 5.0,
-     "V": 1000.0,
-     "h": 0.1
-    },
-    "tool_vcap_kn": 20872.992255632125,
-    "table_vcap_kn": 20872.992255632125,
-    "max_rel_diff": 0.0,
-    "tool_governing": "sliding",
-    "table_slides": false,
-    "table_deep_embedment": false
-   },
-   {
-    "table": "cphi_loads",
-    "inputs": {
-     "phi": 1.0,
-     "c": 5.0,
-     "B": 1.0,
-     "V": 100.0,
-     "h": 0.05
-    },
-    "tool_vcap_kn": 64.49284726441853,
-    "table_vcap_kn": 64.49284726441853,
-    "max_rel_diff": 0.0,
-    "tool_governing": "bearing",
-    "table_slides": false,
-    "table_deep_embedment": false
    }
   ],
   "skipped": [
@@ -1091,6 +1059,32 @@
     "tool_vcap_kn": 23580391.492697623,
     "table_vcap_kn": 23877930.958033957,
     "reason": "D >= B': module uses k = arctan(D/B') (#6073), the recorded tool output holds k = 1"
+   },
+   {
+    "table": "cphi_loads",
+    "inputs": {
+     "phi": 20.0,
+     "c": 20.0,
+     "B": 5.0,
+     "V": 1000.0,
+     "h": 0.1
+    },
+    "tool_vcap_kn": 20872.992255632125,
+    "table_vcap_kn": 20917.0694583621,
+    "reason": "c' > 0: module uses dc = 1 + 0.4 k (#6300), the recorded tool output uses dq - (1 - dq)/(Nc tan phi')"
+   },
+   {
+    "table": "cphi_loads",
+    "inputs": {
+     "phi": 1.0,
+     "c": 5.0,
+     "B": 1.0,
+     "V": 100.0,
+     "h": 0.05
+    },
+    "tool_vcap_kn": 64.49284726441853,
+    "table_vcap_kn": 64.66417412158454,
+    "reason": "c' > 0: module uses dc = 1 + 0.4 k (#6300), the recorded tool output uses dq - (1 - dq)/(Nc tan phi')"
    }
   ],
   "max_rel_diff": 4.621556573788586e-16
@@ -1162,9 +1156,9 @@
     "V": 1000.0,
     "h": 0.1
    },
-   "hand_vcap_kn": 20872.99,
-   "table_vcap_kn": 20872.992255632125,
-   "rel_diff": 1.0806463873676765e-07
+   "hand_vcap_kn": 20917.07,
+   "table_vcap_kn": 20917.0694583621,
+   "rel_diff": 2.5894539675243915e-08
   },
   {
    "cell": "H6 clay, base slides",
@@ -1205,13 +1199,13 @@
     "V": 100.0,
     "h": 0.05
    },
-   "hand_vcap_kn": 482.148,
-   "table_vcap_kn": 482.14799109055997,
-   "rel_diff": 1.8478641527185313e-08
+   "hand_vcap_kn": 482.4347,
+   "table_vcap_kn": 482.4346525962069,
+   "rel_diff": 9.825950150894318e-08
   }
  ],
  "chart": {
   "path": "mudmat_breaks_and_loads.png",
-  "bytes": 82218
+  "bytes": 82249
  }
 }

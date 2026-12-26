@@ -64,7 +64,7 @@ def test_scripted_cases_call_our_functions():
     assert gtb.CASES["GT-017"]()["total_length_ft"] == pytest.approx(10.0 + d2)
     # Regression pins of today's results; the FHWA references they miss are
     # 13425 psf and 32 ft (NHI-06-089 Ex. 8-1, 9-3), see CAUSES.
-    assert q1 == pytest.approx(15887.2, rel=1e-4)
+    assert q1 == pytest.approx(16050.9, rel=1e-4)  # 15887.2 before dc = 1 + 0.4 k (#6300)
     assert d2 == pytest.approx(39.155, rel=1e-4)
 
 

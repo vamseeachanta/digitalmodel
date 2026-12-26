@@ -1,1 +1,1 @@
-- Pinned the mudmat drained capacity at phi' = 0 and 0.1 deg against hand-worked Brinch Hansen (1970) values: the published method itself falls between the two under inclined load, so the module is unchanged (#6300).
+- Pinned the mudmat drained capacity at phi' = 0 and 0.1 deg against hand-worked Brinch Hansen (1970) values: the published method itself falls between the two under inclined load, so that change left the module unchanged (#6300). The later drained dc change is in `6300-mudmat-drained-dc.md`.
