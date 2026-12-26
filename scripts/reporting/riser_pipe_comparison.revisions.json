@@ -1,5 +1,5 @@
 {
-  "revision": "11",
+  "revision": "12",
   "history": [
     {
       "revision": "0",
@@ -60,8 +60,13 @@
       "revision": "11",
       "date": "2026-12-23",
       "change": "Wall thickness cells, the supplied wall and the minimum passing wall, are shown to three decimals by the engineering register rule 7 (#5438). Comparison values unchanged."
+    },
+    {
+      "revision": "12",
+      "date": "2026-12-26",
+      "change": "Audit 032 preserves signed pressure differences and rejects Boolean section inputs. The comparison values are unchanged."
     }
   ],
-  "criteria_sha256": "6baa5214ec98a0493cd6b58276cd879b7c95c00fe33f0e2f1fb80b49a511e023",
-  "criteria_recorded_at": "2026-12-19T00:00:00Z"
+  "criteria_sha256": "b10bb2e956442601cad2852e5fd7a9c64a0b6c1d0959f6198d00e32e27b22d66",
+  "criteria_recorded_at": "2026-12-26T00:00:00Z"
 }

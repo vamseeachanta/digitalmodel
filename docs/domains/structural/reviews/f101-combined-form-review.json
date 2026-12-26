@@ -8,11 +8,11 @@
     "symbol": "DnvStF101Strategy._check_combined_loading",
     "reviewed_revision": "3a5ea5e79f1197335d032c6d6b17cb8751d9911f",
     "reviewed_revision_role": "historical baseline",
-    "sha256": "9e0407a79ce5e57bca05e22c240c0e3f693ad7d33448489050b9652dbe3eca96",
+    "sha256": "3a94db09c3564c6b2ee8371b1c00d9c606fa095d0e923f51425ce94f6fbc6d26",
     "calculation_source": {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
-      "sha256": "9e0407a79ce5e57bca05e22c240c0e3f693ad7d33448489050b9652dbe3eca96",
-      "changes_since_baseline": "#6112: moment and tension terms use gamma_sc_other; #6356: propagation validity flags only; the review's comparison points are unaffected"
+      "sha256": "3a94db09c3564c6b2ee8371b1c00d9c606fa095d0e923f51425ce94f6fbc6d26",
+      "changes_since_baseline": "#6112: moment and tension terms use gamma_sc_other; #6356: propagation validity flags only. Audit 032 checks inputs, preserves signed pressure differences and refines small collapse roots. The comparison points are unchanged."
     },
     "expression": "sqrt(m**2 + n**2 + q**2)",
     "terms": {
