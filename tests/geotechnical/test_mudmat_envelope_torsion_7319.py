@@ -76,3 +76,17 @@ def test_drained_torsion_is_refused():
 def test_non_finite_torsion_is_refused(bad):
     with pytest.raises((ValueError, TypeError)):
         vh_envelope(BASE, CLAY, n_points=3, torsion_knm=bad)
+
+
+def test_narrow_feasible_band_near_the_torsion_limit_is_found():
+    # Under a moment, torsion sets a minimum V (B' grows with V) and bearing a
+    # maximum; the band can fall between scan points (Codex review on #8427).
+    torsion = 918.478703
+    points = vh_envelope(BASE, CLAY, moment_knm=200.0, n_points=2, torsion_knm=torsion)
+    v = points[0]["vertical_kn"]
+    case = {"case_id": "t", "method": "x", "geometry": BASE, "soil": CLAY,
+            "load_case": {"vertical_kn": v, "horizontal_kn": 0.0, "moment_knm": 200.0,
+                          "torsion_knm": torsion}}
+    result = evaluate_case(case)
+    assert result["bearing_utilisation"] == pytest.approx(1.0, abs=1e-6)
+    assert result["torsion_sliding_utilisation"] <= 1.0

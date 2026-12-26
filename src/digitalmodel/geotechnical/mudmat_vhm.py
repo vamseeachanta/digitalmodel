@@ -244,15 +244,12 @@ def _base_capacity(base: dict[str, Any], soil: dict[str, Any], vertical: float,
 
 
 def _feasible(base, soil, vertical: float, horizontal: float, moment: float,
-              moment_other: float = 0.0, torsion: float = 0.0) -> bool:
+              moment_other: float = 0.0) -> bool:
     try:
         result = _capacity(base, soil, vertical, horizontal, moment, moment_other)
     except ValueError:
         return False  # eccentricity outside the base: overturning
-    if horizontal > result.sliding_capacity_kn or vertical > result.vertical_capacity_kn:
-        return False
-    return torsion == 0.0 or _torsion_utilisation(
-        base, soil, vertical, horizontal, moment, moment_other, torsion) <= 1.0
+    return horizontal <= result.sliding_capacity_kn and vertical <= result.vertical_capacity_kn
 
 
 def _torsion_utilisation(base, soil, vertical: float, horizontal: float, moment: float,
@@ -363,14 +360,20 @@ def _v_max(base, soil, horizontal: float, moment: float, v_upper: float, grid: i
     step = v_upper / grid
     last = None
     for index in range(1, grid + 1):
-        if _feasible(base, soil, index * step, horizontal, moment, moment_other, torsion):
+        if _feasible(base, soil, index * step, horizontal, moment, moment_other):
             last = index
     if last is None:
         return None
     if last == grid:
         raise ValueError("envelope exceeds the vertical upper bound; widen it")
-    return _bisect(lambda v: _feasible(base, soil, v, horizontal, moment, moment_other, torsion),
-                   last * step, (last + 1) * step)
+    vertical = _bisect(lambda v: _feasible(base, soil, v, horizontal, moment, moment_other),
+                       last * step, (last + 1) * step)
+    # B' and L' grow with V, so the torsion check is easiest at the bearing limit:
+    # the upper branch keeps that V when torsion passes there, and has none otherwise.
+    if torsion == 0.0 or _torsion_utilisation(
+            base, soil, vertical, horizontal, moment, moment_other, torsion) <= 1.0:
+        return vertical
+    return None
 
 
 def vh_envelope(
