@@ -844,7 +844,7 @@
       {
         "name": "Section B, 12.75 in line",
         "path": "examples/workflows/ffs-metal-loss/input.yml",
-        "sha256_lf": "ec3382b0370c3ba649a701f2f52a5bb293f8cf97810e271aee4260bd6ed53b7f"
+        "sha256_lf": "40ad7d543286fae66779a6a4230714f560b245306cacea7e49634a49ce3abd65"
       }
     ]
   },
@@ -873,7 +873,7 @@
     "src/digitalmodel/reporting/engine.py": "413fff74bcb8dc28435d99c2b4030b4cf1ff0d9c88e3520906ad38936a2d7736",
     "src/digitalmodel/units.py": "6a58cf3f3eec83ce148edc01d13b8a1ef241cfcab4eb3ee2bc93d91d652a616c"
   },
-  "configuration_sha256_lf": "a2021069629615b729b49b271bec7d306d04b571784d8aa31377b76927f506b6",
+  "configuration_sha256_lf": "717ef5c7e1ce38a15e9418c290703bea06b021cd4931257cbc357a81c4847711",
   "data_status": "synthetic, for demonstration",
   "digest_convention": "Input SHA-256 after CRLF to LF normalisation; output SHA-256 over exact UTF-8 bytes",
   "excluded_outputs": [

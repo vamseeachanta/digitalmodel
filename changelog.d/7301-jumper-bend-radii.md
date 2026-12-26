@@ -1,0 +1,1 @@
+- `jumper_cases.bend_geometry` fits tangent-arc bends of a caller-given radius to the rigid jumper family templates, giving the bent length and the straight left on each leg and refusing overlapping bends; `expand_cases(bend_radius_m=...)` records it per case (part of #7301).

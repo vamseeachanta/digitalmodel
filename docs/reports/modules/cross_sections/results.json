@@ -1,0 +1,92 @@
+{
+  "bonded": {
+    "area_m2": 0.001963495408493621,
+    "axial_stiffness_n": 33065262.67903258,
+    "equivalent_modulus_pa": 16840000000.000002
+  },
+  "dry_mass_kg_m": 4.162610266006476,
+  "fixtures": [
+    {
+      "family": "offshore_wind_hvac_export_cable",
+      "file": "220kv_hvac_export_cable.yml",
+      "id": "220kv-hvac-export-cable",
+      "is_valid": true,
+      "packed_components": 0,
+      "radial_layers": 4
+    },
+    {
+      "family": "offshore_wind_inter_array_cable",
+      "file": "66kv_inter_array_cable.yml",
+      "id": "66kv-inter-array-cable",
+      "is_valid": true,
+      "packed_components": 0,
+      "radial_layers": 4
+    },
+    {
+      "family": "rigid_pipeline_flowline",
+      "file": "concrete_coated_pipeline.yml",
+      "id": "concrete-coated-pipeline",
+      "is_valid": true,
+      "packed_components": 0,
+      "radial_layers": 4
+    },
+    {
+      "family": "power_optical_hybrid_umbilical",
+      "file": "power_optical_hybrid_umbilical.yml",
+      "id": "power-optical-hybrid-umbilical",
+      "is_valid": true,
+      "packed_components": 2,
+      "radial_layers": 0
+    },
+    {
+      "family": "steel_tube_electro_hydraulic_umbilical",
+      "file": "steel_tube_electro_hydraulic_umbilical.yml",
+      "id": "steel-tube-electro-hydraulic-umbilical",
+      "is_valid": true,
+      "packed_components": 3,
+      "radial_layers": 0
+    }
+  ],
+  "inputs": {
+    "layers": [
+      {
+        "density": 8000.0,
+        "inner_m": 0.0,
+        "modulus_pa": 100000000000.0,
+        "name": "core",
+        "outer_m": 0.02
+      },
+      {
+        "density": 1000.0,
+        "inner_m": 0.02,
+        "modulus_pa": 1000000000.0,
+        "name": "insulation",
+        "outer_m": 0.04
+      },
+      {
+        "density": 1000.0,
+        "inner_m": 0.04,
+        "modulus_pa": 1000000000.0,
+        "name": "sheath",
+        "outer_m": 0.05
+      }
+    ]
+  },
+  "layers": [
+    {
+      "area_m2": 0.00031415926535897936,
+      "mass_kg_m": 2.513274122871835,
+      "name": "core"
+    },
+    {
+      "area_m2": 0.000942477796076938,
+      "mass_kg_m": 0.942477796076938,
+      "name": "insulation"
+    },
+    {
+      "area_m2": 0.0007068583470577035,
+      "mass_kg_m": 0.7068583470577036,
+      "name": "sheath"
+    }
+  ]
+}
