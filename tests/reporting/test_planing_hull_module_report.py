@@ -320,7 +320,7 @@ def test_report_sources_are_includable_without_retaining_scratch():
     )]
     controls = ["docs/reports/modules/planing_hull/calculation.json",
                 "docs/reports/modules/planing_hull/unlisted.html",
-                "docs/reports/modules/unlisted_module/index.html"]
+                "docs/reports/modules/unlisted_module/scratch.html"]
     env = {key: value for key, value in os.environ.items()
            if not key.startswith("GIT_")}
     env["GIT_CONFIG_GLOBAL"] = os.devnull

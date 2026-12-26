@@ -1,0 +1,1 @@
+- Calculation-report template: computed values print to at most 4 significant figures (the ecosystem number style), and a ratio that is not 1 is never printed as 1. The 40 t padeye report is regenerated as r5. No computed value changes; only the display rounding does.

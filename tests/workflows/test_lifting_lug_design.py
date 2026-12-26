@@ -99,3 +99,88 @@ def test_lifting_lug_atlas_query_has_current_basis(tmp_path):
     assert result["response"] == "utilisation"
     assert result["screening_status"] == "pass"
     assert 0 < result["value"] < 1
+
+
+# #6865: a 40 mm main plate (R 110 mm) with two 20 mm cheek plates (R 80 mm),
+# 80 mm hole (r 40 mm), P 924 kN. Each plate over its own radius:
+# A = 2 * (40 * (110 - 40) + 2 * 20 * (80 - 40)) = 8800 mm2, so
+# tau = 924000 / 8800 = 105.0 MPa. Counting the cheeks at R gives 11200 mm2, 82.5 MPa.
+def _cheek_config(tmp_path, cheek_radius=80.0):
+    cfg = _example_config(tmp_path)
+    cfg["lifting_lug"]["lug"].update(plate_thickness_mm=40.0, cheek_plate_thickness_mm=20.0)
+    if cheek_radius is not None:
+        cfg["lifting_lug"]["lug"]["cheek_plate_radius_mm"] = cheek_radius
+    # 420 kN * 2.0 * 1.1 * 1.0 = 924 kN.
+    cfg["lifting_lug"]["load"].update(static_load_kN=420.0, dynamic_amplification_factor=2.0,
+                                      skew_load_factor=1.1, consequence_factor=1.0)
+    return cfg
+
+
+def test_router_counts_cheek_plates_over_their_own_radius_6865(tmp_path):
+    result = router(_cheek_config(tmp_path))["lifting_lug"]
+    checks = {c["name"]: c for c in result["checks"]}
+    assert result["design_load_kN"] == pytest.approx(924.0)
+    assert checks["shear_tearout"]["demand_mpa"] == pytest.approx(105.0, rel=1e-12)
+    assert checks["shear_tearout"]["utilization"] == pytest.approx(105.0 / (0.4 * 355.0), rel=1e-12)
+    # Net section across a circular padeye: sum((2 R_i - D_h) t_i), the same 8800 mm2.
+    assert checks["net_tension"]["demand_mpa"] == pytest.approx(105.0, rel=1e-12)
+    assert checks["pin_bearing"]["demand_mpa"] == pytest.approx(924000.0 / (75.0 * 80.0), rel=1e-12)
+
+
+def test_equal_radii_and_missing_cheek_radius_are_unchanged_6865(tmp_path):
+    plain = lug_checks(924.0, 80.0, 75.0, 80.0, 110.0, 355.0)
+    equal = lug_checks(924.0, 80.0, 75.0, 80.0, 110.0, 355.0,
+                       cheek_thickness_mm=20.0, cheek_radius_mm=110.0)
+    assert [c.demand_mpa for c in equal] == [c.demand_mpa for c in plain]
+    assert plain[2].demand_mpa == pytest.approx(924000.0 / 11200.0, rel=1e-12)  # 82.5 MPa
+    result = router(_cheek_config(tmp_path, cheek_radius=None))["lifting_lug"]
+    assert result["checks"][2]["demand_mpa"] == pytest.approx(82.5, rel=1e-12)
+    assert any("cheek_plate_radius_mm" in w for w in result["warnings"])
+
+
+def test_lug_checks_accepts_numpy_numbers_6865():
+    import numpy as np
+
+    checks = lug_checks(np.int32(924), np.int64(80), np.float32(75.0), np.int32(80),
+                        np.int32(110), np.int32(355), cheek_thickness_mm=np.int32(20),
+                        cheek_radius_mm=np.int64(80))
+    assert checks[2].demand_mpa == pytest.approx(105.0, rel=1e-12)
+
+
+_LUG_ARGS = {"design_load_kn": 924.0, "total_thickness_mm": 80.0, "pin_diameter_mm": 75.0,
+             "hole_diameter_mm": 80.0, "outer_radius_mm": 110.0, "yield_strength_mpa": 355.0}
+_CHEEK_ARGS = {"cheek_thickness_mm": 20.0, "cheek_radius_mm": 80.0}
+
+
+def _bad_values():
+    import datetime
+
+    import numpy as np
+
+    return [True, np.bool_(False), float("nan"), float("inf"), None, "80", 80 + 0j,
+            datetime.timedelta(seconds=80), np.timedelta64(80, "s"), np.datetime64("2026-01-01"),
+            np.ma.masked]
+
+
+@pytest.mark.parametrize("name", [*_LUG_ARGS, *_CHEEK_ARGS])
+def test_lug_checks_refuses_non_real_inputs_6865(name):
+    # The base arguments are probed without the cheek keywords, so the unfixed
+    # signature cannot fail them by accident; the message must start with the name.
+    args = {**_LUG_ARGS, **(_CHEEK_ARGS if name in _CHEEK_ARGS else {})}
+    for bad in _bad_values():
+        if name == "cheek_radius_mm" and bad is None:
+            continue  # None means the cheek plates reach the outer radius
+        with pytest.raises((TypeError, ValueError), match=f"^{name} must"):
+            lug_checks(**{**args, name: bad})
+
+
+@pytest.mark.parametrize("change, match", [
+    ({"cheek_radius_mm": 40.0}, "cheek_radius_mm"),  # no ligament beyond the 40 mm hole radius
+    ({"cheek_radius_mm": 120.0}, "cheek_radius_mm"),  # larger than the main plate
+    ({"cheek_thickness_mm": 40.0}, "cheek_thickness_mm"),  # leaves no main plate
+    ({"cheek_thickness_mm": -1.0}, "cheek_thickness_mm"),
+    ({"design_load_kn": -1.0}, "design_load_kn"),
+])
+def test_lug_checks_refuses_impossible_cheek_geometry_6865(change, match):
+    with pytest.raises(ValueError, match=f"^{match} must"):
+        lug_checks(**{**_LUG_ARGS, **_CHEEK_ARGS, **change})

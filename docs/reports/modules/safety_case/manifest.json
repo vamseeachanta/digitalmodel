@@ -1,0 +1,24 @@
+{
+  "artifacts": {
+    "README.md": "7d8385201685831877695f7240add42c4b7d644b9ce3efef287f7fe89544080f",
+    "changes.json": "156365340e99a0963364a7d87831b176777331e493e39f883d2c325cc3beaaf3",
+    "index.html": "bc6e85d17460c63529e08a88fa32f80b67704bf4737aa67a1abc1620493a11b2",
+    "results.json": "d45b4836ae1b48fea1a23660566b3c3cb6f3a69dea678f2c3f5f81cfec485dbe"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_safety_case_module_report.py": "dc3f52da7f6455fbf6fd16c6ce8d0a17ee087d7b45cd307f7d0938ccc9ab694b",
+    "src/digitalmodel/asset_integrity/safety_case/__init__.py": "bde58dbf18075e76b1358e89dc8bfba042a6ce12c53af3f75af8c61ab8b7dca9",
+    "src/digitalmodel/asset_integrity/safety_case/alarp_demonstration.py": "3cc972b777c803227bde41f2a44a5ced33753ee69cb35f48fe97ea2e52a2231b",
+    "src/digitalmodel/asset_integrity/safety_case/bowtie.py": "377216fc145789d24f9bafc17c36619773acae30392573c14ae0619e9134a4a0",
+    "src/digitalmodel/asset_integrity/safety_case/data/lopa_criteria.yml": "f4e5f183b28a33be46be5c4e5279d97a2c4a8266f9d09ebb1927b7dc6d8285b1",
+    "src/digitalmodel/asset_integrity/safety_case/mah_register.py": "2d04d6970eddd037c238e99f478dfd8729287f737f2d3e8d6da3909fd7829326",
+    "src/digitalmodel/asset_integrity/safety_case/qra_mooring_failure.py": "5ccc0910d9bb02b27fb9163eed962d72eddfac2f493598dee2223b304aaded7c",
+    "src/digitalmodel/asset_integrity/safety_case/qra_vessel_collision.py": "cfe2c4595152996541e8a4f42085b75b9fef0105a163e5ce06d878d3a6780341",
+    "tests/asset_integrity/test_alarp_demonstration.py": "fa5c462be17acc501249415ad781215d5019ab4d3a859d9a92a5a28d8ed88c8e",
+    "tests/reporting/test_safety_case_module_report.py": "113d7d2570526db7350a8c5e9486186bfecb8ad00fcf2f6c682252746c69a429"
+  }
+}

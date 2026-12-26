@@ -1,0 +1,1 @@
+- CPT profiles (`type: cpt`) in the pile axial capacity case generator, evaluated by the Unified CPT-based method of Lehane et al. (2020), in compression and tension (slice of #7316).

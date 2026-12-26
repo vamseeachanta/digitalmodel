@@ -29,20 +29,8 @@ CASES = run.load_cases()
 SCORED = run.scored(CASES)
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-KNOWN_GAPS: dict[str, str] = {
-    "snap-refuses-nan-load":
-        "#6010: snapback_recoil_energy returns NaN kJ for a NaN line load",
-    "snap-refuses-compressive-load":
-        "#6010: snapback_recoil_energy returns 3268.9 kJ for a -50 t line load",
-    "splash-varying-buoyancy-refuses-nan":
-        "#6011: varying_buoyancy_force returns NaN N for a NaN amplitude",
-    "splash-varying-buoyancy-refuses-negative-amplitude":
-        "#6011: varying_buoyancy_force returns -502590.8 N for a -1 m amplitude",
-    "scatter-refuses-nan-count":
-        "#6013: weather_window_operability returns NaN % for a NaN count",
-    "scatter-refuses-negative-count":
-        "#6013: weather_window_operability returns 100 % with a negative count",
-}
+# Empty: the six refusal gaps (#6010, #6011, #6013) are fixed on main.
+KNOWN_GAPS: dict[str, str] = {}
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
 

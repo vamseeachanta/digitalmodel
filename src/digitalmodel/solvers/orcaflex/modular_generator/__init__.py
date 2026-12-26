@@ -5,6 +5,7 @@
 
 import logging
 import shutil
+from collections.abc import Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -87,6 +88,15 @@ def _staged_output(output_dir: Path, failure_dir: Path | None = None):
                 except Exception as error:
                     exc.add_note(f"Failed staging could not be retained ({type(error).__name__})")
             raise
+
+
+def _line_names(names: Iterable[str]) -> frozenset[str]:
+    """Refuse a bare string, which would otherwise split into characters."""
+    if not isinstance(names, (list, tuple, set, frozenset)):
+        raise TypeError("starting_guess_lines must be a list, tuple or set of line names")
+    if not all(type(name) is str for name in names):
+        raise TypeError("starting_guess_lines must be a list, tuple or set of line names")
+    return frozenset(names)
 
 
 def _remove_stale_includes(staging: Path, output_dir: Path) -> None:
@@ -246,6 +256,7 @@ class ModularModelGenerator:
     def generate(
         self, output_dir: Path, *, allow_validation_errors: bool = False,
         failure_dir: Path | None = None, revision_sources: RevisionSources | None = None,
+        starting_guess_lines: Iterable[str] = (),
     ) -> None:
         """Validate then publish inputs; errors raise ModelValidationError.
 
@@ -253,14 +264,23 @@ class ModularModelGenerator:
         findings remain logged at ERROR level. Collection collisions still raise.
         If failure_dir is supplied, copy failed staging there before cleanup.
         An existing diagnostic directory is never overwritten.
+
+        starting_guess_lines names lines whose user-specified shape is a
+        statics starting guess copied from a native model (#6574). Their
+        starting-shape findings are logged at WARNING and do not block
+        publication; every other check still applies to them. It accepts a
+        list, tuple or set of str names; a bare str or any non-str name
+        raises TypeError before anything is written.
         """
+        guesses = _line_names(starting_guess_lines)
         with _staged_output(Path(output_dir), failure_dir) as staging:
             self._generate(staging, allow_validation_errors=allow_validation_errors,
-                           revision_sources=revision_sources)
+                           revision_sources=revision_sources, starting_guess_lines=guesses)
 
     def _generate(
         self, output_dir: Path, *, allow_validation_errors: bool,
         revision_sources: RevisionSources | None,
+        starting_guess_lines: frozenset[str] = frozenset(),
     ) -> None:
         """Build into temporary storage; callers publish only after validation."""
         output_dir = Path(output_dir)
@@ -308,7 +328,8 @@ class ModularModelGenerator:
         check_collection_collisions(master_path, raise_on_collision=True)
 
         # Post-generation cross-builder validation
-        self._run_post_validation(includes_dir, allow_validation_errors=allow_validation_errors)
+        self._run_post_validation(includes_dir, allow_validation_errors=allow_validation_errors,
+                                  starting_guess_lines=starting_guess_lines)
         self._write_input_manifest(output_dir, generated_files, revision_sources)
 
     @staticmethod
@@ -323,6 +344,7 @@ class ModularModelGenerator:
 
     def _run_post_validation(
         self, includes_dir: Path, *, allow_validation_errors: bool = False,
+        starting_guess_lines: frozenset[str] = frozenset(),
     ) -> list[ValidationWarning]:
         """Run post-generation validation and log any findings.
 
@@ -343,13 +365,19 @@ class ModularModelGenerator:
         findings = validator.validate_directory(includes_dir)
         findings.extend(self._spec_check_findings())
         for finding in findings:
+            if (finding.category == "starting_shape"
+                    and finding.object_name in starting_guess_lines):
+                finding.level = "warning"
+                finding.message += " (named starting guess; native statics decides)"
+        for finding in findings:
             if finding.level == "error":
                 logger.error(
                     "Post-validation %s: %s", finding.category, finding.message
                 )
             else:
-                logger.info(
-                    "Post-validation %s: %s", finding.category, finding.message
+                logger.log(
+                    logging.WARNING if finding.category == "starting_shape" else logging.INFO,
+                    "Post-validation %s: %s", finding.category, finding.message,
                 )
         if not allow_validation_errors and any(w.level == "error" for w in findings):
             raise ModelValidationError(findings)

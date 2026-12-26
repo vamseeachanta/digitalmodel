@@ -1,0 +1,1 @@
+- Lift assembly proportion wet: wave-surface elevation at the lumped parts (part of #7305).

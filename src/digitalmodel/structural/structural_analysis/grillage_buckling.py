@@ -94,7 +94,7 @@ moments in mm^4 (consistent with the rest of ``structural_analysis``).
 
 import math
 from dataclasses import dataclass, field
-from typing import Dict
+from typing import Dict, Tuple
 
 import numpy as np
 
@@ -164,6 +164,9 @@ class GrillageBucklingResult:
     passes: bool
     details: Dict = field(default_factory=dict)
     code_reference: str = GRILLAGE_CODE_REFERENCE
+    # Applied inputs accepted but not evaluated by a mode, e.g. ("sigma_y",)
+    # from the plate-field check, which has no biaxial interaction (#6739).
+    not_evaluated: Tuple[str, ...] = ()
 
 
 class GrillageBucklingAnalyzer:
@@ -374,7 +377,21 @@ class GrillageBucklingAnalyzer:
         tau: float = 0.0,
         gamma_m: float = 1.15,
     ) -> GrillageBucklingResult:
-        """Run all four modes and report the governing (most-utilised) one."""
+        """Run all four modes and report the governing (most-utilised) one.
+
+        The plate-field mode and the plate check inside the
+        longitudinal-stiffener mode have no biaxial interaction, so a nonzero
+        ``sigma_y`` does not enter their utilisations. It is listed in
+        ``not_evaluated`` (and ``details["not_evaluated"]``) as
+        ``("sigma_y",)``, with the modes that skip it in
+        ``details["not_evaluated_by_mode"]``; plate buckling under that load is
+        not established (#6739). The transverse-frame mode does carry
+        ``sigma_y``. No utilisation changes.
+
+        Accepted inputs: ``sigma_x``, ``sigma_y`` and ``tau`` real and finite;
+        ``gamma_m`` real, finite and > 0. Bool, None, NaN, infinity, complex,
+        text and masked values are refused for each of them.
+        """
         # max(modes, key=...) skips a NaN utilisation, so a NaN stress used to
         # drop its mode and report the remaining ones as a pass.
         for name, value in (("sigma_x", sigma_x), ("sigma_y", sigma_y), ("tau", tau)):
@@ -437,6 +454,20 @@ class GrillageBucklingAnalyzer:
         governing_mode = max(modes, key=lambda k: modes[k][0])
         governing_util, governing_stress = modes[governing_mode]
 
+        not_evaluated_by_mode = {
+            name: list(res.not_evaluated)
+            for name, res in (
+                ("plate_field", plate_res),
+                ("longitudinal_stiffener", long_res),
+            )
+            if res.not_evaluated
+        }
+        not_evaluated = tuple(
+            dict.fromkeys(
+                item for items in not_evaluated_by_mode.values() for item in items
+            )
+        )
+
         details = {
             "plate_result": plate_res,
             "longitudinal_result": long_res,
@@ -447,6 +478,8 @@ class GrillageBucklingAnalyzer:
             "preliminary": PRELIMINARY,
             "standard": GRILLAGE_CODE_REFERENCE,
             "section_long": "x=longitudinal (compression); column L_eff=s_T",
+            "not_evaluated": list(not_evaluated),
+            "not_evaluated_by_mode": not_evaluated_by_mode,
         }
 
         return GrillageBucklingResult(
@@ -464,4 +497,5 @@ class GrillageBucklingAnalyzer:
             passes=bool(within_limit(governing_util, 1.0)),
             details=details,
             code_reference=GRILLAGE_CODE_REFERENCE,
+            not_evaluated=not_evaluated,
         )
