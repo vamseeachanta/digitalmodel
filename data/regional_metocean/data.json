@@ -246,7 +246,7 @@
         }
       ],
       "current_profiles": [],
-      "not_established": "extremes by return period (no public extreme table read; the scatter is an operational record), wave direction distribution (the source files hold no direction variable), wind statistics and current profiles (no record read for this site), years before 2011 (the 2004-2010 files name another instrument, Datawell Waverider FL, and are not counted) and after 2020, transfer of the 50 m station waves to other water depths"
+      "not_established": "extremes by return period (no public extreme table read; the scatter is an operational record), wave direction distribution (the source files hold no direction variable), wind statistics and current profiles (no record read for this site), years before 2011 (the files up to 2010-02-10 name another instrument, Datawell Waverider FL, and the 2010-02-11 to 2010-12-31 file of the same MK III lies before the ten-year calendar window) and after 2020, transfer of the 50 m station waves to other water depths"
     }
   ],
   "not_established": {
