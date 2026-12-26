@@ -35,20 +35,17 @@ class IntegratedFatigueProcessorWithNaming:
     Integrated fatigue analysis processor with proper file naming
     """
     
-    def __init__(self, data_handler: ProductionDataHandler, output_path: str = "output"):
+    def __init__(self, data_handler: ProductionDataHandler, output_path: str = "output",
+                 stress_table_path: Optional[str] = None):
         self.data_handler = data_handler
         self.load_scaler = LoadScaler(data_handler)
         
         # Initialize analysis components
         self.rainflow_counter = RainflowCounter(gate_value=0.0001)
         
-        # Create tension-to-stress converter
-        from .integrated_processor import TensionToStressConverter
-        stress_table_path = Path("input/tension_range_to_stress_range_function.csv")
-        if stress_table_path.exists():
-            self.stress_converter = TensionToStressConverter(str(stress_table_path))
-        else:
-            self.stress_converter = TensionToStressConverter()
+        # Tension-to-stress table is an explicit input; none means conversion raises (#6749)
+        from .integrated_processor import stress_converter_for
+        self.stress_converter = stress_converter_for(stress_table_path)
         
         # Initialize fatigue calculator with ABS E in Air S-N curve
         self.sn_curve = replace(FatigueDamageCalculator.CURVES['ABS_E_AIR'])
@@ -395,7 +392,7 @@ class IntegratedFatigueProcessorWithNaming:
         return pd.DataFrame(), {}
 
 
-def main(data_path=None, use_sea_states=False):
+def main(data_path=None, use_sea_states=False, *, stress_table_path=None):
     """Main execution with proper naming convention
     
     Args:
@@ -407,9 +404,10 @@ def main(data_path=None, use_sea_states=False):
     logger.info(f"FATIGUE ANALYSIS WITH {naming_type}")
     logger.info("=" * 60)
     
-    # Initialize handlers
+    if not stress_table_path:
+        raise ValueError("stress_table_path is required for analysis")
     data_handler = ProductionDataHandler(base_path=data_path, sample_timesteps=1000)
-    processor = IntegratedFatigueProcessorWithNaming(data_handler)
+    processor = IntegratedFatigueProcessorWithNaming(data_handler, stress_table_path=stress_table_path)
     
     # Run complete analysis
     if use_sea_states:
@@ -440,18 +438,13 @@ def main(data_path=None, use_sea_states=False):
 
 
 if __name__ == "__main__":
-    import sys
-    
+    import argparse
+
     logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
-    
-    # Check command line arguments for naming convention
-    use_new_naming = '--sea-states' in sys.argv or '--ss' in sys.argv
-    data_path = "sample_data"
-    
-    if len(sys.argv) > 1 and not sys.argv[1].startswith('--'):
-        data_path = sys.argv[1]
-    
-    logger.info(f"Data path: {data_path}")
-    logger.info(f"Using new naming convention: {use_new_naming}")
-    
-    results, summary = main(data_path, use_sea_states=use_new_naming)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("data_path", nargs="?", default="sample_data")
+    parser.add_argument("--sea-states", "--ss", action="store_true")
+    parser.add_argument("--stress-table", required=True)
+    args = parser.parse_args()
+    results, summary = main(args.data_path, use_sea_states=args.sea_states,
+                            stress_table_path=args.stress_table)
