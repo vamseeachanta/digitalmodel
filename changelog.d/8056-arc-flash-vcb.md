@@ -1,0 +1,1 @@
+- Screen arc-flash energy and boundary for vertical conductors in a box under IEEE 1584-2018. At 480 V in Annex D.2, the reduced current governs at 53.156 J/cm² and 2669 mm. PPE category remains unassigned (#8056).
