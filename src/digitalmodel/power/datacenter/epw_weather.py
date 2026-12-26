@@ -8,7 +8,8 @@ pressure. ``epw_weather_bins`` hands the result to
 EPW layout (EnergyPlus Auxiliary Programs, "Weather Converter Program", EPW
 data dictionary): eight header lines, the first ``LOCATION`` (city, state,
 country, source, WMO, latitude, longitude, time zone, elevation) and the eighth
-``DATA PERIODS``; then one row per hour with fields 1-based 7 dry bulb [degC],
+``DATA PERIODS``, whose third field is the records per hour (a file that is
+not hourly, 1, is refused, since each row counts as one bin hour); then one row per hour with fields 1-based 7 dry bulb [degC],
 8 dew point [degC], 9 relative humidity [%], 10 station pressure [Pa]. The
 missing-value codes are 99.9 (dry bulb, dew point), 999 (RH) and 999999
 (pressure); a row holding one is rejected, not filled.
