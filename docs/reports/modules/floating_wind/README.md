@@ -49,6 +49,7 @@ Revision Y solves the coupled sway-roll-yaw modes beside that note.
 Revision Z adds the full 6x6 coupling of the two blocks.
 Revision AA adds `fowt_flexible_body`, worked by hand, and two more fixed
 defects (F42, F43).
+Revision AB records F44, the unknown-builder refusal of `platform_cases`.
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:

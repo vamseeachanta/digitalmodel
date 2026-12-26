@@ -32,8 +32,10 @@ Limits:
   (catalogued separately, #7302) and any coating; ``tower_balance_with_jumpers``
   adds each jumper's vertical load on the can from an elastic catenary between
   its cited end positions (``jumper_can_load``), with the can at its initial
-  position. Both are static screens, not the static solution, which the solver
-  finds.
+  position. ``can_static_offset`` moves the can until the jumpers' loads
+  balance the tower and risers, taken as one elastic catenary bundle from
+  their base (the can as a translating point). All three are static screens,
+  not the static solution, which the solver finds.
 - The base is the example's anchor point; base foundation, tether and
   flex-joint or stress-joint data are not given in the example and are
   recorded as not established.
@@ -519,7 +521,8 @@ def _elastic_catenary_ends(H: float, v0: float, w: float, length: float, ea: flo
 
 
 def jumper_can_load(jumper: dict[str, Any],
-                    contents_density_kg_m3: float | None = None) -> dict[str, float | str]:
+                    contents_density_kg_m3: float | None = None, *,
+                    can_shift_m: Iterable[float] | None = None) -> dict[str, Any]:
     """Static load of one flexible jumper on the can, from an elastic catenary, N.
 
     ``jumper`` is a ``data/flexible_jumpers`` row whose End B hangs from the
@@ -536,9 +539,15 @@ def jumper_can_load(jumper: dict[str, Any],
     tension ``H`` and the vertical tension ``V_A`` at End A. The vertical load
     on the can is ``V_A + w L``, positive downward on the can.
 
+    ``can_shift_m`` translates End B by the can's displacement from its
+    initial position (no rotation of the can), as used by
+    :func:`can_static_offset`. ``horizontal_direction_on_can`` is the plan
+    unit vector of the jumper's horizontal pull on the can, from End B
+    towards End A.
+
     Refuses a line of more than one line type, a non-positive submerged
-    weight and a line no longer than its chord. Bending stiffness, current and
-    the can's static offset are not carried.
+    weight and a line no longer than its chord. Bending stiffness and current
+    are not carried.
     """
     from digitalmodel.riser_database.flexible_jumper_cases import (
         end_positions_m,
@@ -556,6 +565,11 @@ def jumper_can_load(jumper: dict[str, Any],
                            jumper["line_types"][next(iter(types))]["axial_stiffness_n"])
     length = sum(validate.positive("section length_m", s["length_m"]) for s in jumper["sections"])
     a_end, b_end = end_positions_m(jumper)
+    if can_shift_m is not None:
+        shift = [validate.finite("can_shift_m", value) for value in can_shift_m]
+        if len(shift) != 3:
+            raise ValueError("can_shift_m must hold x, y and z")
+        b_end = [b + d for b, d in zip(b_end, shift)]
     h = math.hypot(b_end[0] - a_end[0], b_end[1] - a_end[1])
     v = b_end[2] - a_end[2]
     if not h > 0:
@@ -599,6 +613,8 @@ def jumper_can_load(jumper: dict[str, Any],
     peak = max(math.hypot(H, v0), math.hypot(H, vertical_b))
     return {"jumper_id": jumper["id"], "submerged_weight_n_m": w, "length_m": length,
             "axial_stiffness_n": ea, "span_m": h, "rise_m": v, "horizontal_tension_n": H,
+            "horizontal_direction_on_can": [(a_end[0] - b_end[0]) / h,
+                                            (a_end[1] - b_end[1]) / h],
             "vertical_load_on_can_n": vertical_b, "vertical_load_at_host_n": -v0,
             "vertical_load_on_can_inextensible_n": w * a * math.sinh((h - x0) / a),
             "peak_axial_strain": peak / ea,
@@ -635,3 +651,133 @@ def tower_balance_with_jumpers(row: dict[str, Any], jumpers: Iterable[dict[str, 
             "uplift_ratio": buoyancy / suspended if suspended > 0 else math.inf,
             "basis": "static screen; jumpers by elastic catenary at the can's initial "
                      "position; coating, can offset and base foundation excluded"}
+
+
+def _bundle_ends(H: float, v_base: float, w: float, length: float, ea: float
+                 ) -> tuple[float, float]:
+    """Span and rise of the line bundle from its base, m; ``H = 0`` is vertical."""
+    if H <= 1e-12 * max(abs(v_base), w * length):
+        return 0.0, length + (w * length**2 / 2.0 + v_base * length) / ea
+    return _elastic_catenary_ends(H, v_base, w, length, ea)
+
+
+def _jumper_is_slack(jumper: dict[str, Any], can_shift_m: list[float]) -> bool:
+    """True when the jumper is longer than its chord with End B moved by ``can_shift_m``."""
+    from digitalmodel.riser_database.flexible_jumper_cases import end_positions_m
+
+    length = sum(float(s["length_m"]) for s in jumper["sections"])
+    a_end, b_end = end_positions_m(jumper)
+    b_end = [b + d for b, d in zip(b_end, can_shift_m)]
+    return length > math.dist(a_end, b_end) * (1.0 + 1e-9)
+
+
+def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
+                      riser_contents_density_kg_m3: float | None = None, *,
+                      tolerance_m: float = 1e-9, max_iterations: int = 500
+                      ) -> dict[str, Any]:
+    """Static position of the can under its jumper loads, by force balance, m and N.
+
+    The support pipe and the risers are taken together as one elastic line
+    (the bundle) from the mean of their base points to the mean of their
+    connections on the can, with the summed submerged weight per metre ``w``
+    (:func:`line_submerged_weight_n_m`) and the summed axial stiffness
+    ``EA = sum E A_s``; every line must have the same length. The can is a
+    point that translates without rotation (it starts level in the example).
+    At each iterate the jumpers' loads come from :func:`jumper_can_load` with
+    End B moved by the can's shift; their plan forces sum to a horizontal
+    force ``H`` and their vertical loads lower the bundle's top tension to
+    ``V_top = (rho V - M) g - sum V_j``. The bundle then hangs from its base
+    as an elastic catenary (Irvine, Cable Structures, 1981, both ends fixed;
+    the form of :func:`jumper_can_load`) with base tension ``V_top - w L`` and
+    span along the direction of ``H``, which places its top and so the can.
+    The shift is iterated (fixed point) until it changes by less than
+    ``tolerance_m``. The step is safeguarded: the relaxation is halved when
+    the change grows, and a step that would make any jumper taut (no longer
+    than its chord) is halved until every jumper hangs slack.
+
+    ``jumpers`` may be empty: the bundle then stands vertical above its base.
+    Refuses lines of different length, jumpers of another can and a base
+    tension that is not positive. Bending stiffness of the lines, current,
+    can rotation and the base foundation are not carried; the result is a
+    static screen, not the solver's static solution.
+    """
+    lines = [row["tower"], *row["risers"]]
+    if len({float(p["length_m"]) for p in lines}) != 1:
+        raise ValueError("the tower and risers must have the same length to form one bundle")
+    for pipe in lines:
+        if pipe["base_z_relative_to"] != "seabed":
+            raise ValueError(f"{pipe['line_name']}: the base must be on the seabed")
+    jumpers = list(jumpers)
+    for jumper in jumpers:
+        if (jumper["end_b"].get("buoy_name") != row["can_name"]
+                or jumper["source_dir"] != row["source_dir"]):
+            raise ValueError(f"jumper {jumper['id']!r} does not hang from can {row['can_name']!r} "
+                             f"of {row['id']!r}")
+    rho = row["source_environment"]["water_density_kg_m3"]
+    length = float(row["tower"]["length_m"])
+    w = line_submerged_weight_n_m(row["tower"], rho) + sum(
+        line_submerged_weight_n_m(r, rho, riser_contents_density_kg_m3) for r in row["risers"])
+    ea = sum(p["youngs_modulus_pa"] * math.pi / 4 * (p["outer_diameter_m"] ** 2
+                                                       - p["inner_diameter_m"] ** 2)
+             for p in lines)
+    n = len(lines)
+    seabed = -float(row["water_depth_m"])
+    bases = [[p["base_position_m"][0], p["base_position_m"][1], seabed + p["base_position_m"][2]]
+             for p in lines]
+    base = [sum(b[i] for b in bases) / n for i in range(3)]
+    top_on_can = [sum(p["top_on_can_m"][i] for p in lines) / n for i in range(3)]
+    initial = list(row["buoyancy_can"]["initial_position_m"])
+    buoyancy = can_net_buoyancy_n(row)
+
+    shift = [0.0, 0.0, 0.0]
+    relaxation, previous_change = 1.0, None
+    for iteration in range(1, max_iterations + 1):
+        loads = [jumper_can_load(j, can_shift_m=shift) for j in jumpers]
+        fx = sum(ld["horizontal_tension_n"] * ld["horizontal_direction_on_can"][0] for ld in loads)
+        fy = sum(ld["horizontal_tension_n"] * ld["horizontal_direction_on_can"][1] for ld in loads)
+        H = math.hypot(fx, fy)
+        v_top = buoyancy - sum(ld["vertical_load_on_can_n"] for ld in loads)
+        v_base = v_top - w * length
+        if not v_base > 0:
+            raise ValueError(f"base tension {v_base:.3f} N is not positive; the bundle is not "
+                             "held taut by the can")
+        span, rise = _bundle_ends(H, v_base, w, length, ea)
+        ux, uy = (fx / H, fy / H) if H > 0 else (0.0, 0.0)
+        top = [base[0] + span * ux, base[1] + span * uy, base[2] + rise]
+        new = [top[i] - top_on_can[i] - initial[i] for i in range(3)]
+        change = math.dist(new, shift)
+        if change < tolerance_m:
+            shift = new
+            break
+        # Safeguarded step (#8322 review): halve the relaxation when the map
+        # overshoots, and shorten a step that would turn any jumper taut.
+        if previous_change is not None and change > previous_change:
+            relaxation *= 0.5
+        previous_change = change
+        step = [relaxation * (new[i] - shift[i]) for i in range(3)]
+        for _ in range(60):
+            trial = [shift[i] + step[i] for i in range(3)]
+            if all(_jumper_is_slack(j, trial) for j in jumpers):
+                break
+            step = [0.5 * s for s in step]
+        else:
+            raise ValueError("no can step keeps every jumper longer than its chord")
+        shift = trial
+    else:
+        raise ValueError(f"can offset did not converge in {max_iterations} iterations")
+    loads = [jumper_can_load(j, can_shift_m=shift) for j in jumpers]
+    return {
+        "can_shift_m": shift,
+        "can_position_m": [initial[i] + shift[i] for i in range(3)],
+        "bundle_base_position_m": base, "bundle_top_position_m": top,
+        "bundle_base_spread_m": max(math.dist(b, base) for b in bases),
+        "bundle_submerged_weight_n_m": w, "bundle_axial_stiffness_n": ea,
+        "can_net_buoyancy_n": buoyancy, "horizontal_force_n": H,
+        "horizontal_direction": [ux, uy],
+        "top_vertical_tension_n": v_top, "base_vertical_tension_n": v_base,
+        "bundle_chord_angle_deg": math.degrees(math.atan2(span, rise)),
+        "jumpers": loads, "iterations": iteration,
+        "basis": "static screen: tower and risers as one elastic catenary bundle, can as a "
+                 "translating point, jumpers by elastic catenary at the solved can position; "
+                 "bending stiffness, current, can rotation and base foundation excluded",
+    }

@@ -3,7 +3,7 @@
 
 """Hand checks and delivery integrity of the wind_propulsion module report (#7994).
 
-Expected values are the hand calculations H1 to H6 of the report, section 5,
+Expected values are the hand calculations H1 to H9 of the report, section 5,
 never builder output.
 """
 import copy
@@ -60,7 +60,40 @@ def assert_hand_values(data):
     # H6: asin(M / (Delta g GM)).
     m = 25 * q * area * (1.5 * c + 0.3 * s)
     assert data["heel_deg"] == pytest.approx(math.degrees(math.asin(m / (2.0e7 * 9.80665 * 1.5))), **EXACT)
-    # F1.
+    # H7: sail-only speed; residual of the closed-form thrust against the
+    # hand-interpolated resistance R = 40 + 60 (V - 2) kN between 2 and 4 m/s.
+    se = data["speed_estimate"]
+    v = se["speed_mps"]
+    assert 3.0 < v < 4.0 and se["converged"] is True
+    aws_v = math.hypot(v, t)
+    x_v = 0.6125 * aws_v**2 * 1000.0 * (1.5 * t - 0.3 * v) / aws_v / 1000.0
+    r_v = 40.0 + 60.0 * (v - 2.0)
+    assert se["sail_thrust_kn"] == pytest.approx(x_v, **EXACT)
+    assert se["resistance_kn"] == pytest.approx(r_v, **EXACT)
+    assert abs(x_v - r_v) < 60.0 * 1e-6
+    # H8: route saving at 6 m/s, eta_D 0.7.
+    rs = data["route_saving"]
+    x_beam = q * area * (1.5 * s - 0.3 * c) / 1000.0
+    u_head = 6.0 + t
+    d_head = 0.6125 * u_head**2 * 1000.0 * 0.3 / 1000.0
+    assert rs["required_shaft_power_kw"] == pytest.approx(360.0 * 6.0 / 0.7, **EXACT)
+    assert rs["bins"][0]["thrust_kn"] == pytest.approx(x_beam, **EXACT)
+    assert rs["bins"][1]["thrust_kn"] == pytest.approx(-d_head, **EXACT)
+    assert rs["bins"][1]["power_saving_kw"] == 0.0
+    saving = 0.5 * x_beam * 6.0 / 0.7
+    assert rs["expected_power_saving_kw"] == pytest.approx(saving, **EXACT)
+    assert rs["saving_fraction"] == pytest.approx(saving / (360.0 * 6.0 / 0.7), **EXACT)
+    assert rs["drag_penalty_kw"] == pytest.approx(0.2 * d_head * 6.0 / 0.7, **EXACT)
+    assert rs["fuel_saved_t"] == pytest.approx(saving * 1000.0 * 180.0 / 1e6, **EXACT)
+    # H9: Circ.896 para 2.3.1 on three cells; q = 2.
+    ae = data["available_effective_power"]
+    assert ae["q"] == 2 and ae["probability_used"] == pytest.approx(0.6, **EXACT)
+    assert ae["feff_peff_kw"] == pytest.approx(
+        (0.5144 * 12.0 / 0.7 * (100.0 * 0.3 + 50.0 * 0.3) - 5.0 * 0.3) / 0.6, **EXACT)
+    assert data["circ896_matrix"]["cells"] == 26 * 72
+    # F1 and F5.
+    assert data["f5_refused"] == ["WindBin tws10 = nan", "HullResistance resistance = nan",
+                                  "available_effective_power eta_d = 0"]
     assert data["f1_refused"] == ["sail_forces aws = nan", "sail_forces rho = inf",
                                   "heel_angle_deg displacement = nan", "Rig area = nan"]
 
@@ -109,9 +142,11 @@ def test_rendered_hand_figures_match_the_closed_forms():
     assert f"= {q:.3f} Pa" in steps
 
 
-def test_sources_match_the_reviewed_revision_except_the_f1_correction():
-    # Provenance: the manifest binds the corrected bytes. Every bound source is
-    # byte-identical at the reviewed revision except the two files of fix F1.
+def test_sources_match_the_reviewed_revision_except_the_f5_correction():
+    # Provenance: the manifest binds the corrected bytes. Revision C reviews the
+    # main commit that holds fixes F1 and F4; every bound source is
+    # byte-identical there except the two files of fix F5 and the source
+    # re-read of revision D.
     import hashlib
     import subprocess
 
@@ -122,8 +157,14 @@ def test_sources_match_the_reviewed_revision_except_the_f1_correction():
     if subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{revision}^{{commit}}"],
                       capture_output=True).returncode:
         pytest.skip(f"{revision} is not in this checkout")
-    corrected = {"src/digitalmodel/wind_propulsion/aero.py",
-                 "tests/naval_architecture/test_wind_propulsion_finite_inputs_7994.py"}
+    corrected = {"src/digitalmodel/wind_propulsion/performance.py",
+                 "tests/naval_architecture/test_wind_propulsion_performance_inputs_7994.py",
+                 # revision D: source re-read of the Appendix 2 matrix, F2 and the open top bin
+                 "src/digitalmodel/wind_propulsion/sources.py",
+                 "src/digitalmodel/wind_propulsion/data/README.md",
+                 "src/digitalmodel/wind_propulsion/data/circ896_matrix_reread.json",
+                 "scripts/wind_propulsion/reread_circ896_matrix.py",
+                 "tests/naval_architecture/test_wind_propulsion_matrix_reread_7994.py"}
     changed = set()
     for path in module.SPEC.sources:
         shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{revision}:{path}"], capture_output=True)
