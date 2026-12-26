@@ -1,11 +1,16 @@
-"""Floater marine-systems screen: supply nodes at a fixed head in the ring main (#7720).
+"""Floater marine-systems screen: supply nodes at a fixed head or on a pump curve (#7720).
 
 Comparators are written here without the code under test:
 
 * laminar flow, where Hagen-Poiseuille gives h = 128 nu L q / (pi g D^4), so the
   network with two fixed heads is a linear Kirchhoff system solved with numpy;
 * a turbulent round trip: the head a stated-flow supply produces, given back
-  as a fixed head, returns the stated flow.
+  as a fixed head, returns the stated flow;
+* for a pump curve, the laminar supply of a fixed-head node is linear in its
+  head (two Kirchhoff solves give the line), so a straight curve meets it at
+  one point found by hand algebra; and the stated-flow head put on a curve
+  through that point returns the stated flow. The curves are made-up inputs,
+  not vendor data.
 
 This is a check of the network equations; it is not physical validation.
 """
@@ -174,3 +179,100 @@ def test_fixed_head_far_from_the_laminar_start_converges():
         assert supplied - row["offtake_m3_h"] == pytest.approx(out - inn, abs=1e-6)
     assert by_node["3"]["supply_m3_h"] > 0
     assert r["reference_supply_m3_h"] < 0
+
+
+def _curve(*points):
+    return [{"flow_m3_h": q, "head_m": h} for q, h in points]
+
+
+def test_straight_pump_curve_matches_the_laminar_kirchhoff_solution():
+    offtakes = {"2": 4.0, "4": 3.0, "5": 2.0}
+    _, low = _laminar_fixed_heads(TWO_LOOPS, offtakes, {"0": 0.0, "3": -0.01}, 0.1, 1.0e-3)
+    _, high = _laminar_fixed_heads(TWO_LOOPS, offtakes, {"0": 0.0, "3": 0.01}, 0.1, 1.0e-3)
+    slope = (high["3"] - low["3"]) / 0.02          # supply S(h) = a + b h, m3/h per m
+    a = (high["3"] + low["3"]) / 2.0
+    h0, s = 0.02, 0.002                            # curve H = h0 - s Q, Q in m3/h
+    q = (a + slope * h0) / (1.0 + slope * s)
+    head = h0 - s * q
+    assert 0.0 < q < 20.0
+    flows, supply = _laminar_fixed_heads(TWO_LOOPS, offtakes, {"0": 0.0, "3": head}, 0.1,
+                                         1.0e-3)
+    r = ring_main_mesh(pipes=_pipes(TWO_LOOPS), offtakes_m3_h=offtakes, supply_node="0",
+                       supply_pump_curves={"3": _curve((0.0, h0), (20.0, h0 - 20.0 * s))},
+                       **LAMINAR)
+    node3 = {n["node"]: n for n in r["nodes"]}["3"]
+    assert node3["status"] == "pump curve"
+    assert node3["supply_m3_h"] == pytest.approx(q, rel=1e-6)
+    assert [p["flow_m3_h"] for p in r["pipes"]] == pytest.approx(list(flows), rel=1e-6,
+                                                                 abs=1e-9)
+    assert r["reference_supply_m3_h"] == pytest.approx(supply["0"], rel=1e-6)
+    assert r["pump_operating_points"] == [
+        {"node": "3", "flow_m3_h": pytest.approx(q, rel=1e-6),
+         "head_m": pytest.approx(head, rel=1e-6, abs=1e-12)}]
+    assert "supply nodes on a pump curve" not in r["not_established"]
+
+
+def test_stated_flow_head_put_on_a_pump_curve_returns_the_flow():
+    offtakes = {"2": 200.0, "4": 160.0}
+    stated = ring_main_mesh(pipes=_pipes(TWO_LOOPS), offtakes_m3_h=offtakes, supply_node="0",
+                            supply_flows_m3_h={"3": 100.0}, **PIPE)
+    head = -{n["node"]: n for n in stated["nodes"]}["3"]["head_below_supply_m"]
+    curve = _curve((0.0, head + 10.0), (100.0, head), (250.0, head - 30.0))
+    r = ring_main_mesh(pipes=_pipes(TWO_LOOPS), offtakes_m3_h=offtakes, supply_node="0",
+                       supply_pump_curves={3: curve}, **PIPE)
+    assert {n["node"]: n for n in r["nodes"]}["3"]["supply_m3_h"] == pytest.approx(
+        100.0, rel=1e-6)
+    assert [p["flow_m3_h"] for p in r["pipes"]] == pytest.approx(
+        [p["flow_m3_h"] for p in stated["pipes"]], rel=1e-6, abs=1e-6)
+    assert r["fixed_head_residual_m"] <= 1e-8
+
+
+def test_operating_point_beyond_the_curve_is_refused():
+    offtakes = {"2": 200.0, "4": 160.0}
+    stated = ring_main_mesh(pipes=_pipes(TWO_LOOPS), offtakes_m3_h=offtakes, supply_node="0",
+                            supply_flows_m3_h={"3": 100.0}, **PIPE)
+    head = -{n["node"]: n for n in stated["nodes"]}["3"]["head_below_supply_m"]
+    # Straight line through (100, head) but held only up to 60 m3/h.
+    curve = _curve((0.0, head + 10.0), (60.0, head + 4.0))
+    with pytest.raises(ValueError, match="outside the supplied pump curve"):
+        ring_main_mesh(pipes=_pipes(TWO_LOOPS), offtakes_m3_h=offtakes, supply_node="0",
+                       supply_pump_curves={"3": curve}, **PIPE)
+
+
+@pytest.mark.parametrize("extra, match", [
+    ({"supply_pump_curves": {"0": _curve((0.0, 1.0), (5.0, 0.5))}}, "reference supply"),
+    ({"supply_pump_curves": {"3": _curve((0.0, 1.0), (5.0, 0.5))},
+      "supply_heads_m": {"3": 1.0}}, "more than one"),
+    ({"supply_pump_curves": {"3": _curve((0.0, 1.0), (5.0, 0.5))},
+      "supply_flows_m3_h": {"3": 1.0}}, "more than one"),
+    ({"supply_pump_curves": {"9": _curve((0.0, 1.0), (5.0, 0.5))}}, "no pipe connects"),
+    ({"supply_pump_curves": {"3": _curve((0.0, 1.0))}}, "at least two"),
+    ({"supply_pump_curves": {"3": _curve((5.0, 1.0), (5.0, 0.5))}}, "strictly increasing"),
+    ({"supply_pump_curves": {"3": _curve((0.0, 1.0), (5.0, 1.5))}}, "rises"),
+    ({"supply_pump_curves": {"3": _curve((-1.0, 1.0), (5.0, 0.5))}}, "flow_m3_h"),
+    ({"supply_pump_curves": {"3": [{"flow_m3_h": 0.0, "head_m": float("nan")},
+                                   {"flow_m3_h": 5.0, "head_m": 0.5}]}}, "head_m"),
+    ({"supply_pump_curves": {"3": "flat"}}, "list"),
+])
+def test_bad_pump_curve_inputs_are_refused(extra, match):
+    with pytest.raises(ValueError, match=match):
+        ring_main_mesh(pipes=_pipes(TWO_LOOPS), offtakes_m3_h={"2": 4.0}, supply_node="0",
+                       **extra, **LAMINAR)
+
+
+def test_pump_check_with_a_pump_curve_supply_is_refused():
+    zones = [{"name": "a", "area_m2": 600.0, "application_rate_lpm_m2": 10.0}]
+    network = dict(PIPE, pipes=_pipes(TWO_LOOPS), supply_node="0",
+                   offtakes_m3_h={"2": 200.0, "4": 160.0},
+                   supply_pump_curves={"3": _curve((0.0, 10.0), (300.0, -20.0))})
+    redundancy = {"required_independent_systems": 2, "capacity_fraction": 1.0,
+                  "standard": "user basis", "edition": "project", "clause": "pumps"}
+    pumps = [{"name": "p1", "flow_m3_h": 400.0, "head_m": 120.0,
+              "common_mode": {"power": "A"}},
+             {"name": "p2", "flow_m3_h": 400.0, "head_m": 120.0, "common_mode": {"power": "B"}}]
+    with pytest.raises(ValueError, match="supply_pump_curves"):
+        fire_water_demand(deluge_zones=zones,
+                          rate_basis={"standard": "user basis", "edition": "project",
+                                      "clause": "rate table"},
+                          ring_main=network, remote_pressure_required_kpa=700.0,
+                          pump_systems=pumps, redundancy=redundancy)
