@@ -1,0 +1,1 @@
+- Floating-wind module report revision Q: still-water equilibrium of a moored `fowt_static_checks` model by hand; `equilibrium` refuses bad steps, thrust, tilt and degrees of freedom (#7105).

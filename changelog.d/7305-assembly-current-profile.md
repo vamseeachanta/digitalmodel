@@ -1,0 +1,1 @@
+- `assembly_wave_drag` takes `current_profile`: the current at each lumped part is interpolated linearly with depth at its still-water load point (#7305).

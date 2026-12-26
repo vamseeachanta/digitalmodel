@@ -23,10 +23,13 @@ def buoyancy_factor(density, material_density=Q_(65.4, "ppg")) -> float:
     """Return 1-rho/rho_material (Archimedes; OpenStax vol. 1, section 14.4).
 
     Representative material default 65.4 ppg is task-specified steel-equivalent
-    density. Composite cable requires the certificate's submerged weight.
+    density. The fluid must be less dense than the material for the hanging
+    weight model. Composite cable requires the certificate's submerged weight.
     """
     rho = scalar(density, "kg/m**3", "fluid density")
     material = scalar(material_density, "kg/m**3", "material density", positive=True)
+    if rho >= material:
+        raise ValueError("fluid density must be below material density")
     return 1 - rho / material
 
 

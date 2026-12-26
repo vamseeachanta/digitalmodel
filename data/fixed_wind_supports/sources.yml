@@ -1,0 +1,41 @@
+# Row citation contract: schema.json defines every required citation field.
+# Each data row references a key below through citation_id (geometry and
+# material) and water_depth_citation_id (water depth); the row's locator names
+# the key path or file section of every number. Retrieved 2026-12-25 at the
+# pinned commits given in each revision.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  iea15-rwt-ontology:
+    title: "IEA-15-240-RWT reference wind turbine, windIO ontology file WT_Ontology/IEA-15-240-RWT.yaml"
+    publisher: "IEA Wind TCP Task 37 (GitHub repository IEAWindTask37/IEA-15-240-RWT)"
+    url: "https://github.com/IEAWindTask37/IEA-15-240-RWT/blob/28ae083f6e4d2e2e4ea35ac9100fcab104940484/WT_Ontology/IEA-15-240-RWT.yaml"
+    catalogue_number: null
+    revision: "commit 28ae083f6e4d2e2e4ea35ac9100fcab104940484 (master on 2026-12-25)"
+    date: "2026-12-25"
+    page: "components.monopile (lines 702 to 730) and materials, name steel (lines 908 to 926)"
+    table: null
+    source_class: "public_dataset"
+    reuse_terms: "Apache License 2.0 (repository LICENSE); numerical values only"
+  iea15-rwt-openfast-monopile:
+    title: "IEA-15-240-RWT monopile OpenFAST model, OpenFAST/IEA-15-240-RWT-Monopile/IEA-15-240-RWT-Monopile.fst"
+    publisher: "IEA Wind TCP Task 37 (GitHub repository IEAWindTask37/IEA-15-240-RWT)"
+    url: "https://github.com/IEAWindTask37/IEA-15-240-RWT/blob/28ae083f6e4d2e2e4ea35ac9100fcab104940484/OpenFAST/IEA-15-240-RWT-Monopile/IEA-15-240-RWT-Monopile.fst"
+    catalogue_number: null
+    revision: "commit 28ae083f6e4d2e2e4ea35ac9100fcab104940484 (master on 2026-12-25)"
+    date: "2026-12-25"
+    page: "ENVIRONMENTAL CONDITIONS, WtrDpth (line 31)"
+    table: null
+    source_class: "public_dataset"
+    reuse_terms: "Apache License 2.0 (repository LICENSE); numerical values only"
+  openfast-rtest-oc3-monopile:
+    title: "OpenFAST regression test 5MW_OC3Mnpl_DLL_WTurb_WavesIrr (NREL 5 MW on the OC3 monopile)"
+    publisher: "OpenFAST (GitHub repository OpenFAST/r-test)"
+    url: "https://github.com/OpenFAST/r-test/tree/dd5feaaaa500ba7283140107806300d551cff0a7/glue-codes/openfast/5MW_OC3Mnpl_DLL_WTurb_WavesIrr"
+    catalogue_number: null
+    revision: "commit dd5feaaaa500ba7283140107806300d551cff0a7 (main on 2026-12-25)"
+    date: "2026-12-25"
+    page: "NRELOffshrBsline5MW_OC3Monopile_SubDyn.dat (joints, members, circular cross-section PropSet 1); 5MW_OC3Mnpl_DLL_WTurb_WavesIrr.fst WtrDpth (line 38)"
+    table: null
+    source_class: "public_dataset"
+    reuse_terms: "Apache License 2.0 (repository LICENSE); numerical values only"

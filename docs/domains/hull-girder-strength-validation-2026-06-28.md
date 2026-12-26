@@ -66,7 +66,7 @@ section element list, not yet modelled).
 ## Builds on (no physics reimplemented)
 
 - `naval_architecture/loading_computer.py` — still-water BM (`max_bending_kn_m`).
-- `naval_architecture/compliance.py` — ABS-SVR minimum section-modulus floor
+- `naval_architecture/compliance.py` — IACS UR S7 Rev.4 S7.1 minimum section-modulus floor (new ships)
   (`check_section_modulus`), complementary to the stress-based yield check here.
 - `structural/structural_analysis/panel_buckling.py` — the compression-flange
   σ_U (DNV-RP-C201, validated).
