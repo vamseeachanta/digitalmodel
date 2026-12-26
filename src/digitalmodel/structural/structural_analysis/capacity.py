@@ -6,6 +6,7 @@ Member capacity checks for combined loading including:
 - Combined axial and bending: a linear screen, or opt-in EC3 6.3.3 Annex B
 """
 
+from sys import float_info
 from typing import Optional
 
 from digitalmodel.common import validate as _v
@@ -174,7 +175,8 @@ class MemberCapacityChecker:
         W_pl_z, N_cr_y, N_cr_z and gamma_m1 finite and > 0. Python or NumPy
         real scalars; a Decimal is also accepted. The design resistances
         chi N_Rk / gamma_m1 and W_pl fy / gamma_m1 must come out finite
-        and > 0. Annex B also requires finite per-axis resistances,
+        and > 0. Subnormal resistances are refused because rounding can
+        mask overload. Annex B also requires finite per-axis resistances,
         interaction results and cross-section utilization.
 
         Tension (N < 0) is refused: the screen has no tension-plus-bending
@@ -248,6 +250,10 @@ class MemberCapacityChecker:
         M_y_Rk = W_pl_y * fy
         M_z_Rk = W_pl_z * fy
 
+        # Rounding a subnormal resistance upward can turn overload into equality.
+        if min(N_Rk, M_y_Rk, M_z_Rk) < float_info.min:
+            raise ValueError("characteristic resistance underflow")
+
         # Reduction factors
         details = {}
         if buckling_curve_y is None:
@@ -272,6 +278,9 @@ class MemberCapacityChecker:
         N_Rd = _v.positive("design axial resistance chi*N_Rk/gamma_m1", chi * N_Rk / gamma_m1)
         M_y_Rd = _v.positive("design bending resistance M_y_Rk/gamma_m1", M_y_Rk / gamma_m1)
         M_z_Rd = _v.positive("design bending resistance M_z_Rk/gamma_m1", M_z_Rk / gamma_m1)
+
+        if min(N_Rd, M_y_Rd, M_z_Rd) < float_info.min:
+            raise ValueError("member design resistance underflow")
 
         # Interaction check (simplified)
         util_N = N / N_Rd
@@ -303,6 +312,8 @@ class MemberCapacityChecker:
                                     M_y_Rk / gamma_m0)
             M_pl_z_Rd = _v.positive("cross-section resistance W_pl_z*f_y/gamma_m0",
                                     M_z_Rk / gamma_m0)
+            if min(N_pl_Rd, M_pl_y_Rd, M_pl_z_Rd) < float_info.min:
+                raise ValueError("cross-section resistance underflow")
             cs_62 = N / N_pl_Rd + abs(M_y) / M_pl_y_Rd + abs(M_z) / M_pl_z_Rd
             # Above the axial limit a negative k can reduce both equations.
             # Keep the independent axial check and preserve the tie order.

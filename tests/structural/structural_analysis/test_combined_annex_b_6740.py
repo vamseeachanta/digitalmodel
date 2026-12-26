@@ -217,3 +217,17 @@ def test_both_axis_resistances_must_be_finite():
         MemberCapacityChecker(STEEL_S355).check_combined_loading(
             0, 0, 0, AREA, 1, 1, 1e8, 3e4, gamma_m1=1e-302,
             buckling_curve_y="a", buckling_curve_z="b", interaction="annex_b")
+
+
+@pytest.mark.parametrize("factor", ["gamma_m0", "gamma_m1"])
+@pytest.mark.parametrize("axial", [False, True])
+def test_subnormal_resistance_cannot_round_an_overload_down_to_one(factor, axial):
+    # 355 * 1e-18 / 1e308 = 3.55e-324. The smallest float is
+    # 4.940656e-324, so the actual ratio is 1.392, not 1.
+    tiny = math.ulp(0.0)
+    with pytest.raises(ValueError, match="resistance"):
+        MemberCapacityChecker(STEEL_S355).check_combined_loading(
+            tiny if axial else 0, 0 if axial else tiny, 0,
+            1e-18 if axial else AREA, WY if axial else 1e-18, WZ, 8e6, 3e6,
+            buckling_curve_y="a", buckling_curve_z="b", interaction="annex_b",
+            **{factor: 1e308})
