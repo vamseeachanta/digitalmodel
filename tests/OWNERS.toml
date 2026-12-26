@@ -1603,6 +1603,7 @@ tests = [
   "tests/geotechnical/test_soft_clay_example.py",
   "tests/geotechnical/test_soil_sensitivity.py",
   "tests/geotechnical/test_spudcan.py",
+  "tests/geotechnical/test_suction_caisson_cases_7318.py",
   "tests/geotechnical/test_weak_pocket.py",
   "tests/gis/test_blender_export.py",
   "tests/gis/test_blender_point_script_contract.py",
@@ -4077,6 +4078,7 @@ tests = [
   "tests/geotechnical/test_2geo_edition_label_6183.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
+  "tests/geotechnical/test_suction_caisson_cases_7318.py",
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
   "tests/hydrodynamics/bemrosetta/test_cli.py",
   "tests/hydrodynamics/bemrosetta/test_converters.py",
@@ -4678,6 +4680,7 @@ tests = [
   "tests/geotechnical/test_slope_workflow.py",
   "tests/geotechnical/test_soil_sensitivity.py",
   "tests/geotechnical/test_spudcan.py",
+  "tests/geotechnical/test_suction_caisson_cases_7318.py",
   "tests/geotechnical/test_weak_pocket.py",
   "tests/test_geotechnical_anchors.py",
   "tests/test_geotechnical_piles.py",
@@ -9236,6 +9239,7 @@ tests = [
   "tests/geotechnical/test_2geo_edition_label_6183.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
+  "tests/geotechnical/test_suction_caisson_cases_7318.py",
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
   "tests/hydrodynamics/rao_analysis/test_rao_analysis.py",
   "tests/infrastructure/installation/",
@@ -9587,6 +9591,7 @@ tests = [
 [sources."src/digitalmodel/structural/stress/"]
 tests = [
   "tests/geotechnical/test_2geo_edition_label_6183.py",
+  "tests/geotechnical/test_suction_caisson_cases_7318.py",
 ]
 
 [sources."src/digitalmodel/structural/structural_analysis/"]
@@ -10305,6 +10310,7 @@ tests = [
   "tests/geotechnical/test_lateral_soil_response.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
+  "tests/geotechnical/test_suction_caisson_cases_7318.py",
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
   "tests/hydrodynamics/rao_analysis/test_rao_analysis.py",
   "tests/infrastructure/installation/",
