@@ -1,9 +1,13 @@
 """Interconnection queue screen from caller-supplied queue records (#8068, item 3)."""
 
+import hashlib
 import math
+from datetime import date
 
+import openpyxl
 import pytest
 
+from digitalmodel.economics import interconnection_queue_screen as queue
 from digitalmodel.economics.interconnection_queue_screen import (
     NOT_ESTABLISHED,
     interconnection_queue_screen,
@@ -108,3 +112,109 @@ def test_source_and_retrieval_date_are_returned():
 def test_bad_input_is_refused(bad):
     with pytest.raises((TypeError, ValueError)):
         _screen(**bad)
+
+
+def test_empty_selection_cannot_establish_headroom():
+    out = _screen(state_or_county="NM", headroom_mw=500)
+    assert out["remaining_headroom_mw"] is None
+    assert out["headroom_flag"].startswith(NOT_ESTABLISHED)
+
+
+@pytest.mark.parametrize("bad", [None, True, "100", math.nan, math.inf, -1, 10**400])
+@pytest.mark.parametrize("field", ["mw_requested", "headroom_mw", "mw"])
+def test_invalid_capacity(field, bad):
+    if field == "headroom_mw" and bad is None:
+        # Existing optional input. Missing capacity cannot produce a pass.
+        assert _screen(headroom_mw=None)["headroom_flag"].startswith(NOT_ESTABLISHED)
+        return
+    overrides = {"queue_entries": [dict(ENTRIES[1], mw=bad)]} if field == "mw" else {field: bad}
+    with pytest.raises((TypeError, ValueError), match=field):
+        _screen(**overrides)
+
+
+def test_overflow_in_active_mw_refused():
+    with pytest.raises(ValueError, match="active_mw"):
+        _screen(queue_entries=[dict(ENTRIES[1], mw=1e308)] * 2)
+
+
+@pytest.mark.parametrize("bad", [None, "False", 1, math.nan])
+def test_incomplete_capacity_marker_requires_boolean(bad):
+    with pytest.raises(TypeError, match="mw_complete"):
+        _screen(queue_entries=[dict(ENTRIES[1], mw_complete=bad)], headroom_mw=500)
+
+
+@pytest.fixture
+def workbook(tmp_path):
+    # LBNL, May 2026, sheet 03 rows 14744, 14772, 14976, 15600, 15618.
+    # Only anonymous fields used in the offshore wind check are retained.
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.title = "03. Complete Queue Data"
+    sheet.append([""])
+    sheet.append(["region", "q_status", "q_date", "ia_date", "state", "county",
+                  "type_clean", "type_2", "mw_1"])
+    for county, mw, queued, signed in [
+        ("Kings", 816, "2018-06-12", "2021-02-08"),
+        ("Suffolk", 880, "2018-09-28", "2023-01-11"),
+        ("Suffolk", 44, "2020-01-29", "2023-01-11"),
+        ("Nassau", 1321, "2024-08-01", None),
+        ("Kings", 1310, "2024-08-01", None),
+    ]:
+        sheet.append(["NYISO", "active", date.fromisoformat(queued),
+                      date.fromisoformat(signed) if signed else None, "NY", county,
+                      "Offshore Wind", None, mw])
+    # Assumed records exercise the ISO filter, hybrids and both exit statuses.
+    for region, status in [("PJM", "active"), ("NYISO", "operational"), ("NYISO", "withdrawn")]:
+        sheet.append([region, status, date(2019, 1, 1), None, "NY", None,
+                      "Offshore Wind", None, 100])
+    sheet.append(["NYISO", "active", date(2024, 1, 1), None, "NY", "Kings",
+                  "Solar+Battery", "Battery", 100])
+    path = tmp_path / "queue.xlsx"
+    book.save(path)
+    return path
+
+
+def test_lbnl_worked_example(workbook, monkeypatch):
+    # Pin the small test workbook in place of the 15 MB edition.
+    monkeypatch.setattr(queue, "_LBNL_SHA256", hashlib.sha256(workbook.read_bytes()).hexdigest())
+    data = queue.read_lbnl_nyiso_queue(workbook, retrieval_date="2026-12-26")
+    out = interconnection_queue_screen("NYISO", "NY", 50, "Offshore Wind", **data)
+    assert "queue.xlsx" in out["queue_basis"]
+    assert str(workbook.parent) not in out["queue_basis"]
+    assert out["retrieval_date"] == "2026-12-26"
+    assert out["active_entries"] == 5
+    # 816 + 880 + 44 + 1321 + 1310 MW. LBNL sheet 09, D524, GW.
+    assert out["active_mw"] / 1000 == pytest.approx(4.371, abs=1e-12)
+    assert out["study_durations_days"] == [972, 1078, 1566]
+    assert out["median_study_duration_days"] == 1078
+    assert out["withdrawal_share_of_exited"] == 0.5
+    assert out["headroom_flag"].startswith(NOT_ESTABLISHED)
+    hybrid = interconnection_queue_screen("NYISO", "Kings", 50, "Solar+Battery",
+                                          headroom_mw=200, **data)
+    assert hybrid["active_mw"] == 100
+    assert hybrid["remaining_headroom_mw"] is None
+    assert hybrid["headroom_flag"].startswith(NOT_ESTABLISHED)
+    assert any("incomplete" in w for w in hybrid["warnings"])
+    combined = interconnection_queue_screen(
+        "NYISO", "NY", 50, "Offshore Wind", headroom_mw=5000, same_resource_type_only=False, **data
+    )
+    assert combined["active_mw"] == 4471
+    assert combined["headroom_flag"].startswith(NOT_ESTABLISHED)
+
+
+def test_wrong_or_truncated_edition_rejected(workbook):
+    with pytest.raises(ValueError, match="SHA-256"):
+        queue.read_lbnl_nyiso_queue(workbook, retrieval_date="2026-12-26")
+
+
+@pytest.mark.parametrize("bad", [None, True, math.nan, "today", "2026-02-29", "2025-12-31",
+                                 "20261226", "9999-12-31"])
+def test_lbnl_requires_retrieval_date(bad):
+    with pytest.raises((TypeError, ValueError), match="retrieval_date"):
+        queue.read_lbnl_nyiso_queue("queue.xlsx", retrieval_date=bad)
+
+
+@pytest.mark.parametrize("bad", [None, True, math.nan, "", 0])
+def test_lbnl_requires_workbook_path(bad):
+    with pytest.raises(ValueError, match="path"):
+        queue.read_lbnl_nyiso_queue(bad, retrieval_date="2026-12-26")

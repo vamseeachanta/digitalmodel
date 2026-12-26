@@ -26,7 +26,8 @@ status mapping match that publication.
 
 **No queue data is built in.** ``queue_basis`` (source file) and
 ``retrieval_date`` are returned as given and read ``not established`` when
-the caller names none. Without ``headroom_mw`` the flag is not established.
+the caller names none. Headroom requires a matching sample, complete active
+capacities and a caller study. See ``read_lbnl_nyiso_queue`` for a public input.
 
 Hand-check (the test pins it): two solar entries in one state reach an
 agreement 366 and 730 days after entering the queue; the median is 548 days.
@@ -35,7 +36,10 @@ One of the two entries that have left the queue withdrew: 0.5.
 
 from __future__ import annotations
 
+import hashlib
 from datetime import date
+from io import BytesIO
+from pathlib import Path
 from statistics import median
 from typing import Any, Mapping, Sequence
 
@@ -44,6 +48,10 @@ from digitalmodel.common import validate as _v
 NOT_ESTABLISHED = "not established"
 
 STATUSES = ("active", "withdrawn", "operational")
+
+# LBNL, Interconnection Queue Dataset through 2025 (May 2026).
+# Pin the inspected file so a partial export cannot understate active MW.
+_LBNL_SHA256 = "794582d3281c6a305e9615fcfec3fae9dc85be2165216d33760b677e976a08b6"
 
 SCREENING_NOTICE = (
     "Screening summary of the caller's own queue records. It is not a "
@@ -68,6 +76,66 @@ def _iso_date(name: str, value: object) -> date:
         raise ValueError(f"{name} must be an ISO date YYYY-MM-DD, got {value!r}") from exc
 
 
+def read_lbnl_nyiso_queue(path: str | Path, *, retrieval_date: str) -> dict[str, Any]:
+    """Read the NYISO region of LBNL_Ix_Queue_Data_File_thru2025.xlsx.
+
+    Source: https://emp.lbl.gov/queues, May 2026, sheet 03 row 2 and
+    sheet 04 rows 4–5, 9, 12–13, 16 and 24–30. NYISO includes requests
+    outside NY. Keep each hybrid as one request under its combined type.
+    In this region all secondary capacities are absent. Report only mw_1
+    and withhold headroom for active hybrids. A blank ia_date contributes
+    no duration. County selection uses the first listed county where known.
+
+    Pass the returned mapping as **kwargs to interconnection_queue_screen.
+    Use the caller's download date. The cover gives only the publication
+    month, so 1 May is the assumed earliest retrieval date.
+    """
+    from openpyxl import load_workbook
+
+    retrieved = _iso_date("retrieval_date", retrieval_date)
+    if retrieved.isoformat() != retrieval_date or not date(2026, 5, 1) <= retrieved <= date.today():
+        raise ValueError("retrieval_date must be YYYY-MM-DD from May 2026 through today")
+    if not isinstance(path, (str, Path)) or not str(path).strip():
+        raise ValueError("path must name the May 2026 LBNL workbook")
+    source = Path(path)
+    content = source.read_bytes()
+    if hashlib.sha256(content).hexdigest() != _LBNL_SHA256:
+        raise ValueError("SHA-256 mismatch for the May 2026 LBNL queue workbook")
+
+    entries = []
+    book = load_workbook(BytesIO(content), read_only=True, data_only=True)
+    try:
+        rows = book["03. Complete Queue Data"].iter_rows(min_row=2, values_only=True)
+        columns = next(rows)
+        region = columns.index("region")
+        for row in rows:
+            if row[region] != "NYISO":
+                continue
+            record = dict(zip(columns, row))
+            signed = record["ia_date"]
+            entries.append({
+                "iso": "NYISO",
+                "state": record["state"],
+                "county": record["county"],
+                "resource_type": record["type_clean"],
+                "status": record["q_status"],
+                "mw": _v.positive("mw_1", record["mw_1"]),
+                "mw_complete": record["type_2"] is None,
+                "queue_date": record["q_date"].date().isoformat(),
+                "agreement_date": None if signed is None else signed.date().isoformat(),
+            })
+    finally:
+        book.close()
+    return {
+        "queue_entries": entries,
+        "queue_basis": (
+            f"{source.name} (LBNL, May 2026, sheets 03 and 04, NYISO through 2025, "
+            "reported primary MW only)"
+        ),
+        "retrieval_date": retrieved.isoformat(),
+    }
+
+
 def _entry(index: int, raw: object) -> dict[str, Any]:
     if not isinstance(raw, Mapping):
         raise TypeError(f"queue_entries[{index}] must be a mapping, got {type(raw).__name__}")
@@ -85,12 +153,16 @@ def _entry(index: int, raw: object) -> dict[str, Any]:
         if agreement < queued:
             raise ValueError(f"{where}.agreement_date {agreement} is before its queue_date {queued}")
     county = _text(f"{where}.county", raw.get("county"), optional=True)
+    complete = raw.get("mw_complete", True)
+    if not isinstance(complete, bool):
+        raise TypeError(f"{where}.mw_complete must be True or False")
     return {
         "iso": _text(f"{where}.iso", raw["iso"]).lower(),
         "state": _text(f"{where}.state", raw["state"]).lower(),
         "county": None if county is None else county.lower(),
         "resource_type": _text(f"{where}.resource_type", raw["resource_type"]).lower(),
         "mw": _v.non_negative(f"{where}.mw", raw["mw"]),
+        "mw_complete": complete,
         "status": status,
         "queue_date": queued,
         "agreement_date": agreement,
@@ -113,7 +185,8 @@ def interconnection_queue_screen(
 
     Each entry needs ``iso``, ``state``, ``resource_type``, ``mw`` (>= 0),
     ``status`` (``active``, ``withdrawn`` or ``operational``) and ``queue_date``
-    (YYYY-MM-DD); ``county`` and ``agreement_date`` are optional.
+    (YYYY-MM-DD); ``county`` and ``agreement_date`` are optional. Capacity is
+    assumed complete unless the record sets ``mw_complete=False``.
     """
     region = _text("iso", iso).lower()
     place = _text("state_or_county", state_or_county).lower()
@@ -134,7 +207,9 @@ def interconnection_queue_screen(
     matched = [e for e in nearby if e["resource_type"] == kind] if same_resource_type_only else nearby
     withdrawn = sum(e["status"] == "withdrawn" for e in matched)
     exited = withdrawn + sum(e["status"] == "operational" for e in matched)
-    active_mw = sum(e["mw"] for e in matched if e["status"] == "active")
+    active = [e for e in matched if e["status"] == "active"]
+    active_mw = _v.finite("active_mw", sum(e["mw"] for e in active))
+    incomplete = any(not e["mw_complete"] for e in active)
     durations = [
         (e["agreement_date"] - e["queue_date"]).days for e in matched if e["agreement_date"] is not None
     ]
@@ -147,9 +222,15 @@ def interconnection_queue_screen(
     if 0 < len(durations) < 5:
         warnings.append(f"median study duration rests on {len(durations)} entries")
 
+    if incomplete:
+        warnings.append("active MW is incomplete because a component capacity is unknown")
     if headroom is None:
         remaining = None
         flag = f"{NOT_ESTABLISHED}: no headroom_mw given"
+    elif not matched or incomplete:
+        remaining = None
+        reason = "no matching entries" if not matched else "incomplete active MW"
+        flag = f"{NOT_ESTABLISHED}: {reason}"
     else:
         remaining = headroom - active_mw
         flag = "within headroom" if requested <= remaining else "exceeds headroom"
@@ -161,7 +242,7 @@ def interconnection_queue_screen(
         "mw_requested": requested,
         "nearby_entries_any_type": len(nearby),
         "matched_entries": len(matched),
-        "active_entries": sum(e["status"] == "active" for e in matched),
+        "active_entries": len(active),
         "active_mw": active_mw,
         "withdrawn_entries": withdrawn,
         "withdrawal_share_of_exited": withdrawn / exited if exited else None,
