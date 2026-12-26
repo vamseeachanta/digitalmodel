@@ -300,6 +300,8 @@ def select(changed: list[str], owners: dict, domains: list[detector.Domain], roo
 
     ``pr`` is the pull request gate: whole-domain fallbacks are deferred to the
     nightly full run, and a new test file selects itself."""
+    if pr:
+        aggregate_verdict.validate_paths(changed)
     shards = {name: set(entry["tests"]) for name, entry in owners["shards"].items()}
     universe = set().union(*shards.values()) if shards else set()
     sources = owners.get("sources", {})
@@ -669,15 +671,19 @@ def command_select(args: argparse.Namespace) -> int:
                 always += ATLAS_TESTS
                 result["reasons"][path] = f"{result['reasons'][path]}; atlas basis: {len(ATLAS_TESTS)} atlas tests"
         named = named_tests(changed)
-        for path, tests in named.items():
-            result["selected"] = sorted(set(result["selected"]) | set(tests))
-            reason = f"named by {len(tests)} test files"
-            result["reasons"][path] = (f"{result['reasons'][path]}; {reason}"
-                                       if path in result["reasons"] else reason)
+        result["selected"] = sorted(set(result["selected"]).union(*named.values()))
         runs = recorded_runs(changed)
         publications = publication_tests(changed, runs["pages"])
         always.extend(sorted(publications))
         result = trim_for_pr(result, changed, owners, durations, always, args.slow_seconds)
+        # A reader deferred to nightly cannot cover a path on this pull request.
+        selected = set(result["selected"])
+        for path, tests in named.items():
+            readers = selected.intersection(tests)
+            if readers:
+                reason = f"named by {len(readers)} test files"
+                result["reasons"][path] = (f"{result['reasons'][path]}; {reason}"
+                                           if path in result["reasons"] else reason)
         pinned = pinned_nodes(changed)
         nodes = [node for node in [*runs["nodes"], *pinned["nodes"]]
                  if node.partition("::")[0] not in result["selected"]]

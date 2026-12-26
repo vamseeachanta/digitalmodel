@@ -420,15 +420,21 @@ def test_required_aggregate_needs_all_successful_runners(status, tmp_path):
         assert "12 tests" in (tmp_path / "summary").read_text()
         # Issue #3346: a test-relevant path that selects no test fails the check,
         # and so does a selection that does not record the list.
-        for unrouted in ({"unrouted": [HELPER]}, {}):
-            for runner in range(1, 5):
-                selection = tmp_path / f"pr-fast-gate-{runner}" / "selection.json"
-                selection.write_text(json.dumps({**{k: v for k, v in json.loads(selection.read_text()).items()
-                                                    if k != "unrouted"}, **unrouted}))
-            assert aggregate().returncode != 0, unrouted
-        (folder / "selection.json").write_text(json.dumps(
-            {"all_selected": ["a", "b", "c", "d"], "selected": ["a"], "unrouted": []}))
+        selections = {path: json.loads(path.read_text())
+                      for path in tmp_path.glob("pr-fast-gate-*/selection.json")}
+        for missing in (False, True):
+            for path, data in selections.items():
+                changed = {**data, "unrouted": [HELPER]}
+                if missing:
+                    del changed["unrouted"]
+                path.write_text(json.dumps(changed))
+                assert aggregate().returncode != 0  # includes disagreement between runners
+            for path, data in selections.items():
+                path.write_text(json.dumps(data))
+        last = folder / "selection.json"
+        last.write_text(json.dumps({**selections[last], "selected": ["a"]}))
         assert aggregate().returncode != 0  # duplicate a and missing b
+        last.write_text(json.dumps(selections[last]))
         (folder / "result.json").unlink()
         assert aggregate().returncode != 0
 

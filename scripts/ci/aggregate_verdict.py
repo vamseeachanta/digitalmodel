@@ -24,19 +24,25 @@ else:
 FLAGS = ("true", "false")
 
 
-def test_relevant(paths: list[str]) -> bool:
-    """Return whether any changed path is Python that a test shard reads."""
-    relevant = False
+def validate_paths(paths: list[str]) -> None:
+    """Reject malformed input before routing or ignoring any changed path."""
+    if not isinstance(paths, list):
+        raise ValueError("expected a list of changed paths")
     for path in paths:
-        if not isinstance(path, str) or not path or any(
-            part in {"", ".", ".."} for part in path.removeprefix("./").split("/")
+        if not isinstance(path, str) or "\0" in path or any(
+            part in {"", ".", ".."} for part in path.strip().removeprefix("./").split("/")
         ):
             raise ValueError(f"malformed changed path: {path!r}")
-        path = detector.normalize_root(path)
-        if (path.endswith(".py") and path.startswith(("tests/", "src/digitalmodel/"))
-                and not detector.is_no_domain_path(path)):
-            relevant = True
-    return relevant
+
+
+def test_relevant(paths: list[str]) -> bool:
+    """Return whether the diff contains Python in scope for the matrix."""
+    validate_paths(paths)
+    return any(
+        path.endswith(".py") and path.startswith(("tests/", "src/digitalmodel/"))
+        and not detector.is_no_domain_path(path)
+        for path in map(detector.normalize_root, paths)
+    )
 
 
 def verdict(results: dict[str, str], has_domains: str, test_relevant: str) -> list[str]:

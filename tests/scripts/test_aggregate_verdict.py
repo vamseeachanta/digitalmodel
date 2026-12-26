@@ -48,7 +48,10 @@ def test_test_relevant(paths, expected):
     assert verdict_module().test_relevant(paths) is expected
 
 
-@pytest.mark.parametrize("bad", [[None], [b"tests/a.py"], [1], ["../tests/a.py"], [""]])
+@pytest.mark.parametrize("bad", [
+    [None], [b"tests/a.py"], [1], ["../tests/a.py"], [""], ["   "],
+    ["tests/a\0.py"], [HELPER, "tests//a.py"], "text", "", None,
+])
 def test_test_relevant_refuses_malformed_paths(bad):
     with pytest.raises(ValueError):
         verdict_module().test_relevant(bad)

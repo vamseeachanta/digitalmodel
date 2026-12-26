@@ -899,6 +899,22 @@ def test_pr_selection_records_test_relevant_paths_that_select_no_test(select_for
     assert select_for(changed)["unrouted"] == unrouted
 
 
+@pytest.mark.parametrize("seconds, expected", [(5, []), (5.01, [HELPER])])
+def test_named_reader_only_counts_if_it_runs_on_the_pr(select_for, monkeypatch, tmp_path, seconds, expected):
+    reader = "tests/scripts/test_fast_gate.py"
+    monkeypatch.setattr(fast_gate, "named_tests", lambda changed: {HELPER: [reader]})
+    durations = tmp_path / "durations.json"
+    durations.write_text(json.dumps({reader: seconds}))
+    result = select_for([HELPER], "--durations", str(durations))
+    assert (reader in result["selected"]) == (seconds <= 5)
+    assert result["unrouted"] == expected
+
+
+def test_pr_selection_rejects_malformed_paths_even_with_a_domain(select_for):
+    with pytest.raises(ValueError, match="malformed changed path"):
+        select_for(["tests/scripts//helper.py"])
+
+
 def test_unrouted_keeps_a_path_that_another_route_covers():
     reasons = {"tests/a_helper.py": fast_gate.UNROUTED,
                "tests/b_helper.py": f"{fast_gate.UNROUTED}; named by 1 test files",
