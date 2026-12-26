@@ -21,7 +21,7 @@ per-metre totals over the built-in length (shoulder to shoulder):
 ``tension_screen`` stacks joint types top to bottom and solves the static axial
 ledger of ``digitalmodel.drilling_riser.landing_string`` (hydrostatic fluids,
 effective payload): hook load and effective tension are therefore exact for the
-sheet weights and volumes. At the top of each joint type it reports the tube
+sheet weights and volumes. At each joint type it reports the top and maximum tube
 wall tension ``Tw = Te - p_o A_o + p_i A_i`` with the tube body areas, and two
 utilisations against the sheet's tensile yields times the caller's allowable
 ratio: tube body and tool joint. The criterion is ``Tw <= ratio x tensile
@@ -30,7 +30,7 @@ yield``; the ratio is a caller input with a named source, not a code value.
 Combined check: ``tube_von_mises`` gives the von Mises stress of the tube body
 under the wall tension, the hydrostatic bore and outside pressures (thick-wall
 Lame) and a torque (``tau = T r / J``), at the bore and at the outer surface,
-and returns the larger. ``tension_screen`` applies it at the top of each joint
+and returns the larger. ``tension_screen`` applies it at both ends of each joint
 type with the caller's surface torque carried unchanged down the string (a
 vertical string with no wall contact, so no torque is lost to friction). The
 tube yield stress is the sheet's tensile yield over the tube area from its OD
@@ -251,13 +251,18 @@ def joint_row(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[str, An
 
 def equivalent_section(row: dict[str, Any]) -> dict[str, float]:
     """Uniform section in SI carrying the sheet's weight, capacity and displacement."""
-    a_o = row["closed_end_displacement_l_m"] * L_PER_M
-    a_i = row["capacity_l_m"] * L_PER_M
+    def positive(key: str) -> float:
+        return _number(row[key], key, positive=True)
+
+    a_o = positive("closed_end_displacement_l_m") * L_PER_M
+    a_i = positive("capacity_l_m") * L_PER_M
+    if a_i >= a_o:
+        raise ValueError("capacity_l_m must be below closed_end_displacement_l_m")
     return {
         "outer_diameter_m": math.sqrt(4 * a_o / math.pi),
         "inner_diameter_m": math.sqrt(4 * a_i / math.pi),
-        "steel_density_kg_m3": row["adjusted_weight_lb_ft"] * LB / FT / (a_o - a_i),
-        "joint_length_m": row["built_in_length_ft"] * FT,
+        "steel_density_kg_m3": positive("adjusted_weight_lb_ft") * LB / FT / (a_o - a_i),
+        "joint_length_m": positive("built_in_length_ft") * FT,
     }
 
 
@@ -751,7 +756,14 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
                             outside_pressure_pa=rho_o * g * z, torque_n_m=t_sec)
         yield_pa = tube_yield / (a_o - a_i)
         tw_max, gov_depth, vm_max = tw_top, sec.depth_top_m, vm["von_mises_pa"]
-        if trip is not None:
+        if trip is None:
+            if tw_bot > tw_max:
+                tw_max, gov_depth = tw_bot, sec.depth_bottom_m
+            vm_max = max(vm_max, tube_von_mises(
+                od, tube["tube_wall_in"] * IN, axial_force_n=tw_bot,
+                inside_pressure_pa=p_s + rho_i * g * v_bot, outside_pressure_pa=rho_o * g * v_bot,
+                torque_n_m=t_left)["von_mises_pa"])
+        else:
             # Slacking off on a steep path the tension rises toward the bottom,
             # so every ledger node is screened, not only the top.
             for node, tw in zip(drag_nodes[k], tws):
@@ -853,7 +865,7 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         "sections": out,
         "governing": {"section": gov["joint_id"],
                       "utilisation": max(gov[k] for k in keys)},
-        "criterion": (f"tube wall tension at the top of each joint type (at every ledger "
+        "criterion": (f"tube wall tension at both ends of each joint type (at every ledger "
                       f"node when tripping) <= {ratio} x sheet "
                       f"tensile yield ({condition} column), tube body and tool joint; "
                       f"tube von Mises stress (tension, Lame pressure, torque) <= {ratio} x "
