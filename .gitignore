@@ -546,6 +546,14 @@ docs/reports/*
 !/docs/reports/modules/process_piping/changes.json
 !/docs/reports/modules/process_piping/results.json
 !/docs/reports/modules/process_piping/manifest.json
+# process_diagrams module report (#7985)
+!/docs/reports/modules/process_diagrams/
+/docs/reports/modules/process_diagrams/*
+!/docs/reports/modules/process_diagrams/README.md
+!/docs/reports/modules/process_diagrams/index.html
+!/docs/reports/modules/process_diagrams/changes.json
+!/docs/reports/modules/process_diagrams/results.json
+!/docs/reports/modules/process_diagrams/manifest.json
 # foam_system module report (#7993)
 !/docs/reports/modules/foam_system/
 /docs/reports/modules/foam_system/*
@@ -1132,6 +1140,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_process_piping_module_report.py
+!/scripts/reports/build_process_diagrams_module_report.py
 !/scripts/reports/build_foam_system_module_report.py
 !/scripts/reports/build_riser_results_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
