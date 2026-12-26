@@ -17,11 +17,15 @@ from __future__ import annotations
 import argparse
 from hashlib import sha256
 import json
-import math
 from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.common.validate import non_negative, positive
+
+# Orcina, OrcaFlex online help (unversioned, accessed 2026-10-19), General data: Implicit integration: the
+# constant time step is read only by the implicit time-domain method with "Use variable time step" off (#2132).
+IMPLICIT = 'Implicit time domain'
 VIEWS = {'elevation': (0, 0), 'plan': (0, 90), 'perspective': (315, 30)}
 
 
@@ -77,6 +81,23 @@ def _views(api, model, out, view_size):
     return saved, errors
 
 
+def _active_step(general):
+    """The constant step the solver reads, or None when the selected mode ignores it."""
+    if general.DynamicsSolutionMethod == IMPLICIT and general.ImplicitUseVariableTimeStep in ('No', False):
+        return float(general.ImplicitConstantTimeStep)
+    return None
+
+
+def _cpus(cpus):
+    if not cpus:
+        raise ValueError('Explicit CPU set required')
+    for cpu in cpus:
+        if not isinstance(cpu, (int, np.integer)) or isinstance(cpu, bool):
+            raise TypeError(f'CPU IDs must be integers, got {cpu!r}')
+        non_negative('CPU ID', cpu)
+    return [int(cpu) for cpu in cpus]
+
+
 def _period(api, model, stop):
     """Whole-simulation periods are rejected on incomplete runs; read from build-up start to the stop."""
     stages = list(model.general.StageDuration)
@@ -111,14 +132,20 @@ def _line_ends(api, model, out, record, period=None):
 
 
 def run_case(model_path, output_dir, *, cpus, api=None, time_step=None, view_size=60.0):
-    """Run one prepared model on the given CPUs and retain its evidence in diagnostic.json."""
+    """Run one prepared model on the given CPUs and retain its evidence in diagnostic.json.
+
+    ``time_step`` (s, real, finite, positive) overrides the implicit constant step: the variable step is
+    switched off before the step is written. A model whose method is not implicit time domain does not
+    read that step, so the override is refused. ``view_size`` is real, finite and positive; ``cpus`` are
+    non-negative integers. ``time_step_s`` records the constant step only where the solver reads it.
+    """
     model_path, out = Path(model_path).resolve(), Path(output_dir).resolve()
     if out.exists():
         raise FileExistsError('Diagnostic output must be new')
-    if time_step is not None and (isinstance(time_step, bool) or not math.isfinite(time_step) or time_step <= 0):
-        raise ValueError('time_step must be a positive finite number')
-    if not cpus:
-        raise ValueError('Explicit CPU set required')
+    if time_step is not None:
+        time_step = positive('time_step', time_step)
+    view_size = positive('view_size', view_size)
+    cpus = _cpus(cpus)
     observed = _pin(cpus)
     if api is None:
         import OrcFxAPI as api  # noqa: N813 - licensed solver, imported only for a real run
@@ -132,11 +159,18 @@ def run_case(model_path, output_dir, *, cpus, api=None, time_step=None, view_siz
             model = api.Model(threadCount=1)
             model.LoadData(str(model_path))
             if time_step is not None:
+                method = model.general.DynamicsSolutionMethod
+                if method != IMPLICIT:
+                    raise ValueError(f'time_step would have no effect under DynamicsSolutionMethod {method!r}')
+                model.general.ImplicitUseVariableTimeStep = 'No'
                 model.general.ImplicitConstantTimeStep = time_step
         except Exception as error:
             record['stage_errors']['setup'] = f'{type(error).__name__}: {error}'
             raise
-        record['time_step_s'] = _stage(record, 'time_step', lambda: float(model.general.ImplicitConstantTimeStep))
+        record['dynamics_solution_method'] = _stage(record, 'method', lambda: model.general.DynamicsSolutionMethod)
+        record['implicit_variable_time_step'] = _stage(
+            record, 'step_mode', lambda: model.general.ImplicitUseVariableTimeStep)
+        record['time_step_s'] = _stage(record, 'time_step', lambda: _active_step(model.general))
         stages = _stage(record, 'stage_duration', lambda: list(model.general.StageDuration)) or []
         record['end_time_s'] = float(sum(stages[1:])) if len(stages) > 1 else None
         _stage(record, 'run', model.RunSimulation)
@@ -168,8 +202,7 @@ def extract_histories(simulation, output_dir, *, cpus, api=None):
     simulation, out = Path(simulation).resolve(), Path(output_dir).resolve()
     if out.exists():
         raise FileExistsError('Extraction output must be new')
-    if not cpus:
-        raise ValueError('Explicit CPU set required')
+    cpus = _cpus(cpus)
     observed = _pin(cpus)
     if api is None:
         import OrcFxAPI as api  # noqa: N813
