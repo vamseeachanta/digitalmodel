@@ -450,3 +450,14 @@ def test_annular_velocity_avoids_intermediate_overflow():
     # 24.51 / (8.5² - 4.5²) = 0.471346... ft/min per gal/min.
     well = WellboreHydraulics(4.5, 3.826, 8.5, 10.5, 1e308, 8000, 18, 12)
     assert well.annular_velocity() == pytest.approx(4.71346153846e307)
+
+
+def test_annular_velocity_with_large_diameter_and_flow():
+    # 24.51 * 1e308 / (1e200**2 - 4.5**2) is representable.
+    well = WellboreHydraulics(4.5, 3.826, 1e200, 10.5, 1e308, 8000, 18, 12)
+    assert well.annular_velocity() == pytest.approx(2.451e-91, rel=1e-12, abs=0)
+
+
+def test_positive_flow_does_not_round_to_a_false_stop():
+    well = WellboreHydraulics(4.5, 3.826, 8.5, 10.5, 1e-322, 8000, 18, 12)
+    assert well.annular_velocity() == 24.51 * 1e-322 / 52

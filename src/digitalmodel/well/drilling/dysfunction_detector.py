@@ -100,6 +100,7 @@ _REQUIRED_COLS = [
     "time_s", "wob", "rpm", "torque", "rop",
     "flow_in", "flow_out", "pit_volume", "string_weight",
 ]
+_WASHOUT_COLS = ["wob", "rpm", "rop", "time_s"]
 
 
 # ---------------------------------------------------------------------------
@@ -168,6 +169,8 @@ class DysfunctionDetector:
         df : DataFrame with columns as defined in _REQUIRED_COLS.
              Rows sorted by time_s in ascending order.
              May be empty — returns [] in that case.
+             Missing WOB, RPM, ROP or time samples preclude washout
+             assessment. Other checks retain the original rows.
 
         Returns
         -------
@@ -183,8 +186,15 @@ class DysfunctionDetector:
 
         events: list[DysfunctionEvent] = []
 
+        # Keep the flow and pit records intact even when washout lacks data.
+        # Other detectors call float(), which cannot read None or pandas.NA.
+        missing = df[_WASHOUT_COLS].isna().any()
+        for column in missing.index[missing]:
+            df[column] = df[column].to_numpy(dtype=float, na_value=math.nan)
+
         events.extend(self._detect_stick_slip(df))
-        events.extend(self._detect_washout(df))
+        if not missing.any():
+            events.extend(self._detect_washout(df))
         events.extend(self._detect_bit_balling(df))
         events.extend(self._detect_wellbore_instability(df))
         events.extend(self._detect_kick(df))
@@ -272,7 +282,7 @@ class DysfunctionDetector:
             return []
 
         # Pandas means skip NaN, which would silently change the baseline.
-        for column in ("wob", "rpm", "rop", "time_s"):
+        for column in _WASHOUT_COLS:
             for sample in df[column]:
                 finite(column, sample)
         baseline_wob = float(df["wob"].iloc[:baseline_end].mean())

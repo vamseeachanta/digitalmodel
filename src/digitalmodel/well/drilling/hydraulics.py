@@ -24,6 +24,9 @@ Units throughout:
 """
 
 
+from fractions import Fraction
+from math import isfinite
+
 from digitalmodel.common.validate import finite, non_negative, positive
 
 FIELD_GRADIENT_FACTOR = 0.052  # (psi/ft)/ppg, rounded field convention
@@ -112,9 +115,15 @@ class WellboreHydraulics:
         """
         if self.flow_rate == 0.0:
             return 0.0
-        # Divide before multiplying to avoid overflow at high flow rates.
-        area_term = self.hole_diameter ** 2 - self.pipe_od ** 2
-        return finite("annular_velocity", self.flow_rate / area_term * 24.51)
+        # Factor the area to retain precision for a narrow annulus.
+        hole, pipe = self.hole_diameter, self.pipe_od
+        area_term = (hole - pipe) * (hole + pipe)
+        numerator = 24.51 * self.flow_rate
+        if isfinite(numerator) and 0 < area_term < float("inf"):
+            return positive("annular_velocity", numerator / area_term)
+        # Only extreme inputs need an exact ratio before conversion to float.
+        area = Fraction(hole) ** 2 - Fraction(pipe) ** 2
+        return positive("annular_velocity", Fraction(24.51) * Fraction(self.flow_rate) / area)
 
     def pressure_drop_annulus(self) -> float:
         """

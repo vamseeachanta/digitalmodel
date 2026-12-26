@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import in_range, positive
 
 
 @dataclass
@@ -46,7 +46,7 @@ class IslandDetector:
     rocof_threshold : float
         ROCOF trip threshold [Hz/s]. Default 1.0 (assumed value).
     vector_shift_threshold : float
-        Vector shift trip threshold [degrees]. Default 10.0.
+        Vector shift trip threshold in (0, 180] degrees. Default 10.0.
     """
 
     def __init__(
@@ -55,7 +55,9 @@ class IslandDetector:
         vector_shift_threshold: float = 10.0,
     ) -> None:
         self.rocof_threshold = positive("rocof_threshold", rocof_threshold)
-        self.vector_shift_threshold = positive("vector_shift_threshold", vector_shift_threshold)
+        self.vector_shift_threshold = in_range(
+            "vector_shift_threshold", vector_shift_threshold, 0, 180, low_inclusive=False
+        )
 
     @staticmethod
     def compute_rocof(

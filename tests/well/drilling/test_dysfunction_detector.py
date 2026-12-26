@@ -534,3 +534,18 @@ def test_washout_at_ratio_limit_is_not_an_event():
     df = _make_df(12)
     df.loc[6:, "rop"] = 65.0  # 65 / 50 = 1.30
     assert _detector()._detect_washout(df) == []
+
+
+@pytest.mark.parametrize("column", ["rop", "wob", "rpm", "time_s"])
+@pytest.mark.parametrize("missing", [math.nan, None, pd.NA])
+def test_incomplete_washout_data_preserves_kick(column, missing):
+    df = _make_df(120)
+    if missing is None or missing is pd.NA:
+        df[column] = df[column].astype(object)
+    df.loc[10, column] = missing
+    df.loc[60:, "rop"] = 80.0  # A partial baseline would suggest washout.
+    df.loc[80:, "flow_out"] = 660.0  # (660 - 600) / 600 = 10% > 5%
+    events = _detector().detect(df)
+    assert [(e.dysfunction_type, e.start_time) for e in events] == [
+        (DysfunctionType.KICK, 80.0)
+    ]

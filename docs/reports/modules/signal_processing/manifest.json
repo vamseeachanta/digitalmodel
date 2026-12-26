@@ -1,23 +1,23 @@
 {
   "artifacts": {
     "README.md": "4f9705ee727b7cd6ca09548010cfe14f7f85e29118b7c63c81fa24dcea1c17c4",
-    "changes.json": "370a62a479c766c80c3b6538fe6159a7836ab9ba5653a18cca0be9755720f92a",
-    "index.html": "ce2b526e2925c3f30770ea68e2117839f80929c2c2a77a60a9fe058260b7838e",
-    "results.json": "e6ae489cb33546c1c24877c6915cfcba6a169d4039540caea832d92e3278629b"
+    "changes.json": "eb02934ffc5829d0ab21ff1653a7f6f79c94e1ac6b8c06c4bd5fbfd961d0c5da",
+    "index.html": "3064a86e45bf3d5def803445851493dab67fd4c7322621b95bd5b4e120716054",
+    "results.json": "1f7a32bf5101fbe6ffaf26b367691da4f950c7ff7f01663799e0023694c2e4b9"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_signal_processing_module_report.py": "d5ff311e9eca324d11bd0cbba0a0921c4e16df287a0ded9da236173972250baa",
+    "scripts/reports/build_signal_processing_module_report.py": "a021bba82a89d092f58b63484a2db766caee6c8d4ce76039e3ff67fefddefc49",
     "src/digitalmodel/fatigue/counting_contract.py": "3a5f30fecbb1471c35128d460f80b6279e32182e0a21ceddbfa6e2c0ce1021dc",
     "src/digitalmodel/signal_processing/signal_analysis/core/__init__.py": "6412e2726d59b599063613a4cf824fb8b7134d4027cc88e3a2abc2da4dda9048",
-    "src/digitalmodel/signal_processing/signal_analysis/core/rainflow.py": "e0a430437ab76cc990c1c70e46346b54784d66067d9bce1a8e52c0b251faaad2",
+    "src/digitalmodel/signal_processing/signal_analysis/core/rainflow.py": "88778d197f55cc41cc6dd6cf9e47dd6271878dfdb60e62ae86eab80bb771f57d",
     "src/digitalmodel/signal_processing/signal_analysis/core/spectral.py": "fef54dc19913b7740a2756a40ef5f235cc845ea77d9aa80c0a38205b44a8764a",
     "src/digitalmodel/signal_processing/signal_analysis/core/timeseries.py": "543b4eb1a0aab73c45f5c434c6b35cf4c8a15109ef01146bddf1e0876258dad8",
     "src/digitalmodel/structural/rainflow_cycles.py": "35188d6ca040cc8e5141a37e9736afeb7c69f9196182fc31e86cb45f63c32cd3",
-    "tests/reporting/test_signal_processing_module_report.py": "1043d898689a9967300b9ac96c111be2842772550907592e43c857c3c71adcf5",
+    "tests/reporting/test_signal_processing_module_report.py": "7a44ca8e75bcdeb14ff06144ac38065c464eeceb0261f4633775b899ae7461c4",
     "tests/signal_processing/signal_analysis/core/test_fft_nyquist_bin.py": "a85a80ad1d391b1bf6a37e8a0184d3323ebae411b188f7bef422e16fa20bc6c7",
     "tests/signal_processing/signal_analysis/test_spectral_input_refusals_7847.py": "626001e4a3ae32851fe1728cd38b19199cc4b619dd3be581f4add805c18a1877"
   }

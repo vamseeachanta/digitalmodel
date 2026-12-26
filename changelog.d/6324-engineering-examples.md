@@ -1,1 +1,1 @@
-- Align engineering examples with current calculations, flag the ship anode shortfall and reject invalid screening, detection and drawing inputs.
+- Align engineering examples with current calculations, flag the ship anode shortfall, preserve kick alarms with incomplete washout data, reject invalid screening and drawing inputs, and stabilize the FFT report rebuild.

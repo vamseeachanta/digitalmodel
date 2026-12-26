@@ -87,3 +87,9 @@ def test_malformed_method_cannot_silently_select_astm(bad):
 def test_rainflow_bin_count_must_be_a_positive_integer(bad):
     with pytest.raises((TypeError, ValueError), match="bin_count"):
         RainflowCounter(bin_count=bad)
+
+
+@pytest.mark.parametrize("bins", [10**400, np.timedelta64(2, "s")])
+def test_histogram_requires_a_representable_bin_count(bins):
+    with pytest.raises(ValueError, match="bin_count"):
+        RainflowCounter(bin_count=bins)

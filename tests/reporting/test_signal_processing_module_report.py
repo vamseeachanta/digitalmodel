@@ -151,3 +151,23 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+@pytest.mark.parametrize("dc, expected", [
+    (2.7929047963226594e-16, 0.0),
+    (2.688821387764051e-16, 0.0),
+    (1.25e-9, 1.25e-9),
+])
+def test_detrended_dc_rounds_only_numerical_noise(monkeypatch, dc, expected):
+    from digitalmodel.signal_processing.signal_analysis.core import SpectralAnalyzer
+
+    compute = SpectralAnalyzer.compute_spectrum
+
+    def with_residual(self, signal, **kwargs):
+        spectrum = compute(self, signal, **kwargs)
+        if kwargs.get("detrend", "linear") == "linear":
+            spectrum.loc[spectrum.index[0], "magnitude"] = dc
+        return spectrum
+
+    monkeypatch.setattr(SpectralAnalyzer, "compute_spectrum", with_residual)
+    assert builder().calculate()["fft"]["linear_detrend_dc"] == expected

@@ -37,11 +37,12 @@ class RainflowCounter:
         if not isinstance(method, str) or not method.strip():
             raise ValueError("method must be a nonblank string")
         if bin_count is not None and (
-            isinstance(bin_count, bool)
+            isinstance(bin_count, (bool, np.timedelta64))
             or not isinstance(bin_count, (int, np.integer))
-            or bin_count <= 0
+            # NumPy needs one more edge than there are bins.
+            or not 0 < int(bin_count) < np.iinfo(np.intp).max
         ):
-            raise ValueError("bin_count must be a positive integer")
+            raise ValueError("bin_count must be a positive integer with representable bin edges")
         self.method = method
         self.bin_count = bin_count
         self.cycles = None
