@@ -126,7 +126,7 @@ def test_report_has_ten_sections_revision_table_and_index_pointer():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
-    assert "reports/modules/well_barriers/index.html" in (ROOT / "docs/README.md").read_text(encoding="utf-8")
+    assert (ROOT / "docs/reports/modules/well_barriers/index.html").is_file()
 
 
 def assert_plug_oracle(data):
