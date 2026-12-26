@@ -15,6 +15,13 @@ Lift ``L`` acts normal to the apparent wind and drag ``D`` along it::
     Y (side force)      = L cos(AWA) + D sin(AWA)
     M_heel              = Y * z_lever
 
+Side convention: the coefficients are for one side and the rig is assumed
+mirror-symmetric (sails trimmed, rotor spin reversed, for the other side).
+Wind angles are folded to [0, 180] for the polar, but ``Y`` and ``M_heel``
+keep the side of the wind: positive for a wind angle in [0, 180] deg,
+negative for one in (180, 360) deg or below 0 deg (MEPC.1/Circ.896 states
+no side convention; this is the module's own).
+
 ``X / (0.5 rho AWS^2 A)`` is the wind propulsion coefficient CFx of
 MEPC.1/Circ.896 para 2.4.2, and ``F = CFx 0.5 rho Vk^2 A`` is its para
 2.4.3.1.6 force, so the two routes give the same number.
@@ -85,6 +92,11 @@ def fold_angle(angle_deg: float) -> float:
     return 360.0 - a if a > 180.0 else a
 
 
+def side_sign(angle_deg: float) -> float:
+    """+1.0 for a wind angle in [0, 180] deg (mod 360), -1.0 for (180, 360)."""
+    return -1.0 if angle_deg % 360.0 > 180.0 else 1.0
+
+
 @dataclass(frozen=True)
 class ApparentWind:
     speed_mps: float
@@ -92,7 +104,11 @@ class ApparentWind:
 
 
 def apparent_wind(ship_speed_mps: float, tws_mps: float, twa_deg: float) -> ApparentWind:
-    """Apparent wind from ship speed and true wind (TWA from the bow)."""
+    """Apparent wind from ship speed and true wind (TWA from the bow).
+
+    ``angle_deg`` is folded to [0, 180]; the apparent wind is on the same
+    side as the true wind, ``side_sign(twa_deg)``.
+    """
     for name, value in (("ship_speed_mps", ship_speed_mps), ("tws_mps", tws_mps)):
         if not math.isfinite(value) or value < 0.0:
             raise ValueError(f"{name} must be finite and non-negative, got {value}")
@@ -241,7 +257,11 @@ class SailForces:
 
 
 def sail_forces(rig: Rig, aws_mps: float, awa_deg: float, rho: float = RHO_AIR_CIRC896) -> SailForces:
-    """Forces of all units of ``rig`` in one apparent wind (AWS at ``z_ref``)."""
+    """Forces of all units of ``rig`` in one apparent wind (AWS at ``z_ref``).
+
+    ``awa_deg`` of the result is folded to [0, 180]; ``side_force_n`` and
+    ``heel_moment_nm`` carry ``side_sign(awa_deg)`` of the input angle.
+    """
     _finite("aws_mps", aws_mps, minimum=0.0)
     _finite("rho", rho, minimum=0.0, strict=True)
     _finite("awa_deg", awa_deg)
@@ -261,7 +281,7 @@ def sail_forces(rig: Rig, aws_mps: float, awa_deg: float, rho: float = RHO_AIR_C
     lift, drag = q * area * cl, q * area * cd
     a = math.radians(awa)
     thrust = lift * math.sin(a) - drag * math.cos(a)
-    side = lift * math.cos(a) + drag * math.sin(a)
+    side = side_sign(awa_deg) * (lift * math.cos(a) + drag * math.sin(a))
     return SailForces(aws_mps, awa, lift, drag, thrust, side, side * rig.heel_lever_m,
                       power, cl, cd, area)
 
@@ -278,7 +298,7 @@ def sail_forces_true_wind(
     (Circ.896 2.4.3.1.3), then form the apparent wind (2.4.3.1.4)."""
     tws = wind_at_height(tws10_mps, rig.z_ref_m) if height_correction else tws10_mps
     aw = apparent_wind(ship_speed_mps, tws, twa_deg)
-    return sail_forces(rig, aw.speed_mps, aw.angle_deg, rho)
+    return sail_forces(rig, aw.speed_mps, side_sign(twa_deg) * aw.angle_deg, rho)
 
 
 def force_from_coefficient(coefficient: float, aws_mps: float, area_m2: float, rho: float = RHO_AIR_CIRC896) -> float:

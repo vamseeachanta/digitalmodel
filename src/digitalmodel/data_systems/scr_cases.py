@@ -101,6 +101,7 @@ from typing import Any
 
 from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import load_scr_configurations
+from digitalmodel.materials.line_pipe import od_for_nps
 from digitalmodel.parametrics.case_spec import CaseSpecError, full_factorial, validate_case_spec
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[3] / "data" / "scr_configurations"
@@ -573,7 +574,19 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
     }
 
 
-def cited_design_basis_ranges(rows: list[dict[str, Any]]) -> dict[str, Any]:
+def _nps_od_m(nominal_size_in: Any) -> float:
+    """OD in metres of a Nominal Pipe Size, from the ASME B36.10M table."""
+    try:
+        return od_for_nps(float(nominal_size_in)) * 0.0254
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError(
+            f"nominal size {nominal_size_in!r} in is not an NPS of the ASME B36.10M table"
+        ) from exc
+
+
+def cited_design_basis_ranges(
+    rows: list[dict[str, Any]], *, od_from_nominal_size: bool = False
+) -> dict[str, Any]:
     """Cited ranges over published SCR design-basis rows (#7289).
 
     ``rows`` are the result of
@@ -586,6 +599,13 @@ def cited_design_basis_ranges(rows: list[dict[str, Any]]) -> dict[str, Any]:
     ``host_types`` is the sorted tuple of distinct hosts and ``row_count`` the
     number of rows. A study axis outside these ranges is the caller's, not a
     cited value. The rows are not changed.
+
+    With ``od_from_nominal_size=True`` a row without ``od_m`` that gives
+    ``nominal_size_in`` takes the OD of that Nominal Pipe Size from the ASME
+    B36.10M table in :mod:`digitalmodel.materials.line_pipe` (NPS 8 gives
+    8.625 in). Reading a printed nominal size as an NPS is an assumption, not
+    a cited OD; ``od_from_nominal_size_row_ids`` names the rows that used it.
+    A nominal size outside the table raises ``ValueError``.
     """
     rows = list(rows)
     if not rows:
@@ -595,6 +615,12 @@ def cited_design_basis_ranges(rows: list[dict[str, Any]]) -> dict[str, Any]:
         return (min(values), max(values))
 
     with_od = [r for r in rows if r.get("od_m") is not None]
+    derived_ids: list[str] = []
+    if od_from_nominal_size:
+        for r in rows:
+            if r.get("od_m") is None and r.get("nominal_size_in") is not None:
+                with_od.append({**r, "od_m": _nps_od_m(r["nominal_size_in"])})
+                derived_ids.append(r["id"])
     if not with_od:
         raise ValueError("cited_design_basis_ranges needs at least one row with an OD")
     angles = [float(r["hang_off_angle_from_vertical_deg"]) for r in rows
@@ -603,6 +629,7 @@ def cited_design_basis_ranges(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "water_depth_m": span([float(r["water_depth_m"]) for r in rows]),
         "od_m": span([float(r["od_m"]) for r in with_od]),
         "od_row_count": len(with_od),
+        "od_from_nominal_size_row_ids": tuple(derived_ids),
         "wall_thickness_m": span([float(r["wall_thickness_m"]) for r in rows]),
         "od_over_wall": span([float(r["od_m"]) / float(r["wall_thickness_m"]) for r in with_od]),
         "hang_off_angle_from_vertical_deg": span(angles) if angles else None,
