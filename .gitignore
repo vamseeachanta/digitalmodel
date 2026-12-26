@@ -692,6 +692,14 @@ docs/reports/*
 !/docs/reports/modules/cathodic_protection/changes.json
 !/docs/reports/modules/cathodic_protection/results.json
 !/docs/reports/modules/cathodic_protection/manifest.json
+# riser_bom module report (#7996)
+!/docs/reports/modules/riser_bom/
+/docs/reports/modules/riser_bom/*
+!/docs/reports/modules/riser_bom/README.md
+!/docs/reports/modules/riser_bom/index.html
+!/docs/reports/modules/riser_bom/changes.json
+!/docs/reports/modules/riser_bom/results.json
+!/docs/reports/modules/riser_bom/manifest.json
 # w2w_gangway module report (#7999)
 !/docs/reports/modules/w2w_gangway/
 /docs/reports/modules/w2w_gangway/*
@@ -1138,6 +1146,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_riser_bom_module_report.py
 !/scripts/reports/build_installation_pamphlet_module_report.py
 !/scripts/reports/build_jumper_installation_module_report.py
 !/scripts/reports/build_signal_processing_module_report.py

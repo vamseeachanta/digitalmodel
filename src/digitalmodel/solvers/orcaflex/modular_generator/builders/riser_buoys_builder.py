@@ -37,20 +37,30 @@ class RiserBuoysBuilder(BaseBuilder):
 
     @staticmethod
     def _build_buoy(buoy) -> dict[str, Any]:
-        """One lumped buoy; optional moment data are written only when given.
+        """One lumped buoy; optional moment, damping, slam and seabed data only when given.
+
+        The optional ``DampingRelativeTo`` is written after ``Connection``.
 
         Keys follow the native lumped-buoy order (A02 ``08_buoys.yml``).
         """
         optional = {
+            "DampingRelativeTo": buoy.damping_relative_to,
+            "UnitDampingForce": buoy.unit_damping_force,
+            "UnitDampingMoment": buoy.unit_damping_moment,
             "DragAreaMoment": buoy.drag_area_moment,
             "DragMomentCoefficient": buoy.drag_moment_coefficient,
             "HydrodynamicInertia": buoy.hydrodynamic_inertia,
             "AddedInertiaCoefficient": buoy.added_inertia_coefficient,
+            "LumpedBuoySlamArea": buoy.slam_area,
+            "LumpedBuoySlamForceDataEntry": buoy.slam_force_data_entry,
+            "LumpedBuoySlamForceDataExit": buoy.slam_force_data_exit,
+            "SeabedFrictionCoefficient": buoy.seabed_friction_coefficient,
         }
         row = {
             "Name": buoy.name,
             "BuoyType": "Lumped buoy",
             "Connection": buoy.connection,
+            "DampingRelativeTo": None,
             "InitialPosition": list(buoy.position),
             "InitialAttitude": list(buoy.attitude),
             "Mass": buoy.mass,
@@ -59,6 +69,8 @@ class RiserBuoysBuilder(BaseBuilder):
             "Volume": buoy.volume,
             "Height": buoy.height,
             "CentreOfVolume": list(buoy.centre_of_volume),
+            "UnitDampingForce": None,
+            "UnitDampingMoment": None,
             "DragArea": list(buoy.drag_area),
             "DragAreaMoment": None,
             "DragForceCoefficient": list(buoy.drag_coefficient),
@@ -66,10 +78,14 @@ class RiserBuoysBuilder(BaseBuilder):
             "HydrodynamicInertia": None,
             "AddedMassCoefficient": list(buoy.added_mass_coefficient),
             "AddedInertiaCoefficient": None,
+            "LumpedBuoySlamArea": None,
+            "LumpedBuoySlamForceDataEntry": None,
+            "LumpedBuoySlamForceDataExit": None,
+            "SeabedFrictionCoefficient": None,
         }
         for key, value in optional.items():
             if value is None:
                 del row[key]
             else:
-                row[key] = list(value)
+                row[key] = list(value) if isinstance(value, list) else value
         return row

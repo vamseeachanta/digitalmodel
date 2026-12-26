@@ -912,3 +912,20 @@ def test_revision_letters_are_unique_and_f1_completion_is_revision_w():
         assert f"until revision {old}." not in text and f"Revision {old} checks every" not in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision W completes F1" in readme and "Revision U completes F1" not in readme
+
+
+def test_report_records_revision_x_f41_note():
+    """F41 is fixed by a note in the natural-period result (revision X)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    nfq = data["natural_frequency"]
+    assert nfq["yaw_coupled_terms"] == ["M26", "M46"]
+    assert nfq["yaw_coupling_note"].startswith("yaw is the uncoupled period")
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "X"
+    assert changes[-1]["change"].startswith("Fixes F41")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F41, fixed (revision X).</b>" in text
+    assert "F41, open" not in text
+    assert "<td>X</td>" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision X fixes F41" in readme

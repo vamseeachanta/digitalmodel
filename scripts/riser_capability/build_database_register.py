@@ -36,6 +36,7 @@ INPUTS = (
     ("Steel catenary risers", "data/scr_configurations/data.json", "records", "records"),
     ("Steel catenary risers", "data/scr_design_bases/data.json", "records", "published design bases"),
     ("Steel catenary risers", "data/scr_field_installations/data.json", "records", "named-field installations"),
+    ("Steel lazy-wave risers", "data/steel_lazy_wave_risers/data.json", "records", "records"),
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_string_joints/data.json", "records",
@@ -569,7 +570,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 24 | 2026-12-26 | Count the floating host catalogue (#7304) under Vessels; resolve each citation_ids entry in sources.yml. |",
              "| 25 | 2026-12-26 | Count the pipe-soil seabed profiles (#7322) under Soil; resolve each parameter id to a source locator. |",
              "| 26 | 2026-12-26 | Count the regional soil profiles (#7315) under Soil. |",
-             "| 27 | 2026-12-26 | Count the on-bottom stability safety-factor catalogue (#7297). |", "",
+             "| 27 | 2026-12-26 | Count the on-bottom stability safety-factor catalogue (#7297). |",
+             "| 28 | 2026-12-26 | Count the steel lazy-wave riser catalogue (#7290). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

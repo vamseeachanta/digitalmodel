@@ -600,7 +600,12 @@
       "yaw": 128.155639
     },
     "yaw_coupled_s": 128.264175,
-    "yaw_coupling_gap_pct": 0.0847
+    "yaw_coupled_terms": [
+      "M26",
+      "M46"
+    ],
+    "yaw_coupling_gap_pct": 0.0847,
+    "yaw_coupling_note": "yaw is the uncoupled period from K66 and M66 + A66; M26 and M46 couple yaw with sway and roll, so the coupled mode differs and is not solved here"
   },
   "packaged_calibration": {
     "reliability_100": 139.5387410391955,
