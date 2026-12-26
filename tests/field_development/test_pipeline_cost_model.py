@@ -290,3 +290,20 @@ def test_capex_sensitivity_vessel(inputs):
     out = capex_sensitivity(cases, lay_rate_m_per_day=12.0, **inputs)
     a, b = (r.breakdown["installation"] for _, r in out)
     assert b == pytest.approx(2 * a)
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {"mobilisation_cost": 500.0},
+        {"mobilisation_cost": float("nan")},
+        {"tie_in_ends": 4},
+        {"tie_in_ends": -1},
+    ],
+)
+def test_capex_refuses_an_input_its_category_would_drop(inputs, kw):
+    """#8241 F1, F2: a mobilisation cost without the vessel inputs, or a tie-in
+    end count without a per-end cost, was dropped without a note, so the total
+    left it out while the caller had supplied it."""
+    with pytest.raises(ValueError, match="without"):
+        estimate_pipeline_capex(**kw, **inputs)
