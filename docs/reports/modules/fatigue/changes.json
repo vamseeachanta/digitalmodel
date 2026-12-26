@@ -28,5 +28,10 @@
     "change": "Reviewed source revision moved to 16d3b96 (#5433 D6). SNDataFitting.fit_power_law rejects ambiguous columns, flat or rising fits and unrepresentable lives. Later inventory entries move another 17 lines. No report result changed.",
     "date": "2026-12-26",
     "revision": "F"
+  },
+  {
+    "change": "Reviewed source revision moved to 0d2ea7f (#5433 D7). CriticalPlaneAnalysis with criterion findley now searches planes through the shared findley_history_range and refuses bad histories; later inventory entries move. No report result changed.",
+    "date": "2026-12-26",
+    "revision": "G"
   }
 ]
