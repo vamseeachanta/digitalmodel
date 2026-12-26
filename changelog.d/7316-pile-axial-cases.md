@@ -1,0 +1,1 @@
+- Added the cited pile axial capacity catalogue (API RP 2GEO Table 1 sand values), its loader and a solver-neutral case generator with a 36-case worked matrix whose capacities are evaluated and pinned in `tests/geotechnical/test_pile_axial_cases_slice_7332.py` (#7316).

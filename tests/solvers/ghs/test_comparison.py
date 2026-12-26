@@ -74,3 +74,18 @@ def test_tolerance_boundary_and_failed_conclusion():
     assert result['state']=='comparison_failed'
     assert result['failure_reasons']
     assert 'agree' not in result['conclusion'].lower()
+
+
+def test_each_comparison_records_the_shared_absolute_residual_operator():
+    """#6988: the box-oracle check uses absolute_residual with unit and comparator."""
+    rows,evidence=normalized();result=cmp.compare_normalized(packet(),rows,evidence)
+    units={'volume_m3':'m3','mass_t':'tonne','waterplane_m2':'m2'}
+    for item in result['comparisons']:
+        crit=item['criterion']
+        assert crit['operator']=='absolute_residual'
+        assert crit['comparator']=='<='
+        assert crit['response_unit']==units.get(item['quantity'],'m')
+        assert crit['limit']=={'value':item['tolerance_rational'],'unit':crit['response_unit']}
+        assert 'TOLERANCES' in crit['source']
+    bmt=[c for c in result['comparisons'] if c['quantity']=='bmt_m' and c['depth_m']=='1'][0]
+    assert Fraction(bmt['criterion']['limit']['value'])==Fraction(1,120)

@@ -1,0 +1,1 @@
+- Cowden till PISA calibration (p, m, H_B, M_B) re-read first-hand from Byrne et al. (2020) Table 4, second stage, p. 1040, and pinned in a test; every held value matches (slice of #7317).

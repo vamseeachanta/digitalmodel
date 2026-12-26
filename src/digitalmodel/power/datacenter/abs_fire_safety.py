@@ -22,15 +22,18 @@ import numpy as np
 OIL_TRANSFORMER_KVA_LIMIT = 10.0  # 1/6.1 vi, category A above this
 COOLANT_FLASH_POINT_C_LIMIT = 135.0  # 1/6.1 vii, category A below this
 LI_ION_KWH_LIMIT = 20.0  # 1/6.1 viii, 1/8, applies above this
-# 2/13 (data-centre barge within 5 NM of shore) sets no threshold: every
-# lithium-ion battery for the data-centre operation needs a recognised
-# standard and third-party certification.
+# 2/13 (data-centre barge within 5 NM of shore, not under 2/21) sets no
+# threshold: every lithium-ion battery for the data-centre operation needs a
+# recognised standard and third-party certification. 2/21 may replace 2/12 to
+# 2/19, 2/13 included, for a barge moored alongside a jetty or pier.
 LI_ION_CONTROL_STATION_KWH_LIMIT = 2.0  # 1/8, applies above this
 CALL_POINT_MAX_DISTANCE_M = 20.0  # 1/6.4
 ESCAPE_MIN_WIDTH_M = 0.71  # 2/11
 DEAD_END_MAX_LENGTH_M = 7.0  # 2/11
 # 1/6.3: (area above which the count applies, count), highest first.
 _EXTINGUISHER_STEPS = ((3500.0, 8), (2500.0, 6), (1600.0, 4), (250.0, 2))
+# Unit types, named as in abs_emergency_bilge.EMERGENCY_DURATION_H.
+UNIT_TYPES = frozenset({"offshore", "barge_near_shore", "jetty_moored_barge"})
 
 
 def _real(name: str, value: object, *, non_negative: bool = True) -> float:
@@ -71,20 +74,34 @@ def server_space_category(
 def battery_requirements_apply(
     energy_kwh: float,
     in_control_station: bool = False,
-    data_centre_barge: bool = False,
+    unit_type: str = "offshore",
 ) -> bool:
     """True when the lithium-ion battery requirements apply.
 
-    Offshore data centre (Section 1): above 20 kWh, or above 2 kWh in a
-    control station (1/6.1 viii, 1/8). Data-centre barge within 5 NM of shore
-    (``data_centre_barge=True``): at any energy (2/13 sets no threshold).
+    ``unit_type`` takes the names of ``abs_emergency_bilge``:
+
+    - ``"offshore"`` (Section 1): above 20 kWh, or above 2 kWh in a control
+      station (1/6.1 viii, 1/8).
+    - ``"barge_near_shore"``: a barge within 5 NM of shore that follows 2/12
+      to 2/19. True at any energy, because 2/13 sets no threshold. 2/13
+      covers batteries used for the data-centre operation; this screen also
+      returns True for a battery that serves only marine systems, so it flags
+      more batteries than 2/13 names.
+    - ``"jetty_moored_barge"``: a barge built to 2/21, which may replace 2/12
+      to 2/19 (2/13 included). The last paragraph of 2/22 lets a
+      bottom-founded barge connected by gangways use the same set. 2/10 lies
+      outside 2/12 to 2/19, so the Section 1 thresholds above apply. The note
+      has not established whether 2/10 brings in the 2 kWh control-station
+      limit of 1/8; this screen applies it.
     """
     if not isinstance(in_control_station, bool):
         raise TypeError("in_control_station must be a bool")
-    if not isinstance(data_centre_barge, bool):
-        raise TypeError("data_centre_barge must be a bool")
+    if not isinstance(unit_type, str):
+        raise TypeError(f"unit_type must be a string, got {unit_type!r}")
+    if unit_type not in UNIT_TYPES:
+        raise ValueError(f"unit_type must be one of {sorted(UNIT_TYPES)}, got {unit_type!r}")
     energy = _real("energy_kwh", energy_kwh)
-    if data_centre_barge:
+    if unit_type == "barge_near_shore":
         return True
     limit = LI_ION_CONTROL_STATION_KWH_LIMIT if in_control_station else LI_ION_KWH_LIMIT
     return energy > limit

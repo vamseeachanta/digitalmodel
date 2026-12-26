@@ -1,0 +1,157 @@
+{
+  "amplitude_results": [
+    {
+      "dof": "surge",
+      "expected": 0.7071067811865476,
+      "observed": 0.7071067811865476,
+      "unit": "m/m",
+      "verdict": "not_implausible"
+    },
+    {
+      "dof": "sway",
+      "expected": 0.7071067811865475,
+      "observed": 0.7071067811865475,
+      "unit": "m/m",
+      "verdict": "not_implausible"
+    },
+    {
+      "dof": "heave",
+      "expected": 1.0,
+      "observed": 1.0,
+      "unit": "m/m",
+      "verdict": "not_implausible"
+    },
+    {
+      "dof": "roll",
+      "expected": 0.0017791152431357493,
+      "observed": 0.0017791152431357493,
+      "unit": "rad/m",
+      "verdict": "not_implausible"
+    },
+    {
+      "dof": "pitch",
+      "expected": 0.0017791152431357495,
+      "observed": 0.0017791152431357495,
+      "unit": "rad/m",
+      "verdict": "not_implausible"
+    }
+  ],
+  "amplitudes": {
+    "compared": 5,
+    "implausible": 0,
+    "long_wave_periods": 1,
+    "verdict": "not_implausible"
+  },
+  "conventions_read": 12,
+  "heave_error": {
+    "compared": 5,
+    "implausible": 1,
+    "long_wave_periods": 1,
+    "verdict": "implausible"
+  },
+  "heave_error_failures": [
+    "heave"
+  ],
+  "inputs": {
+    "body_length_m": 50.0,
+    "heading_deg": 45.0,
+    "heave_error_factor": 1.2,
+    "long_period_s": 40.0,
+    "phase_tolerance_deg": 10.0,
+    "short_period_s": 10.0,
+    "tolerance": 0.05
+  },
+  "locations": {
+    "draught": "Draught1",
+    "phase_origin_given": [
+      true,
+      true,
+      true
+    ],
+    "phase_origin_m": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "rao_origin_m": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "phase_results": [
+    {
+      "dof": "surge",
+      "error_deg": 0.0,
+      "expected_lag_deg": 90.0,
+      "observed_lag_deg": 90.0,
+      "verdict": "not_implausible"
+    },
+    {
+      "dof": "sway",
+      "error_deg": 0.0,
+      "expected_lag_deg": 90.0,
+      "observed_lag_deg": 90.0,
+      "verdict": "not_implausible"
+    },
+    {
+      "dof": "heave",
+      "error_deg": 0.0,
+      "expected_lag_deg": 0.0,
+      "observed_lag_deg": 0.0,
+      "verdict": "not_implausible"
+    },
+    {
+      "dof": "roll",
+      "error_deg": 0.0,
+      "expected_lag_deg": 90.0,
+      "observed_lag_deg": 90.0,
+      "verdict": "not_implausible"
+    },
+    {
+      "dof": "pitch",
+      "error_deg": 0.0,
+      "expected_lag_deg": 270.0,
+      "observed_lag_deg": 270.0,
+      "verdict": "not_implausible"
+    }
+  ],
+  "phases": {
+    "compared": 5,
+    "implausible": 0,
+    "long_wave_periods": 1,
+    "verdict": "not_implausible"
+  },
+  "rows": [
+    [
+      40.0,
+      0.7071067811865476,
+      90.0,
+      0.7071067811865475,
+      90.0,
+      1.0,
+      0.0,
+      0.10193579469906974,
+      90.0,
+      0.10193579469906976,
+      270.0,
+      0.0,
+      0.0
+    ],
+    [
+      10.0,
+      0.7071067811865476,
+      90.0,
+      0.7071067811865475,
+      90.0,
+      1.0,
+      0.0,
+      1.6309727151851159,
+      90.0,
+      1.630972715185116,
+      270.0,
+      0.0,
+      0.0
+    ]
+  ]
+}

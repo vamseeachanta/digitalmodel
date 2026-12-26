@@ -1,13 +1,22 @@
 ---
 purpose: Engineering engine for project reports, articles and public MCP tools
 entry_points: [src/digitalmodel/engine.py, src/digitalmodel/asset_integrity/, src/digitalmodel/cathodic_protection/]
-test_command: uv run --no-project --python 3.12 --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest
+test_command: uv run --no-project --python 3.12 --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with 'wkhtmltopdf==0.2' --with-editable '.[test]' python -m pytest
 depends_on: [assetutilities]
 maturity: beta
 ---
 # digitalmodel
 
 ## Objective
+
+Solver-neutral offshore methods, analysis-input databases and lookup tables, each with golden cases and the spread between codes, ready to become a Deckhand tool.
+
+- Serves: More useful MCP tools; Every tool proven right
+- Measure: Closed slices that ended in a live tool; functions with pinned cases.
+- Ecosystem objective: watch real-world work, help with the Deckhand MCP, reach people, do the work, offer paid support, and improve every cycle.
+- Seamless rule: each repository states what it hands to the next layer and one measure. Work that moves neither this repository's measure nor an ecosystem objective's measure waits.
+
+## Mission
 The [mission](.claude/product/mission.md) comes first. Deliver finished engineering work that engineers use, trust and pay for.
 digitalmodel supplies offshore, subsea and marine calculations in Python for project reports and articles. The public MCP tools on aceengineer.com use them for senior-engineer opinion and deliverables.
 Calculate and write in one pass. Show how the result changes with the project, the code, the regulator and the engineering inputs.
@@ -34,3 +43,4 @@ The 10 standing rules in fleet-ops `harness/AGENTS.md` apply. These rules cover 
 - Find each module in [docs/README.md](docs/README.md), [the operator map](docs/maps/digitalmodel-operator-map.md) and [the registry](docs/registry/module-routing.yaml).
 - All agents follow `.claude/rules/` for engineering writing, geometry validation, formatter scope and PyPI release controls.
 - Keep client names, hostnames, private paths, licensed standard text and prices out of public files, commits and pull requests.
+- Read [the product](docs/PRODUCT.md), [design](docs/DESIGN.md) and [security](docs/SECURITY-PRINCIPLES.md) principles; each cites its source rule.
