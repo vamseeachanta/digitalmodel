@@ -27759,23 +27759,23 @@ families:
   implementations:
   - path: src/digitalmodel/riser_database/loader.py
     symbol: _load_table
-    line: 263
+    line: 273
     kind: function
     what: Checks the manifest SHA-256, exact column order, non-ragged rows, finite plain-decimal optional floats, unique keys and the manifest row count of one bounded CSV table.
     relation: independent
     module: riser_database/loader.py
-    file_sha256: 093a853c541a250b58650eb6569079ae74797d15e89771a76c099536b675e442
+    file_sha256: 94a7e3483be981dfb38719a1c279911dc5abacbf0b12d0267edfffc5729d2849
     body_sha256: 63987787263cdb10358424ebeea6a5949740b63c3fe54feb52c6761025f8a917
     signals: []
   - path: src/digitalmodel/riser_database/loader.py
     symbol: RiserDatabase.load
-    line: 324
+    line: 334
     kind: function
     what: Reads the bounded manifest, refuses repeated keys, requires its exact table set and a whole positive row count per table, and loads each table.
     relation: delegate
     module: riser_database/loader.py
-    file_sha256: 093a853c541a250b58650eb6569079ae74797d15e89771a76c099536b675e442
-    body_sha256: aeecc0d854b76b9e2ec71661254ec5a664c53731a81e2e99572a19e29240f57c
+    file_sha256: 94a7e3483be981dfb38719a1c279911dc5abacbf0b12d0267edfffc5729d2849
+    body_sha256: bb8c5b77bce131c73e8fbc08a237c90a149e2b25bf3925f554de423580eb6604
     delegates_to:
     - path: src/digitalmodel/riser_database/loader.py
       symbol: _load_table
@@ -27867,8 +27867,8 @@ families:
     what: Returns the cited legacy safety-class factor for a selected class, or a positive finite override.
     relation: independent
     module: riser_database/code_check_getters.py
-    file_sha256: cf7ae63d7119f71ddd3c667d306cc2bf2b68faed6ae67d8e2040cd46255ce3b1
-    body_sha256: 4f3684bc4d5af9a4f93ad8bc05f4866ec907c94d90f3fcaa140ef27229806cdf
+    file_sha256: 065dc869b8c1a8a7f19cc25ade9ae2cfef6184b03e9302b23d3816d6da7df673
+    body_sha256: d5e88e3fdf2abc78a20183790ddf2e5282297a31c6034f79be709eab89d22ce5
     signals: []
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_amjig_envelope_criteria
