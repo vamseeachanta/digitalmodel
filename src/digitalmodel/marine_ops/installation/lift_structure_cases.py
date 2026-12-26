@@ -82,6 +82,7 @@ import json
 import math
 import os
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
@@ -97,6 +98,7 @@ from digitalmodel.data_systems.engineering_databases import (
     _unique_pairs,
     _UniqueSafeLoader,
 )
+from digitalmodel.wave_loads.theory import AiryWave, apparent_period, breaking_height
 
 DATABASE = "subsea_lift_structures"
 ROOT = Path(__file__).resolve().parents[4]
@@ -1019,22 +1021,24 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
 
 
 def _finite_number(value: Any, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number, got {value!r}")
-    return float(value)
+    try:
+        return validate.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a finite number") from exc
 
 
 def _airy(wave: Any) -> Any:
-    from digitalmodel.wave_loads.theory import AiryWave
-
     if not isinstance(wave, AiryWave):
         raise ValueError(f"wave must be an AiryWave (linear theory), got {type(wave).__name__}")
     return wave
 
 
 def _airy_phase(wave: Any, x: float, y: float, heading_deg: float, time_s: float) -> float:
+    if isinstance(wave, _DopplerAiryWave) and (heading_deg - wave.heading_deg) % 360 != 0:
+        raise ValueError("heading_deg differs from the Doppler current projection")
     beta = math.radians(heading_deg)
-    return wave.k * (x * math.cos(beta) + y * math.sin(beta)) - wave.omega * time_s
+    phase = wave.k * (x * math.cos(beta) + y * math.sin(beta)) - wave.omega * time_s
+    return _finite_number(phase, "wave phase")
 
 
 def airy_surface_elevation(wave: Any, *, heading_deg: float = 0.0,
@@ -1054,70 +1058,124 @@ def airy_surface_elevation(wave: Any, *, heading_deg: float = 0.0,
     time_s = _finite_number(time_s, "time_s")
 
     def eta(x: float, y: float) -> float:
-        return float(wave.surface(_airy_phase(wave, float(x), float(y), heading_deg, time_s)))
+        phase = _airy_phase(wave, _finite_number(x, "x"), _finite_number(y, "y"), heading_deg, time_s)
+        return float(wave.surface(phase))
 
     return eta
 
 
-def doppler_airy_wave(height_m: float, period_s: float, depth_m: float, *,
-                      current_m_s: Iterable[float], heading_deg: float = 0.0,
-                      stretching: str = "wheeler") -> dict[str, Any]:
-    """Linear wave of absolute period ``period_s`` on a uniform current (#7305).
+@dataclass(frozen=True, kw_only=True)
+class _DopplerAiryWave(AiryWave):
+    """Keep the absolute clock and projection direction with the intrinsic wave."""
 
-    ``period_s`` is the period seen at a fixed point; ``current_m_s`` the
-    uniform current [x, y, z] in the parent axes (z must be 0) and
-    ``heading_deg`` the wave direction as in :func:`airy_surface_elevation`.
-    The in-line current V = c_x cos(beta) + c_y sin(beta) Doppler-shifts the
-    wave: k solves (omega - k V)^2 = g k tanh(k d), omega = 2 pi / T, and the
-    intrinsic period is T_app = 2 pi / (omega - k V), the period in the frame
-    moving with the current, by
-    :func:`digitalmodel.wave_loads.theory.apparent_period` (register row
-    ``api2a.current.doppler`` in ``wave_loads/data/wave_basis_register.yml``,
-    API RP 2A-WSD Sec. 2.3.1b(1), clause status: to verify; DNV-RP-C205,
-    October 2010, Sec. 6.1.2.3 prefers a wave/current interaction theory
-    where one is available). The current component across the heading does
-    not shift the wave.
+    absolute_period_s: float
+    heading_deg: float
 
-    ``wave`` is the :class:`~digitalmodel.wave_loads.theory.AiryWave` of
-    period T_app, so its k is the Doppler k and its particle velocities use
-    sigma = 2 pi / T_app. Its phase runs at sigma; the fixed-point phase
-    k x - omega t at absolute time t is reached by passing
-    ``time_s = time_factor * t`` (time_factor = T_app / T) to
-    :func:`airy_surface_elevation` and :func:`assembly_wave_kinematics`.
-    ``current_m_s`` is returned for :func:`assembly_wave_drag`, which adds it
-    to the wave velocity. The kinematics' acceleration is the intrinsic-frame
-    sigma^2 term, not the fixed-point local derivative omega sigma; that and
-    a sheared current profile are listed in ``not_established``.
+
+def _profile_shift(period: float, depth: float, profile: list[tuple[float, list[float]]],
+                   beta: float) -> tuple[float, float, float]:
+    """Iterate the uniform-current dispersion solve with the profile's exact weighted mean.
+
+    Integrate the wave_loads effective_inline_current kernel by parts on
+    each linear segment. The surface term is U(0). Each slope contributes
+    -U' [cosh(2k(z+d))] / (2k sinh(2kd)) between its endpoints. Factoring
+    the exponentials avoids overflow and resolves even thin surface layers.
     """
-    from digitalmodel.wave_loads.theory import AiryWave, apparent_period
+    if profile[0][0] != 0 or profile[-1][0] != -depth:
+        raise ValueError("current_profile must run from still water (z=0) to the seabed (z=-depth_m)")
+    if any(v[2] != 0 for _, v in profile):
+        raise ValueError("current_profile must be horizontal, with no vertical current")
+    points = [(z, v[0] * math.cos(beta) + v[1] * math.sin(beta)) for z, v in profile]
+    inline = 0.0
+    for _ in range(200):
+        intrinsic, k, _ = apparent_period(period, depth, inline)
+        q = 2 * k
+        mean = points[0][1]
+        for (top, u), (bottom, v) in zip(points, points[1:]):
+            span = q * (top - bottom)
+            if not 0 < span < math.inf:
+                raise ValueError("current_profile segment is outside numerical range")
+            weight = (math.exp(q * top) * math.expm1(-q * (2 * depth + top + bottom))
+                      / math.expm1(-2 * q * depth) * (-math.expm1(-span) / span))
+            mean -= (u - v) * weight
+        if math.isclose(mean, inline, rel_tol=1e-12, abs_tol=1e-12):
+            return intrinsic, k, inline
+        inline = mean
+    raise ValueError("current_profile Doppler shift did not converge")
 
-    current = _three_finite(current_m_s, "current_m_s")
-    if current[2] != 0.0:
-        raise ValueError("current_m_s must be horizontal: a vertical current component "
-                         f"{current[2]} m/s is not a Doppler shift")
+
+def doppler_airy_wave(height_m: float, period_s: float, depth_m: float, *,
+                      current_m_s: Iterable[float] | None = None, heading_deg: float = 0.0,
+                      stretching: str = "wheeler",
+                      current_profile: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Linear wave of absolute period ``period_s`` on a horizontal current (#7305).
+
+    Supply one uniform [x, y, z] velocity or a piecewise linear profile in
+    :func:`assembly_wave_drag` format from z=0 down to z=-depth_m. Project
+    onto the propagation heading (degrees from x towards y). For shear,
+    the effective speed V is the weighted mean of the projected profile
+    with weight 2k cosh(2k(z+d))/sinh(2kd). This is an assumed approximation
+    for dispersion. Use the returned profile itself for drag at each part.
+
+    Solve (omega - k V)^2 = g k tanh(k d) with omega = 2 pi / period_s
+    and sigma = omega - k V > 0. API RP 2A-WSD, 21st ed., Sec. 2.3.1b(1)
+    and commentary C2.3.1b(1) are assumed locators (wave_basis_register.yml,
+    api2a.current.doppler). DNV-RP-C205, October 2010, Sec. 6.1.2.3 is
+    context only. Apply the module breaking screen at the intrinsic period
+    (Secs. 3.4.6.1-2). Applicability to shear is assumed.
+
+    Pass the returned ``wave``, ``heading_deg`` and ``time_s = time_factor * t``
+    to :func:`airy_surface_elevation` and :func:`assembly_wave_kinematics`
+    for absolute time t. The intrinsic period T_app = 2 pi / sigma sets
+    velocity amplitudes. The factor T_app / period_s advances phase at omega.
+    """
+    try:
+        height = validate.positive("height_m", height_m)
+        period = validate.positive("period_s", period_s)
+        depth = validate.positive("depth_m", depth_m)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     heading = _finite_number(heading_deg, "heading_deg")
     beta = math.radians(heading)
-    inline = current[0] * math.cos(beta) + current[1] * math.sin(beta)
-    if abs(inline) < 1e-15:
-        inline = 0.0
-    intrinsic, k, _ = apparent_period(period_s, depth_m, inline)
-    wave = AiryWave(height=height_m, period=intrinsic, depth=depth_m, stretching=stretching)
+    if current_profile is not None:
+        if current_m_s is not None:
+            raise ValueError("give current_m_s or current_profile, not both")
+        profile = _current_profile(current_profile)
+        intrinsic, k, inline = _profile_shift(period, depth, profile, beta)
+        drag_input = {"current_profile": [{"z_m": z, "velocity_m_s": v} for z, v in profile]}
+    else:
+        if current_m_s is None:
+            raise ValueError("give current_m_s or current_profile")
+        current = _three_finite(current_m_s, "current_m_s")
+        if current[2] != 0.0:
+            raise ValueError("current_m_s must be horizontal, with no vertical current")
+        inline = current[0] * math.cos(beta) + current[1] * math.sin(beta)
+        if abs(inline) < 1e-15:
+            inline = 0.0
+        intrinsic, k, _ = apparent_period(period, depth, inline)
+        drag_input = {"current_m_s": current}
+    wave = _DopplerAiryWave(height=height, period=intrinsic, depth=depth, stretching=stretching,
+                            absolute_period_s=period, heading_deg=heading)
+    if not math.isclose(wave.k, k, rel_tol=1e-9):
+        raise ValueError("current and period_s give inconsistent Doppler and Airy wave numbers")
+    limit = breaking_height(intrinsic, depth)
+    if not height < limit:
+        raise ValueError(f"height_m must be below the breaking limit {limit} m")
     return {
         "wave": wave,
-        "absolute_period_s": float(period_s),
+        "absolute_period_s": period,
         "intrinsic_period_s": intrinsic,
         "wave_number_rad_m": k,
         "inline_current_m_s": inline,
-        "current_m_s": current,
+        **drag_input,
         "heading_deg": heading,
-        "time_factor": intrinsic / float(period_s),
-        "method": "Doppler shift (omega - k V)^2 = g k tanh(k d) on a uniform in-line "
-                  "current; wave_loads.theory.apparent_period",
+        "time_factor": intrinsic / period,
+        "method": "Doppler shift using wave_loads.theory.apparent_period. Effective current "
+                  "and API RP 2A-WSD 21st ed. Sec. 2.3.1b(1) attribution assumed. "
+                  "Breaking screen DNV-RP-C205 (October 2010) Secs. 3.4.6.1-2.",
         "not_established": [
-            "fixed-point local acceleration (omega sigma): the kinematics give the "
-            "intrinsic-frame sigma^2 term",
-            "sheared current profile in the shift: only a uniform current is taken",
-            "API RP 2A-WSD Sec. 2.3.1b(1) sub-clause and figure: to verify",
+            "exact wave kinematics in shear and the effect of shear on breaking",
+            "API RP 2A-WSD sub-clause and figure not confirmed from a public source",
         ],
     }
 
@@ -1144,8 +1202,12 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
 
     ``velocity_m_s`` and ``acceleration_m_s2`` are [x, y, z] in the parent
     axes: the fluid velocity input of the relative-velocity drag and the
-    fluid acceleration of the inertia load. The loads themselves are not
-    formed here.
+    fluid acceleration of the inertia load. For a Doppler wave the latter
+    stays in the intrinsic frame (sigma squared). The separate
+    ``fixed_point_acceleration_m_s2`` differentiates phase at a fixed point
+    in absolute time (omega sigma). This first-order derivative holds the
+    evaluation depth fixed, including after Wheeler stretching. It excludes
+    motion of the wetted centre and derivatives of the stretching map.
     """
     wave = _airy(wave)
     heading_deg = _finite_number(heading_deg, "heading_deg")
@@ -1155,42 +1217,53 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
     if parent_depth is None or eta_by_part is None:
         raise ValueError("hydro needs parent_depth_m and the surface_elevation_m of this wave "
                          "(airy_surface_elevation)")
-    depth = float(hydro["water_depth_m"])
+    parent_depth = _finite_number(parent_depth, "parent_depth_m")
+    depth = _finite_number(hydro["water_depth_m"], "water_depth_m")
     if not math.isclose(float(wave.depth), depth, rel_tol=1e-12):
         raise ValueError(f"wave depth {wave.depth} m differs from the example water depth "
                          f"{depth} m")
     beta = math.radians(heading_deg)
     a, omega, k = 0.5 * float(wave.height), float(wave.omega), float(wave.k)
+    absolute_period = wave.absolute_period_s if isinstance(wave, _DopplerAiryWave) else wave.period
+    time_factor = wave.period / absolute_period
     by_part: dict[str, Any] = {}
     dry: list[str] = []
     for part in hydro["lumped_drag_parts"]:
         name = part["name"]
-        x, y, z_local = part["load_point_m"]
+        x, y, z_local = _three_finite(part["load_point_m"], f"{name} load_point_m")
         theta = _airy_phase(wave, x, y, heading_deg, time_s)
         eta = float(wave.surface(theta))
-        if abs(eta - eta_by_part[name]) > 1e-9:
+        surface = _finite_number(eta_by_part.get(name), f"{name} surface elevation")
+        if not abs(eta - surface) <= 1e-9:
             raise ValueError(f"surface elevation at {name!r} ({eta_by_part[name]} m) is not this "
                              f"wave's ({eta} m) at heading {heading_deg} deg, time {time_s} s")
-        if part["proportion_wet"] == 0.0:
+        wet = _finite_number(part["proportion_wet"], f"{name} proportion_wet")
+        if not 0 <= wet <= 1:
+            raise ValueError(f"{name} proportion_wet must lie in [0, 1]")
+        if wet == 0.0:
             by_part[name] = None
             dry.append(name)
             continue
-        z = z_local - float(parent_depth)
+        z = z_local - parent_depth
         if z < -depth:
             raise ValueError(f"load point of {name!r} at z {z} m is below the seabed")
         zk = depth * (z - eta) / (depth + eta) if wave.stretching == "wheeler" else z
-        sinh_kd = math.sinh(k * depth)
-        ch = math.cosh(k * (zk + depth)) / sinh_kd
-        sh = math.sinh(k * (zk + depth)) / sinh_kd
+        # Factor out exp(kd) so deep water does not overflow sinh(kd).
+        denominator = -math.expm1(-2 * k * depth)
+        direct, reflected = math.exp(k * zk), math.exp(-k * (zk + 2 * depth))
+        ch = (direct + reflected) / denominator
+        sh = (direct - reflected) / denominator
         u = omega * a * ch * math.cos(theta)
         w = omega * a * sh * math.sin(theta)
         dudt = omega**2 * a * ch * math.sin(theta)
         dwdt = -omega**2 * a * sh * math.cos(theta)
+        acceleration = [dudt * math.cos(beta), dudt * math.sin(beta), dwdt]
         by_part[name] = {
             "point_m": [x, y, z],
             "surface_elevation_m": eta,
             "velocity_m_s": [u * math.cos(beta), u * math.sin(beta), w],
-            "acceleration_m_s2": [dudt * math.cos(beta), dudt * math.sin(beta), dwdt],
+            "acceleration_m_s2": acceleration,
+            "fixed_point_acceleration_m_s2": [a_i * time_factor for a_i in acceleration],
         }
     return {
         "parent": hydro["parent"],
@@ -1198,12 +1271,15 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
         "time_s": time_s,
         "wave_height_m": float(wave.height),
         "wave_period_s": float(wave.period),
+        "absolute_period_s": absolute_period,
+        "absolute_time_s": time_s / time_factor,
         "water_depth_m": depth,
         "stretching": wave.stretching,
         "by_part": by_part,
         "dry_parts": dry,
         "method": "linear (Airy) regular wave, DNV-RP-C205 (October 2010) Section 3.2.2 "
-                  "Table 3-1; Wheeler stretching Section 3.2.3",
+                  "Table 3-1, Wheeler stretching Section 3.2.3. Fixed-point derivative "
+                  "at frozen evaluation depth (assumed) uses absolute phase frequency.",
         "not_established": [
             "irregular sea and nonlinear (Stokes, stream function) kinematics at the parts",
             "current, and the motion of the parts (relative velocity is the caller's step)",
@@ -1238,12 +1314,13 @@ def assembly_drag_force_n(hydro: dict[str, Any], velocity_m_s: Iterable[float]) 
 
 
 def _three_finite(values: Iterable[float], name: str) -> list[float]:
-    out = list(values)
-    if len(out) != 3 or not all(
-            isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-            for v in out):
+    try:
+        out = list(values)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be three finite values") from exc
+    if len(out) != 3 or isinstance(values, (str, bytes, bytearray, dict, set)):
         raise ValueError(f"{name} must be three finite values")
-    return [float(v) for v in out]
+    return [_finite_number(v, name) for v in out]
 
 
 def assembly_drag_moment_nm(hydro: dict[str, Any], velocity_m_s: Iterable[float], *,
@@ -1376,8 +1453,8 @@ def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
     points that bracket it; a part outside the profile is refused, not
     extrapolated. The current used at each part is returned in
     ``current_by_part_m_s``. Wave-current interaction is not modelled here:
-    the profile is added to the wave velocity as given. For a uniform current,
-    build the wave with :func:`doppler_airy_wave` to Doppler-shift it.
+    the profile is added to the wave velocity as given. Build the wave with
+    :func:`doppler_airy_wave` for a uniform or profile-based Doppler shift.
     """
     current = _three_finite(current_m_s, "current_m_s")
     profile = None
@@ -1422,7 +1499,7 @@ def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
         "not_established": [
             "fluid inertia load from the wave acceleration: see assembly_wave_inertia",
             "wave-current interaction: the current (uniform or profile) is added to the wave "
-            "velocity as given; a uniform current's Doppler shift is in doppler_airy_wave",
+            "velocity as given. Apply the Doppler shift with doppler_airy_wave",
             "slam at the surface crossing, shielding between parts and the spar parts",
         ],
     }
