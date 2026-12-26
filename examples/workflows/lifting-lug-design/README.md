@@ -3,12 +3,12 @@
 Screens a circular **padeye (lifting lug)** under a sling load against three governing failure modes, using AISC allowable-stress design:
 
 - **Pin-hole bearing**: `σ_b = P / (d_pin · t)` ≤ `0.90·Fy`
-- **Net-section tension** (two ligaments beside the hole): `σ_t = P / (2·t·(R − r))` ≤ `0.60·Fy`
+- **Net-section tension** uses `σ_t = P / A_eff` ≤ `0.45·Fy`. For each plate, AISC ASD (1989) D3 gives `A_eff,i = 2·t_i·min(R_i − r, 4·t_i, 1.6·r)`. Add the plate contributions.
 - **Shear tear-out** to the loaded edge: `τ = P / (2·t·(R − r))` ≤ `0.40·Fy`
 
 where `t` = main-plate thickness + 2·cheek-plate thickness (total thickness at the hole), `R` = padeye outer radius (hole centre to loaded edge), `r` = hole radius, and `P = static_load · DAF · skew_factor · consequence_factor` is the factored sling load.
 
-The workflow reports each check's demand, allowable, and utilisation, names the governing check, and emits a top-level `screening_status` (pass/fail). The example drives an S355 padeye to a shear-tear-out-governed failure (utilisation ≈ 1.51). Bearing (1.25) and net tension (1.01) also fail.
+The workflow reports each check's demand, allowable, and utilisation, names the governing check, and emits a top-level `screening_status` (pass/fail). The example drives an S355 padeye to a shear-tear-out-governed failure (utilisation ≈ 1.51). Bearing (1.25) and net tension (1.47) also fail.
 
 The example specifies two-leg rigging without a spreader. Its SKL of 1.10 follows DNVGL-ST-E273, *2.7-3 Portable offshore units*, Edition April 2016, §3.5.5 (Lift points – in-plane loads), pp. 34–35; §3.5.4 addresses sling-length inaccuracies. The clause specifies minimum SKL of 1.10 for two/three legs and 1.33 for four matched legs (EN 13414-1 tolerances). The supplied 420 kN is already the most-loaded leg's static tension at the extreme CoG, including the sling-angle effect. SKL covers tolerance effects separately. `skew_load_factor` is required. When `num_slings` is supplied, the workflow
 checks the shared minimum and calculates load with the greater of the entered
@@ -46,7 +46,7 @@ For one padeye carrying 50 t offshore (40 mm plate, 100 mm radius, 60 mm hole, 5
 
 Run with `uv run python -m digitalmodel examples/workflows/lifting-lug-design/input.yml`.
 
-References: AISC ASD allowable stresses (0.60/0.40/0.90·Fy); DNVGL-ST-N001 (June 2016) 16.2, 16.8 and Appendix P.2; DNV 2.7-3 (May 2011) 3.4.3, 3.5 and Appendix A.
+References: AISC ASD (1989) D3 for net tension (0.45·Fy); DNVGL-ST-N001 (June 2016) 16.2, 16.8 and Appendix P.2; DNV 2.7-3 (May 2011) 3.4.3, 3.5 and Appendix A.
 
 The sling tension screen also requires an independently supplied extreme-CoG
 `most_loaded_share` or supported 2/3-leg CoG statics before an unqualified pass.

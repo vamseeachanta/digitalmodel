@@ -40,6 +40,10 @@ def check_inputs(inputs):
     for name in ("length_m", "beam_m", "scantling_draft_m", "draft_m"):
         if inputs[name] <= 0:
             raise ValueError(f"{name} must be positive")
+    if not 0 <= inputs["x_m"] <= inputs["length_m"]:
+        raise ValueError("x_m must lie within the ship length")
+    if abs(inputs["offset_starboard_m"]) > inputs["beam_m"] / 2:
+        raise ValueError("offset_starboard_m cannot exceed half the beam in magnitude")
 
 
 def _envelope(rows):

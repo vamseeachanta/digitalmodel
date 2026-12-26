@@ -2,7 +2,7 @@
 import math
 
 from .core import (REQUIRED, LOAD_FACTOR, RESISTANCE, RESULT, CodeEntry,
-                   CodeRun, ModuleEntry, OtherCode, Step, _number)
+                   CodeRun, ModuleEntry, NotAvailable, OtherCode, Step, _number)
 
 F105 = "DNV-RP-F105 (2006), free-span onset"
 C205 = "DNV-RP-C205 (2010), submerged onset boundary"
@@ -14,6 +14,8 @@ def check_inputs(inputs):
     for name, value in inputs.items():
         if name != "direction":
             _number(name, value)
+    if inputs["structural_damping"] >= 1:
+        raise ValueError("structural_damping must be a fraction below 1 for an oscillatory mode")
     # Source validation enforces geometry, factors and physical domains.
     _span(inputs)
 
@@ -32,7 +34,7 @@ def run(method):
         from digitalmodel.common.limits import within_limit
         from digitalmodel.orcaflex.viv_screening import VIVScreeningInput
         from digitalmodel.subsea.pipeline.free_span.span_onset_screening import SpanOnsetScreening
-        from digitalmodel.viv_lock_in_bands import CF_LOCK_IN_VR_LOW_MASS_RATIO, IL_LOCK_IN_VR
+        from digitalmodel.viv_lock_in_bands import CF_LOCK_IN_VR_LOW_MASS_RATIO, IL_LOCK_IN_KS_MAX, IL_LOCK_IN_VR
 
         inp, freq = _span(inputs)
         cf = inputs["direction"] == "cross_flow"
@@ -52,6 +54,8 @@ def run(method):
             passed = not (flags.cf_viv_onset if cf else flags.il_viv_onset)
             basis = "DNV-RP-F105 (February 2006), Sec. 4.3.5 / Fig. 4-2 (IL), 4.4.6 (CF); Table 2-2"
         else:
+            if not cf and ks > IL_LOCK_IN_KS_MAX:
+                raise NotAvailable(f"C205 pure in-line onset not established at Ks = {ks:.4g} > {IL_LOCK_IN_KS_MAX}")
             threshold = (CF_LOCK_IN_VR_LOW_MASS_RATIO if cf else IL_LOCK_IN_VR)[0]
             gamma = gamma_k = 1.0
             design_ks = ks
@@ -92,7 +96,7 @@ VIV_SCREENING = ModuleEntry(
     input_units={"od_m": "m", "wt_m": "m", "span_length_m": "m", "e_modulus_pa": "Pa",
                  "steel_density_kgm3": "kg/m3", "content_density_kgm3": "kg/m3",
                  "water_density_kgm3": "kg/m3", "current_velocity_ms": "m/s", "seabed_gap_m": "m",
-                 "structural_damping": "-", "gamma_on_IL": "-", "gamma_on_CF": "-", "gamma_k": "-"},
+                 "structural_damping": "fraction", "gamma_on_IL": "-", "gamma_on_CF": "-", "gamma_k": "-"},
     codes=(CodeEntry(F105, "digitalmodel.subsea.pipeline.free_span.span_onset_screening.SpanOnsetScreening.screening_flags",
                      run(F105), "factored onset"),
            CodeEntry(C205, "digitalmodel.viv_lock_in_bands", run(C205), "unfactored onset boundary")),
@@ -102,7 +106,7 @@ VIV_SCREENING = ModuleEntry(
         OtherCode("Shear7", "input generation and result processing present; no independent offline onset solver"),
         OtherCode("EN 1991-1-4", "wind-exposed member, not a submerged free span")),
     note="Physics: F105 IL onset depends on stability and CF onset on seabed proximity; "
-         "C205-based boundaries are fixed. Convention: F105 applies onset and stability factors. "
+         "C205 boundaries are fixed where applicable. Pure in-line onset requires Ks <= 1.8. Convention: F105 applies onset and stability factors. "
          "Frequency, mode and added mass are held common. These are implementation comparisons, "
          "not certification of editions or complete code checks. C205 IL onset is Sec. 9.6.3.2 (steady current).",
     check_inputs=check_inputs,

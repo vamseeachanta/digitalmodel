@@ -59,6 +59,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from numbers import Integral
 from typing import Sequence
 
 from digitalmodel.common import validate as _v
@@ -239,6 +240,7 @@ def built_up_section(rects: Sequence[Rectangle]) -> BuiltUpSection:
 
     Parallel-axis theorem: ``I = sum(b h^3/12) + sum(A (y - y_bar)^2)``.
     """
+    rects = [Rectangle(_v.finite("b", r.b), _v.finite("h", r.h), _v.finite("y", r.y)) for r in rects]
     area = sum(r.b * r.h for r in rects)
     _pos(area, "section area")
     ybar = sum(r.b * r.h * r.y for r in rects) / area
@@ -298,6 +300,7 @@ def combined_stress(fx: float, fy: float, fs: float) -> float:
     the result. No allowable is attached; compare with the limit of the code
     you work to.
     """
+    fx, fy, fs = _v.finite("fx", fx), _v.finite("fy", fy), _v.finite("fs", fs)
     return math.sqrt(fx * fx + fy * fy - fx * fy + 3.0 * fs * fs)
 
 
@@ -332,15 +335,19 @@ def api17d_padeye_design_load(mass_kg: float, lift_points: int, sling_angle_deg:
     force, so ``laf`` must be finite and at least 1: 1 gives the rule, above 1
     is a workbook margin not checked against an edition.
     """
-    _pos(mass_kg, "mass_kg")
+    mass_kg = _v.positive("mass_kg", mass_kg)
+    g = _v.positive("g", g)
+    if (not isinstance(lift_points, Integral) or isinstance(lift_points, bool)
+            or not 1 <= _v.finite("lift_points", lift_points) <= 4):
+        raise ValueError("lift_points must be an integer from 1 to 4")
+    laf = _v.real("laf", laf)
     if not (math.isfinite(laf) and laf >= 1.0):
         raise ValueError("laf must be finite and at least 1")
-    a = _sling_angle(sling_angle_deg)
+    a = _sling_angle(_v.finite("sling_angle_deg", sling_angle_deg))
     if lift_points == 1:
-        return single_point_factor * mass_kg * laf * g
-    if 2 <= lift_points <= 4:
-        return multi_point_factor * mass_kg / ((lift_points - 1) * math.cos(a)) * laf * g
-    raise ValueError("lift_points must be 1 to 4")
+        return _v.positive("single_point_factor", single_point_factor) * mass_kg * laf * g
+    factor = _v.positive("multi_point_factor", multi_point_factor)
+    return factor * mass_kg / ((int(lift_points) - 1) * math.cos(a)) * laf * g
 
 
 def dnv_shackle_wll(set_wll: float, lift_points: int, sling_angle_deg: float) -> float:
@@ -390,7 +397,8 @@ def api17d_weld_height(min_thickness: float, factor: float = 0.5) -> float:
 def api17d_clearance(design_load_n: float, threshold_n: float = 57_827.0,
                      large_mm: float = 25.4, small_mm: float = 12.7) -> float:
     """Clearance below the shackle, mm: 25.4 mm (1 in) above 57 827 N (13 000 lbf), else 12.7 mm."""
-    return large_mm if design_load_n > threshold_n else small_mm
+    load = _v.non_negative("design_load_n", design_load_n)
+    return large_mm if load > _v.positive("threshold_n", threshold_n) else small_mm
 
 
 def api17d_padeye_height(flange_width: float, weld_height: float, clearance: float) -> float:
@@ -463,9 +471,9 @@ def api17d_weld_stresses(load_n: float, sling_angle_deg: float, weld_height: flo
     degrees. ``static_sling_load_n`` is the unfactored sling load; set
     ``side_load_fraction`` to 0 to omit the side force.
     """
-    _nonneg(load_n, "load_n")
-    _nonneg(static_sling_load_n, "static_sling_load_n")
-    _nonneg(side_load_fraction, "side_load_fraction")
+    load_n = _v.non_negative("load_n", load_n)
+    static_sling_load_n = _v.non_negative("static_sling_load_n", static_sling_load_n)
+    side_load_fraction = _v.non_negative("side_load_fraction", side_load_fraction)
     a = _sling_angle(sling_angle_deg)
     h = _pos(weld_height, "weld_height")
     length = _pos(length, "length")

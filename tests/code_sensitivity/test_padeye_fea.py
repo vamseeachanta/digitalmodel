@@ -529,3 +529,92 @@ def test_end_at_maximum_claim_is_not_exclusive_and_every_endpoint_is_pinned():
         assert "the curve the two 1 mm curves" not in text
     assert "Both 1 mm curves end at their largest load" in template
     assert "(the two 1 mm curves end at their largest load" in committed
+
+
+def test_plastic_ladder_must_match_case_yield():
+    case = code_sensitivity("lifting_padeye", dict(PADEYE, yield_strength_mpa=275), N001)
+    with pytest.raises(ValueError, match="yield"):
+        report_parts(results(), case)
+
+
+@pytest.mark.parametrize("include_su", [False, True])
+def test_su_comparison_uses_only_the_470_mpa_case(include_su):
+    data = results()
+    runs = data["plastic"]["runs"]
+    su = runs.pop()
+    assert su["yield_mpa"] == 1.5 * 470 / 2.4
+    runs.append(dict(su, yield_mpa=335))
+    if include_su:
+        runs.append(su)
+    parts = report_parts(data, code_sensitivity("lifting_padeye", PADEYE, N001))
+    rows = [r for r in parts["fea"] if "1.5 Su/2.4" in r.basis]
+    assert len(rows) == (2 if include_su else 0)
+    assert all("293.8 MPa" in r.basis for r in rows)
+
+
+def test_findings_follow_the_load_and_pin_use():
+    case = code_sensitivity("lifting_padeye", dict(PADEYE, gross_mass_t=20, padeye_use="pin_rotates"), N001)
+    assert case["codes"][1]["value"] == pytest.approx(0.83383, abs=1e-5)
+    detail = report_parts(results(), case)["fea_detail"]
+    text = " ".join(detail.findings)
+    assert "2.7-3" in text and "PASS" in text and "fails on bearing" not in text
+    assert "beta = 1.0" in text
+    assert "does not bring" not in " ".join(detail.limits)
+
+
+@pytest.mark.parametrize("key", ["pm_mpa", "pm_pb_mpa"])
+@pytest.mark.parametrize("line", ["net", "tearout"])
+def test_incomplete_section_has_no_governing_ratio(line, key):
+    run = {name: dict(pm_mpa=100., pm_pb_mpa=120.) for name in ("net", "tearout")}
+    for bad in (math.nan, -1.):
+        run[line][key] = bad
+        with pytest.raises(ValueError):
+            section_utilisation(run, 200.)
+
+
+def test_zero_stress_limit_is_invalid():
+    line = dict(pm_mpa=100., pm_pb_mpa=120.)
+    with pytest.raises(ValueError):
+        section_utilisation(dict(net=line, tearout=line), 0.)
+
+
+@pytest.mark.parametrize("load,factor", [(-800, 1.5), (800, False), (800, 0)])
+def test_invalid_load_ratios(load, factor):
+    with pytest.raises((ValueError, TypeError)):
+        limit_utilisation(1000, load, factor)
+    assert limit_utilisation(1000, 800, 1.5) == 1.2
+
+
+@pytest.mark.parametrize("path,threshold", [
+    ([[0, .004], [10, .004]], math.nan), ([[0], [10]], .002),
+    ([[0, .004], [10, .004], [2, 0], [5, 0]], .002), ([[0, 1], [0, 1], [1, 1]], .002)])
+def test_invalid_strain_paths(path, threshold):
+    with pytest.raises(ValueError):
+        fraction_above(path, threshold)
+
+
+@pytest.mark.parametrize("change", [dict(yield_mpa=True), dict(base_depth_mm=math.nan),
+                                    dict(poisson=.6), dict(poisson=-1), dict(travel_substeps=10.5),
+                                    dict(tangent_mpa=False), dict(pin_travel_mm=math.inf)])
+def test_no_deck_for_invalid_properties(change):
+    with pytest.raises((ValueError, TypeError)):
+        PadeyeFe(50, 80, 82, 100, 800, 1, "contact", **{"yield_mpa": 355, **change})
+
+
+def test_rising_intermediate_curve_cannot_establish_mesh_change():
+    data = results()
+    run = data["plastic"]["runs"][1]
+    assert run["element_mm"] == 2
+    run["curve"] = synthetic_record([0., 1000., 1400., 1450.], [0., 1., 2., 3.])["curve"]
+    assert limit_load(run)["limit_kn"] is None
+    with pytest.raises(ValueError, match="mesh"):
+        report_parts(data, code_sensitivity("lifting_padeye", PADEYE, N001))
+
+
+def test_solution_evidence_for_another_file_does_not_certify_prepared_input():
+    case = code_sensitivity("lifting_padeye", PADEYE, N001)
+    parts = report_parts(results(), case)
+    del parts["preparation"]  # automatically prepared screening deck differs from the solved deck
+    doc = render_report(case, **parts)
+    assert "Prepared FE input (not solved)" in doc
+    assert "was solved for the values above" not in doc

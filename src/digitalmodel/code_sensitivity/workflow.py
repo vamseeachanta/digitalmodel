@@ -13,7 +13,8 @@ code spread and sign-off, FEA capacity, working behind (``code_sensitivity.repor
 from __future__ import annotations
 
 import json
-from pathlib import Path
+
+from digitalmodel.common.output_paths import output_paths
 
 from . import code_sensitivity
 
@@ -31,17 +32,15 @@ def router(cfg: dict) -> dict:
     output_cfg = dict(settings.get("outputs") or {})
     result = code_sensitivity(settings["module"], settings.get("inputs") or {}, settings["code"])
     payload = {**({"case": settings["case"]} if settings.get("case") else {}), "result": result}
-    directory = Path(output_cfg.get("directory", "results/code_sensitivity"))
-    if not directory.is_absolute():
-        directory = Path(cfg.get("_config_dir_path", Path.cwd())) / directory
-    directory.mkdir(parents=True, exist_ok=True)
-    path = directory / output_cfg.get("summary_json", "code_sensitivity_summary.json")
+    path, report_path = output_paths(cfg, output_cfg, "results/code_sensitivity",
+                                     "code_sensitivity_summary.json", html=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     payload["summary_json"] = str(path)
-    if output_cfg.get("report_html"):
+    if report_path is not None:
         from .report import write_report
 
-        report = write_report(result, directory / output_cfg["report_html"],
+        report = write_report(result, report_path,
                               revision=output_cfg.get("report_revision"))
         payload["report_html"] = str(report)
     cfg["code_sensitivity"] = payload

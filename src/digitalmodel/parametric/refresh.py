@@ -54,7 +54,7 @@ STANDARDS: dict[str, list[dict[str, str]]] = {
     "span_rectification": [{"id": "DNV-RP-F105", "edition": "2006-02"}],
     # Public wind-cable scope reference; no MBR factor or clause is established.
     "fowt_mooring": [{"id": "DNV-ST-0359", "edition": "2025-12"}],
-    "lifting_lug": [{"id": "AISC-360-ASD", "edition": "2016"}],
+    "lifting_lug": [{"id": "AISC-ASD", "edition": "1989"}],
     "pile_capacity": [{"id": "API-RP-2GEO", "edition": "2011"}],
     "anchor_capacity": [{"id": "DNV-RP-E303", "edition": "2005"}],
     "spectral_fatigue": [{"id": "DNV-RP-C203", "edition": "2011-10"},

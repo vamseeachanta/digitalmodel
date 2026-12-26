@@ -37,8 +37,9 @@ def _run(tmp_path, standard, load, **lug):
 
 
 @pytest.mark.parametrize("standard, load, design_load, governing, utilization, status", [
-    ("AISC ASD", {**AISC_LOAD, "consequence_factor": 1.0}, 664, "pin_bearing", 0.92, "pass"),
-    ("AISC ASD", {**AISC_LOAD, "consequence_factor": 1.3}, 863, "pin_bearing", 1.20, "fail"),
+    # AISC ASD (1989) D3: 2 x 48 x 40 mm² at 0.45 x 345 MPa.
+    ("AISC ASD", {**AISC_LOAD, "consequence_factor": 1.0}, 664, "net_tension", 1.114, "fail"),
+    ("AISC ASD", {**AISC_LOAD, "consequence_factor": 1.3}, 863, "net_tension", 1.448, "fail"),
     ("DNVGL-ST-N001", N001_LOAD, 1122, "shear_tearout", 1.14, "fail"),
     ("DNV 2.7-3", DNV_LOAD, 1373, "pin_bearing", 2.83, "fail"),
 ])

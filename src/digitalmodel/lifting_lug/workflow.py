@@ -12,7 +12,7 @@
 The AISC check covers three failure modes of a circular padeye:
 
 - Pin-hole bearing:        sigma_b = P / (d_pin * t) <= 0.90 * Fy
-- Net-section tension:     sigma_t = P / A           <= 0.60 * Fy
+- Net-section tension:     sigma_t = P / A_eff       <= 0.45 * Fy (1989 D3)
 - Shear tear-out to edge:  tau     = P / A           <= 0.40 * Fy
 
 where t = main-plate thickness + 2 * cheek-plate thickness (total thickness at
@@ -48,11 +48,12 @@ from digitalmodel.lifting_lug.code_checks import (
 from digitalmodel.lifting_lug.mechanics import plate_demands_mpa
 from digitalmodel.orcaflex.installation_analysis import _SKL_BY_LEG_COUNT, _SKL_REFERENCE
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.output_paths import output_paths
 from digitalmodel.common import validate as _v
 
 # AISC allowable-stress factors on yield.
 BEARING_FACTOR = 0.90
-TENSION_FACTOR = 0.60
+TENSION_FACTOR = 0.45
 SHEAR_FACTOR = 0.40
 AISC = "AISC ASD"
 
@@ -70,16 +71,18 @@ def design_load_kn(
     static_load_kn: float,
     dynamic_amplification: float,
     skew_factor: float,
-    consequence_factor: float = 1.0,
+    consequence_factor: float,
 ) -> float:
     """Factored sling load P = static * DAF * skew * consequence."""
-    if static_load_kn <= 0.0:
-        raise ValueError("static_load_kN must be positive")
-    if dynamic_amplification <= 0.0:
-        raise ValueError("dynamic_amplification_factor must be positive")
-    if skew_factor <= 0.0:
-        raise ValueError("skew_load_factor must be positive")
-    if not math.isfinite(consequence_factor) or consequence_factor < 1.0:
+    static_load_kn = _v.positive("static_load_kN", static_load_kn)
+    dynamic_amplification = _v.finite("dynamic_amplification_factor", dynamic_amplification)
+    skew_factor = _v.finite("skew_load_factor", skew_factor)
+    consequence_factor = _v.finite("consequence_factor", consequence_factor)
+    if dynamic_amplification < 1.0:
+        raise ValueError("dynamic_amplification_factor must be >= 1.0")
+    if skew_factor < 1.0:
+        raise ValueError("skew_load_factor must be >= 1.0")
+    if consequence_factor < 1.0:
         raise ValueError("consequence_factor must be finite and >= 1.0")
     return static_load_kn * dynamic_amplification * skew_factor * consequence_factor
 
@@ -99,7 +102,8 @@ def lug_checks(
 
     ``total_thickness_mm`` is the main plate plus both cheek plates and
     ``cheek_thickness_mm`` one cheek plate. Net tension and tear-out count each
-    plate over its own radius, A = 2 * sum(n_i * t_i * (R_i - r)) (#6865);
+    plate over its own radius. AISC ASD (1989) D3 caps each net ligament at
+    the smaller of four plate thicknesses and 0.8 hole diameters.
     ``cheek_radius_mm=None`` means the cheeks reach ``outer_radius_mm``.
     Accepted: real finite numbers (NumPy too), load >= 0 kN, every length and the
     yield > 0, cheek thickness >= 0 leaving a main plate, and r < cheek radius <=
@@ -123,11 +127,13 @@ def lug_checks(
         raise ValueError("cheek_radius_mm must exceed the hole radius and not exceed outer_radius_mm")
     # Circular outline: width is two radii and centre-to-edge distance is R.
     demands = plate_demands_mpa(load, thickness, pin, hole, 2.0 * radius, radius)
-    net, tearout = demands.net_tension, demands.shear_tearout
-    if cheek_t > 0.0 and cheek_r != radius:  # main plate once, two cheeks at their own radius
-        main_t, r = thickness - 2.0 * cheek_t, hole / 2.0
-        area_mm2 = 2.0 * (main_t * (radius - r) + 2.0 * cheek_t * (cheek_r - r))
-        net = tearout = 1000.0 * load / area_mm2  # kN to N; N/mm2 = MPa
+    main_t, r = thickness - 2.0 * cheek_t, hole / 2.0
+    layers = ((main_t, radius), (cheek_t, cheek_r), (cheek_t, cheek_r))
+    effective = 2 * sum(t * min(rad - r, 4 * t, 0.8 * hole) for t, rad in layers)
+    net = 1000.0 * load / effective
+    tearout = demands.shear_tearout
+    if cheek_t > 0.0 and cheek_r != radius:
+        tearout = 1000.0 * load / (2 * sum(t * (rad - r) for t, rad in layers))
     return [
         _check("pin_bearing", demands.pin_bearing, BEARING_FACTOR * fy),
         _check("net_tension", net, TENSION_FACTOR * fy),
@@ -167,8 +173,8 @@ def router(cfg: dict) -> dict:
 def _run_aisc(lug: dict[str, Any], load: dict[str, Any]) -> dict[str, Any]:
     if "skew_load_factor" not in load:
         raise ValueError("skew_load_factor is required; no implicit skew allowance")
-    entered_skl = float(load["skew_load_factor"])
-    if not math.isfinite(entered_skl) or entered_skl < 1.0:
+    entered_skl = _v.finite("skew_load_factor", load["skew_load_factor"])
+    if entered_skl < 1.0:
         raise ValueError("skew_load_factor must be finite and >= 1.0")
     legs = load.get("num_slings")
     if legs is not None and (type(legs) is not int or legs not in (1, 2, 3, 4)):
@@ -183,36 +189,36 @@ def _run_aisc(lug: dict[str, Any], load: dict[str, Any]) -> dict[str, Any]:
             "consequence_factor is required; DNVGL-ST-N001 (2016) Table 16-5 gives "
             "1.30 for lift points. Enter 1.0 only if static_load_kN already includes it"
         )
-    consequence = float(load["consequence_factor"])
+    consequence = _v.finite("consequence_factor", load["consequence_factor"])
     warnings = []
-    if load.get("dynamic_amplification_factor") is None:
+    if "dynamic_amplification_factor" not in load:
         warnings.append("dynamic_amplification_factor not given: 1.0 used, no dynamic allowance")
     if consequence == 1.0:
         warnings.append("consequence_factor is 1.0: no allowance for failure of the lift point")
-    dynamic = float(load.get("dynamic_amplification_factor") or 1.0)
+    dynamic = load.get("dynamic_amplification_factor", 1.0)
     p_design = design_load_kn(
-        static_load_kn=float(load["static_load_kN"]),
+        static_load_kn=load["static_load_kN"],
         dynamic_amplification=dynamic,
         skew_factor=governing_skl,
         consequence_factor=consequence,
     )
-    cheek_t = lug.get("cheek_plate_thickness_mm", 0.0)
-    total_thickness = float(lug["plate_thickness_mm"]) + 2.0 * float(cheek_t)
-    if float(cheek_t) > 0.0 and lug.get("cheek_plate_radius_mm") is None:
+    cheek_t = _v.non_negative("cheek_plate_thickness_mm", lug.get("cheek_plate_thickness_mm", 0.0))
+    total_thickness = _v.positive("plate_thickness_mm", lug["plate_thickness_mm"]) + 2.0 * cheek_t
+    if cheek_t > 0.0 and lug.get("cheek_plate_radius_mm") is None:
         warnings.append("cheek_plate_radius_mm not given: cheek plates counted at outer_radius_mm")
     checks = lug_checks(
         design_load_kn=p_design,
         total_thickness_mm=total_thickness,
-        pin_diameter_mm=float(lug["pin_diameter_mm"]),
-        hole_diameter_mm=float(lug["hole_diameter_mm"]),
-        outer_radius_mm=float(lug["outer_radius_mm"]),
-        yield_strength_mpa=float(lug["yield_strength_mpa"]),
+        pin_diameter_mm=lug["pin_diameter_mm"],
+        hole_diameter_mm=lug["hole_diameter_mm"],
+        outer_radius_mm=lug["outer_radius_mm"],
+        yield_strength_mpa=lug["yield_strength_mpa"],
         cheek_thickness_mm=cheek_t,
         cheek_radius_mm=lug.get("cheek_plate_radius_mm"),
     )
 
     return {
-        "standard": "AISC ASD allowable stresses; load factors as entered",
+        "standard": "AISC ASD (1989), D3 pin-connected net tension, load factors as entered",
         "load_factors": _factor_rows([
             LoadFactor("dynamic", dynamic, "input" if
                        load.get("dynamic_amplification_factor") is not None else "not given"),
@@ -310,12 +316,7 @@ def _refuse(load: dict[str, Any], standard: str, reasons: dict[str, str]) -> Non
 
 
 def _write_summary(cfg: dict, output_cfg: dict, payload: dict[str, Any]) -> Path:
-    directory = Path(output_cfg.get("directory", "results/lifting_lug"))
-    if not directory.is_absolute():
-        directory = Path(cfg.get("_config_dir_path", Path.cwd())) / directory
-    directory.mkdir(parents=True, exist_ok=True)
-    summary_path = directory / output_cfg.get(
-        "summary_json", "lifting_lug_summary.json"
-    )
+    summary_path, _ = output_paths(cfg, output_cfg, "results/lifting_lug", "lifting_lug_summary.json")
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     return summary_path

@@ -83,7 +83,7 @@ def test_the_cause_is_the_safety_format():
 
 
 def test_ec3_inputs_move_only_the_ec3_row():
-    base, cold = run(), run(ec3_buckling_curve="c", ec3_load_factor=1.5, ec3_gamma_m1=1.1)
+    base, cold = run(), run(manufacturing_route="cold_formed", ec3_buckling_curve="c", ec3_load_factor=1.5, ec3_gamma_m1=1.1)
     assert row(cold, API)["value"] == row(base, API)["value"]
     assert row(cold, EC3)["value"] == pytest.approx(ec3_hand(0.49, 1.5, 1.1), rel=1e-9)
 
@@ -115,3 +115,19 @@ def test_report_renders_with_tested_inputs():
     assert not any(a["unusual"] for a in input_assessments(res))
     html = render_report(res)
     assert "Sign-off" in html and "Appendix" in html and "ISO 19902" in html
+
+
+def test_ec3_curve_depends_on_grade_and_route():
+    with pytest.raises(ValueError, match="curve"):
+        run(yield_strength_mpa=355, axial_force_kn=3200, ec3_buckling_curve="a0")
+    assert row(run(yield_strength_mpa=355, axial_force_kn=3200), EC3)["value"] == pytest.approx(1.058168)
+    high = run(yield_strength_mpa=460, axial_force_kn=3400)
+    assert row(high, EC3)["value"] == pytest.approx(.969131)
+    assert "S460" in row(high, EC3)["notes"][0]
+    with pytest.raises(ValueError, match="curve"):
+        run(manufacturing_route="cold_formed", ec3_buckling_curve="a")
+
+
+def test_api_inclusive_dt_limit_in_metric_units():
+    result = run(outside_diameter_mm=3300, wall_thickness_mm=11, yield_strength_mpa=355, axial_force_kn=3200)
+    assert row(result, API)["value"] == pytest.approx(.198838, abs=1e-6)

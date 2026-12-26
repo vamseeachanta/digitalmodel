@@ -39,6 +39,7 @@ from typing import Mapping
 
 import numpy as np
 
+from digitalmodel.common import validate as _v
 from digitalmodel.solvers.calculix.stress_linearization import equivalent, linearize
 
 LOAD_MODELS = ("cosine", "contact")
@@ -70,20 +71,22 @@ class PadeyeFe:
     def __post_init__(self) -> None:
         if self.load_model not in LOAD_MODELS:
             raise ValueError(f"load_model must be one of {LOAD_MODELS}")
+        for name in ("plate_thickness_mm", "pin_diameter_mm", "hole_diameter_mm", "outer_radius_mm",
+                     "load_kn", "element_mm", "youngs_modulus_mpa", "pin_travel_mm"):
+            _v.positive(name, getattr(self, name))
+        if not -1 < _v.finite("poisson", self.poisson) < 0.5:
+            raise ValueError("poisson must lie in (-1, 0.5)")
+        if self.base_depth_mm is not None:
+            _v.positive("base_depth_mm", self.base_depth_mm)
+        if (not isinstance(self.travel_substeps, numbers.Integral)
+                or isinstance(self.travel_substeps, (bool, np.timedelta64)) or self.travel_substeps < 10):
+            raise ValueError("travel_substeps must be an integer of at least 10")
+        if _v.non_negative("tangent_mpa", self.tangent_mpa) >= self.youngs_modulus_mpa:
+            raise ValueError("tangent_mpa must lie in [0, E)")
         if self.yield_mpa is not None:
             if self.load_model != "contact":
                 raise ValueError("the elastic-plastic solve uses the pin-contact model")
-            if not (math.isfinite(self.yield_mpa) and self.yield_mpa > 0.0):
-                raise ValueError("yield_mpa must be finite and positive")
-            if not (0.0 <= self.tangent_mpa < self.youngs_modulus_mpa):
-                raise ValueError("tangent_mpa must lie in [0, E)")
-            if not (self.pin_travel_mm > 0.0 and self.travel_substeps >= 10):
-                raise ValueError("pin_travel_mm must be positive and travel_substeps at least 10")
-        for name in ("plate_thickness_mm", "pin_diameter_mm", "hole_diameter_mm", "outer_radius_mm",
-                     "load_kn", "element_mm", "youngs_modulus_mpa"):
-            value = getattr(self, name)
-            if isinstance(value, bool) or not math.isfinite(value) or value <= 0.0:
-                raise ValueError(f"{name} must be finite and positive")
+            _v.positive("yield_mpa", self.yield_mpa)
         if self.pin_diameter_mm > self.hole_diameter_mm:
             raise ValueError("pin_diameter_mm must not exceed hole_diameter_mm")
         if self.outer_radius_mm <= self.hole_diameter_mm / 2.0:
@@ -474,12 +477,8 @@ def at_load(record: Mapping, load_kn: float, column: str) -> float | None:
 
 def limit_utilisation(limit_kn: float, design_kn: float, factor: float) -> float:
     """Factored design load over the limit load: ``factor x design / limit``."""
-    values = [float(v) for v in (limit_kn, design_kn, factor)]
-    if not all(math.isfinite(v) for v in values):
-        raise ValueError("limit, design load and factor must be finite")
-    if values[0] <= 0.0:
-        raise ValueError("the limit load must be positive")
-    return values[2] * values[1] / values[0]
+    return (_v.positive("factor", factor) * _v.positive("design_kn", design_kn)
+            / _v.positive("limit_kn", limit_kn))
 
 
 def fraction_above(path, threshold: float) -> float:
@@ -488,12 +487,13 @@ def fraction_above(path, threshold: float) -> float:
     ``path`` rows are (s, ..., value): the first column is the position along the path and the last
     the value. Linear between sampled points.
     """
+    threshold = _v.finite("threshold", threshold)
     data = np.asarray(path, dtype=float)
-    if data.ndim != 2 or len(data) < 2 or not np.all(np.isfinite(data[:, [0, -1]])):
+    if data.ndim != 2 or data.shape[1] < 2 or len(data) < 2 or not np.all(np.isfinite(data[:, [0, -1]])):
         raise ValueError("path needs at least two finite rows of position and value")
     s, v = data[:, 0], data[:, -1] - threshold
     length = s[-1] - s[0]
-    if length <= 0.0:
+    if np.any(np.diff(s) <= 0):
         raise ValueError("path positions must increase")
     above = 0.0
     for s0, s1, v0, v1 in zip(s, s[1:], v, v[1:]):
@@ -723,8 +723,11 @@ def _finest(results: Mapping, code: str, model: str) -> dict:
 def section_utilisation(run: Mapping, limit_mpa: float) -> dict:
     """ASME VIII-2 5.2.2 format with S = ``limit_mpa``: Pm <= S and Pm + Pb <= 1.5S on both lines."""
     labels = {"tearout": "tear-out", "net": "net section"}
-    parts = {f"{labels[name]} Pm": run[name]["pm_mpa"] / limit_mpa for name in labels}
-    parts.update({f"{labels[name]} Pm+Pb": run[name]["pm_pb_mpa"] / (1.5 * limit_mpa) for name in labels})
+    limit_mpa = _v.positive("limit_mpa", limit_mpa)
+    stresses = {(label, key): _v.non_negative(f"{name} {key}", run[name][key])
+                for name, label in labels.items() for key in ("pm_mpa", "pm_pb_mpa")}
+    parts = {f"{label} Pm": stresses[label, "pm_mpa"] / limit_mpa for label in labels.values()}
+    parts.update({f"{label} Pm+Pb": stresses[label, "pm_pb_mpa"] / (1.5 * limit_mpa) for label in labels.values()})
     governing = max(parts, key=parts.get)
     return {"parts": parts, "governing": governing, "value": parts[governing]}
 
@@ -744,7 +747,7 @@ def _code_checks(result: Mapping) -> dict[str, list[dict]]:
     return out
 
 
-def _plastic_runs(results: Mapping) -> tuple[list[dict], dict | None, dict | None, dict]:
+def _plastic_runs(results: Mapping, fy: float) -> tuple[list[dict], dict | None, dict | None, dict]:
     """The tangent-modulus ladder (coarse to fine), the zero-tangent check, the 1.5S = 1.5 Su/2.4 run."""
     block = results["plastic"]
     runs = block["runs"]
@@ -753,10 +756,12 @@ def _plastic_runs(results: Mapping) -> tuple[list[dict], dict | None, dict | Non
         if isinstance(travel, bool) or not isinstance(travel, numbers.Real) or not (
                 math.isfinite(travel) and travel > 0.0):
             raise ValueError(f"pin_travel_mm must be a finite positive number, got {travel!r}")
-    ladder = sorted((r for r in runs if r["tangent_mpa"] == TANGENT_MPA and r["yield_mpa"] == YIELD_MPA),
+    ladder = sorted((r for r in runs if r["tangent_mpa"] == TANGENT_MPA and r["yield_mpa"] == fy),
                     key=lambda r: -r["element_mm"])
-    zero = next((r for r in runs if r["tangent_mpa"] == 0.0), None)
-    su = next((r for r in runs if r["yield_mpa"] != YIELD_MPA), None)
+    if not ladder:
+        raise ValueError(f"limit load not established for case yield {fy:g} MPa")
+    zero = next((r for r in runs if r["tangent_mpa"] == 0.0 and r["yield_mpa"] == fy), None)
+    su = next((r for r in runs if r["yield_mpa"] == YIELD_15S_SU_MPA and r["tangent_mpa"] == TANGENT_MPA), None)
     return ladder, zero, su, block
 
 
@@ -775,6 +780,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
 
     from digitalmodel.common.limits import within_limit
     from digitalmodel.reporting.display import format_ratio as fr
+    from digitalmodel.lifting_lug.code_checks import N001_BETA
     from .fea_capacity import FEA, PADEYE_ROWS, CapacityRow, FeaPreparation
     from .report import FeaDetail, Figure, fmt_number as fn
 
@@ -788,7 +794,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
     design = {c: codes[c]["steps"]["design load"]["value"] for c in codes}
     stress_limit = {c: codes[c]["steps"]["allowable stress"]["value"] for c in codes}
 
-    ladder, zero, su, block = _plastic_runs(results)
+    ladder, zero, su, block = _plastic_runs(results, fy)
     fine = ladder[-1]
     lim = limit_load(fine)
     pl = lim["limit_kn"]
@@ -797,7 +803,10 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
     lim_su = limit_load(su) if su else {"limit_kn": None}
     pl_su = lim_su["limit_kn"]
     ladder_limits = [limit_load(r)["limit_kn"] for r in ladder]
+    if len(ladder_limits) < 2 or None in ladder_limits:
+        raise ValueError("mesh convergence not established for incomplete limit-load ladder")
     mesh_change = change(ladder_limits)[-1]
+    refinement = f"{ladder[-2]['element_mm']:g} mm to {fine['element_mm']:g} mm"
     u523 = {c: limit_utilisation(pl, design[c], ASME_LOAD_FACTOR) for c in codes}
     u523_su = {c: limit_utilisation(pl_su, design[c], ASME_LOAD_FACTOR) for c in codes} if pl_su else {}
     factor = {c: fy / stress_limit[c] for c in codes}
@@ -814,7 +823,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         return c["name"].replace("shear_tearout", "tear-out").replace("pin_bearing", "bearing")
 
     def plastic_evidence(run, limit):
-        mesh = (f"ladder change 2 mm to 1 mm {pct_text(mesh_change)}" if run in ladder else
+        mesh = (f"ladder change {refinement} {pct_text(mesh_change)}" if run in ladder else
                 f"mesh change not verified: only the {run['element_mm']:g} mm mesh was solved at yield "
                 f"{fn(run['yield_mpa'])} MPa")
         return (f"{run['program']} batch MAPDL, {run['deck']} (SHA-256 {run['deck_sha256'][:16]}...), "
@@ -842,7 +851,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
             method_text(fine, pl, load, short),
             f"U = 1.5 P / P_L with P_L the largest load on the curve. {conditional}",
             "digitalmodel.code_sensitivity.padeye_fea.apdl_deck (yield_mpa) and limit_load",
-            value=u523[code], evidence=plastic_evidence(fine, lim)))
+            value=u523[code], evidence=plastic_evidence(fine, lim), deck_sha256=fine["deck_sha256"]))
         if pl_su:
             rows.append(CapacityRow(
                 FEA, f"Ratio in the ASME BPVC VIII-2 (2021) 5.2.3 format, not a 5.2.3 check; yield 1.5S = "
@@ -1012,7 +1021,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         f"All {TRAVEL_SUBSTEPS} displacement substeps converged and the largest load is the last sample "
         f"({lim['pin_uy_mm']:.2f} mm), so the curve still rises very slightly and the solve did not reach "
         "nonconvergence: this is the model's own stopping rule, not the 5.2.3 limit load. The largest "
-        f"load changes by {pct_text(mesh_change)} from the 2 mm to the 1 mm mesh"
+        f"load changes by {pct_text(mesh_change)} from {refinement}"
         + (f" and by {pct_text(abs(zero_lim - limit_load(ladder[-2])['limit_kn']) / zero_lim)} with a zero "
            "tangent modulus (2 mm), so the plateau is not hardening" if zero_lim else "") + ".",
         "Mechanism (a model interpretation of the strain field, not a code check and not a recorded "
@@ -1035,12 +1044,10 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         f"pressure, with a peak contact pressure of {cn['peak_contact_pressure_mpa']:.0f} MPa at the N001 load. "
         f"The N001 bearing formula gives "
         f"{next(c for c in checks[n] if c['name'] == 'pin_bearing')['demand_mpa']:.0f} MPa (it includes the "
-        "single-lift factor beta = 0.5) and 2.7-3 gives "
-        f"{next(c for c in checks[d] if c['name'] == 'pin_bearing')['demand_mpa']:.0f} MPa at its higher load.",
-        f"The 2.7-3 code fails on bearing ({fr(codes[d]['value'])}). In the FEA the hole crown yields under the "
-        "pin early, but the load keeps rising to the end of the solve, where the strain pattern is read as "
-        "tear-out of the head (a model interpretation): bearing alone does not set the largest load; the 2.7-3 "
-        f"ratio 1.5 P / P_L, {fr(u523[d])}, is read against that tear-out pattern instead.",
+        f"{inputs['padeye_use']} factor beta = {N001_BETA[inputs['padeye_use']]:.1f}) and 2.7-3 gives "
+        f"{next(c for c in checks[d] if c['name'] == 'pin_bearing')['demand_mpa']:.0f} MPa at its design load.",
+        f"2.7-3 {verdict(codes[d]['value'])}, governed by {code_governing(d)} "
+        f"({fr(codes[d]['value'])} against 1.0). The separate FE ratio 1.5 P / P_L is {fr(u523[d])}.",
         f"The load model matters more than the mesh: a cosine pressure under-predicts the elastic tear-out Pm+Pb "
         f"by {100 * (1 - cosine['tearout']['pm_pb_mpa'] / cn['tearout']['pm_pb_mpa']):.0f} % and the peak by "
         f"{100 * (1 - cosine['peak_seqv_mpa'] / cn['peak_seqv_mpa']):.0f} % against the pin-contact model "
@@ -1059,15 +1066,13 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         f"1.5S: ASME VIII-2 Class 2 takes S = min(Su/2.4, Sy/1.5) (assumed class; Class 1 uses Su/3.0 and "
         "is not considered). Su/2.4 governs below Su = 2.4 x fy / 1.5 = "
         f"{fn(2.4 * fy / 1.5)} MPa; at that Su the N001 ratio is already {fr(u523[n])}. Scaling the largest "
-        f"load in proportion to 1.5S (an estimate; only {fn(su['yield_mpa']) if su else fn(YIELD_15S_SU_MPA)} MPa "
-        f"and fy were solved) puts the N001 ratio at 1 near Su = {fn(su_cross)} MPa. With the minimum Su of S355 "
-        f"at this thickness, {SU_MIN_MPA:g} MPa (EN 10025-2), 1.5S = {fn(YIELD_15S_SU_MPA)} MPa. digitalmodel "
-        "holds no Su for this steel."
-        + (f" The two largest loads scale with the yield to {100 * abs(su_ratio - 1):.1f} %." if su_ratio else ""),
-        f"Yield {fy:g} MPa is the case input. EN 10025-2 gives S355 a minimum yield of "
-        f"{YIELD_50MM_MPA:g} MPa for a 50 mm plate (40 to 63 mm); with it the proportional estimate of the "
-        f"largest load is {fn(pl_335)} kN and the N001 ratio {fr(ASME_LOAD_FACTOR * design[n] / pl_335)}, even "
-        "when Su is high. A high Su alone does not bring a generic 50 mm S355 plate below 1.",
+        f"load in proportion to 1.5S gives an estimated N001 ratio of 1 near Su = {fn(su_cross)} MPa. "
+        "The tensile strength of the case steel is not established."
+        + (f" At Su = {SU_MIN_MPA:g} MPa, 1.5S = {fn(YIELD_15S_SU_MPA)} MPa. "
+           f"The two largest loads scale with the yield to {100 * abs(su_ratio - 1):.1f} %." if su_ratio else ""),
+        f"Yield {fy:g} MPa is the case input. For comparison, EN 10025-2 gives S355 a minimum yield of "
+        f"{YIELD_50MM_MPA:g} MPa for a 50 mm plate (40 to 63 mm). At that yield the proportional estimate "
+        f"of the largest load is {fn(pl_335)} kN and the N001 ratio {fr(ASME_LOAD_FACTOR * design[n] / pl_335)}.",
         "Plane stress in 2D: no through-thickness variation, no pin bending, no out-of-plane load (3 % of "
         "the sling force in both codes), no cheek plates and no welds.",
         f"The fixed base {2 * rr:g} mm (2R) below the hole centre and the straight sides are modelling choices; "
@@ -1104,7 +1109,9 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         "bars carry a verdict. The FEA bars are conditional comparisons: 1.5 x design load over the largest "
         "load on the curve, and the same load with the code's own factor.",
         svg=spread_svg(bars, "Code spread and FEA utilisation against 1.0"), link="fea-comparison")
-    curve_ends = "the two 1 mm curves end at their largest load, so no step past their peak is recorded"
+    curve_ends = ("the two 1 mm curves end at their largest load, so no step past their peak is recorded"
+                  if su and su["element_mm"] == fine["element_mm"] == 1 and lim_su["end_kn"] == pl_su
+                  and lim["end_kn"] == pl else "curve maxima are shown in the table")
     if zero:
         zc = zero["curve"]
         zi = max(range(len(zc)), key=lambda j: zc[j][0])
@@ -1139,8 +1146,8 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         plastic=tuple(plastic_rows),
         plastic_caption=(
             "Largest load: the largest load on the curve, accepted when it and every load over the last 1 mm of "
-            "pin travel lie within 0.5 % of each other. Brackets: change from the previous mesh; the "
-            f"{fn(YIELD_15S_SU_MPA)} MPa run has one mesh, so its mesh change is not verified. Plastic strain: the largest nodal "
+            "pin travel lie within 0.5 % of each other. Brackets show change from the previous mesh. "
+            "Single meshes do not establish convergence. Plastic strain is the largest nodal "
             "equivalent plastic strain in the plate at the N001 load."),
         plastic_figures=tuple(figures), spread_chart=chart, limits_title="Limits of the FE model")
     deck_path = Path(__file__).resolve().parents[3] / "docs/domains/lifting/padeye-fea" / fine["deck"]
@@ -1158,7 +1165,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
          f"Load: the N001 design load {design[n]:.1f} kN by force, in plane along the axis, through the pin "
          f"centre; then {fine['pin_travel_mm']:g} mm more pin displacement in {TRAVEL_SUBSTEPS} substeps.",
          "Base fixed 2R below the hole centre; this depth is a modelling choice, not a code input.",
-         "The other decks (linear ladder, 4 and 2 mm, the zero-tangent and the 1.5S = 1.5 Su/2.4 runs) are in "
+         "The other decks (linear ladder, 4 and 2 mm, and comparison runs) are in "
          "docs/domains/lifting/padeye-fea/decks."))
     picture = Figure(
         "Padeye of the code checks, to scale: plate, hole, pin, N001 design load and the sections checked "

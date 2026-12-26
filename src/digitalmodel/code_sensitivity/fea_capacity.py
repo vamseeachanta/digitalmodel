@@ -41,6 +41,7 @@ class CapacityRow:
     verdict: bool | None = None
     evidence: str = ""
     status: str = ""
+    deck_sha256: str | None = None
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:

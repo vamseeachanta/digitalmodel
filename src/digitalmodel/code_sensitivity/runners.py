@@ -52,6 +52,9 @@ CONTAINMENT_CHECK = {
 }
 
 
+_T1_CODES = {"DNV_ST_F101", "DNV_ST_F201"}
+
+
 def _code_and_edition(code_name: str) -> tuple[str, int | None]:
     """Split a wall code key such as ``DNV_ST_F101@2005`` into the code and its edition key."""
     name, _, edition = code_name.partition("@")
@@ -92,10 +95,19 @@ def _unevaluated(result) -> tuple[str, ...]:
 
 def wall_containment(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
     def run(inputs: Mapping[str, Any]) -> CodeRun:
+        if (_code_and_edition(code_name)[0] in _T1_CODES and
+                inputs["wall_thickness_m"] * (1 - inputs["fabrication_tolerance"]) <= inputs["corrosion_allowance_m"]):
+            raise NotAvailable("fabrication-reduced wall thickness t1 must be positive")
         result = _wall_analysis(code_name, inputs, internal=True)
         check = CONTAINMENT_CHECK.get(_code_and_edition(code_name)[0], "burst")
         utilisation = result.checks[check]
-        return CodeRun(utilisation, within_limit(utilisation, 1.0), _wall_steps(result.details[check]),
+        details = result.details[check]
+        steps = _wall_steps(details)
+        if check == "hoop_stress":  # PD 8010-2 uses p_d for demand, unlike ISO and ASME.
+            steps["applied differential pressure"] = steps.pop("design resistance")
+            resistance = 2 * details["sigma_allow"] * details["t_min"] / inputs["outside_diameter_m"]
+            steps["design resistance"] = Step(resistance / MPA, RESULT, "MPa")
+        return CodeRun(utilisation, within_limit(utilisation, 1.0), steps,
                        f"{result.code_reference}, {check} check", _unevaluated(result))
     return run
 
@@ -161,9 +173,12 @@ def wall_required(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
             result = _wall_analysis(code_name, {**inputs, "wall_thickness_m": wall_m}, internal=True)
             return result.checks[check], result
 
-        tolerance = inputs["fabrication_tolerance"]
+        uses_t1 = _code_and_edition(code_name)[0] in _T1_CODES
+        tolerance = inputs["fabrication_tolerance"] if uses_t1 else 0.0
         low = (inputs["corrosion_allowance_m"] + 1e-9) / (1.0 - tolerance)
         high = 0.499 * inputs["outside_diameter_m"]
+        if low >= high or evaluate(low)[0] < 1.0:
+            raise NotAvailable(f"no bracket for unity above the minimum remaining wall under {code_name}")
         if evaluate(high)[0] > 1.0:
             raise NotAvailable(f"no wall below D/2 meets the pressure under {code_name}")
         for _ in range(200):
@@ -245,6 +260,9 @@ def sn_damage(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], Co
         from digitalmodel.fatigue.damage import thickness_correction
 
         curve_id, curve = _library_curve(prefix, class_input, inputs)
+        if inputs["stress_range_mpa"] == 0:
+            return CodeRun(0.0, True, {}, _curve_basis(curve_id, curve),
+                           ("Zero stress range gives zero damage and no finite fatigue life.",))
         stress = float(thickness_correction(np.array([inputs["stress_range_mpa"]]), inputs["thickness_mm"],
                                             curve.thickness_ref, curve.thickness_exponent)[0])
         allowable = float(curve.cycles(stress))
@@ -332,8 +350,11 @@ def mooring_e301_2021(inputs: Mapping[str, Any]) -> CodeRun:
                            "give characteristic_capacity_kn to run it")
     if inputs["analysis"] != "dynamic":
         raise NotAvailable("dnv_e301_strength (July 2021) holds the time-domain factors only")
-    screen = dnv_e301_strength(pretension_kn=inputs["mean_tension_kn"],
-                               environmental_tension_kn=inputs["dynamic_tension_kn"], capacity_kn=capacity,
+    pre = inputs.get("pretension_kn")
+    if pre is None:
+        raise NotAvailable("give pretension_kn separately from mean tension for E301 (2021)")
+    environmental = inputs["mean_tension_kn"] - pre + inputs["dynamic_tension_kn"]
+    screen = dnv_e301_strength(pretension_kn=pre, environmental_tension_kn=environmental, capacity_kn=capacity,
                                consequence_class=inputs["consequence_class"], limit_state=_e301_condition(inputs))
     return CodeRun(screen.utilization, screen.passes, _strength_steps(screen, inputs, capacity is not None), screen.basis)
 
@@ -431,6 +452,13 @@ def _padeye_run(code: str, inputs: Mapping[str, Any]) -> CodeRun:
     from digitalmodel.lifting_lug import code_checks as cc
 
     dynamic, others, factors = _split_factors(code, inputs)
+    if code == "n001" and inputs["num_slings"] > 1:
+        import math
+
+        share, angle = inputs["most_loaded_share"], inputs["sling_angle_deg"]
+        if share is None or angle is None:
+            raise ValueError("multi-sling padeyes require most_loaded_share and sling_angle_deg")
+        others *= share / math.cos(math.radians(angle))
     design_load = inputs["gross_mass_t"] * cc.G_M_S2 * dynamic * others
     padeye = _padeye(inputs)
     if code == "n001":

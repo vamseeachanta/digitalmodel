@@ -282,3 +282,11 @@ def test_invalid_output_request_preserves_existing_report(tmp_path, filename, mo
     with pytest.raises(ValueError):
         write_structural_calc(path, "t", _checks(), pdf=mode)
     assert path.read_text() == "original"
+
+
+@pytest.mark.parametrize("missing", ["nan", " N/A ", "#N/A", "NULL", "None"])
+def test_missing_reference_tokens_cannot_pass(missing):
+    from digitalmodel.code_sensitivity.structural_calc import Check
+
+    with pytest.raises(ValueError, match="standard"):
+        Check("LC1", "bearing", missing, missing, missing, code=.9, status="PASS")

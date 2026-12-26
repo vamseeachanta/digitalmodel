@@ -449,3 +449,17 @@ def test_atomic_export_resolves_destination_before_staging(geometry, load, tmp_p
         "study.csv",
         "study.json",
     ]
+
+
+def test_roundoff_does_not_create_a_ligament(load):
+    geometry = study.Geometry(3, 6, 0, 3, 1.2, .25, "trial")
+    row = study._row(geometry, load, (1, .8, 1, 0))
+    assert row["status"] == "INVALID_GEOMETRY"
+    assert row["directions"]["positive"]["values"] is None
+
+
+def test_numpy_boolean_is_not_an_angle(geometry, load):
+    import numpy as np
+
+    with pytest.raises((TypeError, ValueError)):
+        study.demands(geometry, load, 1, 1, 1, np.bool_(True), 1)

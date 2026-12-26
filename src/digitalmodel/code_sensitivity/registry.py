@@ -26,7 +26,7 @@ from .towline import TOWLINE_MBL
 from .splash_allowance import SPLASH_CORROSION_ALLOWANCE
 from .bracelet_anode import BRACELET_ANODE_MASS
 from .plate_buckling import PLATE_LONGITUDINAL_BUCKLING
-from .core import REQUIRED, CodeEntry, ModuleEntry, OtherCode
+from .core import REQUIRED, CodeEntry, ModuleEntry, OtherCode, _number
 
 LRFD = "partial factors (LRFD)"
 WSD = "one design or usage factor (WSD)"
@@ -61,8 +61,6 @@ def _scope(code_name: str):
 
 
 def _check_wall_numbers(inputs: Mapping[str, Any]) -> None:
-    from .core import _number
-
     for name in WALL_UNITS:
         if name in inputs:
             _number(name, inputs[name])
@@ -76,6 +74,8 @@ def _check_wall(inputs: Mapping[str, Any]) -> None:
 
 def _check_required_wall(inputs: Mapping[str, Any]) -> None:
     _check_wall(inputs)
+    if not 0 <= inputs["fabrication_tolerance"] < 1:
+        raise ValueError("fabrication_tolerance must be in [0, 1)")
     if not inputs["internal_pressure_mpa"] > inputs["external_pressure_mpa"]:
         raise ValueError("the internal pressure must exceed the external pressure; there is no wall to require otherwise")
 
@@ -167,10 +167,14 @@ REQUIRED_WALL = ModuleEntry(
 
 
 def _check_sn(inputs: Mapping[str, Any]) -> None:
-    if inputs["environment"] not in ("air", "seawater_cp", "free_corrosion"):
-        raise ValueError("environment must be 'air', 'seawater_cp' or 'free_corrosion'")
-    if inputs["design_cycles"] is not None and not inputs["design_cycles"] > 0:
-        raise ValueError("design_cycles must be positive or None")
+    _check_sn_knee(inputs)
+    stress = _number("stress_range_mpa", inputs["stress_range_mpa"])
+    if stress < 0 or (stress == 0 and "design_cycles" in inputs):
+        raise ValueError("stress_range_mpa must be nonnegative and positive for finite fatigue life")
+    for name in ("thickness_mm", "block_cycles", "design_cycles"):
+        if name in inputs and not (name == "design_cycles" and inputs[name] is None):
+            if _number(name, inputs[name]) <= 0:
+                raise ValueError(f"{name} must be positive")
 
 
 SN_FATIGUE = ModuleEntry(
@@ -201,12 +205,6 @@ def _check_sn_knee(inputs: Mapping[str, Any]) -> None:
         raise ValueError("environment must be 'air', 'seawater_cp' or 'free_corrosion'")
 
 
-def _check_sn_damage(inputs: Mapping[str, Any]) -> None:
-    _check_sn_knee(inputs)
-    if not inputs["block_cycles"] > 0:
-        raise ValueError("block_cycles must be positive")
-
-
 _SN_CLASSES = {"dnv_class": "D", "api_class": "WJ", "bs_class": "D"}
 _SN_OTHER = (OtherCode("DNV-RP-C203 class T", "no library curve; class D holds the same constants"),
              OtherCode("BS 7608 class TJ", "no library curve in fatigue/sn_library.py"))
@@ -234,7 +232,7 @@ SN_FATIGUE_DAMAGE = ModuleEntry(
     note="One block of constant-range cycles; a history is the sum of its blocks, each run here. The class of each "
          "code is an input. The slope applied (m1 above the knee, m2 below), the knee, the thickness correction "
          "and the environment are each code's own; the verdict is damage at most 1.0 with no fatigue factor.",
-    check_inputs=_check_sn_damage,
+    check_inputs=_check_sn,
 )
 
 SN_FATIGUE_KNEE = ModuleEntry(
@@ -254,6 +252,10 @@ SN_FATIGUE_KNEE = ModuleEntry(
 
 
 def _check_mooring(inputs: Mapping[str, Any]) -> None:
+    if inputs["pretension_kn"] is not None:
+        mean = _number("mean_tension_kn", inputs["mean_tension_kn"])
+        if not 0 <= _number("pretension_kn", inputs["pretension_kn"]) <= mean:
+            raise ValueError("pretension_kn must lie between zero and mean_tension_kn")
     if inputs["condition"] not in ("intact", "damaged", "transient"):
         raise ValueError("condition must be 'intact', 'damaged' or 'transient'")
     if inputs["analysis"] not in ("quasi-static", "dynamic"):
@@ -270,18 +272,18 @@ MOORING_STRENGTH = ModuleEntry(
     higher_is_more_onerous=True,
     source_modules=(MOORING_SOURCE,),
     shared_inputs={"mean_tension_kn": REQUIRED, "dynamic_tension_kn": REQUIRED, "mbs_kn": REQUIRED,
-                   "characteristic_capacity_kn": None, "consequence_class": 1, "condition": "intact",
+                   "characteristic_capacity_kn": None, "pretension_kn": None, "consequence_class": 1, "condition": "intact",
                    "analysis": "dynamic"},
-    input_units={"mean_tension_kn": "kN", "dynamic_tension_kn": "kN", "mbs_kn": "kN", "characteristic_capacity_kn": "kN"},
+    input_units={"pretension_kn": "kN", "mean_tension_kn": "kN", "dynamic_tension_kn": "kN", "mbs_kn": "kN", "characteristic_capacity_kn": "kN"},
     codes=(
         CodeEntry("API RP 2SK (2005)", f"{MOORING_SOURCE}.api_2sk_strength", r.mooring_api_2sk, WSD),
         CodeEntry("DNV-OS-E301 (2010)", f"{MOORING_SOURCE}.dnv_e301_2010_strength", r.mooring_e301_2010, LRFD),
         CodeEntry("DNV-OS-E301 (2021)", f"{MOORING_SOURCE}.dnv_e301_strength", r.mooring_e301_2021, LRFD),
     ),
     other_codes=(OtherCode("ISO/DIS 19901-7 (2004 draft)", "no function"),),
-    note="API RP 2SK applies one safety factor to the maximum tension; DNV-OS-E301 applies partial factors to the "
-         "mean and dynamic tensions. Without characteristic_capacity_kn the 2010 function takes 0.95 of the breaking "
-         "strength and the 2021 function cannot run.",
+    note="API RP 2SK factors the maximum tension. E301 (2010) factors mean and dynamic tensions and defaults "
+         "to 0.95 MBS. E301 (2021) requires characteristic capacity and pretension. The environmental load "
+         "is the mean less pretension plus the dynamic increment.",
     check_inputs=_check_mooring,
 )
 
@@ -295,6 +297,11 @@ def _cp_scope(inputs: Mapping[str, Any]) -> str | None:
 
 
 def _check_cp(inputs: Mapping[str, Any]) -> None:
+    for name in ("surface_area_m2", "design_life_years"):
+        if _number(name, inputs[name]) <= 0:
+            raise ValueError(f"{name} must be positive")
+    if not 0 <= _number("coating_breakdown_factor", inputs["coating_breakdown_factor"]) <= 1:
+        raise ValueError("coating_breakdown_factor must be in [0, 1]")
     if inputs["structure_type"] not in ("structure", "pipeline"):
         raise ValueError("structure_type must be 'structure' or 'pipeline'")
 
@@ -340,6 +347,11 @@ def _check_lift(inputs: Mapping[str, Any]) -> None:
 
 def _check_padeye(inputs: Mapping[str, Any]) -> None:
     _check_lift(inputs)
+    if inputs["num_slings"] > 1:
+        if not 1 / inputs["num_slings"] - 1e-9 <= _number("most_loaded_share", inputs["most_loaded_share"]) <= 1:
+            raise ValueError("most_loaded_share must be between 1/num_slings and 1")
+        if not 0 <= _number("sling_angle_deg", inputs["sling_angle_deg"]) <= 60:
+            raise ValueError("sling_angle_deg must be between 0 and 60 degrees from vertical")
     if inputs["padeye_use"] not in ("single_lift", "multiple_lifts", "pin_rotates"):
         raise ValueError("padeye_use must be 'single_lift', 'multiple_lifts' or 'pin_rotates'")
 

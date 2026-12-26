@@ -415,7 +415,8 @@ def _lifting_lug_utilisation(point: dict[str, Any]) -> float:
     point, at a fixed reference padeye geometry. UC <= 1 passes."""
     from digitalmodel.lifting_lug.workflow import design_load_kn, lug_checks
 
-    factored = design_load_kn(float(point["static_load_kN"]), 2.0, 1.1)
+    # The atlas axis already includes the consequence factor (lifting-lug-atlas-query).
+    factored = design_load_kn(point["static_load_kN"], 2.0, 1.1, consequence_factor=1.0)
     checks = lug_checks(
         design_load_kn=factored,
         total_thickness_mm=float(point["plate_thickness_mm"]),

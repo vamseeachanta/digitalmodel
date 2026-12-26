@@ -1880,14 +1880,13 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert checks["shear_tearout"]["utilization"] == pytest.approx(
             1.51056338, rel=1e-6
         )
-        # 400.4 / 319.5 and 214.5 / 213.0 MPa
+        # 400.4 / 319.5 and 234.609375 / 159.75 MPa
         assert checks["pin_bearing"]["utilization"] == pytest.approx(1.25320814)
-        assert checks["net_tension"]["utilization"] == pytest.approx(1.00704225)
+        assert checks["net_tension"]["utilization"] == pytest.approx(234.609375 / 159.75)
         assert not any(check["passes"] for check in checks.values())
-        # shear demand equals tension demand (same area), lower allowable
-        assert checks["shear_tearout"]["demand_mpa"] == pytest.approx(
-            checks["net_tension"]["demand_mpa"]
-        )
+        # Full 70 mm shear ligaments, D3 effective net ligaments of 64 mm.
+        assert checks["shear_tearout"]["demand_mpa"] == pytest.approx(214.5)
+        assert checks["net_tension"]["demand_mpa"] == pytest.approx(234.609375)
         assert block["screening_status"] == "fail"
         assert cfg["screening_status"] == "fail"
     elif workflow["id"] == "inspection-planning":
@@ -2659,13 +2658,13 @@ def test_mudmat_bearing_capacity_factors_match_brinch_hansen():
 def test_lifting_lug_checks_match_closed_form():
     """AC6 validation gate for lifting-lug-design: the bearing, net-tension and
     shear tear-out demands equal the closed-form AISC padeye expressions, and
-    the allowables are the AISC factors on yield (0.90 / 0.60 / 0.40 Fy)."""
+    the allowables are the AISC factors on yield (0.90 / 0.45 / 0.40 Fy)."""
     from digitalmodel.lifting_lug.workflow import design_load_kn, lug_checks
 
     fy = 355.0
     t = 40.0
     d_pin, d_hole, r_outer = 75.0, 80.0, 110.0
-    p = design_load_kn(420.0, 2.0, 1.1)
+    p = design_load_kn(420.0, 2.0, 1.1, 1.0)
     assert p == pytest.approx(924.0)
 
     checks = {c.name: c for c in lug_checks(p, t, d_pin, d_hole, r_outer, fy)}
@@ -2677,9 +2676,9 @@ def test_lifting_lug_checks_match_closed_form():
     )
     assert checks["pin_bearing"].allowable_mpa == pytest.approx(0.90 * fy, rel=1e-12)
     assert checks["net_tension"].demand_mpa == pytest.approx(
-        p_n / (2.0 * t * ligament), rel=1e-12
+        p_n / (2.0 * t * min(ligament, 4 * t, .8 * d_hole)), rel=1e-12
     )
-    assert checks["net_tension"].allowable_mpa == pytest.approx(0.60 * fy, rel=1e-12)
+    assert checks["net_tension"].allowable_mpa == pytest.approx(0.45 * fy, rel=1e-12)
     assert checks["shear_tearout"].demand_mpa == pytest.approx(
         p_n / (2.0 * t * ligament), rel=1e-12
     )
