@@ -209,11 +209,11 @@
     }
   },
   "flexibility": {
-    "open_findings": {
-      "f15_subnormal_leg": "ZeroDivisionError: float division by zero",
-      "f16_huge_leg": "OverflowError: (34, 'Numerical result out of range')",
-      "f17_bool_leg": "accepted",
-      "f17_string_legs": "accepted"
+    "findings": {
+      "f15_subnormal_leg": "ValueError: leg_length_m squared underflows a float",
+      "f16_huge_leg": "ValueError: leg_length_m squared overflows a float",
+      "f17_bool_leg": "ValueError: leg_lengths_m must be a finite positive number",
+      "f17_string_legs": "ValueError: leg_lengths_m must be a sequence of numbers, not a string"
     },
     "screen": {
       "allowable_stress_range_mpa": 205.0,
