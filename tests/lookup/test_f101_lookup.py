@@ -1,11 +1,10 @@
 """DNV-RP-F101 Part A lookup table and its invariants on main (c143 pilot).
 
-The small grid below runs in well under a second. On main it breaks the
-invariants only at the cells listed in ``data/f101_known_violations_main.json``
-(the factored-depth region that #5749 fixes; see docs/lookup/f101/README.md).
-A violation outside that list fails. When #5749 merges the list is still a
-superset of what is found, so the tests stay green; the list can then be
-emptied.
+The small grid below runs in well under a second. Before #5749 it broke the
+invariants at the cells listed in ``data/f101_known_violations_main.json``
+(the factored-depth region; see docs/lookup/f101/README.md). #5749 is on main,
+and test_factored_depth_guard_leaves_no_invariant_violation now requires no
+violation at all; the list remains as the record of the pre-#5749 region.
 
 Regenerate the list (only after a reviewed change to the F101 code):
     DM_REGEN_F101_KNOWN=1 python -m pytest tests/lookup/test_f101_lookup.py
@@ -95,11 +94,22 @@ def test_no_nan_and_intact_matches_the_hoop_formula(table, report):
         assert r["p_intact_psi"] == pytest.approx(2 * t * f101.SMTS / (f101.D_IN - t))
 
 
-def test_check_finds_exactly_the_known_region_while_main_lacks_the_guard(report):
-    """Without the #5749 factored-depth guard, every listed cell is found."""
-    if f101.f101_cell(0.8, 0.3, 15.0)["p_allow_psi"] == 0.0:
-        pytest.skip("factored-depth guard present (#5749): the list is now a superset")
-    assert _keys(report) == _load_known()
+def test_factored_depth_guard_leaves_no_invariant_violation(report):
+    """The #5749 guard is on main, so the old skip here always fired, and the
+    known-violation list let the listed cells break again unnoticed: a guard
+    that applied only above gamma_d (d/t)* = 1.1 kept (0.8, 0.3, 15) at zero, so
+    the skip still fired, while the d/t 0.75 cells (1.0619) lost their guard.
+
+    Hand value at d/t = 0.8, L/sqrt(Dt) = 0.3, D/t = 15 (relative measurement,
+    std 0.08, normal safety class): gamma_d = 1.27904, epsilon_d = 1.00312, so
+    gamma_d (d/t)* = 1.27904 x (0.8 + 1.00312 x 0.08) = 1.12587 >= 1. The Part A
+    numerator 1 - gamma_d (d/t)* is then <= 0 and the allowable pressure is 0.
+    """
+    cell = f101.f101_cell(0.8, 0.3, 15.0)
+    assert cell["factored_depth"] == pytest.approx(1.27904 * (0.8 + 1.00312 * 0.08), rel=1e-12)
+    assert cell["p_allow_psi"] == 0.0
+    assert cell["beyond_depth_limit"]
+    assert _keys(report) == set()
 
 
 def test_review_counterexamples_are_caught_whenever_they_break_an_invariant():

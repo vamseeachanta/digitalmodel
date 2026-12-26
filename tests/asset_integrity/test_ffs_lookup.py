@@ -42,6 +42,30 @@ def test_pipe_router_methods(method, metric_name):
     assert r["verdict"] in ("ACCEPTABLE", "UNACCEPTABLE")
 
 
+@pytest.mark.parametrize("method, safe_psi", [
+    # X52 (SMYS 52,000 psi), D 20 in, t 0.5 in, d 0.15 in (d/t 0.3), L 6 in,
+    # z = L^2/(D t) = 3.6, safety factor 1.39 (ORNL Pub126720 eqs. 8, 10, 12;
+    # PHMSA corrosion-assessment report).
+    # B31G: M = sqrt(1 + 0.8 z) = 1.96977; flow stress 1.1 SMYS; area 2/3 d L:
+    # Pf = 1.1 x 52,000 x (2 t / D) x (1 - 0.2) / (1 - 0.2 / M) = 2546.56 psi,
+    # safe = 2546.56 / 1.39 = 1832.06 psi.
+    ("b31g", 1832.06),
+    # Modified B31G: M = sqrt(1 + 0.6275 z - 0.003375 z^2) = 1.79311; flow stress
+    # SMYS + 10,000 psi; area 0.85 d L:
+    # Pf = 62,000 x 0.05 x (1 - 0.255) / (1 - 0.255 / M) = 2692.39 psi, safe = 1936.97 psi.
+    ("modified_b31g", 1936.97),
+])
+def test_pipe_router_b31g_hand_values(method, safe_psi):
+    # The checks above hold for any positive pressure, so they could not tell
+    # the two B31G methods apart.
+    r = evaluate_query(
+        "pipe_corroded_strength", method=method, grade="X52",
+        D_in=20.0, t_in=0.5, d_in=0.15, L_in=6.0, maop_psi=900.0,
+    )
+    assert r["metric"] == pytest.approx(safe_psi, rel=1e-5)
+    assert r["acceptable"] is True  # 900 psi MAOP is below the safe pressure
+
+
 def test_plate_router():
     r = evaluate_query(
         "plate_metal_loss", grade="AH36", length_mm=2400.0, width_mm=800.0,

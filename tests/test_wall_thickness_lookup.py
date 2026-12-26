@@ -15,6 +15,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     PipeMaterial,
     SafetyClass,
 )
+from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
 from digitalmodel.structural.analysis.wall_thickness_lookup import (
     LookupConfig,
     MTLookupGenerator,
@@ -148,6 +149,37 @@ class TestMTLookupGenerator:
         # API RP 1111 evaluates pressure only: the point is unevaluated.
         assert pd.isna(last_row["util_API_RP_1111"])
         assert not last_row["allowable_API_RP_1111"]
+
+    def test_grid_ends_at_the_largest_plastic_capacity(self):
+        """The columns were only checked for existence and a zero minimum.
+
+        X65, SMYS 448 MPa, D = 273.05 mm, t = 21.4 mm (nominal), D_i = 230.25 mm.
+        Plastic moment of a tube: M_p = SMYS (D^3 - D_i^3) / 6 = 608.599 kN m.
+        Plastic tension: S_p = SMYS pi (D^2 - D_i^2) / 4 = 7579.47 kN. These are
+        the API RP 1111 values. The DNV-ST-F101 strategy uses the corroded wall
+        t2 = 21.4 - 1 = 20.4 mm, alpha_fab = 1 (seamless) and the thin-wall forms
+        M_p = SMYS (D - t2)^2 t2 = 448 x 252.65^2 x 20.4 / 1e6 = 583.374 kN m and
+        S_p = SMYS pi (D - t2) t2 = 7254.00 kN, both smaller, so the grid ends at
+        the API values. (The exact tube formula on t2 would give 584.641 kN m.)
+        """
+        cfg = make_config(n_moment_steps=10, n_tension_steps=10)
+        dnv = CODE_REGISTRY[DesignCode.DNV_ST_F101]()
+        assert dnv.compute_plastic_moment(cfg.geometry, cfg.material) / 1e3 == pytest.approx(
+            448 * (273.05 - 20.4) ** 2 * 20.4 / 1e6, rel=1e-12
+        )
+        assert dnv.compute_plastic_moment(cfg.geometry, cfg.material) / 1e3 == pytest.approx(583.374, rel=1e-6)
+        assert dnv.compute_plastic_tension(cfg.geometry, cfg.material) / 1e3 == pytest.approx(7254.00, rel=1e-6)
+        df = MTLookupGenerator(cfg).generate()
+        D, t, smys = 0.27305, 0.0214, 448e6
+        Di = D - 2 * t
+        m_p = smys * (D**3 - Di**3) / 6 / 1e3
+        s_p = smys * 3.141592653589793 / 4 * (D**2 - Di**2) / 1e3
+        assert m_p == pytest.approx(608.599, rel=1e-6)
+        assert s_p == pytest.approx(7579.47, rel=1e-6)
+        assert df["moment_kNm"].max() == pytest.approx(m_p, rel=1e-9)
+        assert df["tension_kN"].max() == pytest.approx(s_p, rel=1e-9)
+        # 10 equal steps from 0: the second moment value is M_p / 9.
+        assert sorted(df["moment_kNm"].unique())[1] == pytest.approx(m_p / 9, rel=1e-9)
 
     def test_generate_allowable_is_boolean(self):
         config = make_config()

@@ -161,12 +161,16 @@ def test_sloshing_reducers_recover_a_synthetic_damped_mode(sloshing):
 
 def test_gci_reduction_recovers_second_order(report):
     rows = {}
+    # Celik et al. (2008), eq. 2, two dimensions: h = (A / N)^(1/2). The 1 m x 1 m
+    # cavity has A = 1 m^2, so h^2 = 1 / N exactly. Building f from 1/N, not from
+    # report.h_rep, keeps the expected order independent of the code under test.
     for lv, cells in (("coarse", 900), ("medium", 2025), ("fine", 4556)):
-        h = report.h_rep("cavity", cells)
+        h2 = 1.0 / cells
         rows[("hex", lv)] = {
             "status": "completed", "mesh": {"cells": cells},
-            "result": {"Nu_avg": 4.5 + 3.0 * h ** 2, "u_max": 34.7 - 20 * h ** 2, "v_max": 68.6 + 50 * h ** 2},
+            "result": {"Nu_avg": 4.5 + 3.0 * h2, "u_max": 34.7 - 20 * h2, "v_max": 68.6 + 50 * h2},
         }
+    assert report.h_rep("cavity", 900) == pytest.approx(1 / 30, rel=1e-12)
     g = report.gci_table("cavity", rows)["hex"]["Nu_avg"]
     assert g["status"] == "ok"
     assert g["p"] == pytest.approx(2.0, rel=1e-6)

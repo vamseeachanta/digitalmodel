@@ -68,6 +68,21 @@ def test_fit_diagnostics_ppcc_and_leave_one_out():
     assert 0.0 <= fit.loo_max_rel_change < 0.05  # dropping any one seed moves the MPM by < 5 %
 
 
+def test_leave_one_out_change_matches_independent_refits():
+    # The bound above also holds for 0.0, which a skipped or min-instead-of-max
+    # loop returns. Refit each nine-seed subset with scipy's independent Gumbel MLE
+    # and take the largest relative move of the location from the ten-seed fit.
+    stats = pytest.importorskip("scipy.stats")
+    loc, _ = stats.gumbel_r.fit(SAMPLE)
+    expected = max(
+        abs(stats.gumbel_r.fit(SAMPLE[:i] + SAMPLE[i + 1:])[0] - loc) / abs(loc)
+        for i in range(len(SAMPLE))
+    )
+    fit = gumbel_fit(SAMPLE)
+    assert expected > 0.0
+    assert fit.loo_max_rel_change == pytest.approx(expected, rel=1e-5)
+
+
 def test_too_few_or_non_finite_values_are_rejected():
     with pytest.raises(ValueError):
         gumbel_fit([1.0])
