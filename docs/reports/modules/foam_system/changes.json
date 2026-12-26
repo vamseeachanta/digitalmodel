@@ -18,5 +18,10 @@
     "change": "Fixes F6. solve_tree_network names the flow regime of every run (laminar below Re = 2300, transitional to 4000, turbulent above) and warns, in its result and in the routed workflow summary, for a Darcy-Weisbach run in the transition range, where the turbulent Swamee-Jain factor is used. No reported value changes: the worked Darcy-Weisbach run is at Re = 3.61 x 10^5. The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main.",
     "date": "2026-12-26",
     "revision": "D"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit 29a6ffe3 (the merge of #8370), which holds the bound bytes. Revision D named c109a3fc, a pull request branch commit that the squash merge left out of main. No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "E"
   }
 ]

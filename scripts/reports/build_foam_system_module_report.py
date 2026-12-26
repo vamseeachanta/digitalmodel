@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty and tree-network hydraulics",
     package=PACKAGE,
-    reviewed_revision="c109a3fc7f0020344cd9a75758e20f7b5e02b302",
+    reviewed_revision="29a6ffe3e59fd61a60d7c0a55c7b9577c6bcec2b",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -46,7 +46,11 @@ SPEC = kit.ReportSpec(
               "workflow summary, for a Darcy-Weisbach run in the transition range, where the turbulent "
               "Swamee-Jain factor is used. No reported value changes: the worked Darcy-Weisbach run is "
               "at Re = 3.61 x 10^5. The reviewed revision is the fix commit of the pull request; it is "
-              "to be rebound to the merge commit on main."}],
+              "to be rebound to the merge commit on main."},
+             {"revision": "E", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit 29a6ffe3 (the merge of #8370), which "
+              "holds the bound bytes. Revision D named c109a3fc, a pull request branch commit that the "
+              "squash merge left out of main. No reported value changes."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "records fixes F1 to F6. All rates are synthetic;\n"

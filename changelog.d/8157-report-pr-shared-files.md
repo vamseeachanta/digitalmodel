@@ -5,3 +5,5 @@
   pull-request test checks against the tree. A report still adds its builder to
   `scripts/generated_html_ownership.py`, and an unselected test file to
   `scripts/ci/orphan_exceptions.toml`.
+  The shared report kit's `check_delivery` no longer requires a `docs/README.md`
+  row, so a kit report passes its own test without one.
