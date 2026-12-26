@@ -122,3 +122,55 @@ def test_invalid_inputs_are_refused(args):
 def test_plate_narrower_than_hole_is_refused():
     with pytest.raises(ValueError):
         hole_stress_concentration("circle", 10.0, None, 90.0, 1.0, plate_width_mm=15.0)
+
+
+# Heywood (1952) finite-width fit for a central circular hole in a strip in
+# tension, as given by the Hong Kong Polytechnic University AAE Virtual Lab page
+# "Stress concentration" (section "Why the edge works hardest", item 3):
+# Kt,net = 2 + (1 - d/W)^3 on the net-section stress, Kt = Kt,net / (1 - d/W) on
+# the remote (gross) stress. Hand values:
+# d/W = 0.5: Kt,net = 2 + 0.125 = 2.125, Kt = 2.125 / 0.5 = 4.25;
+# d/W = 0.2: Kt,net = 2 + 0.512 = 2.512, Kt = 2.512 / 0.8 = 3.14.
+@pytest.mark.parametrize("radius, width, kt_net, kt_gross", [(10.0, 40.0, 2.125, 4.25), (10.0, 100.0, 2.512, 3.14)])
+def test_circle_heywood_finite_width_hand_values(radius, width, kt_net, kt_gross):
+    r = hole_stress_concentration("circle", radius, None, 90.0, 100.0, plate_width_mm=width)
+    assert r.kt_net_finite_width == pytest.approx(kt_net, rel=1e-12)
+    assert r.kt_finite_width == pytest.approx(kt_gross, rel=1e-12)
+    assert r.peak_stress_finite_width_mpa == pytest.approx(100.0 * kt_gross, rel=1e-12)
+    # The infinite-plate Kirsch value is kept unchanged beside it.
+    assert r.kt == pytest.approx(3.0, rel=1e-12)
+
+
+def test_heywood_limits_small_hole_and_full_strip():
+    # Small hole: the gross-stress Kt tends to the Kirsch 3; hole filling the
+    # strip: the net-section Kt tends to 2 (limits stated by the same source).
+    small = hole_stress_concentration("circle", 0.001, None, 90.0, 1.0, plate_width_mm=1000.0)
+    assert small.kt_finite_width == pytest.approx(3.0, rel=1e-5)
+    full = hole_stress_concentration("circle", 49.999, None, 90.0, 1.0, plate_width_mm=100.0)
+    assert full.kt_net_finite_width == pytest.approx(2.0, rel=1e-9)
+
+
+def test_heywood_beyond_stated_accuracy_range_warns():
+    # The source states agreement within about 2 % of Howland up to d/W = 0.7.
+    within = hole_stress_concentration("circle", 35.0, None, 90.0, 1.0, plate_width_mm=100.0)
+    beyond = hole_stress_concentration("circle", 40.0, None, 90.0, 1.0, plate_width_mm=100.0)
+    assert not any("Heywood" in w and "0.7" in w for w in within.warnings)
+    assert any("Heywood" in w and "0.7" in w for w in beyond.warnings)
+
+
+def test_ellipse_finite_width_is_not_established():
+    r = hole_stress_concentration("ellipse", 20.0, 10.0, 90.0, 1.0, plate_width_mm=150.0)
+    assert r.kt_finite_width is None
+    assert r.kt_net_finite_width is None
+    assert r.peak_stress_finite_width_mpa is None
+    assert any("not established" in w for w in r.warnings)
+
+
+def test_no_plate_width_gives_no_finite_width_values():
+    r = hole_stress_concentration("circle", 10.0, None, 90.0, 1.0)
+    assert r.kt_finite_width is None
+
+
+def test_narrow_circle_warning_points_to_the_finite_width_value():
+    r = hole_stress_concentration("circle", 10.0, None, 90.0, 1.0, plate_width_mm=60.0)
+    assert any("kt_finite_width" in w for w in r.warnings)

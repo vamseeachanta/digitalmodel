@@ -1,0 +1,1 @@
+- `power.protection.fault_current.fault_current_point_to_point` gives the three-phase bolted fault current at a transformer secondary bus from the transformer and utility source impedance, with the interrupting-rating margin; X/R and the conductor-run step are reported as not established (#8056).

@@ -1,0 +1,1 @@
+- Capacity reliability screen: the N+k check, the loss-of-load sum and the installed-capacity warning compare capacity with the load at a 1e-9 MW tolerance, so decimal ratings that sum exactly to the load pass N+k (part of #8065).

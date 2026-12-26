@@ -1455,9 +1455,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert wind["fx_N"] == pytest.approx(73500.000472)
         assert wind["fy_N"] == pytest.approx(665172.461887)
         assert wind["mz_Nm"] == pytest.approx(57764978.137437)
-        assert current["fx_N"] == pytest.approx(1394305.164879)
+        # Surge current force on L x T (#5973), not B x T: 5.5 x the old value.
+        assert current["fx_N"] == pytest.approx(7668678.422545)
         assert current["fy_N"] == pytest.approx(4185843.706462)
-        assert total["fx_N"] == pytest.approx(1467805.165352)
+        assert total["fx_N"] == pytest.approx(7742178.423017)
         assert total["fy_N"] == pytest.approx(4851016.168349)
         assert total["mz_Nm"] == pytest.approx(727673679.141325)
     elif workflow["id"] == "naval-arch-yaw-moment":
@@ -2042,8 +2043,14 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["screening_status"] in {"pass", "fail"}
     elif workflow["id"] == "ffs-metal-loss":
         # workflow-API adoption row (workspace-hub#3285): the `ffs` route parks the
-        # #1066 indexed 16-key FFSAssessmentResult.to_dict() on cfg["ffs"].
+        # #1066 indexed 17-key FFSAssessmentResult.to_dict() on cfg["ffs"].
         result = cfg["ffs"]
+        # #2180: the run also writes the dated HTML report into the case tree.
+        report = output_root / "examples/workflows/ffs-metal-loss/results/ffs-metal-loss-report.html"
+        assert Path(cfg["ffs_report_path"]) == report
+        text = report.read_text(encoding="utf-8")
+        for needle in ("LINE-001", "RE_RATE", "TAKE_MORE", "2026-09-25"):
+            assert needle in text
         assert result["component_id"] == "LINE-001"
         assert result["assessment_type"] == "LML"  # 2-cell deep local thin spot
         # #5415 (PRO-121): t_c from the wall outside the spot gives RSF 0.803

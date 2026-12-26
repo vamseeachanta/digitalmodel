@@ -13,6 +13,7 @@ permission to redistribute, or successful solver execution.
 | 2 | 2026-10-20 | Proposal and reference outputs are separated to avoid repeated reference lists; a worked example and regression checks explain the join. |
 | 3 | 2026-10-24 | Candidate and reference-document counts use the same regenerated inventory; table numbering follows document order and duplicate test licence text is removed. |
 | 4 | 2026-12-25 | The inventory was re-run on the tree at `e5f5779e` (#7600); Table 2 and the scan counts are current again, and a test compares Table 2 with a fresh scan. |
+| 5 | 2026-12-25 | The test compares Table 2 with a scan of the commit named below (`--ref`), so YAML files added later leave it unchanged (#7637); no count changed. |
 
 Table 1: document revisions; the original survey below remains a historical measurement.
 
@@ -76,7 +77,8 @@ python docs/domains/orcaflex/library/duplicate_inventory.py --output-dir <scratc
 ```
 
 The output directory must be outside the checkout. The script reads the tracked
-file list with `git ls-files` and reads current file bytes. It selects `.yml` and
+file list with `git ls-files` and reads current file bytes; with `--ref <commit>`
+it reads that commit's tree and blobs from git instead. It selects `.yml` and
 `.yaml` files under `docs/domains/orcaflex/` and `tests/solvers/orcaflex/`, plus
 other tracked YAML containing a column-zero `General`, `Environment`, `LineTypes`,
 `Vessels`, `BaseFile` or `IncludeFile` key. The 2026-12-25 scan selects

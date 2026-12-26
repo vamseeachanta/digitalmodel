@@ -31,9 +31,26 @@ superpositions.
 The peak is found over one period of t (0 to pi; the stress repeats at the
 diametrically opposite point) by a 3600-cell grid and a golden-section
 refinement of the best cell. Kt is referred to the remote (gross) stress.
-Finite plate width is not corrected: a warning is given when the plate is less
-than five hole widths wide, the screening limit of the tool specification; the
-size of the error there is not established by this module.
+
+Finite width
+------------
+``kt`` is always the infinite-plate value. When a plate width W is given for a
+circular hole of diameter d (a central hole in a strip under tension along the
+strip), the empirical fit attributed to Heywood (1952) is reported beside it:
+
+    Kt,net = 2 + (1 - d/W)^3       (on the net-section stress)
+    Kt     = Kt,net / (1 - d/W)    (on the remote, gross stress)
+
+as given by the Hong Kong Polytechnic University AAE Virtual Lab page "Stress
+concentration" (section "Why the edge works hardest", item 3 "Finite width",
+and "The model and its limits"). That page states agreement within about 2 %
+of Howland's classical values up to d/W = 0.7; beyond 0.7 a warning is given.
+Heywood's book and Howland's values were not read from the build sandbox, so
+the fit is checked only against its own limits (3 for a small hole, 2 on the
+net section for a hole filling the strip) and hand evaluations. For an
+elliptical hole the finite-width Kt is not established by this module: a
+warning is given when the plate is less than five hole widths wide, the
+screening limit of the tool specification.
 """
 
 from __future__ import annotations
@@ -46,6 +63,8 @@ __all__ = [
     "hole_stress_concentration",
     "tangential_stress_ratio",
     "FINITE_WIDTH_RATIO_LIMIT",
+    "HEYWOOD_ACCURACY_LIMIT_D_OVER_W",
+    "heywood_finite_width_kt",
 ]
 
 #: Plate width / hole width across the load below which the infinite-plate
@@ -61,6 +80,19 @@ REFERENCES = (
     "sharp corners. Transactions of the Institution of Naval Architects 55, 219-241.",
     "Kirsch, G. (1898). Die Theorie der Elastizitaet und die Beduerfnisse der "
     "Festigkeitslehre. Zeitschrift des Vereines deutscher Ingenieure 42, 797-807.",
+)
+
+#: Upper d/W of the stated ~2 % agreement of the Heywood fit with Howland
+#: (Hong Kong Polytechnic University AAE Virtual Lab, "Stress concentration").
+HEYWOOD_ACCURACY_LIMIT_D_OVER_W = 0.7
+
+HEYWOOD_REFERENCE = (
+    "Heywood, R.B. (1952). Designing by Photoelasticity. Finite-width fit "
+    "Kt,net = 2 + (1 - d/W)^3, as given by the Hong Kong Polytechnic University "
+    "AAE Virtual Lab page 'Stress concentration' (section 'Why the edge works "
+    "hardest', item 3), "
+    "https://www.polyu.edu.hk/aae/AAEVirtualLab/modules/fatigue-crack-growth/"
+    "stress-concentration.html, retrieved 25 Dec 2026."
 )
 
 
@@ -84,6 +116,9 @@ class HoleStressResult:
     hole_width_across_load_mm: float
     plate_width_mm: float | None
     width_ratio: float | None
+    kt_finite_width: float | None = None
+    kt_net_finite_width: float | None = None
+    peak_stress_finite_width_mpa: float | None = None
     warnings: tuple[str, ...] = field(default_factory=tuple)
     method: str = "Inglis (1913) elliptical hole, infinite plate; Kirsch (1898) circle"
     references: tuple[str, ...] = REFERENCES
@@ -98,6 +133,20 @@ def tangential_stress_ratio(t: float, a: float, b: float, beta: float) -> float:
     num = 1.0 - m * m + 2.0 * m * math.cos(2.0 * beta) - 2.0 * math.cos(2.0 * (t - beta))
     den = 1.0 + m * m - 2.0 * m * math.cos(2.0 * t)
     return num / den
+
+
+def heywood_finite_width_kt(d_over_w: float) -> tuple[float, float]:
+    """Heywood (1952) finite-width fit for a central circular hole in a strip.
+
+    Returns ``(kt_gross, kt_net)``: ``kt_net = 2 + (1 - d/W)^3`` on the
+    net-section stress and ``kt_gross = kt_net / (1 - d/W)`` on the remote
+    stress. ``d_over_w`` must lie in (0, 1).
+    """
+    q = _finite("d_over_w", d_over_w)
+    if not 0.0 < q < 1.0:
+        raise ValueError("d_over_w must lie between 0 and 1")
+    kt_net = 2.0 + (1.0 - q) ** 3
+    return kt_net / (1.0 - q), kt_net
 
 
 def _extreme(f, sign: float) -> tuple[float, float]:
@@ -162,7 +211,9 @@ def hole_stress_concentration(
     remote_stress_mpa:
         Remote uniaxial stress, MPa; tension positive.
     plate_width_mm:
-        Optional plate width across the load, mm, for the infinite-plate warning.
+        Optional plate width across the load, mm. For a circle it gives the
+        Heywood finite-width Kt beside the infinite-plate ``kt``; for an
+        ellipse, a warning when the plate is under five hole widths.
     """
     if shape not in ("circle", "ellipse"):
         raise ValueError("shape must be 'circle' or 'ellipse'")
@@ -193,6 +244,7 @@ def hole_stress_concentration(
     warnings: list[str] = []
     width_ratio = None
     width = None
+    kt_fw = kt_net_fw = peak_fw = None
     if plate_width_mm is not None:
         width = _finite("plate_width_mm", plate_width_mm)
         if width <= hole_width:
@@ -200,11 +252,26 @@ def hole_stress_concentration(
                 f"plate_width_mm ({width:g}) must exceed the hole width across the load ({hole_width:g} mm)"
             )
         width_ratio = width / hole_width
-        if width_ratio < FINITE_WIDTH_RATIO_LIMIT:
+        if shape == "circle":
+            d_over_w = hole_width / width
+            kt_fw, kt_net_fw = heywood_finite_width_kt(d_over_w)
+            peak_fw = kt_fw * stress
+            if width_ratio < FINITE_WIDTH_RATIO_LIMIT:
+                warnings.append(
+                    f"Plate width is {width_ratio:.3g} hole widths across the load (under "
+                    f"{FINITE_WIDTH_RATIO_LIMIT:g}): kt is the infinite-plate value; the Heywood "
+                    "finite-width value is kt_finite_width."
+                )
+            if d_over_w > HEYWOOD_ACCURACY_LIMIT_D_OVER_W:
+                warnings.append(
+                    f"d/W is {d_over_w:.3g}, above {HEYWOOD_ACCURACY_LIMIT_D_OVER_W:g}: the Heywood "
+                    "finite-width fit's stated agreement with Howland (about 2 %) does not cover it."
+                )
+        elif width_ratio < FINITE_WIDTH_RATIO_LIMIT:
             warnings.append(
                 f"Plate width is {width_ratio:.3g} hole widths across the load (under "
                 f"{FINITE_WIDTH_RATIO_LIMIT:g}): the infinite-plate assumption does not hold and "
-                "the finite-width increase in Kt is not included."
+                "the finite-width increase in Kt for an elliptical hole is not established."
             )
 
     x, y = a * math.cos(t_max), b * math.sin(t_max)
@@ -226,5 +293,8 @@ def hole_stress_concentration(
         hole_width_across_load_mm=hole_width,
         plate_width_mm=width,
         width_ratio=width_ratio,
+        kt_finite_width=kt_fw,
+        kt_net_finite_width=kt_net_fw,
+        peak_stress_finite_width_mpa=peak_fw,
         warnings=tuple(warnings),
     )
