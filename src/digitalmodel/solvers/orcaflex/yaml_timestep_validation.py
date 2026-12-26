@@ -80,7 +80,7 @@ def _positive_number(node):
         finally:
             loader.dispose()
         return isfinite(value) and value > 0
-    except (ValueError, TypeError, OverflowError):
+    except (ValueError, TypeError, OverflowError, IndexError):
         return False
 
 
@@ -203,6 +203,35 @@ def _document_shape_issues(root):
     return issues
 
 
+def _depth_source_issue(node, repeated_environment):
+    """Catch depths that construction would discard or fail to decode."""
+    depths = [(k, v) for k, v in node.value if _key(k) == "WaterDepth"]
+    for key, value in depths:
+        if value.tag == "tag:yaml.org,2002:null":
+            # SafeLoader turns even !!null wrong into None.
+            if value.value in ("", "~", "null", "Null", "NULL"):
+                continue
+        elif repeated_environment or len(depths) > 1:
+            if _positive_number(value):
+                continue
+        elif isinstance(value, ScalarNode):
+            # Malformed tags, impossible dates and oversized integers can
+            # raise ordinary Python exceptions before the normal value check.
+            loader = yaml.SafeLoader("")
+            try:
+                loader.construct_object(value)
+                continue
+            except (yaml.YAMLError, ValueError, OverflowError, LookupError, AttributeError):
+                pass
+            finally:
+                loader.dispose()
+        else:
+            continue  # The normal check rejects collections.
+        return ("error", f"WaterDepth must be numeric, finite and positive, got {value.value!r}",
+                "WaterDepth", key.start_mark.line + 1)
+    return None
+
+
 def inspect_source(raw_text, sections, invalid_properties, *, strict_profile=False):
     """Return source diagnostics and halt flag, with optional strict preflight."""
     root = yaml.compose(raw_text, Loader=yaml.SafeLoader)
@@ -213,12 +242,21 @@ def inspect_source(raw_text, sections, invalid_properties, *, strict_profile=Fal
     duplicate_general = isinstance(root, MappingNode) and sum(
         _key(key) == "General" for key, _ in root.value
     ) > 1
+    repeated_environment = isinstance(root, MappingNode) and sum(
+        _key(key) == "Environment" for key, _ in root.value
+    ) > 1
     seen = set()
     profile_failure = bool(issues)
     for node, path in mappings:
         key_issues = _mapping_key_issues(node) if strict_profile else []
         profile_failure = profile_failure or bool(key_issues)
         issues.extend(key_issues)
+        # A merge may inherit a depth from a mapping or a list of mappings.
+        if not profile_failure and all(part in ("Environment", "<<", None) for part in path):
+            issue = _depth_source_issue(node, repeated_environment)
+            if issue:
+                issues.append(issue)
+                profile_failure = True
         # Preserve forbidden properties even when duplicate keys would hide them.
         for key, _ in node.value:
             name = _key(key)
