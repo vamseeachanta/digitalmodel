@@ -330,7 +330,7 @@ def table_rows(text, caption):
 
 
 def test_table_4h_shows_sand_state_rows():
-    """Revision AA: Table 4h prints cpt_strength.sand_rows, not the Table 6 sweep (#7611)."""
+    """Revision AB: Table 4h prints cpt_strength.sand_rows, not the Table 6 sweep (#7611)."""
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     rows = table_rows(text, "Table 4h.")
     assert [len(r) for r in rows] == [6, 6, 6]
@@ -338,7 +338,7 @@ def test_table_4h_shows_sand_state_rows():
     assert rows[1][:5] == ["10.0", "22.779", "2.547", "NOT_EVALUATED", "32.533"]
     assert rows[2][:5] == ["15.0", "", "", "NOT_EVALUATED", ""]
     assert rows[2][5] == "normalised interpretation unavailable"
-    assert "<b>F52, fixed (revision AA).</b>" in text and "<td>AA</td>" in text
+    assert "<b>F52, fixed (revision AB).</b>" in text and "<td>AB</td>" in text
     # Hand values: phi' = 17.6 + 11 log10(Qtn) at the committed Qtn.
     sand = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["cpt_strength"]["sand_rows"]
     for row, r in zip(rows[:2], sand[:2]):
@@ -443,7 +443,18 @@ def assert_drivability_oracle(data):
     close(im["initial_energy_j"], h["energy_j"])
     assert im["momentum_end_kg_m_s"] == pytest.approx(h["mass_kg"] * math.sqrt(2 * h["energy_j"] / h["mass_kg"]), rel=1e-9)
     assert abs(im["max_abs_residual_j"]) <= 1e-9 * h["energy_j"]
-    assert im["peak_cushion_force_n"] > 0 and im["settled"] is False and im["permanent_set_m"] is None
+    assert im["settled"] is False and im["permanent_set_m"] is None
+    # Peak cushion force: 0 < F <= Z*v0, with Z = EA/c and c = sqrt(E/rho) (continuous-rod
+    # impedance bound; the ram only slows, so dF/dt = k(v - F/Z) <= 0 once F reaches Z*v0).
+    # Synthetic inputs: c = 5047.5 m/s, Z*v0 = 1,252,996 N; the API gives 1,238,887 N.
+    # The four peak stresses are API values and are not bounded here (the head-segment
+    # peak exceeds Z*v0/A on the 4-segment mesh).
+    wave_speed = math.sqrt(p["youngs_modulus_pa"] / p["density_kg_m3"])
+    impedance = p["youngs_modulus_pa"] * p["area_m2"] / wave_speed
+    ram_speed = math.sqrt(2 * h["energy_j"] / h["mass_kg"])
+    assert wave_speed == pytest.approx(5047.5, rel=1e-4)
+    assert impedance * ram_speed == pytest.approx(1252996.4, rel=1e-7)
+    assert 0 < im["peak_cushion_force_n"] <= impedance * ram_speed
     rf = dv["refusals"]
     assert rf["pile length True (F23)"].startswith("ValueError: length must be a finite real number")
     assert rf["hammer mass True (F23)"].startswith("ValueError: hammer mass must be a finite real number")
@@ -463,6 +474,14 @@ def test_api_replay_drivability_matches_hand_values():
 def test_wrong_drivability_value_fails_oracle():
     data = builder().calculate()
     data["drivability"]["pile"]["stiffnesses_n_m"][0] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_drivability_oracle(data)
+
+
+def test_overstated_cushion_force_fails_oracle():
+    # After-merge read of #7669: a cushion force 10 % high survived the oracle.
+    data = builder().calculate()
+    data["drivability"]["impact"]["peak_cushion_force_n"] *= 1.10
     with pytest.raises(AssertionError):
         assert_drivability_oracle(data)
 

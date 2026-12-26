@@ -145,8 +145,11 @@ def test_evaluate_site3_published_preload_is_below_the_peak():
     assert result["preload_equilibrium_depth_m"] == pytest.approx(0.45055044, rel=3e-8)
 
 
-def test_evaluate_site2_keeps_the_documented_false_negative():
-    # Site 2 field record: punch-through, final penetration 15.8-18.5 m at 53.4 MN.
+def test_evaluate_site2_screen_does_not_flag_the_observed_punch_through():
+    # Site 2 field record: punch-through, final penetration 15.8-18.5 m at 53.4 MN
+    # (Hossain et al. 2019, section 4.1(b), manuscript p. 15). The miss is this
+    # screen's, with its illustrative assumptions: the source's own Hu
+    # evaluation estimates the punch-through (section 4.1(c), p. 13, lines 292-294).
     spec, = expand_cases([rows()["hossain-2019-site-2"]], water_depths_m=[60.0],
                          preload_factors=[1.0])
     result = evaluate_case(spec)
