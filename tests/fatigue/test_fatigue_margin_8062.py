@@ -16,7 +16,9 @@ Reference values:
 * Rainflow: ASTM E1049-85 (R2017) Sec. 5.4.4, Fig. 6 history
   -2, 1, -3, 5, -1, 3, -4, 4, -2 counts range 3: 0.5, 4: 1.5, 6: 0.5,
   8: 1.0, 9: 0.5 cycles. With N = (S/1000)^-3 the Miner sum is
-  (0.5*27 + 1.5*64 + 0.5*216 + 512 + 0.5*729) / 1e9 = 1.094e-6.
+  (0.5*27 + 1.5*64 + 0.5*216 + 512 + 0.5*729) / 1e9 = 1.094e-6. That history
+  keeps residual half cycles, so it does not close on itself and no repeats to
+  failure are reported for it.
 """
 
 import json
@@ -119,7 +121,14 @@ def test_rainflow_reproduces_astm_e1049_example_cycle_for_cycle():
         counts[c["range"]] = counts.get(c["range"], 0.0) + c["count"]
     assert counts == {3.0: 0.5, 4.0: 1.5, 6.0: 0.5, 8.0: 1.0, 9.0: 0.5}
     assert r["damage"] == pytest.approx(1.094e-6, rel=1e-12)
-    assert r["repeats_to_failure"] == pytest.approx(1 / 1.094e-6, rel=1e-12)
+    # The standard's history leaves residual half cycles, so it does not close on
+    # itself: the repeat count comes from the repeated-block damage, not from the
+    # one-pass damage (Codex P2 on PR #8070). 1 / 1.094e-6 = 914 077 would be the
+    # one-pass figure; counting the repeated block gives fewer repeats.
+    assert r["block_closed"] is False
+    assert r["steady_state_damage_per_block"] == pytest.approx(1.163e-6, rel=1e-12)
+    assert r["repeats_to_failure"] == pytest.approx(859845.287188, rel=1e-9)
+    assert r["repeats_to_failure"] < 1 / 1.094e-6
     assert sum(row["count"] for row in r["cycle_matrix"]) == pytest.approx(4.0)
     json.dumps(r, allow_nan=False)
 
@@ -152,3 +161,70 @@ def test_constant_history_gives_zero_damage():
     assert r["damage"] == 0.0
     assert r["repeats_to_failure"] is None
     assert math.isfinite(r["damage"])
+
+
+# Codex review findings on PR #8070, fixed after it merged.
+
+def test_gerber_is_continuous_as_the_mean_approaches_zero():
+    """The subtractive form of the Gerber root cancels for a tiny positive mean
+    and returned zero, which then governed. Reference: as sigma_m -> 0 the
+    Gerber factor approaches Se / sigma_a = 240 / 100 = 2.4."""
+    r = _base(mean_stress_mpa=1e-6)
+    assert r["factor_of_safety"]["gerber"] == pytest.approx(2.4, rel=1e-6)
+    assert r["governing_criterion"] != "gerber"
+    for mean in (1e-12, 1e-9, 1e-6, 1e-3):
+        n = _base(mean_stress_mpa=mean)["factor_of_safety"]["gerber"]
+        assert 2.39 < n <= 2.4 + 1e-9
+
+
+def test_elastic_peak_yield_uses_kt_not_kf():
+    """With q = 0 the fatigue stresses carry Kf = 1, so a Langer check on them
+    misses yielding. Kt = 3 on 100 +- 50 MPa gives an elastic peak of 450 MPa
+    against Sy = 400 MPa, so the elastic factor is 400 / 450 = 0.888889."""
+    r = _base(kt=3.0, notch_sensitivity=0.0)
+    assert r["fatigue_stress_concentration_kf"] == 1.0
+    assert r["elastic_peak_stress_mpa"] == pytest.approx(450.0, rel=REL)
+    assert r["elastic_peak_yield_factor_of_safety"] == pytest.approx(400 / 450, rel=REL)
+    assert any("elastic peak" in w for w in r["warnings"])
+
+
+def test_langer_yield_factor_is_still_reported_on_the_fatigue_stresses():
+    r = _base(kt=3.0, notch_sensitivity=0.0)
+    assert r["first_cycle_yield_factor_of_safety"] == pytest.approx(400 / 150, rel=REL)
+
+
+def test_repeats_come_from_the_repeated_block_when_it_does_not_close():
+    """Concatenating an unclosed history creates boundary reversals, so the
+    damage of one pass does not scale by the repeat count. For [0, 100, 50],
+    m = 3 and a = 1000 the counted damage of n passes is 0.001 n - 0.0004375,
+    so failure (D = 1) arrives at 1000.4375 repeats, not the 1777.78 that the
+    one-pass damage of 0.0005625 would give."""
+    r = rainflow_miner_damage([0, 100, 50], sn_slope_m=3.0, sn_intercept=1000.0,
+                              mean_stress_correction="none")
+    assert r["damage"] == pytest.approx(0.5 * 0.1 ** 3 + 0.5 * 0.05 ** 3, rel=1e-12)
+    assert r["block_closed"] is False
+    assert r["residual_half_cycles"] == 2
+    assert r["steady_state_damage_per_block"] == pytest.approx(0.001, rel=1e-12)
+    assert r["repeats_to_failure"] == pytest.approx(1000.4375, rel=1e-12)
+    assert any("does not close" in w for w in r["warnings"])
+
+
+def test_repeated_block_damage_matches_a_counted_concatenation():
+    history = [-2, 1, -3, 5, -1, 3, -4, 4, -2]
+    one = rainflow_miner_damage(history, 3.0, 1000.0, mean_stress_correction="none")
+    per_block = one["steady_state_damage_per_block"]
+    for n in (2, 3, 5):
+        many = rainflow_miner_damage(history * n, 3.0, 1000.0,
+                                     mean_stress_correction="none")["damage"]
+        expected = one["damage"] + (n - 1) * per_block
+        assert many == pytest.approx(expected, rel=1e-12)
+
+
+def test_a_single_loop_block_repeats_once_per_pass():
+    """[0, 100, 0] counts as two half cycles of range 100 in one pass; repeated,
+    each pass closes one full cycle of range 100, so N = (100/1000)^-3 = 1000
+    passes reach D = 1."""
+    r = rainflow_miner_damage([0, 100, 0], sn_slope_m=3.0, sn_intercept=1000.0,
+                              mean_stress_correction="none")
+    assert r["steady_state_damage_per_block"] == pytest.approx(1e-3, rel=1e-12)
+    assert r["repeats_to_failure"] == pytest.approx(1000.0, rel=1e-12)

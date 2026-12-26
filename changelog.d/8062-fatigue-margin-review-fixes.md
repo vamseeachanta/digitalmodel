@@ -1,0 +1,1 @@
+- `fatigue_margin_screen`: Gerber root evaluated without subtractive cancellation, and the elastic peak yield factor reported from Kt alongside the Langer check; `rainflow_miner_damage`: repeats to failure taken from the repeated-block damage when the history does not close (#8062).
