@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_passing_ship_module_report.py"
 REPORT = ROOT / "docs/reports/modules/passing_ship"
 ARTIFACTS = {"index.html", "results.json", "changes.json", "manifest.json", "README.md"}
-REVISION = "9214d48ff95ec232cb6961cfd25c1c4002540b34"
+REVISION = "f6812329875fea1ced71cfe855c6f4cafd098c5f"
 TOL = 1e-6  # quadrature (about 1e-11 here) and 10-digit encoding; not a design limit
 
 # Generic cross-check hulls (docs/domains/passing_ship/wang_benchmark/REPORT.md).

@@ -32,7 +32,7 @@ td { vertical-align:top;font-family:'Cascadia Code','Fira Code',monospace; }
 .ss { color:#95a5a6;font-weight:600; }
 @media(max-width:900px){.dg{grid-template-columns:1fr;}.vg{grid-template-columns:1fr;}}</style></head><body><div class="container">
 <div class="report-header"><h1>Passing Ship Benchmark Report &mdash; Wang (1975)</h1>
-<div class="meta">Generated: 2026-12-26 22:02 | Git: 9214d48ff | Reference: MathCAD Document 1 | Solver: Python (digitalmodel)</div></div>
+<div class="meta">Generated: 2026-12-26 22:08 | Git: f68123298 | Reference: MathCAD Document 1 | Solver: Python (digitalmodel)</div></div>
 <div class="section" id="toc"><h2>Table of Contents</h2><ol class="toc">
 <li><a href="#exec">Executive Summary</a></li><li><a href="#vessel">Vessel Configuration</a></li>
 <li><a href="#env">Environmental &amp; Calculation Parameters</a></li>
@@ -47,7 +47,7 @@ td { vertical-align:top;font-family:'Cascadia Code','Fira Code',monospace; }
 <p><strong>What works:</strong> U&sup2; velocity scaling, separation sensitivity, force continuity, symmetry properties, sectional area functions, A&sub1;&times;A&sub2; scaling, kernel corrections.</p></div>
 <div class="section" id="vessel"><h2>Vessel Configuration</h2>
 <div class="vg"><div><h3 style='margin:0 0 .5em;color:#2c3e50;'>Moored Vessel</h3><table><thead><tr><th>Property</th><th>Imperial</th><th>SI</th></tr></thead><tbody><tr><td>Length (LBP)</td><td>950 ft</td><td>289.56 m</td></tr><tr><td>Midship Area</td><td>3,192 ft&sup2;</td><td>296.55 m&sup2;</td></tr><tr><td>Beam</td><td>105 ft</td><td>32.00 m</td></tr><tr><td>Draft</td><td>38 ft</td><td>11.58 m</td></tr><tr><td>C<sub>b</sub></td><td>0.800</td><td>0.800</td></tr></tbody></table></div>
-<div><h3 style='margin:0 0 .5em;color:#2c3e50;'>Passing Vessel</h3><table><thead><tr><th>Property</th><th>Imperial</th><th>SI</th></tr></thead><tbody><tr><td>Length (LBP)</td><td>475 ft</td><td>144.78 m</td></tr><tr><td>Midship Area</td><td>6,413 ft&sup2;</td><td>595.69 m&sup2;</td></tr><tr><td>Beam</td><td>100 ft</td><td>30.48 m</td></tr><tr><td>Draft</td><td>70 ft</td><td>21.34 m</td></tr><tr><td>C<sub>b</sub></td><td>0.916</td><td>0.916</td></tr></tbody></table></div></div></div>
+<div><h3 style='margin:0 0 .5em;color:#2c3e50;'>Passing Vessel</h3><table><thead><tr><th>Property</th><th>Imperial</th><th>SI</th></tr></thead><tbody><tr><td>Length (LBP)</td><td>475 ft</td><td>144.78 m</td></tr><tr><td>Midship Area</td><td>6,412 ft&sup2;</td><td>595.69 m&sup2;</td></tr><tr><td>Beam</td><td>100 ft</td><td>30.48 m</td></tr><tr><td>Draft</td><td>70 ft</td><td>21.34 m</td></tr><tr><td>C<sub>b</sub></td><td>0.916</td><td>0.916</td></tr></tbody></table></div></div></div>
 <div class="section" id="env"><h2>Environmental &amp; Calculation Parameters</h2>
 <table><thead><tr><th>Parameter</th><th>Imperial</th><th>SI</th></tr></thead><tbody>
 <tr><td>Water Depth</td><td>95 ft</td><td>28.96 m</td></tr>
@@ -65,7 +65,9 @@ td { vertical-align:top;font-family:'Cascadia Code','Fira Code',monospace; }
 <table><thead><tr><th>Category</th><th>Test</th><th>Status</th><th>Result</th><th>Expected</th></tr></thead>
 <tbody><tr><td>Sectional area</td><td>dS/dx at L/2 = -4A/L</td><td>PASS</td><td>-4.096512 m</td><td>-4.096512 m</td></tr><tr><td>Magnitude</td><td>Abeam sway vs MathCAD</td><td>FAIL</td><td>52.27%</td><td>< 5%</td></tr><tr><td>Velocity</td><td>Sway ratio at twice the speed</td><td>PASS</td><td>4.000</td><td>4</td></tr><tr><td>Separation</td><td>Sway reduction at twice the distance</td><td>PASS</td><td>71.47%</td><td>> 50%</td></tr></tbody></table></div>
 <div class="section" id="validation"><h2>Formulation Validation Summary</h2>
-<p>This comparison covers abeam values only. The finite-depth factor does not implement the Wang image sum. Offsets and peak loads are unverified.</p>
+<p>The MathCAD comparison covers abeam values only. At +0.3L the placeholder gives
+16966.52 kN·m yaw against 31474.52 kN·m from the Wang image sum.
+The abeam checks cannot qualify peak loads.</p>
 <h3>Per-DOF Accuracy</h3>
 <table><thead><tr><th>DOF</th><th>Status</th><th>Key Metric</th><th>Notes</th></tr></thead><tbody>
 <tr><td>Surge</td><td class="sp">PASS</td><td>~0 N at abeam</td><td>Zero by antisymmetry; corrected kernel</td></tr>

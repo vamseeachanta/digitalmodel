@@ -44,11 +44,11 @@
     },
     {
       "separation_m": 192,
-      "sway_n": 642.481068
+      "sway_n": 642.4810675
     },
     {
       "separation_m": 1600,
-      "sway_n": 0.186835
+      "sway_n": 0.18683533
     }
   ],
   "speed_doubling_sway_ratio": 4.0,

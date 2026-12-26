@@ -18,7 +18,7 @@ Set `REPORT_SCRATCH` to a writable directory outside the checkout. Both
 arguments are required. Only the five delivery files (`index.html`,
 `results.json`, `changes.json`, `manifest.json`, `README.md`) are written to the
 output directory; `build_worked_example.py` is not touched. The
-[results](results.json) hold computed outputs at 10 significant digits, rounded to 1e-6 absolute. The
+[results](results.json) hold computed outputs at 10 significant digits, rounded to 1e-8 absolute. The
 [manifest](manifest.json) binds all other delivered bytes and the exact source,
 builder, styles and tests; it excludes itself. The
 [change history](changes.json) matches the report revision table.

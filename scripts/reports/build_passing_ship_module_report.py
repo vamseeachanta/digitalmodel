@@ -18,7 +18,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/hydrodynamics/passing_ship"
-REVIEWED_REVISION = "9214d48ff95ec232cb6961cfd25c1c4002540b34"
+REVIEWED_REVISION = "f6812329875fea1ced71cfe855c6f4cafd098c5f"
 CROSS_CHECK = "docs/domains/passing_ship/wang_benchmark/REPORT.md"
 WANG_PORT = "src/digitalmodel/hydrodynamics/wang_passing_ship.py"
 SLICE = "docs/reports/modules/passing_ship/build_worked_example.py"
@@ -121,17 +121,17 @@ def embedded_json(value):
 
 
 def number(value):
-    """Encode computed outputs at 10 significant digits and 1e-6 absolute.
+    """Encode computed outputs at 10 significant digits and 1e-8 absolute.
 
     The adaptive quadrature meets the hand values to about 1e-11 relative here;
     10 digits removes backend roundoff from delivered bytes and stays below
-    the 1e-6 oracle tolerance. Rounding to 1e-6 (N, N m or -) also removes
+    the 1e-6 oracle tolerance. Rounding to 1e-8 (N, N m or -) also removes
     roundoff residues of exact zeros, such as abeam surge of order 1e-12 N.
     """
     value = float(value)
     if not math.isfinite(value):
         raise ValueError("Computed results must be finite")
-    return float(f"{round(value, 6):.10g}") + 0.0
+    return float(f"{round(value, 8):.10g}") + 0.0
 
 
 def calculate(scratch):
@@ -350,7 +350,7 @@ I0 = 4 J / (a² b²)</pre>
 <p>Separate checks compare API replay, two clean external rebuilds and committed bytes, and verify manifest digests by independent readback. Negative controls change a result and coherently regenerate HTML and hashes: internal agreement passes the integrity check but fails the hand oracle [T]. These are regression and freshness checks, not physical validation.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Stagger [m]</th><th>Path</th><th>Surge [kN]</th><th>Sway [kN]</th><th>Yaw [kN m]</th><th>Basis</th></tr></thead><tbody>{station_rows}</tbody></table>
-<p class="caption">Table 4. Loads at 48 m separation and 4 m/s. Display is rounded; <a href="results.json">results.json</a> holds 10 significant digits, rounded to 1e-6 absolute.</p>
+<p class="caption">Table 4. Loads at 48 m separation and 4 m/s. Display is rounded; <a href="results.json">results.json</a> holds 10 significant digits, rounded to 1e-8 absolute.</p>
 <table><thead><tr><th>Quantity</th><th>Calculator / reference</th><th>Hand-derived ratio</th><th>Basis</th></tr></thead><tbody>{ratio_rows}</tbody></table>
 <p class="caption">Table 5. Deep-water calculator loads divided by the Wang reference loads.</p>
 <table><thead><tr><th>Separation [m]</th><th>Calculator abeam sway [N]</th><th>Basis</th></tr></thead><tbody>{sweep_rows}</tbody></table>
@@ -402,7 +402,7 @@ Set `REPORT_SCRATCH` to a writable directory outside the checkout. Both
 arguments are required. Only the five delivery files (`index.html`,
 `results.json`, `changes.json`, `manifest.json`, `README.md`) are written to the
 output directory; `build_worked_example.py` is not touched. The
-[results](results.json) hold computed outputs at 10 significant digits, rounded to 1e-6 absolute. The
+[results](results.json) hold computed outputs at 10 significant digits, rounded to 1e-8 absolute. The
 [manifest](manifest.json) binds all other delivered bytes and the exact source,
 builder, styles and tests; it excludes itself. The
 [change history](changes.json) matches the report revision table.
