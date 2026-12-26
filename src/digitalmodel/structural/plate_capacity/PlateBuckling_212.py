@@ -10,6 +10,21 @@ python plateBuckling.py
 from DataProvision.parameters_Buckling212_All import *
 from math import sqrt
 
+from digitalmodel.common import validate
+from digitalmodel.structural.structural_analysis.girder_web_frame import (
+    web_shear_buckling_coefficient,
+)
+
+# Accepted inputs (#7844): lengths, moduli, yield point, the table constants
+# and x2 real, finite and positive; v in [0, 0.5); sig_1, sig_2, lam_2 and
+# l2_p real and finite. Booleans, NaN, None, complex and text are refused.
+for _name in ("l1_p", "b_p", "t_p", "E", "E_t", "sig_y",
+              "k_1", "k_3", "k_5", "l3_p", "x2"):
+    globals()[_name] = validate.positive(_name, globals()[_name])
+v = validate.in_range("v", v, 0.0, 0.5, high_inclusive=False)
+for _name in ("sig_1", "sig_2", "lam_2", "l2_p"):
+    globals()[_name] = validate.finite(_name, globals()[_name])
+
 
 ##E=30000000
 ##v=0.3
@@ -58,7 +73,11 @@ sig_cr6=(sig_y*(sig_cr5/sqrt(lam_2))**2)/(0.1836*sig_y**2+(sig_cr5/sqrt(lam_2))*
 
 # Buckling of plates under shear
 
-k_2=5.34+(4/sqrt(l1_p))    # from Table2         #length of plate
+# Simply supported shear coefficient on the side ratio, stress on (t/b)^2:
+# 5.34 + 4 (b/l)^2 for l >= b, 4 + 5.34 (b/l)^2 for l < b. The former
+# 5.34 + 4/sqrt(l1_p) took the root of a length in inches (#7844).
+# Refuses non-positive, non-finite, boolean and non-numeric lengths.
+k_2=web_shear_buckling_coefficient(b_p, l1_p)
 
 t_cr1=(k_2*3.14159**2*E/(12*(1-v**2)))*(t_p/b_p)**2
 
