@@ -21,6 +21,10 @@ buoyancy modules and bend stiffeners; umbilical cross-sections; current, wave
 and vessel-motion loads; axial elasticity (the stored EA is not used); the
 seabed (touchdown is a point).
 
+``reconcile_reference_cable`` sets the 630 mm2 reference cable of
+Janocha et al. (2024) between the two COREWIND sets on outer diameter and
+weight in air, the only properties both sources print.
+
 ``to_modular_spec`` writes one case as an OrcaFlex modular-generator
 ``ProjectInputSpec`` dictionary (m, te, kN): the cable from a host at mean
 water level to a seabed anchor, laid along the closed-form catenary plus a
@@ -69,11 +73,7 @@ def _schema_path(catalogue: Path) -> Path:
     return catalogue.with_name(catalogue.name.replace(".yaml", ".schema.json"))
 
 
-def dynamic_cable_sets(catalogue: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
-    """Return the dynamic cable property sets in SI units, each with its source.
-
-    Raises ValueError when the catalogue fails its schema or a unit differs.
-    """
+def _load_catalogue(catalogue: str | Path) -> dict[str, Any]:
     catalogue = Path(catalogue)
     data = yaml.safe_load(catalogue.read_text(encoding="utf-8"))
     schema = json.loads(_schema_path(catalogue).read_text(encoding="utf-8"))
@@ -81,6 +81,15 @@ def dynamic_cable_sets(catalogue: str | Path = DEFAULT_CATALOGUE) -> list[dict[s
         jsonschema.validate(data, schema)
     except jsonschema.ValidationError as exc:
         raise ValueError(f"power cable catalogue fails its schema: {exc.message}") from None
+    return data
+
+
+def dynamic_cable_sets(catalogue: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
+    """Return the dynamic cable property sets in SI units, each with its source.
+
+    Raises ValueError when the catalogue fails its schema or a unit differs.
+    """
+    data = _load_catalogue(catalogue)
     sources = {source["id"]: source["source"] for source in data["sources"]}
     rows = []
     for item in data["dynamic_cable_66kv"]["property_sets"]:
@@ -103,6 +112,84 @@ def dynamic_cable_sets(catalogue: str | Path = DEFAULT_CATALOGUE) -> list[dict[s
             "source": f"{title} ({year}), {item['locator']}",
         })
     return rows
+
+
+# Properties one source holds and the other does not, so no comparison is made.
+_ONE_SIDED = {
+    "weight_in_seawater": "COREWIND D3.1 only; the reference cable prints no submerged weight",
+    "axial_stiffness": "COREWIND D3.1 only; the reference cable prints no axial stiffness",
+    "terminated_axial_working_load_limit":
+        "COREWIND D3.1 only; the reference cable gives a conductor plastic-limit tension, "
+        "a different quantity",
+    "torsional_stiffness": "reference cable only; COREWIND D3.1 Table 3.3-2 prints none",
+    "minimum_bend_radius": "reference cable only (derived from its curvature limit); "
+                           "COREWIND D3.1 Table 3.3-2 prints none",
+    "bending_stiffness": "neither source prints a number",
+}
+
+
+def reconcile_reference_cable(catalogue: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
+    """Compare the 66 kV reference cable with the COREWIND 66 kV dynamic sets.
+
+    The reference cable (Janocha et al. 2024, a cross-section model, 630 mm2)
+    is set between the two COREWIND D3.1 indicative sets (150 and 800 mm2) on
+    the two properties both sources print: outer diameter and weight in air.
+    The weight in N/m is converted to mass per metre with standard gravity.
+    ``interpolated`` is a straight line in conductor area between the two
+    sets, an assumption of this comparison; ``difference_pct`` is the
+    reference value against that line.
+
+    Raises ValueError when the reference conductor lies outside the two sets
+    or a unit differs from the catalogue's.
+    """
+    data = _load_catalogue(catalogue)
+    sets = sorted(dynamic_cable_sets(catalogue), key=lambda row: row["conductor_mm2"])
+    low, high = sets[0], sets[-1]
+    ref = data["reference_cable_66kv"]
+    size = ref["conductor_mm2"]
+    if not low["conductor_mm2"] <= size <= high["conductor_mm2"]:
+        raise ValueError(
+            f"reference conductor {size} mm2 lies outside the COREWIND sets "
+            f"({low['conductor_mm2']} to {high['conductor_mm2']} mm2); {NOT_ESTABLISHED}"
+        )
+    props = ref["properties"]
+    expected = {"outer_diameter": "mm", "weight_in_air": "N/m"}
+    for name, unit in expected.items():
+        if props[name]["unit"] != unit:
+            raise ValueError(f"reference {name} must be in {unit}, not {props[name]['unit']}")
+    reference = {
+        "outer_diameter_m": props["outer_diameter"]["value"] * 1e-3,
+        "mass_in_air_kg_m": props["weight_in_air"]["value"] / GRAVITY_M_S2,
+    }
+    fraction = (size - low["conductor_mm2"]) / (high["conductor_mm2"] - low["conductor_mm2"])
+    compared = {}
+    for key, value in reference.items():
+        a, b = low[key], high[key]
+        line = a + fraction * (b - a)
+        compared[key] = {
+            "reference": value,
+            "bracket": [a, b],
+            "interpolated": line,
+            "difference_pct": 100.0 * (value - line) / line,
+            "within_bracket": min(a, b) <= value <= max(a, b),
+        }
+    sources = {source["id"]: source["source"] for source in data["sources"]}
+    corewind = data["dynamic_cable_66kv"]["descriptor"]
+    return {
+        "reference_conductor_mm2": size,
+        "bracket_conductor_mm2": [low["conductor_mm2"], high["conductor_mm2"]],
+        "interpolation_fraction": fraction,
+        "properties": compared,
+        "not_compared": {name: f"{NOT_ESTABLISHED}: {why}" for name, why in _ONE_SIDED.items()},
+        "basis": ("straight-line interpolation in conductor area between the two COREWIND "
+                  "sets, an assumption of this comparison and not a source value; the "
+                  "reference cable is a finite element cross-section model, the COREWIND "
+                  "sets are indicative designs, so a difference is not an error in either"),
+        "sources": {
+            "corewind": f"{sources[corewind['source_id']]}, {corewind['locator']}",
+            "reference": f"{sources[ref['source_id']]}, {ref['locator']}",
+        },
+    }
 
 
 def _numbers(name: str, values: Any) -> list[float]:

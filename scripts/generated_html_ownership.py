@@ -187,6 +187,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_installation_pamphlet_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_riser_database_module_report.py": (
+        "renders the riser_database core review under "
+        "docs/reports/modules/riser_database, not docs/api; "
+        "tests/reporting/test_riser_database_module_report.py verifies "
+        "byte reproduction, digest bindings and hand counts"
+    ),
     "scripts/reports/build_riser_results_module_report.py": (
         "renders the riser results exchange analysis under "
         "docs/reports/modules/riser_results, not docs/api; "
@@ -239,6 +245,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the cathodic protection formula-kernel analysis under "
         "docs/reports/modules/cathodic_protection, not docs/api; "
         "tests/reporting/test_cathodic_protection_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_jumper_tools_module_report.py": (
+        "renders the subsea jumper tools analysis under "
+        "docs/reports/modules/jumper_tools, not docs/api; "
+        "tests/reporting/test_jumper_tools_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_mooring_analysis_module_report.py": (
@@ -303,6 +315,12 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_reservoir_module_report.py": (
         "renders the reservoir analysis under docs/reports/modules/reservoir, "
         "not docs/api; tests/reporting/test_reservoir_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_module_report.py": (
+        "renders the field_development analysis under "
+        "docs/reports/modules/field_development, not docs/api; "
+        "tests/reporting/test_field_development_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_floating_wind_module_report.py": (
