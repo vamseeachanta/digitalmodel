@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="22b98351b4cbc42b69b49a80b84eb0582606c80c",
+    reviewed_revision="3767fcee67107e457e5978ce000e01cda5446af6",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -58,8 +58,13 @@ SPEC = kit.ReportSpec(
               "fits and unrepresentable lives. Later inventory entries move another "
               "17 lines. No report result changed."},
              {"revision": "G", "date": "2026-12-26", "change":
-              "The reviewed revision is 22b9835, the squash merge of #8450 on main. "
-              "It holds the same source files as revision F. All calculated results are unchanged."}],
+              "Reviewed source revision moved to 3dc40ba (#4275 item U3). "
+              "Response PSD calculations interpolate array power gains from the input "
+              "grid and reject duplicate input frequencies, invalid transfer function "
+              "values and nonfinite results. No report result changed."},
+             {"revision": "H", "date": "2026-12-26", "change":
+              "The reviewed revision is 3767fce, the squash merge of #6818 on main. "
+              "It holds the source files for revision G. All calculated results are unchanged."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records finding F1, fixed for issue #6738. All inputs are\n"
