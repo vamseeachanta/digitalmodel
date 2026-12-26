@@ -1,0 +1,1 @@
+- OCIMF surge current loads now use LOA × draft as an estimate of LBP × draft by default. The tanker workflow gives 7,668,678.42 N in surge. Explicit current area overrides still apply (#5973).
