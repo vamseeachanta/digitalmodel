@@ -57758,7 +57758,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/flange_analysis/factors.py
   symbol: _solve3
-  line: 52
+  line: 68
   families:
   - *ada1ca9f368
   disposition: needs_review

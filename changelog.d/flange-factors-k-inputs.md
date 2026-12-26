@@ -1,0 +1,1 @@
+- `flange_factors(K)` (ASME VIII-1 Fig 2-7.1) refuses K <= 1, NaN, infinity, booleans and non-numbers with a `ValueError` naming K, in place of a bare `ZeroDivisionError`, a math domain error or NaN and negative factors; results for valid K are unchanged.

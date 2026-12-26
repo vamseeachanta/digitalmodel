@@ -5,11 +5,27 @@ cofactor expressions in Table 2-7.1 equations (18)-(27).
 """
 
 from math import log10
+from digitalmodel.common import validate
 from digitalmodel.common.inputs import require_inputs
 
 
+def _check_diameter_ratio(K):
+    """Refuse a K that is not a finite real number above 1 (A/B, Fig 2-7.1)."""
+    try:
+        number = validate.finite("K", K)  # NaN and infinity: ValueError
+    except TypeError as exc:  # booleans and non-numbers
+        raise ValueError(str(exc)) from exc
+    if number <= 1:
+        raise ValueError(f"K must be finite and > 1 (K = A/B), got {K!r}")
+
+
 def flange_factors(K):
-    """Return the diameter-ratio factors T, U, Y and Z."""
+    """Return the diameter-ratio factors T, U, Y and Z.
+
+    ``K = A/B`` must be a finite real number greater than 1; anything else,
+    including a boolean, raises ``ValueError``.
+    """
+    _check_diameter_ratio(K)
     k2 = K * K
     numerator = k2 * (1 + 8.55246 * log10(K)) - 1
     return {
