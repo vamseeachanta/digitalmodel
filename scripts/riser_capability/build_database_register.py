@@ -43,6 +43,7 @@ INPUTS = (
      "joint records"),
     ("Pipelay installation", "data/pipelay_installation/data.json", "records", "records"),
     ("Pipeline free spans", "data/free_span/data.json", "records", "safety factor records"),
+    ("Rigid jumpers and spools", "data/rigid_jumpers/data.json", "records", "records"),
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
     ("Soil", "data/geotechnical/geotech_database.yaml", "parameters", "parameter rows"),
     ("Soil", "data/spudcan_penetration/data.json", "records", "records"),
@@ -589,7 +590,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 29 | 2026-12-26 | Count the mudmat soil profiles (#7319) under Soil; resolve each parameter row in the geotechnical database. |",
              "| 30 | 2026-12-26 | Recount the regional metocean regions (9 after the Campos Basin platform wind, #7310). |",
              "| 31 | 2026-12-26 | Recount the regional metocean regions (10 after the PIL100 current profile, #7311). |",
-             "| 32 | 2026-12-26 | Recount the regional metocean regions (11 after the KIM200 current profile, #7311). |", "",
+             "| 32 | 2026-12-26 | Count the rigid jumper and spool family templates (#7301). |",
+             "| 33 | 2026-12-26 | Recount the regional metocean regions (12 after the KIM200 current profile, #7311). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
