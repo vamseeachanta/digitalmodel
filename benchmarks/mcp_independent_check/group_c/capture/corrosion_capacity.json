@@ -1,0 +1,337 @@
+{
+ "replies": {
+  "limit_50c_no_reduction_parent": {
+   "args": {
+    "defect_depth_in": 0.25,
+    "defect_length_in": 10,
+    "outside_diameter_in": 20,
+    "pipe_temperature_c": 50,
+    "smts_psi": 70000,
+    "wall_thickness_in": 0.5
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "Q": 2.0248456731316584,
+    "capacity_pressure_psi": 2383.4139098208993,
+    "d_over_t": 0.5,
+    "intact_pressure_psi": 3589.74358974359,
+    "tensile_strength_used_psi": 70000
+   },
+   "warnings": []
+  },
+  "limit_depth_ratio_085": {
+   "args": {
+    "defect_depth_in": 0.425,
+    "defect_length_in": 7.3,
+    "outside_diameter_in": 22,
+    "pipe_temperature_c": 20,
+    "smts_psi": 70400,
+    "wall_thickness_in": 0.5
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "Q": 1.5817108114029854,
+    "capacity_pressure_psi": 1061.7275077783602,
+    "d_over_t": 0.85,
+    "intact_pressure_psi": 3274.4186046511627,
+    "tensile_strength_used_psi": 70400
+   },
+   "warnings": []
+  },
+  "limit_smts_x80_equality": {
+   "args": {
+    "defect_depth_in": 0.25,
+    "defect_length_in": 10,
+    "outside_diameter_in": 20,
+    "pipe_temperature_c": 20,
+    "smts_psi": 90650,
+    "wall_thickness_in": 0.5
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "Q": 2.0248456731316584,
+    "capacity_pressure_psi": 3086.5210132180646,
+    "d_over_t": 0.5,
+    "intact_pressure_psi": 4648.717948717948,
+    "tensile_strength_used_psi": 90650
+   },
+   "warnings": []
+  },
+  "nonlinear_dnv_example_10_maximum_depth": {
+   "args": {
+    "defect_depth_in": 0.6732283464566929,
+    "defect_length_in": 22.519685039370078,
+    "outside_diameter_in": 30.0,
+    "pipe_temperature_c": 20,
+    "smts_psi": 76188.3236296789,
+    "wall_thickness_in": 0.8700787401574803
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "Q": 2.6500777048800126,
+    "capacity_pressure_psi": 1454.3422365843585,
+    "d_over_t": 0.7737556561085973,
+    "intact_pressure_psi": 4551.323022613607,
+    "tensile_strength_used_psi": 76188.3236296789
+   },
+   "warnings": []
+  },
+  "nonlinear_long_defect_q_large": {
+   "args": {
+    "defect_depth_in": 0.25,
+    "defect_length_in": 1000,
+    "outside_diameter_in": 20,
+    "pipe_temperature_c": 20,
+    "smts_psi": 70000,
+    "wall_thickness_in": 0.5
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "Q": 176.07100840286,
+    "capacity_pressure_psi": 1799.9833215731549,
+    "d_over_t": 0.5,
+    "intact_pressure_psi": 3589.74358974359,
+    "tensile_strength_used_psi": 70000
+   },
+   "warnings": []
+  },
+  "published_dnv_example_10_average_depth": {
+   "args": {
+    "defect_depth_in": 0.5220472440944882,
+    "defect_length_in": 22.519685039370078,
+    "outside_diameter_in": 30.0,
+    "pipe_temperature_c": 20,
+    "smts_psi": 76188.3236296789,
+    "wall_thickness_in": 0.8700787401574803
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "Q": 2.6500777048800126,
+    "capacity_pressure_psi": 2353.346829971278,
+    "d_over_t": 0.6,
+    "intact_pressure_psi": 4551.323022613607,
+    "tensile_strength_used_psi": 76188.3236296789
+   },
+   "warnings": []
+  },
+  "published_dnv_example_11_maximum_depth": {
+   "args": {
+    "defect_depth_in": 0.11023622047244093,
+    "defect_length_in": 11.377952755905511,
+    "outside_diameter_in": 24.05511811023622,
+    "pipe_temperature_c": 20,
+    "smts_psi": 82816.54824394947,
+    "wall_thickness_in": 0.3228346456692913
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "Q": 2.4834974874295845,
+    "capacity_pressure_psi": 1720.3031611531962,
+    "d_over_t": 0.3414634146341463,
+    "intact_pressure_psi": 2253.1376761791166,
+    "tensile_strength_used_psi": 82816.54824394947
+   },
+   "warnings": []
+  },
+  "published_dnv_example_6": {
+   "args": {
+    "defect_depth_in": 0.5275590551181103,
+    "defect_length_in": 7.999999999999999,
+    "outside_diameter_in": 31.999999999999996,
+    "pipe_temperature_c": 20,
+    "smts_psi": 77000.53496096807,
+    "wall_thickness_in": 0.7519685039370079
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "Q": 1.3507415066551582,
+    "capacity_pressure_psi": 2301.205824841495,
+    "d_over_t": 0.7015706806282723,
+    "intact_pressure_psi": 3705.9599792226036,
+    "tensile_strength_used_psi": 77000.53496096807
+   },
+   "warnings": []
+  },
+  "published_dnv_example_7_pressure_only": {
+   "args": {
+    "defect_depth_in": 0.3543307086614173,
+    "defect_length_in": 7.874015748031496,
+    "outside_diameter_in": 8.622047244094489,
+    "pipe_temperature_c": 20,
+    "smts_psi": 66006.67444101821,
+    "wall_thickness_in": 0.5708661417322834
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "Q": 2.214700175336421,
+    "capacity_pressure_psi": 4932.998485501732,
+    "d_over_t": 0.6206896551724138,
+    "intact_pressure_psi": 9360.35970068229,
+    "tensile_strength_used_psi": 66006.67444101821
+   },
+   "warnings": []
+  },
+  "typical_100c_supplied_reduction_parent": {
+   "args": {
+    "defect_depth_in": 0.25,
+    "defect_length_in": 10,
+    "outside_diameter_in": 20,
+    "pipe_temperature_c": 100,
+    "smts_psi": 70000,
+    "smts_reduction_psi": 4000,
+    "wall_thickness_in": 0.5
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "Q": 2.0248456731316584,
+    "capacity_pressure_psi": 2247.218829259705,
+    "d_over_t": 0.5,
+    "intact_pressure_psi": 3384.6153846153848,
+    "tensile_strength_used_psi": 66000
+   },
+   "warnings": []
+  },
+  "unusual_100c_missing_reduction_refused": {
+   "args": {
+    "defect_depth_in": 0.25,
+    "defect_length_in": 10,
+    "outside_diameter_in": 20,
+    "pipe_temperature_c": 100,
+    "smts_psi": 70000,
+    "wall_thickness_in": 0.5
+   },
+   "error": "Input refused. smts_reduction_psi above 0 is required for a pipe_temperature_c above 50 degC: the tensile strength is reduced for temperature (DNV-RP-F101, 2010, 2.6). Ask for the value for the pipe material; there is no default. Received: pipe_temperature_c 100 degC."
+  },
+  "unusual_above_50c_zero_reduction_refused": {
+   "args": {
+    "defect_depth_in": 0.25,
+    "defect_length_in": 10,
+    "outside_diameter_in": 20,
+    "pipe_temperature_c": 50.5,
+    "smts_psi": 70000,
+    "smts_reduction_psi": 0,
+    "wall_thickness_in": 0.5
+   },
+   "error": "Input refused. smts_reduction_psi above 0 is required for a pipe_temperature_c above 50 degC: the tensile strength is reduced for temperature (DNV-RP-F101, 2010, 2.6). Ask for the value for the pipe material; there is no default. Received: pipe_temperature_c 50.5 degC; smts_reduction_psi 0 psi."
+  },
+  "unusual_depth_ratio_above_085_refused": {
+   "args": {
+    "defect_depth_in": 0.43,
+    "defect_length_in": 7.3,
+    "outside_diameter_in": 22,
+    "pipe_temperature_c": 20,
+    "smts_psi": 70400,
+    "wall_thickness_in": 0.5
+   },
+   "error": "Input refused. defect_depth_in / wall_thickness_in (d/t) must be at most 0.85. Received: wall_thickness_in 0.5 in; defect_depth_in 0.43 in. Correct the inputs named above and call again."
+  },
+  "unusual_diameter_equal_twice_wall_refused": {
+   "args": {
+    "defect_depth_in": 0.1,
+    "defect_length_in": 2,
+    "outside_diameter_in": 1.0,
+    "pipe_temperature_c": 20,
+    "smts_psi": 70000,
+    "wall_thickness_in": 0.5
+   },
+   "error": "Input refused. outside_diameter_in must exceed twice wall_thickness_in. Received: outside_diameter_in 1 in; wall_thickness_in 0.5 in. Correct the inputs named above and call again."
+  },
+  "unusual_no_defect_equals_intact": {
+   "args": {
+    "defect_depth_in": 0,
+    "defect_length_in": 0,
+    "outside_diameter_in": 20,
+    "pipe_temperature_c": 20,
+    "smts_psi": 70000,
+    "wall_thickness_in": 0.5
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "Q": 1,
+    "capacity_pressure_psi": 3589.74358974359,
+    "d_over_t": 0,
+    "intact_pressure_psi": 3589.74358974359,
+    "tensile_strength_used_psi": 70000
+   },
+   "warnings": []
+  },
+  "unusual_smts_above_x80_refused": {
+   "args": {
+    "defect_depth_in": 0.25,
+    "defect_length_in": 10,
+    "outside_diameter_in": 20,
+    "pipe_temperature_c": 20,
+    "smts_psi": 90651,
+    "wall_thickness_in": 0.5
+   },
+   "error": "Input refused. smts_psi must be at most 90,650 psi: line pipe grades above X80 are outside the scope of DNV-RP-F101 (2010, 1.8). Received: smts_psi 90651 psi. Correct the inputs named above and call again."
+  },
+  "unusual_wall_above_half_diameter_refused": {
+   "args": {
+    "defect_depth_in": 0.1,
+    "defect_length_in": 2,
+    "outside_diameter_in": 1.0,
+    "pipe_temperature_c": 20,
+    "smts_psi": 70000,
+    "wall_thickness_in": 0.6
+   },
+   "error": "Input refused. outside_diameter_in must exceed twice wall_thickness_in. Received: outside_diameter_in 1 in; wall_thickness_in 0.6 in. Correct the inputs named above and call again."
+  }
+ },
+ "schema": {
+  "additionalProperties": false,
+  "properties": {
+   "defect_depth_in": {
+    "maximum": 8.5,
+    "minimum": 0,
+    "title": "Max 0.85 t [in]",
+    "type": "number"
+   },
+   "defect_length_in": {
+    "maximum": 1000,
+    "minimum": 0,
+    "title": "Axial, positive if depth > 0 [in]",
+    "type": "number"
+   },
+   "outside_diameter_in": {
+    "maximum": 200,
+    "minimum": 0.4,
+    "title": "[in]",
+    "type": "number"
+   },
+   "pipe_temperature_c": {
+    "maximum": 200,
+    "minimum": -50,
+    "title": "Peak [degC]",
+    "type": "number"
+   },
+   "smts_psi": {
+    "maximum": 300000,
+    "minimum": 1000,
+    "title": "Ambient, max 90650 [psi]",
+    "type": "number"
+   },
+   "smts_reduction_psi": {
+    "maximum": 300000,
+    "minimum": 0,
+    "title": "Required above 50 degC, no default [psi]",
+    "type": "number"
+   },
+   "wall_thickness_in": {
+    "maximum": 10,
+    "minimum": 0.04,
+    "title": "t < D/2 [in]",
+    "type": "number"
+   }
+  },
+  "required": [
+   "outside_diameter_in",
+   "wall_thickness_in",
+   "defect_depth_in",
+   "defect_length_in",
+   "smts_psi",
+   "pipe_temperature_c"
+  ],
+  "type": "object"
+ }
+}

@@ -1,0 +1,213 @@
+{
+ "replies": {
+  "limit_full_output_8760": {
+   "args": {
+    "capex_usd_per_kw": 2000,
+    "fixed_charge_rate_percent": 10,
+    "net_energy_mwh_per_mw_yr": 8760,
+    "opex_usd_per_kw_yr": 50
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "capital_part_usd_per_mwh": 22.831050228310502,
+    "lcoe_usd_per_mwh": 28.538812785388128,
+    "net_capacity_factor_percent": 100,
+    "operating_part_usd_per_mwh": 5.707762557077626
+   },
+   "warnings": [
+    "Check the unit of net_energy_mwh_per_mw_yr. It is read in MWh/MW per year, and the value, read as 8760 MWh/MW per year, is above the ordinary range of 500 to 7000 MWh/MW per year (a net capacity factor of 6 to 80 percent). A capacity factor in percent must be multiplied by 87.6 and an energy in GWh/MW by 1000."
+   ]
+  },
+  "limit_minimum_energy_1": {
+   "args": {
+    "capex_usd_per_kw": 1000,
+    "fixed_charge_rate_percent": 5,
+    "net_energy_mwh_per_mw_yr": 1,
+    "opex_usd_per_kw_yr": 30
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "capital_part_usd_per_mwh": 50000,
+    "lcoe_usd_per_mwh": 80000,
+    "net_capacity_factor_percent": 0.01141552511415525,
+    "operating_part_usd_per_mwh": 30000
+   },
+   "warnings": [
+    "Check the unit of net_energy_mwh_per_mw_yr. It is read in MWh/MW per year, and the value, read as 1 MWh/MW per year, is below the ordinary range of 500 to 7000 MWh/MW per year (a net capacity factor of 6 to 80 percent). A capacity factor in percent must be multiplied by 87.6 and an energy in GWh/MW by 1000."
+   ]
+  },
+  "nonlinear_inverse_energy": {
+   "args": {
+    "capex_usd_per_kw": 3000,
+    "fixed_charge_rate_percent": 7,
+    "net_energy_mwh_per_mw_yr": 1752,
+    "opex_usd_per_kw_yr": 90
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "capital_part_usd_per_mwh": 119.86301369863016,
+    "lcoe_usd_per_mwh": 171.23287671232876,
+    "net_capacity_factor_percent": 20,
+    "operating_part_usd_per_mwh": 51.36986301369863
+   },
+   "warnings": []
+  },
+  "published_nrel_land_based": {
+   "args": {
+    "capex_usd_per_kw": 1968,
+    "fixed_charge_rate_percent": 6.5,
+    "net_energy_mwh_per_mw_yr": 4104,
+    "opex_usd_per_kw_yr": 43
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "capital_part_usd_per_mwh": 31.169590643274855,
+    "lcoe_usd_per_mwh": 41.64717348927876,
+    "net_capacity_factor_percent": 46.849315068493155,
+    "operating_part_usd_per_mwh": 10.477582846003898
+   },
+   "warnings": []
+  },
+  "published_nrel_offshore_fixed": {
+   "args": {
+    "capex_usd_per_kw": 5411,
+    "fixed_charge_rate_percent": 6.76,
+    "net_energy_mwh_per_mw_yr": 4295,
+    "opex_usd_per_kw_yr": 135
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "capital_part_usd_per_mwh": 85.16498253783469,
+    "lcoe_usd_per_mwh": 116.59688009313155,
+    "net_capacity_factor_percent": 49.0296803652968,
+    "operating_part_usd_per_mwh": 31.431897555296857
+   },
+   "warnings": []
+  },
+  "published_nrel_offshore_floating": {
+   "args": {
+    "capex_usd_per_kw": 7349,
+    "fixed_charge_rate_percent": 6.76,
+    "net_energy_mwh_per_mw_yr": 3346,
+    "opex_usd_per_kw_yr": 108
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "capital_part_usd_per_mwh": 148.47352062163776,
+    "lcoe_usd_per_mwh": 180.7508667065152,
+    "net_capacity_factor_percent": 38.19634703196347,
+    "operating_part_usd_per_mwh": 32.277346084877465
+   },
+   "warnings": []
+  },
+  "published_nrel_residential": {
+   "args": {
+    "capex_usd_per_kw": 8665,
+    "fixed_charge_rate_percent": 6.68,
+    "net_energy_mwh_per_mw_yr": 2580,
+    "opex_usd_per_kw_yr": 41
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "capital_part_usd_per_mwh": 224.34961240310076,
+    "lcoe_usd_per_mwh": 240.24108527131781,
+    "net_capacity_factor_percent": 29.45205479452055,
+    "operating_part_usd_per_mwh": 15.891472868217054
+   },
+   "warnings": []
+  },
+  "typical_round_numbers": {
+   "args": {
+    "capex_usd_per_kw": 1500,
+    "fixed_charge_rate_percent": 8,
+    "net_energy_mwh_per_mw_yr": 3504,
+    "opex_usd_per_kw_yr": 40
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "capital_part_usd_per_mwh": 34.24657534246575,
+    "lcoe_usd_per_mwh": 45.662100456621005,
+    "net_capacity_factor_percent": 40,
+    "operating_part_usd_per_mwh": 11.415525114155251
+   },
+   "warnings": []
+  },
+  "unusual_energy_above_8760_refused": {
+   "args": {
+    "capex_usd_per_kw": 2000,
+    "fixed_charge_rate_percent": 7,
+    "net_energy_mwh_per_mw_yr": 8761,
+    "opex_usd_per_kw_yr": 50
+   },
+   "error": "Input refused. net_energy_mwh_per_mw_yr: must be at most 8760 MWh per MW of rated power per year, received 8761 MWh per MW of rated power per year. Enter a value from 1 to 8760 MWh per MW of rated power per year."
+  },
+  "unusual_zero_capex_and_rate": {
+   "args": {
+    "capex_usd_per_kw": 0,
+    "fixed_charge_rate_percent": 0,
+    "net_energy_mwh_per_mw_yr": 3000,
+    "opex_usd_per_kw_yr": 60
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "capital_part_usd_per_mwh": 0,
+    "lcoe_usd_per_mwh": 20,
+    "net_capacity_factor_percent": 34.24657534246575,
+    "operating_part_usd_per_mwh": 20
+   },
+   "warnings": []
+  },
+  "unusual_zero_opex": {
+   "args": {
+    "capex_usd_per_kw": 4000,
+    "fixed_charge_rate_percent": 6.5,
+    "net_energy_mwh_per_mw_yr": 4000,
+    "opex_usd_per_kw_yr": 0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "capital_part_usd_per_mwh": 65,
+    "lcoe_usd_per_mwh": 65,
+    "net_capacity_factor_percent": 45.662100456621005,
+    "operating_part_usd_per_mwh": 0
+   },
+   "warnings": []
+  }
+ },
+ "schema": {
+  "additionalProperties": false,
+  "properties": {
+   "capex_usd_per_kw": {
+    "maximum": 100000,
+    "minimum": 0,
+    "title": "Whole [USD/kW]",
+    "type": "number"
+   },
+   "fixed_charge_rate_percent": {
+    "maximum": 100,
+    "minimum": 0,
+    "title": "[percent of capital expenditure per year]",
+    "type": "number"
+   },
+   "net_energy_mwh_per_mw_yr": {
+    "maximum": 8760,
+    "minimum": 1,
+    "title": "[MWh per MW of rated power per year]",
+    "type": "number"
+   },
+   "opex_usd_per_kw_yr": {
+    "maximum": 10000,
+    "minimum": 0,
+    "title": "[USD per kW per year]",
+    "type": "number"
+   }
+  },
+  "required": [
+   "capex_usd_per_kw",
+   "opex_usd_per_kw_yr",
+   "net_energy_mwh_per_mw_yr",
+   "fixed_charge_rate_percent"
+  ],
+  "type": "object"
+ }
+}

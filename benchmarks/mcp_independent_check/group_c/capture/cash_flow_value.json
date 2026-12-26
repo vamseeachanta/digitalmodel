@@ -1,0 +1,497 @@
+{
+ "replies": {
+  "limit_double_root_one_rate": {
+   "args": {
+    "cash_flows": [
+     -1,
+     2,
+     -1
+    ],
+    "discount_rate_percent": 10,
+    "period": "annual"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "discount_rate_per_period": 0.1,
+    "irr_annual": 0,
+    "irr_note": null,
+    "irr_per_period": 0,
+    "npv": -0.008264462809917328,
+    "payback_falls_below_zero_again_at": null,
+    "payback_note": "payback at period 1 (1 years)",
+    "payback_periods": 1,
+    "payback_status": "reached",
+    "payback_years": 1,
+    "period": "annual",
+    "rates_per_period": [
+     0
+    ]
+   },
+   "warnings": []
+  },
+  "limit_payback_cumulative_exactly_zero": {
+   "args": {
+    "cash_flows": [
+     -100,
+     50,
+     50
+    ],
+    "discount_rate_percent": 0,
+    "period": "annual"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "discount_rate_per_period": 0,
+    "irr_annual": 0,
+    "irr_note": null,
+    "irr_per_period": 0,
+    "npv": 0,
+    "payback_falls_below_zero_again_at": null,
+    "payback_note": "payback at period 2 (2 years)",
+    "payback_periods": 2,
+    "payback_status": "reached",
+    "payback_years": 2,
+    "period": "annual",
+    "rates_per_period": [
+     0
+    ]
+   },
+   "warnings": []
+  },
+  "limit_rate_1000_percent": {
+   "args": {
+    "cash_flows": [
+     -100,
+     300
+    ],
+    "discount_rate_percent": 1000,
+    "period": "annual"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "discount_rate_per_period": 10,
+    "irr_annual": 2,
+    "irr_note": null,
+    "irr_per_period": 2,
+    "npv": -72.72727272727272,
+    "payback_falls_below_zero_again_at": null,
+    "payback_note": "payback at period 1 (1 years)",
+    "payback_periods": 1,
+    "payback_status": "reached",
+    "payback_years": 1,
+    "period": "annual",
+    "rates_per_period": [
+     2
+    ]
+   },
+   "warnings": []
+  },
+  "limit_rate_minus_99_percent": {
+   "args": {
+    "cash_flows": [
+     -1,
+     1
+    ],
+    "discount_rate_percent": -99,
+    "period": "annual"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "discount_rate_per_period": -0.99,
+    "irr_annual": 0,
+    "irr_note": null,
+    "irr_per_period": 0,
+    "npv": 98.99999999999991,
+    "payback_falls_below_zero_again_at": null,
+    "payback_note": "payback at period 1 (1 years)",
+    "payback_periods": 1,
+    "payback_status": "reached",
+    "payback_years": 1,
+    "period": "annual",
+    "rates_per_period": [
+     0
+    ]
+   },
+   "warnings": []
+  },
+  "nonlinear_two_positive_roots_no_irr": {
+   "args": {
+    "cash_flows": [
+     -100,
+     230,
+     -132
+    ],
+    "discount_rate_percent": 15,
+    "period": "annual"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "discount_rate_per_period": 0.15,
+    "irr_annual": null,
+    "irr_note": "not unique; rates per period: 0.1, 0.2",
+    "irr_per_period": null,
+    "npv": 0.18903591682420995,
+    "payback_falls_below_zero_again_at": 2,
+    "payback_note": "first payback at period 1 (1 years); the cumulative cash flow falls below zero again at period 2",
+    "payback_periods": 1,
+    "payback_status": "reached",
+    "payback_years": 1,
+    "period": "annual",
+    "rates_per_period": [
+     0.09999999999999942,
+     0.20000000000000018
+    ]
+   },
+   "warnings": [
+    "No rate of return is given: not unique; rates per period: 0.1, 0.2.",
+    "The cumulative cash flow falls below zero again at period 2."
+   ]
+  },
+  "published_microsoft_irr_five_years": {
+   "args": {
+    "cash_flows": [
+     -70000,
+     12000,
+     15000,
+     18000,
+     21000,
+     26000
+    ],
+    "discount_rate_percent": 10,
+    "period": "annual"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "discount_rate_per_period": 0.1,
+    "irr_annual": 0.08663094803653149,
+    "irr_note": null,
+    "irr_per_period": 0.08663094803653149,
+    "npv": -2683.3114976001543,
+    "payback_falls_below_zero_again_at": null,
+    "payback_note": "payback at period 5 (5 years)",
+    "payback_periods": 5,
+    "payback_status": "reached",
+    "payback_years": 5,
+    "period": "annual",
+    "rates_per_period": [
+     0.08663094803653149
+    ]
+   },
+   "warnings": []
+  },
+  "published_microsoft_irr_four_years_negative": {
+   "args": {
+    "cash_flows": [
+     -70000,
+     12000,
+     15000,
+     18000,
+     21000
+    ],
+    "discount_rate_percent": 10,
+    "period": "annual"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "discount_rate_per_period": 0.1,
+    "irr_annual": -0.02124484827341111,
+    "irr_note": null,
+    "irr_per_period": -0.02124484827341111,
+    "npv": -18827.265897138182,
+    "payback_falls_below_zero_again_at": null,
+    "payback_note": "not reached within 5 periods",
+    "payback_periods": null,
+    "payback_status": "not_reached",
+    "payback_years": null,
+    "period": "annual",
+    "rates_per_period": [
+     -0.02124484827341111
+    ]
+   },
+   "warnings": []
+  },
+  "published_microsoft_npv_loss_in_year_6": {
+   "args": {
+    "cash_flows": [
+     -40000,
+     8000,
+     9200,
+     10000,
+     12000,
+     14500,
+     -9000
+    ],
+    "discount_rate_percent": 8,
+    "period": "annual"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "discount_rate_per_period": 0.08,
+    "irr_annual": 0.041440062682112755,
+    "irr_note": null,
+    "irr_per_period": 0.041440062682112755,
+    "npv": -3749.4650870155765,
+    "payback_falls_below_zero_again_at": null,
+    "payback_note": "payback at period 5 (5 years)",
+    "payback_periods": 5,
+    "payback_status": "reached",
+    "payback_years": 5,
+    "period": "annual",
+    "rates_per_period": [
+     -0.5838843435040658,
+     0.041440062682112755
+    ]
+   },
+   "warnings": []
+  },
+  "published_numpy_irr_28_percent": {
+   "args": {
+    "cash_flows": [
+     -100,
+     39,
+     59,
+     55,
+     20
+    ],
+    "discount_rate_percent": 10,
+    "period": "annual"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "discount_rate_per_period": 0.1,
+    "irr_annual": 0.2809484211599613,
+    "irr_note": null,
+    "irr_per_period": 0.2809484211599613,
+    "npv": 39.19745918994602,
+    "payback_falls_below_zero_again_at": null,
+    "payback_note": "payback at period 3 (3 years)",
+    "payback_periods": 3,
+    "payback_status": "reached",
+    "payback_years": 3,
+    "period": "annual",
+    "rates_per_period": [
+     0.2809484211599613
+    ]
+   },
+   "warnings": []
+  },
+  "published_numpy_npv_8_percent": {
+   "args": {
+    "cash_flows": [
+     -40000,
+     5000,
+     8000,
+     12000,
+     30000
+    ],
+    "discount_rate_percent": 8,
+    "period": "annual"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "discount_rate_per_period": 0.08,
+    "irr_annual": 0.10582259840890185,
+    "irr_note": null,
+    "irr_per_period": 0.10582259840890185,
+    "npv": 3065.2226681795255,
+    "payback_falls_below_zero_again_at": null,
+    "payback_note": "payback at period 4 (4 years)",
+    "payback_periods": 4,
+    "payback_status": "reached",
+    "payback_years": 4,
+    "period": "annual",
+    "rates_per_period": [
+     0.10582259840890185
+    ]
+   },
+   "warnings": []
+  },
+  "typical_monthly_effective_rate": {
+   "args": {
+    "cash_flows": [
+     -1000,
+     90,
+     90,
+     90,
+     90,
+     90,
+     90,
+     90,
+     90,
+     90,
+     90,
+     90,
+     90
+    ],
+    "discount_rate_percent": 12,
+    "period": "monthly"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "discount_rate_per_period": 0.009488792934583046,
+    "irr_annual": 0.15448936399925395,
+    "irr_note": null,
+    "irr_per_period": 0.012043456781418937,
+    "npv": 16.236439064094327,
+    "payback_falls_below_zero_again_at": null,
+    "payback_note": "payback at period 12 (1 years)",
+    "payback_periods": 12,
+    "payback_status": "reached",
+    "payback_years": 1,
+    "period": "monthly",
+    "rates_per_period": [
+     0.012043456781418937
+    ]
+   },
+   "warnings": []
+  },
+  "unusual_never_pays_back": {
+   "args": {
+    "cash_flows": [
+     -100,
+     10,
+     10
+    ],
+    "discount_rate_percent": 5,
+    "period": "annual"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "discount_rate_per_period": 0.05,
+    "irr_annual": -0.6298437881283576,
+    "irr_note": null,
+    "irr_per_period": -0.6298437881283576,
+    "npv": -81.40589569160998,
+    "payback_falls_below_zero_again_at": null,
+    "payback_note": "not reached within 3 periods",
+    "payback_periods": null,
+    "payback_status": "not_reached",
+    "payback_years": null,
+    "period": "annual",
+    "rates_per_period": [
+     -0.6298437881283576
+    ]
+   },
+   "warnings": []
+  },
+  "unusual_no_investment_payback_not_applicable": {
+   "args": {
+    "cash_flows": [
+     100,
+     -50
+    ],
+    "discount_rate_percent": 10,
+    "period": "annual"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "discount_rate_per_period": 0.1,
+    "irr_annual": -0.5,
+    "irr_note": null,
+    "irr_per_period": -0.5,
+    "npv": 54.54545454545455,
+    "payback_falls_below_zero_again_at": null,
+    "payback_note": "not applicable: the cumulative cash flow is never below zero (no investment to recover)",
+    "payback_periods": null,
+    "payback_status": "not_applicable",
+    "payback_years": null,
+    "period": "annual",
+    "rates_per_period": [
+     -0.5
+    ]
+   },
+   "warnings": []
+  },
+  "unusual_numpy_irr_two_nonnegative_roots": {
+   "args": {
+    "cash_flows": [
+     -5,
+     10.5,
+     1,
+     -8,
+     1
+    ],
+    "discount_rate_percent": 10,
+    "period": "annual"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "discount_rate_per_period": 0.1,
+    "irr_annual": null,
+    "irr_note": "not unique; rates per period: -0.870201, 0.0885983, 0.70956",
+    "irr_per_period": null,
+    "npv": 0.04439587459873062,
+    "payback_falls_below_zero_again_at": 3,
+    "payback_note": "first payback at period 1 (1 years); the cumulative cash flow falls below zero again at period 3",
+    "payback_periods": 1,
+    "payback_status": "reached",
+    "payback_years": 1,
+    "period": "annual",
+    "rates_per_period": [
+     -0.8702012474847411,
+     0.08859833852775556,
+     0.7095595276861837
+    ]
+   },
+   "warnings": [
+    "No rate of return is given: not unique; rates per period: -0.870201, 0.0885983, 0.70956.",
+    "The cumulative cash flow falls below zero again at period 3."
+   ]
+  },
+  "unusual_rate_below_minus_99_refused": {
+   "args": {
+    "cash_flows": [
+     -100,
+     110
+    ],
+    "discount_rate_percent": -100,
+    "period": "annual"
+   },
+   "error": "Input refused. discount_rate_percent: must be at least -99 percent, received -100 percent. Enter a value from -99 to 1000 percent."
+  },
+  "unusual_single_flow_refused": {
+   "args": {
+    "cash_flows": [
+     -100
+    ],
+    "discount_rate_percent": 10,
+    "period": "annual"
+   },
+   "error": "Input refused. cash_flows: must have at least 2 items, received 1. Add items."
+  }
+ },
+ "schema": {
+  "additionalProperties": false,
+  "properties": {
+   "cash_flows": {
+    "items": {
+     "maximum": 10000000000000,
+     "minimum": -10000000000000,
+     "type": "number"
+    },
+    "maxItems": 600,
+    "minItems": 2,
+    "title": "first at time 0 [currency]",
+    "type": "array"
+   },
+   "discount_rate_percent": {
+    "maximum": 1000,
+    "minimum": -99,
+    "title": "per year [%]",
+    "type": "number"
+   },
+   "period": {
+    "enum": [
+     "monthly",
+     "annual"
+    ]
+   }
+  },
+  "required": [
+   "cash_flows",
+   "discount_rate_percent",
+   "period"
+  ],
+  "type": "object"
+ }
+}

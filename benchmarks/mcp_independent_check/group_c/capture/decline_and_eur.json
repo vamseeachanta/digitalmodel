@@ -1,0 +1,900 @@
+{
+ "replies": {
+  "limit_forecast_cap_before_economic_limit": {
+   "args": {
+    "economic_limit_bopd": 10,
+    "first_month": "2001-01",
+    "max_forecast_months": 12,
+    "model": "exponential",
+    "monthly_oil_rate_bopd": [
+     800.0,
+     786.5348665454103,
+     774.5677163510708,
+     761.5306442632158,
+     749.1230897324926,
+     736.5142867610394,
+     724.5143216322748,
+     712.3197190940997
+    ]
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "b_exponent": 0,
+    "economic_limit_reached": false,
+    "eur_bbl": 417253.4004314126,
+    "forecast": [
+     {
+      "cumulative_forecast_oil_bbl": 233712.80598630544,
+      "forecast_month": 12,
+      "oil_rate_bopd": 582.8588580091143
+     }
+    ],
+    "initial_rate_qi_bopd": 799.9999999999998,
+    "model": "exponential",
+    "months_to_economic_limit": null,
+    "nominal_decline_di_per_year": 0.19999999999999987,
+    "produced_in_history_bbl": 183540.5944451072,
+    "r_squared": 1,
+    "r_squared_basis": "on the rates (bbl/day) of the months used in the fit, against the fitted Arps rates",
+    "remaining_bbl": 233712.80598630544
+   },
+   "warnings": [
+    "The forecast ends at max_forecast_months, above the economic limit. The EUR stops there and is not the recovery at the economic limit."
+   ]
+  },
+  "limit_history_already_below_economic_limit": {
+   "args": {
+    "economic_limit_bopd": 150,
+    "first_month": "2015-01",
+    "max_forecast_months": 600,
+    "model": "exponential",
+    "monthly_oil_rate_bopd": [
+     300.0,
+     270.95003342514286,
+     247.13695062043533,
+     223.20588343731615,
+     202.25554281215034,
+     182.67048695124183,
+     165.52484157282075,
+     149.49653785615752,
+     135.02030643023008,
+     122.34715746360803,
+     110.49988801411939,
+     100.1282514905301
+    ]
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "b_exponent": 0,
+    "economic_limit_reached": true,
+    "eur_bbl": 67022.06561717798,
+    "forecast": [],
+    "initial_rate_qi_bopd": 299.99999999999994,
+    "model": "exponential",
+    "months_to_economic_limit": 0,
+    "nominal_decline_di_per_year": 1.1999999999999997,
+    "produced_in_history_bbl": 67022.06561717798,
+    "r_squared": 1,
+    "r_squared_basis": "on the rates (bbl/day) of the months used in the fit, against the fitted Arps rates",
+    "remaining_bbl": 0
+   },
+   "warnings": []
+  },
+  "nonlinear_steep_exponential_six_months": {
+   "args": {
+    "economic_limit_bopd": 5,
+    "first_month": "2022-02",
+    "max_forecast_months": 600,
+    "model": "exponential",
+    "monthly_oil_rate_bopd": [
+     5000.0,
+     3156.547857228344,
+     1896.93368741982,
+     1158.8470542523862,
+     696.4114327443741,
+     425.4415126557308
+    ]
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "b_exponent": 0,
+    "economic_limit_reached": true,
+    "eur_bbl": 383670.40480029973,
+    "forecast": [
+     {
+      "cumulative_forecast_oil_bbl": 18904.122047143606,
+      "forecast_month": 8,
+      "oil_rate_bopd": 7.517195964887848
+     }
+    ],
+    "initial_rate_qi_bopd": 5000.000000000004,
+    "model": "exponential",
+    "months_to_economic_limit": 8,
+    "nominal_decline_di_per_year": 6.000000000000003,
+    "produced_in_history_bbl": 364766.28275315615,
+    "r_squared": 1,
+    "r_squared_basis": "on the rates (bbl/day) of the months used in the fit, against the fitted Arps rates",
+    "remaining_bbl": 18904.122047143606
+   },
+   "warnings": []
+  },
+  "typical_exponential_24_months_leap_year": {
+   "args": {
+    "economic_limit_bopd": 40,
+    "first_month": "2019-03",
+    "max_forecast_months": 600,
+    "model": "exponential",
+    "monthly_oil_rate_bopd": [
+     2500.0,
+     2437.1485272734603,
+     2377.8294183885682,
+     2318.0493860532833,
+     2261.6290971816466,
+     2204.7704093740226,
+     2149.3411824728014,
+     2097.027176080863,
+     2044.3066775351595,
+     1994.549164178152,
+     1944.405023220518,
+     1895.5215355060016,
+     1850.9050125521926,
+     1804.3721701858567,
+     1760.4545557957863,
+     1716.1956911958218,
+     1674.4242530029599,
+     1632.3282408948512,
+     1591.290547329506,
+     1552.5592446664955,
+     1513.5269906574983,
+     1476.6884183036511,
+     1439.5636015642076,
+     1403.3721245874747
+    ]
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "b_exponent": 0,
+    "economic_limit_reached": true,
+    "eur_bbl": 3034100.3792631924,
+    "forecast": [
+     {
+      "cumulative_forecast_oil_bbl": 438383.4274128218,
+      "forecast_month": 12,
+      "oil_rate_bopd": 1042.1550491962707
+     },
+     {
+      "cumulative_forecast_oil_bbl": 763145.8580851414,
+      "forecast_month": 24,
+      "oil_rate_bopd": 772.0474492200497
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1003735.7841200789,
+      "forecast_month": 36,
+      "oil_rate_bopd": 571.9468176130562
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1181969.1850392274,
+      "forecast_month": 48,
+      "oil_rate_bopd": 423.7086237486754
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1314007.735974202,
+      "forecast_month": 60,
+      "oil_rate_bopd": 313.89106873299295
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1411824.3003392424,
+      "forecast_month": 72,
+      "oil_rate_bopd": 232.5362230266589
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1484288.5935053506,
+      "forecast_month": 84,
+      "oil_rate_bopd": 172.26707098665642
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1537971.462231625,
+      "forecast_month": 96,
+      "oil_rate_bopd": 127.61858501038613
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1577740.7095225144,
+      "forecast_month": 108,
+      "oil_rate_bopd": 94.54217307331274
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1607202.492538402,
+      "forecast_month": 120,
+      "oil_rate_bopd": 70.03856443555463
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1629028.318210343,
+      "forecast_month": 132,
+      "oil_rate_bopd": 51.88584468424939
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1642827.7579926457,
+      "forecast_month": 142,
+      "oil_rate_bopd": 40.408736470414716
+     }
+    ],
+    "initial_rate_qi_bopd": 2499.9999999999995,
+    "model": "exponential",
+    "months_to_economic_limit": 142,
+    "nominal_decline_di_per_year": 0.29999999999999993,
+    "produced_in_history_bbl": 1391272.6212705465,
+    "r_squared": 1,
+    "r_squared_basis": "on the rates (bbl/day) of the months used in the fit, against the fitted Arps rates",
+    "remaining_bbl": 1642827.7579926457
+   },
+   "warnings": []
+  },
+  "typical_harmonic_36_months": {
+   "args": {
+    "economic_limit_bopd": 25,
+    "first_month": "2010-07",
+    "max_forecast_months": 600,
+    "model": "harmonic",
+    "monthly_oil_rate_bopd": [
+     1200.0,
+     1114.8416634872185,
+     1040.9690060562878,
+     978.2390358218948,
+     920.8950520012605,
+     871.4583954667461,
+     825.6569652444193,
+     784.4295302013422,
+     750.5779604418186,
+     716.3520470703603,
+     686.076543789622,
+     657.3678290213722,
+     631.7837837837837,
+     607.3581376013302,
+     584.7508505103061,
+     564.4195480007726,
+     544.8443035614395,
+     527.1513620782969,
+     510.0366556117996,
+     493.9983093829248,
+     479.88175398259153,
+     465.65737051792826,
+     452.6723470178156,
+     439.9939768107212,
+     428.3829350535112,
+     417.01155986870276,
+     406.22827749200604,
+     396.31086396310866,
+     386.55906865987566,
+     377.5681612611448,
+     368.70662460567826,
+     360.25151029466156,
+     352.94117647058823,
+     345.1860602480803,
+     337.9988432620012,
+     330.8798550560525
+    ]
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "b_exponent": 1,
+    "economic_limit_reached": true,
+    "eur_bbl": 1903761.3392752418,
+    "forecast": [
+     {
+      "cumulative_forecast_oil_bbl": 107002.92504702242,
+      "forecast_month": 12,
+      "oil_rate_bopd": 265.1933701657459
+     },
+     {
+      "cumulative_forecast_oil_bbl": 194678.7220200505,
+      "forecast_month": 24,
+      "oil_rate_bopd": 221.19815668202767
+     },
+     {
+      "cumulative_forecast_oil_bbl": 268952.4344795676,
+      "forecast_month": 36,
+      "oil_rate_bopd": 189.72332015810278
+     },
+     {
+      "cumulative_forecast_oil_bbl": 333383.21350630664,
+      "forecast_month": 48,
+      "oil_rate_bopd": 166.0899653979239
+     },
+     {
+      "cumulative_forecast_oil_bbl": 390277.2059827656,
+      "forecast_month": 60,
+      "oil_rate_bopd": 147.6923076923077
+     },
+     {
+      "cumulative_forecast_oil_bbl": 441214.4165781484,
+      "forecast_month": 72,
+      "oil_rate_bopd": 132.96398891966763
+     },
+     {
+      "cumulative_forecast_oil_bbl": 487324.8094811212,
+      "forecast_month": 84,
+      "oil_rate_bopd": 120.90680100755671
+     },
+     {
+      "cumulative_forecast_oil_bbl": 529444.5002460638,
+      "forecast_month": 96,
+      "oil_rate_bopd": 110.85450346420326
+     },
+     {
+      "cumulative_forecast_oil_bbl": 568209.564854063,
+      "forecast_month": 108,
+      "oil_rate_bopd": 102.34541577825162
+     },
+     {
+      "cumulative_forecast_oil_bbl": 604115.1653422852,
+      "forecast_month": 120,
+      "oil_rate_bopd": 95.04950495049508
+     },
+     {
+      "cumulative_forecast_oil_bbl": 637554.325959877,
+      "forecast_month": 132,
+      "oil_rate_bopd": 88.72458410351203
+     },
+     {
+      "cumulative_forecast_oil_bbl": 668844.2257466852,
+      "forecast_month": 144,
+      "oil_rate_bopd": 83.18890814558061
+     },
+     {
+      "cumulative_forecast_oil_bbl": 698244.5398967295,
+      "forecast_month": 156,
+      "oil_rate_bopd": 78.30342577487767
+     },
+     {
+      "cumulative_forecast_oil_bbl": 725970.5515247731,
+      "forecast_month": 168,
+      "oil_rate_bopd": 73.95993836671805
+     },
+     {
+      "cumulative_forecast_oil_bbl": 752202.7270208442,
+      "forecast_month": 180,
+      "oil_rate_bopd": 70.07299270072994
+     },
+     {
+      "cumulative_forecast_oil_bbl": 777093.8412237387,
+      "forecast_month": 192,
+      "oil_rate_bopd": 66.5742024965326
+     },
+     {
+      "cumulative_forecast_oil_bbl": 800774.3682791628,
+      "forecast_month": 204,
+      "oil_rate_bopd": 63.40819022457068
+     },
+     {
+      "cumulative_forecast_oil_bbl": 823356.6213251415,
+      "forecast_month": 216,
+      "oil_rate_bopd": 60.52963430012611
+     },
+     {
+      "cumulative_forecast_oil_bbl": 844937.9740649957,
+      "forecast_month": 228,
+      "oil_rate_bopd": 57.90108564535586
+     },
+     {
+      "cumulative_forecast_oil_bbl": 865603.3982308252,
+      "forecast_month": 240,
+      "oil_rate_bopd": 55.4913294797688
+     },
+     {
+      "cumulative_forecast_oil_bbl": 885427.4841851769,
+      "forecast_month": 252,
+      "oil_rate_bopd": 53.274139844617096
+     },
+     {
+      "cumulative_forecast_oil_bbl": 904476.0660678556,
+      "forecast_month": 264,
+      "oil_rate_bopd": 51.22732123799361
+     },
+     {
+      "cumulative_forecast_oil_bbl": 922807.5408740047,
+      "forecast_month": 276,
+      "oil_rate_bopd": 49.33196300102776
+     },
+     {
+      "cumulative_forecast_oil_bbl": 940473.948131231,
+      "forecast_month": 288,
+      "oil_rate_bopd": 47.57185332011894
+     },
+     {
+      "cumulative_forecast_oil_bbl": 957521.8604935751,
+      "forecast_month": 300,
+      "oil_rate_bopd": 45.933014354067
+     },
+     {
+      "cumulative_forecast_oil_bbl": 973993.123648053,
+      "forecast_month": 312,
+      "oil_rate_bopd": 44.403330249768736
+     },
+     {
+      "cumulative_forecast_oil_bbl": 989925.4751302925,
+      "forecast_month": 324,
+      "oil_rate_bopd": 42.97224709042078
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1005353.0650783146,
+      "forecast_month": 336,
+      "oil_rate_bopd": 41.63052905464008
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1020306.8970005045,
+      "forecast_month": 348,
+      "oil_rate_bopd": 40.370058873002534
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1034815.2028620563,
+      "forecast_month": 360,
+      "oil_rate_bopd": 39.18367346938777
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1048903.763895896,
+      "forecast_month": 372,
+      "oil_rate_bopd": 38.06502775574941
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1062596.1862980938,
+      "forecast_month": 384,
+      "oil_rate_bopd": 37.00848111025445
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1075914.1392134386,
+      "forecast_month": 396,
+      "oil_rate_bopd": 36.00900225056265
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1088877.5610362918,
+      "forecast_month": 408,
+      "oil_rate_bopd": 35.06208911614318
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1101504.8389577894,
+      "forecast_month": 420,
+      "oil_rate_bopd": 34.16370106761567
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1113812.9658177453,
+      "forecast_month": 432,
+      "oil_rate_bopd": 33.310201249132554
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1125817.6776190393,
+      "forecast_month": 444,
+      "oil_rate_bopd": 32.49830737982398
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1137533.5744966175,
+      "forecast_month": 456,
+      "oil_rate_bopd": 31.725049570389963
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1148974.227473918,
+      "forecast_month": 468,
+      "oil_rate_bopd": 30.987734021949656
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1160152.2729645965,
+      "forecast_month": 480,
+      "oil_rate_bopd": 30.2839116719243
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1171079.4966698103,
+      "forecast_month": 492,
+      "oil_rate_bopd": 29.6113510178902
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1181766.9082677427,
+      "forecast_month": 504,
+      "oil_rate_bopd": 28.968014484007252
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1192224.8080820215,
+      "forecast_month": 516,
+      "oil_rate_bopd": 28.35203780271708
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1202462.8467410356,
+      "forecast_month": 528,
+      "oil_rate_bopd": 27.761711972238295
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1212490.0786942302,
+      "forecast_month": 540,
+      "oil_rate_bopd": 27.195467422096325
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1222315.0103291434,
+      "forecast_month": 552,
+      "oil_rate_bopd": 26.6518600777346
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1231945.6433299435,
+      "forecast_month": 564,
+      "oil_rate_bopd": 26.129559063690806
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1241389.5138312476,
+      "forecast_month": 576,
+      "oil_rate_bopd": 25.62733582487988
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1250653.7278472236,
+      "forecast_month": 588,
+      "oil_rate_bopd": 25.14405447878471
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1252942.5044378801,
+      "forecast_month": 591,
+      "oil_rate_bopd": 25.026068821689265
+     }
+    ],
+    "initial_rate_qi_bopd": 1199.9999999999993,
+    "model": "harmonic",
+    "months_to_economic_limit": 591,
+    "nominal_decline_di_per_year": 0.8999999999999992,
+    "produced_in_history_bbl": 650818.8348373618,
+    "r_squared": 1,
+    "r_squared_basis": "on the rates (bbl/day) of the months used in the fit, against the fitted Arps rates",
+    "remaining_bbl": 1252942.5044378801
+   },
+   "warnings": []
+  },
+  "typical_harmonic_least_squares_noisy": {
+   "args": {
+    "economic_limit_bopd": 100,
+    "first_month": "2016-11",
+    "max_forecast_months": 480,
+    "model": "harmonic",
+    "monthly_oil_rate_bopd": [
+     1520,
+     1405,
+     1330,
+     1236,
+     1180,
+     1102,
+     1061,
+     1003,
+     958,
+     921,
+     880,
+     852,
+     815,
+     790
+    ]
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "b_exponent": 1,
+    "economic_limit_reached": true,
+    "eur_bbl": 1784030.0126761703,
+    "forecast": [
+     {
+      "cumulative_forecast_oil_bbl": 233758.75904701106,
+      "forecast_month": 12,
+      "oil_rate_bopd": 544.2972815859196
+     },
+     {
+      "cumulative_forecast_oil_bbl": 405251.7598351883,
+      "forecast_month": 24,
+      "oil_rate_bopd": 416.64904547908446
+     },
+     {
+      "cumulative_forecast_oil_bbl": 540766.9645328242,
+      "forecast_month": 36,
+      "oil_rate_bopd": 337.4990038006755
+     },
+     {
+      "cumulative_forecast_oil_bbl": 652812.9908758793,
+      "forecast_month": 48,
+      "oil_rate_bopd": 283.6202030743655
+     },
+     {
+      "cumulative_forecast_oil_bbl": 748331.25389614,
+      "forecast_month": 60,
+      "oil_rate_bopd": 244.57579067630456
+     },
+     {
+      "cumulative_forecast_oil_bbl": 831576.7199423839,
+      "forecast_month": 72,
+      "oil_rate_bopd": 214.98060863328467
+     },
+     {
+      "cumulative_forecast_oil_bbl": 905347.0702445065,
+      "forecast_month": 84,
+      "oil_rate_bopd": 191.77468648508332
+     },
+     {
+      "cumulative_forecast_oil_bbl": 971580.497457128,
+      "forecast_month": 96,
+      "oil_rate_bopd": 173.09055506099662
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1031675.2899864446,
+      "forecast_month": 108,
+      "oil_rate_bopd": 157.72390655865863
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1086673.4308278374,
+      "forecast_month": 120,
+      "oil_rate_bopd": 144.86322632635333
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1137372.232475765,
+      "forecast_month": 132,
+      "oil_rate_bopd": 133.94172593613172
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1184395.4094017195,
+      "forecast_month": 144,
+      "oil_rate_bopd": 124.55155885807262
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1228240.0820778967,
+      "forecast_month": 156,
+      "oil_rate_bopd": 116.39175629832957
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1269308.8759677485,
+      "forecast_month": 168,
+      "oil_rate_bopd": 109.235370131918
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1307932.4504721302,
+      "forecast_month": 180,
+      "oil_rate_bopd": 102.90803508584075
+     },
+     {
+      "cumulative_forecast_oil_bbl": 1326415.0126761703,
+      "forecast_month": 186,
+      "oil_rate_bopd": 100.01150843175833
+     }
+    ],
+    "initial_rate_qi_bopd": 1504.6983472781428,
+    "model": "harmonic",
+    "months_to_economic_limit": 186,
+    "nominal_decline_di_per_year": 0.8469498693601275,
+    "produced_in_history_bbl": 457615,
+    "r_squared": 0.9990273253046265,
+    "r_squared_basis": "on the rates (bbl/day) of the months used in the fit, against the fitted Arps rates",
+    "remaining_bbl": 1326415.0126761703
+   },
+   "warnings": []
+  },
+  "unusual_five_positive_months_refused": {
+   "args": {
+    "economic_limit_bopd": 20,
+    "first_month": "2005-09",
+    "max_forecast_months": 600,
+    "model": "harmonic",
+    "monthly_oil_rate_bopd": [
+     0,
+     569.7989031078611,
+     511.78981937602623,
+     465.88938714499255,
+     0,
+     393.0390920554855,
+     367.1142520612485
+    ]
+   },
+   "error": "Input refused. at least 6 months must have a rate above zero. Correct the inputs named above and call again."
+  },
+  "unusual_flat_history_refused": {
+   "args": {
+    "economic_limit_bopd": 50,
+    "first_month": "2018-01",
+    "max_forecast_months": 600,
+    "model": "exponential",
+    "monthly_oil_rate_bopd": [
+     500.0,
+     500.0,
+     500.0,
+     500.0,
+     500.0,
+     500.0,
+     500.0,
+     500.0,
+     500.0
+    ]
+   },
+   "error": "Input refused. the rates are constant, so there is no decline to fit. Correct the inputs named above and call again."
+  },
+  "unusual_hyperbolic_not_offered_refused": {
+   "args": {
+    "economic_limit_bopd": 40,
+    "first_month": "2019-03",
+    "max_forecast_months": 600,
+    "model": "hyperbolic",
+    "monthly_oil_rate_bopd": [
+     2500.0,
+     2437.1485272734603,
+     2377.8294183885682,
+     2318.0493860532833,
+     2261.6290971816466,
+     2204.7704093740226,
+     2149.3411824728014,
+     2097.027176080863,
+     2044.3066775351595,
+     1994.549164178152,
+     1944.405023220518,
+     1895.5215355060016,
+     1850.9050125521926,
+     1804.3721701858567,
+     1760.4545557957863,
+     1716.1956911958218,
+     1674.4242530029599,
+     1632.3282408948512,
+     1591.290547329506,
+     1552.5592446664955,
+     1513.5269906574983,
+     1476.6884183036511,
+     1439.5636015642076,
+     1403.3721245874747
+    ]
+   },
+   "error": "Input refused. model: must be one of \"exponential\", \"harmonic\", received \"hyperbolic\". Use one of these values."
+  },
+  "unusual_rising_rates_refused": {
+   "args": {
+    "economic_limit_bopd": 40,
+    "first_month": "2019-03",
+    "max_forecast_months": 600,
+    "model": "exponential",
+    "monthly_oil_rate_bopd": [
+     1403.3721245874747,
+     1439.5636015642076,
+     1476.6884183036511,
+     1513.5269906574983,
+     1552.5592446664955,
+     1591.290547329506,
+     1632.3282408948512,
+     1674.4242530029599,
+     1716.1956911958218,
+     1760.4545557957863,
+     1804.3721701858567,
+     1850.9050125521926,
+     1895.5215355060016,
+     1944.405023220518,
+     1994.549164178152,
+     2044.3066775351595,
+     2097.027176080863,
+     2149.3411824728014,
+     2204.7704093740226,
+     2261.6290971816466,
+     2318.0493860532833,
+     2377.8294183885682,
+     2437.1485272734603,
+     2500.0
+    ]
+   },
+   "error": "Input refused. the rate fitted to monthly_oil_rate_bopd does not decline, so it never reaches an economic limit. Give the months after the peak, in time order, or check that the rates are not reversed."
+  },
+  "unusual_shut_in_month_left_out": {
+   "args": {
+    "economic_limit_bopd": 30,
+    "first_month": "2012-05",
+    "max_forecast_months": 600,
+    "model": "exponential",
+    "monthly_oil_rate_bopd": [
+     950.0,
+     918.2894398078533,
+     888.6099833764515,
+     0,
+     830.2772871217941,
+     803.4424162184872,
+     776.6238803233082,
+     751.5231074945748
+    ]
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "b_exponent": 0,
+    "economic_limit_reached": true,
+    "eur_bbl": 828973.5520171023,
+    "forecast": [
+     {
+      "cumulative_forecast_oil_bbl": 222716.63328186193,
+      "forecast_month": 12,
+      "oil_rate_bopd": 504.27847803391353
+     },
+     {
+      "cumulative_forecast_oil_bbl": 372008.0571562623,
+      "forecast_month": 24,
+      "oil_rate_bopd": 338.02797261047493
+     },
+     {
+      "cumulative_forecast_oil_bbl": 472081.0912804765,
+      "forecast_month": 36,
+      "oil_rate_bopd": 226.5869261615873
+     },
+     {
+      "cumulative_forecast_oil_bbl": 539162.0521215458,
+      "forecast_month": 48,
+      "oil_rate_bopd": 151.8857587757093
+     },
+     {
+      "cumulative_forecast_oil_bbl": 584127.7648806464,
+      "forecast_month": 60,
+      "oil_rate_bopd": 101.8120688146915
+     },
+     {
+      "cumulative_forecast_oil_bbl": 614269.1835273519,
+      "forecast_month": 72,
+      "oil_rate_bopd": 68.24667065484766
+     },
+     {
+      "cumulative_forecast_oil_bbl": 634473.580662191,
+      "forecast_month": 84,
+      "oil_rate_bopd": 45.74711141513662
+     },
+     {
+      "cumulative_forecast_oil_bbl": 648016.9930797387,
+      "forecast_month": 96,
+      "oil_rate_bopd": 30.66520582979189
+     }
+    ],
+    "initial_rate_qi_bopd": 950.0000000000001,
+    "model": "exponential",
+    "months_to_economic_limit": 96,
+    "nominal_decline_di_per_year": 0.3999999999999999,
+    "produced_in_history_bbl": 180956.55893736356,
+    "r_squared": 1,
+    "r_squared_basis": "on the rates (bbl/day) of the months used in the fit, against the fitted Arps rates",
+    "remaining_bbl": 648016.9930797387
+   },
+   "warnings": [
+    "Months with a zero rate were left out of the fit."
+   ]
+  }
+ },
+ "schema": {
+  "additionalProperties": false,
+  "properties": {
+   "economic_limit_bopd": {
+    "exclusiveMinimum": 0,
+    "maximum": 100000,
+    "title": "[bbl/day]",
+    "type": "number"
+   },
+   "first_month": {
+    "maxLength": 7,
+    "pattern": "^(19[5-9]\\d|20\\d\\d)-(0[1-9]|1[0-2])$",
+    "title": "YYYY-MM",
+    "type": "string"
+   },
+   "max_forecast_months": {
+    "maximum": 600,
+    "minimum": 1,
+    "title": "[months]",
+    "type": "integer"
+   },
+   "model": {
+    "enum": [
+     "exponential",
+     "harmonic"
+    ]
+   },
+   "monthly_oil_rate_bopd": {
+    "items": {
+     "maximum": 1000000,
+     "minimum": 0,
+     "type": "number"
+    },
+    "maxItems": 480,
+    "minItems": 6,
+    "title": "Consecutive averages, 0 if shut in [bbl/day]",
+    "type": "array"
+   }
+  },
+  "required": [
+   "first_month",
+   "monthly_oil_rate_bopd",
+   "model",
+   "economic_limit_bopd",
+   "max_forecast_months"
+  ],
+  "type": "object"
+ }
+}

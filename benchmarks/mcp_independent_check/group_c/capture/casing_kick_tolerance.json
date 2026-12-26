@@ -1,0 +1,389 @@
+{
+ "replies": {
+  "limit_fracture_below_mud_weight": {
+   "args": {
+    "fracture_emw_at_shoe_ppg": 11.2,
+    "hole_diameter_in": 8.5,
+    "influx_density_ppg": 2.0,
+    "kick_intensity_ppg": 0.5,
+    "kick_margin_ppg": 0.5,
+    "minimum_volume_bbl": 10,
+    "pipe_diameter_in": 5,
+    "pore_emw_at_bottom_ppg": 11.0,
+    "section_bottom_depth_ft": 9000,
+    "shoe_depth_ft": 7000,
+    "trip_margin_ppg": 0.5
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "annular_capacity_bbl_ft": 0.04590052457742374,
+    "influx_height_ft": 0,
+    "kick_tolerance_bbl": 0,
+    "minimum_volume_bbl": 10,
+    "mud_weight_ppg": 11.5,
+    "no_tolerance": true,
+    "open_hole_length_ft": 2000,
+    "pass_fail": "FAIL",
+    "required_fracture_emw_ppg": 12,
+    "shoe_margin_pass_fail": "FAIL",
+    "shoe_margin_psi": -109.20000000000026,
+    "volume_pass_fail": "FAIL",
+    "zero_volume_kick_intensity_ppg": -0.2333333333333339
+   },
+   "warnings": [
+    "NO KICK TOLERANCE: at this kick intensity the shoe reaches its fracture pressure at shut-in with no influx volume. The section fails for every minimum volume.",
+    "The fracture gradient at the shoe is below the mud weight plus the kick margin: the shoe is too shallow for this section, and the section fails."
+   ]
+  },
+  "limit_fracture_equals_mw_plus_kick_margin": {
+   "args": {
+    "fracture_emw_at_shoe_ppg": 14.0,
+    "hole_diameter_in": 8.5,
+    "influx_density_ppg": 1.8,
+    "kick_intensity_ppg": 0.4,
+    "kick_margin_ppg": 0.7,
+    "minimum_volume_bbl": 5,
+    "pipe_diameter_in": 5,
+    "pore_emw_at_bottom_ppg": 13.0,
+    "section_bottom_depth_ft": 13000,
+    "shoe_depth_ft": 10000,
+    "trip_margin_ppg": 0.3
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "annular_capacity_bbl_ft": 0.04590052457742374,
+    "influx_height_ft": 156.52173913043416,
+    "kick_tolerance_bbl": 7.1844299338576,
+    "minimum_volume_bbl": 5,
+    "mud_weight_ppg": 13.3,
+    "no_tolerance": false,
+    "open_hole_length_ft": 3000,
+    "pass_fail": "PASS",
+    "required_fracture_emw_ppg": 14,
+    "shoe_margin_pass_fail": "PASS",
+    "shoe_margin_psi": 363.9999999999996,
+    "volume_pass_fail": "PASS",
+    "zero_volume_kick_intensity_ppg": 0.5384615384615379
+   },
+   "warnings": []
+  },
+  "limit_kick_intensity_equals_zero_volume_intensity": {
+   "args": {
+    "fracture_emw_at_shoe_ppg": 11.6,
+    "hole_diameter_in": 8.5,
+    "influx_density_ppg": 2.0,
+    "kick_intensity_ppg": 0.675,
+    "kick_margin_ppg": 0.5,
+    "minimum_volume_bbl": 0,
+    "pipe_diameter_in": 5,
+    "pore_emw_at_bottom_ppg": 10.3,
+    "section_bottom_depth_ft": 8000,
+    "shoe_depth_ft": 6000,
+    "trip_margin_ppg": 0.4
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "annular_capacity_bbl_ft": 0.04590052457742374,
+    "influx_height_ft": 0,
+    "kick_tolerance_bbl": 0,
+    "minimum_volume_bbl": 0,
+    "mud_weight_ppg": 10.700000000000001,
+    "no_tolerance": true,
+    "open_hole_length_ft": 2000,
+    "pass_fail": "FAIL",
+    "required_fracture_emw_ppg": 11.200000000000001,
+    "shoe_margin_pass_fail": "PASS",
+    "shoe_margin_psi": 280.79999999999956,
+    "volume_pass_fail": "FAIL",
+    "zero_volume_kick_intensity_ppg": 0.6749999999999989
+   },
+   "warnings": [
+    "NO KICK TOLERANCE: at this kick intensity the shoe reaches its fracture pressure at shut-in with no influx volume. The section fails for every minimum volume.",
+    "minimum_volume_bbl is 0, so the volume check shows only whether there is any tolerance. Supply the volume that the rig can detect and shut in."
+   ]
+  },
+  "nonlinear_heavy_influx": {
+   "args": {
+    "fracture_emw_at_shoe_ppg": 11.0,
+    "hole_diameter_in": 8.5,
+    "influx_density_ppg": 8.0,
+    "kick_intensity_ppg": 0.2,
+    "kick_margin_ppg": 0.5,
+    "minimum_volume_bbl": 20,
+    "pipe_diameter_in": 6.5,
+    "pore_emw_at_bottom_ppg": 9.7,
+    "section_bottom_depth_ft": 6000,
+    "shoe_depth_ft": 4000,
+    "trip_margin_ppg": 0.3
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "annular_capacity_bbl_ft": 0.029143190207888088,
+    "influx_height_ft": 1400,
+    "kick_tolerance_bbl": 40.80046629104332,
+    "minimum_volume_bbl": 20,
+    "mud_weight_ppg": 10,
+    "no_tolerance": false,
+    "open_hole_length_ft": 2000,
+    "pass_fail": "PASS",
+    "required_fracture_emw_ppg": 10.5,
+    "shoe_margin_pass_fail": "PASS",
+    "shoe_margin_psi": 208,
+    "volume_pass_fail": "PASS",
+    "zero_volume_kick_intensity_ppg": 0.6666666666666666
+   },
+   "warnings": []
+  },
+  "published_drillingformulas_shoe_volume": {
+   "args": {
+    "fracture_emw_at_shoe_ppg": 14.7,
+    "hole_diameter_in": 12.25,
+    "influx_density_ppg": 2.1153846153846154,
+    "kick_intensity_ppg": 0.5,
+    "kick_margin_ppg": 0.5,
+    "minimum_volume_bbl": 25,
+    "pipe_diameter_in": 5,
+    "pore_emw_at_bottom_ppg": 12.0,
+    "section_bottom_depth_ft": 9500,
+    "shoe_depth_ft": 5500,
+    "trip_margin_ppg": 0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "annular_capacity_bbl_ft": 0.12149067417913346,
+    "influx_height_ft": 1021.7898832684821,
+    "kick_tolerance_bbl": 124.13794178770597,
+    "minimum_volume_bbl": 25,
+    "mud_weight_ppg": 12,
+    "no_tolerance": false,
+    "open_hole_length_ft": 4000,
+    "pass_fail": "PASS",
+    "required_fracture_emw_ppg": 12.5,
+    "shoe_margin_pass_fail": "PASS",
+    "shoe_margin_psi": 772.1999999999998,
+    "volume_pass_fail": "PASS",
+    "zero_volume_kick_intensity_ppg": 1.5631578947368416
+   },
+   "warnings": []
+  },
+  "typical_bha_annulus_single_section": {
+   "args": {
+    "fracture_emw_at_shoe_ppg": 14.7,
+    "hole_diameter_in": 12.25,
+    "influx_density_ppg": 2.1153846153846154,
+    "kick_intensity_ppg": 0.5,
+    "kick_margin_ppg": 0.5,
+    "minimum_volume_bbl": 25,
+    "pipe_diameter_in": 6.5,
+    "pore_emw_at_bottom_ppg": 12.0,
+    "section_bottom_depth_ft": 9500,
+    "shoe_depth_ft": 5500,
+    "trip_margin_ppg": 0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "annular_capacity_bbl_ft": 0.10473333980959781,
+    "influx_height_ft": 1021.7898832684821,
+    "kick_tolerance_bbl": 107.01546705836722,
+    "minimum_volume_bbl": 25,
+    "mud_weight_ppg": 12,
+    "no_tolerance": false,
+    "open_hole_length_ft": 4000,
+    "pass_fail": "PASS",
+    "required_fracture_emw_ppg": 12.5,
+    "shoe_margin_pass_fail": "PASS",
+    "shoe_margin_psi": 772.1999999999998,
+    "volume_pass_fail": "PASS",
+    "zero_volume_kick_intensity_ppg": 1.5631578947368416
+   },
+   "warnings": []
+  },
+  "unusual_influx_reaches_shoe_refused": {
+   "args": {
+    "fracture_emw_at_shoe_ppg": 11.0,
+    "hole_diameter_in": 8.5,
+    "influx_density_ppg": 9.0,
+    "kick_intensity_ppg": 0.2,
+    "kick_margin_ppg": 0.5,
+    "minimum_volume_bbl": 20,
+    "pipe_diameter_in": 6.5,
+    "pore_emw_at_bottom_ppg": 9.7,
+    "section_bottom_depth_ft": 6000,
+    "shoe_depth_ft": 4000,
+    "trip_margin_ppg": 0.3
+   },
+   "error": "Input refused. The influx height limit reaches the casing shoe. Once the influx fills the open hole, the static shoe pressure no longer rises with volume, so this method has no volume limit to report. This is neither a pass nor a fail: such a section needs a surface or casing pressure criterion. If this is not expected, check shoe_depth_ft, section_bottom_depth_ft and fracture_emw_at_shoe_ppg. Received: shoe_depth_ft 4000 ft; section_bottom_depth_ft 6000 ft; fracture_emw_at_shoe_ppg 11 ppg."
+  },
+  "unusual_shoe_below_bottom_refused": {
+   "args": {
+    "fracture_emw_at_shoe_ppg": 11.2,
+    "hole_diameter_in": 8.5,
+    "influx_density_ppg": 2.0,
+    "kick_intensity_ppg": 0.5,
+    "kick_margin_ppg": 0.5,
+    "minimum_volume_bbl": 10,
+    "pipe_diameter_in": 5,
+    "pore_emw_at_bottom_ppg": 11.0,
+    "section_bottom_depth_ft": 9000,
+    "shoe_depth_ft": 9500,
+    "trip_margin_ppg": 0.5
+   },
+   "error": "Input refused. shoe_depth_ft must be less than section_bottom_depth_ft. Received: shoe_depth_ft 9500 ft; section_bottom_depth_ft 9000 ft. Correct the inputs named above and call again."
+  },
+  "unusual_small_kick_margin_withholds_pass": {
+   "args": {
+    "fracture_emw_at_shoe_ppg": 13.4,
+    "hole_diameter_in": 8.5,
+    "influx_density_ppg": 2.0,
+    "kick_intensity_ppg": 0.3,
+    "kick_margin_ppg": 0.05,
+    "minimum_volume_bbl": 10,
+    "pipe_diameter_in": 5,
+    "pore_emw_at_bottom_ppg": 12.0,
+    "section_bottom_depth_ft": 11000,
+    "shoe_depth_ft": 8000,
+    "trip_margin_ppg": 0.5
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "annular_capacity_bbl_ft": 0.04590052457742374,
+    "influx_height_ft": 371.4285714285717,
+    "kick_tolerance_bbl": 17.048766271614543,
+    "minimum_volume_bbl": 10,
+    "mud_weight_ppg": 12.5,
+    "no_tolerance": false,
+    "open_hole_length_ft": 3000,
+    "pass_fail": "CHECK_UNITS",
+    "required_fracture_emw_ppg": 12.55,
+    "shoe_margin_pass_fail": "CHECK_UNITS",
+    "shoe_margin_psi": 374.40000000000015,
+    "volume_pass_fail": "CHECK_UNITS",
+    "zero_volume_kick_intensity_ppg": 0.6545454545454548
+   },
+   "warnings": [
+    "Check the unit of kick_margin_ppg. It is read in ppg, and the value, read as 0.05 ppg, is below the ordinary range of 0.1 to 3 ppg (kick margins are some tenths of a ppg to about 1 ppg). A value in specific gravity must be multiplied by 8.345, in psi/ft divided by 0.052 and in kg/m3 divided by 119.8.",
+    "The passing verdict is withheld until the units are confirmed. The numbers are calculated from the values as entered."
+   ]
+  },
+  "unusual_swabbed_kick_zero_minimum": {
+   "args": {
+    "fracture_emw_at_shoe_ppg": 12.0,
+    "hole_diameter_in": 17.5,
+    "influx_density_ppg": 1.5,
+    "kick_intensity_ppg": 0,
+    "kick_margin_ppg": 1.0,
+    "minimum_volume_bbl": 0,
+    "pipe_diameter_in": 5,
+    "pore_emw_at_bottom_ppg": 9.0,
+    "section_bottom_depth_ft": 5000,
+    "shoe_depth_ft": 3000,
+    "trip_margin_ppg": 0.5
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "annular_capacity_bbl_ft": 0.2732174081989508,
+    "influx_height_ft": 937.5,
+    "kick_tolerance_bbl": 256.1413201865164,
+    "minimum_volume_bbl": 0,
+    "mud_weight_ppg": 9.5,
+    "no_tolerance": false,
+    "open_hole_length_ft": 2000,
+    "pass_fail": "PASS",
+    "required_fracture_emw_ppg": 10.5,
+    "shoe_margin_pass_fail": "PASS",
+    "shoe_margin_psi": 390,
+    "volume_pass_fail": "PASS",
+    "zero_volume_kick_intensity_ppg": 1.5
+   },
+   "warnings": [
+    "minimum_volume_bbl is 0, so the volume check shows only whether there is any tolerance. Supply the volume that the rig can detect and shut in.",
+    "kick_intensity_ppg is 0: the result covers a swabbed kick only, not a formation pressure above the mud weight."
+   ]
+  }
+ },
+ "schema": {
+  "additionalProperties": false,
+  "properties": {
+   "fracture_emw_at_shoe_ppg": {
+    "maximum": 30,
+    "minimum": 1,
+    "title": "Lowest in section [ppg]",
+    "type": "number"
+   },
+   "hole_diameter_in": {
+    "maximum": 60,
+    "minimum": 1,
+    "title": "[in]",
+    "type": "number"
+   },
+   "influx_density_ppg": {
+    "maximum": 20,
+    "minimum": 0,
+    "title": "Downhole, no default [ppg]",
+    "type": "number"
+   },
+   "kick_intensity_ppg": {
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Above mud, 0 swabbed, no default [ppg]",
+    "type": "number"
+   },
+   "kick_margin_ppg": {
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Above mud, no default [ppg]",
+    "type": "number"
+   },
+   "minimum_volume_bbl": {
+    "maximum": 10000,
+    "minimum": 0,
+    "title": "no default [bbl]",
+    "type": "number"
+   },
+   "pipe_diameter_in": {
+    "maximum": 48,
+    "minimum": 0.5,
+    "title": "OD beside influx [in]",
+    "type": "number"
+   },
+   "pore_emw_at_bottom_ppg": {
+    "maximum": 30,
+    "minimum": 1,
+    "title": "[ppg]",
+    "type": "number"
+   },
+   "section_bottom_depth_ft": {
+    "maximum": 40000,
+    "minimum": 1,
+    "title": "TVD, same datum [ft]",
+    "type": "number"
+   },
+   "shoe_depth_ft": {
+    "maximum": 40000,
+    "minimum": 1,
+    "title": "TVD [ft]",
+    "type": "number"
+   },
+   "trip_margin_ppg": {
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Above pore, no default [ppg]",
+    "type": "number"
+   }
+  },
+  "required": [
+   "shoe_depth_ft",
+   "section_bottom_depth_ft",
+   "pore_emw_at_bottom_ppg",
+   "fracture_emw_at_shoe_ppg",
+   "trip_margin_ppg",
+   "kick_margin_ppg",
+   "kick_intensity_ppg",
+   "influx_density_ppg",
+   "hole_diameter_in",
+   "pipe_diameter_in",
+   "minimum_volume_bbl"
+  ],
+  "type": "object"
+ }
+}

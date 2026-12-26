@@ -1,0 +1,1 @@
+- Check 11 more Deckhand MCP tools against 167 independent cases in `benchmarks/mcp_independent_check/group_c`. Of these, 165 pass. All 143 live cases match, and 151 of 153 direct checks pass. Both failures involve NumPy integers in worldenergydata #2654. The replay checks refusal reasons and reports schema-only cases separately.
