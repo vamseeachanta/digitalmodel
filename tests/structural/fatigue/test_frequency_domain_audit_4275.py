@@ -427,8 +427,7 @@ def test_spectral_moments_reject_invalid_psd(psd):
 
 def test_spectral_moments_zero_psd_retains_logged_disposition(caplog):
     moments = NarrowBandMethod()._calculate_spectral_moments([0, 1, 2], [0, 0, 0])
-    # The existing zero-PSD disposition is retained outside the grid defect.
-    assert moments.m0 == 1e-10
+    assert moments.m0 == 0
     assert "Zero or negative variance in PSD" in caplog.text
     assert NarrowBandMethod()._calculate_zero_crossing_rate(moments) == 0
 def test_bilinear_nominal_knee_accepts_fatigue_limit():

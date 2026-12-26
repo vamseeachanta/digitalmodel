@@ -124,22 +124,16 @@ class FrequencyDomainBase(ABC):
         SpectralMoments
             Calculated spectral moments
         """
-        freq = np.asarray(frequency)
-        psd_vals = np.asarray(psd)
-        if (freq.ndim != 1 or freq.size < 2 or freq.dtype.kind not in 'iuf'
-                or not np.all(np.isfinite(freq)) or np.any(freq < 0)
-                or np.any(freq[1:] <= freq[:-1])):
-            raise ValueError("frequency must be finite, non-negative and strictly increasing with at least two bins")
-        if (psd_vals.shape != freq.shape or psd_vals.dtype.kind not in 'iuf'
-                or not np.all(np.isfinite(psd_vals)) or np.any(psd_vals < 0)):
-            raise ValueError("psd must be finite, non-negative and match frequency")
-        # Preserve integer bin widths before floating-point conversion can merge bins.
-        bin_widths = np.diff(freq if np.issubdtype(freq.dtype, np.integer)
-                             else freq.astype(np.float64))
-        # Promote before powers, sums and products, including float32 inputs.
-        freq = freq.astype(np.float64)
-        psd_vals = psd_vals.astype(np.float64)
-        bin_widths = bin_widths.astype(np.float64)
+        freq = non_negative_values("frequency", frequency)
+        psd_vals = non_negative_values("psd", psd)
+        # Preserve integer bin widths before float conversion can merge bins.
+        raw = np.asarray(frequency)
+        grid = raw if np.issubdtype(raw.dtype, np.integer) else freq
+        if grid.ndim != 1 or grid.size < 2 or np.any(grid[1:] <= grid[:-1]):
+            raise ValueError("frequency must be strictly increasing with at least two bins")
+        if psd_vals.shape != freq.shape:
+            raise ValueError("psd must match frequency")
+        bin_widths = np.diff(grid).astype(np.float64)
 
         # Calculate moments using integration
         moments = {}
@@ -157,10 +151,9 @@ class FrequencyDomainBase(ABC):
         # Avoid division by zero
         if m0 <= 0:
             logger.warning("Zero or negative variance in PSD")
-            m0 = 1e-10
 
-        lambda1 = m1 / m0  # Central frequency
-        lambda2 = np.sqrt(m2 / m0)  # RMS frequency
+        lambda1 = m1 / m0 if m0 else 0.0  # Central frequency
+        lambda2 = np.sqrt(m2 / m0) if m0 else 0.0  # RMS frequency
 
         # Bandwidth parameters
         if m2 > 0 and m4 > 0:
@@ -322,7 +315,7 @@ class NarrowBandMethod(FrequencyDomainBase):
         # RMS stress
         sigma_rms = np.sqrt(moments.m0)
 
-        stress_range = 2 * sigma_rms
+        stress_range = 2 * sigma_rms if zero_crossing_rate else 0.0
         damage_rate = (zero_crossing_rate * _range_damage(sn_curve, stress_range)
                        if zero_crossing_rate > 0 else 0.0)
         fatigue_life = 1.0 / damage_rate if damage_rate > 0 else np.inf
@@ -505,7 +498,7 @@ class SingleMomentMethod(FrequencyDomainBase):
         if _unrestricted_power_law(sn_curve):
             gamma_factor = gamma(1 + sn_curve.m / 2)
             mean_range_m = stress_range_factor ** sn_curve.m * gamma_factor
-            effective_stress = mean_range_m ** (1 / sn_curve.m)
+            effective_stress = mean_range_m ** (1 / sn_curve.m) if nu else 0.0
             damage_rate = nu * mean_range_m / sn_curve.A
             parameters['gamma_factor'] = gamma_factor
         else:
@@ -683,6 +676,16 @@ class ResponsePSDCalculator:
         np.ndarray
             Complex transfer function values
         """
+        frequency = finite_values("frequency", frequency)
+        natural_frequency = finite_values("natural_frequency", natural_frequency)
+        damping_ratio = finite_values("damping_ratio", damping_ratio)
+        if frequency.ndim != 1 or not frequency.size:
+            raise ValueError("frequency must be a nonempty vector")
+        if natural_frequency.ndim or natural_frequency <= 0:
+            raise ValueError("natural_frequency must be a positive scalar")
+        if damping_ratio.ndim or not 0 < damping_ratio < 1:
+            raise ValueError("damping_ratio must be a scalar between zero and one (exclusive)")
+
         omega = 2 * np.pi * frequency
         omega_n = 2 * np.pi * natural_frequency
 
@@ -715,7 +718,21 @@ class ResponsePSDCalculator:
         np.ndarray
             Complex transfer function values
         """
-        H_total = np.zeros(len(frequency), dtype=complex)
+        modal_frequencies = finite_values("modal_frequencies", modal_frequencies)
+        modal_damping = finite_values("modal_damping", modal_damping)
+        if (modal_frequencies.ndim != 1 or not modal_frequencies.size
+                or modal_damping.shape != modal_frequencies.shape):
+            raise ValueError("Supply one modal_damping per mode and at least one modal frequency")
+        if mode_shapes is not None:
+            if np.iscomplexobj(mode_shapes):
+                mode_shapes = np.asanyarray(mode_shapes)
+                finite_values("mode_shapes", mode_shapes.real)
+                finite_values("mode_shapes", mode_shapes.imag)
+            else:
+                mode_shapes = finite_values("mode_shapes", mode_shapes)
+            if mode_shapes.ndim != 1:
+                raise ValueError("mode_shapes must be one-dimensional")
+        H_total = 0j
 
         for i, (fn, zeta) in enumerate(zip(modal_frequencies, modal_damping)):
             # Modal transfer function

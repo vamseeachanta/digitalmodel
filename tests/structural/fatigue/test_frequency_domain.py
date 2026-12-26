@@ -235,13 +235,12 @@ class TestSpectralMomentsCalculation:
         sm = method._calculate_spectral_moments(freq, psd)
         assert 0 <= sm.q <= 1.0
 
-    def test_zero_psd_gives_near_zero_m0(self):
+    def test_zero_psd_gives_zero_m0(self):
         freq = np.linspace(0.1, 50.0, 500)
         psd = np.zeros_like(freq)
         method = NarrowBandMethod()
         sm = method._calculate_spectral_moments(freq, psd)
-        # m0 gets clamped to 1e-10
-        assert sm.m0 == pytest.approx(1e-10, abs=1e-12)
+        assert sm.m0 == 0
 
     def test_narrowband_alpha_near_one(self):
         """A very narrow PSD should have alpha close to 1."""
@@ -1105,3 +1104,59 @@ class TestEdgeCases:
         # Should not raise
         result = nb.calculate_damage_rate(freq, psd, simple_sn_curve)
         assert isinstance(result, FrequencyDomainResult)
+
+
+# Audit 035
+CURVE = PowerLawSNCurve("synthetic", A=1e12, m=3, cutoff_cycles=np.inf)
+
+
+@pytest.mark.parametrize("method", [NarrowBandMethod, SingleMomentMethod,
+                                    DirlikMethod, TovoBenasciuttiMethod])
+def test_line_and_static_limits(method):
+    # Two unit-width triangles give unit variance at 1 Hz. The Rayleigh
+    # third moment at scale 2 is 2**4.5 Gamma(5/2) (Metals 11, 1333, Eq. 5).
+    calculate = method().calculate_damage_rate
+    line = calculate([0, 1, 2], [0, 1, 0], CURVE)
+    assert line.damage_rate == pytest.approx(2**4.5 * gamma(2.5) / 1e12, rel=1e-12, abs=0)
+    for level in (2, 0):
+        result = calculate([0, 1, 2], [level, 0, 0], CURVE)
+        assert result.spectral_moments.m0 == level / 2
+        assert result.expected_cycles_per_second == result.damage_rate == 0
+        assert result.equivalent_stress == 0  # No cyclic range in a static signal.
+
+
+@pytest.mark.parametrize("axis", ["frequency", "psd"])
+@pytest.mark.parametrize("bad", [[0, True, 2], np.ma.array([0, 1, 2], mask=[0, 1, 0])])
+def test_missing_or_boolean_bins(axis, bad):
+    data = {"frequency": [0, 1, 2], "psd": [0, 1, 0], axis: bad}
+    with pytest.raises(ValueError, match=axis):
+        NarrowBandMethod().calculate_damage_rate(**data, sn_curve=CURVE)
+
+
+@pytest.mark.parametrize("index,value", [
+    (0, []), (0, [True]), (0, [np.nan]), (0, None),
+    (1, 0), (1, -2), (1, True), (1, "2"),
+    (2, 0), (2, 1), (2, None), (2, np.nan),
+])
+def test_oscillator_domain(index, value):
+    args = [np.array([2.]), 2, .05]
+    args[index] = value
+    with pytest.raises(ValueError, match="frequency|damping_ratio"):
+        ResponsePSDCalculator().sdof_transfer_function(*args)
+
+
+@pytest.mark.parametrize("modes,damping,shapes", [
+    ([], [], None), (None, [.05], None), ([1, 2], [.05], None),
+    ([1], [.05, .05], None), ([1, 2], [.05, .05], [1., np.nan]),
+    ([1, 2], [.05, .05], [1., False]),
+])
+def test_invalid_modal_sum(modes, damping, shapes):
+    with pytest.raises(ValueError, match="modal|mode_shapes"):
+        ResponsePSDCalculator().mdof_transfer_function(np.array([2.]), modes, damping, shapes)
+
+
+def test_two_modes_at_second_resonance():
+    # Divide both dynamic stiffnesses by (2 pi)^2 at f=2 Hz.
+    expected = (1 / (-3 + .2j) + 1 / .4j) / (2 * np.pi)**2
+    response = ResponsePSDCalculator().mdof_transfer_function(np.array([2.]), [1, 2], [.05, .05])
+    assert response[0] == pytest.approx(expected)

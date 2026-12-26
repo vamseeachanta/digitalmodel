@@ -507,3 +507,85 @@ class TestIntegration:
         dff_row = df_sens[df_sens["parameter"] == "DFF"].iloc[0]
         expected_sensitivity = base_damage * (dff_values[-1] - dff_values[0])
         assert dff_row["sensitivity"] == pytest.approx(expected_sensitivity, rel=1e-6)
+
+
+# Audit 035
+D = ("DNV", "D")
+HIST = pd.DataFrame({"range": [100.], "count": [3e6]})
+
+
+@pytest.mark.parametrize("calculate", [run_sweep, compute_sensitivity])
+def test_integer_stress_does_not_wrap(calculate):
+    # DNV-RP-C203 (2011), Table 2-1, in-air D upper branch, 25 mm.
+    histogram = HIST.assign(range=np.array([128], dtype=np.uint8))
+    result = calculate(histogram, [2], [D], [25], [1])
+    expected = 3e6 * 256**3 / 10**12.164
+    if calculate is run_sweep:
+        assert result.damage.iloc[0] == pytest.approx(expected)
+        assert not result.passes_dff.iloc[0]
+    else:
+        np.testing.assert_allclose(result.max_damage, expected)
+
+
+@pytest.mark.parametrize("calculate", [run_sweep, compute_sensitivity])
+@pytest.mark.parametrize("histogram", [None, HIST.iloc[:0], HIST.assign(range=False)])
+def test_absent_or_boolean_histogram(calculate, histogram):
+    with pytest.raises(ValueError, match="histogram|range"):
+        calculate(histogram, [1], [D], [25], [1])
+
+
+@pytest.mark.parametrize("calculate", [run_sweep, compute_sensitivity])
+@pytest.mark.parametrize("axis,bad", [
+    ("scf_values", [0]), ("scf_values", [True]), ("scf_values", [None]),
+    ("dff_values", [-1]), ("dff_values", [0]), ("dff_values", [True]),
+    ("dff_values", [np.nan]), ("dff_values", [np.inf]), ("dff_values", ["2"]),
+    ("thickness_values", [True]), ("thickness_values", ["2"]),
+    ("reference_thickness_mm", True), ("curves", [None]),
+    ("curves", []), ("scf_values", []), ("thickness_values", []), ("dff_values", []),
+    ("curves", None), ("scf_values", None), ("thickness_values", None), ("dff_values", None),
+])
+def test_invalid_sweep_axes(calculate, axis, bad):
+    args = dict(scf_values=[1], curves=[("API", "X")], thickness_values=[25], dff_values=[1])
+    args[axis] = bad
+    with pytest.raises(ValueError, match=axis):
+        calculate(HIST, **args)
+
+
+def test_unknown_curve_does_not_shift_sensitivity_labels():
+    result = compute_sensitivity(HIST, [1], [("DNV", "BAD"), D, ("DNV", "F")], [25], [1])
+    row = result.set_index("parameter").loc["S-N Curve"]
+    # DNV-RP-C203 (2011), Table 2-1, in-air D and F upper branches.
+    assert row.min_damage == pytest.approx(3e6 * 100**3 / 10**12.164)
+    assert row.max_damage == pytest.approx(3e6 * 100**3 / 10**11.855)
+    assert (row.min_label, row.max_label) == ("DNV-D", "DNV-F")
+
+
+@pytest.mark.parametrize("flag", [True, np.nan, "False"])
+def test_report_uses_adjusted_damage_for_verdict(flag):
+    rows = run_sweep(HIST, [1], [D], [25], [1]).assign(passes_dff=flag)
+    html = generate_sweep_report(HIST, rows)
+    assert "✓ PASS" not in html and "✗ FAIL" in html
+    assert "Fail:</b> 1" in html
+
+
+@pytest.mark.parametrize("bad", [-1, False, np.inf, "0.2"])
+def test_report_rejects_invalid_adjusted_damage(bad):
+    rows = run_sweep(HIST, [1], [D], [25], [1]).assign(dff_adjusted_damage=bad, passes_dff=True)
+    with pytest.raises(ValueError, match="dff_adjusted_damage"):
+        generate_sweep_report(HIST, rows)
+
+
+def test_report_missing_damage_is_unevaluated():
+    rows = run_sweep(HIST, [1], [D], [25], [1]).assign(dff_adjusted_damage=None, passes_dff=None)
+    html = generate_sweep_report(HIST, rows)
+    assert "Not evaluated:</b> 1" in html and "✓ PASS" not in html
+
+
+@pytest.mark.parametrize("changes", [
+    {"dff_adjusted_damage": 0.1}, {"dff": 0, "dff_adjusted_damage": 0.},
+    {"damage": False, "dff_adjusted_damage": 0.},
+])
+def test_report_cannot_pass_inconsistent_rows(changes):
+    rows = run_sweep(HIST, [1], [D], [25], [1]).assign(passes_dff=True, **changes)
+    with pytest.raises(ValueError, match="damage|dff"):
+        generate_sweep_report(HIST, rows)
