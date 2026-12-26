@@ -1,6 +1,10 @@
 # Multi-source check of unconfirmed code provisions, part 6: safety and
 # seismic, subsea (production systems, intervention and lifting), asset
-# integrity and RBI, and lifting. Observed 23 Dec 2026.
+# integrity and RBI, and lifting. Source observations dated 23 Dec 2026.
+# Second read, 26 Dec 2026. The register and implementation checks reflect
+# main through #7198. The cited sites were inaccessible on this read.
+# Publication dates, locators and source attributions below are the original
+# observations. Independent verification of those sources is not established.
 #
 # One row per provision that the source files or their agent packs mark
 # unverified, unconfirmed, "not verified" or "workbook value not checked", in
@@ -55,7 +59,7 @@ meta:
   observed_on: "2026-12-23"
   scope: safety and seismic, subsea, asset integrity and RBI, lifting
   part: 6
-  counts: {provisions: 21, confirmed: 7, issue: 2, assumed: 12}
+  counts: {provisions: 24, confirmed: 8, issue: 1, assumed: 15}
 
 provisions:
   # ------------------------------------------------------------ safety: NORSOK S-DP-001 Rev. 2 (1996)
@@ -63,7 +67,11 @@ provisions:
     file: src/digitalmodel/technical_safety/data/technical_safety_criteria.yml
     provision: "NORSOK S-DP-001 Rev. 2 (1996) cl. 8.1: supply vessel collision energy 14 MJ (superseded, tests only)"
     verdict: assumed
-    finding: "The value is confirmed: 14 MJ is the beam (side) impact of a 5000 t supply vessel at 2 m/s, with 11 MJ for bow or stern, a rule that goes back to Norwegian regulator rules of about 1980 to 1984, not to NORSOK. The edition exists (Standard Norge: edition 2, January 1996, withdrawn 1 January 2000, superseded by NORSOK S-001:2000). No public source ties the value to clause 8.1 of the 1996 text, so the row stays assumed."
+    finding: "The cited impact energies are 14 MJ beam and 11 MJ bow or stern. The bare 5000 t vessel at 2 m/s has 10 MJ of kinetic energy. The reported energies imply effective mass factors of 1.4 and 1.1 respectively. These are inferred ratios. Their applicability and the 1996 clause are not established. Standard Norge records withdrawal on 1 January 2000 and replacement by S-001:2000."
+    checks:
+      - {what: "bare vessel kinetic energy (MJ)", expr: "5000*1000*2**2/2/1e6", value: 10}
+      - {what: "beam with implied effective mass (MJ)", expr: "1.4*5000*1000*2**2/2/1e6", value: 14}
+      - {what: "bow or stern with implied effective mass (MJ)", expr: "1.1*5000*1000*2**2/2/1e6", value: 11}
     sources:
       - {title: "Marine Operations: 500m Safety Zone", publisher: "Marine Safety Forum", year: 2017, url: "https://www.marinesafetyforum.org/wp-content/uploads/2018/08/Marine-Operations-500m-zone-guidance.pdf", locator: "p. 4, text and energy table", value: "5000 t at 2 m/s: 14.0 MJ beam, 11.0 MJ bow/stern", kind: publisher}
       - {title: "Amdahl and Johansen, High-energy ship collision with jacket legs, ISOPE 2001", publisher: "NTNU (author page)", year: 2001, url: "https://jamda.folk.ntnu.no/ship-collison-jacket-leg.pdf", locator: "p. 1, introduction", value: "5000 t at 2 m/s: 14 MJ beam, 11 MJ bow/stern (regulator rule of 1984)", kind: university}
@@ -101,6 +109,29 @@ provisions:
     finding: "No public source gives 600 s (10 min)."
     sources: []
     tried: "as safety.sdp001.move_off_distance"
+  - id: safety.sdp001.blowdown_inventory_threshold
+    file: [src/digitalmodel/technical_safety/data/technical_safety_criteria.yml, src/digitalmodel/technical_safety/blowdown_screen.py]
+    provision: "NORSOK S-DP-001 Rev. 2 (1996), blowdown inventory threshold 1 t, inclusive (superseded, tests only)"
+    verdict: assumed
+    finding: "Historical input from #3821. The register groups clauses 11.3 steps 4-5, 9.4 and 13.3.2. The specific subclause and value are not established."
+    sources: []
+    tried: "Compared the register with the screen added in #6523. The Standard Norge catalogue was inaccessible and no public 1996 clause was available."
+  - id: safety.sdp001.unmanned_exemption_volume
+    file: [src/digitalmodel/technical_safety/data/technical_safety_criteria.yml, src/digitalmodel/technical_safety/blowdown_screen.py]
+    provision: "NORSOK S-DP-001 Rev. 2 (1996), normally unmanned exemption at or below 6 m3 (superseded, tests only)"
+    verdict: assumed
+    finding: "Historical input from #3821. The register groups clauses 11.3 steps 4-5, 9.4 and 13.3.2. The specific subclause and value are not established."
+    sources: []
+    tried: "Compared the register with the screen added in #6523. The Standard Norge catalogue was inaccessible and no public 1996 clause was available."
+  - id: safety.sdp001.manual_blowdown_start_delay
+    file: [src/digitalmodel/technical_safety/data/technical_safety_criteria.yml, src/digitalmodel/technical_safety/blowdown_screen.py]
+    provision: "NORSOK S-DP-001 Rev. 2 (1996), manual blowdown start 180 s after detection (superseded, tests only)"
+    verdict: assumed
+    finding: "Historical input from #3821. The register groups clauses 11.3 steps 4-5, 9.4 and 13.3.2. The specific subclause and value are not established."
+    sources: []
+    tried: "Compared the register with the screen added in #6523. The Standard Norge catalogue was inaccessible and no public 1996 clause was available."
+    checks:
+      - {what: "manual delay from minutes to seconds", expr: "3*60", value: 180}
   - id: safety.sdp001.fire_water_pumps
     file: src/digitalmodel/foam_system/data/fire_water_pump_criteria.yml
     provision: "NORSOK S-DP-001 Rev. 2 (1996) cl. 11.5: two independent fire-water pump systems, each 100 % capacity (superseded, tests only)"
@@ -114,10 +145,12 @@ provisions:
   # ------------------------------------------------------------ safety: IEC 61511 / 61508
   - id: safety.iec61511.bpcs_max_rrf
     file: src/digitalmodel/asset_integrity/safety_case/data/lopa_criteria.yml
-    provision: "IEC 61511-1 (2016): risk reduction claimed for one BPCS protection layer at most 10 (PFD >= 0.1), clause 9.4.2 (as commonly cited)"
-    verdict: issue
-    issue: "#6192"
-    finding: "Value confirmed: edition 2 (2016) gives the BPCS claim as at most 10 (PFD >= 0.1). The edition 1 (2003) inequality is unresolved: IChemE gives less than 10, Summers (pp. 8-9) gives not greater than 10 at 9.4.2. Clause contradicted: in the 2016 edition the BPCS-as-a-protection-layer requirements are clause 9.3 and 9.4 is common cause failure; 9.4.2 is the edition 1 numbering. One source places the limit at 9.3.4; the exact 2016 sub-clause is not settled."
+    provision: "IEC 61511-1 (2016), clause 9.3 (9.4.2 in edition 1, 2003), BPCS risk reduction factor at most 10 for one layer (PFD >= 0.1)"
+    verdict: confirmed
+    confirmed_scope: "2016 limit and parent clause only. The register remains unverified."
+    finding: "PR #6466 resolved #6192 by correcting the 2016 locator to 9.3. The IEC preview and IChemE support that parent clause. IChemE and the 2017 presentation agree on the inclusive limit. The exact subclause and page are not established. For the 2003 edition IChemE and Summers disagree on whether equality qualifies."
+    checks:
+      - {what: "minimum PFD at the 2016 RRF limit", expr: "1/10", value: 0.100}
     sources:
       - {title: "IEC 61511-1 Ed. 2.0 (2016-02) preview", publisher: "IEC (preview hosted by VDE Verlag)", year: 2016, url: "https://assets.vde-verlag.de/iec-normen/preview-pdf/info_iec61511-1%7Bed2.0%7Db.pdf", locator: "p. 2, contents", value: "9.3 basic process control system as a protection layer; 9.4 common cause failure", kind: standards-body}
       - {title: "IEC 61511 edition 2 and what it means for the process industry, Hazards 26, SS161 paper 15", publisher: IChemE, year: 2016, url: "https://www.icheme.org/media/11752/hazards-26-paper-15-iec-61511-functional-safety-in-the-process-industry-the-long-awaited-iec-61511-edition-2-and-what-it-means-for-the-process-industry.pdf", locator: "p. 4, BPCS as a protection layer (clause 9.3.4)", value: "edition 1 < 10; edition 2 <= 10", kind: publisher}
@@ -222,7 +255,7 @@ provisions:
     provision: "API 17H named as the interface reference; edition and clause titles unverified; no rating shipped"
     verdict: confirmed
     confirmed_scope: "edition facts only; the code names no edition and ships no value"
-    finding: "API RP 17H 4th edition, August 2026: API's standards plan dates it 21 August 2026 and DIN Media lists API RP 17H:2026-08, fourth edition, as current. The 3rd edition (July 2019, Errata 1 December 2021) is historical. Separately, the regulation incorporates the 2nd edition (June 2013, errata January 2014) at 30 CFR 250.198(e)(2)(i)(HH), into 250.734(a); the incorporated edition is not the latest API publication. ISO counterpart ISO 13628-8:2002, withdrawn 8 December 2025."
+    finding: "API RP 17H 4th edition, August 2026: API's standards plan dates it 21 August 2026 and DIN Media lists API RP 17H:2026-08, fourth edition, as current. The 3rd edition (July 2019, Errata 1 December 2021) is historical. Separately, the regulation incorporates the 2nd edition (June 2013, errata January 2014) at 30 CFR 250.198(e)(2)(i)(HH), into 250.734(a); the incorporated edition is not the latest API publication. Withdrawal of ISO 13628-8:2002 is not established by the listed sources."
     sources:
       - {title: "API Standards Plan, Published", publisher: API, year: 2026, url: "https://www.api.org/products-and-services/standards/standards-plan", locator: "Published, RP 17H", value: "edition 4, 21 August 2026 (edition 3, July 2019, historical)", kind: standards-body}
       - {title: "API RP 17H:2026-08 Remotely Operated Tools and Interfaces on Subsea Production Systems", publisher: "DIN Media", year: 2026, url: "https://www.dinmedia.de/en/technical-rule/api-rp-17h/406008612", locator: "product record", value: "fourth edition, August 2026; current", kind: standards-body}
@@ -236,13 +269,13 @@ provisions:
     file: [src/digitalmodel/lifting_lug/padeye_checks.py, src/digitalmodel/lifting_lug/docs/agent-pack.md]
     provision: "module docstring: lift-point load rules of 'DNV 2.7-1 (offshore containers, June 2013, sec. 4.2.3 and 8)'; api17d_padeye_design_load: single lift point 5 W LAF g; 2 to 4 points 3 W LAF g / ((n - 1) cos alpha), 'the DNV 2.7-1 form'; 'laf must be finite and at least 1: 1 gives the rule, above 1 is a workbook margin not checked against an edition'"
     verdict: assumed
-    finding: "Part of the rule is established, not all of it. The 3Rg/((n - 1) cos alpha) form for 2 to 4 pad eyes has two origins: ABS 2-3/2.4.1 and UGM Eq. (2), which cites DNV 2.7-1 (2013). The 5Rg for a single pad eye, which the code returns for one lift point, has one source only: ABS, which allows a single pad eye only 'with special consideration'; UGM gives no 5Rg. The code's locator, 2013 sec. 4.2.3, is not confirmed: the only public reading of 4.2.3 (SkyCiv, 2006 edition) is the 2.5Rg lifting load on the primary structure, which UGM also gives as Eq. (1), not a pad-eye rule. A value confirmed without its clause stays assumed, so the row is assumed. The code refuses an LAF below 1 since #6485 (which closed #6193), so LAF 1 gives the rule and an LAF above 1 only adds margin; no source applies an LAF on top. Before #6485 the function docstring also cited 'sec. 4.2.3' and an LAF between 0 and 1 was accepted; #6485 left the module docstring's 'sec. 4.2.3 and 8' in place."
+    finding: "Part of the rule is established, not all of it. The 3Rg/((n - 1) cos alpha) form for 2 to 4 pad eyes has two origins: ABS 2-3/2.4.1 and UGM Eq. (2), which cites DNV 2.7-1 (2013). The 5Rg for a single pad eye, which the code returns for one lift point, has one source only: ABS, which allows a single pad eye subject to separate consideration; UGM gives no 5Rg. The code's locator, 2013 sec. 4.2.3, is not confirmed: the only public reading of 4.2.3 (SkyCiv, 2006 edition) is the 2.5Rg lifting load on the primary structure, which UGM also gives as Eq. (1), not a pad-eye rule. A value confirmed without its clause stays assumed, so the row is assumed. The code has refused an LAF below 1 since #6485 (which closed #6193), so LAF 1 gives the rule and an LAF above 1 only adds margin; no source applies an LAF on top. Before #6485 the function docstring also cited 'sec. 4.2.3' and an LAF between 0 and 1 was accepted; #6485 left the module docstring's 'sec. 4.2.3 and 8' in place."
     checks:
       - {what: "single pad eye, R 10 t, 5Rg (N)", expr: "5*10000*9.80665", value: 490332.5}
       - {what: "four pad eyes, R 10 t, 30 deg, 3Rg/((n-1) cos alpha) (N)", expr: "3*10000*9.80665/(3*sqrt(3)/2)", value: 113237.44}
       - {what: "two pad eyes, R 10 t, 0 deg, 3Rg/((n-1) cos alpha) at LAF 1, the least the code accepts (N)", expr: "3*10000*9.80665/((2-1)*1)", value: 294199.5}
     sources:
-      - {title: "Guide for Certification of Offshore Containers", publisher: ABS, year: 2020, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/offshore/233_guide_for_certification_of_offshore_containers/offshore-containers-guide-feb20.pdf", locator: "Ch. 2 Sec. 3 2.4.1, printed pp. 37-38; R in 2-3/2.1.1, p. 35", value: "3Rg over (n-1) pad eyes, 2 <= n <= 4; single pad eye 5Rg with special consideration (slings at most 45 deg is 3-3/1.1, printed p. 55)", kind: publisher}
+      - {title: "Guide for Certification of Offshore Containers", publisher: ABS, year: 2020, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/offshore/233_guide_for_certification_of_offshore_containers/offshore-containers-guide-feb20.pdf", locator: "Ch. 2 Sec. 3 2.4.1, printed pp. 37-38; R in 2-3/2.1.1, p. 35", value: "3Rg over (n-1) pad eyes, 2 <= n <= 4; single pad eye 5Rg subject to separate consideration (slings at most 45 deg is 3-3/1.1, printed p. 55)", kind: publisher}
       - {title: "Analisa perbandingan kekuatan profil padeye berdasarkan desain standar DNV dan BS-EN, J. Mechanical Design and Testing 3(2):103-117", publisher: "Universitas Gadjah Mada", year: 2021, url: "https://journal.ugm.ac.id/jmdt/article/download/60379/32255", locator: "p. 107, Eq. (2), citing DNV 2.7-1 (2013)", value: "F = 3Rg/((n-1) cos v); primary structure 2.5Rg (Eq. 1); no 5Rg or single pad eye in its 15 pages", kind: peer-reviewed}
       - {title: "Sample DNV 2.7-1 design report", publisher: SkyCiv, year: 2017, url: "https://skyciv.com/media/sample-reports/SkyCiv-Sample-DNV-2-7-1-Design-Report-Example-Standalone.pdf", locator: "pp. 4-5 (DNV 2.7-1, 2006)", value: "4.2.3 = lifting loads on the structure (2.5Rg), not a pad-eye rule; 2013 numbering not shown", kind: manufacturer}
     tried: "DNV 2.7-1 2006 and 2013 not in DNV's public archive; DNVGL-ST-E271 2017 and 2021 download form 404, 2023 and 2024 PDFs rejected; copies on sharing sites skipped (the only place the single-pad-eye 5Rg showed for DNV itself)"
@@ -262,9 +295,9 @@ provisions:
   # ------------------------------------------------------------ asset integrity
   - id: integrity.f101.h1_combined
     file: src/digitalmodel/asset_integrity/circumferential_defect.py
-    provision: "DNV-RP-F101 Part A, single defect with pressure and longitudinal compression, 'Sec. 3.7.4': A_r = 1 - (d/t) theta, theta = c/(pi D), H1 form, P_corr,comp = P_corr H1, governing min(P_corr, P_corr,comp); never reports a pass (#1146)"
+    provision: "DNV-RP-F101 (October 2010) Sec. 4.3, single longitudinal defect under pressure and compression. A_r = 1 - (d/t) theta, theta = c/(pi D), P_corr,comp = P_corr H1. The lesser of P_corr and P_corr,comp governs."
     verdict: assumed
-    finding: "One origin only: both sources are editions of the same DNV RP, so they count once. Both give the code's H1 form, with the same signs and placement of terms, and cap P_corr,comp at P_corr, which the code applies through min(). The case is Sec. 4.3 in October 2010 and Sec. 3.7.4 in January 2015, so only the 2015 edition supplies the code's locator. xi is the usage factor for longitudinal stress (Table 3-10: 0.90/0.85/0.80, and 0.75 for very high in 2015). The code's compression limit is where the H1 numerator reaches zero, not a stated RP limit. The Sesam user manual the code names as its source is not a source here (it is the code's own source and also DNV); its single worked example would not establish every H1 term and the cap. The code keeps its no-pass flag (#1146); nothing is changed here."
+    finding: "PR #7065 addressed #1146 using the October 2010 basis and Appendix A Example 3. An applicable case meeting MAOP can pass with the 2010 tables or caller factors. The unchecked 2015 tables cannot establish a pass. The two editions count as one origin. Section 3.7.4 is the January 2015 locator. The compression cutoff follows from the zero of the H1 numerator. An independent second source is not established."
     checks:
       - {what: "H1 numerator at sigma_L = -xi f_u A_r", expr: "1 + (-1)", value: 0.0}
     sources:
@@ -281,7 +314,7 @@ provisions:
       - {title: "API 653 Publications Effectivity Sheet, March to November 2027", publisher: "API ICP", year: 2026, url: "https://www.api.org/-/media/Files/Certification/ICP/ICP-Certification-Programs/653/2026%20files/March%202027_653_Publications%20Effectivity%20sheet_final.pdf", locator: "p. 1", value: "5th Ed., Nov 2014, Addenda 1 to 4, Errata 1 and 2", kind: standards-body}
       - {title: "2025 Publications Catalog", publisher: API, year: 2025, url: "https://www.api.org/-/media/files/publications/2025-catalog/2025_pubs%20catalog.pdf", locator: "Std 653 entries", value: "5th Edition, November 2014", kind: standards-body}
       - {title: "Pipeline Safety: breakout tank standards update, proposed rule, 91 FR 32919-32927, Docket PHMSA-2025-1271", publisher: "PHMSA (Federal Register)", year: 2026, url: "https://www.govinfo.gov/content/pkg/FR-2026-06-02/html/2026-10969.htm", locator: "III.A, p. 32921", value: "API Std 653, 5th edition, November 2014, addenda and errata through July 2025", kind: regulator}
-      - {title: "API 653 Body of Knowledge, March 2027", publisher: "API ICP", year: 2026, url: "https://www.api.org/-/media/Files/Certification/ICP/ICP-Certification-Programs/653/2026%20files/March%202027_653_BOK_final.pdf", locator: "item 6, settlement evaluation", value: "Annex B.2.3 to B.2.5, Figures B.6 to B.12", kind: standards-body}
+      - {title: "API 653 Body of Knowledge, March 2027", publisher: "API ICP", year: 2026, url: "https://www.api.org/-/media/Files/Certification/ICP/ICP-Certification-Programs/653/2026%20files/March%202027_653_BOK_final.pdf", locator: "item 6, settlement evaluation", value: "Annex B.2.3 to B.2.5", kind: standards-body}
   - id: integrity.api579.part9_annex_crosswalk
     file: src/digitalmodel/asset_integrity/part9_inspection.py
     provision: "API 579-1/ASME FFS-1 (2016) Part 9 and (2007) Annexes C, D and E; annex crosswalk to later editions unverified; no value shipped"

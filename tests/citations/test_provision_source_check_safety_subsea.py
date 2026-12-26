@@ -12,10 +12,12 @@ Metadata and arithmetic only; no runtime value of the package is asserted.
 
 from __future__ import annotations
 
+import ast
 import math
+import operator
 import re
 from collections import Counter
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, Underflow, localcontext
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -42,14 +44,20 @@ REGISTERS = (
     "src/digitalmodel/asset_integrity/safety_case/data/lopa_criteria.yml",
 )
 MAX_REL_TOL = 0.01
-_NAMES = {"sqrt": math.sqrt, "log": math.log, "log10": math.log10, "min": min, "max": max}
+_NAMES = {"sqrt": Decimal.sqrt, "log": Decimal.ln, "log10": Decimal.log10, "min": min, "max": max}
+_OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+        ast.Div: operator.truediv, ast.Pow: operator.pow}
+
+
+def _text(value) -> bool:
+    return isinstance(value, str) and bool(value.strip())
 
 
 def tally(rows) -> dict[str, int]:
     """Count verdicts; refuse a row without an id or with an unknown verdict."""
     counts = Counter()
     for row in rows:
-        if not isinstance(row, dict) or not row.get("id"):
+        if not isinstance(row, dict) or not _text(row.get("id")):
             raise ValueError(f"row without id: {row!r}")
         verdict = row.get("verdict")
         if verdict not in VERDICTS:
@@ -68,13 +76,36 @@ def check_counts(counts: dict, rows) -> None:
         raise ValueError(f"counts {counts} differ from rows {expected}")
 
 
-def evaluate(expr: str) -> float:
-    """Evaluate a check expression with arithmetic and math names only."""
-    value = eval(expr, {"__builtins__": {}}, dict(_NAMES))  # noqa: S307 - repo-owned text
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"non-finite result for {expr!r}")
-    return value
+def evaluate(expr: str) -> Decimal:
+    """Evaluate only the audit's numeric grammar, preserving decimal literals."""
+    if not _text(expr):
+        raise ValueError("missing numeric expression")
+
+    def visit(node):
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            result = Decimal(ast.get_source_segment(expr, node))
+        elif isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            operand = visit(node.operand)
+            result = -operand if isinstance(node.op, ast.USub) else operand
+        elif isinstance(node, ast.BinOp) and type(node.op) in _OPS:
+            result = _OPS[type(node.op)](visit(node.left), visit(node.right))
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords:
+            if node.func.id not in _NAMES:
+                raise NameError(node.func.id)
+            result = _NAMES[node.func.id](*(visit(arg) for arg in node.args))
+        else:
+            raise ValueError(f"unsupported arithmetic in {expr!r}")
+        if not math.isfinite(float(result)) or (result and not float(result)):
+            raise ValueError(f"out-of-range result for {expr!r}")
+        return result
+
+    try:
+        with localcontext() as context:
+            context.traps[Underflow] = True
+            context.prec = max(50, len(expr))
+            return visit(ast.parse(expr, mode="eval").body)
+    except (ArithmeticError, SyntaxError, TypeError) as exc:
+        raise ValueError(f"invalid arithmetic in {expr!r}") from exc
 
 
 def is_sharing_host(url: str) -> bool:
@@ -107,32 +138,39 @@ def load_exact(text: str):
     return yaml.load(text, Loader=ExactLoader)  # noqa: S506 - SafeLoader subclass
 
 
-def tolerance(value) -> float:
-    """Half a unit in the last place of the recorded value, exponent-aware.
-
-    ``0.00438`` gives 5e-6, ``1e-05`` gives 5e-6 (not 0.5), ``113237.44`` gives
-    0.005, an integer (Python or NumPy) gives 0.5. A float loaded with
-    ``ExactLoader`` uses its written text, so ``0.00440`` gives 5e-6 (not 5e-5)
-    and ``0.00000`` gives 5e-6 (not 0.05). NaN, inf, bool and text that is not a
-    number are refused.
-    """
+def _recorded_number(value) -> Decimal:
+    """Preserve the recorded precision for both rounding and comparison."""
     if isinstance(value, (bool, np.bool_)):
         raise TypeError(f"recorded value is a bool: {value!r}")
+    if isinstance(value, np.timedelta64):
+        raise TypeError("duration is not a recorded number")
     if isinstance(value, (int, np.integer)):
-        return 0.5
+        return Decimal(int(value))
     try:
         if isinstance(value, RecordedFloat):
             text = value.text.strip().replace("_", "")
-        elif isinstance(value, str):
-            text = value.strip()
+        elif isinstance(value, (str, float, np.floating, Decimal)):
+            text = str(value).strip()
         else:
-            text = repr(float(value))
+            raise TypeError("expected numeric scalar")
         number = Decimal(text)
     except (InvalidOperation, TypeError, ValueError) as exc:
         raise ValueError(f"recorded value is not a number: {value!r}") from exc
     if not number.is_finite():
         raise ValueError(f"recorded value is not finite: {value!r}")
-    return 0.5 * 10.0 ** number.as_tuple().exponent
+    return number
+
+
+def _half_unit(number: Decimal) -> Decimal:
+    return Decimal((0, (5,), number.as_tuple().exponent - 1))
+
+
+def tolerance(value) -> float:
+    """Half a unit in the last written place, including trailing zeros."""
+    result = float(_half_unit(_recorded_number(value)))
+    if not 0 < result < math.inf:
+        raise ValueError("recorded precision outside float range")
+    return result
 
 
 def check_matches(check: dict) -> bool:
@@ -142,17 +180,17 @@ def check_matches(check: dict) -> bool:
     for key in ("expr", "value"):
         if key not in check:
             raise ValueError(f"check without {key}: {check!r}")
-    value = check["value"]
-    tol = tolerance(value)
+    value = _recorded_number(check["value"])
+    tol = _half_unit(value)
     computed = evaluate(check["expr"])
-    if abs(computed - float(value)) > tol * (1 + 1e-9):
+    if abs(computed - value) > tol:
         return False
     # Precision floor: the recorded precision must be within 1 % of the result, so
     # a coarse value (0.0044 or 0.0 for 0.00438, 1.e+3 for 600) cannot pass by
     # dropping digits. Half a unit (0.5) is always allowed for an integer result.
-    limit = MAX_REL_TOL * abs(computed)
-    if computed.is_integer():
-        limit = max(0.5, limit)
+    limit = Decimal(str(MAX_REL_TOL)) * abs(computed)
+    if computed == computed.to_integral_value():
+        limit = max(Decimal("0.5"), limit)
     return tol <= limit
 
 
@@ -199,7 +237,7 @@ def test_meta_counts_match_rows(audit):
 def test_issue_rows_name_an_issue_and_others_do_not(audit):
     for row in audit["provisions"]:
         if row["verdict"] == "issue":
-            assert str(row.get("issue", "")).startswith("#"), row["id"]
+            assert re.fullmatch(r"#[1-9][0-9]*", str(row.get("issue", ""))), row["id"]
         else:
             assert "issue" not in row, row["id"]
 
@@ -207,6 +245,8 @@ def test_issue_rows_name_an_issue_and_others_do_not(audit):
 def test_confirmed_rows_have_two_sources_of_different_origin(audit):
     for row in audit["provisions"]:
         if row["verdict"] == "confirmed":
+            urls = [src["url"].split("#")[0] for src in row["sources"]]
+            assert len(set(urls)) == len(urls), row["id"]
             found = counted_origins(row["sources"])
             assert len(found) >= 2, (row["id"], found)
 
@@ -226,10 +266,10 @@ def test_padeye_row_quotes_the_code_locator_and_stays_assumed(rows):
     assert row["verdict"] == "assumed"
 
 
-def test_assumed_rows_say_what_was_tried_or_why(audit):
+def test_assumed_rows_say_what_was_tried(audit):
     for row in audit["provisions"]:
         if row["verdict"] == "assumed":
-            assert row.get("tried") or row.get("finding"), row["id"]
+            assert _text(row.get("tried")), row["id"]
 
 
 def test_files_exist(audit):
@@ -242,11 +282,13 @@ def test_files_exist(audit):
 def test_sources_are_public_and_well_formed(audit):
     for row in audit["provisions"]:
         for src in row["sources"]:
-            assert src["url"].startswith("https://"), (row["id"], src["url"])
+            parsed = urlparse(src["url"])
+            assert parsed.scheme == "https" and parsed.hostname, row["id"]
+            assert re.fullmatch(r"[a-z0-9.-]+", parsed.hostname), row["id"]
             assert not is_sharing_host(src["url"]), (row["id"], src["url"])
             assert src["kind"] in KINDS, (row["id"], src["kind"])
             for key in ("title", "publisher", "locator", "value"):
-                assert str(src.get(key, "")).strip(), (row["id"], key)
+                assert _text(src.get(key)), (row["id"], key)
 
 
 def test_every_check_recomputes(audit):
@@ -383,7 +425,7 @@ def test_loader_keeps_written_text():
 
 @pytest.mark.parametrize("written", ["0.00440", "0.00000", "0.00437", "0.0044", "0.0"])
 def test_loaded_mutations_are_refused(written):
-    # 1e-6*8760/2 = 0.00438; each mutated scalar is off by more than its own half-ulp.
+    # Each mutation misses the rounding interval or fails the precision floor.
     assert not check_matches(_loaded_check(written))
 
 
@@ -444,3 +486,110 @@ def test_audit_file_integer_exponent_mutation_is_refused():
     doc = load_exact(text.replace(target, 'expr: "10*60", value: 1.e+3}'))
     checks = [c for r in doc["provisions"] for c in r.get("checks", []) if c["expr"] == "10*60"]
     assert len(checks) == 1 and not check_matches(checks[0])
+
+
+def test_technical_safety_register_coverage(rows):
+    criteria = yaml.safe_load((REPO / REGISTERS[0]).read_text(encoding="utf-8"))
+    values = criteria["editions"]["s_dp_001_1996_rev2"]["values"]
+    for key in values:
+        suffix = "jet_fire_peak" if key == "jet_peak" else key
+        assert f"safety.sdp001.{suffix}" in rows
+    for key in ("blowdown_inventory_threshold", "unmanned_exemption_volume", "manual_blowdown_start_delay"):
+        row = rows[f"safety.sdp001.{key}"]
+        assert row["verdict"] == "assumed" and row["tried"]
+        assert f"{values[key]['value']:g} {values[key]['unit']}" in row["provision"]
+
+
+def test_bpcs_uses_current_register_clause(rows):
+    register = yaml.safe_load((REPO / REGISTERS[2]).read_text(encoding="utf-8"))
+    cap = register["editions"]["iec_61511_1_2016"]["values"]["bpcs_max_rrf"]
+    row = rows["safety.iec61511.bpcs_max_rrf"]
+    assert cap["citation"]["clause"] in row["provision"]
+    assert "#6466" in row["finding"] and "#6192" in row["finding"]
+    assert row["verdict"] != "issue"
+
+
+def test_f101_tracks_checked_basis_without_counting_editions_twice(rows):
+    row = rows["integrity.f101.h1_combined"]
+    code = (REPO / row["file"]).read_text(encoding="utf-8")
+    basis = "DNV-RP-F101 (October 2010) Sec. 4.3"
+    assert basis in code and basis in row["provision"]
+    assert "never reports a pass" not in row["provision"]
+    assert "#7065" in row["finding"] and "2015" in row["finding"]
+    assert row["verdict"] == "assumed"
+    assert counted_origins(row["sources"]) == {"dnv"}
+
+
+def test_collision_energies_include_effective_mass(rows):
+    row = rows["safety.sdp001.supply_vessel_collision_energy"]
+    assert [c["value"] for c in row["checks"]] == [10, 14, 11]
+
+
+@pytest.mark.parametrize("expr", ["True", "'1'", "1 == 1", "min(1, 1e400)", "1e-400", "1 .real"])
+def test_only_finite_numeric_arithmetic_is_allowed(expr):
+    with pytest.raises(ValueError):
+        evaluate(expr)
+
+
+@pytest.mark.parametrize(("expr", "value"), [
+    ("9007199254740992", 9007199254740993),
+    ("9007199254740993", 9007199254740992),
+    ("1", "1.000000000000000000001"),
+    ("0", "1e-400"),
+])
+def test_distinct_recordings_cannot_collapse_to_one_float(expr, value):
+    assert not check_matches({"expr": expr, "value": value})
+
+
+def test_rounding_and_precision_limits():
+    assert check_matches({"expr": "50.5", "value": 50})
+    assert check_matches({"expr": "-50.5", "value": -50})
+    assert not check_matches({"expr": "49.5", "value": 50})
+    assert not check_matches({"expr": "50.5000000001", "value": 50})
+    assert check_matches({"expr": "0.5", "value": "0.50"})
+    assert evaluate("max(log(1), log10(100), sqrt(9))") == 3
+
+
+@pytest.mark.parametrize("bad", [True, float("nan"), -1, " "])
+def test_non_text_and_blank_ids_are_refused(bad):
+    with pytest.raises(ValueError):
+        tally([{"id": bad, "verdict": "assumed"}])
+
+
+@pytest.mark.parametrize(("key", "bad"), [
+    ("url", "https://"), ("url", "https:///missing"), ("url", "https://%73cribd.com/"),
+    ("locator", None), ("title", False), ("value", float("nan")), ("publisher", []),
+])
+def test_missing_source_evidence_is_refused(key, bad):
+    src = dict(url="https://www.nist.gov/", kind="government", publisher="NIST",
+               title="SP 811", locator="Appendix B.8", value="9.80665 m/s2")
+    with pytest.raises(AssertionError):
+        test_sources_are_public_and_well_formed(
+            {"provisions": [{"id": "gravity", "sources": [src | {key: bad}]}]}
+        )
+
+
+def test_same_publication_cannot_supply_two_origins():
+    source = dict(url="https://www.nist.gov/", kind="government", publisher="NIST")
+    row = dict(id="gravity", verdict="confirmed", sources=[source, source | {"publisher": "Other"}])
+    with pytest.raises(AssertionError):
+        test_confirmed_rows_have_two_sources_of_different_origin({"provisions": [row]})
+
+
+def test_issue_and_attempt_need_evidence():
+    with pytest.raises(AssertionError):
+        test_issue_rows_name_an_issue_and_others_do_not(
+            {"provisions": [{"id": "a", "verdict": "issue", "issue": "#"}]}
+        )
+    with pytest.raises(AssertionError):
+        test_assumed_rows_say_what_was_tried(
+            {"provisions": [{"id": "a", "verdict": "assumed", "tried": " ", "finding": "unknown"}]}
+        )
+
+
+def test_extreme_exponents_cannot_silently_zero_or_inflate_tolerance():
+    with pytest.raises(ValueError):
+        evaluate("2**-100000000")
+    for value in ("1e-400", "1e400"):
+        with pytest.raises(ValueError):
+            tolerance(value)
