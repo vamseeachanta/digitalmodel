@@ -15,6 +15,9 @@ import logging
 import math
 import os
 import warnings
+from decimal import Decimal
+from itertools import pairwise
+from numbers import Real
 
 # Issue deprecation warning
 warnings.warn(
@@ -70,7 +73,7 @@ def _finite_sample(index, value):
         if value.ndim != 0:
             raise TypeError(f"time series sample {index} is an array, not a number: {value!r}")
         value = value[()]
-    if isinstance(value, (bool, np.bool_, str, bytes)) or np.iscomplexobj(value):
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, (Real, Decimal)):
         raise TypeError(f"time series sample {index} is not a number: {value!r}")
     try:
         sample = float(value)
@@ -85,6 +88,15 @@ def _finite_sample(index, value):
         )
     if isinstance(value, (int, np.integer)):
         return int(value)
+    # Extended precision readings may differ by a whole cycle even
+    # when their nearest binary64 values coincide.
+    if isinstance(value, (Decimal, np.longdouble)):
+        if value == int(value):
+            return int(value)
+        if value != sample and Decimal(str(value)) != Decimal(str(sample)):
+            raise ValueError(f"time series sample {index} loses precision as a float")
+    if sample == 0 and value != 0:
+        raise ValueError(f"time series sample {index} underflows to zero")
     return sample
 
 
@@ -95,6 +107,8 @@ def _exact_trace(time_series):
     floats, each integer is compared with a float; one that has no exact float
     (beyond 2**53) is refused rather than rounded (#5957 round 4).
     """
+    if isinstance(time_series, (str, bytes, bytearray)):
+        raise TypeError("time series must contain real stress samples")
     series = [_finite_sample(i, x) for i, x in enumerate(time_series)]
     if any(isinstance(x, float) for x in series):
         for i, x in enumerate(series):
@@ -103,6 +117,15 @@ def _exact_trace(time_series):
                     f"time series sample {i} ({x}) has no exact float; "
                     "give the whole trace as integers or as floats"
                 )
+        # rainflow tests the product of consecutive slopes. A negative
+        # product rounded to -0.0 silently erases a reversal.
+        previous = 0
+        for a, b in pairwise(series):
+            delta = b - a
+            if delta:
+                if previous and (previous < 0) != (delta < 0) and previous * delta == 0:
+                    raise ValueError("rainflow reversal underflows to zero")
+                previous = delta
     return series
 
 
@@ -729,6 +752,8 @@ class TimeSeriesComponents:
             # residual half cycle (#5913 follow-up).
             first, last = series
             cycles = [(abs(last - first), 0.5 * (first + last), 0.5, 0, 1)]
+        if any(not math.isfinite(r) or not math.isfinite(m) for r, m, *_ in cycles):
+            raise ValueError("Nonfinite rainflow range or mean")
         df = pd.DataFrame(cycles, columns=df_columns)
         dict = df.to_dict()
 

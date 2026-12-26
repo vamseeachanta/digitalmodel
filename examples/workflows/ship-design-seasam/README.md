@@ -24,8 +24,8 @@ A trace is formed only when the element has one row in every state, with the
 same shell surface (the `Shell surface` line of the file header, for example
 `Lower`), the same superelement and the same 12 nodal coordinates, all present
 and finite. The Upper and Lower faces of a shell element are two locations;
-a file without a `Shell surface` line gives `NOT_EVALUATED`.
-Otherwise the element is reported `NOT_EVALUATED` with the reason. The element
+exactly one `Shell surface` line naming `Upper` or `Lower` is required.
+A missing, ambiguous or different location gives `NOT_EVALUATED` with the reason. The element
 number alone does not fix the material location. A file without the
 `Superelement` column or any coordinate column stops the run, as do two fatigue
 states with the same label and a row whose element number is not a whole
@@ -37,9 +37,9 @@ Coordinates are compared as exact decimal values, not as binary floats:
 `301.9`, `301.90` and `3.019e2` match, `301.90000000000001` does not. A
 coordinate that is not a plain decimal number in ASCII digits (`30_1.9`, hex,
 `nan`) counts as missing. With `data: All`, every element found in any state is
-reported. An element with any of its four P1 values missing or nonfinite in a
-state is `NOT_EVALUATED`, whatever the `stress_method` (`mean`, `min` or
-`max`).
+reported. All four P1 values in each state must be finite and retain their
+decimal value when converted to a float and back to text. A missing or
+unrepresentable stress gives `NOT_EVALUATED` for `mean`, `min` and `max`.
 
 The two restored files do not pass this check. Element 1300 in
 `seasam_test/MinDraft` has nodes at Z = 17.3 to 18.25; in `seasam_test/MaxDraft`
@@ -107,6 +107,11 @@ about 3.47e15 over the scaled result.
   sample given as a 0-D NumPy array is read as its scalar, and an array with a
   dimension is refused. In a trace mixed with floats, an integer with no exact
   float (such as 2^53 + 1) is refused; one with an exact float (such as
-  2^53 + 2) is counted.
-- Comparator class: closed-form hand calculation of the same Miner sum. No
-  independent solver or measured result exists for these fixtures.
+  2^53 + 2) is counted. Damage requires at least two samples per trace.
+  A reversal lost to underflow, a nonfinite range or mean, or an
+  unrepresentable fatigue life or damage stops the calculation.
+- The hand check uses the Miner sum. The published implementations in
+  pyLife 2.3.1 (`WoehlerCurve.basquin_cycles` and `Fatigue.damage`) give the
+  same life and damage for the stated range and cycle count. The residual
+  half-cycle convention agrees with rainflow 3.3.0 (ASTM E1049-85, §5.4.4).
+  The units and curve coefficients have no independent validation.

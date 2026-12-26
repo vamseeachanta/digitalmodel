@@ -9,9 +9,10 @@ import numpy as np
 
 from assetutilities.common.utilities import add_cwd_to_filename
 from assetutilities.common.data import ReadData
-from digitalmodel.common.validate import non_negative
+from digitalmodel.common.validate import real
 from digitalmodel.infrastructure.base_solvers.fatigue.fatigue_analysis import (
     FatigueAnalysis,
+    trace_count,
 )
 
 read_data = ReadData()
@@ -68,11 +69,14 @@ def _shell_surface(preamble):
     A shell element has two faces: the same element and nodes on the Upper
     and Lower surface are two material locations (#5957 round 5).
     """
+    surface = None
     for line in preamble:
         key, sep, value = line.partition(":")
         if sep and key.strip() == _SURFACE_COLUMN:
-            return value.strip() or None
-    return None
+            if surface is not None or value.strip() not in ("Lower", "Upper"):
+                return None
+            surface = value.strip()
+    return surface
 
 
 def _read_xtract_tokens(path):
@@ -119,12 +123,14 @@ def _superelement_key(token):
     blank) and nonfinite words ("nan", "inf") give None, so two equal tokens
     of that kind never show the same location (#5957 round 4).
     """
+    if token is None:
+        return None
     text = str(token).strip()
     return None if _NO_SUPERELEMENT.fullmatch(text) else text
 
 
-def _coordinate(token):
-    """A nodal coordinate as an exact Decimal, or None if it is not a plain number.
+def _decimal_token(token):
+    """A coordinate or P1 stress as an exact Decimal, or None for invalid input.
 
     Compared as binary64, 9007199254740992 and 9007199254740993 (or 301.9 and
     301.90000000000001) are one value and two nodes would match (#5957 round 5).
@@ -133,11 +139,23 @@ def _coordinate(token):
     return Decimal(text) if _DECIMAL_TOKEN.fullmatch(text) else None
 
 
+def _p1_stress(token):
+    """Keep a decimal stress only if it round-trips through the float solver."""
+    value = _decimal_token(token)
+    if value is None:
+        return np.nan
+    stress = float(value)
+    if not math.isfinite(stress) or (value != Decimal(str(stress)) and value != stress):
+        return np.nan
+    return stress
+
+
 def _xtract_numbers(df):
     """Return the token table ``df`` parsed column by column.
 
     Element: exact Python int, or None (see ``_element_number``).
-    Superelement: see ``_superelement_key``. Coordinates: see ``_coordinate``.
+    Superelement: see ``_superelement_key``. Coordinates: see ``_decimal_token``.
+    P1 stress: see ``_p1_stress``.
     Shell surface: text, kept. Every other column: float, with
     "N/A" and text as NaN. A value is parsed alone, never by whole column, so
     one text field cannot leave the rest of a column unparsed (#5957 round 4).
@@ -150,7 +168,9 @@ def _xtract_numbers(df):
         elif column == "Superelement":
             df[column] = pd.Series([_superelement_key(t) for t in tokens], index=df.index, dtype=object)
         elif column in _COORDINATE_COLUMNS:
-            df[column] = pd.Series([_coordinate(t) for t in tokens], index=df.index, dtype=object)
+            df[column] = pd.Series([_decimal_token(t) for t in tokens], index=df.index, dtype=object)
+        elif column in _P1_COLUMNS:
+            df[column] = [_p1_stress(t) for t in tokens]
         elif column == _SURFACE_COLUMN:
             continue
         else:
@@ -273,7 +293,7 @@ class ShipFatigueAnalysis:
         fatigue_curve = settings["fatigue_curve"]
         # A repetition count multiplies the damage: refuse a negative,
         # infinite, NaN or non-numeric count before any element is summed.
-        n_traces = non_negative(
+        n_traces = trace_count(
             "inputs.files.locations.element.settings.n_traces", settings["n_traces"]
         )
         thickness = settings["thickness"]
@@ -292,7 +312,10 @@ class ShipFatigueAnalysis:
                 df.loc[idx, "lcf_damage"] = np.nan
                 df.loc[idx, "status"] = f"NOT_EVALUATED: {problem}"
                 continue
-            s_trace = [float(s) * to_mpa for s in stress_df.iloc[idx]["stress_timetrace"]]
+            stresses = stress_df.iloc[idx]["stress_timetrace"]
+            if len(stresses) != n_states:
+                raise ValueError("stress_timetrace requires one stress per fatigue state")
+            s_trace = [real("stress_timetrace", s) * to_mpa for s in stresses]
             # An element with no stress in any state (N/A in the Xtract file)
             # has no damage to report; it is not a zero damage (#785).
             if not all(np.isfinite(s_trace)):
@@ -423,6 +446,9 @@ class ShipFatigueAnalysis:
 
     def get_fatigue_states_and_stress_timetrace(self, cfg):
         fatigue_states = cfg["inputs"]["files"]["lcf"]["fatigue_states"]
+        if not fatigue_states or (cfg["inputs"].get("sesam_extract_type") == "fast_optimum"
+                                  and len(fatigue_states) < 2):
+            raise ValueError("inputs.files.lcf.fatigue_states needs at least two fatigue states")
         _distinct_labels(fatigue_states)
 
         if "directory" in fatigue_states[0]:
@@ -912,7 +938,10 @@ class ShipFatigueAnalysis:
         #     f"      Getting stress data for state: {label}, element: {element_dict['element']}"
         # )
 
-        df_filter = df[df["Element"] == element_dict["element"]]
+        element = _element_number(element_dict["element"])
+        if element is None:
+            raise ValueError("Invalid element number in element selection")
+        df_filter = df[df["Element"] == element]
         rows = len(df_filter)
 
         # Full precision: rounding here, in the input unit, before the scale to
@@ -1013,8 +1042,7 @@ class ShipFatigueAnalysis:
         # before the summary: a finite min or max would otherwise hide an
         # infinite node (#5957 round 3), and skipna=False alone sees only NaN.
         # No rounding: it would act in the input unit, before the scale to MPa.
-        df_stress = df[_P1_COLUMNS].apply(pd.to_numeric, errors="coerce").astype(float)
-        df_stress = df_stress.where(np.isfinite(df_stress))
+        df_stress = df[_P1_COLUMNS]
         if stress_method == "mean":
             df["S"] = df_stress.mean(axis=1, skipna=False)
         elif stress_method == "max":

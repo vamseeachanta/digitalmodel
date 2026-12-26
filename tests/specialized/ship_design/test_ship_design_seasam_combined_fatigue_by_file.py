@@ -831,3 +831,116 @@ def test_exact_float_integer_beyond_2_53_mixes_with_floats():
     expected = 200 * 2**3 / A_M3
     assert expected == pytest.approx(1.0529796611822412e-09, rel=1e-12, abs=0)
     assert _trace_damage([float(_B), _B + 2, float(_B)]) == pytest.approx(expected, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("surface", ["N/A", "nan", "inf", "unknown", "Lower\nShell surface : Upper"])
+def test_ambiguous_or_invalid_surface_cannot_identify_a_location(tmp_path, surface):
+    # Use the spare preamble line for a second, contradictory surface.
+    def copy(src, name):
+        text = src.read_text(encoding="utf-8")
+        value = surface + ("" if "\n" in surface else "\n")
+        dst = tmp_path / name
+        dst.write_text(text.replace("Lower\n\n", value + "\n"), encoding="utf-8")
+        return dst
+
+    row = _run(tmp_path, [copy(MIN_DRAFT, "a.txt"), copy(MAX_DRAFT_MATCHED, "b.txt")])[1300]
+    assert row["status"].startswith("NOT_EVALUATED: shell surface")
+    assert row["lcf_damage"] == ""
+
+
+@pytest.mark.parametrize("selector", [True, np.bool_(True)])
+def test_boolean_does_not_select_element_one(tmp_path, selector):
+    files = [
+        _edit_fixture(src, tmp_path / f"{i}.txt", _set_field("Element", "1"))
+        for i, src in enumerate([MIN_DRAFT, MAX_DRAFT_MATCHED])
+    ]
+    cfg = _cfg(files)
+    cfg["inputs"]["files"]["locations"]["element"]["data"] = [{"element": selector}]
+    cfg["Analysis"] = {"result_folder": str(tmp_path), "file_name": "case"}
+    with pytest.raises(ValueError, match="element number"):
+        ShipFatigueAnalysis().router(cfg)
+
+
+def test_empty_fatigue_states_are_refused_before_reading(tmp_path):
+    with pytest.raises(ValueError, match="at least two fatigue states"):
+        _run(tmp_path, [])
+
+
+@pytest.mark.parametrize("trace", [[], [0], iter([1])])
+def test_damage_requires_two_readings(trace):
+    with pytest.raises(ValueError, match="at least two"):
+        _trace_damage(trace)
+
+
+@pytest.mark.parametrize("trace", [b"565", [5, bytearray(b"5"), 5], [5, np.timedelta64(5, "ns"), 5]])
+def test_non_stress_values_cannot_be_counted_as_numbers(trace):
+    with pytest.raises(TypeError, match="time series"):
+        TimeSeriesComponents().count_cycles(trace)
+
+
+def test_decimal_integer_peak_is_not_rounded_away():
+    assert _trace_damage([_B, Decimal(_B + 1), _B]) == pytest.approx(200 / A_M3, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("trace", [[-1e308, 1e308], [1e308, 1.1e308], [0, 1e-190, 0]])
+def test_unrepresentable_rainflow_arithmetic_is_refused(trace):
+    with pytest.raises(ValueError, match="rainflow"):
+        TimeSeriesComponents().count_cycles(trace)
+
+
+@pytest.mark.parametrize("peak, repeats", [(1e6, 1e308), (1e-102, 1), (1e308, 1)])
+def test_unrepresentable_fatigue_result_is_refused(peak, repeats):
+    with pytest.raises(ValueError, match="damage|cycles to failure"):
+        _trace_damage([0, peak, 0], n_traces=repeats)
+
+
+def test_negative_count_cannot_underflow_to_zero():
+    with pytest.raises(ValueError, match="n_traces"):
+        _timetrace_damage(Decimal("-1e-400"))
+
+
+@pytest.mark.parametrize("trace", [[True, 5], ["5", 5], [0, 1, 0]])
+def test_direct_ship_trace_requires_one_real_stress_per_state(trace):
+    cfg = _cfg([MIN_DRAFT, MAX_DRAFT_MATCHED])
+    row = {"element": 1300, "stress_timetrace": trace, "identity_problem": None}
+    output = [{None: {"status": "Pass", "element": [row]}}]
+    with pytest.raises((TypeError, ValueError), match="stress_timetrace"):
+        ShipFatigueAnalysis().get_lcf_timetrace_rainflow_and_fatigue_damage_P1_fast(cfg, output)
+
+
+def test_decimal_samples_cannot_lose_a_reversal():
+    with pytest.raises(ValueError, match="precision"):
+        _trace_damage([Decimal(1), Decimal("1.00000000000000001"), Decimal(1)])
+
+
+def test_all_decimal_integers_keep_unit_range():
+    assert _trace_damage([Decimal(x) for x in (_B, _B + 1, _B)]) == pytest.approx(
+        200 / A_M3, rel=1e-12, abs=0
+    )
+
+
+def test_empty_timetrace_collection_is_not_zero_damage():
+    cfg = _cfg([MIN_DRAFT, MAX_DRAFT_MATCHED])
+    cfg["inputs"].update(fatigue_curve=CURVE, timetraces=[])
+    with pytest.raises(ValueError, match="timetraces"):
+        FatigueAnalysis().damage_from_timetrace(cfg)
+
+
+@pytest.mark.parametrize("peak", ["0.00000000000000001", "9007199254740993", "1e-400"])
+def test_p1_decimal_text_cannot_silently_lose_a_range(tmp_path, peak):
+    def state(src, name, value):
+        def edit(header, rows):
+            for i in (5, 9, 13, 17):
+                rows[0][i] = value
+            return header, rows
+
+        return _edit_fixture(src, tmp_path / name, edit)
+
+    a = state(MIN_DRAFT, "a.txt", str(_B) if peak == str(_B + 1) else "0")
+    b = state(MAX_DRAFT_MATCHED, "b.txt", peak)
+    row = _run(tmp_path, [a, b], stress_unit="MPa")[1300]
+    if peak == "0.00000000000000001":
+        assert float(row["lcf_damage"]) == pytest.approx(100 * 1e-51 / A_M3, rel=1e-12, abs=0)
+    else:
+        assert row["status"].startswith("NOT_EVALUATED")
+        assert row["lcf_damage"] == ""

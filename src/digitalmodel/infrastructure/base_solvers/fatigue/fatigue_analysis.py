@@ -14,6 +14,14 @@ wwy = WorkingWithYAML()
 tsa = TimeSeriesComponents()
 
 
+def trace_count(name, value):
+    """Validate repetitions before a nonzero count can round to zero."""
+    count = non_negative(name, value)
+    if count == 0 and value != 0:
+        raise ValueError(f"{name} is too small to represent")
+    return count
+
+
 class FatigueAnalysis:
     """Fatigue damage analysis using S-N curves and rainflow cycle counting.
 
@@ -91,8 +99,12 @@ class FatigueAnalysis:
         for index, row in rainflow_df.iterrows():
             s = non_negative("range", row["range"])
             n = non_negative("count", row["count"])
-            N = self.get_cycles_to_failure(fatigue_curve, s)
-
+            try:
+                N = self.get_cycles_to_failure(fatigue_curve, s)
+            except (OverflowError, ZeroDivisionError) as exc:
+                raise ValueError("Cannot represent cycles to failure") from exc
+            if not isfinite(N) or N <= 0:
+                raise ValueError("Expected finite positive cycles to failure")
             damage += n / N
 
         return damage
@@ -111,11 +123,17 @@ class FatigueAnalysis:
         fatigue_curve = self.get_fatigue_curve(cfg)
         damage = 0
         cfg_timetraces = cfg["inputs"]["timetraces"].copy()
+        if not cfg_timetraces:
+            raise ValueError("inputs.timetraces requires at least one trace")
         for index, timetrace in enumerate(cfg_timetraces):
             s_trace = timetrace["s_trace"]
+            if not hasattr(s_trace, "__len__"):
+                s_trace = list(s_trace)
+            if len(s_trace) < 2:
+                raise ValueError(f"inputs.timetraces[{index}].s_trace requires at least two samples")
             # The count multiplies the trace damage: a negative, NaN, infinite
             # or non-numeric count would give a false result (#5913 follow-up).
-            n_traces = non_negative(f"inputs.timetraces[{index}].n_traces", timetrace["n_traces"])
+            n_traces = trace_count(f"inputs.timetraces[{index}].n_traces", timetrace["n_traces"])
             rainflow_df, rainflow_dict = self.get_rainflow_from_timetrace(s_trace)
             timetrace.update({"rainflow": rainflow_dict})
 
@@ -133,6 +151,8 @@ class FatigueAnalysis:
             )
 
             damage += damage_n_timetraces
+            if not isfinite(damage) or (damage_n_timetraces == 0 and n_traces and damage_timetrace):
+                raise ValueError(f"Cannot represent fatigue damage at timetrace {index}")
 
         cfg.update(
             {
