@@ -95,3 +95,18 @@ def test_rendered_hand_steps_match_independent_values():
         f"H = 100 000 − 500 × 100 = {50000.0:.3f} N",
     ):
         assert text in section, text
+
+
+def test_f1_text_matches_what_the_docstrings_document():
+    # F1 says what each function documents; the claim must follow its docstring.
+    from digitalmodel.marine_ops.marine_analysis.catenary import simplified
+
+    forces_doc = " ".join(simplified.calculate_forces_dict.__doc__.split())
+    assert "raises ValueError" in forces_doc
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    finding = page.split("<p>F1 (open).", 1)[1].split("</p>", 1)[0]
+    assert "states no error" not in finding
+    assert (
+        "<code>calculate_forces_dict</code> documents ValueError only for a "
+        "geometry record that matches neither datum"
+    ) in finding
