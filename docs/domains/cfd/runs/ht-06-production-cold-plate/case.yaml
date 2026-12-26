@@ -24,7 +24,7 @@ water: {rho: 995.0, cp: 4178.0, mu: 7.5e-4, k: 0.62}
 copper: {k: 390.0}
 # Cells: across a channel and a fin; along the manifold, the fin block either side of the heater and the heater;
 # up the base, the fins and the manifold above the fins; porous model, cells per pitch across the flow.
-# The refinement ratio is 1.5 from coarse to medium and 4/3 from medium to fine in every direction.
+# The refinement ratio is 1.5 from coarse to medium and 4/3 from medium to fine in every resolved direction. Porous transverse counts round to 20, 29 and 39.
 grids:
   coarse: {channel: 4, fin: 2, header_x: 6, edge_x: 12, heater_x: 44, base: 4, fin_height: 10, header_extra: 4, porous_per_pitch: 0.5}
   medium: {channel: 6, fin: 3, header_x: 9, edge_x: 18, heater_x: 66, base: 6, fin_height: 15, header_extra: 6, porous_per_pitch: 0.75}

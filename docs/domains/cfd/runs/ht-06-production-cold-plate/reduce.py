@@ -1,4 +1,4 @@
-"""Reduce the HT-06 runs to results.json, results.md and one figure.
+"""Reduce the HT-06 runs to results.json and one figure.
 
     python reduce.py <runs folder>
     python reduce.py --rejudge          # recompute the verdict of the committed results.json
@@ -15,6 +15,7 @@ The verdict counts that uncertainty: see ``judge``.
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -46,11 +47,16 @@ def series(case, region, name):
 
 def settled(case, region, name):
     it, v = series(case, region, name)
+    if len(it) < WINDOW // 10:
+        raise ValueError(f"{name} lacks a full {WINDOW}-iteration window")
     w = v[it > it[-1] - WINDOW]
+    if len(w) < WINDOW // 10 or not np.isfinite(w).all():
+        raise ValueError(f"{name} has missing or invalid monitor samples")
     return float(w.mean()), float(w.max() - w.min())
 
 
 def y_edges(model, grid):
+    mc.check_model(model)
     n = mc.CFG["grids"][grid]
     if model == "resolved":
         ys, kinds = mc.strips()
@@ -64,13 +70,19 @@ def y_edges(model, grid):
 def flow_split(case, model, grid):
     """Flow per channel at mid-length, as a fraction of the mean channel flow, against channel centre y (mm)."""
     raw = sorted((case / "postProcessing/split").glob("*/U_mid.raw"), key=lambda p: float(p.parent.name))[-1]
-    d = np.loadtxt(raw, comments="#")
+    d = np.loadtxt(raw, comments="#", ndmin=2)
+    if d.shape[1] < 4 or not np.isfinite(d).all():
+        raise ValueError("invalid mid-plane samples")
     d = d[d[:, 2] < mc.Z_FIN]
     edges = y_edges(model, grid)
     k = np.clip(np.searchsorted(edges, d[:, 1]) - 1, 0, len(edges) - 2)
     dz = mc.G["fin_height"] / mc.CFG["grids"][grid]["fin_height"]
     q = d[:, 3] * (edges[k + 1] - edges[k]) * dz
     total = q.sum()
+    counts = mc.CFG["grids"][grid]
+    ny = (mc.NPITCH - 0.5) * counts["channel"] if model == "resolved" else len(edges) - 1
+    if len(d) != ny * counts["fin_height"] or not np.isfinite(total) or total <= 0:
+        raise ValueError("incomplete mid-plane or invalid total flow")
     n_ch = mc.NPITCH - 0.5                                  # channels in the half plate
     mean = total / n_ch
     centres = np.arange(mc.NPITCH) * mc.P                   # channel k is centred on y = k pitch
@@ -128,7 +140,12 @@ def reduce_case(case):
 
 
 def study(runs, model, flow, key):
-    pick = {r["grid"]: r[key] for r in runs if r["model"] == model and r["flow_l_min"] == flow}
+    picked = [r for r in runs if r["model"] == model and mc.finite(r["flow_l_min"])
+              and r["flow_l_min"] == flow and r.get("finished", True) is True]
+    pick = {r["grid"]: r[key] for r in picked}
+    if (not mc.finite(flow) or flow <= 0 or len(picked) != len(pick)
+            or not all(mc.finite(v) and v > 0 for v in pick.values())):
+        return None
     if not all(g in pick for g in GRIDS):
         return None
     try:
@@ -136,25 +153,29 @@ def study(runs, model, flow, key):
     except GridConvergenceError as e:
         vals = [pick[x] for x in GRIDS]
         return {"state": f"no order: {e}", "values": vals,
-                "half_range_pct": 100 * float(np.ptp(vals)) / 2 / abs(pick["fine"])}  # ptp keeps a NaN
+                "half_range_pct": 100 * float(np.ptp(vals)) / 2 / abs(pick["fine"])}
     return {"state": "oscillatory" if g.oscillatory else "monotonic", "order": g.p, "extrapolated": g.f_ext,
             "gci_fine_pct": g.gci_fine_pct, "values": [pick[x] for x in GRIDS],
             "asymptotic_ratio": g.asymptotic_ratio}
 
 
 def finest(runs, model, flow):
+    if not mc.finite(flow) or flow <= 0:
+        return None
     for g in GRIDS[::-1]:
-        for r in runs:
-            if r["model"] == model and r["grid"] == g and r["flow_l_min"] == flow and r["finished"]:
-                return r
+        matches = [r for r in runs if r["model"] == model and r["grid"] == g and r["finished"] is True
+                   and mc.finite(r["flow_l_min"]) and r["flow_l_min"] == flow]
+        if matches:
+            return matches[0] if len(matches) == 1 else None
     return None
 
 
 def uncertainty_pct(entry):
     """Grid uncertainty of the resolved reference: the fine-grid GCI, else the half-range across grids."""
-    if not entry:
-        return float("nan")
-    return float(entry.get("gci_fine_pct", entry.get("half_range_pct", float("nan"))))
+    if not isinstance(entry, dict):
+        return math.nan
+    value = entry.get("gci_fine_pct", entry.get("half_range_pct"))
+    return float(value) if mc.finite(value) else math.nan
 
 
 def judge(compare, grid, flows, lim):
@@ -165,26 +186,50 @@ def judge(compare, grid, flows, lim):
     compared, a NaN in the error, in U or in the reference's grid values, or a negative U,
     leaves the criterion not established.
     """
-    by_flow = {float(c["flow_l_min"]): c for c in compare}
+    by_flow = {}
+    for c in compare:
+        q = c.get("flow_l_min")
+        if mc.finite(q) and q > 0:
+            by_flow[q] = None if q in by_flow else c
+    references = {}
+    for name, ref in (grid.get("resolved") or {}).items():
+        try:
+            q = float(name) if isinstance(name, str) else name
+        except ValueError:
+            continue
+        if mc.finite(q) and q > 0:
+            references[q] = None if q in references else ref
     verdict, basis = {}, {}
     for k in ("r_heater_mean_k_w", "dp_ports_pa"):
         states = []
         for q in flows:
-            c = by_flow.get(float(q))
-            if c is None:
+            c = by_flow.get(q) if mc.finite(q) else None
+            if c is None or any(c.get(m + "_grid", "fine") != "fine" for m in MODELS.values()):
                 states.append((None, f"{q} L/min not compared"))
                 continue
-            e = abs(float(c[f"{k}_error_pct"]))
-            ref = {float(f): v for f, v in (grid.get("resolved") or {}).items()}.get(float(q)) or {}
-            u = uncertainty_pct(ref.get(k))
-            vals = np.asarray((ref.get(k) or {}).get("values", []), dtype=float)
-            if not (np.isfinite(e) and np.isfinite(u) and np.isfinite(vals).all()):
-                states.append((None, f"{q} L/min: error, grid uncertainty or grid values not finite"))
-            elif u < 0:
+            error = c.get(f"{k}_error_pct")
+            entry = (references.get(q) or {}).get(k)
+            u = uncertainty_pct(entry)
+            vals = entry.get("values") if isinstance(entry, dict) else None
+            if not (mc.finite(lim) and lim >= 0 and mc.finite(error) and math.isfinite(u)
+                    and isinstance(vals, (list, tuple)) and len(vals) == len(GRIDS)
+                    and all(mc.finite(v) and v > 0 for v in vals)):
+                states.append((None, f"{q} L/min: inputs incomplete, invalid or not finite"))
+                continue
+            if f"{k}_resolved" in c or f"{k}_porous" in c:
+                a, b = c.get(f"{k}_resolved"), c.get(f"{k}_porous")
+                if not (mc.finite(a) and a == vals[-1] and mc.finite(b) and b > 0
+                        and math.isclose(error, 100 * (b / a - 1), abs_tol=1e-12)):
+                    states.append((None, f"{q} L/min: inconsistent comparison"))
+                    continue
+            e = abs(float(error))
+            # A ratio such as 105 / 100 loses a few ulps when converted to percent.
+            tolerance = 1e-13 if lim else 0.
+            if u < 0:
                 states.append((None, f"{q} L/min: grid uncertainty {u:.3f} is negative"))
-            elif e + u <= lim:
+            elif e + u <= lim + tolerance:
                 states.append((True, f"{q} L/min: |{e:.3f}| + {u:.3f} <= {lim} %"))
-            elif e - u > lim:
+            elif e - u > lim + tolerance:
                 states.append((False, f"{q} L/min: |{e:.3f}| - {u:.3f} > {lim} %"))
             else:
                 states.append((None, f"{q} L/min: |{e:.3f}| +/- {u:.3f} straddles {lim} %"))
@@ -204,6 +249,8 @@ def judge(compare, grid, flows, lim):
 def rejudge(path=HERE / "results.json"):
     """Recompute the verdict of a committed results.json from its own comparison and grid study."""
     out = json.loads(Path(path).read_text(encoding="utf-8"))
+    if out["pass_limit_pct"] != mc.CFG["pass"]["porous_against_resolved_pct"]:
+        raise ValueError("pass_limit_pct differs from case.yaml")
     out["pass"], out["pass_basis"] = judge(out["porous_against_resolved"], out["grid_study"],
                                            mc.CFG["flows_l_min"], out["pass_limit_pct"])
     Path(path).write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
@@ -214,14 +261,24 @@ def main(root):
     root = Path(root)
     runs = [reduce_case(c) for c in sorted(root.iterdir())
             if c.name.split("_")[0] in MODELS and (c / "manifest.json").exists()
-            and json.loads((c / "manifest.json").read_text(encoding="utf-8")).get("finished")]
+            and json.loads((c / "manifest.json").read_text(encoding="utf-8")).get("finished") is True]
+    for r in runs:
+        r["flow_split"].pop("y_mm")
+    out = summarize(runs)
+    (HERE / "results.json").write_text(json.dumps(out, indent=1, allow_nan=False) + "\n", encoding="utf-8")
+    plot(runs)
+    print(json.dumps({"pass": out["pass"], "compare": out["porous_against_resolved"]}, indent=1))
+
+
+def summarize(runs):
+    """Rebuild the grid study and comparison from the retained run summaries."""
     flows = mc.CFG["flows_l_min"]
     keys = ("r_heater_mean_k_w", "r_heater_max_k_w", "dp_ports_pa", "dp_fin_block_pa")
     grid = {m: {str(q): {k: study(runs, m, q, k) for k in keys} for q in flows} for m in MODELS.values()}
     compare = []
     for q in flows:
         a, b = finest(runs, "resolved", q), finest(runs, "porous", q)
-        if a and b:
+        if a and b and a["grid"] == b["grid"] == "fine":
             compare.append({"flow_l_min": q, "resolved_grid": a["grid"], "porous_grid": b["grid"],
                             **{f"{k}_resolved": a[k] for k in keys}, **{f"{k}_porous": b[k] for k in keys},
                             **{f"{k}_error_pct": 100 * (b[k] / a[k] - 1) for k in keys},
@@ -230,16 +287,12 @@ def main(root):
     lim = mc.CFG["pass"]["porous_against_resolved_pct"]
     verdict, basis = judge(compare, grid, flows, lim)
     out = {"case": "HT-06", "window_iterations": WINDOW, "pass_limit_pct": lim, "runs": runs, "grid_study": grid,
-           "porous_against_resolved": compare, "pass": verdict, "pass_basis": basis,
-           "all_three_flows": len(compare) == len(flows)}
-    for r in out["runs"]:
-        r["flow_split"].pop("y_mm")
-    (HERE / "results.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
-    plot(runs, root)
-    print(json.dumps({"pass": verdict, "compare": compare}, indent=1))
+           "porous_against_resolved": compare, "pass": verdict,
+           "all_three_flows": len(compare) == len(flows), "pass_basis": basis}
+    return out
 
 
-def plot(runs, root):
+def plot(runs):
     import matplotlib
 
     matplotlib.use("Agg")
@@ -262,9 +315,8 @@ def plot(runs, root):
     for model, ls in (("resolved", "-"), ("porous", "--")):
         r = finest(runs, model, 1.5)
         if r:
-            case = root / r["run"]
-            s = flow_split(case, model, r["grid"])
-            b.plot(s["y_mm"], s["fraction_of_mean"], ls=ls, color=st.BLUE if model == "resolved" else st.ORANGE,
+            centres = (np.arange(mc.NPITCH) * mc.P / mc.MM).round(3)
+            b.plot(centres, r["flow_split"]["fraction_of_mean"], ls=ls, color=st.BLUE if model == "resolved" else st.ORANGE,
                    label=f"{model}, {r['grid']}")
     b.axvspan(0, mc.G["port_half_y"] / mc.MM, color=st.GRID, zorder=0, label="port width")
     b.set_xlabel("Channel centre from plate centre line (mm)")

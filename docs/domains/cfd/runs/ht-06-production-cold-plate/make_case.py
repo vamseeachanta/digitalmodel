@@ -24,6 +24,7 @@ import subprocess
 import time
 import shutil
 import sys
+from numbers import Real
 from pathlib import Path
 
 import yaml
@@ -43,6 +44,26 @@ Y_EDGE = G["channel"] / 2 + NPITCH * P - G["channel"]          # outer face of t
 X_BLOCK = (0.0, G["heater_x0"], G["heater_x0"] + G["heater_x"], G["length"])
 XP = (-G["header_x"], *X_BLOCK, G["length"] + G["header_x"])
 Z_BASE, Z_FIN, Z_HEAD = G["base"], G["base"] + G["fin_height"], G["base"] + G["header_depth"]
+
+
+def finite(value):
+    if isinstance(value, bool) or not isinstance(value, Real):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def positive(name, value):
+    if not finite(value) or value <= 0:
+        raise ValueError(f"{name} must be positive and finite")
+    return float(value)
+
+
+def check_model(model):
+    if model not in ("resolved", "porous"):
+        raise ValueError("model must be resolved or porous")
 
 
 def strips():
@@ -112,6 +133,9 @@ def porous_planes(grid):
 
 
 def mapped(region, patch_name):
+    for name, value in (("region", region), ("patch_name", patch_name)):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{name} must be a nonempty name")
     return (f"mappedWall;\n        inGroups (wall);\n        sampleMode nearestPatchFace;\n"
             f"        sampleRegion {region};\n        samplePatch {patch_name};\n        offsetMode uniform;\n"
             f"        offset (0 0 0)")
@@ -160,10 +184,13 @@ def porous_lattices(grid):
 
 def channel_flow(flow_l_min):
     """Mean channel velocity, Reynolds number and the porous-model coefficients from duct theory."""
+    flow_l_min = positive("flow_l_min", flow_l_min)
     s, h, t = G["channel"], G["fin_height"], G["fin"]
     eps = s / P
     n_channels = 2 * NPITCH - 1                               # whole plate: 79 channels
     u_ch = flow_l_min / 60000 / (n_channels * s * h)
+    if u_ch == 0 or not math.isfinite(W["rho"] * u_ch * u_ch):
+        raise ValueError("flow_l_min outside representable velocity and dynamic pressure range")
     a = s / h
     dh = 2 * s * h / (s + h)
     re = W["rho"] * u_ch * dh / W["mu"]
@@ -172,7 +199,12 @@ def channel_flow(flow_l_min):
     pr = W["mu"] * W["cp"] / W["k"]
     # Stephan correlation, simultaneously developing flow between parallel plates (gap s, Dh = 2 s)
     re_pp = W["rho"] * u_ch * 2 * s / W["mu"]
-    x_star = G["length"] / (2 * s * re_pp * pr)
+    entrance_length = 2 * s * re_pp * pr
+    if not entrance_length:
+        raise ValueError("flow_l_min too small for the thermal entrance calculation")
+    x_star = G["length"] / entrance_length
+    if not math.isfinite(x_star):
+        raise ValueError("flow_l_min too small for the thermal entrance calculation")
     nu_m = 7.55 + 0.024 * x_star**-1.14 / (1 + 0.0358 * pr**0.17 * x_star**-0.64)
     htc = nu_m * W["k"] / (2 * s)
     dp_channel = (2 * f_re * W["mu"] * u_ch / dh**2 * G["length"]) + k_inf * 0.5 * W["rho"] * u_ch**2
@@ -189,6 +221,12 @@ def channel_flow(flow_l_min):
 
 def solid_thermo(path, kappa, rho=8933.0, cp=385.0):
     aniso = isinstance(kappa, (list, tuple))
+    if aniso and len(kappa) != 3:
+        raise ValueError("kappa needs three principal conductivities")
+    for value in (kappa if aniso else [kappa]):
+        positive("kappa", value)
+    positive("rho", rho)
+    positive("cp", cp)
     body = {"thermoType": dict(type="heSolidThermo", mixture="pureMixture", transport="constAnIso" if aniso else "constIso",
                                thermo="hConst", equationOfState="rhoConst", specie="specie", energy="sensibleEnthalpy"),
             "mixture": {"specie": {"molWeight": 63.5},
@@ -201,8 +239,13 @@ def solid_thermo(path, kappa, rho=8933.0, cp=385.0):
 
 
 def write(case, model, grid, flow, end, np_):
+    check_model(model)
+    for name, value in (("end", end), ("np", np_)):
+        if type(value) is not int or not 0 < value <= 2**31 - 1:
+            raise ValueError(f"{name} must be a positive 32-bit integer")
     case = Path(case)
     c, z, s = case / "constant", case / "0.orig", case / "system"
+    flow = positive("flow_l_min", flow)
     theory = channel_flow(flow)
     regions = ["water", "copper"] if model == "resolved" else ["water", "fins", "copper"]
     if model == "resolved":
@@ -344,19 +387,23 @@ def write(case, model, grid, flow, end, np_):
 
 
 def mesh_cmds(model):
+    check_model(model)
     if model == "resolved":
         return ["blockMesh", "splitMeshRegions -cellZones -overwrite"]
     return ["blockMesh -region water", "blockMesh -region fins", "blockMesh -region copper"]
 
 
 def install_fields(case):
+    if not case or not (Path(case) / "0.orig").is_dir():
+        raise ValueError("case needs 0.orig before installing fields")
     shutil.rmtree(Path(case) / "0", ignore_errors=True)        # splitMeshRegions leaves cellToRegion here
     shutil.copytree(Path(case) / "0.orig", Path(case) / "0")
 
 
 def flow_scale(case, source):
     new, old = (json.loads((Path(c) / "case_setup.json").read_text(encoding="utf-8")) for c in (case, source))
-    r = new["flow_l_min"] / old["flow_l_min"]
+    r = positive("flow_l_min", new["flow_l_min"]) / positive("flow_l_min", old["flow_l_min"])
+    positive("flow ratio", r)
     if abs(r - 1) < 1e-9:
         return None
     t_in = CFG["inlet_c"] + 273.15
@@ -377,6 +424,7 @@ def main():
     ap.add_argument("--budget", type=float, default=540.0,
                     help="seconds of solving in this call; the solver then writes and stops, and --resume continues")
     a = ap.parse_args()
+    positive("budget", a.budget)
     if a.resume:
         print(json.dumps(solve(a.case, a.budget)))
         return
@@ -399,7 +447,7 @@ def main():
         txt = (case / f"log.checkMesh.{r}").read_text(encoding="utf-8")
         cells[r] = int(re.search(r"^\s*cells:\s+(\d+)", txt, re.M).group(1))
         if "Mesh OK" not in txt:
-            print(f"note: checkMesh {r} reports a problem")
+            raise RuntimeError(f"checkMesh failed for {r}")
     wall["decomposePar"] = round(of.foam("decomposePar -allRegions -force", case, "log.decomposePar"), 1)
     state = {"solver": "chtMultiRegionSimpleFoam", "ranks": a.np, "partition": "hierarchical",
              "partition_md5": of.partition_md5(case, regions), "cells": cells, "cells_total": sum(cells.values()),
@@ -419,6 +467,7 @@ def latest_step(case):
 def solve(case, budget):
     """Run the solver for at most ``budget`` seconds, then make it write and stop (stopAt writeNow)."""
     case = Path(case)
+    budget = positive("budget", budget)
     man = json.loads((case / "manifest.json").read_text(encoding="utf-8"))
     ctl = case / "system/controlDict"
     ctl.write_text(re.sub(r"stopAt\s+\w+;", "stopAt endTime;", ctl.read_text(encoding="utf-8")), encoding="utf-8")
@@ -442,7 +491,7 @@ def solve(case, budget):
     build = re.search(r"^Build\s*:\s*(.*)$", text, re.M)
     end = latest_step(case)
     man["chunks"].append({"from": start, "to": end, "wall_s": round(time.time() - t0, 1),
-                          "fatal": "FOAM FATAL" in text})
+                          "fatal": proc.returncode != 0 or "FOAM FATAL" in text})
     man["openfoam_build"] = build.group(1).strip() if build else man.get("openfoam_build")
     man["steps"] = end
     man["finished"] = end >= man["end"] and not any(c["fatal"] for c in man["chunks"])

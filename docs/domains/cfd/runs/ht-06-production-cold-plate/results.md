@@ -1,6 +1,6 @@
 # HT-06 results: resolved against porous cold plate
 
-All values are for the whole plate (1000 W), from [results.json](results.json). Resistance is the mean heater temperature minus the inlet temperature, divided by the power. Pressure drop is port to port. Each value is the mean of the last 200 iterations.
+All values are for the whole plate (1000 W), from [results.json](results.json). Resistance is the mean heater temperature minus the inlet temperature, divided by the power. Pressure drop is port to port. The heater, port and pressure monitors are averaged over the last 200 iterations. Wall flux and flow split use the last available output.
 
 ## 1. Porous model against resolved model
 
@@ -72,6 +72,6 @@ Figure 1. Resistance against flow on all grids (left); channel flow across the h
 | Heat carried out of the outlet port, resolved, fine grid | +0.6, +1.8 and +4.2 % at 1.0, 1.5 and 2.0 L/min; water flows back in through part of the outlet port, which biases the flux-weighted outlet temperature; not used |
 | Fin block Δp, resolved fine grid, against Shah and London with K(∞) for the channels alone (1024, 1552, 2092 Pa) | -0.4, +1.4 and +3.3 %; the CFD value also holds the entry and exit losses |
 | Manifold share of the port-to-port Δp, resolved fine grid | 60, 134 and 225 Pa: 6 to 9 % |
-| Mesh | checkMesh passes every region of every run |
+| Mesh | 45 region checks reported as passed. Independent confirmation is not established without the logs |
 
 Table 6. Balance and plausibility checks.

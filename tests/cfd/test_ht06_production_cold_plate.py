@@ -76,8 +76,8 @@ def _cmp(q, e_r, e_dp):
 
 
 def _grid(u_r, u_dp, flows=(1.0, 1.5, 2.0)):
-    return {"resolved": {str(q): {"r_heater_mean_k_w": {"gci_fine_pct": u_r},
-                                  "dp_ports_pa": {"state": "no order", "half_range_pct": u_dp}} for q in flows}}
+    return {"resolved": {str(q): {"r_heater_mean_k_w": {"gci_fine_pct": u_r, "values": [1., 1., 1.]},
+                                  "dp_ports_pa": {"state": "no order", "half_range_pct": u_dp, "values": [1., 1., 1.]}} for q in flows}}
 
 
 def test_verdict_needs_every_flow():
@@ -136,3 +136,177 @@ def test_negative_uncertainty_is_refused():
     flows = [1.0, 1.5, 2.0]
     v, _ = rd.judge([_cmp(q, 5.5, 1.0) for q in flows], _grid(-1.0, 0.1), flows, 5.0)
     assert v == {"r_heater_mean_k_w": None, "dp_ports_pa": True}          # 5.5 + (-1) would pass
+
+
+@pytest.mark.parametrize("value", [None, [], [1], [1, 2], [1, 2, 3, 4], [1, 2, True],
+                                   [1, "2", 3], [0, 1, 2], [1, -1, 2], [1, None, 2]])
+def test_verdict_requires_three_positive_grid_values(value):
+    grid = _grid(.1, .1)
+    grid["resolved"]["1.0"]["dp_ports_pa"]["values"] = value
+    verdict, _ = load_reduce().judge([_cmp(1., 1., 1.)], grid, [1.], 5.)
+    assert verdict == {"r_heater_mean_k_w": True, "dp_ports_pa": None}
+
+
+@pytest.mark.parametrize("bad", [True, False, "1", None, [], float("inf"), 10**400])
+def test_verdict_does_not_coerce_bad_inputs(bad):
+    rd = load_reduce()
+    for q, err, u, limit in [(bad, .1, .1, 5), (1., bad, .1, 5), (1., .1, bad, 5), (1., .1, .1, bad)]:
+        verdict, _ = rd.judge([_cmp(q, err, err)], _grid(u, u), [1.], limit)
+        assert all(v is None for v in verdict.values())
+
+
+def test_verdict_rejects_duplicate_points_and_unmatched_grids():
+    rd = load_reduce()
+    point = _cmp(1., 0., 0.)
+    for points in [[_cmp(1., 9., 9.), point], [dict(point, porous_grid="medium")]]:
+        assert rd.judge(points, _grid(.1, .1), [1.], 5.)[0]["dp_ports_pa"] is None
+
+
+def test_grid_study_cannot_mask_invalid_data():
+    rd = load_reduce()
+    for bad in [True, "1", None, -1, 0, float("inf")]:
+        runs = [dict(model="resolved", grid=g, flow_l_min=1., x=x)
+                for g, x in zip(rd.GRIDS, [1., bad, 1.])]
+        assert not np.isfinite(rd.uncertainty_pct(rd.study(runs, "resolved", 1., "x")))
+
+
+def test_rejudge_rejects_stale_comparison(tmp_path):
+    path = tmp_path / "results.json"
+    data = json.loads((CASE / path.name).read_text(encoding="utf-8"))
+    data["porous_against_resolved"][0]["r_heater_mean_k_w_porous"] *= 2
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert load_reduce().rejudge(path)["r_heater_mean_k_w"] is None
+
+
+def test_verdict_decimal_boundary():
+    rd = load_reduce()
+    # Exactly five percent from 105 / 100, and a lower uncertainty bound of five.
+    err = 100 * (105 / 100 - 1)
+    v, _ = rd.judge([_cmp(1., err, 5.15)], _grid(0., .15), [1.], 5.)
+    assert v == {"r_heater_mean_k_w": True, "dp_ports_pa": None}
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, None, "1", [], 0, -1, 1e308, 10**400])
+def test_case_rejects_bad_flow(bad):
+    with pytest.raises(ValueError, match="flow"):
+        load().channel_flow(bad)
+
+
+def test_generator_rejects_invalid_controls_before_writing(tmp_path):
+    m = load()
+    for model, end, ranks in [(None, 10, 4), ("porous", 0, 4), ("resolved", 10, -1),
+                              ("porous", True, 4), ("porous", 10, 10**100)]:
+        with pytest.raises(ValueError):
+            m.write(tmp_path, model, "coarse", 1., end, ranks)
+    assert not list(tmp_path.iterdir())
+    with pytest.raises(ValueError, match="budget"):
+        m.solve(tmp_path, float("nan"))
+
+
+def test_failed_mesh_stops_before_solver(tmp_path, monkeypatch):
+    m = load()
+
+    def foam(cmd, case, log):
+        if cmd.startswith("checkMesh"):
+            (case / log).write_text("cells: 42\nFailed 1 mesh checks.\n", encoding="utf-8")
+        return 0.
+
+    monkeypatch.setattr(m.of, "foam", foam)
+    monkeypatch.setattr(sys, "argv", ["make_case.py", str(tmp_path), "--model", "resolved",
+                                      "--grid", "coarse", "--flow", "1", "--run"])
+    with pytest.raises(RuntimeError, match="checkMesh"):
+        m.main()
+
+
+def test_solver_error_at_last_write_is_not_finished(tmp_path, monkeypatch):
+    from unittest.mock import MagicMock
+
+    m = load()
+    (tmp_path / "system").mkdir()
+    (tmp_path / "system/controlDict").write_text("stopAt endTime;", encoding="utf-8")
+    manifest = dict(end=500, chunks=[], ranks=4, wall_s={}, cells_total=277984)
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    steps = iter([0, 500])
+    monkeypatch.setattr(m, "latest_step", lambda _: next(steps))
+    process = MagicMock()
+    process.__enter__.return_value.poll.return_value = 1
+    process.__enter__.return_value.returncode = 1
+    monkeypatch.setattr(m.subprocess, "Popen", lambda *args, **kwargs: process)
+    assert m.solve(tmp_path, 540.)["finished"] is False
+
+
+def test_monitor_needs_a_full_window(tmp_path):
+    rd = load_reduce()
+    folder = tmp_path / "postProcessing/copper/heater/0"
+    folder.mkdir(parents=True)
+    path = folder / "data.dat"
+    path.write_text("500 300\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="heater"):
+        rd.settled(tmp_path, "copper", "heater")
+    path.write_text("".join(f"{i} {i}\n" for i in range(300, 501, 10)), encoding="utf-8")
+    assert rd.settled(tmp_path, "copper", "heater") == (405., 190.)
+
+def test_rejudge_keeps_the_case_limit(tmp_path):
+    path = tmp_path / "results.json"
+    data = json.loads((CASE / path.name).read_text(encoding="utf-8"))
+    data["pass_limit_pct"] = 25.
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="pass_limit_pct"):
+        load_reduce().rejudge(path)
+
+
+def test_unusable_mid_plane_cannot_report_a_split(tmp_path):
+    rd = load_reduce()
+    folder = tmp_path / "postProcessing/split/500"
+    folder.mkdir(parents=True)
+    (folder / "U_mid.raw").write_text("0.02 0.001 0.003 0 0 0\n" * 2, encoding="utf-8")
+    with pytest.raises(ValueError, match="mid-plane"):
+        rd.flow_split(tmp_path, "porous", "fine")
+
+
+def test_case_inputs_do_not_silently_default(tmp_path):
+    m = load()
+    with pytest.raises(ValueError, match="model"):
+        m.mesh_cmds(None)
+    with pytest.raises(ValueError, match="model"):
+        load_reduce().y_edges("other", "fine")
+    with pytest.raises(ValueError, match="kappa"):
+        m.solid_thermo(tmp_path / "properties", [156., float("nan"), 156.])
+    with pytest.raises(ValueError, match="region"):
+        m.mapped(None, "floor")
+    with pytest.raises(ValueError, match="case"):
+        m.install_fields("")
+
+
+def test_published_bounds():
+    data = json.loads((CASE / "results.json").read_text(encoding="utf-8"))
+    errors = [abs(c["r_heater_mean_k_w_error_pct"]) for c in data["porous_against_resolved"]]
+    swings = [r["swing_pct"]["r_heater_mean"] for r in data["runs"]]
+    text = (CASE / "README.md").read_text(encoding="utf-8")
+    assert max(errors) <= .72 and "within 0.72 %" in text
+    assert max(swings) <= .09 and "0.09 % or less" in text
+
+
+def test_rebuild_from_run_summaries():
+    rd = load_reduce()
+    record = json.loads((CASE / "results.json").read_text(encoding="utf-8"))
+    rebuilt = rd.summarize(record["runs"])
+    assert rebuilt["pass_basis"] == record["pass_basis"]
+    # Independent unequal-grid Richardson extrapolation, fine pair, Celik et al. (2008).
+    for q, p, pressure in [(1., 1.23493011, 1153.46), (1.5, .80077216, 1920.62), (2., .68536842, 2729.94)]:
+        study = rebuilt["grid_study"]["resolved"][str(q)]["dp_ports_pa"]
+        _, medium, fine = study["values"]
+        correction = (fine - medium) / ((4 / 3)**p - 1)
+        assert fine + correction == pytest.approx(pressure, abs=.005)
+        assert study["gci_fine_pct"] == pytest.approx(125 * correction / fine)
+    incomplete = [r for r in record["runs"] if r["run"] != "por_fine_q1.0"]
+    assert rd.summarize(incomplete)["pass"]["r_heater_mean_k_w"] is None
+
+
+def test_channel_friction_against_rectangular_duct_series():
+    import math
+
+    # Integrate the fully developed Poiseuille solution over a 1:10 rectangle.
+    series = sum(math.tanh(5 * n * math.pi) / n**5 for n in range(1, 500, 2))
+    exact = 24 / (1.1**2 * (1 - 19.2 * series / math.pi**5))
+    assert load().channel_flow(1.)["f_re"] == pytest.approx(exact, rel=.0004)

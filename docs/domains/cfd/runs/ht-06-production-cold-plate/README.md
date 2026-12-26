@@ -1,6 +1,6 @@
 # HT-06: production-pitch cold plate with manifold, resolved and porous
 
-**Answer.** The porous fin block reproduces the resolved model's thermal resistance within 0.7 % at 1.0, 1.5 and 2.0 L/min (limit 5 %): pass. Its pressure drop is 2.2 to 4.2 % above the resolved fine grid, but the resolved pressure drop itself carries a grid uncertainty of 9 to 18 %. Against the extrapolated resolved value the porous model is 2.5 to 10.6 % low, so the pressure-drop criterion is **not established**. `results.json` records this as `"pass": {"r_heater_mean_k_w": true, "dp_ports_pa": null}`: a flow passes when |difference| plus the resolved grid uncertainty is within 5 %, fails when |difference| minus it exceeds 5 %, and anything else, or a flow not compared, is not established (`reduce.judge`). The busiest channel takes 7 to 11 % more than the mean channel flow in the resolved model and 4 to 7 % more in the porous model.
+**Answer.** The porous fin block reproduces the resolved model's thermal resistance within 0.72 % at 1.0, 1.5 and 2.0 L/min (limit 5 %): pass. Its pressure drop is 2.2 to 4.2 % above the resolved fine grid, but the resolved pressure drop itself carries a grid uncertainty of 9 to 18 %. Against the extrapolated resolved value the porous model is 2.5 to 10.6 % low, so the pressure-drop criterion is **not established**. `results.json` records this as `"pass": {"r_heater_mean_k_w": true, "dp_ports_pa": null}`: a flow passes when |difference| plus the resolved grid uncertainty is within 5 %, fails when |difference| minus it exceeds 5 %, and anything else, or a flow not compared, is not established (`reduce.judge`). The busiest channel takes 7 to 11 % more than the mean channel flow in the resolved model and 4 to 7 % more in the porous model.
 
 | Flow (L/min) | Resistance, resolved / porous (K/kW) | Difference | Pressure drop, resolved / porous (Pa) | Difference | Resolved Δp grid uncertainty |
 |---:|---:|---:|---:|---:|---:|
@@ -10,7 +10,7 @@
 
 Table 1. Fine grids, whole plate at 1000 W. Resistance is the mean heater temperature minus the inlet temperature, per watt. Details in [results.md](results.md).
 
-This is a comparison of two models of one design, not a validation. The resolved reference is itself not yet validated: the programme runs HT-06 after HT-03 and HT-05 pass, and neither has passed yet. No measured flow or resistance curve of a production cold plate is public (programme note on HT-06).
+This is a comparison of two models of one design, not a validation. The resolved reference is itself not yet validated: the programme runs HT-06 after HT-03 and HT-05 pass, and neither has passed yet. No measured curve for this design was available for the comparison.
 
 ## 1. Case
 
@@ -45,14 +45,18 @@ All coefficients come from duct theory; none is fitted to the resolved runs.
 
 ## 2. Verification
 
-- **Grids.** Three grids per model. The resolved grids are refined by exactly 1.5 and 4/3. The porous grids use the same ratios along the flow and vertically, but across the plate they round to 20, 29 and 39 cells (ratios 1.45 and 1.34), so the porous GCIs in `results.json` are indicative only; the text quotes the porous half-ranges and the verdict uses only the resolved GCIs. Resolved: 0.28, 0.94 and 2.22 million cells; porous: 0.04, 0.12 and 0.29 million. All 45 region meshes pass `checkMesh`.
+- **Grids.** Three grids per model. The resolved grids are refined by exactly 1.5 and 4/3. The porous grids use the same ratios along the flow and vertically, but across the plate they round to 20, 29 and 39 cells (ratios 1.45 and 1.34), so the porous GCIs in `results.json` are indicative only; the text quotes the porous half-ranges and the verdict uses only the resolved GCIs. Resolved: 0.28, 0.94 and 2.22 million cells; porous: 0.04, 0.12 and 0.29 million. The original run reported 45 `checkMesh` passes. Independent confirmation is **not established** because the mesh logs were not retained.
 - **Resistance.** Grid-converged: it changes by 0.07 % or less from the medium to the fine grid at every flow. The porous values have a half-range of 0.08 % or less across grids.
 - **Pressure drop.** Not grid-converged in the resolved model. The value rises by 3 to 7 % per refinement, with observed orders 0.7 to 1.2. GCI on the fine grid: 8.6, 15.5 and 18.0 % at 1.0, 1.5 and 2.0 L/min. The cause is not established; the developing flow at the channel entries and the manifold jets are the candidates. A fourth grid (about 5 million cells) is the next step.
-- **Settling.** Over the last 200 iterations the resistance moved by 0.08 % or less and the resolved pressure drop by 0.3 to 1.6 % (an unsteady jet in the manifolds).
+- **Settling.** Over the last 200 iterations the resistance moved by 0.09 % or less. The resolved fine-grid pressure drop moved by 0.3 to 1.6 %. The cause is **not established** without the transient fields.
 - **Heat balance.** In the resolved runs the water takes 500.0 W of the 500 W (half plate) through the wetted walls. The porous outlet carries the power within +0.6 %. The resolved fine-grid outlet temperature is biased (+0.6 to +4.2 %) by water flowing back in through part of the outlet port. It is not used.
 - **Theory.** The resolved fin-block pressure drop on the fine grid is -0.4, +1.4 and +3.3 % from Shah and London with K(∞) for the channels alone.
 
+**Independent check.** Recomputing the 24 three-grid studies from the 18 run summaries gives maximum |difference| + GCI of 0.7154 % (rounded up) for resistance, leaving 4.28 percentage points against 5 %. The pressure intervals all cross 5 %. The unequal-ratio order and GCI equations agree with [pyGCS 1.1.1](https://pypi.org/project/pyGCS/1.1.1/). The rectangular-duct series solution gives fRe = 21.169, within 0.04 % of the fit. The Darcy and inertial terms agree with [OpenFOAM Foundation 12](https://github.com/OpenFOAM/OpenFOAM-12/tree/master/src/finiteVolume/cfdTools/general/porosityModel/DarcyForchheimer). Direct checks of references 1–3 and the v2606 implementation are **not established**. The K(∞) and Stephan coefficients remain assumptions.
+
 ## 3. Lessons
+
+These observations come from the original runs. Independent confirmation of the trial settings, swings and solver behaviour is **not established** because the fields and logs were not retained.
 
 - **Anisotropic solids at a coupled wall.** `constAnIso` hands |κ| to `turbulentTemperatureRadCoupledMixed` with `kappaMethod solidThermo`: 220.6 W/(m K) here, against 156 for the fin roots. The region then gives off only 71 % (156/220.6) of the heat the wall passes into it, and the heat balance fails by 29 %. Use `kappaMethod function` with `kappaValue` set to the normal conductivity.
 - **Anisotropic porosity in OpenFOAM's `DarcyForchheimer`.** It treats the trace of the resistance tensor implicitly and the rest explicitly. A cross-fin resistance 10⁴ times the axial one left the pressure swinging by 16 to 74 % at the end of the runs. With 10 times, the swing is below 1.2 %. That first set gave the same resistance to 0.2 %, but its flow split was almost uniform: max/min 1.004/0.987 of the mean at 1.5 L/min.
@@ -71,7 +75,7 @@ py reduce.py <runs>
 py reduce.py --rejudge   # recompute the verdict of the committed results.json; no runs needed
 ```
 
-- **Inputs the reduction accepts.** Flows are matched as floats (so NumPy integer flows match 1.0 and 2.0). A NaN difference or uncertainty, a NaN on any of the three resolved grids (the half-range uses `np.ptp`, which keeps a NaN, and `judge` also checks the grid values), a negative uncertainty, a missing grid study, or a flow without both models leaves a criterion not established (`null`), never pass. An all-zero grid study or an empty monitor file still raises an error; these are run scripts, not a library.
+- **Inputs the reduction accepts.** Each flow needs a unique fine-grid comparison and three positive, finite resolved grid values. NumPy integer flows match 1.0 and 2.0. Missing or invalid data, a negative uncertainty or an inconsistent comparison leaves the affected flow **not established** (`null`). The 5 % comparison allows 10⁻¹³ percentage points for floating-point rounding. Monitor averages need 20 finite samples over the last 200 iterations.
 
 - **Runs.** Each call solves for at most `--budget` seconds (default 540), writes and stops; `--resume` continues the case from its last write. All runs used 4 ranks (hierarchical 2 × 2 partition, checksum in `results.json`) under `nice 19`, on a host shared with another CFD job.
 - **Run lengths.** Resolved: coarse grids ran 1000 to 1500 iterations; medium grids 600 to 800 and fine grids 500 to 600, each started from the next coarser grid or from another flow. Porous: every run went 1500 iterations from a uniform start.
