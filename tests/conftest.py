@@ -258,10 +258,10 @@ collect_ignore = [
     # (digitalmodel.analysis, .migration, .preprocessing, .stress_testing,
     # infrastructure.validation attributes); test_template_validation also asks
     # for fixtures defined nowhere. test_cross_module_integration was rewritten
-    # against the real go_by_folder scanner and analyzer and collects again.
+    # against the real go_by_folder scanner and analyzer and collects again;
+    # test_legacy_compatibility was rewritten against the real legacy adapters.
     str(_tests_dir / "workflows/integration/test_full_pipeline_workflow.py"),  # 9 failed
     str(_tests_dir / "workflows/integration/test_integration_performance.py"),  # 11 failed
-    str(_tests_dir / "workflows/integration/test_legacy_compatibility.py"),  # 7 failed
     str(_tests_dir / "workflows/integration/test_multi_module_interaction.py"),  # 10 failed
     str(_tests_dir / "workflows/integration/test_template_validation.py"),  # 7 failed, 2 errors
 ]
