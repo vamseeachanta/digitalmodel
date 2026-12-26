@@ -1,4 +1,103 @@
 {
+  "bess": {
+    "f11_nan_soc": "ValueError: soc (nan) must be in [0.1, 0.9]",
+    "f11_zero_capacity": "ValueError: capacity_kwh (0.0) must be finite and positive",
+    "f12_nan_request": "ValueError: requested_kw must not be NaN",
+    "f12_negative_dt": "ValueError: dt_hours (-1.0) must be finite and non-negative",
+    "inputs": {
+      "capacity_kwh": 100.0,
+      "dt_hours": 0.5,
+      "max_power_kw": 50.0,
+      "request_kw": 80.0,
+      "soc_max": 0.9,
+      "soc_min": 0.1,
+      "soc_sweep": [
+        0.1,
+        0.12,
+        0.15,
+        0.3,
+        0.32,
+        0.35,
+        0.5,
+        0.85,
+        0.87,
+        0.9
+      ],
+      "start_soc": 0.5
+    },
+    "soc_sweep": [
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 0.0,
+        "max_discharge_kw": 0.0,
+        "soc": 0.1
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 0.0,
+        "max_discharge_kw": 19.99999999999999,
+        "soc": 0.12
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 0.0,
+        "max_discharge_kw": 49.999999999999986,
+        "soc": 0.15
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 0.0,
+        "max_discharge_kw": 50.0,
+        "soc": 0.3
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 19.99999999999996,
+        "max_discharge_kw": 50.0,
+        "soc": 0.32
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 49.999999999999936,
+        "max_discharge_kw": 50.0,
+        "soc": 0.35
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 50.0,
+        "max_discharge_kw": 50.0,
+        "soc": 0.5
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 50.0,
+        "max_discharge_kw": 50.0,
+        "soc": 0.85
+      },
+      {
+        "max_charge_kw": 30.00000000000003,
+        "max_discharge_island_kw": 50.0,
+        "max_discharge_kw": 50.0,
+        "soc": 0.87
+      },
+      {
+        "max_charge_kw": 0.0,
+        "max_discharge_island_kw": 50.0,
+        "max_discharge_kw": 50.0,
+        "soc": 0.9
+      }
+    ],
+    "worked": {
+      "charge_request_kw": -30.00000000000003,
+      "discharge_after_kw": 50.0,
+      "f13_energy_asked_kwh": 100.0,
+      "f13_energy_available_kwh": 40.0,
+      "f13_soc_after": 0.1,
+      "island_discharge_after_kw": 0.0,
+      "setpoint_kw": 50.0,
+      "soc_after": 0.25
+    }
+  },
   "inputs": {
     "a": {
       "droop_pct": 4.0,
