@@ -135,10 +135,11 @@ def test_misrounded_hand_step_fails_the_step_check():
 def test_page_describes_both_combined_routes_6740():
     """#6740: the page bound to capacity.py names both of its code references."""
     from digitalmodel.structural.structural_analysis.capacity import (
-        COMBINED_CURVE_REFERENCE, COMBINED_SCREEN_REFERENCE,
+        COMBINED_CURVE_REFERENCE, COMBINED_INTERACTION_REFERENCE, COMBINED_SCREEN_REFERENCE,
     )
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    for label in (COMBINED_SCREEN_REFERENCE, COMBINED_CURVE_REFERENCE):
+    for label in (COMBINED_SCREEN_REFERENCE, COMBINED_CURVE_REFERENCE,
+                  COMBINED_INTERACTION_REFERENCE):
         assert label in page, label
     assert "F4 (open)" not in page
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))

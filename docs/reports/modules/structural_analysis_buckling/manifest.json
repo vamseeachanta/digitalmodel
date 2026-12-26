@@ -1,13 +1,13 @@
 {
   "artifacts": {
     "README.md": "05113087a65acc33cbe77e836babdaf16481f32dbfade1b6729306cc6e23ebed",
-    "changes.json": "20efeb63d0dd14e86f23dc50570c84974b171902c73f8850aab5cc3c45b6dec2",
-    "index.html": "37fc957c573d9443ab09a6ea28dcbdf4319213e3940d8ee8d792f231c28ee536",
+    "changes.json": "2748a0a50694562df731de8f9f9eda0073ee30691508109dfb25ab940b368b70",
+    "index.html": "c5b94cf09214db61c77bde1b96e35bb8614fd1a13ee881cbaafe2c273ccddb84",
     "results.json": "b52156e6c67fa1f5588081dd54fd51367f672a82f2cf08ace7da75c51aee24ef"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_structural_analysis_buckling_module_report.py",
-  "generator_sha256": "4a8bbb05f2bc5797b815d9329e17142031858242fa5d1fb04bab9b0621fc94bf",
+  "generator_sha256": "29f67944352022ca7828bdfba4a2a067cbc7bb0bca4b86a8a92c61975678d925",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
   "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
@@ -15,14 +15,14 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "src/digitalmodel/structural/structural_analysis/README.md": "d0899a0fa45e6f8285a001d19bda97c47c9240df40445eaa999d224840dde1f5",
+    "src/digitalmodel/structural/structural_analysis/README.md": "21211c3803dd3e390df0f54cc1537a9529b30e77430d469d8bc2a6f922a3f50e",
     "src/digitalmodel/structural/structural_analysis/__init__.py": "ef3283fb44c2309252a92df3d7c935804d38eb1d0134b1bf16e9382b14b209c5",
     "src/digitalmodel/structural/structural_analysis/buckling.py": "b429109ed11db6e258c70cf896bff7ed5a81b01aa91d2b754a71a7ec81a957af",
-    "src/digitalmodel/structural/structural_analysis/capacity.py": "5a4d4c5af893ba06d0323520fae7b9d3f23c7915a4bc3da79956f2fc63cff980",
+    "src/digitalmodel/structural/structural_analysis/capacity.py": "a0401ebab13e3c59e639944c5df85b73ce626f83a5a73f2561076b5461310307",
     "src/digitalmodel/structural/structural_analysis/girder_web_frame.py": "7bdbfdf5a0f16b535edfe76d02f61ed7486fd7b8be38bf525eb18a0f12df8384",
     "src/digitalmodel/structural/structural_analysis/models.py": "dfa3fa77d66a7e5bc6cbb0f560245cfc432a17b22458ce03413f79ebb4cae1c4",
     "src/digitalmodel/structural/structural_analysis/stress_calculator.py": "cad9d53af1e983598fe4af8fde55819f1167a8b7829c11b100c8ce9d789b5fbb",
-    "tests/reporting/test_structural_analysis_buckling_module_report.py": "d528c9ed2f67208b5497e9d90c3bd18b04692ea4ae308df3e96feda95828339e",
+    "tests/reporting/test_structural_analysis_buckling_module_report.py": "fabd2f385b6031ee1326a94d325fde1a290635c4f31f8b8a31f68eafe06109c4",
     "tests/structural/structural_analysis/test_review_fixes_3311.py": "fd2d08bcf9094f37d47dabc8cc9fc1d984eb87c696ff206408c7993e4514e37a"
   }
 }
