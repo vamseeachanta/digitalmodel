@@ -565,7 +565,7 @@ rows:
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
     line: 100
   C3: absent
-  C3_note: 'partial: run_aqwa_analysis_as_subprocess classes licence-denial text on stdout, stderr or a fresh MES as failure_kind license (#7050); no licence check runs before launch, and is_license_available instantiates an OrcaFlex model, not an AQWA licence check'
+  C3_note: 'partial: run_aqwa_analysis_as_subprocess classes licence-denial text on stdout, stderr, a fresh MES or a fresh LIS, each scanned and labelled as its own source, as failure_kind license (#7050); no licence check runs before launch, and is_license_available instantiates an OrcaFlex model, not an AQWA licence check'
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
     line: 25

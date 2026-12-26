@@ -25,7 +25,7 @@ SPEC = kit.ReportSpec(
              "flange class selection and shell test, a bolt-up screen, and a looped "
              "Hazen-Williams network checked against EPANET",
     package=PACKAGE,
-    reviewed_revision="817d97a9836f6f5f942669738f7fa6c9b5ec0ae4",
+    reviewed_revision="a1d934d714dfae7e98a984dda44d52ec0c5be6e4",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -132,7 +132,12 @@ SPEC = kit.ReportSpec(
               "underflowing inner radius squared raised ZeroDivisionError, a subnormal one "
               "lost precision, and St/S = 138e6/1e-320 returned an infinite required "
               "pressure. pressure_thickness raised ZeroDivisionError when S*E underflowed. "
-              "Each is now refused with ValueError. No reported value changes."}],
+              "Each is now refused with ValueError. No reported value changes."},
+             {"revision": "Q", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit a1d934d7 (the merge of "
+              "#8053), which holds the bound bytes. Revision P named branch commit 817d97a9, "
+              "which the squash merge dropped, so the ancestry test failed on main. No "
+              "reported value changes."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"
