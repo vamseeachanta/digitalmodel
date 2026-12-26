@@ -13,6 +13,7 @@
   "criteria_library": {
     "area_flow_lpm": 1950.0,
     "boolean_rate_refused_F9": true,
+    "coinciding_area_names_refused_F11": true,
     "duplicate_key_refused_F8": true,
     "keys": [
       "deck",

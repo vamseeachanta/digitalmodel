@@ -33,5 +33,10 @@
     "change": "Binds revision F to main commit 31423c7e (#8528), which holds the reviewed criteria library and all other bound sources (#8557). No reported value changes.",
     "date": "2026-12-26",
     "revision": "G"
+  },
+  {
+    "change": "Fixes F11, found by the second reader after #8269 merged: the F5 check compared area names, so two areas named deck (1000 L/min for 10 min and 500 L/min for 30 min, 450 L at 3 %) gave no warning, and the workflow turned an omitted name into area_2 even when a given name was area_2. foam_demand now refuses names that differ only in case or outer spaces, ProtectedArea refuses a blank or non-text name, and concentrate_quantity compares the governing records. The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main. No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "H"
   }
 ]

@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy and the cited criteria library",
     package=PACKAGE,
-    reviewed_revision="31423c7e6b615bd865db6477fe703b4f16fdc29b",
+    reviewed_revision="39fdb35382d7ab73e92f6559c9d40ed50dfb2f41",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -65,12 +65,20 @@ SPEC = kit.ReportSpec(
               "commit on main. No earlier reported value changes."},
              {"revision": "G", "date": "2026-12-26", "change":
               "Binds revision F to main commit 31423c7e (#8528), which holds the reviewed "
-              "criteria library and all other bound sources (#8557). No reported value changes."}],
+              "criteria library and all other bound sources (#8557). No reported value changes."},
+             {"revision": "H", "date": "2026-12-26", "change":
+              "Fixes F11, found by the second reader after #8269 merged: the F5 check compared area "
+              "names, so two areas named deck (1000 L/min for 10 min and 500 L/min for 30 min, 450 L "
+              "at 3 %) gave no warning, and the workflow turned an omitted name into area_2 even when "
+              "a given name was area_2. foam_demand now refuses names that differ only in case or "
+              "outer spaces, ProtectedArea refuses a blank or non-text name, and concentrate_quantity "
+              "compares the governing records. The reviewed revision is the fix commit of the pull "
+              "request; it is to be rebound to the merge commit on main. No reported value changes."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"
                   "`criteria_library` on a synthetic library, and records\n"
-                  "fixes F1 to F10. All rates are synthetic;\n"
+                  "fixes F1 to F11. All rates are synthetic;\n"
                   "values from NFPA 11, the FSS Code or class rules are `NOT_EVALUATED`."),
 )
 # Synthetic inputs (round numbers); the same deck as tests/fire_safety/test_foam_system_sizing.py.
@@ -244,7 +252,10 @@ def criteria_library(work):
             "quoted_rate_refused_F9": _refused(load_criteria_library, _library(
                 work, "quoted", [{**rows[0], "rate": '"6.5"'}])),
             "null_notes_F10": [null_note["flagged"].criterion.citation.note,
-                               null_note["plain"].criterion.citation.note]}
+                               null_note["plain"].criterion.citation.note],
+            "coinciding_area_names_refused_F11": _refused(lambda _: foam_demand(
+                [ProtectedArea("deck", p["area_m2"], crit), ProtectedArea("Deck ", p["area_m2"], crit)],
+                [], "max"), None)}
 
 
 def sections(data):
@@ -285,7 +296,7 @@ def sections(data):
         ("workflow", "routed YAML config → CSV outputs (not worked here)"),
     ])
     return [
-        f"<p>The <code>foam_system.sizing</code> functions reproduce hand calculations for a synthetic two-area deck. The drill floor governs at {d['governing_area_flow_lpm']:.3f} L/min, and the hose streams bring the design solution flow to {d['design_solution_flow_lpm']:.3f} L/min [H1]. The 3 % concentrate with a 100 % reserve totals {c['total_l']:.3f} L [H2]. The proportioner runs at {data['proportioner']['utilization_percent']:.3f} % of its rated flow [H3]. The Hazen-Williams network needs {t['HELIDECK']['required_pump_head_m']:.3f} m at the helideck, which leaves {n['head_margin_m']:.3f} m of the pump's synthetic 120 m rated head [H4]. Three fixes refuse non-finite and impossible inputs (F1 to F3), two keep the concentrate on the demand's fire scenario (F4, F5) and one flags runs in the transition range (F6). The pump redundancy screen counts {len(pr['independent_set'])} independent systems that each deliver {pr['required_flow_lpm']:.3f} L/min at 100 m, FP-A and FP-B; FP-C shares FP-A's generator and FP-D is short of flow [H6]. One fix makes the screen treat differently spelt names of one source as one source (F7). A row selected by key from a synthetic criteria library sizes a 300 m² deck at {lib['area_flow_lpm']:.3f} L/min [H7]; three fixes make the library loader refuse a key written twice (F8) and a boolean or quoted rate (F9), and keep a null note empty (F10). No rate in this report comes from a standard, and the standard values are NOT_EVALUATED.</p>",
+        f"<p>The <code>foam_system.sizing</code> functions reproduce hand calculations for a synthetic two-area deck. The drill floor governs at {d['governing_area_flow_lpm']:.3f} L/min, and the hose streams bring the design solution flow to {d['design_solution_flow_lpm']:.3f} L/min [H1]. The 3 % concentrate with a 100 % reserve totals {c['total_l']:.3f} L [H2]. The proportioner runs at {data['proportioner']['utilization_percent']:.3f} % of its rated flow [H3]. The Hazen-Williams network needs {t['HELIDECK']['required_pump_head_m']:.3f} m at the helideck, which leaves {n['head_margin_m']:.3f} m of the pump's synthetic 120 m rated head [H4]. Three fixes refuse non-finite and impossible inputs (F1 to F3), two keep the concentrate on the demand's fire scenario (F4, F5) and one flags runs in the transition range (F6). The pump redundancy screen counts {len(pr['independent_set'])} independent systems that each deliver {pr['required_flow_lpm']:.3f} L/min at 100 m, FP-A and FP-B; FP-C shares FP-A's generator and FP-D is short of flow [H6]. One fix makes the screen treat differently spelt names of one source as one source (F7). A row selected by key from a synthetic criteria library sizes a 300 m² deck at {lib['area_flow_lpm']:.3f} L/min [H7]; three fixes make the library loader refuse a key written twice (F8) and a boolean or quoted rate (F9), and keep a null note empty (F10). One fix refuses protected areas whose names coincide (F11). No rate in this report comes from a standard, and the standard values are NOT_EVALUATED.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package screens foam and fire-water systems. This report works the <code>sizing</code> core (demand, concentrate, the proportioner check and the tree-network hydraulics) the fire-water pump redundancy screen and the cited criteria library loader. The routed workflow is inventoried here but not worked; it is follow-up scope for #7993.</p>{inventory}",
         "<p>All inputs are synthetic round numbers. They are the same deck as the module test <code>tests/fire_safety/test_foam_system_sizing.py</code>, but here the citation is marked SYNTHETIC instead of naming a standard.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
@@ -326,6 +337,7 @@ def sections(data):
         "<p>F8 (corrected, revision F). <code>load_criteria_library</code> read the YAML with the safe loader, which keeps the last of two entries under one key. An edit that repeated a key therefore replaced a cited rate with no error. The loader now refuses a key written twice and names its line. Tests [T8].</p>"
         "<p>F9 (corrected, revision F). The rate and time went through <code>float()</code>, so a YAML boolean (true, yes, on) loaded as 1.0 and a quoted string as a number. Both are now refused; an integer is still accepted. Tests [T8].</p>"
         f"<p>F10 (corrected, revision F). A null citation note became the text None, which then went into the citation label. A null note is now empty; a flagged row carries only the marker ({lib['null_notes_F10'][0]} here). Tests [T8].</p>"
+        f"<p>F11 (corrected, revision H). The F5 check compared the names of the flow-governing and volume-governing areas, not the areas. Two areas both named deck, one of 1000 L/min for 10 min and one of 500 L/min for 30 min, therefore gave no warning, and the result named deck for both; the workflow also turned an omitted name into area_2 when a given name was already area_2. <code>foam_demand</code> now refuses names that differ only in case or outer spaces ({'refused' if lib['coinciding_area_names_refused_F11'] else 'accepted'} here), <code>ProtectedArea</code> refuses a blank or non-text name and <code>concentrate_quantity</code> compares the governing records. Tests [T11] fail on the revision before the fix.</p>"
         f"<p>NOT_EVALUATED: application rates, discharge times and reserve policies from NFPA 11, the SOLAS II-2 / FSS Code and class rules; the values in the shipped criteria library ({lib['shipped_verify_flagged']} of its {lib['shipped_entries']} rows are flagged VERIFY AGAINST SOURCE); the number of independent systems and the capacity fraction from a current standard (the bundled NORSOK S-DP-001 values are superseded and tests-only); physical separation, start logic and fuel endurance of the pump systems, which the screen does not calculate; the workflow; foam-solution properties other than water-like flow.</p>",
         "<p>A follow-up report should work the routed workflow. The library's flagged rates need to be checked against the purchased editions before they are used in a deliverable.</p>",
         f"<ul><li>[Z] {kit.source_link(PACKAGE + '/sizing.py')}: demand, concentrate, proportioner, Hazen-Williams, Darcy-Weisbach and the tree network.</li>"
@@ -337,6 +349,7 @@ def sections(data):
         f"<li>[T6] {kit.source_link('tests/fire_safety/test_foam_transition_flag_7993.py')}: tests of fix F6.</li>"
         f"<li>[T7] {kit.source_link('tests/fire_safety/test_pump_common_mode_spelling_7993.py')}: tests of fix F7.</li>"
         f"<li>[T8] {kit.source_link('tests/fire_safety/test_foam_criteria_library_loader_7993.py')}: tests of fixes F8 to F10.</li>"
+        f"<li>[T11] {kit.source_link('tests/fire_safety/test_foam_area_names_8269.py')}: tests of fix F11.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
         "<li>[H1] to [H7]: hand calculations in section 5.</li></ul>",
     ]
