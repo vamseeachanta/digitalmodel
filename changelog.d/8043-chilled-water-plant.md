@@ -1,0 +1,1 @@
+- Chilled-water plant and loop sizing screen: load to flow, chiller and pump count by redundancy, pipe size, head and pump power (#8043).
