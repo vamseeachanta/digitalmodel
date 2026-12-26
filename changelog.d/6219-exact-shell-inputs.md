@@ -1,0 +1,1 @@
+- Shell loss uses exact inputs for the remaining wall and membrane stresses. Cylinder pressure checks reject joint efficiencies above one even when they round to one. Both checks reject nonzero Decimal inputs with more than 20,000 decimal places after trailing zeros are removed.

@@ -75,19 +75,14 @@ def _checked(name: str, value: float, *, positive: bool = False) -> tuple[float,
     return number, exact_value
 
 
-def _number(name: str, value: float, *, positive: bool = False) -> float:
-    """Return a validated float; reject nonnumeric, nonfinite and invalid inputs."""
-    return _checked(name, value, positive=positive)[0]
-
-
 def evaluate_shell_loss(inputs: ShellInputs, metal_loss_mm: float) -> ShellLossResult:
     """Calculate one loss case using the force balances in the module docstring.
 
     The caller establishes applicability of the thin-shell approximation.
     An absent wall is rejected. Results supply no service decision.
     """
-    pressure = _number("pressure_mpa", inputs.pressure_mpa)
-    radius = _number("inner_radius_mm", inputs.inner_radius_mm, positive=True)
+    _, pressure = _checked("pressure_mpa", inputs.pressure_mpa)
+    _, radius = _checked("inner_radius_mm", inputs.inner_radius_mm, positive=True)
     _, exact_nominal = _checked("nominal_thickness_mm", inputs.nominal_thickness_mm,
                                 positive=True)
     loss, exact_loss = _checked("metal_loss_mm", metal_loss_mm)
@@ -99,12 +94,16 @@ def evaluate_shell_loss(inputs: ShellInputs, metal_loss_mm: float) -> ShellLossR
     remaining = float(exact_remaining)
     if remaining == 0:
         raise ValueError("remaining wall is below the float range")
-    hoop = pressure * radius / remaining
-    if not math.isfinite(hoop):
-        raise ValueError("membrane stress is nonfinite for these inputs")
+    # The product p*r can overflow or underflow even when both stresses fit.
+    # Round each force balance only after division by the exact wall.
+    hoop = pressure * radius / exact_remaining
+    try:
+        hoop_mpa = float(hoop)
+    except OverflowError as exc:
+        raise ValueError("membrane stress is nonfinite for these inputs") from exc
     return ShellLossResult(
         metal_loss_mm=loss,
         remaining_thickness_mm=remaining,
-        hoop_stress_mpa=hoop,
-        longitudinal_stress_mpa=hoop / 2,
+        hoop_stress_mpa=hoop_mpa,
+        longitudinal_stress_mpa=float(hoop / 2),
     )

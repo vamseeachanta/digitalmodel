@@ -4,7 +4,7 @@ import re
 from decimal import Decimal
 from fractions import Fraction
 from math import copysign, isfinite, isnan
-from numbers import Real
+from numbers import Rational, Real
 
 import numpy as np
 
@@ -83,7 +83,7 @@ def exact(name: str, value: object) -> Fraction:
     nearly equal operands on this value, then round the result once.
 
     Accepted domain: int, float, Fraction, Decimal, NumPy integer and float
-    scalars and their 0-d arrays; for these the result is exact. Refused: NaN
+    scalars and 0-d arrays of integer or floating dtype. Refused: NaN
     and infinities (ValueError); a nonzero Decimal with more than 20000
     decimal places once trailing zeros are dropped, or with a leading digit
     above the 10**20000 place (ValueError: its exact value would need an
@@ -101,6 +101,10 @@ def exact(name: str, value: object) -> Fraction:
         return Fraction(*scalar.as_integer_ratio())
     if isinstance(scalar, Decimal):
         return _decimal_fraction(name, value, scalar)
+    if isinstance(scalar, Rational):
+        # Fraction can retain NumPy integers. Widen both parts before
+        # subtraction so cross products cannot wrap at the dtype limit.
+        return Fraction(int(scalar.numerator), int(scalar.denominator))
     try:
         return Fraction(scalar)
     except (OverflowError, ValueError) as exc:  # NaN or an infinity

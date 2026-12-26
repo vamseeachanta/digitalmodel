@@ -124,6 +124,27 @@ def test_shell_loss_subtracts_decimal_walls_exactly():
     assert result.hoop_stress_mpa == pytest.approx(1000 / 3e-16, rel=1e-15)
 
 
+def test_shell_loss_refuses_consumed_wall_with_numpy_fraction():
+    # 1/2 - (2**62 + 4)/3 = -(2**63 + 5)/6. An int64 cross product wraps.
+    loss = Fraction(np.int64(2**62 + 4), np.int64(3))
+    with pytest.raises(ValueError, match="consumes the whole wall"):
+        evaluate_shell_loss(ShellInputs(2, 500, Fraction(1, 2)), loss)
+
+
+@pytest.mark.parametrize(("pressure", "radius", "wall", "hoop"), (
+    (1e-200, 1e-200, 1e-210, 1e-190),
+    (Decimal("1e-400"), 1e200, 1, 1e-200),
+    (1e200, 1e200, 1e190, 1e210),
+    (Decimal("3e-324"), 100, Decimal("4e-324"), 75),
+))
+def test_shell_loss_keeps_representable_stress(pressure, radius, wall, hoop):
+    # MIT Pressure Vessels (2001), eqs. (2)-(3). Balance p against t/r
+    # before rounding. In the last case p/t = 3/4 even though both round alike.
+    result = evaluate_shell_loss(ShellInputs(pressure, radius, wall), 0)
+    assert result.hoop_stress_mpa == pytest.approx(hoop, rel=1e-14, abs=0)
+    assert result.longitudinal_stress_mpa == pytest.approx(hoop / 2, rel=1e-14, abs=0)
+
+
 def test_shell_loss_accepts_wall_that_rounds_away_but_exactly_remains():
     # Exact wall 2**53 + 1 - 2**53 = 1 mm; both round to 2**53, so the float
     # difference is 0 and was rejected as a consumed wall.
