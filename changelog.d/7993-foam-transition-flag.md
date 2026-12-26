@@ -1,0 +1,1 @@
+- Foam network hydraulics name each run's flow regime and warn for a Darcy-Weisbach run in the transition range 2300 <= Re < 4000, where the turbulent Swamee-Jain factor is used (F6 of the foam_system module report, #7993; the report records it at revision D).
