@@ -1072,8 +1072,8 @@ def test_report_records_revision_ad_numpy_boolean_reliability():
         assert f"${cost / energy:.2f}/MWh" in text
 
 
-def test_report_records_revision_ae_oc3_member_drag():
-    """Revision AE: OC3 member drag against a closed-form hand integral (H31), F46 and F47."""
+def test_report_records_revision_af_oc3_member_drag():
+    """Revision AF: OC3 member drag against a closed-form hand integral (H31), F46 and F47."""
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     oc3 = data["oc3_spec"]
     # H31: 0.5 rho Cd int D dz and 0.5 rho Cd int D |z|^3 dz over the three members,
@@ -1090,14 +1090,14 @@ def test_report_records_revision_ae_oc3_member_drag():
     for key in ("f46_nan_density", "f46_negative_cd", "f46_zero_diameter", "f47_negative_damping"):
         assert oc3[key].startswith("ValueError: "), key
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AE"
+    assert changes[-1]["revision"] == "AF"
     assert changes[-1]["change"].startswith("Adds the OC3 spar builder")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
-    assert "<td>AE</td>" in text
-    assert "F46, fixed (revision AE)" in text and "F47, fixed (revision AE)" in text
+    assert "<td>AF</td>" in text
+    assert "F46, fixed (revision AF)" in text and "F47, fixed (revision AF)" in text
     assert "[H31]" in text
     assert f"{k * inertia:,.4f} kN&middot;m/(rad/s)" in text
     assert "negative water density, drag coefficient, diameter or joint elevation" not in changes[-1]["change"]
     assert "Morison.f90" in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
-    assert "Revision AE adds the OC3 spar builder" in readme
+    assert "Revision AF adds the OC3 spar builder" in readme
