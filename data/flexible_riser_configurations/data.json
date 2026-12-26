@@ -970,6 +970,8 @@
           "bending_stiffness_nm2": 0.0,
           "normal_drag_coefficient": 2.6,
           "axial_drag_coefficient": 1.4,
+          "normal_drag_diameter_m": 0.05,
+          "axial_drag_diameter_m": 0.015915494309189534,
           "normal_added_mass_coefficient": 1.0,
           "axial_added_mass_coefficient": 0.5
         },
@@ -1268,6 +1270,8 @@
           "bending_stiffness_nm2": 0.0,
           "normal_drag_coefficient": 2.6,
           "axial_drag_coefficient": 1.4,
+          "normal_drag_diameter_m": 0.05,
+          "axial_drag_diameter_m": 0.015915494309189534,
           "normal_added_mass_coefficient": 1.0,
           "axial_added_mass_coefficient": 0.5
         },
@@ -1567,6 +1571,8 @@
           "bending_stiffness_nm2": 0.0,
           "normal_drag_coefficient": 2.6,
           "axial_drag_coefficient": 1.4,
+          "normal_drag_diameter_m": 0.05,
+          "axial_drag_diameter_m": 0.015915494309189534,
           "normal_added_mass_coefficient": 1.0,
           "axial_added_mass_coefficient": 0.5
         },
@@ -1874,6 +1880,8 @@
           "bending_stiffness_nm2": 0.0,
           "normal_drag_coefficient": 2.6,
           "axial_drag_coefficient": 1.4,
+          "normal_drag_diameter_m": 0.05,
+          "axial_drag_diameter_m": 0.015915494309189534,
           "normal_added_mass_coefficient": 1.0,
           "axial_added_mass_coefficient": 0.5
         },

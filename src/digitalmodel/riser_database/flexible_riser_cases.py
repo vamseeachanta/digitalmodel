@@ -49,12 +49,16 @@ Limits:
   same arch; its two lines meet the buoy 0.051 m apart in the example.
   ``arch_moorings`` holds the arch's chain: the bridles from the buoy to the
   free End A of each tether, the tethers from there to the seabed anchor and
-  their one line type. The umbilical pair on the arch is in
-  ``data/umbilicals``; the bridge refuses both rows.
+  their one line type, with its normal and axial drag diameters. The
+  umbilical pair on the arch is in ``data/umbilicals``. The bridge writes
+  both rows as the free 6D lumped buoy, the upper and lower lines, the
+  tethers (free End A, anchored End B) and the bridles (buoy to the tether's
+  End A); ``ARCH_BRIDGE_GAPS`` names what the written model does not carry.
 - The pliant-S rows (A02 Pliant S, East and West pairs) have the same two-line
   layout on the 6D buoy 'Arch'; each lower line also carries its seabed
   tether (``lower_line.tether``, from 11_links.yml, no clamp), and the same
-  ``arch_buoy`` and ``arch_moorings`` fields; the bridge refuses both rows.
+  ``arch_buoy`` and ``arch_moorings`` fields; the bridge refuses both rows,
+  because it writes no link on the lower line of an arch riser.
 - The steep wave base is a drawing shape in the example; the bridge anchors
   End B at the base height. Bend stiffeners are not carried.
 - Waves other than a row's own and vessel offsets are parametric inputs, not
@@ -321,6 +325,9 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
     lt = _named(types, type_name)
     if any(isinstance(v, str) for v in (lt["Cd"][0], lt["Cd"][2], lt["Ca"][0], lt["Ca"][2])):
         raise ValueError("extract_row reads a mooring line type with numeric Cd and Ca only")
+    if any(isinstance(lt.get(k), (str, type(None)))
+           for k in ("NormalDragLiftDiameter", "AxialDragLiftDiameter")):
+        raise ValueError("extract_row reads a mooring line type with numeric drag diameters only")
     return {
         "line_type": {
             "name": type_name,
@@ -330,6 +337,8 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
             "bending_stiffness_nm2": float(lt["EI"][0]) * 1000.0,
             "normal_drag_coefficient": float(lt["Cd"][0]),
             "axial_drag_coefficient": float(lt["Cd"][2]),
+            "normal_drag_diameter_m": float(lt["NormalDragLiftDiameter"]),
+            "axial_drag_diameter_m": float(lt["AxialDragLiftDiameter"]),
             "normal_added_mass_coefficient": float(lt["Ca"][0]),
             "axial_added_mass_coefficient": float(lt["Ca"][2]),
         },
@@ -781,9 +790,9 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
     """Write a neutral case as a ``ProjectInputSpec`` dictionary (m, te, kN)."""
     geometry, materials, env, soil = (case["geometry"], case["materials"],
                                       case["environment"], case["soil"])
-    if "arch_buoy" in geometry:
+    if "arch_buoy" in geometry and "tether" in geometry["lower_line"]:
         raise ValueError("the bridge does not build a two-line riser on a mid-water arch "
-                         "(6D buoy, upper and lower lines, bridles and tethers): not established")
+                         "with a seabed tether on the lower line: not established")
     if "clamp_buoy" in geometry:
         raise ValueError("the bridge does not build a two-line riser on a 6D spar buoy "
                          "clamp with a tether line: not established")
@@ -814,6 +823,8 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
             entry["allowable_tension"] = props["allowable_tension_n"] / 1000.0
         line_types.append(entry)
     end_a, end_b = geometry["end_a"], geometry["end_b"]
+    if "arch_buoy" in geometry:
+        return _arch_modular_spec(case, line_types, names)
     line_name = "Flexible riser"
     tether_parts: dict[str, Any] = {}
     line_extra: dict[str, Any] = {}
@@ -887,6 +898,152 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
                 "statics_step2": "Full statics",
                 **line_extra,
             }],
+        },
+        "simulation": {"time_step": 0.1, "stages": [7, 35]},
+    }
+
+
+ARCH_BRIDGE_GAPS = (
+    "not established: static or dynamic results; no OrcaFlex statics run (no licence)",
+    "not carried: the host vessel type (RAOs, displacement); the generator's default "
+    "vessel type is written",
+    "not carried: the Arch drag area moments, drag moment coefficients, hydrodynamic "
+    "inertia, added inertia coefficients, damping, slam and contact data (not catalogued; "
+    "OrcaFlex defaults apply)",
+    "not carried: the umbilical pair on the same arch (data/umbilicals, "
+    "subsea.umbilicals.steep_s_assembly)",
+    "not carried: tether and bridle end orientation angles and the chain's compression "
+    "limit and outer contact diameter",
+    "not carried: the lower line's as-laid seabed friction policy and the spline statics "
+    "starting shape; statics step 1 is Catenary",
+    "not established: tether and bridle breaking load, anchor type and holding capacity",
+)
+
+
+def _arch_modular_spec(case: dict[str, Any], line_types: list[dict[str, Any]],
+                       names: dict[str, str]) -> dict[str, Any]:
+    """A two-line riser on the free 6D buoy of a mid-water arch, with its chain.
+
+    The upper line runs from the host to the buoy, the lower line from the
+    buoy to the seabed anchor; the tethers run from a free End A to the
+    anchor and the bridles from the buoy to each tether's End A. The chain's
+    drag acts on its drag diameters, so the bridge keeps the drag per metre
+    on the OD: ``Cd_OD = Cd D_drag / OD``. Segment lengths are 1 m or the
+    section length if shorter. ``ARCH_BRIDGE_GAPS`` names what is not carried.
+    """
+    geometry, materials, env, soil = (case["geometry"], case["materials"],
+                                      case["environment"], case["soil"])
+    arch, moorings, lower = geometry["arch_buoy"], geometry["arch_moorings"], geometry["lower_line"]
+    buoy = arch["buoy"]
+    end_a, end_b = geometry["end_a"], geometry["end_b"]
+    chain = moorings["line_type"]
+    od = chain["outer_diameter_m"]
+    chain_name = "lt_chain"
+    line_types = [*line_types, {
+        "name": chain_name,
+        "description": chain["name"],
+        "outer_diameter": od,
+        "inner_diameter": 0.0,
+        "mass_per_length": chain["mass_per_length_kg_m"] / 1000.0,
+        "bending_stiffness": chain["bending_stiffness_nm2"] / 1000.0,
+        "axial_stiffness": chain["axial_stiffness_n"] / 1000.0,
+        "torsional_stiffness": 0.0,
+        "poisson_ratio": 0.5,
+        "drag_coefficient": chain["normal_drag_coefficient"] * chain["normal_drag_diameter_m"] / od,
+        "axial_drag_coefficient": chain["axial_drag_coefficient"]
+        * chain["axial_drag_diameter_m"] / od,
+        "added_mass_coefficient": chain["normal_added_mass_coefficient"],
+        "axial_added_mass_coefficient": chain["axial_added_mass_coefficient"],
+        "seabed_lateral_friction": soil["lateral_friction"],
+    }]
+
+    def sections(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [{"line_type": names[s["line_type"]], "length": s["length_m"],
+                 "segment_length": min(1.0, s["length_m"])} for s in items]
+
+    def chain_line(item: dict[str, Any], end_a: dict[str, Any],
+                   end_b: dict[str, Any]) -> dict[str, Any]:
+        return {"name": item["line_name"], "end_a": end_a, "end_b": end_b,
+                "sections": [{"line_type": chain_name, "length": item["length_m"],
+                              "segment_length": min(1.0, item["length_m"])}],
+                "contents": {"density": 0.0}}
+
+    tethers = [chain_line(t, {"type": "free", "position": list(t["end_a"]["free_position_m"])},
+                          {"type": "anchor", "position": list(t["end_b"]["position_m"]),
+                           "azimuth": t["end_b"]["azimuth_deg"],
+                           "declination": t["end_b"]["declination_deg"]})
+               for t in moorings["tethers"]]
+    bridles = [chain_line(b, {"type": "buoy", "name": buoy,
+                              "position": list(b["end_a"]["position_on_buoy_m"])},
+                          {"type": "line", "name": b["end_b"]["line"], "position": [0.0, 0.0, 0.0],
+                           "z_relative_to": b["end_b"]["line_end"]})
+               for b in moorings["bridles"]]
+    lower_contents = lower["contents"]
+    # The generator has no steep-S label; the label does not change the built
+    # lines (the umbilical writer uses the same one).
+    label = {"steep_s": "steep_wave"}[geometry["configuration"]]
+    return {
+        "metadata": {"name": case["case_id"],
+                     "description": f"Flexible {geometry['configuration']} riser on a mid-water arch",
+                     "structure": "riser", "operation": "production",
+                     "project": "Flexible riser database (#7291)", "version": "1.0"},
+        "environment": {
+            "water": {"depth": env["water_depth_m"], "density": env["water_density_kg_m3"] / 1000.0},
+            "seabed": {"type": "flat",
+                       "stiffness": {"normal": soil["normal_stiffness_n_m_m2"] / 1000.0,
+                                     "shear": soil["shear_stiffness_n_m_m2"] / 1000.0}},
+            "waves": {"type": "dean_stream", "height": env["waves"]["height_m"],
+                      "period": env["waves"]["period_s"],
+                      "direction": env["waves"]["direction_deg"], "stream_order": 5},
+            "current": {"speed": 0, "direction": 0},
+            "wind": {"speed": 0, "direction": 0},
+        },
+        "riser": {
+            "vessel": {"name": "Host", "type_name": "Vessel Type1",
+                       "position": list(end_a["host_position_m"]),
+                       "orientation": [0, 0, end_a["host_heading_deg"]]},
+            "buoys": [{
+                "name": buoy, "connection": "Free",
+                "position": list(arch["buoy_initial_position_m"]),
+                "mass": arch["buoy_mass_kg"] / 1000.0,
+                "moments_of_inertia": [v / 1000.0 for v in arch["moments_of_inertia_kg_m2"]],
+                "centre_of_mass": list(arch["centre_of_mass_m"]),
+                "volume": arch["buoy_volume_m3"], "height": arch["height_m"],
+                "centre_of_volume": list(arch["centre_of_volume_m"]),
+                "drag_area": list(arch["drag_area_m2"]),
+                "drag_coefficient": list(arch["drag_coefficient"]),
+                "added_mass_coefficient": list(arch["added_mass_coefficient"]),
+            }],
+            "line_types": line_types,
+            "lines": [
+                {"name": case["sources"]["line_name"],
+                 "configuration": label,
+                 "end_a": {"type": "vessel", "name": "Host",
+                           "position": list(end_a["position_on_host_m"]),
+                           "azimuth": end_a["azimuth_deg"],
+                           "declination": end_a["declination_deg"]},
+                 "end_b": {"type": "buoy", "name": buoy, "position": list(end_b["position_m"]),
+                           "azimuth": end_b["azimuth_deg"],
+                           "declination": end_b["declination_deg"]},
+                 "sections": sections(geometry["sections"]),
+                 "contents": {"density": materials["contents"]["density_kg_m3"] / 1000.0,
+                              "pressure": materials["contents"]["pressure_pa"] / 1000.0},
+                 "statics_method": "Catenary", "statics_step2": "Full statics"},
+                {"name": lower["line_name"],
+                 "configuration": label,
+                 "end_a": {"type": "buoy", "name": buoy,
+                           "position": list(lower["end_a"]["position_on_buoy_m"]),
+                           "azimuth": lower["end_a"]["azimuth_deg"],
+                           "declination": lower["end_a"]["declination_deg"]},
+                 "end_b": {"type": "anchor", "position": list(lower["end_b"]["position_m"]),
+                           "azimuth": lower["end_b"]["azimuth_deg"],
+                           "declination": lower["end_b"]["declination_deg"]},
+                 "sections": sections(lower["sections"]),
+                 "contents": {"density": lower_contents["density_kg_m3"] / 1000.0,
+                              "pressure": lower_contents["pressure_pa"] / 1000.0},
+                 "statics_method": "Catenary", "statics_step2": "Full statics"},
+                *tethers, *bridles,
+            ],
         },
         "simulation": {"time_step": 0.1, "stages": [7, 35]},
     }

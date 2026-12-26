@@ -1055,6 +1055,8 @@
                 "bending_stiffness_nm2",
                 "normal_drag_coefficient",
                 "axial_drag_coefficient",
+                "normal_drag_diameter_m",
+                "axial_drag_diameter_m",
                 "normal_added_mass_coefficient",
                 "axial_added_mass_coefficient"
               ],
@@ -1086,6 +1088,14 @@
                 "axial_drag_coefficient": {
                   "type": "number",
                   "minimum": 0
+                },
+                "normal_drag_diameter_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "axial_drag_diameter_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "normal_added_mass_coefficient": {
                   "type": "number",
