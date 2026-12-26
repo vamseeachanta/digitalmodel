@@ -3,5 +3,10 @@
     "change": "Initial module report for the shared sacrificial-anode formula kernel: code review, hand-calculated worked example and two sweeps. Anode counts no longer add an anode when the demand is an exact multiple of the unit output or mass: binary rounding made 2.1 A at 0.7 A per anode a quotient of 3.0000000000000004, and the ceiling returned 4 anodes instead of 3.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "After-merge review of #7229. Revision A said every sacrificial-anode route counts anodes through the kernel; three did not. pipeline_cp.anode_spacing, api_rp_1632.number_of_anodes and the pipeline_anode_bank mass count now use the kernel ceiling: 2.1 A at 0.7 A per anode gives 3 anodes in anode_spacing, not 4. Counting sites still outside the kernel are recorded as finding F6. F3 is answered from DNV-RP-B401 (2010) 6.4.5.",
+    "date": "2026-12-25",
+    "revision": "B"
   }
 ]

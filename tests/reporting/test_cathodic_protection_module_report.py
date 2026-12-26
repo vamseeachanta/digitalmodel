@@ -128,3 +128,48 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_finding_labels_agree_with_summary():
+    # Section 1 and the README call F3 answered and F2, F4, F5, F6 open;
+    # the section 8 labels must say the same (second read of #7756, point 1).
+    import re
+
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    labels = dict(re.findall(r"<b>(F[1-6]), (open|fixed|answered)\.</b>", text))
+    assert labels == {"F1": "fixed", "F2": "open", "F3": "answered",
+                      "F4": "open", "F5": "open", "F6": "open"}
+    assert "F3 is answered from DNV-RP-B401 (2010) 6.4.5; F2, F4, F5 and F6 are open" in text
+    readme = " ".join((REPORT / "README.md").read_text(encoding="utf-8").split())
+    assert "one finding answered from DNV-RP-B401 (2010) 6.4.5 and four open findings" in readme
+
+
+def test_api_rp_1632_statement_matches_code(monkeypatch):
+    # Section 2 says api_rp_1632 computes its own demand, resistance and output
+    # dE / (2 R), half the kernel's dE / R, and takes only the count from the
+    # kernel (second read of #7756, point 2).
+    from digitalmodel.cathodic_protection import _kernels as kernel
+    from digitalmodel.cathodic_protection import api_rp_1632 as api
+
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<code>api_rp_1632</code> is the exception" in text
+    r = api.anode_resistance_vertical_rod(10.0, 1.5, 0.05)
+    close(r, 10.0 / (2 * math.pi * 1.5) * (math.log(240.0) - 1))  # 4.754106 ohm
+    own = api.current_per_anode("zinc", 10.0, 1.5, 0.05)
+    close(own, 0.25 / (2 * r))  # 0.026293 A
+    close(kernel.anode_current_output(0.25, r), 2 * own)  # 0.052586 A
+
+    calls = []
+
+    def spy(name, fn):
+        def wrapped(*args, **kwargs):
+            calls.append(name)
+            return fn(*args, **kwargs)
+        return wrapped
+
+    for name in kernel.__all__:
+        fn = getattr(kernel, name)
+        if callable(fn):
+            monkeypatch.setattr(kernel, name, spy(name, fn))
+    api.number_of_anodes(10, 21.5, "zinc", 10, 1.5, 0.05)
+    assert calls == ["anodes_for_current"]

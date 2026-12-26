@@ -23,6 +23,7 @@ from digitalmodel.cathodic_protection.f103_tables import (
     mean_current_density, protection_potential,
 )
 from digitalmodel.citations import Citation, validate_citation
+from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit
 
 
@@ -215,7 +216,25 @@ def _search_requirements(
     bank: BankInput, bases: list[dict[str, Any]], structure: PhaseValues,
     total: PhaseValues, required_mass: float, max_count: int, ea: float, ep: float,
 ) -> dict[str, Any]:
-    counts = {"mass": math.ceil(required_mass / bank.anode.net_mass_kg),
+    """Search 1..max_count anodes for the first count that passes every check.
+
+    Domain (``common.validate``): ``required_mass`` [kg] finite and > 0 (it
+    divides the mass score); ``max_count`` a whole number > 0; ``ea`` and
+    ``ep`` [V] finite; the unit net mass of ``bank`` finite and > 0. Booleans,
+    NaN, None, masked, complex, text, timedelta and datetime values are
+    refused. ``bank``, ``bases``, ``structure`` and ``total`` are the
+    validated models built by :func:`design_anode_bank_cp`.
+
+    The mass count uses the kernel's ceiling, so an exact multiple adds no
+    anode: 2.1 kg at 0.7 kg per anode is 3 (#7229 after-merge read).
+    """
+    mass = _v.positive("required_mass", required_mass)
+    unit_mass = _v.positive("net_mass_kg", bank.anode.net_mass_kg)
+    _v.finite("ea", ea)
+    _v.finite("ep", ep)
+    if _v.positive("max_count", max_count) != int(max_count):
+        raise ValueError(f"max_count must be a whole number, got {max_count!r}")
+    counts = {"mass": kernel.anode_count(mass, unit_mass),
               "initial": None, "final": None, "attenuation": None}
     recommended = None
     verification = None

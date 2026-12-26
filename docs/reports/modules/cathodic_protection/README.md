@@ -4,8 +4,10 @@ The [module report](index.html) reviews the shared sacrificial-anode formula
 kernel `src/digitalmodel/cathodic_protection/_kernels.py`, works one synthetic
 anode design by hand (demand, mass, resistance, output and counts), and sweeps
 water resistivity and anode length over radius. It records one fixed defect
-(an extra anode for an exact multiple) and four open findings. The table
-modules and workflows of the package are outside this report.
+(an extra anode for an exact multiple, fixed in the kernel and in three
+routes that counted on their own), one finding answered from DNV-RP-B401
+(2010) 6.4.5 and four open findings. The table modules and workflows of the
+package are outside this report.
 
 Rebuild from the repository root:
 

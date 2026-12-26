@@ -167,55 +167,73 @@ def anode_spacing(
     Anode spacing is determined by the current demand per unit length
     and the current output of each anode.
 
+    Both counts, by current and by pitch, use the kernel's ceiling, so an
+    exact multiple adds no anode: 2.1 A at 0.7 A per anode is 3 anodes,
+    not ``ceil(3.0000000000000004) = 4`` (#7229 after-merge read).
+
     Parameters
     ----------
     pipeline_length_m : float
-        Total pipeline length [m].
+        Total pipeline length [m], finite and > 0.
     current_demand_A : float
-        Total current demand [A].
+        Total current demand [A], finite and >= 0.
     anode_current_output_A : float
-        Current output per anode [A].
+        Current output per anode [A], finite and > 0.
     min_spacing_m : float
-        Minimum allowable spacing [m] (default 100 m).
+        Minimum allowable spacing [m], finite and > 0 (default 100 m).
     max_spacing_m : float
-        Maximum allowable spacing [m] (default 2000 m).
+        Maximum allowable spacing [m], finite, > 0 and >= ``min_spacing_m``
+        (default 2000 m).
+
+    Every input is a Python or NumPy real scalar (``common.validate``):
+    booleans, NaN, infinity, None, masked, complex, text, timedelta and
+    datetime values are refused.
 
     Returns
     -------
     AnodeSpacingResult
-        Spacing, count, and current per anode.
+        Spacing, count, and current per anode. Zero demand gives one anode
+        at the maximum spacing carrying 0 A.
 
     Raises
     ------
+    TypeError
+        If an input is not a real scalar.
     ValueError
-        If the anode output is not finite and positive, or if the minimum
-        pitch limits the count below ``ceil(demand / output)``: a spacing
-        constraint cannot make ``N * output < demand`` adequate (#4276 item 32).
+        If an input is outside the domain above, or if the minimum pitch
+        limits the count below the current count: a spacing constraint
+        cannot make ``N * output < demand`` adequate (#4276 item 32).
     """
-    if not math.isfinite(anode_current_output_A) or anode_current_output_A <= 0:
+    length = _v.positive("pipeline_length_m", pipeline_length_m)
+    demand = _v.non_negative("current_demand_A", current_demand_A)
+    output = _v.positive("anode_current_output_A", anode_current_output_A)
+    min_spacing = _v.positive("min_spacing_m", min_spacing_m)
+    max_spacing = _v.positive("max_spacing_m", max_spacing_m)
+    if max_spacing < min_spacing:
         raise ValueError(
-            f"anode_current_output_A must be finite and positive, got {anode_current_output_A!r}"
+            f"max_spacing_m ({max_spacing:g} m) must be >= min_spacing_m ({min_spacing:g} m)"
         )
-    if current_demand_A <= 0:
+    if demand == 0.0:
         return AnodeSpacingResult(
-            anode_spacing_m=max_spacing_m,
+            anode_spacing_m=max_spacing,
             number_of_anodes=1,
             current_per_anode_A=0.0,
         )
 
-    n_anodes = max(1, math.ceil(current_demand_A / anode_current_output_A))
-    spacing = pipeline_length_m / n_anodes
+    n_needed = max(1, kernel.anodes_for_current(demand, output))
+    spacing = length / n_needed
 
-    # Clamp to min/max
-    spacing = max(min_spacing_m, min(spacing, max_spacing_m))
-    n_anodes = max(1, math.ceil(pipeline_length_m / spacing))
-    if not within_limit(current_demand_A, n_anodes * anode_current_output_A):
+    # Clamp to min/max; the pitch count shares the kernel's ceiling, since
+    # 7000 / (7000 / 27) = 27.000000000000004 in floats.
+    spacing = max(min_spacing, min(spacing, max_spacing))
+    n_anodes = max(1, kernel._ceil_count(length / spacing))
+    if not within_limit(demand, n_anodes * output):
         raise ValueError(
-            f"infeasible: {n_anodes} anodes at the {min_spacing_m:g} m minimum pitch supply "
-            f"{n_anodes * anode_current_output_A:g} A, below the {current_demand_A:g} A demand "
-            f"({math.ceil(current_demand_A / anode_current_output_A)} anodes needed)"
+            f"infeasible: {n_anodes} anodes at the {min_spacing:g} m minimum pitch supply "
+            f"{n_anodes * output:g} A, below the {demand:g} A demand "
+            f"({n_needed} anodes needed)"
         )
-    current_per_anode = current_demand_A / n_anodes
+    current_per_anode = demand / n_anodes
 
     return AnodeSpacingResult(
         anode_spacing_m=spacing,
