@@ -65,6 +65,13 @@ def test_arch_hydrodynamics_match_the_model(catalogue, row_id):
     assert hyd["added_mass_coefficient"] == buoy["AddedMassCoefficient"]
     assert hyd["hydrodynamic_inertia_kg_m2"] == [v * TE for v in buoy["HydrodynamicInertia"]]
     assert hyd["added_inertia_coefficient"] == buoy["AddedInertiaCoefficient"]
+    # Damping, slam and seabed contact (OrcaFlex SI kN/(m/s) and kN.m/(rad/s) to N).
+    assert hyd["unit_damping_force_n_s_m"] == [v * KN for v in buoy["UnitDampingForce"]]
+    assert hyd["unit_damping_moment_n_m_s_rad"] == [v * KN for v in buoy["UnitDampingMoment"]]
+    assert hyd["slam_area_m2"] == buoy["LumpedBuoySlamArea"]
+    assert hyd["slam_force_data_entry"] == buoy["LumpedBuoySlamForceDataEntry"]
+    assert hyd["slam_force_data_exit"] == buoy["LumpedBuoySlamForceDataExit"]
+    assert hyd["seabed_friction_coefficient"] == buoy["SeabedFrictionCoefficient"]
 
 
 @pytest.mark.parametrize("row_id", sorted(ROWS))

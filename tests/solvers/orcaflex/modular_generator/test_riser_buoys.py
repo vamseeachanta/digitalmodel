@@ -442,3 +442,56 @@ def test_buoy_moment_hydrodynamics_validated(example, field, value):
     data["riser"]["buoys"][0][field] = value
     with pytest.raises(ValidationError, match=field):
         ProjectInputSpec(**data)
+
+
+# Damping, slam and seabed contact (#7296): optional, emitted under the native
+# lumped-buoy data names in the native key order. Values are illustrative.
+CONTACT_VECTORS = {
+    "unit_damping_force": ("UnitDampingForce", [1.0, 2.0, 3.0]),
+    "unit_damping_moment": ("UnitDampingMoment", [4.0, 5.0, 6.0]),
+}
+CONTACT_SCALARS = {
+    "slam_area": ("LumpedBuoySlamArea", 7.0),
+    "slam_force_data_entry": ("LumpedBuoySlamForceDataEntry", 0.5),
+    "slam_force_data_exit": ("LumpedBuoySlamForceDataExit", 0.25),
+    "seabed_friction_coefficient": ("SeabedFrictionCoefficient", 0.3),
+}
+
+
+def test_buoy_contact_data_emitted_in_native_order(example, tmp_path):
+    data = copy.deepcopy(example)
+    for field, (_, value) in {**CONTACT_VECTORS, **CONTACT_SCALARS}.items():
+        data["riser"]["buoys"][0][field] = value
+    includes = _generate(data, tmp_path / "out")
+    emitted = _load(includes / "06_riser_buoys.yml")["6DBuoys"][0]
+    native = list(_load(NATIVE_BUOYS)["6DBuoys"][0])
+    for field, (key, value) in {**CONTACT_VECTORS, **CONTACT_SCALARS}.items():
+        assert emitted[key] == value, key
+    assert set(emitted) <= set(native)
+    order = [k for k in emitted if k in native]
+    assert order == [k for k in native if k in order]
+
+
+def test_buoy_contact_data_omitted_when_not_given(example, tmp_path):
+    includes = _generate(example, tmp_path / "out")
+    emitted = _load(includes / "06_riser_buoys.yml")["6DBuoys"][0]
+    keys = {key for key, _ in {**CONTACT_VECTORS, **CONTACT_SCALARS}.values()}
+    assert not keys & set(emitted)
+
+
+@pytest.mark.parametrize("field", sorted(CONTACT_VECTORS))
+@pytest.mark.parametrize("value", ([-1, 0, 0], [1, 1], [1, 1, float("nan")]))
+def test_buoy_damping_validated(example, field, value):
+    data = copy.deepcopy(example)
+    data["riser"]["buoys"][0][field] = value
+    with pytest.raises(ValidationError, match=field):
+        ProjectInputSpec(**data)
+
+
+@pytest.mark.parametrize("field", sorted(CONTACT_SCALARS))
+@pytest.mark.parametrize("value", (-0.1, float("inf"), float("nan")))
+def test_buoy_slam_and_friction_validated(example, field, value):
+    data = copy.deepcopy(example)
+    data["riser"]["buoys"][0][field] = value
+    with pytest.raises(ValidationError, match=field):
+        ProjectInputSpec(**data)
