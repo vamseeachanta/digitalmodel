@@ -3,7 +3,10 @@
 Cited umbilical line types and the configurations that use them (#7296). Load
 them with `digitalmodel.subsea.umbilicals.umbilical_catalogue.load_umbilicals`;
 write a configuration as a solver-neutral case spec with `base_case_spec` and
-expand it with `expand_matrix`.
+expand it with `expand_matrix`. `load_case_specs` puts the environmental load
+cases of `digitalmodel.data_systems.environmental_load_cases.generate_cases`
+into one configuration, with the caller's wave theory and current profile;
+vessel motion at the host end is not established.
 
 | Line type | Role | OD (m) | Mass in air (kg/m) | EI (kN m^2) | EA (MN) | MBR (m) |
 |---|---|---|---|---|---|---|

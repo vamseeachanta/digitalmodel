@@ -14,8 +14,9 @@ What this module does not establish:
   CWP, sonar-dome (bulb) transverse area ABT and its centre height hB,
   immersed transom area AT, and the stern-shape coefficient Cstern
   (J. Holtrop and G.G.J. Mennen, Int. Shipbuilding Progress 29 (335), 1982,
-  pp. 166-167). The hull IGES on the same page defines the first four; they
-  are not integrated here.
+  pp. 166-167). The hull IGES on the same page defines the first four; the
+  run recorded in ``dtmb5415_hull_integration.yaml`` integrates them
+  (``integrated_hull_inputs``). Cstern is not established by it.
 
 The page repeats the FORCE model speeds (0.86, 1.75, 2.57 m/s) and Fn for the
 INSEAN (Lpp 5.719 m) and IIHR (Lpp 3.048 m) models. Fn on Lpp and the stated
@@ -36,10 +37,11 @@ G = 9.80665
 
 _FIXTURE = ("tests", "fixtures", "test_vectors", "marine",
             "dtmb5415_particulars.yaml")
+_HULL_FIXTURE = "dtmb5415_hull_integration.yaml"
 
 #: Holtrop-Mennen inputs the SIMMAN 2008 page does not state.
 _HOLTROP_GAPS = {
-    "cwp": "waterplane coefficient: not stated; needs the hull IGES integrated",
+    "cwp": "waterplane coefficient: not stated; integrated from the hull IGES (integrated_hull_inputs)",
     "abt_m2": "sonar-dome transverse area at the stem: not stated",
     "hb_m": "centre height of ABT above the keel: not stated",
     "at_m2": "immersed transom area at rest: not stated",
@@ -103,3 +105,32 @@ def prismatic_coefficient(condition_id: str = "full_scale") -> float:
 def holtrop_input_gaps() -> Dict[str, str]:
     """Holtrop-Mennen inputs that are not established for DTMB 5415."""
     return dict(_HOLTROP_GAPS)
+
+
+def integrated_hull_inputs(condition_id: str = "full_scale") -> Dict:
+    """CWP, ABT, hB and AT integrated from the SIMMAN 2008 hull IGES.
+
+    The run is at the INSEAN model (scale 24.830, draft 0.248 m); full scale
+    is that run scaled by 24.830 (areas by its square). ``abt_m2`` is 0: the
+    still-water line meets the stem forward of the sonar-dome nose, so the
+    section there has no immersed area, and ``hb_m`` is ``None``. Only the
+    ``full_scale`` and ``insean_pmm_bare`` conditions are covered.
+    """
+    if condition_id not in ("full_scale", "insean_pmm_bare"):
+        raise KeyError(
+            f"{condition_id!r}: the integration is held at the INSEAN draft only; "
+            "one of ['full_scale', 'insean_pmm_bare']"
+        )
+    doc = yaml.safe_load(
+        _fixture_path().with_name(_HULL_FIXTURE).read_text(encoding="utf-8")
+    )
+    res = doc["integration"]["results"]
+    key = "full_scale" if condition_id == "full_scale" else "value"
+    return {
+        "cwp": res["cwp_on_stated_lwl_bwl"]["value"],
+        "abt_m2": res["abt_m2_at_stem"][key],
+        "hb_m": None,
+        "at_m2": res["at_m2"][key],
+        "provenance": "integrated",
+        "iges_sha256": doc["integration"]["iges_sha256"],
+    }
