@@ -1142,6 +1142,21 @@ def test_f110_friction_bounds_are_registered_and_recounted(builder):
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
 
+# #7297: the F109 peak load coefficients (2010 Tables 3-9 and 3-10) are a register row too.
+def test_f109_peak_load_coefficients_are_registered_and_recounted(builder):
+    path = "data/f109_peak_load_coefficients/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline on-bottom stability"
+    # 11 M* rows in each of Tables 3-9 (C_Y*) and 3-10 (C_Z*).
+    assert row["count"] == len(records) == 22
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
 # #7290: the steel lazy-wave riser catalogue is a register row with recounted, cited records.
 def test_steel_lazy_wave_riser_catalogue_is_registered_and_recounted(builder):
     path = "data/steel_lazy_wave_risers/data.json"
