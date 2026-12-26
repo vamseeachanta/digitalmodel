@@ -16,14 +16,15 @@ benchmark holds.
   allowed network domains. The practitioner post (index 1.696 at 20 m,
   0.880 at 40 m and 0.882 at 60 m) is kept as a trend comparison only,
   because its inputs are not published. Its index falls through 1 between
-  20 and 40 m, as the RC solver's does; its reported crown-to-side-lobe
-  change between 40 and 60 m is not checked. In the RC table the solver's
+  20 and 40 m, as the solver's does at high friction and 120 K. The post's
+  reported crown-to-side-lobe change between 40 and 60 m is not checked.
+  In the RC table the solver's
   change lies between 35 and 37.5 m (high friction, dT 120 K) and between
   30 and 40 m in the other three cases.
 - **Hobbs governing mode against the RC solver: the screen is above the solver
   in all 38 rows.** The Hobbs mode 3 post-buckle strain index exceeds the RC
   solver's peak index by at least 0.598. All four finite modes stay above the
-  solver for every RC length from 10 to 80 m, by at least 0.239 (mode 4).
+  solver at every sampled RC length from 10 to 80 m, by at least 0.239 (mode 4).
 - **Non-conservative cases.** The Hobbs periodic ("infinite") mode index
   (0.151 to 0.240) is below the RC solver index in every row, so the periodic
   mode alone does not bound RC-section strain. For RC sections of 2 m (two
@@ -42,27 +43,30 @@ evaluates, for each case's pipe, seabed and loads:
 1. the fully restrained compressive effective force
    `S_eff = EA alpha dT + dp_i A_i (1 - 2 nu) - H`;
 2. the Hobbs (1984) critical force and the utilisation `S_eff / P0_crit` of
-   modes 1 to 4 and the periodic mode (`screen_modes`);
+   modes 1 to 4 and the periodic mode (`critical_state`);
 3. the Hobbs post-buckle state at `P0 = S_eff` (long branch), converted to the
-   RC solver's compressive wall strain `M r_o / EI - N_wall / EA`, with
+   RC solver's compressive wall strain `max(0, M r_o / EI - N_wall / EA)`, with
    `N_wall = -P + p_i A_i - p_e A_o`. The index uses the same divisor,
    `f_y / E = 0.00217`.
 
 Below a mode's critical force (utilisation below 1), Hobbs predicts no
 buckle for that mode. The script then uses the straight-pipe state,
-`P = S_eff` and `M = 0`, so the mode's index is the axial strain alone and its
-`below_rc` flag is still a real comparison. For example, at low friction and
-dT 12 K, S_eff is 765.156 kN: mode 3 is above its critical force (utilisation
+`P = S_eff` and `M = 0`, so only axial compression contributes to the index.
+At low friction and dT 12 K, S_eff is 765.156 kN. Mode 3 is above its
+critical force (utilisation
 1.196) and the periodic mode is below it (utilisation 0.859). The periodic
-mode is then straight, with N_wall = +179.772 kN (tension) and index -0.0287,
-which is below any RC index. All four table cases are above every critical
+mode is then straight, with N_wall = +179.772 kN (tension). The signed
+strain of -6.24403e-5 gives a compressive index of zero. An RC index of
+zero therefore gives equality. All four table cases are above every critical
 force, so no committed row uses this branch.
 
-Accepted input: RC rows with every column of the RC table, numbers given as
-text or real scalars (float, int, NumPy types), `converged` written `True` or
-`False`, and any temperature rise from 0 K upward. A missing column, a value
-that is not a number (empty or `None`) or a non-finite value on a converged
-row raises `ValueError` naming the column.
+The reader expects the RC table columns listed in `RC_COLUMNS`, with a
+case name, a peak location of `crown` or `side_lobe` and `converged` set to
+`True` or `False`. Numeric cells take real scalars or numeric text. Friction
+must be positive. Temperature rise, RC length, effective compression and
+peak index may be zero. If supplied, the strain criterion and divisor must
+match the benchmark. A failed solve may carry a NaN peak index. Its
+comparison flags read `not evaluated` and it contributes no verdict.
 
 A Hobbs index below the RC solver index marks the screening as
 non-conservative for that row, with the criterion `Hobbs index >= RC solver
@@ -89,7 +93,10 @@ Hobbs screening and RC solver range per case. The row-by-row values are in
 
 Closed-form anchors. The periodic minimum is
 `(4/3) k1^(3/4) (3 k2)^(1/4) (EA EI)^(1/4) q_L^(1/2)`, with k1 = 4 pi^2 and
-k2 = 4.7050e-5 (Hobbs 1984, Eqs. 20-25), a coefficient of 2.28891.
+k2 = 4.7050e-5, giving a coefficient of 2.28891. The constants come from
+`global_buckling/models.py`. The attribution to Hobbs (1984), Table 1 and
+Eqs. 20–29, is not established against the original paper because its full
+text was unavailable for this check.
 
 ## Limits of the comparison
 
@@ -102,7 +109,7 @@ k2 = 4.7050e-5 (Hobbs 1984, Eqs. 20-25), a coefficient of 2.28891.
   The finite-mode margin is therefore a bound for this layout. It does not
   show that the two models agree.
 - The RC rows use the Ramberg-Osgood section and Hobbs is elastic. Both
-  indices divide total strain by `f_y / E`.
+  indices divide total compressive strain by `f_y / E`.
 - The RC solver is not run on a long line in this benchmark, so its
   approach to the Hobbs post-buckle force on a long line is not
   established. Earlier long-route runs (4 to 6 km, elastic section) are
@@ -110,6 +117,8 @@ k2 = 4.7050e-5 (Hobbs 1984, Eqs. 20-25), a coefficient of 2.28891.
 - RC sections of 2 m or less are two elements or fewer on the 1 m mesh; the
   1 m case did not converge. The crossing of modes 2 and 4 near 2 m is
   mesh dependent.
+
+Screening result. Verify with a qualified engineer before use.
 
 ## Adding a published value
 

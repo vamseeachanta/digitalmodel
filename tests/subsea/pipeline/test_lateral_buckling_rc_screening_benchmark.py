@@ -6,7 +6,7 @@ Sources and comparators
 * Closed form: fully restrained effective force (classical, as in
   ``fully_restrained_force``) and the Hobbs (1984) periodic-mode minimum
   ``P0 = (4/3) k1^(3/4) (3 k2)^(1/4) (EA EI)^(1/4) q_L^(1/2)``, with
-  k1 = 4 pi^2 and k2 = 4.7050e-5 (Hobbs 1984, Eqs. 20-25), so the coefficient
+  k1 = 4 pi^2 and k2 = 4.7050e-5 (models.py, attributed to Hobbs 1984, Eqs. 20-25), so the coefficient
   is 2.28891.  Hand values below; tolerance rel 1e-4 (hand rounding).
 * RC solver: the committed table ``rc_length_table.csv`` (PR #5844) and two
   live short-section solves (4 m and 2 m).  Both stay below the governing
@@ -276,7 +276,7 @@ def _straight_index(s_eff_N):
     pipe = RCPipe()
     a_o = math.pi / 4.0 * pipe.od_m**2
     n_wall = -s_eff_N + 15e6 * pipe.internal_area_m2 - 1e6 * a_o
-    return -n_wall / pipe.ea_N / (pipe.smys_pa / pipe.e_modulus_pa)
+    return max(0.0, -n_wall) / pipe.ea_N / (pipe.smys_pa / pipe.e_modulus_pa)
 
 
 @pytest.mark.parametrize("name, mode", [
@@ -305,9 +305,10 @@ def test_row_below_a_mode_critical_force_is_screened(name, mode, factor):
         assert not h[f"hobbs_{mode}_buckled"]
         assert h[f"hobbs_{mode}_length_m"] == 0.0
         assert index == pytest.approx(_straight_index(h["s_eff_N"]), rel=1e-12)
-    elif factor > 1.0:
+    else:
         assert h[f"hobbs_{mode}_buckled"] and h[f"hobbs_{mode}_length_m"] > 0.0
-        assert index > _straight_index(h["s_eff_N"])
+        if factor > 1.0:
+            assert index > _straight_index(h["s_eff_N"])
 
 
 def test_straight_pipe_index_hand_value():
@@ -318,10 +319,99 @@ def test_straight_pipe_index_hand_value():
     assert row["s_eff_N"] / 1e3 == pytest.approx(765.156, abs=1e-3)
     assert row["hobbs_infinite_utilisation"] == pytest.approx(0.859, abs=1e-3)
     # straight pipe: N_wall = -765156.234 + 15e6 A_i - 1e6 A_o = +179772.113 N
-    # (tension), strain -6.24403e-5, index -6.24403e-5 / (450e6 / 207e9)
-    assert row["hobbs_infinite_index"] == pytest.approx(-0.0287225, abs=1e-7)
+    # Tension gives -6.24403e-5 before the RC solver's compression-only cutoff.
+    assert row["hobbs_infinite_index"] == 0.0
     assert row["hobbs_infinite_below_rc"]
     assert row["hobbs_3_utilisation"] == pytest.approx(1.196, abs=1e-3)
+    rows[0]["peak_index"] = 0
+    assert screening.compare(rows)[0]["hobbs_infinite_below_rc"] is False
+
+
+def test_zero_driving_force_is_straight_in_every_mode():
+    # At zero pressure, tension and temperature rise, S_eff and N_wall are zero.
+    loads = OperatingLoads(internal_pressure_pa=0, lay_tension_N=0, temperature_rise_K=0)
+    row = dict(_rc_rows()[0], temperature_rise_K=0, peak_index=0, rc_length_m=0)
+    (out,) = screening.compare([row], loads=loads)
+    assert out["s_eff_N"] == 0
+    for mode in screening.MODES:
+        tag = f"hobbs_{mode.value}"
+        assert out[tag + "_utilisation"] == out[tag + "_index"] == 0
+        assert out[tag + "_below_rc"] is False
+
+
+@pytest.mark.parametrize("key,bad", [
+    ("criterion", "other"), ("allowable_strain", 0.02),
+    ("case", ""), ("peak_location", None), ("peak_location", "unknown"),
+    ("converged", None), ("converged", "TRUE"), ("converged", 1),
+    ("peak_index", True), ("peak_index", np.bool_(False)),
+    ("peak_index", np.complex128(1 + 2j)), ("peak_index", -1),
+    ("temperature_rise_K", False), ("rc_length_m", -1), ("rc_length_m", 10**400),
+    ("lateral_friction", True), ("axial_friction", True),
+])
+def test_invalid_rc_cells_are_refused(key, bad):
+    with pytest.raises(ValueError, match=key):
+        screening.compare([{**_rc_rows()[0], key: bad}])
+
+
+@pytest.mark.parametrize("index", [float("nan"), 0.5])
+def test_failed_solve_has_no_verdict(index):
+    row = dict(_rc_rows()[0], converged=False, peak_index=index)
+    (out,) = screening.compare([row])
+    for mode in screening.MODES:
+        key = f"hobbs_{mode.value}_below_rc"
+        assert out[key] is None
+        assert screening.format_row(out)[key] == "not evaluated"
+
+
+@pytest.mark.parametrize("change", ["extra", "duplicate"])
+def test_reader_refuses_ambiguous_fields(tmp_path, change):
+    path = tmp_path / "rc_length_table.csv"
+    header, first = (DOC_DIR / path.name).read_text(encoding="utf-8").splitlines()[:2]
+    if change == "duplicate":
+        header += ",peak_index"
+    path.write_text(f"{header}\n{first},0\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="fields|duplicate"):
+        screening.read_rc_table(path)
+
+
+@pytest.mark.parametrize("pipe,loads,key", [
+    (RCPipe(od_m=True), LOADS, "od_m"),
+    (RCPipe(), OperatingLoads(temperature_rise_K=True), "temperature_rise_K"),
+    (RCPipe(smys_pa=1e-300), LOADS, "index"),
+])
+def test_direct_screen_refuses_boolean_properties_and_overflow(pipe, loads, key):
+    with pytest.raises(ValueError, match=key):
+        screening.hobbs_screening(pipe, loads, 0.6, 0.4)
+
+
+def test_false_pipe_is_not_a_default_section():
+    with pytest.raises(ValueError, match="pipe"):
+        screening.compare(_rc_rows()[:1], pipe=False)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.complex128(1 + 2j)])
+def test_direct_screen_refuses_non_real_friction(bad):
+    with pytest.raises(ValueError, match="lateral_friction"):
+        screening.hobbs_screening(RCPipe(), LOADS, bad, 0.4)
+
+
+def test_summary_uses_input_case_and_governing_mode(tmp_path, capsys):
+    # Equal friction gives mode 4 the lowest critical force. Choose an RC
+    # index midway between modes 4 and 3 to distinguish their verdicts.
+    h = screening.hobbs_screening(RCPipe(), LOADS, 1, 1)
+    assert h["governing_mode"] == "4"
+    index = (h["hobbs_4_index"] + h["hobbs_3_index"]) / 2
+    row = dict(_rc_rows()[0], case="equal", temperature_rise_K=120,
+               axial_friction=1, lateral_friction=1, peak_index=index)
+    with (tmp_path / "rc_length_table.csv").open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(row))
+        writer.writeheader()
+        writer.writerow(row)
+    assert screening.main(["--out", str(tmp_path)]) == 0
+    summary = capsys.readouterr().out
+    assert "| equal | 4403.2 | 4 |" in summary
+    assert "low_friction" not in summary
+    assert "below the RC solver in 1 converged rows" in summary
 
 
 def test_main_refuses_a_header_only_table(tmp_path):
@@ -422,7 +512,25 @@ STATUSES = {"values_entered", "trend_only", "not_established"}
 
 
 def test_published_register_entries_are_sourced():
-    reg = yaml.safe_load((DOC_DIR / "published_rc_cases.yaml").read_text(encoding="utf-8"))
+    _check_register(_register())
+
+
+@pytest.mark.parametrize("key,bad", [
+    ("location", ""), ("unit", " "), ("quantity", None), ("value", True),
+    ("tolerance", None), ("tolerance", -1), ("tolerance", math.nan),
+])
+def test_register_refuses_unusable_source_data(key, bad):
+    reg = _register()
+    value = dict(quantity="radius", unit="m", location="Table 1", value=100, tolerance=0.01)
+    source = next(s for s in reg["sources"] if s["url"])
+    source.update(status="values_entered", values=[value])
+    _check_register(reg)
+    value[key] = bad
+    with pytest.raises(AssertionError, match=key):
+        _check_register(reg)
+
+
+def _check_register(reg):
     assert reg["schema_version"] == 1
     ids = [s["id"] for s in reg["sources"]]
     assert len(ids) == len(set(ids))
@@ -433,9 +541,12 @@ def test_published_register_entries_are_sourced():
             assert s["url"], s["id"]
             assert s["values"], s["id"]
             for v in s["values"]:
-                for key in ("quantity", "value", "unit", "location", "tolerance"):
-                    assert key in v, (s["id"], key)
-                assert math.isfinite(float(v["value"]))
+                for key in ("quantity", "unit", "location"):
+                    assert isinstance(v.get(key), str) and v[key].strip(), (s["id"], key)
+                for key in ("value", "tolerance"):
+                    number = v.get(key)
+                    assert type(number) in (int, float) and math.isfinite(number), (s["id"], key)
+                assert v["tolerance"] >= 0, (s["id"], "tolerance")
         else:
             assert len(s["gap"].strip()) > 20, s["id"]
         if s["status"] == "trend_only":

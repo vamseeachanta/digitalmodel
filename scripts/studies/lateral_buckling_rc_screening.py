@@ -7,10 +7,10 @@ screening digitalmodel already computes for the same pipe, seabed and loads:
 * the fully restrained effective force ``S_eff`` (tension positive in the RC
   module, reported here as compression);
 * the Hobbs (1984) critical force and utilisation ``S_eff / P0_crit`` of every
-  mode (:func:`screen_modes`);
+  mode (:func:`critical_state`);
 * the Hobbs post-buckle state at ``P0 = S_eff`` (long branch of
   :func:`equilibria_at_temperature`), converted to the RC module's compressive
-  wall strain ``M r_o / EI - N_wall / EA`` with
+  wall strain ``max(0, M r_o / EI - N_wall / EA)`` with
   ``N_wall = -P + p_i A_i - p_e A_o`` and the same index ``strain / (f_y / E)``.
   Below a mode's critical force (utilisation < 1) Hobbs predicts no buckle; the
   mode then takes the straight-pipe state ``P = S_eff``, ``M = 0`` (axial strain
@@ -34,15 +34,17 @@ import numbers
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
+
+from digitalmodel.common import validate
 from digitalmodel.subsea.pipeline.global_buckling import (
     HobbsMode,
     PipeSection,
     SoilResistance,
+    critical_state,
     equilibria_at_temperature,
-    screen_modes,
 )
 from digitalmodel.subsea.pipeline.global_buckling.residual_curvature import (
-    TABLE_CASES,
     OperatingLoads,
     RCPipe,
     fully_restrained_force,
@@ -58,6 +60,11 @@ TABLE_LOADS = OperatingLoads(as_laid_internal_pressure_pa=0.0,
 
 def hobbs_pipe(pipe: RCPipe) -> PipeSection:
     """The RC pipe as a Hobbs section (same A_s, I, r_o, W and alpha)."""
+    if not isinstance(pipe, RCPipe):
+        raise ValueError("pipe must be an RCPipe")
+    for key, value in vars(pipe).items():
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError(f"{key} cannot be boolean")
     return PipeSection(
         e_modulus_pa=pipe.e_modulus_pa,
         area_m2=pipe.area_m2,
@@ -71,23 +78,36 @@ def hobbs_pipe(pipe: RCPipe) -> PipeSection:
 def hobbs_screening(pipe: RCPipe, loads: OperatingLoads, mu_l: float,
                     mu_a: float) -> dict:
     """Closed-form screening of one case in the RC module's strain convention."""
-    s_eff = -fully_restrained_force(pipe, loads)  # compression positive
     hp = hobbs_pipe(pipe)
-    soil = SoilResistance(axial_friction=mu_a, lateral_friction=mu_l)
-    eps_y = pipe.smys_pa / pipe.e_modulus_pa
+    if not isinstance(loads, OperatingLoads):
+        raise ValueError("loads must be OperatingLoads")
+    for key, value in vars(loads).items():
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError(f"{key} cannot be boolean")
+    s_eff = -fully_restrained_force(pipe, loads)  # compression positive
+    if not math.isfinite(s_eff) or s_eff < 0:
+        raise ValueError("s_eff_N must be finite and non-negative")
+    try:
+        soil = SoilResistance(
+            axial_friction=validate.positive("axial_friction", mu_a),
+            lateral_friction=validate.positive("lateral_friction", mu_l),
+        )
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    eps_y = validate.positive("yield strain", pipe.smys_pa / pipe.e_modulus_pa)
     p_i = loads.internal_pressure_at(1.0)
     p_e = loads.external_pressure_pa
     a_o = math.pi / 4.0 * pipe.od_m**2
     out: dict = {"s_eff_N": s_eff}
-    screens = {s.mode: s for s in screen_modes(hp, soil, s_eff)}
-    out["governing_mode"] = min(
-        screens.values(), key=lambda s: s.critical_state.far_field_force_N
-    ).mode.value
+    # screen_modes requires positive compression. Its critical forces
+    # also define utilisation at zero load, where all modes are straight.
+    critical = {m: critical_state(hp, soil, m).far_field_force_N for m in MODES}
+    out["governing_mode"] = min(critical, key=critical.get).value
     d_t_equiv = s_eff / (hp.EA * hp.thermal_expansion_per_K)
     for mode in MODES:
         tag = mode.value
-        out[f"hobbs_{tag}_p0_crit_N"] = screens[mode].critical_state.far_field_force_N
-        out[f"hobbs_{tag}_utilisation"] = screens[mode].utilisation
+        out[f"hobbs_{tag}_p0_crit_N"] = critical[mode]
+        out[f"hobbs_{tag}_utilisation"] = s_eff / critical[mode]
         states = equilibria_at_temperature(hp, soil, d_t_equiv, mode)
         if states:  # long (post-snap) branch, or the turning point itself
             state = states[-1]
@@ -96,12 +116,13 @@ def hobbs_screening(pipe: RCPipe, loads: OperatingLoads, mu_l: float,
         else:  # below this mode's critical force: the pipe stays straight
             force, moment, length, amplitude = s_eff, 0.0, 0.0, 0.0
         n_wall = -force + p_i * pipe.internal_area_m2 - p_e * a_o
-        strain = moment * (pipe.od_m / 2.0) / pipe.ei_Nm2 - n_wall / pipe.ea_N
+        # residual_curvature._screen counts compression only.
+        strain = max(moment * hp.outer_radius_m / pipe.ei_Nm2 - n_wall / pipe.ea_N, 0.0)
         out[f"hobbs_{tag}_buckled"] = bool(states)
         out[f"hobbs_{tag}_length_m"] = length
         out[f"hobbs_{tag}_amplitude_m"] = amplitude
         out[f"hobbs_{tag}_strain"] = strain
-        out[f"hobbs_{tag}_index"] = strain / eps_y
+        out[f"hobbs_{tag}_index"] = validate.finite(f"hobbs_{tag}_index", strain / eps_y)
     return out
 
 
@@ -118,10 +139,10 @@ def _finite(r: dict, key: str) -> float:
 
 def _number(r: dict, key: str) -> float:
     try:
-        return float(r[key])
-    except (TypeError, ValueError):  # None from a short CSV row, '' or text
-        raise ValueError(
-            f"RC row {r['case']!r}: {key} is not a number ({r[key]!r})") from None
+        value = r[key]
+        return float(value) if isinstance(value, str) else validate.real(key, value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"RC row {r['case']!r}: {key} is not a real number") from None
 
 
 def compare(rc_rows: list[dict], pipe: RCPipe | None = None,
@@ -134,28 +155,48 @@ def compare(rc_rows: list[dict], pipe: RCPipe | None = None,
     straight-pipe index (see the module docstring).  A missing RC column, a
     value that is not a number, or a non-finite input of a converged row
     raises ``ValueError``: a NaN index would otherwise make every ``below_rc`` flag
-    silently False.
+    silently False. A failed solve has no verdict. When supplied, the
+    criterion and allowable strain must match the elastic screening index.
     """
-    pipe = pipe or RCPipe()
+    if pipe is None:
+        pipe = RCPipe()
     cache: dict = {}
     rows = []
     for r in rc_rows:
         missing = [c for c in RC_COLUMNS if c not in r]
         if missing:
             raise ValueError(f"RC row is missing columns {missing}")
+        if r.get("criterion", "strain_limit") != "strain_limit":
+            raise ValueError("criterion must be strain_limit")
+        if not isinstance(r["case"], str) or not r["case"].strip():
+            raise ValueError("RC row needs a non-empty case")
+        if r["peak_location"] not in ("crown", "side_lobe"):
+            raise ValueError("peak_location must be crown or side_lobe")
+        flag = r["converged"]
+        if not isinstance(flag, (bool, np.bool_, str)) or str(flag) not in ("True", "False"):
+            raise ValueError("converged must be True or False")
+        converged = str(flag) == "True"
+        length = _finite(r, "rc_length_m")
+        if length < 0:
+            raise ValueError("rc_length_m must be non-negative")
+        rc_index = _finite(r, "peak_index") if converged else _number(r, "peak_index")
+        if rc_index < 0 or math.isinf(rc_index):
+            raise ValueError("peak_index must be non-negative and finite or NaN on failure")
         key = (_finite(r, "lateral_friction"), _finite(r, "axial_friction"),
                _finite(r, "temperature_rise_K"))
         if key not in cache:
             cache[key] = hobbs_screening(
                 pipe, replace(loads, temperature_rise_K=key[2]), key[0], key[1]
             )
+        # The RC writer rounds the divisor to six significant digits.
+        if "allowable_strain" in r and not math.isclose(
+            _finite(r, "allowable_strain"), pipe.smys_pa / pipe.e_modulus_pa, rel_tol=5e-6
+        ):
+            raise ValueError("allowable_strain must match f_y / E")
         h = cache[key]
-        converged = str(r["converged"]) == "True"
-        # A non-converged row may carry NaN; it is never counted as a bound.
-        rc_index = _finite(r, "peak_index") if converged else _number(r, "peak_index")
         row = {
             "case": r["case"],
-            "rc_length_m": _finite(r, "rc_length_m"),
+            "rc_length_m": length,
             "rc_converged": converged,
             "rc_peak_index": rc_index,
             "rc_peak_location": r["peak_location"],
@@ -166,13 +207,17 @@ def compare(rc_rows: list[dict], pipe: RCPipe | None = None,
             tag = mode.value
             row[f"hobbs_{tag}_utilisation"] = h[f"hobbs_{tag}_utilisation"]
             row[f"hobbs_{tag}_index"] = h[f"hobbs_{tag}_index"]
-            row[f"hobbs_{tag}_below_rc"] = h[f"hobbs_{tag}_index"] < rc_index
+            row[f"hobbs_{tag}_below_rc"] = (
+                h[f"hobbs_{tag}_index"] < rc_index if converged else None
+            )
         rows.append(row)
     return rows
 
 
 def _format_value(v) -> str:
-    if isinstance(v, (bool, str)) or v is None:
+    if v is None:
+        return "not evaluated"
+    if isinstance(v, (bool, str)):
         return str(v)
     if isinstance(v, numbers.Integral):  # int, numpy.int32, ...
         return str(int(v))
@@ -188,7 +233,14 @@ def format_row(row: dict) -> dict:
 
 def read_rc_table(path: Path) -> list[dict]:
     with path.open(newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
+        reader = csv.DictReader(fh)
+        header = reader.fieldnames or []
+        if len(set(header)) != len(header):
+            raise ValueError("duplicate fields in RC table header")
+        rows = list(reader)
+        if any(None in row for row in rows):
+            raise ValueError("extra fields in RC table row")
+        return rows
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -203,24 +255,23 @@ def main(argv: list[str] | None = None) -> int:
         w.writeheader()
         for r in rows:
             w.writerow(format_row(r))
-    pipe = RCPipe()
     md = [
         "| Case | S_eff [kN] | Governing mode | Utilisation (mode 3) "
         "| Hobbs index, modes 1 / 2 / 3 / 4 / periodic |",
         "|---|---|---|---|---|",
     ]
-    for name, mu_l, mu_a, d_t in TABLE_CASES:
-        h = hobbs_screening(pipe, replace(TABLE_LOADS, temperature_rise_K=d_t),
-                            mu_l, mu_a)
+    for h in rows:
+        name = h["case"]
         md.append(
             f"| {name} | {h['s_eff_N'] / 1e3:.1f} | {h['governing_mode']} "
             f"| {h['hobbs_3_utilisation']:.3f} | "
             + " / ".join(f"{h[f'hobbs_{m.value}_index']:.3f}" for m in MODES)
             + " |"
         )
-    print("\n".join(md))
-    below = [r for r in rows if r["rc_converged"] and r["hobbs_3_below_rc"]]
-    print(f"{len(rows)} rows; governing-mode (3) Hobbs index below the RC "
+    # The same case repeats at each RC length.
+    print("\n".join(dict.fromkeys(md)))
+    below = [r for r in rows if r[f"hobbs_{r['governing_mode']}_below_rc"]]
+    print(f"{len(rows)} rows; governing-mode Hobbs index below the RC "
           f"solver in {len(below)} converged rows")
     for m in MODES:
         n = sum(r[f"hobbs_{m.value}_below_rc"] for r in rows if r["rc_converged"])
