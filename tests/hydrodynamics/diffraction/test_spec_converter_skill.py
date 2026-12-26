@@ -53,4 +53,6 @@ def test_unit_box_skill_example(tmp_path, monkeypatch):
         assert recovered.vessel.inertia.mass == 1025
         assert recovered.vessel.inertia.inertia_tensor["Ixx"] == 164  # 1025 × 0.4²
         assert recovered.environment.water_depth == 100
-        assert recovered.wave_headings.values == [0, 90, 180]
+        # The AQWA deck contains the full signed expansion.
+        expected = [-180, -90, 0, 90, 180] if source.suffix == ".dat" else [0, 90, 180]
+        assert recovered.wave_headings.values == expected

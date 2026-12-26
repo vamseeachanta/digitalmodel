@@ -20,7 +20,7 @@ H numbers below point to the [R2 topic index](../research/hydrodynamics-academic
 
 Paths start at `src/digitalmodel/`. The **Direct** column counts primary test files / `test_*` definitions before parametrization. The **Names** column gives the fraction of public top-level functions and classes referenced as Python names or attributes in those files. Imports alone do not count. Methods are discussed below. The primary suite mirrors the module path under `tests/` with a `test_` filename prefix, except for the explicit mappings in [the audit test](../../tests/docs/test_hydrodynamics_coverage_audit.py).
 
-The **Tests** column counts distinct pytest cases that executed code in that module during the call phase of the wider run. A case can reach several modules. Fixtures, imports and subprocesses can contribute to statement and branch coverage without adding a call. The last two percentages report covered / available statements and branches separately. Neither proves engineering correctness.
+The **Tests** column counts distinct pytest cases that executed code in that module during the call phase of the wider run. A case can reach several modules. Fixtures, imports and subprocesses can contribute to statement and branch coverage without adding a call. The last two percentages report covered / available statements and branches separately. Neither proves engineering correctness. The two diffraction rows use the same audit command rerun with Python 3.12.14 on 2026-12-26.
 
 | Component | Module Path | Standards Refs | Direct | Names | Tests | Statements | Branches | Status |
 |---|---|---|---|---|---|---|---|---|
@@ -44,8 +44,8 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 |---|---|---|---|---|---|---|---|---|
 | Radiation and diffraction solve | `hydrodynamics/capytaine/solver.py` | DNV-RP-C205 §§7.1, 7.2.1 | 3/10 | 2/2 (100.0%) | 14 | 63/127 (49.6%) | 20/52 (38.5%) | PARTIAL |
 | Coupled motion RAOs | `hydrodynamics/capytaine/rao.py` | DNV-RP-C205 §7.2.5 | 2/11 | 1/2 (50.0%) | 64 | 53/69 (76.8%) | 20/24 (83.3%) | PARTIAL |
-| Load RAOs and coefficient extraction | `hydrodynamics/diffraction/solver/orcawave_data_extraction.py` | None | 1/17 | 4/4 (100.0%) | 17 | 174/179 (97.2%) | 49/58 (84.5%) | PARTIAL |
-| Diffraction result screening | `hydrodynamics/diffraction/output_validator.py` | None | 1/22 | 2/2 (100.0%) | 40 | 191/198 (96.5%) | 98/108 (90.7%) | PARTIAL |
+| Load RAOs and coefficient extraction | `hydrodynamics/diffraction/solver/orcawave_data_extraction.py` | None | 1/18 | 4/4 (100.0%) | 18 | 234/251 (93.2%) | 81/104 (77.9%) | PARTIAL |
+| Diffraction result screening | `hydrodynamics/diffraction/output_validator.py` | None | 1/22 | 2/2 (100.0%) | 40 | 242/267 (90.6%) | 123/147 (83.7%) | PARTIAL |
 | Mean and slow drift | `orcawave/drift_forces.py` | None | 1/11 | 6/8 (75.0%) | 115 | 161/161 (100.0%) | 52/52 (100.0%) | PARTIAL |
 | Per-axis vessel criteria | `vessel_seakeeping/workflow.py` | DNV-RP-C205 for spectra | 2/12 | 1/1 (100.0%) | 10 | 103/124 (83.1%) | 36/57 (63.2%) | PARTIAL |
 | Crane-tip operating limits | `marine_ops/installation/operability.py` | DNV-RP-H103, DNV-ST-N001 | 1/52 | 3/3 (100.0%) | 92 | 107/107 (100.0%) | 56/56 (100.0%) | PARTIAL |
@@ -130,7 +130,7 @@ The public names below are defined in the modules. Package exports are narrower,
 
 - `CapytaineSolver.solve` and `run_bem_analysis` build radiation and diffraction problems across frequencies, active modes and headings. The [solver notes](../../src/digitalmodel/hydrodynamics/capytaine/docs/agent-pack.md) describe coordinate ordering. Compatibility and synthetic dataset tests cover input and extraction. The optional sphere smoke test skipped.
 - `compute_rao_manual` solves a coupled complex system for each frequency and heading, including six-DOF inputs. Tests cover damping sign, off-diagonal coupling, bad shapes and singular least squares. `compute_rao` delegates to Capytaine and was unexecuted. These implement frequency-domain response, short of the R2 H22 time-domain memory model.
-- `OrcaWaveDataExtractor` reads load RAOs, added mass and damping through `extract_all_rao_data`, `extract_all_added_mass` and `extract_all_damping`. Tests mock OrcFxAPI. Unmatched entries can remain zero. The [conventions guide](../../src/digitalmodel/hydrodynamics/diffraction/docs/rao_conventions.md) helps distinguish excitation forces from motion transfer functions.
+- `OrcaWaveDataExtractor` reads load RAOs, added mass and damping through `extract_all_rao_data`, `extract_all_added_mass` and `extract_all_damping`. Tests mock OrcFxAPI, including selection of the named vessel type and draught. Missing grid cells raise an error. The [conventions guide](../../src/digitalmodel/hydrodynamics/diffraction/docs/rao_conventions.md) helps distinguish excitation forces from motion transfer functions.
 - `OutputValidator.run_all_validations`, `export_report` and `validate_results` check grids, equilibrium, symmetry, amplification and sharp peaks. Resonance tests inject spikes. A peak relative to its neighbors says little about separation from the operating sea.
 - `compute_mean_drift_force`, `newman_approximation`, `full_qtf_slowly_varying` and `compute_wind_current_drift` cover mean loads, a difference-frequency spectrum, standard deviation from a supplied Hermitian quadratic transfer function (QTF) and drag. Pair summation grows quadratically. `test_drift_force_variance.py` compares pair weights and Monte Carlo results. R2 H35/H36 fit this scope. Sum-frequency generation (H38) and higher-order loads (H40) are outside these functions. See the [worked example](../../src/digitalmodel/orcawave/docs/offline-audit-example.md) for yaw-arm assumptions.
 

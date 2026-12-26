@@ -138,6 +138,17 @@ def test_subhourly_file_rejected(rate):
         read_epw(text)
 
 
+def test_subhourly_overcount_and_year_limit():
+    root = Path(__file__).resolve().parents[3]
+    note = root / "changelog.d/8045-epw-subhourly.md"
+    text = (note if note.exists() else root / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "bin hours were inflated by the number of records per hour" in " ".join(text.split())
+    # The old row count for a full half-hourly year cannot produce annual totals.
+    bins = [{"hours": 365 * 24 * 2, "dry_bulb_c": 20, "wet_bulb_c": 14}]
+    with pytest.raises(ValueError, match="8784"):
+        cooling_plant_annual_energy(weather_bins=bins, plant="water_cooled", **BASE)
+
+
 def test_short_header_rejected():
     with pytest.raises(ValueError, match="DATA PERIODS"):
         read_epw("LOCATION,x,,,,1,0,0,0,0\n1999,7,6,1,0,x,14,8,67,82700\n")

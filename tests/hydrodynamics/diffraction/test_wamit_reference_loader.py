@@ -653,7 +653,22 @@ def test_coefficient_source():
     assert "WAMIT User Manual v7, §3.2" in wamit_reference_loader.__doc__
 
 
-def test_int32_length_scale():
+@pytest.fixture
+def weak_promotion():
+    # NumPy 1.24+ offers NumPy 2 scalar promotion as an opt-in.
+    switch = getattr(np, "_set_promotion_state", None)
+    if switch is None:
+        yield
+        return
+    previous = np._get_promotion_state()
+    switch("weak")
+    try:
+        yield
+    finally:
+        switch(previous)
+
+
+def test_int32_length_scale(weak_promotion):
     # WAMIT v7 §3.2, A44 = rho * ULEN**5.
     args = (1025, np.int32(80), 1)
     expected = 3_358_720_000_000
