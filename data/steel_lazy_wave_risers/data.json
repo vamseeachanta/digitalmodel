@@ -30,7 +30,10 @@
         "smys_pa": 450.228e6,
         "material_grade": "not established: the example gives the API RP 2RD SMYS only"
       },
-      "lining": {"thickness_m": 0.003048, "density_kg_m3": 480.554},
+      "lining": {
+        "thickness_m": {"flex_joint": 0.0, "straked": 0.003048, "bare": 0.003048},
+        "density_kg_m3": 480.554
+      },
       "coating_bare": {"thickness_m": 0.006096, "density_kg_m3": 800.923},
       "coating_straked": [
         {"thickness_m": 0.006, "density_kg_m3": 800.923},
@@ -84,8 +87,12 @@
         "model": "elastic",
         "normal_stiffness_n_m_m2": 3.92719e6,
         "shear_stiffness_n_m_m2": 549806.0,
-        "lateral_friction": 0.5,
-        "axial_friction": 0.3,
+        "friction": {
+          "flex_joint": {"lateral": 0.5, "axial": 0.3},
+          "straked": {"lateral": 0.5, "axial": 0.3},
+          "bare": {"lateral": 0.5, "axial": 0.3},
+          "buoyed": {"lateral": 0.5, "axial": 0.5}
+        },
         "soil_type": "not established: the example gives linear elastic stiffness only"
       },
       "source_environment": {

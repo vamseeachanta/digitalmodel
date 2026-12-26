@@ -20,6 +20,11 @@
       "required": ["thickness_m", "density_kg_m3"],
       "properties": {"thickness_m": {"$ref": "#/$defs/pos"}, "density_kg_m3": {"$ref": "#/$defs/pos"}}
     },
+    "friction": {
+      "type": "object", "additionalProperties": false,
+      "required": ["lateral", "axial"],
+      "properties": {"lateral": {"$ref": "#/$defs/nonneg"}, "axial": {"$ref": "#/$defs/nonneg"}}
+    },
     "drag_table": {
       "type": "object", "additionalProperties": false,
       "required": ["source_name", "line_types", "reynolds_number", "cdn"],
@@ -60,7 +65,20 @@
             "material_grade": {"type": "string", "minLength": 1}
           }
         },
-        "lining": {"$ref": "#/$defs/layer"},
+        "lining": {
+          "type": "object", "additionalProperties": false,
+          "required": ["thickness_m", "density_kg_m3"],
+          "properties": {
+            "thickness_m": {
+              "type": "object", "additionalProperties": false,
+              "required": ["flex_joint", "straked", "bare"],
+              "properties": {"flex_joint": {"$ref": "#/$defs/nonneg"},
+                             "straked": {"$ref": "#/$defs/nonneg"},
+                             "bare": {"$ref": "#/$defs/nonneg"}}
+            },
+            "density_kg_m3": {"$ref": "#/$defs/pos"}
+          }
+        },
         "coating_bare": {"$ref": "#/$defs/layer"},
         "coating_straked": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/layer"}},
         "drag_subcritical": {
@@ -145,14 +163,22 @@
         },
         "seabed": {
           "type": "object", "additionalProperties": false,
-          "required": ["model", "normal_stiffness_n_m_m2", "shear_stiffness_n_m_m2", "lateral_friction",
-                       "axial_friction", "soil_type"],
+          "required": ["model", "normal_stiffness_n_m_m2", "shear_stiffness_n_m_m2", "friction",
+                       "soil_type"],
           "properties": {
             "model": {"enum": ["elastic"]},
             "normal_stiffness_n_m_m2": {"$ref": "#/$defs/pos"},
             "shear_stiffness_n_m_m2": {"$ref": "#/$defs/pos"},
-            "lateral_friction": {"$ref": "#/$defs/nonneg"},
-            "axial_friction": {"$ref": "#/$defs/nonneg"},
+            "friction": {
+              "type": "object", "additionalProperties": false,
+              "required": ["flex_joint", "straked", "bare", "buoyed"],
+              "properties": {
+                "flex_joint": {"$ref": "#/$defs/friction"},
+                "straked": {"$ref": "#/$defs/friction"},
+                "bare": {"$ref": "#/$defs/friction"},
+                "buoyed": {"$ref": "#/$defs/friction"}
+              }
+            },
             "soil_type": {"type": "string", "minLength": 1}
           }
         },
