@@ -47,6 +47,8 @@ interpolation) by hand and fixes F46 to F48. Revision Y works the
 example by hand and fixes F49 to F51. Revision Z fixes F3 and F8 (layer input
 errors now name the layer); no computed value changes. Revision AA fixes F5
 (per-layer alpha, unit friction and shaft friction in the result).
+Revision AB fixes F52: Table 4h now shows the `sand_state` rows, not the
+dense-sand sweep of Table 6.
 The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
