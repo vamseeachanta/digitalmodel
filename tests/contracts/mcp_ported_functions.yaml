@@ -7,6 +7,8 @@
 #
 # Fields:
 #   path        import path; a method is written Class.method
+#   call        optional; the reference call's name when two functions share a
+#               last name (default: the function's last name)
 #   tool        MCP tool name; tool_file is the website file that names it
 #   parameters  parameter names in order, as inspect.signature reports them
 #   output      the result checked against ``expected`` (attribute, key or
@@ -319,3 +321,21 @@ functions:
     output: thrust_t
     expected: 27.713139418254762
     source: website parity, tug_rom31_speed_thrust "Fixed pitch, 30 t bollard pull, 25 % speed" (the tool example, tests/parity/mcp-parity/tug_rom31_speed_thrust.json first case); by hand, curve 1 reads 99.7 % at zero speed and 92.1 % at 25 % speed, 30 x 92.1 / 99.7 = 27.713 t (ROM 3.1-99 Figure 5.05, p. 154, digitised values in digitalmodel.tug.rom31_speed_thrust)
+
+  - path: digitalmodel.tug.ufc_beam_coefficients.beam_coefficients
+    call: ufc_beam_coefficients
+    tool: tug_beam_coefficients
+    tool_file: mcp-server/tools/tug-beam-coefficients.js
+    parameters: [wind_ship_type, wind_yaw_row, current_hull, water_depth_m, superstructure_height_m, hull_height_m, superstructure_area_m2, hull_area_m2, longitudinal_area_m2, waterline_length_m, beam_m, draft_m, midship_coefficient, displaced_volume_m3, cg_forward_of_midships_m]
+    output: lateral_coefficient
+    expected: 1.0502145937827743
+    source: website parity, tug_beam_coefficients "UFC 4-159-03 Figure 4-5 destroyer above water and Figure 4-11 FFG-7 in 15 m (the tool example)" (aceengineer-website tests/parity/mcp-parity/tug_beam_coefficients.json first case, cur_cy); engine output of the UFC 4-159-03 current lateral coefficient at T/d 0.2926, the published curve values not re-read here (digitalmodel#7718)
+
+  - path: digitalmodel.tug.rom31_beam_coefficients.beam_coefficients
+    call: rom31_beam_coefficients
+    tool: tug_rom31_beam_coefficients
+    tool_file: mcp-server/tools/tug-rom31-beam-coefficients.js
+    parameters: [wind_lateral_area_m2, ship_length_overall_m, superstructure, loading, current_transverse_factor, length_between_perpendiculars_m, beam_m, draft_m, wind_form_factor, friction_coefficient, cg_forward_of_midships_m]
+    output: lateral_coefficient
+    expected: 1.011298590931846
+    source: website parity, tug_rom31_beam_coefficients "UFC Figure 4-5 destroyer windage on the Figure 4-11 FFG-7 hull, deep water, CG not given (the tool example)" (aceengineer-website tests/parity/mcp-parity/tug_rom31_beam_coefficients.json first case, cur_cy); the current lateral coefficient is C_CT 1.00 in deep water (ROM 3.1-99 Table 4.2, p. 133-135) plus the Table 4.3 friction part 0.011299 at the default C_r 0.004 (p. 135-136) (digitalmodel#7718)

@@ -333,6 +333,24 @@ def _ahead_thrust_at_speed(fn):
     return fn(propeller="fixed_pitch", speed_fraction=0.25, bollard_pull_t=30.0)
 
 
+def _ufc_beam_coefficients(fn):
+    # Tool example: UFC 4-159-03 Figure 4-5 destroyer windage, Figure 4-11 FFG-7 hull in 15 m.
+    return fn(
+        wind_ship_type="typical", wind_yaw_row="others_midships_superstructure", current_hull="series_60",
+        water_depth_m=15.0, superstructure_height_m=23.9, hull_height_m=6.43, superstructure_area_m2=1203.0,
+        hull_area_m2=1036.1, longitudinal_area_m2=2239.0, waterline_length_m=124.36, beam_m=11.58,
+        draft_m=4.389, midship_coefficient=0.78, displaced_volume_m3=3555.7,
+    )["current"]
+
+
+def _rom31_beam_coefficients(fn):
+    # Tool example: the same ship by ROM 3.1-99 Tables 4.1 to 4.3, deep water (C_CT 1.00), CG not given.
+    return fn(
+        wind_lateral_area_m2=2239.0, ship_length_overall_m=135.6, superstructure="centred", loading="full_load",
+        current_transverse_factor=1.0, length_between_perpendiculars_m=124.36, beam_m=11.58, draft_m=4.389,
+    )["current"]
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
@@ -341,7 +359,8 @@ CALLS = {
 
 
 def _id(entry):
-    return entry["path"].rsplit(".", 1)[1]
+    # ``call`` names the reference call when two ported functions share a last name.
+    return entry.get("call", entry["path"].rsplit(".", 1)[1])
 
 
 def _output(result, output):
