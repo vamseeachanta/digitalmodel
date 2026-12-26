@@ -1,1 +1,1 @@
-- `process_diagrams` module report revision B: the reviewed source revision is rebound to main commit 640d3625, which holds the bound bytes; branch commit 81e74a4d was dropped by the squash merge of #8006 (#7985). No reported value changes.
+- `process_diagrams` module report revision B: the reviewed source revision is rebound to main commit 640d3625, which holds the bound bytes; branch commit 81e74a4d was dropped by the squash merge of #8006 (#7985). No reported value changes. A new test checks that the reviewed revision is an ancestor of main.
