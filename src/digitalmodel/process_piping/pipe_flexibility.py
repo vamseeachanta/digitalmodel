@@ -298,7 +298,7 @@ def guided_cantilever_leg(
         utilisation=utilisation,
         anchor_force_n=force,
         second_moment_of_area_m4=inertia,
-        adequate=utilisation <= 1.0,
+        adequate=within_limit(utilisation, 1.0),
     )
 
 
@@ -463,7 +463,9 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         criterion_value = (
             case.outside_diameter_m * 1000.0 * absorbed * 1000.0 / span**2
         )
-        criterion_satisfied = criterion_value <= case.simplified_criterion_constant
+        criterion_satisfied = within_limit(
+            criterion_value, case.simplified_criterion_constant
+        )
         notes.append(
             "ASME B31.3 319.4.1 criterion screened with the caller's constant "
             f"K1 = {case.simplified_criterion_constant:g}; it applies only to a "
@@ -486,7 +488,7 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         "Every leg is screened against the whole free growth of the run; growth "
         "shared between legs is not credited."
     )
-    if not wall.minimum_nominal_thickness_m <= case.nominal_wall_m:
+    if not within_limit(wall.minimum_nominal_thickness_m, case.nominal_wall_m):
         notes.append(
             "Ordered wall is below the B31.3 minimum nominal wall for pressure "
             "containment."
@@ -498,7 +500,9 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         pressure_design_thickness_m=wall.pressure_thickness_m,
         minimum_finished_thickness_m=wall.minimum_finished_thickness_m,
         minimum_nominal_thickness_m=wall.minimum_nominal_thickness_m,
-        nominal_wall_adequate=case.nominal_wall_m >= wall.minimum_nominal_thickness_m,
+        nominal_wall_adequate=within_limit(
+            wall.minimum_nominal_thickness_m, case.nominal_wall_m
+        ),
         available_wall_m=available,
         mawp_pa=mawp,
         free_thermal_growth_m=growth,
