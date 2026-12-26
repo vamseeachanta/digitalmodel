@@ -1,0 +1,1 @@
+- `hydrodynamics.added_resistance` refuses booleans as physical magnitudes and headings; module report revision B records finding F1 as fixed (#7868).
