@@ -396,9 +396,8 @@ CHANGES = [{
     ),
 }]
 SOURCES = [
-    "tests/floating_wind/test_screening_cases.py",
-    "tests/floating_wind/test_economic_consistency.py",
-    "tests/floating_wind/test_reference_checks.py",
+    "tests/floating_wind/test_screening.py",
+    "tests/floating_wind/test_fowt_static_checks.py",
     f"{PACKAGE}/economics.py",
     f"{PACKAGE}/reliability.py",
     f"{PACKAGE}/scaling.py",
