@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import math
 import re
 from dataclasses import dataclass, fields
 from pathlib import Path
@@ -215,6 +216,63 @@ _NUMERIC_CONFIG_COLUMNS = (
     "conductor_moment_capacity_kn_m",
     "flexjoint_angle_rating_deg",
 )
+#: Unit tag per numeric column (#6723 S22-S37): a name ends in it; counts start n_.
+COLUMN_UNITS = {
+    "water_depth_m": "m", "od_mm": "mm", "wt_mm": "mm", "riser_od_in": "in",
+    "n_tensioners": "count", "tensioner_capacity_kips": "kips",
+    "tensioner_stroke_ft": "ft", "tj_stroke_ft": "ft", "n_tension_wires": "count",
+    "moonpool_length_ft": "ft", "moonpool_width_ft": "ft",
+    "drill_floor_elev_ft": "ft", "conductor_moment_capacity_kn_m": "kN*m",
+    "flexjoint_angle_rating_deg": "deg",
+}
+#: Columns that are finite only: no source row states the elevation datum or
+#: sign of ``drill_floor_elev_ft``, so no range is assumed for it.
+_FINITE_ONLY_COLUMNS = ("drill_floor_elev_ft",)
+#: Upper limit of ``flexjoint_angle_rating_deg``: a rotation rating past a
+#: quarter turn has no physical meaning for a flex joint.
+MAX_FLEXJOINT_ANGLE_DEG = 90.0
+
+
+def _check_domain(column: str, value: float) -> None:
+    """Held values: counts whole and >= 1, the angle in (0, 90] deg, else > 0.
+
+    ``value`` is the finite float parsed by :func:`_opt_float`. Raises
+    ``ValueError`` from :mod:`digitalmodel.common.validate` on a refusal.
+    """
+    if column in _FINITE_ONLY_COLUMNS:
+        return
+    if column == "flexjoint_angle_rating_deg":
+        validate.in_range(
+            column, value, 0.0, MAX_FLEXJOINT_ANGLE_DEG, low_inclusive=False
+        )
+        return
+    validate.positive(column, value)
+    if COLUMN_UNITS[column] == "count" and not value.is_integer():
+        raise ValueError(f"{column} must be a whole count, got {value!r}")
+
+
+def _check_row_domains(record: dict, *, table: str) -> None:
+    """Refuse a held numeric cell outside its domain, or a wall past the radius."""
+    for column in COLUMN_UNITS:
+        value = record.get(column)
+        if value is None:
+            continue
+        try:
+            _check_domain(column, value)
+        except ValueError as exc:
+            raise RiserDatabaseError(
+                table=table, reason=f"{column} [{COLUMN_UNITS[column]}]: {exc}"
+            ) from exc
+    od, wt = record.get("od_mm"), record.get("wt_mm")
+    if od is not None and wt is not None:
+        radius = od / 2.0
+        if wt > radius or math.isclose(wt, radius, rel_tol=1e-9):
+            raise RiserDatabaseError(
+                table=table,
+                reason=f"wt_mm {wt!r} must be less than half of od_mm {od!r}",
+            )
+
+
 #: Known tables: csv file, key column, row type. Anything else in the
 #: manifest is rejected (bounded reads: no discovery, no globbing).
 _TABLE_SPECS = {
@@ -288,6 +346,7 @@ def _load_table(
                 record[column] = _opt_float(
                     record[column], table=table, column=column
                 )
+        _check_row_domains(record, table=table)
         if table == "rig_riser_interface":
             _check_capacity_basis(record, table=table)
         row = row_type(**record)
