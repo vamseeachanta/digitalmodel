@@ -541,6 +541,14 @@ functions:
     expected: 5959.040659421058
     source: website parity, pile_axial_capacity_sand_icp05 "Synthetic uniform sand on a 1 m grid, qc 10 MPa, closed-ended 1 m pile at 20 m, delta_f 29 deg (the tool example)" (aceengineer-website#672, merged b143cbe5, tests/parity/mcp-parity/pile_axial_capacity_sand_icp05.json first case, digitalmodel 3a8af295); by hand, Gandina (2018) Table 2.2 closed-ended qb0.1 / qc,avg = max(1 - 0.5 log10(1 / 0.036), 0.3) = max(0.278, 0.3) = 0.3 with qc,avg = 10000 kPa, base 0.3 x 10000 x pi x 1^2 / 4 = 2356.194 kN; the call also checks that base, qc,avg and R* = 0.5 m; the shaft 3602.846 kN is the engine's integral of Table 2.1 on the 1 m grid, not a hand value (synthetic profile, no site data; log read as log10 is an assumption of the module; digitalmodel#7316)
 
+  - path: digitalmodel.power.protection.fault_current.fault_current_point_to_point
+    tool: fault_current_point_to_point
+    tool_file: mcp-server/tools/fault-current-point-to-point.js
+    parameters: [transformer_kva, transformer_percent_z, secondary_volts_ll, primary_volts_ll, primary_short_circuit_a, transformer_percent_r, transformer_percent_x, equipment_rating_a]
+    output: fault_current_a
+    expected: 26834.87976313344
+    source: website parity, fault_current_point_to_point "IAEI Magazine July/August 2018 worked example (the tool example)" (aceengineer-website#634, tests/parity/mcp-parity/fault_current_point_to_point.json first case, digitalmodel 68b0170c); by hand, 1500 kVA at 480 V gives FLA = 1500e3 / (sqrt(3) x 480) = 1804.22 A; the 13200 V source at 6740 A is sqrt(3) x 13.2 x 6740 = 154097 kVA, so %Zs = 100 x 1500 / 154097 = 0.9734 %; total 5.75 + 0.9734 = 6.7234 % and I = 1804.22 x 100 / 6.7234 = 26835 A; the call also checks the infinite-bus value 1804.22 x 100 / 5.75 = 31378 A and that X/R is not established without %R and %X (digitalmodel#8056)
+
   - path: digitalmodel.geotechnical.spudcan_clay_crust.stiff_over_soft_clay_screen
     tool: spudcan_clay_crust_punch_through
     tool_file: mcp-server/tools/spudcan-clay-crust-punch-through.js

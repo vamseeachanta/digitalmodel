@@ -40,12 +40,18 @@ SPEC = kit.ReportSpec(
               "F2 and F3 fixed. The queue rejects invalid inputs and preserves small overloads. "
               "Separate dry-tree and subsea pools give the mobilisation difference in H4. "
               "The reviewed baseline is the revision B merge (#8524). The manifest hashes "
-              "identify the updated sources pending a new main revision."}],
+              "identify the updated sources pending a new main revision."},
+             {"revision": "D", "date": "2026-12-26", "change":
+              "F4 fixed. WellProgram refuses a boolean, fractional or non-numeric well count, "
+              "and the router refuses a fractional configured count instead of truncating it. "
+              "Section 8 records the three refusals; valid-input values are unchanged. "
+              "The reviewed baseline stays at revision C; the manifest hashes identify the "
+              "updated sources pending a new main revision."}],
     readme_intro=("inventories the lifecycle core of\n"
                   "`src/digitalmodel/well_access` (age-banded intervention demand, resource-pool\n"
                   "loading and lifecycle uptime), works a synthetic 10-well field for dry-tree and\n"
                   "subsea access against hand calculations and records findings F1 to F5 (F1\n"
-                  "fixed in revision B, F2 and F3 fixed in C, F4 and F5 open). The\n"
+                  "fixed in revision B, F2 and F3 fixed in C, F4 fixed in D, F5 open). The\n"
                   "demand projection, calibration, recovery comparison and router modules are\n"
                   "outside this revision. Calibration against field history is `NOT_EVALUATED`."),
 )
@@ -137,6 +143,11 @@ def calculate(scratch):
                                                 [replace(pool, available_days_per_year=-1)], life),
             "mobilisation_lead_days": refusal(compute_resource_demand, events, [lwi],
                                                [replace(pool, mobilisation_lead_days=float("nan"))], life),
+        },
+        "f4_refusals": {
+            "n_wells_true": refusal(WellProgram, True, life, AccessClass.DRY_TREE_TLP),
+            "n_wells_2p5": refusal(WellProgram, 2.5, life, AccessClass.DRY_TREE_TLP),
+            "n_wells_string": refusal(WellProgram, "4", life, AccessClass.DRY_TREE_TLP),
         },
         "mobilisation_delta_days": comparison["deltas"]["mobilisation_delta_days"],
         "tight_lwi": asdict(tight),
@@ -230,9 +241,15 @@ def sections(data):
         f"<p>The {kit.source_link('examples/workflows/well-access/input.yml', 'workflow example')} "
         "sets <code>comparison.resources.dry_tree</code> and <code>comparison.resources.subsea</code> "
         "separately. The primary run uses <code>resources</code>.</p>"
-        "<p>F4 (open). <code>WellProgram</code> accepts <code>n_wells=True</code> and fractional well counts. F5 (open). <code>demand_projection</code>, <code>wed_calibration</code>, <code>recovery_comparison</code> and <code>router</code> are not reviewed; their results are not established by this report.</p>"
+        "<p>F4 (fixed in D). <code>WellProgram</code> accepted <code>n_wells=True</code> as one well and fractional well counts, and the router truncated a configured 2.5 wells to 2. A well count must now be a whole number.</p>"
+        + kit.table(["Invalid input", "Refusal"], [
+            ("n_wells = True", data["f4_refusals"]["n_wells_true"]),
+            ("n_wells = 2.5", data["f4_refusals"]["n_wells_2p5"]),
+            ("n_wells = \"4\"", data["f4_refusals"]["n_wells_string"]),
+        ], "Table 8.3. F4 probes on the well program.") +
+        "<p>F5 (open). <code>demand_projection</code>, <code>wed_calibration</code>, <code>recovery_comparison</code> and <code>router</code> are not reviewed; their results are not established by this report.</p>"
         "<p>NOT_EVALUATED: the demand rates, durations, multipliers and deferred loss of any real field (calibration is a worldenergydata input); queue dynamics beyond the deterministic excess; production or recovery effects of uptime; economics.</p>",
-        "<p>The next revision should refuse booleans and fractional counts (F4), and then extend the report to the four uncovered modules one at a time (F5).</p>",
+        "<p>The next revision should extend the report to the four uncovered modules one at a time (F5).</p>",
         f"<ul><li>[R] {kit.source_link(PACKAGE + '/intervention_rates.py')}: age-banded demand, realized and deferred events.</li>"
         f"<li>[Q] {kit.source_link(PACKAGE + '/resource_queue.py')}: pool demand days, mobilisation and utilisation.</li>"
         f"<li>[U] {kit.source_link(PACKAGE + '/uptime_rollup.py')}: lifecycle uptime fraction.</li>"
