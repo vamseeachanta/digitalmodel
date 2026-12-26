@@ -176,6 +176,14 @@ _GROWTH_COLUMNS = ["component", "service_life", "geometry", "flaw_orientation", 
 _TWO_ROWS = pd.DataFrame({"bins": [0, 1000, 2000, 3000], "component": [4, 6, 0, 0]})
 
 
+def _seeded_approximate(component, lengths):
+    """Approximate rows that seed the detailed growth at 0.8 mm (16/15 x 0.75)."""
+    return pd.DataFrame({
+        "component": component, "flaw_location": "external",
+        "flaw_orientation": "circumferential",
+        "initial_flaw_length": list(lengths), "initial_flaw_depth": 16 / 15})
+
+
 def _count_divisor_calls(stub, monkeypatch):
     calls = []
     original = stub._histogram_bin_unit_per_mpa
@@ -205,7 +213,7 @@ def test_life_solution_computes_the_divisor_once_per_run(monkeypatch):
         "service_life": {"values": [1], "solution_step": 1},
         "flaw_growth_properties_columns": _GROWTH_COLUMNS,
     })
-    stub.approximate_flaw_growth_df = pd.DataFrame(columns=_COLUMNS)
+    stub.approximate_flaw_growth_df = _seeded_approximate("component", [10.0, 20.0])
     calls = _count_divisor_calls(stub, monkeypatch)
     table = stub.get_flaw_growth_for_single_flaw_location(
         1.0, 1, 1.0, _TWO_ROWS, "external", "circumferential")
@@ -224,10 +232,10 @@ def test_life_solution_growth_is_unchanged_by_the_hoist():
         "service_life": {"values": [1], "solution_step": 1},
         "flaw_growth_properties_columns": _GROWTH_COLUMNS,
     })
-    stub.approximate_flaw_growth_df = pd.DataFrame(columns=_COLUMNS)
+    stub.approximate_flaw_growth_df = _seeded_approximate("component", [10.0])
     table = stub.get_flaw_growth_for_single_flaw_location(
         1.0, 1, 1.0, _TWO_ROWS, "external", "circumferential")
-    # Start depth 0.8 mm (no approximate solution). Four life steps: 1 year,
+    # Start depth 0.8 mm (0.75 x the 16/15 mm approximate depth). Four life steps: 1 year,
     # then 2 at or past the 1-year life, then 4 at or past 2 years: 1+2+4+4 = 11.
     assert table["service_life"].tolist() == [0, 1, 3, 7, 11]
     assert table["a"].iloc[-1] == pytest.approx(0.8 + 11 * 1.0375e-4, rel=1e-12)
@@ -257,7 +265,8 @@ def test_top_bin_drives_one_year_of_growth(top_bin_analysis, solution):
             "service_life": {"values": [1], "solution_step": 1},
             "flaw_growth_properties_columns": _GROWTH_COLUMNS,
         })
-        stub.approximate_flaw_growth_df = pd.DataFrame(columns=_COLUMNS)
+        stub.approximate_flaw_growth_df = _seeded_approximate(
+            "pipe", stub.cfg.default["settings"]["c_array"])
         table = stub.get_flaw_growth_for_single_flaw_location(
             1.0, 1, 1.0, histograms, "external", "circumferential")
         growth = table["a"].iloc[1] - table["a"].iloc[0]
