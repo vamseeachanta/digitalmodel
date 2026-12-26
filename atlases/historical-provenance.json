@@ -13644,7 +13644,7 @@
         "examples/workflows/free-span-f105/input.yml": "8bb854982cd0e1cb0a504a890d6c6e0f073923f25c51f0b4d3628325abb2cf5b",
         "src/digitalmodel/subsea/pipeline/free_span/__init__.py": "3dca02b6ce4600ddde9a75ab2cfb0f05e44f1c97f05d6858d1e578b4e30528cb",
         "src/digitalmodel/subsea/pipeline/free_span/models.py": "8bc8d4c33c93cead1cae3ac07776b5eee36f97572fece14243e93b41686f6379",
-        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "6de45fb871b655dff27d8770a452785d20e7c95d5935044fa25c79b43941d4a8",
+        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "9c2c1d3e286f3846c3434b8273fbf10ca3793e8c037272d72605370599058dc3",
         "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "690f275701a4e267c6bb6e41c6409a6b9a5466bc8d10d815cc14243af3e77c04",
         "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py": "7374a72501776e7b058e40edc3a38d127f8db260103eecb78ab67f003c76ea85",
         "src/digitalmodel/subsea/pipeline/free_span/span_viv_response.py": "5e639755ba4c9d61e0c2096a3b5473616a38870984c7644f40564bf40d3e180d",
@@ -13721,7 +13721,7 @@
         "examples/workflows/span-rectification/input.yml": "4539478247053a0b7b1065ba8e348c87c51f49041abeb436d3e785b04c10b770",
         "src/digitalmodel/subsea/pipeline/span_rectification.py": "b260ed1cf27402a97f1a420c01614b04baea4cb4d1869ee578cf343019d00e5f",
         "src/digitalmodel/subsea/pipeline/free_span/models.py": "8bc8d4c33c93cead1cae3ac07776b5eee36f97572fece14243e93b41686f6379",
-        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "6de45fb871b655dff27d8770a452785d20e7c95d5935044fa25c79b43941d4a8",
+        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "9c2c1d3e286f3846c3434b8273fbf10ca3793e8c037272d72605370599058dc3",
         "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "690f275701a4e267c6bb6e41c6409a6b9a5466bc8d10d815cc14243af3e77c04",
         "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py": "7374a72501776e7b058e40edc3a38d127f8db260103eecb78ab67f003c76ea85"
       },
