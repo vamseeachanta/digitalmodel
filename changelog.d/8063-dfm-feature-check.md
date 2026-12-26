@@ -1,0 +1,1 @@
+- Add a design-for-manufacture feature check `digitalmodel.specialized.manufacturing.dfm_check.cad_feature_feasibility_check` for sheet metal, injection moulding and machining, each breach returned with its Protolabs guideline source (closes #8063).
