@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "d6dd5d26a0a710b70eca6593d1124a6102597568de0020fea345cc40d9a23492",
     "changes.json": "45ac308b5d77aa913cb4061e90c4c4ade8d26d4d5c9f348bcf2a7427ea2cdcb0",
-    "index.html": "a5791c0011c55a361ffa00174268c26dac207dd64c2a55bafc84608b0fc64b7f",
+    "index.html": "418c991e537de8468821f39485fc0b7996a79f643ed634e076bffb917b39f13c",
     "results.json": "b52156e6c67fa1f5588081dd54fd51367f672a82f2cf08ace7da75c51aee24ef"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -17,10 +17,10 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/structural/structural_analysis/README.md": "176f0c812b3dc6b2446ebfa12c4528ae421a3d371b0cf9ab00787f205c524f79",
     "src/digitalmodel/structural/structural_analysis/__init__.py": "ef3283fb44c2309252a92df3d7c935804d38eb1d0134b1bf16e9382b14b209c5",
-    "src/digitalmodel/structural/structural_analysis/buckling.py": "b429109ed11db6e258c70cf896bff7ed5a81b01aa91d2b754a71a7ec81a957af",
+    "src/digitalmodel/structural/structural_analysis/buckling.py": "62b5acaf1e0eb9613b14a0e85f1e6c80a18722f642500b6d3d434df2239990e5",
     "src/digitalmodel/structural/structural_analysis/capacity.py": "4b8a83b1c97612678454b9bc9547d1bfd28dd0651890852cdac055cf21f020bf",
     "src/digitalmodel/structural/structural_analysis/girder_web_frame.py": "7bdbfdf5a0f16b535edfe76d02f61ed7486fd7b8be38bf525eb18a0f12df8384",
-    "src/digitalmodel/structural/structural_analysis/models.py": "dfa3fa77d66a7e5bc6cbb0f560245cfc432a17b22458ce03413f79ebb4cae1c4",
+    "src/digitalmodel/structural/structural_analysis/models.py": "f2f330325949989dea9428024dbd3b5626e72a084e1f9801f4095f7411e57b40",
     "src/digitalmodel/structural/structural_analysis/stress_calculator.py": "cad9d53af1e983598fe4af8fde55819f1167a8b7829c11b100c8ce9d789b5fbb",
     "tests/reporting/test_structural_analysis_buckling_module_report.py": "b3a4e098f9420761775e2c83fd446b53efeef67d196fb7a10cb7ba0a71da5fee",
     "tests/structural/structural_analysis/test_review_fixes_3311.py": "fd2d08bcf9094f37d47dabc8cc9fc1d984eb87c696ff206408c7993e4514e37a"
