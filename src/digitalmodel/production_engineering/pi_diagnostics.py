@@ -419,6 +419,19 @@ class TriageResult:
     pi_ratio_if_skin_removed: Optional[float] = None
 
 
+def _check_test_record(point: WellTestPoint) -> None:
+    """Refuse a water cut outside 0-1, a negative GOR and a non-finite or negative choke.
+
+    A NaN choke compared as equal in ``_comparability_issues`` (F15, #7109).
+    """
+    water_cut = _finite("water_cut_fraction", point.water_cut_fraction)
+    if not 0.0 <= water_cut <= 1.0:
+        raise ValueError(f"water_cut_fraction must be between 0 and 1, got {water_cut!r}")
+    _non_negative("gor_scf_stb", point.gor_scf_stb)
+    if point.choke_64ths is not None:
+        _non_negative("choke_64ths", point.choke_64ths)
+
+
 def _comparability_issues(
     current: WellTestPoint, previous: WellTestPoint, thresholds: TriageThresholds
 ) -> list[str]:
@@ -461,6 +474,8 @@ def pre_stimulation_triage(
     """
     cur = current.pi_result()
     prev = previous.pi_result()
+    for point in (current, previous):
+        _check_test_record(point)
     findings: list[TriageFinding] = []
 
     def stop(cause: TriageCause, step: int, name: str, reason: str, **extra) -> TriageResult:

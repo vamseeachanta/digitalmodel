@@ -147,8 +147,13 @@ class LineTypeBuilder(BaseBuilder):
 
         # Use coating names registered by VarDataBuilder (order=20)
         registered_coating_names = self.context.coating_names
+        general = {t.name: t for t in pipeline.general_line_types}
 
         for segment_type in unique_types:
+            if segment_type in general:
+                line_types_list.append(self._build_general_line_type(general[segment_type]))
+                line_type_names.append(segment_type)
+                continue
             coating_name = self._resolve_coating_name(
                 segment_type, registered_coating_names
             )
@@ -285,6 +290,47 @@ class LineTypeBuilder(BaseBuilder):
         if len(parts) >= 2:
             return "+".join(parts[1:])
         return "coating"
+
+    def _build_general_line_type(self, line_type: Any) -> dict[str, Any]:
+        """General-category LineType of a non-pipe section, e.g. a slider (#7300).
+
+        Keys follow the source E02 ``Laypipe Slider`` entry; y entries of EI,
+        Ca and Cd are blank (equal to x).
+        """
+        friction = line_type.seabed_lateral_friction
+        return {
+            "Name": line_type.name,
+            "Category": "General",
+            "OD": line_type.outer_diameter,
+            "ID": line_type.inner_diameter,
+            "CentreOfMass": [0, 0],
+            "BulkModulus": "Infinity",
+            "MassPerUnitLength": line_type.mass_per_length,
+            "CompressionIsLimited": "No",
+            "AllowableTension": None,
+            "MinRadius": [None, None],
+            "EI": [line_type.bending_stiffness, None],
+            "EA": line_type.axial_stiffness,
+            "PoissonRatio": line_type.poissons_ratio,
+            "ExpansionTable": "None",
+            "GJ": line_type.torsional_stiffness,
+            "TensionTorqueCoupling": 0,
+            "OuterContactDiameter": None,
+            "InnerContactDiameter": None,
+            "ClashStiffness": 0,
+            "Ca": [line_type.added_mass_coefficient_normal, None,
+                   line_type.added_mass_coefficient_axial],
+            "Cm": [None, None, None],
+            "Cs": 0,
+            "Ce": 0,
+            "Cd": [line_type.drag_coefficient_normal, None,
+                   line_type.drag_coefficient_axial],
+            "Cl": 0,
+            "SeabedLateralFrictionCoefficient": (
+                self._seabed_friction() if friction is None else friction),
+            "SeabedAxialFrictionCoefficient": None,
+            "RayleighDampingCoefficients": "(no damping)",
+        }
 
     def _build_winch_wire_line_type(self) -> dict[str, Any]:
         """Build a winch wire LineType for installation models.

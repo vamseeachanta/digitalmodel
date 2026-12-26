@@ -1,0 +1,143 @@
+{
+  "artifacts": [
+    "FIG-STR-ANG-08",
+    "FIG-STR-ANG-10",
+    "FIG-STR-ANG-12",
+    "FIG-STR-HOT-08",
+    "FIG-STR-HOT-10",
+    "FIG-STR-HOT-12",
+    "FIG-STR-SUM-01",
+    "FIG-STR-TDR-08",
+    "FIG-STR-TDR-10",
+    "FIG-STR-TDR-12",
+    "FIG-STR-TEFF-08",
+    "FIG-STR-TEFF-10",
+    "FIG-STR-TEFF-12",
+    "FIG-STR-U1-08",
+    "FIG-STR-U1-10",
+    "FIG-STR-U1-12",
+    "TAB-STA-01",
+    "TAB-STR-1111-01"
+  ],
+  "hand": {
+    "functional_allowable_mpa": 300.0,
+    "uniaxial_utilisation": 0.6
+  },
+  "inputs": {
+    "arc_length_m": [
+      0,
+      50,
+      100
+    ],
+    "directions_deg": [
+      0,
+      180
+    ],
+    "dynamic_max_fibre_mpa": {
+      "inner": [
+        144,
+        216,
+        180
+      ],
+      "outer": [
+        180,
+        288,
+        200
+      ]
+    },
+    "dynamic_min_tension_kn": {
+      "SCR": [
+        110,
+        80,
+        -2
+      ],
+      "SLWR": [
+        100,
+        70,
+        60
+      ]
+    },
+    "excursion_limit_deg": 10.0,
+    "extreme_allowable_mpa": 360.0,
+    "offsets_m": [
+      -90,
+      0,
+      90
+    ],
+    "reference_angle_deg": 10,
+    "reference_pair": "R08-W1",
+    "slwr_scale": 1.1,
+    "smys_mpa": 450,
+    "static_fibre_mpa": {
+      "inner": [
+        120,
+        180,
+        150
+      ],
+      "outer": [
+        110,
+        210,
+        130
+      ]
+    },
+    "top_angle_deg": {
+      "dynamic_max": 13,
+      "dynamic_min": 8,
+      "static": "10 + offset/90"
+    },
+    "touchdown_range_mpa": {
+      "SCR": 12,
+      "SLWR": 9
+    },
+    "touchdown_window_m": 50,
+    "w2_range_scale": 0.8,
+    "wall_scale": {
+      "W1": 1.0,
+      "W2": 0.75
+    }
+  },
+  "refusals": {
+    "portable_path '/abs/a.json'": "ValueError: result_file must be a portable relative path",
+    "portable_path None": "ValueError: result_file must be a portable relative path",
+    "reference_pair None": "ValueError: explicit reference pair and positive touchdown window required",
+    "reference_pair R14-W1": "ValueError: explicit reference pair and positive touchdown window required",
+    "strength max_utilisation 0.7 (samples 0.6)": "ValueError: max_utilisation differs from exported samples",
+    "touchdown_window_m '50'": "ValueError: explicit reference pair and positive touchdown window required",
+    "touchdown_window_m 0": "ValueError: explicit reference pair and positive touchdown window required",
+    "touchdown_window_m True": "ValueError: explicit reference pair and positive touchdown window required",
+    "validate_result kind ['strength']": "ValueError: unknown result kind"
+  },
+  "run_counts": {
+    "cases": 12,
+    "dynamic": 24,
+    "qualified": 108,
+    "records": 108,
+    "static": 84
+  },
+  "static_check": {
+    "analytical": 100,
+    "difference": 20,
+    "difference_pct": 20.0,
+    "software": 120,
+    "unit": "kN"
+  },
+  "tokens": {
+    "V-STR-COMP-COUNT": 6,
+    "V-STR-DYN-BASIS": "nominal offset, two screened directions",
+    "V-STR-GOV-CASE": "R08-W1-SLWR",
+    "V-STR-GOV-LOC": "50.0 m from hang-off, outer fibre, extreme:dynamic_max",
+    "V-STR-TDR-DELTA-REF": -25.0,
+    "V-STR-TEFF-MIN": -2,
+    "V-STR-UANG-MAX": 0.3,
+    "V-STR-UMAX-GOV": 0.88,
+    "V-STR-UMAX-SCR": 0.8,
+    "V-STR-UMAX-SLWR": 0.88,
+    "V-STR-WT-DELTA": -24.999999999999996,
+    "V-SW-VERSION": "synthetic fixture"
+  },
+  "u1_basis": {
+    "extreme": "API RP 2RD equivalent stress / 360 MPa, both fibres",
+    "functional": "API RP 2RD equivalent stress / ((2/3) SMYS), both fibres"
+  },
+  "unresolved_ratio_count": 42
+}

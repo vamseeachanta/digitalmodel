@@ -13,6 +13,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from threading import Lock
 from typing import List, Dict, Optional, Any
 
+from digitalmodel.common import validate
+
 # #3838: routed through the facade instead of `import OrcFxAPI`. A module-scope
 # import binds the DLL before OrcFxAPIConfig.setLibPath() can select a version,
 # and this module is on the import path of the package __init__.
@@ -30,16 +32,38 @@ from digitalmodel.solvers.orcaflex.turbine_version_gate import check_before_load
 logger = logging.getLogger(__name__)
 
 
+def _solver_threads(value: Any) -> Optional[int]:
+    """Return None or a whole positive native thread count (#2130).
+
+    Accepts a Python or NumPy real scalar with a whole positive value.
+    Refuses booleans, NaN, infinities, masked values, complex, text,
+    datetimes and timedeltas through ``validate.positive``.
+    """
+    if value is None:
+        return None
+    number = validate.positive("solver_threads", value)
+    if not number.is_integer():
+        raise ValueError(f"solver_threads must be a whole number, got {value!r}")
+    return int(number)
+
+
 class OrcaFlexModelRunner:
     """Class to handle running OrcaFlex models and generating .sim files."""
     
-    def __init__(self, mock_mode: bool = False):
+    def __init__(self, mock_mode: bool = False,
+                 solver_threads: Optional[int] = None):
         """
         Initialize the OrcaFlex model runner.
         
         Args:
             mock_mode: If True, simulate without OrcaFlex license
+            solver_threads: Native threads per model, passed to
+                ``Model(threadCount=...)`` and checked against the readback
+                (#2130). None keeps the OrcFxAPI default, which Orcina
+                documents as the number of processing cores; the batch pool
+                size does not bound it.
         """
+        self.solver_threads = _solver_threads(solver_threads)
         # #1631: mock mode is opted into, never inferred. Without a license
         # and without an explicit request, refuse at call time rather than
         # report success for a solve that never happened. The raise is here
@@ -95,7 +119,8 @@ class OrcaFlexModelRunner:
             'sim_output': str(sim_file),
             'success': False,
             'error': None,
-            'time': 0
+            'time': 0,
+            'solver_threads_requested': self.solver_threads,
         }
         
         start_time = time.time()
@@ -121,7 +146,17 @@ class OrcaFlexModelRunner:
                 # the conversion route, instead of OrcaFlex's load error.
                 check_before_load(model_path, OrcFxAPI.DLLVersion())
                 # Load the model
-                model = OrcFxAPI.Model()
+                requested = self.solver_threads
+                model = OrcFxAPI.Model(
+                    **({} if requested is None else {'threadCount': requested})
+                )
+                observed = int(model.threadCount)
+                if self.solver_threads is not None and observed != self.solver_threads:
+                    raise RuntimeError(
+                        f"OrcaFlex thread count {observed} != {self.solver_threads}"
+                    )
+                result['solver_threads'] = observed
+                logger.info("Native solver threads: %s", observed)
                 model.LoadData(str(model_path))
                 
                 # Run static analysis
@@ -156,7 +191,8 @@ class OrcaFlexModelRunner:
         Args:
             model_list: List of model file paths
             output_dir: Directory to save .sim files (if None, saves in same directory as each model)
-            max_workers: Maximum number of parallel threads (default: 30)
+            max_workers: Maximum number of concurrent models (default: 30).
+                Each model also runs ``solver_threads`` native threads.
         
         Returns:
             dict: Summary of batch processing results
@@ -285,7 +321,8 @@ def run_models(models: Optional[List[str]] = None,
                output_dir: Optional[str] = None,
                mock: bool = False,
                threads: int = 30,
-               all_models: bool = False) -> Dict[str, Any]:
+               all_models: bool = False,
+               solver_threads: Optional[int] = None) -> Dict[str, Any]:
     """
     Main function to run OrcaFlex models to generate .sim files.
     
@@ -295,8 +332,10 @@ def run_models(models: Optional[List[str]] = None,
         pattern: Glob pattern for finding model files
         output_dir: Output directory for .sim files
         mock: Run in mock mode without OrcaFlex license
-        threads: Number of parallel threads
+        threads: Number of concurrent models (pool workers)
         all_models: Run all models found in directory
+        solver_threads: Native threads per model; None keeps the OrcFxAPI
+            default (number of processing cores)
     
     Returns:
         dict: Summary of processing results
@@ -337,7 +376,7 @@ def run_models(models: Optional[List[str]] = None,
         return {'total': 0, 'successful': 0, 'failed': 0, 'results': []}
     
     # Create runner and process batch
-    runner = OrcaFlexModelRunner(mock_mode=mock)
+    runner = OrcaFlexModelRunner(mock_mode=mock, solver_threads=solver_threads)
     output_path = Path(output_dir) if output_dir else None
     
     results = runner.run_batch(model_list, output_path, max_workers=threads)

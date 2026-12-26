@@ -4,6 +4,8 @@ ABOUTME: Vortex shedding frequency calculator using Strouhal number relationship
 with current profile handling and Reynolds number effects.
 """
 
+import numbers
+
 import numpy as np
 from typing import List, Optional
 import logging
@@ -56,6 +58,11 @@ class VortexSheddingAnalyzer:
         Returns:
             Shedding frequency (Hz)
         """
+        # Booleans are flags, not lengths, speeds or Strouhal numbers (#7850 F2).
+        for label, value in (("diameter", diameter), ("velocity", velocity),
+                             ("strouhal_number", strouhal_number)):
+            if isinstance(value, (bool, np.bool_)):
+                raise ValueError(f"{label} must be a real number, not a boolean")
         require_positive("Diameter", diameter)
         require_nonnegative("Velocity", velocity)
         require_positive("Strouhal number", strouhal_number)
@@ -107,8 +114,13 @@ class VortexSheddingAnalyzer:
         if not isinstance(surface_roughness, str) or surface_roughness not in STROUHAL_NUMBERS:
             choices = ", ".join(sorted(STROUHAL_NUMBERS))
             raise ValueError(f"surface_roughness must be one of: {choices}")
-        if isinstance(reynolds_number, bool) or not isinstance(reynolds_number, (int, float)):
-            raise ValueError("reynolds_number must be finite and nonnegative")
+        # numbers.Real covers NumPy integer and float scalars (issue 6233);
+        # bool and numpy.bool_ are refused as flags, not Reynolds numbers.
+        if isinstance(reynolds_number, (bool, np.bool_)) or not isinstance(
+            reynolds_number, numbers.Real
+        ):
+            raise ValueError("reynolds_number must be a real number")
+        reynolds_number = float(reynolds_number)
         require_nonnegative("reynolds_number", reynolds_number)
         base_st = STROUHAL_NUMBERS[surface_roughness]
 
@@ -188,7 +200,8 @@ class VortexSheddingAnalyzer:
         member: TubularMember,
         current_profile: CurrentProfile,
         n_points: int = 20,
-        strouhal_number: Optional[float] = None
+        strouhal_number: Optional[float] = None,
+        surface_condition: str = 'smooth'
     ) -> List[VortexSheddingResult]:
         """
         Analyze vortex shedding along member length with current profile.
@@ -198,9 +211,13 @@ class VortexSheddingAnalyzer:
             current_profile: Current velocity profile
             n_points: Number of points along length
             strouhal_number: Strouhal number (if None, use Re-dependent)
+            surface_condition: Surface condition key for the automatic
+                Strouhal selection, passed to ``analyze_member`` (#7850 F1)
 
         Returns:
-            List of VortexSheddingResult at different depths
+            List of VortexSheddingResult at different depths. The depth is the
+            distance along the member from its top, which is taken at the
+            surface (0 to ``member.length``); a vertical member is assumed.
         """
         results = []
 
@@ -213,7 +230,8 @@ class VortexSheddingAnalyzer:
                 member,
                 velocity,
                 strouhal_number=strouhal_number,
-                depth=depth
+                depth=depth,
+                surface_condition=surface_condition
             )
             results.append(result)
 

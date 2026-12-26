@@ -18,6 +18,7 @@ from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
     _MANUFACTURING_FACTORS,
     _RHO_SW,
+    API_EQ13_MAX_D_OVER_T,
     _api_factor,
     api_collapse_pressure,
     api_ovality_reduction_factor,
@@ -26,7 +27,7 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
 from digitalmodel.common import validate as _v
 
 #: Largest D/t for Equation (13), API RP 1111 (2009) Section 4.3.2.2.
-MAX_D_OVER_T: float = 50.0
+MAX_D_OVER_T: float = API_EQ13_MAX_D_OVER_T
 
 _CHECK_INPUTS = (
     "t", "SMYS", "sagbend_depth", "overbend_depth", "ovality",

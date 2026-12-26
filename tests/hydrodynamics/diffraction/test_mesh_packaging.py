@@ -11,6 +11,7 @@ Covers:
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -370,3 +371,80 @@ def test_shared_auxiliary_mesh_resolves_to_one_destination(tmp_path: Path):
     expected_destinations = {out / separate_name, out / shared_name}
     assert set(packaged) == expected_destinations
     assert set(out.iterdir()) == expected_destinations
+
+
+class TestConversionFailureKeepsEvidence:
+    """#2124: a failed conversion must not delete its staging evidence."""
+
+    @staticmethod
+    def _stl_spec(tmp_path: Path) -> DiffractionSpec:
+        (tmp_path / "hull.stl").write_text("solid hull\nendsolid hull\n")
+        return DiffractionSpec.model_validate(_spec_data("hull.stl"))
+
+    def test_failed_conversion_keeps_staging_and_original_exception(
+        self, tmp_path: Path, monkeypatch
+    ):
+        from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import MeshPipeline
+
+        boom = RuntimeError("converter crashed mid-write")
+
+        def crash(self, source, solver, convert_dir):
+            (Path(convert_dir) / "hull.gdf").write_text("partial")
+            raise boom
+
+        monkeypatch.setattr(MeshPipeline, "prepare_for_solver", crash)
+        out = tmp_path / "out"
+        with pytest.raises(RuntimeError) as caught:
+            package_spec_meshes(
+                self._stl_spec(tmp_path), out, spec_dir=tmp_path,
+                solver="orcawave", quality_gates=False,
+            )
+
+        assert caught.value is boom
+        staging = out / "_mesh_convert_tmp"
+        assert (staging / "hull.gdf").read_text() == "partial"
+        marker = json.loads((staging / mesh_packaging.FAILED_MARKER).read_text())
+        assert marker["status"] == "failed"
+        assert marker["exception_type"] == "RuntimeError"
+        assert marker["message"] == "converter crashed mid-write"
+        assert not (out / mesh_packaging.PROVENANCE_FILENAME).exists()
+
+    def test_marker_write_error_does_not_mask_original(
+        self, tmp_path: Path, monkeypatch
+    ):
+        from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import MeshPipeline
+
+        boom = ValueError("bad facet")
+
+        def crash(self, source, solver, convert_dir):
+            # Occupy the marker name with a directory so writing it fails.
+            (Path(convert_dir) / mesh_packaging.FAILED_MARKER).mkdir()
+            raise boom
+
+        monkeypatch.setattr(MeshPipeline, "prepare_for_solver", crash)
+        with pytest.raises(ValueError) as caught:
+            package_spec_meshes(
+                self._stl_spec(tmp_path), tmp_path / "out", spec_dir=tmp_path,
+                solver="orcawave", quality_gates=False,
+            )
+        assert caught.value is boom
+
+    def test_successful_conversion_still_removes_staging(
+        self, tmp_path: Path, monkeypatch
+    ):
+        from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import MeshPipeline
+
+        def convert(self, source, solver, convert_dir):
+            target = Path(convert_dir) / "hull.gdf"
+            target.write_text("converted")
+            return target
+
+        monkeypatch.setattr(MeshPipeline, "prepare_for_solver", convert)
+        out = tmp_path / "out"
+        _, packaged, _ = package_spec_meshes(
+            self._stl_spec(tmp_path), out, spec_dir=tmp_path,
+            solver="orcawave", quality_gates=False,
+        )
+        assert [p.name for p in packaged] == ["hull.gdf"]
+        assert (out / "hull.gdf").read_text() == "converted"
+        assert not (out / "_mesh_convert_tmp").exists()
