@@ -303,3 +303,11 @@ functions:
     output: z
     expected: 65.06172035169753
     source: website parity, box_hydro_coefficients "digitalmodel #7737 golden case 1, 6 x 4 x 0.5 m box, solid (the tool example)", added_mass_z_te (aceengineer-website#586, digitalmodel ae139fbd); the heave added mass A_z of golden case 1, 65.06172 te in tests/hydrodynamics/test_box_hydro_coefficients.py::GOLDEN (DNV-RP-H103 (April 2011) Table A-2 with the 4.6.3.3 lambda correction; digitalmodel#7737)
+
+  - path: digitalmodel.subsea.pipeline.cover_screen.buried_pipe_cover_screen
+    tool: buried_pipe_cover_screen
+    tool_file: mcp-server/tools/buried-pipe-cover-screen.js
+    parameters: [pipe_outer_diameter_m, pipe_submerged_weight_n_per_m, pipe_specific_gravity, trench_depth_m, trench_bottom_width_m, trench_side_slope_h_per_v, bedding_thickness_m, layers, required_download_n_per_m, required_download, flotation_safety_factor, seawater_density_kg_per_m3, berm_crest_width_m, berm_side_slope_h_per_v, uplift_friction_angle_deg, uplift_roughness, uplift_remoulded_shear_strength_n_per_m2, uplift_clay_roughness, uplift_jetted_clay]
+    output: overburden_block_n_per_m
+    expected: 7091.427066177871
+    source: website parity, buried_pipe_cover_screen "digitalmodel #7717 test case with a factor of 1.0 and a 6 kN/m demand (the tool example)" (aceengineer-website tests/parity/mcp-parity/buried_pipe_cover_screen.json first case); by hand, the block of pipe width from the springline up, D (H + D/2) - pi D^2/8 with H = 1.3 m of cover (0.3 m sand at 9000 N/m3 and 1.0 m rock at 11000 N/m3) is 0.5 (0.55 x 9000 + 1.0 x 11000) - (pi 0.25/8) x 9000 = 7975 - 883.57 = 7091.43 N/m
