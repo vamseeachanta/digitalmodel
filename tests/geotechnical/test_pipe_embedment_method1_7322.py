@@ -4,15 +4,22 @@ Reference values were computed with groundhog 0.15.0
 (``groundhog.pipelinescables.stability.penetration.embedment_undrained_method1``,
 roughness 0.67, Nc 5.14, D = 0.5 m, gamma' = 6 kN/m3; root by
 ``scipy.optimize.brentq``). groundhog interpolates F on a digitised
-DNV-RP-F114 figure; this module uses the API RP 2GEO closed-form fit of the
-same Davis and Booker (1973) correction. Over k B / su0 in [0, 10] the fit
-differs from groundhog's digitised curve by at most 1.56 % (smooth), 1.27 %
-(r = 0.67) and 1.16 % (rough), so Qv is compared within 2 %. This is a second
+curve it labels DNV-RP-F114; this module uses the closed-form fit of the
+Davis and Booker (1973) correction that groundhog attributes to API RP 2GEO. Over k B / su0 in [0, 10] the fit
+differs from groundhog's digitised curve by at most 1.56 % (smooth), 1.28 %
+(r = 0.67, at x 1.07) and 1.16 % (rough), so F is compared within 1.3 % and Qv
+within 2 %. Both attributions (the DNV figure, the API RP 2GEO fit) are taken
+from groundhog and assumed, not read from the standards. groundhog's smooth
+x-array is out of order (0.2306 before 0.1108), so its smooth F on x in about
+[0.11, 0.23] depends on np.interp's handling of unsorted input; with the array
+sorted, the worked root below is 0.0626026 m instead of 0.0627886 m (this
+module: 0.0629569 m, 0.57 % above the sorted value). This is a second
 implementation, not an independent validation.
 """
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.geotechnical.pipe_embedment import (
@@ -33,7 +40,7 @@ def test_method1_resistance_within_2_percent_of_groundhog(z, su, k, f_gh, qv_gh)
     out = undrained_method1_resistance_kn_per_m(
         diameter_m=0.5, penetration_m=z, su_mudline_kpa=su, su_gradient_kpa_per_m=k,
         gamma_submerged_kn_per_m3=6.0)
-    assert out["F"] == pytest.approx(f_gh, rel=0.0127)
+    assert out["F"] == pytest.approx(f_gh, rel=0.013)
     assert out["resistance_kn_per_m"] == pytest.approx(qv_gh, rel=0.02)
 
 
@@ -85,3 +92,75 @@ def test_method1_refuses_weight_beyond_half_diameter():
         static_embedment_method1(
             diameter_m=0.5, submerged_weight_kn_per_m=50.0, su_mudline_kpa=1.0,
             su_gradient_kpa_per_m=1.5, gamma_submerged_kn_per_m3=6.0)
+
+
+# --- Fix-forward of #7510: bracket trap and input domain ---------------------
+# su = 0.05 + 3.0 z kPa: x = rho B / su0 exceeds 10 for z in about
+# (0.0143, 0.1594) m and is 4.81 at the root. groundhog + brentq on its
+# digitised F: 0.23289828683501138 m.
+_SOFT = dict(diameter_m=0.5, su_mudline_kpa=0.05, su_gradient_kpa_per_m=3.0,
+             gamma_submerged_kn_per_m3=6.0)
+
+
+def test_method1_root_past_an_unestablished_shallow_stretch():
+    result = static_embedment_method1(submerged_weight_kn_per_m=2.0, **_SOFT)
+    assert result.penetration_m == pytest.approx(0.2329, abs=5e-5)
+    assert result.penetration_m == pytest.approx(0.23289828683501138, rel=0.02)
+    assert result.resistance_kn_per_m == pytest.approx(2.0, rel=1e-9)
+    out = undrained_method1_resistance_kn_per_m(penetration_m=result.penetration_m, **_SOFT)
+    assert out["strength_group"] == pytest.approx(4.81, abs=0.01)
+
+
+def test_method1_accepts_weight_above_the_upper_bound_over_the_stretch():
+    # With F = 1.847 the stretch's deepest edge (z 0.1594 m) gives Qv 1.2469 kN/m.
+    result = static_embedment_method1(submerged_weight_kn_per_m=1.3, **_SOFT)
+    assert result.resistance_kn_per_m == pytest.approx(1.3, rel=1e-9)
+    assert 0.1594 < result.penetration_m < 0.25
+
+
+def test_method1_refuses_when_the_crossing_could_lie_in_the_stretch():
+    with pytest.raises(PipeEmbedmentError, match="could reach"):
+        static_embedment_method1(submerged_weight_kn_per_m=1.2, **_SOFT)
+
+
+def test_method1_refuses_root_outside_the_fit_range():
+    with pytest.raises(PipeEmbedmentError, match="at the root"):
+        static_embedment_method1(submerged_weight_kn_per_m=0.5, **_SOFT)
+
+
+_BASE = dict(diameter_m=0.5, submerged_weight_kn_per_m=2.0, su_mudline_kpa=1.0,
+             su_gradient_kpa_per_m=1.5, gamma_submerged_kn_per_m3=6.0)
+_BAD = [True, np.True_, float("nan"), None, float("inf"), -1.0, 1 + 0j,
+        np.timedelta64(1, "s"), np.datetime64("2020-01-01"), "1.0", "abc",
+        np.ma.masked, np.array([1.0])]
+
+
+@pytest.mark.parametrize("bad", _BAD, ids=repr)
+@pytest.mark.parametrize("key", list(_BASE) + ["bearing_capacity_factor", "roughness"])
+def test_method1_refuses_inputs_outside_the_domain(key, bad):
+    with pytest.raises(PipeEmbedmentError):
+        static_embedment_method1(**{**_BASE, key: bad})
+    terms = {k: v for k, v in _BASE.items() if k != "submerged_weight_kn_per_m"}
+    terms["penetration_m"] = 0.1
+    with pytest.raises(PipeEmbedmentError):
+        undrained_method1_resistance_kn_per_m(
+            **{**terms, ("penetration_m" if key == "submerged_weight_kn_per_m" else key): bad})
+
+
+@pytest.mark.parametrize("bad", _BAD, ids=repr)
+def test_roughness_factor_refuses_inputs_outside_the_domain(bad):
+    with pytest.raises(PipeEmbedmentError):
+        roughness_factor_f(bad, 0.67)
+    with pytest.raises(PipeEmbedmentError):
+        roughness_factor_f(1.0, bad)
+
+
+def test_method1_accepts_numpy_integers():
+    as_int = static_embedment_method1(
+        diameter_m=np.int64(1), submerged_weight_kn_per_m=np.int32(2),
+        su_mudline_kpa=np.uint8(1), su_gradient_kpa_per_m=np.int16(2),
+        gamma_submerged_kn_per_m3=6, roughness=np.int8(1))
+    as_float = static_embedment_method1(
+        diameter_m=1.0, submerged_weight_kn_per_m=2.0, su_mudline_kpa=1.0,
+        su_gradient_kpa_per_m=2.0, gamma_submerged_kn_per_m3=6.0, roughness=1.0)
+    assert as_int.penetration_m == as_float.penetration_m
