@@ -1,0 +1,1 @@
+- Wall tolerance helper (#5704): `wall_tolerance_os_f101_2005(t, fabrication)` returns the negative wall tolerance of DNV-OS-F101 (2000/2005) Table 6-14 as the fraction that `PipeGeometry.fabrication_tolerance` takes. The 0.125 default is unchanged; its comment now says it is only the seamless t < 20 mm row.

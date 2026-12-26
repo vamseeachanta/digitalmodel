@@ -1,0 +1,1 @@
+- The jacket and topside module adds separate beam and torsional shear checks for tubular members under API RP 2A-WSD, 21st edition, Sec. 3.2.4 (#1643). The torsional stress expression is assumed. Both checks reject values outside the normal floating-point range except permitted zeros.

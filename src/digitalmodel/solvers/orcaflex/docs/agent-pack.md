@@ -887,8 +887,8 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `module scope` [src/digitalmodel/marine_ops/marine_analysis/validation/validate_catenary.py:L12-L12] | Mapped: Evaluates catenary geometry, stretch or restoring response | independent | not checked | none |
 | `demonstrate_usage` [src/digitalmodel/marine_ops/marine_analysis/validation/validate_catenary.py:L123-L167] | Mapped: Evaluates catenary geometry, stretch or restoring response; AST-equivalent definition after docstring removal | copy | not checked | none |
 | `module scope` [src/digitalmodel/marine_ops/marine_analysis/visualization/integration_charts.py:L40-L47] | Mapped: Evaluates catenary geometry, stretch or restoring response | independent | not checked | none |
-| `FPSOMooringFullWorkflow._baseline_span` [src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L205-L233] | Mapped: Evaluates catenary geometry, stretch or restoring response | independent | not checked | none |
-| `FPSOMooringFullWorkflow._line_tensions` [src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L289-L296] | Mapped: Evaluates catenary geometry, stretch or restoring response | independent | not checked | none |
+| `FPSOMooringFullWorkflow._baseline_span` [src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L198-L226] | Mapped: Evaluates catenary geometry, stretch or restoring response | independent | not checked | none |
+| `FPSOMooringFullWorkflow._line_tensions` [src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L282-L289] | Mapped: Evaluates catenary geometry, stretch or restoring response | independent | not checked | none |
 | `solve_catenary` [src/digitalmodel/orcaflex/mooring_design.py:L251-L335] | Mapped: Evaluates catenary geometry, stretch or restoring response | independent | not checked | none |
 | `MooringLineDesign.estimate_catenary` [src/digitalmodel/orcaflex/mooring_design.py:L385-L403] | Mapped: Evaluates catenary geometry, stretch or restoring response | independent | not checked | none |
 | `JLayConfig.calculate_sagbend` [src/digitalmodel/orcaflex/pipelay_analysis.py:L222-L260] | Mapped: Evaluates catenary geometry, stretch or restoring response | independent | not checked | none |
@@ -1112,10 +1112,10 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `VIVFatigueAnalysisComponents.add_fatigue_damage_results_to_df` [src/digitalmodel/infrastructure/base_solvers/viv/viv_fatigue_analysis_components.py:L866-L940] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms; AST-equivalent definition after docstring removal | copy | not checked | none |
 | `VIVFatigueAnalysisComponents.get_shear7_x_by_L_from_elevation_above_mudline` [src/digitalmodel/infrastructure/base_solvers/viv/viv_fatigue_analysis_components.py:L942-L951] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
 | `VIVFatigueAnalysisComponents.get_elevation_from_end_A_from_elevation_above_mudline` [src/digitalmodel/infrastructure/base_solvers/viv/viv_fatigue_analysis_components.py:L953-L964] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
-| `_write_tensions_csv` [src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_output.py:L95-L108] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
-| `FPSOMooringFullWorkflow._line_state` [src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L298-L328] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
-| `FPSOMooringFullWorkflow._solve_line` [src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L330-L356] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
-| `FPSOMooringFullWorkflow._result` [src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L376-L407] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
+| `_write_tensions_csv` [src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_output.py:L90-L103] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
+| `FPSOMooringFullWorkflow._line_state` [src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L291-L321] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
+| `FPSOMooringFullWorkflow._solve_line` [src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L323-L349] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
+| `FPSOMooringFullWorkflow._result` [src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L369-L400] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
 | `solve_catenary` [src/digitalmodel/orcaflex/mooring_design.py:L251-L335] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
 | `JLayConfig.calculate_sagbend` [src/digitalmodel/orcaflex/pipelay_analysis.py:L222-L260] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
 | `SCRDesignInput.calculate_geometry` [src/digitalmodel/orcaflex/riser_config.py:L170-L229] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
@@ -1156,8 +1156,8 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `run_wall_thickness_compare` [src/digitalmodel/structural/analysis/wall_thickness_compare_workflow.py:L41-L109] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
 | `MTLookupGenerator.generate` [src/digitalmodel/structural/analysis/wall_thickness_lookup.py:L60-L130] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
 | `ParametricSweep.run` [src/digitalmodel/structural/analysis/wall_thickness_parametric.py:L66-L147] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
-| `PipelinePhase.to_design_loads` [src/digitalmodel/structural/analysis/wall_thickness_phases.py:L143-L150] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
-| `create_standard_phases` [src/digitalmodel/structural/analysis/wall_thickness_phases.py:L158-L222] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
+| `PipelinePhase.to_design_loads` [src/digitalmodel/structural/analysis/wall_thickness_phases.py:L141-L148] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
+| `create_standard_phases` [src/digitalmodel/structural/analysis/wall_thickness_phases.py:L156-L220] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
 | `LoadScalingProcessor.process_all_conditions` [src/digitalmodel/structural/fatigue_apps/examples/load_scaling_runner.py:L186-L252] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
 | `IntegratedFatigueProcessor.process_fatigue_condition` [src/digitalmodel/structural/fatigue_apps/integrated_processor.py:L290-L364] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
 | `IntegratedFatigueProcessorWithNaming._process_condition_base` [src/digitalmodel/structural/fatigue_apps/integrated_processor_with_naming.py:L81-L173] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
@@ -1379,8 +1379,8 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `_write_yml` [src/digitalmodel/hydrodynamics/diffraction/orcawave_backend.py:L701-L718] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `OrcaWaveRunner._execute_via_api` [src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py:L500-L567] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `PanelCatalog.to_yaml` [src/digitalmodel/hydrodynamics/hull_library/panel_catalog.py:L114-L127] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
-| `RAOAnalysis.write_filtered_orcaflex_seastate_rao_file` [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L37-L59] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
-| `RAOAnalysis.get_shape_data` [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L540-L575] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
+| `RAOAnalysis.write_filtered_orcaflex_seastate_rao_file` [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L41-L63] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
+| `RAOAnalysis.get_shape_data` [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L544-L579] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `FatigueAnalysisComponents.get_viv_modes_excited` [src/digitalmodel/infrastructure/base_solvers/fatigue/fatigue_analysis_components.py:L27-L76] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `FatigueAnalysisComponents.tabulate_viv_results` [src/digitalmodel/infrastructure/base_solvers/fatigue/fatigue_analysis_components.py:L114-L167] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `FatigueAnalysisComponents.tabulate_overall_viv_results` [src/digitalmodel/infrastructure/base_solvers/fatigue/fatigue_analysis_components.py:L169-L204] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
@@ -1433,7 +1433,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `orcawave_depth_sweep.runner` [src/digitalmodel/parametrics/pilots.py:L100-L120] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `_write_diffraction_inputs` [src/digitalmodel/solvers/benchmark/solvers.py:L118-L129] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `LineType.get_general` [src/digitalmodel/solvers/fea_model/LineType_components.py:L43-L56] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
-| `General.getGeneralOrcaFlexSetUp` [src/digitalmodel/solvers/fea_model/general_components.py:L18-L50] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
+| `General.getGeneralOrcaFlexSetUp` [src/digitalmodel/solvers/fea_model/general_components.py:L7-L38] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `load_csv` [src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py:L184-L288] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `get_data` [src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py:L291-L555] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `OrcaFlexConfig.to_yaml` [src/digitalmodel/solvers/orcaflex/core/configuration.py:L407-L423] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
@@ -1454,8 +1454,8 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `SingleToModularConverter._write_parameters_file` [src/digitalmodel/solvers/orcaflex/format_converter/single_to_modular.py:L262-L277] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `_resolve_mooring` [src/digitalmodel/solvers/orcaflex/inverse_resolver.py:L342-L472] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | this pack |
 | `_resolve_riser` [src/digitalmodel/solvers/orcaflex/inverse_resolver.py:L475-L653] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | this pack |
-| `LibraryGenerator.generate_component` [src/digitalmodel/solvers/orcaflex/library_generator.py:L248-L297] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | this pack |
-| `LibraryGenerator.write_index` [src/digitalmodel/solvers/orcaflex/library_generator.py:L393-L415] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | this pack |
+| `LibraryGenerator.generate_component` [src/digitalmodel/solvers/orcaflex/library_generator.py:L234-L283] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | this pack |
+| `LibraryGenerator.write_index` [src/digitalmodel/solvers/orcaflex/library_generator.py:L379-L401] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | this pack |
 | `object_counts` [src/digitalmodel/solvers/orcaflex/model_catalogue_render.py:L120-L138] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | this pack |
 | `geometry` [src/digitalmodel/solvers/orcaflex/model_catalogue_render.py:L190-L215] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | this pack |
 | `OrcaFlexModelGenerator.generate_from_template` [src/digitalmodel/solvers/orcaflex/model_generator/__init__.py:L206-L266] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
@@ -1489,7 +1489,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `VesselRouter.from_hull_catalog` [src/digitalmodel/solvers/orcaflex/modular_generator/routers/vessel_router.py:L57-L112] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `CampaignGenerator.generate` [src/digitalmodel/solvers/orcaflex/modular_generator/schema/campaign.py:L539-L662] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `write_variation_model` [src/digitalmodel/solvers/orcaflex/modular_generator/writers/basefile.py:L194-L222] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
-| `extract_includefiles.traverse` [src/digitalmodel/solvers/orcaflex/modular_input_validation/utils.py:L46-L55] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
+| `extract_includefiles.traverse` [src/digitalmodel/solvers/orcaflex/modular_input_validation/utils.py:L45-L54] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `ModularInputValidator._collect_issues_from_level_1` [src/digitalmodel/solvers/orcaflex/modular_input_validation/validator.py:L219-L247] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `Mooring.prepare_includefile_for_all_lines` [src/digitalmodel/solvers/orcaflex/mooring.py:L509-L571] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | this pack |
 | `Mooring.prepare_includefile_for_fender_compression` [src/digitalmodel/solvers/orcaflex/mooring.py:L573-L622] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | this pack |
@@ -1868,8 +1868,8 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `CoefficientsInterpolator.extract_rao_at_direction` [src/digitalmodel/hydrodynamics/interpolator.py:L269-L306] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
 | `run_parametric_sweep` [src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py:L27-L178] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
 | `_to_rao_db_entry` [src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py:L287-L310] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
-| `RAOAnalysis.read_orcaflex_displacement_raos` [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L16-L29] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
-| `RAOAnalysis.get_rao_data_for_vessel` [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L331-L342] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
+| `RAOAnalysis.read_orcaflex_displacement_raos` [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L16-L33] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
+| `RAOAnalysis.get_rao_data_for_vessel` [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L335-L346] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
 | `router` [src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L25-L46] | Mapped: Reads or converts hydrodynamic response data | caller | not checked | none |
 | `_database` [src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L69-L73] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
 | `_rao_array` [src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L106-L124] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
@@ -1931,7 +1931,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `_rao_interpolator` [src/digitalmodel/parametric/generate.py:L101-L123] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
 | `run_orcawave` [src/digitalmodel/solvers/benchmark/solvers.py:L136-L176] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
 | `run_aqwa` [src/digitalmodel/solvers/benchmark/solvers.py:L202-L249] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
-| `csv_row_to_vessel_type` [src/digitalmodel/solvers/orcaflex/library_generator.py:L197-L223] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | this pack |
+| `csv_row_to_vessel_type` [src/digitalmodel/solvers/orcaflex/library_generator.py:L183-L209] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | this pack |
 | `VesselTypeBuilder.build` [src/digitalmodel/solvers/orcaflex/modular_generator/builders/vessel_type_builder.py:L33-L71] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
 | `VesselRouter.from_hull_catalog` [src/digitalmodel/solvers/orcaflex/modular_generator/routers/vessel_router.py:L57-L112] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
 | `LoadVessel.aqwa_group_item` [src/digitalmodel/solvers/orcaflex/preprocess/load_vessel.py:L24-L100] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
@@ -2017,7 +2017,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `PerformanceProfiler.profile_wave_spectrum.run_spectrum` [scripts/python/digitalmodel/legacy/profile_marine_modules.py:L146-L150] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `freq_analyze` [scripts/python/digitalmodel/orcawave/mcp_orcawave.py:L36-L57] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `_environment_and_simulation` [src/digitalmodel/drilling_riser/global_model/build.py:L430-L471] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
-| `short_chord_factor_f1` [src/digitalmodel/fatigue/scf_library.py:L109-L137] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
+| `short_chord_factor_f1` [src/digitalmodel/fatigue/scf_library.py:L108-L136] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `spectrum_cmd` [src/digitalmodel/hydrodynamics/cli.py:L46-L102] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `operability_analysis` [src/digitalmodel/hydrodynamics/seakeeping.py:L129-L231] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `WaveSpectra._normalize_to_significant_height` [src/digitalmodel/hydrodynamics/wave_spectra.py:L29-L44] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
@@ -2041,12 +2041,12 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `analyze_excel_file` [src/digitalmodel/marine_ops/marine_analysis/analysis/excel_analyzer.py:L13-L345] | Mapped: Evaluates a wave spectrum or its normalization; byte-identical file copy | copy | not checked | none |
 | `PerformanceProfiler.profile_wave_spectrum` [src/digitalmodel/marine_ops/marine_analysis/profiling/profile_modules.py:L119-L186] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `PerformanceProfiler.profile_wave_spectrum.run_spectrum` [src/digitalmodel/marine_ops/marine_analysis/profiling/profile_modules.py:L139-L143] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
-| `FPSOMooringFullWorkflow._wave_spectrum` [src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L55-L76] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
+| `FPSOMooringFullWorkflow._wave_spectrum` [src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L54-L75] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `operation_envelope` [src/digitalmodel/marine_ops/operation_envelope.py:L168-L217] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `_significant_response` [src/digitalmodel/marine_ops/operation_envelope.py:L283-L288] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
-| `synthesize_directional_forecast` [src/digitalmodel/motion_forecast/wave_forecast.py:L119-L180] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
-| `jonswap_spectrum` [src/digitalmodel/motion_forecast/wave_source.py:L22-L60] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
-| `synthesize_forecast` [src/digitalmodel/motion_forecast/wave_source.py:L63-L133] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
+| `synthesize_directional_forecast` [src/digitalmodel/motion_forecast/wave_forecast.py:L111-L156] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
+| `jonswap_spectrum` [src/digitalmodel/motion_forecast/wave_source.py:L21-L46] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
+| `synthesize_forecast` [src/digitalmodel/motion_forecast/wave_source.py:L49-L102] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `WaveSpectrumParams.tz` [src/digitalmodel/orcaflex/environment.py:L139-L144] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `WaveSpectrumParams.spectral_density` [src/digitalmodel/orcaflex/environment.py:L146-L174] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `WaveSpectrumParams.to_orcaflex_dict` [src/digitalmodel/orcaflex/environment.py:L176-L184] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
@@ -2071,8 +2071,8 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `OrcaflexModelComponents.wave` [src/digitalmodel/solvers/orcaflex/orcaflex_model_components.py:L248-L297] | Mapped: Evaluates a wave spectrum or its normalization; AST-equivalent definition after docstring removal | copy | not checked | this pack |
 | `OrcaflexModelComponents.RayleighDampingCoefficients` [src/digitalmodel/solvers/orcaflex/orcaflex_model_components.py:L394-L499] | Mapped: Evaluates a wave spectrum or its normalization; AST-equivalent definition after docstring removal | copy | not checked | this pack |
 | `_evaluate_location` [src/digitalmodel/spectral_fatigue/workflow.py:L79-L127] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
-| `FatigueAnalysisEngine.analyze_psd` [src/digitalmodel/structural/fatigue/analysis.py:L422-L527] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
-| `FatigueAnalysisEngine._perform_frequency_validation` [src/digitalmodel/structural/fatigue/analysis.py:L787-L810] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
+| `FatigueAnalysisEngine.analyze_psd` [src/digitalmodel/structural/fatigue/analysis.py:L421-L526] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
+| `FatigueAnalysisEngine._perform_frequency_validation` [src/digitalmodel/structural/fatigue/analysis.py:L786-L809] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `NarrowBandMethod.calculate_damage_rate` [src/digitalmodel/structural/fatigue/frequency_domain.py:L191-L226] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `DirlikMethod.calculate_damage_rate` [src/digitalmodel/structural/fatigue/frequency_domain.py:L240-L369] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `TovoBenasciuttiMethod.calculate_damage_rate` [src/digitalmodel/structural/fatigue/frequency_domain.py:L382-L468] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
@@ -2208,8 +2208,8 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `design_life_check` [src/digitalmodel/fatigue/damage.py:L42-L88] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `environment_correction` [src/digitalmodel/fatigue/environmental_correction.py:L165-L244] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `apply_environment_to_sn` [src/digitalmodel/fatigue/environmental_correction.py:L251-L292] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `fatg_sea_state_damage` [src/digitalmodel/fatigue/fatg.py:L213-L241] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `fatg_annual_damage` [src/digitalmodel/fatigue/fatg.py:L244-L314] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `fatg_sea_state_damage` [src/digitalmodel/fatigue/fatg.py:L211-L238] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `fatg_annual_damage` [src/digitalmodel/fatigue/fatg.py:L241-L311] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `_sec_fatigue_locations` [src/digitalmodel/fatigue/fatigue_reporting.py:L376-L399] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `fatigue_life` [src/digitalmodel/fatigue/rainflow.py:L130-L201] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `_compute_sd` [src/digitalmodel/fatigue/sn_curves.py:L56-L58] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
@@ -2327,16 +2327,16 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `quick_fatigue_analysis` [src/digitalmodel/structural/fatigue/__init__.py:L226-L305] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | caller | not checked | none |
 | `get_module_info` [src/digitalmodel/structural/fatigue/__init__.py:L431-L447] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `module scope` [src/digitalmodel/structural/fatigue/analysis.py:L39-L39] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `FatigueAnalysisEngine._setup_sn_curve` [src/digitalmodel/structural/fatigue/analysis.py:L267-L286] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | wrapper | not checked | none |
-| `FatigueAnalysisEngine._setup_damage_calculator` [src/digitalmodel/structural/fatigue/analysis.py:L288-L301] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `FatigueAnalysisEngine._setup_rainflow_counter` [src/digitalmodel/structural/fatigue/analysis.py:L303-L311] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `FatigueAnalysisEngine.analyze_time_series` [src/digitalmodel/structural/fatigue/analysis.py:L313-L420] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `FatigueAnalysisEngine.analyze_psd` [src/digitalmodel/structural/fatigue/analysis.py:L422-L527] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `FatigueAnalysisEngine.calculate_high_stress_range_life` [src/digitalmodel/structural/fatigue/analysis.py:L529-L570] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `FatigueAnalysisEngine.analyze_shear_data` [src/digitalmodel/structural/fatigue/analysis.py:L572-L621] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `FatigueAnalysisEngine._perform_engineering_validation` [src/digitalmodel/structural/fatigue/analysis.py:L734-L785] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `quick_time_domain_analysis` [src/digitalmodel/structural/fatigue/analysis.py:L980-L1023] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `quick_frequency_domain_analysis` [src/digitalmodel/structural/fatigue/analysis.py:L1026-L1064] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `FatigueAnalysisEngine._setup_sn_curve` [src/digitalmodel/structural/fatigue/analysis.py:L266-L285] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | wrapper | not checked | none |
+| `FatigueAnalysisEngine._setup_damage_calculator` [src/digitalmodel/structural/fatigue/analysis.py:L287-L300] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `FatigueAnalysisEngine._setup_rainflow_counter` [src/digitalmodel/structural/fatigue/analysis.py:L302-L310] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `FatigueAnalysisEngine.analyze_time_series` [src/digitalmodel/structural/fatigue/analysis.py:L312-L419] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `FatigueAnalysisEngine.analyze_psd` [src/digitalmodel/structural/fatigue/analysis.py:L421-L526] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `FatigueAnalysisEngine.calculate_high_stress_range_life` [src/digitalmodel/structural/fatigue/analysis.py:L528-L569] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `FatigueAnalysisEngine.analyze_shear_data` [src/digitalmodel/structural/fatigue/analysis.py:L571-L620] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `FatigueAnalysisEngine._perform_engineering_validation` [src/digitalmodel/structural/fatigue/analysis.py:L733-L784] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `quick_time_domain_analysis` [src/digitalmodel/structural/fatigue/analysis.py:L979-L1022] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `quick_frequency_domain_analysis` [src/digitalmodel/structural/fatigue/analysis.py:L1025-L1062] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `module scope` [src/digitalmodel/structural/fatigue/damage_accumulation.py:L32-L32] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `LinearDamageAccumulation.calculate_damage` [src/digitalmodel/structural/fatigue/damage_accumulation.py:L109-L217] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `LinearDamageAccumulation._apply_mean_stress_correction` [src/digitalmodel/structural/fatigue/damage_accumulation.py:L219-L256] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
@@ -2366,7 +2366,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `rainflow_count` [src/digitalmodel/structural/fatigue/rainflow.py:L729-L752] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `rainflow_with_means` [src/digitalmodel/structural/fatigue/rainflow.py:L755-L770] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `scatter_fatigue_damage` [src/digitalmodel/structural/fatigue/scatter_fatigue.py:L102-L255] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `fatigue_assessment` [src/digitalmodel/structural/fatigue/skill.py:L193-L278] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `fatigue_assessment` [src/digitalmodel/structural/fatigue/skill.py:L188-L273] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `main` [src/digitalmodel/structural/fatigue/sn_curve_plotter.py:L397-L415] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `module scope` [src/digitalmodel/structural/fatigue/sn_curves.py:L32-L36] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `StandardSNCurves._find_sn_data_file` [src/digitalmodel/structural/fatigue/sn_curves.py:L442-L453] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
@@ -2417,7 +2417,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `TensionStressConverter.process_batch` [src/digitalmodel/structural/fatigue_apps/tension_stress_conversion.py:L271-L334] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `main` [src/digitalmodel/structural/fatigue_apps/tension_stress_conversion.py:L428-L474] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `generate_all_visualizations` [src/digitalmodel/structural/fatigue_apps/visualizer.py:L507-L570] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `narrow_band_damage` [src/digitalmodel/structural/spectral_fatigue.py:L129-L191] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `narrow_band_damage` [src/digitalmodel/structural/spectral_fatigue.py:L122-L178] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `assess_jumper_fatigue` [src/digitalmodel/subsea/connectors/fatigue.py:L62-L106] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | caller | not checked | none |
 | `_dnv_params` [src/digitalmodel/subsea/pipeline/free_span/_bilinear_sn.py:L133-L150] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `get_sn_curve` [src/digitalmodel/subsea/pipeline/free_span/_bilinear_sn.py:L170-L237] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
@@ -2535,7 +2535,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `run_model` [scripts/benchmark_riser_library.py:L254-L279] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |
 | `run_mesh_variant` [scripts/benchmark_riser_library.py:L380-L427] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |
 | `_launch` (`scripts/cfd/run_sloshing_3d_check.py`) | Absent at code revision; map row retained as a missing-path record | not checked | not checked | none |
-| `main` [scripts/cfd/run_sloshing_convergence.py:L158-L208] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |
+| `main` [scripts/cfd/run_sloshing_convergence.py:L123-L173] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |
 | `process_model_dir` [scripts/extract_library_validation.py:L64-L134] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |
 | `main` [scripts/extract_riser_validation.py:L56-L107] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |
 | `main` [scripts/generate_24in_statics_sim.py:L23-L43] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |
@@ -2595,7 +2595,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `process_single_file_worker` [src/digitalmodel/solvers/orcaflex/orcaflex_optimized_parallel_v2.py:L39-L137] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | this pack |
 | `OrcaFlexParallelAnalysis.process_single_file` [src/digitalmodel/solvers/orcaflex/orcaflex_parallel_analysis.py:L59-L159] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | this pack |
 | `OrcaflexUtilities.file_run_and_save` [src/digitalmodel/solvers/orcaflex/orcaflex_utilities.py:L120-L134] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | this pack |
-| `run_one` [src/digitalmodel/solvers/orcaflex/parallel_runner.py:L215-L320] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | this pack |
+| `run_one` [src/digitalmodel/solvers/orcaflex/parallel_runner.py:L207-L312] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | this pack |
 | `OrcaFlexViewCapture.load_model` [src/digitalmodel/solvers/orcaflex/pipeline_schematic.py:L1556-L1566] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | this pack |
 | `OrcaFlexModelRunner.run_single_model` [src/digitalmodel/solvers/orcaflex/run_to_sim.py:L67-L143] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | this pack |
 | `run_models` [src/digitalmodel/solvers/orcaflex/run_to_sim.py:L271-L341] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | this pack |
@@ -2661,7 +2661,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 
 | Pinned implementation | Implemented operation | Relation | Controls | Covering pack |
 | --- | --- | --- | --- | --- |
-| `ModelValidator.validate_with_orcaflex` [src/digitalmodel/solvers/orcaflex/template_generator.py:L518-L565] | Loads a model and optionally checks statics; records `statics_converged` | independent | not checked | this pack |
+| `ModelValidator.validate_with_orcaflex` [src/digitalmodel/solvers/orcaflex/template_generator.py:L518-L566] | Loads a model and optionally checks statics; records `statics_converged` | independent | not checked | this pack |
 | `OrcaflexUtilities.save_sim_file` [src/digitalmodel/solvers/orcaflex/orcaflex_utilities.py:L116-L118] | Saves `.sim` without a state check; differs from `file_run_and_save` | wrapper | no: no state check before save | this pack |
 | `run_modular_direct` [scripts/benchmark_model_library.py:L388-L405] | Calls `Model` | caller | not checked | none |
 | `run_mesh_sensitivity` [scripts/benchmark_model_library.py:L423-L451] | Calls `Model` | caller | not checked | none |
@@ -2712,7 +2712,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `ParametricStudy.generate_case_configs` [src/digitalmodel/orcaflex/batch_parametric.py:L93-L111] | Produces per-case dictionaries by injecting parameter values into base configuration | independent | not checked | none |
 | `ParametricStudy.create_directory_structure` [src/digitalmodel/orcaflex/batch_parametric.py:L113-L133] | Creates one output directory per generated case | independent | not checked | none |
 | `run_orcaflex_qa` [src/digitalmodel/orcaflex/qa.py:L29-L39] | Delegates example QA checks to the documentation QA implementation | wrapper | not checked | none |
-| `_represent_none_as_null` [src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py:L78-L82] | Writes Python None as the literal YAML scalar `null`; differs from section-5 tilde control | independent | not checked | none |
+| `_represent_none_as_null` [src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py:L78-L79] | Writes Python None as the literal YAML scalar `null`; differs from section-5 tilde control | independent | not checked | none |
 
 The separate `src/digitalmodel/orcaflex/` package contains 32 tracked files at the code revision (31 Python files); the following boundary inventory does not claim that every file implements load, statics, run or save.
 

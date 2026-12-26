@@ -1,0 +1,1 @@
+- foam_system criteria library: a key written twice, a boolean or quoted rate are refused and a null note is empty (F8 to F10); module report revision F works the library against hand check H7, 300 m² × 6.5 L/min/m² = 1950 L/min (part of #7993).

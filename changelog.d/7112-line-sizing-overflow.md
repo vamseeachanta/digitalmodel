@@ -1,0 +1,1 @@
+- `process_piping.evaluate_line` refuses a result that overflows a float instead of returning an infinite or NaN pressure drop, so `size_line` no longer selects such a candidate; module report revision N records it (F13, #7112).

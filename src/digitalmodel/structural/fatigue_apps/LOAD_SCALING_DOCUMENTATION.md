@@ -148,24 +148,12 @@ summary = scaler.process_all_conditions()
 
 ### 2. Command Line Interface
 
+`cli_load_scaling.py` is not wired to a load scaling processor (#6509). Only
+`--dry-run` works; every other run exits with code 2. Run the module with a
+YAML configuration instead:
+
 ```bash
-# Basic execution
-python cli_load_scaling.py
-
-# Specify input files
-python cli_load_scaling.py \
-    --reference-seastates ref_seastates.csv \
-    --fatigue-conditions fatigue_conds.csv \
-    --output-dir output/
-
-# Process specific configuration
-python cli_load_scaling.py --config fsts_l015
-
-# Batch process with parallel execution
-python cli_load_scaling.py --batch --parallel 4
-
-# Test mode with validation
-python cli_load_scaling.py --test --validate --verbose
+python -m digitalmodel.structural.fatigue_apps.load_scaling config.yml
 ```
 
 ### 3. Running the Example
@@ -272,7 +260,7 @@ Tests include:
 Enable verbose logging for detailed troubleshooting:
 
 ```bash
-python cli_load_scaling.py --verbose --validate
+python -m digitalmodel.structural.fatigue_apps.load_scaling config.yml --verbose
 ```
 
 This will show:

@@ -6,7 +6,7 @@ into a registry workflow: hydrostatic-table lookup (draft-indexed, CSV or
 inline YAML) -> loading condition with per-tank free-surface correction ->
 draft/trim/GM equilibrium -> GZ curve from a GZ table or KN cross-curves ->
 IMO IS Code 2008 Part A intact criteria + 46 CFR 170.170 weather criterion
--> optional lifting/crane-heel load case (46 CFR 173.005-series style) ->
+-> optional lifting/crane-heel load case (cosine heeling arm, 46 CFR 173.025(c)) ->
 optional max-KG (KG-limit) screening -> optional damage-case screening
 (added-weight flooded-compartment groups or directly supplied damaged
 hydrostatics/KN, cited survival criteria — 46 CFR Part 174 per applicable
@@ -25,6 +25,8 @@ Config schema (YAML basename ``vessel_stability_screening``)::
         name: synthetic box barge        # public/synthetic label only
         lbp_m: 100.0
         deck_edge_immersion_deg: 30.96   # or deck_edge_not_limiting: reason
+        half_freeboard_immersion_deg: 16.70  # 170.170 T; or
+                                         #   half_freeboard_not_limiting: reason
         downflooding_angle_deg: 35.0     # or downflooding_not_limiting: reason
       hydrostatics:
         table:                           # draft-indexed rows, or csv: path
@@ -58,7 +60,7 @@ Config schema (YAML basename ``vessel_stability_screening``)::
           wind_pressure_t_m2: 0.055     # P per service/edition (config)
           windage_area_m2: 600.0
           windage_lever_m: 5.0
-          max_heel_deg: 14.0             # rule value; deck edge caps it
+          max_heel_deg: 14.0             # rule value; half-freeboard angle caps it
           citation: {standard: "46 CFR 170.170", edition: "2024",
                      clause: "170.170(a)"}
       lifting:                           # optional crane-heel load case
@@ -66,26 +68,32 @@ Config schema (YAML basename ``vessel_stability_screening``)::
         hook_load_t: 100.0
         transverse_outreach_m: 15.0
         # or heeling_moment_t_m: 1500.0  (one form only)
-        criteria:                        # thresholds cited (46 CFR 173)
-          max_equilibrium_heel_deg: 5.0
-          residual_area_ratio_min: 1.4   # optional
-          residual_range_limit_deg: 40.0 # optional
-          citation: {standard: "46 CFR Part 173 Subpart B", edition: "2024",
-                     clause: "173.005-series"}
+        criteria:                        # thresholds cited (job criteria)
+          max_equilibrium_heel_deg: 5.0  # example values: Subpart B
+          residual_area_ratio_min: 1.4   #   states no 5 deg heel limit
+          residual_range_limit_deg: 40.0 #   and no 1.4 ratio; its 40 deg
+          #   is the area cap in 173.020(b); cite the job's source
+          citation: {standard: "Project lifting criteria (example)",
+                     edition: "job-specific", clause: "owner specification"}
+          # 46 CFR 173.020(b): area to min(max-GZ angle, downflooding, 40 deg)
+          #   >= 3.05 m-deg (protected/partially protected) / 4.57 m-deg
+          #   (exposed waters); 173.020(d): geometric heel limits for the
+          #   173.020(c) route; 173.025: Area II > Area I + K, K = 0 or
+          #   2.13 m-deg (none of these checked here)
       max_kg:                            # optional KG-limit screening
         enabled: true
         tolerance_m: 0.0001
       damage_cases:                      # optional damage screening (slice 2)
         water_density_t_m3: 1.025        # floodwater density (added weight)
-        criteria:                        # cited thresholds (46 CFR 174 per
-          max_equilibrium_heel_deg: 15.0 #   class / IMO MODU Code 2009 —
-          min_gm_m: 0.05                 #   ALL config-supplied + cited)
-          min_downflooding_margin_deg: 7.0
+        criteria:                        # ALL config-supplied + cited;
+          max_equilibrium_heel_deg: 15.0 #   illustrative values only: MODU
+          min_gm_m: 0.05                 #   Code 2009 damage criteria (3.4)
+          min_downflooding_margin_deg: 7.0        # are unit-type specific
           min_range_beyond_equilibrium_deg: 7.0   # needs damaged gz
           min_residual_area_m_rad: 0.05            # needs damaged gz
           # min_area_ratio: 1.0          # needs gz + heeling arm
-          citation: {standard: "IMO MODU Code 2009 (Res. A.1023(26))",
-                     edition: "2009", clause: "3.6"}
+          citation: {standard: "Project damage criteria (example)",
+                     edition: "job-specific", clause: "owner specification"}
         cases:
           - name: side compartment       # added-weight path
             compartments:
@@ -123,7 +131,12 @@ the grounds in ``status_reasons``. Any failure gives ``fail``; so do a fluid GM
 or an initial righting arm that is not positive, whichever criteria are set.
 Otherwise a missing input gives ``not_evaluated``: an undeclared free surface,
 intact criteria that were not run and not excluded with a reason, or a
-downflooding or deck-edge angle that a check needs. Exclusions made with a
+downflooding, deck-edge or half-freeboard angle that a check needs (the
+170.170 weather check takes ``half_freeboard_immersion_deg`` or
+``half_freeboard_not_limiting``; without either, a deck-edge angle below
+``max_heel_deg`` is used as an upper bound on T, so its failure still gives
+``fail``; a half-freeboard input that contradicts a supplied deck-edge angle
+raises ValueError). Exclusions made with a
 reason are listed in ``excluded_checks``. Missing trim data does not change the
 status; ``trim_status`` says what was not evaluated.
 
@@ -166,6 +179,7 @@ from digitalmodel.naval_architecture.vessel_stability_screening import (
     WeatherCriterion,
     WeightItem,
     build_loading_condition,
+    check_half_freeboard_against_deck_edge,
     governing_kg_limit,
     gz_from_kn,
     imo_intact_criteria,
@@ -203,6 +217,7 @@ def router(cfg: dict) -> dict:
     lbp_m = _opt_float(vessel, "lbp_m")
     downflooding = _opt_float(vessel, "downflooding_angle_deg")
     deck_edge = _opt_float(vessel, "deck_edge_immersion_deg")
+    half_freeboard = _opt_float(vessel, "half_freeboard_immersion_deg")
 
     failures: list[str] = []
     open_items: list[str] = []
@@ -242,11 +257,33 @@ def router(cfg: dict) -> dict:
             imo_intact_criteria(curve, equilibrium.gm_fluid_m, imo, downflooding)
         )
     if weather is not None:
-        criteria_results.append(
-            weather_criterion_cfr_170_170(
-                weather, condition.displacement_t, equilibrium.gm_fluid_m, deck_edge
-            )
+        half_reason = _not_limiting(vessel, "half_freeboard", half_freeboard, "vessel")
+        check_half_freeboard_against_deck_edge(
+            weather.max_heel_deg, deck_edge, half_freeboard, bool(half_reason)
         )
+        # Without the half-freeboard angle or a reason, a deck edge below
+        # max_heel_deg still bounds T from above (half the freeboard immerses
+        # first): a fail there is a real fail; a pass stays an open item.
+        bound = (
+            half_freeboard is None
+            and not half_reason
+            and deck_edge is not None
+            and deck_edge < weather.max_heel_deg
+        )
+        weather_row = weather_criterion_cfr_170_170(
+            weather,
+            condition.displacement_t,
+            equilibrium.gm_fluid_m,
+            half_freeboard_immersion_deg=deck_edge if bound else half_freeboard,
+        )
+        if bound:
+            weather_row = replace(
+                weather_row,
+                description=weather_row.description
+                + " (deck-edge angle: upper bound on T, half-freeboard angle "
+                "not supplied)",
+            )
+        criteria_results.append(weather_row)
     if lifting_case is not None:
         if curve is None:
             raise ValueError(
@@ -266,7 +303,8 @@ def router(cfg: dict) -> dict:
     for limit, angle, needed in (
         ("downflooding", downflooding,
          (curve is not None and imo_enabled) or lifting_case is not None),
-        ("deck_edge", deck_edge, weather is not None or lifting_case is not None),
+        ("deck_edge", deck_edge, lifting_case is not None),
+        ("half_freeboard", half_freeboard, weather is not None),
     ):
         evidence = _not_limiting(vessel, limit, angle, "vessel")
         if evidence:
@@ -297,6 +335,7 @@ def router(cfg: dict) -> dict:
         downflooding,
         deck_edge,
         imo_enabled,
+        half_freeboard,
     )
     failures += _kg_failures(settings, condition, kg_limits)
 
@@ -597,6 +636,7 @@ def _not_limiting(raw: dict, limit: str, angle: float | None, label: str) -> str
 _ANGLE_KEYS = {
     "downflooding": "downflooding_angle_deg",
     "deck_edge": "deck_edge_immersion_deg",
+    "half_freeboard": "half_freeboard_immersion_deg",
 }
 
 
@@ -708,6 +748,7 @@ def _max_kg(
     downflooding: float | None,
     deck_edge: float | None,
     imo_enabled: bool,
+    half_freeboard: float | None = None,
 ):
     raw = settings.get("max_kg")
     if raw is None or not _enabled(raw, "max_kg"):
@@ -718,6 +759,16 @@ def _max_kg(
             "gz.cross_curves) — a pre-corrected gz_m table cannot be re-based"
         )
     heels, kn = kn_pairs
+    half_freeboard_reason = _not_limiting(
+        settings.get("vessel") or {}, "half_freeboard", half_freeboard, "vessel"
+    )
+    if weather is not None and half_freeboard is None and not half_freeboard_reason:
+        raise ValueError(
+            "vessel_stability_screening max_kg with criteria.weather_cfr_170_170 "
+            "requires vessel.half_freeboard_immersion_deg or "
+            "vessel.half_freeboard_not_limiting (the deck-edge angle is not the "
+            "170.170 T)"
+        )
     limits = max_kg_screening(
         heels,
         kn,
@@ -729,6 +780,8 @@ def _max_kg(
         lifting=lifting_criteria,
         downflooding_angle_deg=downflooding,
         deck_edge_immersion_deg=deck_edge,
+        half_freeboard_immersion_deg=half_freeboard,
+        half_freeboard_not_limiting=half_freeboard_reason or None,
         tolerance_m=_kg_tolerance(settings),
         include_imo=imo_enabled,
     )

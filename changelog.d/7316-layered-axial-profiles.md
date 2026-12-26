@@ -1,0 +1,1 @@
+- Layered soil profiles in the pile axial capacity case generator: strata from the mudline, integrated effective stress, Su law per stratum (slice of #7316).

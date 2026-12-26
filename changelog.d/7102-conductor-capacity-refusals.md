@@ -1,0 +1,1 @@
+- Make `drilling_riser.conductor_capacity` refuse an integer too large for a float, results outside the float range (F24) and a boolean section length (F25) with `ValueError`, and add hand-worked tests of its weight, soil, cement, jetting, Matlock and torsion functions (part of #7102).

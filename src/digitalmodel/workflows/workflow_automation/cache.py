@@ -6,12 +6,40 @@ retrieving workflow execution results to avoid redundant computations.
 
 import hashlib
 import json
-import pickle
 from pathlib import Path
 from typing import Any, Optional, Dict
 from datetime import datetime, timedelta
 
 from .models import WorkflowResult, WorkflowDefinition, WorkflowTask
+
+
+def _same_json(stored: Any, value: Any) -> bool:
+    """True when ``stored`` (parsed JSON) equals ``value`` with identical types."""
+    if type(stored) is not type(value):
+        return False
+    if isinstance(value, dict):
+        return stored.keys() == value.keys() and all(
+            _same_json(stored[k], value[k]) for k in value
+        )
+    if isinstance(value, list):
+        return len(stored) == len(value) and all(
+            _same_json(a, b) for a, b in zip(stored, value)
+        )
+    return stored == value
+
+
+def _json_text(value: Any) -> Optional[str]:
+    """Return JSON text that reloads to exactly ``value``, else None.
+
+    Accepted: None, bool, int, finite float, str, and lists or str-keyed dicts
+    of these. Refused (None): NaN or infinity, tuples, non-str keys, NumPy
+    scalars and arrays, complex, datetime and any other object.
+    """
+    try:
+        text = json.dumps(value, allow_nan=False)
+    except (TypeError, ValueError, RecursionError):
+        return None
+    return text if _same_json(json.loads(text), value) else None
 
 
 class WorkflowCache:
@@ -22,7 +50,9 @@ class WorkflowCache:
     - Task-level result caching based on input hashing
     - Workflow-level result caching
     - Cache invalidation and expiration
-    - Disk-based persistence
+    - Disk-based persistence as JSON only; a task result JSON cannot hold
+      exactly is kept in memory only, and leftover ``*.pkl`` files from older
+      versions are never loaded
     - Memory-efficient storage
     """
 
@@ -131,7 +161,7 @@ class WorkflowCache:
             return self._memory_cache[cache_key]
 
         # Check disk cache
-        cache_file = self.task_cache_dir / f"{cache_key}.pkl"
+        cache_file = self.task_cache_dir / f"{cache_key}.json"
 
         if not cache_file.exists():
             return None
@@ -145,14 +175,13 @@ class WorkflowCache:
 
         # Load from disk
         try:
-            with open(cache_file, 'rb') as f:
-                result = pickle.load(f)
+            result = json.loads(cache_file.read_text(encoding="utf-8"))
 
             # Store in memory cache for fast access
             self._memory_cache[cache_key] = result
 
             return result
-        except Exception as e:
+        except Exception:
             # Cache corrupted, remove it
             cache_file.unlink()
             return None
@@ -179,13 +208,17 @@ class WorkflowCache:
         # Store in memory
         self._memory_cache[cache_key] = result
 
-        # Store on disk
-        cache_file = self.task_cache_dir / f"{cache_key}.pkl"
+        # Store on disk as JSON only (no pickle). A value JSON cannot hold
+        # exactly stays in memory only, and any older disk entry is removed.
+        cache_file = self.task_cache_dir / f"{cache_key}.json"
+        text = _json_text(result)
 
         try:
-            with open(cache_file, 'wb') as f:
-                pickle.dump(result, f)
-        except Exception as e:
+            if text is None:
+                cache_file.unlink(missing_ok=True)
+            else:
+                cache_file.write_text(text, encoding="utf-8")
+        except OSError:
             # Failed to cache, continue without caching
             pass
 
@@ -270,7 +303,7 @@ class WorkflowCache:
         self._memory_cache.pop(cache_key, None)
 
         # Remove from disk
-        cache_file = self.task_cache_dir / f"{cache_key}.pkl"
+        cache_file = self.task_cache_dir / f"{cache_key}.json"
         if cache_file.exists():
             cache_file.unlink()
 
@@ -293,7 +326,7 @@ class WorkflowCache:
         self._memory_cache.clear()
 
         # Clear disk
-        for cache_file in self.task_cache_dir.glob("*.pkl"):
+        for cache_file in self.task_cache_dir.glob("*.json"):
             cache_file.unlink()
 
         for cache_file in self.workflow_cache_dir.glob("*.json"):
@@ -306,7 +339,7 @@ class WorkflowCache:
         Returns:
             Dictionary with cache stats
         """
-        task_files = list(self.task_cache_dir.glob("*.pkl"))
+        task_files = list(self.task_cache_dir.glob("*.json"))
         workflow_files = list(self.workflow_cache_dir.glob("*.json"))
 
         # Calculate total size
@@ -327,7 +360,7 @@ class WorkflowCache:
 
         if stats['total_size_mb'] > self.max_cache_size_mb:
             # Remove oldest files first
-            all_files = list(self.task_cache_dir.glob("*.pkl"))
+            all_files = list(self.task_cache_dir.glob("*.json"))
             all_files.extend(self.workflow_cache_dir.glob("*.json"))
 
             # Sort by modification time

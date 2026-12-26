@@ -23,8 +23,9 @@ _LAPSE = 0.0065  # K/m
 
 def air_density(temperature_c: float, pressure_hpa: float = 1013.25) -> float:
     """Dry air density from the ideal gas law, kg/m3."""
-    t_k = temperature_c + 273.15
-    if t_k <= 0.0 or pressure_hpa <= 0.0:
+    # NaN passed "t_k <= 0" and gave NaN; inf pressure gave inf (#7852).
+    t_k = _v.finite("temperature_c", temperature_c) + 273.15
+    if t_k <= 0.0 or _v.finite("pressure_hpa", pressure_hpa) <= 0.0:
         raise ValueError("temperature and pressure must be physical")
     return pressure_hpa * 100.0 / (R_DRY_AIR * t_k)
 
