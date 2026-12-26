@@ -13,5 +13,10 @@
     "change": "Adds analysis/load_flow: public API inventory and a lossless two-bus case solved in closed form, swept from 1 pu to past the 5 pu transfer limit. A branch to a bus not in the network was accepted and the solve raised KeyError, and a branch with both ends on one bus was accepted and reported a flow (F8). NaN and infinite bus and branch numbers passed the existing checks, so the solve ran on NaN (F9). Both are now refused with ValueError.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "Adds microgrid/bess_controller: public API inventory, the SOC derating limits worked by hand at ten SOC values and a clamp-then-step example. A NaN SOC passed both range checks, and zero capacity, negative or infinite power and SOC limits outside 0 to 1 were accepted (F11). A NaN request returned a NaN setpoint, a NaN step set SOC to soc_max and a negative time step was accepted (F12). Both are now refused with ValueError. update_soc clamps SOC without reporting the energy beyond the limit (F13, open).",
+    "date": "2026-12-26",
+    "revision": "D"
   }
 ]
