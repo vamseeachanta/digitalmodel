@@ -39,6 +39,21 @@ def test_matches_stored_result(result):
     assert result["installation"]["vessel_days"] == gold["installation"]["vessel_days"]
 
 
+@pytest.mark.parametrize("basis", ["reference", "quantities", "multiyear"])
+def test_stored_peak_shear(basis):
+    # Airy depth integrals as in test_waves_depth_quadrature_6375, with
+    # Wheeler factor (1 + H cos(theta)/(2d)) at each of the 144 phases.
+    path = GOLDEN.with_name(f"fixed_bottom_{basis}_results.json")
+    cases = json.loads(path.read_text())["foundation"]["load"]["cases"]
+    for name, (peak, phase) in [
+        ("E-2 extreme turbulence + 50-year wave", (9684.265077, 315.0)),
+        ("E-3 extreme gust + 1-year wave", (8354.378962, 305.0)),
+    ]:
+        wave = cases[name]["wave"]
+        assert wave["base_shear_kn"] == pytest.approx(peak, abs=1e-5)
+        assert wave["shear_phase_deg"] == pytest.approx(phase)
+
+
 def test_energy_chain_is_consistent(result):
     e = result["energy"]
     wake = e["wakes"][e["main_wake_model"]]["wake_loss_pct"] / 100

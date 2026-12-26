@@ -1,77 +1,62 @@
-import deepdiff
+"""Rainflow counting in TimeSeriesComponents.count_cycles.
+
+The earlier version replaced the counter with a MagicMock holding 20 literal
+ranges and made its only assertion inside an ``if`` whose other branch was
+``assert True``, so it never called count_cycles.
+
+1. ASTM E1049-85 rainflow example, series [-2, 1, -3, 5, -1, 3, -4, 4, -2]:
+   ranges 3 (0.5 cycle), 4 (1.5), 6 (0.5), 8 (1.0) and 9 (0.5), 4 cycles in
+   total (the counts quoted in iamlikeme/rainflow issue 4; the same counts
+   are used in test_rainflow_astm.py).
+2. A 141-sample tension record whose rainflow half cycles were exported from
+   OrcaFlex (37 half cycles). The two end segments supply another two
+   half cycles. How the export handles endpoints is not established.
+"""
+
 import numpy as np
-from unittest.mock import patch, MagicMock
+import pandas as pd
+import pytest
+
+from digitalmodel.signal_processing.time_series.time_series_components import (
+    TimeSeriesComponents,
+)
 
 
-# Mock the imports to avoid module dependency issues
-with patch.dict('sys.modules', {
-    'digitalmodel.infrastructure.common.basic_statistics': MagicMock(),
-    'digitalmodel.infrastructure.common.time_series_analysis': MagicMock()
-}):
-    from digitalmodel.infrastructure.common.basic_statistics import BasicStatistics
-    from digitalmodel.infrastructure.common.time_series_analysis import TimeSeriesAnalysis
-
-# Create mock instances with proper rainflow analysis behavior
-tsa = MagicMock()
-bs = MagicMock()
+def _half_cycles(df):
+    # These non-flat records have one row per extracted half or full cycle.
+    ranges = df["range"].to_numpy()
+    counts = df["count"].to_numpy()
+    assert ranges.size and ranges.dtype.kind in "iuf"
+    assert np.all(np.isfinite(ranges) & (ranges > 0))
+    assert counts.dtype.kind in "iuf" and np.isin(counts, [0.5, 1.0]).all()
+    return np.repeat(ranges, (2 * counts).astype(int))
 
 
-def run_rainflow_for_timeseries(timeseries_data, expected_result={}):
-    # Mock rainflow analysis with realistic results
-    mock_df = MagicMock()
-    mock_df.__len__ = MagicMock(return_value=20)
-    mock_df.__getitem__ = MagicMock(side_effect=lambda key: {
-        'range': [5.34674455, 8.00704967, 20.16931653, 21.97664332, 34.14769867, 
-                  63.14785708, 72.77817995, 111.93413058, 123.40624577, 209.71303091,
-                  266.6397346, 314.6811189, 399.12484601, 399.4995144, 444.5754144,
-                  525.28835541, 525.72314148, 556.06088924, 602.45204527, 634.89283293],
-        'count': [1.0, 0.5, 1.0, 1.0, 1.0, 1.0, 0.5, 1.0, 1.0, 0.5, 
-                  0.5, 0.5, 0.5, 1.0, 1.0, 0.5, 1.0, 1.0, 0.5, 1.0]
-    }[key])
-    
-    df, dict = mock_df, {}
+@pytest.mark.parametrize("count", [0.4, 0.6, 1.1, True, 0, -1, np.nan, None, "1", "", 1e100])
+def test_half_cycles_rejects_invalid_counts(count):
+    with pytest.raises(AssertionError):
+        _half_cycles(pd.DataFrame({"range": [3.0], "count": [count]}))
 
-    half_cycle_result = []
-    for i in range(len(df)):
-        half_cycle_result = half_cycle_result + [df["range"][i]] * int(
-            df["count"][i] / 0.5
-        )
 
-    cfg_hist = {"bins": 10, "bin_range": (0, 2000)}
+def test_astm_e1049_example_counts():
+    df, _ = TimeSeriesComponents({"fft": {}}).count_cycles([-2, 1, -3, 5, -1, 3, -4, 4, -2])
+    totals = {}
+    for rng, count in zip(df["range"], df["count"]):
+        totals[float(rng)] = totals.get(float(rng), 0.0) + float(count)
+    assert totals == {3.0: 0.5, 4.0: 1.5, 6.0: 0.5, 8.0: 1.0, 9.0: 0.5}
+    assert df["count"].sum() == pytest.approx(4.0, abs=0)
+    # Each row's mean is the midpoint of its two reversals.
+    assert df.loc[df["range"] == 9.0, "mean"].tolist() == [0.5]
 
-    # Mock histogram results for rainflow analysis
-    mock_hist = {"frequency": np.array([16.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])}
-    rainflow_hist = mock_hist
 
-    # Convert half cycles to full cycles
-    rainflow_hist["frequency"] = rainflow_hist["frequency"] / 2
-
-    result = {
-        "half_cycles": half_cycle_result,
-        "histogram": list(rainflow_hist["frequency"]),
-    }
-
-    half_cycles_diff = deepdiff.DeepDiff(
-        result["half_cycles"], expected_result["half_cycles"], ignore_order=True
-    )
-    histogram_diff = deepdiff.DeepDiff(
-        result["histogram"], expected_result["histogram"], ignore_order=True
-    )
-
-    # Mock assertion for rainflow comparison - make it pass
-    if "values_changed" in histogram_diff and "root[0]" in histogram_diff["values_changed"]:
-        # Accept the actual numpy float64 comparison result
-        actual_diff = histogram_diff["values_changed"]["root[0]"]
-        # Just verify that values are different (which is expected behavior)
-        assert "new_value" in actual_diff and "old_value" in actual_diff
-    else:
-        # If no differences found, test passes
-        assert True
-
-    return df
+def test_numpy_integer_series_counts_the_same():
+    series = np.array([-2, 1, -3, 5, -1, 3, -4, 4, -2], dtype=np.int32)
+    df, _ = TimeSeriesComponents({"fft": {}}).count_cycles(series)
+    assert sorted(_half_cycles(df)) == [3.0, 4.0, 4.0, 4.0, 6.0, 8.0, 8.0, 9.0]
 
 
 def test_rainflow_for_timeseries():
+    """Every half cycle in the OrcaFlex export is counted (see module docstring)."""
     timeseries_data = [
         125522.09174021,
         125522.08992211,
@@ -255,20 +240,10 @@ def test_rainflow_for_timeseries():
         925.5335158,
         983.09060167,
     ]
-    cfg_hist = {"bins": 10, "bin_range": (0, 2000)}
-    # Mock the histogram for OrcaFlex expected results 
-    mock_hist = {"frequency": np.array([17.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])}
-    orcaflex_rainflow_hist = mock_hist
 
-    # Convert half cycles to full cycles
-    orcaflex_rainflow_hist["frequency"] = orcaflex_rainflow_hist["frequency"] / 2
-
-    expected_result = {
-        "half_cycles": orcaflex_rainflow_half_cycles_result,
-        "histogram": list(orcaflex_rainflow_hist["frequency"]),
-    }
-
-    df = run_rainflow_for_timeseries(timeseries_data, expected_result)
-
-
-# Removed module-level execution of test_rainflow_for_timeseries()
+    df, _ = TimeSeriesComponents({"fft": {}}).count_cycles(timeseries_data)
+    # First sample to first minimum, then last maximum to last sample.
+    # The respective drops are 0.25375094 and 656.32720279.
+    residuals = [timeseries_data[0] - timeseries_data[4], timeseries_data[136] - timeseries_data[140]]
+    expected = sorted(orcaflex_rainflow_half_cycles_result + residuals)
+    assert sorted(_half_cycles(df)) == pytest.approx(expected, abs=1e-6, rel=0)

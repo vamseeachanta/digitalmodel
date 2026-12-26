@@ -1,0 +1,1 @@
+- OrcaFlex (#2519) checks that an explicit `WaterDepth` is numeric, finite and positive in environment sections and fragments. A missing or null depth keeps the property default.
