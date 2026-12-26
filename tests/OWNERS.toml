@@ -1698,6 +1698,10 @@ tests = [
   "tests/test_pygmt_integration.py",
   "tests/test_pyvista_integration.py",
   "tests/test_skill_resolver.py",
+  "tests/thermal/test_liquid_cooling_loop_8058.py",
+  "tests/thermal/test_liquid_cooling_loop_glycol_8058.py",
+  "tests/thermal/test_liquid_cooling_loop_review_8058.py",
+  "tests/thermal/test_liquid_cooling_loop_series_8058.py",
   "tests/visualization/design_tools/test_design_table.py",
   "tests/visualization/design_tools/test_design_table_fem.py",
   "tests/visualization/design_tools/test_freecad_hull.py",
@@ -2565,6 +2569,7 @@ tests = [
   "tests/test_wall_thickness_phases.py",
   "tests/test_workflow_checkpoints.py",
   "tests/test_workflow_executor.py",
+  "tests/thermal/",
   "tests/unit/",
   "tests/visualization/",
   "tests/water_pipelines/",
@@ -2698,6 +2703,7 @@ tests = [
   "tests/test_wall_thickness_phases.py",
   "tests/test_workflow_checkpoints.py",
   "tests/test_workflow_executor.py",
+  "tests/thermal/",
   "tests/unit/",
   "tests/visualization/",
   "tests/web/",
@@ -4197,6 +4203,10 @@ tests = [
   "tests/test_pyvista_integration.py",
   "tests/test_restructure_compat.py",
   "tests/test_spectral_fatigue_validation.py",
+  "tests/thermal/test_liquid_cooling_loop_8058.py",
+  "tests/thermal/test_liquid_cooling_loop_glycol_8058.py",
+  "tests/thermal/test_liquid_cooling_loop_review_8058.py",
+  "tests/thermal/test_liquid_cooling_loop_series_8058.py",
   "tests/unit/hull_library/",
   "tests/unit/hydrodynamics/test_g4_acceptance.py",
   "tests/unit/hydrodynamics/test_rectangular_drag_elements.py",
@@ -9709,6 +9719,10 @@ tests = [
   "tests/test_module_reorganization.py",
   "tests/test_on_bottom_stability.py",
   "tests/test_restructure_compat.py",
+  "tests/thermal/test_liquid_cooling_loop_8058.py",
+  "tests/thermal/test_liquid_cooling_loop_glycol_8058.py",
+  "tests/thermal/test_liquid_cooling_loop_review_8058.py",
+  "tests/thermal/test_liquid_cooling_loop_series_8058.py",
   "tests/water_pipelines/",
   "tests/well/test_swab_surge.py",
   "tests/workflows/test_durable_workflows.py",
@@ -9781,6 +9795,10 @@ tests = [
   "tests/subsea/capping_stack/test_containment_flow.py",
   "tests/subsea/capping_stack/test_containment_flow_slice1.py",
   "tests/subsea/hipps/",
+  "tests/thermal/test_liquid_cooling_loop_8058.py",
+  "tests/thermal/test_liquid_cooling_loop_glycol_8058.py",
+  "tests/thermal/test_liquid_cooling_loop_review_8058.py",
+  "tests/thermal/test_liquid_cooling_loop_series_8058.py",
   "tests/water_pipelines/",
 ]
 
@@ -10166,6 +10184,15 @@ tests = [
   "tests/repo_structure/test_repo_structure_contract.py",
 ]
 
+[sources."src/digitalmodel/thermal/"]
+tests = [
+  "tests/docs/test_worked_examples_nightly.py",
+  "tests/process_piping/test_hydraulics.py",
+  "tests/structural/test_duplicate_engines_strength_geotech_motion_heat.py",
+  "tests/structural/test_engine_findings_t8_5467.py",
+  "tests/thermal/",
+]
+
 [sources."src/digitalmodel/tug/"]
 tests = [
   "tests/docs/test_tug_agent_pack.py",
@@ -10378,6 +10405,10 @@ tests = [
 
 [sources."src/digitalmodel/water_pipelines/"]
 tests = [
+  "tests/thermal/test_liquid_cooling_loop_8058.py",
+  "tests/thermal/test_liquid_cooling_loop_glycol_8058.py",
+  "tests/thermal/test_liquid_cooling_loop_review_8058.py",
+  "tests/thermal/test_liquid_cooling_loop_series_8058.py",
   "tests/water_pipelines/",
 ]
 

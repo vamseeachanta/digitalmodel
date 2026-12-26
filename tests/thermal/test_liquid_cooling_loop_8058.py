@@ -140,10 +140,10 @@ def test_unstated_items_are_not_established():
     assert "pump" in joined and "junction" in joined and "approach" in joined
 
 
-def test_glycol_by_name_is_refused_but_stated_properties_are_used():
+def test_unspecified_glycol_is_refused_but_stated_properties_are_used():
     with pytest.raises(ValueError, match="not established"):
         liquid_cooling_loop_screen(
-            it_load_kw=50.0, coolant="pg25", supply_temp_c=30.0, target_dt_c=8.0,
+            it_load_kw=50.0, coolant="glycol", supply_temp_c=30.0, target_dt_c=8.0,
             branch_segments=ONE_BRANCH, k_factors=[2.0],
         )
     stated = {"density_kg_m3": 1020.0, "cp_j_kgk": 3900.0, "dynamic_viscosity_pa_s": 0.0015,
