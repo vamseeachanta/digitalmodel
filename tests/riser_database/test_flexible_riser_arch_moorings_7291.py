@@ -344,3 +344,55 @@ def test_chain_number_none_is_refused(key):
     _chain(types)[key] = None
     with pytest.raises(TypeError, match="real scalar"):
         _arch_moorings(lines, types, "Arch")
+
+
+# Each '2" chain' input of the held 05_line_types.yml is either held in
+# arch_moorings.line_type or named in the gap line by the phrase given here.
+# Cs and Ce are slam coefficients for water entry and exit (OrcaFlex help,
+# Slammingtheory.htm and Linetypes,Addedmass,inertia,slamdata.htm), not damping.
+HELD_CHAIN_KEYS = {"Name", "OD", "MassPerUnitLength", "EA", "EI", "Ca", "Cd",
+                   "CompressionIsLimited", "NormalDragLiftDiameter",
+                   "AxialDragLiftDiameter"}
+GAP_PHRASES = {
+    "Category": "category",
+    "ID": "inner diameter (ID)",
+    "CentreOfMass": "centre of mass",
+    "BulkModulus": "bulk modulus",
+    "AllowableTension": "allowable tension",
+    "MinRadius": "minimum radius",
+    "PoissonRatio": "Poisson ratio",
+    "ExpansionTable": "expansion table",
+    "GJ": "torsional stiffness (GJ)",
+    "TensionTorqueCoupling": "tension-torque coupling",
+    "OuterContactDiameter": "outer and inner contact diameters",
+    "InnerContactDiameter": "outer and inner contact diameters",
+    "ClashStiffness": "clash stiffness",
+    "Cm": "inertia coefficients (Cm",
+    "Cs": "slam coefficients for water entry and exit (Cs, Ce)",
+    "Ce": "slam coefficients for water entry and exit (Cs, Ce)",
+    "Cl": "lift coefficient (Cl)",
+    "StressOD": "stress OD",
+    "StressID": "stress ID",
+    "AllowableStress": "allowable stress",
+    "TensileStressLoadingFactor": "four stress loading factors",
+    "BendingStressLoadingFactor": "four stress loading factors",
+    "ShearStressLoadingFactor": "four stress loading factors",
+    "TorsionalStressLoadingFactor": "four stress loading factors",
+    "SeabedLateralFrictionCoefficient": "seabed lateral and axial friction coefficients",
+    "SeabedAxialFrictionCoefficient": "seabed lateral and axial friction coefficients",
+    "RayleighDampingCoefficients": "Rayleigh damping",
+}
+
+
+def test_chain_gap_line_names_every_input_not_held(rows):
+    for row_id, model in ARCH_ROWS.items():
+        name = rows[row_id]["arch_moorings"]["line_type"]["name"]
+        chain = next(x for x in _include(model, "05_line_types.yml")["LineTypes"]
+                     if x["Name"] == name)
+        assert set(chain) == HELD_CHAIN_KEYS | set(GAP_PHRASES), row_id
+        (gap,) = [g for g in rows[row_id]["gaps"] if "arch chain's line type" in g]
+        assert "damping coefficients (Cs, Ce)" not in gap
+        for key, phrase in GAP_PHRASES.items():
+            assert phrase in gap, (row_id, key)
+        assert "y-direction values of EI, Ca and Cd" in gap
+        assert chain["EI"][1] is None and chain["Ca"][1] is None and chain["Cd"][1] is None
