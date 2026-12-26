@@ -70,9 +70,11 @@ Units: SI (m2, L/min, min, m, mm, bar).
 from __future__ import annotations
 
 import csv
+import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.foam_system.sizing import (
     Citation,
     FoamCriterion,
@@ -92,7 +94,7 @@ from digitalmodel.foam_system.sizing import (
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 SCREENING_NOTICE = (
-    "Screening calculation only. Application rates, discharge times and "
+    "Screening result. Verify with a qualified engineer before use. Application rates, discharge times and "
     "reserve policy are config-supplied and cited to the standard edition "
     "selected by the user; final foam-system designs are governed by the "
     "authority having jurisdiction / classification society review."
@@ -100,37 +102,55 @@ SCREENING_NOTICE = (
 
 
 def router(cfg: dict) -> dict:
-    settings = cfg.get("foam_system_sizing") or {}
+    """Screen one config. Missing optional ratings give unevaluated (None) checks.
+
+    A known failure takes precedence over missing ratings. Numeric fields
+    accept finite YAML numbers only. Omit optional fields to use defaults.
+    """
+    try:
+        return _screen(cfg)
+    except (OverflowError, ZeroDivisionError) as exc:
+        raise ValueError("foam_system_sizing inputs exceed the calculation range") from exc
+
+
+def _screen(cfg: dict) -> dict:
+    settings = _mapping(cfg, "foam_system_sizing")
 
     criteria = _criteria(settings)
     areas = [
         _protected_area(item, i, criteria)
         for i, item in enumerate(_req_list(settings, "protected_areas"))
     ]
-    hoses = [_hose_stream(item, i) for i, item in enumerate(settings.get("hose_streams") or [])]
+    streams = settings.get("hose_streams", [])
+    if not isinstance(streams, list) or not all(isinstance(item, dict) for item in streams):
+        raise ValueError("foam_system_sizing hose_streams must be a list of mappings")
+    hoses = [_hose_stream(item, i) for i, item in enumerate(streams)]
     policy = str(settings.get("demand_policy", "max")).strip().lower()
 
     demand = foam_demand(areas, hoses, policy)
 
-    conc_cfg = settings.get("concentrate") or {}
+    conc_cfg = _mapping(settings, "concentrate")
     concentrate = concentrate_quantity(
         demand,
-        concentration_percent=_req_float(conc_cfg, "concentration_percent", "concentrate.concentration_percent"),
-        reserve_percent=float(conc_cfg.get("reserve_percent", 0.0)),
+        concentration_percent=_number(conc_cfg, "concentration_percent", "concentrate.concentration_percent"),
+        reserve_percent=_number(conc_cfg, "reserve_percent", default=0.0),
         hose_streams=hoses,
     )
 
-    prop_result = None
-    prop_cfg = settings.get("proportioner")
-    if prop_cfg:
+    prop_summary = None
+    if "proportioner" in settings:
+        prop_cfg = _mapping(settings, "proportioner")
         proportioner = Proportioner(
-            min_solution_flow_lpm=float(prop_cfg.get("min_solution_flow_lpm", 0.0)),
-            max_solution_flow_lpm=_req_float(
+            min_solution_flow_lpm=_number(prop_cfg, "min_solution_flow_lpm", default=0.0),
+            max_solution_flow_lpm=_number(
                 prop_cfg, "max_solution_flow_lpm", "proportioner.max_solution_flow_lpm"
             ),
             max_concentrate_flow_lpm=_opt_float(prop_cfg, "max_concentrate_flow_lpm"),
             rated_concentration_percent=_opt_float(prop_cfg, "rated_concentration_percent"),
         )
+        if (proportioner.rated_concentration_percent is not None
+                and proportioner.rated_concentration_percent >= 100):
+            raise ValueError("proportioner.rated_concentration_percent must be in (0, 100)")
         prop_result = proportioner_check(
             proportioner,
             demand.design_solution_flow_lpm,
@@ -138,10 +158,29 @@ def router(cfg: dict) -> dict:
             concentrate.concentration_percent,
         )
 
+        messages = list(prop_result.messages)
+        checks: dict[str, bool | None] = {
+            "solution_flow_ok": prop_result.solution_flow_ok,
+            "concentrate_flow_ok": prop_result.concentrate_flow_ok,
+            "concentration_match_ok": prop_result.concentration_match_ok,
+        }
+        for rating, check in (("max_concentrate_flow_lpm", "concentrate_flow_ok"),
+                              ("rated_concentration_percent", "concentration_match_ok")):
+            if rating not in prop_cfg:
+                checks[check] = None
+                messages.append(f"{check} NOT_EVALUATED because {rating} is missing")
+        prop_summary = {
+            "design_solution_flow_lpm": prop_result.design_solution_flow_lpm,
+            "injection_rate_lpm": prop_result.injection_rate_lpm,
+            "utilization_percent": prop_result.utilization_percent,
+            **checks,
+            "ok": None if prop_result.ok and None in checks.values() else prop_result.ok,
+            "messages": messages,
+        }
+
     hyd_result: HydraulicsResult | None = None
-    hyd_cfg = settings.get("hydraulics")
-    if hyd_cfg:
-        hyd_result = _hydraulics(hyd_cfg)
+    if "hydraulics" in settings:
+        hyd_result = _hydraulics(_mapping(settings, "hydraulics"))
 
     # -- outputs -------------------------------------------------------------
     demand_rows = [
@@ -171,10 +210,7 @@ def router(cfg: dict) -> dict:
             }
         )
 
-    outputs: dict[str, str] = {}
-    demand_csv = _output_path(cfg, settings, "foam_demand.csv")
-    _write_csv(demand_csv, demand_rows)
-    outputs["foam_demand_csv"] = _display_path(demand_csv)
+    tables = {"foam_demand_csv": ("foam_demand.csv", demand_rows)}
 
     hydraulics_summary: dict[str, Any] | None = None
     if hyd_result is not None:
@@ -200,12 +236,8 @@ def router(cfg: dict) -> dict:
             }
             for t in hyd_result.terminals
         ]
-        runs_csv = _output_path(cfg, settings, "foam_hydraulic_runs.csv")
-        terminals_csv = _output_path(cfg, settings, "foam_hydraulic_terminals.csv")
-        _write_csv(runs_csv, run_rows)
-        _write_csv(terminals_csv, terminal_rows)
-        outputs["hydraulic_runs_csv"] = _display_path(runs_csv)
-        outputs["hydraulic_terminals_csv"] = _display_path(terminals_csv)
+        tables["hydraulic_runs_csv"] = ("foam_hydraulic_runs.csv", run_rows)
+        tables["hydraulic_terminals_csv"] = ("foam_hydraulic_terminals.csv", terminal_rows)
         hydraulics_summary = {
             "method": hyd_result.method,
             "total_flow_lpm": hyd_result.total_flow_lpm,
@@ -220,8 +252,22 @@ def router(cfg: dict) -> dict:
             "warnings": list(hyd_result.warnings),
         }
 
-    cfg["foam_system_sizing"] = {
-        **settings,
+        if not within_limit(demand.design_solution_flow_lpm, hyd_result.total_flow_lpm):
+            # A smaller terminal scenario cannot establish full design duty.
+            hydraulics_summary["warnings"].append(
+                "Terminal flow below design demand. Margins apply only to the listed "
+                "terminals. Full design duty NOT_EVALUATED."
+            )
+            if hyd_result.pump_head_ok:
+                hydraulics_summary["pump_head_ok"] = None
+            rated_flow = settings["hydraulics"]["pump"]["rated_flow_lpm"]
+            if not within_limit(demand.design_solution_flow_lpm, rated_flow):
+                hydraulics_summary["pump_flow_ok"] = False
+                hydraulics_summary["warnings"].append("Pump flow rating below design demand.")
+            elif hyd_result.pump_flow_ok:
+                hydraulics_summary["pump_flow_ok"] = None
+
+    results = {
         "method": "foam_system_sizing_screening_v1",
         "screening_notice": SCREENING_NOTICE,
         "demand": {
@@ -244,22 +290,31 @@ def router(cfg: dict) -> dict:
             "concentrate_area": concentrate.concentrate_area,
             "warnings": list(concentrate.warnings),
         },
-        "proportioner_result": None
-        if prop_result is None
-        else {
-            "design_solution_flow_lpm": prop_result.design_solution_flow_lpm,
-            "injection_rate_lpm": prop_result.injection_rate_lpm,
-            "utilization_percent": prop_result.utilization_percent,
-            "solution_flow_ok": prop_result.solution_flow_ok,
-            "concentrate_flow_ok": prop_result.concentrate_flow_ok,
-            "concentration_match_ok": prop_result.concentration_match_ok,
-            "ok": prop_result.ok,
-            "messages": list(prop_result.messages),
-        },
+        "proportioner_result": prop_summary,
         "hydraulics_result": hydraulics_summary,
-        **outputs,
     }
+    # Finite inputs can still overflow in a product or sum. Validate every
+    # output before publishing the first file.
+    _check_results(results)
+    for _, rows in tables.values():
+        _check_results(rows)
+    for key, (suffix, rows) in tables.items():
+        path = _output_path(cfg, settings, suffix)
+        _write_csv(path, rows)
+        results[key] = _display_path(path)
+    cfg["foam_system_sizing"] = {**settings, **results}
     return cfg
+
+
+def _check_results(value: Any, field: str = "result") -> None:
+    if isinstance(value, dict):
+        for key, item in value.items():
+            _check_results(item, key)
+    elif isinstance(value, list):
+        for item in value:
+            _check_results(item, field)
+    elif isinstance(value, float) and not math.isfinite(value):
+        raise ValueError(f"foam_system_sizing {field} exceeds the calculation range")
 
 
 # -- config parsing ----------------------------------------------------------
@@ -299,6 +354,8 @@ def _criteria(settings: dict) -> dict[str, FoamCriterion]:
             "criterion key -> {application_rate_lpm_per_m2, discharge_time_min, citation}"
         )
     for key, item in table.items():
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError("foam_system_sizing criteria keys must be non-empty strings")
         if key in criteria:
             raise ValueError(
                 f"foam_system_sizing criteria['{key}'] collides with the "
@@ -308,12 +365,12 @@ def _criteria(settings: dict) -> dict[str, FoamCriterion]:
         if not isinstance(item, dict):
             raise ValueError(f"foam_system_sizing criteria['{key}'] must be a mapping")
         criteria[key] = FoamCriterion(
-            key=str(key),
-            application_rate_lpm_per_m2=_req_float(
+            key=key,
+            application_rate_lpm_per_m2=_number(
                 item, "application_rate_lpm_per_m2",
                 f"criteria['{key}'].application_rate_lpm_per_m2",
             ),
-            discharge_time_min=_req_float(
+            discharge_time_min=_number(
                 item, "discharge_time_min", f"criteria['{key}'].discharge_time_min"
             ),
             citation=_citation(item.get("citation"), f"criteria['{key}']"),
@@ -327,15 +384,14 @@ def _citation(item: Any, label: str) -> Citation:
             f"foam_system_sizing {label}.citation is required "
             "(mapping with standard, edition, clause)"
         )
-    try:
-        return Citation(
-            standard=str(item.get("standard", "")),
-            edition=str(item.get("edition", "")),
-            clause=str(item.get("clause", "")),
-            note=str(item.get("note", "")),
-        )
-    except ValueError as exc:
-        raise ValueError(f"foam_system_sizing {label}.{exc}") from exc
+    for name in ("standard", "edition", "clause"):
+        value = item.get(name)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"foam_system_sizing {label}.citation.{name} must be non-empty text")
+    note = item.get("note")
+    if note is not None and not isinstance(note, str):
+        raise ValueError(f"foam_system_sizing {label}.citation.note must be text")
+    return Citation(item["standard"], item["edition"], item["clause"], note or "")
 
 
 def _protected_area(
@@ -350,7 +406,7 @@ def _protected_area(
         )
     return ProtectedArea(
         name=str(item.get("name", f"area_{index + 1}")),
-        area_m2=_req_float(item, "area_m2", f"{label}.area_m2"),
+        area_m2=_number(item, "area_m2", f"{label}.area_m2"),
         criterion=criteria[key],
     )
 
@@ -362,9 +418,9 @@ def _hose_stream(item: dict[str, Any], index: int) -> HoseStream:
         citation = _citation(item.get("citation"), label)
     return HoseStream(
         name=str(item.get("name", f"hose_{index + 1}")),
-        flow_lpm=_req_float(item, "flow_lpm", f"{label}.flow_lpm"),
-        count=int(item.get("count", 1)),
-        duration_min=float(item.get("duration_min", 0.0)),
+        flow_lpm=_number(item, "flow_lpm", f"{label}.flow_lpm"),
+        count=item.get("count", 1),
+        duration_min=_number(item, "duration_min", default=0.0),
         citation=citation,
     )
 
@@ -375,63 +431,79 @@ def _hydraulics(hyd_cfg: dict[str, Any]) -> HydraulicsResult:
         raise ValueError("foam_system_sizing hydraulics.pump is required")
     pump = Pump(
         node=str(pump_cfg.get("node", "PUMP")),
-        rated_flow_lpm=_req_float(pump_cfg, "rated_flow_lpm", "hydraulics.pump.rated_flow_lpm"),
-        rated_head_m=_req_float(pump_cfg, "rated_head_m", "hydraulics.pump.rated_head_m"),
-        elevation_m=float(pump_cfg.get("elevation_m", 0.0)),
+        rated_flow_lpm=_number(pump_cfg, "rated_flow_lpm", "hydraulics.pump.rated_flow_lpm"),
+        rated_head_m=_number(pump_cfg, "rated_head_m", "hydraulics.pump.rated_head_m"),
+        elevation_m=_number(pump_cfg, "elevation_m", default=0.0),
     )
     runs = [
         PipeRun(
             from_node=str(item.get("from", "")),
             to_node=str(item.get("to", "")),
-            length_m=_req_float(item, "length_m", f"hydraulics.runs[{i}].length_m"),
-            diameter_mm=_req_float(item, "diameter_mm", f"hydraulics.runs[{i}].diameter_mm"),
-            equivalent_length_m=float(item.get("equivalent_length_m", 0.0)),
+            length_m=_number(item, "length_m", f"hydraulics.runs[{i}].length_m"),
+            diameter_mm=_number(item, "diameter_mm", f"hydraulics.runs[{i}].diameter_mm"),
+            equivalent_length_m=_number(item, "equivalent_length_m", default=0.0),
         )
         for i, item in enumerate(_req_list(hyd_cfg, "runs", "hydraulics.runs"))
     ]
     terminals = [
         Terminal(
             node=str(item.get("node", "")),
-            flow_lpm=_req_float(item, "flow_lpm", f"hydraulics.terminals[{i}].flow_lpm"),
-            required_pressure_bar=_req_float(
+            flow_lpm=_number(item, "flow_lpm", f"hydraulics.terminals[{i}].flow_lpm"),
+            required_pressure_bar=_number(
                 item, "required_pressure_bar",
                 f"hydraulics.terminals[{i}].required_pressure_bar",
             ),
-            elevation_m=float(item.get("elevation_m", 0.0)),
+            elevation_m=_number(item, "elevation_m", default=0.0),
         )
         for i, item in enumerate(_req_list(hyd_cfg, "terminals", "hydraulics.terminals"))
     ]
+    c = _number(hyd_cfg, "hazen_williams_c", default=120.0)
+    roughness = _number(hyd_cfg, "roughness_mm", default=0.045)
+    viscosity = _number(hyd_cfg, "kinematic_viscosity_m2_s", default=1.0e-6)
+    if c <= 0 or roughness < 0 or viscosity <= 0:
+        raise ValueError("hydraulics requires hazen_williams_c > 0, roughness_mm >= 0 "
+                         "and kinematic_viscosity_m2_s > 0")
     return solve_tree_network(
         pump=pump,
         runs=runs,
         terminals=terminals,
         method=str(hyd_cfg.get("method", "hazen_williams")).strip().lower(),
-        hazen_williams_c=float(hyd_cfg.get("hazen_williams_c", 120.0)),
-        roughness_mm=float(hyd_cfg.get("roughness_mm", 0.045)),
-        kinematic_viscosity_m2_s=float(hyd_cfg.get("kinematic_viscosity_m2_s", 1.0e-6)),
-        density_kg_m3=float(hyd_cfg.get("density_kg_m3", 1000.0)),
+        hazen_williams_c=c,
+        roughness_mm=roughness,
+        kinematic_viscosity_m2_s=viscosity,
+        density_kg_m3=_number(hyd_cfg, "density_kg_m3", default=1000.0),
     )
+
+
+def _mapping(source: dict, name: str) -> dict:
+    value = source.get(name) if isinstance(source, dict) else None
+    if not isinstance(value, dict) or not value:
+        raise ValueError(f"foam_system_sizing {name} must be a non-empty mapping")
+    return value
 
 
 def _req_list(settings: dict, name: str, label: str | None = None) -> list:
     value = settings.get(name)
-    if not isinstance(value, list) or not value:
+    if not isinstance(value, list) or not value or not all(isinstance(v, dict) for v in value):
         raise ValueError(
             f"foam_system_sizing {label or name} must be a non-empty list"
         )
     return value
 
 
-def _req_float(source: dict, name: str, label: str) -> float:
-    value = source.get(name)
-    if value is None:
-        raise ValueError(f"foam_system_sizing {label} is required")
-    return float(value)
+def _number(source: dict, name: str, label: str | None = None, *, default=None) -> float:
+    value = source.get(name, default)
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        try:
+            if math.isfinite(value):
+                return float(value)
+        except OverflowError:
+            pass  # An arbitrary-precision YAML integer may exceed the float range.
+    raise ValueError(f"foam_system_sizing {label or name} must be a finite number")
 
 
 def _opt_float(source: dict, name: str) -> float | None:
-    value = source.get(name)
-    return None if value is None else float(value)
+    return _number(source, name) if name in source else None
 
 
 # -- output helpers (FATG workflow pattern) ----------------------------------

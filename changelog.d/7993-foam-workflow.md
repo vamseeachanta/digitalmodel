@@ -1,0 +1,1 @@
+- Foam sizing report revision H checks the routed workflow and its CSVs for two and four hoses. The router rejects invalid numbers and fractional counts, withholds passes for incomplete checks and preserves known failures (part of #7993).
