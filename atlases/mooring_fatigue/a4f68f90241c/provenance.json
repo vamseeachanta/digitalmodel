@@ -1,0 +1,98 @@
+{
+  "schema": "atlas-provenance-record-v1",
+  "position": 158,
+  "entry": {
+    "manifest": "atlases/mooring_fatigue/a4f68f90241c/manifest.yaml",
+    "workflow_id": "mooring-fatigue",
+    "recorded_code_version": "98d6343e7",
+    "source_publication": "first-matching-artifact-publication",
+    "algorithm": "ast-v2",
+    "content_fingerprint": "a4f68f90241cc665d1dbf907ff0d77e891a39dd1a8dec862e70cea0ac50c39c1",
+    "status": "VERIFIED",
+    "basis": {
+      "spec": {
+        "physics": "log_log",
+        "response": "damage",
+        "axes": [
+          {
+            "name": "stress_MPa",
+            "scale": "log",
+            "grid": [
+              11,
+              14,
+              18,
+              22,
+              27,
+              33,
+              40,
+              50,
+              62,
+              78,
+              98,
+              122,
+              150
+            ],
+            "derived": {
+              "fn": "stress_from_tension_area",
+              "inputs": [
+                "tension_range_kN",
+                "area_mm2"
+              ]
+            }
+          },
+          {
+            "name": "n_cycles",
+            "scale": "log",
+            "grid": [
+              10000,
+              100000,
+              1000000
+            ]
+          },
+          {
+            "name": "sn_curve",
+            "values": [
+              "DNVGL-OS-E301:stud_chain",
+              "DNVGL-OS-E301:studless_chain",
+              "DNVGL-OS-E301:stranded_rope",
+              "DNVGL-OS-E301:spiral_rope"
+            ]
+          }
+        ]
+      },
+      "response_kwargs": {},
+      "standards": [
+        {
+          "id": "DNVGL-OS-E301",
+          "edition": "2018-07"
+        }
+      ],
+      "input": "examples/workflows/mooring-fatigue/input.yml",
+      "response_sources": [
+        "src/digitalmodel/mooring_fatigue/curves.py",
+        "src/digitalmodel/fatigue/sn_curves.py",
+        "src/digitalmodel/fatigue/c203_sn_tables.py",
+        "src/digitalmodel/fatigue/damage.py",
+        "src/digitalmodel/fatigue/_deterministic.py"
+      ]
+    },
+    "sources": {
+      "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+      "docs/registry/workflows/mooring-fatigue.yaml": "79cd08a42cc46c57ac3691ab929f9d83b03a2f4b52dc2f520e0045ceeb7744de",
+      "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+      "src/digitalmodel/parametric/generate.py": "21c0a852dfeacfcff4eaa49bc1dc4e0df93841b40e60a103004cf56706a3c6bf",
+      "examples/workflows/mooring-fatigue/input.yml": "3557af3b43e16b80ce38daf64d8700a2efed49e9c0901079922986794412f9e1",
+      "src/digitalmodel/mooring_fatigue/curves.py": "ba71aa692fc9b01624f590f9c3374d46f7041591c48677fb0080a0e55533dd0e",
+      "src/digitalmodel/fatigue/sn_curves.py": "9c74185434bf486b2696ab7bd1bd18a430904ad46a00fa9f0c3aad2e6be8a43b",
+      "src/digitalmodel/fatigue/c203_sn_tables.py": "c2986dc8b56ec8a0e018f0dbdb522c05a5d81ab9028a5cf1ad7c17798589df6e",
+      "src/digitalmodel/fatigue/damage.py": "7f776f8106ad1858fe6725cd3e6e0890ae1e0f1bf67e4f8d55e5c2c78b87bc15",
+      "src/digitalmodel/fatigue/_deterministic.py": "3b3bc244f4bbb4d5464361326ac2ea19a980d6902636e6bcdadd91a75c32d374"
+    },
+    "artifacts": {
+      "atlases/mooring_fatigue/a4f68f90241c/manifest.yaml": "4127db4b4a1cac894e9f05a20bf2c27c110a0136683e03f07bb675989e07704f",
+      "atlases/mooring_fatigue/a4f68f90241c/grid.parquet": "c05bab1a52cd591ac2aad48cc9b919278e7016560caf576df78fdf7d03e0b688",
+      "atlases/mooring_fatigue/a4f68f90241c/surrogate.json": "fc27cdc181e3e135ec255296a4d3a8b56ff94064def10551c98893bfaf65e7e0",
+      "atlases/mooring_fatigue/a4f68f90241c/validation.json": "653830052fa6c6257fd92936620789e754ceab6ae62335a98d57ebaa8d1d4a2b"
+    }
+  }
+}

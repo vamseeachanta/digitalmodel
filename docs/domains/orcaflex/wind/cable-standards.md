@@ -60,9 +60,10 @@ The six archived RP-0360 FOWT manifests retain their original bytes and
 basis fields as hashed historical evidence. Each has a neighboring
 `citation-correction.json` with the corrected RP-0360 edition and static
 scope, the ST-0359 wind-cable reference, and an explicit `to verify` status.
-In `atlases/historical-provenance.json`, look up the manifest path in
-`citation_corrections` to find its sidecar. The index keeps these links
-separate from the original publication entries. Readers of the manifests
+Each atlas's provenance record (`provenance.json` beside the manifest) names
+the sidecar in `citation_correction`, and the built index
+`atlases/historical-provenance.json` lists the links in `citation_corrections`.
+Both keep these links separate from the original publication entries. Readers of the manifests
 alone still see the historical labels.
 
 The `mooring_design.py` docstring now identifies ST-0359 (2025-12) as the

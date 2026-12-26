@@ -1,0 +1,102 @@
+{
+  "schema": "atlas-provenance-record-v1",
+  "position": 1,
+  "entry": {
+    "manifest": "atlases/code_check/23c33b5a2782/manifest.yaml",
+    "workflow_id": "api-rp-2rd-riser",
+    "recorded_code_version": "a3a67b4b",
+    "source_revision": "d557369a2afd25911bae4d5a05dac54d2167878f",
+    "algorithm": "legacy-raw-v1",
+    "content_fingerprint": "23c33b5a2782e50ad90abf445b7fbd7cbef4a435d1cddb513f5131e7f18b058c",
+    "status": "VERIFIED",
+    "basis": {
+      "spec": {
+        "physics": "utilization_threshold",
+        "response": "utilisation",
+        "axes": [
+          {
+            "name": "outer_diameter",
+            "scale": "linear",
+            "grid": [
+              0.2,
+              0.24,
+              0.28,
+              0.32,
+              0.36
+            ]
+          },
+          {
+            "name": "wall_thickness",
+            "scale": "linear",
+            "grid": [
+              0.015,
+              0.02,
+              0.025,
+              0.03,
+              0.035
+            ]
+          },
+          {
+            "name": "effective_tension_kN",
+            "scale": "linear",
+            "grid": [
+              0,
+              400,
+              800,
+              1200,
+              1600,
+              2000
+            ]
+          },
+          {
+            "name": "bending_moment_kNm",
+            "scale": "linear",
+            "grid": [
+              0,
+              80,
+              160,
+              240,
+              320,
+              400
+            ]
+          },
+          {
+            "name": "smys",
+            "values": [
+              359000000.0,
+              448000000.0,
+              552000000.0
+            ]
+          }
+        ]
+      },
+      "response_kwargs": {
+        "design_factor": 0.67,
+        "smts_ratio": 1.185
+      },
+      "standards": [
+        {
+          "id": "API-RP-2RD",
+          "edition": "2013"
+        }
+      ],
+      "input": "examples/workflows/api-rp-2rd-riser/input.yml",
+      "response_sources": [
+        "src/digitalmodel/orcaflex/code_check_engine.py"
+      ]
+    },
+    "sources": {
+      "docs/registry/workflows.yaml": "90240f85d8d820acde6654d60b2588bd7f7ba8010f63f22d30a3ee823724d03a",
+      "src/digitalmodel/parametric/refresh.py": "72822bab87b3d1fb5d174c1268ebb8a959659fe7e27a3d18a770c1d5b48ec58a",
+      "src/digitalmodel/parametric/generate.py": "9511e9a00b3fef6e081bada7c7cd23bb19de593b17056834ac37207aeda264ee",
+      "examples/workflows/api-rp-2rd-riser/input.yml": "8bcbf9e1f6a8bb06c79791b3184a19936c43bafd739397a262edff5469b8da38",
+      "src/digitalmodel/orcaflex/code_check_engine.py": "11733eac0d2349c8aa5b1237b53966994b097a1100205914252a68720a82f053"
+    },
+    "artifacts": {
+      "atlases/code_check/23c33b5a2782/manifest.yaml": "d68f71e4920ecc39c18da1d3e51489932ea494b9ecb8c48450593ee03817e77e",
+      "atlases/code_check/23c33b5a2782/grid.parquet": "0d585026a0c9a8987e00945f6aaacea0aadc69f6d572a6b4d3e97402ccafb4c5",
+      "atlases/code_check/23c33b5a2782/surrogate.json": "2c893c7e3ead4a1f013c948e5244a7031ae10f530beca51e69d1ec9a8b99e3d0",
+      "atlases/code_check/23c33b5a2782/validation.json": "9a6124bf9a309614bff37bfbeae817cb6c79caf1cd493e286ef4b70c188f8179"
+    }
+  }
+}

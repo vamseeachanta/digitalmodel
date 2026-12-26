@@ -1,0 +1,67 @@
+{
+  "schema": "atlas-provenance-record-v1",
+  "position": 15,
+  "entry": {
+    "manifest": "atlases/lifting_lug/d807d703f351/manifest.yaml",
+    "workflow_id": "lifting-lug-design",
+    "recorded_code_version": "92fe68d7",
+    "source_revision": "7bb199438d6523b58976a20c9b5c15f5895ab6bf",
+    "algorithm": "legacy-raw-v1",
+    "content_fingerprint": "d807d703f35123ccb07abbc5aef0a2b4b01b340b7cc35dac739e629a27cba968",
+    "status": "VERIFIED",
+    "basis": {
+      "spec": {
+        "physics": "utilization_threshold",
+        "response": "governing_utilisation",
+        "axes": [
+          {
+            "name": "static_load_kN",
+            "scale": "linear",
+            "grid": [
+              200,
+              300,
+              400,
+              500,
+              600
+            ]
+          },
+          {
+            "name": "plate_thickness_mm",
+            "scale": "linear",
+            "grid": [
+              30,
+              40,
+              50,
+              60,
+              70
+            ]
+          }
+        ]
+      },
+      "response_kwargs": {},
+      "standards": [
+        {
+          "id": "AISC-360-ASD",
+          "edition": "2016"
+        }
+      ],
+      "input": "examples/workflows/lifting-lug-design/input.yml",
+      "response_sources": [
+        "src/digitalmodel/lifting_lug/workflow.py"
+      ]
+    },
+    "sources": {
+      "docs/registry/workflows.yaml": "7b473afe82ab9d078263e46e45e5841ce45c36efd3026871c584e965ec1ab896",
+      "src/digitalmodel/parametric/refresh.py": "db87e7edeb4d778031e47113caefb69201e3417e5f7bb8fc239c59a8cfe97f9f",
+      "src/digitalmodel/parametric/generate.py": "ee3cc03aba63f113758082a1edec61f422332f88fd53bc8f32bd6e5b7f842efa",
+      "examples/workflows/lifting-lug-design/input.yml": "575705741d349b4ea63344f8b920baaf24725577ae33cf0b4ead9bd5d82d9680",
+      "src/digitalmodel/lifting_lug/workflow.py": "df2547562d78d9c442407ee685b0a969f343f84f15a5e57487f10b8477be9078"
+    },
+    "artifacts": {
+      "atlases/lifting_lug/d807d703f351/manifest.yaml": "f391288f6f86fef6184bdb7be9513ea96c299bc4ed681dd9d99b6bc75f991576",
+      "atlases/lifting_lug/d807d703f351/grid.parquet": "5f43cd1face8ef6a25389a5e92ccefe7af8525969d896a0e3d3b95414314ad96",
+      "atlases/lifting_lug/d807d703f351/surrogate.json": "70b47f04cc6c201567987968f8007a0ec1c69af0e0ca29ceef569e84723865e4",
+      "atlases/lifting_lug/d807d703f351/validation.json": "6b0978c80d6c892246a03ebacf955580224c2c1664e08263ffa2bb6e753e0352"
+    }
+  }
+}

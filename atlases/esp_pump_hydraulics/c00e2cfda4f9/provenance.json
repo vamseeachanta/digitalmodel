@@ -1,0 +1,62 @@
+{
+  "schema": "atlas-provenance-record-v1",
+  "position": 3,
+  "entry": {
+    "manifest": "atlases/esp_pump_hydraulics/c00e2cfda4f9/manifest.yaml",
+    "workflow_id": "esp-pump-hydraulics",
+    "recorded_code_version": "385e674f",
+    "source_revision": "0cefe0c8a615e474a50773ae0d1c34e766ce2af5",
+    "algorithm": "legacy-raw-v1",
+    "content_fingerprint": "c00e2cfda4f9e74cec1935309d5fa5906d7f411e84a432fe27830d477c728902",
+    "status": "VERIFIED",
+    "basis": {
+      "spec": {
+        "physics": "utilization_threshold",
+        "response": "governing_utilisation",
+        "axes": [
+          {
+            "name": "flow_rate_m3_per_day",
+            "scale": "linear",
+            "grid": [
+              700,
+              1000,
+              1300,
+              1600,
+              1900
+            ]
+          },
+          {
+            "name": "dynamic_fluid_level_m",
+            "scale": "linear",
+            "grid": [
+              1200,
+              1500,
+              1800,
+              2100,
+              2400
+            ]
+          }
+        ]
+      },
+      "response_kwargs": {},
+      "standards": [],
+      "input": "examples/workflows/esp-pump-hydraulics/input.yml",
+      "response_sources": [
+        "src/digitalmodel/production_engineering/esp_pump_hydraulics.py"
+      ]
+    },
+    "sources": {
+      "docs/registry/workflows.yaml": "c12d4d41e43743c4d0a0a1e854eeb1d6549adf6ed8a516d192bb5d56502f20b4",
+      "src/digitalmodel/parametric/refresh.py": "1144b0c554a4913bcd11c0e5eb0b4d0b0d642ff443eb0cd83fe7db290155d124",
+      "src/digitalmodel/parametric/generate.py": "8040f211e00918adbffae3a946a87e2e09215b1226da5977a7938754141d81b2",
+      "examples/workflows/esp-pump-hydraulics/input.yml": "0bf1d31d8382b38abfd35dd6cd1e37c974e3db04ff71fcb04227ec1e280e086d",
+      "src/digitalmodel/production_engineering/esp_pump_hydraulics.py": "1b73617f2709cdba3427c7fc77081f71f18167882486501eea81b3b462bbf9eb"
+    },
+    "artifacts": {
+      "atlases/esp_pump_hydraulics/c00e2cfda4f9/manifest.yaml": "8d7ebf97e3feb4f36104f3a61c768f01ce3c1e3ad39bd7edb5c790fc0953fc06",
+      "atlases/esp_pump_hydraulics/c00e2cfda4f9/grid.parquet": "3579e3ea6b09f4b4c1eebec08bbe3b2c94e8aadeb0cf13e1309d2a52a2901f3c",
+      "atlases/esp_pump_hydraulics/c00e2cfda4f9/surrogate.json": "179e430310fbe5231a28c4ff2e9d9da6f374150ea48e9ed03fde2ae61f33405a",
+      "atlases/esp_pump_hydraulics/c00e2cfda4f9/validation.json": "396bbeb1c66259722f244906be99458a905ce64530078347ab1c5b2ae1f400bf"
+    }
+  }
+}

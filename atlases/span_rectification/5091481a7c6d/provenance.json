@@ -1,0 +1,76 @@
+{
+  "schema": "atlas-provenance-record-v1",
+  "position": 167,
+  "entry": {
+    "manifest": "atlases/span_rectification/5091481a7c6d/manifest.yaml",
+    "workflow_id": "span-rectification",
+    "recorded_code_version": "8f196b508",
+    "source_publication": "first-matching-artifact-publication",
+    "algorithm": "ast-v2",
+    "content_fingerprint": "5091481a7c6d944fb0aef7feaef3e00641e48ffca1acca20c8d47804a393922e",
+    "status": "VERIFIED",
+    "basis": {
+      "spec": {
+        "physics": "utilization_threshold",
+        "response": "governing_utilisation",
+        "axes": [
+          {
+            "name": "actual_span_length_m",
+            "scale": "linear",
+            "grid": [
+              8,
+              10.5,
+              13,
+              15.5,
+              18
+            ]
+          },
+          {
+            "name": "current_velocity_ms",
+            "scale": "linear",
+            "grid": [
+              0.4,
+              0.6,
+              0.8,
+              1.0,
+              1.2
+            ]
+          }
+        ]
+      },
+      "response_kwargs": {},
+      "standards": [
+        {
+          "id": "DNV-RP-F105",
+          "edition": "2006-02"
+        }
+      ],
+      "input": "examples/workflows/span-rectification/input.yml",
+      "response_sources": [
+        "src/digitalmodel/subsea/pipeline/span_rectification.py",
+        "src/digitalmodel/subsea/pipeline/free_span/models.py",
+        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py",
+        "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py",
+        "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py"
+      ]
+    },
+    "sources": {
+      "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+      "docs/registry/workflows/span-rectification.yaml": "bdbc2672e4b90f4bebd1a197ac3ef8978583125e7aebcf2820777bab4364ebee",
+      "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+      "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
+      "examples/workflows/span-rectification/input.yml": "4539478247053a0b7b1065ba8e348c87c51f49041abeb436d3e785b04c10b770",
+      "src/digitalmodel/subsea/pipeline/span_rectification.py": "b260ed1cf27402a97f1a420c01614b04baea4cb4d1869ee578cf343019d00e5f",
+      "src/digitalmodel/subsea/pipeline/free_span/models.py": "4b113dd1e436450c14dbefafdd694edcc38e22c0ca467469fd91bf3af21611c1",
+      "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "22462098fb63dd760e935bff63da39eb4173cc14fa166afea42fca5aaa642bd5",
+      "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "4f0cb0bb60628b105ea87931b22ee0f3932fcfd18d9ad12a090249bf83362a48",
+      "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py": "47797cdf82101f7972bc6b3a37d9c6a95aeb76e68de3be1cea797ea02751265b"
+    },
+    "artifacts": {
+      "atlases/span_rectification/5091481a7c6d/manifest.yaml": "2a80ceea4ae6786d18979666a4c5ed8b7515bc4ba11c319a4e2aa724e12d4b7b",
+      "atlases/span_rectification/5091481a7c6d/grid.parquet": "33ece96086c8ff46c38b24b3c81260e83617c7fa5e796fdd1373ef46271c89fb",
+      "atlases/span_rectification/5091481a7c6d/surrogate.json": "bf1547d702cfe9a786c91ebf1e8dcf0a9b62aeb608001e12b6c2f4c2447e881c",
+      "atlases/span_rectification/5091481a7c6d/validation.json": "7469be5dad479e8fd9af3b6b240052eba19e7a17f49bee85606141afedffa2fa"
+    }
+  }
+}

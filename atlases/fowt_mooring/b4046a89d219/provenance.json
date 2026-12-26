@@ -1,0 +1,68 @@
+{
+  "schema": "atlas-provenance-record-v1",
+  "position": 7,
+  "citation_correction": "atlases/fowt_mooring/b4046a89d219/citation-correction.json",
+  "entry": {
+    "manifest": "atlases/fowt_mooring/b4046a89d219/manifest.yaml",
+    "workflow_id": "fowt-mooring",
+    "recorded_code_version": "493e73176",
+    "source_revision": "7b03f0d34ab574ea07bf83497f3361271165e21b",
+    "algorithm": "legacy-raw-v1",
+    "content_fingerprint": "b4046a89d2190ca8c1e66cb4517e5dc5a49ccd2288c361eea12d30174ef70b9a",
+    "status": "NOT_EVALUATED",
+    "basis": {
+      "spec": {
+        "physics": "utilization_threshold",
+        "response": "mbr_utilisation",
+        "axes": [
+          {
+            "name": "watch_circle_radius",
+            "scale": "linear",
+            "grid": [
+              5,
+              10,
+              15,
+              20,
+              25,
+              30
+            ]
+          },
+          {
+            "name": "mbr_limit_m",
+            "scale": "linear",
+            "grid": [
+              4.0,
+              5.0,
+              6.0
+            ]
+          }
+        ]
+      },
+      "response_kwargs": {},
+      "standards": [
+        {
+          "id": "DNV-RP-0360",
+          "edition": "2021-09"
+        }
+      ],
+      "input": "examples/workflows/fowt-mooring/input.yml",
+      "response_sources": [
+        "src/digitalmodel/orcaflex/mooring_design_fowt.py"
+      ]
+    },
+    "sources": {
+      "docs/registry/workflows.yaml": "eba3fdde830b4fe7fb259c3f2c67a73206d27f9e9e45b49c1d3b888b05407da3",
+      "src/digitalmodel/parametric/refresh.py": "db87e7edeb4d778031e47113caefb69201e3417e5f7bb8fc239c59a8cfe97f9f",
+      "src/digitalmodel/parametric/generate.py": "ee3cc03aba63f113758082a1edec61f422332f88fd53bc8f32bd6e5b7f842efa",
+      "examples/workflows/fowt-mooring/input.yml": "639a20abdd9024f1ff44cef4aa5257763c68eb2ddb9f5f24447c2b0393f8e115",
+      "src/digitalmodel/orcaflex/mooring_design_fowt.py": "953326e7af8a1e69aa505c50b76313d5728b0c791b023a55068f12131d7c71c2"
+    },
+    "artifacts": {
+      "atlases/fowt_mooring/b4046a89d219/manifest.yaml": "03a6088e2b3e5378c49544772558b6758d8066b5c65efeebba26e93f43605a13",
+      "atlases/fowt_mooring/b4046a89d219/grid.parquet": "b076b56a79a6aad44d4d994705694a2314d6344e98011847ba40d0f4e53b48b7",
+      "atlases/fowt_mooring/b4046a89d219/surrogate.json": "d2d4493eb5e5c88d1ba39c3b0174dee08f1a0bb40d8040a248ec4222752f20d4",
+      "atlases/fowt_mooring/b4046a89d219/validation.json": "f36dc786baffe565fe045853545518bef66d6f04d02e3bdec020df61f5dbe37e"
+    },
+    "reason": "Stored fingerprint does not match retained publication basis."
+  }
+}

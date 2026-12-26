@@ -1,0 +1,102 @@
+{
+  "schema": "atlas-provenance-record-v1",
+  "position": 50,
+  "entry": {
+    "manifest": "atlases/free_span/749c598d4e23/manifest.yaml",
+    "workflow_id": "free-span-f105",
+    "recorded_code_version": "09148c1c1",
+    "source_revision": "5eac4a3fdcf1adfcca5091f289d00748afae927b",
+    "algorithm": "legacy-raw-v1",
+    "content_fingerprint": "749c598d4e238a3e32dab888f1fd52cae5415bb29ab36fe40a4ea3d666b36bd2",
+    "status": "VERIFIED",
+    "basis": {
+      "spec": {
+        "physics": "utilization_threshold",
+        "response": "span_utilisation",
+        "axes": [
+          {
+            "name": "span_length_m",
+            "scale": "linear",
+            "grid": [
+              10,
+              20,
+              30,
+              40,
+              50,
+              60,
+              70
+            ]
+          },
+          {
+            "name": "od_m",
+            "scale": "linear",
+            "grid": [
+              0.2,
+              0.3,
+              0.4,
+              0.5,
+              0.6
+            ]
+          },
+          {
+            "name": "wt_m",
+            "scale": "linear",
+            "grid": [
+              0.012,
+              0.018,
+              0.024,
+              0.03
+            ]
+          },
+          {
+            "name": "current_velocity_ms",
+            "scale": "linear",
+            "grid": [
+              0.2,
+              0.5,
+              0.8,
+              1.1,
+              1.4
+            ]
+          }
+        ]
+      },
+      "response_kwargs": {},
+      "standards": [
+        {
+          "id": "DNV-RP-F105",
+          "edition": "2017-06"
+        }
+      ],
+      "input": "examples/workflows/free-span-f105/input.yml",
+      "response_sources": [
+        "src/digitalmodel/subsea/pipeline/free_span/__init__.py",
+        "src/digitalmodel/subsea/pipeline/free_span/models.py",
+        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py",
+        "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py",
+        "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py",
+        "src/digitalmodel/subsea/pipeline/free_span/span_viv_response.py",
+        "src/digitalmodel/subsea/pipeline/free_span/span_fatigue_damage.py"
+      ]
+    },
+    "sources": {
+      "docs/registry/workflows.yaml": "ff084d8ff6178447f5dea320cbf48e9f92d1939a123c9e3cd18fa111bb4aa706",
+      "src/digitalmodel/parametric/refresh.py": "1b2d818583a56fe9c516d93ffc2b729dbc7e074fb54493bb1719afa2b1c526c3",
+      "src/digitalmodel/parametric/generate.py": "ee3cc03aba63f113758082a1edec61f422332f88fd53bc8f32bd6e5b7f842efa",
+      "examples/workflows/free-span-f105/input.yml": "66eff5cf59b0cbe6b3c624056bc6c09a015c7a79530911c912fa1d7dccdaf1fa",
+      "src/digitalmodel/subsea/pipeline/free_span/__init__.py": "9c4f80ce0f34e06c31d1e5289fd4f2cee145a57ed1e2af33885aad0cecfa40a1",
+      "src/digitalmodel/subsea/pipeline/free_span/models.py": "943d0268c69e10ae3ac3029436d05309d857fc42a0372b766d14e6064e6031fb",
+      "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "5f5b58d8d61008f72e9945af9800148dfb308a06b8064544b95a75b5f54180af",
+      "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "6f99f2df379ef043f88a34b7e551e4c23b7169851b618f7da4f833a0c2f4c26c",
+      "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py": "377026738acc19b88b0f4ebf1b4a7007c3442a5b91b907d4fad251d49509069a",
+      "src/digitalmodel/subsea/pipeline/free_span/span_viv_response.py": "b7638a660d5e7ef61f47c85ecb923358fdcd15fca7627715eadb158b30058e99",
+      "src/digitalmodel/subsea/pipeline/free_span/span_fatigue_damage.py": "ae562d8fda22b4e53b218852dece0089e62fe9ee3931f5a6eec6c723f6aee426"
+    },
+    "artifacts": {
+      "atlases/free_span/749c598d4e23/manifest.yaml": "477eedff49a4727320921ad24399b8b757b3bc423512dc0f2bc3d8c7439228a8",
+      "atlases/free_span/749c598d4e23/grid.parquet": "5b4ebf9be282b2413c05b89d3f16d0db57a06002c8a1ac5fa4e6dfe77cde1104",
+      "atlases/free_span/749c598d4e23/surrogate.json": "273aaba5440621d4cf8f0b4ca43767e0b75aca24b3beed06743e98612f75d0f3",
+      "atlases/free_span/749c598d4e23/validation.json": "daeafeba94641af19546238baa60c07a711d07c94a4bcd43344aa848c7304621"
+    }
+  }
+}

@@ -1,12 +1,13 @@
 """Every computed atlas has its provenance entry, and every entry matches its atlas (#5385).
 
 #5377 rebuilt ``esp_pump_hydraulics`` and passed its gate without an entry in
-``atlases/historical-provenance.json``; main then failed
+the provenance index; main then failed
 ``test_inventory_covers_every_computed_manifest``. The pull-request gate runs
 this file whenever an atlas or a file of its basis changes (``ATLAS_TESTS`` in
 ``scripts/ci/fast_gate.py``). It reads the working tree only, so it needs no
 Git history and finishes in about a second. ``refresh --apply`` writes the
-entry (``historical_provenance.regeneration_record``).
+entry (``historical_provenance.regeneration_record``) into the atlas's own
+``atlases/<family>/<hash>/provenance.json``.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _index() -> dict:
-    return json.loads((ROOT / history.INDEX).read_text(encoding="utf-8"))
+    return history.load_index(ROOT)
 
 
 def test_every_computed_atlas_has_an_entry_and_every_entry_an_atlas():

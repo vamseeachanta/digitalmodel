@@ -1,0 +1,71 @@
+{
+  "schema": "atlas-provenance-record-v1",
+  "position": 133,
+  "entry": {
+    "manifest": "atlases/lifting_lug/a9d7a284a5c8/manifest.yaml",
+    "workflow_id": "lifting-lug-design",
+    "recorded_code_version": "7156e0b71",
+    "source_publication": "first-matching-artifact-publication",
+    "algorithm": "legacy-raw-v1",
+    "content_fingerprint": "a9d7a284a5c847d2abcdb2aa97329cd1a4af1025369ade3f73953ab7ee411fbe",
+    "status": "VERIFIED",
+    "basis": {
+      "spec": {
+        "physics": "utilization_threshold",
+        "response": "governing_utilisation",
+        "axes": [
+          {
+            "name": "static_load_kN",
+            "scale": "linear",
+            "grid": [
+              200,
+              300,
+              400,
+              500,
+              600
+            ]
+          },
+          {
+            "name": "plate_thickness_mm",
+            "scale": "linear",
+            "grid": [
+              30,
+              40,
+              50,
+              60,
+              70
+            ]
+          }
+        ]
+      },
+      "response_kwargs": {},
+      "standards": [
+        {
+          "id": "AISC-360-ASD",
+          "edition": "2016"
+        }
+      ],
+      "input": "examples/workflows/lifting-lug-design/input.yml",
+      "response_sources": [
+        "src/digitalmodel/lifting_lug/workflow.py",
+        "src/digitalmodel/lifting_lug/mechanics.py",
+        "src/digitalmodel/common/limits.py"
+      ]
+    },
+    "sources": {
+      "docs/registry/workflows.yaml": "89c519321d4ca21b8d96eab6898b9b94319cc54fe37e1995113d50b44eacb32f",
+      "src/digitalmodel/parametric/refresh.py": "0d56dcc321cdb5cc3f4190b51de5c4c17ab451b49676a61baa7bb23b63a63a08",
+      "src/digitalmodel/parametric/generate.py": "e90de4be842f05db2113e47e0b115b5d56ad484b49d5b0dcdd0f230e5fd6de95",
+      "examples/workflows/lifting-lug-design/input.yml": "2ce3d656f2559571ec690cf866fdad071369ea8c1d72e86cbf9c5d530f306ce7",
+      "src/digitalmodel/lifting_lug/workflow.py": "572ccbd11f2a8dccd6ce111ac2cd1f74bcc7b7cdaf74251f05df7f2fb9c7998b",
+      "src/digitalmodel/lifting_lug/mechanics.py": "3988674059db877715ecc1dcde6287b67493fe843e8cc05d93155f01430fdb74",
+      "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
+    },
+    "artifacts": {
+      "atlases/lifting_lug/a9d7a284a5c8/manifest.yaml": "c36095798b9a30ccc1d1fd09906eb357dedb12646195ee57aadb666506eab684",
+      "atlases/lifting_lug/a9d7a284a5c8/grid.parquet": "ed5037c1c0f171f33c08aa76a4612d1509b6bc73b8d6b51cdbbc4f7b9d7a817f",
+      "atlases/lifting_lug/a9d7a284a5c8/surrogate.json": "abbdb5815da695ae680cde497b8e1dc9629e1a1345dcba8e3453f13d6529e3c5",
+      "atlases/lifting_lug/a9d7a284a5c8/validation.json": "6b0978c80d6c892246a03ebacf955580224c2c1664e08263ffa2bb6e753e0352"
+    }
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "schema": "atlas-provenance-record-v1",
+  "position": 60,
+  "entry": {
+    "manifest": "atlases/anchor_capacity/8a4c6161728c/manifest.yaml",
+    "workflow_id": "anchor-capacity",
+    "recorded_code_version": "ed74ae49e",
+    "source_publication": "first-matching-artifact-publication",
+    "algorithm": "legacy-raw-v1",
+    "content_fingerprint": "8a4c6161728c2d172abfa09369003b39cbf600b25611e3da54f4d88aaf9cf718",
+    "status": "VERIFIED",
+    "basis": {
+      "spec": {
+        "physics": "linear",
+        "response": "capacity_kN",
+        "axes": [
+          {
+            "name": "diameter_m",
+            "scale": "linear",
+            "grid": [
+              2.0,
+              3.5,
+              5.0,
+              6.5,
+              8.0
+            ]
+          },
+          {
+            "name": "length_m",
+            "scale": "linear",
+            "grid": [
+              10,
+              15,
+              20,
+              25,
+              30
+            ]
+          },
+          {
+            "name": "su_kpa",
+            "scale": "linear",
+            "grid": [
+              20,
+              40,
+              60,
+              80,
+              100
+            ]
+          }
+        ]
+      },
+      "response_kwargs": {},
+      "standards": [
+        {
+          "id": "DNV-RP-E303",
+          "edition": "2005"
+        }
+      ],
+      "input": "examples/workflows/anchor-capacity/input.yml",
+      "response_sources": [
+        "src/digitalmodel/geotechnical/anchors.py"
+      ]
+    },
+    "sources": {
+      "docs/registry/workflows.yaml": "2c1d8d9c3d2558686b0a29fab3560af9789421bd26f517b2601a05c61499dd67",
+      "src/digitalmodel/parametric/refresh.py": "7ef51cf7f729c4081cb3c1f3e486c958b2422eb7c116f0d5c735aaa4162a0c93",
+      "src/digitalmodel/parametric/generate.py": "afa1b13028982f91c955e25f05180a291f363a5349a0737fae3f6a20cf0816b5",
+      "examples/workflows/anchor-capacity/input.yml": "b9ae7c50f74007aa6f7cb4af1c7b4b772d31edaaa57f9449cabdaf89027c1704",
+      "src/digitalmodel/geotechnical/anchors.py": "676d89d0b4a73104bc765a8cdd43be2fd38ab3a21a70d93e4a9bc2b8ed800906"
+    },
+    "artifacts": {
+      "atlases/anchor_capacity/8a4c6161728c/grid.parquet": "a2585d65761504384f2af790fe6b4bed9fe8bdeca8eb1ec737014e5da490379e",
+      "atlases/anchor_capacity/8a4c6161728c/manifest.yaml": "ef066a23ca6e24d7187547338eedfebc328c70df57b3ae5b6fe86e7b2adb1918",
+      "atlases/anchor_capacity/8a4c6161728c/surrogate.json": "3b097fce6e5e24efacf10183145e75a720ec762766f8f48052aed008f1406905",
+      "atlases/anchor_capacity/8a4c6161728c/validation.json": "286a2482f399b532e8fcba908458e55bef69d69a839259a6926023b8cc8dd363"
+    }
+  }
+}

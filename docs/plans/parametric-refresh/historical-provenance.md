@@ -26,8 +26,18 @@ qualification of the engineering methods or proof of a historical execution.
 
 ## Inventory and interpretation
 
-The machine-readable inventory is
-[`atlases/historical-provenance.json`](../../../atlases/historical-provenance.json).
+Each atlas keeps its own inventory entry beside its manifest, in
+`atlases/<family>/<hash>/provenance.json`; `refresh --apply` writes only that
+file, so two atlas pull requests never edit the same file. The machine-readable
+inventory `atlases/historical-provenance.json` is built from those records and is
+not committed: the drift check (`python -m digitalmodel.parametric.refresh`) and
+`python -m digitalmodel.parametric.historical_provenance --publish` write it, and
+`historical_provenance.load_index` returns it. Each record holds its position in
+the index it was split from, so the built file is byte-identical to the last
+committed one; a commit from before the split is read from its index file.
+A record write or removal rebuilds the file from the records alone, so removing
+the last record leaves `"atlases": []`; only an index file that Git tracks (one
+from before the split) is ever split into records, never the ignored built copy.
 Each entry records:
 
 - The manifest path, workflow identifier, original recorded code revision and
@@ -120,11 +130,10 @@ Run the following from the repository root in an environment with the package
 dependencies installed:
 
 ```python
-import json
 from pathlib import Path
-from digitalmodel.parametric.historical_provenance import verify_git
+from digitalmodel.parametric.historical_provenance import load_index, verify_git
 
-index = json.loads(Path("atlases/historical-provenance.json").read_text(encoding="utf-8"))
+index = load_index(Path.cwd())
 record = next(row for row in index["atlases"]
               if row["manifest"] == "atlases/rao_tabulation/6b27320669f6/manifest.yaml")
 answer = verify_git(record, Path.cwd(), retained_ref="origin/main")
