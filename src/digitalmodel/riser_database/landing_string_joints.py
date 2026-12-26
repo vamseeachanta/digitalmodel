@@ -27,10 +27,58 @@ utilisations against the sheet's tensile yields times the caller's allowable
 ratio: tube body and tool joint. The criterion is ``Tw <= ratio x tensile
 yield``; the ratio is a caller input with a named source, not a code value.
 
+Combined check: ``tube_von_mises`` gives the von Mises stress of the tube body
+under the wall tension, the hydrostatic bore and outside pressures (thick-wall
+Lame) and a torque (``tau = T r / J``), at the bore and at the outer surface,
+and returns the larger. ``tension_screen`` applies it at the top of each joint
+type with the caller's surface torque carried unchanged down the string (a
+vertical string with no wall contact, so no torque is lost to friction). The
+tube yield stress is the sheet's tensile yield over the tube area from its OD
+and wall (the sheet's printed area agrees to 1e-4), and the
+criterion is ``sigma_vm <= ratio x yield stress``. Comparator: under pure
+torsion the sheet's torsional yield gives sigma_vm equal to that yield stress.
+
+Slip crush (optional): ``slip_crush_ratio`` gives the hoop-to-tension stress
+ratio of a tube gripped by tapered slips in the Reinhold and Spiri form
+(Reinhold, W.B. and Spiri, W.H., "Why does drill pipe fail in the slip area?",
+World Oil, October 1959):
+
+    Sh/St = sqrt(1 + D K / (2 Ls) + (D K / (2 Ls))^2),
+    K = (1 - mu tan(alpha)) / (mu + tan(alpha)) = 1 / tan(alpha + atan(mu)),
+
+with D the tube OD, Ls the slip length, alpha the slip taper angle and mu the
+slip-to-bowl friction coefficient. All three slip inputs are caller inputs
+with no defaults; the page and equation locator in the paper are not checked
+here. When ``tension_screen`` is given ``slips``, the slip load is the tube
+wall tension at the top of the string less the overpull (the string hangs in
+the slips), and the criterion is ``slip load x Sh/St <= ratio x tube tensile
+yield`` of the top joint type.
+
+Torque loss to wall friction (optional): with ``wall_contact`` the string
+leans on the riser or casing wall at a constant inclination ``theta`` and
+turns off bottom, so the wall friction acts as torque only. In the
+soft-string form of Johancsik, Friesen and Dawson (1984), "Torque and Drag in
+Directional Wells - Prediction and Measurement", JPT 36(6), SPE-11380-PA, an
+element of buoyed weight ``W`` on a straight path (no dogleg, so no tension
+term) has the normal force ``N = |W| sin(theta)`` and the torque loss
+``mu N r``. With the optional ``turn_rate_deg_per_30m`` the path keeps its
+inclination and turns in azimuth at a constant rate ``a``, so the element
+normal force ``sqrt((T da sin(theta))^2 + (T dtheta + W sin(theta))^2)``
+becomes ``sin(theta) sqrt((a T)^2 + W^2)`` per metre, with ``T`` the
+effective tension at each joint midpoint (one element per joint). Here ``W`` per metre is the sheet weight in air less the
+closed-end displacement plus the capacity times their fluid weights, and
+``r`` is half the sheet tool-joint OD (the tool joints touch the wall). The
+torque falls linearly along each joint type, from the surface torque toward
+zero, and stops at zero: the string then does not turn to the bottom. The
+torque screens of each joint type use the torque left at its top. The
+friction factor and inclination are caller inputs with no defaults; the
+equation numbers in the paper are not checked here. The axial ledger stays
+vertical (the weight component ``cos(theta)`` is not applied).
+
 The stretch is an upper bound: it takes the whole length as tube body (tool
-joints and upsets are stiffer). Not established: slip crush, combined tension
-and torsion or pressure (von Mises), dynamic heave loads, tool-joint make-up
-and shoulder separation, and bending.
+joints and upsets are stiffer). Not established: slip crush unless slip
+inputs are given, dynamic heave loads, torque loss to wall friction unless
+wall-contact inputs are given, shoulder separation, and bending.
 """
 
 from __future__ import annotations
@@ -70,9 +118,16 @@ LBF = 4.4482216152605  # N per lbf
 L_PER_M = 1.0e-3  # m3/m per l/m
 CONDITIONS = ("new", "premium")
 NOT_ESTABLISHED = (
-    "slip crush: the sheets give no slip-crush capacity",
-    "combined tension with torsion or pressure (von Mises): not checked by this screen",
-    "dynamic heave loads, bending and tool joint shoulder separation: not checked",
+    "slip crush: the sheets give no slip-crush capacity; it is screened only when the "
+    "caller gives the slip length, taper angle and friction coefficient",
+    "dynamic heave loads, bending and shoulder separation: not checked",
+    "tool joint torque: screened against the sheet's New-column make-up torque and "
+    "tool-joint torsional yield only; the premium column gives no tool-joint torque "
+    "values, so with condition='premium' the tool-joint torque is not screened",
+    "torque loss to wall friction: without wall_contact the surface torque is carried "
+    "unchanged down the string; with it, a constant inclination, straight or with a "
+    "constant azimuth turn rate (no build or drop of inclination, no drag, axial ledger "
+    "kept vertical)",
     "tool joint and upset lengths: the joint is one equivalent section, so the stretch is an upper bound",
 )
 
@@ -156,10 +211,94 @@ def _number(value: Any, name: str, *, positive: bool = False) -> float:
     return float(value)
 
 
+def slip_crush_ratio(od_m: float, slip_length_m: float, taper_angle_deg: float,
+                     friction_coefficient: float) -> float:
+    """Hoop-to-tension stress ratio Sh/St of a tube held in tapered slips.
+
+    Reinhold and Spiri (1959) form, see the module docstring. ``od_m`` and
+    ``slip_length_m`` in m, ``taper_angle_deg`` in degrees (0 < alpha < 90),
+    ``friction_coefficient`` dimensionless (>= 0). Returns Sh/St (>= 1): the
+    tension the slips can hold is the tube tensile capacity divided by it.
+    """
+    d = _number(od_m, "od_m", positive=True)
+    ls = _number(slip_length_m, "slip_length_m", positive=True)
+    alpha = _number(taper_angle_deg, "taper_angle_deg", positive=True)
+    if alpha >= 90.0:
+        raise ValueError("taper_angle_deg must be < 90")
+    mu = _number(friction_coefficient, "friction_coefficient")
+    t = math.tan(math.radians(alpha))
+    k = (1.0 - mu * t) / (mu + t)
+    if k <= 0.0:
+        raise ValueError("slip taper and friction give no radial grip (alpha + atan(mu) >= 90 deg)")
+    x = d * k / (2.0 * ls)
+    return math.sqrt(1.0 + x + x * x)
+
+
+def tube_von_mises(od_m: float, wall_m: float, *, axial_force_n: float,
+                   inside_pressure_pa: float, outside_pressure_pa: float,
+                   torque_n_m: float) -> dict[str, Any]:
+    """Von Mises stress of a tube under wall tension, pressure and torque.
+
+    With bore radius a and outer radius b, the Lame stresses at radius r are
+    ``sigma_r = k - m / r^2`` and ``sigma_t = k + m / r^2``, where
+    ``k = (p_i a^2 - p_o b^2) / (b^2 - a^2)`` and
+    ``m = (p_i - p_o) a^2 b^2 / (b^2 - a^2)``. The axial stress is the wall
+    tension over the steel area and the shear is ``T r / J`` with
+    ``J = pi (b^4 - a^4) / 2``. Tension and pressures are positive; the torque
+    sign does not matter. Returns the larger of the bore and outer values.
+    """
+    od = _number(od_m, "od_m", positive=True)
+    t = _number(wall_m, "wall_m", positive=True)
+    if 2 * t >= od:
+        raise ValueError("wall_m must be below half of od_m")
+    for value, name in ((axial_force_n, "axial_force_n"), (torque_n_m, "torque_n_m")):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"{name} must be a finite number")
+    p_i = _number(inside_pressure_pa, "inside_pressure_pa")
+    p_o = _number(outside_pressure_pa, "outside_pressure_pa")
+    b = od / 2
+    a = b - t
+    d = b * b - a * a
+    sa = axial_force_n / (math.pi * d)
+    k = (p_i * a * a - p_o * b * b) / d
+    m = (p_i - p_o) * a * a * b * b / d
+    j = math.pi / 2 * (b**4 - a**4)
+    out = {}
+    for surface, r in (("bore", a), ("outer", b)):
+        st, sr = k + m / r**2, k - m / r**2
+        tau = torque_n_m * r / j
+        out[surface] = math.sqrt(((sa - st) ** 2 + (st - sr) ** 2 + (sr - sa) ** 2) / 2
+                                 + 3 * tau * tau)
+    surface = "bore" if out["bore"] >= out["outer"] else "outer"
+    return {"von_mises_pa": out[surface], "surface": surface,
+            "bore_pa": out["bore"], "outer_pa": out["outer"]}
+
+
+def _tool_joint_torque(row: dict[str, Any], condition: str, torque_n_m: float,
+                       ratio: float) -> dict[str, float | None]:
+    """Tool-joint torque utilisations from the sheet's New column.
+
+    The make-up torque utilisation is |T| / sheet maximum make-up torque; the
+    torsion utilisation is |T| / (ratio x sheet tool-joint torsional yield).
+    The premium column holds no tool-joint torque values, so both are None.
+    """
+    if condition != "new":
+        return {"make_up_torque_max_n_m": None, "tool_joint_torsional_yield_n_m": None,
+                "make_up_torque_utilisation": None, "tool_joint_torsion_utilisation": None}
+    make_up = row["make_up_torque_max_lbf_ft"] * LBF * FT
+    tj_torsion = row["tool_joint_torsional_yield_lbf_ft"] * LBF * FT
+    t = abs(torque_n_m)
+    return {"make_up_torque_max_n_m": make_up, "tool_joint_torsional_yield_n_m": tj_torsion,
+            "make_up_torque_utilisation": t / make_up,
+            "tool_joint_torsion_utilisation": t / (ratio * tj_torsion)}
+
+
 def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n: float,
                    inside_fluid_density_kg_m3: float, outside_fluid_density_kg_m3: float,
                    surface_pressure_pa: float, gravity_m_s2: float, youngs_modulus_pa: float,
                    allowable_ratio: float, source: str, condition: str = "new",
+                   surface_torque_n_m: float = 0.0, slips: dict[str, float] | None = None,
+                   wall_contact: dict[str, float] | None = None,
                    directory: str | Path = DATABASE_DIR) -> dict[str, Any]:
     """Static tension screen of a joint-by-joint stack, listed top to bottom.
 
@@ -168,6 +307,15 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
     selects the sheet's "new" or "premium" (80 % remaining body wall) tensile
     yields; weights and volumes are the sheet's single operational column.
     ``source`` names where the caller's numbers come from; it is required.
+    ``surface_torque_n_m`` is carried unchanged down the string into the
+    combined (von Mises) check of the tube body; it is zero unless given.
+    ``slips`` (optional) holds ``slip_length_m``, ``taper_angle_deg`` and
+    ``friction_coefficient`` for the slip-crush check of the top joint type.
+    ``wall_contact`` (optional) holds ``inclination_deg`` (0 <= theta < 90)
+    and ``friction_factor`` (>= 0), and optionally ``turn_rate_deg_per_30m``
+    (>= 0, azimuth turn at constant inclination), for the torque loss to wall
+    friction, see
+    the module docstring; without it the torque is carried unchanged.
     """
     if not isinstance(source, str) or not source.strip():
         raise ValueError("source of the caller inputs is required")
@@ -186,7 +334,30 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
     e = _number(youngs_modulus_pa, "youngs_modulus_pa", positive=True)
     payload = _number(payload_n, "payload_n")
     overpull = _number(overpull_n, "overpull_n")
+    torque = surface_torque_n_m
+    if isinstance(torque, bool) or not isinstance(torque, (int, float)) or not math.isfinite(torque):
+        raise ValueError("surface_torque_n_m must be a finite number")
     src = source.strip()
+    if slips is not None:
+        if not isinstance(slips, dict) or set(slips) != {
+                "slip_length_m", "taper_angle_deg", "friction_coefficient"}:
+            raise ValueError("slips must give slip_length_m, taper_angle_deg and "
+                             "friction_coefficient, and nothing else")
+    sin_theta = mu_w = turn_rad_m = 0.0
+    if wall_contact is not None:
+        if not isinstance(wall_contact, dict) or not (
+                {"inclination_deg", "friction_factor"} <= set(wall_contact)
+                <= {"inclination_deg", "friction_factor", "turn_rate_deg_per_30m"}):
+            raise ValueError("wall_contact must give inclination_deg and friction_factor, "
+                             "optionally turn_rate_deg_per_30m, and nothing else")
+        theta = _number(wall_contact["inclination_deg"], "inclination_deg")
+        if theta >= 90.0:
+            raise ValueError("inclination_deg must be < 90")
+        mu_w = _number(wall_contact["friction_factor"], "friction_factor")
+        sin_theta = math.sin(math.radians(theta))
+        if "turn_rate_deg_per_30m" in wall_contact:
+            turn = _number(wall_contact["turn_rate_deg_per_30m"], "turn_rate_deg_per_30m")
+            turn_rad_m = math.radians(turn) / 30.0
 
     def q(value: float, unit: str, status: str = "assumed", basis: str = src) -> Quantity:
         return Quantity(value, unit, status, basis)
@@ -209,7 +380,25 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         q(rho_o, "kg/m3"), q(p_s, "Pa"), q(overpull, "N"), q(g, "m/s2")))
 
     out, stretch = [], 0.0
+    t_left = abs(torque)
+    sign = -1.0 if torque < 0 else 1.0
     for (row, count), sec in zip(used, result.sections):
+        eq_a_o = row["closed_end_displacement_l_m"] * L_PER_M
+        eq_a_i = row["capacity_l_m"] * L_PER_M
+        w_e = g * (row["adjusted_weight_lb_ft"] * LB / FT - rho_o * eq_a_o + rho_i * eq_a_i)
+        length = sec.depth_bottom_m - sec.depth_top_m
+        r_tj = row["tool_joint_od_in"] * IN / 2
+        if turn_rad_m == 0.0:
+            loss = mu_w * abs(w_e) * sin_theta * length * r_tj
+        else:
+            # One element per joint, effective tension at the joint midpoint.
+            dl = length / count
+            te_t, te_b = sec.effective_tension_top_n, sec.effective_tension_bottom_n
+            loss = mu_w * sin_theta * r_tj * dl * sum(
+                math.hypot(turn_rad_m * (te_t + (te_b - te_t) * (j + 0.5) / count), w_e)
+                for j in range(count))
+        t_top, t_left = t_left, max(t_left - loss, 0.0)
+        t_sec = sign * t_top
         tube = row if condition == "new" else row["premium"]
         od = tube["tube_od_in"] * IN
         bore = od - 2 * tube["tube_wall_in"] * IN
@@ -223,25 +412,77 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         stretch += (tw_top + tw_bot) / 2 * (sec.depth_bottom_m - sec.depth_top_m) / (e * (a_o - a_i))
         tube_yield = tube["tube_tensile_yield_lbf"] * LBF
         tj_yield = tube["tool_joint_tensile_yield_lbf"] * LBF
+        z = sec.depth_top_m
+        vm = tube_von_mises(od, tube["tube_wall_in"] * IN, axial_force_n=tw_top,
+                            inside_pressure_pa=p_s + rho_i * g * z,
+                            outside_pressure_pa=rho_o * g * z, torque_n_m=t_sec)
+        yield_pa = tube_yield / (a_o - a_i)
         out.append({
             "joint_id": row["id"], "joints": count,
+            "torque_top_n_m": t_sec, "torque_bottom_n_m": sign * t_left,
             "depth_top_m": sec.depth_top_m, "depth_bottom_m": sec.depth_bottom_m,
             "effective_tension_top_n": sec.effective_tension_top_n,
             "tube_wall_tension_top_n": tw_top,
             "tube_tensile_yield_n": tube_yield, "tool_joint_tensile_yield_n": tj_yield,
             "tube_utilisation": tw_top / (ratio * tube_yield),
             "tool_joint_utilisation": tw_top / (ratio * tj_yield),
+            "tube_yield_stress_pa": yield_pa,
+            "von_mises_top_pa": vm["von_mises_pa"], "von_mises_surface": vm["surface"],
+            "combined_utilisation": vm["von_mises_pa"] / (ratio * yield_pa),
+            **_tool_joint_torque(row, condition, t_sec, ratio),
         })
-    gov = max(out, key=lambda s: max(s["tube_utilisation"], s["tool_joint_utilisation"]))
+    slip = None
+    if slips is not None:
+        top_row = used[0][0] if condition == "new" else used[0][0]["premium"]
+        sh_st = slip_crush_ratio(top_row["tube_od_in"] * IN, **slips)
+        top_yield = out[0]["tube_tensile_yield_n"]
+        load = out[0]["tube_wall_tension_top_n"] - overpull
+        slip = {"hoop_to_tension_ratio": sh_st, "slip_load_n": load,
+                "allowable_slip_load_n": ratio * top_yield / sh_st,
+                "utilisation": load * sh_st / (ratio * top_yield),
+                "inputs": dict(slips),
+                "method": "Reinhold and Spiri (1959), World Oil, Sh/St on the tube OD",
+                "criterion": f"slip load x Sh/St <= {ratio} x tube tensile yield "
+                             f"({condition} column) of the top joint type"}
+    contact = None
+    if wall_contact is not None:
+        contact = {"inputs": dict(wall_contact),
+                   "torque_reaches_bottom": t_left > 0.0 or torque == 0.0,
+                   "method": ("Johancsik, Friesen and Dawson (1984), JPT 36(6), SPE-11380-PA, "
+                              "soft string: N = |W| sin(theta), torque loss mu N r, "
+                              "r = tool-joint OD / 2, "
+                              + ("straight inclined path" if turn_rad_m == 0.0 else
+                                 "constant inclination with an azimuth turn (dogleg): "
+                                 "N = sin(theta) sqrt((T a)^2 + W^2) per metre, T the "
+                                 "effective tension at each joint midpoint"))}
+    keys = ("tube_utilisation", "tool_joint_utilisation", "combined_utilisation")
+    gov = max(out, key=lambda s: max(s[k] for k in keys))
+    tkeys = ("make_up_torque_utilisation", "tool_joint_torsion_utilisation")
+    gov_t = None
+    if condition == "new":
+        t_sec = max(out, key=lambda s: max(s[k] for k in tkeys))
+        gov_t = {"section": t_sec["joint_id"],
+                 "utilisation": max(t_sec[k] for k in tkeys)}
     return {
         "hook_load_n": result.hook_load_n,
         "string_length_m": result.sections[-1].depth_bottom_m,
         "axial_stretch_upper_bound_m": stretch,
         "sections": out,
         "governing": {"section": gov["joint_id"],
-                      "utilisation": max(gov["tube_utilisation"], gov["tool_joint_utilisation"])},
+                      "utilisation": max(gov[k] for k in keys)},
         "criterion": (f"tube wall tension at the top of each joint type <= {ratio} x sheet "
-                      f"tensile yield ({condition} column), tube body and tool joint"),
+                      f"tensile yield ({condition} column), tube body and tool joint; "
+                      f"tube von Mises stress (tension, Lame pressure, torque) <= {ratio} x "
+                      f"sheet tensile yield / tube area"),
+        "governing_torque": gov_t,
+        "torque_criterion": (f"|surface torque| <= sheet maximum make-up torque, and "
+                             f"<= {ratio} x sheet tool-joint torsional yield (New column), with "
+                             f"the torque at the top of each joint type"
+                             + ("" if wall_contact is not None
+                                else "; no torque loss to wall friction")),
+        "torque_at_bottom_n_m": sign * t_left,
+        "wall_contact": contact,
         "input_source": src,
+        "slips": slip,
         "not_established": list(NOT_ESTABLISHED),
     }
