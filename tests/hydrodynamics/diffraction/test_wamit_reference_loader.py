@@ -645,3 +645,72 @@ class TestBuildResultsShapes:
         assert isinstance(result.raos, RAOSet)
         assert isinstance(result.added_mass, AddedMassSet)
         assert isinstance(result.damping, DampingSet)
+
+
+def test_coefficient_source():
+    from digitalmodel.hydrodynamics.diffraction import wamit_reference_loader
+
+    assert "WAMIT User Manual v7, §3.2" in wamit_reference_loader.__doc__
+
+
+def test_int32_length_scale():
+    # WAMIT v7 §3.2, A44 = rho * ULEN**5.
+    args = (1025, np.int32(80), 1)
+    expected = 3_358_720_000_000
+    assert WamitReferenceLoader._redimensionalize_wamit(1, *args, "added_mass_rotational") == expected
+    assert WamitReferenceLoader.redimensionalize_matrix(np.eye(6), *args, "added_mass")[3, 3] == expected
+
+
+@pytest.mark.parametrize("change", ["short", "reversed", "shifted"])
+def test_matrix_grid_matches_raos(tmp_path, change):
+    data = _full_yaml_data()
+    rows = data["damping"]
+    if change == "short":
+        rows.pop()
+    elif change == "reversed":
+        rows.reverse()
+    else:
+        rows[0]["frequency"] = 1
+    with pytest.raises(ValueError, match="damping"):
+        WamitReferenceLoader.from_yaml(_write_yaml(tmp_path / "grid.yml", data))
+
+
+def test_all_matrix_unit_blocks(tmp_path):
+    r = WamitReferenceLoader.from_yaml(_write_yaml(tmp_path / "units.yml", _full_yaml_data()))
+    assert r.damping.matrices[0].units == {
+        "linear": "N.s/m", "coupling": "N.s/rad", "angular": "N.m.s/rad",
+    }
+    assert r.added_mass.matrices[0].units["coupling"] == "kg.m"
+
+
+@pytest.mark.parametrize("key,value", [
+    ("frequencies_rad_s", True), ("headings_deg", False), ("magnitude", False),
+    ("phase", True), ("matrix", True), ("frequency", True), ("magnitude", -2),
+    ("phase", float("nan")), ("matrix", float("inf")),
+])
+def test_bad_reference_measurement(tmp_path, key, value):
+    data = _full_yaml_data(1, 1)
+    if key in ("phase", "magnitude"):
+        data["raos"]["heave"][key][0][0] = value
+    elif key == "matrix":
+        data["damping"][0][key][0][4] = value
+    elif key == "frequency":
+        data["damping"][0][key] = value
+    else:
+        data[key][0] = value
+    with pytest.raises(ValueError):
+        WamitReferenceLoader.from_yaml(_write_yaml(tmp_path / "bad.yml", data))
+
+
+@pytest.mark.parametrize("scales", [(1025, 2, -0.5), (1025, 0, 1), (0, 2, 1), (1025, 2, float("nan"))])
+def test_invalid_damping_scales(scales):
+    with pytest.raises(ValueError):
+        WamitReferenceLoader.redimensionalize_matrix(np.eye(6), *scales, "damping")
+    with pytest.raises(ValueError):
+        WamitReferenceLoader._redimensionalize_wamit(1, *scales, "damping_linear")
+
+
+@pytest.mark.parametrize("size", [3, 12])
+def test_only_one_body_matrix(size):
+    with pytest.raises(ValueError, match="6"):
+        WamitReferenceLoader.redimensionalize_matrix(np.eye(size), 1025, 2, 1, "added_mass")

@@ -254,6 +254,8 @@ class TestBuildMatrixSets:
         model_file.touch()
         converter = OrcaWaveConverter(model_file, vessel_name="V")
 
+        converter.vessel = MagicMock()
+        converter.vessel.UnitsConversionFactor.return_value = 1.0
         am_data = _fake_matrix_data()
         am_set = converter._build_added_mass_set(am_data, 100.0)
 
@@ -269,6 +271,8 @@ class TestBuildMatrixSets:
         model_file.touch()
         converter = OrcaWaveConverter(model_file, vessel_name="V")
 
+        converter.vessel = MagicMock()
+        converter.vessel.UnitsConversionFactor.return_value = 1.0
         damp_data = _fake_matrix_data()
         damp_set = converter._build_damping_set(damp_data, 100.0)
 
@@ -280,16 +284,16 @@ class TestBuildMatrixSets:
             OrcaWaveConverter,
         )
         units = OrcaWaveConverter._get_added_mass_units()
-        assert "linear-linear" in units
-        assert units["linear-linear"] == "kg"
+        assert "linear" in units
+        assert units["linear"] == "kg"
 
     def test_damping_units(self, tmp_path):
         from digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter import (
             OrcaWaveConverter,
         )
         units = OrcaWaveConverter._get_damping_units()
-        assert "linear-linear" in units
-        assert units["linear-linear"] == "N.s/m"
+        assert "linear" in units
+        assert units["linear"] == "N.s/m"
 
 
 # ---------------------------------------------------------------------------
@@ -310,6 +314,7 @@ class TestConvertToUnifiedSchema:
         # Pre-set vessel to avoid auto-detect
         vessel_mock = MagicMock()
         vessel_mock.Name = "TestV"
+        vessel_mock.UnitsConversionFactor.return_value = 1.0
         converter.vessel = vessel_mock
 
         # Patch extraction methods
@@ -348,3 +353,18 @@ class TestAnalysisDate:
         model_file.touch()
         converter = OrcaWaveConverter(model_file)
         assert converter._get_analysis_date() is None
+
+
+def test_model_units_to_si(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter import OrcaWaveConverter
+
+    path = tmp_path / "test.sim"
+    path.touch()
+    converter = OrcaWaveConverter(path)
+    converter.vessel = MagicMock()
+    # OrcFxAPI UnitsConversionFactor maps SI to model units, t and kN.
+    converter.vessel.UnitsConversionFactor.side_effect = {"MM": 0.001, "FF": 0.001, "LL": 1.0, "TT": 1.0}.__getitem__
+    inputs = {"frequencies": np.array([1.0]), "matrices": [100 * np.eye(6)]}
+    assert converter._build_added_mass_set(inputs, 100).matrices[0].matrix[0, 0] == 100000
+    inputs["matrices"] = [10 * np.eye(6)]
+    assert converter._build_damping_set(inputs, 100).matrices[0].matrix[0, 0] == 10000

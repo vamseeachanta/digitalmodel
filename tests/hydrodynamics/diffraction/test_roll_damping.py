@@ -319,3 +319,12 @@ class TestFidpCard:
             representable_value(target), rel=1e-12
         )
         assert basis.additional_damping[3][3] != pytest.approx(target, rel=1e-12)
+
+
+def test_fidp_supplements_existing_radiation():
+    # AQWA Reference Manual 2025 R1 §11.6.1. Critical damping is 40 MN m s/rad.
+    basis = (1e7, 2.5e7, 1.5e7)
+    assert percent_critical_to_damping(5, *basis) == 2e6
+    assert percent_critical_to_damping(5, *basis, existing_damping=8e5) == 1.2e6
+    with pytest.raises(RollDampingError):
+        percent_critical_to_damping(5, *basis, existing_damping=3e6)

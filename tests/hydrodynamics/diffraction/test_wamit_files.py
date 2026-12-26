@@ -350,7 +350,8 @@ def test_from_capytaine_conjugates_and_maps_dofs():
         added_mass=np.ones((2, 2, 2)), radiation_damping=2 * np.ones((2, 2, 2)),
         excitation_force=exc, hydrostatic_stiffness=np.eye(2) * 7.0,
     )
-    rao = SimpleNamespace(rao=exc * 0.1, dof_names=["Heave", "Pitch"])
+    rao = SimpleNamespace(rao=exc * 0.1, dof_names=["Heave", "Pitch"],
+                          omegas=omegas, headings=bem.headings)
     d = from_capytaine(bem, length=1.0, rao=rao)
     assert d.headings_deg.tolist() == [180.0]
     np.testing.assert_allclose(d.periods, 2 * np.pi / omegas)
@@ -433,3 +434,50 @@ def test_from_capytaine_mean_drift_fills_dot8_and_dot9():
     bad = SimpleNamespace(omegas=omegas * 2, headings=np.array([0.0]), far_field=far, near_field=None)
     with pytest.raises(ValueError, match="frequencies"):
         from_capytaine(bem, length=1.0, mean_drift=bad)
+
+
+def test_roll_degrees_per_metre(tmp_path):
+    # WAMIT 7 §3.2, 0.1 / ULEN radians per metre.
+    path = tmp_path / "roll.4"
+    path.write_text("8 0 4 0.1 0 0.1 0\n")
+    data = read_wamit_file(path, rho=1025, g=9.81, length=10)
+    roll = to_diffraction_results(data, "Box").raos.roll
+    assert roll.unit == "deg/m"
+    assert roll.magnitude[0, 0] == pytest.approx(0.572957795)
+
+
+def test_missing_excitation_cannot_establish_zero_motion():
+    data = _synthetic(1)
+    with pytest.raises(ValueError, match="excitation"):
+        motion_rao(data, np.eye(6))
+
+
+@pytest.mark.parametrize("axis", ["omegas", "headings"])
+def test_misaligned_capytaine_grid(axis):
+    bem = SimpleNamespace(
+        dof_names=["Heave"], omegas=[0.5, 1], headings=[0, np.pi],
+        rho=1025, g=9.81, body_name="Box", added_mass=None, radiation_damping=None,
+        excitation_force=None, hydrostatic_stiffness=None,
+    )
+    rao = SimpleNamespace(rao=np.array([[[2], [3]], [[0.5], [1]]]),
+                          dof_names=bem.dof_names, omegas=bem.omegas, headings=bem.headings)
+    setattr(rao, axis, getattr(bem, axis)[::-1])
+    with pytest.raises(ValueError, match="RAO"):
+        from_capytaine(bem, length=1, rao=rao)
+
+
+def test_missing_mass_preserves_existing_file(tmp_path):
+    path = tmp_path / "box.1"
+    path.write_text("8 3 3 1 0.5\n")
+    with pytest.raises(ValueError):
+        write_wamit(WamitData(1025, 9.81, 1), tmp_path / "box", file_types=["1"])
+    assert path.read_text() == "8 3 3 1 0.5\n"
+
+
+def test_moving_origin_moments_counted_separately(tmp_path):
+    # WAMIT 7.4 §5.2, additional moments must not overwrite modes 4–6.
+    path = tmp_path / "box.9"
+    path.write_text("".join(f"8 0 0 {i} 1 0 {i} 0\n" for i in [1, 2, 3, 4, 5, 6, -4, -5, -6]))
+    data = read_wamit_file(path, rho=1, g=1, length=1)
+    assert data.skipped_moving_origin_lines == 3
+    np.testing.assert_equal(data.mean_drift_pressure[0, 0], np.arange(1, 7))

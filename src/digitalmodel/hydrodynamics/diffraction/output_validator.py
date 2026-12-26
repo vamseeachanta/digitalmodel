@@ -15,7 +15,8 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DOF,
     DiffractionResults,
     RAOComponent,
-    validate_diffraction_results
+    require_water_depth,
+    validate_diffraction_results,
 )
 
 from digitalmodel.hydrodynamics.diffraction.equilibrium_checks import (
@@ -176,9 +177,24 @@ class OutputValidator:
         errors: List[str] = []
         not_established: List[str] = []
 
+        reference = self.results.raos.surge
+        for part in (self.results, self.results.raos, self.results.added_mass, self.results.damping):
+            try:
+                require_water_depth(part.water_depth)
+            except ValueError as exc:
+                errors.append(f"{type(part).__name__}: {exc}")
+
         all_zero_dofs = []
         for dof in DOF:
             comp = self.results.raos.get_component(dof)
+            frequencies = np.asarray(comp.frequencies.values)
+            headings = np.asarray(comp.headings.values)
+            if (not np.all(np.isfinite(frequencies)) or np.any(frequencies <= 0)
+                    or not np.array_equal(frequencies, reference.frequencies.values)):
+                errors.append(f"{dof.name}: invalid or inconsistent frequency grid")
+            if (not np.all(np.isfinite(headings))
+                    or not np.array_equal(headings, reference.headings.values)):
+                errors.append(f"{dof.name}: invalid or inconsistent heading grid")
             mag = np.asarray(comp.magnitude, dtype=float)
             phase = np.asarray(comp.phase, dtype=float)
             if _rao_unit_factor(comp) is None:
@@ -220,6 +236,13 @@ class OutputValidator:
             n_bad = int(np.count_nonzero(~np.isfinite(stack)))
             if n_bad:
                 errors.append(f"{label}: {n_bad} non-finite coefficient values")
+            elif label == "damping":
+                # Dissipated power v.T B v depends only on the symmetric part.
+                eig = np.linalg.eigvalsh((stack + stack.transpose(0, 2, 1)) / 2)
+                tolerance = 1e-10 * np.maximum(1.0, np.max(np.abs(eig), axis=1))
+                for i in np.flatnonzero(eig[:, 0] < -tolerance):
+                    errors.append(f"Negative damping eigenvalue {eig[i, 0]:g} "
+                                  f"at {matrices[i].frequency:g} rad/s")
             diag = np.diagonal(stack, axis1=-2, axis2=-1)
             if diag.size and np.all(diag == 0.0):
                 errors.append(

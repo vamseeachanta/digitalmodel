@@ -53,6 +53,9 @@ def _install_mock_orcfxapi(monkeypatch):
 def _mock_diffraction_object():
     """Return a mock OrcFxAPI.Diffraction() whose data arrays mimic real shapes."""
     d = MagicMock()
+    d.UnitsConversionFactor.side_effect = {"FF": 0.001, "LL": 1.0}.__getitem__
+    d.ForwardSpeed = 0
+    d.angularEncounterFrequencies = None
 
     # frequencies: Hz descending (as OrcFxAPI returns)
     freq_hz = np.array([0.20, 0.15, 0.10, 0.05])  # 4 freqs

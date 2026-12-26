@@ -410,3 +410,9 @@ def test_author_spec_requires_estimation_consent(tmp_path):
     result = author_spec(ProjectBundle(), "RAOs", author=author, estimate_inertia=True)
     assert "uncited-estimate:vessel.inertia" in result.spec.metadata.tags
     assert any("uncited estimate" in question for question in result.intent.open_questions)
+
+
+@pytest.mark.parametrize("key", ["water_depth", "displacement_t", "draft"])
+def test_boolean_quantity(key):
+    with pytest.raises(ValueError, match=key):
+        AuthoredIntent(outcome=Outcome.SHIP_RAOS, **{key: True})

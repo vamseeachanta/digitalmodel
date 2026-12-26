@@ -14,6 +14,9 @@ Version: 3.0.0 (Phase 3.2)
 Status: Data extraction implementation
 """
 
+from functools import cached_property
+from types import SimpleNamespace
+
 import numpy as np
 from typing import Dict, List, Tuple, Optional
 
@@ -33,7 +36,7 @@ OrcFxAPI = _orcfxapi_lazy_api()
 class OrcaWaveDataExtractor:
     """Extract diffraction data from OrcaFlex vessel type using OrcFxAPI"""
 
-    def __init__(self, vessel):
+    def __init__(self, vessel, model=None):
         """
         Initialize extractor with vessel object
 
@@ -42,6 +45,78 @@ class OrcaWaveDataExtractor:
         """
         self.vessel = vessel
         self.vessel_type = vessel.VesselType
+        self.named = isinstance(self.vessel_type, str)
+        if self.named:
+            if model is None:
+                model = getattr(vessel, "model", None)
+            if model is None:
+                model = OrcFxAPI.Model(handle=vessel.modelHandle)
+            self.vessel_type = model[self.vessel_type]
+            self.vessel_type.SelectedDraught = vessel.Draught
+
+    def _size(self, table):
+        return len(table) if self.named else table.Size
+
+    def _period(self, value):
+        """Map a finite table coordinate to seconds, excluding limit rows."""
+        value = float(value)
+        if not np.isfinite(value) or value <= 0:
+            return None
+        basis = self.vessel_type.WavesReferredToBy.lower()
+        if "period" in basis:
+            return value
+        if "hz" in basis:
+            return 1 / value
+        if "rad/s" in basis:
+            return 2 * np.pi / value
+        raise ValueError(f"Unsupported WavesReferredToBy: {basis}")
+
+    @cached_property
+    def _loads(self):
+        """Snapshot each selected direction before changing OrcFxAPI selectors."""
+        vt = self.vessel_type
+        if not self.named:
+            return vt.LoadRAOs
+        vt.SelectedRAOs = "WaveLoad"
+        rows = []
+        for direction in list(vt.RAODirection):
+            vt.SelectedRAODirectionValue = direction
+            for i, value in enumerate(vt.RAOPeriodOrFrequency):
+                period = self._period(value)
+                if period is None:
+                    continue
+                row = SimpleNamespace(Period=period, Direction=direction)
+                for dof in ("Surge", "Sway", "Heave", "Roll", "Pitch", "Yaw"):
+                    amp = getattr(vt, f"RAO{dof}Amplitude", None)
+                    if amp is None:
+                        amp = getattr(vt, f"RAO{dof}Amp")
+                    phase = getattr(vt, f"RAO{dof}Phase")[i]
+                    if vt.RAOPhaseUnitsConvention.lower().startswith("deg"):
+                        phase = np.radians(phase)
+                    setattr(row, "LoadRAO" + dof, amp[i] * np.exp(1j * phase))
+                rows.append(row)
+        return rows
+
+    @cached_property
+    def _radiation(self):
+        vt = self.vessel_type
+        if not self.named:
+            return vt.AddedMassAndDamping
+        rows = []
+        for value in vt.AMDPeriodOrFrequency:
+            period = self._period(value)
+            if period is not None:
+                rows.append(SimpleNamespace(Period=period, value=value))
+        return rows
+
+    def _selected_matrix(self, value, prefix):
+        vt = self.vessel_type
+        vt.SelectedAMDPeriodOrFrequencyValue = value
+        axes = ("X", "Y", "Z", "Rx", "Ry", "Rz")
+        matrix = np.column_stack([getattr(vt, prefix + axis) for axis in axes])
+        if matrix.shape != (6, 6) or not np.isfinite(matrix).all():
+            raise ValueError(f"Expected a finite 6x6 {prefix} matrix")
+        return matrix
 
     def extract_rao_frequencies(self) -> np.ndarray:
         """
@@ -54,9 +129,9 @@ class OrcaWaveDataExtractor:
             ValueError: If no valid frequencies found
         """
         # Access LoadRAOs data
-        load_raos = self.vessel_type.LoadRAOs
+        load_raos = self._loads
 
-        if load_raos.Size == 0:
+        if self._size(load_raos) == 0:
             raise ValueError("No RAO data found in vessel type")
 
         # Extract frequency column
@@ -64,7 +139,7 @@ class OrcaWaveDataExtractor:
         frequencies = []
 
         # Get all unique periods from RAO table
-        for i in range(load_raos.Size):
+        for i in range(self._size(load_raos)):
             period = load_raos[i].Period
             if period > 0:  # Valid period
                 freq = 2.0 * np.pi / period
@@ -86,15 +161,15 @@ class OrcaWaveDataExtractor:
         Raises:
             ValueError: If no valid headings found
         """
-        load_raos = self.vessel_type.LoadRAOs
+        load_raos = self._loads
 
-        if load_raos.Size == 0:
+        if self._size(load_raos) == 0:
             raise ValueError("No RAO data found in vessel type")
 
         headings = []
 
         # Get all unique directions from RAO table
-        for i in range(load_raos.Size):
+        for i in range(self._size(load_raos)):
             direction = load_raos[i].Direction
             if direction not in headings:
                 headings.append(direction)
@@ -121,7 +196,7 @@ class OrcaWaveDataExtractor:
         Returns:
             (magnitude, phase) arrays of shape (nfreq, nheading)
         """
-        load_raos = self.vessel_type.LoadRAOs
+        load_raos = self._loads
 
         nfreq = len(frequencies)
         nhead = len(headings)
@@ -151,7 +226,7 @@ class OrcaWaveDataExtractor:
 
             for j, heading in enumerate(headings):
                 # Find RAO entry for this period and heading
-                for k in range(load_raos.Size):
+                for k in range(self._size(load_raos)):
                     entry = load_raos[k]
 
                     # Match period and direction (with tolerance)
@@ -194,14 +269,14 @@ class OrcaWaveDataExtractor:
             ValueError: If no valid frequencies found
         """
         # Access added mass and damping data
-        am_damp = self.vessel_type.AddedMassAndDamping
+        am_damp = self._radiation
 
-        if am_damp.Size == 0:
+        if self._size(am_damp) == 0:
             raise ValueError("No added mass/damping data found in vessel type")
 
         frequencies = []
 
-        for i in range(am_damp.Size):
+        for i in range(self._size(am_damp)):
             period = am_damp[i].Period
             if period > 0:
                 freq = 2.0 * np.pi / period
@@ -223,13 +298,15 @@ class OrcaWaveDataExtractor:
         Returns:
             6×6 added mass matrix
         """
-        am_damp = self.vessel_type.AddedMassAndDamping
+        am_damp = self._radiation
         period = 2.0 * np.pi / frequency
 
         # Find entry for this frequency
-        for i in range(am_damp.Size):
+        for i in range(self._size(am_damp)):
             if abs(am_damp[i].Period - period) < 0.001:
                 entry = am_damp[i]
+                if self.named:
+                    return self._selected_matrix(entry.value, "AddedMassMatrix")
 
                 # Extract 6×6 matrix
                 # OrcaFlex stores as 21 independent values (symmetric matrix)
@@ -282,13 +359,15 @@ class OrcaWaveDataExtractor:
         Returns:
             6×6 damping matrix
         """
-        am_damp = self.vessel_type.AddedMassAndDamping
+        am_damp = self._radiation
         period = 2.0 * np.pi / frequency
 
         # Find entry for this frequency
-        for i in range(am_damp.Size):
+        for i in range(self._size(am_damp)):
             if abs(am_damp[i].Period - period) < 0.001:
                 entry = am_damp[i]
+                if self.named:
+                    return self._selected_matrix(entry.value, "Damping")
 
                 # Extract 6×6 damping matrix (same structure as added mass)
                 matrix = np.zeros((6, 6))
@@ -349,15 +428,15 @@ class OrcaWaveDataExtractor:
 
         try:
             # Check RAO data
-            load_raos = self.vessel_type.LoadRAOs
-            if load_raos.Size > 0:
+            load_raos = self._loads
+            if self._size(load_raos) > 0:
                 results['has_rao_data'] = True
                 results['rao_freq_count'] = len(self.extract_rao_frequencies())
                 results['rao_heading_count'] = len(self.extract_rao_headings())
 
             # Check added mass/damping
-            am_damp = self.vessel_type.AddedMassAndDamping
-            if am_damp.Size > 0:
+            am_damp = self._radiation
+            if self._size(am_damp) > 0:
                 results['has_added_mass'] = True
                 results['has_damping'] = True
                 results['am_freq_count'] = len(self.extract_added_mass_frequencies())
@@ -377,7 +456,7 @@ class OrcaWaveDataExtractor:
 
 # Convenience functions
 
-def extract_all_rao_data(vessel) -> Dict:
+def extract_all_rao_data(vessel, model=None) -> Dict:
     """
     Extract complete RAO dataset from vessel
 
@@ -387,7 +466,7 @@ def extract_all_rao_data(vessel) -> Dict:
     Returns:
         Dictionary with RAO data for all DOFs
     """
-    extractor = OrcaWaveDataExtractor(vessel)
+    extractor = OrcaWaveDataExtractor(vessel, model)
 
     frequencies = extractor.extract_rao_frequencies()
     headings = extractor.extract_rao_headings()
@@ -408,7 +487,7 @@ def extract_all_rao_data(vessel) -> Dict:
     return rao_data
 
 
-def extract_all_added_mass(vessel) -> Dict:
+def extract_all_added_mass(vessel, model=None) -> Dict:
     """
     Extract complete added mass dataset from vessel
 
@@ -418,7 +497,7 @@ def extract_all_added_mass(vessel) -> Dict:
     Returns:
         Dictionary with added mass matrices
     """
-    extractor = OrcaWaveDataExtractor(vessel)
+    extractor = OrcaWaveDataExtractor(vessel, model)
 
     frequencies = extractor.extract_added_mass_frequencies()
 
@@ -433,7 +512,7 @@ def extract_all_added_mass(vessel) -> Dict:
     }
 
 
-def extract_all_damping(vessel) -> Dict:
+def extract_all_damping(vessel, model=None) -> Dict:
     """
     Extract complete damping dataset from vessel
 
@@ -443,7 +522,7 @@ def extract_all_damping(vessel) -> Dict:
     Returns:
         Dictionary with damping matrices
     """
-    extractor = OrcaWaveDataExtractor(vessel)
+    extractor = OrcaWaveDataExtractor(vessel, model)
 
     frequencies = extractor.extract_added_mass_frequencies()  # Same frequencies
 

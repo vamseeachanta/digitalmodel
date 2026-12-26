@@ -93,7 +93,9 @@ class DiffractionWorkflow:
 
         spec_path = self._resolve_spec_path(cfg, settings)
         output_dir = self._resolve_output_dir(cfg, settings)
-        requested_dry_run = bool(settings.get("dry_run", False))
+        requested_dry_run = settings.get("dry_run", False)
+        if not isinstance(requested_dry_run, bool):
+            raise ValueError("dry_run must be a boolean")
 
         solver_kwargs: dict[str, Any] = {}
         if operation == "run_orcawave":

@@ -10,15 +10,9 @@ Imports from report_data_models and report_computations.
 
 Units contract (#1550)
 ----------------------
-This module is OrcFxAPI-NATIVE. Values read from the Diffraction object are
-kept in the units Orcina reports them in and are NOT converted:
-
-    addedMass / infiniteFrequencyAddedMass   te, te.m, te.m^2
-    damping                                  te/s
-    loadRAOsDiffraction                      kN/m
-    hydrostaticResults inertiaMatrix         te.m^2 basis
-    hydrostaticResults restoringMatrix       kN/m basis
-    displacementRAOs                         m/m, rad/m (rotations -> deg/m)
+The coefficient and hydrostatic matrices stay together in model units.
+In the OrcaWave SI system these use tonnes, metres and kN. The report
+converts load amplitudes to N/m and N m/m, and rotations to deg/m.
 
 That differs deliberately from ``orcawave_runner._build_results_from_object``,
 which converts te -> kg because ``DiffractionResults`` is a shared SI type
@@ -36,10 +30,8 @@ inertia and restoring matrices with it. A half-conversion is not a mislabel -
 it is a numerically wrong natural period with no other symptom. Enforced by
 ``tests/hydrodynamics/diffraction/test_native_units_invariant.py``.
 
-GM is the one exception (#2550): ``GM = C / (rho * g * V)`` divides the
-native kN restoring terms by an input environment in kg/m3 and m/s2, so
-``_owr_stability`` scales a copy of the restoring matrix kN -> N for that
-division only. The stored hydrostatics stay native. GM is reported only
+For GM (#2550), convert the effective stiffness to N m/rad before
+dividing by the displaced weight in N. GM is reported only
 when the caller passes the input water density and gravity.
 """
 
@@ -113,28 +105,29 @@ GM_NOT_EVALUATED_WARNING = (
 
 
 def _is_finite_positive(value: Optional[float]) -> bool:
-    return value is not None and math.isfinite(value) and value > 0
+    return (value is not None and not isinstance(value, (bool, np.bool_))
+            and math.isfinite(value) and value > 0)
 
 
 def _owr_stability(
     hydrostatics: HydrostaticData,
     water_density: Optional[float],
     gravity: Optional[float],
+    force_to_newtons: float,
 ) -> Dict[str, Optional[float]]:
-    """Stability terms for native OrcaWave hydrostatics in the input environment.
+    """OrcaWave WebHelp, Hydrostatics. Refer moments to the flotation centre.
 
-    OrcaWave WebHelp, Data: Model, Units and Results: Hydrostatics (online
-    edition accessed 2026-10-25): native SI results use tonnes and kN, and
-    C44 = rho*g*V*GM_T, C55 = rho*g*V*GM_L for a free-floating displacement
-    body. Every restoring term carries one force factor, so kN -> N scales
-    the matrix by 1000 before division by rho [kg/m3] * g [m/s2] * V [m3]
-    (same conversion as ``OrcaWaveRunner._extract_hydrostatics``).
-
-    BM (Lxx/V, Lyy/V) and KB carry no force or environment term and are
-    always returned. GM is ``None`` unless density, gravity and volume are
-    all finite and positive; no default environment is assumed (#2550).
+    Orcina labels coordinate moments by the squared coordinate. Roll uses
+    the integral of y², pitch that of x². Eliminate heave at constant
+    displacement before dividing the restoring moments by weight.
     """
-    stability = compute_stability(hydrostatics)
+    x, y = hydrostatics.centre_of_floatation
+    area = hydrostatics.waterplane_area
+    centred = hydrostatics.model_copy(update={
+        "Lxx": hydrostatics.Lyy - area * y**2,
+        "Lyy": hydrostatics.Lxx - area * x**2,
+    })
+    stability = compute_stability(centred)
     stability["gm_transverse"] = None
     stability["gm_longitudinal"] = None
     if not (
@@ -143,11 +136,14 @@ def _owr_stability(
         and _is_finite_positive(hydrostatics.volume)
     ):
         return stability
-    restoring_n = (np.asarray(hydrostatics.restoring_matrix, dtype=float) * 1000.0).tolist()
-    si = hydrostatics.model_copy(update={"restoring_matrix": restoring_n})
-    gm = compute_stability(si, rho=float(water_density), g=float(gravity))
-    stability["gm_transverse"] = gm["gm_transverse"]
-    stability["gm_longitudinal"] = gm["gm_longitudinal"]
+    c = np.asarray(hydrostatics.restoring_matrix, dtype=float)
+    if not _is_finite_positive(c[2, 2]):
+        return stability
+    weight = water_density * gravity * hydrostatics.volume
+    for i, key in ((3, "gm_transverse"), (4, "gm_longitudinal")):
+        effective = c[i, i] - c[i, 2] * c[2, i] / c[2, 2]
+        if math.isfinite(effective):
+            stability[key] = effective * force_to_newtons / weight
     return stability
 
 
@@ -188,6 +184,11 @@ def extract_report_data_from_owr(
     d = api.Diffraction()
     d.LoadResults(str(Path(owr_path).resolve()))
 
+    # OrcFxAPI converts from SI to model units. Invert for the report.
+    force_to_newtons = 1.0 / d.UnitsConversionFactor("FF")
+    if d.UnitsConversionFactor("LL") != 1.0:
+        raise ValueError("The OrcaWave report requires metre length units")
+
     # --- Frequency/heading grids ---
     # CRITICAL: frequencies from OrcFxAPI are in Hz descending
     freq_hz = np.array(d.frequencies)
@@ -217,9 +218,18 @@ def extract_report_data_from_owr(
     )
 
     # --- Roll damping ---
-    rdpc = d.rollDampingPercentCritical[sort_idx, 0]  # sort by frequency
-    added_mass = np.array(d.addedMass)[sort_idx]  # (nfreq, 6, 6)
-    damping = np.array(d.damping)[sort_idx]  # (nfreq, 6, 6)
+    # Radiation coefficients are tabulated at encounter frequencies.
+    encounter = getattr(d, "angularEncounterFrequencies", None)
+    if encounter is None:
+        encounter = hz_to_rad_per_s(freq_hz)
+    if len(encounter) != len(d.rollDampingPercentCritical):
+        raise ValueError("Roll damping and encounter frequency grids differ in length")
+    order = np.argsort(encounter)
+    radiation_freq = np.asarray(encounter)[order]
+    radiation_period = rad_per_s_to_period_s(radiation_freq)
+    rdpc = np.asarray(d.rollDampingPercentCritical)[order, 0]
+    added_mass = np.asarray(d.addedMass)[order]
+    damping = np.asarray(d.damping)[order]
 
     A_44 = added_mass[:, 3, 3]
     B_44 = damping[:, 3, 3]
@@ -236,11 +246,27 @@ def extract_report_data_from_owr(
 
     peak_idx = np.unravel_index(np.argmax(roll_amp_deg), roll_amp_deg.shape)
     peak_period = float(periods_s[peak_idx[0]]) if np.max(roll_amp_deg) > 1e-10 else None
-    zeta_at_peak = float(rdpc[peak_idx[0]]) if peak_period else None
+    zeta_at_peak = None
+    if peak_period:
+        target = freq_rad_s[peak_idx[0]]
+        speed = getattr(d, "ForwardSpeed", 0.0)
+        if speed:
+            from digitalmodel.hydrodynamics.parametric_hull_analysis.forward_speed import (
+                encounter_frequency,
+            )
+
+            if not _is_finite_positive(gravity):
+                target = np.nan
+            else:
+                target = abs(encounter_frequency(
+                    np.array([target]), speed, np.radians([headings[peak_idx[1]]]),
+                    water_depth=float(d.WaterDepth), g=gravity,
+                )[0, 0])
+        zeta_at_peak = float(np.interp(target, radiation_freq, rdpc, left=np.nan, right=np.nan))
 
     roll_damping = RollDampingData(
-        frequencies_rad_s=freq_rad_s.tolist(),
-        periods_s=periods_s.tolist(),
+        frequencies_rad_s=radiation_freq.tolist(),
+        periods_s=radiation_period.tolist(),
         roll_damping_percent_critical=rdpc.tolist(),
         B_44=B_44.tolist(),
         A_44=A_44.tolist(),
@@ -258,7 +284,7 @@ def extract_report_data_from_owr(
     load_amp: Dict[str, List[List[float]]] = {}
     load_phase: Dict[str, List[List[float]]] = {}
     for i, dof in enumerate(DOF_NAMES):
-        amp = np.abs(raw_load[:, :, i])
+        amp = np.abs(raw_load[:, :, i]) * force_to_newtons
         phase = complex_phase_degrees(raw_load[:, :, i])
         load_amp[dof] = _round_2d(amp)
         load_phase[dof] = _round_2d(phase)
@@ -294,12 +320,12 @@ def extract_report_data_from_owr(
         damping_diag[dof] = damping[:, i, i].tolist()
 
     # --- Stability ---
-    stability = _owr_stability(hydrostatics, water_density, gravity)
+    stability = _owr_stability(hydrostatics, water_density, gravity, force_to_newtons)
     rog = compute_radii_of_gyration(hydrostatics)
 
     # --- Natural periods ---
     nat_periods = compute_natural_periods(
-        hydrostatics, added_mass_diag, freq_rad_s.tolist(),
+        hydrostatics, added_mass_diag, radiation_freq.tolist(),
     )
 
     # --- Coupling significance ---
@@ -324,8 +350,8 @@ def extract_report_data_from_owr(
         mesh_quality=mesh_quality,
         solver_names=["OrcaWave"],
         source_file=str(owr_path),
-        frequencies_rad_s=freq_rad_s.tolist(),
-        periods_s=periods_s.tolist(),
+        frequencies_rad_s=radiation_freq.tolist(),
+        periods_s=radiation_period.tolist(),
         headings_deg=headings.tolist(),
         infinite_freq_added_mass=inf_am.tolist(),
         added_mass_diagonal=added_mass_diag,

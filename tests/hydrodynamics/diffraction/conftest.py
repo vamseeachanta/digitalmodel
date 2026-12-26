@@ -103,6 +103,8 @@ def _make_matrix_set(matrix_type: str) -> AddedMassSet | DampingSet:
     for i in range(N_FREQ):
         m = rng.uniform(100, 1000, size=(6, 6))
         m = (m + m.T) / 2  # symmetric
+        if matrix_type == "damping":
+            m = m.T @ m / 4000  # passive even for coupled velocities
         matrices.append(
             HydrodynamicMatrix(
                 matrix=m,

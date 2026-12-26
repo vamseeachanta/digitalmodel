@@ -12,7 +12,7 @@ WAMIT non-dimensional conventions:
 - k=3 for linear-linear, k=4 for linear-rotational, k=5 for rotational-rotational
 
 References:
-- WAMIT User Manual v7, Chapter 4 (Output Files)
+- WAMIT User Manual v7, §3.2 (hydrodynamic coefficients)
 - Lee & Newman (2006) — non-dimensionalization conventions
 """
 
@@ -28,6 +28,8 @@ import numpy as np
 import yaml
 
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
+    ADDED_MASS_UNITS,
+    DAMPING_UNITS,
     AddedMassSet,
     DampingSet,
     DiffractionResults,
@@ -66,6 +68,24 @@ _NONDIM_EXPONENT = np.array(
     ],
     dtype=int,
 )
+
+
+def _measurements(values, label: str) -> np.ndarray:
+    """Check YAML scalars before NumPy promotes mixed booleans to numbers."""
+    raw = np.asarray(values, dtype=object)
+    if any(isinstance(v, (bool, np.bool_)) for v in raw.flat):
+        raise ValueError(f"{label} cannot contain booleans")
+    result = raw.astype(float)
+    if not np.isfinite(result).all():
+        raise ValueError(f"{label} must be finite")
+    return result
+
+
+def _positive_scale(value, label: str) -> float:
+    if (isinstance(value, (bool, np.bool_)) or not isinstance(value, (float, int, np.number))
+            or not np.isfinite(value) or value <= 0):
+        raise ValueError(f"{label} must be finite and positive")
+    return float(value)
 
 
 class WamitReferenceLoader:
@@ -252,17 +272,13 @@ class WamitReferenceLoader:
         water_depth = _parse_water_depth(data["water_depth"])
 
         # Validate RAO data structure
-        frequencies_rad_s = [float(f) for f in frequencies_raw]
-        headings_deg = [float(h) for h in headings_raw]
-        if not all(np.isfinite(frequencies_rad_s)) or not (
-            frequencies_rad_s[0] > 0 and np.all(np.diff(frequencies_rad_s) > 0)
-        ):
+        frequencies_rad_s = _measurements(frequencies_raw, "frequencies_rad_s").tolist()
+        headings_deg = _measurements(headings_raw, "headings_deg").tolist()
+        if frequencies_rad_s[0] <= 0 or not np.all(np.diff(frequencies_rad_s) > 0):
             raise ValueError(
                 "frequencies_rad_s must be finite, positive and strictly "
                 f"increasing, got {frequencies_rad_s}"
             )
-        if not all(np.isfinite(headings_deg)):
-            raise ValueError(f"headings_deg must be finite, got {headings_deg}")
         nfreq = len(frequencies_rad_s)
         nhead = len(headings_deg)
 
@@ -285,8 +301,10 @@ class WamitReferenceLoader:
             if phase is None:
                 raise ValueError(f"Missing 'phase' for RAO DOF '{dof_name}'")
 
-            mag_arr = np.array(magnitude, dtype=np.float64)
-            phase_arr = np.array(phase, dtype=np.float64)
+            mag_arr = _measurements(magnitude, f"{dof_name} magnitude")
+            phase_arr = _measurements(phase, f"{dof_name} phase")
+            if np.any(mag_arr < 0):
+                raise ValueError(f"{dof_name} magnitude cannot be negative")
 
             if mag_arr.shape != (nfreq, nhead):
                 raise ValueError(
@@ -309,9 +327,9 @@ class WamitReferenceLoader:
         damping_data = data.get("damping")
 
         if added_mass_data is not None:
-            _validate_matrix_entries(added_mass_data, "added_mass")
+            _validate_matrix_entries(added_mass_data, "added_mass", frequencies_rad_s)
         if damping_data is not None:
-            _validate_matrix_entries(damping_data, "damping")
+            _validate_matrix_entries(damping_data, "damping", frequencies_rad_s)
 
         return cls._build_results(
             vessel_name=vessel_name,
@@ -360,7 +378,10 @@ class WamitReferenceLoader:
         Raises:
             ValueError: If coefficient_type is not recognized.
         """
-        L = characteristic_length  # noqa: N806
+        rho = _positive_scale(rho, "rho")
+        L = _positive_scale(characteristic_length, "characteristic_length")  # noqa: N806
+        if coefficient_type.startswith("damping"):
+            omega = _positive_scale(omega, "omega")
 
         type_to_exponent = {
             "added_mass_linear": 3,
@@ -408,7 +429,13 @@ class WamitReferenceLoader:
         Returns:
             6x6 dimensional matrix in SI units.
         """
-        L = characteristic_length  # noqa: N806
+        rho = _positive_scale(rho, "rho")
+        L = _positive_scale(characteristic_length, "characteristic_length")  # noqa: N806
+        if matrix_type == "damping":
+            omega = _positive_scale(omega, "omega")
+        nondim_matrix = np.asarray(nondim_matrix)
+        if nondim_matrix.shape != (6, 6):
+            raise ValueError("nondim_matrix must be 6x6")
         dim_matrix = np.zeros((6, 6), dtype=np.float64)
 
         for i in range(6):
@@ -603,11 +630,13 @@ def _parse_water_depth(raw: Any) -> float:
         raise ValueError(f"Cannot use water_depth: {exc}") from exc
 
 
-def _validate_matrix_entries(entries: list, label: str) -> None:
+def _validate_matrix_entries(entries: list, label: str, frequencies: list[float]) -> None:
     """Validate structure of added_mass or damping matrix entries from YAML."""
     if not isinstance(entries, list):
         raise ValueError(f"'{label}' must be a list of {{frequency, matrix}} entries")
 
+    if len(entries) != len(frequencies):
+        raise ValueError(f"{label} count differs from frequencies_rad_s")
     for i, entry in enumerate(entries):
         if not isinstance(entry, dict):
             raise ValueError(f"'{label}[{i}]' must be a mapping")
@@ -615,7 +644,10 @@ def _validate_matrix_entries(entries: list, label: str) -> None:
             raise ValueError(f"'{label}[{i}]' missing 'frequency' key")
         if "matrix" not in entry:
             raise ValueError(f"'{label}[{i}]' missing 'matrix' key")
-        mat = np.array(entry["matrix"], dtype=np.float64)
+        frequency = _positive_scale(entry["frequency"], f"{label}[{i}] frequency")
+        if not np.isclose(frequency, frequencies[i], rtol=1e-12, atol=0):
+            raise ValueError(f"{label}[{i}] frequency differs from frequencies_rad_s")
+        mat = _measurements(entry["matrix"], f"{label}[{i}]")
         if mat.shape != (6, 6):
             raise ValueError(
                 f"'{label}[{i}]' matrix shape {mat.shape} is not (6, 6)"
@@ -661,14 +693,4 @@ def _build_matrix_list(
 
 def _default_units(matrix_type: str) -> Dict[str, str]:
     """Default SI unit labels for matrix types."""
-    if matrix_type == "added_mass":
-        return {
-            "linear": "kg",
-            "coupled": "kg.m",
-            "rotational": "kg.m^2",
-        }
-    return {
-        "linear": "N.s/m",
-        "coupled": "N.m.s/rad",
-        "rotational": "N.m.s/rad",
-    }
+    return dict(ADDED_MASS_UNITS if matrix_type == "added_mass" else DAMPING_UNITS)

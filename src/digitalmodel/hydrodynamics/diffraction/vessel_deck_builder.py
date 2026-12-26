@@ -225,6 +225,7 @@ def _inertia_for(record: Record, dims: dict) -> tuple[VesselInertia, str, list[s
         return (
             VesselInertia(
                 mode="explicit",
+                inertia_tensor_origin="centre_of_mass",
                 mass=mp.mass_te * 1000.0,  # tonnes -> kg
                 centre_of_gravity=[loa / 2.0 + cx, cy, cz - draft],
                 radii_of_gyration=[float(v) for v in rog],
@@ -236,15 +237,20 @@ def _inertia_for(record: Record, dims: dict) -> tuple[VesselInertia, str, list[s
     est = estimate_gyradii(
         dims.get("beam"), dims.get("lbp") or dims.get("loa"), record.vessel_type
     )
-    rog = [_estimated_radius(est, name, record) for name in _GYRADII]
+    rog = []
+    for axis, name in zip(("kxx", "kyy", "kzz"), _GYRADII):
+        radius, marker, _ = record.dimension(axis)
+        rog.append(radius if marker == "number" else _estimated_radius(est, name, record))
+    vcg, marker, _ = record.dimension("vcg")
+    cog_z = vcg - dims["draft"] if marker == "number" else 0.0
     notes.append("displacement unknown -> free_floating mode (mass from mesh volume)")
     return (
         VesselInertia(
             mode="free_floating",
             mass=1.0,
-            centre_of_gravity=[0.0, 0.0, 0.0],
+            centre_of_gravity=[0.0, 0.0, cog_z],
             radii_of_gyration=[float(v) for v in rog],
-            cog_z=0.0,
+            cog_z=cog_z,
         ),
         "free_floating",
         notes,

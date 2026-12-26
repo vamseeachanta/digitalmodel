@@ -11,7 +11,7 @@ or acceptance criteria. V = 10 m3, native C44 = 600 kN m/rad and
 C55 = 900 kN m/rad (600000 and 900000 N m/rad). Hand calculations:
 rho=1000 kg/m3, g=10 m/s2: rho*g*V = 100000 N, GM_T = 6 m, GM_L = 9 m;
 rho=1200 kg/m3, g=10 m/s2: rho*g*V = 120000 N, GM_T = 5 m, GM_L = 7.5 m.
-Lxx = 40 m4 and Lyy = 90 m4 give BM_T = 4 m and BM_L = 9 m with or without
+Lxx = 40 m4 and Lyy = 90 m4 give BM_T = 9 m and BM_L = 4 m with or without
 an environment. These values are exactly representable or within 1e-12 m.
 """
 from __future__ import annotations
@@ -33,6 +33,9 @@ N_FREQ, N_HEAD = 3, 2
 
 def _native_diffraction() -> MagicMock:
     d = MagicMock()
+    d.UnitsConversionFactor.side_effect = {"FF": 0.001, "LL": 1.0}.__getitem__
+    d.ForwardSpeed = 0
+    d.angularEncounterFrequencies = None
     d.frequencies = np.array([0.20, 0.10, 0.05])
     d.headings = np.array([0.0, 90.0])
     restoring = np.zeros((6, 6))
@@ -99,8 +102,8 @@ def test_missing_environment_reports_gm_not_evaluated(tmp_path):
     assert data.gm_longitudinal is None
     assert GM_NOT_EVALUATED_WARNING in data.executive_warnings
     # BM and KB have no environment term and are still reported.
-    assert data.bm_transverse == pytest.approx(4.0, abs=1e-12)
-    assert data.bm_longitudinal == pytest.approx(9.0, abs=1e-12)
+    assert data.bm_transverse == pytest.approx(9.0, abs=1e-12)
+    assert data.bm_longitudinal == pytest.approx(4.0, abs=1e-12)
     assert data.kb == -1.0
 
 
@@ -139,3 +142,69 @@ def test_solver_results_adapter_passes_environment(tmp_path):
             water_density=1200.0, gravity=10.0,
         )
     assert data.gm_transverse == pytest.approx(5.0, abs=1e-12)
+
+
+def _box(offset=0.0):
+    # OrcaWave WebHelp, Hydrostatics. 12 x 6 m waterplane, draft 2 m.
+    d = _native_diffraction()
+    hs = d.hydrostaticResults[0]
+    hs.update(volume=144, Awp=72, Lxx=864, Lyy=216 + 72 * offset**2,
+              centreOfFloatation=np.array([0, offset]))
+    c = hs["restoringMatrix"]
+    c[2, 2] = 720
+    c[2, 3] = c[3, 2] = 720 * offset
+    c[3, 3] = 720 * (1 + offset**2)
+    return d
+
+
+def test_gm_is_invariant_to_reference_offset(tmp_path):
+    data = _extract(tmp_path, _box(2), water_density=1000, gravity=10)
+    assert data.gm_transverse == pytest.approx(0.5)
+    assert any("Low GM_T" in w for w in data.executive_warnings)
+
+
+@pytest.mark.parametrize("offset", [0, 2])
+def test_bm_uses_centroidal_coordinate_moments(tmp_path, offset):
+    data = _extract(tmp_path, _box(offset))
+    assert data.bm_transverse == pytest.approx(1.5)
+    assert data.bm_longitudinal == pytest.approx(6)
+
+
+def test_head_sea_peak_on_encounter_grid(tmp_path):
+    # OrcaWave forward speed theory. omega_e = 1 + 2 * 1**2 / 10.
+    d = _box()
+    d.frequencies = np.array([1, 0.75, 0.5]) / (2 * np.pi)
+    d.headings = np.array([0, 180])
+    d.displacementRAOs[1, 0, 3] = 4
+    d.ForwardSpeed = 2.0
+    d.WaterDepth = "Infinity"
+    d.angularEncounterFrequencies = np.array([0.45, 0.7, 0.95, 1.2])
+    d.rollDampingPercentCritical = np.array([[5], [4], [3], [1]])
+    d.addedMass = np.ones((4, 6, 6))
+    d.damping = np.ones((4, 6, 6))
+    data = _extract(tmp_path, d, water_density=1000, gravity=10)
+    assert data.roll_damping.zeta_at_peak == pytest.approx(1)
+    assert data.roll_damping.frequencies_rad_s == pytest.approx(d.angularEncounterFrequencies)
+    assert len(data.load_raos.periods_s) == 3
+    assert any("Low radiation roll damping" in w for w in data.executive_warnings)
+
+
+def test_gm_newton_model(tmp_path):
+    d = _box()
+    d.UnitsConversionFactor.side_effect = None
+    d.UnitsConversionFactor.return_value = 1.0
+    d.hydrostaticResults[0]["restoringMatrix"] *= 1000
+    assert _extract(tmp_path, d, water_density=1000, gravity=10).gm_transverse == pytest.approx(0.5)
+
+
+def test_load_amplitude_in_newtons(tmp_path):
+    d = _box()
+    d.loadRAOsDiffraction[:] = 3 + 4j
+    assert _extract(tmp_path, d).load_raos.amplitude["surge"][0][0] == 5000
+
+
+@pytest.mark.parametrize("rho,g", [(True, 10), (1000, True)])
+def test_bool_environment_is_unevaluated(tmp_path, rho, g):
+    data = _extract(tmp_path, _box(), water_density=rho, gravity=g)
+    assert data.gm_transverse is None
+    assert GM_NOT_EVALUATED_WARNING in data.executive_warnings

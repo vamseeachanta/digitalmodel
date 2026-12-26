@@ -27,7 +27,7 @@ from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_laz
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DiffractionResults, RAOSet, AddedMassSet, DampingSet,
     RAOComponent, HydrodynamicMatrix,
-    FrequencyData, HeadingData, DOF
+    FrequencyData, HeadingData, DOF, ADDED_MASS_UNITS, DAMPING_UNITS,
 )
 
 from .orcawave_data_extraction import (
@@ -164,7 +164,7 @@ class OrcaWaveConverter:
         print(f"Extracting RAO data from vessel: {self.vessel.Name}")
 
         # Use data extractor utility
-        rao_data = extract_all_rao_data(self.vessel)
+        rao_data = extract_all_rao_data(self.vessel, self.model)
 
         nfreq = len(rao_data['frequencies'])
         nhead = len(rao_data['headings'])
@@ -187,7 +187,7 @@ class OrcaWaveConverter:
         print(f"Extracting added mass data from vessel")
 
         # Use data extractor utility
-        added_mass_data = extract_all_added_mass(self.vessel)
+        added_mass_data = extract_all_added_mass(self.vessel, self.model)
 
         print(f"[OK] Extracted added mass matrices: {len(added_mass_data['frequencies'])} frequencies")
 
@@ -203,7 +203,7 @@ class OrcaWaveConverter:
         print(f"Extracting damping data from vessel")
 
         # Use data extractor utility
-        damping_data = extract_all_damping(self.vessel)
+        damping_data = extract_all_damping(self.vessel, self.model)
 
         print(f"[OK] Extracted damping matrices: {len(damping_data['frequencies'])} frequencies")
 
@@ -267,6 +267,17 @@ class OrcaWaveConverter:
 
         return rao_set
 
+    def _matrix_scale(self, *, damping: bool) -> np.ndarray:
+        """Invert OrcFxAPI SI-to-model factors for each 3x3 block."""
+        factor = self.vessel.UnitsConversionFactor
+        length = float(factor("LL"))
+        # Translation/translation has dimensions M or F T/L. Each rotation
+        # contributes a further length in both the mass and damping matrices.
+        base = (length / (float(factor("FF")) * float(factor("TT")))
+                if damping else 1 / float(factor("MM")))
+        axes = np.array([1.0] * 3 + [1.0 / length] * 3)
+        return base * np.outer(axes, axes)
+
     def _build_added_mass_set(self, am_data: Dict, water_depth: float) -> AddedMassSet:
         """Build AddedMassSet from extracted data"""
 
@@ -279,9 +290,10 @@ class OrcaWaveConverter:
         )
 
         matrices = []
+        scale = self._matrix_scale(damping=False)
         for freq, matrix_data in zip(am_data['frequencies'], am_data['matrices']):
             matrix = HydrodynamicMatrix(
-                matrix=matrix_data,
+                matrix=matrix_data * scale,
                 frequency=freq,
                 matrix_type="added_mass",
                 units=self._get_added_mass_units(),
@@ -313,9 +325,10 @@ class OrcaWaveConverter:
         )
 
         matrices = []
+        scale = self._matrix_scale(damping=True)
         for freq, matrix_data in zip(damp_data['frequencies'], damp_data['matrices']):
             matrix = HydrodynamicMatrix(
-                matrix=matrix_data,
+                matrix=matrix_data * scale,
                 frequency=freq,
                 matrix_type="damping",
                 units=self._get_damping_units(),
@@ -343,23 +356,13 @@ class OrcaWaveConverter:
     @staticmethod
     def _get_added_mass_units() -> Dict[str, str]:
         """Get added mass unit dictionary"""
-        return {
-            'linear-linear': 'kg',
-            'linear-angular': 'kg.m',
-            'angular-angular': 'kg.m^2'
-        }
+        return dict(ADDED_MASS_UNITS)
 
     @staticmethod
     def _get_damping_units() -> Dict[str, str]:
         """Get damping unit dictionary"""
-        return {
-            'linear-linear': 'N.s/m',
-            'linear-angular': 'N.s or N.m.s/rad',
-            'angular-angular': 'N.m.s/rad'
-        }
+        return dict(DAMPING_UNITS)
 
-
-# Convenience function for quick conversion
 
 def convert_orcawave_results(
     model_file: str,

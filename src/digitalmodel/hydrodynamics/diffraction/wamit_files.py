@@ -140,6 +140,7 @@ class WamitData:
         mean_drift_pressure: as above (.9, near-field).
         source_files: Files read into this object.
         skipped_bidirectional_lines: Mean-drift lines with BETA1 != BETA2.
+        skipped_moving_origin_lines: Additional .9 moments excluded from fixed-origin data.
         dimensional: False when the arrays hold the WAMIT non-dimensional
             values as written in the files (Abar, Bbar, Xbar ...); the units
             above then do not apply.
@@ -163,6 +164,7 @@ class WamitData:
     source_files: List[str] = field(default_factory=list)
     skipped_bidirectional_lines: int = 0
     dimensional: bool = True
+    skipped_moving_origin_lines: int = 0
 
     def __post_init__(self) -> None:
         for name in ("rho", "g", "length"):
@@ -188,6 +190,7 @@ class WamitData:
                 raise ValueError(f"cannot merge WAMIT data with different {name}")
         merged = replace(self, source_files=[*self.source_files, *other.source_files])
         merged.skipped_bidirectional_lines += other.skipped_bidirectional_lines
+        merged.skipped_moving_origin_lines += other.skipped_moving_origin_lines
         merged.n_dof = max(self.n_dof, other.n_dof)
         for name in ("periods", "headings_deg"):
             mine, theirs = getattr(self, name), getattr(other, name)
@@ -343,13 +346,13 @@ def _read_1(path: Path, rho: float, g: float, length: float, dimensional: bool) 
 
 def _read_vector(
     path: Path, *, drift: bool
-) -> Tuple[np.ndarray, np.ndarray, int, np.ndarray, int]:
+) -> Tuple[np.ndarray, np.ndarray, int, np.ndarray, int, int]:
     """Parse .3/.4 (7 columns) or .8/.9 (8 columns) into a non-dim complex array."""
     rows = _numeric_rows(path)
     ncol = 8 if drift else 7
     for row in rows:
         _check_columns(path, row, (ncol,))
-    skipped = 0
+    skipped = moving = 0
     if drift:
         kept = [r for r in rows if r[1] == r[2]]
         skipped = len(rows) - len(kept)
@@ -358,6 +361,13 @@ def _read_vector(
                 "%s: skipped %d bidirectional mean-drift lines (BETA1 != BETA2)",
                 path.name, skipped,
             )
+        if path.suffix == ".9":
+            # WAMIT 7.4 §5.2. Keep only moments about the fixed origin.
+            fixed = [r for r in kept if r[3] not in (-4, -5, -6)]
+            moving = len(kept) - len(fixed)
+            if moving:
+                logger.warning("%s: skipped %d moving-origin moments", path.name, moving)
+            kept = fixed
         rows = [[r[0], r[1], *r[3:]] for r in kept]
         if not rows:
             raise ValueError(f"{path.name}: no unidirectional mean-drift lines")
@@ -372,7 +382,7 @@ def _read_vector(
     for row in rows:
         i = _mode_index(path, row[2])
         values[p_index[row[0]], h_index[row[1]], i] = complex(row[5], row[6])
-    return periods, headings, n_dof, values, skipped
+    return periods, headings, n_dof, values, skipped, moving
 
 
 def _read_hst(path: Path, rho: float, g: float, length: float, dimensional: bool) -> WamitData:
@@ -433,12 +443,13 @@ def read_wamit_file(
         return _read_hst(path, rho, g, length, dimensional)
 
     drift = kind in ("8", "9")
-    periods, headings, n_dof, values, skipped = _read_vector(path, drift=drift)
+    periods, headings, n_dof, values, skipped, moving = _read_vector(path, drift=drift)
     name = _VECTOR_FIELD[kind]
     scale = _scale(name, n_dof, rho, g, length) if dimensional else 1.0
     data = WamitData(
         rho=rho, g=g, length=length, periods=periods, headings_deg=headings,
         n_dof=n_dof, source_files=[str(path)], skipped_bidirectional_lines=skipped,
+        skipped_moving_origin_lines=moving,
         dimensional=dimensional,
     )
     setattr(data, name, values * scale)
@@ -567,8 +578,12 @@ def write_wamit(
     if file_types is None:
         kinds = [k for k in WAMIT_FILE_TYPES if available[k]]
     else:
-        kinds = [k for k in WAMIT_FILE_TYPES if k in set(file_types)]
-        unknown = set(file_types) - set(WAMIT_FILE_TYPES)
+        requested = set(file_types)
+        kinds = [k for k in WAMIT_FILE_TYPES if k in requested]
+        missing = [k for k in kinds if not available[k]]
+        if missing:
+            raise ValueError(f"no data for requested WAMIT file types: {missing}")
+        unknown = requested - set(WAMIT_FILE_TYPES)
         if unknown:
             raise ValueError(f"unsupported WAMIT file types: {sorted(unknown)}")
     stem = Path(stem)
@@ -680,7 +695,7 @@ def to_diffraction_results(
                 continue
             # D2-14: missing cells stay NaN (missing data), never zero.
             rao_data[name] = {
-                "magnitude": np.abs(values),
+                "magnitude": np.abs(values) if k < 3 else np.degrees(np.abs(values)),
                 "phase": np.degrees(np.angle(values)),
             }
 
@@ -785,6 +800,9 @@ def from_capytaine(
         stiffness[ix] = np.asarray(bem_result.hydrostatic_stiffness, dtype=float)
         data.hydrostatic_stiffness = stiffness
     if rao is not None and rao.rao is not None:
+        if (not np.array_equal(rao.omegas, omegas)
+                or not np.array_equal(rao.headings, bem_result.headings)):
+            raise ValueError("RAO frequencies or headings differ from the BEMResult")
         rao_names = [str(n).lower() for n in (rao.dof_names or names)]
         rao_index = [_CAPYTAINE_DOF_INDEX[n] for n in rao_names]
         values = np.full((len(omegas), len(data.headings_deg), 6), np.nan + 0j)
@@ -835,7 +853,9 @@ def motion_rao(
     stiffness = data.hydrostatic_stiffness + (
         0.0 if external_stiffness is None else np.asarray(external_stiffness, dtype=float)
     )
-    excitation = np.nan_to_num(data.excitation, nan=0.0)
+    if not np.all(np.isfinite(data.excitation)):
+        raise ValueError("motion_rao requires finite excitation for every mode")
+    excitation = np.asarray(data.excitation, dtype=complex)
     rao = np.empty_like(excitation)
     for p, omega in enumerate(data.omegas):
         impedance = (

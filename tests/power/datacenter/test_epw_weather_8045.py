@@ -128,9 +128,12 @@ def test_missing_value_code_rejected(tmp_path):
         read_epw(bad)
 
 
-def test_subhourly_file_rejected(tmp_path):
-    # DATA PERIODS field 3 is records per hour; two per hour would double the bin hours.
-    text = FIXTURE.read_text().replace("DATA PERIODS,1,1,", "DATA PERIODS,1,2,", 1)
+@pytest.mark.parametrize("rate", [2, 4])
+def test_subhourly_file_rejected(rate):
+    # EnergyPlus Auxiliary Programs 24.1 p. 61, DATA PERIODS field 3.
+    lines = FIXTURE.read_text().splitlines()
+    lines[7] = lines[7].replace("DATA PERIODS,1,1,", f"DATA PERIODS,1,{rate},", 1)
+    text = "\n".join(lines[:8] + [row for row in lines[8:] for _ in range(rate)])
     with pytest.raises(ValueError, match="records per hour"):
         read_epw(text)
 

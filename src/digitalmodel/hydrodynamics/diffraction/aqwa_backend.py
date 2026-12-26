@@ -736,6 +736,8 @@ class AQWABackend:
 
         bodies = spec.get_bodies()
         for idx, body in enumerate(bodies, start=1):
+            if body.vessel.inertia.mode == "free_floating":
+                raise ValueError("AQWA MATE requires explicit mass from displacement")
             mass = body.vessel.inertia.mass
             # Reference node 98000 is AQWA convention for CoG
             mass_str = self._property_field(mass)

@@ -118,6 +118,8 @@ class SpecConverter:
                 f"Unknown format '{format}'. Choose 'single' or 'modular'."
             )
 
+        if not self.spec.frequencies.to_frequencies_rad_s():
+            raise ValueError("Frequency/period grid must not be empty")
         mesh_issues = self._validate_mesh_files()
         if mesh_issues:
             raise FileNotFoundError(

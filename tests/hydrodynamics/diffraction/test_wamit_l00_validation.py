@@ -22,7 +22,7 @@ def _results(am=1.0, dp=1.0, rao=1.0):
                                   min_heading=0.0, max_heading=0.0)
     comps = {d.name.lower(): RAOComponent(
         dof=d, magnitude=np.full((FREQS.size, 1), rao) * (1 + FREQS[:, None] / 10),
-        phase=np.zeros((FREQS.size, 1)), frequencies=fd, headings=hd, unit="-")
+        phase=np.zeros((FREQS.size, 1)), frequencies=fd, headings=hd, unit="")
         for d in DOF}
     mats = lambda t, s: [HydrodynamicMatrix(np.eye(6) * s * (1 + f / 10), float(f), t, {})
                          for f in FREQS]
@@ -109,3 +109,29 @@ def test_real_l00_case_dirs_present():
 def pytest_approx(x):
     import pytest
     return pytest.approx(x, rel=1e-6)
+
+
+def test_zero_overlap_uses_full_reference_peak():
+    row = v._compare_series("damping", "surge", FREQS[:-1], [1000]*9,
+                            FREQS, [0]*9 + [1000], v.ToleranceBands())
+    assert row.status == v.FAIL
+    assert row.deviation_pct == 100
+
+
+def test_nonfinite_heading_cannot_match():
+    calc = _results()
+    calc.raos.surge.headings.values = np.array([0, np.nan])
+    surge = calc.raos.surge
+    surge.magnitude = np.column_stack([8 * surge.magnitude, surge.magnitude])
+    case = v.compare_results("2.1", calc, _results())
+    row = next(r for r in case.rows if r.quantity == "rao" and r.dof == "surge")
+    assert row.status == v.NOT_ESTABLISHED
+
+
+def test_compare_radians_with_degrees():
+    calc, ref = _results(rao=0.01), _results(rao=0.01)
+    calc.raos.roll.unit, ref.raos.roll.unit = "rad/m", "deg/m"
+    case = v.compare_results("2.1", calc, ref)
+    row = next(r for r in case.rows if r.quantity == "rao" and r.dof == "roll")
+    assert row.status == v.FAIL
+    assert row.deviation_pct == pytest_approx(5629.57795)

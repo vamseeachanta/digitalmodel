@@ -176,3 +176,27 @@ class TestValidationOutcome:
         assert outcome.report_path is None
         assert outcome.issues == []
         assert outcome.reason is None
+
+
+def test_negative_dissipation(dense_diffraction_results):
+    # v=(1,-1) gives v.T B v = -200.
+    dense_diffraction_results.damping.matrices[0].matrix[:2, :2] = [[500, 600], [600, 500]]
+    assert run_validation(dense_diffraction_results, None, "case").verdict == "FAIL"
+
+
+@pytest.mark.parametrize("axis,value", [("headings", float("nan")), ("frequencies", -1), ("headings", 65)])
+def test_invalid_roll_grid(dense_diffraction_results, axis, value):
+    from copy import deepcopy
+
+    roll = dense_diffraction_results.raos.roll
+    grid = deepcopy(getattr(roll, axis))
+    grid.values[2] = value
+    setattr(roll, axis, grid)
+    assert run_validation(dense_diffraction_results, None, "case").verdict == "FAIL"
+
+
+def test_invalid_depth(dense_diffraction_results):
+    r = dense_diffraction_results
+    for part in (r, r.raos, r.damping, r.added_mass):
+        part.water_depth = -1
+    assert run_validation(r, None, "case").verdict == "FAIL"

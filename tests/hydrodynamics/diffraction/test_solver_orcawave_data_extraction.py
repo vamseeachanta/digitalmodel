@@ -378,3 +378,32 @@ class TestConvenienceFunctions:
         assert "matrices" in data
         assert len(data["matrices"]) == 1
         assert data["matrices"][0].shape == (6, 6)
+
+
+def test_named_vessel_type_selected_tables():
+    from digitalmodel.hydrodynamics.diffraction.solver.orcawave_data_extraction import (
+        extract_all_added_mass, extract_all_damping, extract_all_rao_data,
+    )
+
+    # OrcFxAPI Python object data, vessel type and frequency selectors.
+    vt = types.SimpleNamespace(
+        RAODirection=[90], RAOPeriodOrFrequency=[8], AMDPeriodOrFrequency=[8],
+        WavesReferredToBy="period (s)", RAOPhaseUnitsConvention="degrees",
+    )
+    for i, axis in enumerate(("X", "Y", "Z", "Rx", "Ry", "Rz")):
+        setattr(vt, "AddedMassMatrix" + axis, np.eye(6)[:, i] * 100)
+        setattr(vt, "Damping" + axis, np.eye(6)[:, i] * 10)
+    for dof in ("Surge", "Sway", "Heave", "Roll", "Pitch", "Yaw"):
+        setattr(vt, f"RAO{dof}Amplitude", [5])
+        setattr(vt, f"RAO{dof}Phase", [30])
+    vessel = types.SimpleNamespace(VesselType="Type2", Draught="Deep", model={"Type2": vt})
+    rao = extract_all_rao_data(vessel)
+    assert vt.SelectedDraught == "Deep"
+    assert vt.SelectedRAOs == "WaveLoad"
+    assert vt.SelectedRAODirectionValue == 90
+    assert rao["frequencies"][0] == pytest.approx(np.pi / 4)
+    assert rao["surge"]["magnitude"][0, 0] == pytest.approx(5)
+    assert rao["roll"]["phase"][0, 0] == pytest.approx(30)
+    assert extract_all_added_mass(vessel)["matrices"][0][0, 0] == 100
+    assert extract_all_damping(vessel)["matrices"][0][0, 0] == 10
+    assert vt.SelectedAMDPeriodOrFrequencyValue == 8

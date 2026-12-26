@@ -113,17 +113,23 @@ def critical_damping(
 
 
 def percent_critical_to_damping(
-    percent: float, stiffness: float, inertia: float, added_inertia: float
+    percent: float, stiffness: float, inertia: float, added_inertia: float,
+    *, existing_damping: float = 0.0,
 ) -> float:
-    """Absolute damping corresponding to ``percent`` of critical.
+    """Return the total target less any damping already present.
 
-    This is the value to place in an AQWA ``FIDP`` record, in the deck's units.
+    For AQWA FIDP (2025 R1 §11.6.1), supply radiation and other existing
+    damping at the target frequency in the same units. Omitting this input
+    gives the total target, which includes radiation.
     """
     if not math.isfinite(percent) or percent < 0.0:
         raise RollDampingError(
             f"target percentage must be finite and non-negative, got {percent!r}"
         )
-    return 0.01 * percent * critical_damping(stiffness, inertia, added_inertia)
+    target = 0.01 * percent * critical_damping(stiffness, inertia, added_inertia)
+    if not math.isfinite(existing_damping) or not 0 <= existing_damping <= target:
+        raise RollDampingError("existing damping must be finite and between zero and the target")
+    return target - existing_damping
 
 
 def damping_to_percent_critical(

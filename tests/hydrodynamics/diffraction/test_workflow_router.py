@@ -413,3 +413,12 @@ def test_router_records_aqwa_verdict_in_settings(tmp_path: Path) -> None:
         )
 
     assert cfg["diffraction"]["validation_verdict"] == "FAIL"
+
+
+def test_quoted_false_is_not_a_dry_run(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.workflow import DiffractionWorkflow
+
+    cfg = _workflow_cfg(tmp_path, "aqwa")
+    cfg["diffraction"].update(operation="run_aqwa", dry_run="false")
+    with pytest.raises(ValueError, match="dry_run"):
+        DiffractionWorkflow().router(cfg)

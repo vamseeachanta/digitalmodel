@@ -336,10 +336,10 @@ class TestAQWAInputParserHeadings:
         result = parser.parse(dat_path)
 
         headings = result.wave_headings.to_heading_list()
-        assert len(headings) == 5
+        assert len(headings) == 9
 
     def test_heading_values(self, tmp_path: Path):
-        """Parsed headings match original spec values."""
+        """Parsed headings include both sides of the generated deck."""
         from digitalmodel.hydrodynamics.diffraction.reverse_parsers import (
             AQWAInputParser,
         )
@@ -353,8 +353,7 @@ class TestAQWAInputParserHeadings:
         original_headings = spec.wave_headings.to_heading_list()
         parsed_headings = result.wave_headings.to_heading_list()
 
-        for orig, parsed in zip(original_headings, parsed_headings):
-            assert parsed == pytest.approx(orig, abs=0.1)
+        assert parsed_headings == [-h for h in original_headings[:0:-1]] + original_headings
 
 
 class TestAQWAInputParserMass:
@@ -488,10 +487,11 @@ class TestAQWAInputParserInjectedHeadings:
         with pytest.warns(UserWarning, match="symmetric heading expansion"):
             parsed = parser.parse(dat_path)
 
-        # Known limitation (root cause: AQWABackend._expand_headings_for_aqwa
-        # unconditionally injects -180/0/180): the recovered set is the
-        # AQWA-analysis-equivalent superset, not the original subset.
+        # Keep the signed expansion, including endpoints supplied by the writer.
         assert parsed.wave_headings.to_heading_list() == [
+            -180.0,
+            -90.0,
+            -45.0,
             0.0,
             45.0,
             90.0,
@@ -530,7 +530,7 @@ class TestAQWAInputParserRoundTrip:
         # Heading count
         original_headings = original.wave_headings.to_heading_list()
         parsed_headings = parsed.wave_headings.to_heading_list()
-        assert len(parsed_headings) == len(original_headings)
+        assert len(parsed_headings) == 2 * len(original_headings) - 1
 
         # Mass
         assert parsed.vessel.inertia.mass == pytest.approx(
@@ -1184,3 +1184,80 @@ def test_half_mesh_round_trip_is_refused(tmp_path):
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(ValueError, match="symmetry"):
         OrcaWaveInputParser().parse(path)
+
+
+def test_orcawave_hz():
+    from digitalmodel.hydrodynamics.diffraction.reverse_parsers import OrcaWaveInputParser
+
+    f = OrcaWaveInputParser()._parse_frequencies(
+        {"WavesReferredToBy": "frequency (Hz)", "PeriodOrFrequency": [0.1]}
+    )
+    assert f.to_periods_s() == pytest.approx([10])
+
+
+def test_single_body_placement(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.reverse_parsers import OrcaWaveInputParser
+
+    data = _minimal_orcawave_data()
+    data["Bodies"][0].update(BodyMeshPosition=[0, 0, -3], BodyMeshAttitude=[0, 0, 90],
+                             BodyMeshFileName=_load_ship_spec().vessel.geometry.mesh_file)
+    spec = OrcaWaveInputParser().parse(_write_orcawave_yml(tmp_path, data))
+    body = spec.get_bodies()[0]
+    assert body.position == [0, 0, -3]
+    assert body.attitude == [0, 0, 90]
+    output = yaml.safe_load(_generate_orcawave_yml(spec, tmp_path).read_text())["Bodies"][0]
+    assert output["BodyMeshPosition"] == [0, 0, -3]
+    assert output["BodyMeshAttitude"] == [0, 0, 90]
+
+
+@pytest.mark.parametrize("rows", [None, [[5, 0, 0], [0, 10, 0]], [[5], [0, 10], [0, 0, 10]]])
+def test_incomplete_radii(rows):
+    from digitalmodel.hydrodynamics.diffraction.reverse_parsers import OrcaWaveInputParser
+
+    key = "BodyRadiiOfGyrationRx, BodyRadiiOfGyrationRy, BodyRadiiOfGyrationRz"
+    with pytest.raises(ValueError, match="radii"):
+        OrcaWaveInputParser()._parse_radii_of_gyration({key: rows})
+
+
+def test_aqwa_refuses_fidp(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.reverse_parsers import AQWAInputParser
+
+    path = tmp_path / "extra.dat"
+    rows = [f"      FIDP{i:10d}" + "".join(
+        f"{500000 if i == j == 4 else 0:10d}" for j in range(1, 7)
+    ) for i in range(1, 7)]
+    path.write_text(_AQWA_REQUIRED_CARDS + "* DECK 6\nHRTZ 0.1\nDIRN 0\n* DECK 7\n" + "\n".join(rows))
+    with pytest.raises(ValueError, match="FIDP"):
+        AQWAInputParser().parse(path)
+
+
+@pytest.mark.parametrize("fields", ["1 3 0.1 0.15 0.2", "0 3 0.1 0.2"])
+def test_aqwa_indexed_cards(fields):
+    # AQWA Reference Manual 2025 R1 §§10.3–10.4, explicit and generated grids.
+    from digitalmodel.hydrodynamics.diffraction.reverse_parsers import AQWAInputParser
+
+    parser = AQWAInputParser()
+    f = parser._parse_frequencies(["1HRTZ " + fields])
+    assert f.values == pytest.approx([0.62831853, 0.94247780, 1.25663706])
+    headings = parser._parse_headings(["1DIRN 1 5 -180 -90 0 90 180"])
+    assert headings.values == [-180, -90, 0, 90, 180]
+    assert parser._parse_headings(["1DIRN 0 5 -180 180"]).values == headings.values
+
+
+def test_signed_directions_without_symmetry():
+    from digitalmodel.hydrodynamics.diffraction.reverse_parsers import AQWAInputParser
+
+    angles = [-180, -90, -45, 0, 90, 180]
+    cards = [f"DIRN {a}" for a in angles]
+    assert AQWAInputParser()._parse_headings(cards).values == angles
+
+
+@pytest.mark.parametrize("bad", ["NaN", "inf", "-1", "0"])
+def test_aqwa_invalid_value_is_not_an_index(bad):
+    from digitalmodel.hydrodynamics.diffraction.reverse_parsers import AQWAInputParser
+
+    parser = AQWAInputParser()
+    with pytest.raises(ValueError):
+        parser._parse_frequencies(["1HRTZ 1 1 " + bad, "1HRTZ 2 2 0.5"])
+    with pytest.raises(ValueError):
+        parser._parse_mass(["1 98000 " + bad, "1 98001 1000"])
