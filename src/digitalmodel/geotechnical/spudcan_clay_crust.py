@@ -60,10 +60,10 @@ NOT_ESTABLISHED = {
 GRADIENT_GAP = ("6.05 uniform-clay factor with a soft-clay strength gradient; no published "
                 "gradient term for this factor is checked in this screen.")
 MITIGATION_NOTE = (
-    "Published mitigations for punch-through in a stiff crust over soft clay include "
-    "preloading one leg at a time and perforation drilling just outside the spudcan "
-    "perimeter. Education only; site measures need an investigated soil profile and "
-    "a qualified installation assessment.")
+    "Assumed mitigation options include preloading one leg at a time and perforation "
+    "drilling. Their applicability and drilling location are not established. "
+    "Education only. Site measures need an investigated soil profile and a qualified "
+    "installation assessment.")
 LIMITS = (
     "Static, vertical, full circular-area screen; bearing-plane depths, flat base.",
     "Excludes dynamics, soil backflow, remoulding, cyclic loading, scour and leg interaction.",
@@ -135,6 +135,8 @@ def _grid(profile: StiffOverSoftClay, depths: list[float] | None) -> list[float]
     h, bottom = profile.crust_thickness_m, profile.soft_bottom_m
     base = [0.0, h, bottom] + [h * i / 10 for i in range(1, 10)]
     if depths is not None:
+        if not isinstance(depths, list):
+            raise ValueError("depths_m must be a list or null")
         for depth in depths:
             finite("depths_m", depth)
             if depth > bottom:
@@ -151,26 +153,37 @@ def clay_crust_screen(profile: StiffOverSoftClay, diameter_m: float, preload_kn:
     finite("preload_kn", preload_kn, strict=True)
     area = math.pi / 4 * diameter_m * diameter_m
     grid = _grid(profile, depths_m)
+    h = profile.crust_thickness_m
+    strength = profile.su_crust_used_kpa
+    punching_slope = 3 * strength / diameter_m
     methods: dict[str, Any] = {}
     for name, factor in FACTORS.items():
         if profile.soft_gradient_kpa_m > 0.0 and name != "punching_6.34":
             methods[name] = {"status": "not established", "general_shear_factor": factor,
                              "gap": GRADIENT_GAP}
             continue
+        # The two linear branches can meet between samples (equation 6).
+        lower, _ = net_pressure_kpa(profile, diameter_m, h, factor)
+        crossing = h - (factor * strength - lower) / punching_slope
+        depths = sorted(set(grid) | {crossing}) if 0 < crossing < h else grid
         curve = []
-        for depth in grid:
+        for depth in depths:
             net, branch = net_pressure_kpa(profile, diameter_m, depth, factor)
             gross = net + profile.overburden_kpa(depth)
             curve.append({"tip_depth_m": depth, "pressure_kpa": gross,
                           "load_kn": gross * area, "branch": branch})
-        crust = [p for p in curve if p["tip_depth_m"] < profile.crust_thickness_m]
+        crust = [p for p in curve if p["tip_depth_m"] <= h]
         peak = max(crust, key=lambda p: p["load_kn"])
-        interface = next(p for p in curve if p["tip_depth_m"] == profile.crust_thickness_m)
+        interface = crust[-1]
+        # Allow a few rounding steps in the two pressure sums and area products.
+        drop = peak["load_kn"] - interface["load_kn"]
         methods[name] = {
             "status": "executed", "general_shear_factor": factor,
             "peak_load_kn": peak["load_kn"], "peak_tip_depth_m": peak["tip_depth_m"],
             "interface_load_kn": interface["load_kn"],
-            "capacity_drop": peak["load_kn"] > interface["load_kn"], "curve": curve,
+            "capacity_drop": (punching_slope > profile.crust_weight_kn_m3
+                              and drop > 8 * math.ulp(peak["load_kn"])),
+            "curve": curve,
         }
     for name, gap in NOT_ESTABLISHED.items():
         methods[name] = {"status": "not established", "gap": gap}

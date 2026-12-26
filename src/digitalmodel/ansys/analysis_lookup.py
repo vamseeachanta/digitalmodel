@@ -193,7 +193,7 @@ def _independent_comparison(entry: dict, response: dict) -> CriterionResult:
     The shared operator compares exact rationals, so ambient Decimal
     exponent limits and traps do not affect the verdict.
     """
-    unit = response["unit"]
+    unit = response["unit"].strip()
     tolerance = Quantity(decimal_text(entry["absolute_tolerance"]), unit)
     if tolerance.value < 0:
         raise ValueError("independent comparison criterion failed")
@@ -202,7 +202,7 @@ def _independent_comparison(entry: dict, response: dict) -> CriterionResult:
         comparator="<=",
         response_unit=unit,
         limit=tolerance,
-        source=f"Analysis criteria revision 1 (2026), AC-07; criterion {entry['criterion_id']}",
+        source=f"Analysis criteria revision 1 (2026), AC-07; criterion {entry['criterion_id']!r}",
     )
     return criterion.evaluate(
         Quantity(response["value"], unit),

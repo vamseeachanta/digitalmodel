@@ -24,6 +24,18 @@ ENTRIES = yaml.safe_load(TABLE.read_text(encoding="utf-8"))["functions"]
 REL_TOL = 1e-9
 
 
+def test_printed_ttr_weight_reproduces_base_tension():
+    entry = next(e for e in ENTRIES if e["tool"] == "ttr_static_screen")
+    weight = entry["source"].split("w = ")[1].split()[0]
+    assert f"0.4 x {weight} x 1500 = {0.4 * float(weight) * 1500:.3f} N" in entry["source"]
+    assert 0.4 * float(weight) * 1500 == pytest.approx(entry["expected"], rel=REL_TOL)
+
+
+def test_preheat_method_attribution_is_assumed():
+    entry = next(e for e in ENTRIES if e["tool"] == "weld_preheat")
+    assert "EN 1011-2 method B, CET, assumed" in entry["source"]
+
+
 def resolve(path: str):
     """Import ``path``; the tail may be ``Class.method``."""
     parts = path.split(".")

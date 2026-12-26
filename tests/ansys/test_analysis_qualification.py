@@ -16,13 +16,14 @@ from digitalmodel.ansys.analysis_lookup import lookup, create_ledger, append_wit
 
 
 @pytest.fixture
-def protocol(intake, tmp_path):
+def protocol(intake, tmp_path, request):
+    unit, criterion_id = getattr(request, "param", ("MPa", "isolated-protocol-test"))
     study, resolver = intake
     case = study["cases"][0]
     case.update(source_kind="native", use_rights="approved",
                 capture_role="qualified_native", engineering_qualified=True,
                 campaign_assessment_status="PASS")
-    case["responses"][0]["limitations"] = []
+    case["responses"][0].update(limitations=[], unit=unit)
     for role in ["input", "log", "native", "source"]:
         path = tmp_path / role
         path.write_text("isolated protocol fixture: " + role)
@@ -36,7 +37,7 @@ def protocol(intake, tmp_path):
     entry = {"checker": "protocol-checker", "competence": "test-only", "authority": "test",
         "date": "2026-09-13", "row_hash": preliminary["cases"][0]["row_hash"],
         "intended_uses": ["screening"], "expected": "12.5", "absolute_tolerance": "0",
-        "criterion_id": "isolated-protocol-test", "reference_evidence": [review],
+        "criterion_id": criterion_id, "reference_evidence": [review],
         "required_roles": [], "allowed_limitations": [],
         "checks": {k: "passed" for k in ("source_rights", "equilibrium",
                                         "numerical_quality", "independent_method")}}
@@ -52,6 +53,19 @@ def protocol(intake, tmp_path):
         "blocking_findings": False, "criteria_reference": review, "finding_dispositions": {},
         "revisions": {"r1": package["package_hash"]}}
     return study, resolver, package, ledger, authority
+
+
+@pytest.mark.parametrize("protocol", [(" MPa ", "C7"), ("MPa", "C7 ")], indirect=True)
+def test_zero_residual_preserves_exact_unit_and_criterion_id(protocol):
+    _, resolver, package, ledger, authority = protocol
+    unit = package["cases"][0]["responses"][0]["unit"]
+    answer = lookup(package, dict(query(), unit=unit), resolver, ledger=ledger, authority=authority)
+    assert answer["qualified"] and answer["value"] == "12.5"
+    assert answer["unit"] == unit
+    assert answer["criterion_id"] == ("C7 " if unit == "MPa" else "C7")
+    if unit != "MPa":
+        with pytest.raises(ValueError, match="unit"):
+            lookup(package, query(), resolver, ledger=ledger, authority=authority)
 
 
 def test_positive_protocol_branch_and_withdrawal(protocol):

@@ -150,6 +150,23 @@ def test_non_finite_series_value_is_refused(tmp_path):
         load_regional_metocean(target)
 
 
+@pytest.mark.parametrize("toward", [49, 51])
+def test_fractional_return_period_before_float_conversion(catalogue, toward):
+    period = np.nextafter(np.longdouble(50), np.longdouble(toward))
+    with pytest.raises(RegionalMetoceanError, match="return_period_years"):
+        extreme_values(catalogue, REGION, period)
+
+
+def test_missing_status_keeps_unconfirmed_headers_assumed(tmp_path):
+    target = _copy(tmp_path)
+    _edit(target, lambda region: region.pop("basis_status"))
+    catalogue = load_regional_metocean(target)
+    for period in (1, 10, 50, 100):
+        for entry in extreme_values(catalogue, REGION, period).values():
+            assert entry["basis_status"] == "assumed: headers unconfirmed"
+    assert extreme_values(catalogue, "gom_west", 100)["hs_m"]["basis_status"] == "cited"
+
+
 def test_values_carry_an_assumed_basis_until_the_table_header_is_re_read(catalogue):
     # Table 3.8's column headers have not been read against the source; the
     # return-period labels may be 1/10/100/10000 years, not 1/10/50/100.

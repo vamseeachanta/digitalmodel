@@ -615,6 +615,13 @@ def _check_scr_field_installation(row: dict[str, Any]) -> None:
     if not math.isclose(row["water_depth_m"], row["water_depth_ft"] * FOOT_M,
                         rel_tol=CONSISTENCY_REL_TOL, abs_tol=0.0):
         raise CatalogueValidationError("water_depth_m must equal water_depth_ft times the foot")
+    for field, gap in (
+        ("service_fluid", "export_product"), ("nominal_size_in", "nominal_size"),
+        ("riser_count", "riser_count"), ("top_termination", "top_termination"),
+        ("first_installed_year", "installation_year"),
+    ):
+        if row[field] is None and gap not in row["gaps"]:
+            raise CatalogueValidationError(f"null {field} requires a {gap} gap")
 
 
 def _validate(schema: dict[str, Any], document: Any) -> None:

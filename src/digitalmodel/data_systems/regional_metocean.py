@@ -229,6 +229,8 @@ def load_regional_metocean(directory: str | Path = DATA_DIR) -> RegionalMetocean
             raise RegionalMetoceanError(
                 f"{rid}: region holds no extremes, scatter, wind statistics or current profile")
         _check_citation(known, rid, region["citation_id"], region["locator"])
+        if region["citation_id"] == "hywind_buchan_deep_mdb_rev2":
+            region.setdefault("basis_status", "assumed: headers unconfirmed")
         for ref in region["scatter_diagrams"]:
             _check_scatter_reference(rid, ref)
         wind = region.get("wind_resource")
@@ -683,7 +685,7 @@ def _return_period(value: Any, name: str = "return_period_years") -> int:
     except (TypeError, ValueError):
         raise RegionalMetoceanError(
             f"{name} must be a finite positive whole number of years, got {value!r}") from None
-    if not number.is_integer():
+    if not number.is_integer() or value != int(number):
         raise RegionalMetoceanError(
             f"{name} must be a whole number of years, got {value!r}")
     return int(number)

@@ -68,6 +68,17 @@ def test_every_row_names_its_gaps() -> None:
         assert "hang_off_angle" in row["gaps"]
 
 
+@pytest.mark.parametrize("index,gap", [
+    (0, "export_product"), (0, "riser_count"), (0, "top_termination"),
+    (1, "nominal_size"), (1, "installation_year"),
+])
+def test_loader_requires_each_null_explanation(tmp_path, index, gap):
+    directory = _copy(tmp_path)
+    _rewrite(directory, lambda rows: rows[index]["gaps"].pop(gap))
+    with pytest.raises(CatalogueValidationError, match=gap):
+        load_scr_field_installations(directory)
+
+
 def test_loader_refuses_depth_not_converted_from_feet(tmp_path: Path) -> None:
     directory = _copy(tmp_path)
     _rewrite(directory, lambda rows: rows[0].update(water_depth_m=872.0))
