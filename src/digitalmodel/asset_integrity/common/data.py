@@ -1,6 +1,23 @@
 """Data reading, transformation, and persistence utilities."""
 
 import datetime
+import math
+from numbers import Integral
+
+
+def _position(name, value, upper):
+    if isinstance(value, bool) or not isinstance(value, Integral) or not 1 <= value <= upper:
+        raise ValueError(f"{name} must be an integer from 1 to {upper}")
+    return int(value)
+
+
+def _number(name, value):
+    from digitalmodel.common.validate import finite
+
+    try:
+        return finite(name, float(value) if isinstance(value, str) else value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a finite number") from exc
 
 
 class ReadFromExcel():
@@ -199,6 +216,8 @@ class ReadData():
         all_lines_as_strings = self.from_ascii_file_get_lines_as_string_arrays(cfg)
         keyword_line_number = self.get_array_rows_containing_keywords(all_lines_as_strings, cfg['line']['key_words'])
 
+        if keyword_line_number is None:
+            raise ValueError("key_words did not match any line")
         if cfg['line'].__contains__('transform'):
             keyword_line_number = keyword_line_number * cfg['line']['transform']['scale'] + cfg['line']['transform'][
                 'shift']
@@ -218,6 +237,10 @@ class ReadData():
 
         from_string = FromString()
         line_text = self.from_ascii_file_get_lines_as_string_arrays(cfg)
+        if isinstance(line_text, list):
+            if len(line_text) != 1:
+                raise ValueError("select one line for a single value")
+            line_text = line_text[0]
         line_text = from_string.remove_next_line_values(line_text)
         cfg_temp = {'text': line_text}
         cfg_temp.update(cfg['filter'])
@@ -243,29 +266,17 @@ class ReadData():
         }
 
         all_lines_as_strings = self.from_ascii_file_get_lines_as_string_arrays(cfg)
-        all_lines_float_objects = []
-        for line_index in range(0, len(all_lines_as_strings)):
-            if cfg['delimiter'] == 'space':
-                line_string_objects = all_lines_as_strings[line_index].split()
-            else:
-                print("Unknown delimiter")
-            all_lines_float_objects.append([float(item) for item in line_string_objects])
-
-        result = []
-        for line_float_object_index in range(0, len(all_lines_float_objects[0])):
-            result.append([])
-
-        for line_index in range(0, len(all_lines_float_objects)):
-            for line_float_object_index in range(0, len(all_lines_float_objects[0])):
-                result[line_float_object_index].append(all_lines_float_objects[line_index][line_float_object_index])
-
+        if isinstance(all_lines_as_strings, str):  # end_line=None selects one record
+            all_lines_as_strings = [all_lines_as_strings]
+        if cfg['delimiter'] != 'space':
+            raise ValueError("delimiter must be space")
+        rows = [[_number("measurement", item) for item in line.split()]
+                for line in all_lines_as_strings]
+        if not rows or not rows[0] or any(len(row) != len(rows[0]) for row in rows):
+            raise ValueError("expected nonempty lines with equal measurement counts")
         if cfg['DataFrame']:
-            df = pd.DataFrame(columns=cfg['columns'])
-            for column_index in range(0, len(df.columns)):
-                df[df.columns[column_index]] = result[column_index]
-            result = df
-
-        return result
+            return pd.DataFrame(rows, columns=cfg['columns'])
+        return [list(column) for column in zip(*rows)]
 
     def from_ascii_file_get_lines_as_string_arrays(self, cfg):
         sample_cfg_format_1 = {'io': r'data_manager\data\orcaflex\common.mds'}
@@ -283,26 +294,23 @@ class ReadData():
             for line in f:
                 all_lines.append(line)
 
-        if cfg.__contains__('start_line'):
-            start_line = cfg['start_line']
-        else:
-            start_line = 1
-
-        if cfg.__contains__('end_line'):
-            end_line = cfg['end_line']
-        else:
+        end_line = cfg.get('end_line', len(all_lines))
+        start_line = cfg.get('start_line', 1)
+        if 'lines_from_end' in cfg:
+            # Offset zero selects the final line. Include both endpoints.
+            offset = cfg['lines_from_end']
+            if isinstance(offset, bool) or not isinstance(offset, Integral):
+                raise ValueError("lines_from_end must be an integer offset")
             end_line = len(all_lines)
+            start_line = end_line - int(offset)
 
-        if cfg.__contains__('lines_from_end'):
-            end_line = len(all_lines)
-            start_line = end_line - cfg['lines_from_end']
-
-        if end_line == None:
-            result = all_lines[start_line - 1]
-        else:
-            result = all_lines[start_line - 1:end_line]
-
-        return result
+        start_line = _position("start_line", start_line, len(all_lines))
+        if end_line is None:
+            return all_lines[start_line - 1]
+        end_line = _position("end_line", end_line, len(all_lines))
+        if end_line < start_line:
+            raise ValueError("end_line precedes start_line")
+        return all_lines[start_line - 1:end_line]
 
     def get_file_list_from_folder(self, folder_with_file_type, with_path=True, with_extension=True):
         # folder_with_file_type example: r"<folder>\*.log"
@@ -364,17 +372,21 @@ class FromString():
             return result[0]
 
     def convert_fraction_to_float(self, frac_str):
-        try:
-            return float(frac_str)
-        except ValueError:
-            num, denom = frac_str.split('/')
-            try:
-                leading, num = num.split(' ')
-                whole = float(leading)
-            except ValueError:
-                whole = 0
-            frac = float(num) / float(denom)
-            return whole - frac if whole < 0 else whole + frac
+        if not isinstance(frac_str, str) or '/' not in frac_str:
+            return _number("frac_str", frac_str)
+        numerator, _, denominator = frac_str.partition('/')
+        parts = numerator.split()
+        divisor = _number("frac_str", denominator)
+        if len(parts) not in (1, 2) or divisor <= 0:
+            raise ValueError("frac_str requires a numerator and a positive denominator")
+        fraction = _number("frac_str", parts[-1]) / divisor
+        if len(parts) == 2:
+            if fraction < 0:
+                raise ValueError("frac_str must put the sign on the whole part")
+            whole = _number("frac_str", parts[0])
+            # The sign covers the entire mixed number, even for -0 1/2.
+            fraction = whole + math.copysign(fraction, whole)
+        return _number("frac_str", fraction)
 
     def remove_strings(self, text, string_array):
         for string_index in range(0, len(string_array)):
@@ -391,17 +403,10 @@ class FromString():
         cfg_sample_1 = {'text': '          97        2001', 'delimiter': ' ', 'column': 2, 'data_type': 'float'}
         cfg_sample_2 = {'text': '0.017300(Hz)', 'delimiter': '(', 'column': 1, 'data_type': 'float'}
 
-        if cfg['delimiter'] == ' ':
-            result = cfg['text'].split()[cfg['column'] - 1]
-            if cfg['data_type'] == 'float':
-                result = float(result)
-        else:
-            delimiter = cfg['delimiter']
-            result = cfg['text'].split(delimiter)[cfg['column'] - 1]
-            if cfg['data_type'] == 'float':
-                result = float(result)
-
-        return result
+        fields = cfg['text'].split(None if cfg['delimiter'] == ' ' else cfg['delimiter'])
+        column = _position('column', cfg['column'], len(fields))
+        result = fields[column - 1]
+        return _number("column", result) if cfg['data_type'] == 'float' else result
 
     def remove_next_line_values(self, text):
         return (text.replace('\n', ''))
@@ -485,30 +490,9 @@ class SaveData():
         writer.close()  # pandas 2 removed ExcelWriter.save()
 
     def DataFrameArray_To_xlsx_openpyxl(self, dfArray, data):
-        import pandas as pd
-        print("Opening new workbook")
-        writer = pd.ExcelWriter(data['FileName'], engine='openpyxl')
+        from .DataFrame_To_xlsx import DataFrameArray_To_xlsx_openpyxl
 
-        for dfIndex in range(0, len(dfArray)):
-            dfArray[dfIndex].to_excel(writer, sheet_name=data['SheetNames'][dfIndex])
-            """
-            References:
-            https://stackoverflow.com/questions/24917201/applying-borders-to-a-cell-in-openpyxl
-            """
-            # property cell.border should be used instead of cell.style.border
-            # if data['thin_border']:
-            #     ws = wb.active
-            #     thin_border = Border(
-            #         left=Side(border_style=BORDER_THIN, color='00000000'),
-            #         right=Side(border_style=BORDER_THIN, color='00000000'),
-            #         top=Side(border_style=BORDER_THIN, color='00000000'),
-            #         bottom=Side(border_style=BORDER_THIN, color='00000000')
-            #     )
-            #     rows = len(dfArray[dfIndex])+1
-            #     columns = len(dfArray[dfIndex].columns)+1
-            #     ws.cell(row=rows, column=columns).border = thin_border
-
-        writer.close()  # pandas 2 removed ExcelWriter.save()
+        return DataFrameArray_To_xlsx_openpyxl(dfArray, data)
 
     def df_to_sheet_in_existing_workbook(self, data):
         # Adds a dataframe to an existing Excel
@@ -578,6 +562,8 @@ class SaveData():
         import six
         self.plt = plt
 
+        if data is None or data.empty:
+            raise ValueError("data must contain at least one measurement")
         if ax is None:
             size = (np.array(data.shape[::-1]) + np.array([0, 1])) * np.array([col_width, row_height])
             fig, ax = plt.subplots(figsize=size)
@@ -663,6 +649,23 @@ class DateTimeUtility():
         return next_month - datetime.timedelta(days=next_month.day)
 
 
+def _table_json(df, orient):
+    import json
+
+    encoded = df.to_json(orient=orient, double_precision=15)
+    if orient != 'records':
+        return encoded
+    # Preserve pandas date and null handling. Its 15-place limit still rounds
+    # small damage increments (e.g. 1.2e-15 to 1e-15) in measurement columns.
+    records = json.loads(encoded)
+    for column in df.select_dtypes(include="floating"):
+        for record, value in zip(records, df[column]):
+            key = str(column)
+            if key in record and record[key] is not None:
+                record[key] = float(value)
+    return json.dumps(records)
+
+
 class Transform():
 
     def numpy_interp(self,):
@@ -680,8 +683,8 @@ class Transform():
         ut_array = []
         for df_row in range(0, len(df)):
             try:
-                latitude = float(df[latitude_column].iloc[df_row])
-                longitude = float(df[longitude_column].iloc[df_row])
+                latitude = _number('Latitude', df[latitude_column].iloc[df_row])
+                longitude = _number('Longitude', df[longitude_column].iloc[df_row])
                 x, y, zone, ut = utm.from_latlon(latitude, longitude)
             except Exception:
                 x, y, zone, ut = (None, None, None, None)
@@ -707,20 +710,28 @@ class Transform():
             if data_set_cfg['gis']['long_lat_to_northing_easting']['flag']:
                 longitude_column = data_set_cfg['gis']['long_lat_to_northing_easting']['Longitude']
                 latitude_column = data_set_cfg['gis']['long_lat_to_northing_easting']['Latitude']
-                df['Easting'], df['Northing'] = p(df[longitude_column].astype(float).tolist(),
-                                                  df[latitude_column].astype(float).tolist())
+                from digitalmodel.common.validate import in_range
+
+                # UTM covers 80 degrees south through 84 degrees north.
+                lon = [in_range('Longitude', _number('Longitude', x), -180, 180) for x in df[longitude_column]]
+                lat = [in_range('Latitude', _number('Latitude', y), -80, 84) for y in df[latitude_column]]
+                df['Easting'], df['Northing'] = p(lon, lat)
             elif data_set_cfg['gis']['long_lat_to_x_y']['flag']:
                 import utm
                 longitude_column = data_set_cfg['gis']['long_lat_to_x_y']['Longitude']
                 latitude_column = data_set_cfg['gis']['long_lat_to_x_y']['Latitude']
-                df['x'], df['y'], zone, ut = utm.from_latlon(df[longitude_column].astype(float).tolist(),
-                                                             df[latitude_column].astype(float).tolist())
+                points = [utm.from_latlon(_number('Latitude', lat), _number('Longitude', lon))
+                          for lat, lon in zip(df[latitude_column], df[longitude_column])]
+                df['x'] = [point[0] for point in points]
+                df['y'] = [point[1] for point in points]
             elif data_set_cfg['gis']['northing_easting_to_long_lat']['flag']:
-                Easting_column = data_set_cfg['gis']['long_lat_to_northing_easting']['Easting']
-                Northing_column = data_set_cfg['gis']['long_lat_to_northing_easting']['Northing']
-                df['Longitude'], df['Latitude'] = p(df[Easting_column].tolist(),
-                                                    df[Northing_column].tolist(),
-                                                    inverse=True)
+                inverse = data_set_cfg['gis']['northing_easting_to_long_lat']
+                legacy = data_set_cfg['gis']['long_lat_to_northing_easting']
+                Easting_column = inverse.get('Easting', legacy.get('Easting'))
+                Northing_column = inverse.get('Northing', legacy.get('Northing'))
+                east = [_number('Easting', x) for x in df[Easting_column]]
+                north = [_number('Northing', y) for y in df[Northing_column]]
+                df['Longitude'], df['Latitude'] = p(east, north, inverse=True)
 
         return df
 
@@ -736,7 +747,7 @@ class Transform():
             import json
             orient = cfg.get('orient', 'records')
             if len(df.columns.unique()) == len(df.columns):
-                json_string = df.to_json(orient=orient)
+                json_string = _table_json(df, orient)
                 json_dict = json.loads(json_string)
 
         return json_dict
@@ -764,10 +775,10 @@ class Transform():
                 df.insert(0, column='   ', value=list(df.index))
 
             if len(df.columns.unique()) == len(df.columns):
-                json_string = df.apply(lambda x: pd.Series(x.dropna()), axis=1).to_json(orient=orient)
+                df = df.apply(lambda x: pd.Series(x.dropna()), axis=1)
             else:
                 df = self.df_transform_repeat_columns_to_unique_columns(df)
-                json_string = df.to_json(orient=orient)
+            json_string = _table_json(df, orient)
         return json_string
 
     def df_transform_repeat_columns_to_unique_columns(self, df, transform_character='trailing_alphabet'):
@@ -888,12 +899,33 @@ class TransformData():
         cfg_example1 = {'scale': 1, 'shift': 3, 'data': [1, 2, 3, 4], 'type': 'linear'}
         cfg_example2 = {'scale': 1, 'shift': 3, 'data': 1, 'type': 'linear'}
 
-        scale = cfg['scale']
-        shift = cfg['shift']
-        if type(cfg['data']) is list:
-            cfg['data'] = [item * scale + shift for item in cfg['data']]
+        import numpy as np
+        import pandas as pd
+        from digitalmodel.common.validate import finite
+
+        def scalar(name, value):
+            try:
+                finite(name, value)
+            except TypeError as exc:
+                raise ValueError(f"{name} must be numeric") from exc
+            # Use Python integer arithmetic so fixed-width counts cannot wrap.
+            return value.item() if isinstance(value, np.generic) else value
+
+        scale = scalar('scale', cfg['scale'])
+        shift = scalar('shift', cfg['shift'])
+
+        def transform(item):
+            return scalar('data', scalar('data', item) * scale + shift)
+
+        data = cfg['data']
+        if isinstance(data, list):
+            cfg['data'] = [transform(item) for item in data]
+        elif isinstance(data, np.ndarray):
+            cfg['data'] = np.array([transform(item) for item in data.flat]).reshape(data.shape)
+        elif isinstance(data, pd.Series):
+            cfg['data'] = data.map(transform)
         else:
-            cfg['data'] = cfg['data'] * scale + shift
+            cfg['data'] = transform(data)
 
         return cfg
 
@@ -957,6 +989,8 @@ def transform_df_datetime_to_str(df, date_format='%Y-%m-%d %H:%M:%S'):
         df_columns = list(df.columns)
         for column in df_columns:
             if isinstance(df[column].iloc[0], datetime.datetime) or isinstance(df[column].iloc[0], datetime.date):
-                df[column] = [item.strftime(date_format) for item in df[column].to_list()]
+                import pandas as pd
+                df[column] = [None if pd.isna(item) else item.strftime(date_format)
+                              for item in df[column].to_list()]
 
     return df

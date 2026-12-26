@@ -1,0 +1,1 @@
+- Asset integrity preserves signed fractions, small damage values, line readings and survey coordinates. Invalid measurements, empty image tables and ambiguous workbook sheets now fail before they can misstate results.

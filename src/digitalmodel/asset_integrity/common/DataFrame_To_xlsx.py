@@ -38,6 +38,16 @@ References:
 https://stackoverflow.com/questions/24917201/applying-borders-to-a-cell-in-openpyxl
 """
 def DataFrameArray_To_xlsx_openpyxl(dfArray, data):
+    # Reusing a sheet overlays cells and can leave readings from both surveys.
+    names = data.get('SheetNames')
+    if not dfArray or not isinstance(names, (list, tuple)) or len(names) != len(dfArray):
+        raise ValueError("SheetNames must name each frame in a nonempty dfArray")
+    if any(not isinstance(frame, (pd.DataFrame, pd.Series)) for frame in dfArray):
+        raise ValueError("dfArray must contain a table for every sheet")
+    if any(not isinstance(name, str) or not name.strip() for name in names) or (
+        len({name.casefold() for name in names}) != len(names)
+    ):
+        raise ValueError("SheetNames must be nonempty and distinct")
     # try:
     #     #  Load existing workbook
     #     wb = load_workbook(filename = data['FileName'])
