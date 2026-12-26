@@ -32,11 +32,7 @@ SCORED = [c for c in CASES if not c.get("assumed")]
 ASSUMED = [c for c in CASES if c.get("assumed")]
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-KNOWN_GAPS: dict[str, str] = {
-    "dnv-through-wall-zero-capacity":
-        "#6035: 0.999 clamp gives 7.845 psi for d = t instead of 0",
-    "rstreng-through-wall-zero": "#6035: 0.999 clamp gives 4.364 psi for A/A0 = 1 instead of 0",
-}
+KNOWN_GAPS: dict[str, str] = {}
 
 SOURCE_TYPES = {"published_table", "standard", "hand_calculation"}
 

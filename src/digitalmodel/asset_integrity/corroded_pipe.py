@@ -118,9 +118,36 @@ def folias_modified(z: float) -> float:
 
 
 def _failure_pressure(flow: float, t: float, D: float, ar: float, M: float) -> float:
-    """Common B31G failure-pressure form (guards full-penetration A/A0 -> 1)."""
-    ar = min(ar, 0.999)
+    """Common B31G failure-pressure form; 0 for a through-wall loss (A/A0 >= 1).
+
+    #6035: with M > 1 the form is 0 at A/A0 = 1 (denominator 1 - 1/M > 0); the
+    old 0.999 clamp returned a small positive pressure for a hole.
+    """
+    if ar >= 1.0 or ar >= M:
+        return 0.0
     return (2.0 * flow * t / D) * (1.0 - ar) / (1.0 - ar / M)
+
+
+def _folias_modified_minus_one(z: float) -> float:
+    """``folias_modified(z) - 1`` without cancellation for short windows."""
+    if z <= 50.0:
+        q = 0.6275 * z - 0.003375 * z * z
+        return q / (math.sqrt(1.0 + q) + 1.0)
+    return 0.032 * z + 2.3
+
+
+def _failure_pressure_remaining(flow: float, t: float, D: float, rem: float,
+                                M: float, z: float) -> float:
+    """:func:`_failure_pressure` written with the remaining fraction ``1 - A/A0``.
+
+    (1 - ar)/(1 - ar/M) = rem M / ((M - 1) + rem).  Used near full loss, where
+    forming ``ar`` first and subtracting it from 1 loses the small ``rem``.
+    ``M - 1`` is taken from :func:`_folias_modified_minus_one` so that a short
+    window (M -> 1) does not lose it either.
+    """
+    if rem <= 0.0:
+        return 0.0
+    return (2.0 * flow * t / D) * rem * M / (_folias_modified_minus_one(z) + rem)
 
 
 def _finalise(method, pf, intact, flow, M, ar, *, maop_psi, safety_factor, details,
@@ -257,6 +284,11 @@ def modified_b31g(
     )
 
 
+# Above this A/A0 an RSTRENG window is re-integrated from the wall
+# ligaments (#6035); below it the cancellation error is negligible.
+_NEAR_FULL_LOSS = 0.99
+
+
 def rstreng_effective_area(
     D: float, t: float, positions_in: Sequence[float], depths_in: Sequence[float],
     smys_psi: float, *, maop_psi: Optional[float] = None,
@@ -289,24 +321,36 @@ def rstreng_effective_area(
 
     flow = smys_psi + _FLOW_ADDER_PSI
     intact = 2.0 * flow * t / D
-    # Prefix trapezoidal integral of metal-loss depth for O(1) sub-segment area.
-    seg = np.diff(x) * 0.5 * (d[:-1] + d[1:])           # area of each interval
-    cum = np.concatenate(([0.0], np.cumsum(seg)))        # cum[k] = area up to x[k]
+    # Trapezoidal metal-loss and remaining-wall (ligament t - d) areas of each
+    # interval.  #6035: window areas are summed from each window's own start,
+    # not taken as a prefix difference cum[j] - cum[i], which cancels for a
+    # short window after a long profile and can hide a full-depth window.
+    dx = np.diff(x)
+    seg = dx * 0.5 * (d[:-1] + d[1:])
+    lig = t - d                                          # exact for d in [t/2, t]
+    lig_seg = dx * 0.5 * (lig[:-1] + lig[1:])
 
     n = x.size
     worst_pf = math.inf
     worst = None
     for i in range(n - 1):
+        A_from_i = np.cumsum(seg[i:])
+        R_from_i = np.cumsum(lig_seg[i:])
         for j in range(i + 1, n):
             L = x[j] - x[i]
             if L <= 0:
                 continue
-            A = cum[j] - cum[i]            # effective metal-loss area
+            A = A_from_i[j - i - 1]        # effective metal-loss area
             A0 = t * L
             ar = A / A0 if A0 > 0 else 0.0
             z = L * L / (D * t)
             M = folias_modified(z)
-            pf = _failure_pressure(flow, t, D, ar, M)
+            if ar > _NEAR_FULL_LOSS:
+                rem = max(float(R_from_i[j - i - 1]), 0.0) / A0  # 1 - A/A0
+                ar = 1.0 - rem
+                pf = _failure_pressure_remaining(flow, t, D, rem, M, z)
+            else:
+                pf = _failure_pressure(flow, t, D, ar, M)
             if pf < worst_pf:
                 worst_pf = pf
                 worst = {"L": float(L), "ar": float(ar), "M": float(M),
