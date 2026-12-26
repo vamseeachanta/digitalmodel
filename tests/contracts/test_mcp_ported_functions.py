@@ -312,6 +312,11 @@ def _critical_power_capacity_screen(fn):
     return fn(1350.0, "N+1", [500.0] * 4, {"ambient": 0.95})
 
 
+def _power_path_availability(fn):
+    # Tool example: three 600 kW units at q = 0.02 carrying 1000 kW, N+1.
+    return fn([600.0, 600.0, 600.0], [0.02, 0.02, 0.02], 1000.0, n_plus_k=1)
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())

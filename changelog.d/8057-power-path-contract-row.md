@@ -1,0 +1,1 @@
+- Contract row pins `power_path_availability` (Deckhand tool `power_path_availability`) at the tool example, LOLP 0.001184 (#8057).
