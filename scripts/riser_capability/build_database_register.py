@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import sys
 
+from jsonschema import Draft202012Validator, ValidationError
 import pyarrow.parquet as parquet
 import yaml
 
@@ -27,6 +28,7 @@ INPUTS = (
     ("Stack-ups and rig interface", "data/riser_database/rig_riser_interface.csv", "", "rows"),
     ("Stack-ups and rig interface", "data/drilling_rigs/udw_rig_fleet_external.yml", "rigs", "rigs"),
     ("Stack-ups and rig interface", "data/drilling_rigs/udw_rig_fleet_external.yml", "contracts", "contracts"),
+    ("Stack-ups and rig interface", "data/drilling_rigs/udw_rig_riser_systems.yml", "rigs", "rig riser systems"),
     ("Flexible pipe", "data/flexible_pipe/data.json", "records", "records"),
     ("Structural sections", "data/riser_database/structure_properties/data.json", "records", "records"),
     ("Buoyancy modules", "data/riser_buoyancy/data.json", "records", "records"),
@@ -52,16 +54,18 @@ INPUTS = (
     ("Soil", "data/spudcan_penetration/data.json", "records", "records"),
     ("Soil", "data/scr_touchdown_soil/data.json", "records", "touchdown soil records"),
     ("Soil", "data/lateral_pile/data.json", "methods", "soil-reaction method rows"),
+    ("Soil", "data/anchors/data.json", "methods", "anchor method rows"),
     ("Analysis inputs", "data/case_spec_examples/data.json", "examples", "case-spec examples"),
     ("Soil", "data/pipe_soil/data.json", "seabeds", "seabed profiles"),
     ("Soil", "data/regional_soil_profiles/data.json", "profiles", "soil profiles"),
     ("Pipeline on-bottom stability", "data/on_bottom_stability/data.json", "records", "records"),
     ("Pipeline on-bottom stability", "data/seabed_roughness/data.json", "records", "seabed roughness records"),
     ("Pipeline on-bottom stability", "data/f109_peak_load_coefficients/data.json", "records", "peak load coefficient rows"),
+    ("Pipeline on-bottom stability", "data/f109_soil_friction/data.json", "records", "soil friction rows"),
     ("Soil", "data/mudmat_soil/data.json", "soils", "soil profiles"),
-    ("Soil", "data/anchors/data.json", "methods", "anchor method rows"),
     ("Flexible riser configurations", "data/flexible_riser_configurations/data.json", "records",
      "configuration records"),
+    ("Hybrid riser towers", "data/hybrid_riser_towers/data.json", "records", "riser tower records"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
@@ -287,29 +291,43 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
                 raise ValueError(f"{relative}: {row['id']} citation_id {row['citation_id']!r} is not in sources.yml")
         provenance = "citation_id per row resolved in sources.yml"
     elif selector == "methods":
-        records = array(read_json(root, relative)[selector], selector)
+        data = read_json(root, relative)
+        schema = read_json(root, str(Path(relative).with_name("schema.json")))
+        try:
+            Draft202012Validator(schema).validate(data)
+        except ValidationError as error:
+            raise ValueError(f"{relative}: {error.json_path} failed {error.validator} validation") from error
+        records = data["methods"]
         count = len(records)
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
-        if all("source_ids" in row for row in records):
-            for row in records:
-                unresolved = sorted(set(row["source_ids"]) - set(sources["sources"]))
+        if not isinstance(sources, dict) or not isinstance(sources.get("sources"), dict):
+            raise ValueError(f"{relative}: sources.yml sources must be a mapping")
+        known = sources["sources"]
+        provenance = "source_ids per row resolved in sources.yml"
+        seen = set()
+        for row in records:
+            mid = row["id"]
+            if mid in seen:
+                raise ValueError(f"{relative}: duplicate method id {mid}")
+            seen.add(mid)
+            if "source_ids" in row:
+                unresolved = sorted(set(row["source_ids"]) - known.keys())
                 if unresolved:
-                    raise ValueError(f"{relative}: {row['id']} source ids {unresolved} are not in sources.yml")
-            provenance = "source_ids per row resolved in sources.yml"
-        else:
-            # One source_id per row (data/anchors, #7320): null only for a not-established method, and
-            # the source's locators name the row.
-            for row in records:
-                sid = row["source_id"]
-                if sid is None:
-                    if row["status"] != "not established":
-                        raise ValueError(f"{relative}: {row['id']} is {row['status']} without a source_id")
-                    continue
-                if sid not in sources["sources"]:
-                    raise ValueError(f"{relative}: {row['id']} source_id {sid!r} is not in sources.yml")
-                if row["id"] not in sources["sources"][sid].get("locators", {}):
-                    raise ValueError(f"{relative}: sources.yml {sid} has no locator for {row['id']}")
-            provenance = "source_id and locator per row resolved in sources.yml"
+                    raise ValueError(f"{relative}: {mid} source ids {unresolved} are not in sources.yml")
+                continue
+            # Anchors (#7320) have a single source and a locator keyed by method id.
+            provenance = "source_id and locator per cited row resolved in sources.yml"
+            sid = row["source_id"]
+            if sid is None and row["status"] == "not established":
+                continue
+            if not sid or not sid.strip():
+                raise ValueError(f"{relative}: {mid} has no source but is {row['status']!r}")
+            source = known.get(sid)
+            if not isinstance(source, dict):
+                raise ValueError(f"{relative}: {mid} source_id {sid!r} is missing or invalid in sources.yml")
+            locators = source.get("locators")
+            if not isinstance(locators, dict) or not row["locator"].strip() or locators.get(mid) != row["locator"]:
+                raise ValueError(f"{relative}: sources.yml {sid} has no matching locator for {mid}")
     elif selector == "examples":
         records = array(read_json(root, relative)[selector], selector)
         count = len(records)
@@ -378,6 +396,14 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
             provenance = ", ".join(k for k in ("source_id", "locator", "source_keys") if any(k in r for r in selected)) or "none"
             if selector == "rigs" and data.get("sources"):
                 provenance = "file-level sources list"
+                if any("source_key" in row for row in selected):
+                    # Per-rig keys (#7293): each must name an entry of the file's own sources list.
+                    keys = {source.get("key") for source in array(data["sources"], "sources")}
+                    for row in selected:
+                        if row.get("source_key") not in keys:
+                            raise ValueError(f"{relative}: rig {row.get('rig')!r} source_key "
+                                             f"{row.get('source_key')!r} is not in the sources list")
+                    provenance = "source_key per rig resolved in the file's sources list"
     status = inventory.population(count).split(" ", 1)[0]
     if records and all(row.get("status") == "synthetic" for row in records):
         status = "seeded"
@@ -620,7 +646,10 @@ def render(register: dict) -> dict[str, bytes]:
              "| 35 | 2026-12-26 | Count the flexible riser configuration catalogue (#7291); resolve each record citation_id in sources.yml. |",
              "| 36 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |",
              "| 37 | 2026-12-26 | Count the flexible jumper catalogue (#7302): the three OrcaFlex A03 jumpers. |",
-             "| 38 | 2026-12-26 | Count the anchor method register (#7320) under Soil; resolve each source_id and its locator in sources.yml. |", "",
+             "| 38 | 2026-12-26 | Count the anchor holding-capacity method rows (#7320) under Soil; resolve each established source_id. |",
+             "| 39 | 2026-12-26 | Recount the SLWR design bases (6 after the Ogbeifun et al. 2021 FPSO rows at 1500 m, #7290). |",
+             "| 40 | 2026-12-26 | Count the marine riser and tensioner rows of the nine cited drillships (#7293); resolve each source_key in the file's sources list. |",
+             "| 41 | 2026-12-26 | Check each cited anchor method locator against sources.yml (#7320). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
