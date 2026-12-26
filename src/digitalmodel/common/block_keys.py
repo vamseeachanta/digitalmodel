@@ -34,7 +34,21 @@ BLOCK_KEYS: dict[str, dict[str, Any]] = {
     # dataclasses, which already refuse an unknown key.
     "passing_ship": {"moored_vessel": None, "passing_vessel": None,
                      "environment": None, "calculation": None, "output_dir": None},
+    # ``grid`` is checked by the pitting workflow (rectangular, finite, in (0, WT]).
+    "api579_pitting_screen": dict.fromkeys((
+        "component_id", "nominal_od_in", "nominal_wt_in", "t_min_in",
+        "row_spacing_in", "fca_in", "rsf_a", "rt_min", "pit_threshold_fraction",
+        "grid", "output_dir")),
+    "api579_dent_screen": dict.fromkeys((
+        "component_id", "od_in", "wt_in", "dent_depth_in", "dent_length_axial_in",
+        "dent_length_circ_in", "on_weld", "restrained", "with_gouge_or_metal_loss",
+        "plain_dent_depth_limit", "weld_dent_depth_limit", "strain_limit",
+        "output_dir")),
 }
+
+# Engine basename -> the block its router reads, where the two differ.
+BLOCK_OF = {"api579_pitting_screen": "pitting_assessment",
+            "api579_dent_screen": "dent_assessment"}
 
 
 def _check(where: str, block: Any, spec: Any) -> None:
@@ -49,4 +63,5 @@ def _check(where: str, block: Any, spec: Any) -> None:
 
 def refuse_unknown_block_keys(cfg: dict[str, Any], basename: str) -> None:
     """Raise ``ValueError`` naming a key the ``basename`` router does not read."""
-    _check(basename, cfg.get(basename), BLOCK_KEYS[basename])
+    block = BLOCK_OF.get(basename, basename)
+    _check(block, cfg.get(block), BLOCK_KEYS[basename])
