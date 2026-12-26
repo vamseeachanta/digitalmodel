@@ -52,9 +52,14 @@ def aggregate(root, prefix, status):
                 or result["selected_count"] != len(selected)):
             raise ValueError(f"Incomplete or failed PR tests for {report_id}")
         counts = result["junit"]
-        if (type(counts["tests"]) is not int or counts["tests"] < 0
+        if (type(counts["tests"]) is not int or counts["tests"] <= 0
                 or counts["errors"] != 0 or counts["failures"] != 0):
             raise ValueError(f"Invalid or failed JUnit results for {report_id}")
+        # A positive total alone could hide a lost report from a later group.
+        for index in range(len(selection["groups"]) or 1):
+            junit = folder / (f"junit-{index}.xml" if index else "junit.xml")
+            if not junit.is_file() or not junit.stat().st_size:
+                raise ValueError(f"Missing JUnit report {junit.name} for {report_id}")
         combined.extend(selected)
         tests += counts["tests"]
     if sorted(combined) != expected:

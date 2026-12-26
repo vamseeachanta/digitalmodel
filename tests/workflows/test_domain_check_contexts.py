@@ -86,7 +86,9 @@ def reports(root, env):
         folder.mkdir(parents=True)
         (folder / "selection.json").write_text(json.dumps({
             "report_id": folder.name, "selected": [path], "all_selected": list("abcd"),
+            "groups": [{"tests": [path]}],
         }))
+        (folder / "junit.xml").write_text('<testsuite tests="3"/>')
         (folder / "result.json").write_text(json.dumps({
             "report_id": folder.name, "verdict": "pass", "selected_count": 1,
             "junit": {"tests": 3, "failures": 0, "errors": 0},
@@ -112,6 +114,7 @@ def test_unsuccessful_runner_blocks_even_with_four_pass_reports(tmp_path, status
     ("result", {"verdict": "cancelled"}),
     ("result", {"verdict": "skipped"}),
     ("result", {"junit": {"tests": 3, "failures": 1, "errors": 0}}),
+    ("result", {"junit": {"tests": 0, "failures": 0, "errors": 0}}),
     ("result", None), ("selection", None),
 ])
 def test_incomplete_nonpassing_or_stale_report_blocks(tmp_path, filename, update):
@@ -123,6 +126,14 @@ def test_incomplete_nonpassing_or_stale_report_blocks(tmp_path, filename, update
     else:
         path.unlink()
     with pytest.raises((ValueError, FileNotFoundError)):
+        domain_aggregate.aggregate(tmp_path, env["REPORT_PREFIX"], "success")
+
+
+def test_lost_junit_file_blocks_even_with_positive_result(tmp_path):
+    env = gate_env(tmp_path)
+    last = reports(tmp_path, env)
+    (last / "junit.xml").unlink()
+    with pytest.raises(ValueError, match="Missing JUnit"):
         domain_aggregate.aggregate(tmp_path, env["REPORT_PREFIX"], "success")
 
 
@@ -176,13 +187,20 @@ def test_simultaneous_finishes_are_joined_once_even_if_one_worker_fails(tmp_path
     gate = load_workflow("pr-fast.yml")["jobs"]["domain-test-aggregate"]
     run = next(step["run"] for step in gate["steps"] if step.get("id") == "tests")
     env = gate_env(tmp_path)
+    ready = tmp_path / "ready"
+    ready.mkdir()
+    (ready / "pyvenv.cfg").touch()
+    env["UV_PROJECT_ENVIRONMENT"] = str(ready)
     for step in ("test-budget", "test-env"):
         (tmp_path / f"{step}.status").write_text("0")
         (tmp_path / f"{step}.log").touch()
     # The actual wait loop must collect every exit code. A bare wait would
     # lose the failure. Hold all four workers at a barrier before releasing.
     stub = """
-    sudo() { test "$1" = mount; }
+    sudo() {
+      test "$1" = mount
+      echo "$6 $7" >> "$RUNNER_TEMP/mounts"
+    }
     uv() {
       local id=${PWD%/repo}
       id=${id##*-}
@@ -195,5 +213,10 @@ def test_simultaneous_finishes_are_joined_once_even_if_one_worker_fails(tmp_path
     """
     proc = subprocess.run(["bash", "-e", "-c", stub + run], cwd=tmp_path, timeout=10,
                           env={**os.environ, **env, "FAILED_WORKER": failed_worker})
+    mounts = (tmp_path / "mounts").read_text().splitlines()
+    for runner in range(1, 5):
+        scratch = tmp_path / f"worker-{runner}"
+        assert (f"lowerdir={ready},upperdir={scratch}/venv-upper,workdir={scratch}/venv-work "
+                f"{scratch}/venv") in mounts
     assert sorted((tmp_path / "finished").read_text().split()) == list("1234")
     assert proc.returncode == (1 if failed_worker else 0)

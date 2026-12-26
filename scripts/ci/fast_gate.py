@@ -726,11 +726,13 @@ def command_select(args: argparse.Namespace) -> int:
     return 0
 
 
-def junit_counts(path: Path) -> dict:
+def junit_counts(path: Path, *, required: bool = False) -> dict:
     counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
     try:
         tree = ET.parse(path)
     except (OSError, ET.ParseError):
+        if required:
+            raise
         return counts
     for suite in tree.iter("testsuite"):
         for key in counts:
@@ -806,6 +808,7 @@ def command_run(args: argparse.Namespace) -> int:
         raise ValueError("the groups do not hold every selected test file exactly once")
     started = time.monotonic()
     runs = []
+    missing_junit = False
     counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
     for number, group in enumerate(groups):
         junit = args.junit.with_name(f"{args.junit.stem}-{number}{args.junit.suffix}") if number else args.junit
@@ -820,6 +823,8 @@ def command_run(args: argparse.Namespace) -> int:
             note.unlink(missing_ok=True)
             command += ["-p", "scripts.ci.budget_plugin", "--budget-marker", str(args.budget_marker.resolve()),
                         "--budget-note", str(note.resolve())]
+        if args.report_id:
+            junit.unlink(missing_ok=True)
         code = subprocess.run(command, cwd=ROOT).returncode
         if use_budget and note.exists():
             message = "Moved to the nightly run for exceeding the test budget\n\n" + note.read_text(encoding="utf-8")
@@ -829,7 +834,13 @@ def command_run(args: argparse.Namespace) -> int:
                     stream.write(message + "\n")
         runs.append({"extras": group["extras"], "serial": group["serial"], "selected_count": len(group["tests"]),
                      "exit_code": code, "duration_seconds": round(time.monotonic() - began, 1)})
-        for key, value in junit_counts(junit).items():
+        try:
+            group_counts = junit_counts(junit, required=bool(args.report_id))
+        except (OSError, ET.ParseError) as exc:
+            print(f"fast gate: missing or invalid JUnit report {junit}: {exc}", flush=True)
+            missing_junit = True
+            continue
+        for key, value in group_counts.items():
             counts[key] += value
     pages = selection.get("generated_pages") or []
     if pages:
@@ -855,6 +866,10 @@ def command_run(args: argparse.Namespace) -> int:
     }
     if args.report_id:
         result["report_id"] = args.report_id
+        if counts["tests"] == 0:
+            print("fast gate: PR worker collected no tests", flush=True)
+        if missing_junit or counts["tests"] == 0:
+            result["verdict"] = "fail"
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"fast gate: {result['verdict']} in {seconds} s over {len(files)} test files")
     if args.enforce:

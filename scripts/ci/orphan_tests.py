@@ -51,7 +51,9 @@ OPAQUE_STEPS = {
     # #5847: the history step also runs `git fetch --refetch --no-filter` on the image's
     # promisor clone (git only, no test command). #5509: a background step syncs the
     # test environment and imports digitalmodel and pytest only; it runs no test.
-    "pr-fast": "45a60af46ce7c44b67ec",
+    # Each local worker overlays the warmed venv and runs its groups in one
+    # process per invocation. The selector and markers stay the same.
+    "pr-fast": "91b778ef91ff41bac73a",
     # P51: on each push to main runs fast_gate.py select --pr and run (slow tests kept) as
     # pr-fast does; the report step reads JUnit files and the issue step runs gh only.
     # P130 (#6867): the issue step runs scripts/ci/main_red_issue.py, which calls gh only.

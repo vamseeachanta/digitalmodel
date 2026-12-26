@@ -329,9 +329,20 @@ jobs:
               mkdir -p "$scratch"/{upper,work,repo}
               sudo mount -t overlay overlay \
                 -o "lowerdir=$PWD,upperdir=$scratch/upper,workdir=$scratch/work" "$scratch/repo"
+              # The warm-up is finished. Share its files read-only, with a
+              # private upper layer for each editable install and extra.
+              local ready="${UV_PROJECT_ENVIRONMENT:-$PWD/.venv}"
+              if [[ -f "$ready/pyvenv.cfg" ]]; then
+                mkdir "$scratch"/{venv-upper,venv-work,venv}
+                sudo mount -t overlay overlay \
+                  -o "lowerdir=$ready,upperdir=$scratch/venv-upper,workdir=$scratch/venv-work" "$scratch/venv"
+                echo "Worker $runner uses a venv overlay of $ready"
+              fi
               cd "$scratch/repo"
               export UV_PROJECT_ENVIRONMENT="$scratch/venv" LLM_WIKI_PATH="$PWD"
-              workers=1
+              # Four processes already occupy the four CPUs. Avoid starting
+              # another interpreter per group for single-worker xdist.
+              workers=""
             fi
             uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py run --enforce --workers "$workers" \
               --uv-with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
