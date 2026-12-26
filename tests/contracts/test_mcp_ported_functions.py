@@ -613,6 +613,36 @@ def _icp05_axial_capacity(fn):
     return result
 
 
+def _package_thermal_resistance_stack(fn):
+    # Issue #8060 tool example: 100 W die (0.5 mm, k 100) under a 0.05 mm TIM (k 5), 100 mm2, 0.5 K/W sink.
+    result = fn(
+        100.0,
+        [
+            {"name": "die", "thickness_mm": 0.5, "conductivity_w_mk": 100.0, "area_mm2": 100.0},
+            {"name": "TIM", "thickness_mm": 0.05, "conductivity_w_mk": 5.0, "area_mm2": 100.0},
+        ],
+        {"rth_k_w": 0.5},
+        25.0,
+        105.0,
+    )
+    # R = t / (k A): 0.05 + 0.10 K/W junction to case.
+    assert math.isclose(result["theta_jc_k_w"], 0.5e-3 / (100.0 * 100e-6) + 0.05e-3 / (5.0 * 100e-6),
+                        rel_tol=REL_TOL)
+    assert math.isclose(result["junction_temp_c"], 25.0 + 100.0 * 0.65, rel_tol=REL_TOL)
+    assert math.isclose(result["margin_k"], 15.0, rel_tol=REL_TOL)
+    return result
+
+
+def _package_warpage_screen(fn):
+    # Issue #8060 tool example: two equal 0.5 mm layers, 100 GPa, CTE 3 and 17 ppm/K, heated 200 K.
+    result = fn([10.0, 10.0], [40.0, 30.0], [3.0, 17.0], [100.0, 100.0], [0.5, 0.5], 200.0)
+    assert math.isclose(result["cte_mismatch_strain"], 14e-6 * 200.0, rel_tol=REL_TOL)
+    radius = 1.0 / 4.2
+    sagitta_um = (radius - math.sqrt(radius**2 - 0.025**2)) * 1e6
+    assert math.isclose(result["warpage"]["substrate"]["warpage_um"], sagitta_um, rel_tol=REL_TOL)
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
