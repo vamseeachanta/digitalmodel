@@ -5,7 +5,9 @@ sigma (S/m) with fixed potentials on both circles. Laplace's equation then has
 the closed form V(r) = V_i + (V_o - V_i) ln(r / r_i) / ln(r_o / r_i), and the
 radial current density is J_r = sigma (V_i - V_o) / (r ln(r_o / r_i)); the
 current per unit length leaving the inner electrode is 2 pi r J_r, constant.
-SI units throughout: m, V, S/m, A/m^2.
+SI units throughout: m, V, S/m, A/m^2, A/m.
+See OpenStax, University Physics Volume 2, §§8.1 (cylindrical capacitor),
+9.2 (current density) and 9.3 (conductivity).
 """
 
 from __future__ import annotations
@@ -78,9 +80,9 @@ End
 """
 
 
-def _fits(name, value):
-    """Refuse a derived quantity that overflowed (inf) or became NaN."""
-    if not np.all(np.isfinite(value)):
+def _fits(name, value, *, nonzero=False):
+    """Refuse nonfinite results and nonzero currents rounded to zero."""
+    if not np.all(np.isfinite(value)) or (nonzero and np.any(value == 0)):
         raise ValueError(f"{name} must fit in a float")
     return value
 
@@ -123,8 +125,13 @@ def coaxial_potential(r, r_inner, r_outer, v_inner, v_outer):
     """Analytic potential (V) at radii r (m), r_inner <= r <= r_outer."""
     r_i, r_o, v_i, v_o = _inputs(r_inner, r_outer, v_inner, v_outer)
     radii = _radii(r, r_i, r_o)
-    # The fraction lies in [0, 1], so the result stays between v_i and v_o.
-    return v_i + (v_o - v_i) * (_log_ratio(radii, r_i) / _log_ratio(r_o, r_i))
+    # Measure from the nearer boundary in log space. Subtracting a nearly
+    # full voltage drop from v_i can erase v_o and the last interior values.
+    inner = _log_ratio(radii, r_i)
+    outer = _log_ratio(r_o, radii)
+    fraction = np.minimum(inner, outer) / _log_ratio(r_o, r_i)
+    return np.where(inner <= outer, v_i + (v_o - v_i) * fraction,
+                    v_o + (v_i - v_o) * fraction)[()]
 
 
 def coaxial_current_density(r, r_inner, r_outer, v_inner, v_outer, conductivity):
@@ -135,15 +142,15 @@ def coaxial_current_density(r, r_inner, r_outer, v_inner, v_outer, conductivity)
     _fits("conductivity * (v_inner - v_outer)", sigma * (v_i - v_o))
     # J = sigma (V_i - V_o) / (r ln): split sigma, V_i - V_o and r into
     # mantissa and exponent, so no product can overflow or go subnormal.
-    # m_s m_v lies in [0.25, 1), m_r in [0.5, 1) and ln in [1.1e-16, 709.8],
+    # For nonzero drive, |m_s m_v| lies in [0.25, 1), m_r in [0.5, 1) and ln in [1.1e-16, 709.8],
     # so the quotient lies in [3.5e-4, 1.8e16]; ldexp then rounds once and
     # gives inf only when J itself does not fit.
     m_s, e_s = np.frexp(sigma)
     m_v, e_v = np.frexp(v_i - v_o)
     m_r, e_r = np.frexp(radii)
-    with np.errstate(over="ignore"):
+    with np.errstate(over="ignore", under="ignore"):
         density = np.ldexp((m_s * m_v) / (m_r * _log_ratio(r_o, r_i)), e_s + e_v - e_r)
-    return _fits("current density", density)
+    return _fits("current density", density, nonzero=v_i != v_o)
 
 
 def coaxial_current_per_length(r_inner, r_outer, v_inner, v_outer, conductivity):
@@ -151,14 +158,14 @@ def coaxial_current_per_length(r_inner, r_outer, v_inner, v_outer, conductivity)
     r_i, r_o, v_i, v_o = _inputs(r_inner, r_outer, v_inner, v_outer)
     sigma = validate.positive("conductivity", conductivity)
     _fits("conductivity * (v_inner - v_outer)", sigma * (v_i - v_o))
-    # Same mantissa split as the current density: m_s m_v lies in [0.25, 1)
+    # As for density, nonzero |m_s m_v| lies in [0.25, 1)
     # and 2 pi / ln in [8.8e-3, 5.7e16], so the product lies in
     # [2.2e-3, 5.7e16] and ldexp overflows only when I' itself does not fit.
     m_s, e_s = np.frexp(sigma)
     m_v, e_v = np.frexp(v_i - v_o)
-    with np.errstate(over="ignore"):
+    with np.errstate(over="ignore", under="ignore"):
         current = np.ldexp(m_s * m_v * (2.0 * np.pi / _log_ratio(r_o, r_i)), e_s + e_v)
-    return _fits("current per length", current)
+    return _fits("current per length", current, nonzero=v_i != v_o)
 
 
 def elmer_available() -> bool:
@@ -173,6 +180,8 @@ def elmer_available() -> bool:
 def _mesh_annulus(path: Path, r_i: float, r_o: float, size: float) -> None:
     import gmsh
 
+    if gmsh.isInitialized():
+        raise RuntimeError("Close the active Gmsh session before meshing the annulus")
     gmsh.initialize(["-noenv"], readConfigFiles=False)
     try:
         gmsh.option.setNumber("General.Terminal", 0)
@@ -208,13 +217,19 @@ def solve_coaxial(r_inner, r_outer, v_inner, v_outer, conductivity, workdir,
     """
     r_i, r_o, v_i, v_o = _inputs(r_inner, r_outer, v_inner, v_outer)
     sigma = validate.positive("conductivity", conductivity)
+    _fits("conductivity * (v_inner - v_outer)", sigma * (v_i - v_o))
     size = validate.in_range("mesh_size", mesh_size, 0.0, r_i, low_inclusive=False)
     if isinstance(divisions, (bool, np.bool_)) or not isinstance(divisions, (int, np.integer)):
         raise TypeError(f"divisions must be an integer, got {divisions!r}")
     count = int(validate.in_range("divisions", divisions, 1, 10_000))
+    if isinstance(workdir, str) and not workdir:
+        raise ValueError("workdir must not be empty")
+    try:
+        work = Path(workdir)
+    except TypeError as exc:
+        raise TypeError("workdir must be a path") from exc
     if not elmer_available():
         raise RuntimeError("Elmer FEM (ElmerGrid, ElmerSolver) and gmsh are required")
-    work = Path(workdir)
     work.mkdir(parents=True, exist_ok=True)
     _mesh_annulus(work / "annulus.msh", r_i, r_o, size)
     run = dict(cwd=work, check=True, capture_output=True, text=True, timeout=600)
@@ -226,7 +241,11 @@ def solve_coaxial(r_inner, r_outer, v_inner, v_outer, conductivity, workdir,
     subprocess.run(["ElmerSolver", "case.sif"], **run)
     data, columns = _read_saved(work / "line.dat")
     scalars, names = _read_saved(work / "scalars.dat")
+    if len(scalars) != 1:
+        raise ValueError("scalars.dat must contain one steady-state result")
     x = data[:, columns["coordinate 1"]]
+    if x.size != count + 1:
+        raise ValueError(f"line.dat has {x.size} samples, expected {count + 1}")
     order = np.argsort(x)
     return {
         "r": x[order],
@@ -240,8 +259,14 @@ def solve_coaxial(r_inner, r_outer, v_inner, v_outer, conductivity, workdir,
 def _read_saved(path: Path) -> tuple[np.ndarray, dict]:
     """Read an Elmer SaveData table and its column names (from ``.names``)."""
     columns = {}
-    for line in (path.parent / (path.name + ".names")).read_text().splitlines():
+    names = path.with_name(path.name + ".names")
+    for line in names.read_text().splitlines():
         head, _, label = line.partition(":")
         if head.strip().isdigit() and label.strip():
             columns[label.strip()] = int(head) - 1
-    return np.atleast_2d(np.loadtxt(path)), columns
+    data = np.loadtxt(path, ndmin=2)
+    if not data.size:
+        raise ValueError(f"{path.name} contains no results")
+    if any(index < 0 or index >= data.shape[1] for index in columns.values()):
+        raise ValueError(f"{names.name} contains an invalid column number")
+    return _fits(path.name, data), columns

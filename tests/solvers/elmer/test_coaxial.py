@@ -2,10 +2,13 @@
 
 import datetime
 import math
+import sys
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
+from digitalmodel.solvers.elmer import coaxial
 from digitalmodel.solvers.elmer.coaxial import (
     coaxial_current_density,
     coaxial_current_per_length,
@@ -169,11 +172,14 @@ def test_smallest_gap_uses_the_exact_ratio(r_i):
         2 * math.pi * 4 / math.log1p(gap / r_i), rel=1e-12)
     assert coaxial_current_density(r_i, r_i, r_o, 1, 0, 4) == pytest.approx(
         4 / (r_i * math.log1p(gap / r_i)), rel=1e-12)
-    # Two-ulp gap: the midpoint carries half the span, not 0.
+    # Two steps carry half the span at the intermediate radius, except
+    # across 2.0 where the second step doubles and two thirds remain.
     r_o2 = np.nextafter(r_o, np.inf)
     v = coaxial_potential([r_i, r_o, r_o2], r_i, r_o2, 1.0, 0.0)
     exact_mid = 1 - math.log1p(gap / r_i) / math.log1p(float(r_o2 - r_i) / r_i)
     assert v == pytest.approx([1.0, exact_mid, 0.0], abs=1e-12)
+    if r_o == 2.0:
+        assert v[1] == pytest.approx(2 / 3, abs=1e-15)
 
 
 # pytest.approx adds abs=1e-12 unless told otherwise, so tiny values use abs=0.
@@ -196,3 +202,90 @@ LN10 = math.log(10.0)  # ln(1e-299 / 1e-300)
 ])
 def test_underflowing_drive_keeps_its_value(call, expected):
     assert call() == pytest.approx(expected, rel=1e-12, abs=0)
+
+
+def test_potential_preserves_small_outer_voltage_and_last_interior_point():
+    # OpenStax University Physics vol. 2, §8.1. At r = 1 - 2^-53 m,
+    # V = 1 + (1e20 - 1) * ln(1/r) / ln(10), evaluated at 80 digits.
+    r = math.nextafter(1.0, 0.0)
+    v = coaxial_potential([r, 1.0], 0.1, 1.0, 1e20, 1.0)
+    assert v == pytest.approx([4822.637332766435, 1.0], rel=1e-13)
+    assert isinstance(coaxial_potential(r, 0.1, 1.0, 1e20, 1.0), np.floating)
+
+
+@pytest.mark.parametrize("current", [coaxial_current_density, coaxial_current_per_length])
+def test_nonzero_current_below_float_range_is_not_zero(current):
+    # Both 1e-400 / ln(10) and 2 pi times that are below half a float ulp at zero.
+    args = (1.0, *CASE[:2]) if current is coaxial_current_density else CASE[:2]
+    with pytest.raises(ValueError, match="fit in a float"):
+        current(*args, -1e-200, 0, 1e-200)
+    assert current(*args, 1, 1, 1e-200) == 0
+
+
+def test_solver_rejects_overflowing_drive_before_meshing(tmp_path, monkeypatch):
+    monkeypatch.setattr(coaxial, "elmer_available", lambda: False)
+    with pytest.raises(ValueError, match="conductivity"):
+        solve_coaxial(0.1, 1, 1e308, 0, 4, tmp_path, 0.02)
+
+
+def test_mesh_does_not_finalize_an_existing_session(tmp_path, monkeypatch):
+    gmsh = Mock()
+    gmsh.isInitialized.return_value = 1
+    monkeypatch.setitem(sys.modules, "gmsh", gmsh)
+    with pytest.raises(RuntimeError, match="Gmsh"):
+        coaxial._mesh_annulus(tmp_path / "annulus.msh", 0.1, 1, 0.02)
+    gmsh.finalize.assert_not_called()
+
+
+@pytest.mark.parametrize("bad", ["nan", "inf", "-inf", ""])
+def test_saved_data_rejects_missing_or_nonfinite_results(tmp_path, bad):
+    path = tmp_path / "scalars.dat"
+    path.with_suffix(".dat.names").write_text("1: potential\n")
+    path.write_text(bad + "\n")
+    with pytest.raises(ValueError, match="scalars.dat"):
+        coaxial._read_saved(path)
+
+
+@pytest.mark.parametrize("workdir", ["", None, True, 0])
+def test_invalid_workdir_is_refused_before_starting(workdir, monkeypatch):
+    monkeypatch.setattr(coaxial, "elmer_available", lambda: False)
+    with pytest.raises((ValueError, TypeError), match="workdir"):
+        solve_coaxial(*CASE, SIGMA, workdir, 0.02)
+
+
+@pytest.fixture
+def saved_case(tmp_path, monkeypatch):
+    monkeypatch.setattr(coaxial, "elmer_available", lambda: True)
+    monkeypatch.setattr(coaxial, "_mesh_annulus", Mock())
+    monkeypatch.setattr(coaxial.subprocess, "run", Mock())
+    (tmp_path / "line.dat.names").write_text(
+        "1: coordinate 1\n2: potential\n3: volume current 1\n")
+    (tmp_path / "line.dat").write_text("1 0 1.737\n0.1 1 17.37\n")
+    (tmp_path / "scalars.dat.names").write_text("1: boundary sum: potential loads over bc inner\n")
+    (tmp_path / "scalars.dat").write_text("10.91503\n")
+    return tmp_path
+
+
+def test_saved_case_is_ordered_by_radius(saved_case):
+    result = solve_coaxial(*CASE, SIGMA, saved_case, mesh_size=0.1, divisions=1)
+    assert result["r"].tolist() == [0.1, 1]
+    assert result["potential"].tolist() == [1, 0]
+    assert result["current_density"].tolist() == [17.37, 1.737]
+    assert result["current_per_length"] == 10.91503
+
+
+@pytest.mark.parametrize("name, contents", [
+    ("scalars.dat", "0.0\n10.91503\n"),
+    ("line.dat.names", "1: coordinate 1\n0: potential\n3: volume current 1\n"),
+])
+def test_solver_refuses_ambiguous_saved_results(saved_case, name, contents):
+    (saved_case / name).write_text(contents)
+    with pytest.raises(ValueError, match=name):
+        solve_coaxial(*CASE, SIGMA, saved_case, mesh_size=0.1, divisions=1)
+
+
+@pytest.mark.parametrize("divisions", [1, 10_000])
+def test_solver_refuses_a_partial_line_at_division_limits(saved_case, divisions):
+    (saved_case / "line.dat").write_text("0.1 1 17.37\n")
+    with pytest.raises(ValueError, match="line.dat"):
+        solve_coaxial(*CASE, SIGMA, saved_case, mesh_size=0.1, divisions=divisions)
