@@ -6883,6 +6883,7 @@
   "tests/pipelines/__init__.py": "platform",
   "tests/pipelines/test_api_rp_1102.py": "platform",
   "tests/pipelines/test_api_rp_1102_fatigue.py": "platform",
+  "tests/pipelines/test_api_rp_1102_loads.py": "platform",
   "tests/postprocess/test_build_results_workbook.py": "platform",
   "tests/power/__init__.py": "energy-production",
   "tests/power/analysis/__init__.py": "energy-production",
