@@ -17,7 +17,7 @@ jetted conductor capacity of `conductor_capacity` (revision L), and the Hs limit
 operability fraction and watch circle of `operability` (revision M), and the
 atlas and direct verdicts of `operability_screening` (revision O), and the
 tension, collapse, utilisation and fatigue screens of `integrity` (revision P), and the
-tension budget and shedding frequency of `operations_envelope` (revision Q). It records thirty-four fixed defects (a negative failure count read
+tension budget and shedding frequency of `operations_envelope` (revision Q), with the F46 drift-off fix of revision R. It records thirty-five fixed defects (a negative failure count read
 PASS; a fractional failure count was truncated; a huge integer heave raised
 OverflowError; a float overflow in the section properties raised OverflowError
 or gave inf; a float overflow in the joint properties gave inf; a float overflow in the
@@ -37,7 +37,7 @@ collapse pressure, F39; a utilisation overflow raised OverflowError, F40; a
 boolean, text or missing cycles to failure and an infinite damage, F41;
 unchecked tensioner counts, densities and factors, F35; unchecked shedding
 inputs, F36; a riser string with a NaN, infinite or boolean length or a NaN or
-negative depth or height, F42; an infinite tension budget, F43) and eleven open findings. The other drilling_riser modules are not covered yet.
+negative depth or height, F42; an infinite tension budget, F43; an escalate point of disconnect at the start offset, F46) and eleven open findings. The other drilling_riser modules are not covered yet.
 
 Rebuild from the repository root:
 
