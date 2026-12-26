@@ -1,0 +1,1 @@
+- regional metocean catalogue: monthly wind table (`wind_resource.monthly`: record hours, mean and maximum speed by UTC calendar month) for the Ekofisk and Heidrun ISD regions, computed by `compute_monthly_wind` and rechecked by `--check`; Heidrun mean 12.972 m/s in January and 7.975 m/s in July (#7309).
