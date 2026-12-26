@@ -51,9 +51,9 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Crane-tip operating limits | `marine_ops/installation/operability.py` | DNV-RP-H103, DNV-ST-N001 | 1/52 | 3/3 (100.0%) | 92 | 107/107 (100.0%) | 56/56 (100.0%) | PARTIAL |
 | Jumper lift decisions | `marine_ops/installation/go_no_go.py` | DNV-RP-H103, DNV-ST-N001 | 1/47 | 6/6 (100.0%) | 26 | 127/139 (91.4%) | 35/46 (76.1%) | STRONG |
 | Rolling motion decisions | `motion_forecast/decision.py` | Per criterion configuration | 1/8 | 1/2 (50.0%) | 8 | 42/42 (100.0%) | 8/8 (100.0%) | PARTIAL |
-| Wave-only weather windows | `orcaflex/weather_window.py` | C205, H103, N001, API RP 2MET | 1/34 | 6/7 (85.7%) | 76 | 126/126 (100.0%) | 40/42 (95.2%) | STRONG |
+| Wave-only weather windows | `orcaflex/weather_window.py` | C205, H103, N001, API RP 2MET | 1/35 | 6/7 (85.7%) | 76 | 126/126 (100.0%) | 40/42 (95.2%) | STRONG |
 
-The wave-only weather window row was remeasured on 2026-12-23 with Python 3.12, after the input checks of #6210, using the focused suite below. After #6410 its Direct cell counts 34 tests; its Tests, Statements and Branches cells still hold the 2026-12-23 measurement and are not yet remeasured. The other rows retain the original audit results.
+The wave-only weather window row was remeasured on 2026-12-23 with Python 3.12, after the input checks of #6210, using the focused suite below. After #6410 its Direct cell counts 35 tests; its Tests, Statements and Branches cells still hold the 2026-12-23 measurement and are not yet remeasured. The other rows retain the original audit results.
 
 ## Per-module review
 
