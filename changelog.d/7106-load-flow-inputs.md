@@ -1,0 +1,1 @@
+- `power.analysis.load_flow` refuses a branch to a bus not in the network, a branch with both ends on one bus and non-finite bus or branch numbers; the power module report adds revision C on the load flow (#7106).
