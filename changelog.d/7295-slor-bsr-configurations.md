@@ -1,0 +1,1 @@
+- Generate 22 solver-neutral static cases from five assumed SLOR and buoyancy-supported riser configurations, with can flooding, SCR removal and uplift sensitivity (#7295).

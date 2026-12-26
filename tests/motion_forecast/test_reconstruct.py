@@ -15,6 +15,7 @@ from digitalmodel.motion_forecast import (
     WaveComponent,
     WaveForecast,
     reconstruct_motion,
+    time_derivative,
     vertical_motion_at,
     wavenumber,
 )
@@ -212,3 +213,22 @@ def test_vertical_motion_lever_arm():
     rx = 40.0
     z = vertical_motion_at(mf, (rx, 0.0, 0.0))
     assert np.allclose(z, heave - rx * np.deg2rad(pitch_deg), atol=1e-9)
+
+
+def test_time_derivative_resolves_endpoint_velocity():
+    # x = t^2 gives v = 2t, including both ends of an uneven time grid.
+    t = np.array([0., 0.2, 0.5])
+    np.testing.assert_allclose(time_derivative(t, t**2), 2 * t, atol=1e-14)
+    np.testing.assert_allclose(time_derivative(t[:2], t[:2]**2), [0.2, 0.2])
+
+
+@pytest.mark.parametrize("t", [[], [0], [0, 0], [0, float("nan")], [0, True]])
+def test_time_derivative_requires_distinct_times(t):
+    with pytest.raises(ValueError, match="time"):
+        time_derivative(t, np.zeros(len(t)))
+
+
+@pytest.mark.parametrize("series", [[True, 0.0], [1.0], np.ma.array([1., 2.], mask=[1, 0])])
+def test_time_derivative_refuses_unusable_series(series):
+    with pytest.raises(ValueError, match="series"):
+        time_derivative([0, 1], series)

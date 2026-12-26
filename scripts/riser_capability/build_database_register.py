@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import sys
 
+from jsonschema import Draft202012Validator, ValidationError
 import pyarrow.parquet as parquet
 import yaml
 
@@ -27,6 +28,7 @@ INPUTS = (
     ("Stack-ups and rig interface", "data/riser_database/rig_riser_interface.csv", "", "rows"),
     ("Stack-ups and rig interface", "data/drilling_rigs/udw_rig_fleet_external.yml", "rigs", "rigs"),
     ("Stack-ups and rig interface", "data/drilling_rigs/udw_rig_fleet_external.yml", "contracts", "contracts"),
+    ("Stack-ups and rig interface", "data/drilling_rigs/udw_rig_riser_systems.yml", "rigs", "rig riser systems"),
     ("Flexible pipe", "data/flexible_pipe/data.json", "records", "records"),
     ("Structural sections", "data/riser_database/structure_properties/data.json", "records", "records"),
     ("Buoyancy modules", "data/riser_buoyancy/data.json", "records", "records"),
@@ -38,6 +40,7 @@ INPUTS = (
     ("Steel catenary risers", "data/scr_field_installations/data.json", "records", "named-field installations"),
     ("Steel lazy-wave risers", "data/steel_lazy_wave_risers/data.json", "records", "records"),
     ("Steel lazy-wave risers", "data/slwr_design_bases/data.json", "records", "published design bases"),
+    ("Top-tensioned risers", "data/ttr_design_bases/data.json", "records", "published design bases"),
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_string_joints/data.json", "records",
@@ -45,6 +48,7 @@ INPUTS = (
     ("Pipelay installation", "data/pipelay_installation/data.json", "records", "records"),
     ("Pipeline free spans", "data/free_span/data.json", "records", "safety factor records"),
     ("Pipeline lateral buckling", "data/f110_friction_bounds/data.json", "records", "friction bound pairs"),
+    ("Pipeline lateral buckling", "data/lateral_buckling/data.json", "records", "mode constant rows"),
     ("Rigid jumpers and spools", "data/rigid_jumpers/data.json", "records", "records"),
     ("Flexible jumpers", "data/flexible_jumpers/data.json", "records", "records"),
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
@@ -64,6 +68,8 @@ INPUTS = (
     ("Flexible riser configurations", "data/flexible_riser_configurations/data.json", "records",
      "configuration records"),
     ("Hybrid riser towers", "data/hybrid_riser_towers/data.json", "records", "riser tower records"),
+    ("SLOR and buoyancy-supported risers", "data/slor_bsr_configurations/data.json", "records", "assumed configurations"),
+    ("Soil", "data/pipe_soil_dynamic_stiffness/data.json", "records", "soil classes"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
@@ -289,24 +295,43 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
                 raise ValueError(f"{relative}: {row['id']} citation_id {row['citation_id']!r} is not in sources.yml")
         provenance = "citation_id per row resolved in sources.yml"
     elif selector == "methods":
-        records = array(read_json(root, relative)[selector], selector)
+        data = read_json(root, relative)
+        schema = read_json(root, str(Path(relative).with_name("schema.json")))
+        try:
+            Draft202012Validator(schema).validate(data)
+        except ValidationError as error:
+            raise ValueError(f"{relative}: {error.json_path} failed {error.validator} validation") from error
+        records = data["methods"]
         count = len(records)
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        if not isinstance(sources, dict) or not isinstance(sources.get("sources"), dict):
+            raise ValueError(f"{relative}: sources.yml sources must be a mapping")
+        known = sources["sources"]
         provenance = "source_ids per row resolved in sources.yml"
+        seen = set()
         for row in records:
+            mid = row["id"]
+            if mid in seen:
+                raise ValueError(f"{relative}: duplicate method id {mid}")
+            seen.add(mid)
             if "source_ids" in row:
-                ids = set(row["source_ids"])
-            else:
-                # data/anchors (#7320): one source_id per row; null only on a not-established method.
-                provenance = "source_id per established row resolved in sources.yml"
-                if row.get("source_id") is None:
-                    if row.get("status") != "not established":
-                        raise ValueError(f"{relative}: {row['id']} has no source but is {row.get('status')!r}")
-                    continue
-                ids = {row["source_id"]}
-            unresolved = sorted(ids - set(sources["sources"]))
-            if unresolved:
-                raise ValueError(f"{relative}: {row['id']} source ids {unresolved} are not in sources.yml")
+                unresolved = sorted(set(row["source_ids"]) - known.keys())
+                if unresolved:
+                    raise ValueError(f"{relative}: {mid} source ids {unresolved} are not in sources.yml")
+                continue
+            # Anchors (#7320) have a single source and a locator keyed by method id.
+            provenance = "source_id and locator per cited row resolved in sources.yml"
+            sid = row["source_id"]
+            if sid is None and row["status"] == "not established":
+                continue
+            if not sid or not sid.strip():
+                raise ValueError(f"{relative}: {mid} has no source but is {row['status']!r}")
+            source = known.get(sid)
+            if not isinstance(source, dict):
+                raise ValueError(f"{relative}: {mid} source_id {sid!r} is missing or invalid in sources.yml")
+            locators = source.get("locators")
+            if not isinstance(locators, dict) or not row["locator"].strip() or locators.get(mid) != row["locator"]:
+                raise ValueError(f"{relative}: sources.yml {sid} has no matching locator for {mid}")
     elif selector == "examples":
         records = array(read_json(root, relative)[selector], selector)
         count = len(records)
@@ -375,6 +400,14 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
             provenance = ", ".join(k for k in ("source_id", "locator", "source_keys") if any(k in r for r in selected)) or "none"
             if selector == "rigs" and data.get("sources"):
                 provenance = "file-level sources list"
+                if any("source_key" in row for row in selected):
+                    # Per-rig keys (#7293): each must name an entry of the file's own sources list.
+                    keys = {source.get("key") for source in array(data["sources"], "sources")}
+                    for row in selected:
+                        if row.get("source_key") not in keys:
+                            raise ValueError(f"{relative}: rig {row.get('rig')!r} source_key "
+                                             f"{row.get('source_key')!r} is not in the sources list")
+                    provenance = "source_key per rig resolved in the file's sources list"
     status = inventory.population(count).split(" ", 1)[0]
     if records and all(row.get("status") == "synthetic" for row in records):
         status = "seeded"
@@ -618,7 +651,13 @@ def render(register: dict) -> dict[str, bytes]:
              "| 36 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |",
              "| 37 | 2026-12-26 | Count the flexible jumper catalogue (#7302): the three OrcaFlex A03 jumpers. |",
              "| 38 | 2026-12-26 | Count the anchor holding-capacity method rows (#7320) under Soil; resolve each established source_id. |",
-             "| 39 | 2026-12-26 | Recount the SLWR design bases (6 after the Ogbeifun et al. 2021 FPSO rows at 1500 m, #7290). |", "",
+             "| 39 | 2026-12-26 | Recount the SLWR design bases (6 after the Ogbeifun et al. 2021 FPSO rows at 1500 m, #7290). |",
+             "| 40 | 2026-12-26 | Count the marine riser and tensioner rows of the nine cited drillships (#7293); resolve each source_key in the file's sources list. |",
+             "| 41 | 2026-12-26 | Count the Hobbs (1984) Table 1 lateral buckling mode constants (#7299); resolve each citation_id in sources.yml. |",
+             "| 42 | 2026-12-26 | Count the published top-tensioned riser design bases (#7292); resolve each record citation_id in sources.yml. |",
+             "| 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |",
+             "| 44 | 2026-12-26 | Check each cited anchor method locator against sources.yml (#7320). |",
+             "| 45 | 2026-12-26 | Include the assumed SLOR and buoyancy-supported riser examples (#7295). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

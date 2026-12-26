@@ -81,6 +81,50 @@ citations:
     table: null
     source_class: "public_agency_report"
     reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44008-stdmet-1982-1995:
+    title: "Station 44008 (Nantucket) historical standard meteorological data, 1982 to 1995"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44008h1982, 44008h1983, 44008h1984, 44008h1985, 44008h1986, 44008h1987, 44008h1988, 44008h1989, 44008h1990, 44008h1991, 44008h1992, 44008h1993, 44008h1994, 44008h1995 (YY header, two-digit years)"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m) and DPD (dominant wave period, s, on a 0.1 s step in these files), at the positions named by each file's header line; hourly extract in data/wave_scatter/series/ndbc_44008_1982_1995_hourly.csv built by scripts/data/ndbc_stdmet_wave_hourly.py; MWD is 999 in every line; file sha256: a6cfa92b1792bfea7b95de3f19a6aabf48aca572f8a8ef5ebdfb7f62fa98b971 1982; f5dc7fed1283904d4d4a951075db0749894c1f9451254b6739c5cc61a998adb6 1983; 40751c91db18657206ed28a36565c6b3d81e510aed38450019df69ee08c6ef6e 1984; 4f038f1f1904a1b7efcdfb07caa1d4c3b87be69c4a48f09da63ff70c57951555 1985; 3c8dfc1dcbd098ff53ef565988ed39b721e313cab0259a983ec24390abf26317 1986; 97d85e866a78b6e16e7efd63beee48db859255613f90138b53462669e49b92e1 1987; 43254c6a31e5266aeb60a9768e6c6ebc1edf5f72fd827c0f0dc2aeca4b58861e 1988; aad99d41b12b4a51a6e98b2ad061edd4c0fecac1d26881f5d90f164c3ce48dee 1989; 604a1c3ac27b48ae4256cf1bcd3cc197e5779ef79acbfd9b3dd45cc8d90e74ea 1990; b98dd849c83ca666599d781f27382bbcfb30f4eed7f37df424e9d431497efec4 1991; 9336987f095d84f00657deeba921380fcfa8baa05f4553ecd3c971d4c3dc106b 1992; 0860b2ae2e78e571df1c1b9e705d46ca633a6530eae6b124f407428d5a2a87a1 1993; 42484910c689011ef6492510b6d591a001f482fae63f42c7e4fdaa1cbcdfcc15 1994; 549276cb640307be4313dda00c978e8d1f649570568a3472e5d2b9aaa7a63e26 1995"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44017-stdmet-2015-2022:
+    title: "Station 44017 (Montauk Point, 3 m foam buoy) historical standard meteorological data, 2015 to 2022"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44017h2015, 44017h2016, 44017h2017, 44017h2018, 44017h2019, 44017h2020, 44017h2021, 44017h2022"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); station position 40.693 N 72.049 W and water depth 48 m from the station page https://www.ndbc.noaa.gov/station_page.php?station=44017 as read 26 Dec 2026 (the page also states the station was recovered on 2/10/23); hourly extracts in data/wave_scatter/series/ndbc_44017_2015_2022_hourly.csv and ndbc_44017_2015_2022_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd); file sha256: 5dfd9200261c06ac6f38bfaa1e7093b2549a407a3a19f5ca4c271aa29fa564f0 2015; a6f6e77060173d79a6e08b7dc1e440ac973a5f65cac07a21c5724de5d371c573 2016; aa7cc5203a0c863fb32a0aaaa47e43bf7f2980335cdb6ab548900cf7b89862a8 2017; 8d1e946a0f232e52dafa736e0fe2bb0b2c8b719e2af5cb05756cee5fb322dfd8 2018; 7729bceec1170bfacd940afff8ad38ace5c26ddd5a11c287cdd92ef7342f65c2 2019; de01016e147443013b486ece6e47052a0f3d42616e1f5b639fdf267e2396ed23 2020; 1700f649065fac7513e7456ddebe1f20ebc52cee99ce3f6c83f0a34c9de1c341 2021; b1f796281096a0aa94406407633f6fedb637d721de4bc35b9a987793849d7bc1 2022"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44008-stdmet-1996-1998:
+    title: "Station 44008 (Nantucket) historical standard meteorological data, 1996 to 1998"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44008h1996, 44008h1997, 44008h1998 (YY header, two-digit years)"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m) and DPD (dominant wave period, s, two decimals in these files, each the reciprocal of a frequency on a 0.01 Hz step), at the positions named by each file's header line; hourly extract in data/wave_scatter/series/ndbc_44008_1996_1998_hourly.csv built by scripts/data/ndbc_stdmet_wave_hourly.py; 14 lines of 1996 with DPD 0.00 are gaps; MWD is 999 in every line; file sha256: 4897bfdabf02df1f186790df947d6c7c0cbee72cc23dde1e5cbd3e34602ed0ec 1996; 0d882b63724f9fbfb38d7fa341ee8781a046a9c0209e006406851aba3abf04cb 1997; 9a8f735ecb0b745e439c490a60ad5b57d942d7ac3c0f44d084df8aaab5d2706d 1998"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44025-stdmet-2015-2022:
+    title: "Station 44025 (Long Island, 30 NM south of Islip, NY, 3 m foam buoy) historical standard meteorological data, 2015 to 2022"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44025h2015, 44025h2016, 44025h2017, 44025h2018, 44025h2019, 44025h2020, 44025h2021, 44025h2022"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); station position 40.258 N 73.175 W and water depth 40.2 m from the station page https://www.ndbc.noaa.gov/station_page.php?station=44025 as read 26 Dec 2026; hourly extracts in data/wave_scatter/series/ndbc_44025_2015_2022_hourly.csv and ndbc_44025_2015_2022_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd); file sha256: dbd31e466080f3cde16ad43ca7ebe9ac184486b21c4e8a995f8beec879bd7a45 2015; d3d66396c6436b8b4f8f8259fb03edfa9b1fdb7e9c74b8faf690e181b0dd1450 2016; 464cf5c7310de2f8334b1a3241a7e5bcdd31083bc59b2d740547a66a05e17d30 2017; 10959c2957ec7ce4dff740da2a92aded0eba24485a4d060a62a1c4e41ba3fca4 2018; 0b005a3f071cacc6f55bb7cc6bb67fee6b697662ecbfc86c07e4b5d37fad009c 2019; 8eb224b7ab3aec237fd36db9397c900a93cd8d2b891dac6cac6c59a1417bb676 2020; e131aabde2f3fc2deb1829a7e682e8ba33e0b86e503ddcec1bece438541953d8 2021; 32c7e0652f3d175015e1383446886c7dd2524eea17d9a40f52c89b52e7b1f04b 2022"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
   ndbc-42002-stdmet-2019-2023:
     title: "Station 42002 (West Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
     publisher: "NOAA National Data Buoy Center"

@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "febeae2b73068fcb58d8d079902f56305c980f8bb0caef0185c0a16d3f39e8ac",
     "changes.json": "09ccf2c81f55753ef2f62105e358f79955e729292935d003e6c80ca11e904824",
-    "index.html": "fdf67995d07293460b149ca104fdeb881fc713b60933a6e5d5a8bba4b8abe5f8",
+    "index.html": "882c895d92338edbef192fb9b315b4087c39a3d3893c063e38d3a727861e9a21",
     "results.json": "b6296d057e55aeb7f3dd967f1d4512645ae962024cc9e5c9a02abb72c38ee1ab"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -20,6 +20,6 @@
     "tests/naval_architecture/test_tank_contents.py": "e98ad9198506db8fb06f7598594df807a281bd3a026beda367fad82c0d3b3217",
     "tests/naval_architecture/test_tank_corrections.py": "0d2af985492b15bc97ae5c352fb94eb9a6da99812a4a9549370a0615efa94b80",
     "tests/naval_architecture/test_tank_free_surface.py": "eaff33d48f76cd254b31d5d045627c39f996f9b46b6ee958f31079868fce3cca",
-    "tests/reporting/test_tank_gauging_module_report.py": "b72056b4d4a03fb9cdded48626fe1f775598fbbf27f497b493a5a966485f5889"
+    "tests/reporting/test_tank_gauging_module_report.py": "1daa0a62dfb399acc844fbe26d90704373352636a512cbcb68f82e9bb5a4470a"
   }
 }

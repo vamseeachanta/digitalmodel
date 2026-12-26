@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import sys
 from ipaddress import IPv6Address
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,8 @@ from urllib.parse import urlsplit
 import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError, ValidationError
+
+from digitalmodel.common import validate as _v
 
 DATABASES = frozenset(
     {
@@ -31,7 +34,8 @@ DATABASES = frozenset(
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
         "seabed_roughness", "seawater_properties", "marine_growth", "f110_friction_bounds",
         "f109_peak_load_coefficients", "f109_soil_friction",
-        "slwr_design_bases",
+        "slwr_design_bases", "ttr_design_bases", "pipe_soil_dynamic_stiffness",
+        "slor_bsr_configurations",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -44,6 +48,9 @@ CONSISTENCY_REL_TOL = 1e-6
 SEAWATER_TABLES = ("Table 3", "Table 4", "Appendix B")
 # DNV-RP-F109 (2010) Sec. 3.6: the table that holds each peak load coefficient.
 F109_PEAK_COEFFICIENT_TABLES = {"C_Y": "Table 3-9", "C_Z": "Table 3-10"}
+# Locator of the DNV-RP-F109 (2010) friction coefficients (#7297, after-merge read of #8423);
+# stability_cases.friction_coefficient_from_catalogue names it in its source.
+F109_FRICTION_LOCATOR = "Page 14, Sec. 3.4.6"
 # M* row heads of Tables 3-9 and 3-10 (page 18), smallest first.
 F109_PEAK_COEFFICIENT_M_ROWS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1.0, 2.0, 5.0, 10.0)
 # Mooring chain coefficient forms (#7303): breaking and proof loads are
@@ -87,6 +94,9 @@ _UniqueSafeLoader.add_constructor(
 
 
 def _finite(value: Any) -> None:
+    # JSON integers can exceed the range of the floating-point engineering inputs.
+    if isinstance(value, int) and abs(value) > sys.float_info.max:
+        raise CatalogueValidationError("engineering numeric values exceed supported arithmetic")
     if isinstance(value, float) and not math.isfinite(value):
         raise CatalogueValidationError("numeric values must be finite")
     if isinstance(value, dict):
@@ -95,6 +105,17 @@ def _finite(value: Any) -> None:
     elif isinstance(value, list):
         for item in value:
             _finite(item)
+
+
+def _catalogue_number(check: Any, name: str, value: object) -> float:
+    """Apply a digitalmodel.common.validate check; report a catalogue error.
+
+    The error names the field and the check, not the value (as load_database).
+    """
+    try:
+        return check(name, value)
+    except (TypeError, ValueError):
+        raise CatalogueValidationError(f"{name}: {check.__name__} check failed") from None
 
 
 def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -> None:
@@ -146,6 +167,14 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "on_bottom_stability":
         if citation["table"] != f"Table {row['table']}":
             raise CatalogueValidationError("row table and citation table disagree")
+        # Domain of gamma_SC: a finite real number > 0; >= 1.0 for safety classes
+        # normal and high (Tables 3-5 to 3-8 hold 1.32 to 2.54 there). The schema
+        # states the same floor; this check holds if a schema copy is relaxed.
+        value = _catalogue_number(_v.positive, f"gamma_SC {row['id']}", row["value"])
+        if row["safety_class"] in ("normal", "high") and value < 1.0:
+            raise CatalogueValidationError(
+                f"gamma_SC {row['id']}: safety class {row['safety_class']} needs at least 1.0"
+            )
     elif database == "f110_friction_bounds":
         if citation["table"] != "Table 4-1":
             raise CatalogueValidationError("F110 friction bound citation table must be Table 4-1")
@@ -156,10 +185,25 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
                 f"{row['coefficient']} citation table must be {expected}"
             )
     elif database == "f109_soil_friction":
-        pass  # Sec. 3.4.6 states the values in text, not a table; the schema bounds them.
+        # Sec. 3.4.6 states the values in text, not a table; the schema bounds them.
+        # friction_coefficient_from_catalogue reports this locator, so a citation
+        # naming another page, clause or a table is refused here.
+        _catalogue_number(_v.positive, f"friction coefficient {row['id']}",
+                          row["friction_coefficient"])
+        page = citation["page"]
+        if not isinstance(page, str) or not page.startswith(F109_FRICTION_LOCATOR):
+            raise CatalogueValidationError(
+                f"F109 soil friction citation page must start with {F109_FRICTION_LOCATOR!r}"
+            )
+        if citation["table"] is not None:
+            raise CatalogueValidationError(
+                "F109 soil friction citation names no table (Sec. 3.4.6 text)"
+            )
     elif database == "seabed_roughness":
         if citation["table"] != "Table 3-1":
             raise CatalogueValidationError("seabed roughness citation table must be Table 3-1")
+    elif database == "pipe_soil_dynamic_stiffness":
+        _check_pipe_soil_stiffness_row(row, citation)
     elif database == "seawater_properties":
         _check_seawater_row(row, citation)
     elif database == "marine_growth":
@@ -208,8 +252,49 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         _check_scr_touchdown_soil(row)
     elif database == "slwr_design_bases":
         _check_slwr_design_basis(row)
+    elif database == "slor_bsr_configurations":
+        _check_slor_bsr(row)
+    elif database == "ttr_design_bases":
+        _check_ttr_design_basis(row)
     else:
         raise CatalogueValidationError("no engineering checks for database")
+
+
+_SOIL_STRENGTH = {
+    "sand": ("friction_angle_min_deg", "friction_angle_max_deg"),
+    "clay": ("undrained_shear_strength_min_kpa", "undrained_shear_strength_max_kpa"),
+}
+_F105_CLASSES = {
+    "sand": ("loose", "medium", "dense"),
+    "clay": ("very_soft", "soft", "firm", "stiff", "very_stiff", "hard"),
+}
+
+
+def _check_pipe_soil_stiffness_row(row: dict[str, Any], citation: dict[str, Any]) -> None:
+    """DNV-RP-F105 (2006) Tables 7-1/7-2 and 7-5/7-6: one strength measure per soil."""
+    tables = "Table 7-1 and Table 7-5" if row["soil"] == "sand" else "Table 7-2 and Table 7-6"
+    if row["status"] == "cited" and citation["table"] != tables:
+        raise CatalogueValidationError("pipe-soil citation tables do not match soil")
+    if not all(math.isfinite(v) for v in row.values() if isinstance(v, (int, float))):
+        raise CatalogueValidationError("pipe-soil values must be finite")
+    for soil, keys in _SOIL_STRENGTH.items():
+        values = [row[k] for k in keys]
+        if soil != row["soil"] and any(v is not None for v in values):
+            raise CatalogueValidationError(f"a {row['soil']} row carries no {soil} strength")
+    low, high = (row[k] for k in _SOIL_STRENGTH[row["soil"]])
+    if (low is None) != (row["soil_class"] == "very_soft") or (
+        (high is None) != (row["soil_class"] == "hard")
+    ):
+        raise CatalogueValidationError("open strength bound does not match soil class")
+    if low is not None and high is not None and not low < high:
+        raise CatalogueValidationError("strength range must have min below max")
+    for base in ("submerged_unit_weight", "void_ratio", "static_vertical_stiffness"):
+        unit = {"submerged_unit_weight": "_kn_m3", "void_ratio": "",
+                "static_vertical_stiffness": "_kn_m_m"}[base]
+        if row[f"{base}_min{unit}"] > row[f"{base}_max{unit}"]:
+            raise CatalogueValidationError(f"{base} range must have min at or below max")
+    if not row["cl_kn_m2_5"] < row["cv_kn_m2_5"]:
+        raise CatalogueValidationError("CL must be below CV, as in Tables 7-5 and 7-6")
 
 
 def _half_last_digit(value: float, significant: int) -> float:
@@ -510,6 +595,53 @@ def _check_slwr_design_basis(row: dict[str, Any]) -> None:
             raise CatalogueValidationError(f"design_space {key} must be strictly monotonic")
 
 
+def _check_slor_bsr(row: dict[str, Any]) -> None:
+    """Check the upright geometry before any static offset or flooding."""
+    inputs = row["inputs"]
+    if row["citation_id"] == "slor":
+        depth = inputs["water_depth_m"]
+        underside = depth - inputs["tower_length_m"]
+        if underside < inputs["can_height_m"]:
+            raise CatalogueValidationError("can_height_m requires full submergence")
+        rise = underside - inputs["hang_off_depth_m"]
+        span = inputs["jumper_span_m"]
+        prefix = "hybrid-slor"
+        counts = [inputs["compartments"], *row["flooded_compartments"]]
+    else:
+        depth = inputs["depth_m"]
+        rise = inputs["buoy_depth_m"]
+        if rise >= depth:
+            raise CatalogueValidationError("buoy_depth_m must leave positive tether length")
+        span = inputs["host_x_m"]
+        prefix = "bsr"
+        counts = [inputs["jumper_count"]]
+    if row["id"] != f"{prefix}-{int(depth)}m" or depth != int(depth):
+        raise CatalogueValidationError("configuration id must identify its water depth")
+    if any(type(count) is not int for count in [inputs["riser_count"], *counts]):
+        raise CatalogueValidationError("component counts must be integers")
+    if rise < 0 or inputs["jumper_length_m"] <= math.hypot(span, rise):
+        raise CatalogueValidationError("jumper requires non-negative rise and length above chord")
+
+
+def _check_ttr_design_basis(row: dict[str, Any]) -> None:
+    """Checks for a published TTR design-basis row (#7292).
+
+    The wall is less than half the OD, the yield strength is below the
+    tensile strength, the riser is at least as long as the water depth, and
+    each studied range is given low to high. Values are held as printed.
+    """
+    pipe = row["pipe"]
+    if pipe["wall_thickness_m"] >= pipe["od_m"] / 2:
+        raise CatalogueValidationError("wall thickness must be less than half the OD")
+    if pipe["yield_strength_mpa"] >= pipe["ultimate_tensile_strength_mpa"]:
+        raise CatalogueValidationError("yield strength must be below the tensile strength")
+    if row["riser_length_m"] < row["water_depth_m"]:
+        raise CatalogueValidationError("riser length must not be less than the water depth")
+    for key in ("current_speed_range_m_s", "internal_pressure_range_mpa"):
+        if row[key] is not None and row[key][0] > row[key][1]:
+            raise CatalogueValidationError(f"{key} range must be given low to high")
+
+
 def _check_scr_touchdown_soil(row: dict[str, Any]) -> None:
     """Checks for a published SCR touchdown seafloor-riser row (#7289).
 
@@ -659,7 +791,7 @@ def _join_rows(
         synthetic = citation["source_class"] == "synthetic_fixture"
         if synthetic != (row["status"] == "synthetic"):
             raise CatalogueValidationError("synthetic row and citation status disagree")
-        if synthetic and not allow_synthetic:
+        if synthetic and allow_synthetic is not True:
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
         try:
             _engineering(database, row, citation)
@@ -766,6 +898,34 @@ def load_seabed_roughness(
     seabeds = [row["seabed"] for row in rows]
     if len(set(seabeds)) != len(seabeds):
         raise CatalogueValidationError("duplicate seabed class")
+    return rows
+
+
+def load_pipe_soil_dynamic_stiffness(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness catalogue (#7315).
+
+    Each soil needs all its classes in order so shared edges stay ambiguous.
+    Strength ranges must join end to end, and CV, CL and the static stiffness
+    must rise from class to class, as in Tables 7-1, 7-2, 7-5 and 7-6.
+    """
+    if not isinstance(directory, (str, Path)) or not directory:
+        raise CatalogueValidationError("directory must be a catalogue path")
+    if not isinstance(allow_synthetic, bool):
+        raise CatalogueValidationError("allow_synthetic must be a boolean")
+    rows = load_database("pipe_soil_dynamic_stiffness", directory, allow_synthetic=allow_synthetic)
+    for soil, (low_key, high_key) in _SOIL_STRENGTH.items():
+        group = [row for row in rows if row["soil"] == soil]
+        if tuple(row["soil_class"] for row in group) != _F105_CLASSES[soil]:
+            raise CatalogueValidationError(f"{soil} classes must follow F105 table order")
+        for weaker, stronger in zip(group, group[1:]):
+            if weaker[high_key] is None or weaker[high_key] != stronger[low_key]:
+                raise CatalogueValidationError(f"{soil} strength ranges must join end to end")
+            for key in ("cv_kn_m2_5", "cl_kn_m2_5", "static_vertical_stiffness_min_kn_m_m",
+                        "static_vertical_stiffness_max_kn_m_m"):
+                if not stronger[key] > weaker[key]:
+                    raise CatalogueValidationError(f"{soil} {key} must rise with strength")
     return rows
 
 
@@ -976,6 +1136,22 @@ def load_slwr_design_bases(
     are not full model inputs.
     """
     return load_database("slwr_design_bases", directory, allow_synthetic=allow_synthetic)
+
+
+def load_ttr_design_bases(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load published top-tensioned riser design bases (#7292).
+
+    Each row holds one published TTR case as printed: host, field, water
+    depth, riser length, pipe, environment, external pressure, the ranges
+    studied and the top tension (``null`` where not printed), with ``gaps``
+    naming what the source does not establish. ``_check_ttr_design_basis``
+    gives the checks applied. The rows are not full model inputs:
+    :mod:`digitalmodel.subsea.riser.ttr_cases` takes every property from the
+    caller.
+    """
+    return load_database("ttr_design_bases", directory, allow_synthetic=allow_synthetic)
 
 
 def load_scr_touchdown_soil(
