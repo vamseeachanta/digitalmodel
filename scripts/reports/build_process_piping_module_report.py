@@ -15,7 +15,7 @@ import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/process_piping"
 MODULES = ("__init__", "_basis", "hydraulics", "npsh", "pressure", "line_sizing", "reverse_osmosis",
-           "b31_wall_thickness", "flange_rating", "bolting")
+           "b31_wall_thickness", "flange_rating", "bolting", "pipe_flexibility")
 SPEC = kit.ReportSpec(
     slug="process_piping",
     title="Process piping module analysis",
@@ -23,9 +23,10 @@ SPEC = kit.ReportSpec(
              "pump total dynamic head, pressure wall thickness, hydrostatic test pressure "
              "line sizing, a reverse-osmosis stage screen, a four-code B31 wall comparison, "
              "flange class selection and shell test, a bolt-up screen, and a looped "
-             "Hazen-Williams network checked against EPANET",
+             "Hazen-Williams network checked against EPANET, and a two-anchor pipe "
+             "flexibility screen by guided cantilever",
     package=PACKAGE,
-    reviewed_revision="a1d934d714dfae7e98a984dda44d52ec0c5be6e4",
+    reviewed_revision="ade6f5f5dedd1c63079cbd687654a38a3f988a82",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -137,6 +138,27 @@ SPEC = kit.ReportSpec(
               "Rebinds the reviewed source revision to main commit a1d934d7 (the merge of "
               "#8053), which holds the bound bytes. Revision P named branch commit 817d97a9, "
               "which the squash merge dropped, so the ancestry test failed on main. No "
+              "reported value changes."},
+             {"revision": "R", "date": "2026-12-26", "change":
+              "Adds pipe_flexibility.py: one synthetic NPS 6 run between anchors 30 m apart, "
+              "worked by hand through the B31.3 eq. (3a) wall and its inverse MAWP, free thermal "
+              "growth, the 302.3.5(d) eq. (1a) allowable stress range, the guided-cantilever "
+              "stress, required leg and anchor force of a 6 m and a 3 m leg, and the 319.4.1 "
+              "criterion with a caller K1 (H18). Binds main commit e7a6106e, which holds every "
+              "bound byte. The review found three defects, left open here (F15 to F17): a "
+              "subnormal leg raises ZeroDivisionError, a 1e300 m leg raises OverflowError, and a "
+              "string or bool leg list is accepted. No earlier reported value changes."},
+             {"revision": "S", "date": "2026-12-26", "change":
+              "Fix F15 to F17: guided_cantilever_leg raised ZeroDivisionError for a leg of "
+              "1e-200 m, whose square underflowed to 0.0, and OverflowError for a leg of "
+              "1e300 m, whose cube overflowed; a subnormal square lost precision. "
+              "screen_flexibility iterated the string \"6\" into one 6 m leg and read [True] "
+              "as a 1 m leg. Each is now refused with ValueError. Binds branch commit "
+              "4580f74a, which holds the new pipe_flexibility.py. No reported value changes."},
+             {"revision": "T", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit ade6f5f5 (the merge of "
+              "#8171), which holds the bound bytes. Revision S named branch commit 4580f74a, "
+              "which the squash merge dropped, so the ancestry test failed on main. No "
               "reported value changes."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
@@ -152,7 +174,9 @@ SPEC = kit.ReportSpec(
                   "and TDH overflow checks; revision L fixes F12 in the bolt-up\n"
                   "overflow checks; revision N fixes F13 in the line-sizing\n"
                   "overflow checks; revision P fixes F14 in the pressure-design\n"
-                  "overflow checks. All inputs are\n"
+                  "overflow checks; revision R adds the pipe flexibility\n"
+                  "screen and records findings F15 to F17; revision S fixes\n"
+                  "them in the leg-length checks. All inputs are\n"
                   "synthetic; code values and physical validation are `NOT_EVALUATED`."),
 )
 INPUTS = {
@@ -248,6 +272,18 @@ INPUTS = {
              "demands_gpm": {"11": 150, "12": 150, "13": 100, "21": 150, "22": 200,
                              "23": 150, "31": 100, "32": 100},
              "source_node": "10", "source_head_ft": 1000.0},
+    # Revision R, pipe_flexibility.py. Allowables, modulus, expansion coefficient, E, W, Y,
+    # f and K1 are synthetic inputs, not values read from B31.3 tables.
+    "flexibility": {"outside_diameter_mm": 168.3, "wall_thickness_mm": 7.11,
+                    "design_pressure_barg": 20.0, "design_temp_c": 150.0,
+                    "install_temp_c": 20.0, "leg_lengths_m": [6.0, 3.0],
+                    "anchor_spacing_m": 30.0, "corrosion_allowance_mm": 1.5,
+                    "mill_tolerance_fraction": 0.125, "allowable_stress_mpa": 138.0,
+                    "cold_allowable_stress_mpa": 138.0, "hot_allowable_stress_mpa": 130.0,
+                    "elastic_modulus_gpa": 200.0,
+                    "thermal_expansion_coefficient_per_c": 1.2e-5, "quality_factor": 1.0,
+                    "weld_strength_factor": 1.0, "y": 0.4, "stress_range_factor": 1.0,
+                    "simplified_criterion_constant": 213.2, "straight_line_distance_m": 24.0},
 }
 NET1_REFERENCE = (Path(__file__).resolve().parents[2] / "tests" / "process_piping" / "data"
                   / "epanet_net1_reference.json")
@@ -285,6 +321,7 @@ def calculate(scratch):
         **calculate_b31_wall(),
         **calculate_flange_bolting(),
         **calculate_network(),
+        **calculate_flexibility(),
         "inputs": INPUTS,
         "laminar_friction_factor": friction_factor(**INPUTS["laminar_friction"]),
         "minor_loss_head_m": minor_loss_head(**INPUTS["minor_loss"]),
@@ -538,6 +575,36 @@ def calculate_network():
     }}
 
 
+def _observed(call):
+    """What a call does today: 'accepted' or the exception type and message."""
+    try:
+        call()
+    except Exception as error:  # noqa: BLE001 - the report records any exception type
+        return f"{type(error).__name__}: {error}"
+    return "accepted"
+
+
+def calculate_flexibility():
+    """Revision R: one two-anchor run through pipe_flexibility_screen; S: F15 to F17 refusals."""
+    from digitalmodel.process_piping.pipe_flexibility import pipe_flexibility_screen
+
+    f = INPUTS["flexibility"]
+    screen = pipe_flexibility_screen(**f)
+    screen = {k: v for k, v in screen.items() if k != "citations"}
+    return {"flexibility": {
+        "screen": screen,
+        "findings": {
+            "f15_subnormal_leg": _observed(lambda: pipe_flexibility_screen(
+                **{**f, "leg_lengths_m": [1e-200]})),
+            "f16_huge_leg": _observed(lambda: pipe_flexibility_screen(
+                **{**f, "leg_lengths_m": [1e300]})),
+            "f17_string_legs": _observed(lambda: pipe_flexibility_screen(
+                **{**f, "leg_lengths_m": "6"})),
+            "f17_bool_leg": _observed(lambda: pipe_flexibility_screen(
+                **{**f, "leg_lengths_m": [True]})),
+        }}}
+
+
 def sections(data):
     """The ten section bodies."""
     pf, npsh, tdh = data["fixed_f_pipe"], data["npsh"], data["tdh"]
@@ -551,6 +618,9 @@ def sections(data):
     fs, b8, b1 = fl["selection"]["checks"], bo["retained_0_8"], bo["retained_0_1"]
     nw = data["network"]
     ls = data["line_sizing"]
+    fx = data["flexibility"]["screen"]
+    fx6, fx3 = fx["legs"]
+    ofx = data["flexibility"]["findings"]
     wl, tp, g1, g2 = ls["water_nps4"], ls["two_phase_nps4"], ls["gas_low_drop"], ls["gas_isothermal"]
     mm = 1e3
     mpa = 1e-6
@@ -620,6 +690,19 @@ def sections(data):
         ("Net1 head, node 32, EPANET 2.2", nw["reference"]["heads_m"]["32"], "m", "[E, H17]"),
         ("Net1 largest relative flow difference", nw["max_flow_rel_diff"], "-", "[H, E, H17]"),
         ("Net1 largest head difference", nw["max_head_abs_diff_m"], "m", "[H, E, H17]"),
+        ("Flexibility pressure design thickness", fx["pressure_design_thickness_mm"], "mm", "[X, H18]"),
+        ("Flexibility minimum ordered wall", fx["minimum_nominal_thickness_mm"], "mm", "[X, H18]"),
+        ("MAWP at the 7.110 mm ordered wall", fx["mawp_barg"], "bar g", "[X, H18]"),
+        ("Free thermal growth, 30 m at 130 C", fx["free_thermal_growth_mm"], "mm", "[X, H18]"),
+        ("Allowable displacement stress range S_A", fx["allowable_stress_range_mpa"], "MPa", "[X, H18]"),
+        ("Required guided-cantilever leg", fx6["required_leg_length_m"], "m", "[X, H18]"),
+        ("Bending stress range, 6 m leg", fx6["bending_stress_range_mpa"], "MPa", "[X, H18]"),
+        ("Utilisation, 6 m leg", fx6["utilisation"], "-", "[X, H18]"),
+        ("Anchor force, 6 m leg", fx6["anchor_force_kn"], "kN", "[X, H18]"),
+        ("Bending stress range, 3 m leg", fx3["bending_stress_range_mpa"], "MPa", "[X, H18]"),
+        ("Utilisation, 3 m leg", fx3["utilisation"], "-", "[X, H18]"),
+        ("Anchor force, 3 m leg", fx3["anchor_force_kn"], "kN", "[X, H18]"),
+        ("319.4.1 criterion value D y/(L - U)²", fx["simplified_criterion_value"], "mm²/m²", "[X, H18]"),
     ])
     inventory = kit.inventory(PACKAGE, [
         ("_basis", "public citation register and scalar checks"),
@@ -630,6 +713,7 @@ def sections(data):
         ("flange_rating", "user rating table (edition, lowest row, group, source, classes of psig at deg F); class, shell temperature deg F, design pressure psig → rated pressure psig, lowest passing class with utilisation per class, shell test psig and Pa"),
         ("bolting", "facing, bolt count, tensile area m², diameter m, bolt stresses Pa, nut factor, gasket area m², gasket stresses Pa, retained fraction, flange load limit N, pressure Pa, gasket diameters and effective width m, m, y Pa → bolt load N, torque N m, gasket stresses Pa, Wm1 and Wm2 N, eight pass/fail checks; tightening passes for 4 to 32 bolts"),
         ("b31_wall_thickness", "P Pa, D m, c m, mill fraction, SMYS and SMTS Pa, per code S Pa or F, E, W, y, T → pressure design, minimum and nominal wall m per code; governing and thinnest nominal wall"),
+        ("pipe_flexibility", "D, wall, c mm, mill fraction, P bar g, design and install °C, anchor spacing and legs m, S, Sc, Sh MPa, E GPa, α /°C, E, W, Y, f, optional S_L MPa, K1 and U m → wall and MAWP, free growth mm, S_A MPa, per-leg stress MPa, utilisation, required leg m, anchor force kN, 319.4.1 value and formal-analysis flag"),
         ("reverse_osmosis", "Qf, Qp m³/h, Cf mol/m³, salt passage, i, T °C, Pf, ΔP, Pp bar, A m² → recovery, Cp, Cc mol/m³, osmotic and driving pressures bar, flux L/(m² h), feasible flag"),
     ])
     return [
@@ -640,7 +724,8 @@ def sections(data):
         f"<p>Revision E adds <code>b31_wall_thickness.py</code>. One synthetic 0.27305 m pipe at 10 MPa with a 3.000 mm allowance and a 12.5 % mill tolerance needs a nominal wall of {bwr['ASME B31.1']['nominal_thickness_m'] * mm:.3f} mm under B31.1 and B31.3 (S = 130 MPa, E = W = 1, y = 0.4), {bwr['ASME B31.8']['nominal_thickness_m'] * mm:.3f} mm under B31.8 (F = 0.60, E = T = 1) and {bwr['ASME B31.4']['nominal_thickness_m'] * mm:.3f} mm under B31.4 (F = 0.72, E = 1) [H14]. B31.1 and B31.3 tie, and the comparison names the first in code order, {_escape(bw['governing_code'])}, as governing. The difference between the codes comes mainly from the stress basis and the mill tolerance: with the same inputs the four codes differ by a factor of {bw['governing_nominal_thickness_m'] / bw['thinnest_nominal_thickness_m']:.3f} in nominal wall. The code review found two defects, fixed here (F5, F6, section 8).</p>"
         f"<p>Revision F adds <code>flange_rating.py</code> and <code>bolting.py</code>. On a synthetic two-class rating table (not ASME B16.5 values; the module ships none), Class 150 rates {fs[0]['rated_pressure_psig']:.3f} psig at 250 F, so a 250 psig design gives utilisation {fs[0]['utilisation']:.3f} and fails; Class 300 rates {fs[1]['rated_pressure_psig']:.3f} psig (utilisation {fs[1]['utilisation']:.3f}), so <code>select_class</code> returns Class {fl['selection']['lowest_passing_class']}. The Class 300 shell test is 1.5 × 710 = 1065 psig, rounded up to {fl['shell_300']['shell_test_psig']:.0f} psig [H15]. A synthetic 8-bolt joint at 300 MPa bolt stress gives {b8['assembly_load_n'] * 1e-3:.3f} kN and {b8['torque_per_bolt_nm']:.3f} N m per bolt; with 80 % of the load retained at 2 MPa every check passes, and with 10 % retained the operating gasket stress and the Appendix 2 operating load Wm1 fail [H16]. The review found three defects in <code>flange_rating.py</code>, fixed here (F7 to F9, section 8), and none in <code>bolting.py</code>.</p>"
         f"<p>Revision G checks the Hardy Cross solver <code>solve_network</code> on the published EPANET Example Network 1 pipe loops: eleven Hazen-Williams pipes with C = 100, three loops and 1100 gpm ({nw['inflow_m3_s']:.6f} m³/s) of base demand fed from node 10. Against an EPANET 2.2 solution of the same network the largest flow difference is {nw['max_flow_rel_diff'] * 100:.3f} % (pipe {nw['max_flow_rel_diff_pipe']}) and the largest head difference is {nw['max_head_abs_diff_m'] * 1e3:.1f} mm (node {nw['max_head_abs_diff_node']}) [H17]. This is a cross-solver check of the same equations; it is not physical validation. The review found no defect in <code>solve_network</code>.</p>"
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package covers process piping screening: B31 wall thickness, flange class, bolt-up, line sizing, Darcy-Weisbach and Hazen-Williams hydraulics with a Hardy Cross network solver, pump suction and head, and reverse-osmosis pressure. Report scope is the hydraulics and pump-suction core, pressure design, line sizing, the reverse-osmosis stage screen, the B31 wall comparison, flange rating and bolting below; and the network solver on the Net1 loops.</p>{inventory}",
+        f"<p>Revision R adds <code>pipe_flexibility.py</code>. A synthetic NPS 6 run (168.3 mm × 7.110 mm, 1.500 mm corrosion allowance, 12.5 % mill tolerance) at 20 bar g needs a B31.3 eq. (3a) pressure thickness of {fx['pressure_design_thickness_mm']:.3f} mm and an ordered wall of {fx['minimum_nominal_thickness_mm']:.3f} mm, so the 7.110 mm wall holds pressure; its MAWP is {fx['mawp_barg']:.2f} bar g. Heated from 20 °C to 150 °C, the 30 m run between anchors grows {fx['free_thermal_growth_mm']:.3f} mm. Against S_A = {fx['allowable_stress_range_mpa']:.3f} MPa (eq. (1a), f = 1), a guided-cantilever leg needs {fx6['required_leg_length_m']:.3f} m: the 6 m leg has utilisation {fx6['utilisation']:.4f} and the 3 m leg {fx3['utilisation']:.4f}, which governs and fails. The 319.4.1 criterion value {fx['simplified_criterion_value']:.3f} exceeds the caller's K1 = 213.2, so formal flexibility analysis is required (H18). The review found three defects in the leg-length checks, fixed in revision S (F15 to F17, section 8).</p>"
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package covers process piping screening: B31 wall thickness, flange class, bolt-up, line sizing, Darcy-Weisbach and Hazen-Williams hydraulics with a Hardy Cross network solver, pump suction and head, and reverse-osmosis pressure. Report scope is the hydraulics and pump-suction core, pressure design, line sizing, the reverse-osmosis stage screen, the B31 wall comparison, flange rating and bolting below; the network solver on the Net1 loops; and the pipe flexibility screen. <code>flexibility_screen.py</code> and <code>floater_screen.py</code> are outside this report.</p>{inventory}",
         "<p>All inputs are synthetic and chosen so every result is a short closed form.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Laminar friction", "Re = 1000, k/D = 0", "Synthetic"),
@@ -658,9 +743,10 @@ def sections(data):
             ("B31 wall comparison", "P = 10 MPa gauge, D = 0.27305 m, c = 3.000 mm, mill tolerance 12.5 %, SMYS 358 MPa, SMTS 455 MPa; B31.1 and B31.3 S = 130 MPa, E = W = 1, y = 0.4; B31.4 F = 0.72, E = 1; B31.8 F = 0.60, E = T = 1", "Synthetic; not values read from code, material or location-class tables"),
             ("Flange rating table", "group S1, lowest row -20 to 100 F; Class 150: 300, 260, 220, 180 psig and Class 300: 710, 640, 600, 560 psig at 100, 200, 300, 400 F; design 250 psig at 250 F", "Synthetic; not ASME B16.5 values"),
             ("Bolted joint", "RF spiral wound, 8 bolts, tensile area 1.0 × 10⁻⁴ m², d = 0.016 m, target 300 MPa (200 to 400 MPa), K = 0.2, gasket area 4.0 × 10⁻³ m², seating min 40 MPa, operating min 20 MPa, max 100 MPa, retained fraction 0.8 and 0.1, flange limit 300 kN, P = 2 MPa, Gi = 0.1 m, b = 0.008 m, G = 0.12 m, m = 3.0, y = 20 MPa", "Synthetic; not gasket-maker, bolt or PCC-1 values"),
+            ("Pipe flexibility run", "D = 168.3 mm, wall 7.110 mm, c = 1.500 mm, mill tolerance 12.5 %, P = 20 bar g, S = Sc = 138 MPa, Sh = 130 MPa, E = W = 1, Y = 0.4, f = 1, E = 200 GPa, α = 1.2 × 10⁻⁵ /°C, 20 °C to 150 °C, anchors 30 m apart, legs 6 m and 3 m, K1 = 213.2, U = 24 m", "Synthetic; not values read from B31.3 or material tables; K1 is caller input"),
             ("Gas line", "Q = 0.05 and 0.1 m³/s actual at inlet, p1 = 5 MPa abs, ρ1 = 50 kg/m³, μ = 1.2 × 10⁻⁵ Pa·s, L = 1000 m, ε = 0.045 mm, K = 0, horizontal, NPS 4 Sch 40, velocity bound 60 m/s", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[H] Darcy-Weisbach h_f = f (L/D) V²/(2g); laminar f = 64/Re below Re = 2300, else Colebrook-White or Swamee-Jain; minor loss h_m = K V²/(2g); g = 9.80665 m/s². [N] NPSHa = (p_surface − p_vapour)/(ρ g) + z_surface − h_loss, accepted when NPSHa ≥ ratio × NPSHr. TDH = (p_dest − p_src)/(ρ g) + (z_dest − z_src) + (v_dest² − v_src²)/(2g) + h_suction + h_discharge. [P] Wall: t = P D/[2(S E W + P Y)], t_m = t + c, ordered wall t_m/(1 − mill fraction); P/(S E) &gt; 0.385 is refused for 304.1.2(b) special consideration, and an ordered wall ≥ D/6 is refused as a project rule. Test: P_T = 1.5 P × max(1, S_T/S) when the design temperature exceeds the test temperature, else 1.5 P; the elastic screen limits the inner-surface Lamé hoop stress P (r_o² + r_i²)/(r_o² − r_i²) and the closed-end longitudinal stress P r_i²/(r_o² − r_i²) plus any other longitudinal stress to the test yield, and the target is the lower of P_T and that limit. [L] V = 4Q/(π D²) with D the B36.10M catalog bore; Re = ρ V D/μ; Swamee-Jain f = 0.25/[log10(ε/(3.7 D) + 5.74/Re^0.9)]² for Re ≥ 2300; Δp = (f L/D + K) ρ V²/2 + ρ g Δz for liquid; general-water bound 10 ft/s × 0.3048; two-phase V_e = 0.3048 C/√(ρ_m/16.01846337396); gas uses the inlet-density Δp when Δp/p1 ≤ 0.10, else the root of p1² − p2² = G² (p1/ρ1)(R + 2 ln(p1/p2)), R = f L/D + K, G = ρ1 V1, and reports the outlet velocity V1 p1/p2. [R] r = Qp/Qf; Cp = SP Cf; Cc = Cp + Cf (1 − SP) Qf/(Qf − Qp); π = i C R T with R = 8.314462618 J/(mol K) and T in K; NDP = Pf − ΔP/2 − Pp − (π of the mean feed-side minus permeate concentration); exit = Pf − ΔP − Pp − π(Cc − Cp); flux = 1000 Qp/A; feasible when the exit value is positive. [B] B31.1: t_m = P D/[2(S E W + P y)] + A, ordered wall t_m/(1 − mill); B31.3 through <code>pressure_thickness</code> with the same form; B31.4: t = P D/(2 S), S = F E SMYS, nominal t + A without mill deduction; B31.8: t = P D/(2 SMYS F E T), nominal t + A without mill deduction. S is refused above SMTS/3.5 (B31.1) or SMTS/3 (B31.3), F above 0.72 (B31.4) or 0.80 (B31.8); an ordered wall ≥ D/6 is refused; the governing code has the largest nominal wall, the first in the order B31.1, B31.3, B31.4, B31.8 on a tie.</p>",
+        "<p>[H] Darcy-Weisbach h_f = f (L/D) V²/(2g); laminar f = 64/Re below Re = 2300, else Colebrook-White or Swamee-Jain; minor loss h_m = K V²/(2g); g = 9.80665 m/s². [N] NPSHa = (p_surface − p_vapour)/(ρ g) + z_surface − h_loss, accepted when NPSHa ≥ ratio × NPSHr. TDH = (p_dest − p_src)/(ρ g) + (z_dest − z_src) + (v_dest² − v_src²)/(2g) + h_suction + h_discharge. [P] Wall: t = P D/[2(S E W + P Y)], t_m = t + c, ordered wall t_m/(1 − mill fraction); P/(S E) &gt; 0.385 is refused for 304.1.2(b) special consideration, and an ordered wall ≥ D/6 is refused as a project rule. Test: P_T = 1.5 P × max(1, S_T/S) when the design temperature exceeds the test temperature, else 1.5 P; the elastic screen limits the inner-surface Lamé hoop stress P (r_o² + r_i²)/(r_o² − r_i²) and the closed-end longitudinal stress P r_i²/(r_o² − r_i²) plus any other longitudinal stress to the test yield, and the target is the lower of P_T and that limit. [L] V = 4Q/(π D²) with D the B36.10M catalog bore; Re = ρ V D/μ; Swamee-Jain f = 0.25/[log10(ε/(3.7 D) + 5.74/Re^0.9)]² for Re ≥ 2300; Δp = (f L/D + K) ρ V²/2 + ρ g Δz for liquid; general-water bound 10 ft/s × 0.3048; two-phase V_e = 0.3048 C/√(ρ_m/16.01846337396); gas uses the inlet-density Δp when Δp/p1 ≤ 0.10, else the root of p1² − p2² = G² (p1/ρ1)(R + 2 ln(p1/p2)), R = f L/D + K, G = ρ1 V1, and reports the outlet velocity V1 p1/p2. [R] r = Qp/Qf; Cp = SP Cf; Cc = Cp + Cf (1 − SP) Qf/(Qf − Qp); π = i C R T with R = 8.314462618 J/(mol K) and T in K; NDP = Pf − ΔP/2 − Pp − (π of the mean feed-side minus permeate concentration); exit = Pf − ΔP − Pp − π(Cc − Cp); flux = 1000 Qp/A; feasible when the exit value is positive. [B] B31.1: t_m = P D/[2(S E W + P y)] + A, ordered wall t_m/(1 − mill); B31.3 through <code>pressure_thickness</code> with the same form; B31.4: t = P D/(2 S), S = F E SMYS, nominal t + A without mill deduction; B31.8: t = P D/(2 SMYS F E T), nominal t + A without mill deduction. S is refused above SMTS/3.5 (B31.1) or SMTS/3 (B31.3), F above 0.72 (B31.4) or 0.80 (B31.8); an ordered wall ≥ D/6 is refused; the governing code has the largest nominal wall, the first in the order B31.1, B31.3, B31.4, B31.8 on a tie. [X] Wall by eq. (3a) through <code>pressure_thickness</code>; MAWP P = 2 S E W t_a/(D − 2 Y t_a) at t_a = T(1 − mill) − c; growth δ = L α ΔT; S_A = f (1.25 Sc + 0.25 Sh); per leg S = 3 E D δ/L², L_req = √(3 E D δ/S_A), anchor force 12 E I δ/L³ with I from the nominal wall; each leg takes the whole growth; criterion D[mm] δ[mm]/(L − U)² against the caller's K1.</p>",
         "<p>[H1] f = 64/1000 = 0.064.</p>"
         "<p>[H2] h_m = 0.5 × 2.0²/(2 × 9.80665) = 0.102 m.</p>"
         "<p>[H3] A = π × 0.1²/4 = 7.854 × 10⁻³ m²; V = 0.01/A = 1.273 m/s; V²/(2g) = 0.08265 m; h_f = 0.02 × 1000 × 0.08265 = 1.653 m; h_m = 2.0 × 0.08265 = 0.165 m; total 1.818 m. The Hardy Cross slope with f fixed is 2 h/Q = 363.7 s/m².</p>"
@@ -678,7 +764,8 @@ def sections(data):
         f"<p>[H15] Class 150 at 250 F: 260 + (220 − 260) × (250 − 200)/(300 − 200) = {fl['rated_150_250f_psig']:.3f} psig; 250/240 = {fs[0]['utilisation']:.4f} &gt; 1, fails. Class 300 at 250 F: 640 + (600 − 640) × 0.5 = {fs[1]['rated_pressure_psig']:.3f} psig; 250/620 = {fs[1]['utilisation']:.4f} ≤ 1, passes, so the lowest passing class is 300; no interpolation between classes. Shell test: Class 150, 1.5 × 300 = 450 psig, an exact multiple of 25 psi, kept; Class 300, 1.5 × 710 = 1065 psig, rounded up to 43 × 25 = 1075 psig = 1075 × 6894.757 Pa = {fl['shell_300']['shell_test_pa'] * mpa:.3f} MPa. Refused: 450 F above the 400 F top row, −30 F below the −20 F lowest row of a '-20 to 100 F' table, and Class 600, which the table does not hold.</p>"
         f"<p>[H16] F = n A_b S_b = 8 × 1.0 × 10⁻⁴ × 300 × 10⁶ = {b8['assembly_load_n'] * 1e-3:.3f} kN, at most the 300 kN flange limit, with 200 ≤ 300 ≤ 400 MPa; torque K (F/n) d = 0.2 × 30 000 × 0.016 = {b8['torque_per_bolt_nm']:.3f} N m. Assembly gasket stress F/A_g = 240 000/0.004 = {b8['assembly_gasket_stress_pa'] * mpa:.3f} MPa, between 40 and 100 MPa. End force P π G_i²/4 = 2 × 10⁶ × π × 0.1²/4 = 15 707.963 N. Retained 0.8: (192 000 − 15 707.963)/0.004 = {b8['residual_gasket_stress_pa'] * mpa:.3f} MPa ≥ 20 MPa. Appendix 2: Wm2 = π b G y = π × 0.008 × 0.12 × 20 × 10⁶ = {b8['seating_design_load_n'] * 1e-3:.3f} kN ≤ 240 kN; Wm1 = π G² P/4 + 2 π b G m P = 22.619 + 36.191 = {b8['operating_design_load_n'] * 1e-3:.3f} kN ≤ 192 kN. Every check passes. Retained 0.1: (24 000 − 15 707.963)/0.004 = {b1['residual_gasket_stress_pa'] * mpa:.3f} MPa &lt; 20 MPa, and Wm1 {b1['operating_design_load_n'] * 1e-3:.3f} kN &gt; 24 kN, so those two checks fail. Tightening passes for 8 bolts (quarter 2): cross order 1, 5, 3, 7, 2, 6, 4, 8 at 0, 30, 60 and 100 %, then a circular pass 1 to 8 repeated until no nut turns; 6 bolts is refused.</p>",
         f"<p>[H17] Net1.inp gives the eleven pipes in ft and in with C = 100 and the junction base demands in gpm; 1 ft = 0.3048 m, 1 in = 0.0254 m, 1 gpm = 6.30902 × 10⁻⁵ m³/s, so the inflow is 1100 × 6.30902 × 10⁻⁵ = {nw['inflow_m3_s']:.6f} m³/s. Eleven pipes and nine nodes give 11 − 9 + 1 = {nw['loops']} loops. The pump 9, reservoir 9, tank 2 and pipe 110 are removed and node 10 is held at 1000 ft = 304.800 m. <code>solve_network</code> converges in {nw['iterations']} sweeps to a largest loop residual of {nw['max_loop_residual_m']:.1e} m. EPANET 2.2 (through wntr, accuracy 10⁻⁸; script <code>tests/process_piping/data/epanet_net1_reference.py</code>) gives pipe 11 {nw['reference']['flows_m3_s']['11']:.6f} m³/s against {nw['flows_m3_s']['11']:.6f} m³/s here, and node 32 {nw['reference']['heads_m']['32']:.4f} m against {nw['heads_m']['32']:.4f} m. EPANET writes Hazen-Williams as 4.727 C⁻¹·⁸⁵² d⁻⁴·⁸⁷¹ L q¹·⁸⁵² in US units; the package uses 10.67 and D⁴·⁸⁷⁰⁴ in SI. The two forms differ by under 0.1 % in head loss, which bounds the differences above. The regression test <code>tests/process_piping/test_network_epanet_net1_7112.py</code> holds every flow to 0.1 % and every head to 5 mm; with C = 101 in place of 100 all eight head checks fail.</p>"
-        "<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H12 at relative tolerance 1e-9, and checks the F1 probe, the 304.1.2(b) refusal and the F2 refusal. A negative control regenerates a consistent report with a wrong TDH and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The F1 regression is in <code>tests/process_piping/test_hazen_williams_tiny_flow_7112.py</code>; the F2 regression is in <code>tests/process_piping/test_line_sizing_string_schedules_7112.py</code>; the F3 and F4 regressions are in <code>tests/process_piping/test_reverse_osmosis_overflow_7112.py</code>. H13 and the F3 and F4 refusals are checked by the same report test. The F5 and F6 regressions are in <code>tests/process_piping/test_b31_wall_inputs_7112.py</code>; H14 and the F5 and F6 refusals are checked by the report test. The F7 to F9 regressions are in <code>tests/process_piping/test_flange_rating_inputs_7112.py</code>; H15, H16 and the F7 to F9 refusals are checked by the report test, and H17 by the same test and the Net1 regression. The F11 regression is in <code>tests/process_piping/test_npsh_overflow_7112.py</code>; the F11 refusals are checked by the report test. The F12 regression is in <code>tests/process_piping/test_bolting_overflow_7112.py</code>; the F12 refusals are checked by the report test. The F13 regression is in <code>tests/process_piping/test_line_sizing_overflow_7112.py</code>; the F13 refusals are checked by the report test. The F14 regression is in <code>tests/process_piping/test_pressure_overflow_7112.py</code>; the F14 refusals are checked by the report test.</p>",
+        f"<p>[H18] t = 2 × 0.1683/[2(138 + 2 × 0.4)] m = 0.3366/277.6 m = {fx['pressure_design_thickness_mm']:.3f} mm; ordered (t + 1.500)/0.875 = {fx['minimum_nominal_thickness_mm']:.3f} mm ≤ 7.110 mm. t_a = 7.110 × 0.875 − 1.500 = 4.721 mm; MAWP = 2 × 138 × 4.72125/(168.3 − 0.8 × 4.72125) MPa = {fx['mawp_barg']:.2f} bar g, with t_a below D/6 = 28.050 mm and P/(SE) = 0.057 ≤ 0.385. δ = 30 × 1.2 × 10⁻⁵ × 130 = {fx['free_thermal_growth_mm']:.3f} mm. S_A = 1.25 × 138 + 0.25 × 130 = {fx['allowable_stress_range_mpa']:.3f} MPa. 3 E D δ = 3 × 200 × 10⁹ × 0.1683 × 0.0468 = 4.7259 × 10⁹ N/m; L_req = √(4.7259 × 10⁹/205 × 10⁶) = {fx6['required_leg_length_m']:.3f} m. 6 m leg: S = 4.7259 × 10⁹/36 = {fx6['bending_stress_range_mpa']:.3f} MPa, utilisation {fx6['utilisation']:.4f}; 3 m leg: S = 4.7259 × 10⁹/9 = {fx3['bending_stress_range_mpa']:.3f} MPa, utilisation {fx3['utilisation']:.4f} &gt; 1. d = 168.3 − 2 × 7.110 = 154.08 mm, I = π(0.1683⁴ − 0.15408⁴)/64 m⁴; anchor force 12 E I δ/L³ = {fx6['anchor_force_kn']:.3f} kN on the 6 m leg and {fx3['anchor_force_kn']:.3f} kN on the 3 m leg. Criterion 168.3 × 46.8/(30 − 24)² = {fx['simplified_criterion_value']:.3f} &gt; 213.2, so the 319.4.1 exemption is not met.</p>"
+        "<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H12 at relative tolerance 1e-9, and checks the F1 probe, the 304.1.2(b) refusal and the F2 refusal. A negative control regenerates a consistent report with a wrong TDH and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The F1 regression is in <code>tests/process_piping/test_hazen_williams_tiny_flow_7112.py</code>; the F2 regression is in <code>tests/process_piping/test_line_sizing_string_schedules_7112.py</code>; the F3 and F4 regressions are in <code>tests/process_piping/test_reverse_osmosis_overflow_7112.py</code>. H13 and the F3 and F4 refusals are checked by the same report test. The F5 and F6 regressions are in <code>tests/process_piping/test_b31_wall_inputs_7112.py</code>; H14 and the F5 and F6 refusals are checked by the report test. The F7 to F9 regressions are in <code>tests/process_piping/test_flange_rating_inputs_7112.py</code>; H15, H16 and the F7 to F9 refusals are checked by the report test, and H17 by the same test and the Net1 regression. The F11 regression is in <code>tests/process_piping/test_npsh_overflow_7112.py</code>; the F11 refusals are checked by the report test. The F12 regression is in <code>tests/process_piping/test_bolting_overflow_7112.py</code>; the F12 refusals are checked by the report test. The F13 regression is in <code>tests/process_piping/test_line_sizing_overflow_7112.py</code>; the F13 refusals are checked by the report test. The F14 regression is in <code>tests/process_piping/test_pressure_overflow_7112.py</code>; the F14 refusals are checked by the report test. H18 and the F15 to F17 refusals are checked by <code>tests/reporting/test_process_piping_flexibility_report_7112.py</code>, kept apart from the report test because that file is a bound source; the F15 to F17 regressions are in <code>tests/process_piping/test_pipe_flexibility_legs_7112.py</code>.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (fixed). <code>pipe_head_loss</code> on a Hazen-Williams pipe divides the friction head by L/D × V²/(2g) to report an equivalent Darcy factor. At Q = 10⁻¹⁷⁰ m³/s the velocity head underflows to zero and the call raised <code>ZeroDivisionError</code>. The factor is now NaN in that case, as the docstring already states for zero flow; the head loss and slope are unchanged. Revision H: the guard first tested only the velocity head, but the divisor is L/D × V²/(2g). For a pipe shorter than its diameter (L = 0.05 m, D = 0.1 m, Q = 7 × 10⁻¹⁶⁴ m³/s) a subnormal velocity head times L/D rounded to zero and still raised <code>ZeroDivisionError</code>. For L/D = 1000 and Q = 10⁻¹⁶³ m³/s the subnormal divisor gave f 16.4 % below the closed form. At the top of the range, Q = 10¹⁵² m³/s with L/D = 1000 gives a velocity head of 8.27 × 10³⁰⁶ m and an infinite divisor, and f was 0.0. The factor is now NaN unless the velocity head and the divisor are both finite and at least the smallest normal float, 2.2 × 10⁻³⁰⁸.</p>"
@@ -695,7 +782,10 @@ def sections(data):
         f"<p>F12 (fixed). <code>check_bolt_up</code> multiplied the integer bolt count into the assembly load, so a bolt count of 10⁴⁰⁰ raised <code>OverflowError</code>. Finite inputs whose results overflow returned infinite values and judged them against their limits: a subnormal gasket contact area of 5 × 10⁻³²⁴ m² gave an infinite assembly and residual gasket stress (the seating check passed on it), 10¹⁰ bolts at 10³⁰⁰ Pa gave a finite load but an infinite gasket stress, and a pressure of 10³⁰⁰ Pa with m = 10¹¹ gave an infinite Wm1. Each is now refused with <code>ValueError</code>; the H16 joint is unchanged. Bolt count 10⁴⁰⁰: <code>{_escape(bo['f12_huge_bolt_count'])}</code>. Gasket area 5 × 10⁻³²⁴ m²: <code>{_escape(bo['f12_subnormal_gasket_area'])}</code>.</p>"
         f"<p>F13 (fixed). <code>evaluate_line</code> returned non-finite results for finite inputs that overflow and judged the velocity check on them. On the H8 water line, L = 10³⁰⁸ m, K = 10³⁰⁸ or Δz = 10³⁰⁸ m gave an infinite pressure drop, and Q = 10⁻³⁰⁸ m³/s gave 64/Re = 5.1 × 10³⁰² with V² underflowing to zero, so the pressure drop was ∞ × 0 = NaN. A gas density of 10⁻³⁰⁸ kg/m³ overflowed p₁/ρ and gave a NaN outlet velocity, and C = 10³⁰⁸ gave an infinite erosional velocity. <code>size_line</code> passed the infinite pressure drop through when no pressure budget was set and selected NPS 4. Each is now refused with <code>ValueError</code>, so <code>size_line</code> rejects the candidate with that reason; H8 to H12 are unchanged. L = 10³⁰⁸ m: <code>{_escape(data['line_sizing']['f13_refusals']['long_line'])}</code>. Q = 10⁻³⁰⁸ m³/s: <code>{_escape(data['line_sizing']['f13_refusals']['tiny_flow'])}</code>.</p>"
         f"<p>F14 (fixed). <code>hydrotest_pressure</code> squared the outer and inner radii for the elastic yield screen without a range check. A 10²⁰⁰ m pipe with a 10¹⁹⁹ m wall overflowed r<sub>o</sub>², so both yield pressure limits were NaN; <code>min()</code> passed over the NaN and the full 1.5P target was reported with <code>reduced_for_yield</code> false, so the yield screen was skipped. A 10⁻³⁰⁰ m pipe underflowed r<sub>i</sub>² to zero and raised <code>ZeroDivisionError</code>, and a 10⁻¹⁶⁰ m pipe gave a subnormal square and a limit 0.1 % low. A design allowable of 10⁻³²⁰ Pa overflowed S<sub>t</sub>/S and returned an infinite required pressure. <code>pressure_thickness</code> raised <code>ZeroDivisionError</code> when S × E underflowed to zero. Each is now refused with <code>ValueError</code>; the revision B wall and both test walls are unchanged. D = 10²⁰⁰ m: <code>{_escape(data['pressure']['f14_refusals']['huge_pipe'])}</code>. S × E underflow: <code>{_escape(data['pressure']['f14_refusals']['underflowing_se'])}</code>.</p>"
-        "<p>NOT_EVALUATED: real ASME B16.5 ratings (the module takes them as user input, and the synthetic table here is not one), the B16.5-2013 paragraph numbers and the 'Min. to 100 F' lowest-row rule of later editions against publisher copies; gasket m, y and stress limits, bolt strengths, nut factors, retained-load fractions and the PCC-1-2019 and BPVC VIII-1 Appendix 2 clause numbers against publisher copies or a gasket maker's data; flange rotation, operating bolt stress and joint fatigue, which <code>check_bolt_up</code> does not evaluate. The B31.1, B31.4 and B31.8 equation forms, design-factor limits and the SMTS/3.5 and SMTS/3 stress bases against publisher copies of a named edition (the module records 'edition not checked'); the omission of the mill tolerance for B31.4 and B31.8 against those codes; the Colebrook-White and Swamee-Jain factors against a published Moody chart point (covered by the module tests, not repeated here); NPSHr and the required ratio against a pump maker's data or a Hydraulic Institute edition; the B31.3 clause numbers, the 0.385 boundary and the removal of the S_T/S cap of 6.5 in the 2024 edition against the publisher copy (the module records the cap removal as an assumption); allowable stresses, quality factors and Y for a real material; the ASHRAE 2017 Table 22 bounds and the API RP 14E eq. (2.14) constant against the publisher copies (the module records their locators); constant-viscosity, constant-Z gas flow against a compressible-flow reference; noise, solids and two-phase pressure drop, which the module does not model; the network solver against a published loop example; physical validation against measured head loss; the ideal van 't Hoff osmotic pressure against measured seawater or brine values, concentration polarisation, the temperature correction of permeability, scaling limits and multi-stage arrays (the module does not model these).</p>",
+        f"<p>F15 (fixed). <code>guided_cantilever_leg</code> divided by L² and L³ with no range check, so a leg of 10⁻²⁰⁰ m, which <code>positive</code> accepts, underflowed L² to zero and raised <code>ZeroDivisionError</code>; a leg of 10⁻¹⁶⁰ m gave a subnormal L² and lost precision. Each is now refused: <code>{_escape(ofx['f15_subnormal_leg'])}</code>.</p>"
+        f"<p>F16 (fixed). A leg of 10³⁰⁰ m overflowed L³ in the anchor force and raised <code>OverflowError</code>, not <code>ValueError</code>. It is now refused: <code>{_escape(ofx['f16_huge_leg'])}</code>.</p>"
+        f"<p>F17 (fixed). <code>screen_flexibility</code> converted each item of <code>leg_lengths_m</code> with <code>float()</code> before the positive check, so the string \"6\" was iterated into one 6 m leg, \"60\" would have been read as legs of 6 m and 0 m, and <code>[True]</code> became a 1 m leg. F2 refused the same string form in <code>size_line</code>. A string is now refused whole and each leg is checked before conversion: <code>{_escape(ofx['f17_string_legs'])}</code>; <code>{_escape(ofx['f17_bool_leg'])}</code>. The H18 run is unchanged.</p>"
+        "<p>NOT_EVALUATED: real ASME B16.5 ratings (the module takes them as user input, and the synthetic table here is not one), the B16.5-2013 paragraph numbers and the 'Min. to 100 F' lowest-row rule of later editions against publisher copies; gasket m, y and stress limits, bolt strengths, nut factors, retained-load fractions and the PCC-1-2019 and BPVC VIII-1 Appendix 2 clause numbers against publisher copies or a gasket maker's data; flange rotation, operating bolt stress and joint fatigue, which <code>check_bolt_up</code> does not evaluate. The B31.1, B31.4 and B31.8 equation forms, design-factor limits and the SMTS/3.5 and SMTS/3 stress bases against publisher copies of a named edition (the module records 'edition not checked'); the omission of the mill tolerance for B31.4 and B31.8 against those codes; the Colebrook-White and Swamee-Jain factors against a published Moody chart point (covered by the module tests, not repeated here); NPSHr and the required ratio against a pump maker's data or a Hydraulic Institute edition; the B31.3 clause numbers, the 0.385 boundary and the removal of the S_T/S cap of 6.5 in the 2024 edition against the publisher copy (the module records the cap removal as an assumption); allowable stresses, quality factors and Y for a real material; the ASHRAE 2017 Table 22 bounds and the API RP 14E eq. (2.14) constant against the publisher copies (the module records their locators); constant-viscosity, constant-Z gas flow against a compressible-flow reference; noise, solids and two-phase pressure drop, which the module does not model; the network solver against a published loop example; physical validation against measured head loss; the ideal van 't Hoff osmotic pressure against measured seawater or brine values, concentration polarisation, the temperature correction of permeability, scaling limits and multi-stage arrays (the module does not model these). For the pipe flexibility screen: the B31.3 302.3.5(d) and 319.4.1 clause numbers, eq. (1a) to (1c) and the K1 constant against the publisher copy; the guided-cantilever form against a published piping-flexibility example; bend flexibility and stress intensification factors, growth shared between legs, the sustained stress S_L and the 1.2 maximum of f, which the screen does not evaluate or takes from a secondary source; allowables, modulus and expansion coefficient for a real material; and any stress-analysis program result.</p>",
         "<p>NOT_EVALUATED for the network solver: Net1 with its pump curve and tank (the solver has no pumps, tanks or fixed-head nodes other than the reference node), extended-period runs, Darcy-Weisbach networks against a published Colebrook loop example, and any measured network data.</p>",
         f"<ul><li>[H] {kit.source_link(PACKAGE + '/hydraulics.py')}: Darcy-Weisbach, Colebrook-White, Swamee-Jain, Hazen-Williams and Hardy Cross.</li>"
         f"<li>[N] {kit.source_link(PACKAGE + '/npsh.py')}: pump suction energy balance and total dynamic head.</li>"
@@ -706,9 +796,10 @@ def sections(data):
         f"<li>[F] {kit.source_link(PACKAGE + '/flange_rating.py')}: ASME B16.5-2013 2.1 and 2.4, p. 2; 2.6, pp. 2-3; 8.2.2, p. 14, as the module cites them (rules only; ratings are user input).</li>"
         f"<li>[J] {kit.source_link(PACKAGE + '/bolting.py')}: ASME PCC-1-2019 sections 8, 11 and 12 and Appendix O (O-7 to O-9); ASME BPVC VIII-1-2023 Appendix 2, 2-5(c); ESA/FSA 009/98 (1998) 6.7, as the module cites them.</li>"
         "<li>[E] EPANET Example Network 1, <code>example-networks/Net1.inp</code>, OpenWaterAnalytics/EPANET on GitHub (branch dev, retrieved 2026-12-25), sections [JUNCTIONS] and [PIPES]; EPANET 2.2 solution through wntr 1.5.0 in <code>tests/process_piping/data/epanet_net1_reference.json</code>, regenerated by <code>tests/process_piping/data/epanet_net1_reference.py</code>.</li>"
+        f"<li>[X] {kit.source_link(PACKAGE + '/pipe_flexibility.py')}: ASME B31.3-2024 304.1.2(a) eq. (3a), 302.3.5(d) eq. (1a) and (1b), 319.4.1, and the fixed-guided beam M = 6 E I δ/L², as the module cites them (K1 is caller input).</li>"
         f"<li>[C] {kit.source_link(PACKAGE + '/_basis.py')}: public citation register and scalar checks.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
-        "<li>[H1] to [H17]: hand calculations and the cross-solver check in section 5.</li></ul>",
+        "<li>[H1] to [H18]: hand calculations and the cross-solver check in section 5.</li></ul>",
     ]
 
 
