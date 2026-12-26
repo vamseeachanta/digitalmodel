@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tank gauging module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Tank gauging module report</h1>
+<p>Sounding and ullage to volume, mass and a small-angle free-surface GM loss; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic prismatic box tank 10 m long, 8 m wide and 5 m high, a sounding of 2.35 m gives an ullage of 2.65 m and a volume of 188.000 m³ from a six-row sounding table; an ullage table of the same tank gives the same volume, and both inverses return the reading [H, S]. At 35 °C a liquid of 850 kg/m³ at 15 °C with β = 9.0 × 10⁻⁴ /°C has a density of 834.9705 kg/m³ and a mass of 156974.5 kg. The slack-tank free-surface moment is 356254.1 kg m, a GM loss of 0.017813 m on a displacement of 20 000 t [H, S]. Every value agrees with the closed forms of section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found no defect that changes a result. The eight refused inputs in Table 6 each raise ValueError. One open finding is recorded: the public functions accept numeric strings (F1). The module computes geometry, mass and a textbook GM loss only; no stability criterion, custody-transfer correction or real calibration is supplied.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report: public API inventory, one synthetic box tank worked by hand from sounding to GM loss, a sounding and an ullage calibration of the same tank, a qualified trim/list correction table, a breadth sweep of the free-surface moment and the recorded refusals. The code review found no defect that changes a result; one open finding (numeric strings accepted at the public API) is recorded.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/naval_architecture/tank_gauging</code> converts a tank-axis sounding or ullage into volume through a bounded piecewise-linear calibration, corrects a gauge reading for a planar sloped surface or by qualified correction columns, converts volume to mass at a stated density and returns the small-angle free-surface loss of a rectangular slack tank [S]. This report covers every public name in the package <code>__all__</code>, one worked example, one sweep and the refused inputs. The package <a href="../../../../src/digitalmodel/naval_architecture/tank_gauging/docs/agent-pack.md">agent pack</a> lists the same entry points [S].</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a vessel, a tank calibration or a liquid specification; β = 9.0 × 10⁻⁴ /°C is an arithmetic input, not a property of a named liquid. The module supplies no default density or coefficient.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Tank length L, breadth B, reference height H</td><td>10.0; 8.0; 5.0</td><td>m</td><td>[H]</td></tr>
+<tr><td>Calibration rows (depth)</td><td>0.0, 1.0, 2.0, 3.0, 4.0, 5.0</td><td>m</td><td>[H]; volume = L B d</td></tr>
+<tr><td>Sounding h</td><td>2.35</td><td>m</td><td>[H]</td></tr>
+<tr><td>Gauge offsets x, y from the tank centre</td><td>4.0; 3.0</td><td>m</td><td>[H]</td></tr>
+<tr><td>Surface slopes trim, list</td><td>0.5; 1.0</td><td>deg</td><td>[H]</td></tr>
+<tr><td>Correction columns, trim and list (every row)</td><td>-0.0500; -0.0375</td><td>m</td><td>[H]; qualified at trim 0.5, list 1.0 deg</td></tr>
+<tr><td>Reference density and temperature</td><td>850; 15</td><td>kg/m³; °C</td><td>[H]</td></tr>
+<tr><td>Measured temperature; β</td><td>35; 9.0e-4</td><td>°C; 1/°C</td><td>[H]</td></tr>
+<tr><td>Displacement mass Δ</td><td>20000000</td><td>kg</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Ullage and sounding are complements on a common datum: u = H − h. Calibration lookup is the two-point line between bracketing rows, V = V₀ + (d − d₀)(V₁ − V₀)/(d₁ − d₀); depths and volumes must be strictly monotonic, so the inverse is unique; queries outside the measured rows raise ValueError [S]. The module cites OpenStax Precalculus 2e (2021) §2.1 for the line [S].</p>
+<p>A planar surface rising towards +x and +y by the trim and list slopes gives h_g = h_c + x tan(trim) + y tan(list), so the centre sounding subtracts the two terms [S]. Correction columns are signed additions to the raw reading at exactly one qualified attitude, d_ref = d_g + c_trim(d_g) + c_list(d_g); no interpolation between attitudes is offered [S].</p>
+<p>Constant mass under linear volume expansion ΔV = β V ΔT gives ρ = ρ_ref / (1 + β (T − T_ref)); m = ρ V (module cites OpenStax University Physics vols. 1 and 2) [S]. For a rectangular slack surface, the second moment of the surface about its centreline is ∫ y² dA = L B³ / 12, so the free-surface mass moment is ρ L B³ / 12 and the GM loss is that moment divided by the displacement mass (module cites USNA EN400, Summer 2020, §4.8.3 to §4.8.3.1) [S]. The integral is reworked here: ∫ from −B/2 to B/2 of y² L dy = L B³ / 12 [H].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>CalibrationTable</code></td><td>Rows (depth [m], volume [m³]); reading kind sounding or ullage; reference height [m]; optional signed trim and list correction columns [m] at one attitude [deg].</td><td>Immutable table: volume_at, depth_at_volume, corrected_depth_at, volume_at_gauge, from_csv, from_yaml. Piecewise-linear; extrapolation refused. [S]</td></tr><tr><td><code>sounding_to_ullage</code></td><td>Sounding and reference height [m].</td><td>Ullage u = H − h [m]. [S]</td></tr><tr><td><code>ullage_to_sounding</code></td><td>Ullage and reference height [m].</td><td>Sounding h = H − u [m]. [S]</td></tr><tr><td><code>centre_sounding</code></td><td>Gauge sounding and height [m]; gauge offsets x, y [m]; surface slopes trim, list [deg].</td><td>Centre sounding h_c = h_g − x tan(trim) − y tan(list) [m]. [S]</td></tr><tr><td><code>density_at_temperature</code></td><td>Reference density [kg/m³]; reference and measured temperature [°C]; volumetric coefficient β [1/°C].</td><td>ρ = ρ_ref / (1 + β (T − T_ref)) [kg/m³]. [S]</td></tr><tr><td><code>liquid_mass_kg</code></td><td>Volume [m³]; density at the same condition [kg/m³].</td><td>Mass m = ρ V [kg]. [S]</td></tr><tr><td><code>gm_loss_m</code></td><td>Free-surface mass moment [kg m]; displacement mass [kg].</td><td>GM loss FSM / Δ [m]. [S]</td></tr><tr><td><code>rectangular_free_surface_moment_kg_m</code></td><td>Length and transverse breadth [m]; density [kg/m³]; fill state slack, empty or pressed_full.</td><td>ρ L B³ / 12 [kg m] when slack; 0 when empty or pressed full. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Plan area L B = 10 × 8 = 80 m². Sounding table rows V = 80 d. Ullage u = 5 − 2.35 = 2.65 m. Volume at h = 2.35 m, between rows 2 m (160 m³) and 3 m (240 m³): 160 + 0.35 × 80 = 188 m³. The ullage table rows are V = 80 (5 − u); at u = 2.65 m it gives 80 × 2.35 = 188 m³. Inverting 188 m³ returns 2.35 m and 2.65 m [H].</p>
+<p>Gauge correction: tan 0.5° = 0.0087269, tan 1.0° = 0.0174551; h_c = 2.35 − 4 × 0.0087269 − 3 × 0.0174551 = 2.262727 m, a volume of 181.0182 m³ [H]. Correction columns: d_ref = 2.35 − 0.05 − 0.0375 = 2.2625 m, a volume of 181.0 m³ [H]. The two corrections are alternatives and are not both applied [S].</p>
+<p>Density: 1 + 9.0e-4 × 20 = 1.018; ρ = 850 / 1.018 = 834.9705 kg/m³; mass 188 × 834.9705 = 156 974.5 kg. Free surface: ρ L B³ / 12 = 834.9705 × 10 × 512 / 12 = 356 254.1 kg m; GM loss = 356 254.1 / 20 000 000 = 0.017813 m. Empty and pressed-full states return 0 [H, S].</p>
+<table><thead><tr><th>Quantity</th><th>API value</th><th>Unit</th></tr></thead><tbody>
+<tr><td>Ullage</td><td>2.650000</td><td>m</td></tr>
+<tr><td>Volume, sounding table; ullage table</td><td>188.000000; 188.000000</td><td>m³</td></tr>
+<tr><td>Inverse sounding; inverse ullage</td><td>2.350000; 2.650000</td><td>m</td></tr>
+<tr><td>Centre sounding; its volume</td><td>2.262727; 181.018187</td><td>m; m³</td></tr>
+<tr><td>Column-corrected depth; its volume</td><td>2.262500; 181.000000</td><td>m; m³</td></tr>
+<tr><td>Density at 35 °C</td><td>834.970530</td><td>kg/m³</td></tr>
+<tr><td>Mass</td><td>156974.460</td><td>kg</td></tr>
+<tr><td>Free-surface moment; GM loss</td><td>356254.093; 0.017813</td><td>kg m; m</td></tr>
+</tbody></table>
+<p class="caption">Table 4. Worked-example values from the public API.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_tank_gauging_module_report.py</code> recomputes every worked value from the closed forms of section 5, on both the committed <a href="results.json">results.json</a> and a fresh API call, shows that a 0.1 % error in the free-surface moment fails the oracle, rebuilds the report byte for byte and checks the manifest digests [T]. The package tests (<code>tests/naval_architecture/test_tank_calibration.py</code>, <code>test_tank_corrections.py</code>, <code>test_tank_contents.py</code>, <code>test_tank_free_surface.py</code>) cover the same functions with their own hand checks and refusals [T]. The comparator class is closed-form hand calculation; no measured tank table or cross-solver comparison exists for this module.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Breadth B [m]</th><th>Free-surface moment [kg m]</th><th>GM loss [m]</th></tr></thead><tbody><tr><td>2.0</td><td>5566.5</td><td>0.000278</td></tr><tr><td>4.0</td><td>44531.8</td><td>0.002227</td></tr><tr><td>6.0</td><td>150294.7</td><td>0.007515</td></tr><tr><td>8.0</td><td>356254.1</td><td>0.017813</td></tr><tr><td>10.0</td><td>695808.8</td><td>0.034790</td></tr></tbody></table>
+<p class="caption">Table 5. Breadth sweep at L = 10 m, ρ = 834.9705 kg/m³, Δ = 20 000 t. Doubling B multiplies the moment by 8.</p>
+<figure><svg viewBox="0 0 720 210" role="img" aria-label="GM loss against tank breadth"><polyline points="70.0,168.9 210.0,161.0 350.0,139.8 490.0,98.3 630.0,30.0" fill="none" stroke="var(--brand)" stroke-width="2"/><circle cx="70.0" cy="168.9" r="4" fill="var(--brand)"/><circle cx="210.0" cy="161.0" r="4" fill="var(--brand)"/><circle cx="350.0" cy="139.8" r="4" fill="var(--brand)"/><circle cx="490.0" cy="98.3" r="4" fill="var(--brand)"/><circle cx="630.0" cy="30.0" r="4" fill="var(--brand)"/><line x1="70" y1="170" x2="630" y2="170" stroke="currentColor"/><line x1="70" y1="30" x2="70" y2="170" stroke="currentColor"/><text x="60" y="195">B = 2 m</text><text x="590" y="195">B = 10 m</text><text x="5" y="34">0.0348 m</text><text x="30" y="174">0</text></svg><figcaption>Figure 1. GM loss against tank breadth from the public API; the curve follows B³ [H, S].</figcaption></figure>
+<table><thead><tr><th>Refused input</th><th>Raised</th></tr></thead><tbody><tr><td>sounding above the reference height (5.100 m in a 5 m tank)</td><td><code>ValueError</code></td></tr><tr><td>volume query past the last calibration row (401 m³)</td><td><code>ValueError</code></td></tr><tr><td>correction at an attitude other than the qualified one (trim 1.0 deg)</td><td><code>ValueError</code></td></tr><tr><td>ullage table with volume rising with ullage</td><td><code>ValueError</code></td></tr><tr><td>surface slope of 90 deg</td><td><code>ValueError</code></td></tr><tr><td>boolean density</td><td><code>ValueError</code></td></tr><tr><td>fill state not stated as slack, empty or pressed_full</td><td><code>ValueError</code></td></tr><tr><td>negative free-surface moment</td><td><code>ValueError</code></td></tr></tbody></table>
+<p class="caption">Table 6. Inputs the module refuses, with the exception class raised by the public API.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, open.</b> The shared <code>finite</code> check converts any value with <code>float()</code>, so the public functions accept numeric strings: <code>liquid_mass_kg("2", 1000.0)</code> returns 2000.0 kg [S]. <code>from_csv</code> depends on that conversion for CSV cells, so a change needs a separate parse step for files; it is left for a decision.</li>
+<li><b>F2, open.</b> The free-surface loss is static and small-angle for one rectangular surface without roof or bottom clipping; sloshing, baffles, subdivided tanks and large angles are NOT_EVALUATED [S].</li>
+<li><b>F3, open.</b> The cited textbook sections (OpenStax Precalculus 2e §2.1 and §5.4, University Physics vol. 1 §14.1 and vol. 2 §1.3, USNA EN400 §4.8.3) are named by the module; this report reworks the relations independently in section 4 but did not re-read those pages [S, H].</li>
+<li>NOT_EVALUATED: intact or damage stability criteria, custody-transfer volume correction factors, real calibration tables, wedge corrections in clipped tanks, pressure effects on density and any classification acceptance check.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F1 needs a decision: refuse strings at the public functions and parse CSV cells explicitly in <code>_read_rows</code>. A non-rectangular free-surface moment (from a table of surface breadths) would extend the GM loss beyond box tanks; it is recommended as a separate issue with a published worked example.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report: public API inventory, one synthetic box tank worked by hand from sounding to GM loss, a sounding and an ullage calibration of the same tank, a qualified trim/list correction table, a breadth sweep of the free-surface moment and the recorded refusals. The code review found no defect that changes a result; one open finding (numeric strings accepted at the public API) is recorded.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the derivations in sections 4 and 5.</li>
+<li>[S] Module source and its cited texts; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/naval_architecture/tank_gauging/__init__.py</code>; SHA-256: <code>281fd5a825cf0f584aa8cbc89abde2f108f2a75a575bb9c4cca7998c824420c7</code></li><li><code>src/digitalmodel/naval_architecture/tank_gauging/calibration.py</code>; SHA-256: <code>582dac3eca9d522e2b9c10937054f660057afb4edc7eb09567362d9fdab8f0d2</code></li><li><code>src/digitalmodel/naval_architecture/tank_gauging/contents.py</code>; SHA-256: <code>9922647acd9261b07acdfcc0a770d74440e593d343fb788b288de8719b091abe</code></li><li><code>src/digitalmodel/naval_architecture/tank_gauging/free_surface.py</code>; SHA-256: <code>1e92363f48557b7482c43af6f6a284165fa09c7edcbf2245d0a5281b7871ac7a</code></li><li><code>src/digitalmodel/naval_architecture/tank_gauging/docs/agent-pack.md</code>; SHA-256: <code>bc0e17ca348cafc9d8398d976196f1ab1cc12b40c70f464bfdebe7d2e52bc45b</code></li><li><code>scripts/reports/build_tank_gauging_module_report.py</code>; SHA-256: <code>68010336e9246f4508fbdc2a25e269be119c25525299c5475b7f8a28501e6c0d</code></li><li><code>tests/reporting/test_tank_gauging_module_report.py</code>; SHA-256: <code>b72056b4d4a03fb9cdded48626fe1f775598fbbf27f497b493a5a966485f5889</code></li><li><code>tests/naval_architecture/test_tank_calibration.py</code>; SHA-256: <code>46631a07edda781d610de2f3590119bbe768253715890f7f09f414381364b867</code></li><li><code>tests/naval_architecture/test_tank_corrections.py</code>; SHA-256: <code>0d2af985492b15bc97ae5c352fb94eb9a6da99812a4a9549370a0615efa94b80</code></li><li><code>tests/naval_architecture/test_tank_contents.py</code>; SHA-256: <code>e98ad9198506db8fb06f7598594df807a281bd3a026beda367fad82c0d3b3217</code></li><li><code>tests/naval_architecture/test_tank_free_surface.py</code>; SHA-256: <code>eaff33d48f76cd254b31d5d045627c39f996f9b46b6ee958f31079868fce3cca</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"breadth_sweep": [{"breadth_m": 2.0, "free_surface_moment_kg_m": 5566.470203012443, "gm_loss_m": 0.00027832351015062213}, {"breadth_m": 4.0, "free_surface_moment_kg_m": 44531.76162409954, "gm_loss_m": 0.002226588081204977}, {"breadth_m": 6.0, "free_surface_moment_kg_m": 150294.69548133595, "gm_loss_m": 0.007514734774066797}, {"breadth_m": 8.0, "free_surface_moment_kg_m": 356254.09299279633, "gm_loss_m": 0.017812704649639816}, {"breadth_m": 10.0, "free_surface_moment_kg_m": 695808.7753765554, "gm_loss_m": 0.03479043876882777}], "finding_f1_string_volume_mass_kg": 2000.0, "inputs": {"breadth_m": 8.0, "displacement_kg": 20000000.0, "expansion_coefficient_per_c": 0.0009, "gauge_x_m": 4.0, "gauge_y_m": 3.0, "height_m": 5.0, "length_m": 10.0, "list_correction_m": -0.0375, "list_deg": 1.0, "reference_density_kg_m3": 850.0, "reference_temperature_c": 15.0, "sounding_m": 2.35, "sweep_breadth_m": [2.0, 4.0, 6.0, 8.0, 10.0], "table_depths_m": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0], "temperature_c": 35.0, "trim_correction_m": -0.05, "trim_deg": 0.5}, "refusals": [{"case": "sounding above the reference height (5.100 m in a 5 m tank)", "raised": "ValueError"}, {"case": "volume query past the last calibration row (401 m\u00b3)", "raised": "ValueError"}, {"case": "correction at an attitude other than the qualified one (trim 1.0 deg)", "raised": "ValueError"}, {"case": "ullage table with volume rising with ullage", "raised": "ValueError"}, {"case": "surface slope of 90 deg", "raised": "ValueError"}, {"case": "boolean density", "raised": "ValueError"}, {"case": "fill state not stated as slack, empty or pressed_full", "raised": "ValueError"}, {"case": "negative free-surface moment", "raised": "ValueError"}], "worked": {"centre_sounding_m": 2.262727334052312, "centre_volume_m3": 181.01818672418494, "corrected_depth_m": 2.2625, "corrected_volume_m3": 181.0, "density_kg_m3": 834.9705304518664, "empty_fsm_kg_m": 0.0, "free_surface_moment_kg_m": 356254.09299279633, "gm_loss_m": 0.017812704649639816, "inverse_sounding_m": 2.35, "inverse_ullage_m": 2.65, "mass_kg": 156974.45972495087, "pressed_full_fsm_kg_m": 0.0, "sounding_from_ullage_m": 2.35, "ullage_m": 2.65, "ullage_table_volume_m3": 188.0, "volume_m3": 188.0}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report: public API inventory, one synthetic box tank worked by hand from sounding to GM loss, a sounding and an ullage calibration of the same tank, a qualified trim/list correction table, a breadth sweep of the free-surface moment and the recorded refusals. The code review found no defect that changes a result; one open finding (numeric strings accepted at the public API) is recorded.", "date": "2026-12-25", "revision": "A"}]</script></body></html>
