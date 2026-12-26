@@ -11,8 +11,8 @@ Six K 5.6 heads at 100 ft2 each, density 0.20 gpm/ft2, C = 120, 1 in.
 The text gives the riser-nipple tee as 5 ft but prints 1.78 psi, which is
 6 ft x 0.296 psi/ft; Table 1 lists that tee as 6 ft. The tests use Table 1.
 
-The screen itself carries the whole design-area flow over one path (an upper
-bound), so it cannot rebuild a tree. These tests check the pieces it is made
+The screen bounds path friction at fixed inlet flow, bore and C. It cannot
+rebuild a tree. These tests check the pieces it is made
 of, the remote sprinkler pressure ``(q / K)^2``, the Hazen-Williams loss and
 the 0.433 psi/ft elevation term, against every printed node of the example.
 """
