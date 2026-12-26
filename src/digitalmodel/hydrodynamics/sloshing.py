@@ -47,6 +47,8 @@ References
 from __future__ import annotations
 
 import math
+import struct
+import sys
 import warnings
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -109,7 +111,11 @@ def _require_finite_positive(**values: float) -> None:
     for name, value in values.items():
         if isinstance(value, bool) or not isinstance(value, Real):
             raise ValueError(f"{name} must be a finite positive number, got {value!r}")
-        if not (math.isfinite(value) and value > 0):
+        try:
+            valid = math.isfinite(value) and value > 0
+        except OverflowError:  # integers outside the floating-point range
+            valid = False
+        if not valid:
             raise ValueError(f"{name} must be a finite positive number, got {value!r}")
 
 
@@ -205,8 +211,7 @@ def api650_convective_period(diameter: float, fill_height: float) -> float:
 #: Fill fractions accepted by the equivalent-rectangle method.
 OVAL_FILL_LIMITS = (0.02, 0.98)
 
-#: Fill fractions over which the stated accuracy holds; outside it a warning is
-#: issued (#6295).
+#: Inclusive screening interval. Accuracy below is for a circle only (#6295).
 OVAL_FILL_VALID = (0.15, 0.75)
 
 
@@ -241,35 +246,34 @@ def oval_tank_periods(
     ``width`` and ``height`` are the full cross-section dimensions; a horizontal
     circular cylinder is the special case ``width == height == diameter``.
 
-    Validity (``OVAL_FILL_VALID``, fill_fraction 0.15-0.75): for a circle,
-    checked against a Rayleigh-Ritz solution of the exact linear potential-flow
-    problem (#6295), the periods of modes 1-4 are within 7% over fill 0.15-0.5
-    and within 1.1% at half fill (exact omega^2 R/g = 1.3557, 4.651, 7.820,
-    10.97).  Below fill 0.15 the error grows to about 10% (mode 1) and 12%
-    (modes 2-4) at fill 0.02, so a fill outside ``OVAL_FILL_VALID`` issues a
-    UserWarning.  Near a full tank the free-surface width ``b_s`` collapses and
-    the approximation over-predicts the frequency; those high-fill / violent
-    cases are the ones a VOF free-surface CFD run resolves.
+    An accepted fill outside ``OVAL_FILL_VALID`` (0.15-0.75 inclusive) issues a
+    UserWarning. For a circle, a Rayleigh-Ritz solution of the linear
+    potential-flow problem (#6295) gives period errors below 7% for modes
+    1-4 at the fills tested in this interval. At half fill the largest
+    error is 1.15% (reference omega^2 R/g = 1.3557, 4.651, 7.820, 10.97).
+    At fill 0.02 the signed period errors are about +10%, -9%, -12%, -12%.
+    At 0.98 the fundamental period is about 11% high (frequency too low).
+    Accuracy for other aspect ratios and higher modes is not established.
 
-    Higher modes: the periods of modes 2 and up rise with fill below about half
-    fill while mode 1 falls.  This is physical, not an artefact: the exact
-    periods do the same, tending at a nearly empty tank to the shallow-water
-    limit omega^2 R/g = n(n + 1)/2 (6, 15, 28 for n = 3, 5, 7), which lies above
-    the half-fill values.  A lookup that assumes every period falls with fill
-    holds for mode 1 only.
+    For a circle, the fundamental period falls as fill increases. The rise
+    in periods 2-4 from low fill is physical. Their linear reference peaks
+    occur near fills 0.418, 0.462 and 0.474, earlier than the rectangle
+    predicts. In the shallow-water limit the circular section approaches a
+    parabola and omega^2 R/g tends to n(n + 1)/2 (1, 6, 15, 28 for the odd
+    orders n = 1, 3, 5, 7). Only the fundamental lies below its half-fill
+    eigenvalue in this limit.
 
     A fill outside ``OVAL_FILL_LIMITS`` raises ValueError; it used to return the
     periods of the nearest limit (HY-19).
     """
-    if width <= 0 or height <= 0:
-        raise ValueError("width and height must be positive")
-    _require_finite_positive(width=width, height=height, g=g)
+    _require_finite_positive(width=width, height=height, g=g, fill_fraction=fill_fraction)
     if not OVAL_FILL_LIMITS[0] <= fill_fraction <= OVAL_FILL_LIMITS[1]:
         raise ValueError(
             f"fill_fraction must be in [{OVAL_FILL_LIMITS[0]}, {OVAL_FILL_LIMITS[1]}], "
             f"got {fill_fraction!r}: the free-surface width vanishes towards empty and full"
         )
-    _require_n_modes(n_modes)
+    # Each returned list entry needs at least one pointer.
+    _require_n_modes(n_modes, sys.maxsize // struct.calcsize("P"))
     if not OVAL_FILL_VALID[0] <= fill_fraction <= OVAL_FILL_VALID[1]:
         warnings.warn(
             f"fill_fraction {fill_fraction!r} is outside the equivalent-rectangle "
@@ -279,6 +283,8 @@ def oval_tank_periods(
             stacklevel=2,
         )
     _, b_s, h_eq = _ellipse_equivalent_rectangle(width, height, fill_fraction)
+    if b_s == 0:
+        raise ValueError("width is too small to resolve the free surface")
     periods: List[float] = []
     n = 1
     while len(periods) < n_modes:
