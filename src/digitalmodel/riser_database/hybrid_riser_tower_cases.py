@@ -661,6 +661,16 @@ def _bundle_ends(H: float, v_base: float, w: float, length: float, ea: float
     return _elastic_catenary_ends(H, v_base, w, length, ea)
 
 
+def _jumper_is_slack(jumper: dict[str, Any], can_shift_m: list[float]) -> bool:
+    """True when the jumper is longer than its chord with End B moved by ``can_shift_m``."""
+    from digitalmodel.riser_database.flexible_jumper_cases import end_positions_m
+
+    length = sum(float(s["length_m"]) for s in jumper["sections"])
+    a_end, b_end = end_positions_m(jumper)
+    b_end = [b + d for b, d in zip(b_end, can_shift_m)]
+    return length > math.dist(a_end, b_end) * (1.0 + 1e-9)
+
+
 def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
                       riser_contents_density_kg_m3: float | None = None, *,
                       tolerance_m: float = 1e-9, max_iterations: int = 500
@@ -681,7 +691,9 @@ def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
     the form of :func:`jumper_can_load`) with base tension ``V_top - w L`` and
     span along the direction of ``H``, which places its top and so the can.
     The shift is iterated (fixed point) until it changes by less than
-    ``tolerance_m``.
+    ``tolerance_m``. The step is safeguarded: the relaxation is halved when
+    the change grows, and a step that would make any jumper taut (no longer
+    than its chord) is halved until every jumper hangs slack.
 
     ``jumpers`` may be empty: the bundle then stands vertical above its base.
     Refuses lines of different length, jumpers of another can and a base
@@ -718,6 +730,7 @@ def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
     buoyancy = can_net_buoyancy_n(row)
 
     shift = [0.0, 0.0, 0.0]
+    relaxation, previous_change = 1.0, None
     for iteration in range(1, max_iterations + 1):
         loads = [jumper_can_load(j, can_shift_m=shift) for j in jumpers]
         fx = sum(ld["horizontal_tension_n"] * ld["horizontal_direction_on_can"][0] for ld in loads)
@@ -733,9 +746,23 @@ def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
         top = [base[0] + span * ux, base[1] + span * uy, base[2] + rise]
         new = [top[i] - top_on_can[i] - initial[i] for i in range(3)]
         change = math.dist(new, shift)
-        shift = new
         if change < tolerance_m:
+            shift = new
             break
+        # Safeguarded step (#8322 review): halve the relaxation when the map
+        # overshoots, and shorten a step that would turn any jumper taut.
+        if previous_change is not None and change > previous_change:
+            relaxation *= 0.5
+        previous_change = change
+        step = [relaxation * (new[i] - shift[i]) for i in range(3)]
+        for _ in range(60):
+            trial = [shift[i] + step[i] for i in range(3)]
+            if all(_jumper_is_slack(j, trial) for j in jumpers):
+                break
+            step = [0.5 * s for s in step]
+        else:
+            raise ValueError("no can step keeps every jumper longer than its chord")
+        shift = trial
     else:
         raise ValueError(f"can offset did not converge in {max_iterations} iterations")
     loads = [jumper_can_load(j, can_shift_m=shift) for j in jumpers]

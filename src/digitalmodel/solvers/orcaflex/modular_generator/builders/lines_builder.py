@@ -154,9 +154,19 @@ class LinesBuilder(BaseBuilder):
             "ConnectionInitialArclength, ConnectionPayoutRate, "
             "ConnectionShortestViableSegmentFactor, ConnectionApplyRamp, "
             "ConnectionUseSmoothGrowth": connection_data["arclength"],
-            # Segment data (multi-column format)
-            "LineType, Length, TargetSegmentLength": segment_data,
         }
+        if any(segment.number_of_segments is not None for segment in segments):
+            # A section given by segment count (a tensioner slider, #7300) is
+            # written in the per-section form of the source E02/E03 models.
+            line_def["Sections"] = [
+                {"LineType": segment.type, "Length": segment.length,
+                 **({"NumberOfSegments": segment.number_of_segments}
+                    if segment.number_of_segments is not None else
+                    {"TargetSegmentLength": segment.segment_length})}
+                for segment in segments]
+        else:
+            # Segment data (multi-column format)
+            line_def["LineType, Length, TargetSegmentLength"] = segment_data
 
         if self.spec.equipment.jlay is not None:
             # The J-lay End B seed takes the pipe empty (jlay_seed); state it
@@ -292,7 +302,7 @@ class LinesBuilder(BaseBuilder):
         # alone sets the contact radius; unused coating alternatives do not (#4954).
         coated_radius = pipeline.dimensions.outer_diameter / 2
         coated_radius += sum(
-            layer[0] for layer in self._segment_coating_layers("S-lay endpoint seed")[-1]
+            layer[0] for layer in self._segment_coating_layers("S-lay endpoint seed", last_only=True)[-1]
         )
         if height <= 0 or span <= 0:
             raise ValueError("S-lay endpoint height must be positive and below pipe length")
@@ -310,11 +320,14 @@ class LinesBuilder(BaseBuilder):
                 ["Anchored", end_b_x, end_b_y, end_b_z, 180,
                  90 + self.spec.environment.seabed.slope, 0, None]]
 
-    def _segment_coating_layers(self, purpose: str) -> list[list[list[float]]]:
+    def _segment_coating_layers(self, purpose: str, *,
+                                last_only: bool = False) -> list[list[list[float]]]:
         """Coating layers [thickness, density] of each pipeline segment.
 
         Resolved through the emitted line types and coating data, so a weight
         coating counts only on the segments whose line type uses it (#4954).
+        ``last_only`` resolves the End B segment alone. A General-category
+        segment (a tensioner slider, #7300) has no pipe coating and is refused.
         """
         from .context import BuilderContext
         from .linetype_builder import LineTypeBuilder
@@ -327,7 +340,15 @@ class LinesBuilder(BaseBuilder):
         line_types = {entry["Name"]: entry
                       for entry in LineTypeBuilder(self.spec, context).build()["LineTypes"]}
         segment_layers = []
-        for segment in self.spec.pipeline.segments:
+        general = self.spec.pipeline.general_line_type_names()
+        segments = self.spec.pipeline.segments
+        for segment in (segments[-1:] if last_only else segments):
+            if segment.type in general:
+                raise ValueError(
+                    f"{purpose} takes the pipe as uniform, but segment line type "
+                    f"{segment.type!r} is a General-category line type (a tensioner "
+                    "slider) with no pipe coating; the seed is not established: "
+                    "give the End B position (slay_end_b_x)")
             reference = line_types[segment.type]["CoatingThickness"]
             if reference not in coatings:
                 raise ValueError(f"{purpose} has an unresolved coating: {reference}")
