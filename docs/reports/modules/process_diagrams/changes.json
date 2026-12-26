@@ -20,7 +20,7 @@
     "revision": "D"
   },
   {
-    "change": "Records inline SVG output and input checks for marker IDs and control valves and flags blank fail actions (#6324). The worked results are unchanged.",
+    "change": "Records inline SVG output and input checks for marker IDs and control valves and flags blank fail actions and collapsed valve edges (#6324). The worked results are unchanged.",
     "date": "2026-12-26",
     "revision": "E"
   }

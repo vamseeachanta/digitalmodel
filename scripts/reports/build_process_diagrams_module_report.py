@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="1ef7274e8364c5dc052c01b9873b8f8b93991602",
+    reviewed_revision="2c7eaf5cb2af4ebadb5f2cb01ba20eb6db83a799",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -41,7 +41,7 @@ SPEC = kit.ReportSpec(
               "the same reviewed sources as branch commit e656e188. No reported value changes."},
              {"revision": "E", "date": "2026-12-26", "change":
               "Records inline SVG output and input checks for marker IDs and control valves "
-              "and flags blank fail actions (#6324). The worked results are unchanged."}],
+              "and flags blank fail actions and collapsed valve edges (#6324). The worked results are unchanged."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2 and F4 and open findings F3 and F5. All inputs\n"

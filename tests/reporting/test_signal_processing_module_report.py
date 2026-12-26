@@ -171,3 +171,23 @@ def test_detrended_dc_rounds_only_numerical_noise(monkeypatch, dc, expected):
 
     monkeypatch.setattr(SpectralAnalyzer, "compute_spectrum", with_residual)
     assert builder().calculate()["fft"]["linear_detrend_dc"] == expected
+
+
+@pytest.mark.parametrize("amplitude", [1.950410587205049, 1.9504105872050492])
+def test_detrended_sine_rebuild_agrees_across_platforms(monkeypatch, tmp_path, amplitude):
+    from digitalmodel.signal_processing.signal_analysis.core import SpectralAnalyzer
+
+    compute = SpectralAnalyzer.compute_spectrum
+
+    def with_amplitude(self, signal, **kwargs):
+        spectrum = compute(self, signal, **kwargs)
+        if kwargs.get("detrend", "linear") == "linear":
+            spectrum.loc[spectrum.index[5], "magnitude"] = amplitude
+        return spectrum
+
+    monkeypatch.setattr(SpectralAnalyzer, "compute_spectrum", with_amplitude)
+    builder().build(tmp_path)
+    fft = json.loads((tmp_path / "results.json").read_text())["fft"]
+    assert fft["linear_detrend_sine_amplitude"] == 1.95041058720505
+    for name in ARTIFACTS:
+        assert (tmp_path / name).read_bytes() == (REPORT / name).read_bytes(), name

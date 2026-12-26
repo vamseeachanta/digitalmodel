@@ -10,7 +10,7 @@
     "revision": "B"
   },
   {
-    "change": "Round the detrended DC residual to 14 decimal places for reproducible builds (#6324).",
+    "change": "Round both linearly detrended amplitudes to 14 decimal places for reproducible builds (#6324).",
     "date": "2026-12-26",
     "revision": "C"
   }
