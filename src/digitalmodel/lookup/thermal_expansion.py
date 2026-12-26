@@ -76,6 +76,7 @@ assumed typical C-Mn steel values (alpha is the module default).
 from __future__ import annotations
 
 import math
+from numbers import Integral
 from typing import Mapping, Optional, Sequence
 
 from digitalmodel.common import validate
@@ -181,7 +182,7 @@ OUTPUTS = (
     "von_mises_ratio",
 )
 
-# Input-check gaps found by range_probes, with the issue that records each.
+# Historical probe issues resolved by #6397. Omitted bore area is now inferred.
 KNOWN_CAUSES: dict = {
     ("PipeSection.fully_restrained_thermal_force", "temperature_rise_K=True"): 6352,
     ("effective_driving_force", "temperature_rise_K=True"): 6352,
@@ -190,7 +191,7 @@ KNOWN_CAUSES: dict = {
     ("friction_force_per_length", "axial_friction=True"): 6352,
     ("anchor_length", "restrained_force_N=True"): 6352,
     ("feed_in_per_buckle", "post_buckle_force_N=True"): 6352,
-    ("effective_driving_force", "internal_pressure_pa=1e7, internal_area_m2 left at 0"): 6353,
+    ("effective_driving_force", "internal_pressure_pa=1e7, internal_area_m2 omitted"): 6353,
     ("effective_driving_force", "internal_area_m2=10 (larger than the 0.3239 m pipe)"): 6353,
     ("anchor_length", "restrained_force_N=1e300, friction_N_m=1e-300"): 6354,
     ("feed_in_per_buckle", "restrained_force_N=1e300, friction 1e-10, E A = 1"): 6354,
@@ -216,25 +217,20 @@ def thermal_cell(
     smys = validate.positive("smys_mpa", smys_mpa)
     dp = validate.non_negative("delta_p_mpa", delta_p_mpa) * 1e6
     dt = validate.non_negative("delta_t_k", delta_t_k)
-    lay = validate.non_negative("lay_tension_mn", lay_tension_mn) * 1e6
+    lay_mn = validate.non_negative("lay_tension_mn", lay_tension_mn)
     mu = validate.positive("axial_friction", axial_friction)
     w = validate.positive("submerged_weight_n_m", submerged_weight_n_m)
     wt = od / dt_ratio
-    pipe = PipeSection.from_dimensions(
-        e_modulus_pa=E_PA, od_m=od, wt_m=wt, submerged_weight_N_m=w,
-        thermal_expansion_per_K=ALPHA_PER_K,
-    )
+    try:
+        pipe = PipeSection.from_dimensions(
+            e_modulus_pa=E_PA, od_m=od, wt_m=wt, submerged_weight_N_m=w,
+            thermal_expansion_per_K=ALPHA_PER_K,
+        )
+    except OverflowError as exc:
+        raise ValueError("od_m is too large for section properties") from exc
     a_s = pipe.area_m2
     a_i = math.pi / 4.0 * (od - 2.0 * wt) ** 2
     thermal = pipe.fully_restrained_thermal_force(dt)
-    s_fr = effective_driving_force(
-        pipe, temperature_rise_K=dt, internal_pressure_pa=dp, internal_area_m2=a_i,
-        poisson_ratio=NU, residual_lay_tension_N=lay,
-    )
-    f_a = friction_force_per_length(w, mu)
-    l_a = anchor_length(s_fr, f_a)
-    end = 0.5 * feed_in_per_buckle(s_fr, 0.0, f_a, E_PA, a_s)
-    free = free_thermal_expansion(l_a, ALPHA_PER_K, dt)
     # Elastic-limit flag. The wall stress uses the signed effective force: the
     # module clips S_fr at zero (a compression-only buckling force), but a lay
     # tension above the thermal and pressure terms still stresses the wall.
@@ -244,15 +240,30 @@ def thermal_cell(
         pipe, temperature_rise_K=dt, internal_pressure_pa=dp, internal_area_m2=a_i,
         poisson_ratio=NU,
     )
+    # Preserve exact balance when the reported force in MN is used as H.
+    lay = no_lay if lay_mn == no_lay / 1e6 else lay_mn * 1e6
+    s_fr = effective_driving_force(
+        pipe, temperature_rise_K=dt, internal_pressure_pa=dp, internal_area_m2=a_i,
+        poisson_ratio=NU, residual_lay_tension_N=lay,
+    )
+    f_a = friction_force_per_length(w, mu)
+    l_a = anchor_length(s_fr, f_a)
+    end = 0.5 * feed_in_per_buckle(s_fr, 0.0, f_a, E_PA, a_s)
+    free = free_thermal_expansion(l_a, ALPHA_PER_K, dt)
     signed = no_lay - lay
     longitudinal = (dp * a_i - signed) / a_s
     # Lame stresses for internal pressure: outer surface (radial 0) and bore (radial -dp)
     hoop = 2.0 * dp * a_i / a_s
-    hoop_bore = dp * (od * od + (od - 2.0 * wt) ** 2) / (od * od - (od - 2.0 * wt) ** 2)
-    vm_outer = math.sqrt(hoop * hoop - hoop * longitudinal + longitudinal * longitudinal)
-    vm_bore = math.sqrt(0.5 * ((hoop_bore + dp) ** 2 + (-dp - longitudinal) ** 2
-                               + (longitudinal - hoop_bore) ** 2))
+    hoop_bore = hoop + dp
+    # Lamé principal stresses are A ± B and longitudinal, with A = hoop/2
+    # and B = A (outside) or A + dp (bore). Avoid squaring extreme loads.
+    mean = hoop / 2
+    vm_outer = math.hypot(longitudinal - mean, math.sqrt(3) * mean)
+    vm_bore = math.hypot(longitudinal - mean, math.sqrt(3) * (mean + dp))
     vm = max(vm_outer, vm_bore)
+    ratio = validate.finite("von_mises_ratio for smys_mpa", vm / 1e6 / smys)
+    if vm and not ratio:
+        raise ValueError("von_mises_ratio underflow for smys_mpa")
     return {
         "wt_m": wt,
         "steel_area_m2": a_s,
@@ -273,7 +284,7 @@ def thermal_cell(
         "von_mises_outer_mpa": vm_outer / 1e6,
         "von_mises_bore_mpa": vm_bore / 1e6,
         "von_mises_mpa": vm / 1e6,
-        "von_mises_ratio": vm / 1e6 / smys,
+        "von_mises_ratio": ratio,
         "elastic": vm / 1e6 <= smys,
         "in_compression": s_fr > 0.0,
     }
@@ -291,11 +302,25 @@ def _main_cell(**point) -> dict:
     return out
 
 
+def _checked_grid(grid, default, refine, max_cells):
+    """Check the requested sweep before the shared builder converts values to float."""
+    if not isinstance(refine, bool):
+        raise TypeError("refine must be boolean")
+    if isinstance(max_cells, bool) or not isinstance(max_cells, Integral) or max_cells < 1:
+        raise ValueError("max_cells must be a positive integer")
+    if grid is None:
+        grid = default
+    if not isinstance(grid, Mapping) or grid.keys() != default.keys():
+        raise ValueError(f"grid must contain exactly these axes: {list(default)}")
+    return {axis: [validate.finite(axis, v) for v in values] for axis, values in grid.items()}
+
+
 def build_main_table(grid: Optional[Mapping[str, Sequence[float]]] = None, *,
                      refine: bool = True, max_cells: int = MAIN_MAX_CELLS) -> Table:
     """Sweep the main table (no lay tension)."""
     table = sweep(
-        _main_cell, grid or MAIN_AXES, flags=MAIN_FLAGS, refine_tol=MAIN_TOL, refine=refine,
+        _main_cell, _checked_grid(grid, MAIN_AXES, refine, max_cells),
+        flags=MAIN_FLAGS, refine_tol=MAIN_TOL, refine=refine,
         axis_scale=MAIN_SCALE, max_cells=max_cells, max_passes=6,
     )
     table.meta["function"] = "digitalmodel.lookup.thermal_expansion.thermal_cell"
@@ -312,7 +337,8 @@ def build_scaled_table(grid: Optional[Mapping[str, Sequence[float]]] = None, *,
                        refine: bool = True, max_cells: int = SCALED_MAX_CELLS) -> Table:
     """Sweep the dense scaled table (temperature, pressure and D/t only)."""
     table = sweep(
-        scaled_cell, grid or SCALED_AXES, refine_tol=SCALED_TOL, refine=refine,
+        scaled_cell, _checked_grid(grid, SCALED_AXES, refine, max_cells),
+        refine_tol=SCALED_TOL, refine=refine,
         axis_scale={"d_over_t": "log"}, max_cells=max_cells, max_passes=8,
     )
     table.meta["function"] = "digitalmodel.lookup.thermal_expansion.scaled_cell"
@@ -335,7 +361,8 @@ def build_lay_table(grid: Optional[Mapping[str, Sequence[float]]] = None, *,
                     refine: bool = True, max_cells: int = LAY_MAX_CELLS) -> Table:
     """Sweep the lay tension table for the fixed pipe :data:`LAY_PIPE`."""
     table = sweep(
-        lay_cell, grid or LAY_AXES, flags=LAY_FLAGS, refine_tol=LAY_TOL, refine=refine,
+        lay_cell, _checked_grid(grid, LAY_AXES, refine, max_cells),
+        flags=LAY_FLAGS, refine_tol=LAY_TOL, refine=refine,
         max_cells=max_cells, max_passes=6,
     )
     table.meta["function"] = "digitalmodel.lookup.thermal_expansion.lay_cell"
@@ -344,7 +371,7 @@ def build_lay_table(grid: Optional[Mapping[str, Sequence[float]]] = None, *,
 
 
 def _rel_equal(a: float, b: float, rel: float = 1e-12) -> bool:
-    return abs(a - b) <= rel * max(abs(a), abs(b)) or a == b
+    return math.isfinite(a) and math.isfinite(b) and math.isclose(a, b, rel_tol=rel)
 
 
 def _identities() -> list:
@@ -416,9 +443,7 @@ def lay_invariants() -> list:
 def lookup_thermal(table: Table, outputs: Optional[Sequence[str]] = None, **point) -> LookupResult:
     """Interpolate ``outputs`` at ``point``; NaN, infinite and boolean inputs are refused.
 
-    Unknown or repeated output names are refused before interpolation (the
-    shared accumulator would add a repeated name twice and return NaN for a
-    name the table lacks).
+    Unknown or repeated output names are refused before interpolation.
 
     ``trusted`` is False outside the grid or across an ``elastic`` (or
     ``in_compression``) edge; call :func:`thermal_cell` directly there.
@@ -471,7 +496,7 @@ def range_probes() -> list:
         ("anchor_length", "restrained_force_N=True", lambda: anchor_length(True, 450.0)),
         ("feed_in_per_buckle", "post_buckle_force_N=True",
          lambda: feed_in_per_buckle(1e6, True, 450.0, E_PA, 0.015)),
-        ("effective_driving_force", "internal_pressure_pa=1e7, internal_area_m2 left at 0",
+        ("effective_driving_force", "internal_pressure_pa=1e7, internal_area_m2 omitted",
          lambda: effective_driving_force(pipe, temperature_rise_K=50.0, internal_pressure_pa=1e7)),
         ("effective_driving_force", "internal_area_m2=10 (larger than the 0.3239 m pipe)",
          lambda: effective_driving_force(pipe, temperature_rise_K=50.0, internal_pressure_pa=1e7,

@@ -263,7 +263,7 @@
   "X70": 485.0,
   "X80": 555.0
  },
- "build_seconds": 50.6,
+ "build_seconds": 60.6,
  "hand_cells": [
   {
    "cell": "H1 thermal force E A alpha dT",
@@ -412,8 +412,8 @@
    },
    "output": "hoop_stress_bore_mpa",
    "hand": 190.526316,
-   "table_value": 190.52631578947376,
-   "rel_diff": 1.104972002785587e-09,
+   "table_value": 190.52631578947378,
+   "rel_diff": 1.1049718917632845e-09,
    "agrees": true,
    "table_node": true
   },
@@ -610,13 +610,13 @@
    "trusted": 260,
    "untrusted_flag_boundary": 140,
    "direct_zero": 0,
-   "abs_error_max": 0.020943131061209486,
-   "rel_error_median": 0.0029837341151724983,
-   "rel_error_p99": 0.03810695262522512,
-   "rel_error_max": 0.14283957172381467,
+   "abs_error_max": 0.020943131061209402,
+   "rel_error_median": 0.0029837341151726093,
+   "rel_error_p99": 0.03810695262522534,
+   "rel_error_max": 0.142839571723814,
    "rel_error_max_at": {
-    "rel_error": 0.14283957172381467,
-    "abs_error": 0.020943131061209486,
+    "rel_error": 0.142839571723814,
+    "abs_error": 0.020943131061209402,
     "point": {
      "delta_t_k": 6.343627177011046,
      "delta_p_mpa": 1.7678222422200962,
@@ -626,12 +626,12 @@
      "axial_friction": 0.37038626999642627,
      "submerged_weight_n_m": 435.27253285703915
     },
-    "table": 0.16756308244067578,
+    "table": 0.1675630824406757,
     "direct": 0.1466199513794663
    },
    "abs_error_max_at": {
-    "rel_error": 0.14283957172381467,
-    "abs_error": 0.020943131061209486,
+    "rel_error": 0.142839571723814,
+    "abs_error": 0.020943131061209402,
     "point": {
      "delta_t_k": 6.343627177011046,
      "delta_p_mpa": 1.7678222422200962,
@@ -641,7 +641,7 @@
      "axial_friction": 0.37038626999642627,
      "submerged_weight_n_m": 435.27253285703915
     },
-    "table": 0.16756308244067578,
+    "table": 0.1675630824406757,
     "direct": 0.1466199513794663
    }
   },
@@ -733,7 +733,7 @@
    "trusted": 400,
    "untrusted_flag_boundary": 0,
    "direct_zero": 0,
-   "abs_error_max": 0.08634908666142849,
+   "abs_error_max": 0.08634908666141428,
    "rel_error_median": 0.0001925536743152545,
    "rel_error_p99": 0.00100367822449976,
    "rel_error_max": 0.0011108192685982399,
@@ -750,13 +750,13 @@
    },
    "abs_error_max_at": {
     "rel_error": 0.00100367822449976,
-    "abs_error": 0.08634908666142849,
+    "abs_error": 0.08634908666141428,
     "point": {
      "delta_t_k": 184.8390764530224,
      "delta_p_mpa": 9.167493918212404,
      "d_over_t": 15.706594997340245
     },
-    "table": 86.1189883864323,
+    "table": 86.11898838643229,
     "direct": 86.03263929977088
    }
   },
@@ -767,18 +767,18 @@
    "untrusted_flag_boundary": 0,
    "direct_zero": 0,
    "abs_error_max": 105.3199900688196,
-   "rel_error_median": 0.0007120653816141687,
-   "rel_error_p99": 0.019729181539005936,
-   "rel_error_max": 0.05265883525135462,
+   "rel_error_median": 0.0007078990413050823,
+   "rel_error_p99": 0.02006453934238328,
+   "rel_error_max": 0.059304751949693646,
    "rel_error_max_at": {
-    "rel_error": 0.05265883525135462,
-    "abs_error": 2.79509042608381,
+    "rel_error": 0.059304751949693646,
+    "abs_error": 3.1478505668543093,
     "point": {
      "delta_t_k": 1.54432342515749,
      "delta_p_mpa": 4.565322900255209,
      "d_over_t": 23.412177981135397
     },
-    "table": 55.874320392757085,
+    "table": 56.227080533527584,
     "direct": 53.079229966673275
    },
    "abs_error_max_at": {
@@ -799,31 +799,31 @@
    "trusted": 400,
    "untrusted_flag_boundary": 0,
    "direct_zero": 0,
-   "abs_error_max": 0.2888178193758719,
-   "rel_error_median": 8.938459315677161e-05,
-   "rel_error_p99": 0.002501948957615907,
-   "rel_error_max": 0.006864043735105518,
+   "abs_error_max": 0.288817819375879,
+   "rel_error_median": 8.804232041903504e-05,
+   "rel_error_p99": 0.0027446255093095395,
+   "rel_error_max": 0.00686404373510574,
    "rel_error_max_at": {
-    "rel_error": 0.006864043735105518,
-    "abs_error": 0.2888178193758719,
+    "rel_error": 0.00686404373510574,
+    "abs_error": 0.288817819375879,
     "point": {
      "delta_t_k": 12.433821524626708,
      "delta_p_mpa": 2.2224652589278415,
      "d_over_t": 23.662172202261548
     },
     "table": 42.36573785686651,
-    "direct": 42.07692003749064
+    "direct": 42.07692003749063
    },
    "abs_error_max_at": {
-    "rel_error": 0.006864043735105518,
-    "abs_error": 0.2888178193758719,
+    "rel_error": 0.00686404373510574,
+    "abs_error": 0.288817819375879,
     "point": {
      "delta_t_k": 12.433821524626708,
      "delta_p_mpa": 2.2224652589278415,
      "d_over_t": 23.662172202261548
     },
     "table": 42.36573785686651,
-    "direct": 42.07692003749064
+    "direct": 42.07692003749063
    }
   }
  },
@@ -831,15 +831,15 @@
   {
    "function": "PipeSection.fully_restrained_thermal_force",
    "input": "temperature_rise_K=True",
-   "returns": 37260.94976877906,
-   "type": "float",
+   "raises": "TypeError",
+   "message": "temperature_rise_K must be a real scalar, got True",
    "known_cause_issue": 6352
   },
   {
    "function": "effective_driving_force",
    "input": "temperature_rise_K=True",
-   "returns": 37260.94976877906,
-   "type": "float",
+   "raises": "TypeError",
+   "message": "temperature_rise_K must be a real scalar, got True",
    "known_cause_issue": 6352
   },
   {
@@ -852,71 +852,71 @@
   {
    "function": "PipeSection.from_dimensions",
    "input": "submerged_weight_N_m=True",
-   "returns": true,
-   "type": "bool",
+   "raises": "TypeError",
+   "message": "submerged_weight_N_m must be a real scalar, got True",
    "known_cause_issue": 6352
   },
   {
    "function": "PipeSection.from_dimensions",
    "input": "thermal_expansion_per_K=True",
-   "returns": true,
-   "type": "bool",
+   "raises": "TypeError",
+   "message": "thermal_expansion_per_K must be a real scalar, got True",
    "known_cause_issue": 6352
   },
   {
    "function": "friction_force_per_length",
    "input": "axial_friction=True",
-   "returns": 900.0,
-   "type": "float",
+   "raises": "TypeError",
+   "message": "axial_friction must be a real scalar, got True",
    "known_cause_issue": 6352
   },
   {
    "function": "anchor_length",
    "input": "restrained_force_N=True",
-   "returns": 0.0022222222222222222,
-   "type": "float",
+   "raises": "TypeError",
+   "message": "restrained_force_N must be a real scalar, got True",
    "known_cause_issue": 6352
   },
   {
    "function": "feed_in_per_buckle",
    "input": "post_buckle_force_N=True",
-   "returns": 0.7156901055652174,
-   "type": "float",
+   "raises": "TypeError",
+   "message": "post_buckle_force_N must be a real scalar, got True",
    "known_cause_issue": 6352
   },
   {
    "function": "effective_driving_force",
-   "input": "internal_pressure_pa=1e7, internal_area_m2 left at 0",
-   "returns": 1863047.488438953,
+   "input": "internal_pressure_pa=1e7, internal_area_m2 omitted",
+   "returns": 2131095.7448815294,
    "type": "float",
    "known_cause_issue": 6353
   },
   {
    "function": "effective_driving_force",
    "input": "internal_area_m2=10 (larger than the 0.3239 m pipe)",
-   "returns": 41863047.48843896,
-   "type": "float",
+   "raises": "ValueError",
+   "message": "internal_area_m2 = 10.0 m^2 exceeds the bore of the section, pi r_o^2 - A_s = 0.06701206411064409 m^2",
    "known_cause_issue": 6353
   },
   {
    "function": "anchor_length",
    "input": "restrained_force_N=1e300, friction_N_m=1e-300",
-   "returns": "inf",
-   "type": "float",
+   "raises": "ValueError",
+   "message": "anchor_length must be finite; the inputs give inf",
    "known_cause_issue": 6354
   },
   {
    "function": "feed_in_per_buckle",
    "input": "restrained_force_N=1e300, friction 1e-10, E A = 1",
-   "returns": "inf",
-   "type": "float",
+   "raises": "ValueError",
+   "message": "feed_in_per_buckle must be finite; the inputs give inf",
    "known_cause_issue": 6354
   },
   {
    "function": "friction_force_per_length",
    "input": "submerged_weight_N_m=1e-200, axial_friction=1e-200",
-   "returns": 0.0,
-   "type": "float",
+   "raises": "ValueError",
+   "message": "friction_force_per_length underflowed to zero from nonzero inputs; it is not representable",
    "known_cause_issue": 6354
   }
  ]

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import math
+import random
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -104,7 +106,7 @@ def test_hand_cells_lay_tension():
 
 
 def test_elastic_flag_edges():
-    assert te.thermal_cell(**HP)["elastic"] is True  # von Mises 313 MPa < 450 MPa
+    assert te.thermal_cell(**HP)["elastic"] is True  # von Mises 331 MPa < 450 MPa
     thin_hot = {**HP, "delta_p_mpa": 50.0, "d_over_t": 60.0, "delta_t_k": 200.0}
     out = te.thermal_cell(**thin_hot)
     assert out["elastic"] is False and out["von_mises_ratio"] > 1.0
@@ -176,7 +178,7 @@ def test_cell_accepts_numpy_integers_and_zero_load():
 
 
 def test_every_probe_that_returns_has_a_known_cause():
-    """A probe that is accepted must be recorded; once a fix lands the probe raises instead."""
+    """Keep the issue reference for the inferred bore area."""
     for probe in te.range_probes():
         if "returns" in probe:
             assert (probe["function"], probe["input"]) in te.KNOWN_CAUSES, probe
@@ -257,3 +259,115 @@ def test_lay_cell_refuses_bad_lay_tension(bad):
 
 def test_lay_cell_accepts_int32():
     assert te.lay_cell(np.int32(0), np.int32(0), np.int32(20)) == te.lay_cell(0.0, 0.0, 20.0)
+
+
+
+@pytest.mark.parametrize("build, axes", [
+    (te.build_main_table, te.MAIN_AXES),
+    (te.build_scaled_table, te.SCALED_AXES),
+    (te.build_lay_table, te.LAY_AXES),
+])
+@pytest.mark.parametrize("bad", [True, np.bool_(False), "1"])
+def test_grid_validates_before_float_conversion(build, axes, bad):
+    grid = {k: [v[0]] for k, v in axes.items()}
+    with pytest.raises((TypeError, ValueError), match="delta_t_k"):
+        build({**grid, "delta_t_k": [bad]}, refine=False)
+
+
+@pytest.mark.parametrize("build", [te.build_main_table, te.build_scaled_table, te.build_lay_table])
+def test_empty_grid_does_not_request_default_sweep(build):
+    with pytest.raises(ValueError, match="grid"):
+        build({}, refine=False)
+
+
+@pytest.mark.parametrize("build, grid, extra", [
+    (te.build_lay_table, SMALL_LAY, {"od_m": [1.0]}),
+    (te.build_main_table, SMALL_MAIN, {"lay_tension_mn": [5.0]}),
+])
+def test_grid_cannot_change_fixed_assumptions(build, grid, extra):
+    with pytest.raises(ValueError, match="grid"):
+        build({**grid, **extra}, refine=False)
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"max_cells": True}, {"max_cells": math.nan}, {"max_cells": 1.5},
+    {"refine": "False"}, {"refine": 0}, {"refine": None},
+])
+def test_invalid_sweep_controls(kwargs):
+    grid = {k: [v[0]] for k, v in SMALL_SCALED.items()}
+    with pytest.raises((TypeError, ValueError)):
+        te.build_scaled_table(grid, **kwargs)
+
+
+@pytest.mark.parametrize("tension", [1e-200, 1e200])
+def test_pure_tension_mises_does_not_square_extreme_loads(tension):
+    # H8, uniaxial stress in MPa = H (MN) / steel area (m²).
+    stress = tension / (math.pi * 0.0254 * 0.4826)
+    row = te.lay_cell(0, 0, tension)
+    for key in ("von_mises_outer_mpa", "von_mises_bore_mpa", "von_mises_mpa"):
+        assert row[key] == pytest.approx(stress, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("field, value", [("smys_mpa", 1e-308), ("od_m", 1e300)])
+def test_unrepresentable_geometry_or_ratio_is_refused(field, value):
+    with pytest.raises(ValueError, match=field):
+        te.thermal_cell(**{**H, field: value})
+
+
+def test_summary_probes_match_current_solver():
+    probes = te.range_probes()
+    stored = json.loads(SUMMARY.read_text(encoding="utf-8"))["range_probes"]
+    assert [{k: v for k, v in p.items() if k != "known_cause_issue"} for p in stored] == probes
+    # #6397 infers bore area for the omitted argument. All other probes are invalid.
+    valid, = [p for p in probes if "returns" in p]
+    assert "omitted" in valid["input"]
+    steel = math.pi * 0.0159 * (0.3239 - 0.0159)
+    bore = math.pi * (0.3239 / 2 - 0.0159) ** 2
+    assert valid["returns"] == pytest.approx(207e9 * steel * 1.17e-5 * 50 + 1e7 * bore * 0.4)
+    assert all(p.get("raises") in ("TypeError", "ValueError") for p in probes if p != valid)
+
+
+@pytest.mark.parametrize("n", [True, 0, -1])
+def test_accuracy_requires_positive_sample_count(n):
+    from scripts.lookup.build_thermal_expansion_table import accuracy
+
+    table = te.build_scaled_table(SMALL_SCALED, refine=False)
+    with pytest.raises(ValueError, match="points"):
+        accuracy(table, "scaled", "von_mises_mpa", n, random.Random(0))
+
+
+def test_accuracy_counts_trusted_zero_without_relative_error():
+    from scripts.lookup.build_thermal_expansion_table import accuracy
+
+    table = te.build_scaled_table({k: [v[0]] for k, v in SMALL_SCALED.items()}, refine=False)
+    result = accuracy(table, "scaled", "von_mises_mpa", 1, random.Random(0))
+    assert result["trusted"] == result["direct_zero"] == 1
+    assert result["rel_error_median"] is None
+
+
+def test_exact_lay_balance_is_not_compression():
+    # Compare on the public MN scale. The return trip through N loses one ulp.
+    force = te.lay_cell(75, 20, 0)["restrained_force_mn"]
+    assert force == pytest.approx(8.30839639449)
+    balanced = te.lay_cell(75, 20, force)
+    assert balanced["in_compression"] is False
+    assert balanced["effective_force_signed_mn"] == balanced["anchor_length_m"] == 0
+    assert te.lay_cell(75, 20, math.nextafter(force, 0))["in_compression"] is True
+    assert te.lay_cell(75, 20, math.nextafter(force, math.inf))["effective_force_signed_mn"] < 0
+
+
+def test_anchor_identity_rejects_overflow(main_small):
+    row = main_small[0]
+    saved = row["anchor_length_m"]
+    try:
+        row["anchor_length_m"] = 1e308  # L_a f_a overflows even for 10 N/m
+        assert not check(main_small, [te.main_invariants()[-3]]).ok
+    finally:
+        row["anchor_length_m"] = saved
+
+
+def test_sample_count_must_fit_in_a_list():
+    from scripts.lookup.build_thermal_expansion_table import _check_points
+
+    with pytest.raises(ValueError, match="points"):
+        _check_points(sys.maxsize + 1)

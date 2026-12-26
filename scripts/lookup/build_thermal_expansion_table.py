@@ -5,7 +5,7 @@ Usage:
     python scripts/lookup/build_thermal_expansion_table.py [--out reports/lookup/thermal_expansion]
         [--docs docs/lookup/thermal_expansion] [--points 400]
 
-Writes the two tables (CSV, Parquet when pyarrow imports, meta JSON) and the
+Writes the three tables (CSV, Parquet when pyarrow imports, meta JSON) and the
 violation lists to ``--out`` (ignored by git), and ``summary.json`` to ``--docs``.
 """
 
@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from numbers import Integral
 import random
 import statistics
 import sys
@@ -72,7 +73,13 @@ def _random_point(table, rng, log_axes):
     return p
 
 
+def _check_points(n):
+    if isinstance(n, bool) or not isinstance(n, Integral) or not 0 < n <= sys.maxsize:
+        raise ValueError("points must be a positive integer that fits in a list")
+
+
 def accuracy(table, name, output, n, rng, log_axes=()):
+    _check_points(n)
     errs, untrusted, zero = [], 0, 0
     worst_rel = worst_abs = None  # (rel, abs, point, table value, direct value)
     for _ in range(n):
@@ -96,7 +103,7 @@ def accuracy(table, name, output, n, rng, log_axes=()):
     errs.sort()
     k = len(errs)
     # the largest relative and the largest absolute error are reported at their own points
-    return {"output": output, "points": n, "trusted": k, "untrusted_flag_boundary": untrusted,
+    return {"output": output, "points": n, "trusted": k + zero, "untrusted_flag_boundary": untrusted,
             "direct_zero": zero, "abs_error_max": worst_abs["abs_error"] if worst_abs else None,
             "rel_error_median": statistics.median(errs) if errs else None,
             "rel_error_p99": errs[min(k - 1, int(0.99 * k))] if errs else None,
@@ -110,6 +117,7 @@ def main(argv=None):
     ap.add_argument("--docs", default=str(ROOT / "docs" / "lookup" / "thermal_expansion"))
     ap.add_argument("--points", type=int, default=400)
     args = ap.parse_args(argv)
+    _check_points(args.points)
     out, docs = Path(args.out), Path(args.docs)
     out.mkdir(parents=True, exist_ok=True)
     docs.mkdir(parents=True, exist_ok=True)
