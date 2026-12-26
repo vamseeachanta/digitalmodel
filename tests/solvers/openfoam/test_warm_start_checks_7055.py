@@ -194,3 +194,18 @@ def test_asymptote_zero_cycle_mean_uses_the_guard(tmp_path, monkeypatch):
     result = evaluate_checkpoint(tmp_path, {**REFERENCE, "settled_viscous": -100.0},
                                  n_cold=5000, n_abort=400)
     assert (result.verdict, result.reason) == ("CONTINUE", None)
+
+
+def test_register_row_points_at_the_shared_viscous_check():
+    """The coverage register row is shared-operator at the R2 viscous check."""
+    import yaml
+
+    root = Path(__file__).resolve().parents[3]
+    register = yaml.safe_load(
+        (root / "docs/standards/analysis-criteria-operator-coverage.yml").read_text(encoding="utf-8"))
+    module = "src/digitalmodel/solvers/openfoam/warm_start/checks.py"
+    row = next(r for r in register["rows"] if r["module"] == module)
+    assert row["class"] == "shared-operator"
+    assert "follow_up" not in row
+    line = (root / module).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+    assert "_relative_check(VISCOUS_ERROR" in line
