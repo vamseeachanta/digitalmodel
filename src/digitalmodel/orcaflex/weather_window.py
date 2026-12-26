@@ -14,12 +14,12 @@ References:
 """
 
 import math
-import numbers
 from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 
@@ -364,11 +364,6 @@ class SeasonalOperability(BaseModel):
         return round(sum(self.operability_pct) / len(self.operability_pct), 1)
 
 
-def _is_real(value) -> bool:
-    """True for int, float and NumPy real scalars; False for bool and text."""
-    return isinstance(value, numbers.Real) and not isinstance(value, (bool, np.bool_))
-
-
 # ---------------------------------------------------------------------------
 # Waiting on Weather (WoW) statistics
 # ---------------------------------------------------------------------------
@@ -421,21 +416,25 @@ class WoWEstimate(BaseModel):
         metocean-stats WeatherWindow 1.3 waiting_time, dropped those starts.
 
         hs_timeseries: 1-D real numbers, nonnegative or NaN (NaN = no data).
-        hs_limit, time_step_hours: finite positive real numbers. Booleans,
-        None and text are refused. Raise ValueError if no complete window
-        exists. The mean ignores operability_pct. Only the design wait
-        includes contingency.
+        hs_limit, time_step_hours: finite positive real scalars, checked by
+        digitalmodel.common.validate.positive; a 0-d numeric array, Decimal
+        and Fraction are read as floats. Booleans, None, text, time values
+        (np.timedelta64 too), complex values, arrays of one or more
+        elements and values beyond float range are refused with ValueError.
+        Raise ValueError if no complete window exists. The mean ignores
+        operability_pct. Only the design wait includes contingency.
         """
-        if not _is_real(time_step_hours) or not 0 < time_step_hours < math.inf:
-            raise ValueError("time_step_hours must be finite and positive")
+        try:
+            time_step_hours = validate.positive("time_step_hours", time_step_hours)
+            hs_limit = validate.positive("hs_limit", hs_limit)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
         hs = np.asarray(hs_timeseries)
         if hs.ndim != 1 or hs.dtype.kind not in "iuf":
             raise ValueError("expected a 1-D series of real Hs values or NaN")
         hs = hs.astype(float)
         if np.isinf(hs).any() or (hs < 0).any():
             raise ValueError("expected a series of nonnegative Hs values or NaN")
-        if not _is_real(hs_limit) or not 0 < hs_limit < math.inf:
-            raise ValueError("hs_limit must be finite and positive")
 
         steps = math.ceil(self.operation_duration_hours / time_step_hours)
         bad = np.r_[0, np.cumsum(~(hs <= hs_limit))]

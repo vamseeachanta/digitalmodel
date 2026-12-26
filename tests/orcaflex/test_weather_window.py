@@ -253,18 +253,50 @@ class TestWoW:
             WoWEstimate(operation_duration_hours=1).replay_wow_hours([np.nan] * 4, 1)
 
     @pytest.mark.parametrize(
-        "series", [[True, False], ["1", "2"], [1, None], np.array([True])]
+        "series",
+        [
+            [True, False],
+            ["1", "2"],
+            [1, None],
+            np.array([True]),
+            np.array([1, 2], dtype="timedelta64[h]"),
+            np.array(["2020-01-01", "2020-01-02"], dtype="datetime64[D]"),
+            np.array([1 + 2j, 1 + 0j]),
+        ],
     )
     def test_replay_refuses_non_numeric_heights(self, series):
         with pytest.raises(ValueError, match="Hs"):
             WoWEstimate(operation_duration_hours=1).replay_wow_hours(series, hs_limit=1)
 
-    @pytest.mark.parametrize("value", [True, np.bool_(True), "1", None])
+    @pytest.mark.parametrize(
+        "value",
+        [
+            True,
+            np.bool_(True),
+            "1",
+            None,
+            np.timedelta64(2, "h"),
+            np.datetime64("NaT"),
+            1 + 0j,
+            np.array([2.0]),
+            pytest.param(10**400, id="1e400-int"),
+        ],
+    )
     def test_replay_refuses_non_numeric_limit_or_step(self, value):
+        # np.timedelta64 subclasses np.signedinteger; it raised a NumPy
+        # UFuncTypeError before validate.positive refused it.
         with pytest.raises(ValueError, match="hs_limit"):
             WoWEstimate().replay_wow_hours([1], hs_limit=value)
         with pytest.raises(ValueError, match="time_step_hours"):
             WoWEstimate().replay_wow_hours([1], hs_limit=1, time_step_hours=value)
+
+    @pytest.mark.parametrize("value", [np.int32(2), np.float32(2), np.array(2.0)])
+    def test_replay_reads_numpy_scalar_limit_as_float(self, value):
+        # [1,3,1,1,1,3,1,1], 2 h job, limit 2: waits 2,1,0,0,2,1,0,0 = 6; 6/8.
+        result = WoWEstimate(operation_duration_hours=2).replay_wow_hours(
+            [1, 3, 1, 1, 1, 3, 1, 1], hs_limit=value
+        )
+        assert result["base_wow_hours"] == pytest.approx(0.75)
 
     @pytest.mark.parametrize(
         "series, duration",
