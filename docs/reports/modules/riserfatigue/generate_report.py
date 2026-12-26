@@ -97,7 +97,8 @@ def build_payload(scratch_dir: Path) -> dict:
         inp = TouchdownFatigueInput(
             section=RiserSection(segment["outer_diameter_mm"], segment["wall_thickness_mm"]),
             stress_ranges_mpa=wave["stress_ranges_MPa"],
-            cycles=wave["cycles"],
+            # YAML can load scientific notation as text. The router validated the counts.
+            cycles=[float(n) for n in wave["cycles"]],
             sn_class=inputs["sn_curve"]["curve"],
             environment=inputs["sn_curve"]["environment"],
             scf=wave["scf"],
