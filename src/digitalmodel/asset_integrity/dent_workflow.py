@@ -1,4 +1,5 @@
 """Manual dent geometry adapter, preserving all existing screening criteria."""
+from collections.abc import Mapping
 from dataclasses import asdict
 
 from digitalmodel.asset_integrity.assessment.ffs_decision import decide
@@ -56,6 +57,8 @@ def _decision(assessment, geometry):
 
 def router(cfg):
     """Manual geometry only; wall-thickness grids do not supply dent curvature."""
+    if not isinstance(cfg, Mapping) or not isinstance(cfg.get("dent_assessment"), Mapping):
+        raise ValueError("dent_assessment must be a mapping of geometry and feature flags")
     block = cfg["dent_assessment"]
     geometry = _geometry(block)
     assessment = assess_dent(**geometry)

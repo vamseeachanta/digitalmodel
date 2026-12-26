@@ -75,7 +75,7 @@ def test_no_rows_refused():
 
 
 @pytest.mark.parametrize(
-    "cell", ["", "nan", "NaN", "inf", "-inf", "True", "abc", "4 5", "1,5"]
+    "cell", ["", "nan", "NaN", "inf", "-inf", "True", "abc", "7\x00bad", "4 5", "1,5"]
 )
 def test_malformed_number_refused_with_asset_and_column(cell):
     rows = list(ROWS)
@@ -193,3 +193,8 @@ def test_missing_column_and_numpy_sources():
     for bad in (np.int64(3), np.float64("nan")):
         with pytest.raises(TypeError):
             load_asset_register(bad)
+
+
+def test_short_csv_row_names_missing_cost():
+    with pytest.raises(ValueError, match="BR-1.*est_cost"):
+        load_asset_register(_csv(["BR-1,bridge,4,D,1,2"]))

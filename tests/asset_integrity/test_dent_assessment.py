@@ -16,7 +16,9 @@ Validation basis
 """
 
 import math
+from decimal import Decimal
 
+import numpy as np
 import pytest
 
 from digitalmodel.asset_integrity.dent_assessment import (
@@ -295,3 +297,22 @@ def test_strain_function_validates():
         dent_strain_b31_8(OD, WT, 0.0, 12.0, 12.0)       # zero depth
     with pytest.raises(ValueError):
         dent_strain_b31_8(OD, WT, 0.5, 12.0, None)       # missing length
+
+
+def test_boolean_geometry_and_limits_cannot_clear_dent():
+    with pytest.raises(ValueError, match="dent_depth_in"):
+        assess_dent(OD, WT, False, 12, 10, **PLAIN)
+    with pytest.raises(ValueError, match="strain_limit"):
+        assess_dent(OD, WT, 1.2, 12, 10, strain_limit=True, **PLAIN)
+    with pytest.raises(ValueError, match="dent_length_circ_in"):
+        dent_strain_b31_8(OD, WT, 1.2, 12, np.bool_(True))
+
+
+@pytest.mark.parametrize("depth, length", [(1.5, np.int8(12)), (Decimal("1.5"), 12)])
+def test_profile_arithmetic_uses_real_lengths(depth, length):
+    # Both radii = -144/(8 x 1.5) = -12 in. Inside x = 1/24,
+    # y = 1/48 + (1/8)^2/2. Equivalent strain = 2 sqrt((x² + xy + y²)/3).
+    s = dent_strain_b31_8(OD, WT, depth, 12, length)
+    assert s.r1_in == pytest.approx(-12)
+    assert s.eps_max == pytest.approx(0.070713235606)
+    assert assess_dent(OD, WT, depth, 12, length, **PLAIN).verdict == "NEEDS_ASSESSMENT"
