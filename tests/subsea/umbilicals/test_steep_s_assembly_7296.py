@@ -118,11 +118,19 @@ def test_arch_buoy_equals_native(generated):
     native = _native("08_buoys.yml", "6DBuoys")["Arch"]
     arch = generated["buoys"]["Arch"]
     assert arch["Connection"] == native["Connection"] == "Free"
-    for key in ("InitialPosition", "MomentsOfInertia", "CentreOfMass", "CentreOfVolume",
-                "AddedMassCoefficient"):
+    for key in ("InitialPosition", "InitialAttitude", "MomentsOfInertia", "CentreOfMass",
+                "CentreOfVolume", "DragArea", "DragAreaMoment", "DragForceCoefficient",
+                "DragMomentCoefficient", "HydrodynamicInertia", "AddedMassCoefficient",
+                "AddedInertiaCoefficient", "UnitDampingForce", "UnitDampingMoment"):
         assert arch[key] == pytest.approx(native[key], abs=1e-9), key
-    for key in ("Mass", "Volume", "Height"):
+    for key in ("Mass", "Volume", "Height", "LumpedBuoySlamArea",
+                "LumpedBuoySlamForceDataEntry", "LumpedBuoySlamForceDataExit",
+                "SeabedFrictionCoefficient"):
         assert arch[key] == pytest.approx(native[key], abs=1e-12), key
+    assert arch["DampingRelativeTo"] == native["DampingRelativeTo"] == "Fluid"
+    for key in ("HydrodynamicMass", "FluidAccelerationForceCoefficient",
+                "TotalContactArea", "GlobalAppliedLoads", "LocalAppliedLoads"):
+        assert arch[key] == native[key], key
 
 
 def test_line_types_equal_native():
@@ -169,9 +177,23 @@ def test_host_vessel_equals_native():
 
 def test_gaps_are_named():
     gaps = " ".join(ssa.MODULAR_BRIDGE_GAPS)
-    for word in ("initial attitude", "hydrodynamic inertia", "vessel type", "spline",
-                 "breaking load"):
+    for word in ("vessel type", "spline", "breaking load"):
         assert word in gaps
+    # Written since #7296 (arch attitude, moment hydrodynamics, damping, slam and
+    # seabed friction): no longer gaps.
+    for word in ("initial attitude", "hydrodynamic inertia", "drag area moments",
+                 "damping", "slam", "seabed contact", "DampingRelativeTo",
+                 "HydrodynamicMass", "FluidAccelerationForceCoefficient", "applied-load",
+                 "TotalContactArea"):
+        assert word not in gaps
+
+
+def test_arch_hydrodynamic_keys_follow_native_order(generated):
+    """The emitted Arch keys appear in the native 08_buoys.yml order."""
+    native = list(_native("08_buoys.yml", "6DBuoys")["Arch"])
+    emitted = [k for k in generated["buoys"]["Arch"] if k in native]
+    assert emitted == [k for k in native if k in emitted]
+    assert native.index("DragAreaMoment") < native.index("HydrodynamicInertia")
 
 
 def test_every_bridge_key_is_required():

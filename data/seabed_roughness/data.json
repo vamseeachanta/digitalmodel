@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "database": "seabed_roughness",
+  "units": {
+    "grain_size_d50_mm": "mm",
+    "roughness_z0_m": "m"
+  },
+  "records": [
+    {
+      "id": "f109-2010-t3-1-silt-and-clay",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-1",
+      "seabed": "silt_and_clay",
+      "label": "Silt and clay",
+      "grain_size_d50_mm": 0.0625,
+      "roughness_z0_m": 5e-06,
+      "approximate": true
+    },
+    {
+      "id": "f109-2010-t3-1-fine-sand",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-1",
+      "seabed": "fine_sand",
+      "label": "Fine sand",
+      "grain_size_d50_mm": 0.25,
+      "roughness_z0_m": 1e-05,
+      "approximate": true
+    },
+    {
+      "id": "f109-2010-t3-1-medium-sand",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-1",
+      "seabed": "medium_sand",
+      "label": "Medium sand",
+      "grain_size_d50_mm": 0.5,
+      "roughness_z0_m": 4e-05,
+      "approximate": true
+    },
+    {
+      "id": "f109-2010-t3-1-coarse-sand",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-1",
+      "seabed": "coarse_sand",
+      "label": "Coarse sand",
+      "grain_size_d50_mm": 1.0,
+      "roughness_z0_m": 0.0001,
+      "approximate": true
+    },
+    {
+      "id": "f109-2010-t3-1-gravel",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-1",
+      "seabed": "gravel",
+      "label": "Gravel",
+      "grain_size_d50_mm": 4.0,
+      "roughness_z0_m": 0.0003,
+      "approximate": true
+    },
+    {
+      "id": "f109-2010-t3-1-pebble",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-1",
+      "seabed": "pebble",
+      "label": "Pebble",
+      "grain_size_d50_mm": 25.0,
+      "roughness_z0_m": 0.002,
+      "approximate": true
+    },
+    {
+      "id": "f109-2010-t3-1-cobble",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-1",
+      "seabed": "cobble",
+      "label": "Cobble",
+      "grain_size_d50_mm": 125.0,
+      "roughness_z0_m": 0.01,
+      "approximate": true
+    },
+    {
+      "id": "f109-2010-t3-1-boulder",
+      "status": "cited",
+      "citation_id": "dnv-rp-f109-2010-table-3-1",
+      "seabed": "boulder",
+      "label": "Boulder",
+      "grain_size_d50_mm": 500.0,
+      "roughness_z0_m": 0.04,
+      "approximate": true
+    }
+  ]
+}
