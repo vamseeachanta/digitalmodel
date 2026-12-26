@@ -42,10 +42,10 @@
       "source": "src/digitalmodel/subsea/trees/flow_capacity.py"
     },
     {
-      "inputs": "Absolute pressure/drop (psi), rate (U.S. gal/min), effective Cv, specific gravity, travel, trim, rangeability, recovery/fluid factors, FLP, Fp, vapour and critical pressure",
-      "interface": "liquid_critical_drop; liquid_critical_drop_with_fittings; liquid_critical_pressure_ratio; trim_cv; valve_pressure_drop; series_pressure_drop; liquid_choke_flow; ChokeFlow",
-      "limits": "INSPECTED ONLY. Attached fittings enter only as supplied FLP and Fp. Factors require qualification. No gas, flashing, viscosity correction or installed-network solution.",
-      "outputs": "FF, critical drop, valve/series loss (psi), effective Cv, liquid rate (U.S. gal/min), capped drop (psi) and regime",
+      "inputs": "Absolute pressure/drop (psi), rate (U.S. gal/min), effective Cv, specific gravity, travel, trim, rangeability, recovery/fluid factors, FLP, Fp, fitting K values, valve size (in) and pipe bore (same unit), vapour and critical pressure",
+      "interface": "liquid_critical_drop; liquid_critical_drop_with_fittings; liquid_critical_pressure_ratio; reducer_resistance_coefficient; bernoulli_coefficient; piping_geometry_factor; combined_recovery_factor; trim_cv; valve_pressure_drop; series_pressure_drop; liquid_choke_flow; ChokeFlow",
+      "limits": "INSPECTED ONLY. Fp and FLP follow from caller fitting K values (concentric reducer K and KB built in) or are supplied. Factors require qualification. No gas, flashing, viscosity correction or installed-network solution.",
+      "outputs": "FF, reducer K, KB, Fp, FLP, critical drop, valve/series loss (psi), effective Cv, liquid rate (U.S. gal/min), capped drop (psi) and regime",
       "source": "src/digitalmodel/subsea/trees/pressure_control.py"
     },
     {
