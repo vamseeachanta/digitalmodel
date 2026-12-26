@@ -65,6 +65,8 @@ _EN400_CITATION_TEMPLATE: Final = {
 # ABS Guide for Position Mooring Systems, April 2022, Section 3/7.7, Table 3.
 # https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/offshore/292-position-mooring-systems/position-mooring-guide-apr22.pdf
 # DEC mobile/permanent mooring: minimum breaking strength / maximum line load.
+# Checked against the publisher copy (sha256 97335fe8..., page 36) on 26 Dec 2026
+# (#4253); the transient rows of the same table are 1.18 quasi-static and 1.05 dynamic.
 # DNV-OS-E301 July 2021 Ch.2 Sec.2 [4.2.1]/[4.3.1], Tables 1/2 instead
 # applies separate partial factors to pretension and environmental tension.
 _MOORING_SAFETY_FACTORS: Final[dict[MooringCondition, tuple[float, str]]] = {
