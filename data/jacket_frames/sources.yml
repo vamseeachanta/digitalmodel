@@ -1,9 +1,11 @@
 # Row citation contract: schema.json defines every required citation field.
 # Each data row references a key below through citation_id (joints, members,
 # cross-sections) and water_depth_citation_id (water depth); the row's locator
-# names the file section of every number. Retrieved 2026-12-25 at the pinned
+# names the file section of every number; the optional hydrodynamics block names
+# its own citation_id (HydroDyn file). Retrieved 2026-12-25 at the pinned
 # commit given in each revision. data.json was produced from the SubDyn file by
-# digitalmodel.wind_energy.jacket_frames.parse_subdyn_frame.
+# digitalmodel.wind_energy.jacket_frames.parse_subdyn_frame and the hydrodynamics
+# block from the HydroDyn file by parse_hydrodyn_members.
 schema_version: 1
 citation_schema: "schema.json#/$defs/citation"
 citations:
@@ -26,6 +28,17 @@ citations:
     revision: "commit dd5feaaaa500ba7283140107806300d551cff0a7 (main on 2026-12-25)"
     date: "2026-12-25"
     page: "ENVIRONMENTAL CONDITIONS, WtrDpth (line 38)"
+    table: null
+    source_class: "public_dataset"
+    reuse_terms: "Apache License 2.0 (repository LICENSE); numerical values only"
+  openfast-rtest-oc4-jacket-hydrodyn:
+    title: "OpenFAST regression test 5MW_OC4Jckt_DLL_WTurb_WavesIrr_MGrowth, HydroDyn file NRELOffshrBsline5MW_OC4Jacket_HydroDyn.dat (NREL 5 MW on the OC4 jacket)"
+    publisher: "OpenFAST (GitHub repository OpenFAST/r-test)"
+    url: "https://github.com/OpenFAST/r-test/blob/dd5feaaaa500ba7283140107806300d551cff0a7/glue-codes/openfast/5MW_OC4Jckt_DLL_WTurb_WavesIrr_MGrowth/NRELOffshrBsline5MW_OC4Jacket_HydroDyn.dat"
+    catalogue_number: null
+    revision: "commit dd5feaaaa500ba7283140107806300d551cff0a7 (main on 2026-12-25)"
+    date: "2026-12-25"
+    page: "AXIAL COEFFICIENTS, SIMPLE CYLINDRICAL-MEMBER HYDRODYNAMIC COEFFICIENTS (model 1), MEMBERS, FILLED MEMBERS, MARINE GROWTH"
     table: null
     source_class: "public_dataset"
     reuse_terms: "Apache License 2.0 (repository LICENSE); numerical values only"
