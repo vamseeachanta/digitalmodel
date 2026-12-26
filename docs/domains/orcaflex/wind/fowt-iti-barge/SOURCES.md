@@ -17,6 +17,7 @@
 ## Not established
 
 - Comparison of the system mass with the definition report. The system mass in `basis.yml` is the sum of the ElastoDyn masses (`mass_components`); the blade mass depends on the integration rule by 0.41 % (see `../nrel5mw-rotor/blade_mass.yml`), and mooring line mass is excluded.
+- Vertical balance. The r-test barge is not in vertical balance at `PtfmVol0`. The buoyancy surplus (1025 kg/m³ × 6000 m³ less the system mass) is 933.28 kg. The eight lines pull down far more than that. Each line rests on the seabed from its anchor and hangs 146 m up to its fairlead, so the eight lines pull down at least 8 × 125.134 kg/m (wet) × 146 m = 146,157 kg. An elastic catenary solve with seabed contact, using the MAP line properties at the undisplaced position (span 397.15 m), gives 95.3 kN horizontal and 257.3 kN vertical per line, so 209,898 kg in all. The barge is therefore about 209 t out of balance. HydroDyn adds no preload (`AddF0` = 0, line 34) and its one Morison member is potential-flow (`PropPot` TRUE, line 110), so nothing else in the model carries the gap, and the barge settles lower when the simulation starts. Why the inputs leave this gap (platform mass, displaced volume or mooring) is not established.
 - Nominal line diameter: the MAP input gives the volume-equivalent diameter only.
 - Minimum breaking load.
 - Fairlead pretension.
