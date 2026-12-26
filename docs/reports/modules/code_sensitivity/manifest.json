@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "611d650fb99e2c473e6149384780f5f57f98c8d44579dbdd5ef7dc22bb53c2a1",
     "changes.json": "aaaee3f8e14591265afd1ac9051497b0ef5824778aab1098e2d911d8c9935d48",
-    "index.html": "7679281af20e6ac37d819b12b7a4b79eadc150ccd5b5fcb7c9c196ef722b94cb",
+    "index.html": "c5ec1561727c58c54f47bef73bae7f495d75f1b7fdf31be2b0a99c5f48738a0a",
     "results.json": "20cbcd120cdf3a4ee4556182b6d7c1b3a8e906b24d55b49c0c5f42603e6860fe"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -13,8 +13,8 @@
     "scripts/reports/build_code_sensitivity_module_report.py": "9594c816ca2702dbf7a89197fb98738100a7d4c82d4c75dd375f490619b89e2a",
     "src/digitalmodel/code_sensitivity/__init__.py": "71ca8781bc7720f3388ceb82c1dc48027f7a188b7df4c219f45d2ead010fb36f",
     "src/digitalmodel/code_sensitivity/core.py": "0cd014f52ddb9a9034d06de7ebcca1e5f9b866b3a9040e85a1b66fdadf180e92",
-    "src/digitalmodel/code_sensitivity/registry.py": "5e7cde35b0a0aaf3b775bb5f02763f00a83c438d4f08cc0d638e4967923ce96f",
-    "src/digitalmodel/code_sensitivity/runners.py": "18ce16c7144b3dec57523a6c6b2a30df28ecb2f9a3f4f0fe06d336cca183fa55",
+    "src/digitalmodel/code_sensitivity/registry.py": "0fc41a9830f49149472868df972ae5b7f8f6368f2dde5dd8b3f01f6c1ed57845",
+    "src/digitalmodel/code_sensitivity/runners.py": "dee0634abe27beb3d3cb94810ee31912cb9b33915f9c07e8ab9ee6704d916880",
     "src/digitalmodel/code_sensitivity/towline.py": "fbc5e2553ed4e6b42a5a24b572627c4f25a97cc8671492aebf15f11bf6d97491",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
     "src/digitalmodel/tug/constants.py": "0e703efb289125d53ade9f9c454928204bc31b83b50746676d5d1b182997dfe0",
