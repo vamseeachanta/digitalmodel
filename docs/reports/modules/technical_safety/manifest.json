@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_technical_safety_module_report.py",
   "generator_sha256": "e8a7e62f5edefb33dc29381ae9e8d04153f5b502780b7364798f69cd88fedd9a",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
+  "kit_sha256": "19708500b149b7b94d0cbc9f8da4db025caffe616398f4d17af4125ba0bf452a",
   "reviewed_source_revision": "b558a76434af3e3e351a70b152b2ab4332fdac9c",
   "schema_version": 1,
   "sources": {

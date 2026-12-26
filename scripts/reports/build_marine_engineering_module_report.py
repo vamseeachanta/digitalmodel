@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost) "
               "and CALM buoy mooring fatigue (Miner damage of a tension history)"),
     package=PACKAGE,
-    reviewed_revision="019a6d2c6824c9ee4fbb460cc81b838248a69da1",
+    reviewed_revision="8e7dd4e0e882251539ce0040c83dc477f3ac43a0",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
@@ -50,7 +50,9 @@ SPEC = kit.ReportSpec(
               "Adds calm_buoy_fatigue: a synthetic constant-amplitude tension history on 84 mm studless "
               "chain worked by hand (H6), and probes of the input refusals F3 to F5 fixed by #8289. "
               "Rebinds the reviewed source revision to main commit 8ba70444. No spread-mooring value "
-              "changes. F2 stays open for the other sub-packages."}],
+              "changes. F2 stays open for the other sub-packages."},
+             {"revision": "E", "date": "2026-12-26", "change":
+              "Correct catenary sources and H3 tolerances. Retain a converged Newton solution if refinement leaves the line domain. Round transverse noise to zero."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
@@ -67,7 +69,7 @@ CALM_MEAN_KN, CALM_RANGES_KN, CALM_STEP_S, CALM_POINTS = 1000.0, {"L1": 200.0, "
 
 
 def stable(value, digits=9):
-    """Round iterative-solver output so a rebuild is byte-identical across platforms."""
+    """Round iterative-solver output to the report precision."""
     if isinstance(value, bool) or not isinstance(value, float):
         return value
     return float(f"{value:.{digits}g}")
@@ -183,7 +185,7 @@ def calculate(scratch):
         "anchor_radius_m": math.hypot(*base["anchors"]["L1"]),
         "intact": {
             "offset_x_m": intact["offset_x_m"],
-            "offset_y_m": intact["offset_y_m"],
+            "offset_y_m": round(intact["offset_y_m"], 12) + 0.0,
             "L3_fairlead_tension_N": lines["L3"]["fairlead_tension_N"],
             "min_safety_factor": intact["min_safety_factor"],
             "governing_line": intact["governing_line"],
@@ -278,9 +280,9 @@ def sections(data):
         f"<p>[H4] With L3 removed, L1 slackens once its span falls to L − h = 810 m (H = 0), and the side lines alone hold the load: F + H(X0 − d) = 2 H(√(X0² + d²)) d/√(X0² + d²), root d = {data['l3_removed_offset_x_m']:.3f} m.</p>"
         f"<p>[H5] At zero offset every line of the one-sided spread carries H0 = 715 000 N along its azimuth (0°, 10°, 20°, 30°), so the resultant is H0 × |Σ e_i| = {data['f1_one_sided_zero_load_residual_N']:.3f} N; for the balanced spread the unit vectors cancel and the resultant is {data['balanced_zero_load_residual_N']:.3f} N.</p>"
         f"<p>[H6] A = 2π × 84² / 4 = 11 083.539 mm². L1: S = 200 000 / 11 083.539 = {l1['stress_range_MPa']:.3f} MPa and N = 6.0e10 × S^-3; the 21 points give 10 cycles of 200 kN (rainflow: ranges {c['rainflow_L1']['ranges_kN']}, counts {c['rainflow_L1']['counts']}), so D = 10 / N × (20 × 365.25 × 86 400 / 100) = {l1['damage']:.3f}, a fatigue life of 20 / D = {l1['fatigue_life_years']:.3f} years, and design life exceeded: {str(l1['design_life_exceeded']).lower()}. L2 (100 kN): D = {l2['damage']:.3f}, life {l2['fatigue_life_years']:.3f} years, inspection interval {l2['inspection_interval_years']:.3f} years, design life exceeded: {str(l2['design_life_exceeded']).lower()}.</p>",
-        "<p>The report test [K] solves H1, H2 and H4 independently of the package with the closed-form catenary and Brent's method, and compares them at relative tolerance 1e-5 (offsets) to 1e-8 (tension); the H3 identities at 1e-6 and 1e-9. A negative control regenerates a consistent report with a wrong intact offset, and another with a wrong CALM damage, and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] add a Gauss-quadrature elastic check of mixed chain-polyester-chain spreads, refusals by input name and clearance to hull points.</p>"
+        "<p>The report test [K] solves H1, H2 and H4 independently of the package with the closed-form catenary and Brent's method, and compares them at relative tolerance 1e-5 (offsets) to 1e-8 (tension); the H3 identities at 1e-6 and 1e-8. A negative control regenerates a consistent report with a wrong intact offset, and another with a wrong CALM damage, and requires the hand checks to fail. Two clean builds in the same environment must give identical bytes, and every manifest digest is read back. The module tests [T] add a Gauss-quadrature elastic check of mixed chain-polyester-chain spreads, refusals by input name and clearance to hull points.</p>"
         "<p>H6 is checked in the report test at relative tolerance 1e-9 from the formula alone, with the ratio of the L1 and L2 damage at 8 (m = 3). The F3 to F5 probes require a <code>ValueError</code> for each refused input. The CALM module tests [T] add rainflow counts, scatter-diagram weighting and the refusals of #8289.</p>",
-        "<p>Every cell is formatted from the canonical results; solver outputs are rounded to 9 significant digits, so a rebuild is byte-identical across platforms, in <a href=\"results.json\">results.json</a>.</p>"
+        "<p>Every cell is formatted from the canonical results; iterative results use 9 significant digits, with the transverse offset rounded to 12 decimal places in metres and residual forces to 0.001 N in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         f"<p>F1 (fixed in revision B). Revision A did not check that the pretensioned pattern balances at zero offset or that the solved offset stays inside the anchor pattern. Four lines at azimuths 0°, 10°, 20° and 30° with the same load return an intact offset of {data['f1_one_sided_offset_m']:.3f} m, past the {data['f1_one_sided_anchor_radius_m']:.3f} m anchor radius, with a smallest safety factor of {data['f1_one_sided_min_safety_factor']:.3f}. The screen now returns <code>pattern_check</code> (zero-offset resultant {data['f1_one_sided_zero_load_residual_N']:.3f} N [H5], balanced: {str(data['f1_one_sided_balanced']).lower()}, tolerance 1e-6 of the summed horizontal pretension) and, per case, <code>lines_past_anchor</code> (intact: {', '.join(data['f1_one_sided_intact_lines_past_anchor'])}), with {data['f1_one_sided_warning_count']} warnings in <code>warnings</code>. The values are still returned, not refused. The balanced spread of section 3 has no warning. The test <code>test_spread_pattern_check_7849.py</code> fails on revision A with <code>KeyError: 'pattern_check'</code>.</p>"
         "<p>F3 to F5 (fixed by #8289, probed in revision D). Before that change <code>history_damage</code> returned 0.0 damage for a negative or NaN area and paired counts with ranges of another length; <code>MinersRuleDamage.compute</code> took NaN or negative cycles; <code>SNcurve.cycles_to_failure</code> took a NaN range. Each probe now raises <code>ValueError</code>, and the legacy unsourced chain curve is refused by <code>compute_fatigue_life</code>.</p>"
@@ -289,7 +291,7 @@ def sections(data):
         "<p>NOT_EVALUATED: transient overshoot after a line breaks; yaw, wave-frequency and low-frequency motion; seabed friction; code safety-factor conformance (the screen reports MBL/T only); the fatigue safety factor and corrosion allowance of a design (caller inputs); physical validation.</p>",
         "<p>The next revision should extend the report to the other sub-packages one at a time (F2), starting with <code>environmental_loading</code> (OCIMF), once the F7 freeboard decision is made.</p>",
         f"<ul><li>[S] {kit.source_link(PACKAGE + '/' + SCREEN + '.py')}: spread-mooring screen.</li>"
-        f"<li>[M] {kit.source_link(CATENARY)}: elastic multi-segment catenary; Jonkman, NREL/TP-500-41958 (2007), Eqs. 2-38 with C_B = 0, and Irvine, <em>Cable Structures</em> (1981), Sec. 2.2, as cited in the module.</li>"
+        f"<li>[M] {kit.source_link(CATENARY)}: elastic multi-segment catenary; Jonkman, NREL/TP-500-41958 (2007), pp. 39–40, Eq. 2-35 (suspended), Eq. 2-37 (grounded, C_B = 0 in 2-37a) and Eq. 2-38 (grounded length only). Irvine, <em>Cable Structures</em> (1981), Sec. 2.2 (assumed).</li>"
         f"<li>[T] {kit.source_link('tests/marine_ops/marine_engineering/test_spread_mooring_screen.py')} and {kit.source_link('tests/marine_ops/marine_engineering/test_spread_independent.py')}: module tests.</li>"
         f"<li>[K] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
         f"<li>[F] {kit.source_link('tests/marine_ops/marine_engineering/test_spread_pattern_check_7849.py')}: F1 pattern-check test.</li>"

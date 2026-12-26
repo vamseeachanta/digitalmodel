@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_drilling_module_report.py",
   "generator_sha256": "53ec0eeb02f7db1931697691de16cfbd5a7401483e0773198bfc333974e560a0",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
+  "kit_sha256": "19708500b149b7b94d0cbc9f8da4db025caffe616398f4d17af4125ba0bf452a",
   "reviewed_source_revision": "e0161057e85cc044c559e530e0b22702a069544b",
   "schema_version": 1,
   "sources": {

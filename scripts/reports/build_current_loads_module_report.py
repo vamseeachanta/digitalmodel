@@ -24,6 +24,10 @@ CHANGES = [{
         "through nested sums. spread_summary raised ZeroDivisionError at zero "
         "current; it now raises ValueError."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": "Identify the density and register assumptions, align the no-load row, refine the "
+              "power-law plot near the bed and reject nonfinite depths and spread loads.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "codes.py", "loads.py", "lookup.py", "profiles.py", "sources.py",
@@ -174,11 +178,11 @@ def render(data):
         for p in SOURCES)
     spread_rows = ""
     for r in data["spread"]:
-        status = ", ".join(r["statuses"]) or "input"
+        status = "assumed" if r["code"] == "DNV-RP-C205" else ", ".join(r["statuses"]) or "input"
         if r["load"] is None:
             spread_rows += (f"<tr><td>{esc(r['code'])}</td><td>{esc(r['profile'])}</td><td>{esc(r['surface'])}</td>"
                             f"<td>not established</td><td>not established</td><td>not established</td>"
-                            f"<td>not established</td><td>{esc(status)}</td></tr>")
+                            f"<td>not established</td><td>not established</td><td>{esc(status)}</td></tr>")
             continue
         L = r["load"]
         note = " (component only)" if r["component_only"] else ""
@@ -202,7 +206,9 @@ def render(data):
         return 80 + 400 * v, 20 + 2.0 * depth
     curves = {
         "slab": [(1.0, z) for z in (0, 100)],
-        "1/7 power law": [((1 - z / 100) ** (1 / 7), z) for z in range(0, 101, 2)],
+        # Near the bed, sample in speed to resolve the vertical gradient.
+        "1/7 power law": [((1 - z / 100) ** (1 / 7), z) for z in range(100)]
+                         + [(k / 100, 100 * (1 - (k / 100) ** 7)) for k in range(51, -1, -1)],
         "linear shear": [(1 - z / 100, z) for z in (0, 100)],
         "DNV wind, d0 = 50 m": [(max(1 - z / 50, 0.0), z) for z in (0, 50, 100)],
     }
@@ -234,7 +240,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the #5003 reference case (vertical cylinder D = 1 m, surface current 1 m/s, water depth 100 m, member from surface to seabed, sea water 1025 kg/m³), the public API gives a total drag of {slab_s['force_N'] / 1e3:.3f} kN for a slab profile with Cd = 0.65 and {pow_s['force_N'] / 1e3:.3f} kN for the 1/7 power law with the same Cd [S]. Both equal the closed forms of section 5 to a relative tolerance of 1e-12 [H, T]. Over the total-current code rows the force ranges from {sm['force_min'] / 1e3:.3f} kN to {sm['force_max'] / 1e3:.3f} kN, a ratio of {sm['force_ratio']:.4f}; the profile step alone gives {st['profile']['force']:.4f} and the Cd step alone {st['cd']['force']:.4f} [S].</p>
-<p>The reference case has Re = {re_chk['reynolds']:.0f}, not above the 1e6 limit of DNV-RP-C205 Sec. 6.7.1.5, so the DNV-RP-C205 drag coefficients are applied outside the range the clause states and the module warns [S, R]. The code review found two defects, now fixed (F1 nested sums lost kink depths; F2 a zero-current spread raised ZeroDivisionError). Five findings are open in section 8. The module computes mean current drag only; no wave, stretching, shielding, blockage, VIV or code acceptance check is made.</p>
+<p>The reference case has Re = {re_chk['reynolds']:.0f}, below the register’s assumed 1e6 cutoff for DNV-RP-C205 Sec. 6.7.1.5. The module warns and applies the coefficients [S, R]. The code review found two defects, now fixed (F1 nested sums lost kink depths; F2 a zero-current spread raised ZeroDivisionError). Five findings are open in section 8. The module computes mean current drag only; no wave, stretching, shielding, blockage, VIV or code acceptance check is made.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -245,10 +251,10 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <tr><td>Surface current V<sub>s</sub></td><td>{i['surface_speed_m_s']:.2f}</td><td>m/s</td><td>[H] #5003 reference case</td></tr>
 <tr><td>Water depth d</td><td>{i['water_depth_m']:.0f}</td><td>m</td><td>[H] #5003 reference case</td></tr>
 <tr><td>Sea water density</td><td>1025</td><td>kg/m³</td><td>[S] register <code>fluid.seawater_density</code>, module design value, to verify</td></tr>
-<tr><td>Kinematic viscosity</td><td>1.19e-6</td><td>m²/s</td><td>[R] DNV-RP-C205 (Oct. 2010) App. F, Table F-1, 15 °C, confirmed</td></tr>
-<tr><td>Cd smooth; rough (DNV)</td><td>{data['register_cd']['dnv.cd.steady_smooth']:.2f}; {data['register_cd']['dnv.cd.steady_rough']:.2f}</td><td>-</td><td>[R] DNV-RP-C205 Sec. 6.7.1.5, confirmed</td></tr>
+<tr><td>Kinematic viscosity</td><td>1.19e-6</td><td>m²/s</td><td>[R] DNV-RP-C205 (Oct. 2010) App. F, Table F-1, 15 °C, assumed pending source verification</td></tr>
+<tr><td>Cd smooth; rough (DNV)</td><td>{data['register_cd']['dnv.cd.steady_smooth']:.2f}; {data['register_cd']['dnv.cd.steady_rough']:.2f}</td><td>-</td><td>[R] DNV-RP-C205 Sec. 6.7.1.5, assumed pending source verification</td></tr>
 <tr><td>Cd smooth (API RP 2A-WSD; ISO 19902)</td><td>{data['register_cd']['api2a.cd.smooth']:.2f}; {data['register_cd']['iso19902.cd.smooth']:.2f}</td><td>-</td><td>[R] register, clause status to verify</td></tr>
-<tr><td>Power-law exponent; wind reference depth d0</td><td>1/7; 50</td><td>-; m</td><td>[R] DNV-RP-C205 Sec. 4.1.4.1 and 4.1.4.2-4.1.4.3, confirmed</td></tr>
+<tr><td>Power-law exponent; wind reference depth d0</td><td>1/7; 50</td><td>-; m</td><td>[R] DNV-RP-C205 Sec. 4.1.4.1 and 4.1.4.2-4.1.4.3, assumed pending source verification</td></tr>
 <tr><td>Sum case: tidal and wind surface speeds; Cd</td><td>{i['sum_tidal_m_s']:.2f} and {i['sum_wind_m_s']:.2f}; {i['sum_cd']:.2f}</td><td>m/s; -</td><td>[H] synthetic</td></tr>
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources. Register values are code numbers only; no clause text is reproduced.</p>
@@ -265,27 +271,27 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/reporting/test_current_loads_module_report.py</code> asserts the slab, power-law and wind-current values from the closed forms written out in section 5, compares the sum integrals with the closed form and an independent quadrature to 1e-7 (finding F7), checks F ∝ V² over the speed sweep and the 9/16 d lever of the power law over the depth sweep, rebuilds the report byte for byte and checks the manifest digests. <code>tests/current_loads/test_review_7986.py</code> pins the two fixes; <code>tests/current_loads/test_current_loads.py</code> holds the existing hand and register checks [T]. Comparators are closed-form hand calculation and an independent numerical integral; no measured or cross-solver comparison exists for this module.</p>
 <h2 id="s7">7. Results</h2>
-<table><thead><tr><th>Code</th><th>Profile</th><th>Surface</th><th>Cd</th><th>f at surface [N/m]</th><th>Force [kN]</th><th>Moment about seabed [kN m]</th><th>Lever above seabed [m]</th><th>Clause status</th></tr></thead><tbody>{spread_rows}</tbody></table>
-<p class="caption">Table 4. Reference-case spread from <code>reference_spread()</code>. The API RP 2SK row has no Cd in the register and gives no load. The component-only rows are left out of the spread summary.</p>
+<table><thead><tr><th>Code</th><th>Profile</th><th>Surface</th><th>Cd</th><th>f at surface [N/m]</th><th>Force [kN]</th><th>Moment about seabed [kN m]</th><th>Lever above seabed [m]</th><th>Profile and Cd clause status</th></tr></thead><tbody>{spread_rows}</tbody></table>
+<p class="caption">Table 4. Density 1025 kg/m³ to verify for all loads. Reference-case spread from <code>reference_spread()</code>. The API RP 2SK row has no Cd in the register and gives no load. The component-only rows are left out of the spread summary.</p>
 <figure>{figure}<figcaption>Figure 1. The four reference profile rules at V<sub>s</sub> = 1 m/s, d = 100 m, depth downward [S].</figcaption></figure>
 <table><thead><tr><th>Surface speed [m/s]</th><th>Force [kN]</th><th>Moment about seabed [kN m]</th><th>F / (k V² d) [-]</th></tr></thead><tbody>{speed_rows}</tbody></table>
 <p class="caption">Table 5. Speed sweep, slab profile, Cd = 0.65, d = 100 m. The last column is 1 when F = k V² d holds.</p>
 <table><thead><tr><th>Water depth [m]</th><th>Force [kN]</th><th>Moment about seabed [kN m]</th><th>Lever / d [-]</th></tr></thead><tbody>{depth_rows}</tbody></table>
 <p class="caption">Table 6. Water-depth sweep, 1/7 power law, V<sub>s</sub> = 1 m/s, Cd = 0.65. The lever is (9/7)/(16/7) d = 0.5625 d at every depth [H].</p>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> records the tidal-plus-wind sum to 12 significant figures.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>SumProfile</code> split its quadrature only at the depths of direct <code>TabulatedProfile</code> components. A sum that contained a sum integrated across the inner kink: for slab 0.5 m/s plus linear shear 0.5 m/s to 30 m in 100 m water, I<sub>0</sub> came out 35.000005 against the hand value 35 m³/s². Kink depths are now collected through nested sums [S, T].</li>
 <li><b>F2, fixed.</b> <code>spread_summary</code> divided by the smallest force; at zero current it raised ZeroDivisionError. It now raises ValueError naming the zero load [S, T].</li>
-<li><b>F3, open.</b> The reference case is at Re = {re_chk['reynolds']:.0f} with ν = 1.19e-6 m²/s, below the Re &gt; 1e6 range of the DNV-RP-C205 Sec. 6.7.1.5 coefficients. The module warns but still applies them; a sub-critical Cd for D = 1 m at 1 m/s is not established in the register [S, R].</li>
-<li><b>F4, open.</b> The API RP 2A-WSD and ISO 19902 drag coefficients and the sea water density are register entries marked "to verify"; results built on them carry that status in Table 4 [R].</li>
+<li><b>F3, open.</b> The reference case is at Re = {re_chk['reynolds']:.0f} with assumed ν = 1.19e-6 m²/s. The register gives Re &gt; 1e6 for DNV-RP-C205 Sec. 6.7.1.5 (assumed pending source verification). The comparison alone does not establish the flow regime [S, R].</li>
+<li><b>F4, open.</b> Table 4 flags the API RP 2A-WSD and ISO 19902 coefficients for verification. All eight loads also depend on the unverified density in its caption [R].</li>
 <li><b>F5, open.</b> <code>SumProfile</code> does not check that its components are profiles; a number raises AttributeError instead of ValueError [S].</li>
 <li><b>F6, open.</b> <code>member_load</code> with a surface speed near 1e154 m/s or above overflows inside the power-law integral and raises OverflowError, while <code>drag_per_metre</code> raises ValueError for the same case [S].</li>
 <li><b>F7, open.</b> <code>SumProfile</code> integrates with fixed Gauss-Legendre panels. A power-law component has an unbounded derivative of V² at the seabed, so the sum in section 5 is {(s['I0'] / 93.87289266501063 - 1):.1e} above the closed-form I<sub>0</sub>; the module comment states the panels keep the seabed end accurate, which holds to about 1e-7, not to the 1e-12 of the other profiles [S, T].</li>
 <li>NOT_EVALUATED: wave and current combination, current stretching to the wave surface, blockage and shielding, inclined members, marine growth thickness, VIV and drag amplification, current direction variation and any code acceptance check.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 needs a sub-critical drag coefficient from a cited source before the reference case is reported as inside the code range. F4 closes when each "to verify" entry is read against its edition. F5 and F6 are recommended as small input-validation changes; F7 is recommended as panels graded toward the seabed when a component is a power law. Wave-plus-current loads are in <code>wave_loads</code>, which composes this package.</p>
+<p>For F3, obtain a cited Cd applicable at this Re and verify the register assumptions against the project edition. F4 closes when each "to verify" entry is read against its edition. F5 and F6 are recommended as small input-validation changes; F7 is recommended as panels graded toward the seabed when a component is a power law. Wave-plus-current loads are in <code>wave_loads</code>, which composes this package.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -294,7 +300,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li>[S] Module source; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
-<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<p>Delivery files: <a href="results.json">calculation results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''

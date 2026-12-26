@@ -18,5 +18,10 @@
     "change": "Adds calm_buoy_fatigue: a synthetic constant-amplitude tension history on 84 mm studless chain worked by hand (H6), and probes of the input refusals F3 to F5 fixed by #8289. Rebinds the reviewed source revision to main commit 8ba70444. No spread-mooring value changes. F2 stays open for the other sub-packages.",
     "date": "2026-12-26",
     "revision": "D"
+  },
+  {
+    "change": "Correct catenary sources and H3 tolerances. Retain a converged Newton solution if refinement leaves the line domain. Round transverse noise to zero.",
+    "date": "2026-12-26",
+    "revision": "E"
   }
 ]

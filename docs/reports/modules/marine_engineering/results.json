@@ -181,7 +181,7 @@
     ],
     "min_safety_factor": 6.50452043,
     "offset_x_m": 6.35894272,
-    "offset_y_m": 7.59852016e-15,
+    "offset_y_m": 0.0,
     "stiffness_along_load_N_per_m": 66432.6155
   },
   "l3_removed_L1_slack": true,

@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_parametric_hull_analysis_module_report.py",
   "generator_sha256": "289f450ba95aa6cdc9d46000cbffb767f21628d1bdd069e14b8d7fbd6223f9ba",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
+  "kit_sha256": "19708500b149b7b94d0cbc9f8da4db025caffe616398f4d17af4125ba0bf452a",
   "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
   "schema_version": 1,
   "sources": {
