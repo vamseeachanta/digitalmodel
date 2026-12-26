@@ -265,7 +265,7 @@ functions:
     parameters: [equipment_weight_kn, pad_dims_m, soil_allowable_bearing_kpa, soil_class, lateral_force_kn, lateral_load, sds, force_height_m, eccentricity_m, pad_weight_kn, anchor_spacing_m]
     output: q_max_kpa
     expected: 31.09
-    source: hand, the tool example; 200 kN skid on a 4 m x 3 m, 72 kN pad on IBC 2021 class 4 sand, Fp 40 kN at 1.5 m, SDS 1.0 g. ASCE 7-16 12.4.2.3 (5) gives P = 1.14 x 272 = 310.08 kN and M = 0.7 x 40 x 1.5 = 42 kN m, e = 42 / 310.08 = 0.13545 m <= L / 6, q_max = 310.08 / 12 x (1 + 6 e / 4) = 25.84 + 42 x 6 / (3 x 16) = 31.09 kPa (the bearing entry of the result; aceengineer-website#654, digitalmodel#8061)
+    source: hand, the tool example; 200 kN skid on a 4 m x 3 m, 72 kN pad on IBC 2021 class 4 sand, an assumed synthetic lateral input of 40 kN at 1.5 m (website parity fixture), below the ASCE 7-16 Eq. 13.3-3 minimum of 60 kN (0.3 x 1.0 x 1.0 x 200) and not a calculated Fp, SDS 1.0 g. ASCE 7-16 2.4.5 combination 8, with seismic effects from 12.4.2, gives P = 1.14 x 272 = 310.08 kN and M = 0.7 x 40 x 1.5 = 42 kN m, e = 42 / 310.08 = 0.13545 m <= L / 6, q_max = 310.08 / 12 x (1 + 6 e / 4) = 25.84 + 42 x 6 / (3 x 16) = 31.09 kPa (the bearing entry of the result; aceengineer-website#654, digitalmodel#8061)
 
   - path: digitalmodel.materials.weld_preheat.weld_preheat
     tool: weld_preheat
@@ -516,3 +516,11 @@ functions:
     output: total_kn
     expected: 7911.196047017801
     source: website parity, pile_axial_capacity_sand_cpt "Synthetic uniform sand on a 1 m grid, qc 10 MPa, closed-ended 1 m pile at 20 m (the tool example)" (aceengineer-website#636, tests/parity/mcp-parity/pile_axial_capacity_sand_cpt.json first case, digitalmodel e7bf7cd1; main 8fabc19c gives the same value); by hand, Lehane et al. (2020) Table 5 base q_b0.1 = (0.12 + 0.38 x Are) x qp with Are = 1 (closed-ended) and qp = 10000 kPa gives 5000 kPa, base 5000 x pi x 1^2 / 4 = 3926.991 kN; the call also checks that base, Are = 1 and PLR = 0; the shaft 3984.205 kN is the engine's integral of Table 4 on the 1 m grid, not a hand value (synthetic profile, no site data; digitalmodel#7316)
+
+  - path: digitalmodel.geotechnical.pile_axial_icp05.icp05_axial_capacity
+    tool: pile_axial_capacity_sand_icp05
+    tool_file: mcp-server/tools/pile-axial-capacity-sand-icp05.js
+    parameters: [depth_m, qc_kpa, sigma_v_kpa, outer_diameter_m, inner_diameter_m, penetration_m, delta_f_deg, relative_density, load_direction]
+    output: total_kn
+    expected: 5959.040659421058
+    source: website parity, pile_axial_capacity_sand_icp05 "Synthetic uniform sand on a 1 m grid, qc 10 MPa, closed-ended 1 m pile at 20 m, delta_f 29 deg (the tool example)" (aceengineer-website#672, merged b143cbe5, tests/parity/mcp-parity/pile_axial_capacity_sand_icp05.json first case, digitalmodel 3a8af295); by hand, Gandina (2018) Table 2.2 closed-ended qb0.1 / qc,avg = max(1 - 0.5 log10(1 / 0.036), 0.3) = max(0.278, 0.3) = 0.3 with qc,avg = 10000 kPa, base 0.3 x 10000 x pi x 1^2 / 4 = 2356.194 kN; the call also checks that base, qc,avg and R* = 0.5 m; the shaft 3602.846 kN is the engine's integral of Table 2.1 on the 1 m grid, not a hand value (synthetic profile, no site data; log read as log10 is an assumption of the module; digitalmodel#7316)
