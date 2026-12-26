@@ -276,6 +276,13 @@ def _check_wind_resource(rid: str, wind: Mapping[str, Any]) -> None:
             raise RegionalMetoceanError(f"{rid}: monthly record hours do not sum to record_hours")
         if max(monthly["max_m_s"]) != wind["max_m_s"]:
             raise RegionalMetoceanError(f"{rid}: largest monthly maximum is not max_m_s")
+        for month, (count, row) in enumerate(zip(monthly["direction_hours"], monthly["sector_frequencies"]), 1):
+            if count > monthly["record_hours"][month - 1]:
+                raise RegionalMetoceanError(f"{rid}: month {month} has more direction hours than record hours")
+            if len(row) != wind["direction_sector_count"]:
+                raise RegionalMetoceanError(f"{rid}: month {month} sector row does not match direction_sector_count")
+            if abs(sum(row) - 1.0) > 1e-3:
+                raise RegionalMetoceanError(f"{rid}: month {month} sector frequencies sum to {sum(row):.4f}, not 1")
 
 
 def _check_current_profile(rid: str, profile: Mapping[str, Any]) -> None:
@@ -517,15 +524,22 @@ def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> 
     }
 
 
-def compute_monthly_wind(path: str | Path) -> dict[str, list]:
-    """Calendar-month statistics of an hourly wind series (``time_utc, wspd_ms`` columns).
+def compute_monthly_wind(path: str | Path, n_sectors: int = 12) -> dict[str, list]:
+    """Calendar-month statistics of an hourly wind series (``time_utc, wspd_ms, wdir_deg`` columns).
 
     Every hour with a speed counts, calms included, in the month of its UTC
     time stamp, pooled over all years of the series. Returns 12-entry lists
     (January first) of ``record_hours``, ``mean_m_s`` (3 decimals) and
-    ``max_m_s``. A month with no hours is refused: its mean is not established.
+    ``max_m_s``; and ``direction_hours`` with ``sector_frequencies`` (one row of
+    ``n_sectors`` fractions per month, 4 decimals, sectors centred on north as in
+    :func:`compute_wind_resource`) over the hours that also carry a direction.
+    A month with no hours, or no direction, is refused: its values are not
+    established.
     """
+    from digitalmodel.wind_energy.resource import sector_frequencies
+
     hours, sums, peaks = [0] * 12, [0.0] * 12, [0.0] * 12
+    directions: list[list[float]] = [[] for _ in range(12)]
     with gzip.open(Path(path), "rt", encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
             if row["wspd_ms"] == "":
@@ -535,13 +549,21 @@ def compute_monthly_wind(path: str | Path) -> dict[str, list]:
             hours[month] += 1
             sums[month] += speed
             peaks[month] = max(peaks[month], speed)
+            if row["wdir_deg"] != "":
+                directions[month].append(float(row["wdir_deg"]))
     empty = [i + 1 for i, h in enumerate(hours) if h == 0]
     if empty:
         raise RegionalMetoceanError(f"no hours in month(s) {empty} of {Path(path).name}")
+    undirected = [i + 1 for i, d in enumerate(directions) if not d]
+    if undirected:
+        raise RegionalMetoceanError(f"no direction in month(s) {undirected} of {Path(path).name}")
     return {
         "record_hours": hours,
         "mean_m_s": [round(total / h, 3) for total, h in zip(sums, hours)],
         "max_m_s": [round(peak, 3) for peak in peaks],
+        "direction_hours": [len(d) for d in directions],
+        "sector_frequencies": [[round(float(f), 4) for f in sector_frequencies(d, n_sectors)]
+                               for d in directions],
     }
 
 
@@ -840,7 +862,7 @@ def check_wind_resources(
         path = series.get(rid, _ROOT / wind["series_file"])
         computed = compute_wind_resource(path, wind["direction_sector_count"])
         if "monthly" in wind:
-            computed["monthly"] = compute_monthly_wind(path)
+            computed["monthly"] = compute_monthly_wind(path, wind["direction_sector_count"])
         if any(wind[key] != value for key, value in computed.items()):
             drifted.append(rid)
     return drifted

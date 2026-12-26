@@ -35,10 +35,7 @@ reference = _load("bench_moored_vessel_loads_reference", BENCH / "reference_wang
 CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-KNOWN_GAPS: dict[str, str] = {
-    "ocimf-current-stern-1ms-default-areas": "#5973: longitudinal current force on B T, not L_BP T",
-    "ocimf-current-45deg-1p5ms-default-areas": "#5973: longitudinal current force on B T, not L_BP T",
-}
+KNOWN_GAPS: dict[str, str] = {}
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation", "api_expectation"}
 
@@ -92,6 +89,8 @@ def test_runner_prints_pass_count():
     passed = run.report(results, out=out)
     scored = [c for c in CASES if not c.get("assumed")]
     assert f"{passed}/{len(scored)} cases pass" in out.getvalue()
+    failed = {r["id"] for r in results if not r["assumed"] and not r["passes"]}
+    assert failed == set(KNOWN_GAPS)
     assert passed == len(scored) - len(KNOWN_GAPS)
 
 

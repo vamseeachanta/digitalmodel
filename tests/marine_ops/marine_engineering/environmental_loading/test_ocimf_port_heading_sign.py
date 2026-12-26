@@ -340,7 +340,7 @@ def _mirror_0_to_345(db):
 
 @pytest.mark.parametrize("heading", [352.5, np.int32(-8), np.float32(352.5)])
 def test_full_table_without_360_row_closes_through_0(db, heading):
-    # Point 3: a 0-345 table clamped 345-360 to 345 deg. With 360 = 0:
+    # Point 3: a 0-345 table read 345-360 deg through the 0 row (360 = 0):
     # CXw = (0.833333 + 1) / 2 = 0.916667, CYw = (-0.083333 + 0) / 2 = -0.041667.
     full = _mirror_0_to_345(db)
     assert full.has_port_data
@@ -358,7 +358,7 @@ def test_full_table_without_360_row_closes_through_0(db, heading):
 
 def test_full_table_without_360_row_wind_sway(db):
     # 30 m/s, 5,000 m2: q A = 0.5 x 1.225 x 30^2 x 5,000 = 2,756,250 N;
-    # Fy = 2,756,250 x -0.041667 = -114,843.75 N (head before fix: -229,687.5 N).
+    # Fy = 2,756,250 x -0.041667 = -114,843.75 N (main before #5974: +114,843.75 N).
     full = _mirror_0_to_345(db)
     c = full.get_coefficients(352.5, DISP)
     assert 2756250.0 * c.CYw == pytest.approx(-114843.75)
