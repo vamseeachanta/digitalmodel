@@ -127,3 +127,28 @@ def test_point_inputs_refuse_nan_negative_and_mismatched_shapes():
         fugro05_shaft_friction_kpa([1000.0], [1.0], [1.0], 1.0, 0.0, tension="yes")
     with pytest.raises(ValueError):
         fugro05_base_resistance_kpa(-1.0, 1.0)
+
+
+def test_two_point_profile_integrates_the_shaft_between_the_cpt_nodes():
+    # Review r5060380318: depth [0, 21.5] with L 20 m gives tau_f = 0 at both CPT nodes
+    # (s'v = 0 at the mudline, Eq. 7 taper at the tip), so a node-only trapezoid returns 0.
+    # The interpolated profile is the uniform one above, so the shaft is the same integral.
+    depth = np.array([0.0, 21.5])
+    qc, sv = np.full(2, 10000.0), 10.0 * depth
+    cap = fugro05_axial_capacity(depth, qc, sv, outer_diameter_m=1.0, inner_diameter_m=0.0,
+                                 penetration_m=20.0)
+    fine = fugro05_axial_capacity(*_uniform(), outer_diameter_m=1.0, inner_diameter_m=0.0,
+                                  penetration_m=20.0)
+    z = np.arange(0.0, 20.0, 1e-4) + 5e-5
+    h_r = (20.0 - z) / 0.5
+    shape = np.where(h_r >= 4.0, np.maximum(h_r, 1e-300) ** -0.9, 4.0 ** -0.9 * h_r / 4.0)
+    tau = 0.08 * 10000.0 * (10.0 * z / 100.0) ** 0.05 * shape
+    expected_shaft = math.pi * float(np.sum(tau) * 1e-4)
+    assert cap.shaft_kn == pytest.approx(expected_shaft, rel=2e-3)
+    assert cap.shaft_kn == pytest.approx(fine.shaft_kn, rel=1e-3)
+    tension = fugro05_axial_capacity(depth, qc, sv, outer_diameter_m=1.0, inner_diameter_m=0.0,
+                                     penetration_m=20.0, load_direction="tension")
+    fine_tension = fugro05_axial_capacity(*_uniform(), outer_diameter_m=1.0,
+                                          inner_diameter_m=0.0, penetration_m=20.0,
+                                          load_direction="tension")
+    assert tension.shaft_kn == pytest.approx(fine_tension.shaft_kn, rel=1e-3)
