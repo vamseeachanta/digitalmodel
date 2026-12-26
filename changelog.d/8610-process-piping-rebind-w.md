@@ -1,1 +1,1 @@
-- `process_piping` module report revision W binds main commit 4cb685af, the merge of #8280, so the reviewed-revision ancestry test passes on main (#8610).
+- `process_piping` module report: the reviewed-revision ancestry test of #8610 is answered on main by revision X (#8784), which binds main commit 428b2eb2; no second revision W is added (#8610).
