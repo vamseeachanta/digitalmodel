@@ -19,6 +19,7 @@ tests = [
   "tests/asset_integrity/test_api579_calculations_standalone.py",
   "tests/asset_integrity/test_api579_coverage.py",
   "tests/asset_integrity/test_applicability.py",
+  "tests/asset_integrity/test_application_manager_inputs.py",
   "tests/asset_integrity/test_bs7910_legacy_module.py",
   "tests/asset_integrity/test_calculations.py",
   "tests/asset_integrity/test_campaign_comparability.py",
@@ -3160,6 +3161,7 @@ tests = [
   "tests/asset_integrity/test_alarp_demonstration.py",
   "tests/asset_integrity/test_api579_coverage.py",
   "tests/asset_integrity/test_applicability.py",
+  "tests/asset_integrity/test_application_manager_inputs.py",
   "tests/asset_integrity/test_bs7910_legacy_module.py",
   "tests/asset_integrity/test_calculations.py",
   "tests/asset_integrity/test_campaign_comparability.py",
@@ -3302,6 +3304,7 @@ tests = [
 
 [sources."src/digitalmodel/asset_integrity/common/"]
 tests = [
+  "tests/asset_integrity/test_application_manager_inputs.py",
   "tests/asset_integrity/test_bs7910_legacy_module.py",
   "tests/asset_integrity/test_calculations.py",
   "tests/asset_integrity/test_crack_fad.py",
@@ -3323,6 +3326,7 @@ tests = [
 
 [sources."src/digitalmodel/asset_integrity/custom/"]
 tests = [
+  "tests/asset_integrity/test_application_manager_inputs.py",
   "tests/asset_integrity/test_bs7910_legacy_module.py",
   "tests/asset_integrity/test_calculations.py",
   "tests/asset_integrity/test_fracture_mechanics_entry.py",
@@ -3519,6 +3523,7 @@ tests = [
   "tests/asset_integrity/hull_wastage_screen/test_workflow.py",
   "tests/asset_integrity/test_alarp_demonstration.py",
   "tests/asset_integrity/test_api579_coverage.py",
+  "tests/asset_integrity/test_application_manager_inputs.py",
   "tests/asset_integrity/test_hull_wastage_screen.py",
   "tests/asset_integrity/test_mah_register.py",
   "tests/asset_integrity/test_mooring_chain_degradation.py",
@@ -3972,6 +3977,7 @@ tests = [
 tests = [
   "tests/asset_integrity/hull_wastage_screen/test_workflow.py",
   "tests/asset_integrity/test_api579_coverage.py",
+  "tests/asset_integrity/test_application_manager_inputs.py",
   "tests/asset_integrity/test_mooring_chain_degradation.py",
   "tests/asset_integrity/test_part9_workflow.py",
   "tests/asset_integrity/test_pipeline_defect_screen.py",
@@ -5496,6 +5502,7 @@ tests = [
   "tests/ansys/test_licensed_examples_manifest.py",
   "tests/asset_integrity/hull_wastage_screen/test_workflow.py",
   "tests/asset_integrity/test_api579_coverage.py",
+  "tests/asset_integrity/test_application_manager_inputs.py",
   "tests/asset_integrity/test_bs7910_legacy_module.py",
   "tests/asset_integrity/test_fad_curves.py",
   "tests/asset_integrity/test_fracture_mechanics_entry.py",
@@ -5937,6 +5944,7 @@ tests = [
 tests = [
   "tests/asset_integrity/hull_wastage_screen/test_workflow.py",
   "tests/asset_integrity/test_api579_coverage.py",
+  "tests/asset_integrity/test_application_manager_inputs.py",
   "tests/asset_integrity/test_bs7910_legacy_module.py",
   "tests/asset_integrity/test_fad_curves.py",
   "tests/asset_integrity/test_fracture_mechanics_entry.py",
@@ -7297,6 +7305,7 @@ tests = [
 
 [sources."src/digitalmodel/production_engineering/"]
 tests = [
+  "tests/asset_integrity/test_application_manager_inputs.py",
   "tests/capabilities/test_hand_entered_study.py",
   "tests/capabilities/test_working_note_briefs.py",
   "tests/production_engineering/test_agent_pack_values.py",
@@ -9223,6 +9232,7 @@ tests = [
 tests = [
   "tests/asset_integrity/hull_wastage_screen/test_workflow.py",
   "tests/asset_integrity/test_api579_coverage.py",
+  "tests/asset_integrity/test_application_manager_inputs.py",
   "tests/asset_integrity/test_code_provenance.py",
   "tests/asset_integrity/test_ffs_acceptance_curves.py",
   "tests/asset_integrity/test_ffs_lookup.py",
@@ -9523,6 +9533,7 @@ tests = [
 tests = [
   "tests/asset_integrity/hull_wastage_screen/test_workflow.py",
   "tests/asset_integrity/test_api579_coverage.py",
+  "tests/asset_integrity/test_application_manager_inputs.py",
   "tests/asset_integrity/test_mooring_chain_degradation.py",
   "tests/asset_integrity/test_part9_workflow.py",
   "tests/asset_integrity/test_pipeline_defect_screen.py",
@@ -10258,6 +10269,7 @@ tests = [
   "tests/asset_integrity/test_alarp_demonstration.py",
   "tests/asset_integrity/test_api579_coverage.py",
   "tests/asset_integrity/test_applicability.py",
+  "tests/asset_integrity/test_application_manager_inputs.py",
   "tests/asset_integrity/test_bs7910_legacy_module.py",
   "tests/asset_integrity/test_calculations.py",
   "tests/asset_integrity/test_code_provenance.py",
@@ -10485,6 +10497,7 @@ tests = [
 
 [sources."src/digitalmodel/well/"]
 tests = [
+  "tests/asset_integrity/test_application_manager_inputs.py",
   "tests/capabilities/test_pore_pressure_explorer.py",
   "tests/well/barriers/test_leak_path.py",
   "tests/well/barriers/test_permanent.py",
@@ -10517,6 +10530,7 @@ tests = [
 
 [sources."src/digitalmodel/well/drilling/"]
 tests = [
+  "tests/asset_integrity/test_application_manager_inputs.py",
   "tests/capabilities/test_pore_pressure_explorer.py",
   "tests/well/barriers/test_leak_path.py",
   "tests/well/barriers/test_permanent.py",
@@ -10542,6 +10556,7 @@ tests = [
 
 [sources."src/digitalmodel/well/tubulars/"]
 tests = [
+  "tests/asset_integrity/test_application_manager_inputs.py",
   "tests/well/completion/test_pump_down.py",
   "tests/well/test_workflow_hand_calculations.py",
   "tests/well/tubulars/",
