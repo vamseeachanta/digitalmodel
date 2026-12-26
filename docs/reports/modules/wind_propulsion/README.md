@@ -4,7 +4,8 @@
 checks the apparent-wind, height-correction, sail-force, rotor and heel functions of
 `aero` and `performance` (speed, route saving, Circ.896 available power) against hand
 calculations on synthetic polars and a synthetic resistance curve, and records fixes
-F1, F4 and F5 and open findings F2 and F3. Real rig polars and physical validation are `NOT_EVALUATED`.
+F1, F4 and F5, finding F2 (settled at the source) and open finding F3. The Appendix 2 matrix is
+re-read from the circular. Real rig polars and physical validation are `NOT_EVALUATED`.
 
 ## Rebuild
 

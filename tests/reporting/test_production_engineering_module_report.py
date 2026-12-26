@@ -561,6 +561,28 @@ def test_report_records_revision_i_and_f27_f28():
         assert marker in page
 
 
+F20_RECON_TEXT = ("Since revision I (F27) the flag adds one recommendation line in "
+                  "<code>reconciliation_workflow</code>, and it does not change the "
+                  "confidence (F28). Changing the rule changes which tests receive that line.")
+
+
+def test_f20_bullet_matches_reconciliation_behaviour(results):
+    """After-merge read of #7666: the F20 bullet said the choke flag feeds no
+    recommendation, which F27 made false."""
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    f20 = next(li for li in page.split("<li>") if li.startswith("<b>F20, open"))
+    assert "feeds no recommendation" not in f20
+    assert F20_RECON_TEXT in f20
+    # The sentence is checked against the committed run: the choke-only case
+    # gets one choke line in place of the no-flag line, at the same confidence.
+    none, choke, _ = results["reconciliation"]["cases"]
+    assert none["nonlinearity_flags"] == [] and choke["nonlinearity_flags"] == ["choke_near_critical"]
+    assert len(choke["recommendations"]) == 1
+    assert choke["recommendations"][0].startswith("Separator-to-wellhead pressure ratio is above")
+    assert choke["recommendations"] != none["recommendations"]
+    assert choke["confidence"] == choke["qc_confidence"] == none["confidence"]
+
+
 # Revision J: marginal well economics and the engine route, by closed form.
 def annuity(months, rate=0.10):
     r = (1.0 + rate) ** (1.0 / 12.0) - 1.0

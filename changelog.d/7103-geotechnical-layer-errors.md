@@ -1,0 +1,1 @@
+- geotechnical (#7103, module report revision Z): `alpha_method_capacity_multilayer` refuses a layer tuple of the wrong length, and `axial_capacity` a layer that is not a mapping or lacks `type`, `thickness_m`, `sigma_v_kpa` or (clay) `su_kpa`, with a `ValueError` naming the 1-based layer instead of a bare unpacking error or `KeyError` (F3, F8). No computed value changes.
