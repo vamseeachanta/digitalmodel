@@ -1,0 +1,1 @@
+- Pile bearing and p-y calculations convert NumPy integer inputs to floats before arithmetic. The clay tip check rejects nonnumeric inputs and overflow (#5987).

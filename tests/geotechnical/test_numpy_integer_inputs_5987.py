@@ -228,3 +228,73 @@ def test_timedelta_refused_with_value_error(bad):
         Curve((0.0, 0.05), (0.0, bad), "kN/m", True)
     with pytest.raises(ValueError):
         _signed(bad, "moment")
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), "9", np.complex64(9 + 1j),
+                                 None, np.timedelta64(1, "s"), 10**400])
+def test_clay_tip_requires_real_scalars(bad):
+    from digitalmodel.geotechnical.piles import end_bearing_clay
+
+    with pytest.raises(ValueError, match="nc"):
+        end_bearing_clay(50, nc=bad)
+    with pytest.raises(ValueError, match="undrained_shear_strength_kpa"):
+        end_bearing_clay(bad)
+
+
+def test_clay_tip_refuses_overflow_but_allows_zero_strength():
+    from digitalmodel.geotechnical.piles import end_bearing_clay
+
+    assert end_bearing_clay(np.uint8(0)).unit_bearing_kpa == 0.0
+    with pytest.raises(ValueError, match="bearing"):
+        end_bearing_clay(1e308)
+
+
+def test_curve_midpoint_avoids_intermediate_overflow():
+    from digitalmodel.geotechnical.py_curves import Curve
+
+    curve = Curve((0, np.int64(10)), (0, 1e308), "kN/m", True)
+    assert curve.resistance_at(5) == pytest.approx(5e307)
+
+
+def test_curve_requires_a_sequence():
+    from digitalmodel.geotechnical.py_curves import Curve
+
+    with pytest.raises(ValueError, match="displacements_m"):
+        Curve(None, (0, 1), "kN/m", True)
+
+
+def test_layer_requires_soil_before_assembly():
+    from digitalmodel.geotechnical.py_curves import ClayLayer
+
+    with pytest.raises(ValueError, match="soil"):
+        ClayLayer(0, 5, None)
+
+
+def _solve(**overrides):
+    from digitalmodel.geotechnical.py_curves import Curve, solve_lateral_pile
+
+    spring = Curve((0, 1), (0, 100), "kN/m", True)
+    inputs = dict(depths_m=np.arange(5, dtype=np.uint16), curves=[spring] * 5,
+                  ei_kn_m2=100, head_shear_kn=0, max_iterations=3, relaxation=1,
+                  displacement_tolerance_m=1e-6, force_tolerance_kn=1e-6)
+    return solve_lateral_pile(**(inputs | overrides))
+
+
+@pytest.mark.parametrize("inputs", [
+    dict(depths_m=None), dict(curves=None),
+    dict(depths_m=(0, 0, 0, 0, 1e-13), ei_kn_m2=1e-45),
+    dict(depths_m=[i * 1e-200 for i in range(5)]),
+    dict(depths_m=[i * 1e150 for i in range(5)]),
+])
+def test_solver_rejects_invalid_mesh(inputs):
+    with pytest.raises(ValueError, match="depth|curves|spacing"):
+        _solve(**inputs)
+
+
+def test_solver_signed_loads_and_unsigned_depths_balance():
+    result = _solve(head_shear_kn=np.int8(-1), head_moment_kn_m=np.uint8(1))
+    assert all(type(z) is float for z in result.depths_m)
+    # Unit spacing and trapezoidal nodal widths give H = -1 kN and M = 1 kN m.
+    forces = [p * w for p, w in zip(result.soil_reaction_kn_m, (0.5, 1, 1, 1, 0.5))]
+    assert sum(forces) == pytest.approx(-1)
+    assert sum(i * f for i, f in enumerate(forces)) == pytest.approx(1)

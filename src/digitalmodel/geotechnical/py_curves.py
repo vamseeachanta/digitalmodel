@@ -30,11 +30,11 @@ from digitalmodel.geotechnical.database_schema import Quantity
 def _is_number(value: object) -> bool:
     # NumPy timedelta64 is a numbers.Real; only integer and floating dtypes are numbers here.
     dtype_kind = getattr(getattr(value, "dtype", None), "kind", "f")
-    return isinstance(value, numbers.Real) and dtype_kind in "iuf"
+    return isinstance(value, numbers.Real) and not isinstance(value, bool) and dtype_kind in "iuf"
 
 
 def _number(value: float, name: str, *, positive: bool = False) -> float:
-    if isinstance(value, bool) or not _is_number(value):
+    if not _is_number(value):
         raise ValueError(f"{name} must be a finite number")
     try:
         value = float(value)
@@ -47,7 +47,7 @@ def _number(value: float, name: str, *, positive: bool = False) -> float:
 
 
 def _signed(value: float, name: str) -> float:
-    if isinstance(value, bool) or not _is_number(value):
+    if not _is_number(value):
         raise ValueError(f"{name} must be a finite number")
     try:
         value = float(value)
@@ -114,17 +114,12 @@ class Curve:
     symmetric: bool
 
     def __post_init__(self) -> None:
-        # Freeze caller-owned lists as well as the dataclass itself.
-        object.__setattr__(self, "displacements_m", tuple(self.displacements_m))
-        object.__setattr__(self, "resistances", tuple(self.resistances))
+        # Freeze the arrays as floats before subtraction on a falling branch.
+        for name in ("displacements_m", "resistances"):
+            values = _sequence(getattr(self, name), name)
+            object.__setattr__(self, name, tuple(_number(v, name) for v in values))
         if len(self.displacements_m) < 2 or len(self.displacements_m) != len(self.resistances):
             raise ValueError("curve needs matching arrays with at least two points")
-        # Store validated floats: fixed-width NumPy integers would wrap on the
-        # differences taken in resistance_at (np.uint16(60) - np.uint16(100) -> 65496).
-        object.__setattr__(self, "displacements_m",
-                           tuple(_number(value, "curve value") for value in self.displacements_m))
-        object.__setattr__(self, "resistances",
-                           tuple(_number(value, "curve value") for value in self.resistances))
         if self.displacements_m[0] != 0 or self.resistances[0] != 0:
             raise ValueError("curve must start at the origin")
         if any(b <= a for a, b in zip(self.displacements_m, self.displacements_m[1:])):
@@ -146,7 +141,7 @@ class Curve:
         else:
             a, b = self.displacements_m[i - 1:i + 1]
             pa, pb = self.resistances[i - 1:i + 1]
-            resistance = pa + (pb - pa) * (x - a) / (b - a)
+            resistance = pa + (pb - pa) * ((x - a) / (b - a))
         return math.copysign(resistance, value)
 
 
@@ -366,6 +361,8 @@ class ClayLayer:
     def __post_init__(self) -> None:
         object.__setattr__(self, "top_m", _number(self.top_m, "top_m"))
         object.__setattr__(self, "bottom_m", _number(self.bottom_m, "bottom_m", positive=True))
+        if not isinstance(self.soil, SoftClay):
+            raise ValueError("soil must be a SoftClay instance")
         if self.bottom_m <= self.top_m:
             raise ValueError("layer bottom must be below its top")
         object.__setattr__(self, "source_row_ids", tuple(self.source_row_ids))
@@ -578,7 +575,8 @@ def solve_lateral_pile(
     All three keep the system pentadiagonal. Force balance adds H_b; moment
     balance about the mudline adds h * sum(m_i), L * H_b and M_b.
     """
-    depths, curves = tuple(depths_m), tuple(curves)
+    depths = tuple(_number(z, "depth_m") for z in _sequence(depths_m, "depths_m"))
+    curves = _sequence(curves, "curves")
     n = len(depths)
     ei = _number(ei_kn_m2, "ei_kn_m2", positive=True)
     shear = _signed(head_shear_kn, "head_shear_kn")
@@ -591,11 +589,10 @@ def solve_lateral_pile(
         raise ValueError("require integer max_iterations>=1 and 0<relaxation<=1")
     if n < 5 or len(curves) != n or depths[0] != 0:
         raise ValueError("matching depths and curves need at least five nodes from mudline")
-    depths = tuple(_number(depth, "depth_m") for depth in depths)
     h = _number(depths[-1] / (n - 1), "mesh spacing", positive=True)
     # Mesh tolerance is floating-point bookkeeping, not a geotechnical limit.
-    if any(not math.isclose(z, i * h, rel_tol=1e-12, abs_tol=1e-12)
-           for i, z in enumerate(depths)):
+    if any(z <= depths[i - 1] or not math.isclose(z, i * h, rel_tol=1e-12, abs_tol=1e-12)
+           for i, z in enumerate(depths[1:], start=1)):
         raise ValueError("solver requires a uniform increasing depth grid")
     if any(c.resistance_unit != "kN/m" or not c.symmetric for c in curves):
         raise ValueError("solver requires symmetric lateral curves in kN/m")
@@ -609,7 +606,10 @@ def solve_lateral_pile(
     weights = [h] * n
     weights[0] = weights[-1] = h / 2
     diagonal, first, second = [0.0] * n, [0.0] * n, [0.0] * n
-    c = ei / h**3
+    try:
+        c = ei / h**3
+    except (OverflowError, ZeroDivisionError) as error:
+        raise ValueError("mesh spacing cubed must fit in a positive float") from error
     # Outer products of the central curvature stencil preserve force/moment balance.
     for i in range(1, n - 1):
         diagonal[i - 1] += c

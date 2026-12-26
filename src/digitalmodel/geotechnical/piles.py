@@ -88,12 +88,17 @@ class SkinFrictionClayResult:
 def _finite(name: str, value: float, *, positive: bool = True) -> float:
     # NumPy timedelta64 is a numbers.Real; only integer and floating dtypes are numbers here.
     dtype_kind = getattr(getattr(value, "dtype", None), "kind", "f")
-    if (isinstance(value, bool) or not isinstance(value, numbers.Real)
-            or dtype_kind not in "iuf" or not math.isfinite(value)):
+    if isinstance(value, bool) or not isinstance(value, numbers.Real) or dtype_kind not in "iuf":
+        raise ValueError(f"{name} must be a finite number, got {value!r}")
+    try:
+        value = float(value)
+    except OverflowError as error:
+        raise ValueError(f"{name} must fit in a float") from error
+    if not math.isfinite(value):
         raise ValueError(f"{name} must be a finite number, got {value!r}")
     if value < 0 or (positive and value == 0):
         raise ValueError(f"{name} must be {'positive' if positive else 'nonnegative'}, got {value!r}")
-    return float(value)
+    return value
 
 
 @dataclass(frozen=True)
@@ -278,17 +283,13 @@ def end_bearing_clay(
     Returns:
         EndBearingResult with unit bearing pressure.
     """
-    # #5364: refuse NaN and values with no physical meaning.
-    # Multiply the checked floats: NumPy integer inputs would wrap (#5987).
-    nc_value = float(nc)
-    if not (math.isfinite(nc_value) and nc_value > 0):
-        raise ValueError(f"nc must be finite and > 0, got {nc!r}")
-    su_value = float(undrained_shear_strength_kpa)
-    if not (math.isfinite(su_value) and su_value >= 0):
-        raise ValueError(f"undrained_shear_strength_kpa must be finite and >= 0, got {undrained_shear_strength_kpa!r}")
-    return EndBearingResult(
-        unit_bearing_kpa=nc_value * su_value,
-    )
+    # Multiply checked floats so fixed-width NumPy integers cannot wrap (#5987).
+    factor = _finite("nc", nc)
+    su = _finite("undrained_shear_strength_kpa", undrained_shear_strength_kpa, positive=False)
+    bearing = factor * su
+    if not math.isfinite(bearing):
+        raise ValueError("unit_bearing_kpa overflowed for the supplied nc and undrained_shear_strength_kpa")
+    return EndBearingResult(unit_bearing_kpa=bearing)
 
 
 def end_bearing_sand(
