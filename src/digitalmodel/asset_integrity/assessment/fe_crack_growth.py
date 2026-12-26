@@ -8,6 +8,7 @@ No material coefficients or code acceptance limits are built in.
 
 from __future__ import annotations
 
+from decimal import Decimal
 import math
 
 
@@ -56,10 +57,14 @@ def table_pairs(table, name):
 
 def interpolate(table, x):
     """Piecewise-linear interpolation; extrapolation is prohibited."""
+    table = table_pairs(table, "interpolation table")
+    x = scalar(x, "interpolation point")
     if not table[0][0] <= x <= table[-1][0]:
         raise ValueError("extrapolation beyond supplied table is prohibited")
     for (x0, y0), (x1, y1) in zip(table, table[1:]):
-        if x <= x1:
+        if x == x1:
+            return y1  # Recomputing a knot can move it across an arrest threshold.
+        if x < x1:
             return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
     raise ValueError("table interval not found")
 
@@ -79,7 +84,7 @@ def _law(law):
         raise ValueError("threshold_rule must be unchanged or e_ratio")
     # E scaling is a declared user sensitivity, not an automatic code correction.
     if law["threshold_rule"] == "e_ratio":
-        threshold *= e_ratio
+        threshold = float(Decimal(str(threshold)) * Decimal(str(e_ratio)))
     scalar(threshold, "scaled threshold")
     return c, m, threshold, e_ratio
 
@@ -117,9 +122,12 @@ def growth_life(table, law, *, multiplier=1.0):
     if pairs[0][0] <= 0:
         raise ValueError("crack depths must be positive")
     c, m, threshold, e_ratio = _law(law)
-    scale = e_ratio * scalar(multiplier, "DeltaK multiplier", positive=True)
-    scalar(scale, "DeltaK scale", positive=True)
-    pairs = [(a, scalar(k * scale, "scaled DeltaK")) for a, k in pairs]
+    multiplier = scalar(multiplier, "DeltaK multiplier", positive=True)
+    scalar(e_ratio * multiplier, "DeltaK scale", positive=True)
+    # Round once from the stated decimal factors so 3 * 0.8 arrests at 2.4.
+    scale = Decimal(str(e_ratio)) * Decimal(str(multiplier))
+    pairs = [(a, scalar(float(Decimal(str(k)) * scale), "scaled DeltaK"))
+             for a, k in pairs]
     result = {
         "status": "FINITE",
         "cycles": None,

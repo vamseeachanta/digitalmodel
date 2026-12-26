@@ -84,6 +84,12 @@ class GridParser:
                 f"Use one of: {sorted(_SUPPORTED_UNITS)}"
             )
 
+        # A boolean mask would otherwise become measured walls of 0 and 1.
+        for _, column in df.items():
+            if pd.api.types.is_bool_dtype(column) or (
+                column.dtype == object and any(isinstance(v, (bool, np.bool_)) for v in column)
+            ):
+                raise ValueError("A boolean is not a wall thickness reading.")
         result = df.copy().astype(float)
 
         # Apply vendor data correction factor (e.g. C-scan %)
