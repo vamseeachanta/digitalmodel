@@ -18,7 +18,8 @@ Loader and case generator: `digitalmodel.marine_ops.floating_hosts`
 - `reread.json`: the re-read of 26 Dec 2026. For each Wikipedia row it gives
   the article revision, and for each held value the infobox or body-text
   locator, the value and unit as printed and a status. The loader refuses a
-  held value without a locator or one that differs from the printed value.
+  held value without a locator or one that differs from the printed value,
+  converted to SI (1 LT = 1.0160469088 t), by more than 1e-5 relative.
 
 Findings of the re-read:
 
