@@ -400,7 +400,8 @@ rows:
     line: 460
     operator: >-
       abs(max_val) > typical_max or abs(min_val) > typical_max (local absolute
-      residual against zero); the min and max range checks at lines 432 and 444 are signed
+      residual against zero, typical_max from ENGINEERING_LIMITS at lines 102-118 in the
+      limit's base unit); the min and max range checks at lines 432 and 444 are signed
     class: gap
     follow_up: 8428
   - module: src/digitalmodel/solvers/orcaflex/results_analysis/comparative_analysis.py
