@@ -29,13 +29,6 @@
           "source_unit": "m",
           "status": "matches"
         },
-        "depth_m": {
-          "locator": "infobox ship/characteristics, height",
-          "source_value": 27.94,
-          "source_unit": "m",
-          "status": "other quantity",
-          "note": "printed as 91 ft 8 in (convert template, 27.94 m); the infobox gives a height and no depth, so the held depth_m is the height field and is not established as a moulded depth"
-        },
         "displacement_t": {
           "locator": "infobox ship/characteristics, displacement",
           "source_value": 193000,
@@ -43,14 +36,15 @@
           "status": "matches"
         }
       },
-      "in_source_not_held": {}
+      "in_source_not_held": {},
+      "note": "The infobox gives a height of 91 ft 8 in (convert template, 27.94 m) at 'infobox ship/characteristics, height' and no depth, so depth_m is not held: the moulded depth is not established (#7304)."
     },
     "searose_fpso": {
       "citation_id": "searose_fpso-1",
       "revision": {
-        "oldid": null,
-        "timestamp": null,
-        "url": "https://en.wikipedia.org/wiki/SeaRose_FPSO"
+        "oldid": 1383170018,
+        "timestamp": "2026-11-01T09:37:26Z",
+        "url": "https://en.wikipedia.org/w/index.php?title=SeaRose_FPSO&oldid=1383170018"
       },
       "values": {
         "loa_m": {
@@ -80,7 +74,7 @@
         }
       },
       "in_source_not_held": {},
-      "note": "current revision read with action=raw on 2026-12-26; the revision id is not recorded because the MediaWiki API refused the request (rate limit)"
+      "note": "revision 1383170018 read as wikitext through the MediaWiki API on 2026-12-26; the four held values match the infobox of that revision"
     },
     "fpso_noble_seillean": {
       "citation_id": "fpso_noble_seillean-1",
@@ -230,6 +224,12 @@
           "source_unit": "m",
           "status": "matches"
         },
+        "beam_m": {
+          "locator": "infobox ship/characteristics, beam",
+          "source_value": 112,
+          "source_unit": "m",
+          "status": "matches"
+        },
         "draft_m": {
           "locator": "infobox ship/characteristics, draught",
           "source_value": 30,
@@ -243,14 +243,7 @@
           "status": "matches"
         }
       },
-      "in_source_not_held": {
-        "beam_m": {
-          "locator": "infobox ship/characteristics, beam",
-          "source_value": 112,
-          "source_unit": "m",
-          "note": "not held: the vessel record floating_thunder_horse_pdq has no beam; adding it needs that record changed first"
-        }
-      }
+      "in_source_not_held": {}
     },
     "fsru_independence": {
       "citation_id": "fsru_independence-1",

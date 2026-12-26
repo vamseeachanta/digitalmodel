@@ -19,6 +19,7 @@ import runpy
 import sys
 import types
 
+import numpy as np
 import pytest
 
 SCRIPT = (Path(__file__).resolve().parents[3]
@@ -72,7 +73,7 @@ def test_rigidity_matches_the_script_steel_constant(results):
 
 
 def test_shear_and_table_3_stresses(results):
-    k_2 = 5.34 + 4 / math.sqrt(INPUTS["l1_p"])  # the script's own k_2, not reviewed here
+    k_2 = 5.34 + 4 * (INPUTS["b_p"] / INPUTS["l1_p"]) ** 2  # long panel, l >= b
     k_4 = (INPUTS["l3_p"] + 1 / INPUTS["l3_p"]) ** 2
     assert results["t_cr1"] == pytest.approx(k_2 * base(), rel=1e-12)
     assert results["sig_cr7"] == pytest.approx(math.sqrt(3) * k_2 * base(), rel=1e-12)
@@ -80,3 +81,66 @@ def test_shear_and_table_3_stresses(results):
     assert results["sig_cr8"] == pytest.approx(
         math.sqrt(3) * INPUTS["k_3"] * base(), rel=1e-12)
     assert results["sig_cr9"] == pytest.approx(math.sqrt(3) * k_4 * base(), rel=1e-12)
+
+
+def run(monkeypatch, **overrides):
+    package = types.ModuleType("DataProvision")
+    provider = types.ModuleType(PROVIDER)
+    provider.__dict__.update({**INPUTS, **overrides})
+    monkeypatch.setitem(sys.modules, "DataProvision", package)
+    monkeypatch.setitem(sys.modules, PROVIDER, provider)
+    return runpy.run_path(str(SCRIPT))
+
+
+def test_shear_coefficient_uses_the_side_ratio(results):
+    # 27.6/104.4 = 0.264368, squared 0.069891; k = 5.34 + 0.279561 = 5.619561.
+    # The old 5.34 + 4/sqrt(104.4) gave 5.731480 (the root of a length in inches).
+    assert results["k_2"] == pytest.approx(5.619561, abs=5e-7)
+    assert results["t_cr1"] == pytest.approx(60948.08, rel=1e-6)
+
+
+def test_shear_coefficient_does_not_depend_on_the_length_unit(monkeypatch):
+    inches = run(monkeypatch)["k_2"]
+    mm = run(monkeypatch, l1_p=104.4 * 25.4, b_p=27.6 * 25.4, t_p=0.552 * 25.4)
+    assert mm["k_2"] == pytest.approx(inches, rel=1e-12)
+
+
+def test_short_panel_branch(monkeypatch):
+    # l < b: k = 4 + 5.34 (b/l)^2, stress still on (t/b)^2.
+    out = run(monkeypatch, l1_p=13.8)
+    assert out["k_2"] == pytest.approx(4 + 5.34 * 2.0**2, rel=1e-12)  # 25.36
+
+
+@pytest.mark.parametrize("length", [27.6, 0.1 * 276, np.float64(27.6), np.int32(28)])
+def test_square_panel_edge(monkeypatch, length):
+    # On l = b both branches give 9.34; built from decimal steps and NumPy types.
+    b_p = 28 if isinstance(length, np.int32) else 27.6
+    out = run(monkeypatch, l1_p=length, b_p=b_p)
+    assert math.isclose(out["k_2"], 9.34, rel_tol=1e-9)
+
+
+@pytest.mark.parametrize("name", ["l1_p", "b_p", "t_p", "E", "E_t", "sig_y", "k_1",
+                                  "k_3", "k_5", "l3_p", "x2"])
+@pytest.mark.parametrize("bad", [0.0, -27.6, math.nan, math.inf, True, np.bool_(True),
+                                 None, "27.6", 27.6j])
+def test_bad_lengths_are_refused(monkeypatch, name, bad):
+    with pytest.raises((ValueError, TypeError)):
+        run(monkeypatch, **{name: bad})
+
+
+@pytest.mark.parametrize("name", ["sig_1", "sig_2", "lam_2", "l2_p"])
+@pytest.mark.parametrize("bad", [math.nan, True, None, "1", 1j])
+def test_bad_loads_are_refused(monkeypatch, name, bad):
+    with pytest.raises((ValueError, TypeError)):
+        run(monkeypatch, **{name: bad})
+
+
+@pytest.mark.parametrize("nu", [0.5, 0.5000000001, -0.1, math.nan, True, None, "0.3", 0.3j])
+def test_poisson_ratio_range(monkeypatch, nu):
+    with pytest.raises((ValueError, TypeError)):
+        run(monkeypatch, v=nu)
+
+
+def test_poisson_ratio_edges_accepted(monkeypatch):
+    assert run(monkeypatch, v=0.0)["v"] == 0.0
+    assert run(monkeypatch, v=np.float32(0.3))["v"] == pytest.approx(0.3, rel=1e-7)

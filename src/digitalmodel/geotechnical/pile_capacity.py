@@ -137,8 +137,9 @@ def alpha_method_capacity_multilayer(
         plus alpha and unit_skin_friction from the last (tip) layer.
 
     Raises:
-        ValueError: If layers is empty, a layer thickness is not finite and
-            positive, or the tip is not stated.
+        ValueError: If layers is empty, a layer is not a 3-item
+            (thickness_m, Su_kpa, sigma_v_kpa) sequence, a layer thickness is
+            not finite and positive, or the tip is not stated.
     """
     # #5364: refuse NaN and values with no physical meaning.
     v = float(D)
@@ -149,6 +150,11 @@ def alpha_method_capacity_multilayer(
         raise ValueError(f"Nc must be finite and > 0, got {Nc!r}")
     if not layers:
         raise ValueError("layers must not be empty")
+    # #7103 F3: a tuple of the wrong length raised a bare unpacking error.
+    for index, layer in enumerate(layers, start=1):
+        if isinstance(layer, (str, bytes)) or not hasattr(layer, "__len__") or len(layer) != 3:
+            raise ValueError(
+                f"layer {index} must be (thickness_m, Su_kpa, sigma_v_kpa), got {layer!r}")
 
     perimeter = math.pi * D
 
