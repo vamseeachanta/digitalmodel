@@ -615,8 +615,9 @@ def test_free_span_factors_are_registered_with_resolved_citations(builder):
     assert row["category"] == "Pipeline free spans"
     assert row["selector"] == "records"
     # DNV-RP-F105 (2006) Table 2-1 gamma_IL and gamma_CF; Table 2-2 gamma_on (IL, CF), gamma_s and
-    # gamma_k for safety classes low, normal and high.
-    assert row["count"] == len(records) == 8
+    # gamma_k and eta for safety classes low, normal and high; Table 2-3 gamma_f for three
+    # free-span types and three safety classes.
+    assert row["count"] == len(records) == 20
     assert row["unit"] == "safety factor records"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
@@ -753,8 +754,8 @@ def test_regional_metocean_is_registered_with_resolved_citations(builder):
     # GoM West and West-Central, Buchan Deep, buoy 44008, PIL200, Rottnest Island 02, Exmouth and Cape Naturaliste 02 (#7617).
     # PIL100 (#7311).
     # Albacora P-25 (#7310). NDBC 42002 West Gulf (#7308).
-    # Ekofisk platform (#7309). Buoy 44017 (#7312). Heidrun platform (#7309).
-    assert row["count"] == len(regions) == 14
+    # Ekofisk platform (#7309). Buoy 44017 (#7312). PIRATA 6S 8E, West Africa (#7310). Heidrun platform (#7309).
+    assert row["count"] == len(regions) == 15
     assert row["unit"] == "regions"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per region and nested entry resolved in sources.yml"
