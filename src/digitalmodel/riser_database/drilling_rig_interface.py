@@ -7,9 +7,11 @@ the stack-up catalogue. A row gives the rig's designed and outfitted water
 depth, its BOP stacks (highest rating and number of stacks) and its hookload,
 with the source key of each field.
 
-Unit conversions use exact definitions (NIST SP 811, 2008, Appendix B.9):
-1 ft = 0.3048 m and 1 short ton = 2000 lb = 907.18474 kg. The hookload is
-given as a mass; no value of gravity is assumed.
+Unit conversions use exact definitions (NIST SP 811, 2008, Appendix B.9 and
+its footnote 22): 1 ft = 0.3048 m (bold, exact, in B.9) and 1 short ton =
+2000 lb = 907.18474 kg (B.9 prints the short ton rounded; it is exact by
+derivation from 2000 lb and footnote 22, 1 lb = 0.45359237 kg). The hookload
+is given as a mass; no value of gravity is assumed.
 
 The rig records give no riser joint types, buoyancy modules, tensioner
 capacity, LMRP mass or mud density; each row names these as not
@@ -24,6 +26,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+from digitalmodel.common.validate import positive
 
 ROOT = Path(__file__).resolve().parents[3]
 RIG_FILE = ROOT / "data" / "drilling_rigs" / "udw_rig_fleet_external.yml"
@@ -47,10 +51,19 @@ def _value(rig: dict[str, Any], field: str) -> Any:
 
 
 def _number(rig: dict[str, Any], field: str) -> float:
+    """Return the field's value as a float.
+
+    Accepted domain: a real, finite scalar greater than zero (a Python or
+    NumPy integer or float; checked by ``digitalmodel.common.validate.positive``).
+    NaN, infinity, zero, negatives, booleans (Python and NumPy), None, masked
+    entries, text, complex, date, datetime and timedelta values (including
+    ``np.timedelta64``) are refused with ValueError.
+    """
     value = _value(rig, field)
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
-        raise ValueError(f"rig record {field} must be a positive number")
-    return value
+    try:
+        return positive(f"rig record {field}", value)
+    except TypeError as exc:
+        raise ValueError(f"rig record {field} must be a real number, got {value!r}") from exc
 
 
 def _row(rig: dict[str, Any]) -> dict[str, Any]:
@@ -80,7 +93,8 @@ def load_rig_interfaces(path: str | Path = RIG_FILE) -> list[dict[str, Any]]:
     """Return one rig-interface row per rig record, in source order.
 
     Raises:
-        ValueError: a record lacks a water depth, BOP stack or hookload value.
+        ValueError: a record lacks a water depth, BOP stack or hookload value,
+            or a water depth or hookload is not a finite number above zero.
     """
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     return [_row(rig) for rig in data["rigs"]]
