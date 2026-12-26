@@ -1,0 +1,28 @@
+{
+  "artifacts": {
+    "README.md": "23c7cb482844e3ad609694609356758c4e2f0f4b60fef50328e6a6c612cc3299",
+    "changes.json": "39906a5220eeeaadfd6f9c8e2c9c92c14ee074a7c605b510dfb86385dc236783",
+    "index.html": "29d193aa766d002b9594c573fa6b14eaa3c7c6562cebf3fe1e596f5adec97320",
+    "results.json": "6ccd45a40ef6cc3fa15394e1fd07c60d268d7187e6e2ac8ed5ce4073b963e793"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_riser_fatigue_module_report.py": "77bcd9dc3dd04c8739e5ed99c8a25bc8f9e579353cf2a4968dc3782208d79020",
+    "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+    "src/digitalmodel/fatigue/_deterministic.py": "3b3bc244f4bbb4d5464361326ac2ea19a980d6902636e6bcdadd91a75c32d374",
+    "src/digitalmodel/fatigue/c203_sn_tables.py": "c2986dc8b56ec8a0e018f0dbdb522c05a5d81ab9028a5cf1ad7c17798589df6e",
+    "src/digitalmodel/fatigue/damage.py": "7f776f8106ad1858fe6725cd3e6e0890ae1e0f1bf67e4f8d55e5c2c78b87bc15",
+    "src/digitalmodel/fatigue/sn_curves.py": "9c74185434bf486b2696ab7bd1bd18a430904ad46a00fa9f0c3aad2e6be8a43b",
+    "src/digitalmodel/riser_database/getters.py": "1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9",
+    "src/digitalmodel/riser_fatigue/__init__.py": "d92d7ae893836ef295b1668c368bc166c97628dab8e5afb7ebdfa39f4c5383db",
+    "src/digitalmodel/riser_fatigue/touchdown.py": "c62ba24d32528fffb6df1624735503b877bc40aa12f864b92f926290bcbb335b",
+    "src/digitalmodel/riser_fatigue/validation.py": "fe887a35be2542052d48f65d43379b7d78aadabc48261e2b5da57c715ec389b0",
+    "src/digitalmodel/riser_fatigue/workflow.py": "4782d7b9c825b970ae37f8afcb4577428c7f1fb3c19cf5bd03911942a948d660",
+    "tests/reporting/test_riser_fatigue_module_report.py": "3e9adddcbd76fe00c0a698488474c28107e9e719bf5857a10e219b8cecdcfef4",
+    "tests/riser_fatigue/test_dff_below_one.py": "91dcf5ffe6489809f233927b9518549dc8ebea173b368e5271e4e3353f3ee8c1",
+    "tests/riser_fatigue/test_touchdown.py": "3e422cd632095f5934819b71f9ca3b210d349ba77b4fb0aa1d3f4fd871f3e3f2"
+  }
+}
