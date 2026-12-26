@@ -102,8 +102,11 @@ solvers.
 | 2.0 | 1959.4 | +1.64 % | +0.88 % | -2.16 % | 1366.3 | -2.64 % | -2.25 % | -5.53 % | -0.58 % / +0.56 % / +4.62 % |
 
 Table 3. Truncated cylinder, 10 m depth, 384 panels (32, 6, 6), against the
-eigenfunction heave solution. Surge added mass, pyHAMS against Capytaine-direct,
-differs by -0.68 % to -0.84 %. From the printed percentages, pyHAMS differs
+eigenfunction heave solution. For surge added mass at 0.5, 1 and 2 rad/s,
+pyHAMS gives 674.5549, 700.7974 and 853.7899 kg against 670.0203, 696.0146 and
+846.5717 kg for Capytaine-direct. The difference
+100 × (pyHAMS / Capytaine-direct - 1) gives +0.68 %, +0.69 % and +0.85 %.
+From the printed percentages, pyHAMS differs
 from Capytaine-direct by +0.507 %, +0.557 % and +0.753 % in A33 and -0.071 %,
 -0.132 % and -0.399 % in B33, for example
 100 × (0.9736 / 0.9775 - 1) = -0.399 % for B33 at 2 rad/s. The Haskind B11

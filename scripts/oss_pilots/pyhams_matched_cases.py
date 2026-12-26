@@ -65,9 +65,11 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import math
+import runpy
 import sys
 import tempfile
 import time
+from numbers import Integral, Real
 from pathlib import Path
 
 import numpy as np
@@ -82,14 +84,47 @@ RHO = 1000.0  # kg/m3
 G = 9.81  # m/s2
 RADIUS = 1.0  # m, hemisphere and cylinder
 HEMISPHERE_OMEGAS = (0.99, 1.4, 1.98, 2.8)  # rad/s, ka = 0.1, 0.2, 0.4, 0.8
+MAX_DEGREE = 4096  # About 256 MiB of stored polynomials at twice this quadrature order.
 CYLINDER_DEPTH = 10.0  # m
 CYLINDER_OMEGAS = (0.5, 1.0, 2.0)  # rad/s
+
+
+def _real(name, value, *, allow_inf=False):
+    if isinstance(value, Real) and not isinstance(value, bool):
+        try:
+            number = float(value)
+            if math.isfinite(number) or (allow_inf and number == math.inf):
+                return number
+        except OverflowError:
+            pass
+    raise ValueError(f"{name} must be a finite real number" + (" or +inf" if allow_inf else ""))
+
+
+def _positive(name, value, *, allow_inf=False):
+    number = _real(name, value, allow_inf=allow_inf)
+    if number <= 0:
+        raise ValueError(f"{name} must be positive")
+    return number
+
+
+def _count(name, value, minimum=1, maximum=2**31 - 1):
+    if (not isinstance(value, Integral) or isinstance(value, bool)
+            or not minimum <= int(value) <= maximum):
+        raise ValueError(f"{name} must be an integer in [{minimum}, {maximum}]")
+    return int(value)
 
 
 # --- closed-form references -------------------------------------------------
 
 def _legendre_bar(m: int, nmax: int, x: np.ndarray) -> dict[int, np.ndarray]:
     """Pbar_n^m(x) for n = m..nmax, normalised so that int_{-1}^{1} Pbar^2 dx = 1."""
+    m = _count("m", m, 0)
+    nmax = _count("nmax", nmax, m, MAX_DEGREE)
+    x = np.asarray(x)
+    if (x.dtype.kind not in "iuf" or x.size == 0 or not np.all(np.isfinite(x))
+            or np.any(x < -1) or np.any(x > 1)):
+        raise ValueError("x must contain real points in [-1, 1]")
+    x = x.astype(float, copy=False)
     s = np.sqrt(1.0 - x * x)
     p_mm = np.full_like(x, math.sqrt(0.5))
     for k in range(1, m + 1):  # Pbar_k^k from Pbar_{k-1}^{k-1}
@@ -111,6 +146,7 @@ def _gauss_legendre(n: int) -> tuple[np.ndarray, np.ndarray]:
     dense eigenvalue solve, which takes tens of seconds at n = 1600 when BLAS
     threads compete with parallel test workers.
     """
+    n = _count("n", n, 1, 2 * MAX_DEGREE)
     i = np.arange(1, n + 1)
     x = np.cos(math.pi * (i - 0.25) / (n + 0.5))
     for _ in range(100):
@@ -131,7 +167,12 @@ def _gauss_legendre(n: int) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _series(mode: str, limit: str, nmax: int) -> float:
+    if mode not in ("heave", "surge"):
+        raise ValueError("mode must be heave or surge")
+    if limit not in ("zero", "infinite"):
+        raise ValueError("limit must be zero or infinite")
     m = {"heave": 0, "surge": 1}[mode]
+    nmax = _count("nmax", nmax, m, MAX_DEGREE)
     odd = {"zero": 0, "infinite": 1}[limit]  # parity of n - m kept
     x, w = _gauss_legendre(max(2 * nmax, 200))
     x, w = (x + 1) / 2, w / 2  # [0, 1]; the extension sets the other half
@@ -151,8 +192,10 @@ def hemisphere_limit(mode: str, limit: str, nmax: int = 400) -> float:
     ``mode`` is ``"heave"`` or ``"surge"``; ``limit`` is ``"zero"`` or
     ``"infinite"``. The series terms fall as n^-3 for surge at infinity, so
     the sum is extrapolated from ``nmax`` and ``nmax / 2`` (Richardson, error
-    proportional to n^-2); the other series converge faster.
+    proportional to n^-2). Both truncations must include degree two.
+    The pilot caps nmax at 4096 (about 256 MiB of stored polynomials).
     """
+    nmax = _count("nmax", nmax, 4, MAX_DEGREE)
     fine, coarse = _series(mode, limit, nmax), _series(mode, limit, nmax // 2)
     return fine + (fine - coarse) / 3
 
@@ -163,36 +206,50 @@ def deep_or_finite_k(omega: float, depth: float) -> float:
     h = inf gives omega^2 / g. Deep finite water (kh in the hundreds or more)
     converges to the same value.
     """
-    omega, depth = float(omega), float(depth)
-    if not (math.isfinite(omega) and omega > 0):
-        raise ValueError(f"omega must be finite and positive, got {omega}")
-    if not (depth > 0):  # NaN fails this test too
-        raise ValueError(f"depth must be positive or math.inf, got {depth}")
-    k = omega * omega / G
-    if math.isinf(depth):
-        return k
+    omega = _positive("omega", omega)
+    depth = _positive("depth", depth, allow_inf=True)
+    k0 = _positive("omega squared / g", omega / G * omega)
+    if k0 * depth >= 20:  # tanh(20) rounds to 1 in double precision
+        return k0
+    # Start at the shallow-water asymptote to avoid a near-zero derivative.
+    k = max(k0, omega / math.sqrt(G) / math.sqrt(depth))
     for _ in range(100):
-        t = math.tanh(k * depth)
-        f = G * k * t - omega * omega
-        # 1 / cosh^2 = 1 - tanh^2; cosh(kh) ** 2 overflows above kh ~ 355.
-        df = G * t + G * k * depth * (1 - t * t)
-        k_new = k - f / df
-        if abs(k_new - k) < 1e-14 * k:
-            return k_new
-        k = k_new
-    return k
+        kh = k * depth
+        t = math.tanh(kh)
+        step = (k * t - k0) / (t + kh * (1 - t * t))
+        k -= step
+        if abs(step) <= 1e-14 * k:
+            return k
+    raise ValueError("wave number did not converge for omega and depth")
 
 
 def haskind_damping(omega: float, x_abs: float, mode: str, depth: float) -> float:
     """Damping (N s/m) of an axisymmetric body from its excitation (N per m amplitude)."""
+    if mode not in ("heave", "surge"):
+        raise ValueError("mode must be heave or surge")
+    x_abs = _real("x_abs", x_abs)
+    if x_abs < 0:
+        raise ValueError("x_abs must be nonnegative")
     k = deep_or_finite_k(omega, depth)
+    omega, depth = float(omega), float(depth)
     kh = math.inf if math.isinf(depth) else k * depth
-    cg = omega / (2 * k) * (1.0 if math.isinf(kh) or kh > 350 else 1 + 2 * kh / math.sinh(2 * kh))
+    cg = (omega / 2) / k * (1.0 if kh > 350 else 1 + 2 * kh / math.sinh(2 * kh))
     share = {"heave": 4.0, "surge": 8.0}[mode]
-    return k * x_abs * x_abs / (share * RHO * G * cg)
+    return _real("damping from omega and x_abs", k * x_abs * x_abs / (share * RHO * G * cg))
 
 
 # --- mesh ---------------------------------------------------------------------
+
+def _mesh_counts(mesh, *names):
+    if not isinstance(mesh, (tuple, list, np.ndarray)) or np.ndim(mesh) != 1 or len(mesh) != len(names):
+        raise ValueError(f"mesh requires {len(names)} counts")
+    counts = tuple(_count(name, value, 3 if i == 0 else 1)
+                   for i, (name, value) in enumerate(zip(names, mesh)))
+    # The shared HullMesh.pnl writer uses five columns for node identifiers.
+    if counts[0] * sum(counts[1:]) + 1 > 99999:
+        raise ValueError("mesh exceeds the five-digit node field")
+    return counts
+
 
 def hemisphere_panels(radius: float, n_theta: int = 32, n_phi: int = 8):
     """Wetted hemisphere, centre at still water level, 1-based node ids.
@@ -201,11 +258,8 @@ def hemisphere_panels(radius: float, n_theta: int = 32, n_phi: int = 8):
     between rings and triangles at the pole. The vertex order matches
     ``cylinder_panels``, so the right-hand normal points into the water.
     """
-    radius, n_theta, n_phi = float(radius), int(n_theta), int(n_phi)
-    if not (math.isfinite(radius) and radius > 0):
-        raise ValueError(f"radius must be finite and positive, got {radius}")
-    if n_theta < 3 or n_phi < 1:
-        raise ValueError("n_theta >= 3 and n_phi >= 1 are required")
+    radius = _positive("radius", radius)
+    n_theta, n_phi = _mesh_counts((n_theta, n_phi), "n_theta", "n_phi")
     nodes: list[tuple[float, float, float]] = []
     theta = [2 * math.pi * i / n_theta for i in range(n_theta)]
     rings = []
@@ -229,6 +283,40 @@ def hemisphere_panels(radius: float, n_theta: int = 32, n_phi: int = 8):
 
 # --- solvers ------------------------------------------------------------------
 
+def _frequencies(omegas):
+    if not isinstance(omegas, (list, tuple, np.ndarray)) or np.ndim(omegas) != 1 or not len(omegas):
+        raise ValueError("omegas must be a nonempty sequence")
+    values = [_positive("omegas", om) for om in omegas]
+    for omega in values:
+        _positive("omegas squared", omega * omega)
+    if len(set(values)) != len(values):
+        raise ValueError("omegas must be distinct")
+    return values
+
+
+def _solver_inputs(nodes, panels, depth, omegas, limits):
+    depth = _positive("depth", depth, allow_inf=True)
+    omegas = _frequencies(omegas)
+    if not isinstance(limits, bool):
+        raise ValueError("limits must be boolean")
+    xyz = np.asarray(nodes, dtype=object)
+    if xyz.ndim != 2 or xyz.shape[1] != 3 or not len(xyz):
+        raise ValueError("nodes must be finite coordinate triples")
+    for coordinate in xyz.flat:
+        _real("nodes", coordinate)
+    if depth <= -float(xyz[:, 2].min()):
+        raise ValueError("depth must exceed the draft")
+    if not isinstance(panels, (tuple, list, np.ndarray)) or not len(panels):
+        raise ValueError("panels must be a nonempty sequence")
+    for face in panels:
+        if (not isinstance(face, (tuple, list, np.ndarray)) or len(face) not in (3, 4)
+                or len(set(face)) != len(face)
+                or any(not isinstance(v, Integral) or isinstance(v, bool) or not 1 <= v <= len(nodes)
+                       for v in face)):
+            raise ValueError("panels need three or four distinct node IDs")
+    return depth, omegas
+
+
 def run_pyhams(nodes, panels, depth: float, omegas, limits: bool = False, threads: int = 4) -> dict:
     """Heave and surge coefficients in SI units; ``depth=math.inf`` for deep water.
 
@@ -236,10 +324,10 @@ def run_pyhams(nodes, panels, depth: float, omegas, limits: bool = False, thread
     ``A33_0``, ``A33_inf``, ``A11_0`` and ``A11_inf`` (kg).
     Raises ImportError when pyHAMS is absent.
     """
+    depth, omegas = _solver_inputs(nodes, panels, depth, omegas, limits)
+    threads = _count("threads", threads)
     from pyhams import pyhams as ph
 
-    if not (math.isinf(depth) or (math.isfinite(depth) and depth > 0)):
-        raise ValueError("depth must be positive or math.inf")
     # pyhams negates the argument; HAMS reads a negative depth as infinite.
     hams_depth = 1000.0 if math.isinf(depth) else -depth
     with tempfile.TemporaryDirectory() as tmp:
@@ -260,7 +348,8 @@ def run_pyhams(nodes, panels, depth: float, omegas, limits: bool = False, thread
         x_mod, _, _, _, w3, headings = ph.read_wamit3(str(out_dir / "Buoy.3"))
     w = np.asarray(w)
     finite = w > 0
-    if not (np.allclose(w[finite], sorted(omegas)) and np.allclose(w3, sorted(omegas))):
+    if (len(w[finite]) != len(omegas) or len(w3) != len(omegas)
+            or not np.allclose(w[finite], sorted(omegas)) or not np.allclose(w3, sorted(omegas))):
         raise RuntimeError(f"HAMS frequencies {w} differ from the request {sorted(omegas)}")
     if not (len(headings) == 1 and abs(float(headings[0])) < 1e-9):
         raise RuntimeError(f"HAMS excitation headings {list(headings)} are not heading 0")
@@ -297,6 +386,9 @@ def run_capytaine(nodes, panels, depth: float, omegas, limits: bool = False,
     identity, the formulation HAMS uses). Raises ImportError when Capytaine
     is absent.
     """
+    depth, omegas = _solver_inputs(nodes, panels, depth, omegas, limits)
+    if method not in ("indirect", "direct"):
+        raise ValueError("method must be indirect or direct")
     import capytaine as cpt
     from capytaine.bem.airy_waves import froude_krylov_force
 
@@ -335,16 +427,29 @@ LIMIT_KEYS = {"A33_0": ("heave", "zero"), "A33_inf": ("heave", "infinite"),
 
 def hemisphere_reference(radius: float = RADIUS) -> dict[str, float]:
     """Closed-form limit added masses (kg) of the floating hemisphere."""
-    mass = RHO * 2 / 3 * math.pi * radius**3
+    radius = _positive("radius", radius)
+    mass = _positive("mass from radius", RHO * 2 / 3 * math.pi * radius * radius * radius)
     return {key: hemisphere_limit(*args) * mass for key, args in LIMIT_KEYS.items()}
 
 
 def haskind_errors(result: dict, depth: float) -> dict[str, list[float]]:
     """``B / B_Haskind - 1`` for heave and surge at each frequency."""
+    if not isinstance(result, dict):
+        raise ValueError("result must contain frequencies and coefficients")
+    omegas = _frequencies(result.get("omegas"))
     out = {}
     for b_key, x_key, mode in (("B33_Ns_m", "X3_N_m", "heave"), ("B11_Ns_m", "X1_N_m", "surge")):
-        out[b_key] = [b / haskind_damping(om, x, mode, depth) - 1
-                      for om, b, x in zip(result["omegas"], result[b_key], result[x_key])]
+        for key in (b_key, x_key):
+            if np.shape(result.get(key)) != (len(omegas),):
+                raise ValueError(f"{key} requires one value per frequency")
+        out[b_key] = []
+        for om, b, x in zip(omegas, result[b_key], result[x_key]):
+            expected = haskind_damping(om, _positive(x_key, x), mode, depth)
+            b = _real(b_key, b)
+            if b < 0:
+                raise ValueError(f"{b_key} must be nonnegative")
+            error = b / _positive(x_key, expected) - 1
+            out[b_key].append(_real(b_key, error))
     return out
 
 
@@ -360,6 +465,7 @@ def _solve(solver: str, nodes, panels, depth: float, omegas, limits: bool = Fals
 
 def hemisphere_case(solver: str = "pyhams", mesh=(32, 8), omegas=HEMISPHERE_OMEGAS) -> dict:
     """Hemisphere limits against the series and finite-frequency damping against Haskind."""
+    mesh = _mesh_counts(mesh, "n_theta", "n_phi")
     nodes, panels = hemisphere_panels(RADIUS, *mesh)
     result = _solve(solver, nodes, panels, math.inf, omegas, limits=True)
     ref = hemisphere_reference()
@@ -371,9 +477,20 @@ def hemisphere_case(solver: str = "pyhams", mesh=(32, 8), omegas=HEMISPHERE_OMEG
 def cylinder_case(solver: str = "pyhams", mesh=(32, 6, 6), omegas=CYLINDER_OMEGAS,
                   depth: float = CYLINDER_DEPTH) -> dict:
     """Truncated cylinder heave against the eigenfunction solution; damping against Haskind."""
+    depth = _positive("depth", depth)
+    if depth <= cyl.DRAFT:
+        raise ValueError("depth must exceed the cylinder draft")
+    mesh = _mesh_counts(mesh, "n_theta", "n_z", "n_r")
     nodes, panels = cyl.cylinder_panels(cyl.RADIUS, cyl.DRAFT, *mesh)
     result = _solve(solver, nodes, panels, depth, omegas)
-    ref = cyl.analytical_heave(depth, sorted(omegas))
+    # Load just the NumPy/SciPy reference in the separate solver environment.
+    path = _PILOT.parents[2] / "src/digitalmodel/hydrodynamics/diffraction/analytical_cylinder.py"
+    analytical = runpy.run_path(str(path))
+    geometry = analytical["CylinderGeometry"](cyl.RADIUS, cyl.DRAFT, depth)
+    rows = [analytical["heave_added_mass_damping"](om, geometry, water_density=RHO)
+            for om in sorted(omegas)]
+    ref = {"omegas": sorted(omegas), "A33_kg": [r.added_mass for r in rows],
+           "B33_Ns_m": [r.damping for r in rows]}
     n = len(omegas)
     return {"solver": solver, "mesh": mesh, "result": result, "reference": ref,
             "A33_rel": cyl.relative_differences(result["A33_kg"], ref["A33_kg"], n, "A33_kg"),
@@ -390,6 +507,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--meshes", type=int, nargs="+", default=(16, 32, 64),
                         help="hemisphere azimuth counts; polar rings are a quarter of each")
     args = parser.parse_args(argv)
+    for n in args.meshes:
+        _mesh_counts((n, n // 4), "n_theta", "n_phi")
     solvers = [s for s in ("pyhams", "capytaine", "capytaine-direct")
                if _available(s.split("-")[0])]
     ref = hemisphere_reference()

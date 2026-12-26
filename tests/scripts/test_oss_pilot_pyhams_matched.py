@@ -313,3 +313,144 @@ def test_report_64_panel_range_matches_its_four_values():
     assert "-3.2 % to +6.1 %" not in flat
     # 0.4816 rho V for heave at infinity: 0.4816 / 0.5 - 1 = -3.68 %
     assert 100 * (0.4816 / 0.5 - 1) == pytest.approx(values[1], abs=0.01)
+
+
+def test_cylinder_surge_uses_the_same_denominator_as_heave():
+    # 384 panels, 10 m depth, 0.5, 1 and 2 rad/s. Rerun with pyHAMS 1.3.1
+    # and Capytaine 3.1.0 direct. Both columns are A11 in kg.
+    hams = [674.5549, 700.7974, 853.7899]
+    direct = [670.0203, 696.0146, 846.5717]
+    gaps = [f"{100 * (h / d - 1):+.2f} %" for h, d in zip(hams, direct)]
+    flat = " ".join(REPORT.read_text(encoding="utf-8").split())
+    assert f"pyHAMS / Capytaine-direct - 1) gives {gaps[0]}, {gaps[1]} and {gaps[2]}" in flat
+
+
+@pytest.mark.parametrize("bad", [None, True, np.bool_(True), "1", "", math.nan, -1, math.inf])
+def test_physical_inputs_are_real_and_in_range(cases, bad):
+    for name, call in [
+        ("omega", lambda: cases.deep_or_finite_k(bad, 10)),
+        ("radius", lambda: cases.hemisphere_panels(bad)),
+        ("radius", lambda: cases.hemisphere_reference(bad)),
+        ("x_abs", lambda: cases.haskind_damping(1, bad, "heave", 10)),
+    ]:
+        with pytest.raises(ValueError, match=name):
+            call()
+
+
+def test_dispersion_at_extreme_scales(cases):
+    # tanh(kh) ~ kh at small kh, so k = omega / sqrt(g h).
+    assert cases.deep_or_finite_k(1e-40, 10) == pytest.approx(1e-40 / math.sqrt(98.1), rel=1e-13, abs=0)
+    assert cases.deep_or_finite_k(2, 1e308) == pytest.approx(4 / 9.81)
+    with pytest.raises(ValueError, match="omega"):
+        cases.deep_or_finite_k(1e200, math.inf)
+    with pytest.raises(ValueError, match="radius"):
+        cases.hemisphere_reference(1e200)
+    with pytest.raises(ValueError, match="x_abs"):
+        cases.haskind_damping(1, 1e200, "heave", 10)
+    with pytest.raises(ValueError, match="omega"):
+        cases.haskind_damping(4e154, 1, "heave", 10)
+    assert cases.haskind_damping(1, 0, "heave", 10) == 0
+
+
+def test_order_and_mesh_boundaries(cases):
+    for bad in (True, 4.5, "4", 0, -1, 10**100):
+        with pytest.raises(ValueError, match="n_phi"):
+            cases.hemisphere_panels(1, 3, bad)
+        with pytest.raises(ValueError, match="nmax"):
+            cases.hemisphere_limit("heave", "infinite", bad)
+        with pytest.raises(ValueError, match="n"):
+            cases._gauss_legendre(bad)
+    # The coarse series must reach n=2 for both reflected non-dipole modes.
+    with pytest.raises(ValueError, match="nmax"):
+        cases.hemisphere_limit("surge", "infinite", 3)
+    assert cases.hemisphere_limit("heave", "infinite", 4) == pytest.approx(0.5)
+    assert len(cases.hemisphere_panels(1, 3, 1)[1]) == 3
+    assert cases._gauss_legendre(1)[1].tolist() == [2.0]
+    # Integral of the squared constant polynomial on [-1,1] is one.
+    assert cases._legendre_bar(0, 0, np.array([-1, 1]))[0] == pytest.approx([2**-0.5] * 2)
+
+
+@pytest.mark.parametrize("bad", [[], [0], [False], ["1"], [math.nan], [1, 1], [math.inf], [-1], [1e300]])
+def test_solver_inputs_checked_before_native_calls(cases, bad, monkeypatch):
+    for name in ("pyhams", "capytaine"):
+        monkeypatch.setitem(sys.modules, name, None)
+    nodes, panels = cases.hemisphere_panels(1, 8, 2)
+    for run in (cases.run_pyhams, cases.run_capytaine):
+        with pytest.raises(ValueError, match="omegas"):
+            run(nodes, panels, math.inf, bad)
+
+
+def test_solver_geometry_and_controls(cases, monkeypatch):
+    for name in ("pyhams", "capytaine"):
+        monkeypatch.setitem(sys.modules, name, None)
+    nodes, panels = cases.hemisphere_panels(1, 8, 2)
+    for run in (cases.run_pyhams, cases.run_capytaine):
+        for depth in (-math.inf, True, 0, 1, math.nan):
+            with pytest.raises(ValueError, match="depth"):
+                run(nodes, panels, depth, [1])
+        with pytest.raises(ValueError, match="panels"):
+            run(nodes, [(0, 1, 2)], 10, [1])
+        with pytest.raises(ValueError, match="nodes"):
+            run([(0, 0, math.nan)], panels, 10, [1])
+        with pytest.raises(ValueError, match="nodes"):
+            run([(False, 0., 0.), *nodes[1:]], panels, 10, [1])
+        with pytest.raises(ValueError, match="limits"):
+            run(nodes, panels, 10, [1], limits="no")
+    with pytest.raises(ValueError, match="threads"):
+        cases.run_pyhams(nodes, panels, 10, [1], threads=0)
+    with pytest.raises(ValueError, match="method"):
+        cases.run_capytaine(nodes, panels, 10, [1], method="other")
+    for depth in (0.5, math.inf):
+        with pytest.raises(ValueError, match="depth"):
+            cases.cylinder_case(depth=depth)
+    for case in (cases.hemisphere_case, cases.cylinder_case):
+        with pytest.raises(ValueError, match="mesh"):
+            case(mesh=())
+
+
+@pytest.mark.parametrize("key,values", [
+    ("B33_Ns_m", []), ("B11_Ns_m", [-1]), ("B11_Ns_m", [math.nan]), ("X3_N_m", [1, 1]),
+    ("X1_N_m", [0]), ("omegas", []),
+])
+def test_haskind_requires_complete_finite_pairs(cases, key, values):
+    result = {k: [1.] for k in ("omegas", "B33_Ns_m", "B11_Ns_m", "X3_N_m", "X1_N_m")}
+    result[key] = values
+    with pytest.raises(ValueError, match=key):
+        cases.haskind_errors(result, 10)
+
+
+def test_cylinder_reference_in_standalone_solver_environment(cases, monkeypatch):
+    # The documented NumPy 2 environment has no installed digitalmodel package.
+    monkeypatch.setitem(sys.modules, "digitalmodel.hydrodynamics.diffraction.analytical_cylinder", None)
+    result = {k: [1.] for k in ("omegas", "A33_kg", "B33_Ns_m", "B11_Ns_m", "X3_N_m", "X1_N_m")}
+    monkeypatch.setattr(cases, "_solve", lambda *args: result)
+    ref = cases.cylinder_case(omegas=[1.])["reference"]
+    # Table 3, 60-mode eigenfunction solution, g = 9.80665 m/s².
+    assert ref["A33_kg"] == pytest.approx([2352.5], abs=0.05)
+    assert ref["B33_Ns_m"] == pytest.approx([383.6], abs=0.05)
+
+
+
+def test_hams_cannot_broadcast_a_missing_frequency(cases, monkeypatch):
+    from types import SimpleNamespace
+
+    def noop(*args, **kwargs):
+        pass
+
+    zeros = np.zeros((6, 6, 1))
+    ph = SimpleNamespace(create_hams_dirs=noop, write_hydrostatic_file=noop,
+                         write_control_file=noop, run_hams=noop,
+                         read_wamit1=lambda _: (zeros, zeros, [1.0]),
+                         read_wamit3=lambda _: (zeros, None, None, None, [1.0], [0.0]))
+    monkeypatch.setitem(sys.modules, "pyhams", SimpleNamespace(pyhams=ph))
+    monkeypatch.setattr(cases.cyl, "write_pnl", noop)
+    monkeypatch.setattr(np, "loadtxt", noop)
+    nodes, panels = cases.hemisphere_panels(1, 3, 1)
+    with pytest.raises(RuntimeError, match="frequencies"):
+        cases.run_pyhams(nodes, panels, math.inf, [1, 1.000001])
+
+
+def test_cli_refuses_invalid_mesh_even_without_solvers(cases, monkeypatch):
+    monkeypatch.setattr(cases, "_available", lambda name: False)
+    with pytest.raises(ValueError, match="n_phi"):
+        cases.main(["--meshes", "3"])
