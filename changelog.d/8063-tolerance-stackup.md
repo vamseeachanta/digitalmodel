@@ -1,0 +1,1 @@
+- One-dimensional tolerance stack-up (`tolerance_stackup_1d`): worst-case limits, the root-sum-square combination, a seeded Monte Carlo with percentiles and out-of-specification fraction, and Cp/Cpk, with each dimension's share of the variance.
