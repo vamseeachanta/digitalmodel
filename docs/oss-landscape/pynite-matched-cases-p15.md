@@ -1,13 +1,14 @@
 # PyNite matched cases (pilot P15)
 
-Desk batch c157, 23 Dec 2026. Follows the FEA and structural scout report
+Desk batch c157, 23 Dec 2026. Independent rerun, 26 Dec 2026. Follows the FEA and structural scout report
 (`docs/oss-landscape/fea-structural.md`, #5776) and its PyNite pilot.
 Test module: `tests/structural/test_pynite_matched_cases.py` (skips when
 PyNite is not installed). Upstream tracking issue: #4180.
 
 ## Answer
 
-**24 of 25 matched cases agree. digitalmodel has no error in any case.**
+**24 of 25 matched cases agree.** The in-house results meet the stated
+tolerances. Raw PyNite fails the `int32` case in both 3.3.0 and 2.0.2.
 Each matched case gives both codes the same geometry, restraint, load and
 bending stiffness for the quantities compared. In the portals PyNite also
 carries a finite axial stiffness (EA = 1e9) that the in-house frame omits;
@@ -21,39 +22,32 @@ the product overflows, and it returns a midspan deflection of −463014 mm
 EI formed in floating point, returns 2.1333 mm. digitalmodel takes EI as one
 number, which cannot be an `int32` (4e14 > 2³¹ − 1); if a caller forms it as
 an `int32` product, it wraps before either code sees it (771696 mm, Table 3).
-The tip twist, which digitalmodel does not compute, is a PyNite-only check.
+The beam function does not compute tip twist. Only PyNite is checked for twist.
 
-**Recommendation: adopt for one part.** PyNite is recommended as the optional
-solver for the frame and truss geometry that digitalmodel refuses (inclined
-members, 3D frames, pin-jointed trusses), and as an independent cross-check.
-The closed-form beam, continuous-beam, portal and beam-on-supports code
-should stay as the primary path. Reasons:
+**Keep the optional PyNite frame solver and the in-house beam methods.**
+The `pynite` extra now pins PyNiteFEA 2.0.2 (#6806). The frame adapter
+converts inputs to float before analysis. Use it for inclined members and
+3D frames. The truss example uses PyNite member releases directly.
+Keep the closed-form beam, continuous-beam, portal and beam-on-supports
+methods as the primary path.
 
 1. On every case that both codes can represent, digitalmodel already equals
    the closed form to 2.1e-10 relative or better (Table 1), so PyNite adds no
    accuracy there. The exception is the rounded 0.00406 plate coefficient,
    which is a stated input, not an error.
-2. PyNite covers geometry the in-house code does not: the in-house FE
-   builder refuses any member not along +x, and digitalmodel has no truss
-   solver. PyNite reproduces the method-of-joints truss and the inclined
-   cantilever to 1e-9 relative (Table 2).
-3. **PyNiteFEA 3.3.0, the tested version, cannot be added as an optional
-   extra today.** It declares `numpy>=2.4.0`, and digitalmodel declares
-   `numpy>=1.24.0,<2.0.0` (`pyproject.toml`), so a resolver refuses the
-   combination. The PyPI metadata of 2.1.0 (Jan 2026) to 3.3.0 declares the
-   same `numpy>=2.4.0`; 2.0.2 and earlier declare an unversioned `numpy`, but
-   whether an older PyNite reproduces these cases is not established (not
-   run). The matched cases ran with PyNiteFEA 3.3.0 installed without its
-   dependency metadata (`--no-deps`) beside numpy 1.26.4, which is not a
-   supported install; the PyNite-only and `int32` parts also ran under numpy
-   2.5.5. The extra has to wait for the numpy 2 migration already named in
-   `pyproject.toml` for metocean-stats.
-4. An adapter must cast every input to `float` before it reaches PyNite
-   (Table 3).
+2. The in-house FE beam builder requires members along +x. PyNite
+   reproduces the method-of-joints truss and the inclined cantilever
+   to 1e-9 relative (Table 2).
+3. PyPI lists `numpy` without a version constraint for 2.0.2 and
+   `numpy>=2.4.0` for releases from 2.1.0 through 3.3.0. The project
+   requires `numpy>=1.24.0,<2.0.0`. The matched tests also passed with
+   2.0.2 and NumPy 1.26.4, including the expected raw integer failure.
+   Installing 3.3.0 with NumPy 1.26.4 bypasses the solver's dependency
+   check. The comparison was repeated with 3.3.0 and NumPy 2.5.5.
 
 ## 1. Method
 
-Every case is computed three ways: a closed-form textbook value, the
+The 21 numerical cases compare a closed-form textbook value, the
 digitalmodel function, and PyNite 3.3.0 on the same input. Where the two codes
 differ, the closed form decides which is right. Units are consistent force and
 length (for example kN and m) unless a column states otherwise. Beam data:
@@ -74,9 +68,8 @@ digitalmodel functions under test:
   positive up, peak bending stress).
 - `structural.plate_capacity.elastic_bending.square_bending`.
 
-PyNite frame members carry A = 1e9 with E = 1 so that axial shortening, which
-the in-house models omit, does not enter; that is the source of the 1e-5
-portal residual.
+The portal members use A = 1e9 with E = 1. Finite axial shortening
+accounts for the small difference from the inextensible frame.
 
 ## 2. Results
 
@@ -85,11 +78,11 @@ portal residual.
 | simple, central point | R left/right, M mid, v mid, end slopes | 0 | 4.4e-16 | agree |
 | simple, uniform | R left/right, M mid, v mid, end slopes | 0 | 0 | agree |
 | simple, midspan couple | R left/right, M mid, v mid, end slopes | 1.6e-16 | 0 | agree |
-| simple, end couple | R left/right, M mid, v mid, end slopes | 1.6e-16 | 0 | agree |
+| simple, end couple | R left/right, M mid, v mid, end slopes | 1.6e-16 | 7.1e-16 | agree |
 | fixed-fixed, central point | R, M end, M mid, v mid, end slopes | 4.1e-16 | 0 | agree |
 | fixed-fixed, uniform | R, M end, M mid, v mid, end slopes | 0 | 0 | agree |
 | fixed-fixed, midspan couple | R, M end, M mid, v mid, slope mid | 1.8e-16 | 0 | agree |
-| cantilever, tip point | R, M root, v tip, slope tip | 0 | 8.9e-16 | agree |
+| cantilever, tip point | R, M root, v tip, slope tip | 0 | 1.8e-15 | agree |
 | cantilever, uniform | R, M root, v tip, slope tip | 0 | 5.9e-16 | agree |
 | cantilever, tip couple | R, M root, v tip, slope tip | 0 | 0 | agree |
 | propped, uniform | R left/right, M fixed end, slope at prop | 0 | 0 | agree |
@@ -97,20 +90,21 @@ portal residual.
 | beam on supports, simple uniform | R, v mid, M max | 2.6e-11 | 0 | agree |
 | three-span, `continuous_beam` | M1, M2, R0 to R3 | 1.2e-16 | 1.5e-15 | agree |
 | three-span, beam on supports | R0 to R3 | 2.1e-10 | 1.2e-16 | agree |
-| FE beam, cantilever tip load | signed w tip, peak \|stress\| | 3.2e-14 | 1.6e-16 | agree |
-| FE beam, fixed-fixed central load | signed w mid, peak \|stress\| | 1.1e-15 | 1.4e-16 | agree |
-| FE beam, cantilever tip moment | signed w tip, peak \|stress\| | 2.4e-14 | 2.5e-16 | agree |
+| FE beam, cantilever tip load | signed w tip, peak \|stress\| | 2.6e-15 | 1.6e-16 | agree |
+| FE beam, fixed-fixed central load | signed w mid, peak \|stress\| | 4.1e-16 | 1.4e-16 | agree |
+| FE beam, cantilever tip moment | signed w tip, peak \|stress\| | 3.8e-15 | 2.5e-16 | agree |
 | portal, uniform (Griffel case 73) | H, knee M, column sway | 0 | 4.6e-06 | agree |
 | portal, quarter-span point (case 72) | H, R, both knee M, M at load, sway from each column | 4.8e-15 | 1.2e-05 | agree |
 | square plate, simply supported | signed w centre | 5.8e-04 | 1.6e-04 | agree |
 | zero length | refusal | `ValueError` at input | error at solve ("Unstable node(s)") | agree |
 | zero load, cantilever | R, M root, v tip, slope tip | 0 | 0 | agree |
-| NumPy `int64` (and float) inputs, cantilever | v at L/2, v tip | 0 | 2.6e-16 | agree |
+| NumPy `int64` (and float) inputs, cantilever | v at L/2, v tip | 0 | 2.1e-16 | agree |
 | NumPy `int32` inputs, cantilever | v at L/2, v tip | 0 | wrong (Table 3) | **PyNite wrong** |
 
 Table 1. Matched cases: 96 quantities in 21 numeric cases plus 4 input
 cases, 25 in all; each gives both codes the same input for the quantities
-compared. Relative difference is
+compared. Residuals are from the Linux rerun with PyNiteFEA 3.3.0 and
+NumPy 1.26.4. Roundoff varies with the numerical libraries. Relative difference is
 |value − closed form| / |closed form|; for a zero closed form the absolute
 difference is below 1e-14. Translations are signed: the FE beam rows compare
 the in-house solver's nodal translation (global +y, captured from the
@@ -158,11 +152,9 @@ generic instability message printed to the console.
 | same, EA = 1e5 | v C | 1.050e-3 | 1.050e-3 |
 | inclined cantilever (0,0) to (4,3), EI = 2000, EA = 1e4, 10 down | v tip | 0.135133 | 0.135133 |
 
-Table 2. Cases with no digitalmodel equivalent; PyNite against the closed
-form only (method of joints; unit-load virtual work; v = P L³ cos²α / (3 EI)
-+ P L sin²α / EA). digitalmodel has no truss solver, and
-`structural/fe/model_builder.py` refuses the inclined member (#3324); no
-in-house value is invented for either.
+Table 2. The truss uses the method of joints and unit-load virtual work.
+The inclined member gives v = P L³ cos²α / (3 EI) + P L sin²α / EA. The in-house beam builder in
+`structural/fe/model_builder.py` refuses the inclined member (#3324).
 
 | Inputs | v at L/2 (mm) | v tip (mm) | tip twist (rad), PyNite only |
 |---|---:|---:|---:|
@@ -187,8 +179,7 @@ tip translation is right and only the segment stiffness E·Iz used for the
 midspan deflection is wrong. Where it is 32-bit (numpy 2, NEP 50; numpy 1.x
 on Windows, where `long` is 4 bytes) every product wraps (K2, K4, K6, K12 =
 −2083389440, 128188416, −1955201024, 384565248; 6B = K6, 2B = K2). The
-Windows row was not run; it follows from the same arithmetic, and the
-second reader reproduced it on Windows with numpy 1.26.4. The test module
+Windows prediction follows from the promotion width. The rerun used Linux. The test module
 re-derives both rows from PyNite's own formulas (`int32_overflow_repro`),
 selects the row by the measured promotion width and requires PyNite to
 match it, to be finite and to raise a `RuntimeWarning` about overflow; the
@@ -200,20 +191,25 @@ before either code is called.
 
 ## 3. Risks and what is not established
 
-- **Dependency conflict.** `numpy>=2.4.0` in every 2026 PyNiteFEA release
-  blocks an optional extra until digitalmodel moves to numpy 2. The test module
-  therefore skips in CI and runs only in an environment built by hand:
+- **Reproduction.** Run the paired tests with the repository extra from
+  the project root. Without PyNite only the arithmetic module runs.
 
   ```bash
-  uv venv --python 3.12 .venv-p15
-  VIRTUAL_ENV=.venv-p15 uv pip install --no-sources -e '.[test]'
-  VIRTUAL_ENV=.venv-p15 uv pip install --no-deps PyNiteFEA==3.3.0 prettytable wcwidth
-  .venv-p15/bin/python -m pytest tests/structural/test_pynite_matched_cases.py
+  uv run --frozen --extra test --extra pynite python -m pytest \
+    tests/structural/test_pynite_int32_arithmetic.py \
+    tests/structural/test_pynite_matched_cases.py
+  ```
+
+  To reproduce Table 1 with 3.3.0, use an isolated environment with the
+  project test dependencies and NumPy 1.26.4. This combination is unsupported.
+
+  ```bash
+  uv pip install --no-deps PyNiteFEA==3.3.0 prettytable wcwidth
+  python tests/structural/test_pynite_matched_cases.py
   ```
 
 - **Integer inputs.** Any adapter has to cast inputs to float before any
-  product is formed; Table 3 shows the silent failure otherwise. This is a PyNite behaviour, so no
-  digitalmodel issue is opened for it.
+  product is formed. Table 3 shows the error despite the overflow warning.
 - **Speed.** The scout pilot measured PyNite at about 140 times the in-house
   closed-form run time for the portal (2.82 ms against 0.02 ms).
   Not re-measured here.
@@ -222,18 +218,22 @@ before either code is called.
   CalculiX B31/B32 comparison of the inclined member. No closed form or
   second solver was run for those in this pass; `ccx` is not installed in this
   sandbox.
-- **Citations.** Every closed form used is written out in the test module
-  and was re-derived independently by the second reader; the results do not
-  rest on any table number. The source names come from
+- **Independent checks.** SymPy 1.14.0 `physics.continuum_mechanics.Beam`
+  reproduced the 12 beam cases. Integrating curvature and matching support
+  rotations gave the two three-span moments. Horizontal compatibility gave
+  portal thrusts of 7.2 and 2.7. A separate Lévy single series gave
+  α = 0.004062352661. The arithmetic follows PyNiteFEA 3.3.0
+  `Member3D._ke_unc`, `Member3D._segment_member` and `BeamSegZ.deflection`.
+  The NumPy 2 promotion rule is described in NEP 50.
+- **Citations.** The source names come from
   `structural_analysis/beam_cases.py`, whose header names AISC (1989) case 1
   and Griffel (1970) cases 1-14 and 71-73, and whose `portal_frame` docstring
   names Griffel cases 72-73. Earlier drafts gave further AISC case numbers
   and a Timoshenko table and attributed them to the scout report; the scout
-  contains neither, so they are removed. None of these numbers was checked
-  against the printed books. The plate value is the Navier series summed in
+  contains neither, so they are removed. Verification against the printed books and
+  the original Clapeyron paper is not established. The plate value is the Navier series summed in
   the test, not a table value. The scout's Table 5 labels the same PyNite
   element MITC4; it is DKMQ (see the plate note above). The scout is outside
   this change and is left as published.
 
-No existing engineering number changes. This work adds a test module, this
-report and a changelog fragment.
+The comparison adds two test modules, this report and a changelog fragment.

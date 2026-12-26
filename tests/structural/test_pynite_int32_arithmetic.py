@@ -47,7 +47,10 @@ def int_promotion_bits(dtype=None) -> int:
     """Width in bits of ``2 * np.int32(E)`` here, or of the given dtype."""
     if dtype is None:
         dtype = (2 * np.int32(INT_E)).dtype
-    bits = np.dtype(dtype).itemsize * 8
+    dtype = np.dtype(dtype)
+    if dtype.kind != "i":
+        raise ValueError("expected signed integer promotion")
+    bits = dtype.itemsize * 8
     if bits not in INT32_PYNITE:
         raise ValueError(f"unexpected promotion width {bits}")
     return bits
@@ -57,15 +60,19 @@ def int32_overflow_repro(bits: int | None = None) -> dict[str, float]:
     """PyNite 3.3.0's int32 arithmetic for this cantilever, re-derived.
 
     Member3D forms the stiffness terms as ``j*E*Iz`` (j = 2, 4, 6, 12) and
-    the torsion term as ``G*J``; BeamSegZ uses ``E*Iz``, ``6*E*Iz`` and
-    ``2*E*Iz``. The leading Python integer takes the width ``bits`` (default:
+    the torsion term as ``G*J``; BeamSegZ uses ``B = E*Iz``, ``6*B`` and
+    ``2*B``. The leading Python integer takes the width ``bits`` (default:
     the promotion in this interpreter); E*Iz and G*J are int32 products and
     always wrap. Free-end equations (local y up):
     [[K12/L^3, -K6/L^2], [-K6/L^2, K4/L]] [y, r] = [-P, 0]. Root values
     V1 = -K12 y/L^3 + K6 r/L^2, M1 = -K6 y/L^2 + K2 r/L; start slope
     (M1 L/B + 3 y/L)/3; deflection theta1 x + V1 x^3/(6B) - M1 x^2/(2B).
     """
-    lead = {64: np.int64, 32: np.int32}[int_promotion_bits() if bits is None else bits]
+    if bits is None:
+        bits = int_promotion_bits()
+    if not isinstance(bits, (int, np.integer)) or bits not in INT32_PYNITE:
+        raise ValueError("expected 32 or 64 bits")
+    lead = {64: np.int64, 32: np.int32}[bits]
     i32 = np.int32
     e, iz, g, j = i32(INT_E), i32(INT_IZ), i32(INT_G), i32(INT_J)
     length, x = float(INT_L), float(INT_X)
@@ -106,14 +113,13 @@ def assert_int32_overflow_signature(
     for key in ("v mid", "v tip", "twist"):
         assert key in out, f"missing {key}"
         value = out[key]
+        assert isinstance(value, (int, float, np.integer, np.floating)), key
         assert math.isfinite(value), f"{key} not finite: {value}"
         assert value == pytest.approx(expected[key], rel=1e-9), key
         assert value == pytest.approx(table[key], rel=1e-6), key
     for key in ("v mid", "twist"):
         assert abs(out[key] - INT_CLOSED_FORM[key]) > 10 * abs(INT_CLOSED_FORM[key])
-    assert any(m.startswith("RuntimeWarning:") and "overflow" in m for m in warned), (
-        warned
-    )
+    assert isinstance(warned, list) and WARNED[0] in warned, warned
 
 
 WARNED = ["RuntimeWarning: overflow encountered in scalar multiply"]
@@ -168,6 +174,7 @@ def test_promotion_width_is_measured_not_guessed():
         {"v mid": 2.1333333333, "twist": 1.0},  # right bending, wrong twist
         {k: float("nan") for k in ("v mid", "v tip", "twist")},
         {"v tip": 6.8266667, "twist": -25.855550},  # missing midspan value
+        {k: np.array([v]) for k, v in int32_overflow_repro().items()},
         "reversed",  # every quantity with the opposite sign
     ],
 )
@@ -181,8 +188,34 @@ def test_int32_overflow_check_rejects_unrelated_failures(mutant, bits):
 
 @pytest.mark.parametrize(
     "warned",
-    [[], ["UserWarning: overflow encountered"], ["RuntimeWarning: divide by zero"]],
+    [
+        [],
+        ["UserWarning: overflow encountered"],
+        ["RuntimeWarning: divide by zero"],
+        "No " + WARNED[0],
+        {WARNED[0]: False},
+    ],
 )
 def test_int32_overflow_check_needs_a_runtime_overflow_warning(warned):
     with pytest.raises(AssertionError):
         assert_int32_overflow_signature(int32_overflow_repro(), warned)
+
+
+@pytest.mark.parametrize("dtype", [float, object, np.float32, np.uint32, "U1"])
+def test_promotion_rejects_non_signed_integer_dtypes(dtype):
+    with pytest.raises(ValueError):
+        int_promotion_bits(dtype)
+
+
+@pytest.mark.parametrize("bits", [True, 32.0, -1, 0, 16, 128, "32", float("nan")])
+def test_overflow_rejects_invalid_width(bits):
+    with pytest.raises(ValueError):
+        int32_overflow_repro(bits)
+
+
+@pytest.mark.parametrize("message", ["no overflow", "overflow encountered in exp"])
+def test_unrelated_runtime_warning_is_not_multiplication_overflow(message):
+    with pytest.raises(AssertionError):
+        assert_int32_overflow_signature(
+            int32_overflow_repro(), [f"RuntimeWarning: {message}"]
+        )

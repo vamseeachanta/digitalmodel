@@ -3,7 +3,7 @@
 Each case states a closed-form textbook value, the digitalmodel value and the
 PyNite (PyNiteFEA, MIT) value of the same quantity. The closed form decides
 which is right when the two codes differ. The module skips when PyNite is not
-installed; PyNite is not a dependency of digitalmodel. Report:
+installed. The pynite extra pins PyNiteFEA 2.0.2. Report:
 ``docs/oss-landscape/pynite-matched-cases-p15.md``.
 
 Closed forms are written out below and stand on their own: standard
@@ -27,9 +27,11 @@ comparison table used in the report.
 from __future__ import annotations
 
 import math
+import sys
 import tempfile
 import warnings
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable
 from unittest import mock
 
@@ -40,6 +42,11 @@ pytest.importorskip("Pynite", reason="optional PyNiteFEA is not installed")
 
 from Pynite import FEModel3D  # noqa: E402
 
+if __name__ == "__main__" and not __package__:
+    # Running this file directly puts only tests/structural on the import path.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from digitalmodel.common.validate import finite, in_range, positive  # noqa: E402
 from tests.structural.test_pynite_int32_arithmetic import (  # noqa: E402
     INT_CLOSED_FORM,
     INT_E,
@@ -87,7 +94,7 @@ class Row:
 
     def error(self, value: float) -> float:
         """Absolute difference of ``value`` from the closed form."""
-        return abs(value - self.closed_form)
+        return abs(finite("value", value) - finite("closed_form", self.closed_form))
 
 
 # --------------------------------------------------------------------------
@@ -96,19 +103,28 @@ class Row:
 
 
 def _pynite_model(sections: dict[str, float], *, area: float = AXIAL_AREA):
+    if not sections:
+        raise ValueError("a section is required")
+    area = positive("area", area)
     model = FEModel3D()
     model.add_material("unit", E=1.0, G=1.0, nu=0.3, rho=0.0)
     for name, ei in sections.items():
-        model.add_section(name, A=area, Iy=OUT_OF_PLANE, Iz=ei, J=OUT_OF_PLANE)
+        model.add_section(
+            name, A=area, Iy=OUT_OF_PLANE, Iz=positive("EI", ei), J=OUT_OF_PLANE
+        )
     return model
 
 
 def _in_plane(model, node: str, **fixed: bool) -> None:
+    if any(not isinstance(flag, bool) for flag in fixed.values()):
+        raise TypeError("restraints must be boolean")
     model.def_support(node, support_DZ=True, support_RX=True, support_RY=True, **fixed)
 
 
 def _pynite_beam(support: str, load: str) -> dict[str, float]:
     """Two members with a midspan node C, so the midspan slope is a nodal RZ."""
+    if f"{support}.{load}" not in BEAM_CLOSED_FORMS:
+        raise ValueError("unknown beam support or load")
     model = _pynite_model({"s": EI})
     for name, x in (("A", 0.0), ("C", L / 2), ("B", L)):
         model.add_node(name, x, 0, 0)
@@ -405,7 +421,7 @@ I_RECT, A_RECT = B_RECT * H_RECT**3 / 12, B_RECT * H_RECT
 L_FE, P_FE, M_FE = 8.0, 16.0e3, 40.0e3  # m, N, N m
 
 
-def _von_mises(fixed: list[int], loads: list[dict], n: int = 4) -> dict:
+def _von_mises(fixed: list[int], loads: list[dict]) -> dict:
     """Run the in-house router and also return its signed nodal displacements.
 
     The router reports only ``max_displacement``, the largest absolute entry
@@ -419,6 +435,13 @@ def _von_mises(fixed: list[int], loads: list[dict], n: int = 4) -> dict:
     )
     from digitalmodel.structural.fe.von_mises_workflow import router
 
+    n = 4  # nodes 2 and 4 are the comparison stations
+    if any(type(i) is not int for i in fixed):
+        raise TypeError("fixed nodes must be integers")
+    for load in loads:
+        if type(load["node"]) is not int:
+            raise TypeError("load node must be an integer")
+        finite("magnitude", load["magnitude"])
     solved: list[dict] = []
     original_solve = VonMisesSolver.solve
 
@@ -452,6 +475,10 @@ def _von_mises(fixed: list[int], loads: list[dict], n: int = 4) -> dict:
 
 def _pynite_steel(fixed_right: bool, load: tuple[str, float, float]) -> dict:
     model = FEModel3D()
+    if not isinstance(fixed_right, bool):
+        raise TypeError("fixed_right must be boolean")
+    finite("magnitude", load[1])
+    in_range("station", load[2], 0, L_FE)
     model.add_material("steel", E=E_STEEL, G=E_STEEL / 2.6, nu=0.3, rho=0.0)
     # The same area as the in-house section (0.02 m^2); pure bending, so it
     # does not enter the result.
@@ -495,7 +522,7 @@ def von_mises_rows() -> list[Row]:
         ),
         Row(
             "fe.cantilever_tip",
-            "peak |stress| (Pa)",
+            "peak stress magnitude (Pa)",
             P_FE * L_FE * c / I_RECT,
             out["max_stress"],
             pn["max |M|"] * c / I_RECT,
@@ -514,7 +541,7 @@ def von_mises_rows() -> list[Row]:
         ),
         Row(
             "fe.fixed_center",
-            "peak |stress| (Pa)",
+            "peak stress magnitude (Pa)",
             P_FE * L_FE / 8 * c / I_RECT,
             out["max_stress"],
             pn["max |M|"] * c / I_RECT,
@@ -533,7 +560,7 @@ def von_mises_rows() -> list[Row]:
         ),
         Row(
             "fe.cantilever_moment",
-            "peak |stress| (Pa)",
+            "peak stress magnitude (Pa)",
             M_FE * c / I_RECT,
             out["max_stress"],
             pn["max |M|"] * c / I_RECT,
@@ -680,6 +707,9 @@ def plate_rows(divisions: int = 8) -> list[Row]:
     from digitalmodel.fea.mesh_machine.schema import PlateCase
     from digitalmodel.structural.plate_capacity.elastic_bending import square_bending
 
+    # Only even grids have a centre node. Bound this fixture by the reported mesh.
+    if type(divisions) is not int or not 2 <= divisions <= 8 or divisions % 2:
+        raise ValueError("expected even divisions from 2 to 8")
     a, t, e, nu, q = 1000.0, 10.0, 200000.0, 0.3, 0.01
     case = PlateCase(
         length={"value": a, "unit": "mm"},
@@ -736,6 +766,12 @@ def navier_square_coefficient(last_odd_index: int = 1199) -> float:
     Odd indices through 1199 give 0.0040623527; the in-house function uses
     the rounded 0.00406.
     """
+    if (
+        type(last_odd_index) is not int
+        or not 1 <= last_odd_index <= 1199
+        or last_odd_index % 2 != 1
+    ):
+        raise ValueError("expected an odd index from 1 to 1199")
     m = np.arange(1, last_odd_index + 1, 2, dtype=float)[:, None]
     n = m.T
     sign = (-1.0) ** ((m + n) / 2 - 1)
@@ -800,6 +836,9 @@ REL = 1e-6
 
 
 def _check(rows: list[Row], rel: float = REL, abs_floor: float = 1e-12) -> None:
+    assert isinstance(rows, list) and rows, "no quantities compared"
+    rel = in_range("rel", rel, 0, 0.01)
+    abs_floor = in_range("abs_floor", abs_floor, 0, 1e-9)
     for row in rows:
         scale = max(abs(row.closed_form), abs_floor)
         tol = rel * scale + abs_floor
@@ -1002,6 +1041,7 @@ def _int_cantilever(cast) -> tuple[dict[str, float], list[str]]:
 
 
 def _ours_int_cantilever(cast, ei) -> dict[str, float]:
+    positive("EI", ei)
     beam = beam_case("cantilever.tip", cast(INT_L), ei, cast(INT_P))
     return {
         "v mid": beam.at(cast(INT_X)).deflection,
@@ -1106,15 +1146,92 @@ def main() -> None:
             f"| {r.case} | {r.quantity} | {r.closed_form:.6g} | {r.digitalmodel:.6g} | {r.pynite:.6g} | {shown} |"
         )
     print()
+    truss = pynite_truss()
+    for bar in ("N AB", "N AC"):
+        truss[bar] = -float(truss[bar])  # print tension positive on both sides
     print(
         "truss",
-        pynite_truss(),
+        truss,
         "closed form N AB 6.667 (T), N AC -8.333 (C), v C 1.05e-3",
     )
     print("inclined", pynite_inclined_cantilever())
     for cast in (np.int64, np.int32):
         print(cast.__name__, _int_cantilever(cast)[0], "closed form", INT_CLOSED_FORM)
     print(f"int32 repro ({int_promotion_bits()}-bit j*E)", int32_overflow_repro())
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [],
+        iter(()),
+        [Row("case", "q", math.inf, 1.0, 1.0)],
+        [Row("case", "q", 0.0, False, 0.0)],
+        [Row("case", "q", 0.0, 0.0, np.bool_(False))],
+    ],
+)
+def test_comparison_requires_real_finite_evidence(rows):
+    with pytest.raises((AssertionError, TypeError, ValueError)):
+        _check(rows)
+
+
+@pytest.mark.parametrize("bad", [math.inf, True, -1.0, 1e300])
+def test_invalid_tolerance_cannot_hide_a_disagreement(bad):
+    rows = [Row("case", "q", 1.0, 2.0, 1.0)]
+    for key in ("rel", "abs_floor"):
+        with pytest.raises((TypeError, ValueError)):
+            _check(rows, **{key: bad})
+
+
+@pytest.mark.parametrize("support, load", [("typo", "center"), ("simple", "typo")])
+def test_invalid_case_cannot_default_to_a_simple_or_unloaded_beam(support, load):
+    with pytest.raises(ValueError):
+        _pynite_beam(support, load)
+
+
+@pytest.mark.parametrize("bad", [0, -1, True, 1.5, 2])
+def test_navier_requires_a_positive_odd_index(bad):
+    with pytest.raises(ValueError):
+        navier_square_coefficient(bad)
+
+
+@pytest.mark.parametrize("bad", [math.nan, True, -1, 3])
+def test_plate_mesh_requires_a_centre_node(bad):
+    with pytest.raises(ValueError):
+        plate_rows(bad)
+
+
+@pytest.mark.parametrize("bad", [None, math.nan, True, "", -1, 0])
+def test_invalid_section_cannot_enter_a_matched_model(bad):
+    with pytest.raises((TypeError, ValueError)):
+        _pynite_model({"s": bad})
+    with pytest.raises((TypeError, ValueError)):
+        _pynite_model({"s": EI}, area=bad)
+    with pytest.raises((TypeError, ValueError)):
+        _ours_int_cantilever(np.int32, bad)
+
+
+def test_model_supports_and_loads_cannot_silently_change_case():
+    model = _pynite_model({"s": EI})
+    model.add_node("A", 0, 0, 0)
+    with pytest.raises(TypeError):
+        _in_plane(model, "A", support_DX="False")
+    with pytest.raises(TypeError):
+        _pynite_steel("False", ("FY", -P_FE, L_FE))
+    with pytest.raises(TypeError):
+        _von_mises([False], [])
+    with pytest.raises(ValueError):
+        _von_mises([0], [{"node": 4, "direction": "y", "magnitude": math.nan}])
+
+
+def test_report_command_prints_complete_comparable_rows():
+    import subprocess
+
+    table = subprocess.check_output([sys.executable, __file__], text=True)
+    rows = [line for line in table.splitlines() if line.startswith("| ")][1:]
+    assert len(rows) == 96
+    assert all(line.count("|") == 7 for line in rows)
+    assert "truss {'N AB': 6.66" in table and "'N AC': -8.33" in table
 
 
 if __name__ == "__main__":
