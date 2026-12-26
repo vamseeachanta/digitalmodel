@@ -101,6 +101,7 @@ def test_energization_ready_when_every_gate_met():
         grounding_limit_ohm=5.0,
         protection_settings_set=True,
         as_builts=True,
+        safe_work_condition_procedure=True,
     )
     assert out["ready"] is True
     assert out["gaps"] == []
@@ -141,6 +142,29 @@ def test_ground_resistance_above_the_user_limit_fails():
     )
     assert out["ready"] is False
     assert any("12" in gap and "5" in gap for gap in out["gaps"])
+
+
+def test_safe_work_condition_procedure_is_not_assumed():
+    """An absent confirmation is a gap: the default shall not clear the gate."""
+    kwargs = dict(
+        equipment_type="switchgear",
+        test_records_present=[
+            "insulation_resistance",
+            "contact_resistance",
+            "protective_device_settings",
+            "grounding_system_resistance",
+        ],
+        grounding_resistance_ohm=1.8,
+        grounding_limit_ohm=5.0,
+        protection_settings_set=True,
+        as_builts=True,
+    )
+    out = energization_readiness_check(**kwargs)
+    assert out["ready"] is False
+    assert out["gates"]["safe_work_condition_procedure"] is False
+    assert any("electrically safe work condition" in gap for gap in out["gaps"])
+    with pytest.raises(ValueError):
+        energization_readiness_check(**kwargs, safe_work_condition_procedure=1)
 
 
 def test_missing_acceptance_limit_is_not_established():

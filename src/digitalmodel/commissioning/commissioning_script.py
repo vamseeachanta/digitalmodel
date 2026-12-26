@@ -555,7 +555,7 @@ def energization_readiness_check(
     protection_settings_set: bool = False,
     as_builts: bool = False,
     grounding_limit_ohm: float | None = None,
-    safe_work_condition_procedure: bool = True,
+    safe_work_condition_procedure: bool = False,
 ) -> dict[str, Any]:
     """Ready or not ready to energize, with an explicit gap list.
 
@@ -631,11 +631,14 @@ def energization_readiness_check(
     if not as_builts:
         gaps.append("as-built drawings and one-line not issued for the energized configuration")
 
-    gates["safe_work_condition_procedure"] = bool(safe_work_condition_procedure)
+    if not isinstance(safe_work_condition_procedure, bool):
+        raise ValueError("safe_work_condition_procedure must be True or False")
+    gates["safe_work_condition_procedure"] = safe_work_condition_procedure
     if not safe_work_condition_procedure:
         gaps.append(
-            "no procedure for establishing an electrically safe work condition "
-            "and posting the approach and arc-flash boundaries (NFPA 70E concept)"
+            "procedure for establishing an electrically safe work condition "
+            "and posting the approach and arc-flash boundaries not confirmed "
+            "(NFPA 70E concept; confirmation is required, not assumed)"
         )
 
     return {
