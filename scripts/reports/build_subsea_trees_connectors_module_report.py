@@ -17,7 +17,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-REVIEWED_REVISION = "88bea35d98c71dca3483a0ccd488f3d6ad3a57b8"
+REVIEWED_REVISION = "5ca2ebb6579a919be2659eb07f37436184877f4a"
 SCRIPT = "scripts/reports/build_subsea_trees_connectors_module_report.py"
 TEST = "tests/reporting/test_subsea_trees_connectors_module_report.py"
 DESTINATION = "docs/reports/modules/subsea_trees_connectors"
@@ -25,7 +25,9 @@ BRAND = "docs/api/_assets/brand.css"
 CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
             "Compare bending stress and port flow with supplied limits and identify the missing design evidence."},
            {"revision": "B", "date": "2026-12-26", "change":
-            "Add the attached-fittings liquid choking helpers to Table A (issue #2003); repin the reviewed source to a revision that holds them."}]
+            "Add the attached-fittings liquid choking helpers to Table A (issue #2003); repin the reviewed source to a revision that holds them."},
+           {"revision": "C", "date": "2026-12-26", "change":
+            "Rebinds the reviewed source revision to main commit 5ca2ebb6 (the merge of #8135), which holds the bound package bytes. The earlier revision 88bea35d is not a commit of main (#8557). No reported value changes."}]
 
 # Synthetic input basis [H1-H4] in the report: no code-prescribed factors.
 INPUTS = {

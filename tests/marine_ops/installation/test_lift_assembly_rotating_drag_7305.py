@@ -144,7 +144,7 @@ def test_rotational_drag_is_no_longer_listed_as_not_established():
     text = " ".join(_hydro()["not_established"])
     assert "rotational drag" not in text
     assert "shielding between parts" in text
-    assert "rotational added inertia" in text
+    assert "rotational added inertia" not in text  # assembly_rotational_added_moment
 
 
 @pytest.mark.parametrize("name", ["fluid_velocity_m_s", "angular_velocity_rad_s",

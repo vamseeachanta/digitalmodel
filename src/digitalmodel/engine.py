@@ -959,6 +959,9 @@ def engine(
     elif basename == "api579_pitting_screen":
         from digitalmodel.asset_integrity.assessment.pitting import router
 
+        from digitalmodel.common.block_keys import refuse_unknown_block_keys
+
+        refuse_unknown_block_keys(cfg_base, "api579_pitting_screen")  # #5415
         cfg_base = router(cfg_base)
     elif basename == "api579_coverage_screen":
         from digitalmodel.asset_integrity.api579_coverage import router
@@ -967,6 +970,9 @@ def engine(
     elif basename == "api579_dent_screen":
         from digitalmodel.asset_integrity.dent_assessment import router
 
+        from digitalmodel.common.block_keys import refuse_unknown_block_keys
+
+        refuse_unknown_block_keys(cfg_base, "api579_dent_screen")  # #5415
         cfg_base = router(cfg_base)
     elif basename == "pipeline_defect_screen":
         from digitalmodel.asset_integrity.pipeline_defect_screen import router
