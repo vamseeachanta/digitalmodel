@@ -381,11 +381,16 @@ class OCIMFDatabase:
         self.has_port_data = self._detect_port_data()
         table = self.data
         heading = table['heading'].astype(float)
-        if self.has_port_data and (heading == 0).any() and not (heading == 360).any():
+        if self.has_port_data:
             # A full-circle table read directly needs 360 = 0 to interpolate
-            # between its last port heading and 360 deg; append the 0 rows as 360.
-            table = pd.concat([table, table[heading == 0].assign(heading=360.0)],
-                              ignore_index=True)
+            # between its last port heading and 360 deg: at each displacement
+            # with no 360 row, append its 0 rows as 360 rows.
+            disp = table['displacement'].astype(float)
+            closed = disp[heading == 360].unique()
+            closure = table[(heading == 0) & ~disp.isin(closed)]
+            if len(closure):
+                table = pd.concat([table, closure.assign(heading=360.0)],
+                                  ignore_index=True)
 
         # Get unique headings and displacements
         self.headings = np.sort(table['heading'].unique())
@@ -410,9 +415,9 @@ class OCIMFDatabase:
         the port samples must also span the arc: the largest gap among 180,
         the port headings and 360 may not exceed the largest step among the
         0-180 headings, or the table is rejected as partial port coverage
-        (a 0-195 table would otherwise read 270 deg across 195-360 deg). A
-        table read directly without a 360 row gets its 0 rows appended as
-        360 rows in _setup_interpolators.
+        (a 0-195 table would otherwise read 270 deg across 195-360 deg). In
+        a table read directly, each displacement without a 360 row gets its
+        0 rows appended as 360 rows in _setup_interpolators.
 
         Input domain: the heading and displacement columns must be finite
         real numbers (checked with digitalmodel.common.validate.finite_values;
@@ -498,8 +503,9 @@ class OCIMFDatabase:
             for some displacements but not others, or with port samples that
             leave part of the 180-360 arc untabulated, raises ``ValueError``
             when the database is loaded.
-            A table read directly that has 0 rows but no 360 row uses its 0
-            rows as 360 rows, so headings near 360 interpolate toward 0.
+            In a table read directly, each displacement that has 0 rows but
+            no 360 row uses its 0 rows as 360 rows, so headings near 360
+            interpolate toward 0.
 
         Raises:
             ValueError: a heading that is not a finite number, or a

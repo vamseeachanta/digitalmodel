@@ -446,3 +446,38 @@ def test_fully_missing_heading_column_raises_naming_it(db):
     text = db.data.drop(columns="heading").to_csv(index=False)
     with pytest.raises(ValueError, match="heading"):
         OCIMFDatabase(io.StringIO(text))
+
+
+# --- Second-reader round 9 note 1 (fix round 7) ----------------------------
+
+@pytest.mark.parametrize("disp", [DISP, np.int32(DISP)])
+def test_360_row_at_one_displacement_closes_the_others_through_0(db, disp):
+    # A 0-345 table with a 360 row at 2 x DISP only: at DISP, 352.5 deg must
+    # still read halfway from 345 to 0, CYw = (-0.083333 + 0) / 2 = -0.041667,
+    # not the 345 value -0.083333.
+    full = _mirror_0_to_345(db)
+    data = full.data
+    closure = data[(data.heading == 0) & (data.displacement == 2 * DISP)]
+    part = _db_from(pd.concat([data, closure.assign(heading=360.0)]))
+    import warnings as _w
+    with _w.catch_warnings():
+        _w.simplefilter("error")
+        c = part.get_coefficients(352.5, disp)
+    assert c.CYw == pytest.approx(-0.083333333 / 2)
+    assert c.CXw == pytest.approx((0.833333333 + 1.0) / 2)
+    assert part.get_coefficients(352.5, 2 * DISP).CYw == pytest.approx(-0.083333333 / 2)
+
+
+def test_zero_d_array_heading_is_a_scalar(db):
+    # Note 2: only arrays of one or more dimensions are refused.
+    assert db.get_coefficients(np.array(315.0), DISP).CYw == pytest.approx(-0.25)
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.array([315.0]), np.timedelta64(315, "s"), True])
+def test_bad_heading_refused_on_partly_closed_table(db, bad):
+    full = _mirror_0_to_345(db)
+    data = full.data
+    closure = data[(data.heading == 0) & (data.displacement == 2 * DISP)]
+    part = _db_from(pd.concat([data, closure.assign(heading=360.0)]))
+    with pytest.raises(ValueError):
+        part.get_coefficients(bad, DISP)

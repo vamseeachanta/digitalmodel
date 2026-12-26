@@ -71,7 +71,8 @@ Input gaps and limits:
 that wrapped request; `table_heading` is the angle the table was interpolated at.
 Accepted input: a finite real heading (Python or NumPy integer or float
 scalar) and a positive finite displacement. NaN, infinite, boolean (Python or
-NumPy), `None`, text, complex, date, time and timedelta values, and arrays,
+NumPy), `None`, text, complex, date, time and timedelta values, and arrays of one or more
+dimensions,
 raise `ValueError` naming the input (#7849).
 
 Sign rule. For a hull and superstructure symmetric about the centreline,
@@ -101,8 +102,8 @@ When it applies:
   195 and the 360 closure: `CYw = -0.083333 × 90/165 = -0.045455` instead of
   `-0.5`, about 9 % of the right size, with no warning.
   The heading and displacement columns must be finite numbers.
-- Such a table needs no 360 row: if it has 0-degree rows and no 360-degree row, its
-  0-degree rows are also used as 360-degree rows, so a heading between its last port heading and
+- Such a table needs no 360 row: at each displacement that has 0-degree rows and no
+  360-degree row, its 0-degree rows are also used as 360-degree rows, so a heading between its last port heading and
   360 interpolates toward the 0 row. Example: a mirror table tabulated 0–345
   in 15-degree steps, wind 30 m/s, 5,000 m²: at 352.5 degrees
   `CXw = (0.833333 + 1) / 2 = 0.916667` and
