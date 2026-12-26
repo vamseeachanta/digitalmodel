@@ -223,7 +223,7 @@ def _arch_buoy(arch: dict[str, Any], seawater_density_kg_m3: float) -> dict[str,
             "tether_line_type": {**chain, "displaced_mass_kg_per_m": chain_displaced,
                                  "submerged_mass_kg_per_m": chain["mass_per_length_kg_m"] - chain_displaced},
             "note": ("not established: tether and bridle minimum breaking load, the anchor "
-                     "type and holding capacity, and the arch's slam and wave-load data "
+                     "type and holding capacity, and the arch's wave-load data "
                      "are not held in data/umbilicals")}
 
 
