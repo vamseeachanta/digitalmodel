@@ -13,17 +13,23 @@ Method and locators (values and clause numbers only)
   ``Rp`` are user inputs from Table 13.5-1 or 13.6-1 (not held here); ``Ip`` is
   1.0 or 1.5 (13.1.3). Cross-check of the bounds: STRUCTURE Magazine, June
   2017, "Seismic Design of Nonbuilding Structures and Nonstructural Components".
-- Vertical seismic effect ``Ev = 0.2 SDS D`` (ASCE 7-16 12.4.2.2), carried in
-  the ASD combinations of 12.4.2.3: combination 5 ``(1.0 + 0.14 SDS) D + 0.7 Eh``
-  for bearing and combination 8 ``(0.6 - 0.14 SDS) D + 0.7 Eh`` for overturning,
-  sliding and anchor uplift. Redundancy factor 1.0 (13.3.1).
-- Wind: ASD combinations 5 ``D + 0.6 W`` (bearing) and 7 ``0.6 D + 0.6 W``
-  (stability) of ASCE 7-16 2.4.1. The nominal wind force ``W`` on the
+- Vertical seismic effect ``Ev = 0.2 SDS D`` (ASCE 7-16 12.4.2.2) and
+  ``Eh`` (12.4.2.1), carried in the ASD combinations with seismic load effects
+  of ASCE 7-16 2.4.5 (7-16 moved them out of 12.4.2.3, where ASCE 7-10 held
+  them): ``1.0 D + 0.7 Ev + 0.7 Eh = (1.0 + 0.14 SDS) D + 0.7 Eh`` (increased
+  dead load) and ``0.6 D - 0.7 Ev + 0.7 Eh = (0.6 - 0.14 SDS) D + 0.7 Eh``
+  (reduced dead load). Item numbers within 2.4.5 are not cited (not read).
+  Bearing takes the worst of D and both combinations (at partial contact the
+  reduced dead load can give the higher peak); overturning, sliding and anchor
+  uplift use the reduced dead load one. Redundancy factor 1.0 (13.3.1).
+- Wind: ASD combinations 5 ``D + 0.6 W`` and 7 ``0.6 D + 0.6 W`` of ASCE 7-16
+  2.4.1, used the same way. The nominal wind force ``W`` on the
   equipment is a user input: wind pressure from a wind speed (ASCE 7-16
   Chapter 29) is not established in this module.
 - Soil: IBC 2021 Table 1806.2 presumptive load-bearing values by class of
   material (vertical pressure, lateral sliding friction coefficient times the
-  dead load, or cohesion times contact area), with 1806.3.2: for class 5 the
+  dead load, or cohesion times contact area, here the contact area ``B x``
+  contact length of the stability combination), with 1806.3.2: for class 5 the
   sliding resistance is not more than one-half the dead load. Read from the
   2021 Illinois Building Code (IBC 2021 as adopted) on UpCodes, retrieved
   26 Dec 2026. No one-third increase is applied (IBC 1806.1 permits it only
@@ -78,6 +84,10 @@ from __future__ import annotations
 import math
 from typing import Any, Sequence
 
+import numpy as np
+
+from digitalmodel.common import validate
+
 __all__ = [
     "PSF_TO_KPA",
     "IBC_TABLE_1806_2",
@@ -111,7 +121,7 @@ IBC_TABLE_1806_2 = {
 
 EDITION_BASIS = {
     "seismic_force": "ASCE 7-16 Eq. 13.3-1 to 13.3-3, 13.3.1",
-    "load_combinations": "ASCE 7-16 2.4.1 (ASD) and 12.4.2.3",
+    "load_combinations": "ASCE 7-16 2.4.1 and 2.4.5 (ASD), Ev and Eh per 12.4.2",
     "soil": "IBC 2021 Table 1806.2 and 1806.3.2",
 }
 
@@ -123,22 +133,33 @@ SCREENING_NOTICE = (
 
 
 def _num(name: str, value: Any, *, positive: bool = False, nonneg: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise TypeError(f"{name} must be a number")
-    v = float(value)
-    if not math.isfinite(v):
-        raise ValueError(f"{name} must be finite")
-    if positive and v <= 0:
-        raise ValueError(f"{name} must be > 0")
-    if nonneg and v < 0:
-        raise ValueError(f"{name} must be >= 0")
-    return v
+    """Real finite scalar (Python or NumPy int or float) by digitalmodel.common.validate.
+
+    Refused: bool and NumPy bool, None, text, complex, masked values,
+    datetime, timedelta and np.timedelta64 (TypeError); NaN and inf (ValueError).
+    """
+    if positive:
+        return validate.positive(name, value)
+    if nonneg:
+        return validate.non_negative(name, value)
+    return validate.finite(name, value)
+
+
+def _over(value: float, limit: float) -> bool:
+    """True when ``value`` is above ``limit``; a value on the limit counts as on it."""
+    return value > limit and not math.isclose(value, limit, rel_tol=1e-9)
 
 
 def presumptive_soil_values(soil_class: int) -> dict:
     """IBC 2021 Table 1806.2 row for ``soil_class`` (1 to 5), with kPa values."""
-    if isinstance(soil_class, bool) or soil_class not in IBC_TABLE_1806_2:
-        raise ValueError("soil_class must be one of 1, 2, 3, 4, 5 (IBC Table 1806.2)")
+    message = "soil_class must be one of 1, 2, 3, 4, 5 (IBC Table 1806.2)"
+    try:
+        number = validate.in_range("soil_class", soil_class, 1, 5)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(message) from exc
+    if number != int(number):
+        raise ValueError(message)
+    soil_class = int(number)
     row = dict(IBC_TABLE_1806_2[soil_class])
     row["soil_class"] = soil_class
     row["vertical_kpa"] = row["vertical_psf"] * PSF_TO_KPA
@@ -251,8 +272,8 @@ def equipment_pad_bearing_check(
             raise ValueError("sds is needed for lateral_load='seismic'")
         s = _num("sds", sds, nonneg=True)
         k_bear, k_stab, k_h = 1.0 + 0.14 * s, 0.6 - 0.14 * s, 0.7
-        combos = {"bearing": "ASCE 7-16 12.4.2.3 (5): (1.0 + 0.14 SDS) D + 0.7 Eh",
-                  "stability": "ASCE 7-16 12.4.2.3 (8): (0.6 - 0.14 SDS) D + 0.7 Eh"}
+        combos = {"bearing": "ASCE 7-16 2.4.5, increased D: (1.0 + 0.14 SDS) D + 0.7 Eh",
+                  "stability": "ASCE 7-16 2.4.5, reduced D: (0.6 - 0.14 SDS) D + 0.7 Eh"}
     else:
         k_bear, k_stab, k_h = 1.0, 0.6, 0.6
         combos = {"bearing": "ASCE 7-16 2.4.1 (5): D + 0.6 W",
@@ -262,27 +283,36 @@ def equipment_pad_bearing_check(
     h_f = k_h * h_force
     m_lat = h_f * lever
 
-    # Bearing: worst of gravity alone (D) and the lateral combination.
+    # Bearing: worst of gravity alone (D), the lateral combination and the
+    # stability combination (at partial contact the reduced dead load can give
+    # the higher peak, so the maximum of the three is taken).
     gravity = _pressure(dead, we * ecc if ecc >= 0 else -we * ecc, length, width)
     p_b = k_bear * dead
     m_b = m_lat + k_bear * we * ecc
     lateral = _pressure(p_b, abs(m_b), length, width)
-    cases = [("D", gravity), (combos["bearing"], lateral)]
-    if any(c["q_max_kpa"] is None for _, c in cases):
-        gov_name, gov = next((n, c) for n, c in cases if c["q_max_kpa"] is None)
+    p_s = k_stab * dead
+    m_s = m_lat + k_stab * we * ecc
+    if p_s > 0:
+        stability = _pressure(p_s, abs(m_s), length, width)
+    else:  # net uplift: the pad leaves the soil
+        stability = {"eccentricity_m": None, "full_contact": False, "q_max_kpa": None,
+                     "q_min_kpa": None, "contact_length_m": 0.0}
+    cases = [("D", gravity, dead), (combos["bearing"], lateral, p_b),
+             (combos["stability"], stability, p_s)]
+    if any(c["q_max_kpa"] is None for _, c, _ in cases):
+        gov_name, gov, p_gov = next(x for x in cases if x[1]["q_max_kpa"] is None)
     else:
-        gov_name, gov = max(cases, key=lambda nc: nc[1]["q_max_kpa"])
+        gov_name, gov, p_gov = max(cases, key=lambda x: x[1]["q_max_kpa"])
     bearing = dict(gov)
     bearing.update({
         "combination": gov_name,
-        "vertical_kn": dead if gov_name == "D" else p_b,
+        "vertical_kn": p_gov,
         "allowable_kpa": allowable,
         "allowable_source": allowable_source,
         "utilisation": None if gov["q_max_kpa"] is None else gov["q_max_kpa"] / allowable,
     })
 
     # Overturning about the pad toe, stability combination.
-    p_s = k_stab * dead
     m_res = p_s * length / 2.0 - k_stab * we * ecc
     if m_lat > 0:
         ot_ratio = m_res / m_lat
@@ -298,14 +328,17 @@ def equipment_pad_bearing_check(
         sliding = {"resistance_kn": None, "demand_kn": h_f, "ratio": None,
                    "note": "not established: sliding resistance needs a soil class"}
     else:
+        area = width * stability["contact_length_m"]
         if soil["friction_coefficient"] is not None:
-            res = soil["friction_coefficient"] * p_s
+            res = max(soil["friction_coefficient"] * p_s, 0.0)
             basis = "friction coefficient x dead load (IBC Table 1806.2)"
         else:
-            res = min(soil["cohesion_kpa"] * length * width, 0.5 * p_s)
-            basis = "cohesion x contact area, not more than half the dead load (IBC 1806.3.2)"
+            res = max(min(soil["cohesion_kpa"] * area, 0.5 * p_s), 0.0)
+            basis = ("cohesion x contact area of the stability combination, not more "
+                     "than half the dead load (IBC Table 1806.2 note, 1806.3.2)")
         ratio = res / h_f if h_f > 0 else None
         sliding = {"resistance_kn": res, "demand_kn": h_f, "ratio": ratio,
+                   "contact_area_m2": area,
                    "required_ratio": 1.0, "basis": basis, "combination": combos["stability"]}
 
     anchorage = None
@@ -318,14 +351,14 @@ def equipment_pad_bearing_check(
                              "13.4.2 not established here"}
 
     failed, open_items = [], []
-    if bearing["utilisation"] is None or bearing["utilisation"] > 1.0:
+    if bearing["utilisation"] is None or _over(bearing["utilisation"], 1.0):
         failed.append("bearing")
-    if overturning["ratio"] is not None and overturning["ratio"] < 1.0:
+    if overturning["ratio"] is not None and _over(1.0, overturning["ratio"]):
         failed.append("overturning")
     if sliding["ratio"] is None:
         if h_f > 0:
             open_items.append("sliding")
-    elif sliding["ratio"] < 1.0:
+    elif _over(1.0, sliding["ratio"]):
         failed.append("sliding")
     passes = False if failed else (None if open_items else True)
 
@@ -363,6 +396,7 @@ def rack_floor_load_screen(
     support: str = "simply_supported",
     fy_psi: float = 60000.0,
     concentrated_load_allowance_kn: float | None = None,
+    supports_partitions: bool = False,
 ) -> dict:
     """Rack weight against a floor live-load allowance, with a span-to-depth flag.
 
@@ -370,7 +404,17 @@ def rack_floor_load_screen(
     distance between row centrelines (rack depth plus aisle), so one rack's bay
     is ``width x aisle_pitch_m``. The allowances are the caller's (design live
     load of the floor and its concentrated load); none are held here.
+    ``supports_partitions`` (bool or NumPy bool) is True when the slab supports
+    or is attached to partitions or other construction likely to be damaged by
+    large deflections: Table 7.3.1.1 is taken not to cover it (7.3.1.1 scope,
+    assumed: the clause text was not read), so the computed deflection of 7.3.2
+    is flagged as needed. ``detailed_analysis_needed``
+    is True when a check fails, None when none fails but one is not established,
+    and False otherwise.
     """
+    if not isinstance(supports_partitions, (bool, np.bool_)):
+        raise TypeError("supports_partitions must be True or False")
+    partitions = bool(supports_partitions)
     w = _num("rack_weight_kn", rack_weight_kn, positive=True)
     if isinstance(footprint_m, (str, bytes)) or len(footprint_m) != 2:
         raise ValueError("footprint_m must be (width, depth)")
@@ -404,14 +448,18 @@ def rack_floor_load_screen(
         not_established.append("span-to-depth flag: no slab_thickness_m given")
     else:
         thick = _num("slab_thickness_m", slab_thickness_m, positive=True)
-        deflection_needed = thick < h_min
+        deflection_needed = _over(h_min, thick)
+    if partitions:
+        deflection_needed = True  # outside the scope of Table 7.3.1.1 (assumed)
 
     u_util = uniform / allow
     detailed = (
-        u_util > 1.0
-        or (conc_util is not None and conc_util > 1.0)
+        _over(u_util, 1.0)
+        or (conc_util is not None and _over(conc_util, 1.0))
         or bool(deflection_needed)
     )
+    if not detailed and not_established:
+        detailed = None
     return {
         "uniform_load_kpa": uniform,
         "uniform_utilisation": u_util,
@@ -422,6 +470,7 @@ def rack_floor_load_screen(
         "minimum_thickness_m": h_min,
         "slab_thickness_m": thick,
         "deflection_check_needed": deflection_needed,
+        "supports_partitions": partitions,
         "detailed_analysis_needed": detailed,
         "not_established": not_established,
         "edition_basis": "ACI 318-19 Table 7.3.1.1 (normalweight concrete); allowances user supplied",
@@ -551,9 +600,9 @@ def equipment_support_load_screen(
         combos += [("ASCE 7-16 2.4.1 (5): D + 0.6 W", 1.0, 0.6 * wind["force_kn"]),
                    ("ASCE 7-16 2.4.1 (7): 0.6 D + 0.6 W", 0.6, 0.6 * wind["force_kn"])]
     if seismic is not None:
-        combos += [("ASCE 7-16 12.4.2.3 (5): (1.0 + 0.14 SDS) D + 0.7 Eh",
+        combos += [("ASCE 7-16 2.4.5, increased D: (1.0 + 0.14 SDS) D + 0.7 Eh",
                     1.0 + 0.14 * s, 0.7 * seismic["fp_kn"]),
-                   ("ASCE 7-16 12.4.2.3 (8): (0.6 - 0.14 SDS) D + 0.7 Eh",
+                   ("ASCE 7-16 2.4.5, reduced D: (0.6 - 0.14 SDS) D + 0.7 Eh",
                     0.6 - 0.14 * s, 0.7 * seismic["fp_kn"])]
 
     rows = []

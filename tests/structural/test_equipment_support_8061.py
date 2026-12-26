@@ -113,8 +113,9 @@ def test_pad_seismic_full_contact_hand_check():
 
 
 def test_pad_partial_contact_triangular_pressure():
-    # Wind: D + 0.6W, W = 60 kN, P = 100 kN, M = 0.6 * 60 * 2.0 = 72 kN m.
-    # e = 0.72 m > L / 6 = 0.5 m; q_max = 2 P / (3 B (L / 2 - e)) = 200 / (6 * 0.78).
+    # Wind, W = 60 kN, M = 0.6 * 60 * 2.0 = 72 kN m. D + 0.6W: P = 100 kN, e = 0.72 m,
+    # q = 200 / (6 * 0.78) = 42.7 kPa. 0.6D + 0.6W governs: P = 60 kN, e = 1.2 m > L / 6,
+    # q_max = 2 P / (3 B (L / 2 - e)) = 120 / (6 * 0.3) = 66.7 kPa.
     r = equipment_pad_bearing_check(
         equipment_weight_kn=100.0,
         pad_dims_m=(3.0, 2.0),
@@ -125,8 +126,9 @@ def test_pad_partial_contact_triangular_pressure():
     )
     b = r["bearing"]
     assert b["full_contact"] is False
-    assert b["q_max_kpa"] == pytest.approx(200.0 / (6.0 * 0.78), rel=1e-12)
-    assert b["contact_length_m"] == pytest.approx(3.0 * 0.78, rel=1e-12)
+    assert b["q_max_kpa"] == pytest.approx(120.0 / (6.0 * 0.3), rel=1e-12)
+    assert b["contact_length_m"] == pytest.approx(3.0 * 0.3, rel=1e-12)
+    assert b["combination"] == "ASCE 7-16 2.4.1 (7): 0.6 D + 0.6 W"
     # 0.6D + 0.6W: 60 * 1.5 = 90 kN m against 72 kN m
     assert r["overturning"]["ratio"] == pytest.approx(90.0 / 72.0, rel=1e-12)
     # sliding not established without a soil class

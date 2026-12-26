@@ -1,7 +1,7 @@
 """Equipment support load screen (#8061, item 1).
 
 Hand checks: ASCE 7-16 Eq. 13.3-1 to 13.3-3 and the ASD combinations of
-2.4.1 and 12.4.2.3; beam moments by statics; AISC 360-16 F2.1 with
+2.4.1 and 2.4.5; beam moments by statics; AISC 360-16 F2.1 with
 Omega_b = 1.67 and Table B4.1b flange and web limits; ASCE 7-16 Eq. 26.10-1
 and 29.4-1 for the wind force.
 """
@@ -34,7 +34,7 @@ def test_seismic_combination_governs_beam_moment():
     # Fp = max(0.4*1*1*100/2.5, 0.3*1*1*100) = 30 kN (Eq. 13.3-3)
     assert r["seismic"]["fp_kn"] == pytest.approx(30.0)
     gov = r["governing"]
-    assert gov["combination"].startswith("ASCE 7-16 12.4.2.3 (5)")
+    assert gov["combination"].startswith("ASCE 7-16 2.4.5, increased D")
     # per beam: 1.14*100/2 + 0.7*30*1.0/1.5 = 57 + 14 = 71 kN over a 2 m patch
     assert gov["beam_load_kn"] == pytest.approx(71.0)
     # M = P (2 L - a) / 8 = 71 * 6 / 8
@@ -56,7 +56,7 @@ def test_shortlist_is_compact_lightest_first():
 
 def test_overturning_uplift_by_statics():
     r = _base(cg_height_m=5.0)
-    stab = next(c for c in r["combinations"] if c["combination"].startswith("ASCE 7-16 12.4.2.3 (8)"))
+    stab = next(c for c in r["combinations"] if c["combination"].startswith("ASCE 7-16 2.4.5, reduced D"))
     # light beam: (0.6 - 0.14) * 100 / 2 - 0.7 * 30 * 5 / 1.5 = 23 - 70 = -47 kN
     assert stab["light_beam_load_kn"] == pytest.approx(-47.0)
     assert stab["min_reaction_kn"] == pytest.approx(-23.5)
