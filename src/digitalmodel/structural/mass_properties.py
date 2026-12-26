@@ -68,8 +68,10 @@ class RectangularPlate:
 
     def __post_init__(self) -> None:
         for name in ("length_m", "width_m", "thickness_m", "density_kg_m3"):
-            if _finite(getattr(self, name), name) <= 0:
+            value = _finite(getattr(self, name), name)
+            if value <= 0:
                 raise ValueError(f"{name} must be positive")
+            object.__setattr__(self, name, value)
         if type(self.quantity_1) is not int or self.quantity_1 < 0:
             raise ValueError("quantity_1 must be a nonnegative integer")
 
@@ -84,10 +86,11 @@ class MassItem:
     z_m: float
 
     def __post_init__(self) -> None:
-        if _finite(self.mass_kg, "mass_kg") < 0:
+        # Multiply in float even when a table supplies narrow integer columns.
+        for name in ("mass_kg", "x_m", "y_m", "z_m"):
+            object.__setattr__(self, name, _finite(getattr(self, name), name))
+        if self.mass_kg < 0:
             raise ValueError("mass_kg must be nonnegative")
-        for name in ("x_m", "y_m", "z_m"):
-            _finite(getattr(self, name), name)
 
 
 @dataclass(frozen=True)
@@ -161,7 +164,11 @@ def combine_mass_items(items: Iterable[MassItem], *, mass_factor_1: float) -> Ma
     factor = _finite(mass_factor_1, "mass_factor_1")
     if factor <= 0:
         raise ValueError("mass_factor_1 must be positive")
+    if isinstance(items, (str, bytes)) or not isinstance(items, Iterable):
+        raise ValueError("items must be an iterable of MassItem")
     items = tuple(items)
+    if any(not isinstance(item, MassItem) for item in items):
+        raise ValueError("items must contain only MassItem records")
     records = [(p.mass_kg, *first_mass_moments_kg_m(p)) for p in items]
     try:
         mass = fsum(p[0] for p in records) * factor

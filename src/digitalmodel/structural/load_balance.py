@@ -34,6 +34,8 @@ import math
 from dataclasses import dataclass
 from typing import Iterable, Sequence
 
+from digitalmodel.common.validate import finite, in_range, non_negative
+
 
 @dataclass(frozen=True)
 class StripMassSummary:
@@ -64,7 +66,11 @@ def strip_mass_summary(
     reference_cog: float | None = None,
 ) -> StripMassSummary:
     """Sum (mass, centre) pairs. Returns total, mass-weighted centre, and errors vs a reference."""
-    pairs = list(strips)
+    if reference_total is not None:
+        reference_total = non_negative("reference_total", reference_total)
+    if reference_cog is not None:
+        reference_cog = finite("reference_cog", reference_cog)
+    pairs = [(non_negative("strip mass", m), finite("strip centre", x)) for m, x in strips]
     if not pairs:
         raise ValueError("no strips")
     total = math.fsum(m for m, _ in pairs)
@@ -78,10 +84,10 @@ def within_print_precision(value: float, printed: float, significant: int = 5) -
     """True if ``value`` rounds to ``printed`` at the given significant figures (listings print ~5)."""
     if isinstance(significant, bool) or not isinstance(significant, int) or significant < 1:
         raise ValueError(f"significant must be a whole number >= 1, got {significant!r}")  # #5364
-    if printed == 0:
-        return abs(value) < 10 ** (-significant)
-    step = 10 ** (math.floor(math.log10(abs(printed))) - significant + 1)
-    return abs(value - printed) <= 0.5 * step * (1 + 1e-9)
+    value = finite("value", value)
+    printed = finite("printed", printed)
+    # The rounding interval changes at powers of ten. Round the reading itself.
+    return float(format(value, f".{significant}g")) == printed
 
 
 @dataclass(frozen=True)
@@ -95,8 +101,11 @@ class ReactionBalance:
     moment_residual: float | None
 
     def ok(self, force_tol_pct: float = 0.5, centroid_tol: float | None = None) -> bool:
-        good = abs(self.force_residual_pct) <= force_tol_pct
-        if centroid_tol is not None and self.reaction_centroid is not None and self.applied_x is not None:
+        good = abs(self.force_residual_pct) <= non_negative("force_tol_pct", force_tol_pct)
+        if centroid_tol is not None:
+            centroid_tol = non_negative("centroid_tol", centroid_tol)
+            if self.reaction_centroid is None or self.applied_x is None:
+                return False
             good = good and abs(self.reaction_centroid - self.applied_x) <= centroid_tol
         return good
 
@@ -113,6 +122,12 @@ def reaction_balance(
     moment residual is taken about x = 0 and the reaction centroid is returned for comparison
     with ``applied_x`` (the centre of the applied load).
     """
+    applied = finite("applied", applied)
+    reactions = [finite("reaction", r) for r in reactions]
+    if not reactions:
+        raise ValueError("no reactions")
+    if applied_x is not None:
+        applied_x = finite("applied_x", applied_x)
     rsum = math.fsum(reactions)
     resid = applied + rsum
     pct = 100.0 * resid / abs(applied) if applied else float("inf")
@@ -120,15 +135,18 @@ def reaction_balance(
     if reaction_x is not None:
         if len(reaction_x) != len(reactions):
             raise ValueError("reaction_x and reactions differ in length")
+        moment = math.fsum(r * finite("reaction_x", x) for r, x in zip(reactions, reaction_x))
         if rsum:
-            centroid = math.fsum(r * x for r, x in zip(reactions, reaction_x)) / rsum
+            centroid = moment / rsum
         if applied_x is not None:
-            mres = applied * applied_x + math.fsum(r * x for r, x in zip(reactions, reaction_x))
+            mres = applied * applied_x + moment
     return ReactionBalance(applied, rsum, resid, pct, applied_x, centroid, mres)
 
 
 def vertical_component(tension: float, angle_from_vertical_deg: float) -> float:
-    """Vertical share of an inclined sling leg."""
+    """Vertical share of nonnegative sling tension at a signed angle in [-180, 180] degrees."""
+    tension = non_negative("tension", tension)
+    angle_from_vertical_deg = in_range("angle_from_vertical_deg", angle_from_vertical_deg, -180, 180)
     return tension * math.cos(math.radians(angle_from_vertical_deg))
 
 
@@ -153,8 +171,16 @@ def load_sharing(
     ``shares_a`` is each level-a load as a fraction of the level-a total, useful to spot a
     member carrying far more or less than its neighbours.
     """
+    level_a = [non_negative("level_a", v) for v in level_a]
+    level_b = [non_negative("level_b", v) for v in level_b]
+    if not level_b:
+        raise ValueError("level_b needs at least one reading")
+    if applied is not None:
+        applied = non_negative("applied", applied)
     ta, tb = math.fsum(level_a), math.fsum(level_b)
-    shares = tuple(v / ta for v in level_a) if ta else tuple(0.0 for _ in level_a)
+    if not ta:
+        raise ValueError("level_a needs a positive total for load shares")
+    shares = tuple(v / ta for v in level_a)
     return LoadSharing(
         ta, tb, applied, ta - tb,
         None if applied is None else ta - applied,
@@ -168,7 +194,9 @@ def explain_gap(gap: float, candidates: dict[str, float], tol: float) -> list[tu
 
     Returns ``(label, residual)`` sorted by |residual|; only those within ``tol`` are kept.
     """
-    items = list(candidates.items())
+    gap = finite("gap", gap)
+    tol = non_negative("tol", tol)
+    items = [(k, finite(f"candidate {k}", v)) for k, v in candidates.items()]
     trials: list[tuple[str, float]] = [(k, gap - v) for k, v in items]
     for i in range(len(items)):
         for j in range(i + 1, len(items)):

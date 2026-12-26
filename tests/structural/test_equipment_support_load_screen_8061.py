@@ -86,3 +86,16 @@ def test_wind_combinations_added():
 def test_footprint_longer_than_span_rejected():
     with pytest.raises(ValueError, match="span"):
         _base(footprint_m=(5.0, 1.5))
+
+
+@pytest.mark.parametrize("count", [0, -1, True, None, 1.5, "2"])
+def test_invalid_shortlist_count_cannot_hide_capacity(count):
+    # D only, P = 50 kN. M = 50(8 - 1)/8 = 43.75 kN m.
+    with pytest.raises(ValueError, match="shortlist_count"):
+        _base(sds=0, footprint_m=(1, 2), shortlist_count=count)
+
+
+def test_one_shape_for_gravity_patch():
+    beam = _base(sds=0, footprint_m=(1, 2), shortlist_count=1)["beam"]
+    assert beam["required_zx_in3"] == pytest.approx(1.67 * 43750 / (50 * 6.894757293e6 * IN3))
+    assert [s["zx_in3"] for s in beam["shortlist"]] == [33.2]

@@ -469,8 +469,12 @@ def wind_force_on_equipment(
 
 
 def _shortlist(catalog_path, z_req_in3: float, fy_ksi: float, count: int) -> dict:
+    from numbers import Integral
+
     from digitalmodel.section_catalog import load_shapes
 
+    if isinstance(count, bool) or not isinstance(count, Integral) or count < 1:
+        raise ValueError("shortlist_count must be a positive integer")
     shapes = load_shapes(catalog_path)
     lam_f = 0.38 * math.sqrt(E_STEEL_KSI / fy_ksi)
     lam_w = 3.76 * math.sqrt(E_STEEL_KSI / fy_ksi)

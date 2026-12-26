@@ -20,6 +20,7 @@ Units: thickness/spacing/length in mm, stresses in MPa.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Dict, List
 
 from digitalmodel.structural.structural_analysis.models import MARINE_GRADES
@@ -28,7 +29,9 @@ from digitalmodel.structural.structural_analysis.panel_buckling import (
     StiffenedPanelGeometry,
     StiffenedPanelBucklingAnalyzer,
 )
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common.limits import display_round, within_limit
+from digitalmodel.common.validate import finite, positive
+from digitalmodel.structural.panel_buckling_parametric import _validate_panel_axes
 
 
 # Basic stiffener profiles (tee sections) offered in the explorer dropdown.
@@ -51,7 +54,7 @@ class ExplorerConfig:
     """Axes and selectable dimensions for the design-window explorer."""
 
     grades: List[str] = field(default_factory=lambda: list(MARINE_GRADES.keys()))
-    profiles: List[Dict] = field(default_factory=lambda: DEFAULT_PROFILES)
+    profiles: List[Dict] = field(default_factory=lambda: [p.copy() for p in DEFAULT_PROFILES])
     spacings: List[float] = field(default_factory=lambda: [600.0, 700.0, 800.0])
     spans: List[float] = field(default_factory=lambda: [1800.0, 2400.0, 3000.0, 3600.0])
     thickness_min: float = 6.0
@@ -64,15 +67,26 @@ class ExplorerConfig:
     tau_levels: List[float] = field(default_factory=lambda: [0.0, 30.0, 60.0, 90.0])
 
 
-def _frange(lo: float, hi: float, step: float) -> List[float]:
-    n = int(round((hi - lo) / step))
-    return [round(lo + i * step, 6) for i in range(n + 1)]
+def _frange(lo: float, hi: float, step: float, axis: str) -> List[float]:
+    # Count whole decimal steps only, including an exactly reachable endpoint.
+    start = Decimal(str(finite(f"{axis}_min", lo)))
+    stop = Decimal(str(finite(f"{axis}_max", hi)))
+    delta = Decimal(str(positive(f"{axis}_step", step)))
+    if stop < start:
+        raise ValueError(f"{axis}_max must be at least {axis}_min")
+    n = int((stop - start) // delta)
+    return [float(start + i * delta) for i in range(n + 1)]
+
+
+def _axis_label(value: float) -> str:
+    """Keep integer labels compact without merging nearby noninteger values."""
+    return str(float(value)).removesuffix(".0")
 
 
 def combo_key(grade: str, profile: str, spacing: float, span: float,
               tau: float) -> str:
     """Stable key for a (grade, profile, spacing, span, shear) selection."""
-    return f"{grade}|{profile}|{spacing:g}|{span:g}|{tau:g}"
+    return "|".join((grade, profile, _axis_label(spacing), _axis_label(span), _axis_label(tau)))
 
 
 def build_design_grids(cfg: ExplorerConfig | None = None) -> Dict:
@@ -88,10 +102,12 @@ def build_design_grids(cfg: ExplorerConfig | None = None) -> Dict:
     maximum load (MPa) with utilisation <= 1.0 at thickness ``thickness[i]``
     (None if even zero load fails — never expected).
     """
-    cfg = cfg or ExplorerConfig()
-    thicknesses = _frange(cfg.thickness_min, cfg.thickness_max, cfg.thickness_step)
-    loads = _frange(cfg.load_min, cfg.load_max, cfg.load_step)
-    profile_by_name = {p["name"]: p for p in cfg.profiles}
+    if cfg is None:
+        cfg = ExplorerConfig()
+    _validate_panel_axes(cfg.grades, cfg.profiles, spacings=cfg.spacings, spans=cfg.spans,
+                         tau_levels=cfg.tau_levels)
+    thicknesses = _frange(cfg.thickness_min, cfg.thickness_max, cfg.thickness_step, "thickness")
+    loads = _frange(cfg.load_min, cfg.load_max, cfg.load_step, "load")
 
     grids: Dict[str, Dict] = {}
     for grade in cfg.grades:
@@ -112,7 +128,7 @@ def build_design_grids(cfg: ExplorerConfig | None = None) -> Dict:
                                     panel, sigma_x=load, tau=tau,
                                     gamma_m=cfg.gamma_m,
                                 )
-                                util_row.append(round(res.utilization, 4))
+                                util_row.append(display_round(res.utilization, 4, 1.0))
                                 mode_row.append(
                                     MODE_CODE.get(res.governing_mode, 0))
                                 if within_limit(res.utilization, 1.0):
@@ -138,9 +154,9 @@ def build_design_grids(cfg: ExplorerConfig | None = None) -> Dict:
         "load": loads,
         "grades": cfg.grades,
         "profiles": [p["name"] for p in cfg.profiles],
-        "spacings": [f"{s:g}" for s in cfg.spacings],
-        "spans": [f"{s:g}" for s in cfg.spans],
-        "taus": [f"{t:g}" for t in cfg.tau_levels],
+        "spacings": [_axis_label(s) for s in cfg.spacings],
+        "spans": [_axis_label(s) for s in cfg.spans],
+        "taus": [_axis_label(t) for t in cfg.tau_levels],
         "grids": grids,
     }
 

@@ -20,12 +20,9 @@ from __future__ import annotations
 
 import itertools
 import json
-import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-
-import pandas as pd
 
 from digitalmodel.structural.structural_analysis.models import MARINE_GRADES
 from digitalmodel.structural.structural_analysis.panel_buckling import (
@@ -34,6 +31,7 @@ from digitalmodel.structural.structural_analysis.panel_buckling import (
     StiffenedPanelBucklingAnalyzer,
 )
 from digitalmodel.common.limits import display_round, within_limit
+from digitalmodel.common.validate import positive
 
 
 STANDARD = "DNV-RP-C201"
@@ -108,6 +106,24 @@ def _round(x: float, n: int = 4) -> float:
     return round(float(x), n)
 
 
+def _validate_panel_axes(grades, profiles, **axes):
+    """Both panel tools identify a tee by name and require a complete section."""
+    for name, values in dict(grades=grades, profiles=profiles, **axes).items():
+        if not values:
+            raise ValueError(f"{name} must not be empty")
+    for grade in grades:
+        if grade not in MARINE_GRADES:
+            raise ValueError(f"unknown grade: {grade!r}")
+    names = set()
+    for profile in profiles:
+        name = profile.get("name") if isinstance(profile, dict) else None
+        if not isinstance(name, str) or not name.strip() or name in names:
+            raise ValueError("each profile needs a unique nonblank name")
+        names.add(name)
+        for dim in ("web_height", "web_thickness", "flange_width", "flange_thickness"):
+            positive(dim, profile.get(dim))
+
+
 def _build_panel(
     cfg: PanelSweepConfig, thickness: float, spacing: float, profile: dict
 ) -> StiffenedPanelGeometry:
@@ -131,6 +147,8 @@ def run_sweep(cfg: PanelSweepConfig) -> list[dict]:
 
     Returns one dict per case. One analyzer is built per grade and reused.
     """
+    _validate_panel_axes(cfg.grades, cfg.profiles, plate_thicknesses=cfg.plate_thicknesses,
+                         stiffener_spacings=cfg.stiffener_spacings, load_cases=cfg.load_cases)
     rows: list[dict] = []
 
     analyzers: dict[str, StiffenedPanelBucklingAnalyzer] = {}
@@ -161,8 +179,8 @@ def run_sweep(cfg: PanelSweepConfig) -> list[dict]:
             {
                 "grade": grade,
                 "fy": _round(fy, 1),
-                "thickness_mm": _round(thickness, 2),
-                "spacing_mm": _round(spacing, 1),
+                "thickness_mm": float(thickness),
+                "spacing_mm": float(spacing),
                 "profile": profile["name"],
                 "web_height_mm": _round(h_w, 1),
                 "web_thickness_mm": _round(t_w, 1),
@@ -170,14 +188,14 @@ def run_sweep(cfg: PanelSweepConfig) -> list[dict]:
                 "flange_thickness_mm": _round(profile["flange_thickness"], 1),
                 "web_slenderness": _round(h_w / t_w, 3),
                 "plate_length_mm": _round(cfg.plate_length, 1),
-                "sigma_x": _round(sigma_x, 2),
-                "tau": _round(tau, 2),
+                "sigma_x": float(sigma_x),
+                "tau": float(tau),
                 # Rounded for the table, but never to 1.0 beside a FAIL (#5438).
                 "utilization": display_round(res.utilization, 4, 1.0),
                 "governing_mode": res.governing_mode,
-                "plate_util": _round(res.plate_utilization, 4),
-                "column_util": _round(res.column_utilization, 4),
-                "torsional_util": _round(res.stiffener_utilization, 4),
+                "plate_util": display_round(res.plate_utilization, 4, 1.0),
+                "column_util": display_round(res.column_utilization, 4, 1.0),
+                "torsional_util": display_round(res.stiffener_utilization, 4, 1.0),
                 "critical_stress_mpa": _round(res.critical_stress, 2),
                 "status": "PASS" if within_limit(res.utilization, 1.0) else "FAIL",
             }
@@ -199,6 +217,7 @@ def utility_curves(
     plate thickness. Also returns the governing-mode split (counts) over the
     full sweep.
     """
+    rows = run_sweep(cfg)
     sigma_x, tau = ref_load
     profile = next(
         (p for p in cfg.profiles if p["name"] == ref_profile), cfg.profiles[0]
@@ -235,11 +254,11 @@ def utility_curves(
             res = analyzer.check_panel(
                 panel, sigma_x=sigma_x, sigma_y=0.0, tau=tau, gamma_m=cfg.gamma_m
             )
-            thk_series.append(_round(t, 2))
-            util_series.append(_round(res.utilization, 4))
-            plate_series.append(_round(res.plate_utilization, 4))
-            column_series.append(_round(res.column_utilization, 4))
-            tors_series.append(_round(res.stiffener_utilization, 4))
+            thk_series.append(float(t))
+            util_series.append(display_round(res.utilization, 4, 1.0))
+            plate_series.append(display_round(res.plate_utilization, 4, 1.0))
+            column_series.append(display_round(res.column_utilization, 4, 1.0))
+            tors_series.append(display_round(res.stiffener_utilization, 4, 1.0))
             mode_series.append(res.governing_mode)
 
         curves["grades"][grade] = {
@@ -253,7 +272,6 @@ def utility_curves(
         }
 
     # Governing-mode split over the entire sweep.
-    rows = run_sweep(cfg)
     split: dict[str, int] = {m: 0 for m in VALID_MODES}
     for r in rows:
         split[r["governing_mode"]] = split.get(r["governing_mode"], 0) + 1
@@ -288,6 +306,8 @@ def write_outputs(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     csv_path = out_dir / "panel_cases.csv"
+    import pandas as pd
+
     df = pd.DataFrame(rows)
     df.to_csv(csv_path, index=False)
 

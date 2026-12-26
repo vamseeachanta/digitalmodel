@@ -122,3 +122,79 @@ def test_more_shear_never_allows_more_axial_load(small_grids):
     for i in range(len(d["thickness"])):
         if no_shear["allow"][i] is not None and sheared["allow"][i] is not None:
             assert sheared["allow"][i] <= no_shear["allow"][i]
+
+
+def _one_panel(**changes):
+    from dataclasses import replace
+
+    cfg = ExplorerConfig(grades=["Grade A"], spacings=[600], spans=[2400], tau_levels=[0],
+                         thickness_min=8, thickness_max=8, load_max=96, load_step=20)
+    return replace(cfg, **changes)
+
+
+def test_last_step_stays_inside_requested_window():
+    grid = build_design_grids(_one_panel(thickness_max=8.9))
+    assert grid["load"] == [0, 20, 40, 60, 80]
+    assert grid["thickness"] == [8, 8.5]
+    assert grid["grids"]["Grade A|T250x90|600|2400|0"]["allow"] == [80, 80]
+
+
+@pytest.mark.parametrize("change", [
+    {"load_step": 0}, {"thickness_step": -1}, {"load_min": True}, {"load_max": float("inf")},
+    {"load_step": float("nan")}, {"load_max": -1}, {"spans": []}, {"profiles": []},
+    {"tau_levels": []}, {"grades": ["unknown"]},
+])
+def test_invalid_axes_do_not_return_validated_grids(change):
+    with pytest.raises((ValueError, TypeError), match="load|thickness|spans|profiles|tau|grade"):
+        build_design_grids(_one_panel(**change))
+
+
+def test_grid_probe_shows_failure_above_column_limit():
+    grid = build_design_grids(_one_panel(load_min=107.364, load_max=107.364))
+    panel = grid["grids"]["Grade A|T250x90|600|2400|0"]
+    assert panel["allow"] == [None]
+    assert panel["util"][0][0] == pytest.approx(107.364 / 107.36232052, abs=5e-6)
+
+
+def test_new_explorer_has_independent_default_dimensions(monkeypatch):
+    cfg = _one_panel()
+    for key, value in cfg.profiles[1].items():
+        if key != "name":
+            monkeypatch.setitem(cfg.profiles[0], key, value)
+    grid = build_design_grids(_one_panel(load_min=110, load_max=110))
+    assert grid["grids"]["Grade A|T250x90|600|2400|0"]["allow"] == [None]
+
+
+@pytest.mark.parametrize("change", [{"flange_width": 0}, {"flange_thickness": 0},
+                                    {"web_thickness": True}, {"name": ""}, {"name": None},
+                                    {"web_height": None}, {"web_height": "250"}])
+def test_bad_tee_cannot_receive_passing_loads(change):
+    from digitalmodel.structural.panel_buckling_parametric import PanelSweepConfig, run_sweep
+
+    cfg = _one_panel()
+    profiles = [dict(cfg.profiles[0], **change)]
+    for call in (lambda: build_design_grids(_one_panel(profiles=profiles)),
+                 lambda: run_sweep(PanelSweepConfig([8], [600], profiles, [(40, 0)], ["Grade A"]))):
+        with pytest.raises((ValueError, TypeError), match=next(iter(change))):
+            call()
+
+
+def test_duplicate_profile_names_cannot_replace_a_failed_panel():
+    from digitalmodel.structural.panel_buckling_parametric import PanelSweepConfig, run_sweep
+
+    first, second = _one_panel().profiles[:2]
+    profiles = [first, dict(second, name=first["name"])]
+    with pytest.raises(ValueError, match="profile"):
+        build_design_grids(_one_panel(profiles=profiles, load_min=110, load_max=110))
+    with pytest.raises(ValueError, match="profile"):
+        run_sweep(PanelSweepConfig([8], [600], profiles, [(110, 0)], ["Grade A"]))
+
+
+def test_distinct_spans_keep_opposite_decisions_near_limit():
+    spans = [2400.004, 2399.996]
+    cfg = _one_panel(spans=spans, load_min=107.36235, load_max=107.36235)
+    result = build_design_grids(cfg)
+    assert result["spans"] == ["2400.004", "2399.996"]
+    for span, capacity in zip(spans, (107.36216747, 107.36247358)):
+        grid = result["grids"][combo_key("Grade A", "T250x90", 600, span, 0)]
+        assert grid["allow"] == [107.36235 if 107.36235 <= capacity else None]

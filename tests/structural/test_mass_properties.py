@@ -253,3 +253,19 @@ def test_totals_reject_invalid_mass(bad):
 def test_totals_reject_nonfinite_moments():
     with pytest.raises(ValueError, match="first_moment_y_kg_m"):
         MassTotals(40.0, 0.0, inf, 0.0)
+
+
+def test_narrow_integer_products_in_si():
+    import numpy as np
+
+    plate = RectangularPlate(np.int8(20), np.int8(15), 0.01, 1, 7850)
+    assert plate_mass_kg(plate) == 20 * 15 * 0.01 * 7850
+    item = MassItem(np.int16(3000), np.int16(20), -1, 0)
+    assert first_mass_moments_kg_m(item) == (60000, -3000, 0)
+    assert combine_mass_items([item], mass_factor_1=1).first_moment_x_kg_m == 60000
+
+
+@pytest.mark.parametrize("items", [None, True, "", [None], ["100"]])
+def test_malformed_mass_groups_are_not_empty_groups(items):
+    with pytest.raises(ValueError, match="items"):
+        combine_mass_items(items, mass_factor_1=1)

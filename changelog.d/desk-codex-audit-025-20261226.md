@@ -1,0 +1,1 @@
+- Structural screens reject unusable load, mass, beam shortlist and panel inputs, preserve first moments and panel lookup precision, and keep the explorer within its requested range. Rebuilt panel records change the 12.000 mm Grade A T600x200 case at 800 mm spacing and 120 MPa compression plus 40 MPa shear from 0.9710 PASS to 1.0597 FAIL.
