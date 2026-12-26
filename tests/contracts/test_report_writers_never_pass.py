@@ -869,6 +869,21 @@ def _seastate_matrix(kind: str, tmp: Path) -> Probe:
     return Probe(page, _tr(page, "<th>1.5</th>"))
 
 
+def _forecast_metrics(kind: str, tmp: Path) -> Probe:
+    from digitalmodel.workflows.installation_forecast_report import _metrics_table
+
+    if kind == "failed":
+        rmse = {"autoregression": 1.0000000001, "persistence": 1.0, "history_mean": 2.0}
+        cells = {"bias": 0.25, "correlation": 0.5, "sample_count": 60}
+    else:
+        rmse = {"autoregression": NAN, "persistence": None, "history_mean": float("inf")}
+        cells = {"bias": None, "correlation": NAN, "sample_count": None}
+    methods = {name: {"rmse": value, **cells} for name, value in rmse.items()}
+    results = {"hook": {"metrics": {"30": methods}, "origin_metrics": {}}}
+    table = _metrics_table(results, {"channels": {"hook": {"units": "kN"}}})
+    return Probe(table, _tr(table, "<td>history_mean</td>"))
+
+
 _VALIDATION_REPORTERS = (
     "digitalmodel.solvers.orcaflex.modular_input_validation.reporters"
 )
@@ -1066,6 +1081,12 @@ WRITERS: tuple[Writer, ...] = (
         ("_html", "_matrix_table", "_details"),
         _seastate_matrix,
     ),
+    Writer(
+        "installation forecast benchmark metrics",
+        "digitalmodel.workflows.installation_forecast_report",
+        ("_metrics_table",),
+        _forecast_metrics,
+    ),
 )
 
 
@@ -1174,7 +1195,6 @@ EXCLUDED: dict[str, str] = {
     "workflows/installation_added_mass_comparison.py": _NOT_YET,
     "workflows/installation_envelope_dashboard.py": _NOT_YET,
     "workflows/installation_envelope_pdf.py": _NOT_YET + "; PDF output",
-    "workflows/installation_forecast_report.py": _NOT_YET,
     "workflows/installation_full_report.py": _NOT_YET,
     "workflows/installation_full_report_pdf.py": _NOT_YET + "; PDF output",
     "workflows/installation_partial_report.py": _NOT_YET,
