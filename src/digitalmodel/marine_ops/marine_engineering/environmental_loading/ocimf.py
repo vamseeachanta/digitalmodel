@@ -239,7 +239,12 @@ class _CoefficientInterpolator:
                 bounds_error=False,
                 fill_value=None,
             )
-            self._finite_grid = np.isfinite(grid).all()
+            # Even finite endpoints can overflow when SciPy forms a span.
+            # Keep single points on the batch path for unusable axes.
+            self._finite_grid = np.isfinite(grid).all() and all(
+                np.isfinite(float(axis[-1]) - float(axis[0]))
+                for axis in (self._headings, self._displacements)
+            )
             self._mode = 'regular'
             return
 

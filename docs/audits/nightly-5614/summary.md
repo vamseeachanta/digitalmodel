@@ -31,20 +31,24 @@ one or two relative differences. All stored periods, verdicts and Markdown
 matched. The Haswell run reproduced both files byte for byte. CPUs without
 AVX2 and FMA keep their native kernel and can still show the rounding difference.
 
-Head and main returned identical coefficients, compared by `repr`, for 1776
-queries (10656 values) on three sample databases: 13 × 3 knots from one
-vessel, and 37 × 15 knots from five and from ten vessels. The queries were every knot, 600 random points including
-off-grid and out-of-range values, and 27 edge inputs: NaN, `int32`, `float32`,
-folded headings and the next float after a knot. Only a single finite query
-that lands exactly on a knot of a regular, finite grid takes the direct read.
-Every other query, including NaN, takes the unchanged interpolation path. The
-1 ms benchmark queries a knot (45°, 300000 t) and so times the direct read.
-Off-grid queries keep main's interpolation time.
+The merged lookup and main returned identical coefficients by `repr` for
+1,776 queries (10,656 values). The sample generator produced 13 × 3 knots
+for one vessel type and 37 × 15 for each of two larger runs. Requests for
+five and ten vessel types both use the five available types. Each run checked
+all knots, 200 random points and nine edge cases, including folded headings,
+out-of-range values and adjacent floats. The random draws used NumPy
+`default_rng(5614)`, headings from −360° to 720° and displacements from 1 to
+450,000 t. Main's public lookup now rejects NaN before interpolation (#8474).
 
-The FPSO mooring atlas includes the lookup source in its fingerprint, so it
-was rebuilt. Atlas `7e3ea35d55a5` carries the same grid bytes and validation
-figures as main's default `e23087293d71`. It also records the new source
-fingerprint and two zero miss counters that main's validation now writes.
-`test_exact_ocimf_lookup_preserves_the_published_atlas` checks this.
+A single exact knot on a regular grid with finite coefficients and finite
+axis spans uses the stored mean. Other queries retain the interpolation path.
+The 1 ms limit applies to the largest benchmark case at 45° and 300,000 t,
+which is a knot. The benchmark does not establish off-grid timing.
+
+The FPSO mooring atlas includes the lookup source in its fingerprint. Rebuilding
+with pandas 2.2.3, the version in the published Parquet metadata, gave atlas
+`708399cbac31`. Its grid and validation files match main's `489f15b2f874`
+byte for byte. The 36 grid tensions and seven holdouts are unchanged.
+`test_exact_ocimf_lookup_preserves_the_published_atlas` checks both files.
 
 [pr]: https://github.com/vamseeachanta/digitalmodel/pulls?q=is%3Apr+head%3Adesk%2Fnightly-feed-2

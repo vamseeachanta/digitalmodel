@@ -3,6 +3,7 @@
 import csv
 from io import StringIO
 
+import numpy as np
 import pytest
 
 from digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf import (
@@ -76,6 +77,22 @@ def test_regular_grid_at_a_tabulated_point_needs_no_interpolation(monkeypatch):
     actual = database.get_coefficients(270, 30000)
     assert (actual.heading, actual.displacement) == (90, 30000)
     assert tuple(getattr(actual, name) for name in COEFFICIENTS) == (-2, -1, 0, 1, 2, 3)
+
+
+@pytest.mark.parametrize("axis", ["heading", "displacement"])
+@pytest.mark.parametrize("low, high", [(-np.inf, 90.0), (-1e308, 1e308)])
+def test_unusable_axis_span_keeps_single_and_batch_lookups_consistent(axis, low, high):
+    """A direct read must not hide an undefined interpolation weight."""
+    headings = (low, high) if axis == "heading" else (0, 90)
+    displacements = (low, high) if axis == "displacement" else (10000, 30000)
+    database = coefficient_database([
+        (h, d, *([1] * 6)) for h in headings for d in displacements
+    ])
+    lookup = database.interpolators["CXw"]
+    point = [headings[-1], displacements[-1]]
+    batch = lookup([point, point])
+    assert np.isnan(batch).all()
+    np.testing.assert_equal(lookup(point), batch[:1])
 
 
 def test_regular_surface_uses_bilinear_corner_weights():
