@@ -1,0 +1,1 @@
+- Add optional hole-to-bend and pocket corner clearance checks to `cad_feature_feasibility_check` (#8063). The screen refuses empty inputs and unknown fields, and unchecked features prevent a feasible verdict.
