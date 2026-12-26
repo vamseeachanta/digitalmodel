@@ -1,0 +1,1 @@
+- `expected_scour_span_m` applies the Sec. 6.7.7 axial-force term 1/(1 + Seff/Pcr) in the static deflection (DNV-RP-F105 2006): tension lengthens the expected scour span and compression shortens it, below the Euler length (#7298).

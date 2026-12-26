@@ -10,9 +10,9 @@ from the top of the bedding upward. The screen reports:
 - the submerged weight of soil in the vertical block of pipe width D above the
   springline. It is the zero-shear term of the vertical slip model. For one
   layer it is gamma' H D + gamma' D^2 (1/2 - pi/8), H being the cover over the
-  crown. The shear term that adds to it (uplift factor of DNV-RP-F110, 2007,
-  Sec. 8.3) is NOT established here; its factors have not been checked
-  against public sources;
+  crown. The shear term that adds to it, DNV-RP-F110 (October 2007) App. B.3,
+  is reported for one sand layer when a friction angle is given
+  (``uplift_resistance.py``); the download check keeps the zero-shear term;
 - flotation in water, DNV-RP-F109 (October 2010) Sec. 3.2, Eq. (3.1):
   gamma_W / s_g <= 1.00 with gamma_W = 1.1, the factor F109 gives when a low
   probability of negative buoyancy is not documented;
@@ -47,8 +47,14 @@ from __future__ import annotations
 import math
 from typing import Mapping, Sequence
 
+from digitalmodel.common import validate as _v
 from digitalmodel.subsea.pipeline.download_demand import (
     required_download_n_per_m as _read_required_download,
+)
+from digitalmodel.subsea.pipeline.uplift_resistance import (
+    jetted_clay_uplift,
+    ploughed_clay_uplift,
+    sand_uplift_spread,
 )
 
 #: Standard gravity, m/s^2 (CGPM 1901, exact).
@@ -61,6 +67,13 @@ F109_GAMMA_W = 1.1
 #: Materials recognised for a layer; silt and clay draw a warning.
 MATERIALS = ("sand", "gravel", "rock", "silt", "clay")
 _FINE = ("silt", "clay")
+
+#: Keys of ``uplift_jetted_clay``: required, then optional (``jetted_clay_uplift``).
+JETTED_CLAY_KEYS = ("roughness", "trench_width_m", "fluidised_height_m",
+                    "consolidation_coefficient_m2_per_year", "time_years",
+                    "wall_friction_angle_deg")
+JETTED_CLAY_OPTIONAL = ("k_gamma", "wall_shear_strength_pa", "wall_adhesion_factor",
+                        "wall_vertical_effective_stress_pa")
 
 
 def _finite_positive(name: str, value: float, allow_zero: bool = False) -> float:
@@ -108,6 +121,11 @@ def buried_pipe_cover_screen(
     seawater_density_kg_per_m3: float = 1025.0,
     berm_crest_width_m: float | None = None,
     berm_side_slope_h_per_v: float | None = None,
+    uplift_friction_angle_deg: float | None = None,
+    uplift_roughness: float | None = None,
+    uplift_remoulded_shear_strength_n_per_m2: float | None = None,
+    uplift_clay_roughness: float | None = None,
+    uplift_jetted_clay: Mapping | None = None,
 ) -> dict:
     """Screen a trench and cover stack over a buried pipe (see module docstring).
 
@@ -121,6 +139,22 @@ def buried_pipe_cover_screen(
     The required download is given as ``required_download_n_per_m`` or as
     ``required_download`` (``{value, unit}``, as in ``upheaval_buckling.py``),
     not both.
+
+    ``uplift_friction_angle_deg`` (and ``uplift_roughness`` for the KP model)
+    adds the DNV-RP-F110 (October 2007) App. B.3 sand uplift resistance, with
+    the shear term, for every f model (``uplift_resistance.sand_uplift_spread``).
+    It is reported only for one sand layer from below the springline to the
+    top of the cover, without a berm. The download check keeps the zero-shear
+    overburden. For one clay layer, ``uplift_remoulded_shear_strength_n_per_m2``
+    with ``uplift_clay_roughness`` (r in [0, 1]) reports the ploughed-clay
+    resistance of F110 Table B-8 (``uplift_resistance.ploughed_clay_uplift``).
+    For one jetted clay layer, ``uplift_jetted_clay`` is a mapping with every
+    key of ``JETTED_CLAY_KEYS`` (and optionally ``k_gamma``) and reports the
+    F110 Table B-8 jetting row with the App. B.4.6 consolidation
+    (``uplift_resistance.jetted_clay_uplift``); D, the cover H and the layer's
+    submerged unit weight come from the screen. ``trench_width_m`` is B of
+    Eq. (B.33), given by the caller because the trench here is a trapezoid.
+    Only one of the three uplift models may be given.
     """
     d = _finite_positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
     w_sub = _finite_positive("pipe_submerged_weight_n_per_m",
@@ -272,6 +306,80 @@ def buried_pipe_cover_screen(
         if req_from_input is not None:
             download["required_input"] = dict(required_download)
 
+    clay = uplift_remoulded_shear_strength_n_per_m2 is not None
+    jetted = uplift_jetted_clay is not None
+    if jetted and (clay or uplift_friction_angle_deg is not None):
+        raise ValueError("give uplift_jetted_clay alone: not with uplift_friction_angle_deg "
+                         "or uplift_remoulded_shear_strength_n_per_m2")
+    if jetted:
+        if not isinstance(uplift_jetted_clay, Mapping) or not (
+                set(JETTED_CLAY_KEYS) <= set(uplift_jetted_clay)
+                <= set(JETTED_CLAY_KEYS + JETTED_CLAY_OPTIONAL)):
+            raise ValueError(f"uplift_jetted_clay must give {', '.join(JETTED_CLAY_KEYS)}, "
+                             f"optionally {', '.join(JETTED_CLAY_OPTIONAL)}, and nothing else")
+    if clay and uplift_friction_angle_deg is not None:
+        raise ValueError("give uplift_friction_angle_deg (sand) or "
+                         "uplift_remoulded_shear_strength_n_per_m2 (clay), not both")
+    if clay:
+        _v.positive("uplift_remoulded_shear_strength_n_per_m2",
+                    uplift_remoulded_shear_strength_n_per_m2)
+        _v.in_range("uplift_clay_roughness", uplift_clay_roughness, 0.0, 1.0)
+    one_clay_layer = not (berm_height > 0.0 or springline_layer is None
+                          or springline_layer[0] != parsed[-1][0] or parsed[-1][1] != "clay")
+    if jetted and one_clay_layer:
+        uplift = jetted_clay_uplift(
+            pipe_outer_diameter_m=d, cover_height_m=cover,
+            submerged_unit_weight_n_per_m3=parsed[-1][4], **dict(uplift_jetted_clay))
+        uplift["model"] = "jetted clay"
+        uplift["layer"] = parsed[-1][0]
+        if uplift["status"] == "established":
+            head = f"layer {parsed[-1][0]!r} is clay:"
+            warnings = [f"{head} its liquefaction behaviour differs from sand and is not "
+                        "established in this screen; its uplift is the DNV-RP-F110 "
+                        "Table B-8 jetted-clay value" if w.startswith(head) else w
+                        for w in warnings]
+    elif jetted:
+        uplift = {"status": "not established", "model": "jetted clay",
+                  "reason": "the DNV-RP-F110 Table B-8 jetting model is applied to one "
+                            "clay layer from below the springline to the top of the cover, "
+                            "without a berm"}
+    elif clay and not (berm_height > 0.0 or springline_layer is None
+                     or springline_layer[0] != parsed[-1][0] or parsed[-1][1] != "clay"):
+        uplift = ploughed_clay_uplift(
+            pipe_outer_diameter_m=d, cover_height_m=cover,
+            submerged_unit_weight_n_per_m3=parsed[-1][4],
+            remoulded_shear_strength_n_per_m2=uplift_remoulded_shear_strength_n_per_m2,
+            roughness=uplift_clay_roughness)
+        uplift["layer"] = parsed[-1][0]
+        if uplift["status"] == "established":
+            head = f"layer {parsed[-1][0]!r} is clay:"
+            warnings = [f"{head} its liquefaction behaviour differs from sand and is not "
+                        "established in this screen; its uplift is the DNV-RP-F110 "
+                        "Table B-8 ploughed-clay value" if w.startswith(head) else w
+                        for w in warnings]
+    elif clay:
+        uplift = {"status": "not established",
+                  "reason": "the DNV-RP-F110 Table B-8 ploughed-clay model is applied to one "
+                            "clay layer from below the springline to the top of the cover, "
+                            "without a berm"}
+    elif uplift_friction_angle_deg is None:
+        uplift = {"status": "not established",
+                  "reason": "no uplift_friction_angle_deg supplied; the overburden is the "
+                            "zero-shear term only (DNV-RP-F110, October 2007, App. B.3)"}
+    elif (berm_height > 0.0 or springline_layer is None
+          or springline_layer[0] != parsed[-1][0] or parsed[-1][1] != "sand"):
+        uplift = {"status": "not established",
+                  "reason": "the DNV-RP-F110 App. B.3 sand model is applied to one sand "
+                            "layer from below the springline to the top of the cover, "
+                            "without a berm; layered covers are not established"}
+    else:
+        uplift = sand_uplift_spread(
+            pipe_outer_diameter_m=d, cover_height_m=cover,
+            submerged_unit_weight_n_per_m3=parsed[-1][4],
+            friction_angle_deg=uplift_friction_angle_deg, roughness=uplift_roughness)
+        uplift["status"] = "established"
+        uplift["layer"] = parsed[-1][0]
+
     return {
         "cover_over_crown_m": cover,
         "overburden_block_n_per_m": overburden,
@@ -280,11 +388,7 @@ def buried_pipe_cover_screen(
         "liquefied_backfill": liquefied,
         "vertical_stability_in_water": in_water,
         "sinking": sinking,
-        "uplift_shear_resistance": {
-            "status": "not established",
-            "reason": "the shear term of the vertical slip model (uplift factor, "
-                      "DNV-RP-F110 2007 Sec. 8.3, TO CONFIRM) has not been checked "
-                      "against public sources; the overburden is the zero-shear term only"},
+        "uplift_shear_resistance": uplift,
         "download": download,
         "warnings": warnings,
         "assumptions": [

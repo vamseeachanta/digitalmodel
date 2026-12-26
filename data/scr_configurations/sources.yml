@@ -13,10 +13,10 @@
 # test_scr_flowline_section_7289.py (End B Flowline section, ft and lb/ft^3 to SI),
 # test_scr_straked_section_7289.py (Straked run and Coating and Strake layers, ft and lb/ft^3 to SI)
 # re-read each model file and check every converted value.
-# Not established in this catalogue (#7289): published field SCR configurations
-# (OTC and other papers are paid; open-access papers were not reachable from the
-# run that built this slice), TLP and FPSO hosts, touchdown soil from site data,
-# and cited parametric ranges.
+# Not established in this catalogue (#7289): as-built field SCR configurations
+# (OTC and other papers are paid), TLP hosts and touchdown soil from site data.
+# Published case-study design bases with an FPSO host, and the cited ranges
+# they give, are in data/scr_design_bases/.
 schema_version: 1
 citation_schema: "schema.json#/$defs/citation"
 citations:

@@ -96,3 +96,52 @@ def test_cli_writes_a_tsv_row_per_candidate(qualify, tmp_path, capsys):
         f"{figure}\tdocumentation\tREVIEW_REQUIRED\t",
         f"{script}\texecutable\tRETAIN_REQUIRED\tkind:executable",
     ]
+
+
+@pytest.mark.parametrize(
+    "consumer",
+    [
+        "aqwa run docs/a/vessel\n",  # solver argument without the extension
+        "run('vessel')\n",  # quoted bare stem
+        "vessel",  # the stem is the whole file: first and last byte
+        "see vessel.\n",  # sentence full stop, not another extension
+    ],
+)
+def test_an_extensionless_argument_retains_the_candidate(qualify, tmp_path, consumer):
+    model = write(tmp_path, "docs/a/vessel.owd", "owd")
+    write(tmp_path, "src/run.sh", consumer)
+    rows = qualify.qualify(tmp_path, [model])
+    assert rows[0]["disposition"] == "RETAIN_REQUIRED"
+    assert rows[0]["evidence"] == "argument:src/run.sh"
+
+
+@pytest.mark.parametrize(
+    "consumer",
+    [
+        "aqwa run docs/a/vessel.lis\n",  # another file with the same stem
+        "run('vessel_2')\n",  # a longer identifier
+        "run('myvessel')\n",
+        "run('vessel-b')\n",
+        "Vessel\n",  # names match case-sensitively, as for full names
+    ],
+)
+def test_a_longer_token_or_another_extension_is_not_an_argument(qualify, tmp_path, consumer):
+    model = write(tmp_path, "docs/a/vessel.owd", "owd")
+    write(tmp_path, "src/run.sh", consumer)
+    assert qualify.qualify(tmp_path, [model])[0]["disposition"] == "REVIEW_REQUIRED"
+
+
+def test_a_full_name_reference_wins_over_an_argument(qualify, tmp_path):
+    model = write(tmp_path, "docs/a/vessel.owd", "owd")
+    write(tmp_path, "src/a.sh", "run vessel\n")
+    write(tmp_path, "src/b.py", "open('vessel.owd')\n")
+    assert qualify.qualify(tmp_path, [model])[0]["evidence"] == "consumer:src/b.py"
+
+
+def test_a_name_without_extension_and_a_regex_stem_are_handled(qualify, tmp_path):
+    bare = write(tmp_path, "docs/a/README", "doc")
+    odd = write(tmp_path, "docs/a/a+b(1).png", "png")
+    write(tmp_path, "src/x.txt", "aab1 and README.md\n")
+    rows = qualify.qualify(tmp_path, [bare, odd])
+    assert rows[0]["evidence"] == "consumer:src/x.txt"  # full-name substring, unchanged
+    assert rows[1]["disposition"] == "REVIEW_REQUIRED"  # '+' and '(' are literal

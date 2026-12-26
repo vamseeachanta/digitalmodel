@@ -180,3 +180,43 @@ def test_direct_call_accepts_numpy_integer_lengths():
     step = refinement_screen(rows(np.int64(1), np.int64(2)), LIMIT_ONLY,
                              DIGEST)["interfaces"][0]
     assert step["step_factor"] == 2.0 and step["flag"] is False
+
+
+# Follow-up to #7467: a zero segment length is missing in C.5, not a pass.
+
+ZERO_RULES = {"target_segment_length_m": {"upper": 0.5, "lower": 0.5},
+              "max_adjacent_segment_ratio": 2.0, "source": "s"}
+
+
+def test_zero_segment_row_is_not_evaluated_like_its_c5_row():
+    result = refine(component(length_m=5.0, segment_length_m=0.0),
+                    component("lower", 5, 0, length_m=5.0, segment_length_m=0.5),
+                    rules=ZERO_RULES)
+    c5 = result["tables"]["C.5"]
+    zero, lower = c5["refinement"]["rows"]
+    assert zero["meets_target"] is None and zero["status"] == "NOT_EVALUATED"
+    assert c5["rows"][0]["status"] == "NOT_EVALUATED"
+    # lower: 0.5 <= 0.5, on the limit, meets.
+    assert lower["meets_target"] is True and lower["status"] == "EVALUATED"
+    assert c5["refinement"]["interfaces"][0]["status"] == "NOT_EVALUATED"
+    json.dumps(result, allow_nan=False)
+
+
+@pytest.mark.parametrize("zero", [0.0, -0.0, 0, np.float64(0.0), np.int64(0)])
+def test_direct_call_zero_middle_segment_is_not_evaluated(zero):
+    rules = {"target_segment_length_m": {"c0": 0.5, "c1": 0.5, "c2": 0.5},
+             "max_adjacent_segment_ratio": 2.0, "source": "s"}
+    table = refinement_screen(rows(0.25, zero, 0.5), rules, DIGEST)
+    first, middle, last = table["rows"]
+    assert middle["meets_target"] is None and middle["status"] == "NOT_EVALUATED"
+    # first 0.25 <= 0.5 meets; last 0.5 <= 0.5 meets on the limit.
+    assert first["meets_target"] is True and last["meets_target"] is True
+    assert [i["status"] for i in table["interfaces"]] == ["NOT_EVALUATED"] * 2
+    json.dumps(table, allow_nan=False)
+
+
+def test_direct_call_tiny_positive_segment_still_meets():
+    # 1e-300 > 0 and 1e-300 <= 0.5: a real length, evaluated.
+    rules = {"target_segment_length_m": {"c0": 0.5}, "source": "s"}
+    row = refinement_screen(rows(1e-300), rules, DIGEST)["rows"][0]
+    assert row["meets_target"] is True and row["status"] == "EVALUATED"

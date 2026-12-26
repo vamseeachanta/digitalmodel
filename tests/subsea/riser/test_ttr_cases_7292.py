@@ -50,7 +50,7 @@ def test_case_spec_is_valid_and_keeps_every_input():
     validate_case_spec(case)
     assert case["structure"]["type"] == "top_tensioned_riser"
     assert case["structure"]["host_type"] == "spar"
-    assert case["structure"]["length_m"] == pytest.approx(1020.0)
+    assert case["structure"]["top_elevation_m"] == 20.0
     assert case["environment"]["water_depth_m"] == 1000.0
     assert case["load_case"]["tension_factor"] == 1.5
     assert case["basis"]["status"] == "synthetic"

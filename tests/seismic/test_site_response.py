@@ -666,3 +666,60 @@ def test_equivalent_linear_record_of_large_magnitude_is_not_refused():
 def test_equivalent_linear_bad_records_are_refused(record):
     with pytest.raises((ValueError, TypeError)):
         equivalent_linear_column(record, 0.01, **UNIFORM, **FLAT)
+
+
+# A record that does not end at rest (CHANGES 1 of the after-merge read of
+# #7359): outcrop velocity an erf step 0 -> 1 m/s, so sum(a)*dt = 1 and the
+# zero-frequency bin is not zero. Its strain is the constant acceleration's
+# quasi-static strain a0*M_m/G_m, M_m = sum_{j<m} rho_j*h_j + rho_m*h_m/2.
+def erf_velocity(t):
+    return 0.5 * (1.0 + np.vectorize(math.erf)((t - 1.0) / SIGMA))
+
+
+def erf_acceleration(t):
+    return np.exp(-(((t - 1.0) / SIGMA) ** 2)) / (SIGMA * math.sqrt(math.pi))
+
+
+def erf_uniform_strain(t, z, h=25.0, c=250.0):
+    return (erf_velocity(t - (h - z) / c) - erf_velocity(t - (h + z) / c)) / (2 * c)
+
+
+LAYERED = dict(thickness_m=[10.0, 15.0], shear_wave_speed_m_s=[150.0, 250.0, 800.0],
+               damping_ratio=[0.0, 0.0, 0.0], density_kg_m3=[1900.0, 2000.0, 2400.0])
+# M = 1900*5 = 9500 and 1900*10 + 2000*7.5 = 34000 kg/m2; G = 1900*150**2 =
+# 4.275e7 and 2000*250**2 = 1.25e8 Pa; gamma = 9500/4.275e7 = 2.2222e-4 and
+# 34000/1.25e8 = 2.72e-4 per m/s2.
+LAYERED_MASS = np.array([9500.0, 34000.0])
+LAYERED_STRAIN = LAYERED_MASS / np.array([4.275e7, 1.25e8])
+
+
+def test_strain_record_ending_in_motion_matches_the_travelling_wave():
+    """Main zeroed the DC bin: every sample was off by -100*12.5/250**2/1024 = -1.953125e-5."""
+    t = np.arange(300) * 0.01
+    acceleration = erf_acceleration(t)
+    assert acceleration.sum() * 0.01 == pytest.approx(1.0, rel=1e-12)
+    strain, stress = layer_strain_stress(acceleration, 0.01, **UNIFORM)
+    expected = erf_uniform_strain(t, 12.5)
+    assert strain[0, 0] == pytest.approx(0.0, abs=1e-12)  # before any wave arrives
+    np.testing.assert_allclose(strain[0], expected, atol=1e-9)
+    np.testing.assert_allclose(stress[0], 1.25e8 * expected, atol=1e-9 * 1.25e8)
+
+
+def test_strain_record_ending_in_motion_matches_a_long_zero_sum_record():
+    """Layered column: the first 400 samples equal those of a 40000-sample record whose
+    velocity returns to zero at 200 s (zero DC bin, so no DC value is used)."""
+    t = np.arange(40000) * 0.01
+    reference = erf_acceleration(t) - erf_acceleration(t - 199.0)
+    expected, expected_stress = layer_strain_stress(reference, 0.01, **LAYERED)
+    strain, stress = layer_strain_stress(erf_acceleration(t[:400]), 0.01, **LAYERED)
+    np.testing.assert_allclose(strain, expected[:, :400], atol=1e-9)
+    np.testing.assert_allclose(stress, expected_stress[:, :400], atol=1e-9 * 1.25e8)
+
+
+@pytest.mark.parametrize("dtype", [np.float64, np.int16, np.int64])
+def test_strain_constant_acceleration_gives_the_quasi_static_strain(dtype):
+    """a = 1 m/s2 held for 20 s: after the column rings down, gamma = a*M/G and tau = a*M."""
+    record = np.ones(2000, dtype=dtype)
+    strain, stress = layer_strain_stress(record, 0.01, **LAYERED)
+    np.testing.assert_allclose(strain[:, 1000], LAYERED_STRAIN, rtol=2e-5)
+    np.testing.assert_allclose(stress[:, 1000], LAYERED_MASS, rtol=2e-5)

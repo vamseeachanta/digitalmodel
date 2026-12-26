@@ -12,8 +12,8 @@ the LDFE model carries strain-rate enhancement (mu = 0.1), strain softening
 does not. Sources and locators: ``data/spudcan_clay_crust/sources.yml``.
 
 Group II has a soft-clay strength gradient (su_b = 25 + 2(z - t) kPa). The
-screen holds constant strength in each layer, so that comparison is reported
-as not established.
+screen carries it through the Hu et al. (2015) equation 5 reference, so only
+the 6.34 factor executes for that case; the 6.05 factor is not established.
 """
 
 from __future__ import annotations
@@ -57,15 +57,12 @@ def compare_published_case(name: str) -> dict[str, Any]:
     base = {"case": name, "citation_id": case["citation_id"], "locator": case["locator"],
             "published_peak_mn": case["published_peak_mn"],
             "comparison_class": COMPARISON_CLASS}
-    if case["soft_strength_gradient_kpa_m"] != 0.0:
-        return {**base, "status": "not established",
-                "reason": "the screen has no soft-clay strength gradient; "
-                          f"the case has {case['soft_strength_gradient_kpa_m']} kPa/m"}
     profile = StiffOverSoftClay(
         crust_thickness_m=case["crust_thickness_m"], su_crust_kpa=case["su_crust_kpa"],
         su_soft_kpa=case["su_soft_kpa"], soft_bottom_m=7.0 * case["diameter_m"],
         crust_weight_kn_m3=case["unit_weight_kn_m3"],
-        soft_weight_kn_m3=case["unit_weight_kn_m3"])
+        soft_weight_kn_m3=case["unit_weight_kn_m3"],
+        soft_gradient_kpa_m=case["soft_strength_gradient_kpa_m"])
     # Preload is not part of the comparison; the published peak is passed only
     # so the screen's margin fields are defined.
     screen = clay_crust_screen(profile, case["diameter_m"],

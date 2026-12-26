@@ -51,15 +51,35 @@ project basis). Locators, values only:
   above 50 %.
 
 The rotational added-inertia polynomials are a legacy workbook fit; they are not
-in Table A-2 and their published source is not established.
+in Table A-2 and the workbook names no source. For r < 1, P_up(r) tracks Lamb's
+k' for a prolate spheroid rotating about an equatorial diameter, taken against
+r = b/a (Lamb, Hydrodynamics, 6th ed., 1932, Art. 115, Eq. (8) and table,
+p. 155): within 0.0085 of every printed row from a/b = 1.50 to 9.97, within
+0.0095 of Eq. (8) for r = 0.10 to 0.99, and P_up(1) = 0.0035 against k' = 0 for a sphere. That P_up is a fit of Lamb's k'
+is inferred from this agreement, not stated by a source. Not established: the
+P_up branch for 1 <= r < 1.6, the source of P_lo, and whether the workbook's
+axis mapping (a' along the rotation axis i) matches Lamb's, whose a is the
+semi-axis of symmetry and whose rotation is about an equatorial diameter.
 
 Lookups interpolate linearly and refuse a ratio outside the table (the
 workbook returns #N/A there); they never clip.
+
+Input domain (checked with ``digitalmodel.common.validate``): weights, L, W, H
+and ``rotation_branch_ratio`` finite and positive; ``perforation_pct`` in
+[0, 50]; xg, yg, zg finite. Python and NumPy real scalars (int32 too) and 0-d
+numeric arrays are accepted. A bool, None, text, complex, datetime, timedelta or
+masked value raises TypeError; NaN, an infinity or a value outside its domain
+raises ValueError. A value within ``math.isclose(rel_tol=1e-9)`` of a table end,
+of the perforation limits 5, 34 and 50 or of the rotation threshold counts as on
+it, so ratios built from decimals (L/sqrt(W H) = 0.6/sqrt(0.4 * 0.9)) are not
+refused or moved to the other branch by a rounding step.
 """
 
 from __future__ import annotations
 
 import math
+
+from digitalmodel.common import validate
 
 #: Sea-water density fixed in the workbook, te/m^3.
 RHO_TE_PER_M3 = 1.025
@@ -93,29 +113,27 @@ _P_LO = (-0.2602, 1.3492, -2.5645, 2.6105, -1.4314, 0.086, 0.2094)
 _AXES = "xyz"
 
 
-def _positive(name: str, value: float) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
-    if not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be finite and positive, got {value}")
-    return float(value)
+_positive = validate.positive
+_finite = validate.finite
 
 
-def _finite(name: str, value: float) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number, got {value!r}")
-    return float(value)
+def _on(value: float, edge: float) -> bool:
+    return math.isclose(value, edge, rel_tol=1e-9)
+
+
+def _snap(value: float, *edges: float) -> float:
+    """Return the edge ``value`` is within rel_tol=1e-9 of, else ``value``."""
+    return next((e for e in edges if _on(value, e)), value)
 
 
 def _perforation(p: float) -> float:
-    p = _finite("perforation_pct", p)
-    if not 0.0 <= p <= 50.0:
-        raise ValueError(f"perforation_pct must be within 0 to 50 %, got {p}")
-    return p
+    p = _snap(validate.finite("perforation_pct", p), 0.0, 5.0, 34.0, 50.0)
+    return validate.in_range("perforation_pct", p, 0.0, 50.0)
 
 
 def _lookup(table: tuple, name: str, ratio: float) -> float:
     """Linear interpolation in ``table``; a ratio outside it is refused."""
+    ratio = _snap(ratio, table[0][0], table[-1][0])
     if not table[0][0] <= ratio <= table[-1][0]:
         raise ValueError(
             f"table {name}: ratio {ratio:.4f} is outside {table[0][0]} to {table[-1][0]}; "
@@ -131,6 +149,51 @@ def _poly(coeffs: tuple, x: float) -> float:
     for c in coeffs:
         acc = acc * x + c
     return acc
+
+
+#: Lamb (1932), Art. 115, table below Eq. (8), p. 155: (a/b, k') for a prolate
+#: spheroid rotating about an equatorial diameter. Row 1.50 read from the page
+#: image (the scan's text layer gives 1-60).
+LAMB_1932_PROLATE_K_ROT = {
+    "locator": "Lamb, Hydrodynamics, 6th ed. (Cambridge, 1932), Art. 115, "
+               "Eq. (8) and table, p. 155",
+    "rows": (
+        (1.0, 0.0), (1.50, 0.094), (2.00, 0.240), (2.51, 0.367), (2.99, 0.465),
+        (3.99, 0.608), (4.99, 0.701), (6.01, 0.764), (6.97, 0.805),
+        (8.01, 0.840), (9.02, 0.865), (9.97, 0.883),
+    ),
+}
+
+
+def lamb_prolate_rotational_k(aspect_ratio: float) -> float:
+    """Lamb's k' for a prolate spheroid, ``aspect_ratio`` = a/b >= 1.
+
+    Lamb (1932), Art. 115, Eq. (8): k' = e^4 (beta0 - alpha0) /
+    ((2 - e^2) [2 e^2 - (2 - e^2)(beta0 - alpha0)]), with e^2 = 1 - (b/a)^2
+    and alpha0, beta0 of Art. 114 for the prolate form. Dimensionless; 0 for a
+    sphere, tending to 1 as a/b grows.
+    """
+    ratio = validate.finite("aspect_ratio", aspect_ratio)
+    if ratio < 1.0:
+        raise ValueError(f"aspect_ratio must be >= 1 (a/b); got {ratio}")
+    if ratio == 1.0:
+        return 0.0
+    # Written in s = b/a so that 1 - e^2 = s^2 is exact and
+    # log((1 + e)/(1 - e)) = 2 log((1 + e)/s) stays finite when e rounds to 1.
+    s = 1.0 / ratio
+    e = math.sqrt((1.0 - s) * (1.0 + s))
+    e2 = e * e
+    one_minus_e2 = s * s
+    log_term = 2.0 * (math.log1p(e) - math.log(s))
+    alpha0 = 2.0 * one_minus_e2 / e**3 * (0.5 * log_term - e)
+    beta0 = 1.0 / e2 - one_minus_e2 / (2.0 * e**3) * log_term
+    diff = beta0 - alpha0
+    return e2**2 * diff / ((2.0 - e2) * (2.0 * e2 - (2.0 - e2) * diff))
+
+
+def rotational_polynomial_upper(r: float) -> float:
+    """The workbook's P_up(r), the CArot branch used for r below the threshold."""
+    return _poly(_P_UP, validate.finite("r", r))
 
 
 def _dims(length_m: float, width_m: float, height_m: float) -> dict:
@@ -192,7 +255,7 @@ def box_added_mass(*, weight_air_te: float, weight_water_te: float, length_m: fl
         a_half = d[axis] / 2.0
         b_eq = math.sqrt(d[j] * d[k] / math.pi)
         r = b_eq / a_half
-        if r < threshold:
+        if r < threshold and not _on(r, threshold):
             carot = _poly(_P_UP, r)
         else:
             carot = _poly(_P_LO, 1.0 / r) * 2.0 * b_eq**3 / (a_half * (a_half**2 + b_eq**2))

@@ -11,9 +11,11 @@ Box barge: L = 100 m, B = 20 m, T = 5 m, rho = 1.025 t/m3 (assumed inputs, no
 published case).
 """
 
+import datetime
 import json
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.process_piping.floater_screen import ballast_list_trim, ballast_time
@@ -227,3 +229,80 @@ def test_hydrostatic_table_refuses_bad_rows_and_out_of_range():
     with pytest.raises(ValueError, match="outside the hydrostatic_table"):
         ballast_list_trim(hydrostatics=HYDRO, tanks=[huge], fill_fractions=[1.0],
                           hydrostatic_table=BOX_TABLE)
+
+
+# Wall-sided tank 10 m x 10 m in plan, 2 m high, bottom at z = 1 m: 200 m3, and
+# the liquid centroid rises as z = 1 + f h / 2, so a two-row table is exact.
+WALL_TABLE = [dict(fill_fraction=0.0, x_m=80.0, y_m=5.0, z_m=1.0),
+              dict(fill_fraction=1.0, x_m=80.0, y_m=5.0, z_m=2.0)]
+WALL_TANK = {k: v for k, v in TANK.items() if k not in ("x_m", "y_m", "z_m")}
+
+
+def test_centroid_table_moves_the_tank_centroid_with_fill_level():
+    tank = dict(WALL_TANK, centroid_table=WALL_TABLE)
+    r = ballast_list_trim(hydrostatics=HYDRO, tanks=[tank], fill_fractions=[0.5, 1.0])
+    half, full = r["steps"]
+    w = 100.0 * RHO
+    kg1 = (DISP * KG + w * 1.5) / (DISP + w)  # centroid 1.5 m at half fill, not 2.0 m
+    assert half["kg_m"] == pytest.approx(kg1, rel=1e-12)
+    assert half["gm_t_m"] == pytest.approx(KM_T - kg1, rel=1e-12)
+    assert half["tank_centroids"] == [{"name": "fwd stbd", "x_m": 80.0, "y_m": 5.0,
+                                       "z_m": pytest.approx(1.5, rel=1e-12)}]
+    # Full tank: same as the fixed centroid at z = 2 m.
+    fixed = ballast_list_trim(hydrostatics=HYDRO, tanks=[TANK], fill_fractions=[1.0])
+    assert full["kg_m"] == pytest.approx(fixed["steps"][0]["kg_m"], rel=1e-12)
+    assert full["list_deg"] == pytest.approx(1.730463961529385, rel=1e-12)
+    # 102.5 t, 0.5 m lower than the fixed centroid: KG falls by 102.5 * 0.5 / 10352.5.
+    fixed_half = ballast_list_trim(hydrostatics=HYDRO, tanks=[TANK], fill_fractions=[0.5])
+    drop = fixed_half["steps"][0]["kg_m"] - half["kg_m"]
+    assert drop == pytest.approx(w * 0.5 / (DISP + w), rel=1e-9)
+    assert not any("no shift with fill level" in a for a in r["assumptions"])
+    json.dumps(r, allow_nan=False)
+
+
+def test_centroid_table_interpolates_between_rows_and_counts_edges():
+    rows = [dict(fill_fraction=0.0, x_m=80.0, y_m=6.0, z_m=0.0),
+            dict(fill_fraction=0.3, x_m=80.0, y_m=5.0, z_m=1.0),
+            dict(fill_fraction=1.0, x_m=np.int32(80), y_m=4.0, z_m=np.int32(3))]
+    tank = dict(WALL_TANK, centroid_table=rows)
+    r = ballast_list_trim(hydrostatics=HYDRO, tanks=[tank],
+                          fill_fractions=[0.1 * 3, 0.65, 1.0])
+    edge, mid, last = (s["tank_centroids"][0] for s in r["steps"])
+    assert (edge["y_m"], edge["z_m"]) == pytest.approx((5.0, 1.0), rel=1e-9)
+    assert (mid["y_m"], mid["z_m"]) == pytest.approx((4.5, 2.0), rel=1e-12)
+    assert (last["x_m"], last["y_m"], last["z_m"]) == (80.0, 4.0, 3.0)
+    # A last row built from ten 0.1 steps counts as full.
+    tenths = sum([0.1] * 10)
+    ok = [dict(WALL_TABLE[0]), dict(WALL_TABLE[1], fill_fraction=tenths)]
+    r = ballast_list_trim(hydrostatics=HYDRO, tanks=[dict(WALL_TANK, centroid_table=ok)],
+                          fill_fractions=[1.0])
+    assert r["steps"][0]["tank_centroids"][0]["z_m"] == 2.0
+
+
+@pytest.mark.parametrize("bad", [
+    float("nan"), float("inf"), None, True, np.bool_(True), "2.0", 1 + 2j, np.ma.masked,
+    datetime.datetime(2026, 1, 1), datetime.timedelta(days=1), np.timedelta64(1, "D")])
+def test_centroid_table_refuses_bad_values(bad):
+    for key in ("fill_fraction", "x_m", "y_m", "z_m"):
+        rows = [dict(WALL_TABLE[0]), dict(WALL_TABLE[1])]
+        rows[1][key] = bad
+        with pytest.raises(ValueError, match=rf"centroid_table\[1\]\.{key} must"):
+            ballast_list_trim(hydrostatics=HYDRO, fill_fractions=[0.5],
+                              tanks=[dict(WALL_TANK, centroid_table=rows)])
+
+
+def test_centroid_table_refuses_bad_shape():
+    cases = [(WALL_TABLE[:1], "at least two rows"),
+             ([dict(WALL_TABLE[0], fill_fraction=0.1), WALL_TABLE[1]], "from fill_fraction 0"),
+             ([WALL_TABLE[0], dict(WALL_TABLE[1], fill_fraction=0.9)], "to 1"),
+             ([WALL_TABLE[0], dict(WALL_TABLE[0], fill_fraction=0.0), WALL_TABLE[1]],
+              "increase strictly"),
+             ([WALL_TABLE[0], {"fill_fraction": 1.0, "x_m": 80.0, "y_m": 5.0}], "z_m"),
+             ("rows", "at least two rows")]
+    for rows, message in cases:
+        with pytest.raises(ValueError, match=rf"centroid_table.*{message}"):
+            ballast_list_trim(hydrostatics=HYDRO, fill_fractions=[0.5],
+                              tanks=[dict(WALL_TANK, centroid_table=rows)])
+    with pytest.raises(ValueError, match="centroid_table.*x_m"):
+        ballast_list_trim(hydrostatics=HYDRO, fill_fractions=[0.5],
+                          tanks=[dict(TANK, centroid_table=WALL_TABLE)])

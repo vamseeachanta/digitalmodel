@@ -47,7 +47,7 @@ main; none required new work in #716 except the last item:
 | Mode | Wall time | Notes |
 |------|-----------|-------|
 | Sequential (`--workers 1`, legacy behavior) | ~662 s | dominated by multi-MB extracted specs |
-| Parallel (default, 31 workers on ace-linux-2) | 324 s | wall-bounded by the single slowest spec (~5.4 min for the largest extracted model) |
+| Parallel (default, 31 workers on the second Linux development workstation) | 324 s | wall-bounded by the single slowest spec (~5.4 min for the largest extracted model) |
 | `--changed-only` (pre-commit / PR gate) | seconds–90 s | audits only spec.yml files differing from origin/main; the #509 hook should use this |
 
 The issue's aspirational <60 s full-library target is not reachable by
