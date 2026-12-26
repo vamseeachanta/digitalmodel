@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.field_development.hp_modu_supply import (
+    demand_at_or_above,
     demand_crossover,
     intervention_rig_days,
     run_scenario,
@@ -305,3 +306,77 @@ def test_crossover_chart_cumulates_demand():
         assert twenty.get_title() == "20,000 psi: no crossover"
     finally:
         plt.close(fig)
+
+
+# --- Second read, round 2: the fleet's unmet demand is the largest class shortfall. ---
+
+def _fleet_unmet(supply_by_class, demand_by_class):
+    """Least unmet demand by direct allocation: serve the highest class first and
+    pass its leftover rig-days down to the classes below (a rig rated for P
+    serves every well at or below P)."""
+    spare = unmet = 0.0
+    for psi in sorted(PRESSURE_CLASSES, reverse=True):
+        available = spare + supply_by_class.get(psi, 0.0)
+        need = demand_by_class.get(psi, 0.0)
+        spare = max(available - need, 0.0)
+        unmet += max(need - available, 0.0)
+    return unmet
+
+
+PRESSURE_CLASSES = (10_000, 15_000, 20_000)
+
+
+def _one_year_scenario(rigs_by_class, demand_by_class):
+    # days_per_year 100, utilization and share 1: one rig is 100 rig-days a year.
+    return {
+        "years": [2034, 2035],
+        "utilization": {"value": 1.0, "source": "synthetic test value"},
+        "intervention_share": {"value": 1.0, "source": "synthetic test value"},
+        "days_per_year": 100,
+        "rig_days_per_well": 25,
+        "fleet_rigs": {k: {"value": [v, v], "source": "synthetic"} for k, v in rigs_by_class.items()},
+        "demand_rig_days": {k: [v, v] for k, v in demand_by_class.items()},
+    }
+
+
+def test_case_a_fleet_unmet_is_the_largest_class_shortfall():
+    # Rigs 20K 0, 10K 1 (100 rig-days); demand 20K 100, 10K 50.
+    # 20K: 100 vs 0 -> short 100 (4 wells). 10K: 150 vs 100 -> short 50 (2 wells).
+    # Direct allocation: no rig can serve the 20K wells, so 100 go unserved;
+    # the 10K rig serves the 50 of 10K demand. Fleet unmet 100 = max(100, 50), not 50.
+    result = run_scenario(_one_year_scenario({20_000: 0, 10_000: 1}, {20_000: 100, 10_000: 50}))
+    assert result[20_000].shortfall_rig_days.tolist() == [100.0, 100.0]
+    assert result[20_000].wells_deferred.tolist() == [4.0, 4.0]
+    assert result[10_000].shortfall_rig_days.tolist() == [50.0, 50.0]
+    unmet = _fleet_unmet({10_000: 100.0}, {20_000: 100.0, 10_000: 50.0})
+    assert unmet == 100.0
+    assert unmet == max(c.shortfall_rig_days[0] for c in result.values())
+    assert unmet != result[10_000].shortfall_rig_days[0]
+
+
+def test_case_b_lowest_class_shows_no_crossover_while_20k_is_short():
+    # Rigs 20K 0, 10K 2 (200 rig-days); demand 20K 100, 10K 0.
+    # 10K: 100 vs 200 -> no crossover. 20K: 100 vs 0 -> short 100 from 2034.
+    result = run_scenario(_one_year_scenario({20_000: 0, 10_000: 2}, {20_000: 100, 10_000: 0}))
+    assert result[10_000].year is None
+    assert result[10_000].shortfall_rig_days.tolist() == [0.0, 0.0]
+    assert result[20_000].year == 2034
+    assert result[20_000].shortfall_rig_days.tolist() == [100.0, 100.0]
+    assert _fleet_unmet({10_000: 200.0}, {20_000: 100.0}) == 100.0
+
+
+def test_random_fleets_unmet_equals_largest_class_shortfall():
+    rng = np.random.default_rng(7525)
+    lowest_differs = 0
+    for _ in range(500):
+        supply = {psi: float(rng.integers(0, 4)) * 50.0 for psi in PRESSURE_CLASSES}
+        demand = {psi: float(rng.integers(0, 6)) * 25.0 for psi in PRESSURE_CLASSES}
+        cumulative = supply_at_or_above({k: [v] for k, v in supply.items()})
+        wanted = demand_at_or_above({k: [v] for k, v in demand.items()})
+        shortfall = {psi: demand_crossover([2034, 2035], np.repeat(cumulative[psi], 2),
+                                           np.repeat(wanted[psi], 2)).shortfall_rig_days[0]
+                     for psi in PRESSURE_CLASSES}
+        unmet = _fleet_unmet(supply, demand)
+        assert unmet == max(shortfall.values())
+        lowest_differs += unmet != shortfall[10_000]
+    assert lowest_differs > 0      # the lowest class alone understates it in some fleets

@@ -142,9 +142,12 @@ def demand_crossover(
     For nested pressure classes, ``supply_rig_days`` is the supply at or above
     class P (``supply_at_or_above``) and ``demand_rig_days`` must be the demand
     at or above P (``demand_at_or_above``), not the demand of class P alone.
-    The shortfall and ``wells_deferred`` then count the wells at or above P:
-    they are not additive across classes, and the lowest class holds the
-    fleet-wide shortfall.
+    The shortfall is then the rig-days by which the demand at or above P
+    exceeds the supply at or above P, and ``wells_deferred`` is that shortfall
+    over ``rig_days_per_well``. Class shortfalls are not additive: the fleet's
+    least unmet demand in a year is the largest class shortfall in that year,
+    which need not be the lowest class's (wells at or above P can use only rigs
+    at or above P).
 
     Domain: ``years`` whole, finite, strictly increasing, at least two
     (``validate.finite_values``); ``supply_rig_days`` and ``demand_rig_days``
@@ -237,7 +240,9 @@ def run_scenario(scenario: Mapping[str, object]) -> dict[int, Crossover]:
 
     Each class is compared at or above itself: ``supply_at_or_above`` of the
     fleet against ``demand_at_or_above`` of ``demand_rig_days``. The shortfall
-    and wells deferred for class P count the wells at or above P (see
+    for class P is the rig-days of demand at or above P over the supply at or
+    above P; the fleet's least unmet demand in a year is the largest class
+    shortfall, not the sum and not always the lowest class's (see
     ``demand_crossover``). Domain of every value: as ``intervention_rig_days``,
     ``supply_at_or_above`` and ``demand_crossover``.
     """
