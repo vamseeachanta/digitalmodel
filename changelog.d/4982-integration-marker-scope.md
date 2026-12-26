@@ -1,0 +1,1 @@
+- `tests/workflows/integration/conftest.py` adds its `integration`, `slow` and `performance` markers only to items under that directory; it used to mark matching tests anywhere in the session (#4982).
