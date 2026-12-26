@@ -96,8 +96,13 @@ class SNcurve:
             stress_range: Tension range in kN (or MPa for structural curves).
 
         Returns:
-            Cycles to failure. Returns math.inf when stress_range == 0.
+            Cycles to failure. Returns math.inf when stress_range <= 0.
+
+        Raises:
+            ValueError: for a NaN stress range.
         """
+        if math.isnan(stress_range):
+            raise ValueError("stress_range must not be NaN")
         if stress_range <= 0.0:
             return math.inf
         return self.K / (stress_range ** self.m)
@@ -374,8 +379,13 @@ class MinersRuleDamage:
 
         Returns:
             Scalar damage ratio D (dimensionless).
+
+        Raises:
+            ValueError: when ranges and counts differ in length, or hold a
+                negative or non-finite value.
         """
-        if len(ranges) == 0:
+        ranges, counts = _paired_cycles(ranges, counts)
+        if ranges.size == 0:
             return 0.0
 
         total_damage = 0.0
@@ -390,6 +400,20 @@ class MinersRuleDamage:
 # ---------------------------------------------------------------------------
 # Sourced curve, nominal stress and duration helpers (#4968)
 # ---------------------------------------------------------------------------
+
+def _paired_cycles(ranges, counts) -> Tuple[np.ndarray, np.ndarray]:
+    """Return ranges and counts as 1-D float arrays of one length, each finite and >= 0."""
+    ranges = np.asarray(ranges, dtype=float).reshape(-1)
+    counts = np.asarray(counts, dtype=float).reshape(-1)
+    if ranges.shape != counts.shape:
+        raise ValueError(
+            f"ranges and counts must have the same length, got {ranges.size} and {counts.size}"
+        )
+    if ranges.size:
+        non_negative_values("ranges", ranges)
+        non_negative_values("counts", counts)
+    return ranges, counts
+
 
 def _positive(value: float, name: str) -> float:
     if isinstance(value, bool):
@@ -441,15 +465,18 @@ def history_damage(
     ranges_kN: np.ndarray,
     counts: np.ndarray,
 ) -> float:
-    """Miner damage of one history: tension ranges in kN, nominal area in mm2."""
-    ranges_kN = np.asarray(ranges_kN, dtype=float)
+    """Miner damage of one history: tension ranges in kN, nominal area in mm2.
+
+    The area must be a positive finite number, and ranges and counts must be of
+    one length with every value finite and >= 0; otherwise ValueError.
+    """
+    area_mm2 = _positive(area_mm2, "area_mm2")
+    ranges_kN, counts = _paired_cycles(ranges_kN, counts)
     if ranges_kN.size == 0:
         return 0.0
-    non_negative_values("ranges_kN", ranges_kN)
-    non_negative_values("counts", counts)
     stress_MPa = ranges_kN * 1000.0 / area_mm2
     cycles = curve.cycles(stress_MPa)
-    return float(np.sum(np.asarray(counts, dtype=float) / cycles))
+    return float(np.sum(counts / cycles))
 
 
 # ---------------------------------------------------------------------------
