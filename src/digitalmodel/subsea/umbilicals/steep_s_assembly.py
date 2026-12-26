@@ -12,7 +12,9 @@ OrcaFlex SI unit system (m, te, kN):
   moments of inertia, centres of mass and volume, displaced volume, height,
   drag areas and force coefficients, drag area moments and moment
   coefficients, added mass coefficients, hydrodynamic inertia and added
-  inertia coefficients (kg to te, kg m^2 to te m^2);
+  inertia coefficients, unit damping force and moment, slam area and slam
+  force data and the seabed friction coefficient (kg to te, kg m^2 to te m^2,
+  N to kN);
 - ``Umb upper`` (FPSO to Arch) and ``Umb lower`` (Arch to an anchor) with the
   cited sections and end connections. The catalogue's ``infinite`` end
   bending stiffness is written as ``math.inf``, which the riser lines builder
@@ -64,8 +66,10 @@ _POSITIVE = ("umbilical_segment_length_m", "chain_segment_length_m")
 
 MODULAR_BRIDGE_GAPS = (
     "not established: static or dynamic results; no OrcaFlex statics run (no licence)",
-    "not carried: the Arch HydrodynamicMass (blank, ~, in the example), damping, slam, "
-    "applied-load and seabed contact data (the typed RiserBuoy has no field for them)",
+    "not carried: the Arch HydrodynamicMass and TotalContactArea (blank, ~, in the "
+    "example), FluidAccelerationForceCoefficient, DampingRelativeTo and the global and "
+    "local applied-load rows (zero in the example; the typed RiserBuoy has no field "
+    "for them)",
     "not carried: the FPSO vessel type (RAOs, displacement); the generator's default "
     "vessel type is written",
     "not carried: the example's spline statics starting shape and as-laid seabed "
@@ -218,6 +222,13 @@ def to_modular_spec(bridge: dict[str, Any],
                 "hydrodynamic_inertia": [v / 1000.0
                                          for v in hydro["hydrodynamic_inertia_kg_m2"]],
                 "added_inertia_coefficient": list(hydro["added_inertia_coefficient"]),
+                "unit_damping_force": [v / 1000.0 for v in hydro["unit_damping_force_n_s_m"]],
+                "unit_damping_moment": [v / 1000.0
+                                        for v in hydro["unit_damping_moment_n_m_s_rad"]],
+                "slam_area": hydro["slam_area_m2"],
+                "slam_force_data_entry": hydro["slam_force_data_entry"],
+                "slam_force_data_exit": hydro["slam_force_data_exit"],
+                "seabed_friction_coefficient": hydro["seabed_friction_coefficient"],
             }],
             "line_types": [
                 {"name": UMBILICAL_LINE_TYPE,

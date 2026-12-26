@@ -472,7 +472,13 @@
                   "drag_moment_coefficient",
                   "added_mass_coefficient",
                   "hydrodynamic_inertia_kg_m2",
-                  "added_inertia_coefficient"
+                  "added_inertia_coefficient",
+                  "unit_damping_force_n_s_m",
+                  "unit_damping_moment_n_m_s_rad",
+                  "slam_area_m2",
+                  "slam_force_data_entry",
+                  "slam_force_data_exit",
+                  "seabed_friction_coefficient"
                 ],
                 "properties": {
                   "height_m": {
@@ -566,9 +572,43 @@
                       "type": "number",
                       "minimum": 0
                     }
+                  },
+                  "unit_damping_force_n_s_m": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "unit_damping_moment_n_m_s_rad": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "slam_area_m2": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "slam_force_data_entry": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "slam_force_data_exit": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "seabed_friction_coefficient": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
-                "description": "Lumped-buoy data in the buoy frame (x, y, z): inertia and hydrodynamic inertia in kg m^2, drag area in m^2, drag area moment in m^5."
+                "description": "Lumped-buoy data in the buoy frame (x, y, z): inertia and hydrodynamic inertia in kg m^2, drag area in m^2, drag area moment in m^5; unit damping force in N s/m and unit damping moment in N m s/rad (OrcaFlex SI kN/(m/s) and kN.m/(rad/s) x 1000); slam area in m^2; slam force data and seabed friction coefficient as the example gives them."
               },
               "tether_line_type": {
                 "type": "object",

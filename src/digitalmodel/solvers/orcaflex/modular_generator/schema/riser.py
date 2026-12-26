@@ -565,10 +565,18 @@ class RiserBuoy(BaseModel):
         hydrodynamic_inertia: Optional hydrodynamic inertia per axis
             (te.m2), on which the added inertia coefficients act.
         added_inertia_coefficient: Optional added inertia coefficient per axis.
+        unit_damping_force: Optional ``UnitDampingForce`` per buoy axis
+            (kN per m/s, OrcaFlex SI units).
+        unit_damping_moment: Optional ``UnitDampingMoment`` per buoy axis
+            (kN.m per rad/s, OrcaFlex SI units).
+        slam_area: Optional ``LumpedBuoySlamArea`` (m2).
+        slam_force_data_entry: Optional ``LumpedBuoySlamForceDataEntry``.
+        slam_force_data_exit: Optional ``LumpedBuoySlamForceDataExit``.
+        seabed_friction_coefficient: Optional ``SeabedFrictionCoefficient``.
 
-    The four moment fields are optional so that existing specs emit the same
-    rows; a buoy that does not give them gets the OrcaFlex defaults for those
-    data, which this generator does not state.
+    The moment, damping, slam and seabed friction fields are optional so that
+    existing specs emit the same rows; a buoy that does not give them gets the
+    OrcaFlex defaults for those data, which this generator does not state.
     """
 
     # Non-finite values would be copied unchanged into the OrcaFlex model.
@@ -595,12 +603,23 @@ class RiserBuoy(BaseModel):
         default=None, description="Hydrodynamic inertia [x, y, z] (te.m2)")
     added_inertia_coefficient: list[float] | None = Field(
         default=None, description="Added inertia coefficient [x, y, z]")
+    unit_damping_force: list[float] | None = Field(
+        default=None, description="Unit damping force [x, y, z] (kN per m/s)")
+    unit_damping_moment: list[float] | None = Field(
+        default=None, description="Unit damping moment [x, y, z] (kN.m per rad/s)")
+    slam_area: float | None = Field(default=None, ge=0, description="Slam area (m2)")
+    slam_force_data_entry: float | None = Field(
+        default=None, ge=0, description="Slam force data, entry")
+    slam_force_data_exit: float | None = Field(
+        default=None, ge=0, description="Slam force data, exit")
+    seabed_friction_coefficient: float | None = Field(
+        default=None, ge=0, description="Seabed friction coefficient")
 
     @field_validator(
         "position", "attitude", "moments_of_inertia", "centre_of_mass",
         "centre_of_volume", "drag_area", "drag_coefficient", "added_mass_coefficient",
         "drag_area_moment", "drag_moment_coefficient", "hydrodynamic_inertia",
-        "added_inertia_coefficient",
+        "added_inertia_coefficient", "unit_damping_force", "unit_damping_moment",
     )
     @classmethod
     def validate_vector3(cls, v: list[float] | None) -> list[float] | None:
@@ -611,7 +630,8 @@ class RiserBuoy(BaseModel):
 
     @field_validator("moments_of_inertia", "drag_area", "drag_coefficient",
                      "added_mass_coefficient", "drag_area_moment", "drag_moment_coefficient",
-                     "hydrodynamic_inertia", "added_inertia_coefficient")
+                     "hydrodynamic_inertia", "added_inertia_coefficient",
+                     "unit_damping_force", "unit_damping_moment")
     @classmethod
     def validate_non_negative(cls, v: list[float] | None) -> list[float] | None:
         if v is None:
