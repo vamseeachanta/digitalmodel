@@ -216,6 +216,12 @@ def _check_wind_resource(rid: str, wind: Mapping[str, Any]) -> None:
         raise RegionalMetoceanError(f"{rid}: sector frequencies sum to {sum(frequencies):.4f}, not 1")
     if wind["calm_hours"] >= wind["record_hours"]:
         raise RegionalMetoceanError(f"{rid}: calm hours must be fewer than record hours")
+    monthly = wind.get("monthly")
+    if monthly is not None:
+        if sum(monthly["record_hours"]) != wind["record_hours"]:
+            raise RegionalMetoceanError(f"{rid}: monthly record hours do not sum to record_hours")
+        if max(monthly["max_m_s"]) != wind["max_m_s"]:
+            raise RegionalMetoceanError(f"{rid}: largest monthly maximum is not max_m_s")
 
 
 def _check_current_profile(rid: str, profile: Mapping[str, Any]) -> None:
@@ -457,6 +463,34 @@ def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> 
     }
 
 
+def compute_monthly_wind(path: str | Path) -> dict[str, list]:
+    """Calendar-month statistics of an hourly wind series (``time_utc, wspd_ms`` columns).
+
+    Every hour with a speed counts, calms included, in the month of its UTC
+    time stamp, pooled over all years of the series. Returns 12-entry lists
+    (January first) of ``record_hours``, ``mean_m_s`` (3 decimals) and
+    ``max_m_s``. A month with no hours is refused: its mean is not established.
+    """
+    hours, sums, peaks = [0] * 12, [0.0] * 12, [0.0] * 12
+    with gzip.open(Path(path), "rt", encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            if row["wspd_ms"] == "":
+                continue
+            month = int(row["time_utc"][5:7]) - 1
+            speed = float(row["wspd_ms"])
+            hours[month] += 1
+            sums[month] += speed
+            peaks[month] = max(peaks[month], speed)
+    empty = [i + 1 for i, h in enumerate(hours) if h == 0]
+    if empty:
+        raise RegionalMetoceanError(f"no hours in month(s) {empty} of {Path(path).name}")
+    return {
+        "record_hours": hours,
+        "mean_m_s": [round(total / h, 3) for total, h in zip(sums, hours)],
+        "max_m_s": [round(peak, 3) for peak in peaks],
+    }
+
+
 def _region(catalogue: RegionalMetocean, region_id: str) -> Mapping[str, Any]:
     if region_id not in catalogue.regions:
         gap = catalogue.not_established.get(region_id)
@@ -680,6 +714,8 @@ def check_wind_resources(
             continue
         path = series.get(rid, _ROOT / wind["series_file"])
         computed = compute_wind_resource(path, wind["direction_sector_count"])
+        if "monthly" in wind:
+            computed["monthly"] = compute_monthly_wind(path)
         if any(wind[key] != value for key, value in computed.items()):
             drifted.append(rid)
     return drifted

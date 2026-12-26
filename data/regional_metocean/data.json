@@ -108,6 +108,7 @@
         "weibull_moments_all": {"k": 2.209, "scale_m_s": 8.865},
         "direction_sector_count": 12,
         "sector_frequencies": [0.0639, 0.0329, 0.0551, 0.0711, 0.0706, 0.0726, 0.1037, 0.1211, 0.1146, 0.1128, 0.1054, 0.0761],
+        "monthly": {"record_hours": [4013, 3579, 3964, 3922, 4083, 3895, 4065, 4121, 3777, 3903, 3920, 4018], "mean_m_s": [9.017, 9.414, 8.78, 7.268, 6.605, 6.44, 6.394, 6.846, 7.401, 8.75, 8.5, 8.999], "max_m_s": [23.4, 24.5, 21.9, 18.5, 16.5, 17.0, 19.5, 16.3, 22.4, 23.3, 21.1, 24.7]},
         "not_established": "hub-height or 10 m wind (anemometer height not established), turbulence intensity (hourly reports only), extremes by return period (6 years of record), joint wind-wave distribution, 2013 to 2016 (FM-15 METAR reports, not mixed with FM-13), 2017, 2022 and 2025 (under 70 % of hours as FM-13 in the ISD files)"
       }
     },
@@ -143,6 +144,7 @@
         "weibull_moments_all": {"k": 2.015, "scale_m_s": 12.044},
         "direction_sector_count": 12,
         "sector_frequencies": [0.0742, 0.0665, 0.0829, 0.0771, 0.0741, 0.0726, 0.064, 0.1184, 0.1402, 0.0966, 0.0581, 0.0755],
+        "monthly": {"record_hours": [8867, 7960, 8720, 8556, 8840, 8578, 8869, 8819, 8538, 8846, 8492, 8830], "mean_m_s": [12.972, 12.549, 12.042, 10.055, 9.407, 8.744, 7.975, 8.688, 10.291, 11.088, 11.658, 12.748], "max_m_s": [39.1, 39.6, 35.0, 33.5, 28.8, 27.8, 26.8, 25.7, 31.9, 31.4, 36.0, 36.0]},
         "not_established": "hub-height or 10 m wind (anemometer height not established), turbulence intensity (hourly reports only), extremes by return period (12 years of record; not fitted here), joint wind-wave distribution, 2025 (under 70 % of hours in the ISD file, which ends in August); METAR speeds are reported in knots, so the 0.1 m/s values fall on knot steps"
       }
     },
