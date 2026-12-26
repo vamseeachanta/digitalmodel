@@ -24,9 +24,13 @@ dictionary in OrcaFlex units (m, te, kN):
   that no linear spring of positive unstretched length represents.
   ``initial_link_tension`` gives the table tension at the link length of
   the generated geometry (no extrapolation outside the table);
-* the case wave as one regular train named as in the source ('Wave 1') and
-  the case current, which must be zero: the case spec carries only the
-  reference speed, not the current direction or depth profile.
+* the case wave as one regular train named as in the source ('Wave 1');
+* the case current: reference speed, reference direction and the depth
+  profile of (depth, factor) rows, written as the generator's interpolated
+  current. The profile needs two or more rows with increasing depth,
+  non-negative factors and zero rotation, because the modular current
+  carries no rotation column. A non-zero speed without a direction and a
+  profile in the case is refused.
 
 The plan radius of the tensioner points and the top elevation are caller
 inputs (``BRIDGE_KEYS``); :func:`source_tensioner_geometry` reads them from
@@ -55,7 +59,9 @@ MODULAR_BRIDGE_GAPS = (
     "anchor at the riser base height",
     "the case wave is written as one regular train 'Wave 1' (type, height, period, heading); "
     "the stream-function order of the source (5) is not carried, so the generator's default "
-    "applies; a non-zero current is refused: the case holds no current direction or profile",
+    "applies",
+    "the current profile is written without its rotation column; a profile with a non-zero "
+    "rotation is refused",
 )
 
 
@@ -90,6 +96,36 @@ def source_tensioner_geometry(row: dict[str, Any]) -> dict[str, float]:
             "riser_base_elevation_m": elevation("Flex Joint")}
 
 
+def _current(current: dict[str, Any]) -> dict[str, Any]:
+    speed = _number("current reference_speed_m_per_s", current["reference_speed_m_per_s"])
+    if speed < 0:
+        raise ValueError(f"current reference speed {speed} m/s must not be negative")
+    direction = current.get("reference_direction_deg")
+    profile = current.get("profile_depth_m_factor_rotation_deg")
+    if direction is None or profile is None:
+        if speed != 0.0:
+            raise ValueError(f"current reference speed {speed} m/s is not written: the case holds "
+                             "no current direction and profile")
+        return {"speed": speed, "direction": 0}
+    direction = _number("current reference_direction_deg", direction)
+    if not isinstance(profile, (list, tuple)) or len(profile) < 2:
+        raise ValueError("current profile needs two or more (depth, factor, rotation) rows")
+    rows = []
+    for row in profile:
+        if not isinstance(row, (list, tuple)) or len(row) != 3:
+            raise ValueError(f"current profile row {row!r} is not (depth, factor, rotation)")
+        depth, factor, rotation = (_number("current profile value", v) for v in row)
+        if depth < 0 or factor < 0:
+            raise ValueError(f"current profile row {row!r}: depth and factor must not be negative")
+        if rotation != 0.0:
+            raise ValueError(f"current profile row {row!r}: a non-zero rotation is not written "
+                             "(the modular current carries no rotation column)")
+        if rows and depth <= rows[-1][0]:
+            raise ValueError("current profile depths must be increasing")
+        rows.append([depth, factor])
+    return {"speed": speed, "direction": direction, "profile": rows}
+
+
 def initial_link_tension(table: list[list[float]], length: float) -> float:
     """Tension (kN) at ``length`` (m) in a length-tension table, linear between rows."""
     for (x0, t0), (x1, t1) in zip(table, table[1:]):
@@ -113,7 +149,9 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
         ValueError: A bridge key is missing, unknown or not a finite number,
             the case has no riser length (a varied water depth), the riser
             base would lie below the seabed, or the generated link length
-            is outside the cited tensioner table.
+            is outside the cited tensioner table, or the case current has a
+            non-zero speed without a direction and a profile, or a profile
+            the bridge cannot write (see the module docstring).
     """
     validate_case_spec(case)
     missing = [k for k in BRIDGE_KEYS if k not in bridge]
@@ -169,10 +207,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
             "length_tension": table, "damping": t["damping_kn_s_m"]})
     seg = min(b["segment_length_m"], length)
     wave, current = env["wave"], env["current"]
-    speed = _number("current reference_speed_m_per_s", current["reference_speed_m_per_s"])
-    if speed != 0.0:
-        raise ValueError(f"current reference speed {speed} m/s is not written: the case holds "
-                         "no current direction and profile")
+    written_current = _current(current)
     trains = [{"name": "Wave 1", "type": wave["type"],
                "height": _number("wave height_m", wave["height_m"]),
                "period": _number("wave period_s", wave["period_s"]),
@@ -188,7 +223,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
                        "stiffness": {"normal": b["seabed_normal_stiffness_kn_m_m2"],
                                      "shear": b["seabed_shear_stiffness_kn_m_m2"]}},
             "waves": {"trains": trains},
-            "current": {"speed": speed, "direction": 0},
+            "current": written_current,
             "wind": {"speed": 0, "direction": 0},
         },
         "riser": {

@@ -291,7 +291,7 @@
     },
     {
       "id": "sw_australia_cape_naturaliste_02",
-      "label": "South West Australia, off Cape Naturaliste, WA DoT Directional Waverider Cape Naturaliste 02 (33.535S 114.765E, 50 m water depth)",
+      "label": "South West Australia, off Cape Naturaliste, WA DoT Directional Waverider Cape Naturaliste 02 (33.535S 114.764E, 50 m water depth)",
       "transcribed_region": "not transcribed: Hs-Tp counts computed from the WA Department of Transport delayed-mode wave parameter files, held as the hourly extract data/wave_scatter/series/dotwa_cape_naturaliste_02_2011_2020_hourly.csv",
       "bounds": {
         "west_lon_deg": 114.7645,
