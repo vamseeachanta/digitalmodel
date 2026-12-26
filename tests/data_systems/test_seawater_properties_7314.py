@@ -97,7 +97,7 @@ def test_worked_matrix_three_temperatures_by_three_depths():
     )
     assert len(cases) == 9
     first = cases[0]
-    assert first["case_id"] == "sw-t04-d0100"
+    assert first["case_id"] == "sw-t4-d100"
     water = first["environment"]["water"]
     assert water["depth_m"] == 100.0
     assert water["density_kg_m3"] == 1027.8336
@@ -105,3 +105,10 @@ def test_worked_matrix_three_temperatures_by_three_depths():
     assert water["absolute_salinity_g_kg"] == 35.16504
     assert water["source"] == "ITTC 7.5-02-01-03 (2011) Table 3"
     assert {c["environment"]["water"]["temperature_c"] for c in cases} == {4.0, 15.0, 30.0}
+
+
+def test_fractional_depths_keep_distinct_case_ids():
+    cases = seawater_environment_cases(temperatures_c=[15.0], water_depths_m=[100.1, 100.4])
+    assert [c["case_id"] for c in cases] == ["sw-t15-d100.1", "sw-t15-d100.4"]
+    with pytest.raises(ValueError, match="must not repeat"):
+        seawater_environment_cases(temperatures_c=[15.0], water_depths_m=[100.0, 100.0])

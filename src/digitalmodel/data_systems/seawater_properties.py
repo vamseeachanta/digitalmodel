@@ -41,6 +41,12 @@ _FIELDS = (
 )
 
 
+def _tag(value: float) -> str:
+    """Write ``value`` with ``:g`` when that reads back exactly, else with ``repr``."""
+    text = f"{float(value):g}"
+    return text if float(text) == float(value) else repr(float(value))
+
+
 def seawater_at(temperature_c: float, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
     """Return the Table 3 row at ``temperature_c`` (degC), with its citation.
 
@@ -65,7 +71,10 @@ def seawater_environment_cases(
 
     Each case carries ``environment.water`` with the depth, the Table 3
     properties at that temperature and the source locator. Cases run in
-    temperature order, then depth order.
+    temperature order, then depth order. ``case_id`` is
+    ``sw-t<temperature>-d<depth>`` with each number written exactly, so
+    distinct depths (for example 100.1 and 100.4 m) give distinct IDs; a
+    matrix whose IDs repeat (a repeated input) is refused.
     """
     if any(depth <= 0 for depth in water_depths_m):
         raise ValueError("water depth must be positive")
@@ -74,9 +83,12 @@ def seawater_environment_cases(
         row = seawater_at(temperature, directory)
         water = {"depth_m": float(depth), **{key: row[key] for key in _FIELDS}, "source": SOURCE}
         cases.append({
-            "case_id": f"sw-t{round(temperature):02d}-d{round(depth):04d}",
+            "case_id": f"sw-t{_tag(temperature)}-d{_tag(depth)}",
             "environment": {"water": water},
         })
+    ids = [case["case_id"] for case in cases]
+    if len(set(ids)) != len(ids):
+        raise ValueError("temperatures and water depths must not repeat")
     return cases
 
 
