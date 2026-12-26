@@ -103,8 +103,23 @@ class RiserString:
     seawater_density_kg_m3: float = 1025.0
 
     def __post_init__(self) -> None:
-        if not self.joints or any(length <= 0 for _, length in self.joints):
+        if not self.joints:
             raise ValueError("joints must be non-empty with positive lengths")
+        try:
+            for _, length in self.joints:
+                _v.positive("joint length_m", length)
+            _v.positive("water_depth_m", self.water_depth_m)
+            _v.non_negative("lower_flex_joint_height_m", self.lower_flex_joint_height_m)
+            _v.non_negative("drill_floor_height_m", self.drill_floor_height_m)
+            _v.non_negative("lower_flex_joint_stiffness_nm_rad", self.lower_flex_joint_stiffness_nm_rad)
+            _v.non_negative("upper_flex_joint_stiffness_nm_rad", self.upper_flex_joint_stiffness_nm_rad)
+            _v.positive("seawater_density_kg_m3", self.seawater_density_kg_m3)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from None
+        if not math.isfinite(self.length_m):
+            raise ValueError("the total riser length must be finite")
+        if self.waterline_z_m <= 0:
+            raise ValueError("the lower flex joint must sit below mean sea level")
         if self.length_m <= self.waterline_z_m:
             raise ValueError("the riser must reach above mean sea level")
 
@@ -206,9 +221,19 @@ def minimum_tension(
     Eq. (3.1) is the wire-rope form. Direct-acting cylinders need the extra rod
     and ring terms of Eq. (3.3), which depend on rig data.
     """
+    for name, count in (("tensioners", tensioners), ("failed", failed)):
+        if isinstance(count, (bool, np.bool_)) or not isinstance(count, (int, np.integer)):
+            raise ValueError(f"{name} must be a whole number, got {count!r}")
     if not 0 <= failed < tensioners:
         raise ValueError("failed must be at least 0 and less than tensioners")
-    if not 0 < reduction_factor <= 1:
+    try:
+        mud_density_kg_m3 = _v.non_negative("mud_density_kg_m3", mud_density_kg_m3)
+        reduction_factor = _v.positive("reduction_factor", reduction_factor)
+        weight_factor = _v.positive("weight_factor", weight_factor)
+        buoyancy_factor = _v.non_negative("buoyancy_factor", buoyancy_factor)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
+    if reduction_factor > 1:
         raise ValueError("reduction_factor must be in (0, 1]")
     rho_w = string.seawater_density_kg_m3
     steel = foam = 0.0
@@ -225,7 +250,10 @@ def minimum_tension(
     mud = bore * G * (mud_density_kg_m3 * mud_head - rho_w * string.waterline_z_m)
     ring = steel * weight_factor - foam * buoyancy_factor + mud
     vertical = ring * tensioners / (tensioners - failed)
-    return MinimumTension(steel, foam, mud, ring, vertical, vertical / reduction_factor)
+    budget = (steel, foam, mud, ring, vertical, vertical / reduction_factor)
+    if not all(math.isfinite(value) for value in budget):
+        raise ValueError("the tension budget is not finite for these inputs")
+    return MinimumTension(*budget)
 
 
 @dataclass(frozen=True)
@@ -546,8 +574,18 @@ class OffsetWindow:
 
 
 def shedding_frequency_hz(speed_m_s: float, diameter_m: float, strouhal: float = 0.2) -> float:
-    """Vortex shedding frequency St U / D. The Strouhal number is an input."""
-    if diameter_m <= 0 or speed_m_s < 0:
-        raise ValueError("diameter_m must be positive and speed_m_s non-negative")
-    _v.positive("strouhal", strouhal)
-    return strouhal * speed_m_s / diameter_m
+    """Vortex shedding frequency St U / D. The Strouhal number is an input.
+
+    Speed [m/s] >= 0, diameter [m] > 0 and the Strouhal number > 0 are finite
+    real scalars; booleans, text and a result that overflows raise ValueError.
+    """
+    try:
+        speed = _v.non_negative("speed_m_s", speed_m_s)
+        diameter = _v.positive("diameter_m", diameter_m)
+        st = _v.positive("strouhal", strouhal)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
+    frequency = st * speed / diameter
+    if not math.isfinite(frequency):
+        raise ValueError("shedding frequency is not finite for these inputs")
+    return frequency

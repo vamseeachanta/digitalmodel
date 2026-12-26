@@ -1,0 +1,137 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+"""liquefaction worked by hand, and finding F35 (#7103, revision R).
+
+Seed-Idriss simplified procedure as held in the module (Youd et al. 2001):
+  rd     = 1 - 0.00765 z (z <= 9.15 m); 1.174 - 0.0267 z (<= 23 m);
+           0.744 - 0.008 z (<= 30 m); 0.5 beyond
+  CSR    = 0.65 (a_max/g) (sigma_v / sigma_v') rd
+  CRR7.5 = 1/(34 - N) + N/135 + 50/(10 N + 45)^2 - 1/200, N = (N1)60cs < 30
+  MSF    = 174 / Mw^2.56;  FS = CRR7.5 / CSR x MSF x K_sigma
+
+Synthetic profile (not a site or a published case), a_max 0.25 g, Mw 7.0:
+  z = 6 m,  sigma_v 110 kPa, sigma_v' 70 kPa,  N 15: rd 0.9541
+  z = 12 m, sigma_v 220 kPa, sigma_v' 130 kPa, N 25: rd 0.8536
+  z = 25 m, sigma_v 460 kPa, sigma_v' 250 kPa, N 32: rd 0.544, CRR cap 2.0
+
+F35: the public scalar checks read a boolean as a number (True as Mw 1 gives
+MSF 174), returned NaN or 0.0 for a NaN or infinite magnitude, sigma_v' or
+(N1)60cs, raised OverflowError for an integer too large for a float and
+TypeError for text; assess_liquefaction returned a NaN factor of safety for a
+NaN sigma_v', "fail" for a NaN required factor, and TypeError or KeyError for a
+malformed layer list. Each is now ValueError.
+"""
+
+import math
+
+import numpy as np
+import pytest
+
+from digitalmodel.geotechnical.liquefaction import (
+    assess_liquefaction,
+    cyclic_resistance_ratio_75,
+    cyclic_stress_ratio,
+    magnitude_scaling_factor,
+    stress_reduction_factor,
+)
+
+LAYERS = [
+    {"depth_m": 6.0, "sigma_v_kpa": 110.0, "sigma_v_eff_kpa": 70.0, "N1_60cs": 15.0},
+    {"depth_m": 12.0, "sigma_v_kpa": 220.0, "sigma_v_eff_kpa": 130.0, "N1_60cs": 25.0},
+    {"depth_m": 25.0, "sigma_v_kpa": 460.0, "sigma_v_eff_kpa": 250.0, "N1_60cs": 32.0},
+]
+NAN, INF, BIG = math.nan, math.inf, 10**400
+
+
+def test_stress_reduction_factor_by_hand():
+    assert stress_reduction_factor(6.0) == pytest.approx(0.9541, rel=1e-12)
+    assert stress_reduction_factor(12.0) == pytest.approx(0.8536, rel=1e-12)
+    assert stress_reduction_factor(25.0) == pytest.approx(0.544, rel=1e-12)
+    assert stress_reduction_factor(31.0) == 0.5
+
+
+def test_crr_and_msf_by_hand():
+    # N 15: 1/19 + 15/135 + 50/195^2 - 0.005
+    assert cyclic_resistance_ratio_75(15.0) == pytest.approx(
+        1 / 19 + 1 / 9 + 50 / 38025 - 0.005, rel=1e-12)
+    assert cyclic_resistance_ratio_75(15.0) == pytest.approx(0.160058, abs=5e-7)
+    assert cyclic_resistance_ratio_75(30.0) == 2.0
+    assert magnitude_scaling_factor(7.0) == pytest.approx(174 / 7**2.56, rel=1e-12)
+    assert magnitude_scaling_factor(7.0) == pytest.approx(1.194258, abs=5e-7)
+
+
+def test_three_layer_profile_by_hand():
+    result = assess_liquefaction(0.25, 7.0, LAYERS)
+    msf = 174 / 7**2.56
+    want_csr = [0.65 * 0.25 * 110 / 70 * 0.9541, 0.65 * 0.25 * 220 / 130 * 0.8536,
+                0.65 * 0.25 * 460 / 250 * 0.544]
+    want_crr = [1 / 19 + 1 / 9 + 50 / 195**2 - 0.005, 1 / 9 + 25 / 135 + 50 / 295**2 - 0.005, 2.0]
+    for layer, csr, crr in zip(result.layers, want_csr, want_crr):
+        assert layer.csr == pytest.approx(csr, rel=1e-12)
+        assert layer.crr75 == pytest.approx(crr, rel=1e-12)
+        assert layer.factor_of_safety == pytest.approx(crr / csr * msf, rel=1e-12)
+    assert [x.liquefies for x in result.layers] == [True, False, False]
+    assert result.governing_depth_m == 6.0
+    assert result.governing_factor_of_safety == pytest.approx(0.784572, abs=5e-7)
+    assert result.screening_status == "fail"
+
+
+def test_numpy_integer_gives_the_python_number_answer():
+    assert magnitude_scaling_factor(np.int64(7)) == pytest.approx(magnitude_scaling_factor(7.0), rel=1e-15)
+    assert type(magnitude_scaling_factor(np.int64(7))) is float
+    assert stress_reduction_factor(np.float64(6.0)) == stress_reduction_factor(6.0)
+
+
+@pytest.mark.parametrize("bad", [True, NAN, INF, BIG, "7"])
+def test_f35_magnitude_is_refused(bad):
+    with pytest.raises(ValueError, match="magnitude"):
+        magnitude_scaling_factor(bad)
+
+
+@pytest.mark.parametrize("bad", [True, BIG, "5"])
+def test_f35_depth_is_refused(bad):
+    with pytest.raises(ValueError, match="depth_m"):
+        stress_reduction_factor(bad)
+
+
+@pytest.mark.parametrize("bad", [True, NAN, INF, BIG, "15"])
+def test_f35_blow_count_is_refused(bad):
+    with pytest.raises(ValueError, match="n1_60cs"):
+        cyclic_resistance_ratio_75(bad)
+
+
+@pytest.mark.parametrize("name, bad", [
+    ("sigma_v_eff_kpa", NAN), ("sigma_v_eff_kpa", INF), ("sigma_v_eff_kpa", "50"),
+    ("pga_g", True), ("sigma_v_kpa", BIG), ("rd", True),
+])
+def test_f35_stress_ratio_input_is_refused(name, bad):
+    args = dict(pga_g=0.25, sigma_v_kpa=110.0, sigma_v_eff_kpa=70.0, rd=0.9541)
+    args[name] = bad
+    with pytest.raises(ValueError, match=name):
+        cyclic_stress_ratio(**args)
+
+
+@pytest.mark.parametrize("name, bad", [
+    ("pga_g", True), ("magnitude", NAN), ("required_factor_of_safety", NAN),
+    ("required_factor_of_safety", True), ("k_sigma", BIG),
+])
+def test_f35_assess_scalar_is_refused(name, bad):
+    args = dict(pga_g=0.25, magnitude=7.0, layers=LAYERS)
+    args[name] = bad
+    with pytest.raises(ValueError, match=name):
+        assess_liquefaction(**args)
+
+
+@pytest.mark.parametrize("key, bad", [
+    ("sigma_v_eff_kpa", NAN), ("N1_60cs", True), ("depth_m", "6"),
+])
+def test_f35_layer_value_is_refused(key, bad):
+    layer = dict(LAYERS[0], **{key: bad})
+    with pytest.raises(ValueError, match=key):
+        assess_liquefaction(0.25, 7.0, [layer])
+
+
+@pytest.mark.parametrize("bad", [{"a": 1}, "layer", [1.0], [{"depth_m": 6.0}]])
+def test_f35_malformed_layers_are_refused(bad):
+    with pytest.raises(ValueError, match="layer"):
+        assess_liquefaction(0.25, 7.0, bad)

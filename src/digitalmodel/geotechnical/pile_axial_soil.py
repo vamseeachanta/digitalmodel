@@ -9,7 +9,9 @@ the resolver of :mod:`digitalmodel.geotechnical.pipe_soil_inputs`.
 
 :func:`pile_axial_soil_profile` turns a profile into a uniform clay soil
 profile for :func:`digitalmodel.geotechnical.pile_axial_cases.expand_cases`:
-Su = su_mudline + gradient * z (API RP 2GEO (2011) Sec. 8.1.3 then applies).
+Su = su_mudline + gradient * z. The API alpha method of
+:func:`digitalmodel.geotechnical.piles.skin_friction_clay` then applies
+(API RP 2GEO (2011) Sec. 8.1.3, locator assumed, not read).
 The submerged unit weight is given by the caller with its source where no row
 holds it: the module holds no unit weight of its own. A profile without an su
 law over depth is refused with the gap named.

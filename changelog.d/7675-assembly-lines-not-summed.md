@@ -1,0 +1,1 @@
+- Subsea lift structures: `assembly_totals` refuses a spar buoy with no cylinders or with an inner diameter above the outer, which gave a negative displaced volume (follow-up to #7675).
