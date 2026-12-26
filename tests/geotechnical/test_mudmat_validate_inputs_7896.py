@@ -153,3 +153,33 @@ def test_width_equal_to_length_within_rounding_is_square():
     assert math.isclose(result.effective_area_m2, 0.09, rel_tol=1e-9)
     with pytest.raises(ValueError, match="shorter plan dimension"):
         mudmat_bearing_capacity(**base(width_b_m=0.301, length_l_m=0.3))
+
+
+@pytest.mark.parametrize("kind", [np.int32, np.int64, float])
+@pytest.mark.parametrize(
+    "argument,value,condition",
+    [
+        ("undrained_shear_strength_kpa", -1, "undrained"),
+        ("effective_cohesion_kpa", -1, "drained"),
+        ("interface_friction_angle_deg", -1, "drained"),
+        ("interface_friction_angle_deg", 90, "drained"),
+    ],
+)
+def test_validated_value_then_meets_the_5990_sign_check(argument, value, condition, kind):
+    """common.validate converts the value; the #5990 check then refuses its sign.
+
+    Merging #8379 into this change keeps both: a NumPy integer passes validate
+    as a float, and a negative strength or an interface angle outside [0, 90)
+    deg is still refused, naming the argument.
+    """
+    with pytest.raises(ValueError, match=argument):
+        mudmat_bearing_capacity(**base(condition=condition, **{argument: kind(value)}))
+
+
+@pytest.mark.parametrize("kind", [np.int32, np.int64, float])
+def test_friction_angle_at_90_deg_is_refused_after_validate(kind):
+    """phi = 90 deg passes validate.non_negative and is refused by the #5990 limit."""
+    with pytest.raises(ValueError, match="below 90 deg"):
+        bearing_capacity_factors(kind(90))
+    with pytest.raises(ValueError, match="below 90 deg"):
+        mudmat_bearing_capacity(**base(condition="drained", friction_angle_deg=kind(90)))
