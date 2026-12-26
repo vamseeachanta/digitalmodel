@@ -11,7 +11,8 @@ public model inputs: ElastoDyn PtfmMass, the workbook's Floating Tower
 Properties and its RNA row. It differs from Table 1, chiefly through the tower.
 ``mass_basis`` quantifies the effect on the still-water equilibrium by
 repeating it with only the mass replaced by the published value (centre of
-mass, inertia, hydrostatics and mooring unchanged).
+mass, inertia, hydrostatics and mooring unchanged). The disposition sentence is
+written from the computed signs and tolerance flags, not fixed wording (F45).
 """
 
 from __future__ import annotations
