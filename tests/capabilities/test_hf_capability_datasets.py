@@ -498,11 +498,16 @@ def test_committed_sloshing_sidecar_cardinalities_and_edges():
     screen = tables["sloshing_resonance_screen"]()
     assert len(screen) == 49
     assert screen[0]["fill_depth_m"] == 2.0 and screen[-1]["fill_depth_m"] == 26.0
-    for r in screen:  # band edge counts as in band (resonance_check uses <=)
-        lo, hi = 12.0 * (1 - 0.15), 12.0 * (1 + 0.15)
-        inside = (r["first_mode_period_s"] >= lo or np.isclose(
-            r["first_mode_period_s"], lo, rtol=1e-9)) and r["first_mode_period_s"] <= hi
-        assert r["resonant"] is bool(inside)
+    # docs/lookup/sloshing H4, applied to the 40 m cylinder. Compare the
+    # unrounded period to the band before rounding the exported column.
+    k = 1.84118378 / 20
+    for i, r in enumerate(screen):
+        h = 2 + i / 2
+        period = 2 * np.pi / np.sqrt(9.80665 * k * np.tanh(k * h))
+        assert r["fill_depth_m"] == h
+        assert r["fill_pct"] == round(100 * h / 26)
+        assert r["first_mode_period_s"] == round(period, 2)
+        assert r["resonant"] is bool(10.2 <= period <= 13.8)
 
 
 def test_committed_sloshing_curve_x_is_h_over_lc_for_every_shape():
@@ -522,3 +527,100 @@ def test_committed_sloshing_curve_x_is_h_over_lc_for_every_shape():
     assert ell[0] == 0.0333 and ell[-1] == 0.5
     hor = [r["fill_ratio"] for r in by_shape["horizontal-cylinder"]]
     assert hor == pytest.approx([0.05 * i for i in range(1, 16)], abs=1e-9)
+
+
+@pytest.mark.parametrize("shapes", [[], {}, ""])
+def test_sloshing_requires_shapes(shapes):
+    with pytest.raises(ValueError, match="shapes"):
+        builder.sloshing_master_curve_rows({"shapes": shapes})
+
+
+@pytest.mark.parametrize("curve", [((0.1, 1.0),), [{0: 0.1, 1: 1.0}], [None]])
+def test_sloshing_requires_a_list_of_pairs(curve):
+    doc = _sloshing_doc()
+    doc["shapes"][0]["curve"] = curve
+    with pytest.raises(ValueError, match="curve"):
+        builder.sloshing_master_curve_rows(doc)
+
+
+@pytest.mark.parametrize("field", ["shapes", "curve", "resonance"])
+def test_sloshing_refuses_duplicate_observations(field):
+    doc = _sloshing_doc()
+    records = doc["shapes"][0]["curve"] if field == "curve" else doc[field]
+    records.append(records[0])
+    project = (builder.sloshing_resonance_rows if field == "resonance"
+               else builder.sloshing_master_curve_rows)
+    with pytest.raises(ValueError, match="duplicate"):
+        project(doc)
+
+
+@pytest.mark.parametrize("shape,lc,x", [
+    ("horizontal-cylinder", "D", 1.0),
+    ("elliptical", "W", 1 / 1.5),
+    ("elliptical", "W", 1e308),
+])
+def test_sloshing_equivalent_rectangle_requires_a_free_surface(shape, lc, x):
+    doc = {"shapes": [{"key": shape, "lc": lc, "curve": [[x, 1.0]]}]}
+    with pytest.raises(ValueError, match="fill_ratio"):
+        builder.sloshing_master_curve_rows(doc)
+
+
+@pytest.mark.parametrize("record", [
+    {"h": np.nextafter(26.0, 27.0), "fillpct": 100},
+    {"h": 1e308}, {"fillpct": 101}, {"fillpct": 8.1}, {"fillpct": 99},
+    {"resonant": True}, {"cyl": 12.0, "resonant": False},
+])
+def test_sloshing_screen_refuses_contradictory_rows(record):
+    doc = _sloshing_doc()
+    doc["resonance"][0].update(record)
+    with pytest.raises(ValueError, match="fillpct|depth|resonant"):
+        builder.sloshing_resonance_rows(doc)
+
+
+@pytest.mark.parametrize("period", [10.2, 13.8])
+@pytest.mark.parametrize("flag", [True, False])
+def test_sloshing_screen_preserves_ambiguous_rounded_flags(period, flag):
+    # Both sides of 12 s +/- 15% can round to the same hundredth of a second.
+    doc = _sloshing_doc()
+    doc["resonance"][0].update(h=26, fillpct=100, cyl=period, resonant=flag)
+    doc["resonance"][1].update(h=0.1, fillpct=0)
+    rows = builder.sloshing_resonance_rows(doc)
+    assert rows[0]["resonant"] is flag
+    assert [row["fill_pct"] for row in rows] == [100, 0]
+
+
+@pytest.mark.parametrize("shape,lc,omega", [
+    ("rectangular", "D", 0.7),
+    ("elliptical", "L", 1.0),
+    ("rectangular", "L", 1e308),
+    ("upright-cylinder", "D", 2.0),
+    ("horizontal-cylinder", "D", 1.9501),
+])
+def test_sloshing_curve_refuses_wrong_length_or_impossible_frequency(shape, lc, omega):
+    doc = {"shapes": [{"key": shape, "lc": lc, "curve": [[0.1, omega]]}]}
+    with pytest.raises(ValueError, match="lc|omega1"):
+        builder.sloshing_master_curve_rows(doc)
+
+
+def test_sloshing_screen_rounds_percent_in_generator_order():
+    # _resonance_series: 100 * 23 / 40 = 57.5 rounds to 58.
+    doc = _sloshing_doc()
+    doc["meta"].update(tank_h=40, tol=0)
+    doc["resonance"] = [{"h": 23, "fillpct": 58, "cyl": 12, "resonant": True}]
+    assert builder.sloshing_resonance_rows(doc)[0]["fill_pct"] == 58
+
+
+@pytest.mark.parametrize("key,lc,limit", [
+    ("rectangular", "L", round(np.sqrt(np.pi), 4)),
+    ("upright-cylinder", "D", round(np.sqrt(2 * 1.84118378), 4)),
+    ("horizontal-cylinder", "D", 1.95),
+    ("elliptical", "W", 1.95),
+])
+def test_sloshing_curve_frequency_limits(key, lc, limit):
+    # docs/lookup/sloshing H1/H4 in deep water and _norm_curve's chart cutoff.
+    point = [0.5, limit]
+    doc = {"shapes": [{"key": key, "lc": lc, "curve": [point]}]}
+    assert builder.sloshing_master_curve_rows(doc)[0]["omega1"] == limit
+    point[1] = np.nextafter(limit, np.inf)
+    with pytest.raises(ValueError, match="omega1"):
+        builder.sloshing_master_curve_rows(doc)

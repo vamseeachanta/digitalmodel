@@ -66,10 +66,13 @@ SOURCES = {
     "sloshing_master_curve": (
         "structural/sloshing-explorer.json",
         "scripts/capabilities/build_sloshing_explorer.py",
-        "Linear first-mode curves; fill_ratio is h/Lc for every shape; "
-        "horizontal-cylinder and elliptical use the equivalent-rectangle method, "
-        "stated good over fill fraction F 0.15-0.75, and their 4 rows at "
-        "F = 0.05 and 0.10 lie outside it; Omega1 rounded to 4 decimals.",
+        "Linear first-mode curves. For every shape fill_ratio is h/Lc and "
+        "omega1 is dimensionless (angular frequency times sqrt(Lc/g)), rounded "
+        "to 4 decimals. The horizontal-cylinder and elliptical curves use an "
+        "equivalent rectangle. The engine gives a mid-fill range of F 0.15-0.75. "
+        "The 4 rows at F = 0.05 and 0.10 lie outside it. Accuracy across this "
+        "range is not established. See docs/lookup/sloshing/README.md H7 for "
+        "the conflicting half-full cylinder estimates.",
     ),
     "sloshing_resonance_screen": (
         "structural/sloshing-explorer.json",
