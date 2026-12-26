@@ -360,3 +360,99 @@ def test_bad_thruster_fields_refused(field, value):
 def test_thrusters_must_be_thruster_objects(thrusters):
     with pytest.raises(TypeError, match=r"^thrusters"):
         allocate_thrust(thrusters, (10.0, 0.0, 0.0))
+
+
+# After-merge read of #7632.
+@pytest.mark.parametrize("d", [1.001e-4, 1.02e-4, 1.065e-4])
+def test_demand_just_past_the_widest_margin_gives_a_value(d):
+    # CHANGES 1: 150 + d needs 50 x d kN per thruster past its limit, under 1e-4 kN.
+    # Main raised "Inequality constraints incompatible" here. Each limit is exceeded by
+    # at most 1e-4 kN, so cost <= (100 + 1e-4)^2 + (50 + 1e-4)^2 = 12500.03.
+    a = allocate_thrust(_pair(), (150.0 + d, 0.0, 0.0))
+    assert a.feasible and _within_limits(a, {"T1": 100.0, "T2": 50.0})
+    assert sum(f[0] for f in a.thrust_kN.values()) == pytest.approx(150.0 + d, abs=1e-9)
+    assert 12500.0 < a.cost <= 12500.03
+
+
+def test_sweep_across_the_old_runtime_error_band_never_raises():
+    # 1.0e-4 to 1.1e-4 in 0.5e-6 steps: a value or infeasible, never a RuntimeError.
+    feasible = []
+    for d in np.linspace(1.0e-4, 1.1e-4, 21):
+        a = allocate_thrust(_pair(), (150.0 + d, 0.0, 0.0))
+        if a.feasible:
+            assert _within_limits(a, {"T1": 100.0, "T2": 50.0}) and a.cost <= 12500.03
+        feasible.append(a.feasible)
+    # Feasible ends no later than infeasible starts (no flip back).
+    assert feasible == sorted(feasible, reverse=True) and feasible[0]
+
+
+@pytest.mark.parametrize("d", [5.025e-5, 5.1e-5, 5.35e-5])
+def test_rate_limit_just_past_the_widest_margin_gives_a_value(d):
+    # CHANGES 1: 30 - d each falls 2 d short of 60 kN, under 1e-4 kN; main raised
+    # "Positive directional derivative for linesearch". Result (30, 30), cost 1800.
+    a = allocate_thrust(_pair(), (60.0, 0.0, 0.0), previous_kN=_ZERO,
+                        max_change_kN=(30.0 - d, 30.0 - d))
+    assert a.feasible
+    for name in ("T1", "T2"):
+        assert a.thrust_kN[name] == pytest.approx((30.0, 0.0), abs=1e-4)
+        assert math.hypot(*a.thrust_kN[name]) <= 30.0 - d + 1e-4
+    assert a.cost == pytest.approx(1800.0, rel=1e-6)
+
+
+_HELD = dict(zip(_NAMES, ((42.5, 5.0), (32.5, 5.0), (42.5, 35.0), (32.5, 35.0))))
+
+
+@pytest.mark.parametrize("d, feasible", [(0.0, True), (5e-5, True), (9e-5, True),
+                                         (1.1e-4, False), (1.9e-3, False)])
+def test_held_thrusters_meet_the_force_balance_within_the_stated_tolerance(d, feasible):
+    # CHANGES 2: every thruster held at Fx 150, Fy 80, Mz -2000. A demand Fx 150 + d misses
+    # the force balance by d; the docstring allows 1e-6 x 100 = 1e-4 kN. Main returned
+    # feasible at d = 1.9e-3 (its tolerance was 1e-6 x 2000 = 2e-3 kN, set by the moment).
+    a = allocate_thrust(_four_azimuths(), (150.0 + d, 80.0, -2000.0), previous_kN=_HELD,
+                        max_change_kN=(0, 0, 0, 0))
+    assert a.feasible is feasible
+    if feasible:
+        assert a.cost == pytest.approx(8225.0, rel=1e-12)
+
+
+def test_held_thruster_moment_tolerance_follows_check_balance():
+    # Moment row: 1e-6 x max(100, 2000) = 2e-3 kN m allowed; 1e-3 is held, 3e-3 is not.
+    ok = allocate_thrust(_four_azimuths(), (150.0, 80.0, -2000.0 + 1e-3), previous_kN=_HELD,
+                         max_change_kN=(0, 0, 0, 0))
+    assert ok.feasible
+    no = allocate_thrust(_four_azimuths(), (150.0, 80.0, -2000.0 + 3e-3), previous_kN=_HELD,
+                         max_change_kN=(0, 0, 0, 0))
+    assert not no.feasible
+
+
+_A = np.array([[1.0, 1.0]])
+
+
+@pytest.mark.parametrize("field, value", [
+    ("b_eq", np.array([np.nan])), ("b_eq", [None]), ("b_eq", np.array([True])),
+    ("b_eq", np.array([1], dtype="timedelta64[s]")), ("b_eq", [np.timedelta64(1, "s")]),
+    ("b_eq", np.array([1 + 0j])), ("b_eq", np.ma.masked_array([1.0], mask=[True])),
+    ("b_eq", ["1"]), ("cost_w", np.array([1.0, np.inf])), ("cost_w", [True, 1.0]),
+    ("cost_w", [1.0, -1.0]), ("eq_tol", np.nan), ("eq_tol", -1.0), ("eq_tol", True),
+    ("a_eq", np.array([[1.0, np.nan]])), ("b_ub", [np.datetime64("2026-01-01")]),
+])
+def test_least_cost_refuses_bad_inputs(field, value):
+    from digitalmodel.marine_ops.dp_thrust_allocation import _least_cost
+    args = {"a_ub": np.zeros((1, 2)), "b_ub": np.ones(1), "a_eq": _A, "b_eq": np.ones(1),
+            "cost_w": np.ones(2), "eq_tol": 1e-6}
+    args[field] = value
+    with pytest.raises(ValueError, match=f"^{field} must"):
+        _least_cost(**args)
+
+
+def test_least_cost_accepts_numpy_integers_and_checks_shapes():
+    from digitalmodel.marine_ops.dp_thrust_allocation import _least_cost
+    # x1 + x2 = 1 at least x1^2 + x2^2: (0.5, 0.5), integer arrays as given.
+    z = _least_cost(np.zeros((1, 2), dtype=np.int64), np.ones(1, dtype=np.int32),
+                    np.ones((1, 2), dtype=np.int8), np.ones(1, dtype=np.uint64),
+                    np.ones(2, dtype=np.int16), np.float32(1e-6))
+    assert z == pytest.approx([0.5, 0.5], abs=1e-9)
+    with pytest.raises(ValueError, match="shape"):
+        _least_cost(np.zeros((1, 3)), np.ones(1), _A, np.ones(1), np.ones(2), 1e-6)
+    with pytest.raises(ValueError, match="shape"):
+        _least_cost(np.zeros((1, 2)), np.ones(1), _A, np.ones(1), np.array([1.0, 0.0]), 1e-6)

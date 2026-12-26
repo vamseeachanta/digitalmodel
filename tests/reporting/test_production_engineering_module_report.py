@@ -3,12 +3,15 @@
 
 """Hand-calculation oracle and delivery-integrity checks for the report (#7109)."""
 
+import datetime
 import hashlib
 import importlib.util
 import json
 import math
+import re
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -505,3 +508,206 @@ def test_report_records_revision_h_and_f22_f26():
                    "<b>F24, fixed (revision H).</b>", "<b>F25, open (revision H).</b>",
                    "<b>F26, open (revision H).</b>", "Table 3f.", "Table 4i.", "Table 4j."):
         assert marker in page
+
+
+def assert_reconciliation_oracle(rc, gg):
+    """Revision I: the confidence step and the recommendation lines by hand."""
+    lower = {"Green": "Amber", "Amber": "Red", "Red": "Red"}
+    no_flag = ("No QC, nonlinearity or model-to-test divergence flag was raised. "
+               "Proceed with nodal analysis calibration.")
+    names = [c["case"] for c in rc["cases"]]
+    assert names == ["no flag", "choke ratio 0.600 only (F27)", "divergence flagged"]
+    for case in rc["cases"]:
+        f = case["fields"]
+        # Scorer credits of revision F: 12 h, no endpoints, drawdown 0.8, separator < 0.8 WHP.
+        assert f["duration_hours"] >= 4.0 and f["separator_pressure_psi"] < 0.8 * f["flowing_wellhead_pressure_psi"]
+        assert case["qc_score"] == 25 + 15 + 20 + 15 + 10 == 85 and case["qc_confidence"] == "Green"
+        ratio = f["separator_pressure_psi"] / f["flowing_wellhead_pressure_psi"]
+        close(case["separator_ratio"], ratio)
+        assert case["nonlinearity_flags"] == (["choke_near_critical"] if ratio > 0.528 else [])
+        flagged = case["divergence"] >= 0.20
+        assert case["gigo_flagged"] is flagged
+        assert case["confidence"] == (lower[case["qc_confidence"]] if flagged else case["qc_confidence"])
+        if not flagged and not case["nonlinearity_flags"]:
+            assert case["recommendations"] == [no_flag]
+        else:
+            assert len(case["recommendations"]) == 1
+            assert "Proceed" not in case["recommendations"][0]
+    # The divergence comes from the revision H comparisons of the same records.
+    close(rc["cases"][0]["divergence"], gg["cases"][0]["divergence"])
+    close(rc["cases"][1]["divergence"], gg["cases"][0]["divergence"])
+    close(rc["cases"][2]["divergence"], gg["cases"][1]["divergence"])
+    assert "0.528" in rc["cases"][1]["recommendations"][0]
+    assert rc["cases"][2]["recommendations"][0].startswith("Model/test divergence 43%")
+
+
+def test_committed_reconciliation_matches_hand_rules(results):
+    assert_reconciliation_oracle(results["reconciliation"], results["gigo"])
+
+
+def test_api_replay_reconciliation_matches_hand_rules():
+    data = builder().calculate()
+    assert_reconciliation_oracle(data["reconciliation"], data["gigo"])
+
+
+def test_wrong_reconciliation_value_fails_oracle():
+    data = builder().calculate()
+    data["reconciliation"]["cases"][2]["confidence"] = "Green"
+    with pytest.raises(AssertionError):
+        assert_reconciliation_oracle(data["reconciliation"], data["gigo"])
+
+
+def test_report_records_revision_i_and_f27_f28():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F27, fixed (revision I).</b>", "<b>F28, open (revision I).</b>",
+                   "Table 3g.", "Table 4k.", "<td>I</td>"):
+        assert marker in page
+
+
+F20_RECON_TEXT = ("Since revision I (F27) the flag adds one recommendation line in "
+                  "<code>reconciliation_workflow</code>, and it does not change the "
+                  "confidence (F28). Changing the rule changes which tests receive that line.")
+
+
+def test_f20_bullet_matches_reconciliation_behaviour(results):
+    """After-merge read of #7666: the F20 bullet said the choke flag feeds no
+    recommendation, which F27 made false."""
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    f20 = next(li for li in page.split("<li>") if li.startswith("<b>F20, open"))
+    assert "feeds no recommendation" not in f20
+    assert F20_RECON_TEXT in f20
+    # The sentence is checked against the committed run: the choke-only case
+    # gets one choke line in place of the no-flag line, at the same confidence.
+    none, choke, _ = results["reconciliation"]["cases"]
+    assert none["nonlinearity_flags"] == [] and choke["nonlinearity_flags"] == ["choke_near_critical"]
+    assert len(choke["recommendations"]) == 1
+    assert choke["recommendations"][0].startswith("Separator-to-wellhead pressure ratio is above")
+    assert choke["recommendations"] != none["recommendations"]
+    assert choke["confidence"] == choke["qc_confidence"] == none["confidence"]
+
+
+# Revision J: marginal well economics and the engine route, by closed form.
+def annuity(months, rate=0.10):
+    r = (1.0 + rate) ** (1.0 / 12.0) - 1.0
+    return (1.0 - (1.0 + rate) ** (-months / 12.0)) / r
+
+
+def assert_economics_oracle(ec):
+    days = 365.25 / 12.0
+    net_price = 70.0 * (1.0 - 0.125)
+    keep, shut, plug = ec["cases"]
+    month1 = 3.0 * days * net_price - 300.0
+    close(keep["month1_net_cash_usd"], month1)
+    close(keep["npv_keep_usd"], month1 * annuity(12) - 30000.0 / 1.1, rel=1e-10)
+    close(keep["npv_shut_in_usd"], -30000.0 / 1.1, rel=1e-10)
+    assert keep["economic_limit_month"] is None and keep["decision"] == "keep"
+    close(shut["month1_net_cash_usd"], 0.5 * days * net_price - 1000.0)
+    close(shut["npv_shut_in_usd"], -200.0 * annuity(12) - 30000.0 / 1.1, rel=1e-10)
+    assert not shut["keep_offered"] and shut["decision"] == "shut_in"
+    close(plug["npv_shut_in_usd"], -500.0 * annuity(360) - 30000.0 * 1.1 ** -30, rel=1e-10)
+    assert plug["decision"] == "plug_now" and plug["npv_plug_now_usd"] == -30000.0
+    assert "no month of positive cash remains" in plug["rationale"]
+    breakeven = 300.0 / (3.0 * days * (1.0 - 0.125))
+    assert abs(ec["breakeven_usd_per_bbl"] - breakeven) <= ec["breakeven_tolerance"]
+    assert set(ec["refusals"]) == {"NaN oil price (F29)", "NaN discount rate (F29)",
+                                   "NaN workover cost (F30)", "NaN workover uplift (F30)",
+                                   "horizon True (F31)"}
+
+
+def test_committed_economics_match_closed_forms(results):
+    assert_economics_oracle(results["economics"])
+
+
+def test_api_replay_economics_match_closed_forms():
+    assert_economics_oracle(builder().calculate()["economics"])
+
+
+def test_wrong_economics_value_fails_oracle():
+    data = builder().calculate()
+    data["economics"]["cases"][0]["npv_keep_usd"] += 1.0
+    with pytest.raises(AssertionError):
+        assert_economics_oracle(data["economics"])
+
+
+def test_workflow_route_reproduces_revision_c_nodal_point(results):
+    wf, nodal = results["workflow"], results["vlp"]["nodal"]
+    close(wf["pi_bopd_psi"], 2000.0 * 1.8 / 3000.0)
+    close(wf["q_bopd"], nodal["q_bopd"])
+    close(wf["pwf_psi"], nodal["pwf_psi"])
+    assert wf["confidence"] == nodal["confidence"]
+    assert wf["inputs_not_used"] == ["nodal_analysis.reservoir.bubble_point_psi"]
+
+
+def test_report_records_revision_j_and_f29_to_f33():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F29, fixed (revision J).</b>", "<b>F30, fixed (revision J).</b>",
+                   "<b>F31, fixed (revision J).</b>", "<b>F32, open (revision J).</b>",
+                   "<b>F33, fixed (revision J).</b>", "Table 3h.", "Table 3i.",
+                   "Table 4l.", "Table 4m.", "<td>J</td>"):
+        assert marker in page
+
+
+# Follow-up to #7682: the section 5 hand lines must replay to the cents they state.
+def _economics_paragraph():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    start = page.index("<b>Marginal well economics (revision J).</b> Monthly rate")
+    return page[start:page.index("</p>", start)]
+
+
+def test_printed_annuity_factors_match_closed_form():
+    text = _economics_paragraph()
+    a12 = float(re.search(r"a<sub>12</sub> = ([0-9]+\.[0-9]+)", text)[1])
+    a360 = float(re.search(r"a<sub>360</sub> = ([0-9]+\.[0-9]+)", text)[1])
+    assert a12 == pytest.approx(annuity(12), abs=5e-7)
+    assert a360 == pytest.approx(annuity(360), abs=5e-7)
+
+
+def test_printed_economics_lines_replay_to_the_stated_cent():
+    text = _economics_paragraph()
+    num = r"([−-]?[0-9][0-9,]*\.[0-9]+)"
+    keep = re.search(rf"keep = {num} × {num} − 30 000 / 1\.1 = {num} USD", text)
+    shut = re.search(rf"shut in = −200 × {num} − 30 000 / 1\.1 = {num} USD", text)
+    plug = re.search(rf"shut in = −500 × {num} − 30 000 × 1\.1<sup>−30</sup> = {num} USD", text)
+    assert keep and shut and plug
+
+    def value(s):
+        return float(s.replace(",", "").replace("−", "-"))
+
+    replay = [
+        (value(keep[1]) * value(keep[2]) - 30000.0 / 1.1, value(keep[3])),
+        (-200.0 * value(shut[1]) - 30000.0 / 1.1, value(shut[2])),
+        (-500.0 * value(plug[1]) - 30000.0 * 1.1 ** -30, value(plug[2])),
+    ]
+    for computed, stated in replay:
+        assert round(computed, 2) == stated
+
+
+def test_annuity_factor_matches_closed_form():
+    factor = builder().annuity_factor
+    assert factor(0.10, 12) == pytest.approx(annuity(12), rel=1e-14)
+    assert factor(0.10, 360) == pytest.approx(annuity(360), rel=1e-14)
+    assert factor(0.10, 1) == pytest.approx(1.0 / 1.1 ** (1.0 / 12.0), rel=1e-14)
+    assert factor(np.float64(0.10), np.int64(12)) == pytest.approx(annuity(12), rel=1e-14)
+    assert factor(0.10, 12.0) == pytest.approx(annuity(12), rel=1e-14)
+
+
+@pytest.mark.parametrize("rate, months", [
+    (0.0, 12), (-0.1, 12), (math.nan, 12), (math.inf, 12), (0.10, 0), (0.10, -12),
+    (0.10, 12.5), (0.10, math.nan), (0.10, math.inf),
+])
+def test_annuity_factor_refuses_out_of_domain_values(rate, months):
+    with pytest.raises(ValueError):
+        builder().annuity_factor(rate, months)
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), None, "12", "", np.timedelta64(12, "D"),
+    np.datetime64("2026-12-26"), datetime.timedelta(days=12), datetime.datetime(2026, 12, 26),
+    complex(12, 0), np.complex128(12), np.ma.masked,
+])
+def test_annuity_factor_refuses_non_real_values(bad):
+    factor = builder().annuity_factor
+    with pytest.raises(TypeError):
+        factor(bad, 12)
+    with pytest.raises(TypeError):
+        factor(0.10, bad)

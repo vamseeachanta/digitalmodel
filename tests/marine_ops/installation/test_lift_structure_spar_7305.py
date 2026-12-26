@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from digitalmodel.marine_ops.installation import lift_structure_cases
 from digitalmodel.marine_ops.installation.lift_structure_cases import (
     DATABASE_DIR,
     STANDARD_GRAVITY,
@@ -43,6 +44,10 @@ def test_row_equals_its_example_extraction(anchor):
     expected = extract_row(ROOT / F07, "Suction anchor")
     for key, value in expected.items():
         assert anchor[key] == value, key
+    # Both directions: an optional source field held in the row must also come
+    # out of the extraction, so a row cannot keep data the reader stopped reading.
+    for key in ("cylinders", "child_buoys"):
+        assert (key in anchor) == (key in expected), key
 
 
 def test_spot_values_from_f07(anchor):
@@ -153,3 +158,12 @@ def test_child_buoys_sit_at_the_top_cap(anchor):
     for child in anchor["child_buoys"]:
         z = child["position_on_parent_m"][2]
         assert anchor["height_m"] - 0.05 <= z <= anchor["height_m"]
+
+
+def test_docstrings_state_that_the_children_are_read():
+    # #7593 made extract_row read the F07 children; the module Limits list
+    # must not say they are not read, and extract_row must name the key.
+    module_doc = lift_structure_cases.__doc__
+    assert "dry stack only" not in module_doc
+    assert "are not read" not in module_doc
+    assert "child_buoys" in extract_row.__doc__

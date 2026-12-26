@@ -10,6 +10,8 @@ beam-on-springs solver (``py_curves.solve_lateral_pile``) and returns plain
 values suitable for a later MCP tool.
 
 Supported soil methods: ``matlock_1970_soft_clay`` (layered soft clay),
+``api_rp2a_soft_clay_table`` (the API RP 2A-WSD point table of the same
+curve, static and cyclic; layered, with no defaults),
 ``api_sand`` (sand; C1, C2, C3, k and the effective unit weight are caller
 inputs per layer, with no figure fits built in; layered profiles use the
 integrated vertical effective stress), ``pisa_cowden_clay_py``,
@@ -31,12 +33,16 @@ import copy
 import itertools
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+import numpy as np
 import yaml
 from jsonschema import Draft202012Validator
 
+from digitalmodel.common import validate
+from digitalmodel.geotechnical.api_clay_table_py import api_soft_clay_table_py
 from digitalmodel.geotechnical.lateral_soil_response import SandPoint, sand_resistance_n_per_m
 from digitalmodel.geotechnical.pisa_py import (
     DEFAULT_NORMALIZED_DISPLACEMENTS,
@@ -62,7 +68,15 @@ from digitalmodel.geotechnical.py_curves import (
     solve_lateral_pile,
 )
 
+from digitalmodel.geotechnical.reese_stiff_clay_py import (
+    ReeseStiffClay,
+    reese_1975_stiff_clay_static_py,
+)
 from digitalmodel.geotechnical.stiff_clay_py import modified_matlock_stiff_clay_py
+from digitalmodel.geotechnical.welch_reese_stiff_clay_py import (
+    WelchReeseStiffClay,
+    welch_reese_1972_stiff_clay_static_py,
+)
 from digitalmodel.geotechnical.weak_rock_py import reese_1997_weak_rock_py
 
 CASE_SCHEMA = "lateral-pile-case/1"
@@ -121,10 +135,92 @@ def _set_path(spec: dict[str, Any], path: str, value: Any) -> None:
         raise KeyError(f"unknown case path {path}")
 
 
+# Characters kept in a case id; it is also the spec file name, so a path
+# separator or any other character is replaced by "_" (#7330 after-merge read).
+_CASE_ID_UNSAFE = re.compile(r"[^A-Za-z0-9._=+-]")
+_CASE_ID_SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._=+-]*")
+
+
 def _case_id(values: Sequence[tuple[str, Any]]) -> str:
-    parts = [f"{path.split('.')[-1]}={value:g}" if isinstance(value, (int, float))
+    """Join ``key=value`` parts; numbers to 12 significant figures (``:.12g``)."""
+    parts = [f"{path.split('.')[-1]}={value:.12g}" if isinstance(value, (int, float))
              else f"{path.split('.')[-1]}={value}" for path, value in values]
-    return "lp-" + "-".join(parts) if parts else "lp-base"
+    return _CASE_ID_UNSAFE.sub("_", "lp-" + "-".join(parts)) if parts else "lp-base"
+
+
+def _get_path(spec: Mapping[str, Any], path: str) -> Any:
+    node: Any = spec
+    for key in path.split("."):
+        if isinstance(node, list):
+            if not re.fullmatch(r"0|[1-9][0-9]*", key):
+                raise ValueError(f"invalid list index {key!r} in axis {path}")
+            node = node[int(key)]
+        elif key in node:
+            node = node[key]
+        else:
+            raise KeyError(f"unknown case path {path}")
+    return node
+
+
+def _axis_value(path: str, current: Any, value: Any) -> Any:
+    """Check one axis value against the type of the base value it replaces.
+
+    A boolean flag takes ``bool`` or ``np.bool_``; a text field takes ``str``;
+    a mapping or list takes the same kind of container. Any other base value is
+    a number, and the axis value must pass ``validate.finite``: booleans, NaN,
+    None, masked entries, complex, time values and text are refused. A NumPy
+    or Decimal number is stored as a Python ``int`` (integral, over an ``int``
+    base value) or ``float``, so the spec stays YAML-safe.
+    """
+    name = f"axis {path}"
+    if isinstance(current, (bool, np.bool_)):
+        if not isinstance(value, (bool, np.bool_)):
+            raise TypeError(f"{name} is a boolean flag, got {value!r}")
+        return bool(value)
+    if isinstance(current, str):
+        if not isinstance(value, str):
+            raise TypeError(f"{name} is text, got {value!r}")
+        return value
+    if isinstance(current, Mapping):
+        if not isinstance(value, Mapping):
+            raise TypeError(f"{name} is a mapping, got {value!r}")
+        return copy.deepcopy(dict(value))
+    if isinstance(current, list):
+        if not isinstance(value, (list, tuple)):
+            raise TypeError(f"{name} is a list, got {value!r}")
+        return copy.deepcopy(list(value))
+    number = validate.finite(name, value)
+    if isinstance(current, int) and number.is_integer():
+        return int(number)
+    return 0.0 if number == 0.0 else number
+
+
+def _axis_values(path: str, values: Any) -> list[Any]:
+    if isinstance(values, (str, bytes, Mapping)) or not isinstance(values, (Sequence, np.ndarray)):
+        raise TypeError(f"axis {path} must be a list of values, got {values!r}")
+    if np.ma.isMaskedArray(values) and np.ma.getmask(values).any():
+        raise ValueError(f"axis {path} has a masked entry")
+    if isinstance(values, np.ndarray) and values.ndim != 1:
+        raise ValueError(f"axis {path} must be one-dimensional")
+    items = list(values)
+    if not items:
+        raise ValueError(f"axis {path} has no values")
+    return items
+
+
+def _check_unique_ids(cases: Sequence[Mapping[str, Any]]) -> None:
+    """Refuse a repeated case id; ids that differ only in letter case also collide."""
+    seen: dict[str, str] = {}
+    for case in cases:
+        case_id = case["case_id"]
+        if not isinstance(case_id, str) or not _CASE_ID_SAFE.fullmatch(case_id):
+            raise ValueError(f"case_id must be a file-name-safe string "
+                             f"([A-Za-z0-9._=+-], not starting with '.' or '-'), got {case_id!r}")
+        key = case_id.casefold()
+        if key in seen:
+            raise ValueError(f"duplicate case_id {case_id!r} (also {seen[key]!r}); "
+                             "each case needs its own spec file")
+        seen[key] = case_id
 
 
 def expand_case_matrix(base: Mapping[str, Any],
@@ -132,34 +228,71 @@ def expand_case_matrix(base: Mapping[str, Any],
     """Expand a base spec over a full-factorial matrix of dotted-path axes.
 
     Paths address existing keys, e.g. ``geometry.diameter_m`` or
-    ``soil.layers.0.su_kpa``. The base mapping is not modified.
+    ``soil.layers.0.su_kpa``. List indices start at zero and contain no sign or
+    leading zeros. An axis cannot replace another axis's parent. Generated
+    metadata replaces any earlier case ID, schema and matrix in the copy.
+
+    Input domain: ``base`` and ``axes`` are mappings; each axis is a non-empty
+    list, tuple or one-dimensional array with no masked entry; each value
+    matches the base value it replaces (see ``_axis_value``; a number passes
+    ``validate.finite``). Every generated ``case_id`` is unique: a repeated
+    axis value, or two values equal to 12 significant figures, raises
+    ``ValueError`` rather than letting one spec file overwrite another.
     """
-    for path, values in axes.items():
-        if not list(values):
-            raise ValueError(f"axis {path} has no values")
+    if not isinstance(base, Mapping) or not isinstance(axes, Mapping):
+        raise TypeError("base and axes must be mappings")
     template = copy.deepcopy(dict(base))
+    for key in ("schema", "case_id", "matrix"):
+        template.pop(key, None)
     template["numerics"] = DEFAULT_NUMERICS | dict(template.get("numerics", {}))
     paths = list(axes)
+    columns = []
+    for path in paths:
+        if not isinstance(path, str):
+            raise TypeError(f"axis path must be a string, got {path!r}")
+        keys = path.split(".")
+        if any(".".join(keys[:i]) in axes for i in range(1, len(keys))):
+            raise ValueError(f"overlapping matrix axes at {path}")
+        current = _get_path(template, path)
+        columns.append([_axis_value(path, current, value)
+                        for value in _axis_values(path, axes[path])])
     cases = []
-    for combination in itertools.product(*(list(axes[p]) for p in paths)):
+    for combination in itertools.product(*columns):
         spec = copy.deepcopy(template)
         for path, value in zip(paths, combination):
-            _set_path(spec, path, value)
+            _set_path(spec, path, copy.deepcopy(value))
         pairs = list(zip(paths, combination))
         cases.append({"schema": CASE_SCHEMA, "case_id": _case_id(pairs),
-                      "matrix": {p: v for p, v in pairs}} | spec)
+                      "matrix": {p: copy.deepcopy(v) for p, v in pairs}} | spec)
+    _check_unique_ids(cases)
     return cases
 
 
 def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: Path | str) -> list[Path]:
-    """Write one YAML file per case; return the paths in case order."""
+    """Write one YAML file per case; return the paths in case order.
+
+    Input domain: each case is a mapping whose ``case_id`` is a
+    file-name-safe string ([A-Za-z0-9._=+-], first character a letter or
+    digit). The ids must be unique, also ignoring letter case (a
+    case-insensitive file system would merge them). Existing file names are checked
+    before writing the batch. Each file is created exclusively.
+    """
+    cases = list(cases)
+    for case in cases:
+        if not isinstance(case, Mapping):
+            raise TypeError(f"each case must be a mapping, got {case!r}")
+    _check_unique_ids(cases)
     folder = Path(directory)
     folder.mkdir(parents=True, exist_ok=True)
-    paths = []
-    for case in cases:
-        path = folder / f"{case['case_id']}.yml"
-        path.write_text(yaml.safe_dump(dict(case), sort_keys=False), encoding="utf-8")
-        paths.append(path)
+    paths = [folder / f"{case['case_id']}.yml" for case in cases]
+    existing = {entry.name.casefold() for entry in folder.iterdir()}
+    for path in paths:
+        if path.name.casefold() in existing:
+            raise FileExistsError(f"case spec already exists: {path}")
+    for case, path in zip(cases, paths):
+        content = yaml.safe_dump(dict(case), sort_keys=False)
+        with path.open("x", encoding="utf-8") as stream:
+            stream.write(content)
     return paths
 
 
@@ -191,6 +324,9 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
                                     displacements_m=grid,
                                     cyclic=bool(spec["load_case"].get("cyclic", False)))
         return family.curves
+    if method == "api_rp2a_soft_clay_table":
+        return _api_clay_table_curves(soil["layers"], depths, float(geometry["diameter_m"]),
+                                      bool(spec["load_case"].get("cyclic", False)))
     if method == "api_sand":
         return _sand_curves(soil["layers"], depths, float(geometry["diameter_m"]),
                             numerics, bool(spec["load_case"].get("cyclic", False)))
@@ -203,6 +339,22 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
         grid = (0.0,) + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
                               for i in range(int(numerics["grid_points"])))
         return _stiff_clay_curves(soil["layers"], depths, float(geometry["diameter_m"]), grid)
+    if method == "reese_1975_stiff_clay":
+        if bool(spec["load_case"].get("cyclic", False)):
+            raise ValueError(f"{method}: only the static curve is built; the cyclic curve "
+                             "(FHWA-SA-91-048 Eqs. 3.23-3.26) is not established")
+        grid = (0.0,) + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
+                              for i in range(int(numerics["grid_points"])))
+        return _reese_stiff_clay_curves(soil["layers"], depths, float(geometry["diameter_m"]),
+                                        grid)
+    if method == "welch_reese_1972_stiff_clay":
+        if bool(spec["load_case"].get("cyclic", False)):
+            raise ValueError(f"{method}: only the static curve is built; the cyclic curve "
+                             "(FHWA-SA-91-048 Eqs. 3.28-3.29) is not established")
+        grid = (0.0,) + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
+                              for i in range(int(numerics["grid_points"])))
+        return _welch_reese_curves(soil["layers"], depths, float(geometry["diameter_m"]),
+                                   grid)
     if method in _PISA_INPUTS:
         return _pisa_curves(method, soil["layers"], depths, geometry,
                             tuple(float(f) for f in numerics["pisa_normalized_displacements"]))
@@ -477,17 +629,238 @@ def _stiff_clay_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float,
     return tuple(curves)
 
 
+_REESE_STIFF_CLAY_INPUTS = ("su_kpa", "effective_unit_weight_kn_m3", "eps50", "a_s",
+                            "k_kn_m3")
+
+
+def _average_su_kpa(ordered: Sequence[Mapping[str, Any]], depth: float) -> float:
+    """Average undrained strength over 0..depth (c_a of FHWA-SA-91-048 Eq. 3.14)."""
+    if depth == 0:
+        return float(ordered[0]["su_kpa"])
+    total = 0.0
+    for item in ordered:
+        top, bottom = float(item["top_m"]), float(item["bottom_m"])
+        if depth > top:
+            total += float(item["su_kpa"]) * (min(depth, bottom) - top)
+    return total / depth
+
+
+def _reese_stiff_clay_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                             diameter_m: float, grid: tuple[float, ...]) -> tuple[Curve, ...]:
+    """Reese et al. (1975) static stiff-clay springs with layered c_a and sigma'_v.
+
+    su, gamma', eps50, A_s and k have no defaults; each layer supplies them.
+    """
+    method = "reese_1975_stiff_clay"
+    ordered = _ordered_layers(layers, method)
+    for layer in ordered:
+        missing = [name for name in _REESE_STIFF_CLAY_INPUTS if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+    curves = []
+    for depth in depths:
+        layer = _layer_at(ordered, depth, method)
+        soil = ReeseStiffClay(*(float(layer[name]) for name in _REESE_STIFF_CLAY_INPUTS))
+        curves.append(reese_1975_stiff_clay_static_py(
+            soil, depth_m=depth, diameter_m=diameter_m, displacements_m=grid,
+            average_su_kpa=_average_su_kpa(ordered, depth),
+            effective_stress_kpa=_effective_stress_kpa(ordered, depth)).curve)
+    return tuple(curves)
+
+
+# Layer fields of the Welch and Reese method; the unit weight sits in the
+# effective_unit_weight_kn_m3 field shared by the profile, and above the water
+# table it is the total unit weight (FHWA-SA-91-048 p. 336, step 2).
+_WELCH_REESE_INPUTS = ("su_kpa", "effective_unit_weight_kn_m3", "eps50")
+
+
+def _welch_reese_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                        diameter_m: float, grid: tuple[float, ...]) -> tuple[Curve, ...]:
+    """Welch and Reese (1972) static stiff-clay springs with layered c_a and sigma_v.
+
+    su, unit weight and eps50 have no defaults; each layer supplies them.
+    """
+    method = "welch_reese_1972_stiff_clay"
+    ordered = _ordered_layers(layers, method)
+    for layer in ordered:
+        missing = [name for name in _WELCH_REESE_INPUTS if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+    curves = []
+    for depth in depths:
+        layer = _layer_at(ordered, depth, method)
+        soil = WelchReeseStiffClay(*(float(layer[name]) for name in _WELCH_REESE_INPUTS))
+        curves.append(welch_reese_1972_stiff_clay_static_py(
+            soil, depth_m=depth, diameter_m=diameter_m, displacements_m=grid,
+            average_su_kpa=_average_su_kpa(ordered, depth),
+            vertical_stress_kpa=_effective_stress_kpa(ordered, depth)).curve)
+    return tuple(curves)
+
+
+# The SoftClay fields, in order; the same inputs as the Matlock and stiff-clay methods.
+_API_CLAY_TABLE_INPUTS = _STIFF_CLAY_INPUTS
+
+
+def _api_clay_table_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                           diameter_m: float, cyclic: bool) -> tuple[Curve, ...]:
+    """API RP 2A-WSD point-table soft-clay springs with integrated sigma'_v.
+
+    su, gamma', eps50 and J have no defaults; each layer supplies them.
+    """
+    method = "api_rp2a_soft_clay_table"
+    ordered = _ordered_layers(layers, method)
+    for layer in ordered:
+        missing = [name for name in _API_CLAY_TABLE_INPUTS if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+    curves = []
+    for depth in depths:
+        layer = _layer_at(ordered, depth, method)
+        soil = SoftClay(*(float(layer[name]) for name in _API_CLAY_TABLE_INPUTS))
+        curves.append(api_soft_clay_table_py(
+            soil, depth_m=depth, diameter_m=diameter_m, cyclic=cyclic,
+            effective_stress_kpa=_effective_stress_kpa(ordered, depth)).curve)
+    return tuple(curves)
+
+
+# Layer keys that hold text; every other layer field is a number.
+_LAYER_TEXT_KEYS = ("name", "description", "label")
+
+
+def _whole(name: str, value: Any, minimum: int) -> int:
+    """A whole number >= ``minimum``: ``validate.in_range`` plus an integrality test."""
+    number = validate.in_range(name, value, minimum, float(2**53))
+    if not number.is_integer():
+        raise ValueError(f"{name} must be a whole number, got {value!r}")
+    return int(number)
+
+
+def _block(spec: Mapping[str, Any], key: str) -> Mapping[str, Any]:
+    block = spec[key]
+    if not isinstance(block, Mapping):
+        raise TypeError(f"{key} must be a mapping, got {block!r}")
+    return block
+
+
+def _checked_case(spec: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Check a case spec's input domain; return the spec and numerics as plain values.
+
+    Numbers go through ``digitalmodel.common.validate``, which refuses booleans
+    (also ``np.bool_``), masked entries, NaN, infinities, None, complex,
+    ``timedelta``/``datetime`` (also ``np.timedelta64``, a NumPy integer) and
+    text; the flag ``load_case.cyclic`` must be ``bool`` or ``np.bool_`` (the
+    string "false" is refused, not read as True).
+    """
+    if not isinstance(spec, Mapping):
+        raise TypeError(f"spec must be a mapping, got {spec!r}")
+    checked = copy.deepcopy(dict(spec))
+    geometry = dict(_block(spec, "geometry"))
+    if "diameter_m" in geometry:
+        geometry["diameter_m"] = validate.positive("geometry.diameter_m", geometry["diameter_m"])
+    for key in ("embedded_length_m", "ei_kn_m2"):
+        geometry[key] = validate.positive(f"geometry.{key}", geometry[key])
+    load = dict(_block(spec, "load_case"))
+    load["head_shear_kn"] = validate.finite("load_case.head_shear_kn", load["head_shear_kn"])
+    load["head_moment_kn_m"] = validate.finite("load_case.head_moment_kn_m",
+                                               load.get("head_moment_kn_m", 0.0))
+    cyclic = load.get("cyclic", False)
+    if not isinstance(cyclic, (bool, np.bool_)):
+        raise TypeError(f"load_case.cyclic must be a boolean, got {cyclic!r}")
+    load["cyclic"] = bool(cyclic)
+    soil = copy.deepcopy(dict(_block(spec, "soil")))
+    if not isinstance(soil["method"], str):
+        raise TypeError(f"soil.method must be a string, got {soil['method']!r}")
+    if "pisa_components" in soil and not isinstance(soil["pisa_components"], str):
+        raise TypeError(f"soil.pisa_components must be a string, got {soil['pisa_components']!r}")
+    if "modulus_kn_m2" in soil:
+        soil["modulus_kn_m2"] = validate.positive("soil.modulus_kn_m2", soil["modulus_kn_m2"])
+    if "layers" in soil:
+        layers = soil["layers"]
+        if isinstance(layers, (str, bytes, Mapping)) or not isinstance(layers, Sequence):
+            raise TypeError(f"soil.layers must be a list of mappings, got {layers!r}")
+        checked_layers = []
+        for i, layer in enumerate(layers):
+            if not isinstance(layer, Mapping):
+                raise TypeError(f"soil.layers[{i}] must be a mapping, got {layer!r}")
+            row = {}
+            for key, value in layer.items():
+                name = f"soil.layers[{i}].{key}"
+                if key in _LAYER_TEXT_KEYS:
+                    if not isinstance(value, str):
+                        raise TypeError(f"{name} must be a string, got {value!r}")
+                    row[key] = value
+                else:
+                    row[key] = validate.finite(name, value)
+            checked_layers.append(row)
+        soil["layers"] = checked_layers
+    raw = spec.get("numerics", {})
+    if not isinstance(raw, Mapping):
+        raise TypeError(f"numerics must be a mapping, got {raw!r}")
+    numerics = DEFAULT_NUMERICS | dict(raw)
+    numerics["nodes"] = _whole("numerics.nodes", numerics["nodes"], 5)
+    numerics["max_iterations"] = _whole("numerics.max_iterations", numerics["max_iterations"], 1)
+    numerics["grid_points"] = _whole("numerics.grid_points", numerics["grid_points"], 1)
+    for key in ("displacement_tolerance_m", "force_tolerance_kn", "grid_first_m"):
+        numerics[key] = validate.positive(f"numerics.{key}", numerics[key])
+    ratio = validate.positive("numerics.grid_ratio", numerics["grid_ratio"])
+    if ratio <= 1.0:
+        raise ValueError(f"numerics.grid_ratio must be greater than 1, got {ratio!r}")
+    numerics["grid_ratio"] = ratio
+    numerics["relaxation"] = validate.in_range("numerics.relaxation", numerics["relaxation"],
+                                               0.0, 1.0, low_inclusive=False)
+    fractions = numerics["pisa_normalized_displacements"]
+    if isinstance(fractions, (str, bytes)):
+        raise ValueError("numerics.pisa_normalized_displacements must be finite numbers")
+    fractions = validate.non_negative_values("numerics.pisa_normalized_displacements", fractions)
+    if fractions.ndim != 1:
+        raise ValueError("numerics.pisa_normalized_displacements must be one-dimensional")
+    numerics["pisa_normalized_displacements"] = [float(f) for f in fractions]
+    if "case_id" in spec and not isinstance(spec["case_id"], str):
+        raise TypeError(f"case_id must be a string, got {spec['case_id']!r}")
+    checked |= {"geometry": geometry, "load_case": load, "soil": soil, "numerics": numerics}
+    return checked, numerics
+
+
 def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
-    """Solve one case spec; return head response, peak moment and equilibrium."""
-    numerics = DEFAULT_NUMERICS | dict(spec.get("numerics", {}))
+    """Solve one case spec; return head response, peak moment and equilibrium.
+
+    For every method the result carries the head rotation and the displacement
+    and bending-moment profiles at the solver nodes (``depths_m``,
+    ``displacement_profile_m``, ``moment_profile_kn_m``).
+
+    Sign convention: z is downward from the mudline and y is positive in the
+    direction of positive head shear. The profile moment is EI y'' (central
+    difference at interior nodes).
+    A positive ``head_moment_kn_m`` is conjugate to +dy/dz and gives a negative
+    head moment in the profile. Under a couple alone the Winkler head moves
+    in the negative y direction. Shear can reverse that displacement.
+    An eccentric load H at height e above the mudline is
+    ``head_moment_kn_m = -H e``. The end values are the natural boundary
+    conditions: EI y''(0) = -M at the head, and EI y''(L) = -M_b at the toe,
+    where M_b is ``base_moment_kn_m`` of the PISA base moment spring (0 for a
+    free toe, every other method). ``max_moment_kn_m`` is the largest |moment|
+    over all nodes, the head and toe included.
+
+    ``head_rotation_rad`` is the head value: dy/dz at z = 0 from the
+    second-order one-sided difference. The PISA ``element_rotation_rad[0]`` is
+    the first-order rotation of the first element, at its midpoint z = h/2.
+
+    Accepted inputs, checked with ``digitalmodel.common.validate``:
+    ``embedded_length_m``, ``ei_kn_m2`` and ``diameter_m`` (when given) finite
+    and positive; ``head_shear_kn`` finite (required) and ``head_moment_kn_m``
+    finite (0 when absent); ``cyclic`` a boolean; ``modulus_kn_m2`` finite and
+    positive; every numeric layer field finite (each method checks its own range);
+    ``nodes`` a whole number >= 5, ``max_iterations`` and ``grid_points`` whole
+    numbers >= 1, tolerances and ``grid_first_m`` positive, ``grid_ratio`` > 1,
+    ``relaxation`` in (0, 1], ``pisa_normalized_displacements`` non-negative finite values.
+    """
+    spec, numerics = _checked_case(spec)
     geometry, load = spec["geometry"], spec["load_case"]
-    length = float(geometry["embedded_length_m"])
-    nodes = int(numerics["nodes"])
-    if not math.isfinite(length) or length <= 0:
-        raise ValueError("embedded_length_m must be positive and finite")
+    length, ei = geometry["embedded_length_m"], geometry["ei_kn_m2"]
+    shear, head_moment = load["head_shear_kn"], load["head_moment_kn_m"]
+    nodes = numerics["nodes"]
     depths = tuple(length * i / (nodes - 1) for i in range(nodes))
     curves = _curves(spec, depths, numerics)
-    ei = float(geometry["ei_kn_m2"])
     method = spec["soil"]["method"]
     pisa = method in _PISA_INPUTS
     components = spec["soil"].get("pisa_components", "all") if pisa else None
@@ -504,28 +877,38 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
                      "base_shear_spring": base_shear, "base_moment_spring": base_moment}
     result = solve_lateral_pile(
         depths_m=depths, ei_kn_m2=ei, curves=curves,
-        head_shear_kn=float(load["head_shear_kn"]),
-        head_moment_kn_m=float(load.get("head_moment_kn_m", 0.0)),
-        displacement_tolerance_m=float(numerics["displacement_tolerance_m"]),
-        force_tolerance_kn=float(numerics["force_tolerance_kn"]),
-        max_iterations=int(numerics["max_iterations"]),
-        relaxation=float(numerics["relaxation"]),
+        head_shear_kn=shear,
+        head_moment_kn_m=head_moment,
+        displacement_tolerance_m=numerics["displacement_tolerance_m"],
+        force_tolerance_kn=numerics["force_tolerance_kn"],
+        max_iterations=numerics["max_iterations"],
+        relaxation=numerics["relaxation"],
         **extra,
     )
     y, h = result.displacements_m, depths[1]
-    moments = [0.0] + [ei * (y[i - 1] - 2 * y[i] + y[i + 1]) / h**2
-                       for i in range(1, nodes - 1)] + [0.0]
+    # End values are the natural boundary conditions EI y''(0) = -M and
+    # EI y''(L) = -M_b (0.0 - x keeps an unloaded end at +0.0).
+    moments = ([0.0 - head_moment]
+               + [ei * (y[i - 1] - 2 * y[i] + y[i + 1]) / h**2 for i in range(1, nodes - 1)]
+               + [0.0 - result.base_moment_kn_m])
     peak = max(range(nodes), key=lambda i: abs(moments[i]))
+    # Second-order one-sided difference at the head (positive y in the load
+    # direction, z downward): rotation dy/dz in rad.
+    head_rotation = (-3.0 * y[0] + 4.0 * y[1] - y[2]) / (2.0 * h)
     output: dict[str, Any] = {
         "case_id": spec.get("case_id", "lp-base"),
         "method": spec["soil"]["method"],
         "head_displacement_m": y[0],
+        "head_rotation_rad": head_rotation,
         "max_moment_kn_m": abs(moments[peak]),
         "max_moment_depth_m": depths[peak],
         "iterations": result.iterations,
         "residual_kn": result.residual_kn,
         "force_balance_kn": result.force_balance_kn,
         "moment_balance_kn_m": result.moment_balance_kn_m,
+        "depths_m": list(depths),
+        "displacement_profile_m": list(y),
+        "moment_profile_kn_m": moments,
         "numerics": numerics,
     }
     if pisa:

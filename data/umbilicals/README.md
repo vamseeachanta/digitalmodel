@@ -3,7 +3,10 @@
 Cited umbilical line types and the configurations that use them (#7296). Load
 them with `digitalmodel.subsea.umbilicals.umbilical_catalogue.load_umbilicals`;
 write a configuration as a solver-neutral case spec with `base_case_spec` and
-expand it with `expand_matrix`.
+expand it with `expand_matrix`. `load_case_specs` puts the environmental load
+cases of `digitalmodel.data_systems.environmental_load_cases.generate_cases`
+into one configuration, with the caller's wave theory and current profile;
+vessel motion at the host end is not established.
 
 | Line type | Role | OD (m) | Mass in air (kg/m) | EI (kN m^2) | EA (MN) | MBR (m) |
 |---|---|---|---|---|---|---|
@@ -50,6 +53,18 @@ the anchor by the link `Umb tether` (2.2 m, 545e6 N, on the line 55.416666666666
 from End B, anchored at (141.3592373, 18.75400319, 4) m), held as the row's
 `tether`. Its arch buoy, tethers and bridles equal those of A02 Steep S
 (the tethers are named `Tether East` and `Tether West`).
+
+Each A02 row also holds `end_connections`: End A and End B as the example's
+`07_lines.yml` gives them, with the connected object, `position_frame`
+(`vessel` or `buoy` axes; `seabed` is global x and y with the height above the
+seabed), azimuth, declination, gamma and the end bending stiffness in N m/rad.
+The source's `Infinity` (a fixed end, at every Arch end and at the anchors) is
+held as the string `infinite`; the FPSO ends are pinned (0). The upper rows
+hold the `host`: the FPSO initial position (35, 0, 0) m and orientation
+(0, 0, 180) deg from `06_vessels.yml`. The steep-S `Umb upper` hangs off the
+FPSO at azimuth 190 deg and declination 170 deg; its `Umb lower` is anchored
+5 m above the seabed. How a solver writer emits the infinite end stiffness is
+not established.
 
 All rows come from the public Orcina A02, A03, A04 and C03 example models
 (`sources.yml`). They are equivalent line properties used in example models,

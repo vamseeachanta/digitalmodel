@@ -13,7 +13,11 @@
     "axial_drag_coefficient": "-",
     "water_depth_m": "m",
     "seawater_density_kg_m3": "kg/m^3",
-    "sections.length_m": "m"
+    "sections.length_m": "m",
+    "end_connections.position_m": "m, in the frame named by position_frame (vessel or buoy axes; seabed: global x, y and height above the seabed)",
+    "end_connections.azimuth_deg, declination_deg, gamma_deg": "deg",
+    "end_connections.bending_stiffness_n_m_per_rad": "N m/rad, or 'infinite' where the model gives Infinity (fixed end)",
+    "host.initial_position_m, orientation_deg": "m (global), deg"
   },
   "line_types": [
     {
@@ -225,6 +229,49 @@
           "length_m": 12
         }
       ],
+      "host": {
+        "vessel": "FPSO",
+        "initial_position_m": [
+          35,
+          0,
+          0
+        ],
+        "orientation_deg": [
+          0,
+          0,
+          180
+        ]
+      },
+      "end_connections": [
+        {
+          "end": "End A",
+          "object": "FPSO",
+          "position_frame": "vessel",
+          "position_m": [
+            -0.969846310392953,
+            -0.171010071662834,
+            -7.5
+          ],
+          "azimuth_deg": 190,
+          "declination_deg": 170,
+          "gamma_deg": 0,
+          "bending_stiffness_n_m_per_rad": 0.0
+        },
+        {
+          "end": "End B",
+          "object": "Arch",
+          "position_frame": "buoy",
+          "position_m": [
+            0,
+            0,
+            0.127
+          ],
+          "azimuth_deg": 0,
+          "declination_deg": 90,
+          "gamma_deg": 0,
+          "bending_stiffness_n_m_per_rad": "infinite"
+        }
+      ],
       "arch_buoy": {
         "buoy": "Arch",
         "buoy_type": "lumped",
@@ -235,6 +282,11 @@
           124.215170976777,
           14.6379894063767,
           -54.7566205818138
+        ],
+        "initial_attitude_deg": [
+          2.78721094375088,
+          -1.7634032629383,
+          10.0
         ],
         "line_end": "End B",
         "position_on_buoy_m": [
@@ -293,7 +345,71 @@
             0.0,
             0.5,
             0.2
-          ]
+          ],
+          "unit_damping_force_n_s_m": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "unit_damping_moment_n_m_s_rad": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "slam_area_m2": 0.0,
+          "slam_force_data_entry": 0.0,
+          "slam_force_data_exit": 0.0,
+          "seabed_friction_coefficient": 0.0,
+          "damping_relative_to": "Fluid",
+          "hydrodynamic_mass_kg": [
+            null,
+            null,
+            null
+          ],
+          "fluid_acceleration_force_coefficient": [
+            null,
+            null,
+            null
+          ],
+          "global_applied_loads": [
+            {
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "force_n": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "moment_n_m": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          "local_applied_loads": [
+            {
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "force_n": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "moment_n_m": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          "total_contact_area_m2": null
         },
         "tether_line_type": {
           "source_line_type": "2\" chain",
@@ -405,6 +521,36 @@
           "length_m": 5
         }
       ],
+      "end_connections": [
+        {
+          "end": "End A",
+          "object": "Arch",
+          "position_frame": "buoy",
+          "position_m": [
+            0,
+            0,
+            0.177999999999997
+          ],
+          "azimuth_deg": 0,
+          "declination_deg": 90,
+          "gamma_deg": 0,
+          "bending_stiffness_n_m_per_rad": "infinite"
+        },
+        {
+          "end": "End B",
+          "object": "Anchored",
+          "position_frame": "seabed",
+          "position_m": [
+            139.8820257,
+            18.49353092,
+            5
+          ],
+          "azimuth_deg": 10,
+          "declination_deg": 170,
+          "gamma_deg": 0,
+          "bending_stiffness_n_m_per_rad": "infinite"
+        }
+      ],
       "arch_buoy": {
         "buoy": "Arch",
         "buoy_type": "lumped",
@@ -415,6 +561,11 @@
           124.215170976777,
           14.6379894063767,
           -54.7566205818138
+        ],
+        "initial_attitude_deg": [
+          2.78721094375088,
+          -1.7634032629383,
+          10.0
         ],
         "line_end": "End A",
         "position_on_buoy_m": [
@@ -473,7 +624,71 @@
             0.0,
             0.5,
             0.2
-          ]
+          ],
+          "unit_damping_force_n_s_m": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "unit_damping_moment_n_m_s_rad": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "slam_area_m2": 0.0,
+          "slam_force_data_entry": 0.0,
+          "slam_force_data_exit": 0.0,
+          "seabed_friction_coefficient": 0.0,
+          "damping_relative_to": "Fluid",
+          "hydrodynamic_mass_kg": [
+            null,
+            null,
+            null
+          ],
+          "fluid_acceleration_force_coefficient": [
+            null,
+            null,
+            null
+          ],
+          "global_applied_loads": [
+            {
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "force_n": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "moment_n_m": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          "local_applied_loads": [
+            {
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "force_n": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "moment_n_m": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          "total_contact_area_m2": null
         },
         "tether_line_type": {
           "source_line_type": "2\" chain",
@@ -585,6 +800,49 @@
           "length_m": 12
         }
       ],
+      "host": {
+        "vessel": "FPSO",
+        "initial_position_m": [
+          35,
+          0,
+          0
+        ],
+        "orientation_deg": [
+          0,
+          0,
+          180
+        ]
+      },
+      "end_connections": [
+        {
+          "end": "End A",
+          "object": "FPSO",
+          "position_frame": "vessel",
+          "position_m": [
+            -0.969846310392953,
+            -0.171010071662834,
+            -7.5
+          ],
+          "azimuth_deg": 190,
+          "declination_deg": 170,
+          "gamma_deg": 0,
+          "bending_stiffness_n_m_per_rad": 0.0
+        },
+        {
+          "end": "End B",
+          "object": "Arch",
+          "position_frame": "buoy",
+          "position_m": [
+            0,
+            0,
+            0.127
+          ],
+          "azimuth_deg": 0,
+          "declination_deg": 90,
+          "gamma_deg": 0,
+          "bending_stiffness_n_m_per_rad": "infinite"
+        }
+      ],
       "arch_buoy": {
         "buoy": "Arch",
         "buoy_type": "lumped",
@@ -595,6 +853,11 @@
           124.215170976777,
           14.6379894063767,
           -54.7566205818138
+        ],
+        "initial_attitude_deg": [
+          2.78721094375088,
+          -1.7634032629383,
+          10.0
         ],
         "line_end": "End B",
         "position_on_buoy_m": [
@@ -653,7 +916,71 @@
             0.0,
             0.5,
             0.2
-          ]
+          ],
+          "unit_damping_force_n_s_m": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "unit_damping_moment_n_m_s_rad": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "slam_area_m2": 0.0,
+          "slam_force_data_entry": 0.0,
+          "slam_force_data_exit": 0.0,
+          "seabed_friction_coefficient": 0.0,
+          "damping_relative_to": "Fluid",
+          "hydrodynamic_mass_kg": [
+            null,
+            null,
+            null
+          ],
+          "fluid_acceleration_force_coefficient": [
+            null,
+            null,
+            null
+          ],
+          "global_applied_loads": [
+            {
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "force_n": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "moment_n_m": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          "local_applied_loads": [
+            {
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "force_n": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "moment_n_m": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          "total_contact_area_m2": null
         },
         "tether_line_type": {
           "source_line_type": "2\" chain",
@@ -761,6 +1088,36 @@
           "length_m": 95
         }
       ],
+      "end_connections": [
+        {
+          "end": "End A",
+          "object": "Arch",
+          "position_frame": "buoy",
+          "position_m": [
+            0,
+            0,
+            0.127
+          ],
+          "azimuth_deg": 0,
+          "declination_deg": 90,
+          "gamma_deg": 0,
+          "bending_stiffness_n_m_per_rad": "infinite"
+        },
+        {
+          "end": "End B",
+          "object": "Anchored",
+          "position_frame": "seabed",
+          "position_m": [
+            197.548804343893,
+            29.5241516071626,
+            0.127
+          ],
+          "azimuth_deg": 10,
+          "declination_deg": 90,
+          "gamma_deg": 0,
+          "bending_stiffness_n_m_per_rad": "infinite"
+        }
+      ],
       "tether": {
         "link": "Umb tether",
         "link_type": "tether",
@@ -784,6 +1141,11 @@
           124.215170976777,
           14.6379894063767,
           -54.7566205818138
+        ],
+        "initial_attitude_deg": [
+          2.78721094375088,
+          -1.7634032629383,
+          10.0
         ],
         "line_end": "End A",
         "position_on_buoy_m": [
@@ -842,7 +1204,71 @@
             0.0,
             0.5,
             0.2
-          ]
+          ],
+          "unit_damping_force_n_s_m": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "unit_damping_moment_n_m_s_rad": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "slam_area_m2": 0.0,
+          "slam_force_data_entry": 0.0,
+          "slam_force_data_exit": 0.0,
+          "seabed_friction_coefficient": 0.0,
+          "damping_relative_to": "Fluid",
+          "hydrodynamic_mass_kg": [
+            null,
+            null,
+            null
+          ],
+          "fluid_acceleration_force_coefficient": [
+            null,
+            null,
+            null
+          ],
+          "global_applied_loads": [
+            {
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "force_n": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "moment_n_m": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          "local_applied_loads": [
+            {
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "force_n": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "moment_n_m": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          "total_contact_area_m2": null
         },
         "tether_line_type": {
           "source_line_type": "2\" chain",

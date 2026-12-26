@@ -91,7 +91,7 @@ def test_ids_unique(audit):
 
 def test_meta_counts_match_rows(audit):
     check_counts(audit["meta"]["counts"], audit["provisions"])
-    assert audit["meta"]["counts"] == {"provisions": 26, "confirmed": 5, "issue": 12, "assumed": 9}
+    assert audit["meta"]["counts"] == {"provisions": 26, "confirmed": 6, "issue": 11, "assumed": 9}
 
 
 def test_issue_rows_name_an_issue_and_others_do_not(audit):
@@ -147,7 +147,6 @@ def test_single_source_rows_stay_assumed(rows, rid):
 @pytest.mark.parametrize(
     "rid, issue",
     [
-        ("stability.cfr170.weather", "#6054"),
         ("stability.modu2009.damage_example", "#6255"),
         ("hull.s11a.partial_factors", "#6254"),
         ("stability.cfr173.lifting_criteria", "#6177"),
@@ -164,6 +163,21 @@ def test_single_source_rows_stay_assumed(rows, rid):
 def test_disagreements_point_to_their_issue(rows, rid, issue):
     assert rows[rid]["verdict"] == "issue"
     assert rows[rid]["issue"] == issue
+
+
+def test_cfr170_weather_row_confirmed_after_6054_fix(rows):
+    """#6054 is fixed: T is the half-freeboard angle, so the row is confirmed."""
+    import inspect
+
+    from digitalmodel.naval_architecture.vessel_stability_screening import (
+        weather_criterion_cfr_170_170,
+    )
+
+    row = rows["stability.cfr170.weather"]
+    assert row["verdict"] == "confirmed" and "issue" not in row
+    assert "half_freeboard_immersion_deg" in inspect.signature(
+        weather_criterion_cfr_170_170
+    ).parameters
 
 
 def test_recorded_values_match_the_code():

@@ -101,6 +101,27 @@ def test_catalogue_still_records_north_west_shelf_cyclone_extremes_as_open(catal
 
 
 def test_cape_naturaliste_region_names_the_uncounted_waverider_fl_years(catalogue):
-    # The 2004-2010 files name another instrument (Datawell Waverider FL); they are not counted.
+    # Source attribute ``instrument``: the files up to 2010-02-10 name Datawell Waverider FL;
+    # the 2010-02-11 to 2010-12-31 file names the MK III but lies before the 2011 window.
     reason = catalogue.regions["sw_australia_cape_naturaliste_02"]["not_established"]
-    assert "2004-2010" in reason and "Waverider FL" in reason
+    assert "2004-2010 files name another instrument" not in reason
+    assert "up to 2010-02-10" in reason and "Waverider FL" in reason
+    assert "2010-02-11 to 2010-12-31" in reason and "MK III" in reason
+
+
+@pytest.mark.parametrize("region_id,record_id", sorted(REGIONS.items()))
+def test_region_label_rounds_the_source_position_once(catalogue, region_id, record_id):
+    # The label position is the source attribute (geospatial_lat_min, geospatial_lon_min,
+    # quoted in the scatter citation) rounded once to 3 decimals. Rounding the 4-decimal
+    # bounds again is wrong: 114.764455 -> 114.7645 -> 114.765, where the source gives 114.764.
+    import re
+    from decimal import ROUND_HALF_UP, Decimal
+
+    scatter_sources = yaml.safe_load((SCATTER / "sources.yml").read_text(encoding="utf-8"))
+    page = scatter_sources["citations"][record_id]["page"]
+    lat = Decimal(re.search(r"geospatial_lat_min (-?\d+\.\d+)", page).group(1))
+    lon = Decimal(re.search(r"geospatial_lon_min (-?\d+\.\d+)", page).group(1))
+    assert lat < 0 and lon > 0  # southern and eastern hemispheres for all three WA buoys
+    q = Decimal("0.001")
+    text = f"({abs(lat).quantize(q, ROUND_HALF_UP)}S {lon.quantize(q, ROUND_HALF_UP)}E,"
+    assert text in catalogue.regions[region_id]["label"]

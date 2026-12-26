@@ -54,7 +54,7 @@
       "tensioners": {
         "count": 4,
         "connection_height_on_host_m": 25.0,
-        "stroke_tension_m_kn": [[0.0, 2300.0], [4.0, 2800.0], [8.0, 3000.0], [12.0, 3200.0], [16.0, 3600.0]],
+        "link_length_tension_m_kn": [[0.0, 2300.0], [4.0, 2800.0], [8.0, 3000.0], [12.0, 3200.0], [16.0, 3600.0]],
         "damping_kn_s_m": 5.0
       },
       "source_environment": {
@@ -62,7 +62,13 @@
         "wave_height_m": 1.5,
         "wave_period_s": 8.0,
         "wave_direction_deg": 180.0,
-        "current_reference_speed_m_s": 0.0
+        "wave_stream_function_order": 5,
+        "current_reference_speed_m_s": 0.0,
+        "current_reference_direction_deg": 180.0,
+        "current_profile_depth_m_factor_rotation_deg": [
+          [0.0, 1.0, 0.0],
+          [100.0, 1.0, 0.0]
+        ]
       },
       "gaps": {
         "buoyancy": "not established: the example riser is bare; no buoyancy modules are modelled",
