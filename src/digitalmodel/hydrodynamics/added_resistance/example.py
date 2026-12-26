@@ -13,8 +13,10 @@ import json
 from dataclasses import asdict
 from math import pi
 
+from digitalmodel.common import validate as _v
+
 from .energy import radiated_energy_table
-from .models import OperatingPoint, RegularWaves, Ship, Status
+from .models import OperatingPoint, RegularWaves, Ship, Status, finite
 from .propulsion import CalmWaterCurve, added_shaft_power, speed_loss
 from .reflection import ReflectionEvidence, stawave1, stawave1_equivalent_regular_table
 from .spectra import integrate_regular_table, pm_spectrum
@@ -62,6 +64,13 @@ def calculate(*, short_waves_confirmed: bool = True) -> dict:
             heave_rao=[0j] * len(rows),
             pitch_rao_rad_per_m=[0j] * len(rows),
         )
+        if len(deferred) != len(rows) or any(
+            row.status != Status.NOT_EVALUATED
+            or row.resistance_n is not None
+            or row.transfer is not None
+            for row in deferred
+        ):
+            raise ValueError("expected NOT_EVALUATED throughout the sectional-data gap")
 
         def added_at_speed(speed):
             prediction = stawave1(ship, OperatingPoint(speed, 0), evidence)
@@ -115,6 +124,27 @@ def calculate(*, short_waves_confirmed: bool = True) -> dict:
 def render_report(result: dict) -> str:
     """Render the committed analysis in engineering register; figures use one decimal."""
     states = result["sea_states"]
+    if len(states) != 2:
+        raise ValueError("the worked example requires both sea states")
+    for state in states:
+        if (state["radiated_energy_status"] != Status.NOT_EVALUATED
+                or state["radiated_energy_n"] is not None):
+            raise ValueError("expected NOT_EVALUATED without sectional data")
+        for key in ("hs_m", "tp_s", "omega_min", "omega_max", "reflection_n",
+                    "spectral_reflection_n", "added_shaft_power_w", "reduced_speed_m_s"):
+            finite(state[key], key, positive=True)
+        _v.in_range("speed loss", state["speed_loss_m_s"], 0, result["point"]["speed_m_s"])
+        _v.in_range("omitted variance", state["omitted_variance_fraction"], 0, 1)
+        if state["omega_max"] <= state["omega_min"] or state["n_points"] != 2001:
+            raise ValueError("invalid frequency grid for the worked example")
+        if len(state["regular_table"]) != 3:
+            raise ValueError("expected three regular reflection samples")
+        for row in state["regular_table"]:
+            if row["status"] != Status.EVALUATED:
+                raise ValueError("NOT_EVALUATED regular reflection row")
+            for key in ("wavelength_m", "amplitude_m", "omega_rad_s", "encounter_rad_s",
+                        "resistance_n", "transfer"):
+                finite(row[key], key, positive=True)
     summary_rows = "\n".join(
         f"| {s['hs_m']:.1f} | {s['tp_s']:.1f} | {s['reflection_n'] / 1000:.1f} | "
         f"{s['spectral_reflection_n'] / 1000:.1f} | NOT_EVALUATED | "
@@ -150,6 +180,7 @@ using the result for design. No solver is run.
 | --- | --- | --- |
 | 0 | 2026-10-22 | Initial sourced reflection screening and supplied-input workflow, with the radiated-energy source gap retained. |
 | 1 | 2026-12-24 | Radiated-energy force added from a public restatement of the 1972 method [7]; the example still has no sectional data. |
+| 2 | 2026-12-26 | Check every deferred row and link the separate published head-sea comparison. |
 
 ## Inputs
 
@@ -273,9 +304,9 @@ comparison between two completed resistance methods is claimed.
 
 ## Later slices and way forward
 
-- Check the radiated-energy force against a published worked example with its
-  sectional data, and confirm the bow-oblique cosine range against the 1972
-  text [5]; only the restatement [7] was read.
+- The [module report](../../reports/modules/added_resistance/index.html#s5)
+  checks the energy calculation against the public SailSim M7 head-sea case.
+  The bow-oblique cosine range remains assumed pending confirmation in [5].
 - Supply consistent sectional strip-theory damping and complex heave/pitch RAOs,
   with incident vertical velocities at the same sections and phase origin.
 - Qualify the external short-wave and bow-acceleration evidence for each speed.
