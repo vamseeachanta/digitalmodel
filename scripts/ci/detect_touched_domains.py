@@ -79,6 +79,7 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/riser_coatings/", ("infrastructure-core", "subsea")),
     ("data/flexible_riser_configurations/", ("subsea",)),
     ("data/steel_lazy_wave_risers/", ("subsea",)),
+    ("data/slwr_design_bases/", ("infrastructure-core", "subsea")),
     ("data/drilling_riser_stackups/", ("subsea",)),
     ("data/landing_strings/", ("subsea",)),
     ("data/landing_string_joints/", ("subsea",)),
@@ -135,6 +136,7 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     # Read by geotechnical/anchor_cases.py (specialized) and counted by the register (subsea), #7320.
     ("data/anchors/", ("specialized", "subsea")),
     ("data/rigid_jumpers/", ("subsea",)),
+    ("data/flexible_jumpers/", ("subsea",)),
     ("data/rao_database.manifest.json", ("subsea",)),
     ("data/drilling_rigs/", ("subsea",)),
     ("data/vessels/", ("subsea",)),

@@ -78,5 +78,10 @@
     "change": "Adds integrity: effective tension, suspended top tension, elastic collapse pressure, tensile and combined utilisation and Palmgren-Miner annual damage, worked by hand on synthetic SI inputs. Records F37 and F38, fixed by #8296 (booleans read as 1; tensions and moments that overflowed to inf). Fix F39: an overflowing collapse pressure returned inf. Fix F40: an overflowing utilisation raised OverflowError. Fix F41: a boolean cycles to failure was read as 1 cycle, text raised TypeError, a missing key raised KeyError and an overflowing damage returned inf. Each now raises ValueError.",
     "date": "2026-12-26",
     "revision": "P"
+  },
+  {
+    "change": "Adds operations_envelope: the ABS 2017 Eqs. (3.1) and (3.2) tension budget of a synthetic foam-joint string and the St U / D shedding frequency, worked by hand. Records F35 and F36, fixed by #8275 (fractional, boolean and NaN counts, densities and factors; NaN, infinite and boolean shedding inputs). Fix F42: RiserString accepted a NaN, infinite or boolean joint length and a NaN or negative depth, height, stiffness or density, and minimum_tension then returned NaN. Fix F43: a tension budget that overflowed returned inf. Each now raises ValueError. F44 and F45 are open: JointType and CurrentProfileShape check no inputs.",
+    "date": "2026-12-26",
+    "revision": "Q"
   }
 ]
