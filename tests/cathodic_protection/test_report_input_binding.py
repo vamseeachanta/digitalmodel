@@ -1,6 +1,8 @@
 """The anode-design report's input-file digest must hold the inputs it shows (#2120).
 
-Merged module defaults (keys the file does not set) stay allowed.
+Merged module defaults (keys the file does not set) stay allowed. The
+assessment report never shows ``cfg['inputs']``, so it is not bound to them
+(follow-up to #7380): each adapter that calls ``_provenance`` has a test here.
 """
 
 from __future__ import annotations
@@ -17,7 +19,15 @@ import pytest
 import yaml  # type: ignore[import-untyped]
 
 from digitalmodel.cathodic_protection.engine_adapter import run_cathodic_protection
-from digitalmodel.cathodic_protection.report_adapters import anode_design_report
+from digitalmodel.cathodic_protection.cp_reporting import (
+    ComplianceStatus,
+    CPAssessmentReport,
+)
+from digitalmodel.cathodic_protection.report_adapters import (
+    _provenance,
+    anode_design_report,
+    assessment_report,
+)
 
 INPUT = (
     Path(__file__).resolve().parents[1]
@@ -141,3 +151,75 @@ def test_no_file_path_keeps_results_only_provenance() -> None:
     del cfg["_config_file_path"]
     kinds = [s.kind for s in anode_design_report(cfg).provenance.sources]
     assert kinds == ["results"]
+
+
+# --- each adapter that calls _provenance (follow-up to #7380) ---------------
+
+REFERENCE = INPUT.parent / "reference_jacket_60m_members.yml"
+
+
+def _assessment_block() -> dict[str, Any]:
+    report = CPAssessmentReport(
+        report_title="CP assessment", report_date="2026-12-26", system_id="PL-01",
+        asset_description="export line", overall_status=ComplianceStatus.COMPLIANT,
+    )
+    return {"report": report.model_dump(mode="json")}
+
+
+def _assessment_file(tmp_path: Path, extra: dict[str, Any]) -> Path:
+    path = tmp_path / "assess.yml"
+    doc = {"basename": "cathodic_protection", "assessment": _assessment_block(),
+           "report": {"kind": "assessment"}, **extra}
+    path.write_text(yaml.safe_dump(doc), encoding="utf-8")
+    return path
+
+
+def _assessment_cfg(path: Path, **extra: Any) -> dict[str, Any]:
+    return {"assessment": _assessment_block(), "_config_file_path": str(path),
+            "_config_dir_path": str(path.parent), **extra}
+
+
+def test_assessment_file_without_inputs_still_gets_its_file_source(tmp_path: Path) -> None:
+    path = _assessment_file(tmp_path, {})
+    spec = assessment_report(_assessment_cfg(path))
+    kinds = [s.kind for s in spec.provenance.sources]
+    assert kinds == ["file", "results"]
+    file_source = spec.provenance.sources[0]
+    assert file_source.identifier == "assess.yml"
+    assert file_source.digest == "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_assessment_with_merged_default_inputs_gets_its_file_source(tmp_path: Path) -> None:
+    path = _assessment_file(tmp_path, {})
+    cfg = _assessment_cfg(path, inputs={"calculation_type": "module_default_probe"})
+    assert [s.kind for s in assessment_report(cfg).provenance.sources] == ["file", "results"]
+
+
+def test_assessment_file_with_inputs_and_cfg_without_is_not_bound(tmp_path: Path) -> None:
+    path = _assessment_file(tmp_path, {"inputs": {"a": 1}})
+    assert [s.kind for s in assessment_report(_assessment_cfg(path)).provenance.sources] == [
+        "file", "results"]
+
+
+def test_reference_analysis_report_still_binds_the_file(tmp_path: Path) -> None:
+    path = tmp_path / REFERENCE.name
+    path.write_bytes(REFERENCE.read_bytes())
+    cfg = _routed(path)
+    assert cfg["report"]["presentation"] == "reference_analysis"
+    raw = yaml.safe_load(path.read_bytes())
+    raw["inputs"]["design_data"]["design_life"] = 99
+    path.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"inputs\.design_data\.design_life"):
+        anode_design_report(cfg)
+
+
+@pytest.mark.parametrize("flag", [np.True_, np.False_, 1, 0, None, "True",
+                                  np.timedelta64(1), float("nan"), complex(1)])
+def test_bind_inputs_must_be_a_python_bool(flag: Any) -> None:
+    with pytest.raises(TypeError, match="bind_inputs must be True or False"):
+        _provenance({}, {}, "results", bind_inputs=flag)
+
+
+def test_bind_inputs_has_no_default() -> None:
+    with pytest.raises(TypeError, match="bind_inputs"):
+        _provenance({}, {}, "results")  # type: ignore[call-arg]
