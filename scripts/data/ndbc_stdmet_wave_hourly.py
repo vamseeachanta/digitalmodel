@@ -8,8 +8,8 @@ The yearly files are public, for example::
 
 Columns ``WVHT`` (significant wave height, m) and ``DPD`` (dominant wave
 period, s) are used, at the positions named by each file's header line
-(``YYYY ...`` before 2007, without a minute column before 2005; ``#YY ...``
-from 2007); ``99.00`` marks a missing value (NDBC, Measurement
+(``YY ...`` with two-digit years before 1999, read as 19YY; ``YYYY ...``
+before 2007, without a minute column before 2005; ``#YY ...`` from 2007); ``99.00`` marks a missing value (NDBC, Measurement
 Descriptions and Units, https://www.ndbc.noaa.gov/faq/measdes.shtml). A record
 is used only when both are present and DPD is positive. For each UTC hour the used record nearest
 the top of the hour within 30 minutes is kept; on a tie the earlier record is
@@ -69,6 +69,20 @@ def _layout(header: list[str]) -> dict[str, int | None]:
     }
 
 
+def _year(field: str) -> int:
+    """Calendar year of a stdmet line: ``YYYY``, or ``YY`` meaning 19YY.
+
+    Files before 1999 (for example 44008h1982 to 44008h1998) have a ``YY``
+    header and two-digit years (``82 08 18 19 ...``); 44008h1999 and later
+    have four-digit years.
+    """
+    if len(field) == 2:
+        return 1900 + int(field)
+    if len(field) == 4:
+        return int(field)
+    raise ValueError(f"stdmet year must have two or four digits, got {field!r}")
+
+
 def read_records(lines: Iterable[str], with_mwd: bool = False) -> list[tuple]:
     """(time, WVHT, DPD) of each stdmet line with both values present.
 
@@ -93,7 +107,7 @@ def read_records(lines: Iterable[str], with_mwd: bool = False) -> list[tuple]:
         if hs >= MISSING or tp >= MISSING or tp <= 0.0:
             continue
         minute = int(f[cols["minute"]]) if cols["minute"] is not None else 0
-        t = datetime(int(f[0]), int(f[1]), int(f[2]), int(f[3]), minute, tzinfo=timezone.utc)
+        t = datetime(_year(f[0]), int(f[1]), int(f[2]), int(f[3]), minute, tzinfo=timezone.utc)
         if with_mwd:
             mwd = float(f[cols["MWD"]]) if cols["MWD"] is not None else MISSING_DIRECTION
             out.append((t, hs, tp, None if mwd >= MISSING_DIRECTION else mwd))
