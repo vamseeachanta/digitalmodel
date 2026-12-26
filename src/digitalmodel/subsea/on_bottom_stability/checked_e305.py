@@ -90,17 +90,27 @@ def _optional_finite(name: str, value: object) -> float | None:
     return None if value is None else validate.finite(name, value)
 
 
-def _check(name: str, reported: object, expected: object) -> dict:
+def _check(name: str, reported: object, expected: object, *, rel_tol: float = REL_TOL) -> dict:
     if expected is None or reported is None or isinstance(expected, (bool, str)):
         passed = reported is expected if not isinstance(expected, str) else reported == expected
     else:
-        passed = math.isclose(reported, expected, rel_tol=REL_TOL)
+        passed = math.isclose(reported, expected, rel_tol=rel_tol)
     return {"check": name, "reported": reported, "expected": expected, "passed": passed}
+
+
+def _physical_input(name: str, value: object) -> float:
+    """Check bounds on the original scalar even when its float rounds to 0 or 1."""
+    number = validate.finite(name, value)
+    if value < 0:
+        raise ValueError(f"{name} must be nonnegative")
+    if name == "field_joint_fraction" and value > 1:
+        raise ValueError("field_joint_fraction must be at most one")
+    return number
 
 
 def _rebuilt_pipe(segment: Mapping, sid: str) -> Pipe:
     raw = _field(segment, "pipe", sid)
-    values = {name: validate.finite(name, _field(raw, name, f"{sid} pipe")) for name in _PIPE_FIELDS}
+    values = {name: _physical_input(name, _field(raw, name, f"{sid} pipe")) for name in _PIPE_FIELDS}
     extra = sorted(set(raw) - set(_PIPE_FIELDS))
     if extra:
         raise ValueError(f"{sid} pipe has unknown fields {extra}")
@@ -113,7 +123,7 @@ def _rebuilt_case(case: object, sid: str) -> Case:
         raise TypeError(f"{sid} case inputs must be a mapping, got {type(raw).__name__}")
     values = dict(raw)
     for name in _CASE_REALS:
-        values[name] = validate.finite(name, _field(raw, name, f"{sid} case inputs"))
+        values[name] = _physical_input(name, _field(raw, name, f"{sid} case inputs"))
     if "phase_rad" in values:
         values["phase_rad"] = _optional_finite("phase_rad", values["phase_rad"])
     return Case(**values)
@@ -139,13 +149,13 @@ def sanity_check_e305(result: Mapping) -> list[dict]:
     is checked: a fixed ``inputs.phase_rad`` must be the reported phase, and
     with no fixed phase the reported demand must be the maximum over phase.
     The demand and its drag, inertia and lift terms are recomputed at the
-    reported phase, then the factored demand, available weight,
-    utilisation, safety factor, verdict, K, M and the copied case factors.
+    reported phase. The fixed input phase or searched maximum and rebuilt
+    weight govern the factored demand, utilisation, safety factor and verdict.
 
     Returns:
         One mapping per check with ``check`` (prefixed ``<id>`` or
         ``<id>/<role>:``), ``reported``, ``expected`` and ``passed``
-        (relative ``REL_TOL``).
+        (relative ``REL_TOL``, exact for a copied fixed phase).
 
     Raises:
         TypeError: A value has the wrong type or a container is not a mapping.
@@ -201,33 +211,33 @@ def sanity_check_e305(result: Mapping) -> list[dict]:
                 if type(flag) is not bool:
                     raise TypeError(f"{k} must be a bool, got {type(flag).__name__}")
             application = _field(case, "reduction_application", where)
-            if inputs.phase_rad is not None:
-                checks.append(_check(f"{where}: phase = fixed input phase", phase, inputs.phase_rad))
-            else:
-                checks.append(_check(f"{where}: demand = maximum over phase",
-                                     got["unfactored_weight_n_m"],
-                                     _max_phase_demand(inputs, diameter, rho)[0]))
             demand, _, drag, inertia, lift = _phase_demand(inputs, phase, diameter, rho)
-            unfactored = got["unfactored_weight_n_m"]
-            required = unfactored * inputs.target_safety_factor
-            available = got["available_weight_n_m"]
+            if inputs.phase_rad is not None:
+                checks.append(_check(f"{where}: phase = fixed input phase", phase,
+                                     inputs.phase_rad, rel_tol=0.0))
+                governing = _phase_demand(inputs, inputs.phase_rad, diameter, rho)[0]
+            else:
+                governing = _max_phase_demand(inputs, diameter, rho)[0]
+                checks.append(_check(f"{where}: demand = maximum over phase", demand, governing))
+            required = governing * inputs.target_safety_factor
+            available = built.submerged_weight_n_m
             K, M = dimensionless_ratios(inputs.wave_velocity_m_s, inputs.period_s,
                                         inputs.current_m_s, diameter)
             checks += [
-                _check(f"{where}: demand at reported phase", unfactored, demand),
+                _check(f"{where}: demand at reported phase", got["unfactored_weight_n_m"], demand),
                 _check(f"{where}: drag at reported phase", got["drag_n_m"], drag),
                 _check(f"{where}: inertia at reported phase", got["inertia_n_m"], inertia),
                 _check(f"{where}: lift at reported phase", got["lift_n_m"], lift),
                 _check(f"{where}: required = demand x target safety factor",
                        got["required_weight_n_m"], required),
-                _check(f"{where}: available = segment submerged weight", available,
-                       built.submerged_weight_n_m),
+                _check(f"{where}: available = segment submerged weight",
+                       got["available_weight_n_m"], available),
                 _check(f"{where}: utilization = required / available", optional["utilization"],
-                       got["required_weight_n_m"] / available if available > 0 else None),
+                       required / available if available > 0 else None),
                 _check(f"{where}: safety factor = available / demand", optional["safety_factor"],
-                       available / unfactored if unfactored > 0 else None),
+                       available / governing if governing > 0 else None),
                 _check(f"{where}: demand_pass = required within available", flags["demand_pass"],
-                       available > 0 and within_limit(got["required_weight_n_m"], available)),
+                       available > 0 and within_limit(required, available)),
                 _check(f"{where}: K = wave velocity x period / diameter", got["K"], K),
                 _check(f"{where}: M = current / wave velocity", optional["M"], M),
                 _check(f"{where}: R = input R", got["R"], inputs.R),
