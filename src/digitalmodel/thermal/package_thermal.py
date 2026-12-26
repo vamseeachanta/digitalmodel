@@ -18,9 +18,16 @@ Thermal stack (SI inside; mm and mm2 at the interface):
 * The names theta-JA and theta-JC are those of the JEDEC JESD51 series; here
   they are one-dimensional network sums, not JESD51 test-board values. The
   JESD51 clause for each definition is not established in this module.
-* Limits: one-dimensional conduction, no spreading resistance (see
-  ``thermal.cold_plate.spreading_resistance``), constant k, all heat through
-  the stack. Spreading under a die smaller than its lid is not established.
+* Limits: one-dimensional conduction, constant k, all heat through the stack.
+* Spreading (``include_spreading=True``): where a layer is wider than the layer
+  below it, that footprint is a central uniform-flux source on the wider
+  layer, and the layer adds the average spreading resistance of Lee, Song, Au
+  and Moran (1995) by ``thermal.cold_plate.spreading_resistance``: circular
+  equivalents a = sqrt(A_source / pi), b = sqrt(A_layer / pi), with
+  h = 1 / (R_down A_layer) on its far face, where R_down is the plane-wall sum
+  of the later layers plus the sink. Equal areas (to rel 1e-9) add nothing; a
+  layer narrower than the one below (constriction) is refused. Off-centre
+  sources are not established. Off by default, so 1-D results are unchanged.
 
 Warpage (thin-layer beam theory):
 
@@ -48,6 +55,7 @@ import math
 from numbers import Real
 from typing import Any, Mapping, Sequence
 
+from digitalmodel.thermal.cold_plate import spreading_resistance
 from digitalmodel.thermal.lumped_network import plane_wall_resistance
 
 SCREENING_NOTICE = (
@@ -103,6 +111,7 @@ def package_thermal_resistance_stack(
     heatsink_coefficient_w_per_m2k_or_rth: Mapping[str, float],
     ambient_temp_c: float,
     tj_limit_c: float,
+    include_spreading: bool = False,
 ) -> dict[str, Any]:
     """Junction temperature, theta-JC / theta-CA / theta-JA and the per-layer split.
 
@@ -110,7 +119,11 @@ def package_thermal_resistance_stack(
     ``name``, ``thickness_mm``, ``conductivity_w_mk`` (W/(m K)), ``area_mm2`` and
     optional ``segment`` (``"junction_to_case"``, default, or ``"case_to_sink"``).
     The sink follows the last layer. Temperatures in degC, power in W.
+    ``include_spreading`` (a Python bool) adds the spreading resistance of each
+    layer wider than the one below it; see the module notes.
     """
+    if type(include_spreading) is not bool:
+        raise ValueError(f"include_spreading must be True or False, got {include_spreading!r}")
     power = _positive("die_power_w", die_power_w)
     t_amb = _real("ambient_temp_c", ambient_temp_c)
     t_lim = _real("tj_limit_c", tj_limit_c)
@@ -137,11 +150,24 @@ def package_thermal_resistance_stack(
         layers.append({"name": name, "segment": segment, "thickness_mm": t,
                        "conductivity_w_mk": k, "area_mm2": a, "resistance_k_w": r})
     r_sink, sink_basis = _sink_resistance(heatsink_coefficient_w_per_m2k_or_rth)
+    if include_spreading:
+        _add_spreading(layers, r_sink)
     theta_jc = math.fsum(x["resistance_k_w"] for x in layers if x["segment"] == "junction_to_case")
     theta_cs = math.fsum(x["resistance_k_w"] for x in layers if x["segment"] == "case_to_sink")
     theta_ca = theta_cs + r_sink
     theta_ja = theta_jc + theta_ca
     tj = t_amb + power * theta_ja
+    references = [
+        "plane wall R = t / (k A): Fundamentals of Heat and Mass Transfer, 7th ed., ch. 3",
+        "theta-JA, theta-JC named as in the JEDEC JESD51 series (clause not established)",
+    ]
+    not_established = ["JESD51 test-board equivalence",
+                       "contact resistance at interfaces unless given as a layer"]
+    if include_spreading:
+        references.append(SPREADING_REFERENCE)
+        not_established.append("spreading from an off-centre source")
+    else:
+        not_established.insert(0, "spreading resistance")
     for x in layers:
         x["fraction_of_theta_ja"] = x["resistance_k_w"] / theta_ja
         x["temperature_rise_k"] = power * x["resistance_k_w"]
@@ -165,16 +191,39 @@ def package_thermal_resistance_stack(
         "sink": sink,
         "dominant": {"name": dominant["name"], "resistance_k_w": dominant["resistance_k_w"],
                      "fraction_of_theta_ja": dominant["fraction_of_theta_ja"]},
-        "references": [
-            "plane wall R = t / (k A): Fundamentals of Heat and Mass Transfer, 7th ed., ch. 3",
-            "theta-JA, theta-JC named as in the JEDEC JESD51 series (clause not established)",
-        ],
-        "not_established": [
-            "spreading resistance", "JESD51 test-board equivalence",
-            "contact resistance at interfaces unless given as a layer",
-        ],
+        "references": references,
+        "not_established": not_established,
         "review": {},
     }
+
+
+SPREADING_REFERENCE = (
+    "S. Lee, S. Song, V. Au, K. P. Moran, Constriction/spreading resistance model for "
+    "electronics packaging, ASME/JSME Thermal Engineering Conference, 1995 (average "
+    "spreading resistance, circular equivalents)"
+)
+
+
+def _add_spreading(layers: list[dict[str, Any]], r_sink: float) -> None:
+    """Add the Lee et al. average spreading resistance to each layer wider than the one below."""
+    for i, x in enumerate(layers):
+        x["conduction_resistance_k_w"] = x["resistance_k_w"]
+        x["spreading_resistance_k_w"] = 0.0
+        if i == 0:
+            continue
+        src, plate = layers[i - 1]["area_mm2"], x["area_mm2"]
+        if math.isclose(src, plate, rel_tol=1e-9):
+            continue
+        if plate < src:
+            raise ValueError(f"layer {x['name']!r} ({plate} mm2) is narrower than the layer "
+                             f"below it ({src} mm2); constriction is not established")
+        r_down = math.fsum([*(y["resistance_k_w"] for y in layers[i + 1:]), r_sink])
+        h = 1.0 / (r_down * plate * MM2)
+        r_sp, _ = spreading_resistance(math.sqrt(src * MM2 / math.pi),
+                                       math.sqrt(plate * MM2 / math.pi),
+                                       x["thickness_mm"] * MM, x["conductivity_w_mk"], h)
+        x["spreading_resistance_k_w"] = r_sp
+        x["resistance_k_w"] = x["conduction_resistance_k_w"] + r_sp
 
 
 def stack_curvature(
