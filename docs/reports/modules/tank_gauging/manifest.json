@@ -1,0 +1,25 @@
+{
+  "artifacts": {
+    "README.md": "febeae2b73068fcb58d8d079902f56305c980f8bb0caef0185c0a16d3f39e8ac",
+    "changes.json": "09ccf2c81f55753ef2f62105e358f79955e729292935d003e6c80ca11e904824",
+    "index.html": "fdf67995d07293460b149ca104fdeb881fc713b60933a6e5d5a8bba4b8abe5f8",
+    "results.json": "b6296d057e55aeb7f3dd967f1d4512645ae962024cc9e5c9a02abb72c38ee1ab"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_tank_gauging_module_report.py": "68010336e9246f4508fbdc2a25e269be119c25525299c5475b7f8a28501e6c0d",
+    "src/digitalmodel/naval_architecture/tank_gauging/__init__.py": "281fd5a825cf0f584aa8cbc89abde2f108f2a75a575bb9c4cca7998c824420c7",
+    "src/digitalmodel/naval_architecture/tank_gauging/calibration.py": "582dac3eca9d522e2b9c10937054f660057afb4edc7eb09567362d9fdab8f0d2",
+    "src/digitalmodel/naval_architecture/tank_gauging/contents.py": "9922647acd9261b07acdfcc0a770d74440e593d343fb788b288de8719b091abe",
+    "src/digitalmodel/naval_architecture/tank_gauging/docs/agent-pack.md": "bc0e17ca348cafc9d8398d976196f1ab1cc12b40c70f464bfdebe7d2e52bc45b",
+    "src/digitalmodel/naval_architecture/tank_gauging/free_surface.py": "1e92363f48557b7482c43af6f6a284165fa09c7edcbf2245d0a5281b7871ac7a",
+    "tests/naval_architecture/test_tank_calibration.py": "46631a07edda781d610de2f3590119bbe768253715890f7f09f414381364b867",
+    "tests/naval_architecture/test_tank_contents.py": "e98ad9198506db8fb06f7598594df807a281bd3a026beda367fad82c0d3b3217",
+    "tests/naval_architecture/test_tank_corrections.py": "0d2af985492b15bc97ae5c352fb94eb9a6da99812a4a9549370a0615efa94b80",
+    "tests/naval_architecture/test_tank_free_surface.py": "eaff33d48f76cd254b31d5d045627c39f996f9b46b6ee958f31079868fce3cca",
+    "tests/reporting/test_tank_gauging_module_report.py": "b72056b4d4a03fb9cdded48626fe1f775598fbbf27f497b493a5a966485f5889"
+  }
+}

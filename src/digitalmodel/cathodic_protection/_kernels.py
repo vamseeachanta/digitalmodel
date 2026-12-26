@@ -41,7 +41,7 @@ from __future__ import annotations
 import math
 from typing import Final
 
-from digitalmodel.common.limits import ceil_count
+from digitalmodel.common import validate
 
 HOURS_PER_YEAR: Final = 8760.0
 
@@ -62,6 +62,11 @@ FLUSH_LENGTH_RATIO: Final = 4.0
 
 #: Typical Al-Zn-In alloy density [kg/m3]; not tabulated in B401.
 ANODE_DENSITY_ALZNI: Final = 2750.0
+
+#: Relative tolerance under which a quotient counts as an exact multiple.
+#: Binary rounding gives 2.1 / 0.7 = 3.0000000000000004; without this the
+#: ceiling adds an anode that the demand does not need (#7101).
+COUNT_RELATIVE_TOLERANCE: Final = 1e-12
 
 
 # ---------------------------------------------------------------------------
@@ -208,8 +213,55 @@ def coating_breakdown_linear(a: float, b: float, t_years: float) -> float:
 
 
 def coating_breakdown_mean(a: float, b: float, design_life_years: float) -> float:
-    """Mean coating breakdown factor ``f_cm = a + b * t_f / 2`` (capped at 1.0)."""
+    """Design mean coating breakdown factor ``f_cm = a + b * t_f / 2`` (capped at 1.0).
+
+    This is the capped midpoint used to size the mean current and anode
+    mass. For a < 1, once ``a + b * t_f`` passes 1 it exceeds the time
+    average of ``min(a + b*t, 1)`` (at a = 1 both are 1.0); that average is
+    ``coating_breakdown_exposure(a, b, t_f) / t_f``. For a = 0.2, b = 0.2/yr
+    and t_f = 8 yr this function gives 1.0, the time average 0.8.
+    DNV-RP-B401 (2010, 2017) 6.4.5 permits a reduced mean in that case
+    ("may"); the 2021 clause, Sec. 3.4.5, is assumed, not checked. This
+    kernel keeps the capped midpoint and does not apply it.
+    """
     return coating_breakdown_linear(a, b, design_life_years / 2.0)
+
+
+def coating_breakdown_exposure(a: float, b: float, design_life_years: float) -> float:
+    """Integrated breakdown exposure ``integral(min(a + b*t, 1) dt)`` over the life [yr].
+
+    The result, in factor-years, times area, current density and 8760 h/yr
+    gives the charge the coating law actually draws, as distinct from the
+    design charge built on :func:`coating_breakdown_mean`. With the cap
+    reached at ``c = (1 - a) / b`` inside the life the integral is
+    ``a*c + b*c**2/2 + (t_f - c)``; otherwise ``a*t_f + b*t_f**2/2``.
+
+    Parameters
+    ----------
+    a : float
+        Initial breakdown factor, in [0, 1].
+    b : float
+        Yearly breakdown rate [1/yr], >= 0.
+    design_life_years : float
+        Life [years], >= 0.
+
+    Raises
+    ------
+    TypeError
+        For a boolean, None, complex, text, date or time value.
+    ValueError
+        For NaN, an infinite value, a negative value or ``a > 1``.
+    """
+    a = validate.in_range("a", a, 0.0, MAX_BREAKDOWN_FACTOR)
+    b = validate.non_negative("b", b)
+    life = validate.non_negative("design_life_years", design_life_years)
+    ramp_end = life
+    if b > 0.0:
+        cap_time = (MAX_BREAKDOWN_FACTOR - a) / b
+        if cap_time < life and not math.isclose(cap_time, life, rel_tol=1e-9):
+            ramp_end = cap_time
+    # ramp_end * (a + b*ramp_end/2), not b*ramp_end**2: no overflow for a huge life.
+    return ramp_end * (a + b * ramp_end / 2.0) + (life - ramp_end)
 
 
 def coating_breakdown_final(a: float, b: float, design_life_years: float) -> float:
@@ -220,6 +272,14 @@ def coating_breakdown_final(a: float, b: float, design_life_years: float) -> flo
 # ---------------------------------------------------------------------------
 # Anode current output and counts
 # ---------------------------------------------------------------------------
+
+
+def _ceil_count(quotient: float) -> int:
+    """``ceil(quotient)``, with a quotient within 1e-12 of an integer taken as it."""
+    nearest = round(quotient)
+    if math.isclose(quotient, nearest, rel_tol=COUNT_RELATIVE_TOLERANCE, abs_tol=0.0):
+        return int(nearest)
+    return math.ceil(quotient)
 
 
 def anode_current_output(delta_E: float, R_a: float) -> float:
@@ -242,9 +302,8 @@ def anode_count(
 ) -> int:
     """Anodes needed by mass: ``ceil(M / m_a)`` (optionally rounded to even).
 
-    A ratio within 1e-9 relative of a whole number counts as that number
-    (:func:`~digitalmodel.common.limits.ceil_count`), so floating-point
-    rounding never adds an anode.
+    A quotient within ``COUNT_RELATIVE_TOLERANCE`` of an integer counts as
+    that integer, so an exact multiple adds no anode (#7101).
 
     Raises
     ------
@@ -254,15 +313,17 @@ def anode_count(
     """
     _require_non_negative("total_mass_kg", total_mass_kg)
     _require_positive("anode_net_mass_kg", anode_net_mass_kg)
-    n = ceil_count(total_mass_kg / anode_net_mass_kg)
+    n = _ceil_count(total_mass_kg / anode_net_mass_kg)
     if round_to_even and n % 2 != 0:
         n += 1
     return n
 
 
 def anodes_for_current(current_demand_A: float, anode_output_A: float) -> int:
-    """Anodes needed by current: ``ceil(I_c / I_a)``, with the same
-    floating-point tolerance as :func:`anode_count`.
+    """Anodes needed by current: ``ceil(I_c / I_a)``.
+
+    A quotient within ``COUNT_RELATIVE_TOLERANCE`` of an integer counts as
+    that integer, so an exact multiple adds no anode (#7101).
 
     Raises
     ------
@@ -272,7 +333,7 @@ def anodes_for_current(current_demand_A: float, anode_output_A: float) -> int:
     """
     _require_non_negative("current_demand_A", current_demand_A)
     _require_positive("anode_output_A", anode_output_A)
-    return ceil_count(current_demand_A / anode_output_A)
+    return _ceil_count(current_demand_A / anode_output_A)
 
 
 # ---------------------------------------------------------------------------
@@ -482,6 +543,7 @@ def equivalent_radius_from_mass(
 
 __all__ = [
     "ANODE_DENSITY_ALZNI",
+    "COUNT_RELATIVE_TOLERANCE",
     "HOURS_PER_YEAR",
     "MAX_BREAKDOWN_FACTOR",
     "PROXIMITY_FACTOR_CLOSE",

@@ -95,7 +95,7 @@ declared direction: the tables are not monotone in depth.
   anodes; the tool reports 29 initial (the governing count, 606 by mass, is
   unchanged). The tool has no bracelet option, so the bracelet table was not
   compared.
-- **Whole-number counts.** The counts use `common.limits.ceil_count`: a ratio
+- **Whole-number counts.** The counts use `_kernels._ceil_count`: a ratio
   within 1e-12 relative of a whole number is that number. `math.ceil` gave 512
   for `102,200 kg / 200 kg = 511`, because binary arithmetic gives
   511.00000000000006. A ratio more than 1e-12 above still rounds up.

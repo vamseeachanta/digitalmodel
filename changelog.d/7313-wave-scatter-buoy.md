@@ -1,0 +1,1 @@
+- Add a wave scatter dataset computed from a free NDBC buoy record (Hs-Tp scatter, record length and gaps), with loader, schema and solver-neutral sea-state case generator (part of #7313).

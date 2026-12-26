@@ -1,0 +1,1 @@
+- `technical_safety.impact_energy_balance`: sums the caller's absorbed energies (ship, dent, fender, frame) and any retained kinetic energy against the impact kinetic energy, and reports the residual with a `balanced`, `unabsorbed` or `over_absorbed` status. The basis is conservation of energy and no code clause is cited (part of #3840, item 4).

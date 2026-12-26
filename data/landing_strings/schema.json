@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Landing strings and open-water completion/workover strings (#7294)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "database",
+    "units",
+    "records"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "database": {
+      "const": "landing_strings"
+    },
+    "units": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "pos": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "gap": {
+      "type": "string",
+      "pattern": "^not established: \\S"
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "status",
+        "citation_id",
+        "source_dir",
+        "configuration",
+        "line_name",
+        "line_type",
+        "outer_diameter_m",
+        "inner_diameter_m",
+        "steel_density_kg_m3",
+        "youngs_modulus_pa",
+        "string_length_m",
+        "inside_fluid_density_kg_m3",
+        "outside_fluid_density_kg_m3",
+        "water_depth_m",
+        "seawater_density_kg_m3",
+        "gaps"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "status": {
+          "enum": [
+            "cited",
+            "synthetic"
+          ]
+        },
+        "citation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_dir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "configuration": {
+          "enum": [
+            "inside_marine_riser",
+            "open_water"
+          ]
+        },
+        "line_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outer_diameter_m": {
+          "$ref": "#/$defs/pos"
+        },
+        "inner_diameter_m": {
+          "$ref": "#/$defs/pos"
+        },
+        "steel_density_kg_m3": {
+          "$ref": "#/$defs/pos"
+        },
+        "youngs_modulus_pa": {
+          "$ref": "#/$defs/pos"
+        },
+        "string_length_m": {
+          "$ref": "#/$defs/pos"
+        },
+        "inside_fluid_density_kg_m3": {
+          "$ref": "#/$defs/pos"
+        },
+        "outside_fluid_density_kg_m3": {
+          "$ref": "#/$defs/pos"
+        },
+        "water_depth_m": {
+          "$ref": "#/$defs/pos"
+        },
+        "seawater_density_kg_m3": {
+          "$ref": "#/$defs/pos"
+        },
+        "gaps": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/gap"
+          }
+        }
+      }
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "catalogue_number",
+        "revision",
+        "date",
+        "page",
+        "table",
+        "source_class",
+        "reuse_terms"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "publisher": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "catalogue_number": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "page": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "table": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "source_class": {
+          "enum": [
+            "public_example_model",
+            "public_paper",
+            "public_agency_report",
+            "synthetic_fixture"
+          ]
+        },
+        "reuse_terms": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "citation_schema",
+        "citations"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "citation_schema": {
+          "const": "schema.json#/$defs/citation"
+        },
+        "citations": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/citation"
+          }
+        }
+      }
+    }
+  }
+}

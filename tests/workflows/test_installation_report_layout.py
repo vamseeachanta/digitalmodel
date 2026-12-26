@@ -305,3 +305,24 @@ def test_design_data_coverage_status_matching_whitespace_regression_pin_renders(
     """Counts are 61 verified, 0 failed, 95 missing and 156 planned; matching whitespace claims render (pin)."""
     status = '61 of 156 baseline cases verified; 0\tnumerical failures and 95  missing cells unassessed'
     assert escape(status) in mudmat.render_html(summary(), config={'design_data': [design_row(status=status)]})
+
+
+@pytest.mark.parametrize('key',['screening_sha256','sensitivity_sha256'])
+def test_snapshot_digest_without_its_payload_is_refused(tmp_path,key):
+    # Issue 2141: a pinned digest whose payload is omitted must not be silently dropped.
+    args=pinned(tmp_path);args[key]='a'*64
+    with pytest.raises(ValueError,match='payload'):snapshot.render_snapshot(**args)
+    assert not args['output'].exists() and not args['output'].with_suffix('.json').exists()
+
+
+@pytest.mark.parametrize('key',['screening_sha256','sensitivity_sha256'])
+def test_snapshot_empty_digest_without_payload_is_refused(tmp_path,key):
+    args=pinned(tmp_path);args[key]=''
+    with pytest.raises(ValueError,match='payload'):snapshot.render_snapshot(**args)
+    assert not args['output'].exists()
+
+
+def test_snapshot_without_optional_evidence_records_none(tmp_path):
+    args=pinned(tmp_path);args.update(screening_sha256=None,sensitivity_sha256=None)
+    result=snapshot.render_snapshot(**args)
+    assert 'screening' not in result and 'sensitivity' not in result
