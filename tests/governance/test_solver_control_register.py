@@ -3,9 +3,12 @@ licensed-solver rows also have C1 and C3 assessed (slice 2 of #2096); every row 
 C4 and C5 assessed (slice 3 of #2096).
 
 The scan finds modules under ``src/digitalmodel/ansys``, ``src/digitalmodel/solvers``
-and ``src/digitalmodel/hydrodynamics`` that call ``subprocess.run``, ``Popen``,
+and ``src/digitalmodel/hydrodynamics`` that refer to ``subprocess.run``, ``Popen``,
 ``call``, ``check_call`` or ``check_output`` (as ``subprocess.X``, through an
-``import subprocess as`` alias, or imported by name from ``subprocess``).
+``import subprocess as`` alias, or imported by name from ``subprocess``). A
+reference counts whether it is called or handed over: a default argument
+(``popen=subprocess.Popen``), an assignment or an ``or`` fallback (#6986
+after-merge read).
 """
 
 import ast
@@ -36,6 +39,15 @@ SLICE3 = ("C4", "C5")
 
 
 def _launch_lines(path: Path) -> list[int]:
+    """Lines that refer to a subprocess launch function, called or not.
+
+    Accepted input: a ``pathlib.Path`` to a readable UTF-8 Python file. Any
+    other type (str, None, bool, numbers, NumPy scalars) raises TypeError; a
+    missing file raises OSError and a syntax error raises SyntaxError, so the
+    register test fails closed.
+    """
+    if not isinstance(path, Path):
+        raise TypeError(f"path must be a pathlib.Path, got {type(path).__name__}")
     tree = ast.parse(path.read_text(encoding="utf-8"))
     modules, names = {"subprocess"}, {}
     for node in ast.walk(tree):
@@ -43,15 +55,15 @@ def _launch_lines(path: Path) -> list[int]:
             modules |= {a.asname for a in node.names if a.name == "subprocess" and a.asname}
         elif isinstance(node, ast.ImportFrom) and node.module == "subprocess":
             names |= {a.asname or a.name: a.name for a in node.names if a.name in CALLS}
-    lines = []
+    lines = set()
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
+        if not isinstance(getattr(node, "ctx", None), ast.Load):
             continue
-        f = node.func
-        if isinstance(f, ast.Attribute) and f.attr in CALLS and isinstance(f.value, ast.Name) and f.value.id in modules:
-            lines.append(node.lineno)
-        elif isinstance(f, ast.Name) and f.id in names:
-            lines.append(node.lineno)
+        if (isinstance(node, ast.Attribute) and node.attr in CALLS
+                and isinstance(node.value, ast.Name) and node.value.id in modules):
+            lines.add(node.lineno)
+        elif isinstance(node, ast.Name) and node.id in names:
+            lines.add(node.lineno)
     return sorted(lines)
 
 
@@ -95,6 +107,69 @@ def test_every_launcher_module_has_one_row(register, rows):
         assert rows[module]["calls"] == lines, f"{module}: call lines moved; reassess the row"
 
 
+PROBES = {
+    "called": ("import subprocess\nsubprocess.run(['x'])\n", [2]),
+    "assigned": ("import subprocess\nx = subprocess.run\n", [2]),
+    "default argument": ("import subprocess\ndef f(popen=subprocess.Popen):\n    popen(['x'])\n", [2]),
+    "or fallback": ("import subprocess\ndef f(r=None):\n    (r or subprocess.run)(['x'])\n", [3]),
+    "alias": ("import subprocess as sp\ndef f(r=sp.check_output):\n    pass\n", [2]),
+    "by name": ("from subprocess import Popen as P\nrunner = P\n", [2]),
+    "aliased name rebound only": ("from subprocess import run\nrun = 1\n", []),
+    "other subprocess names": ("import subprocess\nx = subprocess.DEVNULL, subprocess.TimeoutExpired\n", []),
+    "empty": ("", []),
+}
+
+
+@pytest.mark.parametrize("name", sorted(PROBES))
+def test_scan_counts_references_not_only_calls(tmp_path, name):
+    text, expected = PROBES[name]
+    probe = tmp_path / "probe.py"
+    probe.write_text(text, encoding="utf-8")
+    assert _launch_lines(probe) == expected
+
+
+@pytest.mark.parametrize("bad", [None, True, np.bool_(True), 0, np.int64(1), float("nan"),
+                                 np.timedelta64(1, "s"), np.datetime64("2026-12-25"), 1 + 2j,
+                                 "src/digitalmodel/solvers/owned_process.py", b"x.py"])
+def test_scan_refuses_a_path_that_is_not_a_path(bad):
+    with pytest.raises(TypeError, match="pathlib.Path"):
+        _launch_lines(bad)
+
+
+def test_scan_fails_closed_on_missing_file_and_bad_syntax(tmp_path):
+    with pytest.raises(OSError):
+        _launch_lines(tmp_path / "missing.py")
+    broken = tmp_path / "broken.py"
+    broken.write_text("def (:\n", encoding="utf-8")
+    with pytest.raises(SyntaxError):
+        _launch_lines(broken)
+
+
+# Launch routes the subprocess scan does not see; each module that uses one must be named in
+# the register's limits text, so the out-of-scope list is checked, not just stated.
+OTHER_LAUNCH = re.compile(
+    r"\bos\.(system|popen|startfile|posix_spawnp?|spawn[lv]p?e?|exec[lv]p?e?)\s*\("
+    r"|\bcreate_subprocess_(exec|shell)\b|\bCreateProcess[AW]?\b")
+
+
+def test_limits_name_every_module_that_launches_outside_the_scan(register):
+    outside = []
+    for scope in SCOPE:
+        for path in sorted((ROOT / scope).rglob("*.py")):
+            if OTHER_LAUNCH.search(path.read_text(encoding="utf-8")):
+                outside.append(path.relative_to(ROOT / "src" / "digitalmodel").as_posix())
+    assert outside, "the wider search found nothing; check the pattern"
+    for module in outside:
+        assert module in register["limits"], f"{module} launches outside the scan; name it in limits"
+
+
+def test_c2_counts_match_the_rows(register, rows):
+    """The headline counts are checked against the rows, so they cannot go stale."""
+    counts = {value: sum(row["C2"] == value for row in rows.values()) for value in sorted(ASSESSED)}
+    counts["rows"] = len(rows)
+    assert register["c2_counts"] == counts
+
+
 def test_c2_assessed_and_other_controls_valid(rows):
     for module, row in rows.items():
         assert row["C2"] in ASSESSED, module
@@ -128,6 +203,52 @@ def test_licensed_rows_assess_c1_and_c3(rows):
     for module in licensed:
         for control in SLICE2:
             assert rows[module][control] in ASSESSED, (module, control)
+
+
+def _check_launchers_not_exempt(rows):
+    """A row whose C2 is present or absent launches a solver, so C1 and C3 cannot be
+    not-applicable ("the module's subprocess calls do not launch a solver"); they are
+    assessed or left not-assessed (#8254 second-reader point 1).
+
+    Accepted input: a mapping of module path to a row mapping with ``C1``, ``C2`` and
+    ``C3`` keys (a missing key raises KeyError). It refuses only the not-applicable
+    case; any other non-value (null, ``.nan``, numbers, booleans) is refused by
+    ``test_c2_assessed_and_other_controls_valid``.
+    """
+    for module, row in rows.items():
+        if row["C2"] in {"present", "absent"}:
+            for control in SLICE2:
+                assert row[control] != "not-applicable", (module, control)
+
+
+def test_solver_launchers_are_not_marked_not_applicable_for_c1_and_c3(rows):
+    _check_launchers_not_exempt(rows)
+
+
+@pytest.mark.parametrize("c2", ["present", "absent"])
+@pytest.mark.parametrize("control", SLICE2)
+def test_a_launcher_row_with_c1_or_c3_not_applicable_is_refused(c2, control):
+    row = {"C2": c2, "C1": "absent", "C3": "absent", control: "not-applicable"}
+    with pytest.raises(AssertionError, match=control):
+        _check_launchers_not_exempt({"m.py": row})
+
+
+@pytest.mark.parametrize("value", [None, float("nan"), np.nan, True, np.bool_(True),
+                                   0, np.int32(1), np.timedelta64(1, "s"), 1 + 2j, ""])
+def test_a_non_value_in_a_launcher_row_is_refused_by_the_value_check(value):
+    row = {"C2": "absent", "C1": value, "C3": "absent"}
+    _check_launchers_not_exempt({"m.py": row})  # not not-applicable, so not this check's case
+    assert not any(value == v for v in ASSESSED | {"not-assessed"}), value
+
+
+def test_a_launcher_row_without_c1_raises():
+    with pytest.raises(KeyError):
+        _check_launchers_not_exempt({"m.py": {"C2": "present", "C3": "absent"}})
+
+
+def test_a_non_launcher_row_may_mark_c1_and_c3_not_applicable():
+    _check_launchers_not_exempt({"m.py": {"C2": "not-applicable", "C1": "not-applicable",
+                                          "C3": "not-applicable"}})
 
 
 def _check_c4_c5(register, rows):
