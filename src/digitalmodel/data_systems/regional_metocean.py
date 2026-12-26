@@ -44,6 +44,9 @@ solver-neutral sea-state case per scatter bin with the marginal wind
 statistics attached. ``python -m digitalmodel.data_systems.regional_metocean
 --check`` recomputes the wind statistics and fails when ``data.json`` differs.
 
+A second US East Coast region, ``us_east_montauk_44017``, holds wind
+statistics only, from the 2003 and 2004 ISD 996330 record of NDBC buoy 44017.
+
 Western Australia buoy scatters (#7313): the regions
 ``sw_australia_rottnest_island_02``, ``nw_australia_exmouth`` and
 ``sw_australia_cape_naturaliste_02`` hold no extremes, wind or current. Each
