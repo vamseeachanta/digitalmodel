@@ -118,5 +118,10 @@
     "change": "Fixes F41 with a note in the result. natural_periods now returns yaw_coupling: the yaw column of M + A(w) and of K at the yaw frequency (M16 to M56, K16 to K56), the terms larger than 1e-6 sqrt(|X_ii X_66|) and, when any is listed, a note that the yaw period is uncoupled and the coupled mode is not solved. On the revision V hull the note names M26 = m c_x and M46 = -m c_x c_z; with the centre of mass on the yaw axis no term is listed and the note is None. The periods are unchanged.",
     "date": "2026-12-26",
     "revision": "X"
+  },
+  {
+    "change": "Solves the coupled sway-roll-yaw modes beside the F41 note. natural_periods now returns yaw_coupling['coupled_periods']: the sway, roll and yaw periods from the same fixed-point iteration and one-to-one mode assignment as surge-heave-pitch, over sway, roll and yaw. On the revision V hull each matches an independent determinant root within 1e-6 relative, and the coupled yaw is the root revision V named. periods['yaw'] stays the uncoupled value; the full 6x6 coupling is not solved.",
+    "date": "2026-12-26",
+    "revision": "Y"
   }
 ]
