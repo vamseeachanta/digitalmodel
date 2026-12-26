@@ -7,7 +7,7 @@ the public OrcaFlex examples F01 (Orcina): the lowered cone (with its slam
 buoy) and the trapped-water hollow pile. The F07 suction anchor is a spar
 buoy, a stack of 31 cylinders, held with its ``cylinders`` list and its two
 lumped child buoys (trapped water, top-cap axial added mass) in
-``child_buoys``; the hand checks do not include the children. The converted
+``child_buoys``. The ``expand_cases`` hand checks omit the children. The converted
 copies are held in ``docs/domains/orcaflex/examples/modular/``. ``extract_row``
 reads a row back from those files (SI units, te to kg), and a test keeps each
 catalogue row equal to its extraction.
@@ -71,9 +71,9 @@ Limits:
 - A user-specified wave-component train (F07) is carried by type, component
   count and direction only; its components stay in the source file, so a
   case built on the ``source`` sea state cannot be rerun from the case alone.
-- The F07 child buoys (trapped water, top-cap axial added mass) are held in
-  ``child_buoys`` as the example's inputs; the hand checks leave them out,
-  and how their forces scale with immersion is not established.
+- For F07, ``expand_cases`` carries ``child_buoys`` as inputs only.
+  ``assembly_lumped_hydrodynamics`` reads both children from the model and
+  scales each child's added mass by its wet fraction. It excludes the spar.
 """
 
 from __future__ import annotations
@@ -865,9 +865,9 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
       drag of a turned part is that tensor times ``1/2 rho |v| v``; see
       :func:`assembly_drag_force_n`. No shielding or interaction between
       parts;
-    - ``drag_cd_area_m2``: the diagonal of that tensor, so 0.5 rho (Cd A) v^2
-      is the drag of the parts for one uniform relative velocity v along a
-      parent axis;
+    - ``drag_cd_area_m2`` gives the diagonal of that tensor. For uniform flow
+      along a parent axis, 0.5 rho (Cd A) v |v| gives only the axial component.
+      Off-diagonal terms can produce transverse drag.
     - ``lumped_drag_parts``: per lumped part its proportion wet, its
       proportion-wet-scaled Cd x drag area tensor (parent axes) and its load
       point, the centre of wetted volume in parent axes. Orcina, "6D buoy
@@ -952,6 +952,8 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             raise ValueError(f"buoy type {b['BuoyType']!r} is not supported")
         if b.get("LumpedBuoyAddedMassMethod", "Diagonal values") != "Diagonal values":
             raise ValueError(f"lumped part {b['Name']!r}: only the diagonal values method is read")
+        if b is not parent and "InitialAttitude" not in b:
+            raise ValueError(f"child buoy {b['Name']!r} needs InitialAttitude")
         attitude = _hydro_axes(b, "InitialAttitude", default=0.0)
         is_turned = any(a != 0.0 for a in attitude)
         displaced = validate.non_negative("Volume", _yaml_number(b["Volume"])) * rho
@@ -1278,7 +1280,7 @@ def assembly_drag_force_n(hydro: dict[str, Any], velocity_m_s: Iterable[float]) 
 
     ``hydro`` is the result of :func:`assembly_lumped_hydrodynamics` and
     ``velocity_m_s`` the fluid velocity relative to the structure in the
-    parent axes, m/s; the force is along the flow, fully submerged:
+    parent axes, m/s. The resultant need not be parallel to the flow.
 
         F = 1/2 rho |v| T v
 
@@ -1888,8 +1890,9 @@ def drag_force_n(row: dict[str, Any], velocity_m_s: Iterable[float]) -> list[flo
     """Drag on each local axis for one relative velocity, fully submerged, N (#7305).
 
     ``velocity_m_s`` is the fluid velocity relative to the structure in its
-    local axes; the force is along the flow. The forms are those of the public
-    OrcaFlex theory pages:
+    local axes. Each nonzero drag component has the sign of the corresponding
+    relative velocity component. The resultant need not be parallel to the
+    flow. The public OrcaFlex theory pages give the following forms.
 
     - lumped row: ``0.5 rho Cd_i A_i v_i |v|``, with ``|v|`` the whole speed
       ("6D buoy theory: Lumped buoy added mass, damping and drag", Drag);
