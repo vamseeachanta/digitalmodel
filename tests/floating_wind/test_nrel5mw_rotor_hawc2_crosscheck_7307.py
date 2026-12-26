@@ -64,3 +64,30 @@ def test_reported_differences(check):
     summary = check["summary"]
     assert summary["max_abs_difference_percent_7_to_25_m_s"] == pytest.approx(
         max(abs(v) for w, v in by_wind.items() if w >= 7.0), abs=1e-3)
+
+
+SOURCES = ROTOR_FILE.parent / "SOURCES.md"
+
+
+def _derived_pitch(rows: list, wind: float) -> float:
+    for lower, upper in zip(rows, rows[1:]):
+        if lower[0] <= wind <= upper[0]:
+            f = (wind - lower[0]) / (upper[0] - lower[0])
+            return lower[1] + f * (upper[1] - lower[1])
+    raise ValueError(f"wind speed {wind} m/s outside the rotor performance table")
+
+
+@pytest.mark.parametrize("label, low, high", [("12 to 14 m/s", 12.0, 14.0),
+                                              ("15 to 25 m/s", 15.0, 25.0)])
+def test_sources_pitch_range_matches_tables(check, label, low, high):
+    """SOURCES.md states the derived-minus-HAWCStab2 pitch range of each row (#7654 read)."""
+    import re
+
+    derived = load_rotor_performance()["rotor_performance"]["value"]
+    dpitch = [_derived_pitch(derived, r[0]) - r[1]
+              for r in check["hawc2_rows"]["value"] if low <= r[0] <= high]
+    row = next(line for line in SOURCES.read_text(encoding="utf-8").splitlines()
+               if line.startswith(f"| {label} |"))
+    found = re.search(r"derived pitch (\d+\.\d) to (\d+\.\d) degree above HAWCStab2", row)
+    assert found, row
+    assert (float(found[1]), float(found[2])) == (round(min(dpitch), 1), round(max(dpitch), 1))

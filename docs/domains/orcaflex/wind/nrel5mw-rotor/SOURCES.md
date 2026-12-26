@@ -35,8 +35,8 @@ the difference is established.
 |---|---|---|
 | 4 to 6 m/s | -14.7 % to -0.2 % | schedules differ: HAWCStab2 holds 6.9 rpm minimum rotor speed; ROSCO `VS_MinOMSpd` gives 3.41 rpm |
 | 7 to 11 m/s | +0.7 % to +1.9 % | region 2 |
-| 12 to 14 m/s | +2.9 % to +0.3 % | derived rated wind speed 11.45 m/s; HAWCStab2 pitches from 12 m/s |
-| 15 to 25 m/s | -0.1 % to -4.1 % | derived pitch 0.2 to 1.2 degree above HAWCStab2 |
+| 12 to 14 m/s | +2.9 % to +0.3 % | derived rated wind speed 11.45 m/s; HAWCStab2 pitches from 12 m/s; derived pitch 0.2 to 0.6 degree above HAWCStab2 |
+| 15 to 25 m/s | -0.1 % to -4.1 % | derived pitch 0.6 to 1.2 degree above HAWCStab2 |
 
 Thrust differences of the derived NREL 5 MW table against HAWCStab2, by wind speed range.
 
