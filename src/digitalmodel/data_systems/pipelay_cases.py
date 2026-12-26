@@ -293,10 +293,11 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
     station would be lost or the straight supports differ in type or offset.
     Stations the generator adds are listed in ``notes``.
 
-    Not carried: the support type's geometry (held in the row's
-    ``support_types``; the generator defines the named type with its default
-    flat properties), and the direction of the
-    z offset (the generator applies it vertically). Equivalence of the
+    ``support_types`` gives the geometry of the roller support types as
+    ``equipment.support_types`` entries (``support_type_blocks``). Not carried:
+    the support stiffness (the generator writes its defaults; the source unit
+    basis is not established) and the direction of the z offset (the generator
+    applies it vertically). Equivalence of the
     generated model with the source model is not established by this block.
 
     Raises:
@@ -356,12 +357,42 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
         "origin_position": [origin[0] - straight, origin[1], origin[2]],
         "origin_orientation": [180, 0, 0],
     }
-    notes.append("support type geometry is not carried: the generator defines "
-                 f"{first['support_type']!r} with its default flat properties; the "
-                 "source geometry is in the row's support_types")
+    used = {s["support_type"] for s in on_curve}
+    blocks = [b for b in support_type_blocks(row_id, directory) if b["name"] in used]
+    notes.append("support stiffness is not carried: the generator writes its default "
+                 "normal and shear stiffness; the unit basis of the source values is "
+                 "not established")
     notes.append("z offsets are applied vertically by the generator; the source "
                  "offset direction is not checked here")
-    return {"stinger": block, "notes": notes, "source": _source(row)}
+    return {"stinger": block, "support_types": blocks, "notes": notes,
+            "source": _source(row)}
+
+
+def support_type_blocks(row_id: str,
+                        directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
+    """Modular-generator ``equipment.support_types`` entries of a row (#7300).
+
+    Each catalogue ``support_types`` entry becomes ``name``, ``geometry``,
+    ``diameter`` and the geometry's lengths (``flat_length``;
+    ``horizontal_length`` and ``vertical_length``; ``length`` and ``angle``),
+    in the source units (m, deg).
+    """
+    blocks = []
+    for support in pipelay_row(row_id, directory)["support_types"]:
+        block = {"name": support["name"], "geometry": support["geometry"],
+                 "diameter": support["diameter_m"]}
+        if support["geometry"] == "Flat":
+            block["flat_length"] = support["length_m"]
+        elif support["geometry"] == "U shaped":
+            block["horizontal_length"] = support["horizontal_length_m"]
+            block["vertical_length"] = support["vertical_length_m"]
+        elif support["geometry"] == "V shaped":
+            block["length"] = support["length_m"]
+            block["angle"] = support["angle_deg"]
+        else:
+            raise ValueError(f"support geometry {support['geometry']!r} is not written")
+        blocks.append(block)
+    return blocks
 
 
 def slay_tensioner(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:

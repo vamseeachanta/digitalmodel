@@ -129,6 +129,18 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_viv_analysis_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_tank_gauging_module_report.py": (
+        "renders the tank gauging sounding-to-GM-loss analysis under "
+        "docs/reports/modules/tank_gauging, not docs/api; "
+        "tests/reporting/test_tank_gauging_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_rov_module_report.py": (
+        "renders the ROV intervention module report under "
+        "docs/reports/modules/rov, not docs/api; "
+        "tests/reporting/test_rov_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_current_loads_module_report.py": (
         "renders the current loads module report under "
         "docs/reports/modules/current_loads, not docs/api; "
