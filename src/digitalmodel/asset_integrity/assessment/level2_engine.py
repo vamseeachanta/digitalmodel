@@ -3,44 +3,16 @@
 
 """FFS Level 2 detailed assessment — RSF and Folias-factor calculations.
 
-Implements API 579-1/ASME FFS-1 Level 2 acceptance criterion:
+Screening models associated with API 579-1/ASME FFS-1 2021 Edition, Part 4
+§4.4.2 and Part 5 §5.4. Clause correspondence is assumed. The simplified
+Folias factor and wall bases are repository approximations. Full code
+qualification, including circumferential extent, is not established.
 
-  RSF >= RSFa  →  ACCEPT
-  RSF <  RSFa  →  FAIL_LEVEL_2
-
-Two assessment paths:
-
-GML (General Metal Loss, Part 4):
-  RSF = t_am / t_c
-  where t_am = area-averaged measured thickness over the assessment region,
-        t_c  = t_min (the Part 4 comparison with the required wall).
-  Simplified per API 579 Part 4 Level 2 Section 4.4.2.
-
-LML (Local Metal Loss, Part 5):
-  RSF = t_mm / (t_c * (1 - (1 - Rt) / Mt))     [equivalent to Part 5 eq.]
-  where Rt  = (t_mm - FCA) / t_c                 (thickness ratio)
-        t_c = the basis with the lower RSF of t_min and t_rd - FCA, t_rd the
-              mean wall outside the flaw (#5415; the Part 5 text is not held)
-        Mt  = Folias (bulging) factor (Eq. 4.20 / Table 4.4)
-        L_a = longitudinal flaw length (derived from flaw bounding box)
-
-The Folias factor M_t for a cylindrical shell.  This uses the *simplified*
-Table 4.4 closed form, sqrt(1 + 0.48*lambda^2); the API 579-1 2021 main
-relation (Eq. 4.20) is a higher-order polynomial in lambda — the simplified
-form is a conservative approximation valid over the tabulated range:
-  For lambda <= 0.354:   M_t = 1.0
-  For lambda in (0.354, 20]:
-      M_t = sqrt(1 + 0.48 * lambda^2)
-  For lambda > 20:        M_t = sqrt(1 + 0.48 * 20^2)   (frozen at the
-      lambda = 20 table limit; the simplified form is not extrapolated)
-
-  lambda = 1.285 * L_a / sqrt(D * t_c)
-  where D = nominal inside diameter = OD - 2*t_c (approximately OD - 2*t_min)
-
-RSFa default = 0.9 per API 579 Annex 2B.
-
-References:
-  API 579-1/ASME FFS-1 2021 Edition, Part 4 §4.4, Part 5 §5.4
+GML compares mean measured wall less FCA with t_min. LML uses the lower
+RSF = Rt / (1 - (1 - Rt) / Mt) from t_min and remote mean less FCA,
+where Rt is the net minimum divided by the respective wall, capped at 1.
+Both LML bases use lambda = 1.285 L / sqrt((OD - 2 t_min) t_min) for the LML geometry.
+A screen requires positive net wall, applicable evidence and RSF >= RSFa.
 """
 
 from __future__ import annotations
@@ -63,14 +35,11 @@ from .screening_report import finite_number
 
 _SUPPORTED_TYPES = {"GML", "LML"}
 
-# Folias factor breakpoints per API 579 Table 4.4 simplified cylindrical column
+# Breakpoints of the simplified cylindrical model.
 _LAMBDA_LOWER = 0.354
 _LAMBDA_UPPER = 20.0
 # Existing flaw-identification heuristic; not a code acceptance criterion.
 _FLAW_THRESHOLD_RATIO = 0.9
-# Flags marking evidence as not established (#3279 A03, A07); any of them
-# withholds an ACCEPT verdict.
-_NOT_EVALUATED_FLAGS = frozenset({"ffs.unmeasured_cells", "ffs.row_spacing_assumed"})
 
 
 class Level2Engine:
@@ -82,6 +51,7 @@ class Level2Engine:
         nominal_wt_in: Nominal wall thickness (inches).
         t_min_in: Code-required minimum wall thickness (inches).
         rsf_a: Allowable remaining strength factor (default 0.9).
+        fca_in: Nonnegative future corrosion allowance (inches).
         row_spacing_in: Explicit axial pitch, overriding inferred index gaps.
         flaw_length_in: Optional LML flaw length (inches), overriding the
             extent found by the engine's flaw mask.  A caller that has already
@@ -107,6 +77,8 @@ class Level2Engine:
         flaw_length_in: float | None = None,
         fca_in: float = 0.0,
     ) -> None:
+        if not isinstance(assessment_type, str):
+            raise ValueError("assessment_type must be GML or LML")
         normalised = assessment_type.strip().upper()
         if normalised not in _SUPPORTED_TYPES:
             raise ValueError(
@@ -148,7 +120,7 @@ class Level2Engine:
 
         Returns:
             dict with keys:
-                verdict (str): ``'ACCEPT'`` or ``'FAIL_LEVEL_2'``
+                verdict (str): ACCEPT, FAIL_LEVEL_2 or NOT_EVALUATED
                 rsf (float): Computed remaining strength factor
                 rsf_a (float): Allowable RSF threshold
                 t_am_in (float): Area-averaged thickness (inches)
@@ -157,9 +129,9 @@ class Level2Engine:
                 folias_factor (float): M_t (always present; 1.0 for pure GML)
                 applicability (Applicability): validity record; LML raises
                     ``API579_FOLIAS_LAMBDA_GT_20`` when the shell parameter
-                    exceeds the Table 4.4 range and M_t was frozen (#1094)
+                    exceeds the assumed range and M_t was frozen (#1094)
         """
-        GridParser.validate_readings(grid_df)
+        minimum = self._validate_grid(grid_df)
         result = (self._evaluate_gml(grid_df) if self._type == "GML"
                   else self._evaluate_lml(grid_df))
         unmeasured = GridParser.unmeasured_count(grid_df)
@@ -171,42 +143,71 @@ class Level2Engine:
                 f"{unmeasured} grid cell(s) are unmeasured; the Level 2 result "
                 "excludes them and does not establish the wall at those cells.",
             ))
-        withheld = _NOT_EVALUATED_FLAGS.intersection(result["applicability"].flags)
-        if withheld and result["verdict"] == "ACCEPT":
-            # A favourable verdict is not issued while part of the evidence or
-            # criterion is not evaluated; the RSF is kept for reference.
-            result["numeric_verdict"] = result["verdict"]
+        if within_limit(minimum, self._fca):
+            # A through-wall cell overrides even a high area average.
+            result["verdict"] = "FAIL_LEVEL_2"
+        elif not result["applicability"].ok and result["verdict"] == "ACCEPT":
+            if result["applicability"].flags == ["ffs.row_spacing_assumed"]:
+                # Retain the historical diagnostic for an assumed pitch (#3851).
+                result["numeric_verdict"] = result["verdict"]
             result["verdict"] = "NOT_EVALUATED"
         return result
+
+    def _validate_grid(self, grid_df: pd.DataFrame, *, projection: bool = False) -> float:
+        """Check before float conversion can turn text or booleans into wall."""
+        if not isinstance(grid_df, pd.DataFrame) or grid_df.empty:
+            raise ValueError("grid_df must be a nonempty thickness grid")
+        if any(dtype.kind not in "iuf" for dtype in grid_df.dtypes):
+            raise ValueError("Thickness grid readings must be real numbers")
+        values = grid_df.to_numpy(dtype=float)
+        if projection:
+            if (self._type != "LML" or not np.isfinite(values).all()
+                    or within_limit(float(values.min()), self._fca)):
+                raise ValueError(
+                    "Local-loss projection requires positive finite geometry "
+                    "after FCA and a complete LML grid"
+                )
+        else:
+            GridParser.validate_readings(grid_df)
+        maximum = float(np.nanmax(values))
+        minimum = float(np.nanmin(values))
+        if maximum > np.finfo(float).max / values.size:
+            raise ValueError("Thickness grid sum could overflow")
+        if maximum >= self._od / 2:
+            raise ValueError("Thickness grid readings must be below half nominal_od_in")
+        if minimum < self._fca:
+            raise ValueError("fca_in exceeds the minimum measured wall in the grid")
+        return minimum
 
     def local_loss_projection_domain(self, grid_df: pd.DataFrame):
         """Lambda-range wall interval when only current minima decrease.
 
         Geometry is checked without evaluating an unsupported strength result.
-        The existing Table 4.4 cap and Rt=1 exception govern this interval;
+        The assumed lambda cap and Rt=1 exception govern this interval;
         remaining-thickness ratio and minimum-wall limits are not checked.
-        Zero is a mathematical endpoint, not a qualified perforated wall.
+        Endpoints are measured wall. The FCA endpoint has zero net wall.
         ``None`` means the current geometry is outside that lambda range.
         """
-        values = grid_df.to_numpy(dtype=float)
-        present = values[~np.isnan(values)]
-        dimensions = (self._od, self._nominal_wt, self._t_min)
-        if (self._type != "LML" or not present.size
-                or not np.isfinite(present).all() or (present <= 0).any()
-                or not all(math.isfinite(v) and v > 0 for v in dimensions)
-                or self._od <= 2 * self._t_min):
-            raise ValueError("Local-loss projection requires positive finite geometry")
-        upper = float(present.min())
+        upper = self._validate_grid(grid_df, projection=True)
+        if (self._flaw_length is None and self._row_spacing is None
+                and GridParser.axial_labels_generated(grid_df)):
+            raise ValueError("Supply row_spacing_in for projection with generated row labels")
         projected = grid_df.copy()
         projected[grid_df == upper] = 0.0  # Geometry only; no strength calculation.
         _, projected_lam, _ = self._lml_geometry(projected)
         if projected_lam <= _LAMBDA_UPPER:
-            return 0.0, upper
-        lower = self._t_min  # Rt=1 remains supported by the existing engine.
-        _, current_lam, _ = self._lml_geometry(grid_df)
+            return self._fca, upper
+        # Beyond the cap, Rt must be one on BOTH bases. Any thicker
+        # remote cell stays fixed as minima fall, precluding that exception.
         threshold = self._nominal_wt * _FLAW_THRESHOLD_RATIO
+        thickest = float(grid_df.max().max())
+        lower = self._t_min + self._fca
+        if thickest >= threshold and thickest > upper:
+            lower = math.inf
+        # Until minima leave the remote mask the current length still applies.
+        _, current_lam, _ = self._lml_geometry(grid_df)
         if current_lam <= _LAMBDA_UPPER and upper >= threshold:
-            lower = min(lower, threshold)
+            lower = min(lower, max(threshold, self._fca))
         return (lower, upper) if lower <= upper else None
 
     # ------------------------------------------------------------------
@@ -256,15 +257,17 @@ class Level2Engine:
         # True area-average over all valid cells (unbiased vs df.mean().mean()).
         t_am = float(np.nanmean(grid_df.to_numpy(dtype=float)))
 
-        # t_c basis (#5415, PRO-121): the cited clause (API 579-1 2021 Part 5)
-        # takes t_c from the wall away from the flaw less the future corrosion
-        # allowance. That clause is not held in this repository, so both bases
+        # The Part 5 remote-wall basis is assumed (#5415). Both bases
         # are evaluated and the lower RSF governs: t_c = t_min, and
         # t_c = t_rd - FCA with t_rd the mean of the cells outside the flaw.
         threshold = self._nominal_wt * _FLAW_THRESHOLD_RATIO
         cells = grid_df.to_numpy(dtype=float)
         remote = cells[np.isfinite(cells) & (cells >= threshold)]
         t_rd = float(remote.mean()) if remote.size else None
+        if remote.size and remote.min() == remote.max():
+            # A uniform remote wall has Rt=1 at equality, even if summation
+            # would round its mean up by one ulp and trigger the lambda cap.
+            t_rd = float(remote[0])
         # The flaw and remote masks use the measured readings; FCA is deducted
         # afterwards, so corrosion cannot empty the remote region (Codex review
         # on #5453: a pre-deducted grid lost every remote cell once FCA took the
@@ -302,14 +305,14 @@ class Level2Engine:
         rt = by_basis[t_c_basis][0]
 
         # Applicability (finding #1094-11): beyond lambda = 20 M_t is frozen at
-        # the Table 4.4 limit.  That is flagged rather than returned silently --
+        # the assumed limit.  That is flagged rather than returned silently --
         # but only when M_t actually enters the RSF (Rt < 1).  At Rt = 1 the
         # RSF is identically 1.0 whatever M_t is, so nothing was extrapolated.
         applicability = Applicability()
         if rt < 1.0:
             applicability = check_upper_limit(
                 lam, _LAMBDA_UPPER, flag=API579_FOLIAS_LAMBDA_FLAG,
-                quantity="lambda", method="API 579-1 Table 4.4 Folias",
+                quantity="lambda", method="simplified Folias",
                 advice="M_t frozen at the lambda = 20 value; Level 3 or a "
                        "long-flaw method is required")
         # The circumferential extent never enters this longitudinal RSF; with
@@ -317,7 +320,7 @@ class Level2Engine:
         # component clearance cannot rest on the RSF alone (#3279 A08).  The
         # verdict remains the longitudinal Part 5 criterion.
         not_evaluated = {}
-        if rt < 1.0:
+        if any(ratio < 1.0 for ratio, _ in by_basis.values()):
             not_evaluated["circumferential_extent"] = (
                 "Circumferential extent of the local metal loss is not assessed "
                 "(no circumferential criterion or supplemental loads are "
@@ -406,7 +409,7 @@ class Level2Engine:
 
     @staticmethod
     def _folias_factor(l_a: float, nominal_id: float, t_c: float) -> float:
-        """Compute the Folias bulging factor M_t per API 579 Table 4.4.
+        """Compute the simplified Folias bulging factor M_t (assumed model).
 
         lambda = 1.285 * L_a / sqrt(D * t_c)
 
@@ -448,7 +451,13 @@ class Level2Engine:
             raise ValueError(
                 "Folias shell parameter requires finite L_a >= 0 and positive D and t_c"
             )
-        return 1.285 * l_a / math.sqrt(nominal_id * t_c)
+        product = nominal_id * t_c
+        if not math.isfinite(product) or product <= 0:
+            raise ValueError("Folias geometry D * t_c is outside the finite positive range")
+        lam = 1.285 * l_a / math.sqrt(product)
+        if not math.isfinite(lam):
+            raise ValueError("Folias shell parameter must be finite")
+        return lam
 
     @staticmethod
     def _infer_spacing(index: pd.Index) -> float:
@@ -459,12 +468,11 @@ class Level2Engine:
         increasing, or irregularly spaced (#3279 A07); supply
         ``row_spacing_in`` for such grids.
         """
-        try:
-            coordinates = np.asarray([float(v) for v in index], dtype=float)
-        except (TypeError, ValueError):
+        if index.dtype.kind not in "iuf":
             raise ValueError(
                 "Axial row labels are not numeric coordinates; supply row_spacing_in."
-            ) from None
+            )
+        coordinates = index.to_numpy(dtype=float)
         if coordinates.size < 2:
             raise ValueError("A single axial row does not establish pitch; supply row_spacing_in.")
         gaps = np.diff(coordinates)

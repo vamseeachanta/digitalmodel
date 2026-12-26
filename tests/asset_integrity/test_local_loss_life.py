@@ -225,7 +225,7 @@ def test_missing_readings_are_not_treated_as_sound_wall():
     """
     frame = grid()
     frame.iloc[0, 0] = math.nan
-    with pytest.raises(ValueError, match="disagrees with the engine"):
+    with pytest.raises(ValueError, match="complete LML grid"):
         builder.local_loss_limit_wall(frame, component(), 1.0, 1000.0)
 
 
