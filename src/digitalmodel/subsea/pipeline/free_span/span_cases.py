@@ -9,7 +9,7 @@ reads the fatigue criteria eta (Table 2-2) and gamma_f by free-span type
 sections and parameter ranges into solver-neutral case specs (geometry,
 material, environment, soil, load case, criteria). ``evaluate_case`` screens
 one spec with the existing engine: natural frequencies by
-:class:`SpanNaturalFrequency` (Sec. 6.7.2, fundamental mode) and the allowable span by
+:class:`SpanNaturalFrequency` (fundamental mode, Sec. 6.7.2 assumed) and the allowable span by
 :class:`SpanAllowableLength` (Sec. 2.3).
 
 Pipe sections, steel and content densities, span lengths, gaps, currents and
@@ -259,7 +259,7 @@ def expand_cases(
     spans = _numbers("span_lengths_m", span_lengths_m, positive=True)
     gaps = _numbers("gaps_m", gaps_m, positive=False)
     currents = _numbers("current_velocities_ms", current_velocities_ms, positive=False)
-    # An empty pipe (content density 0, the as-laid phase of F105 Sec. 2.3.1)
+    # An empty pipe (as-laid interpretation of F105 Sec. 2.3.1 assumed)
     # is a valid case, as in the engine; steel and water must be positive.
     steel_density_kgm3 = validate.positive("steel_density_kgm3", steel_density_kgm3)
     content_density_kgm3 = validate.non_negative("content_density_kgm3", content_density_kgm3)
@@ -307,7 +307,7 @@ def expand_cases(
             "criteria": {"safety_class": safety_class,
                          **{name: dict(factors[name]) for name in CRITERIA}},
             "method": f"{STANDARD} Sec. 2.3 screening, "
-                      "Sec. 6.7.2 natural frequency (fundamental mode)",
+                      "Sec. 6.7.2 natural frequency (fundamental mode, clause assumed)",
         })
     return cases
 
@@ -812,7 +812,7 @@ def predicted_statics(spec: dict[str, Any]) -> dict[str, Any]:
         "sag_lateral_m": lateral,
         "midspan_moment_n_m": moment,
         "seabed_clearance_m": gap - vertical,
-        "touches_seabed": bool(vertical > gap),
+        "touches_seabed": bool(vertical >= gap),
         "method": "extensible pinned-pinned beam-column, EI v'''' - T v'' = q, "
                   "odd sine series",
         "gaps": list(STATICS_GAPS),
