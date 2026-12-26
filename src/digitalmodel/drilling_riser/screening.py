@@ -1,12 +1,13 @@
 # ABOUTME: Deepwater drilling riser analysis calculations from OTC literature.
-# ABOUTME: Implements Gardner 1982 tension, Kim 1975 frequency, Grant 1977 fairing, Vandiver 1985 lock-in, Miller 1985 mud pressure, Imas SCR.
+# ABOUTME: Implements Gardner 1982 tension, pressure-shifted riser frequency, Grant 1977 fairing, Vandiver 1985 lock-in, Miller 1985 mud pressure, Imas SCR.
 
 """
 Deepwater Drilling Riser Analysis
 ====================================
 References:
   - Gardner, T.N., et al, 1982 - Deepwater Drilling in High Currents (OTC)
-  - Kim, Y.Y., et al, 1975 - Analysis of Simultaneous Wave Forces (OTC)
+  - Kim, Y.Y. and Hibbard, H.C., 1975 - OTC 2192 (wave force and particle
+    velocity measurements; not established as the source of the pressure screen)
   - Grant, R., 1977 - Riser Fairing for Reduced Drag and Vortex Suppression (OTC)
   - Jacobsen, V., et al, 1996 - Vibration Suppression Devices for Risers (OTC)
   - D'Souza, R., et al, 2002 - The Next Generation Production Drilling Riser (OTC)
@@ -20,6 +21,8 @@ All forces in lbf, pressures in psi, lengths in ft unless noted.
 """
 
 import math
+import numbers
+from fractions import Fraction
 
 from digitalmodel.common import _screening as _checks
 from digitalmodel.drilling_riser.stackup import effective_tension
@@ -31,12 +34,11 @@ _DEFAULT_STROUHAL: float = 0.2
 # Field unit conversion factor: psi = 0.052 * mud_weight_ppg * depth_ft
 _MUD_PRESSURE_FACTOR: float = 0.052
 
-# Standard gravity in ft/s² (9.80665 m/s² / 0.3048 m/ft)
+# Standard gravity in ft/s^2 (9.80665 m/s^2 / 0.3048 m/ft)
 _G_FT_PER_S2: float = 9.80665 / 0.3048
 
-# Relative band around zero tension that kim_natural_frequency_with_pressure
-# treats as exact cancellation (roundoff in T_0 is near 1e-16).
-_KIM_CANCEL_TOL: float = 1e-12
+# The same standard gravity as an exact ratio: 9.80665 / 0.3048 = 196133 / 6096
+_G_FT_PER_S2_EXACT: Fraction = Fraction(196133, 6096)
 
 
 def gardner_bottom_tension(
@@ -137,9 +139,10 @@ def kim_natural_frequency_with_pressure(
     mode 2 is a quarter of T_0 for mode 1. The string derivation above is
     the whole basis. It replaces the earlier normalisation by W / pi**2,
     which had no source and ignored ``riser_length_ft`` (#5895). The module
-    header cites Kim et al. (1975); that paper has not been shown to contain
-    this correction. Bending stiffness and end conditions are outside the
-    model, so the size of their effect is not established here.
+    header cites Kim and Hibbard (1975), OTC 2192, whose subject is
+    wave-force measurement; that paper has not been shown to contain this
+    correction. Bending stiffness and end conditions are outside the model,
+    so the size of their effect is not established here.
 
     Args:
         fn_vacuum_hz: Natural frequency in vacuum (no pressure) in Hz,
@@ -157,22 +160,35 @@ def kim_natural_frequency_with_pressure(
 
     Returns:
         Natural frequency in Hz after pressure correction. Exactly 0.0 when
-        the net pressure force cancels T_0 to within a relative 1e-12, which
-        absorbs binary roundoff in T_0.
+        the net pressure force just cancels T_0.
 
     Raises:
-        ValueError: If an input is missing, NaN, infinite or outside the
-            range above, naming it; or if the net internal pressure makes
-            1 + delta_T / T_0 negative beyond that tolerance. The string
+        ValueError: If an input is missing, NaN, infinite, outside the
+            range above or without an exact value, naming it; or if the net
+            internal pressure makes 1 + delta_T / T_0 negative. The string
             then has negative tension, which is outside this model; whether
             the real riser buckles is not decided here (assetutilities #325).
+        OverflowError: If the frequency itself exceeds the float range.
+
+    The sign of T_0 + delta_T decides zero and negative tension. It is
+    evaluated exactly from the inputs and g = 196133 / 6096 ft/s², so
+    floating-point rounding cannot turn an overload into zero or zero into a
+    small frequency. Each input enters at its exact value (rationals and
+    integers through int of their numerator and denominator, other reals
+    through as_integer_ratio), so neither fixed-width NumPy overflow nor a
+    float conversion can flip that sign. A real with neither, such as an
+    mpmath mpf, raises ValueError rather than entering as a rounded float.
+    The exact f_p^2 = g n^2 (T_0 + delta_T) / (4 W L) is then scaled by an
+    even power of two, converted to float once and square-rooted, so a
+    frequency within the float range is returned even where f_p^2 is not.
     """
-    _checks.require_positive("fn_vacuum_hz", fn_vacuum_hz)
-    _checks.require_non_negative("internal_pressure_psi", internal_pressure_psi)
-    _checks.require_non_negative("external_pressure_psi", external_pressure_psi)
-    _checks.require_non_negative("pipe_cross_section_in2", pipe_cross_section_in2)
-    _checks.require_positive("riser_length_ft", riser_length_ft)
-    _checks.require_positive("riser_weight_lbf", riser_weight_lbf)
+    positive, non_negative = _checks.require_positive, _checks.require_non_negative
+    f_vac = _exact_number("fn_vacuum_hz", fn_vacuum_hz, positive)
+    p_int = _exact_number("internal_pressure_psi", internal_pressure_psi, non_negative)
+    p_ext = _exact_number("external_pressure_psi", external_pressure_psi, non_negative)
+    area = _exact_number("pipe_cross_section_in2", pipe_cross_section_in2, non_negative)
+    length = _exact_number("riser_length_ft", riser_length_ft, positive)
+    weight = _exact_number("riser_weight_lbf", riser_weight_lbf, positive)
     if (
         isinstance(mode_number, bool)
         or not isinstance(mode_number, int)
@@ -182,37 +198,83 @@ def kim_natural_frequency_with_pressure(
             f"mode_number must be an integer of 1 or more, got {mode_number!r}"
         )
 
-    # Net pressure change on pipe cross-section (lbf/in^2 * in^2 = lbf)
-    # External pressure increases effective tension; internal reduces it.
-    delta_pressure_psi = external_pressure_psi - internal_pressure_psi
-    # Convert pressure × area to lbf; 1 ft^2 = 144 in^2 (no conversion needed,
-    # pipe_cross_section already in in^2)
-    delta_tension_lbf = delta_pressure_psi * pipe_cross_section_in2
-
-    # Tension that gives fn_vac in string mode n: T_0 = 4 f^2 L W / (g n^2)
-    reference_tension_lbf = (
-        4.0
-        * fn_vacuum_hz**2
-        * riser_length_ft
-        * riser_weight_lbf
-        / (_G_FT_PER_S2 * mode_number**2)
+    # Net pressure force on the single area (psi * in^2 = lbf). External
+    # pressure increases effective tension; internal reduces it.
+    # Tension that gives fn_vac in string mode n: T_0 = 4 f^2 L W / (g n^2).
+    # Every input is an exact Fraction, so the signed balance T_0 + delta_T
+    # is exact and its sign decides zero and negative tension.
+    reference_tension = (
+        4 * weight * length * f_vac**2 / (_G_FT_PER_S2_EXACT * mode_number**2)
     )
-    ratio = delta_tension_lbf / reference_tension_lbf
-
-    radicand = 1.0 + ratio
-    # T_0 carries a few ulps of roundoff, so an exact cancellation can leave
-    # about 1e-16 either side of zero. Treat that as zero tension.
-    if abs(radicand) <= _KIM_CANCEL_TOL:
-        return 0.0
-    if radicand < 0.0:
+    delta_tension = (p_ext - p_int) * area
+    net_force = reference_tension + delta_tension
+    if net_force < 0:
         raise ValueError(
             "internal_pressure_psi exceeds external_pressure_psi by so much that "
-            f"1 + delta_T / T_0 = {radicand:.6g} is negative: the string tension "
+            f"T_0 + delta_T = {_format_lbf(net_force)} lbf is negative "
+            f"(delta_T = {_format_lbf(delta_tension)} lbf): the string tension "
             "is negative, outside the taut-string model, which gives no real "
             "natural frequency (assetutilities #325)"
         )
+    if net_force == 0:
+        return 0.0
 
-    return fn_vacuum_hz * math.sqrt(radicand)
+    # f_p^2 = f_vac^2 * (T_0 + delta_T) / T_0 = g n^2 (T_0 + delta_T) / (4 W L),
+    # exact and positive here.
+    return _sqrt_to_float(
+        _G_FT_PER_S2_EXACT * mode_number**2 * net_force / (4 * weight * length)
+    )
+
+
+def _exact_number(name: str, raw: object, require) -> Fraction:
+    """Validate ``raw`` with ``require`` and return its exact value.
+
+    Rationals, integers included (Python, NumPy, Fraction), use their own
+    numerator and denominator through ``int``, so a fixed-width NumPy integer
+    cannot wrap inside the Fraction arithmetic. Other reals use their own
+    ``as_integer_ratio`` (float, NumPy floats), so Fraction("0.1") stays 1/10
+    rather than the float nearest 0.1. A real with neither, such as mpmath's
+    mpf, is refused by name: its float may have dropped part of the value
+    and flipped the sign of the balance (review of #5902, rounds 3 to 5).
+    The exact value must not be negative even where the float the validator
+    saw rounded to -0.0.
+    """
+    require(name, raw)
+    if isinstance(raw, numbers.Rational):
+        value = Fraction(int(raw.numerator), int(raw.denominator))
+    elif hasattr(raw, "as_integer_ratio"):
+        num, den = raw.as_integer_ratio()
+        value = Fraction(int(num), int(den))
+    else:
+        raise ValueError(
+            f"{name} must be an exact number (an int, float, Fraction or a type "
+            f"with as_integer_ratio), got {type(raw).__name__} {raw!r}"
+        )
+    if value < 0:
+        raise ValueError(f"{name} must be non-negative, got {raw!r}")
+    return value
+
+
+def _sqrt_to_float(square: Fraction) -> float:
+    """Square root of a positive exact number, without overflow or underflow.
+
+    Scale by an even power of two so the float conversion is near 1, take the
+    root, then restore half the exponent with ``math.ldexp``. The conversion
+    and the root each round once; ``ldexp`` is exact unless the result is
+    subnormal. A root beyond the float range raises OverflowError.
+    """
+    exponent = square.numerator.bit_length() - square.denominator.bit_length()
+    exponent -= exponent % 2
+    scaled = square / 2**exponent if exponent >= 0 else square * 2**-exponent
+    return math.ldexp(math.sqrt(float(scaled)), exponent // 2)
+
+
+def _format_lbf(force: Fraction) -> str:
+    """Format a force for an error message without overflowing a float."""
+    try:
+        return f"{float(force):.6g}"
+    except OverflowError:
+        return "-inf" if force < 0 else "inf"
 
 
 def grant_faired_drag_coefficient(
