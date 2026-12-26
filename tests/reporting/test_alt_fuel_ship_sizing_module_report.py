@@ -149,3 +149,31 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def _lh2_rows():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    return {row.split("</td>")[0].removeprefix("<tr><td>"): row
+            for row in text.splitlines() if row.startswith("<tr><td>LH2")}
+
+
+def test_lh2_values_not_in_their_cited_sources_are_marked_assumed():
+    """After-merge read of #8541: 70.85 kg/m3 and 20.28 K are not the cited parahydrogen values.
+
+    Leachman et al. (2009) Table 13 at 101.325 kPa: 70.828 kg/m3, 20.271 K, h_vap 446.06 kJ/kg.
+    NBS Monograph 168 section 1.2.15: 70.78 kg/m3, 20.268 K (NBS-55 scale)."""
+    rows = _lh2_rows()
+    density, nbp = rows["LH2 density"], rows["LH2 NBP (storage temperature)"]
+    assert "[A] assumed" in density and "70.828" in density and "70.78" in density
+    assert "[A] assumed" in nbp and "20.271" in nbp and "20.268" in nbp
+    assert round(70.828, 2) != 70.85 and round(70.78, 2) != 70.85
+    assert round(20.271, 2) != 20.28 and round(20.268, 2) != 20.28
+    assert abs((70.85 - 70.828) / 70.828 * 100 - 0.031) < 5e-4  # the deviation the row states
+
+
+def test_lh2_lhv_and_latent_heat_cite_checkable_sources():
+    rows = _lh2_rows()
+    lhv, hvap = rows["LH2 LHV"], rows["LH2 latent heat"]
+    assert "[S]" in lhv and "241.826" in lhv and "2.01588" in lhv and "not confirmed" in lhv
+    assert round(241.826 / 2.01588, 4) == 119.9605 and round(241.826 / 2.01588, 2) == 119.96
+    assert "Table 13" in hvap and round(446.06 - (-0.00251)) == 446

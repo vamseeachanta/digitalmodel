@@ -8,5 +8,10 @@
     "change": "Adds the lh2_fuel_chain module: inventory, hand-calculated energy chain, tank geometry, boil-off and a three-leg voyage with port dwell, converged tank volume checked as a fixed point, consumed and lost BOG handling. cylindrical_tank_geometry took NaN and infinite volume and L/D (NaN or infinite tanks, or D 0 m); size_fuel_chain_voyage and size_fuel_chain took a NaN or infinite fuel margin and failed with 'did not converge'. Both now raise ValueError naming the input.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Table 2 LH2 sources corrected. The density 70.85 kg/m3 and NBP 20.28 K were shown as sourced from NBS Monograph 168 and Leachman et al. (2009), which give 70.78 and 70.828 kg/m3 and 20.268 and 20.271 K for parahydrogen; both are now marked assumed with the published values beside them (F9). The LHV 119.96 MJ/kg is now derived from the CODATA enthalpy of formation of water; the latent heat 446 kJ/kg is cited to Leachman Table 13. No computed result changes.",
+    "date": "2026-12-26",
+    "revision": "C"
   }
 ]

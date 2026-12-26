@@ -37,6 +37,16 @@ CHANGES = [{
         "size_fuel_chain_voyage and size_fuel_chain took a NaN or infinite fuel margin and "
         "failed with 'did not converge'. Both now raise ValueError naming the input."
     ),
+}, {
+    "revision": "C", "date": "2026-12-26",
+    "change": (
+        "Table 2 LH2 sources corrected. The density 70.85 kg/m3 and NBP 20.28 K were shown as "
+        "sourced from NBS Monograph 168 and Leachman et al. (2009), which give 70.78 and "
+        "70.828 kg/m3 and 20.268 and 20.271 K for parahydrogen; both are now marked assumed "
+        "with the published values beside them (F9). The LHV 119.96 MJ/kg is now derived "
+        "from the CODATA enthalpy of formation of water; the latent heat 446 kJ/kg is cited "
+        "to Leachman Table 13. No computed result changes."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "tonnage.py", "sail_forces.py", "wind_assist.py", "lh2_fuel_chain.py",
@@ -231,7 +241,7 @@ nav a {{ margin-right: 1em; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>A synthetic ship with 50 000 m<sup>3</sup> of enclosed volume and 30 000 m<sup>3</sup> of cargo space, 10 m draught and 15 m depth, has GT {c['gross_tonnage']:.2f} and NT {c['net_tonnage']:.2f} by ITC 1969 Annex I Regs 3 and 4; with 100 cabin and 200 other passengers NT is {p['net_tonnage']:.2f}; with 5 000 m<sup>3</sup> of cargo space and 4 m draught both Reg 4 floors govern and NT is 0.30 GT = {f['net_tonnage']:.2f} [H, S]. A synthetic 1 000 m<sup>2</sup> rig on a ship at 6 m/s in a 10 m/s beam true wind sees {aw['aws_mps']:.4f} m/s at {aw['awa_deg']:.4f} deg and gives {sf['thrust_n'] / 1e3:.3f} kN of thrust and {sf['side_force_n'] / 1e3:.3f} kN of side force [H, S]. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-9 [T]. A synthetic LH2 fuel-cell ship with 950 kW shaft power and 100 kW hotel load burns {fc['fuel_mass_flow_kg_per_h']:.4f} kg/h at sea; over 200 nm at 10 kn, 24 h in port and 100 nm at 10 kn it needs {fco['required_fuel_mass_kg']:.3f} kg of LH2 and a {fco['gross_tank_volume_m3']:.3f} m<sup>3</sup> gross tank when sea BOG feeds the fuel cell (port BOG of {fco['bog_lost_kg']:.3f} kg is carried), and {fcl['required_fuel_mass_kg']:.3f} kg in {fcl['gross_tank_volume_m3']:.3f} m<sup>3</sup> when all BOG is vented [H, S]. The converged tank satisfies its own fixed point to 1e-9 [T]. These are concept estimates, not an admeasurement, a performance prediction or a tank design.</p>
-<p>The code review found two defects, now fixed: <code>tonnage</code> took NaN, infinite, fractional and bool passenger counts (NaN gave NT NaN, infinity gave NT infinity), and <code>apparent_wind</code> and <code>sail_forces_apparent</code> returned NaN or infinite forces for non-finite speeds, angles and heights. Revision B adds two more fixed defects in the fuel chain (F6, F7). Four further findings are recorded in section 8. The other modules of the package (wind assist over a wind rose, trade study and workflow) are not covered here; they are listed in section 2.</p>
+<p>The code review found two defects, now fixed: <code>tonnage</code> took NaN, infinite, fractional and bool passenger counts (NaN gave NT NaN, infinity gave NT infinity), and <code>apparent_wind</code> and <code>sail_forces_apparent</code> returned NaN or infinite forces for non-finite speeds, angles and heights. Revision B adds two more fixed defects in the fuel chain (F6, F7). Five further findings are recorded in section 8. The other modules of the package (wind assist over a wind rose, trade study and workflow) are not covered here; they are listed in section 2.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -249,7 +259,10 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Drivetrain efficiency; fuel-cell efficiency (LHV); fuel margin</td><td>{CHAIN['eta_electric_drivetrain']:.2f}; {CHAIN['eta_fuel_cell_lhv']:.2f}; {CHAIN['fuel_margin_fraction']:.2f}</td><td>-</td><td>[H]</td></tr>
 <tr><td>Voyage legs</td><td>200 nm at 10 kn; 24 h port; 100 nm at 10 kn</td><td>nm; kn; h</td><td>[H]</td></tr>
 <tr><td>Tank ullage; L/D; insulation heat flux</td><td>{TANK['ullage_fraction']:.2f}; {TANK['length_to_diameter']:.1f}; {TANK['insulation_heat_flux_w_per_m2']:.1f}</td><td>-; -; W/m2</td><td>[H]</td></tr>
-<tr><td>LH2 density; LHV; latent heat; NBP</td><td>{lh2['density_kg_per_m3']}; {lh2['lhv_mj_per_kg']}; {lh2['heat_of_vaporization_kj_per_kg']}; {lh2['storage_temperature_k']}</td><td>kg/m3; MJ/kg; kJ/kg; K</td><td>[S] <code>constants.py</code>: NBS Monograph 168 (1981), NIST Chemistry WebBook (Leachman et al. 2009), DOE Hydrogen Analysis Resource Center for the LHV</td></tr>
+<tr><td>LH2 density</td><td>{lh2['density_kg_per_m3']}</td><td>kg/m3</td><td>[A] assumed, the <code>constants.py</code> preset. Published saturated-liquid parahydrogen at 101.325 kPa: 70.828 (Leachman et al. 2009, Table 13, p. 745) and 70.78 (NBS Monograph 168, 1981, section 1.2.15, p. 1-26). 70.85 is 0.031 % above 70.828 and is closer to normal hydrogen at its NBP, 70.848 (Leachman Table 14); the gross tanks of section 5 would be 0.03 % larger with 70.828 (F9).</td></tr>
+<tr><td>LH2 LHV</td><td>{lh2['lhv_mj_per_kg']}</td><td>MJ/kg</td><td>[S] from the CODATA enthalpy of formation of water vapour, -241.826 &plusmn; 0.040 kJ/mol (Cox, Wagman et al. 1984, NIST Chemistry WebBook), and M(H<sub>2</sub>) = 2.01588 g/mol: 241.826/2.01588 = 119.9605. The DOE Hydrogen Analysis Resource Center attribution in <code>constants.py</code> is not confirmed.</td></tr>
+<tr><td>LH2 latent heat</td><td>{lh2['heat_of_vaporization_kj_per_kg']}</td><td>kJ/kg</td><td>[S] Leachman et al. 2009, Table 13, at 101.325 kPa: 446.06 - (-0.00251) = 446.06, rounded.</td></tr>
+<tr><td>LH2 NBP (storage temperature)</td><td>{lh2['storage_temperature_k']}</td><td>K</td><td>[A] assumed, the <code>constants.py</code> preset. Published parahydrogen NBP: 20.271 (Leachman et al. 2009, Table 13) and 20.268 on the NBS-55 scale (NBS Monograph 168, section 1.2.15). It enters only through a U-value; the heat flux here is a given input, so it does not change any result (F9).</td></tr>
 <tr><td>Polar AWA; CL; CD</td><td>{', '.join(f'{v:.0f}' for v in POLAR['awa_deg'])}; {', '.join(f'{v:.1f}' for v in POLAR['cl'])}; {', '.join(f'{v:.1f}' for v in POLAR['cd'])}</td><td>deg; -; -</td><td>[H] synthetic</td></tr>
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
@@ -284,6 +297,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F6, fixed.</b> <code>cylindrical_tank_geometry</code> checked only for values at or below zero: a NaN volume or L/D gave a NaN tank, an infinite volume an infinite tank, and an infinite L/D a 0 m diameter with a NaN surface. Both inputs must now be finite and positive [S, T].</li>
 <li><b>F7, fixed.</b> <code>size_fuel_chain_voyage</code> and <code>size_fuel_chain</code> checked only for a negative fuel margin: a NaN or infinite margin ran the tank iteration to "did not converge" (RuntimeError) instead of naming the input. It now raises ValueError [S, T].</li>
 <li><b>F8, open.</b> <code>max_iterations</code> and <code>tolerance_kg</code> are not checked: zero iterations raise "did not converge", and a negative tolerance can never be met [S].</li>
+<li><b>F9, open.</b> <code>constants.py</code> cites NBS Monograph 168 and Leachman et al. (2009) for an LH2 density of 70.85 kg/m<sup>3</sup> and an NBP of 20.28 K, but those sources give 70.78 and 70.828 kg/m<sup>3</sup> and 20.268 and 20.271 K for parahydrogen; this report marks both values assumed (Table 2). The constants and their docstrings should be reconciled with the constants revision [S].</li>
 <li>NOT_EVALUATED (fuel chain): tank structure and supports, pressure build-up in a closed tank, ortho-para conversion heat, heat flux of a real insulation system, partial-fill and sloshing BOG, and the speed-power curve (shaft power is an input).</li>
 <li>NOT_EVALUATED: certified admeasurement of V and Vc, exempted spaces, wind gradient and twist over the rig height, rig interaction, hull windage, leeway and the induced resistance of the side force.</li>
 </ul>
@@ -295,6 +309,10 @@ nav a {{ margin-right: 1em; }}
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
 <li>[S] Module source, the regulation formulae and the fuel constants with the sources it states; digests below. ITC 1969 Annex I Regs 3 and 4, formulae only; no text is reproduced.</li>
 <li>[T] The test files named in section 6.</li>
+<li>[A] Assumed: a preset value that the cited sources do not give; Table 2 states the published values beside it.</li>
+<li>Leachman, J. W., Jacobsen, R. T, Penoncello, S. G., Lemmon, E. W., Fundamental equations of state for parahydrogen, normal hydrogen, and orthohydrogen, J. Phys. Chem. Ref. Data 38 (3), 721-748 (2009), Tables 13 and 14: <a href="https://srd.nist.gov/jpcrdreprint/1.3160306.pdf">srd.nist.gov</a>.</li>
+<li>McCarty, R. D., Hord, J., Roder, H. M., Selected properties of hydrogen (engineering design data), NBS Monograph 168 (1981), section 1.2.15: <a href="https://www.govinfo.gov/content/pkg/GOVPUB-C13-16cf1d9f0c247008262065f7cf144b3e/pdf/GOVPUB-C13-16cf1d9f0c247008262065f7cf144b3e.pdf">govinfo.gov</a>.</li>
+<li>NIST Chemistry WebBook, water, gas-phase thermochemistry: <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&amp;Mask=1">webbook.nist.gov</a>; hydrogen molecular weight: <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C1333740">webbook.nist.gov</a>.</li>
 </ul>
 <p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
@@ -309,7 +327,7 @@ The [module report](index.html) reviews the `tonnage`, `sail_forces`
 and `lh2_fuel_chain` modules of `{PACKAGE}`, works ITC 1969 gross and net
 tonnage (with passengers and with the Reg 4 floors), the sail forces of a
 synthetic rig and a three-leg LH2 voyage with port dwell by hand, and sweeps the
-true wind angle. It records four fixed defects and four open findings. The
+true wind angle. It records four fixed defects and five open findings. The
 `wind_assist`, `trade_study` and `workflow` modules are not covered yet.
 
 Rebuild from the repository root:

@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "README.md": "ce6672b43a6568ef8baaa3cde3f9e4ce4da2b6682896c8e6facad92218b9a40d",
-    "changes.json": "d96725082a21b49cfc6a246841f6b947fde8fcb5fde65d18d97f2463ec854b56",
-    "index.html": "b0c7ad43c942dd0933a48e13d0797cfb2cba723c2d75d5cd21c0230f321d02c5",
+    "README.md": "81faeb17e9f4f390cad2e5f0854352e2c062173368455bca991fbce0f04e2723",
+    "changes.json": "f695685e749d036f39c1d3c3b101bde1cfb78fd3547d2af0ea4abfaba500e292",
+    "index.html": "591688690886eee55684c0fd2d4ffed57329e975b294a48e88030e2b283dc252",
     "results.json": "cfd4597efa38e2ca1cb7cf53c8145c80899258d34d7f0f9c0cf5c26b547aeeb9"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_alt_fuel_ship_sizing_module_report.py": "c66cee1e98c2b8fd12af059eddaf859c5e3e584846fb1ef2b8bab72b02d451f8",
+    "scripts/reports/build_alt_fuel_ship_sizing_module_report.py": "af6c39bc29ee890eb5f390fd1f8064363419575316b535bea1ea17e6d87c1947",
     "src/digitalmodel/alt_fuel_ship_sizing/__init__.py": "9460eee9cca796c692a2ef5353cc9b7cd95b6a044d8a2f441ac42dd1af539912",
     "src/digitalmodel/alt_fuel_ship_sizing/constants.py": "7a7211e6997272c86a76e80db0217afe3d056d40a67be5d1489c635df1767b3d",
     "src/digitalmodel/alt_fuel_ship_sizing/docs/agent-pack.md": "884299defe51f1db2a11d59508700c4a43b36e40fd6350281da5ec83fb4ef103",
@@ -22,6 +22,6 @@
     "tests/naval_architecture/test_alt_fuel_fuel_chain_review_7115.py": "db22e5276a550a5ac7ae0aa8d95e90f7fea00d0d9b8e6d07ee45775c4d47d82c",
     "tests/naval_architecture/test_alt_fuel_review_7115.py": "a4fa068da1e5c30656aba7bf14fd58b6cf91dc7f641c918b0d6b279deec8d32f",
     "tests/naval_architecture/test_tonnage.py": "564a79c1cab12cdbe80eeea3e0197ba1536b0b04b0fda9afd999b0bd2cb7b82f",
-    "tests/reporting/test_alt_fuel_ship_sizing_module_report.py": "6401ececeb07f81c1fef4c4af3be284bb65a34418327c49b63bebe30ea3ba856"
+    "tests/reporting/test_alt_fuel_ship_sizing_module_report.py": "f9be80e587ea74d4d7345d7c3db783117302062d4eeb4715b529c26fdd045cf9"
   }
 }
