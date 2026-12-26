@@ -188,3 +188,28 @@ def test_slip_load_does_not_depend_on_overpull_with_drag():
     te_top, _ = _ivp(100, 0.25, 40.0, 0.0, -1.0, 1.0)
     assert loads[0] == pytest.approx(te_top, rel=1e-8)
     assert loads[1] == pytest.approx(loads[0], rel=1e-10)
+
+
+@pytest.mark.parametrize("flag, axial", [(True, "rotating"), (False, "vertical")])
+def test_boolean_and_named_ledgers_agree_on_a_build(flag, axial):
+    base = {"inclination_deg": 40.0, "friction_factor": 0.25,
+            "build_rate_deg_per_30m": 0.25, "turn_rate_deg_per_30m": 1.0}
+    legacy = _screen({**base, "inclined_axial_ledger": flag}, torque_lbf_ft=40000.0)
+    named = _screen({**base, "axial": axial}, torque_lbf_ft=40000.0)
+    assert legacy["wall_contact"]["axial"] == axial
+    assert named["axial_ledger"] == ("inclined" if flag else "vertical")
+    assert legacy["sections"] == named["sections"]
+    for key in ("hook_load_n", "torque_at_bottom_n_m", "axial_stretch_upper_bound_m"):
+        assert legacy[key] == named[key]
+    assert named["sections"][-1]["true_vertical_depth_bottom_m"] == named["true_vertical_depth_m"]
+
+
+@pytest.mark.parametrize("axial", ["vertical", "rotating", "pick_up", "slack_off"])
+def test_both_keys_must_agree_on_whether_the_ledger_is_inclined(axial):
+    base = {"inclination_deg": 30.0, "friction_factor": 0.25, "axial": axial}
+    inclined = axial != "vertical"
+    together = _screen({**base, "inclined_axial_ledger": inclined})
+    assert together["wall_contact"]["axial"] == axial
+    assert together["hook_load_n"] == _screen(base)["hook_load_n"]
+    with pytest.raises(ValueError, match="inclined_axial_ledger.*axial"):
+        _screen({**base, "inclined_axial_ledger": not inclined})
