@@ -50,7 +50,7 @@
     "revision": "J"
   },
   {
-    "change": "Adds conductor_response: the Hetenyi beam-on-elastic-foundation moment of a synthetic conductor (H 100 kN, h_stack 5 m, k 0.4 MN/m2, EI 1 GN.m2, beta 0.1 1/m) is worked by hand; the analytic peak is 703.227 kN.m at 4.636 m and the 201-node grid maximum reads 0.027 % below it. Fix F22: an extreme k / EI ratio or H * h_stack product gave NaN or inf moments or ZeroDivisionError; it now raises ValueError. Fix F23: the docstring said omitting the stand-off moment understates the peak about 10 times; the factor depends on beta h_stack and is 2.18 here.",
+    "change": "Adds conductor_response: the Hetenyi beam-on-elastic-foundation moment of a synthetic conductor (H 100 kN, h_stack 5 m, k 0.4 MN/m2, EI 1 GN.m2, beta 0.1 1/m) is worked by hand; the analytic peak is 703.227 kN.m at 4.636 m and the 201-node grid maximum reads 0.026 % below it. Fix F22: an extreme k / EI ratio or H * h_stack product gave NaN or inf moments or ZeroDivisionError; it now raises ValueError. Fix F23: the docstring said omitting the stand-off moment understates the peak about 10 times; the factor depends on beta h_stack and is 2.18 here.",
     "date": "2026-12-25",
     "revision": "K"
   },
@@ -80,8 +80,18 @@
     "revision": "P"
   },
   {
-    "change": "Text only, after the after-merge read of revision I: F19 and F31 stated as fact that the cited DeepStar test report and design note are not public. Neither document number is found in a public index, so the report now marks this as assumed. F19 and section 9 name a published account of a DeepStar full-scale damping test of bare and buoyant joints (Drilling Riser Structural Damping Test, ISOPE 2012), assumed to be the test the document number cites, as the source to re-read for the six ratios. No number changes.",
+    "change": "Adds operations_envelope: the ABS 2017 Eqs. (3.1) and (3.2) tension budget of a synthetic foam-joint string and the St U / D shedding frequency, worked by hand. Records F35 and F36, fixed by #8275 (fractional, boolean and NaN counts, densities and factors; NaN, infinite and boolean shedding inputs). Fix F42: RiserString accepted a NaN, infinite or boolean joint length and a NaN or negative depth, height, stiffness or density, and minimum_tension then returned NaN. Fix F43: a tension budget that overflowed returned inf. Each now raises ValueError. F44 and F45 are open: JointType and CurrentProfileShape check no inputs.",
     "date": "2026-12-26",
     "revision": "Q"
+  },
+  {
+    "change": "Fix F44: JointType checked no input, so a wall of half the diameter or more gave a zero or negative bore, and a NaN, infinite, negative or boolean property reached the tension budget and the beam model. Fix F45: CurrentProfileShape let a NaN depth through its increasing-depth test and did not check the ratios. Each now raises ValueError.",
+    "date": "2026-12-26",
+    "revision": "R"
+  },
+  {
+    "change": "Text only, after the after-merge read of revision I: F19 and F31 stated as fact that the cited DeepStar test report and design note are not public. Neither document number is found in a public index, so the report now marks this as assumed. F19 and section 9 name a published account of a DeepStar full-scale damping test of bare and buoyant joints (Drilling Riser Structural Damping Test, ISOPE 2012), assumed to be the test the document number cites, as the source to re-read for the six ratios. No number changes.",
+    "date": "2026-12-26",
+    "revision": "S"
   }
 ]

@@ -8,6 +8,7 @@ import importlib.util
 import json
 import math
 from pathlib import Path
+import re
 
 import pytest
 
@@ -464,6 +465,27 @@ def test_report_records_revision_k_and_f22_f23():
         assert marker in text
 
 
+def revision_k_history_pct(entries):
+    """The grid shortfall the revision K history line prints, as text."""
+    (entry,) = [c for c in entries if c["revision"] == "K"]
+    found = re.findall(r"reads (\d+\.\d+) % below it", entry["change"])
+    assert len(found) == 1, entry["change"]
+    return found[0]
+
+
+def test_revision_k_history_shortfall_matches_results():
+    """After-merge read of #7698: the K history line printed 0.027 %; the value rounds to 0.026 %."""
+    cd = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["conductor"]
+    shortfall = 100.0 * (cd["peak_moment_nm"] - cd["grid_max_moment_nm"]) / cd["peak_moment_nm"]
+    close(round(shortfall, 9), cd["grid_shortfall_pct"])
+    assert f"{shortfall:.3f}" == "0.026"
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert revision_k_history_pct(changes) == f"{cd['grid_shortfall_pct']:.3f}"
+    assert revision_k_history_pct(builder().CHANGES) == f"{cd['grid_shortfall_pct']:.3f}"
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "0.027 %" not in text
+
+
 def assert_capacity_oracle(data):
     """Revision L, conductor_capacity: overburden, averaged Su, friction, Q(t) and Matlock by hand."""
     cc = data["capacity"]
@@ -588,7 +610,7 @@ def test_report_records_revision_o_and_f32_f34():
 
 
 def test_report_f19_marks_not_public_and_identity_as_assumed():
-    """Revision Q: 'not public' and the DeepStar test identity are assumptions."""
+    """Revision S: 'not public' and the DeepStar test identity are assumptions."""
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     changes = (REPORT / "changes.json").read_text(encoding="utf-8")
     for body in (text, changes):
@@ -617,9 +639,9 @@ def test_report_f19_marks_not_public_and_identity_as_assumed():
     url = "https://2hoffshore.com/knowledge/drilling-riser-structural-damping-test"
     assert f'<a href="{url}">' in ref
     assert "assumed to be the test the document number cites" in ref
-    q = [c for c in json.loads(changes) if c["revision"] == "Q"]
-    assert len(q) == 1 and "assumed to be the test the document number cites" in q[0]["change"]
-    assert "<td>Q</td>" in text
+    (rev_s,) = [c for c in json.loads(changes) if c["revision"] == "S"]
+    assert "assumed to be the test the document number cites" in rev_s["change"]
+    assert "<td>S</td>" in text
 
 
 def assert_integrity_oracle(data):
@@ -661,3 +683,59 @@ def test_report_records_revision_p_and_f37_f41():
                    "<b>F41, fixed (revision P).</b>", "Table 17.",
                    "Revision P: integrity", "<td>P</td>"):
         assert marker in text
+
+
+def assert_operations_envelope_oracle(data):
+    """Revision Q, operations_envelope: ABS 2017 Eqs. (3.1), (3.2) and St U / D by hand."""
+    oe = data["operations_envelope"]
+    g = 9.80665
+    sub = 480.0 * g * (1.0 - 1025.0 / 7850.0)
+    steel = sub * 999.0 + 480.0 * g
+    lift = 0.9 * sub * 999.0
+    bore = math.pi / 4.0 * (0.5334 - 2 * 0.022225) ** 2 + 0.0286
+    mud = bore * g * (1440.0 * 1024.0 - 1025.0 * 999.0)
+    ring = 1.05 * steel - 0.96 * lift + mud
+    close(oe["steel_weight_n"], steel)
+    close(oe["foam_lift_n"], lift)
+    close(oe["mud_term_n"], mud)
+    close(oe["slip_ring_minimum_n"], ring)
+    close(oe["vertical_minimum_n"], ring * 6 / 5)
+    close(oe["setting_minimum_n"], ring * 6 / 5 / 0.95)
+    close(oe["shedding_bare_hz"], 0.2 * 1.0 / 0.5)
+    close(oe["shedding_foam_hz"], 0.2 * 0.5 / 1.2446)
+    for key in ("f35_fractional_failed", "f35_nan_mud", "f36_nan_speed", "f36_boolean_diameter",
+                "f42_nan_length", "f42_boolean_length", "f42_nan_depth", "f42_negative_drill_floor",
+                "f43_budget_overflow", "f44_thick_wall", "f44_nan_diameter", "f44_boolean_mass",
+                "f45_nan_depth", "f45_nan_ratio"):
+        assert oe[key].startswith("ValueError:"), oe[key]
+
+
+def test_committed_operations_envelope_matches_hand_values():
+    assert_operations_envelope_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_operations_envelope_matches_hand_values():
+    assert_operations_envelope_oracle(builder().calculate())
+
+
+def test_wrong_operations_envelope_value_fails_oracle():
+    data = builder().calculate()
+    data["operations_envelope"]["setting_minimum_n"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_operations_envelope_oracle(data)
+
+
+def test_report_records_revision_q_and_f35_f36_f42_f43():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F35, fixed (revision Q).</b>", "<b>F36, fixed (revision Q).</b>",
+                   "<b>F42, fixed (revision Q).</b>", "<b>F43, fixed (revision Q).</b>",
+                   "Table 18.", "Revision Q: operations envelope", "<td>Q</td>"):
+        assert marker in text
+
+
+def test_report_records_revision_r_and_f44_f45_fixed():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F44, fixed (revision R).</b>", "<b>F45, fixed (revision R).</b>",
+                   "<td>R</td>"):
+        assert marker in text
+    assert "F44, open" not in text and "F45, open" not in text
