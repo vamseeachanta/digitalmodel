@@ -714,6 +714,28 @@ def _alpha_method_capacity(fn):
     return result
 
 
+def _mudmat_bearing_capacity(fn):
+    # Issue #7319 tool example of mudmat_bearing_capacity: 4 m x 8 m mudmat 0.5 m deep in
+    # undrained clay, su 10 kPa, gamma' 6 kN/m3, V 800 kN, H 100 kN, M 200 kN m about B.
+    result = fn(4.0, 8.0, 0.5, "undrained", 6.0, 800.0, moment_knm=200.0,
+                undrained_shear_strength_kpa=10.0, horizontal_load_kn=100.0)
+    b_eff = 4.0 - 2.0 * 200.0 / 800.0
+    area = b_eff * 8.0
+    assert math.isclose(result.effective_width_m, b_eff, rel_tol=REL_TOL)
+    assert math.isclose(result.effective_area_m2, area, rel_tol=REL_TOL)
+    # Undrained sliding resistance su A'.
+    assert math.isclose(result.sliding_capacity_kn, 10.0 * area, rel_tol=REL_TOL)
+    sc, dc = 1.0 + 0.2 * b_eff / 8.0, 1.0 + 0.4 * 0.5 / b_eff
+    ic = 0.5 + 0.5 * math.sqrt(1.0 - 100.0 / (area * 10.0))
+    assert math.isclose(result.Nc, math.pi + 2.0, rel_tol=REL_TOL)
+    assert math.isclose(result.shape_factors["sc"], sc, rel_tol=REL_TOL)
+    assert math.isclose(result.depth_factors["dc"], dc, rel_tol=REL_TOL)
+    assert math.isclose(result.inclination_factors["ic"], ic, rel_tol=REL_TOL)
+    q_ult = 10.0 * (math.pi + 2.0) * sc * dc * ic + 6.0 * 0.5
+    assert math.isclose(result.q_ult_kpa, q_ult, rel_tol=REL_TOL)
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
