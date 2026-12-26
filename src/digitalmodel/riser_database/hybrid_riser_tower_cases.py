@@ -23,8 +23,10 @@ Hand checks (closed form, no solver):
 solver-neutral case specs, and ``to_modular_spec`` writes one case as a
 modular-generator ``ProjectInputSpec`` dictionary (m, te, kN): the can as one
 lumped 6D buoy, the support pipe and risers as lines from the can to their
-anchors, the case's wave trains and its power-law current. What the writer
-leaves out is named in ``MODULAR_BRIDGE_GAPS``. Nothing is run in a licensed
+anchors, the case's wave trains and its power-law current. With ``jumpers``
+(``data/flexible_jumpers`` rows hung from the same can) it also writes each
+jumper from its host to the can, so the jumpers' loads act on the lumped can.
+What the writer leaves out is named in ``MODULAR_BRIDGE_GAPS``. Nothing is run in a licensed
 solver.
 
 Limits:
@@ -355,9 +357,13 @@ MODULAR_BRIDGE_GAPS = (
     "the stacked spar-buoy cylinders of the can are written as one lumped buoy: total volume, "
     "height, normal and axial drag areas, one drag and one added-mass coefficient per axis; "
     "the distribution of drag and added mass along the can and its moments are not carried",
-    "the flexible jumpers hung from the can and the host they run to are not written "
-    "(catalogued separately, #7302); the riser schema needs a vessel, so an unconnected "
-    "vessel with no motion is written at the origin",
+    "without ``jumpers`` the flexible jumpers hung from the can and the host they run to are "
+    "not written (catalogued separately, #7302); the riser schema needs a vessel, so an "
+    "unconnected vessel with no motion is written at the origin",
+    "with ``jumpers`` the jumpers' host is written at its cited position and heading with no "
+    "motion and not in statics (host motions and offsets are not carried); each jumper keeps "
+    "its cited line types, sections, end fixity and contents, while its own cited environment "
+    "is replaced by the case's environment",
     "normal drag is the row's single (subcritical) value; the example's Reynolds number "
     "drag table is not carried; axial drag is a caller input",
     "wave trains carry type, height, period and direction; the example's stream function "
@@ -427,7 +433,67 @@ def _line_type(pipe: dict[str, Any], b: dict[str, float]) -> dict[str, Any]:
     }
 
 
-def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str, Any]:
+def _jumper_part(case: dict[str, Any], jumpers: list[dict[str, Any]], can: dict[str, Any],
+                 tower_names: set[str]) -> tuple[dict[str, Any], list[dict], list[dict]]:
+    """Host vessel, line types and lines of the jumpers hung from the case's can."""
+    from digitalmodel.riser_database import flexible_jumper_cases as fj
+
+    if not jumpers:
+        raise ValueError("no jumper given; omit jumpers to write the tower alone")
+    source_dir = case["sources"]["source_dir"]
+    env = case["environment"]
+    host_keys = ("host_name", "host_position_m", "host_heading_deg")
+    first = jumpers[0]["end_a"]
+    names: set[str] = set()
+    for row in jumpers:
+        name = row["line_name"]
+        if (row["end_b"].get("buoy_name") != can["name"]
+                or row["end_b"].get("buoy_initial_position_m") != can["position"]
+                or row["source_dir"] != source_dir):
+            raise ValueError(f"jumper {name!r} does not hang from can {can['name']!r} "
+                             f"of {source_dir!r}")
+        if any(row["end_a"][key] != first[key] for key in host_keys):
+            raise ValueError(f"jumper {name!r} is on another host or host position")
+        if row["water_depth_m"] != env["water_depth_m"]:
+            raise ValueError(f"jumper {name!r} water depth {row['water_depth_m']} m differs from "
+                             f"the case's {env['water_depth_m']} m")
+        if name in names or name in tower_names:
+            raise ValueError(f"line {name!r} is written once: jumper names must be unique "
+                             "and differ from the tower lines")
+        names.add(name)
+    cases = fj.expand_cases(jumpers, sea_states=[{"name": "source"}], vessel_offsets_m=[0.0])
+    line_types: dict[str, dict[str, Any]] = {}
+    lines = []
+    for row, jumper_case in zip(jumpers, cases):
+        spec = fj.to_modular_spec(jumper_case)
+        local: dict[str, str] = {}
+        for entry in spec["riser"]["line_types"]:
+            props = {k: v for k, v in entry.items() if k != "name"}
+            key = entry["description"]
+            if key in line_types:
+                if {k: v for k, v in line_types[key].items() if k != "name"} != props:
+                    raise ValueError(f"jumper line type {key!r} has two property sets")
+            else:
+                line_types[key] = {**props, "name": f"jumper{len(line_types) + 1}"}
+            local[entry["name"]] = line_types[key]["name"]
+        line = spec["riser"]["lines"][0]
+        end_b = line["end_b"]
+        line["name"] = row["line_name"]
+        line["end_b"] = {"type": "buoy", "name": can["name"],
+                         "position": list(row["end_b"]["position_on_buoy_m"]),
+                         "azimuth": end_b["azimuth"], "declination": end_b["declination"],
+                         "bending_stiffness": end_b["bending_stiffness"]}
+        line["sections"] = [{**s, "line_type": local[s["line_type"]]} for s in line["sections"]]
+        lines.append(line)
+    vessel = {"name": first["host_name"], "position": list(first["host_position_m"]),
+              "orientation": [0, 0, first["host_heading_deg"]],
+              "primary_motion": "None", "superimposed_motion": "None",
+              "included_in_statics": "None"}
+    return vessel, list(line_types.values()), lines
+
+
+def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
+                    jumpers: Iterable[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Write one case of :func:`expand_cases` as a modular-generator spec dict.
 
     Units out are OrcaFlex units: m, te, kN. Line type mass per length is the
@@ -443,11 +509,22 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
             the anchor (kN.m/rad), seabed normal and shear stiffness
             (kN/m/m2). Each is finite and non-negative, the segment length
             positive. No value is defaulted.
+        jumpers: Optional ``data/flexible_jumpers`` rows
+            (:func:`~digitalmodel.riser_database.flexible_jumper_cases.load_jumper_rows`)
+            whose End B hangs from this case's can in the same source model.
+            Each is written by
+            :func:`~digitalmodel.riser_database.flexible_jumper_cases.to_modular_spec`
+            and re-ended on the lumped can at its cited connection, so every
+            jumper's load acts on the can. The rows share one host, which is
+            written at its cited position and heading with no motion, and the
+            case's water depth. Jumper lines come first, then the tower lines.
 
     Raises:
         ValueError: A bridge key is missing, unknown or out of range, a base
-            is not on the seabed, or the can's cylinders differ in drag or
-            added-mass coefficients.
+            is not on the seabed, the can's cylinders differ in drag or
+            added-mass coefficients, or a jumper does not hang from this can,
+            is on another host, has another water depth or repeats a line
+            name, or ``jumpers`` is empty.
     """
     b = _bridge(bridge)
     geometry, env = case["geometry"], case["environment"]
@@ -476,6 +553,18 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     current = env["current"]
     if current["profile"] != "power_law":
         raise ValueError(f"current profile {current['profile']!r} is not written; power_law only")
+    can = _lumped_can(geometry["buoyancy_can"])
+    vessel = {"name": "Host", "position": [0.0, 0.0, 0.0], "orientation": [0, 0, 0],
+              "primary_motion": "None", "superimposed_motion": "None",
+              "included_in_statics": "None"}
+    jumper_types: list[dict[str, Any]] = []
+    jumper_lines: list[dict[str, Any]] = []
+    if jumpers is not None:
+        vessel, jumper_types, jumper_lines = _jumper_part(
+            case, list(jumpers), can, {line["name"] for line in lines})
+        clash = {lt["name"] for lt in jumper_types} & set(line_types)
+        if clash:
+            raise ValueError(f"line type names {sorted(clash)} are used by tower and jumpers")
     return {
         "metadata": {"name": case["case_id"], "description": "Hybrid riser tower",
                      "structure": "riser", "operation": "production",
@@ -497,12 +586,10 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
                                "CurrentExponent": current["exponent"]},
         },
         "riser": {
-            "vessel": {"name": "Host", "position": [0.0, 0.0, 0.0], "orientation": [0, 0, 0],
-                       "primary_motion": "None", "superimposed_motion": "None",
-                       "included_in_statics": "None"},
-            "line_types": list(line_types.values()),
-            "buoys": [_lumped_can(geometry["buoyancy_can"])],
-            "lines": lines,
+            "vessel": vessel,
+            "line_types": [*jumper_types, *line_types.values()],
+            "buoys": [can],
+            "lines": [*jumper_lines, *lines],
         },
     }
 
