@@ -18,6 +18,8 @@ Limits: soft-clay and sand local response only; no pile equilibrium solution,
 layered-overburden integration, stiff-clay model or cyclic history model.
 The capacity crossover assumes constant local properties. The cyclic
 transition has a separate minimum depth and must not select ultimate capacity.
+``linear_property_at_depth`` refuses a value below zero, including one reached
+by selected extrapolation of a falling layer.
 
 Input gaps: site strength, effective unit weight, strain, empirical clay J,
 sand C1/C2/C3 and subgrade modulus require qualified caller inputs. Sand
