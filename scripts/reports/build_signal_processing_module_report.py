@@ -148,8 +148,10 @@ def calculate():
                      "self_check": bool(counter.validate_against_astm())},
         "fft": {"rows": fft_rows, "spectrum_mean_square": float(spec.power.sum() * fs / n),
                 "n_bins": len(spec), "nyquist_hz": float(spec.frequency.iloc[-1]),
-                "linear_detrend_sine_amplitude": float(linear.magnitude.iloc[bins[1]]),
-                "linear_detrend_dc": float(linear.magnitude.iloc[0])},
+                # The linear fit goes through BLAS, whose last bits differ by
+                # platform; 12 decimals keep the committed digest reproducible.
+                "linear_detrend_sine_amplitude": round(float(linear.magnitude.iloc[bins[1]]), 12),
+                "linear_detrend_dc": round(float(linear.magnitude.iloc[0]), 12)},
         "statistics": {k: float(stats[k]) for k in
                        ("mean", "std", "rms", "min", "max", "crest_factor", "zero_crossings")},
         "leakage_sweep": sweep,
