@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "8aadafa83c856c84266a36e1b371085a27ff8e145c4e5bcb5bd9c303950f6c6d",
     "changes.json": "868fbaceda2fc3052294f8b9c9b4bcb8d4dfba73a8d3a3eecbc777be886498d3",
-    "index.html": "f3c7ae7226184556de1a1719c8f4d10a3645a8a1c7dd1438d53e87ad34bdb7f2",
+    "index.html": "3cc1f1014de99cea75df9b7f9e8037fc4045345b6edbe2016a51984d61a96907",
     "results.json": "c912cb4ef295d785e0ffab0883c05ed22bba22b2940339c8f042dd5514483772"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -58,6 +58,6 @@
     "tests/geotechnical/test_sediment_motion.py": "4d0ba247eb38346e8d1505fa4a7475b89c73a4c339f61d9a467048b64ef5d61e",
     "tests/geotechnical/test_tabulated_py_curves_inputs_7103.py": "05105472868949b572e97b23c5d5b829bc001ef7b7fce43d548f75646ffcc046",
     "tests/geotechnical/test_tabulated_py_inputs_7103.py": "2847ee51dd4e5d326ec80889c58218517c4dbe7e436224b1379bf1b1b4e1b0cb",
-    "tests/reporting/test_geotechnical_module_report.py": "20cab16ff6d7dcc717680896f07115feedf6fc21ab053bfce86c954c57b18977"
+    "tests/reporting/test_geotechnical_module_report.py": "61b8227d5215786f72be63ba782fb67b4e19d5c6d1731f75e2f857472f238928"
   }
 }
