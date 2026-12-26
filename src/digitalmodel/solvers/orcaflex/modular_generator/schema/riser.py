@@ -169,6 +169,11 @@ class EndConnection(BaseModel):
             riser (nonlinear moment against deflection angle), emitted in
             place of the constant stiffness. Leave ``bending_stiffness`` at 0
             when it is given.
+        twisting_stiffness: End twisting stiffness (kN.m/rad), used by OrcaFlex
+            only when the line has ``include_torsion``. Default None (written
+            blank, as before); ``math.inf`` is written as ``Infinity``, as the
+            tower lines of the public Orcina example A03 "Jumper to high
+            tower" give it (#8207 after-merge read).
     """
 
     type: ConnectionType = Field(..., description="Connection type")
@@ -190,6 +195,10 @@ class EndConnection(BaseModel):
     bending_stiffness_table: str | None = Field(
         default=None, min_length=1,
         description="Name of a riser end_stiffness_tables entry (nonlinear end stiffness)",
+    )
+    twisting_stiffness: float | None = Field(
+        default=None, ge=0,
+        description="End twisting stiffness (kN.m/rad); used only with include_torsion",
     )
 
     @model_validator(mode="after")

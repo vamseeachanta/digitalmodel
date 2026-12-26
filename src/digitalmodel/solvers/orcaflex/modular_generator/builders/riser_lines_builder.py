@@ -228,9 +228,11 @@ class RiserLinesBuilder(BaseBuilder):
         # Connection stiffness: the constant end bending stiffness, or the
         # name of a Bendingconnectionstiffness variable-data table
         # (02_var_data.yml), as the A05 "Flexjoint Stiffness" End A.
+        # Twisting stiffness (third column) is blank unless the end gives
+        # one; OrcaFlex uses it only on a line that includes torsion.
         stiffness = [
-            [self._end_stiffness(end_a), None, None],
-            [self._end_stiffness(end_b), None, None],
+            [self._end_stiffness(end_a), None, self._twisting_stiffness(end_a)],
+            [self._end_stiffness(end_b), None, self._twisting_stiffness(end_b)],
         ]
 
         return {
@@ -253,6 +255,14 @@ class RiserLinesBuilder(BaseBuilder):
         if math.isinf(end_conn.bending_stiffness):
             return "Infinity"
         return end_conn.bending_stiffness
+
+    @staticmethod
+    def _twisting_stiffness(end_conn) -> float | str | None:
+        """End twisting stiffness, ``Infinity`` for an infinite one, or None."""
+        value = getattr(end_conn, "twisting_stiffness", None)
+        if value is not None and math.isinf(value):
+            return "Infinity"
+        return value
 
     def _format_connection(self, end_conn) -> list:
         """Format an EndConnection as OrcaFlex connection array.
