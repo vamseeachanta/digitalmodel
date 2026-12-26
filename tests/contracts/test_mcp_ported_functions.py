@@ -698,3 +698,59 @@ def test_unconfirmed_source_readings_are_marked_assumed(path):
     assert len(sources) == 1, f"{path} must appear once in the table"
     missing = [m for m in ASSUMED_ATTRIBUTIONS[path] if m not in sources[0]]
     assert missing == [], f"{path} source note lacks the assumed marking: {missing}"
+
+
+# After-merge read of #8394: the pad row's clause locator and its lateral input.
+PAD_PATH = "digitalmodel.structural.equipment_support.equipment_pad_bearing_check"
+SEISMIC_PATH = "digitalmodel.structural.equipment_support.nonstructural_seismic_force"
+
+
+def _pad_source():
+    sources = [e["source"] for e in ENTRIES if e["path"] == PAD_PATH]
+    assert len(sources) == 1, f"{PAD_PATH} must appear once in the table"
+    return sources[0]
+
+
+@pytest.mark.contracts
+def test_pad_row_cites_the_asce_7_16_asd_seismic_combination():
+    # ASCE 7-16 moved the ASD seismic combinations to 2.4.5; (1.0 + 0.14 SDS) D
+    # + 0.7 Eh is combination 8 there (WoodWorks cantilever diaphragm example, p. 15).
+    source = _pad_source()
+    assert "12.4.2.3" not in source
+    assert "ASCE 7-16 2.4.5 combination 8" in source
+
+
+@pytest.mark.contracts
+def test_pad_row_lateral_input_below_the_chapter_13_minimum_is_marked_synthetic():
+    pad = resolve(PAD_PATH)
+    seen = {}
+
+    def spy(*args, **kwargs):
+        seen.update(kwargs)
+        return pad(*args, **kwargs)
+
+    CALLS["equipment_pad_bearing_check"](spy)
+    # Eq. 13.3-3 minimum for the example's 200 kN skid at SDS 1.0 g, Ip 1.0:
+    # 0.3 x 1.0 x 1.0 x 200 = 60 kN (Eq. 13.3-1 gives 0.4 x 1 x 1 x 200 / 2.5 = 32 kN).
+    fp_min = resolve(SEISMIC_PATH)(200.0, seen["sds"], 1.0, 2.5, 1.0, 0.0, 10.0)
+    assert fp_min["fp_kn"] == pytest.approx(60.0, rel=REL_TOL)
+    assert fp_min["governing"] == "Eq. 13.3-3 (lower bound)"
+    assert seen["lateral_force_kn"] < fp_min["fp_kn"]
+    source = _pad_source()
+    assert "Fp 40" not in source, "a lateral input below Eq. 13.3-3 is not a calculated Fp"
+    assert "assumed synthetic lateral input of 40 kN" in source
+    assert "below the ASCE 7-16 Eq. 13.3-3 minimum of 60 kN" in source
+
+
+@pytest.mark.contracts
+def test_pad_example_at_the_chapter_13_minimum_fails_sliding():
+    # Same example with Fp = 60 kN: M = 0.7 x 60 x 1.5 = 63 kN m,
+    # q_max = 310.08 / 12 + 6 x 63 / (3 x 16) = 25.84 + 7.875 = 33.715 kPa;
+    # sliding 0.25 x (0.6 - 0.14) x 272 / (0.7 x 60) = 31.28 / 42 = 0.744762 < 1.
+    result = resolve(PAD_PATH)(
+        200.0, (4.0, 3.0), soil_class=4, lateral_force_kn=60.0, lateral_load="seismic",
+        sds=1.0, force_height_m=1.5, pad_weight_kn=72.0, anchor_spacing_m=2.0,
+    )
+    assert result["bearing"]["q_max_kpa"] == pytest.approx(33.715, rel=REL_TOL)
+    assert result["sliding"]["ratio"] == pytest.approx(31.28 / 42.0, rel=REL_TOL)
+    assert result["passes"] is False

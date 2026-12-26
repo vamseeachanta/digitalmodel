@@ -1329,6 +1329,7 @@ def test_anchor_methods_are_registered_with_resolved_source_ids(builder):
     sources = yaml.safe_load((ROOT / "data/anchors/sources.yml").read_text(encoding="utf-8"))["sources"]
     established = [m for m in methods if m["status"] == "implemented"]
     assert {m["source_id"] for m in established} <= set(sources)
+    assert all(sources[m["source_id"]]["locators"][m["id"]] == m["locator"] for m in established)
     assert [m["id"] for m in methods if m["source_id"] is None] == ["dynamically_installed"]
     rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
     assert len(rows) == 1
@@ -1341,7 +1342,7 @@ def test_anchor_methods_are_registered_with_resolved_source_ids(builder):
     assert len(established) == 3
     assert row["unit"] == "anchor method rows"
     assert row["status"] == "populated"
-    assert row["provenance"] == "source_id per established row resolved in sources.yml"
+    assert row["provenance"] == "source_id and locator per cited row resolved in sources.yml"
 
 
 def test_anchor_unresolved_source_id_stops_generation(builder, inputs):
@@ -1360,3 +1361,47 @@ def test_anchor_implemented_row_without_source_id_stops_generation(builder, inpu
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="drag_embedment has no source"):
         builder.build_register(inputs)
+
+
+@pytest.mark.parametrize("locator", [None, "", " ", "wrong section", True, 0, [], {}])
+def test_anchor_requires_matching_locator(builder, tmp_path, locator):
+    directory = tmp_path / "data/anchors"
+    shutil.copytree(ROOT / "data/anchors", directory)
+    path = directory / "sources.yml"
+    sources = yaml.safe_load(path.read_text(encoding="utf-8"))
+    locators = sources["sources"]["dnv_rp_e302"]["locators"]
+    if locator is None:
+        del locators["vertically_loaded_plate"]
+    else:
+        locators["vertically_loaded_plate"] = locator
+    path.write_text(yaml.safe_dump(sources), encoding="utf-8")
+    with pytest.raises(ValueError, match="vertically_loaded_plate"):
+        builder.count_input(tmp_path, "data/anchors/data.json", "methods")
+
+
+@pytest.mark.parametrize("defect", ["empty", "duplicate", "status", "source_ids", "blank_locator"])
+def test_anchor_invalid_methods_stop_generation(builder, tmp_path, defect):
+    directory = tmp_path / "data/anchors"
+    shutil.copytree(ROOT / "data/anchors", directory)
+    path = directory / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    methods = data["methods"]
+    if defect == "empty":
+        methods.clear()
+    elif defect == "duplicate":
+        methods.append(methods[0])
+    elif defect == "status":
+        methods[0]["status"] = False
+    elif defect == "source_ids":
+        for method in methods:
+            method["source_ids"] = []
+        methods[0]["source_id"] = None
+    else:
+        methods[0]["locator"] = " "
+        source = directory / "sources.yml"
+        sources = yaml.safe_load(source.read_text(encoding="utf-8"))
+        sources["sources"]["navfac_sp2209"]["locators"]["drag_embedment"] = " "
+        source.write_text(yaml.safe_dump(sources), encoding="utf-8")
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="methods|drag_embedment"):
+        builder.count_input(tmp_path, "data/anchors/data.json", "methods")
