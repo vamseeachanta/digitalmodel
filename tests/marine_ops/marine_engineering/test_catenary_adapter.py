@@ -11,6 +11,8 @@ Date: 2025-10-03
 import pytest
 import math
 import warnings
+
+import numpy as np
 import sys
 from pathlib import Path
 
@@ -491,6 +493,51 @@ class TestIntegration:
         # All values should be positive and consistent
         assert all(v > 0 for k, v in forces_result.items()
                    if k in ["Fv", "F", "Fh"])
+
+
+def _quiet(func, data):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return func(data)
+
+
+class TestNonFiniteInputsRefused:
+    """NaN and inf pass a plain `<= 0` guard; they must be refused (#6264)."""
+
+    BAD = [float("nan"), np.float64("nan"), float("inf"), -float("inf")]
+
+    @pytest.mark.parametrize("d", BAD)
+    def test_angle_method_refuses_non_finite_d(self, d):
+        data = {"q": 30.0, "d": d, "F": None, "w": None, "X": None}
+        with pytest.raises(ValueError, match="d must be positive and finite"):
+            _quiet(catenaryEquation, data)
+
+    @pytest.mark.parametrize("key", ["weightPerUnitLength", "S"])
+    @pytest.mark.parametrize("bad", BAD)
+    def test_forces_refuse_non_finite_weight_or_length(self, key, bad):
+        data = {"weightPerUnitLength": 600.0, "S": 200.0, "q": 30.0, key: bad}
+        with pytest.raises(ValueError, match="must be positive and finite"):
+            _quiet(catenaryForces, data)
+
+    @pytest.mark.parametrize("key", ["weightPerUnitLength", "S"])
+    def test_forces_refuse_zero_numpy_int(self, key):
+        data = {"weightPerUnitLength": 600.0, "S": 200.0, "q": 30.0,
+                key: np.int32(0)}
+        with pytest.raises(ValueError, match="must be positive"):
+            _quiet(catenaryForces, data)
+
+    def test_numpy_int_inputs_still_accepted(self):
+        """int32 inputs give the same hand-worked result as floats."""
+        forces = _quiet(catenaryForces, {"weightPerUnitLength": np.int32(600),
+                                         "S": np.int32(200), "q": np.int32(30)})
+        assert forces["Fv"] == pytest.approx(120000.0, rel=1e-12)
+        assert forces["F"] == pytest.approx(240000.0 / math.sqrt(3.0), rel=1e-12)
+        floats = _quiet(catenaryEquation, {"q": 30.0, "d": 100.0, "F": None,
+                                           "w": None, "X": None})
+        ints = _quiet(catenaryEquation, {"q": np.int32(30), "d": np.int32(100),
+                                         "F": None, "w": None, "X": None})
+        assert ints["S"] == pytest.approx(floats["S"], rel=1e-12)
+        assert ints["BendRadius"] == pytest.approx(floats["BendRadius"], rel=1e-12)
 
 
 class TestAdapterMetadata:

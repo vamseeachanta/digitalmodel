@@ -1,0 +1,1 @@
+- `process_piping` module report revision T binds main commit ade6f5f5, the merge of #8171, so the reviewed-revision ancestry test passes on main (#7112).

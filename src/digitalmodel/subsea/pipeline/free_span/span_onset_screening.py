@@ -24,13 +24,13 @@ import math
 
 from digitalmodel.common.limits import within_limit
 
-from .models import OnsetScreeningResult, PipeSpanInput
+from .models import OnsetScreeningResult, PipeSpanInput, hydrodynamic_diameter
 from .span_natural_frequency import SpanNaturalFrequency, _validate_finite, _validate_span_input
 
 
 def _cf_onset_velocity(inp: PipeSpanInput) -> float:
     """CF onset reduced velocity with the proximity and γ_on_CF factors applied."""
-    e_over_D = max(0.0, inp.seabed_gap_m / inp.od_m)  # a negative gap is impossible
+    e_over_D = max(0.0, inp.seabed_gap_m / hydrodynamic_diameter(inp))  # a negative gap is impossible
     psi = 1.0 if e_over_D >= 0.8 else 0.2 * (4.0 + 1.25 * e_over_D)
     return 3.0 * psi / inp.gamma_on_CF
 
@@ -77,7 +77,7 @@ class SpanOnsetScreening:
         zeta_T = inp.structural_damping + inp.hydrodynamic_damping
         Ks_char = (
             4.0 * math.pi * self._m_e * zeta_T
-            / (inp.water_density_kgm3 * inp.od_m**2)
+            / (inp.water_density_kgm3 * hydrodynamic_diameter(inp) ** 2)
         )
         return Ks_char / inp.gamma_k
 
@@ -119,7 +119,7 @@ class SpanOnsetScreening:
         _validate_finite("fn", fn, strictly_positive=True)
         wave_v = self._inp.wave_velocity_ms
         total_v = self._inp.current_velocity_ms + (0.0 if wave_v is None else wave_v)
-        return total_v / (fn * self._inp.od_m)
+        return total_v / (fn * hydrodynamic_diameter(self._inp))
 
     # ------------------------------------------------------------------
     # Public interface

@@ -50,7 +50,7 @@ The decision must be **uniform across all machines** to avoid drift and stale co
 
 6. **Tests.**
    - `tests/scripts/test_setup_claude_skills.sh` (shell test): run the script in a temp dir, assert the four files land with the right content
-   - Manual cross-machine verification: run audit script on ace-win-1, win-workstation, ace-linux-1, ace-linux-2; paste outputs into the issue
+   - Manual cross-machine verification: run audit script on ace-win-1, win-workstation, the two Linux development workstations; paste outputs into the issue
    - Confirm `git status` clean after running `bash scripts/setup-claude-skills.sh` (i.e., the regenerated files are gitignored)
 
 7. **Smoke check.** `bash scripts/setup-claude-skills.sh && git status` — must show no new tracked files. `cat .claude/skills/guidelines` — must be readable pointer text.
@@ -66,4 +66,4 @@ The decision must be **uniform across all machines** to avoid drift and stale co
 
 ## Open Questions
 
-- Does `workspace-hub/.claude/skills/_internal/` ever NOT exist on a target machine (e.g. fresh ace-linux-2 clone of digitalmodel before workspace-hub is set up)? Setup-script error message must guide the user to clone workspace-hub first.
+- Does `workspace-hub/.claude/skills/_internal/` ever NOT exist on a target machine (e.g. a fresh digitalmodel clone on the second Linux development workstation before workspace-hub is set up)? Setup-script error message must guide the user to clone workspace-hub first.

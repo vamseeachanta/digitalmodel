@@ -1,0 +1,1 @@
+- The simplified catenary solver refuses NaN, infinite, boolean and non-numeric input with ValueError (#6473).

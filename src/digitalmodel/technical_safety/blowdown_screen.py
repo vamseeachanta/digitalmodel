@@ -1,0 +1,371 @@
+"""Blowdown need, start delay, wall heat-up and time to rupture: a screen.
+
+Part 1, need and start delay. Depressuring is screened as required when the
+segment's hydrocarbon inventory reaches the cited threshold, unless the
+installation is normally unmanned and the inventory volume is at or below the
+cited exemption volume. Manual initiation starts after the cited delay from
+detection; automatic initiation starts at detection. The bundled historical
+values (1.0 t; 6 m3 or less on a normally unmanned installation; manual start
+3 min after detection; automatic immediate) are the NORSOK S-DP-001 Rev. 2
+(1996) values supplied in issue #3821 for 11.3 steps 4-5, 9.4 and 13.3.2. They
+are superseded and tests-only. Whether the 1.0 t threshold is inclusive is not
+established from a primary copy; the screen treats an inventory equal to the
+threshold as requiring depressuring.
+
+Part 2, wall heat-up. A lumped-capacitance energy balance per unit area of
+wall (Incropera, DeWitt, Bergman and Lavine, Fundamentals of Heat and Mass
+Transfer, 6th ed., 2007, section 5.3, general lumped capacitance analysis):
+
+    rho c t dT/dt = alpha q_inc - eps sigma (T^4 - T_s^4) - h (T - T_s)
+
+with q_inc the cited incident flux of the fire screen (step 2), T_s a stated
+sink temperature and sigma = 5.670374419e-8 W/(m2 K4) (CODATA 2018, exact in
+the 2019 SI). Heat taken by the contents is not modelled: the result applies
+to a wall section not wetted by liquid. The lumped model holds for a Biot
+number below 0.1 (same text, section 5.2); the result reports the Biot number
+from the largest combined convective and linearised radiative coefficient and
+flags the run when it is 0.1 or more.
+
+Part 3, remaining strength against falling pressure. Thin-wall membrane hoop
+stress sigma_h = p (D_o - t) / (2 t) (Young and Budynas, Roark's Formulas for
+Stress and Strain, 7th ed., 2002, Table 13.1, thin-walled cylinder under
+uniform internal pressure; mean diameter D_o - t), against a caller-supplied,
+cited strength-temperature curve (for example tensile strength at temperature
+with a stated utilisation). Gauge pressure holds at its initial value until
+blowdown starts, then follows the caller's cited depressuring curve, held
+constant after its last point. Rupture is the first time sigma_h reaches the
+strength at the wall temperature. Longitudinal stress, end loads, local
+heating, creep and the blowdown hydraulics are not calculated, and no
+strength or pressure curve is bundled.
+
+API RP 521 is the cross-check named in issue #3821; it is not reproduced here
+and no value is taken from it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+from typing import Annotated, Literal
+
+import numpy as np
+from pydantic import Field, StrictBool, field_validator, model_validator
+
+from digitalmodel.common.limits import within_limit
+from digitalmodel.foam_system.sizing import Citation
+from .criteria import (
+    CitedValue,
+    EditionCriteria,
+    NonNegative,
+    Positive,
+    ScreeningModel,
+    validate_citation,
+)
+
+#: Stefan-Boltzmann constant [W/(m2 K4)], CODATA 2018 (exact in the 2019 SI).
+STEFAN_BOLTZMANN = 5.670374419e-8
+#: Biot-number bound for a lumped-capacitance model, Incropera et al. (2007) 5.2.
+LUMPED_BIOT_LIMIT = 0.1
+KELVIN_OFFSET = 273.15
+
+Fraction = Annotated[float, Field(strict=True, ge=0, le=1, allow_inf_nan=False)]
+Celsius = Annotated[float, Field(strict=True, gt=-KELVIN_OFFSET, allow_inf_nan=False)]
+Initiation = Literal["manual", "automatic"]
+
+
+# --------------------------------------------------------------------------- need
+
+
+class BlowdownNeedInputs(ScreeningModel):
+    """Isolatable segment: hydrocarbon mass [t] and volume [m3] at operating state."""
+
+    hydrocarbon_inventory_t: NonNegative
+    hydrocarbon_volume_m3: NonNegative
+    normally_unmanned: StrictBool
+    initiation: Initiation
+
+
+@dataclass(frozen=True)
+class BlowdownNeedResult:
+    inputs: BlowdownNeedInputs
+    criteria: EditionCriteria
+    inventory_threshold: CitedValue
+    exemption_volume: CitedValue | None
+    manual_start_delay: CitedValue | None
+    depressuring_required: bool
+    basis: str
+    start_delay_s: float
+
+
+def screen_blowdown_need(
+    inputs: BlowdownNeedInputs,
+    criteria: EditionCriteria,
+    *,
+    allow_test_criteria: bool = False,
+) -> BlowdownNeedResult:
+    """Need for depressuring and the start delay [s] after detection.
+
+    The exemption volume is read only for a normally unmanned installation and
+    the manual delay only for manual initiation; each read value keeps its
+    Citation sidecar on the result.
+    """
+    threshold = criteria.require(
+        "blowdown_inventory_threshold", allow_test_criteria=allow_test_criteria
+    )
+    exemption = None
+    if inputs.normally_unmanned:
+        exemption = criteria.require(
+            "unmanned_exemption_volume", allow_test_criteria=allow_test_criteria
+        )
+    if exemption is not None and within_limit(
+        inputs.hydrocarbon_volume_m3, exemption.value
+    ):
+        required, basis = False, "normally unmanned; volume within exemption"
+    elif within_limit(threshold.value, inputs.hydrocarbon_inventory_t):
+        required, basis = True, "inventory at or above threshold"
+    else:
+        required, basis = False, "inventory below threshold"
+    manual = None
+    delay = 0.0
+    if inputs.initiation == "manual":
+        manual = criteria.require(
+            "manual_blowdown_start_delay", allow_test_criteria=allow_test_criteria
+        )
+        delay = manual.value
+    return BlowdownNeedResult(
+        inputs, criteria, threshold, exemption, manual, required, basis, delay
+    )
+
+
+# ------------------------------------------------------------------ heat and strength
+
+
+class WallThermalInputs(ScreeningModel):
+    """Wall section exposed on its outer face; constant properties, SI units."""
+
+    wall_thickness_m: Positive
+    outside_diameter_m: Positive
+    density_kg_m3: Positive
+    specific_heat_j_kg_k: Positive
+    thermal_conductivity_w_m_k: Positive
+    absorptivity: Fraction
+    emissivity: Fraction
+    convection_coefficient_w_m2_k: NonNegative
+    initial_temperature_c: Celsius
+    sink_temperature_c: Celsius
+    property_citation: Citation
+
+    _citation_valid = field_validator("property_citation")(validate_citation)
+
+    @model_validator(mode="after")
+    def check_geometry(self) -> WallThermalInputs:
+        if self.absorptivity == 0:
+            raise ValueError("absorptivity must be positive for a fire exposure")
+        if 2 * self.wall_thickness_m >= self.outside_diameter_m:
+            raise ValueError("wall thickness must be less than half the diameter")
+        return self
+
+
+def _curve(points, name: str) -> tuple[tuple[float, float], ...]:
+    rows = tuple(tuple(row) for row in points)
+    if len(rows) < 1 or any(len(row) != 2 for row in rows):
+        raise ValueError(f"{name} must be non-empty (x, y) pairs")
+    for x, y in rows:
+        for value in (x, y):
+            if type(value) not in (int, float) or not math.isfinite(value):
+                raise ValueError(f"{name} values must be finite numbers")
+        if y < 0:
+            raise ValueError(f"{name} ordinates must be non-negative")
+    xs = [row[0] for row in rows]
+    if any(b <= a for a, b in zip(xs, xs[1:])):
+        raise ValueError(f"{name} abscissae must be strictly increasing")
+    return tuple((float(x), float(y)) for x, y in rows)
+
+
+class RuptureInputs(ScreeningModel):
+    """Initial gauge pressure [MPa], depressuring curve and strength curve.
+
+    ``depressuring_curve`` is (time after blowdown start [s], gauge pressure
+    [MPa]) starting at time 0 with the initial pressure. ``strength_curve`` is
+    (wall temperature [degC], rupture stress [MPa]). Both carry citations.
+    """
+
+    initial_pressure_mpa: Positive
+    depressuring_curve: tuple[tuple[float, float], ...]
+    pressure_citation: Citation
+    strength_curve: tuple[tuple[float, float], ...]
+    strength_citation: Citation
+
+    _citations_valid = field_validator("pressure_citation", "strength_citation")(
+        validate_citation
+    )
+
+    @field_validator("depressuring_curve", "strength_curve", mode="before")
+    @classmethod
+    def check_curve(cls, value, info):
+        return _curve(value, info.field_name)
+
+    @model_validator(mode="after")
+    def check_start(self) -> RuptureInputs:
+        t0, p0 = self.depressuring_curve[0]
+        if t0 != 0 or not math.isclose(p0, self.initial_pressure_mpa):
+            raise ValueError(
+                "depressuring_curve must start at time 0 with the initial pressure"
+            )
+        if len(self.strength_curve) < 2:
+            raise ValueError("strength_curve needs at least two temperatures")
+        return self
+
+
+RuptureStatus = Literal["rupture", "no_rupture", "strength_curve_exceeded"]
+
+
+@dataclass(frozen=True)
+class RuptureResult:
+    wall: WallThermalInputs
+    rupture: RuptureInputs
+    incident_flux: CitedValue
+    start_delay_s: float
+    duration_s: float
+    status: RuptureStatus
+    time_to_rupture_s: float | None
+    stop_time_s: float
+    biot_number: float
+    times_s: tuple[float, ...]
+    wall_temperature_c: tuple[float, ...]
+    pressure_mpa: tuple[float, ...]
+    hoop_stress_mpa: tuple[float, ...]
+    strength_mpa: tuple[float, ...]
+
+    @property
+    def lumped_model_valid(self) -> bool:
+        """Biot number below 0.1 (Incropera et al. 2007, 5.2)."""
+        return self.biot_number < LUMPED_BIOT_LIMIT
+
+    @property
+    def peak_wall_temperature_c(self) -> float:
+        return max(self.wall_temperature_c)
+
+
+def _pressure(t: float, rupture: RuptureInputs, start: float) -> float:
+    if t < start:
+        return rupture.initial_pressure_mpa
+    xs, ys = zip(*rupture.depressuring_curve)
+    return float(np.interp(t - start, xs, ys))
+
+
+def _strength(temp_c: float, rupture: RuptureInputs) -> float | None:
+    xs, ys = zip(*rupture.strength_curve)
+    if temp_c < xs[0] or temp_c > xs[-1]:
+        return None
+    return float(np.interp(temp_c, xs, ys))
+
+
+def screen_time_to_rupture(
+    wall: WallThermalInputs,
+    rupture: RuptureInputs,
+    incident_flux: CitedValue,
+    *,
+    start_delay_s: float,
+    duration_s: float,
+    time_step_s: float = 1.0,
+) -> RuptureResult:
+    """Integrate wall temperature (RK4, fixed step) and find the rupture time [s].
+
+    Time zero is detection, taken at fire start. ``incident_flux`` is a cited
+    kW/m2 value, normally ``FireHeatLoadResult.criterion``. The run stops at
+    rupture, at ``duration_s``, or with status ``strength_curve_exceeded``
+    when the wall temperature leaves the strength curve's range; the strength
+    is then not established. A crossing between steps is located by linear
+    interpolation of (stress - strength).
+    """
+    if incident_flux.unit != "kW/m2":
+        raise ValueError("incident_flux must be in kW/m2")
+    validate_citation(incident_flux.citation)
+    for name, value in (
+        ("start_delay_s", start_delay_s),
+        ("duration_s", duration_s),
+        ("time_step_s", time_step_s),
+    ):
+        if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be a finite non-negative number")
+    if duration_s <= 0 or time_step_s <= 0 or time_step_s > duration_s:
+        raise ValueError(
+            "duration_s and time_step_s must be positive, step <= duration"
+        )
+
+    q_abs = wall.absorptivity * incident_flux.value * 1e3
+    capacity = wall.density_kg_m3 * wall.specific_heat_j_kg_k * wall.wall_thickness_m
+    t_sink = wall.sink_temperature_c + KELVIN_OFFSET
+    eps, h = wall.emissivity, wall.convection_coefficient_w_m2_k
+
+    def rate(temp_k: float) -> float:
+        loss = eps * STEFAN_BOLTZMANN * (temp_k**4 - t_sink**4) + h * (temp_k - t_sink)
+        return (q_abs - loss) / capacity
+
+    def hoop(p_mpa: float) -> float:
+        t = wall.wall_thickness_m
+        return p_mpa * (wall.outside_diameter_m - t) / (2 * t)
+
+    times, temps, pressures, stresses, strengths = [], [], [], [], []
+    temp_k = wall.initial_temperature_c + KELVIN_OFFSET
+    n_steps = math.ceil(duration_s / time_step_s - 1e-9)
+    status: RuptureStatus = "no_rupture"
+    rupture_time = None
+    stop = float(duration_s)
+    for i in range(n_steps + 1):
+        t = min(i * time_step_s, float(duration_s))
+        temp_c = temp_k - KELVIN_OFFSET
+        p = _pressure(t, rupture, start_delay_s)
+        strength = _strength(temp_c, rupture)
+        if strength is None:
+            status, stop = "strength_curve_exceeded", t
+            break
+        stress = hoop(p)
+        times.append(t)
+        temps.append(temp_c)
+        pressures.append(p)
+        stresses.append(stress)
+        strengths.append(strength)
+        if within_limit(strength, stress):
+            status, stop = "rupture", t
+            if len(times) == 1:
+                rupture_time = t
+            else:
+                g0 = stresses[-2] - strengths[-2]
+                g1 = stress - strength
+                frac = 1.0 if g1 == g0 else -g0 / (g1 - g0)
+                rupture_time = times[-2] + min(max(frac, 0.0), 1.0) * (t - times[-2])
+            break
+        if i == n_steps:
+            break
+        dt = min(time_step_s, duration_s - t)
+        k1 = rate(temp_k)
+        k2 = rate(temp_k + 0.5 * dt * k1)
+        k3 = rate(temp_k + 0.5 * dt * k2)
+        k4 = rate(temp_k + dt * k3)
+        temp_k += dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6
+        if not math.isfinite(temp_k) or temp_k <= 0:
+            raise ValueError(
+                "wall temperature integration diverged; reduce time_step_s"
+            )
+
+    peak_k = max(temps) + KELVIN_OFFSET if temps else temp_k
+    h_rad = eps * STEFAN_BOLTZMANN * (peak_k + t_sink) * (peak_k**2 + t_sink**2)
+    biot = (h + h_rad) * wall.wall_thickness_m / wall.thermal_conductivity_w_m_k
+    return RuptureResult(
+        wall,
+        rupture,
+        incident_flux,
+        float(start_delay_s),
+        float(duration_s),
+        status,
+        rupture_time,
+        stop,
+        biot,
+        tuple(times),
+        tuple(temps),
+        tuple(pressures),
+        tuple(stresses),
+        tuple(strengths),
+    )
