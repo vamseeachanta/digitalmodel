@@ -531,6 +531,16 @@ class SupportTypeGeometry(BaseModel):
     angle: float | None = Field(
         default=None, gt=0, lt=180, allow_inf_nan=False, description="V support angle (deg)")
 
+    @field_validator(
+        "diameter", "flat_length", "horizontal_length", "vertical_length", "length", "angle",
+        mode="before",
+    )
+    @classmethod
+    def _reject_boolean_dimensions(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("expected a dimension, got a boolean")
+        return value
+
     @model_validator(mode="after")
     def _fields_match_the_geometry(self) -> "SupportTypeGeometry":
         needed = _SUPPORT_GEOMETRY_FIELDS[self.geometry]
@@ -578,7 +588,7 @@ class Equipment(BaseModel):
     def _support_type_names_unique(
         cls, v: list[SupportTypeGeometry]
     ) -> list[SupportTypeGeometry]:
-        names = [s.name for s in v]
+        names = [s.name.casefold() for s in v]
         if len(names) != len(set(names)):
             raise ValueError("support_types names must be unique")
         return v

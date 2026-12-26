@@ -23,6 +23,7 @@ from digitalmodel.riser_database.hybrid_riser_tower_cases import (
     line_submerged_weight_n_m,
     load_tower_rows,
     tower_balance,
+    tower_balance_with_jumpers,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -244,3 +245,35 @@ def test_register_lists_the_hybrid_riser_tower_dataset_with_its_row_count():
                          .read_text(encoding="utf-8"))["records"]
     assert (entry["count"], entry["status"]) == (len(records), "populated") == (1, "populated")
     assert entry["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+@pytest.mark.parametrize("density", [math.nan, math.inf, -math.inf, -999.0])
+def test_jumper_balance_rejects_invalid_riser_density(rows, jumpers, density):
+    with pytest.raises(ValueError, match="riser_contents_density_kg_m3"):
+        tower_balance_with_jumpers(rows[0], jumpers, density)
+
+
+def test_jumper_balance_rejects_nonfinite_weight(rows, jumpers):
+    row = rows[0]
+    bad = {**row, "tower": {**row["tower"], "length_m": math.nan}}
+    with pytest.raises(ValueError, match="suspended_weight_n"):
+        tower_balance_with_jumpers(bad, jumpers)
+
+
+def test_a03_balance_scope_matches_the_converted_example(rows, jumpers):
+    import yaml
+
+    row = rows[0]
+    source = ROOT / row["source_dir"] / "includes/07_lines.yml"
+    lines = yaml.safe_load(source.read_text(encoding="utf-8"))["Lines"]
+    names = {line["Name"] for line in lines} - {row["tower_line"], *row["riser_lines"]}
+    selected = {"Product N Out", "Gas", "Water"}
+    subset = [j for j in jumpers if j["line_name"] in selected]
+    assert len(names) == 8 and len(names - selected) == 5
+    result = tower_balance_with_jumpers(row, subset, None)
+    assert result["jumper_vertical_load_n"] == pytest.approx(421308.244, abs=0.001)
+    assert result["uplift_ratio"] == pytest.approx(9.676925, abs=1e-6)
+    empty = tower_balance_with_jumpers(row, subset, 0.0)
+    assert empty["uplift_ratio"] == pytest.approx(104.044193, abs=1e-6)
+    assert "three of the eight A03 jumpers" in tower_balance_with_jumpers.__doc__
+    assert all(name in tower_balance_with_jumpers.__doc__ for name in selected)

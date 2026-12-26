@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "Fix F4: sail_forces and sail_forces_true_wind gave the same side force and heel moment for a port and a starboard wind; both now carry the side of the wind angle (positive for 0 to 180 deg, negative for 180 to 360 deg or below 0 deg), and so do the side columns of performance.unit_coefficient_table. The worked example (TWA 90 deg) is unchanged. performance moves to a later revision.",
+    "change": "Fix F4 reverses the projected side force and heel moment for mirrored winds in sail_forces and sail_forces_true_wind. The same multiplier applies to the side columns of performance.unit_coefficient_table. The worked example (TWA 90 deg) is unchanged. performance moves to a later revision.",
     "date": "2026-12-26",
     "revision": "B"
   },
@@ -23,5 +23,10 @@
     "change": "Hand check of the Appendix 2 matrix run [H10]: an independent closed-form recomputation from the CSV reproduces f_eff P_eff 554.537 kW, q 1049 and sum W 0.5014 at relative 1e-12, with the resistance cap R(6.1728 m/s) = 384.192 kN and the boundary cell worked by hand. Open finding F6: the 135 and 225 deg mirror cells at TWS10 5.5 m/s tie at the q boundary (equal forces; the stable sort keeps the CSV column order); the other order gives 554.696 kW. No computed value changes.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "Clarify the wind bearings and lateral projection in F4. The public side_sign function rejects nonfinite angles. The worked loads are unchanged.",
+    "date": "2026-12-26",
+    "revision": "E.1"
   }
 ]

@@ -2,7 +2,7 @@
 # Licensed under the MIT License. See LICENSE file for details.
 """Support-type geometry written by the modular generator (#7300).
 
-Comparator: the ``SupportTypes`` entries of the public Orcina E01 and E03
+Comparator: the ``SupportTypes`` entries of the public Orcina E01 to E04
 models held in this repository (``includes/01_general.yml``), re-read here.
 Geometry, diameter and the U, V and flat lengths and angle must reach the
 generated ``13_supports.yml`` entry unchanged. Normal and shear stiffness stay
@@ -30,6 +30,8 @@ MODELS = ROOT / "docs/domains/orcaflex/examples/modular"
 SOURCES = {
     "e01-simple-stinger": MODELS / "E01/E01 Simple geometry stinger/includes/01_general.yml",
     "e01-explicit-stinger": MODELS / "E01/E01 Explicit geometry stinger/includes/01_general.yml",
+    "e02-hinged-stinger-piggyback": MODELS / "E02/E02 Rigid hinged stinger with piggyback line/includes/01_general.yml",
+    "e04-articulated-stinger": MODELS / "E04/E04 Articulated stinger/includes/01_general.yml",
     "e03-detailed-hinged-stinger": MODELS / "E03/E03 Detailed hinged stinger/includes/01_general.yml",
 }
 GEOMETRY_KEYS = ("Geometry", "Diameter", "FlatSupportLength", "USupportHorizontalLength",
@@ -53,6 +55,7 @@ def test_generated_support_types_carry_the_source_geometry(row_id):
     blocks = pipelay_cases.support_type_blocks(row_id)
     equipment = Equipment.model_validate({"support_types": blocks})
     written = _build(equipment)
+    assert len(written) == len({name.casefold() for name in written})
     source = _source(row_id)
     assert set(source) <= set(written)
     for name, entry in source.items():
@@ -112,7 +115,24 @@ def test_bad_geometry_is_refused(bad, message):
         SupportTypeGeometry.model_validate({"name": "S", **bad})
 
 
-def test_duplicate_support_type_names_are_refused():
+@pytest.mark.parametrize("other", ["S", "s"])
+def test_duplicate_support_type_names_are_refused(other):
     flat = {"name": "S", "geometry": "Flat", "diameter": 0.4, "flat_length": 1.0}
     with pytest.raises(ValidationError, match="unique"):
-        Equipment.model_validate({"support_types": [flat, flat]})
+        Equipment.model_validate({"support_types": [flat, {**flat, "name": other}]})
+
+
+@pytest.mark.parametrize("field", [
+    "diameter", "flat_length", "horizontal_length", "vertical_length", "length", "angle",
+])
+def test_support_dimensions_reject_yaml_booleans(field):
+    shapes = {
+        "Flat": {"flat_length": 1},
+        "U shaped": {"horizontal_length": 2, "vertical_length": 1},
+        "V shaped": {"length": 2, "angle": 30},
+    }
+    geometry = next((g for g, values in shapes.items() if field in values), "Flat")
+    support = {"name": "S", "geometry": geometry, "diameter": 0.5, **shapes[geometry]}
+    support[field] = True
+    with pytest.raises(ValidationError, match=field):
+        SupportTypeGeometry.model_validate(support)

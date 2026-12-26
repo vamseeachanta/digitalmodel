@@ -27,17 +27,17 @@ earlier text: `git show beab8cd4c:docs/domains/catenary/catenary_usage_analysis.
 - **Python, mooring and lazy wave:**
   `from digitalmodel.marine_ops.marine_analysis.catenary import CatenarySolver, CatenaryInput`;
   `CatenarySolver().solve(CatenaryInput(...))` returns a `CatenaryResults` dataclass.
-- **Python, dict-based legacy calls:** `catenaryEquation` and `catenaryForces` from the
-  same package. The adapter sends force calculations to
-  `subsea.catenary_riser.legacy.catenary_equation`.
+- **Python, dict-based legacy calls:** Only the force-input branch of `catenaryEquation`
+  calls `subsea.catenary_riser.legacy.catenary_equation`. In the same adapter,
+  `catenaryForces` computes the force components locally from weight per length, arc length and angle.
 
 ## Tests
 
 | Code | Tests |
 | --- | --- |
-| `marine_ops/marine_analysis/catenary/` | `tests/marine_ops/marine_engineering/catenary/` (reference, multi-segment, integration, performance), `tests/marine_ops/marine_engineering/test_catenary_adapter.py`, `tests/marine_ops/marine_engineering/test_mooring_catenary.py`, `tests/marine_ops/marine_analysis/test_simplified_catenary_angle_audit_4278.py`, `tests/marine_ops/marine_analysis/test_catenary_non_finite_input_6248.py`, `tests/marine_ops/marine_analysis/test_simplified_catenary_non_finite_6473.py` |
+| `marine_ops/marine_analysis/catenary/` | `tests/marine_ops/marine_engineering/catenary/` (reference, multi-segment, integration, performance), `tests/marine_ops/marine_engineering/test_catenary_adapter.py`, `tests/marine_ops/marine_engineering/test_mooring_catenary.py`, `tests/marine_ops/marine_analysis/test_simplified_catenary_angle_audit_4278.py`, `tests/marine_ops/marine_analysis/test_catenary_non_finite_input_6248.py`, `tests/marine_ops/marine_analysis/test_simplified_catenary_non_finite_6473.py`, `tests/subsea/mooring_analysis/test_pinned_catenary_example.py` |
 | `subsea/catenary_riser/` | `tests/subsea/catenary_riser/` (`test_catenary.py`, `test_catenary_riser.py`, `test_catenary_riser_unit.py`, `test_catenary_riser_cli.py`, `test_a01_catenary.py`), `tests/specialized/cli/test_catenary_riser_cli.py` |
-| `subsea/mooring_analysis/catenary.py` | `tests/subsea/mooring_analysis/test_catenary_geometry.py`, `test_catenary_textbook_cases.py`, `test_pinned_catenary_example.py`, `test_catenary_grounded_audit_4278.py` |
+| `subsea/mooring_analysis/catenary.py` | `tests/subsea/mooring_analysis/test_catenary_geometry.py`, `test_catenary_textbook_cases.py`, `test_catenary_grounded_audit_4278.py` |
 | Lazy wave | `tests/test_lazy_wave_catenary.py` |
 
 ## Open points

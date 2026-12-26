@@ -259,3 +259,29 @@ def test_campaign_sweep_keeps_unset_axial_drag_cell(spec_only, tmp_path):
         objects = yaml.safe_load(
             (run_dir / "includes" / "20_generic_objects.yml").read_text(encoding="utf-8"))
     assert objects["LineTypes"][0]["Cd"] == [1.2, None, None]
+
+
+def test_drag_diameter_overrides_both_native_values_only_when_authored(tmp_path):
+    spec = _spec("a01_catenary_riser")
+    keys = ("NormalDragLiftDiameter", "AxialDragLiftDiameter")
+    native = (0.25, 0.20)
+    spec["generic"]["line_types"][0]["properties"].update(zip(keys, native))
+    upgraded = upgrade_spec(spec, DetectedModelType.RISER)
+    line = upgraded["riser"]["line_types"][0]
+
+    def diameters(folder):
+        objects = _generated(upgraded, tmp_path / folder)["20_generic_objects.yml"]
+        return tuple(objects["LineTypes"][0][key] for key in keys)
+
+    assert diameters("original") == native
+    line["drag_diameter"] = 0.316992  # Orcina A05 buoyed section, 1.04 ft
+    assert diameters("edited") == pytest.approx((1.04 * 0.3048,) * 2)
+    line["drag_diameter"] = None
+    assert diameters("default") == (None, None)
+
+
+@pytest.mark.parametrize("value", [True, False, float("inf")])
+def test_native_axial_added_mass_rejects_invalid_cells(value):
+    spec = _a01_with_cells("Ca", [1.0, None, value])
+    with pytest.raises(ValueError, match="axial_added_mass_coefficient"):
+        upgrade_spec(spec, DetectedModelType.RISER)

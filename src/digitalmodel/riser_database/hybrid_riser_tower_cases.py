@@ -720,7 +720,13 @@ def tower_balance_with_jumpers(row: dict[str, Any], jumpers: Iterable[dict[str, 
     ``can_name``) in the same source model (``source_dir``). Each jumper's
     vertical load on the can (:func:`jumper_can_load`) is added to the
     suspended weight; the jumpers keep their own contents.
+
+    The 421.308 kN example includes three of the eight A03 jumpers
+    (Product N Out, Gas and Water). It excludes the other five.
     """
+    if riser_contents_density_kg_m3 is not None:
+        riser_contents_density_kg_m3 = validate.non_negative(
+            "riser_contents_density_kg_m3", riser_contents_density_kg_m3)
     base = tower_balance(row, riser_contents_density_kg_m3)
     loads = []
     for jumper in jumpers:
@@ -732,8 +738,8 @@ def tower_balance_with_jumpers(row: dict[str, Any], jumpers: Iterable[dict[str, 
     if not loads:
         raise ValueError("no jumper given; use tower_balance")
     jumper_total = sum(item["vertical_load_on_can_n"] for item in loads)
-    suspended = base["suspended_weight_n"] + jumper_total
-    buoyancy = base["can_net_buoyancy_n"]
+    suspended = validate.finite("suspended_weight_n", base["suspended_weight_n"] + jumper_total)
+    buoyancy = validate.finite("can_net_buoyancy_n", base["can_net_buoyancy_n"])
     return {"can_net_buoyancy_n": buoyancy, "suspended_weight_n": suspended,
             "jumper_vertical_load_n": jumper_total, "jumpers": loads,
             "base_uplift_n": buoyancy - suspended,

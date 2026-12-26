@@ -87,9 +87,11 @@ class RiserLineType(BaseModel):
     drag_coefficient: float | str = Field(default=1.2, description="Cd or table name")
     added_mass_coefficient: float = Field(default=1.0, ge=0, description="Ca")
     axial_drag_coefficient: float = Field(default=0.008, ge=0, description="Axial Cd")
-    axial_added_mass_coefficient: float = Field(default=0, ge=0, description="Axial Ca")
+    axial_added_mass_coefficient: float = Field(
+        default=0, ge=0, allow_inf_nan=False, description="Axial Ca"
+    )
     drag_diameter: float | None = Field(
-        default=None, gt=0,
+        default=None, gt=0, allow_inf_nan=False,
         description="Normal and axial drag diameter (m); None: OrcaFlex default, the OD",
     )
 
@@ -109,6 +111,13 @@ class RiserLineType(BaseModel):
     # Stress calculation diameters (if different from geometry)
     stress_od: float | None = Field(default=None, gt=0, description="Stress calc OD (m)")
     stress_id: float | None = Field(default=None, ge=0, description="Stress calc ID (m)")
+
+    @field_validator("drag_diameter", "axial_added_mass_coefficient", mode="before")
+    @classmethod
+    def _reject_boolean_hydrodynamics(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("expected a number, got a boolean")
+        return value
 
     @model_validator(mode="after")
     def validate_diameters(self) -> "RiserLineType":

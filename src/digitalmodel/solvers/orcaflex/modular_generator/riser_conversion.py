@@ -250,7 +250,12 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
     }.issubset(type_templates):
         raise ValueError("Riser line types must match the generic fallback")
     for line_type in riser.line_types:
-        _restore_scalars(type_templates[line_type.name], line_type, _LINE_TYPE_FIELDS)
+        template = type_templates[line_type.name]
+        _restore_scalars(template, line_type, _LINE_TYPE_FIELDS)
+        # Native diameters can differ. Only an authored common value replaces both.
+        if "drag_diameter" in line_type.model_fields_set:
+            template["properties"]["NormalDragLiftDiameter"] = line_type.drag_diameter
+            template["properties"]["AxialDragLiftDiameter"] = line_type.drag_diameter
     _restore_scalars(vessels[0], riser.vessel, _VESSEL_FIELDS)
     line = lines[0]
     typed_line = riser.lines[0]

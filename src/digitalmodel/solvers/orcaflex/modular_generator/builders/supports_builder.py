@@ -45,8 +45,8 @@ class SupportsBuilder(BaseBuilder):
             Dictionary with 'SupportTypes' key containing support definitions.
         """
         support_types = []
-        support_type_names = []
-        geometries = {g.name: g for g in getattr(self.spec.equipment, "support_types", None) or []}
+        supplied = getattr(self.spec.equipment, "support_types", None) or []
+        geometries = {g.name.casefold(): g for g in supplied}
 
         # Default support type 1 - larger diameter for main supports
         support_type1 = {
@@ -59,7 +59,6 @@ class SupportsBuilder(BaseBuilder):
             "Pen": [2, "Solid", "$40FF00"],
         }
         support_types.append(support_type1)
-        support_type_names.append("Support type1")
 
         # Default support type 2 - smaller diameter for roller supports
         support_type2 = {
@@ -71,22 +70,22 @@ class SupportsBuilder(BaseBuilder):
             "FlatSupportLength": 10,
         }
         support_types.append(support_type2)
-        support_type_names.append("Support type2")
 
         # Define every other support type that the vessel and roller builders
         # reference, with the default roller support properties
-        for name in [*self._referenced_support_types(), *geometries]:
-            if name and name not in support_type_names:
+        seen = {entry["Name"].casefold() for entry in support_types}
+        for name in [*self._referenced_support_types(), *(g.name for g in supplied)]:
+            if name and name.casefold() not in seen:
                 support_types.append({**support_type2, "Name": name})
-                support_type_names.append(name)
+                seen.add(name.casefold())
 
         # Support types given a geometry in the spec replace the flat default
         # shape; stiffness stays at the default (#7300)
-        support_types = [self._with_geometry(entry, geometries.get(entry["Name"]))
+        support_types = [self._with_geometry(entry, geometries.get(entry["Name"].casefold()))
                          for entry in support_types]
 
         # Register support type names for cross-builder reference
-        self._register_entity("support_type_names", support_type_names)
+        self._register_entity("support_type_names", [entry["Name"] for entry in support_types])
 
         return {"SupportTypes": support_types}
 
@@ -95,6 +94,7 @@ class SupportsBuilder(BaseBuilder):
         if geometry is None:
             return entry
         out = {k: v for k, v in entry.items() if k != "FlatSupportLength"}
+        out["Name"] = geometry.name
         out["Geometry"] = geometry.geometry
         out["Diameter"] = geometry.diameter
         keys = {

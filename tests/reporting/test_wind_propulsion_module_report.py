@@ -197,11 +197,8 @@ def test_rendered_hand_figures_match_the_closed_forms():
     assert "(computed, not hand-checked)" not in (REPORT / "index.html").read_text(encoding="utf-8")
 
 
-def test_sources_match_the_reviewed_revision_except_the_f5_correction():
-    # Provenance: the manifest binds the corrected bytes. Revision C reviews the
-    # main commit that holds fixes F1 and F4; every bound source is
-    # byte-identical there except the two files of fix F5 and the source
-    # re-read of revision D.
+def test_sources_match_the_reviewed_revision_except_documented_changes():
+    # E.1 uses the main revision containing F1, F4, F5 and the matrix checks.
     import hashlib
     import subprocess
 
@@ -212,17 +209,26 @@ def test_sources_match_the_reviewed_revision_except_the_f5_correction():
     if subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{revision}^{{commit}}"],
                       capture_output=True).returncode:
         pytest.skip(f"{revision} is not in this checkout")
-    corrected = {"src/digitalmodel/wind_propulsion/performance.py",
-                 "tests/naval_architecture/test_wind_propulsion_performance_inputs_7994.py",
-                 # revision D: source re-read of the Appendix 2 matrix, F2 and the open top bin
-                 "src/digitalmodel/wind_propulsion/sources.py",
-                 "src/digitalmodel/wind_propulsion/data/README.md",
-                 "src/digitalmodel/wind_propulsion/data/circ896_matrix_reread.json",
-                 "scripts/wind_propulsion/reread_circ896_matrix.py",
-                 "tests/naval_architecture/test_wind_propulsion_matrix_reread_7994.py"}
+    corrected = {"src/digitalmodel/wind_propulsion/aero.py",
+                 "tests/naval_architecture/test_wind_propulsion_side_sign_7994.py"}
     changed = set()
     for path in module.SPEC.sources:
         shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{revision}:{path}"], capture_output=True)
         if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != manifest["sources"][path]:
             changed.add(path)
     assert changed == corrected
+
+
+def test_f4_explains_the_projected_force_sign():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    # Synthetic polar and loads from the F4 test, aft of the beam.
+    y = -6125 / 2 + 612.5 * math.sqrt(3) / 2
+    assert f"{y:.3f} N at 120°" in page
+    assert f"{-y:.3f} N at −120°" in page
+    assert "−300°" in page and "below 0 deg" not in page
+
+
+def test_f4_identifies_the_imo_bearings():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "2.5.2.1" in page and "90° starboard" in page and "270° port" in page
+    assert "no side convention" not in page

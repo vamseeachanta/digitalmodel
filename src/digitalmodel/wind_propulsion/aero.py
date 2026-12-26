@@ -12,15 +12,16 @@ Lift ``L`` acts normal to the apparent wind and drag ``D`` along it::
 
     L = 0.5 rho AWS^2 A CL,   D = 0.5 rho AWS^2 A CD
     X (thrust, forward) = L sin(AWA) - D cos(AWA)
-    Y (side force)      = L cos(AWA) + D sin(AWA)
+    Y (side force)      = side_sign(input angle) * (L cos(AWA) + D sin(AWA))
     M_heel              = Y * z_lever
 
-Side convention: the coefficients are for one side and the rig is assumed
-mirror-symmetric (sails trimmed, rotor spin reversed, for the other side).
-Wind angles are folded to [0, 180] for the polar, but ``Y`` and ``M_heel``
-keep the side of the wind: positive for a wind angle in [0, 180] deg,
-negative for one in (180, 360) deg or below 0 deg (MEPC.1/Circ.896 states
-no side convention; this is the module's own).
+MEPC.1/Circ.896 Annex §2.5.2.1 uses wind bearings of 90° starboard and
+270° port. The module assumes a mirror-symmetric rig (Appendix 1 §3.2)
+and folds AWA to [0, 180] degrees for the polar and projection. Its lateral
+force convention multiplies the projection by +1 for input bearings in
+[0, 180] and −1 in (180, 360), modulo 360. Thus −300° is equivalent to 60°.
+The projection can be negative aft of the beam. Mirroring the wind reverses
+the lateral force and heel moment with mirrored sail trim or reversed rotor spin.
 
 ``X / (0.5 rho AWS^2 A)`` is the wind propulsion coefficient CFx of
 MEPC.1/Circ.896 para 2.4.2, and ``F = CFx 0.5 rho Vk^2 A`` is its para
@@ -94,7 +95,7 @@ def fold_angle(angle_deg: float) -> float:
 
 def side_sign(angle_deg: float) -> float:
     """+1.0 for a wind angle in [0, 180] deg (mod 360), -1.0 for (180, 360)."""
-    return -1.0 if angle_deg % 360.0 > 180.0 else 1.0
+    return -1.0 if _finite("angle_deg", angle_deg) % 360.0 > 180.0 else 1.0
 
 
 @dataclass(frozen=True)
@@ -259,8 +260,8 @@ class SailForces:
 def sail_forces(rig: Rig, aws_mps: float, awa_deg: float, rho: float = RHO_AIR_CIRC896) -> SailForces:
     """Forces of all units of ``rig`` in one apparent wind (AWS at ``z_ref``).
 
-    ``awa_deg`` of the result is folded to [0, 180]; ``side_force_n`` and
-    ``heel_moment_nm`` carry ``side_sign(awa_deg)`` of the input angle.
+    The result reports the folded angle in [0, 180]. The multiplier
+    ``side_sign(awa_deg)`` applies to the projected side force and heel moment.
     """
     _finite("aws_mps", aws_mps, minimum=0.0)
     _finite("rho", rho, minimum=0.0, strict=True)

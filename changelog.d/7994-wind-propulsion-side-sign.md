@@ -1,1 +1,1 @@
-- `wind_propulsion.sail_forces` and `sail_forces_true_wind` keep the side of the wind in `side_force_n` and `heel_moment_nm` (negative for a port wind); module report revision B records fix F4 (#7994).
+- For a mirror-symmetric rig, `wind_propulsion.sail_forces` and `sail_forces_true_wind` reverse the projected side force and heel moment between mirrored wind bearings. The projection can change sign aft of the beam (module report revision B, F4, #7994).
