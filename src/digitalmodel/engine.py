@@ -946,7 +946,9 @@ def engine(
         # workspace-hub#3285: Phase-1 FFS coordinator (assess_component) engine route.
         # NEW basename -- legacy "API579" arm (a different engine) is untouched.
         from digitalmodel.asset_integrity.assessment.ffs_workflow import FFSWorkflow
+        from digitalmodel.common.block_keys import refuse_unknown_block_keys
 
+        refuse_unknown_block_keys(cfg_base, "ffs")  # #5415
         cfg_base = FFSWorkflow().router(cfg_base)
     elif basename == "ffs_campaign":
         from digitalmodel.asset_integrity.ffs_campaign import router
@@ -954,7 +956,10 @@ def engine(
         cfg_base = router(cfg_base)
     elif basename == "api579_part9_crack_fad":
         from digitalmodel.asset_integrity.part9_workflow import router
+        from digitalmodel.common.block_keys import refuse_unknown_block_keys
 
+        refuse_unknown_block_keys(cfg_base, "api579_part9_crack_fad")  # #5415
+        refuse_unknown_block_keys(cfg_base, "part9_report")
         cfg_base = router(cfg_base)
     elif basename == "api579_pitting_screen":
         from digitalmodel.asset_integrity.assessment.pitting import router
