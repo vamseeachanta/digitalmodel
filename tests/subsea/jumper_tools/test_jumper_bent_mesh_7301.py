@@ -135,3 +135,13 @@ def test_touching_tangent_arcs_far_from_the_origin_need_no_zero_length_straight(
     assert mesh.nodes_m[-1] == pytest.approx(vertices[-1], abs=1e-6)
     assert sum(mesh.chord_lengths_m) == pytest.approx(
         2.0 + 2 * 8 * math.sin(math.pi / 16), rel=1e-6)
+
+
+def test_one_metre_straight_at_1e15_m_is_kept():
+    # The coordinate allowance applies only where the analytic straight is
+    # zero; a 1 m leg at z = 1e15 m keeps its two elements (#8382 review).
+    vertices = [(0.0, 0.0, 1e15), (1.0, 0.0, 1e15)]
+    mesh = mesh_bent_centreline(vertices, 1.0, elements_per_straight=2, elements_per_bend=2)
+    assert len(mesh.elements) == 2
+    assert mesh.nodes_m[1] == (0.5, 0.0, 1e15)
+    assert sum(mesh.chord_lengths_m) == pytest.approx(1.0, rel=1e-12)
