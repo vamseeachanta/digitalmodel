@@ -292,9 +292,10 @@ def screen_ttr_tapered_stress_joint(
     least 1, caller values) multiply the axial-plus-bending stress at the two
     end sections; they need the allowable.
 
-    Accepted inputs (checked with :mod:`digitalmodel.common.validate`; a bool,
-    NumPy bool, None, NaN, infinity, text, complex, masked, datetime or
-    timedelta value is refused for every number, with ``ValueError``):
+    Accepted inputs (checked with :mod:`digitalmodel.common.validate`; a
+    bool, NumPy bool, None, text, complex, masked, datetime or timedelta
+    value raises TypeError, NaN, infinity or a value outside its domain
+    ValueError):
     ``length_m``, ``outer_diameter_m``, ``wall_thickness_m`` (below half the
     OD), ``steel_density_kg_m3``, ``youngs_modulus_pa``,
     ``seawater_density_kg_m3``, ``minimum_tension_factor``,
@@ -310,33 +311,30 @@ def screen_ttr_tapered_stress_joint(
     ``joint_end_stress_concentration_factors`` is None or two finite values,
     each at least 1. Python and NumPy integers and floats are accepted alike.
     """
-    try:
-        L = validate.positive("length_m", length_m)
-        outer_diameter_m = validate.positive("outer_diameter_m", outer_diameter_m)
-        wall_thickness_m = validate.positive("wall_thickness_m", wall_thickness_m)
-        steel_density_kg_m3 = validate.positive("steel_density_kg_m3", steel_density_kg_m3)
-        E = validate.positive("youngs_modulus_pa", youngs_modulus_pa)
-        contents_density_kg_m3 = validate.non_negative("contents_density_kg_m3", contents_density_kg_m3)
-        seawater_density_kg_m3 = validate.positive("seawater_density_kg_m3", seawater_density_kg_m3)
-        top_offset_m = validate.finite("top_offset_m", top_offset_m)
-        current_load_n_per_m = validate.finite("current_load_n_per_m", current_load_n_per_m)
-        X, w = top_offset_m, current_load_n_per_m
-        minimum_tension_factor = validate.positive("minimum_tension_factor", minimum_tension_factor)
-        stroke_capacity_m = validate.positive("stroke_capacity_m", stroke_capacity_m)
-        lj = validate.positive("stress_joint_length_m", stress_joint_length_m)
-        tj = validate.positive("stress_joint_base_wall_thickness_m", stress_joint_base_wall_thickness_m)
-        if top_tension_n is not None:
-            top_tension_n = validate.positive("top_tension_n", top_tension_n)
-        if tension_factor is not None:
-            tension_factor = validate.positive("tension_factor", tension_factor)
-        validate.positive("n_joint_points", n_joint_points)  # refuses bool, timedelta64, NaN and text
-        p_top = None
-        if top_internal_pressure_pa is not None:
-            p_top = validate.non_negative("top_internal_pressure_pa", top_internal_pressure_pa)
-        if allowable_stress_pa is not None:
-            allowable_stress_pa = validate.positive("allowable_stress_pa", allowable_stress_pa)
-    except TypeError as exc:
-        raise ValueError(str(exc)) from exc
+    L = validate.positive("length_m", length_m)
+    outer_diameter_m = validate.positive("outer_diameter_m", outer_diameter_m)
+    wall_thickness_m = validate.positive("wall_thickness_m", wall_thickness_m)
+    steel_density_kg_m3 = validate.positive("steel_density_kg_m3", steel_density_kg_m3)
+    E = validate.positive("youngs_modulus_pa", youngs_modulus_pa)
+    contents_density_kg_m3 = validate.non_negative("contents_density_kg_m3", contents_density_kg_m3)
+    seawater_density_kg_m3 = validate.positive("seawater_density_kg_m3", seawater_density_kg_m3)
+    top_offset_m = validate.finite("top_offset_m", top_offset_m)
+    current_load_n_per_m = validate.finite("current_load_n_per_m", current_load_n_per_m)
+    X, w = top_offset_m, current_load_n_per_m
+    minimum_tension_factor = validate.positive("minimum_tension_factor", minimum_tension_factor)
+    stroke_capacity_m = validate.positive("stroke_capacity_m", stroke_capacity_m)
+    lj = validate.positive("stress_joint_length_m", stress_joint_length_m)
+    tj = validate.positive("stress_joint_base_wall_thickness_m", stress_joint_base_wall_thickness_m)
+    if top_tension_n is not None:
+        top_tension_n = validate.positive("top_tension_n", top_tension_n)
+    if tension_factor is not None:
+        tension_factor = validate.positive("tension_factor", tension_factor)
+    validate.positive("n_joint_points", n_joint_points)  # refuses bool, timedelta64, NaN and text
+    p_top = None
+    if top_internal_pressure_pa is not None:
+        p_top = validate.non_negative("top_internal_pressure_pa", top_internal_pressure_pa)
+    if allowable_stress_pa is not None:
+        allowable_stress_pa = validate.positive("allowable_stress_pa", allowable_stress_pa)
     if not isinstance(n_joint_points, (int, np.integer)) or n_joint_points < 2:
         raise ValueError(f"n_joint_points must be a whole number of at least 2, got {n_joint_points!r}")
     n_joint_points = int(n_joint_points)

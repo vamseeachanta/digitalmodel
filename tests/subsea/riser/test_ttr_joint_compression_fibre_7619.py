@@ -103,20 +103,20 @@ OPTIONAL = ["tension_factor", "top_internal_pressure_pa", "allowable_stress_pa"]
 @pytest.mark.parametrize("name", REQUIRED + OPTIONAL)
 @pytest.mark.parametrize("bad", BAD_SCALARS, ids=repr)
 def test_every_scalar_input_refuses_non_real_values(name, bad):
-    with pytest.raises(ValueError, match=name):
+    with pytest.raises((TypeError, ValueError), match=name):
         screen_ttr_tapered_stress_joint(**dict(CASE, **{name: bad}))
 
 
 @pytest.mark.parametrize("name", REQUIRED)
 def test_required_scalar_input_refuses_none(name):
-    with pytest.raises(ValueError, match=name):
+    with pytest.raises((TypeError, ValueError), match=name):
         screen_ttr_tapered_stress_joint(**dict(CASE, **{name: None}))
 
 
 def test_top_tension_refuses_non_real_values():
     case = {k: v for k, v in CASE.items() if k != "tension_factor"}
     for bad in BAD_SCALARS + [-1.0, 0.0]:
-        with pytest.raises(ValueError, match="top_tension_n"):
+        with pytest.raises((TypeError, ValueError), match="top_tension_n"):
             screen_ttr_tapered_stress_joint(**case, top_tension_n=bad)
 
 
@@ -126,13 +126,13 @@ def test_top_tension_refuses_non_real_values():
     ("allowable_stress_pa", -1.0), ("top_internal_pressure_pa", -1.0),
 ])
 def test_scalar_domain_bounds(name, bad):
-    with pytest.raises(ValueError, match=name):
+    with pytest.raises((TypeError, ValueError), match=name):
         screen_ttr_tapered_stress_joint(**dict(CASE, **{name: bad}))
 
 
 @pytest.mark.parametrize("bad", [True, np.bool_(True), 2.5, 61.0, 1, np.timedelta64(61), "61", None, math.nan])
 def test_n_joint_points_must_be_a_whole_number_of_at_least_two(bad):
-    with pytest.raises(ValueError, match="n_joint_points"):
+    with pytest.raises((TypeError, ValueError), match="n_joint_points"):
         screen_ttr_tapered_stress_joint(**dict(CASE, n_joint_points=bad))
 
 
@@ -142,7 +142,7 @@ def test_n_joint_points_must_be_a_whole_number_of_at_least_two(bad):
 ])
 def test_inner_strings_refuse_bad_pairs(bad):
     case = {k: v for k, v in CASE.items() if k != "top_internal_pressure_pa"}
-    with pytest.raises(ValueError, match="inner_strings"):
+    with pytest.raises((TypeError, ValueError), match="inner_strings"):
         screen_ttr_tapered_stress_joint(**dict(case, inner_strings=bad))
 
 
@@ -151,6 +151,6 @@ def test_inner_strings_refuse_bad_pairs(bad):
     np.ma.masked_array([1.2, 1.2], mask=[0, 1]), "12", (1.2,), (0.9, 1.2),
 ])
 def test_stress_concentration_factors_refuse_bad_values(bad):
-    with pytest.raises(ValueError, match="stress_concentration_factors|stress concentration"):
+    with pytest.raises((TypeError, ValueError), match="stress_concentration_factors|stress concentration"):
         screen_ttr_tapered_stress_joint(**dict(CASE, allowable_stress_pa=300.0e6,
                                                joint_end_stress_concentration_factors=bad))
