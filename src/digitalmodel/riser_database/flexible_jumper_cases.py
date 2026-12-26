@@ -31,8 +31,10 @@ Limits:
   ``to_modular_spec(case, tower=...)`` writes the can instead as a free
   lumped buoy (``lumped_can_equivalent``, a stated equivalence: loads at one
   point, drag moments and rotational added inertia of the stack written as
-  zero) with the tower lines below it; the spec holds one jumper, so the
-  other jumpers' loads on the can are absent. The mesh target (2 m) and the
+  zero) with the tower lines below it; that spec holds one jumper, so the
+  other jumpers' loads on the can are absent. ``to_modular_spec_shared_can``
+  writes several jumpers on the same host, environment and can into one
+  spec, so all their loads act on the can. The mesh target (2 m) and the
   simulation stages are modelling choices, not source values.
 - Normal drag is the first (subcritical) value of the example's Reynolds
   number drag table; the Reynolds dependence is dropped.
@@ -772,3 +774,79 @@ def to_modular_spec(case: dict[str, Any], *,
         },
         "simulation": {"time_step": 0.1, "stages": [10, 60]},
     }
+
+
+def to_modular_spec_shared_can(cases: list[dict[str, Any]], *,
+                               tower: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Write several jumper cases to one tower can as one ``ProjectInputSpec``.
+
+    Each case is written by ``to_modular_spec`` and the results are merged:
+    one vessel, one environment, one can (with ``tower``, the free lumped
+    buoy and its anchored tower lines, written once) and one line per jumper,
+    named by the row's source line name. Each jumper keeps its own line type,
+    so every jumper's load on the can is present; this removes the one-jumper
+    limit of ``to_modular_spec(case, tower=...)``. The lumped-can equivalence
+    and its stated zeros are unchanged.
+
+    The cases must share the host (name, position after offset, heading), the
+    environment and seabed, the load case and the End B can. Jumper line
+    names must be unique, and a line type name must carry one property set.
+    """
+    if not cases:
+        raise ValueError("cases must not be empty")
+    names = [case["sources"]["line_name"] for case in cases]
+    for name in names:
+        if names.count(name) > 1:
+            raise ValueError(f"duplicate jumper {name!r}: each jumper is written once")
+    first = cases[0]
+    host_keys = ("host_name", "host_position_m", "host_heading_deg")
+    can_keys = ("buoy_name", "buoy_initial_position_m")
+    for case in cases[1:]:
+        name = case["sources"]["line_name"]
+        a0, a1 = first["geometry"]["end_a"], case["geometry"]["end_a"]
+        if any(a0[key] != a1[key] for key in host_keys):
+            raise ValueError(f"jumper {name!r} is on another host or host position")
+        b0, b1 = first["geometry"]["end_b"], case["geometry"]["end_b"]
+        if any(b0.get(key) != b1.get(key) for key in can_keys):
+            raise ValueError(f"jumper {name!r} ends on another can")
+        if (case["environment"] != first["environment"] or case["soil"] != first["soil"]
+                or case["load_case"] != first["load_case"]):
+            raise ValueError(f"jumper {name!r} has another environment, seabed or load case")
+    specs = [to_modular_spec(case, tower=tower) for case in cases]
+    merged = specs[0]
+    riser = merged["riser"]
+    tower_types = [t for t in riser["line_types"] if not t["name"].startswith("lt")]
+    tower_lines = riser["lines"][1:]
+    jumper_types: dict[str, dict[str, Any]] = {}
+    jumper_lines = []
+    for name, spec in zip(names, specs):
+        local: dict[str, str] = {}
+        for entry in spec["riser"]["line_types"]:
+            if not entry["name"].startswith("lt"):
+                continue
+            key = entry["description"]
+            props = {k: v for k, v in entry.items() if k != "name"}
+            if key in jumper_types:
+                known = {k: v for k, v in jumper_types[key].items() if k != "name"}
+                if known != props:
+                    raise ValueError(f"line type {key!r} has two property sets")
+            else:
+                jumper_types[key] = {**props, "name": f"lt{len(jumper_types) + 1}"}
+            local[entry["name"]] = jumper_types[key]["name"]
+        line = spec["riser"]["lines"][0]
+        line["name"] = name
+        line["sections"] = [{**s, "line_type": local[s["line_type"]]}
+                            for s in line["sections"]]
+        jumper_lines.append(line)
+    riser["line_types"] = [*jumper_types.values(), *tower_types]
+    riser["lines"] = [*jumper_lines, *tower_lines]
+    load_case = first["load_case"]
+    can = first["geometry"]["end_b"].get("buoy_name", "can")
+    support = ("as a free lumped buoy on the anchored tower" if tower is not None
+               else "held fixed at its initial position")
+    merged["metadata"].update({
+        "name": f"shared_can_{load_case['sea_state']}_x{_tag(load_case['vessel_offset_m'])}",
+        "description": f"{len(cases)} flexible jumpers ({', '.join(names)}) to the "
+                       f"{can} tower can {support}",
+    })
+    return merged

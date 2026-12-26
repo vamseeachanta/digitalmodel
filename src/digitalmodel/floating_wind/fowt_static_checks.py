@@ -416,6 +416,13 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
     still resolve to the same period are refused. ``iterations`` is a positive
     integer; a mode that does not settle within it, or whose stiffness
     eigenvalue is not positive, is refused with ValueError.
+
+    Yaw is uncoupled: ``K66 = omega^2 (M66 + A66(omega))``. The result's
+    ``yaw_coupling`` gives the yaw column of ``M + A(omega)`` (``M16`` to
+    ``M56``, SI) and of the stiffness (``K16`` to ``K56``) at the yaw
+    frequency, lists the terms larger than ``1e-6 sqrt(|X_ii X_66|)``, and
+    carries a note when any is listed, since the coupled mode then differs
+    from the reported yaw (F41). The coupled mode itself is not solved.
     """
     if (isinstance(iterations, bool) or not isinstance(iterations, numbers.Integral)
             or iterations < 1):
@@ -477,7 +484,37 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
     else:
         raise ValueError(f"yaw period did not settle in {iterations} iterations")
     periods["yaw"] = new
-    return {"periods": periods, "mooring_stiffness": stiffness - _hydro6(model)}
+    return {"periods": periods, "mooring_stiffness": stiffness - _hydro6(model),
+            "yaw_coupling": _yaw_coupling(mass + added(2 * math.pi / new), stiffness)}
+
+
+_DOF_NAMES = ("surge", "sway", "heave", "roll", "pitch")
+
+
+def _and(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _yaw_coupling(total_mass: np.ndarray, stiffness: np.ndarray) -> dict:
+    """Yaw column of M + A and K at the yaw frequency, and the terms that couple."""
+    mass_terms, stiffness_terms, coupled = {}, {}, []
+    for prefix, matrix, terms in (("M", total_mass, mass_terms), ("K", stiffness, stiffness_terms)):
+        for i in range(5):
+            key = f"{prefix}{i + 1}6"
+            value = float(matrix[i, 5])
+            terms[key] = value
+            if abs(value) > 1e-6 * math.sqrt(abs(matrix[i, i] * matrix[5, 5])):
+                coupled.append(key)
+    note = None
+    if coupled:
+        dofs = sorted({_DOF_NAMES[int(key[1]) - 1] for key in coupled},
+                      key=_DOF_NAMES.index)
+        verb = "couples" if len(coupled) == 1 else "couple"
+        note = ("yaw is the uncoupled period from K66 and M66 + A66; "
+                f"{_and(coupled)} {verb} yaw with {_and(dofs)}, so the "
+                "coupled mode differs and is not solved here")
+    return {"basis": "uncoupled", "mass_terms": mass_terms,
+            "stiffness_terms": stiffness_terms, "coupled_terms": coupled, "note": note}
 
 
 def _hydro6(model: Model) -> np.ndarray:
