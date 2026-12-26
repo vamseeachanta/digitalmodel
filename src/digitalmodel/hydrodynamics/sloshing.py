@@ -180,9 +180,15 @@ def api650_convective_period(diameter: float, fill_height: float) -> float:
 
         Tc = 1.8 * Ks * sqrt(D),   Ks = 0.578 / sqrt(tanh(3.68 * H / D))
     """
-    if diameter <= 0 or fill_height <= 0:
-        raise ValueError("diameter and fill_height must be positive")
-    ks = 0.578 / math.sqrt(math.tanh(3.68 * fill_height / diameter))
+    _require_finite_positive(diameter=diameter, fill_height=fill_height)
+    tanh_term = math.tanh(3.68 * fill_height / diameter)
+    if not tanh_term > 0:
+        # 3.68 H / D underflowed to 0: Ks is undefined, the input is out of range.
+        raise ValueError(
+            f"fill_height / diameter = {fill_height!r} / {diameter!r} is too small "
+            "for this screen to evaluate"
+        )
+    ks = 0.578 / math.sqrt(tanh_term)
     return 1.8 * ks * math.sqrt(diameter)
 
 
