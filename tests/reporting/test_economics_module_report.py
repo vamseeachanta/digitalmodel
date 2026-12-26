@@ -104,13 +104,12 @@ def test_report_has_ten_sections_and_revision_table():
     assert "Revision history" in text and "changes-panel" in text
 
 
-def test_scope_text_names_every_package_module():
+def test_report_names_every_package_module():
+    words = {4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
+    modules = sorted(p.stem for p in (ROOT / "src/digitalmodel/economics").glob("*.py") if p.stem != "__init__")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
-    modules = sorted(p.stem for p in (ROOT / "src/digitalmodel/economics").glob("*.py")
-                     if p.name != "__init__.py")
-    assert len(modules) == 6
-    assert "holds six modules." in text
-    assert "the other five modules of the package" in text
+    assert f"holds {words[len(modules)]} modules" in text
+    assert f"the other {words[len(modules) - 1]} modules" in text
     for name in modules:
         assert f"<code>{name}</code>" in text, name
     assert ("<code>energy_tech_screen</code>, <code>interconnection_queue_screen</code> "
