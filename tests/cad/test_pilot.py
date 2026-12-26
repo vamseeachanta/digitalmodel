@@ -566,3 +566,20 @@ def test_numpy_str_output_with_dotdot_is_accepted(tmp_path, monkeypatch):
     monkeypatch.chdir(work)
     report = run_dxf_pilot([drawing(tmp_path / "inputs")], np.str_("../npout"))
     assert report["accepted"] is True and (tmp_path / "npout" / "report.json").is_file()
+
+
+def test_output_dotdot_is_removed_as_text_after_a_symlink(tmp_path, monkeypatch):
+    """``link/../out`` lands beside ``link``, as mkdtemp's abspath places its folder."""
+    source, converter = fake_dwg(tmp_path / "inputs")
+    (tmp_path / "far" / "deep").mkdir(parents=True)
+    work = tmp_path / "work"
+    work.mkdir()
+    try:
+        (work / "link").symlink_to(tmp_path / "far" / "deep", target_is_directory=True)
+    except OSError:
+        pytest.skip("symbolic links are unavailable")
+    monkeypatch.chdir(work)
+    report = run_dxf_pilot([source], "link/../out", dwg_converter=converter)
+    assert report["accepted"] is True, report["files"]
+    assert (work / "out" / report["files"][0]["outputs"]["dxf"]).is_file()
+    assert not (tmp_path / "far" / "out").exists()
