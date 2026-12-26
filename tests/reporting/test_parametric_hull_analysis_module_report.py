@@ -105,8 +105,9 @@ def test_open_findings_link_their_issues():
     assert "F5 (corrected)" in findings
     assert "F6 (corrected, #6775)" in findings and "F6 (open)" not in findings
     assert "issues/6743" in findings and "issues/6744" in findings
-    # F6 was corrected on main by #6775; the report must not call it open.
-    assert "F6 (corrected, #6775)" in findings and "F6 (open)" not in findings
+    # hull_profile_to_vessel_config supplies length_bp to generate_time_history.
+    assert "−2 to +2" in findings and "length_bp" in findings
+    assert "LOA" not in findings
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "fixes F1, F5 and F6 and open findings F2 to F4" in readme
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
