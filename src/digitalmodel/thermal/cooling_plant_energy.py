@@ -140,7 +140,9 @@ def weather_from_epw(text: str) -> list[tuple[float, float, float]]:
 
     EPW layout: eight header lines, then one comma-separated row per hour with
     dry bulb in field 7 and relative humidity in field 9 (1-based). The wet
-    bulb is from :func:`wet_bulb_stull_c`; RH is held to the fit's 5 to 99 %.
+    bulb is from :func:`wet_bulb_stull_c`; RH is held to the fit's 5 to 99 %,
+    and the wet bulb is capped at the dry bulb (near -20 degC or near
+    saturation the fit can return a value just above it, within its error).
     The station pressure in field 10 is not used (the fit is at 101.325 kPa).
     """
     if not isinstance(text, str):
@@ -154,7 +156,7 @@ def weather_from_epw(text: str) -> list[tuple[float, float, float]]:
         db, rh = float(f[6]), float(f[8])
         if not (math.isfinite(db) and math.isfinite(rh)):
             raise ValueError(f"EPW line {i} has a non-finite dry bulb or RH")
-        out.append((db, wet_bulb_stull_c(db, min(max(rh, 5.0), 99.0)), 1.0))
+        out.append((db, min(wet_bulb_stull_c(db, min(max(rh, 5.0), 99.0)), db), 1.0))
     if not out:
         raise ValueError("EPW text holds no hourly rows after the eight header lines")
     return out

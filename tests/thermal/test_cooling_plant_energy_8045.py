@@ -168,3 +168,14 @@ def test_result_is_json_shaped():
     json.dumps(r)
     assert r["method_references"]
     assert math.isfinite(r["partial_pue_cooling"])
+
+
+def test_epw_wet_bulb_never_above_dry_bulb():
+    # Stull fit gives -19.65 degC at -20 degC, 20 % RH and 45.01 degC at 45 degC,
+    # 99 % RH; a wet bulb cannot exceed the dry bulb, so the reader caps it there.
+    header = "\n".join(f"HEADER{i}" for i in range(8))
+    rows = ["1999,1,1,1,60,f,-20.0,-30.0,20,101325", "1999,1,1,2,60,f,45.0,44.0,99,101325"]
+    out = weather_from_epw(header + "\n" + "\n".join(rows) + "\n")
+    assert [wb for _, wb, _ in out] == [-20.0, 45.0]
+    r = cooling_plant_annual_energy(out, plant="air_cooled", **BASE)
+    assert r["hours"] == 2.0
