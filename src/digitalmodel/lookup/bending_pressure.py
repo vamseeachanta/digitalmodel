@@ -368,7 +368,8 @@ class AbsMonotone(Invariant):
 def _ordered(cols: Sequence[str]):
     def ok(r) -> bool:
         vals = [_num(r[c]) for c in cols]
-        return all(u <= v * (1.0 + 1e-12) for u, v in zip(vals, vals[1:]))
+        # Apply the limit to the excess to retain the tighter ordering tolerance.
+        return all(within_limit(u - v, 1e-12 * v) for u, v in zip(vals, vals[1:]))
     return ok
 
 
