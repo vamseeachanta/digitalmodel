@@ -39,9 +39,12 @@ class RiserBuoysBuilder(BaseBuilder):
     def _build_buoy(buoy) -> dict[str, Any]:
         """One lumped buoy; optional moment, damping, slam and seabed data only when given.
 
+        The optional ``DampingRelativeTo`` is written after ``Connection``.
+
         Keys follow the native lumped-buoy order (A02 ``08_buoys.yml``).
         """
         optional = {
+            "DampingRelativeTo": buoy.damping_relative_to,
             "UnitDampingForce": buoy.unit_damping_force,
             "UnitDampingMoment": buoy.unit_damping_moment,
             "DragAreaMoment": buoy.drag_area_moment,
@@ -57,6 +60,7 @@ class RiserBuoysBuilder(BaseBuilder):
             "Name": buoy.name,
             "BuoyType": "Lumped buoy",
             "Connection": buoy.connection,
+            "DampingRelativeTo": None,
             "InitialPosition": list(buoy.position),
             "InitialAttitude": list(buoy.attitude),
             "Mass": buoy.mass,

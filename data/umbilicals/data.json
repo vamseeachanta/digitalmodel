@@ -359,7 +359,8 @@
           "slam_area_m2": 0.0,
           "slam_force_data_entry": 0.0,
           "slam_force_data_exit": 0.0,
-          "seabed_friction_coefficient": 0.0
+          "seabed_friction_coefficient": 0.0,
+          "damping_relative_to": "Fluid"
         },
         "tether_line_type": {
           "source_line_type": "2\" chain",
@@ -588,7 +589,8 @@
           "slam_area_m2": 0.0,
           "slam_force_data_entry": 0.0,
           "slam_force_data_exit": 0.0,
-          "seabed_friction_coefficient": 0.0
+          "seabed_friction_coefficient": 0.0,
+          "damping_relative_to": "Fluid"
         },
         "tether_line_type": {
           "source_line_type": "2\" chain",
@@ -830,7 +832,8 @@
           "slam_area_m2": 0.0,
           "slam_force_data_entry": 0.0,
           "slam_force_data_exit": 0.0,
-          "seabed_friction_coefficient": 0.0
+          "seabed_friction_coefficient": 0.0,
+          "damping_relative_to": "Fluid"
         },
         "tether_line_type": {
           "source_line_type": "2\" chain",
@@ -1068,7 +1071,8 @@
           "slam_area_m2": 0.0,
           "slam_force_data_entry": 0.0,
           "slam_force_data_exit": 0.0,
-          "seabed_friction_coefficient": 0.0
+          "seabed_friction_coefficient": 0.0,
+          "damping_relative_to": "Fluid"
         },
         "tether_line_type": {
           "source_line_type": "2\" chain",

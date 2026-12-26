@@ -33,8 +33,8 @@ position in the buoy frame. ``base_case_spec`` writes it to
 ``rho_w V - m``. Each ``arch_buoy`` also holds the buoy's ``hydrodynamics``
 (height, centres of mass and volume, moments of inertia, drag areas and
 coefficients, added mass and hydrodynamic inertia, unit damping force and
-moment, slam area and slam force data, seabed friction coefficient, buoy
-frame), its two seabed
+moment and their frame (``damping_relative_to``), slam area and slam force
+data, seabed friction coefficient, buoy frame), its two seabed
 ``tethers``, the four ``bridles`` from the buoy to the tethers and their chain
 ``tether_line_type``; ``base_case_spec`` adds the chain's submerged mass per
 metre. Tether and bridle breaking load and the anchors are not held. The A02

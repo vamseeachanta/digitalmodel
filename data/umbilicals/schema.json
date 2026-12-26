@@ -478,7 +478,8 @@
                   "slam_area_m2",
                   "slam_force_data_entry",
                   "slam_force_data_exit",
-                  "seabed_friction_coefficient"
+                  "seabed_friction_coefficient",
+                  "damping_relative_to"
                 ],
                 "properties": {
                   "height_m": {
@@ -606,9 +607,16 @@
                   "seabed_friction_coefficient": {
                     "type": "number",
                     "minimum": 0
+                  },
+                  "damping_relative_to": {
+                    "type": "string",
+                    "enum": [
+                      "Earth",
+                      "Fluid"
+                    ]
                   }
                 },
-                "description": "Lumped-buoy data in the buoy frame (x, y, z): inertia and hydrodynamic inertia in kg m^2, drag area in m^2, drag area moment in m^5; unit damping force in N s/m and unit damping moment in N m s/rad (OrcaFlex SI kN/(m/s) and kN.m/(rad/s) x 1000); slam area in m^2; slam force data and seabed friction coefficient as the example gives them."
+                "description": "Lumped-buoy data in the buoy frame (x, y, z): inertia and hydrodynamic inertia in kg m^2, drag area in m^2, drag area moment in m^5; unit damping force in N s/m and unit damping moment in N m s/rad (OrcaFlex SI kN/(m/s) and kN.m/(rad/s) x 1000); slam area in m^2; slam force data and seabed friction coefficient as the example gives them; damping_relative_to is the frame of the unit damping (OrcaFlex DampingRelativeTo)."
               },
               "tether_line_type": {
                 "type": "object",
