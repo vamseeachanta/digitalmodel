@@ -129,6 +129,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_viv_analysis_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_nde_module_report.py": (
+        "renders the NDE pulse timing analysis under "
+        "docs/reports/modules/nde, not docs/api; "
+        "tests/reporting/test_nde_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_tank_gauging_module_report.py": (
         "renders the tank gauging sounding-to-GM-loss analysis under "
         "docs/reports/modules/tank_gauging, not docs/api; "
