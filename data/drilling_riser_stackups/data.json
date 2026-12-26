@@ -62,7 +62,13 @@
         "wave_height_m": 1.5,
         "wave_period_s": 8.0,
         "wave_direction_deg": 180.0,
-        "current_reference_speed_m_s": 0.0
+        "wave_stream_function_order": 5,
+        "current_reference_speed_m_s": 0.0,
+        "current_reference_direction_deg": 180.0,
+        "current_profile_depth_m_factor_rotation_deg": [
+          [0.0, 1.0, 0.0],
+          [100.0, 1.0, 0.0]
+        ]
       },
       "gaps": {
         "buoyancy": "not established: the example riser is bare; no buoyancy modules are modelled",
