@@ -108,5 +108,30 @@
     "change": "Adds the natural periods of the revision U hull with its centre of mass moved to (3, 0, -8) m and an added mass that changes with frequency (rows at 100, 40 and 15 s, a zero-frequency matrix and a surge-pitch a15), checked against independent roots of det(K - w^2 (M + A(w))) = 0 with a hand mass matrix, a hand interpolation of the table and the revision R closed-form stiffness (H29). No defect was found in this path. The uncoupled yaw leaves out the m c_x sway-yaw coupling; on this hull the coupled sway-roll-yaw period is 0.085 % longer.",
     "date": "2026-12-26",
     "revision": "V"
+  },
+  {
+    "change": "Completes F1. Revision A refused a Python boolean count, but a NumPy boolean (np.True_, a 0-d boolean array or a 0-d object array holding True) still passed, so design_life_years=np.True_ gave a one-year life and $1,989.78/MWh for the base case, and a boolean in any float field was read as 1 or 0. Every numeric field of FinancialParameters, CapexBreakdown and ProjectEconomics, and the year of opex_year_usd, now pass digitalmodel.common.validate first, which refuses every boolean kind, NaN, infinities, None, text, complex, masked and time values. Every value that is still accepted gives the same result; numeric text, one-element arrays and 0-d object arrays, which were read as numbers before, are now refused.",
+    "date": "2026-12-26",
+    "revision": "W"
+  },
+  {
+    "change": "Fixes F41 with a note in the result. natural_periods now returns yaw_coupling: the yaw column of M + A(w) and of K at the yaw frequency (M16 to M56, K16 to K56), the terms larger than 1e-6 sqrt(|X_ii X_66|) and, when any is listed, a note that the yaw period is uncoupled and the coupled mode is not solved. On the revision V hull the note names M26 = m c_x and M46 = -m c_x c_z; with the centre of mass on the yaw axis no term is listed and the note is None. The periods are unchanged.",
+    "date": "2026-12-26",
+    "revision": "X"
+  },
+  {
+    "change": "Solves the coupled sway-roll-yaw modes beside the F41 note. natural_periods now returns yaw_coupling['coupled_periods']: the sway, roll and yaw periods from the same fixed-point iteration and one-to-one mode assignment as surge-heave-pitch, over sway, roll and yaw. On the revision V hull each matches an independent determinant root within 1e-6 relative, and the coupled yaw is the root revision V named. periods['yaw'] stays the uncoupled value; the full 6x6 coupling is not solved.",
+    "date": "2026-12-26",
+    "revision": "Y"
+  },
+  {
+    "change": "Adds the full 6x6 coupling. natural_periods now returns coupled_periods_6dof: the cross terms of K and of M + A(w) that join surge-heave-pitch to sway-roll-yaw, and, when there are any, the six periods solved over all six degrees of freedom with the same iteration and assignment. On a hull with the centre of mass off both axes the six periods match independent determinant roots within 1e-6 relative. The revision V hull has no cross term, so its six periods are the block periods; the block results are unchanged.",
+    "date": "2026-12-26",
+    "revision": "Z"
+  },
+  {
+    "change": "Adds fowt_flexible_body: the parallel-axis combination of two synthetic parts, worked by hand, and the static deflection of a synthetic uniform tower on a hull pitched and rolled 30 deg, checked against the cantilever formulas for a uniform and a tip load. Fixes F42: combine_mass_properties returned a NaN, infinite or negative mass and centre for a NaN, infinite, boolean or negative part mass, a zero total or an infinite centre, and raised ZeroDivisionError on no parts. Fixes F43: tower_top_deflection returned zero deflection for a negative steps_per_section, raised ZeroDivisionError for zero, read True as one step or a 1 rad hull rotation and returned NaN for a NaN rotation. Each is now refused with ValueError; every accepted input gives the same result.",
+    "date": "2026-12-26",
+    "revision": "AA"
   }
 ]
