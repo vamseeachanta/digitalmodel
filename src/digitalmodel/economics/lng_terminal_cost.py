@@ -204,6 +204,17 @@ def _num(value: str) -> float | None:
     return float(value) if value else None
 
 
+def _checked(row: dict, column: str, *, positive: bool) -> float | None:
+    """Read a number; blank is None, NaN, infinity or (if positive) <= 0 is refused."""
+    value = _num(row[column])
+    if value is None:
+        return None
+    if not math.isfinite(value) or (positive and value <= 0):
+        kind = "positive and finite" if positive else "finite"
+        raise ValueError(f"{row['LNG_PROJECT_ID']}: {column} must be {kind}, got {value!r}")
+    return value
+
+
 def load_reference_class(path: str | Path) -> list[ReferenceProject]:
     """Read ``lng_cost_reference_class.csv`` from worldenergydata."""
     projects = []
@@ -215,9 +226,9 @@ def load_reference_class(path: str | Path) -> list[ReferenceProject]:
             scope = row["COST_SCOPE_CLASS"]
             if scope not in SCOPES:
                 raise ValueError(f"{row['LNG_PROJECT_ID']}: unknown scope {scope!r}")
-            capacity = _num(row["CAPACITY_MTPA"])
-            if capacity is None or capacity <= 0:
-                raise ValueError(f"{row['LNG_PROJECT_ID']}: capacity required")
+            capacity = _checked(row, "CAPACITY_MTPA", positive=True)
+            if capacity is None:
+                raise ValueError(f"{row['LNG_PROJECT_ID']}: CAPACITY_MTPA required")
             slip = _num(row["SCHEDULE_SLIP_MONTHS"])
             year = _num(row["FID_YEAR"])
             projects.append(
@@ -232,10 +243,10 @@ def load_reference_class(path: str | Path) -> list[ReferenceProject]:
                     development_type=row["DEVELOPMENT_TYPE"],
                     concept=row["CONCEPT"],
                     scope=scope,
-                    fid_cost_usd_mm=_num(row["FID_COST_USD_MM"]),
-                    latest_cost_usd_mm=_num(row["LATEST_COST_USD_MM"]),
-                    escalation_to_2026=_num(row["ESCALATION_TO_2026"]),
-                    cost_growth_pct=_num(row["COST_GROWTH_PCT"]),
+                    fid_cost_usd_mm=_checked(row, "FID_COST_USD_MM", positive=True),
+                    latest_cost_usd_mm=_checked(row, "LATEST_COST_USD_MM", positive=True),
+                    escalation_to_2026=_checked(row, "ESCALATION_TO_2026", positive=True),
+                    cost_growth_pct=_checked(row, "COST_GROWTH_PCT", positive=False),
                     cost_growth_basis=row["COST_GROWTH_BASIS"],
                     schedule_slip_months=int(slip) if slip is not None else None,
                 )
