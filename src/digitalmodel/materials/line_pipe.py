@@ -170,6 +170,8 @@ def _check_nps(value: object) -> float:
 
 # Density used for the plain-end weight (matches the materials matrix default).
 _RHO_KG_M3 = 7850.0
+# Allow unit conversion roundoff only on dimensions, never on NPS keys.
+_DIMENSION_REL_TOL = 1e-9
 
 
 # ---------------------------------------------------------------------------
@@ -203,9 +205,12 @@ class LinePipe:
                 float, Fraction, Decimal or a 0-d numeric array), with
                 wt_in < od_in / 2 and representable weight and bore volume.
             nps: ``None``, or a real, finite, positive catalog NPS whose
-                ASME B36.10M outside diameter equals ``od_in``.
+                ASME B36.10M outside diameter matches ``od_in``.
             schedule: ``None`` or a catalog label matching nps and wt_in.
             grade: an API 5L :class:`MaterialGrade`.
+
+        Catalog dimensions within a relative tolerance of 1e-9 are stored
+        at their tabulated values. An unscheduled wall stays as supplied.
 
         Booleans, NumPy booleans, masked entries, None (for a dimension),
         time values, complex values, text and arrays with a dimension raise
@@ -214,25 +219,22 @@ class LinePipe:
         """
         od = positive("od_in", self.od_in)
         wt = positive("wt_in", self.wt_in)
-        if wt >= od / 2.0:
-            raise ValueError(f"wt_in ({wt}) must be < od_in/2 ({od / 2.0})")
-        object.__setattr__(self, "od_in", od)
-        object.__setattr__(self, "wt_in", wt)
-        # Finite dimensions can still overflow when squared, or give zero
-        # metal area when subtraction loses a very thin wall.
-        try:
-            positive("od_in and wt_in plain-end weight", self.weight_kg_m)
-            positive("od_in and wt_in bore volume", self.internal_volume_m3_per_m)
-        except OverflowError as exc:
-            raise ValueError("od_in and wt_in overflow the section area") from exc
+        supplied_od = od
         if self.nps is not None:
             # True hashes as 1.0 and would be labelled NPS 1; NaN as NPS nan.
             nps = _check_nps(self.nps)
-            if NPS_OD_IN.get(nps) != od:
+            catalog_od = NPS_OD_IN.get(nps)
+            if catalog_od is None or not math.isclose(
+                    od, catalog_od, rel_tol=_DIMENSION_REL_TOL):
                 raise ValueError(
                     f"nps {nps:g} is not an ASME B36.10M size with "
                     f"od_in {od:g}")
+            od = catalog_od
             object.__setattr__(self, "nps", nps)
+        # Both the supplied and stored diameters must leave a positive bore.
+        radius = min(supplied_od, od) / 2.0
+        if wt >= radius:
+            raise ValueError(f"wt_in ({wt}) must be < od_in/2 ({radius})")
         if self.schedule is not None:
             if not isinstance(self.schedule, str):
                 raise TypeError("schedule must be text")
@@ -245,8 +247,18 @@ class LinePipe:
                 wall = wt_for_schedule(self.nps, self.schedule)
             except KeyError as exc:
                 raise ValueError("schedule is not listed for this nps") from exc
-            if wall != wt:
+            if not math.isclose(wt, wall, rel_tol=_DIMENSION_REL_TOL):
                 raise ValueError(f"schedule requires wt_in {wall:g} for NPS {self.nps:g}")
+            wt = wall
+        object.__setattr__(self, "od_in", od)
+        object.__setattr__(self, "wt_in", wt)
+        # Finite dimensions can still overflow when squared, or give zero
+        # metal area when subtraction loses a very thin wall.
+        try:
+            positive("od_in and wt_in plain-end weight", self.weight_kg_m)
+            positive("od_in and wt_in bore volume", self.internal_volume_m3_per_m)
+        except OverflowError as exc:
+            raise ValueError("od_in and wt_in overflow the section area") from exc
         if not isinstance(self.grade, MaterialGrade):
             raise TypeError("grade must be a MaterialGrade")
         if self.grade.standard != "API 5L":

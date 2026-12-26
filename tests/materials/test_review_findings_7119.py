@@ -251,3 +251,23 @@ def test_oversized_non_text_inputs_still_name_the_field():
 def test_factory_invalid_grade_type_names_input(grade):
     with pytest.raises(TypeError, match="grade"):
         line_pipe(grade, nps=10, schedule="STD")
+
+
+@pytest.mark.parametrize("od,wall", [
+    (273.05 / 25.4, 0.365),
+    (10.75, 9.271 / 25.4),
+    (273.05 / 25.4, 9.271 / 25.4),
+])
+def test_direct_linepipe_stores_catalog_dimensions_after_mm_conversion(od, wall):
+    # NPS 10 STD in the materials report, section 5.
+    pipe = LinePipe(od, wall, get("X52"), 10, "STD")
+    assert (pipe.od_in, pipe.wt_in) == (10.75, 0.365)
+    assert pipe == line_pipe("X52", nps=10, schedule="STD")
+
+
+def test_converted_od_preserves_explicit_wall_and_positive_bore_limit():
+    wall = 9.271 / 25.4
+    pipe = LinePipe(273.05 / 25.4, wall, get("X52"), 10)
+    assert (pipe.od_in, pipe.wt_in) == (10.75, wall)
+    with pytest.raises(ValueError, match="wt_in"):
+        LinePipe(273.05 / 25.4, 10.75 / 2, get("X52"), 10)

@@ -49,6 +49,14 @@ CHANGES = [{
         "optional NPS and the weight conversion tolerance. Calculated results "
         "are unchanged."
     ),
+}, {
+    "revision": "D", "date": "2026-12-26",
+    "change": (
+        "Exact comparisons rejected valid dimensions converted from millimetres. "
+        "LinePipe now accepts a relative difference up to 1e-9 in the catalog "
+        "OD and scheduled wall and stores the tabulated dimensions. The NPS "
+        "key remains exact. The worked example and wall sweep are unchanged."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "grades.py", "line_pipe.py")

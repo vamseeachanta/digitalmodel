@@ -13,5 +13,10 @@
     "change": "The second read found that a direct LinePipe could still label a structural grade as API 5L or give a wall the wrong schedule. Both construction paths now check the grade and the schedule against the product. The catalog rejects rounding onto another NPS. Dimensions must give finite, positive weight and bore volume. The report clarifies optional NPS and the weight conversion tolerance. Calculated results are unchanged.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "Exact comparisons rejected valid dimensions converted from millimetres. LinePipe now accepts a relative difference up to 1e-9 in the catalog OD and scheduled wall and stores the tabulated dimensions. The NPS key remains exact. The worked example and wall sweep are unchanged.",
+    "date": "2026-12-26",
+    "revision": "D"
   }
 ]
