@@ -793,7 +793,7 @@ cathodic_protection_anode_design,unusual_nan_resistivity_direct,unusual,direct,r
   Input should be greater than 0","ValidationError: 1 validation error for AnodeSizingInput
 resistivity_ohm_m
   Input should be greater than 0 [type=greater_than, input_value=nan, input_type=float]
-    For further information visit https://errors.pydantic.dev/2.13/v/greater_than",,,raised,confirmed
+    For further information visit https://errors.pydantic.dev/2.12/v/greater_than",,,raised,confirmed
 cathodic_protection_anode_design,unusual_numpy_integer_inputs_direct,unusual,direct,number_of_anodes,211,211,0.000e+00,abs=0 rel=0,match,confirmed
 cathodic_protection_anode_design,unusual_numpy_integer_inputs_direct,unusual,direct,governing_case,initial,initial,,abs=0 rel=0,match,confirmed
 cathodic_protection_anode_design,unusual_numpy_integer_inputs_direct,unusual,direct,number_of_anodes_by_case.mass,49,49,0.000e+00,abs=0 rel=0,match,confirmed

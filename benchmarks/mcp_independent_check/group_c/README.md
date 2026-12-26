@@ -50,8 +50,10 @@ worldenergydata #2666. The 2015 lower bound uses only the 52 km export line. Inc
 The length note was corrected in worldenergydata #2676. The benchmark retains the captured basis
 of 2.88 × 1.162587 = 3.3483 million USD/km in 2026 money.
 
-`results.csv` was written with worldenergydata `c77dfeae4` importable. Use this revision
-for replay. From worldenergydata #2675 the exception at −100% changed to `FinancialCalculationError`.
+`results.csv` was written with worldenergydata `c77dfeae4` importable and the versions in
+`uv.lock`. Use these for replay. Pydantic 2.12.5 includes its minor version in the error link
+for NaN resistivity. A different link changes the CSV text even when the refusal matches.
+From worldenergydata #2675 the exception at −100% changed to `FinancialCalculationError`.
 Without that package, the three economics tools' direct rows read `not run`. Those cases count as unchecked, never as passes, so the
 replay reports a difference and `--strict` fails. A missing digitalmodel, or a missing part of
 worldenergydata, is a finding, not a skip.
