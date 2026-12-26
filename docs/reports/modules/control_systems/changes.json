@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: public API inventory, a synthetic two-tree multiplex topology with dual umbilicals worked by hand (FMEA single points, signal-loss budget, availability by state enumeration). reachable_tree_ids now refuses a bare string as a fault set (F1: disabled_nodes='ab' was read as nodes 'a' and 'b' and silently disabled both).",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

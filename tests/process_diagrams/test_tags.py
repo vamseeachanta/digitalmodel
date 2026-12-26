@@ -61,6 +61,30 @@ class TestInstrumentTags:
         assert parse_tag("LIC-401").same_loop(parse_tag("LV-401"))
         assert not parse_tag("LIC-401").same_loop(parse_tag("LV-408"))
 
+    @pytest.mark.parametrize(
+        "text,functions,modifier,description",
+        [("LSHH-102", "S", "HH", "level, switch, high-high"),
+         ("PSL-205", "S", "L", "pressure, switch, low"),
+         ("TSH-310", "S", "H", "temperature, switch, high"),
+         ("FQL-416", "Q", "L", "flow, integrate or totalise, low")],
+    )
+    def test_switch_followed_only_by_a_level_is_a_function(
+            self, text, functions, modifier, description):
+        # #7985 F1: S, Q and X are also succeeding letters. Read as a variable
+        # modifier they left no function letter, so LSHH parsed as
+        # "level, safety, high-high" with no switch.
+        tag = parse_tag(text)
+        assert (tag.variable_modifier, tag.functions, tag.function_modifier) == (
+            None, functions, modifier)
+        assert tag.describe() == description
+
+    def test_modifier_that_is_not_a_function_letter_stays_a_modifier(self):
+        tag = parse_tag("PDHH-101")
+        assert (tag.variable_modifier, tag.functions, tag.function_modifier) == ("D", "", "HH")
+        # PSV keeps the ISA-5.1 reading: pressure, safety modifier, valve.
+        assert parse_tag("PSV-101").variable_modifier == "S"
+        assert parse_tag("PSV-101").functions == "V"
+
     def test_case_and_whitespace_are_normalised(self):
         assert parse_tag("  pdic-1204 ").letters == "PDIC"
 
@@ -105,6 +129,14 @@ class TestLineNumbers:
         warm = parse_line_number('24"-FL-7002-A1A')
         assert cold.piping_class != warm.piping_class
         assert cold.service != warm.service
+
+    @pytest.mark.parametrize("bad", ['1/0"-PG-1001-A1A', '1-1/0"-PG-1001-A1A',
+                                     '0"-PG-1001-A1A', '0/4"-PG-1001-A1A'])
+    def test_rejects_zero_size_and_zero_denominator(self, bad):
+        # #7985 F2: a zero denominator raised ZeroDivisionError, not TagError,
+        # and a zero size parsed as a 0 in line.
+        with pytest.raises(TagError, match="size"):
+            parse_line_number(bad)
 
     @pytest.mark.parametrize("bad", ["12-PG-1001-A1A", '12"-PG-A1A', "PG-1001-A1A"])
     def test_rejects_malformed_line_numbers(self, bad):

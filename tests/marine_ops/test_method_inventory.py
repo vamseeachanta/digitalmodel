@@ -58,6 +58,17 @@ def test_inventory_enumerates_every_direct_file_and_definition():
     assert len(listed) == len(expected), "duplicate inventory entries"
 
 
+def test_stated_total_matches_the_file_table_and_source():
+    """The prose total drifted (12 files / 75 definitions) while the tables grew."""
+    text = INVENTORY.read_text(encoding="utf-8")
+    stated = re.search(r"Total: (\d+) direct files and (\d+) explicit definitions", text)
+    assert stated, "inventory total sentence missing"
+    files = {row[0]: int(row[1]) for row in rows("Direct files")}
+    actual = [len(definitions(path)) for path in PACKAGE.glob("*.py")]
+    assert (int(stated[1]), int(stated[2])) == (len(files), sum(files.values()))
+    assert (len(files), sum(files.values())) == (len(actual), sum(actual))
+
+
 def test_every_definition_has_a_relation_and_mapping_disposition():
     listed = rows("Direct definitions")
     assert listed

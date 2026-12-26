@@ -1,0 +1,1 @@
+- Tug push to hold a ship alongside, first slice: beam wind and current force balance on two tug positions, tugs needed and limiting wind speed, coefficients and push fraction supplied by the caller (part of #7718).

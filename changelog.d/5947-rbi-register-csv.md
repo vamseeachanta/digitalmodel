@@ -1,0 +1,1 @@
+- asset_integrity.cross_asset_rbi (#5947): `load_asset_register` reads the asset register from a CSV path or text file for `prioritize_backlog`. Cells are read as text and stripped, so IDs keep leading zeros. A blank or duplicate `asset_id`, a blank, non-numeric, NaN or infinite number, or a consequence class other than A-E or 1-5 is refused with the asset named.

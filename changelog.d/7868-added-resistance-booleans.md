@@ -1,0 +1,1 @@
+- `hydrodynamics.added_resistance` refuses booleans as physical magnitudes and headings; module report revision B records finding F1 as fixed, and `results.json` replaces `f1_boolean_shaft_power_w` (1.0 W) with the refusal text `f1_boolean_shaft_power_refusal` (#7868).

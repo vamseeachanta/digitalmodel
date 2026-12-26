@@ -148,11 +148,17 @@ def build_strength(results: Path, output: Path, *, reference_pair: str,
     the paired touchdown comparison. No native interface or standard is read.
     The touchdown window is retained for command-line compatibility/provenance;
     U3 is an exported zone stress range, not a newly sampled utilisation window.
+    A boolean or non-numeric window and a reference pair that is not text raise
+    ValueError.
     """
     results, output = Path(results), Path(output)
+    message = "explicit reference pair and positive touchdown window required"
+    if (isinstance(touchdown_window_m, bool) or not isinstance(touchdown_window_m, (int, float))
+            or not isinstance(reference_pair, str)):
+        raise ValueError(message)
     if (not math.isfinite(touchdown_window_m) or touchdown_window_m <= 0
             or not re.fullmatch(r"R(?:08|10|12)-W[12]", reference_pair)):
-        raise ValueError("explicit reference pair and positive touchdown window required")
+        raise ValueError(message)
     if any(output.glob("FIG-STR-0*")):
         raise ValueError("deprecated output files present; select a fresh destination")
     records, sources = _load_batch(results)

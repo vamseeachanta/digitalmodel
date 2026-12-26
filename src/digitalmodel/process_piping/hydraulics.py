@@ -8,6 +8,12 @@ Third slice of issue #5826. SI units: flow in m3/s, length and head in m.
   Swamee-Jain (reuses ``common.hydraulics.swamee_jain_friction_factor``) or a
   fixed value stated per pipe. Below Re = 2300 both correlations return the
   laminar 64/Re.
+* A pipe given a Hazen-Williams C takes its friction head from the SI form
+  h_f = 10.67 L |Q|^1.852 / (C^1.852 D^4.8704) (reuses
+  ``water_pipelines.rising_main.hazen_williams_head_loss``) instead of the
+  network's Darcy correlation; its reported friction factor is the Darcy f
+  giving the same head. Hazen-Williams ignores viscosity and suits water at
+  ordinary temperature in turbulent flow; a pipe above 3 m/s is warned.
 * ``solve_network`` balances a network of any topology (trees and loops) for
   fixed nodal demands by the Hardy Cross loop-correction method (Cross 1936,
   University of Illinois Engineering Experiment Station Bulletin 286). The
@@ -37,33 +43,43 @@ modelled: one reference node carries the stated head.
 from __future__ import annotations
 
 import math
+import sys
 from collections import deque
 from dataclasses import dataclass, field
 from numbers import Integral, Real
 from typing import Literal, Mapping, Sequence
 
+from digitalmodel.common import validate
 from digitalmodel.common.hydraulics import swamee_jain_friction_factor
 from digitalmodel.water_pipelines.rising_main import (
     WATER_20C,
     Fluid,
     colebrook_white_friction_factor,
+    hazen_williams_head_loss,
 )
 
 GRAVITY_M_S2 = 9.80665  # standard gravity (CGPM 1901)
 LAMINAR_LIMIT_RE = 2300.0
 TURBULENT_LIMIT_RE = 4000.0
+HW_FLOW_EXPONENT = 1.852  # Hazen-Williams h_f proportional to Q^1.852
+HW_VELOCITY_LIMIT_M_S = 3.0  # same warning limit as rising_main
 
 FrictionMethod = Literal["colebrook", "swamee_jain"]
 
 
 def _real(name: str, value) -> float:
-    """Finite float; Python and NumPy reals pass, bool, text and NaN do not."""
+    """Finite float; Python and NumPy reals pass, bool, text and NaN do not.
+
+    The Real test keeps refusing Decimal, 0-d arrays and masked values as
+    before; ``validate.finite`` then refuses NumPy timedelta64 and NaT (which
+    pass the Real test) and integers too large for a float, all as ValueError.
+    """
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a real number, got {value!r}")
-    x = float(value)
-    if not math.isfinite(x):
-        raise ValueError(f"{name} must be finite, got {value!r}")
-    return x
+    try:
+        return validate.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a real number, got {value!r}") from exc
 
 
 def _positive(name: str, value) -> float:
@@ -110,6 +126,8 @@ class Pipe:
 
     ``friction_factor`` fixes the Darcy f for this pipe (constant with flow);
     when None, f comes from the network's correlation and ``roughness_m``.
+    ``hazen_williams_c`` (a positive real C) makes the friction head
+    Hazen-Williams instead; it may not be combined with ``friction_factor``.
     """
 
     start: str
@@ -120,6 +138,7 @@ class Pipe:
     minor_loss_k: float = 0.0
     friction_factor: float | None = None
     name: str = ""
+    hazen_williams_c: float | None = None
 
     def __post_init__(self) -> None:
         if self.start == self.end:
@@ -131,6 +150,14 @@ class Pipe:
         if self.friction_factor is not None:
             object.__setattr__(
                 self, "friction_factor", _positive("friction_factor", self.friction_factor)
+            )
+        if self.hazen_williams_c is not None:
+            if self.friction_factor is not None:
+                raise ValueError(
+                    f"pipe {self.label}: give friction_factor or hazen_williams_c, not both"
+                )
+            object.__setattr__(
+                self, "hazen_williams_c", _positive("hazen_williams_c", self.hazen_williams_c)
             )
 
     @property
@@ -182,7 +209,17 @@ def pipe_head_loss(
     derivative. Zero flow gives zero loss and, for every pipe, the laminar
     Hagen-Poiseuille slope 128 nu L / (g pi D^4) as a stand-in (the true
     derivative of a fixed-f loss r Q|Q| is zero there), so the loop
-    correction never divides by zero.
+    correction never divides by zero. A Hazen-Williams pipe has slope
+    (1.852 hf + 2 hm) / Q, the exact derivative, and f is the equivalent
+    Darcy factor (NaN at zero flow, at a flow so small that its velocity
+    head or (L/D) x velocity head is below the smallest normal float, and at
+    a flow so large that (L/D) x velocity head overflows).
+
+    Accepted inputs: ``flow_m3_s`` and ``fluid.kinematic_viscosity`` are finite
+    real scalars (Python int or float, NumPy integer or float), the viscosity
+    positive. bool, None, text, complex, Decimal, 0-d arrays, masked values,
+    NaN, inf, dates, times, timedeltas (NumPy timedelta64 and NaT included) and
+    integers too large for a float raise ValueError.
     """
     q = _real("flow_m3_s", flow_m3_s)
     nu = _positive("kinematic_viscosity", fluid.kinematic_viscosity)
@@ -193,13 +230,28 @@ def pipe_head_loss(
         slope = 128.0 * nu * length / (GRAVITY_M_S2 * math.pi * d**4)
         f = pipe.friction_factor if pipe.friction_factor is not None else math.nan
         return PipeFlow(0.0, 0.0, 0.0, f, 0.0, 0.0, slope)
+    velocity_head = math.copysign(v * v / (2.0 * GRAVITY_M_S2), q)
+    hm = pipe.minor_loss_k * velocity_head
+    if pipe.hazen_williams_c is not None:
+        hw = hazen_williams_head_loss(abs(q), d, length, pipe.hazen_williams_c)
+        hf = math.copysign(hw.friction_head_m, q)
+        # #7112 F1 and its #7192 follow-up: the divisor is (L/D) x velocity head.
+        # A subnormal velocity head or divisor has lost precision, and with
+        # L < D it can round to zero; at the top of the range the divisor can
+        # overflow to inf, which gave f = 0.0. f is NaN unless both are normal
+        # (finite and at least the smallest normal float).
+        denom = length / d * velocity_head
+        if math.isfinite(denom) and min(abs(velocity_head), abs(denom)) >= sys.float_info.min:
+            f = hf / denom
+        else:
+            f = math.nan
+        slope = (HW_FLOW_EXPONENT * hf + 2.0 * hm) / q
+        return PipeFlow(q, v, re, f, hf, hm, slope)
     if pipe.friction_factor is not None:
         f = pipe.friction_factor
     else:
         f = friction_factor(re, pipe.roughness_m / d, method)
-    velocity_head = math.copysign(v * v / (2.0 * GRAVITY_M_S2), q)
     hf = f * length / d * velocity_head
-    hm = pipe.minor_loss_k * velocity_head
     laminar = pipe.friction_factor is None and re < LAMINAR_LIMIT_RE
     # f held constant: laminar friction is linear in Q, else quadratic; minor loss quadratic
     slope = (hf if laminar else 2.0 * hf) / q + 2.0 * hm / q
@@ -405,7 +457,14 @@ def solve_network(
     warnings = tuple(
         f"pipe {i} ({p.label}): transitional flow, Re = {r.reynolds:.0f}; friction factor uncertain"
         for i, (p, r) in enumerate(zip(pipes, results))
-        if p.friction_factor is None and LAMINAR_LIMIT_RE <= r.reynolds < TURBULENT_LIMIT_RE
+        if p.friction_factor is None
+        and p.hazen_williams_c is None
+        and LAMINAR_LIMIT_RE <= r.reynolds < TURBULENT_LIMIT_RE
+    ) + tuple(
+        f"pipe {i} ({p.label}): velocity {abs(r.velocity_m_s):.2f} m/s above 3 m/s; "
+        "Hazen-Williams is outside its usual range"
+        for i, (p, r) in enumerate(zip(pipes, results))
+        if p.hazen_williams_c is not None and abs(r.velocity_m_s) > HW_VELOCITY_LIMIT_M_S
     )
     return NetworkResult(
         pipes=pipes,
@@ -442,8 +501,28 @@ class NetworkSystemCurve:
     def __post_init__(self) -> None:
         object.__setattr__(self, "pipes", tuple(self.pipes))
         object.__setattr__(self, "static_head_m", _real("static_head_m", self.static_head_m))
+        # Refuse here what solve_network would refuse later (F10, #7112): a
+        # curve that cannot be evaluated is not built.
+        if not self.pipes:
+            raise ValueError("pipes must hold at least one pipe")
+        nodes = set()
+        for p in self.pipes:
+            if not isinstance(p, Pipe):
+                raise ValueError(f"pipes must be Pipe instances, got {p!r}")
+            nodes.update((p.start, p.end))
+        for role, node in (("source", self.source), ("sink", self.sink)):
+            try:
+                known = node in nodes
+            except TypeError:
+                known = False
+            if not known:
+                raise ValueError(f"{role} {node!r} is not a network node")
         if self.source == self.sink:
             raise ValueError("source and sink must differ")
+        if not isinstance(self.fluid, Fluid):
+            raise ValueError(f"fluid must be a Fluid, got {self.fluid!r}")
+        if self.method not in ("colebrook", "swamee_jain"):
+            raise ValueError(f"method must be 'colebrook' or 'swamee_jain', got {self.method!r}")
 
     def solve(self, flow_m3_s: float) -> NetworkResult:
         q = _nonnegative("flow_m3_s", flow_m3_s)

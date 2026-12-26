@@ -119,7 +119,8 @@ def crane_tip_raos(
     Raises
     ------
     ValueError
-        If vessel does not have complete 6-DOF RAOs.
+        If vessel does not have complete 6-DOF RAOs, or an RAO, the tip
+        position or (with ``derivatives``) a frequency is NaN or infinite.
     """
     if not vessel.has_complete_raos():
         raise ValueError(f"Vessel '{vessel.name}' missing required DOFs")
@@ -127,6 +128,17 @@ def crane_tip_raos(
     tip = crane_tip or vessel.crane_tip
     x, y, z = tip.x_m, tip.y_m, tip.z_m
     rao = vessel.rao_data
+    # Input rule #5364: refuse NaN and infinity where they enter (#6309).
+    if not np.all(np.isfinite(np.asarray([x, y, z], dtype=float))):
+        raise ValueError("crane tip position must be finite")
+    for dof in ("surge", "sway", "heave", "roll", "pitch", "yaw"):
+        for part in ("amplitude", "phase"):
+            if not np.all(np.isfinite(np.asarray(rao[dof][part], dtype=float))):
+                raise ValueError(f"{dof} {part} must contain finite values")
+    if derivatives and not np.all(
+        np.isfinite(np.asarray(vessel.rao_frequencies, dtype=float))
+    ):
+        raise ValueError("rao_frequencies must contain finite values")
 
     # Build complex RAOs for translational DOFs
     surge_c = _complex_rao(rao["surge"]["amplitude"], rao["surge"]["phase"])
