@@ -106,3 +106,62 @@ def test_malformed_value_is_refused(category, bad):
 def test_output_that_is_not_bytes_or_empty_is_refused(category, stdout):
     with pytest.raises((TypeError, ValueError)):
         getattr(AqwaReader(), PARSE[category])("a.plt", stdout)
+
+
+# After-merge read of #7189: a header or trailer row that is really a data
+# row with one unreadable cell (Fortran overflow ``********``, MSVC
+# ``1.#INF``) or one missing cell must be refused, not dropped.
+UNREADABLE_LAST = ["2,1.#INF", "2,********", "********,3", "2"]
+UNREADABLE_FIRST = ["0,********", "********,1", "0,1.#INF", "0"]
+
+
+@pytest.mark.parametrize("category", list(PARSE))
+@pytest.mark.parametrize("last", UNREADABLE_LAST)
+def test_last_data_row_with_unreadable_cell_is_not_taken_as_trailer(category, last):
+    lines = [TITLE[category]] + LABELS + ["0,1", "1,2", last]
+    with pytest.raises(ValueError, match="trailer"):
+        _parse(category, lines)
+
+
+@pytest.mark.parametrize("category", list(PARSE))
+@pytest.mark.parametrize("first", UNREADABLE_FIRST)
+def test_first_data_row_with_unreadable_cell_is_not_taken_as_header(category, first):
+    lines = [TITLE[category]] + LABELS[:3] + [first, "1,2", "2,3"] + TRAILER
+    with pytest.raises(ValueError, match="column header"):
+        _parse(category, lines)
+
+
+@pytest.mark.parametrize("category", list(PARSE))
+@pytest.mark.parametrize("trailer", [",", "nan,nan", "1,end", "inf,"])
+def test_trailer_holding_a_number_or_nothing_is_refused(category, trailer):
+    lines = _lines(category)[:-1] + [trailer]
+    with pytest.raises(ValueError, match="trailer"):
+        _parse(category, lines)
+
+
+@pytest.mark.parametrize("category", list(PARSE))
+@pytest.mark.parametrize("header", ["t", "Time,", '"t","v"'])
+@pytest.mark.parametrize("trailer", ["end", "end,", "********,********"])
+def test_text_only_header_and_trailer_keep_every_data_point(category, header, trailer):
+    lines = [TITLE[category]] + LABELS[:3] + [header] + DATA + [trailer]
+    result = _parse(category, lines)
+    assert result[AXIS[category]] == [0.0, 1.0, 2.0]
+    assert result["Motion_Heave"] == [1.0, 2.0, 3.0]
+
+
+@pytest.mark.parametrize("category", list(PARSE))
+def test_fully_missing_value_column_is_refused(category):
+    lines = [TITLE[category]] + LABELS + ["0", "1", "2"] + TRAILER
+    with pytest.raises((TypeError, ValueError)):
+        _parse(category, lines)
+
+
+@pytest.mark.parametrize("category", list(PARSE))
+def test_numpy_inputs(category):
+    import numpy as np
+
+    with pytest.raises(TypeError):
+        getattr(AqwaReader(), PARSE[category])("a.plt", np.int64(7))
+    text = np.bytes_("\n".join(_lines(category)).encode())
+    result = getattr(AqwaReader(), PARSE[category])("a.plt", text)
+    assert result["Motion_Heave"] == [1.0, 2.0, 3.0]

@@ -1,0 +1,14 @@
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  wirakusuma-et-al-2026:
+    title: "Static Strength Analysis of a Top-Tensioned Riser in the Gendalo-Gehem Oil and Gas Field"
+    publisher: "Wirakusuma, Yolanda, Isyah, Al Ramadhani and Muis Alie; Zona Laut (Journal of Ocean Science and Technology Innovation) 7(2) (July 2026), pp. 134-142; Hasanuddin University"
+    url: "https://journal.unhas.ac.id/index.php/zonalaut/article/view/48329"
+    catalogue_number: "doi:10.62012/bgh27283; eISSN 2721-5717"
+    revision: "Published version; retrieved 2026-12-26"
+    date: "2026-07-21"
+    page: "Page 135 (Table 1, section 2.1 water depth); page 136 (Table 2); page 138 (section 2.4 top tension and end conditions); page 139 (Table 5, section 3.1 hydrostatic pressure)"
+    table: "Table 1: Environmental conditions; Table 2: Top-Tensioned Riser design data; Table 5: Trial-and-error FEM simulation data"
+    source_class: "public_paper"
+    reuse_terms: "CC BY 4.0, as printed in the footer of each page of the article. Only numerical values are recorded here with their locators; no text, figure or table is reproduced."

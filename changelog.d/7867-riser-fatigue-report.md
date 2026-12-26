@@ -1,0 +1,1 @@
+- The riser fatigue report checks both S-N segments against a worked example. Touchdown assessment rejects nonnumeric bins and concentration factors below unity. Both wave and VIV-only assessments reject design fatigue factors below unity (#7867).

@@ -1208,6 +1208,114 @@
    }
   }
  },
+ "31ec08556": {
+  "commit": "31ec0855694f2db94deced3d19dbbd736a0920fc",
+  "files": {
+   "src/digitalmodel/riser_database/getters.py": {
+    "defs": {
+     "AmjigEnvelopeCriteria": [
+      116,
+      121
+     ],
+     "_amjig_criteria_payload": [
+      331,
+      344
+     ],
+     "_citation_page": [
+      316,
+      328
+     ],
+     "get_amjig_envelope_criteria": [
+      347,
+      396
+     ],
+     "get_buoyancy_tension_factor": [
+      233,
+      256
+     ],
+     "get_flexjoint_angle_limit": [
+      283,
+      313
+     ],
+     "get_riser_dff": [
+      134,
+      178
+     ],
+     "get_riser_scf": [
+      181,
+      206
+     ],
+     "get_tension_weight_factor": [
+      209,
+      230
+     ],
+     "get_von_mises_design_factor": [
+      259,
+      280
+     ],
+     "riser_citations": [
+      402,
+      439
+     ]
+    },
+    "lines": 439
+   }
+  }
+ },
+ "89cff93dd": {
+  "commit": "89cff93dd42a9f81b97a0743f96ad2dfbded258d",
+  "files": {
+   "src/digitalmodel/riser_database/getters.py": {
+    "defs": {
+     "AmjigEnvelopeCriteria": [
+      117,
+      122
+     ],
+     "_amjig_criteria_payload": [
+      334,
+      347
+     ],
+     "_citation_page": [
+      319,
+      331
+     ],
+     "get_amjig_envelope_criteria": [
+      350,
+      399
+     ],
+     "get_buoyancy_tension_factor": [
+      234,
+      257
+     ],
+     "get_flexjoint_angle_limit": [
+      285,
+      316
+     ],
+     "get_riser_dff": [
+      135,
+      179
+     ],
+     "get_riser_scf": [
+      182,
+      206
+     ],
+     "get_tension_weight_factor": [
+      209,
+      231
+     ],
+     "get_von_mises_design_factor": [
+      260,
+      282
+     ],
+     "riser_citations": [
+      405,
+      442
+     ]
+    },
+    "lines": 442
+   }
+  }
+ },
  "cbf060eea": {
   "commit": "cbf060eeaf8485f14506370c2a44afa31661f06d",
   "files": {

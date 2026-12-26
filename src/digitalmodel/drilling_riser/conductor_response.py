@@ -13,8 +13,9 @@ loaded at its top by ``H`` and ``M0``:
 
 with ``x`` the depth below mudline. H and M0 act in the same sense, so the moment
 rises below the mudline (dM/dx = H at x=0), peaks at tan bx = 1/(1 + 2 b h_stack)
-and decays over ~1/b. M0 usually dominates the pure soil-reaction peak
-(~0.32 H/b); omitting it understates the moment ~10x (non-conservative).
+and decays over ~1/b. Without M0 the peak is the pure soil-reaction value
+e^{-pi/4} sin(pi/4) H/b = 0.322 H/b; omitting M0 understates the peak by a
+factor that grows with b h_stack (2.18 at b h_stack = 0.5; F23, #7102).
 
 Provenance: standard beam-on-elastic-foundation theory (Hetényi, *Beams on
 Elastic Foundation*, 1946; public), NOT any licensed project material. This is a
@@ -86,10 +87,20 @@ def solve_conductor_moment(
     if n_nodes < 2:
         raise ValueError(f"n_nodes must be >= 2, got {n_nodes}")
 
+    # F22 (#7102): an extreme k / EI ratio or H * h_stack product overflowed or
+    # underflowed to inf, NaN or a zero division; refuse it instead.
     beta = (soil_modulus_n_per_m2 / (4.0 * ei_nm2)) ** 0.25
+    depth_m = n_char_lengths / beta if beta > 0.0 else math.inf
+    if not (math.isfinite(beta) and beta > 0.0 and math.isfinite(depth_m) and depth_m > 0.0):
+        raise ValueError(
+            f"beta = (k / (4 EI))^(1/4) = {beta!r} 1/m gives no finite grid depth; "
+            "check soil_modulus_n_per_m2 and ei_nm2")
     m0 = float(shear_n) * float(stand_off_m)
+    if not (math.isfinite(m0) and math.isfinite(float(shear_n) / beta)):
+        raise ValueError(
+            f"stand-off moment H * h_stack = {m0!r} N.m or H / beta is not finite")
 
-    x = np.linspace(0.0, n_char_lengths / beta, n_nodes)
+    x = np.linspace(0.0, depth_m, n_nodes)
     e = np.exp(-beta * x)
     c = np.cos(beta * x)
     s = np.sin(beta * x)
