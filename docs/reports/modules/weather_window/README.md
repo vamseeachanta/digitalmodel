@@ -3,8 +3,7 @@
 The [module report](index.html) reviews `src/digitalmodel/weather_window`, works one synthetic
 3-hourly Hs series by hand (windows, calm hours, workability, window fit),
 the forecast path on the same series and a two-vessel O&M trade-off, and
-sweeps the Hs limit. It records one fixed defect (forecast samples converted
-by `float()` before the reading check) and five open findings.
+sweeps the Hs limit. The report records the findings and the revision history tracks corrections.
 
 Rebuild from the repository root:
 

@@ -1,0 +1,108 @@
+{
+  "metric": "max_rel_error",
+  "max_rel_error": 0.04955782070325576,
+  "threshold": 0.1,
+  "passes": true,
+  "n_holdout": 8,
+  "undefined_errors": 0,
+  "zero_reference_misses": 0,
+  "worst_samples": [
+    {
+      "point": {
+        "hs_limit_m": 2.25,
+        "required_window_hours": 36.0
+      },
+      "predicted": 13.505083748458024,
+      "actual": 12.867403283612282,
+      "rel_error": 0.04955782070325576,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 3.75,
+        "required_window_hours": 36.0
+      },
+      "predicted": 65.77339218059865,
+      "actual": 67.69892865937989,
+      "rel_error": 0.028442643287154158,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 2.75,
+        "required_window_hours": 36.0
+      },
+      "predicted": 27.177737981998078,
+      "actual": 26.550862229151175,
+      "rel_error": 0.023610372704153955,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 3.0,
+        "required_window_hours": 60.0
+      },
+      "predicted": 25.52946342222926,
+      "actual": 25.05959918723838,
+      "rel_error": 0.018749870318363202,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 3.25,
+        "required_window_hours": 36.0
+      },
+      "predicted": 47.3686811249255,
+      "actual": 46.87409430678362,
+      "rel_error": 0.01055138932189046,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 3.0,
+        "required_window_hours": 30.0
+      },
+      "predicted": 40.82483389656076,
+      "actual": 40.6348039113339,
+      "rel_error": 0.004676532601006626,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 3.0,
+        "required_window_hours": 18.0
+      },
+      "predicted": 49.5329331011702,
+      "actual": 49.30236896539667,
+      "rel_error": 0.004676532601006609,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 3.0,
+        "required_window_hours": 42.0
+      },
+      "predicted": 33.64765537460978,
+      "actual": 33.49103346477038,
+      "rel_error": 0.004676532601006593,
+      "in_range": true
+    }
+  ],
+  "local_error_map": {
+    "": {
+      "hs_limit_m": [
+        0.04955782070325576,
+        0.023610372704153955,
+        0.01055138932189046,
+        0.028442643287154158
+      ],
+      "required_window_hours": [
+        0.004676532601006609,
+        0.004676532601006626,
+        0.004676532601006593,
+        0.018749870318363202
+      ]
+    }
+  },
+  "densification_log": []
+}
