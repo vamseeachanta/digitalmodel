@@ -11,6 +11,10 @@ specs (geometry, materials, environment, soil, load case). No modular-generator
 builder for a floating host from particulars exists, so nothing is written for
 OrcaFlex and nothing is run in a licensed solver.
 
+``reread.json`` records the source revision, locator and printed value of
+every held value of each Wikipedia row (re-read 2026-12-26); the loader refuses
+a held value without one or one that differs.
+
 Limits: fairlead and hang-off positions, hull-library meshes and RAO sets are
 not established for any row. Spar and TLP hosts are not established (see
 ``coverage_gaps`` in ``data.json``). Water depth and sea states are
@@ -57,9 +61,13 @@ def load_hosts(directory: str | Path) -> list[dict[str, Any]]:
                           object_pairs_hook=_unique_pairs)
         sources = yaml.load((directory / "sources.yml").read_text(encoding="utf-8"),
                             Loader=_UniqueSafeLoader)
+        reread = json.loads((directory / "reread.json").read_text(encoding="utf-8"),
+                            object_pairs_hook=_unique_pairs)
         _finite(data)
+        _finite(reread)
         Draft202012Validator(schema).validate(data)
         Draft202012Validator({"$ref": "#/$defs/sources", "$defs": schema["$defs"]}).validate(sources)
+        Draft202012Validator({"$ref": "#/$defs/reread", "$defs": schema["$defs"]}).validate(reread)
     except CatalogueValidationError:
         raise
     except ValidationError as exc:
@@ -84,10 +92,40 @@ def load_hosts(directory: str | Path) -> list[dict[str, Any]]:
         expected.update(name for name in _ALWAYS_GAPS if row[name] is None)
         if set(row["gaps"]) != expected:
             raise CatalogueValidationError(f"{row['id']}: gaps do not list exactly the null fields")
-        result.append({**row, "citations": [citations[key] for key in row["citation_ids"]]})
+        result.append({**row, "citations": [citations[key] for key in row["citation_ids"]],
+                       "reread": _check_reread(row, reread)})
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
+    if set(reread["rows"]) | set(reread["not_reread"]) != seen or (
+            set(reread["rows"]) & set(reread["not_reread"])):
+        raise CatalogueValidationError("re-read must list every row once, as read or not read")
     return result
+
+
+def _check_reread(row: dict[str, Any], reread: dict[str, Any]) -> dict[str, Any] | None:
+    """Return the row's re-read record after checking it against the held values.
+
+    Each held (non-null) dimension needs a located source value that, converted
+    to SI with ``unit_factors_to_si``, equals the held value to 1e-5 relative
+    (the long-ton displacement is held as the rounded tonne value).
+    """
+    entry = reread["rows"].get(row["id"])
+    if entry is None:
+        return None
+    if entry["citation_id"] not in row["citation_ids"]:
+        raise CatalogueValidationError(f"{row['id']}: re-read cites a source the row does not")
+    dims = row["principal_dimensions"]
+    held = {name for name in DIMENSIONS if dims[name] is not None}
+    if set(entry["values"]) != held:
+        raise CatalogueValidationError(f"{row['id']}: re-read must locate exactly the held values")
+    if set(entry["in_source_not_held"]) & held:
+        raise CatalogueValidationError(f"{row['id']}: re-read lists a held value as not held")
+    factors = reread["unit_factors_to_si"]
+    for name, value in entry["values"].items():
+        si = value["source_value"] * factors[value["source_unit"]]
+        if not math.isclose(si, dims[name], rel_tol=1e-5):
+            raise CatalogueValidationError(f"{row['id']}: re-read {name} differs from the held value")
+    return entry
 
 
 def _positive(values: Iterable[float], name: str) -> list[float]:
