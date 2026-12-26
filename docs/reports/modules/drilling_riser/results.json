@@ -393,7 +393,7 @@
         "f_env_n": 904798.125,
         "governing_limit": "flexjoint_angle",
         "lead_time_margin_s": -44.836520748163906,
-        "point_of_disconnect_m": 5.0,
+        "point_of_disconnect_m": 35.1599375,
         "r_watch_m": 45.0,
         "status": "escalate",
         "t_now_s": 100.0,

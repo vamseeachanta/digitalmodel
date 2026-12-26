@@ -81,7 +81,18 @@ def load_config(path: Path = CONFIG_PATH) -> dict:
 class DriftOffResult:
     """A drift-off screen result. ``time_to_limit_s`` is ``inf`` when station is
     held. ``status``: ``station_held`` | ``drift_off`` | ``escalate`` (escalate =
-    already at/over the limit, or the EDS window is non-positive)."""
+    already at/over the limit, or the EDS window is non-positive).
+
+    ``point_of_disconnect_m`` is the offset at which the EDS starts, on the
+    model's constant-acceleration path from ``x0`` at thruster loss:
+
+    * ``drift_off``: the offset at ``t_limit - t_eds`` (the last start time).
+    * ``escalate``: the offset at ``t_now_s`` (disconnect now), that is
+      ``x0 + v0 t_now + a t_now^2 / 2``; ``x0`` when ``t_now_s`` is 0 (F46,
+      #7102). ``provenance["point_of_disconnect_past_watch_circle"]`` is True
+      when that offset is at or beyond ``r_watch_m``.
+    * ``station_held``: ``r_watch_m`` (no disconnect is needed).
+    """
 
     r_watch_m: float
     governing_limit: Optional[str]
@@ -245,22 +256,40 @@ def drift_off_screen(
     and so overstates the watch circle. Exactly one of the two is required.
 
     ``lead_time_margin_s = time_to_limit_s - t_eds - t_now_s``; the status is
-    ``escalate`` when it is at or below 0 s (#7102, F15).
+    ``escalate`` when it is at or below 0 s (#7102, F15). Times count from
+    thruster loss, when the vessel is at ``x0_m`` with velocity ``v0_mps``.
+    See :class:`DriftOffResult` for ``point_of_disconnect_m`` (F46).
+
+    Accepted inputs (each a real scalar; booleans, NaN, inf, None, complex,
+    text, timedelta and datetime are refused through
+    :mod:`digitalmodel.common.validate`): ``x0_m`` and ``v0_mps`` finite;
+    ``t_now_s`` >= 0; ``water_depth_m``, ``length_m``, ``tension_n``, the
+    criteria angles and von Mises factor > 0; ``bottom_tension_n`` > 0 or
+    None; ``dp_state.total_available_thrust_n`` >= 0 or None (None: not
+    reported, so no thrust credit). ``config`` None reads the generic config;
+    a given config must hold ``m_eff_low_kg``, ``m_eff_high_kg`` and
+    ``t_eds_s`` > 0 and ``thrust_efficiency`` in [0, 1], so an empty dict is
+    refused instead of read as the default.
     """
-    config = config or load_config()
+    config = load_config() if config is None else config
     _check_inputs(condition, config)
-    _v.finite("x0_m", x0_m)
-    _v.finite("v0_mps", v0_mps)
-    _v.non_negative("t_now_s", t_now_s)
+    x0_m = _v.finite("x0_m", x0_m)
+    v0_mps = _v.finite("v0_mps", v0_mps)
+    t_now_s = _v.non_negative("t_now_s", t_now_s)
     _v.positive("water_depth_m", water_depth_m)
+    _v.positive("length_m", length_m)
+    _v.positive("tension_n", tension_n)
+    if bottom_tension_n is not None:
+        _v.positive("bottom_tension_n", bottom_tension_n)
     if dp_state.total_available_thrust_n is not None:  # None: no thrust credit
         _v.non_negative("dp_state.total_available_thrust_n", dp_state.total_available_thrust_n)
     _v.positive("criteria.flexjoint_angle_mean_deg", criteria.flexjoint_angle_mean_deg)
     _v.positive("criteria.flexjoint_angle_max_deg", criteria.flexjoint_angle_max_deg)
-    m_eff_low = float(config["m_eff_low_kg"])
-    m_eff_high = float(config["m_eff_high_kg"])
-    t_eds = float(config["t_eds_s"])
-    eta = float(config["thrust_efficiency"])
+    _v.positive("criteria.von_mises_design_factor", criteria.von_mises_design_factor)
+    m_eff_low = _v.positive("config.m_eff_low_kg", config.get("m_eff_low_kg"))
+    m_eff_high = _v.positive("config.m_eff_high_kg", config.get("m_eff_high_kg"))
+    t_eds = _v.positive("config.t_eds_s", config.get("t_eds_s"))
+    eta = _v.in_range("config.thrust_efficiency", config.get("thrust_efficiency"), 0.0, 1.0)
 
     r_watch_m, governing = watch_circle_limit(
         condition, section=section, water_depth_m=water_depth_m,
@@ -289,6 +318,8 @@ def drift_off_screen(
     }
 
     def _result(status, time_to_limit_s, point_of_disconnect_m, lead_time_margin_s):
+        provenance["point_of_disconnect_past_watch_circle"] = bool(
+            status == ESCALATE and point_of_disconnect_m >= r_watch_m)
         return DriftOffResult(
             r_watch_m=r_watch_m, governing_limit=governing, f_env_n=f_env_n,
             surviving_thrust_n=surviving_thrust_n, f_net_n=f_net_n,
@@ -302,12 +333,18 @@ def drift_off_screen(
     if f_net_n <= 0.0:
         return _result(STATION_HELD, math.inf, r_watch_m, math.inf)
 
+    a = f_net_n / m_eff_low  # LOW m_eff -> higher accel -> shorter time (conservative)
+    # Escalate means disconnect now, so the point of disconnect is the offset at
+    # t_now_s on the same path; x0_m is the offset at thruster loss (F46, #7102).
+    offset_now_m = x0_m + v0_mps * t_now_s + 0.5 * a * t_now_s * t_now_s
+    # finite inputs whose offset leaves the float range raise ValueError, not inf
+    _v.finite("offset at t_now_s", offset_now_m)
+
     remaining = r_watch_m - x0_m
     if remaining <= 0.0:
         # already at/over the limit — must disconnect now
-        return _result(ESCALATE, 0.0, x0_m, -t_eds - t_now_s)
+        return _result(ESCALATE, 0.0, offset_now_m, -t_eds - t_now_s)
 
-    a = f_net_n / m_eff_low  # LOW m_eff -> higher accel -> shorter time (conservative)
     # remaining = v0*t + 1/2 a t^2  ->  t_limit
     t_limit = (-v0_mps + math.sqrt(v0_mps**2 + 2.0 * a * remaining)) / a
 
@@ -317,7 +354,7 @@ def drift_off_screen(
         # cannot complete an EDS before the limit — escalate (disconnect now).
         # The status follows the reported margin, which also subtracts t_now_s
         # (review finding F15, #7102: a negative margin was reported as drift_off).
-        return _result(ESCALATE, t_limit, x0_m, lead_time_margin_s)
+        return _result(ESCALATE, t_limit, offset_now_m, lead_time_margin_s)
 
     # velocity at EDS initiation is v0 + a*t_disc (nonzero) -> disconnect offset
     point_of_disconnect_m = x0_m + v0_mps * t_disc + 0.5 * a * t_disc**2

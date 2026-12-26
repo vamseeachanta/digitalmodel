@@ -93,5 +93,10 @@
     "change": "F19 and F31 remain open. The review found neither the test report nor the design note in a public index (both assumed not public). F19 and section 9 cite Drilling Riser Structural Damping Test (ISOPE 2012) as a possible source. It describes a DeepStar test assumed to be the test the document number cites. No engineering values changed.",
     "date": "2026-12-26",
     "revision": "S"
+  },
+  {
+    "change": "Fix F46: when drift_off_screen escalated because the elapsed time t_now_s made the lead-time margin non-positive, it reported the start offset x0 as the point of disconnect. x0 is the offset at thruster loss, so the 100 s row of Table 8 read 5.000 m; it now reads the offset at t_now, 5 + 0.5 x 0.0060319875 x 100^2 = 35.160 m, and the result flags an offset at or past the watch circle. drift_off_screen now also refuses a boolean or non-finite riser length, tension, bottom tension or von Mises factor, and an empty or incomplete config instead of reading it as the default.",
+    "date": "2026-12-26",
+    "revision": "T"
   }
 ]
