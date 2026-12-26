@@ -23,8 +23,8 @@ charges and end-of-life cost are outside this screen.
 
 **No cost data is built in.** Capital and operating costs, heat rate, fuel price,
 capacity factor, cost of capital and life are all caller inputs. ``cost_basis``
-is returned as given and reads ``not established`` when the caller names no
-source. Public ranges such as the NREL Annual Technology Baseline or an EIA
+is returned stripped of surrounding blanks and reads ``not established`` when
+the caller names no source or gives only blanks. Public ranges such as the NREL Annual Technology Baseline or an EIA
 series are the caller's to cite, with the retrieval date, in that field.
 
 Technology readiness is echoed, not scored: no public mapping from a readiness
@@ -38,6 +38,7 @@ variable, no fuel, capacity factor 0.40, 7 % over 30 years. CRF 0.0805864,
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from digitalmodel.common import validate as _v
@@ -57,22 +58,35 @@ _TRL_RISK_NOTE = (
     "not established: a cost or contingency adjustment for technology readiness "
     "level {trl} is not established here. Missing evidence: a published mapping "
     "from readiness level to capital-cost contingency for this technology. The "
-    "level is reported as given by the caller, on the DOE technology-readiness "
-    "definitions the caller cites."
+    "level is echoed as given and is assumed to be on the DOE technology "
+    "readiness scale (DOE G 413.3-4A, TRL 1 to 9); the source of the level is "
+    "not established."
 )
+
+_SERIES_SWITCH = 1e-8
+"""Below ``x = n log1p(i)`` of this, the CRF uses its first-order series in ``x``."""
 
 
 def capital_recovery_factor(wacc: float, life_years: float) -> float:
     """Capital recovery factor for a real cost of capital over a plant life.
 
     ``i (1 + i)^n / ((1 + i)^n - 1)``, and ``1 / n`` at ``i = 0``.
+
+    Accepts a finite ``wacc >= 0`` and a finite ``life_years > 0``. The closed
+    form is evaluated as ``i / -expm1(-n log1p(i))`` so that no digits are lost
+    as ``i`` tends to zero. Where ``x = n log1p(i)`` is below 1e-8 (``x`` may be
+    subnormal) it uses ``(i / log1p(i)) (1 + x / 2) / n``; the series term
+    dropped is below 1e-17 relative.
     """
     rate = _v.non_negative("wacc", wacc)
     life = _v.positive("life_years", life_years)
     if rate == 0.0:
         return 1.0 / life
-    growth = (1.0 + rate) ** life
-    return rate * growth / (growth - 1.0)
+    log_growth = math.log1p(rate)
+    x = life * log_growth
+    if x < _SERIES_SWITCH:
+        return (rate / log_growth) * (1.0 + x / 2.0) / life
+    return rate / -math.expm1(-x)
 
 
 def annual_energy_mwh_per_kw(capacity_factor: float) -> float:
@@ -134,19 +148,32 @@ def energy_tech_screen(
 
     ``capacity_factor_range`` and ``wacc_range`` each add a low, reference and
     high row to ``sensitivity``; ``lcoe_band_usd_per_mwh`` spans every row.
+
+    Accepted inputs: ``technology`` non-blank text; ``capacity_factor`` in
+    (0, 1]; the four costs finite and non-negative; ``wacc`` finite and
+    non-negative; ``life_years`` finite and positive; ``trl`` None or a whole
+    number from 1 to 9; ``cost_basis`` None or text; each range two finite
+    reals in the same domain as its reference value. Booleans, NaN, complex
+    values and other non-real entries are refused.
     """
-    name = str(technology).strip()
+    if not isinstance(technology, str):
+        raise TypeError(f"technology must be text, got {technology!r}")
+    name = technology.strip()
     if not name:
         raise ValueError("technology must name the technology being screened")
     _v.non_negative("capex_usd_per_kw", capex_usd_per_kw)
     _v.non_negative("fixed_om_usd_per_kw_yr", fixed_om_usd_per_kw_yr)
     _v.non_negative("variable_om_usd_per_mwh", variable_om_usd_per_mwh)
     _v.non_negative("fuel_usd_per_mwh", fuel_usd_per_mwh)
+    if cost_basis is not None and not isinstance(cost_basis, str):
+        raise TypeError(f"cost_basis must be text or None, got {cost_basis!r}")
+    source = cost_basis.strip() if cost_basis is not None else ""
     level: int | None = None
     if trl is not None:
-        if isinstance(trl, bool) or int(trl) != trl:
+        number = _v.in_range("trl", trl, 1, 9)
+        if not number.is_integer():
             raise ValueError(f"trl must be a whole number from 1 to 9, got {trl!r}")
-        level = int(_v.in_range("trl", int(trl), 1, 9))
+        level = int(number)
 
     def screen(cf: float, rate: float) -> dict[str, Any]:
         return _lcoe(
@@ -157,13 +184,13 @@ def energy_tech_screen(
     reference = screen(capacity_factor, wacc)
     sensitivity: dict[str, list[dict[str, float]]] = {}
     if capacity_factor_range is not None:
-        low, high = (float(x) for x in capacity_factor_range)
+        low, high = (_v.finite("capacity_factor_range", x) for x in capacity_factor_range)
         rows = []
         for cf in (low, float(capacity_factor), high):
             rows.append({"capacity_factor": cf, "lcoe_usd_per_mwh": screen(cf, wacc)["lcoe_usd_per_mwh"]})
         sensitivity["capacity_factor"] = rows
     if wacc_range is not None:
-        low, high = (float(x) for x in wacc_range)
+        low, high = (_v.finite("wacc_range", x) for x in wacc_range)
         rows = []
         for rate in (low, float(wacc), high):
             rows.append({"wacc": rate, "lcoe_usd_per_mwh": screen(capacity_factor, rate)["lcoe_usd_per_mwh"]})
@@ -179,7 +206,7 @@ def energy_tech_screen(
         **reference,
         "sensitivity": sensitivity,
         "lcoe_band_usd_per_mwh": {"low": min(every), "high": max(every)},
-        "cost_basis": cost_basis if cost_basis else NOT_ESTABLISHED,
+        "cost_basis": source or NOT_ESTABLISHED,
         "trl": level,
         "trl_risk_note": (
             _TRL_RISK_NOTE.format(trl=level) if level is not None
