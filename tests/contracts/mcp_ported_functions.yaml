@@ -296,6 +296,14 @@ functions:
     expected: 1900.0
     source: hand, the tool example; four 500 kW modules in N+1 at a 0.95 ambient derating give 4 x 475 = 1900 kW usable (engine from #8074; tests/power/datacenter/test_critical_power_capacity_8057.py::test_n_plus_1_parallel_bus_hand_value; aceengineer-website#610 tests/parity/mcp-parity/critical_power_capacity_screen.json first case)
 
+  - path: digitalmodel.power.datacenter.critical_power_capacity.power_path_availability
+    tool: power_path_availability
+    tool_file: mcp-server/tools/power-path-availability.js
+    parameters: [unit_ratings, forced_outage_rates, load_kw, n_plus_k]
+    output: loss_of_load_probability
+    expected: 0.001184
+    source: hand, the tool example; three 600 kW units at q = 0.02 carrying 1000 kW lose the load when two or more are out, so LOLP = 3 x 0.02^2 x 0.98 + 0.02^3 = 0.001176 + 0.000008 = 0.001184 (engine from #8074; aceengineer-website#646 tests/parity/mcp-parity/power_path_availability.json first case)
+
   - path: digitalmodel.infrastructure.base_solvers.hydrodynamics.box_hydro_coefficients.box_hydro_coefficients
     tool: box_hydro_coefficients
     tool_file: mcp-server/tools/box-hydro-coefficients.js
