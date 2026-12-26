@@ -40,6 +40,9 @@ class RiserBuoysBuilder(BaseBuilder):
         """One lumped buoy; optional moment, damping, slam and seabed data only when given.
 
         The optional ``DampingRelativeTo`` is written after ``Connection``.
+        ``TotalContactArea`` is written only when the spec gives the key; a
+        None there, or a None component of ``HydrodynamicMass`` or
+        ``FluidAccelerationForceCoefficient``, is the OrcaFlex blank (``~``).
 
         Keys follow the native lumped-buoy order (A02 ``08_buoys.yml``).
         """
@@ -49,11 +52,15 @@ class RiserBuoysBuilder(BaseBuilder):
             "UnitDampingMoment": buoy.unit_damping_moment,
             "DragAreaMoment": buoy.drag_area_moment,
             "DragMomentCoefficient": buoy.drag_moment_coefficient,
+            "HydrodynamicMass": buoy.hydrodynamic_mass,
             "HydrodynamicInertia": buoy.hydrodynamic_inertia,
             "AddedInertiaCoefficient": buoy.added_inertia_coefficient,
+            "FluidAccelerationForceCoefficient": buoy.fluid_acceleration_force_coefficient,
             "LumpedBuoySlamArea": buoy.slam_area,
             "LumpedBuoySlamForceDataEntry": buoy.slam_force_data_entry,
             "LumpedBuoySlamForceDataExit": buoy.slam_force_data_exit,
+            "GlobalAppliedLoads": _loads(buoy.global_applied_loads),
+            "LocalAppliedLoads": _loads(buoy.local_applied_loads),
             "SeabedFrictionCoefficient": buoy.seabed_friction_coefficient,
         }
         row = {
@@ -75,12 +82,16 @@ class RiserBuoysBuilder(BaseBuilder):
             "DragAreaMoment": None,
             "DragForceCoefficient": list(buoy.drag_coefficient),
             "DragMomentCoefficient": None,
+            "HydrodynamicMass": None,
             "HydrodynamicInertia": None,
             "AddedMassCoefficient": list(buoy.added_mass_coefficient),
             "AddedInertiaCoefficient": None,
+            "FluidAccelerationForceCoefficient": None,
             "LumpedBuoySlamArea": None,
             "LumpedBuoySlamForceDataEntry": None,
             "LumpedBuoySlamForceDataExit": None,
+            "GlobalAppliedLoads": None,
+            "LocalAppliedLoads": None,
             "SeabedFrictionCoefficient": None,
         }
         for key, value in optional.items():
@@ -88,4 +99,14 @@ class RiserBuoysBuilder(BaseBuilder):
                 del row[key]
             else:
                 row[key] = list(value) if isinstance(value, list) else value
+        if "total_contact_area" in buoy.model_fields_set:
+            row["TotalContactArea"] = buoy.total_contact_area
         return row
+
+
+def _loads(rows) -> list[dict[str, list[float]]] | None:
+    """Applied-load rows in the native ``{Origin, Force, Moment}`` form."""
+    if rows is None:
+        return None
+    return [{"Origin": list(r.origin), "Force": list(r.force), "Moment": list(r.moment)}
+            for r in rows]
