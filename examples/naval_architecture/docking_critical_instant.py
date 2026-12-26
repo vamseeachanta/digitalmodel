@@ -9,6 +9,8 @@ dock's own rule or manual.
 Run: python examples/naval_architecture/docking_critical_instant.py
 """
 
+import math
+
 from digitalmodel.naval_architecture.docking_critical_instant import (
     critical_instant,
     dock_at_critical_instant,
@@ -30,8 +32,9 @@ v = ship.virtual
 print(f"P = {ship.upthrust_t:.1f} t, critical draught {ship.draught_critical_m:.3f} m")
 print(f"GM initial {v.gm_initial_m:.3f} m; method 1 {v.gm_method1_m:.3f} m; "
       f"method 2 {v.gm_method2_m:.3f} m; moment {v.righting_moment_per_rad_t_m:.0f} t m/rad")
-print(f"max trim for GM {GM_LIMIT_M} m: "
-      f"{max_trim_for_critical_gm(12000.0, 11.2, 9.0, 180.0, 72.0, GM_LIMIT_M):.3f} m")
+# Round down to whole millimetres so the printed trim still meets the limit.
+trim_limit = max_trim_for_critical_gm(12000.0, 11.2, 9.0, 180.0, 72.0, GM_LIMIT_M)
+print(f"max trim for GM {GM_LIMIT_M} m: {math.floor(trim_limit * 1000) / 1000:.3f} m")
 
 dock = dock_at_critical_instant(DOCK, block_height_m=1.5,
                                 ship_draught_critical_m=ship.draught_critical_m,

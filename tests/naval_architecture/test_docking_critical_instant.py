@@ -1,14 +1,17 @@
 """Critical instant of docking, section float-out/float-in and dock GM (#5868).
 
 Comparator classes:
-- published: the drydocking worked examples in Barrass, Ship Stability for Masters
-  and Mates (drydocking chapter). Inputs and answers are quoted as values only.
+- hand calculations: examples attributed to Barrass, Ship Stability for Masters
+  and Mates (drydocking chapter). Source verification is not established.
 - closed-form: wall-sided box ships and sections, whose trimmed and heeled
   equilibrium is solved here from statics, independently of the module's
   textbook formulas; and the dock-plus-ship system of ``floating_dock_screen``.
 """
 
+from fractions import Fraction
 import math
+from pathlib import Path
+import runpy
 
 import numpy as np
 import pytest
@@ -32,13 +35,13 @@ from digitalmodel.naval_architecture.floating_dock_screen import (
 RHO = 1.025
 
 
-# ---------------------------------------------------------------- published
+# ---------------------------------------------------------------- hand calculations
 
 
 def test_barrass_example_effective_gm_at_critical_instant():
     """W 6000 t, trim 0.3 m by the stern, KM 7.5 m, KG 6.0 m, MCTC 90 t m/cm,
     LCF 45 m from the after perpendicular (stern post there).
-    Published: P = 60 t; method 1 GM 1.425 m; method 2 GM 1.439 m."""
+    By hand: P = 60 t; method 1 GM 1.425 m; method 2 GM 1.439 m."""
     p = critical_instant_upthrust(90.0, 0.3, 45.0)
     assert p == pytest.approx(60.0)
     v = virtual_gm(6000.0, 7.5, 6.0, p)
@@ -54,7 +57,7 @@ def test_barrass_example_effective_gm_at_critical_instant():
 def test_barrass_example_maximum_trim_for_minimum_gm():
     """W 3000 t, L 100 m, KM 6.0 m, KG 5.5 m, LCF 2 m aft of amidships (48 m from
     the after perpendicular), MCTC 40 t m/cm, minimum GM 0.3 m at the critical
-    instant. Published: maximum trim 1.2 m by the stern (P = 100 t)."""
+    instant. By hand: maximum trim 1.2 m by the stern (P = 100 t)."""
     t = max_trim_for_critical_gm(3000.0, 6.0, 5.5, 40.0, 48.0, 0.3)
     assert t == pytest.approx(1.2)
     p = critical_instant_upthrust(40.0, t, 48.0)
@@ -206,6 +209,7 @@ def test_ballasting_free_surface():
 def test_free_surface_reduces_both_methods_equally_in_moment():
     a = virtual_gm(6000.0, 7.5, 6.0, 60.0, free_surface_moment_t_m=600.0)
     assert a.gm_initial_m == pytest.approx(1.4)
+    assert a.rise_of_g_method2_m == pytest.approx((60 * 6 + 600) / 5940)
     assert a.righting_moment_per_rad_t_m == pytest.approx(8550.0 - 600.0)
     assert 6000 * a.gm_method1_m == pytest.approx(5940 * a.gm_method2_m)
 
@@ -388,3 +392,103 @@ def test_time_and_huge_inputs_rejected_in_critical_instant(bad):
 def test_exact_upthrust_at_or_above_displacement_rejected(args):
     with pytest.raises(ValueError, match="wholly"):
         critical_instant(*args)
+
+
+def test_fractional_inputs_preserve_neutral_moments_and_strict_limits():
+    # (6000 - 2000/7) * 5.25 = 6000 * 5. With 1/3 m trim, P = 40 t
+    # and 5960 * 7.5 = 6000 * 7.45. Both moments are exactly zero.
+    assert not virtual_gm(6000, 5.25, 5, Fraction(2000, 7)).stable
+    ci = critical_instant(6000, 7.45, 7.5, 90, 20, Fraction(1, 3), 5, 75, 100, gm_limit_m=0)
+    assert ci.passes is False
+    assert ci.virtual.righting_moment_per_rad_t_m == 0
+    # 450 / 6000 = 3/40 m is below the requested limit.
+    limit = Fraction(3, 40) + Fraction(1, 10**20)
+    assert not critical_instant(6000, 5, 5.25, 90, 20, 1, 5, 45, 100, gm_limit_m=limit).passes
+
+
+def test_float32_uses_its_own_shortest_decimal_at_limit():
+    # 5960 * 7.5 - 6000 * 7.15 = 1800 = 6000 * 0.3.
+    ci = critical_instant(6000, np.float32(7.15), 7.5, 90, 20, 0.2, 5, 45, 100,
+                          gm_limit_m=np.float32(0.3))
+    assert ci.passes is True
+
+
+def test_exact_zero_critical_draught_rejected():
+    # 0.275 - 100/2000 - 0.5 * 45/100 = 0.
+    with pytest.raises(ValueError, match="not positive"):
+        critical_instant(6000, 6, 7.5, 90, 20, 0.5, 0.275, 45, 100, gm_limit_m=1)
+
+
+@pytest.mark.parametrize("limit", [-1, 0, 0.15])
+def test_trim_limit_respects_positive_moment_and_round_trips(limit):
+    # GM1 = 1.5 - 0.25 * trim. Neutral at 6 m, 0.15 m at 5.4 m.
+    trim = max_trim_for_critical_gm(6000, 7.5, 6, 90, 45, limit)
+    assert trim == (5.4 if limit > 0 else math.nextafter(6.0, 0))
+    assert critical_instant(6000, 6, 7.5, 90, 20, trim, 8, 45, 100, gm_limit_m=limit).passes
+
+
+def test_exact_section_lift_off():
+    # 1.025 * 11 * 12 * 4 = 541.2 t.
+    section = section_on_blocks(11, 12, 541.2, 5, 4)
+    assert section.afloat and section.upthrust_t == 0
+
+
+def test_section_neutral_at_lift_off():
+    # T = 295.2 / 246 = 1.2 m, KM = 0.6 + 36/14.4 = 3.1 m.
+    section = section_on_blocks(40, 6, 295.2, 3.1, 1.2)
+    assert section.gm_afloat_m == 0 and "neutral" in section.note
+
+
+def test_section_neutral_on_blocks():
+    # Buoyancy 590.4 t, KM 10.6 m. 590.4 * 10.6 = 2460 * 2.544.
+    section = section_on_blocks(40, 12, 2460, 2.544, 1.2)
+    assert not section.virtual.stable and "side support" in section.note
+
+
+def test_dock_exact_zero_ballast_is_feasible():
+    # 1.025 * (32000 + 1600 * 5.7) = 42148 = 8000 + 34148 t.
+    dock = FloatingDock(200, 40, 4, 4, 16, 8000, 7)
+    result = dock_at_critical_instant(dock, 1.5, 4.2, 34148, 1)
+    assert result.feasible and result.ballast_t == 0
+
+
+def test_dock_neutral_moment_is_flagged():
+    # 1.025 * (16200 + 72 * 3.05 + 131760) - 20000 - 7143.8 = 124740.29 t m.
+    dock = FloatingDock(120, 30, 3, 3, 12, 4000, 5)
+    result = dock_at_critical_instant(dock, 0, 0.1, 0, 1, 124740.29)
+    assert result.gm_fluid_m == 0 and "not positive" in result.note
+
+
+@pytest.mark.parametrize("tanks", [None, "", {}, [None], [bytes([25, 8, 1])], [(1, 1, 1 + Fraction(1, 10**20))]])
+def test_invalid_tanks_cannot_silently_remove_free_surface(tanks):
+    with pytest.raises(ValueError):
+        ballasting_free_surface_moment(tanks)
+
+
+@pytest.mark.parametrize("function, args", [
+    (critical_instant_upthrust, (1e308, 1, 1)),
+    (virtual_gm, (6000, 1e308, 6, 60)),
+    (critical_instant, (6000, 6, 1e308, 90, 20, 1, 5, 45, 100)),
+    (max_trim_for_critical_gm, (6000, 7.5, 6, 1e-308, 45, 1)),
+    (box_hydrostatics, (1e308, 20, 5, 6)),
+    (section_on_blocks, (40, 12, 2460, 1e308, 1)),
+    (dock_at_critical_instant, (FloatingDock(200, 40, 4, 4, 16, 8000, 7), 1, 1, 1, 1e308)),
+    (ballasting_free_surface_moment, ([(25, 1e308, 0.5)],)),
+])
+def test_unrepresentable_results_raise_value_error(function, args):
+    with pytest.raises(ValueError):
+        function(*args)
+
+
+def test_example_trim_at_displayed_precision_meets_limit(capsys):
+    # At 1 mm resolution, 36/7 m allows 5.142 m. At 5.143 m GM drops below 1 m.
+    root = Path(__file__).resolve().parents[2]
+    example = root / "examples/naval_architecture/docking_critical_instant.py"
+    runpy.run_path(str(example))
+    assert "max trim for GM 1.0 m: 5.142 m" in capsys.readouterr().out
+
+
+def test_nonzero_moment_below_float_range_cannot_report_stable_zero():
+    # Moment = 1e-200 * (2e-200 - 1e-200) = 1e-400 t m.
+    with pytest.raises(ValueError):
+        virtual_gm(1e-200, 2e-200, 1e-200, 0)

@@ -4,18 +4,18 @@ A ship trimmed by the stern lands on the keel blocks aft first. As the dock rise
 (or the water level falls) the block reaction P at the after block grows and the
 trim falls, until the keel touches the blocks along its length. That moment is
 the critical instant: P is at its largest and the ship's effective metacentric
-height is at its least. The screen assumes no side shore is yet bearing; Barrass
-(ch. 35) has the shores tightened progressively from aft as the keel settles, so any
-shore already set adds support that is not counted here.
+height is at its least under the fixed-KM assumption. The screen counts no
+support from side shores.
 
-Textbook relations (Rawson and Tupper, Basic Ship Theory, docking; Barrass,
-Ship Stability for Masters and Mates, drydocking), trim t by the stern:
+The relations below follow from moment balance. Direct verification against
+Barrass, Ship Stability for Masters and Mates (6th ed., ch. 35), and Rawson
+and Tupper, Basic Ship Theory, is not established. For trim t by the stern:
 
 - upthrust at the critical instant, P = MCTC * t(cm) / l, where l is the distance
   from the centre of flotation to the after block;
 - method 1, virtual loss of GM = P * KM / W (KM unchanged, metacentric height
   reduced);
-- method 2, virtual rise of G = P * KG / (W - P) (displacement reduced to W - P).
+- method 2, virtual rise of G = (P * KG + FSM) / (W - P), including free surface.
 
 The two methods give different GM numbers but the same righting moment:
 W * GM_1 = (W - P) * GM_2 = (W - P) * KM - W * KG - FSM. The screen returns both and
@@ -41,6 +41,7 @@ dock's rules or operating manual and are caller inputs.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from fractions import Fraction
 import math
@@ -49,7 +50,7 @@ from typing import Iterable
 
 import numpy as np
 
-from digitalmodel.naval_architecture.floating_dock_screen import FloatingDock, _wall_second_moment
+from digitalmodel.naval_architecture.floating_dock_screen import FloatingDock
 from digitalmodel.naval_architecture.reference_constants import RHO_SEAWATER_T_M3
 
 __all__ = [
@@ -69,39 +70,44 @@ __all__ = [
 ]
 
 
-def _real(name: str, value: object) -> float:
-    # np.timedelta64 subclasses np.signedinteger, so it passes the Real check;
-    # a time value is not a length, mass or moment.
-    if (isinstance(value, (bool, np.timedelta64, np.datetime64))
-            or not isinstance(value, Real)):
-        raise ValueError(f"{name} must be a real number, got {value!r}")
+def _real(name: str, value: object) -> Fraction:
+    """Preserve exact inputs and use each floating type's shortest decimal."""
+    if isinstance(value, (bool, np.timedelta64, np.datetime64)) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number")
     try:
         out = float(value)
     except (TypeError, OverflowError) as exc:
-        raise ValueError(f"{name} must be a finite real number, got {repr(value):.40}") from exc
-    if not math.isfinite(out):
-        raise ValueError(f"{name} must be finite, got {value!r}")
+        raise ValueError(f"{name} must be a finite real number") from exc
+    if not math.isfinite(out) or (out == 0 and value != 0):
+        raise ValueError(f"{name} must be finite and in float range")
+    if isinstance(value, Fraction):
+        return value
+    if isinstance(value, (int, np.integer)):
+        return Fraction(int(value))
+    if isinstance(value, np.floating):
+        return Fraction(np.format_float_scientific(value, unique=True))
+    return Fraction(repr(out))
+
+
+def _result(value: Fraction) -> float:
+    """Round once, refusing overflow and loss of a nonzero sign at underflow."""
+    try:
+        out = float(value)
+    except OverflowError as exc:
+        raise ValueError("calculated result exceeds float range") from exc
+    if out == 0 and value:
+        raise ValueError("calculated result is below float range")
     return out
 
 
-def _q(value: float) -> Fraction:
-    """The decimal a float stands for, as an exact rational.
-
-    Uses the shortest decimal that round-trips to the float (``repr``), so 0.2 is
-    1/5 and 7.15 is 143/20, the values an engineer typed; a float that is already
-    an exact binary value (5.25, 0.25) maps to itself.
-    """
-    return Fraction(repr(float(value)))
-
-
-def _positive(name: str, value: object) -> float:
+def _positive(name: str, value: object) -> Fraction:
     out = _real(name, value)
     if out <= 0.0:
         raise ValueError(f"{name} must be positive, got {value!r}")
     return out
 
 
-def _nonnegative(name: str, value: object) -> float:
+def _nonnegative(name: str, value: object) -> Fraction:
     out = _real(name, value)
     if out < 0.0:
         raise ValueError(f"{name} must be nonnegative, got {value!r}")
@@ -121,15 +127,18 @@ def critical_instant_upthrust(mctc_t_m_per_cm: float, trim_m: float, lever_m: fl
     head lands forward first: pass the trim magnitude and the lever to the forward
     block instead. Zero trim lands the keel along its length at once, P = 0.
     """
+    lever = _positive("lever_m", lever_m)
+    return _result(_upthrust(mctc_t_m_per_cm, _real("trim_m", trim_m), lever))
+
+
+def _upthrust(mctc_t_m_per_cm: float, trim: Fraction, lever: Fraction) -> Fraction:
     mctc = _positive("mctc_t_m_per_cm", mctc_t_m_per_cm)
-    trim = _real("trim_m", trim_m)
     if trim < 0.0:
         raise ValueError(
             "trim_m must be nonnegative (by the stern); for trim by the head pass its "
             "magnitude and the lever from the centre of flotation to the forward block"
         )
-    lever = _positive("lever_m", lever_m)
-    return mctc * trim * 100.0 / lever
+    return mctc * trim * 100 / lever
 
 
 @dataclass(frozen=True)
@@ -167,22 +176,13 @@ def virtual_gm(
     kg = _nonnegative("kg_m", kg_m)
     p = _nonnegative("upthrust_t", upthrust_t)
     fsm = _nonnegative("free_surface_moment_t_m", free_surface_moment_t_m)
-    return _virtual_gm_exact(w, km, kg, _q(p), fsm)
+    return _virtual_gm_exact(w, km, kg, p, fsm)[0]
 
 
-def _virtual_gm_exact(w: float, km: float, kg: float, p: Fraction, fsm: float) -> VirtualGM:
-    """``virtual_gm`` in exact rational arithmetic, each output rounded once.
-
-    The righting moment is a difference of two large moments; subtracting after
-    rounding P can leave a residue (a neutral ship showing 3.6e-12 t m) or a
-    deficit (a ship exactly at its limit falling short by 4e-12 t m). Reading each
-    input as the decimal it stands for (``_q``), the sign and the comparison with
-    W * limit are decided exactly, and each reported value is rounded once from
-    the exact result. P is checked against W here, in exact arithmetic, before
-    any division by W - P. ``stable`` is the exact sign of the moment; a positive
-    moment far below 1e-308 t m (inputs near 1e-200) still rounds to a reported 0.0.
-    """
-    W, KM, KG, FSM = _q(w), _q(km), _q(kg), _q(fsm)
+def _virtual_gm_exact(
+    W: Fraction, KM: Fraction, KG: Fraction, p: Fraction, FSM: Fraction,
+) -> tuple[VirtualGM, Fraction]:
+    """Keep the exact moment for the limit check, even when P is recurring."""
     if p >= W:
         raise ValueError("upthrust_t must be less than displacement_t: the ship would be "
                          "carried wholly by the blocks")
@@ -191,15 +191,15 @@ def _virtual_gm_exact(w: float, km: float, kg: float, p: Fraction, fsm: float) -
     kg_virtual = (W * KG + FSM) / (W - p)
     moment = (W - p) * KM - W * KG - FSM
     return VirtualGM(
-        upthrust_t=float(p),
-        gm_initial_m=float(gm0),
-        loss_method1_m=float(loss1),
-        gm_method1_m=float(moment / W),
-        rise_of_g_method2_m=float(kg_virtual - KG),
-        gm_method2_m=float(KM - kg_virtual),
-        righting_moment_per_rad_t_m=float(moment),
+        upthrust_t=_result(p),
+        gm_initial_m=_result(gm0),
+        loss_method1_m=_result(loss1),
+        gm_method1_m=_result(moment / W),
+        rise_of_g_method2_m=_result(kg_virtual - KG),
+        gm_method2_m=_result(moment / (W - p)),
+        righting_moment_per_rad_t_m=_result(moment),
         stable=moment > 0,
-    )
+    ), moment
 
 
 @dataclass(frozen=True)
@@ -234,8 +234,8 @@ def critical_instant(
     Draught marks are at the perpendiculars and the after block is
     ``after_block_from_aft_m`` forward of the after perpendicular (0 for a block
     under the stern post). The level draught at the critical instant is the
-    arrival draught aft less the parallel rise P / TPC and less the trim change at
-    the after perpendicular, t * LCF / L (Barrass, drydocking).
+    arrival draught aft less the parallel rise P / (100 * TPC) and less the trim change at
+    the after perpendicular, t * LCF / L.
 
     ``km_critical_m`` is KM at that draught; the caller reads it from the
     hydrostatic tables once the draught is known (``box_hydrostatics`` for a box).
@@ -253,18 +253,15 @@ def critical_instant(
         raise ValueError("after_block_from_aft_m must lie aft of the centre of flotation")
     tpc = _positive("tpc_t_per_cm", tpc_t_per_cm)
     t_aft = _positive("draught_aft_m", draught_aft_m)
-    critical_instant_upthrust(mctc_t_m_per_cm, trim_m, lcf - block)  # validates MCTC, trim
+    trim = _real("trim_m", trim_m)
+    p = _upthrust(mctc_t_m_per_cm, trim, lcf - block)
     w = _positive("displacement_t", displacement_t)
     km = _positive("km_critical_m", km_critical_m)
     kg = _nonnegative("kg_m", kg_m)
     fsm = _nonnegative("free_surface_moment_t_m", free_surface_moment_t_m)
-    # P from the unrounded P = 100 * MCTC * t / l, so the P < W check, the sign
-    # and the limit comparison are all exact.
-    p_exact = 100 * _q(mctc_t_m_per_cm) * _q(trim_m) / (_q(lcf) - _q(block))
-    v = _virtual_gm_exact(w, km, kg, p_exact, fsm)
-    p = v.upthrust_t
-    parallel = p / (tpc * 100.0)
-    trim_aft = float(trim_m) * lcf / length
+    v, moment = _virtual_gm_exact(w, km, kg, p, fsm)
+    parallel = p / (tpc * 100)
+    trim_aft = trim * lcf / length
     t_crit = t_aft - parallel - trim_aft
     if t_crit <= 0.0:
         raise ValueError("draught at the critical instant is not positive: the inputs are "
@@ -272,19 +269,13 @@ def critical_instant(
     passes = None
     if gm_limit_m is not None:
         limit = _real("gm_limit_m", gm_limit_m)
-        # Compare the common righting moment, (W - P) * KM - W * KG - FSM, with
-        # W * limit (method 1, GM_1 = moment / W) in exact arithmetic from the
-        # unrounded P, and require a positive moment: a neutral ship does not pass.
-        W = _q(w)
-        moment = ((W - p_exact) * _q(km_critical_m) - W * _q(kg_m)
-                  - _q(free_surface_moment_t_m))
-        passes = moment > 0 and moment >= W * _q(limit)
+        passes = v.stable and moment >= w * limit
     return CriticalInstant(
-        upthrust_t=p,
-        draught_initial_aft_m=t_aft,
-        draught_critical_m=t_crit,
-        reduction_parallel_m=parallel,
-        reduction_trim_aft_m=trim_aft,
+        upthrust_t=v.upthrust_t,
+        draught_initial_aft_m=_result(t_aft),
+        draught_critical_m=_result(t_crit),
+        reduction_parallel_m=_result(parallel),
+        reduction_trim_aft_m=_result(trim_aft),
         virtual=v,
         passes=passes,
     )
@@ -302,11 +293,9 @@ def max_trim_for_critical_gm(
     """Largest arrival trim (m, by the stern) that keeps method-1 GM >= ``gm_min_m``.
 
     Inverts P = (GM_initial - GM_min) * W / KM and t = P * l / (100 * MCTC). KM is
-    held at the value given; the textbooks do the same. Returns 0.0 when the
-    initial GM is already at or below the minimum. The result is the boundary in
-    float arithmetic: fed back to ``critical_instant`` with the same limit it can
-    fall short by a relative 1e-14, so round it down (to the millimetre, say)
-    before use as an operating limit.
+    held at the value given. A nonpositive limit still requires positive GM.
+    Return zero if no positive trim qualifies. Round down when necessary so
+    the returned trim respects the same moment check as critical_instant.
     """
     w = _positive("displacement_t", displacement_t)
     km = _positive("km_m", km_m)
@@ -316,10 +305,15 @@ def max_trim_for_critical_gm(
     gm_min = _real("gm_min_m", gm_min_m)
     fsm = _nonnegative("free_surface_moment_t_m", free_surface_moment_t_m)
     gm0 = km - kg - fsm / w
-    if gm0 <= gm_min:
+    margin = gm0 - max(gm_min, 0)
+    if margin <= 0:
         return 0.0
-    p_allowed = (gm0 - gm_min) * w / km
-    return p_allowed * lever / (100.0 * mctc)
+    boundary = margin * w * lever / (100 * mctc * km)
+    trim = _result(boundary)
+    reported = Fraction(repr(trim))
+    if reported > boundary or (gm_min <= 0 and reported == boundary):
+        trim = math.nextafter(trim, 0.0)
+    return trim
 
 
 # --------------------------------------------------------------------------
@@ -357,19 +351,19 @@ def box_hydrostatics(
     kg = _nonnegative("kg_m", kg_m)
     rho = _positive("rho_t_m3", rho_t_m3)
     w = rho * length * breadth * t
-    kb = t / 2.0
-    bm = breadth**2 / (12.0 * t)
-    bml = length**2 / (12.0 * t)
+    kb = t / 2
+    bm = breadth**2 / (12 * t)
+    bml = length**2 / (12 * t)
     gml = kb + bml - kg
     return BoxHydrostatics(
-        draught_m=t,
-        displacement_t=w,
-        tpc_t_per_cm=rho * length * breadth / 100.0,
-        kb_m=kb,
-        bm_m=bm,
-        km_m=kb + bm,
-        bml_m=bml,
-        mctc_t_m_per_cm=w * gml / (100.0 * length),
+        draught_m=_result(t),
+        displacement_t=_result(w),
+        tpc_t_per_cm=_result(rho * length * breadth / 100),
+        kb_m=_result(kb),
+        bm_m=_result(bm),
+        km_m=_result(kb + bm),
+        bml_m=_result(bml),
+        mctc_t_m_per_cm=_result(w * gml / (100 * length)),
     )
 
 
@@ -420,26 +414,30 @@ def section_on_blocks(
     h = _nonnegative("water_over_keel_m", water_over_keel_m)
     fsm = _nonnegative("free_surface_moment_t_m", free_surface_moment_t_m)
     rho = _positive("rho_t_m3", rho_t_m3)
-    t_lift = mass / (rho * length * breadth)
-    afloat_hs = box_hydrostatics(length, breadth, t_lift, kg, rho)
-    gm_afloat = afloat_hs.km_m - kg - fsm / mass
+    tonnes_per_m = rho * length * breadth
+    t_lift = mass / tonnes_per_m
+    # Keep KM exact at both depths. A rounded KM can hide neutral stability.
+    gm_afloat = _result(t_lift / 2 + breadth**2 / (12 * t_lift) - kg - fsm / mass)
+    depth, lift = _result(h), _result(t_lift)
     notes = []
-    if gm_afloat <= 0.0:
+    if gm_afloat == 0:
+        notes.append("free-floating GM at lift-off is not positive: neutral initial stability")
+    elif gm_afloat < 0:
         notes.append("free-floating GM at lift-off is not positive: the section "
                      "would loll or capsize when it leaves the blocks")
     if h >= t_lift:
-        return SectionOnBlocks(h, t_lift, 0.0, True, None, gm_afloat, "; ".join(notes))
+        return SectionOnBlocks(depth, lift, 0.0, True, None, gm_afloat, "; ".join(notes))
     if h == 0.0:
         notes.append("no water over the keel: the section is carried wholly by the "
                      "blocks; virtual GM is not defined")
-        return SectionOnBlocks(h, t_lift, mass, False, None, gm_afloat, "; ".join(notes))
-    p = mass - rho * length * breadth * h
-    km = box_hydrostatics(length, breadth, h, kg, rho).km_m
-    v = virtual_gm(mass, km, kg, p, fsm)
+        return SectionOnBlocks(depth, lift, _result(mass), False, None, gm_afloat, "; ".join(notes))
+    p = mass - tonnes_per_m * h
+    km = h / 2 + breadth**2 / (12 * h)
+    v, _ = _virtual_gm_exact(mass, km, kg, p, fsm)
     if not v.stable:
         notes.append("righting moment on the blocks is not positive: side support is "
                      "needed at this water depth")
-    return SectionOnBlocks(h, t_lift, p, False, v, gm_afloat, "; ".join(notes))
+    return SectionOnBlocks(depth, lift, v.upthrust_t, False, v, gm_afloat, "; ".join(notes))
 
 
 # --------------------------------------------------------------------------
@@ -495,25 +493,29 @@ def dock_at_critical_instant(
     fsm = _nonnegative("free_surface_moment_t_m", free_surface_moment_t_m)
     rho = _positive("rho_t_m3", rho_t_m3)
 
-    dp = dock.pontoon_depth_m
+    dp = _positive("pontoon_depth_m", dock.pontoon_depth_m)
     z_blocks = dp + hb
     draft = z_blocks + tc
-    if draft > dock.wall_top_m:
+    if draft > _positive("wall_top_m", dock.wall_top_m):
         raise ValueError("critical dock draft is above the top of the wing walls")
-    length, b, w = dock.length_m, dock.breadth_m, dock.wall_width_m
+    length = _positive("length_m", dock.length_m)
+    b = _positive("breadth_m", dock.breadth_m)
+    w = _positive("wall_width_m", dock.wall_width_m)
+    light = _positive("lightship_t", dock.lightship_t)
+    light_kg = _positive("lightship_kg_m", dock.lightship_kg_m)
     v_p = length * b * dp
     t_w = draft - dp
-    v_w = 2.0 * length * w * t_w
+    v_w = 2 * length * w * t_w
     volume = v_p + v_w
-    kb = (v_p * dp / 2.0 + v_w * (dp + t_w / 2.0)) / volume
-    waterplane = "walls only"
-    bm = _wall_second_moment(dock) / volume
+    kb = (v_p * dp / 2 + v_w * (dp + t_w / 2)) / volume
+    # Waterplane inertia of the full rectangle less the clear opening.
+    bm = length * (b**3 - (b - 2 * w)**3) / (12 * volume)
     disp = rho * volume
-    ballast = disp - dock.lightship_t - p
+    ballast = disp - light - p
     notes = []
     if ballast < 0.0:
         notes.append("negative ballast: the dock cannot float this deep with this load")
-    weight_moment = (dock.lightship_t * dock.lightship_kg_m + max(ballast, 0.0) * kg_b
+    weight_moment = (light * light_kg + max(ballast, 0) * kg_b
                      + p * z_blocks)
     kg = weight_moment / disp
     fsc = fsm / disp
@@ -523,20 +525,20 @@ def dock_at_critical_instant(
         notes.append("dock fluid GM is not positive at the critical draught")
     system = None
     if ship_righting_moment_per_rad_t_m is not None:
-        system = moment + _real("ship_righting_moment_per_rad_t_m",
-                                ship_righting_moment_per_rad_t_m)
+        ship_moment = _real("ship_righting_moment_per_rad_t_m", ship_righting_moment_per_rad_t_m)
+        system = _result(moment + ship_moment)
     return DockAtCriticalInstant(
-        dock_draft_m=draft,
-        waterplane=waterplane,
-        displacement_t=disp,
-        ballast_t=ballast,
-        block_load_height_m=z_blocks,
-        kb_m=kb,
-        bm_m=bm,
-        kg_m=kg,
-        free_surface_correction_m=fsc,
-        gm_fluid_m=gm,
-        righting_moment_per_rad_t_m=moment,
+        dock_draft_m=_result(draft),
+        waterplane="walls only",
+        displacement_t=_result(disp),
+        ballast_t=_result(ballast),
+        block_load_height_m=_result(z_blocks),
+        kb_m=_result(kb),
+        bm_m=_result(bm),
+        kg_m=_result(kg),
+        free_surface_correction_m=_result(fsc),
+        gm_fluid_m=_result(gm),
+        righting_moment_per_rad_t_m=_result(moment),
         system_righting_moment_per_rad_t_m=system,
         feasible=ballast >= 0.0,
         note="; ".join(notes),
@@ -560,15 +562,26 @@ def ballasting_free_surface_moment(
     fractions outside [0, 1] are rejected.
     """
     rho = _positive("rho_t_m3", rho_t_m3)
-    total = 0.0
-    for tank in tanks:
-        if len(tank) != 3:
+    invalid = (str, bytes, bytearray, Mapping)
+    if isinstance(tanks, invalid):
+        raise ValueError("tanks must be an iterable of tank triples")
+    try:
+        rows = iter(tanks)
+    except TypeError as exc:
+        raise ValueError("tanks must be an iterable of tank triples") from exc
+    total = Fraction(0)
+    for tank in rows:
+        if isinstance(tank, invalid):
             raise ValueError("each tank is (length_m, breadth_m, fill_fraction)")
-        length = _positive("tank length", tank[0])
-        breadth = _positive("tank breadth", tank[1])
-        fill = _real("fill_fraction", tank[2])
-        if not 0.0 <= fill <= 1.0:
-            raise ValueError(f"fill_fraction must lie in [0, 1], got {tank[2]!r}")
-        if 0.0 < fill < 1.0:
-            total += length * breadth**3 / 12.0
-    return rho * total
+        try:
+            length_m, breadth_m, fraction = tank
+        except (TypeError, ValueError) as exc:
+            raise ValueError("each tank is (length_m, breadth_m, fill_fraction)") from exc
+        length = _positive("tank length", length_m)
+        breadth = _positive("tank breadth", breadth_m)
+        fill = _real("fill_fraction", fraction)
+        if not 0 <= fill <= 1:
+            raise ValueError(f"fill_fraction must lie in [0, 1], got {fraction!r}")
+        if 0 < fill < 1:
+            total += length * breadth**3 / 12
+    return _result(rho * total)
