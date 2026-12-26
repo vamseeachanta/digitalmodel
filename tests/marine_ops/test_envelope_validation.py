@@ -277,3 +277,40 @@ def test_empty_result_is_refused_by_every_reader(tmp_path):
                  lambda: module.plot_envelopes({'transit': empty}, tmp_path / 'empty.png')):
         with pytest.raises(ValueError, match='unevaluated'):
             read()
+
+
+def test_one_shot_limits_are_checked_and_applied_once():
+    """B2 gives 2 × 0.9 × 3 = 5.4 m, even for a single pass over the criteria."""
+    op = OPERATIONS['transit']
+    result = operation_envelope(full_rao(), replace(op, limits=iter(op.limits)), tp_range_s=[12.])
+    assert result.hs_limit_at(12.) == pytest.approx(5.4)
+    for limits in [iter(()), iter([MotionLimit('heave', -1., 'm')])]:
+        with pytest.raises(ValueError, match='limit'):
+            operation_envelope(full_rao(), replace(op, limits=limits), tp_range_s=[12.])
+
+
+def test_large_heading_keeps_the_nearest_column():
+    """B5 gives 7 × 10^18 mod 360 = 160°, 20° from 180° within the 22.5° tolerance."""
+    rao = full_rao()
+    rao.heave.magnitude[:, -1] = 2.
+    point = operation_envelope(rao, 'transit', headings=[7e18], tp_range_s=[12.]).points[0]
+    assert point.governing_heading_deg == 180.
+    assert point.hs_limit_m == pytest.approx(2.7)
+
+
+@pytest.mark.parametrize('bad', [np.nan, True])
+def test_heading_column_refuses_invalid_target_and_grid(bad):
+    from digitalmodel.marine_ops.envelope_numerics import heading_column
+
+    with pytest.raises((TypeError, ValueError), match='heading'):
+        heading_column([0., 45.], bad)
+    with pytest.raises((TypeError, ValueError), match='heading'):
+        heading_column([0., bad], 0.)
+
+
+def test_heading_column_includes_half_step():
+    from digitalmodel.marine_ops.envelope_numerics import heading_column
+
+    assert heading_column([0., 45.], 67.5) == 1
+    with pytest.raises(ValueError, match='heading'):
+        heading_column([0., 45.], 67.500001)

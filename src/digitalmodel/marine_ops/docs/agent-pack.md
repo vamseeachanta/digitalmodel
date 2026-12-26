@@ -141,22 +141,22 @@ is in `tests/marine_ops/`. The maintainer reviews this matrix.
 
 | ID | Package function | Output or behaviour | Executable checks | Disposition |
 |---|---|---|---|---|
-| S01 | `EnvelopeResult.hs_limit_at()` | An exact period (1e-9 s) returns its limit; an absent or unavailable period returns None | `test_envelope_to_dict_roundtrips_points`, `test_bad_period_does_not_abort_good_periods` | Implemented; None is the intended sentinel |
+| S01 | `EnvelopeResult.hs_limit_at()` | A period within a strict tolerance of 1e-9 s returns its limit; an absent or unavailable period returns None | `test_envelope_to_dict_roundtrips_points`, `test_bad_period_does_not_abort_good_periods` | Implemented; None is the intended sentinel |
 | S02 | `EnvelopeResult.to_dict()` | A result with no points, or an unknown point state, raises ValueError in every reader | `test_empty_result_is_refused_by_every_reader`, `test_consumers_reject_unevaluated_point` | Implemented |
 | S03 | `operation_envelope()` | An empty Tp or heading grid raises; only None selects a default grid | `test_invalid_calculation_inputs` | Implemented |
 | S04 | `operation_envelope()` | `status` separates evaluated, capped (DOF `cap`, null heading) and insufficient_coverage | `test_valid_zero_response_is_explicitly_capped_and_json_finite`, `test_no_band_overlap_has_explicit_response_status` | Implemented |
-| S05 | `validate_operation()` | Unknown or miscased DOFs and missing components raise | `test_invalid_criterion`, `test_empty_criteria_and_missing_required_component` | Implemented |
-| S06 | `validate_component()` | A valid zero response is capped; non-finite or negative RAO data raise | `test_valid_zero_response_is_explicitly_capped_and_json_finite`, `test_nonfinite_rao_is_not_silently_dropped` | Implemented |
+| S05 | `operation_envelope()` | Unknown or miscased DOFs and missing components raise | `test_invalid_criterion`, `test_empty_criteria_and_missing_required_component` | Implemented |
+| S06 | `validate_component()` | Zero magnitudes are valid. Non-finite or negative magnitudes raise | `test_valid_zero_response_is_explicitly_capped_and_json_finite`, `test_nonfinite_rao_is_not_silently_dropped` | Implemented |
 | S07 | `_significant_response()` | A non-finite or negative zeroth moment raises | `test_nonfinite_response_moment_rejected` | Implemented |
 | S08 | `plot_envelopes()` | None only when top-level matplotlib is absent; other errors propagate | `test_missing_optional_plotter_returns_none`, `test_transitive_import_error_propagates`, `test_import_initialization_error_propagates` | Implemented |
 | S09 | `plot_envelopes()` | Empty or mixed-vessel selections raise before the plotter is imported | `test_empty_or_mixed_selection_is_rejected_without_plotter` | Implemented |
 | S10 | `envelope_for_operations()` | Empty selections and repeated keys raise before calculation | `test_empty_operations_rejected_before_calculation`, `test_repeated_operation_key_rejected_before_calculation` | Implemented |
 | S11 | `finite_grid()` | Grids and RAO arrays refuse text, booleans, complex, masked, time and non-finite entries; no locale parsing | `test_non_real_inputs_are_refused_by_name`, `test_nonfinite_rao_is_not_silently_dropped` | Implemented |
-| S12 | `heading_column()` | Circular distance within half the smallest heading step; otherwise raises | `test_circular_heading_and_incomplete_heading_domain`, `test_heading_tolerance_includes_wrap_step` | Implemented |
-| S13 | `response_evidence()` | Over 1% held-edge share is unavailable; else `citation_sidecar.out_of_band` gives the zero-continuation ratio 1/sqrt(1-f); unseen resonance unbounded | `test_inadequate_band_is_rejected`, `test_out_of_band_sensitivity_matches_explicit_zero_continuation` | Denies design qualification; qualified RAO data needed |
+| S12 | `heading_column()` | Circular distance within half the smallest heading step; otherwise raises | `test_circular_heading_and_incomplete_heading_domain`, `test_heading_tolerance_includes_wrap_step`, `test_large_heading_keeps_the_nearest_column`, `test_heading_column_includes_half_step` | Implemented |
+| S13 | `response_evidence()` | Over 1% held-edge share is unavailable; else `citation_sidecar.out_of_band` gives the zero-continuation ratio 1/sqrt(1-f); unseen resonance unbounded | `test_inadequate_band_is_rejected`, `test_out_of_band_sensitivity_matches_explicit_zero_continuation`, `test_evidence_distinguishes_empty_points_from_coverage_gaps` | Denies design qualification; qualified RAO data needed |
 | S14 | `response_evidence()` | Units are checked; `citation_sidecar.conventions` records no origin, heading or phase convention as NOT_EVALUATED | `test_declared_units_survive_roundtrip_and_are_rejected`, `test_sidecar_denies_qualification_without_rao_conventions` | Denies design qualification; RAO convention evidence needed |
 | S15 | `positive()` | Alpha, limits, reference Hs, gamma and cap refuse non-real, non-finite and out-of-range values; NumPy integers work | `test_invalid_alpha`, `test_invalid_limit`, `test_non_real_inputs_are_refused_by_name`, `test_numpy_integer_inputs_keep_the_hand_value` | Implemented |
-| S16 | `resolve_operation()` | Unknown keys raise KeyError; custom `Operation` objects get the catalogue's checks | `test_unknown_operation_raises`, `test_invalid_alpha`, `test_empty_criteria_and_missing_required_component` | Implemented |
+| S16 | `operation_envelope()` | Unknown keys raise KeyError; custom `Operation` objects get the catalogue's checks | `test_unknown_operation_raises`, `test_invalid_alpha`, `test_empty_criteria_and_missing_required_component`, `test_one_shot_limits_are_checked_and_applied_once` | Implemented |
 
 Conventions (S14): RAOSet declares no reference origin, heading-direction or
 phase convention. Only magnitudes are used, so phase does not enter. Rotation
@@ -164,6 +164,9 @@ amplitudes are the same at every point of a rigid body; translations depend on
 the reference point, so `origin_dependent_dofs` lists the translational criteria.
 The all-heading minimum does not depend on how headings are labelled; a
 selected or reported heading is in the supplied data's convention.
+The record retains only the public labels AQWA, OrcaWave and parametric.
+Other tool names become null. The record indicates whether a source file
+was declared without publishing the path.
 
 Out-of-band (S13): if the true response outside the RAO band lies between zero
 and the held edge, each evaluated limit H lies in [H, H/sqrt(1-f)], f being the

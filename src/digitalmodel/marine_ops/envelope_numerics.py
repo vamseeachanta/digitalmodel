@@ -28,16 +28,17 @@ def validate_operation(op):
     alpha = positive(op.alpha, 'alpha')
     if alpha > 1:
         raise ValueError('alpha must be <= 1')
-    if not op.limits:
+    limits = tuple(op.limits)
+    if not limits:
         raise ValueError('operation must contain motion limits')
-    for limit in op.limits:
+    for limit in limits:
         if limit.dof not in DOF_UNITS:
             raise ValueError(f'unknown DOF: {limit.dof}')
         if limit.unit != DOF_UNITS[limit.dof]:
             raise ValueError(f'invalid motion unit for {limit.dof}: {limit.unit}')
     return replace(op, alpha=alpha, limits=tuple(
         replace(limit, max_significant=positive(limit.max_significant, 'motion limit'))
-        for limit in op.limits))
+        for limit in limits))
 
 
 def validate_component(component, dof):
@@ -120,8 +121,11 @@ def extrapolated_fraction(component, omega, density, rao_on_omega):
 
 def heading_column(available, target):
     """Circular distance, bounded by half the smallest observed step (B5)."""
-    angles = np.asarray(available) % 360
-    distance = np.abs((angles - target + 180) % 360 - 180)
+    from digitalmodel.common.validate import finite
+
+    angles = finite_grid(available, 'headings') % 360
+    target = finite('heading', target)
+    distance = np.abs((angles - (target % 360) + 180) % 360 - 180)
     column = int(np.argmin(distance))
     sorted_angles = np.sort(angles)
     steps = np.diff(np.r_[sorted_angles, sorted_angles[0] + 360])
@@ -141,13 +145,31 @@ def response_evidence(rao_set, op, points):
     limit H lies in [H, H/sqrt(1-f)], f the largest evaluated fraction, to
     quadrature accuracy. An unseen out-of-band resonance is not bounded.
     """
-    fractions = [p.extrapolated_energy_fraction for p in points if p.evaluated]
-    worst = max(fractions) if fractions else None
+    from digitalmodel.common.validate import in_range
+
+    points = tuple(points)
+    if not points:
+        raise ValueError('response evidence requires envelope points')
+    fractions = []
+    for point in points:
+        fraction = in_range('extrapolated energy fraction', point.extrapolated_energy_fraction, 0, 1)
+        if point.evaluated is True and point.status in ('evaluated', 'capped'):
+            if fraction > MAX_EXTRAPOLATED_ENERGY:
+                raise ValueError('evaluated fraction exceeds coverage limit')
+            fractions.append(fraction)
+        elif (point.evaluated is not False or point.status != 'insufficient_coverage'
+              or fraction <= MAX_EXTRAPOLATED_ENERGY):
+            raise ValueError('inconsistent coverage status')
+    worst = max(fractions, default=None)
+    # Only public solver labels may enter an embedded pamphlet record.
+    tool = rao_set.analysis_tool
+    if not isinstance(tool, str) or tool not in ('AQWA', 'OrcaWave', 'parametric'):
+        tool = None
     return {
         'conventions': {
             'status': 'NOT_EVALUATED',
             'reason': 'RAOSet declares no reference origin or heading convention.',
-            'analysis_tool': rao_set.analysis_tool,
+            'analysis_tool': tool,
             'source_file_declared': rao_set.source_file is not None,
             'reference_origin': None, 'heading_convention': None,
             'phase_convention': None, 'phase_used': False,

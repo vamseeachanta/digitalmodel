@@ -77,23 +77,27 @@ def test_private_rao_source_file_stays_out_of_sidecar_and_html(tmp_path):
     reach either. The record keeps only whether a path was declared.
     """
     rao = _synthetic_rao_set()
-    rao.source_file = "/projects/PRIVATE-CLIENT/B9999/HLV-A/vessel.lis"
+    rao.source_file = "synthetic-path/vessel.lis"
+    rao.analysis_tool = "synthetic-path/solver"
     artifact = _write_rao_artifact(tmp_path, rao)
     envelopes = calc.compute_envelopes("vessel", ["transit"], [12.0], rao_artifact=artifact)
     assert envelopes, "no envelope computed"
     for env in envelopes.values():
         conventions = env["citation_sidecar"]["conventions"]
         assert conventions["source_file_declared"] is True
+        assert conventions["analysis_tool"] is None
         assert "source_file" not in conventions
-        assert "PRIVATE-CLIENT" not in json.dumps(env)
+        assert "synthetic-path" not in json.dumps(env)
     cfg = yaml.safe_load(BASE_CONFIG.read_text())
     cfg["installation_pamphlet"].update(
         output_dir=str(tmp_path / "out"),
-        completed_runs=[{"run_id": "vessel", "input": "PRIVATE-CASE/input.yml",
+        vessel_run_tokens=["synthetic-run"],
+        completed_runs=[{"run_id": "vessel", "input": "synthetic-run/input.yml",
                          "rao_artifact": str(artifact)}],
     )
-    router(cfg)
+    result = router(cfg)["installation_pamphlet"]["result"]
+    assert result["rao_artifact"] == str(artifact)
     html = Path(cfg["outputs"]["pamphlet_html"]).read_text(encoding="utf-8")
-    assert "citation_sidecar" in html or "conventions" in html
-    assert "PRIVATE-CLIENT" not in html
+    assert "source_file_declared" in html
+    assert "synthetic-path" not in html
     assert "vessel.lis" not in html

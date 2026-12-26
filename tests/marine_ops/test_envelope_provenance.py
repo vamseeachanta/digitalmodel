@@ -167,3 +167,31 @@ def test_out_of_band_sensitivity_matches_explicit_zero_continuation():
     assert (record["status"], record["continuation"]) == ("NOT_EVALUATED", "held_edge")
     assert record["unseen_resonance_bounded"] is False
     assert zero.citation_sidecar["out_of_band"]["max_extrapolated_energy_fraction"] == 0.0
+
+
+@pytest.mark.parametrize("fraction", [float("nan"), None, False, True, -1., .010001, 1., 1e308])
+def test_evidence_checks_each_evaluated_fraction(fraction):
+    from digitalmodel.marine_ops.envelope_numerics import response_evidence
+
+    rao, op = full_rao(), OPERATIONS["transit"]
+    point = operation_envelope(rao, op, tp_range_s=[12.]).points[0]
+    with pytest.raises((TypeError, ValueError), match="fraction"):
+        response_evidence(rao, op, [point, replace(point, extrapolated_energy_fraction=fraction)])
+
+
+def test_evidence_distinguishes_empty_points_from_coverage_gaps():
+    from digitalmodel.marine_ops.envelope_numerics import response_evidence
+
+    rao, op = full_rao(), OPERATIONS["transit"]
+    point = operation_envelope(rao, op, tp_range_s=[12.]).points[0]
+    gap = replace(point, status="insufficient_coverage", evaluated=False, hs_limit_m=None,
+                  governing_heading_deg=None, extrapolated_energy_fraction=1.)
+    edge = replace(point, extrapolated_energy_fraction=.01)
+    assert response_evidence(rao, op, [gap])["out_of_band"]["zero_continuation_hs_ratio_max"] is None
+    # B4 at the inclusive gate gives sqrt(100/99).
+    record = response_evidence(rao, op, [gap, edge, point])["out_of_band"]
+    assert record["zero_continuation_hs_ratio_max"] == pytest.approx(1.005037815259212)
+    with pytest.raises(ValueError, match="points"):
+        response_evidence(rao, op, [])
+    with pytest.raises(ValueError, match="coverage"):
+        response_evidence(rao, op, [replace(gap, extrapolated_energy_fraction=0.)])
