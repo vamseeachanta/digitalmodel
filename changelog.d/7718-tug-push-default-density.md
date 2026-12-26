@@ -1,0 +1,1 @@
+- Tug push alongside defaults to the tug toolkit air density (1.222 kg/m³, DNV-OS-C301) and sea-water density, so its default wind force in tf matches `required_bollard_pull` (part of #7718).

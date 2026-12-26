@@ -54,6 +54,7 @@ References
 """
 
 import math
+import numbers
 from enum import Enum
 from pathlib import Path
 from types import MappingProxyType
@@ -225,7 +226,8 @@ class SNCurveRecord(BaseModel):
         Other bilinear curves switch at the stated endurance limit. Single-slope
         curves use the first segment throughout.
 
-        Raises :class:`UnconfirmedSNCurveError` for an unconfirmed curve.
+        Raises :class:`UnconfirmedSNCurveError` for an unconfirmed curve, and
+        ValueError or TypeError for NaN or non-numeric stress (#6489).
         """
         self.require_confirmed()
         return _bilinear_cycles(
@@ -295,8 +297,39 @@ def _bilinear_cycles(
     s_switch: Optional[float],
 ) -> Union[float, np.ndarray]:
     """Allowable cycles; m1 at and above ``s_switch``, m2 below it, and a
-    single slope when ``s_switch`` is ``None`` (see :func:`_switch_stress`)."""
-    S = np.asarray(stress_range, dtype=float)
+    single slope when ``s_switch`` is ``None`` (see :func:`_switch_stress`).
+
+    ``stress_range`` (MPa) must be a real number or an array of them: Python
+    or NumPy int/float, including an object-dtype array or pandas Series whose
+    elements are all such numbers and Python ints beyond int64. Zero and
+    negative stress give ``inf``. NaN raises ValueError; None, booleans, text,
+    dates, timedeltas (including np.timedelta64 and NaT) and other types
+    raise TypeError (#6489). A Python int beyond float range raises
+    OverflowError.
+    """
+    raw = np.asarray(stress_range)
+    if raw.dtype.kind == "O" and all(
+        isinstance(x, numbers.Real)
+        # np.timedelta64 subclasses np.signedinteger, so it passes
+        # numbers.Real; astype(float) would read 100 s as 100 MPa and NaT
+        # as -9.2e18 (N = inf).
+        and not isinstance(x, (bool, np.bool_, np.timedelta64))
+        for x in raw.flat
+    ):
+        try:
+            raw = raw.astype(float)
+        except OverflowError:
+            raise OverflowError(
+                "stress_range is too large to convert to float"
+            ) from None
+    if raw.dtype.kind not in "iuf":
+        raise TypeError(
+            f"stress_range must be real numbers in MPa, got {type(stress_range).__name__}"
+            f" (dtype {raw.dtype})"
+        )
+    S = raw.astype(float)
+    if np.isnan(S).any():
+        raise ValueError("stress_range must not contain NaN")
     scalar = S.ndim == 0
     S = np.atleast_1d(S)
 

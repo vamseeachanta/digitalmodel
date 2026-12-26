@@ -1,0 +1,192 @@
+description: Rigid whole-system mass properties, centre of buoyancy and mooring geometry of the NREL 5
+  MW turbine on the ITI Energy barge, read or derived from the OpenFAST regression-test inputs.
+reference_commit: dd5feaaaa500ba7283140107806300d551cff0a7
+retrieved: '2026-12-26'
+extraction: scripts/fowt/extract_iti_barge_system_data.py
+source_sha256:
+  glue-codes/openfast/5MW_ITIBarge_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_ITIBarge4_ElastoDyn.dat: 7a99787c90895eddab26e83e15feaa068c8265d1250d88a325e40b669aea38ba
+  glue-codes/openfast/5MW_ITIBarge_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_ITIBarge4_ElastoDyn_Tower.dat: a59234011910f31093c4438b75cd0a62028768fcb70ed5c36d5ce95d6c800dcf
+  glue-codes/openfast/5MW_Baseline/NRELOffshrBsline5MW_Blade.dat: 615b5352843f118e85c02616f8a0ae401e34c1df07d6dd3ed6f77bdd3d4198b5
+  glue-codes/openfast/5MW_ITIBarge_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_ITIBarge4_HydroDyn.dat: a2a09288842e9adf3229c96feaee95d1a819f11b16da6aa9b90ac18a0b76fe92
+  glue-codes/openfast/5MW_ITIBarge_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_ITIBarge4_MAP.dat: 04e8b857b7f0302a60ac21c1169ac3f1b5663c7a15f43a14948c98c3257bf64b
+system:
+  mass:
+    value: 6149066.721517916
+    unit: kg
+    source: aggregation of the components listed under system.components; M=sum(m), CG=sum(m r)/M, I_CG=sum(I_i
+      + m_i((d.d)I - d d^T))
+  center_of_gravity:
+    value:
+    - -0.023182381244998693
+    - 0.0
+    - 6.993442209623566
+    unit: m
+    source: aggregation of the components listed under system.components; M=sum(m), CG=sum(m r)/M, I_CG=sum(I_i
+      + m_i((d.d)I - d d^T))
+  inertia_cg:
+    value:
+    - - 3992541275.693942
+      - 0.0
+      - 12153123.161078349
+    - - 0.0
+      - 3977433970.476345
+      - 0.0
+    - - 12153123.161078349
+      - 0.0
+      - 1479012228.6253302
+    unit: kg m^2
+    source: aggregation of the components listed under system.components; M=sum(m), CG=sum(m r)/M, I_CG=sum(I_i
+      + m_i((d.d)I - d d^T))
+  components:
+  - name: platform including ballast
+    mass: 5452000.0
+    centre:
+    - 0.0
+    - 0.0
+    - -0.281768
+    inertia:
+    - - 726900000.0
+      - 0
+      - 0
+    - - 0
+      - 726900000.0
+      - 0
+    - - 0
+      - 0
+      - 1453900000.0
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_ITIBarge_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_ITIBarge4_ElastoDyn.dat;
+      PtfmMass, PtfmCMxt, PtfmCMyt, PtfmCMzt, PtfmRIner, PtfmPIner, PtfmYIner; products of inertia not
+      given; commit dd5feaaaa500ba7283140107806300d551cff0a7
+  - name: tower
+    mass: 347460.2316
+    centre:
+    - 0.0
+    - 0.0
+    - 38.06575982852134
+    inertia:
+    - - 217628528.01319277
+      - 0
+      - 0
+    - - 0
+      - 217628528.01319277
+      - 0
+    - - 0
+      - 0
+      - 0.0
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_ITIBarge_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_ITIBarge4_ElastoDyn_Tower.dat;
+      AdjTwMa x HtFract,TMassDen integrated between TowerBsHt and TowerHt; torsional inertia neglected;
+      commit dd5feaaaa500ba7283140107806300d551cff0a7
+  - name: nacelle
+    mass: 240000.0
+    centre:
+    - 1.9
+    - 0.0
+    - 89.35
+    inertia:
+    - - 1741490.0
+      - 0
+      - 0
+    - - 0
+      - 1741490.0
+      - 0
+    - - 0
+      - 0
+      - 1741490.0
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_ITIBarge_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_ITIBarge4_ElastoDyn.dat;
+      NacMass,NacCMxn,NacCMzn,NacYIner; Izz about the nacelle centre from NacYIner by the parallel-axis
+      theorem; Ixx and Iyy are not given and are assumed equal to Izz; commit dd5feaaaa500ba7283140107806300d551cff0a7
+  - name: rotor (hub and three blades)
+    mass: 109606.48991791577
+    centre:
+    - -5.460899345352782
+    - 0.0
+    - 90.04032678537449
+    inertia:
+    - - 38478043.84292657
+      - 0
+      - 0
+    - - 0
+      - 19239021.921463285
+      - 0
+    - - 0
+      - 0
+      - 19239021.921463285
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_ITIBarge_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_ITIBarge4_ElastoDyn.dat;
+      HubMass,HubIner,OverHang,Twr2Shft,ShftTilt,PreCone,TipRad,HubRad; blade BMassDen x AdjBlMs integrated;
+      transverse inertia taken as half the polar inertia (three-blade rotor); tilt rotation of the tensor
+      neglected; commit dd5feaaaa500ba7283140107806300d551cff0a7
+center_of_buoyancy:
+  value:
+  - 0.0
+  - 0.0
+  - -2.0
+  unit: m
+  source: 'OpenFAST/r-test; glue-codes/openfast/5MW_ITIBarge_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_ITIBarge4_HydroDyn.dat;
+    derived: centroid of the member cylinder below SWL (MEMBER JOINTS, CYLINDRICAL MEMBER CROSS-SECTION
+    PROPERTIES and MEMBERS tables); member volume 6400.0094 m^3, against PtfmVol0 6000 m^3: the difference
+    is not established; commit dd5feaaaa500ba7283140107806300d551cff0a7'
+fairleads:
+  value:
+  - - 20.0
+    - 20.0
+    - -4.0
+  - - 20.0
+    - 20.0
+    - -4.0
+  - - -20.0
+    - 20.0
+    - -4.0
+  - - -20.0
+    - 20.0
+    - -4.0
+  - - -20.000000000000004
+    - -19.999999999999996
+    - -4.0
+  - - -20.000000000000004
+    - -19.999999999999996
+    - -4.0
+  - - 19.999999999999996
+    - -20.000000000000004
+    - -4.0
+  - - 19.999999999999996
+    - -20.000000000000004
+    - -4.0
+  unit: m
+  source: OpenFAST/r-test; glue-codes/openfast/5MW_ITIBarge_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_ITIBarge4_MAP.dat;
+    nodes 2 and 4 (Vessel) of lines 1 and 2, rotated about z by 'repeat' to azimuths 0, 90, 180, 270 degree;
+    commit dd5feaaaa500ba7283140107806300d551cff0a7
+anchors:
+  value:
+  - - 386.92
+    - 171.985
+    - -150.0
+  - - 171.985
+    - 386.95
+    - -150.0
+  - - -171.98499999999999
+    - 386.92
+    - -150.0
+  - - -386.95
+    - 171.98500000000004
+    - -150.0
+  - - -386.92
+    - -171.98499999999996
+    - -150.0
+  - - -171.98500000000007
+    - -386.95
+    - -150.0
+  - - 171.98499999999993
+    - -386.9200000000001
+    - -150.0
+  - - 386.94999999999993
+    - -171.9850000000001
+    - -150.0
+  unit: m
+  source: OpenFAST/r-test; glue-codes/openfast/5MW_ITIBarge_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_ITIBarge4_MAP.dat;
+    nodes 1 and 3 (fix) of lines 1 and 2 at 'depth' (WtrDpth 150 m), rotated to azimuths 0, 90, 180, 270
+    degree; commit dd5feaaaa500ba7283140107806300d551cff0a7
+hull_length:
+  value: 45.1352
+  unit: m
+  source: OpenFAST/r-test; glue-codes/openfast/5MW_ITIBarge_DLL_WTurb_WavesIrr/NRELOffshrBsline5MW_ITIBarge4_HydroDyn.dat;
+    member diameter (PropD of set 1), used as the nominal VesselType length; commit dd5feaaaa500ba7283140107806300d551cff0a7

@@ -48,3 +48,25 @@ def test_missing_reading_ends_a_window():
 def test_sample_exactly_at_the_limit_is_calm():
     # The shared limit comparison: 1.5 m against a 1.5 m limit is inside.
     assert _pairs(window_spans([1.5, 1.6], 1.5, 3.0)) == [(0.0, 3.0)]
+
+
+@pytest.mark.parametrize("bad", [math.inf, -math.inf])
+def test_infinite_reading_is_refused_not_treated_as_missing(bad):
+    # #6414: an infinite Hs is a faulty input, not a missing reading (-99/NaN).
+    with pytest.raises(ValueError, match="infinite"):
+        window_spans([1.0, bad, 1.0], 1.5, 3.0)
+    with pytest.raises(ValueError, match="infinite"):
+        assess_weather_window([1.0, 1.0, bad, 1.0, 1.0], 1.5, 6.0, 3.0)
+
+
+@pytest.mark.parametrize("bad", [True, None, "1.0"])
+def test_non_numeric_reading_is_refused(bad):
+    with pytest.raises(ValueError, match="real number"):
+        window_spans([1.0, bad, 1.0], 1.5, 3.0)
+
+
+def test_numpy_scalars_are_accepted():
+    import numpy as np
+
+    hs = [np.int32(1), np.float32(1.0), np.int64(3), np.float64(np.nan), np.int32(1)]
+    assert _pairs(window_spans(hs, 1.5, 3.0)) == [(0.0, 6.0), (12.0, 3.0)]

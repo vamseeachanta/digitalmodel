@@ -1,0 +1,1 @@
+- Loadout ballast: a group exactly full or exactly empty now counts as within its range (it was refused by rounding); girder stages tied to within rounding name the first as governing (`marine_ops.installation.loadout_ballast`, follow-up to #6858).

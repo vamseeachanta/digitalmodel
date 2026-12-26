@@ -126,6 +126,13 @@ def _nonnegative(value: float, name: str) -> float:
     return value
 
 
+def _finite_result(value: float, name: str) -> float:
+    """Refuse a result that left the float range although every input was finite."""
+    if not isfinite(value):
+        raise ValueError(f'{name} is not finite: the inputs overflow the float range')
+    return value
+
+
 def _set_floats(inputs: object, validate: Callable[[float, str], float], *names: str) -> None:
     """Store Python floats before any arithmetic on fixed-width input scalars."""
     for name in names:
@@ -229,15 +236,20 @@ def compute_joint_properties(inputs: RiserJointInput) -> JointProperties:
         inputs.outer_diameter_m, bore, inputs.youngs_modulus_pa,
         inputs.poisson_ratio_dimensionless,
     )
+    totals = (
+        _finite_result(inputs.joint_count_dimensionless * inputs.joint_length_m, 'total_length_m'),
+        _finite_result(inputs.joint_count_dimensionless * inputs.dry_mass_per_joint_kg,
+                       'total_dry_mass_kg'),
+        _finite_result(inputs.joint_count_dimensionless * inputs.submerged_mass_per_joint_kg,
+                       'total_submerged_mass_kg'),
+        _finite_result(inputs.dry_mass_per_joint_kg / inputs.joint_length_m, 'dry_mass_kg_per_m'),
+        _finite_result(inputs.submerged_mass_per_joint_kg / inputs.joint_length_m,
+                       'submerged_mass_kg_per_m'),
+    )
     return JointProperties(
         bore, props.area, props.moment_of_inertia, props.polar_moment,
         props.axial_stiffness, props.bending_stiffness, props.torsional_stiffness,
-        inputs.joint_count_dimensionless * inputs.joint_length_m,
-        inputs.joint_count_dimensionless * inputs.dry_mass_per_joint_kg,
-        inputs.joint_count_dimensionless * inputs.submerged_mass_per_joint_kg,
-        inputs.dry_mass_per_joint_kg / inputs.joint_length_m,
-        inputs.submerged_mass_per_joint_kg / inputs.joint_length_m,
-        citations=inputs.citations,
+        *totals, citations=inputs.citations,
     )
 
 
@@ -262,8 +274,11 @@ class BuoyancyInput:
 def compute_buoyancy_diameter_m(inputs: BuoyancyInput) -> float:
     """Return sqrt(4*(m_dry-m_sub)/(pi*rho)+Di**2), with masses per metre."""
     loss = inputs.dry_mass_kg_per_m - inputs.submerged_mass_kg_per_m
-    return sqrt(loss * 4 / pi / inputs.water_density_kg_per_m3
-                + inputs.bore_diameter_m**2)
+    try:
+        squared = loss * 4 / pi / inputs.water_density_kg_per_m3 + inputs.bore_diameter_m**2
+    except OverflowError:
+        squared = float('inf')
+    return _finite_result(sqrt(squared), 'buoyancy diameter')
 
 
 def apparent_mass_from_ratio(
@@ -285,7 +300,7 @@ def mass_from_linear_density(linear_mass_kg_per_m: float, length_m: float) -> fl
     """Return m=mu*L with an explicit, nonnegative linear mass coefficient."""
     linear_mass_kg_per_m = _nonnegative(linear_mass_kg_per_m, 'linear_mass_kg_per_m')
     length_m = _positive(length_m, 'length_m')
-    return linear_mass_kg_per_m * length_m
+    return _finite_result(linear_mass_kg_per_m * length_m, 'mass')
 
 
 @dataclass(frozen=True)
@@ -358,4 +373,4 @@ class SoilResistanceInput:
 def compute_soil_pressure_pa(inputs: SoilResistanceInput) -> float:
     """Return q=p/D_ref in Pa for supplied line resistance p in N/m."""
     _v.finite("line_load_n_per_m", inputs.line_load_n_per_m)
-    return inputs.line_load_n_per_m / inputs.reference_diameter_m
+    return _finite_result(inputs.line_load_n_per_m / inputs.reference_diameter_m, 'soil pressure')
