@@ -6,7 +6,10 @@ the public OrcaFlex example B01 "Drilling riser" (Orcina, OrcaFlex 11.5e),
 whose converted copy is held in ``docs/domains/orcaflex/examples/modular/B01/``.
 Every number equals the example value times its unit factor
 (``SOURCE_FIELDS``); a test reads the example back so the two cannot drift.
-The example uses OrcaFlex SI units: m, te, kN and kPa.
+The example uses OrcaFlex SI units: m, te, kN and kPa. The row's
+``source_environment`` also holds the Dean stream wave's
+``wave_stream_function_order`` (B01: 5), which ``base_case_spec`` carries as
+``environment.wave.stream_function_order``.
 
 ``effective_mass_per_length`` is a closed-form hand check of the riser's
 effective (apparent) mass per metre, steel plus internal mud less displaced
