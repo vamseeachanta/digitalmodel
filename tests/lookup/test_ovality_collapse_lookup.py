@@ -271,7 +271,7 @@ def test_invariant_switch_cannot_silently_drop_axis_checks():
 
 
 @pytest.mark.parametrize("index, bad", [
-    (0, 1e90), (0, 1e4), (1, 2.0), (1, 1e90), (2, 1e20),
+    (0, 1e90), (1, 2.0), (1, 1e90), (2, 1e20),
     (2, 1e300), (2, 5e-324), (3, 5e-324),
 ])
 def test_cell_refuses_impossible_geometry_or_unresolved_pressures(index, bad):
@@ -279,6 +279,15 @@ def test_cell_refuses_impossible_geometry_or_unresolved_pressures(index, bad):
     args[index] = bad
     with pytest.raises(ValueError):
         oc.cell(*args)
+
+
+def test_cell_resolves_thin_wall_root_with_both_solvers():
+    # D/t = 1e4 was refused only while the strategy solver stopped at its
+    # absolute tolerance (audit 032, item 5). Both roots now agree.
+    c = oc.cell(1e4, 0.01, 450.0, 1.0)
+    for key in ("p_c_6009_mpa", "p_c_6009_st_mpa"):
+        assert c["p_c_floor_mpa"] == pytest.approx(c[key], rel=0.01)
+    assert 0 < c["p_c_mpa"] < c["p_el_mpa"]
 
 
 @pytest.mark.parametrize("status", [0, 1])
