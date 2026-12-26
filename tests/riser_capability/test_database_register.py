@@ -849,8 +849,8 @@ def test_wave_scatter_is_registered_with_resolved_citations(builder):
     row = rows[0]
     assert row["category"] == "Metocean"
     assert row["selector"] == "records"
-    # NDBC 44008 (2023, 1982-1995, 1999-2007, 2008-2013, 2015-2018 and 2019-2023), NDBC 42002, 42001 and 42040 (2019-2023), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
-    assert row["count"] == len(records) == 12
+    # NDBC 44008 (2023, 1982-1995, 1999-2007, 2008-2013, 2015-2018 and 2019-2023), NDBC 42002, 42001 and 42040 (2019-2023), NDBC 44017 (2015-2022), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
+    assert row["count"] == len(records) == 13
     assert row["unit"] == "buoy scatter diagrams"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
@@ -1251,6 +1251,17 @@ def test_mudmat_soil_reference_to_a_missing_database_row_is_refused(builder, tmp
     data_path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="P99"):
         builder.count_input(tmp_path, "data/mudmat_soil/data.json", "soils")
+
+
+# #7315: the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness catalogue is a register row.
+def test_pipe_soil_dynamic_stiffness_catalogue_is_registered_and_recounted(builder):
+    path = "data/pipe_soil_dynamic_stiffness/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    # Tables 7-5 and 7-6: three sand and six clay classes.
+    assert rows[0]["category"] == "Soil"
+    assert rows[0]["count"] == len(records) == 9
 
 
 # #7314: the ITTC 7.5-02-01-03 (2011) Tables 3, 4 and Appendix B seawater catalogue is a register row.

@@ -68,6 +68,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 40 | 2026-12-26 | Count the marine riser and tensioner rows of the nine cited drillships (#7293); resolve each source_key in the file's sources list. |
 | 41 | 2026-12-26 | Count the Hobbs (1984) Table 1 lateral buckling mode constants (#7299); resolve each citation_id in sources.yml. |
 | 42 | 2026-12-26 | Count the published top-tensioned riser design bases (#7292); resolve each record citation_id in sources.yml. |
+| 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |
 
 Table 1. Register revision history.
 
@@ -117,13 +118,14 @@ Table 1. Register revision history.
 | Soil | `data/mudmat_soil/data.json` | json | 3 | soil profiles | populated | row_id per parameter resolved in data/geotechnical/geotech_database.yaml | none |
 | Flexible riser configurations | `data/flexible_riser_configurations/data.json` | json | 10 | configuration records | populated | citation_id per row resolved in sources.yml | none |
 | Hybrid riser towers | `data/hybrid_riser_towers/data.json` | json | 1 | riser tower records | populated | citation_id per row resolved in sources.yml | none |
+| Soil | `data/pipe_soil_dynamic_stiffness/data.json` | json | 9 | soil classes | populated | citation_id per row resolved in sources.yml | none |
 | S-N, SCF, DFF | `data/fatigue/sn_curves.yaml` | yaml | 22 | curves | populated | file-level metadata.source only | none |
 | S-N, SCF, DFF | `data/riser_database/material_sn_scf_dff.csv` | csv | 3 | rows | populated | wiki_path, code_id | none |
 | Vessel RAOs | `data/rao_database.parquet` | parquet | 4 | rows | populated | sources in rao_database.manifest.json entries | none |
 | Metocean | `data/vessels/processed/metocean_criteria.csv` | csv | 7 | rows | populated | n_citations | none |
 | Metocean | `data/environmental_load_cases/data.json` | json | 16 | load-case rule rows | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/regional_metocean/data.json` | json | 17 | regions | populated | citation_id per region and nested entry resolved in sources.yml | none |
-| Metocean | `data/wave_scatter/data.json` | json | 12 | buoy scatter diagrams | populated | citation_id per row resolved in sources.yml | none |
+| Metocean | `data/wave_scatter/data.json` | json | 13 | buoy scatter diagrams | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/seawater_properties/data.json` | json | 81 | seawater property rows | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/marine_growth/data.json` | json | 4 | marine growth zones | populated | citation_id per row resolved in sources.yml | none |
 | Standards crosswalk | `data/riser_database/standards_crosswalk.csv` | csv | 5 | rows | populated | wiki_path, code_id, registry_revision | none |
