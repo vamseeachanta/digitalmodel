@@ -128,8 +128,8 @@ def test_moorings_reach_the_neutral_case_and_the_bridge(rows):
     assert names[2:] == ["Tether E", "Tether W", "Bridle NE", "Bridle SE", "Bridle NW",
                          "Bridle SW"]
     (pliant,) = expand_cases([rows["orcina-a02-pliant-s"]], waves=waves, vessel_offsets_m=[0.0])
-    with pytest.raises(ValueError, match="mid-water arch"):
-        to_modular_spec(pliant)
+    pliant_names = [line["name"] for line in to_modular_spec(pliant)["riser"]["lines"]]
+    assert pliant_names[2:4] == ["Tether East", "Tether West"]
 
 
 def _copy_with(tmp_path, change):

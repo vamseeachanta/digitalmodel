@@ -1,0 +1,18 @@
+# Economics module report
+
+The [module report](index.html) reviews `pipeline_cost_model` in
+`src/digitalmodel/economics` (revision A). It prices a synthetic 24 m pipe by hand through
+the steel, coating and weld base and the eight installed-cost categories,
+and sweeps the wall thickness. It records two fixed defects (F1, F2: an
+input whose category was not evaluated was dropped) and two open findings.
+
+Rebuild from the repository root:
+
+```sh
+uv run python scripts/reports/build_economics_module_report.py --output-dir docs/reports/modules/economics
+```
+
+The builder uses the standard library and the public module only. It writes
+`index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
+`tests/reporting/test_economics_module_report.py` checks the hand
+calculation against `results.json`, a byte-identical rebuild and the manifest.
