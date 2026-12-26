@@ -1,0 +1,1 @@
+- riser_fatigue: module report for the touchdown core with worked example, builder and rebuild test; assess_touchdown_fatigue refuses a design fatigue factor below 1 (#7867).

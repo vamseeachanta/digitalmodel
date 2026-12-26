@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the touchdown-zone core: code review, a hand-calculated two-bin worked example on both S-N segments, and wall-thickness and SCF sweeps. A design fatigue factor below 1 was accepted and set the allowable damage above 1, so a design-life damage of 6.430 read PASS at DFF 0.1. assess_touchdown_fatigue now raises ValueError for a DFF below 1.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

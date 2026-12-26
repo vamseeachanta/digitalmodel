@@ -95,7 +95,7 @@ class TouchdownFatigueInput:
     design_life_years : float
         Required service design life (years).
     dff : float
-        Design Fatigue Factor (DNV-OS-F201).  Allowable damage = 1 / DFF.
+        Design Fatigue Factor (DNV-OS-F201), at least 1.  Allowable damage = 1 / DFF.
     histogram_period_years : float
         Real-time duration represented by the supplied histogram. Required,
         with ``histogram_basis`` identifying the observation and cycle-count basis.
@@ -185,6 +185,9 @@ def assess_touchdown_fatigue(
     period = finite_number(inp.histogram_period_years, "histogram_period_years")
     life = finite_number(inp.design_life_years, "design_life_years")
     dff = finite_number(inp.dff, "dff")
+    # DNV-OS-F201 DFFs are 3, 6 and 10; below 1 the allowable damage exceeds Miner's 1.
+    if dff < 1:
+        raise ValueError("dff must be at least 1 (allowable damage 1/DFF must not exceed 1)")
     finite_number(life * dff, "required_life_years")
     scf = finite_number(inp.scf, "scf")
     if scf == 1:

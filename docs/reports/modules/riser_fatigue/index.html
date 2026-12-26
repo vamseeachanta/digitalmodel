@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riser fatigue module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Riser fatigue module report: touchdown-zone core</h1>
+<p>Stress-histogram fatigue of an SCR or SLWR touchdown zone with DNV-RP-C203 S-N curves and a design fatigue factor; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic two-bin histogram on a 32.000 mm wall with class F1 in seawater with cathodic protection, SCF 1.2 and the class thickness exponent 0.25, the public API gives an annual damage of 3.20106e-03 and a design-life damage of 0.08003 over 25 years [H, S]. With DFF 10 the allowable damage is 0.1, the usage factor is 0.8003 and the verdict is PASS against the criterion usage ≤ 1 [S]. The unfactored life (D = 1) is 312.4 years. The first bin lies on the m = 3 segment and the second on the m = 5 segment beyond the 10⁶-cycle knee; both agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found one defect, now fixed (F1): a DFF below 1 was accepted, which set the allowable damage above 1. At DFF 0.1 a design-life damage of 6.430, past the Miner limit, read PASS. <code>assess_touchdown_fatigue</code> now raises ValueError for a DFF below 1. Five further findings are recorded in section 8 without a change in method. This report covers the touchdown core that the package exports; the other package files are listed in section 2.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the touchdown-zone core: code review, a hand-calculated two-bin worked example on both S-N segments, and wall-thickness and SCF sweeps. A design fatigue factor below 1 was accepted and set the allowable damage above 1, so a design-life damage of 6.430 read PASS at DFF 0.1. assess_touchdown_fatigue now raises ValueError for a DFF below 1.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/riser_fatigue</code> exports the touchdown-zone assessment <code>assess_touchdown_fatigue</code>, which takes a stress-range histogram from an upstream solver, applies the SCF and the DNV-RP-C203 thickness correction, reads allowable cycles from the core <code>digitalmodel.fatigue</code> S-N engine and accumulates Palmgren-Miner damage [S]. This report covers the six names in <code>__all__</code>. The package also holds <code>workflow.py</code> (the configuration router, reported in the existing <a href="../riserfatigue/report.html">riser fatigue workflow report</a>), <code>buoyancy_screening.py</code>, <code>excursion_response.py</code> and <code>arc_profile.py</code>; these are not covered here and are listed as follow-ups on the issue.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen to place one bin on each S-N segment [H]. They are not a riser, a sea state or a design case. The S-N constants are the module's DNV-RP-C203 (October 2011) Table 2-2 values for class F1 with cathodic protection [D].</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Outer diameter; wall thickness t</td><td>323.900; 32.000</td><td>mm</td><td>[H]</td></tr>
+<tr><td>Stress ranges; cycles a year</td><td>50, 15; 1 000, 500 000</td><td>MPa; -</td><td>[H]</td></tr>
+<tr><td>SCF</td><td>1.20</td><td>-</td><td>[H]</td></tr>
+<tr><td>Design life; histogram period</td><td>25; 1</td><td>yr</td><td>[H]</td></tr>
+<tr><td>DFF</td><td>10.0</td><td>-</td><td>[H]; DNV-OS-F201 High safety class value held in <code>riser_database</code> [S]</td></tr>
+<tr><td>F1, seawater with CP: m1, log a1; m2, log a2</td><td>3, 11.299; 5, 14.832</td><td>-</td><td>[D] Table 2-2; the engine evaluates the m2 segment from the knee (F6)</td></tr>
+<tr><td>Knee; thickness exponent k; reference thickness</td><td>10⁶ cycles; 0.25; 25.000 mm</td><td>-</td><td>[D] section 2.4, Table 2-2</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Corrected stress range ΔS = ΔS<sub>nom</sub> · SCF · (t / t<sub>ref</sub>)<sup>k</sup> for t &gt; t<sub>ref</sub>, with no correction for t ≤ t<sub>ref</sub>. Allowable cycles log N = log a1 − m1 log ΔS for N ≤ 10⁶ and log N = log a2 − m2 log ΔS beyond. Damage per period D = Σ n<sub>i</sub>/N<sub>i</sub>; annual damage D / period; design-life damage D<sub>a</sub> · life; D = 1 life 1 / D<sub>a</sub>; usage factor D<sub>life</sub> · DFF; PASS when the usage factor is at most 1 [S, D].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>RiserSection</code></td><td>Outer diameter and wall thickness [mm]; material label.</td><td>Section record; the wall sets the thickness correction, the diameter is informational. [S]</td></tr><tr><td><code>TouchdownFatigueInput</code></td><td>Stress-range bins [MPa] and cycles per histogram period; S-N class and environment; SCF; design life [yr]; DFF; histogram period [yr]; reference thickness [mm]; evidence bases.</td><td>Input record; every verdict-driving value and its basis is required. [S]</td></tr><tr><td><code>BinResult</code></td><td>-</td><td>Per-bin nominal and corrected stress range [MPa], cycles, allowable cycles and damage. [S]</td></tr><tr><td><code>TouchdownFatigueResult</code></td><td>-</td><td>Period, annual and design-life damage, D = 1 life [yr], allowable damage 1/DFF, usage factor and PASS or FAIL. [S]</td></tr><tr><td><code>assess_touchdown_fatigue</code></td><td>TouchdownFatigueInput.</td><td>TouchdownFatigueResult; ValueError for missing evidence or invalid input. [S]</td></tr><tr><td><code>report_markdown</code></td><td>Input, result and location label.</td><td>Markdown summary of inputs, per-bin damage and verdict. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Thickness factor (32/25)<sup>0.25</sup> = 1.28<sup>0.25</sup> = 1.063659. Bin 1: ΔS = 50 × 1.2 × 1.063659 = 63.820 MPa; the knee stress is 10<sup>(11.299 − 6)/3</sup> = 58.389 MPa, so bin 1 is on the m = 3 segment: N = 10<sup>11.299</sup> / 63.820³ = 7.658413e+05; D = 1 000 / N = 1.305754e-03. Bin 2: ΔS = 15 × 1.2 × 1.063659 = 19.146 MPa, below the knee stress, so m = 5 from the knee as the engine evaluates it: N = 10⁶ × (58.389 / 19.146)⁵ = 2.638103e+08; D = 500 000 / N = 1.895302e-03 [H].</p>
+<p>Annual damage 3.201055e-03; design-life damage × 25 = 0.080026; usage factor × 10 = 0.800264, at most 1, so PASS; D = 1 life 312.40 years [H].</p>
+<table><thead><tr><th>Nominal ΔS [MPa]</th><th>Corrected ΔS [MPa]</th><th>Cycles [-]</th><th>Allowable N [-]</th><th>Damage [-]</th></tr></thead><tbody><tr><td>50.000</td><td>63.820</td><td>1000</td><td>7.658413e+05</td><td>1.305754e-03</td></tr><tr><td>15.000</td><td>19.146</td><td>500000</td><td>2.638103e+08</td><td>1.895302e-03</td></tr></tbody></table>
+<p class="caption">Table 4. Worked-example bins from the public API.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/riser_fatigue/test_dff_below_one.py</code> shows a DFF of 0.1 is refused and DFF 1 gives the unfactored FAIL at a design-life damage of 6.430; on the unfixed code the refusal test failed with "DID NOT RAISE ValueError". <code>tests/riser_fatigue/test_touchdown.py</code> holds the existing single-bin hand check. <code>tests/reporting/test_riser_fatigue_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic on the tabulated S-N constants; no measured or cross-solver comparison exists for this module.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Case</th><th>Corrected ΔS, bin 1 [MPa]</th><th>Annual damage [-]</th><th>D = 1 life [yr]</th><th>Usage factor [-]</th><th>Verdict</th></tr></thead><tbody><tr><td>t = 20.000 mm</td><td>60.000</td><td>2.47715e-03</td><td>403.7</td><td>0.6193</td><td>PASS</td></tr><tr><td>t = 25.000 mm</td><td>60.000</td><td>2.47715e-03</td><td>403.7</td><td>0.6193</td><td>PASS</td></tr><tr><td>t = 32.000 mm</td><td>63.820</td><td>3.20106e-03</td><td>312.4</td><td>0.8003</td><td>PASS</td></tr><tr><td>t = 40.000 mm</td><td>67.481</td><td>4.04868e-03</td><td>247.0</td><td>1.0122</td><td>FAIL</td></tr><tr><td>t = 50.000 mm</td><td>71.352</td><td>5.13580e-03</td><td>194.7</td><td>1.2840</td><td>FAIL</td></tr></tbody></table>
+<p class="caption">Table 5. Wall-thickness sweep, other inputs as the worked example. Walls at or below 25.000 mm take no correction.</p>
+<table><thead><tr><th>Case</th><th>Corrected ΔS, bin 1 [MPa]</th><th>Annual damage [-]</th><th>D = 1 life [yr]</th><th>Usage factor [-]</th><th>Verdict</th></tr></thead><tbody><tr><td>SCF = 1.00</td><td>53.183</td><td>1.38858e-03</td><td>720.2</td><td>0.3471</td><td>PASS</td></tr><tr><td>SCF = 1.10</td><td>58.501</td><td>2.23245e-03</td><td>447.9</td><td>0.5581</td><td>PASS</td></tr><tr><td>SCF = 1.20</td><td>63.820</td><td>3.20106e-03</td><td>312.4</td><td>0.8003</td><td>PASS</td></tr><tr><td>SCF = 1.30</td><td>69.138</td><td>4.48821e-03</td><td>222.8</td><td>1.1221</td><td>FAIL</td></tr><tr><td>SCF = 1.50</td><td>79.774</td><td>8.33430e-03</td><td>120.0</td><td>2.0836</td><td>FAIL</td></tr></tbody></table>
+<p class="caption">Table 6. SCF sweep at t = 32.000 mm.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> A DFF below 1 was accepted. Allowable damage 1/DFF then exceeded 1, and a design-life damage of 6.430 read PASS at DFF 0.1. DNV-OS-F201 DFFs held in the repository are 3, 6 and 10; DFF 1 is the unfactored Miner check. A DFF below 1 now raises ValueError [S, T].</li>
+<li><b>F2, open.</b> An explicit thickness exponent may not be below the class value, so k = 0.10 for tubular butt welds made from one side cannot be applied; <code>c203_sn_tables</code> lists that value as not covered, and its clause locator is not established here; a single-sided girth weld therefore takes the class k [S].</li>
+<li><b>F3, open.</b> Numeric inputs given as text are accepted by <code>validation.finite_number</code> (booleans are refused) [S].</li>
+<li><b>F4, open.</b> The stress histogram is taken as given; the hot-spot basis, the rainflow counting and the histogram period are evidence strings, not checked values [S].</li>
+<li><b>F5, open.</b> The S-N constants are the October 2011 edition; later-edition differences are recorded only as reported values in <code>c203_sn_tables.LATER_EDITION_REPORTED</code> [D].</li>
+<li><b>F6, open.</b> The core S-N engine runs the m = 5 segment on from the m = 3 knee stress (58.389 MPa for F1 with CP) rather than from the tabulated log a2 = 14.832, whose own knee stress is 58.398 MPa. For bin 2 the tabulated form gives N 0.077 % higher, so the engine's damage is the larger; the table's rounding is the source of the gap [D, S].</li>
+<li>NOT_EVALUATED: stress extraction from a global riser model, rainflow counting, VIV and installation fatigue, the low-cycle cap below 10⁵ cycles, fracture mechanics and any code acceptance beyond the usage-factor check.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F2 needs a decision on whether a caller may apply k = 0.10 with a stated basis. The remaining package files (buoyancy screening, excursion response, arc profile) are recommended for their own report sections or reports.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the touchdown-zone core: code review, a hand-calculated two-bin worked example on both S-N segments, and wall-thickness and SCF sweeps. A design fatigue factor below 1 was accepted and set the allowable damage above 1, so a design-life damage of 6.430 read PASS at DFF 0.1. assess_touchdown_fatigue now raises ValueError for a DFF below 1.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5.</li>
+<li>[D] DNV-RP-C203 Fatigue design of offshore steel structures, October 2011: section 2.4 and Table 2-2, as values held in <code>src/digitalmodel/fatigue/c203_sn_tables.py</code>; no text is reproduced.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/riser_fatigue/__init__.py</code>; SHA-256: <code>d92d7ae893836ef295b1668c368bc166c97628dab8e5afb7ebdfa39f4c5383db</code></li><li><code>src/digitalmodel/riser_fatigue/touchdown.py</code>; SHA-256: <code>36bf07db2513dc2faab8e7c8db0d9bb91fcc72e339316ab7255bc05727936ee3</code></li><li><code>src/digitalmodel/riser_fatigue/validation.py</code>; SHA-256: <code>1694367ddd1ef8a8fe62d9a274a108c7f2ed68c846eacde707c5c1d93878f266</code></li><li><code>src/digitalmodel/fatigue/c203_sn_tables.py</code>; SHA-256: <code>c2986dc8b56ec8a0e018f0dbdb522c05a5d81ab9028a5cf1ad7c17798589df6e</code></li><li><code>src/digitalmodel/fatigue/damage.py</code>; SHA-256: <code>7f776f8106ad1858fe6725cd3e6e0890ae1e0f1bf67e4f8d55e5c2c78b87bc15</code></li><li><code>src/digitalmodel/fatigue/sn_curves.py</code>; SHA-256: <code>9c74185434bf486b2696ab7bd1bd18a430904ad46a00fa9f0c3aad2e6be8a43b</code></li><li><code>scripts/reports/build_riser_fatigue_module_report.py</code>; SHA-256: <code>ca9c6e255bf39cff5571253bb5b9872d5cb3bbba10b908f7ca9e3a3f92540071</code></li><li><code>tests/reporting/test_riser_fatigue_module_report.py</code>; SHA-256: <code>3babe8f96df07c8416a33b3679e921d2eb3965c0c4754da84503263e075cdf19</code></li><li><code>tests/riser_fatigue/test_dff_below_one.py</code>; SHA-256: <code>ed8a91563ac3bdb4e51498d531af583faf68ecfec5c9a50beed60bf0e182767a</code></li><li><code>tests/riser_fatigue/test_touchdown.py</code>; SHA-256: <code>3e422cd632095f5934819b71f9ca3b210d349ba77b4fb0aa1d3f4fd871f3e3f2</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"inputs": {"cycles": [1000.0, 500000.0], "design_life_years": 25.0, "dff": 10.0, "environment": "seawater_cp", "histogram_period_years": 1.0, "outer_diameter_mm": 323.9, "scf": 1.2, "sn_class": "F1", "stress_ranges_mpa": [50.0, 15.0], "sweep_scf": [1.0, 1.1, 1.2, 1.3, 1.5], "sweep_wall_mm": [20.0, 25.0, 32.0, 40.0, 50.0], "wall_thickness_mm": 32.0}, "scf_sweep": [{"allowable_damage": 0.1, "annual_damage": 0.0013885756577167174, "bins": [{"allowable_cycles": 1595159.7507061304, "cycles": 1000.0, "damage": 0.0006268964594657866, "stress_corrected_mpa": 53.18295896944989, "stress_range_mpa": 50.0}, {"allowable_cycles": 656444341.8543745, "cycles": 500000.0, "damage": 0.0007616791982509309, "stress_corrected_mpa": 15.954887690834967, "stress_range_mpa": 15.0}], "design_life_damage": 0.034714391442917936, "fatigue_life_years": 720.1624156686819, "pass_fail": "PASS", "period_damage": 0.0013885756577167174, "thickness_exponent": 0.25, "usage_factor": 0.34714391442917936}, {"allowable_damage": 0.1, "annual_damage": 0.0022324547130572474, "bins": [{"allowable_cycles": 994270.2714963665, "cycles": 1000.0, "damage": 0.0010057627474821412, "stress_corrected_mpa": 58.50125486639489, "stress_range_mpa": 50.0}, {"allowable_cycles": 407600289.25891477, "cycles": 500000.0, "damage": 0.0012266919655751062, "stress_corrected_mpa": 17.550376459918464, "stress_range_mpa": 15.0}], "design_life_damage": 0.05581136782643119, "fatigue_life_years": 447.93741801397823, "pass_fail": "PASS", "period_damage": 0.0022324547130572474, "thickness_exponent": 0.25, "usage_factor": 0.5581136782643118}, {"allowable_damage": 0.1, "annual_damage": 0.0032010551721102674, "bins": [{"allowable_cycles": 765841.2797231851, "cycles": 1000.0, "damage": 0.0013057535895185123, "stress_corrected_mpa": 63.81955076333987, "stress_range_mpa": 50.0}, {"allowable_cycles": 263810258.26837987, "cycles": 500000.0, "damage": 0.001895301582591755, "stress_corrected_mpa": 19.14586522900196, "stress_range_mpa": 15.0}], "design_life_damage": 0.08002637930275669, "fatigue_life_years": 312.3969898153173, "pass_fail": "PASS", "period_damage": 0.0032010551721102674, "thickness_exponent": 0.25, "usage_factor": 0.8002637930275669}, {"allowable_damage": 0.1, "annual_damage": 0.0044882123766799824, "bins": [{"allowable_cycles": 602354.9073107259, "cycles": 1000.0, "damage": 0.0016601508311181537, "stress_corrected_mpa": 69.13784666028485, "stress_range_mpa": 50.0}, {"allowable_cycles": 176799546.9492758, "cycles": 500000.0, "damage": 0.0028280615455618286, "stress_corrected_mpa": 20.741353998085458, "stress_range_mpa": 15.0}], "design_life_damage": 0.11220530941699956, "fatigue_life_years": 222.80585588949322, "pass_fail": "FAIL", "period_damage": 0.0044882123766799824, "thickness_exponent": 0.25, "usage_factor": 1.1220530941699955}, {"allowable_damage": 0.1, "annual_damage": 0.00833430139124635, "bins": [{"allowable_cycles": 392110.735218271, "cycles": 1000.0, "damage": 0.002550299979528343, "stress_corrected_mpa": 79.77443845417483, "stress_range_mpa": 50.0}, {"allowable_cycles": 86445345.42938264, "cycles": 500000.0, "damage": 0.005784001411718007, "stress_corrected_mpa": 23.932331536252452, "stress_range_mpa": 15.0}], "design_life_damage": 0.20835753478115876, "fatigue_life_years": 119.98606158523569, "pass_fail": "FAIL", "period_damage": 0.00833430139124635, "thickness_exponent": 0.25, "usage_factor": 2.0835753478115873}], "wall_sweep": [{"allowable_damage": 0.1, "annual_damage": 0.002477145343725016, "bins": [{"allowable_cycles": 921608.0273088813, "cycles": 1000.0, "damage": 0.0010850599933683578, "stress_corrected_mpa": 60.0, "stress_range_mpa": 50.0}, {"allowable_cycles": 359173379.614905, "cycles": 500000.0, "damage": 0.0013920853503566581, "stress_corrected_mpa": 18.0, "stress_range_mpa": 15.0}], "design_life_damage": 0.0619286335931254, "fatigue_life_years": 403.69048289118416, "pass_fail": "PASS", "period_damage": 0.002477145343725016, "thickness_exponent": 0.25, "usage_factor": 0.6192863359312539}, {"allowable_damage": 0.1, "annual_damage": 0.002477145343725016, "bins": [{"allowable_cycles": 921608.0273088813, "cycles": 1000.0, "damage": 0.0010850599933683578, "stress_corrected_mpa": 60.0, "stress_range_mpa": 50.0}, {"allowable_cycles": 359173379.614905, "cycles": 500000.0, "damage": 0.0013920853503566581, "stress_corrected_mpa": 18.0, "stress_range_mpa": 15.0}], "design_life_damage": 0.0619286335931254, "fatigue_life_years": 403.69048289118416, "pass_fail": "PASS", "period_damage": 0.002477145343725016, "thickness_exponent": 0.25, "usage_factor": 0.6192863359312539}, {"allowable_damage": 0.1, "annual_damage": 0.0032010551721102674, "bins": [{"allowable_cycles": 765841.2797231851, "cycles": 1000.0, "damage": 0.0013057535895185123, "stress_corrected_mpa": 63.81955076333987, "stress_range_mpa": 50.0}, {"allowable_cycles": 263810258.26837987, "cycles": 500000.0, "damage": 0.001895301582591755, "stress_corrected_mpa": 19.14586522900196, "stress_range_mpa": 15.0}], "design_life_damage": 0.08002637930275669, "fatigue_life_years": 312.3969898153173, "pass_fail": "PASS", "period_damage": 0.0032010551721102674, "thickness_exponent": 0.25, "usage_factor": 0.8002637930275669}, {"allowable_damage": 0.1, "annual_damage": 0.004048678662123569, "bins": [{"allowable_cycles": 647822.8492286745, "cycles": 1000.0, "damage": 0.001543631875891137, "stress_corrected_mpa": 67.48095902284189, "stress_range_mpa": 50.0}, {"allowable_cycles": 199597070.50102466, "cycles": 500000.0, "damage": 0.002505046786232432, "stress_corrected_mpa": 20.244287706852568, "stress_range_mpa": 15.0}], "design_life_damage": 0.10121696655308922, "fatigue_life_years": 246.99416364041372, "pass_fail": "FAIL", "period_damage": 0.004048678662123569, "thickness_exponent": 0.25, "usage_factor": 1.012169665530892}, {"allowable_damage": 0.1, "annual_damage": 0.005135801724187731, "bins": [{"allowable_cycles": 547991.4116596717, "cycles": 1000.0, "damage": 0.001824846117517343, "stress_corrected_mpa": 71.35242690016327, "stress_range_mpa": 50.0}, {"allowable_cycles": 151013803.68636757, "cycles": 500000.0, "damage": 0.003310955606670388, "stress_corrected_mpa": 21.40572807004898, "stress_range_mpa": 15.0}], "design_life_damage": 0.12839504310469327, "fatigue_life_years": 194.7115667044483, "pass_fail": "FAIL", "period_damage": 0.005135801724187731, "thickness_exponent": 0.25, "usage_factor": 1.2839504310469325}], "worked": {"allowable_damage": 0.1, "annual_damage": 0.0032010551721102674, "bins": [{"allowable_cycles": 765841.2797231851, "cycles": 1000.0, "damage": 0.0013057535895185123, "stress_corrected_mpa": 63.81955076333987, "stress_range_mpa": 50.0}, {"allowable_cycles": 263810258.26837987, "cycles": 500000.0, "damage": 0.001895301582591755, "stress_corrected_mpa": 19.14586522900196, "stress_range_mpa": 15.0}], "design_life_damage": 0.08002637930275669, "fatigue_life_years": 312.3969898153173, "pass_fail": "PASS", "period_damage": 0.0032010551721102674, "thickness_exponent": 0.25, "usage_factor": 0.8002637930275669}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the touchdown-zone core: code review, a hand-calculated two-bin worked example on both S-N segments, and wall-thickness and SCF sweeps. A design fatigue factor below 1 was accepted and set the allowable damage above 1, so a design-life damage of 6.430 read PASS at DFF 0.1. assess_touchdown_fatigue now raises ValueError for a DFF below 1.", "date": "2026-12-25", "revision": "A"}]</script></body></html>
