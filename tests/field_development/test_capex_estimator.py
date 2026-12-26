@@ -171,6 +171,12 @@ class TestEstimateCapexScaling:
             water_depth=2800,
         )
         assert est_deep.base_usd_bn >= est_shallow.base_usd_bn
+        # ">=" also held with no depth effect at all (5.0 >= 5.0). Hand values
+        # from the module's stated (unsourced, so assumed) rule: Spar base
+        # 5.0 USD bn at 1500 m; depth factor 1 + (2800 - 1500) * 0.00015
+        # = 1.195 -> 5.975 USD bn.
+        assert est_shallow.base_usd_bn == pytest.approx(5.0, abs=1e-9)
+        assert est_deep.base_usd_bn == pytest.approx(5.975, abs=1e-9)
 
     def test_tlp_cheaper_than_fpso_comparable_scenario(self):
         """TLP baseline is cheaper than FPSO for same capacity/depth."""

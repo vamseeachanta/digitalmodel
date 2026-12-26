@@ -85,7 +85,7 @@
     "revision": "Q"
   },
   {
-    "change": "Adds the full 6x6 mooring stiffness of the revision P spread, every entry checked against a closed-form linearisation of the lines, with heave and yaw also in closed form (H25). One defect is fixed. mooring_stiffness took the finite-difference step in place on q0, so an integer q0 truncated every step to zero and returned an all-zero stiffness; a boolean q0 was read as numbers, a wrong shape raised IndexError or TypeError and a NaN position failed inside the line solver (F37). An integer q0 is now taken as floats and the others are refused with ValueError naming q0.",
+    "change": "Adds the full 6x6 mooring stiffness of the revision P spread, every entry checked against a closed-form linearisation of the lines, with heave and yaw also in closed form (H25). One defect is fixed. mooring_stiffness took the finite-difference step in place on q0, so an all-zero integer q0 truncated every step to zero and returned an all-zero stiffness; a boolean q0 was read as numbers, a wrong shape raised IndexError or TypeError and a NaN position failed inside the line solver (F37). An integer q0 is now taken as floats and the others are refused with ValueError naming q0.",
     "date": "2026-12-25",
     "revision": "R"
   },
@@ -153,5 +153,10 @@
     "change": "States the sea state of the revision H trade space. Its governing margins are for the operational sea state only (Hs 3 m, Tp 10 s); revision C screened the spar against Tp 10 s and Tp 14 s, so the two margins are not comparable. results.json now records the load case in inputs.tradespace and tradespace.load_case. No value changes.",
     "date": "2026-12-26",
     "revision": "AE"
+  },
+  {
+    "change": "Adds the OC3 spar builder oc3_orcaflex_spec and its member drag integral (H31). F46 covers invalid density, drag coefficients and member geometry. Joint elevations may be negative. F47 covers invalid AddBLin and AddCLin entries. The builders reject invalid inputs with ValueError and retain the packaged results.",
+    "date": "2026-12-26",
+    "revision": "AF"
   }
 ]
