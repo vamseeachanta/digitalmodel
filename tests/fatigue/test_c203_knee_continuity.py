@@ -45,11 +45,14 @@ def _both_apis(curve_id: str):
 @pytest.mark.parametrize("cls", CLASSES)
 def test_life_is_continuous_and_not_rising_across_the_knee(cls, env):
     rec, funcs = _both_apis(_id(cls, env))
-    s = rec.knee_stress
+    intersection = 10 ** ((rec.log_a2 - rec.log_a1) / (rec.m2 - rec.m1))
+    assert rec.slope_change_stress == pytest.approx(intersection, rel=1e-12)
     for cycles in funcs:
-        below, at, above = (float(cycles(v)) for v in (s * (1 - 1e-9), s, s * (1 + 1e-9)))
-        assert below >= at >= above, (below, at, above)
-        assert below / above - 1 < 1e-7  # no step: only the slope over 2e-9 in stress
+        for s in (rec.knee_stress, intersection):
+            below, at, above = (cycles(v) for v in (s * (1 - 1e-9), s, s * (1 + 1e-9)))
+            assert below >= at >= above, (below, at, above)
+            assert below / above - 1 < 1e-7
+        assert cycles(intersection) == pytest.approx(10**rec.log_a1 / intersection**rec.m1, rel=1e-12)
 
 
 @pytest.mark.parametrize("cls", CLASSES)
@@ -98,3 +101,21 @@ def test_numpy_integer_and_nan_inputs():
     # NaN is refused since #6489 (bef1028163), on the continuous path too.
     with pytest.raises(ValueError):
         rec.cycles(np.array([20.0, math.nan, 100.0]))
+
+
+@pytest.mark.parametrize("bad", [[41, False], (np.bool_(True), 41.0), math.inf, -math.inf])
+def test_invalid_stress_cannot_become_a_valid_life(bad):
+    _, funcs = _both_apis(_id("F", "air"))
+    for cycles in funcs:
+        with pytest.raises((TypeError, ValueError), match="stress_range"):
+            cycles(bad)
+
+
+def test_extreme_stress_preserves_representable_life_and_refuses_overflow():
+    _, funcs = _both_apis(_id("F", "air"))
+    for cycles in funcs:
+        # Table 2-1, F. S^-3 underflows first, but N = 10^(11.855 - 324) fits.
+        assert cycles(1e108) == pytest.approx(10.0**-312.145, rel=1e-9, abs=0)
+        for s in (1e300, 1e-100):
+            with pytest.raises(OverflowError, match="stress_range"):
+                cycles(s)

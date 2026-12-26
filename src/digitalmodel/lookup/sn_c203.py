@@ -146,6 +146,9 @@ def sn_cell(
     weld_class = str(weld_class).upper()
     if weld_class not in c203.BILINEAR:
         raise ValueError(f"unknown DNV-RP-C203 class {weld_class!r}; use one of {CLASSES}")
+    for name, value in (("stress_range", stress_range), ("thickness_mm", thickness_mm), ("scf", scf)):
+        if not np.isscalar(value) or np.asarray(value).dtype.kind not in "iuf":
+            raise TypeError(f"{name} must be a real number")
     s, t, f = float(stress_range), float(thickness_mm), float(scf)
     for name, v in (("stress_range", s), ("thickness_mm", t), ("scf", f)):
         if not math.isfinite(v) or v <= 0:
@@ -154,7 +157,7 @@ def sn_cell(
     row: dict = {"hot_spot_stress": hot}
     for env, key in ENV_KEYS.items():
         r = _one(weld_class, env, hot, t)
-        knee = _curve(weld_class, env).switch_stress
+        knee = _curve(weld_class, env).slope_change_stress
         row[f"N_{key}"] = r["N"]
         row[f"log10_N_{key}"] = math.log10(r["N"]) if r["N"] > 0 else math.nan
         row[f"pass_{key}"] = r["passed"]

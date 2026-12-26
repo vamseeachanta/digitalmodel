@@ -250,7 +250,8 @@ def sn_damage(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], Co
         allowable = float(curve.cycles(stress))
         damage = inputs["block_cycles"] / allowable
         knee = curve.switch_stress
-        below = knee is not None and stress < knee
+        switch = curve.slope_change_stress
+        below = switch is not None and stress < switch
         steps = {
             "thickness correction factor": Step(stress / inputs["stress_range_mpa"], DEFAULT_VALUE),
             "corrected stress range": Step(stress, RESULT, "MPa"),
@@ -265,15 +266,17 @@ def sn_damage(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], Co
 
 
 def sn_knee(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], CodeRun]:
-    """Stress range at the slope change of the library curve, with the endurance there."""
+    """Nominal knee stress of the library curve, with the endurance there."""
     def run(inputs: Mapping[str, Any]) -> CodeRun:
         curve_id, curve = _library_curve(prefix, class_input, inputs)
         knee = curve.switch_stress
         if knee is None:
             raise NotAvailable(f"{curve_id} has a single slope and no knee")
-        endurance = 10 ** curve.log_a1 * knee ** (-curve.m1)  # first segment at the knee
+        switch = curve.slope_change_stress
         steps = {
-            "endurance at the knee": Step(endurance, RESULT, "cycles"),
+            "endurance at the knee": Step(curve.cycles(knee), RESULT, "cycles"),
+            "slope change stress range": Step(switch, RESISTANCE, "MPa"),
+            "endurance at the slope change": Step(curve.cycles(switch), RESULT, "cycles"),
             "slope above the knee": Step(curve.m1, RESISTANCE),
             "slope below the knee": Step(curve.m2, RESISTANCE),
             "log10 of curve intercept a1": Step(curve.log_a1, RESISTANCE),

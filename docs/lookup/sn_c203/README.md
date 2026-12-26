@@ -1,30 +1,26 @@
 # DNV-RP-C203 S-N fatigue life as a lookup table (pilot P14, module 4)
 
-**Answer.** The table has 276,588 cells: 14 curve classes, each with the air, seawater-with-CP and
-free-corrosion results. The invariant check finds 17,397 cells on main that break a declared
-invariant. They have two causes, filed as #6185 and #6186. Only #6185 is a module defect.
+**Answer.** Across 276,588 cells in 14 classes, allowable life never increases
+with stress and seawater with CP never gives more life than air. The 17,355
+remaining cells that break the proposed environment ordering all involve free corrosion (#6186).
 
-* **#6185, step at the knee.** In 9 classes the life is not monotone at the knee, by at most
-  0.154 %. Either the life rises with stress as the stress crosses the knee (C1, D, F, F3, W1, B1
-  and B2), or seawater with CP gives more life than air at the air knee (F1 and W3). This
-  accounts for 252 cells: 120 neighbouring pairs and 12 single cells. **Fixed in the library
-  (#6185):** each DNV-RP-C203 curve is now the larger of its two tabulated segments, so it is
-  continuous. The counts, `summary.json` and cell G2 below are from the build before that fix;
-  G2 is now 10,007,678, the same as G1.
+* **#6185, continuous life at the knee.** The library keeps both rounded segments and
+  uses the larger life. This removes the step in nine classes. Allowable cycles rise by
+  at most 0.154 % within 0.08 % of the nominal knee stress. This choice increases
+  allowable life locally and is an implementation decision.
 * **#6186, B1 and B2 below 1e5 cycles: the ordering check fails, not the module.** On the
   published 2011 curves, free corrosion gives more life than CP below 98,401 cycles and more than
   air below 24,717 cycles. The module evaluates those curves correctly. DNV-RP-C203 (2011) sets
   no cap of free corrosion by the air or CP curve, so invariant 4 does not hold for B1 and B2
-  there. This accounts for 17,145 cells. In 11,475 of them the module refuses the CP bin (below
+  there. This accounts for 17,355 cells. In 11,595 of them the module refuses the CP bin (below
   its 1e4-cycle floor), and the table holds an extrapolated curve value. Both environments are
-  accepted in 5,670.
+  accepted in 5,760.
 
-No cell breaks the SCF or thickness invariant, and no cell is NaN. Ten hand calculations and
-eleven calls to the MCP tool `sn_fatigue_life` agree with the table to 3e-15 (relative).
+No cell breaks the SCF or thickness invariant, and no life is NaN or infinite.
+Ten hand calculations agree with the table.
 
-A lookup takes 361 µs. A direct cell takes 7,622 µs, because it makes three module calls, one
-per environment. Interpolated log10 N is within 0.026 of the direct call (about 6 % in N) at
-every trusted point tested.
+In this build a lookup took 481 µs and a direct cell took 4,575 µs.
+Each direct cell makes three module calls, one per environment.
 
 ## What is built
 
@@ -53,10 +49,10 @@ every trusted point tested.
 
 Table 1: Sweep definition. The base grid has 56,252 cells. The refined tables have 102 x 15 x 13
 cells (B1 and B2) or 69 x 22 x 13 cells (the other 12 classes). Refinement reached the 20,000-cell
-cap in every class after 1 or 2 passes. The build took 402 s with 7 processes.
+cap in every class after 1 or 2 passes. The build took 476 s with 4 workers.
 
 The flags are `pass_<env>`, `refused_<env>` (the module refused the bin), `second_segment_<env>`
-(the applied stress is below the knee) and `thickness_corrected` (t > 25 mm). Here `<env>` is
+(the second segment governs at the applied stress) and `thickness_corrected` (t > 25 mm). Here `<env>` is
 `air`, `cp` or `fc`.
 
 The module has no SCF input, so the table applies the SCF to the stress range before the call.
@@ -70,9 +66,9 @@ of probe:
 - the stress at 2e6 cycles (the pass edge);
 - the stress at 1e4 cycles (the refusal edge).
 
-The knee step is at most 0.154 % of N, at a single stress. Ten values per decade and a few
-refinement passes cannot reach it, so without the probes the refinement would miss it. A probe is exact only on the SCF 1 line, and at
-t <= 25 mm for classes with k > 0.
+The knee probes cover the nominal knee and the point just below it (#6185).
+They use the first segment. The segment flag changes at the actual intersection.
+The probes apply directly at SCF 1 and, for classes with k > 0, t ≤ 25.000 mm.
 
 **Below 1e4 cycles** the module raises `ValueError`. Those cells take the allowable cycles of
 the same library curve (`fatigue.sn_library.get_library_curve`) at the same thickness-corrected
@@ -92,24 +88,23 @@ the same number there, with `pass_fail` `OUTSIDE_CURVE_RANGE` (cell H in Table 4
 
 The comparison tolerance is relative 1e-9.
 
-## Findings on main (552f33db, 23 Dec 2026)
+## Findings after #6185
 
 | Invariant | Breaks | Classes | Where |
 |---|---|---|---|
-| life non-increasing in stress range (air) | 60 pairs | B1, B2 (15 each), C1, D, F, F3, W1 (6 each) | the knee-probe pair; the rise is 0.0576 % (B1, B2) or 0.1536 % |
-| life non-increasing in stress range (CP) | 60 pairs | the same | the CP knee-probe pair |
-| CP not above air | 12 cells | F1, W3 (6 each) | at the air knee; CP is 0.0768 % above air |
-| free corrosion not above CP | 17,145 cells | B1 8,385, B2 8,760 | hot-spot stress from 305.8 MPa (B1) and 265.1 MPa (B2) up to 5,000 MPa; both accepted 5,670 (2,835 each), CP refused 11,475 (B1 5,550, B2 5,925) |
-| free corrosion not above air | 12,690 cells | B1 6,150, B2 6,540 | hot-spot stress from 479.9 MPa (B1) and 419.9 MPa (B2) up to 5,000 MPa; both accepted 2,430 (1,215 each), air refused 10,260 (B1 4,935, B2 5,325) |
+| life non-increasing in stress range (air and CP) | 0 | | |
+| CP not above air | 0 | | |
+| free corrosion not above CP | 17,355 cells | B1 8,490, B2 8,865 | hot-spot stress from 305.8 MPa (B1) and 265.1 MPa (B2) up to 5,000 MPa; both accepted 5,760 (2,880 each), CP refused 11,595 (B1 5,610, B2 5,985) |
+| free corrosion not above air | 12,840 cells | B1 6,225, B2 6,615 | hot-spot stress from 479.9 MPa (B1) and 419.9 MPa (B2) up to 5,000 MPa; both accepted 2,505 (B1 1,260, B2 1,245), air refused 10,335 (B1 4,965, B2 5,370) |
 | life in SCF, life in thickness, no NaN | 0 | | |
 
-Table 2: Invariant breaks. Distinct cells: B1 8,445, B2 8,820, C1, D, F, F3 and W1 24 each,
-F1 and W3 6 each; 17,397 in all. The knee breaks of B1 and B2 occur at every thickness,
-because k = 0 for those classes; for the other classes they occur only at t <= 25 mm, the lines
-where the probe is exact. The free-corrosion counts include cells below the module's
-1e4-cycle floor. There the table holds an extrapolated curve value, not a module result. Free
-corrosion is refused in 9,495 of them (B1 4,575, B2 4,920), always together with the other
-environment. The 12,690 cells against air are a subset of the 17,145 against CP.
+Table 2. B1 accounts for 8,490 distinct cells and B2 for 8,865. The previous build
+flagged 120 pairs with rising life and 12 cells with CP above air. The rebuilt grid has no
+violations of either kind, down from 252 affected cells. The revised segment flags change the
+refinement grid. This adds 210 free-corrosion ordering violations without changing the
+free-corrosion curve. The counts include cells below the module's 1e4-cycle floor. There the table holds an extrapolated curve value, not a module result. Free
+corrosion is refused in 9,570 of them (B1 4,605, B2 4,965), always together with the other
+environment. The 12,840 cells against air are a subset of the 17,355 against CP.
 
 The exact crossings, from the tabulated values, are as follows:
 - B1: free corrosion exceeds CP above 302.69 MPa and air above 479.73 MPa.
@@ -134,7 +129,13 @@ Hand values use only the tabulated 2011 numbers:
 - first segment: log N = log a1 - m1 log S;
 - second segment: log N = log a2 - 5 log S;
 - thickness correction: S x (t/25)^k for t > 25 mm;
-- the knee is at 1e7 cycles in air and 1e6 cycles with CP.
+- the nominal knee uses 1e7 cycles in air and 1e6 cycles with CP on the first segment.
+
+For a bilinear curve, equating the two log lives gives the slope change at
+`log10 S = (log a2 - log a1) / (5 - m1)`. At higher stresses the first
+segment gives more life, and at lower stresses the second gives more life.
+The air and CP curves share the second segment. The CP first segment lies
+below the air first segment, so CP life cannot exceed air life.
 
 | Cell | Class, env | S x SCF (MPa, rounded) | t (mm) | Applied S (MPa) | Segment | log10 N by hand | N by hand | Table |
 |---|---|---|---|---|---|---|---|---|
@@ -147,17 +148,15 @@ Hand values use only the tabulated 2011 numbers:
 | E3 | B1, CP | 501.187 x 1 | 25 | 501.187 | first (knee 169.531) | 14.917 - 4(2.70000) = 4.11700 | 13,091.8 | 13,091.8 |
 | F | F1, air | 31.6228 x 1 | 200 | 31.6228 x 8^0.25 = 53.1830 | first (knee 36.841) | 11.699 - 3(1.72577) = 6.52168 | 3,324,164.4 | 3,324,164.4 |
 | G1 | F1, CP | 36.8412 x 1 | 25 | 36.8412 | second (knee 58.389) | 14.832 - 5(1.56633) = 7.00033 | 10,007,678 | 10,007,678 |
-| G2 | F1, air | 36.8412 x 1 | 25 | 36.8412 | first (at the knee) | 11.699 - 3(1.56633) = 7.00000 | 10,000,000 | 10,000,000 |
+| G2 | F1, air | 36.8412 x 1 | 25.000 | 36.8412 | second (nominal knee) | 14.832 - 5(1.56633) = 7.00033 | 10,007,678 | 10,007,678 |
 
-Table 3: Hand calculations against the table (relative difference at most 3e-15). Cells E1 to E3
-show #6186: free corrosion gives more life than air and CP. Cells G1 and G2 show #6185: CP gives
-more life than air.
+Table 3. Cells E1 to E3 show free corrosion above air and CP (#6186).
+G1 and G2 give equal endurance at the nominal F1 air knee (#6185).
 
 Full inputs for replay (nominal stress range in MPa, SCF, thickness in mm): A 100.0, 1, 25;
 B 39.810717, 1.5, 50; C 50.118723, 1, 100; D 19.952623, 2, 10; E1 to E3 501.187234, 1, 25;
 F 31.622777, 1, 200; G1 and G2 36.84116315316318, 1, 25 (the F1 air knee); H 630.957344, 1, 25.
-The rounded stresses in the table do not replay exactly: G2 at 36.8412 MPa gives 9,999,970
-cycles in air, not 10,000,000.
+Rounding the stress to 36.8412 MPa gives 10,007,628 cycles in air.
 
 ## The MCP tool against the table
 
@@ -165,8 +164,9 @@ The MCP tool `sn_fatigue_life` is a port of `weld_fatigue_quickcheck`. It was ca
 hot-spot stress (S x SCF, from the full inputs above, SCF already applied) and the thickness of
 each cell in Table 3, as one repeating bin of 2,000,000 cycles over a 1-year period, a 1-year
 design life and an allowable damage of 1. One more cell, H, was called below
-the floor: B1 in air at 630.957 MPa and 25 mm. Its allowable cycles agree with the table at all
-11 points to 3e-15 (relative).
+the floor for B1 in air at 630.957 MPa and 25.000 mm. These calls predate #6185. The recorded G2
+result of 10,000,000 cycles differs from the rebuilt table by 0.0768 %.
+Current parity at the knee is not established (#6490).
 - At E1 to E3 and C, the tool adds its warning that the low-cycle cap below 1e5 cycles is not
   applied. The Python module gives no such note.
 - At H, the tool gives 8,260.3795 extrapolated cycles with `OUTSIDE_CURVE_RANGE`. The Python
@@ -186,10 +186,10 @@ Screening result. Verify with a qualified engineer before use.
   - `refused` is True when the module refuses that bin.
   - A NaN, infinite, zero or negative input raises `ValueError`. A life that is not finite (a
     damaged table) is never trusted and never a PASS.
-* Accuracy: 600 random points were checked against the direct call. 489 of them were trusted.
-  For those, the error in log10 N was 0.0048 (median), 0.0198 (99th percentile) and 0.0259
-  (maximum), that is up to 6.15 % in N. `--classes` restricts the build and the benchmark to the
-  classes named.
+* Of 600 random checks against direct calls, 489 were trusted.
+  For those, absolute error in log10 N was 0.0049 (median), 0.0198 (99th percentile)
+  and 0.0259 (maximum), equivalent to at most 6.15 % in N.
+  `--classes` restricts the build and benchmark to the named classes.
 * `summary.json` holds, for each class: the axis sizes, the boundary probes, the knee steps,
   the counts of each invariant break and their regions.
 
@@ -205,3 +205,13 @@ Table 5: Source check. The values in `fatigue.c203_sn_tables` equal the 2011 PDF
 No second public source was found for the full class tables. DNV's page lists a later edition
 (2024-10, amended 2025-10) behind a subscription, and it was not checked. Only values are used
 here, not text of the standard.
+
+### Independent check of the knee calculation
+
+[DNV QATS](https://github.com/dnvgl/qats/blob/2a5862813cb1660aeb2c7dbb2db1ee0b567fc5d2/qats/fatigue/sn.py)
+corroborates the power law, thickness factor and nominal knee formula. QATS derives
+the second intercept from the transition count. Here both tabulated intercepts are retained.
+The slopes, log intercepts and transition counts for all 28 bilinear curves agree with
+[sncurves](https://github.com/iamlikeme/sncurves/blob/17e91919541d8d1be23f1286a41609ffa53d8b19/sncurves.py).
+Those implementations refer to other editions. Independent confirmation against
+the October 2011 text is not established in this review.

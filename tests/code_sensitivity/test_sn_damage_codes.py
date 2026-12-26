@@ -127,3 +127,22 @@ def test_input_errors():
     with pytest.raises(ValueError, match="environment"):
         code_sensitivity("sn_fatigue_knee", {"environment": "vacuum"}, DNV)
     assert math.isfinite(row(code_sensitivity("sn_fatigue_knee", {}, BS), DNV)["value"])
+
+
+def test_reported_slope_and_endurance_follow_the_continuous_curve():
+    # Table 2-1, D. 52.62 lies between the intersection and the nominal knee.
+    d = row(code_sensitivity("sn_fatigue_damage", {**CASE, "stress_range_mpa": 52.62}, DNV), DNV)
+    assert d["steps"]["slope applied"]["value"] == 3.0
+    assert d["steps"]["allowable cycles"]["value"] == pytest.approx(10**12.164 / 52.62**3)
+    # Table 2-1, F1. The second segment governs at the nominal air knee.
+    f1 = row(code_sensitivity("sn_fatigue_knee", {"dnv_class": "F1"}, DNV), DNV)
+    switch = 10 ** ((14.832 - 11.699) / 2)
+    assert f1["steps"]["slope change stress range"]["value"] == pytest.approx(switch)
+    assert f1["steps"]["endurance at the slope change"]["value"] == pytest.approx(10**11.699 / switch**3)
+    assert f1["steps"]["endurance at the knee"]["value"] == pytest.approx(10**14.832 / f1["value"]**5)
+
+
+@pytest.mark.parametrize("field", ["stress_range_mpa", "block_cycles"])
+def test_damage_rejects_boolean_demand(field):
+    with pytest.raises(ValueError, match=field):
+        code_sensitivity("sn_fatigue_damage", {**CASE, field: True}, DNV)

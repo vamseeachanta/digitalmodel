@@ -123,14 +123,14 @@ class SNCurveRecord(BaseModel):
     log_a2 : float | None
         Intercept of the second segment.
     n_transition : float | None
-        Cycle count at the slope change (knee point). ``None`` for a
+        Nominal knee cycle count. ``None`` for a
         single-slope curve with no knee (DNV-RP-C203 free corrosion).
     endurance_limit : float | None
         Constant amplitude fatigue limit (CAFL) in MPa, as the standard
         states it. For DNV-RP-C203 this is the tabulated fatigue limit at
         1e7 cycles, which for seawater with CP lies on the second segment,
         below the 1e6-cycle knee. ``None`` for curves with no fatigue limit.
-        DNV-RP-C203 and every BS 7608 class in air switch at :attr:`knee_stress`.
+        DNV-RP-C203 and BS 7608 in air report :attr:`knee_stress` as the nominal switch.
     thickness_ref : float
         Reference thickness for thickness correction (mm).
     thickness_exponent : float
@@ -200,8 +200,8 @@ class SNCurveRecord(BaseModel):
 
     @property
     def switch_stress(self) -> Optional[float]:
-        """Stress range (MPa) at which :meth:`cycles` changes segment;
-        ``None`` for a single-slope curve. See :func:`_switch_stress`."""
+        """Nominal switch stress (MPa). See :attr:`slope_change_stress` for the actual switch.
+        Returns ``None`` for a single-slope curve."""
         return _switch_stress(
             self.standard,
             self.log_a1,
@@ -213,22 +213,27 @@ class SNCurveRecord(BaseModel):
             self.curve_id,
         )
 
+    @property
+    def slope_change_stress(self) -> Optional[float]:
+        """Actual segment intersection for continuous curves, otherwise the nominal switch."""
+        nominal = self.switch_stress
+        if (self.standard in _CONTINUOUS_STANDARDS and nominal is not None
+                and self.m2 is not None and self.log_a2 is not None and self.m2 > self.m1):
+            return 10.0 ** ((self.log_a2 - self.log_a1) / (self.m2 - self.m1))
+        return nominal
+
     def cycles(self, stress_range: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
         """Return allowable cycles *N* for given *stress_range* (MPa).
 
-        Uses bi-linear log-log model with the slope change at
-        :attr:`switch_stress` ``S_s``::
+        Each segment gives N = 10**log_a * S**(-m). A single slope applies
+        throughout. Bilinear curves use m1 at and above the slope change
+        and m2 below it. For DNV-RP-C203 the larger life governs, so the
+        slope changes at the intersection of the rounded segments (#6185).
+        See :attr:`slope_change_stress` and :attr:`switch_stress`.
 
-            if S >= S_s:  N = 10^(log_a1) · S^(-m1)
-            else:         N = 10^(log_a2) · S^(-m2)   (if m2 defined)
-
-        DNV-RP-C203 and every BS 7608 class in air switch at the knee stress.
-        Other bilinear curves switch at the stated endurance limit. Single-slope
-        curves use the first segment throughout. DNV-RP-C203 curves take the
-        larger of the two segments (see :data:`_CONTINUOUS_STANDARDS`).
-
-        Raises :class:`UnconfirmedSNCurveError` for an unconfirmed curve, and
-        ValueError or TypeError for NaN or non-numeric stress (#6489).
+        Raises :class:`UnconfirmedSNCurveError` for an unconfirmed curve,
+        ValueError or TypeError for non-finite or non-numeric stress, and
+        OverflowError for stress or positive life outside float range.
         """
         self.require_confirmed()
         return _bilinear_cycles(
@@ -250,7 +255,7 @@ def _knee_stress(
     return 10.0 ** ((log_a1 - math.log10(n_knee)) / m1)
 
 
-#: Standards whose knee is defined in cycles, so the segment switch is at the
+#: Standards whose nominal knee is defined in cycles. Report the
 #: knee stress from the first segment. DNV-RP-C203 needs this: in seawater
 #: with CP the knee is at 1e6 cycles while the tabulated fatigue limit is at
 #: 1e7 cycles on the second segment (#2165).
@@ -283,9 +288,9 @@ def _switch_stress(
     endurance_limit: Optional[float],
     curve_id: str,
 ) -> Optional[float]:
-    """Stress at which a bilinear curve changes segment, or ``None``.
+    """Nominal switch stress of a bilinear curve, or ``None``.
 
-    DNV-RP-C203 and every BS 7608 class in air switch at the stress calculated
+    DNV-RP-C203 and every BS 7608 class in air report the stress calculated
     from the transition count. Other curves switch at the stated endurance
     limit, and use a single slope when none is stated. For those standards the
     stored endurance limit is rounded and log a1 is rounded to 3 decimals, so
@@ -314,15 +319,16 @@ def _bilinear_cycles(
     ``stress_range`` (MPa) must be a real number or an array of them: Python
     or NumPy int/float, including an object-dtype array or pandas Series whose
     elements are all such numbers and Python ints beyond int64. Zero and
-    negative stress give ``inf``. NaN raises ValueError; None, booleans, text,
+    negative stress give ``inf``. Non-finite stress raises ValueError. None, booleans, text,
     dates, timedeltas (including np.timedelta64 and NaT) and other types
-    raise TypeError (#6489). A Python int beyond float range raises
+    raise TypeError (#6489). Stress or positive life outside float range raises
     OverflowError.
 
     With ``continuous`` and ``m2 > m1``, the larger of the two segments at
     every stress: the curve changes slope where they meet (#6185).
     """
-    raw = np.asarray(stress_range)
+    # Preserve mixed booleans until validation. NumPy otherwise turns False into 0 MPa.
+    raw = np.asarray(stress_range, dtype=object if isinstance(stress_range, (list, tuple)) else None)
     if raw.dtype.kind == "O" and all(
         isinstance(x, numbers.Real)
         # np.timedelta64 subclasses np.signedinteger, so it passes
@@ -343,25 +349,38 @@ def _bilinear_cycles(
             f" (dtype {raw.dtype})"
         )
     S = raw.astype(float)
-    if np.isnan(S).any():
-        raise ValueError("stress_range must not contain NaN")
+    if not np.isfinite(S).all():
+        raise ValueError("stress_range must not contain NaN or infinity")
     scalar = S.ndim == 0
     S = np.atleast_1d(S)
 
     N = np.full_like(S, np.inf)
     mask_pos = S > 0
 
+    def segment(stress: np.ndarray, log_a: float, m: float) -> np.ndarray:
+        # Keep the original arithmetic except where S**-m loses precision before
+        # multiplication by the intercept (e.g. F in air at 1e108 MPa).
+        with np.errstate(under="ignore", over="ignore"):
+            power = stress ** (-m)
+            life = 10**log_a * power
+            tiny = power < np.finfo(float).tiny
+            if tiny.any():
+                life[tiny] = 10.0 ** (log_a - m * np.log10(stress[tiny]))
+        return life
+
     if continuous and s_switch is not None and m2 is not None and log_a2 is not None and m2 > m1:
         Sp = S[mask_pos]
-        N[mask_pos] = np.maximum(10**log_a1 * Sp ** (-m1), 10**log_a2 * Sp ** (-m2))
+        N[mask_pos] = np.maximum(segment(Sp, log_a1, m1), segment(Sp, log_a2, m2))
     elif s_switch is not None and m2 is not None and log_a2 is not None:
         high = mask_pos & (S >= s_switch)
         low = mask_pos & (S < s_switch)
-        N[high] = 10**log_a1 * S[high] ** (-m1)
-        N[low] = 10**log_a2 * S[low] ** (-m2)
+        N[high] = segment(S[high], log_a1, m1)
+        N[low] = segment(S[low], log_a2, m2)
     else:
-        N[mask_pos] = 10**log_a1 * S[mask_pos] ** (-m1)
+        N[mask_pos] = segment(S[mask_pos], log_a1, m1)
 
+    if np.any(mask_pos & ((N <= 0) | ~np.isfinite(N))):
+        raise OverflowError("stress_range gives a life outside the positive float range")
     return float(N[0]) if scalar else N
 
 

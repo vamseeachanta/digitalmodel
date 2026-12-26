@@ -249,15 +249,10 @@ def calculate_endurance(
 ) -> Union[float, np.ndarray]:
     """Calculate allowable cycles N for a given stress range.
 
-    Uses the same switch stress as the catalog record: the calculated knee
-    for DNV-RP-C203 and every BS 7608 class in air, otherwise the
-    endurance limit (#2165)::
-
-        if S >= S_s:  N = 10^(log_a1) · S^(-m1)
-        else:         N = 10^(log_a2) · S^(-m2)   (if m2 defined)
-
-    For single-slope curves, one slope is used throughout. DNV-RP-C203 curves
-    take the larger of the two segments, so they are continuous (#6185).
+    Each segment gives N = 10**log_a * S**(-m). Bilinear DNV-RP-C203
+    curves take the larger life and change slope at the intersection
+    of the two segments (#6185). Other curves follow the catalog switch
+    stress. Single-slope curves use m1 throughout.
 
     Parameters
     ----------
@@ -278,12 +273,12 @@ def calculate_endurance(
         If ``curve.unconfirmed`` is set or ``curve.curve_id`` is a withdrawn
         library curve (#5886 review).
     ValueError
-        If ``stress_range`` contains NaN (#6489).
+        If ``stress_range`` contains NaN or infinity.
     TypeError
         If ``stress_range`` is None, boolean, text, a date or timedelta
         (including ``np.timedelta64`` and NaT) or another non-numeric type.
     OverflowError
-        If ``stress_range`` holds a Python int beyond float range.
+        If stress or positive life is outside float range.
 
     Examples
     --------

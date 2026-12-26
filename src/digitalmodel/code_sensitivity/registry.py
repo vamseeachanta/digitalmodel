@@ -11,6 +11,8 @@ multi-code module that is in neither, and names it.
 """
 from __future__ import annotations
 
+import math
+from numbers import Real
 from typing import Any, Mapping
 
 from . import runners as r
@@ -203,8 +205,10 @@ def _check_sn_knee(inputs: Mapping[str, Any]) -> None:
 
 def _check_sn_damage(inputs: Mapping[str, Any]) -> None:
     _check_sn_knee(inputs)
-    if not inputs["block_cycles"] > 0:
-        raise ValueError("block_cycles must be positive")
+    for field in ("stress_range_mpa", "thickness_mm", "block_cycles"):
+        value = inputs[field]
+        if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{field} must be finite and positive")
 
 
 _SN_CLASSES = {"dnv_class": "D", "api_class": "WJ", "bs_class": "D"}
@@ -232,7 +236,7 @@ SN_FATIGUE_DAMAGE = ModuleEntry(
     input_units={"stress_range_mpa": "MPa", "thickness_mm": "mm", "block_cycles": "cycles"},
     codes=_sn_codes(r.sn_damage), other_codes=_SN_OTHER,
     note="One block of constant-range cycles; a history is the sum of its blocks, each run here. The class of each "
-         "code is an input. The slope applied (m1 above the knee, m2 below), the knee, the thickness correction "
+         "code is an input. The applied slope, the nominal knee, the thickness correction "
          "and the environment are each code's own; the verdict is damage at most 1.0 with no fatigue factor.",
     check_inputs=_check_sn_damage,
 )
@@ -240,13 +244,13 @@ SN_FATIGUE_DAMAGE = ModuleEntry(
 SN_FATIGUE_KNEE = ModuleEntry(
     module="sn_fatigue_knee",
     title="Knee of the S-N curve of a welded detail: stress range and endurance at the slope change",
-    quantity="stress range at the slope change of the curve", unit="MPa", higher_is_more_onerous=False,
+    quantity="stress range at the nominal knee of the curve", unit="MPa", higher_is_more_onerous=False,
     source_modules=("digitalmodel.fatigue.sn_library",),
     shared_inputs={"environment": "air", **_SN_CLASSES}, input_units={"environment": "-"},
     codes=_sn_codes(r.sn_knee), other_codes=_SN_OTHER,
-    note="The knee as read on the curve, before thickness correction. A lower knee stress means the shallow slope "
-         "starts at a lower stress range; the endurance there is the code's transition count (1e7 cycles for "
-         "DNV-RP-C203 in air and API RP 2A-WSD, 5e7 for BS 7608).",
+    note="The nominal knee uses the first segment at the transition count before thickness correction. "
+         "For DNV-RP-C203 the rounded segments can intersect at a slightly different stress. "
+         "The steps give that stress and the calculated endurance at the nominal knee.",
     check_inputs=_check_sn_knee,
 )
 

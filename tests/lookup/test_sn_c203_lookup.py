@@ -1,20 +1,5 @@
-"""DNV-RP-C203 S-N life lookup table (pilot P14, module 4) and its invariants on main.
-
-A small grid of three classes runs in a few seconds. Every invariant break it
-finds must be one of the two known causes described in
-docs/lookup/sn_c203/README.md:
-
-* the step at the knee: the module switches segment at the knee stress of the
-  first segment, and the rounded second-segment intercept does not meet it
-  exactly, so either life rises with stress across the knee or seawater with
-  CP gives more life than air at the air knee;
-* B1 and B2 below 1e5 cycles, where the single-slope free-corrosion curve
-  gives more life than the m = 4 curves in air and with CP. The published 2011
-  curves cross there, so this is a failure of the proposed ordering check, not
-  a module defect.
-
-A break of any other kind fails. When the module is fixed these tests stay
-green, because they only require that every break is explained.
+"""C203 lookup invariants. Only the B1/B2 free-corrosion crossings below
+1e5 cycles can break the proposed environment ordering (#6186).
 """
 
 from __future__ import annotations
@@ -48,14 +33,7 @@ def _row(table, cell):
 
 
 def _explained(cls, table, v) -> bool:
-    probes = sn.boundary_probes(cls)
     rows = [_row(table, c) for c in v.cells]
-    if v.invariant.startswith("life non-increasing in stress range ("):
-        key = "air" if v.invariant.endswith("(air)") else "cp"
-        pair = {rows[0]["hot_spot_stress"], rows[1]["hot_spot_stress"]}
-        return pair == {probes[f"knee_{key}"], probes[f"knee_{key}_below"]}
-    if v.invariant == "seawater with CP not above air":
-        return math.isclose(rows[0]["applied_stress"], probes["knee_air"], rel_tol=1e-12)
     if v.invariant in ("free corrosion not above seawater with CP", "free corrosion not above air"):
         return cls in ("B1", "B2") and rows[0]["N_fc"] < 1e5
     return False
@@ -128,7 +106,9 @@ def test_knee_probe_is_on_the_first_segment():
     assert row["N_air"] == pytest.approx(1e7, rel=1e-12, abs=0)
     assert row["second_segment_air"] is False
     below = sn.sn_cell(p["knee_air_below"], 25.0, 1.0, weld_class="F")
-    assert below["second_segment_air"] is True
+    # F still uses m1 just below its nominal knee, down to 41.4954 MPa.
+    assert below["second_segment_air"] is False
+    assert sn.sn_cell(41.49, 25.0, 1.0, weld_class="F")["second_segment_air"] is True
 
 
 @pytest.mark.parametrize("bad", [math.nan, math.inf, 0.0, -1.0])
@@ -227,3 +207,28 @@ def test_build_script_benchmark_samples_only_the_loaded_classes(tables):
     out = mod._time_lookups({"F": tables["F"]}, n=20)
     assert out["points"] == 20
     assert mod._benchmark_classes(sn.CLASSES) == list(sn.CLASSES)  # the full run draws the same points
+
+
+@pytest.mark.parametrize("cls,s,second", [("F", 41.51, False), ("F1", 36.85, True)])
+def test_segment_flag_between_nominal_knee_and_intersection(cls, s, second):
+    # Table 2-1 intersections are 41.4954 MPa for F and 36.8553 MPa for F1.
+    assert sn.sn_cell(s, 25.0, 1.0, weld_class=cls)["second_segment_air"] is second
+
+
+def test_published_knee_probes_have_no_steps():
+    import json
+    from pathlib import Path
+
+    summary = json.loads((Path(__file__).resolve().parents[2] / "docs/lookup/sn_c203/summary.json").read_text())
+    assert set(summary["classes"]) == set(sn.CLASSES)
+    assert summary["violation_totals"]["seawater with CP not above air"] == 0
+    for cls, data in summary["classes"].items():
+        for key, probe in data["knee_steps"].items():
+            assert probe["N_just_below"] >= probe["N_at_knee"], (cls, key)
+            assert probe["N_just_below"] / probe["N_at_knee"] - 1 < 1e-7
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), "50", None])
+def test_cell_rejects_non_numeric_stress_before_conversion(bad):
+    with pytest.raises((TypeError, ValueError), match="stress_range"):
+        sn.sn_cell(bad, 25.0, 1.0, weld_class="F")
