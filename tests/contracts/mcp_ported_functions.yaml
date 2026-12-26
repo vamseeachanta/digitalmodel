@@ -265,6 +265,14 @@ functions:
     expected: 31.09
     source: hand, the tool example; 200 kN skid on a 4 m x 3 m, 72 kN pad on IBC 2021 class 4 sand, Fp 40 kN at 1.5 m, SDS 1.0 g. ASCE 7-16 12.4.2.3 (5) gives P = 1.14 x 272 = 310.08 kN and M = 0.7 x 40 x 1.5 = 42 kN m, e = 42 / 310.08 = 0.13545 m <= L / 6, q_max = 310.08 / 12 x (1 + 6 e / 4) = 25.84 + 42 x 6 / (3 x 16) = 31.09 kPa (the bearing entry of the result; aceengineer-website#654, digitalmodel#8061)
 
+  - path: digitalmodel.structural.equipment_support.equipment_support_load_screen
+    tool: equipment_support_load_screen
+    tool_file: mcp-server/tools/equipment-support-load-screen.js
+    parameters: [equipment_weight_kn, footprint_m, span_m, sds, importance_factor, wind_speed_ms, attachment_height_ratio, ap, rp, cg_height_m, catalog_path, kz, kd, cf, projected_area_m2, kzt, ke, gust_factor, fy_ksi, shortlist_count]
+    output: beam_moment_knm
+    expected: 53.25
+    source: hand, the tool example; 100 kN skid with a 2 m x 1.5 m footprint on two 4 m beams, SDS 1.0 g, ap 1.0, Rp 2.5, Ip 1.0 at grade, CG 1 m. Fp = max(0.4 x 100 / 2.5, 0.3 x 100) = 30 kN (ASCE 7-16 Eq. 13.3-3); 12.4.2.3 (5) per beam P = 1.14 x 100 / 2 + 0.7 x 30 x 1 / 1.5 = 71 kN, M = P (2 L - a) / 8 = 71 x 6 / 8 = 53.25 kN m (the governing entry of the result; aceengineer-website#666, digitalmodel#8061)
+
   - path: digitalmodel.materials.weld_preheat.weld_preheat
     tool: weld_preheat
     tool_file: mcp-server/tools/weld-preheat.js
