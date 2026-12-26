@@ -34,6 +34,7 @@ import yaml
 import json
 
 from digitalmodel.fatigue import c203_sn_tables as _c203
+from digitalmodel.fatigue import sn_library as _sn_library
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator as CurveCalculator,
 )
@@ -53,6 +54,32 @@ def _dnv_air_preset(curve_class: str) -> Dict:
         "endurance_limit": 0.0,
         "description": f"DNV {curve_class} curve in air, DNV-RP-C203 (October 2011) Table 2-1",
     }
+
+def _library_air_preset(
+    curve_id: str,
+    endurance_limit: Optional[float] = None,
+    cutoff_cycles: Optional[float] = None,
+    description: str = "",
+) -> Dict:
+    """Bilinear preset from :mod:`digitalmodel.fatigue.sn_library` (#6317).
+
+    Both segments and the knee come from the catalogue record, so the two
+    segments meet at the knee. The infinite-life stress is either given or
+    taken on the second segment at ``cutoff_cycles``.
+    """
+    rec = _sn_library.get_library_curve(curve_id)
+    if cutoff_cycles is not None:
+        endurance_limit = 10 ** ((rec.log_a2 - np.log10(cutoff_cycles)) / rec.m2)
+    return {
+        "log_a1": rec.log_a1,
+        "m1": rec.m1,
+        "log_a2": rec.log_a2,
+        "m2": rec.m2,
+        "threshold_cycles": rec.n_transition,
+        "endurance_limit": float(endurance_limit or 0.0),
+        "description": description,
+    }
+
 
 # Set up logging
 logging.basicConfig(
@@ -102,24 +129,19 @@ class SNCurve:
             # cut-off (2011 section 2.4), as for ABS E above (#4265 item 3).
             "DNV_C_in_air": _dnv_air_preset("C"),
             "DNV_D_in_air": _dnv_air_preset("D"),
-            "API_WJ_in_air": {
-                "log_a1": 11.950,
-                "m1": 3.0,
-                "log_a2": 16.327,
-                "m2": 5.0,
-                "threshold_cycles": 1e7,
-                "endurance_limit": 52.0,  # MPa
-                "description": "API WJ curve in air"
-            },
-            "Eurocode3_80": {
-                "log_a1": 11.908,
-                "m1": 3.0,
-                "log_a2": 16.327,
-                "m2": 5.0,
-                "threshold_cycles": 5e6,
-                "endurance_limit": 36.8,  # MPa
-                "description": "Eurocode 3 detail category 80"
-            }
+            # From the S-N catalogue, as above (#6317). API RP 2A-WSD 21st
+            # edition Table 5.5.1-1 curve WJ: no fatigue limit is stated.
+            "API_WJ_in_air": _library_air_preset(
+                "API-RP-2A:WJ:air", endurance_limit=0.0,
+                description="API WJ curve in air, API RP 2A-WSD 21st edition Table 5.5.1-1",
+            ),
+            # EN 1993-1-9 detail category 80: m = 3 to the knee at 5e6, m = 5
+            # to the cut-off limit at 1e8 cycles (clause 7.1), below which the
+            # life is infinite (#6317).
+            "Eurocode3_80": _library_air_preset(
+                "EC3:Cat80:air", cutoff_cycles=1e8,
+                description="Eurocode 3 detail category 80, EN 1993-1-9",
+            ),
         }
         
         if curve_type in sn_curves:

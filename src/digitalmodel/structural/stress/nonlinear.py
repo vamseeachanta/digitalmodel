@@ -428,8 +428,12 @@ class NonlinearStressAnalyzer:
             # Store results
             solution.load_steps.append(load_step)
             solution.stress_history.append(current_stress.copy())
+            # Strain-driven: the applied total strain already contains the
+            # plastic part, so it is not added again (#6316). The factor
+            # (step + 1) / num_increments is exactly 1.0 on the last step, so
+            # the last entry equals the applied strain without rounding loss.
             solution.strain_history.append(
-                strain_increment * (step + 1) + current_plastic_strain
+                np.asarray(total_strain, dtype=float) * ((step + 1) / num_increments)
             )
             solution.plastic_strain_history.append(current_plastic_strain.copy())
             solution.convergence_history.append(load_step.residual)
@@ -439,7 +443,7 @@ class NonlinearStressAnalyzer:
 
         # Set final results
         solution.final_stress = current_stress
-        solution.final_strain = total_strain + current_plastic_strain
+        solution.final_strain = np.array(total_strain, dtype=float)
 
         return solution
 

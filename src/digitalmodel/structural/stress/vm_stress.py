@@ -376,13 +376,18 @@ class PipeStressAnalyzer:
             bending_moment: Applied bending moment (N⋅m)
 
         Returns:
-            Tuple of (tension_positive, tension_negative) in N
+            Tuple of (tension_positive, tension_negative) in N: the largest
+            admissible tension and the largest admissible compression
+            (negative), each checked at both fibres (+ro and -ro). With
+            zero pressure they are A*(sigma_allow - |M|*ro/I) and its
+            negative. When the bending stress alone exceeds the allowable,
+            tension_positive < 0 < tension_negative: no axial force is
+            admissible.
         """
         # Geometric properties
         pipe_area = self.geometry.cross_sectional_area
         pipe_I = self.geometry.moment_of_inertia
         ro = self.geometry.outer_diameter / 2
-        t = self.geometry.wall_thickness
 
         # Allowable stress
         sigma_allowable = self.calculate_allowable_stress()
@@ -391,8 +396,13 @@ class PipeStressAnalyzer:
         sigma_radial = 0.0
         sigma_circumferential = 0.0
 
-        # Bending stress component
-        bending_stress_term = (bending_moment / (2 * pipe_I)) * (ro - t)
+        # Full bending stress at the outer fibre, |M| * ro / I (#6316).
+        # float() first: abs() of a NumPy integer minimum such as
+        # np.int16(-32768) wraps to a negative value.
+        # With zero pressure the quadratic below is
+        # (T/A + sigma_b)**2 = sigma_allowable**2 for the fibre where bending
+        # adds tension; the fibre where it adds compression has -sigma_b.
+        bending_stress_term = (abs(float(bending_moment)) / pipe_I) * ro
         tension_lhs = 2 * (bending_stress_term ** 2)
 
         # Right-hand side of equation
@@ -413,8 +423,15 @@ class PipeStressAnalyzer:
             return 0.0, 0.0
 
         sqrt_discriminant = math.sqrt(discriminant)
-        tension_positive = (-b + sqrt_discriminant) / (2 * a)
-        tension_negative = (-b - sqrt_discriminant) / (2 * a)
+        # Roots for the fibre at +sigma_b are (-b +/- sqrt)/(2a); for the
+        # fibre at -sigma_b, b changes sign and so (b +/- sqrt)/(2a). The
+        # admissible axial force must satisfy both fibres, so take the
+        # smaller upper root and the larger lower root: with zero pressure
+        # A*(sigma_a - sigma_b) and -A*(sigma_a - sigma_b) (round 3).
+        tension_positive = min((-b + sqrt_discriminant) / (2 * a),
+                               (b + sqrt_discriminant) / (2 * a))
+        tension_negative = max((-b - sqrt_discriminant) / (2 * a),
+                               (b - sqrt_discriminant) / (2 * a))
 
         return tension_positive, tension_negative
 
