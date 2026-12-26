@@ -69,7 +69,9 @@ ROOT = Path(__file__).resolve().parents[3]
 DATABASE_DIR = ROOT / "data" / DATABASE
 
 # Standard acceleration of gravity, m/s2 (3rd CGPM, 1901; ISO 80000-3).
-# The A03 general data set no gravity key, so the OrcaFlex default applies.
+# A03 uses the SI units system and sets no g of its own. The OrcaFlex help
+# (General data) says that selecting SI fixes g, but it does not print the
+# value, so OrcaFlex's SI g is assumed here to be standard gravity.
 STANDARD_GRAVITY = 9.80665
 
 _CONNECTION = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "

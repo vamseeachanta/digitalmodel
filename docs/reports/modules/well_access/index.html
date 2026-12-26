@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Well access module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Well access module analysis</h1><p>Age-banded intervention demand, resource-pool loading and lifecycle uptime, dry tree against subsea</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The lifecycle core of <code>well_access</code> reproduces independent hand values for a synthetic 10-well field over 20 years: 4.000 light-well interventions (LWI) and 0.600 workovers demanded per well [H1]; subsea access with m = 0.6 and 0.5 defers 16 and 3 of them; the subsea LWI vessel runs at ρ = 0.4933 with 400 mobilisation days [H2]; field uptime is 0.9235 subsea against 0.9423 dry tree, a delta of 0.0188 [H3]. No defect changes a reported value for valid inputs. Open findings: F1, a NaN or out-of-range access multiplier, or a misspelt type key, is taken as full access and defers nothing; F2, the resource pool accepts negative and non-finite inputs; F3, <code>compare_architectures</code> charges one set of pools, mobilisation leads included, to both architectures; F4, booleans pass as counts; F5, four modules are not covered. Calibration against field history is NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7860: API inventory of the lifecycle core (models, intervention_rates, resource_queue, uptime_rollup, lifecycle_summary), a synthetic 10-well field worked by hand for dry tree and subsea access, open findings F1 to F5.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>e0161057e85cc044c559e530e0b22702a069544b</code>. The package is a statistical screening engine for well access: intervention demand from age-banded rates (a non-homogeneous Poisson process integrated by band), realized events through an access multiplier, rig and vessel loading, and a lifecycle uptime fraction. It is not a reservoir or flow model, and its rates are inputs. This revision covers the lifecycle core below. <code>demand_projection</code>, <code>wed_calibration</code>, <code>recovery_comparison</code> and <code>router</code> are follow-ups (F5).</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/well_access/models.py">models</a></td><td><code>AccessClass [line 25]<br>AgeBandRate [line 35]<br>InterventionType [line 49]<br>ResourcePool [line 60]<br>WellProgram [line 70]<br>EventExpectation [line 94]<br>ResourceDemand [line 105]<br>UptimeResult [line 117]<br>LifecycleSummary [line 127]</code></td><td>Dataclasses: rates in events per well-year, durations and leads in days, availability as a fraction</td></tr><tr><td><a href="../../../../src/digitalmodel/well_access/intervention_rates.py">intervention_rates</a></td><td><code>expected_demand_per_well(itype, life_years) [line 46]<br>expected_events(well_program, base_rates, access_multiplier) [line 75]<br>resolve_access_multiplier(access_class, multiplier_table) [line 117]<br>build_intervention_types(calibration) [line 143]</code></td><td>age bands, life (years), n_wells, m_access → demand, realized and deferred events</td></tr><tr><td><a href="../../../../src/digitalmodel/well_access/resource_queue.py">resource_queue</a></td><td><code>compute_resource_demand(events, intervention_types, pools, field_life_years) [line 22]</code></td><td>realized events, durations (days), pools (days per year) → demand days, ρ, wait days</td></tr><tr><td><a href="../../../../src/digitalmodel/well_access/uptime_rollup.py">uptime_rollup</a></td><td><code>rollup_uptime(events, intervention_types, well_program, deferred_loss_per_event_days) [line 31]</code></td><td>events, durations, deferred loss (days per event) → f_intervention, f_deferred, U</td></tr><tr><td><a href="../../../../src/digitalmodel/well_access/lifecycle_summary.py">lifecycle_summary</a></td><td><code>run_lifecycle(well_program, calibration, access_multiplier_table, resources_cfg, deferred_loss_per_event_days) [line 49]<br>compare_architectures(base_program, dry_tree_class, subsea_class, calibration, access_multiplier_table, resources_cfg, deferred_loss_per_event_days) [line 91]</code></td><td>well program, calibration dict, multiplier table, pools → summary and dry-tree/subsea deltas</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for hand checking. They are not calibrated rates, durations or access multipliers of any field or fleet.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Well program</td><td>10 wells, 20-year life, A_facility 0.95</td><td>Synthetic</td></tr><tr><td>LWI demand rate</td><td>0.15 per well-year for ages 0–10 years, 0.25 for 10–30; 8 days per event; LWI vessel</td><td>Synthetic</td></tr><tr><td>Workover demand rate</td><td>0.03 per well-year for ages 0–30 years; 45 days per event; MODU</td><td>Synthetic</td></tr><tr><td>Access multiplier m</td><td>Dry tree (TLP) 1.0 and 1.0; subsea 0.6 (LWI) and 0.5 (workover)</td><td>Synthetic</td></tr><tr><td>Dry-tree pools</td><td>LWI vessel 60 days per year, MODU 30 days per year, no lead</td><td>Synthetic</td></tr><tr><td>Subsea pools</td><td>LWI vessel 60 days per year, 20-day lead, batched; MODU 30 days per year, 30-day lead per event</td><td>Synthetic</td></tr><tr><td>Deferred loss</td><td>90 production days per deferred event</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>[R] Demand per well is the integral of the age-banded rate over the field life, Σ rate × (years of the band inside [0, L]); demand = N × that; realized = demand × m with m clipped to [0, 1]; deferred = demand − realized. Demand is taken as access-neutral (calibrated on dry-tree analogs) and subsea enters only through m. [Q] Each pool sums realized events × duration; mobilisation adds the lead per campaign, one campaign per event, or with batching min(events, life in years); ρ = demand days/(days per year × life) and the screening wait is the excess over capacity. [U] U = A_facility × (1 − f_intervention − f_deferred), with f_intervention = Σ realized × duration/(N × L × 365) and f_deferred = Σ deferred × deferred loss/(N × L × 365), the bracket clipped at 0. [L] <code>run_lifecycle</code> chains the three; <code>compare_architectures</code> runs it twice. The pool model is deterministic and comparative, not a queue simulation.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] LWI per well: 0.15 × 10 + 0.25 × 10 = 4.000 events; workover: 0.03 × 20 = 0.600. Ten wells: 40 and 6. Subsea: 40 × 0.6 = 24 realized, 16 deferred; 6 × 0.5 = 3 realized, 3 deferred. Dry tree realizes all 46.</p><p>[H2] Subsea LWI vessel: 24 × 8 + 20 × 20 = 592 days (batched, so min(24, 20) = 20 campaigns of a 20-day lead); capacity 60 × 20 = 1200 days; ρ = 592/1200 = 0.4933. MODU: 3 × 45 + 3 × 30 = 225 days; 225/600 = 0.375. Dry tree: 320/1200 = 0.2667 and 270/600 = 0.45. No pool exceeds capacity, so every wait is 0.</p><p>[H3] Well-days 10 × 20 × 365 = 73 000. Subsea f_intervention = (24 × 8 + 3 × 45)/73 000 = 0.004479; f_deferred = (16 + 3) × 90/73 000 = 0.023425; U = 0.95 × (1 − 0.004479 − 0.023425) = 0.9235. Dry tree: f_intervention = 590/73 000 = 0.008082, f_deferred = 0, U = 0.9423. Delta 0.9423 − 0.9235 = 0.0188.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [K] compares the delivered results and a fresh run with H1 to H3 at relative tolerance 1e-12 on the module's rounded outputs, and pins the finding probes of section 8. A negative control regenerates a consistent report with a wrong subsea uptime and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover the circularity guard, the FrPS assumption flag and determinism.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>. Outputs are rounded inside the module (events to 4 decimals, days to 2, ρ to 4, f to 6, U to 4).</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>LWI demand per well, 20 years</td><td>4.0000</td><td>events</td><td>[R, H1]</td></tr><tr><td>Workover demand per well, 20 years</td><td>0.6000</td><td>events</td><td>[R, H1]</td></tr><tr><td>Subsea LWI realized / deferred</td><td>24.0 / 16.0</td><td>events</td><td>[R, H1]</td></tr><tr><td>Subsea workover realized / deferred</td><td>3.0 / 3.0</td><td>events</td><td>[R, H1]</td></tr><tr><td>Subsea LWI vessel demand</td><td>592.0000</td><td>days</td><td>[Q, H2]</td></tr><tr><td>Subsea LWI vessel utilisation ρ</td><td>0.4933</td><td>dimensionless</td><td>[Q, H2]</td></tr><tr><td>Subsea MODU demand</td><td>225.0000</td><td>days</td><td>[Q, H2]</td></tr><tr><td>Subsea MODU utilisation ρ</td><td>0.3750</td><td>dimensionless</td><td>[Q, H2]</td></tr><tr><td>Dry-tree LWI vessel / MODU utilisation ρ</td><td>0.2667 / 0.4500</td><td>dimensionless</td><td>[Q, H2]</td></tr><tr><td>Subsea f_intervention</td><td>0.0045</td><td>fraction</td><td>[U, H3]</td></tr><tr><td>Subsea f_deferred</td><td>0.0234</td><td>fraction</td><td>[U, H3]</td></tr><tr><td>Subsea field uptime U</td><td>0.9235</td><td>fraction</td><td>[U, H3]</td></tr><tr><td>Dry-tree field uptime U</td><td>0.9423</td><td>fraction</td><td>[U, H3]</td></tr><tr><td>Uptime delta, dry tree minus subsea</td><td>0.0188</td><td>fraction</td><td>[L, H3]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (open). <code>expected_events</code> clips m with <code>max(0, min(1, m))</code>. A NaN multiplier passes through <code>min</code> as 1.0, so the subsea LWI case defers 0.0 events instead of 16. m = 1.5 is clipped to 1.0 without a message (deferred 0.0), and a misspelt type key falls back to the default 1.0 (deferred 0.0). Each hides the deferred backlog, the signal the package exists to show. Refusing a non-finite or out-of-range m and an unknown key is the intended fix.</p><p>F2 (open). <code>compute_resource_demand</code> validates nothing: a duration of −8 days gives -192.0 demand days and ρ below 0, negative availability gives ρ = inf, and a NaN lead gives NaN demand with a wait of 0. <code>rollup_uptime</code> already refuses negative durations and events.</p><p>F3 (open). <code>compare_architectures</code> passes one <code>resources_cfg</code> to both runs. With the subsea pools the dry-tree case is charged 580.0 mobilisation days, and the mobilisation delta compares two runs that carry the same leads. Separate pool sets per architecture, or a warning, are needed before the delta is used.</p><p>F4 (open). <code>WellProgram</code> accepts <code>n_wells=True</code> and fractional well counts. F5 (open). <code>demand_projection</code>, <code>wed_calibration</code>, <code>recovery_comparison</code> and <code>router</code> are not reviewed; their results are not established by this report.</p><p>NOT_EVALUATED: the demand rates, durations, multipliers and deferred loss of any real field (calibration is a worldenergydata input); queue dynamics beyond the deterministic excess; production or recovery effects of uptime; economics.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>The next revision should fix F1 and F2 with tests that fail on this revision, give <code>compare_architectures</code> a pool set per architecture (F3), refuse booleans (F4), and then extend the report to the four uncovered modules one at a time (F5).</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[R] <a href="../../../../src/digitalmodel/well_access/intervention_rates.py">src/digitalmodel/well_access/intervention_rates.py</a>: age-banded demand, realized and deferred events.</li><li>[Q] <a href="../../../../src/digitalmodel/well_access/resource_queue.py">src/digitalmodel/well_access/resource_queue.py</a>: pool demand days, mobilisation and utilisation.</li><li>[U] <a href="../../../../src/digitalmodel/well_access/uptime_rollup.py">src/digitalmodel/well_access/uptime_rollup.py</a>: lifecycle uptime fraction.</li><li>[L] <a href="../../../../src/digitalmodel/well_access/lifecycle_summary.py">src/digitalmodel/well_access/lifecycle_summary.py</a> and <a href="../../../../src/digitalmodel/well_access/models.py">src/digitalmodel/well_access/models.py</a>: orchestration and data models.</li><li>[T] <a href="../../../../tests/well_access/test_well_access.py">tests/well_access/test_well_access.py</a>: module tests.</li><li>[K] <a href="../../../../tests/reporting/test_well_access_module_report.py">tests/reporting/test_well_access_module_report.py</a>: hand checks, finding probes, negative control, links and byte rebuild.</li><li>[H1] to [H3]: hand calculations in section 5. No published worked example of this screening method is cited; the method is the package's own.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/well_access/__init__.py">src/digitalmodel/well_access/__init__.py</a>; SHA-256: <code>c1d6a5f54a8a3308e07b0c9e73f92fe1e232845cac3e9c2a1f9e75725400ae28</code></li><li><a href="../../../../src/digitalmodel/well_access/models.py">src/digitalmodel/well_access/models.py</a>; SHA-256: <code>5d06470ce20310d1b197f56f052eb232e5012e81cd84f93ea9c677fc099564af</code></li><li><a href="../../../../src/digitalmodel/well_access/intervention_rates.py">src/digitalmodel/well_access/intervention_rates.py</a>; SHA-256: <code>a30f65a924b2e33b83e8e0a62bc47bc31c8f69b30d8b8dc606941588c3665bd0</code></li><li><a href="../../../../src/digitalmodel/well_access/resource_queue.py">src/digitalmodel/well_access/resource_queue.py</a>; SHA-256: <code>d238c765303afc593f3787a495afcafb7db7e9173ec55fdc74f332e122ab621a</code></li><li><a href="../../../../src/digitalmodel/well_access/uptime_rollup.py">src/digitalmodel/well_access/uptime_rollup.py</a>; SHA-256: <code>50294d6c1231cc399ef8c13908395c36c87f917bdb09542fbc108f1f08e36114</code></li><li><a href="../../../../src/digitalmodel/well_access/lifecycle_summary.py">src/digitalmodel/well_access/lifecycle_summary.py</a>; SHA-256: <code>c2e73360f215fd2f3e371f75223380196475e4215832f9de55b6196c8bdb4625</code></li><li><a href="../../../../tests/well_access/test_well_access.py">tests/well_access/test_well_access.py</a>; SHA-256: <code>52d92ea67c6bf6a52c819ad58783fbd8d9dd3b5cab304bed2faf9d570767299a</code></li><li><a href="../../../../tests/reporting/test_well_access_module_report.py">tests/reporting/test_well_access_module_report.py</a>; SHA-256: <code>ca55cb50bdccffcda5e66979445dd34887dc64389e86f73b1437261fd7262213</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;dry_tree&quot;: {
+    &quot;events&quot;: {
+      &quot;light_well_intervention&quot;: [
+        40.0,
+        40.0,
+        0.0
+      ],
+      &quot;workover&quot;: [
+        6.0,
+        6.0,
+        0.0
+      ]
+    },
+    &quot;pools&quot;: {
+      &quot;lwi_vessel&quot;: {
+        &quot;available_days&quot;: 1200.0,
+        &quot;demand_days&quot;: 320.0,
+        &quot;mobilisation_days&quot;: 0.0,
+        &quot;rho&quot;: 0.2667,
+        &quot;wait_days&quot;: 0.0
+      },
+      &quot;modu&quot;: {
+        &quot;available_days&quot;: 600.0,
+        &quot;demand_days&quot;: 270.0,
+        &quot;mobilisation_days&quot;: 0.0,
+        &quot;rho&quot;: 0.45,
+        &quot;wait_days&quot;: 0.0
+      }
+    },
+    &quot;uptime&quot;: {
+      &quot;f_deferred&quot;: 0.0,
+      &quot;f_intervention&quot;: 0.008082,
+      &quot;field_uptime&quot;: 0.9423
+    }
+  },
+  &quot;f1_deferred_misspelt_key&quot;: 0.0,
+  &quot;f1_deferred_multiplier_1p5&quot;: 0.0,
+  &quot;f1_deferred_nan_multiplier&quot;: 0.0,
+  &quot;f2_negative_duration_demand_days&quot;: -192.0,
+  &quot;f3_dry_tree_mob_days_shared_pools&quot;: 580.0,
+  &quot;inputs&quot;: {
+    &quot;calibration&quot;: {
+      &quot;base_rates&quot;: {
+        &quot;light_well_intervention&quot;: {
+          &quot;age_curve&quot;: [
+            {
+              &quot;age_max_yr&quot;: 10,
+              &quot;age_min_yr&quot;: 0,
+              &quot;rate_per_well_year&quot;: 0.15
+            },
+            {
+              &quot;age_max_yr&quot;: 30,
+              &quot;age_min_yr&quot;: 10,
+              &quot;rate_per_well_year&quot;: 0.25
+            }
+          ],
+          &quot;duration_days&quot;: 8.0,
+          &quot;resource_class&quot;: &quot;lwi_vessel&quot;
+        },
+        &quot;workover&quot;: {
+          &quot;age_curve&quot;: [
+            {
+              &quot;age_max_yr&quot;: 30,
+              &quot;age_min_yr&quot;: 0,
+              &quot;rate_per_well_year&quot;: 0.03
+            }
+          ],
+          &quot;duration_days&quot;: 45.0,
+          &quot;resource_class&quot;: &quot;modu&quot;
+        }
+      }
+    },
+    &quot;deferred_loss_per_event_days&quot;: 90.0,
+    &quot;multipliers&quot;: {
+      &quot;dry_tree_tlp&quot;: {
+        &quot;light_well_intervention&quot;: 1.0,
+        &quot;workover&quot;: 1.0
+      },
+      &quot;subsea_hub_spoke&quot;: {
+        &quot;light_well_intervention&quot;: 0.6,
+        &quot;workover&quot;: 0.5
+      }
+    },
+    &quot;pools_dry_tree&quot;: [
+      {
+        &quot;available_days_per_year&quot;: 60.0,
+        &quot;resource_class&quot;: &quot;lwi_vessel&quot;
+      },
+      {
+        &quot;available_days_per_year&quot;: 30.0,
+        &quot;resource_class&quot;: &quot;modu&quot;
+      }
+    ],
+    &quot;pools_subsea&quot;: [
+      {
+        &quot;available_days_per_year&quot;: 60.0,
+        &quot;batch_campaign&quot;: true,
+        &quot;mobilisation_lead_days&quot;: 20.0,
+        &quot;resource_class&quot;: &quot;lwi_vessel&quot;
+      },
+      {
+        &quot;available_days_per_year&quot;: 30.0,
+        &quot;mobilisation_lead_days&quot;: 30.0,
+        &quot;resource_class&quot;: &quot;modu&quot;
+      }
+    ],
+    &quot;program&quot;: {
+      &quot;facility_availability&quot;: 0.95,
+      &quot;field_life_years&quot;: 20,
+      &quot;n_wells&quot;: 10
+    }
+  },
+  &quot;lwi_demand_per_well&quot;: 4.0,
+  &quot;subsea&quot;: {
+    &quot;events&quot;: {
+      &quot;light_well_intervention&quot;: [
+        40.0,
+        24.0,
+        16.0
+      ],
+      &quot;workover&quot;: [
+        6.0,
+        3.0,
+        3.0
+      ]
+    },
+    &quot;pools&quot;: {
+      &quot;lwi_vessel&quot;: {
+        &quot;available_days&quot;: 1200.0,
+        &quot;demand_days&quot;: 592.0,
+        &quot;mobilisation_days&quot;: 400.0,
+        &quot;rho&quot;: 0.4933,
+        &quot;wait_days&quot;: 0.0
+      },
+      &quot;modu&quot;: {
+        &quot;available_days&quot;: 600.0,
+        &quot;demand_days&quot;: 225.0,
+        &quot;mobilisation_days&quot;: 90.0,
+        &quot;rho&quot;: 0.375,
+        &quot;wait_days&quot;: 0.0
+      }
+    },
+    &quot;uptime&quot;: {
+      &quot;f_deferred&quot;: 0.023425,
+      &quot;f_intervention&quot;: 0.004479,
+      &quot;field_uptime&quot;: 0.9235
+    }
+  },
+  &quot;uptime_delta&quot;: 0.0188,
+  &quot;workover_demand_per_well&quot;: 0.6
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #7860: API inventory of the lifecycle core (models, intervention_rates, resource_queue, uptime_rollup, lifecycle_summary), a synthetic 10-well field worked by hand for dry tree and subsea access, open findings F1 to F5.&quot;,
+    &quot;date&quot;: &quot;2026-12-25&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "dry_tree": {
+    "events": {
+      "light_well_intervention": [
+        40.0,
+        40.0,
+        0.0
+      ],
+      "workover": [
+        6.0,
+        6.0,
+        0.0
+      ]
+    },
+    "pools": {
+      "lwi_vessel": {
+        "available_days": 1200.0,
+        "demand_days": 320.0,
+        "mobilisation_days": 0.0,
+        "rho": 0.2667,
+        "wait_days": 0.0
+      },
+      "modu": {
+        "available_days": 600.0,
+        "demand_days": 270.0,
+        "mobilisation_days": 0.0,
+        "rho": 0.45,
+        "wait_days": 0.0
+      }
+    },
+    "uptime": {
+      "f_deferred": 0.0,
+      "f_intervention": 0.008082,
+      "field_uptime": 0.9423
+    }
+  },
+  "f1_deferred_misspelt_key": 0.0,
+  "f1_deferred_multiplier_1p5": 0.0,
+  "f1_deferred_nan_multiplier": 0.0,
+  "f2_negative_duration_demand_days": -192.0,
+  "f3_dry_tree_mob_days_shared_pools": 580.0,
+  "inputs": {
+    "calibration": {
+      "base_rates": {
+        "light_well_intervention": {
+          "age_curve": [
+            {
+              "age_max_yr": 10,
+              "age_min_yr": 0,
+              "rate_per_well_year": 0.15
+            },
+            {
+              "age_max_yr": 30,
+              "age_min_yr": 10,
+              "rate_per_well_year": 0.25
+            }
+          ],
+          "duration_days": 8.0,
+          "resource_class": "lwi_vessel"
+        },
+        "workover": {
+          "age_curve": [
+            {
+              "age_max_yr": 30,
+              "age_min_yr": 0,
+              "rate_per_well_year": 0.03
+            }
+          ],
+          "duration_days": 45.0,
+          "resource_class": "modu"
+        }
+      }
+    },
+    "deferred_loss_per_event_days": 90.0,
+    "multipliers": {
+      "dry_tree_tlp": {
+        "light_well_intervention": 1.0,
+        "workover": 1.0
+      },
+      "subsea_hub_spoke": {
+        "light_well_intervention": 0.6,
+        "workover": 0.5
+      }
+    },
+    "pools_dry_tree": [
+      {
+        "available_days_per_year": 60.0,
+        "resource_class": "lwi_vessel"
+      },
+      {
+        "available_days_per_year": 30.0,
+        "resource_class": "modu"
+      }
+    ],
+    "pools_subsea": [
+      {
+        "available_days_per_year": 60.0,
+        "batch_campaign": true,
+        "mobilisation_lead_days": 20.0,
+        "resource_class": "lwi_vessel"
+      },
+      {
+        "available_days_per_year": 30.0,
+        "mobilisation_lead_days": 30.0,
+        "resource_class": "modu"
+      }
+    ],
+    "program": {
+      "facility_availability": 0.95,
+      "field_life_years": 20,
+      "n_wells": 10
+    }
+  },
+  "lwi_demand_per_well": 4.0,
+  "subsea": {
+    "events": {
+      "light_well_intervention": [
+        40.0,
+        24.0,
+        16.0
+      ],
+      "workover": [
+        6.0,
+        3.0,
+        3.0
+      ]
+    },
+    "pools": {
+      "lwi_vessel": {
+        "available_days": 1200.0,
+        "demand_days": 592.0,
+        "mobilisation_days": 400.0,
+        "rho": 0.4933,
+        "wait_days": 0.0
+      },
+      "modu": {
+        "available_days": 600.0,
+        "demand_days": 225.0,
+        "mobilisation_days": 90.0,
+        "rho": 0.375,
+        "wait_days": 0.0
+      }
+    },
+    "uptime": {
+      "f_deferred": 0.023425,
+      "f_intervention": 0.004479,
+      "field_uptime": 0.9235
+    }
+  },
+  "uptime_delta": 0.0188,
+  "workover_demand_per_well": 0.6
+}
+</script>
+</main></body></html>

@@ -4,6 +4,7 @@
 # Each data row references a key below through citation_id.
 # Values were read from the free ITTC PDF at the URL below (retrieved 2026-12-26).
 # Table 3 gives standard seawater (absolute salinity 35.16504 g/kg) at 1 degC steps;
+# Table 4 gives seawater at 15 degC for absolute salinity 10 to 40 g/kg at 1 g/kg steps;
 # density from TEOS-10, viscosity and vapour pressure from Sharqawy et al. (2010), Sec. 3.1.
 # Numerical values with section and table locators only, never the procedure's text.
 schema_version: 1
@@ -20,3 +21,14 @@ citations:
     table: "Table 3"
     source_class: "standard_values"
     reuse_terms: "Free download from the publisher, retrieved 2026-12-26; numerical values with section and table locators only, no text reproduced. Temperature, density, absolute viscosity, kinematic viscosity and vapour pressure columns; the derivative columns are not held."
+  ittc-7-5-02-01-03-2011-table-4:
+    title: "Fresh Water and Seawater Properties"
+    publisher: "International Towing Tank Conference (ITTC)"
+    url: "https://www.ittc.info/media/4048/75-02-01-03.pdf"
+    catalogue_number: "ITTC Recommended Procedure 7.5-02-01-03"
+    revision: "Revision 02, effective 2011 (approved 26th ITTC, 09/2011; the date field gives the month)"
+    date: "2011-09-01"
+    page: "Page 11 of 45, Sec. 3.2 (15 degC, varying salinity)"
+    table: "Table 4"
+    source_class: "standard_values"
+    reuse_terms: "Free download from the publisher, retrieved 2026-12-26; numerical values with section and table locators only, no text reproduced. Absolute salinity, density, absolute viscosity, kinematic viscosity and vapour pressure columns; the salinity-derivative columns are not held."

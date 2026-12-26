@@ -990,10 +990,28 @@ def test_report_records_revision_aa_flexible_body():
     for key in ("f42_nan_mass", "f42_no_parts", "f43_negative_steps", "f43_boolean_rotation"):
         assert fb[key].startswith("ValueError: "), key
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AA"
-    assert changes[-1]["change"].startswith("Adds fowt_flexible_body")
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["AA"].startswith("Adds fowt_flexible_body")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AA</td>" in text
     assert "F43, fixed (revision AA)" in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision AA adds `fowt_flexible_body`" in readme
+
+
+def test_report_records_revision_ab_platform_builder():
+    """Revision AB: the F44 refusal of an unknown builder in platform_cases (#7105, #8323)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    pb = data["platform_builder"]
+    assert pb["builders"] == ["iea15", "oc4"]
+    assert pb["known_builds"] == {"iea15": "built", "oc4": "built"}
+    for key in ("f44_orcaflex_on_oc4", "f44_upper_case_iea15"):
+        assert pb[key].startswith("ValueError: case builder must be one of"), key
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "AB"
+    assert changes[-1]["change"].startswith("Records F44")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AB</td>" in text
+    assert "F44, fixed (revision AB)" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AB records F44" in readme

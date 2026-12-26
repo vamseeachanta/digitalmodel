@@ -75,23 +75,23 @@ rows show getter signatures; access those members as attributes.
 | `TerminalResult` | `node: str; flow_lpm: float; path: tuple[str, ...]; friction_headloss_m: float; static_head_m: float; pressure_head_m: float; required_pump_head_m: float` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L570-L578] |
 | `HydraulicsResult` | `method: str; runs: tuple[RunResult, ...]; terminals: tuple[TerminalResult, ...]; total_flow_lpm: float; governing_terminal: str; required_pump_head_m: float; pump_head_margin_m: float; pump_head_margin_percent: float; pump_flow_margin_lpm: float; pump_head_ok: bool; pump_flow_ok: bool; max_velocity_m_s: float; warnings: tuple[str, ...] = ()` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L581-L595] |
 | `solve_tree_network` | `solve_tree_network(pump: Pump, runs: list[PipeRun], terminals: list[Terminal], method: str='hazen_williams', hazen_williams_c: float=120.0, roughness_mm: float=0.045, kinematic_viscosity_m2_s: float=1e-06, density_kg_m3: float=1000.0)` | HydraulicsResult | [src/digitalmodel/foam_system/sizing.py:L598-L736] |
-| `PumpRedundancyCriteria` | `standard: str; edition: str; status: str; required_independent_systems: int; capacity_fraction: float; citation: Citation` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/pump_redundancy.py:L99-L138] |
-| `PumpRedundancyCriteria.require` | `PumpRedundancyCriteria.require(self, *, allow_test_criteria: bool=False)` | PumpRedundancyCriteria | [src/digitalmodel/foam_system/pump_redundancy.py:L130-L138] |
-| `get_pump_criteria` | `get_pump_criteria(key: str, path: Path \| None=None)` | PumpRedundancyCriteria | [src/digitalmodel/foam_system/pump_redundancy.py:L189-L210] |
-| `FireWaterDemand` | `flow_lpm: float; head_m: float; citation: Citation` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/pump_redundancy.py:L217-L242] |
-| `FireWaterDemand.from_units` | `FireWaterDemand.from_units(cls, *, flow: float, flow_unit: str, head: float, head_unit: str, citation: Citation)` | FireWaterDemand | [src/digitalmodel/foam_system/pump_redundancy.py:L230-L242] |
-| `FireWaterPumpSystem` | `name: str; flow_lpm: float; head_m: float; common_mode: Mapping[str, str]; citation: Citation` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/pump_redundancy.py:L246-L296] |
-| `FireWaterPumpSystem.from_units` | `FireWaterPumpSystem.from_units(cls, *, name: str, flow: float, flow_unit: str, head: float, head_unit: str, common_mode: Mapping[str, str], citation: Citation)` | FireWaterPumpSystem | [src/digitalmodel/foam_system/pump_redundancy.py:L276-L296] |
-| `independent` | `independent(a: FireWaterPumpSystem, b: FireWaterPumpSystem)` | bool | [src/digitalmodel/foam_system/pump_redundancy.py:L299-L305] |
-| `PumpSystemCheck` | `name: str; required_flow_lpm: float; flow_lpm: float; flow_ok: bool; head_ok: bool` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/pump_redundancy.py:L312-L325] |
-| `PumpSystemCheck.qualifies` | `PumpSystemCheck.qualifies(self)` | bool | [src/digitalmodel/foam_system/pump_redundancy.py:L320-L321] |
-| `PumpSystemCheck.flow_margin_lpm` | `PumpSystemCheck.flow_margin_lpm(self)` | float | [src/digitalmodel/foam_system/pump_redundancy.py:L324-L325] |
-| `PumpRedundancyResult` | `demand: FireWaterDemand; criteria: PumpRedundancyCriteria; systems: tuple[FireWaterPumpSystem, ...]; checks: tuple[PumpSystemCheck, ...]; independent_set: tuple[str, ...]; common_mode_pairs: tuple[tuple[str, str, tuple[str, ...]], ...] = field(default_factory=tuple)` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/pump_redundancy.py:L329-L360] |
-| `PumpRedundancyResult.required_flow_lpm` | `PumpRedundancyResult.required_flow_lpm(self)` | float | [src/digitalmodel/foam_system/pump_redundancy.py:L340-L342] |
-| `PumpRedundancyResult.independent_count` | `PumpRedundancyResult.independent_count(self)` | int | [src/digitalmodel/foam_system/pump_redundancy.py:L345-L346] |
-| `PumpRedundancyResult.meets_requirement` | `PumpRedundancyResult.meets_requirement(self)` | bool | [src/digitalmodel/foam_system/pump_redundancy.py:L349-L353] |
-| `PumpRedundancyResult.shortfall` | `PumpRedundancyResult.shortfall(self)` | int | [src/digitalmodel/foam_system/pump_redundancy.py:L356-L360] |
-| `screen_pump_redundancy` | `screen_pump_redundancy(demand: FireWaterDemand, systems: Sequence[FireWaterPumpSystem], criteria: PumpRedundancyCriteria, *, allow_test_criteria: bool=False)` | PumpRedundancyResult | [src/digitalmodel/foam_system/pump_redundancy.py:L363-L433] |
+| `PumpRedundancyCriteria` | `standard: str; edition: str; status: str; required_independent_systems: int; capacity_fraction: float; citation: Citation` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/pump_redundancy.py:L107-L146] |
+| `PumpRedundancyCriteria.require` | `PumpRedundancyCriteria.require(self, *, allow_test_criteria: bool=False)` | PumpRedundancyCriteria | [src/digitalmodel/foam_system/pump_redundancy.py:L138-L146] |
+| `get_pump_criteria` | `get_pump_criteria(key: str, path: Path \| None=None)` | PumpRedundancyCriteria | [src/digitalmodel/foam_system/pump_redundancy.py:L197-L218] |
+| `FireWaterDemand` | `flow_lpm: float; head_m: float; citation: Citation` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/pump_redundancy.py:L225-L250] |
+| `FireWaterDemand.from_units` | `FireWaterDemand.from_units(cls, *, flow: float, flow_unit: str, head: float, head_unit: str, citation: Citation)` | FireWaterDemand | [src/digitalmodel/foam_system/pump_redundancy.py:L238-L250] |
+| `FireWaterPumpSystem` | `name: str; flow_lpm: float; head_m: float; common_mode: Mapping[str, str]; citation: Citation` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/pump_redundancy.py:L254-L304] |
+| `FireWaterPumpSystem.from_units` | `FireWaterPumpSystem.from_units(cls, *, name: str, flow: float, flow_unit: str, head: float, head_unit: str, common_mode: Mapping[str, str], citation: Citation)` | FireWaterPumpSystem | [src/digitalmodel/foam_system/pump_redundancy.py:L284-L304] |
+| `independent` | `independent(a: FireWaterPumpSystem, b: FireWaterPumpSystem)` | bool | [src/digitalmodel/foam_system/pump_redundancy.py:L307-L318] |
+| `PumpSystemCheck` | `name: str; required_flow_lpm: float; flow_lpm: float; flow_ok: bool; head_ok: bool` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/pump_redundancy.py:L325-L338] |
+| `PumpSystemCheck.qualifies` | `PumpSystemCheck.qualifies(self)` | bool | [src/digitalmodel/foam_system/pump_redundancy.py:L333-L334] |
+| `PumpSystemCheck.flow_margin_lpm` | `PumpSystemCheck.flow_margin_lpm(self)` | float | [src/digitalmodel/foam_system/pump_redundancy.py:L337-L338] |
+| `PumpRedundancyResult` | `demand: FireWaterDemand; criteria: PumpRedundancyCriteria; systems: tuple[FireWaterPumpSystem, ...]; checks: tuple[PumpSystemCheck, ...]; independent_set: tuple[str, ...]; common_mode_pairs: tuple[tuple[str, str, tuple[str, ...]], ...] = field(default_factory=tuple)` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/pump_redundancy.py:L342-L373] |
+| `PumpRedundancyResult.required_flow_lpm` | `PumpRedundancyResult.required_flow_lpm(self)` | float | [src/digitalmodel/foam_system/pump_redundancy.py:L353-L355] |
+| `PumpRedundancyResult.independent_count` | `PumpRedundancyResult.independent_count(self)` | int | [src/digitalmodel/foam_system/pump_redundancy.py:L358-L359] |
+| `PumpRedundancyResult.meets_requirement` | `PumpRedundancyResult.meets_requirement(self)` | bool | [src/digitalmodel/foam_system/pump_redundancy.py:L362-L366] |
+| `PumpRedundancyResult.shortfall` | `PumpRedundancyResult.shortfall(self)` | int | [src/digitalmodel/foam_system/pump_redundancy.py:L369-L373] |
+| `screen_pump_redundancy` | `screen_pump_redundancy(demand: FireWaterDemand, systems: Sequence[FireWaterPumpSystem], criteria: PumpRedundancyCriteria, *, allow_test_criteria: bool=False)` | PumpRedundancyResult | [src/digitalmodel/foam_system/pump_redundancy.py:L376-L450] |
 | `router` | `router(cfg: dict)` | dict | [src/digitalmodel/foam_system/workflow.py:L102-L259] |
 
 Table 1. Public definitions, including methods and properties.
@@ -128,12 +128,13 @@ The pump redundancy screen takes a cited demand (L/min, m), cited pump
 systems (flow deliverable at the stated head, and a common-mode map) and
 edition-keyed criteria (count `N`, fraction `f`). Flow and head must be
 finite and positive; every system shall declare the same non-empty
-common-mode categories; names must be unique; at most 16 systems are
+common-mode categories; common-mode identifiers are matched with case
+and inner spacing ignored (F7, #7993); names must be unique; at most 16 systems are
 screened. Superseded criteria are refused without `allow_test_criteria=True`.
 The bundled `s_dp_001_1996_rev2` entry is the issue-supplied regression value
 from #3821, not a verified design criterion.
-[src/digitalmodel/foam_system/pump_redundancy.py:L1-L30]
-[src/digitalmodel/foam_system/pump_redundancy.py:L363-L433]
+[src/digitalmodel/foam_system/pump_redundancy.py:L1-L33]
+[src/digitalmodel/foam_system/pump_redundancy.py:L376-L450]
 
 ## 3. Method and governing sources
 
