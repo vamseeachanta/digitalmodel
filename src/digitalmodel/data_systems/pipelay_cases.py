@@ -317,8 +317,11 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
     ``support_types`` gives the geometry of the roller support types as
     ``equipment.support_types`` entries (``support_type_blocks``). Not carried:
     the support stiffness (the generator writes its defaults; the source unit
-    basis is not established) and the direction of the z offset (the generator
-    applies it vertically). Equivalence of the
+    basis is not established) and the roller orientation. The source z offset
+    is normal to the path; the generator applies it vertically, so each
+    curved-section roller's arc length and offset are rewritten to land on the
+    source position (``z_offset_correction`` gives the largest shift a
+    vertical offset would make). Equivalence of the
     generated model with the source model is not established by this block.
 
     Raises:
@@ -366,15 +369,14 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
     for arc in sorted(generated - source):
         notes.append(f"the generator adds a firing-line support at source arclength {arc:g} m "
                      "that the source model does not hold")
+    rollers, shift = _normal_offset_rollers(on_curve, straight, radius)
     origin = path["origin_position_m"]
     block = {
         "radius": radius,
         "firing_line_length": straight,
         "firing_line_spacing": spacing,
         "sections": [{"length": curved, "bend_radius": radius}],
-        "rollers": [{"arc_length": s["arc_length_m"] - straight,
-                     "support_type": s["support_type"], "z_offset": s["z_offset_m"]}
-                    for s in on_curve],
+        "rollers": rollers,
         "origin_position": [origin[0] - straight, origin[1], origin[2]],
         "origin_orientation": [180, 0, 0],
     }
@@ -383,10 +385,50 @@ def slay_stinger(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict
     notes.append("support stiffness is not carried: the generator writes its default "
                  "normal and shear stiffness; the unit basis of the source values is "
                  "not established")
-    notes.append("z offsets are applied vertically by the generator; the source "
-                 "offset direction is not checked here")
+    notes.append("roller arc lengths and z offsets are rewritten so that the generator's "
+                 "vertical offset places each curved-section roller at the source position, "
+                 "offset normal to the path; the roller orientation is not carried (the "
+                 "generator writes [0, 0, 0], the source supports follow the path)")
     return {"stinger": block, "support_types": blocks, "notes": notes,
-            "source": _source(row)}
+            "z_offset_correction": shift, "source": _source(row)}
+
+
+def _normal_offset_rollers(supports: list[dict[str, Any]], straight: float,
+                           radius: float) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Generator rollers that reproduce source supports offset normal to the path.
+
+    OrcaFlex measures a simple-path support's z offset along the support path
+    z axis, normal to the path at its arc length (OrcaFlex help, "Supports:
+    Data", Simple geometry). The generator offsets a roller vertically from
+    its arc on the curve. A source support at angle theta = (s - L) / R with
+    offset z lies at x = -(R + z) sin(theta), z_rel = -R (1 - cos(theta)) +
+    z cos(theta) from the curve start. The roller that lands there has
+    sin(theta') = (R + z) sin(theta) / R and vertical offset
+    z_rel + R (1 - cos(theta')).
+    """
+    rollers = []
+    horizontal = vertical = 0.0
+    for support in supports:
+        theta = (support["arc_length_m"] - straight) / radius
+        offset = support["z_offset_m"]
+        sine = (radius + offset) * math.sin(theta) / radius
+        if not -1.0 <= sine <= 1.0 or theta > math.pi / 2:
+            raise ValueError(f"support at arclength {support['arc_length_m']:g} m: its "
+                             "path-normal offset cannot be written as a vertical roller "
+                             "offset on the generator's curve")
+        moved = math.asin(sine)
+        target_z = -radius * (1.0 - math.cos(theta)) + offset * math.cos(theta)
+        rollers.append({"arc_length": radius * moved,
+                        "support_type": support["support_type"],
+                        "z_offset": target_z + radius * (1.0 - math.cos(moved))})
+        horizontal = max(horizontal, abs(offset * math.sin(theta)))
+        vertical = max(vertical, abs(offset * (1.0 - math.cos(theta))))
+    return rollers, {
+        "direction": "normal to the support path (path z axis)",
+        "basis": "OrcaFlex help, Supports: Data, Simple support geometry",
+        "max_horizontal_m": horizontal,
+        "max_vertical_m": vertical,
+    }
 
 
 def support_type_blocks(row_id: str,
