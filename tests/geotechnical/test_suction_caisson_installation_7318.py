@@ -25,14 +25,18 @@ def run(**changes):
 def test_hand_worked_case():
     r = run()
     # A_wall = pi*(5 + 4.95)*10 = 99.5 pi; side = 99.5 pi * 0.5 * 20 = 995 pi.
-    assert r.side_shear_kn == pytest.approx(3125.8847, rel=1e-7)
-    # A_tip = pi/4*(25 - 24.5025) = 0.124375 pi; tip = (7.5*30 + 6*10) * A_tip.
-    assert r.tip_resistance_kn == pytest.approx(111.35964, rel=1e-6)
-    assert r.penetration_resistance_kn == pytest.approx(3237.2443, rel=1e-7)
-    # A_in = 6.125625 pi; (3237.2443 - 500) / 19.244203.
-    assert r.required_underpressure_kpa == pytest.approx(142.23735, rel=1e-6)
-    # 9 * (2/3) * 30 + 0.5 * 20 * 49.5 / 6.125625.
-    assert r.allowable_underpressure_kpa == pytest.approx(260.80824, rel=1e-6)
+    assert r.side_shear_kn == pytest.approx(3125.8846903, rel=1e-9)
+    # A_tip = pi/4*(25 - 24.5025) = 0.124375 pi; tip = (7.5*30 + 6*10) * A_tip
+    # = 285 * 0.124375 pi = 35.446875 pi.
+    assert r.tip_resistance_kn == pytest.approx(111.3596421, rel=1e-9)
+    # Q = (995 + 35.446875) pi = 1030.446875 pi.
+    assert r.penetration_resistance_kn == pytest.approx(3237.2443324, rel=1e-9)
+    # A_in = 6.125625 pi = 19.2442185; (3237.2443324 - 500) / 19.2442185.
+    assert r.required_underpressure_kpa == pytest.approx(142.2372300, rel=1e-9)
+    # 9 * (2/3) * 30 + 0.5 * 20 * 49.5 / 6.125625 = 180 + 495/6.125625
+    # = 180 + 80.8080808 = 25820/99.
+    assert r.allowable_underpressure_kpa == pytest.approx(25820 / 99, rel=1e-9)
+    assert r.allowable_underpressure_kpa == pytest.approx(260.8080808, rel=1e-9)
     assert r.within_allowable is True
     assert r.plug_heave_m == pytest.approx(1.24375 / 6.125625, rel=1e-12)
     assert "Appendix A" in r.reference
