@@ -517,8 +517,13 @@ def atlas_basis(root: Path = ROOT) -> set[str]:
 
 # Modules whose tests read blobs or commits older than the two-commit PR checkout.
 # check_reviewed_revision (scripts/reports/module_report_kit.py) reads the commit a
-# module report names as its reviewed revision (#5933).
-HISTORY_READERS = ("legacy_evidence", "historical_provenance", "check_reviewed_revision")
+# module report names as its reviewed revision (#5933). inventory_at_commit
+# (tests/solvers/orcaflex/test_duplicate_sets_doc_7600.py) scans the commit
+# DUPLICATE_SETS.md names (#7637).
+HISTORY_READERS = (
+    "legacy_evidence", "historical_provenance", "check_reviewed_revision",
+    "inventory_at_commit",
+)
 
 
 def code_names(source: str) -> set[str] | None:

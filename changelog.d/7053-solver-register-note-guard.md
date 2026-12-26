@@ -1,0 +1,1 @@
+- Solver control register test: a C1-C5 note or a C4/C5 `present_means` line must be non-blank text; a blank YAML key (null), `.nan` or `false` no longer passes as a note. The preflight, benchmark and orcawave orchestrator C3 notes and two C2 reasons are brought up to date with main (follow-up to #7053).

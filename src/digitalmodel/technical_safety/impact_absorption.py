@@ -27,8 +27,11 @@ between the vessel and the installation.
 :func:`residual_axial_after_impact` passes the dent depth into the Cho (1987)
 residual axial screen, :mod:`digitalmodel.structural.jacket_topside.dented_axial_screen`.
 Cho normalises by the mid-wall diameter D - t; Eq. (3.6) is taken here with D
-as the outer diameter (assumed: Section 3.6 names D only as the tube
-diameter). The hand-off converts w_d/D to w_d/(D - t) and D/t to (D - t)/t.
+as the outer diameter. That reading is assumed, not established: the publisher
+copy (read 26 Dec 2026) defines D in Sec. 1.6 Symbols, page 8, only as the
+diameter of circular sections, and Sec. 3.6 does not say outer or mid-wall.
+Every dent result carries ``diameter_status`` and ``diameter_basis``. The
+hand-off converts w_d/D to w_d/(D - t) and D/t to (D - t)/t.
 
 The curve constants are keyed by edition in :data:`DENT_CURVES`; an edition not
 held there is refused. This is a screening calculation; no structural
@@ -61,6 +64,14 @@ class DentCurve:
     c2_offset: float
     b_over_d_max: float
     dent_ratio_max: float
+    diameter_reading: str
+    diameter_status: str
+    diameter_locator: str
+
+    @property
+    def diameter_basis(self) -> str:
+        return (f"D read as the {self.diameter_reading} diameter "
+                f"({self.diameter_status}); {self.diameter_locator}")
 
 
 DENT_CURVES: Mapping[str, DentCurve] = MappingProxyType({
@@ -76,6 +87,13 @@ DENT_CURVES: Mapping[str, DentCurve] = MappingProxyType({
         c2_offset=3.5,
         b_over_d_max=2.0,
         dent_ratio_max=0.5,
+        diameter_reading="outer",
+        diameter_status="assumed",
+        diameter_locator=(
+            "DNV-RP-C204 (October 2010) Sec. 1.6 Symbols, page 8, defines D "
+            "only as the diameter of circular sections; Sec. 3.6 does not "
+            "say outer or mid-wall"
+        ),
     ),
 })
 DEFAULT_EDITION = "DNV-RP-C204:2010-10"
@@ -202,6 +220,8 @@ class DentForEnergyResult:
     resistance_n: float
     energy_j: float
     citation: str
+    diameter_status: str
+    diameter_basis: str
     note: str = (
         "All energy assigned to local denting: an upper bound on the dent. "
         "DNV-RP-C204 Sec. 3.6 says denting is small for typical jacket braces."
@@ -239,6 +259,8 @@ def dent_depth_for_energy(
         resistance_n=dent_resistance_n(inp, w),
         energy_j=e,
         citation=inp.curve.citation,
+        diameter_status=inp.curve.diameter_status,
+        diameter_basis=inp.curve.diameter_basis,
     )
 
 

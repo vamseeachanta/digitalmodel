@@ -1,5 +1,6 @@
 # Shared physical constants and engineering parameters
-# Referenced by all test vector fixture files to avoid duplication
+# Each case retains its own input value. Shared names do not imply equal
+# values across materials, surface conditions or load cases.
 # Sources: standard engineering references and SI definitions
 
 physical_constants:
@@ -108,3 +109,25 @@ unit_conversions:
     factor: 6894.757
   - name: "Nautical miles to metres"
     factor: 1852.0
+
+# Map the same quantity to the input name and unit used in each domain.
+# S355 is one example of yield strength. The FAD and burst cases specify
+# their own strengths, and the drag-only cases can set inertia to zero.
+shared_inputs:
+  rho_sw:
+    hydrodynamics: [rho, kg/m^3]
+    marine: [rho, kg/m3]
+    viv_pipeline_subsea: [rho_w, kg/m^3]
+  C_d:
+    hydrodynamics: [Cd, '-']
+    viv_pipeline_subsea: [C_D, '-']
+  C_m:
+    hydrodynamics: [Cm, '-']
+    viv_pipeline_subsea: [C_M, '-']
+  f_y:
+    asset_integrity: [sigma_y_mpa, MPa]
+    pipelines: [SMYS, MPa]
+  E:
+    asset_integrity: [e_mpa, MPa]
+    structural: [E, MPa]
+    viv_pipeline_subsea: [E, MPa]
