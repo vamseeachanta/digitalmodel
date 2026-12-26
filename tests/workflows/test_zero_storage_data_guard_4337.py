@@ -310,6 +310,8 @@ def test_guard_module_is_collected_by_standard_configuration(pytestconfig):
         if fnmatch_ex(pattern, directory)
     ]
     assert not offenders, f"norecursedirs hides the guard module: {offenders}"
-    # Positive control: integration is excluded, which prompted this module's move.
-    integration = REPO_ROOT / "tests" / "workflows" / "integration"
-    assert any(fnmatch_ex(pattern, integration) for pattern in norecursedirs)
+    # Positive control for the matcher: a path-form entry that is still pruned.
+    # (tests/workflows/integration, which prompted this module's move, is
+    # recursed again since #4982.)
+    benchmark = REPO_ROOT / "tests/marine_ops/artificial_lift/dynacard/benchmark"
+    assert any(fnmatch_ex(pattern, benchmark) for pattern in norecursedirs)

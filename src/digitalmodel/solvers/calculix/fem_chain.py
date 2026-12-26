@@ -96,12 +96,17 @@ class FEMChain:
         hole_r: float,
         thickness: float,
         element_size: float,
+        *,
+        rim_size_mm: float | None = None,
     ) -> dict:
         """
         Create a 3D plate-with-hole geometry via gmsh and mesh it.
 
         Uses quarter-symmetry: only the first quadrant is modelled, with
         symmetry boundary conditions on x=0 and y=0 faces.
+
+        ``rim_size_mm`` is the mesh size next to the hole (the Threshold
+        field's SizeMin). None keeps the original r/8.
 
         Returns dict with mesh statistics.
         """
@@ -137,7 +142,9 @@ class FEMChain:
             )
             gmsh.model.mesh.field.add("Threshold", 2)
             gmsh.model.mesh.field.setNumber(2, "InField", 1)
-            gmsh.model.mesh.field.setNumber(2, "SizeMin", hole_r / 8)
+            gmsh.model.mesh.field.setNumber(
+                2, "SizeMin", hole_r / 8 if rim_size_mm is None else rim_size_mm,
+            )
             gmsh.model.mesh.field.setNumber(2, "SizeMax", element_size)
             gmsh.model.mesh.field.setNumber(2, "DistMin", hole_r * 0.2)
             gmsh.model.mesh.field.setNumber(2, "DistMax", hole_r * 5)
@@ -320,6 +327,7 @@ class FEMChain:
 
     def run_plate_validation(
         self, sigma_applied: float = 100.0, *, side_mm: float = 200.0,
+        rim_size_mm: float | None = None,
     ) -> dict:
         """
         Full chain: plate with hole -> mesh -> solve -> Kt.
@@ -331,6 +339,8 @@ class FEMChain:
         Net-section Kt = gross-section Kt * (W - d)/W, where d = 2 * hole_r.
         At W/d = 10 the finite-width strip correction is small but nonzero;
         the existing 5% test criterion is retained, without applying a correction.
+        ``rim_size_mm`` sets the mesh size at the hole (default r/8 = 1.25 mm);
+        it must be positive and no larger than the 8 mm global size.
         """
         hole_r = 10.0
         if not np.isfinite(side_mm) or side_mm <= 2 * hole_r:
@@ -340,9 +350,14 @@ class FEMChain:
         plate_w = plate_h = side_mm
         thickness = 1.0
         element_size = 8.0
+        if rim_size_mm is not None and not (
+            np.isfinite(rim_size_mm) and 0 < rim_size_mm <= element_size
+        ):
+            raise ValueError("Expected a rim mesh size in (0, 8] mm")
 
         stats = self.create_plate_with_hole(
             plate_w, plate_h, hole_r, thickness, element_size,
+            rim_size_mm=rim_size_mm,
         )
 
         # Equal nodal forces on the x = W/2 face of the quarter model

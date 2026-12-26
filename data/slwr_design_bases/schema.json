@@ -1,0 +1,449 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Published steel lazy-wave riser design bases",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "database",
+  "units",
+  "records"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": 1
+  },
+  "database": {
+   "const": "slwr_design_bases"
+  },
+  "units": {
+   "const": {
+    "water_depth_m": "m, as printed",
+    "hang_off_angle_from_vertical_deg": "deg from vertical, as printed",
+    "line_length_m": "m, total line length as printed",
+    "nominal_size_in": "in, nominal size as printed; not an outer diameter",
+    "od_m": "m, as printed",
+    "id_m": "m, as printed",
+    "mass_te_per_m": "te/m, as printed",
+    "smys_mpa": "MPa, as printed",
+    "allowable_tension_kn": "kN, as printed",
+    "minimum_bend_radius_m": "m, as printed in the table",
+    "bending_stiffness_printed": "kN.m2, the printed text, kept verbatim",
+    "bending_stiffness_kn_m2": "kN.m2; null where the printed value is not established",
+    "axial_stiffness_kn_per_m": "kN/m, as printed",
+    "diameter_m": "m, as printed",
+    "poisson_ratio": "dimensionless",
+    "added_mass_normal": "dimensionless, as printed",
+    "current_speed_range_m_s": "m/s, [low, high] studied",
+    "current_direction_range_deg": "deg, [low, high] studied"
+   }
+  },
+  "records": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "$ref": "#/$defs/record"
+   }
+  }
+ },
+ "$defs": {
+  "positive": {
+   "type": "number",
+   "exclusiveMinimum": 0
+  },
+  "record": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "status",
+    "citation_id",
+    "configuration",
+    "host_type",
+    "water_depth_m",
+    "hang_off_angle_from_vertical_deg",
+    "line_length_m",
+    "pipe",
+    "buoys",
+    "flex_joint",
+    "current_speed_range_m_s",
+    "current_direction_range_deg",
+    "gaps"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "status": {
+     "enum": [
+      "cited",
+      "synthetic"
+     ]
+    },
+    "citation_id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_-]*$"
+    },
+    "configuration": {
+     "enum": [
+      "slwr",
+      "shaped_slwr"
+     ]
+    },
+    "host_type": {
+     "enum": [
+      "semisubmersible",
+      "fpso",
+      "spar",
+      "tlp"
+     ]
+    },
+    "water_depth_m": {
+     "$ref": "#/$defs/positive"
+    },
+    "hang_off_angle_from_vertical_deg": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 90
+    },
+    "line_length_m": {
+     "$ref": "#/$defs/positive"
+    },
+    "pipe": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "nominal_size_in",
+      "od_m",
+      "id_m",
+      "mass_te_per_m",
+      "smys_mpa",
+      "allowable_tension_kn",
+      "minimum_bend_radius_m",
+      "bending_stiffness_printed",
+      "bending_stiffness_kn_m2"
+     ],
+     "properties": {
+      "nominal_size_in": {
+       "$ref": "#/$defs/positive"
+      },
+      "od_m": {
+       "$ref": "#/$defs/positive"
+      },
+      "id_m": {
+       "$ref": "#/$defs/positive"
+      },
+      "mass_te_per_m": {
+       "$ref": "#/$defs/positive"
+      },
+      "smys_mpa": {
+       "$ref": "#/$defs/positive"
+      },
+      "allowable_tension_kn": {
+       "$ref": "#/$defs/positive"
+      },
+      "minimum_bend_radius_m": {
+       "$ref": "#/$defs/positive"
+      },
+      "bending_stiffness_printed": {
+       "type": "string",
+       "minLength": 1
+      },
+      "bending_stiffness_kn_m2": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/positive"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    },
+    "buoys": {
+     "anyOf": [
+      {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name",
+         "role",
+         "od_m",
+         "id_m",
+         "mass_te_per_m"
+        ],
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1
+         },
+         "role": {
+          "enum": [
+           "upper",
+           "lower",
+           "single"
+          ]
+         },
+         "od_m": {
+          "$ref": "#/$defs/positive"
+         },
+         "id_m": {
+          "$ref": "#/$defs/positive"
+         },
+         "mass_te_per_m": {
+          "$ref": "#/$defs/positive"
+         }
+        }
+       }
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "flex_joint": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "diameter_m",
+      "mass_te_per_m",
+      "bending_stiffness_kn_m2",
+      "axial_stiffness_kn_per_m",
+      "poisson_ratio",
+      "added_mass_normal"
+     ],
+     "properties": {
+      "diameter_m": {
+       "$ref": "#/$defs/positive"
+      },
+      "mass_te_per_m": {
+       "$ref": "#/$defs/positive"
+      },
+      "bending_stiffness_kn_m2": {
+       "$ref": "#/$defs/positive"
+      },
+      "axial_stiffness_kn_per_m": {
+       "$ref": "#/$defs/positive"
+      },
+      "poisson_ratio": {
+       "type": "number",
+       "exclusiveMinimum": 0,
+       "exclusiveMaximum": 0.5
+      },
+      "added_mass_normal": {
+       "type": "number",
+       "minimum": 0
+      }
+     }
+    },
+    "current_speed_range_m_s": {
+     "type": "array",
+     "minItems": 2,
+     "maxItems": 2,
+     "items": {
+      "type": "number",
+      "minimum": 0
+     }
+    },
+    "current_direction_range_deg": {
+     "type": "array",
+     "minItems": 2,
+     "maxItems": 2,
+     "items": {
+      "type": "number",
+      "minimum": 0
+     }
+    },
+    "gaps": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    }
+   }
+  },
+  "citation": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "title",
+    "publisher",
+    "url",
+    "catalogue_number",
+    "revision",
+    "date",
+    "page",
+    "table",
+    "source_class",
+    "reuse_terms"
+   ],
+   "properties": {
+    "title": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    },
+    "publisher": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    },
+    "url": {
+     "anyOf": [
+      {
+       "type": "string",
+       "format": "uri",
+       "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "catalogue_number": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1,
+       "pattern": "\\S"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "revision": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    },
+    "date": {
+     "type": "string",
+     "format": "date"
+    },
+    "page": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1,
+       "pattern": "\\S"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "table": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1,
+       "pattern": "\\S"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "source_class": {
+     "enum": [
+      "mill_catalogue",
+      "manufacturer_catalogue",
+      "public_paper",
+      "public_thesis",
+      "public_agency_report",
+      "own_design_basis",
+      "standard_values",
+      "synthetic_fixture"
+     ]
+    },
+    "reuse_terms": {
+     "type": "string",
+     "minLength": 1,
+     "pattern": "\\S"
+    }
+   },
+   "allOf": [
+    {
+     "anyOf": [
+      {
+       "properties": {
+        "url": {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "\\S"
+        }
+       }
+      },
+      {
+       "properties": {
+        "catalogue_number": {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "\\S"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "anyOf": [
+      {
+       "properties": {
+        "page": {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "\\S"
+        }
+       }
+      },
+      {
+       "properties": {
+        "table": {
+         "type": "string",
+         "minLength": 1,
+         "pattern": "\\S"
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "description": "A locator for the values in each referencing row; class declarations require independent source review."
+  },
+  "sources": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "schema_version",
+    "citation_schema",
+    "citations"
+   ],
+   "properties": {
+    "schema_version": {
+     "const": 1
+    },
+    "citation_schema": {
+     "const": "schema.json#/$defs/citation"
+    },
+    "citations": {
+     "type": "object",
+     "propertyNames": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$"
+     },
+     "additionalProperties": {
+      "$ref": "#/$defs/citation"
+     }
+    }
+   }
+  }
+ }
+}

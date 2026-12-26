@@ -1,0 +1,1 @@
+- hydrodynamics.added_resistance (#7868): module report in `docs/reports/modules/added_resistance/` with its builder and rebuild test, covering STAWAVE-1 reflection screening, the spectral mean, added shaft power and speed loss.

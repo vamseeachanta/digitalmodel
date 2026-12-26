@@ -611,24 +611,29 @@ class INPWriter:
         lines.append("*BOUNDARY")
         for bc in conditions:
             lines.append(
-                f"{bc['node_set']}, {bc['dof']}, {bc['dof']}, {bc['value']}"
+                f"{bc['node_set']}, {bc['dof']}, {bc['dof']}, {_ccx_field(bc['value'])}"
             )
 
     def _write_loads(self, lines: list[str], loads):
         for load in loads:
             if load["type"] == "pressure":
-                lines.extend(["*DLOAD", f"{load['set']}, {load['face']}, {load['magnitude']}"])
+                lines.extend(["*DLOAD",
+                              f"{load['set']}, {load['face']}, {_ccx_field(load['magnitude'])}"])
             if load["type"].lower() == "cload":
                 lines.append("*CLOAD")
                 direction = load.get("direction") or (1, 0, 0)
                 for dof_idx, component in enumerate(direction, start=1):
                     if component != 0:
                         mag = load["magnitude"] * component
-                        lines.append(f"{load['set']}, {dof_idx}, {mag}")
+                        lines.append(f"{load['set']}, {dof_idx}, {_ccx_field(mag)}")
 
 
 def _ccx_field(value) -> str:
     """Write a constant in at most 20 characters, as ccx reads it.
+
+    Used for material constants and for the *BOUNDARY, *CLOAD and *DLOAD
+    values. CalculiX 2.23 refused a 22-character *CLOAD value
+    (``-1.043964670300677E-13``) with ``*ERROR reading *CLOAD`` (#6788).
 
     CalculiX ``usermaterials.f`` reads each field as ``textpart(i)(1:20)``
     with ``f20.0``, so a longer ``repr`` is cut and misread without error
