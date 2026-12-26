@@ -483,15 +483,56 @@ def test_orientation_shells_touching_at_vertex(
     assert stats.volume == pytest.approx(volume, abs=1e-12)
 
 
-# S084, zero-volume bound: a real thin body (30 x 10 x 1e-9 m) lies well above
-# the bound (about 64 * eps * 3200 = 4.5e-11 m3 here), so it reads outward.
-def test_thin_box_at_origin_outward(tmp_path):
-    vertices, faces = box(30.0, 10.0, 1e-9)
+# S084: |r0| and |c| are both about sqrt(15² + 5²). The two large sides
+# contribute 4 * 300 to the sum of cross magnitudes. The volume bound is
+# therefore about 64 * eps * 2 * sqrt(250) * 1200 / 6 = 8.99e-11 m³.
+@pytest.mark.parametrize("height,expected", [
+    (1e-9, "outward"), (1e-12, "outward"), (2e-13, "undetermined"),
+])
+def test_thin_box_at_origin_outward(tmp_path, height, expected):
+    vertices, faces = box(30.0, 10.0, height)
     stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
         "synthetic", "obj", vertices, faces
     )
-    assert stats.volume == pytest.approx(3e-7)  # 30 * 10 * 1e-9
+    assert stats.volume == pytest.approx(300 * height, rel=1e-12, abs=0)
+    assert stats.orientation == expected
+
+
+def test_coplanar_slivers_have_no_orientation(tmp_path, tetrahedron):
+    # All four points are exact binary combinations of two vectors, so
+    # the determinant is zero. Nearly parallel edges lose cross-product
+    # precision even though the longest/shortest edge ratio is near three.
+    a = np.array([100000001, 200000003, 300000007])
+    b = np.array([1, 2, 4])
+    vertices = np.array([0 * a, a, 2 * a + b, 3 * a + b]) / 2**28
+    _, faces = tetrahedron
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", "obj", vertices, faces
+    )
+    assert stats.is_watertight and not stats.has_degenerate_faces
+    assert stats.orientation == "undetermined"
+
+
+@pytest.mark.parametrize("side", [1e-100, 1e100])
+def test_orientation_at_extreme_scales(tmp_path, tetrahedron, side):
+    vertices, faces = tetrahedron
+    stats = GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+        "synthetic", "obj", vertices * side, faces
+    )
+    # Three right triangles and one equilateral triangle of side sqrt(2) * side.
+    area = (3 + np.sqrt(3)) * side**2 / 2
+    assert stats.surface_area == pytest.approx(area, rel=1e-12, abs=0)
+    assert stats.volume == pytest.approx(side**3 / 6, rel=1e-12, abs=0)
+    assert stats.is_watertight
     assert stats.orientation == "outward"
+
+
+def test_unrepresentable_mesh_statistics_rejected(tmp_path, tetrahedron):
+    vertices, faces = tetrahedron
+    with np.errstate(over="ignore", invalid="ignore"), pytest.raises(ValueError, match="vertices"):
+        GeometryValidator(str(tmp_path))._compute_mesh_statistics(
+            "synthetic", "obj", vertices * 1e200, faces[:-1]
+        )
 
 
 # S084, zero volume: a closed "flat pillow" (one quad, two triangles a side)

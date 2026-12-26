@@ -11,6 +11,7 @@ import os
 import sys
 import struct
 import logging
+from math import hypot
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
 import numpy as np
@@ -56,7 +57,8 @@ class MeshStatistics:
     # when the surface is open (the usual OrcaWave panel mesh, cut at the
     # waterline) or a shell's volume is zero within rounding.
     orientation: str = "undetermined"
-    
+
+
 def _shell_volume_signs(vertices, faces, vertex_ids):
     """Return the set of signed-volume signs (1, -1 or 0) of each shell.
 
@@ -65,12 +67,13 @@ def _shell_volume_signs(vertices, faces, vertex_ids):
     the edge-connected components of the welded faces (union-find over
     faces joined by a shared undirected edge; a shared vertex alone does
     not join two shells). Each shell's
-    volume V = sum(r0 . (e1 x e2)) / 6 is summed about the shell's vertex
-    mean c (r0 = v0 - c), which leaves a closed shell's volume unchanged.
-    A shell counts as zero when
-    |V| <= 64 * eps * sum((|r0| + |c|) * |e1 x e2|) / 6,
-    a rounding scale for both the sum and the input coordinates (|c| keeps
-    a mesh far from the origin from reading rounding as volume).
+    volume V = sum(r0 . (e1 x e2)) / 6 is summed about the mean c of its
+    triangle corners (r0 = v0 - c). Translation leaves a closed shell's
+    volume unchanged (CGAL 6.0, Polygon_mesh_processing::volume).
+    A shell counts as zero when |V| <= 64 * eps * sum(scale) / 6.
+    The local tolerance uses the larger of (|r0| + |c|) * |e1 x e2|
+    and the sum of the absolute products in each determinant. The |c|
+    term accounts for coordinate rounding far from the origin.
     """
     parent = list(range(len(faces)))
 
@@ -100,12 +103,22 @@ def _shell_volume_signs(vertices, faces, vertex_ids):
         triangles = vertices[np.asarray(shell_faces)]
         reference = triangles.reshape(-1, 3).mean(axis=0)
         r0 = triangles[:, 0] - reference
-        cross = np.cross(triangles[:, 1] - triangles[:, 0],
-                         triangles[:, 2] - triangles[:, 0])
+        e1 = triangles[:, 1] - triangles[:, 0]
+        e2 = triangles[:, 2] - triangles[:, 0]
+        # Keep both products of each cross component. For nearly parallel
+        # edges their difference alone hides cancellation (see Shewchuk,
+        # orient3d, determinant permanent).
+        j, k = [1, 2, 0], [2, 0, 1]
+        forward = e1[:, j] * e2[:, k]
+        backward = e1[:, k] * e2[:, j]
+        cross = forward - backward
         total = np.einsum("ij,ij->i", r0, cross).sum() / 6.0
-        scale = ((np.linalg.norm(r0, axis=1) + np.linalg.norm(reference))
-                 * np.linalg.norm(cross, axis=1)).sum() / 6.0
-        bound = 64 * np.finfo(float).eps * scale
+        permanent = (abs(r0) * (abs(forward) + abs(backward))).sum(axis=1)
+        scale = ((np.hypot.reduce(r0, axis=1) + hypot(*reference))
+                 * np.hypot.reduce(cross, axis=1))
+        bound = 64 * np.finfo(float).eps * np.maximum(scale, permanent).sum() / 6.0
+        if not np.isfinite(total) or not np.isfinite(bound):
+            raise ValueError("vertices exceed the range for shell volume")
         signs.add(0 if abs(total) <= bound else int(np.sign(total)))
     return signs
 
@@ -362,11 +375,12 @@ class GeometryValidator:
             if len(face) >= 3:
                 v0, v1, v2 = vertices[face[0]], vertices[face[1]], vertices[face[2]]
                 
-                # Triangle area (Heron's formula)
+                # Triangle area from the cross product. hypot avoids
+                # overflowing or underflowing the squared components.
                 edge1 = v1 - v0
                 edge2 = v2 - v0
                 cross = np.cross(edge1, edge2)
-                area = 0.5 * np.linalg.norm(cross)
+                area = 0.5 * hypot(*cross)
                 surface_area += area
                 
                 min_area = min(min_area, area)
@@ -377,9 +391,9 @@ class GeometryValidator:
                 
                 # Aspect ratio
                 edges = [
-                    np.linalg.norm(v1 - v0),
-                    np.linalg.norm(v2 - v1),
-                    np.linalg.norm(v0 - v2)
+                    hypot(*edge1),
+                    hypot(*(v2 - v1)),
+                    hypot(*edge2),
                 ]
                 # Issue 2738, row S083: a zero-length edge makes the edge
                 # ratio unbounded, so the face reports infinity instead of
@@ -388,6 +402,8 @@ class GeometryValidator:
                           else float('inf'))
                 max_aspect = max(max_aspect, aspect)
         
+        if not np.isfinite([volume, surface_area, *centroid]).all():
+            raise ValueError("vertices exceed the range for mesh statistics")
         volume = abs(volume)
         
         # Duplicate vertices in topology context (issue 2738, row S085).
