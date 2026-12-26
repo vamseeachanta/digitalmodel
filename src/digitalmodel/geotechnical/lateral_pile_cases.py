@@ -42,7 +42,6 @@ import yaml
 from jsonschema import Draft202012Validator
 
 from digitalmodel.common import validate
-
 from digitalmodel.geotechnical.api_clay_table_py import api_soft_clay_table_py
 from digitalmodel.geotechnical.lateral_soil_response import SandPoint, sand_resistance_n_per_m
 from digitalmodel.geotechnical.pisa_py import (
@@ -153,6 +152,8 @@ def _get_path(spec: Mapping[str, Any], path: str) -> Any:
     node: Any = spec
     for key in path.split("."):
         if isinstance(node, list):
+            if not re.fullmatch(r"0|[1-9][0-9]*", key):
+                raise ValueError(f"invalid list index {key!r} in axis {path}")
             node = node[int(key)]
         elif key in node:
             node = node[key]
@@ -191,7 +192,7 @@ def _axis_value(path: str, current: Any, value: Any) -> Any:
     number = validate.finite(name, value)
     if isinstance(current, int) and number.is_integer():
         return int(number)
-    return number
+    return 0.0 if number == 0.0 else number
 
 
 def _axis_values(path: str, values: Any) -> list[Any]:
@@ -227,7 +228,9 @@ def expand_case_matrix(base: Mapping[str, Any],
     """Expand a base spec over a full-factorial matrix of dotted-path axes.
 
     Paths address existing keys, e.g. ``geometry.diameter_m`` or
-    ``soil.layers.0.su_kpa``. The base mapping is not modified.
+    ``soil.layers.0.su_kpa``. List indices start at zero and contain no sign or
+    leading zeros. An axis cannot replace another axis's parent. Generated
+    metadata replaces any earlier case ID, schema and matrix in the copy.
 
     Input domain: ``base`` and ``axes`` are mappings; each axis is a non-empty
     list, tuple or one-dimensional array with no masked entry; each value
@@ -239,12 +242,17 @@ def expand_case_matrix(base: Mapping[str, Any],
     if not isinstance(base, Mapping) or not isinstance(axes, Mapping):
         raise TypeError("base and axes must be mappings")
     template = copy.deepcopy(dict(base))
+    for key in ("schema", "case_id", "matrix"):
+        template.pop(key, None)
     template["numerics"] = DEFAULT_NUMERICS | dict(template.get("numerics", {}))
     paths = list(axes)
     columns = []
     for path in paths:
         if not isinstance(path, str):
             raise TypeError(f"axis path must be a string, got {path!r}")
+        keys = path.split(".")
+        if any(".".join(keys[:i]) in axes for i in range(1, len(keys))):
+            raise ValueError(f"overlapping matrix axes at {path}")
         current = _get_path(template, path)
         columns.append([_axis_value(path, current, value)
                         for value in _axis_values(path, axes[path])])
@@ -266,8 +274,8 @@ def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: Path | str) 
     Input domain: each case is a mapping whose ``case_id`` is a
     file-name-safe string ([A-Za-z0-9._=+-], first character a letter or
     digit). The ids must be unique, also ignoring letter case (a
-    case-insensitive file system would merge them). Every id is checked
-    before any file is written, so a collision writes nothing.
+    case-insensitive file system would merge them). Existing file names are checked
+    before writing the batch. Each file is created exclusively.
     """
     cases = list(cases)
     for case in cases:
@@ -276,11 +284,15 @@ def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: Path | str) 
     _check_unique_ids(cases)
     folder = Path(directory)
     folder.mkdir(parents=True, exist_ok=True)
-    paths = []
-    for case in cases:
-        path = folder / f"{case['case_id']}.yml"
-        path.write_text(yaml.safe_dump(dict(case), sort_keys=False), encoding="utf-8")
-        paths.append(path)
+    paths = [folder / f"{case['case_id']}.yml" for case in cases]
+    existing = {entry.name.casefold() for entry in folder.iterdir()}
+    for path in paths:
+        if path.name.casefold() in existing:
+            raise FileExistsError(f"case spec already exists: {path}")
+    for case, path in zip(cases, paths):
+        content = yaml.safe_dump(dict(case), sort_keys=False)
+        with path.open("x", encoding="utf-8") as stream:
+            stream.write(content)
     return paths
 
 
@@ -743,7 +755,9 @@ def _checked_case(spec: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, An
         raise TypeError(f"spec must be a mapping, got {spec!r}")
     checked = copy.deepcopy(dict(spec))
     geometry = dict(_block(spec, "geometry"))
-    for key in ("diameter_m", "embedded_length_m", "ei_kn_m2"):
+    if "diameter_m" in geometry:
+        geometry["diameter_m"] = validate.positive("geometry.diameter_m", geometry["diameter_m"])
+    for key in ("embedded_length_m", "ei_kn_m2"):
         geometry[key] = validate.positive(f"geometry.{key}", geometry[key])
     load = dict(_block(spec, "load_case"))
     load["head_shear_kn"] = validate.finite("load_case.head_shear_kn", load["head_shear_kn"])
@@ -810,34 +824,43 @@ def _checked_case(spec: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, An
 def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
     """Solve one case spec; return head response, peak moment and equilibrium.
 
-    For every method the result carries the head rotation (second-order
-    one-sided difference, rad) and the displacement and bending-moment
-    profiles at the solver nodes (``depths_m``, ``displacement_profile_m``,
-    ``moment_profile_kn_m``). The profile is EI y'' (central difference) at
-    the interior nodes. At the head it is the applied moment, -M0 in this
-    sign convention: a positive ``head_moment_kn_m`` gives a negative head
-    displacement and a negative curvature below the head. At the toe it is
-    -M_b, the PISA base moment reaction, and zero for a free toe. The peak
-    moment is taken over all nodes, ends included (#7330 after-merge read).
+    For every method the result carries the head rotation and the displacement
+    and bending-moment profiles at the solver nodes (``depths_m``,
+    ``displacement_profile_m``, ``moment_profile_kn_m``).
 
-    Input domain (``_checked_case``; ``digitalmodel.common.validate``):
-    geometry ``diameter_m``, ``embedded_length_m`` and ``ei_kn_m2`` are
-    positive; ``head_shear_kn`` and ``head_moment_kn_m`` (default 0) are
-    finite; ``cyclic`` (default False) is a boolean; every numeric layer
-    field and ``modulus_kn_m2`` is finite (``modulus_kn_m2`` positive), with
-    each method's own limits checked by its spring builder; numerics
-    ``nodes`` is a whole number >= 5, ``max_iterations`` and ``grid_points``
-    whole numbers >= 1, the tolerances and ``grid_first_m`` positive,
-    ``grid_ratio`` > 1, ``relaxation`` in (0, 1] and
-    ``pisa_normalized_displacements`` non-negative finite numbers.
+    Sign convention: z is downward from the mudline and y is positive in the
+    direction of positive head shear. The profile moment is EI y'' (central
+    difference at interior nodes).
+    A positive ``head_moment_kn_m`` is conjugate to +dy/dz and gives a negative
+    head moment in the profile. Under a couple alone the Winkler head moves
+    in the negative y direction. Shear can reverse that displacement.
+    An eccentric load H at height e above the mudline is
+    ``head_moment_kn_m = -H e``. The end values are the natural boundary
+    conditions: EI y''(0) = -M at the head, and EI y''(L) = -M_b at the toe,
+    where M_b is ``base_moment_kn_m`` of the PISA base moment spring (0 for a
+    free toe, every other method). ``max_moment_kn_m`` is the largest |moment|
+    over all nodes, the head and toe included.
+
+    ``head_rotation_rad`` is the head value: dy/dz at z = 0 from the
+    second-order one-sided difference. The PISA ``element_rotation_rad[0]`` is
+    the first-order rotation of the first element, at its midpoint z = h/2.
+
+    Accepted inputs, checked with ``digitalmodel.common.validate``:
+    ``embedded_length_m``, ``ei_kn_m2`` and ``diameter_m`` (when given) finite
+    and positive; ``head_shear_kn`` finite (required) and ``head_moment_kn_m``
+    finite (0 when absent); ``cyclic`` a boolean; ``modulus_kn_m2`` finite and
+    positive; every numeric layer field finite (each method checks its own range);
+    ``nodes`` a whole number >= 5, ``max_iterations`` and ``grid_points`` whole
+    numbers >= 1, tolerances and ``grid_first_m`` positive, ``grid_ratio`` > 1,
+    ``relaxation`` in (0, 1], ``pisa_normalized_displacements`` non-negative finite values.
     """
     spec, numerics = _checked_case(spec)
     geometry, load = spec["geometry"], spec["load_case"]
-    length = geometry["embedded_length_m"]
+    length, ei = geometry["embedded_length_m"], geometry["ei_kn_m2"]
+    shear, head_moment = load["head_shear_kn"], load["head_moment_kn_m"]
     nodes = numerics["nodes"]
     depths = tuple(length * i / (nodes - 1) for i in range(nodes))
     curves = _curves(spec, depths, numerics)
-    ei = float(geometry["ei_kn_m2"])
     method = spec["soil"]["method"]
     pisa = method in _PISA_INPUTS
     components = spec["soil"].get("pisa_components", "all") if pisa else None
@@ -854,18 +877,18 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
                      "base_shear_spring": base_shear, "base_moment_spring": base_moment}
     result = solve_lateral_pile(
         depths_m=depths, ei_kn_m2=ei, curves=curves,
-        head_shear_kn=float(load["head_shear_kn"]),
-        head_moment_kn_m=float(load.get("head_moment_kn_m", 0.0)),
-        displacement_tolerance_m=float(numerics["displacement_tolerance_m"]),
-        force_tolerance_kn=float(numerics["force_tolerance_kn"]),
-        max_iterations=int(numerics["max_iterations"]),
-        relaxation=float(numerics["relaxation"]),
+        head_shear_kn=shear,
+        head_moment_kn_m=head_moment,
+        displacement_tolerance_m=numerics["displacement_tolerance_m"],
+        force_tolerance_kn=numerics["force_tolerance_kn"],
+        max_iterations=numerics["max_iterations"],
+        relaxation=numerics["relaxation"],
         **extra,
     )
     y, h = result.displacements_m, depths[1]
-    # End values are the applied head moment and the toe base moment reaction
-    # (zero without a base moment spring); "0.0 -" keeps a zero end at +0.0.
-    moments = ([0.0 - load["head_moment_kn_m"]]
+    # End values are the natural boundary conditions EI y''(0) = -M and
+    # EI y''(L) = -M_b (0.0 - x keeps an unloaded end at +0.0).
+    moments = ([0.0 - head_moment]
                + [ei * (y[i - 1] - 2 * y[i] + y[i + 1]) / h**2 for i in range(1, nodes - 1)]
                + [0.0 - result.base_moment_kn_m])
     peak = max(range(nodes), key=lambda i: abs(moments[i]))

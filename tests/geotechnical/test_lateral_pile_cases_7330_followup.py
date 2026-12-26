@@ -287,3 +287,60 @@ def test_the_caller_spec_is_not_modified():
     before = copy.deepcopy(spec)
     run_lateral_pile_case(spec)
     assert spec == before
+
+
+def test_combined_winkler_load_without_diameter():
+    # Hetenyi (1946), section 9: superpose the head force and end couple.
+    spec = winkler(100.0, 50.0)
+    del spec["geometry"]["diameter_m"]
+    result = run_lateral_pile_case(spec)
+    expected = 2 * BETA * (100.0 - BETA * 50.0) / K
+    assert result["head_displacement_m"] == pytest.approx(expected, rel=0.002)
+    assert result["moment_profile_kn_m"][0] == -50.0
+
+
+def test_reexpanding_case_updates_generated_metadata():
+    key = "load_case.head_shear_kn"
+    base, = expand_case_matrix(clay(), {key: [100]})
+    case, = expand_case_matrix(base, {key: [200]})
+    assert case["case_id"] == "lp-head_shear_kn=200"
+    assert case["matrix"] == {key: case["load_case"]["head_shear_kn"]} == {key: 200.0}
+    assert base["case_id"] == "lp-head_shear_kn=100"
+
+
+@pytest.mark.parametrize("index", ["-1", "00", "+0"])
+def test_axis_alias_cannot_overwrite_another_strength(index):
+    with pytest.raises(ValueError, match="index"):
+        expand_case_matrix(clay(), {"soil.layers.0.su_kpa": [10, 20],
+                                    f"soil.layers.{index}.su_kpa": [40]})
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_parent_and_child_axes_cannot_overwrite_each_other(reverse):
+    axes = [("load_case", [clay()["load_case"]]), ("load_case.head_shear_kn", [50, 100])]
+    with pytest.raises(ValueError, match="overlap"):
+        expand_case_matrix(clay(), dict(reversed(axes) if reverse else axes))
+
+
+def test_signed_zero_load_is_one_case():
+    with pytest.raises(ValueError, match="duplicate case_id"):
+        expand_case_matrix(clay(), {"load_case.head_shear_kn": [0.0, -0.0]})
+
+
+@pytest.mark.parametrize("name", ["lp-x", "LP-X"])
+def test_existing_file_blocks_the_whole_batch(tmp_path, name):
+    path, = write_case_specs([{"case_id": "lp-x", "original": True}], tmp_path)
+    before = path.read_bytes()
+    with pytest.raises(FileExistsError):
+        write_case_specs([{"case_id": "lp-y"}, {"case_id": name}], tmp_path)
+    assert list(tmp_path.iterdir()) == [path]
+    assert path.read_bytes() == before
+
+
+def test_layer_label_is_text_and_case_id_is_checked():
+    spec = clay()
+    spec["soil"]["layers"][0]["label"] = "upper clay"
+    assert run_lateral_pile_case(spec)["method"] == "matlock_1970_soft_clay"
+    spec["case_id"] = True
+    with pytest.raises(TypeError, match="case_id"):
+        run_lateral_pile_case(spec)
