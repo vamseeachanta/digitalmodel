@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "7d8385201685831877695f7240add42c4b7d644b9ce3efef287f7fe89544080f",
     "changes.json": "156365340e99a0963364a7d87831b176777331e493e39f883d2c325cc3beaaf3",
-    "index.html": "bc6e85d17460c63529e08a88fa32f80b67704bf4737aa67a1abc1620493a11b2",
+    "index.html": "5463bc63cbc8608572a38f5b808109306d2d980b6cbabae93d7c356d891029e5",
     "results.json": "d45b4836ae1b48fea1a23660566b3c3cb6f3a69dea678f2c3f5f81cfec485dbe"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -19,6 +19,6 @@
     "src/digitalmodel/asset_integrity/safety_case/qra_mooring_failure.py": "5ccc0910d9bb02b27fb9163eed962d72eddfac2f493598dee2223b304aaded7c",
     "src/digitalmodel/asset_integrity/safety_case/qra_vessel_collision.py": "cfe2c4595152996541e8a4f42085b75b9fef0105a163e5ce06d878d3a6780341",
     "tests/asset_integrity/test_alarp_demonstration.py": "fa5c462be17acc501249415ad781215d5019ab4d3a859d9a92a5a28d8ed88c8e",
-    "tests/reporting/test_safety_case_module_report.py": "113d7d2570526db7350a8c5e9486186bfecb8ad00fcf2f6c682252746c69a429"
+    "tests/reporting/test_safety_case_module_report.py": "cb82d30bd3ca79ab6859968e2aa80d61a14402d7c4a92b77be66888810047f41"
   }
 }

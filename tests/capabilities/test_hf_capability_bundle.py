@@ -280,3 +280,10 @@ def test_hydro_contract_distinguishes_knots_from_kilonewtons():
     assert row["resistance_kn"] == point["r"]
     card = files["README.md"].decode()
     assert "speed_knots" in card
+
+
+def test_sloshing_limits_distinguish_model_range_from_validation():
+    limits = bundles.SOURCES["sloshing_master_curve"][2]
+    assert "0.15-0.75" in limits and "0.05 and 0.10" in limits
+    assert "not established" in limits and "H7" in limits
+    assert "dimensionless" in limits
