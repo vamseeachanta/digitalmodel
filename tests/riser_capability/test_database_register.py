@@ -572,8 +572,9 @@ def test_spudcan_penetration_catalogue_is_registered_and_recounted(builder):
     assert all(r["status"] == "cited" for r in records)
     row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
     assert row["category"] == "Soil"
-    # Hossain et al. (2019) Sites 2 and 3 are the two catalogue rows (#7342).
-    assert row["count"] == len(records) == 2
+    # Hossain et al. (2019) Sites 2 to 5, with Site 5 also on its weighted-average
+    # clay strength, are the five catalogue rows (#7342, #7321).
+    assert row["count"] == len(records) == 5
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
@@ -614,8 +615,9 @@ def test_free_span_factors_are_registered_with_resolved_citations(builder):
     assert row["category"] == "Pipeline free spans"
     assert row["selector"] == "records"
     # DNV-RP-F105 (2006) Table 2-1 gamma_IL and gamma_CF; Table 2-2 gamma_on (IL, CF), gamma_s and
-    # gamma_k for safety classes low, normal and high.
-    assert row["count"] == len(records) == 8
+    # gamma_k and eta for safety classes low, normal and high; Table 2-3 gamma_f for three
+    # free-span types and three safety classes.
+    assert row["count"] == len(records) == 20
     assert row["unit"] == "safety factor records"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
@@ -752,8 +754,8 @@ def test_regional_metocean_is_registered_with_resolved_citations(builder):
     # GoM West and West-Central, Buchan Deep, buoy 44008, PIL200, Rottnest Island 02, Exmouth and Cape Naturaliste 02 (#7617).
     # PIL100 (#7311).
     # Albacora P-25 (#7310). NDBC 42002 West Gulf (#7308).
-    # Ekofisk platform (#7309).
-    assert row["count"] == len(regions) == 12
+    # Ekofisk platform (#7309). Buoy 44017 (#7312). PIRATA 6S 8E, West Africa (#7310).
+    assert row["count"] == len(regions) == 14
     assert row["unit"] == "regions"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per region and nested entry resolved in sources.yml"
@@ -1142,6 +1144,21 @@ def test_f110_friction_bounds_are_registered_and_recounted(builder):
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
 
+# #7297: the F109 peak load coefficients (2010 Tables 3-9 and 3-10) are a register row too.
+def test_f109_peak_load_coefficients_are_registered_and_recounted(builder):
+    path = "data/f109_peak_load_coefficients/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline on-bottom stability"
+    # 11 M* rows in each of Tables 3-9 (C_Y*) and 3-10 (C_Z*).
+    assert row["count"] == len(records) == 22
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
 # #7290: the steel lazy-wave riser catalogue is a register row with recounted, cited records.
 def test_steel_lazy_wave_riser_catalogue_is_registered_and_recounted(builder):
     path = "data/steel_lazy_wave_risers/data.json"
@@ -1189,7 +1206,7 @@ def test_mudmat_soil_reference_to_a_missing_database_row_is_refused(builder, tmp
         builder.count_input(tmp_path, "data/mudmat_soil/data.json", "soils")
 
 
-# #7314: the ITTC 7.5-02-01-03 (2011) Table 3 seawater catalogue is a register row.
+# #7314: the ITTC 7.5-02-01-03 (2011) Tables 3 and 4 seawater catalogue is a register row.
 def test_seawater_properties_catalogue_is_registered_and_recounted(builder):
     path = "data/seawater_properties/data.json"
     records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
@@ -1198,8 +1215,8 @@ def test_seawater_properties_catalogue_is_registered_and_recounted(builder):
     assert len(rows) == 1
     row = rows[0]
     assert row["category"] == "Metocean"
-    # Table 3: 1 to 30 degC in 1 degC steps.
-    assert row["count"] == len(records) == 30
+    # Table 3: 1 to 30 degC in 1 degC steps; Table 4: 15 degC, 10 to 40 g/kg in 1 g/kg steps.
+    assert row["count"] == len(records) == 61
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 

@@ -119,10 +119,13 @@ def test_steep_s_cases_carry_both_lines_and_keep_the_anchor(steep_s):
     assert steep_s["end_a"]["host_position_m"] == [35.0, 0.0, 0.0]
 
 
-def test_bridge_refuses_the_two_line_arch(steep_s):
+def test_bridge_writes_the_two_line_arch(steep_s):
+    # Was refused before the arch bridge; the built model is checked in
+    # test_flexible_riser_steep_s_bridge_7291.py.
     case = expand_cases([steep_s], waves=WAVES[:1], vessel_offsets_m=[0.0])[0]
-    with pytest.raises(ValueError, match="not established"):
-        to_modular_spec(case)
+    spec = to_modular_spec(case)
+    assert [b["name"] for b in spec["riser"]["buoys"]] == ["Arch"]
+    assert len(spec["riser"]["lines"]) == 8  # upper, lower, 2 tethers, 4 bridles
 
 
 def test_upper_line_on_a_buoy_needs_its_lower_line():

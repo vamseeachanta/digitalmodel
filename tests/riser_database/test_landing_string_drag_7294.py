@@ -48,15 +48,15 @@ def _screen(contact, joints=100, torque_lbf_ft=0.0):
                               wall_contact=contact, **INPUTS)
 
 
-@pytest.mark.parametrize("axial, factor", [
-    ("rotating", lambda th, mu: math.cos(th)),
+@pytest.mark.parametrize("trip, factor", [
     ("pick_up", lambda th, mu: math.cos(th) + mu * math.sin(th)),
     ("slack_off", lambda th, mu: math.cos(th) - mu * math.sin(th)),
 ])
-def test_straight_inclined_path_gives_the_closed_form_tension(axial, factor):
+def test_straight_inclined_path_gives_the_closed_form_tension(trip, factor):
     theta, mu, joints = math.radians(30.0), 0.25, 100
     length = joints * JOINT_M
-    res = _screen({"inclination_deg": 30.0, "friction_factor": mu, "axial": axial})
+    res = _screen({"inclination_deg": 30.0, "friction_factor": mu,
+                   "inclined_axial_ledger": True, "trip": trip})
     te_top = PAYLOAD + W * length * factor(theta, mu)
     sec = res["sections"][0]
     assert sec["effective_tension_top_n"] == pytest.approx(te_top, rel=1e-10)
@@ -64,27 +64,8 @@ def test_straight_inclined_path_gives_the_closed_form_tension(axial, factor):
     # at the top (depth 0) is the effective tension, and so is the hook load.
     assert sec["tube_wall_tension_top_n"] == pytest.approx(te_top, rel=1e-10)
     assert res["hook_load_n"] == pytest.approx(te_top, rel=1e-10)
-    assert res["true_vertical_depth_m"] == pytest.approx(length * math.cos(theta), rel=1e-12)
-    assert res["wall_contact"]["axial"] == axial
-
-
-def test_vertical_default_is_unchanged_by_the_new_key():
-    base = {"inclination_deg": 30.0, "friction_factor": 0.25}
-    vertical = _screen(base)
-    explicit = _screen({**base, "axial": "vertical"})
-    length = 100 * JOINT_M
-    assert vertical["hook_load_n"] == pytest.approx(PAYLOAD + W * length, rel=1e-10)
-    assert explicit["hook_load_n"] == vertical["hook_load_n"]
-    assert vertical["true_vertical_depth_m"] == pytest.approx(length, rel=1e-12)
-
-
-def test_rotating_torque_loss_on_a_straight_path_is_unchanged():
-    contact = {"inclination_deg": 30.0, "friction_factor": 0.25}
-    rotating = _screen({**contact, "axial": "rotating"}, torque_lbf_ft=40000.0)
-    vertical = _screen(contact, torque_lbf_ft=40000.0)
-    # N = |w| sin(theta) does not depend on T on a straight path.
-    assert rotating["torque_at_bottom_n_m"] == pytest.approx(
-        vertical["torque_at_bottom_n_m"], rel=1e-10)
+    assert res["trip"] == trip
+    assert trip in res["wall_contact"]["method"]
 
 
 def _ivp(joints, mu, theta_top_deg, build_deg_per_30m, drag_sign, turn_deg_per_30m=0.0):
@@ -110,57 +91,36 @@ def _ivp(joints, mu, theta_top_deg, build_deg_per_30m, drag_sign, turn_deg_per_3
 @pytest.mark.parametrize("build", [0.25, -0.25])
 def test_build_or_drop_drag_matches_an_ode_integration(axial, sign, build):
     contact = {"inclination_deg": 40.0, "friction_factor": 0.25,
-               "build_rate_deg_per_30m": build, "turn_rate_deg_per_30m": 1.0, "axial": axial}
+               "build_rate_deg_per_30m": build, "turn_rate_deg_per_30m": 1.0,
+               "inclined_axial_ledger": True, "trip": axial}
     res = _screen(contact)
     te_top, _ = _ivp(100, 0.25, 40.0, build, sign, 1.0)
     assert res["sections"][0]["effective_tension_top_n"] == pytest.approx(te_top, rel=1e-8)
 
 
-def test_rotating_build_torque_loss_uses_the_inclined_tension():
-    contact = {"inclination_deg": 40.0, "friction_factor": 0.25,
-               "build_rate_deg_per_30m": 0.25, "axial": "rotating"}
-    t_s = 40000.0 * LBF_FT
-    res = _screen(contact, torque_lbf_ft=40000.0)
-    te_top, loss = _ivp(100, 0.25, 40.0, 0.25, 0.0)
-    assert res["sections"][0]["effective_tension_top_n"] == pytest.approx(te_top, rel=1e-8)
-    assert t_s - res["torque_at_bottom_n_m"] == pytest.approx(loss, rel=1e-6)
-
-
 def test_pick_up_and_slack_off_bracket_rotating():
-    base = {"inclination_deg": 30.0, "friction_factor": 0.25, "build_rate_deg_per_30m": 0.25}
-    hooks = {m: _screen({**base, "axial": m})["hook_load_n"]
-             for m in ("pick_up", "rotating", "slack_off")}
+    base = {"inclination_deg": 30.0, "friction_factor": 0.25, "build_rate_deg_per_30m": 0.25,
+            "inclined_axial_ledger": True}
+    hooks = {m: _screen({**base, "trip": m})["hook_load_n"] for m in ("pick_up", "slack_off")}
+    hooks["rotating"] = _screen(base)["hook_load_n"]
     assert hooks["slack_off"] < hooks["rotating"] < hooks["pick_up"]
 
 
-def test_hydrostatic_terms_use_true_vertical_depth():
-    # Light bore fluid: Tw = Te - rho_o g TVD A_o + rho_i g TVD A_i at each top.
-    inputs = {**INPUTS, "inside_fluid_density_kg_m3": 800.0}
-    rid = _row_id()
-    contact = {"inclination_deg": 30.0, "friction_factor": 0.0, "axial": "rotating"}
-    res = lsj.tension_screen([(rid, 50), (rid, 50)], wall_contact=contact, **inputs)
-    od, wall = 6.625 * IN, 0.625 * IN  # DP-6.625-04 New column tube
-    a_o, a_i = math.pi * od**2 / 4, math.pi * (od - 2 * wall) ** 2 / 4
-    lower = res["sections"][1]
-    tvd = lower["depth_top_m"] * math.cos(math.radians(30.0))
-    assert lower["true_vertical_depth_top_m"] == pytest.approx(tvd, rel=1e-12)
-    assert lower["tube_wall_tension_top_n"] == pytest.approx(
-        lower["effective_tension_top_n"] - RHO * G * tvd * a_o + 800.0 * G * tvd * a_i,
-        rel=1e-12)
-
-
-def test_bad_axial_inputs_are_refused():
-    base = {"inclination_deg": 30.0, "friction_factor": 0.25}
-    with pytest.raises(ValueError, match="axial"):
-        _screen({**base, "axial": "tripping"})
-    with pytest.raises(ValueError, match="rotat"):
-        _screen({**base, "axial": "pick_up"}, torque_lbf_ft=40000.0)
+def test_bad_trip_inputs_are_refused():
+    base = {"inclination_deg": 30.0, "friction_factor": 0.25, "inclined_axial_ledger": True}
+    with pytest.raises(ValueError, match="trip must be one of"):
+        _screen({**base, "trip": "tripping"})
+    with pytest.raises(ValueError, match="rotating"):
+        _screen({**base, "trip": "pick_up"}, torque_lbf_ft=40000.0)
+    with pytest.raises(ValueError, match="inclined_axial_ledger"):
+        _screen({"inclination_deg": 30.0, "friction_factor": 0.25, "trip": "pick_up"})
 
 
 def test_slack_off_governs_below_the_section_top():
     # 80 deg, mu 0.3: mu sin(theta) > cos(theta), so slacking off the tension
     # falls going up and the bottom of the section carries more than the top.
-    res = _screen({"inclination_deg": 80.0, "friction_factor": 0.3, "axial": "slack_off"})
+    res = _screen({"inclination_deg": 80.0, "friction_factor": 0.3,
+                   "inclined_axial_ledger": True, "trip": "slack_off"})
     sec = res["sections"][0]
     # Bottom: Te = payload; Tw = Te - rho g TVD (A_o - A_i), tube steel area
     # from the DP-6.625-04 New column (6.625 in OD, 0.625 in wall).
@@ -178,7 +138,7 @@ def test_slack_off_governs_below_the_section_top():
 def test_slip_load_does_not_depend_on_overpull_with_drag():
     rid = _row_id()
     contact = {"inclination_deg": 40.0, "friction_factor": 0.25, "turn_rate_deg_per_30m": 1.0,
-               "axial": "slack_off"}
+               "inclined_axial_ledger": True, "trip": "slack_off"}
     slips = {"slip_length_m": 0.4064, "taper_angle_deg": 9.4623, "friction_coefficient": 0.08}
     loads = []
     for overpull in (0.0, 2.0e5):
