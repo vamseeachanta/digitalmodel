@@ -214,8 +214,9 @@ TENSIONER_NOT_ESTABLISHED = (
 #: Gaps when the elastic stretch change is coupled into the tensioner stroke:
 #: the first rigid-riser line is replaced by the limits of the stretch model.
 TENSIONER_STRETCH_NOT_ESTABLISHED = (
-    "Elastic stretch counts the outer casing only (inner strings carry no tension change); "
-    "pressure and thermal stretch changes and the stretch of the bent shape beyond first order are not established.",
+    "Elastic stretch counts the outer casing only; inner strings are assumed to carry no tension change. "
+    "Where they share it, the stretch is overstated and the stroke and tension are understated. "
+    "Pressure and thermal stretch changes and the stretch of the bent shape beyond first order are not established.",
 ) + TENSIONER_NOT_ESTABLISHED[1:]
 
 
