@@ -10,45 +10,45 @@
   "inputs": {
     "basis.json": {
       "record_count": 16,
-      "retrieved_on": "2026-12-22",
+      "retrieved_on": "2026-12-26",
       "sha256": "ccb077ab1ebfb59e0c9031cbb11b5e31b6dd86d431759c50c0212ae837d81c6c",
       "source_url": "basis.json"
     },
     "criteria.json": {
       "record_count": 1,
-      "retrieved_on": "2026-12-22",
+      "retrieved_on": "2026-12-26",
       "sha256": "283f494cc5a0d8c645463c7a422863c287f22ee36b59b0834e785ec5b9c06d28",
       "source_url": "criteria.json"
     },
     "revisions.json": {
-      "record_count": 4,
-      "retrieved_on": "2026-12-22",
-      "sha256": "73a381508b16ce682aa613c38e89e3fbceacdf9beae30fd47606d463608a01a2",
+      "record_count": 5,
+      "retrieved_on": "2026-12-26",
+      "sha256": "4fbdcd46abad1572c27dbddfc0ec6e1e6b5b07f51bf0c8d4686674bdf8c5e003",
       "source_url": "revisions.json"
     }
   },
   "native_evidence": "results.json retains hydrodynamic coefficients, complex excitation, inertia, stiffness and complex RAOs read from solver arrays; meshes remain execution scratch",
   "outputs": {
     "convergence-native.json": {
-      "bytes": 48797,
-      "sha256": "1ccf0fe91d3c19316085ff2e304de67489b309f60fca0df8cb64bd0f68eeaed2"
+      "bytes": 49082,
+      "sha256": "4bb54a9ce523d7c22d7e65f1ad192b5c60ef4e08653949630847d8909893ea9f"
     },
     "lookup.html": {
-      "bytes": 91484,
-      "sha256": "92a34bc3d6df728c6d07bdb6f2abe04a2435d3d652116bca282635fcd4582c59"
+      "bytes": 91888,
+      "sha256": "12ec642e3ad93f33aaa9d37b12f6b726225fcb5d3bc335691dbc3d68d8826ad7"
     },
     "pilot.parquet": {
-      "bytes": 39124,
-      "sha256": "73228470d48ee3c844387aa311b1fba9d1f2f70260200e3e104e5bf1d2202116"
+      "bytes": 24375,
+      "sha256": "03c10c5df8256cffc69e1c7d503c95cceb144d14da3ac392495c19d5aff58f42"
     },
     "results.json": {
-      "bytes": 503945,
-      "sha256": "8c0d7073f8d90eb77d73674f171f4f81a4065b18055323bb098033374232401b"
+      "bytes": 505497,
+      "sha256": "ce6fb666fed11502f013308a98307f5b28e6cb107dfb64f1774944ee9f949974"
     }
   },
   "qualification": "Open-source reproduction and head-sea heave panel sensitivity only",
   "record_count": 16,
-  "revisions_sha256": "73a381508b16ce682aa613c38e89e3fbceacdf9beae30fd47606d463608a01a2",
+  "revisions_sha256": "4fbdcd46abad1572c27dbddfc0ec6e1e6b5b07f51bf0c8d4686674bdf8c5e003",
   "schema_version": 1,
   "solver_version": "3.0.0",
   "sources": [

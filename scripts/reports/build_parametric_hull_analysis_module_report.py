@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Parametric hull analysis module analysis",
     subtitle="Dispersion, encounter frequency, depth classes and shallow-water factors",
     package=PACKAGE,
-    reviewed_revision="7b434eb4ded08a52c121bd37975f2119a723cb2c",
+    reviewed_revision="f4f8d37c2e4fa44b610fe4ae2e45201f536c4348",
     builder="scripts/reports/build_parametric_hull_analysis_module_report.py",
     report_test="tests/reporting/test_parametric_hull_analysis_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "forward_speed", "models", "shallow_water", "sweep",
@@ -37,7 +37,9 @@ SPEC = kit.ReportSpec(
               "Fix F5 (passing-ship hull parameters keep underscore keys such as length_scale), "
               "F6 (two passing-ship sweep settings were ignored; corrected on main by #6775, issue #6744 closed), issue #6743 for F2, "
               "passing_ship_sweep added to the inventory, source status of ITTC (2002) and "
-              "DNV-RP-C205 stated; no computed value in this report changed."}],
+              "DNV-RP-C205 stated; no computed value in this report changed."},
+             {"revision": "D", "date": "2026-12-26", "change":
+              "Depth classification preserves decimal boundaries. Encounter and sweep inputs and matched heave comparisons are checked before use."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/hydrodynamics/parametric_hull_analysis`, checks the dispersion,\n"
                   "encounter-frequency, depth-class and shallow-water-factor functions against hand\n"

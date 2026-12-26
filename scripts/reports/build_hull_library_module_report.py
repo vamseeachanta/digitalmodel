@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Hull library module analysis",
     subtitle="Hull form lookup, panel mesh scaling, RAO database queries and RAO-based motion screening",
     package=PACKAGE,
-    reviewed_revision="f111c88ff43854375d85d69f7d08af7db62451ee",
+    reviewed_revision="f4f8d37c2e4fa44b610fe4ae2e45201f536c4348",
     builder="scripts/reports/build_hull_library_module_report.py",
     report_test="tests/reporting/test_hull_library_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "lookup", "mesh_scaler", "rao_database", "catalog")]
@@ -36,7 +36,9 @@ SPEC = kit.ReportSpec(
               "corrected to 3.448712 and 0.031787; F2 (#6747) remains open."},
              {"revision": "C", "date": "2026-12-26", "change":
               "Main f111c88ff uses signed draft (#7220) and resolves F2 (#6747) with stated screening "
-              "coefficients (#6853). Recalculated displacement ratios and checked a dry mesh."}],
+              "coefficients (#6853). Recalculated displacement ratios and checked a dry mesh."},
+             {"revision": "D", "date": "2026-12-26", "change":
+              "RAO registration rejects conflicting rotation units. The worked cases retain their declared units."}],
     readme_intro=("inventories the public lookup, mesh-scaling, RAO-database and\n"
                   "motion-screening API of `src/digitalmodel/hydrodynamics/hull_library`, checks\n"
                   "them against hand calculations on synthetic inputs and records the fixes for\n"

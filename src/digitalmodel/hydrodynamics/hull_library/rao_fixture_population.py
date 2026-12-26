@@ -197,7 +197,7 @@ def _refresh_entry_metadata(entry):
 def _stored_basis(entry):
     basis = entry.metadata.get("basis", {})
     units = {key: basis.get(key) for key in BASIS}
-    units["rotations"] = (entry.metadata.get("rotation_unit") or getattr(entry.rao_data, "rotation_unit", None)
+    units["rotation_unit"] = (entry.metadata.get("rotation_unit") or getattr(entry.rao_data, "rotation_unit", None)
                           or entry.metadata.get("orcawave_source", {}).get("rotation_unit")
                           or units["rotations"])
     return units
