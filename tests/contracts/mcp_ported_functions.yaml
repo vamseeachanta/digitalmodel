@@ -272,6 +272,14 @@ functions:
     expected: 4.4649173791022045
     source: issue golden case 1 (digitalmodel#7835), k = 1.8, lam = 2.0 m, h_t = 2.5 m gives P = 0.77559454 and tau_l = P/(1 - P) A (-ln(1 - P))^(-beta) / 24 = 4.46491738 days with C = 0.80960888, A = 38.8982813 h, beta = 0.564711 (Kuwashima and Hogben 1986 form, constants not established against the paper; tests/weather_window/test_persistence.py::test_hs_persistence_screen_case1; aceengineer-website#599)
 
+  - path: digitalmodel.thermal.fire_water_demand_screen.fire_water_demand_screen
+    tool: fire_water_demand_screen
+    tool_file: mcp-server/tools/fire-water-demand-screen.js
+    parameters: [hazard_class, criteria, system_type, design_area_ft2, ceiling_height_ft, supervised_monitored, hose_from_tank, overage_factor, sprinkler_flow_gpm, sprinkler_k, sprinkler_coverage_ft2, path]
+    output: base_of_riser_pressure_psi
+    expected: 25.864775072922022
+    source: website parity, fire_water_demand_screen "Ordinary Hazard Group 1 with a K 5.6 remote sprinkler and a 4 in feed path, 20 ft rise" (aceengineer-website#609); by hand, q = 0.15 x 130 = 19.5 gpm, p_end = (19.5/5.6)^2 = 12.1253 psi, Q = 0.15 x 1500 = 225 gpm, f = 4.52 x 225^1.85/(120^1.85 x 4.026^4.87) = 0.0163853 psi/ft over 250 + 60 ft = 5.0795 psi, elevation 0.433 x 20 = 8.66 psi, total 25.8648 psi
+
   - path: digitalmodel.power.datacenter.critical_power_capacity.critical_power_capacity_screen
     tool: critical_power_capacity_screen
     tool_file: mcp-server/tools/critical-power-capacity-screen.js

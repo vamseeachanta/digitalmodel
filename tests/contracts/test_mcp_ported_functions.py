@@ -286,9 +286,15 @@ def _hs_persistence(fn):
 
 
 
+def _fire_water_demand_screen(fn):
+    path = {"length_ft": 250, "equivalent_length_ft": 60, "diameter_in": 4.026, "c_factor": 120, "elevation_ft": 20}
+    return fn("ordinary_1", sprinkler_k=5.6, sprinkler_coverage_ft2=130, path=path)
+
+
 def _critical_power_capacity_screen(fn):
     # Tool example: four 500 kW modules in N+1 at 0.95 ambient derating, 1350 kW load.
     return fn(1350.0, "N+1", [500.0] * 4, {"ambient": 0.95})
+
 
 CALLS = {
     name[1:]: call
