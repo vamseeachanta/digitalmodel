@@ -62,7 +62,7 @@ class NonlinearSoil(BaseModel):
     density_te_m3: float = Field(gt=0, serialization_alias="SoilDensity")
     a: float = Field(gt=0, serialization_alias="SoilPenetrationResistanceParama")
     b: float = Field(gt=0, serialization_alias="SoilPenetrationResistanceParamb")
-    f_b: float = Field(ge=1, serialization_alias="SoilBuoyancyFactor")
+    f_b: float = Field(ge=0, serialization_alias="SoilBuoyancyFactor")
     k_max: float = Field(gt=0, serialization_alias="SoilNormalisedMaximumStiffness")
     f_suc: float = Field(ge=0, le=1, serialization_alias="SoilSuctionResistanceRatio")
     lambda_suc: float = Field(gt=0, serialization_alias="SoilNormalisedSuctionDecayDistance")

@@ -20,9 +20,18 @@ from digitalmodel.geotechnical.pipe_soil_inputs import (
 )
 from digitalmodel.geotechnical.soil_seabed_writer import apply_seabed_to_spec
 from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
-from digitalmodel.solvers.orcaflex.modular_generator.extractor import GeneratedModelExtractor
+from digitalmodel.solvers.orcaflex.modular_generator.builders import (
+    BuilderContext,
+    EnvironmentBuilder,
+)
+from digitalmodel.solvers.orcaflex.modular_generator.extractor import (
+    GeneratedModelExtractor,
+    MonolithicExtractor,
+)
 from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec, Seabed
 
+ORCAFLEX_ROOT = Path(__file__).resolve().parents[2] / "docs/domains/orcaflex"
+SCR_EXPORT = ORCAFLEX_ROOT / "risers/production/scr.yml"
 HISTORY = dict(
     source="Assumed history, densities and f_b. Coefficients assumed from OMAE2009-79259 p. 6.",
     penetrations_m=[0, 0.00035, 0.00175, 0.007, 0.35, 0.30, 0.32],
@@ -101,9 +110,22 @@ def test_matrix_and_gaps_are_yaml_safe(inputs, tmp_path):
                 nonlinear_seabed_spec_from_case(c, **BRIDGE)
 
 
+def test_scr_export_preserves_zero_soil_buoyancy_factor():
+    project = ProjectInputSpec.model_validate(MonolithicExtractor(SCR_EXPORT).extract())
+    soil = project.environment.seabed.nonlinear_soil
+    assert soil is not None
+    assert soil.f_b == 0  # OrcaFlex 11.6b, line 163
+    env = EnvironmentBuilder(project, BuilderContext()).build()["Environment"]
+    assert env["SeabedModel"] == "Nonlinear soil model"
+    assert "SeabedNormalStiffness" not in env
+    for key, value in project.environment.raw_properties.items():
+        if key.startswith("Soil") or key == "SeabedShearStiffness":
+            assert env[key] == value
+
+
 def test_generate_and_read_back_riser_seabed(inputs, tmp_path):
-    root = Path(__file__).resolve().parents[2] / "docs/domains/orcaflex"
-    spec = yaml.safe_load((root / "library/model_library/a01_lazy_wave_riser/spec.yml").read_text())
+    path = ORCAFLEX_ROOT / "library/model_library/a01_lazy_wave_riser/spec.yml"
+    spec = yaml.safe_load(path.read_text())
     c = case(inputs, 0.3556)
     record = nonlinear_seabed_spec_from_case(c, **BRIDGE)
     assert record["status"] == "incomplete"
@@ -121,7 +143,7 @@ def test_generate_and_read_back_riser_seabed(inputs, tmp_path):
     assert "SeabedNormalStiffness" not in env
     assert env["SeabedShearStiffness"] == 250
     # Key names and order from OrcaFlex 11.6b SI export, Environment lines 156-167.
-    export = (root / "risers/production/scr.yml").read_text(encoding="utf-8-sig")
+    export = SCR_EXPORT.read_text(encoding="utf-8-sig")
     native_keys = [line.strip().split(":")[0] for line in export.splitlines()
                    if line.startswith(("  SeabedModel:", "  SeabedShearStiffness:", "  Soil"))]
     assert [key for key in env if key in native_keys] == native_keys
