@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.marine_ops.dp_capability import Thruster
-from digitalmodel.marine_ops.dp_thrust_allocation import allocate_thrust
+from digitalmodel.marine_ops.dp_thrust_allocation import _least_cost, allocate_thrust
 
 _LAYOUT = (("T1", 30, 10), ("T2", 30, -10), ("T3", -30, 10), ("T4", -30, -10))
 
@@ -726,8 +726,9 @@ def test_small_demand_five_thrusters_least_cost():
 
 
 def test_spread_weights_ratio_1e6_solved():
-    # Weights spread over the whole 1e6 ratio (Clarabel 375167.747681); the relative
-    # stop and main both raised here.
+    # Weights spread over the whole 1e6 ratio (Clarabel 375167.747681). Main's result
+    # here depends on the platform: one run gave 375023.378 with T2 0.0033 deg inside
+    # its forbidden sector (within the limit tolerance), another raised RuntimeError.
     ts = [Thruster("T0", 15.0, -9.0, 100.0), Thruster("T1", -20.0, 13.0, 2000.0),
           Thruster("T2", 42.0, 7.0, 300.0, forbidden_zones_deg=((65.0, 190.0),)),
           Thruster("T3", 29.0, -7.0, 2000.0, forbidden_zones_deg=((183.0, 207.0),)),
@@ -735,3 +736,102 @@ def test_spread_weights_ratio_1e6_solved():
     a = allocate_thrust(ts, (-17.0, 6.0, 178.0), weights=(4412, 35931, 1, 10**6, 16327))
     assert a.feasible
     assert a.cost == pytest.approx(375167.747681, rel=1e-7)
+
+
+# Sixth read of #7090: with weights (1, 1, 1, 1, 1e6) and a small demand, round 5's
+# sqrt-weight scaling left SLSQP a cost near its absolute ftol (1e-14), and it stopped
+# at the start, up to 34 % above the least cost. SLSQP now works in whitened variables
+# divided by the square root of the start's cost, so the cost it sees is about 1.
+
+def _read6_one():
+    return [Thruster("T0", -2.0, 6.0, 2000.0, forbidden_zones_deg=((207.0, 343.0),)),
+            Thruster("T1", 30.0, 6.0, 1000.0, forbidden_zones_deg=((269.0, 24.0),)),
+            Thruster("T2", -17.0, -1.0, 2000.0, forbidden_zones_deg=((61.0, 237.0),)),
+            Thruster("T3", 12.0, 9.0, 1000.0, forbidden_zones_deg=((130.0, 307.0),)),
+            Thruster("P", -24.0, 3.0, 100.0)]
+
+
+def _read6_two():
+    return [Thruster("T0", -26.0, -5.0, 1000.0, forbidden_zones_deg=((346.0, 137.0),)),
+            Thruster("T1", 25.0, -10.0, 1000.0, forbidden_zones_deg=((161.0, 285.0),)),
+            Thruster("T2", 17.0, -7.0, 2000.0, forbidden_zones_deg=((310.0, 77.0),)),
+            Thruster("T3", -8.0, -6.0, 1000.0),
+            Thruster("P", -3.0, 0.0, 100.0)]
+
+
+_PENALISED = (1.0, 1.0, 1.0, 1.0, 1e6)
+
+
+@pytest.mark.parametrize("layout, demand, cost, k", [
+    # The allowed sectors are cones and no thrust limit binds (all thrusts under 31 kN),
+    # so thrust scales with k and cost with k^2. Clarabel at the largest k: 1869.92241854
+    # = 0.186992241854 x 100^2, and 213.796348152 = 2.13796348152 x 10^2.
+    (_read6_one, (0.0, 0.0, 15.0), 0.186992241854, 1.0),
+    (_read6_one, (0.0, 0.0, 15.0), 0.186992241854, 10.0),
+    (_read6_one, (0.0, 0.0, 15.0), 0.186992241854, 100.0),
+    (_read6_two, (1.0, 0.0, -31.0), 2.13796348152, 0.1),
+    (_read6_two, (1.0, 0.0, -31.0), 2.13796348152, 1.0),
+    (_read6_two, (1.0, 0.0, -31.0), 2.13796348152, 10.0),
+])
+def test_small_demand_penalised_thruster_least_cost(layout, demand, cost, k):
+    # Round 5 gave 0.191170843 (2.2 % high) for the first, 2.15713178 (0.9 %) and
+    # 0.0286603077 (34 %) for k = 1 and 0.1 of the second.
+    a = allocate_thrust(layout(), [k * d for d in demand], weights=_PENALISED)
+    assert a.feasible
+    assert a.cost == pytest.approx(cost * k * k, rel=1e-8)
+
+
+def test_small_demand_penalised_thruster_thrust():
+    # Clarabel: T0 (-0.048978, -0.024955) kN; round 5 gave (0.021, -0.006).
+    a = allocate_thrust(_read6_one(), (0.0, 0.0, 15.0), weights=_PENALISED)
+    assert a.thrust_kN["T0"] == pytest.approx((-0.048978, -0.024955), abs=1e-5)
+    assert a.thrust_kN["P"] == pytest.approx((0.0, 0.0), abs=1e-6)
+
+
+@pytest.mark.parametrize("ts, demand, weights, cost", [
+    # One cheap thruster (1e-6): Clarabel 9934.59213101.
+    ([Thruster("T0", 23.0, 5.0, 300.0), Thruster("T1", -4.0, 10.0, 600.0, forbidden_zones_deg=((328.0, 458.0),)),
+      Thruster("T2", 28.0, 0.0, 2000.0, forbidden_zones_deg=((85.0, 257.0),)),
+      Thruster("T3", 29.0, 1.0, 300.0, forbidden_zones_deg=((240.0, 367.0),)), Thruster("P", 7.0, 1.0, 100.0)],
+     (-270.0, 30.0, 930.0), (1.0, 1.0, 1.0, 1.0, 1e-6), 9934.59213101),
+    # One penalised thruster, larger demand: Clarabel 39161.5037418. Round 5 raised here
+    # (the linear program in sqrt-weight units returned an unknown status).
+    ([Thruster("T0", -2.0, 1.0, 600.0, forbidden_zones_deg=((138.0, 256.0),)),
+      Thruster("T1", 0.0, 10.0, 600.0, forbidden_zones_deg=((146.0, 317.0),)),
+      Thruster("T2", 3.0, 0.0, 100.0, forbidden_zones_deg=((193.0, 326.0),)),
+      Thruster("T3", -27.0, 12.0, 600.0, forbidden_zones_deg=((126.0, 168.0),)), Thruster("P", -16.0, 4.0, 100.0)],
+     (90.0, -300.0, 840.0), _PENALISED, 39161.5037418),
+    # Weights spread over 1e6: Clarabel 219941.04009 (weights divided by the largest;
+    # with other scalings it stalled). Round 5 and main raised here.
+    ([Thruster("T0", -23.0, -5.0, 600.0, forbidden_zones_deg=((84.0, 138.0),)),
+      Thruster("T1", -2.0, 2.0, 600.0, forbidden_zones_deg=((350.0, 479.0),)),
+      Thruster("T2", 13.0, -1.0, 300.0, forbidden_zones_deg=((62.0, 146.0),)),
+      Thruster("T3", -29.0, 11.0, 100.0, forbidden_zones_deg=((5.0, 121.0),)), Thruster("P", 8.0, 5.0, 100.0)],
+     (-180.0, 300.0, 210.0), (1e6, 1.9524275244129958, 1.0, 5130.094671155351, 651778.5940240088),
+     219941.04009),
+])
+def test_skewed_weights_both_directions_least_cost(ts, demand, weights, cost):
+    a = allocate_thrust(ts, demand, weights=weights)
+    assert a.feasible
+    assert a.cost == pytest.approx(cost, rel=1e-8)
+
+
+@pytest.mark.parametrize("w", [(1e-300, 1e-300), (5e-324, 5e-324), (1.7e308, 1.7e308)])
+def test_least_cost_extreme_uniform_weights(w):
+    # z1 + z2 = 1 with z >= 0 and equal weights: (0.5, 0.5) at any weight scale.
+    z = _least_cost(-np.eye(2), np.zeros(2), _A, np.ones(1), np.array(w), 1e-6)
+    assert z == pytest.approx((0.5, 0.5), abs=1e-9)
+
+
+def test_least_cost_weight_underflow_refused():
+    # 1e-300 / 1e300 underflows to 0 once divided by the largest weight.
+    with pytest.raises(ValueError, match="weight"):
+        _least_cost(-np.eye(2), np.zeros(2), _A, np.ones(1), np.array([1e300, 1e-300]), 1e-6)
+
+
+@pytest.mark.parametrize("d", [1e-9, 1e-80, 1e-300])
+def test_tiny_demand_split(d):
+    # Equal arms, no moment: half of the surge on each thruster, at any demand size.
+    a = allocate_thrust(_pair(), (d, 0.0, 0.0))
+    assert a.thrust_kN["T1"][0] == pytest.approx(0.5 * d, rel=1e-9)
+    assert a.thrust_kN["T2"][0] == pytest.approx(0.5 * d, rel=1e-9)
