@@ -61,6 +61,7 @@ INPUTS = (
     ("Soil", "data/mudmat_soil/data.json", "soils", "soil profiles"),
     ("Flexible riser configurations", "data/flexible_riser_configurations/data.json", "records",
      "configuration records"),
+    ("Hybrid riser towers", "data/hybrid_riser_towers/data.json", "records", "riser tower records"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
