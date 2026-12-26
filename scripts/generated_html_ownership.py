@@ -323,6 +323,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_field_development_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_field_development_timeline_module_report.py": (
+        "renders the field_development timeline analysis under "
+        "docs/reports/modules/field_development_timeline, not docs/api; "
+        "tests/reporting/test_field_development_timeline_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_floating_wind_module_report.py": (
         "renders the floating_wind analysis under docs/reports/modules/floating_wind, "
         "not docs/api; tests/reporting/test_floating_wind_module_report.py verifies "
@@ -357,6 +363,11 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_thermal_module_report.py": (
         "renders the thermal analysis under docs/reports/modules/thermal, "
         "not docs/api; tests/reporting/test_thermal_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_wave_loads_module_report.py": (
+        "renders the wave_loads analysis under docs/reports/modules/wave_loads, "
+        "not docs/api; tests/reporting/test_wave_loads_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_alt_fuel_ship_sizing_module_report.py": (

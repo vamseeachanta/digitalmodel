@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="640d3625081082bcfe1c768ccc3b7d82cca91497",
+    reviewed_revision="e656e188705ea32b9e840f60f64520ac4fb4526e",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -32,10 +32,13 @@ SPEC = kit.ReportSpec(
               "Rebinds the reviewed source revision to main commit 640d3625 (the merge of "
               "#8006), which holds the bound bytes. Revision A named branch commit 81e74a4d, "
               "which the squash merge dropped, so the reviewed-revision test failed on main "
-              "(#8189). No reported value changes."}],
+              "(#8189). No reported value changes."},
+             {"revision": "C", "date": "2026-12-26", "change":
+              "Fix F4 (#8197): Sheet.lint counts a repeated tag by parsed letters and loop, so case "
+              "and the (SIS) suffix no longer hide it; H6 lint updated; open findings F3 and F5."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
-                  "hand derivations and records fixes F1 and F2 and open findings F3 to F5. All inputs\n"
+                  "hand derivations and records fixes F1, F2 and F4 and open findings F3 and F5. All inputs\n"
                   "are synthetic; agreement of the letter tables and symbols with ISA-5.1-2009 is `NOT_EVALUATED`."),
     inventory_modules=[],
 )
@@ -143,7 +146,7 @@ def sections(data):
         ("symbols", "position and size in user units → SVG fragments"),
     ])
     return [
-        "<p>The public functions of <code>process_diagrams</code> reproduce the hand derivation of every value in this report: five instrument tags split into letters and loop [H1], three line numbers with sizes 12.000, 1.500 and 0.750 in [H2], six pipe runs with line-crossing hops [H3], a polyline length of 120.000 user units [H4], six connected-sheet findings [H5] and the sheet lint [H6]. Two defects are fixed: F1, <code>parse_tag</code> read <code>LSHH-102</code> as level, safety, high-high with no switch; F2, <code>parse_line_number</code> accepted a zero size and raised <code>ZeroDivisionError</code> on a zero denominator. Findings F3 to F5 are open. Agreement of the letter tables and symbols with ISA-5.1-2009 is NOT_EVALUATED.</p>",
+        "<p>The public functions of <code>process_diagrams</code> reproduce the hand derivation of every value in this report: five instrument tags split into letters and loop [H1], three line numbers with sizes 12.000, 1.500 and 0.750 in [H2], six pipe runs with line-crossing hops [H3], a polyline length of 120.000 user units [H4], six connected-sheet findings [H5] and the sheet lint [H6]. Three defects are fixed: F1, <code>parse_tag</code> read <code>LSHH-102</code> as level, safety, high-high with no switch; F2, <code>parse_line_number</code> accepted a zero size and raised <code>ZeroDivisionError</code> on a zero denominator; F4, <code>Sheet.lint</code> missed a repeated tag that differed by case or the (SIS) suffix. Findings F3 and F5 are open. Agreement of the letter tables and symbols with ISA-5.1-2009 is NOT_EVALUATED.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package builds P&amp;ID sheets as standalone SVG with the standard library only. Report scope is the tag and line-number grammar, the pipe-run geometry, the connected-sheet check and the sheet scaffold. The symbol primitives in <code>symbols.py</code> are inventoried but their drawn geometry is not compared with the standard's figures.</p>{inventory}",
         "<p>All inputs are synthetic. Tags and line numbers follow the formats in the package docstrings; the connected sheet has four lines, two valves and two instruments chosen so each check rule fires once or not at all.</p>"
         + kit.table(["Input", "Value", "Basis"], [
@@ -155,7 +158,7 @@ def sections(data):
             ("Connected sheet", "L1 6\" PG A1A – V1 (LV-101, 6\") – L2 6\" PG B1A; L3 4\" PG A1A – V2 (FV-102, 6\") – L4 6\" PG B1A with a marked spec break; I1 and I2 both LIC-101; index LIC-101, LV-101, PT-103", "Synthetic"),
             ("Sheet", "bubbles LIC-101, lic-101, PZHH-102 (SIS), PZHH-102; control valve LV-101 with no fail action", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[T] A tag is a first letter, an optional variable modifier, succeeding letters, an optional function modifier (HH, LL, H or L, longest first) and the loop number. Z in second position is the safety-system modifier. Another modifier letter is a modifier only when letters follow it; after F1 a letter that is also a succeeding letter (S, Q, X) and is followed only by a function modifier is the function. A line number is size\"-service-sequence-class[-insulation]; the size is whole, a fraction or whole-fraction, and must be positive after F2. [G] A run jumps each crossing strictly inside it with a semicircle of radius 7 (from x − 7 to x + 7 in the direction of travel); a crossing at an endpoint is a connection. The run length is the sum of segment lengths. [C] The check compares tags (letters and loop) with the index, groups loops by role, compares a line's size with each valve or inline item it joins, and compares service and class across direct joins and across the unmarked ports of one device. [S] The sheet lint reports control valves with no fail action and raw tag text used more than once.</p>",
+        "<p>[T] A tag is a first letter, an optional variable modifier, succeeding letters, an optional function modifier (HH, LL, H or L, longest first) and the loop number. Z in second position is the safety-system modifier. Another modifier letter is a modifier only when letters follow it; after F1 a letter that is also a succeeding letter (S, Q, X) and is followed only by a function modifier is the function. A line number is size\"-service-sequence-class[-insulation]; the size is whole, a fraction or whole-fraction, and must be positive after F2. [G] A run jumps each crossing strictly inside it with a semicircle of radius 7 (from x − 7 to x + 7 in the direction of travel); a crossing at an endpoint is a connection. The run length is the sum of segment lengths. [C] The check compares tags (letters and loop) with the index, groups loops by role, compares a line's size with each valve or inline item it joins, and compares service and class across direct joins and across the unmarked ports of one device. [S] The sheet lint reports control valves with no fail action and a tag (letters and loop, as in the check) used more than once.</p>",
         "<p>[H1] PDIC-1204: P first, D is a modifier (IC follows), functions IC, no function modifier. LSHH-102: S followed only by HH, so S is the function (F1). PSV-101: S followed by V is the safety modifier, function V. PZHH-401: Z second is the safety-system modifier, function modifier HH, so both safety and trip. FQI-416: Q followed by I is the modifier.</p>"
         + kit.table(["Tag", "First", "Modifier", "Functions", "Function modifier", "Safety", "Trip", "Description"],
                     tag_rows, "Table 5.1. Parsed tags.")
@@ -167,17 +170,17 @@ def sections(data):
         + "<p>[H4] 30 + 40 + √(30² + 40²) = 30 + 40 + 50 = 120 user units.</p>"
         "<p>[H5] FV-102 is not in the index; I2 repeats LIC-101; PT-103 is in the index but not on the sheet; loop 102 has a final element (FV) and no controller; L3 is 4 in and V2 is 6 in with no reducer; L1 (A1A) and L2 (B1A) meet across V1 with no marked spec break. The marked break between V2 and L4 gives no finding. Loop 101 has LIC and LV, so it is complete.</p>"
         + kit.table(["Rule", "Item"], finding_rows, "Table 5.4. Connected-sheet findings in the order returned.")
-        + "<p>[H6] The lint reports LV-101 with no fail action. It does not report LIC-101 and lic-101, or PZHH-102 (SIS) and PZHH-102, as one tag used twice (F4).</p>",
-        "<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H6, written as literals in the test. A negative control regenerates a consistent report with a wrong line size and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The module tests <code>tests/process_diagrams/</code> hold the regression tests of F1 and F2.</p>",
+        + "<p>[H6] The lint reports LV-101 with no fail action, LIC-101 used 2 times (LIC-101 and lic-101) and PZHH-102 used 2 times (PZHH-102 (SIS) and PZHH-102), after F4.</p>",
+        "<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H6, written as literals in the test. A negative control regenerates a consistent report with a wrong line size and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The module tests <code>tests/process_diagrams/</code> hold the regression tests of F1, F2 and F4.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (fixed). <code>parse_tag</code> took S, Q or X after the first letter as the variable modifier whenever two letters followed, even when they were only a function modifier. LSHH-102, PSL-205 and TSH-310 therefore parsed with no function letter and described as \"safety\" rather than \"switch\". Such a letter is now the function; PSV-101 and FQI-416 keep their modifier reading and PDHH-101 keeps D as the modifier because D is not a succeeding letter.</p>"
         "<p>F2 (fixed). <code>parse_line_number</code> returned a 0 in line for 0\" and raised <code>ZeroDivisionError</code>, not <code>TagError</code>, for 1/0\"; the connected-sheet check had to catch it separately. Both now raise <code>TagError</code>.</p>"
         "<p>F3 (open). <code>horizontal</code> and <code>vertical</code> draw a hop within 7 units of an endpoint, or two hops closer than 14 units, so the path runs behind its start or doubles back. A refusal or merge of such crossings is a drafting decision for the owner of the sheet style.</p>"
-        "<p>F4 (open). <code>Sheet.lint</code> counts duplicates by raw tag text, so case and the (SIS) suffix hide a repeated tag that <code>check_sheet</code> reports (it keys on letters and loop).</p>"
+        "<p>F4 (fixed). <code>Sheet.lint</code> counted duplicates by raw tag text, so case and the (SIS) suffix hid a repeated tag that <code>check_sheet</code> reports. The lint now keys on the parsed letters and loop, as <code>check_sheet</code> does.</p>"
         "<p>F5 (open). <code>Sheet.add_instrument</code> splits the raw text at the first hyphen, so the bubble's loop line reads \"102 (SIS)\" and lower-case input is drawn in lower case.</p>"
         "<p>NOT_EVALUATED: the letter tables and bubble, valve and signal symbols against ISA-5.1-2009 (licensed standard, not checked for this report); project legend conventions; rendering in a browser; the hazard review and relief study that the NOT FOR CONSTRUCTION stamp refers to.</p>",
-        "<p>F3 to F5 should each get an issue with a failing test before a fix. Comparing the letter tables with ISA-5.1-2009 needs the standard; until then the tables are the package's reading, and a project legend sheet governs. A rendering test that parses the SVG with an XML parser would close part of the symbol gap without the standard.</p>",
+        "<p>F3 and F5 should each get an issue with a failing test before a fix. Comparing the letter tables with ISA-5.1-2009 needs the standard; until then the tables are the package's reading, and a project legend sheet governs. A rendering test that parses the SVG with an XML parser would close part of the symbol gap without the standard.</p>",
         f"<ul><li>[T] {kit.source_link(PACKAGE + '/tags.py')}: tag and line-number grammar.</li>"
         f"<li>[G] {kit.source_link(PACKAGE + '/geometry.py')}: pipe runs, hops and run length.</li>"
         f"<li>[C] {kit.source_link(PACKAGE + '/check.py')}: connected-sheet check.</li>"
