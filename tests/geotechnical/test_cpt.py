@@ -9,10 +9,12 @@ Numerical comparison tolerances below concern arithmetic, not design acceptance.
 """
 
 from dataclasses import FrozenInstanceError, asdict, replace
+from datetime import datetime, timedelta
 from math import log10, sqrt
 from pathlib import Path
 import runpy
 
+import numpy as np
 import pytest
 
 from digitalmodel.geotechnical.cpt import (
@@ -435,6 +437,56 @@ def test_unread_backbone_is_not_an_invented_correction(rate):
 def test_negative_resistance_cannot_be_corrected():
     with pytest.raises(ValueError):
         correct_partial_drainage(-1, drainage())
+
+
+def test_row_without_qn_is_not_evaluated():
+    """A row without u2 carries qn=None; the correction reports it, not raises."""
+    rows = correct_cpt(
+        three_rows(u2=[100, None, 300]),
+        total_stress_pa=[20000, 40000, 60000],
+        equilibrium_pore_pressure_pa=[10000, 20000, 30000],
+    )
+    check = drainage(rows[1])
+    assert check.status == "NOT_EVALUATED"
+    result = correct_partial_drainage(rows[1].qn_pa, check)
+    assert result.measured_resistance_pa is None
+    assert result.corrected_resistance_pa is None
+    assert result.status == "NOT_EVALUATED"
+    assert "qn is unavailable" in result.reason
+    assert check.reason in result.reason
+
+
+@pytest.mark.parametrize("value", [0, 0.0, np.int32(1000), np.float64(1e6)])
+def test_resistance_domain_edges_are_accepted(value):
+    result = correct_partial_drainage(value, drainage())
+    assert result.measured_resistance_pa == float(value)
+    assert type(result.measured_resistance_pa) is float
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        True,
+        np.True_,
+        float("nan"),
+        float("inf"),
+        -1e-300,
+        1 + 0j,
+        "1000",
+        np.ma.masked,
+        timedelta(seconds=1),
+        datetime(2026, 1, 1),
+    ],
+)
+def test_invalid_resistance_is_refused(value):
+    with pytest.raises((TypeError, ValueError)):
+        correct_partial_drainage(value, drainage())
+
+
+@pytest.mark.parametrize("assessment", [None, "NOT_EVALUATED", object()])
+def test_assessment_must_be_a_drainage_assessment(assessment):
+    with pytest.raises(TypeError):
+        correct_partial_drainage(1000, assessment)
 
 
 def test_undrained_strength_hand_calculation():
