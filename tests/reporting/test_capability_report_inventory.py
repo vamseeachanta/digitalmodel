@@ -242,13 +242,68 @@ def test_changed_discovery_is_a_gap(sample, monkeypatch):
 
 def test_saved_inventory_rebuilds_and_counts_agree():
     saved = ROOT / 'docs/audits/capability-report-inventory.json'
-    result = inv.build_inventory(ROOT, inv.read_observations(saved))
+    result = inv.committed_view(inv.build_inventory(ROOT, inv.read_observations(saved)))
     assert result == json.loads(saved.read_text())
     assert inv.render_html(result) == saved.with_suffix('.html').read_text()
     assert sum(result['generated']['counts'].values()) == len(result['reports'])
     cfd = next(r for r in result['reports'] if r['id'] == 'cfd-calm-water')
     assert cfd['evidence_status'] == 'INDICATIVE'
     assert cfd['qualification'] == 'INDICATIVE'
+
+
+def test_saved_inventory_stores_no_discovery_counts():
+    """Issue 8157: a new tracked report page must leave the stored inventory unchanged."""
+    saved = json.loads((ROOT / 'docs/audits/capability-report-inventory.json').read_text())
+    assert not set(inv.DISCOVERY_FIELDS) & set(saved['generated'])
+    assert not any(gap['kind'] == 'coverage' for gap in saved['gaps'])
+    page = (ROOT / 'docs/audits/capability-report-inventory.html').read_text()
+    assert 'tracked HTML pages were enumerated' not in page
+
+
+def test_checkout_discovery_counts_agree_with_the_tree():
+    """The counts no longer stored are built from the tree and checked here instead."""
+    saved = ROOT / 'docs/audits/capability-report-inventory.json'
+    result = inv.build_inventory(ROOT, inv.read_observations(saved))
+    roots = result['observations']['scope_roots']
+    discovered = inv.discover_reports(ROOT, roots, inv.tracked_files(ROOT))
+    reviewed = {row['report_path'] for row in result['reports'] if row.get('report_path')}
+    generated = result['generated']
+    assert generated['discovered_report_count'] == len(discovered) > 0
+    assert generated['unreviewed_report_count'] == len(set(discovered) - reviewed)
+    assert generated['discovery_sha256'] == hashlib.sha256('\n'.join(discovered).encode()).hexdigest()
+    coverage = [gap for gap in result['gaps'] if gap['kind'] == 'coverage']
+    assert len(coverage) == (generated['unreviewed_report_count'] > 0)
+    assert inv.committed_view(result) == json.loads(saved.read_text())
+
+
+def test_new_report_page_changes_discovery_but_not_the_committed_view(sample, monkeypatch):
+    root, observations = sample
+    before = inv.build_inventory(root, observations)
+    (root / 'docs/reports/beta.html').write_text('another module report')
+    paths = set(observations['reports'][0]['source_digests']) | {'docs/reports/beta.html'}
+    monkeypatch.setattr(inv, 'tracked_files', lambda _: paths)
+    after = inv.build_inventory(root, observations)
+    assert after['generated']['discovered_report_count'] == before['generated']['discovered_report_count'] + 1
+    assert inv.committed_view(after) == inv.committed_view(before)
+    assert inv.render_html(inv.committed_view(after)) == inv.render_html(inv.committed_view(before))
+
+
+def test_cli_discovery_output_must_be_outside_the_checkout(sample, tmp_path):
+    root, observations = sample
+    source = tmp_path / 'review.json'
+    source.write_text(json.dumps(observations))
+    for inside in (root / 'docs/audits', root / 'staging'):
+        with pytest.raises(SystemExit) as exc:
+            inv.main(['--root', str(root), '--observations', str(source),
+                      '--out-dir', str(inside), '--with-discovery'])
+        assert exc.value.code == 2
+        assert not (inside / 'capability-report-inventory.json').exists()
+    output = tmp_path / 'discovery'
+    assert inv.main(['--root', str(root), '--observations', str(source),
+                     '--out-dir', str(output), '--with-discovery']) == 0
+    full = json.loads((output / 'capability-report-inventory.json').read_text())
+    assert full['generated']['discovered_report_count'] == 1
+    assert 'tracked HTML pages were enumerated' in (output / 'capability-report-inventory.html').read_text()
 
 
 @pytest.mark.parametrize('kind', ['reference', 'criterion'])
@@ -317,7 +372,7 @@ def test_cli_discovery_never_guesses_qualification(sample, tmp_path):
 def test_cli_reads_observations_before_replacing_outputs(sample, tmp_path):
     root, observations = sample
     output = tmp_path / 'same-output'
-    inv.write_outputs(inv.build_inventory(root, observations), output)
+    inv.write_outputs(inv.committed_view(inv.build_inventory(root, observations)), output)
     source = output / 'capability-report-inventory.json'
     expected = source.read_bytes()
     assert inv.main(['--root', str(root), '--observations', str(source),

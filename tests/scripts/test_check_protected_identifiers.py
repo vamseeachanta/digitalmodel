@@ -144,10 +144,10 @@ def repo(tmp_path: Path) -> Path:
 def _track(root: Path, relative: str, content: str | bytes) -> Path:
     path = root / relative
     path.parent.mkdir(parents=True, exist_ok=True)
-    if isinstance(content, bytes):
-        path.write_bytes(content)
-    else:
-        path.write_text(content, encoding="utf-8")
+    # Write bytes so line endings stay LF on every platform; byte offsets
+    # asserted below would otherwise shift under Windows CRLF translation.
+    data = content if isinstance(content, bytes) else content.encode("utf-8")
+    path.write_bytes(data)
     _git(root, "add", "--", relative)
     return path
 

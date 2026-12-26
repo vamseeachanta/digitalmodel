@@ -1,0 +1,323 @@
+"""Results export block, CSV parser and equilibrium gate (#6787). Synthetic solver output only."""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from digitalmodel.ansys import results_export as rx
+from digitalmodel.ansys.apdl_deck import parse_deck
+from digitalmodel.ansys.apdl_generator import APDLGenerator, APDLScriptConfig
+from digitalmodel.ansys.fea_spec import FEASpec, FEASpecRunner
+
+EXAMPLES = Path(__file__).resolve().parents[2] / "examples" / "ansys" / "fea-spec"
+META = {"load_case": "LC1", "mesh_level": 2, "deck_hash": "ab" * 32}
+# 10 kN downward tip load on a cantilever plate, reacted at two root nodes.
+APPLIED = [(11, 0.0, -10000.0, 0.0)]
+TABLES = {
+    "reactions": [(1, 0.0, 5000.0, 0.0), (2, 0.0, 5000.0, 0.0)],
+    "applied_loads": APPLIED,
+    "node_rotations": [(1, 0.0, 0.0, 0.0), (2, 0.0, 0.0, 0.0), (11, 0.0, 0.0, 0.0)],
+    "linearised_stress": [(1, 120.5, 180.25)],
+    "element_stress": [(7, 95.125)],
+    "buckling": [(1, 3.75)],
+}
+
+
+def export(tmp_path, tables=TABLES, meta=META):
+    rx.write_export(tmp_path, meta, tables)
+    return tmp_path
+
+
+def test_round_trip_every_table_with_units_and_load_case(tmp_path):
+    out = rx.parse_results(export(tmp_path), tables=tuple(rx.TABLES))
+    assert (out.load_case, out.mesh_level, out.deck_hash) == ("LC1", 2, "ab" * 32)
+    assert out.units == "mm-N-MPa"
+    for name, rows in TABLES.items():
+        assert out.tables[name] == tuple(tuple(float(v) for v in r) for r in rows)
+    assert rx.TABLES["linearised_stress"] == ("path", "membrane[MPa]", "membrane_bending[MPa]")
+
+
+@pytest.mark.parametrize("reaction_y, passes", [(10005.0, True), (10020.0, False)])
+def test_equilibrium_gate_0p05_percent_passes_0p2_percent_fails(tmp_path, reaction_y, passes):
+    # |R + A| = 5 N (0.05 %) or 20 N (0.2 %); tolerance 0.1 % of 10000 N = 10 N.
+    tables = dict(TABLES, reactions=[(1, 0.0, reaction_y / 2, 0.0), (2, 0.0, reaction_y / 2, 0.0)])
+    out = rx.parse_results(export(tmp_path, tables))
+    if passes:
+        assert rx.equilibrium_gate(out)["fy"]["residual_n"] == pytest.approx(5.0)
+    else:
+        with pytest.raises(rx.EquilibriumError, match="model error.*fy"):
+            rx.equilibrium_gate(out)
+
+
+def test_near_zero_component_uses_absolute_floor():
+    assert rx.check_equilibrium((0.4, 10000.0, 0.0), (0.0, -10000.0, 0.0))["fx"]["tolerance_n"] == 1.0
+    with pytest.raises(rx.EquilibriumError, match="fx"):
+        rx.check_equilibrium((5.0, 10000.0, 0.0), (0.0, -10000.0, 0.0))
+
+
+def test_numpy_scalars_accepted():
+    out = rx.check_equilibrium(np.array([0.0, 10000.0, 0.0]), (np.float64(0.0), np.float32(-10000.0), 0))
+    assert out["fy"]["residual_n"] == 0.0
+
+
+@pytest.mark.parametrize("bad", [float("nan"), None, True, np.bool_(True), "1", float("inf")])
+def test_gate_refuses_unusual_inputs(bad):
+    with pytest.raises(rx.ResultsExportError):
+        rx.check_equilibrium((bad, 10000.0, 0.0), (0.0, -10000.0, 0.0))
+    with pytest.raises(rx.ResultsExportError):
+        rx.check_equilibrium((0.0, 10000.0, 0.0), (0.0, -10000.0, 0.0), rel_tol=bad)
+
+
+def test_missing_table_fails(tmp_path):
+    export(tmp_path)
+    (tmp_path / "reactions.csv").unlink()
+    with pytest.raises(rx.ResultsExportError, match="missing table 'reactions'"):
+        rx.parse_results(tmp_path)
+
+
+@pytest.mark.parametrize("cell", ["nan", "", "inf", "9.876543210123456E+90", "x"])
+def test_non_finite_empty_or_sentinel_value_fails(tmp_path, cell):
+    export(tmp_path)
+    path = tmp_path / "reactions.csv"
+    path.write_text(path.read_text().replace("5000.0", cell, 1))
+    with pytest.raises(rx.ResultsExportError):
+        rx.parse_results(tmp_path)
+
+
+def test_unknown_unit_and_empty_table_fail(tmp_path):
+    export(tmp_path)
+    path = tmp_path / "reactions.csv"
+    path.write_text(path.read_text().replace("fy[N]", "fy[kN]"))
+    with pytest.raises(rx.ResultsExportError, match="unknown unit 'kN'"):
+        rx.parse_results(tmp_path)
+    path.write_text("node,fx[N],fy[N],fz[N]\n")
+    with pytest.raises(rx.ResultsExportError, match="no rows"):
+        rx.parse_results(tmp_path)
+
+
+def test_bad_metadata_file_fails(tmp_path):
+    export(tmp_path, meta=dict(META, mesh_level=True))
+    with pytest.raises(rx.ResultsExportError, match="bad metadata"):
+        rx.parse_results(tmp_path)
+    (tmp_path / "results_meta.csv").write_text("key,value,extra\n")
+    with pytest.raises(rx.ResultsExportError, match="key,value"):
+        rx.parse_results(tmp_path)
+
+
+@pytest.mark.parametrize("meta", [dict(META, mesh_level=True), dict(META, load_case="a'b"),
+                                  dict(META, deck_hash="xyz"), dict(META, mesh_level=None)])
+def test_block_refuses_bad_metadata(meta):
+    with pytest.raises(rx.ResultsExportError):
+        rx.results_export_block(**meta)
+
+
+def test_appended_block_identical_for_every_deck_generator():
+    decks = [APDLGenerator().generate_full_script(APDLScriptConfig()),
+             FEASpecRunner(FEASpec.from_yaml(EXAMPLES / "pressure_vessel.yml")).generate("pressure")]
+    tails = []
+    for deck in decks:
+        full = rx.append_results_export(deck, "LC1", 2)
+        digest = hashlib.sha256(deck.encode()).hexdigest()
+        tail = full[len(deck.rstrip("\n")) + 1:]
+        assert tail == rx.results_export_block("LC1", 2, digest)
+        tails.append(tail.replace(digest, "<hash>"))
+    assert tails[0] == tails[1]
+    writes = {w for _, w in parse_deck(tails[0]).writes}
+    assert writes == {"results_meta.csv", "reactions.csv", "applied_loads.csv", "node_rotations.csv"}
+    # Snapshot: any change to the block text is deliberate and updates this digest.
+    assert hashlib.sha256(tails[0].encode()).hexdigest()[:16] == "4cf4fc44abd49895"
+
+
+def gate_export(**tables):
+    return rx.ResultsExport("LC1", 0, "a" * 64, rx.UNITS, dict(
+        {k: tuple(TABLES[k]) for k in ("reactions", "applied_loads", "node_rotations")}, **tables))
+
+
+def test_gate_accepts_int32_ids_and_numpy_cells():
+    ok = gate_export(reactions=((np.int32(1), 0.0, np.float32(5000.0), 0), (np.int64(2), 0, 5000.0, 0)))
+    assert rx.equilibrium_gate(ok)["fy"]["residual_n"] == 0.0
+
+
+@pytest.mark.parametrize("tables", [
+    {"reactions": (), "applied_loads": ()},                    # both empty: not read as zero
+    {"applied_loads": ()},
+    {"reactions": ((1, 0.0, 10000.0),)},                       # 3-cell row
+    {"reactions": ((1, 0.0, float("nan"), 0.0),)},
+    {"reactions": ((1, 0.0, None, 0.0),)},
+    {"reactions": ((1.5, 0.0, 10000.0, 0.0),)},
+    {"reactions": ((1, 0.0, 5000.0, 0.0), (1, 0.0, 5000.0, 0.0))},   # duplicate node
+    {"applied_loads": None},
+    {"node_rotations": ()},
+    {"node_rotations": ((1, 0.0, 0.0, 0.0), (2, 0.0, 0.0, 0.0))},    # loaded node 11 not listed
+])
+def test_gate_refuses_empty_missing_or_malformed_tables(tables):
+    with pytest.raises(rx.ResultsExportError) as err:
+        rx.equilibrium_gate(gate_export(**tables))
+    assert not isinstance(err.value, rx.EquilibriumError)
+
+
+def test_gate_refuses_absent_table_and_non_export():
+    partial = rx.ResultsExport("LC1", 0, "a" * 64, rx.UNITS, {"reactions": tuple(TABLES["reactions"])})
+    for bad in (partial, None, {"reactions": ()}):
+        with pytest.raises(rx.ResultsExportError):
+            rx.equilibrium_gate(bad)
+
+
+def test_rotated_loaded_node_is_refused_not_summed():
+    # Support rotated +90 deg about Z: global FY = +10 000 N is reported as nodal FX = +10 000 N.
+    rotated = gate_export(reactions=((1, 10000.0, 0.0, 0.0),),
+                          node_rotations=((1, 90.0, 0.0, 0.0), (11, 0.0, 0.0, 0.0)))
+    with pytest.raises(rx.ResultsExportError, match="rotated nodes not supported") as err:
+        rx.equilibrium_gate(rotated)
+    assert not isinstance(err.value, rx.EquilibriumError)
+    # A rotated node with no force does not enter the sums and is allowed.
+    idle = gate_export(node_rotations=tuple(TABLES["node_rotations"]) + ((5, 0.0, 30.0, 0.0),))
+    assert rx.equilibrium_gate(idle)["fy"]["residual_n"] == 0.0
+
+
+def test_block_writes_node_rotation_angles():
+    block = rx.results_export_block("LC1", 0, "a" * 64)
+    for c in ("XY", "YZ", "ZX"):
+        assert f",NODE,DMXI,ANG,{c}" in block
+    assert "('node,thxy[deg],thyz[deg],thzx[deg]')" in block
+
+
+def test_duplicate_node_row_fails_parse(tmp_path):
+    export(tmp_path, dict(TABLES, reactions=[(1, 0.0, 5000.0, 0.0), (1, 0.0, 5000.0, 0.0)]))
+    with pytest.raises(rx.ResultsExportError, match="duplicate id"):
+        rx.parse_results(tmp_path)
+
+
+@pytest.mark.parametrize("call", [
+    lambda: rx.check_equilibrium(None, (0.0, 0.0, 0.0)),
+    lambda: rx.check_equilibrium((x for x in (0.0, 0.0, 0.0)), (0.0, 0.0, 0.0)),
+    lambda: rx.parse_results(None),
+    lambda: rx.parse_results(".", tables=None),
+])
+def test_none_and_non_sequence_inputs_raise_results_export_error(call):
+    with pytest.raises(rx.ResultsExportError):
+        call()
+
+
+def test_exact_limits_and_next_force():
+    # Issue #6787 gives 0.1%. The 1 N floor meets that limit at 1000 N.
+    for applied, limit in ((0, 1), (1000, 1), (10000, 10)):
+        reaction = applied + limit
+        forces = (-applied, 0, 0)
+        result = rx.check_equilibrium((reaction, 0, 0), forces)["fx"]
+        assert result["residual_n"] == result["tolerance_n"] == limit
+        with pytest.raises(rx.EquilibriumError):
+            rx.check_equilibrium((np.nextafter(float(reaction), np.inf), 0, 0), forces)
+
+
+@pytest.mark.parametrize("vector", [b"\0\0\0", bytearray(3), {0, 1, -1}])
+def test_force_components_need_an_ordered_numeric_sequence(vector):
+    with pytest.raises(rx.ResultsExportError):
+        rx.check_equilibrium(vector, (0, 0, 0))
+
+
+@pytest.mark.parametrize("value, rel", [(1e308, 1.9), (1e308, 2.0), (10**400, 1.0)])
+def test_force_comparison_requires_representable_values(value, rel):
+    # Two like forces give 200% residual. An infinite tolerance cannot certify a pass.
+    with pytest.raises(rx.ResultsExportError):
+        rx.check_equilibrium((value, 0, 0), (value, 0, 0), rel_tol=rel)
+
+
+@pytest.mark.parametrize("force", [rx.SENTINEL, rx.SENTINEL / 2, 1e308])
+def test_direct_gate_cannot_cancel_unretrieved_cells(force):
+    out = gate_export(reactions=((1, force, 0, 0),), applied_loads=((11, -force, 0, 0),))
+    with pytest.raises(rx.ResultsExportError):
+        rx.equilibrium_gate(out)
+
+
+@pytest.mark.parametrize("field, value", [("units", "m-kN-Pa"), ("mesh_level", True),
+                                          ("load_case", ""), ("deck_hash", None)])
+def test_direct_gate_checks_export_metadata(field, value):
+    fields = vars(gate_export()).copy()
+    fields[field] = value
+    with pytest.raises(rx.ResultsExportError):
+        rx.equilibrium_gate(rx.ResultsExport(**fields))
+
+
+def test_node_ids_must_not_round_to_another_nodes_axes():
+    out = gate_export(reactions=((2**53 + 1, 0, 10000, 0),),
+                      node_rotations=((2**53, 0, 0, 0), (11, 0, 0, 0)))
+    with pytest.raises(rx.ResultsExportError):
+        rx.equilibrium_gate(out)
+
+
+@pytest.mark.parametrize("cell", ["1.00000000000000001", "9007199254740993"])
+def test_csv_id_must_be_an_exact_integer(tmp_path, cell):
+    export(tmp_path, dict(TABLES, reactions=[(cell, 0, 10000, 0)]))
+    with pytest.raises(rx.ResultsExportError):
+        rx.parse_results(tmp_path)
+
+
+@pytest.mark.parametrize("angle", ["1e-400", "0_0"])
+def test_bad_angle_cannot_become_zero(tmp_path, angle):
+    export(tmp_path, dict(TABLES, node_rotations=[(1, angle, 0, 0), (2, 0, 0, 0), (11, 0, 0, 0)]))
+    with pytest.raises(rx.ResultsExportError):
+        rx.parse_results(tmp_path)
+
+
+@pytest.mark.parametrize("old, new", [("key,value", "wrong,header"), ("units,", "units,kN\nunits,"),
+                                     ("mesh_level,2", "mesh_level,2_0")])
+def test_ambiguous_metadata_fails(tmp_path, old, new):
+    path = export(tmp_path) / "results_meta.csv"
+    path.write_text(path.read_text().replace(old, new))
+    with pytest.raises(rx.ResultsExportError):
+        rx.parse_results(tmp_path)
+
+
+@pytest.mark.parametrize("last", [b'"0', b'\xff'])
+def test_damaged_csv_fails_as_export_error(tmp_path, last):
+    path = export(tmp_path) / "reactions.csv"
+    path.write_bytes(b"node,fx[N],fy[N],fz[N]\n1,0,10000," + last)
+    with pytest.raises(rx.ResultsExportError):
+        rx.parse_results(tmp_path)
+
+
+def test_empty_folder_cannot_pick_up_an_old_run(tmp_path, monkeypatch):
+    monkeypatch.chdir(export(tmp_path))
+    with pytest.raises(rx.ResultsExportError):
+        rx.parse_results("")
+
+
+def test_metadata_fits_vwrite_format():
+    # ANSYS *VWRITE permits 80 format characters including 15 for ('mesh_level,').
+    block = rx.results_export_block("L" * 64, 10**65 - 1, "a" * 64)
+    assert max(map(len, block.splitlines())) == 80
+    with pytest.raises(rx.ResultsExportError):
+        rx.results_export_block("L", 10**65, "a" * 64)
+
+
+@pytest.mark.parametrize("from_csv", [False, True])
+def test_integer_conversion_cannot_hide_a_two_newton_miss(tmp_path, from_csv):
+    # At 2**55 the float spacing is 8 N. Rounding before summation loses 2 N > 1 N.
+    large = 2**55
+    tables = dict(TABLES, reactions=[(1, large + 2, 0, 0), (2, -large, 0, 0)],
+                  applied_loads=[(11, 0, 0, 0)])
+    with pytest.raises(rx.ResultsExportError):
+        out = rx.parse_results(export(tmp_path, tables)) if from_csv else gate_export(**tables)
+        rx.equilibrium_gate(out)
+
+
+def test_numpy_time_is_not_a_force_or_mesh_level():
+    duration = np.timedelta64(1, "ns")
+    with pytest.raises(rx.ResultsExportError):
+        rx.check_equilibrium((duration, 0, 0), (0, 0, 0))
+    with pytest.raises(rx.ResultsExportError):
+        rx.results_export_block("L", duration, "a" * 64)
+
+
+def test_apdl_padded_fields_and_zero_floor(tmp_path):
+    path = export(tmp_path) / "reactions.csv"
+    path.write_text("node,fx[N],fy[N],fz[N]\n"
+                    "        1.,  0.0000000000000000E+00,  0.1000000000000000E+05,  0.0000000000000000E+00\n")
+    force = rx.equilibrium_gate(rx.parse_results(tmp_path), abs_floor_n=0)
+    assert force["fy"]["reaction_n"] == 10000
+    assert force["fx"]["tolerance_n"] == 0
