@@ -1,1 +1,1 @@
-- Seawater catalogue holds ITTC 7.5-02-01-03 (2011) Table 4, seawater at 15 °C for absolute salinity 10 to 40 g/kg, read by `seawater_at_salinity` (#7314).
+- Seawater catalogue holds ITTC 7.5-02-01-03 (2011) Table 4 (page 11 of 45), seawater at 15 °C for absolute salinity 10 to 40 g/kg, read by `seawater_at_salinity` (#7314).
