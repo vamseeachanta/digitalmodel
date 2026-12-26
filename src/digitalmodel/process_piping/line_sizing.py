@@ -158,6 +158,14 @@ def _isothermal_outlet(
     return (lo + hi) / 2
 
 
+def _check_finite(name: str, value: float) -> None:
+    if not math.isfinite(value):
+        raise ValueError(
+            f"{name} overflowed a float ({value!r}); check flow, length, K, "
+            "elevation, density, viscosity and C"
+        )
+
+
 def _finite_result(result: "LineResult") -> "LineResult":
     """Refuse a result that overflowed a float (#7112 F13); never return inf or NaN."""
     for name in (
@@ -169,11 +177,8 @@ def _finite_result(result: "LineResult") -> "LineResult":
         "erosional_velocity_m_s",
     ):
         value = getattr(result, name)
-        if value is not None and not math.isfinite(value):
-            raise ValueError(
-                f"{name} overflowed a float ({value!r}); check flow, length, K, "
-                "elevation, density, viscosity and C"
-            )
+        if value is not None:
+            _check_finite(name, value)
     return result
 
 
@@ -273,15 +278,12 @@ def evaluate_line(
             "Hydraulically smooth approximation outside stated relative-roughness fit range."
         )
     resistance = friction * as_python(flow.length_m) / diameter + as_python(flow.fittings_k)
-    pressure_factor = resistance * density
-    if not math.isfinite(pressure_factor):
-        raise ValueError("line resistance times density overflowed a float")
     velocity_squared = velocity * velocity
+    _check_finite("velocity squared", velocity_squared)
+    dp = resistance * density * velocity_squared / 2
+    _check_finite("pressure_drop_pa", dp)
     if not velocity_squared:
         raise ValueError("velocity squared underflows a float")
-    if not math.isfinite(velocity_squared):
-        raise ValueError("velocity squared overflows a float")
-    dp = pressure_factor * velocity_squared / 2
     p2 = None
     method = "darcy_weisbach"
     if flow.phase == "liquid":
