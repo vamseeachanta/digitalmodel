@@ -1,0 +1,1 @@
+- The CalculiX DAT stress parser accepts 2.23, whose source leaves the global stress table, STA records and step labels unchanged from 2.22, so the native strip and plate checks no longer refuse a 2.23 solver (#6788).
