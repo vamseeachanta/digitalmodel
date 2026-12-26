@@ -429,7 +429,7 @@
   "not_established": {
     "gom_central": "Central Gulf of Mexico (89.5W to 86.5W): the earlier transcription names Table 4.5.3 of the same bulletin but holds no values; not re-read here (the cloud network refuses the host)",
     "gom_east": "Eastern Gulf of Mexico (85.5W to 82.5W): the earlier transcription names Table 4.5.4 of the same bulletin but holds no values; not re-read here",
-    "ndbc_buoy_records": "NDBC buoy records and BOEM or NOAA reports: not read (the cloud network refuses www.ndbc.noaa.gov)",
+    "ndbc_buoy_records": "NDBC buoy records other than the held scatters of 44008, 42002 and 44017 (data/wave_scatter), and BOEM or NOAA reports: not read",
     "loop_current_profiles": "Loop Current and eddy current profiles with depth: no source read",
     "us_east_lease_areas": "NREL wind resource and NOAA wave data for the BOEM wind lease areas (Massachusetts/Rhode Island, New York Bight, Mid-Atlantic, Carolina): data.nrel.gov, www.ndbc.noaa.gov, www.boem.gov and coastwatch.pfeg.noaa.gov were refused by the cloud network on 25 Dec 2026",
     "asia_pacific_extremes": "North West Shelf cyclone extremes, South China Sea and South East Asia (monsoon, solitons): no public table read; IMOS moorings KIM, NWSBRW, NWSROW, NWSLYN and NWSBAR hold further velocity records not yet summarised",
