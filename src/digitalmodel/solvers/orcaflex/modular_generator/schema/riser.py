@@ -542,6 +542,16 @@ class RiserBuoy(BaseModel):
         drag_area: Drag area per buoy axis [x, y, z] (m2).
         drag_coefficient: Drag force coefficient per axis [x, y, z].
         added_mass_coefficient: Added mass coefficient per axis [x, y, z].
+        drag_area_moment: Optional drag area moment per buoy axis [x, y, z]
+            (m5). Emitted as ``DragAreaMoment`` only when given.
+        drag_moment_coefficient: Optional drag moment coefficient per axis.
+        hydrodynamic_inertia: Optional hydrodynamic inertia per axis
+            (te.m2), on which the added inertia coefficients act.
+        added_inertia_coefficient: Optional added inertia coefficient per axis.
+
+    The four moment fields are optional so that existing specs emit the same
+    rows; a buoy that does not give them gets the OrcaFlex defaults for those
+    data, which this generator does not state.
     """
 
     # Non-finite values would be copied unchanged into the OrcaFlex model.
@@ -560,20 +570,35 @@ class RiserBuoy(BaseModel):
     drag_area: list[float] = Field(..., description="Drag area [x, y, z] (m2)")
     drag_coefficient: list[float] = Field(..., description="Cd [x, y, z]")
     added_mass_coefficient: list[float] = Field(..., description="Ca [x, y, z]")
+    drag_area_moment: list[float] | None = Field(
+        default=None, description="Drag area moment [x, y, z] (m5)")
+    drag_moment_coefficient: list[float] | None = Field(
+        default=None, description="Drag moment coefficient [x, y, z]")
+    hydrodynamic_inertia: list[float] | None = Field(
+        default=None, description="Hydrodynamic inertia [x, y, z] (te.m2)")
+    added_inertia_coefficient: list[float] | None = Field(
+        default=None, description="Added inertia coefficient [x, y, z]")
 
     @field_validator(
         "position", "attitude", "moments_of_inertia", "centre_of_mass",
         "centre_of_volume", "drag_area", "drag_coefficient", "added_mass_coefficient",
+        "drag_area_moment", "drag_moment_coefficient", "hydrodynamic_inertia",
+        "added_inertia_coefficient",
     )
     @classmethod
-    def validate_vector3(cls, v: list[float]) -> list[float]:
+    def validate_vector3(cls, v: list[float] | None) -> list[float] | None:
+        if v is None:
+            return v
         _require_finite(v)
         return _vector3(v)
 
     @field_validator("moments_of_inertia", "drag_area", "drag_coefficient",
-                     "added_mass_coefficient")
+                     "added_mass_coefficient", "drag_area_moment", "drag_moment_coefficient",
+                     "hydrodynamic_inertia", "added_inertia_coefficient")
     @classmethod
-    def validate_non_negative(cls, v: list[float]) -> list[float]:
+    def validate_non_negative(cls, v: list[float] | None) -> list[float] | None:
+        if v is None:
+            return v
         _require_finite(v)
         if any(c < 0 for c in v):
             raise ValueError(f"Components must be >= 0, got {v}")

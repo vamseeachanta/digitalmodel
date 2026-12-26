@@ -47,6 +47,7 @@ def _expected(folder, line_name, line_end):
         "mass_kg": buoy["Mass"] * 1000.0,
         "volume_m3": float(buoy["Volume"]),
         "initial_position_m": [float(v) for v in buoy["InitialPosition"]],
+        "initial_attitude_deg": [float(v) for v in buoy["InitialAttitude"]],
         "line_end": line_end,
         "position_on_buoy_m": [float(v) for v in end[1:4]],
     }
