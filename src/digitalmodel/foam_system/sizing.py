@@ -153,6 +153,7 @@ class FoamDemandResult:
     governing_area_flow_lpm: float
     hose_flow_lpm: float
     design_solution_flow_lpm: float
+    hose_streams: tuple[HoseStream, ...] = ()
 
 
 def foam_demand(
@@ -190,6 +191,7 @@ def foam_demand(
         governing_area_flow_lpm=area_flow,
         hose_flow_lpm=hose_flow,
         design_solution_flow_lpm=area_flow + hose_flow,
+        hose_streams=tuple(hose_streams),
     )
 
 
@@ -206,6 +208,8 @@ class ConcentrateResult:
     reserve_concentrate_l: float
     total_concentrate_l: float
     injection_rate_lpm: float
+    concentrate_area: str = ""
+    warnings: tuple[str, ...] = ()
 
 
 def concentrate_quantity(
@@ -222,21 +226,45 @@ def concentrate_quantity(
     time) is used; with ``sum`` all area volumes add. Hose-stream
     concentrate is flow x count x duration on top. Reserve applies to the
     whole base quantity (main + hose).
+
+    ``hose_streams`` defaults to the streams ``foam_demand`` counted
+    (``demand.hose_streams``); a list that differs from them is refused, so
+    the stored concentrate cannot leave out hose flow the design flow holds.
+    ``concentrate_area`` names the area whose volume governs. Under ``max``,
+    a warning is returned when it is not the area whose flow governs
+    ``demand.governing_area``: the design flow and the stored concentrate
+    then describe different fire scenarios.
     """
     if not 0.0 < concentration_percent < 100.0:
         raise ValueError("concentration_percent must be in (0, 100)")
     if not (math.isfinite(reserve_percent) and reserve_percent >= 0.0):
         raise ValueError(f"reserve_percent must be finite and >= 0, got {reserve_percent}")
-    fraction = concentration_percent / 100.0
-    volumes = [a.solution_volume_l for a in demand.per_area]
-    if demand.demand_policy == "max":
-        area_solution_l = max(volumes)
+    if hose_streams is None:
+        hoses = demand.hose_streams
     else:
-        area_solution_l = sum(volumes)
+        hoses = tuple(hose_streams)
+        if hoses != demand.hose_streams:
+            raise ValueError(
+                "hose_streams differ from the hose streams counted in the demand; "
+                "pass None to use demand.hose_streams"
+            )
+    fraction = concentration_percent / 100.0
+    warnings: list[str] = []
+    if demand.demand_policy == "max":
+        volume_area = max(demand.per_area, key=lambda a: a.solution_volume_l)
+        area_solution_l = volume_area.solution_volume_l
+        concentrate_area = volume_area.name
+        if concentrate_area != demand.governing_area:
+            warnings.append(
+                f"design flow is governed by '{demand.governing_area}' but the concentrate "
+                f"volume by '{concentrate_area}': the two describe different fire scenarios"
+            )
+    else:
+        area_solution_l = sum(a.solution_volume_l for a in demand.per_area)
+        concentrate_area = demand.governing_area
     area_concentrate = area_solution_l * fraction
     hose_concentrate = sum(
-        hose.total_flow_lpm * hose.duration_min * fraction
-        for hose in (hose_streams or [])
+        hose.total_flow_lpm * hose.duration_min * fraction for hose in hoses
     )
     base = area_concentrate + hose_concentrate
     reserve = base * reserve_percent / 100.0
@@ -249,6 +277,8 @@ def concentrate_quantity(
         reserve_concentrate_l=reserve,
         total_concentrate_l=base + reserve,
         injection_rate_lpm=demand.design_solution_flow_lpm * fraction,
+        concentrate_area=concentrate_area,
+        warnings=tuple(warnings),
     )
 
 

@@ -1,0 +1,1 @@
+- `wind_propulsion.sail_forces` and `sail_forces_true_wind` keep the side of the wind in `side_force_n` and `heel_moment_nm` (negative for a port wind); module report revision B records fix F4 (#7994).

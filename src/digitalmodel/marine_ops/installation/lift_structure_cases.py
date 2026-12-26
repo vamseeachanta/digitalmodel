@@ -40,6 +40,11 @@ Hand checks (closed form, no solver):
 - ``assembly_lumped_hydrodynamics``: fully submerged added mass, Cd x drag
   area and slam area sums over the lumped parts of such an assembly, spar
   parts excluded.
+- ``airy_surface_elevation`` and ``assembly_wave_kinematics``: a linear
+  regular wave's surface at one instant, and its particle velocity and
+  acceleration at each part's centre of wetted volume (DNV-RP-C205 Table 3-1);
+  ``assembly_wave_drag`` the lumped-buoy drag of each part from that velocity
+  plus a uniform current.
 - ``assembly_drag_force_n``: 0.5 rho |v| (Cd A tensor) v for such an
   assembly, the lumped-buoy drag of the OrcaFlex theory page summed in the
   parent axes.
@@ -402,8 +407,10 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
     volume (x_c, y_c, z_c), after the lumped-buoy rule on "the depth of the
     specified centre of volume below the surface" (Orcina, "6D buoy theory:
     Overview", "Proportion wet", retrieved 25 Dec 2026). The surface is the
-    caller's snapshot: no wave kinematics, and the depth is measured
-    vertically, not normal to the tangent plane of a sloped surface.
+    caller's snapshot, and the depth is measured vertically, not normal to
+    the tangent plane of a sloped surface. For a linear regular wave,
+    :func:`airy_surface_elevation` gives the snapshot and
+    :func:`assembly_wave_kinematics` the particle kinematics at the parts.
     ``surface_elevation_by_part`` gives eta at each lumped part.
 
     The parts are the parent buoy and its lumped child buoys (one level, as
@@ -562,7 +569,8 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         "wave-surface elevation at the parts: the surface is taken flat and static"
         if surface_elevation_m is None else
         "surface given as a static snapshot eta(x, y): vertical depth below it, not normal "
-        "to the tangent plane of a sloped surface; no wave kinematics",
+        "to the tangent plane of a sloped surface; wave kinematics only through "
+        "assembly_wave_kinematics (linear regular wave)",
         "rotational added inertia of the parts and shielding between parts",
     ]
     if spars:
@@ -582,6 +590,7 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         "proportion_wet_by_part": wet_by_part,
         "surface_elevation_by_part": eta_by_part,
         "water_density_kg_m3": rho,
+        "water_depth_m": _water_depth(env),
         "added_mass_tensor_kg": added,
         "added_mass_kg": [added[axis][axis] for axis in range(3)],
         "drag_cd_area_tensor_m2": cd_area,
@@ -591,6 +600,137 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         "slam_entry_cs_area_m2": None if no_slam else slam_entry,
         "slam_exit_cs_area_m2": None if no_slam else slam_exit,
         "not_established": not_established,
+    }
+
+
+def _finite_number(value: Any, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number, got {value!r}")
+    return float(value)
+
+
+def _airy(wave: Any) -> Any:
+    from digitalmodel.wave_loads.theory import AiryWave
+
+    if not isinstance(wave, AiryWave):
+        raise ValueError(f"wave must be an AiryWave (linear theory), got {type(wave).__name__}")
+    return wave
+
+
+def _airy_phase(wave: Any, x: float, y: float, heading_deg: float, time_s: float) -> float:
+    beta = math.radians(heading_deg)
+    return wave.k * (x * math.cos(beta) + y * math.sin(beta)) - wave.omega * time_s
+
+
+def airy_surface_elevation(wave: Any, *, heading_deg: float = 0.0,
+                           time_s: float = 0.0) -> Callable[[float, float], float]:
+    """Surface elevation eta(x, y) of a linear regular wave at one instant, m (#7305).
+
+    ``wave`` is a :class:`digitalmodel.wave_loads.theory.AiryWave`.
+    eta = H/2 cos(theta), theta = k (x cos(beta) + y sin(beta)) - omega t,
+    beta = ``heading_deg`` from the parent x axis toward y, the direction the
+    wave travels (DNV-RP-C205, October 2010, Section 3.2.2, Table 3-1). The
+    callable is the ``surface_elevation_m`` input of
+    :func:`assembly_lumped_hydrodynamics`; :func:`assembly_wave_kinematics`
+    then gives the particle kinematics at the parts for the same instant.
+    """
+    wave = _airy(wave)
+    heading_deg = _finite_number(heading_deg, "heading_deg")
+    time_s = _finite_number(time_s, "time_s")
+
+    def eta(x: float, y: float) -> float:
+        return float(wave.surface(_airy_phase(wave, float(x), float(y), heading_deg, time_s)))
+
+    return eta
+
+
+def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: float = 0.0,
+                             time_s: float = 0.0) -> dict[str, Any]:
+    """Linear wave particle velocity and acceleration at the lumped parts (#7305).
+
+    ``hydro`` is the result of :func:`assembly_lumped_hydrodynamics` with
+    ``parent_depth_m`` and ``surface_elevation_m`` given by
+    :func:`airy_surface_elevation` for the same ``wave``, ``heading_deg`` and
+    ``time_s``; the surface elevation at each part is checked against the
+    wave (1e-9 m), and the wave depth against the example's water depth.
+
+    Kinematics are taken at each part's load point, the centre of wetted
+    volume of ``lumped_drag_parts``, in still-water coordinates (z up, parent
+    origin at z = -``parent_depth_m``, parent at attitude (0, 0, 0)):
+    u = omega H/2 cosh(k(z+d))/sinh(kd) cos(theta) along beta,
+    w = omega H/2 sinh(k(z+d))/sinh(kd) sin(theta), and their local time
+    derivatives (DNV-RP-C205, October 2010, Section 3.2.2, Table 3-1). With
+    ``wave.stretching == "wheeler"`` z is stretched to d (z - eta)/(d + eta)
+    (Wheeler, DNV-RP-C205 Section 3.2.3). A dry part (proportion wet 0) has
+    no kinematics and is named in ``dry_parts``.
+
+    ``velocity_m_s`` and ``acceleration_m_s2`` are [x, y, z] in the parent
+    axes: the fluid velocity input of the relative-velocity drag and the
+    fluid acceleration of the inertia load. The loads themselves are not
+    formed here.
+    """
+    wave = _airy(wave)
+    heading_deg = _finite_number(heading_deg, "heading_deg")
+    time_s = _finite_number(time_s, "time_s")
+    parent_depth = hydro.get("parent_depth_m")
+    eta_by_part = hydro.get("surface_elevation_by_part")
+    if parent_depth is None or eta_by_part is None:
+        raise ValueError("hydro needs parent_depth_m and the surface_elevation_m of this wave "
+                         "(airy_surface_elevation)")
+    depth = float(hydro["water_depth_m"])
+    if not math.isclose(float(wave.depth), depth, rel_tol=1e-12):
+        raise ValueError(f"wave depth {wave.depth} m differs from the example water depth "
+                         f"{depth} m")
+    beta = math.radians(heading_deg)
+    a, omega, k = 0.5 * float(wave.height), float(wave.omega), float(wave.k)
+    by_part: dict[str, Any] = {}
+    dry: list[str] = []
+    for part in hydro["lumped_drag_parts"]:
+        name = part["name"]
+        x, y, z_local = part["load_point_m"]
+        theta = _airy_phase(wave, x, y, heading_deg, time_s)
+        eta = float(wave.surface(theta))
+        if abs(eta - eta_by_part[name]) > 1e-9:
+            raise ValueError(f"surface elevation at {name!r} ({eta_by_part[name]} m) is not this "
+                             f"wave's ({eta} m) at heading {heading_deg} deg, time {time_s} s")
+        if part["proportion_wet"] == 0.0:
+            by_part[name] = None
+            dry.append(name)
+            continue
+        z = z_local - float(parent_depth)
+        if z < -depth:
+            raise ValueError(f"load point of {name!r} at z {z} m is below the seabed")
+        zk = depth * (z - eta) / (depth + eta) if wave.stretching == "wheeler" else z
+        sinh_kd = math.sinh(k * depth)
+        ch = math.cosh(k * (zk + depth)) / sinh_kd
+        sh = math.sinh(k * (zk + depth)) / sinh_kd
+        u = omega * a * ch * math.cos(theta)
+        w = omega * a * sh * math.sin(theta)
+        dudt = omega**2 * a * ch * math.sin(theta)
+        dwdt = -omega**2 * a * sh * math.cos(theta)
+        by_part[name] = {
+            "point_m": [x, y, z],
+            "surface_elevation_m": eta,
+            "velocity_m_s": [u * math.cos(beta), u * math.sin(beta), w],
+            "acceleration_m_s2": [dudt * math.cos(beta), dudt * math.sin(beta), dwdt],
+        }
+    return {
+        "parent": hydro["parent"],
+        "heading_deg": heading_deg,
+        "time_s": time_s,
+        "wave_height_m": float(wave.height),
+        "wave_period_s": float(wave.period),
+        "water_depth_m": depth,
+        "stretching": wave.stretching,
+        "by_part": by_part,
+        "dry_parts": dry,
+        "method": "linear (Airy) regular wave, DNV-RP-C205 (October 2010) Section 3.2.2 "
+                  "Table 3-1; Wheeler stretching Section 3.2.3",
+        "not_established": [
+            "irregular sea and nonlinear (Stokes, stream function) kinematics at the parts",
+            "current, and the motion of the parts (relative velocity is the caller's step)",
+            "kinematics normal to the tangent plane of a sloped surface; vertical depth used",
+        ],
     }
 
 
@@ -721,6 +861,84 @@ def assembly_rotating_drag(hydro: dict[str, Any], *, fluid_velocity_m_s: Iterabl
         moment[2] += r[0] * f[1] - r[1] * f[0] + m[2]
     return {"force_n": force, "moment_nm": moment, "part_moment_nm": part_moment,
             "about_m": about}
+
+
+def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
+                       current_m_s: Iterable[float] = (0.0, 0.0, 0.0),
+                       structure_velocity_m_s: Iterable[float] = (0.0, 0.0, 0.0),
+                       about_m: Iterable[float] = (0.0, 0.0, 0.0)) -> dict[str, Any]:
+    """Drag of the lumped parts from the wave velocity at each part, N and N m (#7305).
+
+    ``hydro`` is the result of :func:`assembly_lumped_hydrodynamics` and
+    ``kinematics`` that of :func:`assembly_wave_kinematics` for the same
+    hydro (checked: each part's point and surface elevation). In the parent
+    axes, ``current_m_s`` is a uniform current added to the wave particle
+    velocity, ``structure_velocity_m_s`` the translation velocity of the
+    assembly (no turning; see :func:`assembly_rotating_drag`) and
+    ``about_m`` the moment point. Per wet part p (Orcina, "6D buoy theory:
+    Lumped buoy added mass, damping and drag", section "Drag", retrieved
+    25 Dec 2026):
+
+        u_p = v_wave(p) + v_current - V
+        F_p = 1/2 rho |u_p| T_p u_p
+
+    with ``T_p`` the proportion-wet-scaled ``cd_area_tensor_m2`` and F_p
+    applied at the part's ``load_point_m``; the moment is
+    sum (r_p - about) x F_p. Dry parts carry no load and are named in
+    ``dry_parts``. With a vanishing wave this equals
+    :func:`assembly_drag_force_n` and :func:`assembly_drag_moment_nm` for the
+    current alone.
+    """
+    current = _three_finite(current_m_s, "current_m_s")
+    structure = _three_finite(structure_velocity_m_s, "structure_velocity_m_s")
+    about = _three_finite(about_m, "about_m")
+    parent_depth = hydro.get("parent_depth_m")
+    eta_by_part = hydro.get("surface_elevation_by_part") or {}
+    by_part = kinematics.get("by_part", {})
+    if parent_depth is None or kinematics.get("parent") != hydro.get("parent") or set(
+            by_part) != {p["name"] for p in hydro["lumped_drag_parts"]}:
+        raise ValueError("kinematics do not belong to this hydro result")
+    rho = float(hydro["water_density_kg_m3"])
+    force, moment = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+    forces: dict[str, list[float]] = {}
+    relative: dict[str, list[float]] = {}
+    dry: list[str] = []
+    for part in hydro["lumped_drag_parts"]:
+        name, kin = part["name"], by_part[part["name"]]
+        if kin is None:
+            if part["proportion_wet"] != 0.0:
+                raise ValueError(f"kinematics do not belong to this hydro result ({name!r})")
+            dry.append(name)
+            continue
+        expected = [*part["load_point_m"][:2], part["load_point_m"][2] - float(parent_depth)]
+        if (any(abs(a - b) > 1e-9 for a, b in zip(kin["point_m"], expected))
+                or not abs(kin["surface_elevation_m"] - eta_by_part.get(name, math.nan)) <= 1e-9):
+            raise ValueError(f"kinematics do not belong to this hydro result ({name!r})")
+        u = [kin["velocity_m_s"][i] + current[i] - structure[i] for i in range(3)]
+        speed = math.sqrt(sum(c * c for c in u))
+        tensor = part["cd_area_tensor_m2"]
+        f = [0.5 * rho * speed * sum(tensor[i][k] * u[k] for k in range(3)) for i in range(3)]
+        r = [x - x0 for x, x0 in zip(part["load_point_m"], about)]
+        for i in range(3):
+            force[i] += f[i]
+        moment[0] += r[1] * f[2] - r[2] * f[1]
+        moment[1] += r[2] * f[0] - r[0] * f[2]
+        moment[2] += r[0] * f[1] - r[1] * f[0]
+        forces[name], relative[name] = f, u
+    return {
+        "force_n": force,
+        "moment_nm": moment,
+        "about_m": about,
+        "force_by_part_n": forces,
+        "relative_velocity_by_part_m_s": relative,
+        "dry_parts": dry,
+        "not_established": [
+            "fluid inertia (Froude-Krylov and added-mass) load from the wave acceleration",
+            "current profile with depth and wave-current interaction: a uniform current is "
+            "added to the wave velocity as given",
+            "slam at the surface crossing, shielding between parts and the spar parts",
+        ],
+    }
 
 
 _IDENTITY = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
