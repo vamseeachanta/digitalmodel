@@ -5,12 +5,13 @@ The mudmat calculator passes every numeric argument through
 positive infinity, negative infinity and out-of-domain values raise a
 `ValueError`; Booleans (including `np.bool_` and 0-d Boolean arrays), arrays
 with one or more elements, masked values, `timedelta64`, `datetime64`, complex
-values, text and `None` for any argument other than
+values, text, and `None` for `condition` or for any numeric argument other than
 `undrained_shear_strength_kpa`, `friction_angle_deg` and
 `interface_friction_angle_deg` raise a `TypeError`. Both name
 the argument. NumPy integer and float scalars and 0-d numeric arrays are
-accepted and converted to `float`. `condition` and `eccentricity_axis` must be
-text. This applies to soil
+accepted and converted to `float`. `condition` must be `'undrained'` or
+`'drained'`, and `eccentricity_axis` must be `'B'` or `'L'`; any other
+`eccentricity_axis`, including `None`, raises a `ValueError`. This applies to soil
 arguments even when the selected drainage condition does not use them.
 
 ## Revision history
@@ -24,6 +25,7 @@ arguments even when the selected drainage condition does not use them.
 | 5 | 2026-12-25 | Route the numeric arguments through `digitalmodel.common.validate` (#7896): 0-d Boolean and 1-element arrays are refused, and Booleans now raise `TypeError`. |
 | 6 | 2026-12-25 | State the domain of each argument, the `None` change for defaulted arguments, and the re-recorded atlas; remove text that predates revision 5. |
 | 7 | 2026-12-26 | Merge the #5990 sign and range checks (non-negative shear strength and cohesion, interface and friction angles below 90 deg) with the revision 5 validation, and re-record the atlas. |
+| 8 | 2026-12-26 | Correct the overflow and `None` cohesion history statements; no code or atlas change. |
 
 ## Input contract
 
@@ -44,8 +46,10 @@ arguments even when the selected drainage condition does not use them.
 A negative drained `friction_angle_deg` is refused by
 `bearing_capacity_factors`, so the message names `phi_deg`. `moment_knm`,
 `moment_other_axis_knm` and `effective_cohesion_kpa` default to 0; passing
-`None` for them raises a `TypeError` (before revision 5 `None` was read as 0,
-except for cohesion in the drained condition, which already raised).
+`None` for them raises a `TypeError` that names the argument. Before revision 5,
+`moment_knm` and `moment_other_axis_knm` read `None` as 0; `None` cohesion
+already raised a `TypeError` in both conditions after #5990, from a comparison
+that did not name the argument.
 
 The three optional arguments `undrained_shear_strength_kpa`, `friction_angle_deg`,
 and `interface_friction_angle_deg` may be `None` where the selected condition
@@ -181,8 +185,12 @@ validation or change any of these modules.
 | `liquefaction.py` | Acceleration, magnitude, stress and required safety factor include positivity comparisons. | Audit scalar and layer inputs. |
 
 Finite input alone does not guarantee finite output: extreme finite values may
-overflow. The friction-angle overflow above about 89.75 deg is refused by the #5990
-check below 90 deg. Wider physical validity limits and validation in other
+overflow. Where Nq itself overflows (above about 89.746 deg, atan(ln(float max) / pi))
+the #5990 `OverflowError` handler raises `ValueError`; the check below 90 deg
+refuses only angles of 90 deg and above. Just below that limit, from about
+89.74 to 89.746 deg, a bearing factor or the vertical capacity can still be inf
+or nan without an error; this behaviour predates this change and is left to a
+follow-up issue. Wider physical validity limits and validation in other
 calculators remain outside this change.
 Revision 5 changes the calculator source, so the mudmat atlas is re-recorded
 under a new fingerprint; its grid values are unchanged.
