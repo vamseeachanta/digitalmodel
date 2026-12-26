@@ -752,8 +752,8 @@ def test_regional_metocean_is_registered_with_resolved_citations(builder):
     # GoM West and West-Central, Buchan Deep, buoy 44008, PIL200, Rottnest Island 02, Exmouth and Cape Naturaliste 02 (#7617).
     # PIL100 (#7311).
     # Albacora P-25 (#7310). NDBC 42002 West Gulf (#7308).
-    # Ekofisk platform (#7309).
-    assert row["count"] == len(regions) == 12
+    # Ekofisk platform (#7309). Buoy 44017 (#7312).
+    assert row["count"] == len(regions) == 13
     assert row["unit"] == "regions"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per region and nested entry resolved in sources.yml"
@@ -1138,6 +1138,21 @@ def test_f110_friction_bounds_are_registered_and_recounted(builder):
     assert row["category"] == "Pipeline lateral buckling"
     # Table 4-1: one pair without global buckling, two for maybe, three for global buckling.
     assert row["count"] == len(records) == 6
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7297: the F109 peak load coefficients (2010 Tables 3-9 and 3-10) are a register row too.
+def test_f109_peak_load_coefficients_are_registered_and_recounted(builder):
+    path = "data/f109_peak_load_coefficients/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline on-bottom stability"
+    # 11 M* rows in each of Tables 3-9 (C_Y*) and 3-10 (C_Z*).
+    assert row["count"] == len(records) == 22
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
