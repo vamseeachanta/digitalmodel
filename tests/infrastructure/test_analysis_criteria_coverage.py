@@ -258,15 +258,15 @@ def test_orcaflex_reporting_is_enumerated(register):
 
 def test_orcaflex_results_analysis_is_enumerated(register):
     """The results-analysis limit checks have rows; the typical-maximum check
-    uses the shared operator (#8428) and the percent-difference check is a gap
-    with a follow-up (part of #2122)."""
+    and the percent-difference band use the shared operator (#8428, #8425)
+    (part of #2122)."""
     sub = "src/digitalmodel/solvers/orcaflex/results_analysis"
     assert sub in enumerated_roots(register)
     rows = {row["module"]: row for row in register["rows"]}
     expected = {
         "anomaly_detection.py": ("value < limit.min_value", "signed-by-design"),
         "data_validator.py": ("return Criterion(", "shared-operator"),
-        "comparative_analysis.py": ("abs(percent_diff) < 5", "gap"),
+        "comparative_analysis.py": ("EQUIVALENCE_CRITERION = Criterion(", "shared-operator"),
     }
     for module, (comparison, cls) in expected.items():
         row = rows[f"{sub}/{module}"]
@@ -282,7 +282,7 @@ def test_orcaflex_modular_generator_is_enumerated(register):
     rows = {row["module"]: row for row in register["rows"]}
     expected = {
         "schema/equipment.py": ("self.tension_value > self.capacity_kn", "signed-by-design"),
-        "slay_probe.py": ('abs(lift_off_arc - reference["lift_off_arc"]) <= 5', "gap"),
+        "slay_probe.py": ("criterion.evaluate(", "shared-operator"),
     }
     for module, (comparison, cls) in expected.items():
         row = rows[f"{sub}/{module}"]
