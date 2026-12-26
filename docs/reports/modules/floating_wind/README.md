@@ -42,7 +42,8 @@ and two more fixed defects (F39, F40). Revision V adds those periods with an
 added mass that changes with frequency and a centre of mass off the origin,
 checked against independent determinant roots; no defect was found, and one
 open finding records that the uncoupled yaw leaves out the sway-yaw coupling
-(F41).
+(F41). Revision W completes F1: a NumPy boolean, or a boolean in any
+float field, is now refused too.
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
