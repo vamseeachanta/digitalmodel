@@ -241,6 +241,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_on_bottom_stability_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_riser_fatigue_module_report.py": (
+        "renders the riser fatigue touchdown-core analysis under "
+        "docs/reports/modules/riser_fatigue, not docs/api; "
+        "tests/reporting/test_riser_fatigue_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_cathodic_protection_module_report.py": (
         "renders the cathodic protection formula-kernel analysis under "
         "docs/reports/modules/cathodic_protection, not docs/api; "
@@ -439,6 +445,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the BEMRosetta analysis under docs/reports/modules/bemrosetta, "
         "not docs/api; tests/reporting/test_bemrosetta_module_report.py verifies "
         "byte reproduction, digest bindings and independent values"
+    ),
+    "scripts/reports/build_capytaine_module_report.py": (
+        "renders the Capytaine analysis under docs/reports/modules/capytaine, "
+        "not docs/api; tests/reporting/test_capytaine_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_wind_energy_module_report.py": (
         "renders the wind_energy physics-layer analysis under docs/reports/modules/wind_energy, "
