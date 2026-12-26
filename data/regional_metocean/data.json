@@ -10,12 +10,13 @@
   "regions": [
     {
       "id": "gom_west",
-      "label": "US Gulf of Mexico, Western (97.5W to 95.0W, north of 26N)",
+      "label": "US Gulf of Mexico, Western (97.5W to 95.0W; north of 26N assumed)",
       "transcribed_region": "US Gulf of Mexico - Western (97.5W to 95.0W)",
       "bounds": {"west_lon_deg": -97.5, "east_lon_deg": -95.0, "north_of_lat_deg": 26.0},
-      "basis": "hurricane independent extreme values (interim criteria)",
+      "basis": "hurricane independent extreme values (interim criteria); superseded: API Bulletin 2INT-MET is a historical API publication, and the current 30 CFR 250.198 incorporates ANSI/API RP 2MET 2nd edition (January 2021) instead",
       "citation_id": "api_2int_met_2007",
       "locator": "Table 4.5.1-1A",
+      "applicability_status": "assumed (from the 2026-06-18 transcription, not re-read): the minimum water depths (waves 1000 m, currents 150 m), the northern bound (north of 26N), the statement that below 1000 m the source gives wave depth-decay figures only, and agreement of the longitude bounds with API RP 2SK Addendum (May 2008) K.11.4",
       "applicability": {"wave_min_water_depth_m": 1000, "current_min_water_depth_m": 150, "wind_min_water_depth_m": 0},
       "return_periods_years": [10, 25, 50, 100, 200, 1000, 2000, 10000],
       "extremes": {
@@ -29,16 +30,17 @@
       },
       "scatter_diagrams": [],
       "current_profiles": [],
-      "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m (the source gives depth-decay figures only); surge; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
+      "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m (the source gives depth-decay figures only: assumed (from the 2026-06-18 transcription, not re-read)); surge; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
     },
     {
       "id": "gom_west_central",
-      "label": "US Gulf of Mexico, West-Central (94.0W to 90.5W, north of 26N)",
+      "label": "US Gulf of Mexico, West-Central (94.0W to 90.5W; north of 26N assumed)",
       "transcribed_region": "US Gulf of Mexico - West-Central (94.0W to 90.5W)",
       "bounds": {"west_lon_deg": -94.0, "east_lon_deg": -90.5, "north_of_lat_deg": 26.0},
-      "basis": "hurricane independent extreme values (interim criteria)",
+      "basis": "hurricane independent extreme values (interim criteria); superseded: API Bulletin 2INT-MET is a historical API publication, and the current 30 CFR 250.198 incorporates ANSI/API RP 2MET 2nd edition (January 2021) instead",
       "citation_id": "api_2int_met_2007",
       "locator": "Table 4.5.2-1A",
+      "applicability_status": "assumed (from the 2026-06-18 transcription, not re-read): the minimum water depths (waves 1000 m, currents 150 m), the northern bound (north of 26N), the statement that below 1000 m the source gives wave depth-decay figures only, and agreement of the longitude bounds with API RP 2SK Addendum (May 2008) K.11.4",
       "applicability": {"wave_min_water_depth_m": 1000, "current_min_water_depth_m": 150, "wind_min_water_depth_m": 0},
       "return_periods_years": [10, 25, 50, 100, 200, 1000, 2000, 10000],
       "extremes": {
@@ -52,7 +54,7 @@
       },
       "scatter_diagrams": [],
       "current_profiles": [],
-      "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m; surge; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
+      "not_established": "operational (non-hurricane, winter-storm and Loop Current) scatter diagrams and current profiles; wave values for water depth below 1000 m (assumed (from the 2026-06-18 transcription, not re-read)); surge; associated (non-governing) values for combinations; API RP 2MET 2nd edition values (paid)"
     },
     {
       "id": "north_sea_buchan_deep",

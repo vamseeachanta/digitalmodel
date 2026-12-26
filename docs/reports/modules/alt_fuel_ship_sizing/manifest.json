@@ -1,0 +1,24 @@
+{
+  "artifacts": {
+    "README.md": "328245b0498fc4caa8a97c745d658d27862792df88617f2a2ed023dc18bc54b8",
+    "changes.json": "4faf7c34e9f41ac34d5709b34dbdfbf0eb7482c620b188273baf22a893f2e120",
+    "index.html": "a3cecadb931ea1ae98bb4168d566c37b279c6a741d5eb4223148bc109e6b3437",
+    "results.json": "a89548d67032a2231926a67a5aa0ee3168c276778ab51e3ca78d7a5aae2838a3"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_alt_fuel_ship_sizing_module_report.py": "0b7417b22483b6f158b9dcd1737ce19804b91158d1270cca9d005275918069d8",
+    "src/digitalmodel/alt_fuel_ship_sizing/__init__.py": "9460eee9cca796c692a2ef5353cc9b7cd95b6a044d8a2f441ac42dd1af539912",
+    "src/digitalmodel/alt_fuel_ship_sizing/docs/agent-pack.md": "884299defe51f1db2a11d59508700c4a43b36e40fd6350281da5ec83fb4ef103",
+    "src/digitalmodel/alt_fuel_ship_sizing/sail_forces.py": "0f69e0115809153ebd74cb299aded7a5a0929dd5f4ff58069ccbe14d53f63b08",
+    "src/digitalmodel/alt_fuel_ship_sizing/tonnage.py": "a0ff390aa1be75fd3462d3191ef1b39eef705e47304144b4b312ce6eca41c98e",
+    "src/digitalmodel/alt_fuel_ship_sizing/wind_assist.py": "92c3174f188c3661847788f902e8afb99b82d1e9b90f0eb37790ff6f1417b6d4",
+    "src/digitalmodel/naval_architecture/tonnage.py": "ec1b236a0f786df211fd792988ff0c03b7974a67fe37b6cb39e64e92a5d82820",
+    "tests/naval_architecture/test_alt_fuel_review_7115.py": "a4fa068da1e5c30656aba7bf14fd58b6cf91dc7f641c918b0d6b279deec8d32f",
+    "tests/naval_architecture/test_tonnage.py": "564a79c1cab12cdbe80eeea3e0197ba1536b0b04b0fda9afd999b0bd2cb7b82f",
+    "tests/reporting/test_alt_fuel_ship_sizing_module_report.py": "da4f10705b9a1dc33cb02fd28998b80c2720fae5a6d83b7bc6d504d5161203c4"
+  }
+}

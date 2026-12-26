@@ -138,16 +138,19 @@ class MeshStudy:
 
 def run_mesh_study(
     directory: Path, side_mm: float = 200.0, rim_sizes_mm=(2.5, 1.25, 0.625),
+    *, element_order: int = 1,
 ) -> MeshStudy:
     """Halve the rim mesh size twice at fixed gross tension of 100 MPa.
 
     The middle size is the r/8 = 1.25 mm of ``run_plate_validation``.
+    ``element_order`` 1 runs C3D4 tetrahedra and 2 runs C3D10.
     """
     factors = []
     for size in rim_sizes_mm:
         chain = FEMChain(directory / f"rim-{size:g}")
         result = chain.run_plate_validation(
             sigma_applied=100.0, side_mm=side_mm, rim_size_mm=size,
+            element_order=element_order,
         )
         status = result["status"]
         last = status and status.get("last_converged")
