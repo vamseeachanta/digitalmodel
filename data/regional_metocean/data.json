@@ -333,7 +333,7 @@
       "bounds": {"west_lon_deg": 8.0, "east_lon_deg": 8.0, "north_of_lat_deg": -6.0, "south_of_lat_deg": -6.0},
       "basis": "near-surface current speed statistics from daily means of a moored current meter (single site, not a regional field or design extreme)",
       "citation_id": "gtmba_pirata_6s8e_daily_currents",
-      "locator": "file data/regional_metocean/pirata_6s8e_daily_currents.csv.gz (ERDDAP tabledap pmelTaoDyCur, station 6s8e), columns time, depth, U_320, V_321, QCS_5300; quality codes 1 to 3 only; processing in summarise_daily_current_file",
+      "locator": "file data/regional_metocean/pirata_6s8e_daily_currents.csv (ERDDAP tabledap pmelTaoDyCur, station 6s8e), columns time, depth, U_320, V_321, QCS_5300; quality codes 1 to 3 only; processing in summarise_daily_current_file",
       "applicability": {"wave_min_water_depth_m": 4091, "current_min_water_depth_m": 4091, "wind_min_water_depth_m": 4091, "max_water_depth_m": 4091},
       "return_periods_years": [],
       "extremes": {},
@@ -342,7 +342,7 @@
         {
           "id": "6s8e-10m-2006-2017-daily",
           "citation_id": "gtmba_pirata_6s8e_daily_currents",
-          "locator": "file data/regional_metocean/pirata_6s8e_daily_currents.csv.gz (ERDDAP tabledap pmelTaoDyCur, station 6s8e), columns time, depth, U_320, V_321, QCS_5300; quality codes 1 to 3 only; processing in summarise_daily_current_file",
+          "locator": "file data/regional_metocean/pirata_6s8e_daily_currents.csv (ERDDAP tabledap pmelTaoDyCur, station 6s8e), columns time, depth, U_320, V_321, QCS_5300; quality codes 1 to 3 only; processing in summarise_daily_current_file",
           "source_file_sha256": "cc6c8cfb1f793d41b04907e6ae703a79f63d75ce539002d4cc2bb476eca46908",
           "latitude_deg": -6.0,
           "longitude_deg": 8.0,
@@ -361,7 +361,7 @@
         {
           "id": "6s8e-12m-2017-2019-daily",
           "citation_id": "gtmba_pirata_6s8e_daily_currents",
-          "locator": "file data/regional_metocean/pirata_6s8e_daily_currents.csv.gz (ERDDAP tabledap pmelTaoDyCur, station 6s8e), columns time, depth, U_320, V_321, QCS_5300; quality codes 1 to 3 only; processing in summarise_daily_current_file",
+          "locator": "file data/regional_metocean/pirata_6s8e_daily_currents.csv (ERDDAP tabledap pmelTaoDyCur, station 6s8e), columns time, depth, U_320, V_321, QCS_5300; quality codes 1 to 3 only; processing in summarise_daily_current_file",
           "source_file_sha256": "cc6c8cfb1f793d41b04907e6ae703a79f63d75ce539002d4cc2bb476eca46908",
           "latitude_deg": -6.0,
           "longitude_deg": 8.0,

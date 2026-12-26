@@ -371,7 +371,7 @@ def summarise_daily_current_file(
 ) -> tuple[list[dict[str, Any]], int]:
     """Current speed statistics at one depth from a GTMBA daily current CSV (ERDDAP).
 
-    Reads a gzipped ``pmelTaoDyCur`` tabledap CSV response (columns ``time``,
+    Reads a ``pmelTaoDyCur`` tabledap CSV response (columns ``time``,
     ``depth``, ``U_320``, ``V_321`` in cm/s and ``QCS_5300``; the second line
     holds the units). Only quality codes 1 to 3 are used, as the dataset's
     ``QCS_5300`` description advises. Velocities are converted to m/s and
@@ -383,7 +383,7 @@ def summarise_daily_current_file(
         means used (each daily mean is stamped 12:00 UTC, so one per day).
     """
     times, depths, us, vs = [], [], [], []
-    with gzip.open(Path(path), "rt", encoding="utf-8", newline="") as handle:
+    with Path(path).open("r", encoding="utf-8", newline="") as handle:
         rows = csv.DictReader(handle)
         next(rows, None)  # units line
         for row in rows:

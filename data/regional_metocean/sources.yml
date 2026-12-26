@@ -131,12 +131,12 @@ sources:
     edition_or_date: ERDDAP refresh of 2026-12-03 (dataset history attribute); station record 2006-06-28 to 2019-08-08
     url: "https://data.pmel.noaa.gov/pmel/erddap/tabledap/pmelTaoDyCur.csv?station,longitude,latitude,time,depth,U_320,V_321,CS_300,CD_310,QCS_5300,QCD_5310,SCS_6300,CIC_7300&station=%226s8e%22"
     locators:
-      west_africa_pirata_6s8e: "file data/regional_metocean/pirata_6s8e_daily_currents.csv.gz (ERDDAP tabledap pmelTaoDyCur, station 6s8e), columns time, depth, U_320, V_321, QCS_5300; quality codes 1 to 3 only; processing in summarise_daily_current_file"
+      west_africa_pirata_6s8e: "file data/regional_metocean/pirata_6s8e_daily_currents.csv (ERDDAP tabledap pmelTaoDyCur, station 6s8e), columns time, depth, U_320, V_321, QCS_5300; quality codes 1 to 3 only; processing in summarise_daily_current_file"
     retrieved: "2026-12-26"
     licence: "Free use and redistribution, per the dataset licence attribute; acknowledgement of the GTMBA Project Office of NOAA/PMEL requested"
     note: >-
-      The held file is the ERDDAP CSV response for the URL above, gzipped; the sha256 of the
-      uncompressed response is stored with each profile. 9,580 rows (two depth rows per day);
+      The held file is the ERDDAP CSV response for the URL above, unchanged; its sha256 is
+      stored with each profile. 9,580 rows (two depth rows per day);
       2,367 rows carry quality code 2 (none carries 1 or 3): 1,720 days at 10 m
       (2006-06-28 to 2017-03-18, instrument code 40, Sontek) and 647 days at 12 m
       (2017-03-20 to 2019-08-08, instrument code 42, not listed in the dataset's code table).

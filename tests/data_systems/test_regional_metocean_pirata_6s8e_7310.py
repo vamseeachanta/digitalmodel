@@ -2,14 +2,13 @@
 
 The stored statistics come from the daily current-meter means of the PIRATA
 mooring at 6S 8E (NOAA PMEL ERDDAP dataset ``pmelTaoDyCur``, read 26 Dec 2026),
-held as ``data/regional_metocean/pirata_6s8e_daily_currents.csv.gz``. Only
+held as ``data/regional_metocean/pirata_6s8e_daily_currents.csv``. Only
 quality codes 1 to 3 are used (the dataset's ``QCS_5300`` description: 1 highest,
 2 standard, 3 lower). The 10 m and 12 m records come from consecutive
 deployments that do not overlap in time, so each is its own single-depth profile.
 """
 
 import csv
-import gzip
 import hashlib
 from pathlib import Path
 
@@ -27,7 +26,7 @@ from digitalmodel.data_systems.regional_metocean import (
 
 REGION = "west_africa_pirata_6s8e"
 ROOT = Path(__file__).resolve().parents[2]
-SERIES = ROOT / "data" / "regional_metocean" / "pirata_6s8e_daily_currents.csv.gz"
+SERIES = ROOT / "data" / "regional_metocean" / "pirata_6s8e_daily_currents.csv"
 SHA256 = "cc6c8cfb1f793d41b04907e6ae703a79f63d75ce539002d4cc2bb476eca46908"
 
 
@@ -41,14 +40,13 @@ def _profiles(catalogue):
 
 
 def _rows():
-    with gzip.open(SERIES, "rt", encoding="utf-8", newline="") as handle:
+    with SERIES.open("r", encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
     return rows[1:]  # the second ERDDAP header line holds the units
 
 
 def test_held_file_is_the_erddap_response_read(catalogue):
-    with gzip.open(SERIES, "rb") as handle:
-        assert hashlib.sha256(handle.read()).hexdigest() == SHA256
+    assert hashlib.sha256(SERIES.read_bytes()).hexdigest() == SHA256
     for profile in _profiles(catalogue).values():
         assert profile["source_file_sha256"] == SHA256
 
