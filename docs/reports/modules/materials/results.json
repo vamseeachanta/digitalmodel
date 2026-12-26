@@ -103,7 +103,8 @@
     "API 5L": 14,
     "ASTM A312": 5,
     "ASTM A790": 2,
-    "EN 10025-2": 3,
+    "EN 10025-2": 2,
+    "EN 10025-3/-4 (unresolved)": 1,
     "IACS UR W11": 16
   },
   "inputs": {

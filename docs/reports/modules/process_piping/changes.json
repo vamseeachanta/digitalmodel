@@ -113,5 +113,10 @@
     "change": "Rebuilt for #6243. Hydrotest, suction and line calculations convert NumPy scalars before arithmetic. The checks preserve integer differences and velocity limits and reject unrepresentable intermediate values. No reported calculation result changed.",
     "date": "2026-12-26",
     "revision": "W"
+  },
+  {
+    "change": "Adds flexibility_screen.py (#8064), the second pipe_flexibility_screen, as a bound source: one symmetric expansion loop (legs 6 m and 6 m) on the revision R pipe is checked against hand calculation H19. Rebinds the reviewed source revision to main commit 428b2eb2, since branch commit 0fa774aa of revision W was dropped by the squash merge. No earlier reported value changes.",
+    "date": "2026-12-26",
+    "revision": "X"
   }
 ]
