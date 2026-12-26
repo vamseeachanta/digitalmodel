@@ -1,0 +1,1 @@
+- Materials database docs now name both candidate shape catalogues for `structural_shape_id` (the synthetic `steel_shapes.py` sample and `data/aisc_shapes.yaml`); the link remains null (#1204).

@@ -14,6 +14,10 @@ import detect_touched_domains as detector  # noqa: E402
 import fast_gate  # noqa: E402
 import generate_owners  # noqa: E402
 
+# Spelled in two parts: fast_gate.named_tests treats a test file that holds a
+# file name as a reader of that file, which would hide the gap tested here.
+HELPER = "tests/engine_test_support" ".py"
+
 FIXTURES = Path(__file__).parent / "fixtures" / "fast_gate"
 OWNERS = fast_gate.load_owners((FIXTURES / "OWNERS.toml").read_text(encoding="utf-8"))
 CASES = json.loads((FIXTURES / "selection_cases.json").read_text(encoding="utf-8"))["cases"]
@@ -245,6 +249,35 @@ def test_history_is_fetched_only_for_tests_that_read_earlier_commits(tmp_path):
     assert fast_gate.needs_history(["test_cited.py::test_case"], tmp_path) is True
 
 
+def test_history_is_not_fetched_for_a_reader_named_only_in_text(tmp_path):
+    # #5509: a comment, docstring, string or test name that mentions a reader
+    # reads no history; matching the text fetched it for every CI harness change.
+    (tmp_path / "test_text.py").write_text(
+        '"""legacy_evidence reads blobs."""\n'
+        "# historical_provenance is not imported here\n"
+        "def test_legacy_evidence_defaults():\n"
+        "    assert 'check_reviewed_revision'\n")
+    assert fast_gate.needs_history(["test_text.py"], tmp_path) is False
+    for real in ("tests/workflows/test_ci_triggers.py", "tests/workflows/test_ci_image.py",
+                 "tests/workflows/test_pr_checkout_overlap.py",
+                 "tests/scripts/test_detect_touched_domains.py",
+                 "tests/cathodic_protection/test_evidence_application.py"):
+        assert fast_gate.needs_history([real], ROOT) is False, real
+
+
+@pytest.mark.parametrize("source", [
+    "import digitalmodel.legacy_evidence\n",
+    "from digitalmodel import legacy_evidence as e\n",
+    "def test_x():\n    from digitalmodel.parametric import historical_provenance\n",
+    "def test_x(history):\n    history.legacy_evidence.publication_digest(1)\n",
+    "def test_x(module):\n    module.kit.check_reviewed_revision(1, 2)\n",
+    "this is not python: legacy_evidence (\n",
+])
+def test_history_is_fetched_for_every_code_use_of_a_reader(tmp_path, source):
+    (tmp_path / "test_use.py").write_text(source)
+    assert fast_gate.needs_history(["test_use.py"], tmp_path) is True
+
+
 def test_history_is_fetched_for_the_provenance_retention_tests(tmp_path):
     # #5682: test_historical_provenance_retention.py reads retained blobs through
     # historical_provenance and does not name legacy_evidence.
@@ -252,6 +285,20 @@ def test_history_is_fetched_for_the_provenance_retention_tests(tmp_path):
         "from digitalmodel.parametric import historical_provenance as history\n")
     assert fast_gate.needs_history(["test_retained.py"], tmp_path) is True
     real = "tests/parametric/test_historical_provenance_retention.py"
+    assert fast_gate.needs_history([real], ROOT) is True
+
+
+def test_history_is_fetched_for_the_module_report_revision_check():
+    # #5933: the fatigue module report test reads its reviewed revision, an older
+    # commit of main, through module_report_kit.check_reviewed_revision.
+    real = "tests/reporting/test_fatigue_module_report.py"
+    assert fast_gate.needs_history([real], ROOT) is True
+
+
+def test_history_is_fetched_for_the_duplicate_inventory_commit_scan():
+    # #7637: Table 2 of DUPLICATE_SETS.md is compared with a scan of the commit it
+    # names, an older commit of main, through inventory_at_commit.
+    real = "tests/solvers/orcaflex/test_duplicate_sets_doc_7600.py"
     assert fast_gate.needs_history([real], ROOT) is True
 
 
@@ -414,6 +461,8 @@ def test_group_commands_install_the_extras_and_keep_files_together():
     assert command[:10] == ["uv", "run", "--no-sources", "--extra", "cfd", "--extra", "test",
                             "--with", "pkg @ git+url", "python"]
     assert command[-4:] == ["-n", "logical", "--dist", "loadfile"]
+    # No .pytest_cache writes from agents sharing a checkout.
+    assert command[command.index("no:cacheprovider") - 1] == "-p"
     alone = fast_gate.pytest_command({**group, "serial": True}, Path("junit.xml"), "logical", "")
     assert alone[0] == sys.executable and "-n" not in alone
     # A small group runs in one process: worker start-up costs more than it saves.
@@ -835,3 +884,52 @@ def test_parse_cache_gives_the_same_imports_and_ignores_edited_files(tmp_path, m
     monkeypatch.setattr(generate_owners, "_PARSED", {})
     generate_owners.prefetch(tasks)
     assert generate_owners.imported_names(*tasks[0])[0] == {"digitalmodel.c"}
+
+
+@pytest.mark.parametrize("changed, unrouted", [
+    ([HELPER], [HELPER]),
+    (["tests/unit/__init__.py", "docs/a.md"], ["tests/unit/__init__.py"]),
+    (["docs/a.md", "scripts/ci/fast_gate.py"], []),
+    (["tests/conftest.py"], []),
+    (["src/digitalmodel/units.py"], []),
+    (["tests/workflows/automation/test_quality_gates.py"], []),
+])
+def test_pr_selection_records_test_relevant_paths_that_select_no_test(select_for, changed, unrouted):
+    """Issue #3346: a helper no domain owns selected nothing and the PR check passed."""
+    assert select_for(changed)["unrouted"] == unrouted
+
+
+@pytest.mark.parametrize("seconds, expected", [(5, []), (5.01, [HELPER])])
+def test_named_reader_only_counts_if_it_runs_on_the_pr(select_for, monkeypatch, tmp_path, seconds, expected):
+    reader = "tests/scripts/test_fast_gate.py"
+    monkeypatch.setattr(fast_gate, "named_tests", lambda changed: {HELPER: [reader]})
+    durations = tmp_path / "durations.json"
+    durations.write_text(json.dumps({reader: seconds}))
+    result = select_for([HELPER], "--durations", str(durations))
+    assert (reader in result["selected"]) == (seconds <= 5)
+    assert result["unrouted"] == expected
+
+
+def test_pr_selection_rejects_malformed_paths_even_with_a_domain(select_for):
+    with pytest.raises(ValueError, match="malformed changed path"):
+        select_for(["tests/scripts//helper.py"])
+
+
+def test_unrouted_keeps_a_path_that_another_route_covers():
+    reasons = {"tests/a_helper.py": fast_gate.UNROUTED,
+               "tests/b_helper.py": f"{fast_gate.UNROUTED}; named by 1 test files",
+               "docs/a.md": fast_gate.UNROUTED}
+    assert fast_gate.unrouted(reasons) == ["tests/a_helper.py"]
+
+
+@pytest.mark.parametrize("path", [float("nan"), None, 3, "tests//a.py"])
+def test_unrouted_rejects_a_malformed_path(path):
+    """A path git cannot have stops the selection, so the runner and the check fail."""
+    with pytest.raises(ValueError):
+        fast_gate.unrouted({path: fast_gate.UNROUTED})
+
+
+def test_unrouted_rejects_a_numpy_integer_path():
+    np = pytest.importorskip("numpy")
+    with pytest.raises(ValueError):
+        fast_gate.unrouted({np.int32(3): fast_gate.UNROUTED})

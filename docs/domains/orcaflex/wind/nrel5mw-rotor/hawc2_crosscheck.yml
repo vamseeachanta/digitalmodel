@@ -1,0 +1,225 @@
+description: 'Cross-code check of the ROSCO-derived NREL 5 MW steady thrust (rotor_performance.yml) against
+  HAWCStab2 steady operational data (part of #7307).'
+derivation: scripts/fowt/crosscheck_nrel5mw_rotor_hawc2.py
+source:
+  repository: OpenFAST/openfast_toolbox
+  revision: 29901f25b30d5445b74ebce8b0701a173fc65861
+  path: data/NREL5MW/hawc2/data/operational_data.opt
+  sha256: ffb0716959b9b5d2d9e3c2a92df7ca8f792c0287f7e0a71fa770908df3659a55
+  licence: Apache License 2.0 (openfast_toolbox LICENSE at the pinned revision)
+  model: DTU HAWC2 NREL 5 MW model, HAWCStab2 operational data; data/NREL5MW/hawc2/NREL_5MW_reference_wind_turbine_hs2.htc
+    lines 303-313 (genspeed 670-1173.7 rpm, gearratio 97, opt_lambda 7.55, maxpow 5296.61 kW); line 262
+    density 1.225 kg/m3
+comparator:
+  class: cross-code
+  statement: Both tables are blade-element-momentum steady results from different codes and blade models
+    (ROSCO/CCBlade Cp-Ct surfaces with the ROSCO DISCON schedule; HAWCStab2 with the DTU HAWC2 model and
+    its own schedule). Agreement is a representation check, not a measurement or an independent validation.
+    No acceptance limit for the difference is established; the differences are reported, not judged.
+hawc2_rows:
+  columns:
+  - wind speed m/s
+  - blade pitch degree
+  - rotor speed rpm
+  - aerodynamic power kW
+  - aerodynamic thrust kN
+  value:
+  - - 4.0
+    - 0.561411
+    - 6.9
+    - 221.541349
+    - 111.524957
+  - - 5.0
+    - 0.000126
+    - 6.9
+    - 471.027031
+    - 165.879247
+  - - 6.0
+    - 4.8e-05
+    - 6.9
+    - 810.382367
+    - 214.466928
+  - - 7.0
+    - 4.8e-05
+    - 7.962607
+    - 1283.471455
+    - 289.139063
+  - - 8.0
+    - 2.2e-05
+    - 9.10153
+    - 1914.387806
+    - 376.48744
+  - - 9.0
+    - 4.8e-05
+    - 10.242994
+    - 2723.304564
+    - 474.83532
+  - - 10.0
+    - 4.8e-05
+    - 11.388197
+    - 3731.740872
+    - 583.967243
+  - - 11.0
+    - 4.8e-05
+    - 12.1
+    - 4924.007385
+    - 689.454385
+  - - 12.0
+    - 3.39715
+    - 12.1
+    - 5296.071825
+    - 585.921405
+  - - 13.0
+    - 6.009204
+    - 12.1
+    - 5297.610365
+    - 506.169531
+  - - 14.0
+    - 8.002519
+    - 12.1
+    - 5297.326763
+    - 456.27672
+  - - 15.0
+    - 9.701087
+    - 12.1
+    - 5296.143504
+    - 419.957849
+  - - 16.0
+    - 11.215891
+    - 12.1
+    - 5295.623287
+    - 391.800355
+  - - 17.0
+    - 12.604781
+    - 12.1
+    - 5294.864766
+    - 369.308186
+  - - 18.0
+    - 13.899261
+    - 12.1
+    - 5294.087716
+    - 351.029576
+  - - 19.0
+    - 15.140047
+    - 12.1
+    - 5300.69159
+    - 336.063167
+  - - 20.0
+    - 16.33775
+    - 12.1
+    - 5292.821458
+    - 322.538335
+  - - 21.0
+    - 17.477601
+    - 12.1
+    - 5294.42813
+    - 311.505412
+  - - 22.0
+    - 18.570688
+    - 12.1
+    - 5300.554559
+    - 302.231243
+  - - 23.0
+    - 19.631196
+    - 12.1
+    - 5292.244276
+    - 293.526224
+  - - 24.0
+    - 20.663896
+    - 12.1
+    - 5290.905814
+    - 286.218093
+  - - 25.0
+    - 21.672468
+    - 12.1
+    - 5291.675922
+    - 279.895353
+  source: OpenFAST/openfast_toolbox@29901f25b30d5445b74ebce8b0701a173fc65861:data/NREL5MW/hawc2/data/operational_data.opt,
+    lines 2-23
+differences:
+  columns:
+  - wind speed m/s
+  - derived thrust kN
+  - derived minus HAWCStab2, percent of HAWCStab2
+  value:
+  - - 4.0
+    - 95.091473
+    - -14.7353
+  - - 5.0
+    - 148.580427
+    - -10.4286
+  - - 6.0
+    - 213.955815
+    - -0.2383
+  - - 7.0
+    - 291.217637
+    - 0.7189
+  - - 8.0
+    - 380.365894
+    - 1.0302
+  - - 9.0
+    - 481.400584
+    - 1.3826
+  - - 10.0
+    - 594.321709
+    - 1.7731
+  - - 11.0
+    - 702.654683
+    - 1.9146
+  - - 12.0
+    - 602.657779
+    - 2.8564
+  - - 13.0
+    - 511.300072
+    - 1.0136
+  - - 14.0
+    - 457.569211
+    - 0.2833
+  - - 15.0
+    - 419.348474
+    - -0.1451
+  - - 16.0
+    - 389.249639
+    - -0.651
+  - - 17.0
+    - 366.461978
+    - -0.7707
+  - - 18.0
+    - 346.396004
+    - -1.32
+  - - 19.0
+    - 330.157128
+    - -1.7574
+  - - 20.0
+    - 315.084008
+    - -2.3111
+  - - 21.0
+    - 303.933564
+    - -2.4307
+  - - 22.0
+    - 292.93462
+    - -3.076
+  - - 23.0
+    - 282.435341
+    - -3.7785
+  - - 24.0
+    - 275.530078
+    - -3.7342
+  - - 25.0
+    - 268.415725
+    - -4.1014
+summary:
+  max_abs_difference_percent_7_to_25_m_s: 4.1014
+  max_abs_difference_percent_4_to_6_m_s: 14.7353
+  notes:
+  - '4-6 m/s: the schedules differ. HAWCStab2 holds the minimum generator speed 670 rpm (6.9 rpm rotor)
+    with pitch 0.56 degree at 4 m/s; the derived table uses ROSCO VS_MinOMSpd (3.41 rpm rotor), so it
+    tracks the optimal tip-speed ratio down to 3 m/s. The two schedules differ there, so the -14.7 % to
+    -0.2 % differences at 4-6 m/s are not a like-for-like aerodynamic comparison.'
+  - 'Rated wind speed: derived 11.45 m/s (ROSCO VS_TSRopt 7.5); HAWCStab2 reaches rated rotor speed by
+    11 m/s and pitches from 12 m/s (opt_lambda 7.55).'
+  - '7-11 m/s (region 2): derived thrust +0.7 % to +1.9 % of HAWCStab2. Above rated it is higher up to
+    14 m/s (+2.9 % at 12 m/s) and lower from 15 m/s, reaching -4.1 % at 25 m/s; the derived pitch that
+    holds rated power is 0.2 to 1.2 degree above the HAWCStab2 pitch.'
+  - ROSCO peak shaving is not applied in the derived table; with it, the derived thrust near rated would
+    be lower.

@@ -2,7 +2,7 @@
 
 ## Summary
 
-Generic bare-pipe drilling riser in 762 m water depth, issue 3944 first slice. The 1524 m and 3048 m cases, separate SVG files and variable-section assemblies remain open. Static response uses `riser_response.solve_static_response`; tension uses `stackup`; periods use `global_model.hand_checks`. No licensed solver and no project data are used. Each result below is bound to a criterion and a comparator and is a static screening value only.
+Generic bare-pipe drilling riser, issue 3944. Static response uses `riser_response.solve_static_response`; tension uses `stackup`; periods use `global_model.hand_checks`. No licensed solver and no project data are used. Each result below is bound to a criterion and a comparator and is a static screening value only.
 
 ## Inputs and basis
 
@@ -131,7 +131,7 @@ Table 6. Lower flex-joint angle sensitivity; only the current term depends on te
 
 - Dynamic response, riser recoil, hang-off and VIV are not established by this static tier; wave and vessel motion histories, a qualified dynamic model, disconnect sequences and current profiles with modal response are absent. The solver tier is the generic drilling riser campaign under `docs/domains/orcaflex/library/campaigns/generic-drilling-riser/`; that campaign concerns a separate 1020 m template and is not evidence for this case.
 - API RP 16Q flex-joint limit values are not established from a held edition; the repository crosswalk revision field for API RP 16Q reads `public-metadata-required-before-citation-use`.
-- Stress, stack and conductor loads, buoyancy modules, variable sections and the 1524 m and 3048 m cases are not established in this slice.
+- Stress, stack and conductor loads, buoyancy modules and variable sections are not established in this slice.
 
 ## Reproduce appendix
 

@@ -111,3 +111,63 @@ def test_richardson_keeps_published_record_triplet():
 
 def test_richardson_needs_three_grids():
     assert rich([40, 80], [1.0, 1.1]) is None
+
+
+# After-merge read of #6165, point 2: a strictly monotone triplet (R = 0.5) whose
+# change in step lies inside the float32 roundoff allowance. Steps are exactly
+# 16 eps and 8 eps (eps = 2**-23); e21 - e32 = 8 eps <= 8 eps * (1 + 24 eps).
+_E32 = 2.0 ** -23
+_ROUNDOFF_MONOTONE = [1.0, 1.0 + 16 * _E32, 1.0 + 24 * _E32]
+
+
+@pytest.mark.parametrize(
+    "cpb",
+    [
+        pytest.param(CPB, id="int"),
+        pytest.param([np.int64(c) for c in CPB], id="np-int64"),
+        pytest.param(np.array(CPB, dtype=np.int16), id="np-int16-array"),
+    ],
+)
+def test_richardson_rejects_float32_monotone_triplet_within_roundoff(cpb):
+    freqs = np.array(_ROUNDOFF_MONOTONE, dtype=np.float32)
+    # The float32 values are exact: no rounding hides the intended steps.
+    assert [float(x) for x in freqs] == _ROUNDOFF_MONOTONE
+    assert rich(cpb, freqs) is None          # intended guard, kept
+    assert rich(cpb, freqs[::-1]) is None
+
+
+def test_richardson_accepts_same_triplet_in_binary64():
+    # In binary64 the allowance is 8 * 2**-52 * (1 + 24 eps32) = 1.78e-15, far below
+    # the 9.54e-7 change in step, so p = log2(16/8) = 1, f0 = 1 + 32 eps32
+    # = 1.0000038147 -> 1.000004 Hz, GCI = 125 * 8 eps32 / (1 + 24 eps32)
+    # = 1.19209e-4 % -> 0.0001 %.
+    for freqs in (_ROUNDOFF_MONOTONE, np.array(_ROUNDOFF_MONOTONE, dtype=np.float64)):
+        assert rich([np.int64(c) for c in CPB], freqs) == {
+            "observed_order_p": 1.0,
+            "extrapolated_freq_hz": 1.000004,
+            "gci_fine_pct": 0.0001,
+        }
+
+
+@pytest.mark.parametrize(
+    "freqs",
+    [
+        pytest.param(np.full(3, np.nan, dtype=np.float32), id="float32-all-nan"),
+        pytest.param(np.array([1.0, np.nan, 1.1], dtype=np.float32), id="float32-nan-middle"),
+        pytest.param(np.array([None, None, None], dtype=object), id="object-missing-column"),
+    ],
+)
+def test_richardson_unusual_numpy_inputs(freqs):
+    assert rich(np.array(CPB, dtype=np.int64), freqs) is None
+
+
+_CHANGELOG = Path(__file__).resolve().parents[2] / "changelog.d" / "5969-sloshing-richardson-divergence.md"
+
+
+def test_changelog_does_not_claim_all_monotone_triplets_unchanged():
+    # The fragment must not promise unchanged values for every monotone convergent
+    # triplet: the float32 case above changed from p = 1 to None.
+    text = _CHANGELOG.read_text(encoding="utf-8")
+    assert "Monotone convergent triplets and the published record give unchanged values" not in text
+    assert "The published record is unchanged" in text
+    assert "within the roundoff allowance" in text

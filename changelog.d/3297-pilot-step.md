@@ -1,0 +1,1 @@
+- The CAD pilot (`digitalmodel.cad.pilot`) now converts STEP inputs to STL and glTF alongside DXF, logging the STEP kernel checks per file, so one report gives a mixed-format success rate (#3297).

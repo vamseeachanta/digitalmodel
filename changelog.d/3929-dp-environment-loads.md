@@ -1,0 +1,1 @@
+- Added environment loads per heading for the DP capability polar: coefficient tables interpolated with wrap at 360 deg, and a collinear wind, current and drift rule giving the scaled and fixed loads (#3929).
