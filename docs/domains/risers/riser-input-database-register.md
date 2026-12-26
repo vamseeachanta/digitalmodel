@@ -65,6 +65,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 37 | 2026-12-26 | Count the flexible jumper catalogue (#7302): the three OrcaFlex A03 jumpers. |
 | 38 | 2026-12-26 | Count the anchor holding-capacity method rows (#7320) under Soil; resolve each established source_id. |
 | 39 | 2026-12-26 | Recount the SLWR design bases (6 after the Ogbeifun et al. 2021 FPSO rows at 1500 m, #7290). |
+| 40 | 2026-12-26 | Count the marine riser and tensioner rows of the nine cited drillships (#7293); resolve each source_key in the file's sources list. |
 
 Table 1. Register revision history.
 
@@ -76,6 +77,7 @@ Table 1. Register revision history.
 | Stack-ups and rig interface | `data/riser_database/rig_riser_interface.csv` | csv | 10 | rows | populated | wiki_path | none |
 | Stack-ups and rig interface | `data/drilling_rigs/udw_rig_fleet_external.yml` | yml | 9 | rigs | populated | file-level sources list | none |
 | Stack-ups and rig interface | `data/drilling_rigs/udw_rig_fleet_external.yml` | yml | 18 | contracts | populated | source_keys | none |
+| Stack-ups and rig interface | `data/drilling_rigs/udw_rig_riser_systems.yml` | yml | 9 | rig riser systems | populated | source_key per rig resolved in the file's sources list | none |
 | Flexible pipe | `data/flexible_pipe/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Structural sections | `data/riser_database/structure_properties/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Buoyancy modules | `data/riser_buoyancy/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
