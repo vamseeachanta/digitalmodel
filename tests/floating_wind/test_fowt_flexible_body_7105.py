@@ -132,3 +132,8 @@ def test_f43_refuses_hull_rotation(spec, rotation):
 def test_f43_numpy_integer_step_count_accepted(spec):
     assert tower_top_deflection(spec, steps_per_section=np.int64(50)) == \
         tower_top_deflection(spec, steps_per_section=50)
+
+
+def test_f43_boolean_rotation_message_names_booleans(spec):
+    with pytest.raises(ValueError, match="not booleans"):
+        tower_top_deflection(spec, (True, 0.0, 0.0))

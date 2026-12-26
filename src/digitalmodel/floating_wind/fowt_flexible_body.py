@@ -104,6 +104,8 @@ def tower_top_deflection(fowt, hull_rotation: tuple[float, float, float] = (0.0,
         raise ValueError(
             f"steps_per_section must be a whole number >= 1, got {steps_per_section!r}")
     steps_per_section = int(steps_per_section)
+    if any(isinstance(a, (bool, np.bool_)) for a in np.ravel(np.asarray(hull_rotation, dtype=object))):
+        raise ValueError(f"hull_rotation must be three angles (rad), not booleans: {hull_rotation!r}")
     angles = _checked(validate.finite_values, "hull_rotation", hull_rotation)
     if angles.shape != (3,):
         raise ValueError(f"hull_rotation must have three angles (rad), got shape {angles.shape}")

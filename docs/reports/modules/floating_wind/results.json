@@ -263,7 +263,7 @@
     ],
     "f42_nan_mass": "ValueError: parts[0] mass must be finite, got nan",
     "f42_no_parts": "ValueError: parts must hold at least one (mass, centre, inertia) part",
-    "f43_boolean_rotation": "ValueError: hull_rotation must be finite numbers",
+    "f43_boolean_rotation": "ValueError: hull_rotation must be three angles (rad), not booleans: (True, 0.0, 0.0)",
     "f43_negative_steps": "ValueError: steps_per_section must be a whole number >= 1, got -3",
     "inertia_kg_m2": [
       [
