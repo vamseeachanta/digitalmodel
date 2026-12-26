@@ -236,3 +236,21 @@ def test_openfoam_validation_is_enumerated(register):
         row = rows[f"{VALIDATION}/{name}"]
         line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
         assert text in line, (row["module"], row["line"], line)
+
+
+def test_orcaflex_reporting_is_enumerated(register):
+    """The report's design-check and mesh verdicts have rows (part of #2122)."""
+    sub = "src/digitalmodel/solvers/orcaflex/reporting"
+    assert sub in enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    expected = {
+        "models/design_checks.py": "within_limit(self.uc, 1.0)",
+        "models/mesh.py": "< MESH_ADJACENT_RATIO_LIMIT",
+        "extractors/aggregator.py": "worst < 3.0",
+        "extractors/mesh_extractor.py": "worst_ratio < 3.0",
+        "section_builders/utils.py": "within_limit(0.8, uc)",
+    }
+    for module, comparison in expected.items():
+        row = rows[f"{sub}/{module}"]
+        line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert comparison in line, (row, line)

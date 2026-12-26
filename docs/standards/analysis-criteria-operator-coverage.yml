@@ -37,6 +37,10 @@
 # and download rate limits (examples_integration/*downloader.py:80).
 # The search finds no hit in format_converter, model_generator, post_process, preprocess,
 # semantic_diff or utils.
+# reporting also excludes the section builders that pass within_limit on to uc_colour
+# (design_checks.py, executive_summary.py: covered by the utils.py row), the overall
+# verdict, which only aggregates each check's shown_pass (models/report.py:52), and
+# display rounding against the limit (number_text, display_round).
 schema_version: 1
 search_command: >-
   grep -rnE "(<=|>=| < | > ).*(tol|tolerance|limit|allowable|threshold|criteri)|(tol|tolerance|limit|allowable|threshold)[a-z_]* *(<=|>=|<|>)"
@@ -67,6 +71,7 @@ packages:
       - src/digitalmodel/solvers/orcaflex/semantic_diff
       - src/digitalmodel/solvers/orcaflex/universal
       - src/digitalmodel/solvers/orcaflex/utils
+      - src/digitalmodel/solvers/orcaflex/reporting
   - path: src/digitalmodel/hydrodynamics/diffraction
     status: not-yet-enumerated
   - path: src/digitalmodel/solvers/openfoam
@@ -328,3 +333,42 @@ rows:
       rel_err <= band, rel_err = abs(rao_cfd - rao_ref) / rao_ref (local relative error, line 264)
     class: gap
     follow_up: 8286
+  - module: src/digitalmodel/solvers/orcaflex/reporting/models/design_checks.py
+    line: 20
+    operator: within_limit(self.uc, 1.0) from digitalmodel.common.limits
+    class: signed-by-design
+    reason: >-
+      The utilisation is a demand over an allowable, a non-negative ratio against a
+      positive upper limit; the signed comparison is the magnitude comparison. The
+      supplied pass_fail is kept only when it agrees (shown_pass, line 33).
+  - module: src/digitalmodel/solvers/orcaflex/reporting/models/mesh.py
+    line: 24
+    operator: "max_adjacent_ratio < MESH_ADJACENT_RATIO_LIMIT (3.0), PASS or WARNING"
+    class: signed-by-design
+    reason: >-
+      The adjacent segment length ratio is a non-negative mesh-quality measure against
+      a one-sided upper limit; only a high ratio is a defect, and the strict comparison
+      gives WARNING at the limit, as the docstring states.
+  - module: src/digitalmodel/solvers/orcaflex/reporting/extractors/aggregator.py
+    line: 157
+    operator: "worst < 3.0 (worst adjacent segment ratio), PASS or WARNING"
+    class: signed-by-design
+    reason: >-
+      Same one-sided ratio limit as models/mesh.py:24, written as the literal 3.0
+      (equal to MESH_ADJACENT_RATIO_LIMIT); the report shows shown_verdict, which
+      re-derives the verdict from the ratio and the constant.
+  - module: src/digitalmodel/solvers/orcaflex/reporting/extractors/mesh_extractor.py
+    line: 42
+    operator: "worst_ratio < 3.0 (worst adjacent segment ratio), PASS or WARNING"
+    class: signed-by-design
+    reason: >-
+      Same one-sided ratio limit as models/mesh.py:24, written as the literal 3.0
+      (equal to MESH_ADJACENT_RATIO_LIMIT); the report shows shown_verdict, which
+      re-derives the verdict from the ratio and the constant.
+  - module: src/digitalmodel/solvers/orcaflex/reporting/section_builders/utils.py
+    line: 87
+    operator: "not within_limit(0.8, uc) and within_limit(uc, 1.0) (bar colour bands)"
+    class: signed-by-design
+    reason: >-
+      Colour bands of a non-negative utilisation against positive upper bounds; they
+      colour a bar and set no verdict.

@@ -1,0 +1,1 @@
+- Criterion-operator coverage register: the `solvers/orcaflex/reporting` sub-package is enumerated (five signed-by-design rows: the design-check utilisation verdict, the three mesh adjacent-ratio verdicts and the utilisation colour bands); no criterion, limit or tolerance changes (#6960).
