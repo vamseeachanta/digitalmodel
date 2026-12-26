@@ -80,7 +80,8 @@ def test_extract_hydro_passes_excel_path(monkeypatch, tmp_path):
     assert _run(monkeypatch, "extract", "--type", "hydro", "--input", str(src),
                 "--output", str(tmp_path)) == 0
     assert rec.calls == [((), {"excel_path": str(src),
-                               "output_dir": str(tmp_path)})]
+                               "output_dir": str(tmp_path),
+                               "strict": True})]
 
 
 def test_extract_mooring_uses_given_paths(monkeypatch, tmp_path):
@@ -92,7 +93,7 @@ def test_extract_mooring_uses_given_paths(monkeypatch, tmp_path):
     for name in ("extract_chain_database", "extract_wire_database",
                  "extract_line_database"):
         monkeypatch.setattr(extract_mooring, name,
-                            lambda excel, csv: seen.append((excel, csv)) or 1)
+                            lambda excel, csv, **kw: seen.append((excel, csv)) or 1)
     out = tmp_path / "out"
     assert _run(monkeypatch, "extract", "--type", "mooring", "--input", str(src),
                 "--output", str(out)) == 0
@@ -111,7 +112,8 @@ def test_extract_refuses_missing_input(monkeypatch, tmp_path, kind):
 def test_validate_phase2_passes_output(monkeypatch, tmp_path):
     from digitalmodel.marine_ops.marine_analysis.validation import validate_phase2
 
-    rec = _recorder()
+    rec = type("Rec", (_Recorder,), {
+        "calls": [], "run_complete_validation": lambda self: True})
     monkeypatch.setattr(validate_phase2, "Phase2Validator", rec)
     assert _run(monkeypatch, "validate", "--phase", "2",
                 "--output", str(tmp_path)) == 0
