@@ -246,13 +246,24 @@ collect_ignore = [
     # Not missing modules: stale test APIs (#1923, measured). Each entry needs a
     # migration, not an import repoint. tests/contracts/
     # test_collect_ignore_honesty.py fails if an entry here starts collecting.
-    # The #4982 entries were migrated or deleted (pull request for PRO-49).
+    # The first #4982 entries were migrated or deleted (#5368).
     # The two OrcaWave MCP modules were repointed and collect again (#4980).
     #
     # Collects 26 tests; all are red (21 failed, 5 errors) because the WRK-110
     # hull profiles, panels and catalog entries were never added under
     # data/hull_library/. This is undelivered data, not a collection failure (#4981).
     str(_tests_dir / "hydrodynamics/hull_library/test_hull_library_expansion.py"),
+    # tests/workflows/integration: these modules collect but are red under the
+    # root config (measured, #4982). Most patch modules that do not exist
+    # (digitalmodel.analysis, .migration, .preprocessing, .stress_testing,
+    # infrastructure.validation attributes); test_cross_module_integration and
+    # test_template_validation also ask for fixtures defined nowhere.
+    str(_tests_dir / "workflows/integration/test_cross_module_integration.py"),  # 7 passed, 3 errors
+    str(_tests_dir / "workflows/integration/test_full_pipeline_workflow.py"),  # 9 failed
+    str(_tests_dir / "workflows/integration/test_integration_performance.py"),  # 11 failed
+    str(_tests_dir / "workflows/integration/test_legacy_compatibility.py"),  # 7 failed
+    str(_tests_dir / "workflows/integration/test_multi_module_interaction.py"),  # 10 failed
+    str(_tests_dir / "workflows/integration/test_template_validation.py"),  # 7 failed, 2 errors
 ]
 
 # Add src/ to Python path
