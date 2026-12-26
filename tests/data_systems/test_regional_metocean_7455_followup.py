@@ -199,3 +199,34 @@ def test_numpy_integer_depths_and_periods_are_accepted(catalogue):
     assert cases[2]["environment"]["wave"]["hs_m"]["value"] == 13.1
     assert type(cases[0]["load_case"]["return_period_years"]) is int
     assert type(cases[0]["environment"]["water_depth_m"]) is float
+
+
+# Round 2, point 1: the RP 2SK longitude cross-check is unchecked, so it sits
+# inside the assumed list and is never stated as fact.
+def test_rp_2sk_longitude_clause_is_inside_the_assumed_list(catalogue):
+    prefix = "assumed (from the 2026-06-18 transcription, not re-read): "
+    for rid in GOM:
+        status = catalogue.regions[rid]["applicability_status"]
+        assumed_list = status[len(prefix):]
+        assert ";" not in assumed_list
+        assert "and agreement of the longitude bounds with API RP 2SK" in assumed_list
+        assert "bounds agree with" not in status
+    (case,) = expand_metocean_cases(["gom_west"], return_periods_years=[100],
+                                    water_depths_m=[500.0], catalogue=catalogue)
+    assert "bounds agree with" not in case["environment"]["wave"]["hs_m"]["reason"]
+
+
+# Round 2, point 2: extreme_values runs one return-period guard, not two.
+def test_extreme_values_checks_the_return_period_once(catalogue, monkeypatch):
+    import digitalmodel.data_systems.regional_metocean as rm
+
+    calls = []
+    original = rm.validate.positive
+
+    def counting(name, value, *args, **kwargs):
+        calls.append(name)
+        return original(name, value, *args, **kwargs)
+
+    monkeypatch.setattr(rm.validate, "positive", counting)
+    assert extreme_values(catalogue, "gom_west", np.int32(100))["hs_m"]["value"] == 13.1
+    assert calls == ["return_period_years"]

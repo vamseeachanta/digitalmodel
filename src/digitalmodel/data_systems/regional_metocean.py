@@ -572,20 +572,12 @@ def extreme_values(
         raise RegionalMetoceanError("catalogue must come from load_regional_metocean")
     if not isinstance(region_id, str):
         raise RegionalMetoceanError(f"region_id must be text, got {region_id!r}")
-    try:
-        number = validate.positive("return_period_years", return_period_years)
-    except (TypeError, ValueError) as exc:
-        raise RegionalMetoceanError(str(exc)) from None
-    if not number.is_integer():
-        raise RegionalMetoceanError(
-            f"return_period_years must be a whole number of years, got {return_period_years!r}")
-    return_period_years = int(number)
+    return_period_years = _return_period(return_period_years)
     region = _region(catalogue, region_id)
     periods = region["return_periods_years"]
     if not periods:
         raise RegionalMetoceanError(
             f"{region_id}: no extremes listed ({NOT_ESTABLISHED}: {region['not_established']})")
-    return_period_years = _return_period(return_period_years)
     if return_period_years not in periods:
         raise RegionalMetoceanError(
             f"{region_id}: return period {return_period_years} years is not listed "
