@@ -1,0 +1,1 @@
+- `data/seawater_properties`: ITTC 7.5-02-01-03 (2011) Table 3 standard seawater density, viscosity and vapour pressure at 1 to 30 degC (35.16504 g/kg), with `load_seawater_properties`, `seawater_at` and `seawater_environment_cases` (#7314).
