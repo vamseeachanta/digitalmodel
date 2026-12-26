@@ -35,7 +35,8 @@ import numpy as np
 
 from digitalmodel.common.validate import (
     finite_values, in_range, non_negative, non_negative_values, positive)
-from digitalmodel.geotechnical.pile_axial_uwa05 import _mean_qc, _trapezoid
+from digitalmodel.geotechnical.pile_axial_uwa05 import (
+    _mean_qc, _shaft_grid, _trapezoid)
 
 SOURCE = ("Fugro-05, Kolk, Baaijens and Senders (2005), as restated in Prendergast, Gandina "
           "and Gavin (2020), Energies 13, 3128, Sec. 2.3, Eqs. 6-8 (shaft) and 13 (base)")
@@ -142,7 +143,8 @@ def fugro05_axial_capacity(depth_m, qc_kpa, sigma_v_kpa, *, outer_diameter_m: fl
     bottom = min(bottom, float(depth[-1]))
 
     tension = load_direction == "tension"
-    shaft_z = np.concatenate((depth[depth < length], [length]))
+    radius = fugro05_equivalent_radius_m(diameter, inner)
+    shaft_z = _shaft_grid(depth, length, (length - 4.0 * radius,))
     tau = fugro05_shaft_friction_kpa(np.interp(shaft_z, depth, qc),
                                      np.interp(shaft_z, depth, sigma_v), length - shaft_z,
                                      diameter, inner, tension=tension,
@@ -153,5 +155,5 @@ def fugro05_axial_capacity(depth_m, qc_kpa, sigma_v_kpa, *, outer_diameter_m: fl
     base = 0.0 if tension else (fugro05_base_resistance_kpa(qc_avg, are,
                                                             reference_stress_kpa=p_ref)
                                 * math.pi * diameter ** 2 / 4.0)
-    return Fugro05Capacity(load_direction, shaft, base, shaft + base, are,
-                           fugro05_equivalent_radius_m(diameter, inner), qc_avg, p_ref)
+    return Fugro05Capacity(load_direction, shaft, base, shaft + base, are, radius, qc_avg,
+                           p_ref)
