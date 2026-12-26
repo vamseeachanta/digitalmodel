@@ -16,9 +16,9 @@ Comparators, none importing the extraction script:
 - the eight MAP tendons against the printed node coordinates and the repeat
   angles 270 180 90 0 270 180 90;
 - vertical balance by hand: eight elastic bars (EA, unstretched length, wet
-  weight) against buoyancy minus weight. The catenary check of
-  ``fowt_static_checks`` does not converge for a vertical tendon (zero
-  horizontal span), so it is not used here.
+  weight) against buoyancy minus weight. The still-water solve of
+  ``fowt_static_checks`` is checked against the same balance in
+  test_fowt_vertical_tendon_7307.py.
 """
 from __future__ import annotations
 
@@ -134,7 +134,8 @@ def test_spec_carries_the_sources(spec, system):
     assert hull["mass"] == pytest.approx(system["system"]["mass"]["value"] / 1000.0)
     assert hull["displaced_volume"] == 12179.6
     assert hull["centre_of_buoyancy"] == pytest.approx([0.0, 0.0, -23.945])
-    assert hull["other_quadratic_damping"] == [0.0] * 6
+    # Member drag only (AddBQuad is zero); values in test_barge_tlp_member_drag_7307.py.
+    assert hull["other_quadratic_damping"][2] == hull["other_quadratic_damping"][5] == 0.0
     assert spec["environment"]["water"]["depth"] == 200.0
     lines = spec["fowt"]["mooring_lines"]
     assert len(lines) == 8
@@ -148,7 +149,8 @@ def test_spec_carries_the_sources(spec, system):
 def test_source_note_states_the_departures(spec):
     note = spec["fowt"]["source_note"]
     assert "dd5feaa" in note and "not established" in note
-    assert "member drag (SimplCd 0.6, SimplAxCd 1.0 on the PropPot member) is not modelled" in note
+    assert "member strip-theory drag (SimplCd 0.6 on the PropPot member" in note
+    assert "member axial drag (SimplAxCd 1.0) is left out" in note
     assert "two at each azimuth" in note
 
 
