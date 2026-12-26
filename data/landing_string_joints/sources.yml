@@ -1,0 +1,30 @@
+# Row citation contract: schema.json#/$defs/citation defines every field.
+# Each data row references a key below through citation_id. Numbers are the
+# "New" column of each sheet, and "premium" is its "Premium, 80% remaining Body
+# Wall" column, in the sheet's own units (decimal commas read as points).
+# The sheets state their values are guidelines only; no sheet is added here.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  odfjell-dp-6625-04:
+    title: "Technical specifications DP-6.625-04: 6-5/8 in OD TWDP landing string, S-135, 6-5/8 in FH connections"
+    publisher: "Odfjell Technology"
+    url: "https://www.odfjelltechnology.com/wp-content/uploads/2024/01/dp-6625-04.pdf"
+    catalogue_number: "DP-6.625-04"
+    revision: "Docs. # 1060950, sheet dated 05.11.2018"
+    date: "2018-11-05"
+    page: "page 1"
+    table: "Description; Tube data; Connection data; Operational data"
+    source_class: "public_vendor_data_sheet"
+    reuse_terms: "Numerical values only, read from the free public PDF on 2026-12-25; equipment and serial numbers are not copied"
+  odfjell-dp-6625-05:
+    title: "Technical specifications DP-6.625-05: 6-5/8 in OD TWDP landing string, S-135, 6-5/8 in FH connections"
+    publisher: "Odfjell Technology"
+    url: "https://www.odfjelltechnology.com/wp-content/uploads/2024/01/dp-6625-05.pdf"
+    catalogue_number: "DP-6.625-05"
+    revision: "Docs. # 1061129, sheet dated 12.01.2015"
+    date: "2015-01-12"
+    page: "page 1"
+    table: "Description; Tube data; Connection data; Operational data"
+    source_class: "public_vendor_data_sheet"
+    reuse_terms: "Numerical values only, read from the free public PDF on 2026-12-25; equipment and serial numbers are not copied"

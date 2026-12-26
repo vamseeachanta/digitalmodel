@@ -445,6 +445,9 @@ def engine(
     elif basename == "lifting_lug":
         from digitalmodel.lifting_lug.workflow import router as lifting_lug
 
+        from digitalmodel.common.block_keys import refuse_unknown_block_keys
+
+        refuse_unknown_block_keys(cfg_base, "lifting_lug")  # #5415
         cfg_base = lifting_lug(cfg_base)
     elif basename == "weld_fatigue":
         from digitalmodel.fatigue.weld_fatigue_quickcheck import router as weld_fatigue
@@ -459,6 +462,9 @@ def engine(
     elif basename == "weather_window":
         from digitalmodel.weather_window.workflow import router as weather_window
 
+        from digitalmodel.common.block_keys import refuse_unknown_block_keys
+
+        refuse_unknown_block_keys(cfg_base, "weather_window")  # #5415
         cfg_base = weather_window(cfg_base)
     elif basename == "platform_screen":
         from digitalmodel.naval_architecture.platform_screen import router as platform_screen
@@ -603,6 +609,9 @@ def engine(
             router as passing_ship,
         )
 
+        from digitalmodel.common.block_keys import refuse_unknown_block_keys
+
+        refuse_unknown_block_keys(cfg_base, "passing_ship")  # #5415
         cfg_base = passing_ship(cfg_base)
     elif basename == "passing_ship_forces":
         from digitalmodel.passing_ship_forces.workflow import (
@@ -798,16 +807,25 @@ def engine(
         from digitalmodel.geotechnical.cfg_workflows import AnchorCapacityWorkflow
 
         anchor_capacity = AnchorCapacityWorkflow()
+        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
+
+        refuse_unknown_geotechnical_keys(cfg_base, "anchor_capacity")  # #5415
         cfg_base = anchor_capacity.router(cfg_base)
     elif basename == "pile_capacity":
         from digitalmodel.geotechnical.cfg_workflows import PileCapacityWorkflow
 
         pile_capacity = PileCapacityWorkflow()
+        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
+
+        refuse_unknown_geotechnical_keys(cfg_base, "pile_capacity")  # #5415
         cfg_base = pile_capacity.router(cfg_base)
     elif basename == "scour":
         from digitalmodel.geotechnical.cfg_workflows import ScourWorkflow
 
         scour = ScourWorkflow()
+        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
+
+        refuse_unknown_geotechnical_keys(cfg_base, "scour")  # #5415
         cfg_base = scour.router(cfg_base)
         # Inputs the scour screen does not read, beside the result (#5415, PRO-107).
         if isinstance(cfg_base.get("scour"), dict):
@@ -820,6 +838,9 @@ def engine(
         )
 
         mudmat = MudmatBearingCapacityWorkflow()
+        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
+
+        refuse_unknown_geotechnical_keys(cfg_base, "mudmat_bearing_capacity")  # #5415
         cfg_base = mudmat.router(cfg_base)
     elif basename == "slope_stability":
         from digitalmodel.geotechnical.slope_workflow import SlopeStabilityWorkflow
@@ -829,6 +850,9 @@ def engine(
         from digitalmodel.geotechnical.cfg_workflows import LiquefactionWorkflow
 
         liquefaction = LiquefactionWorkflow()
+        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
+
+        refuse_unknown_geotechnical_keys(cfg_base, "liquefaction")  # #5415
         cfg_base = liquefaction.router(cfg_base)
     elif basename == "response_spectrum":
         from digitalmodel.seismic.response_spectrum.workflow import (

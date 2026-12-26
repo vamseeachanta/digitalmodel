@@ -15,8 +15,13 @@
     "revision": "C"
   },
   {
-    "change": "check_collapse gained internal-pressure derating (#6015), and collapse_pressure now raises ValueError below a yield of about 17,302 psi, where the regime limits have no root or are out of order; this applies only to a derated Ypa, not to a catalogued grade. The example's collapse check is full evacuation without weight, so no calculated number or pass result of this example changed.",
-    "date": "2026-12-24",
+    "change": "The public function inventory now lists burst_collapse_limits.py (#7859, NOT_EVALUATED), which was added to the package after revision C, and casing_design.gas_column_gradient_psi_ft (#7909, NOT_EVALUATED), the real-gas column gradient that may replace the 0.1 psi/ft default. Section 10 digests now include burst_collapse_limits.py. No casing rating, load profile, design factor or pass result of this example changed.",
+    "date": "2026-12-25",
     "revision": "D"
+  },
+  {
+    "change": "check_collapse gained internal-pressure derating (#6015), and collapse_pressure now raises ValueError below a yield of about 17,302 psi, where the regime limits have no root or are out of order; this applies only to a derated Ypa, not to a catalogued grade. The example's collapse check is full evacuation without weight, so no calculated number or pass result of this example changed.",
+    "date": "2026-12-26",
+    "revision": "E"
   }
 ]

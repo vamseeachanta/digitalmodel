@@ -80,6 +80,11 @@ def spudcan_clay_profile(
                            water_unit_weight_source=water_unit_weight_source, soils=soils)
     except MudmatSoilError as exc:
         raise SpudcanSoilError(str(exc)) from None
+    if "su_gradient_kpa_per_m" in soil:
+        gap = soil["gaps"].get("total_unit_weight_n_per_m3", NOT_ESTABLISHED)
+        raise SpudcanSoilError(
+            f"{soil_id} is not evaluable, {NOT_ESTABLISHED}: the layered model takes one "
+            f"constant su and a unit weight per layer; total_unit_weight_n_per_m3: {gap}")
     su = soil["provenance"]["undrained_shear_strength_kpa"]
     top, bottom = _su_extent(su["depth_range"])
     if bottom_m > bottom:

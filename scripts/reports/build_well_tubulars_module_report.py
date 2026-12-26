@@ -24,12 +24,16 @@ CHANGES = [{
     "revision": "C", "date": "2026-12-23",
     "change": "Finding F2 is closed (#6275): IsotropicVmeEnvelope.compute now returns the burst root from axial compression to tension and the collapse root back on the same grid, so Table 5 has a burst and a collapse point at every axial force; for example point 4 changes from (-81,028.7 lbf, +16,874.0 psi) to (+729,258.7 lbf, +17,954.8 psi), and every point is now checked against hand values of the closed ellipse. The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B. Section 2 and the source list now name revision 141aa9f as the historical baseline of revisions A and B; the revision C calculation source is identified by the SHA-256 digests in section 10, because 141aa9f does not contain the revision C code. Table 5 labels zero axial force (points 2 and 7) none instead of tension. No casing rating, load profile, design factor or pass result of this example changed.",
 }, {
-    "revision": "D", "date": "2026-12-24",
+    "revision": "D", "date": "2026-12-25",
+    "change": "The public function inventory now lists burst_collapse_limits.py (#7859, NOT_EVALUATED), which was added to the package after revision C, and casing_design.gas_column_gradient_psi_ft (#7909, NOT_EVALUATED), the real-gas column gradient that may replace the 0.1 psi/ft default. Section 10 digests now include burst_collapse_limits.py. No casing rating, load profile, design factor or pass result of this example changed.",
+}, {
+    "revision": "E", "date": "2026-12-26",
     "change": "check_collapse gained internal-pressure derating (#6015), and collapse_pressure now raises ValueError below a yield of about 17,302 psi, where the regime limits have no root or are out of order; this applies only to a derated Ypa, not to a catalogued grade. The example's collapse check is full evacuation without weight, so no calculated number or pass result of this example changed.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "casing.py", "casing_design.py", "design_envelope.py",
     "tubing_design.py", "sucker_rod.py", "api_5c3_collapse.py",
+    "burst_collapse_limits.py",
 )] + [
     "scripts/reports/build_well_tubulars_module_report.py",
     "tests/reporting/test_well_tubulars_module_report.py",
@@ -59,6 +63,7 @@ INVENTORY = {
         "PressureProfile": "Piecewise-linear pressure [psi] against depth [ft]; numpy interpolation. Evaluated.",
         "fluid_column_profile": "Surface pressure plus 0.052 x density x depth [psi]. Evaluated.",
         "shut_in_tubing_pressure": "Reservoir pressure minus gas gradient x depth [psi]. Evaluated.",
+        "gas_column_gradient_psi_ft": "Average real-gas column gradient (p_bh - WHP) / TVD [psi/ft] from well.gas_column. NOT_EVALUATED.",
         "tubing_leak_internal_profile": "Shut-in tubing pressure on the packer-fluid column [psi]. Evaluated.",
         "injection_internal_profile": "Surface pressure on the injected-fluid column, no friction [psi]. Evaluated.",
         "burst_external_profile": "Mud to TOC, mix water to outer shoe, pore gradient to TD [psi]. Evaluated.",
@@ -126,6 +131,12 @@ INVENTORY = {
         "equivalent_external_pressure": "Equivalent external pressure with internal pressure. NOT_EVALUATED.",
         "burst_pressure": "Internal yield pressure with wall tolerance. NOT_EVALUATED.",
         "fluid_column_pressure": "Pressure at the foot of a fluid column. NOT_EVALUATED.",
+    },
+    "burst_collapse_limits.py": {
+        "axial_wall_stress": "Axial wall stress Fa / pipe-body area [psi]. NOT_EVALUATED.",
+        "burst_limits": "Burst pressures by eleven closed-form limits [psi], with basis labels. NOT_EVALUATED.",
+        "timoshenko_collapse": "Timoshenko ring collapse with initial ovality [psi]. NOT_EVALUATED.",
+        "tamano_collapse": "Tamano collapse with ovality, eccentricity and residual stress [psi]. NOT_EVALUATED.",
     },
 }
 
@@ -358,7 +369,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <p>One finding remains open. F1: the triaxial check always uses the tubing-leak case, although the docstring says it uses the governing burst case; called on the governing frac case, the same function returns DF {df_text(ft['min_design_factor'])} instead of {df_text(tri['min_design_factor'])}. Finding F2 is closed in revision C: <code>IsotropicVmeEnvelope.compute</code> now returns a burst and a collapse point at every axial force (Table 5). Both are described in section 8.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package rates API casing and tubing products, builds triaxial envelopes, checks production casing and tubing against well load cases and checks sucker rods on a modified Goodman diagram. Historical baseline revision (revisions A and B): <code>{REVIEWED_REVISION}</code>; the revision D calculation source is the package source given by the SHA-256 digests in section 10, which that baseline does not produce [S]. This report evaluates the casing ratings in <code>casing.py</code> and the production-casing checks in <code>casing_design.py</code>, and probes the isotropic VME envelope (Table 5). Every other public symbol is inventoried in section 4 and marked NOT_EVALUATED.</p>
+<p>The package rates API casing and tubing products, builds triaxial envelopes, checks production casing and tubing against well load cases and checks sucker rods on a modified Goodman diagram. Historical baseline revision (revisions A and B): <code>{REVIEWED_REVISION}</code>; the revision E calculation source is the package source given by the SHA-256 digests in section 10, which that baseline does not produce [S]. This report evaluates the casing ratings in <code>casing.py</code> and the production-casing checks in <code>casing_design.py</code>, and probes the isotropic VME envelope (Table 5). Every other public symbol is inventoried in section 4 and marked NOT_EVALUATED.</p>
 <p>Related evidence is linked, not repeated: the <a href="../../../../src/digitalmodel/well/tubulars/docs/agent-pack.md">module knowledge pack</a> holds input contracts, source citations and test inventory; the <a href="../../../../src/digitalmodel/well/tubulars/docs/worked-tubular-stress-invariants.md">tubular stress invariants worked note</a> covers the envelope stress identities; the <a href="../pipe_capacity/README.md">pipe-capacity worked example</a> covers pipeline section properties and does not overlap [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>[H] defines every well input as a synthetic arithmetic value for this calculation only; no project well, operator practice or product selection is implied. The product (grade, OD, nominal weight) is chosen because the module and its tests already use it as their worked example; its wall and yield come from the module's own catalog [S].</p>
@@ -410,7 +421,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <details id="changes-panel"><summary>Engineering changes</summary><p>{escape(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Independent hand arithmetic in section 5 from the stated synthetic inputs; repeated in the dedicated test without importing implementation constants.</li>
-<li>[S] Public package source: historical baseline revision <code>{REVIEWED_REVISION}</code> (revisions A and B), plus later main changes, including the revision C change (#6275). The exact hashes that follow identify the calculation source; the baseline revision alone does not reproduce Table 5 or these hashes. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
+<li>[S] Public package source: historical baseline revision <code>{REVIEWED_REVISION}</code> (revisions A and B), plus later main changes, including the revision C change (#6275), the revision D inventory update (#7859, #7909) and the revision E collapse change (#6015). The exact hashes that follow identify the calculation source; the baseline revision alone does not reproduce Table 5 or these hashes. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
 <li>[W] Linked repository evidence: module knowledge pack, tubular stress invariants note and the pipe-capacity worked example.</li>
 <li>[T] <code>tests/reporting/test_well_tubulars_module_report.py</code> (independent oracle, finding probes, negative controls, replay, rebuild, manifest and links). Test outcomes belong to the delivery record; running the builder does not assert a passing test run.</li></ul>
 <p>No external source is cited: every number is computed by the builder from the public API, derived by hand above, or marked as implemented or NOT_EVALUATED.</p>
@@ -467,7 +478,7 @@ def build(scratch, output_dir):
     manifest = {
         "schema_version": 1, "reviewed_source_revision": REVIEWED_REVISION,
         "reviewed_source_revision_role": "historical baseline",
-        "calculation_source": "The files and digests under sources identify the source: the baseline plus later main changes, including revision C (#6275) and revision D (#6015).",
+        "calculation_source": "The files and digests under sources identify the source: the baseline plus later main changes, including revision C (#6275), revision D (#7859, #7909) and revision E (#6015).",
         "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
         "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},

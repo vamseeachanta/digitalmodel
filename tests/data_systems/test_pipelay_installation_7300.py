@@ -2,8 +2,8 @@
 # Licensed under the MIT License. See LICENSE file for details.
 """Pipelay installation catalogue, loader and case generator (#7300).
 
-Comparator: every catalogue value is re-read here from the public Orcina E01,
-E02 and E03 model files held in this repository, which use the OrcaFlex SI
+Comparator: every catalogue value is re-read here from the public Orcina E01 to E04
+model files held in this repository, which use the OrcaFlex SI
 unit system (m, te, kN), and converted with exact factors (1 te = 1000 kg,
 1 kN = 1000 N). Section properties are checked against hand values for a
 250 mm OD x 15 mm wall pipe (A = pi/4 (0.25^2 - 0.22^2) = 0.0110741 m^2,
@@ -35,6 +35,10 @@ SOURCES = {
                                      "Laypipe", "Pipe Tensioner1"),
     "e03-detailed-hinged-stinger": ("E03/E03 Detailed hinged stinger",
                                     "250mm OD x 15mm WT Steel Pipe", "Tensioner"),
+    "e04-articulated-stinger": ("E04/E04 Articulated stinger",
+                                "250mm OD x 15mm WT Steel Pipe", None),
+    "e01-explicit-stinger": ("E01/E01 Explicit geometry stinger",
+                             "250mm OD x 15mm WT Steel Pipe", None),
 }
 
 
@@ -85,7 +89,7 @@ def _expected(row_id):
                  "youngs_modulus_pa": float(pipe["E"]) * KN,
                  "poisson_ratio": pipe["PoissonRatio"],
                  "coating_thickness_m": pipe["CoatingThickness"]},
-        "contents_density_kg_m3": line["ContentsDensity"] * TE,
+        **_contents(line),
         "line_length_m": length,
         "vessel_end": {"x_m": connection[0][1], "z_m": connection[0][3],
                        "declination_deg": connection[0][5]},
@@ -100,6 +104,17 @@ def _expected(row_id):
             "current_reference_speed_m_s": env["RefCurrentSpeed"],
             "current_direction_deg": env["RefCurrentDirection"]},
     }
+
+
+def _contents(line):
+    """Contents of the Pipe line: uniform density, or free flooding (E04)."""
+    if line["ContentsMethod"] == "Free flooding":
+        # Free flooding: the line fills with sea water below the surface, so no
+        # contents density is stated in the model.
+        assert "ContentsDensity" not in line
+        return {"contents_method": "free_flooding", "contents_density_kg_m3": None}
+    assert line["ContentsMethod"] == "Uniform"
+    return {"contents_density_kg_m3": line["ContentsDensity"] * TE}
 
 
 def _simple_support_path(obj):
@@ -160,6 +175,48 @@ def test_spot_values(rows):
     assert rows["e03-detailed-hinged-stinger"]["stinger"]["radius_m"] is None
     assert rows["e03-detailed-hinged-stinger"]["tensioner_set_tension_n"] == 150_000.0
     assert rows["e02-hinged-stinger-piggyback"]["pipe"]["outer_diameter_m"] == 0.3
+    # E04 07_lines.yml, "Pipe": End A on Vessel1 at x = -30 m, z = 7.5 m, declination 90 deg;
+    # sections 150 + 153.776 + 100 + 300 m; ContentsMethod "Free flooding"; no winch.
+    e04 = rows["e04-articulated-stinger"]
+    assert e04["stinger_type"] == "articulated"
+    assert e04["line_length_m"] == pytest.approx(703.776, rel=1e-12)
+    assert e04["vessel_end"] == {"x_m": -30.0, "z_m": 7.5, "declination_deg": 90.0}
+    assert e04["contents_method"] == "free_flooding"
+    assert e04["contents_density_kg_m3"] is None
+    assert e04["tensioner_set_tension_n"] is None
+    assert e04["stinger"]["radius_m"] is None
+    # E04 03_environment.yml: JONSWAP Hs 1.5 m, Tz 8 s from 180 deg; current 0.5 m/s at 180 deg.
+    assert e04["source_environment"]["wave"] == {
+        "type": "JONSWAP", "hs_m": 1.5, "tz_s": 8.0, "direction_deg": 180.0}
+    assert e04["source_environment"]["current_reference_speed_m_s"] == 0.5
+
+
+def test_e01_explicit_geometry_stinger(rows):
+    # E01 Explicit geometry stinger, 06_vessels.yml "Vessel1": SupportGeometrySpecification
+    # Explicit, 13 supports (4 on "Vessel Supports Origin", 9 on "Stinger Supports Origin"),
+    # so no bend radius is stated. 07_lines.yml "Pipe": End A on Vessel1 at x = -30 m,
+    # z = 10.325 m, declination 90 deg; sections 120 + 205 + 50 + 220 m; no winch.
+    explicit = rows["e01-explicit-stinger"]
+    simple = rows["e01-simple-stinger"]
+    assert explicit["stinger_type"] == "explicit_geometry_rigid"
+    assert explicit["stinger"] == {"straight_length_m": None, "curved_length_m": None,
+                                   "radius_m": None}
+    assert explicit["explicit_support_count"] == 13
+    vessel = _model(SOURCES["e01-explicit-stinger"][0], "06_vessels.yml")["Vessels"][0]
+    assert vessel["SupportGeometrySpecification"] == "Explicit"
+    assert len(vessel["Supports"]) == explicit["explicit_support_count"]
+    assert explicit["line_length_m"] == 595.0
+    assert explicit["vessel_end"] == {"x_m": -30.0, "z_m": 10.325, "declination_deg": 90.0}
+    assert explicit["tensioner_set_tension_n"] is None
+    # Same pipe, depth, sea state and current as the simple-geometry variant.
+    for key in ("pipe", "water_depth_m", "source_environment", "seabed"):
+        assert explicit[key] == simple[key], key
+    spec = pipelay_cases.base_case_spec("e01-explicit-stinger", DIRECTORY)
+    validate_case_spec(spec)
+    assert spec["basis"]["status"] == "cited"
+    assert spec["structure"]["explicit_support_count"] == 13
+    assert "explicit_support_count" not in pipelay_cases.base_case_spec(
+        "e01-simple-stinger", DIRECTORY)["structure"]
 
 
 def test_line_type_section_properties_match_hand_values(rows):
@@ -185,6 +242,12 @@ def test_base_case_spec_is_cited_and_schema_valid():
     assert spec["environment"]["water_depth_m"] == 100.0
     e01 = pipelay_cases.base_case_spec("e01-simple-stinger", DIRECTORY)
     assert e01["structure"]["tensioner_note"].startswith("not established")
+    assert e01["structure"]["contents_method"] == "uniform"
+    e04 = pipelay_cases.base_case_spec("e04-articulated-stinger", DIRECTORY)
+    validate_case_spec(e04)
+    assert e04["structure"]["stinger_type"] == "articulated"
+    assert e04["structure"]["contents_method"] == "free_flooding"
+    assert e04["structure"]["contents_density_kg_per_m3"] is None
 
 
 def test_worked_matrix_three_depths_three_sea_states_two_sizes():
@@ -230,6 +293,17 @@ def test_rejects_inner_diameter_not_below_outer(tmp_path):
     directory = _copy(tmp_path)
     _edit(directory, lambda d: d["records"][0]["pipe"].update(inner_diameter_m=0.25))
     with pytest.raises(CatalogueValidationError, match="inner diameter"):
+        pipelay_cases.load_pipelay_installation(directory)
+
+
+def test_rejects_contents_density_that_disagrees_with_method(tmp_path):
+    directory = _copy(tmp_path)
+    _edit(directory, lambda d: d["records"][3].update(contents_density_kg_m3=1025.0))
+    with pytest.raises(CatalogueValidationError, match="free flooding"):
+        pipelay_cases.load_pipelay_installation(directory)
+    directory = _copy(tmp_path / "second")
+    _edit(directory, lambda d: d["records"][0].update(contents_density_kg_m3=None))
+    with pytest.raises(CatalogueValidationError, match="uniform contents"):
         pipelay_cases.load_pipelay_installation(directory)
 
 
