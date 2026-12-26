@@ -493,9 +493,9 @@ class LinesBuilder(BaseBuilder):
         the coating of its segments, which must all be the same.
 
         General-category sections at End A (a tensioner slider, #7300) must
-        lie on the supported stinger arc. Their own submerged weight
-        (mass per length less the displaced water of their OD) acts over their
-        drop on the arc, so the touchdown horizontal tension is
+        lie on the level firing line and the supported stinger arc. Their own
+        submerged weight (mass per length less the displaced water of their
+        OD) acts over their drop on the arc (none on the level firing line), so the touchdown horizontal tension is
         T - sum(w_i * dz_i) over the arc and the suspended pipe. The pipe
         weight sets the suspended catenary. A General-category section
         anywhere else is refused.
@@ -516,10 +516,14 @@ class LinesBuilder(BaseBuilder):
         while leading < len(pipe.segments) and pipe.segments[leading].type in general:
             leading += 1
         slider_length = sum(segment.length for segment in pipe.segments[:leading])
-        if slider_length > arc:
+        # End A sits firing_line_length ahead of the curve (_slay_endpoints):
+        # the line runs that far level before it reaches the arc.
+        level = stinger.firing_line_length
+        if slider_length > level + arc:
             raise ValueError(
                 f"S-lay seed takes the End A General-category sections ({slider_length} m) "
-                f"as supported on the stinger arc ({arc} m); they extend beyond it, so the "
+                f"as supported on the level firing line ({level} m) and the stinger arc "
+                f"({arc} m); they extend beyond it, so the "
                 "seed is not established: give the End B position (slay_end_b_x)")
         water = self.spec.environment.water.density
         slider_drop_weight = 0.0
@@ -529,9 +533,11 @@ class LinesBuilder(BaseBuilder):
             w = (line_type.mass_per_length
                  - water * math.pi / 4 * line_type.outer_diameter**2) * G_STANDARD
             end = start + segment.length
-            slider_drop_weight += w * radius * (math.cos(start / radius) - math.cos(end / radius))
+            on_arc = (max(0.0, start - level), max(0.0, end - level))
+            slider_drop_weight += w * radius * (math.cos(on_arc[0] / radius)
+                                                - math.cos(on_arc[1] / radius))
             start = end
-        slider_drop = radius * (1 - math.cos(slider_length / radius))
+        slider_drop = radius * (1 - math.cos(max(0.0, slider_length - level) / radius))
         # Only the coating of the segments counts, not every listed weight
         # coating (#4954); segments with different coatings are refused.
         for thickness, coating_density in self._uniform_coating_layers("S-lay seed",

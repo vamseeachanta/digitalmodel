@@ -60,10 +60,12 @@ def _hand_span(spec):
     w_slider = (slider.mass_per_length
                 - rho * math.pi / 4 * slider.outer_diameter**2) * G_STANDARD
     slider_length = pipe.segments[0].length
+    level = stinger.firing_line_length
     radius = stinger.radius
     arc = sum(s.length for s in stinger.sections)
     height = spec.environment.water.depth + stinger.origin_position[2]
-    dz_slider = radius * (1 - math.cos(slider_length / radius))
+    # The slider runs first along the level firing line, then onto the arc.
+    dz_slider = radius * (1 - math.cos(max(0.0, slider_length - level) / radius))
     horizontal = (spec.equipment.tensioner.tension_value - w_slider * dz_slider
                   - w_pipe * (height - dz_slider))
     a = horizontal / w_pipe
@@ -77,6 +79,16 @@ def _hand_span(spec):
 def test_seed_places_end_b_with_a_leading_slider_section():
     spec = _e02_spec()
     end_a_x = spec.equipment.stinger.origin_position[0] + spec.equipment.stinger.firing_line_length
+    assert _end_b(spec) == pytest.approx(end_a_x - _hand_span(spec), abs=1e-3)
+
+
+@pytest.mark.parametrize("level", [10.0, 20.0, 30.0])
+def test_slider_on_the_level_firing_line_has_no_arc_drop_there(level):
+    spec = _e02_spec()
+    spec.equipment.stinger.firing_line_length = level
+    # A heavier slider than the source's, so its drop moves End B by metres.
+    spec.pipeline.general_line_types[0].mass_per_length = 2.0
+    end_a_x = spec.equipment.stinger.origin_position[0] + level
     assert _end_b(spec) == pytest.approx(end_a_x - _hand_span(spec), abs=1e-3)
 
 
@@ -113,5 +125,10 @@ def test_seed_refuses_a_slider_section_away_from_end_a():
 def test_seed_refuses_a_slider_longer_than_the_stinger_arc():
     spec = _e02_spec()
     spec.pipeline.segments[0].length = 41.0
+    with pytest.raises(ValueError, match="stinger arc"):
+        _end_b(spec)
+    spec.equipment.stinger.firing_line_length = 1.0
+    _end_b(spec)  # 41 m fits on a 1 m firing line plus the 40 m arc
+    spec.pipeline.segments[0].length = 41.5
     with pytest.raises(ValueError, match="stinger arc"):
         _end_b(spec)
