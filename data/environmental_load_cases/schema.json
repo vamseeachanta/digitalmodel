@@ -5,7 +5,7 @@
   "additionalProperties": false,
   "required": ["schema_version", "database", "units", "return_period_rules",
                "combination_rules", "direction_count_rules", "associated_return_period_rules",
-               "alignment_rules", "not_established"],
+               "alignment_rules", "dominant_effect_candidate_rules", "not_established"],
   "properties": {
     "schema_version": {"const": 1},
     "database": {"const": "environmental_load_cases"},
@@ -92,6 +92,32 @@
           "wave_relative_to_bow_deg": {"type": "number", "minimum": 0, "maximum": 180},
           "wind_relative_to_wave_deg": {"type": "number", "minimum": 0, "maximum": 180},
           "current_relative_to_wave_deg": {"type": "number", "minimum": 0, "maximum": 180}
+        }
+      }
+    },
+    "dominant_effect_candidate_rules": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "status", "citation_id", "application", "dominant",
+                     "dominant_return_period_years", "other_effects"],
+        "properties": {
+          "id": {"$ref": "#/$defs/identifier"},
+          "status": {"$ref": "#/$defs/status"},
+          "citation_id": {"$ref": "#/$defs/identifier"},
+          "application": {"$ref": "#/$defs/text"},
+          "dominant": {"enum": ["squall_wind", "current"]},
+          "dominant_return_period_years": {"type": "integer", "minimum": 1},
+          "wave_basis": {"$ref": "#/$defs/text"},
+          "other_effects": {"oneOf": [
+            {"type": "object", "additionalProperties": false, "required": ["basis", "return_period_years"],
+             "properties": {"basis": {"const": "return_period"}, "return_period_years": {"type": "integer", "minimum": 1}}},
+            {"type": "object", "additionalProperties": false, "required": ["basis", "extent"],
+             "properties": {"basis": {"const": "absent"}, "extent": {"$ref": "#/$defs/text"}}},
+            {"type": "object", "additionalProperties": false, "required": ["basis", "probability"],
+             "properties": {"basis": {"const": "exceedance_probability"},
+                            "probability": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}}}
+          ]}
         }
       }
     },
