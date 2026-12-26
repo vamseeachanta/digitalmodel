@@ -184,9 +184,11 @@ class EnvironmentalForceResults:
     total_fx: float  # Total force longitudinal (N)
     total_fy: float  # Total force lateral (N)
     total_mz: float  # Total moment (N·m)
-    coefficients: OCIMFCoefficients  # Coefficients used
+    coefficients: OCIMFCoefficients  # Lookup at the wind direction (wind loads)
     conditions: EnvironmentalConditions  # Conditions used
     geometry: VesselGeometry  # Geometry used
+    # Lookup at the current direction: the coefficients of the current loads (#7849, F9)
+    current_coefficients: Optional[OCIMFCoefficients] = None
 
 
 class _CoefficientInterpolator:
@@ -397,7 +399,14 @@ class OCIMFDatabase:
 
         Note:
             Heading is normalized to 0-180 degrees (port/starboard symmetry)
+
+        Raises:
+            ValueError: a heading that is not a finite number, or a
+                displacement that is not a positive finite number; booleans
+                and text are refused (#7849, F8).
         """
+        heading = _checked(_v.finite, "heading", heading)
+        displacement = _checked(_v.positive, "displacement", displacement)
         # Normalize heading to 0-180 range (symmetry assumption)
         heading_norm = heading % 360
         if heading_norm > 180:
@@ -734,9 +743,14 @@ class EnvironmentalForces:
         total_fy = wind_fy + current_fy
         total_mz = wind_mz + current_mz
 
-        # Get coefficients for reference
+        # Coefficients for reference: the wind-direction lookup keeps its
+        # field; the current-direction lookup is the one the current loads use.
         coeffs = self.database.get_coefficients(
-            conditions.wind_direction,  # Use wind direction as primary
+            conditions.wind_direction,
+            displacement
+        )
+        current_coeffs = self.database.get_coefficients(
+            conditions.current_direction,
             displacement
         )
 
@@ -752,7 +766,8 @@ class EnvironmentalForces:
             total_mz=total_mz,
             coefficients=coeffs,
             conditions=conditions,
-            geometry=geometry
+            geometry=geometry,
+            current_coefficients=current_coeffs,
         )
 
     def plot_force_diagram(self, results: EnvironmentalForceResults,

@@ -934,6 +934,34 @@ def _added_mass_comparison(kind: str, tmp: Path) -> Probe:
     return Probe(page, _tr(page, "<td>End A</td><td>maximum_tension_kN</td>"))
 
 
+def _subsea_lowering(kind: str, tmp: Path) -> Probe:
+    from digitalmodel.workflows.subsea_lowering import assess_sweep, build_cases, build_report
+
+    def quantity(value, unit):
+        return {"value": value, "unit": unit, "source": "synthetic"}
+
+    basis = {
+        "basis_id": "b", "purpose": "illustrative", "model_sha256": "a" * 64,
+        "hs": [quantity(1, "m")], "tp": [quantity(6, "s")],
+        "wave_direction_deg": [{**quantity(0, "deg"),
+                                "convention": "orcaflex_global_propagation"}],
+        "criteria": [{"name": "hook_tension", "phase": p, "bound": "maximum",
+                      "limit": quantity(100, "kN")} for p in ("splash", "submerged", "landing")],
+    }
+    case = build_cases(basis)[0]
+    # Failed: 100.0004 kN against 100 kN in every phase. Missing: no landing metric.
+    phases = ("splash", "submerged", "landing") if kind == "failed" else ("splash", "submerged")
+    record = {
+        "case_id": case["case_id"], "basis_id": "b", "model_sha256": "a" * 64,
+        "solver_version": "not-run", "kind": "illustrative",
+        "sea_state": {k: case[k] for k in ("hs_m", "tp_s", "wave_direction_deg")},
+        "metrics": [{"name": "hook_tension", "phase": p, "unit": "kN", "value": 100.0004}
+                    for p in phases],
+    }
+    page = build_report(basis, assess_sweep(basis, [record]), date="2026-12-26")
+    return Probe(page, _tr(page, "<td>landing</td>"))
+
+
 _VALIDATION_REPORTERS = (
     "digitalmodel.solvers.orcaflex.modular_input_validation.reporters"
 )
@@ -1149,6 +1177,12 @@ WRITERS: tuple[Writer, ...] = (
         ("render_html", "_findings", "_summary_rows"),
         _added_mass_comparison,
     ),
+    Writer(
+        "subsea structure lowering screening report",
+        "digitalmodel.workflows.subsea_lowering",
+        ("build_report", "_value_text", "_verdict_text"),
+        _subsea_lowering,
+    ),
 )
 
 
@@ -1262,7 +1296,6 @@ EXCLUDED: dict[str, str] = {
     "workflows/installation_pdf_appendices.py": _NOT_YET + "; PDF output",
     "workflows/installation_replay_report.py": _NOT_YET,
     "workflows/openfoam_batch_config.py": _DECK,
-    "workflows/subsea_lowering.py": _NOT_YET,
     "workflows/vessel_capability_report.py": _NOT_YET + "; renders through "
     "vessel_capability_layout (probed above)",
     "workflows/vessel_capability_snapshot.py": _NOT_YET + "; renders through "
