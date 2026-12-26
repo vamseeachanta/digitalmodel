@@ -1,1 +1,2 @@
 - OCIMF environmental loading: `OCIMFDatabase.get_coefficients` refuses a NaN, infinite, boolean or text heading and a NaN, infinite, zero, negative or boolean displacement with a ValueError naming the input, instead of returning NaN or clamped coefficients (F8). `calculate_total_forces` also returns `current_coefficients`, the lookup at the current direction that its current loads use; `coefficients` stays the wind-direction lookup (F9) (#7849).
+- The `fpso-mooring-full` atlas is rebuilt for the `ocimf.py` change; its validation values move at round-off only (#7849).
