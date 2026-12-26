@@ -587,6 +587,41 @@ def test_report_records_revision_o_and_f32_f34():
         assert marker in text
 
 
+def test_report_f19_marks_not_public_and_identity_as_assumed():
+    """Revision Q: 'not public' and the DeepStar test identity are assumptions."""
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    changes = (REPORT / "changes.json").read_text(encoding="utf-8")
+    for body in (text, changes):
+        assert "Neither is a public document" not in body
+        assert "documents that are not public" not in body
+        assert "same DeepStar test" not in body
+    assert "Sec. 5.2 is not public" not in text
+
+    def item(anchor, end="</li>"):
+        start = text.index(anchor)
+        return text[start:text.index(end, start)]
+
+    f19 = item("<b>F19, open (revision I).</b>")
+    f31 = item("<b>F31, open (revision M).</b>")
+    rev_i = item("<p>Revision I adds <code>damping</code>.", "</p>")
+    table3 = item("<td><code>damping.DAMPING_RATIOS</code></td>", "</tr>")
+    for part in (f19, f31, rev_i, table3):
+        assert "assumed not public" in part, part[:80]
+    assert "ISOPE 2012" in f19
+    assert "assumed to be the test the document number cites" in f19
+    s9 = text[text.index('id="s9"'):text.index('id="s10"')]
+    assert "ISOPE 2012" in s9 and "F19" in s9
+    assert "assumed to be the test the document number cites" in s9
+    assert "assumed to be the cited one" in rev_i
+    ref = item("<li>[P] 2H Offshore")
+    url = "https://2hoffshore.com/knowledge/drilling-riser-structural-damping-test"
+    assert f'<a href="{url}">' in ref
+    assert "assumed to be the test the document number cites" in ref
+    q = [c for c in json.loads(changes) if c["revision"] == "Q"]
+    assert len(q) == 1 and "assumed to be the test the document number cites" in q[0]["change"]
+    assert "<td>Q</td>" in text
+
+
 def assert_integrity_oracle(data):
     """Revision P, integrity: screens by hand on synthetic SI inputs."""
     ig = data["integrity"]

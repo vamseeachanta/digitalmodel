@@ -40,7 +40,7 @@
     "revision": "H"
   },
   {
-    "change": "Adds damping: Rayleigh coefficients for a 1 % target at 0.05 Hz and 0.5 Hz and the modal damping they give, worked by hand; the target is returned at both frequencies and the minimum lies at their geometric mean. Fix F17: structural_damping_ratio raised KeyError for a material or joint type the table does not hold; it now raises ValueError naming the choices. Fix F18: the docstrings gave alpha and beta as dimensionless; they are now [1/s] and [s]. F19 (the tabulated damping ratios cite documents that are not public and are not re-read here) stays open.",
+    "change": "Adds damping: Rayleigh coefficients for a 1 % target at 0.05 Hz and 0.5 Hz and the modal damping they give, worked by hand; the target is returned at both frequencies and the minimum lies at their geometric mean. Fix F17: structural_damping_ratio raised KeyError for a material or joint type the table does not hold; it now raises ValueError naming the choices. Fix F18: the docstrings gave alpha and beta as dimensionless; they are now [1/s] and [s]. F19 (the tabulated damping ratios cite two document numbers that no public index lists, assumed not public, and are not re-read here) stays open.",
     "date": "2026-12-25",
     "revision": "I"
   },
@@ -78,5 +78,10 @@
     "change": "Adds integrity: effective tension, suspended top tension, elastic collapse pressure, tensile and combined utilisation and Palmgren-Miner annual damage, worked by hand on synthetic SI inputs. Records F37 and F38, fixed by #8296 (booleans read as 1; tensions and moments that overflowed to inf). Fix F39: an overflowing collapse pressure returned inf. Fix F40: an overflowing utilisation raised OverflowError. Fix F41: a boolean cycles to failure was read as 1 cycle, text raised TypeError, a missing key raised KeyError and an overflowing damage returned inf. Each now raises ValueError.",
     "date": "2026-12-26",
     "revision": "P"
+  },
+  {
+    "change": "Text only, after the after-merge read of revision I: F19 and F31 stated as fact that the cited DeepStar test report and design note are not public. Neither document number is found in a public index, so the report now marks this as assumed. F19 and section 9 name a published account of a DeepStar full-scale damping test of bare and buoyant joints (Drilling Riser Structural Damping Test, ISOPE 2012), assumed to be the test the document number cites, as the source to re-read for the six ratios. No number changes.",
+    "date": "2026-12-26",
+    "revision": "Q"
   }
 ]
