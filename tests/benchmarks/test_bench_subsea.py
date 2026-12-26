@@ -31,10 +31,7 @@ _spec.loader.exec_module(run)
 CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-KNOWN_GAPS: dict[str, str] = {
-    "seabed-ppg-to-kg-m3-exact-definition":
-        "#6147: PPG_TO_KG_M3 = 119.826426627972, exact 119.826427316897 (rel -5.75e-9)",
-}
+KNOWN_GAPS: dict[str, str] = {}
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
 
