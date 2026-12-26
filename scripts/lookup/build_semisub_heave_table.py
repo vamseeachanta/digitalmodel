@@ -5,7 +5,7 @@ Usage:
     python scripts/lookup/build_semisub_heave_table.py [--out reports/lookup/semisub_heave]
         [--docs docs/lookup/semisub_heave] [--workers 3]
 
-Writes the three tables (CSV, Parquet when pyarrow imports, meta JSON) and the
+Writes the four tables (CSV, Parquet when pyarrow imports, meta JSON) and the
 violation list to ``--out`` (ignored by git), and ``summary.json`` to ``--docs``.
 One process per table; the whole build takes a few minutes.
 """
@@ -21,11 +21,14 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import numpy as np
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from digitalmodel.lookup import check, save  # noqa: E402
 from digitalmodel.lookup import semisub_heave as sh  # noqa: E402
+from digitalmodel.naval_architecture.semisub_heave import _num  # noqa: E402
 
 DECKHAND = ROOT / "tests" / "lookup" / "data" / "semisub_heave_deckhand_cells.json"
 
@@ -59,7 +62,19 @@ def _random_point(table, rng):
     return p
 
 
+def _check_count(n):
+    if isinstance(n, bool) or not isinstance(n, int) or not 0 < n <= sys.maxsize:
+        raise ValueError("accuracy points must be a positive integer")
+
+
+def _stats(errors, prefix="rel"):
+    median, p90 = np.quantile(errors, [0.5, 0.9])
+    return {f"{prefix}_error_median": float(median), f"{prefix}_error_p90": float(p90),
+            f"{prefix}_error_max": max(errors)}
+
+
 def _accuracy(table, n_points, seed):
+    _check_count(n_points)
     rng = random.Random(seed)
     pts = [_random_point(table, rng) for _ in range(n_points)]
     t0 = time.perf_counter()
@@ -71,12 +86,11 @@ def _accuracy(table, n_points, seed):
     out = {"points": n_points, "lookup_us": t_lookup * 1e6, "direct_call_ms": t_direct * 1e3}
 
     def stats(pairs):
-        errs = sorted(abs(x - d) / abs(d) for x, d in pairs
-                      if math.isfinite(x) and math.isfinite(d) and d)
+        errs = [abs(x - d) / abs(d) for x, d in pairs
+                if math.isfinite(x) and math.isfinite(d) and d]
         if not errs:
             return None
-        return {"cells": len(errs), "rel_error_median": errs[len(errs) // 2],
-                "rel_error_p90": errs[int(0.9 * (len(errs) - 1))], "rel_error_max": errs[-1]}
+        return {"cells": len(errs), **_stats(errs)}
 
     for col in LOOKUP_COLUMNS:
         s = stats((r.values[col], d[col]) for r, d in zip(res, direct))
@@ -107,6 +121,7 @@ def _break_extent(violations):
 
 def build_one(name, out_dir, points, n_accuracy):
     """Build, check and save one table; return its summary and the rows at ``points``."""
+    _check_count(n_accuracy)
     t0 = time.perf_counter()
     base = sh.build_table(name, refine=False)
     t_base = time.perf_counter() - t0
@@ -150,8 +165,21 @@ def build_one(name, out_dir, points, n_accuracy):
     return name, summary, viol, rows
 
 
+def _tool_error(name, value, reference):
+    if name == "Tc_s" and reference is None and math.isnan(value):
+        return 0.0
+    value = _num(name, value, allow_zero=True)
+    reference = _num(name, reference, allow_zero=True)
+    if reference == 0:
+        if value == 0:
+            return 0.0
+        raise ValueError(f"{name} has a zero reference for a nonzero result")
+    return abs(value - reference) / abs(reference)
+
+
 def build_rao(out_dir, n_accuracy):
     """Build, check and save the RAO curve table; compare it with the live tool call."""
+    _check_count(n_accuracy)
     t0 = time.perf_counter()
     base = sh.build_rao_table(refine=False)
     table = sh.build_rao_table()
@@ -169,19 +197,14 @@ def build_rao(out_dir, n_accuracy):
         d = sh.rao_curve_cell(**p, **sh.RAO_HULL)["rao_m_m"]
         lin = sh.lookup_heave(table, ["rao_m_m"], **p).values["rao_m_m"]
         lg = 10.0 ** sh.lookup_heave(table, ["rao_log10"], **p).values["rao_log10"]
-        errs.append((abs(lin - d) / d, abs(lg - d) / d))
-
-    def stats(xs):
-        xs = sorted(xs)
-        return {"rel_error_median": xs[len(xs) // 2], "rel_error_p90": xs[int(0.9 * (len(xs) - 1))],
-                "rel_error_max": xs[-1]}
+        errs.append((abs(lin - d) / d, abs(lg - d) / d, abs(lin - d)))
 
     live = json.loads(DECKHAND.read_text(encoding="utf-8"))["live_call"]
     zeta = live["inputs"]["zeta"]
     worst = 0.0
     for r in live["rao_table"]:
         row = table[table.index[(float(r["period_s"]), zeta)]]
-        worst = max(worst, abs(row["rao_m_m"] - r["rao_m_m"]) / r["rao_m_m"])
+        worst = max(worst, _tool_error("rao_m_m", row["rao_m_m"], r["rao_m_m"]))
     summary = {
         "hull": sh.RAO_HULL,
         "build_seconds": t_build,
@@ -202,8 +225,10 @@ def build_rao(out_dir, n_accuracy):
         "period_nodes_within_1s_of_Tc": sum(1 for t in periods if abs(t - tc) <= 1.0),
         "period_nodes_within_1s_of_Tn": sum(1 for t in periods if abs(t - tn) <= 1.0),
         "period_nodes_5_to_10s": sum(1 for t in periods if 5.0 <= t <= 10.0),
-        "accuracy": {"points": n_accuracy, "rao_m_m": stats([e[0] for e in errs]),
-                     "rao_m_m via rao_log10": stats([e[1] for e in errs])},
+        "accuracy": {"points": n_accuracy, "rao_m_m": {
+                         **_stats([e[0] for e in errs]), **_stats([e[2] for e in errs], "abs"),
+                         "over_one_percent": sum(e[0] > 0.01 for e in errs)},
+                     "rao_m_m via rao_log10": _stats([e[1] for e in errs])},
         "live_tool_rao_table_max_rel_diff": worst,
     }
     return summary, viol
@@ -219,12 +244,7 @@ def _deckhand(rows):
         pairs = {"Aw_m2": c["waterplane_area_m2"], "added_mass_t": c["added_mass_t"],
                  "Tn_s": c["natural_period_s"], "Tc_s": c["cancellation_period_s"]}
         pairs.update({f"rao_T{int(t):02d}_m_m": v for t, v in c["rao_m_m"].items()})
-        diffs = {}
-        for k, v in pairs.items():
-            if v is None:  # the tool gives no cancellation period: the table holds NaN
-                diffs[k] = 0.0 if math.isnan(row[k]) else math.inf
-            else:
-                diffs[k] = abs(row[k] - v) / abs(v)
+        diffs = {k: _tool_error(k, row[k], v) for k, v in pairs.items()}
         for k, d in diffs.items():
             worst[k] = max(worst.get(k, 0.0), d)
         out.append({"table": c["table"], "inputs": c["inputs"], "tool_Tn_s": c["natural_period_s"],
@@ -240,6 +260,8 @@ def main(argv=None):
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--accuracy-points", type=int, default=300)
     args = ap.parse_args(argv)
+    if args.workers < 1 or not 0 < args.accuracy_points <= sys.maxsize:
+        ap.error("--workers and --accuracy-points must be positive")
     out, docs = Path(args.out), Path(args.docs)
     out.mkdir(parents=True, exist_ok=True)
     docs.mkdir(parents=True, exist_ok=True)

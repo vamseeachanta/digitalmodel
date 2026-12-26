@@ -31,8 +31,8 @@ midpoints, and a count has no midpoint. One table per count
 
 Axes (each table): ``D_c`` column diameter (m), ``b_p`` pontoon width (m),
 ``h_p`` pontoon height (m), ``T`` draught (m), ``Ca`` pontoon added-mass
-coefficient (-), ``zeta`` damping ratio (-). The module states no limits beyond
-positivity; the ranges cover usual semisubmersible proportions (see
+coefficient (-), ``zeta`` damping ratio (-). Members may touch without overlapping.
+The ranges are synthetic screening inputs (see
 ``docs/lookup/semisub_heave/README.md``).
 
 Invariants on every cell (:func:`invariants`):
@@ -43,9 +43,9 @@ Invariants on every cell (:func:`invariants`):
 3. ``T_n = 2 pi sqrt((m + a) / (rho g A_wp))`` with the hand values (relative
    1e-12): the module uses that form in every cell;
 4. more waterplane area never lengthens the period: the same hull with
-   ``D_c`` 0.1 % larger and the same mass and added mass has a period not
-   longer (paired probe in each cell), and along ``D_c`` with mass =
-   displacement the period does not rise;
+   fixed mass and added mass is probed with a 0.1 % diameter increase
+   (decrease if widening would overlap columns). Along the diameter axis
+   with mass equal to displacement the period does not rise;
 5. more mass never shortens the period: mass 0.1 % larger (paired probe), and
    along ``T`` (more displacement, same waterplane) the period does not fall;
 6. more added mass never shortens the period: ``C_a`` 0.1 % larger (paired
@@ -59,6 +59,7 @@ from __future__ import annotations
 
 import math
 from functools import lru_cache
+from numbers import Integral
 from typing import Mapping, Optional, Sequence
 
 from digitalmodel.lookup.invariants import Monotone, NoNaN, RowRule
@@ -68,6 +69,7 @@ from digitalmodel.naval_architecture.semisub_heave import (
     RHO_SEAWATER_T_M3,
     HeaveInput,
     Member,
+    _num,
     heave_screen,
 )
 
@@ -121,19 +123,22 @@ AXES = {
     "Ca": [0.5, 1.0, 1.5, 2.0, 2.5],
     "zeta": [0.005, 0.02, 0.05, 0.1, 0.2, 0.5],
 }
-_AXIS_ORDER = tuple(AXES)
 _RAO_COLS = tuple(f"rao_T{t:02.0f}_m_m" for t in RAO_PERIODS_S)
 
 
-def _f(x) -> float:
-    """Plain float of an axis value (NumPy scalars included); refuses booleans."""
+def _f(x, name) -> float:
+    """Check before conversion, including NumPy wrappers, as in the solver."""
     if isinstance(x, bool):
-        raise TypeError("a boolean is not a size")
-    return float(x)
+        raise TypeError(f"{name} must be a number, not a boolean")
+    value = _num(name, x)
+    if name == "D_c" and not 0 < value * value < math.inf:
+        raise ValueError("D_c gives an unrepresentable waterplane area")
+    return value
 
 
 def _count(n) -> int:
-    if isinstance(n, bool) or int(n) != n or int(n) not in COUNTS:
+    n = _num("n_columns", n)
+    if n not in COUNTS:
         raise ValueError(f"n_columns must be one of {COUNTS}, got {n!r}")
     return int(n)
 
@@ -148,12 +153,17 @@ def column_pitch(n_columns: int) -> float:
     return PONTOON_LENGTH_M / (_count(n_columns) // 2)
 
 
+def _dimensions(D_c, b_p, h_p, T):
+    D_c, b_p, h_p, T = _f(D_c, "D_c"), _f(b_p, "b_p"), _f(h_p, "h_p"), _f(T, "T")
+    if not h_p < T:
+        raise ValueError("h_p must be below the draught T: the columns must pierce the surface")
+    return D_c, b_p, h_p, T
+
+
 def members(n_columns: int, D_c: float, b_p: float, h_p: float, T: float) -> tuple:
     """Members of the twin-pontoon hull, still water at z = 0."""
     n = _count(n_columns)
-    D_c, b_p, h_p, T = _f(D_c), _f(b_p), _f(h_p), _f(T)
-    if not h_p < T:
-        raise ValueError("h_p must be below the draught T: the columns must pierce the surface")
+    D_c, b_p, h_p, T = _dimensions(D_c, b_p, h_p, T)
     L = pontoon_length(n)
     out = [Member(name=f"pontoon {s:+d}", x_m=0.0, y_m=s * PONTOON_Y_M, z_bottom_m=-T,
                   z_top_m=h_p - T, length_m=L, width_m=b_p) for s in (-1, 1)]
@@ -167,6 +177,8 @@ def members(n_columns: int, D_c: float, b_p: float, h_p: float, T: float) -> tup
 
 def _volume(n: int, D_c: float, b_p: float, h_p: float, T: float) -> float:
     """Displaced volume, m3 (an input: mass = displacement)."""
+    n = _count(n)
+    D_c, b_p, h_p, T = _dimensions(D_c, b_p, h_p, T)
     return n * math.pi * D_c ** 2 / 4.0 * (T - h_p) + 2.0 * pontoon_length(n) * b_p * h_p
 
 
@@ -175,13 +187,14 @@ def heave_input(n_columns: int, D_c: float, b_p: float, h_p: float, T: float, Ca
                 damping_kn_s_m: Optional[float] = None) -> HeaveInput:
     """The module input of one hull; ``mass_t`` defaults to the displacement."""
     n = _count(n_columns)
-    mass = RHO * _volume(n, _f(D_c), _f(b_p), _f(h_p), _f(T)) if mass_t is None else mass_t
-    return HeaveInput(members=members(n, D_c, b_p, h_p, T), mass_t=mass,
-                      damping_kn_s_m=damping_kn_s_m, pontoon_added_mass_coefficient=_f(Ca),
+    if mass_t is None:
+        mass_t = RHO * _volume(n, D_c, b_p, h_p, T)
+    return HeaveInput(members=members(n, D_c, b_p, h_p, T), mass_t=mass_t,
+                      damping_kn_s_m=damping_kn_s_m, pontoon_added_mass_coefficient=_f(Ca, "Ca"),
                       coefficient_source=COEFFICIENT_SOURCE)
 
 
-@lru_cache(maxsize=200_000)
+@lru_cache(maxsize=200_000, typed=True)
 def _undamped(n: int, D_c: float, b_p: float, h_p: float, T: float, Ca: float) -> dict:
     """Module results that do not depend on damping, with the three paired probes."""
     inp = heave_input(n, D_c, b_p, h_p, T, Ca)
@@ -196,8 +209,11 @@ def _undamped(n: int, D_c: float, b_p: float, h_p: float, T: float, Ca: float) -
         "has_cancellation": r.cancellation_period_s is not None,
     }
     # Paired probes: one input changed by PROBE_STEP, everything else held.
-    wider = heave_input(n, D_c * (1 + PROBE_STEP), b_p, h_p, T, Ca, mass_t=inp.mass_t)
-    probe = heave_screen(wider, ())
+    # At the touching limit, compare with a smaller waterplane to avoid overlap.
+    probe_d = D_c * (1 + PROBE_STEP)
+    if probe_d > column_pitch(n):
+        probe_d = D_c * (1 - PROBE_STEP)
+    probe = heave_screen(heave_input(n, probe_d, b_p, h_p, T, Ca, mass_t=inp.mass_t), ())
     out["Tn_aw_probe_s"] = probe.natural_period_s
     out["Aw_probe_m2"] = probe.waterplane_area_m2
     heavier = heave_input(n, D_c, b_p, h_p, T, Ca, mass_t=inp.mass_t * (1 + PROBE_STEP))
@@ -207,13 +223,16 @@ def _undamped(n: int, D_c: float, b_p: float, h_p: float, T: float, Ca: float) -
     return out
 
 
+def _log_rao(value):
+    return math.log10(_num("RAO", value))
+
+
 def heave_cell(D_c: float, T: float, b_p: float, h_p: float, Ca: float, zeta: float, *,
                n_columns: int) -> dict:
     """One cell: module results for the hull and its RAO at damping ratio ``zeta``."""
     n = _count(n_columns)
-    D_c, T, b_p, h_p, Ca, zeta = (_f(v) for v in (D_c, T, b_p, h_p, Ca, zeta))
-    if not math.isfinite(zeta) or zeta <= 0.0:
-        raise ValueError(f"zeta must be finite and positive, got {zeta!r}")
+    D_c, b_p, h_p, T = _dimensions(D_c, b_p, h_p, T)
+    Ca, zeta = _f(Ca, "Ca"), _f(zeta, "zeta")
     row = dict(_undamped(n, D_c, b_p, h_p, T, Ca))
     tn = row["Tn_s"]
     b = 2.0 * zeta * math.sqrt(row["stiffness_kn_m"] * (row["displacement_t"] + row["added_mass_t"]))
@@ -223,10 +242,10 @@ def heave_cell(D_c: float, T: float, b_p: float, h_p: float, Ca: float, zeta: fl
     row["Tn_damped_s"] = damped.natural_period_s
     for col, v in zip(_RAO_COLS, damped.rao_m_m):
         row[col] = v
-        # log10 columns interpolate better across the cancellation dip and resonance.
-        row[col.replace("_m_m", "_log10")] = math.log10(v) if v > 0 else -math.inf
+        # Store log10 as an alternative for the interpolation comparison.
+        row[col.replace("_m_m", "_log10")] = _log_rao(v)
     row["rao_res_m_m"] = damped.rao_m_m[-1]
-    row["rao_res_log10"] = math.log10(damped.rao_m_m[-1])
+    row["rao_res_log10"] = _log_rao(damped.rao_m_m[-1])
     # Hand values (the invariants).
     L = pontoon_length(n)
     aw = n * math.pi * D_c ** 2 / 4.0
@@ -239,12 +258,26 @@ def heave_cell(D_c: float, T: float, b_p: float, h_p: float, Ca: float, zeta: fl
     return row
 
 
-def _grid(overrides: Optional[Mapping[str, Sequence[float]]] = None) -> dict:
-    over = dict(overrides or {})
-    unknown = set(over) - set(AXES)
+def _grid(overrides: Optional[Mapping[str, Sequence[float]]] = None, axes=AXES) -> dict:
+    if overrides is None:
+        overrides = {}
+    if not isinstance(overrides, Mapping):
+        raise ValueError("grid must map axis names to sequences")
+    unknown = set(overrides) - set(axes)
     if unknown:
-        raise KeyError(f"unknown axes {sorted(unknown)}; the table axes are {list(AXES)}")
-    return {a: list(over.get(a, AXES[a])) for a in _AXIS_ORDER}
+        raise KeyError(f"unknown axes {sorted(unknown)}; the table axes are {list(axes)}")
+    for axis, nodes in overrides.items():
+        if isinstance(nodes, (str, bytes, bytearray, memoryview, Mapping)):
+            raise ValueError(f"{axis} must be a sequence of numeric nodes")
+    # sweep casts to float, which would erase the type of a flag or numeric text.
+    return {a: [_f(v, a) for v in overrides.get(a, values)] for a, values in axes.items()}
+
+
+def _check_options(refine, max_cells):
+    if not isinstance(refine, bool):
+        raise ValueError("refine must be a boolean")
+    if isinstance(max_cells, bool) or not isinstance(max_cells, Integral) or max_cells < 1:
+        raise ValueError("max_cells must be a positive integer")
 
 
 def build_table(
@@ -268,6 +301,9 @@ def build_table(
     n = COUNTS[TABLES.index(name)]
     if max_cells is None:
         max_cells = MAX_CELLS[name]
+    _check_options(refine, max_cells)
+    tn_tol = _num("tn_tol", tn_tol, allow_zero=True)
+    rao_log_tol = _num("rao_log_tol", rao_log_tol, allow_zero=True)
     table = sweep(heave_cell, _grid(grid), {"n_columns": n},
                   refine_tol={"Tn_s": tn_tol, "rao_res_log10": rao_log_tol}, refine=refine,
                   axis_scale={"zeta": "log"}, max_cells=max_cells)
@@ -294,7 +330,14 @@ def build_all(refine: bool = True, max_cells: Optional[Mapping[str, int]] = None
               grid: Optional[Mapping[str, Sequence[float]]] = None) -> dict:
     """All three tables, keyed by name."""
     caps = dict(MAX_CELLS)
-    caps.update(max_cells or {})
+    if max_cells is not None:
+        if not isinstance(max_cells, Mapping):
+            raise ValueError("max_cells must map table names to cell limits")
+        for name, limit in max_cells.items():
+            if name not in TABLES:
+                raise KeyError(f"unknown table {name!r}")
+            _check_options(refine, limit)
+            caps[name] = limit
     return {name: build_table(name, grid, refine=refine, max_cells=caps[name]) for name in TABLES}
 
 
@@ -316,15 +359,14 @@ def rao_curve_cell(period_s: float, zeta: float, *, n_columns: int, D_c: float, 
                    b_p: float, h_p: float, Ca: float) -> dict:
     """Heave RAO of one hull at wave period ``period_s`` (s) and damping ratio ``zeta``."""
     n = _count(n_columns)
-    period_s, zeta = _f(period_s), _f(zeta)
-    D_c, T, b_p, h_p, Ca = (_f(v) for v in (D_c, T, b_p, h_p, Ca))
-    if not math.isfinite(zeta) or zeta <= 0.0:
-        raise ValueError(f"zeta must be finite and positive, got {zeta!r}")
+    period_s, zeta = _f(period_s, "period_s"), _f(zeta, "zeta")
+    D_c, b_p, h_p, T = _dimensions(D_c, b_p, h_p, T)
+    Ca = _f(Ca, "Ca")
     hull = _undamped(n, D_c, b_p, h_p, T, Ca)
     b = 2.0 * zeta * math.sqrt(hull["stiffness_kn_m"] * (hull["displacement_t"] + hull["added_mass_t"]))
     r = heave_screen(heave_input(n, D_c, b_p, h_p, T, Ca, damping_kn_s_m=b), (period_s,))
     rao = r.rao_m_m[0]
-    return {"rao_m_m": rao, "rao_log10": math.log10(rao) if rao > 0 else -math.inf,
+    return {"rao_m_m": rao, "rao_log10": _log_rao(rao),
             "B_kn_s_m": b, "Tn_s": r.natural_period_s,
             "Tc_s": math.nan if r.cancellation_period_s is None else r.cancellation_period_s}
 
@@ -338,12 +380,13 @@ def build_rao_table(grid: Optional[Mapping[str, Sequence[float]]] = None, *,
     than ``log_tol`` (about 5 %), which crowds nodes into the cancellation dip
     and the resonance peak.
     """
-    over = dict(grid or {})
-    unknown = set(over) - set(RAO_AXES)
-    if unknown:
-        raise KeyError(f"unknown axes {sorted(unknown)}; the RAO table axes are {list(RAO_AXES)}")
-    g = {a: list(over.get(a, RAO_AXES[a])) for a in RAO_AXES}
-    fixed = dict(RAO_HULL if hull is None else hull)
+    _check_options(refine, max_cells)
+    log_tol = _num("log_tol", log_tol, allow_zero=True)
+    g = _grid(grid, RAO_AXES)
+    fixed = RAO_HULL if hull is None else hull
+    if not isinstance(fixed, Mapping) or set(fixed) != set(RAO_HULL):
+        raise ValueError(f"hull must specify {list(RAO_HULL)}")
+    fixed = {k: _count(v) if k == "n_columns" else _f(v, k) for k, v in fixed.items()}
     table = sweep(rao_curve_cell, g, fixed, refine_tol={"rao_log10": log_tol}, refine=refine,
                   axis_scale={"zeta": "log"}, max_cells=max_cells)
     table.meta.update({
@@ -359,23 +402,33 @@ def build_rao_table(grid: Optional[Mapping[str, Sequence[float]]] = None, *,
 
 def rao_invariants() -> list:
     """Invariants of the RAO curve table."""
-    return [NoNaN(("rao_m_m", "B_kn_s_m", "Tn_s"), name="no NaN or infinite output"),
+    return [NoNaN(("rao_m_m", "rao_log10", "B_kn_s_m", "Tn_s"), name="no NaN or infinite output"),
             Monotone("rao_m_m", "zeta", "non_increasing", rel_tol=EQUAL_REL_TOL,
                      name="rao_m_m non-increasing in zeta")]
 
 
 def _rel_equal(a: float, b: float, tol: float = EQUAL_REL_TOL) -> bool:
-    return abs(a - b) <= tol * abs(b)
+    try:
+        actual, reference = _num("actual", a), _num("reference", b)
+    except ValueError:
+        return False
+    return abs(actual - reference) <= tol * reference
 
 
 ALWAYS_DEFINED = ("displacement_t", "Aw_m2", "stiffness_kn_m", "added_mass_t", "Tn_s",
                   "B_kn_s_m", *_RAO_COLS, "rao_res_m_m", "Tn_hand_s", "Tn_aw_probe_s",
-                  "Tn_mass_probe_s", "Tn_added_probe_s")
+                  "Tn_mass_probe_s", "Tn_added_probe_s", "Aw_probe_m2", "Aw_hand_m2", "added_hand_t",
+                  "Tn_damped_s", "L_p_m", "rao_res_log10",
+                  *(col.replace("_m_m", "_log10") for col in _RAO_COLS))
 
 
 def invariants(name: Optional[str] = None) -> list:
     """The declared invariants (the same for every table)."""
-    out = [NoNaN(ALWAYS_DEFINED, name="no NaN or infinite output")]
+    if name is not None and name not in TABLES:
+        raise ValueError(f"name must be one of {TABLES}, got {name!r}")
+    out = [RowRule("no NaN or infinite output",
+                   lambda r: all(math.isfinite(r[k]) for k in ALWAYS_DEFINED)
+                   and (math.isfinite(r["Tc_s"]) if r["has_cancellation"] else math.isnan(r["Tc_s"])))]
     out.append(RowRule("A_wp = n pi D_c^2 / 4", lambda r: _rel_equal(r["Aw_m2"], r["Aw_hand_m2"]),
                        lambda r: f"{r['Aw_m2']!r} vs {r['Aw_hand_m2']!r}"))
     out.append(RowRule("a33 = 2 Ca rho pi/4 b_p^2 L_p",
@@ -385,8 +438,8 @@ def invariants(name: Optional[str] = None) -> list:
                        lambda r: _rel_equal(r["Tn_s"], r["Tn_hand_s"]),
                        lambda r: f"{r['Tn_s']!r} vs {r['Tn_hand_s']!r}"))
     out.append(RowRule("more waterplane (same mass) does not lengthen T_n",
-                       lambda r: r["Aw_probe_m2"] > r["Aw_m2"]
-                       and r["Tn_aw_probe_s"] <= r["Tn_s"],
+                       lambda r: (r["Aw_probe_m2"] > r["Aw_m2"] and r["Tn_aw_probe_s"] <= r["Tn_s"])
+                       or (r["Aw_probe_m2"] < r["Aw_m2"] and r["Tn_aw_probe_s"] >= r["Tn_s"]),
                        lambda r: f"{r['Tn_s']!r} -> {r['Tn_aw_probe_s']!r}"))
     out.append(RowRule("more mass does not shorten T_n",
                        lambda r: r["Tn_mass_probe_s"] >= r["Tn_s"],
@@ -415,14 +468,12 @@ def lookup_heave(table: Table, outputs: Optional[Sequence[str]] = None,
                  **point: float) -> LookupResult:
     """:func:`digitalmodel.lookup.lookup` that names a missing or non-finite input.
 
-    NumPy scalars are accepted; the point is converted to plain floats.
+    Positive coordinates beyond the grid are clamped and marked untrusted.
+    Fixed hull inputs must match. Request numeric outputs here and read the
+    categorical results from the returned flags.
     """
-    clean = {}
-    for a in table.inputs:
-        if a not in point:
-            raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
-        v = _f(point[a])
-        if not math.isfinite(v):
-            raise ValueError(f"{a} must be finite, got {point[a]!r}")
-        clean[a] = v
+    if outputs is not None and (isinstance(outputs, str) or not outputs
+                                or any(k not in table.outputs for k in outputs)):
+        raise ValueError("outputs must be a nonempty sequence of numeric output names")
+    clean = {a: _f(v, a) for a, v in point.items()}
     return lookup(table, clean, outputs)
