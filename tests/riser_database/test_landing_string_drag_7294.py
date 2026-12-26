@@ -155,3 +155,36 @@ def test_bad_axial_inputs_are_refused():
         _screen({**base, "axial": "tripping"})
     with pytest.raises(ValueError, match="rotat"):
         _screen({**base, "axial": "pick_up"}, torque_lbf_ft=40000.0)
+
+
+def test_slack_off_governs_below_the_section_top():
+    # 80 deg, mu 0.3: mu sin(theta) > cos(theta), so slacking off the tension
+    # falls going up and the bottom of the section carries more than the top.
+    res = _screen({"inclination_deg": 80.0, "friction_factor": 0.3, "axial": "slack_off"})
+    sec = res["sections"][0]
+    # Bottom: Te = payload; Tw = Te - rho g TVD (A_o - A_i), tube steel area
+    # from the DP-6.625-04 New column (6.625 in OD, 0.625 in wall).
+    od, wall = 6.625 * IN, 0.625 * IN
+    a_s = math.pi * (od**2 - (od - 2 * wall) ** 2) / 4
+    tvd = 100 * JOINT_M * math.cos(math.radians(80.0))
+    tw_bottom = PAYLOAD - RHO * G * tvd * a_s
+    assert sec["tube_wall_tension_top_n"] < tw_bottom
+    assert sec["tube_wall_tension_max_n"] == pytest.approx(tw_bottom, rel=1e-12)
+    assert sec["governing_depth_m"] == pytest.approx(sec["depth_bottom_m"], rel=1e-12)
+    tube_yield = sec["tube_tensile_yield_n"]
+    assert sec["tube_utilisation"] == pytest.approx(tw_bottom / (0.9 * tube_yield), rel=1e-12)
+
+
+def test_slip_load_does_not_depend_on_overpull_with_drag():
+    rid = _row_id()
+    contact = {"inclination_deg": 40.0, "friction_factor": 0.25, "turn_rate_deg_per_30m": 1.0,
+               "axial": "slack_off"}
+    slips = {"slip_length_m": 0.4064, "taper_angle_deg": 9.4623, "friction_coefficient": 0.08}
+    loads = []
+    for overpull in (0.0, 2.0e5):
+        inputs = {**INPUTS, "overpull_n": overpull}
+        res = lsj.tension_screen([(rid, 100)], wall_contact=contact, slips=slips, **inputs)
+        loads.append(res["slips"]["slip_load_n"])
+    te_top, _ = _ivp(100, 0.25, 40.0, 0.0, -1.0, 1.0)
+    assert loads[0] == pytest.approx(te_top, rel=1e-8)
+    assert loads[1] == pytest.approx(loads[0], rel=1e-10)

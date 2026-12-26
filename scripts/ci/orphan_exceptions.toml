@@ -36,6 +36,7 @@ paths = [
     "tests/riser_database/test_landing_string_bridge_7294.py",
     "tests/riser_database/test_landing_string_build_7294.py",
     "tests/riser_database/test_landing_string_dogleg_7294.py",
+    "tests/riser_database/test_landing_string_drag_7294.py",
     "tests/riser_database/test_landing_string_joints_7294.py",
     "tests/riser_database/test_landing_string_slip_crush_7294.py",
     "tests/riser_database/test_landing_string_tool_joint_torque_7294.py",

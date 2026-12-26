@@ -408,7 +408,8 @@ def _inclined_ledger(spans: list[tuple[float, float, float, int]], te_bottom: fl
     integral of ``N`` is carried with ``T`` for the torque loss. Fourth-order
     Runge-Kutta, ``STEPS_PER_JOINT`` steps per joint. Returns, per joint type,
     the tensions at the top and bottom, the normal-force integral, and the
-    nodes (depth, tension) from top to bottom.
+    nodes (depth, tension, normal-force integral from the joint type's bottom
+    to the node) from top to bottom.
     """
     out: list[dict[str, Any]] = [{} for _ in spans]
     t = te_bottom
@@ -424,7 +425,7 @@ def _inclined_ledger(spans: list[tuple[float, float, float, int]], te_bottom: fl
         m = count * STEPS_PER_JOINT
         h = (z_top - z_bot) / m
         z, t_bot, integral = z_bot, t, 0.0
-        nodes = [(z, t)]
+        nodes = [(z, t, 0.0)]
         for i in range(m):
             k1 = f(z, t)
             k2 = f(z + h / 2, t + h / 2 * k1[0])
@@ -433,8 +434,8 @@ def _inclined_ledger(spans: list[tuple[float, float, float, int]], te_bottom: fl
             t += h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0])
             integral += h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1])
             z = z_bot + (i + 1) * h
-            nodes.append((z, t))
-        nodes[-1] = (z_top, t)
+            nodes.append((z, t, integral))
+        nodes[-1] = (z_top, t, integral)
         out[k] = {"te_top": t, "te_bottom": t_bot, "normal_force_integral": integral,
                   "nodes": nodes[::-1]}
     return out
@@ -562,11 +563,11 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
 
     inclined = axial != "vertical"
     ledger: list[dict[str, Any]] = []
+    spans = [(sec.depth_top_m, sec.depth_bottom_m, buoyed_weight(row), count)
+             for (row, count), sec in zip(used, result.sections)]
     if inclined:
-        ledger = _inclined_ledger(
-            [(sec.depth_top_m, sec.depth_bottom_m, buoyed_weight(row), count)
-             for (row, count), sec in zip(used, result.sections)],
-            payload + overpull, theta_rad, build_rad_m, turn_rad_m, mu_w, DRAG_SIGN[axial])
+        ledger = _inclined_ledger(spans, payload + overpull, theta_rad, build_rad_m,
+                                  turn_rad_m, mu_w, DRAG_SIGN[axial])
 
     def tvd(z: float) -> float:
         return _true_vertical_depth(z, theta_rad, build_rad_m) if inclined else z
@@ -610,18 +611,33 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
 
         tw_top = wall(te_top, sec.depth_top_m)
         tw_bot = wall(te_bottom, sec.depth_bottom_m)
+        def von_mises(tw: float, z_md: float, torque_n_m: float) -> dict[str, Any]:
+            d = tvd(z_md)
+            return tube_von_mises(od, tube["tube_wall_in"] * IN, axial_force_n=tw,
+                                  inside_pressure_pa=p_s + rho_i * g * d,
+                                  outside_pressure_pa=rho_o * g * d, torque_n_m=torque_n_m)
+
+        vm = von_mises(tw_top, sec.depth_top_m, t_sec)
+        tw_max, gov_depth, vm_max = tw_top, sec.depth_top_m, vm["von_mises_pa"]
         if inclined:
+            # The tension need not be largest at the top (slacking off on a steep
+            # path it rises toward the bottom), so every ledger node is screened.
             nodes = ledger[k]["nodes"]
-            stretch += sum((wall(t0, z0) + wall(t1, z1)) / 2 * (z1 - z0)
-                           for (z0, t0), (z1, t1) in zip(nodes, nodes[1:])) / (e * (a_o - a_i))
+            tws = [wall(t, z_n) for z_n, t, _ in nodes]
+            stretch += sum((tw0 + tw1) / 2 * (n1[0] - n0[0]) for tw0, tw1, n0, n1
+                           in zip(tws, tws[1:], nodes, nodes[1:])) / (e * (a_o - a_i))
+            total = ledger[k]["normal_force_integral"]
+            for (z_n, _, cum), tw in zip(nodes, tws):
+                if tw > tw_max:
+                    tw_max, gov_depth = tw, z_n
+                t_node = t_top
+                if axial == "rotating":
+                    t_node = max(t_top - mu_w * r_tj * (total - cum), 0.0)
+                vm_max = max(vm_max, von_mises(tw, z_n, sign * t_node)["von_mises_pa"])
         else:
             stretch += (tw_top + tw_bot) / 2 * length / (e * (a_o - a_i))
         tube_yield = tube["tube_tensile_yield_lbf"] * LBF
         tj_yield = tube["tool_joint_tensile_yield_lbf"] * LBF
-        z = tvd(sec.depth_top_m)
-        vm = tube_von_mises(od, tube["tube_wall_in"] * IN, axial_force_n=tw_top,
-                            inside_pressure_pa=p_s + rho_i * g * z,
-                            outside_pressure_pa=rho_o * g * z, torque_n_m=t_sec)
         yield_pa = tube_yield / (a_o - a_i)
         out.append({
             "joint_id": row["id"], "joints": count,
@@ -630,12 +646,14 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
             "true_vertical_depth_top_m": tvd(sec.depth_top_m),
             "effective_tension_top_n": te_top,
             "tube_wall_tension_top_n": tw_top,
+            "tube_wall_tension_max_n": tw_max, "governing_depth_m": gov_depth,
             "tube_tensile_yield_n": tube_yield, "tool_joint_tensile_yield_n": tj_yield,
-            "tube_utilisation": tw_top / (ratio * tube_yield),
-            "tool_joint_utilisation": tw_top / (ratio * tj_yield),
+            "tube_utilisation": tw_max / (ratio * tube_yield),
+            "tool_joint_utilisation": tw_max / (ratio * tj_yield),
             "tube_yield_stress_pa": yield_pa,
             "von_mises_top_pa": vm["von_mises_pa"], "von_mises_surface": vm["surface"],
-            "combined_utilisation": vm["von_mises_pa"] / (ratio * yield_pa),
+            "von_mises_max_pa": vm_max,
+            "combined_utilisation": vm_max / (ratio * yield_pa),
             **_tool_joint_torque(row, condition, t_sec, ratio),
         })
     slip = None
@@ -643,7 +661,16 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         top_row = used[0][0] if condition == "new" else used[0][0]["premium"]
         sh_st = slip_crush_ratio(top_row["tube_od_in"] * IN, **slips)
         top_yield = out[0]["tube_tensile_yield_n"]
-        load = out[0]["tube_wall_tension_top_n"] - overpull
+        if inclined:
+            # Drag depends on tension, so taking the overpull off afterwards would
+            # leave its friction behind: integrate a ledger with no overpull.
+            te0 = _inclined_ledger(spans, payload, theta_rad, build_rad_m, turn_rad_m,
+                                   mu_w, DRAG_SIGN[axial])[0]["te_top"]
+            od0 = top_row["tube_od_in"] * IN
+            bore0 = od0 - 2 * top_row["tube_wall_in"] * IN
+            load = te0 + p_s * math.pi * bore0**2 / 4
+        else:
+            load = out[0]["tube_wall_tension_top_n"] - overpull
         slip = {"hoop_to_tension_ratio": sh_st, "slip_load_n": load,
                 "allowable_slip_load_n": ratio * top_yield / sh_st,
                 "utilisation": load * sh_st / (ratio * top_yield),
@@ -691,7 +718,8 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         "sections": out,
         "governing": {"section": gov["joint_id"],
                       "utilisation": max(gov[k] for k in keys)},
-        "criterion": (f"tube wall tension at the top of each joint type <= {ratio} x sheet "
+        "criterion": (f"tube wall tension at the top of each joint type (at every ledger "
+                      f"node with an inclined axial ledger) <= {ratio} x sheet "
                       f"tensile yield ({condition} column), tube body and tool joint; "
                       f"tube von Mises stress (tension, Lame pressure, torque) <= {ratio} x "
                       f"sheet tensile yield / tube area"),
