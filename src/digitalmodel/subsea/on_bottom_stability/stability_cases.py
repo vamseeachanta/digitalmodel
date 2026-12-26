@@ -11,7 +11,10 @@ of ``data/f109_soil_friction`` (Sec. 3.4.6, concrete-coated pipe on sand, clay
 and rock).
 ``peak_load_coefficients_from_catalogue`` reads C_Y* and C_Z* of
 ``data/f109_peak_load_coefficients`` (Sec. 3.6, Tables 3-9 and 3-10) for one
-K* and M*. ``expand_cases`` turns pipe sections and parameter
+K* and M*. ``catalogue_pipe_sections`` gives pipe sections from the ASME
+B36.10M NPS and schedule catalogue of ``materials.line_pipe``, each with its
+source, which the case geometry carries as ``pipe_source``.
+``expand_cases`` turns pipe sections and parameter
 ranges into solver-neutral case specs (geometry, material, environment,
 soil, load case, criteria). ``evaluate_case`` checks one spec with the
 existing engine: submerged weight by
@@ -19,9 +22,9 @@ existing engine: submerged weight by
 and the absolute-stability weight margin, Sec. 3.6.2 Eqs. (3.38)-(3.39), by
 :func:`~digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.absolute_stability_margin`.
 
-Pipe sections, densities, coating thicknesses and the extreme-cycle peak
-loads are caller inputs to ``expand_cases``. The soil friction coefficient is
-either a caller input (``friction_coefficients``, kept as ``not established``)
+Pipe sections (caller values or ``catalogue_pipe_sections``), densities,
+coating thicknesses and the extreme-cycle peak loads are caller inputs to
+``expand_cases``. The soil friction coefficient is either a caller input (``friction_coefficients``, kept as ``not established``)
 or, with ``pipe_coating="concrete"``, the cited Sec. 3.4.6 catalogue value
 with its source; the soil ``sand_rock`` takes the sand and rock rows, which
 must agree.
@@ -58,6 +61,7 @@ from digitalmodel.data_systems.engineering_databases import (
     load_seabed_roughness,
 )
 from digitalmodel.data_systems.regional_metocean import expand_metocean_cases
+from digitalmodel.materials.line_pipe import od_for_nps, wt_for_schedule
 
 from .dnv_rp_f109 import absolute_stability_margin, submerged_weight_per_meter
 
@@ -327,6 +331,38 @@ def _check_named(kind: str, item: dict[str, Any], keys: tuple[str, ...], positiv
     _numbers(f"{kind} {', '.join(keys)}", [item[key] for key in keys], positive=positive)
 
 
+_IN_TO_M = 0.0254
+PIPE_CATALOGUE_SOURCE = (
+    "ASME B36.10M outside diameter and schedule wall as held in "
+    "digitalmodel.materials.line_pipe (NPS_OD_IN, SCHEDULE_WT_IN)")
+
+
+def catalogue_pipe_sections(sizes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Pipe sections for :func:`expand_cases` from the line-pipe catalogue.
+
+    Each size gives ``nps`` and ``schedule`` (an ASME B36.10M label such as
+    ``STD`` or ``SCH 40``). Returns ``name`` (``NPS12-STD``), steel ``od_m``
+    and ``wt_m`` (inches times 0.0254) and ``source``, in input order.
+
+    Raises:
+        ValueError: no sizes, or a size repeated.
+        KeyError: an NPS or NPS/schedule pair the catalogue does not tabulate.
+    """
+    if not sizes:
+        raise ValueError("sizes must not be empty")
+    pipes, seen = [], set()
+    for size in sizes:
+        nps, schedule = size["nps"], size["schedule"]
+        od_in, wt_in = od_for_nps(float(nps)), wt_for_schedule(float(nps), schedule)
+        if (od_in, wt_in) in seen:
+            raise ValueError(f"size NPS {nps:g} {schedule!r} is repeated")
+        seen.add((od_in, wt_in))
+        label = schedule.strip().upper().replace(" ", "")
+        pipes.append({"name": f"NPS{float(nps):g}-{label}", "od_m": od_in * _IN_TO_M,
+                      "wt_m": wt_in * _IN_TO_M, "source": PIPE_CATALOGUE_SOURCE})
+    return pipes
+
+
 def expand_cases(
     *,
     pipes: list[dict[str, Any]],
@@ -424,6 +460,7 @@ def expand_cases(
                 "pipe": pipe["name"], "od_m": float(pipe["od_m"]), "wt_m": float(pipe["wt_m"]),
                 "coating_thickness_m": coat,
                 "coated_od_m": float(pipe["od_m"]) + 2 * coat,
+                **({"pipe_source": pipe["source"]} if "source" in pipe else {}),
             },
             "material": {"type": "steel line pipe with one coating layer",
                          "steel_density_kgm3": float(steel_density_kgm3),
