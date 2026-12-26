@@ -9,8 +9,8 @@ single influx bubble at the bit are accepted for screening only. Results are
 not an operational casing programme or a well-control approval. No gas
 expansion, temperature, circulation, riser margin or deviation is modelled.
 
-Method (standard method, citation to confirm against the editions listed in
-issue #3842):
+Method (public issue #3842, Scope items 1–3, assumed screening basis).
+No standard-based acceptance criterion is established here.
 
 * mud weight at a section bottom, MW = pore(bottom) + trip margin;
 * required fracture EMW at the shoe, FG_req = MW + kick margin;
@@ -46,7 +46,7 @@ import math
 from typing import TYPE_CHECKING, Literal
 
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import finite
+from digitalmodel.common.validate import finite, non_negative, positive
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from digitalmodel.well.drilling.dual_gradient import DualGradientScreen
@@ -75,24 +75,10 @@ SCREENING_BASIS = (
     "operational casing programme or well-control approval."
 )
 
+# Unit basis: NIST SP 811 (2008), Appendix B.8, inch, foot and US gallon.
 # Rounded oilfield unit conversions (12/231 psi/ft per lb/gal; 4*231*42/(12*pi)).
 PPG_TO_PSI_PER_FT = 0.052
 ANNULAR_CAPACITY_DIVISOR = 1029.4
-
-
-def _nonnegative(value: float, name: str) -> None:
-    """Refuse non-real input (booleans, None, text) with TypeError, then NaN/inf/<0.
-
-    Accepts Python and NumPy int/float scalars (issue #6385).
-    """
-    if finite(name, value) < 0:
-        raise ValueError(f"{name} must be finite and nonnegative")
-
-
-def _positive(value: float, name: str) -> None:
-    _nonnegative(value, name)
-    if value == 0:
-        raise ValueError(f"{name} must be positive")
 
 
 def _basis(value: str, name: str) -> None:
@@ -121,25 +107,24 @@ class CasingPressureProfile:
 
     def __post_init__(self) -> None:
         """Copy sequences and reject ambiguous or nonphysical profiles."""
-        for name in ("depths_ft", "pore_ppg", "fracture_ppg"):
-            object.__setattr__(self, name, tuple(getattr(self, name)))
+        # Keep the validated floats. Subtracting decreasing unsigned knots wraps.
+        for name, validate in (("depths_ft", non_negative), ("pore_ppg", positive),
+                               ("fracture_ppg", positive)):
+            values = tuple(validate(name, v) for v in getattr(self, name))
+            object.__setattr__(self, name, values)
         _basis(self.basis, "profile basis")
         if len(self.depths_ft) < 2 or not (
             len(self.depths_ft) == len(self.pore_ppg) == len(self.fracture_ppg)
         ):
             raise ValueError("profile requires at least two matching knots")
-        for depth in self.depths_ft:
-            _nonnegative(depth, "depth")
         if any(b <= a for a, b in zip(self.depths_ft, self.depths_ft[1:])):
             raise ValueError("profile depths must be strictly increasing")
         for pore, fracture in zip(self.pore_ppg, self.fracture_ppg):
-            _positive(pore, "pore EMW")
-            _positive(fracture, "fracture EMW")
             if fracture < pore:
                 raise ValueError("fracture EMW must not be below pore EMW")
 
     def _at(self, depth_ft: float, values: tuple[float, ...]) -> float:
-        _nonnegative(depth_ft, "interpolation depth")
+        depth_ft = non_negative("interpolation depth", depth_ft)
         if not self.depths_ft[0] <= depth_ft <= self.depths_ft[-1]:
             raise ValueError("depth is outside the profile; extrapolation refused")
         i = min(bisect_right(self.depths_ft, depth_ft) - 1, len(values) - 2)
@@ -242,11 +227,11 @@ def select_casing_seats(
     ``max_sections`` is a computational limit for profiles that approach a
     fixed depth without reaching the top; it is not an engineering criterion.
     """
-    _positive(td_ft, "TD")
+    td_ft = positive("TD", td_ft)
     if not profile.depths_ft[0] < td_ft <= profile.depths_ft[-1]:
         raise ValueError("TD must be deeper than the profile top and within its range")
-    _nonnegative(trip_margin_ppg, "trip margin")
-    _nonnegative(kick_margin_ppg, "kick margin")
+    trip_margin_ppg = non_negative("trip margin", trip_margin_ppg)
+    kick_margin_ppg = non_negative("kick margin", kick_margin_ppg)
     _basis(trip_margin_basis, "trip margin basis")
     _basis(kick_margin_basis, "kick margin basis")
     if type(max_sections) is not int or max_sections <= 0:
@@ -365,65 +350,64 @@ def kick_tolerance(
     rounding of KI_0, or above it, gives "no tolerance", even at zero minimum
     volume. A height at, or within rounding of, the open-section length raises
     :class:`InfluxAboveShoeRefused` (see the module docstring).
-    Diameters are squared as Python floats; a capacity or volume that is
-    not finite raises ValueError (issue #6386).
+    With positive shoe headroom a manual section must meet its stated
+    fracture requirement, which cannot be lower than MW. An overweight
+    column retains its signed deficit and always gives "no tolerance".
+    Use validated floats throughout to avoid integer wraparound. Refuse
+    unrepresentable pressure, height, capacity or volume.
     """
     if section.criterion != "fracture_gradient":
         raise ValueError("kick tolerance requires a selected casing seat")
-    _nonnegative(section.shoe_ft, "shoe depth")
-    _positive(section.bottom_ft, "bottom depth")
-    if section.shoe_ft >= section.bottom_ft:
+    shoe = non_negative("shoe depth", section.shoe_ft)
+    bottom = positive("bottom depth", section.bottom_ft)
+    if shoe >= bottom:
         raise ValueError("shoe must be shallower than section bottom")
-    _positive(section.mud_weight_ppg, "mud weight")
-    _positive(section.fracture_at_shoe_ppg, "shoe fracture EMW")
-    _nonnegative(influx_density_ppg, "influx density")
-    if within_limit(section.mud_weight_ppg, influx_density_ppg):
+    mud = positive("mud weight", section.mud_weight_ppg)
+    fracture = positive("shoe fracture EMW", section.fracture_at_shoe_ppg)
+    required = positive("required fracture EMW", section.required_fracture_ppg)
+    if fracture > mud and not (mud <= required and within_limit(required, fracture)):
+        raise ValueError("required fracture EMW must lie between mud weight and shoe fracture EMW")
+    influx_density_ppg = non_negative("influx density", influx_density_ppg)
+    if within_limit(mud, influx_density_ppg):
         raise ValueError("influx density must be below mud weight")
-    _positive(hole_diameter_in, "hole diameter")
-    _positive(pipe_diameter_in, "pipe diameter")
-    # Square in float: NumPy integer squares wrap around (issue #6386).
-    hole_diameter_in = float(hole_diameter_in)
-    pipe_diameter_in = float(pipe_diameter_in)
+    hole_diameter_in = positive("hole diameter", hole_diameter_in)
+    pipe_diameter_in = positive("pipe diameter", pipe_diameter_in)
     if pipe_diameter_in >= hole_diameter_in:
         raise ValueError("hole diameter must exceed pipe diameter")
-    _nonnegative(design_kick_intensity_ppg, "design kick intensity")
-    _nonnegative(minimum_volume_bbl, "minimum acceptable volume")
+    design_kick_intensity_ppg = non_negative("design kick intensity", design_kick_intensity_ppg)
+    minimum_volume_bbl = non_negative("minimum acceptable volume", minimum_volume_bbl)
     _basis(influx_density_basis, "influx density basis")
     _basis(kick_intensity_basis, "kick intensity basis")
     _basis(minimum_volume_basis, "minimum volume basis")
-    margin = section.shoe_ft * (
-        section.fracture_at_shoe_ppg - section.mud_weight_ppg
-    )
-    demand = section.bottom_ft * design_kick_intensity_ppg
+    margin = finite("shoe margin", shoe * (fracture - mud))
+    demand = finite("kick demand", bottom * design_kick_intensity_ppg)
     # KI at KI_0 to rounding (#6387): margin <= demand by within_limit, no height.
     if within_limit(margin, demand):
         height = 0.0
     else:
-        height = (margin - demand) / (
-            section.mud_weight_ppg - influx_density_ppg
-        )
-    length = section.bottom_ft - section.shoe_ft
+        height = positive("influx height", (margin - demand) / (mud - influx_density_ppg))
+    length = bottom - shoe
     if within_limit(length, height):
-        formation = PPG_TO_PSI_PER_FT * section.bottom_ft * (
-            section.mud_weight_ppg + design_kick_intensity_ppg
-        )
+        formation = PPG_TO_PSI_PER_FT * bottom * (mud + design_kick_intensity_ppg)
+        filled = formation - PPG_TO_PSI_PER_FT * influx_density_ppg * length
         raise InfluxAboveShoeRefused(
             formula_height_ft=height,
             open_section_ft=length,
-            shoe_pressure_filled_psi=formation
-            - PPG_TO_PSI_PER_FT * influx_density_ppg * length,
-            shoe_fracture_pressure_psi=PPG_TO_PSI_PER_FT
-            * section.fracture_at_shoe_ppg * section.shoe_ft,
+            shoe_pressure_filled_psi=finite("filled shoe pressure", filled),
+            shoe_fracture_pressure_psi=finite(
+                "shoe fracture pressure", PPG_TO_PSI_PER_FT * fracture * shoe
+            ),
         )
     try:
         capacity = (hole_diameter_in ** 2 - pipe_diameter_in ** 2) / (
             ANNULAR_CAPACITY_DIVISOR
         )
         volume = height * capacity
-    except OverflowError:
-        capacity = math.inf
-    if not (math.isfinite(capacity) and math.isfinite(volume)):
-        raise ValueError("annular capacity or influx volume is not finite")
+    except OverflowError as exc:
+        raise ValueError("annular capacity is not finite") from exc
+    positive("annular capacity", capacity)
+    if height > 0:
+        positive("influx volume", volume)
     passes = height > 0.0 and within_limit(minimum_volume_bbl, volume)
     status: Literal[
         "no tolerance", "below minimum volume", "meets minimum volume"
@@ -435,7 +419,7 @@ def kick_tolerance(
         section, influx_density_ppg, hole_diameter_in, pipe_diameter_in,
         design_kick_intensity_ppg, minimum_volume_bbl, influx_density_basis,
         kick_intensity_basis, minimum_volume_basis,
-        PPG_TO_PSI_PER_FT * margin, margin / section.bottom_ft,
+        PPG_TO_PSI_PER_FT * margin, margin / bottom,
         capacity, height, volume, status, passes,
     )
 
@@ -619,7 +603,9 @@ def compare_seat_methods(
     ``fracture_margin_ppg`` shall equal the bottom-up kick margin. The profile
     top shall be the screen's mud line, where the top-down grid begins.
     """
-    _positive(step_ft, "grid step")
+    step_ft = positive("grid step", step_ft)
+    if step_ft < math.ulp(selection.td_ft):
+        raise ValueError("grid step is too small to advance reliably to TD")
     window = screen.window
     profile = selection.profile
     same_profile = (

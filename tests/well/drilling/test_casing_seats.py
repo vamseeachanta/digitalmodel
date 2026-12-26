@@ -591,6 +591,7 @@ def _probe_section(shoe_ft, bottom_ft, fracture_ppg, mud_ppg):
     return replace(
         selection().sections[0], shoe_ft=shoe_ft, bottom_ft=bottom_ft,
         fracture_at_shoe_ppg=fracture_ppg, mud_weight_ppg=mud_ppg,
+        required_fracture_ppg=fracture_ppg,
     )
 
 
@@ -645,3 +646,60 @@ def test_influx_density_clearly_below_mud_weight_is_checked():
     result = tolerance(section, influx_density_ppg=np.float32(15.0 * (1 - 1e-6)),
                        design_kick_intensity_ppg=np.int32(1))
     assert result.status == "no tolerance"
+
+
+@pytest.mark.parametrize("required", [math.nan, math.inf, None, True, "16", 0, -1, 15, 16.1])
+def test_invalid_shoe_requirement_cannot_give_a_passing_volume(required):
+    # #3842 has MW 15.5 and FG 16.0 ppg. A 16.1 ppg requirement is unmet.
+    section = replace(selection().sections[0], required_fracture_ppg=required)
+    with pytest.raises((ValueError, TypeError), match="required fracture"):
+        tolerance(section)
+
+
+def test_unsigned_shoe_deficit_stays_negative():
+    # 0.052 * 8800 * (16 - 17) = -457.6 psi. Unsigned subtraction wraps to 255.
+    section = replace(selection().sections[0], mud_weight_ppg=np.uint8(17),
+                      fracture_at_shoe_ppg=np.uint8(16), required_fracture_ppg=17)
+    result = tolerance(section, minimum_volume_bbl=0)
+    assert result.shoe_margin_psi == pytest.approx(-457.6)
+    assert result.status == "no tolerance"
+    assert not result.passes
+
+
+def test_integer_kick_demand_cannot_wrap_into_a_pass():
+    # 12000 * 6 = 72000 ft ppg exceeds 8800 * 1 = 8800 ft ppg.
+    # In uint16 the demand would wrap to 6464 and imply a positive volume.
+    section = replace(selection().sections[0], bottom_ft=np.uint16(12000),
+                      mud_weight_ppg=15)
+    result = tolerance(section, design_kick_intensity_ppg=np.uint16(6),
+                       minimum_volume_bbl=0)
+    assert result.volume_bbl == 0
+    assert not result.passes
+
+
+def test_unsigned_decreasing_profile_interpolates_without_wrap():
+    p = profile(fracture_ppg=np.array([18, 16, 17], dtype=np.uint8))
+    assert p.fracture_at(3000) == 17
+
+
+def test_unrepresentable_kick_calculations_are_refused():
+    with pytest.raises(ValueError, match="kick demand"):
+        tolerance(design_kick_intensity_ppg=1e308)
+    with pytest.raises(ValueError, match="annular capacity"):
+        tolerance(hole_diameter_in=2e-200, pipe_diameter_in=1e-200, minimum_volume_bbl=0)
+    with pytest.raises(ValueError, match="shoe margin"):
+        tolerance(replace(selection().sections[0], fracture_at_shoe_ppg=1e308))
+
+
+def test_comparison_refuses_steps_that_cannot_advance_the_grid():
+    selection, screen = comparison_inputs()
+    with pytest.raises(ValueError, match="grid step"):
+        compare_seat_methods(selection, screen, step_ft=1e-20)
+
+
+def test_shoe_at_datum_has_no_tolerance_even_at_zero_minimum():
+    section = replace(selection().sections[0], shoe_ft=0.0)
+    result = tolerance(section, minimum_volume_bbl=0)
+    assert result.shoe_margin_psi == result.volume_bbl == 0
+    assert result.status == "no tolerance"
+    assert not result.passes
