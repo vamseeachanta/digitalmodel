@@ -1,0 +1,279 @@
+source_type: workshop_benchmark
+source_description: >-
+  Holtrop-Mennen hull inputs of DTMB 5415 integrated from the SIMMAN 2008
+  hull IGES (FORCE 2004, IIHR 2005, INSEAN 2005 models), at the INSEAN model
+  scale 24.830 and the stated INSEAN draft 0.248 m. The IGES is not committed;
+  its SHA-256 is recorded so that the run can be repeated
+  (scripts/validation/integrate_dtmb5415_hull.py). Issue 7715.
+extracted_date: "2026-12-26"
+legal_scan_passed: true
+category: "marine"
+subcategory: "calm_water_resistance"
+
+citations:
+  simman2008_5415_hull_iges:
+    title: "SIMMAN 2008, DTMB 5415 hull (FORCE 2004, IIHR 2005, INSEAN 2005), IGES 4.0 from FAST SHIP"
+    url: "http://www.simman2008.dk/Technical%20data/ships/Frigate%205415/ship%20data/Geometry/hull%20(FORCE%202004,%20IIHR%202005,%20INSEAN%202005)/5415%20hull%20(FORCE%202004,%20IIHR%202005,%20INSEAN%202005).zip"
+    linked_from: "http://www.simman2008.dk/5415/5415_geometry.htm"
+    retrieved: "2026-12-26"
+    zip_sha256: "daae8a4bca5e586721f2ee71285d390625ec299782d5ee45a4fb22a4e789f50c"
+    file: "5415.igs (91102 bytes): three entity 128 surfaces (bow and sonar dome, side and bottom, transom), metres"
+  holtrop_mennen_1982:
+    title: "J. Holtrop and G.G.J. Mennen, An approximate power prediction method, Int. Shipbuilding Progress 29 (335), 1982"
+    locator: "pp. 166-167, definitions of ABT (transverse bulb area where the still-water surface meets the stem), hB, AT (immersed transom area at rest)"
+
+# Geometry facts read from the file (checked by the run):
+# - x is positive aft with x = 0 at the FP; the keel line is z = 0 amidships
+#   and the sonar dome reaches z = -0.122 m. The centre plane is y = 0.
+# - Patch 1 (bow and dome) ends at x = 0.824 m and patch 2 starts at
+#   x = 0.654 m; over that overlap the two surfaces are within about 1 mm in
+#   half-breadth. Counting both double-counts the forward body (displaced
+#   volume 0.5614 m3 instead of 0.5533 m3). The run trims at a seam and
+#   records the result at both patch edges and at the midpoint.
+# - The still-water line meets the stem at x = -0.0027 m. The dome nose lies
+#   aft of it (x = 0.0001 m at z = -0.04 m), so the section at the stem has
+#   no immersed area: ABT = 0 by the Holtrop-Mennen definition, and hB is not
+#   defined. The sections at x = 0 and x = 0.010 m are recorded to show how
+#   fast the area grows aft of the stem; they are not ABT.
+#
+# Validation status (geometry-validation rules): these values establish
+# geometric integration of one surface model only. They are checked against
+# the stated particulars below. Holtrop-Mennen resistance of DTMB 5415 is not
+# validated by them: towing-tank CT for DTMB 5415 is not held, and Cstern is
+# not established.
+cross_checks:
+  # stated: SIMMAN 2008 page values (dtmb5415_particulars.yaml); band is the
+  # largest relative difference accepted before the run is called inconsistent.
+  - {quantity: volume_m3, stated: 0.554, stated_row: insean_pmm_bare, band_rel: 0.01}
+  - {quantity: cb_on_stated_lpp, stated: 0.507, stated_row: full_scale, band_rel: 0.01}
+  - {quantity: cm_on_stated_bwl, stated: 0.821, stated_row: insean_pmm_bare, band_rel: 0.01}
+  - {quantity: lwl_m, stated: 5.726, stated_row: insean_pmm_bare, band_rel: 0.002}
+  - {quantity: bwl_m, stated: 0.768, stated_row: insean_pmm_bare, band_rel: 0.002}
+  - {quantity: wetted_surface_full_scale_m2, stated: 2972.6, stated_row: full_scale, band_rel: 0.01}
+
+integration:
+  iges_sha256: dac17b470ddadce21ec5a55d9d544181ac13027dd8ceda39e26fe26219bbbc28
+  reference_run:
+    grid: 480
+    seam_x_m: 0.739
+    draft_m: 0.248
+  results:
+    volume_m3:
+      value: 0.553258
+      unit: m3
+      full_scale: 8469.4991
+      spread_min: 0.553181
+      spread_max: 0.553276
+    waterplane_area_m2:
+      value: 3.407771
+      unit: m2
+      full_scale: 2100.9893
+      spread_min: 3.407506
+      spread_max: 3.4079
+    cwp_on_stated_lwl_bwl:
+      value: 0.7749
+    wetted_surface_m2:
+      value: 4.858012
+      unit: m2
+      full_scale: 2995.105
+      spread_min: 4.857632
+      spread_max: 4.858063
+    at_m2:
+      value: 0.006801
+      unit: m2
+      full_scale: 4.193
+      spread_min: 0.0068
+      spread_max: 0.006801
+    abt_m2_at_stem:
+      value: 0.0
+      unit: m2
+      full_scale: 0.0
+      spread_min: 0.0
+      spread_max: 0.0
+    section_at_x0_m2:
+      value: 2.6e-05
+      unit: m2
+      full_scale: 0.0159
+      spread_min: 2.6e-05
+      spread_max: 2.6e-05
+    section_at_x0010_m2:
+      value: 0.005389
+      unit: m2
+      full_scale: 3.3226
+      spread_min: 0.005371
+      spread_max: 0.005389
+    section_at_x0010_zc_m:
+      value: 0.033476
+      unit: m
+      full_scale: 0.8312
+      spread_min: 0.033446
+      spread_max: 0.033476
+    midship_section_m2:
+      value: 0.155888
+      unit: m2
+      full_scale: 96.1097
+      spread_min: 0.15587
+      spread_max: 0.155888
+    cb_on_stated_lpp:
+      value: 0.5079
+    cm_on_stated_bwl:
+      value: 0.8185
+    wetted_surface_full_scale_m2:
+      value: 2995.1
+    lwl_m:
+      value: 5.72727
+    bwl_m:
+      value: 0.76906
+    lcb_x_m:
+      value: 2.889743
+      unit: m
+      full_scale: 71.7523
+      spread_min: 2.889672
+      spread_max: 2.889889
+    waterline_x_fwd_m:
+      value: -0.002671
+  runs:
+  - grid: 120
+    seam_x_m: 0.654242
+    volume_m3: 0.5532228
+    waterplane_area_m2: 3.4077454
+    wetted_surface_m2: 4.8577681
+    transom_area_m2: 0.0068003
+    lcb_x_m: 2.8897274
+    waterline_x_fwd_m: -0.0026786
+    waterline_x_aft_m: 5.7246029
+    waterline_half_breadth_max_m: 0.3845205
+    section_at_stem_m2: 0.0
+    section_at_x0_m2: 2.55e-05
+    section_at_x0_zc_m: 0.2456538
+    section_at_x0010_m2: 0.0053706
+    section_at_x0010_zc_m: 0.0334456
+    midship_section_m2: 0.1558704
+  - grid: 120
+    seam_x_m: 0.739
+    volume_m3: 0.5532048
+    waterplane_area_m2: 3.4076207
+    wetted_surface_m2: 4.8577167
+    transom_area_m2: 0.0068003
+    lcb_x_m: 2.8897982
+    waterline_x_fwd_m: -0.0026786
+    waterline_x_aft_m: 5.7246029
+    waterline_half_breadth_max_m: 0.3845205
+    section_at_stem_m2: 0.0
+    section_at_x0_m2: 2.55e-05
+    section_at_x0_zc_m: 0.2456538
+    section_at_x0010_m2: 0.0053706
+    section_at_x0010_zc_m: 0.0334456
+    midship_section_m2: 0.1558704
+  - grid: 120
+    seam_x_m: 0.8238456
+    volume_m3: 0.5531809
+    waterplane_area_m2: 3.407506
+    wetted_surface_m2: 4.8576321
+    transom_area_m2: 0.0068003
+    lcb_x_m: 2.8898892
+    waterline_x_fwd_m: -0.0026786
+    waterline_x_aft_m: 5.7246029
+    waterline_half_breadth_max_m: 0.3845205
+    section_at_stem_m2: 0.0
+    section_at_x0_m2: 2.55e-05
+    section_at_x0_zc_m: 0.2456538
+    section_at_x0010_m2: 0.0053706
+    section_at_x0010_zc_m: 0.0334456
+    midship_section_m2: 0.1558704
+  - grid: 240
+    seam_x_m: 0.654242
+    volume_m3: 0.5532654
+    waterplane_area_m2: 3.407869
+    wetted_surface_m2: 4.8580034
+    transom_area_m2: 0.0068009
+    lcb_x_m: 2.8896828
+    waterline_x_fwd_m: -0.0026705
+    waterline_x_aft_m: 5.7246028
+    waterline_half_breadth_max_m: 0.3845275
+    section_at_stem_m2: 0.0
+    section_at_x0_m2: 2.57e-05
+    section_at_x0_zc_m: 0.2456506
+    section_at_x0010_m2: 0.0053853
+    section_at_x0010_zc_m: 0.0334683
+    midship_section_m2: 0.1558849
+  - grid: 240
+    seam_x_m: 0.739
+    volume_m3: 0.5532473
+    waterplane_area_m2: 3.4077407
+    wetted_surface_m2: 4.8579522
+    transom_area_m2: 0.0068009
+    lcb_x_m: 2.8897542
+    waterline_x_fwd_m: -0.0026705
+    waterline_x_aft_m: 5.7246028
+    waterline_half_breadth_max_m: 0.3845275
+    section_at_stem_m2: 0.0
+    section_at_x0_m2: 2.57e-05
+    section_at_x0_zc_m: 0.2456506
+    section_at_x0010_m2: 0.0053853
+    section_at_x0010_zc_m: 0.0334683
+    midship_section_m2: 0.1558849
+  - grid: 240
+    seam_x_m: 0.8238456
+    volume_m3: 0.5532232
+    waterplane_area_m2: 3.4076232
+    wetted_surface_m2: 4.8578674
+    transom_area_m2: 0.0068009
+    lcb_x_m: 2.8898458
+    waterline_x_fwd_m: -0.0026705
+    waterline_x_aft_m: 5.7246028
+    waterline_half_breadth_max_m: 0.3845275
+    section_at_stem_m2: 0.0
+    section_at_x0_m2: 2.57e-05
+    section_at_x0_zc_m: 0.2456506
+    section_at_x0010_m2: 0.0053853
+    section_at_x0010_zc_m: 0.0334683
+    midship_section_m2: 0.1558849
+  - grid: 480
+    seam_x_m: 0.654242
+    volume_m3: 0.553276
+    waterplane_area_m2: 3.4079001
+    wetted_surface_m2: 4.8580632
+    transom_area_m2: 0.006801
+    lcb_x_m: 2.8896718
+    waterline_x_fwd_m: -0.0026712
+    waterline_x_aft_m: 5.7246028
+    waterline_half_breadth_max_m: 0.3845285
+    section_at_stem_m2: 0.0
+    section_at_x0_m2: 2.58e-05
+    section_at_x0_zc_m: 0.2456468
+    section_at_x0010_m2: 0.0053893
+    section_at_x0010_zc_m: 0.033476
+    midship_section_m2: 0.1558884
+  - grid: 480
+    seam_x_m: 0.739
+    volume_m3: 0.5532578
+    waterplane_area_m2: 3.407771
+    wetted_surface_m2: 4.8580123
+    transom_area_m2: 0.006801
+    lcb_x_m: 2.8897433
+    waterline_x_fwd_m: -0.0026712
+    waterline_x_aft_m: 5.7246028
+    waterline_half_breadth_max_m: 0.3845285
+    section_at_stem_m2: 0.0
+    section_at_x0_m2: 2.58e-05
+    section_at_x0_zc_m: 0.2456468
+    section_at_x0010_m2: 0.0053893
+    section_at_x0010_zc_m: 0.033476
+    midship_section_m2: 0.1558884
+  - grid: 480
+    seam_x_m: 0.8238456
+    volume_m3: 0.5532337
+    waterplane_area_m2: 3.4076528
+    wetted_surface_m2: 4.8579277
+    transom_area_m2: 0.006801
+    lcb_x_m: 2.889835
+    waterline_x_fwd_m: -0.0026712
+    waterline_x_aft_m: 5.7246028
+    waterline_half_breadth_max_m: 0.3845285
+    section_at_stem_m2: 0.0
+    section_at_x0_m2: 2.58e-05
+    section_at_x0_zc_m: 0.2456468
+    section_at_x0010_m2: 0.0053893
+    section_at_x0010_zc_m: 0.033476
+    midship_section_m2: 0.1558884

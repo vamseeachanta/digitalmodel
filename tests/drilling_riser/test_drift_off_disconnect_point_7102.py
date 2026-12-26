@@ -1,6 +1,6 @@
-"""Review finding F35 of the drilling-riser drift-off screen (#7102).
+"""Review finding F46 of the drilling-riser drift-off screen (#7102).
 
-F35: when ``drift_off_screen`` escalated because the elapsed time ``t_now_s``
+F46: when ``drift_off_screen`` escalated because the elapsed time ``t_now_s``
 made the lead-time margin non-positive, it reported the point of disconnect
 as ``x0_m``. ``x0_m`` is the offset at thruster loss, and the margin counts
 time from that moment, so at ``t_now_s`` the vessel is at

@@ -1,0 +1,21 @@
+# Row citation contract: schema.json defines every required citation field.
+# Required: title, publisher, url, catalogue_number, revision, date,
+# page, table, source_class and reuse_terms.
+# Each data row references a key below through citation_id.
+# Read from the free October 2007 PDF at the URL below (retrieved 2026-12-26),
+# with the cell layout checked on the rendered page. One row per axial and
+# lateral pair. Labels and locators only, never the standard's text.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  dnv-rp-f110-2007-table-4-1:
+    title: "Global Buckling of Submarine Pipelines Structural Design due to High Temperature/High Pressure"
+    publisher: "Det Norske Veritas"
+    url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2007-10/RP-F110.pdf"
+    catalogue_number: "DNV-RP-F110"
+    revision: "October 2007 (day not stated; the date field gives the month)"
+    date: "2007-10-01"
+    page: "Page 19, Sec. 4.3 (pipelines left exposed on the seabed); footnote 1 refers to Sec. 5.2.3"
+    table: "Table 4-1"
+    source_class: "standard_values"
+    reuse_terms: "Free download from the publisher, retrieved 2026-12-26; design scenario and bound labels (LB, BE, UB) with clause and table locators only, no text reproduced. The text under the table gives LB and UB as normally the mean -/+ 2 standard deviations."

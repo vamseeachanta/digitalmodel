@@ -298,7 +298,7 @@ def assert_drift_oracle(data):
         close(row["point_of_disconnect_m"], 5.0 + 0.5 * a * (t - 60.0) ** 2)
     assert rows[1]["point_of_disconnect_m"] == pytest.approx(14.177697, abs=1e-6)
     assert [row["status"] for row in rows] == ["drift_off", "drift_off", "escalate"]
-    # F15: 115.163 - 60 - 100 < 0 s must escalate. F35: disconnect now, at the
+    # F15: 115.163 - 60 - 100 < 0 s must escalate. F46: disconnect now, at the
     # offset at t_now = 100 s, 5 + 0.5 x 0.0060319875 x 100^2 = 35.160 m, not x0.
     assert rows[2]["lead_time_margin_s"] < 0.0
     close(rows[2]["point_of_disconnect_m"], 5.0 + 0.5 * a * 100.0**2)
@@ -329,13 +329,27 @@ def test_report_records_revision_g_and_f15_f16():
     assert "<b>F16, open" not in text
 
 
-def test_report_records_revision_p_and_f35():
+def test_report_records_revision_r_and_f46():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
-    for marker in ("<b>F35, fixed (revision P).</b>", "<td>P</td>", "35.160 m",
-                   "before fix F35 (revision P)"):
+    for marker in ("<b>F46, fixed (revision R).</b>", "<td>R</td>", "35.160 m",
+                   "before fix F46 (revision R)"):
         assert marker in text
     # Table 8, 100 s row: escalate at the offset at t_now, not the 5.000 m start.
     assert "<td>100</td><td>115.163</td><td>-44.837</td><td>35.160</td><td>escalate</td>" in text
+
+
+def test_each_finding_number_is_published_once():
+    """F35 already names minimum_tension (revision Q); the drift-off fix is F46."""
+    import re
+
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    numbers = re.findall(r"<li><b>F(\d+), (?:fixed|open)", text)
+    assert numbers, "no findings list found"
+    duplicates = sorted({n for n in numbers if numbers.count(n) > 1}, key=int)
+    assert duplicates == []
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "thirty-five fixed defects" in readme
+    assert "F46) and eleven open findings" in readme
 
 
 def assert_damping_oracle(data):
@@ -597,4 +611,93 @@ def test_report_records_revision_o_and_f32_f34():
     for marker in ("<b>F32, fixed (revision O).</b>", "<b>F33, fixed (revision O).</b>",
                    "<b>F34, fixed (revision O).</b>", "Table 16.",
                    "Revision O: operability screening", "<td>O</td>"):
+        assert marker in text
+
+
+def assert_integrity_oracle(data):
+    """Revision P, integrity: screens by hand on synthetic SI inputs."""
+    ig = data["integrity"]
+    close(ig["effective_tension_n"], 1000e3 - 2e3 * 300.0)
+    close(ig["minimum_top_tension_n"], (2e3 * 300.0 + 50e3) * 1.2)
+    close(ig["collapse_pressure_pa"], 2.0 * 207e9 * (0.025 / 0.5) ** 3 / (1.0 - 0.3 ** 2))
+    close(ig["tensile_utilization"], 400e3 / (0.04 * 500e6))
+    close(ig["bending_moment_nm"], 500e3 * 2.0)
+    close(ig["combined_utilization"], 400e3 / 1000e3 + 1000e3 / 4000e3)
+    close(ig["annual_damage"], 1e5 / 1e7 + 2e4 / 4e6)
+    close(ig["life_years"], 1.0 / (1e5 / 1e7 + 2e4 / 4e6))
+    for key in ("f37_boolean_w_sub", "f38_moment_overflow", "f39_collapse_overflow",
+                "f40_tensile_overflow", "f40_combined_overflow", "f41_boolean_n_f",
+                "f41_text_n_f", "f41_missing_key", "f41_damage_overflow"):
+        assert ig[key].startswith("ValueError:"), ig[key]
+
+
+def test_committed_integrity_matches_hand_values():
+    assert_integrity_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_integrity_matches_hand_values():
+    assert_integrity_oracle(builder().calculate())
+
+
+def test_wrong_integrity_value_fails_oracle():
+    data = builder().calculate()
+    data["integrity"]["combined_utilization"] = 0.6
+    with pytest.raises(AssertionError):
+        assert_integrity_oracle(data)
+
+
+def test_report_records_revision_p_and_f37_f41():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F37, fixed (revision P).</b>", "<b>F38, fixed (revision P).</b>",
+                   "<b>F39, fixed (revision P).</b>", "<b>F40, fixed (revision P).</b>",
+                   "<b>F41, fixed (revision P).</b>", "Table 17.",
+                   "Revision P: integrity", "<td>P</td>"):
+        assert marker in text
+
+
+def assert_operations_envelope_oracle(data):
+    """Revision Q, operations_envelope: ABS 2017 Eqs. (3.1), (3.2) and St U / D by hand."""
+    oe = data["operations_envelope"]
+    g = 9.80665
+    sub = 480.0 * g * (1.0 - 1025.0 / 7850.0)
+    steel = sub * 999.0 + 480.0 * g
+    lift = 0.9 * sub * 999.0
+    bore = math.pi / 4.0 * (0.5334 - 2 * 0.022225) ** 2 + 0.0286
+    mud = bore * g * (1440.0 * 1024.0 - 1025.0 * 999.0)
+    ring = 1.05 * steel - 0.96 * lift + mud
+    close(oe["steel_weight_n"], steel)
+    close(oe["foam_lift_n"], lift)
+    close(oe["mud_term_n"], mud)
+    close(oe["slip_ring_minimum_n"], ring)
+    close(oe["vertical_minimum_n"], ring * 6 / 5)
+    close(oe["setting_minimum_n"], ring * 6 / 5 / 0.95)
+    close(oe["shedding_bare_hz"], 0.2 * 1.0 / 0.5)
+    close(oe["shedding_foam_hz"], 0.2 * 0.5 / 1.2446)
+    for key in ("f35_fractional_failed", "f35_nan_mud", "f36_nan_speed", "f36_boolean_diameter",
+                "f42_nan_length", "f42_boolean_length", "f42_nan_depth", "f42_negative_drill_floor",
+                "f43_budget_overflow"):
+        assert oe[key].startswith("ValueError:"), oe[key]
+
+
+def test_committed_operations_envelope_matches_hand_values():
+    assert_operations_envelope_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_operations_envelope_matches_hand_values():
+    assert_operations_envelope_oracle(builder().calculate())
+
+
+def test_wrong_operations_envelope_value_fails_oracle():
+    data = builder().calculate()
+    data["operations_envelope"]["setting_minimum_n"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_operations_envelope_oracle(data)
+
+
+def test_report_records_revision_q_and_f35_f36_f42_f43():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F35, fixed (revision Q).</b>", "<b>F36, fixed (revision Q).</b>",
+                   "<b>F42, fixed (revision Q).</b>", "<b>F43, fixed (revision Q).</b>",
+                   "<b>F44, open (revision Q).</b>", "<b>F45, open (revision Q).</b>",
+                   "Table 18.", "Revision Q: operations envelope", "<td>Q</td>"):
         assert marker in text

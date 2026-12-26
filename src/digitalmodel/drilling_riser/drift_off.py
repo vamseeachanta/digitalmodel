@@ -88,7 +88,7 @@ class DriftOffResult:
 
     * ``drift_off``: the offset at ``t_limit - t_eds`` (the last start time).
     * ``escalate``: the offset at ``t_now_s`` (disconnect now), that is
-      ``x0 + v0 t_now + a t_now^2 / 2``; ``x0`` when ``t_now_s`` is 0 (F35,
+      ``x0 + v0 t_now + a t_now^2 / 2``; ``x0`` when ``t_now_s`` is 0 (F46,
       #7102). ``provenance["point_of_disconnect_past_watch_circle"]`` is True
       when that offset is at or beyond ``r_watch_m``.
     * ``station_held``: ``r_watch_m`` (no disconnect is needed).
@@ -258,7 +258,7 @@ def drift_off_screen(
     ``lead_time_margin_s = time_to_limit_s - t_eds - t_now_s``; the status is
     ``escalate`` when it is at or below 0 s (#7102, F15). Times count from
     thruster loss, when the vessel is at ``x0_m`` with velocity ``v0_mps``.
-    See :class:`DriftOffResult` for ``point_of_disconnect_m`` (F35).
+    See :class:`DriftOffResult` for ``point_of_disconnect_m`` (F46).
 
     Accepted inputs (each a real scalar; booleans, NaN, inf, None, complex,
     text, timedelta and datetime are refused through
@@ -335,7 +335,7 @@ def drift_off_screen(
 
     a = f_net_n / m_eff_low  # LOW m_eff -> higher accel -> shorter time (conservative)
     # Escalate means disconnect now, so the point of disconnect is the offset at
-    # t_now_s on the same path; x0_m is the offset at thruster loss (F35, #7102).
+    # t_now_s on the same path; x0_m is the offset at thruster loss (F46, #7102).
     offset_now_m = x0_m + v0_mps * t_now_s + 0.5 * a * t_now_s * t_now_s
     # finite inputs whose offset leaves the float range raise ValueError, not inf
     _v.finite("offset at t_now_s", offset_now_m)
