@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #7858: public API inventory, a synthetic concrete-coated pipe checked by hand through submerged weight, diameter-mean current, peak loads, the no-slip check and the required weight, a concrete thickness sweep, fix F1 (text, None and containers raise ValueError, not TypeError) and open findings F2 to F5.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

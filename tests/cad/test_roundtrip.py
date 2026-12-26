@@ -133,3 +133,34 @@ def test_bad_tolerances_refused(tol):
         compare_step_checks(SOURCE, _out(), volume_rel_tol=tol)
     with pytest.raises((TypeError, ValueError)):
         compare_step_checks(SOURCE, _out(), bbox_abs_tol_m=tol)
+
+
+@pytest.mark.parametrize(
+    "src_changes, out_changes, failure",
+    [
+        # Extent 1e308 - (-1e308) = 2e308, above float max (about 1.8e308).
+        ({}, dict(bbox_min_m=(-1e308, 0.0, 0.0), bbox_max_m=(1e308, 0.020, 0.030)), "bbox"),
+        # (1e10 - 1e-300) / 1e-300 is about 1e310.
+        (dict(volume_m3=1e-300), dict(volume_m3=1e10), "volume"),
+        # Smallest subnormal source: 6e-6 / 4.94e-324 is about 1.2e318.
+        (dict(volume_m3=np.float64(5e-324)), dict(volume_m3=6.0e-6), "volume"),
+    ],
+)
+def test_overflowing_difference_reported_as_infinite(src_changes, out_changes, failure):
+    result = compare_step_checks(_out(**src_changes), _out(**out_changes))
+    assert not result.passed
+    assert result.failures == (failure,)
+    if failure == "volume":
+        assert result.volume_rel_diff == math.inf
+        assert result.bbox_dim_diff_m == (0.0, 0.0, 0.0)
+    else:
+        assert result.bbox_dim_diff_m == (math.inf, 0.0, 0.0)
+        assert result.volume_rel_diff == 0.0
+
+
+def test_large_finite_difference_reported_exactly():
+    # Extent 1e308 - 0 = 1e308 against 0.01: the difference rounds to the
+    # binary64 value of 1e308 - 0.01, which is 1e308 (no overflow).
+    result = compare_step_checks(SOURCE, _out(bbox_max_m=(1e308, 0.020, 0.030)))
+    assert result.failures == ("bbox",)
+    assert result.bbox_dim_diff_m == (1e308, 0.0, 0.0)

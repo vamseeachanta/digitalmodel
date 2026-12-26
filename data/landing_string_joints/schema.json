@@ -1,0 +1,306 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Landing-string joints: tube, tool joint and operational data per joint (#7294)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "database",
+    "units",
+    "records"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "database": {
+      "const": "landing_string_joints"
+    },
+    "units": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "pos": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "gap": {
+      "type": "string",
+      "pattern": "^not established: \\S"
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "status",
+        "citation_id",
+        "spec_no",
+        "description",
+        "tube_grade",
+        "connection",
+        "tube_od_in",
+        "tube_id_in",
+        "tube_wall_in",
+        "tube_area_in2",
+        "tube_tensile_yield_lbf",
+        "tube_torsional_yield_lbf_ft",
+        "tool_joint_grade_ksi",
+        "tool_joint_od_in",
+        "tool_joint_id_in",
+        "tool_joint_tensile_yield_lbf",
+        "tool_joint_torsional_yield_lbf_ft",
+        "make_up_torque_max_lbf_ft",
+        "drift_in",
+        "burst_psi",
+        "collapse_psi",
+        "adjusted_weight_lb_ft",
+        "joint_weight_lb",
+        "capacity_l_m",
+        "open_end_displacement_l_m",
+        "closed_end_displacement_l_m",
+        "built_in_length_ft",
+        "premium",
+        "gaps"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "status": {
+          "const": "cited"
+        },
+        "citation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spec_no": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "description": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "tube_grade": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "connection": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "tube_od_in": {
+          "$ref": "#/$defs/pos"
+        },
+        "tube_id_in": {
+          "$ref": "#/$defs/pos"
+        },
+        "tube_wall_in": {
+          "$ref": "#/$defs/pos"
+        },
+        "tube_area_in2": {
+          "$ref": "#/$defs/pos"
+        },
+        "tube_tensile_yield_lbf": {
+          "$ref": "#/$defs/pos"
+        },
+        "tube_torsional_yield_lbf_ft": {
+          "$ref": "#/$defs/pos"
+        },
+        "tool_joint_grade_ksi": {
+          "$ref": "#/$defs/pos"
+        },
+        "tool_joint_od_in": {
+          "$ref": "#/$defs/pos"
+        },
+        "tool_joint_id_in": {
+          "$ref": "#/$defs/pos"
+        },
+        "tool_joint_tensile_yield_lbf": {
+          "$ref": "#/$defs/pos"
+        },
+        "tool_joint_torsional_yield_lbf_ft": {
+          "$ref": "#/$defs/pos"
+        },
+        "make_up_torque_max_lbf_ft": {
+          "$ref": "#/$defs/pos"
+        },
+        "drift_in": {
+          "$ref": "#/$defs/pos"
+        },
+        "burst_psi": {
+          "$ref": "#/$defs/pos"
+        },
+        "collapse_psi": {
+          "$ref": "#/$defs/pos"
+        },
+        "adjusted_weight_lb_ft": {
+          "$ref": "#/$defs/pos"
+        },
+        "joint_weight_lb": {
+          "$ref": "#/$defs/pos"
+        },
+        "capacity_l_m": {
+          "$ref": "#/$defs/pos"
+        },
+        "open_end_displacement_l_m": {
+          "$ref": "#/$defs/pos"
+        },
+        "closed_end_displacement_l_m": {
+          "$ref": "#/$defs/pos"
+        },
+        "built_in_length_ft": {
+          "$ref": "#/$defs/pos"
+        },
+        "premium": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "basis",
+            "tube_od_in",
+            "tube_wall_in",
+            "tube_area_in2",
+            "tube_tensile_yield_lbf",
+            "tool_joint_od_in",
+            "tool_joint_tensile_yield_lbf",
+            "burst_psi",
+            "collapse_psi"
+          ],
+          "properties": {
+            "basis": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "tube_od_in": {
+              "$ref": "#/$defs/pos"
+            },
+            "tube_wall_in": {
+              "$ref": "#/$defs/pos"
+            },
+            "tube_area_in2": {
+              "$ref": "#/$defs/pos"
+            },
+            "tube_tensile_yield_lbf": {
+              "$ref": "#/$defs/pos"
+            },
+            "tool_joint_od_in": {
+              "$ref": "#/$defs/pos"
+            },
+            "tool_joint_tensile_yield_lbf": {
+              "$ref": "#/$defs/pos"
+            },
+            "burst_psi": {
+              "$ref": "#/$defs/pos"
+            },
+            "collapse_psi": {
+              "$ref": "#/$defs/pos"
+            }
+          }
+        },
+        "gaps": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/gap"
+          }
+        }
+      }
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "catalogue_number",
+        "revision",
+        "date",
+        "page",
+        "table",
+        "source_class",
+        "reuse_terms"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "publisher": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://[^/\\s?#]+/"
+        },
+        "catalogue_number": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "page": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "table": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "source_class": {
+          "enum": [
+            "public_vendor_data_sheet"
+          ]
+        },
+        "reuse_terms": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "citation_schema",
+        "citations"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "citation_schema": {
+          "const": "schema.json#/$defs/citation"
+        },
+        "citations": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/citation"
+          }
+        }
+      }
+    }
+  }
+}

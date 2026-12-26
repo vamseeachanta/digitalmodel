@@ -1,0 +1,1 @@
+- `hp_modu_supply.run_scenario` and `plot_crossover` compare the supply at or above each pressure class with the demand at or above it (new `demand_at_or_above`), not with that class's demand alone; a fleet shortfall no longer shows as "no crossover" in every class (follow-up to #7017, #892).

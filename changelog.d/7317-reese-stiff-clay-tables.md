@@ -1,0 +1,1 @@
+- Representative k (static and cyclic) and eps50 for stiff clay by average undrained strength band (FHWA-SA-91-048 Tables 3.2 and 3.3, read from three public restatements), as lookups beside the Reese et al. (1975) static p-y (part of #7317).

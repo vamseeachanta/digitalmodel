@@ -30,16 +30,51 @@ def register():
     return yaml.safe_load(REGISTER.read_text(encoding="utf-8"))
 
 
+def enumerated_roots(register):
+    """Directories whose modules are enumerated: whole packages, or the listed
+    sub-packages of a partly-enumerated package."""
+    roots = set()
+    for package in register["packages"]:
+        if package["status"] == "enumerated":
+            roots.add(package["path"])
+        elif package["status"] == "partly-enumerated":
+            paths = package["enumerated_paths"]
+            assert isinstance(paths, list), package
+            roots.update(paths)
+    return roots
+
+
+def unlisted_modules(register, markers, root=ROOT):
+    """Modules under the enumerated roots that contain a marker but have no row."""
+    listed = {row["module"] for row in register["rows"]}
+    missing = []
+    for sub in sorted(enumerated_roots(register)):
+        for path in sorted((root / sub).rglob("*.py")):
+            text = path.read_text(encoding="utf-8")
+            if any(marker in text for marker in markers):
+                rel = path.relative_to(root).as_posix()
+                if rel not in listed:
+                    missing.append(rel)
+    return missing
+
+
 def test_header_records_search_and_all_seven_packages(register):
     assert register["search_command"].strip()
     assert {p["path"] for p in register["packages"]} == PACKAGES
     for package in register["packages"]:
-        assert package["status"] in {"enumerated", "not-yet-enumerated"}
+        assert package["status"] in {"enumerated", "partly-enumerated", "not-yet-enumerated"}
         assert (ROOT / package["path"]).is_dir()
+        if package["status"] == "partly-enumerated":
+            assert package["enumerated_paths"], package
+            for sub in package["enumerated_paths"]:
+                assert sub.startswith(package["path"] + "/"), sub
+                assert (ROOT / sub).is_dir(), sub
+        else:
+            assert "enumerated_paths" not in package, package
 
 
 def test_rows_cite_existing_module_and_line_in_enumerated_package(register):
-    enumerated = {p["path"] for p in register["packages"] if p["status"] == "enumerated"}
+    enumerated = enumerated_roots(register)
     assert register["rows"]
     modules = [row["module"] for row in register["rows"]]
     assert len(modules) == len(set(modules)), "one row per module"
@@ -72,13 +107,132 @@ def test_ansys_package_is_enumerated(register):
     assert status["src/digitalmodel/ansys"] == "enumerated"
 
 
+def test_openfoam_warm_start_is_enumerated(register):
+    assert "src/digitalmodel/solvers/openfoam/warm_start" in enumerated_roots(register)
+
+
+def test_orcaflex_mooring_tension_iteration_is_enumerated(register):
+    """The tension-iteration convergence rule has a row (part of #2122)."""
+    sub = "src/digitalmodel/solvers/orcaflex/mooring_tension_iteration"
+    assert sub in enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    row = rows[sub + "/tension_analyzer.py"]
+    assert row["class"] == "shared-operator", row
+    assert "def line_converged(" in (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+
+
 def test_enumerated_packages_list_every_operator_caller(register):
     """A module that calls a shared or limit operator in an enumerated package has a row."""
-    listed = {row["module"] for row in register["rows"]}
-    for package in register["packages"]:
-        if package["status"] != "enumerated":
+    assert unlisted_modules(register, (SHARED_IMPORT, "within_limit(")) == []
+
+
+REFERENCE_MARKERS = ("PASS_BAND", "def relative_error(")
+
+
+def test_enumerated_packages_list_every_reference_check_module(register):
+    """A module that defines a pass band or a relative error against a reference has a row."""
+    assert unlisted_modules(register, REFERENCE_MARKERS) == []
+
+
+@pytest.mark.parametrize("marker", ["PASS_BAND = (0.98, 1.02)\n", "def relative_error(a, b):\n    pass\n"])
+def test_reference_check_scan_covers_partly_enumerated_sub_package(tmp_path, marker):
+    """A marker in an unrowed module of a listed sub-package is reported (#7059 round 2)."""
+    sub = tmp_path / "pkg" / "sub"
+    sub.mkdir(parents=True)
+    (sub / "unrowed.py").write_text(marker, encoding="utf-8")
+    (tmp_path / "pkg" / "outside.py").write_text(marker, encoding="utf-8")
+    register = {
+        "packages": [
+            {"path": "pkg", "status": "partly-enumerated", "enumerated_paths": ["pkg/sub"]}
+        ],
+        "rows": [],
+    }
+    assert unlisted_modules(register, REFERENCE_MARKERS, root=tmp_path) == ["pkg/sub/unrowed.py"]
+
+
+def test_enumerated_paths_must_be_a_list():
+    register = {
+        "packages": [{"path": "pkg", "status": "partly-enumerated", "enumerated_paths": "pkg/sub"}],
+        "rows": [],
+    }
+    with pytest.raises(AssertionError):
+        enumerated_roots(register)
+
+
+def test_gap_rows_do_not_delegate_to_a_shared_operator(register):
+    """A gap row's module neither imports the shared module nor a listed shared-operator module."""
+    shared_modules = {
+        row["module"].removeprefix("src/").removesuffix(".py").replace("/", ".")
+        for row in register["rows"]
+        if row["class"] == "shared-operator"
+    }
+    for row in register["rows"]:
+        if row["class"] != "gap":
             continue
-        for path in sorted((ROOT / package["path"]).rglob("*.py")):
-            text = path.read_text(encoding="utf-8")
-            if SHARED_IMPORT in text or "within_limit(" in text:
-                assert path.relative_to(ROOT).as_posix() in listed, path
+        text = (ROOT / row["module"]).read_text(encoding="utf-8")
+        assert SHARED_IMPORT not in text, row
+        for dotted in shared_modules:
+            package, _, name = dotted.rpartition(".")
+            assert dotted not in text and f"from {package} import {name}" not in text, (row, dotted)
+
+
+@pytest.mark.parametrize(
+    "name, cls, marker",
+    [
+        ("comprehensive_analysis/pretension.py", "gap", "converged=abs(row['tension_diff_percent']) <= self.tolerance * 100"),
+        ("comprehensive_analysis/fender_forces.py", "signed-by-design", "within_limit(self.critical_utilization * 100, util)"),
+        ("natural_periods.py", "signed-by-design", "validation[dof] = min_val <= period <= max_val"),
+    ],
+)
+def test_orcaflex_mooring_analysis_is_enumerated(register, name, cls, marker):
+    """Each mooring_analysis criterion module has a row at its comparison (part of #2122)."""
+    sub = "src/digitalmodel/solvers/orcaflex/mooring_analysis"
+    assert sub in enumerated_roots(register)
+    row = {row["module"]: row for row in register["rows"]}[f"{sub}/{name}"]
+    assert row["class"] == cls, row
+    assert marker in (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+
+
+ORCAFLEX = "src/digitalmodel/solvers/orcaflex"
+ORCAFLEX_SMALL_SUB_PACKAGES = (
+    "analysis", "browser", "core", "examples_integration", "format_converter",
+    "model_generator", "post_process", "preprocess", "semantic_diff", "universal", "utils",
+)
+
+
+def test_orcaflex_small_sub_packages_are_enumerated(register):
+    """The small orcaflex sub-packages are enumerated, and the mooring
+    convergence count in analysis/comparative.py has a shared-operator row (part of #2122)."""
+    roots = enumerated_roots(register)
+    for name in ORCAFLEX_SMALL_SUB_PACKAGES:
+        assert f"{ORCAFLEX}/{name}" in roots, name
+    rows = {row["module"]: row for row in register["rows"]}
+    row = rows[f"{ORCAFLEX}/analysis/comparative.py"]
+    line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+    assert "CONVERGED_CRITERION.evaluate(" in line, line
+
+VALIDATION = "src/digitalmodel/solvers/openfoam/validation"
+VALIDATION_VERDICT_MODULES = {
+    "__init__.py": "def within_tolerance(",
+    "cylinder_stats.py": "settled = ",
+    "double_body_form_factor.py": "stable = ",
+    "free_surface_closed_form.py": "verdict = PASS if",
+    "kcs_step1.py": '"passed": abs(actual - expected) <= bound',
+    "maccamy_fuchs.py": "within_force = ",
+    "referent_free_resistance.py": "if identity_residual <=",
+    "ship_resistance.py": '"passed": abs(error) <= SHIP_RESISTANCE_CT_TOLERANCE',
+    "sloshing_2d_analysis.py": '"within_tolerance": float(rel_err <=',
+    "wave_excited_body.py": '"rao": bool(abs(rao - 1.0) <= RAO_TOLERANCE)',
+    "wave_excited_body_rao.py": '"within_band": bool(rel_err <= band)',
+}
+
+
+def test_openfoam_validation_is_enumerated(register):
+    """Each validation module that sets a verdict against a limit has a row whose
+    line is that comparison (part of #2122)."""
+    assert VALIDATION in enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    for name, text in VALIDATION_VERDICT_MODULES.items():
+        row = rows[f"{VALIDATION}/{name}"]
+        line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert text in line, (row["module"], row["line"], line)

@@ -6,6 +6,7 @@
 import inspect
 import os
 import sys
+from pathlib import Path
 
 from assetutilities.common.ApplicationManager import ConfigureApplicationInputs
 from assetutilities.common.data import CopyAndPasteFiles
@@ -94,6 +95,36 @@ def _with_overwrite_default(cfg):
     config["overwrite"] = {"output": False, **(config.get("overwrite") or {})}
     default["config"] = config
     return {**cfg, "default": default}
+
+
+# Routers that resolve relative ``output:`` paths against the working folder or
+# the checkout root rather than the embed root (#1142).
+_EMBED_OUTPUT_ROUTERS = frozenset({"fowt_mooring", "fpso_mooring", "fpso_mooring_full"})
+
+
+def _embedded_outputs(cfg_base, basename):
+    """Rebase relative ``output:`` file paths into the embed result folder (#1142).
+
+    For a ``basename`` in ``_EMBED_OUTPUT_ROUTERS`` only, each relative string
+    under ``output`` becomes ``Analysis.result_folder / <file name>``, so the
+    file stays under the injected root and is found by result discovery.
+    Absolute paths, values without a file name (``""``, ``"."``, ``".."``),
+    non-string values, an ``output`` that is not a mapping and a cfg without
+    a result folder are kept as given. ``cfg_base`` is changed in place and
+    returned.
+    """
+    if basename not in _EMBED_OUTPUT_ROUTERS:
+        return cfg_base
+    output = cfg_base.get("output")
+    result_folder = (cfg_base.get("Analysis") or {}).get("result_folder")
+    if not isinstance(output, dict) or not result_folder:
+        return cfg_base
+    for key, value in output.items():
+        if not isinstance(value, str) or Path(value).is_absolute():
+            continue
+        if Path(value).name not in ("", ".", ".."):
+            output[key] = str(Path(result_folder) / Path(value).name)
+    return cfg_base
 
 
 def _running_under_pytest() -> bool:
@@ -196,7 +227,7 @@ def engine(
         # would clobber the rebased root and send config-relative routers back
         # outside the injected root, defeating isolation. configure_embed already
         # created the results folders, so no second configure_result_folder.
-        cfg_base = fm.router(cfg_base)
+        cfg_base = fm.router(_embedded_outputs(cfg_base, basename))
     elif config_flag:
         fm = FileManagement()
         # Pass root_folder only when the installed assetutilities supports it;
@@ -767,16 +798,25 @@ def engine(
         from digitalmodel.geotechnical.cfg_workflows import AnchorCapacityWorkflow
 
         anchor_capacity = AnchorCapacityWorkflow()
+        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
+
+        refuse_unknown_geotechnical_keys(cfg_base, "anchor_capacity")  # #5415
         cfg_base = anchor_capacity.router(cfg_base)
     elif basename == "pile_capacity":
         from digitalmodel.geotechnical.cfg_workflows import PileCapacityWorkflow
 
         pile_capacity = PileCapacityWorkflow()
+        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
+
+        refuse_unknown_geotechnical_keys(cfg_base, "pile_capacity")  # #5415
         cfg_base = pile_capacity.router(cfg_base)
     elif basename == "scour":
         from digitalmodel.geotechnical.cfg_workflows import ScourWorkflow
 
         scour = ScourWorkflow()
+        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
+
+        refuse_unknown_geotechnical_keys(cfg_base, "scour")  # #5415
         cfg_base = scour.router(cfg_base)
         # Inputs the scour screen does not read, beside the result (#5415, PRO-107).
         if isinstance(cfg_base.get("scour"), dict):
@@ -789,6 +829,9 @@ def engine(
         )
 
         mudmat = MudmatBearingCapacityWorkflow()
+        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
+
+        refuse_unknown_geotechnical_keys(cfg_base, "mudmat_bearing_capacity")  # #5415
         cfg_base = mudmat.router(cfg_base)
     elif basename == "slope_stability":
         from digitalmodel.geotechnical.slope_workflow import SlopeStabilityWorkflow
@@ -798,6 +841,9 @@ def engine(
         from digitalmodel.geotechnical.cfg_workflows import LiquefactionWorkflow
 
         liquefaction = LiquefactionWorkflow()
+        from digitalmodel.geotechnical.cfg_inputs import refuse_unknown_geotechnical_keys
+
+        refuse_unknown_geotechnical_keys(cfg_base, "liquefaction")  # #5415
         cfg_base = liquefaction.router(cfg_base)
     elif basename == "response_spectrum":
         from digitalmodel.seismic.response_spectrum.workflow import (
