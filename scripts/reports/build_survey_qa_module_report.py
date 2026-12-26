@@ -21,7 +21,7 @@ SPEC = kit.ReportSpec(
     title="Survey QA (MBES patch test) module analysis",
     subtitle="Synthetic reciprocal-line roll fit and correction, pitch, yaw and latency inverses",
     package=PACKAGE,
-    reviewed_revision="6a49980b5aa46d6581487bc9b712bcd591b1b4f0",
+    reviewed_revision="e4865e17f14d5ca9a4d31d74630362821a3a2933",
     builder="scripts/reports/build_survey_qa_module_report.py",
     report_test="tests/reporting/test_survey_qa_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "patch_test")]
@@ -186,10 +186,10 @@ def sections(data):
         "pitch estimate. The calculation should reject a non-finite tangent before taking "
         "the inverse, as <code>estimate_yaw</code> does.</p>"
         "<p>Observation, not a defect: <code>estimate_latency</code> divides by v_first − v_second without a conditioning check, so speeds of 2 and 2.0000000000000004 m/s give a latency of order 10¹⁵ s. The module documents that near-identical speeds or lever arms amplify noise and sets no threshold [W].</p>"
-        "<p>NOT_EVALUATED: real or recorded survey data, automatic feature matching, sloping or feature swath generation, jointly injected or coupled offsets and the order of the calibration steps, ray tracing, sound velocity, heave, time synchronisation and acquisition metadata, instrument corrector signs, and IHO S-44 acceptance (no order, edition or total propagated uncertainty input is present). The NOAA manual and the NIST least-squares page are cited as the module cites them and are not re-read here.</p>",
+        "<p>NOT_EVALUATED in this patch_test report: real or recorded survey data, automatic feature matching, sloping or feature swath generation, jointly injected or coupled offsets and the order of the calibration steps, ray tracing, sound velocity, heave, time synchronisation and acquisition metadata, instrument corrector signs, and IHO S-44 acceptance (no order, edition or total propagated uncertainty input is present). The NOAA manual and the NIST least-squares page are cited as the module cites them and are not re-read here.</p>",
         "<p>A later revision should recheck F1 to F3 after changes to input validation, apparent-depth "
-        "diagnostics and pitch overflow handling. Extend the worked example when the module generates "
-        "sloping or feature swaths and coupled offsets.</p>",
+        "diagnostics and pitch overflow handling. The coupled survey example [W] covers "
+        "slope contours, matched targets and coupled offsets separately.</p>",
         f"<ul><li>[P] {kit.source_link(PACKAGE + '/patch_test.py')}: swaths, roll fit and correction, pitch, yaw and latency.</li>"
         f"<li>[I] {kit.source_link(PACKAGE + '/__init__.py')}: public re-exports.</li>"
         f"<li>[W] {kit.source_link('docs/domains/subsea/survey_qa/patch_test_example.md')}: derivations, sign conventions and limits.</li>"

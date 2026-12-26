@@ -66,6 +66,49 @@ def _failed(result):
     return {c["check"] for c in sanity_check_e305(result) if not c["passed"]}
 
 
+def test_fixed_phase_cannot_move_half_a_cycle(checked):
+    result = copy.deepcopy(checked)
+    cases = result["segments"][0]["cases"]
+    cases.reverse()  # reevaluate the current case at the wrong phase
+    phase = math.tau * 10**9
+    cases[0]["inputs"]["phase_rad"] = phase
+    _reevaluate(result, 0, phase=phase + math.pi)
+    # Required = 18 v^2, with v = 2 +/- 0.5 m/s. Available = 25.6 pi N/m.
+    assert cases[0]["required_weight_n_m"] == pytest.approx(40.5)
+    assert cases[0]["demand_pass"]
+    checks = {c["check"]: c for c in sanity_check_e305(result)}
+    prefix = "synthetic_a/extreme_current: "
+    assert not checks[prefix + "phase = fixed input phase"]["passed"]
+    assert checks[prefix + "required = demand x target safety factor"]["expected"] == pytest.approx(112.5)
+    assert not checks[prefix + "demand_pass = required within available"]["passed"]
+
+
+def test_rounded_demand_cannot_mask_missed_peak(checked):
+    result = copy.deepcopy(checked)
+    case = result["segments"][0]["cases"][0]
+    case["inputs"].update(phase_rad=None, Fw=3.3510321691907627)
+    _reevaluate(result, 0, phase=0.00005)
+    case["unfactored_weight_n_m"] = 64.3398176
+    assert case["demand_pass"]
+    # At zero phase, required = 24 Fw, just outside the 1e-9 limit.
+    peak = 24 * case["inputs"]["Fw"]
+    assert peak / (25.6 * math.pi) == pytest.approx(1.0000000016, abs=1e-14)
+    failed = _failed(result)
+    assert "synthetic_a/extreme_wave: demand = maximum over phase" in failed
+    assert "synthetic_a/extreme_wave: demand_pass = required within available" in failed
+
+
+def test_rounded_available_weight_cannot_flip_verdict(checked):
+    result = copy.deepcopy(checked)
+    case = result["segments"][0]["cases"][0]
+    case["inputs"]["Fw"] = 3.3510321691907627
+    # Raising the reported weight within tolerance moves utilisation from
+    # 1 + 1.6e-9 to 1 + 0.8e-9. The pipe still supplies only 25.6 pi N/m.
+    _reevaluate(result, 0, available=25.6 * math.pi * (1 + 0.8e-9))
+    assert case["demand_pass"]
+    assert _failed(result) == {"synthetic_a/extreme_wave: demand_pass = required within available"}
+
+
 def test_demand_at_another_fixed_phase_fails(checked):
     # Input phase 0: v = 2.0 x 0.5 + 1.0 = 2; (7.2 + 0.5 x 4.8) / 0.5 x 3 = 57.6.
     # At pi, v = 1 - 1 = 0, so drag, lift and the demand are zero (cm = 0).
@@ -74,7 +117,12 @@ def test_demand_at_another_fixed_phase_fails(checked):
     case = result["segments"][0]["cases"][0]
     assert case["unfactored_weight_n_m"] == 0.0 and case["utilization"] == 0.0
     assert case["inputs"]["phase_rad"] == 0.0
-    assert _failed(result) == {"synthetic_a/extreme_wave: phase = fixed input phase"}
+    assert _failed(result) == {
+        "synthetic_a/extreme_wave: phase = fixed input phase",
+        "synthetic_a/extreme_wave: required = demand x target safety factor",
+        "synthetic_a/extreme_wave: utilization = required / available",
+        "synthetic_a/extreme_wave: safety factor = available / demand",
+    }
 
 
 def test_searched_phase_off_the_maximum_fails(searched):
@@ -85,7 +133,12 @@ def test_searched_phase_off_the_maximum_fails(searched):
     _reevaluate(result, 0, phase=case["phase_rad"] + 1.0)
     case["inputs"]["phase_rad"] = None  # the case still asks for the search
     assert case["unfactored_weight_n_m"] < peak
-    assert _failed(result) == {"synthetic_a/extreme_wave: demand = maximum over phase"}
+    assert _failed(result) == {
+        "synthetic_a/extreme_wave: demand = maximum over phase",
+        "synthetic_a/extreme_wave: required = demand x target safety factor",
+        "synthetic_a/extreme_wave: utilization = required / available",
+        "synthetic_a/extreme_wave: safety factor = available / demand",
+    }
 
 
 def test_halved_diameter_with_matching_demands_fails(checked):
@@ -189,6 +242,22 @@ def test_none_refused_where_a_number_is_required(checked, where, key):
     result = copy.deepcopy(checked)
     _set(result, where, key, None)
     with pytest.raises(TypeError):
+        sanity_check_e305(result)
+
+
+@pytest.mark.parametrize("where,key,value", [
+    ("pipe", "field_joint_fraction", Fraction(2**54 + 1, 2**54)),
+    ("pipe", "added_mass_kg_m", Decimal("-1e-400")),
+    ("inputs", "cm", Decimal("-1e-400")),
+])
+def test_physical_bounds_before_float_conversion(checked, where, key, value):
+    result = copy.deepcopy(checked)
+    if key == "field_joint_fraction":
+        result["segments"][0]["pipe"].update(
+            field_joint_fraction=1, field_joint_m=0.1, field_joint_density_kg_m3=20)
+        assert not _failed(result)
+    _set(result, where, key, value)
+    with pytest.raises(ValueError, match=key):
         sanity_check_e305(result)
 
 
