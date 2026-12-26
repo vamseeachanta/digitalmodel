@@ -27,7 +27,10 @@ SPEC = kit.ReportSpec(
     changes=[{"revision": "A", "date": "2026-12-22", "change":
               "Initial module report for #3327: API inventory, wave number, encounter frequency, "
               "depth class and shallow-water factor values checked by hand, fix F1 (wave_number "
-              "refuses a non-physical g), open findings F2 to F4."}],
+              "refuses a non-physical g), open findings F2 to F4."},
+             {"revision": "B", "date": "2026-12-24", "change":
+              "Rebuilt on #6391: wave_number stops on a relative Newton step; no computed "
+              "value in this report changed."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/hydrodynamics/parametric_hull_analysis`, checks the dispersion,\n"
                   "encounter-frequency, depth-class and shallow-water-factor functions against hand\n"
@@ -113,7 +116,7 @@ def sections(data):
             ("Depth classes", "draft 10 m; depths 35, 30, 20, 15 and 12 m", "Synthetic band edges"),
             ("Shallow-water factor", "heave at h/T 2, 5 and 5.0001; sway at h/T 3", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[F] Dispersion ω² = g k tanh(kh), deep water k = ω²/g, solved by Newton iteration to an absolute step below 1e-10. Encounter frequency ω_e = ω − k U cos β with β = π head seas. [M] PIANC (1992) bands as reported by ITTC (2002): deep h/T &gt; 3, medium 1.5 &lt; h/T &lt; 3, shallow 1.2 &lt; h/T &lt; 1.5, very shallow h/T &lt; 1.2. The published bands use strict inequalities and assign none of the boundaries 3.0, 1.5 and 1.2. The package assigns each boundary to the shallower class by local convention: medium 1.5 &lt; h/T ≤ 3, shallow 1.2 &lt; h/T ≤ 1.5, very shallow h/T ≤ 1.2. [S] Factor 1 + a/(h/T − 1)^b with (a, b) = (0.40, 0.80) heave and (0.30, 0.75) sway, and 1 above h/T = 5.</p>",
+        "<p>[F] Dispersion ω² = g k tanh(kh), deep water k = ω²/g, solved by Newton iteration to a relative step |Δk|/k below 1e-10 (#6391; an absolute step was used before). Encounter frequency ω_e = ω − k U cos β with β = π head seas. [M] PIANC (1992) bands as reported by ITTC (2002): deep h/T &gt; 3, medium 1.5 &lt; h/T &lt; 3, shallow 1.2 &lt; h/T &lt; 1.5, very shallow h/T &lt; 1.2. The published bands use strict inequalities and assign none of the boundaries 3.0, 1.5 and 1.2. The package assigns each boundary to the shallower class by local convention: medium 1.5 &lt; h/T ≤ 3, shallow 1.2 &lt; h/T ≤ 1.5, very shallow h/T ≤ 1.2. [S] Factor 1 + a/(h/T − 1)^b with (a, b) = (0.40, 0.80) heave and (0.30, 0.75) sway, and 1 above h/T = 5.</p>",
         "<p>[H1] k = 0.36/9.81 = 0.036697 1/m. With k = 0.1 and h = 10 m, ω = √(9.81 × 0.1 × tanh 1) = 0.864363 rad/s; the solver must return k = 0.1.</p>"
         "<p>[H2] ω_e = 0.6 − 0.036697 × 5 × cos β: head 0.6 + 0.183486 = 0.783486, beam 0.6, following 0.416514 rad/s.</p>"
         "<p>[H3] Draft 10 m: depths 35, 30, 20, 15 and 12 m give h/T = 3.5, 3.0, 2.0, 1.5 and 1.2. The published bands give 3.5 deep and 2.0 medium. 3.0, 1.5 and 1.2 lie on boundaries that the published bands leave unassigned, so these three cases test the package's local convention, not the source: 3.0 medium, 1.5 shallow, 1.2 very shallow.</p>"

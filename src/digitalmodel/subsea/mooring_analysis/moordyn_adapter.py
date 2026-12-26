@@ -200,6 +200,13 @@ def _run(line: MoorDynLine, segments: int, dt: float, hold_s: float,
                         fx, fz, count = fx + force[0], fz + force[2], count + 1
                 out = {"H_kn": abs(fx / count) / 1e3, "V_kn": abs(fz / count) / 1e3,
                        "T_kn": math.hypot(fx / count, fz / count) / 1e3}
+                # Static node positions (x from the anchor, z above the anchor), m.
+                handle = moordyn.GetLine(system, 1)
+                out["node_xz_m"] = [
+                    (p[0], p[2] + line.water_depth_m)
+                    for p in (moordyn.GetLineNodePos(handle, i)
+                              for i in range(moordyn.GetLineN(handle) + 1))
+                ]
                 if motion is not None:
                     times, surge, heave = motion
                     tension = [out["T_kn"]]
@@ -231,7 +238,11 @@ def _moordyn_version() -> str:
 
 def static_fairlead_load(line: MoorDynLine, *, segments: int = 40, dt: float = 2.0e-4,
                          hold_s: float = 2.0) -> dict:
-    """MoorDyn static fairlead load: ``H_kn``, ``V_kn``, ``T_kn``."""
+    """MoorDyn static fairlead load: ``H_kn``, ``V_kn``, ``T_kn``.
+
+    ``node_xz_m`` holds the node positions after the hold: horizontal
+    distance from the anchor and height above the anchor (seabed), m.
+    """
     return _run(line, _check_segments(segments), _finite_positive("dt", dt),
                 _finite_positive("hold_s", hold_s), None)
 

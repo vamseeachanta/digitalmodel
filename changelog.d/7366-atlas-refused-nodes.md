@@ -1,0 +1,1 @@
+- `screen_buoyancy_atlas` keeps a node whose excursion does not converge unranked with that reason instead of raising for the whole atlas, and checks the shared inputs (hang-off angle strictly between 0 and 90 degrees, string offset names, grid columns) once up front (follow-up to #7366).

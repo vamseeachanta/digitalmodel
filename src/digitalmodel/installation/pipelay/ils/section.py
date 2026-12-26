@@ -17,6 +17,8 @@ from functools import cached_property
 
 import numpy as np
 
+from digitalmodel.common import validate as _v
+
 YIELD_TOTAL_STRAIN = 0.005
 _TABLE_STRAIN = 0.04  # outer-fibre strain at the end of the table
 _TABLE_POINTS = 1601
@@ -35,12 +37,14 @@ class PipeSection:
     def __post_init__(self) -> None:
         for name in ("outer_diameter_m", "wall_thickness_m", "smys_pa", "youngs_modulus_pa"):
             value = getattr(self, name)
+            _v.real(name, value)  # a boolean, None or text is a TypeError
             if not math.isfinite(value) or value <= 0:
                 raise ValueError(f"{name} must be finite and positive")
         if self.wall_thickness_m >= self.outer_diameter_m / 2:
             raise ValueError("wall_thickness_m must be less than half the outer diameter")
         n = self.hardening_exponent
         if n is not None:
+            _v.real("hardening_exponent", n)
             if not math.isfinite(n) or n < 3:
                 raise ValueError("hardening_exponent must be finite and at least 3")
             if self.smys_pa / self.youngs_modulus_pa >= YIELD_TOTAL_STRAIN:

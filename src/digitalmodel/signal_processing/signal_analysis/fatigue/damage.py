@@ -282,11 +282,11 @@ class FatigueDamageCalculator:
                 N = A2 * (stress_range ** (-m2))
                 
         elif curve_type == 'basquin':
-            # Basquin's equation: S = sigma_f * (2N)^b
+            # Basquin's equation: S_a = sigma_f * (2N)^b, S_a = range / 2
             sigma_f = sn_curve.get('sigma_f', 1000)  # Fatigue strength coefficient
             b = sn_curve.get('b', -0.1)  # Fatigue strength exponent
-            
-            N = 0.5 * ((stress_range / sigma_f) ** (1 / b))
+
+            N = 0.5 * ((0.5 * stress_range / sigma_f) ** (1 / b))
             
         else:
             raise ValueError(f"Unknown S-N curve type: {curve_type}")

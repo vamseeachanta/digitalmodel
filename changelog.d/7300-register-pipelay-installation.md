@@ -1,0 +1,1 @@
+- Count the pipelay installation catalogue (`data/pipelay_installation/`, #7300) as a register row.

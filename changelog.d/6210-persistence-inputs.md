@@ -1,0 +1,1 @@
+- `orcaflex.weather_window.analyse_persistence` refuses a zero, negative or non-finite `time_step_hours` and a non-finite `hs_limit` with a `ValueError`; before, a 0 h step gave one window of 0 h, a -3 h step a longest window of -6 h, and a NaN limit a record with no window and no error (#6210). A NaN Hs value stays a gap.
