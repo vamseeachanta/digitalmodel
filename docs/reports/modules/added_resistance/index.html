@@ -96,30 +96,30 @@ figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px sol
 code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
 .refs li{font-size:.86rem;margin:.35em 0}</style></head>
 <body class="hs-doc"><main class="wrap">
-<header><h1>Added resistance module analysis</h1><p>STAWAVE-1 reflection screening, spectral mean, added shaft power and constant-power speed loss</p></header>
+<header><h1>Added resistance module analysis</h1><p>Reflection, radiated energy in head seas, spectral mean and constant-power speed loss</p></header>
 <nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>The screening core of <code>hydrodynamics/added_resistance</code> reproduces independent hand values for a synthetic 100 m ship at 6 m/s in head seas: the STAWAVE-1 coefficient C = 8993.689 N/m² and resistance 20235.800 N at Hs 1.5 m [H1]; the constant equivalent regular response K = 8C [H2], whose spectral mean over a finite Pierson-Moskowitz band returns the G-1 value, 20235.800 N, to 1e-12 [H3]; added shaft power 173449.717 W at η 0.7; and a constant-power speed loss of 0.238868 m/s on a supplied calm-water curve [H4]. The heading and wave-height gates return NOT_EVALUATED with their reasons. No defect changes a reported value. Finding F1 is fixed in revision B: booleans are refused by the scalar checks, so <code>added_shaft_power(True, True, propulsive_efficiency=True)</code> raises ValueError (<code>added resistance must be a number, not a boolean</code>) instead of returning 1.0 W. Open finding F2: the radiated-energy route and the bundled example are not covered. Physical validation is NOT_EVALUATED.</p>
-<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7868: API inventory of models, reflection, spectra and propulsion; a synthetic 100 m ship worked by hand through STAWAVE-1, its spectral equivalent, added shaft power and speed loss; open findings F1 (booleans accepted as numbers) and F2 (radiated-energy route and example outside the report).</td></tr><tr><td>B</td><td>2026-12-26</td><td>F1 fixed: models.finite and the OperatingPoint heading check refuse booleans, so added_shaft_power(True, True, propulsive_efficiency=True) raises ValueError instead of returning 1.0 W; module tests that fail on revision A cover Ship, OperatingPoint, RegularWaves and added_shaft_power. No reported value changes. F2 stays open.</td></tr></tbody></table>
+<p>Use these calculations for screening only. The head-sea energy calculation gives 298.829 N against 299 N published to the nearest newton [M7, H6]. The bundled example lacks sectional inputs. Its reflection estimates exclude radiated resistance, so total added resistance and design margins remain NOT_EVALUATED. Screening result. Verify with a qualified engineer before use.</p><p>The screening core of <code>hydrodynamics/added_resistance</code> reproduces independent hand values for a synthetic 100 m ship at 6 m/s in head seas: the STAWAVE-1 coefficient C = 8993.689 N/m² and resistance 20235.800 N at Hs 1.5 m [H1]; the constant equivalent regular response K = 8C [H2], whose spectral mean over a finite Pierson-Moskowitz band returns the G-1 value, 20235.800 N, to 1e-12 [H3]; added shaft power 173449.717 W at η 0.7; and a constant-power speed loss of 0.238868 m/s on a supplied calm-water curve [H4]. The heading and wave-height gates return NOT_EVALUATED with their reasons.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7868: API inventory of models, reflection, spectra and propulsion; a synthetic 100 m ship worked by hand through STAWAVE-1, its spectral equivalent, added shaft power and speed loss; open findings F1 (booleans accepted as numbers) and F2 (radiated-energy route and example outside the report).</td></tr><tr><td>B</td><td>2026-12-26</td><td>F1 fixed: models.finite and the OperatingPoint heading check refuse booleans, so added_shaft_power(True, True, propulsive_efficiency=True) raises ValueError instead of returning 1.0 W; module tests that fail on revision A cover Ship, OperatingPoint, RegularWaves and added_shaft_power. No reported value changes. F2 stays open.</td></tr><tr><td>C</td><td>2026-12-26</td><td>F2 covers energy and example. Added a hand calculation, a public SailSim M7 comparison and both example sea states. Reject invalid wave and spectral inputs, overflow and inconsistent example rows. H1 to H4 are unchanged.</td></tr></tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>Reviewed source revision: <code>e0161057e85cc044c559e530e0b22702a069544b</code>. The package holds the input models, STAWAVE-1 reflection screening, spectral integration, propulsion, the Gerritsma-Beukelman radiated-energy route (<code>energy</code>) and a synthetic example (<code>example</code>). This revision covers the four modules below. <code>energy</code> and <code>example</code> are follow-ups (F2).</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/models.py">models</a></td><td><code>finite(value, name, positive) [line 11]<br>vector(values, name, positive) [line 21]<br>Ship [line 31]<br>OperatingPoint [line 53]<br>RegularWaves [line 69]<br>Status [line 88]<br>ResistanceRow [line 94]</code></td><td>Ship, OperatingPoint and RegularWaves in SI; ResistanceRow and Status; no default density or gravity</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/reflection.py">reflection</a></td><td><code>ReflectionEvidence [line 19]<br>ReflectionResult [line 45]<br>applicability(ship, point, evidence) [line 51]<br>reflection_coefficient(ship) [line 71]<br>stawave1(ship, point, evidence) [line 82]<br>stawave1_equivalent_regular_table(ship, point, waves, evidence) [line 96]</code></td><td>Ship, OperatingPoint, ReflectionEvidence → STAWAVE-1 R in N or NOT_EVALUATED with every violated gate</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/spectra.py">spectra</a></td><td><code>frequency_grid(values) [line 17]<br>nonnegative_samples(values, omega, name) [line 32]<br>check_band(omega_min, omega_max) [line 47]<br>mean_added_resistance(omega_rad_s, density_m2_s, resistance_per_amplitude_squared, omega_min, omega_max) [line 54]<br>integrate_regular_table(rows, omega_rad_s, density_m2_s, omega_min, omega_max) [line 85]<br>SpectrumBand [line 135]<br>pm_spectrum(hs_m, tp_s, omega_min, omega_max, n_points) [line 145]</code></td><td>ω, S(ω), R/a² → 2∫S·R/a² dω in N; PM band with explicit cutoffs and omitted variance</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/propulsion.py">propulsion</a></td><td><code>efficiency_check(value) [line 13]<br>added_shaft_power(resistance_n, speed_m_s, propulsive_efficiency) [line 20]<br>CalmWaterCurve [line 40]<br>CalmWaterCurve.resistance(speed_m_s) [line 66]<br>SpeedLossResult [line 74]<br>speed_loss(calm_water_curve, calm_speed_m_s, added_resistance_at_speed, propulsive_efficiency, speed_tolerance_m_s, max_iterations) [line 85]</code></td><td>R, U, η → R·U/η in W; calm-water curve, callback and controls → constant-power speed loss</td></tr></tbody></table>
+<p>Reviewed source revision: <code>abb64db60808bd33786cf56ef18a051955d9408d</code>. The package holds the input models, STAWAVE-1 reflection screening, spectral integration, propulsion, the Gerritsma-Beukelman radiated-energy route (<code>energy</code>) and a synthetic example (<code>example</code>).</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/models.py">models</a></td><td><code>finite(value, name, positive) [line 20]<br>vector(values, name, positive) [line 29]<br>Ship [line 39]<br>OperatingPoint [line 61]<br>RegularWaves [line 75]<br>Status [line 94]<br>ResistanceRow [line 100]</code></td><td>Ship, OperatingPoint and RegularWaves in SI; ResistanceRow and Status; no default density or gravity</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/reflection.py">reflection</a></td><td><code>ReflectionEvidence [line 19]<br>ReflectionResult [line 45]<br>applicability(ship, point, evidence) [line 51]<br>reflection_coefficient(ship) [line 71]<br>stawave1(ship, point, evidence) [line 82]<br>stawave1_equivalent_regular_table(ship, point, waves, evidence) [line 96]</code></td><td>Ship, OperatingPoint, ReflectionEvidence → STAWAVE-1 R in N or NOT_EVALUATED with every violated gate</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/spectra.py">spectra</a></td><td><code>frequency_grid(values) [line 19]<br>nonnegative_samples(values, omega, name) [line 33]<br>check_band(omega_min, omega_max) [line 44]<br>mean_added_resistance(omega_rad_s, density_m2_s, resistance_per_amplitude_squared, omega_min, omega_max) [line 51]<br>integrate_regular_table(rows, omega_rad_s, density_m2_s, omega_min, omega_max) [line 82]<br>SpectrumBand [line 136]<br>pm_spectrum(hs_m, tp_s, omega_min, omega_max, n_points) [line 146]</code></td><td>ω, S(ω), R/a² → 2∫S·R/a² dω in N; PM band with explicit cutoffs and omitted variance</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/propulsion.py">propulsion</a></td><td><code>efficiency_check(value) [line 13]<br>added_shaft_power(resistance_n, speed_m_s, propulsive_efficiency) [line 20]<br>CalmWaterCurve [line 40]<br>CalmWaterCurve.resistance(speed_m_s) [line 66]<br>SpeedLossResult [line 74]<br>speed_loss(calm_water_curve, calm_speed_m_s, added_resistance_at_speed, propulsive_efficiency, speed_tolerance_m_s, max_iterations) [line 85]</code></td><td>R, U, η → R·U/η in W; calm-water curve, callback and controls → constant-power speed loss</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/energy.py">energy</a></td><td><code>signed_sections(values) [line 23]<br>complex_vector(values, count, name) [line 32]<br>SectionalEnergy [line 48]<br>sectional_energy(section_x_m, damping_n_s_m2, relative_velocity_m_s, encounter_rad_s) [line 53]<br>relative_vertical_velocity(section_x_m, amplitude_m, encounter_rad_s, heave_rao, pitch_rao_rad_per_m, incident_vertical_velocity_rao, speed_m_s) [line 84]<br>radiated_energy_resistance(section_x_m, damping_n_s_m2, added_mass_kg_m, relative_velocity_m_s, wavelength_m, speed_m_s, heading_deg, gravity_m_s2) [line 129]<br>wave_frequencies(ship, point, wavelength_m) [line 182]<br>radiated_energy_table(ship, point, waves, heave_rao, pitch_rao_rad_per_m) [line 198]</code></td><td>Sections in m, damping in N·s/m², added mass in kg/m and relative velocity in m/s → W, J and N. Motion-only rows remain NOT_EVALUATED.</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/example.py">example</a></td><td><code>calculate(short_waves_confirmed) [line 25]<br>render_report(result) [line 124]<br>main() [line 340]</code></td><td>Assumed sea states → conditional reflection in N, power in W and speed loss in m/s as JSON or Markdown</td></tr></tbody></table>
 <h2 id="s3">3. Input basis</h2>
-<p>All inputs are synthetic. They describe no particular ship, and the bow acceleration is a supplied value, not one derived here.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Ship</td><td>Lpp 100 m, B 16 m, bow length L_BWL 20 m, T 6 m, ρ 1025 kg/m³, g 9.81 m/s²</td><td>Synthetic</td></tr><tr><td>Operating point</td><td>U 6 m/s, heading 0° (head seas)</td><td>Synthetic</td></tr><tr><td>Sea-state evidence</td><td>Hs 1.5 m measured, bow acceleration 0.2 m/s², short waves confirmed</td><td>Synthetic</td></tr><tr><td>Gate cases</td><td>heading 60°; Hs 2.3 m</td><td>Synthetic</td></tr><tr><td>Spectrum</td><td>Pierson-Moskowitz, Tp 8 s, ω 0.4 to 3.0 rad/s, 200 points</td><td>Synthetic</td></tr><tr><td>Equivalent table</td><td>λ 400 m and 5 m, amplitude 1 m</td><td>Synthetic</td></tr><tr><td>Propulsion</td><td>η 0.7; R0 at U 0, 3, 6, 9 m/s = 0, 50 000, 200 000, 450 000 N; tolerance 1e-10 m/s, 200 iterations</td><td>Synthetic</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<p>H1–H5 and H7 use assumed inputs. H6 uses a separate public simulation [M7]. Each case has its own speed, wave and fluid properties.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Ship</td><td>Lpp 100 m, B 16 m, bow length L_BWL 20 m, T 6 m, ρ 1025 kg/m³, g 9.81 m/s²</td><td>Synthetic</td></tr><tr><td>Operating point</td><td>U 6 m/s, heading 0° (head seas)</td><td>Synthetic</td></tr><tr><td>Sea-state evidence</td><td>Hs 1.5 m measured, bow acceleration 0.2 m/s², short waves confirmed</td><td>Synthetic</td></tr><tr><td>Gate cases</td><td>heading 60°; Hs 2.3 m</td><td>Synthetic</td></tr><tr><td>Spectrum</td><td>Pierson-Moskowitz, Tp 8 s, ω 0.4 to 3.0 rad/s, 200 points</td><td>Synthetic</td></tr><tr><td>Equivalent table</td><td>λ 400 m and 5 m, amplitude 1 m</td><td>Synthetic</td></tr><tr><td>Propulsion</td><td>η 0.7; R0 at U 0, 3, 6, 9 m/s = 0, 50 000, 200 000, 450 000 N; tolerance 1e-10 m/s, 200 iterations</td><td>Synthetic</td></tr><tr><td>H5 sections</td><td>x = 0, 2, 4 m. b = 2, 4, 2 N·s/m². m = 0 throughout or 0, 1, 2 kg/m</td><td>assumed [X]</td></tr><tr><td>H5 wave and motion</td><td>Head seas, λ = 2π m, a = 1 m, g = 4 m/s², U = 1 m/s. Heave 1 m/m, pitch 0.5 rad/m. Incident velocity per metre of amplitude = −1.5+3i, −0.5+4i, 0.5+9i s⁻¹</td><td>assumed</td></tr><tr><td>H6 head wave</td><td>λ = 12 m, a = 0.1 m, U = 5 × 0.5144 = 2.572 m/s, g = 9.81 m/s². Station inputs in results.json under sailsim_m7</td><td>[M7]</td></tr><tr><td>H7 example</td><td>Lpp 200 m, B = L_BWL = 32 m, ρ = 1000 kg/m³, g = 10 m/s², U = 10 m/s, η = 0.5, head seas. A and B have Hs = 1 and 2 m, Tp = 4 and 5 s, bow acceleration = 0.1 and 0.2 m/s²</td><td>assumed [X]</td></tr></tbody></table><p class="caption">Table 3.1. Inputs and sources.</p>
 <h2 id="s4">4. Method</h2>
-<p>[R] STAWAVE-1 (ITTC 7.5-04-01-01.1, 2024 rev. 08, Appendix G.1, Eq. G-1): R = C·Hs² with C = ρ g B √(B/L_BWL)/16. It is evaluated only when |heading| ≤ 45°, the bow acceleration is below 0.05 g, Hs ≤ 2.25 √(Lpp/100) for a measured height (1.5 for an observed one, section 6.3) and short waves are confirmed externally. The equivalent regular table uses K = 8C, from Hs = 4√m0 and R̄ = 2K m0. [S] R̄ = 2∫S(ω)·R/a² dω (ITTC 7.5-02-07-02.2, 2024 rev. 07, Eq. 19), trapezoidal, with cutoffs equal to the grid ends; the PM band is normalised so that its trapezoidal m0 equals Hs²/16, and the omitted fraction is exp(−1.25(ωp/ω_min)⁴) + 1 − exp(−1.25(ωp/ω_max)⁴). [P] Added shaft power R·U/η; speed loss bisects (R0(U) + R_add(U))·U/η = R0(U0)·U0/η on [0, U0] (ITTC 7.5-02-07-02.8, 2024 rev. 02, section 2.5.4). No resistance factor or margin is applied.</p>
+<p>[R] STAWAVE-1 (ITTC 7.5-04-01-01.1, 2024 rev. 08, Appendix G.1, Eq. G-1): R = C·Hs² with C = ρ g B √(B/L_BWL)/16. It is evaluated only when |heading| ≤ 45°, the bow acceleration is below 0.05 g, Hs ≤ 2.25 √(Lpp/100) for a measured height (1.5 for an observed one, section 6.3) and short waves are confirmed externally. The equivalent regular table uses K = 8C, from Hs = 4√m0 and R̄ = 2K m0. [S] R̄ = 2∫S(ω)·R/a² dω (ITTC 7.5-02-07-02.2, 2024 rev. 07, Eq. 19), trapezoidal, with cutoffs equal to the grid ends; the PM band is normalised so that its trapezoidal m0 equals Hs²/16, and the omitted fraction is exp(−1.25(ωp/ω_min)⁴) + 1 − exp(−1.25(ωp/ω_max)⁴). [P] Added shaft power R·U/η; speed loss bisects (R0(U) + R_add(U))·U/η = R0(U0)·U0/η on [0, U0] (ITTC 7.5-02-07-02.8, 2024 rev. 02, section 2.5.4). No resistance factor or margin is applied.</p><p>[E] For head waves k = 2π/λ, ω = √(gk), ωₑ = ω + kU. With x forward, positive bow-up pitch and exp(iωₑt), relative velocity v = a[iωₑ(h + xp) − Up − w]. The corrected damping is d = b − U dm/dx. For I = ∫d|v|² dx, the encounter work is πI/ωₑ and R = kI/(2ωₑ). The code uses trapezoids and a numerical gradient. The force API excludes beam and following seas. The oblique extension inside ±90° is assumed. Negative corrected contributions retain their sign.</p>
 <h2 id="s5">5. Worked calculation</h2>
-<p>[H1] C = 1025 × 9.81 × 16 × √(16/20)/16 = 1025 × 9.81 × 0.894427 = 8993.689 N/m²; R = 8993.689 × 1.5² = 20235.800 N. The Hs limit is 2.25 × √(100/100) = 2.25 m, so Hs 2.3 m returns NOT_EVALUATED; heading 60° lies outside the ±45° sector and also returns NOT_EVALUATED.</p><p>[H2] K = 8C = 71949.512 N/m²; ρgB²/Lpp = 1025 × 9.81 × 256/100 = 25741.440 N/m², so the transfer is 2.795085. The rows at λ 400 m and 5 m have ω = √(2πg/λ) = 0.392550 and 3.511070 rad/s, which bracket the band.</p><p>[H3] With a constant response K, R̄ = 2K·m0 = 16C·Hs²/16 = C·Hs² = 20235.800 N; the builder returns 20235.800 N. ωp = 2π/8 = 0.785398 rad/s; the omitted fraction is 5.854782e-03.</p><p>[H4] P_add = 20235.800 × 6/0.7 = 173449.717 W. On the curve segment 3 to 6 m/s, R0 = 50 000 U − 100 000 N, and R0(6)·6 = 1 200 000 W·η. The balance (50 000 U − 100 000 + R_add)·U = 1 200 000 gives U = [(100 000 − R_add) + √(2.463623e+11)]/100 000 = 5.761132 m/s, a loss of 0.238868 m/s after 36 bisections.</p>
+<p>[H1] C = 1025 × 9.81 × 16 × √(16/20)/16 = 1025 × 9.81 × 0.894427 = 8993.689 N/m²; R = 8993.689 × 1.5² = 20235.800 N. The Hs limit is 2.25 × √(100/100) = 2.25 m, so Hs 2.3 m returns NOT_EVALUATED; heading 60° lies outside the ±45° sector and also returns NOT_EVALUATED.</p><p>[H2] K = 8C = 71949.512 N/m²; ρgB²/Lpp = 1025 × 9.81 × 256/100 = 25741.440 N/m², so the transfer is 2.795085. The rows at λ 400 m and 5 m have ω = √(2πg/λ) = 0.392550 and 3.511070 rad/s, which bracket the band.</p><p>[H3] With a constant response K, R̄ = 2K·m0 = 16C·Hs²/16 = C·Hs² = 20235.800 N; the builder returns 20235.800 N. ωp = 2π/8 = 0.785398 rad/s; the omitted fraction is 5.854782e-03.</p><p>[H4] P_add = 20235.800 × 6/0.7 = 173449.717 W. On the curve segment 3 to 6 m/s, R0 = 50 000 U − 100 000 N, and R0(6)·6 = 1 200 000 W·η. The balance (50 000 U − 100 000 + R_add)·U = 1 200 000 gives U = [(100 000 − R_add) + √(2.463623e+11)]/100 000 = 5.761132 m/s, a loss of 0.238868 m/s after 36 bisections.</p><p>[H5] k = 1 rad/m gives ω = 2 and ωₑ = 3 rad/s. Subtracting the incident velocity from −0.5 + i(3 + 1.5x) gives [1, 2i, −1] m/s. With zero added mass, b|v|² = [2, 16, 2] W/m. The two trapezoids give I = 18 + 18 = 36 W. Mean power is 18 W, hence work = 12π J and R = 12π/(2π) = 6.000 N. With dm/dx = 0.5 kg/m², I = 1.5 + 2 × 14 + 1.5 = 31 W, so R = 31/6 = 5.166667 N.</p><p>[H6] The public M7 calculation uses 12 strip centres at spacing Δx = 0.75 m. Set |v|² to twice each simulated mean square q to preserve mean power. Add a zero-work point one spacing beyond each end with zero mass. This gives every centre full trapezoid weight and a centred mass derivative. With k = π/6 and ωₑ = 3.613082 rad/s, summing 2Δx qᵢ[bᵢ − U(mᵢ₊₁ − mᵢ₋₁)/(2Δx)] gives 4124.129 W. Multiplication by k/(2ωₑ) gives 298.829221 N, a difference of -0.171 N from the energy column [M7].</p><p>[H7] For the assumed short head waves, C = 1000 × 10 × 32/16 = 20 000 N/m². Both bow accelerations are below 0.5 m/s² and both heights below 2.25√2 m [R]. Direct and spectral forces are 20 and 80 kN. At 10 m/s these add 400 and 1600 kW. With R₀ = 1000U² N sampled every 2 m/s from rest to 10 m/s, interpolate linearly. For A on [8,10] solve (18 000U − 60 000)U = 10⁶. For B on [6,8] solve (14 000U + 32 000)U = 10⁶. Positive roots give 9.304293 and 7.385607 m/s.</p>
 <h2 id="s6">6. Checks</h2>
-<p>The report test [Q] compares the delivered results and a fresh run with H1 to H4 at relative tolerance 1e-12 (1e-9 m/s for the bisection). A negative control regenerates a consistent report with a doubled STAWAVE-1 force and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover input refusal, gate boundaries and the spectral and speed-loss controls.</p>
+<p>The report test [Q] compares the delivered results and a fresh run with H1–H5 and H7 at relative tolerance 1e-12 (absolute 1e-9 m/s for H4 and 1e-8 m/s for H7). H6 checks the strip sum and requires an absolute difference below 0.5 N, the half-unit of published precision. This is a numerical comparison only. A negative control regenerates a consistent report with a doubled STAWAVE-1 force and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover input refusal, gate boundaries and the spectral and speed-loss controls.</p>
 <h2 id="s7">7. Results</h2>
-<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>STAWAVE-1 coefficient C</td><td>8993.689</td><td>N/m²</td><td>[R, H1]</td></tr><tr><td>STAWAVE-1 resistance, Hs 1.5 m</td><td>20235.800</td><td>N</td><td>[R, H1]</td></tr><tr><td>Hs limit, measured, Lpp 100 m</td><td>2.250</td><td>m</td><td>[R, H1]</td></tr><tr><td>Equivalent regular K = 8C</td><td>71949.512</td><td>N/m²</td><td>[R, H2]</td></tr><tr><td>Equivalent transfer K/(ρgB²/Lpp)</td><td>2.795</td><td>dimensionless</td><td>[R, H2]</td></tr><tr><td>Band variance m0</td><td>0.141</td><td>m²</td><td>[S, H3]</td></tr><tr><td>Omitted PM variance fraction</td><td>0.006</td><td>dimensionless</td><td>[S, H3]</td></tr><tr><td>Spectral mean of the equivalent table</td><td>20235.800</td><td>N</td><td>[S, H3]</td></tr><tr><td>Added shaft power at 6 m/s</td><td>173449.717</td><td>W</td><td>[P, H4]</td></tr><tr><td>Reduced speed at constant power</td><td>5.761</td><td>m/s</td><td>[P, H4]</td></tr><tr><td>Speed loss</td><td>0.239</td><td>m/s</td><td>[P, H4]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>STAWAVE-1 coefficient C</td><td>8993.689</td><td>N/m²</td><td>[R, H1]</td></tr><tr><td>STAWAVE-1 resistance, Hs 1.5 m</td><td>20235.800</td><td>N</td><td>[R, H1]</td></tr><tr><td>Hs limit, measured, Lpp 100 m</td><td>2.250</td><td>m</td><td>[R, H1]</td></tr><tr><td>Equivalent regular K = 8C</td><td>71949.512</td><td>N/m²</td><td>[R, H2]</td></tr><tr><td>Equivalent transfer K/(ρgB²/Lpp)</td><td>2.795</td><td>dimensionless</td><td>[R, H2]</td></tr><tr><td>Band variance m0</td><td>0.141</td><td>m²</td><td>[S, H3]</td></tr><tr><td>Omitted PM variance fraction</td><td>0.006</td><td>dimensionless</td><td>[S, H3]</td></tr><tr><td>Spectral mean of the equivalent table</td><td>20235.800</td><td>N</td><td>[S, H3]</td></tr><tr><td>Added shaft power at 6 m/s</td><td>173449.717</td><td>W</td><td>[P, H4]</td></tr><tr><td>Reduced speed at constant power</td><td>5.761</td><td>m/s</td><td>[P, H4]</td></tr><tr><td>Speed loss</td><td>0.239</td><td>m/s</td><td>[P, H4]</td></tr><tr><td>Wave frequency</td><td>2.000</td><td>rad/s</td><td>[E, H5]</td></tr><tr><td>Encounter frequency</td><td>3.000</td><td>rad/s</td><td>[E, H5]</td></tr><tr><td>Mean sectional power, zero added mass</td><td>18.000</td><td>W</td><td>[E, H5]</td></tr><tr><td>Work per encounter, zero added mass</td><td>37.699</td><td>J</td><td>[E, H5]</td></tr><tr><td>Head-sea force, zero added mass</td><td>6.000</td><td>N</td><td>[E, H5]</td></tr><tr><td>Head-sea force, linear added mass</td><td>5.167</td><td>N</td><td>[E, H5]</td></tr><tr><td>M7 head-sea force</td><td>298.829</td><td>N</td><td>[E, M7, H6]</td></tr><tr><td>M7 published energy-method force</td><td>299</td><td>N</td><td>[M7]</td></tr><tr><td>M7 computed minus published</td><td>-0.171</td><td>N</td><td>[M7, H6]</td></tr><tr><td>A direct reflection</td><td>20000.000</td><td>N</td><td>[X, R, H7]</td></tr><tr><td>A spectral reflection</td><td>20000.000</td><td>N</td><td>[X, S, H7]</td></tr><tr><td>A radiated resistance</td><td>NOT_EVALUATED</td><td>N</td><td>[X, H7]</td></tr><tr><td>A added shaft power</td><td>400000.000</td><td>W</td><td>[X, P, H7]</td></tr><tr><td>A reduced speed</td><td>9.304</td><td>m/s</td><td>[X, P, H7]</td></tr><tr><td>A speed loss</td><td>0.696</td><td>m/s</td><td>[X, P, H7]</td></tr><tr><td>B direct reflection</td><td>80000.000</td><td>N</td><td>[X, R, H7]</td></tr><tr><td>B spectral reflection</td><td>80000.000</td><td>N</td><td>[X, S, H7]</td></tr><tr><td>B radiated resistance</td><td>NOT_EVALUATED</td><td>N</td><td>[X, H7]</td></tr><tr><td>B added shaft power</td><td>1600000.000</td><td>W</td><td>[X, P, H7]</td></tr><tr><td>B reduced speed</td><td>7.386</td><td>m/s</td><td>[X, P, H7]</td></tr><tr><td>B speed loss</td><td>2.614</td><td>m/s</td><td>[X, P, H7]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
 <h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
-<p>F1 (fixed in revision B). In revision A the scalar check <code>models.finite</code> used <code>isfinite</code> and sign tests only, so <code>True</code> and <code>False</code> passed as 1 and 0 in <code>Ship</code>, <code>OperatingPoint</code>, <code>ReflectionEvidence</code> magnitudes, <code>RegularWaves</code> entries and <code>added_shaft_power</code>, which returned 1.0 W for <code>(True, True, propulsive_efficiency=True)</code>. <code>finite</code> and the <code>OperatingPoint</code> heading check now refuse booleans, as the integer controls already did; the module tests [T] fail on revision A and pass on revision B.</p><p>F2 (open). <code>energy</code> (Gerritsma-Beukelman radiated energy from supplied sectional damping and motions) and <code>example</code> are not reviewed here. Their results are not established by this report.</p><p>NOT_EVALUATED: the short-wave applicability of STAWAVE-1 for a given ship (G.1 gives no numerical wavelength boundary); swell and multi-directional seas; the derivation of the bow acceleration; convergence of the spectral mean with band and resolution; the calm-water curve and efficiency of a real ship; physical validation against model tests or trials.</p>
+<p>F1 (fixed in revision B). In revision A the scalar check <code>models.finite</code> used <code>isfinite</code> and sign tests only, so <code>True</code> and <code>False</code> passed as 1 and 0 in <code>Ship</code>, <code>OperatingPoint</code>, <code>ReflectionEvidence</code> magnitudes, <code>RegularWaves</code> entries and <code>added_shaft_power</code>, which returned 1.0 W for <code>(True, True, propulsive_efficiency=True)</code>. <code>finite</code> and the <code>OperatingPoint</code> heading check now refuse booleans, as the integer controls already did; the module tests [T] fail on revision A and pass on revision B.</p><p>F2 (revision C). The energy and example APIs now have worked checks. Direct frequency calls could admit invalid wavelengths, and overflow in the encounter calculation could give zero force. Invalid inputs and nonfinite outputs now raise. Spectral samples are checked before conversion. The example checks every deferred row and refuses inconsistent results before rendering. M7 supplies the relative-motion statistics. Their physical accuracy is not established.</p><p>NOT_EVALUATED: the short-wave applicability of STAWAVE-1 for a given ship (G.1 gives no numerical wavelength boundary); swell and multi-directional seas; the derivation of the bow acceleration; convergence of the spectral mean with band and resolution; the calm-water curve and efficiency of a real ship; physical validation against model tests or trials.</p>
 <h2 id="s9">9. Way forward</h2>
-<p>The next revision should extend the report to <code>energy</code> against a published Gerritsma-Beukelman worked case (F2).</p>
+<p>For design, obtain consistent sectional data and measured forces for the same hull, speed and sea state. Confirm oblique applicability and any overlap between mechanisms before combining forces.</p>
 <h2 id="s10">10. References and evidence</h2>
-<ul><li>[R] <a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/reflection.py">src/digitalmodel/hydrodynamics/added_resistance/reflection.py</a>: STAWAVE-1 and gates; ITTC 7.5-04-01-01.1 (2024, rev. 08), Appendix G.1, Eq. G-1 and section 6.3, as cited in the module.</li><li>[S] <a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/spectra.py">src/digitalmodel/hydrodynamics/added_resistance/spectra.py</a>: spectral mean; ITTC 7.5-02-07-02.2 (2024, rev. 07), Eq. 19, as cited in the module; PM shape from the repository <code>wave_spectra</code>.</li><li>[P] <a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/propulsion.py">src/digitalmodel/hydrodynamics/added_resistance/propulsion.py</a>: shaft power and speed loss; ITTC 7.5-02-07-02.8 (2024, rev. 02), section 2.5.4 and Fig. 3, as cited in the module.</li><li>[M] <a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/models.py">src/digitalmodel/hydrodynamics/added_resistance/models.py</a>: SI input models; bow length per ITTC 7.5-04-01-01.1, Appendix G.1.</li><li>[T] <a href="../../../../tests/unit/hydrodynamics/added_resistance/test_reflection.py">tests/unit/hydrodynamics/added_resistance/test_reflection.py</a>, <a href="../../../../tests/unit/hydrodynamics/added_resistance/test_spectra.py">tests/unit/hydrodynamics/added_resistance/test_spectra.py</a>, <a href="../../../../tests/unit/hydrodynamics/added_resistance/test_propulsion.py">tests/unit/hydrodynamics/added_resistance/test_propulsion.py</a>, <a href="../../../../tests/unit/hydrodynamics/added_resistance/test_models.py">tests/unit/hydrodynamics/added_resistance/test_models.py</a>: module tests.</li><li>[Q] <a href="../../../../tests/reporting/test_added_resistance_module_report.py">tests/reporting/test_added_resistance_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H4]: hand calculations in section 5.</li></ul>
-<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/__init__.py">src/digitalmodel/hydrodynamics/added_resistance/__init__.py</a>; SHA-256: <code>95ceb5d1b8f0cc4848a5deb2728178e62d206634b9cd33830bd3c4c8ba68086b</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/models.py">src/digitalmodel/hydrodynamics/added_resistance/models.py</a>; SHA-256: <code>aa25bde6b6d34f00ade5885c1db754690d9578d1dfa1ed4df5c66cbd23cc3138</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/reflection.py">src/digitalmodel/hydrodynamics/added_resistance/reflection.py</a>; SHA-256: <code>c6de693408a1beb7bac8c21c3995e3cc0393d723d08853b5ab2cecb9cc4ffd75</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/spectra.py">src/digitalmodel/hydrodynamics/added_resistance/spectra.py</a>; SHA-256: <code>d751ffcfae564080eac30a8715e01fff376fbc5b06806d22d1d8847b53b7acf0</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/propulsion.py">src/digitalmodel/hydrodynamics/added_resistance/propulsion.py</a>; SHA-256: <code>4bdbe019d8dd019b1596ce0fde93e09ba228c059bbef86f2cebcc14c9d9e5e91</code></li><li><a href="../../../../tests/unit/hydrodynamics/added_resistance/test_models.py">tests/unit/hydrodynamics/added_resistance/test_models.py</a>; SHA-256: <code>04cdba7840ce36d4b6ed016a85e9a059a8133d87f990ca904478fb9753c16a59</code></li><li><a href="../../../../tests/unit/hydrodynamics/added_resistance/test_reflection.py">tests/unit/hydrodynamics/added_resistance/test_reflection.py</a>; SHA-256: <code>6d7fd586a42201fc24916f48e2b0ff86d1e8d49290fe3534a2cc8bc422975302</code></li><li><a href="../../../../tests/unit/hydrodynamics/added_resistance/test_spectra.py">tests/unit/hydrodynamics/added_resistance/test_spectra.py</a>; SHA-256: <code>06a7a687e5c39d8952d05f231c3a54121f5aed67980a5bf464949a909f7822ba</code></li><li><a href="../../../../tests/unit/hydrodynamics/added_resistance/test_propulsion.py">tests/unit/hydrodynamics/added_resistance/test_propulsion.py</a>; SHA-256: <code>5ab1eb941c9844d1d9775b7275b3412fd042d0a7f851a9fca1717903a844dcb3</code></li><li><a href="../../../../tests/reporting/test_added_resistance_module_report.py">tests/reporting/test_added_resistance_module_report.py</a>; SHA-256: <code>f63c35bd807be67af952d9ced46c9146b0b347a8d82121643afdd9f2e1309702</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<ul><li>[R] <a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/reflection.py">src/digitalmodel/hydrodynamics/added_resistance/reflection.py</a>: STAWAVE-1 and gates; ITTC 7.5-04-01-01.1 (2024, rev. 08), Appendix G.1, Eq. G-1 and section 6.3, as cited in the module.</li><li>[S] <a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/spectra.py">src/digitalmodel/hydrodynamics/added_resistance/spectra.py</a>: spectral mean; ITTC 7.5-02-07-02.2 (2024, rev. 07), Eq. 19, as cited in the module; PM shape from the repository <code>wave_spectra</code>.</li><li>[P] <a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/propulsion.py">src/digitalmodel/hydrodynamics/added_resistance/propulsion.py</a>: shaft power and speed loss; ITTC 7.5-02-07-02.8 (2024, rev. 02), section 2.5.4 and Fig. 3, as cited in the module.</li><li>[M] <a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/models.py">src/digitalmodel/hydrodynamics/added_resistance/models.py</a>: SI input models; bow length per ITTC 7.5-04-01-01.1, Appendix G.1.</li><li>[E] <a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/energy.py">src/digitalmodel/hydrodynamics/added_resistance/energy.py</a>. Gerritsma and Beukelman (1972), via <a href="https://repository.tudelft.nl/file/File_43455de2-88b5-4246-934d-21210b33f5e0">Bordogna (2013)</a>, Appendix A.2, equations A.52–A.53 and A.55–A.57, as cited in [X]. Deep-water dispersion follows MIT Marine Hydrodynamics (2005), Lecture 20 §6.2.4 (6). The original 1972 text was not checked.</li><li>[M7] <a href="https://github.com/Flori0815/SailSim/blob/0ecfde7b59cb6ad09e19d7da35025aa916db2c9c/docs/m7_bericht.md">SailSim M7, revision 0ecfde7</a>, section “Zusatzwiderstand gegen die Welle”, 12 m, 0.1 m, Energie column. <a href="https://github.com/Flori0815/SailSim/blob/0ecfde7b59cb6ad09e19d7da35025aa916db2c9c/crates/sim-cli/src/m7.rs">report and tow_at</a> use <a href="https://github.com/Flori0815/SailSim/blob/0ecfde7b59cb6ad09e19d7da35025aa916db2c9c/crates/sim-core/src/units.rs">REF_KNOT and G</a>. To reproduce the station inputs, run the head-sea tow at this revision. Record xs, at(x,3), mass(i) and square at the force sum after 12 settling and 8 averaging periods (174 steps per period at 0.01 s). Values retained to ten significant digits. The isolated tow used assumed zeros for disabled sail and drag tables. Replacing them with ones produced identical diagnostics. The report rebuild uses only these saved station inputs.</li><li>[X] <a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/example.py">src/digitalmodel/hydrodynamics/added_resistance/example.py</a> and <a href="../../../../docs/domains/hydrodynamics/added-resistance-analysis.md">docs/domains/hydrodynamics/added-resistance-analysis.md</a>, revision 2, Inputs, Methods and applicability, and Results.</li><li>[T] <a href="../../../../tests/unit/hydrodynamics/added_resistance/test_reflection.py">tests/unit/hydrodynamics/added_resistance/test_reflection.py</a>, <a href="../../../../tests/unit/hydrodynamics/added_resistance/test_spectra.py">tests/unit/hydrodynamics/added_resistance/test_spectra.py</a>, <a href="../../../../tests/unit/hydrodynamics/added_resistance/test_propulsion.py">tests/unit/hydrodynamics/added_resistance/test_propulsion.py</a>, <a href="../../../../tests/unit/hydrodynamics/added_resistance/test_models.py">tests/unit/hydrodynamics/added_resistance/test_models.py</a>: module tests.</li><li>[Q] <a href="../../../../tests/reporting/test_added_resistance_module_report.py">tests/reporting/test_added_resistance_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H7] are worked calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/__init__.py">src/digitalmodel/hydrodynamics/added_resistance/__init__.py</a>; SHA-256: <code>95ceb5d1b8f0cc4848a5deb2728178e62d206634b9cd33830bd3c4c8ba68086b</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/models.py">src/digitalmodel/hydrodynamics/added_resistance/models.py</a>; SHA-256: <code>7c2a533e9358a420e33e8119360107d7245d98994a4f02bfffae8e446575265f</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/reflection.py">src/digitalmodel/hydrodynamics/added_resistance/reflection.py</a>; SHA-256: <code>c6de693408a1beb7bac8c21c3995e3cc0393d723d08853b5ab2cecb9cc4ffd75</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/spectra.py">src/digitalmodel/hydrodynamics/added_resistance/spectra.py</a>; SHA-256: <code>4fe5b50fb225b6fec35027ccb6a6302c890851f253920484039bccb529aea073</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/propulsion.py">src/digitalmodel/hydrodynamics/added_resistance/propulsion.py</a>; SHA-256: <code>4bdbe019d8dd019b1596ce0fde93e09ba228c059bbef86f2cebcc14c9d9e5e91</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/energy.py">src/digitalmodel/hydrodynamics/added_resistance/energy.py</a>; SHA-256: <code>bc53703846754f0cb320c8a3af5debaff0793c606392a351f96a6ff690040a51</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/added_resistance/example.py">src/digitalmodel/hydrodynamics/added_resistance/example.py</a>; SHA-256: <code>98f8cc331add68d23ec4bb65ec94ffeb4d42dd0968c69cb98d129513f18c345e</code></li><li><a href="../../../../tests/unit/hydrodynamics/added_resistance/test_models.py">tests/unit/hydrodynamics/added_resistance/test_models.py</a>; SHA-256: <code>12e9c3254b6f4e5a122e50a8632eac0b24b570ef60e9c26e11f3f42e2701a65a</code></li><li><a href="../../../../tests/unit/hydrodynamics/added_resistance/test_reflection.py">tests/unit/hydrodynamics/added_resistance/test_reflection.py</a>; SHA-256: <code>6d7fd586a42201fc24916f48e2b0ff86d1e8d49290fe3534a2cc8bc422975302</code></li><li><a href="../../../../tests/unit/hydrodynamics/added_resistance/test_spectra.py">tests/unit/hydrodynamics/added_resistance/test_spectra.py</a>; SHA-256: <code>15c90925984755b07855e4883a75e0826963df964176a69300bc50b8c1e4f991</code></li><li><a href="../../../../tests/unit/hydrodynamics/added_resistance/test_propulsion.py">tests/unit/hydrodynamics/added_resistance/test_propulsion.py</a>; SHA-256: <code>5ab1eb941c9844d1d9775b7275b3412fd042d0a7f851a9fca1717903a844dcb3</code></li><li><a href="../../../../tests/unit/hydrodynamics/added_resistance/test_energy.py">tests/unit/hydrodynamics/added_resistance/test_energy.py</a>; SHA-256: <code>8380d5d7b6adc238af6127a2ebefcd9e34dfcd309b58bffde093222a3525d971</code></li><li><a href="../../../../tests/unit/hydrodynamics/added_resistance/test_example.py">tests/unit/hydrodynamics/added_resistance/test_example.py</a>; SHA-256: <code>98620cdb7313964e369216bcc1b45d4965a82548aaec43702d8955b65eb4e04c</code></li><li><a href="../../../../docs/domains/hydrodynamics/added-resistance-analysis.md">docs/domains/hydrodynamics/added-resistance-analysis.md</a>; SHA-256: <code>c67f95f222bce61bc58d8ca6a8f1123c6d71f2e6fd4041cd98424de3875989f1</code></li><li><a href="../../../../tests/reporting/test_added_resistance_module_report.py">tests/reporting/test_added_resistance_module_report.py</a>; SHA-256: <code>17b4b01af6bfffbb0ea39a41c913fe8f74c4f8d916b907cfe91e89e488f9b3c6</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
 <details><summary>Canonical calculation data</summary><pre>{
   &quot;added_shaft_power_w&quot;: 173449.7166658,
   &quot;equivalent_k_n_m2&quot;: 71949.51209842,
@@ -128,6 +128,157 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
     3.511069576737
   ],
   &quot;equivalent_transfer&quot;: 2.795084971875,
+  &quot;example&quot;: {
+    &quot;calm_water_curve&quot;: {
+      &quot;resistance_n&quot;: [
+        0,
+        4000,
+        16000,
+        36000,
+        64000,
+        100000
+      ],
+      &quot;speed_m_s&quot;: [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10
+      ]
+    },
+    &quot;point&quot;: {
+      &quot;heading_deg&quot;: 0,
+      &quot;speed_m_s&quot;: 10
+    },
+    &quot;propulsive_efficiency&quot;: 0.5,
+    &quot;sea_states&quot;: [
+      {
+        &quot;added_shaft_power_w&quot;: 400000.0,
+        &quot;available_shaft_power_w&quot;: 2000000.0,
+        &quot;bow_acceleration_m_s2&quot;: 0.1,
+        &quot;hs_m&quot;: 1,
+        &quot;n_points&quot;: 2001,
+        &quot;omega_max&quot;: 7.853981633974,
+        &quot;omega_min&quot;: 0.7853981633974,
+        &quot;omitted_variance_fraction&quot;: 0.001998003393821,
+        &quot;radiated_energy_n&quot;: null,
+        &quot;radiated_energy_status&quot;: &quot;NOT_EVALUATED&quot;,
+        &quot;reduced_speed_m_s&quot;: 9.304292825982,
+        &quot;reflection_n&quot;: 20000.0,
+        &quot;regular_table&quot;: [
+          {
+            &quot;amplitude_m&quot;: 1,
+            &quot;encounter_rad_s&quot;: 1.402248438466,
+            &quot;heading_deg&quot;: 0,
+            &quot;method&quot;: &quot;STAWAVE-1 spectral equivalent&quot;,
+            &quot;omega_rad_s&quot;: 0.7853981633974,
+            &quot;reason&quot;: &quot;Constant spectral equivalent of G-1; not a frequency-resolved response.&quot;,
+            &quot;resistance_n&quot;: 160000.0,
+            &quot;speed_m_s&quot;: 10,
+            &quot;status&quot;: &quot;EVALUATED&quot;,
+            &quot;transfer&quot;: 3.125,
+            &quot;wavelength_m&quot;: 101.8591635788
+          },
+          {
+            &quot;amplitude_m&quot;: 1,
+            &quot;encounter_rad_s&quot;: 22.9794107195,
+            &quot;heading_deg&quot;: 0,
+            &quot;method&quot;: &quot;STAWAVE-1 spectral equivalent&quot;,
+            &quot;omega_rad_s&quot;: 4.319689898686,
+            &quot;reason&quot;: &quot;Constant spectral equivalent of G-1; not a frequency-resolved response.&quot;,
+            &quot;resistance_n&quot;: 160000.0,
+            &quot;speed_m_s&quot;: 10,
+            &quot;status&quot;: &quot;EVALUATED&quot;,
+            &quot;transfer&quot;: 3.125,
+            &quot;wavelength_m&quot;: 3.367245076986
+          },
+          {
+            &quot;amplitude_m&quot;: 1,
+            &quot;encounter_rad_s&quot;: 69.53900914078,
+            &quot;heading_deg&quot;: 0,
+            &quot;method&quot;: &quot;STAWAVE-1 spectral equivalent&quot;,
+            &quot;omega_rad_s&quot;: 7.853981633974,
+            &quot;reason&quot;: &quot;Constant spectral equivalent of G-1; not a frequency-resolved response.&quot;,
+            &quot;resistance_n&quot;: 160000.0,
+            &quot;speed_m_s&quot;: 10,
+            &quot;status&quot;: &quot;EVALUATED&quot;,
+            &quot;transfer&quot;: 3.125,
+            &quot;wavelength_m&quot;: 1.018591635788
+          }
+        ],
+        &quot;spectral_reflection_n&quot;: 20000.0,
+        &quot;speed_loss_m_s&quot;: 0.695707174018,
+        &quot;tp_s&quot;: 4
+      },
+      {
+        &quot;added_shaft_power_w&quot;: 1600000.0,
+        &quot;available_shaft_power_w&quot;: 2000000.0,
+        &quot;bow_acceleration_m_s2&quot;: 0.2,
+        &quot;hs_m&quot;: 2,
+        &quot;n_points&quot;: 2001,
+        &quot;omega_max&quot;: 6.28318530718,
+        &quot;omega_min&quot;: 0.628318530718,
+        &quot;omitted_variance_fraction&quot;: 0.001998003393821,
+        &quot;radiated_energy_n&quot;: null,
+        &quot;radiated_energy_status&quot;: &quot;NOT_EVALUATED&quot;,
+        &quot;reduced_speed_m_s&quot;: 7.385606607422,
+        &quot;reflection_n&quot;: 80000.0,
+        &quot;regular_table&quot;: [
+          {
+            &quot;amplitude_m&quot;: 1,
+            &quot;encounter_rad_s&quot;: 1.023102706762,
+            &quot;heading_deg&quot;: 0,
+            &quot;method&quot;: &quot;STAWAVE-1 spectral equivalent&quot;,
+            &quot;omega_rad_s&quot;: 0.628318530718,
+            &quot;reason&quot;: &quot;Constant spectral equivalent of G-1; not a frequency-resolved response.&quot;,
+            &quot;resistance_n&quot;: 160000.0,
+            &quot;speed_m_s&quot;: 10,
+            &quot;status&quot;: &quot;EVALUATED&quot;,
+            &quot;transfer&quot;: 3.125,
+            &quot;wavelength_m&quot;: 159.1549430919
+          },
+          {
+            &quot;amplitude_m&quot;: 1,
+            &quot;encounter_rad_s&quot;: 15.39797324427,
+            &quot;heading_deg&quot;: 0,
+            &quot;method&quot;: &quot;STAWAVE-1 spectral equivalent&quot;,
+            &quot;omega_rad_s&quot;: 3.455751918949,
+            &quot;reason&quot;: &quot;Constant spectral equivalent of G-1; not a frequency-resolved response.&quot;,
+            &quot;resistance_n&quot;: 160000.0,
+            &quot;speed_m_s&quot;: 10,
+            &quot;status&quot;: &quot;EVALUATED&quot;,
+            &quot;transfer&quot;: 3.125,
+            &quot;wavelength_m&quot;: 5.26132043279
+          },
+          {
+            &quot;amplitude_m&quot;: 1,
+            &quot;encounter_rad_s&quot;: 45.76160291154,
+            &quot;heading_deg&quot;: 0,
+            &quot;method&quot;: &quot;STAWAVE-1 spectral equivalent&quot;,
+            &quot;omega_rad_s&quot;: 6.28318530718,
+            &quot;reason&quot;: &quot;Constant spectral equivalent of G-1; not a frequency-resolved response.&quot;,
+            &quot;resistance_n&quot;: 160000.0,
+            &quot;speed_m_s&quot;: 10,
+            &quot;status&quot;: &quot;EVALUATED&quot;,
+            &quot;transfer&quot;: 3.125,
+            &quot;wavelength_m&quot;: 1.591549430919
+          }
+        ],
+        &quot;spectral_reflection_n&quot;: 80000.0,
+        &quot;speed_loss_m_s&quot;: 2.614393392578,
+        &quot;tp_s&quot;: 5
+      }
+    ],
+    &quot;ship&quot;: {
+      &quot;beam_m&quot;: 32,
+      &quot;bow_length_m&quot;: 32,
+      &quot;density_kg_m3&quot;: 1000,
+      &quot;draft_m&quot;: 10,
+      &quot;gravity_m_s2&quot;: 10,
+      &quot;length_pp_m&quot;: 200
+    }
+  },
   &quot;f1_boolean_shaft_power_refusal&quot;: &quot;added resistance must be a number, not a boolean&quot;,
   &quot;gate_heading_60_reason&quot;: &quot;heading outside the +/-45 degree bow sector&quot;,
   &quot;gate_heading_60_resistance_n&quot;: null,
@@ -191,6 +342,90 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
   &quot;pm_omitted_fraction&quot;: 0.005854781506918,
   &quot;pm_variance_m2&quot;: 0.140625,
   &quot;reduced_speed_m_s&quot;: 5.761131974665,
+  &quot;sailsim_m7&quot;: {
+    &quot;added_mass_kg_m&quot;: [
+      109.2861852,
+      701.7192484,
+      918.3580568,
+      2240.059598,
+      1992.716297,
+      2214.034131,
+      2213.024131,
+      1990.747794,
+      2236.601284,
+      916.4778254,
+      699.3662598,
+      109.7595399
+    ],
+    &quot;amplitude_m&quot;: 0.1,
+    &quot;damping_n_s_m2&quot;: [
+      651.1691644,
+      2313.944157,
+      2507.042213,
+      5330.302066,
+      4264.86456,
+      4507.810932,
+      4505.862894,
+      4261.513818,
+      5325.372545,
+      2504.351282,
+      2314.120232,
+      647.4382903
+    ],
+    &quot;difference_n&quot;: -0.1707788267999,
+    &quot;gravity_m_s2&quot;: 9.81,
+    &quot;heading_deg&quot;: 0,
+    &quot;mean_square_velocity_m2_s2&quot;: [
+      0.01786972589,
+      0.01785358709,
+      0.01818924001,
+      0.01686017551,
+      0.01461066619,
+      0.01456820209,
+      0.0212840826,
+      0.03941851121,
+      0.07237016714,
+      0.1211579338,
+      0.1838089944,
+      0.2554088202
+    ],
+    &quot;published_n&quot;: 299,
+    &quot;resistance_n&quot;: 298.8292211732,
+    &quot;section_x_m&quot;: [
+      -4.125,
+      -3.375,
+      -2.625,
+      -1.875,
+      -1.125,
+      -0.375,
+      0.375,
+      1.125,
+      1.875,
+      2.625,
+      3.375,
+      4.125
+    ],
+    &quot;speed_m_s&quot;: 2.572,
+    &quot;wavelength_m&quot;: 12
+  },
+  &quot;sectional_hand_case&quot;: {
+    &quot;encounter_rad_s&quot;: 3.0,
+    &quot;energy_per_cycle_j&quot;: 37.69911184308,
+    &quot;linear_mass_resistance_n&quot;: 5.166666666667,
+    &quot;mean_power_w&quot;: 18.0,
+    &quot;omega_rad_s&quot;: 2.0,
+    &quot;velocity_imag_m_s&quot;: [
+      0.0,
+      2.0,
+      0.0
+    ],
+    &quot;velocity_real_m_s&quot;: [
+      1.0,
+      0.0,
+      -1.0
+    ],
+    &quot;zero_mass_resistance_n&quot;: 6.0
+  },
   &quot;spectral_mean_n&quot;: 20235.80027768,
   &quot;speed_loss_iterations&quot;: 36,
   &quot;speed_loss_m_s&quot;: 0.2388680253353,
@@ -210,6 +445,11 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
     &quot;change&quot;: &quot;F1 fixed: models.finite and the OperatingPoint heading check refuse booleans, so added_shaft_power(True, True, propulsive_efficiency=True) raises ValueError instead of returning 1.0 W; module tests that fail on revision A cover Ship, OperatingPoint, RegularWaves and added_shaft_power. No reported value changes. F2 stays open.&quot;,
     &quot;date&quot;: &quot;2026-12-26&quot;,
     &quot;revision&quot;: &quot;B&quot;
+  },
+  {
+    &quot;change&quot;: &quot;F2 covers energy and example. Added a hand calculation, a public SailSim M7 comparison and both example sea states. Reject invalid wave and spectral inputs, overflow and inconsistent example rows. H1 to H4 are unchanged.&quot;,
+    &quot;date&quot;: &quot;2026-12-26&quot;,
+    &quot;revision&quot;: &quot;C&quot;
   }
 ]
 </pre><a href="changes.json">Machine-readable change history</a></details>
@@ -221,6 +461,157 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
     3.511069576737
   ],
   "equivalent_transfer": 2.795084971875,
+  "example": {
+    "calm_water_curve": {
+      "resistance_n": [
+        0,
+        4000,
+        16000,
+        36000,
+        64000,
+        100000
+      ],
+      "speed_m_s": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10
+      ]
+    },
+    "point": {
+      "heading_deg": 0,
+      "speed_m_s": 10
+    },
+    "propulsive_efficiency": 0.5,
+    "sea_states": [
+      {
+        "added_shaft_power_w": 400000.0,
+        "available_shaft_power_w": 2000000.0,
+        "bow_acceleration_m_s2": 0.1,
+        "hs_m": 1,
+        "n_points": 2001,
+        "omega_max": 7.853981633974,
+        "omega_min": 0.7853981633974,
+        "omitted_variance_fraction": 0.001998003393821,
+        "radiated_energy_n": null,
+        "radiated_energy_status": "NOT_EVALUATED",
+        "reduced_speed_m_s": 9.304292825982,
+        "reflection_n": 20000.0,
+        "regular_table": [
+          {
+            "amplitude_m": 1,
+            "encounter_rad_s": 1.402248438466,
+            "heading_deg": 0,
+            "method": "STAWAVE-1 spectral equivalent",
+            "omega_rad_s": 0.7853981633974,
+            "reason": "Constant spectral equivalent of G-1; not a frequency-resolved response.",
+            "resistance_n": 160000.0,
+            "speed_m_s": 10,
+            "status": "EVALUATED",
+            "transfer": 3.125,
+            "wavelength_m": 101.8591635788
+          },
+          {
+            "amplitude_m": 1,
+            "encounter_rad_s": 22.9794107195,
+            "heading_deg": 0,
+            "method": "STAWAVE-1 spectral equivalent",
+            "omega_rad_s": 4.319689898686,
+            "reason": "Constant spectral equivalent of G-1; not a frequency-resolved response.",
+            "resistance_n": 160000.0,
+            "speed_m_s": 10,
+            "status": "EVALUATED",
+            "transfer": 3.125,
+            "wavelength_m": 3.367245076986
+          },
+          {
+            "amplitude_m": 1,
+            "encounter_rad_s": 69.53900914078,
+            "heading_deg": 0,
+            "method": "STAWAVE-1 spectral equivalent",
+            "omega_rad_s": 7.853981633974,
+            "reason": "Constant spectral equivalent of G-1; not a frequency-resolved response.",
+            "resistance_n": 160000.0,
+            "speed_m_s": 10,
+            "status": "EVALUATED",
+            "transfer": 3.125,
+            "wavelength_m": 1.018591635788
+          }
+        ],
+        "spectral_reflection_n": 20000.0,
+        "speed_loss_m_s": 0.695707174018,
+        "tp_s": 4
+      },
+      {
+        "added_shaft_power_w": 1600000.0,
+        "available_shaft_power_w": 2000000.0,
+        "bow_acceleration_m_s2": 0.2,
+        "hs_m": 2,
+        "n_points": 2001,
+        "omega_max": 6.28318530718,
+        "omega_min": 0.628318530718,
+        "omitted_variance_fraction": 0.001998003393821,
+        "radiated_energy_n": null,
+        "radiated_energy_status": "NOT_EVALUATED",
+        "reduced_speed_m_s": 7.385606607422,
+        "reflection_n": 80000.0,
+        "regular_table": [
+          {
+            "amplitude_m": 1,
+            "encounter_rad_s": 1.023102706762,
+            "heading_deg": 0,
+            "method": "STAWAVE-1 spectral equivalent",
+            "omega_rad_s": 0.628318530718,
+            "reason": "Constant spectral equivalent of G-1; not a frequency-resolved response.",
+            "resistance_n": 160000.0,
+            "speed_m_s": 10,
+            "status": "EVALUATED",
+            "transfer": 3.125,
+            "wavelength_m": 159.1549430919
+          },
+          {
+            "amplitude_m": 1,
+            "encounter_rad_s": 15.39797324427,
+            "heading_deg": 0,
+            "method": "STAWAVE-1 spectral equivalent",
+            "omega_rad_s": 3.455751918949,
+            "reason": "Constant spectral equivalent of G-1; not a frequency-resolved response.",
+            "resistance_n": 160000.0,
+            "speed_m_s": 10,
+            "status": "EVALUATED",
+            "transfer": 3.125,
+            "wavelength_m": 5.26132043279
+          },
+          {
+            "amplitude_m": 1,
+            "encounter_rad_s": 45.76160291154,
+            "heading_deg": 0,
+            "method": "STAWAVE-1 spectral equivalent",
+            "omega_rad_s": 6.28318530718,
+            "reason": "Constant spectral equivalent of G-1; not a frequency-resolved response.",
+            "resistance_n": 160000.0,
+            "speed_m_s": 10,
+            "status": "EVALUATED",
+            "transfer": 3.125,
+            "wavelength_m": 1.591549430919
+          }
+        ],
+        "spectral_reflection_n": 80000.0,
+        "speed_loss_m_s": 2.614393392578,
+        "tp_s": 5
+      }
+    ],
+    "ship": {
+      "beam_m": 32,
+      "bow_length_m": 32,
+      "density_kg_m3": 1000,
+      "draft_m": 10,
+      "gravity_m_s2": 10,
+      "length_pp_m": 200
+    }
+  },
   "f1_boolean_shaft_power_refusal": "added resistance must be a number, not a boolean",
   "gate_heading_60_reason": "heading outside the +/-45 degree bow sector",
   "gate_heading_60_resistance_n": null,
@@ -284,6 +675,90 @@ code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} foo
   "pm_omitted_fraction": 0.005854781506918,
   "pm_variance_m2": 0.140625,
   "reduced_speed_m_s": 5.761131974665,
+  "sailsim_m7": {
+    "added_mass_kg_m": [
+      109.2861852,
+      701.7192484,
+      918.3580568,
+      2240.059598,
+      1992.716297,
+      2214.034131,
+      2213.024131,
+      1990.747794,
+      2236.601284,
+      916.4778254,
+      699.3662598,
+      109.7595399
+    ],
+    "amplitude_m": 0.1,
+    "damping_n_s_m2": [
+      651.1691644,
+      2313.944157,
+      2507.042213,
+      5330.302066,
+      4264.86456,
+      4507.810932,
+      4505.862894,
+      4261.513818,
+      5325.372545,
+      2504.351282,
+      2314.120232,
+      647.4382903
+    ],
+    "difference_n": -0.1707788267999,
+    "gravity_m_s2": 9.81,
+    "heading_deg": 0,
+    "mean_square_velocity_m2_s2": [
+      0.01786972589,
+      0.01785358709,
+      0.01818924001,
+      0.01686017551,
+      0.01461066619,
+      0.01456820209,
+      0.0212840826,
+      0.03941851121,
+      0.07237016714,
+      0.1211579338,
+      0.1838089944,
+      0.2554088202
+    ],
+    "published_n": 299,
+    "resistance_n": 298.8292211732,
+    "section_x_m": [
+      -4.125,
+      -3.375,
+      -2.625,
+      -1.875,
+      -1.125,
+      -0.375,
+      0.375,
+      1.125,
+      1.875,
+      2.625,
+      3.375,
+      4.125
+    ],
+    "speed_m_s": 2.572,
+    "wavelength_m": 12
+  },
+  "sectional_hand_case": {
+    "encounter_rad_s": 3.0,
+    "energy_per_cycle_j": 37.69911184308,
+    "linear_mass_resistance_n": 5.166666666667,
+    "mean_power_w": 18.0,
+    "omega_rad_s": 2.0,
+    "velocity_imag_m_s": [
+      0.0,
+      2.0,
+      0.0
+    ],
+    "velocity_real_m_s": [
+      1.0,
+      0.0,
+      -1.0
+    ],
+    "zero_mass_resistance_n": 6.0
+  },
   "spectral_mean_n": 20235.80027768,
   "speed_loss_iterations": 36,
   "speed_loss_m_s": 0.2388680253353,
