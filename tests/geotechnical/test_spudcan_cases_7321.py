@@ -322,3 +322,10 @@ def test_full_catalogue_matrix_case_count():
                          preload_factors=[1.0, 1.2])
     assert len(cases) == 30
     assert len({case["case_id"] for case in cases}) == 30
+
+
+def test_each_row_citation_names_its_own_site():
+    # Guards against a row pointing at another site's locator.
+    for row_id, row in rows().items():
+        site = row_id.split("-")[3]
+        assert f"Site {site} " in row["citation"]["page"] or f"Site {site}," in row["citation"]["page"]
