@@ -1,0 +1,21 @@
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  slor:
+    publisher: digitalmodel
+    title: Free-standing risers, static worked configurations
+    revision: "5c0f4e323439634008b542e8d1e68599d56ce92c, report revision 1"
+    url: https://github.com/vamseeachanta/digitalmodel/tree/5c0f4e323439634008b542e8d1e68599d56ce92c/examples/workflows/riser-worked-configurations
+    locator: "hybrid-slor-{1500,2500}m.yml, tower, limits and study. Report Tables A to C and Static balance."
+    retrieved: "2026-12-26"
+    source_class: public_worked_example
+    licence: MIT
+  bsr:
+    publisher: digitalmodel
+    title: Subsurface buoy equilibrium
+    revision: "b64bea4f540ad732531a817bad102260e0549a69"
+    url: https://github.com/vamseeachanta/digitalmodel/tree/b64bea4f540ad732531a817bad102260e0549a69/examples/workflows/riser-worked-configurations
+    locator: "bsr-{1500,2000,2200}m.yml, all SI inputs and uplift_factors. Report Tables 1 to 3, Removed and Uplift factor columns."
+    retrieved: "2026-12-26"
+    source_class: public_worked_example
+    licence: MIT
