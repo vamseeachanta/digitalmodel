@@ -63,6 +63,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 35 | 2026-12-26 | Count the flexible riser configuration catalogue (#7291); resolve each record citation_id in sources.yml. |
 | 36 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |
 | 37 | 2026-12-26 | Count the flexible jumper catalogue (#7302): the three OrcaFlex A03 jumpers. |
+| 38 | 2026-12-26 | Count the anchor holding-capacity method rows (#7320) under Soil; resolve each established source_id. |
 
 Table 1. Register revision history.
 
@@ -95,17 +96,20 @@ Table 1. Register revision history.
 | Flexible jumpers | `data/flexible_jumpers/data.json` | json | 3 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |
-| Soil | `data/spudcan_penetration/data.json` | json | 5 | records | populated | citation_id per row resolved in sources.yml | none |
+| Soil | `data/spudcan_penetration/data.json` | json | 6 | records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/scr_touchdown_soil/data.json` | json | 4 | touchdown soil records | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/lateral_pile/data.json` | json | 21 | soil-reaction method rows | populated | source_ids per row resolved in sources.yml | none |
+| Soil | `data/anchors/data.json` | json | 4 | anchor method rows | populated | source_id per established row resolved in sources.yml | none |
 | Analysis inputs | `data/case_spec_examples/data.json` | json | 2 | case-spec examples | populated | source_id per cited value resolved in sources.yml | none |
 | Soil | `data/pipe_soil/data.json` | json | 3 | seabed profiles | populated | parameter ids per row resolved to locators in sources.yml | none |
 | Soil | `data/regional_soil_profiles/data.json` | json | 4 | soil profiles | populated | parameter ids per row resolved to locators in sources.yml | none |
-| Pipeline on-bottom stability | `data/on_bottom_stability/data.json` | json | 8 | records | populated | citation_id per row resolved in sources.yml | none |
+| Pipeline on-bottom stability | `data/on_bottom_stability/data.json` | json | 24 | records | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline on-bottom stability | `data/seabed_roughness/data.json` | json | 8 | seabed roughness records | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline on-bottom stability | `data/f109_peak_load_coefficients/data.json` | json | 22 | peak load coefficient rows | populated | citation_id per row resolved in sources.yml | none |
+| Pipeline on-bottom stability | `data/f109_soil_friction/data.json` | json | 3 | soil friction rows | populated | citation_id per row resolved in sources.yml | none |
 | Soil | `data/mudmat_soil/data.json` | json | 3 | soil profiles | populated | row_id per parameter resolved in data/geotechnical/geotech_database.yaml | none |
 | Flexible riser configurations | `data/flexible_riser_configurations/data.json` | json | 10 | configuration records | populated | citation_id per row resolved in sources.yml | none |
+| Hybrid riser towers | `data/hybrid_riser_towers/data.json` | json | 1 | riser tower records | populated | citation_id per row resolved in sources.yml | none |
 | S-N, SCF, DFF | `data/fatigue/sn_curves.yaml` | yaml | 22 | curves | populated | file-level metadata.source only | none |
 | S-N, SCF, DFF | `data/riser_database/material_sn_scf_dff.csv` | csv | 3 | rows | populated | wiki_path, code_id | none |
 | Vessel RAOs | `data/rao_database.parquet` | parquet | 4 | rows | populated | sources in rao_database.manifest.json entries | none |
