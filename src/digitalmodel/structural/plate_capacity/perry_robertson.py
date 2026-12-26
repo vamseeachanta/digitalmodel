@@ -41,9 +41,11 @@ empirical calibration or safety factor is implicit.
 
 from math import hypot, isfinite, pi, sqrt
 
+import numpy as np
+
 
 def _nonnegative(name: str, value: float) -> None:
-    if isinstance(value, bool) or not isfinite(value) or value < 0:
+    if isinstance(value, (bool, np.bool_)) or not isfinite(value) or value < 0:
         raise ValueError(f"{name} must be finite and nonnegative")
 
 
@@ -110,7 +112,7 @@ def perry_robertson_stress(
     for name, value in (
         ("youngs_modulus", youngs_modulus), ("yield_strength", yield_strength)
     ):
-        if isinstance(value, bool) or not isfinite(value) or value <= 0:
+        if isinstance(value, (bool, np.bool_)) or not isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and positive")
     _nonnegative("slenderness_ratio", slenderness_ratio)
     reduced_slenderness = slenderness_ratio / pi * (

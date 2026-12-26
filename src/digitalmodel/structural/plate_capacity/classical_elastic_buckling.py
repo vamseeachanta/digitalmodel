@@ -35,6 +35,8 @@ shear, biaxial load or design acceptance factor is represented.
 
 from math import floor, isfinite
 
+import numpy as np
+
 from digitalmodel.structural.plate_capacity.elastic_buckling import (
     square_plate_elastic_buckling_stress,
 )
@@ -42,7 +44,7 @@ from digitalmodel.structural.plate_capacity.elastic_buckling import (
 
 def _positive_finite(name: str, value: float) -> None:
     """Reject booleans and nonphysical scalar dimensions and aspect ratios."""
-    if isinstance(value, bool) or not isfinite(value) or value <= 0:
+    if isinstance(value, (bool, np.bool_)) or not isfinite(value) or value <= 0:
         raise ValueError(f"{name} must be finite and positive")
 
 
@@ -76,7 +78,7 @@ def plate_buckling_coefficient(
     if half_waves is None:
         half_waves = governing_half_waves(aspect_ratio)
     if (
-        isinstance(half_waves, bool)
+        isinstance(half_waves, (bool, np.bool_))
         or not isinstance(half_waves, int)
         or half_waves < 1
     ):
