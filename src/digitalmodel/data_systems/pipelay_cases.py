@@ -529,7 +529,8 @@ def slay_pipeline(
         notes.append(
             f"tensioner slider sections {sorted(sliders)} are written as General-category "
             "line types from the source (te/m, kN, kN.m2), with their segment count; the "
-            "generator's uniform-pipe S-lay seeds refuse them, so End B needs slay_end_b_x")
+            "S-lay taut-span seed takes them on the stinger arc with their own weight; the "
+            "J-lay seed and a slider beyond the arc refuse them (End B then needs slay_end_b_x)")
     return {"pipeline": block, "notes": notes, "source": _source(row)}
 
 

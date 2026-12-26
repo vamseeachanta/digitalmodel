@@ -112,13 +112,15 @@ def test_generator_writes_the_source_sections_with_the_slider_count():
         {k: v for k, v in s.items() if k != "DisturbanceVessel"} for s in sections]
 
 
-def test_generator_refuses_the_uniform_pipe_seed_with_a_slider_section():
+def test_generator_seeds_end_b_with_the_slider_on_the_stinger_arc():
+    # The slider-aware seed and its refusals: test_pipelay_slider_seed_7300.py.
     spec = _e02_spec()
     context = BuilderContext()
     VarDataBuilder(spec, context).build()
     LineTypeBuilder(spec, context).build()
-    with pytest.raises(ValueError, match="General-category"):
-        LinesBuilder(spec, context).build()
+    (line,) = [x for x in LinesBuilder(spec, context).build()["Lines"]
+               if x["Name"] == spec.pipeline.name]
+    assert line["Sections"][0]["LineType"] == "Laypipe Slider"
 
 
 def test_segment_takes_a_target_length_or_a_count_not_both():
