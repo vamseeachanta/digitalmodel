@@ -168,3 +168,46 @@ def test_expand_cases_refuses_bad_widths(widths):
     with pytest.raises((TypeError, ValueError)):
         expand_cases(widths_m=widths, lengths_m=[10.0], embedments_m=[0.0],
                      soil_profiles=[{"name": "s", **SOIL}], load_cases=[load])
+
+
+TORSION_LOAD = {"vertical_kn": 500.0, "horizontal_kn": 60.0, "torsion_knm": 1000.0}
+
+
+def test_torsion_failure_fails_status_factored():
+    # Second reader's NOTE A (merge with #8105). T_max = su x integral of r dA over
+    # 6 x 10 m = 5 x 187.13 = 935.6 kNm < T = 1000 kNm, so torsion alone fails.
+    # bearing_f at gamma_s H = 90 kN: i_c = 0.5 - 0.5 sqrt(0.7) = 0.08167,
+    # s_c = 0.0098457 x 0.83666 x 0.6 = 0.0049425, K_c = 0.92327,
+    # V_ult = 1.26456 x 27.95 x 0.92327 x 60 = 1957.96 kN, 1000 / 1957.96 = 0.51073.
+    out = evaluate_case(_case(TORSION_LOAD))
+    assert out["torsion_sliding_utilisation"] == pytest.approx(1.09956, abs=5e-5)
+    assert out["bearing_utilisation_factored"] == pytest.approx(0.51073, abs=5e-5)
+    assert out["sliding_utilisation_factored"] == pytest.approx(0.3)
+    assert out["status"] == "fail"
+    assert out["status_factored"] == "fail"
+
+
+def test_torsion_within_capacity_keeps_factored_pass():
+    out = evaluate_case(_case({**TORSION_LOAD, "torsion_knm": 100.0}))
+    assert out["torsion_sliding_utilisation"] < 1.0
+    assert out["status_factored"] == "pass"
+
+
+@pytest.mark.parametrize("bad", [math.nan, np.float64(math.inf), None, True, np.bool_(True),
+                                 np.timedelta64(5, "s"), 1 + 0j, "100"], ids=repr)
+def test_expand_cases_refuses_bad_torsion(bad):
+    # Merge with #8105: _checked_load copies torsion_knm, so expand_cases keeps
+    # main's own finite check on it.
+    load = {"name": "l", "vertical_kn": 850.0, "horizontal_kn": 160.0, "moment_knm": 0.0,
+            "torsion_knm": bad}
+    with pytest.raises((TypeError, ValueError)):
+        expand_cases(widths_m=[6.0], lengths_m=[10.0], embedments_m=[0.0],
+                     soil_profiles=[{"name": "s", **SOIL}], load_cases=[load])
+
+
+def test_expand_cases_accepts_numpy_integer_torsion():
+    load = {"name": "l", "vertical_kn": 850.0, "horizontal_kn": 160.0, "moment_knm": 0.0,
+            "torsion_knm": np.int32(100)}
+    cases = expand_cases(widths_m=[6.0], lengths_m=[10.0], embedments_m=[0.0],
+                         soil_profiles=[{"name": "s", **SOIL}], load_cases=[load])
+    assert len(cases) == 1

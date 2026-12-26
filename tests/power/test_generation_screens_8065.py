@@ -163,3 +163,124 @@ def test_lolp_and_n_plus_k():
 def test_reliability_rejects_bad_inputs(ratings, fors):
     with pytest.raises(ValueError):
         generation_capacity_reliability(ratings, fors, 10.0, n_plus_k=0)
+
+
+# --- Review findings on PR #8071 (settling envelope, nadir beyond the reserve) ---
+
+
+def _exact_deviation(h, r, d, tg, p, t):
+    """x(t) of the underdamped swing-plus-governor step response (pu)."""
+    a2, a1, a0 = 2 * h * tg, 2 * h + d * tg, d + 1 / r
+    wn = math.sqrt(a0 / a2)
+    sigma = a1 / (2 * a2)
+    wd = wn * math.sqrt(1 - (sigma / wn) ** 2)
+    x_ss = -p / a0
+    a = -x_ss
+    b = (-p / (2 * h) + sigma * a) / wd
+    return x_ss + math.exp(-sigma * t) * (a * math.cos(wd * t) + b * math.sin(wd * t))
+
+
+def test_settling_time_covers_the_2_percent_band():
+    """The response shall be inside the 2 % band from the settling time onward."""
+    h, droop, tg, p = 2.0, 5.0, 8.0, 0.1
+    out = microgrid_load_step_screen(h, droop, 100.0, 10.0, 20.0, governor_time_constant_s=tg)
+    ts = out["settling_time_s"]
+    x_ss = out["steady_state_deviation_hz"] / 60.0
+    assert _exact_deviation(h, droop / 100, 0.0, tg, p, 66.0) != pytest.approx(x_ss, rel=0.02)
+    for t in (ts, ts + 5.0, ts + 25.0, 2 * ts):
+        assert _exact_deviation(h, droop / 100, 0.0, tg, p, t) == pytest.approx(x_ss, rel=0.02)
+
+
+def test_settling_time_is_not_far_beyond_the_last_crossing():
+    h, droop, tg, p = 2.0, 5.0, 8.0, 0.1
+    out = microgrid_load_step_screen(h, droop, 100.0, 10.0, 20.0, governor_time_constant_s=tg)
+    x_ss = out["steady_state_deviation_hz"] / 60.0
+    before = out["settling_time_s"] - 2.5
+    assert _exact_deviation(h, droop / 100, 0.0, tg, p, before) != pytest.approx(x_ss, rel=0.02)
+
+
+@pytest.mark.parametrize("tg, d", [(0.5, 0.0), (2.0, 1.0), (8.0, 0.0), (0.05, 2.0), (40.0, 0.0)])
+def test_settling_time_band_holds_over_cases(tg, d):
+    h, droop, p = 3.0, 4.0, 0.1
+    out = microgrid_load_step_screen(
+        h, droop, 100.0, 10.0, 20.0, governor_time_constant_s=tg, load_damping_pu=d
+    )
+    ts, x_ss = out["settling_time_s"], out["steady_state_deviation_hz"] / 60.0
+    if out["damping_ratio"] < 1.0:
+        for t in (ts, ts + 3.0, ts + 30.0):
+            assert _exact_deviation(h, droop / 100, d, tg, p, t) == pytest.approx(x_ss, rel=0.02)
+    # An overdamped response has no interior nadir: the minimum is the steady state.
+    if out["time_to_nadir_s"] is None:
+        assert out["frequency_nadir_deviation_hz"] == pytest.approx(out["steady_state_deviation_hz"])
+    else:
+        assert ts > out["time_to_nadir_s"]
+
+
+def test_nadir_check_unresolved_when_the_step_exceeds_the_reserve():
+    out = microgrid_load_step_screen(
+        5.0, 5.0, 100.0, 10.0, 0.0, governor_time_constant_s=0.5, nadir_limit_hz=59.0
+    )
+    assert out["nadir_within_limit"] is None
+    assert out["load_shed_required_mw"] == pytest.approx(10.0)
+    assert any("not resolved" in w for w in out["warnings"])
+
+
+def test_nadir_check_still_resolved_within_the_reserve():
+    out = microgrid_load_step_screen(
+        5.0, 5.0, 100.0, 10.0, 20.0, governor_time_constant_s=0.5, nadir_limit_hz=59.0
+    )
+    assert out["nadir_within_limit"] is True
+
+
+# --- Review findings on PR #8087 (critically damped envelope, RoCoF shed) ---
+
+
+def _critical_deviation(h, r, d, tg, p, t):
+    a2, a1, a0 = 2 * h * tg, 2 * h + d * tg, d + 1 / r
+    rr = -a1 / (2 * a2)
+    x_ss = -p / a0
+    c1 = -x_ss
+    c2 = -p / (2 * h) - rr * c1
+    return x_ss + (c1 + c2 * t) * math.exp(rr * t)
+
+
+def test_critically_damped_settling_passes_the_later_transient_peak():
+    """|x - x_ss| crosses zero and grows again; the band shall hold from ts onward."""
+    h, droop, d, tg, p = 5.0, 5.0, 60.0, 0.5, 0.1
+    out = microgrid_load_step_screen(
+        h, droop, 100.0, 10.0, 20.0, governor_time_constant_s=tg, load_damping_pu=d
+    )
+    assert out["damping_ratio"] == pytest.approx(1.0, abs=1e-9)
+    ts = out["settling_time_s"]
+    x_ss = out["steady_state_deviation_hz"] / 60.0
+    assert _critical_deviation(h, droop / 100, d, tg, p, 0.5) != pytest.approx(x_ss, rel=0.02)
+    # rel 0.0201 at ts itself: the reported time is the band edge to bisection precision.
+    for t in (ts, ts + 0.5, ts + 2.0, ts + 10.0):
+        assert _critical_deviation(h, droop / 100, d, tg, p, t) == pytest.approx(x_ss, rel=0.0201)
+
+
+def test_rocof_shed_survives_a_reserve_shortfall():
+    out = microgrid_load_step_screen(
+        5.0, 5.0, 100.0, 10.0, 9.0, governor_time_constant_s=0.5, rocof_limit_hz_per_s=0.1
+    )
+    assert out["rocof_hz_per_s"] == pytest.approx(-0.6)
+    assert out["rocof_within_limit"] is False
+    # 10 MW * (1 - 0.1 / 0.6): the RoCoF needs the step cut to 1/6 of its size.
+    assert out["load_shed_required_mw"] == pytest.approx(10.0 * (1.0 - 0.1 / 0.6))
+    assert out["load_shed_required_mw"] > 9.0 - 9.0  # above the 1 MW reserve shortfall
+
+
+# --- N+k at zero margin with decimal ratings (review of aceengineer-website#611) ---
+
+
+def test_n_plus_k_passes_at_zero_margin_with_decimal_ratings():
+    # 10.1 + 20.2 + 60.7 - 60.7 = 30.299999999999997 in binary floating point;
+    # the two remaining units carry exactly the 30.3 MW load.
+    r = generation_capacity_reliability([10.1, 20.2, 60.7], [0.02, 0.02, 0.02], 30.3, 1)
+    assert r["n_plus_k"]["capacity_after_outage_mw"] == pytest.approx(30.3, abs=1e-12)
+    assert r["n_plus_k"]["passes"] is True
+
+
+def test_n_plus_k_still_fails_beyond_the_tolerance():
+    r = generation_capacity_reliability([10.1, 20.2, 60.7], [0.02, 0.02, 0.02], 30.300001, 1)
+    assert r["n_plus_k"]["passes"] is False

@@ -1,0 +1,1 @@
+- Rack floor load screen: bay and footprint pressure against the live-load allowance, leg load, ACI 318-19 Table 7.3.1.1 one-way slab span-to-depth flag (#8061).
