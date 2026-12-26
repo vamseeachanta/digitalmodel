@@ -34,7 +34,7 @@ Tracked files were enumerated with `git ls-files`. Independent searches used alg
 
 The original snapshot has 13 families and 2348 entries; 2228 entries lie outside the first module recorded for each family. Seed verification: 19 confirmed, 1 different, 1 absent and 2 moved. Search found 1959 entries outside the original seed paths.
 
-Eight [supplemental engineering families](implementation-map-families.md) identify 82 members. The map now contains 21 families and 2,399 entries, counting a function in each family where it appears. Each supplemental `inventory_scope` records the source revision and files inspected. The original snapshot counts above remain historical. Coverage is partial. The 30 other matching names in the supplemental scopes are excluded from member counts.
+Eight [supplemental engineering families](implementation-map-families.md) identify 82 members. The map now contains 21 families and 2,399 entries, counting a function in each family where it appears. Each supplemental `inventory_scope` records the source revision and files inspected. The original snapshot counts above remain historical. Coverage is partial. The 31 other matching names in the supplemental scopes are excluded from member counts.
 
 | Supplemental family id | Members | Scope |
 | --- | ---: | --- |
