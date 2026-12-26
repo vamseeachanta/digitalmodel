@@ -355,6 +355,10 @@ def _line_ends(line: dict[str, Any]) -> list[dict[str, Any]]:
         if (not isinstance(row, list) or not len(_LINE_END_COLUMNS) <= len(row) <= len(columns)
                 or not isinstance(row[0], str)):
             raise ValueError(f"{unreadable}: end row {row!r} does not match columns {columns}")
+        if not row[0].strip():
+            # A blank name matches no object, so the line would be skipped
+            # and its mass silently left out (PR 8380 after-merge read, point 1).
+            raise ValueError(f"{unreadable}: end row {row!r} has a blank Connection name")
         ends.append(dict(zip(columns, row)))  # trailing columns left out are absent
     return ends
 
@@ -362,6 +366,11 @@ def _line_ends(line: dict[str, Any]) -> list[dict[str, Any]]:
 # A frame line's unstretched length may differ from its end-to-end distance by
 # this fraction (F01: 3.041 m given for a 3.041381 m chord, 1.25e-4).
 _STRAIGHT_LINE_TOLERANCE = 1e-3
+# The boundary is inclusive. Binary floating point cannot hold it exactly
+# (3.003 - 3.0 gives 0.0030000000000001137 against a limit of 0.003), so the
+# limit is widened by this fraction of the span, 3e-12 m on a 3 m line, to
+# keep a line on the boundary in (PR 8310 after-merge read, point 1).
+_STRAIGHT_LINE_ROUNDOFF = 1e-12
 
 
 class _LineNotRead(Exception):
@@ -385,6 +394,15 @@ def _pipe_line(line: dict[str, Any], name: str, ends: list[dict[str, Any]],
     ``ContentsDensity``, or an unknown line type), and ``TypeError``
     or ``ValueError`` (``digitalmodel.common.validate``) for a value outside
     the domain of :func:`assembly_totals`.
+
+    Accepted domain, each value checked with ``digitalmodel.common.validate``
+    (booleans, NumPy booleans, masked entries, NaN, None, timedelta, datetime,
+    complex values and other text refused): end positions finite reals;
+    ``ContentsDensity`` non-negative; ``OD`` positive; ``ID`` in [0, OD);
+    ``MaterialDensity`` positive; coating and lining thickness non-negative;
+    each section ``Length`` positive and ``NumberOfSegments`` a positive whole
+    number. A line is read as straight when its length L and end distance
+    S > 0 satisfy |L - S| <= 0.1 % of S, boundary included.
     """
     if any(end.get("ConnectionzRelativeTo") is not None for end in ends):
         raise _LineNotRead("z relative to another object")
@@ -434,7 +452,8 @@ def _pipe_line(line: dict[str, Any], name: str, ends: list[dict[str, Any]],
                          "contents_kg_m": contents_density * math.pi / 4.0 * inner**2,
                          "outer_m2": math.pi / 4.0 * outer**2})
     length = sum(s["length"] for s in sections)
-    if span == 0.0 or abs(length - span) > _STRAIGHT_LINE_TOLERANCE * span:
+    if span == 0.0 or (abs(length - span)
+                       > (_STRAIGHT_LINE_TOLERANCE + _STRAIGHT_LINE_ROUNDOFF) * span):
         raise _LineNotRead(f"not straight: length {length} m, end distance {span} m")
     direction = [(b - a) / span for a, b in zip(end_a, end_b)]
     scale = span / length
@@ -468,6 +487,51 @@ def _pipe_line(line: dict[str, Any], name: str, ends: list[dict[str, Any]],
             "inertia_about_own_centre_kg_m2": inertia}
 
 
+def _line_types(source_dir: Path) -> dict[str, dict[str, Any]]:
+    """The line types of ``05_line_types.yml`` keyed by name (PR 8310 after-merge read, point 2).
+
+    No file, an empty file, no ``LineTypes`` key or ``LineTypes: ~`` give no
+    line types, so each parent line is named, not summed, with the reason
+    used for one absent line type. A table that is present but not a list
+    of mappings each with a text ``Name`` raises ``ValueError``.
+    """
+    if not (source_dir / "includes" / "05_line_types.yml").is_file():
+        return {}
+    data = _include(source_dir, "05_line_types.yml")
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        raise ValueError(f"05_line_types.yml: line types are not readable, got {data!r}")
+    table = data.get("LineTypes")
+    if table is None:
+        return {}
+    if not isinstance(table, list) or not all(
+            isinstance(t, dict) and isinstance(t.get("Name"), str) for t in table):
+        raise ValueError("05_line_types.yml: line types must be a list of mappings, "
+                         f"each with a text Name, got {table!r}")
+    return {t["Name"]: t for t in table}
+
+
+def _line_table(data: Any) -> list[Any]:
+    """The ``Lines`` list of a loaded ``07_lines.yml`` (PR 8380 after-merge read, point 2).
+
+    An empty file, an absent ``Lines`` key and ``Lines:`` with no entries (null
+    or ``[]``) mean no lines. Any other value that is not a list, such as
+    ``Lines: false`` or ``Lines: 0``, raises ``ValueError``, rather than being
+    read as no lines and leaving the lines' mass out.
+    """
+    if data is None:
+        return []
+    if not isinstance(data, dict):
+        raise ValueError(f"07_lines.yml must hold a mapping with a Lines list, got {data!r}")
+    lines = data.get("Lines")
+    if lines is None:
+        return []
+    if not isinstance(lines, list):
+        raise ValueError(f"07_lines.yml: Lines must be a list of lines, got {lines!r}")
+    return lines
+
+
 def _parent_lines(source_dir: Path, parent_name: str,
                   child_names: set[str]) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
     """Lines with both ends on the parent buoy, as straight homogeneous pipes (#7665 read).
@@ -494,7 +558,7 @@ def _parent_lines(source_dir: Path, parent_name: str,
     path = source_dir / "includes" / "07_lines.yml"
     if not path.is_file():
         return [], []
-    lines = (_include(source_dir, "07_lines.yml") or {}).get("Lines") or []
+    lines = _line_table(_include(source_dir, "07_lines.yml"))
     held: list[dict[str, Any]] = []
     not_summed: list[tuple[str, str]] = []
     line_types: dict[str, dict[str, Any]] | None = None
@@ -508,8 +572,7 @@ def _parent_lines(source_dir: Path, parent_name: str,
             not_summed.append((str(name), "an end elsewhere or on a child"))
             continue
         if line_types is None:
-            line_types = {t["Name"]: t for t in
-                          _include(source_dir, "05_line_types.yml")["LineTypes"]}
+            line_types = _line_types(source_dir)
         try:
             held.append(_pipe_line(line, name, ends, line_types))
         except _LineNotRead as gap:
@@ -599,7 +662,12 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
 
     Buoy names must be unique. A line's end table is read by column name,
     whichever OrcaFlex column set it uses (see :func:`_line_ends`); an
-    unreadable table raises ``ValueError``. Lines that touch neither the
+    unreadable table raises ``ValueError``. Each line end and buoy
+    ``Connection`` must be a non-blank ``str``; an empty or whitespace-only
+    name raises ``ValueError``. ``Lines`` in ``07_lines.yml`` must be a list;
+    an absent file, an empty file, an absent key, null or ``[]`` mean no
+    lines, and any other value (``false``, ``0``, a mapping) raises
+    ``ValueError``. Lines that touch neither the
     parent nor a child are skipped. A line with an end on the parent or a
     child and the other end elsewhere or on a child (a mooring, a crane
     wire) is not summed: it is named in ``lines_not_summed`` and put first
@@ -627,6 +695,12 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
         raise ValueError("buoy names must be unique")
     if parent_name not in names:
         raise ValueError(f"no buoy named {parent_name!r}")
+    for b in buoys:
+        # A blank Connection matches no buoy, so a child would be silently
+        # left out of the assembly (as for a line end, PR 8380 after-merge read).
+        if not isinstance(b["Connection"], str) or not b["Connection"].strip():
+            raise ValueError(f"buoy {b['Name']!r}: Connection must be a non-blank name, "
+                             f"got {b['Connection']!r}")
     children = [b for b in buoys if b["Connection"] == parent_name]
     child_names = {b["Name"] for b in children}
     if any(b["Connection"] in child_names for b in buoys):
@@ -711,6 +785,25 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
         "lines_not_summed": [n for n, _ in lines_not_summed],
         "not_established": not_established,
     }
+
+
+def _hydro_axes(buoy: dict[str, Any], key: str, *, default: Any = ...,
+                nonnegative: bool = False) -> list:
+    """Read one local vector. Only reference mass and Cm allow per-axis defaults."""
+    values = buoy.get(key, [default] * 3) if default is not ... else buoy[key]
+    name = f"{buoy['Name']} {key}"
+    if not isinstance(values, list) or len(values) != 3:
+        raise ValueError(f"{name} must hold three values")
+    check = validate.non_negative if nonnegative else validate.finite
+    result = []
+    for value in values:
+        if value is None:
+            if key not in ("HydrodynamicMass", "FluidAccelerationForceCoefficient"):
+                raise ValueError(f"{name} does not support '~'")
+            result.append(None)
+        else:
+            result.append(check(name, _yaml_number(value)))
+    return result
 
 
 def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
@@ -813,7 +906,10 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         raise ValueError("assembly_lumped_hydrodynamics reads SI examples only")
     env = _include(source_dir, "03_environment.yml")["Environment"]
     buoys = _include(source_dir, "08_buoys.yml")["6DBuoys"]
-    if parent_name not in {b["Name"] for b in buoys}:
+    names = [b["Name"] for b in buoys]
+    if len(set(names)) != len(names):
+        raise ValueError("buoy names must be unique")
+    if parent_name not in names:
         raise ValueError(f"no buoy named {parent_name!r}")
     if parent_depth_m is not None and (
             isinstance(parent_depth_m, bool) or not isinstance(parent_depth_m, (int, float))
@@ -824,16 +920,22 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             raise ValueError("surface_elevation_m needs parent_depth_m")
         if not callable(surface_elevation_m):
             raise ValueError(f"surface_elevation_m must be callable eta(x, y), got {surface_elevation_m!r}")
+    for b in buoys:
+        # A blank Connection matches no buoy, so a child would be silently
+        # left out of the assembly (as for a line end, PR 8380 after-merge read).
+        if not isinstance(b["Connection"], str) or not b["Connection"].strip():
+            raise ValueError(f"buoy {b['Name']!r}: Connection must be a non-blank name, "
+                             f"got {b['Connection']!r}")
     children = [b for b in buoys if b["Connection"] == parent_name]
     child_names = {b["Name"] for b in children}
     if any(b["Connection"] in child_names for b in buoys):
         raise ValueError("nested child buoys are not read")
     parent = _named(buoys, parent_name)
     if parent_depth_m is not None and any(
-            a != 0.0 for a in _floats(parent.get("InitialAttitude", [0.0, 0.0, 0.0]))):
+            a != 0.0 for a in _hydro_axes(parent, "InitialAttitude", default=0.0)):
         raise ValueError("parent_depth_m needs the parent buoy at attitude (0, 0, 0)")
     parts = [parent, *children]
-    rho = float(env["Density"]) * 1000.0
+    rho = validate.positive("Density", _yaml_number(env["Density"])) * 1000.0
     wet_by_part: dict[str, float] | None = None if parent_depth_m is None else {}
     eta_by_part: dict[str, float] | None = None if surface_elevation_m is None else {}
     added = [[0.0] * 3 for _ in range(3)]
@@ -850,37 +952,34 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             raise ValueError(f"buoy type {b['BuoyType']!r} is not supported")
         if b.get("LumpedBuoyAddedMassMethod", "Diagonal values") != "Diagonal values":
             raise ValueError(f"lumped part {b['Name']!r}: only the diagonal values method is read")
-        attitude = _floats(b.get("InitialAttitude", [0.0, 0.0, 0.0]))
+        attitude = _hydro_axes(b, "InitialAttitude", default=0.0)
         is_turned = any(a != 0.0 for a in attitude)
-        displaced = float(b["Volume"]) * rho
+        displaced = validate.non_negative("Volume", _yaml_number(b["Volume"])) * rho
         local = [[0.0] * 3 for _ in range(3)]
         local_drag = [[0.0] * 3 for _ in range(3)]
         local_moment_drag = [[0.0] * 3 for _ in range(3)]
         local_cm = [[0.0] * 3 for _ in range(3)]
         local_rot = [[0.0] * 3 for _ in range(3)]
-        inertia_ref = b.get("HydrodynamicInertia", [0.0, 0.0, 0.0])
-        inertia_ca = b.get("AddedInertiaCoefficient", [0.0, 0.0, 0.0])
-        cm_values = b.get("FluidAccelerationForceCoefficient", [None, None, None])
-        moment_area = b.get("DragAreaMoment", [0.0, 0.0, 0.0])
-        moment_cd = b.get("DragMomentCoefficient", [0.0, 0.0, 0.0])
+        masses = _hydro_axes(b, "HydrodynamicMass", nonnegative=True)
+        coefficients = _hydro_axes(b, "AddedMassCoefficient")
+        drag_cd = _hydro_axes(b, "DragForceCoefficient")
+        drag_area = _hydro_axes(b, "DragArea", nonnegative=True)
+        inertia_ref = _hydro_axes(b, "HydrodynamicInertia", default=0.0, nonnegative=True)
+        inertia_ca = _hydro_axes(b, "AddedInertiaCoefficient", default=0.0)
+        cm_values = _hydro_axes(b, "FluidAccelerationForceCoefficient", default=None)
+        moment_area = _hydro_axes(b, "DragAreaMoment", default=0.0, nonnegative=True)
+        moment_cd = _hydro_axes(b, "DragMomentCoefficient", default=0.0)
         for axis in range(3):
-            reference = b["HydrodynamicMass"][axis]
-            mass = displaced if reference is None else float(reference) * 1000.0
-            ca = float(b["AddedMassCoefficient"][axis])
+            reference = masses[axis]
+            mass = displaced if reference is None else reference * 1000.0
+            ca = coefficients[axis]
             local[axis][axis] = ca * mass
             # Cm '~' means 1 + Ca (6d-buoys-lumped-properties.md, diagonal values).
-            cm = 1.0 + ca if cm_values[axis] is None else float(cm_values[axis])
+            cm = 1.0 + ca if cm_values[axis] is None else cm_values[axis]
             local_cm[axis][axis] = cm * mass
-            local_drag[axis][axis] = (float(b["DragForceCoefficient"][axis])
-                                      * float(b["DragArea"][axis]))
-            local_moment_drag[axis][axis] = float(moment_cd[axis]) * float(moment_area[axis])
-            # Rotational: reference hydrodynamic inertia (te.m2) x added inertia
-            # coefficient; '~' is defined for the translational mass only.
-            if inertia_ref[axis] is None or inertia_ca[axis] is None:
-                raise ValueError(f"lumped part {b['Name']!r}: HydrodynamicInertia and "
-                                 "AddedInertiaCoefficient must be numbers ('~' is not read)")
-            local_rot[axis][axis] = (float(inertia_ca[axis]) * float(inertia_ref[axis])
-                                     * 1000.0)
+            local_drag[axis][axis] = drag_cd[axis] * drag_area[axis]
+            local_moment_drag[axis][axis] = moment_cd[axis] * moment_area[axis]
+            local_rot[axis][axis] = inertia_ca[axis] * inertia_ref[axis] * 1000.0
         if is_turned and b is not parent:  # the parent axes are the parent buoy's own
             rotation = _axis_rotation(attitude)
             part_added = _turned_tensor(rotation, local)
@@ -892,10 +991,11 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             part_added, part_drag, part_cm = local, local_drag, local_cm
             part_rot = local_rot
             part_moment_drag = local_moment_drag
+        height = validate.non_negative("Height", _yaml_number(b["Height"]))
         wet = 1.0
-        own_centre = _floats(b["CentreOfVolume"])
+        own_centre = _hydro_axes(b, "CentreOfVolume")
         centre = own_centre if b is parent else _turned_offset(
-            _floats(b["InitialPosition"]), attitude, own_centre)
+            _hydro_axes(b, "InitialPosition"), attitude, own_centre)
         if wet_by_part is not None:
             eta = 0.0
             if surface_elevation_m is not None:
@@ -904,12 +1004,12 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
                     raise ValueError(f"surface_elevation_m at {b['Name']!r} must return a finite "
                                      f"number, got {eta!r}")
                 eta_by_part[b["Name"]] = float(eta)
-            wet = lumped_proportion_wet({"id": b["Name"], "height_m": float(b["Height"])},
+            wet = lumped_proportion_wet({"id": b["Name"], "height_m": height},
                                         float(parent_depth_m) - centre[2] + float(eta))
             wet_by_part[b["Name"]] = wet
         # Centre of wetted volume: (1 - PW) h/2 below the centre of volume.
         load_point = [centre[0], centre[1],
-                      centre[2] - (1.0 - wet) * float(b["Height"]) / 2.0]
+                      centre[2] - (1.0 - wet) * height / 2.0]
         drag_parts.append({"name": b["Name"], "proportion_wet": wet,
                            "load_point_m": load_point,
                            "cd_area_tensor_m2": [[wet * v for v in row] for row in part_drag],
@@ -926,7 +1026,7 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
                 added[i][j] += wet * part_added[i][j]
                 rotational[i][j] += wet * part_rot[i][j]
                 cd_area[i][j] += wet * part_drag[i][j]
-        area = float(b["LumpedBuoySlamArea"])
+        area = validate.non_negative("LumpedBuoySlamArea", _yaml_number(b["LumpedBuoySlamArea"]))
         if is_turned:
             turned.append(b["Name"])
             if area != 0.0:
@@ -935,8 +1035,8 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         if not all(isinstance(v, (int, float)) for v in (entry, exit_)):
             raise ValueError(f"lumped part {b['Name']!r}: variable slam data are not read")
         slam_area += area
-        slam_entry += float(entry) * area
-        slam_exit += float(exit_) * area
+        slam_entry += _finite_number(entry, "LumpedBuoySlamForceDataEntry") * area
+        slam_exit += _finite_number(exit_, "LumpedBuoySlamForceDataExit") * area
         lumped += 1
     not_established = [
         "partial submergence: the proportion wet scaling of each part is not applied "
@@ -1442,16 +1542,30 @@ def _kinematics_by_part(hydro: dict[str, Any], kinematics: dict[str, Any]) -> di
     return by_part
 
 
+def _cross3(a: list[float], b: list[float]) -> list[float]:
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+
 def assembly_wave_inertia(hydro: dict[str, Any], kinematics: dict[str, Any], *,
                           structure_acceleration_m_s2: Iterable[float] = (0.0, 0.0, 0.0),
-                          about_m: Iterable[float] = (0.0, 0.0, 0.0)) -> dict[str, Any]:
+                          about_m: Iterable[float] = (0.0, 0.0, 0.0),
+                          angular_acceleration_rad_s2: Iterable[float] = (0.0, 0.0, 0.0),
+                          angular_velocity_rad_s: Iterable[float] = (0.0, 0.0, 0.0),
+                          ) -> dict[str, Any]:
     """Fluid inertia load of the lumped parts from the wave acceleration, N and N m (#7305).
 
     ``hydro`` is the result of :func:`assembly_lumped_hydrodynamics` and
     ``kinematics`` that of :func:`assembly_wave_kinematics` for the same
     hydro (checked: each part's point and surface elevation). In the parent
-    axes, ``structure_acceleration_m_s2`` is the translational acceleration
-    of the assembly (no turning) and ``about_m`` the moment point. For
+    axes, ``about_m`` is the point O, ``structure_acceleration_m_s2`` the
+    acceleration a_O of the assembly at O, ``angular_acceleration_rad_s2``
+    its angular acceleration alpha and ``angular_velocity_rad_s`` its angular
+    velocity w, all relative to earth. The assembly is one rigid body, so the
+    structure acceleration at a part's load point r_p is
+
+        a_p = a_O + alpha x (r_p - O) + w x (w x (r_p - O))
+
+    (with alpha = w = 0, a_O at every part, as before). For
     lumped buoys with fluid inertia given by diagonal values, each buoy axis
     carries a hydrodynamic mass M_ref (``~``: the displaced mass, volume x
     water density), an added-mass coefficient Ca and a fluid acceleration
@@ -1462,19 +1576,23 @@ def assembly_wave_inertia(hydro: dict[str, Any], kinematics: dict[str, Any], *,
     proportion wet (Orcina, "6D buoy theory: Overview", "Proportion wet",
     retrieved 25 Dec 2026). Per wet part p:
 
-        F_p = C_p a_wave(p) - A_p a_structure
+        F_p = C_p a_wave(p) - A_p a_p
 
     with ``C_p`` its ``fluid_inertia_tensor_kg`` and ``A_p`` its
     ``added_mass_tensor_kg``, F_p applied at its ``load_point_m``; the
     moment is sum (r_p - about) x F_p. The second term is the added-mass
     reaction written as a load; a solver that puts the added mass in the
-    virtual mass matrix instead takes ``structure_acceleration_m_s2`` = 0.
+    virtual mass matrix instead takes all three structure motions as 0.
+    The rotational added inertia moment of the parts under alpha is
+    :func:`assembly_rotational_added_moment`, not included here.
     With Cm = 1 + Ca and a fixed structure, F_p is the Morison inertia term
     (1 + Ca) rho V a of Morison's equation (DNV-RP-C205, October 2010,
     Section 6.2.1). Dry parts carry no load and are named in ``dry_parts``.
     """
     structure = _three_finite(structure_acceleration_m_s2, "structure_acceleration_m_s2")
     about = _three_finite(about_m, "about_m")
+    alpha = _three_finite(angular_acceleration_rad_s2, "angular_acceleration_rad_s2")
+    omega = _three_finite(angular_velocity_rad_s, "angular_velocity_rad_s")
     by_part = _kinematics_by_part(hydro, kinematics)
     force, moment = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
     forces: dict[str, list[float]] = {}
@@ -1486,9 +1604,12 @@ def assembly_wave_inertia(hydro: dict[str, Any], kinematics: dict[str, Any], *,
             continue
         fluid = kin["acceleration_m_s2"]
         cm, ca = part["fluid_inertia_tensor_kg"], part["added_mass_tensor_kg"]
-        f = [sum(cm[i][k] * fluid[k] - ca[i][k] * structure[k] for k in range(3))
-             for i in range(3)]
         r = [x - x0 for x, x0 in zip(part["load_point_m"], about)]
+        tangential = _cross3(alpha, r)
+        centripetal = _cross3(omega, _cross3(omega, r))
+        local = [structure[i] + tangential[i] + centripetal[i] for i in range(3)]
+        f = [sum(cm[i][k] * fluid[k] - ca[i][k] * local[k] for k in range(3))
+             for i in range(3)]
         for i in range(3):
             force[i] += f[i]
         moment[0] += r[1] * f[2] - r[2] * f[1]
@@ -1504,7 +1625,7 @@ def assembly_wave_inertia(hydro: dict[str, Any], kinematics: dict[str, Any], *,
         "method": "lumped-buoy fluid acceleration load Cm M_ref a and added mass Ca M_ref, "
                   "diagonal values, scaled by proportion wet",
         "not_established": [
-            "the angular acceleration of the assembly: its rotational added inertia moment is "
+            "the rotational added inertia moment of the parts under the angular acceleration: "
             "assembly_rotational_added_moment (the sea is irrotational, so there is no "
             "rotational fluid acceleration load)",
             "full-matrix fluid inertia: only the diagonal values method is read",
@@ -1555,8 +1676,8 @@ def assembly_rotational_added_moment(hydro: dict[str, Any], *,
         "method": "lumped-buoy rotational added inertia -Ca^r PW I_ref omega', diagonal values",
         "not_established": [
             "the translational added-mass load of each part from the assembly's angular "
-            "acceleration (alpha x r at its load point) is not included; "
-            "assembly_wave_inertia takes one translational structure acceleration for all parts",
+            "acceleration (alpha x r at its load point): assembly_wave_inertia "
+            "(angular_acceleration_rad_s2), not included here",
             "full-matrix fluid inertia: only the diagonal values method is read",
             "the spar parts (added-mass reference volume not held)",
         ],

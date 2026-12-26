@@ -63,25 +63,25 @@ def base(**overrides):
 @pytest.mark.parametrize("argument", NUMERIC)
 @pytest.mark.parametrize("condition", ["undrained", "drained"])
 def test_non_real_input_is_refused_and_named(argument, label, condition):
-    with pytest.raises(TypeError, match=argument):
+    with pytest.raises(ValueError, match=argument):
         mudmat_bearing_capacity(**base(condition=condition, **{argument: BAD_TYPES[label]}))
 
 
 @pytest.mark.parametrize("argument", REQUIRED)
 def test_none_for_required_input_is_refused(argument):
-    with pytest.raises(TypeError, match=argument):
+    with pytest.raises(ValueError, match=argument):
         mudmat_bearing_capacity(**base(**{argument: None}))
 
 
 @pytest.mark.parametrize("label", sorted(BAD_TYPES))
 def test_capacity_factor_angle_refuses_non_real(label):
-    with pytest.raises(TypeError, match="phi_deg"):
+    with pytest.raises(ValueError, match="phi_deg"):
         bearing_capacity_factors(BAD_TYPES[label])
 
 
 @pytest.mark.parametrize("value", [None, 30, np.array("undrained")])
 def test_non_text_condition_is_refused(value):
-    with pytest.raises(TypeError, match="condition"):
+    with pytest.raises(ValueError, match="condition"):
         mudmat_bearing_capacity(**base(condition=value))
 
 
