@@ -34,9 +34,20 @@ CHANGES = [{
         "checked with digitalmodel.common.validate, which also refuses "
         "np.timedelta64, masked entries and complex values; LinePipe refuses a "
         "grade that is not a MaterialGrade and a schedule that is not "
-        "non-blank text. The F1 text is corrected: text and None were refused "
-        "only by math.isfinite's unnamed TypeError; they now name the field. "
+        "non-blank text. Before revision A, math.isfinite rejected text and "
+        "None dimensions without naming the field. "
         "No computed value changes."
+    ),
+}, {
+    "revision": "C", "date": "2026-12-26",
+    "change": (
+        "The second read found that a direct LinePipe could still label a "
+        "structural grade as API 5L or give a wall the wrong schedule. Both "
+        "construction paths now check the grade and the schedule against the "
+        "product. The catalog rejects rounding onto another NPS. Dimensions "
+        "must give finite, positive weight and bore volume. The report clarifies "
+        "optional NPS and the weight conversion tolerance. Calculated results "
+        "are unchanged."
     ),
 }]
 SOURCES = [
@@ -217,8 +228,8 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For API 5L X52 line pipe, NPS 10 STD (outside diameter {w['od_in']:.3f} in, wall {w['wt_in']:.3f} in = {w['wt_mm']:.3f} mm), the public API gives an inside diameter of {w['id_in']:.3f} in, D/t = {w['d_over_t']:.3f}, a metal area of {w['metal_area_in2']:.4f} in² and a plain-end weight of {w['weight_lb_ft']:.3f} lb/ft ({w['weight_kg_m']:.3f} kg/m) at a density of 7850 kg/m³ [H, S]. The grade record gives SMYS {gr['smys_mpa']:.0f} MPa and SMTS {gr['smts_psl2_mpa']:.0f} MPa, both cited by the module to API 5L 46th edition Tables 6 and 7 [S]. Each value agrees with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T]. The comparator is hand arithmetic on the module's own tabulated dimensions and density; it is a representation check. The tabulated strengths and dimensions have not been checked here against the publisher copies.</p>
-<p>The code review found three defects, now fixed. A boolean NPS or dimension was read as a number: <code>nps=True</code> returned NPS 1 (OD 1.315 in) because <code>True</code> hashes as 1.0. <code>line_pipe</code> accepted a hull, structural or stainless grade and labelled it "API 5L … line pipe". The docstring weight coefficient 10.68 differed by 0.11 % from the 10.691 that the code computes from its own density. Five findings stay open (section 8). The module stores strengths and geometry; it makes no pressure, collapse or code check.</p>
+<p>For API 5L X52 line pipe, NPS 10 STD (outside diameter {w['od_in']:.3f} in, wall {w['wt_in']:.3f} in = {w['wt_mm']:.3f} mm), the public API gives an inside diameter of {w['id_in']:.3f} in, D/t = {w['d_over_t']:.3f}, a metal area of {w['metal_area_in2']:.4f} in² and a plain-end weight of {w['weight_lb_ft']:.3f} lb/ft ({w['weight_kg_m']:.3f} kg/m) at a density of 7850 kg/m³ [H, S]. The grade record gives SMYS {gr['smys_mpa']:.0f} MPa and SMTS {gr['smts_psl2_mpa']:.0f} MPa, both cited by the module to API 5L 46th edition Tables 6 and 7 [S]. The worked geometry and weight checks use relative tolerances of 1e-7 for lb/ft (rounded conversion factor) and 1e-12 for the other calculated values [T]. The comparator is hand arithmetic on the module's own tabulated dimensions and density; it is a representation check. The tabulated strengths and dimensions have not been checked here against the publisher copies.</p>
+<p>Four findings are fixed (section 8). A boolean NPS or dimension was read as a number: <code>nps=True</code> returned NPS 1 (OD 1.315 in) because <code>True</code> hashes as 1.0. <code>line_pipe</code> accepted a hull, structural or stainless grade and labelled it "API 5L … line pipe". The docstring weight coefficient 10.68 differed by 0.11 % from the 10.691 that the code computes from its own density. Four findings stay open (section 8). The module stores strengths and geometry; it makes no pressure, collapse or code check.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -247,7 +258,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>X52, NPS 10 STD: D = 10.750 in, t = 0.365 in. d = 10.750 − 2 × 0.365 = 10.020 in. D/t = 10.750 / 0.365 = 29.452. A = π × 0.365 × (10.750 − 0.365) = π × 3.790525 = 11.9083 in². Weight = 10.6914 × 3.790525 = 40.526 lb/ft; in SI, 11.9083 × 0.00064516 m² × 7850 = 60.310 kg/m. Bore area π × 10.020² / 4 = 78.8543 in² = 0.050874 m², so the bore holds 0.050874 m³ per metre, or 0.050874 × 6.28981 × 0.3048 = 0.097532 bbl/ft [H].</p>
 <p>Strength: SMYS 360 MPa × 145.0377 = 52,213.6 psi; the legacy view <code>legacy_smys_psi_dict</code> gives 52 × 1000 = 52,000 psi from the grade number. The two differ by 0.41 %, as the module documents [S, H].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_materials_module_report.py</code> repeats the arithmetic of section 5 on the committed <a href="results.json">results.json</a>, checks every wall-sweep row against A = π t (D − t) and w = ρ A, rebuilds the report byte for byte and checks the manifest digests. <code>tests/materials/test_review_findings_7119.py</code> holds the tests for F1 to F3; they failed on the unfixed code (15 failed, 2 passed). The 144 tests added in revision B failed 72 times on the revision A code. The existing <code>tests/materials/test_line_pipe.py</code> compares computed weights with published ASME B36.10M weights quoted in <a href="../../../domains/materials/line-pipe-validation-2026-06-28.md">the line-pipe validation note</a> [T]. No cross-solver or measured comparison applies to a catalog.</p>
+<p><code>tests/reporting/test_materials_module_report.py</code> repeats the arithmetic of section 5 on the committed <a href="results.json">results.json</a>, checks every wall-sweep row against A = π t (D − t) and w = ρ A, rebuilds the report byte for byte and checks the manifest digests. <code>tests/materials/test_review_findings_7119.py</code> holds the tests for F1 to F3; they failed on the unfixed code (15 failed, 2 passed). Of the 144 tests added in revision B, 72 failed on revision A. All 20 additional regression cases in revision C failed before their fixes. The existing <code>tests/materials/test_line_pipe.py</code> compares computed weights with published ASME B36.10M weights quoted in <a href="../../../domains/materials/line-pipe-validation-2026-06-28.md">the line-pipe validation note</a> [T]. No cross-solver or measured comparison applies to a catalog.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Schedule</th><th>t [in]</th><th>t [mm]</th><th>D/t</th><th>A [in²]</th><th>w [lb/ft]</th><th>w [kg/m]</th><th>Bore [bbl/ft]</th></tr></thead><tbody>{wall_rows}</tbody></table>
 <p class="caption">Table 5. NPS 10 (D = 10.750 in), every schedule label the catalog lists, X52. Equal walls appear under each of their labels.</p>
@@ -257,18 +268,18 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> A boolean was read as a number. <code>od_for_nps(True)</code> returned 1.315 in, so <code>line_pipe("X52", nps=True, schedule="STD")</code> built an NPS 1 pipe, and <code>LinePipe(od_in=True, …)</code> built a 1 in pipe. Revision A refused booleans in the four NPS lookups and in the <code>LinePipe</code> dimensions, but not in the <code>LinePipe</code> <code>nps</code> field: <code>LinePipe(…, nps=True, schedule="STD")</code> was still labelled "NPS 1 STD" and <code>nps=nan</code> "NPS nan STD". Revision B checks every numeric input of <code>LinePipe</code> and the lookups with <code>digitalmodel.common.validate</code>: booleans, NumPy booleans, masked entries, time values (including <code>np.timedelta64</code>), complex values, text and <code>None</code> raise TypeError; NaN, infinities, zero and negative values raise ValueError; a <code>LinePipe</code> <code>nps</code> must be a catalog size whose OD equals <code>od_in</code>. Text and <code>None</code> dimensions were refused before revision A only by <code>math.isfinite</code>'s unnamed TypeError; they now name the field [S, T].</li>
+<li><b>F1, fixed.</b> A boolean was read as a number. <code>od_for_nps(True)</code> returned 1.315 in, so <code>line_pipe("X52", nps=True, schedule="STD")</code> built an NPS 1 pipe, and <code>LinePipe(od_in=True, …)</code> built a 1 in pipe. Revision A refused booleans in the four NPS lookups and in the <code>LinePipe</code> dimensions, but not in the <code>LinePipe</code> <code>nps</code> field: <code>LinePipe(…, nps=True, schedule="STD")</code> was still labelled "NPS 1 STD" and <code>nps=nan</code> "NPS nan STD". Revision B applies <code>digitalmodel.common.validate</code> to dimensions and supplied sizes. Booleans, masked entries, time values, complex values and text raise TypeError. <code>None</code> raises TypeError for dimensions and lookup sizes. On <code>LinePipe</code>, <code>nps=None</code> is valid for explicit dimensions without a schedule. Before revision A, <code>math.isfinite</code> rejected text and missing dimensions without naming the field. NaN, infinities, zero and negative inputs raise ValueError. A supplied NPS must match the catalog OD. Revision C also rejects rounding onto a different catalog size and dimensions giving zero or non-finite weight or bore volume [S, T].</li>
 <li><b>F2, fixed.</b> <code>line_pipe("S355", nps=10, schedule="STD")</code> returned a product labelled "API 5L S355 line pipe, NPS 10 STD". Hull, structural and stainless grades are not API 5L line pipe; <code>line_pipe</code> now raises ValueError for a grade whose standard is not API 5L. The one caller in <code>src/</code>, the field-development flowline sweep, uses grade B and is unchanged [S, T].</li>
 <li><b>F3, fixed.</b> The <code>line_pipe</code> docstring and the validation note gave w = 10.68 t (D − t); the code's own density gives 10.691. The text is corrected; no computed value changes [S, T].</li>
 <li><b>F4, open.</b> <code>by_standard</code> matches a substring, so <code>by_standard("")</code> returns all 40 grades and <code>by_standard("A")</code> returns the 37 API 5L, IACS and ASTM grades. An exact-name match would change the documented behaviour; it is left for a decision.</li>
 <li><b>F5, open.</b> <code>PSI_PER_MPA</code> = 145.0377 against 1 / 0.006894757293168 = 145.037738 [N], a relative difference of 2.6e-7. Below display precision; recorded only.</li>
 <li><b>F6, open.</b> Young's moduli (207, 206, 210, 193 and 200 GPa) and densities (7850, 8000, 7800 kg/m³) carry no clause citation in the module [S]. Callers should supply project values where these govern.</li>
 <li><b>F7, open.</b> The strength tables cite API 5L 46th ed., IACS UR W11, EN 10025-2 (t ≤ 16 mm), ASTM A312 and ASTM A790 without an edition check against the publisher copies, which are licensed and not held here. The values are therefore as stored, not established in this report. The module comment on the legacy pipe-database snapshot also names "canonical PSL1 values 530 / 620" for X65 and X80; the stored values are 535 and not listed. The comment is left for the reconciliation in issue 1089.</li>
-<li><b>F8, open.</b> <code>LinePipe</code> refuses a grade that is not a <code>MaterialGrade</code> (revision B), but accepts a grade of any standard: <code>LinePipe(grade=get("S355"), …)</code> is labelled "API 5L S355 line pipe". Only <code>line_pipe</code> enforces an API 5L grade.</li>
+<li><b>F8, fixed.</b> Revision B checked the grade type, but direct construction could still label S355 as API 5L or a 0.500 in wall as NPS 10 STD (catalog wall 0.365 in). Both construction paths now require an API 5L grade. A supplied schedule requires an NPS and its tabulated wall [S, T].</li>
 <li>NOT_EVALUATED: pressure containment, collapse, propagation buckling, wall tolerance, corrosion allowance, temperature derating, toughness and weldability, and any code acceptance check; the database and FFS library files.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F4 and F8 need a decision on intended behaviour. F6 and F7 should be closed by a source record per constant and per table, checked against a held copy. Follow-up reports are recommended for the material database loader and the FFS material library.</p>
+<p>F4 needs a decision on intended behaviour. F6 and F7 should be closed by a source record per constant and per table, checked against a held copy. Follow-up reports are recommended for the material database loader and the FFS material library.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -288,9 +299,9 @@ README = """# Materials module report
 
 The [module report](index.html) reviews `src/digitalmodel/materials` (the
 grade matrix and the API 5L line-pipe catalog), works X52 NPS 10 STD by hand
-and sweeps every NPS 10 schedule. It records three fixed defects (boolean
-sizes accepted; non-API grades labelled API 5L line pipe; a docstring weight
-coefficient) and five open findings. It stores strengths and geometry only,
+and sweeps every NPS 10 schedule. It records four fixed findings on input
+validation, grade selection, the weight coefficient and product labels,
+and four open findings. It stores strengths and geometry only,
 not code capacity.
 
 Rebuild from the repository root:

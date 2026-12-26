@@ -2,9 +2,9 @@
 
 The [module report](index.html) reviews `src/digitalmodel/materials` (the
 grade matrix and the API 5L line-pipe catalog), works X52 NPS 10 STD by hand
-and sweeps every NPS 10 schedule. It records three fixed defects (boolean
-sizes accepted; non-API grades labelled API 5L line pipe; a docstring weight
-coefficient) and five open findings. It stores strengths and geometry only,
+and sweeps every NPS 10 schedule. It records four fixed findings on input
+validation, grade selection, the weight coefficient and product labels,
+and four open findings. It stores strengths and geometry only,
 not code capacity.
 
 Rebuild from the repository root:

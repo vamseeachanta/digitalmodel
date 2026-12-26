@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "README.md": "5c97396a1ce315a67dba28cbc9a22d471533aad4af5437ee00766642b1bbb816",
-    "changes.json": "98a6b4ba8a460e88e0ae31238e030de08ba4521a95d7c1215375339befc83746",
-    "index.html": "9c453302e8ed8dc71ddc323706f466943d35ed4887922830bb034c52d64e4339",
+    "README.md": "29be33346ea05daa8709fbae63d41871470ff1ef9e8dea1b1b321e045dfb69ff",
+    "changes.json": "186e97c5233fac3498f7819e18ca75161981fd1818483fb1666cfc34ecbfc820",
+    "index.html": "1a289152feff8514fe2a2fbaff7df2847d542482107e1b18760348e6ecc8f7d2",
     "results.json": "2657497c6db582ce40bbee148d9b8e1a6a8eb81d526239366b622ca3ac4ccb61"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -11,13 +11,13 @@
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "docs/domains/materials/line-pipe-validation-2026-06-28.md": "38efa94641ff7304ad6f3a1c90092409274452d54c0abae858f821deaacdf8f2",
-    "scripts/reports/build_materials_module_report.py": "d480dd508f9d47a1921a713fc12c32c41b39043d086aee591ceff3c150e8fb20",
+    "scripts/reports/build_materials_module_report.py": "252b022fa46ad7f51122d66d209e049c9e1539e5981f4d152825ed7b5cf05ac5",
     "src/digitalmodel/materials/__init__.py": "87e640e05e2b80999334eb4f8b39abe2241eff87dae620c80d41c571c814f6fa",
     "src/digitalmodel/materials/grades.py": "4be7b32cf536e519d9dd716a124b5ef5f222f5c32d90bd20604793602206df90",
-    "src/digitalmodel/materials/line_pipe.py": "01eaaa461ec6b8167d75ebbd9d97244172dc3589ee89b8751c9ea33e60e0b3bf",
+    "src/digitalmodel/materials/line_pipe.py": "fc4617a5f2c5734430c88884649fd66be673f23a3e9eeed5cc60e9d5218d1680",
     "tests/materials/test_grade_matrix.py": "affa06b3a9a31b78744bc8907541a9c514f23f04d05139b5de3f662e50fc8ddb",
     "tests/materials/test_line_pipe.py": "bccaaa8b762b3330879340cb70d3f6bedbb21a70495b7328972c50b14983c81b",
-    "tests/materials/test_review_findings_7119.py": "49f6c573993fc9098999e40c99528f87a1cbf27334ea902be455bc7f839ab7c1",
-    "tests/reporting/test_materials_module_report.py": "0b18329c9f2c953e06ffd7d12c0a169e3108ea4b2abeb8e81d9a0a340214a899"
+    "tests/materials/test_review_findings_7119.py": "ae91f4747508365b30f298b1a172154bfe889163f9cf2bc6624460048d180a4e",
+    "tests/reporting/test_materials_module_report.py": "0b712c9553578e3a654dbcb3b27d0c36c66e2ad5a28b2f2cca575e8e26a8a2c9"
   }
 }

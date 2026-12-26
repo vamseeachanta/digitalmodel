@@ -99,3 +99,20 @@ def test_report_has_ten_sections_and_change_panel():
         assert f'id="s{n}"' in page
     assert 'id="changes-panel"' in page
     assert "Revision history" in page
+
+
+def test_f1_distinguishes_optional_nps_from_required_lookup_size():
+    from digitalmodel.materials import LinePipe, get, od_for_nps
+
+    assert LinePipe(10.75, 0.365, get("X52"), nps=None).nps is None
+    with pytest.raises(TypeError, match="nps"):
+        od_for_nps(None)
+    page = builder().render(builder().calculate())
+    assert "<code>nps=None</code> is valid for explicit dimensions" in page
+
+
+def test_report_states_weight_conversion_tolerance(results):
+    worked = results["worked"]
+    exact = worked["weight_kg_m"] * KG_M_TO_LB_FT
+    assert worked["weight_lb_ft"] == pytest.approx(exact, rel=1e-7)
+    assert "1e-7 for lb/ft" in builder().render(results)

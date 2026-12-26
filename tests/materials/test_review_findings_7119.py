@@ -201,3 +201,53 @@ def test_lookup_range_ends_and_numpy_types():
     pipe = line_pipe("X52", nps=np.int64(10), schedule="STD")
     assert pipe.api_5l_reference == "API 5L X52 line pipe, NPS 10 STD"
     assert pipe.weight_lb_ft == pytest.approx(40.526170, abs=5e-7)
+
+
+# Second read of #7706. A catalog label must describe the supplied product.
+def test_direct_linepipe_refuses_non_api_grade():
+    with pytest.raises(ValueError, match="API 5L"):
+        LinePipe(grade=get("S355"), nps=10, **_STD10)
+
+
+@pytest.mark.parametrize("nps,schedule,wall", [
+    (None, "STD", 0.365), (10, "unknown", 0.365), (10, "STD", 0.500),
+])
+def test_direct_linepipe_refuses_unverified_schedule(nps, schedule, wall):
+    with pytest.raises(ValueError, match="schedule"):
+        LinePipe(10.75, wall, get("X52"), nps, schedule)
+
+
+@pytest.mark.parametrize("od,wall", [
+    (1e308, 0.365), (1e154, 4e153), (10.75, math.ulp(0.0)), (1e-160, 4e-161),
+])
+def test_dimensions_must_give_representable_weight_and_bore(od, wall):
+    with pytest.raises(ValueError, match="od_in.*wt_in"):
+        LinePipe(od, wall, get("X52"))
+
+
+@pytest.mark.parametrize("lookup", [
+    od_for_nps, available_schedules, available_walls,
+    lambda n: wt_for_schedule(n, "STD"),
+    lambda n: LinePipe(grade=get("X52"), nps=n, **_STD10),
+])
+def test_nps_cannot_round_onto_catalog_size(lookup):
+    size = decimal.Decimal("10.00000000000000001")
+    assert size != 10 and float(size) == 10
+    with pytest.raises(ValueError, match="nps"):
+        lookup(size)
+
+
+def test_oversized_non_text_inputs_still_name_the_field():
+    huge = 10**5000
+    with pytest.raises(TypeError, match="grade"):
+        LinePipe(10.75, 0.365, huge)
+    with pytest.raises(TypeError, match="schedule"):
+        LinePipe(10.75, 0.365, get("X52"), 10, huge)
+    with pytest.raises(TypeError, match="schedule"):
+        wt_for_schedule(10, huge)
+
+
+@pytest.mark.parametrize("grade", [None, True, math.nan, []])
+def test_factory_invalid_grade_type_names_input(grade):
+    with pytest.raises(TypeError, match="grade"):
+        line_pipe(grade, nps=10, schedule="STD")
