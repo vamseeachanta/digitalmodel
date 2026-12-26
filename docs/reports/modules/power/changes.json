@@ -8,5 +8,10 @@
     "change": "Independent review corrected the positive infinity history and the zero-droop replay. The solver rejects invalid records, inconsistent nominal frequencies, negative loads and unconverged balances. Recommendations preserve the split or raise an error. The sweep adds 1450 kW to check operation with only B below rating.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Adds analysis/load_flow: public API inventory and a lossless two-bus case solved in closed form, swept from 1 pu to past the 5 pu transfer limit. A branch to a bus not in the network was accepted and the solve raised KeyError, and a branch with both ends on one bus was accepted and reported a flow (F8). NaN and infinite bus and branch numbers passed the existing checks, so the solve ran on NaN (F9). Both are now refused with ValueError.",
+    "date": "2026-12-26",
+    "revision": "C"
   }
 ]
