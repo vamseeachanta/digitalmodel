@@ -369,6 +369,8 @@ def _check_joint_model(model: Any) -> tuple[str, str, dict[str, float], list[flo
         weibull[key] = float(value)
     if weibull["location"] < 0:
         raise CaseSpecError("hs.location must not be negative")
+    if "lower_tail" in hs:
+        weibull.update(_check_lower_tail(hs["lower_tail"], weibull))
     tp = model.get("tp_given_hs")
     if not isinstance(tp, dict) or tp.get("distribution") != "lognormal":
         raise CaseSpecError("model.tp_given_hs.distribution must be 'lognormal'")
@@ -376,9 +378,39 @@ def _check_joint_model(model: Any) -> tuple[str, str, dict[str, float], list[flo
             _coefficients("sigma", tp.get("sigma")))
 
 
+def _weibull_hs(weibull: dict[str, float], u: float) -> float:
+    return weibull["location"] + weibull["scale"] * (-math.log1p(-u)) ** (1.0 / weibull["shape"])
+
+
+def _check_lower_tail(tail: Any, weibull: dict[str, float]) -> dict[str, float]:
+    """Validate ``hs.lower_tail``: a log-normal tail joined to the Weibull at ``join_probability``.
+
+    Below the join, ``Hs(u) = join_hs_m exp(sigma_ln (Phi^-1(u) - Phi^-1(p)))``.
+    ``join_hs_m`` must equal the Weibull quantile at ``p`` (relative 1e-9), so
+    the distribution function of Hs is continuous at the join.
+    """
+    if not isinstance(tail, dict) or tail.get("distribution") != "lognormal_joined":
+        raise CaseSpecError("hs.lower_tail.distribution must be 'lognormal_joined'")
+    p, eta, s = (tail.get(k) for k in ("join_probability", "join_hs_m", "sigma_ln"))
+    if not _finite(p) or not 0.0 < p < 1.0:
+        raise CaseSpecError("hs.lower_tail.join_probability must lie inside (0, 1)")
+    if not _finite(s) or s <= 0:
+        raise CaseSpecError("hs.lower_tail.sigma_ln must be finite and positive")
+    expected = _weibull_hs(weibull, float(p))
+    if not _finite(eta) or not math.isclose(float(eta), expected, rel_tol=1e-9) or expected <= 0:
+        raise CaseSpecError(f"hs.lower_tail.join_hs_m must equal the Weibull quantile "
+                            f"{expected:g} at join_probability {p:g}")
+    return {"join_probability": float(p), "join_hs_m": float(eta), "sigma_ln": float(s)}
+
+
 def _joint_quantile(weibull: dict[str, float], mu: list[float], sigma: list[float],
                     u_hs: float, u_tp: float) -> tuple[float, float]:
-    hs = weibull["location"] + weibull["scale"] * (-math.log1p(-u_hs)) ** (1.0 / weibull["shape"])
+    if "join_probability" in weibull and u_hs < weibull["join_probability"]:
+        nd = NormalDist()
+        hs = weibull["join_hs_m"] * math.exp(
+            weibull["sigma_ln"] * (nd.inv_cdf(u_hs) - nd.inv_cdf(weibull["join_probability"])))
+    else:
+        hs = _weibull_hs(weibull, u_hs)
     try:
         mean = mu[0] + mu[1] * hs ** mu[2]
         spread = sigma[0] + sigma[1] * math.exp(sigma[2] * hs)
@@ -394,7 +426,9 @@ def hs_tp_conditional_quantile(model: dict[str, Any], u_hs: float,
                                u_tp: float) -> tuple[float, float]:
     """(Hs, Tp) at non-exceedance probability ``u_hs`` of Hs and ``u_tp`` of Tp given Hs.
 
-    ``Hs = location + scale (-ln(1 - u_hs))**(1/shape)``;
+    ``Hs = location + scale (-ln(1 - u_hs))**(1/shape)``, or, with an optional
+    ``hs.lower_tail`` and ``u_hs`` below its ``join_probability`` p,
+    ``Hs = join_hs_m exp(sigma_ln (Phi^-1(u_hs) - Phi^-1(p)))``;
     ``Tp = exp(mu(Hs) + sigma(Hs) Phi^-1(u_tp))``. Both probabilities must lie
     in the open interval (0, 1). Units are those of the caller's coefficients.
     """

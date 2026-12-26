@@ -1,0 +1,1 @@
+- Geotechnical module report revision O: py_curves soft_clay_py and degradation_factor worked by hand; F30 fixed (part of #7103).

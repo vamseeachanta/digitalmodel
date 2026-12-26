@@ -5,7 +5,9 @@
 
 Revision A covers screen.py; revision B adds pitting.py; revision C adds the
 unstiffened plate path of buckling.py; revision D adds the tm_csv.py reader;
-revision E adds the worked global check of screen.global_screen.
+revision E adds the worked global check of screen.global_screen; revision F
+adds workflow.py; revision G adds the stiffened-panel path of buckling.py;
+revision I fixes finding F8 in workflow.py.
 """
 
 import hashlib
@@ -294,6 +296,10 @@ def assert_global_oracle(data):
     assert g["incomplete_section"]["status"] == "NOT_EVALUATED"
     # F7: one web from keel to deck (top at D >= 0.9D) cannot sit in the neutral-axis zone.
     assert g["full_depth_web_refusal"] == "deck zone must match geometry above or crossing the 0.9D line"
+    # F9 (revision H): every member read at 0.200 mm, lower bound 0.200 - 0.200 = 0 mm.
+    assert g["consumed_section"] == {"status": "RENEW",
+                                     "reason": "Section contains a fully consumed member",
+                                     "consumed_members": ["bottom", "deck", "web"]}
 
 
 def test_committed_global_matches_hand_calculation():
@@ -309,3 +315,175 @@ def test_wrong_global_value_fails_oracle():
     data["global"]["renew"]["measured"]["inertia_m4"] *= 1.001
     with pytest.raises(AssertionError):
         assert_global_oracle(data)
+
+
+WORKFLOW_SECTIONS = [
+    "Summary", "Representative thickness measurements", "Hull girder", "Buckling",
+    "Pitting intensity", "Method and basis", "CSR input deviations", "Way forward",
+    "Limitations", "Sources and selected basis", "Revision history",
+]
+
+
+def assert_workflow_oracle(data):
+    """Revision F: workflow.router on the revision A CSR plate, written to a fresh folder."""
+    w = data["workflow"]
+    assert w["files"] == ["hull-wastage.html", "hull-wastage.json"]
+    # The JSON record is the assess() result itself, unchanged by the router.
+    assert w["saved_equals_assess"] is True
+    # Lower bound 9.000 - 0.200 = 8.800 mm >= 8.500 mm: ACCEPT; global, buckling
+    # and pitting are not supplied, so the overall status is NOT_EVALUATED.
+    assert w["element_status"] == "ACCEPT"
+    close(w["lower_bound_mm"], 8.8)
+    assert w["status"] == "NOT_EVALUATED"
+    assert w["html_sections"] == WORKFLOW_SECTIONS
+    assert w["html_has_verdict"] is True
+    # An element ID with markup is written escaped, never as a tag.
+    assert w["escaped_id"] == {"escaped": True, "raw": False}
+    # F8: without an issue mapping the HTML revision row carries the run date.
+    assert w["revision_row_dated"] is True and w["revision_rows"] == 1
+    # Revision I: a configured issue sets the row, and repeated runs are byte-identical.
+    assert w["configured_issue"] == {"revision": "G", "date": "2026-12-25",
+                                     "note": "Re-issue with a configured revision."}
+    assert w["configured_row"] is True and w["configured_runs_identical"] is True
+    assert w["bad_date_refusal"] == "issue date must be an ISO date string, YYYY-MM-DD"
+    assert w["bad_date_wrote_files"] is False
+    assert w["reissue_refusal"] == "Use a fresh output directory to retain previous analysis revisions"
+    assert w["both_inputs_refusal"] == "Supply either elements or elements_csv, never both"
+    assert w["reissue_left_files_unchanged"] is True
+
+
+def test_committed_workflow_matches_hand_oracle():
+    assert_workflow_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_workflow_matches_hand_oracle():
+    assert_workflow_oracle(builder().calculate())
+
+
+def test_wrong_workflow_value_fails_oracle():
+    data = builder().calculate()
+    data["workflow"]["html_sections"] = data["workflow"]["html_sections"][1:]
+    with pytest.raises(AssertionError):
+        assert_workflow_oracle(data)
+
+
+def test_report_records_revision_f_and_finding_f8():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "Revision F" in page and "<b>F8, fixed (revision I).</b>" in page
+    assert "<code>workflow.py</code>" in page
+
+
+# Revision G hand constants: the revision C plate field with one flat-bar
+# stiffener, web 150 mm high, the web a second CSR element (lower bound 8.800 mm).
+# fy 355 MPa, E 206000 MPa, nu 0.3, s 800 mm, l = l_T 2400 mm, gamma_m 1.15.
+FY, E, NU, S, L, H, GAMMA = 355.0, 206000.0, 0.3, 800.0, 2400.0, 150.0, 1.15
+G_SHEAR = E / (2.0 * (1.0 + NU))  # 79230.769 MPa
+
+
+def reduced(fr, lam, mu):
+    """DNV-RP-C201 (2010) Eq. 7.23 and Eq. 7.30 form: fk/fr for lambda > 0.2 (0.6 for fT)."""
+    a = 1.0 + mu + lam ** 2
+    return fr * (a - math.sqrt(a ** 2 - 4.0 * lam ** 2)) / (2.0 * lam ** 2)
+
+
+def flat_bar_trip(t_w, beta):
+    """Flat-bar fT, Eq. 7.34 with l_T = l, then the Sec. 7.5.2 reduction."""
+    f_et = (beta + 2.0 * (H / L) ** 2) * G_SHEAR * (t_w / H) ** 2
+    lam_t = math.sqrt(FY / f_et)
+    if lam_t <= 0.6:
+        return FY, lam_t
+    return reduced(FY, lam_t, 0.35 * (lam_t - 0.6)), lam_t
+
+
+def stiffened_hand(t, t_w, sigma):
+    """Column (Sec. 7.7.1, no pressure, no shear) and tripping utilisations by hand."""
+    # Plate field between stiffeners: k = 4 elastic stress (revision C).
+    sigma_e = 4.0 * math.pi ** 2 * E / (12.0 * (1.0 - NU ** 2)) * (t / S) ** 2
+    plate_u = sigma * GAMMA / sigma_e
+    # Eq. 7.13 to 7.15: effective width with Cys = 1.
+    lam_p = 0.525 * (S / t) * math.sqrt(FY / E)
+    s_e = S * ((lam_p - 0.22) / lam_p ** 2 if lam_p > 0.673 else 1.0)
+    a_w = H * t_w
+    a_e = s_e * t + a_w
+    y_web = t / 2.0 + H / 2.0  # from plate mid-thickness
+    z_p = a_w * y_web / a_e
+    i_e = s_e * t ** 3 / 12.0 + s_e * t * z_p ** 2 + t_w * H ** 3 / 12.0 + a_w * (y_web - z_p) ** 2
+    r_e = math.sqrt(i_e / a_e)
+    z_t = t / 2.0 + H - z_p
+    f_e = math.pi ** 2 * E * (r_e / L) ** 2  # Eq. 7.24 with lk = l
+    fr_s, _ = flat_bar_trip(t_w, 1.0)  # Sec. 7.5.2, beta = 1.0
+
+    def fk(fr, z):
+        lam = math.sqrt(fr / f_e)
+        return fr if lam <= 0.2 else reduced(fr, lam, (0.34 + 0.08 * z / r_e) * (lam - 0.2))
+
+    n_sd = sigma * (a_w + S * t)  # Eq. 7.1 on the full plate width
+    n_ks = a_e * fk(fr_s, z_t) / GAMMA
+    n_kp = a_e * fk(FY, z_p) / GAMMA
+    assert n_sd < math.pi ** 2 * E * a_e / (L / r_e) ** 2  # below NE (Eq. 7.72)
+    column_u = max(n_sd / n_ks, n_sd / n_kp)  # Eq. 7.50 to 7.53 with M = 0, u = 0
+    # Tripping mode: beta from Eq. 7.35 under sigma_x alone.
+    f_epx = 3.62 * E * (t / S) ** 2
+    lam_e = FY / f_epx
+    x3 = sigma / (FY / math.sqrt(1.0 + lam_e ** 2))
+    c = (H / S) * (t / t_w) ** 3 * math.sqrt(max(0.0, 1.0 - x3))
+    f_t, lam_t = flat_bar_trip(t_w, (3.0 * c + 0.2) / (c + 0.2))
+    trip_u = sigma / (f_t / GAMMA)
+    return {"plate": plate_u, "column": column_u, "torsional": trip_u, "lambda_T": lam_t,
+            "governing": max(plate_u, column_u, trip_u), "section_area": S * t + a_w}
+
+
+def assert_stiffened_oracle(data):
+    """Revision G: the stiffened-panel path of plate_screen worked by hand."""
+    k = data["stiffened"]
+    accept, renew = k["accept"], k["renew"]
+    nominal = stiffened_hand(12.0, 12.0, 50.0)
+    for case, sigma, verdict in ((accept, 50.0, "ACCEPT"), (renew, 90.0, "RENEW")):
+        hand = stiffened_hand(8.8, 8.8, sigma)
+        assert case["status"] == verdict
+        assert case["governing_mode"] == "column"
+        close(case["plate_utilization"], hand["plate"])
+        close(case["column_utilization"], hand["column"])
+        close(case["torsional_utilization"], hand["torsional"])
+        close(case["utilization"], hand["governing"])
+        close(case["section_area_mm2"], hand["section_area"])  # 800 x 8.8 + 150 x 8.8
+        close(case["remaining_thickness_mm"], 8.8)
+        close(case["web_thickness_mm"], 8.8)
+        assert case["flange_element_id"] is None and case["flange_thickness_mm"] == 0.0
+    # Retained capacity at the accepted stress: nominal governing over current governing.
+    close(accept["capacity_retained_fraction"],
+          stiffened_hand(12.0, 12.0, 50.0)["governing"] / stiffened_hand(8.8, 8.8, 50.0)["governing"])
+    assert nominal["governing"] < stiffened_hand(8.8, 8.8, 50.0)["governing"]
+    assert 0.5 < accept["column_utilization"] < 1.0 < renew["column_utilization"]
+    assert k["consumed_web"] == {"status": "RENEW", "reason": "Panel contains a fully consumed member"}
+    assert k["short_span"]["status"] == "NOT_EVALUATED"
+    assert "at least the stiffener spacing" in k["short_span"]["reason"]
+    assert k["flatbar_flange_refusal"] == "flatbar cannot have a flange"
+
+
+def test_committed_stiffened_matches_hand_calculation():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_stiffened_oracle(data)
+
+
+def test_api_replay_stiffened_matches_hand_calculation():
+    assert_stiffened_oracle(builder().calculate())
+
+
+def test_wrong_stiffened_value_fails_oracle():
+    data = builder().calculate()
+    data["stiffened"]["accept"]["torsional_utilization"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_stiffened_oracle(data)
+
+
+def test_report_records_revision_g_stiffened_panel():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "Revision G" in page and "stiffened-panel path" in page
+    assert "Table 12." in page
+
+
+def test_report_records_revision_h_and_finding_f9():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F9, fixed (revision H).</b>" in page
+    assert "the check is RENEW (Section contains a fully consumed member: bottom, deck, web)" in page

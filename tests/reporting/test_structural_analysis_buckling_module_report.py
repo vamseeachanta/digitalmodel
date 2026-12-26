@@ -130,3 +130,16 @@ def test_misrounded_hand_step_fails_the_step_check():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     with pytest.raises(AssertionError):
         hand_steps(page.replace("= 0.91065.", "= 0.91064."))
+
+
+def test_page_describes_both_combined_routes_6740():
+    """#6740: the page bound to capacity.py names both of its code references."""
+    from digitalmodel.structural.structural_analysis.capacity import (
+        COMBINED_CURVE_REFERENCE, COMBINED_SCREEN_REFERENCE,
+    )
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for label in (COMBINED_SCREEN_REFERENCE, COMBINED_CURVE_REFERENCE):
+        assert label in page, label
+    assert "F4 (open)" not in page
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert any(c["revision"] == "C" and "#6740" in c["change"] for c in changes)

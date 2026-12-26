@@ -16,7 +16,11 @@ dimensions (``span_m``, ``leg_height_m``, ``horizontal_m``, ``dip_m``,
 
 These templates are the repository's geometric convention, not published
 dimensions. Every dimension, pipe section and material value is a caller input.
-Corners are sharp (``mesh_polyline``); bend radii are not modelled.
+The mesh keeps sharp corners (``mesh_polyline``). :func:`bend_geometry` fits
+tangent arcs of one caller-given bend radius at the interior vertices: a bend
+through deflection angle theta trims ``R tan(theta / 2)`` from each adjacent
+leg and adds an arc of ``R theta``. It reports the bent centreline length and
+the straight length left on each leg, and refuses bends that overlap.
 
 One public example spool (Orcina F06: leg lengths, 3D bends, pipe section) is
 read by :mod:`.f06_example_spool`; its ``f06_section`` gives a ``section``
@@ -24,7 +28,8 @@ mapping for :func:`expand_cases`.
 
 Not established in this slice (see #7301): published jumper dimensions beyond
 the F06 example, end connections (hub and connector types and loads), insulation and
-contents data, bend radii, a modular-generator or solver writer, and a row in
+contents data, bend radii from a published source (the radius is a caller
+input) and bends in the mesh, a modular-generator or solver writer, and a row in
 the input-database register (#3954).
 """
 
@@ -32,11 +37,14 @@ from __future__ import annotations
 
 import itertools
 import math
+import sys
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import load_rigid_jumpers
 
+from ._validation import element_count
 from .jumper_fe_model import mesh_polyline
 from .jumper_section_properties import SectionInputs, calculate_section_properties
 
@@ -50,6 +58,7 @@ _SECTION_KEYS = (
     "coating_thickness_m", "pipe_density_kg_m3", "coating_density_kg_m3",
     "contents_density_kg_m3", "water_density_kg_m3", "youngs_modulus_pa", "gravity_m_s2",
 )
+_SECTION_POSITIVE = {"pipe_density_kg_m3", "youngs_modulus_pa", "gravity_m_s2"}
 _GAPS = {
     "section": f"{NOT_ESTABLISHED}: no section inputs with a named source were given",
     "end_connections": f"{NOT_ESTABLISHED}: hub and connector types, stiffness and "
@@ -92,11 +101,126 @@ def family_vertices(
     ]
 
 
+def bend_geometry(
+    vertices: Sequence[Sequence[float]], bend_radius_m: float
+) -> dict[str, Any]:
+    """Tangent-arc bends of radius ``bend_radius_m`` at every interior vertex.
+
+    Returns ``bends`` (vertex index, deflection angle, tangent length, arc
+    length), ``straight_lengths_m`` per leg after the tangents are trimmed,
+    ``minimum_straight_m`` and the bent centreline ``length_m``. Raises
+    ``ValueError`` when the tangents of two bends overlap on a leg (beyond a
+    1e-9 relative rounding tolerance; an overlap within it is clamped to a
+    straight of 0) or a vertex reverses the line.
+
+    Accepted inputs (checked with :mod:`digitalmodel.common.validate`; any
+    other value raises ``ValueError``):
+
+    - ``vertices``: at least two points of 2 or 3 coordinates each, as a
+      sequence of sequences or a 2-D array (``validate.finite_values``: every
+      coordinate a finite real; NumPy integer and float types accepted),
+      consecutive points distinct. Leg lengths, the product of two adjacent
+      leg lengths and the bent length must fit in a float (coordinates up to
+      about 1e154 m always do).
+    - ``bend_radius_m``: a finite real above zero (``validate.positive``;
+      NumPy scalars and a 0-d numeric array accepted).
+
+    Booleans (Python and NumPy), masked entries, NaN, infinities, None,
+    timedelta and datetime values, complex values and text are refused for
+    both inputs.
+    """
+    try:
+        radius = validate.positive("bend_radius_m", bend_radius_m)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    array = validate.finite_values("vertices", vertices)
+    if array.size == 0 or (array.ndim == 2 and len(array) < 2):
+        raise ValueError("a centreline needs at least two vertices")
+    if array.ndim != 2 or array.shape[1] not in (2, 3):
+        raise ValueError("vertices must be points of 2 or 3 coordinates each")
+    points = [tuple(row) for row in array.tolist()]
+    legs = [math.dist(p, q) for p, q in zip(points, points[1:])]
+    if min(legs) <= 0:
+        raise ValueError("consecutive vertices must not coincide")
+    if not all(math.isfinite(leg) for leg in legs):
+        raise ValueError("vertices: a leg length does not fit in a float")
+    bends = []
+    for i in range(1, len(points) - 1):
+        a = [q - p for p, q in zip(points[i - 1], points[i])]
+        b = [q - p for p, q in zip(points[i], points[i + 1])]
+        product = legs[i - 1] * legs[i]
+        if not math.isfinite(product) or product < sys.float_info.min:
+            raise ValueError(
+                f"vertices: legs {i - 1} and {i} are too long or too short for the "
+                f"bend angle at vertex {i} to fit in a float")
+        cos_theta = sum(x * y for x, y in zip(a, b)) / product
+        if not math.isfinite(cos_theta):
+            raise ValueError(f"vertices: the bend angle at vertex {i} does not fit in a float")
+        theta = math.acos(max(-1.0, min(1.0, cos_theta)))
+        if math.isclose(theta, math.pi, abs_tol=1e-9):
+            raise ValueError(f"vertex {i} reverses the line; no bend fits")
+        bends.append({
+            "vertex_index": i,
+            "deflection_deg": math.degrees(theta),
+            "tangent_length_m": radius * math.tan(theta / 2.0),
+            "arc_length_m": radius * theta,
+        })
+    tangent = [0.0] + [b["tangent_length_m"] for b in bends] + [0.0]
+    straights = []
+    for j, leg in enumerate(legs):
+        left = leg - tangent[j] - tangent[j + 1]
+        if left < -1e-9 * leg:
+            raise ValueError(
+                f"bends of radius {radius} m overlap on leg {j} ({leg:.6g} m long, "
+                f"{tangent[j] + tangent[j + 1]:.6g} m of tangent)")
+        straights.append(max(left, 0.0))
+    length = sum(straights) + sum(b["arc_length_m"] for b in bends)
+    if not math.isfinite(length):
+        raise ValueError("the bent centreline length does not fit in a float")
+    return {
+        "bend_radius_m": radius,
+        "bends": bends,
+        "straight_lengths_m": straights,
+        "minimum_straight_m": min(straights),
+        "length_m": length,
+    }
+
+
 def _positive_list(name: str, values: Any) -> list[float]:
-    values = list(values)
-    if not values:
+    """A non-empty 1-D array of distinct finite values above zero, as Python floats."""
+    if isinstance(values, (str, bytes)):
+        raise ValueError(f"{name} must be a sequence of numbers, got {values!r}")
+    array = validate.non_negative_values(name, values)
+    if array.ndim != 1:
+        raise ValueError(f"{name} must be a one-dimensional sequence of numbers")
+    if array.size == 0:
         raise ValueError(f"{name} must not be empty")
-    return [_number(name, v, positive=True) for v in values]
+    if (array == 0).any():
+        raise ValueError(f"{name} must be positive")
+    numbers = [float(v) for v in array]
+    _distinct(name, numbers)
+    return numbers
+
+
+def _distinct(name: str, values: Sequence[Any]) -> None:
+    seen: set[Any] = set()
+    for value in values:
+        if value in seen:
+            raise ValueError(f"{name} repeats {value!r}; each case needs its own case_id")
+        seen.add(value)
+
+
+def _text(name: str, value: Any) -> str:
+    """A non-blank ``str`` (``np.str_`` included) returned as a plain ``str``."""
+    if not isinstance(value, str) or not value.strip() or value != value.strip():
+        raise ValueError(f"{name} must be non-blank text without outer spaces, got {value!r}")
+    return str(value)
+
+
+def _tag(value: float) -> str:
+    """Shortest ``:g`` text when it reads back exactly, else the exact ``repr``."""
+    text = f"{value:g}"
+    return text if float(text) == value else repr(value)
 
 
 def _section(pipe: Mapping[str, Any], section: Mapping[str, Any] | None) -> Any:
@@ -108,13 +232,17 @@ def _section(pipe: Mapping[str, Any], section: Mapping[str, Any] | None) -> Any:
     missing = [key for key in _SECTION_KEYS if key not in section]
     if missing:
         raise ValueError(f"section inputs need {', '.join(missing)}")
+    values = {
+        key: (validate.positive if key in _SECTION_POSITIVE else validate.non_negative)(
+            key, section[key])
+        for key in _SECTION_KEYS
+    }
     props = calculate_section_properties(SectionInputs(
-        outer_diameter_m=pipe["od_m"], wall_thickness_m=pipe["wt_m"],
-        **{key: section[key] for key in _SECTION_KEYS},
+        outer_diameter_m=pipe["od_m"], wall_thickness_m=pipe["wt_m"], **values,
     ))
     return {
-        "source": source,
-        **{key: float(section[key]) for key in _SECTION_KEYS},
+        "source": str(source),
+        **values,
         "submerged_weight_n_m": props.submerged_weight_n_m,
         "filled_mass_kg_m": props.filled_mass_kg_m,
         "bending_stiffness_n_m2": props.bending_stiffness_n_m2,
@@ -133,38 +261,89 @@ def expand_cases(
     water_depth_m: float | None = None,
     elements_per_segment: int = 1,
     catalogue: str | Path = DEFAULT_CATALOGUE,
+    bend_radius_m: float | None = None,
 ) -> list[dict[str, Any]]:
     """Expand families x pipes x spans x leg heights into neutral case specs.
 
     ``fixed`` gives the other dimensions a family needs (``horizontal_m``,
     ``dip_m``, ``offset_m``). A family without ``leg_height_m`` (the seabed
     families) is not repeated over leg heights. Returns one dict per
-    combination, in the order family, pipe, span, leg height.
+    combination, in the order family, pipe, span, leg height. With
+    ``bend_radius_m`` each case also records :func:`bend_geometry` (bend list,
+    ``bent_length_m``, ``minimum_straight_m``); ``length_m`` stays the
+    sharp-corner length of the mesh.
+
+    Accepted inputs (each checked with :mod:`digitalmodel.common.validate`
+    before any case is built, so a refused value never reaches a case):
+
+    - ``families``: a sequence (not a string) of distinct catalogue family names.
+    - ``pipes``: a non-empty sequence of mappings, each with a distinct,
+      non-blank text ``name`` (``np.str_`` allowed) and finite positive
+      ``od_m`` and ``wt_m`` (``validate.positive``), with ``2 wt_m < od_m``.
+    - ``spans_m``, ``leg_heights_m``: non-empty 1-D sequences or arrays of
+      distinct finite values above zero (``validate.non_negative_values``, then
+      zero refused). NumPy integer and float arrays are accepted.
+    - ``fixed`` (mapping of text names to ``validate.positive`` values),
+      ``water_depth_m`` and ``bend_radius_m``: ``validate.positive``, or None.
+    - ``section``: None or a mapping with a non-blank text ``source``; its
+      density, modulus and gravity keys are ``validate.positive`` and the
+      coating thickness, coating, contents and water densities are
+      ``validate.non_negative``.
+    - ``elements_per_segment``: a Python ``int`` of at least 1.
+
+    Booleans (Python and NumPy), masked entries, NaN, infinities, None,
+    timedelta and datetime values, complex values and text where a number is
+    expected are refused. Every stored number is a Python ``float`` and every
+    stored name a Python ``str``, so each case dumps with ``yaml.safe_dump``.
+
+    ``case_id`` is ``family-pipe-s<span>[-h<leg height>]``; a number is written
+    with ``:g`` when that text reads back to the same float and with ``repr``
+    otherwise, so distinct values give distinct IDs. A matrix whose case IDs
+    repeat is refused.
     """
+    element_count(elements_per_segment)
+    if section is not None and not isinstance(section, Mapping):
+        raise ValueError(f"section must be a mapping or None, got {section!r}")
     catalogue_rows = load_families(catalogue)
+    if isinstance(families, (str, bytes)) or not isinstance(families, Sequence):
+        raise ValueError(f"families must be a sequence of family names, got {families!r}")
+    families = [_text("family", name) for name in families]
     for name in families:
         if name not in catalogue_rows:
             raise ValueError(f"unknown family {name!r}; known: {sorted(catalogue_rows)}")
-    if not pipes:
-        raise ValueError("pipes must not be empty")
+    _distinct("families", families)
+    if isinstance(pipes, (str, bytes, Mapping)) or not isinstance(pipes, Sequence) or not pipes:
+        raise ValueError("pipes must be a non-empty sequence of pipe mappings")
+    checked_pipes = []
     for pipe in pipes:
+        if not isinstance(pipe, Mapping):
+            raise ValueError(f"each pipe must be a mapping, got {pipe!r}")
         for key in ("name", "od_m", "wt_m"):
             if key not in pipe:
                 raise ValueError(f"pipe needs {key!r}")
-        if 2 * _number("wt_m", pipe["wt_m"], positive=True) >= _number(
-                "od_m", pipe["od_m"], positive=True):
-            raise ValueError(f"pipe {pipe['name']!r}: wall must be less than half the OD")
+        pipe_name = _text("pipe name", pipe["name"])
+        od = validate.positive("od_m", pipe["od_m"])
+        wt = validate.positive("wt_m", pipe["wt_m"])
+        if 2 * wt >= od:
+            raise ValueError(f"pipe {pipe_name!r}: wall must be less than half the OD")
+        checked_pipes.append({"name": pipe_name, "od_m": od, "wt_m": wt})
+    _distinct("pipe names", [pipe["name"] for pipe in checked_pipes])
     spans = _positive_list("spans_m", spans_m)
     heights = _positive_list("leg_heights_m", leg_heights_m)
     if water_depth_m is not None:
-        _number("water_depth_m", water_depth_m, positive=True)
-    fixed = dict(fixed or {})
+        water_depth_m = validate.positive("water_depth_m", water_depth_m)
+    if bend_radius_m is not None:
+        bend_radius_m = validate.positive("bend_radius_m", bend_radius_m)
+    if fixed is not None and not isinstance(fixed, Mapping):
+        raise ValueError(f"fixed must be a mapping of dimension names to values, got {fixed!r}")
+    fixed = {_text("fixed dimension name", key): validate.positive(key, value)
+             for key, value in (fixed or {}).items()}
 
     cases = []
     combos = [
         (name, pipe, span, height)
         for name in families
-        for pipe, span in itertools.product(pipes, spans)
+        for pipe, span in itertools.product(checked_pipes, spans)
         for height in (heights if "leg_height_m" in catalogue_rows[name]["parameters"]
                        else [None])
     ]
@@ -176,9 +355,16 @@ def expand_cases(
         vertices = family_vertices(family, dims)
         mesh = mesh_polyline(vertices, [elements_per_segment] * (len(vertices) - 1))
         segments = [math.dist(p, q) for p, q in zip(vertices, vertices[1:])]
+        method = "data/rigid_jumpers family template; mesh_polyline (sharp corners)"
+        bent = {}
+        if bend_radius_m is not None:
+            bends = bend_geometry(vertices, bend_radius_m)
+            bent = {"bend_radius_m": bends["bend_radius_m"], "bent_length_m": bends["length_m"],
+                    "minimum_straight_m": bends["minimum_straight_m"], "bends": bends["bends"]}
+            method += "; bends: tangent arcs of bend_radius_m (geometry only)"
         cases.append({
-            "case_id": f"{name}-{pipe['name']}-s{span:g}"
-                       + ("" if height is None else f"-h{height:g}"),
+            "case_id": f"{name}-{pipe['name']}-s{_tag(span)}"
+                       + ("" if height is None else f"-h{_tag(height)}"),
             "status": "incomplete",
             "geometry": {
                 "family": name,
@@ -188,13 +374,14 @@ def expand_cases(
                 "length_m": sum(segments),
                 "bend_count": len(vertices) - 2,
                 "mesh_node_count": len(mesh.nodes_m),
-                "pipe": {"name": pipe["name"], "od_m": float(pipe["od_m"]),
-                         "wt_m": float(pipe["wt_m"])},
+                "pipe": dict(pipe),
+                **bent,
             },
             "material": {"section": _section(pipe, section)},
             "environment": {"water_depth_m": water_depth_m},
             "end_connections": _GAPS["end_connections"],
             "load_case": {"type": "jumper_geometry"},
-            "method": "data/rigid_jumpers family template; mesh_polyline (sharp corners)",
+            "method": method,
         })
+    _distinct("case_id", [case["case_id"] for case in cases])
     return cases

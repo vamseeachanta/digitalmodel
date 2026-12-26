@@ -1,0 +1,1 @@
+- Drilling riser case specs now write to the OrcaFlex modular generator (`riser_database.drilling_riser_bridge`), and riser links accept a nonlinear length-tension spring table (#7293).
