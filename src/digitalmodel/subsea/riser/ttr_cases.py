@@ -91,7 +91,7 @@ def _count(name: str, value: Any) -> int:
 def _inner_strings(value: Any) -> list[list[float]]:
     """(OD, wall) pairs in m, each finite and positive; an empty sequence means none."""
     pairs = validate.finite_values("inner_strings", value)
-    if pairs.size == 0:
+    if pairs.shape in ((0,), (0, 2)):
         return []
     if pairs.ndim != 2 or pairs.shape[1] != 2:
         raise ValueError(f"inner_strings must be (OD, wall) pairs in m, got shape {pairs.shape}")
@@ -815,15 +815,15 @@ def stress_joint_step_bending(case: dict[str, Any], *,
     The stepped solve runs on two uniform grids, the finer with about
     ``16`` intervals per section, and the wellhead moment and peak joint
     bending stress are extrapolated to zero spacing at first order
-    (``2 f_fine - f_coarse``), since ``EI`` jumps at the section ends; the
-    grid nodes fall on the section ends when the line length is a whole
-    number of section lengths, otherwise ``grid_relative_change`` is larger. The
+    (``2 f_fine - f_coarse``). Each node uses the mean bending compliance
+    ``1/EI`` over its cell, including partial sections at stiffness jumps. The
     bending stress of each section is ``|M| (OD_i / 2) / I_i`` at the grid
     nodes in it and at its two ends.
 
     The wellhead section has the wall ``tb + (t - tb) / (2 n)``, below the
-    taper's base wall ``tb``, so the peak stress at the wellhead is overstated
-    at first order in ``1 / n``; the wellhead moment converges faster. This is
+    taper's base wall ``tb``. For a fixed wellhead moment this raises the local
+    bending stress at first order in ``1 / n``. The joint peak may occur away
+    from the wellhead and can be lower than the tapered peak. This is
     a representation check of the stepped joint on the same solver, not an
     independent validation; the bridge's OrcaFlex statics are not run.
 
@@ -869,9 +869,14 @@ def stress_joint_step_bending(case: dict[str, Any], *,
     def section(z):
         return np.clip(np.floor(np.asarray(z, dtype=float) / dz).astype(int), 0, n - 1)
 
+    # The integral of 1/EI is piecewise linear between section ends.
+    ends = np.append(np.linspace(0.0, lj, n + 1), length)
+    ei = e_mod * np.append(inertia, math.pi / 64.0 * (od**4 - bore**4))
+    compliance = np.concatenate([[0.0], np.cumsum(np.diff(ends) / ei)])
+
     def ei_of(z):
-        z = np.asarray(z, dtype=float)
-        return e_mod * np.where(z < lj, inertia[section(z)], math.pi / 64.0 * (od**4 - bore**4))
+        faces = np.concatenate([[0.0], (z[:-1] + z[1:]) / 2.0, [length]])
+        return np.diff(faces) / np.diff(np.interp(faces, ends, compliance))
 
     def tension_of(z):
         z = np.asarray(z, dtype=float)

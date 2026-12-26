@@ -25,7 +25,7 @@ LAYERS = [
 ]
 CASE = {
     "pipe_outer_diameter_m": 0.5,
-    "pipe_submerged_weight_n_per_m": 1500.0,
+    "pipe_submerged_weight_n_per_m": 2368.403,
     "pipe_specific_gravity": 2.2,
     "trench_depth_m": 2.0,
     "trench_bottom_width_m": 1.0,
@@ -35,7 +35,13 @@ CASE = {
 }
 
 
+def weight(sg):
+    return (sg - 1.0) * RHO_W * G * math.pi * 0.25**2
+
+
 def screen(**overrides):
+    if "pipe_specific_gravity" in overrides:
+        overrides.setdefault("pipe_submerged_weight_n_per_m", weight(overrides["pipe_specific_gravity"]))
     return cs.buried_pipe_cover_screen(**{**CASE, **overrides})
 
 
@@ -81,6 +87,29 @@ def test_pipe_split_across_layers_conserves_area():
     )
 
 
+@pytest.mark.parametrize("w", [100.0, 1500.0, 2368.402])
+def test_weight_must_match_displaced_water_and_pipe_sg(w):
+    # Archimedes at SG 2.2 gives 2368.403406 N/m, rounded to 0.001 N/m.
+    assert weight(2.2) == pytest.approx(CASE["pipe_submerged_weight_n_per_m"], abs=0.0005)
+    with pytest.raises(ValueError, match="pipe_specific_gravity"):
+        screen(pipe_submerged_weight_n_per_m=w)
+
+
+@pytest.mark.parametrize("interface,sg", [(0.250, 1.90), (0.251, 1.98)])
+def test_mixed_unit_weights_across_pipe_withhold_both_soil_checks(interface, sg):
+    # At half area each the mean submerged unit weight is 9500 N/m³.
+    layers = [dict(material="sand", thickness_m=interface, submerged_unit_weight_n_per_m3=11000),
+              dict(material="sand", thickness_m=1 - interface, submerged_unit_weight_n_per_m3=8000)]
+    result = screen(layers=layers, pipe_specific_gravity=sg,
+                    flotation_safety_factor=1.0)
+    flot = result["liquefied_backfill"]
+    assert flot["status"] == flot["f109_status"] == "not established"
+    assert "ratio" not in flot
+    assert result["sinking"]["status"] == "not established"
+    assert "layer" in result["sinking"]["reason"]
+    assert result["vertical_stability_in_water"]["status"] == "pass"
+
+
 def test_liquefied_backfill_flotation_check():
     sg_soil = (9000.0 + RHO_W * G) / (RHO_W * G)
     result = screen(flotation_safety_factor=1.1)
@@ -102,11 +131,11 @@ def test_sinking_is_reported_not_excluded_for_heavy_pipe():
 def test_download_margin_against_required_value():
     result = screen(required_download_n_per_m=8000.0)
     d = result["download"]
-    available = 1500.0 + result["overburden_block_n_per_m"]
+    available = 2368.403 + result["overburden_block_n_per_m"]
     assert d["available_n_per_m"] == pytest.approx(available, rel=1e-12)
     assert d["margin_n_per_m"] == pytest.approx(available - 8000.0, rel=1e-12)
     assert d["status"] == "pass"
-    assert screen(required_download_n_per_m=9000.0)["download"]["status"] == "fail"
+    assert screen(required_download_n_per_m=9500.0)["download"]["status"] == "fail"
 
 
 def test_uplift_shear_term_is_named_not_established():

@@ -1,5 +1,6 @@
 """Jetted clay uplift resistance, DNV-RP-F110 (October 2007) Table B-8 (#7717).
 
+Assumed model, TO CONFIRM against a second public source.
 Comparators are hand expansions of F110 Eq. (B.31) to (B.33) and of the
 Table B-8 jetting row (p. 54): Rlocal = eta Nc (su/s'v) g Hcons D and
 Rglobal = g Hcons (D + (su/s'v) Hcons), R = min, eta in [0.55, 0.80] and

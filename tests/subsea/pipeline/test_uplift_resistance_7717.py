@@ -110,7 +110,7 @@ def test_spread_governed_by_lowest_f():
 
 def _screen(**kw):
     base = dict(
-        pipe_outer_diameter_m=0.5, pipe_submerged_weight_n_per_m=1500.0,
+        pipe_outer_diameter_m=0.5, pipe_submerged_weight_n_per_m=1184.202,
         pipe_specific_gravity=1.6, trench_depth_m=2.5, trench_bottom_width_m=1.5,
         trench_side_slope_h_per_v=1.0, bedding_thickness_m=0.2,
         layers=[{"name": "backfill", "material": "sand", "thickness_m": 1.9,

@@ -1,7 +1,8 @@
 """Jetted clay backfill in the buried pipe cover screen (#7717).
 
 The screen hands one clay layer, from below the springline to the top of the
-cover, to the DNV-RP-F110 (October 2007) Table B-8 jetting row. The comparator
+cover, to the assumed DNV-RP-F110 (October 2007) Table B-8 jetting model
+(TO CONFIRM against a second public source). The comparator
 is the hand expansion of Eq. (B.23), (B.31) to (B.33) and Table B-8 (jetting):
 Rlocal = eta Nc (su/s'v) g Hcons D, Rglobal = g Hcons (D + (su/s'v) Hcons),
 R = min, eta in [0.55, 0.80], su/s'v in [0.22, 0.26]. Inputs are synthetic.
@@ -19,7 +20,7 @@ CLAY = [{"name": "jetted clay", "material": "clay", "thickness_m": 1.5,
          "submerged_unit_weight_n_per_m3": 6000.0}]
 CASE = {
     "pipe_outer_diameter_m": 0.5,
-    "pipe_submerged_weight_n_per_m": 1500.0,
+    "pipe_submerged_weight_n_per_m": 2368.403,
     "pipe_specific_gravity": 2.2,
     "trench_depth_m": 2.0,
     "trench_bottom_width_m": 1.0,
@@ -54,6 +55,7 @@ def test_jetted_clay_layer_matches_hand_expansion():
     assert up["governing"]["low"]["n_per_m"] == pytest.approx(low, rel=1e-12)
     assert up["governing"]["high"]["n_per_m"] == pytest.approx(high, rel=1e-12)
     assert "jetting" in up["basis"]
+    assert "TO CONFIRM" in up["basis"]
     assert any("Table B-8 jetted-clay value" in w for w in res["warnings"])
 
 
@@ -61,6 +63,24 @@ def test_jetted_clay_keeps_the_zero_shear_download():
     plain = screen(required_download_n_per_m=2000.0)
     jetted = screen(required_download_n_per_m=2000.0, uplift_jetted_clay=JET)
     assert jetted["download"] == plain["download"]
+
+
+@pytest.mark.parametrize("base,status", [(0.249, "established"), (0.250, "not established"),
+                                         (0.251, "not established")])
+def test_jetted_clay_must_start_below_springline(base, status):
+    layers = [dict(material="sand", thickness_m=base, submerged_unit_weight_n_per_m3=9000),
+              dict(CLAY[0], thickness_m=1.5 - base)]
+    up = screen(layers=layers, uplift_jetted_clay=dict(JET, fluidised_height_m=1.25))
+    assert up["uplift_shear_resistance"]["status"] == status
+
+
+def test_split_sand_below_clay_still_ends_at_springline():
+    # 0.2 + 0.15 + 0.10 rounds just below the springline at 0.45 m.
+    layers = [dict(material="sand", thickness_m=t, submerged_unit_weight_n_per_m3=9000)
+              for t in (0.15, 0.10)]
+    layers.append(dict(CLAY[0], thickness_m=1.25))
+    result = screen(layers=layers, uplift_jetted_clay=dict(JET, fluidised_height_m=1.25))
+    assert result["uplift_shear_resistance"]["status"] == "not established"
 
 
 def test_jetted_clay_on_a_sand_layer_is_not_established():
@@ -108,3 +128,6 @@ def test_jetted_clay_wall_condition_is_passed_through():
     up = failed["uplift_shear_resistance"]
     assert up["status"] == "not established"
     assert up["hcons_condition"]["satisfied"] is False
+    near = dict(JET, wall_shear_strength_pa=3000.0, wall_adhesion_factor=0.5,
+                wall_vertical_effective_stress_pa=5571.288746440574)
+    assert screen(uplift_jetted_clay=near)["uplift_shear_resistance"]["status"] == "not established"

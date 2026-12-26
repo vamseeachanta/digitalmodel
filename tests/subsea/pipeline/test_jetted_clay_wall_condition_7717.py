@@ -1,6 +1,6 @@
 """Eq. (B.33) validity check of the jetted clay uplift, DNV-RP-F110 (October 2007).
 
-F110 App. B.4.6, Eq. (B.33), p. 54: the trench-wall limit on Hcons holds for
+F110 App. B.4.6, Eq. (B.33), p. 53: the trench-wall limit on Hcons holds for
 K0 s'v tan(phi) < alpha su, with su the average shear strength of the intact
 clay along the trench wall and K0 = 1 - sin(phi). The symbol list under the
 equation does not define alpha or s'v, so both are caller inputs here.
@@ -39,6 +39,7 @@ def test_condition_met_matches_hand_expansion():
     res = jetted_clay_uplift(**BASE, **WALL)
     cond = res["hcons_condition"]
     assert cond["checked"] is True
+    assert "Eq. (B.33), p. 53" in cond["basis"]
     assert cond["k0_sigma_v_tan_phi_pa"] == pytest.approx(_lhs(7.5e3), rel=1e-12)
     assert cond["k0_sigma_v_tan_phi_pa"] == pytest.approx(2019.28, abs=0.005)
     assert cond["alpha_su_pa"] == pytest.approx(5e3, rel=1e-12)
@@ -60,6 +61,19 @@ def test_equality_is_not_met():
     sigma = 5e3 / _lhs(1.0)
     res = jetted_clay_uplift(**{**BASE, **WALL, "wall_vertical_effective_stress_pa": sigma})
     assert res["hcons_condition"]["satisfied"] is False
+
+
+@pytest.mark.parametrize("angle,sigma,strength", [(25.0, 5571.288746440574, 3000.0),
+                                                  (45.0, 17071.06781186548, 10000.0)])
+def test_rounded_wall_equality_withholds_resistance(angle, sigma, strength):
+    res = jetted_clay_uplift(**dict(BASE, wall_friction_angle_deg=angle),
+                             **dict(WALL, wall_vertical_effective_stress_pa=sigma,
+                                    wall_shear_strength_pa=strength))
+    condition = res["hcons_condition"]
+    assert condition["k0_sigma_v_tan_phi_pa"] == pytest.approx(0.5 * strength, abs=1e-10)
+    assert condition["satisfied"] is False
+    assert res["status"] == "not established"
+    assert "governing" not in res
 
 
 def test_without_wall_inputs_the_condition_stays_unchecked():

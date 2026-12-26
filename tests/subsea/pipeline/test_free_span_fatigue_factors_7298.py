@@ -70,6 +70,7 @@ def test_table_2_3_citation_carries_page_locator():
     citation = sources["citations"]["dnv-rp-f105-2006-table-2-3"]
     assert citation["table"] == "Table 2-3"
     assert citation["page"].startswith("p. 18")
+    assert "free-span types in Sec. 2.6.3" in citation["page"]
 
 
 @pytest.mark.parametrize(("safety_class", "span_type"),

@@ -92,7 +92,7 @@ WAVE_METHOD = (
 )
 FACTORS = ("gamma_IL", "gamma_CF", "gamma_on_IL", "gamma_on_CF", "gamma_k", "gamma_s")
 CRITERIA = FACTORS + ("eta",)  # Table 2-2 damage limit, excluded from PipeSpanInput
-# DNV-RP-F105 (2006) Table 2-3 rows, the free-span types of its guidance note.
+# DNV-RP-F105 (2006) Table 2-3 factors by free-span type (Sec. 2.6.3).
 SPAN_TYPES = ("very_well_defined", "well_defined", "not_well_defined")
 _SOIL_GAP = (
     f"{NOT_ESTABLISHED}: F105 dynamic soil stiffness at the span shoulders was not "

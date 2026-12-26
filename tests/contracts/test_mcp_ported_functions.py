@@ -361,7 +361,7 @@ def _buried_pipe_cover_screen(fn):
     ]
     return fn(
         pipe_outer_diameter_m=0.5,
-        pipe_submerged_weight_n_per_m=1500,
+        pipe_submerged_weight_n_per_m=2368.403,
         pipe_specific_gravity=2.2,
         trench_depth_m=2.0,
         trench_bottom_width_m=1.0,

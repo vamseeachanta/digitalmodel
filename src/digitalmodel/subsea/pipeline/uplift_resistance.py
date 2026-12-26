@@ -44,7 +44,7 @@ Table B-8 drops the ``g D^2 (1/2 - pi/8)`` term of Eq. (B.24) and (B.1).
 to 1 rough, for (H + D/2)/D <= 4.5. Deeper, Nc is held at its value at 4.5
 (assumed: F110 gives the deep values only as about 9 smooth and 12 rough).
 Table B-8 holds for 1 < H/D < 8; outside it the result is not established.
-Jetted clay, Table B-8 first row (``jetted_clay_uplift``): Hcons by the
+Jetted clay, assumed Table B-8 model, TO CONFIRM (``jetted_clay_uplift``): Hcons by the
 compaction front, Eq. (B.31) and (B.32), and the trench-wall limit, Eq. (B.33).
 """
 
@@ -271,7 +271,9 @@ def jetted_clay_uplift(
     wall_adhesion_factor: float | None = None,
     wall_vertical_effective_stress_pa: float | None = None,
 ) -> dict:
-    """Uplift resistance of jetted clay backfill, F110 Table B-8 (jetting row).
+    """Jetted clay uplift, assumed F110 Table B-8 model (TO CONFIRM).
+
+    The jetting equations and ranges need a second public source (#7717).
 
     Consolidation by the 'compaction front' model of F110 App. B.4.6:
     ``H' = sqrt(k_gamma Cv t)`` capped at the fluidised height Ht (Eq. (B.31)),
@@ -286,13 +288,14 @@ def jetted_clay_uplift(
     the low eta and ratio, the high end the high ones. Ht is the height after
     the about 10 % settlement loss F110 B.4.6 notes; the caller applies it.
 
-    Eq. (B.33) holds for ``K0 s'v tan(phi) < alpha su`` (p. 54), su the
+    Eq. (B.33) holds for ``K0 s'v tan(phi) < alpha su`` (p. 53), su the
     average shear strength of the intact clay along the trench wall. The
     symbol list under the equation defines neither alpha nor s'v, so the
     condition is checked only when the caller gives all three of
     ``wall_shear_strength_pa`` (su), ``wall_adhesion_factor`` (alpha, in
     (0, 1]) and ``wall_vertical_effective_stress_pa`` (s'v; F110 takes the
     pipe centre as the representative depth for the consolidated strength).
+    Relative differences up to 1e-12 count as equality to exclude roundoff passes.
     When the condition fails, Hcons by Eq. (B.33) and the resistance are not
     established. Without the three inputs the condition is reported unchecked.
 
@@ -316,7 +319,8 @@ def jetted_clay_uplift(
     if any(v is not None for v in wall) and any(v is None for v in wall):
         raise ValueError("wall_shear_strength_pa, wall_adhesion_factor and "
                          "wall_vertical_effective_stress_pa are given together or not at all")
-    basis = f"{F110} App. B.4.3 and B.4.6, Eq. (B.23), (B.31) to (B.33), Table B-8 (jetting)"
+    basis = (f"{F110} App. B.4.3 and B.4.6, Eq. (B.23), (B.31) to (B.33), "
+             "Table B-8 (jetting), assumed pending a second public source (TO CONFIRM)")
     condition: dict | str = ("Eq. (B.33) applies for K0 s'v tan(phi) < alpha su of the intact "
                              "wall clay; this condition is not checked here")
     if wall[0] is not None:
@@ -331,7 +335,8 @@ def jetted_clay_uplift(
         rhs = alpha * su_wall
         condition = {
             "checked": True, "k0_sigma_v_tan_phi_pa": lhs, "alpha_su_pa": rhs,
-            "satisfied": lhs < rhs, "basis": f"{F110} App. B.4.6, Eq. (B.33), p. 54",
+            "satisfied": lhs < rhs and not math.isclose(lhs, rhs, rel_tol=1e-12),
+            "basis": f"{F110} App. B.4.6, Eq. (B.33), p. 53",
             "inputs_note": ("alpha and s'v are caller inputs: the Eq. (B.33) symbol list does "
                             "not define them; su is the average shear strength of the intact "
                             "clay along the trench wall"),
@@ -343,7 +348,7 @@ def jetted_clay_uplift(
     if isinstance(condition, dict) and not condition["satisfied"]:
         return {"status": "not established", "h_over_d": ratio, "basis": basis,
                 "hcons_condition": condition,
-                "reason": ("Eq. (B.33) does not apply: K0 s'v tan(phi) is not below alpha su, "
+                "reason": ("Eq. (B.33) does not apply: K0 s'v tan(phi) is not distinctly below alpha su, "
                            "so Hcons and the Table B-8 resistance are not established")}
     tc = ht * ht / (kg * cv)
     h_prime = min(math.sqrt(kg * cv * t), ht)
