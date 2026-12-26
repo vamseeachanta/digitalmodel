@@ -1241,12 +1241,17 @@ def calculate_mass_basis_disposition():
                 "draft_at_published_mass_within_tolerance":
                     r["draft_at_published_mass_within_tolerance"],
                 "disposition": r["disposition"]}
+    kept = {k: packaged[k] for k in (
+        "system_mass", "published_system_mass", "deviation", "still_water_heave",
+        "still_water_heave_at_published_mass", "draft_tolerance",
+        "draft_at_model_mass_within_tolerance",
+        "draft_at_published_mass_within_tolerance", "disposition")}
+    # The equilibrium solve differs between machines in the last digits; the
+    # heaves are kept to 1e-9 m so the rebuild is byte-identical everywhere.
+    for key in ("still_water_heave", "still_water_heave_at_published_mass"):
+        kept[key] = round(kept[key], 9)
     return {
-        "packaged": {k: packaged[k] for k in (
-            "system_mass", "published_system_mass", "deviation", "still_water_heave",
-            "still_water_heave_at_published_mass", "draft_tolerance",
-            "draft_at_model_mass_within_tolerance",
-            "draft_at_published_mass_within_tolerance", "disposition")},
+        "packaged": kept,
         "f45_published_equal_to_model": at(packaged["system_mass"]),
         "f45_published_one_percent_above_model": at(1.01 * packaged["system_mass"]),
     }
