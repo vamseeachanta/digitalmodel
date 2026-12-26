@@ -56,6 +56,8 @@ def test_update_soc_refuses_invalid_step(power_kw, dt_hours):
         (-50.0, 2.0, 0.90, -40.0),
         # Within the limits nothing is clamped: 50 kW x 0.5 h = 25 kWh.
         (50.0, 0.5, 0.25, 25.0),
+        # A zero step delivers nothing and leaves SOC unchanged.
+        (50.0, 0.0, 0.50, 0.0),
     ],
 )
 def test_update_soc_returns_the_energy_delivered(power_kw, dt_hours, soc_after, delivered_kwh):
