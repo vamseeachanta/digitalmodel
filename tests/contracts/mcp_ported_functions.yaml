@@ -343,3 +343,19 @@ functions:
     output: half_band
     expected: 0.30000000000000004
     source: website parity, tolerance_stackup_1d "Synthetic housing, spacer and shaft, RSS, gap 0 to 1 (the tool example)" (aceengineer-website#632, tests/parity/mcp-parity/tolerance_stackup_1d.json first case, rss.half_band); by hand, RSS half band = sqrt(0.2^2 + 0.1^2 + 0.2^2) = 0.3
+
+  - path: digitalmodel.economics.energy_tech_screen.energy_tech_screen
+    tool: energy_tech_screen
+    tool_file: mcp-server/tools/energy-tech-screen.js
+    parameters: [technology, capacity_factor, capex_usd_per_kw, fixed_om_usd_per_kw_yr, variable_om_usd_per_mwh, fuel_usd_per_mwh, wacc, life_years, trl, cost_basis, capacity_factor_range, wacc_range]
+    output: lcoe_usd_per_mwh
+    expected: 30.706165385591092
+    source: website parity, energy_tech_screen "Synthetic hand-check plant, 1000 USD/kW, CF 0.40, 7 % over 30 years (the tool example)" (aceengineer-website#637, digitalmodel adc01c81); by hand, CRF = 0.07 x 1.07^30 / (1.07^30 - 1) = 0.0805864, energy 0.40 x 8760 / 1000 = 3.504 MWh/kW-yr, capital 1000 x 0.0805864 / 3.504 = 22.9984, fixed O&M 20 / 3.504 = 5.7078, variable O&M 2, fuel 0, LCOE 30.7062 USD/MWh (synthetic inputs, no cost data; digitalmodel#8068)
+
+  - path: digitalmodel.economics.ppa_vs_grid_screen.ppa_vs_grid_cost_screen
+    tool: ppa_vs_grid_cost_screen
+    tool_file: mcp-server/tools/ppa-vs-grid-cost-screen.js
+    parameters: [contract_price_per_mwh, term_years, escalation_pct, load_shape_mwh, region, carbon_free_shape_mwh, discount_rate, grid_price_per_mwh, grid_escalation_pct, emission_factor_t_per_mwh, price_basis, emission_basis]
+    output: levelised_contract_usd_per_mwh
+    expected: 50.96114964695636
+    source: website parity, ppa_vs_grid_cost_screen "Synthetic 3-year contract, 50 USD/MWh at 2 %, 7 %, four hours (the tool example)" (aceengineer-website#642, digitalmodel e71b505f); by hand, prices 50, 51, 52.02 USD/MWh discounted at 7 % give 133.738 / 2.624316 = 50.9611 USD/MWh; the call also checks the hourly match, min(load, carbon-free) by hour = 0 + 5 + 10 + 10 = 25 of 40 MWh = 62.5 %, and 25 x 0.4 = 10 t CO2e (synthetic inputs, no price or emission data; digitalmodel#8068)

@@ -383,6 +383,23 @@ def _tolerance_stackup_1d(fn):
     return fn(chain, method="rss", lower_spec=0, upper_spec=1)["rss"]
 
 
+def _energy_tech_screen(fn):
+    # Issue #8068 tool example: synthetic plant, 1000 USD/kW, CF 0.40, 7 % over 30 years.
+    return fn("onshore wind (synthetic)", 0.4, 1000.0, 20.0, 2.0, 0.0, 0.07, 30)
+
+
+def _ppa_vs_grid_cost_screen(fn):
+    # Issue #8068 tool example: 3-year contract, 50 USD/MWh at 2 %, four hours.
+    result = fn(
+        50.0, 3, 2.0, [10, 10, 10, 10], "synthetic region",
+        carbon_free_shape_mwh=[0, 5, 10, 20], discount_rate=0.07,
+        grid_price_per_mwh=55.0, emission_factor_t_per_mwh=0.4,
+    )
+    assert math.isclose(result["match_pct"], 62.5, rel_tol=REL_TOL)
+    assert math.isclose(result["avoided_tco2e"], 10.0, rel_tol=REL_TOL)
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
