@@ -92,5 +92,8 @@ def test_west_cases_and_bridge(rows):
     assert cases[2]["geometry"]["lower_line"]["end_b"]["position_m"] == [
         139.5347293, 20.46314643, 5.0]
     assert cases[2]["geometry"]["lower_line"]["total_length_m"] == 45.0
-    with pytest.raises(ValueError, match="not established"):
-        to_modular_spec(cases[0])
+    # A vessel offset moves the host only; the arch, its chain and the anchor stay.
+    near, far = to_modular_spec(cases[0]), to_modular_spec(cases[2])
+    assert near["riser"]["vessel"]["position"][0] == far["riser"]["vessel"]["position"][0] - 20.0
+    assert near["riser"]["buoys"] == far["riser"]["buoys"]
+    assert near["riser"]["lines"][1:] == far["riser"]["lines"][1:]

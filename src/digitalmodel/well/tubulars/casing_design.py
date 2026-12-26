@@ -90,7 +90,7 @@ def api_round_force_lbf(f_lbf: float) -> float:
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class PressureProfile:
-    """A piecewise-linear pressure vs true-vertical-depth profile."""
+    """Piecewise-linear pressure at strictly increasing true vertical depths."""
 
     depths_ft: tuple[float, ...]
     pressures_psi: tuple[float, ...]
@@ -101,8 +101,10 @@ class PressureProfile:
             raise ValueError("depths and pressures must have equal length")
         if len(self.depths_ft) < 2:
             raise ValueError("a profile needs at least two anchor points")
-        if any(b < a for a, b in zip(self.depths_ft, self.depths_ft[1:])):
-            raise ValueError("depths must be non-decreasing")
+        # Interpolation at a repeated depth can hide one side of a pressure step.
+        depths = tuple(_v.finite("depths_ft", d) for d in self.depths_ft)
+        if any(b <= a for a, b in zip(depths, depths[1:])):
+            raise ValueError("depths_ft must be strictly increasing")
 
     def at(self, depth_ft: "float | np.ndarray") -> np.ndarray:
         """Interpolate the profile at one or more depths (ft)."""
@@ -281,9 +283,13 @@ class ModeCheckResult:
     required_design_factor: float
     passes: bool
     load_case: str = ""
+    #: Load at ``governing_depth_ft`` on the derated path (weight given, or a
+    #: positive Pi in the axial term, constant Pi included), where the minimum
+    #: DF need not sit at ``max_load``; None on the rounded table-rating path.
+    governing_load: Optional[float] = None
 
     def as_dict(self) -> dict:
-        return {
+        out = {
             "mode": self.mode,
             "load_case": self.load_case,
             "rating": self.rating,
@@ -293,6 +299,9 @@ class ModeCheckResult:
             "required_design_factor": self.required_design_factor,
             "passes": self.passes,
         }
+        if self.governing_load is not None:
+            out["governing_load"] = self.governing_load
+        return out
 
 
 def _depth_grid(td_ft: float, profiles: Sequence[PressureProfile],
@@ -357,52 +366,134 @@ def collapse_pressure_under_tension(od_in: float, wt_in: float,
     return collapse_pressure(od_in, wt_in, ypa)
 
 
+COLLAPSE_EDITIONS = ("tr5c3_2015", "bulletin_1994")
+
+
 def check_collapse(casing_product: Casing,
                    external: PressureProfile,
                    td_ft: float,
                    internal: Optional[PressureProfile] = None,
                    factors: DesignFactors = DesignFactors(),
                    weight_ppf: Optional[float] = None,
-                   mud_ppg_for_buoyancy: Optional[float] = None
+                   mud_ppg_for_buoyancy: Optional[float] = None,
+                   edition: str = "tr5c3_2015"
                    ) -> ModeCheckResult:
     """Collapse design-factor check: rating vs net external pressure.
 
+    ``td_ft`` must be positive and ``weight_ppf`` nonnegative if supplied.
     ``internal`` defaults to full evacuation (zero pressure inside).  When
     ``weight_ppf`` is given, the collapse rating is derated for the buoyed
     string tension at each depth per API 5C3 combined loading
-    (:func:`collapse_pressure_under_tension`); the buoyancy mud defaults to
-    the external profile being a mud column only if ``mud_ppg_for_buoyancy``
-    is supplied — otherwise unbuoyed (in-air) weight is used conservatively.
+    (:func:`collapse_pressure_under_tension`). If supplied, ``mud_ppg_for_buoyancy``
+    must be nonnegative and below steel density (65.4 ppg). Omit it to use
+    in-air weight.
+
+    ``edition`` selects the internal-pressure treatment (issue #6015):
+
+    * ``"tr5c3_2015"`` (default, API TR 5C3 2015 Addendum): load ``Po - Pi``;
+      the rating is evaluated at the equivalent yield ``Ypa`` with
+      ``(Sa + Pi)`` as the axial stress.  ``Sa`` is the buoyed-weight stress
+      when ``weight_ppf`` is given, else 0.
+    * ``"bulletin_1994"`` (API Bulletin 5C3, 1994, Formula 9): load
+      ``Pe = Po - (1 - 2/(D/t)) Pi``; ``Ypa`` uses ``Sa`` only.
+
+    With zero internal pressure both editions give the same result.
+
+    Without weight and without a positive ``Pi`` in the axial term (always
+    the case for ``"bulletin_1994"``) the rating is the 10 psi rounded table
+    value.  Otherwise (tension or ``Pi`` derating, even a constant ``Pi``) the
+    rating is evaluated per depth at full precision for the governing-depth
+    selection, the design factor and the verdict, and reported unrounded in
+    ``rating``.  The minimum is sought on the depth grid, the profile
+    anchors and the depths where the regime differs between neighbouring
+    grid points (a regime window inside one interval only raises the
+    rating, so it is not bisected).  A derated ``Ypa`` below about 17,302 psi at any sampled depth
+    raises ``ValueError`` (see :func:`collapse_pressure`).  ``max_load`` is the largest net load
+    over the string; ``governing_load`` is the load at the governing depth,
+    where the minimum design factor occurs.
     """
+    if edition not in COLLAPSE_EDITIONS:
+        raise ValueError(f"edition must be one of {COLLAPSE_EDITIONS}, "
+                         f"got {edition!r}")
+    td_ft = _v.positive("td_ft", td_ft)
+    if weight_ppf is not None:
+        weight_ppf = _v.non_negative("weight_ppf", weight_ppf)
+    bf = (buoyancy_factor(mud_ppg_for_buoyancy)
+          if mud_ppg_for_buoyancy is not None else 1.0)
     rating = api_round_pressure_psi(casing_product.collapse_psi)
     if internal is None:
         internal = full_evacuation_internal_profile(td_ft)
     z = _depth_grid(td_ft, (internal, external))
-    net = external.at(z) - internal.at(z)
-    if weight_ppf is None:
+    pi_factor = 0.0 if edition == "bulletin_1994" else 1.0
+
+    def net_load(depths: np.ndarray) -> np.ndarray:
+        po = np.asarray(external.at(depths), dtype=float)
+        pi = np.asarray(internal.at(depths), dtype=float)
+        if not (np.all(np.isfinite(po)) and np.all(np.isfinite(pi))):
+            raise ValueError("pressure profiles must be finite")
+        if edition == "bulletin_1994":
+            dt = casing_product.od_in / casing_product.wt_in
+            return po - (1.0 - 2.0 / dt) * pi
+        return po - pi
+
+    net = net_load(z)
+    if weight_ppf is None and not (
+            pi_factor > 0.0 and np.any(internal.at(z) > 0.0)):
         return _pressure_mode_result("collapse", rating, net, z,
                                      factors.collapse, external.label)
 
-    bf = (buoyancy_factor(mud_ppg_for_buoyancy)
-          if mud_ppg_for_buoyancy is not None else 1.0)
-    area = casing_product.metal_area_in2
+    if weight_ppf is None:
+        sa_per_ft = 0.0
+        tag = "internal-pressure-derated"
+    else:
+        sa_per_ft = weight_ppf * bf / casing_product.metal_area_in2
+        tag = "tension-derated"
     yp = casing_product.grade.min_yield_psi
-    ratings = np.array([
-        api_round_pressure_psi(collapse_pressure_under_tension(
-            casing_product.od_in, casing_product.wt_in, yp,
-            weight_ppf * (td_ft - depth) * bf / area)[0])
-        for depth in z
-    ])
+
+    def rate(depth: float) -> tuple[float, str]:
+        # Full precision: a rating rounded to 10 psi is a step function of
+        # depth, so a grid can miss a step and a redundant profile anchor can
+        # flip the verdict (PR #6075 review).  Round for display only.
+        s = (sa_per_ft * (td_ft - depth)
+             + pi_factor * float(internal.at(depth)))
+        return collapse_pressure_under_tension(
+            casing_product.od_in, casing_product.wt_in, yp, s)
+
+    rated = [rate(float(d)) for d in z]
+    # The axial stress is linear between grid points (every profile anchor is
+    # one), but the rating has a kink where the regime changes, and the
+    # minimum design factor can sit on it (PR #6075 review, round 5).  Bisect
+    # each interval whose end regimes differ and add the boundary depths.
+    extra = []
+    for k in range(len(z) - 1):
+        if rated[k][1] == rated[k + 1][1]:
+            continue
+        lo, hi, regime_lo = float(z[k]), float(z[k + 1]), rated[k][1]
+        for _ in range(60):
+            mid = 0.5 * (lo + hi)
+            if mid in (lo, hi):
+                break
+            if rate(mid)[1] == regime_lo:
+                lo = mid
+            else:
+                hi = mid
+        extra.extend((lo, hi))
+    if extra:
+        z = np.array(sorted(set(z.tolist()) | set(extra)))
+        rated = [rate(float(d)) for d in z]
+        net = net_load(z)
+    ratings = np.array([r for r, _ in rated])
     df = np.where(net > 0.0, ratings / np.maximum(net, 1e-12), math.inf)
     i = int(np.argmin(df))
     min_df = float(df[i])
     return ModeCheckResult(mode="collapse", rating=float(ratings[i]),
-                           max_load=float(net[i]),
+                           max_load=float(np.max(net)),
                            min_design_factor=min_df,
                            governing_depth_ft=float(z[i]),
                            required_design_factor=factors.collapse,
                            passes=within_limit(factors.collapse, min_df),
-                           load_case=f"{external.label} (tension-derated)")
+                           load_case=f"{external.label} ({tag})",
+                           governing_load=float(net[i]))
 
 
 def _pressure_mode_result(mode: str, rating: float, net: np.ndarray,
@@ -426,8 +517,9 @@ def _pressure_mode_result(mode: str, rating: float, net: np.ndarray,
 # Axial loads
 # ---------------------------------------------------------------------------
 def buoyancy_factor(mud_ppg: float) -> float:
-    """Buoyancy factor for steel in mud, ``1 - rho_mud / rho_steel``."""
-    _v.non_negative("mud_ppg", mud_ppg)
+    """Buoyancy factor for hanging steel, valid for 0 <= mud_ppg < 65.4."""
+    mud_ppg = _v.in_range("mud_ppg", mud_ppg, 0.0, STEEL_DENSITY_PPG,
+                          high_inclusive=False)
     return 1.0 - mud_ppg / STEEL_DENSITY_PPG
 
 

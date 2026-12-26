@@ -6,7 +6,7 @@
 Revision A named 436ead9e, a commit of the pull request branch that the
 squash merge a55c07bd left out of main, so the after-merge clone could not
 find it. The revision must be an ancestor of ``refs/remotes/origin/main``
-(else HEAD) and hold every bound source byte for byte. When a change binds
+(skip if unavailable) and hold every bound source byte for byte. When a change binds
 bytes main does not hold yet, the test skips on that pull request and is
 checked after the merge. Kept out of the report test because that file is a
 bound source.
@@ -32,7 +32,9 @@ def builder():
 
 
 def main_ref(kit):
-    return MAIN if kit._git("rev-parse", "--verify", "--quiet", MAIN).returncode == 0 else "HEAD"
+    if kit._git("rev-parse", "--verify", "--quiet", MAIN).returncode:
+        pytest.skip("origin/main is unavailable, cannot prove ancestry")
+    return MAIN
 
 
 def holds_bound_bytes(kit, ref, manifest):
