@@ -703,3 +703,42 @@ def test_wall_just_under_half_the_diameter_is_assessed():
 def test_nan_geometry_is_still_refused(D_in, t_in):
     with pytest.raises(ValueError, match="finite"):
         _assess_each_way(D_in, t_in)
+
+
+@pytest.mark.parametrize("od, wall", [(0, .5), (-20, -.5), (1, .5), (True, .25), (20, math.nan)])
+def test_standalone_factors_require_pipe_geometry(od, wall):
+    from digitalmodel.asset_integrity.dnv_rp_f101 import interaction_spacing_limit
+
+    # Q² = 1 + .31 * 100 / 10, interaction distance = 2 sqrt(10) in.
+    assert length_correction_factor(20, .5, 10) == pytest.approx(math.sqrt(4.1))
+    assert interaction_spacing_limit(20, .5) == pytest.approx(2 * math.sqrt(10))
+    with pytest.raises(ValueError, match="geometry"):
+        length_correction_factor(od, wall, 10)
+    with pytest.raises(ValueError, match="geometry"):
+        interaction_spacing_limit(od, wall)
+
+
+@pytest.mark.parametrize("value", [math.nan, False, None, "", -.1])
+def test_factored_depth_requires_a_nonnegative_ratio(value):
+    from digitalmodel.asset_integrity.dnv_rp_f101 import factored_depth_at_limit
+
+    with pytest.raises(ValueError, match="factored_depth"):
+        factored_depth_at_limit(value)
+
+
+@pytest.mark.parametrize("defect", [(0, 10, False), (0, 10, None), (0, 10, ""), None])
+def test_invalid_colony_member_does_not_become_intact_pipe(defect):
+    with pytest.raises(ValueError, match="defect"):
+        dnv_f101_interacting(20, .5, [defect], 77500, maop_psi=2000)
+
+
+def test_dnv_geometry_product_does_not_wrap_at_256():
+    from digitalmodel.asset_integrity.dnv_rp_f101 import interaction_spacing_limit
+
+    # D*t = 288 in², not the uint8 product 32. Q² = 1 + .31*400/288.
+    od, wall = np.uint8(72), np.uint8(4)
+    result = dnv_f101_single_defect(od, wall, 1.5, 20, 77500, maop_psi=5000)
+    assert result.Q == pytest.approx(math.sqrt(1 + .31 * 400 / 288))
+    assert interaction_spacing_limit(od, wall) == pytest.approx(2 * math.sqrt(288))
+    assert result.allowable_pressure_psi == pytest.approx(5379.180862)
+    assert result.acceptable
