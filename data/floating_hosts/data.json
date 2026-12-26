@@ -10,7 +10,7 @@
   },
   "conventions": {
     "null": "not established; never assumed zero",
-    "values": "Each value equals the cited entry of the row's vessel_record in data/vessels/processed/particulars.csv, as transcribed from the source into data/vessels/raw/floating__particulars.json; values were not re-read from the source in this slice",
+    "values": "Each value equals the cited entry of the row's vessel_record in data/vessels/processed/particulars.csv, as transcribed from the source into data/vessels/raw/floating__particulars.json; the source revision and locator of each held value of the Wikipedia rows are in reread.json",
     "loa_m": "length overall; for the semi-submersible row, the hull length the source gives",
     "draft_m": "operating draft as the source gives it",
     "estimates": "radii of gyration and centres of gravity in data/vessels are estimates and are not carried here"
