@@ -1,6 +1,6 @@
 # Solver control register (#2096). Generated rows were reviewed by hand; the test
 # tests/governance/test_solver_control_register.py keeps them in step with the code.
-issue: '#6961 (part of #2096); C1 and C3: slice 2 of #2096; C4 and C5: slice 3 of #2096'
+issue: '#6961 (part of #2096); C1 and C3: slice 2 of #2096; C4 and C5: slice 3 of #2096; run_owned: slice 4 of #2096'
 assessed: 2026-12-24 against origin/main 62d969c6; C1 and C3 against db459d74; C4 against a233c1f1; C5 against f934289d
 scope:
 - src/digitalmodel/ansys
@@ -269,18 +269,24 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/calculix/nozzle.py
   calls:
-  - 41
+  - 46
   C1: not-assessed
   C2: absent
-  finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
-    or job containment found
+  finding: 'on POSIX the ccx launch goes through run_owned, which kills the whole process group on
+    timeout (slice 4 of #2096); the Windows branch still uses subprocess.run with no job object and
+    kills only the direct child, so C2 is not met on every platform; Windows job assignment is left
+    for a later slice of #2096'
   evidence:
   - file: src/digitalmodel/solvers/calculix/nozzle.py
     line: 44
+  - file: src/digitalmodel/solvers/calculix/nozzle.py
+    line: 46
+  - file: src/digitalmodel/solvers/owned_process.py
+    line: 66
   C3: not-assessed
   C4: present
   C4_note: 'exactly one full-load RF table for ALL with the expected header, else refused'
-  C4_evidence: [{file: src/digitalmodel/solvers/calculix/nozzle.py, line: 79}]
+  C4_evidence: [{file: src/digitalmodel/solvers/calculix/nozzle.py, line: 77}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/ghs/_sentinel.py
@@ -458,34 +464,51 @@ rows:
   C4_evidence: [{file: src/digitalmodel/solvers/openfoam_runtime.py, line: 91}]
   C5: not-applicable
   C5_note: 'the shell manifest at a caller path holds solver, ranks, start time and exit code only; no native header copied'
+- module: src/digitalmodel/solvers/owned_process.py
+  calls:
+  - 60
+  C1: not-assessed
+  C2: present
+  finding: 'shared POSIX helper: starts the child in a new session and sends SIGKILL to its process
+    group on timeout, before the leader is reaped; a descendant that calls setsid leaves the group and is not contained'
+  evidence:
+  - file: src/digitalmodel/solvers/owned_process.py
+    line: 62
+  - file: src/digitalmodel/solvers/owned_process.py
+    line: 66
+  C3: not-assessed
+  C4: not-applicable
+  C4_note: 'returns the merged output text unparsed'
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
   calls:
-  - 239
-  - 404
-  - 478
+  - 241
+  - 405
+  - 479
   C1: absent
-  C1_note: 'a batch script runs through a shell with the config path; no digest or approved packet binds the inputs, runtime or argv'
+  C1_note: 'a batch script runs with the config path as its argument (no shell=True since #6978; on Windows cmd.exe still parses the .bat line); no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 239
+    line: 241
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 244
+    line: 242
   C2: absent
-  finding: batch script (shell=True) and Python helper scripts run with no timeout; no containment found
+  finding: batch script and Python helper scripts run with no timeout; no containment found
   evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 239
+    line: 241
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 404
+    line: 405
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 478
+    line: 479
   C3: absent
   C3_note: 'the installation check looks for the executable at fixed paths only; the launched batch script runs orcawave.exe -check-license but offers "Continue anyway? (Y/N)" when it fails, so the check does not fail closed; a licence denial in stdout or stderr is classed as its own failure kind ahead of the exit code (#7050)'
   C3_evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 349
+    line: 350
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 257
+    line: 258
   - file: src/digitalmodel/solvers/orcawave/diffraction/scripts/run_diffraction_analysis.bat
     line: 55
   - file: src/digitalmodel/solvers/orcawave/diffraction/scripts/run_diffraction_analysis.bat
@@ -522,37 +545,37 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
   calls:
-  - 87
-  - 99
+  - 88
+  - 100
   C1: absent
   C1_note: 'partial: execution needs an explicit allow_solver opt-in and the .dat SHA-256 is rechecked after the run; the executable and argv are not bound to an approved packet'
   C1_evidence:
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
-    line: 84
+    line: 85
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
-    line: 94
+    line: 95
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
-    line: 116
+    line: 117
   C2: absent
   finding: AQWA runs with no timeout (subprocess.run) or is released with no supervision (launch-only
     Popen); no containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
-    line: 87
+    line: 88
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
-    line: 99
+    line: 100
   C3: absent
-  C3_note: 'partial: run_aqwa_analysis_as_subprocess classes licence-denial text on stdout, stderr or a fresh MES as failure_kind license (#7050); no licence check runs before launch, and is_license_available instantiates an OrcaFlex model, not an AQWA licence check'
+  C3_note: 'partial: run_aqwa_analysis_as_subprocess classes licence-denial text on stdout, stderr, a fresh MES or a fresh LIS, each scanned and labelled as its own source, as failure_kind license (#7050); no licence check runs before launch, and is_license_available instantiates an OrcaFlex model, not an AQWA licence check'
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
     line: 25
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
     line: 30
   - file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
-    line: 135
+    line: 136
   C4: present
   C4_note: 'MES status separates MISSING, EMPTY and STALE; body count is None unless contiguous; the LIS is read only when newer than the launch'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py, line: 141}]
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py, line: 142}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/bemrosetta/core/runner.py
@@ -575,26 +598,26 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
   calls:
-  - 840
+  - 842
   C1: absent
   C1_note: 'argv is built from the executable, input file name and extra arguments; no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
-    line: 832
+    line: 834
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
-    line: 845
+    line: 847
   C3: absent
   C3_note: 'partial: after the run a licence denial is classed as its own failure kind (license, #7078); no licence check before launch and no recovery found'
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
-    line: 499
+    line: 501
   C4: present
   C4_note: 'a failed or empty extraction is SKIPPED, never PASS, and FAILED in strict mode; the AQWAResultExtractor parser was not assessed in this row'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py, line: 562}]
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py, line: 564}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py

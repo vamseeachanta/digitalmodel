@@ -65,8 +65,9 @@ For the 76 mm MoorPy 1.3.0 chain (800 m, 760 m span, 150 m depth, 80 segments), 
 
 `data_systems.environmental_load_cases.to_case_specs(load_cases, base)` puts each case of the #7288 load-case matrix into a copy of a neutral base spec (#7288).
 The load case fills `environment.wave` (`hs_m`, `tp_s`, `heading_deg`), `environment.wind` (`speed_m_s`, `heading_deg`) and `environment.current` (`surface_speed_m_s`, `heading_deg`), and adds its keys and provenance to `load_case`.
-The base gives the rest: water depth, seabed, the wave `theory` (required) and its parameters such as `gamma`, and the current `profile`. The one current speed of a load case is taken as the surface speed of that profile.
-A base value the load case would set, or a second wave height or period (`height_m`, `period_s`, `tz_s`), is refused rather than overwritten. The test takes an 18-case matrix (3 governing types x 3 headings x 2 alignments) through the OrcaFlex bridge.
+The base gives the rest: water depth, seabed, the wave `theory` (required) and its parameters such as `gamma`, and the current `profile`. The one current speed of a load case is the surface speed of that profile, so a base profile whose first point is not depth 0 with factor 1 is refused (a factor of 0.5 there would halve the load-case speed). The base's `parameters` record, for example from `full_factorial`, is kept and `environmental_load_case` is added to it.
+A base value the load case would set, or a second wave height or period (`height_m`, `period_s`, `tz_s`), or `parameters.environmental_load_case`, is refused rather than overwritten.
+Each load-case value is checked with `digitalmodel.common.validate` before it is copied: Hs, wind speed and current speed finite and non-negative, Tp finite and positive, each direction finite and wrapped to [0, 360). A missing, None, NaN, boolean, complex, masked, time or text value is refused with `CaseSpecError` naming its key, as are a malformed or duplicate load case. The tests send every case of an 18-case matrix (3 governing types x 3 headings x 2 alignments) through the OrcaFlex bridge.
 
 ## Example dataset
 
