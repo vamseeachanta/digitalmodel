@@ -177,6 +177,7 @@ paths = [
     "tests/governance/test_identifier_gate_retirement.py",
     "tests/hydrodynamics/berth_mooring/test_report.py",
     "tests/hydrodynamics/berth_mooring/test_workflow.py",
+    "tests/hydrodynamics/berth_mooring/test_inactive_controls_2132.py",
     "tests/hydrodynamics/berthing_energy/test_berthing_energy.py",
     "tests/hydrodynamics/fender_design/test_coefficient_bases_and_crossings.py",
     "tests/hydrodynamics/fender_design/test_data_and_importer.py",
