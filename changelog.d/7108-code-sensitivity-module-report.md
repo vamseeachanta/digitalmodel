@@ -1,0 +1,1 @@
+- Added a code sensitivity report with a towline example and bollard-pull sweep. Wind and pipe comparisons reject invalid numbers, and the comparison flags distinguish round-off from unexplained differences and retain conflicting verdicts (#7108).

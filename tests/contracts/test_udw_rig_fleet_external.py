@@ -30,6 +30,10 @@ FLEET_ROW_FIELDS = {
     "segment", "quarter_ended", "utilization_pct",
     "average_daily_revenue_usd", "revenue_efficiency_pct",
 }
+NOBLE_ROW_FIELDS = {
+    "segment", "quarter_ended", "average_rig_utilization_pct",
+    "operating_days", "average_dayrate_usd",
+}
 FLOATER_ROW_FIELDS = {"rig", "rig_type", "design", "year_delivered", "section"}
 FLOATER_OPTIONAL = {"stacked_location", "status_as_published"}
 FLOATER_SECTIONS = {
@@ -245,6 +249,41 @@ def validate_other_contractor_contracts(block, sources, drillships):
             positive("dayrate_usd", dayrate)
 
 
+def whole_number(name, value):
+    """A count or dollar figure printed as a whole number; bool and float refused."""
+    assert isinstance(value, (int, np.integer)) and not isinstance(value, (bool, np.bool_)), name
+    positive(name, value)
+
+
+def validate_noble_statistics(block, sources):
+    """S9 Noble Operational Information, Floaters rows, three quarter columns."""
+    assert set(block) == {
+        "contractor", "source_key", "as_published_on", "checked", "scope",
+        "definitions", "rows",
+    }
+    assert block["contractor"] == "Noble" and block["source_key"] == "S9"
+    assert "Noble" in sources["S9"]["title"]
+    assert block["as_published_on"] == sources["S9"]["published"]
+    iso_date(block["checked"])
+    assert sources["S9"]["checked"] == block["checked"]
+    assert "not a market-wide figure" in block["scope"]
+    assert set(block["definitions"]) == {
+        "average_rig_utilization_pct", "operating_days", "average_dayrate_usd",
+    }
+    quarters = []
+    for row in block["rows"]:
+        assert set(row) == NOBLE_ROW_FIELDS
+        assert row["segment"] == "Floaters"
+        iso_date(row["quarter_ended"])
+        quarters.append(row["quarter_ended"])
+        utilization = row["average_rig_utilization_pct"]
+        assert not isinstance(utilization, (bool, np.bool_))
+        in_range("average_rig_utilization_pct", utilization, 0, 100)
+        whole_number("operating_days", row["operating_days"])
+        whole_number("average_dayrate_usd", row["average_dayrate_usd"])
+    assert quarters == ["2026-09-30", "2025-09-30", "2026-06-30"]
+
+
 def validate_data(data):
     assert list(data)[:5] == [
         "schema_version", "data_class", "source_of_entries", "checked", "limits",
@@ -268,7 +307,7 @@ def validate_data(data):
     assert "must not be read as a census" in limits
     assert "no trend or forecast is implied" in limits
     keys = [source["key"] for source in data["sources"]]
-    assert keys == [f"S{i}" for i in range(1, 9)]
+    assert keys == [f"S{i}" for i in range(1, 10)]
     sources = {source["key"]: source for source in data["sources"]}
     for source in sources.values():
         parsed = urlparse(source["url"])
@@ -276,9 +315,10 @@ def validate_data(data):
         assert not re.search(r"\s", source["url"])
         if source["key"] == "S8":
             assert source["checked"] == data["fleet_operating_statistics"]["checked"]
-        else:
+        elif source["key"] != "S9":
             assert source["checked"] == data["checked"]
     validate_fleet_statistics(data["fleet_operating_statistics"], sources)
+    validate_noble_statistics(data["other_contractor_operating_statistics"], sources)
     validate_rigs(data["rigs"], sources)
     validate_other_contractor_floaters(data["other_contractor_floaters"], sources)
     drillships = {row["rig"] for row in data["other_contractor_floaters"]["rows"]
@@ -698,3 +738,87 @@ def test_other_contractor_contract_edges_accepted(data, start, end, dayrate):
     floaters = {r["rig"] for r in data["other_contractor_floaters"]["rows"]
                 if r["section"] == "Drillships"}
     validate_other_contractor_contracts(block, sources, floaters)
+
+
+# S9 Operational Information, Floaters rows as printed:
+# quarter ended -> (average rig utilization %, operating days, average dayrate USD).
+S9_FLOATER_ROWS = {
+    "2026-09-30": (63, 1398, 403113),
+    "2025-09-30": (65, 1488, 423489),
+    "2026-06-30": (59, 1335, 412650),
+}
+
+
+def test_noble_floater_statistics_values(data):
+    block = data["other_contractor_operating_statistics"]
+    printed = {row["quarter_ended"]: (
+        row["average_rig_utilization_pct"], row["operating_days"],
+        row["average_dayrate_usd"]) for row in block["rows"]}
+    assert printed == S9_FLOATER_ROWS
+    source = next(s for s in data["sources"] if s["key"] == "S9")
+    assert source["published"] == "2026-10-26"
+    assert source["url"].endswith(
+        "/1895262/000189526226000147/exhibit991-q32026pressrele.htm")
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("average_rig_utilization_pct", float("nan")),
+    ("average_rig_utilization_pct", None),
+    ("average_rig_utilization_pct", True),
+    ("average_rig_utilization_pct", np.bool_(True)),
+    ("average_rig_utilization_pct", "63 %"),
+    ("average_rig_utilization_pct", 163),
+    ("average_rig_utilization_pct", -1),
+    ("average_rig_utilization_pct", complex(63, 0)),
+    ("operating_days", 0),
+    ("operating_days", 1398.5),
+    ("operating_days", "1,398"),
+    ("operating_days", np.bool_(True)),
+    ("operating_days", np.int32(-1398)),
+    ("average_dayrate_usd", float("inf")),
+    ("average_dayrate_usd", None),
+    ("average_dayrate_usd", True),
+    ("quarter_ended", "2026-09-31"),
+    ("segment", "Jackups"),
+])
+def test_invalid_noble_statistic_rejected(data, field, bad):
+    broken = deepcopy(data)
+    broken["other_contractor_operating_statistics"]["rows"][0][field] = bad
+    with pytest.raises((AssertionError, ValueError, TypeError)):
+        validate_data(broken)
+
+
+@pytest.mark.parametrize("defect", [
+    "missing_column", "missing_block", "market_scope", "wrong_source",
+    "checked_mismatch", "quarter_order",
+])
+def test_noble_statistics_layout_rejected(data, defect):
+    broken = deepcopy(data)
+    block = broken["other_contractor_operating_statistics"]
+    if defect == "missing_column":
+        for row in block["rows"]:
+            row.pop("operating_days")
+    elif defect == "missing_block":
+        broken.pop("other_contractor_operating_statistics")
+    elif defect == "market_scope":
+        block["scope"] = "Market-wide floater utilization."
+    elif defect == "wrong_source":
+        block["source_key"] = "S8"
+    elif defect == "checked_mismatch":
+        block["checked"] = "2026-12-27"
+    else:
+        block["rows"].reverse()
+    with pytest.raises((AssertionError, KeyError)):
+        validate_data(broken)
+
+
+@pytest.mark.parametrize("utilization, days, dayrate", [
+    (0, 1, 1), (100, 1, 1), (0.0, np.int32(1398), np.int64(403113)),
+    (np.float64(100.0), 1398, 403113), (100.0 * (1 - 1e-12), 1, 1),
+])
+def test_noble_statistic_edges_accepted(data, utilization, days, dayrate):
+    block = deepcopy(data["other_contractor_operating_statistics"])
+    block["rows"][0].update(average_rig_utilization_pct=utilization,
+                            operating_days=days, average_dayrate_usd=dayrate)
+    sources = {source["key"]: source for source in data["sources"]}
+    validate_noble_statistics(block, sources)
