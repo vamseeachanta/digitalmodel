@@ -259,6 +259,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_mooring_analysis_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_motion_forecast_module_report.py": (
+        "renders the motion_forecast analysis under docs/reports/modules/motion_forecast, "
+        "not docs/api; tests/reporting/test_motion_forecast_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_parachute_module_report.py": (
         "renders the parachute analysis under docs/reports/modules/parachute, "
         "not docs/api; tests/reporting/test_parachute_module_report.py verifies "
@@ -322,9 +327,9 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_reservoir_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
-    "scripts/reports/build_motion_forecast_module_report.py": (
-        "renders the motion_forecast analysis under docs/reports/modules/motion_forecast, "
-        "not docs/api; tests/reporting/test_motion_forecast_module_report.py verifies "
+    "scripts/reports/build_code_sensitivity_module_report.py": (
+        "renders the code_sensitivity analysis under docs/reports/modules/code_sensitivity, "
+        "not docs/api; tests/reporting/test_code_sensitivity_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_field_development_module_report.py": (
@@ -368,6 +373,11 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_technical_safety_module_report.py": (
         "renders the technical_safety analysis under docs/reports/modules/technical_safety, "
         "not docs/api; tests/reporting/test_technical_safety_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_power_module_report.py": (
+        "renders the power analysis under docs/reports/modules/power, "
+        "not docs/api; tests/reporting/test_power_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_thermal_module_report.py": (
