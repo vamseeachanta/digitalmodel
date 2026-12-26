@@ -1,0 +1,1 @@
+- `SplashZoneInput.calculate_splash_zone_loads` now keeps the added-mass force in the dynamic hook loads; with the defaults the maximum is 700.4 kN (was 641.2 kN) and the minimum 74.6 kN (was 133.8 kN) (#6306).

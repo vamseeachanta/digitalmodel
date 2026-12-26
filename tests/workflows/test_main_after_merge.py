@@ -78,3 +78,17 @@ def test_report_names_the_merge_and_the_failing_tests(tmp_path):
     assert "Failing tests (2):" in body
     assert "`tests.a.test_one::test_bad`" in body and "`tests.b.test_two::test_err`" in body
     assert "test_ok" not in body
+
+
+def test_each_merge_builds_and_publishes_the_full_report_inventory():
+    """Issue #8157: discovery counts are built after merge, not stored by report PRs."""
+    found = steps()
+    names = list(found)
+    build = found["Build the capability report inventory"]
+    assert "scripts/reporting/capability_report_inventory.py" in build["run"]
+    assert "--with-discovery" in build["run"] and '"$RUNNER_TEMP/capability-report-inventory"' in build["run"]
+    assert "continue-on-error" not in build and build["if"] == "${{ !cancelled() }}"
+    upload = found["Upload the capability report inventory"]
+    assert upload["with"]["path"] == "${{ runner.temp }}/capability-report-inventory/"
+    assert names.index("Run the selected tests") < names.index("Build the capability report inventory")
+    assert names.index("Build the capability report inventory") < names.index("Write the main-red report")

@@ -368,3 +368,43 @@ def test_refined_solid_and_strip_agree_on_peak_stress(tmp_path):
         assert 328.0 <= peak <= 334.66
     assert solid_peak == pytest.approx(strip_peak, rel=0.01)
     assert int(np.argmax(solid_strains)) == 0 and int(np.argmax(strip_strains)) == 0
+
+
+# The bar refuses each of these flow curves in INPWriter.add_plasticity; the
+# strip must refuse them too (follow-up to #6916, after-merge read, point 1).
+BAD_CURVES = [
+    pytest.param(np.empty((0, 2)), id="empty-2-column"),
+    pytest.param([(300.0, 0.1), (800.0, 1.0)], id="first-strain-not-zero"),
+    pytest.param([(-300.0, 0.0), (800.0, 1.0)], id="negative-stress"),
+    pytest.param([(0.0, 0.0), (800.0, 1.0)], id="zero-stress"),
+    pytest.param([(300.0, 0.0), (800.0, 1.0), (900.0, 0.5)], id="strain-falls"),
+    pytest.param([(300.0, 0.0), (800.0, 0.0)], id="strain-repeats"),
+    pytest.param([(300.0, 0.0), (200.0, 1.0)], id="stress-falls"),
+    pytest.param([(300.0, 0.0), (800.0, -1.0)], id="negative-strain"),
+    pytest.param(np.array([[300, 0], [800, 0]], dtype=np.int64), id="int64-strain-repeats"),
+    pytest.param([(300.0, 0.0), (float("nan"), 1.0)], id="nan-stress"),
+    pytest.param(np.array([[300.0], [800.0]]), id="strain-column-missing"),
+]
+
+
+@pytest.mark.parametrize("bad", BAD_CURVES)
+def test_strip_refuses_curves_the_bar_refuses(tmp_path, bad):
+    with pytest.raises(ValueError):
+        _deck(tmp_path / "b.inp", plastic_rows=bad)
+    with pytest.raises(ValueError):
+        _strip(tmp_path / "s.inp", plastic_rows=bad)
+    assert not (tmp_path / "s.inp").exists()
+
+
+@pytest.mark.parametrize("good", [
+    pytest.param(np.array([[300, 0], [800, 1]], dtype=np.int64), id="int64"),
+    pytest.param(np.array([[300.0, 0.0], [800.0, 1.0]], dtype=np.float32), id="float32"),
+    pytest.param([(300.0, 0.0)], id="single-row"),
+    pytest.param([(300.0, 0.0), (300.0, 0.5)], id="flat-stress"),
+])
+def test_strip_writes_curves_the_bar_accepts(tmp_path, good):
+    _deck(tmp_path / "b.inp", plastic_rows=good)
+    text = _strip(tmp_path / "s.inp", plastic_rows=good).read_text()
+    block = text.split("*PLASTIC\n", 1)[1].split("*", 1)[0].strip().splitlines()
+    assert [tuple(map(float, line.split(", "))) for line in block] == \
+        [tuple(map(float, row)) for row in np.asarray(good).tolist()]

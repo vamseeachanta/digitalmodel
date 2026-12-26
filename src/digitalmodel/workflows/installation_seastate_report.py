@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.common.validate import finite
 from digitalmodel.infrastructure.persistence.provenance import compute_hash
 from digitalmodel.workflows.installation_response_metrics import summarize_grid, tension_event_metrics
 
@@ -129,7 +130,15 @@ def _case(index, case, mapping, matrix):
 
 
 def _format(value):
-    return 'Not evaluated' if value is None else f'{value:.4g}'
+    """A real, finite number to 4 significant digits; anything else reads 'Not evaluated'.
+
+    None, NaN, an infinity, a boolean, text or a complex value is not a result (#5438).
+    """
+    try:
+        number = finite('value', value)
+    except (TypeError, ValueError):
+        return 'Not evaluated'
+    return f'{number:.4g}'
 
 
 def _matrix_table(cases):

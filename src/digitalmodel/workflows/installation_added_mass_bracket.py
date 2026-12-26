@@ -8,6 +8,7 @@ from pathlib import Path
 
 import yaml
 
+from digitalmodel.common.source_digest import source_text_sha256
 from digitalmodel.solvers.orcaflex.yaml_utils import OrcaFlexLoader, orcaflex_dump
 from digitalmodel.workflows.installation_seastates import _source, _settings, _change_payload, _json
 
@@ -15,7 +16,7 @@ from digitalmodel.workflows.installation_seastates import _source, _settings, _c
 def code_hashes():
     names = ('installation_added_mass_bracket.py', 'installation_seastates.py',
              'installation_added_mass_materialize.py', 'installation_trace_extract.py')
-    return {name: sha256(Path(__file__).with_name(name).read_bytes()).hexdigest() for name in names}
+    return {name: source_text_sha256(Path(__file__).with_name(name)) for name in names}
 
 
 def integration_basis(model, matrix):
@@ -157,7 +158,7 @@ def prepare_bracket(source, source_sha256, matrix, matrix_sha256, receipt, recei
         body_name=body_name, baseline_added_mass_t=baseline_added_mass_t, source_ca=body['AddedMassCoefficient'],
         reference_mass_t=body['HydrodynamicMass'][2], wave_name=waves[0]['Name'],
         master_file='master.yml', master_sha256=source_sha256, cases=rows,
-        generator_sha256=sha256(Path(__file__).read_bytes()).hexdigest(),
+        generator_sha256=source_text_sha256(__file__),
         code_sha256=code_hashes(),
         sources={name: dict(path=os.path.relpath(path, output).replace('\\', '/'), sha256=sha256(raws[name]).hexdigest()) for name, path in paths.items()},
         limitations=['One-at-a-time Z added-mass diagnostic. Original master XY, drag and all other non-wave properties are retained; the full recalculated candidate is not adopted.',

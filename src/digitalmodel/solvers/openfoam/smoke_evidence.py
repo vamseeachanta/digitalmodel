@@ -15,6 +15,8 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Mapping, Sequence
 
+from digitalmodel.common import validate
+
 from .gmsh_bridge import hash_tree, valid_toolchain
 from .lane_config import load_lanes
 
@@ -48,12 +50,20 @@ def _exact(record: Any, fields: set[str] | frozenset[str], label: str) -> Mappin
     return record
 
 def _number(value: Any, label: str, *, minimum: float = 0.0) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise EvidenceValidationError(f"{label} must be numeric")
-    number = float(value)
-    if not math.isfinite(number) or number < minimum:
+    try:
+        number = validate.finite(label, value)
+    except TypeError as exc:
+        raise EvidenceValidationError(f"{label} must be numeric") from exc
+    except ValueError as exc:
+        raise EvidenceValidationError(f"{label} is outside its allowed range") from exc
+    if number < minimum:
         raise EvidenceValidationError(f"{label} is outside its allowed range")
     return number
+
+
+def _is_int(value: Any, expected: int) -> bool:
+    """True only for a Python int (never a bool or float) equal to ``expected``."""
+    return type(value) is int and value == expected
 
 def _integer(value: Any, label: str, *, minimum: int = 0) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
@@ -160,6 +170,10 @@ def _validate_timing(record: Any) -> None:
     expected = _number(item["expected_end_time"], "timing.expected_end_time")
     observed = _number(item["observed_end_time"], "timing.observed_end_time")
     tolerance = _number(item["tolerance"], "timing.tolerance", minimum=1e-300)
+    # The runner records 10 ** -timePrecision with timePrecision >= 0.
+    precision = round(-math.log10(tolerance))
+    if precision < 0 or not math.isclose(tolerance, 10.0**-precision, rel_tol=1e-9):
+        raise EvidenceValidationError("timing.tolerance is not a timePrecision step")
     steps = _integer(item["step_count"], "timing.step_count", minimum=1)
     wall = _number(item["wall_seconds"], "timing.wall_seconds", minimum=1e-300)
     per_step = _number(item["seconds_per_step"], "timing.seconds_per_step", minimum=1e-300)
@@ -170,21 +184,30 @@ def _validate_timing(record: Any) -> None:
 def _validate_motion(record: Any) -> None:
     fields = set("axis angle_radians origin point_count initial_points_sha256 reconstructed_points_sha256 max_displacement max_rotation_error tolerance".split())
     item = _exact(record, fields, "motion")
-    if item["axis"] != [0.0, 0.0, 1.0]:
+    axis = item["axis"]
+    numeric_axis = isinstance(axis, list) and all(type(v) in (int, float) for v in axis)
+    if not numeric_axis or axis != [0.0, 0.0, 1.0]:
         raise EvidenceValidationError("motion axis must be the prescribed z axis")
     if not isinstance(item["origin"], list) or len(item["origin"]) != 3:
         raise EvidenceValidationError("motion origin must contain three coordinates")
     for index, coordinate in enumerate(item["origin"]):
         _number(coordinate, f"motion.origin[{index}]", minimum=-float("inf"))
-    _number(abs(item["angle_radians"]), "motion angle", minimum=1e-300)
+    angle = _number(item["angle_radians"], "motion angle", minimum=-math.inf)
+    if angle == 0.0:
+        raise EvidenceValidationError("motion angle must be nonzero")
     _integer(item["point_count"], "motion.point_count", minimum=1)
     _digest(item["initial_points_sha256"], "motion.initial_points_sha256")
     _digest(item["reconstructed_points_sha256"], "motion.reconstructed_points_sha256")
-    _number(item["max_displacement"], "motion displacement", minimum=1e-300)
+    displacement = _number(item["max_displacement"], "motion displacement", minimum=1e-300)
     error = _number(item["max_rotation_error"], "motion rotation error")
     tolerance = _number(item["tolerance"], "motion tolerance", minimum=1e-300)
     if error > tolerance:
         raise EvidenceValidationError("motion evidence does not prove the prescribed rotation")
+    # The runner sets tolerance = 1e-6 * length and refuses displacement <=
+    # 1e-8 * length, so a recorded run moved more than 1e-2 * tolerance.
+    floor = 1e-2 * tolerance
+    if displacement <= floor or math.isclose(displacement, floor, rel_tol=1e-9):
+        raise EvidenceValidationError("motion displacement is not above the runner floor")
 
 
 def _validate_artifact(record: Any, label: str, *, tree: bool) -> Mapping:
@@ -223,7 +246,7 @@ def _validate_artifacts(record: Any) -> Mapping:
 def _validate_bridge(record: Any, artifacts: Mapping) -> None:
     fields = set("schema_version status created_utc source_msh case_inputs poly_mesh contract commands toolchain".split())
     bridge = _exact(record, fields, "bridge")
-    if bridge["schema_version"] != 1 or bridge["status"] != "completed":
+    if not _is_int(bridge["schema_version"], 1) or bridge["status"] != "completed":
         raise EvidenceValidationError("bridge must be completed schema version 1")
     _utc(bridge["created_utc"], "bridge.created_utc")
     source = _exact(bridge["source_msh"], {"path", "sha256", "size", "format"}, "bridge source")
@@ -244,7 +267,7 @@ def _validate_bridge(record: Any, artifacts: Mapping) -> None:
     # validator would wave through.
     mesh_artifact = artifacts["poly_mesh"]
     mesh_matches = mesh["path"] == "constant/polyMesh" and all(
-        mesh[name] == mesh_artifact[name]
+        type(mesh[name]) is type(mesh_artifact[name]) and mesh[name] == mesh_artifact[name]
         for name in ("tree_sha256", "file_count", "total_bytes")
     )
     if not mesh_matches:
@@ -278,7 +301,7 @@ def _validate_bridge_commands(records: Any) -> None:
     fields = {"argv", "return_code", "stdout_sha256", "stderr_sha256"}
     for index, (record, argv) in enumerate(zip(records, expected)):
         item = _exact(record, fields, f"bridge command {index}")
-        if item["argv"] != argv or item["return_code"] != 0:
+        if item["argv"] != argv or not _is_int(item["return_code"], 0):
             raise EvidenceValidationError("bridge quality command failed or changed")
         _digest(item["stdout_sha256"], f"bridge command {index} stdout")
         _digest(item["stderr_sha256"], f"bridge command {index} stderr")
@@ -291,7 +314,7 @@ def _validate_stages(records: Any, ranks: int) -> None:
     fields = {"name", "argv", "return_code", "stdout_sha256", "stderr_sha256", "log_sha256", "log_path"}
     for index, (record, argv) in enumerate(zip(records, expected)):
         item = _exact(record, fields, f"stage {index}")
-        if item["name"] != argv[0] or item["argv"] != argv or item["return_code"] != 0:
+        if item["name"] != argv[0] or item["argv"] != argv or not _is_int(item["return_code"], 0):
             raise EvidenceValidationError("smoke stage failed or changed")
         _safe_path(item["log_path"], f"stage {index} log path")
         for name in ("stdout_sha256", "stderr_sha256", "log_sha256"):
@@ -302,7 +325,7 @@ def validate_evidence(payload: Any) -> dict[str, Any]:
     """Validate the complete schema and return the original evidence mapping."""
     validate_privacy(payload)
     item = _exact(payload, TOP_LEVEL_FIELDS, "top-level")
-    if item["schema_version"] != 1 or item["status"] != "completed":
+    if not _is_int(item["schema_version"], 1) or item["status"] != "completed":
         raise EvidenceValidationError("evidence must be completed schema version 1")
     if item["purpose"] != "methodology_bridge_validation_only" or item["engineering_claim"] != "none":
         raise EvidenceValidationError("evidence purpose or engineering claim is invalid")
