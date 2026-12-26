@@ -40,8 +40,9 @@ def test_clay_over_sand_hand_check():
     result = evaluate_case(_case(CLAY_OVER_SAND), catalogue_directory=DIRECTORY)
     # Clay 0-8 m: sigma' = 6 z at slice mid-depths; f = alpha su.
     clay = math.fsum(_alpha(20.0, 6.0 * (i + 0.5)) * 20.0 for i in range(8))
-    # Sand 8-20 m: sigma' = 48 + 9 (z - 8); the last slice takes the tip stress 156 kPa.
-    sigmas = [48.0 + 9.0 * (i + 0.5) for i in range(11)] + [156.0]
+    # Sand 8-20 m: sigma' = 48 + 9 (z - 8) at every slice mid-depth (#7332 read);
+    # the tip takes 156 kPa.
+    sigmas = [48.0 + 9.0 * (i + 0.5) for i in range(12)]
     sand = math.fsum(min(0.46 * s, 96.0) for s in sigmas)
     shaft = (clay + sand) * math.pi * 1.0
     tip = min(40.0 * 156.0, 10000.0) * math.pi / 4.0
