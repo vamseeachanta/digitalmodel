@@ -42,6 +42,7 @@ import numpy as np
 import pandas as pd
 
 from digitalmodel.common.limits import within_limit
+from .ffs_router import _wall_threshold
 
 # RSF below which the component is in repair/replace territory — more field
 # readings will not change the need for an engineering (Level 3) assessment.
@@ -334,7 +335,7 @@ class MeasurementSufficiency:
 
         # Cells that participate in a local flaw (>10% loss from nominal).
         # NaN comparisons evaluate False, so NaN cells are not counted.
-        degraded_threshold = nominal_wt_in * 0.90
+        degraded_threshold = _wall_threshold(nominal_wt_in, 0.90)
         profile_cells = int((arr < degraded_threshold).sum()) if n else 0
 
         # Location of the minimum thickness and whether it sits on a boundary.

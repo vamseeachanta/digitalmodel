@@ -42,9 +42,14 @@ from localised loss patterns.  Engineers may override via ``force_type``
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
+import numpy as np
 import pandas as pd
+
+from digitalmodel.common import validate
+from .grid_parser import GridParser
 
 if TYPE_CHECKING:
     from .pitting import PitFieldCharacterization
@@ -69,6 +74,29 @@ _ISOLATED_REFERENCE = "API 579-1/ASME FFS-1 (2021) Para. 6.2.5.1(f)"
 
 _VALID_FORCE_TYPES = {"GML", "LML", "PITTING"}
 _PART = {"GML": "Part 4", "LML": "Part 5", "PITTING": "Part 6"}
+
+
+def _wall_threshold(nominal: float, fraction: float) -> float:
+    """Multiply decimal inputs before rounding once to the grid's float precision.
+
+    0.400 × 0.90 is 0.360. A tolerance here would also admit readings just
+    below the cutoff and move the discontinuity in the local-loss life search.
+    """
+    return float(Decimal(str(nominal)) * Decimal(str(fraction)))
+
+
+def _check_cell_types(grid) -> None:
+    """Preserve missing cells and catch booleans before a mixed list casts to float."""
+    raw = np.asarray(grid, dtype=object if isinstance(grid, (list, tuple)) else None)
+    if raw.dtype.kind not in "iuf":
+        validate.finite_values("grid readings", raw[~pd.isna(raw)])
+
+
+def _validate_grid(grid_df, *, require_measured=True) -> int:
+    if not isinstance(grid_df, pd.DataFrame) or grid_df.empty:
+        raise ValueError("Thickness grid must be a non-empty DataFrame.")
+    _check_cell_types(grid_df)
+    return GridParser.validate_readings(grid_df, require_measured=require_measured)
 
 
 class FFSRouter:
@@ -96,7 +124,8 @@ class FFSRouter:
         Returns:
             dict with keys:
                 assessment_type (str): ``'GML'``, ``'LML'`` or ``'PITTING'``
-                degraded_fraction (float): fraction of cells below threshold
+                degraded_fraction (float): fraction of measured cells below
+                    threshold, NaN for an override without any measurements
                 nominal_od_in (float): echoed input
                 nominal_wt_in (float): echoed input
                 auto_classified (bool): True when heuristic was used
@@ -110,7 +139,13 @@ class FFSRouter:
             ValueError: If force_type is not ``'GML'``, ``'LML'``,
                 ``'PITTING'``, or None.
         """
+        nominal_od_in = validate.positive("nominal_od_in", nominal_od_in)
+        nominal_wt_in = validate.positive("nominal_wt_in", nominal_wt_in)
+        if nominal_od_in <= 2 * nominal_wt_in:
+            raise ValueError("nominal_od_in must exceed twice nominal_wt_in")
         if force_type is not None:
+            if not isinstance(force_type, str):
+                raise ValueError("force_type must be GML, LML, PITTING or None")
             _normalised = force_type.upper().strip()
             if _normalised not in _VALID_FORCE_TYPES:
                 raise ValueError(
@@ -118,7 +153,7 @@ class FFSRouter:
                     f"Choose from: {sorted(_VALID_FORCE_TYPES)} or None."
                 )
             degraded_fraction = FFSRouter._compute_degraded_fraction(
-                grid_df, nominal_wt_in
+                grid_df, nominal_wt_in, require_measured=False
             )
             return {
                 "assessment_type": _normalised,
@@ -219,12 +254,14 @@ class FFSRouter:
 
     @staticmethod
     def _compute_degraded_fraction(
-        grid_df: pd.DataFrame, nominal_wt_in: float
+        grid_df: pd.DataFrame, nominal_wt_in: float, *, require_measured: bool = True
     ) -> float:
         """Return the fraction of cells that have lost more than threshold WT."""
-        threshold = nominal_wt_in * (1.0 - _DEGRADED_FRACTION_OF_NOMINAL)
-        total_cells = grid_df.count().sum()
+        threshold = _wall_threshold(nominal_wt_in, 1.0 - _DEGRADED_FRACTION_OF_NOMINAL)
+        total_cells = _validate_grid(grid_df, require_measured=require_measured)
         if total_cells == 0:
-            return 0.0
-        degraded_cells = (grid_df < threshold).sum().sum()
+            # An explicit route still permits an unevaluated assessment.
+            return float("nan")
+        values = grid_df.to_numpy(dtype=float)
+        degraded_cells = (values < threshold).sum()
         return float(degraded_cells) / float(total_cells)

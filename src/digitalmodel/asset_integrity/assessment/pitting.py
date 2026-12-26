@@ -84,6 +84,7 @@ from scipy import ndimage
 from digitalmodel.common.limits import within_limit
 
 from ..applicability import flagged, merge
+from .ffs_router import _wall_threshold
 from .grid_parser import (
     GENERATED_COORDINATES,
     SUPPLIED_COORDINATES,
@@ -269,7 +270,7 @@ def characterize_pit_field(
     values = grid_df.to_numpy(dtype=float)
     valid = np.isfinite(values)
     n_valid = int(valid.sum())
-    threshold = pit_threshold_fraction * nominal_wt_in
+    threshold = _wall_threshold(nominal_wt_in, pit_threshold_fraction)
     row_spacing, spacing_source = _row_spacing(
         grid_df.index, row_spacing_in, GridParser.axial_coordinate_origin(grid_df))
 

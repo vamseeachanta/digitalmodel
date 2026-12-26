@@ -37,7 +37,8 @@ import pandas as pd
 from digitalmodel.asset_integrity.applicability import Applicability
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common import validate
-from .ffs_decision import ASSET_CLASSES, Verdict, action_for
+from .ffs_decision import ASSET_CLASSES, Verdict, _allowable_text, action_for
+from .ffs_router import _validate_grid
 
 _VERDICT_COLORS = {
     "ACCEPT": "#2e7d32",  # green
@@ -77,10 +78,24 @@ def _rsf_text(rsf: float, rsf_a: float) -> str:
     return _fixed_beside(rsf, 4, rsf_a, failing)
 
 
+def _mawp_text(value: float) -> str:
+    """Keep whole psi only for a whole limit within calculation roundoff."""
+    whole = round(value)
+    return str(whole) if math.isclose(whole, value) else str(value)
+
+
+def _projection_text(value: float, digits: int) -> str:
+    """Use three significant digits if fixed decimals lose more than 0.5%."""
+    text = f"{value:.{digits}f}"
+    if value > 0 and math.isfinite(value) and not math.isclose(float(text), value, rel_tol=0.005):
+        return np.format_float_positional(value, precision=3, fractional=False, trim="-")
+    return text
+
+
 def _life_text(life: Optional[float], rate: Optional[float], *, summary: bool = False) -> str:
     """Infinity describes a projection only with an explicit zero-rate basis."""
     if life is not None and math.isfinite(life) and life >= 0:
-        return f"{life:.1f} yr" if summary else f"{life:.2f} years"
+        return f"{_projection_text(life, 1)} yr" if summary else f"{_projection_text(life, 2)} years"
     if life == math.inf and rate == 0.0:
         return ("&#x221e; (no corrosion)" if summary
                 else "Unlimited (no further corrosion assumed)")
@@ -146,7 +161,7 @@ def _combined_applicability(
         records.append(embedded)
     elif isinstance(embedded, Mapping):
         records.append(Applicability(
-            ok=bool(embedded.get("ok", True)),
+            ok=embedded.get("ok") is True,
             flags=list(embedded.get("flags", []) or []),
             notes=list(embedded.get("notes", []) or []),
         ))
@@ -157,7 +172,7 @@ def _combined_applicability(
     notes: list = []
     for record in present:
         record_flags = list(record.flags)
-        if not record.ok and not record_flags:
+        if record.ok is not True and not record_flags:
             record_flags = ["applicability.not_ok"]
         record_notes = list(record.notes)
         for index, flag in enumerate(record_flags):
@@ -377,11 +392,26 @@ class FFSReport:
         applicability = _combined_applicability(applicability, decision.get("applicability"))
         rsf = decision.get("rsf", float("nan"))
         rsf_a = decision.get("rsf_a", float("nan"))
-        rsf = float("nan") if rsf is None else rsf
-        rsf_a = float("nan") if rsf_a is None else rsf_a
+        rsf = float("nan") if rsf is None else validate.real("rsf", rsf)
+        rsf_a = float("nan") if rsf_a is None else validate.real("rsf_a", rsf_a)
+        if not math.isnan(rsf):
+            validate.in_range("rsf", rsf, 0, 1)
+        if not math.isnan(rsf_a):
+            validate.in_range("rsf_a", rsf_a, 0, 1, low_inclusive=False)
+        rerated = decision.get("rerated_mawp_psi")
+        if rerated is not None and verdict in ("RE_RATE", "DERATE"):
+            rerated = validate.non_negative("rerated_mawp_psi", rerated)
         remaining_life = decision.get("remaining_life_yr", float("nan"))
+        if remaining_life is not None:
+            remaining_life = validate.real("remaining_life_yr", remaining_life)
+        if corrosion_rate_in_per_yr is not None:
+            corrosion_rate_in_per_yr = validate.real(
+                "corrosion_rate_in_per_yr", corrosion_rate_in_per_yr
+            )
         if "corrosion_rate_in_per_yr" in decision:
             basis_rate = decision["corrosion_rate_in_per_yr"]
+            if basis_rate is not None:
+                basis_rate = validate.real("corrosion_rate_in_per_yr", basis_rate)
             if (corrosion_rate_in_per_yr is not None
                     and corrosion_rate_in_per_yr != basis_rate
                     and not (basis_rate is not None
@@ -399,6 +429,7 @@ class FFSReport:
 
         # Derive t_mm / t_am from grid.  t_am is the true area-average over all
         # valid cells (mean-of-column-means is biased under unequal NaNs, #1094).
+        _validate_grid(grid_df)
         t_mm = float(grid_df.min(skipna=True).min())
         t_am = float(np.nanmean(grid_df.to_numpy(dtype=float)))
 
@@ -429,7 +460,7 @@ class FFSReport:
                 design_code,
                 rsf,
                 rsf_a,
-                rerated_mawp_psi=decision.get("rerated_mawp_psi"),
+                rerated_mawp_psi=rerated,
                 verdict_label=verdict_label,
                 corrosion_rate_in_per_yr=corrosion_rate_in_per_yr,
             ),
@@ -678,7 +709,7 @@ class FFSReport:
         label = verdict_label or verdict
         rl_str = _life_text(remaining_life, corrosion_rate_in_per_yr, summary=True)
         rsf_str = _rsf_text(rsf, rsf_a)
-        rsfa_str = f"{rsf_a:.2f}" if math.isfinite(rsf_a) else "Not evaluated"
+        rsfa_str = _allowable_text(rsf_a) if math.isfinite(rsf_a) else "Not evaluated"
         # A decision without a governing criterion reads "Not evaluated",
         # never an empty cell (#5438).
         criterion_str = (
@@ -703,7 +734,7 @@ class FFSReport:
             f"<tr><td>Estimated Remaining Life</td><td>{rl_str}</td></tr>\n"
             + (
                 f"<tr><td>Re-rated MAWP (MAWP_r = MAWP &times; RSF/RSFa, "
-                f"&sect;2.4.2.2)</td><td>{rerated_mawp_psi:.0f} psi</td></tr>\n"
+                f"&sect;2.4.2.2)</td><td>{_mawp_text(rerated_mawp_psi)} psi</td></tr>\n"
                 if verdict in ("RE_RATE", "DERATE") and rerated_mawp_psi is not None
                 else ""
             )
@@ -726,7 +757,7 @@ class FFSReport:
     ) -> str:
         smys_str = f"{smys:,} psi" if smys is not None else "Not specified"
         rate_str = (
-            f"{corr_rate:.4f} in/yr" if corr_rate is not None else "Not specified"
+            f"{_projection_text(corr_rate, 4)} in/yr" if corr_rate is not None else "Not specified"
         )
         return (
             "<div class='section'>\n"
@@ -788,7 +819,7 @@ class FFSReport:
         applicability: Optional[Applicability] = None,
     ) -> str:
         rsf_str = _rsf_text(rsf, rsf_a)
-        rsfa_str = f"{rsf_a:.2f}" if math.isfinite(rsf_a) else "Not evaluated"
+        rsfa_str = _allowable_text(rsf_a) if math.isfinite(rsf_a) else "Not evaluated"
         verdict = (("ACCEPT" if within_limit(rsf_a, rsf) else "FAIL")
                    if math.isfinite(rsf) and math.isfinite(rsf_a) else "NOT_EVALUATED")
         # An ACCEPT badge needs a qualified method and an accepting Level 2
@@ -832,7 +863,7 @@ class FFSReport:
     ) -> str:
         rl_str = _life_text(remaining_life, corr_rate)
         t_mm_str = _fixed_beside(t_mm, 4, t_min, not within_limit(t_min, t_mm))
-        rate_str = f"{corr_rate:.4f} in/yr" if corr_rate is not None else "Not provided"
+        rate_str = f"{_projection_text(corr_rate, 4)} in/yr" if corr_rate is not None else "Not provided"
         return (
             "<div class='section'>\n"
             "<h2>5. Remaining Life Projection</h2>\n"

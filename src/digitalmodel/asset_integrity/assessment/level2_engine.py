@@ -58,6 +58,7 @@ from digitalmodel.asset_integrity.applicability import (
     merge,
 )
 from digitalmodel.common.limits import within_limit
+from .ffs_router import _wall_threshold
 from .grid_parser import GridParser
 from .screening_report import finite_number
 
@@ -204,7 +205,7 @@ class Level2Engine:
             return 0.0, upper
         lower = self._t_min  # Rt=1 remains supported by the existing engine.
         _, current_lam, _ = self._lml_geometry(grid_df)
-        threshold = self._nominal_wt * _FLAW_THRESHOLD_RATIO
+        threshold = _wall_threshold(self._nominal_wt, _FLAW_THRESHOLD_RATIO)
         if current_lam <= _LAMBDA_UPPER and upper >= threshold:
             lower = min(lower, threshold)
         return (lower, upper) if lower <= upper else None
@@ -261,7 +262,7 @@ class Level2Engine:
         # allowance. That clause is not held in this repository, so both bases
         # are evaluated and the lower RSF governs: t_c = t_min, and
         # t_c = t_rd - FCA with t_rd the mean of the cells outside the flaw.
-        threshold = self._nominal_wt * _FLAW_THRESHOLD_RATIO
+        threshold = _wall_threshold(self._nominal_wt, _FLAW_THRESHOLD_RATIO)
         cells = grid_df.to_numpy(dtype=float)
         remote = cells[np.isfinite(cells) & (cells >= threshold)]
         t_rd = float(remote.mean()) if remote.size else None
@@ -386,8 +387,8 @@ class Level2Engine:
             length = self._flaw_length
             return (length, self._shell_parameter(length, nominal_id, self._t_min),
                     self._folias_factor(length, nominal_id, self._t_min))
-        flaw_rows = np.flatnonzero(
-            (grid_df < self._nominal_wt * _FLAW_THRESHOLD_RATIO).any(axis=1).to_numpy())
+        threshold = _wall_threshold(self._nominal_wt, _FLAW_THRESHOLD_RATIO)
+        flaw_rows = np.flatnonzero((grid_df < threshold).any(axis=1).to_numpy())
         if self._row_spacing is not None:
             spacing = self._row_spacing
         elif allow_assumed_spacing and (

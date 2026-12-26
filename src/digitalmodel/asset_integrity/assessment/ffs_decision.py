@@ -275,6 +275,11 @@ class Derating:
 DerateFn = Callable[[float, float], Optional[Derating]]
 
 
+def _allowable_text(value: float) -> str:
+    """Preserve the supplied threshold when two decimals would change it."""
+    return f"{value:.2f}" if round(value, 2) == value else str(value)
+
+
 def scaled_limit(limit: "ureg.Quantity", dimension: str, *, label: str = "limit_r",
                  reference: str = "limit x M/M_a") -> DerateFn:
     """Build a de-rating callable: ``limit_r = limit * min(1, M / M_a)``.
@@ -445,7 +450,7 @@ def decide(
                 f"Applicability flag(s) [{flags}] mark other checks as not "
                 f"evaluated: {notes}.",
             )
-        failing = (f" The strength screen fails ({lbl}={m:.3f} < {lbl}a={m_a:.2f}); "
+        failing = (f" The strength screen fails ({lbl}={m:.3f} < {lbl}a={_allowable_text(m_a)}); "
                    "no rating is established." if measured and not within_limit(m_a, m) else "")
         return _make(
             Verdict.ESCALATE,
@@ -476,11 +481,11 @@ def decide(
             return _make(
                 Verdict.MONITOR,
                 f"Screening ACCEPT; {lbl}={m:.3f} is within {b.monitor_band:.2f} of "
-                f"{lbl}a={m_a:.2f} — increased inspection frequency recommended.",
+                f"{lbl}a={_allowable_text(m_a)} — increased inspection frequency recommended.",
             )
         return _make(
             Verdict.ACCEPT,
-            f"Screening ACCEPT ({lbl}={m:.3f} >= {lbl}a={m_a:.2f}).",
+            f"Screening ACCEPT ({lbl}={m:.3f} >= {lbl}a={_allowable_text(m_a)}).",
         )
 
     if m < b.derate_floor:
@@ -493,12 +498,12 @@ def decide(
         return _make(
             Verdict.DERATE,
             f"Screening FAIL; {lbl}={m:.3f} in de-rating band "
-            f"[{b.derate_floor:.2f}, {m_a:.2f}).  {note}",
+            f"[{b.derate_floor:.2f}, {_allowable_text(m_a)}).  {note}",
         )
     if math.isnan(life) or life == -math.inf:
         return _make(
             Verdict.ESCALATE,
-            f"Screening FAIL; {lbl}={m:.3f} >= allowable={m_a:.2f}, but "
+            f"Screening FAIL; {lbl}={m:.3f} >= allowable={_allowable_text(m_a)}, but "
             "remaining life is not evaluated. Repair or de-rating cannot be "
             "selected from missing life evidence; engineering review required.",
         )
