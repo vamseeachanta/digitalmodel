@@ -13,7 +13,14 @@ from .patch_test import (
     synthetic_roll_swaths,
 )
 
+from .survey import Acquisition, PatchResult, Survey, calibrate, synthetic_survey
+
 __all__ = [
+    "Acquisition",
+    "PatchResult",
+    "Survey",
+    "calibrate",
+    "synthetic_survey",
     "ReciprocalSwaths",
     "RollEstimate",
     "correct_roll",
