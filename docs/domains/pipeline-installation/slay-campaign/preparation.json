@@ -2,7 +2,7 @@
   "schema": "slay-preparation-1",
   "model_digest_serialization": "parsed-yaml-json-sort-keys-compact-ascii-v1",
   "criteria_revision": "execution-3",
-  "case_table_sha256": "f18b1209729ce9b875258105b6d9ea740563bd1ec2a7c6c5cd6e82cbed732e97",
+  "case_table_sha256": "9c5963e80db9d9ab29a2312052ecdd5691ca08da2f727499c8efa500e8fbe856",
   "native_attempted": 0,
   "native_completed": 0,
   "qualified_results": 0,

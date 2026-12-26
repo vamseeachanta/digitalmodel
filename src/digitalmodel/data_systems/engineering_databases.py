@@ -29,6 +29,7 @@ DATABASES = frozenset(
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
+        "seabed_roughness",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -137,6 +138,9 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "on_bottom_stability":
         if citation["table"] != f"Table {row['table']}":
             raise CatalogueValidationError("row table and citation table disagree")
+    elif database == "seabed_roughness":
+        if citation["table"] != "Table 3-1":
+            raise CatalogueValidationError("seabed roughness citation table must be Table 3-1")
     elif database == "scr_configurations":
         for bore in ("riser_pipe_id_m", "flowline_id_m"):
             if row[bore] >= row["od_m"]:
@@ -642,6 +646,25 @@ def load_on_bottom_stability(
 ) -> list[dict[str, Any]]:
     """Load the validated on-bottom stability safety factor catalogue (#7297)."""
     return load_database("on_bottom_stability", directory, allow_synthetic=allow_synthetic)
+
+
+def load_seabed_roughness(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the seabed roughness catalogue, DNV-RP-F109 Table 3-1 (#7297).
+
+    Rows run from the finest to the coarsest seabed; grain size d50 and
+    roughness z0 must both increase strictly from row to row, as in the table.
+    """
+    rows = load_database("seabed_roughness", directory, allow_synthetic=allow_synthetic)
+    for key in ("grain_size_d50_mm", "roughness_z0_m"):
+        values = [row[key] for row in rows]
+        if any(b <= a for a, b in zip(values, values[1:])):
+            raise CatalogueValidationError(f"{key} must increase from row to row")
+    seabeds = [row["seabed"] for row in rows]
+    if len(set(seabeds)) != len(seabeds):
+        raise CatalogueValidationError("duplicate seabed class")
+    return rows
 
 
 def load_riser_buoyancy(

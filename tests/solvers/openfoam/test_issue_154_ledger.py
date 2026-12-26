@@ -3,15 +3,22 @@
 The ledger records, per acceptance item of #154, the module path, the test
 node that proves it and a status. This test keeps those citations true,
 keeps the intro's status counts equal to the table and ties the one met row
-to the committed run record (#6973 after-merge read).
+to the committed run record and the package gate constant (#6973 and #7630
+after-merge reads).
 """
 
 import ast
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 
+import numpy as np
+
 import pytest
+
+from digitalmodel.common import validate
+from digitalmodel.solvers.openfoam.validation import CYLINDER_RE100_CD
 
 ROOT = Path(__file__).resolve().parents[3]
 LEDGER = ROOT / "docs/domains/openfoam/issue-154-acceptance-ledger.md"
@@ -20,7 +27,10 @@ ITEMS = ("cavity", "dambreak", "box-barge", "convergence-monitor",
 STATUSES = {"met", "partly met", "open"}
 NUMBER_WORDS = {"no": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
                 "six": 6, "seven": 7}
-CLOSER = re.compile(r"\bslice [2-4]\b|#\d+\b")
+# A closer is "slice 2" to "slice 4" or an issue "#N", standing alone: not
+# "reslice 2", "PR#1", "slice 2.5", "slice 21" or "#154a" (#7630 read, note 3).
+CLOSER = re.compile(r"(?<![\w#])(?:slice [2-4]|#\d+)(?!\w|\.\d)")
+GATE_TEXT = re.compile(r"`CYLINDER_RE100_CD` = (\d\.\d+) \(Henderson")
 RUN_RECORD = ROOT / "docs/domains/cfd/runs/vs-01-cylinder-re100/results/results.json"
 
 
@@ -62,14 +72,20 @@ def _node_function(node):
     Accepted domain: ``path::function`` or ``path::Class::function`` with a
     relative path to an existing .py file inside the repository. The function
     must sit at module level (one name) or directly in the body of the named
-    top-level class (two names). Absolute paths, paths leaving the repository,
-    more than two names and empty names are refused (None). The input is ledger
-    text, not a number, so digitalmodel.common.validate does not apply.
+    top-level class (two names). As pytest collects only those (pytest.ini
+    ``python_functions = test_*``, ``python_classes = Test*``), the function name
+    must start with ``test`` and the class name with ``Test``. Absolute paths,
+    paths leaving the repository, more than two names, empty names and helper
+    names such as ``_load`` are refused (None). The input is ledger text, not a
+    number, so digitalmodel.common.validate does not apply.
     """
     if not isinstance(node, str):
         return None
     path, *names = node.split("::")
     if not path or not names or len(names) > 2 or not all(names):
+        return None
+    if not names[-1].startswith("test") or (len(names) == 2
+                                            and not names[0].startswith("Test")):
         return None
     rel = Path(path)
     if rel.is_absolute() or path.startswith(("/", "\\")) or ".." in rel.parts:
@@ -112,9 +128,12 @@ def test_cited_test_nodes_exist(rows):
     "tests/solvers/openfoam/test_runner.py::TestStagedExecution::test_no_such",
     "tests/solvers/openfoam/test_runner.py::NoSuchClass::test_happy_path_runs_mesh_solve_vtk",
     None,
+    # helpers pytest never collects (#7630 read, note 2)
+    "tests/solvers/openfoam/validation/test_cylinder_re100_run_record.py::_load",
+    "tests/solvers/openfoam/test_issue_154_ledger.py::_node_function",
 ], ids=["wrong-class", "three-names", "absolute-path", "dotdot-path", "no-name",
         "empty-name", "empty-function", "missing-file", "missing-function",
-        "missing-class", "not-text"])
+        "missing-class", "not-text", "helper-load", "helper-node-function"])
 def test_node_check_refuses_false_nodes(node):
     assert _node_function(node) is None
 
@@ -137,6 +156,31 @@ def test_intro_status_counts_match_the_table(rows):
     assert stated == counted, f"intro says {stated}, table has {counted}"
 
 
+def _check_cylinder_numbers(evidence, record):
+    """Assert the met cylinder row's numbers equal the run record and the gate.
+
+    Accepted domain: ``evidence`` is the row's evidence text; ``record`` is the
+    parsed results.json. The record's fine-grid Cd and Qu et al. D9 Cd must be
+    finite positive reals (digitalmodel.common.validate.positive refuses NaN,
+    None, booleans, text, complex, timedelta and datetime values). Every
+    "`CYLINDER_RE100_CD` = x (Henderson" statement in the text must give the
+    package constant, which must itself be finite and positive; a text with no
+    such statement is refused.
+    """
+    cd = validate.positive("fine Cd_mean", record["runs"]["fine"]["Cd_mean"])
+    qu = validate.positive("qu2013_D9 Cd_mean", next(
+        r for r in record["references"] if r["id"] == "qu2013_D9")["values"]["Cd_mean"])
+    gate = validate.positive("CYLINDER_RE100_CD", CYLINDER_RE100_CD)
+    m = re.search(r"mean Cd = (\d\.\d{3}) against (\d\.\d{3}).*?\+(\d\.\d) %", evidence)
+    assert m, evidence
+    assert float(m.group(1)) == round(cd, 3)
+    assert float(m.group(2)) == qu
+    assert float(m.group(3)) == round((cd / qu - 1) * 100, 1)
+    stated = [validate.positive("ledger gate", float(v)) for v in GATE_TEXT.findall(evidence)]
+    assert stated, "row does not state `CYLINDER_RE100_CD` = x (Henderson ...)"
+    assert all(v == gate for v in stated), f"ledger gate {stated}, package {gate}"
+
+
 def test_met_cylinder_row_cites_the_run_record_and_its_numbers(rows):
     row = next(r for r in rows if r[0].strip("`") == "cylinder-re100")
     assert row[4].lower() == "met"
@@ -147,15 +191,67 @@ def test_met_cylinder_row_cites_the_run_record_and_its_numbers(rows):
                if isinstance(n, ast.Constant) and isinstance(n.value, str)}
     # The proving test must assert both the package gate and Qu et al. D9.
     assert "CYLINDER_RE100_CD" in names and "qu2013_D9" in strings, _code(row[3])
-    record = json.loads(RUN_RECORD.read_text(encoding="utf-8"))
-    cd = record["runs"]["fine"]["Cd_mean"]
-    qu = next(r for r in record["references"] if r["id"] == "qu2013_D9")["values"]["Cd_mean"]
-    m = re.search(r"mean Cd = (\d\.\d{3}) against (\d\.\d{3}).*?\+(\d\.\d) %", row[6])
-    assert m, row[6]
-    assert float(m.group(1)) == round(cd, 3)
-    assert float(m.group(2)) == qu
-    assert float(m.group(3)) == round((cd / qu - 1) * 100, 1)
-    assert "1.35" in row[6] and "Henderson" in row[6]
+    _check_cylinder_numbers(row[6], json.loads(RUN_RECORD.read_text(encoding="utf-8")))
+
+
+def _cylinder_case():
+    row = next(r for r in _rows() if r[0].strip("`") == "cylinder-re100")
+    return row[6], json.loads(RUN_RECORD.read_text(encoding="utf-8"))
+
+
+GATE_STATED = "`CYLINDER_RE100_CD` = 1.35 (Henderson"
+
+
+@pytest.mark.parametrize("old, new", [
+    # the after-merge read's mutant: a wrong gate value with Henderson kept
+    (GATE_STATED, "`CYLINDER_RE100_CD` = 1.37 (Henderson"),
+    (GATE_STATED, "`CYLINDER_RE100_CD` = 1.34 (Henderson"),
+    (GATE_STATED, "`CYLINDER_RE100_CD` = 1.351 (Henderson"),
+    (GATE_STATED, "`CYLINDER_RE100_CD` = 0.0 (Henderson"),
+    (GATE_STATED, "`CYLINDER_RE100_CD` = nan (Henderson"),
+    (GATE_STATED, "`CYLINDER_RE100_CD` (Henderson"),
+    (GATE_STATED, "`CYLINDER_RE100_CD` = 1.35 (Williamson"),
+    (GATE_STATED, ""),
+    # a second, wrong statement of the gate later in the row
+    ("(Henderson 1995, quoted secondhand)",
+     "(Henderson 1995, quoted secondhand), elsewhere `CYLINDER_RE100_CD` = 1.37 (Henderson)"),
+], ids=["gate-1.37", "gate-1.34", "gate-1.351", "gate-zero", "gate-nan",
+        "gate-missing-value", "gate-wrong-source", "gate-statement-gone",
+        "gate-second-wrong"])
+def test_cylinder_row_refuses_a_wrong_gate_statement(old, new):
+    evidence, record = _cylinder_case()
+    assert old in evidence
+    with pytest.raises((AssertionError, ValueError)):
+        _check_cylinder_numbers(evidence.replace(old, new), record)
+
+
+def test_cylinder_row_accepts_the_same_gate_written_to_3_dp():
+    evidence, record = _cylinder_case()
+    _check_cylinder_numbers(evidence.replace(GATE_STATED, "`CYLINDER_RE100_CD` = 1.350 (Henderson"),
+                            record)
+
+
+@pytest.mark.parametrize("bad", [
+    float("nan"), None, True, np.bool_(True), "1.3495612891616178", complex(1.35, 0),
+    np.timedelta64(1, "s"), datetime(2026, 12, 26), float("inf"), -1.35, 0.0,
+], ids=["nan", "none", "bool", "numpy-bool", "text", "complex", "timedelta64",
+        "datetime", "inf", "negative", "zero"])
+@pytest.mark.parametrize("where", ["fine", "qu"])
+def test_cylinder_row_refuses_a_bad_record_value(bad, where):
+    evidence, record = _cylinder_case()
+    if where == "fine":
+        record["runs"]["fine"]["Cd_mean"] = bad
+    else:
+        next(r for r in record["references"] if r["id"] == "qu2013_D9")["values"]["Cd_mean"] = bad
+    with pytest.raises((TypeError, ValueError)):
+        _check_cylinder_numbers(evidence, record)
+
+
+def test_cylinder_row_refuses_a_record_without_the_fine_run():
+    evidence, record = _cylinder_case()
+    del record["runs"]["fine"]
+    with pytest.raises(KeyError):
+        _check_cylinder_numbers(evidence, record)
 
 
 def test_status_allowed_and_open_rows_name_their_closer(rows):
@@ -170,6 +266,10 @@ def test_status_allowed_and_open_rows_name_their_closer(rows):
     ("slice 2", True), ("slice 4", True), ("slices 2 and 3", False),
     ("slice 1", False), ("slice 5", False), ("slice 21", False),
     ("slice 2a", False), ("#154 machine job", True), ("", False), ("none", False),
+    # #7630 after-merge read, note 3
+    ("slice 2.5", False), ("PR#1", False), ("#154a", False), ("# 154", False),
+    ("reslice 2", False), ("slice 3.", True), ("(#154)", True),
+    ("slice 4 and 5", True),
 ])
 def test_closer_pattern_thresholds(closer, ok):
     assert bool(CLOSER.search(closer)) is ok
