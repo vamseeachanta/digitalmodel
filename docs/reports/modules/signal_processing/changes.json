@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the signal_analysis core: code review, ASTM E1049-85 rainflow worked example, a three-tone FFT worked by hand and an off-bin leakage sweep. An explicit sampling rate of 0 is now refused; it had been read as 'not given' and replaced by the constructor rate, which put the spectrum on a wrong frequency axis. An unknown detrend string is now refused; it had meant no detrend.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

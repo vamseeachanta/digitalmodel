@@ -1,0 +1,1 @@
+- The well barriers module report revision C works `well.barriers.permanent` by hand: one synthetic zone, four permanent envelopes (two qualify with 5.0 and 4.0 MPa base margins, two are rejected) and three variants that hold the screen: a shared independence group, one envelope only and an unknown gas-migration observation (#7864). The revision A and B values are unchanged.

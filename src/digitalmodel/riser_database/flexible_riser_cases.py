@@ -28,7 +28,11 @@ Limits:
   carries its seabed tether as cited data: the link from the anchor to the
   line, its unstretched length and stiffness, and the clamp clump attachment
   at the tether arclength. The bridge writes them as a riser link, a clump
-  type and one clump attachment.
+  type and one clump attachment. The tether anchor z, like ``end_b``
+  position z of an anchored line, is a height above the seabed (OrcaFlex
+  measures an anchored connection from the seabed), not a global z. The
+  clump is read only with y = ``~`` (same as x), 'Line axes' and no Offset,
+  the only form the bridge writes; any other clump is refused.
 - The detailed pliant-wave row (same example, lines '10" Pliant Detailed Up'
   and 'Dn') holds the upper line from the host to the 6D spar buoy 'Clamp',
   ``lower_line`` from the clamp to the seabed anchor, the clamp's mass,
@@ -62,6 +66,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -69,6 +74,7 @@ import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -441,6 +447,24 @@ _LINK_CONNECTION = "Connection, ConnectionX, ConnectionY, ConnectionZ, Connectio
 _ATTACHMENTS = "AttachmentType, Attachmentx, Attachmenty, Attachmentz, AttachmentzRelativeTo"
 
 
+# YAML 1.2 core-schema float text. OrcaFlex writes numbers such as
+# 367.00000000000006e3, which PyYAML (YAML 1.1, exponent sign required) loads
+# as text; OrcaFlex reads them as numbers. Other text (base 60, underscores,
+# blanks, words) stays text, and the validate checks refuse it.
+_YAML12_FLOAT = re.compile(r"[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?")
+
+
+def _yaml12(value: object) -> object:
+    """Read a YAML 1.2 float written as text; return anything else unchanged."""
+    if isinstance(value, str) and _YAML12_FLOAT.fullmatch(value):
+        return float(value)
+    return value
+
+
+_CLUMP_KEYS = frozenset({"Name", "Mass", "Volume", "Height", "AlignWith", "Offset",
+                         "DragArea", "Cd", "Ca", "Pen"})
+
+
 def _seabed_tether(source_dir: Path, line: dict[str, Any]) -> dict[str, Any] | None:
     """The tether link from a seabed anchor to the line, with its clamp.
 
@@ -449,11 +473,38 @@ def _seabed_tether(source_dir: Path, line: dict[str, Any]) -> dict[str, Any] | N
     at the tether arclength, with its clump type from 01_general.yml. The
     anchor coordinates are kept as the example gives them (its
     ConnectionzRelativeTo is blank). Returns None if no link names the line.
+
+    Accepted domain (each checked with ``digitalmodel.common.validate``, so a
+    boolean, NumPy boolean, masked value, NaN, None, time value, complex
+    value or text in a number cell is refused; NumPy integers and floats are
+    accepted):
+
+    - anchor x and y finite; anchor z non-negative, a height above the seabed
+      as OrcaFlex reads an anchored connection, with a blank zRelativeTo;
+    - the on-line connection at x = y = 0 on the line axis, its z (the tether
+      arclength from End A) within [0, line length], where each section
+      length is positive;
+    - unstretched length and stiffness positive; a blank ReleaseStage;
+    - each attachment x, y and z finite; the clamp attachment at x = y = 0;
+    - clump mass non-negative, volume and height positive; DragArea, Cd and
+      Ca three cells each, x and z non-negative and y blank (``~``, which
+      OrcaFlex reads as "same as x"); AlignWith 'Line axes'; Offset absent or
+      zero; no clump field other than these and Pen.
+
+    The bridge writes the clump with y = ``~``, 'Line axes' and no Offset,
+    and the attachment at x = y = 0, so a clump or attachment outside this
+    domain is refused rather than dropped (#7462 after-merge read).
     """
     path = source_dir / "includes" / "11_links.yml"
     if not path.exists():
         return None
-    links = [link for link in _include(source_dir, "11_links.yml")["Links"]
+    data = _include(source_dir, "11_links.yml")
+    if not isinstance(data, dict) or not isinstance(data.get("Links"), list):
+        raise ValueError("extract_row needs a Links list in 11_links.yml")
+    if any(not isinstance(link, dict) or not isinstance(link.get(_LINK_CONNECTION), list)
+           for link in data["Links"]):
+        raise ValueError(f"extract_row needs a {_LINK_CONNECTION!r} column on every link")
+    links = [link for link in data["Links"]
              if any(c[0] == line["Name"] for c in link[_LINK_CONNECTION])]
     if not links:
         return None
@@ -461,34 +512,82 @@ def _seabed_tether(source_dir: Path, line: dict[str, Any]) -> dict[str, Any] | N
         raise ValueError("extract_row reads one tether per line only")
     (link,) = links
     ends = {c[0]: c for c in link[_LINK_CONNECTION]}
-    if set(ends) != {"Anchored", line["Name"]} or link["LinkType"] != "Tether":
+    if (len(link[_LINK_CONNECTION]) != 2 or set(ends) != {"Anchored", line["Name"]}
+            or link["LinkType"] != "Tether"):
         raise ValueError("extract_row reads a tether from Anchored to the line only")
+    if link.get("ReleaseStage") is not None:
+        raise ValueError("extract_row reads a tether with a blank ReleaseStage only")
     anchor, on_line = ends["Anchored"], ends[line["Name"]]
-    if len(on_line) < 5 or on_line[4] != "End A" or on_line[1:3] != [0, 0]:
+    if len(anchor) not in (4, 5) or (len(anchor) == 5 and anchor[4] is not None):
+        raise ValueError("extract_row reads an anchor with a blank zRelativeTo only")
+    anchor_m = [validate.finite("tether anchor x", _yaml12(anchor[1])),
+                validate.finite("tether anchor y", _yaml12(anchor[2])),
+                validate.non_negative("tether anchor z above the seabed", _yaml12(anchor[3]))]
+    if len(on_line) != 5 or on_line[4] != "End A":
         raise ValueError("extract_row reads a tether on the line axis from End A only")
-    arclength = float(on_line[3])
-    clamps = [a for a in line.get(_ATTACHMENTS, [])
-              if a[4] == "End A" and math.isclose(float(a[3]), arclength, abs_tol=1e-6)]
+    if (validate.finite("tether line x", _yaml12(on_line[1])) != 0.0
+            or validate.finite("tether line y", _yaml12(on_line[2])) != 0.0):
+        raise ValueError("extract_row reads a tether on the line axis from End A only")
+    length = sum(validate.positive("line section length", _yaml12(s[1])) for s in line[_SECTIONS])
+    arclength = validate.in_range("tether arclength from End A", _yaml12(on_line[3]), 0.0, length)
+    unstretched = validate.positive("tether UnstretchedLength",
+                                    _yaml12(link.get("UnstretchedLength")))
+    stiffness = validate.positive("tether Stiffness", _yaml12(link.get("Stiffness")))
+    clamps = []
+    for a in line.get(_ATTACHMENTS) or []:
+        x = validate.finite("attachment x", _yaml12(a[1]))
+        y = validate.finite("attachment y", _yaml12(a[2]))
+        z = validate.finite("attachment z", _yaml12(a[3]))
+        if a[4] == "End A" and math.isclose(z, arclength, abs_tol=1e-6):
+            clamps.append((a, x, y, z))
     if len(clamps) != 1:
         raise ValueError("extract_row needs one clump attachment at the tether arclength")
-    (clamp,) = clamps
-    clump = _named(_include(source_dir, "01_general.yml")["ClumpTypes"], clamp[0])
+    ((clamp, x, y, z),) = clamps
+    if x != 0.0 or y != 0.0:
+        raise ValueError("extract_row reads a clamp attachment at x = y = 0 only; "
+                         "the bridge writes no attachment offset")
+    general = _include(source_dir, "01_general.yml")
+    if not isinstance(general, dict) or not isinstance(general.get("ClumpTypes"), list):
+        raise ValueError("extract_row needs a ClumpTypes list in 01_general.yml")
+    found = [item for item in general["ClumpTypes"] if item.get("Name") == clamp[0]]
+    if len(found) != 1:
+        raise ValueError(f"extract_row needs one clump type {clamp[0]!r}")
+    (clump,) = found
+    extra = set(clump) - _CLUMP_KEYS
+    if extra:
+        raise ValueError(f"extract_row does not read clump fields {sorted(extra)}")
+    if clump.get("AlignWith") != "Line axes":
+        raise ValueError("extract_row reads a clump aligned with 'Line axes' only; "
+                         "the bridge writes no other alignment")
+    if "Offset" in clump and validate.finite("clump Offset", _yaml12(clump["Offset"])) != 0.0:
+        raise ValueError("extract_row reads a clump with no Offset only; "
+                         "the bridge writes none")
+    xz = {}
+    for key in ("DragArea", "Cd", "Ca"):
+        cells = clump.get(key)
+        if not isinstance(cells, list) or len(cells) != 3:
+            raise ValueError(f"extract_row needs three clump {key} cells (x, y, z)")
+        if cells[1] is not None:
+            raise ValueError(f"extract_row reads a clump {key} with y = ~ (same as x) only; "
+                             "the bridge carries x and z")
+        xz[key] = [validate.non_negative(f"clump {key} x", _yaml12(cells[0])),
+                   validate.non_negative(f"clump {key} z", _yaml12(cells[2]))]
     return {
         "link": link["Name"],
         "link_type": "tether",
-        "anchor_position_m": [float(v) for v in anchor[1:4]],
+        "anchor_position_m": anchor_m,
         "line_arclength_m": arclength,
-        "unstretched_length_m": float(link["UnstretchedLength"]),
-        "axial_stiffness_n": float(link["Stiffness"]) * 1000.0,
+        "unstretched_length_m": unstretched,
+        "axial_stiffness_n": stiffness * 1000.0,
         "clamp": {
             "clump_type": clump["Name"],
-            "mass_kg": float(clump["Mass"]) * 1000.0,
-            "volume_m3": float(clump["Volume"]),
-            "height_m": float(clump["Height"]),
-            "drag_area_m2": [float(clump["DragArea"][0]), float(clump["DragArea"][2])],
-            "drag_coefficient": [float(clump["Cd"][0]), float(clump["Cd"][2])],
-            "added_mass_coefficient": [float(clump["Ca"][0]), float(clump["Ca"][2])],
-            "arclength_m": float(clamp[3]),
+            "mass_kg": validate.non_negative("clump Mass", _yaml12(clump.get("Mass"))) * 1000.0,
+            "volume_m3": validate.positive("clump Volume", _yaml12(clump.get("Volume"))),
+            "height_m": validate.positive("clump Height", _yaml12(clump.get("Height"))),
+            "drag_area_m2": xz["DragArea"],
+            "drag_coefficient": xz["Cd"],
+            "added_mass_coefficient": xz["Ca"],
+            "arclength_m": z,
         },
     }
 

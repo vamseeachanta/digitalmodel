@@ -65,7 +65,15 @@ from digitalmodel.geotechnical.py_curves import (
     solve_lateral_pile,
 )
 
+from digitalmodel.geotechnical.reese_stiff_clay_py import (
+    ReeseStiffClay,
+    reese_1975_stiff_clay_static_py,
+)
 from digitalmodel.geotechnical.stiff_clay_py import modified_matlock_stiff_clay_py
+from digitalmodel.geotechnical.welch_reese_stiff_clay_py import (
+    WelchReeseStiffClay,
+    welch_reese_1972_stiff_clay_static_py,
+)
 from digitalmodel.geotechnical.weak_rock_py import reese_1997_weak_rock_py
 
 CASE_SCHEMA = "lateral-pile-case/1"
@@ -209,6 +217,22 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
         grid = (0.0,) + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
                               for i in range(int(numerics["grid_points"])))
         return _stiff_clay_curves(soil["layers"], depths, float(geometry["diameter_m"]), grid)
+    if method == "reese_1975_stiff_clay":
+        if bool(spec["load_case"].get("cyclic", False)):
+            raise ValueError(f"{method}: only the static curve is built; the cyclic curve "
+                             "(FHWA-SA-91-048 Eqs. 3.23-3.26) is not established")
+        grid = (0.0,) + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
+                              for i in range(int(numerics["grid_points"])))
+        return _reese_stiff_clay_curves(soil["layers"], depths, float(geometry["diameter_m"]),
+                                        grid)
+    if method == "welch_reese_1972_stiff_clay":
+        if bool(spec["load_case"].get("cyclic", False)):
+            raise ValueError(f"{method}: only the static curve is built; the cyclic curve "
+                             "(FHWA-SA-91-048 Eqs. 3.28-3.29) is not established")
+        grid = (0.0,) + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
+                              for i in range(int(numerics["grid_points"])))
+        return _welch_reese_curves(soil["layers"], depths, float(geometry["diameter_m"]),
+                                   grid)
     if method in _PISA_INPUTS:
         return _pisa_curves(method, soil["layers"], depths, geometry,
                             tuple(float(f) for f in numerics["pisa_normalized_displacements"]))
@@ -480,6 +504,74 @@ def _stiff_clay_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float,
         curves.append(modified_matlock_stiff_clay_py(
             soil, depth_m=depth, diameter_m=diameter_m, displacements_m=grid,
             effective_stress_kpa=_effective_stress_kpa(ordered, depth)).curve)
+    return tuple(curves)
+
+
+_REESE_STIFF_CLAY_INPUTS = ("su_kpa", "effective_unit_weight_kn_m3", "eps50", "a_s",
+                            "k_kn_m3")
+
+
+def _average_su_kpa(ordered: Sequence[Mapping[str, Any]], depth: float) -> float:
+    """Average undrained strength over 0..depth (c_a of FHWA-SA-91-048 Eq. 3.14)."""
+    if depth == 0:
+        return float(ordered[0]["su_kpa"])
+    total = 0.0
+    for item in ordered:
+        top, bottom = float(item["top_m"]), float(item["bottom_m"])
+        if depth > top:
+            total += float(item["su_kpa"]) * (min(depth, bottom) - top)
+    return total / depth
+
+
+def _reese_stiff_clay_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                             diameter_m: float, grid: tuple[float, ...]) -> tuple[Curve, ...]:
+    """Reese et al. (1975) static stiff-clay springs with layered c_a and sigma'_v.
+
+    su, gamma', eps50, A_s and k have no defaults; each layer supplies them.
+    """
+    method = "reese_1975_stiff_clay"
+    ordered = _ordered_layers(layers, method)
+    for layer in ordered:
+        missing = [name for name in _REESE_STIFF_CLAY_INPUTS if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+    curves = []
+    for depth in depths:
+        layer = _layer_at(ordered, depth, method)
+        soil = ReeseStiffClay(*(float(layer[name]) for name in _REESE_STIFF_CLAY_INPUTS))
+        curves.append(reese_1975_stiff_clay_static_py(
+            soil, depth_m=depth, diameter_m=diameter_m, displacements_m=grid,
+            average_su_kpa=_average_su_kpa(ordered, depth),
+            effective_stress_kpa=_effective_stress_kpa(ordered, depth)).curve)
+    return tuple(curves)
+
+
+# Layer fields of the Welch and Reese method; the unit weight sits in the
+# effective_unit_weight_kn_m3 field shared by the profile, and above the water
+# table it is the total unit weight (FHWA-SA-91-048 p. 336, step 2).
+_WELCH_REESE_INPUTS = ("su_kpa", "effective_unit_weight_kn_m3", "eps50")
+
+
+def _welch_reese_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
+                        diameter_m: float, grid: tuple[float, ...]) -> tuple[Curve, ...]:
+    """Welch and Reese (1972) static stiff-clay springs with layered c_a and sigma_v.
+
+    su, unit weight and eps50 have no defaults; each layer supplies them.
+    """
+    method = "welch_reese_1972_stiff_clay"
+    ordered = _ordered_layers(layers, method)
+    for layer in ordered:
+        missing = [name for name in _WELCH_REESE_INPUTS if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+    curves = []
+    for depth in depths:
+        layer = _layer_at(ordered, depth, method)
+        soil = WelchReeseStiffClay(*(float(layer[name]) for name in _WELCH_REESE_INPUTS))
+        curves.append(welch_reese_1972_stiff_clay_static_py(
+            soil, depth_m=depth, diameter_m=diameter_m, displacements_m=grid,
+            average_su_kpa=_average_su_kpa(ordered, depth),
+            vertical_stress_kpa=_effective_stress_kpa(ordered, depth)).curve)
     return tuple(curves)
 
 
