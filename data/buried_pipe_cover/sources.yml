@@ -1,0 +1,40 @@
+schema_version: 1
+test: tests/subsea/pipeline/test_rock_uplift_7717.py
+sources:
+  f110:
+    edition: DNV-RP-F110, October 2007
+    url: https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2007-10/RP-F110.pdf
+    locators: "App. B.3.2 Eq. (B.1), B.3.3 Eq. (B.3), Table B-2 p. 46, Sec. 8.3"
+    evidence: https://github.com/vamseeachanta/digitalmodel/issues/7717#issuecomment-8081317984
+    status: "assumed, TO CONFIRM against the original. The public issue records a prior check."
+  rock_bounds:
+    evidence: https://github.com/vamseeachanta/digitalmodel/pull/7811
+    cross_check: https://github.com/vamseeachanta/digitalmodel/issues/7717#issuecomment-8074324792
+    references:
+      - "Thusyanthan et al., OPT 2010, Uplift resistance of buried pipelines and DNV-RP-F110 guidelines, Eq. (2) and Table 1"
+      - "Wang et al., OTC 20912 (2010), Uplift resistance of buried pipelines at low cover-diameter ratios, Eq. (2) and Table 1"
+    status: "assumed. Public summaries agree on the factors and cover limits. Direct paper checks remain TO CONFIRM."
+    h_over_d: [2, 8]
+    uplift_factor: [0.5, 0.8]
+  sand_check:
+    evidence: https://github.com/vamseeachanta/digitalmodel/pull/7808
+    locators: "DNV-RP-F110, October 2007, App. B.3.3 Eq. (B.6), (B.8), (B.10), Table B-1"
+    status: "assumed, TO CONFIRM. Published factor as recorded in the public sand tests. Resistance is a repository benchmark."
+    kp_factor: 0.47
+    eq_b1_kn_per_m: [13.08, 22.39]
+  flotation:
+    evidence: https://github.com/vamseeachanta/digitalmodel/pull/7785
+    locators: "DNV-RP-F109, October 2010, Sec. 3.3"
+    status: "assumed, TO CONFIRM. The screen rejects caller factors below the minimum ratio."
+checks:
+  rock: >-
+    Synthetic uniform rock, D = 0.5 m, crown cover = 1.5 m, submerged unit weight
+    = 11 kN/m³. The vertical block weighs 9.625 - 0.34375 pi = 8.545078 kN/m.
+    Adding 33.6875 f gives 25.388828 to 35.495078 kN/m by Eq. (B.1).
+    With a 1.5 kN/m pipe and 12 kN/m demand the zero-shear margin is
+    -1.954922 kN/m. Independent published rock force not established.
+  sand: >-
+    Synthetic D = 0.5 m, crown cover = 1.4 m, submerged unit weight = 9 kN/m³,
+    phi = 35 degrees and roughness = -1. The hand result is 6.541427 + 24.5025 f
+    kN/m at f = 4/15 and 4/15 + 0.38. Compare to the public example within
+    0.005 kN/m and the published mean factor within 0.005.

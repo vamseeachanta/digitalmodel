@@ -1,4 +1,4 @@
-"""Uplift resistance of a pipe buried in sand: DNV-RP-F110 (October 2007) App. B.3.
+"""Uplift in sand, rock and clay, DNV-RP-F110 (October 2007) App. B.3 and B.4.
 
 Part of issue 7717, shaped for the Deckhand tool ``buried_pipe_cover_screen``.
 Source: DNV-RP-F110 "Global buckling of submarine pipelines", October 2007,
@@ -137,6 +137,15 @@ def sand_uplift_resistance(
     h = _positive("cover_height_m", cover_height_m, allow_zero=True)
     g = _positive("submerged_unit_weight_n_per_m3", submerged_unit_weight_n_per_m3)
     f = _positive("uplift_factor", uplift_factor, allow_zero=True)
+    return {
+        **_vertical_slip(d, h, g, f),
+        "mobilisation_displacement_m": [MOBILISATION_FRACTION[0] * h, MOBILISATION_FRACTION[1] * h],
+        "basis": f"{F110} App. B.3.2 Eq. (B.1), App. B.3.3 Eq. (B.3)",
+    }
+
+
+def _vertical_slip(d: float, h: float, g: float, f: float) -> dict:
+    """F110 App. B.3 resistance terms shared by sand and rock."""
     hc = h + d / 2.0
     weight = g * h * d + g * d * d * (0.5 - math.pi / 8.0)
     shear = f * g * hc * hc
@@ -145,8 +154,44 @@ def sand_uplift_resistance(
         "shear_term_n_per_m": shear,
         "eq_b1_n_per_m": weight + shear,
         "eq_b3_n_per_m": (1.0 + f * hc / d) * g * hc * d,
-        "mobilisation_displacement_m": [MOBILISATION_FRACTION[0] * h, MOBILISATION_FRACTION[1] * h],
-        "basis": f"{F110} App. B.3.2 Eq. (B.1), App. B.3.3 Eq. (B.3)",
+    }
+
+
+def rock_uplift(
+    *,
+    pipe_outer_diameter_m: float,
+    cover_height_m: float,
+    submerged_unit_weight_n_per_m3: float,
+) -> dict:
+    """Screen a uniform rock fill with H measured from the crown, in SI units.
+
+    Assumed F110 Table B-2 locator (TO CONFIRM). The two 2010 papers
+    identified in data/buried_pipe_cover/sources.yml report the same bounds.
+    No extrapolation, sand mobilisation distance or design factor is applied.
+    """
+    d = _v.positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
+    h = _v.non_negative("cover_height_m", cover_height_m)
+    g = _v.positive("submerged_unit_weight_n_per_m3", submerged_unit_weight_n_per_m3)
+    ratio = _v.finite("H/D", h / d)
+    basis = (f"{F110} App. B.3, Eq. (B.1), (B.3) and Table B-2 (assumed, TO CONFIRM). "
+             "Rock bounds reported in OPT 2010 and OTC 20912, Table 1 of each")
+    result = {"model": "rock", "basis": basis, "h_over_d": ratio}
+    if not 2.0 <= ratio <= 8.0:
+        return {**result, "status": "not established",
+                "reason": "rock uplift requires 2 <= H/D <= 8"}
+
+    def bound(f: float) -> dict:
+        terms = _vertical_slip(d, h, g, f)
+        if not all(math.isfinite(x) and x > 0 for x in terms.values()):
+            raise ValueError("rock uplift terms must be finite and positive")
+        return {"uplift_factor": f, **terms}
+
+    low, high = bound(0.5), bound(0.8)
+    return {
+        **result, "status": "assumed", "low": low, "high": high,
+        "max_over_min": high["eq_b1_n_per_m"] / low["eq_b1_n_per_m"],
+        "safety_factor": "none applied (F110 Sec. 8.3). Download excludes shear.",
+        "notice": "Screening result. Verify with a qualified engineer before use.",
     }
 
 
