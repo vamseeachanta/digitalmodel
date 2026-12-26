@@ -81,6 +81,17 @@ citations:
     table: null
     source_class: "public_agency_report"
     reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44008-stdmet-1982-1995:
+    title: "Station 44008 (Nantucket) historical standard meteorological data, 1982 to 1995"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44008h1982, 44008h1983, 44008h1984, 44008h1985, 44008h1986, 44008h1987, 44008h1988, 44008h1989, 44008h1990, 44008h1991, 44008h1992, 44008h1993, 44008h1994, 44008h1995 (YY header, two-digit years)"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m) and DPD (dominant wave period, s, on a 0.1 s step in these files), at the positions named by each file's header line; hourly extract in data/wave_scatter/series/ndbc_44008_1982_1995_hourly.csv built by scripts/data/ndbc_stdmet_wave_hourly.py; MWD is 999 in every line; file sha256: a6cfa92b1792bfea7b95de3f19a6aabf48aca572f8a8ef5ebdfb7f62fa98b971 1982; f5dc7fed1283904d4d4a951075db0749894c1f9451254b6739c5cc61a998adb6 1983; 40751c91db18657206ed28a36565c6b3d81e510aed38450019df69ee08c6ef6e 1984; 4f038f1f1904a1b7efcdfb07caa1d4c3b87be69c4a48f09da63ff70c57951555 1985; 3c8dfc1dcbd098ff53ef565988ed39b721e313cab0259a983ec24390abf26317 1986; 97d85e866a78b6e16e7efd63beee48db859255613f90138b53462669e49b92e1 1987; 43254c6a31e5266aeb60a9768e6c6ebc1edf5f72fd827c0f0dc2aeca4b58861e 1988; aad99d41b12b4a51a6e98b2ad061edd4c0fecac1d26881f5d90f164c3ce48dee 1989; 604a1c3ac27b48ae4256cf1bcd3cc197e5779ef79acbfd9b3dd45cc8d90e74ea 1990; b98dd849c83ca666599d781f27382bbcfb30f4eed7f37df424e9d431497efec4 1991; 9336987f095d84f00657deeba921380fcfa8baa05f4553ecd3c971d4c3dc106b 1992; 0860b2ae2e78e571df1c1b9e705d46ca633a6530eae6b124f407428d5a2a87a1 1993; 42484910c689011ef6492510b6d591a001f482fae63f42c7e4fdaa1cbcdfcc15 1994; 549276cb640307be4313dda00c978e8d1f649570568a3472e5d2b9aaa7a63e26 1995"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
   ndbc-42002-stdmet-2019-2023:
     title: "Station 42002 (West Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
     publisher: "NOAA National Data Buoy Center"

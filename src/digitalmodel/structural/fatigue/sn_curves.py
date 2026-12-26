@@ -1020,10 +1020,21 @@ class SNDataFitting:
         """
         Fit power law S-N curve to test data
 
+        Ordinary least squares of log10 N on log10 S. Every row is taken as
+        a failure: run-outs are not recognised, so give failures only or
+        use ``digitalmodel.fatigue.fatlas_benchmark.fit_sn``, which treats
+        run-outs as right-censored lives. On failure-only data the two give
+        the same slope and intercept (#5433 D6).
+
         Parameters
         ----------
         test_data : pd.DataFrame
-            Test data with stress ranges and cycles to failure
+            Test data with stress ranges and cycles to failure. Each entry
+            of both numeric columns must be real, finite and above zero.
+            Supply at least three failures and two stress levels separated
+            by more than 1e-9 relative to the higher level. Invalid inputs,
+            an ambiguous column, a flat or rising fit, or a curve outside
+            floating-point range at the test stresses raise ``ValueError``.
         stress_col : str, default='stress_range'
             Column name for stress ranges
         cycles_col : str, default='cycles_to_failure'
@@ -1032,48 +1043,65 @@ class SNDataFitting:
         Returns
         -------
         curve : PowerLawSNCurve
-            Fitted S-N curve
+            Fitted S-N curve, ``fatigue_limit`` 0.0: failure-only data do
+            not establish an endurance limit. Life above 1e7 cycles is
+            capped at the ``PowerLawSNCurve`` default ``cutoff_cycles``.
         statistics : dict
             Fitting statistics
         """
+        if not isinstance(test_data, pd.DataFrame):
+            raise ValueError("test_data must be a DataFrame")
         if len(test_data) < 3:
             raise ValueError("Need at least 3 data points for curve fitting")
 
-        # Extract data
-        S = test_data[stress_col].values
-        N = test_data[cycles_col].values
-
-        # Remove invalid data
-        valid_mask = (S > 0) & (N > 0) & np.isfinite(S) & np.isfinite(N)
-        S = S[valid_mask]
-        N = N[valid_mask]
-
-        if len(S) < 3:
-            raise ValueError("Insufficient valid data points for fitting")
+        for col in (stress_col, cycles_col):
+            if not isinstance(col, str) or col not in test_data.columns:
+                raise ValueError(f"test_data has no column {col!r}")
+            if not isinstance(test_data[col], pd.Series):
+                raise ValueError(f"test_data column {col!r} must be unique")
+            if not pd.api.types.is_numeric_dtype(test_data[col]):
+                raise ValueError(f"{col} must be a numeric column, got {test_data[col].dtype}")
+        S = validate.finite_values(stress_col, test_data[stress_col].to_numpy())
+        N = validate.finite_values(cycles_col, test_data[cycles_col].to_numpy())
+        for col, values in ((stress_col, S), (cycles_col, N)):
+            if (values <= 0).any():
+                raise ValueError(f"{col} entries must be above zero")
+        # Stresses one rounding step apart, such as 0.1 * 3 and 0.3, are one level.
+        if np.isclose(S.min(), S.max(), rtol=1e-9, atol=0.0):
+            raise ValueError("Need at least 2 distinct stress ranges to fit a slope")
 
         # Log-log linear regression: log(N) = log(A) - m * log(S)
         log_S = np.log10(S)
         log_N = np.log10(N)
 
-        # Fit line
-        coeffs = np.polyfit(log_S, log_N, 1)
-        m = -coeffs[0]  # Slope (negative because N decreases with S)
-        log_A = coeffs[1]
-        A = 10 ** log_A
+        # Centered least squares, as in scipy.stats.linregress. A flat
+        # response has no inverse and constant lives also leave R² undefined.
+        x = log_S - log_S.mean()
+        y = log_N - log_N.mean()
+        cross = np.sum(x * y)
+        # Rounding log stresses can give a horizontal fit a tiny slope.
+        roundoff = np.finfo(float).eps * np.max(np.abs(log_S)) * np.sum(np.abs(y))
+        if np.ptp(log_N) == 0 or cross >= -roundoff:
+            raise ValueError(f"Fitted {cycles_col} must decrease as {stress_col} increases")
+        m = -cross / np.sum(x**2)
+        log_A = log_N.mean() + m * log_S.mean()
+        # Check the same product the curve evaluates before applying its cap.
+        with np.errstate(over="ignore", under="ignore", invalid="ignore"):
+            A = 10 ** log_A
+            fitted = A * S ** (-m)
+        if not (np.isfinite(fitted) & (fitted > 0)).all():
+            raise ValueError("Cannot represent fitted life at the test stress ranges")
 
         # Calculate statistics
         log_N_predicted = log_A - m * log_S
         residuals = log_N - log_N_predicted
 
-        r_squared = 1 - np.sum(residuals**2) / np.sum((log_N - np.mean(log_N))**2)
+        r_squared = 1 - np.sum(residuals**2) / np.sum(y**2)
         rmse = np.sqrt(np.mean(residuals**2))
 
-        # Estimate fatigue limit (if data spans wide enough range)
-        if np.max(N) / np.min(N) > 100:
-            # Use 10% quantile stress as rough fatigue limit estimate
-            fatigue_limit = np.percentile(S, 10)
-        else:
-            fatigue_limit = 0.0
+        # Every row failed, so no endurance limit is established. The former
+        # 10th-percentile estimate gave infinite life where specimens broke.
+        fatigue_limit = 0.0
 
         # Create fitted curve
         curve = PowerLawSNCurve(
