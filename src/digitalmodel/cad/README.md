@@ -26,9 +26,12 @@ Geometry is read from DXF modelspace, stereolithography (STL) meshes and Wavefro
 object (OBJ) meshes. Drawing (DWG) input is accepted only through a configured
 external converter producing DXF.
 
-STEP solid and IGES surface adapters are deferred. ISO 10303 exchange files are
-referred to as STEP; Initial Graphics Exchange Specification files are referred
-to as IGES. No geometry kernel is imported or invoked by these readers.
+The optional `cad` extra supplies Open CASCADE (OCCT) for STEP (.step, .stp)
+and IGES (.iges, .igs). The reader transfers shape roots, applies face
+placements and winding and returns indexed surface triangles. Vertex indices
+are local to each face before assembly. Closed solids and open surfaces share
+this representation. Analytic curves, annotations, independent wires and
+assembly metadata are outside the returned geometry.
 
 # 3. Basis and criteria
 
@@ -61,13 +64,14 @@ basis of `file`, `caller` or `file_and_caller`. Its scale is applied once; resul
 deduplicates exact-coordinate corners into shared point indices before unit
 conversion, so source corner numbering is not preserved. Face vertex order and
 winding are retained. No tolerance-based welding, triangulation or healing is
-performed by this interface.
+performed on STL or OBJ input.
 
 # 5. Supported formats
 
 The supported geometry is bounded explicitly. An unsupported DXF modelspace
 entity causes the complete read to fail; no partial drawing is returned.
 
+- STEP and IGES: triangulated faces. IGES model scale must be one.
 - DXF: POINT, LINE, straight LWPOLYLINE, straight two-dimensional or
   three-dimensional POLYLINE, and triangular or quadrilateral 3DFACE entities.
 - DXF exclusions: bulge arcs, width, thickness, fitted polylines, polygon meshes,
@@ -159,7 +163,7 @@ fidelity, design suitability and source authenticity are NOT_EVALUATED.
 
 The pre-flight checklist covers explicit unit basis, independent expected
 coordinates, refusal of unsupported geometry, optional dependencies, retained
-converter evidence and documented deferred formats. The synthetic triangle
+converter evidence and documented kernel limitations. The synthetic triangle
 schematic and comment controls are included in the accompanying HTML guide.
 
 ## 9.2 Sources and companion artifacts
@@ -179,13 +183,22 @@ schematic and comment controls are included in the accompanying HTML guide.
   [published distribution](https://pypi.org/project/meshio/5.3.5/).
 - [Commentable HTML guide](../../../docs/cad-reader/guide.html) and
   [change panel data](../../../docs/cad-reader/changes.json).
-- Synthetic validation: `tests/cad/`.
+- Synthetic validation in `tests/cad/` and `tests/integration/test_cad_exchange.py`.
 
 # 10. Further development
 
-Kernel-backed STEP solids and IGES surfaces are required before those formats
-are accepted. Separate adapters with synthetic kernel-generated reference shapes
-and independently checked unit handling are the next scope.
+STEP uses [OCCT STEPControl_Reader](https://dev.opencascade.org/doc/refman/html/class_s_t_e_p_control___reader.html)
+FileUnits and a millimetre transfer unit. Mixed length contexts are refused.
+The [IGES global section](https://dev.opencascade.org/doc/refman/html/class_i_g_e_s_data___global_section.html)
+provides the flag and unit name (IGES 5.3, parameters 14 and 15).
+A caller must supply missing units even when the kernel has a default.
+For example, `read_cad("part.step")` reads declared units and
+`read_cad("surface.igs", units="mm")` checks or supplies millimetres.
+
+The tessellation uses the installed OCCT `IMeshTools_Parameters` defaults.
+The tests use a closed box of volume 6 m³ and a translated open rectangle
+in inch and millimetre exports. Transfer failure or an unmeshed face stops
+the read. Curved-face accuracy and mesh convergence are not established.
 
 Curved DXF entities, block expansion, assembly metadata and converter fidelity
 checks remain separate extensions. Analysis-specific geometric criteria are
