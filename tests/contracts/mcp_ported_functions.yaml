@@ -468,6 +468,14 @@ functions:
     expected: 276.2803928966495
     source: website parity, lateral_pile_response "Soft clay, 1 m pile, 30 m, 100 kN at the mudline (the tool example)" (aceengineer-website tests/parity/mcp-parity/lateral_pile_response.json first case, generated from digitalmodel a815437f; scripts/mcp-parity/adapters/lateral_pile_response.py builds the spec). Engine output of the Matlock (1970) soft-clay p-y solution at the default numerics; a closed form is not established for this case, and the reference call also checks head displacement 0.005521512 m and the force and moment balances below 1e-3
 
+  - path: digitalmodel.geotechnical.spudcan_tool.spudcan_punch_through
+    tool: spudcan_punch_through
+    tool_file: mcp-server/tools/spudcan-punch-through.js
+    parameters: [diameter_m, area_m2, sand_thickness_m, interface_su_kpa, clay_gradient_kpa_m, sand_submerged_weight_kn_m3, clay_submerged_weight_kn_m3, relative_density, preload_kn, critical_state_friction_deg, log_crushing_strength_kpa, base_cone_angle_deg, depths_m, investigated_depth_m]
+    output: peak_load_kn
+    expected: 46460.502562083355
+    source: website parity, spudcan_punch_through "Hossain et al. (2019) Site 3 as catalogued by digitalmodel, 35,600 kN preload (the tool example)" (aceengineer-website tests/parity/mcp-parity/spudcan_punch_through.json first case, digitalmodel 14f57dc3; main 8fabc19c gives the same value); Hu et al. (2015) sand-over-clay peak at 0.588 m, the engine's value, not a hand value; the call also checks by hand that the post-peak drop is peak - interface = 46460.503 - 41651.824 = 4808.678 kN, that the preload utilisation is 35600 / 46460.503 = 0.76624, and that the punch-through flag is not raised because the preload does not reach the peak (field-case inputs from data/spudcan_penetration; digitalmodel#7321)
+
   - path: digitalmodel.geotechnical.suction_caisson_installation.suction_caisson_installation
     tool: suction_caisson_installation
     tool_file: mcp-server/tools/suction-caisson-installation.js
