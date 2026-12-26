@@ -538,10 +538,23 @@ def group_padeye() -> None:
         cases,
         [
             Member(mname, lambda c: mech(c).net_tension),
-            Member("lifting_lug/workflow.py:lug_checks(net_tension)", lambda c: lug(c, 1)),
             Member("lifting_lug/assessment.py:PlateGeometry.demands", lambda c: plate(c).net_tension),
         ],
         mname,
+    )
+
+    def effective_net(c):
+        width = min(2 * c["R"] - c["hole"], 8 * c["t"], 1.6 * c["hole"])
+        return c["P"] * 1000 / (width * c["t"])
+
+    d3 = "hand: AISC ASD (1989) D3 effective net section"
+    run(
+        group,
+        "net_tension_effective_area_D3",
+        cases,
+        [Member(d3, effective_net),
+         Member("lifting_lug/workflow.py:lug_checks(net_tension)", lambda c: lug(c, 1))],
+        d3,
     )
 
     def pad(c):

@@ -299,56 +299,6 @@ padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,46,
 padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,47,79.73115582013169,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
 padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,48,14.769125882789012,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
 padeye,net_tension_P_over_(W-Dh)t,lifting_lug/mechanics.py:plate_demands_mpa,49,58.55497894791929,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),0,568.0656119687178,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),1,23.342780075472216,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),2,89.10547701614229,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),3,495.95676126031077,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),4,14.107111046502872,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),5,10.273520714992685,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),6,1319.046025259,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),7,62.12034228949213,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),8,656.6901082527246,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),9,35.14713043757435,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),10,158.8757728630621,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),11,345.2562371124563,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),12,467.4188927740286,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),13,42.31886365321144,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),14,5.9577635196284255,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),15,23.581602483670224,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),16,20.21557957193686,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),17,16.908427425111746,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),18,241.60681234048488,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),19,812.531740524404,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),20,2109.661768146193,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),21,29.24999788275736,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),22,9.45631900622497,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),23,79.93245017012161,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),24,355.25251641572737,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),25,52.23133696707631,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),26,8.419601776416256,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),27,29.47297255052303,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),28,538.958400712907,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),29,120.98488772854043,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),30,218.76877834828738,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),31,11.906140291707752,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),32,13.907055346317975,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),33,112.37110976994356,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),34,3083.244117136306,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),35,43.04823118201407,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),36,47.75121833327254,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),37,8.59826297349644,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),38,20.47736199561899,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),39,216.61603581555477,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),40,691.98429428067,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),41,863.6790608283874,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),42,763.8955400160937,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),43,61.89709356236478,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),44,19.921984796602132,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),45,536.8161537536058,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),46,14.318971219037149,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),47,79.73115582013169,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),48,14.769125882789012,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
-padeye,net_tension_P_over_(W-Dh)t,lifting_lug/workflow.py:lug_checks(net_tension),49,58.55497894791929,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
 padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,0,568.0656119687178,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
 padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,1,23.342780075472216,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
 padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,2,89.10547701614229,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
@@ -399,6 +349,106 @@ padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demand
 padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,47,79.73115582013169,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
 padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,48,14.769125882789012,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
 padeye,net_tension_P_over_(W-Dh)t,lifting_lug/assessment.py:PlateGeometry.demands,49,58.55497894791929,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,0,568.0656119687178,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,1,23.342780075472216,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,2,89.10547701614229,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,3,495.95676126031077,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,4,21.253835904858153,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,5,10.273520714992685,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,6,1319.046025259,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,7,62.12034228949213,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,8,825.0376642191238,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,9,35.14713043757435,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,10,158.8757728630621,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,11,345.2562371124563,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,12,633.9522899689565,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,13,63.65618786302264,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,14,8.277907878077585,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,15,23.581602483670224,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,16,20.21557957193686,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,17,19.87173368209882,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,18,241.60681234048488,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,19,985.0070789152182,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,20,2109.661768146193,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,21,29.24999788275736,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,22,9.45631900622497,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,23,109.06134401020077,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,24,367.2333356813708,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,25,52.23133696707631,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,26,8.419601776416256,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,27,43.813660102465974,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,28,538.958400712907,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,29,120.98488772854043,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,30,304.15978077143996,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,31,14.125705573227776,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,32,16.970640851306843,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,33,150.33184283064847,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,34,3083.244117136306,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,35,43.04823118201407,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,36,59.27731417487396,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,37,12.832920730504451,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,38,20.867345621177254,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,39,216.61603581555477,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,40,691.98429428067,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,41,863.6790608283874,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,42,763.8955400160937,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,43,67.63894236735291,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,44,19.921984796602132,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,45,536.8161537536058,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,46,14.318971219037149,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,47,124.5746278041324,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,48,14.769125882789012,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,hand: AISC ASD (1989) D3 effective net section,49,58.55497894791929,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),0,568.0656119687178,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),1,23.342780075472216,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),2,89.10547701614229,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),3,495.95676126031077,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),4,21.253835904858153,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),5,10.273520714992685,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),6,1319.046025259,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),7,62.12034228949213,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),8,825.0376642191238,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),9,35.14713043757435,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),10,158.8757728630621,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),11,345.2562371124563,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),12,633.9522899689565,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),13,63.65618786302264,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),14,8.277907878077585,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),15,23.581602483670224,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),16,20.21557957193686,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),17,19.87173368209882,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),18,241.60681234048488,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),19,985.0070789152182,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),20,2109.661768146193,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),21,29.24999788275736,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),22,9.45631900622497,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),23,109.06134401020077,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),24,367.2333356813708,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),25,52.23133696707631,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),26,8.419601776416256,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),27,43.813660102465974,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),28,538.958400712907,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),29,120.98488772854043,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),30,304.15978077143996,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),31,14.125705573227776,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),32,16.970640851306843,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),33,150.33184283064847,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),34,3083.244117136306,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),35,43.04823118201407,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),36,59.27731417487396,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),37,12.832920730504451,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),38,20.867345621177254,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),39,216.61603581555477,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),40,691.98429428067,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),41,863.6790608283874,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),42,763.8955400160937,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),43,67.63894236735291,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),44,19.921984796602132,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),45,536.8161537536058,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),46,14.318971219037149,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),47,124.5746278041324,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),48,14.769125882789012,hand: AISC ASD (1989) D3 effective net section,0.000e+00
+padeye,net_tension_effective_area_D3,lifting_lug/workflow.py:lug_checks(net_tension),49,58.55497894791929,hand: AISC ASD (1989) D3 effective net section,0.000e+00
 padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,0,568.0656119687178,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
 padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,1,23.342780075472216,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00
 padeye,shear_tearout_P_over_2(R-Dh/2)t,lifting_lug/mechanics.py:plate_demands_mpa,2,89.10547701614229,lifting_lug/mechanics.py:plate_demands_mpa,0.000e+00

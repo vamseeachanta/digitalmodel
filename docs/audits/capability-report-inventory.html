@@ -23,6 +23,7 @@ code{overflow-wrap:anywhere}a{overflow-wrap:anywhere}section{margin:2rem 0}
 <tr><td>#3782</td><td>2026-12-21</td><td>Distinguish the pipeline capacity citation from the Part B pressure factors and separate screening from design editions. The assessment results and evidence status are unchanged.</td></tr>
 <tr><td>dmold4</td><td>2026-12-21</td><td>Reviewed runtime release labeling in the calm-water renderer; retained numerical evidence and qualification are unchanged.</td></tr>
 <tr><td>#2331</td><td>2026-12-21</td><td>Record explicit margin and rating semantics in the pipeline FFS decision payload (margin_label, derated_rating). The assessment results and evidence status are unchanged.</td></tr>
+<tr><td>FIX 065</td><td>2026-12-26</td><td>Add a padeye regression for integer load overflow. The synthetic report and its evidence status are unchanged.</td></tr>
 </tbody></table>
 <h2>Scope and method</h2>
 <p>Observation time: 2026-12-21T11:11:44+00:00. Source revision: <code>fbffdef691728c1616fbec4a750a7ae5676b6375</code>.</p>
@@ -109,7 +110,7 @@ code{overflow-wrap:anywhere}a{overflow-wrap:anywhere}section{margin:2rem 0}
 </ul><details><summary>Reviewed source digests (SHA-256)</summary><ul>
 <li><a href="../reports/padeye-lift-point-analysis.html">docs/reports/padeye-lift-point-analysis.html</a>: <code>72fa87b7be27807b51dd785441381245bc7ea8398892460154a0ae9163c23959</code></li>
 <li><a href="../../src/digitalmodel/lifting_lug/report.py">src/digitalmodel/lifting_lug/report.py</a>: <code>28e80f9643dd660cdc1e81e9cded3061db0bcb709ab60040939aedad8e3fbdcf</code></li>
-<li><a href="../../tests/lifting_lug/test_assessment.py">tests/lifting_lug/test_assessment.py</a>: <code>71fca544bdba226b4c99d5c542cf16a3832c7628fb04de002956e29feaaee20d</code></li>
+<li><a href="../../tests/lifting_lug/test_assessment.py">tests/lifting_lug/test_assessment.py</a>: <code>ee2d6564528fddbf894022d97baa2b69c825ef0934aa74f8881240ee35265040</code></li>
 <li><a href="../../tests/lifting_lug/test_report.py">tests/lifting_lug/test_report.py</a>: <code>b08518ca478814d33b793742761f54223d0caf0735873b91924cc0bb631a9171</code></li>
 </ul></details></section>
 <section id="pipeline-assessment"><h3>Pipeline fitness-for-service assessment</h3>

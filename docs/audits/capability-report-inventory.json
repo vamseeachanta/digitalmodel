@@ -60,7 +60,7 @@
       "tests/asset_integrity/test_pipeline_ffs_assessment.py": "2c0e4c815341c4c43d2ccb97a8583edcc4c9b41a195ab87794c1efa310c0bc69",
       "tests/hydrodynamics/diffraction/test_unit_box_benchmark.py": "0de9c11cf8db9e8fa4a156138b3d916f196cff98f36d01c34a66f9f241082e79",
       "tests/hydrodynamics/diffraction/test_unit_box_report_pipeline_labels.py": "43c37403e9b52b2911459ffd2473fdb2dd49dcb449732388a5165bc19325ba55",
-      "tests/lifting_lug/test_assessment.py": "71fca544bdba226b4c99d5c542cf16a3832c7628fb04de002956e29feaaee20d",
+      "tests/lifting_lug/test_assessment.py": "ee2d6564528fddbf894022d97baa2b69c825ef0934aa74f8881240ee35265040",
       "tests/lifting_lug/test_report.py": "b08518ca478814d33b793742761f54223d0caf0735873b91924cc0bb631a9171",
       "tests/solvers/openfoam/test_calm_water_study_committed_data.py": "b1211af28c3849556ca508efa01d7578966b7a0f7dd50702168a2490fb1aeae8",
       "tests/solvers/openfoam/test_calm_water_study_criteria.py": "1be7f089828f666c4063815c7d382b653c3b1f02dbf8fc1ec9cc7215104f8eee",
@@ -204,7 +204,7 @@
         "source_digests": {
           "docs/reports/padeye-lift-point-analysis.html": "72fa87b7be27807b51dd785441381245bc7ea8398892460154a0ae9163c23959",
           "src/digitalmodel/lifting_lug/report.py": "28e80f9643dd660cdc1e81e9cded3061db0bcb709ab60040939aedad8e3fbdcf",
-          "tests/lifting_lug/test_assessment.py": "71fca544bdba226b4c99d5c542cf16a3832c7628fb04de002956e29feaaee20d",
+          "tests/lifting_lug/test_assessment.py": "ee2d6564528fddbf894022d97baa2b69c825ef0934aa74f8881240ee35265040",
           "tests/lifting_lug/test_report.py": "b08518ca478814d33b793742761f54223d0caf0735873b91924cc0bb631a9171"
         },
         "test_paths": [
@@ -312,6 +312,11 @@
         "change": "Record explicit margin and rating semantics in the pipeline FFS decision payload (margin_label, derated_rating). The assessment results and evidence status are unchanged.",
         "date": "2026-12-21",
         "revision": "#2331"
+      },
+      {
+        "change": "Add a padeye regression for integer load overflow. The synthetic report and its evidence status are unchanged.",
+        "date": "2026-12-26",
+        "revision": "FIX 065"
       }
     ],
     "scope_roots": [
@@ -457,7 +462,7 @@
       "source_digests": {
         "docs/reports/padeye-lift-point-analysis.html": "72fa87b7be27807b51dd785441381245bc7ea8398892460154a0ae9163c23959",
         "src/digitalmodel/lifting_lug/report.py": "28e80f9643dd660cdc1e81e9cded3061db0bcb709ab60040939aedad8e3fbdcf",
-        "tests/lifting_lug/test_assessment.py": "71fca544bdba226b4c99d5c542cf16a3832c7628fb04de002956e29feaaee20d",
+        "tests/lifting_lug/test_assessment.py": "ee2d6564528fddbf894022d97baa2b69c825ef0934aa74f8881240ee35265040",
         "tests/lifting_lug/test_report.py": "b08518ca478814d33b793742761f54223d0caf0735873b91924cc0bb631a9171"
       },
       "test_paths": [
