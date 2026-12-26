@@ -191,8 +191,9 @@ def validate_scaled_mesh(
     * **bounding_box_ok** -- actual length, beam and draft each within 1%
       of target (relative difference below 0.01). Length is the X extent.
       Beam is the Y extent, or twice the largest Y for a mesh with a Y
-      symmetry plane. Draft is ``abs(z_min - waterline_z)``, the vertical
-      distance from the waterline to the lowest vertex; the default
+      symmetry plane. Draft is ``waterline_z - z_min``, the depth of the
+      lowest vertex below the waterline; a mesh whose lowest vertex is at
+      or above the waterline gives a draft <= 0 and fails. The default
       ``waterline_z = 0.0`` assumes the waterline is the plane z = 0.
     * **no_degenerate_panels** -- all panel areas exceed 1e-4 m^2.
     * **normals_consistent** -- every normal points outward: the dot product
@@ -218,7 +219,8 @@ def validate_scaled_mesh(
     Raises:
         TypeError: *mesh* is not a ``PanelMesh``, or a target dimension or
             *waterline_z* is not a real scalar.
-        ValueError: *waterline_z* is not finite.
+        ValueError: *waterline_z* is not finite, or *waterline_z* or a
+            target dimension is a number too large for a float.
     """
     if not isinstance(mesh, PanelMesh):
         raise TypeError(f"mesh must be a PanelMesh, got {type(mesh).__name__}")
@@ -231,7 +233,7 @@ def validate_scaled_mesh(
     bb_min, bb_max = mesh.bounding_box
 
     actual_length = float(bb_max[0] - bb_min[0])
-    actual_draft = float(abs(bb_min[2] - waterline))
+    actual_draft = float(waterline - bb_min[2])
 
     # Beam: if symmetric about Y, actual beam = 2 * max_y
     if mesh.symmetry_plane and "y" in (mesh.symmetry_plane or "").lower():

@@ -1,0 +1,201 @@
+{
+  "bolt_loads": {
+    "Ab": 9.056,
+    "Am": 8.242447995741,
+    "H": 23067.00885527,
+    "Hp": 9890.937594889,
+    "W_operating": 32957.94645015,
+    "W_seating": 172984.4799574,
+    "Wm1": 32957.94645015,
+    "Wm2": 164848.9599148
+  },
+  "bolt_spacing": {
+    "governing_utilization": 0.977693542378,
+    "seating_S_H": 29330.80627134,
+    "status": "pass"
+  },
+  "component_loads": {
+    "HD": 20106.19298297,
+    "HG": 9890.937594889,
+    "HT": 2960.815872291
+  },
+  "conditions": {
+    "operating": {
+      "J": 0.09413731178886,
+      "S_H": 5947.615032428,
+      "S_R": 1759.554518614,
+      "S_T": 1445.073702739,
+      "average_HR": 3853.584775521,
+      "average_HT": 3696.344367584
+    },
+    "seating": {
+      "J": 0.4523016797065,
+      "S_H": 28576.51464967,
+      "S_R": 8454.134170406,
+      "S_T": 6943.147734181,
+      "average_HR": 18515.32441004,
+      "average_HT": 17759.83119193
+    }
+  },
+  "factors": {
+    "Bsc": 1.026395508022,
+    "F": 0.90892,
+    "L": 1.046687257046,
+    "T": 1.765087116198,
+    "U": 6.877272145435,
+    "V": 0.550103,
+    "Y": 6.258331514047,
+    "Z": 3.245614035088,
+    "d": 24.36045226084,
+    "e": 0.2623826033359,
+    "f": 1.0,
+    "h0": 3.464101615138
+  },
+  "gasket": {
+    "G": 17.1376275643,
+    "b": 0.3061862178479
+  },
+  "governing": {
+    "check": "seating.S_H",
+    "n_checks": 13,
+    "status": "pass",
+    "utilization": 0.9525504883225
+  },
+  "inputs": {
+    "case": {
+      "bolts": {
+        "Sa": 20000.0,
+        "Sb": 20000.0,
+        "count": 16,
+        "diameter": 1.0,
+        "root_area": 0.566
+      },
+      "design": {
+        "E_operating": 27900000.0,
+        "E_seating": 27900000.0,
+        "P": 100.0,
+        "Sf_operating": 20000.0,
+        "Sf_seating": 20000.0,
+        "Sn_operating": 20000.0,
+        "Sn_seating": 20000.0,
+        "apply_bolt_spacing_correction": false,
+        "hub_stress_multiplier": 1.5,
+        "temperature_F": null
+      },
+      "flange_type": "integral",
+      "gasket": {
+        "b0": 0.375,
+        "inner_diameter": 16.25,
+        "m": 3.0,
+        "outer_diameter": 17.75,
+        "y": 10000.0
+      },
+      "geometry": {
+        "A": 22.0,
+        "B": 16.0,
+        "C": 20.25,
+        "g0": 0.75,
+        "g1": 0.75,
+        "h": 0.375,
+        "t": 1.75
+      },
+      "units": "US_customary"
+    },
+    "pressures_psi": [
+      100.0,
+      300.0,
+      500.0,
+      550.0,
+      600.0
+    ],
+    "published": {
+      "Ab": 9.056,
+      "Am": 8.242,
+      "M_operating": 55998.0,
+      "M_seating": 269196.0,
+      "T": 1.765,
+      "U": 6.877,
+      "Wm1": 32941.0,
+      "Wm2": 164849.0,
+      "Y": 6.258,
+      "Z": 3.246,
+      "operating": {
+        "J": 0.094,
+        "S_H": 5945.0,
+        "S_R": 1759.0,
+        "S_T": 1444.0
+      },
+      "seating": {
+        "J": 0.452,
+        "S_H": 28577.0,
+        "S_R": 8454.0,
+        "S_T": 6943.0
+      }
+    },
+    "taper_ratios": [
+      1.001,
+      1.00001,
+      1.0000001
+    ]
+  },
+  "moment_arms": {
+    "hD": 1.75,
+    "hG": 1.556186217848,
+    "hT": 1.840593108924
+  },
+  "moments": {
+    "operating": 56027.6357783,
+    "seating": 269196.0636113
+  },
+  "refusals": {
+    "P = 10**400": "design.P must be a finite number",
+    "bolts.count = 2": "bolts.count must be an integer >= 3",
+    "hub_stress_multiplier = 2.0": "hub_stress_multiplier must be 1.5 or 2.5 for the selected sketch",
+    "settings = []": "flange settings must be a mapping",
+    "temperature_F = true": "temperature_F must be finite or null if unreported"
+  },
+  "sweep": {
+    "100": {
+      "governing_check": "seating.S_H",
+      "status": "pass",
+      "utilization": 0.9525504883225
+    },
+    "300": {
+      "governing_check": "seating.S_H",
+      "status": "pass",
+      "utilization": 0.9525504883225
+    },
+    "500": {
+      "governing_check": "operating.S_H",
+      "status": "pass",
+      "utilization": 0.9912691720714
+    },
+    "550": {
+      "governing_check": "operating.S_H",
+      "status": "fail",
+      "utilization": 1.090396089279
+    },
+    "600": {
+      "governing_check": "operating.S_H",
+      "status": "fail",
+      "utilization": 1.189523006486
+    }
+  },
+  "taper_limit": {
+    "1.0000001": {
+      "F": 0.9089200063482,
+      "V": 0.5501033836464,
+      "f": 1.0
+    },
+    "1.0000100": {
+      "F": 0.9089198161848,
+      "V": 0.5501005628298,
+      "f": 1.0
+    },
+    "1.0010000": {
+      "F": 0.9089008263838,
+      "V": 0.5498188686371,
+      "f": 1.0
+    }
+  }
+}
