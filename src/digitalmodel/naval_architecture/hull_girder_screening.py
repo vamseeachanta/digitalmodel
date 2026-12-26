@@ -341,7 +341,7 @@ class FrameUtilization:
 class WaveLoads:
     """IACS UR S11 rule wave SF/BM envelopes along the hull (t / t·m units).
 
-    Closed-form rule values (kN / kN·m per UR S11 Rev.7 2010, 2.2.1-2.2.2)
+    Closed-form rule values (kN / kN·m per UR S11 Rev.10 Dec 2020, S11.2.2.1-S11.2.2.2)
     converted to tonnes-force / tonne-metres (``/ g``) so they combine
     directly with the still-water curves. ``x`` runs from the aft end of the
     rule length, matching the screening convention. Hogging / positive shear
@@ -352,7 +352,7 @@ class WaveLoads:
     length_m: float
     beam_m: float
     block_coefficient: float        # as supplied
-    rule_block_coefficient: float   # floored at 0.6 per S11 2.2.1
+    rule_block_coefficient: float   # floored at 0.6 per S11.2.2.1
     wave_coefficient: float
     hogging_t_m: tuple[float, ...]      # +Mwv(x), >= 0
     sagging_t_m: tuple[float, ...]      # -Mwv(x), <= 0
@@ -846,10 +846,10 @@ def rule_wave_loads(
 ) -> WaveLoads:
     """IACS UR S11 wave BM/SF envelopes sampled at the stations ``x``.
 
-    Wave bending moment (UR S11 Rev.7 2010, 2.2.1, distribution factor M of
-    Fig. 1): ``Mwv,hog(x) = +0.19 C L^2 B Cb M(x)``,
+    Wave bending moment (UR S11 Rev.10 Dec 2020, S11.2.2.1, distribution factor
+    M of Fig. 2): ``Mwv,hog(x) = +0.19 C L^2 B Cb M(x)``,
     ``Mwv,sag(x) = -0.11 C L^2 B (Cb + 0.7) M(x)`` (kN·m). Wave shear force
-    (2.2.2, factors F1/F2 of Figs. 2-3):
+    (S11.2.2.2, factors F1/F2 of Figs. 3-4):
     ``Fwv(+)(x) = +0.30 F1(x) C L B (Cb + 0.7)``,
     ``Fwv(-)(x) = -0.30 F2(x) C L B (Cb + 0.7)`` (kN). ``Cb >= 0.6`` (rule
     floor). Values are converted to t / t·m for combination with the

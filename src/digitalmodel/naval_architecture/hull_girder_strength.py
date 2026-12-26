@@ -36,7 +36,11 @@ from digitalmodel.common.limits import within_limit
 
 CODE_REFERENCE = "IACS UR S11 / S11A"
 
-# Permissible hull-girder bending stress numerator (N/mm^2): sigma_perm = 175/k.
+#: Edition of UR S11 the wave-load and permissible-stress formulas follow.
+S11_EDITION = "IACS UR S11 Rev.10 (Dec 2020)"
+
+# Permissible hull-girder bending stress numerator (N/mm^2): sigma_perm = 175/k
+# (UR S11 Rev.10 (Dec 2020), S11.3.1.1).
 _SIGMA_PERM_NUMERATOR = 175.0
 
 # IACS material factor k by specified minimum yield (N/mm^2).
@@ -72,7 +76,7 @@ def wave_length_applicable(length_m: float) -> bool:
 def wave_coefficient(length_m: float) -> float:
     """IACS UR S11 wave coefficient C for rule length ``length_m`` (m).
 
-    Piecewise by length per UR S11 (Rev.7, 2010), 2.2.1:
+    Piecewise by length per UR S11 Rev.10 (Dec 2020), S11.2.2.1:
     ``C = 10.75 - ((300 - L)/100)^1.5`` for ``90 <= L <= 300`` m,
     ``C = 10.75`` for ``300 < L <= 350`` m, and
     ``C = 10.75 - ((L - 350)/150)^1.5`` for ``350 < L <= 500`` m.
@@ -110,13 +114,13 @@ def _require_wave_length_applicable(length_m: float) -> None:
         )
 
 
-#: IACS UR S11 (Rev.7, 2010) 2.2.1: Cb is not to be taken less than 0.60 in
+#: IACS UR S11 Rev.10 (Dec 2020), S11.2.2.1: Cb is not to be taken less than 0.60 in
 #: the wave load formulae.
 MIN_RULE_BLOCK_COEFFICIENT = 0.60
 
 
 def rule_block_coefficient(block_coefficient: float) -> float:
-    """Block coefficient floored at 0.60 per IACS UR S11 2.2.1.
+    """Block coefficient floored at 0.60 per IACS UR S11 Rev.10, S11.2.2.1.
 
     The block coefficient is the displaced volume over ``L * B * T``, so a
     value above 1.0 cannot describe a hull and is refused, as are boolean,
@@ -138,7 +142,7 @@ def rule_block_coefficient(block_coefficient: float) -> float:
 def bending_distribution_factor(x_over_l: float) -> float:
     """IACS UR S11 distribution factor M for the wave bending moment.
 
-    Per UR S11 (Rev.7, 2010) 2.2.1, Fig. 1: ``M = 0`` at the ends,
+    Per UR S11 Rev.10 (Dec 2020), S11.2.2.1, Fig. 2: ``M = 0`` at the ends,
     ``M = 1.0`` between ``0.4 L`` and ``0.65 L`` from the aft end, linear
     between (``M = 2.5 x/L`` aft of ``0.4 L``; ``M = (1 - x/L)/0.35``
     forward of ``0.65 L``). ``x_over_l`` runs 0 (aft end of L) to 1.
@@ -171,7 +175,7 @@ def wave_bending_moment(length_m: float, beam_m: float,
                         require_rule_length: bool = False) -> WaveBendingMoment:
     """IACS UR S11 vertical wave bending moment amidships.
 
-    Per UR S11 (Rev.7, 2010) 2.2.1 (amidships, distribution factor M = 1):
+    Per UR S11 Rev.10 (Dec 2020), S11.2.2.1 (amidships, distribution factor M = 1):
     ``M_hog = +190 * C * L^2 * B * Cb * 1e-3`` (kN·m) and
     ``M_sag = -110 * C * L^2 * B * (Cb + 0.7) * 1e-3`` (kN·m), with
     ``Cb >= 0.6`` (rule floor, applied here). Values along the length follow
@@ -221,7 +225,7 @@ def shear_distribution_factor_f1(x_over_l: float,
                                  block_coefficient: float) -> float:
     """IACS UR S11 distribution factor F1 (positive wave shear force).
 
-    Per UR S11 (Rev.7, 2010) 2.2.2, Fig. 2 (x from the aft end of L):
+    Per UR S11 Rev.10 (Dec 2020), S11.2.2.2, Fig. 3 (x from the aft end of L):
     0 at the ends; ``1.59 Cb / (Cb + 0.7)`` between ``0.2 L`` and ``0.3 L``;
     0.7 between ``0.4 L`` and ``0.6 L``; 1.0 between ``0.7 L`` and
     ``0.85 L``; linear between. ``Cb >= 0.6`` (rule floor, applied here).
@@ -239,7 +243,7 @@ def shear_distribution_factor_f2(x_over_l: float,
                                  block_coefficient: float) -> float:
     """IACS UR S11 distribution factor F2 (negative wave shear force).
 
-    Per UR S11 (Rev.7, 2010) 2.2.2, Fig. 3 (x from the aft end of L):
+    Per UR S11 Rev.10 (Dec 2020), S11.2.2.2, Fig. 4 (x from the aft end of L):
     0 at the ends; 0.92 between ``0.2 L`` and ``0.3 L``; 0.7 between
     ``0.4 L`` and ``0.6 L``; ``1.73 Cb / (Cb + 0.7)`` between ``0.7 L`` and
     ``0.85 L``; linear between. ``Cb >= 0.6`` (rule floor, applied here).
@@ -278,10 +282,10 @@ def wave_shear_force(length_m: float, beam_m: float, block_coefficient: float,
                      x_over_l: float) -> WaveShearForce:
     """IACS UR S11 vertical wave shear force at position ``x_over_l``.
 
-    Per UR S11 (Rev.7, 2010) 2.2.2:
+    Per UR S11 Rev.10 (Dec 2020), S11.2.2.2:
     ``F_wv(+) = +0.30 * F1 * C * L * B * (Cb + 0.7)`` (kN) and
     ``F_wv(-) = -0.30 * F2 * C * L * B * (Cb + 0.7)`` (kN), with the
-    distribution factors of Figs. 2 and 3
+    distribution factors of Figs. 3 and 4
     (:func:`shear_distribution_factor_f1` / ``_f2``) and ``Cb >= 0.6``
     (rule floor, applied here). ``x_over_l`` runs 0 (aft end of L) to 1.
     """
@@ -370,7 +374,10 @@ def material_factor_k(yield_mpa: float) -> float:
 
 
 def permissible_stress(yield_mpa: float) -> float:
-    """IACS permissible hull-girder bending stress ``175 / k`` (MPa)."""
+    """IACS permissible hull-girder bending stress ``175 / k`` (MPa).
+
+    Per UR S11 Rev.10 (Dec 2020), S11.3.1.1.
+    """
     return _SIGMA_PERM_NUMERATOR / material_factor_k(yield_mpa)
 
 
