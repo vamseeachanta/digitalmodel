@@ -61,7 +61,8 @@ class TreeEntry:
         positive finite real bores, rating, envelope and dry mass; finite real
         wet mass and temperature limits (lower <= upper); an integer valve
         count of at least one. NumPy real scalars are stored as Python numbers.
-        Booleans, None, complex, masked, dates and text numbers are refused.
+        Booleans, None, complex, masked, dates, times (np.timedelta64 too)
+        and text numbers are refused.
         """
         if not _text("key", self.key).strip():
             raise ValueError("key must not be blank")
@@ -88,7 +89,8 @@ class TreeEntry:
         if values["temperature_range_c"][0] > values["temperature_range_c"][1]:
             raise ValueError("temperature limits are reversed")
         count = self.valve_count
-        if isinstance(count, (bool, np.bool_)) or not isinstance(count, (int, np.integer)):
+        if isinstance(count, (bool, np.bool_, np.timedelta64)) or not isinstance(
+            count, (int, np.integer)):
             raise TypeError(f"valve_count must be an integer, got {count!r}")
         if count < 1:
             raise ValueError("valve_count must be at least one")

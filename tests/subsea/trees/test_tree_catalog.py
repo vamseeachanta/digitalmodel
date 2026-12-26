@@ -96,7 +96,9 @@ def test_entry_refuses_non_real_tuple_items(field, index, value):
         fixture_entry(**{field: tuple(items)})
 
 
-@pytest.mark.parametrize("value", [True, np.bool_(True), 4.0, 1.5, "4", None])
+@pytest.mark.parametrize("value", [True, np.bool_(True), 4.0, 1.5, "4", None,
+                                   np.timedelta64(4), np.timedelta64(4, "s"),
+                                   np.timedelta64(4, "ns"), np.timedelta64(0, "s")])
 def test_valve_count_refuses_non_integers(value):
     with pytest.raises(TypeError):
         fixture_entry(valve_count=value)

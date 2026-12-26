@@ -25,10 +25,10 @@ the well temperature range and a sourced catalogue entry.
 | `series_pressure_drop` | Common U.S. gal/min, valve coefficients and specific gravity to total loss in psi | [src/digitalmodel/subsea/trees/pressure_control.py:L124-L134] |
 | `ChokeFlow` | U.S. gal/min, effective differential (psi) and regime | [src/digitalmodel/subsea/trees/pressure_control.py:L138-L143] |
 | `liquid_choke_flow` | Absolute pressures, Cv, specific gravity and limiting psi to capped flow | [src/digitalmodel/subsea/trees/pressure_control.py:L146-L163] |
-| `TreeEntry` | Equipment geometry (m), mass (kg), rating (Pa), range (°C) and source | [src/digitalmodel/subsea/trees/tree_catalog.py:L40-L100] |
-| `TreeCatalog` | Immutable collection with unique keys | [src/digitalmodel/subsea/trees/tree_catalog.py:L103-L137] |
-| `TreeCatalog.get` | Stable key to one entry or KeyError | [src/digitalmodel/subsea/trees/tree_catalog.py:L117-L122] |
-| `TreeCatalog.select` | Orientation, minimum bore (m) and pressure (Pa) to matching entries | [src/digitalmodel/subsea/trees/tree_catalog.py:L124-L137] |
+| `TreeEntry` | Equipment geometry (m), mass (kg), rating (Pa), range (°C) and source | [src/digitalmodel/subsea/trees/tree_catalog.py:L40-L102] |
+| `TreeCatalog` | Immutable collection with unique keys | [src/digitalmodel/subsea/trees/tree_catalog.py:L105-L139] |
+| `TreeCatalog.get` | Stable key to one entry or KeyError | [src/digitalmodel/subsea/trees/tree_catalog.py:L119-L124] |
+| `TreeCatalog.select` | Orientation, minimum bore (m) and pressure (Pa) to matching entries | [src/digitalmodel/subsea/trees/tree_catalog.py:L126-L139] |
 
 Table 1. Public definitions and their implementation.
 
