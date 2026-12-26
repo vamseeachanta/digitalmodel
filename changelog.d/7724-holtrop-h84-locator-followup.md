@@ -1,0 +1,1 @@
+- `hull_resistance_holtrop`: the H84 locator now names section 2 and the reprint it was read in; every input is checked with `digitalmodel.common.validate` before the speed loop (follow-up to #7724).
