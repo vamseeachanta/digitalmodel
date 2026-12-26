@@ -1,0 +1,1 @@
+- The FPSO mooring workflow checks that vessel length, beam, draft, freeboard and displacement are finite positive numbers before conversion. It names the invalid field and rejects a boolean draft that previously became 1 m. It also rejects invalid fairlead radii and non-finite loads (#8571 item 1).

@@ -1,0 +1,1 @@
+- Spudcan stiff-clay-crust-over-soft-clay punch-through screen with a two-factor method spread, optional crust cone correction and an MCP-ready `spudcan_clay_crust_punch_through` function (part of #7713).

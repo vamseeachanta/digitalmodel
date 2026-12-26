@@ -318,18 +318,18 @@ class AqwaReader:
 
     @staticmethod
     def _numeric_row(df, row):
-        try:
-            [float(item) for item in df.iloc[row]]
-        except (TypeError, ValueError):
-            return False
-        return True
+        """False only for a row with a text cell and no cell that converts."""
+        cells = [str(item).strip() for item in df.iloc[row] if not pd.isna(item)]
+        cells = [item for item in cells if item]
+        return not cells or any(_converts(item) for item in cells)
+
 
     def _read_stdout_table(self, input_file, stdout_output, category):
         """Read AqwaReader stdout and refuse a layout other than STDOUT_LAYOUT.
 
         Accepts non-empty ``bytes`` only. Raises ``TypeError`` for any other
         type and ``ValueError`` for a missing marker, an empty label, or a
-        column header or trailer row that is missing or numeric.
+        column header or trailer row that is missing or holds a number.
         """
         if not isinstance(stdout_output, (bytes, bytearray)) or not stdout_output:
             raise TypeError(
@@ -507,3 +507,12 @@ STDOUT_LAYOUT = (
     "labels, row 5 column header, then at least one data row and one "
     "trailer row; AQWA version not established"
 )
+
+
+def _converts(cell):
+    """Return True when ``float()`` reads the cell (#7189 after-merge read)."""
+    try:
+        float(cell)
+    except (TypeError, ValueError):
+        return False
+    return True
