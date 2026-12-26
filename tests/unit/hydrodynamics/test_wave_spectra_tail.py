@@ -251,19 +251,21 @@ def test_catalog_response_grid_golden(monkeypatch):
     catalog = HullCatalog()
     monkeypatch.setattr(catalog, "get_hull", lambda _: None)
     sea = SeaStateDefinition(significant_height=3.0, peak_period=6.0)
-    # On the 8 rad/s response grid (#4094, PRO-93), 5.7 % of the wave m0 lies above
+    # Integrating to the actual band edge, 5.9 % of the wave m0 lies above
     # the RAO's 2 rad/s, so the default 5 % coverage limit refuses this case. The
     # legacy 2.0 rad/s grid renormalised that energy into the band (heave Hs/2 = 1.5).
-    with pytest.raises(ValueError, match="5.7% of the wave-spectrum m0 uncovered"):
+    with pytest.raises(ValueError, match=r"5\.9% of the wave-spectrum m0 uncovered"):
         catalog.compute_motions("synthetic", sea, rao)
     motion = catalog.compute_motions("synthetic", sea, rao, max_uncovered_m0_fraction=0.06)
     acceleration = catalog.compute_accelerations(
         "synthetic", sea, rao, (100, 0, 10), (50, 0, 5), max_uncovered_m0_fraction=0.06)
-    # 2*sqrt(m0 over 0.1-2.0 rad/s) by a plain trapezoid of S on the grid is 1.45540;
-    # the RAO's linear ramp at 0.1 rad/s gives the small difference.
-    assert motion.significant_values["heave_sig"] == pytest.approx(1.4562647081370645, rel=1e-9)
+    # Independent JONSWAP quadrature on 0.02-8 rad/s (step 0.001) with
+    # 128 subdivisions of 0.1-2 added by linear interpolation of S.
+    # Integral ratios to total m0 are 0.941422394733 for m0 and
+    # 2.301987073248 for m4. Vertical gain is abs(1 - 50*0.5) = 24.
+    assert motion.significant_values["heave_sig"] == pytest.approx(1.5 * np.sqrt(0.941422394733), rel=1e-9)
     assert motion.significant_values["heave_sig"] == pytest.approx(1.45540, rel=1e-3)
-    assert acceleration["vertical"] == pytest.approx(54.83246308541055, rel=1e-9)
+    assert acceleration["vertical"] == pytest.approx(36 * np.sqrt(2.301987073248), rel=1e-9)
 
 
 def test_inverse_moment_accepts_integer_frequency_grids():

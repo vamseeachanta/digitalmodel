@@ -533,7 +533,11 @@ def test_repeatability_limits_are_visible_and_retained_in_metadata():
                  "does not discriminate", "face-centre quadrature",
                  "beam-sea roll is not mesh-qualified"):
         assert text in html
-    assert "uses 0.5%" in html
+    # Revision 4. The difference between 1460 and 3285 panels at 1.32 rad/s
+    # is 0.006762974637 - 0.006639392336. Round bound usage upwards.
+    assert "Matched box heave uses 0.6%" in html
+    assert "Finest-pair heave change uses 0.7%" in html
+    assert "finest-pair change is 0.0001236 m/m" in html
     assert "0.03 %" in revisions[2]["change"]
     assert "cause is not established" in revisions[2]["change"]
     environment = revisions[2]["rebuild_environment"]

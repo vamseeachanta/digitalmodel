@@ -200,6 +200,10 @@ class GeometryQualityChecker:
         """
         if not len(panels):
             return 0, []
+        # Mesh handlers strip triangle sentinels. Mixed rows need a fourth
+        # corner for the diagonal formula, coincident with the third.
+        if not isinstance(panels, np.ndarray):
+            panels = [(*p, p[-1]) if len(p) == 3 else p for p in panels]
         vertices = nodes[np.asarray(panels)]
         diagonals = np.cross(
             vertices[:, 2] - vertices[:, 0], vertices[:, -1] - vertices[:, 1]
