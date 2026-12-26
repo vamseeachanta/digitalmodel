@@ -18,6 +18,7 @@ References:
 """
 
 import math
+from decimal import Decimal
 from enum import Enum
 from numbers import Integral, Real
 from typing import Dict, List, Optional, Tuple
@@ -26,7 +27,6 @@ import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from digitalmodel.common import validate
-from digitalmodel.common.limits import within_limit
 from digitalmodel.viv_lock_in_bands import (  # noqa: F401  (re-exported names)
     CF_LOCK_IN_VR_HIGH_MASS_RATIO,
     CF_LOCK_IN_VR_LOW_MASS_RATIO,
@@ -234,16 +234,16 @@ class VIVScreeningInput(_PhysicalInputs):
             Dict with reduced velocity and lock-in assessment.
         """
         natural_freq = _finite_argument("natural_freq", natural_freq, positive=True)
-        vr = self.current_speed / (natural_freq * self.outer_diameter)
+        # Preserve decimal boundary inputs such as 0.3 / (1.5 * 0.2)
+        # without widening the band to adjacent out-of-range speeds.
+        vr = float(Decimal(str(self.current_speed)) /
+                   (Decimal(str(natural_freq)) * Decimal(str(self.outer_diameter))))
         _finite_argument("reduced_velocity", vr)
 
-        cf_lock_in = (
-            self.current_speed > 0 and within_limit(self.lock_in_vr_range[0], vr)
-            and within_limit(vr, self.lock_in_vr_range[1])
-        )
+        cf_lock_in = self.current_speed > 0 and self.lock_in_vr_range[0] <= vr <= self.lock_in_vr_range[1]
         il_lock_in = (
-            within_limit(IL_LOCK_IN_VR[0], vr) and within_limit(vr, IL_LOCK_IN_VR[1])
-            and within_limit(self.stability_parameter, IL_LOCK_IN_KS_MAX)
+            IL_LOCK_IN_VR[0] <= vr <= IL_LOCK_IN_VR[1]
+            and self.stability_parameter <= IL_LOCK_IN_KS_MAX
         )
 
         shedding = self.shedding_details

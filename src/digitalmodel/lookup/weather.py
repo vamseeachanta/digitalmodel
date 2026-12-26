@@ -381,8 +381,11 @@ def persistence_cell(hs_limit_m: float, duration_h: float, contingency_h: float)
 
 def tool_cell(hs_limit_m: float, duration_h: float, contingency_h: float) -> dict:
     """One cell of ``persistence_tool``: the 300-point 3-hourly excerpt (:data:`TOOL_EXCERPT`)."""
-    return _window_cell(_tool_series(), hs_limit_m, duration_h, contingency_h,
-                        float(TOOL_EXCERPT["step_hours"]))
+    row = _window_cell(_tool_series(), hs_limit_m, duration_h, contingency_h,
+                       float(TOOL_EXCERPT["step_hours"]))
+    # Match the captured Deckhand table's display precision for this excerpt.
+    row["mean_window_h"] = round(row["mean_window_h"], 1)
+    return row
 
 
 def access_cell(hs_limit_m: float, tp_limit_s: float, task_h: float, alpha: float) -> dict:

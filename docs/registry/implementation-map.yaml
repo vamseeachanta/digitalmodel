@@ -1119,7 +1119,7 @@ families:
     signals: *abfbf37eaef
     relation: independent
     module: &a595831fd2c orcaflex/pipelay_analysis.py
-    file_sha256: 3c2b0e7fd96af6fe0044ae52312181103f3196443f5dc90bd56d3ccadab08d92
+    file_sha256: 5f69bf9ae4ee5c5dca7ea247177d3c1990271b1b04190788c0f4aee94d416300
     defects:
     - issue: 2050
       affected: not_applicable
@@ -1133,7 +1133,7 @@ families:
     signals: *a174aef9efa
     relation: independent
     module: orcaflex/riser_config.py
-    file_sha256: 27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326
+    file_sha256: 9e01211bd3f4c23b09915e76b8331c40eb62e4d02b2d229fb0268b601f84ba9e
     defects:
     - issue: 2050
       affected: not_applicable
@@ -3786,7 +3786,7 @@ families:
     signals: *ac227a1b9d3
     relation: independent
     module: *a595831fd2c
-    file_sha256: 3c2b0e7fd96af6fe0044ae52312181103f3196443f5dc90bd56d3ccadab08d92
+    file_sha256: 5f69bf9ae4ee5c5dca7ea247177d3c1990271b1b04190788c0f4aee94d416300
     body_sha256: b9507e2f62261de69a949dca3828f42b5df554bec87c78e8e887cf01a10bea3d
   - path: *af346a9131f
     symbol: *ae2fcc2dd48
@@ -3796,47 +3796,47 @@ families:
     signals: *ac227a1b9d3
     relation: independent
     module: orcaflex/riser_config.py
-    file_sha256: 27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326
+    file_sha256: 9e01211bd3f4c23b09915e76b8331c40eb62e4d02b2d229fb0268b601f84ba9e
     body_sha256: 16efd1592a9581fbb2bb0f6199dc0b858c65fc69ecc33655647c0ca30f42f7d9
   - path: *af346a9131f
     symbol: TTRDesignInput.calculate_stroke
-    line: 346
-    kind: function
-    what: *a4cbd82cf2b
-    signals: *ab91de4efe6
-    relation: independent
-    module: orcaflex/riser_config.py
-    file_sha256: 27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326
-    body_sha256: 2653587558cd80b31934da689ad88710c8c006bd3ebd3a8a4d2bd3acebf51dac
-  - path: *af346a9131f
-    symbol: TTRDesignInput.calculate_top_tension
-    line: 384
-    kind: function
-    what: *a4cbd82cf2b
-    signals: *ac227a1b9d3
-    relation: independent
-    module: orcaflex/riser_config.py
-    file_sha256: 27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326
-    body_sha256: e1d4c655152cf26037082c3b91d8ee39e5a0b11c998066cd1e6ee5511f09d575
-  - path: src/digitalmodel/orcaflex/riser_input_schema.py
-    symbol: _TopTensionedInput.to_legacy
-    line: 293
-    kind: function
-    what: *a4cbd82cf2b
-    signals: *ab91de4efe6
-    relation: independent
-    module: orcaflex/riser_input_schema.py
-    file_sha256: c7d5b9fedb3c401bc97dccd7932eeec66830f0fe9330f658bea3185fffb2af29
-    body_sha256: 6fa571ffe777a451f98c8a416800f46f1bcd311da4220af708546032c0a5e6c2
-  - path: src/digitalmodel/orcaflex/viv_screening.py
-    symbol: BeamProperties.natural_frequency
     line: 341
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
+    module: orcaflex/riser_config.py
+    file_sha256: 9e01211bd3f4c23b09915e76b8331c40eb62e4d02b2d229fb0268b601f84ba9e
+    body_sha256: 4e374a173ce9512cd1f9673129b1bd998efd9c0c2bb437536193fc7241f83b3b
+  - path: *af346a9131f
+    symbol: TTRDesignInput.calculate_top_tension
+    line: 379
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
+    module: orcaflex/riser_config.py
+    file_sha256: 9e01211bd3f4c23b09915e76b8331c40eb62e4d02b2d229fb0268b601f84ba9e
+    body_sha256: 085a9529691399540d07713a5944209674405dc6f230374346a5235b4bc6bdcf
+  - path: src/digitalmodel/orcaflex/riser_input_schema.py
+    symbol: _TopTensionedInput.to_legacy
+    line: 294
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
+    module: orcaflex/riser_input_schema.py
+    file_sha256: 2f22e274b7939de6a4371423d5894f143b8abd1661404cb57ad123183af05dee
+    body_sha256: 6fa571ffe777a451f98c8a416800f46f1bcd311da4220af708546032c0a5e6c2
+  - path: src/digitalmodel/orcaflex/viv_screening.py
+    symbol: BeamProperties.natural_frequency
+    line: 356
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ab91de4efe6
+    relation: independent
     module: orcaflex/viv_screening.py
-    file_sha256: 8026bea81f31521b48e9d37b1f3b23ec124000d6f51864a335e6a42997634de1
+    file_sha256: a65095fb7298580ace826506baff2cd615af4c72ed0f622aa993716d0d62b3fb
     body_sha256: f75fd72f7c7c46efb5226b62962892083baada6025f4563d5e1d0461deb23710
   - path: &a065d851614 src/digitalmodel/parametric/generate.py
     symbol: _code_check_utilisation
@@ -24626,7 +24626,7 @@ families:
     signals: *a9f5c42b015
     relation: independent
     module: orcaflex/riser_config.py
-    file_sha256: 27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326
+    file_sha256: 9e01211bd3f4c23b09915e76b8331c40eb62e4d02b2d229fb0268b601f84ba9e
     table_name: PIPE_GRADES
   - path: *af346a9131f
     symbol: RiserPipeProperties.steel_mass_per_m
@@ -24636,7 +24636,7 @@ families:
     signals: *a9f5c42b015
     relation: independent
     module: orcaflex/riser_config.py
-    file_sha256: 27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326
+    file_sha256: 9e01211bd3f4c23b09915e76b8331c40eb62e4d02b2d229fb0268b601f84ba9e
     body_sha256: d9c47cee352a14c1b8cbbdad1fabc2b4d03cc91c809672f2bb0dd5e09fd2a3b4
   - path: *af346a9131f
     symbol: RiserPipeProperties.bending_stiffness
@@ -24646,7 +24646,7 @@ families:
     signals: *a9f5c42b015
     relation: independent
     module: orcaflex/riser_config.py
-    file_sha256: 27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326
+    file_sha256: 9e01211bd3f4c23b09915e76b8331c40eb62e4d02b2d229fb0268b601f84ba9e
     body_sha256: 613c866c427a79b7f10783d92abe31509d7f79824f3ece5b02115cbfb4756884
   - path: *af346a9131f
     symbol: RiserPipeProperties.axial_stiffness
@@ -24656,7 +24656,7 @@ families:
     signals: *a9f5c42b015
     relation: independent
     module: orcaflex/riser_config.py
-    file_sha256: 27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326
+    file_sha256: 9e01211bd3f4c23b09915e76b8331c40eb62e4d02b2d229fb0268b601f84ba9e
     body_sha256: 770b8d5d128dbed6436405a81f368e77ba4c6270b31689ea13395aa379c62653
   - path: *a2f82307e90
     symbol:
@@ -26876,22 +26876,22 @@ families:
   implementations:
   - path: src/digitalmodel/orcaflex/postprocessor.py
     symbol: fit_gumbel
-    line: 243
+    line: 237
     kind: function
     what: Fits a maximum-type Gumbel distribution by maximum likelihood and returns quantiles.
     relation: independent
     module: orcaflex/postprocessor.py
-    file_sha256: 9045028cd751ae8b88aa58dec23a5b646d2c34912feb1fd800719216f7c6b9b3
+    file_sha256: 8eee5672e3e40bb07943558551fa22315ffba2c7d603ee4e75daaa512a8ea4a5
     body_sha256: fdc5c90c838f8dd198842bcaab43fc6b9d0695153db56eb7b7a986edc75c1f0e
     signals: []
   - path: src/digitalmodel/orcaflex/postprocessor.py
     symbol: fit_weibull
-    line: 289
+    line: 283
     kind: function
     what: Estimates Weibull shape, location and scale with degeneracy checks; distinct from zero-location fits.
     relation: independent
     module: orcaflex/postprocessor.py
-    file_sha256: 9045028cd751ae8b88aa58dec23a5b646d2c34912feb1fd800719216f7c6b9b3
+    file_sha256: 8eee5672e3e40bb07943558551fa22315ffba2c7d603ee4e75daaa512a8ea4a5
     body_sha256: 6e113509970cf47d2989543a0c88be11a50d8f546feb0c377f3697239b4d9477
     signals: []
   - path: src/digitalmodel/hydrodynamics/river_currents/extremes.py
@@ -27677,17 +27677,17 @@ families:
     what: Calculates flexible-line equilibrium, derived top tension and sagbend strain.
     relation: independent
     module: orcaflex/pipelay_analysis.py
-    file_sha256: 3c2b0e7fd96af6fe0044ae52312181103f3196443f5dc90bd56d3ccadab08d92
+    file_sha256: 5f69bf9ae4ee5c5dca7ea247177d3c1990271b1b04190788c0f4aee94d416300
     body_sha256: b9507e2f62261de69a949dca3828f42b5df554bec87c78e8e887cf01a10bea3d
     signals: []
   - path: src/digitalmodel/orcaflex/pipelay_analysis.py
     symbol: LayOperability.generate_operability_table
-    line: 373
+    line: 374
     kind: function
     what: Samples the lay rate at successive significant wave heights.
     relation: delegate
     module: orcaflex/pipelay_analysis.py
-    file_sha256: 3c2b0e7fd96af6fe0044ae52312181103f3196443f5dc90bd56d3ccadab08d92
+    file_sha256: 5f69bf9ae4ee5c5dca7ea247177d3c1990271b1b04190788c0f4aee94d416300
     body_sha256: 4f78e49ed648e8ee674b430a5603accabe0647545ab5ac66de9110a13a2a3ee9
     signals: []
     delegates_to:
@@ -27700,17 +27700,17 @@ families:
     what: Applies the laying and optional welding limits and calculates rate degradation.
     relation: independent
     module: orcaflex/pipelay_analysis.py
-    file_sha256: 3c2b0e7fd96af6fe0044ae52312181103f3196443f5dc90bd56d3ccadab08d92
-    body_sha256: 587e3e192459c42ed78261e500dbd198e8044725cdb6cb110d90ae68182439ae
+    file_sha256: 5f69bf9ae4ee5c5dca7ea247177d3c1990271b1b04190788c0f4aee94d416300
+    body_sha256: 5d9d72d7caeae5b3524638fea76386b16b45d56fb7733653bfaac94c30f1c4b0
     signals: []
   - path: src/digitalmodel/orcaflex/pipelay_analysis.py
     symbol: calculate_stinger_radius
-    line: 387
+    line: 388
     kind: function
     what: Calculates minimum radius from pipe diameter and allowable overbend strain.
     relation: independent
     module: orcaflex/pipelay_analysis.py
-    file_sha256: 3c2b0e7fd96af6fe0044ae52312181103f3196443f5dc90bd56d3ccadab08d92
+    file_sha256: 5f69bf9ae4ee5c5dca7ea247177d3c1990271b1b04190788c0f4aee94d416300
     body_sha256: 18bc8c714d9a5a316a1aff674f3efe50eb0ca83ac884dbd96524bf5dcb4188cb
     signals: []
   identical_groups: []
@@ -27855,8 +27855,8 @@ families:
     what: Returns the cited legacy safety-class factor for a selected class, or a positive finite override.
     relation: independent
     module: riser_database/code_check_getters.py
-    file_sha256: 065dc869b8c1a8a7f19cc25ade9ae2cfef6184b03e9302b23d3816d6da7df673
-    body_sha256: d5e88e3fdf2abc78a20183790ddf2e5282297a31c6034f79be709eab89d22ce5
+    file_sha256: 47ca67e7c19b02fe187badc947d9dcc5ecb78c7c80ce50ede54c011ee4a5b23f
+    body_sha256: 73882ab5ed1e8faa6daf40ba5a749b60bbd5605e6312ff3c05bd1a0d60e7d885
     signals: []
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_amjig_envelope_criteria
@@ -28382,8 +28382,8 @@ other_defects:
   family: extreme-statistics
   path: src/digitalmodel/orcaflex/postprocessor.py
   symbol: fit_weibull
-  line: 289
-  evidence: src/digitalmodel/orcaflex/postprocessor.py:L289-L353
+  line: 283
+  evidence: src/digitalmodel/orcaflex/postprocessor.py:L283-L347
   what: Current source estimates shape, location and scale; the issue describes an earlier fixed-location implementation. Statistical qualification and issue resolution are NOT_EVALUATED by this inventory change.
   status: not_checked
 seed_verification:
@@ -37900,7 +37900,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcaflex/synthetic_rope_design.py
   symbol: axial_stiffness_for_load_history
-  line: 277
+  line: 281
   families:
   - *a60c0aff48e
   disposition: needs_review
@@ -38446,14 +38446,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/drilling_riser_bridge.py
   symbol: source_tensioner_geometry
-  line: 74
+  line: 78
   families:
   - *ad7fa84c98c
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/drilling_riser_stackups.py
   symbol: source_tensioners
-  line: 139
+  line: 145
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -40847,7 +40847,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/flexible_riser_cases.py
   symbol: _arch_hydrodynamics
-  line: 253
+  line: 285
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -46335,28 +46335,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcaflex/riser_input_schema.py
   symbol: validate_riser_input
-  line: 345
+  line: 346
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcaflex/viv_screening.py
   symbol: _validate_n_modes
-  line: 61
+  line: 63
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcaflex/viv_screening.py
   symbol: VIVScreeningInput._validate_lock_in_vr_range
-  line: 138
+  line: 152
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcaflex/viv_screening.py
   symbol: BeamProperties._validate_section
-  line: 267
+  line: 282
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -50689,7 +50689,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/drilling_riser_stackups.py
   symbol: source_current_profile
-  line: 152
+  line: 158
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -60461,28 +60461,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcaflex/riser_config.py
   symbol: LazyWaveDesignInput.buoyancy_volume_per_m
-  line: 256
+  line: 257
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcaflex/riser_config.py
   symbol: LazyWaveDesignInput.buoyancy_mass_per_m
-  line: 261
+  line: 262
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcaflex/riser_config.py
   symbol: LazyWaveDesignInput.size_buoyancy_section
-  line: 281
+  line: 284
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcaflex/viv_screening.py
   symbol: VIVScreeningInput.stability_parameter
-  line: 198
+  line: 212
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -60545,28 +60545,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/flexible_jumper_cases.py
   symbol: can_net_buoyancy_n
-  line: 290
+  line: 329
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/flexible_jumper_cases.py
   symbol: tower_lines_submerged_weight_n
-  line: 304
+  line: 343
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/flexible_jumper_cases.py
   symbol: submerged_weight_n_m
-  line: 478
+  line: 531
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/flexible_riser_cases.py
   symbol: _arch_hydrodynamics
-  line: 253
+  line: 285
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -62526,14 +62526,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/drilling_rig_interface.py
   symbol: outfitted_water_depth_range_m
-  line: 111
+  line: 177
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/flexible_riser_cases.py
   symbol: _seabed_tether
-  line: 468
+  line: 512
   families:
   - linear-wave-kinematics
   disposition: needs_review
