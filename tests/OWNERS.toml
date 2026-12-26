@@ -2002,6 +2002,8 @@ tests = [
   "tests/structural/test_panel_buckling_parametric.py",
   "tests/structural/test_panel_design_explorer.py",
   "tests/structural/test_pressure_transfer.py",
+  "tests/structural/test_pynite_int32_arithmetic.py",
+  "tests/structural/test_pynite_matched_cases.py",
   "tests/structural/test_result_comparison.py",
   "tests/structural/test_sections_dispatch.py",
   "tests/structural/test_ship_plate_local_diagnostic.py",
@@ -3378,6 +3380,11 @@ tests = [
   "tests/scripts/test_detect_touched_domains.py",
 ]
 
+[sources."src/digitalmodel/cad/"]
+tests = [
+  "tests/structural/test_pynite_matched_cases.py",
+]
+
 [sources."src/digitalmodel/cathodic_protection/"]
 tests = [
   "tests/asset_integrity/hull_wastage_screen/test_workflow.py",
@@ -3953,6 +3960,7 @@ tests = [
   "tests/structural/test_buckling_parametric.py",
   "tests/structural/test_panel_buckling_parametric.py",
   "tests/structural/test_panel_design_explorer.py",
+  "tests/structural/test_pynite_matched_cases.py",
   "tests/subsea/riser/",
   "tests/test_parametric_coordinator.py",
   "tests/test_restructure_compat.py",
@@ -4204,6 +4212,7 @@ tests = [
   "tests/structural/stress/test_stress_strain_workflow.py",
   "tests/structural/structural_analysis/test_connection_scf.py",
   "tests/structural/test_flange_analysis.py",
+  "tests/structural/test_pynite_matched_cases.py",
   "tests/subsea/catenary_riser/test_catenary.py",
   "tests/subsea/catenary_riser/test_catenary_riser.py",
   "tests/subsea/connectors/",
@@ -4561,6 +4570,16 @@ tests = [
   "tests/workflows/test_orcaflex_batch_contract.py",
   "tests/workflows/test_parametric_run.py",
   "tests/workflows/test_viv_screening_workflow.py",
+]
+
+[sources."src/digitalmodel/fea/"]
+tests = [
+  "tests/structural/test_pynite_matched_cases.py",
+]
+
+[sources."src/digitalmodel/fea/mesh_machine/"]
+tests = [
+  "tests/structural/test_pynite_matched_cases.py",
 ]
 
 [sources."src/digitalmodel/field_development/"]
@@ -5651,6 +5670,7 @@ tests = [
   "tests/structural/fe/",
   "tests/structural/ovality/",
   "tests/structural/stress/test_stress_strain_workflow.py",
+  "tests/structural/test_pynite_matched_cases.py",
   "tests/subsea/catenary_riser/test_audit_regressions.py",
   "tests/subsea/catenary_riser/test_catenary.py",
   "tests/subsea/catenary_riser/test_catenary_riser.py",
@@ -5775,6 +5795,7 @@ tests = [
   "tests/structural/fe/",
   "tests/structural/ovality/",
   "tests/structural/stress/test_stress_strain_workflow.py",
+  "tests/structural/test_pynite_matched_cases.py",
   "tests/subsea/catenary_riser/test_catenary.py",
   "tests/subsea/catenary_riser/test_catenary_riser.py",
   "tests/subsea/mooring_analysis/test_dynmoor_workflow.py",
@@ -9339,6 +9360,7 @@ tests = [
   "tests/structural/test_panel_buckling_parametric.py",
   "tests/structural/test_panel_design_explorer.py",
   "tests/structural/test_pressure_transfer.py",
+  "tests/structural/test_pynite_matched_cases.py",
   "tests/structural/test_result_comparison.py",
   "tests/subsea/catenary_riser/test_catenary.py",
   "tests/subsea/catenary_riser/test_catenary_riser.py",
@@ -9509,6 +9531,11 @@ tests = [
   "tests/test_rainflow_with_effective_tension.py",
 ]
 
+[sources."src/digitalmodel/structural/fe/"]
+tests = [
+  "tests/structural/test_pynite_matched_cases.py",
+]
+
 [sources."src/digitalmodel/structural/flange_analysis/"]
 tests = [
   "tests/structural/test_flange_analysis.py",
@@ -9609,6 +9636,7 @@ tests = [
 [sources."src/digitalmodel/structural/plate_capacity/"]
 tests = [
   "tests/structural/plate_capacity/",
+  "tests/structural/test_pynite_matched_cases.py",
 ]
 
 [sources."src/digitalmodel/structural/stress/"]
@@ -9641,6 +9669,7 @@ tests = [
   "tests/structural/test_buckling_parametric.py",
   "tests/structural/test_panel_buckling_parametric.py",
   "tests/structural/test_panel_design_explorer.py",
+  "tests/structural/test_pynite_matched_cases.py",
   "tests/test_restructure_compat.py",
   "tests/workflows/test_durable_workflows.py",
 ]
@@ -10371,6 +10400,7 @@ tests = [
   "tests/structural/pipe_capacity/test_pipe_capacity_common.py",
   "tests/structural/pipe_capacity/test_pipe_capacity_custom.py",
   "tests/structural/stress/test_stress_strain_workflow.py",
+  "tests/structural/test_pynite_matched_cases.py",
   "tests/subsea/catenary_riser/test_catenary.py",
   "tests/subsea/catenary_riser/test_catenary_riser.py",
   "tests/subsea/mooring_analysis/test_dynmoor_workflow.py",
