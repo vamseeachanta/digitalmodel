@@ -118,12 +118,54 @@ def test_sand_inputs_have_no_defaults(missing):
         run_lateral_pile_case(spec)
 
 
-def test_layered_unit_weight_is_refused():
+def _two_layer_case(lower_gamma=9.0):
     spec = sand_case()
     first = dict(spec["soil"]["layers"][0], bottom_m=10.0)
-    second = dict(first, top_m=10.0, bottom_m=30.0, effective_unit_weight_kn_m3=9.0)
-    spec["soil"]["layers"] = [first, second]
-    with pytest.raises(ValueError, match="not established"):
+    second = dict(first, top_m=10.0, bottom_m=30.0, effective_unit_weight_kn_m3=lower_gamma)
+    spec["soil"]["layers"] = [second, first]  # order in the spec does not matter
+    return spec
+
+
+def test_layered_sand_uses_integrated_vertical_effective_stress():
+    """OpenPile 1.0.3 api_sand: Pmax = min(C3 s D, C1 s X + C2 s D), s = sigma'_v.
+
+    Hand values: sigma'_v(20 m) = 10 kN/m3 x 10 m + 9 kN/m3 x 10 m = 190 kPa.
+    """
+    from digitalmodel.geotechnical.lateral_pile_cases import _curves, DEFAULT_NUMERICS
+    curves = _curves(_two_layer_case(), (0.0, 5.0, 20.0), DEFAULT_NUMERICS)
+    for depth, curve, sigma_kpa in ((5.0, curves[1], 50.0), (20.0, curves[2], 190.0)):
+        pu = min((3.0 * depth + 3.5 * 1.0) * sigma_kpa, 50.0 * 1.0 * sigma_kpa)
+        a = max(3.0 - 0.8 * depth / 1.0, 0.9)
+        for y in (curve.displacements_m[30], curve.displacements_m[-1]):
+            expected = a * pu * math.tanh(K * depth * y / (a * pu))
+            assert curve.resistance_at(y) == pytest.approx(expected, rel=1e-9)
+    assert curves[0].resistances[-1] == 0.0
+
+
+def test_equal_unit_weight_layers_match_the_single_layer_case():
+    split = run_lateral_pile_case(_two_layer_case(lower_gamma=10.0) | {"numerics": {"nodes": 241}})
+    single = run_lateral_pile_case(sand_case(nodes=241))
+    assert split["head_displacement_m"] == pytest.approx(single["head_displacement_m"], rel=1e-12)
+
+
+def test_lighter_lower_layer_softens_the_response_at_large_load():
+    light = run_lateral_pile_case(_two_layer_case(lower_gamma=5.0) | {"numerics": {"nodes": 241}})
+    uniform = run_lateral_pile_case(sand_case(1000.0, nodes=241))
+    light_large = run_lateral_pile_case(
+        _two_layer_case(lower_gamma=5.0) | {"numerics": {"nodes": 241},
+                                            "load_case": {"head_shear_kn": 1000.0,
+                                                          "head_moment_kn_m": 0.0,
+                                                          "cyclic": False}})
+    assert light["head_displacement_m"] > 0
+    assert light_large["head_displacement_m"] > uniform["head_displacement_m"]
+    assert abs(light_large["force_balance_kn"]) < 1e-2
+
+
+@pytest.mark.parametrize("top, bottom", [(12.0, 30.0), (8.0, 30.0)])
+def test_layer_gaps_and_overlaps_are_refused(top, bottom):
+    spec = _two_layer_case()
+    spec["soil"]["layers"][0].update(top_m=top, bottom_m=bottom)
+    with pytest.raises(ValueError, match="contiguous"):
         run_lateral_pile_case(spec)
 
 

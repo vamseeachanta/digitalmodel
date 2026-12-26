@@ -1,0 +1,1 @@
+- Floating-wind module report: revision U checks the natural periods of the three-line spread on a synthetic hull against closed forms, and `natural_periods` now refuses a non-positive iteration count (F39) and names each coupled mode by its degree of freedom instead of the eigenvalue nearest a fixed guess (F40) (#7105).

@@ -34,7 +34,7 @@ def rows():
 
 def test_catalogue_spot_values_against_the_reports():
     catalogue = rows()
-    assert set(catalogue) == {"iea15-volturnus-s", "nrel5-oc4-deepcwind"}
+    assert {"iea15-volturnus-s", "nrel5-oc4-deepcwind", "nrel5-oc3-hywind"} <= set(catalogue)
     volturnus = catalogue["iea15-volturnus-s"]
     # Allen et al. (2020) Table 1 (p. 3), Table 2 (p. 6), Table 6 (p. 13).
     assert volturnus["water_depth_m"] == 200.0
@@ -101,17 +101,21 @@ def test_modular_spec_validates_and_carries_the_sea_state():
     assert modular["metadata"]["name"] == spec["case_id"]
 
 
-def test_oc4_operating_case_has_no_thrust_table_and_says_so():
+def test_oc4_operating_case_carries_the_derived_thrust_and_says_so():
     spec, = expand_cases([rows()["nrel5-oc4-deepcwind"]], sea_states=DEFAULT_SEA_STATES[:1],
                          headings_deg=[0.0])
     assert spec["load_case"]["rotor_thrust"] == (
-        "not established: no rotor performance table in fowt-oc4/generator_data.yml")
-    ProjectInputSpec(**to_modular_spec(spec))
+        "steady thrust interpolated from the derived rotor performance table "
+        "(no independent comparator)")
+    modular = to_modular_spec(spec)
+    ProjectInputSpec(**modular)
+    assert modular["fowt"]["rotor_thrust"]["wind_speed"] == 12.0
 
 
 def test_worked_matrix_case_count_and_unique_ids():
-    # 2 platforms x 2 sea states (DLC 1.1 and 6.1) x 3 headings = 12 cases.
-    cases = expand_cases(list(rows().values()), sea_states=DEFAULT_SEA_STATES,
+    # 2 platforms with a builder x 2 sea states (DLC 1.1 and 6.1) x 3 headings = 12 cases.
+    built = [row for row in rows().values() if row["builder"] is not None]
+    cases = expand_cases(built, sea_states=DEFAULT_SEA_STATES,
                          headings_deg=[0.0, 30.0, 60.0])
     assert len(cases) == 12
     assert len({case["case_id"] for case in cases}) == 12
