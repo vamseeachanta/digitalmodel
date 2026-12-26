@@ -147,3 +147,23 @@ def test_mean_tension_above_design_tension_is_refused():
     with pytest.raises(ValueError):
         characteristic_cyclic_loading_factor(
             design_mean_tension_kn=2000.0, design_tension_kn=1850.0, neqv=10.0, ucy0=1.0)
+
+
+def test_mean_dominated_case_is_solved_when_a_trial_overshoots():
+    # Td,mean / Td = 0.7, Neqv = 3, Ucy0 = Ucy0,Drammen: the second fixed-point trial
+    # reaches tau_a / su,D = 1.0103, but x = 0.7 Ucy(x) has a root at 0.879651, Ucy 1.256644.
+    result = characteristic_cyclic_loading_factor(
+        design_mean_tension_kn=700.0, design_tension_kn=1000.0, neqv=3.0, ucy0=1.087584418)
+    assert result.tau_ratio == pytest.approx(0.879651, abs=1e-6)
+    assert result.ucy == pytest.approx(1.256644, abs=1e-6)
+    assert cyclic_loading_factor(3.0, result.tau_ratio, ucy0=1.087584418) == pytest.approx(
+        result.tau_ratio / 0.7, abs=1e-9)
+    assert result.solver.startswith("bisection")
+
+
+def test_no_root_in_range_is_refused():
+    # Td,mean = Td: x = Ucy(x) needs Ucy(1) <= 1; with Ucy0 = 2 and Neqv = 1 the fit
+    # gives Ucy(1) = 1.0381 > 1, so no tau_a / su,D in [0, 1] solves Eq. (3.18).
+    with pytest.raises(ValueError, match="not established"):
+        characteristic_cyclic_loading_factor(
+            design_mean_tension_kn=1000.0, design_tension_kn=1000.0, neqv=1.0, ucy0=2.0)

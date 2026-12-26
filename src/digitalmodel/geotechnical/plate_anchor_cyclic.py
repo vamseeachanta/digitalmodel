@@ -113,6 +113,7 @@ class CyclicLoadingFactor:
     kocr: float
     iterations: int
     notes: tuple[str, ...]
+    solver: str = "fixed point (Sec. 3.2.5.3 Steps 1-5)"
     locator: str = "Sec. 3.2.5.1 Eqs. (3.11)-(3.13), Sec. 3.2.5.2 Eq. (3.16), Sec. 3.2.5.3 Eqs. (3.18)-(3.19)"
     source: str = SOURCE
 
@@ -124,8 +125,10 @@ def characteristic_cyclic_loading_factor(
     """Characteristic Ucy by the iteration of Sec. 3.2.5.3, starting from Ucy = 1.
 
     Domain: 0 <= Td,mean <= Td, Td > 0 (kN); Neqv >= 1; Ucy0 > 0; OCR >= 1.
-    Raises ValueError if tau_a / su,D leaves [0, 1] (Eq. (3.11) is fitted there only)
-    or the iteration does not converge; the result is then not established.
+    The fixed-point iteration of the RP is tried first; if a trial leaves [0, 1] or it
+    does not converge, a bisection on [0, 1] finds the root of x = (Td,mean / Td) Ucy(x).
+    Raises ValueError when no root lies in [0, 1] (Eq. (3.11) is fitted there only);
+    the result is then not established.
     """
     td = positive("design_tension_kn", design_tension_kn)
     td_mean = non_negative("design_mean_tension_kn", design_mean_tension_kn)
@@ -134,22 +137,41 @@ def characteristic_cyclic_loading_factor(
     neqv_value = _neqv(neqv)
     positive("ucy0", ucy0)
     ratio = td_mean / td
-    ucy = 1.0
+
+    def ucy_at(x: float) -> float:
+        return cyclic_loading_factor(neqv_value, x, ucy0=ucy0, ocr=ocr)
+
+    ucy, iteration, solver = None, 0, "fixed point (Sec. 3.2.5.3 Steps 1-5)"
+    trial = 1.0
     for iteration in range(1, _MAX_ITERATIONS + 1):
-        x = ratio * ucy
+        x = ratio * trial
         if x > 1.0:
-            raise ValueError(f"tau_a / su,D = {x:.6f} exceeds 1 (Eq. (3.18)): Ucy is not "
-                             "established outside the fitted range of Eq. (3.11)")
-        updated = cyclic_loading_factor(neqv_value, x, ucy0=ucy0, ocr=ocr)
-        if abs(updated - ucy) <= _TOLERANCE * max(1.0, abs(updated)):
+            break  # a trial overshoot does not place the solution outside [0, 1]
+        updated = ucy_at(x)
+        if abs(updated - trial) <= _TOLERANCE * max(1.0, abs(updated)):
             ucy = updated
             break
-        ucy = updated
-    else:
-        raise ValueError("Ucy iteration of Sec. 3.2.5.3 did not converge: not established")
+        trial = updated
+    if ucy is None:
+        # Bracketed solve of g(x) = x - (Td,mean / Td) Ucy(x) = 0 on [0, 1]; g(0) <= 0.
+        solver = "bisection on [0, 1] after the fixed-point iteration left the range"
+        low, high = 0.0, 1.0
+        if high - ratio * ucy_at(high) < 0.0:
+            raise ValueError("no tau_a / su,D in [0, 1] satisfies Eqs. (3.18)-(3.19): Ucy is "
+                             "not established outside the fitted range of Eq. (3.11)")
+        for iteration in range(iteration + 1, iteration + 201):
+            mid = 0.5 * (low + high)
+            if mid - ratio * ucy_at(mid) < 0.0:
+                low = mid
+            else:
+                high = mid
+            if high - low <= 1e-15:
+                break
+        ucy = ucy_at(high)
     x = ratio * ucy
-    if x > 1.0:
+    if x > 1.0 + 1e-12:
         raise ValueError(f"tau_a / su,D = {x:.6f} exceeds 1 at convergence: Ucy is not established")
+    x = min(x, 1.0)
     notes = []
     if not (NEQV_PLOTTED[0] <= neqv_value <= NEQV_PLOTTED[1]):
         notes.append(f"Neqv = {neqv_value:g} is outside the range plotted in Figure 3-4 (3 to 25)")
@@ -157,6 +179,7 @@ def characteristic_cyclic_loading_factor(
     return CyclicLoadingFactor(
         ucy=ucy, tau_ratio=x, ucy_drammen=ucy_drammen(neqv_value, x),
         kocr=ocr_adjustment_factor(ocr, x), iterations=iteration, notes=tuple(notes),
+        solver=solver,
     )
 
 
