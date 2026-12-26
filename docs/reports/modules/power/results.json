@@ -1,0 +1,385 @@
+{
+  "inputs": {
+    "a": {
+      "droop_pct": 4.0,
+      "rated_kw": 1000.0
+    },
+    "avr": {
+      "droop_pct": 4.0,
+      "nominal_v": 480.0,
+      "rated_kvar": 600.0,
+      "voltage_v": 470.4
+    },
+    "b": {
+      "droop_pct": 5.0,
+      "rated_kw": 500.0
+    },
+    "curve_freq_hz": 59.0,
+    "load_kw": 900.0,
+    "load_sweep_kw": [
+      300.0,
+      600.0,
+      900.0,
+      1200.0,
+      1400.0,
+      1450.0,
+      1500.0,
+      1800.0
+    ],
+    "nominal_freq_hz": 60.0,
+    "splits": [
+      0.6,
+      0.4
+    ]
+  },
+  "load_flow": {
+    "cases": [
+      {
+        "branch_results": [
+          {
+            "from_bus": 1,
+            "p_flow_pu": 0.9999999984111841,
+            "p_loss_pu": 0.0,
+            "q_flow_pu": 0.10102050718417965,
+            "q_loss_pu": 0.10102051396941172,
+            "to_bus": 2
+          }
+        ],
+        "bus_results": [
+          {
+            "angle_deg": 0.0,
+            "bus_id": 1,
+            "p_net_pu": 0.9999999984111843,
+            "q_net_pu": 0.10102050718417921,
+            "v_pu": 1.0
+          },
+          {
+            "angle_deg": -5.768479503108474,
+            "bus_id": 2,
+            "p_net_pu": -0.9999999984111843,
+            "q_net_pu": 6.785231931871749e-09,
+            "v_pu": 0.9949361537104304
+          }
+        ],
+        "converged": true,
+        "iterations": 4,
+        "p_load_pu": 1.0
+      },
+      {
+        "branch_results": [
+          {
+            "from_bus": 1,
+            "p_flow_pu": 1.999999999999543,
+            "p_loss_pu": 0.0,
+            "q_flow_pu": 0.4174243050431603,
+            "q_loss_pu": 0.4174243050438938,
+            "to_bus": 2
+          }
+        ],
+        "bus_results": [
+          {
+            "angle_deg": 0.0,
+            "bus_id": 1,
+            "p_net_pu": 1.9999999999995433,
+            "q_net_pu": 0.41742430504316097,
+            "v_pu": 1.0
+          },
+          {
+            "angle_deg": -11.789089239097102,
+            "bus_id": 2,
+            "p_net_pu": -1.9999999999995433,
+            "q_net_pu": 7.354117315117037e-13,
+            "v_pu": 0.9789063129307919
+          }
+        ],
+        "converged": true,
+        "iterations": 5,
+        "p_load_pu": 2.0
+      },
+      {
+        "branch_results": [
+          {
+            "from_bus": 1,
+            "p_flow_pu": 2.999999998261724,
+            "p_loss_pu": 0.0,
+            "q_flow_pu": 0.9999999963046313,
+            "q_loss_pu": 0.9999999982179606,
+            "to_bus": 2
+          }
+        ],
+        "bus_results": [
+          {
+            "angle_deg": 0.0,
+            "bus_id": 1,
+            "p_net_pu": 2.999999998261724,
+            "q_net_pu": 0.9999999963046324,
+            "v_pu": 1.0
+          },
+          {
+            "angle_deg": -18.43494880590479,
+            "bus_id": 2,
+            "p_net_pu": -2.999999998261724,
+            "q_net_pu": 1.9133299389295644e-09,
+            "v_pu": 0.9486832983461181
+          }
+        ],
+        "converged": true,
+        "iterations": 5,
+        "p_load_pu": 3.0
+      },
+      {
+        "branch_results": [
+          {
+            "from_bus": 1,
+            "p_flow_pu": 3.9999999999973794,
+            "p_loss_pu": 0.0,
+            "q_flow_pu": 1.9999999999931917,
+            "q_loss_pu": 1.9999999999951803,
+            "to_bus": 2
+          }
+        ],
+        "bus_results": [
+          {
+            "angle_deg": 0.0,
+            "bus_id": 1,
+            "p_net_pu": 3.99999999999738,
+            "q_net_pu": 1.999999999993193,
+            "v_pu": 1.0
+          },
+          {
+            "angle_deg": -26.565051177043472,
+            "bus_id": 2,
+            "p_net_pu": -3.99999999999738,
+            "q_net_pu": 1.9912960169676808e-12,
+            "v_pu": 0.8944271910004077
+          }
+        ],
+        "converged": true,
+        "iterations": 6,
+        "p_load_pu": 4.0
+      },
+      {
+        "branch_results": [
+          {
+            "from_bus": 1,
+            "p_flow_pu": 4.899999970679891,
+            "p_loss_pu": 0.0,
+            "q_flow_pu": 4.005012352088765,
+            "q_loss_pu": 4.005012365304651,
+            "to_bus": 2
+          }
+        ],
+        "bus_results": [
+          {
+            "angle_deg": 0.0,
+            "bus_id": 1,
+            "p_net_pu": 4.899999970679891,
+            "q_net_pu": 4.005012352088764,
+            "v_pu": 1.0
+          },
+          {
+            "angle_deg": -39.2608283675291,
+            "bus_id": 2,
+            "p_net_pu": -4.899999970679891,
+            "q_net_pu": 1.3215887051387654e-08,
+            "v_pu": 0.7742730565586744
+          }
+        ],
+        "converged": true,
+        "iterations": 7,
+        "p_load_pu": 4.9
+      },
+      {
+        "converged": false,
+        "iterations": 50,
+        "p_load_pu": 5.5
+      }
+    ],
+    "f8_self_loop": "ValueError: branch 2-2: both ends on the same bus",
+    "f8_unknown_bus": "ValueError: branch 1-9: bus 9 is not in the network",
+    "f9_nan_tap": "ValueError: branch 1-2: tap_ratio must be finite, got nan",
+    "inputs": {
+      "base_mva": 100.0,
+      "p_load_pu": [
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        4.9,
+        5.5
+      ],
+      "x_pu": 0.1
+    }
+  },
+  "load_sweep": [
+    {
+      "frequency_hz": 59.48572998046875,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 21.42791748046887,
+          "power_kw": 214.2791748046887
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 17.142333984375096,
+          "power_kw": 85.71166992187548
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 58.971412658691406,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 42.85780588785807,
+          "power_kw": 428.5780588785807
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 34.286244710286454,
+          "power_kw": 171.43122355143228
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 58.45714263916016,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 64.28572336832664,
+          "power_kw": 642.8572336832664
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 51.42857869466131,
+          "power_kw": 257.1428934733066
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 57.94287261962891,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 85.7136408487955,
+          "power_kw": 857.1364084879551
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 68.5709126790364,
+          "power_kw": 342.854563395182
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 57.599978637695315,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 100.0,
+          "power_kw": 1000.0
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 80.00071207682282,
+          "power_kw": 400.0035603841141
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 57.29998779296875,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 100.0,
+          "power_kw": 1000.0
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 90.00040690104166,
+          "power_kw": 450.0020345052083
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 56.996875,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 100.0,
+          "power_kw": 1000.0
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 100.0,
+          "power_kw": 500.0
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    {
+      "frequency_hz": 56.996875,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 100.0,
+          "power_kw": 1000.0
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 100.0,
+          "power_kw": 500.0
+        }
+      ],
+      "unserved_kw": 300.0
+    }
+  ],
+  "worked": {
+    "curve_a_kw": 416.6666666666667,
+    "droop_only": {
+      "frequency_hz": 58.45714263916016,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 64.28572336832664,
+          "power_kw": 642.8572336832664
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 51.42857869466131,
+          "power_kw": 257.1428934733066
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    "f2_zero_droop": "ValueError: generator 'a' has 0 % droop but is_isochronous=False; a 0 % droop machine is isochronous",
+    "isochronous_a": {
+      "frequency_hz": 60.0,
+      "gen_outputs": [
+        {
+          "gen_id": "a",
+          "pct_rated": 90.0,
+          "power_kw": 900.0
+        },
+        {
+          "gen_id": "b",
+          "pct_rated": 0.0,
+          "power_kw": 0.0
+        }
+      ],
+      "unserved_kw": 0.0
+    },
+    "reactive_kvar": 300.00000000000074,
+    "recommended_droop_pct": [
+      4.0,
+      6.0
+    ]
+  }
+}

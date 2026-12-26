@@ -1,0 +1,1 @@
+- The landing-string tension screen (#7294) splits wall friction between drag and torque during rotation while tripping. It refuses combined motion when surface torque cannot sustain rotation to the bottom.
