@@ -46,8 +46,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 
+import numpy as np
 import yaml
 
 from digitalmodel.common.validate import in_range, non_negative, positive
@@ -190,6 +192,15 @@ class ResourceCheck:
     exceeds_resource: bool
 
 
+def _volume_key(value):
+    """Compare validated scalars without rounding exact volumes to binary64."""
+    if isinstance(value, (np.ndarray, np.generic)):
+        value = value.item()
+    if isinstance(value, (float, np.floating)):
+        return Fraction(*value.as_integer_ratio())
+    return value
+
+
 def reconcile_with_resource(
     result, resource_low_mmboe, resource_high_mmboe
 ) -> ResourceCheck:
@@ -209,14 +220,16 @@ def reconcile_with_resource(
         raise TypeError(f"result must be StrandedBarrels, got {type(result).__name__}")
     s_low = non_negative("stranded_low_mmbbl", result.stranded_low_mmbbl)
     s_high = non_negative("stranded_high_mmbbl", result.stranded_high_mmbbl)
-    if s_low > s_high:
+    high_key = _volume_key(result.stranded_high_mmbbl)
+    if _volume_key(result.stranded_low_mmbbl) > high_key:
         raise ValueError(f"stranded_low_mmbbl {s_low} exceeds stranded_high_mmbbl {s_high}")
     r_low = positive("resource_low_mmboe", resource_low_mmboe)
     r_high = positive("resource_high_mmboe", resource_high_mmboe)
-    if r_low > r_high:
+    low_key = _volume_key(resource_low_mmboe)
+    if low_key > _volume_key(resource_high_mmboe):
         raise ValueError(f"resource_low_mmboe {r_low} exceeds resource_high_mmboe {r_high}")
     return ResourceCheck(
         share_low=s_low / r_high,
         share_high=s_high / r_low,
-        exceeds_resource=s_high > r_low,
+        exceeds_resource=high_key > low_key,
     )

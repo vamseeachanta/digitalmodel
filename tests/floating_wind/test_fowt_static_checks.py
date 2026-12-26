@@ -103,6 +103,12 @@ def test_grounded_branch_rejected_for_elevated_anchor():
         mooring_loads(_single_line_model(10.0), np.zeros(6))
 
 
+def test_run_checks_refuses_boolean_hub_before_numpy_conversion(sources):
+    basis, data = sources
+    with pytest.raises(ValueError, match="hub"):
+        run_checks(build_spec(basis, data), data, 2.0e5, [0, 0, True])
+
+
 def test_model_from_spec_records_seabed_elevation(sources):
     spec = build_spec(*sources)
     model = model_from_spec(spec)

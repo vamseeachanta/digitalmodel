@@ -99,7 +99,7 @@ def tower_top_deflection(fowt, hull_rotation: tuple[float, float, float] = (0.0,
     ``hull_rotation`` is three finite angles and ``steps_per_section`` a whole
     number >= 1, neither a boolean; anything else raises ValueError (F43).
     """
-    if isinstance(steps_per_section, (bool, np.bool_)) or not isinstance(
+    if isinstance(steps_per_section, (bool, np.bool_, np.timedelta64)) or not isinstance(
             steps_per_section, (int, np.integer)) or steps_per_section < 1:
         raise ValueError(
             f"steps_per_section must be a whole number >= 1, got {steps_per_section!r}")

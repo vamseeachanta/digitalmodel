@@ -803,6 +803,21 @@ def test_committed_revision_s_matches_hand_values():
     assert_revision_s(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
+@pytest.mark.parametrize("calculate", ["calculate_thrust", "calculate_free_thrust"])
+def test_boolean_hub_refused_before_array_conversion(calculate):
+    report = builder()
+    report.INPUTS["thrust"]["hub_m"] = [0, 0, True]
+    with pytest.raises(ValueError, match="hub"):
+        getattr(report, calculate)()
+
+
+def test_f42_historical_mass_outcomes_at_the_origin():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "an infinite mass returned infinite total mass" in text
+    assert "1 kg and −1 kg returned zero total mass" in text
+    assert "Both cases gave NaN centre and inertia" in text
+
+
 def test_api_replay_revision_s():
     assert_revision_s(builder().calculate())
 
