@@ -18,6 +18,10 @@ from typing import Any
 import pytest
 import yaml
 
+# Spelled in two parts: fast_gate.named_tests treats a test file that holds a
+# file name as a reader of that file, which would hide the gap tested here.
+HELPER = "tests/engine_test_support" ".py"
+
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 # Workflows that gate pull requests and also run on develop pushes.
@@ -408,12 +412,22 @@ def test_required_aggregate_needs_all_successful_runners(status, tmp_path):
     for runner, path in enumerate(["a", "b", "c", "d"], 1):
         folder = tmp_path / f"pr-fast-gate-{runner}"
         folder.mkdir()
-        (folder / "selection.json").write_text(json.dumps({"all_selected": ["a", "b", "c", "d"], "selected": [path]}))
+        (folder / "selection.json").write_text(json.dumps(
+            {"all_selected": ["a", "b", "c", "d"], "selected": [path], "unrouted": []}))
         (folder / "result.json").write_text(json.dumps({"verdict": "pass", "selected_count": 1, "junit": {"tests": 3}}))
     assert (aggregate().returncode == 0) == (status == "success")
     if status == "success":
         assert "12 tests" in (tmp_path / "summary").read_text()
-        (folder / "selection.json").write_text(json.dumps({"all_selected": ["a", "b", "c", "d"], "selected": ["a"]}))
+        # Issue #3346: a test-relevant path that selects no test fails the check,
+        # and so does a selection that does not record the list.
+        for unrouted in ({"unrouted": [HELPER]}, {}):
+            for runner in range(1, 5):
+                selection = tmp_path / f"pr-fast-gate-{runner}" / "selection.json"
+                selection.write_text(json.dumps({**{k: v for k, v in json.loads(selection.read_text()).items()
+                                                    if k != "unrouted"}, **unrouted}))
+            assert aggregate().returncode != 0, unrouted
+        (folder / "selection.json").write_text(json.dumps(
+            {"all_selected": ["a", "b", "c", "d"], "selected": ["a"], "unrouted": []}))
         assert aggregate().returncode != 0  # duplicate a and missing b
         (folder / "result.json").unlink()
         assert aggregate().returncode != 0
@@ -1067,6 +1081,8 @@ def test_domain_matrix_scope(event, ref, mode, tmp_path):
         if [[ "$*" == *detect_touched_domains.py* ]]; then
             echo "$*" > command
             echo '{"include":[{"domain":"sample"}]}'
+        elif [[ "$*" == *aggregate_verdict.py* ]]; then
+            echo true
         else
             shift 2
             "$@"
@@ -1084,6 +1100,7 @@ def test_domain_matrix_scope(event, ref, mode, tmp_path):
         assert command[command.index("--head") + 1] == "new"
         assert command[command.index("--on-missing-base") + 1] == "full"
     assert "has_domains=true" in (tmp_path / "out").read_text()
+    assert "test_relevant=true" in (tmp_path / "out").read_text()
 
 
 def test_no_workflow_reads_the_pull_request_title_or_description() -> None:
