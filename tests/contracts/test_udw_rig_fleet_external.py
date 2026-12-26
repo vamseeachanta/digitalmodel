@@ -173,6 +173,8 @@ def validate_other_contractor_floaters(block, sources):
     assert block["source_key"] in sources
     assert block["as_published_on"] == sources[block["source_key"]]["published"]
     iso_date(block["checked"])
+    positive_integer(block["page"])
+    assert block["page"] == 3
     assert "not a census" in block["scope"]
     report_year = date.fromisoformat(block["as_published_on"]).year
     names = []
@@ -181,13 +183,15 @@ def validate_other_contractor_floaters(block, sources):
         assert isinstance(row["rig"], str) and row["rig"].startswith("VALARIS ")
         assert isinstance(row["design"], str) and row["design"].strip()
         assert FLOATER_SECTIONS[row["section"]] == row["rig_type"]
+        for key in FLOATER_OPTIONAL & row.keys():
+            assert isinstance(row[key], str) and row[key].strip(), key
         year = row["year_delivered"]
         assert isinstance(year, (int, np.integer)) and not isinstance(year, bool)
         in_range("year_delivered", year, 1950, report_year)
         if row["section"] == "Drillships":
             assert "stacked_location" not in row
         else:
-            assert isinstance(row["stacked_location"], str)
+            assert "stacked_location" in row
         names.append(row["rig"])
     assert len(names) == len(set(names)) == 14
 
@@ -204,6 +208,14 @@ def validate_data(data):
     assert '"Only two 20K rigs worldwide" is not proven by this note' in limits
     assert "Semisubmersibles: zero verified rows in the research note." in limits
     assert "other_contractor_floaters" in limits
+    statements = "\n".join(item["statement"] for item in data["not_verified"])
+    assert "Semisubmersibles: zero verified rows in the research note." in statements
+    assert "Other contractors: zero verified rig rows in the research note." in statements
+    assert "so the note reports no rig row from them" in statements
+    assert statements.count("S7 was read again on 2026-12-25 for other_contractor_floaters") == 2
+    assert "zero verified rows." not in statements
+    assert "zero verified rig rows." not in statements
+    assert "so no rig row is reported" not in statements
     assert "must not be read as a census" in limits
     assert "no trend or forecast is implied" in limits
     keys = [source["key"] for source in data["sources"]]
@@ -409,6 +421,53 @@ def test_invalid_other_contractor_floater_rejected(data, field, bad):
     broken = deepcopy(data)
     broken["other_contractor_floaters"]["rows"][0][field] = bad
     with pytest.raises((AssertionError, ValueError, TypeError, KeyError)):
+        validate_data(broken)
+
+
+BAD_TEXT = [float("nan"), np.nan, None, "", " ", 0, np.int32(3), True]
+
+
+@pytest.mark.parametrize("bad", BAD_TEXT)
+@pytest.mark.parametrize("rig, field", [
+    ("VALARIS DS-15", "status_as_published"),
+    ("VALARIS MS-1", "status_as_published"),
+    ("VALARIS DS-18", "status_as_published"),
+    ("VALARIS DS-14", "stacked_location"),
+    ("VALARIS MS-1", "stacked_location"),
+])
+def test_floater_optional_text_rejected(data, rig, field, bad):
+    broken = deepcopy(data)
+    row = next(row for row in broken["other_contractor_floaters"]["rows"]
+               if row["rig"] == rig)
+    row[field] = bad
+    with pytest.raises((AssertionError, ValueError, TypeError, KeyError)):
+        validate_data(broken)
+
+
+@pytest.mark.parametrize("bad", [
+    float("nan"), np.nan, None, "", "3", 0, -3, 4, 3.5, 3.0, True, np.bool_(True),
+    np.int32(3), np.timedelta64(3, "D"), complex(3, 0),
+])
+def test_floater_page_rejected(data, bad):
+    broken = deepcopy(data)
+    broken["other_contractor_floaters"]["page"] = bad
+    with pytest.raises((AssertionError, ValueError, TypeError, KeyError)):
+        validate_data(broken)
+
+
+@pytest.mark.parametrize("index, old, new", [
+    (0, "Semisubmersibles: zero verified rows in the research note.",
+     "Semisubmersibles: zero verified rows."),
+    (1, "so the note reports no rig row from them",
+     "so no rig row is reported from them"),
+    (1, "S7 was read again on 2026-12-25 for other_contractor_floaters", "S7"),
+])
+def test_not_verified_floater_wording_pinned(data, index, old, new):
+    broken = deepcopy(data)
+    item = broken["not_verified"][index]
+    assert old in item["statement"]
+    item["statement"] = item["statement"].replace(old, new)
+    with pytest.raises(AssertionError):
         validate_data(broken)
 
 

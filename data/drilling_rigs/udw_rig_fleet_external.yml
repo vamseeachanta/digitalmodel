@@ -304,12 +304,14 @@ narrative_items:
   statement: Valaris reported a letter of award for a two-well exploration program for VALARIS DS-18, expected to start in the fourth quarter of 2026 and last up to seven months. No
     dayrate is published for it.
 not_verified:
-- statement: 'Semisubmersibles: zero verified rows. No semisubmersible specification or contract was verified in this pass.'
+- statement: 'Semisubmersibles: zero verified rows in the research note. No semisubmersible specification or contract was verified in that pass. S7 was read again on
+    2026-12-25 for other_contractor_floaters, which lists one Valaris semisubmersible (VALARIS MS-1) with no BOP pressure rating or water depth.'
   status: unverified
-- statement: 'Other contractors: zero verified rig rows. Valaris (S7) and the Seadrill August 2026 fleet status report were opened, but their PDF tables did not extract with reliable
-    row alignment, and neither states a BOP pressure rating, so no rig row is reported from them. The only item taken from S7 is narrative text: "Letter of Award (LOA) for a two-well
-    exploration program for VALARIS DS-18. The program is expected to commence in the fourth quarter of 2026 with a duration of up to seven months." No dayrate is published for it. Noble''s
-    fleet status report was not located.'
+- statement: 'Other contractors: zero verified rig rows in the research note. For the note, Valaris (S7) and the Seadrill August 2026 fleet status report were opened, but
+    their PDF tables did not extract with reliable row alignment, and neither states a BOP pressure rating, so the note reports no rig row from them. Its only item from S7
+    is narrative text: "Letter of Award (LOA) for a two-well exploration program for VALARIS DS-18. The program is expected to commence in the fourth quarter of 2026 with
+    a duration of up to seven months." No dayrate is published for it. S7 was read again on 2026-12-25 for other_contractor_floaters, which lists its Valaris floater
+    rows (rig, design, year delivered) with no BOP pressure rating or water depth. Seadrill rows were not transcribed. Noble''s fleet status report was not located.'
   status: unverified
 - statement: 15K coverage is partial by construction. Most modern ultra-deepwater floaters carry 15,000 psi stacks; this note verifies nine Transocean drillships only. It must not be
     read as a census of the 15K fleet.
