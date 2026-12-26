@@ -15,6 +15,9 @@ import yaml
 from digitalmodel.floating_wind.iea15_orcaflex_spec import ROOT, build_spec
 
 FOLDER = ROOT / "docs" / "domains" / "orcaflex" / "wind" / "fowt-oc4"
+# Derived steady rotor performance and hub geometry of the NREL 5 MW turbine,
+# written by scripts/fowt/derive_nrel5mw_rotor_performance.py (#7307).
+ROTOR_FILE = ROOT / "docs" / "domains" / "orcaflex" / "wind" / "nrel5mw-rotor" / "rotor_performance.yml"
 
 OC4_DESIGN: dict[str, Any] = {
     "hull_name": "OC4-DeepCwind",
@@ -45,6 +48,15 @@ def load_sources(folder: Path = FOLDER) -> tuple[dict, dict]:
     basis = yaml.safe_load((folder / "basis.yml").read_text(encoding="utf-8"))
     data = yaml.safe_load((folder / "generator_data.yml").read_text(encoding="utf-8"))
     return basis, data
+
+
+def load_rotor_performance(path: Path = ROTOR_FILE) -> dict:
+    """``turbine`` and ``rotor_performance`` blocks for the NREL 5 MW rotor.
+
+    The table is derived, not published; its ``comparator`` block says so.
+    """
+    rotor = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return {"turbine": rotor["turbine"], "rotor_performance": rotor["rotor_performance"]}
 
 
 def build_oc4_spec(basis: dict, data: dict, **kwargs) -> dict:

@@ -15,7 +15,7 @@ from typing import Sequence
 
 from digitalmodel.citations import Citation
 
-from .basis import boolean, citation, number, positive_integer, text
+from .basis import boolean, citation, number, positive_integer, short_of, text
 
 
 @dataclass(frozen=True)
@@ -94,7 +94,7 @@ max(0, min(plug base MD, zone top MD) - plug top MD).
 Pressure margin = formation integrity - maximum future pressure, at base.
 Coverage must also be strictly positive: an envelope with no cement above
 the zone top is rejected even when the supplied minimum is zero.
-Length/coverage use >=; base formation strength uses strictly > as an explicit
+Length/coverage use >= within float round-off (basis.short_of); base formation strength uses strictly > as an explicit
 screening policy. Geometry alone cannot verify bonding or placement.
 True anomaly or unknown observation holds the screen for investigation; this
 hold is a screening policy, not a gas-migration diagnostic or standard limit.
@@ -150,12 +150,14 @@ hold is a screening policy, not a gas-migration diagnostic or standard limit.
             if b.zone_id != zone.zone_id:
                 continue
             defects = []
-            if b.base_md_m - b.top_md_m < c.min_plug_length_md_m:
+            if short_of(b.base_md_m - b.top_md_m, c.min_plug_length_md_m,
+                        b.base_md_m, b.top_md_m):
                 defects.append("plug_length")
             coverage = max(0, min(b.base_md_m, zone.top_md_m) - b.top_md_m)
             # No cement above the inflow point cannot isolate it, whatever
             # minimum the caller supplies (including zero).
-            if coverage <= 0 or coverage < c.min_above_zone_md_m:
+            if coverage <= 0 or short_of(coverage, c.min_above_zone_md_m,
+                                         b.top_md_m, zone.top_md_m):
                 defects.append("above_zone")
             if b.formation_integrity_at_base_mpa <= b.maximum_pressure_below_at_base_mpa:
                 defects.append("formation_strength")

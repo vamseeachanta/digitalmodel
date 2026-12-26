@@ -63,7 +63,7 @@
   <div class="sub">Epic <a href="https://github.com/vamseeachanta/digitalmodel/issues/622">#622</a> · OrcaWave pilot → AQWA · <code>digitalmodel</code></div>
   <div class="meta">
     <span class="pill p-backlog">2026-05-29</span>
-    <span class="pill p-dev">machine: dev-primary (no license)</span>
+    <span class="pill p-dev">machine: Linux development workstation (no license)</span>
     <span class="pill p-review">phase: pillar (a) — planned &amp; decided, build pending go-ahead</span>
   </div>
 </header>
@@ -93,7 +93,7 @@ fresh-session handoff.</span></p>
   <tr><td><b>Confirmed #631 merged</b></td><td>The #610 licensed E2E test merged (commit <code>7bc923d7</code>) since the handoff — clears the last "awaiting review" item.</td><td><a href="https://github.com/vamseeachanta/digitalmodel/pull/631">PR #631</a></td></tr>
   <tr><td><b>Closed #611</b></td><td>Verified contract delivered (<b>111 tests pass</b>); completeness 90% (xlsx-production deferred per D2). Comment posted before close.</td><td><span class="pill p-done">closed 90%</span></td></tr>
   <tr><td><b>Closed #625</b></td><td>Auto-validation on both backends + batch + CLI + report (<b>75 tests pass</b>); completeness 100%.</td><td><span class="pill p-done">closed 100%</span></td></tr>
-  <tr><td><b>#610 kept open</b></td><td>Test merged but acceptance #1/#4 need a <code>licensed-win-1</code> run (cannot run on dev-primary) — left OPEN with a verification-debt status comment, not force-closed.</td><td><span class="pill p-lic">awaiting licensed run</span></td></tr>
+  <tr><td><b>#610 kept open</b></td><td>Test merged but acceptance #1/#4 need a <code>licensed-win-1</code> run (cannot run on the unlicensed development workstation) — left OPEN with a verification-debt status comment, not force-closed.</td><td><span class="pill p-lic">awaiting licensed run</span></td></tr>
   <tr><td><b>Fresh handoff posted</b></td><td>GitHub-anchored "🔁 Session handoff" on the epic so a fresh session can start the pillar-(a) build with no chat history.</td><td><a href="https://github.com/vamseeachanta/digitalmodel/issues/622">#622 handoff</a></td></tr>
 </table>
 
@@ -139,7 +139,7 @@ fresh-session handoff.</span></p>
   <span><span class="pill p-review">plan-review</span> awaiting plan sign-off</span>
   <span><span class="pill p-backlog">backlog</span> not yet planned</span>
   <span><span class="pill p-lic">lic</span> needs Windows license</span>
-  <span><span class="pill p-dev">dev</span> dev-primary buildable</span>
+  <span><span class="pill p-dev">dev</span> buildable on the Linux development workstation</span>
 </div>
 <div class="kanban">
   <div class="col"><h4>Done / closed</h4><div class="body">
@@ -175,9 +175,9 @@ fresh-session handoff.</span></p>
 <h2>5 · Remaining work — by pillar</h2>
 <table>
   <tr><th>Pillar</th><th>Open issues</th><th>State</th><th>Where it runs</th></tr>
-  <tr><td><b>(a)</b> resolve + assume</td><td>#623, #624</td><td><span class="pill p-approved">planned, build pending approval</span></td><td><span class="pill p-dev">dev-primary</span></td></tr>
-  <tr><td><b>(b)</b> input prep</td><td>#605, #606, #607, #608, #609, #614 <span class="muted">(+#500, #501)</span></td><td><span class="pill p-review">plan-review</span> — 6 need plan sign-off; #500/#501 ready</td><td>mostly <span class="pill p-dev">dev-primary</span>; #500/#501 <span class="pill p-lic">lic</span></td></tr>
-  <tr><td><b>(c)</b> sanity-check</td><td>#612 <span class="muted">(#625/#611 merged)</span></td><td><span class="pill p-review">plan-review</span></td><td><span class="pill p-dev">dev-primary</span></td></tr>
+  <tr><td><b>(a)</b> resolve + assume</td><td>#623, #624</td><td><span class="pill p-approved">planned, build pending approval</span></td><td><span class="pill p-dev">Linux dev workstation</span></td></tr>
+  <tr><td><b>(b)</b> input prep</td><td>#605, #606, #607, #608, #609, #614 <span class="muted">(+#500, #501)</span></td><td><span class="pill p-review">plan-review</span> — 6 need plan sign-off; #500/#501 ready</td><td>mostly <span class="pill p-dev">Linux dev workstation</span>; #500/#501 <span class="pill p-lic">lic</span></td></tr>
+  <tr><td><b>(c)</b> sanity-check</td><td>#612 <span class="muted">(#625/#611 merged)</span></td><td><span class="pill p-review">plan-review</span></td><td><span class="pill p-dev">Linux dev workstation</span></td></tr>
   <tr><td>reporting</td><td>#282</td><td><span class="pill p-approved">dispatch:ready</span> priority:high</td><td><span class="pill p-lic">licensed-win-1</span></td></tr>
 </table>
 
@@ -186,7 +186,7 @@ fresh-session handoff.</span></p>
   <tr><th>#</th><th>Action</th><th>Owner</th></tr>
   <tr><td>1</td><td>Approve the pillar-(a) plan → I dispatch the build to Codex (one agent, branch off <code>origin/main</code>), review every diff, adversarial code-review, bring PR for your merge gate.</td><td>you → me</td></tr>
   <tr><td>2</td><td><s>Close #611 and #625</s> — ✅ done this session (90% / 100%). Remaining: close <b>#610</b> once <code>licensed-win-1</code> runs the merged test (also discharges the #628 live-attrs debt).</td><td>you (merge/close gate)</td></tr>
-  <tr><td>3</td><td>After (a) lands: the 6 dev-primary pillar-(b) issues (#605–#609, #614) are the next buildable cluster — they need plans drafted &amp; reviewed first.</td><td>me (next planning round)</td></tr>
+  <tr><td>3</td><td>After (a) lands: the 6 unlicensed pillar-(b) issues (#605–#609, #614) are the next buildable cluster — they need plans drafted &amp; reviewed first.</td><td>me (next planning round)</td></tr>
   <tr><td>4</td><td>License-gated work (#500, #501, #282) is pre-planned but waits on the Windows host — sequence when <code>licensed-win-1</code> is available.</td><td>scheduling</td></tr>
 </table>
 

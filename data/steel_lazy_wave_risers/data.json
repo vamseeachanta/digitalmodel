@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "database": "steel_lazy_wave_risers",
+  "units": {
+    "length": "m",
+    "density": "kg/m3",
+    "stress_and_modulus": "Pa",
+    "pressure": "Pa (gauge)",
+    "mass_per_length": "kg/m",
+    "axial_stiffness": "N",
+    "bending_stiffness": "N.m2",
+    "seabed_stiffness": "N/m/m2",
+    "speed": "m/s",
+    "angle": "deg"
+  },
+  "records": [
+    {
+      "id": "orcina-a05-slwr-fpso",
+      "status": "cited",
+      "citation_id": "orcina-a05-lazy-wave-fpso",
+      "source_dir": "docs/domains/orcaflex/examples/modular/A05/A05 Lazy wave with FPSO",
+      "host_type": "FPSO",
+      "water_depth_m": 899.16,
+      "pipe": {
+        "outer_diameter_m": 0.3048,
+        "inner_diameter_m": 0.254,
+        "steel_density_kg_m3": 7850.0,
+        "youngs_modulus_pa": 212.0e9,
+        "poisson_ratio": 0.3,
+        "smys_pa": 450.228e6,
+        "material_grade": "not established: the example gives the API RP 2RD SMYS only"
+      },
+      "lining": {"thickness_m": 0.003048, "density_kg_m3": 480.554},
+      "coating_bare": {"thickness_m": 0.006096, "density_kg_m3": 800.923},
+      "coating_straked": [
+        {"thickness_m": 0.006, "density_kg_m3": 800.923},
+        {"thickness_m": 0.0234696, "density_kg_m3": 1121.292}
+      ],
+      "drag_subcritical": {"bare": 1.2, "straked": 1.6, "buoyed": 1.442867},
+      "drag_reynolds_tables": {
+        "kinematic_viscosity_m2_s": 1.3935456e-6,
+        "reynolds_number_calculation": "Flow direction",
+        "bare": {"source_name": "Generic Drag", "line_types": ["flex_joint", "bare"],
+          "reynolds_number": [10e3, 50e3, 240e3, 255e3, 300e3, 340e3, 380e3, 425e3, 510e3, 600e3, 675e3, 850e3, 1.3e6, 1.7e6, 8.5e6, 25e6],
+          "cdn": [1.2, 1.2, 1.2, 1.19, 1.16, 1.05, 0.8, 0.42, 0.4, 0.42, 0.48, 0.57, 0.68, 0.7, 0.7, 0.7]},
+        "buoyed": {"source_name": "Lazy Buoyed drag", "line_types": ["buoyed"],
+          "reynolds_number": [10e3, 50e3, 240e3, 255e3, 300e3, 340e3, 380e3, 425e3, 510e3, 600e3, 675e3, 850e3, 1.3e6, 1.7e6, 8.5e6, 25e6],
+          "cdn": [1.44286712598425, 1.44286712598425, 1.44286712598425, 1.43384212598425, 1.40676712598425, 1.30749212598425, 1.08186712598425, 0.738917125984252, 0.720867125984252, 0.738917125984252, 0.793067125984252, 0.874292125984252, 0.973567125984252, 0.991617125984252, 0.991617125984252, 0.991617125984252]}
+      },
+      "drag_axial": {"flex_joint": 0.008, "straked": 0.25, "bare": 0.008, "buoyed": 0.100807126929134},
+      "added_mass_normal": {"flex_joint": 1, "straked": 1, "bare": 1, "buoyed": 0.598266961162241},
+      "added_mass_axial": {"flex_joint": 0, "straked": 0, "bare": 0, "buoyed": 0.401733038837759},
+      "buoyed_section": {
+        "outer_diameter_m": 0.679287,
+        "inner_diameter_m": 0.247904,
+        "mass_per_length_kg_m": 295.585,
+        "axial_stiffness_n": 4.72657e9,
+        "bending_stiffness_nm2": 46.5032e6,
+        "drag_diameter_m": 0.316992,
+        "module_details": "not established: the example gives smeared section properties only"
+      },
+      "hang_off": {
+        "declination_deg": 171.0,
+        "angle_from_vertical_deg": 9.0,
+        "position_on_host_m": [5.0, 0.0, 19.0],
+        "host_position_m": [-90.0, 0.0, -15.0],
+        "host_heading_deg": 0.0
+      },
+      "touchdown_anchor_m": [1085.0, 0.0, 0.158496],
+      "sections": [
+        {"line_type": "flex_joint", "length_m": 2.7432},
+        {"line_type": "straked", "length_m": 305.1048},
+        {"line_type": "bare", "length_m": 763.524},
+        {"line_type": "buoyed", "length_m": 362.712},
+        {"line_type": "bare", "length_m": 280.416}
+      ],
+      "flex_joint_stiffness": {
+        "end": "A",
+        "angle_deg": [0, 0.02, 0.04, 0.06, 0.08, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15],
+        "moment_n_m": [0, 1323.885, 2376.829, 3306.538, 4158.767, 4563.193, 8172.184, 11225.11, 13975.74, 16523.64, 18921.57, 21201.91, 23386.36, 25490.39, 27525.51, 45480.77, 60842.94, 74683.97, 87505.71, 99572.93, 111047.9, 122040.3, 142894.8, 162522.1, 190239.7]
+      },
+      "contents": {"density_kg_m3": 307.554, "pressure_pa": 34.4738e6},
+      "seabed": {
+        "model": "elastic",
+        "normal_stiffness_n_m_m2": 3.92719e6,
+        "shear_stiffness_n_m_m2": 549806.0,
+        "lateral_friction": 0.5,
+        "axial_friction": 0.3,
+        "soil_type": "not established: the example gives linear elastic stiffness only"
+      },
+      "source_environment": {
+        "water_density_kg_m3": 1025.18,
+        "wave": {"type": "dean_stream", "height_m": 7.62, "period_s": 18.0, "direction_deg": 180.0},
+        "current_reference_speed_m_s": 0.3048,
+        "current_direction_deg": 180.0
+      },
+      "gaps": [
+        "strake geometry (height, pitch, starts) is not established",
+        "design life, fatigue and code-check inputs are not established"
+      ]
+    }
+  ]
+}
