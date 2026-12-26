@@ -8,12 +8,47 @@ from __future__ import annotations
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.floating_wind.fowt_static_checks import KILO, rotation
+
+
+def _checked(check, name, value):
+    # The validate helpers raise TypeError for a boolean or a non-number;
+    # this module refuses every bad input with ValueError (F42, F43).
+    try:
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _checked_parts(parts) -> list[tuple[float, np.ndarray, np.ndarray]]:
+    """F42: finite masses >= 0 with a positive sum, a 3-vector centre, a 3x3 inertia."""
+    if len(parts) == 0:
+        raise ValueError("parts must hold at least one (mass, centre, inertia) part")
+    checked = []
+    for index, (m, c, i) in enumerate(parts):
+        m = _checked(validate.non_negative, f"parts[{index}] mass", m)
+        c = _checked(validate.finite_values, f"parts[{index}] centre", c)
+        i = _checked(validate.finite_values, f"parts[{index}] inertia", i)
+        if c.shape != (3,):
+            raise ValueError(f"parts[{index}] centre must have shape (3,), got {c.shape}")
+        if i.shape != (3, 3):
+            raise ValueError(f"parts[{index}] inertia must have shape (3, 3), got {i.shape}")
+        checked.append((m, c, i))
+    if sum(m for m, _, _ in checked) <= 0.0:
+        raise ValueError("parts must have a positive total mass")
+    return checked
 
 
 def combine_mass_properties(parts: list[tuple[float, np.ndarray, np.ndarray]]
                             ) -> tuple[float, np.ndarray, np.ndarray]:
-    """Mass, centre and inertia about that centre of (mass, centre, inertia) parts."""
+    """Mass, centre and inertia about that centre of (mass, centre, inertia) parts.
+
+    Each part mass is a finite real >= 0 (not a boolean), each centre a finite
+    3-vector and each inertia a finite 3x3 matrix; the total mass must be
+    positive. Anything else raises ValueError (F42).
+    """
+    parts = _checked_parts(parts)
     mass = sum(m for m, _, _ in parts)
     centre = sum(m * np.asarray(c, dtype=float) for m, c, _ in parts) / mass
     inertia = np.zeros((3, 3))
@@ -61,7 +96,20 @@ def tower_top_deflection(fowt, hull_rotation: tuple[float, float, float] = (0.0,
     rotation (rad), load it laterally; the RNA weight also acts at its offset
     from the tower top. Euler-Bernoulli bending, linear, P-delta excluded.
     Returns the tower-top displacement (m) and rotation (rad) in hull x and y.
+    ``hull_rotation`` is three finite angles and ``steps_per_section`` a whole
+    number >= 1, neither a boolean; anything else raises ValueError (F43).
     """
+    if isinstance(steps_per_section, (bool, np.bool_)) or not isinstance(
+            steps_per_section, (int, np.integer)) or steps_per_section < 1:
+        raise ValueError(
+            f"steps_per_section must be a whole number >= 1, got {steps_per_section!r}")
+    steps_per_section = int(steps_per_section)
+    if any(isinstance(a, (bool, np.bool_)) for a in np.ravel(np.asarray(hull_rotation, dtype=object))):
+        raise ValueError(f"hull_rotation must be three angles (rad), not booleans: {hull_rotation!r}")
+    angles = _checked(validate.finite_values, "hull_rotation", hull_rotation)
+    if angles.shape != (3,):
+        raise ValueError(f"hull_rotation must have three angles (rad), got shape {angles.shape}")
+    hull_rotation = tuple(float(a) for a in angles)
     g_hull = rotation(*hull_rotation).T @ np.array([0.0, 0.0, -fowt.gravity])
     base = fowt.tower.base_elevation
     z_nodes, ei_nodes, w_nodes = [base], [], []
