@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "3856165822caf14318c5b3f99d1f7dc1f74f45e113c947b00001231fa7abcac8",
     "changes.json": "fec5423d0275acbbe8627fd5b20ea79ea55ee2e04ed0866b442d6be8e68319fe",
-    "index.html": "1b55cf47ecb12d90b7281efcc99ae97b7fbaf883069fb2f6d2f47765fa8a627b",
+    "index.html": "005f8587c54ffc160e232ac49f2fa7ff85c7ebb6c9d474019b46b9f19f1b4d25",
     "results.json": "50459c490b63fa11cc6bb122eed56267085820f9df5c38722dd6feec7f318fd1"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -16,6 +16,6 @@
     "src/digitalmodel/asset_integrity/custom/PipeSizing.py": "9ace2606c40d6e62c8cbb79395ff3570fd2b0ef583a23c08207daf806bbdc3f2",
     "tests/asset_integrity/test_pipe_sizing.py": "fc644ff1dba630d5516b7c57d8e65d2211960605b9ffd0fb59ac0c68c18873fe",
     "tests/asset_integrity/test_pipe_sizing_7853.py": "74cde628921495bb83ce09f5ab937898b6eee24014df5ee19c6182d05f54b84b",
-    "tests/reporting/test_custom_module_report.py": "39de337a80fcc0bb58d2e565fec0aee18df28342530b9d691a9e570ad069d896"
+    "tests/reporting/test_custom_module_report.py": "b4901793d8d1889c1c612f7c5e11b6b23238d3ac95394c81e5a0766951e7a28b"
   }
 }
