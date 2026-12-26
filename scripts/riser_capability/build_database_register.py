@@ -47,6 +47,7 @@ INPUTS = (
     ("Pipeline free spans", "data/free_span/data.json", "records", "safety factor records"),
     ("Pipeline lateral buckling", "data/f110_friction_bounds/data.json", "records", "friction bound pairs"),
     ("Rigid jumpers and spools", "data/rigid_jumpers/data.json", "records", "records"),
+    ("Flexible jumpers", "data/flexible_jumpers/data.json", "records", "records"),
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
     ("Soil", "data/geotechnical/geotech_database.yaml", "parameters", "parameter rows"),
     ("Soil", "data/spudcan_penetration/data.json", "records", "records"),
@@ -603,7 +604,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 34 | 2026-12-26 | Count the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth zones (#7314) under Metocean. |",
              "| 35 | 2026-12-26 | Count the flexible riser configuration catalogue (#7291); resolve each record citation_id in sources.yml. |",
              "| 36 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |",
-             "| 37 | 2026-12-26 | Count the published top-tensioned riser design bases (#7292); resolve each record citation_id in sources.yml. |", "",
+             "| 37 | 2026-12-26 | Count the flexible jumper catalogue (#7302): the three OrcaFlex A03 jumpers. |",
+             "| 38 | 2026-12-26 | Count the published top-tensioned riser design bases (#7292); resolve each record citation_id in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

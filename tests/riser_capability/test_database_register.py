@@ -1114,6 +1114,22 @@ def test_rigid_jumper_families_are_registered_and_recounted(builder):
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
 
+# #7302: the flexible jumper catalogue is a register row with recounted, cited records.
+def test_flexible_jumper_catalogue_is_registered_and_recounted(builder):
+    path = "data/flexible_jumpers/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/flexible_jumpers/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" and r["citation_id"] in citations for r in records)
+    # The rows are read from the public OrcaFlex A03 example model, not from a project.
+    assert {citations[r["citation_id"]]["source_class"] for r in records} == {"public_example_model"}
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Flexible jumpers"
+    # A03 production, gas-injection and water-injection jumpers.
+    assert row["count"] == len(records) == 3
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
 # #7297: the seabed roughness catalogue (DNV-RP-F109 2010 Table 3-1) is a register row too.
 def test_seabed_roughness_catalogue_is_registered_and_recounted(builder):
     path = "data/seabed_roughness/data.json"
