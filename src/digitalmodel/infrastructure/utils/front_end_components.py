@@ -6,9 +6,16 @@ def _not_serializable(value):
 
 
 def _pandas_cell(value):
-    """Map a missing pandas cell (NaN, NaT, NA, None) to None; keep any other value."""
+    """Map a missing pandas cell (NaN, NaT, NA, None) to None; keep any other value.
+
+    A complex cell is refused first: pd.isna is True for complex(0.5, nan),
+    which would otherwise be written as null and lose the value.
+    """
+    import numpy as np
     import pandas as pd
 
+    if isinstance(value, (complex, np.complexfloating)):
+        raise _not_serializable(value)
     if pd.api.types.is_scalar(value) and pd.isna(value):
         return None
     return value
@@ -60,13 +67,14 @@ def _json_default(value):
     """Map values json cannot write to JSON types; raise TypeError otherwise.
 
     Accepted: dates, times and timestamps (ISO 8601 text, full precision),
-    np.datetime64 scalars and arrays of any unit, ps/fs/as included (ISO
-    8601 text at the value's own precision, NaT as null), NumPy real, bool
+    np.datetime64 scalars and arrays of any unit, ps/fs/as and unit
+    multipliers such as M8[10s] included (ISO 8601 text at the value's own
+    precision, NaT as null), NumPy real, bool
     and str scalars, other NumPy arrays, and pandas Series and DataFrames
     (see _pandas_to_json). pd.NaT and pd.NA are null.
     Refused with TypeError: every timedelta (datetime.timedelta,
     pd.Timedelta, np.timedelta64 scalar or array, a timedelta column),
-    complex values, masked arrays with a masked entry, and any other type.
+    complex values (a complex pandas cell with a NaN part too), masked arrays with a masked entry, and any other type.
     """
     import datetime
 
@@ -79,7 +87,13 @@ def _json_default(value):
         if np.isnat(value):
             return None
         if isinstance(value, np.datetime64):
-            if np.datetime_data(value.dtype)[0] in ("ps", "fs", "as"):
+            unit, step = np.datetime_data(value.dtype)
+            if step != 1:  # M8[10s]: pd.Timestamp drops the 10; cast to whole seconds
+                cast = value.astype(f"datetime64[{unit}]")
+                if np.isnat(cast):  # the count times the step overflows int64
+                    raise TypeError(f"{value!r} is out of the datetime64[{unit}] range")
+                value = cast
+            if unit in ("ps", "fs", "as"):
                 # pd.Timestamp reads these counts as ns (ps) or cuts them to ns.
                 return str(np.datetime_as_string(value))
             return pd.Timestamp(value).isoformat()

@@ -318,16 +318,29 @@ def test_frame_cells_follow_scalar_rules(tmp_path):
     ]
 
 
-@pytest.mark.parametrize("bad_kind", ["masked", "complex", "complex_array", "complex_cell"])
+@pytest.mark.parametrize("bad_kind", [
+    "masked", "complex", "complex_array", "complex_cell",
+    "complex_nan_imag_cell", "complex_nan_real_cell", "complex_all_nan_column",
+    "complex64_nan_cell", "complex_nan_series", "complex_nan_index_label",
+])
 def test_masked_and_complex_values_are_refused(tmp_path, bad_kind):
     import numpy as np
     import pandas as pd
 
+    nan = float("nan")
     bad = {
         "masked": np.ma.array([1.0, 2.0], mask=[False, True]),
         "complex": np.complex128(1 + 2j),
         "complex_array": np.array([1 + 2j]),
         "complex_cell": pd.DataFrame({"c": [1 + 2j]}),
+        # pd.isna is True for a complex value with a NaN part: these were
+        # written as null (the value lost) instead of refused.
+        "complex_nan_imag_cell": pd.DataFrame({"c": [complex(0.5, nan)]}),
+        "complex_nan_real_cell": pd.DataFrame({"c": [complex(nan, 0.5)]}),
+        "complex_all_nan_column": pd.DataFrame({"c": np.array([nan, nan], dtype=complex)}),
+        "complex64_nan_cell": pd.DataFrame({"c": pd.Series([np.complex64(complex(0.5, nan))], dtype=object)}),
+        "complex_nan_series": pd.Series([complex(0.5, nan)]),
+        "complex_nan_index_label": pd.Series([1.0], index=[complex(0.5, nan)]),
     }[bad_kind]
     target = tmp_path / "field_a.json"
     target.write_bytes(b'{"old": 1}')
@@ -357,3 +370,36 @@ def test_datetime64_finer_than_ns_keeps_its_exact_time(tmp_path):
     assert data["fs"] == "1970-01-01T00:00:01.000000000000001"
     assert data["at"] == "1970-01-01T00:00:01.000000000000000001"
     assert data["ps_arr"] == ["1970-01-01T00:00:01.000000000001", None]
+
+
+def test_datetime64_with_unit_multiplier_keeps_its_time(tmp_path):
+    import numpy as np
+
+    # A count of 5 in units of 10 s is 50 s; 1 in units of 2 days is 2 days.
+    # pd.Timestamp drops the multiplier and read these as 5 s and 1 day.
+    data = _saved(
+        tmp_path,
+        s10=np.datetime64(5, "10s"),
+        s10_arr=np.array([5, "NaT"], dtype="M8[10s]"),
+        d2=np.datetime64(1, "2D"),
+        d2_arr=np.array([1], dtype="M8[2D]"),
+        ps3=np.datetime64(7, "3ps"),
+    )
+    assert data["s10"] == "1970-01-01T00:00:50"
+    assert data["s10_arr"] == ["1970-01-01T00:00:50", None]
+    assert data["d2"] == "1970-01-03T00:00:00"
+    assert data["d2_arr"] == ["1970-01-03T00:00:00"]
+    assert data["ps3"] == "1970-01-01T00:00:00.000000000021"
+
+
+def test_datetime64_multiplier_overflow_is_refused_and_old_file_kept(tmp_path):
+    import numpy as np
+
+    # 2**62 steps of 10 s is past the int64 range of datetime64[s].
+    target = tmp_path / "field_a.json"
+    target.write_bytes(b'{"old": 1}')
+    fe = _components(tmp_path)
+    fe.vars["bad"] = np.datetime64(2**62, "10s")
+    with pytest.raises(TypeError):
+        fe.save_report_data_as_json()
+    assert target.read_bytes() == b'{"old": 1}'
