@@ -3,8 +3,7 @@ Capacity Verification
 
 Member capacity checks for combined loading including:
 - Tension capacity
-- Combined axial and bending
-- Interaction formulas per Eurocode 3
+- Combined axial and bending as a simplified screen (not the EC3 6.3.3 check)
 """
 
 from typing import Dict
@@ -15,6 +14,13 @@ from .models import MaterialProperties, CapacityResult
 from .stress_calculator import StressCalculator
 from .buckling import PlateBucklingAnalyzer, ColumnBucklingAnalyzer
 from digitalmodel.codes import EUROCODE_3
+
+# #6564: check_combined_loading uses chi = min(N_cr/N_Rk, 1) and a linear sum,
+# not the EN 1993-1-1 buckling curves (6.3.1.2) or interaction factors (6.3.3).
+COMBINED_SCREEN_REFERENCE = (
+    f"Simplified screen after {EUROCODE_3.label}; "
+    "not clauses 6.3.1.2 and 6.3.3"
+)
 
 
 class MemberCapacityChecker:
@@ -84,7 +90,14 @@ class MemberCapacityChecker:
         gamma_m1: float = 1.0
     ) -> CapacityResult:
         """
-        Check member under combined axial and bending.
+        Screen a member under combined axial and bending (simplified).
+
+        This is not the EN 1993-1-1 member check. chi is the Euler ratio
+        min(N_cr / N_Rk, 1), not a 6.3.1.2 buckling curve, and the three
+        ratios are summed linearly without the 6.3.3 interaction factors.
+        At a relative slenderness of 1.8134 the screen's chi is 0.3041 where
+        curve b gives 0.2488, so it is not a bound on the code check.
+        The result carries COMBINED_SCREEN_REFERENCE, not the EC3 label.
 
         Args:
             N: Axial force (N, positive = compression)
@@ -97,11 +110,16 @@ class MemberCapacityChecker:
             N_cr_z: Critical buckling load z (N)
             gamma_m1: Material factor
 
-        Accepted inputs: N finite and >= 0 (compression or zero); M_y and
-        M_z finite, either sign; area, W_pl_y, W_pl_z, N_cr_y, N_cr_z and
-        gamma_m1 finite and > 0. Python or NumPy real scalars only. The
-        design resistances chi N_Rk / gamma_m1 and W_pl fy / gamma_m1 must
-        come out finite and > 0.
+        Accepted inputs: N finite and >= 0 (compression or zero; N = 0 is
+        pure bending); M_y and M_z finite, either sign; area, W_pl_y,
+        W_pl_z, N_cr_y, N_cr_z and gamma_m1 finite and > 0. Python or NumPy
+        real scalars; a Decimal is also accepted. The design resistances
+        chi N_Rk / gamma_m1 and W_pl fy / gamma_m1 must come out finite
+        and > 0.
+
+        Tension (N < 0) is refused: the screen has no tension-plus-bending
+        check. Use check_tension_member, which takes tension as a positive
+        force.
 
         Returns:
             CapacityResult
@@ -128,7 +146,8 @@ class MemberCapacityChecker:
         if N < 0:
             raise ValueError(
                 f"N must be >= 0 (compression positive), got {N!r}; tension is "
-                "not covered by this screen, use check_tension_member"
+                "not covered by this screen, use check_tension_member with the tension "
+                "as a positive force"
             )
         fy = _v.positive("material.yield_strength", self.material.yield_strength)
 
@@ -168,5 +187,5 @@ class MemberCapacityChecker:
                 'util_Mz': util_Mz,
                 'chi': chi
             },
-            code_reference=EUROCODE_3.label,
+            code_reference=COMBINED_SCREEN_REFERENCE,
         )

@@ -104,7 +104,7 @@ def test_tensioner_vertical_tension_equals_the_screen_top_tension():
 
 
 def test_tensioner_case_uses_the_nominal_tension_factor():
-    tensioner = {"arrangement": "direct", "nominal_gas_pressure_pa": 10.0e6,
+    tensioner = {"arrangement": "push_up", "nominal_gas_pressure_pa": 10.0e6,
                  "gas_volume_m3": 2.0, "polytropic_exponent": 1.4}
     case = _case(tensioner=tensioner, host_set_down_m=1.0)
     data = ttr_cases.to_modular_spec(case, bridge=BRIDGE)

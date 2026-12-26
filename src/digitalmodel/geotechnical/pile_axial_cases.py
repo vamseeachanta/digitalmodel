@@ -33,8 +33,10 @@ tension, and the submerged pile and plug weight, which are not added.
 Clay profiles resolved from the geotechnical database rows come from
 :func:`digitalmodel.geotechnical.pile_axial_soil.pile_axial_soil_profile`.
 
-Not covered here (see #7316): CPT-based methods (ICP-05, UWA-05, Fugro-05,
-NGI-05), sand and layered profiles from the database, and benchmark piles.
+The Unified CPT-based method for sand is in
+:mod:`digitalmodel.geotechnical.pile_axial_cpt`. Not covered here (see #7316):
+ICP-05, UWA-05, Fugro-05 and NGI-05, sand and layered profiles from the
+database, and benchmark piles.
 """
 
 from __future__ import annotations
