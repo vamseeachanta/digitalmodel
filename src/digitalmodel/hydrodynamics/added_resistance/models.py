@@ -7,9 +7,16 @@ from enum import Enum
 from math import isfinite
 from typing import Sequence
 
+from digitalmodel.common import validate as _v
+
 
 def finite(value: float, name: str, *, positive: bool = False) -> None:
-    """Reject nonfinite, negative, and optionally zero physical magnitudes."""
+    """Reject nonfinite, negative, and optionally zero physical magnitudes.
+
+    A boolean, including ``np.True_`` and a 0-d boolean array, raises TypeError:
+    it is not a real scalar (finding F1 of the module report, #7868).
+    """
+    value = _v.real(name, value)
     if not isfinite(value) or value < 0 or (positive and value == 0):
         raise ValueError(
             f"{name} must be finite and {'positive' if positive else 'nonnegative'}"
@@ -56,7 +63,8 @@ class OperatingPoint:
 
     def __post_init__(self):
         finite(self.speed_m_s, "speed")
-        if not isfinite(self.heading_deg) or not -180 <= self.heading_deg <= 180:
+        heading = _v.real("heading", self.heading_deg)
+        if not isfinite(heading) or not -180 <= heading <= 180:
             # +/-180 is the signed angle representation, not a method limit.
             raise ValueError("heading must be finite and in [-180, 180] degrees")
 

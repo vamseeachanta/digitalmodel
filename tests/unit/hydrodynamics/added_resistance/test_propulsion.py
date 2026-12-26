@@ -153,3 +153,20 @@ def test_calm_speed_outside_curve_and_zero_power_rejected():
             speed_tolerance_m_s=1e-8,
             max_iterations=100,
         )
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        (True, 6.0, 0.7),
+        (1000.0, True, 0.7),
+        (1000.0, 6.0, True),
+    ],
+    ids=["resistance", "speed", "efficiency"],
+)
+def test_added_power_refuses_booleans(args):
+    # Finding F1 of the module report (#7868): added_shaft_power(True, True,
+    # propulsive_efficiency=True) returned 1.0 W.
+    resistance, speed, efficiency = args
+    with pytest.raises(TypeError, match="real scalar"):
+        added_shaft_power(resistance, speed, propulsive_efficiency=efficiency)

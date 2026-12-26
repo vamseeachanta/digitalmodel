@@ -4,6 +4,7 @@
 
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.added_resistance import (
@@ -67,3 +68,43 @@ def test_input_arrays_are_copied():
     waves = RegularWaves(lengths, [1])
     lengths[0] = -1
     assert waves.wavelength_m == (100,)
+
+
+BOOLEANS = [True, False, np.True_, np.array(True)]
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "length_pp_m",
+        "beam_m",
+        "bow_length_m",
+        "draft_m",
+        "density_kg_m3",
+        "gravity_m_s2",
+    ],
+)
+@pytest.mark.parametrize("value", BOOLEANS, ids=repr)
+def test_ship_refuses_booleans(field, value):
+    # Finding F1 of the module report (#7868): True passed the scalar check as 1.
+    with pytest.raises(TypeError, match="real scalar"):
+        replace(hull(), **{field: value})
+
+
+@pytest.mark.parametrize("value", BOOLEANS, ids=repr)
+def test_operating_point_refuses_booleans(value):
+    with pytest.raises(TypeError, match="real scalar"):
+        OperatingPoint(value, 0.0)
+    with pytest.raises(TypeError, match="real scalar"):
+        OperatingPoint(1.0, value)
+
+
+def test_regular_table_refuses_boolean_entries():
+    with pytest.raises(TypeError, match="real scalar"):
+        RegularWaves([True, 2.0], [1.0, 1.0])
+
+
+def test_numpy_reals_still_pass():
+    point = OperatingPoint(np.float64(6.0), np.array(0.0))
+    assert point.speed_m_s == 6.0
+    assert replace(hull(), beam_m=np.int64(20)).beam_m == 20

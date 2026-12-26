@@ -126,3 +126,12 @@ def test_calm_sea_zero_resistance():
 def test_invalid_evidence(field, value):
     with pytest.raises(ValueError):
         replace(evidence(), **{field: value})
+
+
+@pytest.mark.parametrize("index", [0, 1], ids=["hs", "bow_acceleration"])
+def test_evidence_refuses_boolean_magnitudes(index):
+    # Finding F1 of the module report (#7868).
+    args = [2, 0.1, "measured", True]
+    args[index] = True
+    with pytest.raises(TypeError, match="real scalar"):
+        ReflectionEvidence(*args)
