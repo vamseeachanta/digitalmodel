@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Survey QA module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Survey QA module analysis</h1><p>Revision A · Multibeam echo sounder patch test on synthetic reciprocal lines</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The synthetic roll bias is <strong>+2.862405°</strong>. Removing it leaves a fitted vertical offset of 0.375 m. The hand calculation reproduces both values. The remaining depth differences require separate review before the two profiles can be combined. Survey acceptance is <strong>NOT_EVALUATED</strong>.</p><p>Screening result. Verify with a qualified engineer before use.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-26</td><td>Inventory the public API and check the roll fit and correction by hand to distinguish angular bias from a vertical offset. Record open finding F1.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Revision A reviews <code>digitalmodel.subsea.survey_qa</code> at <code>df44b175633c5dba1d584c8cc4b9e700e49a73d2</code>. The package estimates biases in a planar model. Only the roll fit and its profile correction are worked below. The other estimators use feature shifts supplied by the caller.</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/subsea/survey_qa/patch_test.py">patch_test</a></td><td><code>ReciprocalSwaths [line 54]<br>RollEstimate [line 84]<br>estimate_roll(swaths) [line 97]<br>synthetic_roll_swaths(across_track_m, depth_m, roll_deg, forward_noise_m, reverse_noise_m) [line 127]<br>correct_roll(swaths, roll_deg) [line 156]<br>estimate_latency(along_track_shift_m, first_speed_m_s, second_speed_m_s) [line 170]<br>estimate_pitch(along_track_shift_m, depth_m) [line 190]<br>estimate_yaw(along_track_shift_m, first_across_track_m, second_across_track_m) [line 202]</code></td><td>ReciprocalSwaths holds matched positions and depths (m). synthetic_roll_swaths takes positions, depth and optional noise (m) plus roll (°). estimate_roll returns a RollEstimate with bias (°), offset and fit RMSE (m), and sample count. correct_roll takes the swaths and bias (°) and returns adjusted swaths. A signed shift (m) with speeds (m/s), depth (m) or across-track positions (m) gives latency (s), pitch (°) or yaw (°), respectively.</td></tr></tbody></table><p class="caption">Table 2.1. Public API exported by the package. The source link gives the keyword-only arguments and defaults.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>Assume equal speeds, opposite headings and a flat bottom. Depths increase downwards from a common datum. Both runs use the same signed across-track axis. The three matched pairs are synthetic inputs chosen to leave a visible mismatch after correction. They were entered directly without the swath generator.</p><table><thead><tr><th>Across track y (m)</th><th>Forward depth (m)</th><th>Reverse depth (m)</th><th>Forward − reverse (m)</th></tr></thead><tbody><tr><td>-5</td><td>20.000</td><td>20.250</td><td>-0.250</td></tr><tr><td>5</td><td>20.875</td><td>19.750</td><td>+1.125</td></tr><tr><td>15</td><td>21.000</td><td>19.250</td><td>+1.750</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic depths before correction.</p>
+<h2 id="s4">4. Method</h2>
+<p>Let Δz be forward depth minus reverse depth. Opposite headings give angular terms +y tan(r) and −y tan(r). Their difference doubles the slope. <code>estimate_roll</code> uses least squares to fit Δz = a + b × y, where a is the vertical offset and b = 2 tan(r). The fit error is the root mean square of the residuals about this line, with one term per pair.</p><p><code>correct_roll</code> subtracts y tan(r) from forward depth and adds it to reverse depth. The estimated sign applies in this common frame [G].</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] The three y values are equally spaced. Relative to their mean of 5 m, the centre point contributes zero to the slope numerator. The outer differences give b = (1.75 − (−0.25)) / 20 = 0.10. Thus r = atan(0.10 / 2) = +2.862405°.</p><p>[H2] The mean difference is (−0.25 + 1.125 + 1.75) / 3 = 0.875 m. The intercept is a = 0.875 − 0.10 × 5 = 0.375 m. The fitted differences are (−0.125, 0.875, 1.875) m. Subtracting them from the observations gives (−1, 2, −1) / 8 m, so RMSE = √((1 + 4 + 1) / 3) / 8 = 0.176777 m.</p><p>[H3] With tan(r) = 0.05, the forward corrections are (+0.25, −0.25, −0.75) m. The reverse corrections have the opposite signs. The reverse depths become 20 m throughout. The forward depths become (20.25, 20.625, 20.25) m.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] checks the stored results and a fresh run against [H1] to [H3] with relative tolerance 10⁻¹² for numerical rounding and exact counts. A second build with the roll sign reversed must fail the hand check, even when its page and manifest agree. Two unmodified builds must match the delivered bytes.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Hand check</th></tr></thead><tbody><tr><td>Matched pairs</td><td>3</td><td>count</td><td>Table 3.1</td></tr><tr><td>Roll bias</td><td>2.862405</td><td>°</td><td>[H1]</td></tr><tr><td>Vertical offset at y = 0</td><td>0.375000</td><td>m</td><td>[H2]</td></tr><tr><td>Fit RMSE</td><td>0.176777</td><td>m</td><td>[H2]</td></tr></tbody></table><p class="caption">Table 7.1. RollEstimate from the three raw pairs.</p><table><thead><tr><th>Across track y (m)</th><th>Forward depth (m)</th><th>Reverse depth (m)</th><th>Forward − reverse (m)</th></tr></thead><tbody><tr><td>-5</td><td>20.250</td><td>20.000</td><td>+0.250</td></tr><tr><td>5</td><td>20.625</td><td>20.000</td><td>+0.625</td></tr><tr><td>15</td><td>20.250</td><td>20.000</td><td>+0.250</td></tr></tbody></table><p class="caption">Table 7.2. Depths after angular correction [H3].</p><p>The outer differences now match. The centre difference still exceeds the fitted offset by 0.250 m. A single vertical shift cannot remove this residual.</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p><strong>F1 (open).</strong> The scalar validator converts inputs to float. A Boolean flag therefore counts as a measurement. The diagnostic call <code>estimate_pitch(1.0, depth_m=True)</code> treats True as 1 m and returns 26.565051° instead of rejecting the flag. Callers should exclude Boolean observations before estimation.</p><p><strong>NOT_EVALUATED</strong> covers acquisition metadata, feature matching, sound velocity, instrument correction signs and field accuracy. The fit RMSE measures scatter about the fitted line. Two distinct points alone would fit exactly without any residual degrees of freedom. Survey acceptance under IHO S-44 and any margin are not established because no survey order, applicable edition or propagated uncertainties are supplied.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>Review the scalar input contract and add rejection tests for flags across the estimators. Resolve the vertical datum independently before interpreting a remaining depth difference as a survey error.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[G] <a href="../../../../docs/domains/subsea/survey_qa/patch_test_example.md">Patch-test geometry and sign conventions</a>, revision 1, Basis and geometry. The synthetic observations and [H1] to [H3] originate in this report.</li><li><a href="../../../../src/digitalmodel/subsea/survey_qa/patch_test.py">Planar model and input validation</a> and <a href="../../../../tests/subsea/survey_qa/test_patch_test.py">package tests</a>.</li><li>[Q] <a href="../../../../tests/reporting/test_survey_qa_module_report.py">Independent checks and delivery tests</a>.</li></ul><h3>Continual improvement</h3><p>Extend the synthetic study to coupled timing and angular biases with known uncertainty, then compare recovered biases with independent calibration observations.</p>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/subsea/survey_qa/__init__.py">src/digitalmodel/subsea/survey_qa/__init__.py</a>; SHA-256: <code>5feab687cc3bed56fe9dcb21fa4585c4be1c00d2f6522f0c26c020ae1cc74907</code></li><li><a href="../../../../src/digitalmodel/subsea/survey_qa/patch_test.py">src/digitalmodel/subsea/survey_qa/patch_test.py</a>; SHA-256: <code>82323456528d332026429508585b250e34ae3c16fb379c8a26d39e1087a36d17</code></li><li><a href="../../../../docs/domains/subsea/survey_qa/patch_test_example.md">docs/domains/subsea/survey_qa/patch_test_example.md</a>; SHA-256: <code>52324e2bf4da5cffa041fecc7dbfe81733033c807e0284625eecdff900043625</code></li><li><a href="../../../../tests/subsea/survey_qa/test_patch_test.py">tests/subsea/survey_qa/test_patch_test.py</a>; SHA-256: <code>e1fdab1f600945bfd7e2020b23067bb3b38636f3ad9c53e497e5ffd38235ad35</code></li><li><a href="../../../../tests/reporting/test_survey_qa_module_report.py">tests/reporting/test_survey_qa_module_report.py</a>; SHA-256: <code>82283992a25c8de58e2896c50c9b49b94f9922bd30f82ff28f698fb75e434c15</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;boolean_depth_probe_deg&quot;: 26.56505117708,
+  &quot;corrected_swaths&quot;: {
+    &quot;across_track_m&quot;: [
+      -5.0,
+      5.0,
+      15.0
+    ],
+    &quot;forward_depth_m&quot;: [
+      20.25,
+      20.625,
+      20.25
+    ],
+    &quot;reverse_depth_m&quot;: [
+      20.0,
+      20.0,
+      20.0
+    ]
+  },
+  &quot;fit&quot;: {
+    &quot;fit_rmse_m&quot;: 0.1767766952966,
+    &quot;roll_deg&quot;: 2.862405226112,
+    &quot;sample_count&quot;: 3,
+    &quot;vertical_offset_m&quot;: 0.375
+  },
+  &quot;survey_acceptance&quot;: &quot;NOT_EVALUATED&quot;,
+  &quot;synthetic_swaths&quot;: {
+    &quot;across_track_m&quot;: [
+      -5.0,
+      5.0,
+      15.0
+    ],
+    &quot;forward_depth_m&quot;: [
+      20.0,
+      20.875,
+      21.0
+    ],
+    &quot;reverse_depth_m&quot;: [
+      20.25,
+      19.75,
+      19.25
+    ]
+  }
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Inventory the public API and check the roll fit and correction by hand to distinguish angular bias from a vertical offset. Record open finding F1.&quot;,
+    &quot;date&quot;: &quot;2026-12-26&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "boolean_depth_probe_deg": 26.56505117708,
+  "corrected_swaths": {
+    "across_track_m": [
+      -5.0,
+      5.0,
+      15.0
+    ],
+    "forward_depth_m": [
+      20.25,
+      20.625,
+      20.25
+    ],
+    "reverse_depth_m": [
+      20.0,
+      20.0,
+      20.0
+    ]
+  },
+  "fit": {
+    "fit_rmse_m": 0.1767766952966,
+    "roll_deg": 2.862405226112,
+    "sample_count": 3,
+    "vertical_offset_m": 0.375
+  },
+  "survey_acceptance": "NOT_EVALUATED",
+  "synthetic_swaths": {
+    "across_track_m": [
+      -5.0,
+      5.0,
+      15.0
+    ],
+    "forward_depth_m": [
+      20.0,
+      20.875,
+      21.0
+    ],
+    "reverse_depth_m": [
+      20.25,
+      19.75,
+      19.25
+    ]
+  }
+}
+</script>
+</main></body></html>
