@@ -355,6 +355,10 @@ def _line_ends(line: dict[str, Any]) -> list[dict[str, Any]]:
         if (not isinstance(row, list) or not len(_LINE_END_COLUMNS) <= len(row) <= len(columns)
                 or not isinstance(row[0], str)):
             raise ValueError(f"{unreadable}: end row {row!r} does not match columns {columns}")
+        if not row[0].strip():
+            # A blank name matches no object, so the line would be skipped
+            # and its mass silently left out (PR 8380 after-merge read, point 1).
+            raise ValueError(f"{unreadable}: end row {row!r} has a blank Connection name")
         ends.append(dict(zip(columns, row)))  # trailing columns left out are absent
     return ends
 
@@ -508,6 +512,26 @@ def _line_types(source_dir: Path) -> dict[str, dict[str, Any]]:
     return {t["Name"]: t for t in table}
 
 
+def _line_table(data: Any) -> list[Any]:
+    """The ``Lines`` list of a loaded ``07_lines.yml`` (PR 8380 after-merge read, point 2).
+
+    An empty file, an absent ``Lines`` key and ``Lines:`` with no entries (null
+    or ``[]``) mean no lines. Any other value that is not a list, such as
+    ``Lines: false`` or ``Lines: 0``, raises ``ValueError``, rather than being
+    read as no lines and leaving the lines' mass out.
+    """
+    if data is None:
+        return []
+    if not isinstance(data, dict):
+        raise ValueError(f"07_lines.yml must hold a mapping with a Lines list, got {data!r}")
+    lines = data.get("Lines")
+    if lines is None:
+        return []
+    if not isinstance(lines, list):
+        raise ValueError(f"07_lines.yml: Lines must be a list of lines, got {lines!r}")
+    return lines
+
+
 def _parent_lines(source_dir: Path, parent_name: str,
                   child_names: set[str]) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
     """Lines with both ends on the parent buoy, as straight homogeneous pipes (#7665 read).
@@ -534,7 +558,7 @@ def _parent_lines(source_dir: Path, parent_name: str,
     path = source_dir / "includes" / "07_lines.yml"
     if not path.is_file():
         return [], []
-    lines = (_include(source_dir, "07_lines.yml") or {}).get("Lines") or []
+    lines = _line_table(_include(source_dir, "07_lines.yml"))
     held: list[dict[str, Any]] = []
     not_summed: list[tuple[str, str]] = []
     line_types: dict[str, dict[str, Any]] | None = None
@@ -638,7 +662,12 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
 
     Buoy names must be unique. A line's end table is read by column name,
     whichever OrcaFlex column set it uses (see :func:`_line_ends`); an
-    unreadable table raises ``ValueError``. Lines that touch neither the
+    unreadable table raises ``ValueError``. Each line end and buoy
+    ``Connection`` must be a non-blank ``str``; an empty or whitespace-only
+    name raises ``ValueError``. ``Lines`` in ``07_lines.yml`` must be a list;
+    an absent file, an empty file, an absent key, null or ``[]`` mean no
+    lines, and any other value (``false``, ``0``, a mapping) raises
+    ``ValueError``. Lines that touch neither the
     parent nor a child are skipped. A line with an end on the parent or a
     child and the other end elsewhere or on a child (a mooring, a crane
     wire) is not summed: it is named in ``lines_not_summed`` and put first
@@ -666,6 +695,12 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
         raise ValueError("buoy names must be unique")
     if parent_name not in names:
         raise ValueError(f"no buoy named {parent_name!r}")
+    for b in buoys:
+        # A blank Connection matches no buoy, so a child would be silently
+        # left out of the assembly (as for a line end, PR 8380 after-merge read).
+        if not isinstance(b["Connection"], str) or not b["Connection"].strip():
+            raise ValueError(f"buoy {b['Name']!r}: Connection must be a non-blank name, "
+                             f"got {b['Connection']!r}")
     children = [b for b in buoys if b["Connection"] == parent_name]
     child_names = {b["Name"] for b in children}
     if any(b["Connection"] in child_names for b in buoys):
@@ -863,6 +898,12 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             raise ValueError("surface_elevation_m needs parent_depth_m")
         if not callable(surface_elevation_m):
             raise ValueError(f"surface_elevation_m must be callable eta(x, y), got {surface_elevation_m!r}")
+    for b in buoys:
+        # A blank Connection matches no buoy, so a child would be silently
+        # left out of the assembly (as for a line end, PR 8380 after-merge read).
+        if not isinstance(b["Connection"], str) or not b["Connection"].strip():
+            raise ValueError(f"buoy {b['Name']!r}: Connection must be a non-blank name, "
+                             f"got {b['Connection']!r}")
     children = [b for b in buoys if b["Connection"] == parent_name]
     child_names = {b["Name"] for b in children}
     if any(b["Connection"] in child_names for b in buoys):
