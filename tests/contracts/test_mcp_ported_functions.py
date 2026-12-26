@@ -423,6 +423,19 @@ def _initial_penetration_curve(fn):
     return resistance
 
 
+def _unified_axial_capacity(fn):
+    # Issue #7316 tool example: uniform sand, qc 10 MPa, s_v 10 kPa/m, closed-ended 1 m pile at 20 m.
+    depths = list(range(23))
+    result = fn(
+        depths, [10000.0] * 23, [10.0 * z for z in depths],
+        outer_diameter_m=1.0, inner_diameter_m=0.0, penetration_m=20.0,
+    )
+    assert (result.effective_area_ratio, result.plug_length_ratio) == (1.0, 0.0)
+    # Lehane et al. (2020) Table 5: q_b0.1 = (0.12 + 0.38 Are) qp, Are = 1.
+    assert math.isclose(result.base_kn, 0.5 * 10000.0 * math.pi / 4.0, rel_tol=REL_TOL)
+    return result
+
+
 def _energy_tech_screen(fn):
     # Issue #8068 tool example: synthetic plant, 1000 USD/kW, CF 0.40, 7 % over 30 years.
     return fn("onshore wind (synthetic)", 0.4, 1000.0, 20.0, 2.0, 0.0, 0.07, 30)

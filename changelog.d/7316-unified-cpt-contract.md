@@ -1,0 +1,1 @@
+- The MCP contract table pins `geotechnical.pile_axial_cpt.unified_axial_capacity`, ported by the Deckhand tool `pile_axial_capacity_sand_cpt`, at the tool example: total 7911.196 kN, base 3926.991 kN (#7316).
