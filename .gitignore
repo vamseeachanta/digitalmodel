@@ -619,6 +619,15 @@ docs/reports/*
 !/docs/reports/modules/well_barriers/changes.json
 !/docs/reports/modules/well_barriers/results.json
 !/docs/reports/modules/well_barriers/manifest.json
+
+# safety_case module report (#7987)
+!/docs/reports/modules/safety_case/
+/docs/reports/modules/safety_case/*
+!/docs/reports/modules/safety_case/README.md
+!/docs/reports/modules/safety_case/index.html
+!/docs/reports/modules/safety_case/changes.json
+!/docs/reports/modules/safety_case/results.json
+!/docs/reports/modules/safety_case/manifest.json
 # jumper_installation module report (#8000)
 !/docs/reports/modules/jumper_installation/
 /docs/reports/modules/jumper_installation/*
@@ -1103,6 +1112,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_viv_analysis_module_report.py
 !/scripts/reports/build_nde_module_report.py
 !/scripts/reports/build_well_barriers_module_report.py
+!/scripts/reports/build_safety_case_module_report.py
 !/scripts/reports/build_materials_module_report.py
 !/scripts/reports/build_production_engineering_module_report.py
 !/scripts/reports/build_reservoir_module_report.py
