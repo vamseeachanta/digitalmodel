@@ -209,12 +209,12 @@ def fatigue_margin_screen(
     else:
         n_good = 1.0 / (sa / se + sm / sut)
         r = 2.0 * sm * se / (sut * sa)
-        # Rationalised Gerber root: the subtractive form 0.5 (Sut/sm)^2 (sa/Se)
-        # (-1 + sqrt(1 + r^2)) cancels for a small mean, where the large
-        # prefactor then multiplies a rounded-to-zero difference. Multiplying
-        # through by (1 + sqrt(1 + r^2)) gives the same root as 2 Se / sa over
-        # that factor, which stays continuous as the mean approaches zero.
-        n_gerb = (2.0 * se / sa) / (1.0 + math.sqrt(1.0 + r * r))
+        # Rationalised positive root of n Sa / Se + (n Sm / Sut)^2 = 1. The algebraically
+        # equal form 0.5 (Sut/Sm)^2 (Sa/Se) (-1 + sqrt(1 + r^2)) cancels for a small mean
+        # stress: at Sa = 70 MPa and Sm = 1e-6 MPa, 1 + r^2 rounds to 1.0 and the factor
+        # came out 0.0 against the correct Se / Sa (#8062). This form approaches the
+        # zero-mean value continuously.
+        n_gerb = 2.0 * (se / sa) / (1.0 + math.sqrt(1.0 + r * r))
         n_sod = 1.0 / (sa / se + sm / sy) if sy is not None else None
 
     # The elastic peak carries Kt, not Kf: with q < 1 the fatigue stresses are
