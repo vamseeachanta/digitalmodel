@@ -143,7 +143,7 @@ class SquatInputs:
     @property
     def area_blockage(self) -> float:
         """Return B*T/(W*h), the rectangular approximation of [B17] (2)."""
-        return (self.beam_m / self.channel_width_m) * self.depth_ratio**-1
+        return (self.beam_m * self.draught_m) / (self.channel_width_m * self.water_depth_m)
 
     @property
     def blockage_regime(self) -> str:
@@ -178,6 +178,9 @@ class SuppliedCorrections:
             value = getattr(self, name)
             if value is not None:
                 _finite(name, value, positive=True)
+        # [B17] (11): lower limit of the branch above corrected blockage 0.03.
+        if self.huuska_width_factor is not None and self.huuska_width_factor < 0.9835:
+            raise ValueError("huuska_width_factor must be at least 0.9835")
 
 
 # [B17] Table 1. The HG depth range is also applied to its open-water
@@ -285,7 +288,9 @@ def _gate(item: SquatInputs, method: Formula) -> str:
     # Conservative guard adapted from [P11] A1 following (3), using the
     # published area definition, not the Cb-weighted proxy. No narrow channel
     # is allowed to inherit open-water correction factors by its label alone.
-    if item.channel_kind is ChannelKind.OPEN and item.area_blockage >= 0.1:
+    if item.channel_kind is ChannelKind.OPEN and (
+        item.area_blockage >= 0.1 or math.isclose(item.area_blockage, 0.1, rel_tol=1e-15)
+    ):
         return "open channel label conflicts with area blockage >= 0.1"
     return ""
 
@@ -324,15 +329,7 @@ def romisch_1989(
     method = Formula.ROMISCH_1989
     if reason := _gate(item, method):
         return _result(item, method, corrections, reason=reason)
-    critical = corrections.critical_speed_m_s if corrections else None
-    if critical is None:
-        if item.channel_kind is not ChannelKind.OPEN:
-            return _result(
-                item,
-                method,
-                corrections,
-                reason="restricted critical speed and source required",
-            )
+    if item.channel_kind is ChannelKind.OPEN:
         # [P11] (11), only the unrestricted-channel form is printed there.
         critical = (
             math.sqrt(item.gravity_m_s2 * item.water_depth_m)
@@ -340,6 +337,11 @@ def romisch_1989(
             * (item.water_depth_m * item.length_bp_m / (item.beam_m * item.draught_m))
             ** 0.125
         )
+    elif corrections is None or corrections.critical_speed_m_s is None:
+        return _result(item, method, corrections,
+                       reason="restricted critical speed and source required")
+    else:
+        critical = corrections.critical_speed_m_s
     if item.speed_m_s >= critical:
         return _result(item, method, corrections, reason="speed >= critical speed Vcr")
     r = item.speed_m_s / critical

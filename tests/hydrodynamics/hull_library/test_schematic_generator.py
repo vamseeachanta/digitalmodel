@@ -109,3 +109,19 @@ class TestSchematicGenerator:
             assert len(paths) == 3
             for p in paths.values():
                 assert Path(p).exists()
+
+
+def test_waterplane_ends_at_rising_keel():
+    from digitalmodel.hydrodynamics.hull_library.profile_schema import HullProfile
+    from digitalmodel.hydrodynamics.hull_library.schematic_generator import SchematicGenerator
+
+    hull = HullProfile.from_yaml_dict(dict(
+        name="barge", source="synthetic", hull_type="barge", length_bp=40,
+        beam=10, depth=5, draft=2, stations=[
+            dict(x_position=x, waterline_offsets=[(z, 5), (5, 5)])
+            for x, z in [(0, 0), (30, 0), (40, 4)]
+        ],
+    ))
+    # Ten pixels per metre. Draft intersects the keel at 30 + 10 * 2/4.
+    svg = SchematicGenerator(width=520, height=220).plan_view(hull)
+    assert '410.0,60.0 410.0,160.0' in svg

@@ -266,21 +266,21 @@ class TestHydroCoefficientsRoundTrip:
         assert len(self.results.added_mass.matrices) == len(self.coeffs.frequencies)
 
     def test_added_mass_values_preserved(self):
-        """Every added mass matrix matches source exactly (no conversion loss)."""
+        """Every SI matrix matches the verified tonne-based box export."""
         for i, mat_obj in enumerate(self.results.added_mass.matrices):
             np.testing.assert_array_almost_equal(
                 mat_obj.matrix,
-                self.coeffs.added_mass[i],
+                1000 * self.coeffs.added_mass[i],
                 decimal=10,
                 err_msg=f"Added mass mismatch at freq index {i}",
             )
 
     def test_damping_values_preserved(self):
-        """Every damping matrix matches source exactly."""
+        """Every damping matrix uses the same mass conversion."""
         for i, mat_obj in enumerate(self.results.damping.matrices):
             np.testing.assert_array_almost_equal(
                 mat_obj.matrix,
-                self.coeffs.damping[i],
+                1000 * self.coeffs.damping[i],
                 decimal=10,
                 err_msg=f"Damping mismatch at freq index {i}",
             )

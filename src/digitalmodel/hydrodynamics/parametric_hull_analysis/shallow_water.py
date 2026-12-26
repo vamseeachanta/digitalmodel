@@ -131,7 +131,6 @@ def validate_shallow_water_results(
     depth_class = classify_depth(water_depth, draft).value  # checks both inputs
     h_over_T = water_depth / draft
 
-    # Extract heave added mass (index 2 for heave in standard 6-DOF)
     A_deep = bem_result_deep.added_mass
     A_shallow = bem_result_shallow.added_mass
 
@@ -143,10 +142,30 @@ def validate_shallow_water_results(
             "depth_class": depth_class,
         }
 
-    # Heave-heave diagonal: index (2, 2) in the DOF matrix
-    heave_idx = 2
-    A33_deep = A_deep[:, heave_idx, heave_idx]
-    A33_shallow = A_shallow[:, heave_idx, heave_idx]
+    def heave(result, mass):
+        names = getattr(result, "dof_names", None)
+        if names is None and mass.shape[1:] == (6, 6):
+            index = 2  # Legacy standard six-mode order.
+        else:
+            labels = [name.lower() for name in names] if names is not None else []
+            if labels.count("heave") != 1 or mass.shape[1:] != (len(labels), len(labels)):
+                raise ValueError("Expected a single heave DOF matching the added mass matrix")
+            index = labels.index("heave")
+        values = mass[:, index, index]
+        frequencies = getattr(result, "omegas", None)
+        if frequencies is None:
+            return None, values
+        omega = np.asarray(frequencies)
+        if (omega.shape != values.shape or not np.isfinite(omega).all()
+                or len(np.unique(omega)) != len(values)):
+            raise ValueError("Invalid added mass frequencies")
+        order = np.argsort(omega)
+        return omega[order], values[order]
+
+    deep_grid, A33_deep = heave(bem_result_deep, A_deep)
+    shallow_grid, A33_shallow = heave(bem_result_shallow, A_shallow)
+    if A33_deep.shape != A33_shallow.shape or not np.array_equal(deep_grid, shallow_grid):
+        raise ValueError("Added mass frequency grids differ")
 
     # Avoid division by zero
     mask = np.abs(A33_deep) > 1e-10
@@ -369,8 +388,11 @@ def pianc_bank_clearance_width(
     else:
         speed_cat = "fast"
 
-    fraction_key = (slope, speed_cat)
-    fraction = _BANK_CLEARANCE_TABLE.get(fraction_key, 0.5)
+    try:
+        slope = BankSlopeType(slope.strip().lower() if isinstance(slope, str) else slope)
+    except ValueError as exc:
+        raise ValueError(f"Unknown bank slope {slope!r}") from exc
+    fraction = _BANK_CLEARANCE_TABLE[slope, speed_cat]
 
     # Uncited engineering assumptions; these are not PIANC table factors.
     depth_class = classify_depth(water_depth, draft)
@@ -386,7 +408,7 @@ def pianc_bank_clearance_width(
         return {
             "width_m": width,
             "fraction": fraction,
-            "fraction_source": "table" if fraction_key in _BANK_CLEARANCE_TABLE else "default 0.5",
+            "fraction_source": "table",
             "depth_class": depth_class.value,
             "multiplier": multiplier,
             "multiplier_source": "uncited engineering assumption",

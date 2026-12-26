@@ -21,6 +21,8 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Iterable, Mapping
 
+import numpy as np
+
 from digitalmodel.citations.registry import get_pianc_depth_band_reference
 from digitalmodel.citations.schema import Citation, CitedValue, validate_citation
 from digitalmodel.common.limits import within_limit
@@ -88,7 +90,7 @@ class ClearanceResult:
 
 
 def _finite(name: str, value: float, *, positive: bool = False) -> None:
-    if isinstance(value, bool) or not isfinite(value):
+    if isinstance(value, (bool, np.bool_)) or not isfinite(value):
         raise ValueError(f"{name} must be finite")
     if value < 0 or (positive and value == 0):
         raise ValueError(f"{name} must be {'positive' if positive else 'nonnegative'}")

@@ -12,12 +12,16 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
+from tempfile import NamedTemporaryFile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
 import numpy as np
 import yaml
+
+from digitalmodel.common.validate import finite_values
 
 from digitalmodel.hydrodynamics.hull_library.panel_catalog import (
     PanelCatalog,
@@ -56,8 +60,14 @@ class RaoRegistry:
             "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "hulls": self._index,
         }
-        with open(self.index_path, "w", encoding="utf-8") as f:
-            yaml.dump(data, f, default_flow_style=False, sort_keys=False)
+        pending = NamedTemporaryFile("w", dir=self._raos_dir, encoding="utf-8", delete=False)
+        path = Path(pending.name)
+        try:
+            with pending:
+                yaml.dump(data, pending, default_flow_style=False, sort_keys=False)
+            path.replace(self.index_path)
+        finally:
+            path.unlink(missing_ok=True)
 
     def register_rao(
         self,
@@ -94,12 +104,23 @@ class RaoRegistry:
             "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
             "benchmark_revision": benchmark_revision,
         }
-        ref = self._store_content(rao_data)
-        hull_entries = self._index.get(hull_id, [])
-        if any(e.get("file_path") == ref.file_path for e in hull_entries):
-            return ref
-        self._index[hull_id] = [ref.to_dict(), *hull_entries]
-        self._save_index()
+        self._raos_dir.mkdir(parents=True, exist_ok=True)
+        # Lock a stable file, since replacing registry.yaml changes its inode.
+        # Closing the handle releases the advisory lock on either platform.
+        with (self._raos_dir / ".registry.lock").open("a+b") as lock:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX)
+            self._load_index()
+            ref = self._store_content(rao_data)
+            hull_entries = self._index.get(hull_id, [])
+            if any(e.get("file_path") == ref.file_path for e in hull_entries):
+                return ref
+            self._index[hull_id] = [ref.to_dict(), *hull_entries]
+            self._save_index()
         logger.info(
             "Registered RAO: %s/%s (draft=%.1fm, %d freqs)",
             hull_id,
@@ -234,20 +255,20 @@ class RaoRegistry:
 
 def _validate_rao(draft_m, headings_deg, frequencies, amplitudes, phases) -> None:
     """Refuse a payload that is not a physical, complete RAO table."""
-    if not (np.isfinite(draft_m) and draft_m > 0):
-        raise ValueError(f"draft_m must be finite and > 0, got {draft_m!r}")
-    headings = np.asarray(headings_deg, dtype=float)
-    omega = np.asarray(frequencies, dtype=float)
-    if headings.ndim != 1 or not headings.size or not np.isfinite(headings).all():
+    draft = finite_values("draft_m", draft_m)
+    if draft.ndim or draft <= 0:
+        raise ValueError("draft_m must be a positive scalar")
+    headings = finite_values("headings_deg", headings_deg)
+    omega = finite_values("frequencies", frequencies)
+    if headings.ndim != 1 or not headings.size:
         raise ValueError("headings_deg must be a non-empty list of finite values")
-    if omega.ndim != 1 or not omega.size or not (np.isfinite(omega) & (omega > 0)).all():
+    if omega.ndim != 1 or not omega.size or np.any(omega <= 0):
         raise ValueError("frequencies must be a non-empty 1-D array, finite and > 0")
     expected = (omega.size, headings.size, 6)
     for name, values in (("amplitudes", amplitudes), ("phases", phases)):
         if np.shape(values) != expected:
             raise ValueError(f"{name} must have shape {expected}, got {np.shape(values)}")
-        if not np.isfinite(values).all():
-            raise ValueError(f"{name} must be finite")
+        finite_values(name, values)
     if np.any(np.asarray(amplitudes) < 0):
         raise ValueError("amplitudes must be >= 0")
 

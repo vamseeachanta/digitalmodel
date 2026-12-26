@@ -114,7 +114,7 @@ def compute_mesh_quality(mesh: PanelMesh) -> MeshQuality:
 
     for panel_idx in range(mesh.n_panels):
         panel = mesh.panels[panel_idx]
-        unique_indices = list(dict.fromkeys(panel.tolist()))  # preserve order
+        unique_indices = list(dict.fromkeys(i for i in panel if i >= 0))  # preserve order
         verts = mesh.vertices[unique_indices]
         n_v = len(verts)
         if n_v < 3:
@@ -172,7 +172,7 @@ class Panelizer:
     4. Optionally mirror to port side when symmetry=False.
     5. Deduplicate vertices (collapsed bow/stern tips).
     6. Remove degenerate panels.
-    7. Orient all normals outward.
+    7. Preserve outward panel winding.
     """
 
     def __init__(self, config: PanelizerConfig | None = None) -> None:
@@ -210,10 +210,23 @@ class Panelizer:
             x_grid, z_marine, y_grid, n_y=self._cfg.n_y_bottom
         )
 
-        # 3. Combine
-        offset = len(side_verts)
+        # Close each end along the same transverse strips as the bottom.
+        # Rows run up the section, columns from centreline to side.
         vertices = np.vstack([side_verts, bot_verts])
-        panels = np.vstack([side_panels, bot_panels + offset]) if len(bot_panels) > 0 else side_panels
+        panels = np.vstack([side_panels, bot_panels + len(side_verts)])
+        strips = np.linspace(0, 1, self._cfg.n_y_bottom + 1)
+        for end in (0, -1):
+            if not np.any(y_grid[end]):
+                continue
+            y = y_grid[end, :, None] * strips
+            nodes = np.arange(y.size).reshape(y.shape) + len(vertices)
+            faces = np.stack((nodes[:-1, :-1], nodes[:-1, 1:],
+                              nodes[1:, 1:], nodes[1:, :-1]), axis=-1).reshape(-1, 4)
+            # +y cross +z gives +x at the bow. Reverse at the stern.
+            panels = np.vstack([panels, faces if end == -1 else faces[:, ::-1]])
+            cap = np.column_stack((np.full(y.size, x_grid[end]), y.ravel(),
+                                   np.repeat(z_marine, len(strips))))
+            vertices = np.vstack([vertices, cap])
 
         # 4. Mirror to port if not using symmetry
         if not self._cfg.symmetry:
@@ -236,9 +249,6 @@ class Panelizer:
             format_origin=MeshFormat.UNKNOWN,
             symmetry_plane=symmetry_plane,
         )
-
-        # 8. Orient normals outward
-        self._orient_normals(mesh)
 
         return mesh
 
@@ -356,7 +366,7 @@ class Panelizer:
             rounded, axis=0, return_index=True, return_inverse=True
         )
         unique_verts = vertices[first_occ]
-        new_panels = inverse[panels].astype(np.int32)
+        new_panels = inverse.ravel()[panels].astype(np.int32)
         return unique_verts, new_panels
 
     @staticmethod
@@ -364,27 +374,12 @@ class Panelizer:
         """Drop panels where deduplication left fewer than 3 unique vertices."""
         if len(panels) == 0:
             return panels
-        keep = [i for i, p in enumerate(panels) if len(set(p.tolist())) >= 3]
-        if len(keep) == len(panels):
-            return panels
-        if not keep:
-            return np.empty((0, panels.shape[1]), dtype=panels.dtype)
-        return panels[np.array(keep)]
-
-    @staticmethod
-    def _orient_normals(mesh: PanelMesh) -> None:
-        """Flip normals inward to the hull if they point toward the interior.
-
-        The hull centroid is inside the surface.  A correct outward normal
-        should have a positive dot product with the vector from the centroid
-        to the panel centre.
-        """
-        centroid = np.mean(mesh.vertices, axis=0)
-        for i in range(mesh.n_panels):
-            to_outside = mesh.panel_centers[i] - centroid
-            if np.dot(mesh.normals[i], to_outside) < 0:
-                mesh.normals[i] = -mesh.normals[i]
-                mesh.panels[i] = mesh.panels[i, ::-1]
+        faces = []
+        for panel in panels:
+            indices = list(dict.fromkeys(panel))
+            if len(indices) >= 3:
+                faces.append(indices + [-1] * (4 - len(indices)))
+        return np.asarray(faces, dtype=panels.dtype).reshape(-1, 4)
 
 
 # ---------------------------------------------------------------------------

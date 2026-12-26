@@ -6,6 +6,7 @@ results, shallow water classification, and bank effect containers.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 from enum import Enum
 from typing import Any, Optional
 
@@ -233,12 +234,14 @@ def classify_depth(water_depth: float, draft: float) -> DepthClassification:
         raise ValueError("water_depth must be positive (or +inf)")
     if water_depth == float("inf"):
         return DepthClassification.DEEP
-    ratio = water_depth / draft
-    if ratio > 3.0:
+    # Compare the supplied decimal dimensions before binary division can
+    # move an exact boundary into the deeper band. Keep adjacent inputs distinct.
+    depth, draught = Decimal(str(water_depth)), Decimal(str(draft))
+    if depth > 3 * draught:
         return DepthClassification.DEEP
-    elif ratio > 1.5:
+    elif depth > Decimal("1.5") * draught:
         return DepthClassification.MEDIUM
-    elif ratio > 1.2:
+    elif depth > Decimal("1.2") * draught:
         return DepthClassification.SHALLOW
     else:
         return DepthClassification.VERY_SHALLOW

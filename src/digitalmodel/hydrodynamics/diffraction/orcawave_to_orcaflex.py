@@ -167,6 +167,8 @@ def rao_data_to_diffraction_results(
         # The same mass factor applies to every block, including te/s → N.s/m.
         mass, damping = coeffs.added_mass, coeffs.damping
         infinite_mass = coeffs.infinite_added_mass
+        if coeffs.mass_unit not in ("kg", "te"):
+            raise ValueError("Verified mass unit required for SI conversion")
         if coeffs.mass_unit == "te":
             mass, damping = tonnes_to_kg(mass), tonnes_to_kg(damping)
             if infinite_mass is not None:

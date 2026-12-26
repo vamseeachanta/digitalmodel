@@ -22,6 +22,7 @@ from digitalmodel.hydrodynamics.hull_library.rao_extractor import (
 )
 from digitalmodel.hydrodynamics.hull_library.rao_fixture_comparison import (
     FIELDS,
+    compare_box_arrays,
     compare_box_exports,
 )
 
@@ -195,7 +196,11 @@ def _refresh_entry_metadata(entry):
 
 def _stored_basis(entry):
     basis = entry.metadata.get("basis", {})
-    return {key: basis.get(key) for key in BASIS}
+    units = {key: basis.get(key) for key in BASIS}
+    units["rotations"] = (entry.metadata.get("rotation_unit") or getattr(entry.rao_data, "rotation_unit", None)
+                          or entry.metadata.get("orcawave_source", {}).get("rotation_unit")
+                          or units["rotations"])
+    return units
 
 
 def _same_content(left, right) -> bool:
@@ -228,6 +233,11 @@ def store_fixture_entry(db: RAODatabase, entry, box_comparison=None):
                      and _stored_basis(retained) == _stored_basis(entry))
         if retained.variation_id == entry.variation_id and not exact:
             raise ValueError("Different data for an occupied variation ID")
+        if box_alias:
+            box_comparison = compare_box_arrays(
+                retained.rao_data, entry.rao_data, box_comparison["source_significant_digits"])
+            if not box_comparison["equivalent"]:
+                raise ValueError("Box alias comparison failed for current responses")
         if exact or box_alias:
             _merge_sources(retained, entry)
             if box_alias:

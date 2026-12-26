@@ -395,12 +395,12 @@ def test_build_gate_rejects_unmasked_negative_heave_damping(tmp_path):
     receipt = {"criteria_sha256": pilot.digest(CRITERIA), "recorded_at": "2026-10-15T00:00:00+00:00"}
     with pytest.raises(ValueError, match="Unmasked negative"):
         run.build([record], json.loads(BASIS.read_text()), criteria, receipt,
-                  reference, pilot.convergence_record([{"panel_count": n, "heave_rao": [1.0, 1.0]} for n in (1, 2, 3)], criteria), tmp_path / "invalid")
+                  reference, pilot.convergence_record([{"panel_count": n, "omega_rad_s": reference["omega_rad_s"], "heave_rao": [1.0, 1.0]} for n in (1, 2, 3)], criteria), tmp_path / "invalid")
     record["masked_points"] = [{"omega_rad_s": 2.0, "reasons": ["negative diagonal radiation damping: Heave"]}]
     # The same native coefficient is allowed only when its response point is removed.
     record["masked_points"][0]["index"] = 0
     assert run.build([record], json.loads(BASIS.read_text()), criteria, receipt,
-                     reference, pilot.convergence_record([{"panel_count": n, "heave_rao": [1.0, 1.0]} for n in (1, 2, 3)], criteria), tmp_path / "masked")
+                     reference, pilot.convergence_record([{"panel_count": n, "omega_rad_s": reference["omega_rad_s"], "heave_rao": [1.0, 1.0]} for n in (1, 2, 3)], criteria), tmp_path / "masked")
     entry = pilot.database_entry(record)
     assert list(entry.rao_data.frequencies) == [1.0]
     assert entry.metadata["masked_points"] == record["masked_points"]
@@ -473,7 +473,7 @@ def test_build_gate_rejects_unmasked_box_07_interior_mode(tmp_path):
     criteria = json.loads(CRITERIA.read_text())
     receipt = {"criteria_sha256": pilot.digest(CRITERIA), "recorded_at": "2026-10-15T00:00:00+00:00"}
     convergence = pilot.convergence_record(
-        [{"panel_count": n, "heave_rao": [1.0, 1.0]} for n in (1, 2, 3)], criteria)
+        [{"panel_count": n, "omega_rad_s": reference["omega_rad_s"], "heave_rao": [1.0, 1.0]} for n in (1, 2, 3)], criteria)
     with pytest.raises(ValueError, match="Unmasked within declared interior-mode band at 1.32"):
         run.build([record], basis, criteria, receipt, reference, convergence, tmp_path)
 
@@ -564,3 +564,21 @@ def test_retained_records_remain_bound_to_basis_and_implementation():
             record["case"], local_basis, record["geometry_sha256"],
             record["solver_version"], manifest["criteria_receipt"],
         )
+
+
+def test_small_amplitude_graph_scales(tmp_path):
+    from digitalmodel.hydrodynamics.hull_library import parametric_rao_pilot as pilot
+    from digitalmodel.hydrodynamics.hull_library.parametric_rao_report import build_lookup
+    from digitalmodel.hydrodynamics.hull_library.rao_database import RAODatabase
+
+    db = RAODatabase()
+    entry = pilot.database_entry(fixture_record())
+    entry.rao_data.amplitudes[:, :, 2] = .84
+    entry.rao_data.amplitudes[:, :, 4] = .024
+    db.store(entry)
+    path = tmp_path / "small.parquet"
+    db.save_to_disk(path)
+    revisions = json.loads(REVISIONS.read_text())
+    html = build_lookup(path, revisions, dict(revision=revisions[-1]["revision"], summary="Synthetic"))
+    assert html.count(">0.84</text>") == 2
+    assert ">0.024</text>" in html

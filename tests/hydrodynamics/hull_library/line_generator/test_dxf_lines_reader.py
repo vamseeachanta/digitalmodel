@@ -129,8 +129,14 @@ def test_mixed_entities(tmp_path):
     )
     twin = read_dxf_body_plan(mixed_drawing(tmp_path / "twin.dxf", True), cfg)
     for a, b in zip(mixed.stations, twin.stations):
-        assert np.allclose(
-            a.offsets, b.offsets, atol=report.flattening_tolerance_m, rtol=0
+        # The two source approximations can attain their extrema at
+        # different heights. Compare both linear curves at every knot.
+        za, ya = np.array(a.offsets).T
+        zb, yb = np.array(b.offsets).T
+        z = np.union1d(za, zb)
+        np.testing.assert_allclose(
+            np.interp(z, za, ya), np.interp(z, zb, yb),
+            atol=report.flattening_tolerance_m, rtol=0,
         )
     assert report.entities_seen == 7
     assert report.entities_used == 5
@@ -397,3 +403,11 @@ def test_profile_rejects_truncated_submerged_span(tmp_path, offsets):
             draft=2,
             depth=2,
         )
+
+
+def test_beam_between_grid_heights(tmp_path):
+    curves = [[(1, 0), (2, .5), (1, 2)]] * 2
+    path, _ = simple_drawing(tmp_path / "chine.dxf", curves, labels=False)
+    result = read_dxf_body_plan(path, config(station_x=[0, 10], n_waterlines=11))
+    assert result.beam == 4
+    assert (.5, 2) in result.stations[0].offsets

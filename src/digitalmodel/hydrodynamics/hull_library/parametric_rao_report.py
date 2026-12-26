@@ -23,7 +23,7 @@ def comparison_graph(entries):
     traces = [(e, e.rao_data.amplitudes[:, list(e.rao_data.directions).index(0), 2]) for e in entries]
     ymax = max(max(float(values.max()), 1e-12) for _, values in traces)
     colors = ("#0066aa", "#cc5500", "#208020", "#8844aa", "#bb3344", "#665500")
-    svg = [f'<h3>Head-sea comparison</h3><svg viewBox="0 0 900 550" role="img" aria-label="Head-sea heave comparison"><rect x="60" y="30" width="760" height="280" fill="#f5f5f5" stroke="#aaa"/><text x="5" y="40">{ymax:.1f}</text><text x="10" y="310">0</text><text x="65" y="335">{xmin:.2f}</text><text x="780" y="335">{xmax:.2f}</text><text x="330" y="335">Frequency (rad/s)</text><text x="75" y="50">Heave (m/m), 0 deg</text>']
+    svg = [f'<h3>Head-sea comparison</h3><svg viewBox="0 0 900 550" role="img" aria-label="Head-sea heave comparison"><rect x="60" y="30" width="760" height="280" fill="#f5f5f5" stroke="#aaa"/><text x="5" y="40">{ymax:.3g}</text><text x="10" y="310">0</text><text x="65" y="335">{xmin:.2f}</text><text x="780" y="335">{xmax:.2f}</text><text x="330" y="335">Frequency (rad/s)</text><text x="75" y="50">Heave (m/m), 0 deg</text>']
     for index, (entry, values) in enumerate(traces):
         attrs = " ".join(f'data-{key}="{value:g}"' for key, value in entry.hull_params.items())
         points = " ".join(f"{60+760*(float(w)-xmin)/max(xmax-xmin,1e-12):.1f},{310-280*float(a)/ymax:.1f}" for w,a in zip(entry.rao_data.frequencies,values))
@@ -61,7 +61,7 @@ def build_lookup(database_path, revisions, results):
             ymax = max(float(traces.max()), 1e-12)
             xmin, xmax = float(x.min()), float(x.max())
             span = max(xmax-xmin, 1e-12)
-            document.append(f'<svg viewBox="0 0 620 245" role="img" aria-label="{name} amplitude"><rect x="65" y="15" width="520" height="175" fill="#f5f5f5" stroke="#aaa"/><text x="5" y="30">{ymax:.1f}</text><text x="15" y="190">0</text><text x="65" y="213">{xmin:.2f}</text><text x="550" y="213">{xmax:.2f}</text><text x="220" y="240">Frequency (rad/s)</text><text x="80" y="35">{name} ({unit})</text>')
+            document.append(f'<svg viewBox="0 0 620 245" role="img" aria-label="{name} amplitude"><rect x="65" y="15" width="520" height="175" fill="#f5f5f5" stroke="#aaa"/><text x="5" y="30">{ymax:.3g}</text><text x="15" y="190">0</text><text x="65" y="213">{xmin:.2f}</text><text x="550" y="213">{xmax:.2f}</text><text x="220" y="240">Frequency (rad/s)</text><text x="80" y="35">{name} ({unit})</text>')
             for heading_index, heading in enumerate(entry.rao_data.directions):
                 points = " ".join(f"{65+520*(float(w)-xmin)/span:.1f},{190-175*float(a)/ymax:.1f}" for w, a in zip(x, traces[:, heading_index]))
                 color = colors[heading_index % len(colors)]

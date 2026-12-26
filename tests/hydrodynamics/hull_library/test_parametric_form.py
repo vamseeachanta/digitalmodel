@@ -86,7 +86,7 @@ def test_semicircle_midship_closed_form():
 @pytest.mark.parametrize("cb", [0.55, 0.70, 0.85])
 @pytest.mark.parametrize("lcb", [-0.02, 0.0, 0.02])
 def test_target_grid(cb, lcb):
-    """Numerical comparator: Simpson-integrated generated station offsets."""
+    """Numerical comparator: piecewise-linear generated station offsets."""
     params = parameters(cb=cb, lcb_fraction=lcb)
     profile = generate_profile(params)
     report = form_report(params)

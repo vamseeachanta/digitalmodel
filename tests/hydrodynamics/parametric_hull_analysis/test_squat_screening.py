@@ -171,13 +171,13 @@ def test_romisch_bow_stern_and_trim_hand_calculation():
     These are synthetic supplied critical speeds, not measured corrections.
     """
     settings = SuppliedCorrections(8, None, "Synthetic arithmetic input")
-    result = romisch_1989(hull(), settings)
+    result = romisch_1989(hull(channel_kind=ChannelKind.CANAL), settings)
     assert result.bow_m == pytest.approx(0.2325)
     assert result.stern_m == pytest.approx(0.2325)
     assert result.governing_end == "both"
     assert result.trim_change_m == pytest.approx(0)
-    full = romisch_1989(hull(length_bp_m=200), settings)
-    fine = romisch_1989(hull(block_coefficient=0.6), settings)
+    full = romisch_1989(hull(length_bp_m=200, channel_kind=ChannelKind.CANAL), settings)
+    fine = romisch_1989(hull(block_coefficient=0.6, channel_kind=ChannelKind.CANAL), settings)
     assert full.governing_end == "bow"
     assert fine.governing_end == "stern"
     assert full.bow_m == pytest.approx(0.3348)  # 0.2325*(240/200)**2
@@ -555,3 +555,24 @@ def test_dredged_channel_worked_example():
     )
     assert data["limits"][Formula.BARRASS_1981].speed_m_s < 6
     assert "NOT_EVALUATED" in namespace["render_example"](data)
+
+
+def test_open_speed_override_cannot_improve_clearance():
+    # PIANC On Course 142, A4 (11) gives Vcr = 8.095353 m/s.
+    item = hull(length_bp_m=200, beam_m=32, water_depth_m=12, channel_width_m=400)
+    limits = budget(wave_allowance_m=0, heel_allowance_m=0, minimum_ukc_m=1.8)
+    row, = ukc_table(item, [5], Formula.ROMISCH_1989, limits,
+                     SuppliedCorrections(15, None, "Synthetic"))
+    assert row.net_ukc_m == pytest.approx(1.467758)
+    assert row.meets_criterion is False
+
+
+def test_huuska_lower_bound():
+    # B17 (11), 7.45 * .03 + .76 = .9835.
+    with pytest.raises(ValueError, match="huuska_width_factor"):
+        SuppliedCorrections(None, .5, "Synthetic")
+
+
+def test_exact_tenth_blockage():
+    item = hull(water_depth_m=15, channel_width_m=200, speed_m_s=5)
+    assert huuska_guliev(item).status is EvaluationStatus.NOT_EVALUATED

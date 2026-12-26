@@ -132,8 +132,13 @@ def _parse_gdf_to_entry(
         bbox = mesh.bounding_box
         if bbox is not None:
             mins, maxs = bbox
-            length_m = float(maxs[0] - mins[0])
-            beam_m = float(maxs[1] - mins[1])
+            def span(index, axis):
+                if axis in (mesh.symmetry_plane or ""):
+                    return 2 * max(abs(float(mins[index])), abs(float(maxs[index])))
+                return float(maxs[index] - mins[index])
+
+            length_m = span(0, "x")
+            beam_m = span(1, "y")
             draft_m = float(abs(maxs[2] - mins[2]))
 
     symmetry = mesh.symmetry_plane if mesh.symmetry_plane else None

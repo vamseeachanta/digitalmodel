@@ -70,3 +70,34 @@ def test_mesh_format_comes_from_the_extension(name, tmp_path):
         (path, file_format)) or "mesh")
     assert _load_mesh_file(solver, path, MeshFormat.GDF) == "mesh"
     assert calls == [(str(path), ".gdf")]
+
+
+def test_close_draft_scales_preserved(without_solver, tmp_path):
+    config = SweepConfig(
+        base_hull_id="wigley", target_panels=300, water_depth=200,
+        ranges={"draft_scale": ParametricRange(min=1, max=1.0004, steps=2)})
+    results, database = run_parametric_sweep(config, wigley_catalog(), tmp_path)
+    assert [r.draft for r in results] == pytest.approx([3, 3.0012])
+    assert len(list((tmp_path / "meshes").glob("*.gdf"))) == 2
+    assert len(list(database.query({}))) == 2
+
+
+@pytest.mark.parametrize("values", [[.2, np.nan], []])
+@pytest.mark.parametrize("destination", ["database", "peaks"])
+def test_missing_sweep_samples(values, destination):
+    from digitalmodel.hydrodynamics.parametric_hull_analysis.models import (
+        SweepResultEntry, DepthClassification,
+    )
+    from digitalmodel.hydrodynamics.parametric_hull_analysis.sweep import _to_rao_db_entry
+
+    amplitudes = np.zeros((len(values), 1, 6))
+    amplitudes[:, 0, 2] = values
+    result = SimpleNamespace(omegas=np.array([.5, 1][:len(values)]), headings=np.array([np.pi/2]),
+                             rao_amplitude=amplitudes, rao_phase=np.zeros_like(amplitudes),
+                             dof_names=["Surge", "Sway", "Heave", "Roll", "Pitch", "Yaw"])
+    entry = SweepResultEntry("ship", {}, 100, 20, 5, .8, None, result, DepthClassification.DEEP)
+    with pytest.raises(ValueError, match="finite|empty"):
+        if destination == "database":
+            _to_rao_db_entry(entry, result, SimpleNamespace(name="ship"))
+        else:
+            sweep_to_dataframe([entry])

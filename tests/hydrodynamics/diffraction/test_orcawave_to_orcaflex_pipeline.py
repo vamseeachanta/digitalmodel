@@ -102,23 +102,12 @@ class TestConvertPipelineXlsx:
 class TestConvertEllipsoidXlsx:
     """Pipeline with the ellipsoid fixture (1 freq, 18 headings)."""
 
-    def test_converts_successfully(self, tmp_path):
-        outputs = convert_orcawave_xlsx_to_orcaflex(
-            xlsx_path=ELLIPSOID_XLSX,
-            output_dir=tmp_path / "ell",
-            water_depth=100.0,
-        )
-        assert all(p.exists() for p in outputs.values())
-
-    def test_vessel_name_from_filename(self, tmp_path):
-        outputs = convert_orcawave_xlsx_to_orcaflex(
-            xlsx_path=ELLIPSOID_XLSX,
-            output_dir=tmp_path / "ell",
-            water_depth=100.0,
-        )
-        with open(outputs["vessel_type"]) as f:
-            data = yaml.safe_load(f)
-        assert data["VesselType"]["Name"] == "ellipsoid"
+    def test_unverified_mass_basis_stops_export(self, tmp_path):
+        with pytest.raises(ValueError, match="mass unit"):
+            convert_orcawave_xlsx_to_orcaflex(
+                xlsx_path=ELLIPSOID_XLSX, output_dir=tmp_path / "ell", water_depth=100.0,
+            )
+        assert not (tmp_path / "ell").exists()
 
 
 # ---------------------------------------------------------------------------

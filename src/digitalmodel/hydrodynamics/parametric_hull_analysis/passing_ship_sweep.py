@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import itertools
 import logging
+from numbers import Real
 from typing import Optional
 
 import numpy as np
@@ -270,6 +271,11 @@ def pianc_operability_check(
     -------
     DataFrame with all result columns plus a boolean 'acceptable' column.
     """
+    for entry in results:
+        for name in ("peak_sway_N", "peak_yaw_Nm"):
+            value = getattr(entry, name)
+            if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
+                raise ValueError(f"{name} must be a numeric load")
     df = passing_ship_to_dataframe(results)
     df["acceptable"] = (
         within_limit_each(df["peak_sway_N"].abs(), max_sway_N)

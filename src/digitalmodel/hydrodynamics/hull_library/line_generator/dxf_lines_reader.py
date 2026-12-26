@@ -116,7 +116,9 @@ def _offsets(curve, config, factor, grid, report):
         raise DxfLinesError(
             f"Non-monotone station at baseline: {curve.context}", report
         )
-    local = np.unique(np.r_[z[0], grid[(grid > z[0]) & (grid < z[-1])], z[-1]])
+    # Preserve the original extreme half-breadths between grid samples.
+    local = np.unique(np.r_[z[0], z[y.argmax()], z[y.argmin()],
+                            grid[(grid > z[0]) & (grid < z[-1])], z[-1]])
     return list(zip(local.tolist(), np.interp(local, z, y).tolist()))
 
 

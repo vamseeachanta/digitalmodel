@@ -66,7 +66,7 @@ class HydroCoefficients:
     frequencies: np.ndarray
     added_mass: np.ndarray
     damping: np.ndarray
-    mass_unit: Literal["kg", "te"] = "kg"
+    mass_unit: Literal["kg", "te", "unknown"] = "kg"
     matrix_source: Literal["solver", "placeholder", "unknown"] = "unknown"
     source_sha256: str | None = None
     infinite_added_mass: np.ndarray | None = None
@@ -138,7 +138,7 @@ def _pipeline_cell(value: object, where: str) -> float:
     return number
 
 
-def _pipeline_frequencies(data_rows: list[tuple], sheet: str) -> np.ndarray:
+def _pipeline_frequencies(data_rows: list[tuple], sheet: str, header: str) -> np.ndarray:
     """Read and check the pipeline frequency column (HL-04)."""
     if not data_rows:
         raise ValueError(f"Pipeline xlsx: sheet {sheet!r} has no data rows")
@@ -149,6 +149,10 @@ def _pipeline_frequencies(data_rows: list[tuple], sheet: str) -> np.ndarray:
         ],
         dtype=np.float64,
     )
+    if header == "Frequency (Hz)":
+        frequencies *= 2 * np.pi
+    elif header != "Frequency (rad/s)":
+        raise ValueError(f"Unsupported {sheet} frequency units: {header!r}")
     if np.any(frequencies <= 0):
         raise ValueError(f"Pipeline xlsx: sheet {sheet!r} has frequencies <= 0")
     if len(frequencies) > 1:
@@ -176,7 +180,9 @@ class PipelineXlsxReader:
 
     def __init__(self, xlsx_path: Path) -> None:
         self._path = Path(xlsx_path)
-        self._wb = openpyxl.load_workbook(self._path, data_only=True)
+        content = self._path.read_bytes()
+        self._sha256 = hashlib.sha256(content).hexdigest()
+        self._wb = openpyxl.load_workbook(BytesIO(content), data_only=True)
 
     def read_rao_data(self, vessel_name: str | None = None) -> RAOData:
         """Extract 6-DOF RAO amplitude + phase arrays.
@@ -191,40 +197,33 @@ class PipelineXlsxReader:
         headers = [cell.value for cell in ws[1]]
         data_rows = list(ws.iter_rows(min_row=2, values_only=True))
 
-        # Extract frequencies (already in rad/s, ascending from row order)
-        frequencies = _pipeline_frequencies(data_rows, "RAOs")
+        frequencies = _pipeline_frequencies(data_rows, "RAOs", headers[0])
 
-        # Parse headings from column names: {DOF}_Mag_H{heading}
-        heading_set: list[float] = []
-        heading_pattern = re.compile(r"_Mag_H([\d.]+)$")
-        seen_headings: set[float] = set()
-        for h in headers:
-            if h is None:
+        # Keep source column positions, including signed and integer headings.
+        columns = {}
+        heading_set = []
+        for index, header in enumerate(headers):
+            match = re.fullmatch(r"(\w+)_(Mag|Phase)_H([+-]?[\d.]+)", str(header))
+            if not match or match[1] not in DOF_NAMES:
                 continue
-            m = heading_pattern.search(h)
-            if m:
-                hdg = float(m.group(1))
-                if hdg not in seen_headings:
-                    seen_headings.add(hdg)
-                    heading_set.append(hdg)
-
+            heading = float(match[3])
+            key = (match[1], match[2], heading)
+            if key in columns:
+                raise ValueError(f"Duplicate RAO column {header}")
+            columns[key] = index
+            if match[2] == "Mag" and heading not in heading_set:
+                heading_set.append(heading)
+        if not heading_set:
+            raise ValueError("Pipeline xlsx: RAOs sheet has no {DOF}_Mag_H{heading} columns")
         directions = np.array(heading_set, dtype=np.float64)
-        if directions.size == 0:
-            raise ValueError(
-                "Pipeline xlsx: RAOs sheet has no {DOF}_Mag_H{heading} columns"
-            )
-        n_freq = len(frequencies)
-        n_dir = len(directions)
-
-        # Build column index map: (dof_idx, heading_idx) → (mag_col, phase_col)
-        col_map: dict[tuple[int, int], tuple[int, int]] = {}
-        for dof_idx, dof_name in enumerate(DOF_NAMES):
-            for dir_idx, hdg in enumerate(directions):
-                mag_col_name = f"{dof_name}_Mag_H{hdg}"
-                phase_col_name = f"{dof_name}_Phase_H{hdg}"
-                mag_col = headers.index(mag_col_name)
-                phase_col = headers.index(phase_col_name)
-                col_map[(dof_idx, dir_idx)] = (mag_col, phase_col)
+        n_freq, n_dir = len(frequencies), len(directions)
+        try:
+            col_map = {
+                (i, j): (columns[name, "Mag", angle], columns[name, "Phase", angle])
+                for i, name in enumerate(DOF_NAMES) for j, angle in enumerate(directions)
+            }
+        except KeyError as exc:
+            raise ValueError(f"Missing RAO column {exc}") from exc
 
         # Fill arrays
         amplitudes = np.zeros((n_freq, n_dir, 6), dtype=np.float64)
@@ -270,10 +269,17 @@ class PipelineXlsxReader:
         """
         am_data = self._read_matrix_sheet("AddedMass")
         damp_data = self._read_matrix_sheet("Damping")
+        if not np.array_equal(am_data[0], damp_data[0]):
+            raise ValueError("Added mass and damping frequency grids differ")
+        # Only this pipeline export has a matching native te/kN matrix set
+        # (L00_test01.xlsx). A filename alone cannot establish mass units.
+        verified_box = self._sha256 == "c51bf630758e597160b517c7ade4798f6139f7664b327fc466da6b1180336fe8"
         return HydroCoefficients(
             frequencies=am_data[0],
             added_mass=am_data[1],
             damping=damp_data[1],
+            mass_unit="te" if verified_box else "unknown",
+            source_sha256=self._sha256,
         )
 
     def _read_matrix_sheet(
@@ -287,7 +293,7 @@ class PipelineXlsxReader:
         headers = [cell.value for cell in ws[1]]
         data_rows = list(ws.iter_rows(min_row=2, values_only=True))
 
-        frequencies = _pipeline_frequencies(data_rows, sheet_name)
+        frequencies = _pipeline_frequencies(data_rows, sheet_name, headers[0])
         n_freq = len(frequencies)
 
         # Build column index map: (i, j) → col_idx
@@ -388,6 +394,8 @@ class NativeXlsxReader:
         rows = [row for row in all_rows[9:] if any(v is not None for v in row)]
         if not rows:
             raise ValueError("No displacement RAO data")
+        if any(isinstance(v, bool) for row in rows for v in row):
+            raise ValueError("Unexpected boolean in native RAO data")
         try:
             data = np.asarray(rows, dtype=float)
         except (TypeError, ValueError) as error:
@@ -523,6 +531,8 @@ class NativeXlsxReader:
                 or [str(r[0]) for r in block] != indices
             ):
                 raise ValueError(f"Invalid {sheet_name} DOF order")
+            if any(isinstance(v, bool) for row in block for v in row[1:]):
+                raise ValueError(f"Unexpected boolean in {sheet_name} matrix")
             matrix = np.asarray([r[1:] for r in block], dtype=float)
             if not np.isfinite(matrix).all():
                 raise ValueError(f"Incomplete {sheet_name} matrix at {frequency} rad/s")

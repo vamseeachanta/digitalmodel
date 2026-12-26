@@ -194,7 +194,7 @@ class HullParametricSpace(BaseModel):
 def _make_variation_id(base_id: str, idx: int,
                        combo: dict[str, float]) -> str:
     """Build a deterministic variation ID from base hull + combo values."""
-    parts = [f"{k}={v:.4g}" for k, v in sorted(combo.items())]
+    parts = [f"{k}={repr(float(v)).removesuffix('.0')}" for k, v in sorted(combo.items())]
     suffix = "_".join(parts) if parts else f"var{idx:04d}"
     return f"{base_id}__{suffix}"
 

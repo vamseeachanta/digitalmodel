@@ -186,8 +186,11 @@ def database_entry(record):
     if not re.fullmatch(r"[0-9a-f]{64}", record["geometry_sha256"]) or not record["solver_version"]:
         raise ValueError("Geometry digest and solver version are required")
     omega, heading = np.asarray(record["omega_rad_s"], float), np.asarray(record["heading_deg"], float)
-    response = np.asarray(record["rao_real"], float) + 1j * np.asarray(record["rao_imag"], float)
-    if response.shape != (len(omega), len(heading), 6) or not np.isfinite(response).all():
+    real, imag = (np.asarray(record[key], float) for key in ("rao_real", "rao_imag"))
+    if real.shape != imag.shape or real.shape != (len(omega), len(heading), 6):
+        raise ValueError("Real and imaginary responses must each cover every heading and frequency")
+    response = real + 1j * imag
+    if not np.isfinite(response).all():
         raise ValueError("Six finite responses are required at every axis point")
     if not np.isfinite(omega).all() or not np.isfinite(heading).all() or (omega <= 0).any() or len(set(omega)) != len(omega) or len(set(heading)) != len(heading):
         raise ValueError("Response axes must be unique and finite")
@@ -218,7 +221,13 @@ def compare_heave(actual, reference, criteria):
     actual, expected = np.asarray(actual, float), np.asarray(reference["heave_rao"], float)
     if actual.shape != expected.shape or not np.isfinite(actual).all():
         raise ValueError("Benchmark response axis does not match")
-    bounds = criteria["heave_absolute_tolerance_m_per_m"] + criteria["heave_relative_tolerance"] * np.abs(expected)
+    absolute = criteria["heave_absolute_tolerance_m_per_m"]
+    relative = criteria["heave_relative_tolerance"]
+    if not np.isfinite(expected).all() or not all(np.isfinite(t) and t >= 0 for t in (absolute, relative)):
+        raise ValueError("Heave reference and nonnegative tolerances must be finite")
+    bounds = absolute + relative * np.abs(expected)
+    if not np.isfinite(bounds).all() or np.any(bounds <= 0):
+        raise ValueError("Heave benchmark bounds must be finite and positive")
     delta = np.abs(actual - expected)
     return {"passed": bool(np.all(delta <= bounds)), "omega_rad_s": reference["omega_rad_s"],
             "actual_heave_m_per_m": actual.tolist(), "reference_heave_m_per_m": expected.tolist(),
@@ -234,6 +243,11 @@ def convergence_record(records, criteria):
     arrays = [np.asarray(r["heave_rao"], float) for r in records]
     if any(a.shape != arrays[0].shape or not np.isfinite(a).all() for a in arrays):
         raise ValueError("Convergence responses must share a finite axis")
+    omega = np.asarray(records[0].get("omega_rad_s"), float)
+    if (omega.ndim != 1 or not omega.size or not np.isfinite(omega).all()
+            or omega.shape != arrays[0].shape
+            or any(not np.array_equal(omega, r.get("omega_rad_s")) for r in records)):
+        raise ValueError("Convergence frequency grids must match")
     delta = float(np.max(np.abs(arrays[-1] - arrays[-2])))
     return {"panel_counts": [r["panel_count"] for r in records], "heave_m_per_m": [a.tolist() for a in arrays],
             "max_absolute_change_m_per_m": delta, "criterion_m_per_m": criteria["convergence_absolute_tolerance_m_per_m"],
@@ -303,14 +317,12 @@ def homogeneous_mass_properties(vertices, panels, rho):
     """
     unique_vertices, inverse = np.unique(np.asarray(vertices, float), axis=0,
                                          return_inverse=True)
-    faces = inverse[np.asarray(panels)]
-    edges = np.sort(np.stack((faces, np.roll(faces, -1, axis=1)), axis=2)
-                    .reshape(-1, 2), axis=1)
-    face_ids = np.repeat(np.arange(len(faces)), faces.shape[1])
-    nonzero = edges[:, 0] != edges[:, 1]
-    face_edges = np.unique(np.column_stack((face_ids[nonzero], edges[nonzero])),
-                           axis=0)
-    edges, counts = np.unique(face_edges[:, 1:], axis=0, return_counts=True)
+    faces = inverse.ravel()[np.asarray(panels)]
+    directed = np.stack((faces, np.roll(faces, -1, axis=1)), axis=2).reshape(-1, 2)
+    directed = directed[directed[:, 0] != directed[:, 1]]
+    edges, counts = np.unique(np.sort(directed, axis=1), axis=0, return_counts=True)
+    if np.any(counts > 2) or len(np.unique(directed, axis=0)) != len(directed):
+        raise ValueError("Each shared edge must have two opposite face orientations")
     boundary = edges[counts == 1]
     heights = np.abs(unique_vertices[boundary, 2]).max(axis=1)
     offending = heights > 1e-9

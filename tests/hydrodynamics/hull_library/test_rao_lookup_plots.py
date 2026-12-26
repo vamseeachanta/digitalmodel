@@ -277,3 +277,36 @@ class TestExportHelpers:
                     pass
                 else:
                     raise
+
+
+def test_ship_roll_and_fractional_heading():
+    from digitalmodel.hydrodynamics.hull_library.rao_extractor import xlsx_to_rao_data
+    from digitalmodel.hydrodynamics.hull_library.rao_database import RAODatabaseEntry
+    from digitalmodel.hydrodynamics.hull_library.rao_lookup_plots import per_hull_rao_plot
+
+    path = Path(__file__).resolve().parents[2] / "fixtures/solver/L01_001_ship_raos.xlsx"
+    data = xlsx_to_rao_data(path)
+    fig = per_hull_rao_plot(RAODatabaseEntry("ship", {}, data))
+    direction = list(data.directions).index(90)
+    roll = fig.data[3 * len(data.directions) + direction]
+    # Native workbook I9 and I94, period 6 seconds.
+    assert roll.y[np.argmin(abs(data.frequencies - np.pi / 3))] == pytest.approx(81.561633)
+    assert fig.layout.yaxis4.title.text == "deg/m"
+
+
+def test_heading_label_and_hover():
+    from digitalmodel.hydrodynamics.hull_library.rao_lookup_plots import per_hull_rao_plot
+
+    entry = _make_entry("ship", {})
+    entry.rao_data.directions[1] = 22.5
+    trace = per_hull_rao_plot(entry).data[1]
+    assert trace.name == "22.5°"
+    assert trace.name in trace.hovertemplate
+
+
+@pytest.mark.parametrize("dof", [-1, 6, True, 1.5])
+def test_invalid_sweep_motion(dof):
+    from digitalmodel.hydrodynamics.hull_library.rao_lookup_plots import parameter_sweep_plot
+
+    with pytest.raises(ValueError, match="dof"):
+        parameter_sweep_plot([_make_entry("box", {"draft": 5})], "draft", dof)

@@ -15,15 +15,25 @@ from __future__ import annotations
 
 from enum import Enum
 from pathlib import Path
-from typing import Optional
+from typing import Annotated, Optional
 
+import numpy as np
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BeforeValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 # ---------------------------------------------------------------------------
 # Enumerations
 # ---------------------------------------------------------------------------
+
+
+def _numeric_input(value):
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("Boolean is not a hull measurement")
+    return value
+
+
+Measurement = Annotated[float, BeforeValidator(_numeric_input)]
 
 
 class HullType(str, Enum):
@@ -64,11 +74,11 @@ class HullStation(BaseModel):
 
     model_config = ConfigDict(allow_inf_nan=False)
 
-    x_position: float = Field(
+    x_position: Measurement = Field(
         ...,
         description="Longitudinal position in meters (from aft perpendicular)",
     )
-    waterline_offsets: list[tuple[float, float]] = Field(
+    waterline_offsets: list[tuple[Measurement, Measurement]] = Field(
         ...,
         description=(
             "List of (z, y) pairs: z = vertical position from keel "
@@ -116,22 +126,22 @@ class HullProfile(BaseModel):
         ...,
         description="Cross-sectional stations defining the hull shape",
     )
-    length_bp: float = Field(
+    length_bp: Measurement = Field(
         ...,
         gt=0,
         description="Length between perpendiculars in meters",
     )
-    beam: float = Field(
+    beam: Measurement = Field(
         ...,
         gt=0,
         description="Moulded beam (full breadth) in meters",
     )
-    draft: float = Field(
+    draft: Measurement = Field(
         ...,
         gt=0,
         description="Design draft in meters",
     )
-    depth: float = Field(
+    depth: Measurement = Field(
         ...,
         gt=0,
         description="Moulded depth in meters",
@@ -142,19 +152,19 @@ class HullProfile(BaseModel):
     )
 
     # Optional fields
-    deck_profile: Optional[list[tuple[float, float]]] = Field(
+    deck_profile: Optional[list[tuple[Measurement, Measurement]]] = Field(
         None,
         description="Deck edge profile as (x, y) pairs",
     )
-    keel_profile: Optional[list[tuple[float, float]]] = Field(
+    keel_profile: Optional[list[tuple[Measurement, Measurement]]] = Field(
         None,
         description="Keel profile as (x, z) pairs",
     )
-    block_coefficient: Optional[float] = Field(
+    block_coefficient: Optional[Measurement] = Field(
         None,
         description="Block coefficient Cb (0 < Cb <= 1)",
     )
-    displacement: Optional[float] = Field(
+    displacement: Optional[Measurement] = Field(
         None,
         gt=0,
         description="Displacement in tonnes",

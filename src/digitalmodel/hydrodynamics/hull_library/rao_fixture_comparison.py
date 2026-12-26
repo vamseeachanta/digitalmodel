@@ -55,6 +55,11 @@ def compare_box_exports(left, right, left_path: Path, right_path: Path) -> dict:
            for rao in (left, right) for field in FIELDS):
         raise ValueError("RAO arrays must be finite")
     digits = [xlsx_significant_digits(path) for path in (left_path, right_path)]
+    return compare_box_arrays(left, right, digits)
+
+
+def compare_box_arrays(left, right, digits):
+    """Recheck the actual responses at the measured workbook precision."""
     directions_exact = np.array_equal(left.directions, right.directions)
     report = {"equivalent": directions_exact, "directions_exact": directions_exact,
               "source_significant_digits": digits, "components": {}}

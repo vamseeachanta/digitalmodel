@@ -51,6 +51,15 @@ _DEFAULT_DIR_IDX = 0
 # ---------------------------------------------------------------------------
 
 
+def _amplitude(entry, direction, dof):
+    rao = entry.rao_data
+    values = rao.amplitudes[:, direction, dof]
+    unit = (getattr(rao, "rotation_unit", None) or entry.metadata.get("rotation_unit")
+            or entry.metadata.get("orcawave_source", {}).get("rotation_unit")
+            or entry.metadata.get("basis", {}).get("rotations"))
+    return np.rad2deg(values) if dof >= 3 and unit == "rad/m" else values
+
+
 def per_hull_rao_plot(entry: "RAODatabaseEntry") -> "go.Figure":
     """Return a 6-subplot figure of RAO amplitudes for all DOFs.
 
@@ -88,18 +97,18 @@ def per_hull_rao_plot(entry: "RAODatabaseEntry") -> "go.Figure":
 
         for dir_idx in range(n_dirs):
             direction = rao.directions[dir_idx]
-            amp = rao.amplitudes[:, dir_idx, dof_idx]
+            amp = _amplitude(entry, dir_idx, dof_idx)
 
             trace = go.Scatter(
                 x=rao.frequencies,
                 y=amp,
                 mode="lines",
-                name=f"{direction:.0f}°",
+                name=f"{direction:g}°",
                 line={"color": colors[dir_idx]},
                 showlegend=(dof_idx == 0),
                 legendgroup=f"dir_{dir_idx}",
                 hovertemplate=(
-                    f"Dir: {direction:.0f}°<br>"
+                    f"Dir: {direction:g}°<br>"
                     "Freq: %{x:.3f} rad/s<br>"
                     "Amp: %{y:.4f}<extra></extra>"
                 ),
@@ -147,7 +156,7 @@ def comparison_plot(entries: list["RAODatabaseEntry"]) -> "go.Figure":
 
         # Show all DOFs as separate traces, heave highlighted
         for dof_idx in range(6):
-            amp = rao.amplitudes[:, _DEFAULT_DIR_IDX, dof_idx]
+            amp = _amplitude(entry, _DEFAULT_DIR_IDX, dof_idx)
             dof_name = _DOF_NAMES[dof_idx]
             is_heave = dof_idx == 2
 
@@ -203,7 +212,9 @@ def parameter_sweep_plot(
     """
     import plotly.graph_objects as go
 
-    dof_label = _DOF_NAMES[dof] if 0 <= dof < 6 else f"DOF_{dof}"
+    if isinstance(dof, bool) or not isinstance(dof, (int, np.integer)) or not 0 <= dof < 6:
+        raise ValueError("dof must be an integer from 0 through 5")
+    dof_label = _DOF_NAMES[dof]
     fig = go.Figure()
 
     param_values = [
@@ -220,7 +231,7 @@ def parameter_sweep_plot(
 
     for i, entry in enumerate(entries):
         rao = entry.rao_data
-        amp = rao.amplitudes[:, _DEFAULT_DIR_IDX, dof]
+        amp = _amplitude(entry, _DEFAULT_DIR_IDX, dof)
         pval = param_values[i]
         legend_label = (
             f"{param_name}={pval:.3g}" if not np.isnan(pval) else entry.variation_id
