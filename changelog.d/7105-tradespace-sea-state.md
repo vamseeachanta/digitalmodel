@@ -1,0 +1,1 @@
+- floating_wind module report revision AC: states that the revision H trade-space margins are for the operational sea state only (Hs 3 m, Tp 10 s), while revision C also screened the spar at Tp 14 s; results.json records the load case in `inputs.tradespace` and `tradespace.load_case`; no computed value changes, part of #7105 (#7660 read).

@@ -138,5 +138,10 @@
     "change": "Records F44 in platform_cases (fixed by #8323): to_modular_spec sent any builder name other than 'iea15' to the OC4 builder, so 'orcaflex' on an OC4 case built an OC4 model without a word and 'IEA15' on the IEA case failed with a bare KeyError. A builder other than 'iea15', 'oc4' or None is now refused with ValueError; both known builders build as before.",
     "date": "2026-12-26",
     "revision": "AB"
+  },
+  {
+    "change": "States the sea state of the revision H trade space. Its governing margins are for the operational sea state only (Hs 3 m, Tp 10 s); revision C screened the spar against Tp 10 s and Tp 14 s, so the two margins are not comparable. results.json now records the load case in inputs.tradespace and tradespace.load_case. No value changes.",
+    "date": "2026-12-26",
+    "revision": "AC"
   }
 ]
