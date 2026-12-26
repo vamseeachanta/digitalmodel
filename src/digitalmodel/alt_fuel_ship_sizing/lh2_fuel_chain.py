@@ -475,6 +475,11 @@ def size_fuel_chain_voyage(
     fuel, which grows the tank, which grows the heat leak.
     """
     _require_finite("fuel_margin_fraction", fuel_margin_fraction, allow_zero=True)
+    if (isinstance(max_iterations, bool) or not isinstance(max_iterations, int)
+            or max_iterations < 1):
+        raise ValueError(f"max_iterations must be a positive integer, got {max_iterations!r}")
+    if not (math.isfinite(tolerance_kg) and tolerance_kg > 0.0):
+        raise ValueError(f"tolerance_kg must be positive and finite, got {tolerance_kg!r}")
     if not legs:
         raise ValueError("voyage profile needs at least one leg")
     if not any(isinstance(leg, SeaLeg) for leg in legs):
