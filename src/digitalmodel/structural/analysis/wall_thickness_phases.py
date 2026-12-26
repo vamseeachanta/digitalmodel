@@ -38,6 +38,7 @@ from digitalmodel.structural.analysis.wall_thickness_parametric import (
     _von_mises_utilisation_grid,
 )
 from digitalmodel.common.inputs import require_inputs
+from digitalmodel.common.validate import finite_values, non_negative
 from digitalmodel.reporting.display import NOT_EVALUATED, format_result_table
 
 logger = logging.getLogger(__name__)
@@ -369,57 +370,48 @@ def _dnv_combined_utilisation_grid(
     external_pressure: float,
     safety_class: SafetyClass = SafetyClass.MEDIUM,
 ) -> np.ndarray:
-    """Compute DNV-ST-F101 combined loading utilisation on a 2D (T, M) grid.
+    """DNV-ST-F101 combined loading utilisation on a 2D (T, M) grid.
 
-    Uses the simplified interaction equation from D700:
+    Each cell equals ``WallThicknessAnalyzer.check_combined_loading`` at that
+    tension and moment (#7264): M_p, S_p and the pressure term are read from
+    the analyser, and the moment and tension terms carry gamma_m gamma_SC with
+    gamma_SC from the other limit states row of Table 5-3, as the analyser does:
         u = sqrt((γ·M/M_p)² + (γ·S/S_p)² + pressure_ratio²)
+
+    Domain: T_grid and M_grid are finite real arrays of one shape (N, N·m,
+    sign ignored); both pressures are finite and non-negative (Pa);
+    safety_class is a ``SafetyClass``.
     """
-    D = pipe.outer_diameter
-    t2 = pipe.wall_thickness - pipe.corrosion_allowance
-    smys = pipe.smys
-    alpha_fab = PipeMaterial(
-        grade=pipe.grade,
-        smys=pipe.smys,
-        smts=pipe.smts,
-        fabrication_type=pipe.fabrication_type,
-    ).alpha_fab
+    T_grid = finite_values("T_grid", T_grid)
+    M_grid = finite_values("M_grid", M_grid)
+    if T_grid.shape != M_grid.shape:
+        raise ValueError(f"T_grid {T_grid.shape} and M_grid {M_grid.shape} differ in shape")
+    internal_pressure = non_negative("internal_pressure", internal_pressure)
+    external_pressure = non_negative("external_pressure", external_pressure)
+    if not isinstance(safety_class, SafetyClass):
+        raise TypeError(f"safety_class must be a SafetyClass, got {safety_class!r}")
 
     factors = DesignFactors(safety_class=safety_class)
-    gamma_sc = factors.gamma_sc
-    gamma_m = factors.gamma_m
-
-    # Plastic capacities
-    M_p = smys * alpha_fab * (D - t2) ** 2 * t2
-    S_p = smys * alpha_fab * math.pi * (D - t2) * t2
-
-    # Collapse pressure (need a single-point analyzer for this)
-    geometry = pipe.to_geometry()
-    material = pipe.to_material()
-    loads = DesignLoads(
-        internal_pressure=internal_pressure,
-        external_pressure=external_pressure,
-    )
     analyzer = WallThicknessAnalyzer(
-        geometry=geometry,
-        material=material,
-        loads=loads,
+        geometry=pipe.to_geometry(),
+        material=pipe.to_material(),
+        loads=DesignLoads(
+            internal_pressure=internal_pressure,
+            external_pressure=external_pressure,
+        ),
         factors=factors,
         code=DesignCode.DNV_ST_F101,
     )
-    # p_c of the combined criterion, on the average wall t2
+    # Zero moment and tension: the details hold M_p, S_p and the pressure term.
     _, combined_details = analyzer.check_combined_loading()
-    p_c = combined_details["p_c"]
+    M_p = combined_details["M_p"]
+    S_p = combined_details["S_p"]
+    pressure_ratio = combined_details["pressure_ratio"]
+    gamma = factors.gamma_sc_other * factors.gamma_m
 
-    # Pressure ratio
-    if p_c > 0:
-        pressure_ratio = (internal_pressure - external_pressure) / p_c
-    else:
-        pressure_ratio = 0.0
-
-    # Interaction on grid
     if M_p > 0 and S_p > 0:
-        moment_term = (gamma_sc * gamma_m * np.abs(M_grid) / M_p) ** 2
-        tension_term = (gamma_sc * gamma_m * np.abs(T_grid) / S_p) ** 2
+        moment_term = (gamma * np.abs(M_grid) / M_p) ** 2
+        tension_term = (gamma * np.abs(T_grid) / S_p) ** 2
         util_grid = np.sqrt(moment_term + tension_term + pressure_ratio**2)
     else:
         util_grid = np.full_like(T_grid, float("inf"))

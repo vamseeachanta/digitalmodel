@@ -1,0 +1,915 @@
+{
+  "economics": {
+    "breakeven_tolerance": 0.01,
+    "breakeven_usd_per_bbl": 3.757476806640625,
+    "cases": [
+      {
+        "case": "3 bopd, 12 months",
+        "decision": "keep",
+        "economic_limit_month": null,
+        "fields": {
+          "discount_rate_per_yr": 0.1,
+          "fixed_opex_usd_per_month": 300.0,
+          "max_horizon_months": 12,
+          "oil_price_usd_per_bbl": 70.0,
+          "oil_rate_bopd": 3.0,
+          "plugging_cost_usd": 30000.0,
+          "royalty_fraction": 0.125,
+          "shut_in_opex_usd_per_month": 0.0
+        },
+        "keep_offered": true,
+        "month1_net_cash_usd": 5292.890625,
+        "npv_keep_usd": 33068.80787956374,
+        "npv_plug_now_usd": -30000.0,
+        "npv_shut_in_usd": -27272.727272727265,
+        "pv_plugging_deferred_usd": -27272.727272727265,
+        "rationale": "Keep producing: still cash-positive at the 12-month horizon. Deferring the P&A bill is worth $2,727 today, and this beats 'shut_in' by $60,342.",
+        "remaining_oil_bbl": 1095.75
+      },
+      {
+        "case": "0.5 bopd, 12 months",
+        "decision": "shut_in",
+        "economic_limit_month": 1,
+        "fields": {
+          "discount_rate_per_yr": 0.1,
+          "fixed_opex_usd_per_month": 1000.0,
+          "max_horizon_months": 12,
+          "oil_price_usd_per_bbl": 70.0,
+          "oil_rate_bopd": 0.5,
+          "plugging_cost_usd": 30000.0,
+          "royalty_fraction": 0.125,
+          "shut_in_opex_usd_per_month": 200.0
+        },
+        "keep_offered": false,
+        "month1_net_cash_usd": -67.8515625,
+        "npv_keep_usd": -29762.66830340973,
+        "npv_plug_now_usd": -30000.0,
+        "npv_shut_in_usd": -29552.824838593402,
+        "pv_plugging_deferred_usd": -29762.66830340973,
+        "rationale": "Shut in: production does not cover its own costs, but holding the well beats plugging by $447 because the P&A bill is deferred.",
+        "remaining_oil_bbl": 0.0
+      },
+      {
+        "case": "0.5 bopd, 360 months",
+        "decision": "plug_now",
+        "economic_limit_month": 1,
+        "fields": {
+          "discount_rate_per_yr": 0.1,
+          "fixed_opex_usd_per_month": 1000.0,
+          "max_horizon_months": 360,
+          "oil_price_usd_per_bbl": 70.0,
+          "oil_rate_bopd": 0.5,
+          "plugging_cost_usd": 30000.0,
+          "royalty_fraction": 0.125,
+          "shut_in_opex_usd_per_month": 500.0
+        },
+        "keep_offered": false,
+        "month1_net_cash_usd": -67.8515625,
+        "npv_keep_usd": -29762.66830340973,
+        "npv_plug_now_usd": -30000.0,
+        "npv_shut_in_usd": -60828.53960600784,
+        "pv_plugging_deferred_usd": -29762.66830340973,
+        "rationale": "Plug now: producing destroys value (no month of positive cash remains) and the deferral benefit does not cover the losses. Beats 'shut_in' by $30,829.",
+        "remaining_oil_bbl": 0.0
+      }
+    ],
+    "refusals": {
+      "NaN discount rate (F29)": "discount_rate_per_yr must be finite and > -1, got nan",
+      "NaN oil price (F29)": "oil_price_usd_per_bbl must be finite, got nan",
+      "NaN workover cost (F30)": "cost_usd must be finite and >= 0, got nan",
+      "NaN workover uplift (F30)": "uplift_bopd must be finite and >= 0, got nan",
+      "horizon True (F31)": "max_horizon_months must be an integer >= 1, got True"
+    }
+  },
+  "esp": {
+    "below_minimum": {
+      "governing_check": "rate_within_range",
+      "rate_utilization": 1.6,
+      "screening_status": "fail"
+    },
+    "design": {
+      "brake_power_hp": 46.25,
+      "discharge_head_m": 101.9367991845056,
+      "friction_head_m": 5.004158061347492,
+      "governing_check": "rate_within_range",
+      "screening_status": "pass",
+      "stages_required": 185,
+      "total_dynamic_head_m": 1106.940957245853,
+      "utilizations": {
+        "motor_power": 0.578125,
+        "pump_stages": 0.74,
+        "rate_within_range": 0.8
+      }
+    }
+  },
+  "gigo": {
+    "base": {
+      "duration_hours": 12.0,
+      "flowing_wellhead_pressure_psi": 200.0,
+      "separator_pressure_psi": 100.0,
+      "static_wellhead_pressure_psi": 1000.0,
+      "test_date": "2026-12-25",
+      "well_id": "SYNTHETIC-1",
+      "well_type": "flowing"
+    },
+    "cases": [
+      {
+        "case": "dead oil, matched (F23)",
+        "causes": [],
+        "divergence": 0.06046532594720505,
+        "fields": {
+          "gas_rate_mscfd": 0.0,
+          "oil_rate_bopd": 1000.0,
+          "water_rate_bwpd": 0.0
+        },
+        "flagged": false,
+        "gor_scf_bbl": 0.0,
+        "model_rate_bopd": 942.9822697001455,
+        "options": {},
+        "pwf_psi": 2057.0177302998545,
+        "test_rate_bopd": 1000.0,
+        "watercut": 0.0
+      },
+      {
+        "case": "500 scf/bbl, model above test",
+        "causes": [
+          "unknown"
+        ],
+        "divergence": 0.42614329425890246,
+        "fields": {
+          "gas_rate_mscfd": 500.0,
+          "oil_rate_bopd": 1000.0,
+          "water_rate_bwpd": 0.0
+        },
+        "flagged": true,
+        "gor_scf_bbl": 500.0,
+        "model_rate_bopd": 1742.5953029660373,
+        "options": {},
+        "pwf_psi": 1257.4046970339627,
+        "test_rate_bopd": 1000.0,
+        "watercut": 0.0
+      },
+      {
+        "case": "75 % water, skin 3",
+        "causes": [
+          "watercut_change",
+          "scale_or_formation_damage"
+        ],
+        "divergence": 0.4927725543192894,
+        "fields": {
+          "gas_rate_mscfd": 250.0,
+          "oil_rate_bopd": 500.0,
+          "water_rate_bwpd": 1500.0
+        },
+        "flagged": true,
+        "gor_scf_bbl": 500.0,
+        "model_rate_bopd": 985.7510752971752,
+        "options": {
+          "model_gor_scf_per_bbl": 500.0,
+          "skin": 3.0
+        },
+        "pwf_psi": 2014.2489247028248,
+        "test_rate_bopd": 500.0,
+        "watercut": 0.75
+      }
+    ],
+    "f23_unfixed": {
+      "divergence": 0.42614329425890246,
+      "model_rate_bopd": 1742.5953029660373
+    },
+    "ipr": {
+      "pb_psi": 2000.0,
+      "pi_bopd_psi": 1.0,
+      "pr_psi": 3000.0
+    },
+    "refusals": {
+      "IPR returns NaN (F24)": "the IPR gave a non-finite model rate, nan bopd, at Pwf 1257.4046970339627 psi",
+      "end rate infinite (F22)": "rate_end_bopd must be finite, got inf",
+      "static WHP 0 psi (F22)": "static_wellhead_pressure_psi must be positive, got 0.0"
+    }
+  },
+  "inputs": {
+    "esp": {
+      "bhp_per_stage_hp": 0.25,
+      "dynamic_fluid_level_m": 1000.0,
+      "flow_rate_m3_per_day": 100.0,
+      "hazen_williams_c": 120.0,
+      "head_per_stage_m": 6.0,
+      "max_rate_m3_per_day": 250.0,
+      "max_stages": 250,
+      "min_rate_m3_per_day": 80.0,
+      "motor_rating_hp": 80.0,
+      "pump_setting_depth_m": 1200.0,
+      "specific_gravity": 1.0,
+      "tubing_inner_diameter_m": 0.062,
+      "wellhead_pressure_kpa": 1000.0
+    },
+    "esp_below_minimum_m3_per_day": 50.0,
+    "fetkovich": {
+      "c_bopd_psi2n": 0.001,
+      "n": 0.8
+    },
+    "inverse_rate_bopd": 1500.0,
+    "pwf_eval_psi": 1000.0,
+    "saturated": {
+      "pb_psi": 2000.0,
+      "pr_psi": 2000.0,
+      "test_pwf_psi": 1200.0,
+      "test_rate_bopd": 800.0
+    },
+    "sweep_pwf_psi": [
+      0.0,
+      500.0,
+      1000.0,
+      1500.0,
+      2000.0,
+      2500.0,
+      3000.0
+    ],
+    "undersaturated": {
+      "pb_psi": 2000.0,
+      "pi_bopd_psi": 1.0,
+      "pr_psi": 3000.0
+    },
+    "vlp": {
+      "curve_rates_bopd": [
+        0.0,
+        250.0,
+        500.0,
+        1000.0,
+        1500.0,
+        2000.0
+      ],
+      "depth_ft": 5000.0,
+      "gas_gor_scf_bbl": 500.0,
+      "gas_gravity": 0.65,
+      "green_score": 85.0,
+      "nodal_pr_psi": 3000.0,
+      "nodal_qmax_bopd": 2000.0,
+      "oil_api": 35.0,
+      "rate_bopd": 1000.0,
+      "roughness_in": 0.0006,
+      "temperature_f": 150.0,
+      "tubing_id_in": 2.441,
+      "whp_psia": 200.0
+    },
+    "vogel_eval_psi": 600.0,
+    "vogel_inverse_rate_bopd": 1000.0
+  },
+  "nonlinearity": {
+    "base": {
+      "flowing_wellhead_pressure_psi": 800.0,
+      "test_date": "2026-12-25",
+      "well_id": "SYNTHETIC-1"
+    },
+    "cases": [
+      {
+        "case": "flowing, no flag",
+        "fields": {
+          "duration_hours": 12.0,
+          "gas_rate_mscfd": 1000.0,
+          "oil_rate_bopd": 1000.0,
+          "separator_pressure_psi": 200.0,
+          "water_rate_bwpd": 100.0,
+          "well_type": "flowing"
+        },
+        "flags": [],
+        "gor_scf_bbl": 1000.0,
+        "separator_ratio": 0.25,
+        "watercut": 0.09090909090909091
+      },
+      {
+        "case": "gas lift, every flag",
+        "fields": {
+          "duration_hours": 10.0,
+          "gas_lift_rate_end_mscfd": 1300.0,
+          "gas_lift_rate_start_mscfd": 700.0,
+          "gas_rate_mscfd": 10.0,
+          "oil_rate_bopd": 100.0,
+          "separator_pressure_psi": 700.0,
+          "water_rate_bwpd": 900.0,
+          "well_type": "gas_lift"
+        },
+        "flags": [
+          "transient_flow",
+          "slug_flow_likely",
+          "gas_lift_instability",
+          "choke_near_critical",
+          "high_watercut"
+        ],
+        "gor_scf_bbl": 100.0,
+        "separator_ratio": 0.875,
+        "watercut": 0.9
+      },
+      {
+        "case": "ESP, duration and water cut on the bounds",
+        "fields": {
+          "duration_hours": 12.0,
+          "gas_rate_mscfd": 500.0,
+          "oil_rate_bopd": 250.0,
+          "separator_pressure_psi": 400.0,
+          "water_rate_bwpd": 1000.0,
+          "well_type": "esp"
+        },
+        "flags": [
+          "high_watercut"
+        ],
+        "gor_scf_bbl": 2000.0,
+        "separator_ratio": 0.5,
+        "watercut": 0.8
+      }
+    ],
+    "ideal_gas_critical_ratio_k1_4": 0.5282817877171743,
+    "refusals": {
+      "duration NaN (F19)": "duration_hours must be finite, got nan",
+      "flowing WHP -800 psi (F19)": "flowing_wellhead_pressure_psi must be positive, got -800.0",
+      "water rate NaN (F19)": "water_rate_bwpd must be finite, got nan",
+      "well type given as text (F19)": "well_type must be a WellType, got 'flowing'"
+    }
+  },
+  "pi": {
+    "band": {
+      "band_bounded": true,
+      "high_change_fraction": 0.5,
+      "low_change_fraction": -0.25,
+      "pi_high_stb_d_psi": 1.5,
+      "pi_low_stb_d_psi": 0.75,
+      "pi_stb_d_psi": 1.0
+    },
+    "chain": {
+      "dp_skin_psi": 795.4777966369778,
+      "flow_efficiency": 0.20452220336302218,
+      "geometry_term": 7.544049640102028,
+      "pi_ideal_stb_d_psi": 3.911555747226228,
+      "pi_ratio_if_skin_removed": 4.889444684032784,
+      "pi_test_stb_d_psi": 0.8,
+      "skin": 29.34216376877427
+    },
+    "inputs": {
+      "band_test": {
+        "pr_psi": 2000.0,
+        "pwf_error_psi": 100.0,
+        "pwf_psi": 1700.0,
+        "q_stb_d": 300.0
+      },
+      "base_test": {
+        "choke_64ths": 32.0,
+        "flow_regime": "radial",
+        "gor_scf_stb": 500.0,
+        "lift_setting": "none",
+        "pr_psi": 3000.0,
+        "pwf_error_psi": null,
+        "pwf_psi": 2000.0,
+        "pwf_source": "measured",
+        "q_oil_stb_d": 1000.0,
+        "stabilised": true,
+        "water_cut_fraction": 0.1
+      },
+      "rock_fluid": {
+        "drainage_radius_ft": 1000.0,
+        "net_pay_ft": 50.0,
+        "oil_fvf_rb_stb": 1.2,
+        "oil_viscosity_cp": 1.0,
+        "permeability_md": 100.0,
+        "wellbore_radius_ft": 0.25
+      },
+      "thresholds": {
+        "choke_change_64ths": 2.0,
+        "gor_change_fraction": 0.1,
+        "pi_change_fraction": 0.05,
+        "pwf_change_psi": 50.0,
+        "rate_drop_fraction": 0.05,
+        "reservoir_pressure_drop_psi": 50.0,
+        "water_cut_change": 0.05
+      }
+    },
+    "refusals": {
+      "GOR -100 scf/STB (F15)": "gor_scf_stb must not be negative, got -100.0",
+      "choke NaN (F15)": "choke_64ths must be finite, got nan",
+      "water cut 1.5 (F15)": "water_cut_fraction must be between 0 and 1, got 1.5"
+    },
+    "triage": [
+      {
+        "case": "skin damage",
+        "cause": "skin_damage",
+        "current": {
+          "q_oil_stb_d": 800.0
+        },
+        "previous": {},
+        "reason": "tested PI 0.800 against Darcy PI 3.912 STB/d/psi gives S = 29.34, dP_skin = 795.5 psi, FE = 0.205; removing the skin would multiply PI by 4.889",
+        "rock_fluid": true,
+        "skin": 29.34216376877427,
+        "step": 5
+      },
+      {
+        "case": "no rock and fluid data",
+        "cause": "insufficient_data",
+        "current": {
+          "q_oil_stb_d": 800.0
+        },
+        "previous": {},
+        "reason": "skin step needs k, h, mu, Bo, re and rw; theoretical PI not calculated",
+        "rock_fluid": false,
+        "skin": null,
+        "step": 5
+      },
+      {
+        "case": "water cut 0.10 to 0.30",
+        "cause": "mobility_change",
+        "current": {
+          "q_oil_stb_d": 800.0,
+          "water_cut_fraction": 0.3
+        },
+        "previous": {},
+        "reason": "water cut changed from 0.100 to 0.300; oil PI falls with mobility without new damage",
+        "rock_fluid": true,
+        "skin": null,
+        "step": 3
+      },
+      {
+        "case": "choke 32 to 40",
+        "cause": "not_comparable",
+        "current": {
+          "choke_64ths": 40.0,
+          "q_oil_stb_d": 800.0
+        },
+        "previous": {},
+        "reason": "choke differs (32 to 40 /64 in); retest under the same conditions before diagnosis",
+        "rock_fluid": true,
+        "skin": null,
+        "step": 4
+      },
+      {
+        "case": "PI held, Pr 3000 to 2800",
+        "cause": "depletion",
+        "current": {
+          "pr_psi": 2800.0,
+          "pwf_psi": 2000.0,
+          "q_oil_stb_d": 800.0
+        },
+        "previous": {
+          "pwf_psi": 2000.0,
+          "q_oil_stb_d": 1000.0
+        },
+        "reason": "rate fell 20.0% while PI held (+0.0%); the drawdown fell from 1000.0 to 800.0 psi, reservoir pressure fell 200.0 psi beyond the stated tolerance with comparable conditions; consistent with depletion",
+        "rock_fluid": true,
+        "skin": null,
+        "step": 2
+      },
+      {
+        "case": "PI held, rate held",
+        "cause": "no_decline",
+        "current": {},
+        "previous": {},
+        "reason": "PI held (+0.0%) and rate change -0.0%; no decline to diagnose",
+        "rock_fluid": true,
+        "skin": null,
+        "step": 2
+      },
+      {
+        "case": "calculated Pwf, error 100 psi",
+        "cause": "pwf_uncertainty",
+        "current": {
+          "pwf_error_psi": 100.0,
+          "pwf_source": "calculated",
+          "q_oil_stb_d": 900.0
+        },
+        "previous": {},
+        "reason": "Pwf uncertainty on the current (calculated) test leaves the PI change unresolved: bands overlap or an upper bound is unbounded (current 0.818 to 1.000, previous 1.000 to 1.000 STB/d/psi); reduce Pwf uncertainty before further diagnosis",
+        "rock_fluid": true,
+        "skin": null,
+        "step": 1
+      },
+      {
+        "case": "zero rate",
+        "cause": "insufficient_data",
+        "current": {
+          "q_oil_stb_d": 0.0
+        },
+        "previous": {},
+        "reason": "positive oil flow is required on both tests for relative PI and skin diagnosis",
+        "rock_fluid": true,
+        "skin": null,
+        "step": 1
+      }
+    ]
+  },
+  "quality": {
+    "base": {
+      "gas_rate_mscfd": 500.0,
+      "oil_rate_bopd": 1000.0,
+      "test_date": "2026-12-25",
+      "water_rate_bwpd": 100.0,
+      "well_id": "SYNTHETIC-1"
+    },
+    "cases": [
+      {
+        "case": "gas lift, every criterion met",
+        "confidence": "Green",
+        "fields": {
+          "duration_hours": 10.0,
+          "flowing_wellhead_pressure_psi": 800.0,
+          "gas_lift_rate_end_mscfd": 1050.0,
+          "gas_lift_rate_start_mscfd": 1000.0,
+          "rate_end_bopd": 1040.0,
+          "rate_start_bopd": 1000.0,
+          "separator_pressure_psi": 500.0,
+          "static_wellhead_pressure_psi": 1000.0,
+          "well_type": "gas_lift"
+        },
+        "flags": [],
+        "score": 100.0
+      },
+      {
+        "case": "flowing, low drawdown, no rate endpoints",
+        "confidence": "Amber",
+        "fields": {
+          "duration_hours": 4.0,
+          "flowing_wellhead_pressure_psi": 980.0,
+          "separator_pressure_psi": 500.0,
+          "static_wellhead_pressure_psi": 1000.0,
+          "well_type": "flowing"
+        },
+        "flags": [
+          "pressure_drawdown_low"
+        ],
+        "score": 65.0
+      },
+      {
+        "case": "ESP, short and unstable, no static pressure",
+        "confidence": "Red",
+        "fields": {
+          "duration_hours": 5.0,
+          "flowing_wellhead_pressure_psi": 800.0,
+          "rate_end_bopd": 1080.0,
+          "rate_start_bopd": 1000.0,
+          "separator_pressure_psi": 700.0,
+          "well_type": "esp"
+        },
+        "flags": [
+          "test_duration_short",
+          "rate_unstable",
+          "no_static_pressure",
+          "separator_back_pressure_high"
+        ],
+        "score": 25.0
+      }
+    ],
+    "refusals": {
+      "duration given as True (F17)": "duration_hours must be a number, got True",
+      "duration infinite (F17)": "duration_hours must be finite, got inf",
+      "static WHP -100 psi, FWHP 50 psi (F17)": "static_wellhead_pressure_psi must be positive, got -100.0",
+      "static WHP 0 psi (F16)": "static_wellhead_pressure_psi must be positive, got 0.0"
+    }
+  },
+  "reconciliation": {
+    "cases": [
+      {
+        "case": "no flag",
+        "confidence": "Green",
+        "divergence": 0.06046532594720505,
+        "fields": {
+          "duration_hours": 12.0,
+          "flowing_wellhead_pressure_psi": 200.0,
+          "gas_rate_mscfd": 0.0,
+          "oil_rate_bopd": 1000.0,
+          "separator_pressure_psi": 100.0,
+          "static_wellhead_pressure_psi": 1000.0,
+          "test_date": "2026-12-25",
+          "water_rate_bwpd": 0.0,
+          "well_id": "SYNTHETIC-1",
+          "well_type": "flowing"
+        },
+        "gigo_flagged": false,
+        "model_rate_bopd": 942.9822697001455,
+        "nonlinearity_flags": [],
+        "qc_confidence": "Green",
+        "qc_flags": [],
+        "qc_score": 85.0,
+        "recommendations": [
+          "No QC, nonlinearity or model-to-test divergence flag was raised. Proceed with nodal analysis calibration."
+        ],
+        "separator_ratio": 0.5
+      },
+      {
+        "case": "choke ratio 0.600 only (F27)",
+        "confidence": "Green",
+        "divergence": 0.06046532594720505,
+        "fields": {
+          "duration_hours": 12.0,
+          "flowing_wellhead_pressure_psi": 200.0,
+          "gas_rate_mscfd": 0.0,
+          "oil_rate_bopd": 1000.0,
+          "separator_pressure_psi": 120.0,
+          "static_wellhead_pressure_psi": 1000.0,
+          "test_date": "2026-12-25",
+          "water_rate_bwpd": 0.0,
+          "well_id": "SYNTHETIC-1",
+          "well_type": "flowing"
+        },
+        "gigo_flagged": false,
+        "model_rate_bopd": 942.9822697001455,
+        "nonlinearity_flags": [
+          "choke_near_critical"
+        ],
+        "qc_confidence": "Green",
+        "qc_flags": [],
+        "qc_score": 85.0,
+        "recommendations": [
+          "Separator-to-wellhead pressure ratio is above 0.528 (choke criticality screen of nonlinearity_flags). The choke flow regime is not established; confirm it before using the test rates for calibration."
+        ],
+        "separator_ratio": 0.6
+      },
+      {
+        "case": "divergence flagged",
+        "confidence": "Amber",
+        "divergence": 0.42614329425890246,
+        "fields": {
+          "duration_hours": 12.0,
+          "flowing_wellhead_pressure_psi": 200.0,
+          "gas_rate_mscfd": 500.0,
+          "oil_rate_bopd": 1000.0,
+          "separator_pressure_psi": 100.0,
+          "static_wellhead_pressure_psi": 1000.0,
+          "test_date": "2026-12-25",
+          "water_rate_bwpd": 0.0,
+          "well_id": "SYNTHETIC-1",
+          "well_type": "flowing"
+        },
+        "gigo_flagged": true,
+        "model_rate_bopd": 1742.5953029660373,
+        "nonlinearity_flags": [],
+        "qc_confidence": "Green",
+        "qc_flags": [],
+        "qc_score": 85.0,
+        "recommendations": [
+          "Model/test divergence 43%. Diagnosis: Model over-predicts test by 43%. Model: 1743 bopd, Test: 1000 bopd. Likely causes: unknown."
+        ],
+        "separator_ratio": 0.5
+      }
+    ],
+    "ipr": {
+      "pb_psi": 2000.0,
+      "pi_bopd_psi": 1.0,
+      "pr_psi": 3000.0
+    }
+  },
+  "selector": {
+    "ipr": [
+      {
+        "case": "interval above Pb",
+        "method": "linear",
+        "multirate": false,
+        "pb_psi": 2000.0,
+        "phase": "oil",
+        "pr_psi": 3000.0,
+        "pwf_psi": 2500.0,
+        "qualification_status": "NOT_EVALUATED",
+        "rationale": "The requested pressure interval stays at or above bubble point.",
+        "significant_skin": false,
+        "solution_gas_drive": true
+      },
+      {
+        "case": "Pwf equal to Pb",
+        "method": "linear",
+        "multirate": false,
+        "pb_psi": 2000.0,
+        "phase": "oil",
+        "pr_psi": 3000.0,
+        "pwf_psi": 2000.0,
+        "qualification_status": "NOT_EVALUATED",
+        "rationale": "The requested pressure interval stays at or above bubble point.",
+        "significant_skin": false,
+        "solution_gas_drive": true
+      },
+      {
+        "case": "crosses Pb",
+        "method": "composite",
+        "multirate": false,
+        "pb_psi": 2000.0,
+        "phase": "oil",
+        "pr_psi": 3000.0,
+        "pwf_psi": 1000.0,
+        "qualification_status": "NOT_EVALUATED",
+        "rationale": "Reservoir above bubble point; the requested interval crosses below it.",
+        "significant_skin": false,
+        "solution_gas_drive": true
+      },
+      {
+        "case": "Pr equal to Pb",
+        "method": "vogel",
+        "multirate": false,
+        "pb_psi": 2000.0,
+        "phase": "oil",
+        "pr_psi": 2000.0,
+        "pwf_psi": 1000.0,
+        "qualification_status": "NOT_EVALUATED",
+        "rationale": "Confirmed solution-gas drive with reservoir at or below bubble point.",
+        "significant_skin": false,
+        "solution_gas_drive": true
+      },
+      {
+        "case": "Pr below Pb",
+        "method": "vogel",
+        "multirate": false,
+        "pb_psi": 2000.0,
+        "phase": "oil",
+        "pr_psi": 1800.0,
+        "pwf_psi": 1000.0,
+        "qualification_status": "NOT_EVALUATED",
+        "rationale": "Confirmed solution-gas drive with reservoir at or below bubble point.",
+        "significant_skin": false,
+        "solution_gas_drive": true
+      },
+      {
+        "case": "multirate test declared",
+        "method": "fetkovich",
+        "multirate": true,
+        "pb_psi": 2000.0,
+        "phase": "oil",
+        "pr_psi": 3000.0,
+        "pwf_psi": 2500.0,
+        "qualification_status": "NOT_EVALUATED",
+        "rationale": "Multirate data are declared available; fitted parameters remain required.",
+        "significant_skin": false,
+        "solution_gas_drive": false
+      },
+      {
+        "case": "below Pb, no solution-gas drive",
+        "method": null,
+        "multirate": false,
+        "pb_psi": 2000.0,
+        "phase": "oil",
+        "pr_psi": 3000.0,
+        "pwf_psi": 1000.0,
+        "qualification_status": "NOT_EVALUATED",
+        "rationale": "Below-bubble-point selection requires solution-gas drive",
+        "significant_skin": false,
+        "solution_gas_drive": false
+      },
+      {
+        "case": "gas phase",
+        "method": null,
+        "multirate": false,
+        "pb_psi": 2000.0,
+        "phase": "gas",
+        "pr_psi": 3000.0,
+        "pwf_psi": 2500.0,
+        "qualification_status": "NOT_EVALUATED",
+        "rationale": "No qualified IPR selection for this fluid or skin",
+        "significant_skin": false,
+        "solution_gas_drive": true
+      },
+      {
+        "case": "significant skin",
+        "method": null,
+        "multirate": false,
+        "pb_psi": 2000.0,
+        "phase": "oil",
+        "pr_psi": 3000.0,
+        "pwf_psi": 2500.0,
+        "qualification_status": "NOT_EVALUATED",
+        "rationale": "No qualified IPR selection for this fluid or skin",
+        "significant_skin": true,
+        "solution_gas_drive": true
+      }
+    ],
+    "ipr_refusals": {
+      "boolean_pressure": "reservoir_pressure_psi must be a finite pressure in psi",
+      "negative_pwf": "minimum_pwf_psi must be a finite nonnegative pressure in psi",
+      "pwf_above_pr": "Require positive reservoir/bubble pressures and 0 <= Pwf <= Pr",
+      "text_flag": "solution_gas_drive must be a boolean",
+      "zero_bubble_point": "Require positive reservoir/bubble pressures and 0 <= Pwf <= Pr"
+    },
+    "unsupported_reasons": [
+      "Below-bubble-point selection requires solution-gas drive",
+      "No qualified IPR selection for this fluid or skin"
+    ],
+    "vlp": {
+      "gas_condensate": null,
+      "screening_gas": null,
+      "screening_oil": "simplified_homogeneous",
+      "vertical_oil": null
+    },
+    "vlp_refusals": {
+      "list": "Unknown VLP regime: ['screening']",
+      "unknown_text": "Unknown VLP regime: annular"
+    }
+  },
+  "sweep": [
+    {
+      "composite_bopd": 2111.1111111111113,
+      "fetkovich_bopd": 365.92662284008065,
+      "linear_bopd": 3000.0,
+      "pwf_psi": 0.0
+    },
+    {
+      "composite_bopd": 2000.0,
+      "fetkovich_bopd": 357.77207716476966,
+      "linear_bopd": 2500.0,
+      "pwf_psi": 500.0
+    },
+    {
+      "composite_bopd": 1777.7777777777778,
+      "fetkovich_bopd": 333.0212829607495,
+      "linear_bopd": 2000.0,
+      "pwf_psi": 1000.0
+    },
+    {
+      "composite_bopd": 1444.4444444444446,
+      "fetkovich_bopd": 290.69865224001774,
+      "linear_bopd": 1500.0,
+      "pwf_psi": 1500.0
+    },
+    {
+      "composite_bopd": 1000.0,
+      "fetkovich_bopd": 228.65252596366332,
+      "linear_bopd": 1000.0,
+      "pwf_psi": 2000.0
+    },
+    {
+      "composite_bopd": 500.0,
+      "fetkovich_bopd": 141.73142546419086,
+      "linear_bopd": 500.0,
+      "pwf_psi": 2500.0
+    },
+    {
+      "composite_bopd": 0.0,
+      "fetkovich_bopd": 0.0,
+      "linear_bopd": 0.0,
+      "pwf_psi": 3000.0
+    }
+  ],
+  "vlp": {
+    "aliases_equal": true,
+    "curve": [
+      {
+        "pwf_psi": 2366.6689097825215,
+        "q_bopd": 0.0
+      },
+      {
+        "pwf_psi": 2368.2744163263255,
+        "q_bopd": 250.0
+      },
+      {
+        "pwf_psi": 2371.9481194806576,
+        "q_bopd": 500.0
+      },
+      {
+        "pwf_psi": 2384.4054458101136,
+        "q_bopd": 1000.0
+      },
+      {
+        "pwf_psi": 2403.0577541016696,
+        "q_bopd": 1500.0
+      },
+      {
+        "pwf_psi": 2427.528020800565,
+        "q_bopd": 2000.0
+      }
+    ],
+    "gas_pwf_psi": 1257.4046970339627,
+    "nodal": {
+      "confidence": "Amber",
+      "ipr_pwf_psi": 2375.6804501345023,
+      "pwf_psi": 2375.680193401996,
+      "q_bopd": 679.89014422184,
+      "q_high_bopd": 781.873665855116,
+      "q_low_bopd": 577.906622588564,
+      "q_uncertainty_fraction": 0.15
+    },
+    "nodal_green": {
+      "confidence": "Green",
+      "ipr_pwf_psi": 2375.6804501345023,
+      "pwf_psi": 2375.680193401996,
+      "q_bopd": 679.89014422184,
+      "q_high_bopd": 713.8846514329321,
+      "q_low_bopd": 645.895637010748,
+      "q_uncertainty_fraction": 0.05
+    },
+    "water_pwf_psi": 2384.4054458101136,
+    "water_static_psi": 2366.6666666666665
+  },
+  "worked": {
+    "composite_aof_bopd": 2111.1111111111113,
+    "composite_pwf_at_rate_psi": 1427.075576398025,
+    "composite_q_at_pb_bopd": 1000.0,
+    "composite_q_bopd": 1777.7777777777778,
+    "fetkovich_pwf_round_trip_psi": 999.9999999999967,
+    "fetkovich_q_bopd": 333.0212829607495,
+    "linear_q_bopd": 2000.0,
+    "vogel_pwf_at_rate_psi": 917.2617529928752,
+    "vogel_q_bopd": 1172.9729729729731,
+    "vogel_qmax_bopd": 1351.3513513513515
+  },
+  "workflow": {
+    "confidence": "Amber",
+    "inputs_not_used": [
+      "nodal_analysis.reservoir.bubble_point_psi"
+    ],
+    "ipr_model": "vogel",
+    "pi_bopd_psi": 1.2,
+    "pwf_psi": 2375.680193401996,
+    "q_bopd": 679.89014422184
+  }
+}
