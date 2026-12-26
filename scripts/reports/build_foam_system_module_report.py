@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty and tree-network hydraulics",
     package=PACKAGE,
-    reviewed_revision="436ead9e1a320679b572fdb4e3e6df645ab8b946",
+    reviewed_revision="a55c07bd648bf407c24353304a3dfb3df913b752",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -28,7 +28,11 @@ SPEC = kit.ReportSpec(
               "Initial module report for #7993: public API inventory of foam_system, a synthetic "
               "two-area deck worked by hand through demand, concentrate, proportioner and "
               "Hazen-Williams network, a Darcy-Weisbach run, fixes F1 to F3 (non-finite and "
-              "impossible inputs refused) and open findings F4 to F6."}],
+              "impossible inputs refused) and open findings F4 to F6."},
+             {"revision": "B", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit a55c07bd (the merge of #8019), which "
+              "holds the bound bytes. Revision A named 436ead9e, a pull request branch commit the squash "
+              "merge left out of main. No reported value changes. F4 to F6 stay open."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "records fixes F1 to F3 and open findings F4 to F6. All rates are synthetic;\n"

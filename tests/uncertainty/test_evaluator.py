@@ -54,3 +54,13 @@ def test_run_matrix_rejects_non_scalar_or_non_finite_outputs(bad_output):
 
     with pytest.raises((TypeError, ValueError), match="row 0"):
         run_matrix(lambda sample: bad_output, samples)
+
+
+@pytest.mark.parametrize("flag", [True, False])
+def test_run_matrix_rejects_boolean_outputs(flag):
+    """A pass/fail flag is not a scalar result: True would summarise as 1.0 (#7114).
+
+    numpy.bool_ was already refused; a Python bool passed as a Real."""
+    samples = pd.DataFrame({"x": [1.0, 2.0]})
+    with pytest.raises(ValueError, match="must be a finite scalar"):
+        run_matrix(lambda sample: {"passed": flag}, samples)

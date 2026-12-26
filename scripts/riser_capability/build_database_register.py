@@ -36,6 +36,7 @@ INPUTS = (
     ("Steel catenary risers", "data/scr_configurations/data.json", "records", "records"),
     ("Steel catenary risers", "data/scr_design_bases/data.json", "records", "published design bases"),
     ("Steel catenary risers", "data/scr_field_installations/data.json", "records", "named-field installations"),
+    ("Steel lazy-wave risers", "data/steel_lazy_wave_risers/data.json", "records", "records"),
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_string_joints/data.json", "records",
@@ -52,6 +53,7 @@ INPUTS = (
     ("Soil", "data/regional_soil_profiles/data.json", "profiles", "soil profiles"),
     ("Pipeline on-bottom stability", "data/on_bottom_stability/data.json", "records", "records"),
     ("Pipeline on-bottom stability", "data/seabed_roughness/data.json", "records", "seabed roughness records"),
+    ("Soil", "data/mudmat_soil/data.json", "soils", "soil profiles"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
@@ -88,6 +90,7 @@ INPUTS = (
 # Rule lists counted by the "rules" selector of data/environmental_load_cases (#7288).
 LOAD_CASE_RULES = ("return_period_rules", "combination_rules", "direction_count_rules",
                    "associated_return_period_rules", "alignment_rules", "dominant_effect_candidate_rules")
+GEOTECH_DATABASE = "data/geotechnical/geotech_database.yaml"
 # Category, directory, count unit, member suffixes excluded by name. One direct member is one file.
 LIBRARIES = (
     ("Line pipe and tubulars", "config/pipe/", "pipe configuration files", (".bat",)),
@@ -304,6 +307,18 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
             if unresolved:
                 raise ValueError(f"{relative}: {row['id']} parameter ids {unresolved} have no locator in sources.yml")
         provenance = "parameter ids per row resolved to locators in sources.yml"
+    elif selector == "soils":
+        # Each profile parameter names a row of the geotechnical database, which carries the source.
+        soils = array(read_json(root, relative)[selector], selector)
+        count = len(soils)
+        database = _parse_yaml(input_file(root, GEOTECH_DATABASE).read_text(encoding="utf-8"))
+        row_ids = {row["row_id"] for row in array(database["parameters"], "parameters")}
+        for soil in soils:
+            missing = sorted(set(soil["parameters"].values()) - row_ids)
+            if missing:
+                raise ValueError(f"{relative}: {soil['id']} names rows absent from {GEOTECH_DATABASE}: {missing}")
+        if count and all(soil["parameters"] for soil in soils):
+            provenance = f"row_id per parameter resolved in {GEOTECH_DATABASE}"
     elif selector == "dimensions_m":
         data = read_json(root, relative)
         count = len(array(data[selector], selector))
@@ -569,7 +584,11 @@ def render(register: dict) -> dict[str, bytes]:
              "| 24 | 2026-12-26 | Count the floating host catalogue (#7304) under Vessels; resolve each citation_ids entry in sources.yml. |",
              "| 25 | 2026-12-26 | Count the pipe-soil seabed profiles (#7322) under Soil; resolve each parameter id to a source locator. |",
              "| 26 | 2026-12-26 | Count the regional soil profiles (#7315) under Soil. |",
-             "| 27 | 2026-12-26 | Count the on-bottom stability safety-factor catalogue (#7297). |", "",
+             "| 27 | 2026-12-26 | Count the on-bottom stability safety-factor catalogue (#7297). |",
+             "| 28 | 2026-12-26 | Count the steel lazy-wave riser catalogue (#7290). |",
+             "| 29 | 2026-12-26 | Count the mudmat soil profiles (#7319) under Soil; resolve each parameter row in the geotechnical database. |",
+             "| 30 | 2026-12-26 | Recount the regional metocean regions (9 after the Campos Basin platform wind, #7310). |",
+             "| 31 | 2026-12-26 | Recount the regional metocean regions (10 after the PIL100 current profile, #7311). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

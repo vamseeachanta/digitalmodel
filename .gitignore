@@ -546,6 +546,22 @@ docs/reports/*
 !/docs/reports/modules/hipps/manifest.json
 !/docs/reports/modules/hipps/README.md
 
+# uncertainty module report (#7114)
+!/docs/reports/modules/uncertainty/
+/docs/reports/modules/uncertainty/*
+!/docs/reports/modules/uncertainty/README.md
+!/docs/reports/modules/uncertainty/index.html
+!/docs/reports/modules/uncertainty/changes.json
+!/docs/reports/modules/uncertainty/results.json
+!/docs/reports/modules/uncertainty/manifest.json
+# corrosion_allowance module report (#7122)
+!/docs/reports/modules/corrosion_allowance/
+/docs/reports/modules/corrosion_allowance/*
+!/docs/reports/modules/corrosion_allowance/README.md
+!/docs/reports/modules/corrosion_allowance/index.html
+!/docs/reports/modules/corrosion_allowance/changes.json
+!/docs/reports/modules/corrosion_allowance/results.json
+!/docs/reports/modules/corrosion_allowance/manifest.json
 # process_piping module report (#7112)
 !/docs/reports/modules/process_piping/
 /docs/reports/modules/process_piping/*
@@ -643,6 +659,22 @@ docs/reports/*
 !/docs/reports/modules/well_barriers/changes.json
 !/docs/reports/modules/well_barriers/results.json
 !/docs/reports/modules/well_barriers/manifest.json
+# control_systems module report (#8001)
+!/docs/reports/modules/control_systems/
+/docs/reports/modules/control_systems/*
+!/docs/reports/modules/control_systems/README.md
+!/docs/reports/modules/control_systems/index.html
+!/docs/reports/modules/control_systems/changes.json
+!/docs/reports/modules/control_systems/results.json
+!/docs/reports/modules/control_systems/manifest.json
+# intervention module report (#7995)
+!/docs/reports/modules/intervention/
+/docs/reports/modules/intervention/*
+!/docs/reports/modules/intervention/README.md
+!/docs/reports/modules/intervention/index.html
+!/docs/reports/modules/intervention/changes.json
+!/docs/reports/modules/intervention/results.json
+!/docs/reports/modules/intervention/manifest.json
 
 # safety_case module report (#7987)
 !/docs/reports/modules/safety_case/
@@ -692,6 +724,14 @@ docs/reports/*
 !/docs/reports/modules/cathodic_protection/changes.json
 !/docs/reports/modules/cathodic_protection/results.json
 !/docs/reports/modules/cathodic_protection/manifest.json
+# riser_bom module report (#7996)
+!/docs/reports/modules/riser_bom/
+/docs/reports/modules/riser_bom/*
+!/docs/reports/modules/riser_bom/README.md
+!/docs/reports/modules/riser_bom/index.html
+!/docs/reports/modules/riser_bom/changes.json
+!/docs/reports/modules/riser_bom/results.json
+!/docs/reports/modules/riser_bom/manifest.json
 # w2w_gangway module report (#7999)
 !/docs/reports/modules/w2w_gangway/
 /docs/reports/modules/w2w_gangway/*
@@ -1138,6 +1178,9 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_control_systems_module_report.py
+!/scripts/reports/build_intervention_module_report.py
+!/scripts/reports/build_riser_bom_module_report.py
 !/scripts/reports/build_installation_pamphlet_module_report.py
 !/scripts/reports/build_jumper_installation_module_report.py
 !/scripts/reports/build_signal_processing_module_report.py
@@ -1154,6 +1197,8 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_geotechnical_module_report.py
 !/scripts/reports/build_riser_study_module_report.py
 !/scripts/reports/build_hipps_module_report.py
+!/scripts/reports/build_uncertainty_module_report.py
+!/scripts/reports/build_corrosion_allowance_module_report.py
 !/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_process_piping_module_report.py

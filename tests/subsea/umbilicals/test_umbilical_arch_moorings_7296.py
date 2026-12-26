@@ -72,6 +72,20 @@ def test_arch_hydrodynamics_match_the_model(catalogue, row_id):
     assert hyd["slam_force_data_entry"] == buoy["LumpedBuoySlamForceDataEntry"]
     assert hyd["slam_force_data_exit"] == buoy["LumpedBuoySlamForceDataExit"]
     assert hyd["seabed_friction_coefficient"] == buoy["SeabedFrictionCoefficient"]
+    # Reference frame of the unit damping ("Fluid" in both A02 examples).
+    assert hyd["damping_relative_to"] == buoy["DampingRelativeTo"]
+    # Blank (~) in both A02 examples: held as null, the OrcaFlex value.
+    assert hyd["hydrodynamic_mass_kg"] == buoy["HydrodynamicMass"] == [None] * 3
+    assert (hyd["fluid_acceleration_force_coefficient"]
+            == buoy["FluidAccelerationForceCoefficient"] == [None] * 3)
+    assert hyd["total_contact_area_m2"] is buoy["TotalContactArea"] is None
+    # Applied loads, one zero row each in both examples (kN and kN.m to N).
+    for field, key in (("global_applied_loads", "GlobalAppliedLoads"),
+                       ("local_applied_loads", "LocalAppliedLoads")):
+        assert hyd[field] == [{"origin_m": row["Origin"],
+                               "force_n": [v * KN for v in row["Force"]],
+                               "moment_n_m": [v * KN for v in row["Moment"]]}
+                              for row in buoy[key]], field
 
 
 @pytest.mark.parametrize("row_id", sorted(ROWS))
