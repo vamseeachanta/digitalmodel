@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import datetime
 import math
+
+import numpy as np
 
 import pytest
 
@@ -164,3 +167,90 @@ def test_bad_inputs_are_refused(bad):
                 branch_segments=ONE_BRANCH, k_factors=[2.0])
     with pytest.raises(ValueError):
         liquid_cooling_loop_screen(**{**base, **bad})
+
+
+# Branch 0 lands on the Re 2300 laminar/turbulent friction jump: 2.11 kW, 30 degC + 10 K,
+# two smooth 25 mm branches of 10 m and 20 m, K = 0 (review of the Deckhand port).
+JUMP = dict(it_load_kw=2.11, coolant="water", supply_temp_c=30.0, target_dt_c=10.0,
+            branch_segments=[[{"length_m": 10.0, "diameter_m": 0.025, "roughness_m": 0.0}],
+                             [{"length_m": 20.0, "diameter_m": 0.025, "roughness_m": 0.0}]],
+            k_factors=[0.0, 0.0])
+
+
+def test_split_on_the_friction_jump_is_not_established():
+    r = liquid_cooling_loop_screen(**JUMP)
+    h = r["hydraulics"]
+    assert h["split_established"] is False
+    assert h["loop_pressure_drop_kpa"] is None
+    drops = [b["pressure_drop_kpa"] for b in h["branches"]]
+    assert h["split_max_residual_kpa"] == pytest.approx(max(drops) - min(drops), rel=1e-9)
+    assert h["split_max_residual_kpa"] > 0.01  # 0.0416 against 0.0272 kPa
+    rho, mu = 994.033, 0.000719126  # NIST row at the 35 degC mean
+    for spec, b in zip(JUMP["branch_segments"], h["branches"]):
+        q = b["flow_lpm"] / 60000.0
+        assert b["pressure_drop_kpa"] == pytest.approx(
+            _segment_dp(q, spec[0]["length_m"], 0.025, 0.0, 0.0, rho, mu) / 1000.0, rel=1e-6)
+    # branch 1 laminar: Hagen-Poiseuille 32 mu L V / D^2
+    v1 = h["branches"][1]["flow_lpm"] / 60000.0 / (math.pi * 0.025**2 / 4)
+    assert drops[1] == pytest.approx(32 * mu * 20.0 * v1 / 0.025**2 / 1000.0, rel=1e-9)
+    assert any("parallel split" in x for x in r["not_established"])
+    assert any("parallel split" in x for x in r["flags"])
+    assert sum(b["flow_lpm"] for b in h["branches"]) == pytest.approx(r["flow"]["total_lpm"], rel=1e-9)
+
+
+@pytest.mark.parametrize("load_kw", [1.0, 2.0, 8.0, 80.0])
+def test_split_off_the_jump_is_established(load_kw):
+    # 1 and 2 kW: both branches laminar (Re 1130, 2259); 8 and 80 kW: both Re > 4000.
+    r = liquid_cooling_loop_screen(**{**JUMP, "it_load_kw": load_kw})
+    h = r["hydraulics"]
+    res = [s["reynolds"] for b in h["branches"] for s in b["segments"]]
+    assert all(x < 2300.0 for x in res) or all(x >= 4000.0 for x in res)
+    assert h["split_established"] is True
+    drops = [b["pressure_drop_kpa"] for b in h["branches"]]
+    assert all(d == pytest.approx(h["loop_pressure_drop_kpa"], rel=1e-6) for d in drops)
+    assert h["split_max_residual_kpa"] <= 1e-6 * h["loop_pressure_drop_kpa"]
+    assert not any("parallel split" in x for x in r["not_established"])
+
+
+def test_single_branch_split_is_established():
+    h = liquid_cooling_loop_screen(it_load_kw=100.0, coolant="water", supply_temp_c=30.0,
+                                   target_dt_c=10.0, branch_segments=ONE_BRANCH,
+                                   k_factors=[4.0])["hydraulics"]
+    assert h["split_established"] is True
+    assert h["split_max_residual_kpa"] == 0.0
+
+
+def test_numpy_scalars_and_zero_d_arrays_are_accepted():
+    base = dict(it_load_kw=50.0, coolant="water", supply_temp_c=30.0, target_dt_c=8.0,
+                branch_segments=ONE_BRANCH, k_factors=[2.0])
+    ref = liquid_cooling_loop_screen(**base)
+    r = liquid_cooling_loop_screen(**{**base, "it_load_kw": np.int32(50),
+                                      "target_dt_c": np.array(8.0), "k_factors": [np.float32(2.0)]})
+    assert r["flow"]["total_lpm"] == pytest.approx(ref["flow"]["total_lpm"], rel=1e-12)
+
+
+@pytest.mark.parametrize("value", [np.bool_(True), np.ma.masked, None, float("nan"), float("inf"),
+                                   1j, datetime.timedelta(seconds=1), datetime.datetime(2026, 1, 1),
+                                   "50"])
+@pytest.mark.parametrize("field", ["it_load_kw", "supply_temp_c", "target_dt_c", "k_factors",
+                                   "coldplate_thermal_resistance_c_per_w", "chip_power_w",
+                                   "junction_limit_c", "facility_supply_temp_c"])
+def test_unusual_values_are_refused_for_every_input(field, value):
+    if value is None and field not in ("it_load_kw", "supply_temp_c", "target_dt_c", "k_factors"):
+        pytest.skip("None is the documented 'not given' default of an optional input")
+    base = dict(it_load_kw=50.0, coolant="water", supply_temp_c=30.0, target_dt_c=8.0,
+                branch_segments=ONE_BRANCH, k_factors=[2.0], coldplate_thermal_resistance_c_per_w=0.03,
+                chip_power_w=500.0, junction_limit_c=85.0, facility_supply_temp_c=25.0)
+    with pytest.raises(ValueError):
+        liquid_cooling_loop_screen(**{**base, field: [value] if field == "k_factors" else value})
+
+
+def test_residual_exactly_on_the_tolerance_counts_as_established(monkeypatch):
+    import digitalmodel.thermal.liquid_cooling_loop as mod
+
+    h = liquid_cooling_loop_screen(**JUMP)["hydraulics"]
+    dp_kpa = min(b["pressure_drop_kpa"] for b in h["branches"])  # the shared drop found
+    monkeypatch.setattr(mod, "SPLIT_REL_TOL", h["split_max_residual_kpa"] / dp_kpa)
+    assert liquid_cooling_loop_screen(**JUMP)["hydraulics"]["split_established"] is True
+    monkeypatch.setattr(mod, "SPLIT_REL_TOL", 0.999 * h["split_max_residual_kpa"] / dp_kpa)
+    assert liquid_cooling_loop_screen(**JUMP)["hydraulics"]["split_established"] is False
