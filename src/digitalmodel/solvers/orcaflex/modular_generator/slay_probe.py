@@ -4,9 +4,25 @@
 """Weight-only bounds and static QA for declared S-lay layouts."""
 
 import math
+from decimal import Decimal
 from pathlib import Path
 
 import yaml
+
+from digitalmodel.common import validate
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
+
+# Static-QA tolerances of #2560; maintainer-adopted, not from a published standard.
+TABLE_B_CRITERIA = {
+    "lift_off_arc": Criterion(
+        "absolute_residual", "<=", "m", Quantity("5", "m"),
+        "S-lay static QA: lift-off arc within 5 m of Table B (maintainer-adopted, #2560)"),
+    "departure_angle": Criterion(
+        "absolute_residual", "<=", "deg", Quantity("3", "deg"),
+        "S-lay static QA: departure angle within 3 deg of Table B (maintainer-adopted, #2560)"),
+}
+# A residual within this relative round-off of its limit counts as on the limit.
+TABLE_B_EDGE_REL_TOL = 1e-9
 
 
 def stinger_layout_for_depth(basis, depth):
@@ -228,33 +244,46 @@ def evaluate_static_acceptance(*, wire_length, end_a_reaction, last_support_forc
     metres. The report retains both inputs, the dimensionless S1 limit
     1.10 * diameter / (2 * radius), and their units (m, m, 1). The 1.10 factor
     is maintainer-adopted; it is not derived from a published standard (#2625).
+    Lift-off arc and departure angle use TABLE_B_CRITERIA (absolute_residual,
+    <= 5 m and <= 3 deg), and each row keeps its criterion record.
+    Every scalar, reference value and grounded-tension entry must be a finite
+    real number (Python or NumPy); booleans, None, complex, time and text
+    values raise ValueError.
     """
-    if len(grounded_tension) == 0:
+    inputs = dict(wire_length=wire_length, end_a_reaction=end_a_reaction,
+                  last_support_force=last_support_force, overbend_strain=overbend_strain,
+                  diameter=diameter, radius=radius, lift_off_arc=lift_off_arc,
+                  departure_angle=departure_angle,
+                  **{f"reference {name}": reference.get(name) for name in TABLE_B_CRITERIA})
+    try:
+        v = {name: validate.finite(name, value) for name, value in inputs.items()}
+        grounded_tension = validate.finite_values("grounded_tension", grounded_tension)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"Finite native readings and reference values required: {error}") from error
+    if grounded_tension.ndim != 1 or grounded_tension.size == 0:
         raise ValueError("Grounded tension readback is required")
-    reference_values = [reference.get(name) for name in ("lift_off_arc", "departure_angle")]
-    values = [wire_length, end_a_reaction, last_support_force, overbend_strain,
-              diameter, radius, lift_off_arc, departure_angle,
-              *grounded_tension, *reference_values]
-    if not all(isinstance(value, (int, float)) and math.isfinite(value) for value in values):
-        raise ValueError("Finite native readings and reference values required")
-    if diameter <= 0 or radius <= 0:
-        raise ValueError("Positive diameter and radius required")
+    try:
+        diameter = validate.positive("diameter", v["diameter"])
+        radius = validate.positive("radius", v["radius"])
+    except ValueError as error:
+        raise ValueError(f"Positive diameter and radius required: {error}") from error
     s1_limit = 1.10 * diameter / (2 * radius)
     checks = {
-        "wire_length": (5 <= wire_length <= 15, "Tensioner wire must remain between 5 and 15 m"),
-        "end_a_reaction": (end_a_reaction > 0, "End A must remain in contact with its nearest support"),
+        "wire_length": (5 <= v["wire_length"] <= 15,
+                        "Tensioner wire must remain between 5 and 15 m"),
+        "end_a_reaction": (v["end_a_reaction"] > 0,
+                           "End A must remain in contact with its nearest support"),
         "stinger_conformity": (
-            0 <= overbend_strain <= s1_limit and last_support_force == 0,
+            0 <= v["overbend_strain"] <= s1_limit and v["last_support_force"] == 0,
             "S1 requires strain conformity and zero last-support force"),
-        "lift_off_arc": (abs(lift_off_arc - reference["lift_off_arc"]) <= 5 + 1e-12,
-                         "lift_off_arc differs from Table B beyond its QA tolerance"),
-        "departure_angle": (abs(departure_angle - reference["departure_angle"]) <= 3 + 1e-12,
-                            "departure_angle differs from Table B beyond its QA tolerance"),
-        "grounded_tension": (min(grounded_tension) >= 0,
-                             "Grounded effective tension must be nonnegative"),
     }
     rows = {name: {"status": "PASS" if passed else "FAIL", "reason": reason}
             for name, (passed, reason) in checks.items()}
+    rows.update({name: _table_b_row(name, v[name], v[f"reference {name}"])
+                 for name in TABLE_B_CRITERIA})
+    rows["grounded_tension"] = {
+        "status": "PASS" if grounded_tension.min() >= 0 else "FAIL",
+        "reason": "Grounded effective tension must be nonnegative"}
     rows.update({name: {"status": "NOT_EVALUATED", "reason": PENDING_REFERENCE_REASON}
                  for name in PENDING_TABLE_B_ROWS})
     counts = {name: sum(row["status"] == status for row in rows.values())
@@ -266,6 +295,23 @@ def evaluate_static_acceptance(*, wire_length, end_a_reaction, last_support_forc
             "diameter": diameter, "radius": radius, "s1_limit": s1_limit,
             "units": {"diameter": "m", "radius": "m", "s1_limit": "1"},
             "reference_basis": table_b_reference_basis()}
+
+
+def _table_b_row(name, reading, reference_value):
+    """Compare |reading - reference| with the shared absolute_residual criterion.
+
+    Floats enter as their shortest decimal text, so 60.3 against 55.3 gives
+    exactly 5. A residual within TABLE_B_EDGE_REL_TOL of the limit is on it.
+    """
+    criterion = TABLE_B_CRITERIA[name]
+    unit = criterion.response_unit
+    result = criterion.evaluate(Quantity(Decimal(repr(reading)), unit),
+                                Quantity(Decimal(repr(reference_value)), unit))
+    passed = result.status == "PASS" or math.isclose(
+        float(result.metric), float(criterion.limit.value), rel_tol=TABLE_B_EDGE_REL_TOL)
+    return {"status": "PASS" if passed else "FAIL",
+            "reason": f"{name} differs from Table B beyond its QA tolerance",
+            "criterion": criterion.to_record(), "edge_rel_tol": TABLE_B_EDGE_REL_TOL}
 
 
 def assert_static_acceptance(**readings):
