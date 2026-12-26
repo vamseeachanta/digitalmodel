@@ -98,7 +98,8 @@ def test_region_gaps_are_stated(catalogue, wind):
     region = catalogue.regions[REGION]
     with pytest.raises(RegionalMetoceanError, match="no extremes listed"):
         extreme_values(catalogue, REGION, 50)
-    with pytest.raises(RegionalMetoceanError, match="no scatter diagram listed"):
-        operational_cases(REGION, catalogue=catalogue)
+    # Waves are held since #7312 (NDBC 44017, 2015-2022): test_wave_scatter_ndbc_44017_7312.py.
+    assert region["scatter_diagrams"] == [{"database": "wave_scatter",
+                                           "record_id": "ndbc-44017-2015-2022"}]
     assert wind["height_m"] is None and wind["height_status"].startswith(NOT_ESTABLISHED)
-    assert "waves" in region["not_established"]
+    assert "joint wind-wave record" in region["not_established"]
