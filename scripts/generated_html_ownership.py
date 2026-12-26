@@ -58,10 +58,22 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_report_evidence_audit.py checks output stability "
         "and stale-input handling without executing report builders"
     ),
+    "scripts/reports/build_bha_database_module_report.py": (
+        "renders the BHA database analysis under "
+        "docs/reports/modules/bha_database, not docs/api; "
+        "tests/reporting/test_bha_database_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_capping_stack_module_report.py": (
         "renders the scalar capping-stack analysis under docs/reports/modules/capping_stack, "
         "not docs/api; tests/reporting/test_capping_stack_module_report.py verifies "
         "byte-identical rebuilds and independent hand balances"
+    ),
+    "scripts/reports/build_catenary_riser_module_report.py": (
+        "renders the catenary riser static-path analysis under "
+        "docs/reports/modules/catenary_riser, not docs/api; "
+        "tests/reporting/test_catenary_riser_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_offshore_container_module_report.py": (
         "renders the offshore-container screening analysis under "
@@ -73,6 +85,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the structural FE workflow analysis under "
         "docs/reports/modules/structural_fe, not docs/api; "
         "tests/reporting/test_structural_fe_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_manifolds_module_report.py": (
+        "renders the subsea manifolds analysis under "
+        "docs/reports/modules/manifolds, not docs/api; "
+        "tests/reporting/test_manifolds_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_materials_module_report.py": (
@@ -121,6 +139,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "docs/reports/modules/riser_bom, not docs/api; "
         "tests/reporting/test_riser_bom_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_viv_screening_module_report.py": (
+        "renders the viv_screening analysis under docs/reports/modules/viv_screening, "
+        "not docs/api; tests/reporting/test_viv_screening_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_w2w_gangway_module_report.py": (
         "renders the walk-to-work gangway analysis under "

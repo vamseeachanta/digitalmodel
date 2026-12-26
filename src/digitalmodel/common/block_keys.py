@@ -1,0 +1,52 @@
+"""Keys read by workflow routers that are pinned elsewhere; any other key is refused (#5415).
+
+Called by the engine route before the router, so router files pinned by an
+atlas fingerprint or the implementation map stay unchanged. Each entry maps a
+block to the keys its router reads; a nested mapping declares a nested block.
+``None`` marks a free block (``case`` holds names and notes) or a block whose
+keys are checked downstream. The geotechnical routers use
+``digitalmodel.geotechnical.cfg_inputs``.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
+
+_OUTPUTS = {"directory": None, "summary_json": None}
+
+BLOCK_KEYS: dict[str, dict[str, Any]] = {
+    "weather_window": {
+        "case": None,
+        "operation": {"hs_limit_m": None, "required_duration_hours": None,
+                      "required_workability_pct": None},
+        "metocean": {"hs_timeseries_m": None, "time_step_hours": None},
+        "outputs": _OUTPUTS,
+    },
+    # The ``lug`` and ``load`` keys depend on ``design.standard``.
+    "lifting_lug": {
+        "case": None, "lug": None, "load": None,
+        "design": {"standard": None},
+        "outputs": _OUTPUTS,
+    },
+    # The nested blocks are keyword arguments of the passing-ship config
+    # dataclasses, which already refuse an unknown key.
+    "passing_ship": {"moored_vessel": None, "passing_vessel": None,
+                     "environment": None, "calculation": None, "output_dir": None},
+}
+
+
+def _check(where: str, block: Any, spec: Any) -> None:
+    if not isinstance(spec, dict):
+        return
+    refuse_unknown_keys(where, block, spec)
+    if isinstance(block, dict):
+        for key, sub in spec.items():
+            if key in block:
+                _check(f"{where}.{key}", block[key], sub)
+
+
+def refuse_unknown_block_keys(cfg: dict[str, Any], basename: str) -> None:
+    """Raise ``ValueError`` naming a key the ``basename`` router does not read."""
+    _check(basename, cfg.get(basename), BLOCK_KEYS[basename])
