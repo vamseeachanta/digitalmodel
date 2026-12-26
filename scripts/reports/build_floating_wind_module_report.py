@@ -352,6 +352,19 @@ CHANGES = [{
         "failed with a bare KeyError. A builder other than 'iea15', 'oc4' or None "
         "is now refused with ValueError; both known builders build as before."
     ),
+}, {
+    "revision": "AC", "date": "2026-12-26",
+    "change": (
+        "Completes F7. Revision B refused only a Python boolean, so np.True_ "
+        "and np.array(True) were still read as 1.0 in ReliabilityScenario: a "
+        "100 % failure-rate reduction and $139.54/MWh for the base case, and "
+        "the same in failure_related_opex_fraction. The three coefficients now "
+        "pass digitalmodel.common.validate first, as the economics core does, "
+        "which refuses every boolean kind, NaN, infinities, None, text, "
+        "complex, masked, time and array values. Every value that is still "
+        "accepted gives the same result; numeric text such as '0.5', which was "
+        "read as a number before, is now refused."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/economics.py",
@@ -620,6 +633,8 @@ def calculate():
 
 def calculate_drivers(econ, base):
     """Revision B: reliability and scaling on the synthetic project; packaged calibration."""
+    import numpy as np
+
     from digitalmodel.floating_wind import economics as ec
     from digitalmodel.floating_wind.reliability import (
         ReliabilityScenario, apply_reliability, lcoe_with_reliability,
@@ -658,6 +673,10 @@ def calculate_drivers(econ, base):
         "f6_boolean_count": refused(lambda: scale_economics(
             base, turbine_rating_mw=15.0, turbine_count=True)),
         "f7_boolean_reduction": refused(lambda: ReliabilityScenario(failure_rate_reduction=True)),
+        "f7_numpy_boolean_reduction": refused(
+            lambda: ReliabilityScenario(failure_rate_reduction=np.True_)),
+        "f7_numpy_boolean_opex_fraction": refused(lambda: ReliabilityScenario(
+            failure_rate_reduction=0.5, failure_related_opex_fraction=np.array(True))),
     }
 
 
@@ -1754,7 +1773,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F4, open.</b> AEP is constant over the life: there is no degradation, wake loss beyond the capacity factor, or ramp-up year [S].</li>
 <li><b>F5, open.</b> <code>water_depth_m</code>, <code>distance_to_shore_km</code> and <code>fabrication_region</code> are carried for provenance only and do not change any cost. A user who changes them sees the same LCOE [S].</li>
 <li><b>F6, fixed (revision B).</b> <code>scale_economics</code> updated the project with <code>model_copy</code>, which does not validate. <code>turbine_count=True</code> gave one turbine and $1,395.62/MWh for the base case, 33.5 turbines were accepted, an infinite rating gave a NaN LCOE and a zero rating raised ZeroDivisionError. The scaled project is now validated and these raise <code>{esc(data['f6_boolean_count'])}</code> or the matching range error [S, T].</li>
-<li><b>F7, fixed (revision B).</b> <code>ReliabilityScenario</code> read <code>failure_rate_reduction=True</code> as 1.0, a 100 % reduction. Booleans are now refused for all three coefficients: <code>{esc(data['f7_boolean_reduction'])}</code> [S, T].</li>
+<li><b>F7, fixed (revision B).</b> <code>ReliabilityScenario</code> read <code>failure_rate_reduction=True</code> as 1.0, a 100 % reduction. Revision B refused only a Python <code>bool</code>: <code>np.True_</code> and <code>np.array(True)</code> were still read as 1.0, a 100 % reduction ($139.54/MWh for the base case), in <code>failure_rate_reduction</code> and <code>failure_related_opex_fraction</code>. Revision AC checks all three coefficients with <code>digitalmodel.common.validate</code> before pydantic reads them, so every boolean kind is refused: <code>failure_rate_reduction=True</code> raises <code>{esc(data['f7_boolean_reduction'])}</code>, <code>failure_rate_reduction=np.True_</code> raises <code>{esc(data['f7_numpy_boolean_reduction'])}</code> and <code>failure_related_opex_fraction=np.array(True)</code> raises <code>{esc(data['f7_numpy_boolean_opex_fraction'])}</code> [S, T].</li>
 <li><b>F8, fixed (revision C).</b> <code>LoadCase</code> accepted an infinite peak period. The DAF then has r = 0 and equals 1.0, so the motion check passed without a sea state; <code>tp_s=True</code> was read as 1 s. Non-finite values and booleans are now refused: <code>{esc(scr['f8_infinite_tp'])}</code> [S, T].</li>
 <li><b>F9, fixed (revision C).</b> <code>ScreeningCriteria</code> accepted a reversed band (16, 5) or a NaN band, and then no period could fall inside it: the spar of H10 passed a 40-5 s band although its periods lie in 5-40 s. Infinite limits made a check vacuous, and a mooring stiffness without an allowable offset skipped the offset check without a note. These are now refused: <code>{esc(scr['f9_reversed_band'])}</code>; <code>{esc(scr['f9_half_mooring'])}</code> [S, T].</li>
 <li><b>F10, fixed (revision C).</b> <code>screen_concept</code> with no load case raised a bare <code>min()</code> error; it now raises <code>{esc(scr['f10_no_load_case'])}</code> [S, T].</li>
@@ -1867,6 +1886,8 @@ Revision Z adds the full 6x6 coupling of the two blocks.
 Revision AA adds `fowt_flexible_body`, worked by hand, and two more fixed
 defects (F42, F43).
 Revision AB records F44, the unknown-builder refusal of `platform_cases`.
+Revision AC completes F7: a NumPy boolean in `ReliabilityScenario` is now
+refused too.
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:

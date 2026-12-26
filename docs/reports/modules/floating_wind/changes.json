@@ -138,5 +138,10 @@
     "change": "Records F44 in platform_cases (fixed by #8323): to_modular_spec sent any builder name other than 'iea15' to the OC4 builder, so 'orcaflex' on an OC4 case built an OC4 model without a word and 'IEA15' on the IEA case failed with a bare KeyError. A builder other than 'iea15', 'oc4' or None is now refused with ValueError; both known builders build as before.",
     "date": "2026-12-26",
     "revision": "AB"
+  },
+  {
+    "change": "Completes F7. Revision B refused only a Python boolean, so np.True_ and np.array(True) were still read as 1.0 in ReliabilityScenario: a 100 % failure-rate reduction and $139.54/MWh for the base case, and the same in failure_related_opex_fraction. The three coefficients now pass digitalmodel.common.validate first, as the economics core does, which refuses every boolean kind, NaN, infinities, None, text, complex, masked, time and array values. Every value that is still accepted gives the same result; numeric text such as '0.5', which was read as a number before, is now refused.",
+    "date": "2026-12-26",
+    "revision": "AC"
   }
 ]

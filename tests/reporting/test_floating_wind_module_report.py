@@ -85,6 +85,9 @@ def assert_revision_b(data):
         assert deck[key] == pytest.approx(value, rel=5e-3), key
     assert data["f6_boolean_count"].startswith("ValidationError")
     assert data["f7_boolean_reduction"].startswith("ValidationError")
+    # Revision AC (#7324 after-merge read): NumPy booleans are refused too.
+    for key in ("f7_numpy_boolean_reduction", "f7_numpy_boolean_opex_fraction"):
+        assert data[key].startswith("ValidationError"), key
     assert_revision_c(data)
 
 
@@ -1008,10 +1011,28 @@ def test_report_records_revision_ab_platform_builder():
     for key in ("f44_orcaflex_on_oc4", "f44_upper_case_iea15"):
         assert pb[key].startswith("ValueError: case builder must be one of"), key
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AB"
-    assert changes[-1]["change"].startswith("Records F44")
+    ab = next(c for c in changes if c["revision"] == "AB")
+    assert ab["change"].startswith("Records F44")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AB</td>" in text
     assert "F44, fixed (revision AB)" in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision AB records F44" in readme
+
+
+def test_report_records_revision_ac_numpy_boolean_reliability():
+    """Revision AC: F7 completed, NumPy booleans refused (#7324 after-merge read)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    for key, field in (("f7_boolean_reduction", "failure_rate_reduction"),
+                       ("f7_numpy_boolean_reduction", "failure_rate_reduction"),
+                       ("f7_numpy_boolean_opex_fraction", "failure_related_opex_fraction")):
+        assert data[key].startswith(
+            f"ValidationError: Value error, {field} must be a real scalar"), key
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "AC"
+    assert changes[-1]["change"].startswith("Completes F7")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AC</td>" in text
+    assert "Revision AC checks all three coefficients" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AC completes F7" in readme

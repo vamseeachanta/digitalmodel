@@ -50,6 +50,8 @@ Revision Z adds the full 6x6 coupling of the two blocks.
 Revision AA adds `fowt_flexible_body`, worked by hand, and two more fixed
 defects (F42, F43).
 Revision AB records F44, the unknown-builder refusal of `platform_cases`.
+Revision AC completes F7: a NumPy boolean in `ReliabilityScenario` is now
+refused too.
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
