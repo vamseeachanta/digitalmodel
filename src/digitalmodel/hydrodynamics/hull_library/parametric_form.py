@@ -262,6 +262,9 @@ def _check_resolution(p, profile):
         raise ValueError(
             "cb/lcb_fraction or volume unresolved: increase n_stations/n_waterlines"
         )
+    # Linear integration of a box can exceed 1 by float round-off only.
+    if cb > 1 and np.isclose(cb, 1.0, rtol=1e-12, atol=0):
+        cb = 1.0
     return cb
 
 

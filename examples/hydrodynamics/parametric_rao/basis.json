@@ -102,7 +102,7 @@
       "repository_path": "src/digitalmodel/hydrodynamics/hull_library/parametric_form.py",
       "retrieved_on": "2026-10-15",
       "rights": "Existing public repository source under its repository license",
-      "sha256": "524ac040ed2bf927040e98cd5d8a3c30a2db0406b992582f12c0219799c3cbcd",
+      "sha256": "92e0c728eb09980cec8c29207c61ce8eee3aa8256ae6baa3595038bde1a46f8a",
       "source_id": "public-benchmark-hulls",
       "source_url": "../../../../../blob/9eb8fd630d7297d8b0d082c4be9a3d425f84f957/src/digitalmodel/hydrodynamics/hull_library/parametric_form.py"
     },
