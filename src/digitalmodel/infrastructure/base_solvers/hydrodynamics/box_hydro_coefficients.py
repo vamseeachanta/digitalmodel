@@ -286,7 +286,10 @@ def box_drag(*, length_m: float, width_m: float, height_m: float,
 def box_added_mass(*, weight_air_te: float, weight_water_te: float, length_m: float,
                    width_m: float, height_m: float, perforation_pct: float,
                    rotation_branch_ratio: float = 1.6, **_ignored) -> dict:
-    """Translational added mass [te] and rotational added inertia [te m^2]."""
+    """Translational added mass [te] and rotational added inertia [te m^2].
+
+    A negative rotational fit raises ValueError.
+    """
     d = _dims(length_m, width_m, height_m)
     p = _perforation(perforation_pct)
     m_disp = _displaced_mass(weight_air_te, weight_water_te)
@@ -311,6 +314,9 @@ def box_added_mass(*, weight_air_te: float, weight_water_te: float, length_m: fl
             carot = _poly(_P_UP, r)
         else:
             carot = _poly(_P_LO, 1.0 / r) * 2.0 * b_eq**3 / (a_half * (a_half**2 + b_eq**2))
+        if carot < 0.0:
+            raise ValueError(f"negative CArot on {axis} axis at r={r:.6g}, "
+                             f"rotation_branch_ratio={threshold}")
         out["CA_plate"][axis] = ca
         out["lambda"][axis] = lam
         out["A"][axis] = added
@@ -323,7 +329,11 @@ def box_added_mass(*, weight_air_te: float, weight_water_te: float, length_m: fl
 def box_mass_inertia(*, weight_air_te: float, length_m: float, width_m: float,
                      height_m: float, xg_m: float, yg_m: float, zg_m: float,
                      **_ignored) -> dict:
-    """Mass inertia [te m^2] about the box centre and about the axes through the CoG offset."""
+    """Mass inertia [te m^2] about parallel axes through the box centre and bottom-face centre.
+
+    I_bottom includes the parallel-axis shift from the supplied CoG position.
+    I_cog is a legacy alias for I_bottom and includes the same shift.
+    """
     d = _dims(length_m, width_m, height_m)
     w_air = _positive("weight_air_te", weight_air_te)
     cog = {"x": _finite("xg_m", xg_m), "y": _finite("yg_m", yg_m),
@@ -333,7 +343,7 @@ def box_mass_inertia(*, weight_air_te: float, length_m: float, width_m: float,
         j, k = _others(axis)
         centre[axis] = w_air * (d[j] ** 2 + d[k] ** 2) / 12.0
         about[axis] = centre[axis] + w_air * (cog[j] ** 2 + cog[k] ** 2)
-    return {"I_centre": centre, "I_cog": about}
+    return {"I_centre": centre, "I_bottom": about, "I_cog": about}
 
 
 def box_hydro_coefficients(*, weight_air_te: float, weight_water_te: float, length_m: float,
@@ -358,10 +368,11 @@ def box_hydro_coefficients(*, weight_air_te: float, weight_water_te: float, leng
         "units": {"mass": "te", "length": "m", "inertia": "te m^2", "area": "m^2"},
         "assumptions": [
             f"sea-water density {RHO_TE_PER_M3} te/m^3 (workbook value)",
-            "zg is measured from the box mid-height; inertia axes pass through the "
-            "bottom-face centre (zg + H/2)",
-            f"rotational branch threshold r < {rotation_branch_ratio} (workbook formula; "
-            "its label reads 1/6)",
+            "zg is measured from mid-height. I_bottom uses axes through the bottom-face "
+            "centre (zg + H/2). I_cog is a legacy alias for I_bottom.",
+            f"rotational branch threshold r < {rotation_branch_ratio} "
+            f"({'default' if rotation_branch_ratio == 1.6 else 'caller override'}). "
+            "The workbook formula r < 1.6 differs from the label r < 1/6",
             "CArot is an assumed legacy workbook fit. The box axis follows the "
             "symmetry semi-axis, perpendicular to Lamb's equatorial rotation axis "
             "(Hydrodynamics, 6th ed., 1932, Art. 115, Eq. (8)).",
