@@ -1,0 +1,1 @@
+- Seawater catalogue holds the whole-degree rows 31 to 50 °C of ITTC 7.5-02-01-03 (2011) Appendix B (pages 39 to 45 of 45), so `seawater_at` covers standard seawater from 1 to 50 °C (#7314).

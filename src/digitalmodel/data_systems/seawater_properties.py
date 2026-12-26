@@ -1,12 +1,13 @@
 # ABOUTME: Standard seawater density and viscosity by temperature from data/seawater_properties (#7314).
-# ABOUTME: Looks up ITTC 7.5-02-01-03 (2011) Table 3 rows and expands them into solver-neutral water blocks.
+# ABOUTME: Looks up ITTC 7.5-02-01-03 (2011) Table 3 and Appendix B rows and expands them into water blocks.
 """Standard seawater properties for analysis inputs (#7314).
 
-``seawater_at`` returns the ITTC 7.5-02-01-03 (2011, rev. 02) Table 3 row for
-one tabulated temperature (1 to 30 degC in 1 degC steps, absolute salinity
-35.16504 g/kg). A temperature that is not a row is ``not established`` here:
-the table is not interpolated, and the 0.1 degC rows of Appendix B are not
-held.
+``seawater_at`` returns the ITTC 7.5-02-01-03 (2011, rev. 02) row for one
+tabulated temperature at absolute salinity 35.16504 g/kg: Table 3 for 1 to
+30 degC and the whole-degree rows of Appendix B for 31 to 50 degC, both in
+1 degC steps. A temperature that is not a row is ``not established`` here:
+the tables are not interpolated, and the other 0.1 degC rows of Appendix B
+are not held.
 
 ``seawater_at_salinity`` returns the Table 4 row at 15 degC for one tabulated
 absolute salinity (10 to 40 g/kg in 1 g/kg steps). Other salinities, and other
@@ -39,6 +40,8 @@ DEFAULT_MARINE_GROWTH_CATALOGUE = DEFAULT_CATALOGUE.parent / "marine_growth"
 MARINE_GROWTH_SOURCE = "DNV-RP-C205 (2010) Sec. 6.7.4.2"
 NOT_ESTABLISHED = "not established"
 SOURCE = "ITTC 7.5-02-01-03 (2011) Table 3"
+APPENDIX_B_SOURCE = "ITTC 7.5-02-01-03 (2011) Appendix B"
+_TEMPERATURE_TABLES = ("Table 3", "Appendix B")
 SALINITY_SOURCE = "ITTC 7.5-02-01-03 (2011) Table 4"
 _FIELDS = (
     "temperature_c", "absolute_salinity_g_kg", "density_kg_m3",
@@ -53,17 +56,19 @@ def _tag(value: float) -> str:
 
 
 def seawater_at(temperature_c: float, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
-    """Return the Table 3 row at ``temperature_c`` (degC), with its citation.
+    """Return the Table 3 or Appendix B row at ``temperature_c`` (degC), with its citation.
 
     Raises:
         ValueError: The temperature is not a tabulated row (not established).
     """
-    for row in load_seawater_properties(directory):
-        if row["temperature_c"] == float(temperature_c):
-            return row
+    for table in _TEMPERATURE_TABLES:
+        for row in load_seawater_properties(directory, table=table):
+            if row["temperature_c"] == float(temperature_c):
+                return row
     raise ValueError(
         f"seawater properties at {temperature_c} degC: {NOT_ESTABLISHED} in "
-        f"data/seawater_properties ({SOURCE} rows are 1 to 30 degC in 1 degC steps)"
+        f"data/seawater_properties ({SOURCE} rows are 1 to 30 degC and "
+        f"{APPENDIX_B_SOURCE} rows 31 to 50 degC, in 1 degC steps)"
     )
 
 
@@ -92,8 +97,9 @@ def seawater_environment_cases(
 ) -> list[dict[str, Any]]:
     """Expand temperatures x water depths into solver-neutral case specs.
 
-    Each case carries ``environment.water`` with the depth, the Table 3
-    properties at that temperature and the source locator. Cases run in
+    Each case carries ``environment.water`` with the depth, the Table 3 or
+    Appendix B properties at that temperature and the source locator of
+    that row's table. Cases run in
     temperature order, then depth order. ``case_id`` is
     ``sw-t<temperature>-d<depth>`` with each number written exactly, so
     distinct depths (for example 100.1 and 100.4 m) give distinct IDs; a
@@ -104,7 +110,8 @@ def seawater_environment_cases(
     cases = []
     for temperature, depth in product(temperatures_c, water_depths_m):
         row = seawater_at(temperature, directory)
-        water = {"depth_m": float(depth), **{key: row[key] for key in _FIELDS}, "source": SOURCE}
+        source = f"ITTC 7.5-02-01-03 (2011) {row['citation']['table']}"
+        water = {"depth_m": float(depth), **{key: row[key] for key in _FIELDS}, "source": source}
         cases.append({
             "case_id": f"sw-t{_tag(temperature)}-d{_tag(depth)}",
             "environment": {"water": water},

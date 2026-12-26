@@ -680,6 +680,226 @@
       "dynamic_viscosity_pa_s": 0.001233,
       "kinematic_viscosity_m2_s": 1.1974e-06,
       "vapour_pressure_mpa": 0.001666
+    },
+    {
+      "id": "ittc-2011-apb-31c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 31.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1021.4238,
+      "dynamic_viscosity_pa_s": 0.000843,
+      "kinematic_viscosity_m2_s": 8.2551e-07,
+      "vapour_pressure_mpa": 0.0044048
+    },
+    {
+      "id": "ittc-2011-apb-32c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 32.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1021.0712,
+      "dynamic_viscosity_pa_s": 0.000826,
+      "kinematic_viscosity_m2_s": 8.0906e-07,
+      "vapour_pressure_mpa": 0.0046621
+    },
+    {
+      "id": "ittc-2011-apb-33c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 33.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1020.7118,
+      "dynamic_viscosity_pa_s": 0.00081,
+      "kinematic_viscosity_m2_s": 7.9314e-07,
+      "vapour_pressure_mpa": 0.0049323
+    },
+    {
+      "id": "ittc-2011-apb-34c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 34.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1020.3456,
+      "dynamic_viscosity_pa_s": 0.000794,
+      "kinematic_viscosity_m2_s": 7.7775e-07,
+      "vapour_pressure_mpa": 0.005216
+    },
+    {
+      "id": "ittc-2011-apb-35c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 35.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1019.9727,
+      "dynamic_viscosity_pa_s": 0.000778,
+      "kinematic_viscosity_m2_s": 7.6285e-07,
+      "vapour_pressure_mpa": 0.0055138
+    },
+    {
+      "id": "ittc-2011-apb-36c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 36.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1019.5934,
+      "dynamic_viscosity_pa_s": 0.000763,
+      "kinematic_viscosity_m2_s": 7.4842e-07,
+      "vapour_pressure_mpa": 0.0058261
+    },
+    {
+      "id": "ittc-2011-apb-37c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 37.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1019.2078,
+      "dynamic_viscosity_pa_s": 0.000749,
+      "kinematic_viscosity_m2_s": 7.3444e-07,
+      "vapour_pressure_mpa": 0.0061537
+    },
+    {
+      "id": "ittc-2011-apb-38c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 38.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1018.8159,
+      "dynamic_viscosity_pa_s": 0.000734,
+      "kinematic_viscosity_m2_s": 7.2089e-07,
+      "vapour_pressure_mpa": 0.006497
+    },
+    {
+      "id": "ittc-2011-apb-39c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 39.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1018.418,
+      "dynamic_viscosity_pa_s": 0.000721,
+      "kinematic_viscosity_m2_s": 7.0776e-07,
+      "vapour_pressure_mpa": 0.0068568
+    },
+    {
+      "id": "ittc-2011-apb-40c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 40.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1018.0142,
+      "dynamic_viscosity_pa_s": 0.000708,
+      "kinematic_viscosity_m2_s": 6.9503e-07,
+      "vapour_pressure_mpa": 0.0072337
+    },
+    {
+      "id": "ittc-2011-apb-41c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 41.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1017.6046,
+      "dynamic_viscosity_pa_s": 0.000695,
+      "kinematic_viscosity_m2_s": 6.8268e-07,
+      "vapour_pressure_mpa": 0.0076284
+    },
+    {
+      "id": "ittc-2011-apb-42c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 42.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1017.1894,
+      "dynamic_viscosity_pa_s": 0.000682,
+      "kinematic_viscosity_m2_s": 6.707e-07,
+      "vapour_pressure_mpa": 0.0080415
+    },
+    {
+      "id": "ittc-2011-apb-43c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 43.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1016.7687,
+      "dynamic_viscosity_pa_s": 0.00067,
+      "kinematic_viscosity_m2_s": 6.5906e-07,
+      "vapour_pressure_mpa": 0.0084737
+    },
+    {
+      "id": "ittc-2011-apb-44c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 44.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1016.3427,
+      "dynamic_viscosity_pa_s": 0.000658,
+      "kinematic_viscosity_m2_s": 6.4776e-07,
+      "vapour_pressure_mpa": 0.0089258
+    },
+    {
+      "id": "ittc-2011-apb-45c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 45.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1015.9115,
+      "dynamic_viscosity_pa_s": 0.000647,
+      "kinematic_viscosity_m2_s": 6.3679e-07,
+      "vapour_pressure_mpa": 0.0093985
+    },
+    {
+      "id": "ittc-2011-apb-46c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 46.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1015.4753,
+      "dynamic_viscosity_pa_s": 0.000636,
+      "kinematic_viscosity_m2_s": 6.2613e-07,
+      "vapour_pressure_mpa": 0.0098926
+    },
+    {
+      "id": "ittc-2011-apb-47c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 47.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1015.0343,
+      "dynamic_viscosity_pa_s": 0.000625,
+      "kinematic_viscosity_m2_s": 6.1577e-07,
+      "vapour_pressure_mpa": 0.010409
+    },
+    {
+      "id": "ittc-2011-apb-48c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 48.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1014.5886,
+      "dynamic_viscosity_pa_s": 0.000615,
+      "kinematic_viscosity_m2_s": 6.0569e-07,
+      "vapour_pressure_mpa": 0.010948
+    },
+    {
+      "id": "ittc-2011-apb-49c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 49.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1014.1384,
+      "dynamic_viscosity_pa_s": 0.000604,
+      "kinematic_viscosity_m2_s": 5.959e-07,
+      "vapour_pressure_mpa": 0.011511
+    },
+    {
+      "id": "ittc-2011-apb-50c",
+      "status": "cited",
+      "citation_id": "ittc-7-5-02-01-03-2011-appendix-b",
+      "temperature_c": 50.0,
+      "absolute_salinity_g_kg": 35.16504,
+      "density_kg_m3": 1013.6839,
+      "dynamic_viscosity_pa_s": 0.000594,
+      "kinematic_viscosity_m2_s": 5.8637e-07,
+      "vapour_pressure_mpa": 0.012099
     }
   ]
 }
