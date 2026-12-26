@@ -110,7 +110,7 @@
   "observed_at_utc": "2026-10-14T10:43:02.740756+00:00",
   "owner_repo": "digitalmodel",
   "readiness": "partial; synthetic static lines with held empirical data; no environmental acceptance",
-  "revision": "R13",
+  "revision": "R14",
   "run_record_url": "README.md",
   "schema_version": 1,
   "solver_module": "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py",
@@ -119,7 +119,7 @@
     "src/digitalmodel/data/marine_engineering/mooring_components/provenance.json": "7325f2e47cee62c9d88614c62e46b2e826de92ecff50a1dd9516e35e1204a99b",
     "src/digitalmodel/data/marine_engineering/mooring_components/sources/moorpy_coefficients.json": "dc9ec64bafdaa0015847572e40f37e47cf804cead2f72c973b3857f1fb297cad",
     "src/digitalmodel/data/marine_engineering/mooring_components/wire_properties.csv": "d9f6e963f22d5ecdcd1aa1ba9177fc2e4b5799cb778cd550cc03d2970a99271e",
-    "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py": "8cc895c94b79c2c5cca5a9b89a64d295bf0aadfda6fd6c177c5400d5dcd742b1",
+    "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py": "cdb457d8ceef30dde8e0328c6b81a0b211797d1ddf8fabfd9f809d9f5103882d",
     "src/digitalmodel/orcaflex/mooring_design.py": "376e8240da8e81200a3db1db6f6c00d7823772b3b36e19883a9ff917aa496ad0",
     "tests/marine_ops/marine_engineering/catenary/test_simplified.py": "6cf7d94d490c7111228fb1086af6580b4a5121e5f6614e09d35b64fc7aa5f786",
     "tests/orcaflex/test_mooring_design.py": "c4d25f93bcb517946e1c20819eb8af21cf4ffedb06e23b7390cbc0590bd670e1"

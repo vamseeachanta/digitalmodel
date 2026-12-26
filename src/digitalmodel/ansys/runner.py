@@ -47,6 +47,12 @@ from digitalmodel.ansys.runner_process import (
     ProcessCleanupError,
     run_process as _run_solver_process,
 )
+from digitalmodel.solvers.launch_packet import (
+    LaunchPacket,
+    LaunchPacketMismatch,
+    record_launch_packet,
+    verify_launch_packet,
+)
 
 # APDL solver error markers (MAPDL may return rc=0 yet write errors to the log).
 _ERROR_MARKERS = ("*** ERROR ***", "SOLUTION NOT CONVERGED", "*** FATAL ***")
@@ -100,8 +106,14 @@ class ANSYSRunConfig:
     # A licensed workflow refuses a launcher whose release is unknown or
     # conflicting before any launch (digitalmodel #1524).
     require_known_release: bool = False
+    # Approved launch packet (C1, #7049), a LaunchPacket or its to_dict() form;
+    # execute() refuses a launch whose deck, executable or argv differs.
+    approved_launch_packet: Optional[LaunchPacket] = None
 
     def __post_init__(self) -> None:
+        if not (self.approved_launch_packet is None
+                or isinstance(self.approved_launch_packet, LaunchPacket)):
+            self.approved_launch_packet = LaunchPacket.from_dict(self.approved_launch_packet)
         if (
             isinstance(self.timeout_seconds, bool)
             or not isinstance(self.timeout_seconds, (int, float))
@@ -136,8 +148,9 @@ class ANSYSRunResult:
     discovery_source: Optional[str] = None
     release: Optional[str] = None
     # license | solver_error | nonzero_exit | missing_log | empty_log |
-    # no_normal_termination | timeout | invocation | unknown_release
+    # no_normal_termination | timeout | invocation | unknown_release | launch_packet
     failure_kind: Optional[str] = None
+    launch_packet: Optional[dict] = None  # the verified packet, when one was approved
 
 
 @dataclass(frozen=True)
@@ -305,6 +318,21 @@ class ANSYSRunner:
             self._result.duration_seconds = time.monotonic() - start
             return self._result
 
+        approved = self._config.approved_launch_packet
+        if approved is not None:
+            try:
+                observed = verify_launch_packet(
+                    approved, self._solver_command(exe), self._staged_inputs(),
+                    cwd=self._result.output_dir,
+                )
+            except (LaunchPacketMismatch, ValueError, TypeError, OSError) as exc:
+                self._result.status = ANSYSRunStatus.FAILED
+                self._result.failure_kind = "launch_packet"
+                self._result.error_message = f"MAPDL not launched: {exc}"
+                self._result.duration_seconds = time.monotonic() - start
+                return self._result
+            self._result.launch_packet = observed.to_dict()
+
         try:
             self._execute_solver(exe)
         except (OSError, subprocess.TimeoutExpired) as exc:
@@ -318,16 +346,10 @@ class ANSYSRunner:
     def _execute_solver(self, exe: Path) -> None:
         """Preserve subprocess metadata before inspecting any produced evidence."""
         assert self._result is not None
-        out_file = self._result.output_dir / f"{self._result.input_file.stem}.out"
+        out_file = self._out_file()
         previous_files = self._snapshot_result_files(self._result.output_dir)
         self._result.status = ANSYSRunStatus.RUNNING
-        # Single-node runs default to SMP; preserve explicit distributed options.
-        explicit_mode = any(
-            arg.lower() in {"-smp"} | _DISTRIBUTED_FLAGS for arg in self._config.extra_args
-        )
-        mode = [] if explicit_mode else ["-smp"]
-        argv = [str(exe), "-b", "-i", str(self._result.input_file),
-                "-o", str(out_file), *mode, *self._config.extra_args]
+        argv = self._solver_command(exe)
         try:
             proc = _run_solver_process(
                 argv, cwd=str(self._result.output_dir), timeout=self._config.timeout_seconds,
@@ -346,6 +368,37 @@ class ANSYSRunner:
         self._result.stdout = proc.stdout or ""
         self._result.stderr = proc.stderr or ""
         self._collect_evidence(previous_files, out_file, proc.returncode)
+
+    def launch_packet(self) -> LaunchPacket:
+        """Record the packet execute() would launch, for approval (C1, #7049).
+
+        Call after prepare(). Digests the deck, the detected executable and the
+        exact argv. Raises RuntimeError before prepare(), after a failed prepare()
+        or when no executable is found.
+        """
+        if self._result is None or self._result.status == ANSYSRunStatus.FAILED:
+            raise RuntimeError("a successful prepare() must come before launch_packet()")
+        exe = self._detect_executable()
+        if exe is None:
+            raise RuntimeError("No ANSYS/MAPDL executable found; no launch packet")
+        return record_launch_packet(
+            self._solver_command(exe), self._staged_inputs(), cwd=self._result.output_dir
+        )
+
+    def _out_file(self) -> Path:
+        return self._result.output_dir / f"{self._result.input_file.stem}.out"
+
+    def _staged_inputs(self) -> dict[str, Path]:
+        return {self._result.input_file.name: self._result.input_file}
+
+    def _solver_command(self, exe: Path) -> list[str]:
+        """Exact argv of the launch; single-node runs default to SMP."""
+        explicit_mode = any(
+            arg.lower() in {"-smp"} | _DISTRIBUTED_FLAGS for arg in self._config.extra_args
+        )
+        mode = [] if explicit_mode else ["-smp"]
+        return [str(exe), "-b", "-i", str(self._result.input_file),
+                "-o", str(self._out_file()), *mode, *self._config.extra_args]
 
     def _record_timeout(self, exc, previous_files, out_file, error_message=None) -> None:
         """Retain partial evidence while invocation failure stays unconditional."""
@@ -495,12 +548,49 @@ class ANSYSRunner:
         ]
 
 
-def _license_failure(text: str, where: str) -> Optional[tuple[str, str]]:
+def license_failure_excerpt(text: str) -> Optional[str]:
+    """Return the first licence-denial excerpt in *text*, or None.
+
+    Shared licence-failure class for licensed-solver launchers (#7050).
+    *text* must be a ``str``; anything else raises ``TypeError``.
+    """
+    if not isinstance(text, str):
+        raise TypeError(f"text must be str, not {type(text).__name__}")
     for pattern in _LICENSE_PATTERNS:
         match = pattern.search(text)
         if match:
-            excerpt = " ".join(match.group(0).split())[:120]
-            return ("license", f"MAPDL {where} reported a licence failure: {excerpt!r}")
+            return " ".join(match.group(0).split())[:120]
+    return None
+
+
+# AQWA information lines. Aqwa.exe prefixes its messages with "I?" or "E!";
+# "I? No parallel licenses available - Continue in serial" is a fall-back to a
+# serial run, not a denial (#7078 after-merge read). Reading "I?" as an
+# information marker is inferred from the solver's own strings; no ANSYS
+# manual was found for it.
+_AQWA_INFO_LINE = re.compile(r"^[ \t]*I\?|(?i:continue in serial)")
+
+
+def aqwa_license_failure_excerpt(text: str) -> Optional[str]:
+    """Return the first licence-denial excerpt in AQWA output, or None.
+
+    The shared class of :func:`license_failure_excerpt`, applied to *text*
+    without its AQWA information lines (an ``I?`` prefix, or ``Continue in
+    serial``). Lines are split on ``\\n`` only, as the patterns are.
+    *text* must be a ``str``; anything else raises ``TypeError``.
+    """
+    if not isinstance(text, str):
+        raise TypeError(f"text must be str, not {type(text).__name__}")
+    kept = "\n".join(
+        line for line in text.split("\n") if not _AQWA_INFO_LINE.search(line)
+    )
+    return license_failure_excerpt(kept)
+
+
+def _license_failure(text: str, where: str) -> Optional[tuple[str, str]]:
+    excerpt = license_failure_excerpt(text)
+    if excerpt is not None:
+        return ("license", f"MAPDL {where} reported a licence failure: {excerpt!r}")
     return None
 
 

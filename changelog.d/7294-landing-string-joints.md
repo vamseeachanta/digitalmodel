@@ -1,0 +1,1 @@
+- Added `data/landing_string_joints` with two cited 6-5/8 in S-135 TWDP landing-string data sheets (tube, tool joint, grade and tensile yields) and `riser_database.landing_string_joints.tension_screen`, a joint-by-joint static tension screen against the sheet tensile yields (#7294).

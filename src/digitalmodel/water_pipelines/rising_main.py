@@ -86,10 +86,14 @@ class PipeMaterial:
 MATERIALS: dict[str, PipeMaterial] = {
     "steel": PipeMaterial("steel", 207e9, 0.30,
                           "assumed; 30e6 psi as used in AWWA M11"),
-    "ductile_iron": PipeMaterial("ductile_iron", 170e9, 0.28,
-                                 "assumed; typical value for EN 545 pipe"),
-    "pvc": PipeMaterial("pvc", 3.0e9, 0.38,
-                        "assumed; typical short-term PVC-U value"),
+    "ductile_iron": PipeMaterial("ductile_iron", 172e9, 0.28,
+                                 "assumed; 172 GPa per Bentley HAMMER help "
+                                 "Table 14-2 and Sydney Water D0002125 v1 "
+                                 "Table 1"),
+    "pvc": PipeMaterial("pvc", 3.0e9, 0.45,
+                        "assumed; typical short-term PVC-U modulus; nu 0.45 "
+                        "per Bentley HAMMER help Table 14-2 and Sydney "
+                        "Water D0002125 v1 Table 1"),
     "pe": PipeMaterial("pe", 1.0e9, 0.45,
                        "assumed; typical short-term PE100 value at 20 degC"),
 }

@@ -63,7 +63,7 @@ application track buries it.
   secondary; shell-to-bottom weld strain is a service criterion.
 - **Edition citations.** Code cites the 2007 numbering in the project library and the current
   edition via the crosswalk page (knowledge base issue 913). No clause text in this repo.
-- **Solver host.** CalculiX runs on a Linux host (candidate ace-linux-1); the
+- **Solver host.** CalculiX runs on a Linux host (candidate: the Linux development workstation); the
   workflow fails soft to a Level 3 handoff package when ccx is absent.
   Code_Aster (#253) is re-evaluated before committing to CalculiX only.
 - **Insufficient data is a verdict.** The Part 9 intake returns a

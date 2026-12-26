@@ -1,0 +1,1 @@
+- `technical_safety.impact_energy_balance`: a residual exactly on the tolerance (for example 1,990.6 J of 199,060 J at 1 %) now reads `balanced`; the comparison uses `common.limits.within_limit`. Inputs are checked with `common.validate`, so a non-number now raises TypeError, and `largest_mechanism` is None when every absorbed energy is zero (follow-up to #7336).

@@ -80,7 +80,8 @@ def test_seed_statistics_use_complete_windows():
 
 
 @pytest.mark.parametrize("key", ["speed_m_s", "period_s", "rho", "area_m2", "cf"])
-@pytest.mark.parametrize("bad", [0, -1, float("nan"), float("inf")])
+@pytest.mark.parametrize("bad", [0, -1, float("nan"), float("inf"), None, True, "", "1", [],
+                                 pytest.param(10**400, id="oversized-int")])
 def test_invalid_inputs(key, bad):
     with pytest.raises(ValueError):
         comparison(**{key: bad})
@@ -94,3 +95,9 @@ def test_report_and_code_sensitivity():
     assert result
     page = Path("docs/domains/wind/mooring-wind-basis.md").read_text(encoding="utf-8")
     assert force_table(comparison()) in page
+
+
+def test_gust_force_overflow_is_refused_even_when_hourly_force_fits():
+    # The 377.4 N reference scaled by 3e305 fits, the 872.6 N gust does not.
+    with pytest.raises(ValueError, match="force"):
+        comparison(area_m2=3e305)

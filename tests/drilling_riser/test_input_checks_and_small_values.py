@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -65,9 +66,10 @@ def test_an_unknown_criteria_set_is_rejected():
         resolve_envelope_criteria(criteria_set="none")
 
 
-def test_an_empty_scatter_is_not_operable():
-    """No sea state is evidence for nothing: 0, not 1."""
-    assert operability_fraction([], 3.0) == 0.0
+def test_an_empty_scatter_is_refused():
+    """No sea state is evidence for nothing: neither 0 nor 1 (F30, #7102)."""
+    with pytest.raises(ValueError, match="at least one sea state"):
+        operability_fraction([], 3.0)
     assert operability_fraction([1.0, 3.0, 3.1, 5.0], 3.0) == 0.5
 
 
@@ -75,7 +77,7 @@ def test_clearance_angle_limits():
     """With a point pivot member (d = 0) the angle is atan(D / 2h): D = 2, h = 1 gives 45 deg."""
     assert limiting_angle_deg(1.0, 0.0, 2.0) == pytest.approx(45.0)
     assert limiting_angle_deg(1.0, 2.0, 2.0) == 0.0  # fills the opening when straight
-    assert limiting_angle_deg(0.0, 1e-6, 2.0) == 89.9  # never touches
+    assert limiting_angle_deg(0.0, 1e-6, 2.0) == pytest.approx(math.degrees(math.acos(5e-7)))  # #6517: no 89.9 cap
 
 
 # ---------------------------------------------------------------- stress range

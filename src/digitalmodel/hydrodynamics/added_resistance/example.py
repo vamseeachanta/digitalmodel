@@ -138,17 +138,18 @@ def render_report(result: dict) -> str:
 
 A synthetic tanker-form hull in head seas gives conditional reflection resistance
 of {states[0]["reflection_n"] / 1000:.1f} kN and {states[1]["reflection_n"] / 1000:.1f} kN in two single wind seas.
-The radiated-energy resistance is NOT_EVALUATED because its source equation and
-heading validity could not be read. The numerical reflection result alone does
-not represent total added resistance. Obtain the missing source and suitable
-sectional motion/damping data before combining mechanisms or using the result
-for design. No solver is run.
+The radiated-energy resistance is NOT_EVALUATED here because the example
+supplies no sectional damping, added mass or incident-wave velocities. The
+numerical reflection result alone does not represent total added resistance.
+Supply consistent sectional strip-theory data before combining mechanisms or
+using the result for design. No solver is run.
 
 ## Revision history
 
 | Revision | Date | What changed and why |
 | --- | --- | --- |
 | 0 | 2026-10-22 | Initial sourced reflection screening and supplied-input workflow, with the radiated-energy source gap retained. |
+| 1 | 2026-12-24 | Radiated-energy force added from a public restatement of the 1972 method [7]; the example still has no sectional data. |
 
 ## Inputs
 
@@ -214,19 +215,18 @@ Supplied RAOs use a common phase origin, `exp(i*omega_e*t)`, heave in m/m and
 pitch in rad/m, with positive pitch raising the bow. Reader conventions must
 be converted before supplying arrays; no reader or solver adapter is invoked.
 
-**Radiated energy:** the force conversion, sectional damping correction and
-heading limits from the 1972 method [5] remain unavailable. No force coefficient
-is inferred. A separately labelled mechanical-work diagnostic accepts
-sectional damping per unit length and complex vertical relative velocities:
-`P = integral(b*abs(v)²/2 dx)` and `E_cycle = 2*pi*P/omega_e`.
-The factor one-half is the exact cycle average of a squared sinusoid.
-`v = a*(i*omega_e*(heave+x*pitch) - incident_velocity_rao)` follows by
-rigid-body kinematics, with x forward from the common RAO origin. No
-attenuation, effective-wave or forward-speed strip correction is supplied.
-For the hand-check sections x = 0.0, 2.0, 4.0 m, damping = 2.0, 4.0, 2.0
-N·s/m² and complex velocities = 1.0, 2.0i, -1.0 m/s, trapezoidal integration
-gives 18.0 W and, at encounter frequency pi rad/s, 36.0 J per cycle. This
-checks `E_cycle*omega_e/(2*pi)=P`; it does not validate the 1972 force method.
+**Radiated energy:** Gerritsma and Beukelman [5], restated in [7, Appendix A.2],
+take the energy radiated per encounter period as
+`E = (pi/omega_e)*integral(d'*abs(v)² dx)`, with `d' = b - U*dm/dx` from the
+sectional heave damping b and added mass m [7, (A.52), (A.55)]. Equating E to
+the work of the mean resistance over `lambda/cos(beta)` gives
+`R = k*cos(beta)/(2*omega_e)*integral(d'*abs(v)² dx)` [7, (A.56), (A.57)].
+Head seas are the 1972 case; the bow-oblique cosine range is assumed, and beam
+or following seas are refused. dm/dx is a numerical gradient. The velocity is
+`v = a*(i*omega_e*(heave+x*pitch) - U*pitch - incident_velocity_rao)`, x forward.
+The example supplies no sectional data, so its rows stay NOT_EVALUATED. Hand
+check: x = 0.0, 2.0, 4.0 m, b = 2.0, 4.0, 2.0 N·s/m², v = 1.0, 2.0i, -1.0 m/s,
+m = 0, k = 1.0 rad/m, omega_e = 3.0 rad/s, head seas: R = 36/6 = 6.0 N.
 
 **Spectrum:** the existing repository two-parameter spectrum generator is reused
 with explicit lower and upper cutoffs, avoiding its default band (#2613).
@@ -273,9 +273,9 @@ comparison between two completed resistance methods is claimed.
 
 ## Later slices and way forward
 
-- Obtain a readable public equation source for [5], including its damping
-  definition, forward-speed correction, energy-to-force identity and heading
-  range. Add the radiated-energy force calculation and a sourced hand example.
+- Check the radiated-energy force against a published worked example with its
+  sectional data, and confirm the bow-oblique cosine range against the 1972
+  text [5]; only the restatement [7] was read.
 - Supply consistent sectional strip-theory damping and complex heave/pitch RAOs,
   with incident vertical velocities at the same sections and phase origin.
 - Qualify the external short-wave and bow-acceleration evidence for each speed.
@@ -300,8 +300,9 @@ tests check that the reused module remains unchanged.
 2. [ITTC 7.5-02-07-02.2, Prediction of Power Increase in Irregular Waves from Model Test](https://ittc.info/media/11890/75-02-07-022.pdf), 2024, revision 07, equation (19). Public PDF read 2026-10-22.
 3. [ITTC 7.5-02-07-02.8, Calculation of the Weather Factor for Decrease of Ship Speed in Wind and Waves](https://ittc.info/media/11900/75-02-07-028.pdf), 2024, revision 02, section 2.5.4 and Figure 3. Public PDF read 2026-10-22.
 4. Repository `hydrodynamics/capytaine/screening.py`, `finite_depth_wave_number` docstring: MIT Marine Hydrodynamics, 2005, Lecture 20, section 6.2.4, equation (6); deep-water limit used here. Repository `parametric_hull_analysis/forward_speed.py` supplies the phase-Doppler convention; the incoming-heading convention here reverses its sign.
-5. [Analysis of the resistance increase in waves of a fast cargo ship, bibliography entry](https://ittc.info/media/11900/75-02-07-028.pdf#page=17), International Shipbuilding Progress 19, number 217, 1972, pages 285–293. Only the bibliography was confirmed in [3]; the underlying equation text was unavailable. A publisher access attempt returned HTTP 403; its identifier was not independently confirmed and is not cited. The open textbook route returned HTTP 503 and the institutional repository timed out. No numeric value is taken from these unavailable texts.
+5. [Analysis of the resistance increase in waves of a fast cargo ship, bibliography entry](https://ittc.info/media/11900/75-02-07-028.pdf#page=17), International Shipbuilding Progress 19, number 217, 1972, pages 285–293. Only the bibliography was confirmed in [3]; publisher pages returned HTTP 403, so the paper was not read and its equations are taken from the restatement in [7].
 6. Repository `hydrodynamics/wave_spectra.py`, `WaveSpectra.pierson_moskowitz` and `_normalize_to_significant_height`: reused two-parameter spectrum shape and Hs normalization. The tail expression is an independent analytic integration of that documented formula; no new spectrum coefficients are introduced.
+7. [G. Bordogna, The Aero-Hydrodynamic Characteristics of Yachts Sailing Upwind in Waves](https://repository.tudelft.nl/file/File_43455de2-88b5-4246-934d-21210b33f5e0), MSc thesis, Delft University of Technology, 2013, Appendix A.2, equations (A.51) to (A.57). Public PDF read 2026-12-24.
 """
 
 

@@ -1,0 +1,1 @@
+- `tension_screen` takes an optional `wall_contact` (inclination, friction factor) and reports the torque left at each joint type after the soft-string wall-friction loss (part of #7294).

@@ -1,0 +1,1 @@
+- Stiff-over-soft clay spudcan screen compared with the published LDFE peak of Lee et al. (2015), Table 2, Group I, conventional spudcan A: the governing screen peak (35.50 MN, factor 6.05) is 0.526 of the published 67.46 MN; the Group II case (soft-clay strength gradient) is not established (#7713).
