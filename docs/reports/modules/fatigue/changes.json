@@ -30,8 +30,13 @@
     "revision": "F"
   },
   {
-    "change": "Reviewed source revision moved to 22b9835 (#8450), the merge commit on main; revision F named 16d3b96, a branch commit the squash merge left out of main (#8604). Both commits hold the same bound source bytes. No result changed.",
+    "change": "Reviewed source revision moved to 3dc40ba (#4275 item U3). Response PSD calculations interpolate array power gains from the input grid and reject duplicate input frequencies, invalid transfer function values and nonfinite results. No report result changed.",
     "date": "2026-12-26",
     "revision": "G"
+  },
+  {
+    "change": "Reviewed source revision moved to 3767fce (#6818), the merge commit on main; revision G named 3dc40ba, a branch commit the squash merge left out of main (#8604). Both commits hold the same bound source bytes. No result changed.",
+    "date": "2026-12-26",
+    "revision": "H"
   }
 ]

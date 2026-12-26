@@ -1,16 +1,16 @@
 {
   "artifacts": {
     "README.md": "b5321b85e480a57415c34a95ab2d32cc272fea2ef8bbfaa4c9f6c9ab67b77313",
-    "changes.json": "99e79b5ce2249d64467975123672ac6cecccc4f29594eb496a9298cd1c7fa5c4",
-    "index.html": "42bc7c1d30202b33db706bb498460d2ce9fb887cae53b4ef4803eea936e8ef67",
+    "changes.json": "08b9761e37fbf1984f8b0415cb4a8d1efa3714bdb4a8d412588e99836dc62702",
+    "index.html": "f5c406ed6e90f91ba117968295c8ce2536752c1bec3202f73e527e4c5b6e315a",
     "results.json": "c0bbcf11c0186d7f51cf2fce07a6d70e6b4c86cf4bfb1726a0c3254f4327a4e4"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_fatigue_module_report.py",
-  "generator_sha256": "23a957da2028818e15c4be608cdaa6f1e397b50f3aeae98c33300aa2ff1cd861",
+  "generator_sha256": "8b1a4927fe74d20bf1cf087ea1289e5910e2bb1d0d652224e0ff5d41abaf0d59",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "22b98351b4cbc42b69b49a80b84eb0582606c80c",
+  "reviewed_source_revision": "3767fcee67107e457e5978ce000e01cda5446af6",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -18,7 +18,7 @@
     "src/digitalmodel/structural/fatigue/__init__.py": "15337d0f7106f84018a5420b914274bad3eb41f55b4892818b0855c636602ad2",
     "src/digitalmodel/structural/fatigue/damage_accumulation.py": "e918b67c07fd26ce297185910d9b6799e055b1f8a9deb402529fe4df0659ab99",
     "src/digitalmodel/structural/fatigue/docs/agent-pack.md": "c9227983e92534e908a5dc49ed01c3c5e459c59eb52634f3a2942384695c3716",
-    "src/digitalmodel/structural/fatigue/frequency_domain.py": "b62b490963ccfb6f8bcb109104563b46832967eb9fb0cd873c72593543188447",
+    "src/digitalmodel/structural/fatigue/frequency_domain.py": "817304375d77f66c597e89729e2d8832140f17c3d9e750b1079bd36bb83535d9",
     "src/digitalmodel/structural/fatigue/rainflow.py": "348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed",
     "src/digitalmodel/structural/fatigue/sn_curves.py": "839cf50adef7eae499a37f4834e596b3302c34519653fa9e5c4ffa9cc20ae0ef",
     "tests/reporting/test_fatigue_module_report.py": "27743be9cc6ebac324da0a36bdb4267b569bc3adc6b0935009f37bba004e655b"

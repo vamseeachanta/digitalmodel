@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="22b98351b4cbc42b69b49a80b84eb0582606c80c",
+    reviewed_revision="3767fcee67107e457e5978ce000e01cda5446af6",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -58,8 +58,13 @@ SPEC = kit.ReportSpec(
               "fits and unrepresentable lives. Later inventory entries move another "
               "17 lines. No report result changed."},
              {"revision": "G", "date": "2026-12-26", "change":
-              "Reviewed source revision moved to 22b9835 (#8450), the merge commit on "
-              "main; revision F named 16d3b96, a branch commit the squash merge left "
+              "Reviewed source revision moved to 3dc40ba (#4275 item U3). "
+              "Response PSD calculations interpolate array power gains from the input "
+              "grid and reject duplicate input frequencies, invalid transfer function "
+              "values and nonfinite results. No report result changed."},
+             {"revision": "H", "date": "2026-12-26", "change":
+              "Reviewed source revision moved to 3767fce (#6818), the merge commit on "
+              "main; revision G named 3dc40ba, a branch commit the squash merge left "
               "out of main (#8604). Both commits hold the same bound source bytes. "
               "No result changed."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
