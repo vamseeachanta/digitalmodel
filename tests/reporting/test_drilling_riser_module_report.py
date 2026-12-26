@@ -585,3 +585,21 @@ def test_report_records_revision_o_and_f32_f34():
                    "<b>F34, fixed (revision O).</b>", "Table 16.",
                    "Revision O: operability screening", "<td>O</td>"):
         assert marker in text
+
+
+def test_report_f19_marks_not_public_as_assumed_and_names_isope_2012():
+    """Revision P: 'not public' is an assumption, and the published account is named."""
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    changes = (REPORT / "changes.json").read_text(encoding="utf-8")
+    for body in (text, changes):
+        assert "Neither is a public document" not in body
+        assert "documents that are not public" not in body
+    assert "Sec. 5.2 is not public" not in text
+    assert text.count("assumed not public") >= 4  # Table 3, summary, F19, F31
+    url = "https://2hoffshore.com/knowledge/drilling-riser-structural-damping-test"
+    assert f'<a href="{url}">' in text
+    f19 = text[text.index("<b>F19, open (revision I).</b>"):]
+    assert "ISOPE 2012" in f19[:f19.index("</li>")]
+    s9 = text[text.index('id="s9"'):text.index('id="s10"')]
+    assert "ISOPE 2012" in s9 and "F19" in s9
+    assert "<td>P</td>" in text
