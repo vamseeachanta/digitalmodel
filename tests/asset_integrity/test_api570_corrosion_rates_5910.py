@@ -379,3 +379,25 @@ def test_nan_current_reading_is_rejected():
             current_mm=np.float32("nan"), required_mm=4.0,
             code_max_interval_years=10.0, corrosion_rate=0.1,
         )
+
+
+def test_required_life_cannot_be_negative():
+    with pytest.raises(ValueError, match="required_remaining_life_years"):
+        ip.plan_inspection(10, 8, 10, 0.5, required_remaining_life_years=-1)
+
+
+def test_explicit_rate_cannot_mask_readings():
+    # (12 - 10)/1 = 2 mm/yr, so 2 mm lasts 1 yr, below the 5 yr requirement.
+    case = dict(previous_mm=12, years_between=1, required_remaining_life_years=5)
+    measured = ip.plan_inspection(10, 8, 10, **case)
+    assert measured.remaining_life_years == 1
+    assert measured.screening_status == "fail"
+    with pytest.raises(ValueError, match="corrosion_rate"):
+        ip.plan_inspection(10, 8, 10, corrosion_rate=0, **case)
+
+
+@pytest.mark.parametrize("section", ["thickness", "corrosion", "design"])
+def test_empty_inspection_section(section):
+    settings = {"thickness": {"current_mm": 10, "required_mm": 8}, section: None}
+    with pytest.raises(ValueError, match=section):
+        ip.router({"inspection_planning": settings})

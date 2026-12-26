@@ -164,7 +164,7 @@ def plan_inspection(
     previous_mm = None if previous_mm is None else _v.real("previous_mm", previous_mm)
     years_between = None if years_between is None else _v.real("years_between", years_between)
     if required_remaining_life_years is not None:
-        required_remaining_life_years = _v.real(
+        required_remaining_life_years = _v.non_negative(
             "required_remaining_life_years", required_remaining_life_years
         )
     initial_mm = None if initial_mm is None else _v.real("initial_mm", initial_mm)
@@ -174,11 +174,8 @@ def plan_inspection(
         raise ValueError("current_mm and required_mm must be finite and positive")
     if not math.isfinite(code_max_interval_years) or code_max_interval_years <= 0.0:
         raise ValueError("code_max_interval_years must be finite and positive")
-    if (
-        required_remaining_life_years is not None
-        and not math.isfinite(required_remaining_life_years)
-    ):
-        raise ValueError("required_remaining_life_years must be finite")
+    if corrosion_rate is not None and (previous_mm is not None or years_between is not None):
+        raise ValueError("supply corrosion_rate or previous_mm and years_between, not both")
 
     rate_notes: list[str] = []
     unresolved_gain = False
@@ -281,10 +278,17 @@ def plan_inspection(
 
 
 def router(cfg: dict) -> dict:
-    settings = cfg.get("inspection_planning") or {}
-    thickness = settings["thickness"]
+    settings = cfg.get("inspection_planning") if isinstance(cfg, dict) else None
+    if not isinstance(settings, dict):
+        raise ValueError("inspection_planning must be a mapping")
+    thickness = settings.get("thickness")
+    if not isinstance(thickness, dict) or not {"current_mm", "required_mm"} <= thickness.keys():
+        raise ValueError("thickness requires current_mm and required_mm")
     corrosion = settings.get("corrosion", {})
     design = settings.get("design", {})
+    for name, section in (("corrosion", corrosion), ("design", design)):
+        if not isinstance(section, dict):
+            raise ValueError(f"{name} must be a mapping")
 
     # Values go to the planner as given: its scalar checks reject a YAML
     # boolean, which float() here would turn into 1.0 or 0.0.
