@@ -399,3 +399,11 @@ functions:
     output: levelised_contract_usd_per_mwh
     expected: 50.96114964695636
     source: website parity, ppa_vs_grid_cost_screen "Synthetic 3-year contract, 50 USD/MWh at 2 %, 7 %, four hours (the tool example)" (aceengineer-website#642, digitalmodel e71b505f); by hand, prices 50, 51, 52.02 USD/MWh discounted at 7 % give 133.738 / 2.624316 = 50.9611 USD/MWh; the call also checks the hourly match, min(load, carbon-free) by hour = 0 + 5 + 10 + 10 = 25 of 40 MWh = 62.5 %, and 25 x 0.4 = 10 t CO2e (synthetic inputs, no price or emission data; digitalmodel#8068)
+
+  - path: digitalmodel.process_piping.floater_screen.line_pressure_drop
+    tool: line_pressure_drop
+    tool_file: mcp-server/tools/line-pressure-drop.js
+    parameters: [flow_m3_h, inner_diameter_m, length_m, roughness_m, density_kg_m3, kinematic_viscosity_m2_s, minor_loss_k, elevation_change_m, velocity_limit_m_s]
+    output: head_loss_m
+    expected: 8.299991156792878
+    source: website parity, line_pressure_drop "made-up 200 mm seawater line at 360 m3/h, 12 m rise, 3.5 m/s limit (the tool example)" (aceengineer-website#668, tests/parity/mcp-parity/line_pressure_drop.json first case, digitalmodel 8fabc19c); by hand, v = (360 / 3600) / (pi x 0.2^2 / 4) = 3.1831 m/s, v^2 / 2g = 0.516595 m at g = 9.80665 m/s2, friction 0.0154223 x 150 / 0.2 x 0.516595 = 5.9753 m, fittings 4.5 x 0.516595 = 2.3247 m, head loss 8.3000 m; the call also checks the 12 m rise in total head 20.3000 m and the velocity status within 3.5 m/s (made-up line, no K-factor or velocity-limit data; digitalmodel#7720)

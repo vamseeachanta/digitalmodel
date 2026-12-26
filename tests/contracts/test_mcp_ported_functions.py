@@ -440,6 +440,19 @@ def _ppa_vs_grid_cost_screen(fn):
     return result
 
 
+def _line_pressure_drop(fn):
+    # Issue #7720 tool example: made-up 200 mm seawater line, 360 m3/h, 12 m rise.
+    result = fn(
+        flow_m3_h=360.0, inner_diameter_m=0.2, length_m=150.0, roughness_m=0.000045,
+        density_kg_m3=1025.0, kinematic_viscosity_m2_s=1.05e-6, minor_loss_k=4.5,
+        elevation_change_m=12.0, velocity_limit_m_s=3.5,
+    )
+    assert math.isclose(result["velocity_m_s"], 0.1 / (math.pi * 0.01), rel_tol=REL_TOL)
+    assert math.isclose(result["total_head_m"], result["head_loss_m"] + 12.0, rel_tol=REL_TOL)
+    assert result["velocity_check"]["status"] == "within"
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
