@@ -13,7 +13,8 @@ OrcaFlex SI unit system (m, te, kN):
   drag areas and force coefficients, drag area moments and moment
   coefficients, added mass coefficients, hydrodynamic inertia and added
   inertia coefficients, unit damping force and moment, slam area and slam
-  force data and the seabed friction coefficient (kg to te, kg m^2 to te m^2,
+  force data, the seabed friction coefficient and the damping frame
+  (``DampingRelativeTo``) (kg to te, kg m^2 to te m^2,
   N to kN);
 - ``Umb upper`` (FPSO to Arch) and ``Umb lower`` (Arch to an anchor) with the
   cited sections and end connections. The catalogue's ``infinite`` end
@@ -67,7 +68,7 @@ _POSITIVE = ("umbilical_segment_length_m", "chain_segment_length_m")
 MODULAR_BRIDGE_GAPS = (
     "not established: static or dynamic results; no OrcaFlex statics run (no licence)",
     "not carried: the Arch HydrodynamicMass and TotalContactArea (blank, ~, in the "
-    "example), FluidAccelerationForceCoefficient, DampingRelativeTo and the global and "
+    "example), FluidAccelerationForceCoefficient and the global and "
     "local applied-load rows (zero in the example; the typed RiserBuoy has no field "
     "for them)",
     "not carried: the FPSO vessel type (RAOs, displacement); the generator's default "
@@ -229,6 +230,7 @@ def to_modular_spec(bridge: dict[str, Any],
                 "slam_force_data_entry": hydro["slam_force_data_entry"],
                 "slam_force_data_exit": hydro["slam_force_data_exit"],
                 "seabed_friction_coefficient": hydro["seabed_friction_coefficient"],
+                "damping_relative_to": hydro["damping_relative_to"],
             }],
             "line_types": [
                 {"name": UMBILICAL_LINE_TYPE,

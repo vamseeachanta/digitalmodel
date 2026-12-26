@@ -111,6 +111,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_signal_processing_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_riser_bom_module_report.py": (
+        "renders the riser BOM costing analysis under "
+        "docs/reports/modules/riser_bom, not docs/api; "
+        "tests/reporting/test_riser_bom_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_w2w_gangway_module_report.py": (
         "renders the walk-to-work gangway analysis under "
         "docs/reports/modules/w2w_gangway, not docs/api; "
