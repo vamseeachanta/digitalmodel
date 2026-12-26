@@ -320,6 +320,18 @@ def _box_hydro_coefficients(fn):
     return result["added_mass"]["A"]
 
 
+def _generator_sizing_screen(fn):
+    # Issue #8065 tool example: 1800 kW peak at 1500 m and 40 C, 1000 kW units, n+1.
+    result = fn(
+        [900, 1800, 1200], 400.0, 600.0, 0.8, 1500.0, 40.0, "n+1",
+        unit_rating_kw=1000.0, altitude_derate_pct_per_100m=1.0, derate_above_altitude_m=1000.0,
+        temp_derate_pct_per_c=0.5, derate_above_temp_c=25.0, xd_subtransient_pu=0.15,
+    )
+    assert (result["units_running"], result["units_total"]) == (3, 4)
+    assert math.isclose(result["voltage_dip_pct"], 100.0 * 165.0 / 3915.0, rel_tol=REL_TOL)
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())

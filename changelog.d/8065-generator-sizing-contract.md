@@ -1,0 +1,1 @@
+- A contract row pins `generator_sizing_screen`, which the Deckhand tool of the same name ports, at its tool example (part of #8065).
