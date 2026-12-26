@@ -26,6 +26,10 @@ contains the bottom and four wetted sides, with outward vertex ordering and no
 waterplane lid. The zero symmetry flags request the full mesh. GDF header and
 panel layout follow `src/digitalmodel/hydrodynamics/bemrosetta/mesh/gdf_handler.py`.
 
+For a uniform solid box, the centroidal radius about each axis is
+`sqrt((a² + b²) / 12)` for the two perpendicular dimensions. The three
+radii are 1.291, 2.944 and 3.109 m. The box mass is 82 × 1000 = 82000 kg.
+
 ## Run the example
 
 Use an environment where the package and its Python dependencies are already
@@ -53,6 +57,7 @@ PY
 diffraction resolve --outcome ship_raos \
   --mesh "$OUTPUT_DIR/box.gdf" \
   --loa 10 --beam 4 --draft 2 --displacement 82 \
+  --mass 82000 --cog 5 0 -1 --radii-of-gyration 1.291 2.944 3.109 \
   --water-depth 50 --inertia-mode free_floating \
   --out "$OUTPUT_DIR/spec.yml"
 ```
@@ -64,25 +69,23 @@ not embedded as a separate ledger in the YAML.
 
 ## Physical inputs and assumptions
 
-A mesh does not establish displacement, centre of gravity, inertia or water
-depth. Supply dimensions together in metres (`--loa`, `--beam`, `--draft`),
-displacement in tonnes (`--displacement`), and water depth in metres
-(`--water-depth`) for this workflow. The CLI can estimate omitted dimensions and
-mass, but those estimates do not replace independently established physical
-inputs. This example supplies dimensions explicitly and does not use bounding
-box inference.
+Supply mass in kg, centre of gravity and radii of gyration in metres, and
+water depth in metres. Displacement in tonnes does not replace mass.
+For preliminary estimates, `--estimate-inertia` fills missing properties
+and labels them as uncited estimates in the ledger and spec metadata.
 
-The current CLI estimates centre of gravity and radii of gyration in
-`free_floating` mode. It also records mass and vertical centre of gravity as
-`estimated_from_data` with `medium` confidence, even when mass is obtained by
-converting the supplied displacement. The centroid above is an independent
-arithmetic check; the radii remain empirical estimates. Geometry conventions,
-environment constants, and frequency and heading grids remain
-`assumed_default` with `low` confidence. None of these
-values should be interpreted as measured properties.
+A partial YAML file supplied through `--template` can provide `vessel.inertia`,
+`frequencies: {input_type: frequency, values: [0.5, 1.0]}` in rad/s and
+`wave_headings: {values: [0, 90]}` in degrees. Supply each value once.
+The mesh and depth always come from the command line.
 
-For an analysis, replace estimated inertia and default conditions with the
-required physical data in the spec. The existing CLI does not accept measured
-centre of gravity or inertia tensor components directly. This tiny mesh only
-demonstrates schema-valid input preparation; it establishes no mesh convergence,
-hydrostatic validation or solver readiness. No solve is performed.
+The spec stores the supplied radii unchanged. Check the axis origin before
+using them. OrcaWave free-floating output specifies the body origin and
+derives mass from displaced volume. This example uses centroidal radii
+to test input preparation only. Solver acceptance and convergence remain
+**not established**.
+
+```bash
+diffraction validate-spec "$OUTPUT_DIR/spec.yml"
+diffraction run-orcawave "$OUTPUT_DIR/spec.yml" -o "$OUTPUT_DIR/pkg" --dry-run --no-validate
+```

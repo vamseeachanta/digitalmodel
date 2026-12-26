@@ -1,0 +1,1 @@
+- Four evidence scripts (GHS synthetic replay, relay probe, installation forecast page, dynacard library) now check evidence with explicit raises instead of `assert`, so the checks still refuse under `python -O` (#2127).

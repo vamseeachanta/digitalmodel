@@ -7,12 +7,12 @@
       "url": "https://www.dnv.com/energy/standards-guidelines/dnv-st-f101-submarine-pipeline-systems"
     },
     "PLV-001": {
-      "title": "Saipem Castorone, DP S-lay vessel with articulated stinger",
-      "url": "https://www.saipem.com/sites/default/files/2025-04/CASTORONE_2025.pdf"
+      "title": "Offshore worldwide pipelay survey (November 2013), DP S-lay vessels",
+      "url": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf"
     },
     "PLV-002": {
-      "title": "Saipem Castoro 12, shallow water S-lay barge",
-      "url": "https://www.saipem.com/sites/default/files/2023-03/Castoro%2012%20-%20Brochure.pdf"
+      "title": "Offshore worldwide pipelay survey (November 2013), shallow water S-lay barges",
+      "url": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf"
     }
   },
   "_assumptions": [
@@ -185,7 +185,6 @@
     "PLV-002": [
       {
         "name": "DB30",
-        "operator": "McDermott",
         "source": {
           "title": "Offshore worldwide pipelay survey",
           "date": "2013-11",
@@ -226,15 +225,12 @@
       },
       {
         "name": "Castoro 12",
-        "operator": "Saipem",
         "source": {
           "title": "Castoro 12 brochure",
           "date": "2023-03",
-          "page": 2,
-          "url": "https://www.saipem.com/sites/default/files/2023-03/Castoro%2012%20-%20Brochure.pdf"
+          "page": 2
         },
         "field_sources": {
-          "water_depth_min_m": "https://www.saipem.com/sites/default/files/2026-04/Annual_Report_2025.pdf",
           "water_depth_max_m": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf"
         },
         "general": {
@@ -263,7 +259,7 @@
           "water_depth_range": {
             "min_m": 1.4,
             "max_m": 12,
-            "_note": "Saipem Annual Report 2025, printed p. 52 (minimum). BOEM 2019-070, section 6.3.1, printed p. 63 (maximum)."
+            "_note": "Operator annual report 2025, printed p. 52 (minimum). BOEM 2019-070, section 6.3.1, printed p. 63 (maximum)."
           },
           "typical_lay_rate": {
             "min_km_per_day": null,
@@ -272,13 +268,11 @@
         }
       },
       {
-        "name": "Saipem Endeavour",
-        "operator": "Saipem",
+        "name": "PLV-002-REF-C",
         "source": {
-          "title": "Saipem Endeavour datasheet",
+          "title": "PLV-002-REF-C datasheet",
           "date": "2025",
-          "page": 2,
-          "url": "https://www.saipem.com/sites/default/files/2025-10/Saipem_Endeavour_datasheet_2025_0.pdf"
+          "page": 2
         },
         "general": {
           "loa_m": 146.3,

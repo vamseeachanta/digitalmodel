@@ -1,0 +1,16 @@
+# Historical regression values supplied in issue #3821 only. Not independently verified
+# against a public primary copy of this edition. No standard text is reproduced.
+# Current design criteria are caller-supplied with their own citation (status: project).
+schema_version: 1
+editions:
+  s_dp_001_1996_rev2:
+    standard: NORSOK S-DP-001
+    edition: Rev. 2 (1996)
+    status: superseded
+    required_independent_systems: 2
+    capacity_fraction: 1.0
+    citation:
+      standard: NORSOK S-DP-001
+      edition: Rev. 2 (1996)
+      clause: "11.5"
+      note: Two independent 100 % fire-water pump systems; historical regression input from issue #3821; unverified; tests only.

@@ -954,10 +954,15 @@ class OrcaFlexAnalysis():
             self.simulation_filenames = []
 
     def get_filename_without_extension(self, filename):
-        filename_components = filename.split('.')
-        filename_without_extension = filename.replace('.' + filename_components[-1], "")
+        """Strip only the final suffix of the file name (#2315).
 
-        return filename_without_extension
+        Replacing the text after the last dot also matched dots in directory
+        names and repeated suffixes, so distinct inputs could share one
+        simulation output path.
+        """
+        import os
+
+        return os.path.splitext(filename)[0]
 
     def transform_output(self, cfg):
         from assetutilities.common.data import TransformData

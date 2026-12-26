@@ -1,0 +1,1 @@
+- Clear high-severity security-lint findings: weak-hash calls used as checksums or Git ids say usedforsecurity=False, the digital-twin feed's Flask debugger is opt-in on loopback, the documentation Jinja environment escapes HTML/XML templates, and the CAD agent clears the screen without a shell (#2453).

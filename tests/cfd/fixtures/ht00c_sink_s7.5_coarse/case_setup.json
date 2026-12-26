@@ -1,0 +1,38 @@
+{
+  "part": "sink",
+  "spacing_mm": 7.5,
+  "grid": "coarse",
+  "cells_by_block": {
+    "fin": 2,
+    "gap": 9,
+    "length": 16,
+    "front": 6,
+    "flow": 28,
+    "entry": 7
+  },
+  "cells_expected": {
+    "air": 7574,
+    "fin": 896
+  },
+  "ranks": 3,
+  "fin_height_flow_m": 0.05,
+  "fin_length_m": 0.02,
+  "fin_thickness_m": 0.001,
+  "front_gap_m": 0.01,
+  "entry_length_m": 0.015,
+  "t_ambient_k": 300.0,
+  "t_base_k": 310.0,
+  "p_ambient_pa": 100000.0,
+  "gravity": 9.81,
+  "air": {
+    "molar_mass": 28.96,
+    "cp": 1007.0,
+    "mu": 1.846e-05,
+    "k": 0.0263
+  },
+  "fin": {
+    "k": 200.0,
+    "rho": 2700.0,
+    "cp": 900.0
+  }
+}

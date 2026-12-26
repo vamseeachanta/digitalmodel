@@ -1,0 +1,457 @@
+# ABOUTME: Closed-form narrow-band and Wirsching-Light spectral damage, band-limited moments, Miner sums and
+# ABOUTME: thickness correction at chosen inputs (Miles 1954; Wirsching and Light 1980; Miner 1945); #161
+source_type: literature
+source_description: 'Closed-form fatigue relations: the narrow-band Rayleigh damage rate (Miles 1954; Bendat 1964), the Wirsching-Light
+  wide-band factor (1980), spectral moments of a band-limited white-noise PSD, the Palmgren-Miner linear damage sum on a one-
+  and two-slope Basquin S-N curve, and the DNV-RP-C203 thickness correction, evaluated at chosen inputs. The inputs are synthetic
+  test choices, not values printed in the sources and not a design S-N curve; the outputs are the formulas evaluated in double
+  precision with Python math (comparator class closed-form). Neither the formulas nor the outputs were taken from digitalmodel
+  code.'
+extracted_date: '2026-12-23'
+category: fatigue
+subcategory: closed_form_fatigue
+worked_examples:
+- id: miles1954_narrow_band_1
+  description: Narrow-band damage rate, sigma 10 MPa, nu_0 0.1 Hz, irregularity factor 1, S-N slope m 3, log10 a 12
+  provenance_type: closed_form_evaluation
+  source: 'Miles, J. W., On structural fatigue under random loading, Journal of the Aeronautical Sciences 21(11), 753-762,
+    1954; Bendat, J. S., Probability functions for random responses: prediction of peaks, fatigue damage and catastrophic
+    failures, NASA CR-33, 1964'
+  source_version: Journal of the Aeronautical Sciences volume 21 (1954); NASA contractor report CR-33 (1964)
+  source_section: 'Narrow-band (Rayleigh) damage rate D/T = nu_0 E[S^m] / a with E[S^m] = (2 sqrt(2 m0))^m Gamma(1 + m/2):
+    the stress range of a stationary narrow-band Gaussian process is twice a Rayleigh-distributed amplitude of scale sqrt(m0)
+    (Miles 1954; Bendat 1964). Equation numbers not confirmed against a copy.'
+  formula: D/T = nu_0 (2 sqrt(2 m0))^m Gamma(1 + m/2) / a; nu_0 = sqrt(m2/m0)/(2 pi); nu_p = sqrt(m4/m2)/(2 pi); epsilon =
+    sqrt(1 - m2^2/(m0 m4)); S_eq = (a (D/T) / nu_p)^(1/m)
+  inputs:
+    m0: 100.0
+    m2: 39.47841760435743
+    m4: 15.585454565440388
+    sn_slope: 3.0
+    sn_intercept_log10: 12.0
+  input_units:
+    m0: MPa^2
+    m2: MPa^2 rad^2/s^2
+    m4: MPa^2 rad^4/s^4
+    sn_slope: '-'
+    sn_intercept_log10: log10(cycles MPa^m)
+  outputs:
+    damage_rate: 3.007953929557201e-09
+    damage_per_year: 0.09492380692739433
+    nu_0: 0.1
+    peak_rate: 0.1
+    bandwidth_parameter: 0.0
+    equivalent_stress_range: 31.09976161339314
+  output_units:
+    damage_rate: 1/s
+    damage_per_year: 1/yr (365.25 d)
+    nu_0: Hz
+    peak_rate: Hz
+    bandwidth_parameter: '-'
+    equivalent_stress_range: MPa
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  absolute_tolerance:
+    equivalent_stress_range: 0.0005
+    bandwidth_parameter: 1.0e-12
+  tolerance_basis: Fixed before the engine was run. The engine evaluates the same closed form in double precision from moments
+    given directly (no integration), so only rounding separates the two; 1e-12 relative bounds it. The engine rounds the equivalent
+    stress range to 3 decimals, so that output is held to an absolute 5e-4 MPa.
+  use_as_test: true
+- id: miles1954_narrow_band_2
+  description: Narrow-band damage rate, sigma 20 MPa, nu_0 0.2 Hz, irregularity factor 1, S-N slope m 5, log10 a 15
+  provenance_type: closed_form_evaluation
+  source: 'Miles, J. W., On structural fatigue under random loading, Journal of the Aeronautical Sciences 21(11), 753-762,
+    1954; Bendat, J. S., Probability functions for random responses: prediction of peaks, fatigue damage and catastrophic
+    failures, NASA CR-33, 1964'
+  source_version: Journal of the Aeronautical Sciences volume 21 (1954); NASA contractor report CR-33 (1964)
+  source_section: 'Narrow-band (Rayleigh) damage rate D/T = nu_0 E[S^m] / a with E[S^m] = (2 sqrt(2 m0))^m Gamma(1 + m/2):
+    the stress range of a stationary narrow-band Gaussian process is twice a Rayleigh-distributed amplitude of scale sqrt(m0)
+    (Miles 1954; Bendat 1964). Equation numbers not confirmed against a copy.'
+  formula: D/T = nu_0 (2 sqrt(2 m0))^m Gamma(1 + m/2) / a; nu_0 = sqrt(m2/m0)/(2 pi); nu_p = sqrt(m4/m2)/(2 pi); epsilon =
+    sqrt(1 - m2^2/(m0 m4)); S_eq = (a (D/T) / nu_p)^(1/m)
+  inputs:
+    m0: 400.0
+    m2: 631.6546816697189
+    m4: 997.4690921881848
+    sn_slope: 5.0
+    sn_intercept_log10: 15.0
+  input_units:
+    m0: MPa^2
+    m2: MPa^2 rad^2/s^2
+    m4: MPa^2 rad^4/s^4
+    sn_slope: '-'
+    sn_intercept_log10: log10(cycles MPa^m)
+  outputs:
+    damage_rate: 3.8501810298332165e-07
+    damage_per_year: 12.15024728670647
+    nu_0: 0.2
+    peak_rate: 0.2
+    bandwidth_parameter: 0.0
+    equivalent_stress_range: 71.92671582196012
+  output_units:
+    damage_rate: 1/s
+    damage_per_year: 1/yr (365.25 d)
+    nu_0: Hz
+    peak_rate: Hz
+    bandwidth_parameter: '-'
+    equivalent_stress_range: MPa
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  absolute_tolerance:
+    equivalent_stress_range: 0.0005
+    bandwidth_parameter: 1.0e-12
+  tolerance_basis: Fixed before the engine was run. The engine evaluates the same closed form in double precision from moments
+    given directly (no integration), so only rounding separates the two; 1e-12 relative bounds it. The engine rounds the equivalent
+    stress range to 3 decimals, so that output is held to an absolute 5e-4 MPa.
+  use_as_test: true
+- id: miles1954_narrow_band_3
+  description: Narrow-band damage rate, sigma 5 MPa, nu_0 0.15 Hz, irregularity factor 0.8, S-N slope m 4, log10 a 13
+  provenance_type: closed_form_evaluation
+  source: 'Miles, J. W., On structural fatigue under random loading, Journal of the Aeronautical Sciences 21(11), 753-762,
+    1954; Bendat, J. S., Probability functions for random responses: prediction of peaks, fatigue damage and catastrophic
+    failures, NASA CR-33, 1964'
+  source_version: Journal of the Aeronautical Sciences volume 21 (1954); NASA contractor report CR-33 (1964)
+  source_section: 'Narrow-band (Rayleigh) damage rate D/T = nu_0 E[S^m] / a with E[S^m] = (2 sqrt(2 m0))^m Gamma(1 + m/2):
+    the stress range of a stationary narrow-band Gaussian process is twice a Rayleigh-distributed amplitude of scale sqrt(m0)
+    (Miles 1954; Bendat 1964). Equation numbers not confirmed against a copy.'
+  formula: D/T = nu_0 (2 sqrt(2 m0))^m Gamma(1 + m/2) / a; nu_0 = sqrt(m2/m0)/(2 pi); nu_p = sqrt(m4/m2)/(2 pi); epsilon =
+    sqrt(1 - m2^2/(m0 m4)); S_eq = (a (D/T) / nu_p)^(1/m)
+  inputs:
+    m0: 25.0
+    m2: 22.206609902451056
+    m4: 30.820845209977325
+    sn_slope: 4.0
+    sn_intercept_log10: 13.0
+  input_units:
+    m0: MPa^2
+    m2: MPa^2 rad^2/s^2
+    m4: MPa^2 rad^4/s^4
+    sn_slope: '-'
+    sn_intercept_log10: log10(cycles MPa^m)
+  outputs:
+    damage_rate: 1.2000000000000002e-09
+    damage_per_year: 0.037869120000000006
+    nu_0: 0.15
+    peak_rate: 0.18749999999999997
+    bandwidth_parameter: 0.5999999999999999
+    equivalent_stress_range: 15.905414575341014
+  output_units:
+    damage_rate: 1/s
+    damage_per_year: 1/yr (365.25 d)
+    nu_0: Hz
+    peak_rate: Hz
+    bandwidth_parameter: '-'
+    equivalent_stress_range: MPa
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  absolute_tolerance:
+    equivalent_stress_range: 0.0005
+    bandwidth_parameter: 1.0e-12
+  tolerance_basis: Fixed before the engine was run. The engine evaluates the same closed form in double precision from moments
+    given directly (no integration), so only rounding separates the two; 1e-12 relative bounds it. The engine rounds the equivalent
+    stress range to 3 decimals, so that output is held to an absolute 5e-4 MPa.
+  use_as_test: true
+- id: wirschinglight1980_lambda_1
+  description: Wirsching-Light factor and damage rate, epsilon 0.6, S-N slope m 3, sigma 5 MPa, nu_0 0.15 Hz
+  provenance_type: closed_form_evaluation
+  source: Wirsching, P. H. and Light, M. C., Fatigue under wide band random stresses, Journal of the Structural Division,
+    ASCE, volume 106, 1980; narrow-band base as Miles, J. W., On structural fatigue under random loading, Journal of the Aeronautical
+    Sciences 21(11), 753-762, 1954
+  source_version: Journal of the Structural Division, ASCE, volume 106 (1980)
+  source_section: Wide-band correction D_WL = lambda D_NB with lambda = a(m) + [1 - a(m)] (1 - epsilon)^b(m), a(m) = 0.926
+    - 0.033 m, b(m) = 1.587 m - 2.323 (Wirsching and Light 1980, fitted to simulated wide-band processes). Issue, page and
+    equation numbers not confirmed against a copy.
+  formula: lambda = a(m) + (1 - a(m)) (1 - epsilon)^b(m); D_WL/T = lambda nu_0 (2 sqrt(2 m0))^m Gamma(1 + m/2) / a
+  inputs:
+    m0: 25.0
+    m2: 22.206609902451056
+    m4: 30.820845209977325
+    sn_slope: 3.0
+    sn_intercept_log10: 12.0
+  input_units:
+    m0: MPa^2
+    m2: MPa^2 rad^2/s^2
+    m4: MPa^2 rad^4/s^4
+    sn_slope: '-'
+    sn_intercept_log10: log10(cycles MPa^m)
+  outputs:
+    bandwidth_parameter: 0.5999999999999999
+    wl_lambda: 0.8455296988879328
+    damage_rate: 4.76871446311364e-10
+    equivalent_stress_range: 13.650021924901877
+  output_units:
+    bandwidth_parameter: '-'
+    wl_lambda: '-'
+    damage_rate: 1/s
+    equivalent_stress_range: MPa
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  absolute_tolerance:
+    equivalent_stress_range: 0.0005
+  tolerance_basis: Fixed before the engine was run. Same closed form in double precision from moments given directly; 1e-12
+    relative bounds rounding (epsilon is recovered from the moments through a square root, a few ulp). The equivalent stress
+    range is rounded by the engine to 3 decimals and is held to an absolute 5e-4 MPa.
+  use_as_test: true
+- id: wirschinglight1980_lambda_2
+  description: Wirsching-Light factor and damage rate, epsilon 0.8, S-N slope m 5, sigma 8 MPa, nu_0 0.1 Hz
+  provenance_type: closed_form_evaluation
+  source: Wirsching, P. H. and Light, M. C., Fatigue under wide band random stresses, Journal of the Structural Division,
+    ASCE, volume 106, 1980; narrow-band base as Miles, J. W., On structural fatigue under random loading, Journal of the Aeronautical
+    Sciences 21(11), 753-762, 1954
+  source_version: Journal of the Structural Division, ASCE, volume 106 (1980)
+  source_section: Wide-band correction D_WL = lambda D_NB with lambda = a(m) + [1 - a(m)] (1 - epsilon)^b(m), a(m) = 0.926
+    - 0.033 m, b(m) = 1.587 m - 2.323 (Wirsching and Light 1980, fitted to simulated wide-band processes). Issue, page and
+    equation numbers not confirmed against a copy.
+  formula: lambda = a(m) + (1 - a(m)) (1 - epsilon)^b(m); D_WL/T = lambda nu_0 (2 sqrt(2 m0))^m Gamma(1 + m/2) / a
+  inputs:
+    m0: 64.0
+    m2: 25.266187266788755
+    m4: 27.707474783005136
+    sn_slope: 5.0
+    sn_intercept_log10: 15.0
+  input_units:
+    m0: MPa^2
+    m2: MPa^2 rad^2/s^2
+    m4: MPa^2 rad^4/s^4
+    sn_slope: '-'
+    sn_intercept_log10: log10(cycles MPa^m)
+  outputs:
+    bandwidth_parameter: 0.8
+    wl_lambda: 0.7610285613174707
+    damage_rate: 1.5002100377322454e-09
+    equivalent_stress_range: 24.595783606311034
+  output_units:
+    bandwidth_parameter: '-'
+    wl_lambda: '-'
+    damage_rate: 1/s
+    equivalent_stress_range: MPa
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  absolute_tolerance:
+    equivalent_stress_range: 0.0005
+  tolerance_basis: Fixed before the engine was run. Same closed form in double precision from moments given directly; 1e-12
+    relative bounds rounding (epsilon is recovered from the moments through a square root, a few ulp). The equivalent stress
+    range is rounded by the engine to 3 decimals and is held to an absolute 5e-4 MPa.
+  use_as_test: true
+- id: bandlimited_white_noise_moments_1
+  description: Spectral moments m0, m1, m2, m4 of a band-limited white-noise stress PSD, 4 MPa^2/Hz on 0.05-0.25 Hz
+  provenance_type: closed_form_evaluation
+  source: 'Bendat, J. S., Probability functions for random responses: prediction of peaks, fatigue damage and catastrophic
+    failures, NASA CR-33, 1964; moment definitions m_n = integral (2 pi f)^n S(f) df as used in DNV-RP-C203 (frequency-domain
+    fatigue section)'
+  source_version: NASA contractor report CR-33 (1964); DNV-RP-C203 clause numbers not confirmed against a copy
+  source_section: 'Spectral moments of a one-sided PSD in angular frequency integrated over Hz; for S(f) = S0 on [f1, f2]:
+    m_n = S0 (2 pi)^n (f2^(n+1) - f1^(n+1)) / (n + 1) by direct integration.'
+  formula: m_n = S0 (2 pi)^n (f2^(n+1) - f1^(n+1)) / (n + 1), n = 0, 1, 2, 4
+  inputs:
+    S0: 4.0
+    f1: 0.05
+    f2: 0.25
+    n_points: 20001
+  input_units:
+    S0: MPa^2/Hz
+    f1: Hz
+    f2: Hz
+    n_points: '-'
+  outputs:
+    m0: 0.8
+    m1: 0.7539822368615503
+    m2: 0.8158872971567203
+    m4: 1.2172240015608942
+  output_units:
+    m0: MPa^2
+    m1: MPa^2 rad/s
+    m2: MPa^2 rad^2/s^2
+    m4: MPa^2 rad^4/s^4
+  tolerance: 1.0e-08
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine integrates by the trapezoid rule on 20001 equally spaced points
+    from f1 to f2, which is exact for m0 and m1 (integrand of degree 0 and 1) apart from rounding. The composite-trapezoid
+    error bound (f2 - f1) h^2 max|g''| / 12 is a relative 6.5e-10 for m2 and 6.4e-09 for m4. A relative 1e-8 bounds both with
+    margin and also covers summation rounding over 20,000 intervals.
+  use_as_test: true
+- id: miner1945_histogram_1
+  description: Miner sum over a four-bin one-year histogram on a one-slope Basquin curve (SD 50 MPa at ND 1e7, k_1 3, k_2
+    3), design life 25 years
+  provenance_type: closed_form_evaluation
+  source: Palmgren, A., Die Lebensdauer von Kugellagern, Zeitschrift des VDI 68(14), 339-341, 1924; Miner, M. A., Cumulative
+    damage in fatigue, Journal of Applied Mechanics 12(3), A159-A164, 1945; Basquin, O. H., The exponential law of endurance
+    tests, Proceedings ASTM 10, 625-630, 1910
+  source_version: Zeitschrift des VDI volume 68 (1924); Journal of Applied Mechanics volume 12 (1945); Proceedings ASTM volume
+    10 (1910)
+  source_section: Linear damage summation D = sum n_i / N_i (Palmgren 1924; Miner 1945) on the power-law S-N curve N = ND
+    (S/SD)^-k (Basquin 1910), with k = k_1 at or above the knee stress SD and k_2 below it (two-slope form as in DNV-RP-C203).
+    Curve parameters are synthetic test choices, not a design curve of any standard.
+  formula: N_i = ND (S_i/SD)^-k; D = sum n_i/N_i; years_to_failure = 1/D; life_factor = 1/(D T_design)
+  inputs:
+    SD: 50.0
+    ND: 10000000.0
+    k_1: 3.0
+    k_2: 3.0
+    stress_range:
+    - 80.0
+    - 60.0
+    - 40.0
+    - 20.0
+    cycles:
+    - 10000.0
+    - 50000.0
+    - 200000.0
+    - 1000000.0
+    target_years: 25.0
+  input_units:
+    SD: MPa
+    ND: cycles
+    k_1: '-'
+    k_2: '-'
+    stress_range: MPa
+    cycles: cycles per year
+    target_years: yr
+  outputs:
+    allowable_cycles:
+    - 2441406.2499999995
+    - 5787037.037037037
+    - 19531249.999999996
+    - 156249999.99999997
+    total_damage: 0.029376000000000006
+    years_to_failure: 34.041394335511974
+    life_factor: 1.361655773420479
+    design_life_damage: 0.7344000000000002
+  output_units:
+    allowable_cycles: cycles
+    total_damage: '- (per year)'
+    years_to_failure: yr
+    life_factor: '-'
+    design_life_damage: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine evaluates the same power law bin by bin and sums with math.fsum;
+    the difference is rounding of a power and four quotients, a few ulp. 1e-12 relative bounds it.
+  use_as_test: true
+- id: miner1945_histogram_2
+  description: Miner sum over a four-bin one-year histogram on a two-slope Basquin curve (SD 50 MPa at ND 1e7, k_1 3, k_2
+    5), design life 25 years
+  provenance_type: closed_form_evaluation
+  source: Palmgren, A., Die Lebensdauer von Kugellagern, Zeitschrift des VDI 68(14), 339-341, 1924; Miner, M. A., Cumulative
+    damage in fatigue, Journal of Applied Mechanics 12(3), A159-A164, 1945; Basquin, O. H., The exponential law of endurance
+    tests, Proceedings ASTM 10, 625-630, 1910
+  source_version: Zeitschrift des VDI volume 68 (1924); Journal of Applied Mechanics volume 12 (1945); Proceedings ASTM volume
+    10 (1910)
+  source_section: Linear damage summation D = sum n_i / N_i (Palmgren 1924; Miner 1945) on the power-law S-N curve N = ND
+    (S/SD)^-k (Basquin 1910), with k = k_1 at or above the knee stress SD and k_2 below it (two-slope form as in DNV-RP-C203).
+    Curve parameters are synthetic test choices, not a design curve of any standard.
+  formula: N_i = ND (S_i/SD)^-k; D = sum n_i/N_i; years_to_failure = 1/D; life_factor = 1/(D T_design)
+  inputs:
+    SD: 50.0
+    ND: 10000000.0
+    k_1: 3.0
+    k_2: 5.0
+    stress_range:
+    - 120.0
+    - 70.0
+    - 45.0
+    - 25.0
+    cycles:
+    - 2000.0
+    - 30000.0
+    - 400000.0
+    - 3000000.0
+    target_years: 25.0
+  input_units:
+    SD: MPa
+    ND: cycles
+    k_1: '-'
+    k_2: '-'
+    stress_range: MPa
+    cycles: cycles per year
+    target_years: yr
+  outputs:
+    allowable_cycles:
+    - 723379.6296296297
+    - 3644314.8688046657
+    - 16935087.808430284
+    - 320000000.0
+    total_damage: 0.0439914
+    years_to_failure: 22.731715744440958
+    life_factor: 0.9092686297776383
+    design_life_damage: 1.099785
+  output_units:
+    allowable_cycles: cycles
+    total_damage: '- (per year)'
+    years_to_failure: yr
+    life_factor: '-'
+    design_life_damage: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine evaluates the same power law bin by bin and sums with math.fsum;
+    the difference is rounding of a power and four quotients, a few ulp. 1e-12 relative bounds it.
+  use_as_test: true
+- id: dnvrpc203_thickness_1
+  description: Thickness correction of two stress ranges, t 50.000 mm, t_ref 25.000 mm, exponent 0.25
+  provenance_type: closed_form_evaluation
+  source: DNV-RP-C203 Fatigue design of offshore steel structures (thickness effect, section 2.4 in the 2016 and later editions)
+  source_version: DNV-RP-C203, 2016 and later editions; edition-specific k values not used
+  source_section: 'Thickness effect on fatigue strength: S_corrected = S (t/t_ref)^k for t > t_ref, no correction for t <=
+    t_ref (DNV-RP-C203, thickness effect). t_ref and k here are chosen test inputs; the table of k by detail category is not
+    quoted. Clause and equation numbers not confirmed against a copy.'
+  formula: S_corrected = S (t/t_ref)^k for t > t_ref
+  inputs:
+    stress_range:
+    - 100.0
+    - 40.0
+    t_actual: 50.0
+    t_ref: 25.0
+    k: 0.25
+  input_units:
+    stress_range: MPa
+    t_actual: mm
+    t_ref: mm
+    k: '-'
+  outputs:
+    thickness_factor: 1.189207115002721
+    corrected_stress_range:
+    - 118.9207115002721
+    - 47.56828460010884
+  output_units:
+    thickness_factor: '-'
+    corrected_stress_range: MPa
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. One power and one product per value in double precision; 1e-12 relative
+    bounds the rounding.
+  use_as_test: true
+- id: dnvrpc203_thickness_2
+  description: Thickness correction of two stress ranges, t 40.000 mm, t_ref 25.000 mm, exponent 0.2
+  provenance_type: closed_form_evaluation
+  source: DNV-RP-C203 Fatigue design of offshore steel structures (thickness effect, section 2.4 in the 2016 and later editions)
+  source_version: DNV-RP-C203, 2016 and later editions; edition-specific k values not used
+  source_section: 'Thickness effect on fatigue strength: S_corrected = S (t/t_ref)^k for t > t_ref, no correction for t <=
+    t_ref (DNV-RP-C203, thickness effect). t_ref and k here are chosen test inputs; the table of k by detail category is not
+    quoted. Clause and equation numbers not confirmed against a copy.'
+  formula: S_corrected = S (t/t_ref)^k for t > t_ref
+  inputs:
+    stress_range:
+    - 100.0
+    - 16.0
+    t_actual: 40.0
+    t_ref: 25.0
+    k: 0.2
+  input_units:
+    stress_range: MPa
+    t_actual: mm
+    t_ref: mm
+    k: '-'
+  outputs:
+    thickness_factor: 1.0985605433061179
+    corrected_stress_range:
+    - 109.85605433061178
+    - 17.576968692897886
+  output_units:
+    thickness_factor: '-'
+    corrected_stress_range: MPa
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. One power and one product per value in double precision; 1e-12 relative
+    bounds the rounding.
+  use_as_test: true

@@ -187,7 +187,7 @@ class EnhancedOrcaflexDownloader:
             
             # Calculate checksum
             with open(zip_path, 'rb') as f:
-                checksum = hashlib.md5(f.read()).hexdigest()
+                checksum = hashlib.md5(f.read(), usedforsecurity=False).hexdigest()
             
             # Update manifest
             self.manifest['zip_files'][zip_info['filename']] = {

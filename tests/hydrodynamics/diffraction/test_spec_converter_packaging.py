@@ -13,6 +13,9 @@ from pathlib import Path
 
 import pytest
 import yaml
+from click.testing import CliRunner
+
+from digitalmodel.hydrodynamics.diffraction.cli import cli
 
 from digitalmodel.hydrodynamics.diffraction.mesh_packaging import (
     iter_mesh_references,
@@ -136,3 +139,64 @@ class TestAuxiliaryMeshPreflight:
         converter = SpecConverter(_spec_with_aux(tmp_path, missing="lid"))
         issues = converter.validate()
         assert any("Damping lid" in issue and "lid.gdf" in issue for issue in issues)
+
+
+def _file_references(node):
+    if isinstance(node, list):
+        for item in node:
+            yield from _file_references(item)
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            if key.endswith("FileName"):
+                yield key, value
+            else:
+                yield from _file_references(value)
+
+
+@pytest.mark.parametrize("full_qtf", [False, True])
+def test_cli_package_references_all_local_files(tmp_path, full_qtf):
+    spec = _spec_with_aux(tmp_path)
+    expected = {
+        "BodyMeshFileName": "body.gdf",
+        "BodyControlSurfaceMeshFileName": "cs.gdf",
+        "DampingLidMeshFileName": "lid.gdf",
+    }
+    if full_qtf:
+        data = yaml.safe_load(spec.read_text())
+        data["solver_options"]["solve_type"] = "full_qtf"
+        spec.write_text(yaml.safe_dump(data))
+        expected["FreeSurfacePanelledZoneMeshFileName"] = "zone.fdf"
+
+    out = tmp_path / "package"
+    result = CliRunner().invoke(
+        cli, ["convert-spec", str(spec), "--solver", "orcawave", "-o", str(out)]
+    )
+    assert result.exit_code == 0, result.output
+    for name in ("body.gdf", "lid.gdf", "cs.gdf", "zone.fdf"):
+        assert (out / name).read_bytes() == (tmp_path / name).read_bytes()
+    deck, = out.glob("*.yml")
+    documents = list(yaml.safe_load_all(deck.read_text(encoding="utf-8")))
+    assert sorted(_file_references(documents)) == sorted(expected.items())
+
+
+@pytest.mark.parametrize("missing", ["body", "lid"])
+def test_cli_missing_mesh_writes_no_deck(tmp_path, missing):
+    spec = _spec_with_aux(tmp_path, missing=missing)
+    out = tmp_path / "package"
+    result = CliRunner().invoke(
+        cli, ["convert-spec", str(spec), "--solver", "orcawave", "-o", str(out)]
+    )
+    assert result.exit_code == 1
+    assert f"{missing}.gdf" in result.output
+    assert not list(out.rglob("*.yml"))
+
+
+def test_readme_documents_package_paths():
+    readme = Path(__file__).resolve().parents[3] / "docs/domains/orcawave/README.md"
+    section = readme.read_text(encoding="utf-8").split(
+        "## Mesh paths and output layout", 1
+    )[1].split("\n## ", 1)[0]
+    for name in ("convert-spec", "damping_lid", "control_surface", "free_surface_zone"):
+        assert name in section
+    assert "writes the input `.yml` only" not in section
+    assert "mesh_provenance.json" in section

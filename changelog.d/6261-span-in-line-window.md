@@ -1,0 +1,1 @@
+- Fix the free-span allowable length search so it no longer steps over an in-line VIV screen failing window narrower than one 2 % step; each bracketed local minimum of the margin is now searched (#6261).

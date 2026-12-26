@@ -1,0 +1,240 @@
+{
+  "analysis_band_rad_s": [
+    0.05,
+    2.0
+  ],
+  "basis": "docs/domains/orcaflex/wind/fowt-volturnus/basis.yml",
+  "hydrostatics": {
+    "balancing_mass_difference_percent": -0.00860353,
+    "balancing_mass_kg": 20091300.0,
+    "buoyancy_n": 203180000.0,
+    "mooring_vertical_n": -6084520.0,
+    "vertical_imbalance_n": -1722450.0,
+    "vertical_imbalance_percent_of_weight": -0.866345,
+    "volume_difference_percent": 0.00172667,
+    "volume_m3": 20206.3,
+    "weight_n": 198818000.0
+  },
+  "input": "examples/workflows/fowt-volturnus-mooring/input.yml",
+  "inputs": {
+    "central_column_diameter": {
+      "source": "IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.members.main_column.outer_shape; commit e4993d63de10f165389534461dd544006750fe60",
+      "unit": "m",
+      "value": 10.0
+    },
+    "draft": {
+      "source": "IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.joints.main_keel.location; commit e4993d63de10f165389534461dd544006750fe60",
+      "unit": "m",
+      "value": 20.0
+    },
+    "gravity": {
+      "source": "IEA-15-240-RWT; OpenFAST/IEA-15-240-RWT-UMaineSemi/IEA-15-240-RWT-UMaineSemi.fst; Gravity; commit e4993d63de10f165389534461dd544006750fe60",
+      "unit": "m/s^2",
+      "value": 9.81
+    },
+    "hub_height": {
+      "source": "IEA-15-240-RWT; Documentation/IEA-15-240-RWT_tabular.xlsx; Overview B13; commit e4993d63de10f165389534461dd544006750fe60",
+      "unit": "m",
+      "value": 150.0
+    },
+    "intact_tension_factor": {
+      "source": "assumed; independent screening criterion: three multiplicative 25% allowances for uncertainty in mean loading, wave excursion and quasi-static line demand; computed as 1.25**3. Equal allowances are assumed for intact and damaged configurations. This criterion does not establish standard compliance.",
+      "unit": "dimensionless",
+      "value": 1.95312
+    },
+    "line_axial_stiffness": {
+      "source": "Allen et al. (2020), NREL/TP-5000-76773; Table 6; MN converted to N; printed page 13",
+      "unit": "N",
+      "value": 3270000000.0
+    },
+    "line_length": {
+      "source": "Allen et al. (2020), NREL/TP-5000-76773; Table 6; printed page 13",
+      "unit": "m",
+      "value": 850.0
+    },
+    "line_mass": {
+      "source": "Allen et al. (2020), NREL/TP-5000-76773; Table 6; printed page 13",
+      "unit": "kg/m",
+      "value": 685.0
+    },
+    "line_volume_diameter": {
+      "source": "IEA-15-240-RWT; OpenFAST/IEA-15-240-RWT-UMaineSemi/IEA-15-240-RWT-UMaineSemi_MoorDyn.dat; LINE TYPES main Diam; use for buoyancy, not nominal chain size; commit e4993d63de10f165389534461dd544006750fe60",
+      "unit": "m",
+      "value": 0.333
+    },
+    "minimum_breaking_load": {
+      "source": "Allen et al. (2020), NREL/TP-5000-76773; Table 6; kN converted to N; printed page 13",
+      "unit": "N",
+      "value": 22286000.0
+    },
+    "outer_column_diameter": {
+      "source": "IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.members.column1.outer_shape; commit e4993d63de10f165389534461dd544006750fe60",
+      "unit": "m",
+      "value": 12.5
+    },
+    "outer_column_radius": {
+      "source": "IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.joints.col1_keel.location; commit e4993d63de10f165389534461dd544006750fe60",
+      "unit": "m",
+      "value": 51.75
+    },
+    "pontoon_height": {
+      "source": "IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.members.Y_pontoon_lower1.outer_shape; commented rectangular side_length_b; commit e4993d63de10f165389534461dd544006750fe60",
+      "unit": "m",
+      "value": 7.0
+    },
+    "pontoon_width": {
+      "source": "IEA-15-240-RWT; WT_Ontology/IEA-15-240-RWT_VolturnUS-S.yaml; floating_platform.members.Y_pontoon_lower1.outer_shape; commented rectangular side_length_a; commit e4993d63de10f165389534461dd544006750fe60",
+      "unit": "m",
+      "value": 12.5
+    },
+    "rated_rotor_thrust": {
+      "source": "IEA-15-240-RWT; Documentation/IEA-15-240-RWT_tabular.xlsx; Rotor Performance row30 H30; power C30=15 MW; MN converted to N; commit e4993d63de10f165389534461dd544006750fe60",
+      "unit": "N",
+      "value": 2457230.0
+    },
+    "water_density": {
+      "source": "IEA-15-240-RWT; OpenFAST/IEA-15-240-RWT-UMaineSemi/IEA-15-240-RWT-UMaineSemi.fst; WtrDens; commit e4993d63de10f165389534461dd544006750fe60",
+      "unit": "kg/m^3",
+      "value": 1025.0
+    },
+    "water_depth": {
+      "source": "Allen et al. (2020), NREL/TP-5000-76773; Table 1; printed page 3",
+      "unit": "m",
+      "value": 200.0
+    }
+  },
+  "mooring": {
+    "anchor_x_m": [
+      -837.6,
+      418.8,
+      418.8
+    ],
+    "cases": {
+      "intact": {
+        "heading_deg": 0.0,
+        "horizontal_residual_within_1_n": true,
+        "lines": [
+          {
+            "anchor_angle": 0.0,
+            "grounded_length": 353.285,
+            "line": 1,
+            "tension": 4423510.0,
+            "utilisation": 0.387673
+          },
+          {
+            "anchor_angle": 0.0,
+            "grounded_length": 544.524,
+            "line": 2,
+            "tension": 2009900.0,
+            "utilisation": 0.176146
+          },
+          {
+            "anchor_angle": 0.0,
+            "grounded_length": 544.524,
+            "line": 3,
+            "tension": 2009900.0,
+            "utilisation": 0.176146
+          }
+        ],
+        "offset_m": [
+          23.5642,
+          0.0
+        ]
+      },
+      "line_1_removed": {
+        "heading_deg": 0.0,
+        "horizontal_residual_within_1_n": true,
+        "lines": [
+          {
+            "anchor_angle": 0.0,
+            "grounded_length": 422.504,
+            "line": 2,
+            "tension": 3416590.0,
+            "utilisation": 0.299427
+          },
+          {
+            "anchor_angle": 0.0,
+            "grounded_length": 422.504,
+            "line": 3,
+            "tension": 3416590.0,
+            "utilisation": 0.299427
+          }
+        ],
+        "offset_m": [
+          808.66,
+          0.0
+        ]
+      }
+    },
+    "fairlead_pretension_n": [
+      2436390.0,
+      2436410.0,
+      2436410.0
+    ],
+    "pretension_difference_percent": [
+      -0.0252341,
+      -0.024257,
+      -0.024257
+    ],
+    "submerged_weight_n_per_m": 5844.12,
+    "zero_offset_stiffness": {
+      "surge_n_per_m": 71915.7,
+      "sway_n_per_m": 71916.8,
+      "yaw_nm_per_rad": 252379000.0
+    }
+  },
+  "not_evaluated": [
+    "Panel (BEM) added mass, damping and excitation; natural periods; RAOs",
+    "Wave-frequency and slow-drift tensions and offsets",
+    "Design-code checks of line strength, offset or anchor capacity"
+  ],
+  "published": {
+    "displacement": {
+      "source": "Allen et al. (2020), NREL/TP-5000-76773; Table 2; printed page 6",
+      "unit": "m^3",
+      "value": 20206.0
+    },
+    "pretension": {
+      "source": "Allen et al. (2020), NREL/TP-5000-76773; Table 6; kN converted to N; printed page 13",
+      "unit": "N",
+      "value": 2437000.0
+    },
+    "system_mass": {
+      "source": "Allen et al. (2020), NREL/TP-5000-76773; Table 1; metric tonnes converted to kg; printed page 3",
+      "unit": "kg",
+      "value": 20093000.0
+    }
+  },
+  "report": "fowt-quasi-static-module-report",
+  "revision": "00",
+  "rigid_body": {
+    "cg_m": [
+      -0.341639,
+      -0.00465673,
+      -1.57455
+    ],
+    "mass_difference_percent": 0.865238,
+    "mass_kg": 20266900.0,
+    "surge_pitch_coupling_kg_m": -31911100.0
+  },
+  "spectra": {
+    "extreme": {
+      "band_fraction": 0.99788,
+      "gamma": 2.75,
+      "hs_m": 10.7,
+      "m0_band_m2": 7.14045,
+      "m0_total_m2": 7.15562,
+      "tp_s": 14.2,
+      "wave_maximum_band_m": 9.90935
+    },
+    "operating": {
+      "band_fraction": 0.96104,
+      "gamma": 1.0,
+      "hs_m": 1.84,
+      "m0_band_m2": 0.203356,
+      "m0_total_m2": 0.2116,
+      "tp_s": 7.44,
+      "wave_maximum_band_m": 1.74847
+    }
+  }
+}

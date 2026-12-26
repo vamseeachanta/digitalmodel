@@ -1,0 +1,1 @@
+- fatigue: the seven `ASME-VIII:*` S-N library curves refuse to run until checked against ASME VIII-2 Annex 3-F; their stated knee and fatigue limit disagree, their amplitude-or-range basis is not established (the Annex 3-F smooth-bar curves are in stress amplitude; no mapping is established for the two welded rows), and Welded-63/40 are unconfirmed names (#5621).

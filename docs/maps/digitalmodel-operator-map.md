@@ -13,10 +13,10 @@ of duplicating its detailed issue history.
 
 ## OrcaFlex execution and model qualification
 
-Follow the [ecosystem methodology and execution runbook](https://github.com/vamseeachanta/workspace-hub/blob/chore/orcaflex-execution-plan/docs/solver/orcaflex-execution-runbook.html)
-and the [qualified model-family strategy](https://github.com/vamseeachanta/workspace-hub/blob/chore/orcaflex-execution-plan/docs/reports/2026-09-09-orcaflex-fea-strategy.html).
-These links intentionally target the reviewed documentation branch while its PR is
-draft; switch them to the merged revision when it lands. The runbook distinguishes
+The ecosystem methodology and execution runbook (`orcaflex-execution-runbook.html`)
+and the qualified model-family strategy (`2026-09-09-orcaflex-fea-strategy.html`)
+were kept in workspace-hub, which is no longer public; they are named here as
+references without a link. The runbook distinguishes
 implemented capability from planned deployment controls.
 
 The first repair is tracked by [the batch reliability plan](../plans/2026-09-09-issue-2051-batch-reliability.md)
@@ -24,7 +24,7 @@ for [#1564](https://github.com/vamseeachanta/digitalmodel/issues/1564) and
 [#2051](https://github.com/vamseeachanta/digitalmodel/issues/2051). Keep schema validity,
 native load/run proof, numerical qualification and engineering approval separate.
 Resolve issues using their full repository-qualified URL; solver code remains here,
-licensed execution transport outside this repo, and cross-repository deployment in workspace-hub.
+licensed execution transport outside this repo, and cross-repository deployment in the fleet operations repository.
 
 ### Generic turret-moored FPSO readiness
 
@@ -57,6 +57,7 @@ PYTHONPATH=src python -m pytest tests/solvers/orcaflex/modular_generator/test_c0
 | `data_models` | `src/digitalmodel/data_models/` | `tests/` | `docs/domains/README.md` | Shared engineering data structures and curves | pydantic/dataclasses |
 | `data_systems` | `src/digitalmodel/data_systems/` | `tests/data_systems/` | `docs/domains/data_systems/` | Data catalogs, config loading, procurement/scraping support | pandas, SQL/file formats |
 | `drilling_riser` | `src/digitalmodel/drilling_riser/` | `tests/drilling_riser/` | `docs/domains/README.md` | Drilling riser stackup, damping, operability, tool passage | marine engineering standards |
+| `economics` | `src/digitalmodel/economics/` | `tests/field_development/test_energy_tech_screen_8068.py`, `tests/field_development/test_ppa_vs_grid_screen_8068.py`, `tests/field_development/test_interconnection_queue_screen_8068.py`, `tests/field_development/test_lng_terminal_cost.py`, `tests/field_development/test_lng_export_economics.py`, `tests/field_development/test_pipeline_cost_model.py` | `docs/domains/README.md` | Technology LCOE, PPA against grid, interconnection queue, LNG terminal capital cost, LNG export economics, pipeline cost | NumPy; all prices, costs and queue records are caller inputs or cited public projects |
 | `fatigue` | `src/digitalmodel/fatigue/` | `tests/fatigue/` | `docs/domains/fatigue/` | S-N curves, rainflow, spectral fatigue, weld classifications | NumPy, fatigue standards |
 | `fea` | `src/digitalmodel/fea/` | `tests/solvers/fea/` and `tests/structural/mesh_machine/` | [Tension patch](../domains/fea/tension-patch.md), [nozzle and hole](../domains/fea/nozzle-and-hole.md), [nozzle pilot](../domains/fea/nozzle-pilot.md), [plate cases](../domains/fea/plate-case.md) and [straight stress classification lines](../domains/fea/straight-scl.md) | Solid displacement transfer, plate inputs and bending, uniform pressure, mesh convergence, synthetic nozzle utilization, review evidence, full-wall tensor linearization and reviewed stress categories | CAD units, NumPy, Pint, Pydantic, CalculiX, Gmsh |
 | `field_development` | `src/digitalmodel/field_development/` | `tests/field_development/` | `docs/domains/README.md` | Concept selection, CAPEX/OPEX, timelines, architecture patterns | pandas, economic models |
@@ -91,7 +92,7 @@ PYTHONPATH=src python -m pytest tests/solvers/orcaflex/modular_generator/test_c0
 | `seismic` | `src/digitalmodel/seismic/` | `tests/seismic/` | `docs/domains/README.md` | Strong-motion accelerogram preprocessing and response-spectrum workflow scaffolding | NumPy, SciPy, pandas, Plotly |
 | `signal_processing` | `src/digitalmodel/signal_processing/` | `tests/signal_processing/` | `docs/domains/signal_processing/` | Signal analysis, filters, time-series utilities | NumPy, SciPy |
 | `solvers` | `src/digitalmodel/solvers/` | `tests/solvers/` | `docs/domains/solvers/` | Solver adapters, OrcaFlex/OrcaWave/AQWA workflows, batch execution | solver-specific APIs |
-| `specialized` | `src/digitalmodel/specialized/` | `tests/specialized/` | `docs/domains/specialized/` | Specialized/non-core modules pending routing cleanup | mixed utilities |
+| `specialized` | `src/digitalmodel/specialized/` | `tests/specialized/` | `docs/domains/specialized/` | Specialized/non-core modules pending routing cleanup; `manufacturing.tolerance_stackup.tolerance_stackup_1d` (worst case, RSS, Monte Carlo, Cp/Cpk) and `manufacturing.dfm_check.cad_feature_feasibility_check` (Protolabs DFM limits; tests `tests/specialized/manufacturing/`) | mixed utilities |
 | `specs` | `src/digitalmodel/specs/` | `tests/specs/` | `docs/domains/README.md` | Runtime package specs and structured metadata helpers | PyYAML |
 | `structural` | `src/digitalmodel/structural/` | `tests/structural/` | `docs/domains/structural/` | Structural analysis, wall thickness, fatigue bridges, pipe capacity | structural standards |
 | `subsea` | `src/digitalmodel/subsea/` | `tests/subsea/` | `docs/domains/subsea/` | Pipeline, riser, mooring, on-bottom stability, VIV and free-span work | DNV/API subsea standards |

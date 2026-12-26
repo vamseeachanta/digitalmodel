@@ -179,7 +179,7 @@ def test_author_spec_deep_water_intent_resolves(tmp_path: Path) -> None:
         mesh_file=str(mesh),
         water_depth_infinite=True,
     )
-    result = author_spec(ProjectBundle(), "RAOs", author=StubAuthor(intent))
+    result = author_spec(ProjectBundle(), "RAOs", estimate_inertia=True, author=StubAuthor(intent))
     assert result.spec.environment.water_depth == "infinite"
 
 
@@ -191,7 +191,7 @@ def test_author_spec_produces_spec_and_ledger(tmp_path: Path) -> None:
     author = StubAuthor(_full_intent(mesh))
     bundle = ProjectBundle(project_name="Test", notes="RAOs please")
 
-    result = author_spec(bundle, "Give me vessel RAOs", author=author)
+    result = author_spec(bundle, "Give me vessel RAOs", estimate_inertia=True, author=author)
 
     assert isinstance(result, AuthoredSpec)
     assert isinstance(result.spec, DiffractionSpec)
@@ -207,7 +207,7 @@ def test_author_spec_ledgers_assumed_values(tmp_path: Path) -> None:
     intent = AuthoredIntent(
         outcome=Outcome.SHIP_RAOS, mesh_file=str(mesh), water_depth=100.0
     )
-    result = author_spec(ProjectBundle(), "RAOs", author=StubAuthor(intent))
+    result = author_spec(ProjectBundle(), "RAOs", estimate_inertia=True, author=StubAuthor(intent))
     # No-silent-assumptions: derived values are recorded in the ledger.
     fields = {rec.field for rec in result.ledger.rows()}
     assert any("inertia" in f for f in fields)
@@ -215,7 +215,7 @@ def test_author_spec_ledgers_assumed_values(tmp_path: Path) -> None:
 
 def test_authored_spec_write_emits_all_artifacts(tmp_path: Path) -> None:
     mesh = _write_box_mesh(tmp_path / "box.gdf")
-    result = author_spec(ProjectBundle(), "RAOs", author=StubAuthor(_full_intent(mesh)))
+    result = author_spec(ProjectBundle(), "RAOs", estimate_inertia=True, author=StubAuthor(_full_intent(mesh)))
     paths = result.write(tmp_path / "out")
     for key in ("spec", "assumptions", "ledger", "intent"):
         assert paths[key].exists(), key
@@ -233,7 +233,7 @@ def test_assumptions_markdown_handles_empty_provenance(tmp_path: Path) -> None:
     intent = AuthoredIntent(
         outcome=Outcome.SHIP_RAOS, mesh_file=str(mesh), water_depth=50.0
     )
-    result = author_spec(ProjectBundle(), "RAOs", author=StubAuthor(intent))
+    result = author_spec(ProjectBundle(), "RAOs", estimate_inertia=True, author=StubAuthor(intent))
     md = result.assumptions_markdown()
     assert "no values were grounded" in md
 
@@ -265,7 +265,7 @@ def test_author_mean_drift_outcome_flows_to_solve_type(tmp_path: Path) -> None:
         water_depth=100.0,
     )
     result = author_spec(
-        ProjectBundle(), "mean drift forces", author=StubAuthor(intent)
+        ProjectBundle(), "mean drift forces", estimate_inertia=True, author=StubAuthor(intent)
     )
     assert result.spec.solver_options.solve_type == "mean_drift"
 
@@ -281,7 +281,7 @@ def test_author_full_qtf_outcome_enables_qtf(tmp_path: Path) -> None:
         displacement_t=15000.0,
         water_depth=100.0,
     )
-    result = author_spec(ProjectBundle(), "full QTF", author=StubAuthor(intent))
+    result = author_spec(ProjectBundle(), "full QTF", estimate_inertia=True, author=StubAuthor(intent))
     assert result.spec.solver_options.solve_type == "full_qtf"
     assert result.spec.solver_options.resolved_qtf().enabled is True
 
@@ -373,7 +373,7 @@ def test_author_spec_end_to_end_with_cli_runner(tmp_path: Path) -> None:
     envelope = json.dumps({"is_error": False, "result": inner})
     author = ClaudeCliIntentAuthor(runner=lambda argv, stdin: _fake_completed(envelope))
 
-    result = author_spec(ProjectBundle(), "full QTF please", author=author)
+    result = author_spec(ProjectBundle(), "full QTF please", estimate_inertia=True, author=author)
     assert result.spec.solver_options.solve_type == "full_qtf"
 
 
@@ -382,7 +382,7 @@ def test_author_spec_end_to_end_with_cli_runner(tmp_path: Path) -> None:
 
 def test_authored_spec_report_html_is_provenance_gated(tmp_path: Path) -> None:
     mesh = _write_box_mesh(tmp_path / "box.gdf")
-    result = author_spec(ProjectBundle(), "RAOs", author=StubAuthor(_full_intent(mesh)))
+    result = author_spec(ProjectBundle(), "RAOs", estimate_inertia=True, author=StubAuthor(_full_intent(mesh)))
     html = result.report_html(source_id="spec.yml", digest="deadbeef")
     assert "<!DOCTYPE html>" in html
     # mandatory provenance declares the spec as the source
@@ -395,7 +395,18 @@ def test_authored_spec_report_html_is_provenance_gated(tmp_path: Path) -> None:
 
 def test_authored_spec_report_html_writes_file(tmp_path: Path) -> None:
     mesh = _write_box_mesh(tmp_path / "box.gdf")
-    result = author_spec(ProjectBundle(), "RAOs", author=StubAuthor(_full_intent(mesh)))
+    result = author_spec(ProjectBundle(), "RAOs", estimate_inertia=True, author=StubAuthor(_full_intent(mesh)))
     out = tmp_path / "report.html"
     written = result.report_html(out)
     assert written == out and out.exists()
+
+
+def test_author_spec_requires_estimation_consent(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.resolver import MissingInertiaError
+
+    author = StubAuthor(_full_intent(_write_box_mesh(tmp_path / "box.gdf")))
+    with pytest.raises(MissingInertiaError):
+        author_spec(ProjectBundle(), "RAOs", author=author)
+    result = author_spec(ProjectBundle(), "RAOs", author=author, estimate_inertia=True)
+    assert "uncited-estimate:vessel.inertia" in result.spec.metadata.tags
+    assert any("uncited estimate" in question for question in result.intent.open_questions)

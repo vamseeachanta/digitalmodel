@@ -237,16 +237,15 @@ def extract_line_database(excel_path: str, output_csv: str) -> int:
         return 0
 
 
-def main():
+def main(excel_path="_temp/marine_analysis_data.xlsm",
+         output_dir="data/marine_engineering/mooring_components"):
     """Extract all mooring component databases from Excel."""
 
     print("=" * 70)
     print("Mooring Component Database Extraction")
     print("=" * 70)
 
-    # Paths
-    excel_path = "D:/workspace-hub/_temp/marine_analysis_data.xlsm"
-    output_dir = Path("data/marine_engineering/mooring_components")
+    output_dir = Path(output_dir)
 
     # Ensure output directory exists
     output_dir.mkdir(parents=True, exist_ok=True)

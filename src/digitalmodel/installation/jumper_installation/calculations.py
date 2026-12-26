@@ -98,15 +98,48 @@ def load_jumper_data(
     return common, jumpers
 
 
+def _checked_real(value: Any, name: str, *, positive: bool) -> float:
+    """Refuse a boolean, non-finite, negative (or, if ``positive``, zero) input."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a real number, got {value!r}")
+    value = float(value)
+    if not math.isfinite(value) or value < 0 or (positive and value == 0):
+        bound = "positive" if positive else "non-negative"
+        raise ValueError(f"{name} must be finite and {bound}, got {value!r}")
+    return value
+
+
 def hs_to_tp(hs: float, config: Optional[Any] = None) -> float:
+    """Peak period Tp = coefficient * sqrt(Hs) [s], Hs in metres (finite, positive)."""
+    hs = _checked_real(hs, "significant wave height hs_m", positive=True)
     coeff = _cfg(config, "tp_coefficient", 4.0)
     return coeff * math.sqrt(hs)
+
+
+def _checked_utilisations(phase_utils: Dict[str, float]) -> Dict[str, float]:
+    """Refuse an empty set or a boolean, non-finite or negative phase utilisation.
+
+    ``max()`` keeps a NaN only when it comes first, so an unchecked NaN phase can
+    leave the overall status at GO; a negative utilisation (negative SWL, MBL or
+    load) reads as spare capacity. Neither is a valid result.
+    """
+    if not phase_utils:
+        raise ValueError("no phase utilisations given; the installation status is not established")
+    for phase, util in phase_utils.items():
+        if isinstance(util, bool) or not isinstance(util, (int, float)):
+            raise TypeError(f"phase {phase!r} utilisation must be a real number, got {util!r}")
+        if not math.isfinite(util) or util < 0:
+            raise ValueError(
+                f"phase {phase!r} utilisation must be finite and non-negative, got {util!r}; "
+                "check the capacities and loads of that phase"
+            )
+    return phase_utils
 
 
 def status_from_utils(phase_utils: Dict[str, float], config: Optional[Any] = None) -> str:
     nogo = _cfg(config, "nogo_utilisation", 1.0)
     marginal = _cfg(config, "go_marginal_threshold", 0.85)
-    max_util = max(phase_utils.values()) if phase_utils else 0.0
+    max_util = max(_checked_utilisations(phase_utils).values())
     if not within_limit(max_util, nogo):
         return "NO_GO"
     if within_limit(marginal, max_util):
@@ -201,6 +234,7 @@ def calc_phase_3_splash(
     daf_splash = _cfg(config, "daf_splash", DAF_SPLASH)
     rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
     splash_sub = _cfg(config, "splash_submerged_length_m", SPLASH_SUBMERGED_LENGTH)
+    hs = _checked_real(hs, "significant wave height hs_m", positive=True)
 
     od = common["od_m"]
     length = jumper["length_m"]
@@ -245,6 +279,8 @@ def calc_phase_4_lowering(
     cable_w = _cfg(config, "cable_unit_weight_sub_n_per_m", CABLE_UNIT_WEIGHT_SUB)
     wire_factor = _cfg(config, "wire_allowable_factor", WIRE_ALLOWABLE_FACTOR)
     rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
+    depth = _checked_real(depth, "water depth depth_m", positive=False)
+    hs = _checked_real(hs, "significant wave height hs_m", positive=True)
 
     od = common["od_m"]
     length = jumper["length_m"]
@@ -337,7 +373,7 @@ def run_single_case(
         "lowering": p4["utilisation"],
         "tie_in": p5["utilisation"],
     }
-    max_util = max(phase_utils.values())
+    max_util = max(_checked_utilisations(phase_utils).values())
     return {
         "vessel": vessel["name"],
         "vessel_id": vessel["id"],

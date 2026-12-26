@@ -476,10 +476,14 @@ def _alerts(screening):
                 if alert is None:continue
                 calibrated=alert['status']=='calibrated'
                 if calibrated:counts[alert['outcome']]+=1
+                # An uncalibrated alert or an unscored window reads "not evaluated",
+                # never a dash or "no" (#5438).
+                observed=alert.get('observed_exceedance')
                 rows.append([f"{scenario['case_index']:03d}",f"{frame['now_s']:g}",escape(str(channel.get('label',channel['id']))),
                     f"{alert['limit']:.3f}",f"{alert['window_probability']:.3f}" if calibrated else 'not calibrated',
-                    ('yes' if alert['alert'] else 'no') if calibrated else '-',
-                    'yes' if alert.get('observed_exceedance') else 'no',escape(alert.get('outcome','not_scored').replace('_',' '))])
+                    ('yes' if alert['alert'] else 'no') if calibrated else 'not evaluated',
+                    'not evaluated' if observed is None else ('yes' if observed else 'no'),
+                    escape(alert.get('outcome','not_scored').replace('_',' '))])
     if not rows:return ''
     text='<h4>Causal exceedance alerts</h4><p>At each NOW the history-only forecast is back-tested at earlier origins whose full 120 s window ends before NOW. '
     text+='The fraction of those error trajectories that carry the current forecast above the provisional limit is the window probability; an alert is raised at or above the pre-declared threshold. '

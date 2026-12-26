@@ -128,25 +128,47 @@ def design_ground_bed(
 ) -> ImpressedCurrentGroundBed:
     """Size an impressed current ground bed using high-silicon cast iron anodes.
 
-    Uses Dwight equation (via api_rp_1632) for single-anode resistance and
-    parallel combination for the ground bed. Anode count is determined by
-    keeping individual anode current output below 2 A (manufacturer limit).
+    Anode count keeps each anode's output at or below 2 A, a sizing
+    assumption (its manufacturer basis is not verified here). The anodes stand vertically in a line at spacing
+    S = max(3 m, 3 L). One anode uses the Dwight single-rod equation (via
+    api_rp_1632). Two or more use Sunde's equation for N vertical rods in a
+    line, which accounts for mutual interference through the spacing::
+
+        R = rho / (2 pi N L) * [ln(8 L / d) - 1 + (2 L / S) ln(0.656 N)]
+
+    Source: Peabody, *Control of Pipeline Corrosion*, 2nd ed., NACE 2001,
+    Ch. 7 (Ground Bed Design), p. 134, Eq. (2), where it is written in feet,
+    ohm-cm and common logs. The SI natural-log form above, and the use of the
+    single-rod equation for one anode, follow SRNL-STI-2026-00371 Rev. 0,
+    p. 10, Eq. (1), for the anode resistance R2. At N = 1 the multi-rod form would fall below the single
+    rod, since ln(0.656) < 0.
+
+    Issue #5790: this replaces an unsourced 0.8 utilisation divisor on the
+    parallel Dwight resistance.
     """
     _v.positive("soil_resistivity_ohm_m", soil_resistivity_ohm_m)
     _v.non_negative("total_current_a", total_current_a)
     _v.positive("anode_length_m", anode_length_m)
+    _v.positive("anode_diameter_m", anode_diameter_m)
     max_current_per_anode = 2.0
     n_anodes = max(1, math.ceil(total_current_a / max_current_per_anode))
-
-    r_single = anode_resistance_vertical_rod(
-        soil_resistivity_ohm_m, anode_length_m, anode_diameter_m
-    )
-
-    # Parallel resistance with utilisation factor (anodes not fully remote)
-    utilisation = 0.8 if n_anodes > 1 else 1.0
-    r_ground_bed = r_single / (n_anodes * utilisation)
-
     anode_spacing = max(3.0, anode_length_m * 3.0)
+
+    if n_anodes == 1:
+        r_ground_bed = anode_resistance_vertical_rod(
+            soil_resistivity_ohm_m, anode_length_m, anode_diameter_m
+        )
+    else:
+        r_ground_bed = (
+            soil_resistivity_ohm_m
+            / (2.0 * math.pi * n_anodes * anode_length_m)
+            * (
+                math.log(8.0 * anode_length_m / anode_diameter_m)
+                - 1.0
+                + (2.0 * anode_length_m / anode_spacing)
+                * math.log(0.656 * n_anodes)
+            )
+        )
 
     return ImpressedCurrentGroundBed(
         anode_type="high_silicon_cast_iron",
@@ -168,6 +190,10 @@ def design_rectifier(
 
     Voltage = I * (R_groundbed + R_structure + R_cable), with 20% safety margin.
     """
+    # #6299: refuse NaN as design_ground_bed already does.
+    _v.non_negative("total_current_a", total_current_a)
+    _v.non_negative("structure_resistance_ohm", structure_resistance_ohm)
+    _v.non_negative("cable_resistance_ohm", cable_resistance_ohm)
     total_resistance = (
         ground_bed.ground_bed_resistance_ohm
         + structure_resistance_ohm

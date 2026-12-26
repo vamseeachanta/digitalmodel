@@ -1,0 +1,1 @@
+- `tests/data_systems/data_scraping/` is collected again: offline tests with synthetic HTML and a generated PDF, live checks marked `network`. Fender spec parsing now converts units to SI ("1500 mm" no longer reads as 1500 m, "1,250 kN" no longer as 1 kN) and lists values without a known unit as unparsed (#4982).

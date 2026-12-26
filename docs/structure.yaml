@@ -70,15 +70,15 @@ entries:
     purpose: The grid and surrogate tabulate riser code-check utilisation for code revision 415b13d0 alongside the validation record.
   - path: atlases/diffraction_library/
     purpose: This library holds a synthetic placeholder for heave response amplitude operators.
-  - path: atlases/diffraction_library/e70b23544de6/
+  - path: atlases/diffraction_library/611dc8860aeb/
     purpose: The synthetic grid illustrates lookup of heave response amplitude operators pending a licensed solver run.
   - path: atlases/drilling_riser_drift_off/
     purpose: This library holds a synthetic placeholder for drilling riser drift-off amplification.
-  - path: atlases/drilling_riser_drift_off/d53bddd904d1/
+  - path: atlases/drilling_riser_drift_off/8e8869bea805/
     purpose: The synthetic grid illustrates lookup of drilling riser drift-off amplification pending a licensed solver run.
   - path: atlases/drilling_riser_envelope/
     purpose: This library holds a synthetic placeholder for dynamic amplification of drilling riser equivalent stress.
-  - path: atlases/drilling_riser_envelope/7ca25705d065/
+  - path: atlases/drilling_riser_envelope/600e7851a283/
     purpose: The synthetic grid illustrates lookup of dynamic amplification of drilling riser equivalent stress pending a licensed solver run.
   - path: atlases/drilling_riser_operability/
     purpose: This family groups lookup tables for governing drilling riser utilisation.
@@ -164,7 +164,7 @@ entries:
     purpose: The grid and surrogate tabulate mudmat bearing capacity utilisation for code revision ed74ae49e alongside the validation record.
   - path: atlases/orcaflex_library/
     purpose: This library holds a synthetic placeholder for maximum effective line tension.
-  - path: atlases/orcaflex_library/c198e029c428/
+  - path: atlases/orcaflex_library/615f32ca9da3/
     purpose: The synthetic grid illustrates lookup of maximum effective line tension pending a licensed solver run.
   - path: atlases/pile_capacity/
     purpose: This family groups lookup tables for pile capacity.

@@ -265,7 +265,8 @@ class TestCheckPanelCount:
         assert any("exceeds" in i.lower() for i in issues)
 
     def test_too_few_panels(self, checker):
-        ok, issues = checker.check_panel_count(50)
+        assert checker.check_panel_count(50) == (True, [])
+        ok, issues = GeometryQualityChecker(min_panels=100).check_panel_count(50)
         assert not ok
         assert any("very low" in i.lower() for i in issues)
 
@@ -420,3 +421,48 @@ class TestCheckerInit:
         assert chk.min_aspect_ratio == 0.5
         assert chk.max_aspect_ratio == 5.0
         assert chk.element_size_tolerance == 0.3
+
+
+def test_one_collapsed_panel_blocks_otherwise_good_mesh(checker, tmp_path):
+    nodes, panels = _make_uniform_mesh(10)
+    # Skip alternate vertices so no edge is shared with a valid triangle.
+    # The old five-check score was 4/5 with consistent winding.
+    collapsed = np.array([[0, 2, 4]])
+    report = checker.generate_report("plate", nodes, np.vstack([panels, collapsed]))
+    assert report.normals_consistent
+    assert report.degenerate_panel_count == 1
+    assert report.overall_status == "FAIL"
+    path = tmp_path / "report.json"
+    checker.export_report(report, path)
+    data = json.loads(path.read_text())
+    assert data["quality_checks"]["degenerate_panels"]["status"] == "FAIL"
+    assert data["panel_count_low_status"] == "NOT_EVALUATED"
+    assert data["screening_thresholds"]["max_panels"] == {
+        "basis": "no source", "value": 50000,
+    }
+
+
+def test_whole_quad_area_and_triangle_padding(checker):
+    nodes = np.array([[0., 0., 0.], [1., 0., 0.], [2., 0., 0.], [0., 1., 0.]])
+    panels = np.array([[0, 1, 2, 3], [0, 1, 3, 3], [0, 1, 2, 2], [0, 1, 1, 0]])
+    assert checker.check_degenerate_panels(nodes, panels)[0] == 2
+    assert checker.check_normals(nodes, panels[:1])[0]
+
+
+@pytest.mark.parametrize("options", [
+    {"min_panels": 0}, {"max_panels": 1.5}, {"min_panels": 10, "max_panels": 5},
+    {"max_aspect_ratio": float("nan")}, {"element_size_tolerance": -0.1},
+])
+def test_invalid_screen_policy_refused(options):
+    with pytest.raises(ValueError):
+        GeometryQualityChecker(**options)
+
+
+def test_unspecified_count_floor_is_not_a_failed_screen(checker, cube_mesh):
+    report = checker.generate_report("cube", *cube_mesh)
+    assert report.num_panels == 12
+    assert report.panel_count_low_status == "NOT_EVALUATED"
+    assert report.overall_status == "PASS"
+    limited = GeometryQualityChecker(min_panels=13).generate_report("cube", *cube_mesh)
+    assert limited.panel_count_low_status == "WARNING"
+    assert limited.overall_status == "WARNING"

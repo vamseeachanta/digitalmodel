@@ -22,6 +22,15 @@ from dataclasses import dataclass, field
 import json
 
 
+# Historical screening values only. No engineering acceptance source is held.
+SCREENING_DEFAULTS = {
+    "max_panels": 50000,
+    "min_aspect_ratio": 0.1,
+    "max_aspect_ratio": 10.0,
+    "element_size_tolerance": 0.5,
+}
+
+
 @dataclass
 class GeometryQualityReport:
     """Quality check report for diffraction geometry"""
@@ -52,7 +61,11 @@ class GeometryQualityReport:
     # Overall status
     overall_status: str = "UNKNOWN"  # PASS, WARNING, FAIL
     passed_checks: int = 0
-    total_checks: int = 5
+    total_checks: int = 6
+    degenerate_panel_count: int = 0
+    degenerate_issues: List[str] = field(default_factory=list)
+    panel_count_low_status: str = "NOT_EVALUATED"
+    screening_thresholds: dict = field(default_factory=dict)
 
     # Recommendations
     recommendations: List[str] = field(default_factory=list)
@@ -146,24 +159,54 @@ class GeometryQualityChecker:
 
     def __init__(
         self,
-        max_panels: int = 50000,
-        min_aspect_ratio: float = 0.1,
-        max_aspect_ratio: float = 10.0,
-        element_size_tolerance: float = 0.5
+        max_panels: Optional[int] = None,
+        min_aspect_ratio: Optional[float] = None,
+        max_aspect_ratio: Optional[float] = None,
+        element_size_tolerance: Optional[float] = None,
+        *,
+        min_panels: Optional[int] = None,
     ):
-        """
-        Initialize quality checker
+        """Set advisory screens. The low panel count screen requires a caller limit."""
+        self.screening_thresholds = {}
+        for name, value in (
+            ("min_panels", min_panels),
+            ("max_panels", max_panels),
+            ("min_aspect_ratio", min_aspect_ratio),
+            ("max_aspect_ratio", max_aspect_ratio),
+            ("element_size_tolerance", element_size_tolerance),
+        ):
+            basis = "caller policy"
+            if value is None:
+                value = SCREENING_DEFAULTS.get(name)
+                basis = "no source" if value is not None else "not supplied"
+            elif name.endswith("panels"):
+                if type(value) is not int or value < 1:
+                    raise ValueError(f"{name} must be a positive integer")
+            elif isinstance(value, bool) or not np.isfinite(value) or value < 0:
+                raise ValueError(f"{name} must be finite and non-negative")
+            setattr(self, name, value)
+            self.screening_thresholds[name] = {"value": value, "basis": basis}
+        if min_panels is not None and min_panels > self.max_panels:
+            raise ValueError("min_panels exceeds max_panels")
+        if self.min_aspect_ratio > self.max_aspect_ratio or self.max_aspect_ratio < 1:
+            raise ValueError("invalid aspect ratio limits")
 
-        Args:
-            max_panels: Maximum recommended panel count
-            min_aspect_ratio: Minimum acceptable aspect ratio
-            max_aspect_ratio: Maximum acceptable aspect ratio
-            element_size_tolerance: Tolerance for element size variation (0.5 = 50%)
+    @staticmethod
+    def check_degenerate_panels(nodes, panels) -> Tuple[int, List[str]]:
+        """Vector area is half the cross product of the two quad diagonals.
+
+        For triangles the fourth vertex coincides with the third. The existing
+        1e-10 numerical zero test applies to the complete panel area.
         """
-        self.max_panels = max_panels
-        self.min_aspect_ratio = min_aspect_ratio
-        self.max_aspect_ratio = max_aspect_ratio
-        self.element_size_tolerance = element_size_tolerance
+        if not len(panels):
+            return 0, []
+        vertices = nodes[np.asarray(panels)]
+        diagonals = np.cross(
+            vertices[:, 2] - vertices[:, 0], vertices[:, -1] - vertices[:, 1]
+        )
+        areas = 0.5 * np.linalg.norm(diagonals, axis=1)
+        count = int(np.count_nonzero(areas < 1e-10))
+        return count, [f"{count} degenerate panels (zero area)"] if count else []
 
     def check_watertightness(
         self,
@@ -188,22 +231,8 @@ class GeometryQualityChecker:
             n_duplicates = len(nodes) - len(unique_nodes)
             issues.append(f"{n_duplicates} duplicate nodes found")
 
-        # Check for degenerate panels (zero area)
-        degenerate_count = 0
-        for panel in panels:
-            # Get panel nodes
-            panel_nodes = nodes[panel[:3]]  # Use first 3 nodes
-
-            # Calculate area using cross product
-            v1 = panel_nodes[1] - panel_nodes[0]
-            v2 = panel_nodes[2] - panel_nodes[0]
-            area = 0.5 * np.linalg.norm(np.cross(v1, v2))
-
-            if area < 1e-10:
-                degenerate_count += 1
-
-        if degenerate_count > 0:
-            issues.append(f"{degenerate_count} degenerate panels (zero area)")
+        _, degenerate_issues = self.check_degenerate_panels(nodes, panels)
+        issues.extend(degenerate_issues)
 
         # Check for open edges (simplified check)
         # In a watertight mesh, each edge should appear in exactly 2 panels
@@ -256,27 +285,16 @@ class GeometryQualityChecker:
         A sheet that encloses no volume, such as a free-surface lid, has no
         outward direction to test and is judged on winding alone. A surface
         with holes records orientation as not established without failing
-        this check; ``generate_report`` blocks the hole itself.
+        this check. Possible holes are reported as warnings.
         """
         issues = []
         failed = False
         nodes = _require_finite_nodes(nodes)
 
-        # Calculate panel normals
-        normals = []
-        for panel in panels:
-            panel_nodes = nodes[panel[:3]]
-
-            v1 = panel_nodes[1] - panel_nodes[0]
-            v2 = panel_nodes[2] - panel_nodes[0]
-            normal = np.cross(v1, v2)
-
-            norm_mag = np.linalg.norm(normal)
-            if norm_mag > 1e-10:
-                normals.append(normal / norm_mag)
-
-        # D1-07: an empty set of normals is not evidence of consistency.
-        if not normals:
+        # Check the complete panel. The first three quad vertices alone
+        # can be collinear even when the fourth encloses nonzero area.
+        count, _ = self.check_degenerate_panels(nodes, panels)
+        if count == len(panels):
             issues.append(
                 f"No valid panel normals: all {len(panels)} panel(s) are "
                 "degenerate; normal orientation not evaluated"
@@ -347,13 +365,13 @@ class GeometryQualityChecker:
 
         if num_panels > self.max_panels:
             issues.append(
-                f"Panel count ({num_panels}) exceeds recommended maximum ({self.max_panels})"
+                f"Panel count ({num_panels}) exceeds screening maximum ({self.max_panels})"
             )
             issues.append("High panel count may increase computation time significantly")
 
-        if num_panels < 100:
+        if self.min_panels is not None and num_panels < self.min_panels:
             issues.append(
-                f"Panel count ({num_panels}) is very low - results may be inaccurate"
+                f"Panel count ({num_panels}) is very low (caller minimum {self.min_panels})"
             )
 
         count_ok = len(issues) == 0
@@ -456,7 +474,7 @@ class GeometryQualityChecker:
         max_size = np.max(sizes)
 
         # Check variation
-        coeff_var = std_size / mean_size
+        coeff_var = std_size / mean_size if mean_size else float("inf")
 
         if coeff_var > self.element_size_tolerance:
             issues.append(
@@ -501,8 +519,21 @@ class GeometryQualityChecker:
             geometry_file=geometry_file,
             check_date=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             num_nodes=len(nodes),
-            num_panels=len(panels)
+            num_panels=len(panels),
+            screening_thresholds=self.screening_thresholds.copy(),
         )
+
+        if self.min_panels is not None:
+            report.panel_count_low_status = (
+                "PASS" if len(panels) >= self.min_panels else "WARNING"
+            )
+        report.degenerate_panel_count, report.degenerate_issues = (
+            self.check_degenerate_panels(nodes, panels)
+        )
+        if report.degenerate_panel_count:
+            print(f"   [FAIL] {report.degenerate_issues[0]}")
+        else:
+            report.passed_checks += 1
 
         # Run checks
         print("1. Checking watertightness...")
@@ -511,7 +542,7 @@ class GeometryQualityChecker:
             report.passed_checks += 1
             print("   [PASS] Mesh is watertight")
         else:
-            print(f"   [FAIL] {len(report.watertight_issues)} issue(s) found")
+            print(f"   [WARNING] {len(report.watertight_issues)} issue(s) found")
 
         print("2. Checking normal orientation...")
         report.normals_consistent, report.normal_issues = self.check_normals(nodes, panels)
@@ -557,7 +588,6 @@ class GeometryQualityChecker:
         _, holes = _boundary_planes(
             nodes, [e for e, count in undirected.items() if count == 1]
         )
-        blocking = []
         if holes:
             report.watertight_issues.append(
                 f"{holes} open edge(s) lie off the waterline plane and the "
@@ -565,18 +595,13 @@ class GeometryQualityChecker:
                 "blocking: a seabed plane, section cut or non-matching panel "
                 "edges also give this)"
             )
-        if not report.normals_consistent:
-            blocking.append("normal orientation check failed")
-
-        # Overall status
-        if blocking:
+        # Preserve the independent winding and inversion checks (#4979).
+        if report.degenerate_panel_count or not report.normals_consistent:
             report.overall_status = "FAIL"
         elif report.passed_checks == report.total_checks:
             report.overall_status = "PASS"
-        elif report.passed_checks >= 3:
-            report.overall_status = "WARNING"
         else:
-            report.overall_status = "FAIL"
+            report.overall_status = "WARNING"
 
         # Generate recommendations
         report.recommendations = self._generate_recommendations(report)
@@ -608,7 +633,6 @@ class GeometryQualityChecker:
 
         if not report.aspect_ratio_ok:
             recommendations.append("Improve panel aspect ratios for better numerical stability")
-            recommendations.append("Target aspect ratios between 0.5 and 2.0")
 
         if not report.element_size_ok:
             recommendations.append("Create more uniform element size distribution")
@@ -625,9 +649,16 @@ class GeometryQualityChecker:
                 'num_nodes': report.num_nodes,
                 'num_panels': report.num_panels
             },
+            'panel_count_low_status': report.panel_count_low_status,
+            'screening_thresholds': report.screening_thresholds,
             'quality_checks': {
+                'degenerate_panels': {
+                    'status': 'FAIL' if report.degenerate_panel_count else 'PASS',
+                    'count': report.degenerate_panel_count,
+                    'issues': report.degenerate_issues,
+                },
                 'watertight': {
-                    'status': 'PASS' if report.is_watertight else 'FAIL',
+                    'status': 'PASS' if report.is_watertight else 'WARNING',
                     'issues': report.watertight_issues
                 },
                 'normals': {

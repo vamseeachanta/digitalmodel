@@ -766,6 +766,7 @@ tests = [
   "tests/data_systems/test_config_loader.py",
   "tests/data_systems/test_drift_trajectory.py",
   "tests/data_systems/test_engineering_databases.py",
+  "tests/data_systems/test_environmental_load_cases.py",
   "tests/data_systems/test_fetch_vessel_specs.py",
   "tests/data_systems/test_gebco_elevation_contract.py",
   "tests/data_systems/test_gebco_subset.py",
@@ -1529,6 +1530,7 @@ tests = [
   "tests/solvers/openfoam/validation/test_wave_excited_body_decay.py",
   "tests/solvers/openfoam/validation/test_wave_excited_body_rao.py",
   "tests/solvers/openfoam/validation/test_wave_tank.py",
+  "tests/solvers/opensees/test_pile_chain.py",
   "tests/solvers/smoke/test_bar_value_readback.py",
   "tests/solvers/smoke/test_ci_registration.py",
   "tests/solvers/smoke/test_model_data_readback.py",
@@ -1555,6 +1557,7 @@ tests = [
 ]
 extras = [
   "cfd",
+  "opensees",
   "test",
 ]
 
@@ -1905,6 +1908,7 @@ tests = [
   "tests/fatigue/test_weld_classification.py",
   "tests/fatigue/test_weld_fatigue_quickcheck.py",
   "tests/fatigue/test_woehler_fitting.py",
+  "tests/lifting_lug/test_padeye_design_space.py",
   "tests/structural/analysis/test_f101_combined_form_review.py",
   "tests/structural/analysis/test_wall_thickness_geometry_finite.py",
   "tests/structural/analysis/wall_thickness_codes/test_api_rp_1111.py",
@@ -2260,6 +2264,7 @@ tests = [
   "tests/scripts/hull_library/test_abstracted_hulls.py",
   "tests/scripts/hull_library/test_dwg_conversion_probe.py",
   "tests/scripts/hull_library/test_source_manifest.py",
+  "tests/scripts/test_aggregate_verdict.py",
   "tests/scripts/test_attestation_manifest.py",
   "tests/scripts/test_audit_runtime_asserts.py",
   "tests/scripts/test_audit_solver_cleanup.py",
@@ -2307,7 +2312,6 @@ tests = [
   "tests/scripts/test_orcina_section_boundaries.py",
   "tests/scripts/test_orphan_tests.py",
   "tests/scripts/test_package_openfoam_case.py",
-  "tests/scripts/test_plan_claude_skills.py",
   "tests/scripts/test_public_surface_snapshot.py",
   "tests/scripts/test_pytest_selection_calibration.py",
   "tests/scripts/test_reporting_ci_registration.py",
@@ -2467,6 +2471,7 @@ tests = [
   "tests/infrastructure/",
   "tests/installation/",
   "tests/integration/",
+  "tests/lifting_lug/",
   "tests/marine_ops/",
   "tests/materials/",
   "tests/motion_forecast/",
@@ -2599,6 +2604,7 @@ tests = [
   "tests/infrastructure/",
   "tests/installation/",
   "tests/integration/",
+  "tests/lifting_lug/",
   "tests/marine_ops/",
   "tests/materials/",
   "tests/motion_forecast/",
@@ -4074,6 +4080,7 @@ tests = [
   "tests/installation/test_installation_pamphlet.py",
   "tests/installation/test_pamphlet_confidentiality.py",
   "tests/integration/",
+  "tests/lifting_lug/",
   "tests/marine_ops/fowt_quasi_static/test_report.py",
   "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py",
   "tests/marine_ops/marine_engineering/test_cathodic_protection_dnv.py",
@@ -4136,6 +4143,7 @@ tests = [
   "tests/solver/test_parametric_spec_generator.py",
   "tests/solvers/gmsh_meshing/test_spool_pilot.py",
   "tests/solvers/openfoam/test_workflow_router.py",
+  "tests/solvers/opensees/",
   "tests/solvers/orcaflex/analysis/",
   "tests/solvers/orcaflex/file_preparation/",
   "tests/solvers/orcaflex/modular_generator/test_fowt_model_physics.py",
@@ -4246,6 +4254,7 @@ tests = [
   "tests/data_systems/test_config_loader.py",
   "tests/data_systems/test_drift_trajectory.py",
   "tests/data_systems/test_engineering_databases.py",
+  "tests/data_systems/test_environmental_load_cases.py",
   "tests/data_systems/test_gebco_elevation_contract.py",
   "tests/data_systems/test_gebco_subset.py",
   "tests/data_systems/test_metocean_statistics.py",
@@ -4354,7 +4363,12 @@ tests = [
 
 [sources."src/digitalmodel/economics/"]
 tests = [
+  "tests/field_development/test_energy_tech_screen_8068.py",
+  "tests/field_development/test_interconnection_queue_screen_8068.py",
+  "tests/field_development/test_lng_export_economics.py",
+  "tests/field_development/test_lng_terminal_cost.py",
   "tests/field_development/test_pipeline_cost_model.py",
+  "tests/field_development/test_ppa_vs_grid_screen_8068.py",
 ]
 
 [sources."src/digitalmodel/engine.py"]
@@ -6087,6 +6101,7 @@ tests = [
 
 [sources."src/digitalmodel/lifting_lug/"]
 tests = [
+  "tests/lifting_lug/",
   "tests/workflows/test_durable_workflows.py",
   "tests/workflows/test_lifting_lug_design.py",
   "tests/workflows/test_welded_padeye_study.py",
@@ -7929,6 +7944,7 @@ tests = [
   "tests/solvers/openfoam/test_workflow_case_definition.py",
   "tests/solvers/openfoam/test_workflow_router.py",
   "tests/solvers/openfoam/validation/",
+  "tests/solvers/opensees/",
   "tests/solvers/orcaflex/analysis/",
   "tests/solvers/orcaflex/baseline_performance_test.py",
   "tests/solvers/orcaflex/examples_integration/",
@@ -8268,6 +8284,7 @@ tests = [
   "tests/solvers/openfoam/test_workflow_case_definition.py",
   "tests/solvers/openfoam/test_workflow_router.py",
   "tests/solvers/openfoam/validation/",
+  "tests/solvers/opensees/",
   "tests/solvers/orcaflex/analysis/",
   "tests/solvers/orcaflex/baseline_performance_test.py",
   "tests/solvers/orcaflex/examples_integration/",
@@ -8576,6 +8593,7 @@ tests = [
   "tests/solvers/openfoam/test_workflow_case_definition.py",
   "tests/solvers/openfoam/test_workflow_router.py",
   "tests/solvers/openfoam/validation/",
+  "tests/solvers/opensees/",
   "tests/solvers/orcaflex/analysis/",
   "tests/solvers/orcaflex/baseline_performance_test.py",
   "tests/solvers/orcaflex/examples_integration/",
@@ -8736,6 +8754,11 @@ tests = [
   "tests/workflows/test_vessel_capability_report.py",
   "tests/workflows/test_vessel_capability_screening.py",
   "tests/workflows/test_viv_screening_workflow.py",
+]
+
+[sources."src/digitalmodel/solvers/opensees/"]
+tests = [
+  "tests/solvers/opensees/",
 ]
 
 [sources."src/digitalmodel/solvers/orcaflex/"]
@@ -10225,6 +10248,7 @@ tests = [
   "tests/orcaflex/test_fowt_mooring_workflow.py",
   "tests/reporting/test_router_hook.py",
   "tests/riser_fatigue/test_riser_fatigue_workflow.py",
+  "tests/scripts/test_aggregate_verdict.py",
   "tests/scripts/test_closure_selection.py",
   "tests/scripts/test_fast_gate.py",
   "tests/scripts/test_select_family_tests.py",

@@ -8,7 +8,7 @@ python plateBuckling.py
 '''
 
 from DataProvision.parameters_stiffnerbuckling import *
-from math import sqrt
+from math import isnan, pi, sqrt
 
 Ik1=L_G*1 # Assuming no Lateral Load
 Ik2=LG_G
@@ -206,23 +206,30 @@ C133_G=HW_G/s_G*(t_G/TW_G)**3*sqrt(1-x3)
 
 Beta_G=(3*C133_G+0.2)/(C133_G+0.2)
 
-x5=5.34*(L_G/LG_G)+4
+# Shear buckling coefficient, simply supported field in pure shear: both
+# branches square the side ratio (FHWA LRFD reference manual, Eqs.
+# 6.5.7.2-2 and -3). The matching DNV-RP-C201 clause was not checked.
+# The first and third lines had lost the square.
+x5=5.34*(L_G/LG_G)**2+4
 
 x6=5.34+4*(L_G/LG_G)**2  #136
 
-x7=5.34*(s_G/L_G)+4
+x7=5.34*(s_G/L_G)**2+4
 
 x8=5.34+4*(s_G/L_G)**2  #137
 
-if(L_G>L_G):
-    print(x5)
+# Select each coefficient once; print it and use the same value below.
+if(L_G>LG_G):
+    kg_G=x5   # girder field
 else:
-    print(x6)
-    
+    kg_G=x6
+print(kg_G)
+
 if(L_G<s_G):
-    print(x7)
+    kl_G=x7   # stiffener field, used in Tcdl_G
 else:
-    print(x8)
+    kl_G=x8
+print(kl_G)
 
 
 fr_G=fy_G*Ksi_G
@@ -434,7 +441,10 @@ s3=sqrt(3)
 
 TRdy_G=(fy_G*Ksi_G)/ym_G/s3
 
-Tcdl_G=x8*904*E_G*Ksi_G*(t_G/s_G)**2
+# Elastic plate shear buckling stress, MPa: kl * pi^2/[12(1 - nu^2)] * E * (t/s)^2
+# (FHWA LRFD reference manual, Eq. 6.5.7.2-1). The factor is 0.9038 for
+# nu = 0.30; the draft had 904, about 1,000 times too high.
+Tcdl_G=kl_G*pi**2/(12*(1-U_G**2))*E_G*Ksi_G*(t_G/s_G)**2
 
 TRdl_G=Tcdl_G/ym_G
 
@@ -442,7 +452,9 @@ Tcrs_G=36*E_G*Ksi_G/s_G/t_G/(L_G**2)*(M_GIPY*M_Gx**3)**0.25
 
 TRds_G=Tcrs_G/ym_G
 
-TRd=min(TRds_G,TRdl_G,TRdy_G)
+# min() skips a NaN that is not first; keep a NaN input visible instead.
+_TRd_all=(TRds_G,TRdl_G,TRdy_G)
+TRd=float("nan") if any(isnan(v) for v in _TRd_all) else min(_TRd_all)
 
                # Stiffener Resistance
 

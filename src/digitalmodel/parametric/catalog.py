@@ -33,6 +33,9 @@ def _summarize(atlas: Atlas) -> dict[str, Any]:
     reason = atlas.validation_unavailable_reason
     err = ("unavailable" if reason is not None
            else f"{float(atlas.validation['max_rel_error']):.3f}")
+    undefined = atlas.validation.get("undefined_errors", 0) if reason is None else 0
+    if undefined:  # #2122 r3: the figure covers scored samples only
+        err += f" (+{undefined} undefined)"
     if kind == "library":
         solver = prov.get("solver", {})
         provenance = f"{solver.get('name', '?')} {solver.get('version', '?')}"

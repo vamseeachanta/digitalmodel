@@ -534,10 +534,11 @@ def test_collapse_members_agree():
                 ppd.dnv_collapse_pressure(
                     c["D"],
                     c["t"],
-                    _pp_mat(_fy(c) * c["alpha_fab"], c["smts"]),
+                    _pp_mat(c["smys"], c["smts"]),
                     f_0=c["f0"],
                     E=c["E"],
                     nu=c["nu"],
+                    alpha_fab=c["alpha_fab"],
                 )
             ),
             "F201 characteristic_collapse": lambda c: (

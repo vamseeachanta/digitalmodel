@@ -21,6 +21,12 @@ VALUES = [
 ]
 
 
+def require(condition: object, message: str) -> None:
+    """Raise when a runtime check fails; unlike ``assert`` it survives ``python -O``."""
+    if not condition:
+        raise RuntimeError(message)
+
+
 def encoded(value):
     return json.dumps(value,sort_keys=True,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
 
@@ -82,25 +88,25 @@ def main():
         'expires_at':'2026-09-12T00:00:00Z','nonce':'synthetic-preview-nonce'}
     preview=preview_approval(receipt,packet,approved_digest=packet['packet_sha256'],
         now='2026-09-11T00:00:00Z',consumed_nonces=[])
-    assert preview['launch_allowed'] is False
+    require(preview['launch_allowed'] is False, "check failed: preview['launch_allowed'] is False")
     report=(','.join(('depth_m',*FIELDS))+'\n'+''.join(','.join((depth,*values))+'\n'
         for depth,values in VALUES)).encode()
     def backend(**kwargs):
-        assert kwargs['argv'][1]=='/R:canary.rf'
+        require(kwargs['argv'][1]=='/R:canary.rf', "check failed: kwargs['argv'][1]=='/R:canary.rf'")
         yield {'kind':'stdout','data':b'SYNTHETIC process double; no executable launched\n'}
         yield {'kind':'report','data':report}
         yield {'kind':'exit','returncode':0}
     with tempfile.TemporaryDirectory(prefix='ghs2089-example-') as folder:
         capture=run_synthetic_capture(packet,request,runtime,policy,GEOMETRY,Path(folder)/'stage',backend)
-    assert capture['state']=='capture_unqualified'
-    assert capture['artifact_hashes']['report']==sha(report)
+    require(capture['state']=='capture_unqualified', "check failed: capture['state']=='capture_unqualified'")
+    require(capture['artifact_hashes']['report']==sha(report), "check failed: capture['artifact_hashes']['report']==sha(report)")
     evidence={'schema_version':1,'evidence_kind':'synthetic_normalized','units_frame':request['units_frame'],
         'execution_receipt':{'reference':'synthetic-example-result.json#capture','sha256':sha(encoded(capture))},
         'qualification_profile':{'reference':'synthetic-example-input.json#policy','sha256':sha(encoded(policy))},
         'artifacts':[{'sha256':sha(report),'byte_count':len(report)}]}
     comparison=compare_normalized(packet,normalized_rows(sha(report)),evidence)
-    assert comparison['state']=='comparison_passed_unreviewed' and len(comparison['comparisons'])==30
-    assert comparison['licensed_execution_verified'] is False
+    require(comparison['state']=='comparison_passed_unreviewed' and len(comparison['comparisons'])==30, "check failed: comparison['state']=='comparison_passed_unreviewed' and len(comparison['comparisons'])==30")
+    require(comparison['licensed_execution_verified'] is False, "check failed: comparison['licensed_execution_verified'] is False")
     result={'scope':'synthetic only; no native geometry/format/execution qualification',
         'packet':packet,'approval_preview':preview,'capture':capture,'comparison':comparison,
         'implementation_hashes':{p.name:sha(p.read_bytes()) for p in sorted((ROOT/'src/digitalmodel/solvers/ghs').glob('*.py'))}}
@@ -109,7 +115,8 @@ def main():
     (OUTPUT/'synthetic-normalized.csv').write_bytes(report)
     (OUTPUT/'synthetic-geometry-placeholder.txt').write_bytes(GEOMETRY)
     (OUTPUT/'runfile-preview.txt').write_bytes(preview_runfile())
-    dest=ROOT/'docs/domains/ghs/2026-09-11-m1-synthetic.html';dest.parent.mkdir(parents=True,exist_ok=True)
+    dest=ROOT/'docs/domains/ghs/2026-09-11-m1-synthetic.html'
+    dest.parent.mkdir(parents=True,exist_ok=True)
     dest.write_text(report_html(comparison),encoding='utf-8')
     print(json.dumps({'comparisons':30,'state':comparison['state'],'native_execution':False,
                       'packet_sha256':packet['packet_sha256']}))

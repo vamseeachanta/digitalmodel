@@ -6,7 +6,9 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from digitalmodel.common import validate
 
 from digitalmodel.hydrodynamics.diffraction.assumption_ledger import (
     AssumptionLedger,
@@ -141,7 +143,37 @@ class PrincipalDimensions(BaseModel):
     beam: float = Field(gt=0)
     draft: float = Field(gt=0)
     displacement_t: Optional[float] = Field(default=None, gt=0)
-    block_coefficient: Optional[float] = Field(default=None, gt=0)
+    #: Cb is a ratio of the hull volume to its L x B x T box, so 0 < Cb <= 1
+    #: (as HullProfile.validate_block_coefficient). A percent typed as Cb is refused.
+    block_coefficient: Optional[float] = Field(default=None, gt=0, le=1.0)
+
+    @field_validator("loa", "length_bp", "beam", "draft", "displacement_t", mode="before")
+    @classmethod
+    def _check_positive(cls, value: Any, info: Any) -> Any:
+        """Real, finite and > 0; None only where the field is optional.
+
+        Booleans, NumPy booleans, masked entries, timedelta, datetime, complex
+        values and text are refused (pydantic's lax float would coerce True to 1.0).
+        """
+        if value is None:
+            return value
+        try:
+            return validate.positive(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
+    @field_validator("block_coefficient", mode="before")
+    @classmethod
+    def _check_block_coefficient(cls, value: Any) -> Any:
+        """Real and finite, in (0, 1]; None means not supplied."""
+        if value is None:
+            return value
+        try:
+            return validate.in_range(
+                "block_coefficient", value, 0.0, 1.0, low_inclusive=False
+            )
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     @model_validator(mode="after")
     def check_length_available(self) -> "PrincipalDimensions":
@@ -154,6 +186,21 @@ class PrincipalDimensions(BaseModel):
         return self.length_bp if self.length_bp is not None else self.loa
 
 
+INERTIA_ESTIMATE_TAG = "uncited-estimate:vessel.inertia"
+
+
+class MissingInertiaError(ValueError):
+    """The mesh alone cannot establish the requested mass properties."""
+
+    def __init__(self, missing: list[str], message: str | None = None):
+        self.missing = missing
+        super().__init__(
+            message
+            or "A mesh cannot establish " + ", ".join(missing)
+            + ". Supply these inputs or set estimate_inertia=True for an uncited estimate."
+        )
+
+
 class ResolverInputs(BaseModel):
     """Inputs accepted by the inverse resolver."""
 
@@ -163,6 +210,7 @@ class ResolverInputs(BaseModel):
     partial_spec: Optional[dict[str, Any]] = None
     hull_id: Optional[str] = None
     inertia_mode: str = "free_floating"
+    estimate_inertia: bool = Field(default=False, strict=True)
 
 
 class ResolverConfig(BaseModel):
@@ -436,8 +484,20 @@ def _resolve_inertia(
 
     vessel = _nested(data, "vessel")
     inertia = _nested(vessel, "inertia")
+    # Treat YAML null the same as omission for optional template fields.
+    inertia = vessel["inertia"] = {k: v for k, v in inertia.items() if v is not None}
     inertia.setdefault("mode", inputs.inertia_mode)
-    if dims is None and _inertia_needs_dimensions(inertia):
+    missing = _missing_explicit_inertia(inertia)
+    if missing and not inputs.estimate_inertia:
+        raise MissingInertiaError(missing)
+    if missing:
+        metadata = _nested(data, "metadata")
+        tags = metadata.get("tags", [])
+        if not isinstance(tags, list):
+            raise ValueError("metadata.tags must be a list")
+        if INERTIA_ESTIMATE_TAG not in tags:
+            metadata["tags"] = [*tags, INERTIA_ESTIMATE_TAG]
+    if missing and dims is None:
         geometry = _nested(vessel, "geometry")
         dims = _derive_dimensions_from_mesh(geometry["mesh_file"], geometry, ledger)
 
@@ -446,16 +506,25 @@ def _resolve_inertia(
         # user-supplied mass never triggers a spurious DATABASE_LOOKUP record
         # (keeps the "detailed run -> empty ledger" contract intact even when
         # dimensions happen to also be supplied).
-        lookup_values = _lookup_values(dims, hull_lookup, config, ledger)
+        # The spec's density (resolved by _resolve_environment, which runs
+        # first), not the config default: a fresh-water spec must not get a
+        # seawater mass. Read it through EnvironmentSpec so a density written
+        # as text ("1.025e3", which PyYAML leaves as a string) is coerced the
+        # same way the final spec will carry it.
+        rho = validate.positive(
+            "environment.water_density",
+            EnvironmentSpec.model_validate(data["environment"]).water_density,
+        )
+        lookup_values = _lookup_values(dims, hull_lookup, config, ledger, rho)
         mass, source, confidence, reference, basis = _mass_from_sources(
-            dims, lookup_values, config
+            dims, lookup_values, config, rho
         )
         inertia["mass"] = mass
         ledger.record(
             "vessel.inertia.mass",
             mass,
             source,
-            basis,
+            "uncited estimate: " + basis,
             confidence,
             reference=reference,
             impact=5,
@@ -469,7 +538,7 @@ def _resolve_inertia(
             "vessel.inertia.centre_of_gravity",
             cog,
             AssumptionSource.ESTIMATED_FROM_DATA,
-            "Empirical CoG from principal dimensions",
+            "uncited estimate: Empirical CoG from principal dimensions",
             Confidence.MEDIUM,
             reference="estimate_cog_from_dimensions",
             impact=5,
@@ -483,7 +552,7 @@ def _resolve_inertia(
             "vessel.inertia.radii_of_gyration",
             radii,
             AssumptionSource.ESTIMATED_FROM_DATA,
-            "Empirical radii from principal dimensions",
+            "uncited estimate: Empirical radii from principal dimensions",
             Confidence.MEDIUM,
             reference="estimate_radii_of_gyration_from_dimensions",
             impact=5,
@@ -514,18 +583,22 @@ def _resolve_inertia(
             "vessel.inertia.inertia_tensor",
             inertia["inertia_tensor"],
             AssumptionSource.ESTIMATED_FROM_DATA,
-            "Diagonal inertia tensor estimated from empirical radii",
+            "uncited estimate: Diagonal inertia tensor estimated from empirical radii",
             Confidence.MEDIUM,
             reference="estimate_radii_of_gyration_from_dimensions",
             impact=5,
         )
     if inertia["mode"] == "free_floating" and "cog_z" not in inertia:
-        inertia["cog_z"] = inertia["centre_of_gravity"][2]
+        cog = inertia["centre_of_gravity"]
+        if not isinstance(cog, (tuple, list)) or len(cog) != 3:
+            raise ValueError("centre_of_gravity must have three coordinates")
+        inertia["cog_z"] = cog[2]
+        prefix = "uncited estimate: " if "vessel.inertia.centre_of_gravity" in missing else ""
         ledger.record(
             "vessel.inertia.cog_z",
             inertia["cog_z"],
             AssumptionSource.ESTIMATED_FROM_DATA,
-            "Derived from centre_of_gravity z coordinate",
+            prefix + "Derived from centre_of_gravity z coordinate",
             Confidence.MEDIUM,
             reference="centre_of_gravity",
             impact=3,
@@ -534,12 +607,17 @@ def _resolve_inertia(
     VesselSpec.model_validate(vessel)
 
 
-def _inertia_needs_dimensions(inertia: dict[str, Any]) -> bool:
-    if "mass" not in inertia or "centre_of_gravity" not in inertia:
-        return True
-    if inertia.get("mode", "free_floating") == "free_floating":
-        return "radii_of_gyration" not in inertia or "cog_z" not in inertia
-    return "radii_of_gyration" not in inertia and "inertia_tensor" not in inertia
+def _missing_explicit_inertia(inertia: dict[str, Any]) -> list[str]:
+    missing = [
+        f"vessel.inertia.{key}" for key in ("mass", "centre_of_gravity")
+        if inertia.get(key) is None
+    ]
+    if inertia.get("radii_of_gyration") is None:
+        if inertia["mode"] == "free_floating":
+            missing.append("vessel.inertia.radii_of_gyration")
+        elif inertia.get("inertia_tensor") is None:
+            missing.append("vessel.inertia.radii_of_gyration or inertia_tensor")
+    return missing
 
 
 def _lookup_values(
@@ -547,7 +625,21 @@ def _lookup_values(
     hull_lookup: Any,
     config: ResolverConfig,
     ledger: AssumptionLedger,
+    rho: float,
 ) -> dict[str, Any] | None:
+    """Mass from the nearest hull, or None to fall through to the estimate.
+
+    ``rho`` is the spec's water density in kg/m^3 (finite, > 0); ``dims`` has
+    passed PrincipalDimensions validation (finite, > 0, Cb in (0, 1]).
+
+    Built-in hulls (source ``builtin``) carry an assumed block coefficient, so
+    their mass is that Cb times rho times the *target* L x B x T; the result never
+    exceeds the target's own box. A built-in without a Cb (a semi-submersible,
+    whose L x B x T box encloses open water) has no mass to give: the caller must
+    supply displacement_t or block_coefficient, otherwise MissingInertiaError.
+    Other records give their displacement unscaled, as before.
+    """
+    rho = validate.positive("water_density", rho)
     if dims is None:
         return None
     from digitalmodel.hydrodynamics.hull_library.lookup import (
@@ -573,7 +665,17 @@ def _lookup_values(
     )
     entry = match.matched_entry
     displacement_t = _entry_value(entry, "displacement_t")
+    builtin = match.source == "builtin"
+    cb = _entry_value(entry, "block_coefficient") if builtin else None
     if displacement_t is None:
+        if builtin and dims.displacement_t is None and dims.block_coefficient is None:
+            raise MissingInertiaError(
+                ["vessel.inertia.mass"],
+                f"The nearest built-in hull {match.hull_id} is a semi-submersible: "
+                "its L x B x T box encloses open water, so no box-based mass "
+                "estimate applies. Supply dimensions.displacement_t, "
+                "dimensions.block_coefficient or vessel.inertia.mass.",
+            )
         return None
     ledger.record(
         "vessel.hull_lookup",
@@ -584,10 +686,21 @@ def _lookup_values(
         reference=match.hull_id,
         impact=2,
     )
+    if builtin and cb is not None:
+        return {
+            "mass": float(cb) * rho * dims.length * dims.beam * dims.draft,
+            "confidence": confidence,
+            "reference": match.hull_id,
+            "basis": (
+                f"Mass = assumed Cb {float(cb):g} of built-in hull {match.hull_id} "
+                "x water density x target L x B x T"
+            ),
+        }
     return {
         "mass": float(displacement_t) * 1000.0,
         "confidence": confidence,
         "reference": match.hull_id,
+        "basis": "Mass from gated nearest-neighbour hull lookup",
     }
 
 
@@ -595,14 +708,39 @@ def _mass_from_sources(
     dims: PrincipalDimensions | None,
     lookup_values: dict[str, Any] | None,
     config: ResolverConfig,
+    rho: float,
 ) -> tuple[float, AssumptionSource, Confidence, str | None, str]:
+    """Mass in kg; ``rho`` is the spec's water density (kg/m^3, finite, > 0).
+
+    The supplied-Cb route uses ``rho``; the 0.65 fallback estimate keeps the
+    config density, as on main.
+    """
+    rho = validate.positive("water_density", rho)
+    # A displacement or Cb the caller supplied wins over any hull record.
+    if dims is not None and dims.displacement_t is not None:
+        return (
+            float(dims.displacement_t) * 1000.0,
+            AssumptionSource.USER_SUPPLIED,
+            Confidence.HIGH,
+            "dimensions.displacement_t",
+            "Mass from supplied displacement_t",
+        )
+    if dims is not None and dims.block_coefficient is not None:
+        return (
+            dims.block_coefficient * rho
+            * dims.length * dims.beam * dims.draft,
+            AssumptionSource.ESTIMATED_FROM_DATA,
+            Confidence.MEDIUM,
+            "dimensions.block_coefficient",
+            "Mass = supplied Cb x water density x L x B x T",
+        )
     if lookup_values is not None:
         return (
             lookup_values["mass"],
             AssumptionSource.DATABASE_LOOKUP,
             lookup_values["confidence"],
             lookup_values["reference"],
-            "Mass from gated nearest-neighbour hull lookup",
+            lookup_values["basis"],
         )
     if dims is None:
         raise ValueError("dimensions are required to estimate mass")
@@ -750,6 +888,8 @@ def _deep_copy(data: dict[str, Any]) -> dict[str, Any]:
 
 
 __all__ = [
+    "MissingInertiaError",
+    "INERTIA_ESTIMATE_TAG",
     "ASSUMPTION_CONTROLLED_FIELDS",
     "OUTCOME_DESCRIPTIONS",
     "OUTCOME_REQUIREMENTS",

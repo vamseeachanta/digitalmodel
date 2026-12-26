@@ -1,0 +1,1 @@
+- Add API RP 1111 (2009) wall-sizing terms (`subsea.pipeline.api_rp_1111_wall_sizing`) and ASME B31.4/B31.8 pipeline stresses (`subsea.pipeline.asme_b31_pipeline_stress`): hoop stress forms, a wall inverse whose result passes the forward check on both sides of D/t = 30, restrained longitudinal stress and a plane-stress Tresca envelope, with tests.

@@ -8,7 +8,7 @@
 > check. The retirement note below remains in force for pre-commit.
 
 > **Retired as a repository gate on 2026-10-03.** Under the owner's decision in
-> [workspace-hub issue 3936](https://github.com/vamseeachanta/workspace-hub/issues/3936),
+> workspace-hub issue 3936,
 > legal/identifier scans and the supporting census no longer run in pre-commit
 > or CI. The historical gate instructions below are superseded. Existing scanner
 > modules remain available to preserve sanitizer redaction consumers and tests;
@@ -138,8 +138,8 @@ assertion are all blocked on external provisioning that has not started. The CI
 job prints an `UNAUTHENTICATED` banner and is not a required status check —
 this repository defines none.
 
-### Known remaining gap
+### Former gap, now closed
 
-The gitleaks hook in `.pre-commit-config.yaml` still passes
-`--config ../.gitleaks.toml`, which has the same unresolvable relative path as
-the hook removed in this pass. It is recorded here rather than changed silently.
+The gitleaks hook in `.pre-commit-config.yaml` once passed
+`--config ../.gitleaks.toml`, an unresolvable relative path. It now passes
+`--config .gitleaks.toml`, so this gap is closed.

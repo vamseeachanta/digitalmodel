@@ -273,19 +273,18 @@ class TestMooringRouter:
         line = result["lines"][0]
         assert line["properties"]["EndAConnection"] == "Fixed"
 
-    def test_anchor_at_or_above_surface_is_refused(self):
-        """A mooring anchor z is global; 0.178 is a riser seabed height (#3988)."""
+    def test_anchor_level_is_left_to_the_project_datum(self):
+        """The endpoint does not know WaterSurfaceZ; ProjectInputSpec checks z (#3988).
+
+        test_mooring_host_objects covers the surface and seabed checks with
+        shifted datums. The endpoint itself still refuses nonfinite values.
+        """
         from pydantic import ValidationError
 
-        with pytest.raises(ValidationError, match="at or above the water surface"):
-            MooringEndpoint(type="anchor", position=[800.0, 0.0, 0.178])
-
-    def test_anchor_exactly_at_surface_is_refused(self):
-        """z = 0 is the boundary: the mean water level is not a mooring anchor (#3988)."""
-        from pydantic import ValidationError
-
-        with pytest.raises(ValidationError, match="at or above the water surface"):
-            MooringEndpoint(type="anchor", position=[800.0, 0.0, 0.0])
+        end = MooringEndpoint(type="anchor", position=[800.0, 0.0, 5.0])
+        assert end.position[2] == 5.0
+        with pytest.raises(ValidationError, match="finite"):
+            MooringEndpoint(type="anchor", position=[800.0, 0.0, float("nan")])
 
     def test_anchor_just_below_surface_is_accepted(self):
         end = MooringEndpoint(type="anchor", position=[800.0, 0.0, -1e-6])

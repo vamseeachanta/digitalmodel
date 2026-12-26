@@ -65,6 +65,8 @@ def test_profiles_and_mode_values(results, index):
             assert len(run["modes"]) == settings["n_modes"]
             assert run["modes"][-1]["Vr_hi"] < 1
             peak = math.exp(-0.15 * math.pi**2 * env["mass_ratio"] * env["damping_ratio"])
+            # The steady-current in-line band applies only for Ks <= 1.8 (#5718).
+            assert math.pi**2 * env["mass_ratio"] * env["damping_ratio"] <= 1.8
             for n, mode in enumerate(run["modes"], 1):
                 check_mode(mode, n, length, od, bore, mass, tension, speeds, peak)
 
@@ -85,7 +87,9 @@ def check_mode(mode, n, length, od, bore, mass, tension, speeds, peak):
     low, high = min(speeds) / (beam * od), max(speeds) / (beam * od)
     assert [mode["Vr_lo"], mode["Vr_hi"]] == pytest.approx([low, high], rel=1e-10)
     cf = max(3, low) <= min(16, high)
-    il = max(1, low) <= min(3.5, high)
+    # DNV-RP-C205 (October 2010) Sec. 9.6.3.2, p. 94: steady-current in-line band
+    # 1.0 to 4.5; every worked case has Ks well below the 1.8 limit (#5718).
+    il = max(1, low) <= min(4.5, high)
     assert (mode["cf_lock_in"], mode["il_lock_in"]) == (cf, il)
     vr = max(low, min(high, 6 if cf else 2.25))
     if cf or il:
@@ -136,11 +140,11 @@ def test_report_criteria_and_schematics(results):
     assert source[18:21] == [
         "CF_LOCK_IN_VR_LOW_MASS_RATIO: Band = (3.0, 16.0)  # risers, pipelines, submerged members",
         "CF_LOCK_IN_VR_HIGH_MASS_RATIO: Band = (4.0, 8.0)  # wind exposed structures",
-        "IL_LOCK_IN_VR: Band = (1.0, 3.5)"]
+        "IL_LOCK_IN_VR: Band = (1.0, 4.5)"]
     workflow = (builder.ROOT / builder.WORKFLOW).read_text(encoding="utf-8").splitlines()
-    assert workflow[24].startswith("CF_LOCK_IN_VR = CF_LOCK_IN_VR_LOW_MASS_RATIO")
+    assert workflow[28].startswith("CF_LOCK_IN_VR = CF_LOCK_IN_VR_LOW_MASS_RATIO")
     assert f"{builder.BANDS}:19-21" in report
-    assert "[3, 16]" in report and "[1, 3.5]" in report and "endpoints included" in report
+    assert "[3, 16]" in report and "[1, 4.5]" in report and "Ks <= 1.8" in report and "endpoints included" in report
     assert "Fatigue damage from VIV is not established" in report and "cited S-N curve" in report
     assert report.index("## Reproduce") < report.index("## Run-it-yourself prompt")
     for case in results:

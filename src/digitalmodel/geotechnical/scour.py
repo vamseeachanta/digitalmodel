@@ -162,8 +162,7 @@ def critical_sediment_motion(
     ):
         # Positive finite quantities are the domain of the cited equations,
         # not an empirical sediment-size range or an acceptance limit.
-        if not math.isfinite(value) or value <= 0.0:
-            raise ValueError(f"{name} must be positive and finite")
+        _positive(name, value)
     if sediment_density_kg_m3 <= water_density_kg_m3:
         raise ValueError("sediment_density_kg_m3 must exceed water_density_kg_m3")
 
@@ -185,14 +184,26 @@ def critical_sediment_motion(
     )
 
 
+def _real(name: str, value: float) -> None:
+    """Refuse a boolean, a non-number (F27) or an integer too large for a float (F28)."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number")
+    try:
+        float(value)
+    except OverflowError as exc:  # F28: an integer too large for a float
+        raise ValueError(f"{name} must be representable as a float") from exc
+
+
 def _positive(name: str, value: float) -> None:
     """Enforce a mathematical positive finite domain, not a design limit."""
+    _real(name, value)
     if not math.isfinite(value) or value <= 0.0:
         raise ValueError(f"{name} must be positive and finite")
 
 
 def _velocity(name: str, value: float) -> None:
     """Inputs are magnitudes; signed components need a separate flow model."""
+    _real(name, value)
     if not math.isfinite(value) or value < 0.0:
         raise ValueError(f"{name} must be nonnegative and finite")
 
@@ -248,7 +259,8 @@ def _motion(
             _positive(name, value)
     missing = [name for name, value in inputs.items() if value is None]
     if missing:
-        return None, "NOT_EVALUATED", "Missing motion inputs: " + ", ".join(missing)
+        # F29: end the sentence so a later reason clause does not run into the list.
+        return None, "NOT_EVALUATED", "Missing motion inputs: " + ", ".join(missing) + "."
     critical = critical_current_velocity(**inputs)
     status = "AT_OR_ABOVE_THRESHOLD" if current >= critical else "BELOW_THRESHOLD"
     return critical, status, "Current motion only; local scour is not established."
@@ -277,6 +289,7 @@ def pipeline_scour_depth(
     _positive("sediment_d50_mm", sediment_d50_mm)
     _velocity("current_velocity_ms", current_velocity_ms)
     _velocity("wave_orbital_velocity_ms", wave_orbital_velocity_ms)
+    _real("burial_ratio", burial_ratio)
     if not math.isfinite(burial_ratio) or not 0.0 <= burial_ratio <= 1.0:
         raise ValueError("burial_ratio must be finite and in [0, 1]")
     if wave_period_s is not None:
@@ -386,13 +399,6 @@ def monopile_scour_depth_hec18(
     correction may apply (section 7.4, p. 7.10). This interface cannot
     resolve that case without bed grain size and raises ValueError.
     """
-    for name, value in (
-        ("pile_diameter_m", pile_diameter_m),
-        ("water_depth_m", water_depth_m),
-        ("current_velocity_ms", current_velocity_ms),
-    ):
-        if isinstance(value, bool) or not isinstance(value, Real):
-            raise TypeError(f"{name} must be a real number in the indicated SI unit")
     _positive("pile_diameter_m", pile_diameter_m)
     _positive("water_depth_m", water_depth_m)
     _velocity("current_velocity_ms", current_velocity_ms)
@@ -509,3 +515,85 @@ def rock_armour_thickness(
         stability_status=status,
         reason=reason,
     )
+
+
+def post_scour_vertical_stress_kpa(
+    *,
+    depth_below_scour_base_m: float,
+    effective_unit_weight_kn_m3: float,
+    scour_depth_m: float,
+    pile_diameter_m: float,
+    top_width_m: float | None,
+    radial_steps: int = 200,
+    angular_steps: int = 180,
+) -> float:
+    """Vertical effective stress (kPa) in the soil at the pile face below scour.
+
+    The scoured soil is removed. The remaining soil is then loaded only by
+    what is left of the original overburden, as set out below.
+
+    General scour (``top_width_m=None``): the whole layer of thickness
+    ``scour_depth_m`` is removed, so sigma'v = gamma' z', with z' the depth
+    below the new seabed.
+
+    Local scour: a conical hole around a pile of diameter D, ``scour_depth_m``
+    deep at the pile face and reaching the original seabed ``top_width_m``
+    from the pile face (Shen et al. 2023, J. Mar. Sci. Eng. 11, 183, Fig. 5b
+    and Table 4; no flat bottom). The soil left above the scour base acts as a
+    surcharge q(r) = gamma' Sd min((r - D/2)/Sw, 1) on the base plane, and
+    q = 0 inside the pile. The stress it adds at the pile face, depth z'
+    below the base, is the Boussinesq point-load solution integrated over the
+    plane (Boussinesq 1885; public form in Poulos and Davis, Elastic Solutions
+    for Soil and Rock Mechanics, 1974, eq. 2.1):
+    d sigma_z = 3 q dA z'^3 / (2 pi rho^5).
+    Polar coordinates centred on the point with w = 1 - (1 + (s/z')^2)^-1.5
+    map the kernel to a unit measure, so midpoint quadrature in w and angle
+    is smooth. sigma'v = gamma' z' + that surcharge stress.
+
+    This is an elastic half-space stress estimate. Stress history (unloading
+    leaves the soil overconsolidated), arching and the stiffness of the pile
+    are NOT_EVALUATED. Quadrature counts are numerical controls only.
+    """
+    for name, value in (
+        ("depth_below_scour_base_m", depth_below_scour_base_m),
+        ("scour_depth_m", scour_depth_m),
+    ):
+        if not math.isfinite(value) or value < 0.0:
+            raise ValueError(f"{name} must be nonnegative and finite")
+    _positive("effective_unit_weight_kn_m3", effective_unit_weight_kn_m3)
+    _positive("pile_diameter_m", pile_diameter_m)
+    z = float(depth_below_scour_base_m)
+    gamma = float(effective_unit_weight_kn_m3)
+    if top_width_m is None or scour_depth_m == 0.0:
+        return gamma * z
+    _positive("top_width_m", top_width_m)
+    if (
+        isinstance(radial_steps, bool) or isinstance(angular_steps, bool)
+        or not isinstance(radial_steps, int) or not isinstance(angular_steps, int)
+        or radial_steps < 1 or angular_steps < 1
+    ):
+        raise ValueError("quadrature step counts must be positive integers")
+    if z == 0.0:
+        # The surcharge is continuous and zero at the pile face, so the
+        # Boussinesq stress tends to its local value of zero.
+        return 0.0
+    radius = pile_diameter_m / 2.0
+    full = gamma * scour_depth_m
+
+    def surcharge(r: float) -> float:
+        if r <= radius:
+            return 0.0
+        return full * min((r - radius) / top_width_m, 1.0)
+
+    total = 0.0
+    for i in range(radial_steps):
+        w = (i + 0.5) / radial_steps
+        s = z * math.sqrt((1.0 - w) ** (-2.0 / 3.0) - 1.0)
+        ring = 0.0
+        for j in range(angular_steps):
+            psi = 2.0 * math.pi * (j + 0.5) / angular_steps
+            # The point lies on the pile face at (radius, 0) in plan.
+            r = math.hypot(radius + s * math.cos(psi), s * math.sin(psi))
+            ring += surcharge(r)
+        total += ring / angular_steps
+    return gamma * z + total / radial_steps

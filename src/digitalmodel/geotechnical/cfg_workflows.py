@@ -97,10 +97,19 @@ class AnchorCapacityWorkflow:
             suction_design["factor_of_safety"] = fos
             design["suction_anchor"] = suction_design
 
+        if not design:
+            # #2141: an empty set of checks is not a pass.
+            raise ValueError(
+                "anchor_capacity requires drag_anchor or suction_anchor input"
+            )
         statuses = [item.get("status") for item in design.values()]
-        design["status"] = (
-            "PASS" if all(status == "PASS" for status in statuses) else "FAIL"
-        )
+        if "FAIL" in statuses:
+            design["status"] = "FAIL"
+        elif all(status == "PASS" for status in statuses):
+            design["status"] = "PASS"
+        else:
+            # A missing demand leaves that check unevaluated, not failed.
+            design["status"] = "NOT_EVALUATED"
         payload = {**workflow_cfg, "results": results, "design": design}
         payload["summary_json"] = str(
             _write_summary(

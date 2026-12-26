@@ -1,0 +1,1 @@
+- Add closed-form beam reactions, moments and deflections for 13 AISC beam-diagram cases (digitalmodel.structural.beam_formulas).

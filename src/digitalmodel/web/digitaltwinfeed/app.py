@@ -1,4 +1,5 @@
 import logging
+import os
 from digitalmodel.web.digitaltwinfeed.basic_auth import warn_if_basic_auth_closed
 
 from flask import Flask, redirect, render_template, request, url_for
@@ -121,7 +122,9 @@ def blog():
 
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    # The Werkzeug debugger runs arbitrary code, so it is opt-in and the
+    # development server binds to loopback only (#2453).
+    app.run(host="127.0.0.1", debug=os.environ.get("DIGITALTWINFEED_DEBUG") == "1")
 else:
     gunicorn_logger = logging.getLogger('gunicorn.error')
     app.logger.handlers = gunicorn_logger.handlers

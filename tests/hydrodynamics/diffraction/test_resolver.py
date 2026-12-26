@@ -129,7 +129,7 @@ def test_barebones_mesh_water_depth_resolves_and_ledgers(tmp_path: Path) -> None
 
     spec, ledger = resolve(
         Outcome.SHIP_RAOS,
-        ResolverInputs(mesh_file=str(mesh), water_depth=50.0),
+        ResolverInputs(estimate_inertia=True, mesh_file=str(mesh), water_depth=50.0),
         hull_lookup=FakeLookup(0.1),
     )
 
@@ -145,6 +145,7 @@ def test_partial_dimensions_avoid_mesh_dimension_derivation(tmp_path: Path) -> N
     spec, ledger = resolve(
         "ship_raos",
         ResolverInputs(
+            estimate_inertia=True,
             dimensions=PrincipalDimensions(loa=20.0, beam=5.0, draft=2.0),
             mesh_file=str(mesh),
             water_depth=80.0,
@@ -188,12 +189,12 @@ def test_lookup_threshold_falls_through_below_near_threshold(
 
     _, high_ledger = resolve(
         Outcome.SHIP_RAOS,
-        ResolverInputs(dimensions=dims, mesh_file=str(mesh), water_depth=50.0),
+        ResolverInputs(estimate_inertia=True, dimensions=dims, mesh_file=str(mesh), water_depth=50.0),
         hull_lookup=FakeLookup(0.99),
     )
     _, low_ledger = resolve(
         Outcome.SHIP_RAOS,
-        ResolverInputs(dimensions=dims, mesh_file=str(mesh), water_depth=50.0),
+        ResolverInputs(estimate_inertia=True, dimensions=dims, mesh_file=str(mesh), water_depth=50.0),
         hull_lookup=FakeLookup(0.1),
     )
 
@@ -243,6 +244,7 @@ def test_inertia_mode_free_floating_vs_explicit(tmp_path: Path) -> None:
     free_spec, free_ledger = resolve(
         Outcome.SHIP_RAOS,
         ResolverInputs(
+            estimate_inertia=True,
             dimensions=dims,
             mesh_file=str(mesh),
             water_depth=50.0,
@@ -253,6 +255,7 @@ def test_inertia_mode_free_floating_vs_explicit(tmp_path: Path) -> None:
     explicit_spec, explicit_ledger = resolve(
         Outcome.SHIP_RAOS,
         ResolverInputs(
+            estimate_inertia=True,
             dimensions=dims,
             mesh_file=str(mesh),
             water_depth=50.0,
@@ -299,6 +302,7 @@ def test_explicit_inertia_tensor_origin_is_centre_of_mass(tmp_path: Path) -> Non
     spec, _ = resolve(
         Outcome.SHIP_RAOS,
         ResolverInputs(
+            estimate_inertia=True,
             dimensions=PrincipalDimensions(loa=100.0, beam=20.0, draft=10.0),
             mesh_file=str(mesh),
             water_depth=100.0,
@@ -342,7 +346,7 @@ def test_ledger_travels_through_run_entrypoints(tmp_path: Path) -> None:
     mesh = _write_open_box_mesh(tmp_path / "box.gdf")
     spec, ledger = resolve(
         Outcome.SHIP_RAOS,
-        ResolverInputs(mesh_file=str(mesh), water_depth=50.0),
+        ResolverInputs(estimate_inertia=True, mesh_file=str(mesh), water_depth=50.0),
         hull_lookup=FakeLookup(0.1),
     )
     assert len(ledger) > 0
@@ -373,6 +377,7 @@ def test_mesh_units_symmetry_and_draft_use_waterline(tmp_path: Path) -> None:
     spec, ledger = resolve(
         Outcome.SHIP_RAOS,
         ResolverInputs(
+            estimate_inertia=True,
             mesh_file=str(mesh),
             water_depth=50.0,
             partial_spec={
@@ -403,6 +408,7 @@ def test_mesh_dimension_derivation_fail_closed(tmp_path: Path) -> None:
         resolve(
             Outcome.SHIP_RAOS,
             ResolverInputs(
+                estimate_inertia=True,
                 mesh_file=str(mesh),
                 water_depth=50.0,
                 partial_spec={
@@ -451,7 +457,7 @@ def test_assumption_controlled_manifest_is_ledgered(tmp_path: Path) -> None:
     mesh = _write_box_mesh(tmp_path / "box.gdf")
     _, ledger = resolve(
         Outcome.QTF,
-        ResolverInputs(mesh_file=str(mesh), water_depth=50.0),
+        ResolverInputs(estimate_inertia=True, mesh_file=str(mesh), water_depth=50.0),
         hull_lookup=FakeLookup(0.1),
     )
 
@@ -480,7 +486,7 @@ def test_outcome_requirements_are_data_driven(tmp_path: Path) -> None:
     mesh = _write_box_mesh(tmp_path / "box.gdf")
     spec, _ = resolve(
         Outcome.QTF,
-        ResolverInputs(mesh_file=str(mesh), water_depth=50.0),
+        ResolverInputs(estimate_inertia=True, mesh_file=str(mesh), water_depth=50.0),
         hull_lookup=FakeLookup(0.1),
     )
 
@@ -495,7 +501,7 @@ def test_mean_drift_outcome_sets_solve_type(tmp_path: Path) -> None:
     mesh = _write_box_mesh(tmp_path / "box.gdf")
     spec, ledger = resolve(
         Outcome.MEAN_DRIFT,
-        ResolverInputs(mesh_file=str(mesh), water_depth=50.0),
+        ResolverInputs(estimate_inertia=True, mesh_file=str(mesh), water_depth=50.0),
         hull_lookup=FakeLookup(0.1),
     )
     assert spec.solver_options.solve_type == "mean_drift"
@@ -508,7 +514,7 @@ def test_diagonal_qtf_outcome_enables_qtf(tmp_path: Path) -> None:
     mesh = _write_box_mesh(tmp_path / "box.gdf")
     spec, _ = resolve(
         Outcome.DIAGONAL_QTF,
-        ResolverInputs(mesh_file=str(mesh), water_depth=50.0),
+        ResolverInputs(estimate_inertia=True, mesh_file=str(mesh), water_depth=50.0),
         hull_lookup=FakeLookup(0.1),
     )
     assert spec.solver_options.solve_type == "diagonal_qtf"
@@ -519,7 +525,7 @@ def test_full_qtf_outcome_enables_qtf(tmp_path: Path) -> None:
     mesh = _write_box_mesh(tmp_path / "box.gdf")
     spec, ledger = resolve(
         "full_qtf",  # string form also accepted
-        ResolverInputs(mesh_file=str(mesh), water_depth=50.0),
+        ResolverInputs(estimate_inertia=True, mesh_file=str(mesh), water_depth=50.0),
         hull_lookup=FakeLookup(0.1),
     )
     assert spec.solver_options.solve_type == "full_qtf"
@@ -533,7 +539,7 @@ def test_legacy_qtf_outcome_unchanged(tmp_path: Path) -> None:
     mesh = _write_box_mesh(tmp_path / "box.gdf")
     spec, _ = resolve(
         Outcome.QTF,
-        ResolverInputs(mesh_file=str(mesh), water_depth=50.0),
+        ResolverInputs(estimate_inertia=True, mesh_file=str(mesh), water_depth=50.0),
         hull_lookup=FakeLookup(0.1),
     )
     assert spec.solver_options.qtf_calculation is True
@@ -545,3 +551,39 @@ def test_every_outcome_has_requirements_and_description() -> None:
         assert outcome in OUTCOME_DESCRIPTIONS, outcome
     # The solve-type-driven outcomes are a subset of the full set.
     assert set(OUTCOME_SOLVE_TYPE).issubset(set(Outcome))
+
+
+def test_partial_inertia_stops_before_lookup_or_mesh_read():
+    from digitalmodel.hydrodynamics.diffraction.resolver import MissingInertiaError
+
+    inputs = ResolverInputs(mesh_file="absent.gdf", water_depth=50,
+                            partial_spec={"vessel": {"inertia": {"mass": 82000}}})
+    with pytest.raises(MissingInertiaError) as error:
+        resolve("ship_raos", inputs)
+    assert error.value.missing == [
+        "vessel.inertia.centre_of_gravity", "vessel.inertia.radii_of_gyration"
+    ]
+
+
+def test_explicit_free_floating_inputs_skip_estimation():
+    inertia = {"mass": 82000, "centre_of_gravity": [5, 0, -1],
+               "radii_of_gyration": [1.291, 2.944, 3.109]}
+    spec, ledger = resolve("ship_raos", ResolverInputs(
+        mesh_file="absent.gdf", water_depth=50, partial_spec={"vessel": {"inertia": inertia}}
+    ))
+    assert spec.vessel.inertia.cog_z == -1
+    assert not any(r.field in {"vessel.principal_dimensions", "vessel.hull_lookup"}
+                   for r in ledger)
+
+
+def test_opt_in_records_basis_without_mutating_template(tmp_path):
+    template = {"metadata": {"tags": ["box"]}}
+    spec, ledger = resolve("ship_raos", ResolverInputs(
+        estimate_inertia=True, water_depth=50, partial_spec=template,
+        mesh_file=str(_write_box_mesh(tmp_path / "box.gdf")),
+    ), hull_lookup=FakeLookup(0.1))
+    assert template["metadata"]["tags"] == ["box"]
+    assert spec.metadata.tags == ["box", "uncited-estimate:vessel.inertia"]
+    rows = [r for r in ledger if r.field.startswith("vessel.inertia.")]
+    assert len(rows) == 4
+    assert all(r.basis.startswith("uncited estimate") for r in rows)

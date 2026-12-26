@@ -1,4 +1,8 @@
-"""Native parallel OrcaFlex runner: N worker processes, one licence and one solver thread each.
+"""Native parallel OrcaFlex runner: N worker processes, one licence per worker.
+
+Each model requests one native thread by default. The process count times
+the configured threads per model must fit the host CPU count. This limits
+requested solver threads and does not measure process-tree CPU usage.
 
 No queue service. The caller passes a list of cases and an *adapter* (``"module:attribute"``) that
 knows how to build a text-YAML model for a case and what to extract from the result. Per case, a
@@ -6,16 +10,21 @@ worker:
 
 1. builds the model (``adapter.build(case, model_dir) -> master.yml``) and hashes the input
    (the selected relative master path, every model file and the canonical case JSON);
-2. loads it with one solver thread, applies ``adapter.prepare(model, case)`` if present, and solves
+2. loads it with the requested solver thread count, applies ``adapter.prepare(model, case)`` if present, and solves
    statics (``adapter.statics(model, case)`` if present, else ``CalculateStatics``) and, for
    ``analysis == "dynamics"``, the simulation;
 3. saves the result (``.sim``), **reopens it** and verifies its state (static state, or a completed
    simulation that reached its stop time) - plan Section 8 "reopen-and-verify";
 4. extracts the required channels from the *reopened* result (``adapter.extract``) to a compact
    JSON results file with its SHA-256;
-5. records timings per step, CPU time, the OrcaFlex DLL version and the digests.
+5. records timings per step, CPU time, the configured pin, the OrcaFlex DLL version and the digests;
+   for dynamics also ``simulated_s`` (``CurrentTime - StartTime`` after the run, finite and positive)
+   and ``wall_s_per_simulated_s``; ``sim_sha256`` is the digest of the saved end image.
 
 The ``.sim`` file is kept locally (referenced by its digest) or deleted after verification.
+A failed attempt deletes nothing: its built model and any partial ``.sim`` move to
+``<out_dir>/failed/<case>/attempt-<n>`` (``failed_evidence`` in the ledger record) before a retry rebuilds
+``work/<case>``.
 
 Retry policy (owner decision W306): at most ``max_attempts`` per case, and only for infrastructure
 faults (licence, file I/O, a result that will not reopen); never for statics divergence, a failed or
@@ -44,7 +53,10 @@ from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 from typing import Any, Iterable
 
+from digitalmodel.common.validate import finite, positive
+
 from .qa_admission import AdmissionContext, AdmissionRefused
+from .resource_audit import evaluate_budget
 
 DEFAULT_MAX_WORKERS = 57  # owner decision W325: 90 % of the 64 cores of the licensed host
 ANALYSES = ("statics", "dynamics")
@@ -106,27 +118,36 @@ class BatchGuard:
                 self.stop_reason = self.stop_reason or f"more than 5 % of the batch failed ({self.failed} cases)"
 
 
-def resolve_workers(max_workers: int | None, n_cases: int) -> int:
-    """Worker count for a batch of ``n_cases``.
-
-    ``None`` means the default: ``DEFAULT_MAX_WORKERS`` capped at the cores of
-    this host, so the default never raises on a smaller machine (#4957). An
-    explicit ``max_workers`` above the cores still raises in ``check_workers``.
-    """
-    # #5364: refuse NaN and values with no physical meaning.
-    v = float(n_cases)
-    if not (math.isfinite(v) and v >= 0 and float(v).is_integer()):
+def resolve_workers(max_workers: int | None, n_cases: int, *, threads: int = 1) -> int:
+    """Fit the default pool to the native budget and refuse excess demand."""
+    if type(n_cases) is not int or n_cases < 0:
         raise ValueError(f"n_cases must be a whole number >= 0, got {n_cases!r}")
+    if type(threads) is not int or threads < 1:
+        raise ValueError("threads must be a positive integer")
+    ceiling = os.cpu_count() or 1
     if max_workers is None:
-        max_workers = min(DEFAULT_MAX_WORKERS, os.cpu_count() or 1)
-    return check_workers(min(max_workers, max(1, n_cases)))
+        max_workers = min(DEFAULT_MAX_WORKERS, max(1, ceiling // threads))
+    if type(max_workers) is not int or max_workers < 1:
+        raise ValueError("max_workers must be a positive integer")
+    workers = check_workers(min(max_workers, max(1, n_cases)))
+    if evaluate_budget(workers, threads, ceiling)["status"] != "WITHIN_BUDGET":
+        raise ValueError(f"{workers} workers x {threads} threads exceed {ceiling} host CPUs")
+    return workers
 
 
 def check_workers(n: int) -> int:
     ceiling = os.cpu_count() or 1
-    if not 1 <= int(n) <= ceiling:
+    if type(n) is not int or not 1 <= n <= ceiling:
         raise ValueError(f"max_workers must be 1..{ceiling} (cores on this host), got {n}")
-    return int(n)
+    return n
+
+
+def _check_threads(model, record: dict, phase: str) -> None:
+    """Check OrcFxAPI.Model.threadCount before each native operation."""
+    actual = model.threadCount
+    record.setdefault("observed_threads", {})[phase] = actual
+    if type(actual) is not int or actual != record["threads"]:
+        raise CaseFailed("thread_mismatch", f"{phase}: requested {record['threads']} threads, got {actual}")
 
 
 def check_cases(cases: Iterable[dict], *, qa: AdmissionContext | None = None,
@@ -172,6 +193,40 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+_REFERENCE_LINE = re.compile(
+    r"^[ \t]*(?:-[ \t]+)?(BaseFile|IncludeFile|RestartingFrom)[ \t]*:[ \t]*(.*?)[ \t]*$")
+
+
+def _check_reference_closure(root: Path, files: list[Path]) -> None:
+    """Refuse file references that leave ``root`` or name no file below it.
+
+    The scan is textual so it also covers YAML that a safe loader would refuse.
+    Quoted values are unquoted; empty values and comments are ignored.
+    """
+    base = root.resolve()
+    for path in files:
+        if path.suffix.lower() not in (".yml", ".yaml"):
+            continue
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
+        for number, line in enumerate(text.splitlines(), 1):
+            match = _REFERENCE_LINE.match(line)
+            if not match:
+                continue
+            key, value = match.groups()
+            value = value.split(" #", 1)[0].strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+                value = value[1:-1]
+            if not value or value.startswith("#"):
+                continue
+            target = (path.parent / value.replace("\\", "/")).resolve()
+            where = f"{path.relative_to(root).as_posix()}:{number}"
+            if not target.is_relative_to(base):
+                raise ValueError(f"{where}: {key} {value!r} resolves outside the model folder; "
+                                 "the referenced input would not enter the input digest")
+            if not target.is_file():
+                raise ValueError(f"{where}: {key} {value!r} names no file in the model folder")
+
+
 def input_digest(master: Path, case: dict) -> str:
     """SHA-256 over the selected relative master path, all model files and case JSON.
 
@@ -179,14 +234,20 @@ def input_digest(master: Path, case: dict) -> str:
     Every file below that folder follows, sorted by relative path, regardless of
     type (YAML, CSV, external-function or hydrodynamic data). The canonical case
     JSON is appended last. Absolute preparation and worker paths do not participate.
+
+    A ``BaseFile``, ``IncludeFile`` or ``RestartingFrom`` reference in any YAML file
+    must resolve to a file inside that folder; otherwise the referenced input would
+    load without entering the digest, so ``ValueError`` is raised (#2519).
     """
     master = Path(master)
     root = master.parent
+    files = sorted((q for q in root.rglob("*") if q.is_file()),
+                   key=lambda q: q.relative_to(root).as_posix())
+    _check_reference_closure(root, files)
     h = hashlib.sha256()
     h.update(json.dumps({"master": master.relative_to(root).as_posix()},
                         separators=(",", ":")).encode() + b"\n")
-    for p in sorted((q for q in root.rglob("*") if q.is_file()),
-                    key=lambda q: q.relative_to(root).as_posix()):
+    for p in files:
         h.update(f"{p.relative_to(root).as_posix()}:{sha256_file(p)}\n".encode())
     h.update(json.dumps(case, sort_keys=True, separators=(",", ":")).encode())
     return h.hexdigest()
@@ -220,10 +281,23 @@ def _api(pin: str, expected_dll: str):
     return ofx, ofx.DLLVersion()
 
 
+def _text(exc: BaseException) -> str:
+    """``str(exc)``, or a placeholder when that raises, so a consumed attempt keeps its record (#2128)."""
+    try:
+        return str(exc)
+    except Exception:  # noqa: BLE001 - the record must still be written
+        return "<unprintable exception>"
+
+
+def _describe(exc: BaseException, limit: int = 2000) -> str:
+    """``Type: text`` for a ledger record, cut to ``limit`` characters."""
+    return f"{type(exc).__name__}: {_text(exc)}"[:limit]
+
+
 def _is_licensing(ofx, exc: BaseException) -> bool:
     status = getattr(exc, "status", None)
     code = getattr(ofx, "stLicensingError", object())
-    return status == code or "licen" in str(exc).lower()
+    return status == code or "licen" in _text(exc).lower()
 
 
 def _is_io(ofx, exc: BaseException) -> bool:
@@ -261,6 +335,7 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
                            "input_sha256": None, "orcaflex_dll": None, "sim_sha256": None, "sim_bytes": None,
                            "sim_kept": None, "results_path": None, "results_sha256": None, "message": ""}
     rec["qa_evidence_sha256"] = qa_evidence_sha256
+    rec["pin"] = pin
     timings: dict[str, float] = {}
     t_all, cpu0 = time.perf_counter(), time.process_time()
     phase = "admission"
@@ -269,6 +344,7 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
     try:
         if not admitted_input_sha256 or not qa_evidence_sha256:
             raise AdmissionRefused("B1", "worker is missing parent admission identities")
+        resolve_workers(1, 1, threads=threads)
         phase = "load"
         ad = _adapter(adapter)
         if work.exists():
@@ -291,8 +367,8 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
             rec.update(status="version_drift", retry=False, message=f"DLL {dll} != pinned {expected_dll}")
             return rec
         t = time.perf_counter()
-        model = ofx.Model(str(master))
-        model.threadCount = threads
+        model = ofx.Model(str(master), threadCount=threads)
+        _check_threads(model, rec, "load")
         timings["load"] = time.perf_counter() - t
         phase = "prepare"
         if hasattr(ad, "prepare"):
@@ -300,6 +376,7 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
 
         phase = "statics"
         t = time.perf_counter()
+        _check_threads(model, rec, "statics")
         info = ad.statics(model, case) if hasattr(ad, "statics") else None
         if not hasattr(ad, "statics"):
             model.CalculateStatics()
@@ -308,10 +385,16 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
         if case["analysis"] == "dynamics":
             phase = "dynamics"
             t = time.perf_counter()
+            _check_threads(model, rec, "dynamics")
             model.RunSimulation()
             timings["dynamics"] = time.perf_counter() - t
             if model.state == ofx.ModelState.SimulationStoppedUnstable:
                 raise RuntimeError("simulation stopped unstable")
+            ts = model.simulationTimeStatus
+            simulated = positive("simulated duration (s)", finite("simulation CurrentTime (s)", ts.CurrentTime)
+                                 - finite("simulation StartTime (s)", ts.StartTime))
+            rec["simulated_s"] = simulated
+            rec["wall_s_per_simulated_s"] = timings["dynamics"] / simulated
 
         phase = "save"
         t = time.perf_counter()
@@ -323,7 +406,8 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
 
         phase = "reopen"
         t = time.perf_counter()
-        reopened = ofx.Model(str(sim))
+        reopened = ofx.Model(str(sim), threadCount=threads)
+        _check_threads(reopened, rec, "reopen")
         timings["reopen"] = time.perf_counter() - t
         phase = "verify"
         _verify(ofx, reopened, case["analysis"])
@@ -353,20 +437,43 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
             lic = ofx is not None and _is_licensing(ofx, exc)
             io = _is_io(ofx, exc)
             status, retry = fault_class(phase, licensing=lic, io_error=io)
-        rec.update(status=status, retry=retry, phase=phase, message=f"{type(exc).__name__}: {exc}"[:2000])
+        rec.update(status=status, retry=retry, phase=phase, message=_describe(exc))
     finally:
         timings["total"] = time.perf_counter() - t_all
         rec["timings_s"] = {k: round(v, 3) for k, v in timings.items()}
         rec["cpu_s"] = round(time.process_time() - cpu0, 3)
         rec["finished_utc"] = _utc()
-        if built and (not keep_sim or rec.get("status") != "ok"):
+        if built and rec.get("status") != "ok":
+            _keep_failed_evidence(out, work, cid, attempt, rec)
+        elif built and not keep_sim:
             shutil.rmtree(work / "model", ignore_errors=True)
-        if built and not keep_sim and rec.get("status") != "ok":  # a .sim saved before a later phase failed is not kept
-            try:
-                (work / f"{cid}.sim").unlink(missing_ok=True)
-            except OSError:
-                pass
     return rec
+
+
+def _keep_failed_evidence(out: Path, work: Path, cid: str, attempt: int, rec: dict) -> None:
+    """Move a failed attempt's built inputs and partial ``.sim`` to ``failed/<case>/attempt-<n>`` (#2124).
+
+    The next attempt rebuilds ``work/<case>``, so evidence left there would be erased. An existing
+    folder for the same attempt is not overwritten (``attempt-<n>.1``, ``.2`` ...). If a folder check or
+    the move fails with any error, the evidence stays in ``work/<case>`` and the error is recorded; nothing
+    is deleted and nothing raises, so the consumed attempt keeps its record (#2128).
+    """
+    try:
+        if not work.exists():
+            return
+        base = out / "failed" / cid
+        dest = base / f"attempt-{attempt}"
+        n = 0
+        while dest.exists():
+            n += 1
+            dest = base / f"attempt-{attempt}.{n}"
+        base.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(work), str(dest))
+    except Exception as exc:  # noqa: BLE001 - keep the record; the evidence stays where it was
+        rec["failed_evidence"] = work.relative_to(out).as_posix()
+        rec["failed_evidence_error"] = _describe(exc, 500)
+        return
+    rec["failed_evidence"] = dest.relative_to(out).as_posix()
 
 
 def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: dict, pin: str = "11.6",
@@ -375,7 +482,8 @@ def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: d
 
     The ``.sim`` must still carry the digest of ``ledger_record`` and the DLL must equal the recorded one. The new
     results go to ``results/<case>.<tag>.json`` and a successful ledger record (``event`` = ``tag``, with the original
-    input digest and solver version) is appended, so the latest ok record points at the new results."""
+    input digest and solver version) is appended, so the latest ok record points at the new results. If that
+    append fails, the record is returned with ``ledger_error`` instead of raising."""
     out = Path(out_dir)
     cid = case["case_id"]
     rec = {k: ledger_record.get(k) for k in ("case_id", "attempt", "analysis", "input_sha256", "orcaflex_dll",
@@ -390,7 +498,9 @@ def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: d
         ofx, dll = _api(pin, expected_dll)
         if dll != ledger_record["orcaflex_dll"]:
             raise RuntimeError(f"DLL {dll} != recorded {ledger_record['orcaflex_dll']}")
-        model = ofx.Model(str(sim))
+        resolve_workers(1, 1, threads=rec["threads"])
+        model = ofx.Model(str(sim), threadCount=rec["threads"])
+        _check_threads(model, rec, "reextract")
         _verify(ofx, model, case["analysis"])
         channels = _adapter(adapter).extract(model, case)
         del model
@@ -406,8 +516,11 @@ def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: d
         rec.update(status="extraction_failed", message=f"{type(exc).__name__}: {exc}"[:2000])
     rec["timings_s"] = {"reextract": round(time.perf_counter() - t0, 3)}
     rec["finished_utc"] = _utc()
-    with (out / "ledger.jsonl").open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(rec, sort_keys=True) + "\n")
+    try:
+        with (out / "ledger.jsonl").open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(rec, sort_keys=True) + "\n")
+    except Exception as exc:  # noqa: BLE001 - the outcome is returned even without its ledger line
+        rec["ledger_error"] = f"{type(exc).__name__}: {exc}"[:2000]
     return rec
 
 
@@ -453,9 +566,12 @@ def run_cases(cases: Iterable[dict], *, adapter: str, out_dir: Path | str, max_w
     rule that trips leaves every case not yet submitted as ``not_run`` (running cases finish and are recorded).
     A retry joins the back of the queue. If the worker pool breaks (a worker process died), its in-flight cases
     are recorded as ``infra_fault`` attempts (retried within ``max_attempts``), nothing more is submitted to it,
-    and a new pool is started once they are drained; after ``MAX_POOL_RESTARTS`` restarts the batch stops."""
+    and a new pool is started once they are drained; after ``MAX_POOL_RESTARTS`` restarts the batch stops.
+    A ledger append or ``on_record`` failure is kept on the record (``ledger_error`` / ``callback_error``),
+    ends retries for that case and stops the batch; a stop-record write failure is returned as
+    ``stop_record_error``. None of these raise, so finished outcomes are never lost."""
     cases, bindings = check_cases(cases, qa=qa, expected_dll=expected_dll)
-    workers = resolve_workers(max_workers, len(cases))
+    workers = resolve_workers(max_workers, len(cases), threads=threads)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     ledger = out / "ledger.jsonl"
@@ -504,11 +620,21 @@ def run_cases(cases: Iterable[dict], *, adapter: str, out_dir: Path | str, max_w
                     rec = {"case_id": case["case_id"], "attempt": attempt, "status": "infra_fault", "retry": True,
                            "message": f"worker lost: {type(exc).__name__}: {exc}", "finished_utc": _utc()}
                 again = rec.get("retry") and attempt < max_attempts and guard.stop_reason is None
+                try:
+                    with ledger.open("a", encoding="utf-8") as fh:
+                        fh.write(json.dumps(rec, sort_keys=True) + "\n")
+                except Exception as exc:  # noqa: BLE001 - keep the outcome; no retry without its ledger line
+                    rec["ledger_error"] = f"{type(exc).__name__}: {exc}"[:2000]
+                    again = False
+                    guard.stop_reason = guard.stop_reason or f"ledger append failed: {rec['ledger_error']}"
                 guard.record(rec, final=not again)
-                with ledger.open("a", encoding="utf-8") as fh:
-                    fh.write(json.dumps(rec, sort_keys=True) + "\n")
                 if on_record is not None:
-                    on_record(rec)
+                    try:
+                        on_record(rec)
+                    except Exception as exc:  # noqa: BLE001 - the ledger line exists; stop the batch
+                        rec["callback_error"] = f"{type(exc).__name__}: {exc}"[:2000]
+                        again = False
+                        guard.stop_reason = guard.stop_reason or f"on_record callback failed: {rec['callback_error']}"
                 if again and guard.stop_reason is None:
                     queue.append((case, attempt + 1))
                 else:
@@ -516,7 +642,10 @@ def run_cases(cases: Iterable[dict], *, adapter: str, out_dir: Path | str, max_w
     finally:
         pool.shutdown(wait=not broken, cancel_futures=True)
     results = [final[c["case_id"]] for c in cases if c["case_id"] in final]
-    if stop_record_path is not None:
+    stop_error = None
+    try:
         write_stop_record(stop_record_path, guard.stop_reason, results)
+    except Exception as exc:  # noqa: BLE001 - the results are returned even without the stop record
+        stop_error = f"{type(exc).__name__}: {exc}"[:2000]
     return {"results": results, "stop_reason": guard.stop_reason, "workers": workers,
-            "wall_s": round(time.perf_counter() - t0, 3)}
+            "wall_s": round(time.perf_counter() - t0, 3), "stop_record_error": stop_error}

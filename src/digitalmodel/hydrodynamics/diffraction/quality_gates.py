@@ -1,16 +1,8 @@
 """Pre-solve mesh quality gates for diffraction packaging (#608).
 
-Bridges ``MeshPipeline`` (mesh loading) and ``GeometryQualityChecker``
-(quality analysis) into a gate with a calibrated blocking policy:
-
-- ``FAIL`` (fewer than 3 of 5 checks pass, or a blocking defect: failed
-  normal orientation, or an open edge off the waterline and the x=0/y=0
-  symmetry planes) **blocks** solve/package generation — the geometry is
-  unusable. Non-finite node coordinates raise ``ValueError``.
-- ``WARNING`` is reported but never blocks. Calibration note: legitimate
-  diffraction hull meshes are open at the waterline, so the watertightness
-  check fails them by design; small meshes also trip the panel-count check.
-  Such meshes score WARNING and must pass through.
+Zero-area panels, failed normal orientation, unreadable or malformed inputs
+and independent blocking curvature findings stop packaging. Screening limits,
+open edges and duplicate nodes give warnings regardless of the pass count.
 
 Reports are written machine-readably to ``mesh_quality_report.json`` in the
 package directory and surfaced human-readably by the CLI.
@@ -294,6 +286,7 @@ def run_mesh_quality_gate(
     mesh_path: Path,
     label: str = "mesh",
     *,
+    checker: GeometryQualityChecker | None = None,
     curvature: bool = True,
     hull_type: str | None = None,
     lref: float | None = None,
@@ -364,7 +357,8 @@ def run_mesh_quality_gate(
                 f"{mesh_path.name}: mesh file could not be read: {exc.message}"
             ],
         )
-    checker = GeometryQualityChecker()
+    if checker is None:
+        checker = GeometryQualityChecker()
     with contextlib.redirect_stdout(io.StringIO()):
         report = checker.generate_report(
             str(mesh_path), mesh.vertices, mesh.panels
@@ -386,13 +380,15 @@ def run_mesh_quality_gate(
     curv_blocking = orient_blocking + curv_blocking
     curv_warnings = orient_warnings + curv_warnings
     if report.overall_status == "FAIL" or curv_blocking:
+        blocking = report.degenerate_issues + curv_blocking
+        if not report.normals_consistent:
+            blocking.extend(report.normal_issues)
         return QualityGateResult(
             label=label,
             mesh=mesh_path.name,
             status="FAIL",
-            blocking=(issues if report.overall_status == "FAIL" else [])
-            + curv_blocking,
-            warnings=curv_warnings,
+            blocking=blocking,
+            warnings=[issue for issue in issues if issue not in blocking] + curv_warnings,
             report=report,
             curvature=signature,
         )

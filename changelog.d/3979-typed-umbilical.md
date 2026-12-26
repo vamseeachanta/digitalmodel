@@ -1,0 +1,1 @@
+- The OrcaFlex typed riser example generates a 180 m dynamic umbilical from the illustrative library section and preserves its compression limit (#3979).

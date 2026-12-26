@@ -61,16 +61,31 @@ def _valid_wall(wall: float, od: float) -> bool:
     return math.isfinite(wall) and 0 < wall < od / 2
 
 
+def _check_wall(od: float, thickness: float) -> None:
+    """Refuse a wall the burst formulas cannot assess (#3323 F1).
+
+    A negative wall returned a negative burst pressure and a wall of OD/2
+    divided by zero; neither is a pipe.
+    """
+    if not (math.isfinite(od) and od > 0 and _valid_wall(thickness, od)):
+        raise ValueError(
+            f"burst pressure needs a finite OD > 0 and 0 < wall < OD/2, got OD {od!r}, wall {thickness!r}"
+        )
+
+
 def rp1111_burst_pressure(
     od: float, strength: float, transition: float, thickness: float
 ) -> float:
-    """API RP 1111 (2009) burst of wall ``thickness``; ``strength`` = f_d (SMYS + SMUS).
+    """f_d x P_b of wall ``thickness``; ``strength`` = f_d (SMYS + SMUS).
 
-    Equations (4) and (5) of Sec. 4.3.1 of the 4th edition (2009).
+    P_b is the minimum burst pressure of API RP 1111 (2009) Sec. 4.3.1,
+    Eqs. (4) and (5), which carry no design factor; folding f_d into
+    ``strength`` makes the result the factored product f_d x P_b (#3323).
 
     Thick-wall form 0.45 f_d (SMYS + SMUS) ln(D / (D - 2t)) for D/t <= the
     transition ratio, thin-wall form 0.90 f_d (SMYS + SMUS) t / (D - t) above.
     """
+    _check_wall(od, thickness)
     if od / thickness <= transition:
         return 0.45 * strength * math.log(od / (od - 2 * thickness))
     return 0.90 * strength * (thickness / (od - thickness))
@@ -100,6 +115,7 @@ def barlow_burst_pressure(
     Thin-wall form 2 t S / D for D/t >= the transition ratio, thick-wall form
     2 t S / (D - t) below it.
     """
+    _check_wall(od, thickness)
     if od / thickness >= transition:
         return 2 * thickness * stress_hoop / od + external_pressure
     return 2 * thickness * stress_hoop / (od - thickness) + external_pressure

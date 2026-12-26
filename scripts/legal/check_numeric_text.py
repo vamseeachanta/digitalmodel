@@ -19,10 +19,16 @@ by number at the place the number sits:
 * Numbers inside a string value (``"Lifter 5000"``) are compared per key as a
   multiset. A digit inside a word or a path (``run3``, ``<drive>\\9999 job``)
   is not a number, which is where a redaction legitimately removes digits.
-* A content hash is not a number: a string value under a key that names a
-  hash (``file_sha256``, ``md5``, ``digest``, ``checksum``) and a string of
-  40 or 64 hexadecimal digits are skipped. A number under such a key (a count
-  keyed ``.sha256``) is still compared.
+* A content hash is not a number. A string of exactly 40 or 64 hexadecimal
+  digits (SHA-1, SHA-256) with at least one letter a-f that does not also
+  read as a number (``0...01e3``) is skipped anywhere.
+  Under a hash key -- ``sha256``, ``sha1``, ``md5``, ``hash``, ``digest`` or
+  ``checksum``, alone or as the last ``_``-separated word (``file_sha256``)
+  -- a string of exactly 32, 40 or 64 hex digits is skipped even when it has
+  no letter, and so is a truncated hash of 8 to 64 hex digits with a letter
+  (``theta_hash``) that does not read as a number. Every other string is
+  compared, so ``"1.3 bar"`` under ``digester_pressure``, ``"2"`` under
+  ``.sha256`` and a 64-digit zero-padded count are still numbers.
 * A file that does not parse falls back to its ordered sequence of numeric
   tokens outside comment lines, which still fails on a swap or a deletion.
 
@@ -62,9 +68,16 @@ NUM = re.compile(
     r"(?<![A-Za-z0-9_.\\/-])[-+]?(?:\d[\d_]*\.[\d_]*|\.\d[\d_]*|\d[\d_]*)"
     r"(?:[eE][-+]?\d+)?(?![A-Za-z_\\/])"
 )
-#: A key that names a content hash, and a SHA-1 or SHA-256 hex digest.
-HASH_KEY = re.compile(r"sha256|sha1|md5|hash|digest|checksum", re.IGNORECASE)
-HEX_DIGEST = re.compile(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
+#: A key that names a content hash: the word alone or last after ``_``.
+HASH_KEY = re.compile(
+    r"(?:[A-Za-z0-9]+_)*(?:sha256|sha1|md5|hash|digest|checksum)", re.IGNORECASE
+)
+#: A SHA-1 or SHA-256 hex digest that cannot be a decimal number.
+HEX_DIGEST = re.compile(r"(?=[0-9]*[a-fA-F])(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})")
+#: Under a hash key only: a hex digest of MD5, SHA-1 or SHA-256 width, letters
+#: or not, and a truncated hash of 8 to 64 hex digits with a letter.
+KEYED_DIGEST = re.compile(r"[0-9a-fA-F]{32}|[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
+SHORT_DIGEST = re.compile(r"(?=[0-9]*[a-fA-F])[0-9a-fA-F]{8,64}")
 COMMENT = re.compile(r"(?m)^\s*#.*$")
 CELL_NUM = re.compile(r"\s*[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?\s*")
 #: The C parser when PyYAML has it: solver YAML runs to megabytes. It resolves
@@ -150,8 +163,14 @@ class Numbers:
         self.keys: dict[str, list[str]] = {}
         self.sequence: list[str] | None = None
 
-    def string(self, named: str, placed: str, s: str) -> None:
-        if HEX_DIGEST.fullmatch(s.strip()):
+    def string(self, named: str, placed: str, s: str, hash_key: bool = False) -> None:
+        t = s.strip()
+        if hash_key and KEYED_DIGEST.fullmatch(t):
+            return
+        # ``0...01e3`` is hex with a letter and also a number: a number wins.
+        if not CELL_NUM.fullmatch(t) and (
+            HEX_DIGEST.fullmatch(t) or (hash_key and SHORT_DIGEST.fullmatch(t))
+        ):
             return
         self.named.string(named, s)
         self.placed.string(placed, s)
@@ -160,13 +179,13 @@ class Numbers:
         self.named.fields[named] = value
         self.placed.fields[placed] = value
 
-    def walk(self, node, named: str, placed: str) -> None:
+    def walk(self, node, named: str, placed: str, hash_key: bool = False) -> None:
         if isinstance(node, bool) or node is None:
             return
         if isinstance(node, (int, float)):
             self.field(named, placed, _value(node))
         elif isinstance(node, str):
-            self.string(named, placed, node)
+            self.string(named, placed, node, hash_key)
         elif isinstance(node, dict):
             self.keys[placed] = [str(k) for k in node]
             for i, (k, v) in enumerate(node.items()):
@@ -178,9 +197,12 @@ class Numbers:
                     )
                 elif isinstance(k, str):
                     self.string(f"{named}/<key {key}>", f"{placed}/<key #{i}>", key)
-                if isinstance(v, str) and HASH_KEY.search(key):
-                    continue
-                self.walk(v, f"{named}/{key}", f"{placed}/#{i}")
+                self.walk(
+                    v,
+                    f"{named}/{key}",
+                    f"{placed}/#{i}",
+                    HASH_KEY.fullmatch(key) is not None,
+                )
         elif isinstance(node, (list, tuple)):
             for i, v in enumerate(node):
                 self.walk(v, f"{named}/[{i}]", f"{placed}/[{i}]")

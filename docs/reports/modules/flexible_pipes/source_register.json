@@ -1,0 +1,74 @@
+{
+  "revision": "C",
+  "runtime": "CPython 3.11",
+  "readiness": "synthetic arithmetic only",
+  "freshness": "Exact source SHA-256 equality on rebuild; no volatile metadata",
+  "units": [
+    "m",
+    "m^2",
+    "kg/m^3",
+    "kg/m"
+  ],
+  "sources": [
+    {
+      "id": "G",
+      "path": "examples/domains/subsea/flexible_pipe_geometry.md",
+      "use": "Synthetic inputs, circle geometry and independent hand calculation",
+      "sha256": "1310bc9f03c7cc40e329591bb4123b817c83d6d5e2d854c4354c65d51a85d06c"
+    },
+    {
+      "id": "E",
+      "path": "examples/domains/subsea/flexible_pipe_geometry.py",
+      "use": "Public build_section interface and explicit fluid densities",
+      "sha256": "d07d6b8fe6300b331565bbf86ee2764f14094a2a9e659cd98dad68ed01aaed54"
+    },
+    {
+      "id": "C",
+      "path": "src/digitalmodel/subsea/flexible_pipes/cross_section.py",
+      "use": "Geometry, full-wall mass and section interfaces",
+      "sha256": "5e63a6787ad294859a6a680184f11e90df45fc9cb18429449a37dbd4a2ac74ff"
+    },
+    {
+      "id": "D",
+      "path": "src/digitalmodel/subsea/flexible_pipes/design_checks_17J.py",
+      "use": "Interface map only; no standard design limits qualified",
+      "sha256": "6e1c6c805057fbad05be396237d44a84aba58097a3e4b21f408f0728b2f8e2e1"
+    },
+    {
+      "id": "B",
+      "path": "src/digitalmodel/subsea/flexible_pipes/bend_stiffener.py",
+      "use": "Interface map only; no sizing qualified",
+      "sha256": "3c891014b742c9d4a48144760e96a97f148692c6df9c22778adde3939b8e0551"
+    },
+    {
+      "id": "I",
+      "path": "src/digitalmodel/subsea/flexible_pipes/__init__.py",
+      "use": "Public exports and deferred methods",
+      "sha256": "788e54ebf5754030bcead4f6b39768046fee62a581589b9afadefb452d700899"
+    },
+    {
+      "id": "T",
+      "path": "tests/reporting/test_flexible_pipes_module_report.py",
+      "use": "Independent oracle, rebuild and stale-calculation tests",
+      "sha256": "e656620aa86cce1293eed24a4963d9c74c4178d5279ccf81f73d8188a67d08b2"
+    },
+    {
+      "id": "L",
+      "path": "docs/api/cfd/turbulent-flat-plate-verification.html",
+      "use": "Existing report layout only",
+      "sha256": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25"
+    },
+    {
+      "id": "P",
+      "path": "docs/api/_assets/brand.css",
+      "use": "Existing palette only",
+      "sha256": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a"
+    },
+    {
+      "id": "R",
+      "path": "docs/reports/modules/flexible_pipes/build_report.py",
+      "use": "Report generation and comparison criterion",
+      "sha256": "6968e705ccb739455380655486d45cd89a50e32b080859ecf1650680c1d178e1"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+- Reel-lay: tube moment-curvature for an elastic-perfectly-plastic section (closed form and annulus integration) with elastic springback residual curvature, first slice of #5870.

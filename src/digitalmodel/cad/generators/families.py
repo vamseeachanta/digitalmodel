@@ -544,6 +544,74 @@ def pipe_run_volume(od, points, bore=0.0, bend_radii=0.0):
 
 # ---------------------------------------------------------------- registry
 
+# ---------------------------------------------------------------- L bracket (#5906)
+
+
+def _l_bracket_check(length, width, thickness, flange_height, flange_thickness, fillet_r):
+    """Refuse an L bracket that cannot be built: non-finite or non-positive sizes, or a root
+    fillet that does not fit between the arm top and the flange top or along the arm."""
+    vals = dict(length=length, width=width, thickness=thickness, flange_height=flange_height,
+                flange_thickness=flange_thickness)
+    for name, v in vals.items():
+        v = float(v)
+        if not (math.isfinite(v) and v > 0):
+            raise ValueError(f"{name} must be finite and > 0, got {v!r}")
+    r = float(fillet_r)
+    if not (math.isfinite(r) and r >= 0):
+        raise ValueError(f"fillet_r must be finite and >= 0, got {fillet_r!r}")
+    if flange_height <= thickness:
+        raise ValueError("flange_height must exceed the arm thickness")
+    if r >= flange_height - thickness or r >= length:
+        raise ValueError("fillet_r must be smaller than flange_height - thickness and than length")
+
+
+def l_bracket_profile(length, width, thickness, flange_height, flange_thickness, fillet_r=0.0):
+    """Closed (x, z) outline of the L bracket, counter-clockwise, as a list of segments.
+
+    Each segment is ``("line", p0, p1)`` or ``("arc", p0, centre, p1)`` (a quarter circle).
+    The flange (wall plate) occupies x in [-flange_thickness, 0], z in [0, flange_height];
+    the arm occupies x in [0, length], z in [0, thickness]; the concave root corner at
+    (0, thickness) carries a fillet of radius ``fillet_r``. The solid is this outline
+    extruded along +y by ``width``. Shared by the build123d solid and the gmsh mesher.
+    """
+    _l_bracket_check(length, width, thickness, flange_height, flange_thickness, fillet_r)
+    L, t, h, tf, r = length, thickness, flange_height, flange_thickness, fillet_r
+    segs = [("line", (-tf, 0.0), (L, 0.0)), ("line", (L, 0.0), (L, t))]
+    if r > 0:
+        segs += [("line", (L, t), (r, t)), ("arc", (r, t), (r, t + r), (0.0, t + r)),
+                 ("line", (0.0, t + r), (0.0, h))]
+    else:
+        segs += [("line", (L, t), (0.0, t)), ("line", (0.0, t), (0.0, h))]
+    segs += [("line", (0.0, h), (-tf, h)), ("line", (-tf, h), (-tf, 0.0))]
+    return segs
+
+
+def l_bracket(length, width, thickness, flange_height, flange_thickness, fillet_r=0.0):
+    """L bracket: a wall flange and a cantilever arm, one extruded outline (see
+    ``l_bracket_profile``). Fixed face x = -flange_thickness, arm tip face x = length,
+    width along +y from y = 0. Generic proportions, not taken from a standard."""
+    b = _b3d()
+    edges = []
+    for seg in l_bracket_profile(length, width, thickness, flange_height, flange_thickness, fillet_r):
+        if seg[0] == "line":
+            (x0, z0), (x1, z1) = seg[1], seg[2]
+            edges.append(b.Edge.make_line(b.Vector(x0, 0, z0), b.Vector(x1, 0, z1)))
+        else:
+            (x0, z0), (cx, cz), (x1, z1) = seg[1], seg[2], seg[3]
+            a = math.radians(-45.0)  # arc midpoint, bisecting the quarter circle towards the corner
+            mid = b.Vector(cx + fillet_r * math.sin(a), 0, cz + fillet_r * -math.cos(a))
+            edges.append(b.Edge.make_three_point_arc(b.Vector(x0, 0, z0), mid, b.Vector(x1, 0, z1)))
+    face = b.Face(b.Wire(edges))
+    return b.extrude(face, amount=width, dir=(0, 1, 0))
+
+
+def l_bracket_volume(length, width, thickness, flange_height, flange_thickness, fillet_r=0.0):
+    """Flange plus arm plus the root fillet fill, (r^2 - pi r^2 / 4), times the width."""
+    _l_bracket_check(length, width, thickness, flange_height, flange_thickness, fillet_r)
+    area = flange_thickness * flange_height + length * thickness + fillet_r ** 2 * (1 - math.pi / 4)
+    return area * width
+
+
 GENERATORS = {
     "weld_neck_flange": (weld_neck_flange, weld_neck_flange_volume),
     "plate_flange": (plate_flange, plate_flange_volume),
@@ -556,6 +624,7 @@ GENERATORS = {
     "padeye": (padeye, padeye_volume),
     "clamp_segment": (clamp_segment, clamp_segment_volume),
     "pipe_run": (pipe_run, pipe_run_volume),
+    "l_bracket": (l_bracket, l_bracket_volume),
 }
 
 

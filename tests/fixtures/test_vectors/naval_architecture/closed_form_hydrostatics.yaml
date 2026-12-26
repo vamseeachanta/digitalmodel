@@ -1,0 +1,517 @@
+# ABOUTME: Closed-form V-prism hydrostatics, wall-sided trim and tank free surface, form coefficients and
+# ABOUTME: weight-moment corrections at chosen inputs (Rawson and Tupper 2001; PNA 1988); #161
+source_type: literature
+source_description: 'Closed-form naval-architecture relations: V-section prism hydrostatics upright and heeled (exact triangle
+  geometry), the wall-sided formula applied to box-barge trim and to liquid in a rectangular tank, coefficients of form, free-surface
+  correction and weight-moment, list and GZ corrections. Formulas follow Rawson and Tupper (2001) and PNA Vol. I (1988). Inputs
+  are synthetic test choices, not values printed in the sources. Outputs are the formulas evaluated in double precision with
+  Python math (comparator class closed-form). Neither the formulas nor the outputs were taken from digitalmodel code.'
+extracted_date: '2026-12-23'
+category: naval_architecture
+subcategory: closed_form_hydrostatics
+worked_examples:
+- id: vprism_upright_1
+  description: V-section prism 60 m long, apex on the keel, deck 8 m above it with half-breadth 6 m, level keel at 5 m draft
+    in 1.025 t/m^3 water
+  provenance_type: closed_form_evaluation
+  source: Rawson, K. J. and Tupper, E. C., Basic Ship Theory, 5th ed., Vol. 1, Butterworth-Heinemann, 2001; triangle area
+    and centroid from elementary geometry
+  source_version: 5th edition (2001), Vol. 1
+  source_section: Metacentric radius BM = I/V of the waterplane about its centroidal axis (Rawson and Tupper ch. 4, metacentre;
+    chapter and equation number not confirmed against a copy). For a triangular section of half-angle tan a = b/D the waterline
+    breadth is 2 T tan a, the section area T^2 tan a and its centroid 2T/3 above the apex. MCT 1 cm = W BM_L / (100 L) and
+    TPC = rho A_WP / 100 follow the engine's documented definitions (GM_L taken as BM_L), which match Rawson and Tupper ch.
+    3 and 4 in form.
+  formula: t = b/D; B_wl = 2 T t; V = L T^2 t; KB = 2T/3; BM_T = (L B_wl^3/12)/V = 2 T t^2/3; BM_L = (B_wl L^3/12)/V = L^2/(6T);
+    KM = KB + BM_T; W = rho V; MCT = W BM_L/(100 L); TPC = rho L B_wl/100
+  inputs:
+    length: 60.0
+    depth: 8.0
+    deck_half_breadth: 6.0
+    draft: 5.0
+    density: 1.025
+  input_units:
+    length: m
+    depth: m
+    deck_half_breadth: m
+    draft: m
+    density: t/m^3
+  outputs:
+    displacement: 1153.125
+    km: 5.208333333333334
+    lcb: 30.0
+    lcf: 30.0
+    mct: 23.0625
+    tpc: 4.6125
+    kb: 3.3333333333333335
+    bm_t: 1.875
+    bm_l: 120.0
+  output_units:
+    displacement: t
+    km: m
+    lcb: m from aft end
+    lcf: m from aft end
+    mct: t m/cm
+    tpc: t/cm
+    kb: m
+    bm_t: m
+    bm_l: m
+  tolerance: 1.0e-10
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine integrates a planar-faced triangle mesh whose cut is exact
+    for this flat-sided body, so only double-precision rounding in the tetrahedron moment sums separates engine and formula;
+    1e-10 relative bounds it with margin.
+  use_as_test: true
+- id: vprism_upright_2
+  description: V-section prism 40 m long, apex on the keel, deck 6 m above it with half-breadth 3 m, level keel at 4 m draft
+    in 1.025 t/m^3 water
+  provenance_type: closed_form_evaluation
+  source: Rawson, K. J. and Tupper, E. C., Basic Ship Theory, 5th ed., Vol. 1, Butterworth-Heinemann, 2001; triangle area
+    and centroid from elementary geometry
+  source_version: 5th edition (2001), Vol. 1
+  source_section: Metacentric radius BM = I/V of the waterplane about its centroidal axis (Rawson and Tupper ch. 4, metacentre;
+    chapter and equation number not confirmed against a copy). For a triangular section of half-angle tan a = b/D the waterline
+    breadth is 2 T tan a, the section area T^2 tan a and its centroid 2T/3 above the apex. MCT 1 cm = W BM_L / (100 L) and
+    TPC = rho A_WP / 100 follow the engine's documented definitions (GM_L taken as BM_L), which match Rawson and Tupper ch.
+    3 and 4 in form.
+  formula: t = b/D; B_wl = 2 T t; V = L T^2 t; KB = 2T/3; BM_T = (L B_wl^3/12)/V = 2 T t^2/3; BM_L = (B_wl L^3/12)/V = L^2/(6T);
+    KM = KB + BM_T; W = rho V; MCT = W BM_L/(100 L); TPC = rho L B_wl/100
+  inputs:
+    length: 40.0
+    depth: 6.0
+    deck_half_breadth: 3.0
+    draft: 4.0
+    density: 1.025
+  input_units:
+    length: m
+    depth: m
+    deck_half_breadth: m
+    draft: m
+    density: t/m^3
+  outputs:
+    displacement: 328.0
+    km: 3.333333333333333
+    lcb: 20.0
+    lcf: 20.0
+    mct: 5.466666666666666
+    tpc: 1.64
+    kb: 2.6666666666666665
+    bm_t: 0.6666666666666666
+    bm_l: 66.66666666666667
+  output_units:
+    displacement: t
+    km: m
+    lcb: m from aft end
+    lcf: m from aft end
+    mct: t m/cm
+    tpc: t/cm
+    kb: m
+    bm_t: m
+    bm_l: m
+  tolerance: 1.0e-10
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine integrates a planar-faced triangle mesh whose cut is exact
+    for this flat-sided body, so only double-precision rounding in the tetrahedron moment sums separates engine and formula;
+    1e-10 relative bounds it with margin.
+  use_as_test: true
+- id: vprism_heel_kn_1
+  description: The 60 m V-section prism of vprism_upright_1 (deck half-breadth 6 m at 8 m) heeled 10 deg to starboard at its
+    level-keel displacement of 1153.125 t, G on the centreline at mid-length
+  provenance_type: closed_form_evaluation
+  source: 'Elementary plane geometry: the immersed section of a V-section prism heeled about its keel line is the triangle
+    bounded by the two hull sides and the inclined waterline; Rawson, K. J. and Tupper, E. C., Basic Ship Theory, 5th ed.,
+    Vol. 1, Butterworth-Heinemann, 2001'
+  source_version: 5th edition (2001), Vol. 1
+  source_section: Rays from the keel point along the sides, (+-t, 1) with t = b/D, meet the waterplane sin(phi) y + cos(phi)
+    z = d at s = d/(cos phi +- t sin phi). The triangle area s+ s- t is held at T^2 t, giving d. B is the triangle centroid
+    (vertex mean) and KN = B . (-cos phi, sin phi) in (y to port, z up), the righting lever about the keel (Rawson and Tupper
+    ch. 4, cross curves; chapter not confirmed against a copy). Valid while the deck edge is dry (starboard immersion s- below
+    D) and tan phi < 1/t; no wall-sided approximation is used.
+  formula: d = T sqrt(cos^2 phi - t^2 sin^2 phi); s+- = d/(cos phi +- t sin phi); P+ = s+ (t, 1); P- = s- (-t, 1); B = (P+
+    + P-)/3; KN = -B_y cos phi + B_z sin phi; V = L s+ s- t
+  inputs:
+    length: 60.0
+    depth: 8.0
+    deck_half_breadth: 6.0
+    level_draft: 5.0
+    heel: 10.0
+    displacement: 1153.125
+    lcg: 30.0
+    density: 1.025
+  input_units:
+    length: m
+    depth: m
+    deck_half_breadth: m
+    level_draft: m
+    heel: deg
+    displacement: t
+    lcg: m from aft end
+    density: t/m^3
+  outputs:
+    kn: 0.9124314514068401
+    plane_offset: 4.880791073148366
+    volume: 1125.0
+    buoyancy_y: -0.33354258382081464
+    buoyancy_z: 3.362869318562314
+    starboard_side_immersion: 5.711389145485101
+    trim_angle: 0.0
+  output_units:
+    kn: m
+    plane_offset: m
+    volume: m^3
+    buoyancy_y: m (port positive)
+    buoyancy_z: m
+    starboard_side_immersion: m
+    trim_angle: deg
+  tolerance: 1.0e-08
+  tolerance_kind: relative
+  absolute_tolerance:
+    trim_angle: 1.0e-09
+  tolerance_basis: Fixed before the engine was run. The engine solves the equilibrium iteratively to a relative volume tolerance
+    of 1e-11 and a lever tolerance of 1e-10 of the mesh diagonal (heeled_hydrostatics _VOLUME_TOL_REL, _LEVER_TOL_REL); 1e-8
+    relative bounds the propagated error with margin. The prism is symmetric fore and aft, so the free-trim angle is zero;
+    it is checked to 1e-9 deg absolute.
+  use_as_test: true
+- id: vprism_heel_kn_2
+  description: The 60 m V-section prism of vprism_upright_1 (deck half-breadth 6 m at 8 m) heeled 25 deg to starboard at its
+    level-keel displacement of 1153.125 t, G on the centreline at mid-length
+  provenance_type: closed_form_evaluation
+  source: 'Elementary plane geometry: the immersed section of a V-section prism heeled about its keel line is the triangle
+    bounded by the two hull sides and the inclined waterline; Rawson, K. J. and Tupper, E. C., Basic Ship Theory, 5th ed.,
+    Vol. 1, Butterworth-Heinemann, 2001'
+  source_version: 5th edition (2001), Vol. 1
+  source_section: Rays from the keel point along the sides, (+-t, 1) with t = b/D, meet the waterplane sin(phi) y + cos(phi)
+    z = d at s = d/(cos phi +- t sin phi). The triangle area s+ s- t is held at T^2 t, giving d. B is the triangle centroid
+    (vertex mean) and KN = B . (-cos phi, sin phi) in (y to port, z up), the righting lever about the keel (Rawson and Tupper
+    ch. 4, cross curves; chapter not confirmed against a copy). Valid while the deck edge is dry (starboard immersion s- below
+    D) and tan phi < 1/t; no wall-sided approximation is used.
+  formula: d = T sqrt(cos^2 phi - t^2 sin^2 phi); s+- = d/(cos phi +- t sin phi); P+ = s+ (t, 1); P- = s- (-t, 1); B = (P+
+    + P-)/3; KN = -B_y cos phi + B_z sin phi; V = L s+ s- t
+  inputs:
+    length: 60.0
+    depth: 8.0
+    deck_half_breadth: 6.0
+    level_draft: 5.0
+    heel: 25.0
+    displacement: 1153.125
+    lcg: 30.0
+    density: 1.025
+  input_units:
+    length: m
+    depth: m
+    deck_half_breadth: m
+    level_draft: m
+    heel: deg
+    displacement: t
+    lcg: m from aft end
+    density: t/m^3
+  outputs:
+    kn: 2.3495075758164776
+    plane_offset: 4.245373423114888
+    volume: 1125.0
+    buoyancy_y: -0.9332621206527579
+    buoyancy_z: 3.558021469136472
+    starboard_side_immersion: 7.203556445010223
+    trim_angle: 0.0
+  output_units:
+    kn: m
+    plane_offset: m
+    volume: m^3
+    buoyancy_y: m (port positive)
+    buoyancy_z: m
+    starboard_side_immersion: m
+    trim_angle: deg
+  tolerance: 1.0e-08
+  tolerance_kind: relative
+  absolute_tolerance:
+    trim_angle: 1.0e-09
+  tolerance_basis: Fixed before the engine was run. The engine solves the equilibrium iteratively to a relative volume tolerance
+    of 1e-11 and a lever tolerance of 1e-10 of the mesh diagonal (heeled_hydrostatics _VOLUME_TOL_REL, _LEVER_TOL_REL); 1e-8
+    relative bounds the propagated error with margin. The prism is symmetric fore and aft, so the free-trim angle is zero;
+    it is checked to 1e-9 deg absolute.
+  use_as_test: true
+- id: box_free_trim_wall_sided_1
+  description: Box barge 80 x 16 x 10 m at 4 m level draft (5248 t in 1.025 t/m^3 water), G moved forward so that it floats
+    at 2 deg trim by the head; G at keel height
+  provenance_type: closed_form_evaluation
+  source: Rawson, K. J. and Tupper, E. C., Basic Ship Theory, 5th ed., Vol. 1, Butterworth-Heinemann, 2001; Lewis, E. V. (ed.),
+    Principles of Naval Architecture, 2nd rev., Vol. I, Stability and Strength, SNAME, 1988
+  source_version: 5th edition (2001), Vol. 1; Second revision (1988), Vol. I
+  source_section: 'Wall-sided formula applied in the longitudinal plane: for a wall-sided body inclined by theta with no end
+    emerging or immersing past bottom or deck, B moves BM tan(theta) along and (BM/2) tan^2(theta) normal to the base, so
+    the lever about G is sin(theta) (GM + BM tan^2(theta)/2) (Rawson and Tupper ch. 4; PNA Vol. I ch. II, wall-sided formula;
+    chapter and equation numbers not confirmed against a copy). With KG = 0 the equilibrium LCG follows. Validity: (L/2) tan(theta)
+    = 1.397 m is below min(T, D - T) = 4 m.'
+  formula: BM_L = L^2/(12 T); KB = T/2; LCB = L/2 + BM_L tan(theta); z_B = KB + BM_L tan^2(theta)/2; LCG = L/2 + tan(theta)
+    (KB + BM_L (1 + tan^2(theta)/2)); trim_by_stern = -L tan(theta)
+  inputs:
+    length: 80.0
+    beam: 16.0
+    depth: 10.0
+    level_draft: 4.0
+    trim_by_head: 2.0
+    density: 1.025
+  input_units:
+    length: m
+    beam: m
+    depth: m
+    level_draft: m
+    trim_by_head: deg
+    density: t/m^3
+  outputs:
+    displacement: 5248.0
+    lcg: 44.72878310365116
+    trim_angle: 2.0
+    lcb: 44.6561025988997
+    buoyancy_z: 2.081297342793052
+    trim_by_stern: -2.793661559339818
+    draft_at_midship: 4.0
+  output_units:
+    displacement: t
+    lcg: m from aft end
+    trim_angle: deg (by the head)
+    lcb: m from aft end
+    buoyancy_z: m
+    trim_by_stern: m
+    draft_at_midship: m
+  tolerance: 1.0e-08
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine solves the equilibrium iteratively to a relative volume tolerance
+    of 1e-11 and a lever tolerance of 1e-10 of the mesh diagonal (heeled_hydrostatics _VOLUME_TOL_REL, _LEVER_TOL_REL); 1e-8
+    relative bounds the propagated error with margin. The engine is given LCG and returns the trim; the formula is given the
+    trim and returns LCG, so the comparison inverts the relation.
+  use_as_test: true
+- id: tank_level_rectangular_1
+  description: Rectangular tank 10 m long (x 20 to 30 m), 8 m wide (y -4 to 4 m), 5 m high (z 1 to 6 m), sounded at 2 m, level
+    attitude
+  provenance_type: closed_form_evaluation
+  source: Rawson, K. J. and Tupper, E. C., Basic Ship Theory, 5th ed., Vol. 1, Butterworth-Heinemann, 2001; prism volume and
+    second moment of a rectangle from elementary geometry
+  source_version: 5th edition (2001), Vol. 1
+  source_section: Free-surface inertia of a rectangular surface about its centreline i = l b^3 / 12 (Rawson and Tupper ch.
+    4, free surface effect; chapter and equation number not confirmed against a copy). Volume and centroid of a rectangular
+    prism are exact geometry.
+  formula: V = l b s; VCG = z0 + s/2; LCG = x_c; TCG = 0; ullage = h - s; i_t = l b^3/12; i_l = b l^3/12; FSM = rho i_t
+  inputs:
+    length: 10.0
+    breadth: 8.0
+    height: 5.0
+    bottom_z: 1.0
+    centre_x: 25.0
+    sounding: 2.0
+    density: 1.025
+  input_units:
+    length: m
+    breadth: m
+    height: m
+    bottom_z: m
+    centre_x: m
+    sounding: m
+    density: t/m^3
+  outputs:
+    volume: 160.0
+    vcg: 2.0
+    lcg: 25.0
+    tcg: 0.0
+    ullage: 3.0
+    i_t: 426.6666666666667
+    i_l: 666.6666666666666
+    fsm: 437.3333333333333
+  output_units:
+    volume: m^3
+    vcg: m
+    lcg: m from x = 0
+    tcg: m (port positive)
+    ullage: m
+    i_t: m^4
+    i_l: m^4
+    fsm: t m
+  tolerance: 1.0e-10
+  tolerance_kind: relative
+  absolute_tolerance:
+    tcg: 1.0e-09
+  tolerance_basis: Fixed before the engine was run. The engine integrates a planar-faced triangle mesh whose cut is exact
+    for this flat-sided body, so only double-precision rounding in the tetrahedron moment sums separates engine and formula;
+    1e-10 relative bounds it with margin. The zero TCG is checked to 1e-9 m absolute.
+  use_as_test: true
+- id: tank_heel_wall_sided_1
+  description: The tank of tank_level_rectangular_1 holding 160 m^3, heeled 15 deg to starboard; the free surface stays clear
+    of top and bottom
+  provenance_type: closed_form_evaluation
+  source: Rawson, K. J. and Tupper, E. C., Basic Ship Theory, 5th ed., Vol. 1, Butterworth-Heinemann, 2001; Lewis, E. V. (ed.),
+    Principles of Naval Architecture, 2nd rev., Vol. I, Stability and Strength, SNAME, 1988
+  source_version: 5th edition (2001), Vol. 1; Second revision (1988), Vol. I
+  source_section: 'The liquid in a rectangular tank is a wall-sided body, so its centroid moves along the heeled horizontal
+    by (i/v) sin(phi) (1 + tan^2(phi)/2), the wall-sided formula with BM = i/v (Rawson and Tupper ch. 4; PNA Vol. I ch. II;
+    chapter and equation numbers not confirmed against a copy). The inclined free surface is l by b/cos(phi). Validity: (b/2)
+    tan(phi) = 1.072 m is below the 2 m fill and the 3 m ullage.'
+  formula: i = l b^3/12; shift = (i/v) sin(phi) (1 + tan^2(phi)/2); M = rho v shift; FSM_eff = M / sin(phi) = rho i (1 + tan^2(phi)/2);
+    i_heeled = l (b/cos phi)^3/12
+  inputs:
+    length: 10.0
+    breadth: 8.0
+    volume: 160.0
+    heel: 15.0
+    density: 1.025
+  input_units:
+    length: m
+    breadth: m
+    volume: m^3
+    heel: deg
+    density: t/m^3
+  outputs:
+    shift: 0.7149606154487731
+    moment: 117.25354093359879
+    effective_fsm: 453.03289364642194
+    i_t_heeled: 473.43175079946064
+  output_units:
+    shift: m
+    moment: t m
+    effective_fsm: t m
+    i_t_heeled: m^4
+  tolerance: 1.0e-10
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine integrates a planar-faced triangle mesh whose cut is exact
+    for this flat-sided body, so only double-precision rounding in the tetrahedron moment sums separates engine and formula;
+    1e-10 relative bounds it with margin.
+  use_as_test: true
+- id: hull_coefficients_vprism_1
+  description: 'Form coefficients of the vprism_upright_1 body at 5 m draft: L 60 m, B_wl 7.5 m, V 1125 m^3, A_M 18.75 m^2,
+    A_WP 450 m^2'
+  provenance_type: closed_form_evaluation
+  source: Lewis, E. V. (ed.), Principles of Naval Architecture, 2nd rev., Vol. I, Stability and Strength, SNAME, 1988; triangle
+    and rectangle areas from elementary geometry
+  source_version: Second revision (1988), Vol. I
+  source_section: 'Coefficients of form C_B = V/(L B T), C_M = A_M/(B T), C_WP = A_WP/(L B), C_P = C_B/C_M, C_VP = C_B/C_WP
+    and the volumetric coefficient V/(L/10)^3 (PNA Vol. I ch. I, Ship Geometry, coefficients of form; chapter and page not
+    confirmed against a copy). For a triangular section and parallel body: C_B = C_M = C_VP = 1/2, C_WP = C_P = 1.'
+  formula: C_B = V/(L B T); C_M = A_M/(B T); C_WP = A_WP/(L B); C_P = C_B/C_M; C_VP = C_B/C_WP; C_V = V/(L/10)^3; W = C_B
+    L B T rho/1000
+  inputs:
+    length: 60.0
+    beam: 7.5
+    draft: 5.0
+    volume: 1125.0
+    midship_area: 18.75
+    waterplane_area: 450.0
+    density: 1025.0
+  input_units:
+    length: m
+    beam: m
+    draft: m
+    volume: m^3
+    midship_area: m^2
+    waterplane_area: m^2
+    density: kg/m^3
+  outputs:
+    cb: 0.5
+    cm: 0.5
+    cwp: 1.0
+    cp: 1.0
+    cvp: 0.5
+    volumetric: 5.208333333333333
+    displacement: 1153.125
+  output_units:
+    cb: '-'
+    cm: '-'
+    cwp: '-'
+    cp: '-'
+    cvp: '-'
+    volumetric: '-'
+    displacement: t
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine and the formula are the same finite sequence of products and
+    quotients, so only double-precision rounding separates them; 1e-12 relative bounds it.
+  use_as_test: true
+- id: free_surface_correction_customary_1
+  description: 4000 LT ship, KG 18 ft, KM 22 ft, one slack rectangular tank 40 ft long by 30 ft wide holding liquid of 1.99
+    slug/ft^3
+  provenance_type: closed_form_evaluation
+  source: Rawson, K. J. and Tupper, E. C., Basic Ship Theory, 5th ed., Vol. 1, Butterworth-Heinemann, 2001; unit factors from
+    NIST Handbook 44 (2024), Appendix C (1 ft = 0.3048 m, 1 long ton = 2240 lb); standard gravity from the SI Brochure
+  source_version: 5th edition (2001), Vol. 1; NIST Handbook 44, 2024 edition; SI Brochure 9th edition (2019)
+  source_section: Virtual rise of G from a free surface FSC = rho_l g i / W with i = l b^3/12 (Rawson and Tupper ch. 4, free
+    surface effect; chapter and equation number not confirmed against a copy). g = 32.17 ft/s^2 is the engine's documented
+    EN400 customary-unit convention (reference_constants.GRAVITY_FT_S2); the standard acceleration of gravity 9.80665 m/s^2
+    (3rd CGPM, 1901) is 32.174049 ft/s^2. The engine's rounding lowers FSC by 1.26e-4 relative, recorded as fsc_exact_g.
+  formula: i = l b^3/12; FSC = rho_l g i/(2240 W_LT); GM_eff = KM - KG - FSC
+  inputs:
+    displacement: 4000.0
+    kg: 18.0
+    km: 22.0
+    tank_length: 40.0
+    tank_breadth: 30.0
+    fluid_density: 1.99
+    gravity: 32.17
+  input_units:
+    displacement: LT
+    kg: ft
+    km: ft
+    tank_length: ft
+    tank_breadth: ft
+    fluid_density: slug/ft^3
+    gravity: ft/s^2
+  outputs:
+    tank_inertia: 90000.0
+    fsc: 0.6430409598214286
+    gm_effective: 3.3569590401785714
+    fsc_exact_g: 0.6431218857652559
+  output_units:
+    tank_inertia: ft^4
+    fsc: ft
+    gm_effective: ft
+    fsc_exact_g: ft
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine and the formula are the same finite sequence of products and
+    quotients, so only double-precision rounding separates them; 1e-12 relative bounds it.
+  use_as_test: true
+- id: weight_moments_list_gz_1
+  description: 5000 LT ship at KG 20 ft loads 200 LT at kg 35 ft, then shifts 52 LT 30 ft to starboard; list at GM 3 ft and
+    the centreline GZ of 2.0 ft at 20 deg corrected for the rise of G and the TCG
+  provenance_type: closed_form_evaluation
+  source: Rawson, K. J. and Tupper, E. C., Basic Ship Theory, 5th ed., Vol. 1, Butterworth-Heinemann, 2001
+  source_version: 5th edition (2001), Vol. 1
+  source_section: Moments of weight about the keel and the centreline give the new KG and TCG; a TCG with a fixed transverse
+    metacentre gives the list tan(list) = TCG/GM; the GZ correction is GZ - dKG sin(phi) - TCG cos(phi) (Rawson and Tupper
+    ch. 4, shift of weight and inclining; equation numbers not confirmed against a copy).
+  formula: KG1 = (W KG0 + w kg)/(W + w); TCG = (52 x 30)/(W + w); list = atan(TCG/GM); GZ_c = GZ - (KG1 - KG0) sin(phi) -
+    TCG cos(phi)
+  inputs:
+    displacement: 5000.0
+    kg: 20.0
+    added_weight: 200.0
+    added_kg: 35.0
+    shifted_weight: 52.0
+    shift_distance: 30.0
+    gm: 3.0
+    heel: 20.0
+    gz: 2.0
+  input_units:
+    displacement: LT
+    kg: ft
+    added_weight: LT
+    added_kg: ft
+    shifted_weight: LT
+    shift_distance: ft
+    gm: ft
+    heel: deg
+    gz: ft
+  outputs:
+    kg_new: 20.576923076923077
+    displacement_new: 5200.0
+    tcg_new: 0.3
+    list_angle: 5.710593137499642
+    gz_corrected: 1.520772900307111
+  output_units:
+    kg_new: ft
+    displacement_new: LT
+    tcg_new: ft (starboard positive)
+    list_angle: deg
+    gz_corrected: ft
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine and the formula are the same finite sequence of products and
+    quotients, so only double-precision rounding separates them; 1e-12 relative bounds it.
+  use_as_test: true

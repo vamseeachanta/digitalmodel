@@ -1,0 +1,1 @@
+- The OrcaFlex YAML validator and the model runner refuse a turbine text file with pre-12.0 blade data when the target is OrcaFlex 12.0 or later, and `docs/domains/orcaflex/library/turbine-models-orcaflex-version.md` lists the OrcaFlex version each turbine YAML needs (#4821).

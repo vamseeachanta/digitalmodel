@@ -1,0 +1,1 @@
+- The mooring resilience guide distinguishes the FPSO tension calculation from the ABS line factors, DNV foundation screening and chain fatigue curve (#4253).

@@ -75,7 +75,10 @@ jobs:
               --jq '.workflow_runs[].id') || runs=""
             for run in $runs; do
               rm -rf "$RUNNER_TEMP/test-budget"
-              if gh run download "$run" --name test-budget --dir "$RUNNER_TEMP/test-budget" &&
+              # --repo: this step runs before any checkout, and without it gh
+              # looks for a git remote and fails ("not a git repository").
+              if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name test-budget \
+                    --dir "$RUNNER_TEMP/test-budget" &&
                   [ -f "$RUNNER_TEMP/test-budget/slow-tests.txt" ]; then
                 mv "$RUNNER_TEMP/test-budget/slow-tests.txt" "$RUNNER_TEMP/slow-tests.txt"
                 echo "Test budget from nightly run $run."
@@ -197,6 +200,21 @@ jobs:
           test "$(git rev-parse HEAD)" = "$MERGE_SHA"
           test -z "$(git status --porcelain --untracked-files=no)"
 
+      # The gate's first `uv run` checks the lock and rebuilds the editable digitalmodel
+      # (uv keys it on the ctime of pyproject.toml, which every mount and checkout
+      # renews): 2.1 to 3.3 s per runner on 24 Dec 2026. Start it beside the selection
+      # with the gate's own launcher. "Run the selected tests" waits for it, so no two
+      # uv syncs write the environment at once. On failure the first group repeats it.
+      - name: Prepare the test environment in the background
+        run: |
+          (
+            if uv run --no-sources --extra test \
+                --with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
+                python -c "import digitalmodel, pytest" > "$RUNNER_TEMP/test-env.log" 2>&1
+            then status=0; else status=$?; fi
+            echo "$status" > "$RUNNER_TEMP/test-env.status"
+          ) < /dev/null > /dev/null 2>&1 &
+
       - name: Select test files
         id: select
         run: |
@@ -206,9 +224,18 @@ jobs:
 
       # Only for tests that read evidence at an earlier commit of main. --unshallow
       # needs the shallow checkout above; on a full one git refuses it.
+      # The CI image's clone has no blobs (a promisor remote with blob:none), and
+      # the evidence readers set GIT_NO_LAZY_FETCH=1, so there `git show HEAD:<file>`
+      # failed for every file the PR left unchanged. On that clone the blobs of main
+      # are fetched too: --refetch --no-filter, after the unshallow, because while
+      # the clone is still shallow the server leaves out blobs below the boundary.
       - name: Fetch the history of main
         if: steps.select.outputs.history == 'true'
-        run: git fetch --quiet --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main
+        run: |
+          git fetch --quiet --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main
+          if [ "$(git config --get remote.origin.promisor || true)" = true ]; then
+            git fetch --quiet --no-tags --refetch --no-filter origin +refs/heads/main:refs/remotes/origin/main
+          fi
 
       # Only for the test that formats source locators.
       - name: Set up Node for source locator formatter
@@ -253,6 +280,8 @@ jobs:
           until [ -s "$RUNNER_TEMP/test-budget.status" ]; do sleep 0.2; done
           cat "$RUNNER_TEMP/test-budget.log"
           test "$(cat "$RUNNER_TEMP/test-budget.status")" = 0
+          until [ -s "$RUNNER_TEMP/test-env.status" ]; do sleep 0.2; done
+          cat "$RUNNER_TEMP/test-env.log"
           uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py run --enforce --workers logical \
             --uv-with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
             --budget-marker "$RUNNER_TEMP/slow-tests.txt" \
@@ -307,6 +336,17 @@ jobs:
           if any(r["verdict"] != "pass" or r["selected_count"] != len(s["selected"])
                  for s, r in zip(selections, results)):
               raise SystemExit("Incomplete or failed PR test results")
+          # Python under tests/ or src/digitalmodel/ that no domain owns selects no
+          # test (scripts/ci/aggregate_verdict.py), so a pass here would test nothing
+          # it changed. A missing key fails too. A PR that only deletes such a helper
+          # also fails until a route exists in tests/DOMAINS.md or DOMAIN_PATHS:
+          # fail-closed by intent.
+          unrouted = sorted({path for s in selections for path in s["unrouted"]})
+          if any(s["unrouted"] != unrouted for s in selections):
+              raise SystemExit("Inconsistent unrouted paths across the PR test runners")
+          if unrouted:
+              raise SystemExit("Test-relevant paths select no test; route them in tests/DOMAINS.md "
+                               "or DOMAIN_PATHS (a deletion needs a route too): " + ", ".join(unrouted))
           tests = sum(r["junit"]["tests"] for r in results)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
               summary.write(f"{len(expected)} files or nodes, {tests} tests across four runners\n")

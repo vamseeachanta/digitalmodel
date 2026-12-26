@@ -47,6 +47,11 @@ _INPUT_COMPANIONS = {
     "ocimf-tanker-loads": ("data/ocimf_vlcc_coefficients.csv",),
     "orcawave-input-prep": ("spec.yml", "sample_box.gdf"),
     "response-spectrum": ("data/elcentro_ns_1940.txt",),
+    "ship-design-seasam": (
+        "fatigue_data.csv",
+        "seasam_test/MinDraft/SigXX-Lower_P1.txt",
+        "seasam_test/MaxDraft/SigXX-Lower_P1.txt",
+    ),
     "riser-joint-ffs": (
         f"{_INSPECTION_DATA}/gml_results_register.csv",
         f"{_INSPECTION_DATA}/README.md",
@@ -364,6 +369,16 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             pytest.approx(0.358704)
         )
         assert result["thickness"]["With Corrosion Allowance"] == pytest.approx(0.375)
+    elif workflow["id"] == "weld-fatigue-quickcheck":
+        result = cfg["weld_fatigue"]["result"]
+        # DNV-RP-C203 Table 2-2, class F with CP above 1e6 cycles: m = 5, log a = 15.091;
+        # thickness factor (40/25)^0.25. D = 25 x (1e5/N(28 MPa) + 1e6/N(16 MPa)).
+        factor = (40.0 / 25.0) ** 0.25
+        allowable = [10**15.091 / (s * factor) ** 5 for s in (28.0, 16.0)]
+        damage = 25.0 * (1.0e5 / allowable[0] + 1.0e6 / allowable[1])
+        assert result["total_damage"] == pytest.approx(damage, rel=1e-9)
+        assert result["pass_fail"] == "PASS"
+        assert cfg["screening_status"] == "pass"
     elif workflow["id"] == "fatigue-analysis":
         damage = cfg["fatigue_analysis"]["damage"]
         # Miner sum: 500000/460740.162 + 2000000/2087133.789
@@ -544,16 +559,18 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["in_range"] is True
         assert result["response"] == "heave_rao_m_per_m"
         assert result["value"] > 0.0
-        lo, hi = result["confidence"]["band"]
-        assert lo <= result["value"] <= hi
+        # #2118: the library has no held-out validation, so no band is given.
+        assert result["validation_available"] is False
+        assert result["confidence"]["band"] is None
     elif workflow["id"] == "orcaflex-library-query":
         result = cfg["parametric_query"]["result"]
         # licensed-solver sparse library: covered load case interpolates heading
         assert result["in_range"] is True
         assert result["response"] == "max_effective_tension_N"
         assert result["value"] > 0.0
-        lo, hi = result["confidence"]["band"]
-        assert lo <= result["value"] <= hi
+        # #2118: the library has no held-out validation, so no band is given.
+        assert result["validation_available"] is False
+        assert result["confidence"]["band"] is None
     elif workflow["id"] == "drilling-riser-envelope-library-query":
         result = cfg["parametric_query"]["result"]
         # licensed-solver sparse library: covered operating mode interpolates
@@ -561,8 +578,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["in_range"] is True
         assert result["response"] == "von_mises_daf"
         assert result["value"] >= 1.0
-        lo, hi = result["confidence"]["band"]
-        assert lo <= result["value"] <= hi
+        # #2118: the library has no held-out validation, so no band is given.
+        assert result["validation_available"] is False
+        assert result["confidence"]["band"] is None
         # the STUB must self-identify at the query surface (#1346 governance fix)
         assert result["provenance"]["solver"]["licensed"] is False
         assert result["provenance"]["solver"]["version"] == "STUB"
@@ -1116,7 +1134,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["span_utilization"] == pytest.approx(34.0 / 11.469134, rel=1e-6)
         assert "Sec. 2.3.3" in result["allowable_span_criterion"]
         # gamma_on_CF = 1.2, DNV-RP-F105 (2006) Table 2-2 (#5193); it was 1.3.
-        assert result["cf_stress_mpa"] == pytest.approx(99.00500614173939)
+        # #5794/#5795: V_R,1 = 5.43478 gives A/D 0.770405 (was 0.751106 at
+        # peak 5.0); S = 2 x 4.93 x D (D - t) E / L**2 x A/D (Eq. 6.9), was
+        # (pi/L)**2 E D**2 x A/D = 99.00500614 MPa.
+        assert result["cf_stress_mpa"] == pytest.approx(96.73222092950223)
     elif workflow["id"] == "pipeline-lateral-buckling":
         result = cfg["pipeline"]["lateral_buckling"]
         assert result["lateral_buckling_check"] == "Pass"
@@ -1434,9 +1455,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert wind["fx_N"] == pytest.approx(73500.000472)
         assert wind["fy_N"] == pytest.approx(665172.461887)
         assert wind["mz_Nm"] == pytest.approx(57764978.137437)
-        assert current["fx_N"] == pytest.approx(1394305.164879)
+        # Surge current force on L x T (#5973), not B x T: 5.5 x the old value.
+        assert current["fx_N"] == pytest.approx(7668678.422545)
         assert current["fy_N"] == pytest.approx(4185843.706462)
-        assert total["fx_N"] == pytest.approx(1467805.165352)
+        assert total["fx_N"] == pytest.approx(7742178.423017)
         assert total["fy_N"] == pytest.approx(4851016.168349)
         assert total["mz_Nm"] == pytest.approx(727673679.141325)
     elif workflow["id"] == "naval-arch-yaw-moment":
@@ -1660,11 +1682,15 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "tubular-design-envelope":
         summary = cfg["tubular_design"]["summary"]
         assert summary["geometry"]["yield_force_lbf"] == pytest.approx(603928.713320)
+        # Closed VME envelope (#6275): both hoop roots on a 40-point axial grid
+        # r_i = -1 + 2 i / 39. The burst peak is at r = 23/39 = 0.589744:
+        # q = (r + sqrt(4 - 3 r^2)) / 2 = 1.154611, dp = q x (80,000 / 1.2)
+        # x (0.724 / 6.638) = 8,395.486 psi; the collapse peak mirrors it.
         assert summary["envelopes"]["vme_isotropic"]["max_pressure_psi"] == (
-            pytest.approx(7224.808854)
+            pytest.approx(8395.485799)
         )
         assert summary["envelopes"]["vme_isotropic"]["min_pressure_psi"] == (
-            pytest.approx(-7224.808854)
+            pytest.approx(-8395.485799)
         )
         assert summary["envelopes"]["api_ellipse"]["max_pressure_psi"] == (
             pytest.approx(4984.071753)
@@ -2017,8 +2043,14 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["screening_status"] in {"pass", "fail"}
     elif workflow["id"] == "ffs-metal-loss":
         # workflow-API adoption row (workspace-hub#3285): the `ffs` route parks the
-        # #1066 indexed 16-key FFSAssessmentResult.to_dict() on cfg["ffs"].
+        # #1066 indexed 17-key FFSAssessmentResult.to_dict() on cfg["ffs"].
         result = cfg["ffs"]
+        # #2180: the run also writes the dated HTML report into the case tree.
+        report = output_root / "examples/workflows/ffs-metal-loss/results/ffs-metal-loss-report.html"
+        assert Path(cfg["ffs_report_path"]) == report
+        text = report.read_text(encoding="utf-8")
+        for needle in ("LINE-001", "RE_RATE", "TAKE_MORE", "2026-09-25"):
+            assert needle in text
         assert result["component_id"] == "LINE-001"
         assert result["assessment_type"] == "LML"  # 2-cell deep local thin spot
         # #5415 (PRO-121): t_c from the wall outside the spot gives RSF 0.803
@@ -2183,6 +2215,15 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         report = (Path(cfg["Analysis"]["result_folder"]) / result["report_file"]).read_text(encoding="utf-8")
         assert "Method comparison" in report
         assert all(path in report for path in result["validation_records"])
+    elif workflow["id"] == "ship-design-seasam":
+        rows = pd.read_csv(Path(cfg["Analysis"]["result_folder"]) / "input_combined_fatigue.csv")
+        rows = rows.set_index("element")
+        # Element 1300: 200 x 2.5 cycles of 31.0132 - 24.28715 = 6.72605 MPa on
+        # N = 1.51949753540689e12 / dS^3 (#785).
+        assert rows.loc[1300.0, "lcf_damage"] == pytest.approx(
+            200 * 2.5 * 6.72605**3 / 1.51949753540689e12, rel=1e-9)
+        assert rows.loc[1488.0, "status"].startswith("NOT_EVALUATED")
+        assert pd.isna(rows.loc[1488.0, "lcf_damage"])
     else:
         raise AssertionError(f"Missing workflow assertion for {workflow['id']}")
 

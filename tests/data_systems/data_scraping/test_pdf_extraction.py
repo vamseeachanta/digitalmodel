@@ -1,203 +1,52 @@
-#!/usr/bin/env python3
-"""Test PDF extraction from fender catalogs."""
+"""PDFExtractor on a generated catalogue table (#4982).
 
-import sys
-from pathlib import Path
+The PDF is drawn in the test with reportlab, so no catalogue is read. Needs
+the optional ``pdfplumber`` package; skipped with that reason without it.
+"""
 
-# Add parent to path
-sys.path.insert(0, str(Path(__file__).parent))
+from __future__ import annotations
 
-from scrapers.pdf_extractor import PDFExtractor
+import pytest
 
+pytest.importorskip("pdfplumber", reason="PDFExtractor needs the optional pdfplumber package")
+pytest.importorskip("reportlab", reason="the test PDF is drawn with reportlab")
 
-def test_single_pdf():
-    """Test extraction from a single PDF."""
-    print("="*60)
-    print("TESTING PDF EXTRACTION - SINGLE FILE")
-    print("="*60)
+from digitalmodel.data_systems.data_scraping.scrapers.pdf_extractor import PDFExtractor  # noqa: E402
 
-    # Test with floating fenders size table (small, likely has table)
-    pdf_path = Path("data/equipment/raw/fenders/floatingfenders_sizetable_50_1200x2000.pdf")
-
-    if not pdf_path.exists():
-        print(f"✗ PDF not found: {pdf_path}")
-        return
-
-    print(f"\nPDF: {pdf_path.name}")
-    print(f"Size: {pdf_path.stat().st_size / 1024:.1f} KB")
-
-    extractor = PDFExtractor(output_dir=Path("data/equipment/processed"))
-
-    # Analyze structure first
-    print("\n--- PDF Structure Analysis ---")
-    analysis = extractor.analyze_pdf_structure(pdf_path)
-
-    print(f"Pages: {analysis['pages']}")
-    print(f"Tables found: {analysis['tables_found']}")
-    print(f"Has headers: {analysis['has_headers']}")
-
-    if analysis['tables_per_page']:
-        print("\nTables per page:")
-        for page_num, table_count in analysis['tables_per_page']:
-            print(f"  Page {page_num}: {table_count} tables")
-
-    if analysis.get('sample_content'):
-        print("\nSample content (first 5 rows):")
-        for i, row in enumerate(analysis['sample_content'][:5], 1):
-            print(f"  Row {i}: {row[:3]}...")  # First 3 columns
-
-    # Extract tables
-    print("\n--- Extracting Tables ---")
-    tables = extractor.extract_tables_from_pdf(pdf_path)
-
-    if tables:
-        print(f"\n✓ Extracted {len(tables)} tables")
-
-        for i, df in enumerate(tables, 1):
-            print(f"\nTable {i}:")
-            print(f"  Rows: {len(df)}")
-            print(f"  Columns: {list(df.columns)}")
-            print(f"\n  First 3 rows:")
-            print(df.head(3))
-
-        # Process as fender specifications
-        print("\n--- Processing Fender Specifications ---")
-        df_specs = extractor.extract_from_catalog(pdf_path, equipment_type="fender")
-
-        if df_specs is not None:
-            print(f"\n✓ Processed {len(df_specs)} fender specifications")
-            print(f"  Columns: {list(df_specs.columns)}")
-            print(f"\n  Sample data:")
-            print(df_specs.head())
-
-            # Save
-            output_file = Path("data/equipment/processed/test_single_pdf.csv")
-            df_specs.to_csv(output_file, index=False)
-            print(f"\n✓ Saved to: {output_file}")
-
-    else:
-        print("\n✗ No tables found in PDF")
+ROWS = [
+    ["Model", "Diameter", "Length", "Reaction"],
+    ["SYN-1", "1.0", "2.0", "300"],
+    ["SYN-2", "1.5", "3.0", "650"],
+]
 
 
-def test_design_manual():
-    """Test extraction from fender design manual."""
-    print("\n" + "="*60)
-    print("TESTING PDF EXTRACTION - DESIGN MANUAL")
-    print("="*60)
+@pytest.fixture
+def table_pdf(tmp_path):
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle
 
-    pdf_path = Path("data/equipment/raw/fenders/Fender Application Design Manual.pdf")
-
-    if not pdf_path.exists():
-        print(f"✗ PDF not found: {pdf_path}")
-        return
-
-    print(f"\nPDF: {pdf_path.name}")
-    print(f"Size: {pdf_path.stat().st_size / (1024*1024):.1f} MB")
-
-    extractor = PDFExtractor()
-
-    # Analyze structure
-    print("\n--- Analyzing PDF Structure ---")
-    analysis = extractor.analyze_pdf_structure(pdf_path)
-
-    print(f"Pages: {analysis['pages']}")
-    print(f"Tables found: {analysis['tables_found']}")
-
-    if analysis['tables_per_page']:
-        print(f"\nTables distribution: {len(analysis['tables_per_page'])} pages with tables")
-        print(f"  Pages: {[p for p, _ in analysis['tables_per_page'][:5]]}...")
-
-    # Extract spec tables only
-    print("\n--- Extracting Specification Tables ---")
-    spec_tables = extractor.find_specification_tables(pdf_path)
-
-    if spec_tables:
-        print(f"\n✓ Found {len(spec_tables)} specification tables")
-
-        for i, df in enumerate(spec_tables[:3], 1):  # Show first 3
-            print(f"\nSpec Table {i}:")
-            print(f"  {len(df)} rows × {len(df.columns)} columns")
-            print(f"  Columns: {list(df.columns)[:5]}")
-
-    else:
-        print("\n✗ No specification tables found")
+    path = tmp_path / "synthetic_fenders.pdf"
+    table = Table(ROWS)
+    table.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.5, (0, 0, 0))]))
+    SimpleDocTemplate(str(path), pagesize=A4).build([table])
+    return path
 
 
-def test_multiple_pdfs():
-    """Test extraction from multiple fender PDFs."""
-    print("\n" + "="*60)
-    print("TESTING PDF EXTRACTION - MULTIPLE FILES")
-    print("="*60)
+def test_table_is_found_and_parsed(table_pdf, tmp_path):
+    extractor = PDFExtractor(output_dir=tmp_path / "out")
+    tables = extractor.extract_tables_from_pdf(table_pdf)
+    assert len(tables) == 1
+    assert list(tables[0]["Model"]) == ["SYN-1", "SYN-2"]
+    assert set(tables[0]["pdf_page"]) == {1}
 
-    pdf_dir = Path("data/equipment/raw/fenders")
-
-    extractor = PDFExtractor(output_dir=Path("data/equipment/processed"))
-
-    # Process first 5 PDFs as test
-    pdf_files = list(pdf_dir.glob("*.pdf"))[:5]
-
-    print(f"\nTesting with first 5 PDFs:")
-    for pdf_file in pdf_files:
-        print(f"  - {pdf_file.name}")
-
-    print("\n--- Processing PDFs ---")
-
-    all_data = []
-    for pdf_file in pdf_files:
-        print(f"\nProcessing: {pdf_file.name}")
-        df = extractor.extract_from_catalog(pdf_file, equipment_type="fender")
-
-        if df is not None and not df.empty:
-            print(f"  ✓ Extracted {len(df)} rows")
-            all_data.append(df)
-        else:
-            print(f"  ✗ No data extracted")
-
-    if all_data:
-        import pandas as pd
-        combined_df = pd.concat(all_data, ignore_index=True)
-
-        print(f"\n--- Combined Results ---")
-        print(f"Total rows: {len(combined_df)}")
-        print(f"Total columns: {len(combined_df.columns)}")
-        print(f"Columns: {list(combined_df.columns)}")
-
-        # Check for key fender specification columns
-        spec_cols = ['product_name', 'diameter_m', 'length_m', 'energy_absorption_kj']
-        found_cols = [col for col in spec_cols if col in combined_df.columns]
-
-        if found_cols:
-            print(f"\n✓ Found specification columns: {found_cols}")
-            print(f"\nSample specifications:")
-            print(combined_df[found_cols].head())
-
-        # Save
-        output_file = Path("data/equipment/processed/test_multiple_pdfs.csv")
-        combined_df.to_csv(output_file, index=False)
-        print(f"\n✓ Saved to: {output_file}")
-
-    else:
-        print("\n✗ No data extracted from any PDFs")
+    specs = extractor.find_specification_tables(table_pdf)
+    assert len(specs) == 1
+    parsed = extractor.parse_fender_specifications(specs[0])
+    assert list(parsed["diameter_m"]) == [1.0, 1.5]
+    assert list(parsed["length_m"]) == [2.0, 3.0]
+    assert list(parsed["reaction_force_kn"]) == [300, 650]
 
 
-if __name__ == "__main__":
-    try:
-        # Test single PDF
-        test_single_pdf()
-
-        # Test design manual
-        test_design_manual()
-
-        # Test multiple PDFs
-        test_multiple_pdfs()
-
-        print("\n" + "="*60)
-        print("PDF EXTRACTION TESTS COMPLETE")
-        print("="*60)
-
-    except KeyboardInterrupt:
-        print("\n\nTest interrupted by user")
-    except Exception as e:
-        print(f"\n✗ Test failed with error: {e}")
-        import traceback
-        traceback.print_exc()
+def test_text_extraction(table_pdf, tmp_path):
+    text = PDFExtractor(output_dir=tmp_path / "out").extract_text_from_pdf(table_pdf)
+    assert "SYN-2" in text and "650" in text

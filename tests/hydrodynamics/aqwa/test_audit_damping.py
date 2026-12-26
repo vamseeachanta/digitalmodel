@@ -38,6 +38,31 @@ def test_missing_amplitude_and_invalid_units():
         viscous(unit="unknown")
 
 
+@pytest.mark.parametrize("dof, key", [
+    ("heave", "cd"), ("heave", "area"), ("roll", "cd"), ("roll", "area"),
+    ("roll", "lever_arm"), ("pitch", "lever_arm"),
+])
+def test_drag_member_missing_key_is_refused(dof, key):
+    """Issue 3314 code review: a missing key used to default to 0.0 and drop damping."""
+    raos = {"heave": {"amplitude": [[1.0]], "unit": "m/m"},
+            "roll": {"amplitude": [[0.1]], "unit": "rad/m"},
+            "pitch": {"amplitude": [[0.1]], "unit": "rad/m"}}
+    member = {"cd": 1, "area": 10, "lever_arm": 10}
+    del member[key]
+    with pytest.raises(ValueError, match=f"Drag member lacks {key}"):
+        AqwaDamping().derive_viscous_damping_statistical(
+            [0.5], raos, {dof: [member]}, wave_amplitude={"value": 1.0, "unit": "m"})
+
+
+def test_heave_member_needs_no_lever_arm():
+    """Heave damping is a force, so a heave member without a lever arm is complete."""
+    raos = {"heave": {"amplitude": [[1.0]], "unit": "m/m"}}
+    result = AqwaDamping().derive_viscous_damping_statistical(
+        [0.5], raos, {"heave": [{"cd": 1, "area": 10}]},
+        wave_amplitude={"value": 1.0, "unit": "m"})
+    assert result["B33"][0] == pytest.approx(viscous()["B33"][0])
+
+
 def critical(restoring=2e8, inertia=1e9, dependent=False):
     omega = np.array([0.2, 0.5, 0.8, 1.0])
     return AqwaDamping().compute_critical_damping_ratios(

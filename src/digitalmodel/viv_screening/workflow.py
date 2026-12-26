@@ -16,7 +16,11 @@ from digitalmodel.fatigue.damage import miner_damage
 from digitalmodel.fatigue.sn_curves import get_sn_curve
 from digitalmodel.orcaflex.viv_screening import estimate_response_amplitude
 from digitalmodel.viv_screening.inputs import parse_in_line, parse_inputs
-from digitalmodel.viv_lock_in_bands import CF_LOCK_IN_VR_LOW_MASS_RATIO, IL_LOCK_IN_VR
+from digitalmodel.viv_lock_in_bands import (
+    CF_LOCK_IN_VR_LOW_MASS_RATIO,
+    IL_LOCK_IN_KS_MAX,
+    IL_LOCK_IN_VR,
+)
 from digitalmodel.common.limits import within_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -157,6 +161,10 @@ def _mode_rows(settings: dict, beam, viv, in_line=None) -> list[dict]:
         high = envelope["maximum"] / (frequency * viv.outer_diameter)
         cf = _intersection(low, high, *CF_LOCK_IN_VR, 6.0)
         il = _intersection(low, high, *il_band, 2.25)
+        # DNV-RP-C205 (October 2010) Sec. 9.6.3.2: the steady-current in-line band
+        # applies only for Ks <= 1.8 (#5718). A declared in_line block uses its own band.
+        if in_line is None and viv.stability_parameter > IL_LOCK_IN_KS_MAX:
+            il = None
         # Full precision: rounding A/D here zeroed near-boundary damage (#3283 V03).
         amplitude = (
             estimate_response_amplitude(

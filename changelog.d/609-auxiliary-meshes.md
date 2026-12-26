@@ -1,0 +1,1 @@
+- OrcaWave rejects empty auxiliary mesh references and documents which control surface each body uses (#609).

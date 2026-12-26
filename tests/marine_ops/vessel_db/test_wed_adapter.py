@@ -61,6 +61,20 @@ def test_resolver_returns_none_or_dir():
     assert d is None or (d / "construction_vessels.csv").is_file() or (d / "drilling_rigs.csv").is_file()
 
 
+def test_local_fleet_beside_source_checkout(tmp_path, monkeypatch):
+    monkeypatch.delenv("WED_VESSEL_FLEET_PATH", raising=False)
+    monkeypatch.delenv("WORLDENERGYDATA_ROOT", raising=False)
+    checkout = tmp_path / "model-checkout"
+    checkout.mkdir()
+    (checkout / "pyproject.toml").touch()
+    module = checkout / "src/digitalmodel/marine_ops/vessel_db/wed_adapter.py"
+    monkeypatch.setattr(wed_adapter, "__file__", str(module))
+    _make_curated(checkout / "src/worldenergydata" / wed_adapter._CURATED_REL)
+    assert resolve_wed_curated_dir() is None
+    sibling = _make_curated(tmp_path / "worldenergydata" / wed_adapter._CURATED_REL)
+    assert resolve_wed_curated_dir() == sibling
+
+
 def test_resolution_order_env_then_legacy_then_package(tmp_path, isolated_resolution):
     """Probe order: WED_VESSEL_FLEET_PATH -> legacy data/ layout -> package layout."""
     monkeypatch = isolated_resolution

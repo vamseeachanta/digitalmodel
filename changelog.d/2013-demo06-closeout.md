@@ -1,0 +1,1 @@
+- demo_06 CP report: B401 edition from the module (no '(2017)' or 'Eq. 10.x'), per-case screening_status, provenance section, fifth chart, registration in the GTM test registry, and a runbook (#2013).

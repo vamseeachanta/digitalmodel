@@ -79,7 +79,7 @@ class RiserLineTypeBuilder(BaseBuilder):
             "CentreOfMass": [0, 0],
             "BulkModulus": "Infinity",
             "MassPerUnitLength": mass,
-            "CompressionIsLimited": "No",
+            "CompressionIsLimited": "Yes" if lt.compression_is_limited else "No",
             "MinRadius": [lt.min_bend_radius, None] if lt.min_bend_radius else [None, None],
             "EI": [lt.bending_stiffness, None],
             "EA": lt.axial_stiffness,
@@ -99,14 +99,15 @@ class RiserLineTypeBuilder(BaseBuilder):
         line_type_def["ClashStiffness"] = 0
 
         # Hydrodynamic coefficients
-        line_type_def["Ca"] = [lt.added_mass_coefficient, None, 0]
+        line_type_def["Ca"] = [lt.added_mass_coefficient, None,
+                               lt.axial_added_mass_coefficient]
         line_type_def["Cm"] = [None, None, None]
         line_type_def["Cs"] = 0
         line_type_def["Ce"] = 0
         line_type_def["Cd"] = cd_values
         line_type_def["Cl"] = 0
-        line_type_def["NormalDragLiftDiameter"] = None
-        line_type_def["AxialDragLiftDiameter"] = None
+        line_type_def["NormalDragLiftDiameter"] = lt.drag_diameter
+        line_type_def["AxialDragLiftDiameter"] = lt.drag_diameter
 
         # Stress calculation diameters
         line_type_def["StressOD"] = lt.stress_od

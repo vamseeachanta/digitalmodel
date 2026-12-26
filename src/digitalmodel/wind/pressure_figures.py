@@ -79,8 +79,12 @@ def chain_chart():
 # ------------------------------------------------------------------ 2. pressure of air and water
 
 
-def pressure_curves(rho_air, rho_water, wind_m_s, current_m_s, knot):
-    """q against speed for air (0 to 80 kn) and sea water (0 to 3 kn) on one pressure axis."""
+def pressure_curves(rho_air, rho_water, wind_m_s, current_m_s, knot, equal_m_s=None):
+    """q against speed for air (0 to 80 kn) and sea water (0 to 3 kn) on one pressure axis.
+
+    The water panel marks the example current ``current_m_s`` and, if given, the speed ``equal_m_s``
+    whose pressure equals the marked wind in air of ``rho_air``.
+    """
     out = _open("pressure", 1160, 420, "Step 4: the same pressure from 60 kn of wind and about 2 kn of current")
     top, bottom = 70, 340
     qmax = 1200
@@ -107,12 +111,22 @@ def pressure_curves(rho_air, rho_water, wind_m_s, current_m_s, knot):
         out.append(_text(x(mark/knot) - 8, y(q) - 12, f"{mark/knot:.2f} kn: {q:.0f} Pa", "b h", "end"))
         out.append(_text((x0 + x1)/2, bottom + 40, label, "b", "middle"))
         out.append(_text(x0 + 8, top + 16, f"rho = {rho:g} kg/m3", "b h"))
+        if fluid == "sea water" and equal_m_s is not None:
+            qe = 0.5*rho*equal_m_s**2
+            out.append(_hline(x0, x(equal_m_s/knot), y(qe), colour, 1, "2 3"))
+            out.append(_dot(x(equal_m_s/knot), y(qe), "#E69F00",
+                            f"equal to the wind pressure in {rho_air:g} kg/m3 air: {equal_m_s:.3f} m/s gives {qe:.1f} Pa"))
+            out.append(_text(x(equal_m_s/knot) + 8, y(qe) - 6, f"{equal_m_s/knot:.2f} kn = wind pressure", "s", "start"))
     out.append(_text(15, 405, "Pressure q in Pa on the vertical axis of both panels. Water is about 840 times denser than air, "
                      "so 1/29 of the speed gives the same pressure.", "s"))
     return _close(out)
 
 
 # ------------------------------------------------------------------ 3. speed and pressure by code
+
+
+#: Figure 3 label marker by density basis (pressure_chain.RHO_*): none where the code gives the density.
+BAR_MARKS = {"code": "", "fallback": " *", "borrowed": " \u2020"}
 
 
 def pressure_bars(rows):
@@ -132,7 +146,7 @@ def pressure_bars(rows):
         out.append(_text(290, y + 19, f'{r["U10_m_s"]:.2f} m/s, {r["period"]}, {r["rho"]:g}', "s"))
         out.append(_rect(x0, y + 5, r["q10_Pa"]*scale, 20, colour,
                          f'{r["code"]}: {r["U10_m_s"]:.3f} m/s on {r["period"]}, rho {r["rho"]:g}, q {r["q10_Pa"]:.1f} Pa'))
-        star = "" if r["rho_source"] == "code" else " *"
+        star = BAR_MARKS[r["rho_basis"]]
         out.append(_text(x0 + r["q10_Pa"]*scale + 8, y + 20, f'{r["q10_Pa"]:.1f}{star}', "b"))
     y = top + row_h*len(rows) + 46
     x = 15
@@ -140,7 +154,10 @@ def pressure_bars(rows):
         out.append(_rect(x, y - 11, 14, 14, PERIOD_COLOURS[period], period))
         out.append(_text(x + 20, y, f"{period} mean"))
         x += 120
-    out.append(_text(x + 10, y, "* density not established for this code; 1.225 kg/m3 used", "s"))
+    if any(r["rho_basis"] == "fallback" for r in rows):
+        out.append(_text(x + 10, y - 8, "* 1.225 kg/m3 assumed by this comparison", "s"))
+    if any(r["rho_basis"] == "borrowed" for r in rows):
+        out.append(_text(x + 10, y + 8, "\u2020 1.226 kg/m3 from DNV-RP-C205 5.2.1, taken for OS-E301; assumed for API RP 2SK M2 and ISO 19901-1", "s"))
     return _close(out)
 
 

@@ -86,9 +86,14 @@ moved to a licensed machine and solved there. `run-orcawave` writes:
 ```
 output/
 ├── <VesselName>.yml        # OrcaWave-native input, relative BodyMeshFileName
-├── <mesh file>             # copied next to the input
+├── <mesh files>            # body, damping lid, control surface and free-surface zone
 └── modular/                # per-section files (01_general ... master.yml) for review
 ```
+
+For `convert-spec --solver orcawave`, keep the whole package together.
+Distinct files with the same name receive suffixes such as `_2` and `_3`.
+The packager converts DAT and STL panels to GDF and records the conversion
+in `mesh_provenance.json`. AQWA embeds the geometry in its deck.
 
 A licensed solve additionally produces:
 
@@ -101,6 +106,22 @@ output/
 `.xlsx` export is deliberately deferred (decision D2,
 [#611](https://github.com/vamseeachanta/digitalmodel/issues/611)).
 `convert-spec` stops before writing anything if a referenced mesh is missing.
+
+### Auxiliary meshes
+
+For each body, `BodySpec.resolve_control_surface()` uses
+`BodySpec.control_surface` first and falls back to `VesselSpec.control_surface`.
+Conflicting definitions raise a warning. The irregular-frequency check,
+preflight, packaging, body output and `QuadraticLoadControlSurface` setting
+use the same choice.
+
+- A control surface with `type: mesh` requires a nonblank `mesh_file`.
+  A file supplied with `type: auto` selects mesh mode and raises a warning.
+  Without a file, `auto` requires `panel_size` and `separation`.
+  `BodyControlSurfaceIncludeFreeSurface` defaults to `Yes` in this mode.
+- A `free_surface_zone` defaults to `type: mesh` and requires a nonblank
+  `mesh_file` (FDF). For generated panels use `type: auto` with
+  `panel_size` and `inner_radius`. Use `type: none` to omit surface forcing.
 
 ---
 
@@ -243,3 +264,48 @@ https://www.orcina.com/webhelp/OrcFxAPI/Redirector.htm?Pythonreference,Diffracti
 
 **Last Updated**: 2026-06-12
 **Version**: Canonical spec-to-run workflow (issue #614)
+
+## Mesh convergence and grid sensitivity
+
+Order each axis from coarse to fine in a study YAML. Mesh paths start at
+the study file. The single-body base spec supplies the other physical
+inputs and the location of auxiliary meshes. The example limits are
+synthetic caller choices. Omit the criteria to report changes without a
+convergence verdict.
+
+```yaml
+mesh_variants:
+  - {label: coarse, mesh_file: coarse.gdf}
+  - {label: medium, mesh_file: medium.gdf}
+  - {label: fine, mesh_file: fine.gdf}
+frequency_grids:
+  - {label: sparse, frequencies: [0.5, 1.0]}
+  - {label: dense, frequencies: [0.5, 0.75, 1.0]}
+heading_grids:
+  - {label: principal, headings: [0, 90, 180]}
+criteria:
+  tolerances: {added_mass: 0.02, damping: 0.02, rao: 0.05}
+  outlier_rule: {max_growth_ratio: 2}
+```
+
+Run `diffraction plan-study study.yml spec.yml -o cases --max-cases 6`.
+This offline command creates a new directory with a manifest and one
+package per combination. Review the mesh and resource warnings before
+running any package. Frequencies are in rad/s and headings in degrees.
+
+After solving elsewhere, place the corresponding `DiffractionResults.to_dict()`
+export in each case as `results.json`. Optional top-level fields are
+`warnings` (a list of messages) and `excitation` (a `RAOSet.to_dict()`
+with force and moment amplitudes in N/m and N.m/m). Use the same phase
+convention and axes as the motion RAOs. Run
+`diffraction compare-study cases > comparison.json`.
+
+Each row reports max absolute change divided by the current maximum
+absolute value, per component. The comparison covers diagonal added mass
+and damping, complex motion and excitation, mass, displacement volume and
+waterplane area. Each comparison varies one axis. Grid comparisons use
+only shared coordinates and cannot establish accuracy at unsampled peaks.
+The last pair sets the quantity verdict. A change above the supplied
+growth ratio times the previous nonzero change flags an outlier.
+Missing evidence, zero denominators and unspecified limits give
+`NOT_EVALUATED`. Review the added and cleared warnings alongside the rows.

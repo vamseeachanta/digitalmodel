@@ -314,6 +314,9 @@ STROUHAL_NUMBERS = {
 # definitions in ``digitalmodel.viv_lock_in_bands`` (#5287): cross-flow is the DNV-RP-C205
 # (October 2010) Sec. 9.1.7 low mass ratio band, 3 to 16, for submerged members. The
 # wind exposed band, 4 to 8, is ``cross_flow_high_mass_ratio``.
+# The in-line band is the steady-current band of Sec. 9.6.3.2 (#5718). This module
+# screens reduced velocity only: the clause's K_S <= 1.8 cutoff is not applied, and the
+# Skop-Griffin Ks of ``riser.py`` is a different parameter, not comparable with 1.8.
 LOCK_IN_RANGES = {
     'cross_flow': CF_LOCK_IN_VR_LOW_MASS_RATIO,                 # Cross-flow VIV, submerged
     'cross_flow_high_mass_ratio': CF_LOCK_IN_VR_HIGH_MASS_RATIO,  # Cross-flow VIV, wind exposed

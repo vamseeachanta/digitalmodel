@@ -106,6 +106,14 @@ def atlas_from_summary(
         response=response,
         axes=axes,
         grid=grid,
-        validation={"max_rel_error": 0.0},
+        # #2118: a sweep grid carries no held-out recomputation, so its
+        # interpolation error is unknown; never record it as a measured zero.
+        validation={
+            "status": "unavailable",
+            "metric": None,
+            "max_rel_error": None,
+            "n_holdout": 0,
+            "reason": "parametrics sweep grid has no held-out validation",
+        },
         provenance={"source": "parametrics_sweep", "study": study.name},
     )

@@ -108,6 +108,21 @@ Tendon load, slack, pretension, restoring force and stability are all
 equilibrium, load capacity, stability acceptance or an operating envelope.
 Those require separate physical models and explicit inputs before design use.
 
+## Restoring force and slack screen (#1748)
+
+`tlp_offset_restoring(L, x, T)` resolves a caller-supplied total tendon
+tension `T` along the same straight tendon. With `sin(theta) = x / L`, the
+horizontal restoring force is `-T x / L` (opposite to the offset) and the
+vertical tendon force is `T h / L`. For `L = 5 m`, `x = 3 m` and `T = 10 N`
+the components are -6 N and 8 N. The caller supplies `T`, including any
+increase from set-down buoyancy; tendon elasticity is not modelled.
+
+`tendon_slack_check(samples)` reports the minimum of a supplied tension
+record, its first index and the number of samples at or below 0 N, against
+the criterion minimum tension > 0 N. The load cases, any required tension
+margin and the pretension effect on hull stability remain `NOT_EVALUATED`.
+Tests: `tests/naval_architecture/test_tlp_restoring_slack.py`.
+
 ## Independent checks
 
 `tests/naval_architecture/test_tlp_setdown.py` uses hand-calculated right

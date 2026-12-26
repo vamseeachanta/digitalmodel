@@ -68,7 +68,7 @@ class TestVariantMapping:
 
     def test_variant_dataset_map_values(self):
         from digitalmodel.nde.well_acoustic.acoustic_scattering_loader import VARIANT_DATASET_MAP
-        assert VARIANT_DATASET_MAP["basic"] == "acoustic_scattering"
+        assert VARIANT_DATASET_MAP["basic"] == "acoustic_scattering_discontinuous"
         assert VARIANT_DATASET_MAP["maze"] == "acoustic_scattering_maze"
         assert VARIANT_DATASET_MAP["inclusions"] == "acoustic_scattering_inclusions"
 
@@ -118,7 +118,7 @@ class TestStreamSample:
 
             assert "frames" in result
             assert result["variant"] == "basic"
-            assert result["dataset_name"] == "acoustic_scattering"
+            assert result["dataset_name"] == "acoustic_scattering_discontinuous"
             assert "attribution" in result
             assert len(result["frames"]) == 5
         finally:

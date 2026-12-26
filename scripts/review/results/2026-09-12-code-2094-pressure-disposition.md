@@ -17,4 +17,4 @@ Scope: [issue 2094](https://github.com/vamseeachanta/digitalmodel/issues/2094), 
 
 Validation: 600 offline tests passed; two native tests deselected. Final focused bundle/domain run: 19 passed. Actual retained captures: 14 artifact hashes checked; corrected coarse preparation passes, initial shape failure remains a failure. Force agreement is assessed together with pressure-law, face/arc, full-domain and artifact checks, not as stand-alone evidence.
 
-Generalized follow-up: [workspace-hub issue 3849](https://github.com/vamseeachanta/workspace-hub/issues/3849) records full-domain/current-solver-setting composition. No additional review round was dispatched after r2; corrections were applied inline under the runtime review-routing rule.
+Generalized follow-up: workspace-hub issue 3849 records full-domain/current-solver-setting composition. No additional review round was dispatched after r2; corrections were applied inline under the runtime review-routing rule.

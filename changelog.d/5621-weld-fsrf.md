@@ -1,0 +1,1 @@
+- `fatigue.weld_fsrf.weld_fatigue_life` applies a user-supplied weld fatigue strength reduction factor exactly once, requires weld type, surface condition, inspection and the factor's basis, and refuses the unchecked ASME VIII-2 library curves (#5621).

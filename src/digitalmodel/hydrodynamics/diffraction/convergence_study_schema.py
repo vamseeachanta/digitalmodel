@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import product
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 import yaml
 from pydantic import (
@@ -96,9 +96,28 @@ class HeadingGrid(_StudyInput):
         return values
 
 
+Quantity = Literal["added_mass", "damping", "excitation", "rao", "hydrostatics"]
+
+
+class OutlierRule(_StudyInput):
+    """Caller limit on successive relative change growth."""
+
+    max_growth_ratio: Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)]
+
+
+class ConvergenceCriteria(_StudyInput):
+    """Missing tolerances and outlier rules give NOT_EVALUATED downstream."""
+
+    tolerances: dict[Quantity, Annotated[
+        float, Field(strict=True, gt=0, allow_inf_nan=False)
+    ]] = Field(default_factory=dict)
+    outlier_rule: OutlierRule | None = None
+
+
 class ConvergenceStudy(_StudyInput):
     """Three nonempty axes, each with unique labels in declaration order."""
 
+    criteria: ConvergenceCriteria | None = None
     mesh_variants: Annotated[tuple[MeshVariant, ...], Field(min_length=1)]
     frequency_grids: Annotated[tuple[FrequencyGrid, ...], Field(min_length=1)]
     heading_grids: Annotated[tuple[HeadingGrid, ...], Field(min_length=1)]

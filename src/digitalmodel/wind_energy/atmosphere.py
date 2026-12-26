@@ -23,8 +23,9 @@ _LAPSE = 0.0065  # K/m
 
 def air_density(temperature_c: float, pressure_hpa: float = 1013.25) -> float:
     """Dry air density from the ideal gas law, kg/m3."""
-    t_k = temperature_c + 273.15
-    if t_k <= 0.0 or pressure_hpa <= 0.0:
+    # NaN passed "t_k <= 0" and gave NaN; inf pressure gave inf (#7852).
+    t_k = _v.finite("temperature_c", temperature_c) + 273.15
+    if t_k <= 0.0 or _v.finite("pressure_hpa", pressure_hpa) <= 0.0:
         raise ValueError("temperature and pressure must be physical")
     return pressure_hpa * 100.0 / (R_DRY_AIR * t_k)
 
@@ -43,6 +44,8 @@ def power_law(u_ref, z_ref: float, z: float, alpha: float):
     """Power law profile U(z) = U(z_ref) (z / z_ref)^alpha."""
     _v.non_negative_values("u_ref", u_ref)
     _v.non_negative_values("alpha", alpha)
+    # NaN passes "z <= 0" unnoticed (#6214).
+    _v.finite("z_ref", z_ref), _v.finite("z", z)
     if z_ref <= 0.0 or z <= 0.0:
         raise ValueError("heights must be positive")
     return np.asarray(u_ref, dtype=float) * (z / z_ref) ** alpha
@@ -51,6 +54,8 @@ def power_law(u_ref, z_ref: float, z: float, alpha: float):
 def log_law(u_ref, z_ref: float, z: float, z0: float):
     """Neutral logarithmic profile U(z) = U(z_ref) ln(z/z0) / ln(z_ref/z0)."""
     _v.non_negative_values("u_ref", u_ref)
+    # min(10, nan) is 10, so a NaN height would pass the roughness check (#6214).
+    _v.finite("z_ref", z_ref), _v.finite("z", z), _v.finite("z0", z0)
     if not (0.0 < z0 < min(z_ref, z)):
         raise ValueError("roughness length must be positive and below both heights")
     return np.asarray(u_ref, dtype=float) * np.log(z / z0) / np.log(z_ref / z0)

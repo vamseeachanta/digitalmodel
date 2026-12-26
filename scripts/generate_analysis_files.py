@@ -7,7 +7,7 @@ ABOUTME: Creates complete OrcaFlex model files with base_files and env reference
 from pathlib import Path
 
 # Configuration
-ANALYSIS_DIR = Path("D:/workspace-hub/digitalmodel/projects/TEST_OPERABILITY/orcaflex/analysis_models")
+ANALYSIS_DIR = Path(__file__).resolve().parents[1] / "projects/TEST_OPERABILITY/orcaflex/analysis_models"
 BASE_FILES_REL = "../base_files"  # Relative path from analysis_models to base_files
 DIRECTIONS = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]
 RETURN_PERIODS = ['1yr', '10yr', '100yr']

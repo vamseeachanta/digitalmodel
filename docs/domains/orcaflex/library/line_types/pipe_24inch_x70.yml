@@ -4,10 +4,11 @@
 # Description: Extra large 24-inch trunk line
 # Units: OrcaFlex SI, te/m, kN, kN.m^2 (#5434: kg/m, N and N.m^2 divided by 1000)
 # Section (#5434): EI and EA from OD and ID with E = 207 GPa (X70_STEEL in materials/steel.csv)
+# Bare steel mass (#4007): OD and ID with density 7850 kg/m^3 (X70_STEEL in templates/components/materials/steel.csv)
 # NOTE: No section header - properties only for IncludeFile
 OD: 0.61
 ID: 0.574
-MassPerUnitLength: 0.2365
+MassPerUnitLength: 0.262793
 EA: 6929700.0
 CompressionIsLimited: Yes
 EI:

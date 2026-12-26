@@ -21,9 +21,33 @@ from .basis import aggregate
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 
+def _unmasked(values, name: str) -> np.ndarray:
+    """Refuse an active mask: asarray drops it and would use the hidden data."""
+    if np.ma.is_masked(values):
+        raise ValueError(f"{name} must not contain masked (missing) samples")
+    return np.asarray(values)
+
+
+def _real_array(values, name: str) -> np.ndarray:
+    """Return values as floats, accepting only boolean, integer or float dtypes.
+
+    Casting complex to float drops the imaginary part with only a warning, and
+    an object array can hide complex scalars or nested arrays from the dtype,
+    so both are refused before the cast rather than inspected element by element.
+    """
+    values = _unmasked(values, name)
+    if values.dtype.kind not in "biuf":
+        raise ValueError(f"{name} must be real numbers, not {values.dtype} data")
+    return values.astype(float)
+
+
 def spectrum(omega: np.ndarray, hs: float, tp: float, gamma: float) -> np.ndarray:
     """Return a normalised JONSWAP spectrum in m² per rad/s."""
-    if hs < 0 or tp <= 0 or gamma < 1 or np.any(omega <= 0):
+    # Written as "not (valid)" so NaN, which fails every comparison, is refused.
+    omega = _real_array(omega, "Frequencies")
+    if not (math.isfinite(hs) and hs >= 0 and math.isfinite(tp) and tp > 0
+            and math.isfinite(gamma) and gamma >= 1
+            and np.all(np.isfinite(omega)) and np.all(omega > 0)):
         raise ValueError("Positive frequencies/period and gamma >= 1 are required")
     peak = 2*math.pi/tp
 
@@ -40,6 +64,19 @@ def spectrum(omega: np.ndarray, hs: float, tp: float, gamma: float) -> np.ndarra
 def wave_statistics(omega: np.ndarray, rao: np.ndarray, density: np.ndarray,
                      duration: float) -> dict:
     """Return RMS, significant single amplitude and most probable maximum."""
+    omega = _real_array(omega, "Frequencies")
+    density = _real_array(density, "Spectral density")
+    rao = _unmasked(rao, "RAO")  # complex RAOs are valid; only |RAO| enters the moments
+    if not (np.all(np.isfinite(omega)) and np.all(np.isfinite(density))
+            and np.all(density >= 0) and np.all(np.isfinite(rao))):
+        raise ValueError("Frequencies, RAO and spectral density must be finite; density >= 0")
+    # The trapezoid integrates in input order, so a backtracking grid cancels
+    # energy, and a zero or negative frequency corrupts m2 or adds false energy.
+    if not (omega.ndim == 1 and omega.size >= 2 and np.all(omega > 0)
+            and np.all(np.diff(omega) > 0)):
+        raise ValueError("At least two strictly increasing positive frequencies are required")
+    if not (math.isfinite(duration) and duration > 0):
+        raise ValueError("Duration must be finite and positive")
     energy = abs(rao)**2*density
     m0 = float(_trapezoid(energy, omega))
     m2 = float(_trapezoid(omega**2*energy, omega))

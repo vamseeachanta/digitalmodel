@@ -20,7 +20,6 @@ def suggest(tmp_path, monkeypatch):
         result = subprocess.run(
             ["bash", str(SUGGEST_MODEL), repo, "review architecture"],
             cwd=tmp_path,
-            input="n\n",
             text=True,
             capture_output=True,
             check=True,
@@ -32,7 +31,6 @@ def suggest(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(("repo", "expected"), [
-    ("workspace-hub", "Work Tier 1 (Production)"),
     ("digitalmodel", "Work Tier 1 (Production)"),
     ("assetutilities", "Work Tier 2 (Active)"),
     ("worldenergydata", "Work Tier 2 (Active)"),

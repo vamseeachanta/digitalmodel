@@ -1,0 +1,124 @@
+{
+  "cycles_to_failure": [
+    72337962.96296,
+    2679183.813443
+  ],
+  "f1_refused": [
+    "missing lookup table"
+  ],
+  "inputs": {
+    "lookup_kN_MPa": [
+      [
+        25.0,
+        10.0
+      ],
+      [
+        100.0,
+        40.0
+      ],
+      [
+        250.0,
+        100.0
+      ]
+    ],
+    "reference_tensions_kN": {
+      "wave01": [
+        50.0,
+        40.0,
+        60.0
+      ],
+      "wave02": [
+        30.0,
+        20.0,
+        10.0
+      ],
+      "wind01": [
+        100.0,
+        110.0,
+        90.0
+      ],
+      "wind02": [
+        200.0,
+        220.0,
+        180.0
+      ]
+    },
+    "references": [
+      {
+        "Hs [m]": null,
+        "Tp [s]": null,
+        "Vw [m/s]": 10.0,
+        "Wave Dir [deg]": null,
+        "Wind Dir [deg]": 0.0,
+        "env reference": "wind01"
+      },
+      {
+        "Hs [m]": null,
+        "Tp [s]": null,
+        "Vw [m/s]": 10.0,
+        "Wave Dir [deg]": null,
+        "Wind Dir [deg]": 90.0,
+        "env reference": "wind02"
+      },
+      {
+        "Hs [m]": 0.5,
+        "Tp [s]": 2.0,
+        "Vw [m/s]": null,
+        "Wave Dir [deg]": 0.0,
+        "Wind Dir [deg]": null,
+        "env reference": "wave01"
+      },
+      {
+        "Hs [m]": 0.5,
+        "Tp [s]": 8.0,
+        "Vw [m/s]": null,
+        "Wave Dir [deg]": 0.0,
+        "Wind Dir [deg]": null,
+        "env reference": "wave02"
+      }
+    ],
+    "seastate": {
+      "Hs (m)": 1.0,
+      "Occurrence (%)": 100.0,
+      "Tp (s)": 7.0,
+      "Wave Dir (deg)": 0.0,
+      "Wind Dir (deg)": 80.0,
+      "Wind Speed (m/s)": 20.0
+    },
+    "sn_curve": {
+      "log_a1": 12.0,
+      "m1": 3.0,
+      "name": "synthetic single slope"
+    },
+    "time_step_s": 0.5
+  },
+  "miner_damage": 1.93536e-07,
+  "rainflow_counts": [
+    0.5,
+    0.5
+  ],
+  "rainflow_ranges_kN": [
+    60.0,
+    180.0
+  ],
+  "scaled_tension_kN": [
+    860.0,
+    920.0,
+    740.0
+  ],
+  "selected_references": [
+    "wind02",
+    "wave02"
+  ],
+  "stress_ranges_MPa": [
+    24.0,
+    72.0
+  ],
+  "time_s": [
+    0.0,
+    0.5,
+    1.0
+  ],
+  "wave_factor": 2.0,
+  "wind_factor": 4.0
+}

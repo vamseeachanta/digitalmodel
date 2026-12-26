@@ -136,3 +136,30 @@ def test_slay_sagbend_invalid_radius():
         slay_sagbend_bending_strain(_D, R_sagbend=0.0)
     with pytest.raises(ValueError, match="R_sagbend must be positive"):
         slay_sagbend_bending_strain(_D, R_sagbend=-10.0)
+
+
+# Fail-open audit 2026-12-22: a NaN radius made the region utilisation NaN,
+# max(0.0, nan) kept 0.0 and the check reported a PASS.
+@pytest.mark.parametrize("radii", [
+    (float("nan"), 150.0), (200.0, float("nan")), (float("nan"), float("nan")),
+    (float("inf"), 150.0), (200.0, float("inf")),
+])
+def test_non_finite_radius_is_refused_not_passed(radii):
+    with pytest.raises(ValueError, match="must be positive and finite"):
+        slay_bending_check(0.508, *radii, **_CHECK)
+    with pytest.raises(ValueError, match="must be positive and finite"):
+        slay_bending_check(0.508, *radii)
+
+
+@pytest.mark.parametrize("name", [
+    "t", "SMYS", "sagbend_depth", "overbend_depth", "ovality",
+    "strain_amplification", "bending_safety_factor",
+])
+def test_bool_check_input_is_refused(name):
+    with pytest.raises(TypeError, match=name):
+        slay_bending_check(0.508, 200.0, 150.0, **{**_CHECK, name: True})
+
+
+def test_bool_radius_is_refused():
+    with pytest.raises(TypeError, match="R_sagbend"):
+        slay_bending_check(0.508, True, 150.0, **_CHECK)

@@ -31,7 +31,6 @@ import contextlib
 import datetime as dt
 import io
 import json
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -77,7 +76,11 @@ def _run(args) -> int:
                 allow_busy=args.allow_busy, keep=args.keep)
     finally:
         if not args.keep and not args.work_dir:
-            shutil.rmtree(scratch, ignore_errors=True)
+            # #2124: the runner already removed every successful repeat's
+            # folder; what is left is a failed repeat's evidence. Remove the
+            # temporary root only when it is empty.
+            with contextlib.suppress(OSError):
+                scratch.rmdir()
 
     stamp = dt.datetime.now().strftime("%Y%m%dT%H%M%S")
     out_dir = Path(args.out) / args.machine_label
@@ -91,6 +94,11 @@ def _run(args) -> int:
         print(f"{entry['case']:>20} {entry['variant_label']}={entry['variant']!s:<8}"
               f" ok {entry['n_ok']}/{receipt['repeats']}  solve median {solve} s"
               f"  {state}  {'; '.join(entry['errors'])}{entry.get('skipped', '')}")
+    retained = [name for entry in receipt["results"]
+                for name in entry.get("retained_failed_work", [])]
+    if retained:
+        # Local operator only: the receipt itself names folders by basename.
+        print(f"failed work retained in {scratch}: {', '.join(retained)}")
     print(f"receipt: {out}")
     print(f"RESULT: {'PASS' if receipt['ok'] else 'FAIL'}")
     return 0 if receipt["ok"] else 1

@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #3313: public API inventory of the pressure and local-buckling screen, the free-span natural frequency and free thermal growth, hand-checked synthetic values; the review found no defect requiring a change.",
+    "date": "2026-12-22",
+    "revision": "A"
+  }
+]

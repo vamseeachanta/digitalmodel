@@ -1,0 +1,1 @@
+- geotechnical: optional pygef pilot reads a GEF or BRO XML CPT file into `CPTData`, dropping void rows instead of interpolating them (#5774).

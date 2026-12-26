@@ -1075,7 +1075,9 @@ class FreeSurfaceZoneSpec(BaseModel):
                 "remove the mesh, radius, quadrature, outer circle and "
                 "expansion data"
             )
-        if self.type == "mesh" and outer_data and not self.mesh_file:
+        if self.type == "mesh" and not (self.mesh_file or "").strip():
+            if not outer_data:
+                raise ValueError("free_surface_zone type='mesh' requires mesh_file")
             raise ValueError(
                 f"{', '.join(outer_data)} need a panelled zone: give mesh_file "
                 "or use type='auto'"
@@ -1141,6 +1143,8 @@ class ControlSurfaceSpec(BaseModel):
         warning when ``'auto'`` was stated; ``include_free_surface`` on a mesh
         surface would be dropped, so it is refused (#4640).
         """
+        if self.mesh_file is not None and not self.mesh_file.strip():
+            raise ValueError("control_surface requires a non-blank mesh_file")
         if self.mesh_file is not None and self.type == "auto":
             if "type" in self.model_fields_set:
                 warnings.warn(

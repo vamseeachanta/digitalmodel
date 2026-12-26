@@ -1,0 +1,1 @@
+- `compare_systems` compares the installed mass of the ICCP and SACP alternatives when both masses and their basis are supplied, and reports the comparison as not established otherwise (#1726).

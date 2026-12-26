@@ -11,12 +11,15 @@ from unittest.mock import MagicMock
 
 import pytest
 
-# Each pytest-xdist worker otherwise starts one BLAS thread per core, so four
-# workers run sixteen threads on four cores. Set before numpy is imported; an
-# explicit setting in the environment wins.
-if "PYTEST_XDIST_WORKER" in os.environ:
-    for _name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
-        os.environ.setdefault(_name, "1")
+# One BLAS thread in every pytest process. Each pytest-xdist worker otherwise
+# starts one BLAS thread per core, so four workers run sixteen threads on four
+# cores. A run in one process (a local check, or a fast-gate group of up to eight
+# files) otherwise sums in another order than the xdist workers, the nightly
+# shards (scripts/ci/full_suite.py) and the recorded outputs: a byte-exact
+# reproduction check failed in one process and passed under xdist. Set before
+# numpy is imported; an explicit setting in the environment wins.
+for _name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_name, "1")
 
 @pytest.hookimpl(wrapper=True)
 def pytest_collection(session):
@@ -243,23 +246,24 @@ collect_ignore = [
     # Not missing modules: stale test APIs (#1923, measured). Each entry needs a
     # migration, not an import repoint. tests/contracts/
     # test_collect_ignore_honesty.py fails if an entry here starts collecting.
-    # The #4982 entries were migrated or deleted (pull request for PRO-49).
+    # The first #4982 entries were migrated or deleted (#5368).
+    # The two OrcaWave MCP modules were repointed and collect again (#4980).
     #
-    # OrcaWave MCP server tree (#4980). Off Windows the package imports fine
-    # (win32com is lazy) and test_end_to_end.py no longer pip-installs at
-    # collection time. test_com_connection.py is collected again; its server
-    # tests pass since the fastmcp 2.x port (#4980).
-    #
-    # Collects; 3 of 11 fail importing `src.mcp.orcawave.*` inside test bodies.
-    # `src/mcp/` does not exist, and client/cli_client.py is gone entirely.
-    str(_tests_dir / "workflows/orcawave/test_end_to_end.py"),
-    # Fails at import: `from src.mcp.orcawave.core.integrated_server import ...`
-    # -- same removed tree, but at module level so it kills collection.
-    str(_tests_dir / "workflows/orcawave/test_integration.py"),
     # Collects 26 tests; all are red (21 failed, 5 errors) because the WRK-110
     # hull profiles, panels and catalog entries were never added under
     # data/hull_library/. This is undelivered data, not a collection failure (#4981).
     str(_tests_dir / "hydrodynamics/hull_library/test_hull_library_expansion.py"),
+    # tests/workflows/integration: these modules collect but are red under the
+    # root config (measured, #4982). Most patch modules that do not exist
+    # (digitalmodel.analysis, .migration, .preprocessing, .stress_testing,
+    # infrastructure.validation attributes); test_template_validation also asks
+    # for fixtures defined nowhere. test_cross_module_integration was rewritten
+    # against the real go_by_folder scanner and analyzer and collects again;
+    # test_legacy_compatibility was rewritten against the real legacy adapters.
+    str(_tests_dir / "workflows/integration/test_full_pipeline_workflow.py"),  # 9 failed
+    str(_tests_dir / "workflows/integration/test_integration_performance.py"),  # 11 failed
+    str(_tests_dir / "workflows/integration/test_multi_module_interaction.py"),  # 10 failed
+    str(_tests_dir / "workflows/integration/test_template_validation.py"),  # 7 failed, 2 errors
 ]
 
 # Add src/ to Python path

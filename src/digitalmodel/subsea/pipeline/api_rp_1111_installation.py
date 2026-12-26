@@ -18,6 +18,7 @@ from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
     _MANUFACTURING_FACTORS,
     _RHO_SW,
+    API_EQ13_MAX_D_OVER_T,
     _api_factor,
     api_collapse_pressure,
     api_ovality_reduction_factor,
@@ -26,7 +27,7 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
 from digitalmodel.common import validate as _v
 
 #: Largest D/t for Equation (13), API RP 1111 (2009) Section 4.3.2.2.
-MAX_D_OVER_T: float = 50.0
+MAX_D_OVER_T: float = API_EQ13_MAX_D_OVER_T
 
 _CHECK_INPUTS = (
     "t", "SMYS", "sagbend_depth", "overbend_depth", "ovality",
@@ -45,8 +46,9 @@ def slay_sagbend_bending_strain(D: float, R_sagbend: float) -> float:
         Sagbend bending strain [-].
     """
     _v.positive("D", D)
-    if R_sagbend <= 0:
-        raise ValueError(f"R_sagbend must be positive, got {R_sagbend}")
+    # NaN fails ``<= 0`` too, so test for a finite positive value instead.
+    if not (math.isfinite(_v.real("R_sagbend", R_sagbend)) and R_sagbend > 0):
+        raise ValueError(f"R_sagbend must be positive and finite, got {R_sagbend}")
     return D / (2.0 * R_sagbend)
 
 
@@ -61,8 +63,9 @@ def slay_overbend_bending_strain(D: float, R_overbend: float) -> float:
         Overbend bending strain [-].
     """
     _v.positive("D", D)
-    if R_overbend <= 0:
-        raise ValueError(f"R_overbend must be positive, got {R_overbend}")
+    # NaN fails ``<= 0`` too, so test for a finite positive value instead.
+    if not (math.isfinite(_v.real("R_overbend", R_overbend)) and R_overbend > 0):
+        raise ValueError(f"R_overbend must be positive and finite, got {R_overbend}")
     return D / (2.0 * R_overbend)
 
 
@@ -191,6 +194,10 @@ def slay_bending_check(
         return {"pass": None, **result}
     if missing:
         raise ValueError(f"the bending check also needs {', '.join(missing)}")
+    # A bool is an int in Python: reject it rather than read True as 1.
+    for name, value in given.items():
+        if name != "manufacturing":
+            _v.finite(name, value)
     if not (math.isfinite(strain_amplification) and strain_amplification >= 1.0):
         raise ValueError("strain_amplification must be at least 1")
 

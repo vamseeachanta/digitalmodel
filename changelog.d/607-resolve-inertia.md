@@ -1,0 +1,1 @@
+- Diffraction resolve requires mass properties by default and accepts grid templates. Explicit estimation records an uncited estimate in the assumptions and spec (#607).

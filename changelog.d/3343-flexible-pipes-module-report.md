@@ -1,0 +1,1 @@
+- Flexible-pipe module report under `docs/reports/modules/flexible_pipes/`: synthetic full-wall geometry and mass example with an independent radius-based check, a builder and CPython 3.11 and 3.12 rebuild goldens; structural and API 17J checks stay NOT_EVALUATED (#3343).

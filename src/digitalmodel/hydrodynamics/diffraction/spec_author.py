@@ -496,6 +496,7 @@ def author_spec(
     author: IntentAuthor | None = None,
     hull_lookup: Any = None,
     config: ResolverConfig | None = None,
+    estimate_inertia: bool = False,
 ) -> AuthoredSpec:
     """Author an analysis-SSOT spec from a project SSOT + a request.
 
@@ -517,6 +518,11 @@ def author_spec(
         author = ClaudeCliIntentAuthor()
     intent = author.author(bundle, request)
     outcome, inputs = intent_to_resolver_inputs(intent)
+    if estimate_inertia:
+        inputs.estimate_inertia = True
+        intent.open_questions.append(
+            "Inertia is an uncited estimate. Supply mass, centre of gravity and radii of gyration."
+        )
     spec, ledger = resolve(outcome, inputs, hull_lookup=hull_lookup, config=config)
     return AuthoredSpec(spec=spec, ledger=ledger, intent=intent)
 
@@ -549,6 +555,8 @@ def main(argv: list[str] | None = None) -> int:
         default="claude-cli",
         help="LLM backend: 'claude-cli' (claude -p, no key) or 'anthropic-sdk'.",
     )
+    parser.add_argument("--estimate-inertia", action="store_true",
+                        help="Allow uncited estimates for missing mass properties.")
     args = parser.parse_args(argv)
 
     if args.backend == "anthropic-sdk":
@@ -557,7 +565,9 @@ def main(argv: list[str] | None = None) -> int:
         author = ClaudeCliIntentAuthor(model=args.model)
 
     bundle = ProjectBundle.from_yaml(args.bundle)
-    result = author_spec(bundle, args.request, author=author)
+    if not args.estimate_inertia:
+        parser.error("The intent has no mass properties. Use --estimate-inertia to allow estimates.")
+    result = author_spec(bundle, args.request, author=author, estimate_inertia=True)
     paths = result.write(args.out_dir)
     print(json.dumps({k: str(v) for k, v in paths.items()}, indent=2))
     return 0

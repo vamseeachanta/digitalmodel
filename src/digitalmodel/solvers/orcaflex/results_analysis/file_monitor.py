@@ -470,7 +470,7 @@ class FileMonitor:
     async def _calculate_checksum(self, file_path: Path) -> str:
         """Calculate MD5 checksum of file"""
         def _calc_checksum():
-            hash_md5 = hashlib.md5()
+            hash_md5 = hashlib.md5(usedforsecurity=False)
             try:
                 with open(file_path, "rb") as f:
                     # Read in chunks for memory efficiency

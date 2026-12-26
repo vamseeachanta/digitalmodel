@@ -343,7 +343,7 @@ def test_three_code_artifacts_and_minimum_wall_readback(tmp_path):
     page = (tmp_path / "riser-pipe-comparison.html").read_text()
     parser.feed(page)
     for code, minimum in manifest["minimum_wall"].items():
-        assert parser.values[f"minimum-{builder._code_key(code)}"] == f'{minimum["wall_mm"]:.1f}'
+        assert parser.values[f"minimum-{builder._code_key(code)}"] == f'{minimum["wall_mm"]:.3f}'
     sidecar = json.loads((tmp_path / "riser-pipe-comparison.citations.json").read_text())
     rp = [entry for entry in sidecar["citations"] if entry["code"] == "API RP 1111"]
     assert {entry["constant"] for entry in rp} == {
@@ -354,6 +354,25 @@ def test_three_code_artifacts_and_minimum_wall_readback(tmp_path):
     assert "Minimum passing nominal wall" in page
     assert "0.1 mm grid" in page
     assert "2015" in page
+
+
+@pytest.mark.parametrize("supplied, shown", [(21.4, "21.400"), (21.44, "21.440"),
+                                             (21.4375, "21.4375"), (20, "20.000")])
+def test_wall_thickness_cells_show_three_decimals(supplied, shown):
+    """Register rule 7: thickness reads to three decimals (#5438 open item).
+
+    Main showed the supplied wall 21.4 as "21.4" and the searched minimum
+    21.3 mm as "21.3". Finer supplied precision is kept, not rounded.
+    """
+    builder, _ = builder_and_input()
+    config = reference_input()
+    config["pipe"]["wall_thickness_mm"] = supplied
+    values = builder.numeric_values(builder.evaluate(config))
+    assert values["wall"] == shown
+    minima = [key for key in values if key.startswith("minimum-")]
+    assert minima
+    for key in minima:
+        assert re.fullmatch(r"\d+\.\d{3}", values[key]), (key, values[key])
 
 
 def test_case_envelopes_keep_independent_governing_cases():
@@ -429,7 +448,7 @@ def test_empty_pipe_screen_and_distinct_wall_criteria_are_disclosed(tmp_path):
 
 
 def test_displayed_inputs_retain_supplied_precision(tmp_path):
-    """Read back dimensions, material properties and loads without rounding."""
+    """Read back dimensions, material properties and loads without rounding (wall padded to 3 dp)."""
     builder, source = builder_and_input()
     config = yaml.safe_load(source.read_text())
     config["pipe"].update(outer_diameter_mm=273.05, wall_thickness_mm=21.44,
@@ -443,7 +462,7 @@ def test_displayed_inputs_retain_supplied_precision(tmp_path):
     builder.build(changed, tmp_path / "out")
     parser = Numbers()
     parser.feed((tmp_path / "out/riser-pipe-comparison.html").read_text())
-    expected = {"od": "273.05", "wall": "21.44", "smys": "240.125", "smts": "415.375",
+    expected = {"od": "273.05", "wall": "21.440", "smys": "240.125", "smts": "415.375",
                 "elastic": "207.125", "poisson": "0.2995", "depth": "1500.125",
                 "case-0-internal_pressure_pa": "20.123456",
                 "case-0-external_pressure_pa": "10.123456",

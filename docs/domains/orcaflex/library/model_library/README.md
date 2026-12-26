@@ -34,3 +34,7 @@ documented in the
 
 L1 regression for the `mj*` family:
 `tests/solvers/orcaflex/modular_generator/test_m_jumper_library_specs.py`.
+
+## Turbine models and OrcaFlex 12.0
+
+Every turbine YAML in this library needs OrcaFlex 11.x: 12.0 cannot open a pre-12.0 turbine text file. The list and the conversion route are in [turbine-models-orcaflex-version.md](../turbine-models-orcaflex-version.md) (#4821).

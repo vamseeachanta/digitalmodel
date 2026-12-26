@@ -11,6 +11,7 @@ Provides common functionality for all web scrapers including:
 
 import time
 import logging
+from io import StringIO
 import requests
 from typing import Optional, Dict, Any, List
 from pathlib import Path
@@ -191,7 +192,8 @@ class BaseScraper:
             List of DataFrames, one per table
         """
         try:
-            tables = pd.read_html(html)
+            # Literal HTML must be wrapped: pandas 2.1 deprecated it (#4982).
+            tables = pd.read_html(StringIO(html))
             self.logger.info(f"Extracted {len(tables)} tables from HTML")
             return tables
         except ValueError as e:

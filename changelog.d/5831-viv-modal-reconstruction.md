@@ -1,0 +1,1 @@
+- VIV digital twin, steps 1 and 2 (#5831): measured-VIV dataset registry with publisher terms (`docs/domains/viv/measured-viv-datasets.yaml`) and modal strain reconstruction from a few sensors (`viv_analysis.modal_reconstruction`), with synthetic held-out error tests.

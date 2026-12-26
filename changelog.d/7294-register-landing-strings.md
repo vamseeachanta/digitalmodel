@@ -1,0 +1,1 @@
+- Add the landing-string catalogue (`data/landing_strings`, #7294; 1 cited record) to the riser input-database register as revision 10.

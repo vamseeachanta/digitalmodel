@@ -12,13 +12,13 @@
 
 ### Option 1: Using UV (Recommended)
 ```bash
-cd D:/workspace-hub/digitalmodel
+cd digitalmodel
 uv sync
 ```
 
 ### Option 2: Using pip
 ```bash
-cd D:/workspace-hub/digitalmodel
+cd digitalmodel
 pip install -e .
 ```
 
@@ -27,7 +27,7 @@ pip install -e .
 ### Quick Run (Python Script)
 ```bash
 # Navigate to project root
-cd D:/workspace-hub/digitalmodel
+cd digitalmodel
 
 # Run the analysis
 uv run python examples/domains/fpso/fpso_mooring_analysis.py

@@ -109,7 +109,8 @@ def read_legacy(root: Path, revision: str, path: str, *, require_main: bool = Fa
             data = evidence_path(root, blob).read_bytes()
     except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
         raise ValueError(f"Unavailable legacy evidence for {revision}:{path}") from error
-    git_blob = hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
+    git_blob = hashlib.sha1(  # Git object id, not a security digest
+        f"blob {len(data)}\0".encode() + data, usedforsecurity=False).hexdigest()
     if git_blob != entry["blob"] or hashlib.sha256(data).hexdigest() != entry["sha256"]:
         raise ValueError(f"Legacy evidence digest mismatch for {revision}:{path}")
     return data

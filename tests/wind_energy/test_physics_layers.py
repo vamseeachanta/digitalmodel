@@ -182,6 +182,37 @@ def test_wider_spacing_reduces_wake_loss(iea):
     assert loss(10.0) < loss(5.0)
 
 
+def test_kept_farm_table_cannot_be_altered_through_a_returned_table(iea):
+    # Issue #2313: the kept table must survive write-flag restoration, in-place
+    # shape changes, deepcopy and pickle of a returned table.
+    import copy
+    import pickle
+
+    layout = Layout([0.0, 1000.0], [0.0, 0.0])
+    first = farm_table(layout, iea, "gaussian", direction_step_deg=45.0)
+    power = first.turbine_power_kw.copy()
+    speeds = first.speeds.copy()
+
+    with pytest.raises(ValueError):
+        first.turbine_power_kw.flags.writeable = True
+    with pytest.raises(ValueError):
+        first.turbine_power_kw[...] = 0.0
+    first.speeds.shape = (1, -1)
+    for clone in (copy.deepcopy(first), pickle.loads(pickle.dumps(first))):
+        try:
+            clone.turbine_power_kw.flags.writeable = True
+            clone.turbine_power_kw[...] = 0.0
+        except ValueError:
+            pass  # a read-only clone is also acceptable
+        clone.speeds.shape = (1, -1)
+
+    again = farm_table(layout, iea, "gaussian", direction_step_deg=45.0)
+    assert again.speeds.shape == speeds.shape
+    np.testing.assert_array_equal(again.speeds, speeds)
+    np.testing.assert_array_equal(again.turbine_power_kw, power)
+    assert again.turbine_power_kw is not first.turbine_power_kw
+
+
 # --- waves ------------------------------------------------------------------
 
 

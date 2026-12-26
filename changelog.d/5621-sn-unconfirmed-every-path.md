@@ -1,0 +1,1 @@
+- fatigue: withdrawn S-N library curves now refuse on every path. `summary_table()` rows and `sn_library_api.SNCurve` carry the `unconfirmed` text, and `SNCurveRecord.cycles()` and `calculate_endurance()` also refuse a withdrawn library `curve_id` whose text was lost on export; a checked curve runs under its own id (#5886 review, #5621).

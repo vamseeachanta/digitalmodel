@@ -1,0 +1,1 @@
+- `dnv_system_pressure_test` defaults to alpha_spt x gamma_inc x p_d under assumed factors (alpha_spt 1.03/1.05, gamma_inc 1.10; attributed to DNV-OS-F101 (2013) Sec. 5 B200 and Tables 5-9 and 3-1, unverified, only the edition is confirmed): 1.155 p_d for normal and high, 1.133 p_d for low, instead of 1.25 p_d; new `safety_class` argument and `ALPHA_SPT` constant (#5791).
