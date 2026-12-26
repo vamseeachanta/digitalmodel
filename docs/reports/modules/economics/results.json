@@ -1,0 +1,97 @@
+{
+  "base": {
+    "category_status": {
+      "coating": "EVALUATED",
+      "installation": "NOT_EVALUATED",
+      "remaining_categories": "NOT_EVALUATED",
+      "steel": "EVALUATED",
+      "weld_ndt": "EVALUATED"
+    },
+    "coating_area_m2": 75.39822368616,
+    "coating_cost": 226.1946710585,
+    "cost_per_m": 579.0781222736,
+    "steel_cost": 13571.68026351,
+    "steel_mass_kg": 6785.840131754,
+    "total_cost": 13897.87493457,
+    "weld_count": 1,
+    "weld_ndt_cost": 100.0
+  },
+  "capex": {
+    "breakdown": {
+      "coating": 226.1946710585,
+      "concrete_coating": 82.93804605477,
+      "installation": 2500.0,
+      "shore_approach": 700.0,
+      "steel": 13571.68026351,
+      "survey": 74.0,
+      "tie_in_commissioning": 600.0,
+      "weld_ndt": 100.0
+    },
+    "category_status": {
+      "coating": "EVALUATED",
+      "concrete_coating": "EVALUATED",
+      "installation": "EVALUATED",
+      "shore_approach": "EVALUATED",
+      "steel": "EVALUATED",
+      "survey": "EVALUATED",
+      "tie_in_commissioning": "EVALUATED",
+      "weld_ndt": "EVALUATED"
+    },
+    "cost_per_km": 743950.5408592,
+    "lay_days": 2.0,
+    "total_cost": 17854.81298062
+  },
+  "inputs": {
+    "base": {
+      "coating_rate_per_m2": 3.0,
+      "currency": "USD",
+      "input_provenance": "Synthetic inputs for the #8241 module report",
+      "joint_length_m": 12.0,
+      "length_m": 24.0,
+      "outer_diameter_m": 1.0,
+      "steel_density_kg_m3": 1000.0,
+      "steel_rate_per_kg": 2.0,
+      "wall_thickness_m": 0.1,
+      "weld_ndt_rate_per_weld": 100.0
+    },
+    "categories": {
+      "concrete_rate_per_m3": 10.0,
+      "concrete_thickness_m": 0.1,
+      "lay_rate_m_per_day": 12.0,
+      "mobilisation_cost": 500.0,
+      "shore_approach_cost": 700.0,
+      "survey_fixed_cost": 50.0,
+      "survey_rate_per_km": 1000.0,
+      "tie_in_cost_per_end": 300.0,
+      "vessel_day_rate": 1000.0
+    },
+    "sweep_wall_m": [
+      0.025,
+      0.05,
+      0.1,
+      0.2
+    ]
+  },
+  "sweep": [
+    {
+      "steel_mass_kg": 1837.83170235,
+      "total_cost": 4001.858075759,
+      "wall_thickness_m": 0.025
+    },
+    {
+      "steel_mass_kg": 3581.415625092,
+      "total_cost": 7489.025921243,
+      "wall_thickness_m": 0.05
+    },
+    {
+      "steel_mass_kg": 6785.840131754,
+      "total_cost": 13897.87493457,
+      "wall_thickness_m": 0.1
+    },
+    {
+      "steel_mass_kg": 12063.71578978,
+      "total_cost": 24453.62625063,
+      "wall_thickness_m": 0.2
+    }
+  ]
+}
