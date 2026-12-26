@@ -14,6 +14,15 @@ Bearing-capacity factors (Brinch Hansen 1970 / DNV-RP-C212):
     Nc     = (Nq - 1) / tan(phi)          (phi -> 0: Nc = 2 + pi = 5.14)
     Ngamma = 1.5 * (Nq - 1) * tan(phi)
 
+Drained shape factors (phi > 0), with B'/L' the effective plan ratio:
+    sc     = 1 + (B'/L') * Nq/Nc
+    sq     = 1 + (B'/L') * tan(phi)
+    sgamma = 1 - 0.4 * (B'/L')
+sq and sgamma are the De Beer (1970) factors as modified by Vesic (1973), not
+Brinch Hansen's own set: Brinch Hansen (1970) writes sq = 1 + (B'/L') * sin(phi)
+(Lyamin et al., Table 1; Qureshi et al. 2026, Eqs. 22 and 36; issue #8204).
+``_shape_factors`` states the source of each factor.
+
 Load-inclination factors, for a horizontal load H at base level:
     undrained: ic = 0.5 + 0.5*sqrt(1 - H/(A'*su)), and p0' is not reduced.
                This is the multiplicative variant. Brinch Hansen (1970) writes
@@ -72,6 +81,23 @@ def bearing_capacity_factors(phi_deg: float) -> tuple[float, float, float]:
 def _shape_factors(
     phi_deg: float, b_eff: float, l_eff: float, nc: float, nq: float
 ) -> dict[str, float]:
+    """Shape factors sc, sq and sgamma for the effective plan ratio B'/L'.
+
+    Drained, phi > 0 (issue #8204):
+
+    - sc = 1 + (B'/L') Nq/Nc: source assumed (one secondary source, Qureshi
+      et al. 2026, Eqs. 19 and 37).
+    - sq = 1 + (B'/L') tan(phi): Vesic's (1973) form, De Beer (1970) as
+      modified by Vesic (1973). Brinch Hansen (1970) gives
+      sq = 1 + (B'/L') sin(phi) (Lyamin et al., Table 1; Qureshi et al.
+      2026, Eq. 36); this module does not use that form.
+    - sgamma = 1 - 0.4 B'/L': De Beer (1970) as modified by Vesic (1973)
+      (Lyamin et al., Table 1; Qureshi et al. 2026, Eq. 38).
+
+    phi = 0 (undrained, or drained with phi' = 0): sc = 1 + 0.2 B'/L', the
+    additive s'c of Brinch Hansen (1970) used as a product (source assumed,
+    #5989), and sq = sgamma = 1.
+    """
     ratio = b_eff / l_eff
     if phi_deg == 0.0:
         return {"sc": 1.0 + 0.2 * ratio, "sq": 1.0, "sgamma": 1.0}
