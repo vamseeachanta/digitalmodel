@@ -12,11 +12,11 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Mapping
 from pathlib import Path
 from typing import List
 
 from digitalmodel.structural.analysis.wall_thickness import (
-    DesignCode,
     DesignFactors,
     DesignLoads,
     PipeGeometry,
@@ -45,24 +45,22 @@ def run_wall_thickness_compare(cfg: dict) -> dict:
     wc = cfg["wall_thickness_compare"]
     g = wc["geometry"]
     m = wc["material"]
-    ld = wc.get("loads", {})
+    ld = wc.get("loads")
+    if not isinstance(ld, Mapping) or not ld:
+        raise ValueError("loads must specify at least one load, even for zero demand")
 
     geometry = PipeGeometry(**g)
     material = PipeMaterial.from_config(m)
-    loads = DesignLoads(
-        internal_pressure=ld.get("internal_pressure", 0.0),
-        external_pressure=ld.get("external_pressure", 0.0),
-        bending_moment=ld.get("bending_moment", 0.0),
-        effective_tension=ld.get("effective_tension", 0.0),
-    )
-    factors = DesignFactors(
-        safety_class=_SAFETY_CLASS[wc.get("safety_class", "medium").lower()]
-    )
-    codes = [DesignCode(c) for c in wc["codes"]]
-    if not codes:
-        raise ValueError("At least one design code is required for comparison")
-
-    results = compare_codes(geometry, material, loads, codes, factors)
+    loads = DesignLoads(**ld)
+    safety_class = wc.get("safety_class", "medium")
+    if not isinstance(safety_class, str) or safety_class.lower() not in _SAFETY_CLASS:
+        raise ValueError("safety_class must be low, medium or high")
+    factors = DesignFactors(safety_class=_SAFETY_CLASS[safety_class.lower()])
+    if not isinstance(wc.get("codes"), (list, tuple)) or not wc["codes"]:
+        raise ValueError("codes must contain at least one design code")
+    codes = wc["codes"]
+    zone = wc.get("zone", "pipeline")
+    results = compare_codes(geometry, material, loads, codes, factors, zone=zone)
 
     worst, overall = _envelope(results)
 
@@ -89,7 +87,7 @@ def run_wall_thickness_compare(cfg: dict) -> dict:
 
     generate_comparison_report(
         geometry, material, loads, codes, title=title,
-        factors=factors, output_path=str(out_dir / f"{label}_calcnote.html"),
+        factors=factors, zone=zone, output_path=str(out_dir / f"{label}_calcnote.html"),
     )
     (out_dir / f"{label}_calcnote.md").write_text(
         build_compare_note(geometry, material, loads, results, title), encoding="utf-8"

@@ -227,7 +227,7 @@
     },
     {
       "field": "youngs_modulus",
-      "message": "youngs_modulus must be finite",
+      "message": "youngs_modulus must be finite, got inf",
       "rejected": true,
       "value": "inf"
     }

@@ -52,7 +52,15 @@ SAFETY_CLASS_MAP = {
 }
 
 
-@click.group()
+class _WallThicknessCLI(click.Group):
+    def invoke(self, ctx):
+        try:
+            return super().invoke(ctx)
+        except ValueError as exc:
+            raise click.UsageError(str(exc), ctx) from exc
+
+
+@click.group(cls=_WallThicknessCLI)
 @click.version_option(version="1.0.0", prog_name="wall-thickness")
 def cli():
     """Pipeline Wall Thickness Design Checks -- Multi-code analysis"""
@@ -179,7 +187,7 @@ def check(od, wt, grade, pi, pe, moment, tension, code, safety_class, corrosion,
 @cli.command("sweep")
 @click.option("--wt-min", type=float, default=0.010, help="Minimum wall thickness (m)")
 @click.option("--wt-max", type=float, default=0.040, help="Maximum wall thickness (m)")
-@click.option("--wt-steps", type=int, default=7, help="Number of wall thickness steps")
+@click.option("--wt-steps", type=click.IntRange(min=1), default=7, help="Number of wall thickness steps")
 @click.option(
     "--od",
     type=float,
@@ -216,6 +224,12 @@ def sweep(wt_min, wt_max, wt_steps, od, grade, pi, pe, code, safety_class, outpu
     design_code = CODE_MAP[code.upper()]
     sc = SAFETY_CLASS_MAP[safety_class.lower()]
 
+    # The sweep runner skips invalid combinations. Validate the requested
+    # range first so a partial or empty table cannot look complete.
+    DesignLoads(pi, pe)
+    for diameter in od:
+        PipeGeometry(diameter, wt_min)
+        PipeGeometry(diameter, wt_max)
     wall_thicknesses = np.linspace(wt_min, wt_max, wt_steps)
     outer_diameters = list(od)
     grades = [g.upper() for g in grade]
@@ -376,7 +390,7 @@ def list_grades():
     default=["DNV", "API", "PD8010", "ASME", "ISO"],
     help="Design codes, repeatable",
 )
-@click.option("--steps", type=int, default=50, help="Grid steps per axis")
+@click.option("--steps", type=click.IntRange(min=1), default=50, help="Grid steps per axis")
 @click.option("--output", "-o", type=click.Path(), required=True, help="Output CSV file path")
 def lookup(od, wt, grade, pi, pe, safety_class, codes, steps, output):
     """Generate 50x50 moment-tension allowable lookup table as CSV."""

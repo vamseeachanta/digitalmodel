@@ -30,6 +30,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
 )
 from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import real
 from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, is_missing
 
 logger = logging.getLogger(__name__)
@@ -54,6 +55,7 @@ def compare_codes(
     loads: DesignLoads,
     codes: List[DesignCode],
     factors: Optional[DesignFactors] = None,
+    *, zone: str = "pipeline",
 ) -> List[CodeComparisonResult]:
     """Run the same pipe through multiple design codes.
 
@@ -63,6 +65,7 @@ def compare_codes(
         loads: Applied design loads.
         codes: List of DesignCode enums to compare.
         factors: Optional design factors (defaults to medium safety class).
+        zone: Location zone accepted by every selected strategy.
 
     Returns:
         List of CodeComparisonResult, one per code.
@@ -72,7 +75,8 @@ def compare_codes(
 
     results = []
     for code in codes:
-        analyzer = WallThicknessAnalyzer(geometry, material, loads, factors, code)
+        code = DesignCode(code)
+        analyzer = WallThicknessAnalyzer(geometry, material, loads, factors, code, zone=zone)
         analysis = analyzer.perform_analysis()
 
         result = CodeComparisonResult(
@@ -101,6 +105,7 @@ def generate_comparison_report(
     title: str = "Design Code Comparison",
     factors: Optional[DesignFactors] = None,
     output_path: Optional[str] = None,
+    *, zone: str = "pipeline",
 ) -> str:
     """Generate an HTML comparison report for multiple design codes.
 
@@ -112,11 +117,12 @@ def generate_comparison_report(
         title: Report title.
         factors: Optional design factors.
         output_path: Optional file path to write the HTML report.
+        zone: Location zone accepted by every selected strategy.
 
     Returns:
         HTML string.
     """
-    results = compare_codes(geometry, material, loads, codes, factors)
+    results = compare_codes(geometry, material, loads, codes, factors, zone=zone)
     html = _build_comparison_html(geometry, material, loads, results, title)
 
     if output_path:
@@ -132,7 +138,11 @@ def _verdict(r: CodeComparisonResult) -> tuple:
     A code with no checks, or with a check that has no utilisation, reads
     NOT EVALUATED unless it already fails; it is never shown as a PASS.
     """
-    if not r.is_safe:
+    # Caller-built rows may still carry the default is_safe=True.
+    if not r.is_safe or any(
+        not within_limit(real("utilisation", u), 1.0)
+        for u in (r.max_utilisation, *r.checks.values()) if not is_missing(u)
+    ):
         return "FAIL", "fail"
     if (
         not r.checks

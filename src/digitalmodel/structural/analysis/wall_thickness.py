@@ -30,6 +30,7 @@ import numpy as np
 from digitalmodel import codes as _codes
 from digitalmodel.subsea.pipeline.pipeline_pressure import dnv_containment_resistance_factor
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, real
 
 logger = logging.getLogger(__name__)
 
@@ -167,6 +168,8 @@ def wall_tolerance_os_f101_2005(wall_thickness, fabrication, *, assume_thick_row
         if t_mm < 20.0:
             return 0.125
         return min(0.10 * t_mm, 3.0) / t_mm
+    if t_mm <= 0.75:
+        raise ValueError("Welded wall tolerance must leave a positive wall thickness")
     if t_mm <= 15.0:
         return 0.75 / t_mm
     return 1.0 / t_mm
@@ -195,8 +198,10 @@ class PipeGeometry:
             ("corrosion_allowance", "Corrosion allowance"),
             ("fabrication_tolerance", "Fabrication tolerance"),
         ):
-            if not math.isfinite(getattr(self, field_name)):
+            value = real(field_name, getattr(self, field_name))
+            if not math.isfinite(value):
                 raise ValueError(f"{label} must be finite")
+            setattr(self, field_name, value)
         if self.outer_diameter <= 0:
             raise ValueError("Outer diameter must be positive")
         if self.wall_thickness <= 0:
@@ -260,14 +265,12 @@ class PipeMaterial:
     def from_config(cls, config: dict) -> "PipeMaterial":
         """Read workflow material fields with the existing grade default."""
         fields = {"grade": "unspecified", **config}
-        if "fabrication_type" in fields:
-            fields["fabrication_type"] = FabricationType(fields["fabrication_type"])
         return cls(**fields)
 
     def __post_init__(self):
         for field_name in ("smys", "smts", "youngs_modulus", "poissons_ratio"):
-            if not math.isfinite(getattr(self, field_name)):
-                raise ValueError(f"{field_name} must be finite")
+            setattr(self, field_name, finite(field_name, getattr(self, field_name)))
+        self.fabrication_type = FabricationType(self.fabrication_type)
         # Isotropic elasticity needs positive shear and bulk moduli,
         # G = E/(2(1+nu)) > 0 and K = E/(3(1-2nu)) > 0, so -1 < nu < 0.5;
         # the incompressible limit nu = 0.5 is kept. Outside this range the
@@ -309,12 +312,8 @@ class DesignLoads:
 
     def validate(self) -> None:
         for name in ("internal_pressure", "external_pressure", "bending_moment", "effective_tension"):
-            value = getattr(self, name)
-            # A bool is an int in Python: True would be read as 1 Pa, 1 N or 1 N·m.
-            if isinstance(value, (bool, np.bool_)):
-                raise TypeError(f"{name} must be a number, got {value!r}")
-            if not math.isfinite(value):
-                raise ValueError(f"{name} must be finite")
+            # Subtract pressures as floats so unsigned instrument readings cannot wrap.
+            setattr(self, name, finite(name, getattr(self, name)))
         # Pressures are absolute. A negative internal pressure stood for a net
         # external pressure that no collapse check saw, and the result was safe.
         for name in ("internal_pressure", "external_pressure"):
@@ -331,6 +330,9 @@ class DesignFactors:
     """Partial safety factors per DNV-ST-F101 Table 5-3."""
 
     safety_class: SafetyClass = SafetyClass.MEDIUM
+
+    def __post_init__(self):
+        self.safety_class = SafetyClass(self.safety_class)
 
     @property
     def gamma_sc(self) -> float:
@@ -420,7 +422,7 @@ class WallThicknessAnalyzer:
         self.material = material
         self.loads = loads
         self.factors = factors
-        self.code = code
+        self.code = DesignCode(code)
         self.edition = edition
         # Location zone for codes whose burst factor depends on it: "pipeline"
         # or "riser" (riser and platform piping). Codes without a zone
@@ -428,7 +430,7 @@ class WallThicknessAnalyzer:
         self.zone = zone
         edition_str = f", edition={edition}" if edition else ""
         logger.info(
-            f"WallThicknessAnalyzer initialised: code={code.value}{edition_str}, "
+            f"WallThicknessAnalyzer initialised: code={self.code.value}{edition_str}, "
             f"OD={geometry.outer_diameter:.4f} m, WT={geometry.wall_thickness:.4f} m, "
             f"grade={material.grade}"
         )
