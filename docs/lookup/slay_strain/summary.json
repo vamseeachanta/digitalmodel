@@ -1,0 +1,995 @@
+{
+ "cells": 298908,
+ "base_cells": 57456,
+ "axes": {
+  "R": 36,
+  "depth": 23,
+  "OD": 19,
+  "H_kN": 19
+ },
+ "axis_ranges": {
+  "R": [
+   20.0,
+   1000.0
+  ],
+  "depth": [
+   10.0,
+   3000.0
+  ],
+  "OD": [
+   0.0603,
+   1.524
+  ],
+  "H_kN": [
+   5.0,
+   10000.0
+  ]
+ },
+ "base_axes": {
+  "R": 18,
+  "depth": 12,
+  "OD": 14,
+  "H_kN": 19
+ },
+ "refine_passes": 2,
+ "refine_capped": true,
+ "max_cells": 300000,
+ "build_seconds": {
+  "base": 31.754268099961337,
+  "refined": 160.44922459998634
+ },
+ "fixed_inputs": {
+  "D_over_t": 20.0,
+  "steel_density_kg_m3": 7850.0,
+  "youngs_modulus_pa": 207000000000.0,
+  "seawater_density_kg_m3": 1025.0,
+  "coating_thickness_m": 0.0,
+  "stinger_tip_depth_m": 0.0,
+  "ovality": 0.005,
+  "manufacturing": "seamless",
+  "strain_amplification": 1.0,
+  "bending_safety_factor": 2.0,
+  "overbend_depth_m": 0.0,
+  "analysis": "static"
+ },
+ "grades": {
+  "X52": {
+   "smys_pa": 360000000.0,
+   "overbend_static_limit": 0.00205
+  },
+  "X60": {
+   "smys_pa": 415000000.0,
+   "overbend_static_limit": 0.0023
+  },
+  "X65": {
+   "smys_pa": 450000000.0,
+   "overbend_static_limit": 0.0025
+  },
+  "X70": {
+   "smys_pa": 485000000.0,
+   "overbend_static_limit": 0.0027
+  }
+ },
+ "invariants_checked": {
+  "no NaN": 298908,
+  "lay_geometry overbend strain = D / (2 R)": 298908,
+  "slay_bending_check overbend strain = D / (2 R)": 298908,
+  "SLayConfig overbend strain = D / (2 R)": 298908,
+  "sagbend radius = H / w and sagbend strain = D / (2 a)": 298908,
+  "SLayConfig sagbend strain = lay_geometry sagbend strain": 298908,
+  "top tension = H + w depth": 298908,
+  "overbend_strain non-increasing in R": 290605,
+  "api_overbend_strain non-increasing in R": 290605,
+  "cfg_overbend_strain non-increasing in R": 290605,
+  "sagbend_strain non-increasing in H": 283176,
+  "sagbend_strain not rising with depth": 285912,
+  "sagbend_strain not falling with depth": 285912,
+  "sagbend_strain not rising with R": 290605,
+  "sagbend_strain not falling with R": 290605,
+  "ob_util_X52 non-increasing in R": 290605,
+  "ob_util_X52 non-decreasing in H": 283176,
+  "ob_util_X52 non-decreasing in depth": 285912,
+  "api_util_X52 non-increasing in R": 290605,
+  "api_util_X52 non-increasing in H": 283176,
+  "api_util_X52 non-decreasing in depth": 285912,
+  "ob_util_X60 non-increasing in R": 290605,
+  "ob_util_X60 non-decreasing in H": 283176,
+  "ob_util_X60 non-decreasing in depth": 285912,
+  "api_util_X60 non-increasing in R": 290605,
+  "api_util_X60 non-increasing in H": 283176,
+  "api_util_X60 non-decreasing in depth": 285912,
+  "ob_util_X65 non-increasing in R": 290605,
+  "ob_util_X65 non-decreasing in H": 283176,
+  "ob_util_X65 non-decreasing in depth": 285912,
+  "api_util_X65 non-increasing in R": 290605,
+  "api_util_X65 non-increasing in H": 283176,
+  "api_util_X65 non-decreasing in depth": 285912,
+  "ob_util_X70 non-increasing in R": 290605,
+  "ob_util_X70 non-decreasing in H": 283176,
+  "ob_util_X70 non-decreasing in depth": 285912,
+  "api_util_X70 non-increasing in R": 290605,
+  "api_util_X70 non-increasing in H": 283176,
+  "api_util_X70 non-decreasing in depth": 285912,
+  "overbend utilisation does not rise with grade": 298908,
+  "API utilisation does not rise with grade": 298908,
+  "pass flag = utilisation at most 1": 298908,
+  "sagbend flag agrees with sagbend_strain_limit": 298908
+ },
+ "violations": {
+  "SLayConfig overbend strain = D / (2 R)": 249527,
+  "SLayConfig sagbend strain = lay_geometry sagbend strain": 298908
+ },
+ "violations_base": {
+  "SLayConfig overbend strain = D / (2 R)": 31692,
+  "SLayConfig sagbend strain = lay_geometry sagbend strain": 57456
+ },
+ "violations_total": 548435,
+ "violating_cells": 298908,
+ "known_causes": {
+  "SLayConfig overbend strain = D / (2 R)": 6423,
+  "SLayConfig sagbend strain = lay_geometry sagbend strain": 6423
+ },
+ "unexplained_invariants": [],
+ "slayconfig_rounding": {
+  "max_abs_error": {
+   "overbend": 5.000000000000664e-07,
+   "sagbend": 4.998197859510875e-07
+  },
+  "max_rel_error": {
+   "overbend": 0.011806615878959837,
+   "sagbend": 1.0
+  },
+  "strains_returned_as_zero": 11592,
+  "all_within_half_unit": true
+ },
+ "pass_cells": {
+  "ob_pass_X52": 131827,
+  "ob_pass_X60": 142837,
+  "ob_pass_X65": 150528,
+  "ob_pass_X70": 157766,
+  "sb_pass_X52": 154512,
+  "sb_pass_X60": 163224,
+  "sb_pass_X65": 169272,
+  "sb_pass_X70": 173052,
+  "api_pass_X52": 208541,
+  "api_pass_X60": 217985,
+  "api_pass_X65": 219062,
+  "api_pass_X70": 219920
+ },
+ "file_bytes": {
+  "csv": 273874835,
+  "meta": 4181,
+  "parquet": 33201271
+ },
+ "timing": {
+  "points": 1000,
+  "lookup_us": 122.02710000565276,
+  "direct_call_us": 285.12150002643466,
+  "points_across_a_flag_boundary": 412,
+  "rel_error_overbend_strain_median": 0.0020702129229686174,
+  "rel_error_overbend_strain_p99": 0.009270533063642644,
+  "rel_error_sagbend_strain_median": 0.052139895624074284,
+  "rel_error_sagbend_strain_p99": 0.16584294414415598,
+  "rel_error_ob_util_X65_median": 0.0037410708432053215,
+  "rel_error_ob_util_X65_p99": 0.0740776403875897,
+  "rel_error_api_util_X65_median": 0.0031175435203348754,
+  "rel_error_api_util_X65_p99": 0.14991124886760968,
+  "rel_error_sb_util_X65_median": 0.014557994150997127,
+  "rel_error_sb_util_X65_p99": 0.12823639991208768
+ },
+ "deckhand": {
+  "source": "Deckhand MCP tool slay_strain, called by JSON-RPC tools/call at https://www.aceengineer.com/api/mcp",
+  "server_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+  "retrieved_utc": "2026-12-23T22:59:48Z",
+  "cells": [
+   {
+    "inputs": {
+     "R": 150.0,
+     "depth": 300.0,
+     "OD": 0.3239,
+     "H_kN": 500.0
+    },
+    "grade": "X65",
+    "tool_pass_fail": "PASS",
+    "table_api_pass": true,
+    "rel_diff": {
+     "sagbend_strain": 0.0,
+     "overbend_strain": 0.0,
+     "sagbend_utilisation": 0.0,
+     "overbend_utilisation": 0.0
+    },
+    "verdict_agrees": true
+   },
+   {
+    "inputs": {
+     "R": 100.0,
+     "depth": 1000.0,
+     "OD": 0.508,
+     "H_kN": 1000.0
+    },
+    "grade": "X70",
+    "tool_pass_fail": "PASS",
+    "table_api_pass": true,
+    "rel_diff": {
+     "sagbend_strain": 0.0,
+     "overbend_strain": 0.0,
+     "sagbend_utilisation": 0.0,
+     "overbend_utilisation": 0.0
+    },
+    "verdict_agrees": true
+   },
+   {
+    "inputs": {
+     "R": 75.0,
+     "depth": 50.0,
+     "OD": 0.2191,
+     "H_kN": 100.0
+    },
+    "grade": "X52",
+    "tool_pass_fail": "PASS",
+    "table_api_pass": true,
+    "rel_diff": {
+     "sagbend_strain": 0.0,
+     "overbend_strain": 0.0,
+     "sagbend_utilisation": 0.0,
+     "overbend_utilisation": 0.0
+    },
+    "verdict_agrees": true
+   },
+   {
+    "inputs": {
+     "R": 300.0,
+     "depth": 2000.0,
+     "OD": 0.762,
+     "H_kN": 3000.0
+    },
+    "grade": "X65",
+    "tool_pass_fail": "PASS",
+    "table_api_pass": true,
+    "rel_diff": {
+     "sagbend_strain": 0.0,
+     "overbend_strain": 0.0,
+     "sagbend_utilisation": 0.0,
+     "overbend_utilisation": 0.0
+    },
+    "verdict_agrees": true
+   },
+   {
+    "inputs": {
+     "R": 200.0,
+     "depth": 3000.0,
+     "OD": 0.4064,
+     "H_kN": 2000.0
+    },
+    "grade": "X70",
+    "tool_pass_fail": "FAIL",
+    "table_api_pass": false,
+    "rel_diff": {
+     "sagbend_strain": 0.0,
+     "overbend_strain": 0.0,
+     "sagbend_utilisation": 0.0,
+     "overbend_utilisation": 0.0
+    },
+    "verdict_agrees": true
+   },
+   {
+    "inputs": {
+     "R": 50.0,
+     "depth": 20.0,
+     "OD": 0.1143,
+     "H_kN": 30.0
+    },
+    "grade": "X60",
+    "tool_pass_fail": "PASS",
+    "table_api_pass": true,
+    "rel_diff": {
+     "sagbend_strain": 0.0,
+     "overbend_strain": 0.0,
+     "sagbend_utilisation": 0.0,
+     "overbend_utilisation": 0.0
+    },
+    "verdict_agrees": true
+   },
+   {
+    "inputs": {
+     "R": 1000.0,
+     "depth": 1500.0,
+     "OD": 1.0668,
+     "H_kN": 7500.0
+    },
+    "grade": "X65",
+    "tool_pass_fail": "PASS",
+    "table_api_pass": true,
+    "rel_diff": {
+     "sagbend_strain": 0.0,
+     "overbend_strain": 0.0,
+     "sagbend_utilisation": 0.0,
+     "overbend_utilisation": 0.0
+    },
+    "verdict_agrees": true
+   },
+   {
+    "inputs": {
+     "R": 120.0,
+     "depth": 500.0,
+     "OD": 0.6096,
+     "H_kN": 750.0
+    },
+    "grade": "X52",
+    "tool_pass_fail": "PASS",
+    "table_api_pass": true,
+    "rel_diff": {
+     "sagbend_strain": 0.0,
+     "overbend_strain": 0.0,
+     "sagbend_utilisation": 0.0,
+     "overbend_utilisation": 0.0
+    },
+    "verdict_agrees": true
+   },
+   {
+    "inputs": {
+     "R": 40.0,
+     "depth": 10.0,
+     "OD": 0.0603,
+     "H_kN": 5.0
+    },
+    "grade": "X52",
+    "tool_pass_fail": "PASS",
+    "table_api_pass": true,
+    "rel_diff": {
+     "sagbend_strain": 0.0,
+     "overbend_strain": 0.0,
+     "sagbend_utilisation": 0.0,
+     "overbend_utilisation": 0.0
+    },
+    "verdict_agrees": true
+   },
+   {
+    "inputs": {
+     "R": 250.0,
+     "depth": 750.0,
+     "OD": 0.9144,
+     "H_kN": 5000.0
+    },
+    "grade": "X60",
+    "tool_pass_fail": "PASS",
+    "table_api_pass": true,
+    "rel_diff": {
+     "sagbend_strain": 0.0,
+     "overbend_strain": 0.0,
+     "sagbend_utilisation": 0.0,
+     "overbend_utilisation": 0.0
+    },
+    "verdict_agrees": true
+   },
+   {
+    "inputs": {
+     "R": 90.0,
+     "depth": 100.0,
+     "OD": 0.2731,
+     "H_kN": 150.0
+    },
+    "grade": "X70",
+    "tool_pass_fail": "PASS",
+    "table_api_pass": true,
+    "rel_diff": {
+     "sagbend_strain": 0.0,
+     "overbend_strain": 0.0,
+     "sagbend_utilisation": 0.0,
+     "overbend_utilisation": 0.0
+    },
+    "verdict_agrees": true
+   },
+   {
+    "inputs": {
+     "R": 500.0,
+     "depth": 200.0,
+     "OD": 1.524,
+     "H_kN": 10000.0
+    },
+    "grade": "X65",
+    "tool_pass_fail": "PASS",
+    "table_api_pass": true,
+    "rel_diff": {
+     "sagbend_strain": 0.0,
+     "overbend_strain": 0.0,
+     "sagbend_utilisation": 0.0,
+     "overbend_utilisation": 0.0
+    },
+    "verdict_agrees": true
+   },
+   {
+    "inputs": {
+     "R": 60.0,
+     "depth": 1000.0,
+     "OD": 0.1683,
+     "H_kN": 300.0
+    },
+    "grade": "X60",
+    "tool_pass_fail": "PASS",
+    "table_api_pass": true,
+    "rel_diff": {
+     "sagbend_strain": 0.0,
+     "overbend_strain": 0.0,
+     "sagbend_utilisation": 0.0,
+     "overbend_utilisation": 0.0
+    },
+    "verdict_agrees": true
+   },
+   {
+    "inputs": {
+     "R": 175.0,
+     "depth": 2000.0,
+     "OD": 1.2192,
+     "H_kN": 1500.0
+    },
+    "grade": "X70",
+    "tool_pass_fail": "FAIL",
+    "table_api_pass": false,
+    "rel_diff": {
+     "sagbend_strain": 0.0,
+     "overbend_strain": 0.0,
+     "sagbend_utilisation": 0.0,
+     "overbend_utilisation": 0.0
+    },
+    "verdict_agrees": true
+   },
+   {
+    "inputs": {
+     "R": 20.0,
+     "depth": 300.0,
+     "OD": 0.3239,
+     "H_kN": 200.0
+    },
+    "grade": "X65",
+    "tool_pass_fail": "PASS",
+    "table_api_pass": true,
+    "rel_diff": {
+     "sagbend_strain": 0.0,
+     "overbend_strain": 0.0,
+     "sagbend_utilisation": 0.0,
+     "overbend_utilisation": 0.0
+    },
+    "verdict_agrees": true
+   }
+  ],
+  "max_rel_diff": 0.0,
+  "verdicts_agree": 15,
+  "cells_checked": 15
+ },
+ "hand_checks": [
+  {
+   "cell": "H1",
+   "inputs": {
+    "R": 150.0,
+    "depth": 300.0,
+    "OD": 0.3239,
+    "H_kN": 500.0
+   },
+   "grade": "X65",
+   "output": "w_N_per_m",
+   "hand": 376.95,
+   "table_value": 376.95030673530596,
+   "rel_diff": 8.137294229185339e-07
+  },
+  {
+   "cell": "H1",
+   "inputs": {
+    "R": 150.0,
+    "depth": 300.0,
+    "OD": 0.3239,
+    "H_kN": 500.0
+   },
+   "grade": "X65",
+   "output": "sagbend_radius_m",
+   "hand": 1326.43,
+   "table_value": 1326.434787466825,
+   "rel_diff": 3.6092872031218255e-06
+  },
+  {
+   "cell": "H1",
+   "inputs": {
+    "R": 150.0,
+    "depth": 300.0,
+    "OD": 0.3239,
+    "H_kN": 500.0
+   },
+   "grade": "X65",
+   "output": "sagbend_strain",
+   "hand": 0.000122094,
+   "table_value": 0.00012209420435156562,
+   "rel_diff": 1.673723242887222e-06
+  },
+  {
+   "cell": "H1",
+   "inputs": {
+    "R": 150.0,
+    "depth": 300.0,
+    "OD": 0.3239,
+    "H_kN": 500.0
+   },
+   "grade": "X65",
+   "output": "overbend_strain",
+   "hand": 0.00107967,
+   "table_value": 0.0010796666666666667,
+   "rel_diff": 3.0873631140195962e-06
+  },
+  {
+   "cell": "H1",
+   "inputs": {
+    "R": 150.0,
+    "depth": 300.0,
+    "OD": 0.3239,
+    "H_kN": 500.0
+   },
+   "grade": "X65",
+   "output": "top_tension_kN",
+   "hand": 613.085,
+   "table_value": 613.0850920205918,
+   "rel_diff": 1.5009434540227212e-07
+  },
+  {
+   "cell": "H1",
+   "inputs": {
+    "R": 150.0,
+    "depth": 300.0,
+    "OD": 0.3239,
+    "H_kN": 500.0
+   },
+   "grade": "X65",
+   "output": "ob_util_X65",
+   "hand": 0.50754,
+   "table_value": 0.5075403761456457,
+   "rel_diff": 7.411152731643679e-07
+  },
+  {
+   "cell": "H1",
+   "inputs": {
+    "R": 150.0,
+    "depth": 300.0,
+    "OD": 0.3239,
+    "H_kN": 500.0
+   },
+   "grade": "X65",
+   "output": "api_util_X65",
+   "hand": 0.145076,
+   "table_value": 0.1450759059602113,
+   "rel_diff": 6.482105152206164e-07
+  },
+  {
+   "cell": "H1",
+   "inputs": {
+    "R": 150.0,
+    "depth": 300.0,
+    "OD": 0.3239,
+    "H_kN": 500.0
+   },
+   "grade": "X65",
+   "output": "sb_util_X65",
+   "hand": 0.158797,
+   "table_value": 0.15879665953846103,
+   "rel_diff": 2.14400485501161e-06
+  },
+  {
+   "cell": "H2",
+   "inputs": {
+    "R": 100.0,
+    "depth": 1000.0,
+    "OD": 0.508,
+    "H_kN": 1000.0
+   },
+   "grade": "X70",
+   "output": "w_N_per_m",
+   "hand": 927.235,
+   "table_value": 927.2346011197502,
+   "rel_diff": 4.3018247780150523e-07
+  },
+  {
+   "cell": "H2",
+   "inputs": {
+    "R": 100.0,
+    "depth": 1000.0,
+    "OD": 0.508,
+    "H_kN": 1000.0
+   },
+   "grade": "X70",
+   "output": "sagbend_radius_m",
+   "hand": 1078.48,
+   "table_value": 1078.4757156305175,
+   "rel_diff": 3.9725998465876464e-06
+  },
+  {
+   "cell": "H2",
+   "inputs": {
+    "R": 100.0,
+    "depth": 1000.0,
+    "OD": 0.508,
+    "H_kN": 1000.0
+   },
+   "grade": "X70",
+   "output": "sagbend_strain",
+   "hand": 0.000235518,
+   "table_value": 0.00023551758868441656,
+   "rel_diff": 1.7464295018922254e-06
+  },
+  {
+   "cell": "H2",
+   "inputs": {
+    "R": 100.0,
+    "depth": 1000.0,
+    "OD": 0.508,
+    "H_kN": 1000.0
+   },
+   "grade": "X70",
+   "output": "overbend_strain",
+   "hand": 0.00254,
+   "table_value": 0.00254,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H2",
+   "inputs": {
+    "R": 100.0,
+    "depth": 1000.0,
+    "OD": 0.508,
+    "H_kN": 1000.0
+   },
+   "grade": "X70",
+   "output": "top_tension_kN",
+   "hand": 1927.23,
+   "table_value": 1927.23460111975,
+   "rel_diff": 2.3874263840213607e-06
+  },
+  {
+   "cell": "H2",
+   "inputs": {
+    "R": 100.0,
+    "depth": 1000.0,
+    "OD": 0.508,
+    "H_kN": 1000.0
+   },
+   "grade": "X70",
+   "output": "ob_util_X70",
+   "hand": 1.03028,
+   "table_value": 1.030283313354945,
+   "rel_diff": 3.2159752153357073e-06
+  },
+  {
+   "cell": "H2",
+   "inputs": {
+    "R": 100.0,
+    "depth": 1000.0,
+    "OD": 0.508,
+    "H_kN": 1000.0
+   },
+   "grade": "X70",
+   "output": "api_util_X70",
+   "hand": 0.448915,
+   "table_value": 0.4489154248467922,
+   "rel_diff": 9.46385824021901e-07
+  },
+  {
+   "cell": "H2",
+   "inputs": {
+    "R": 100.0,
+    "depth": 1000.0,
+    "OD": 0.508,
+    "H_kN": 1000.0
+   },
+   "grade": "X70",
+   "output": "sb_util_X70",
+   "hand": 0.267842,
+   "table_value": 0.26784240625854533,
+   "rel_diff": 1.5167843180107206e-06
+  },
+  {
+   "cell": "H3",
+   "inputs": {
+    "R": 20.0,
+    "depth": 300.0,
+    "OD": 0.3239,
+    "H_kN": 200.0
+   },
+   "grade": "X65",
+   "output": "sagbend_radius_m",
+   "hand": 530.574,
+   "table_value": 530.57391498673,
+   "rel_diff": 1.6022886533304595e-07
+  },
+  {
+   "cell": "H3",
+   "inputs": {
+    "R": 20.0,
+    "depth": 300.0,
+    "OD": 0.3239,
+    "H_kN": 200.0
+   },
+   "grade": "X65",
+   "output": "overbend_strain",
+   "hand": 0.0080975,
+   "table_value": 0.0080975,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H3",
+   "inputs": {
+    "R": 20.0,
+    "depth": 300.0,
+    "OD": 0.3239,
+    "H_kN": 200.0
+   },
+   "grade": "X65",
+   "output": "ob_util_X65",
+   "hand": 3.27764,
+   "table_value": 3.277644407773285,
+   "rel_diff": 1.3448009192684888e-06
+  },
+  {
+   "cell": "H3",
+   "inputs": {
+    "R": 20.0,
+    "depth": 300.0,
+    "OD": 0.3239,
+    "H_kN": 200.0
+   },
+   "grade": "X65",
+   "output": "api_util_X65",
+   "hand": 0.71258,
+   "table_value": 0.7125800000000001,
+   "rel_diff": 1.5580328168418376e-16
+  },
+  {
+   "cell": "H3",
+   "inputs": {
+    "R": 20.0,
+    "depth": 300.0,
+    "OD": 0.3239,
+    "H_kN": 200.0
+   },
+   "grade": "X65",
+   "output": "sb_util_X65",
+   "hand": 0.203251,
+   "table_value": 0.2032511569850576,
+   "rel_diff": 7.72370407131885e-07
+  },
+  {
+   "cell": "H4",
+   "inputs": {
+    "R": 200.0,
+    "depth": 3000.0,
+    "OD": 0.4064,
+    "H_kN": 2000.0
+   },
+   "grade": "X70",
+   "output": "w_N_per_m",
+   "hand": 593.43,
+   "table_value": 593.430144716641,
+   "rel_diff": 2.4386472052745e-07
+  },
+  {
+   "cell": "H4",
+   "inputs": {
+    "R": 200.0,
+    "depth": 3000.0,
+    "OD": 0.4064,
+    "H_kN": 2000.0
+   },
+   "grade": "X70",
+   "output": "sagbend_strain",
+   "hand": 6.02925e-05,
+   "table_value": 6.029250270321073e-05,
+   "rel_diff": 4.483494181302647e-08
+  },
+  {
+   "cell": "H4",
+   "inputs": {
+    "R": 200.0,
+    "depth": 3000.0,
+    "OD": 0.4064,
+    "H_kN": 2000.0
+   },
+   "grade": "X70",
+   "output": "top_tension_kN",
+   "hand": 3780.29,
+   "table_value": 3780.2904341499234,
+   "rel_diff": 1.1484566618473734e-07
+  },
+  {
+   "cell": "H4",
+   "inputs": {
+    "R": 200.0,
+    "depth": 3000.0,
+    "OD": 0.4064,
+    "H_kN": 2000.0
+   },
+   "grade": "X70",
+   "output": "ob_util_X70",
+   "hand": 0.650732,
+   "table_value": 0.6507317251307481,
+   "rel_diff": 4.224000846969256e-07
+  },
+  {
+   "cell": "H4",
+   "inputs": {
+    "R": 200.0,
+    "depth": 3000.0,
+    "OD": 0.4064,
+    "H_kN": 2000.0
+   },
+   "grade": "X70",
+   "output": "api_util_X70",
+   "hand": 1.28988,
+   "table_value": 1.2898753713655733,
+   "rel_diff": 3.588422509558148e-06
+  },
+  {
+   "cell": "H4",
+   "inputs": {
+    "R": 200.0,
+    "depth": 3000.0,
+    "OD": 0.4064,
+    "H_kN": 2000.0
+   },
+   "grade": "X70",
+   "output": "sb_util_X70",
+   "hand": 0.65139,
+   "table_value": 0.6513896542077189,
+   "rel_diff": 5.308529162902217e-07
+  },
+  {
+   "cell": "H5",
+   "inputs": {
+    "R": 40.0,
+    "depth": 10.0,
+    "OD": 0.0603,
+    "H_kN": 5.0
+   },
+   "grade": "X52",
+   "output": "w_N_per_m",
+   "hand": 13.0646,
+   "table_value": 13.064621414786686,
+   "rel_diff": 1.6391459887994933e-06
+  },
+  {
+   "cell": "H5",
+   "inputs": {
+    "R": 40.0,
+    "depth": 10.0,
+    "OD": 0.0603,
+    "H_kN": 5.0
+   },
+   "grade": "X52",
+   "output": "sagbend_strain",
+   "hand": 7.87797e-05,
+   "table_value": 7.877966713116372e-05,
+   "rel_diff": 4.1722469461238233e-07
+  },
+  {
+   "cell": "H5",
+   "inputs": {
+    "R": 40.0,
+    "depth": 10.0,
+    "OD": 0.0603,
+    "H_kN": 5.0
+   },
+   "grade": "X52",
+   "output": "overbend_strain",
+   "hand": 0.00075375,
+   "table_value": 0.00075375,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H5",
+   "inputs": {
+    "R": 40.0,
+    "depth": 10.0,
+    "OD": 0.0603,
+    "H_kN": 5.0
+   },
+   "grade": "X52",
+   "output": "ob_util_X52",
+   "hand": 0.389966,
+   "table_value": 0.3899657264879315,
+   "rel_diff": 7.013741415759258e-07
+  },
+  {
+   "cell": "H5",
+   "inputs": {
+    "R": 40.0,
+    "depth": 10.0,
+    "OD": 0.0603,
+    "H_kN": 5.0
+   },
+   "grade": "X52",
+   "output": "api_util_X52",
+   "hand": 0.06633,
+   "table_value": 0.06633,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H5",
+   "inputs": {
+    "R": 40.0,
+    "depth": 10.0,
+    "OD": 0.0603,
+    "H_kN": 5.0
+   },
+   "grade": "X52",
+   "output": "sb_util_X52",
+   "hand": 0.0814519,
+   "table_value": 0.08145186040043831,
+   "rel_diff": 4.86171122899658e-07
+  },
+  {
+   "cell": "H6",
+   "inputs": {
+    "R": 175.0,
+    "depth": 2000.0,
+    "OD": 1.2192,
+    "H_kN": 1500.0
+   },
+   "grade": "X70",
+   "output": "w_N_per_m",
+   "hand": 5340.87,
+   "table_value": 5340.871302449751,
+   "rel_diff": 2.438647170152266e-07
+  },
+  {
+   "cell": "H6",
+   "inputs": {
+    "R": 175.0,
+    "depth": 2000.0,
+    "OD": 1.2192,
+    "H_kN": 1500.0
+   },
+   "grade": "X70",
+   "output": "sagbend_strain",
+   "hand": 0.00217053,
+   "table_value": 0.002170530097315579,
+   "rel_diff": 4.4834938566209276e-08
+  },
+  {
+   "cell": "H6",
+   "inputs": {
+    "R": 175.0,
+    "depth": 2000.0,
+    "OD": 1.2192,
+    "H_kN": 1500.0
+   },
+   "grade": "X70",
+   "output": "overbend_strain",
+   "hand": 0.00348343,
+   "table_value": 0.0034834285714285718,
+   "rel_diff": 4.101048185992463e-07
+  },
+  {
+   "cell": "H6",
+   "inputs": {
+    "R": 175.0,
+    "depth": 2000.0,
+    "OD": 1.2192,
+    "H_kN": 1500.0
+   },
+   "grade": "X70",
+   "output": "ob_util_X70",
+   "hand": 1.38842,
+   "table_value": 1.3884198974173798,
+   "rel_diff": 7.388442991036602e-08
+  },
+  {
+   "cell": "H6",
+   "inputs": {
+    "R": 175.0,
+    "depth": 2000.0,
+    "OD": 1.2192,
+    "H_kN": 1500.0
+   },
+   "grade": "X70",
+   "output": "api_util_X70",
+   "hand": 1.04739,
+   "table_value": 1.047386402648898,
+   "rel_diff": 3.4345860683352687e-06
+  }
+ ],
+ "hand_tolerance": 2e-05
+}
