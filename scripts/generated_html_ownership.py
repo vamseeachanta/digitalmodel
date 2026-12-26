@@ -287,6 +287,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_floating_wind_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_custom_module_report.py": (
+        "renders the asset_integrity/custom pipe-sizing analysis under "
+        "docs/reports/modules/custom, not docs/api; "
+        "tests/reporting/test_custom_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_drilling_riser_module_report.py": (
         "renders the drilling_riser analysis under docs/reports/modules/drilling_riser, "
         "not docs/api; tests/reporting/test_drilling_riser_module_report.py verifies "
