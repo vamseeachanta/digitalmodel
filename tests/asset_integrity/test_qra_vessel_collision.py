@@ -191,3 +191,30 @@ def test_ship_impact_screen_is_retained_without_inventing_consequences():
     )
     with pytest.raises(TypeError, match="ShipImpactResult"):
         assess(impact_screen={"energy_mj": 14})
+
+
+def test_collision_rechecks_copied_inputs():
+    # A probability of 2 would predict 2000 collisions in 1000 transits.
+    bad = inputs().model_copy(update={"collision_probability_per_transit": 2})
+    with pytest.raises(ValueError, match="collision_probability_per_transit"):
+        assess(bad)
+
+
+def test_missing_traffic_inputs():
+    with pytest.raises(ValueError):
+        assess_vessel_collision(None, hazard_id="h", description="case",
+                                barriers=(), responsible_roles=("operator",))
+
+
+def test_collision_probability_refuses_numpy_flag():
+    import numpy as np
+
+    with pytest.raises(ValueError, match="collision_probability_per_transit"):
+        inputs(collision_probability_per_transit=np.bool_(False))
+
+
+def test_force_evidence_refuses_numpy_flag():
+    import numpy as np
+
+    with pytest.raises(ValueError, match="surge"):
+        assess(passing_ship_forces={"surge": np.bool_(False), "sway": 2, "yaw": 3})

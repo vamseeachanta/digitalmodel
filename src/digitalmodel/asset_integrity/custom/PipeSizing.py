@@ -2,6 +2,18 @@
 
 import logging
 import math
+from numbers import Real
+
+
+def _finite(name, value):
+    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number")
+    return value
+
+
+def _positive(name, value):
+    if _finite(name, value) <= 0:
+        raise ValueError(f"{name} must be positive")
 
 
 class PipeSizing():
@@ -62,10 +74,15 @@ class PipeSizing():
     def get_fea_properties(self, pipe_flag):
         material = self.cfg[pipe_flag]['Material']['Material']
         material_grade = self.cfg[pipe_flag]['Material']['Material_Grade']
-        try:
-            self.cfg['Material'][material]['G']
-        except:
-            self.cfg['Material'][material]['G'] = self.cfg['Material'][material]['E']/(2*(1+self.cfg['Material'][material]['Poissionsratio']))
+        props = self.cfg['Material'][material]
+        _positive("Rho", props["Rho"])
+        _positive("E", props["E"])
+        nu = _finite("Poissionsratio", props["Poissionsratio"])
+        if not -1 < nu < 0.5:
+            raise ValueError("Poissionsratio must be between -1 and 0.5")
+        if "G" not in props:
+            props["G"] = props["E"] / (2 * (1 + nu))
+        _positive("G", props["G"])
         MassPerUnitLength = self.cfg[pipe_flag]['section_properties']['pipe']['A']*self.cfg['Material'][material]['Rho']
         EI = self.cfg[pipe_flag]['section_properties']['pipe']['I']*self.cfg['Material'][material]['E']
         EA = self.cfg[pipe_flag]['section_properties']['pipe']['A']*self.cfg['Material'][material]['E']
@@ -79,6 +96,9 @@ class PipeSizing():
 
     def system_properties(self):
         if self.cfg['Inner_Pipe'] != None:
+            if (self.cfg["Inner_Pipe"]["Geometry"]["Nominal_OD"]
+                    > self.cfg["Outer_Pipe"]["Geometry"]["Nominal_ID"]):
+                raise ValueError("Inner_Pipe OD exceeds Outer_Pipe bore")
             MassPerUnitLength = self.cfg['Outer_Pipe']['section_properties']['pipe']['MassPerUnitLength'] + \
                                 self.cfg['Inner_Pipe']['section_properties']['pipe']['MassPerUnitLength']
             EI = self.cfg['Outer_Pipe']['section_properties']['pipe']['EI'] + \
@@ -152,6 +172,21 @@ class PipeSizing():
         return data
 
     def equivalentPipe(self, cfg, FluidDensity, Buoyancy = False):
+        if not isinstance(Buoyancy, bool):
+            raise ValueError("Buoyancy must be a boolean")
+        if _finite("FluidDensity", FluidDensity) < 0:
+            raise ValueError("FluidDensity cannot be negative")
+        _positive("g", cfg["default"]["Constants"]["g"])
+        for name in ("Steel", "SeaWater", "ExternalCoating"):
+            _positive(f"{name}.Rho", cfg["Material"][name]["Rho"])
+        if Buoyancy:
+            _positive("Buoyancy.Rho", cfg["Material"]["Buoyancy"]["Rho"])
+        elif cfg["geometry"]["Strakes"]["BaseThickness"] is not None:
+            strakes = cfg["Material"]["Strakes"]
+            if _finite("Strakes.MassPerUnitLength", strakes["MassPerUnitLength"]) < 0:
+                raise ValueError("Strakes.MassPerUnitLength cannot be negative")
+            _finite("Strakes.WeightPerUnitLength", strakes["WeightPerUnitLength"])
+
         if (cfg['geometry']['Strakes']['BaseThickness'] == None and Buoyancy == False):
             massPerUnitLength = cfg['SteelSection']['A']*cfg['Material']['Steel']['Rho']*(0.0254**2) \
                             + cfg['InsulationSection']['A']*cfg['Material']['ExternalCoating']['Rho']*(0.0254**2) \

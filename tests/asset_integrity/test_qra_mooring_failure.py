@@ -102,3 +102,17 @@ def test_tension_does_not_imply_a_failure_rate(design):
         assess(changed).hazard.expected_fatalities_per_year
         == assess(design).hazard.expected_fatalities_per_year
     )
+
+
+def test_missing_mooring_design():
+    with pytest.raises(ValueError, match="design"):
+        assess(None)
+
+
+def test_flags_are_neither_frequencies_nor_tensions(design):
+    import numpy as np
+
+    with pytest.raises(ValueError, match="frequency_per_year"):
+        assess(design, frequency_per_year=np.bool_(False))
+    with pytest.raises(ValueError):
+        assess(design.model_copy(update={"horizontal_tension": np.bool_(False)}))

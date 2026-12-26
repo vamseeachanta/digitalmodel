@@ -1,0 +1,1 @@
+- Asset integrity checks now reject overlapping pipe walls, invalid material and load inputs, unusable plot data and invalid risk records. Heat maps use column coordinates on the x-axis. Required SIF checks preserve decimal SIL boundaries.

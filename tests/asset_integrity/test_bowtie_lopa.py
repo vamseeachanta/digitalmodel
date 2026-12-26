@@ -539,3 +539,53 @@ def test_bpcs_rrf_clause_uses_2016_numbering():
     assert cap.citation.clause.split()[0] == "9.3"
     if "9.4.2" in cap.citation.clause:
         assert "edition 1" in cap.citation.clause
+
+
+def test_decimal_frequency_ratio_on_sil_boundary():
+    # 10^-6 / 10^-4 = 10^-2 exactly, the inclusive SIL 1 lower edge.
+    req = required_sif(1e-6, 1e-4)
+    assert req.sil is SIL.SIL1
+    assert req.check(0.01).meets
+    assert not req.check(math.nextafter(0.01, math.inf)).meets
+
+
+@pytest.mark.parametrize("bad", [True, None, "0.01"])
+def test_sif_check_requires_numeric_pfd(bad):
+    with pytest.raises(ValueError, match="pfd"):
+        required_sif(1, 1).check(bad)
+
+
+@pytest.mark.parametrize("bad", [None, "1e-4"])
+def test_frequency_type_refused_before_division(bad):
+    with pytest.raises(ValueError, match="tolerable_frequency"):
+        required_sif(bad, 1)
+
+
+def test_bpcs_limit_cannot_imply_probability_above_one():
+    from digitalmodel.asset_integrity.safety_case import LopaCriteria
+
+    data = load_lopa_criteria().model_dump()
+    data["values"]["bpcs_max_rrf"]["value"] = 0.5  # 1 / 0.5 = 2
+    with pytest.raises(ValueError, match="bpcs_max_rrf"):
+        LopaCriteria.model_validate(data)
+
+
+def test_copied_barrier_cannot_zero_a_threat():
+    model = BowTie.model_validate(base_data())
+    bad = model.barriers[0].model_copy(update={"pfd": 0})
+    with pytest.raises(ValueError, match="pfd"):
+        analyse_bowtie(model.model_copy(update={"barriers": (bad,)}))
+
+
+def test_numpy_flag_is_not_a_barrier_probability():
+    import numpy as np
+
+    data = base_data()
+    data["barriers"][0]["pfd"] = np.bool_(True)
+    with pytest.raises(ValueError, match="pfd"):
+        BowTie.model_validate(data)
+
+
+def test_missing_bowtie():
+    with pytest.raises(ValueError):
+        analyse_bowtie(None)

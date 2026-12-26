@@ -39,19 +39,19 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from digitalmodel.technical_safety.accidental_loads import ShipImpactResult
 
-from .mah_register import MajorAccidentHazard, NonNegative, Text
+from .mah_register import MajorAccidentHazard, NonNegative, Number, Text
 
 
 class VesselCollisionInputs(BaseModel):
     """Explicit transit exposure, conditional probability and consequence."""
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, revalidate_instances="always")
 
     transits_per_year: NonNegative
     # IMO FSA (2018), annex section 2: probability is bounded by zero and one;
     # these are mathematical bounds, not calibrated collision coefficients.
     collision_probability_per_transit: (
-        Annotated[float, Field(strict=True, ge=0, le=1, allow_inf_nan=False)] | None
+        Annotated[Number, Field(strict=True, ge=0, le=1, allow_inf_nan=False)] | None
     )
     fatalities_per_collision: NonNegative | None
     traffic_basis: Text
@@ -63,9 +63,9 @@ class PassingShipForceEvidence(BaseModel):
     """One interaction-force sample; signed loads, not collision consequences."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
-    surge: float = Field(strict=True, allow_inf_nan=False, description="N")
-    sway: float = Field(strict=True, allow_inf_nan=False, description="N")
-    yaw: float = Field(strict=True, allow_inf_nan=False, description="N*m")
+    surge: Number = Field(strict=True, allow_inf_nan=False, description="N")
+    sway: Number = Field(strict=True, allow_inf_nan=False, description="N")
+    yaw: Number = Field(strict=True, allow_inf_nan=False, description="N*m")
 
 
 @dataclass(frozen=True)
@@ -101,6 +101,8 @@ def assess_vessel_collision(
     """
     if impact_screen is not None and not isinstance(impact_screen, ShipImpactResult):
         raise TypeError("impact_screen must be a ShipImpactResult")
+    # model_copy(update=...) does not validate the updated fields.
+    inputs = VesselCollisionInputs.model_validate(inputs)
     missing = tuple(
         field
         for field in ("collision_probability_per_transit", "fatalities_per_collision")

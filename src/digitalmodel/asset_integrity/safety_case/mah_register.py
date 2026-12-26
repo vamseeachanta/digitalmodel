@@ -35,8 +35,10 @@ from enum import Enum
 from pathlib import Path
 from typing import Annotated, TextIO
 
+import numpy as np
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     StringConstraints,
@@ -44,10 +46,19 @@ from pydantic import (
     model_validator,
 )
 
+
+def _reject_flag(value):
+    # Pydantic strict floats still coerce NumPy flags to zero or one.
+    if isinstance(value, np.bool_):
+        raise ValueError("expected a number, got a boolean")
+    return value
+
+
+Number = Annotated[float, BeforeValidator(_reject_flag)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 # IMO FSA (2018), annex section 2: frequency is non-negative; fatalities are
 # counts. Zero is permitted; there is no empirical rate or acceptance threshold.
-NonNegative = Annotated[float, Field(strict=True, ge=0, allow_inf_nan=False)]
+NonNegative = Annotated[Number, Field(strict=True, ge=0, allow_inf_nan=False)]
 TextItems = Annotated[tuple[Text, ...], Field(min_length=1)]
 
 
@@ -65,7 +76,7 @@ class MajorAccidentHazard(BaseModel):
     A basis identifies the supplied data, assumptions and control credit applied.
     """
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, revalidate_instances="always")
 
     hazard_id: Text
     description: Text
@@ -133,6 +144,8 @@ class MAHRegister(BaseModel):
         io.StringIO. Paths and streams accept a leading UTF-8 BOM. File-opening
         errors propagate as OSError; CSV errors use MAHValidationError.
         """
+        if not isinstance(source, (str, Path)) and not hasattr(source, "read"):
+            raise ValueError("source must be a CSV path or text stream")
         context = (
             Path(source).open(encoding="utf-8-sig", newline="")
             if isinstance(source, (str, Path))

@@ -64,6 +64,8 @@ def assess_mooring_failure(
     """
     # CatenaryResult is mutable and permits non-finite numbers upstream;
     # validate the consumed evidence rather than trusting its model annotation.
+    if not hasattr(design, "top_tension") or not hasattr(design, "horizontal_tension"):
+        raise ValueError("design must provide top_tension and horizontal_tension")
     adapter = TypeAdapter(NonNegative)
     top = adapter.validate_python(design.top_tension)
     horizontal = adapter.validate_python(design.horizontal_tension)

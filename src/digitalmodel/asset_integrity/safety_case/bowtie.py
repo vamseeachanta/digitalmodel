@@ -41,7 +41,9 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass
+from decimal import Decimal
 from enum import Enum
+from numbers import Real
 from pathlib import Path
 from types import MappingProxyType
 from typing import Annotated, Literal, Mapping
@@ -66,20 +68,20 @@ from digitalmodel.subsea.hipps.sil_analysis import (
 )
 from digitalmodel.technical_safety.criteria import _UniqueKeyLoader, validate_citation
 
-from .mah_register import MajorAccidentHazard
+from .mah_register import MajorAccidentHazard, Number
 
 CRITERIA_PATH = Path(__file__).resolve().parent / "data" / "lopa_criteria.yml"
 DEFAULT_CRITERIA = "iec_61511_1_2016"
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-Frequency = Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)]
-Probability = Annotated[float, Field(strict=True, gt=0, le=1, allow_inf_nan=False)]
-Positive = Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)]
-Fraction = Annotated[float, Field(strict=True, ge=0, le=1, allow_inf_nan=False)]
+Frequency = Annotated[Number, Field(strict=True, gt=0, allow_inf_nan=False)]
+Probability = Annotated[Number, Field(strict=True, gt=0, le=1, allow_inf_nan=False)]
+Positive = Annotated[Number, Field(strict=True, gt=0, allow_inf_nan=False)]
+Fraction = Annotated[Number, Field(strict=True, ge=0, le=1, allow_inf_nan=False)]
 
 
 class _Model(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, revalidate_instances="always")
 
 
 # -- criteria ---------------------------------------------------------------
@@ -107,6 +109,8 @@ class LopaCriteria(_Model):
     def check_values(self) -> LopaCriteria:
         if not self.values:
             raise ValueError("values must be non-empty")
+        if self.values["bpcs_max_rrf"].value < 1:
+            raise ValueError("bpcs_max_rrf must be >= 1 so 1 / RRF cannot exceed 1")
         for key, limit in self.values.items():
             if (limit.citation.standard, limit.citation.edition) != (
                 self.standard,
@@ -337,6 +341,7 @@ class SIFRequirement:
 
     def check(self, pfd: float) -> SIFCheck:
         """Pass when the SIF PFDavg is no greater than the required PFD."""
+        _finite_positive("pfd", pfd)
         sil = classify_sil(pfd).sil
         return SIFCheck(pfd=pfd, sil=sil, meets=pfd <= self.required_pfd)
 
@@ -391,7 +396,9 @@ class BowTieResult:
 
 
 def _finite_positive(name: str, value: float) -> None:
-    if isinstance(value, bool) or not math.isfinite(value) or value <= 0.0:
+    if not isinstance(value, Real) or isinstance(value, bool):
+        raise ValueError(f"{name} must be a real number")
+    if not math.isfinite(value) or value <= 0.0:
         raise ValueError(f"{name} must be finite and > 0, got {value!r}")
 
 
@@ -401,7 +408,12 @@ def required_sif(
     """PFD_req = f_tol / f_without (IEC 61511-3:2016 Annex F LOPA method)."""
     _finite_positive("tolerable_frequency_per_year", tolerable_frequency_per_year)
     _finite_positive("frequency_without_sif_per_year", frequency_without_sif_per_year)
-    pfd = tolerable_frequency_per_year / frequency_without_sif_per_year
+    # Divide the supplied decimal rates before rounding to float. Binary
+    # division can put 1e-6 / 1e-4 just below the inclusive SIL 1 edge.
+    pfd = float(
+        Decimal(str(float(tolerable_frequency_per_year)))
+        / Decimal(str(float(frequency_without_sif_per_year)))
+    )
     if pfd >= 1.0:
         return SIFRequirement(
             tolerable_frequency_per_year,
@@ -509,7 +521,11 @@ def analyse_bowtie(
     bowtie: BowTie, criteria: LopaCriteria | None = None
 ) -> BowTieResult:
     """Run the LOPA over every threat and consequence path of ``bowtie``."""
-    criteria = criteria or load_lopa_criteria()
+    # Recheck nested model_copy updates before granting barrier credit.
+    bowtie = BowTie.model_validate(bowtie)
+    criteria = (
+        load_lopa_criteria() if criteria is None else LopaCriteria.model_validate(criteria)
+    )
     credits: dict[str, BarrierCredit] = {}
     for threat in bowtie.threats:
         on_path = [b for b in bowtie.barriers if b.path == threat.threat_id]

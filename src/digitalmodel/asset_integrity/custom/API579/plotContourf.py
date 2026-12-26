@@ -5,6 +5,8 @@ import matplotlib.pyplot as plt
 # plt.style.use('seaborn-white')
 import numpy as np
 
+from .._plot_inputs import check_series
+
 
 def plotContourf(TableDF, data):
     # Data Transformation for the plot
@@ -12,6 +14,9 @@ def plotContourf(TableDF, data):
     X = list(dataDF.columns)
     Y = list(dataDF.index)
     Z = dataDF.values
+    if min(Z.shape) < 2:
+        raise ValueError("TableDF requires at least two rows and two columns")
+    check_series(Z.flat, "TableDF")
     # Plot settings
     plt.suptitle(data['PltSupTitle'], fontsize=14, color='black')
     plt.title(data['PltTitle'], fontsize=12, color='black')
