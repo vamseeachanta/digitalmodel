@@ -55,9 +55,15 @@ def test_medium_sand_drained_hand_value():
     # D 0.5 m, rs 1.5, nu 0.35: (2/3 x 1.5 + 1/3) sqrt(0.5) = 0.9428090.
     out = f105_soil_stiffness("sand", "medium", 0.5, 1.5, drainage="drained")
     assert out["kv_kn_m_m"] == pytest.approx(21031.894, rel=1e-6)
-    assert out["kl_kn_m_m"] == pytest.approx(15909.903, rel=1e-6)
+    # Sec. 7.4.11: KL on sand takes loose-sand properties, CL 9000 not 12500.
+    assert out["kl_kn_m_m"] == pytest.approx(11455.130, rel=1e-6)
+    assert out["lateral_soil_class"] == "loose"
     assert out["static_vertical_stiffness_kn_m_m"] == (530.0, 530.0)
     assert out["poisson_ratio"] == 0.35
+    as_class = f105_soil_stiffness("sand", "medium", 0.5, 1.5, drainage="drained",
+                                   sand_lateral_as_loose=False)
+    assert as_class["kl_kn_m_m"] == pytest.approx(15909.903, rel=1e-6)
+    assert as_class["kv_kn_m_m"] == out["kv_kn_m_m"]
 
 
 def test_firm_clay_undrained_uses_nu_one_half():
@@ -66,6 +72,7 @@ def test_firm_clay_undrained_uses_nu_one_half():
     assert out["poisson_ratio"] == 0.5
     assert out["kv_kn_m_m"] == pytest.approx(5235.924, rel=1e-6)
     assert out["kl_kn_m_m"] == pytest.approx(3403.350, rel=1e-6)
+    assert out["lateral_soil_class"] == "firm"  # clay keeps its own class
     assert out["static_vertical_stiffness_kn_m_m"] == (500.0, 800.0)
 
 

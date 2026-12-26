@@ -16,7 +16,10 @@ with sqrt(D). CV, CL and the static vertical stiffness KV,S come from Table 7-5
 (sand) and Table 7-6 (clay, OCR = 1). The class is picked from the friction
 angle (Table 7-1) or the undrained shear strength (Table 7-2). Sec. 7.4.10
 sets nu = 0.5 for undrained conditions; drained conditions take the Table 7-1
-or 7-2 value (0.35 sand, 0.45 clay).
+or 7-2 value (0.35 sand, 0.45 clay). Sec. 7.4.11 recommends that KL on sand
+take loose-sand properties, for soil mobility, erosion and self-burial; by
+default KL on sand therefore uses the loose-sand CL whatever the class, and
+``sand_lateral_as_loose=False`` gives the selected class's CL instead.
 
 Not established here: the 7.4.6-7.4.8 shear-modulus route, layered soils, and a
 per-unit-area seabed stiffness for a solver (for example OrcaFlex normal
@@ -73,6 +76,7 @@ def f105_soil_stiffness(
     specific_mass_ratio: float,
     *,
     drainage: str,
+    sand_lateral_as_loose: bool = True,
     directory: str | Path = DEFAULT_CATALOGUE,
 ) -> dict[str, Any]:
     """Return KV, KL (kN/m/m) and the KV,S range for one soil class.
@@ -83,6 +87,8 @@ def f105_soil_stiffness(
         outer_diameter_m: Pipe outer diameter D including coating, m.
         specific_mass_ratio: rs, pipe mass (no added mass) over displaced water mass.
         drainage: ``"undrained"`` (nu = 0.5) or ``"drained"`` (table nu).
+        sand_lateral_as_loose: For sand, compute KL from the loose-sand CL
+            (Sec. 7.4.11, the default); False uses the selected class.
 
     Raises:
         ValueError: rs outside 1.2 < rs < 2.0, a non-positive D, an unknown
@@ -94,19 +100,22 @@ def f105_soil_stiffness(
         raise ValueError("outer diameter must be positive")
     if drainage not in ("drained", "undrained"):
         raise ValueError("drainage must be 'drained' or 'undrained'")
-    row = next(
-        (r for r in load_pipe_soil_dynamic_stiffness(directory)
-         if r["soil"] == soil and r["soil_class"] == soil_class),
-        None,
-    )
+    rows = {(r["soil"], r["soil_class"]): r for r in load_pipe_soil_dynamic_stiffness(directory)}
+    row = rows.get((soil, soil_class))
     if row is None:
         raise ValueError(f"{soil} {soil_class!r}: {NOT_ESTABLISHED} in data/pipe_soil_dynamic_stiffness")
+    lateral = row
+    if soil == "sand" and sand_lateral_as_loose:
+        lateral = rows.get(("sand", "loose"))
+        if lateral is None:
+            raise ValueError(f"loose sand: {NOT_ESTABLISHED} in data/pipe_soil_dynamic_stiffness")
     nu = 0.5 if drainage == "undrained" else row["poisson_ratio"]
     mass_term = 2.0 / 3.0 * specific_mass_ratio + 1.0 / 3.0
     root_d = math.sqrt(outer_diameter_m)
     return {
         "kv_kn_m_m": row["cv_kn_m2_5"] / (1.0 - nu) * mass_term * root_d,
-        "kl_kn_m_m": row["cl_kn_m2_5"] * (1.0 + nu) * mass_term * root_d,
+        "kl_kn_m_m": lateral["cl_kn_m2_5"] * (1.0 + nu) * mass_term * root_d,
+        "lateral_soil_class": lateral["soil_class"],
         "static_vertical_stiffness_kn_m_m": (
             float(row["static_vertical_stiffness_min_kn_m_m"]),
             float(row["static_vertical_stiffness_max_kn_m_m"]),
