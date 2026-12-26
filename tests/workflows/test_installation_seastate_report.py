@@ -118,3 +118,19 @@ def test_active_run_is_running_without_claimed_metrics(tmp_path, status):
     assert status in result['cases'][0]['reason']
     assert 'peak_tension_kN' not in result['cases'][0]
     assert result['grid']['rows'][0]['incomplete']
+
+
+@pytest.mark.parametrize('value', [None, float('nan'), np.float64('nan'), float('inf'),
+                                   -np.inf, True, np.bool_(False), '2.0', 1 + 2j])
+def test_format_shows_not_evaluated_for_a_missing_or_non_number(value):
+    from digitalmodel.workflows.installation_seastate_report import _format
+
+    assert _format(value) == 'Not evaluated'
+
+
+@pytest.mark.parametrize('value, shown', [(np.int32(180), '180'), (0.1 * 3, '0.3'),
+                                          (-2.0, '-2'), (0.0, '0'), (np.float32(1.5), '1.5')])
+def test_format_keeps_real_finite_numbers(value, shown):
+    from digitalmodel.workflows.installation_seastate_report import _format
+
+    assert _format(value) == shown

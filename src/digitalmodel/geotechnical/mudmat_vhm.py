@@ -1,5 +1,5 @@
 # ABOUTME: Mudmat V-H-M failure envelope and case matrix over the mudmat bearing calculator (#7319).
-# ABOUTME: Envelope points solve V = V_ult(V, H, M); cases report unfactored utilisations.
+# ABOUTME: Envelope points solve V = V_ult(V, H, M); cases report utilisations, factored on request.
 """Mudmat V-H-M envelope and solver-neutral case matrix.
 
 Built on :func:`digitalmodel.geotechnical.mudmat.mudmat_bearing_capacity`
@@ -58,8 +58,38 @@ and as a case key for ``evaluate_case``) is a dict with ``bearing`` and
 built in: the factors of API RP 2GEO, ISO 19901-4 or DNV-RP-C212 are not
 established in this module and come from the caller with their source. The
 factored envelope divides V by the bearing factor and H by the sliding
-factor (the convention of groundhog 0.15.0 ``envelope_undrained_api``); a
-case's factored utilisations are the unfactored ones times the factors.
+factor (the convention of groundhog 0.15.0 ``envelope_undrained_api``). A
+case is checked on the same convention: with gamma_b and gamma_s the bearing
+and sliding factors,
+
+    bearing_utilisation_factored = gamma_b V / V_ult(V, gamma_s H, M)
+    sliding_utilisation_factored = gamma_s H / H_slide(V)
+
+so the vertical capacity is taken at the factored-up horizontal load, not at
+the case's own H (V_ult falls as H rises). V and M stay unfactored inside
+V_ult and H_slide: the eccentricity M/V and the drained friction V tan(delta)
+are those of the load itself. Where V_ult and H_slide do not depend on V (M = 0
+and undrained soil), status_factored is "pass" exactly when the load lies inside
+the factored envelope. Where they rise with V (a moment, or drained soil),
+evaluating them at the load's own V rather than at the envelope's V_max is
+stricter, so a case never passes a load outside the factored envelope, and it
+can fail a load just inside it.
+
+Input domain (checked with :mod:`digitalmodel.common.validate`; ``evaluate_case``,
+``vh_envelope`` and ``expand_cases``): width_b_m and length_l_m finite and > 0
+with B <= L; embedment_depth_m finite and >= 0; vertical_kn finite and > 0;
+horizontal_kn finite and >= 0; moment_knm and moment_other_axis_knm finite;
+submerged_unit_weight_kn_m3 finite and >= 0 (not needed for a linear-su soil);
+undrained_shear_strength_kpa and su_mudline_kpa finite and >= 0;
+su_gradient_kpa_per_m finite and > 0; roughness in [0, 1]; friction_angle_deg
+and interface_friction_angle_deg in [0, 90); effective_cohesion_kpa finite and
+>= 0; skirt_reaction_coefficient in [1, 6]; skirt_side_resistance True or
+False; condition "undrained" or "drained"; resistance factors finite and >= 1.
+Python and NumPy real numbers are accepted (np.int64, np.float32 included);
+booleans, NumPy booleans, None, NaN, infinities, masked entries, complex,
+datetime and timedelta values (np.timedelta64 included) and text are refused
+with TypeError (not a real number) or ValueError (outside the domain). A key
+that is needed and absent raises KeyError.
 
 Benchmark: for M = 0 and for a fixed M, the linear-su envelope agrees with
 groundhog 0.15.0 ``verticalcapacity_undrained_api`` to 1e-6
@@ -68,23 +98,48 @@ second-implementation check, not a validation. Under a moment the sliding
 limit here is A' su_base on the effective area; groundhog's sliding uses the
 full base area. Which one the API RP 2GEO clause takes is not established.
 
+Torsion (optional, undrained only): a load case with ``torsion_knm`` also
+gets torsion_sliding_utilisation from :func:`digitalmodel.geotechnical.
+mudmat_torsion.horizontal_torsion_sliding` (Dunne 2016 interface solution) on
+the effective base B' x L' with su at base level; above 1 the case fails and
+"sliding with torsion" governs when it is the largest utilisation. Skirt side
+resistance is not counted in it, and torsion does not reduce the bearing
+capacity here (not established). A drained case with the key is refused.
+``vh_envelope`` takes the same optional ``torsion_knm``: each envelope point
+also passes this check, so torsion caps the horizontal reach of the envelope.
+
 Not covered here (see #7319): published closed-form V-H-M envelopes (for
-example the ISO 19901-4 / DNV-RP-C212 forms), torsion, code factor values and
-comparisons with load tests.
+example the ISO 19901-4 / DNV-RP-C212 forms), torsion's reduction of bearing,
+code factor values and comparisons with load tests.
 """
 
 from __future__ import annotations
 
 import itertools
 import math
+import sys
 from typing import Any, NamedTuple
 
+from digitalmodel.common import validate as _v
+from digitalmodel.common.validate import (
+    finite,
+    in_range,
+    non_negative,
+    non_negative_values,
+    positive,
+)
 from digitalmodel.geotechnical.mudmat import mudmat_bearing_capacity
 from digitalmodel.geotechnical.mudmat_linear_su import (
     REFERENCE as METHOD_LINEAR_SU,
     undrained_capacity_linear_su,
 )
+from digitalmodel.geotechnical.mudmat_torsion import (
+    REFERENCE as METHOD_TORSION,
+    horizontal_torsion_sliding,
+)
 
+CONDITIONS = ("undrained", "drained")
+_FACTOR_MAX = sys.float_info.max  # resistance factors: [1, largest float], i.e. finite and >= 1
 CASE_KEYS = ("case_id", "geometry", "soil", "load_case", "method")
 METHOD = "DNV-RP-C212 / Brinch Hansen (1970), via mudmat_bearing_capacity"
 SKIRT_REFERENCE = ("API RP 2GEO (2011) skirt sliding form as implemented in groundhog 0.15.0 "
@@ -113,10 +168,6 @@ def _linear_su_capacity(base, soil, vertical: float, horizontal: float, moment: 
         raise ValueError("su_gradient_kpa_per_m needs condition 'undrained'")
     depth = base["embedment_depth_m"]
     su_mudline, kappa = soil["su_mudline_kpa"], soil["su_gradient_kpa_per_m"]
-    for name, value in (("su_mudline_kpa", su_mudline), ("su_gradient_kpa_per_m", kappa)):
-        if isinstance(value, bool) or not isinstance(value, (int, float)) \
-                or not math.isfinite(value) or value < 0:
-            raise ValueError(f"{name} must be a finite number >= 0")
     if not vertical > 0:
         raise ValueError("vertical_load_kn must be positive")
     b_eff = base["width_b_m"] - 2.0 * abs(moment) / vertical
@@ -150,10 +201,9 @@ def _skirt_side_resistance(base: dict[str, Any], soil: dict[str, Any]) -> float:
     depth, length = base["embedment_depth_m"], base["length_l_m"]
     area_h = depth * length
     if soil.get("condition") == "undrained":
-        k_ru = base.get("skirt_reaction_coefficient", SKIRT_REACTION_COEFFICIENT)
-        if isinstance(k_ru, bool) or not isinstance(k_ru, (int, float)) \
-                or not 1.0 <= k_ru <= 6.0:
-            raise ValueError("skirt_reaction_coefficient must be a number from 1 to 6")
+        k_ru = in_range("skirt_reaction_coefficient",
+                        base.get("skirt_reaction_coefficient", SKIRT_REACTION_COEFFICIENT),
+                        1.0, 6.0)
         if _is_linear_su(soil):
             su_ave = soil["su_mudline_kpa"] + 0.5 * soil["su_gradient_kpa_per_m"] * depth
         else:
@@ -202,18 +252,87 @@ def _feasible(base, soil, vertical: float, horizontal: float, moment: float,
     return horizontal <= result.sliding_capacity_kn and vertical <= result.vertical_capacity_kn
 
 
+def _torsion_utilisation(base, soil, vertical: float, horizontal: float, moment: float,
+                         moment_other: float, torsion: float) -> float:
+    """Dunne (2016) H-T sliding utilisation on B' x L' with su at base level."""
+    return horizontal_torsion_sliding(
+        width_b_m=base["width_b_m"] - 2.0 * abs(moment) / vertical,
+        length_l_m=base["length_l_m"] - 2.0 * abs(moment_other) / vertical,
+        su_kpa=_su_base(base, soil), horizontal_load_kn=horizontal,
+        torsion_knm=torsion)["utilisation"]
+
+
+def _checked_base(base: Any) -> dict[str, Any]:
+    """Copy of a geometry dict with its numbers checked (domain: module docstring)."""
+    if not isinstance(base, dict):
+        raise TypeError(f"geometry must be a dict, got {type(base).__name__}")
+    out = dict(base)
+    out["width_b_m"] = positive("width_b_m", base["width_b_m"])
+    out["length_l_m"] = positive("length_l_m", base["length_l_m"])
+    out["embedment_depth_m"] = non_negative("embedment_depth_m", base["embedment_depth_m"])
+    if out["width_b_m"] > out["length_l_m"]:
+        raise ValueError("width_b_m must be the shorter plan dimension (B <= L)")
+    if not isinstance(base.get("skirt_side_resistance", False), bool):
+        raise TypeError("skirt_side_resistance must be True or False")
+    if "skirt_reaction_coefficient" in base:
+        out["skirt_reaction_coefficient"] = in_range(
+            "skirt_reaction_coefficient", base["skirt_reaction_coefficient"], 1.0, 6.0)
+    return out
+
+
+def _checked_soil(soil: Any) -> dict[str, Any]:
+    """Copy of a soil dict with its condition and numbers checked (domain: module docstring)."""
+    if not isinstance(soil, dict):
+        raise TypeError(f"soil must be a dict, got {type(soil).__name__}")
+    condition = soil.get("condition")
+    if not isinstance(condition, str) or condition.strip().lower() not in CONDITIONS:
+        raise ValueError(f"soil condition must be 'undrained' or 'drained', got {condition!r}")
+    out = {**soil, "condition": condition.strip().lower()}
+    linear = _is_linear_su(soil)
+    if not linear or "submerged_unit_weight_kn_m3" in soil:
+        out["submerged_unit_weight_kn_m3"] = non_negative(
+            "submerged_unit_weight_kn_m3", soil["submerged_unit_weight_kn_m3"])
+    if linear:
+        out["su_mudline_kpa"] = non_negative("su_mudline_kpa", soil["su_mudline_kpa"])
+        out["su_gradient_kpa_per_m"] = positive("su_gradient_kpa_per_m",
+                                                soil["su_gradient_kpa_per_m"])
+        if "roughness" in soil:
+            out["roughness"] = in_range("roughness", soil["roughness"], 0.0, 1.0)
+    elif out["condition"] == "undrained":
+        out["undrained_shear_strength_kpa"] = non_negative(
+            "undrained_shear_strength_kpa", soil["undrained_shear_strength_kpa"])
+    else:
+        out["friction_angle_deg"] = in_range("friction_angle_deg", soil["friction_angle_deg"],
+                                             0.0, 90.0, high_inclusive=False)
+        if "effective_cohesion_kpa" in soil:
+            out["effective_cohesion_kpa"] = non_negative("effective_cohesion_kpa",
+                                                         soil["effective_cohesion_kpa"])
+        if "interface_friction_angle_deg" in soil:
+            out["interface_friction_angle_deg"] = in_range(
+                "interface_friction_angle_deg", soil["interface_friction_angle_deg"],
+                0.0, 90.0, high_inclusive=False)
+    return out
+
+
+def _checked_load(load: Any) -> dict[str, Any]:
+    """Copy of a load case with its numbers checked (domain: module docstring)."""
+    if not isinstance(load, dict):
+        raise TypeError(f"load_case must be a dict, got {type(load).__name__}")
+    return {**load,
+            "vertical_kn": positive("vertical_kn", load["vertical_kn"]),
+            "horizontal_kn": non_negative("horizontal_kn", load["horizontal_kn"]),
+            "moment_knm": finite("moment_knm", load["moment_knm"]),
+            "moment_other_axis_knm": finite("moment_other_axis_knm",
+                                            load.get("moment_other_axis_knm", 0.0))}
+
+
 def _resistance_factors(factors: Any) -> tuple[float, float, str] | None:
     if factors is None:
         return None
     if not isinstance(factors, dict):
         raise ValueError("resistance_factors must be a dict with bearing, sliding and source")
-    values = []
-    for name in ("bearing", "sliding"):
-        value = factors.get(name)
-        if isinstance(value, bool) or not isinstance(value, (int, float)) \
-                or not math.isfinite(value) or value < 1.0:
-            raise ValueError(f"resistance_factors['{name}'] must be a finite number >= 1")
-        values.append(float(value))
+    values = [in_range(f"resistance_factors['{name}']", factors.get(name), 1.0, _FACTOR_MAX)
+              for name in ("bearing", "sliding")]
     source = factors.get("source")
     if not isinstance(source, str) or not source.strip():
         raise ValueError("resistance_factors['source'] must name where the factors come from")
@@ -237,7 +356,7 @@ def _vertical_upper_bound(base, soil) -> float:
 
 
 def _v_max(base, soil, horizontal: float, moment: float, v_upper: float, grid: int,
-           moment_other: float = 0.0) -> float | None:
+           moment_other: float = 0.0, torsion: float = 0.0) -> float | None:
     step = v_upper / grid
     last = None
     for index in range(1, grid + 1):
@@ -247,14 +366,20 @@ def _v_max(base, soil, horizontal: float, moment: float, v_upper: float, grid: i
         return None
     if last == grid:
         raise ValueError("envelope exceeds the vertical upper bound; widen it")
-    return _bisect(lambda v: _feasible(base, soil, v, horizontal, moment, moment_other),
-                   last * step, (last + 1) * step)
+    vertical = _bisect(lambda v: _feasible(base, soil, v, horizontal, moment, moment_other),
+                       last * step, (last + 1) * step)
+    # B' and L' grow with V, so the torsion check is easiest at the bearing limit:
+    # the upper branch keeps that V when torsion passes there, and has none otherwise.
+    if torsion == 0.0 or _torsion_utilisation(
+            base, soil, vertical, horizontal, moment, moment_other, torsion) <= 1.0:
+        return vertical
+    return None
 
 
 def vh_envelope(
     base: dict[str, Any], soil: dict[str, Any], *, moment_knm: float = 0.0,
     n_points: int = 11, grid: int = 400, moment_other_axis_knm: float = 0.0,
-    resistance_factors: dict[str, Any] | None = None,
+    resistance_factors: dict[str, Any] | None = None, torsion_knm: float = 0.0,
 ) -> list[dict[str, Any]]:
     """Upper branch V_max(H) of the failure envelope at one moment.
 
@@ -266,10 +391,17 @@ def vh_envelope(
         moment_knm: Moment at base level (kNm), eccentricity on B.
         moment_other_axis_knm: Moment about the other axis (kNm), eccentricity
             on L (two-way eccentricity). Default 0.
-        n_points: Points from H = 0 to the largest H carried.
+        n_points: Points from H = 0 to the largest H carried (Python int >= 2).
+        grid: Grid points of the V scan (Python int >= 1).
         resistance_factors: Optional {"bearing", "sliding", "source"} given by
             the caller; adds vertical_factored_kn = V / bearing,
             horizontal_factored_kn = H / sliding and resistance_factor_source.
+        torsion_knm: Torsion about the vertical axis (kNm, sign ignored),
+            undrained only. Each point must also pass the Dunne (2016) H-T
+            sliding check on B' x L' with su at base level, as in
+            :func:`evaluate_case`; skirt side resistance is not counted in it
+            and torsion does not reduce the bearing capacity (not
+            established). Default 0: the envelope is unchanged.
 
     Returns:
         [{"horizontal_kn": H, "vertical_kn": V_max}, ...] in increasing H.
@@ -277,17 +409,23 @@ def vh_envelope(
     factors = _resistance_factors(resistance_factors)
     if isinstance(n_points, bool) or not isinstance(n_points, int) or n_points < 2:
         raise ValueError("n_points must be an integer >= 2")
-    if not math.isfinite(moment_knm):
-        raise ValueError("moment_knm must be finite")
-    if not math.isfinite(moment_other_axis_knm):
-        raise ValueError("moment_other_axis_knm must be finite")
-    other = moment_other_axis_knm
+    if isinstance(grid, bool) or not isinstance(grid, int) or grid < 1:
+        raise ValueError("grid must be an integer >= 1")
+    base, soil = _checked_base(base), _checked_soil(soil)
+    moment_knm = finite("moment_knm", moment_knm)
+    other = finite("moment_other_axis_knm", moment_other_axis_knm)
+    torsion = abs(finite("torsion_knm", torsion_knm))
+    if torsion > 0.0:
+        _torsion(soil, {"torsion_knm": torsion})
 
     def v_max(horizontal: float) -> float | None:
-        return _v_max(base, soil, horizontal, moment_knm, v_upper, grid, other)
+        return _v_max(base, soil, horizontal, moment_knm, v_upper, grid, other, torsion)
 
     v_upper = _vertical_upper_bound(base, soil)
     if v_max(0.0) is None:
+        if torsion > 0.0 and _v_max(base, soil, 0.0, moment_knm, v_upper, grid, other) is not None:
+            raise ValueError("no vertical load is carried at this moment: torsion_knm exceeds "
+                             "the torsion sliding capacity of the effective base")
         raise ValueError("no vertical load is carried at this moment: the base overturns")
     h_upper = _capacity(base, soil, v_upper, 0.0, 0.0).sliding_capacity_kn
     if v_max(h_upper) is not None:
@@ -307,40 +445,43 @@ def vh_envelope(
     return points
 
 
-def _positive(name: str, values: Any, *, allow_zero: bool = False) -> list[float]:
-    values = list(values)
-    if not values:
-        raise ValueError(f"{name} must not be empty")
-    for value in values:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-            raise ValueError(f"{name} values must be finite numbers")
-        if value < 0 or (value == 0 and not allow_zero):
-            raise ValueError(f"{name} values must be {'non-negative' if allow_zero else 'positive'}")
-    return [float(v) for v in values]
+def _sizes(name: str, values: Any, *, allow_zero: bool = False) -> list[float]:
+    numbers = non_negative_values(name, values)
+    if numbers.ndim != 1 or numbers.size == 0:
+        raise ValueError(f"{name} must be a non-empty one-dimensional sequence")
+    return [positive(name, value) if not allow_zero else float(value) for value in numbers]
 
 
 def expand_cases(
     *, widths_m: Any, lengths_m: Any, embedments_m: Any,
     soil_profiles: list[dict[str, Any]], load_cases: list[dict[str, Any]],
     skirt_side_resistance: bool = False,
+    resistance_factors: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Expand base sizes, embedments, soils and loads into solver-neutral specs.
 
     Combinations with width greater than length are skipped (B <= L).
     ``skirt_side_resistance=True`` sets that key in every case's geometry.
+    ``resistance_factors`` (see the module docstring), if given, is copied
+    into every case, so ``evaluate_case`` reports the factored utilisations;
+    without it a caller must add the key to each case.
+    Widths and lengths are finite and > 0, embedments finite and >= 0; the
+    soils and loads have the domain in the module docstring.
     """
-    widths = _positive("widths_m", widths_m)
-    lengths = _positive("lengths_m", lengths_m)
-    embedments = _positive("embedments_m", embedments_m, allow_zero=True)
+    if not isinstance(skirt_side_resistance, bool):
+        raise TypeError("skirt_side_resistance must be True or False")
+    if resistance_factors is not None:
+        _resistance_factors(resistance_factors)
+    widths = _sizes("widths_m", widths_m)
+    lengths = _sizes("lengths_m", lengths_m)
+    embedments = _sizes("embedments_m", embedments_m, allow_zero=True)
     if not soil_profiles or not load_cases:
         raise ValueError("soil_profiles and load_cases must not be empty")
+    soil_profiles = [_checked_soil(soil) for soil in soil_profiles]
+    load_cases = [_checked_load(load) for load in load_cases]
     for load in load_cases:
-        _positive("vertical_kn", [load["vertical_kn"]])
-        _positive("horizontal_kn", [load["horizontal_kn"]], allow_zero=True)
-        if not math.isfinite(load["moment_knm"]):
-            raise ValueError("moment_knm must be finite")
-        if not math.isfinite(load.get("moment_other_axis_knm", 0.0)):
-            raise ValueError("moment_other_axis_knm must be finite")
+        if "torsion_knm" in load:
+            _v.finite("torsion_knm", load["torsion_knm"])
     cases = []
     for width, length, depth, soil, load in itertools.product(
             widths, lengths, embedments, soil_profiles, load_cases):
@@ -353,6 +494,8 @@ def expand_cases(
             "soil": dict(soil),
             "load_case": dict(load),
             "method": _method(soil),
+            **({"resistance_factors": dict(resistance_factors)}
+               if resistance_factors is not None else {}),
         })
     return cases
 
@@ -361,19 +504,41 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     """Unfactored bearing and sliding utilisations, e/B and e_L/L of one case.
 
     A case with ``resistance_factors`` (see the module docstring) also gets
-    bearing_utilisation_factored, sliding_utilisation_factored,
-    status_factored and resistance_factor_source.
+    bearing_utilisation_factored = gamma_b V / V_ult(V, gamma_s H, M),
+    sliding_utilisation_factored = gamma_s H / H_slide(V), status_factored and
+    resistance_factor_source. On this convention, the one the factored
+    envelope of ``vh_envelope`` uses, a load outside the factored envelope
+    never passes. An overturned case fails with bearing_utilisation_factored
+    inf. A case with ``torsion_knm`` also fails status_factored when its
+    torsion_sliding_utilisation (unfactored: no torsion factor is applied
+    here) exceeds 1, as ``status`` does. Inputs are checked against the
+    domain in the module docstring.
     """
     factors = _resistance_factors(case.get("resistance_factors"))
-    result = _evaluate_unfactored(case)
+    base = _checked_base(case["geometry"])
+    soil = _checked_soil(case["soil"])
+    load = _checked_load(case["load_case"])
+    result = _evaluate_unfactored({**case, "geometry": base, "soil": soil, "load_case": load})
     if factors is None:
         return result
-    bearing = result["bearing_utilisation"] * factors[0]
-    sliding = result["sliding_utilisation"] * factors[1]
-    worst = max(bearing, sliding) if not math.isnan(sliding) else bearing
+    if result["governing"].startswith("overturning"):
+        bearing, sliding = math.inf, math.nan
+        worst = bearing
+    else:
+        vertical, horizontal = load["vertical_kn"], load["horizontal_kn"]
+        factored = _capacity(base, soil, vertical, factors[1] * horizontal,
+                             load["moment_knm"], load["moment_other_axis_knm"])
+        bearing = (factors[0] * vertical / factored.vertical_capacity_kn
+                   if factored.vertical_capacity_kn > 0 else math.inf)
+        sliding = (factors[1] * horizontal / factored.sliding_capacity_kn
+                   if factored.sliding_capacity_kn > 0 else math.inf)
+        worst = max(bearing, sliding)
+    torsion = result.get("torsion_sliding_utilisation")
+    torsion_fails = (torsion is not None and torsion > 1.0
+                     and not math.isclose(torsion, 1.0, rel_tol=1e-9))
     return {**result, "bearing_utilisation_factored": bearing,
             "sliding_utilisation_factored": sliding,
-            "status_factored": "pass" if worst <= 1.0 else "fail",
+            "status_factored": "pass" if worst <= 1.0 and not torsion_fails else "fail",
             "resistance_factor_source": factors[2]}
 
 
@@ -381,6 +546,7 @@ def _evaluate_unfactored(case: dict[str, Any]) -> dict[str, Any]:
     base, soil, load = case["geometry"], case["soil"], case["load_case"]
     vertical, horizontal, moment = load["vertical_kn"], load["horizontal_kn"], load["moment_knm"]
     other = load.get("moment_other_axis_knm", 0.0)
+    torsion = _torsion(soil, load)
     out = {"case_id": case["case_id"],
            "eccentricity_ratio": abs(moment) / vertical / base["width_b_m"],
            "eccentricity_ratio_l": abs(other) / vertical / base["length_l_m"],
@@ -396,6 +562,36 @@ def _evaluate_unfactored(case: dict[str, Any]) -> dict[str, Any]:
     bearing = vertical / result.vertical_capacity_kn if result.vertical_capacity_kn > 0 else math.inf
     sliding = horizontal / result.sliding_capacity_kn if result.sliding_capacity_kn > 0 else math.inf
     governing = "bearing" if bearing >= sliding else "sliding"
-    return {**out, "bearing_utilisation": bearing, "sliding_utilisation": sliding,
-            "status": "pass" if max(bearing, sliding) <= 1.0 else "fail", "governing": governing,
-            "notes": list(result.notes)}
+    out.update(bearing_utilisation=bearing, sliding_utilisation=sliding,
+               status="pass" if max(bearing, sliding) <= 1.0 else "fail", governing=governing,
+               notes=list(result.notes))
+    if torsion is None:
+        return out
+    check = horizontal_torsion_sliding(
+        width_b_m=base["width_b_m"] - 2.0 * abs(moment) / vertical,
+        length_l_m=base["length_l_m"] - 2.0 * abs(other) / vertical,
+        su_kpa=_su_base(base, soil), horizontal_load_kn=horizontal, torsion_knm=torsion)
+    utilisation = check["utilisation"]
+    if utilisation > max(bearing, sliding):
+        out["governing"] = "sliding with torsion"
+    if utilisation > 1.0 and not math.isclose(utilisation, 1.0, rel_tol=1e-9):
+        out["status"] = "fail"
+    out["notes"].append("torsion: base interface H-T sliding on B' x L' with su at base level "
+                        f"({METHOD_TORSION}); skirt side resistance not counted")
+    return {**out, "torsion_sliding_utilisation": utilisation}
+
+
+def _torsion(soil: dict[str, Any], load: dict[str, Any]) -> float | None:
+    if "torsion_knm" not in load:
+        return None
+    torsion = _v.finite("torsion_knm", load["torsion_knm"])
+    if soil.get("condition") != "undrained":
+        raise ValueError("torsion_knm needs condition 'undrained': drained torsion is not "
+                         "established here")
+    return torsion
+
+
+def _su_base(base: dict[str, Any], soil: dict[str, Any]) -> float:
+    if _is_linear_su(soil):
+        return soil["su_mudline_kpa"] + soil["su_gradient_kpa_per_m"] * base["embedment_depth_m"]
+    return soil["undrained_shear_strength_kpa"]

@@ -1,0 +1,1 @@
+- Pin `cooling_redundancy_screen` in the MCP ported-functions contract: signature and the 2-out-of-3 availability 0.999702 at unit A = 0.99 (Rausand, k-out-of-n binomial, slide 12).

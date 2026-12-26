@@ -1,0 +1,1 @@
+- Count the regional soil profiles (`data/regional_soil_profiles/`, #7315) as a Soil row of the riser input-database register; a parameter id without a source locator stops generation.

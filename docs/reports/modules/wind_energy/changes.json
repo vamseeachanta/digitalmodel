@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report on the three physics layers (atmosphere, resource, power_curve): code review, hand-calculated worked example and a shear exponent sweep of annual energy. air_density returned NaN for a NaN temperature or pressure, an infinite density for an infinite pressure and read True as 1 degC; it now refuses them. sector_index put a NaN direction of an array in sector 4 of 12 with only a RuntimeWarning; it now raises ValueError.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]
