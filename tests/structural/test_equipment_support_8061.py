@@ -196,3 +196,51 @@ def test_result_is_json_serialisable():
     json.dumps(r)
     assert r["edition_basis"]
     assert math.isfinite(r["bearing"]["q_max_kpa"])
+
+
+# --- rack_floor_load_screen ---------------------------------------------------
+
+from digitalmodel.structural.equipment_support import rack_floor_load_screen  # noqa: E402
+
+
+def test_rack_floor_uniform_and_footprint_pressure():
+    # 12 kN rack on 0.6 m x 1.2 m; rows at 3.0 m pitch: 12 / (0.6 x 3.0) = 6.667 kPa over the bay,
+    # 12 / 0.72 = 16.667 kPa under the footprint; allowance 12 kPa.
+    r = rack_floor_load_screen(12.0, (0.6, 1.2), aisle_pitch_m=3.0, slab_span_m=6.0, live_load_allowance_kpa=12.0)
+    assert r["uniform_load_kpa"] == pytest.approx(12.0 / 1.8, rel=1e-12)
+    assert r["uniform_utilisation"] == pytest.approx(12.0 / 1.8 / 12.0, rel=1e-12)
+    assert r["footprint_pressure_kpa"] == pytest.approx(12.0 / 0.72, rel=1e-12)
+    assert r["leg_load_kn"] == pytest.approx(3.0)
+    assert r["concentrated_utilisation"] is None
+    assert "concentrated load" in " ".join(r["not_established"])
+
+
+def test_rack_floor_aci_minimum_thickness():
+    # ACI 318-19 Table 7.3.1.1: l/20 simply supported, l/24 one end continuous, l/28 both ends, l/10 cantilever.
+    for support, denom in [("simply_supported", 20), ("one_end_continuous", 24),
+                           ("both_ends_continuous", 28), ("cantilever", 10)]:
+        r = rack_floor_load_screen(12.0, (0.6, 1.2), 3.0, 6.0, 12.0, slab_thickness_m=0.25, support=support)
+        assert r["minimum_thickness_m"] == pytest.approx(6.0 / denom, rel=1e-12)
+    # fy other than 60,000 psi: times (0.4 + fy / 100,000)
+    r = rack_floor_load_screen(12.0, (0.6, 1.2), 3.0, 6.0, 12.0, slab_thickness_m=0.25, fy_psi=40000.0)
+    assert r["minimum_thickness_m"] == pytest.approx(0.3 * 0.8, rel=1e-12)
+    assert r["deflection_check_needed"] is False  # 0.25 m given >= 0.24 m minimum
+    r = rack_floor_load_screen(12.0, (0.6, 1.2), 3.0, 6.0, 12.0, slab_thickness_m=0.25)
+    assert r["deflection_check_needed"] is True  # 0.30 m > 0.25 m
+
+
+def test_rack_floor_flags_detailed_analysis():
+    ok = rack_floor_load_screen(12.0, (0.6, 1.2), 3.0, 6.0, 12.0, slab_thickness_m=0.35,
+                                concentrated_load_allowance_kn=4.45)
+    assert ok["detailed_analysis_needed"] is False
+    assert ok["concentrated_utilisation"] == pytest.approx(3.0 / 4.45)
+    heavy = rack_floor_load_screen(30.0, (0.6, 1.2), 3.0, 6.0, 12.0, slab_thickness_m=0.35)
+    assert heavy["uniform_utilisation"] > 1.0
+    assert heavy["detailed_analysis_needed"] is True
+
+
+def test_rack_floor_rejects_bad_inputs():
+    with pytest.raises(ValueError):
+        rack_floor_load_screen(12.0, (0.6, 1.2), 0.5, 6.0, 12.0)  # pitch below rack depth
+    with pytest.raises(ValueError):
+        rack_floor_load_screen(12.0, (0.6, 1.2), 3.0, 6.0, 12.0, support="fixed")
