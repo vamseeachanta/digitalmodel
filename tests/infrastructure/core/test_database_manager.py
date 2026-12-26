@@ -890,3 +890,40 @@ class TestPostgreSQLCredentialEscaping:
         url = make_url(manager._build_connection_string())
         assert (url.username, url.password, url.host, url.port, url.database) == (
             'postgres', 'p@ss:w/rd', 'db.example.com', 5432, 'postgres')
+
+
+class TestLegacyPoolSize:
+    """from_legacy_properties keeps the pool_size of the legacy dict (#4982)"""
+
+    @pytest.mark.parametrize("given,expected", [
+        (10, 10), (1, 1), (10.0, 10), (0.1 * 10, 1), ("np32", 7), ("np64", 7),
+    ])
+    def test_pool_size_is_kept(self, given, expected):
+        import numpy as np
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        given = {"np32": np.int32(7), "np64": np.int64(7)}.get(given, given)
+        manager = DatabaseManager.from_legacy_properties(
+            {'server_type': 'postgresql', 'pool_size': given})
+        assert manager.pool_size == expected
+        assert type(manager.pool_size) is int
+        assert manager.get_metrics()['pool_size'] == expected
+
+    @pytest.mark.parametrize("bad", [
+        0, -1, 1.5, 0.999, float("nan"), float("inf"), None, True, False,
+        "10", "ten", b"10", 1 + 0j, "np_bool", "masked", "timedelta", "datetime",
+    ])
+    def test_malformed_pool_size_is_refused(self, bad):
+        import datetime
+        import numpy as np
+        from digitalmodel.infrastructure.core.database_manager import DatabaseManager
+
+        bad = {
+            "np_bool": np.bool_(True),
+            "masked": np.ma.masked,
+            "timedelta": datetime.timedelta(seconds=10),
+            "datetime": datetime.datetime(2026, 1, 1),
+        }.get(bad, bad) if isinstance(bad, str) else bad
+        with pytest.raises((TypeError, ValueError)):
+            DatabaseManager.from_legacy_properties(
+                {'server_type': 'postgresql', 'pool_size': bad})

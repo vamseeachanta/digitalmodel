@@ -1014,6 +1014,59 @@
         "water_depth_m": 10.0
       }
     },
+    "lateral_soil_response": {
+      "extrapolated_depth_m": 12.0,
+      "fit": {
+        "c1_coefficients_per_deg_power": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "c2_coefficients_per_deg_power": [
+          2.0,
+          0.1,
+          0.0,
+          0.0
+        ],
+        "c3_coefficients_per_deg_power": [
+          10.0,
+          0.0,
+          0.01,
+          0.001
+        ],
+        "maximum_angle_deg": 40.0,
+        "minimum_angle_deg": 20.0
+      },
+      "friction_angles_deg": [
+        20.0,
+        30.0,
+        40.0
+      ],
+      "gamma_layer": {
+        "end_depth_m": 10.0,
+        "end_value_si": 11000.0,
+        "start_depth_m": 0.0,
+        "start_value_si": 9000.0
+      },
+      "inside_depths_m": [
+        0.0,
+        5.0,
+        10.0
+      ],
+      "layer": {
+        "end_depth_m": 10.0,
+        "end_value_si": 3000.0,
+        "start_depth_m": 0.0,
+        "start_value_si": 1000.0
+      },
+      "sand": {
+        "depth_m": 2.0,
+        "diameter_m": 1.0,
+        "friction_angle_deg": 30.0,
+        "subgrade_modulus_n_per_m3": 10000000.0
+      }
+    },
     "lateral_soil_springs": {
       "clay": {
         "depth_m": 5.0,
@@ -1287,6 +1340,71 @@
       "Su": 50.0,
       "sigma_v": 100.0
     },
+    "slope_profile": {
+      "bottom_elevation_m": -10,
+      "circles": [
+        {
+          "radius_m": 20,
+          "x_m": 10,
+          "y_m": 15
+        }
+      ],
+      "ground_surface_m": [
+        [
+          0,
+          10
+        ],
+        [
+          10,
+          10
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          40,
+          0
+        ]
+      ],
+      "layers": [
+        {
+          "Su_kpa": 5,
+          "gamma_kn_m3": 18,
+          "reference_elevation_m": 10,
+          "saturated_unit_weight_kn_m3": 20,
+          "su_gradient_kpa_per_m": 1.5
+        },
+        {
+          "c_kpa": 2,
+          "phi_deg": 30,
+          "saturated_unit_weight_kn_m3": 21,
+          "top_boundary_m": [
+            [
+              0,
+              -2
+            ],
+            [
+              40,
+              -2
+            ]
+          ],
+          "unit_weight_kn_m3": 20
+        }
+      ],
+      "units": "SI",
+      "water_table_m": [
+        [
+          0,
+          -1
+        ],
+        [
+          40,
+          -1
+        ]
+      ],
+      "water_unit_weight_kn_m3": 9.81
+    },
     "soft_clay_py": {
       "cycles": 100.0,
       "depth_m": 5.0,
@@ -1396,6 +1514,114 @@
       "tributary_length_m": 2.0
     },
     "wall_m": 0.025
+  },
+  "lateral_soil_response": {
+    "coefficients": [
+      {
+        "c1_one": 1.0,
+        "c2_one": 4.0,
+        "c3_one": 22.0,
+        "friction_angle_deg": 20.0
+      },
+      {
+        "c1_one": 1.0,
+        "c2_one": 5.0,
+        "c3_one": 46.0,
+        "friction_angle_deg": 30.0
+      },
+      {
+        "c1_one": 1.0,
+        "c2_one": 6.0,
+        "c3_one": 90.0,
+        "friction_angle_deg": 40.0
+      }
+    ],
+    "falling_at_15_m": 0.0,
+    "gamma_at_2_m": 9400.0,
+    "inputs": {
+      "extrapolated_depth_m": 12.0,
+      "fit": {
+        "c1_coefficients_per_deg_power": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "c2_coefficients_per_deg_power": [
+          2.0,
+          0.1,
+          0.0,
+          0.0
+        ],
+        "c3_coefficients_per_deg_power": [
+          10.0,
+          0.0,
+          0.01,
+          0.001
+        ],
+        "maximum_angle_deg": 40.0,
+        "minimum_angle_deg": 20.0
+      },
+      "friction_angles_deg": [
+        20.0,
+        30.0,
+        40.0
+      ],
+      "gamma_layer": {
+        "end_depth_m": 10.0,
+        "end_value_si": 11000.0,
+        "start_depth_m": 0.0,
+        "start_value_si": 9000.0
+      },
+      "inside_depths_m": [
+        0.0,
+        5.0,
+        10.0
+      ],
+      "layer": {
+        "end_depth_m": 10.0,
+        "end_value_si": 3000.0,
+        "start_depth_m": 0.0,
+        "start_value_si": 1000.0
+      },
+      "sand": {
+        "depth_m": 2.0,
+        "diameter_m": 1.0,
+        "friction_angle_deg": 30.0,
+        "subgrade_modulus_n_per_m3": 10000000.0
+      }
+    },
+    "interpolations": [
+      {
+        "depth_m": 0.0,
+        "value_si": 1000.0
+      },
+      {
+        "depth_m": 5.0,
+        "value_si": 2000.0
+      },
+      {
+        "depth_m": 10.0,
+        "value_si": 3000.0
+      },
+      {
+        "depth_m": 12.0,
+        "value_si": 3400.0
+      }
+    ],
+    "refusals": {
+      "depth 12 m without extrapolation": "ValueError: depth outside layer interval",
+      "falling layer extrapolated to 19 m": "ValueError: extrapolated value is negative (-800.0) at depth 19.0 m",
+      "fit angle domain 40 to 20 deg": "ValueError: angle domain must have positive width",
+      "fit coefficients as a list": "ValueError: each cubic fit requires an immutable four-coefficient tuple",
+      "friction angle 45 deg (outside 20 to 40)": "ValueError: friction angle outside the qualified fit domain",
+      "layer end value 10**400": "ValueError: quantities must be finite",
+      "layer end value [3000.0]": "ValueError: quantities must be real numbers",
+      "layer start value None": "ValueError: quantities must be real numbers",
+      "sand_coefficients_one with a coefficient tuple": "ValueError: fit must be a SandCoefficientFit",
+      "sand_coefficients_one with fit None": "ValueError: fit must be a SandCoefficientFit"
+    },
+    "sand_ultimate_n_per_m": 131600.0
   },
   "lateral_soil_springs": {
     "clay_cyclic": [
@@ -2229,6 +2455,135 @@
       "pipe diameter True (F27)": "ValueError: pipe_od_m must be a real number",
       "sediment lighter than water": "ValueError: sediment_density_kg_m3 must exceed water_density_kg_m3"
     }
+  },
+  "slope_profile": {
+    "inputs": {
+      "bottom_elevation_m": -10,
+      "circles": [
+        {
+          "radius_m": 20,
+          "x_m": 10,
+          "y_m": 15
+        }
+      ],
+      "ground_surface_m": [
+        [
+          0,
+          10
+        ],
+        [
+          10,
+          10
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          40,
+          0
+        ]
+      ],
+      "layers": [
+        {
+          "Su_kpa": 5,
+          "gamma_kn_m3": 18,
+          "reference_elevation_m": 10,
+          "saturated_unit_weight_kn_m3": 20,
+          "su_gradient_kpa_per_m": 1.5
+        },
+        {
+          "c_kpa": 2,
+          "phi_deg": 30,
+          "saturated_unit_weight_kn_m3": 21,
+          "top_boundary_m": [
+            [
+              0,
+              -2
+            ],
+            [
+              40,
+              -2
+            ]
+          ],
+          "unit_weight_kn_m3": 20
+        }
+      ],
+      "units": "SI",
+      "water_table_m": [
+        [
+          0,
+          -1
+        ],
+        [
+          40,
+          -1
+        ]
+      ],
+      "water_unit_weight_kn_m3": 9.81
+    },
+    "layers": [
+      {
+        "reference_elevation_m": 10.0,
+        "saturated_unit_weight_kn_m3": 20,
+        "su_gradient_kpa_per_m": 1.5,
+        "su_kpa": 5.0,
+        "top_boundary_m": [
+          [
+            0.0,
+            10.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            20.0,
+            0.0
+          ],
+          [
+            40.0,
+            0.0
+          ]
+        ],
+        "unit_weight_kn_m3": 18.0
+      },
+      {
+        "c_kpa": 2.0,
+        "phi_deg": 30.0,
+        "saturated_unit_weight_kn_m3": 21,
+        "top_boundary_m": [
+          [
+            0.0,
+            -2.0
+          ],
+          [
+            40.0,
+            -2.0
+          ]
+        ],
+        "unit_weight_kn_m3": 20.0
+      }
+    ],
+    "lower_thickness_m": 8.0,
+    "numpy_int_bottom_m": -10.0,
+    "refusals": {
+      "bottom_elevation_m 10**400": "ValueError: bottom_elevation_m must be a finite number",
+      "bottom_elevation_m numpy.bool_(True)": "ValueError: bottom_elevation_m must be a finite number",
+      "circle ['x_m', 'y_m', 'radius_m']": "ValueError: circle needs x_m, y_m and radius_m",
+      "circles None": "ValueError: circles must be a sequence of mappings",
+      "layers None": "ValueError: layers must be a sequence of mappings",
+      "radius_m 10**400": "ValueError: radius_m must be a finite number",
+      "second layer 5": "ValueError: each layer must be a mapping",
+      "second layer ['unit_weight_kn_m3']": "ValueError: each layer must be a mapping"
+    },
+    "seismic_coefficient": 0.0,
+    "upper_thickness_at_vertices_m": [
+      12.0,
+      12.0,
+      2.0,
+      2.0
+    ]
   },
   "soft_clay_py": {
     "cyclic": {
