@@ -263,7 +263,7 @@ def cooling_plant_annual_energy(
             drift_kg += d
             blow_kg += b
         power = w + p_aux
-        if peak is None or power > peak["cooling_power_kw"]:
+        if hours > 0.0 and (peak is None or power > peak["cooling_power_kw"]):
             peak = {
                 "dry_bulb_c": db,
                 "wet_bulb_c": wb,
@@ -345,27 +345,29 @@ def compare_cooling_plants(
 def bin_hourly_weather(
     dry_bulb_c: Sequence[float], wet_bulb_c: Sequence[float], bin_width_k: float
 ) -> list[dict]:
-    """Group hourly records into dry-bulb bins with the mean coincident wet bulb.
+    """Group hourly records into dry-bulb bins with mean dry and wet bulbs.
 
-    Bin ``k`` spans ``[k w, (k + 1) w)`` and is reported at its mid-point. Each
-    record counts as one hour. Use this on hourly dry-bulb and wet-bulb series
+    Bin ``k`` spans ``[k w, (k + 1) w)``. It is reported at the mean dry bulb
+    and the mean coincident wet bulb of its records, so the bin keeps wet bulb
+    <= dry bulb (the bin mid-point would not, for humid records near the top
+    of a bin). Each record counts as one hour. Use this on hourly dry-bulb and wet-bulb series
     from a public weather file (for example a TMY file).
     """
     w = _finite("bin_width_k", bin_width_k, positive=True)
     if len(dry_bulb_c) != len(wet_bulb_c):
         raise ValueError("dry_bulb_c and wet_bulb_c must have the same length")
-    groups: dict[int, list[float]] = {}
+    groups: dict[int, list[tuple[float, float]]] = {}
     for i, (db, wb) in enumerate(zip(dry_bulb_c, wet_bulb_c)):
         db = _finite(f"dry_bulb_c[{i}]", db)
         wb = _finite(f"wet_bulb_c[{i}]", wb)
         if wb > db:
             raise ValueError(f"wet_bulb_c[{i}] ({wb}) exceeds dry_bulb_c[{i}] ({db})")
-        groups.setdefault(math.floor(db / w), []).append(wb)
+        groups.setdefault(math.floor(db / w), []).append((db, wb))
     return [
         {
-            "hours": float(len(wbs)),
-            "dry_bulb_c": (k + 0.5) * w,
-            "wet_bulb_c": sum(wbs) / len(wbs),
+            "hours": float(len(recs)),
+            "dry_bulb_c": sum(db for db, _ in recs) / len(recs),
+            "wet_bulb_c": sum(wb for _, wb in recs) / len(recs),
         }
-        for k, wbs in sorted(groups.items())
+        for _, recs in sorted(groups.items())
     ]
