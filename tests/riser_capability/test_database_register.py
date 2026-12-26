@@ -395,6 +395,25 @@ def test_unclassified_members_stop_generation(builder, inputs, defect):
         builder.build_register(inputs)
 
 
+def test_fatigue_margin_citations_are_excluded_not_counted(builder):
+    """#8080: the citation tuples of fatigue_margin.py are not S-N records; any new table still stops."""
+    relative = "src/digitalmodel/fatigue/fatigue_margin.py"
+    tables, _ = builder._source(ROOT, relative)
+    names = {"METHOD_REFERENCES_MARGIN", "METHOD_REFERENCES_RAINFLOW"}
+    assert set(tables) == names
+    assert set(builder.NON_CATALOGUE[relative]) == names
+    assert relative not in {r["path"] for r in builder.build_register()["rows"]}
+
+
+def test_new_table_in_fatigue_margin_stops_generation(builder, tmp_path):
+    shutil.copytree(ROOT / "src/digitalmodel/fatigue", tmp_path / "src/digitalmodel/fatigue",
+                    ignore=shutil.ignore_patterns("__pycache__", "docs", "basis"))
+    target = tmp_path / "src/digitalmodel/fatigue/fatigue_margin.py"
+    target.write_text(target.read_text(encoding="utf-8") + "\nNEW_CURVES = {'a': 1}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="fatigue_margin.py: unclassified literal table NEW_CURVES"):
+        builder.check_roots(tmp_path)
+
+
 def test_list_of_record_mappings_counts_records_not_fields(builder, inputs, monkeypatch):
     """Only a mapping of mappings counts inner entries; a list of two 3-field records is 2 records."""
     path = inputs / "src/digitalmodel/fatigue/fatg.py"
