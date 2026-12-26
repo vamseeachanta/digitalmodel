@@ -279,7 +279,7 @@ class SpanAllowableLength:
         if velocity <= 0.0:
             return math.inf
         demand = _in_line_demand(inp, velocity)
-        ld_limit = _LD_DIVISOR * inp.od_m
+        ld_limit = _LD_DIVISOR * hydrodynamic_diameter(inp)  # Sec. 2.3.3: D incl. coating
 
         def margin(length: float) -> float:
             return self._frequency(length, 0) / inp.gamma_IL - demand * (1.0 - length / ld_limit)
