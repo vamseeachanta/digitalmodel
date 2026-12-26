@@ -270,3 +270,11 @@ def test_registry_preserves_solver_submodule_routes() -> None:
             "qa_family": family,
         }
     assert solver["submodules"] == expected
+
+
+def test_economics_is_a_routed_package() -> None:
+    """#8068: the economics screens are a package with a map row and a registry entry."""
+    assert (ROOT / "src" / "digitalmodel" / "economics" / "__init__.py").is_file()
+    assert "economics" in package_domains()
+    assert "economics" in operator_map_domains()
+    assert "economics" in registry_domains()

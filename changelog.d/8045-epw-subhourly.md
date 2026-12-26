@@ -1,0 +1,1 @@
+- EPW reader refuses a sub-hourly file (DATA PERIODS records per hour other than 1), which would have doubled the bin hours (part of #8045).

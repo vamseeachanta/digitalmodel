@@ -310,7 +310,6 @@ for warning in validation['warnings']:
 - **Documentation**: `docs/domains/orcaflex/templates/README.md`
 - **API Reference**: `src/digitalmodel/solvers/orcaflex/model_generator/README.md`
 - **Examples**: `docs/domains/orcaflex/examples/model_generator_examples.py`
-- **Claude Skill**: `.claude/skills/orcaflex-model-generator/SKILL.md`
 
 ---
 
