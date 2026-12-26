@@ -269,6 +269,7 @@ def pressure_screen(
               fabrication_factor=fabrication_factor)
     _nonnegative(ovality=ovality, external_pressure_pa=external_pressure_pa,
                  minimum_internal_pressure_pa=minimum_internal_pressure_pa)
+    _real({"poisson_ratio": poisson_ratio})
     _require_finite(poisson_ratio=poisson_ratio)
     _factors(gamma_m=gamma_m, gamma_sc=gamma_sc)
     if not -1 < poisson_ratio < 0.5:

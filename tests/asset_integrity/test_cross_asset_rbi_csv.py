@@ -138,3 +138,58 @@ def test_trailing_comma_on_rows_keeps_columns_aligned():
 def test_non_empty_field_past_header_refused_not_dropped():
     with pytest.raises(ValueError, match="more fields than the header"):
         load_asset_register(_csv([ROWS[0] + ",x", *ROWS[1:]]))
+
+
+# Follow-up to #6691 (after-merge read): read_csv renames an exact repeat to
+# "X.1" before the strip, so the second column's cells skipped every check.
+@pytest.mark.parametrize(
+    "extra, rows",
+    [
+        ("est_cost", ["BR-1,bridge,4,D,1,2,50,abc"]),
+        # Duplicate ids only in the second asset_id column (#6657 repro shape).
+        ("asset_id", ["a,bridge,4,D,1,2,50,BR-1", "b,bridge,4,D,1,2,50,BR-1"]),
+        ("consequence_class", ["BR-1,bridge,4,D,1,2,50,Z"]),
+        ("condition_rating", ["BR-1,bridge,4,D,1,2,50,nan"]),
+        # Repeat that also carries a space: read_csv makes "est_cost .1".
+        ("est_cost ,est_cost ", ["BR-1,bridge,4,D,1,2,50,1,abc"]),
+    ],
+)
+def test_exact_repeat_of_required_column_refused(extra, rows):
+    with pytest.raises(ValueError, match=r"duplicate columns \['" + extra.split(",")[0].strip()):
+        load_asset_register(_csv(rows, HEADER + "," + extra))
+
+
+def test_exact_repeat_of_extra_column_refused():
+    with pytest.raises(ValueError, match=r"duplicate columns \['owner'\]"):
+        load_asset_register(_csv(["BR-1,bridge,4,D,1,2,50,a,b"], HEADER + ",owner,owner"))
+    # Repeat with a space: read_csv makes "owner ", "owner .1"; both strip apart.
+    with pytest.raises(ValueError, match=r"duplicate columns \['owner'\]"):
+        load_asset_register(_csv(["BR-1,bridge,4,D,1,2,50,a,b"], HEADER + ",owner ,owner "))
+
+
+def test_three_repeats_and_numeric_names_refused():
+    with pytest.raises(ValueError, match=r"duplicate columns \['asset_id'\]"):
+        load_asset_register(
+            _csv(["BR-1,bridge,4,D,1,2,50,x,y"], HEADER + ",asset_id,asset_id")
+        )
+    # "1,1" -> "1", "1.1": numeric header names are text to the loader.
+    with pytest.raises(ValueError, match=r"duplicate columns \['1'\]"):
+        load_asset_register(_csv(["BR-1,bridge,4,D,1,2,50,5,6"], HEADER + ",1,1"))
+
+
+def test_lone_dotted_name_and_blank_headers_kept():
+    df = load_asset_register(_csv(["BR-1,bridge,4,D,1,2,50,k"], HEADER + ",v.1"))
+    assert df.loc[0, "v.1"] == "k"
+    # ",," gives distinct "Unnamed: 7", "Unnamed: 8": not a repeat.
+    df = load_asset_register(_csv(["BR-1,bridge,4,D,1,2,50,p,q"], HEADER + ",,"))
+    assert df.shape == (1, 9)
+
+
+def test_missing_column_and_numpy_sources():
+    with pytest.raises(ValueError, match=r"missing columns \['est_cost'\]"):
+        load_asset_register(
+            _csv(["BR-1,bridge,4,D,1,2"], HEADER.rsplit(",", 1)[0])
+        )
+    for bad in (np.int64(3), np.float64("nan")):
+        with pytest.raises(TypeError):
+            load_asset_register(bad)

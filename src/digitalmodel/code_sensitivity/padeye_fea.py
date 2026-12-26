@@ -653,6 +653,8 @@ def curve_svg(record: Mapping, limit: Mapping, marks: list[tuple[str, float]], f
     ``marks`` are (label, design load kN); each is drawn on the curve, and its factored load
     (``factor`` x design) as a dotted line, so the 5.2.3 check reads off the picture.
     """
+    from .report import fmt_number
+
     rows = record["curve"]
     u = [r[1] for r in rows]
     p = [r[0] for r in rows]
@@ -693,7 +695,7 @@ def curve_svg(record: Mapping, limit: Mapping, marks: list[tuple[str, float]], f
         if ud is not None:
             parts += [f'<circle cx="{x(ud):.1f}" cy="{y(load):.1f}" r="4" fill="{colour}"/>',
                       f'<text x="{x(ud) + 7:.1f}" y="{y(load) + 4:.1f}" font-size="10.5" fill="{colour}">'
-                      f'{label} design load {load:.1f} kN</text>']
+                      f'{label} design load {fmt_number(load)} kN</text>']
         fl = factor * load
         # below its line, so it never meets the limit-load label above the limit line
         parts += [f'<line x1="{left:.1f}" y1="{y(fl):.1f}" x2="{right:.1f}" y2="{y(fl):.1f}" stroke="{colour}" '
@@ -821,8 +823,8 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
                 f"{limit['plateau_travel_mm']:.1f} mm of pin travel; {mesh}")
 
     def method_text(run, limit_kn, load, short):
-        reading = (f"the {short} design load {load:.1f} kN is on the rising branch" if load <= limit_kn else
-                   f"the {short} design load {load:.1f} kN is above this largest load: no reading at that load, "
+        reading = (f"the {short} design load {fn(load)} kN is on the rising branch" if load <= limit_kn else
+                   f"the {short} design load {fn(load)} kN is above this largest load: no reading at that load, "
                    "the ratio only")
         return (f"Elastic-plastic plane-stress FE (bilinear, yield {fn(run['yield_mpa'])} MPa, tangent modulus "
                 f"{fn(run['tangent_mpa'])} MPa, small displacement), elastic pin, frictionless contact; pin driven "
@@ -865,7 +867,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
             FEA, f"Elastic screen (r3), not a capacity: ASME VIII-2 5.2.2 format with S = {short} stress limit "
                  f"{fn(stress_limit[code])} MPa",
             f"Linear elastic plane-stress FE, elastic pin, frictionless contact, at the {short} design load "
-            f"{load:.1f} kN; linearised on the tear-out line above the hole and the net section beside it",
+            f"{fn(load)} kN; linearised on the tear-out line above the hole and the net section beside it",
             "Pm <= S; PL + Pb <= 1.5S (5.2.2); S is the code's stress limit, not an ASME II-D value",
             "digitalmodel.code_sensitivity.padeye_fea.apdl_deck and metrics",
             value=u["value"], evidence=evidence))
@@ -974,7 +976,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         elif run is su:
             mesh = " (one mesh only)"
         plastic_rows.append((label, f"{run['element_mm']:g}", fn(run["yield_mpa"]), fn(run["tangent_mpa"]),
-                             f"{run['elements']}", f"{lr['limit_kn']:.1f}{mesh}" if lr["limit_kn"] else "not flat",
+                             f"{run['elements']}", f"{fn(lr['limit_kn'])}{mesh}" if lr["limit_kn"] else "not flat",
                              f"{100 * lr['plateau_change']:.2f} %", f"{100 * run['at_load']['max_epeq']:.1f} %",
                              f"{100 * run['reaction_error']:.3f} %"))
 
@@ -1107,7 +1109,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         zc = zero["curve"]
         zi = max(range(len(zc)), key=lambda j: zc[j][0])
         if zi < len(zc) - 1:
-            curve_ends += (f"; the {zero['element_mm']:g} mm zero-tangent check peaks at {zc[zi][0]:.2f} kN at "
+            curve_ends += (f"; the {zero['element_mm']:g} mm zero-tangent check peaks at {fn(zc[zi][0])} kN at "
                            f"{zc[zi][1]:.2f} mm and ends {zc[-1][1] - zc[zi][1]:.2f} mm later "
                            f"{100 * (zc[zi][0] - zc[-1][0]) / zc[zi][0]:.2f} % lower, within the flatness test")
     detail = FeaDetail(
@@ -1131,14 +1133,14 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
             "(digitalmodel.solvers.calculix.stress_linearization)."),
         convergence=tuple(convergence),
         convergence_caption=(
-            f"Linear model, values at the N001 design load {design[n]:.1f} kN; brackets: change from the previous "
+            f"Linear model, values at the N001 design load {fn(design[n])} kN; brackets: change from the previous "
             "(coarser) mesh. Reaction error: base reaction against the applied half load."),
         findings=findings, limits=limits,
         plastic=tuple(plastic_rows),
         plastic_caption=(
             "Largest load: the largest load on the curve, accepted when it and every load over the last 1 mm of "
-            "pin travel lie within 0.5 % of each other. Brackets: change from the previous mesh; the 293.75 MPa "
-            "run has one mesh, so its mesh change is not verified. Plastic strain: the largest nodal "
+            "pin travel lie within 0.5 % of each other. Brackets: change from the previous mesh; the "
+            f"{fn(YIELD_15S_SU_MPA)} MPa run has one mesh, so its mesh change is not verified. Plastic strain: the largest nodal "
             "equivalent plastic strain in the plate at the N001 load."),
         plastic_figures=tuple(figures), spread_chart=chart, limits_title="Limits of the FE model")
     deck_path = Path(__file__).resolve().parents[3] / "docs/domains/lifting/padeye-fea" / fine["deck"]

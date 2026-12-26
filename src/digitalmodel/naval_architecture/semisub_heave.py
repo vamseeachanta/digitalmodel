@@ -12,7 +12,9 @@ Heave excitation per unit wave amplitude, linear Airy wave of heading ``beta``:
 * Froude-Krylov: the incident pressure ``rho g P(z)`` on every horizontal face, upward on a
   bottom face and downward on a submerged top face, ``P(z) = cosh k(z + h) / cosh kh``
   (``e^{kz}`` in deep water). Where a member stands on another the shared face cancels, so
-  only wetted faces remain. The plane-wave phase is averaged over each face: ``2 J1(kR)/(kR)``
+  only wetted faces remain. Members may share a face but not a volume: overlapping members
+  are refused by name (#6438), since their waterplane, faces and added mass would count twice.
+  The plane-wave phase is averaged over each face: ``2 J1(kR)/(kR)``
   for a circle, ``sinc`` in x and y for a rectangle.
 * Diffraction (inertia) correction: ``-a33 omega^2 sinh(k(z_c+h))/sinh(kh)`` with the heave added mass ``a33``
   of each submerged member (no top face at the waterline) at its centre height ``z_c``. The
@@ -56,6 +58,7 @@ RHO_SEAWATER_T_M3 = 1.025
 RESONANCE_BAND = 0.15  # #5465: no RAO within 15 % of T_n without damping
 COMPARE_BAND_S = (13.0, 17.0)
 COMPARE_LIMIT = 0.20  # #5465: refuse the RAO above 20 % difference in COMPARE_BAND_S
+OVERLAP_TOL_M = 1e-6  # #6438: members touching within 1 micrometre share a face
 DEFAULT_PERIODS_S = tuple(float(t) for t in np.arange(5.0, 30.0 + 1e-9, 0.5))
 
 METHOD = ("Froude-Krylov pressure on the wetted horizontal faces (finite-depth Airy wave, plane-"
@@ -67,6 +70,7 @@ SOURCE = ("Linear wave theory with Froude-Krylov integration and a strip added-m
 LIMITS = (
     "Feasibility estimate, not a diffraction analysis; uncoupled rigid-body heave.",
     "Long-crested regular waves; added mass constant with frequency.",
+    "Members may share a face but not a volume; overlapping members are refused.",
     "Damping B is an input; without it no RAO is given within 15 % of the natural period.",
     "The in-phase cancellation search covers periods from 3 to 60 s.",
     "A supplied reference must span 13 to 17 s. A difference above 20 % at a reference, "
@@ -149,6 +153,22 @@ class Member:
             return math.pi * self.diameter_m ** 2 / 4.0
         return self.length_m * self.width_m
 
+    def overlaps(self, other: "Member") -> bool:
+        """True when the two prisms share a volume, not just a face or an edge
+        (``OVERLAP_TOL_M`` absorbs rounding in touching faces)."""
+        if min(self.z_top_m, other.z_top_m) - max(self.z_bottom_m, other.z_bottom_m) <= OVERLAP_TOL_M:
+            return False
+        dx, dy = abs(self.x_m - other.x_m), abs(self.y_m - other.y_m)
+        circles = [m for m in (self, other) if m.diameter_m is not None]
+        if len(circles) == 2:
+            return math.hypot(dx, dy) < 0.5 * (self.diameter_m + other.diameter_m) - OVERLAP_TOL_M
+        if len(circles) == 1:
+            rect = other if circles[0] is self else self
+            gap = math.hypot(max(dx - 0.5 * rect.length_m, 0.0), max(dy - 0.5 * rect.width_m, 0.0))
+            return gap < 0.5 * circles[0].diameter_m - OVERLAP_TOL_M
+        return (dx < 0.5 * (self.length_m + other.length_m) - OVERLAP_TOL_M
+                and dy < 0.5 * (self.width_m + other.width_m) - OVERLAP_TOL_M)
+
     @property
     def pierces_surface(self) -> bool:
         return self.z_top_m >= 0.0
@@ -184,6 +204,11 @@ class HeaveInput:
         names = [m.name for m in self.members]
         if len(set(names)) != len(names):
             raise ValueError("member names must be unique: the added mass is shared by name")
+        for i, a in enumerate(self.members):
+            for b in self.members[i + 1:]:
+                if a.overlaps(b):
+                    raise ValueError(f"members {a.name!r} and {b.name!r} overlap: members may share "
+                                     "a face but not a volume (the overlap would count twice)")
         # Hold each number as the float _num returns: a raw Decimal or 0-d array kept here
         # would fail, or count a flag as 1, further on (#6568 after-merge read).
         def hold(name: str, **kw) -> None:

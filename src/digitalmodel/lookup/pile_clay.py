@@ -32,12 +32,12 @@ parameter; the tool takes a wall of 0.001 to 0.25 m, and the t/D axis gives
 
 Invariants on every cell (the owner's three, plus two bookkeeping checks):
 
-1. alpha is not above 1.0 (for the profile: in every layer);
-2. total capacity does not fall as penetration ``L`` or strength (``Su``, or
-   ``su0`` and ``k``) rises;
+1. alpha is in (0, 1.0] (for the profile: in every layer);
+2. total capacity does not fall as penetration ``L``, diameter ``D`` or strength
+   (``Su``, or ``su0`` and ``k``) rises;
 3. unit shaft friction is not above Su (for the profile: in every layer);
 4. no NaN or infinite output;
-5. total = shaft + tip.
+5. total = shaft + tip, and total, shaft and tip are not negative.
 """
 
 from __future__ import annotations
@@ -225,6 +225,7 @@ def _layer_outputs(layers) -> dict:
         "Su_tip_layer": tip_su,
         "psi_tip_layer": tip_su / tip_sv,
         "alpha_max_layer": max(alphas),
+        "alpha_min_layer": min(alphas),
         "f_over_su_max_layer": max(f_over_su),
         "any_layer_capped": max(alphas) >= 1.0,
         "tip_psi_above_1": tip_su / tip_sv > 1.0,
@@ -314,6 +315,13 @@ def _sum_ok(row) -> bool:
     return abs(total - parts) <= SUM_REL_TOL * max(abs(total), 1.0)
 
 
+_Q_COLS = ("Q_total_kn", "Q_shaft_kn", "Q_tip_kn")
+
+
+def _non_negative(row) -> bool:
+    return all(row[c] >= 0.0 for c in _Q_COLS)
+
+
 def invariants(name: str) -> list:
     """The declared invariants of table ``name``."""
     out = [NoNaN(["Q_total_kn", "Q_shaft_kn", "Q_tip_kn", "alpha", "f_kpa"])]
@@ -321,6 +329,8 @@ def invariants(name: str) -> list:
         out += [
             RowRule("alpha <= 1.0 (every layer)", lambda r: r["alpha_max_layer"] <= 1.0,
                     lambda r: f"max layer alpha {r['alpha_max_layer']!r}"),
+            RowRule("alpha > 0 (every layer)", lambda r: r["alpha_min_layer"] > 0.0,
+                    lambda r: f"min layer alpha {r['alpha_min_layer']!r}"),
             RowRule("f <= Su (every layer)", lambda r: r["f_over_su_max_layer"] <= 1.0 + 1e-12,
                     lambda r: f"max layer f/Su {r['f_over_su_max_layer']!r}"),
             NotAbove("f_kpa", "Su_tip_layer", name="f <= Su (tip layer)"),
@@ -332,12 +342,18 @@ def invariants(name: str) -> list:
         out += [
             RowRule("alpha <= 1.0", lambda r: r["alpha"] <= 1.0,
                     lambda r: f"alpha {r['alpha']!r}"),
+            RowRule("alpha > 0", lambda r: r["alpha"] > 0.0,
+                    lambda r: f"alpha {r['alpha']!r}"),
             NotAbove("f_kpa", "Su", name="f <= Su"),
             Monotone("Q_total_kn", "L", "non_decreasing", name="Q non-decreasing in L"),
             Monotone("Q_total_kn", "Su", "non_decreasing", name="Q non-decreasing in Su"),
         ]
-    out.append(RowRule("total = shaft + tip", _sum_ok,
-                       lambda r: f"{r['Q_total_kn']!r} vs {r['Q_shaft_kn'] + r['Q_tip_kn']!r}"))
+    out += [
+        Monotone("Q_total_kn", "D", "non_decreasing", name="Q non-decreasing in D"),
+        RowRule("capacity >= 0", _non_negative, lambda r: f"{[r[c] for c in _Q_COLS]!r}"),
+        RowRule("total = shaft + tip", _sum_ok,
+                lambda r: f"{r['Q_total_kn']!r} vs {r['Q_shaft_kn'] + r['Q_tip_kn']!r}"),
+    ]
     return out
 
 
@@ -376,7 +392,7 @@ CATEGORICAL_OUTPUTS = ("tip_basis",)
 # :func:`lookup_capacity` computes all of them directly; only the capacities are
 # interpolated.
 PROFILE_DIRECT_OUTPUTS = ("alpha", "f_kpa", "layers", "Su_tip_layer", "psi_tip_layer",
-                          "alpha_max_layer", "f_over_su_max_layer")
+                          "alpha_max_layer", "alpha_min_layer", "f_over_su_max_layer")
 
 
 def _profile_direct(table: Table, point: Mapping[str, float]) -> dict:

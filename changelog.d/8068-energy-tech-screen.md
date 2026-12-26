@@ -1,0 +1,1 @@
+- `energy_tech_screen`: levelised cost of energy from caller-supplied capital and operating costs, with the capital recovery factor and sensitivity to capacity factor and WACC (part of #8068).

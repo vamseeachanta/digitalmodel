@@ -103,7 +103,11 @@ REQUIRED = _Required()
 
 
 def _number(name: str, value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    try:
+        valid = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} must fit in a finite float") from exc
+    if not valid:
         raise ValueError(f"{name} must be a finite number, not {value!r}")
     return float(value)
 
@@ -152,12 +156,17 @@ def _row(entry: CodeEntry, inputs: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _same_value(a: float, b: float) -> bool:
+    """Use the same tolerance for steps and unexplained result differences."""
+    return a == b or (a != 0 and abs(b / a - 1) <= _EQUAL)
+
+
 def _differences(chosen: dict[str, Any], other: dict[str, Any]) -> list[dict[str, Any]]:
     """Steps whose value differs from the chosen code, largest effect first."""
     out = []
     for name in sorted(set(chosen["steps"]) & set(other["steps"])):
         a, b = chosen["steps"][name]["value"], other["steps"][name]["value"]
-        if a == b or (a != 0 and abs(b / a - 1) <= _EQUAL):
+        if _same_value(a, b):
             continue
         ratio = b / a if a != 0 else None
         out.append({"step": name, "kind": chosen["steps"][name]["kind"], "unit": chosen["steps"][name]["unit"],
@@ -193,7 +202,8 @@ def run_module(entry: ModuleEntry, inputs: Mapping[str, Any], code: str) -> dict
         r["main_cause_kind"] = causes[0]["kind"] if causes else None
         # The value differs, yet no factor, formula constant or default that both functions report differs:
         # the called functions do not expose the step that causes it.
-        r["cause_not_separable"] = bool(same and r is not chosen and not causes and r["value"] != chosen["value"])
+        r["cause_not_separable"] = bool(same and r is not chosen and not causes
+                                        and not _same_value(chosen["value"], r["value"]))
         r["verdict_differs"] = bool(same and r["verdict"] is not None and chosen["verdict"] is not None
                                     and r["verdict"] != chosen["verdict"])
     pool = [r for r in rows if r["comparable"] and r["available"]]
@@ -213,7 +223,8 @@ def run_module(entry: ModuleEntry, inputs: Mapping[str, Any], code: str) -> dict
         "highest": {"code": highest["code"], "value": highest["value"]},
         "spread_ratio": (highest["value"] / lowest["value"]) if lowest["value"] > 0 else None,
         "most_onerous_code": onerous["code"],
-        "verdict_changes": any(r["verdict_differs"] for r in rows),
+        # Aggregate disagreement is independent of which code was chosen.
+        "verdict_changes": len({r["verdict"] for r in pool if r["verdict"] is not None}) > 1,
         "codes_with_another_verdict": [r["code"] for r in rows if r["verdict_differs"]],
         "not_comparable": [{"code": r["code"], "reason": r["reason"]} for r in rows if not r["comparable"]]
         + [{"code": o.code, "reason": o.reason} for o in entry.other_codes],

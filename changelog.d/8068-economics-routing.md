@@ -1,0 +1,1 @@
+- `digitalmodel.economics` is a routed package: `__init__.py`, an operator-map row, a registry entry and its five test files in `tests/OWNERS.toml` (#8068).
