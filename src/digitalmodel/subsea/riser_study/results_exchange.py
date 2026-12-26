@@ -251,6 +251,8 @@ def _finite_tree(value: Any) -> None:
 
 def portable_path(value: str) -> str:
     """Validate a relative POSIX provenance path without disclosing its value."""
+    if not isinstance(value, str):
+        raise ValueError("result_file must be a portable relative path")
     path = PurePosixPath(value)
     if (not value or path.is_absolute() or "\\" in value or ":" in value
             or any(part in {"", ".", ".."} for part in value.split("/"))
@@ -353,7 +355,7 @@ def validate_result(data: Any, kind: Literal["strength", "fatigue"]) -> dict[str
     Raises:
         ValueError: If structural or semantic validation fails.
     """
-    if kind not in {"strength", "fatigue"}:
+    if not isinstance(kind, str) or kind not in {"strength", "fatigue"}:
         raise ValueError("unknown result kind")
     schema = json.loads(Path(__file__).with_suffix(".schema.json").read_text())
     validator = Draft202012Validator({"$ref": f"#/$defs/{kind}", "$defs": schema["$defs"]},

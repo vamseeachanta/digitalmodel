@@ -7,10 +7,17 @@
 # Excluded on reading: geometric node-selection tolerances, input validation,
 # parser consistency checks and event counters; they compare no response to a limit.
 # ansys also excludes: limits written into generated APDL decks (mudmat.py,
-# weld_assessment.py), which no Python comparison evaluates; receipt replay that
+# weld_assessment.py, padeye.py, and the APDL unity-check lines of
+# pressure_vessel.py), which no Python comparison evaluates; cylinder_criteria.py,
+# whose _check takes its verdict from cylinder_criterion_operators.py (#6993) and so
+# is covered by that module's row; receipt replay that
 # only records a comparator string (analysis_replay.py); exact-decimal parser
 # reconciliation (cylinder_results*.py); and process-time matching
 # (cylinder_absence_collection.py).
+# openfoam is enumerated by sub-package (enumerated_paths). warm_start also excludes
+# time-directory ordering (cli.py) and the class bands of mesh levels (admissibility.py:126).
+# orcaflex is enumerated by sub-package. mooring_tension_iteration also excludes the
+# line-length clamps (line_manager.py:126, :132, :278), which limit a step and set no verdict.
 schema_version: 1
 search_command: >-
   grep -rnE "(<=|>=| < | > ).*(tol|tolerance|limit|allowable|threshold|criteri)|(tol|tolerance|limit|allowable|threshold)[a-z_]* *(<=|>=|<|>)"
@@ -26,11 +33,15 @@ packages:
   - path: src/digitalmodel/ansys
     status: enumerated
   - path: src/digitalmodel/solvers/orcaflex
-    status: not-yet-enumerated
+    status: partly-enumerated
+    enumerated_paths:
+      - src/digitalmodel/solvers/orcaflex/mooring_tension_iteration
   - path: src/digitalmodel/hydrodynamics/diffraction
     status: not-yet-enumerated
   - path: src/digitalmodel/solvers/openfoam
-    status: not-yet-enumerated
+    status: partly-enumerated
+    enumerated_paths:
+      - src/digitalmodel/solvers/openfoam/warm_start
 rows:
   - module: src/digitalmodel/solvers/calculix/stress_linearization.py
     line: 96
@@ -77,11 +88,6 @@ rows:
     line: 76
     operator: "Criterion(operator=absolute_residual, comparator=<=).evaluate(residual, 0)"
     class: shared-operator
-  - module: src/digitalmodel/ansys/cylinder_criteria.py
-    line: 32
-    operator: "abs(residual) <= limit (local absolute residual)"
-    class: gap
-    follow_up: 6993
   - module: src/digitalmodel/ansys/cylinder_agreement.py
     line: 38
     operator: "abs(observed - value) <= tolerance (local absolute residual)"
@@ -139,3 +145,56 @@ rows:
     reason: >-
       Element size, thickness and span are refused unless positive (line 243); the
       one-sided mesh-size limits raise an advisory warning and set no verdict.
+  - module: src/digitalmodel/solvers/openfoam/warm_start/decision.py
+    line: 85
+    operator: within_limit(margin_full, ev_full) from digitalmodel.common.limits
+    class: signed-by-design
+    reason: >-
+      Expected-value launch decision: the expected saving must reach the margin. A
+      negative expected value (abort cost above saving) must go cold, so the signed
+      comparison is intended and a magnitude would be wrong.
+  - module: src/digitalmodel/solvers/openfoam/warm_start/record.py
+    line: 39
+    operator: "iterations <= .75 * n_cold (warm success count)"
+    class: signed-by-design
+    reason: >-
+      Iteration counts are non-negative against a one-sided upper limit; fewer
+      iterations is the success, so the signed comparison is the intended one.
+  - module: src/digitalmodel/solvers/openfoam/warm_start/checks.py
+    line: 85
+    operator: "abs(mean - ref) / max(abs(ref), 1e-12) > .03 (local relative error; also lines 39, 77, 97)"
+    class: gap
+    follow_up: 7055
+  - module: src/digitalmodel/solvers/openfoam/warm_start/admissibility.py
+    line: 270
+    operator: "abs(fit - cycle) / max(abs(cycle), 1e-9) <= .02 (local relative error; also lines 331, 345)"
+    class: gap
+    follow_up: 7056
+  - module: src/digitalmodel/solvers/openfoam/warm_start/fields.py
+    line: 496
+    operator: "abs(volume - expected) / max(abs(expected), 1e-12) > .005 (local relative error)"
+    class: gap
+    follow_up: 7057
+  - module: src/digitalmodel/ansys/scordelis_lo_deck.py
+    line: 128
+    operator: "(value - REFERENCE_DEFLECTION) / REFERENCE_DEFLECTION (signed relative error)"
+    class: signed-by-design
+    reason: >-
+      Returns the signed error for reporting and defines PASS_BAND; no comparison in
+      the module. The deck test checks the signed error only, at the reference and at
+      1.02 times it (tests/ansys/test_scordelis_lo_deck.py:93-94).
+  - module: src/digitalmodel/ansys/nafems_le1_deck.py
+    line: 124
+    operator: "(sigma_yy - REFERENCE_STRESS) / REFERENCE_STRESS (signed relative error)"
+    class: signed-by-design
+    reason: >-
+      Returns the signed error for reporting and defines PASS_BAND; no comparison in
+      the module. The deck test checks the signed error only, at the reference and at
+      1.02 times it (tests/ansys/test_nafems_le1_deck.py:101-102).
+  - module: src/digitalmodel/solvers/orcaflex/mooring_tension_iteration/tension_analyzer.py
+    line: 89
+    operator: >-
+      abs(T - T_target) / T_target * 100 <= tolerance or abs(T - T_target) <=
+      min_tolerance_kn (local relative error in %, local absolute residual in kN)
+    class: gap
+    follow_up: 8173

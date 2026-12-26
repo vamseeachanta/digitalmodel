@@ -81,9 +81,13 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/steel_lazy_wave_risers/", ("subsea",)),
     ("data/drilling_riser_stackups/", ("subsea",)),
     ("data/landing_strings/", ("subsea",)),
+    ("data/landing_string_joints/", ("subsea",)),
     ("data/riser_joints/", ("infrastructure-core", "subsea")),
     ("data/riser_tensioners/", ("infrastructure-core", "subsea")),
     ("data/scr_configurations/", ("infrastructure-core", "subsea")),
+    ("data/scr_design_bases/", ("infrastructure-core", "subsea")),
+    ("data/scr_field_installations/", ("infrastructure-core", "subsea")),
+    ("data/scr_touchdown_soil/", ("infrastructure-core", "subsea")),
     ("data/pipelay_installation/", ("infrastructure-core", "subsea")),
     ("data/line_pipe/", ("infrastructure-core", "subsea")),
     ("data/umbilicals/", ("subsea",)),
@@ -98,6 +102,22 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/jacket_frames/", ("subsea",)),
     ("data/rao_database.parquet", ("subsea",)),
     ("data/spudcan_penetration/", ("subsea",)),
+    # Read by subsea/pipeline/free_span/span_cases.py and counted by the register (both subsea), #7298.
+    ("data/free_span/", ("subsea",)),
+    # Read by data_systems/environmental_load_cases.py (infrastructure-core) and counted by the register (subsea), #7288.
+    ("data/environmental_load_cases/", ("infrastructure-core", "subsea")),
+    # Read by geotechnical/lateral_pile_cases.py (specialized) and counted by the register (subsea), #7317.
+    ("data/lateral_pile/", ("specialized", "subsea")),
+    # Read by parametrics/case_spec_examples.py (tests in orcaflex-solver) and counted by the register (subsea), #7287.
+    ("data/case_spec_examples/", ("orcaflex-solver", "subsea")),
+    # Read by data_systems/regional_metocean.py (infrastructure-core) and subsea/pipeline/free_span (subsea), and counted by the register (subsea), #7309.
+    ("data/regional_metocean/", ("infrastructure-core", "subsea")),
+    # Read by data_systems/wave_scatter.py and regional_metocean.py (infrastructure-core) and subsea/pipeline/free_span (subsea), and counted by the register (subsea), #7313.
+    ("data/wave_scatter/", ("infrastructure-core", "subsea")),
+    # Read by marine_ops/installation/lift_structure_cases.py (marine-ops-other) and counted by the register (subsea), #7305.
+    ("data/subsea_lift_structures/", ("marine-ops-other", "subsea")),
+    # Read by marine_ops/floating_hosts.py and counted by the register (subsea), #7304.
+    ("data/floating_hosts/", ("subsea",)),
     ("data/rao_database.manifest.json", ("subsea",)),
     ("data/drilling_rigs/", ("subsea",)),
     ("data/vessels/", ("subsea",)),
