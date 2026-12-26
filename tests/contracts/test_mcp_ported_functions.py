@@ -736,6 +736,40 @@ def _mudmat_bearing_capacity(fn):
     return result
 
 
+def _evaluate_case(fn):
+    # Issue #7319 tool example of mudmat_vhm_capacity: 6 m x 10 m mudmat at the mudline on clay
+    # with su 5 kPa rising 1.5 kPa/m; V 800 kN, H 120 kN, M 300 kN m about B and 200 kN m about L.
+    from digitalmodel.geotechnical.mudmat_vhm import expand_cases
+
+    case = expand_cases(
+        widths_m=[6.0], lengths_m=[10.0], embedments_m=[0.0],
+        soil_profiles=[{"name": "gradient", "condition": "undrained", "su_mudline_kpa": 5.0,
+                        "su_gradient_kpa_per_m": 1.5}],
+        load_cases=[{"name": "example", "vertical_kn": 800.0, "horizontal_kn": 120.0,
+                     "moment_knm": 300.0, "moment_other_axis_knm": 200.0}],
+    )[0]
+    result = fn(case)
+    assert math.isclose(result["eccentricity_ratio"], 300.0 / 800.0 / 6.0, rel_tol=REL_TOL)
+    assert math.isclose(result["eccentricity_ratio_l"], 200.0 / 800.0 / 10.0, rel_tol=REL_TOL)
+    # Sliding on the mudline su over B' L' = (6 - 0.75) x (10 - 0.5).
+    area = (6.0 - 2.0 * 300.0 / 800.0) * (10.0 - 2.0 * 200.0 / 800.0)
+    assert math.isclose(result["sliding_utilisation"], 120.0 / (5.0 * area), rel_tol=REL_TOL)
+    assert result["governing"] == "bearing" and result["status"] == "pass"
+    return result
+
+
+def _mudmat_vhm_capacity(fn):
+    # Issue #7319 hand case of mudmat_vhm_capacity: 5 m x 5 m mudmat at the mudline on uniform
+    # clay, su 20 kPa, central V 1000 kN; q = su Nc sc with sc = 1 + 0.2 B/L.
+    result = fn({"width_b_m": 5.0, "length_l_m": 5.0, "embedment_depth_m": 0.0},
+                {"condition": "undrained", "submerged_unit_weight_kn_m3": 6.0,
+                 "undrained_shear_strength_kpa": 20.0}, 1000.0, 0.0, 0.0)
+    assert math.isclose(result.vertical_capacity_kn, 20.0 * (math.pi + 2.0) * 1.2 * 25.0,
+                        rel_tol=REL_TOL)
+    assert math.isclose(result.sliding_capacity_kn, 20.0 * 25.0, rel_tol=REL_TOL)
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
