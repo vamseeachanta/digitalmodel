@@ -1,0 +1,4827 @@
+{
+ "source": "aceengineer-website mcp-server/local.js",
+ "website_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+ "excerpt": {
+  "start_index": 2080,
+  "points": 300,
+  "step_hours": 3
+ },
+ "cells": [
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 0.5,
+    "tp_limit_s": 6.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     0.5,
+     0.5,
+     0.5,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 0
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 0.5,
+    "tp_limit_s": 8.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 0
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 0.5,
+    "tp_limit_s": 10.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 0
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 0.5,
+    "tp_limit_s": 12.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 0
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 0.5,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 0
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 0.5,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_hs_only_pct",
+   "args": {
+    "limits": 0.5
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 0
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.0,
+    "tp_limit_s": 6.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     1.0,
+     1.0,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 0.04616272360069244
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.0,
+    "tp_limit_s": 8.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 0.20773225620311597
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.0,
+    "tp_limit_s": 10.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 0.7616849394114252
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.0,
+    "tp_limit_s": 12.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 0.9578765147143682
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.0,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 3.11598384304674
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.0,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_hs_only_pct",
+   "args": {
+    "limits": 1.0
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 3.11598384304674
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.4999999849999999,
+    "tp_limit_s": 6.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 0.04616272360069244
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.4999999849999999,
+    "tp_limit_s": 8.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 0.20773225620311597
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.4999999849999999,
+    "tp_limit_s": 10.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 0.7616849394114252
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.4999999849999999,
+    "tp_limit_s": 12.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 0.9578765147143682
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.4999999849999999,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999,
+     1.4999999849999999
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 3.11598384304674
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.4999999849999999,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_hs_only_pct",
+   "args": {
+    "limits": 1.4999999849999999
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 3.11598384304674
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.5,
+    "tp_limit_s": 6.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     1.5,
+     1.5,
+     1.5,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 1.3964223889209464
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.5,
+    "tp_limit_s": 8.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 4.8817080207732255
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.5,
+    "tp_limit_s": 10.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 9.255626081938834
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.5,
+    "tp_limit_s": 12.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 11.69070975187536
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.5,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 26.785920369301788
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 1.5,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_hs_only_pct",
+   "args": {
+    "limits": 1.5
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 26.785920369301788
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 2.0,
+    "tp_limit_s": 6.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     2.0,
+     2.0,
+     2.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 1.984997114829775
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 2.0,
+    "tp_limit_s": 8.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 9.590305828043855
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 2.0,
+    "tp_limit_s": 10.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 21.66185804962493
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 2.0,
+    "tp_limit_s": 12.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 27.178303519907676
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 2.0,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0,
+     2.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 52.64858626658973
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 2.0,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_hs_only_pct",
+   "args": {
+    "limits": 2.0
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 52.64858626658973
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 2.5,
+    "tp_limit_s": 6.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     2.5,
+     2.5,
+     2.5,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 2.2042700519330642
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 2.5,
+    "tp_limit_s": 8.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 11.217541834968262
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 2.5,
+    "tp_limit_s": 10.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 29.186381996537797
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 2.5,
+    "tp_limit_s": 12.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 37.634160415464514
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 2.5,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5,
+     2.5
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 70.90594345066359
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 2.5,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_hs_only_pct",
+   "args": {
+    "limits": 2.5
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 70.90594345066359
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 3.0,
+    "tp_limit_s": 6.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     3.0,
+     3.0,
+     3.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 2.2504327755337563
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 3.0,
+    "tp_limit_s": 8.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 11.852279284477785
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 3.0,
+    "tp_limit_s": 10.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 32.87939988459319
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 3.0,
+    "tp_limit_s": 12.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 42.83900750144259
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 3.0,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0,
+     3.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 82.18118869013271
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 3.0,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_hs_only_pct",
+   "args": {
+    "limits": 3.0
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 82.18118869013271
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 4.0,
+    "tp_limit_s": 6.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     4.0,
+     4.0,
+     4.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 2.2504327755337563
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 4.0,
+    "tp_limit_s": 8.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 12.290825158684362
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 4.0,
+    "tp_limit_s": 10.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 36.09924985574149
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 4.0,
+    "tp_limit_s": 12.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 47.62839007501442
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 4.0,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0,
+     4.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 94.42585112521638
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 4.0,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_hs_only_pct",
+   "args": {
+    "limits": 4.0
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 94.42585112521638
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 6.0,
+    "tp_limit_s": 6.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     6.0,
+     6.0,
+     6.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 2.2504327755337563
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 6.0,
+    "tp_limit_s": 8.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 12.383150605885747
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 6.0,
+    "tp_limit_s": 10.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 37.830351990767454
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 6.0,
+    "tp_limit_s": 12.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 50.05193306405078
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 6.0,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0,
+     6.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 99.7461050201962
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 6.0,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_hs_only_pct",
+   "args": {
+    "limits": 6.0
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 99.7461050201962
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 8.0,
+    "tp_limit_s": 6.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     8.0,
+     8.0,
+     8.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 2.2504327755337563
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 8.0,
+    "tp_limit_s": 8.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 12.383150605885747
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 8.0,
+    "tp_limit_s": 10.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 37.86497403346797
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 8.0,
+    "tp_limit_s": 12.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 50.098095787651474
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 8.0,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_pct",
+   "args": {
+    "limits": [
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0,
+     8.0
+    ]
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 100
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_ndbc",
+   "node": {
+    "hs_limit_m": 8.0,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_hs_only_pct",
+   "args": {
+    "limits": 8.0
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 100
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_default",
+   "node": {
+    "hs_limit_m": 1.0,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_hs_only_pct",
+   "args": {
+    "limits": 1.0
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 16.695774140222724
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_default",
+   "node": {
+    "hs_limit_m": 2.0,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_hs_only_pct",
+   "args": {
+    "limits": 2.0
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 56.51560194064423
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_default",
+   "node": {
+    "hs_limit_m": 3.0,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_hs_only_pct",
+   "args": {
+    "limits": 3.0
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 86.57018417402024
+   },
+   "warnings": []
+  },
+  {
+   "tool": "scatter_workability",
+   "table": "scatter_default",
+   "node": {
+    "hs_limit_m": 6.0,
+    "tp_limit_s": 25.0
+   },
+   "column": "op_dm_hs_only_pct",
+   "args": {
+    "limits": 6.0
+   },
+   "is_error": false,
+   "result": {
+    "operability_pct": 100
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 1.0,
+    "duration_h": 3.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 1.0,
+    "required_duration_hours": 3.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "FAIL",
+    "operation_fits_a_window": false,
+    "workability_pct": 0,
+    "calm_hours_pct": 0,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 0,
+    "windows": [],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 0,
+    "longest_window_hours": 0,
+    "mean_window_hours": 0,
+    "p10_window_hours": 0,
+    "p90_window_hours": 0
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 1.0,
+    "duration_h": 3.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 1.0,
+    "required_duration_hours": 9.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "FAIL",
+    "operation_fits_a_window": false,
+    "workability_pct": 0,
+    "calm_hours_pct": 0,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 0,
+    "windows": [],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 0,
+    "longest_window_hours": 0,
+    "mean_window_hours": 0,
+    "p10_window_hours": 0,
+    "p90_window_hours": 0
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 1.0,
+    "duration_h": 12.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 1.0,
+    "required_duration_hours": 12.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "FAIL",
+    "operation_fits_a_window": false,
+    "workability_pct": 0,
+    "calm_hours_pct": 0,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 0,
+    "windows": [],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 0,
+    "longest_window_hours": 0,
+    "mean_window_hours": 0,
+    "p10_window_hours": 0,
+    "p90_window_hours": 0
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 1.0,
+    "duration_h": 12.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 1.0,
+    "required_duration_hours": 18.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "FAIL",
+    "operation_fits_a_window": false,
+    "workability_pct": 0,
+    "calm_hours_pct": 0,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 0,
+    "windows": [],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 0,
+    "longest_window_hours": 0,
+    "mean_window_hours": 0,
+    "p10_window_hours": 0,
+    "p90_window_hours": 0
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 1.0,
+    "duration_h": 24.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 1.0,
+    "required_duration_hours": 24.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "FAIL",
+    "operation_fits_a_window": false,
+    "workability_pct": 0,
+    "calm_hours_pct": 0,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 0,
+    "windows": [],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 0,
+    "longest_window_hours": 0,
+    "mean_window_hours": 0,
+    "p10_window_hours": 0,
+    "p90_window_hours": 0
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 1.0,
+    "duration_h": 24.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 1.0,
+    "required_duration_hours": 30.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "FAIL",
+    "operation_fits_a_window": false,
+    "workability_pct": 0,
+    "calm_hours_pct": 0,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 0,
+    "windows": [],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 0,
+    "longest_window_hours": 0,
+    "mean_window_hours": 0,
+    "p10_window_hours": 0,
+    "p90_window_hours": 0
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 1.0,
+    "duration_h": 48.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 1.0,
+    "required_duration_hours": 48.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "FAIL",
+    "operation_fits_a_window": false,
+    "workability_pct": 0,
+    "calm_hours_pct": 0,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 0,
+    "windows": [],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 0,
+    "longest_window_hours": 0,
+    "mean_window_hours": 0,
+    "p10_window_hours": 0,
+    "p90_window_hours": 0
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 1.0,
+    "duration_h": 48.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 1.0,
+    "required_duration_hours": 54.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "FAIL",
+    "operation_fits_a_window": false,
+    "workability_pct": 0,
+    "calm_hours_pct": 0,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 0,
+    "windows": [],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 0,
+    "longest_window_hours": 0,
+    "mean_window_hours": 0,
+    "p10_window_hours": 0,
+    "p90_window_hours": 0
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 1.5,
+    "duration_h": 3.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 1.5,
+    "required_duration_hours": 3.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 15,
+    "calm_hours_pct": 15,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 10,
+    "windows": [
+     {
+      "start_hours": 87,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 159,
+      "duration_hours": 54
+     },
+     {
+      "start_hours": 630,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 639,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 693,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 702,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 819,
+      "duration_hours": 33
+     },
+     {
+      "start_hours": 858,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 879,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 885,
+      "duration_hours": 15
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 10,
+    "longest_window_hours": 54,
+    "mean_window_hours": 13.5,
+    "p10_window_hours": 3,
+    "p90_window_hours": 35.1
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 1.5,
+    "duration_h": 3.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 1.5,
+    "required_duration_hours": 9.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 11.333333333333334,
+    "calm_hours_pct": 15,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 10,
+    "windows": [
+     {
+      "start_hours": 87,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 159,
+      "duration_hours": 54
+     },
+     {
+      "start_hours": 630,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 639,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 693,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 702,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 819,
+      "duration_hours": 33
+     },
+     {
+      "start_hours": 858,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 879,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 885,
+      "duration_hours": 15
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 3,
+    "longest_window_hours": 54,
+    "mean_window_hours": 13.5,
+    "p10_window_hours": 3,
+    "p90_window_hours": 35.1
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 1.5,
+    "duration_h": 12.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 1.5,
+    "required_duration_hours": 12.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 11.333333333333334,
+    "calm_hours_pct": 15,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 10,
+    "windows": [
+     {
+      "start_hours": 87,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 159,
+      "duration_hours": 54
+     },
+     {
+      "start_hours": 630,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 639,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 693,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 702,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 819,
+      "duration_hours": 33
+     },
+     {
+      "start_hours": 858,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 879,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 885,
+      "duration_hours": 15
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 3,
+    "longest_window_hours": 54,
+    "mean_window_hours": 13.5,
+    "p10_window_hours": 3,
+    "p90_window_hours": 35.1
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 1.5,
+    "duration_h": 12.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 1.5,
+    "required_duration_hours": 18.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 9.666666666666666,
+    "calm_hours_pct": 15,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 10,
+    "windows": [
+     {
+      "start_hours": 87,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 159,
+      "duration_hours": 54
+     },
+     {
+      "start_hours": 630,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 639,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 693,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 702,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 819,
+      "duration_hours": 33
+     },
+     {
+      "start_hours": 858,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 879,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 885,
+      "duration_hours": 15
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 2,
+    "longest_window_hours": 54,
+    "mean_window_hours": 13.5,
+    "p10_window_hours": 3,
+    "p90_window_hours": 35.1
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 1.5,
+    "duration_h": 24.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 1.5,
+    "required_duration_hours": 24.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 9.666666666666666,
+    "calm_hours_pct": 15,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 10,
+    "windows": [
+     {
+      "start_hours": 87,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 159,
+      "duration_hours": 54
+     },
+     {
+      "start_hours": 630,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 639,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 693,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 702,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 819,
+      "duration_hours": 33
+     },
+     {
+      "start_hours": 858,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 879,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 885,
+      "duration_hours": 15
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 2,
+    "longest_window_hours": 54,
+    "mean_window_hours": 13.5,
+    "p10_window_hours": 3,
+    "p90_window_hours": 35.1
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 1.5,
+    "duration_h": 24.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 1.5,
+    "required_duration_hours": 30.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 9.666666666666666,
+    "calm_hours_pct": 15,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 10,
+    "windows": [
+     {
+      "start_hours": 87,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 159,
+      "duration_hours": 54
+     },
+     {
+      "start_hours": 630,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 639,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 693,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 702,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 819,
+      "duration_hours": 33
+     },
+     {
+      "start_hours": 858,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 879,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 885,
+      "duration_hours": 15
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 2,
+    "longest_window_hours": 54,
+    "mean_window_hours": 13.5,
+    "p10_window_hours": 3,
+    "p90_window_hours": 35.1
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 1.5,
+    "duration_h": 48.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 1.5,
+    "required_duration_hours": 48.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 6,
+    "calm_hours_pct": 15,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 10,
+    "windows": [
+     {
+      "start_hours": 87,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 159,
+      "duration_hours": 54
+     },
+     {
+      "start_hours": 630,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 639,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 693,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 702,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 819,
+      "duration_hours": 33
+     },
+     {
+      "start_hours": 858,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 879,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 885,
+      "duration_hours": 15
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 1,
+    "longest_window_hours": 54,
+    "mean_window_hours": 13.5,
+    "p10_window_hours": 3,
+    "p90_window_hours": 35.1
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 1.5,
+    "duration_h": 48.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 1.5,
+    "required_duration_hours": 54.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 6,
+    "calm_hours_pct": 15,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 10,
+    "windows": [
+     {
+      "start_hours": 87,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 159,
+      "duration_hours": 54
+     },
+     {
+      "start_hours": 630,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 639,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 693,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 702,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 819,
+      "duration_hours": 33
+     },
+     {
+      "start_hours": 858,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 879,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 885,
+      "duration_hours": 15
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 1,
+    "longest_window_hours": 54,
+    "mean_window_hours": 13.5,
+    "p10_window_hours": 3,
+    "p90_window_hours": 35.1
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 2.0,
+    "duration_h": 3.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 2.0,
+    "required_duration_hours": 3.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 44.666666666666664,
+    "calm_hours_pct": 44.666666666666664,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 12,
+    "windows": [
+     {
+      "start_hours": 69,
+      "duration_hours": 33
+     },
+     {
+      "start_hours": 120,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 138,
+      "duration_hours": 9
+     },
+     {
+      "start_hours": 150,
+      "duration_hours": 63
+     },
+     {
+      "start_hours": 438,
+      "duration_hours": 27
+     },
+     {
+      "start_hours": 516,
+      "duration_hours": 30
+     },
+     {
+      "start_hours": 621,
+      "duration_hours": 27
+     },
+     {
+      "start_hours": 672,
+      "duration_hours": 51
+     },
+     {
+      "start_hours": 726,
+      "duration_hours": 18
+     },
+     {
+      "start_hours": 756,
+      "duration_hours": 30
+     },
+     {
+      "start_hours": 789,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 804,
+      "duration_hours": 96
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 12,
+    "longest_window_hours": 96,
+    "mean_window_hours": 33.5,
+    "p10_window_hours": 9.3,
+    "p90_window_hours": 61.8
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 2.0,
+    "duration_h": 3.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 2.0,
+    "required_duration_hours": 9.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 44,
+    "calm_hours_pct": 44.666666666666664,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 12,
+    "windows": [
+     {
+      "start_hours": 69,
+      "duration_hours": 33
+     },
+     {
+      "start_hours": 120,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 138,
+      "duration_hours": 9
+     },
+     {
+      "start_hours": 150,
+      "duration_hours": 63
+     },
+     {
+      "start_hours": 438,
+      "duration_hours": 27
+     },
+     {
+      "start_hours": 516,
+      "duration_hours": 30
+     },
+     {
+      "start_hours": 621,
+      "duration_hours": 27
+     },
+     {
+      "start_hours": 672,
+      "duration_hours": 51
+     },
+     {
+      "start_hours": 726,
+      "duration_hours": 18
+     },
+     {
+      "start_hours": 756,
+      "duration_hours": 30
+     },
+     {
+      "start_hours": 789,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 804,
+      "duration_hours": 96
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 11,
+    "longest_window_hours": 96,
+    "mean_window_hours": 33.5,
+    "p10_window_hours": 9.3,
+    "p90_window_hours": 61.8
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 2.0,
+    "duration_h": 12.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 2.0,
+    "required_duration_hours": 12.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 43,
+    "calm_hours_pct": 44.666666666666664,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 12,
+    "windows": [
+     {
+      "start_hours": 69,
+      "duration_hours": 33
+     },
+     {
+      "start_hours": 120,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 138,
+      "duration_hours": 9
+     },
+     {
+      "start_hours": 150,
+      "duration_hours": 63
+     },
+     {
+      "start_hours": 438,
+      "duration_hours": 27
+     },
+     {
+      "start_hours": 516,
+      "duration_hours": 30
+     },
+     {
+      "start_hours": 621,
+      "duration_hours": 27
+     },
+     {
+      "start_hours": 672,
+      "duration_hours": 51
+     },
+     {
+      "start_hours": 726,
+      "duration_hours": 18
+     },
+     {
+      "start_hours": 756,
+      "duration_hours": 30
+     },
+     {
+      "start_hours": 789,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 804,
+      "duration_hours": 96
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 10,
+    "longest_window_hours": 96,
+    "mean_window_hours": 33.5,
+    "p10_window_hours": 9.3,
+    "p90_window_hours": 61.8
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 2.0,
+    "duration_h": 12.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 2.0,
+    "required_duration_hours": 18.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 41.666666666666664,
+    "calm_hours_pct": 44.666666666666664,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 12,
+    "windows": [
+     {
+      "start_hours": 69,
+      "duration_hours": 33
+     },
+     {
+      "start_hours": 120,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 138,
+      "duration_hours": 9
+     },
+     {
+      "start_hours": 150,
+      "duration_hours": 63
+     },
+     {
+      "start_hours": 438,
+      "duration_hours": 27
+     },
+     {
+      "start_hours": 516,
+      "duration_hours": 30
+     },
+     {
+      "start_hours": 621,
+      "duration_hours": 27
+     },
+     {
+      "start_hours": 672,
+      "duration_hours": 51
+     },
+     {
+      "start_hours": 726,
+      "duration_hours": 18
+     },
+     {
+      "start_hours": 756,
+      "duration_hours": 30
+     },
+     {
+      "start_hours": 789,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 804,
+      "duration_hours": 96
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 9,
+    "longest_window_hours": 96,
+    "mean_window_hours": 33.5,
+    "p10_window_hours": 9.3,
+    "p90_window_hours": 61.8
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 2.0,
+    "duration_h": 24.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 2.0,
+    "required_duration_hours": 24.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 39.666666666666664,
+    "calm_hours_pct": 44.666666666666664,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 12,
+    "windows": [
+     {
+      "start_hours": 69,
+      "duration_hours": 33
+     },
+     {
+      "start_hours": 120,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 138,
+      "duration_hours": 9
+     },
+     {
+      "start_hours": 150,
+      "duration_hours": 63
+     },
+     {
+      "start_hours": 438,
+      "duration_hours": 27
+     },
+     {
+      "start_hours": 516,
+      "duration_hours": 30
+     },
+     {
+      "start_hours": 621,
+      "duration_hours": 27
+     },
+     {
+      "start_hours": 672,
+      "duration_hours": 51
+     },
+     {
+      "start_hours": 726,
+      "duration_hours": 18
+     },
+     {
+      "start_hours": 756,
+      "duration_hours": 30
+     },
+     {
+      "start_hours": 789,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 804,
+      "duration_hours": 96
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 8,
+    "longest_window_hours": 96,
+    "mean_window_hours": 33.5,
+    "p10_window_hours": 9.3,
+    "p90_window_hours": 61.8
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 2.0,
+    "duration_h": 24.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 2.0,
+    "required_duration_hours": 30.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 33.666666666666664,
+    "calm_hours_pct": 44.666666666666664,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 12,
+    "windows": [
+     {
+      "start_hours": 69,
+      "duration_hours": 33
+     },
+     {
+      "start_hours": 120,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 138,
+      "duration_hours": 9
+     },
+     {
+      "start_hours": 150,
+      "duration_hours": 63
+     },
+     {
+      "start_hours": 438,
+      "duration_hours": 27
+     },
+     {
+      "start_hours": 516,
+      "duration_hours": 30
+     },
+     {
+      "start_hours": 621,
+      "duration_hours": 27
+     },
+     {
+      "start_hours": 672,
+      "duration_hours": 51
+     },
+     {
+      "start_hours": 726,
+      "duration_hours": 18
+     },
+     {
+      "start_hours": 756,
+      "duration_hours": 30
+     },
+     {
+      "start_hours": 789,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 804,
+      "duration_hours": 96
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 6,
+    "longest_window_hours": 96,
+    "mean_window_hours": 33.5,
+    "p10_window_hours": 9.3,
+    "p90_window_hours": 61.8
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 2.0,
+    "duration_h": 48.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 2.0,
+    "required_duration_hours": 48.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 23.333333333333332,
+    "calm_hours_pct": 44.666666666666664,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 12,
+    "windows": [
+     {
+      "start_hours": 69,
+      "duration_hours": 33
+     },
+     {
+      "start_hours": 120,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 138,
+      "duration_hours": 9
+     },
+     {
+      "start_hours": 150,
+      "duration_hours": 63
+     },
+     {
+      "start_hours": 438,
+      "duration_hours": 27
+     },
+     {
+      "start_hours": 516,
+      "duration_hours": 30
+     },
+     {
+      "start_hours": 621,
+      "duration_hours": 27
+     },
+     {
+      "start_hours": 672,
+      "duration_hours": 51
+     },
+     {
+      "start_hours": 726,
+      "duration_hours": 18
+     },
+     {
+      "start_hours": 756,
+      "duration_hours": 30
+     },
+     {
+      "start_hours": 789,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 804,
+      "duration_hours": 96
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 3,
+    "longest_window_hours": 96,
+    "mean_window_hours": 33.5,
+    "p10_window_hours": 9.3,
+    "p90_window_hours": 61.8
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 2.0,
+    "duration_h": 48.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 2.0,
+    "required_duration_hours": 54.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 17.666666666666668,
+    "calm_hours_pct": 44.666666666666664,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 12,
+    "windows": [
+     {
+      "start_hours": 69,
+      "duration_hours": 33
+     },
+     {
+      "start_hours": 120,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 138,
+      "duration_hours": 9
+     },
+     {
+      "start_hours": 150,
+      "duration_hours": 63
+     },
+     {
+      "start_hours": 438,
+      "duration_hours": 27
+     },
+     {
+      "start_hours": 516,
+      "duration_hours": 30
+     },
+     {
+      "start_hours": 621,
+      "duration_hours": 27
+     },
+     {
+      "start_hours": 672,
+      "duration_hours": 51
+     },
+     {
+      "start_hours": 726,
+      "duration_hours": 18
+     },
+     {
+      "start_hours": 756,
+      "duration_hours": 30
+     },
+     {
+      "start_hours": 789,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 804,
+      "duration_hours": 96
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 2,
+    "longest_window_hours": 96,
+    "mean_window_hours": 33.5,
+    "p10_window_hours": 9.3,
+    "p90_window_hours": 61.8
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 2.5,
+    "duration_h": 3.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 2.5,
+    "required_duration_hours": 3.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 68,
+    "calm_hours_pct": 68,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 12,
+    "windows": [
+     {
+      "start_hours": 0,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 15,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 21,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 45,
+      "duration_hours": 174
+     },
+     {
+      "start_hours": 372,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 417,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 423,
+      "duration_hours": 45
+     },
+     {
+      "start_hours": 477,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 492,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 501,
+      "duration_hours": 60
+     },
+     {
+      "start_hours": 600,
+      "duration_hours": 51
+     },
+     {
+      "start_hours": 654,
+      "duration_hours": 246
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 12,
+    "longest_window_hours": 246,
+    "mean_window_hours": 51,
+    "p10_window_hours": 3,
+    "p90_window_hours": 162.6
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 2.5,
+    "duration_h": 3.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 2.5,
+    "required_duration_hours": 9.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 65.33333333333333,
+    "calm_hours_pct": 68,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 12,
+    "windows": [
+     {
+      "start_hours": 0,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 15,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 21,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 45,
+      "duration_hours": 174
+     },
+     {
+      "start_hours": 372,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 417,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 423,
+      "duration_hours": 45
+     },
+     {
+      "start_hours": 477,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 492,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 501,
+      "duration_hours": 60
+     },
+     {
+      "start_hours": 600,
+      "duration_hours": 51
+     },
+     {
+      "start_hours": 654,
+      "duration_hours": 246
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 6,
+    "longest_window_hours": 246,
+    "mean_window_hours": 51,
+    "p10_window_hours": 3,
+    "p90_window_hours": 162.6
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 2.5,
+    "duration_h": 12.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 2.5,
+    "required_duration_hours": 12.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 65.33333333333333,
+    "calm_hours_pct": 68,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 12,
+    "windows": [
+     {
+      "start_hours": 0,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 15,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 21,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 45,
+      "duration_hours": 174
+     },
+     {
+      "start_hours": 372,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 417,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 423,
+      "duration_hours": 45
+     },
+     {
+      "start_hours": 477,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 492,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 501,
+      "duration_hours": 60
+     },
+     {
+      "start_hours": 600,
+      "duration_hours": 51
+     },
+     {
+      "start_hours": 654,
+      "duration_hours": 246
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 6,
+    "longest_window_hours": 246,
+    "mean_window_hours": 51,
+    "p10_window_hours": 3,
+    "p90_window_hours": 162.6
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 2.5,
+    "duration_h": 12.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 2.5,
+    "required_duration_hours": 18.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 64,
+    "calm_hours_pct": 68,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 12,
+    "windows": [
+     {
+      "start_hours": 0,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 15,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 21,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 45,
+      "duration_hours": 174
+     },
+     {
+      "start_hours": 372,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 417,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 423,
+      "duration_hours": 45
+     },
+     {
+      "start_hours": 477,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 492,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 501,
+      "duration_hours": 60
+     },
+     {
+      "start_hours": 600,
+      "duration_hours": 51
+     },
+     {
+      "start_hours": 654,
+      "duration_hours": 246
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 5,
+    "longest_window_hours": 246,
+    "mean_window_hours": 51,
+    "p10_window_hours": 3,
+    "p90_window_hours": 162.6
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 2.5,
+    "duration_h": 24.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 2.5,
+    "required_duration_hours": 24.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 64,
+    "calm_hours_pct": 68,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 12,
+    "windows": [
+     {
+      "start_hours": 0,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 15,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 21,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 45,
+      "duration_hours": 174
+     },
+     {
+      "start_hours": 372,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 417,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 423,
+      "duration_hours": 45
+     },
+     {
+      "start_hours": 477,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 492,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 501,
+      "duration_hours": 60
+     },
+     {
+      "start_hours": 600,
+      "duration_hours": 51
+     },
+     {
+      "start_hours": 654,
+      "duration_hours": 246
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 5,
+    "longest_window_hours": 246,
+    "mean_window_hours": 51,
+    "p10_window_hours": 3,
+    "p90_window_hours": 162.6
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 2.5,
+    "duration_h": 24.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 2.5,
+    "required_duration_hours": 30.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 64,
+    "calm_hours_pct": 68,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 12,
+    "windows": [
+     {
+      "start_hours": 0,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 15,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 21,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 45,
+      "duration_hours": 174
+     },
+     {
+      "start_hours": 372,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 417,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 423,
+      "duration_hours": 45
+     },
+     {
+      "start_hours": 477,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 492,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 501,
+      "duration_hours": 60
+     },
+     {
+      "start_hours": 600,
+      "duration_hours": 51
+     },
+     {
+      "start_hours": 654,
+      "duration_hours": 246
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 5,
+    "longest_window_hours": 246,
+    "mean_window_hours": 51,
+    "p10_window_hours": 3,
+    "p90_window_hours": 162.6
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 2.5,
+    "duration_h": 48.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 2.5,
+    "required_duration_hours": 48.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 59,
+    "calm_hours_pct": 68,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 12,
+    "windows": [
+     {
+      "start_hours": 0,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 15,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 21,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 45,
+      "duration_hours": 174
+     },
+     {
+      "start_hours": 372,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 417,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 423,
+      "duration_hours": 45
+     },
+     {
+      "start_hours": 477,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 492,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 501,
+      "duration_hours": 60
+     },
+     {
+      "start_hours": 600,
+      "duration_hours": 51
+     },
+     {
+      "start_hours": 654,
+      "duration_hours": 246
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 4,
+    "longest_window_hours": 246,
+    "mean_window_hours": 51,
+    "p10_window_hours": 3,
+    "p90_window_hours": 162.6
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 2.5,
+    "duration_h": 48.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 2.5,
+    "required_duration_hours": 54.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 53.333333333333336,
+    "calm_hours_pct": 68,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 12,
+    "windows": [
+     {
+      "start_hours": 0,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 15,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 21,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 45,
+      "duration_hours": 174
+     },
+     {
+      "start_hours": 372,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 417,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 423,
+      "duration_hours": 45
+     },
+     {
+      "start_hours": 477,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 492,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 501,
+      "duration_hours": 60
+     },
+     {
+      "start_hours": 600,
+      "duration_hours": 51
+     },
+     {
+      "start_hours": 654,
+      "duration_hours": 246
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 3,
+    "longest_window_hours": 246,
+    "mean_window_hours": 51,
+    "p10_window_hours": 3,
+    "p90_window_hours": 162.6
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 3.0,
+    "duration_h": 3.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 3.0,
+    "required_duration_hours": 3.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 79.66666666666667,
+    "calm_hours_pct": 79.66666666666667,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 9,
+    "windows": [
+     {
+      "start_hours": 0,
+      "duration_hours": 219
+     },
+     {
+      "start_hours": 273,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 279,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 366,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 387,
+      "duration_hours": 15
+     },
+     {
+      "start_hours": 411,
+      "duration_hours": 60
+     },
+     {
+      "start_hours": 474,
+      "duration_hours": 93
+     },
+     {
+      "start_hours": 588,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 594,
+      "duration_hours": 306
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 9,
+    "longest_window_hours": 306,
+    "mean_window_hours": 79.7,
+    "p10_window_hours": 3,
+    "p90_window_hours": 236.4
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 3.0,
+    "duration_h": 3.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 3.0,
+    "required_duration_hours": 9.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 78.33333333333333,
+    "calm_hours_pct": 79.66666666666667,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 9,
+    "windows": [
+     {
+      "start_hours": 0,
+      "duration_hours": 219
+     },
+     {
+      "start_hours": 273,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 279,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 366,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 387,
+      "duration_hours": 15
+     },
+     {
+      "start_hours": 411,
+      "duration_hours": 60
+     },
+     {
+      "start_hours": 474,
+      "duration_hours": 93
+     },
+     {
+      "start_hours": 588,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 594,
+      "duration_hours": 306
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 6,
+    "longest_window_hours": 306,
+    "mean_window_hours": 79.7,
+    "p10_window_hours": 3,
+    "p90_window_hours": 236.4
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 3.0,
+    "duration_h": 12.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 3.0,
+    "required_duration_hours": 12.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 78.33333333333333,
+    "calm_hours_pct": 79.66666666666667,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 9,
+    "windows": [
+     {
+      "start_hours": 0,
+      "duration_hours": 219
+     },
+     {
+      "start_hours": 273,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 279,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 366,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 387,
+      "duration_hours": 15
+     },
+     {
+      "start_hours": 411,
+      "duration_hours": 60
+     },
+     {
+      "start_hours": 474,
+      "duration_hours": 93
+     },
+     {
+      "start_hours": 588,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 594,
+      "duration_hours": 306
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 6,
+    "longest_window_hours": 306,
+    "mean_window_hours": 79.7,
+    "p10_window_hours": 3,
+    "p90_window_hours": 236.4
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 3.0,
+    "duration_h": 12.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 3.0,
+    "required_duration_hours": 18.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 75.33333333333333,
+    "calm_hours_pct": 79.66666666666667,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 9,
+    "windows": [
+     {
+      "start_hours": 0,
+      "duration_hours": 219
+     },
+     {
+      "start_hours": 273,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 279,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 366,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 387,
+      "duration_hours": 15
+     },
+     {
+      "start_hours": 411,
+      "duration_hours": 60
+     },
+     {
+      "start_hours": 474,
+      "duration_hours": 93
+     },
+     {
+      "start_hours": 588,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 594,
+      "duration_hours": 306
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 4,
+    "longest_window_hours": 306,
+    "mean_window_hours": 79.7,
+    "p10_window_hours": 3,
+    "p90_window_hours": 236.4
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 3.0,
+    "duration_h": 24.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 3.0,
+    "required_duration_hours": 24.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 75.33333333333333,
+    "calm_hours_pct": 79.66666666666667,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 9,
+    "windows": [
+     {
+      "start_hours": 0,
+      "duration_hours": 219
+     },
+     {
+      "start_hours": 273,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 279,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 366,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 387,
+      "duration_hours": 15
+     },
+     {
+      "start_hours": 411,
+      "duration_hours": 60
+     },
+     {
+      "start_hours": 474,
+      "duration_hours": 93
+     },
+     {
+      "start_hours": 588,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 594,
+      "duration_hours": 306
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 4,
+    "longest_window_hours": 306,
+    "mean_window_hours": 79.7,
+    "p10_window_hours": 3,
+    "p90_window_hours": 236.4
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 3.0,
+    "duration_h": 24.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 3.0,
+    "required_duration_hours": 30.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 75.33333333333333,
+    "calm_hours_pct": 79.66666666666667,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 9,
+    "windows": [
+     {
+      "start_hours": 0,
+      "duration_hours": 219
+     },
+     {
+      "start_hours": 273,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 279,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 366,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 387,
+      "duration_hours": 15
+     },
+     {
+      "start_hours": 411,
+      "duration_hours": 60
+     },
+     {
+      "start_hours": 474,
+      "duration_hours": 93
+     },
+     {
+      "start_hours": 588,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 594,
+      "duration_hours": 306
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 4,
+    "longest_window_hours": 306,
+    "mean_window_hours": 79.7,
+    "p10_window_hours": 3,
+    "p90_window_hours": 236.4
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 3.0,
+    "duration_h": 48.0,
+    "contingency_h": 0.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 3.0,
+    "required_duration_hours": 48.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 75.33333333333333,
+    "calm_hours_pct": 79.66666666666667,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 9,
+    "windows": [
+     {
+      "start_hours": 0,
+      "duration_hours": 219
+     },
+     {
+      "start_hours": 273,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 279,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 366,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 387,
+      "duration_hours": 15
+     },
+     {
+      "start_hours": 411,
+      "duration_hours": 60
+     },
+     {
+      "start_hours": 474,
+      "duration_hours": 93
+     },
+     {
+      "start_hours": 588,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 594,
+      "duration_hours": 306
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 4,
+    "longest_window_hours": 306,
+    "mean_window_hours": 79.7,
+    "p10_window_hours": 3,
+    "p90_window_hours": 236.4
+   },
+   "warnings": []
+  },
+  {
+   "tool": "weather_window",
+   "table": "persistence_tool",
+   "node": {
+    "hs_limit_m": 3.0,
+    "duration_h": 48.0,
+    "contingency_h": 6.0
+   },
+   "args": {
+    "time_step_hours": 3,
+    "hs_limit_m": 3.0,
+    "required_duration_hours": 54.0
+   },
+   "is_error": false,
+   "result": {
+    "pass_fail": "PASS",
+    "operation_fits_a_window": true,
+    "workability_pct": 75.33333333333333,
+    "calm_hours_pct": 79.66666666666667,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "record_hours": 900,
+    "number_of_windows": 9,
+    "windows": [
+     {
+      "start_hours": 0,
+      "duration_hours": 219
+     },
+     {
+      "start_hours": 273,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 279,
+      "duration_hours": 6
+     },
+     {
+      "start_hours": 366,
+      "duration_hours": 12
+     },
+     {
+      "start_hours": 387,
+      "duration_hours": 15
+     },
+     {
+      "start_hours": 411,
+      "duration_hours": 60
+     },
+     {
+      "start_hours": 474,
+      "duration_hours": 93
+     },
+     {
+      "start_hours": 588,
+      "duration_hours": 3
+     },
+     {
+      "start_hours": 594,
+      "duration_hours": 306
+     }
+    ],
+    "max_windows": 20,
+    "windows_truncated": false,
+    "number_of_windows_long_enough": 4,
+    "longest_window_hours": 306,
+    "mean_window_hours": 79.7,
+    "p10_window_hours": 3,
+    "p90_window_hours": 236.4
+   },
+   "warnings": []
+  }
+ ]
+}
