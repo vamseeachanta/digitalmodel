@@ -55,7 +55,7 @@ and PGD, and `housner_spectrum_intensity` gives Housner SI. The elastic layer mo
 | `HVSRResult` | Output frequencies (Hz), H/V per window, lognormal median and sigma_ln curves, per-window f0 and its lognormal median and sigma_ln, median-curve peak | [src/digitalmodel/seismic/hvsr.py:L47-L63] |
 | `konno_ohmachi_weights` | Frequencies, centre frequency (Hz) and bandwidth b to Konno-Ohmachi weights | [src/digitalmodel/seismic/hvsr.py:L66-L79] |
 | `konno_ohmachi_smooth` | Spectrum on its frequencies, centre frequencies and b to the smoothed spectrum | [src/digitalmodel/seismic/hvsr.py:L82-L103] |
-| `hvsr` | Uniform north, east and vertical noise, window length, taper, b, output frequencies, horizontal combination and f0 band to H/V curves and statistics | [src/digitalmodel/seismic/hvsr.py:L124-L206] |
+| `hvsr` | Uniform north, east and vertical noise, window length, taper, b, output frequencies, horizontal combination and f0 band to H/V curves and statistics | [src/digitalmodel/seismic/hvsr.py:L130-L212] |
 | `housner_spectrum_intensity` | Record and damping ratio to Housner SI (m), PSV integrated over 0.1–2.5 s | [src/digitalmodel/seismic/spectrum.py:L174-L207] |
 
 Table 1. Public definitions and their implementation.

@@ -104,14 +104,20 @@ def konno_ohmachi_smooth(
 
 
 def _tukey(n: int, fraction: float) -> np.ndarray:
+    """Symmetric Tukey window: cosine tapers of total width fraction*(n-1) samples.
+
+    w = 0.5*(1 + cos(pi*(2*k/(fraction*(n-1)) - 1))) for k <= fraction*(n-1)/2,
+    mirrored at the end, 1 in between; fraction 0 is rectangular, 1 is Hann.
+    """
     if fraction == 0.0:
         return np.ones(n)
+    k = np.arange(n, dtype=float)
+    span = fraction * (n - 1)
     taper = np.ones(n)
-    edge = int(np.floor(fraction * (n - 1) / 2.0))
-    if edge > 0:
-        ramp = 0.5 * (1.0 - np.cos(np.pi * np.arange(edge) / edge))
-        taper[:edge] = ramp
-        taper[n - edge:] = ramp[::-1]
+    rising = k <= span / 2.0
+    falling = k >= (n - 1) - span / 2.0
+    taper[rising] = 0.5 * (1.0 + np.cos(np.pi * (2.0 * k[rising] / span - 1.0)))
+    taper[falling] = 0.5 * (1.0 + np.cos(np.pi * (2.0 * ((n - 1) - k[falling]) / span - 1.0)))
     return taper
 
 

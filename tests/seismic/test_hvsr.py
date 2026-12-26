@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from digitalmodel.seismic.hvsr import hvsr, konno_ohmachi_smooth, konno_ohmachi_weights
+from digitalmodel.seismic.hvsr import _tukey, hvsr, konno_ohmachi_smooth, konno_ohmachi_weights
 
 DT = 0.01  # 100 Hz sampling
 FREQ = np.geomspace(0.5, 20.0, 120)
@@ -38,6 +38,19 @@ def test_konno_ohmachi_weight_closed_form():
     assert w[2] == pytest.approx(0.0, abs=1e-25)
     assert w[3] == pytest.approx(w[1], rel=1e-12)  # symmetric in log frequency
     assert konno_ohmachi_weights([0.0, -1.0], fc, b).tolist() == [0.0, 0.0]
+
+
+def test_tukey_taper_closed_form():
+    """Fraction 1 is the Hann window, fraction 0 is rectangular; the ends are zero."""
+    np.testing.assert_allclose(_tukey(6, 1.0), np.hanning(6), atol=1e-15)
+    np.testing.assert_array_equal(_tukey(20, 0.0), np.ones(20))
+    w = _tukey(20, 0.05)  # span 0.95 samples: only the end samples are tapered
+    assert w[0] == pytest.approx(0.0, abs=1e-15) and w[-1] == pytest.approx(0.0, abs=1e-15)
+    np.testing.assert_array_equal(w[1:-1], np.ones(18))
+    w = _tukey(101, 0.5)  # span 50: half-power at k = 12.5, unity from k = 25
+    assert w[25] == pytest.approx(1.0) and w[24] < 1.0
+    assert w[10] == pytest.approx(0.5 * (1 + math.cos(math.pi * (20 / 50 - 1))), rel=1e-12)
+    np.testing.assert_allclose(w, w[::-1], atol=1e-15)
 
 
 def test_smoothing_preserves_a_constant_spectrum():
