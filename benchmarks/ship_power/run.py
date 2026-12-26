@@ -52,7 +52,9 @@ import importlib
 import inspect
 import math
 import sys
+import types
 import warnings
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, Callable
 
@@ -76,6 +78,10 @@ def _resolve(target: str) -> Any:
     return obj
 
 
+def _number(value: Any) -> bool:
+    return isinstance(value, (int, float, np.integer, np.floating)) and not isinstance(value, bool)
+
+
 def _build(value: Any) -> Any:
     if isinstance(value, dict):
         if "new" in value:
@@ -87,14 +93,23 @@ def _build(value: Any) -> Any:
         if "attr" in value:
             return getattr(_build(value["of"]), value["attr"])
         if "array" in value:
-            return np.asarray(value["array"], dtype=float)
+            array = np.asarray(value["array"], dtype=object)
+            if not all(_number(x) for x in array.flat):
+                raise ValueError("array requires numeric elements")
+            return array.astype(float)
         if "int64" in value:  # a NumPy integer input
+            if type(value["int64"]) is not int:
+                raise ValueError("int64 requires an integer")
             return np.int64(value["int64"])
         if "float64" in value:
+            if not _number(value["float64"]):
+                raise ValueError("float64 requires a number")
             return np.float64(value["float64"])
         if "linspace" in value:
             start, stop, num = value["linspace"]
-            return np.linspace(float(start), float(stop), int(num))
+            if not (_number(start) and _number(stop) and type(num) is int):
+                raise ValueError("linspace requires numeric endpoints and an integer count")
+            return np.linspace(float(start), float(stop), num)
         return {k: _build(v) for k, v in value.items()}
     if isinstance(value, list):
         return [_build(v) for v in value]
@@ -144,14 +159,12 @@ _BOG_UNITS = {
 
 @adapter("lost_bog_balance", _BOG_UNITS)
 def _lost_bog_balance(inp: dict) -> dict:
-    """Fuel chain with vented BOG; returns the required mass and its mass balance.
-
-    The balance is required - (burn + BOG generated over the voyage by the tank
-    sized for the required mass), evaluated with the module's own cylinder and
-    boil-off functions; it is zero at the fixed point.
-    """
+    """Return required mass and boil-off lost over the voyage, both in kg."""
     from digitalmodel.alt_fuel_ship_sizing import lh2_fuel_chain as fc
 
+    for key, value in inp.items():
+        if key != "fuel" and not _number(value):
+            raise ValueError(f"{key} requires a number")
     fuel = fc.fuel_preset(inp["fuel"])
     tank = fc.TankParameters(ullage_fraction=inp["ullage_fraction"],
                              length_to_diameter=inp["length_to_diameter"],
@@ -159,6 +172,9 @@ def _lost_bog_balance(inp: dict) -> dict:
                              bog_handling="lost")
     r = fc.size_fuel_chain(inp["distance_nm"], inp["speed_kn"], inp["shaft_power_kw"], 0.0,
                            1.0, 1.0, tank, fuel, fuel_margin_fraction=0.0)
+    # Positive heat flux, tank area and voyage time imply positive loss.
+    if not 0 < r.bog_lost_kg < r.required_fuel_mass_kg < math.inf:
+        raise ValueError("invalid fuel mass or boil-off loss")
     return {"required_fuel_mass_kg": r.required_fuel_mass_kg, "bog_lost_kg": r.bog_lost_kg}
 
 
@@ -166,21 +182,25 @@ def _lost_bog_balance(inp: dict) -> dict:
 # Comparison and reporting
 # ---------------------------------------------------------------------------
 def _within(actual: Any, expected: Any, tol: dict) -> tuple[bool, float | None]:
-    if isinstance(expected, bool) or isinstance(expected, str) or expected is None:
-        return actual == expected, None
-    if actual is None or isinstance(actual, (str, bool)):
+    if isinstance(expected, (bool, str)) or expected is None:
+        return type(actual) is type(expected) and actual == expected, None
+    if not all(_number(x) and -math.inf < x < math.inf for x in (actual, expected)):
         return False, None
-    actual = float(actual)
-    if not math.isfinite(actual):
-        return False, math.inf
-    error = actual - expected
-    rel = abs(error) / abs(expected) if expected else (math.inf if error else 0.0)
-    limit_ok = False
-    if "abs" in tol and abs(error) <= tol["abs"]:
-        limit_ok = True
-    if "rel" in tol and rel <= tol["rel"]:
-        limit_ok = True
-    return limit_ok, rel
+    if not isinstance(tol, dict) or not tol or not tol.keys() <= {"rel", "abs"}:
+        return False, None
+    if not all(_number(x) and 0 <= x < math.inf for x in tol.values()):
+        return False, None
+
+    # Compare the decimal values written in the case, including exact limits.
+    # Casting all results to float loses integer differences beyond 2**53.
+    a, e = Fraction(str(actual)), Fraction(str(expected))
+    error = abs(a - e)
+    try:
+        rel = float(error / abs(e)) if e else (math.inf if error else 0.0)
+    except OverflowError:  # Only the displayed error needs to fit in a float.
+        rel = math.inf
+    limit = max(Fraction(str(tol.get("abs", 0))), abs(e) * Fraction(str(tol.get("rel", 0))))
+    return error <= limit, rel
 
 
 def _tolerance_for(case: dict, name: str) -> dict:
@@ -222,15 +242,8 @@ def _no_numeric_strings(value: Any, where: str) -> None:
             _no_numeric_strings(item, f"{where}[{index}]")
 
 
-def _prepare(case: dict) -> tuple[Any, str | None, list, dict]:
-    """Resolve the target and build every input; nothing under test runs here.
-
-    Returns ``(target, member, args, kwargs)``. For a function call ``target``
-    is the resolved callable and ``member`` is None; for an ``instance`` case
-    ``target`` is the built instance and ``member`` is ``(name, is_method)``
-    from static lookup. The member is read only in :func:`_invoke` (a property
-    getter is under test); a method is then called, a property value is not.
-    """
+def _prepare(case: dict, wanted: type[Exception] | None = None) -> Callable[[], Any]:
+    """Build inputs and bind the call before testing for an expected refusal."""
     args = [_build(v) for v in case.get("args", [])]
     kwargs = {k: _build(v) for k, v in case.get("kwargs", {}).items()}
     if "instance" in case:
@@ -242,27 +255,30 @@ def _prepare(case: dict) -> tuple[Any, str | None, list, dict]:
         instance = _build(case["instance"])
         if not (isinstance(owner, type) and isinstance(instance, owner)):
             raise ValueError(f"instance {type(instance).__name__!r} is not a {module}:{owner_name}")
-        # Static lookup: finds the member without running a property getter,
-        # so a missing member is a setup crash, not a refusal pass. It also
-        # decides here, before anything runs, whether the member is a method
-        # (called) or a property/attribute (its value is the result, never
-        # called, even when that value is itself callable).
+        # isroutine also matches arbitrary non-data descriptors. Reading
+        # one may return a callable which is itself the result.
         found = inspect.getattr_static(instance, member)
-        is_method = inspect.isroutine(found) and not isinstance(found, functools.cached_property)
-        return instance, (member, is_method), args, kwargs
-    return _resolve(case["call"]), None, args, kwargs
-
-
-def _invoke(target: Any, member: tuple[str, bool] | None, args: list, kwargs: dict) -> Any:
-    if member is None:
-        return target(*args, **kwargs) if callable(target) else target
-    name, is_method = member
-    value = getattr(target, name)  # a property getter runs here
-    return value(*args, **kwargs) if is_method else value
+        methods = (types.FunctionType, types.MethodType, types.BuiltinMethodType,
+                   types.MethodDescriptorType, types.ClassMethodDescriptorType,
+                   types.WrapperDescriptorType, staticmethod, classmethod)
+        if not isinstance(found, methods):
+            if args or kwargs:
+                raise ValueError("an attribute read takes no arguments")
+            return functools.partial(getattr, instance, member)
+        target = getattr(instance, member)
+    else:
+        target = _resolve(case["call"])
+    if not callable(target):
+        raise ValueError(f"{case['call']} is not callable")
+    # Only a refusal that accepts TypeError can credit a binding error.
+    # Some builtins, such as math.log, expose no signature.
+    if wanted is not None and issubclass(TypeError, wanted):
+        inspect.signature(target).bind(*args, **kwargs)
+    return functools.partial(target, *args, **kwargs)
 
 
 def _call(case: dict) -> Any:
-    return _invoke(*_prepare(case))
+    return _prepare(case)()
 
 
 def _run_refusal(case: dict) -> dict:
@@ -277,10 +293,10 @@ def _run_refusal(case: dict) -> dict:
     """
     expected = case["expected"]["raises"]
     wanted = getattr(__import__("builtins"), expected)
-    prepared = _prepare(case)  # setup errors propagate: not a refusal
+    prepared = _prepare(case, wanted)  # setup errors propagate: not a refusal
     returned, value = False, None
     try:
-        value = _invoke(*prepared)
+        value = prepared()
         returned = True
     except wanted:
         actual, ok = expected, True
@@ -295,6 +311,9 @@ def _run_refusal(case: dict) -> dict:
 
 def run_case(case: dict) -> dict:
     """Run one case; return its outputs, comparison rows and verdict."""
+    expected = case["expected"]
+    if not isinstance(expected, dict) or not expected or ("raises" in expected and len(expected) > 1):
+        raise ValueError("expected must specify outputs or a single refusal")
     _check_units(case)
     for key in ("args", "kwargs", "inputs", "expected", "instance"):
         _no_numeric_strings(case.get(key), key)
@@ -320,6 +339,10 @@ def run_case(case: dict) -> dict:
 def load_cases(path: Path = DEFAULT_CASES) -> list[dict]:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     cases = data["cases"]
+    if not cases:
+        raise ValueError("no benchmark cases")
+    if any(type(c.get("assumed", False)) is not bool for c in cases):
+        raise ValueError("assumed must be a boolean")
     ids = [c["id"] for c in cases]
     duplicates = {i for i in ids if ids.count(i) > 1}
     if duplicates:
@@ -348,12 +371,12 @@ def _fmt(value: Any) -> str:
 
 def scored(results: list[dict], cases: list[dict]) -> list[dict]:
     """Results that count: a case marked ``assumed`` is reported but not scored."""
-    assumed = {c["id"] for c in cases if c.get("assumed")}
+    assumed = {c["id"] for c in cases if c.get("assumed") is True}
     return [r for r in results if r["id"] not in assumed]
 
 
 def report(results: list[dict], out=sys.stdout, cases: list[dict] | None = None) -> int:
-    assumed = {c["id"] for c in (cases or []) if c.get("assumed")}
+    assumed = {c["id"] for c in (cases or []) if c.get("assumed") is True}
     counted = [r for r in results if r["id"] not in assumed]
     passed = sum(r["passes"] for r in counted)
     for r in results:
@@ -383,7 +406,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     cases = load_cases(args.cases)
     if args.id:
-        cases = [c for c in cases if c["id"] in set(args.id)]
+        requested = set(args.id)
+        missing = requested.difference(c["id"] for c in cases)
+        if missing:
+            parser.error(f"unknown case ids: {sorted(missing)}")
+        cases = [c for c in cases if c["id"] in requested]
     results = run(cases)
     passed = report(results, cases=cases)
     return 1 if args.strict and passed < len(scored(results, cases)) else 0

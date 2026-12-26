@@ -275,3 +275,107 @@ def test_total_case_fails_when_the_module_drops_the_bulb(case_id, monkeypatch):
     failed = {row["output"] for row in result["rows"] if not row["passes"]}
     assert "rt_sum" in failed
     assert "rt" not in failed  # the paper comparison alone does not see it
+
+
+@pytest.mark.parametrize("actual, expected, tol", [
+    (1, True, {}), (0.0, False, {}),
+    (2**53 + 1, 2**53, {"abs": 0}),
+    (10**100 + 1, 0, {"abs": 10**100}),
+    (1, 1, {"typo": 1}),
+    (2, 1, {"rel": True}), (1, 0, {"abs": float("inf")}),
+    (1, 1, {"abs": float("nan"), "rel": 0}),
+    (1, 1, {"rel": -1, "abs": 0}),
+])
+def test_invalid_comparison_cannot_pass(actual, expected, tol):
+    assert not run._within(actual, expected, tol)[0]
+
+
+def test_numeric_limits_are_inclusive():
+    import numpy as np
+
+    assert not run._within(np.bool_(True), 1, {"abs": 0})[0]
+    assert run._within(2**53 + 1, 2**53, {"abs": 1})[0]
+    assert run._within(1e308, -1e308, {"rel": 2})[0]
+    assert run._within(1.01, 1.0, {"rel": 0.01})[0]
+    assert not run._within(np.nextafter(1.01, 2), 1.0, {"rel": 0.01})[0]
+
+
+@pytest.mark.parametrize("expected", [{}, {"raises": "ValueError", "cf": 0.0}])
+def test_missing_or_contradictory_expectation_fails(expected):
+    case = _case("ittc57-refuses-re100")
+    case["expected"] = expected
+    case["units"]["cf"] = "-"
+    # A successful call with no comparison also used to earn a pass.
+    if not expected:
+        case["kwargs"]["rn"] = 1e7
+    assert not run.run([case])[0]["passes"]
+
+
+@pytest.mark.parametrize("data", ["cases: []", "cases: [{id: x, assumed: 'false'}]"])
+def test_empty_or_ambiguous_score_is_rejected(tmp_path, data):
+    path = tmp_path / "cases.yaml"
+    path.write_text(data, encoding="utf-8")
+    with pytest.raises(ValueError):
+        run.load_cases(path)
+
+
+@pytest.mark.parametrize("ids", [["typo"], ["ittc57-re1e7", "typo"]])
+def test_strict_selection_requires_every_requested_id(ids):
+    with pytest.raises(SystemExit) as exc:
+        run.main(["--strict", *[arg for name in ids for arg in ("--id", name)]])
+    assert exc.value.code == 2
+
+
+@pytest.mark.parametrize("spec", [
+    {"float64": None}, {"int64": True}, {"int64": 3.9},
+    {"array": [None]}, {"linspace": [0, 1, 2.5]},
+])
+def test_numeric_builders_do_not_silently_change_input(spec):
+    with pytest.raises(ValueError):
+        run._build(spec)
+
+
+@pytest.mark.parametrize("key, value", [
+    ("speed_kn", True), ("ullage_fraction", False),
+    ("length_to_diameter", 1e308), ("speed_kn", 1e308),
+])
+def test_lost_bog_rejects_boolean_inputs_and_zero_loss_from_underflow(key, value):
+    inputs = _case("fuel-lost-bog-fixed-point")["inputs"]
+    inputs[key] = value
+    with pytest.raises(ValueError):
+        run._lost_bog_balance(inputs)
+
+
+@pytest.mark.parametrize("case", [
+    {"call": "math:sqrt"},
+    _instance_probe("builtins:list.index", "TypeError", args=()),
+    _instance_probe("builtins:complex.real", "ValueError", new="builtins:complex"),
+    {"call": "math:pi", "args": [1]},
+])
+def test_bad_arguments_are_setup_errors(case):
+    probe = {"id": "probe", "units": {"raises": "-"},
+             "expected": {"raises": "TypeError"}, **case}
+    result = run.run([probe])[0]
+    assert not result["passes"] and "error" in result
+
+
+def test_builtin_without_signature_can_refuse_a_value():
+    case = {"id": "probe", "call": "math:log", "args": [-1],
+            "units": {"raises": "-"}, "expected": {"raises": "ValueError"}}
+    assert run.run_case(case)["passes"]
+
+
+def test_non_data_descriptor_returning_a_callable_is_not_a_refusal(monkeypatch):
+    class Reading:
+        def __get__(self, obj, owner):
+            return [].pop
+
+    class Gauge:
+        reading = Reading()
+
+    monkeypatch.setattr(run, "Gauge", Gauge, raising=False)
+    owner = f"{run.__name__}:Gauge"
+    case = _instance_probe(owner + ".reading", "IndexError", new=owner, args=())
+    result = run.run_case(case)
+    assert not result["passes"]
+    assert result["rows"][0]["actual"].startswith("returned ")
