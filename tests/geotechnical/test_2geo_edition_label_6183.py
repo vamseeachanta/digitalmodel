@@ -27,3 +27,19 @@ def test_lateral_bibliography_dates_first_edition_april_2011():
 
 def test_lateral_bibliography_keeps_the_2a_wsd_sand_reference():
     assert "API RP 2A-WSD, Twenty-First Edition, December 2000" in _bibliography()
+
+
+def test_piles_docstring_names_rp_2geo_first_edition_april_2011():
+    import digitalmodel.geotechnical.piles as piles
+
+    doc = piles.__doc__
+    assert "Spec 2GEO" not in doc
+    assert "API RP 2GEO / ISO 19901-4, 1st edition, April 2011" in doc
+    # The clause numbers were read from a page proof; the docstring says so.
+    assert "page proof" in doc
+
+
+def test_agent_pack_names_rp_2geo_not_spec():
+    pack = Path(geotechnical.__file__).parent / "docs" / "agent-pack.md"
+    text = pack.read_text(encoding="utf-8")
+    assert "Spec 2GEO" not in text

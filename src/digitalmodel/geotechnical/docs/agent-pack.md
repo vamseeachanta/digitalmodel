@@ -73,7 +73,7 @@ open. See [the legacy screening analysis](../../../../docs/domains/geotechnical-
 
 Rows below that describe `skin_friction_sand`, `end_bearing_sand`, `DEFAULT_NQ`, `k0` or the sand part of `axial_capacity` describe the code pin. The current code differs:
 
-- Sand friction is min(beta sigma_v', f limit) and end bearing is min(Nq sigma_v', q limit). The four values come from API RP 2GEO (2011) Sec. 8.1.4, Table 1, by density class, or from the caller with a source. Text read: API Spec 2GEO / ISO 19901-4, page proof 1, January 2011.
+- Sand friction is min(beta sigma_v', f limit) and end bearing is min(Nq sigma_v', q limit). The four values come from API RP 2GEO (2011) Sec. 8.1.4, Table 1, by density class, or from the caller with a source. Text read: page proof 1 (January 2011) of API RP 2GEO / ISO 19901-4, 1st edition, April 2011; the clause numbers are assumed, not checked against the published edition.
 - Very loose and loose soils and silt are refused, because the table gives no values for them.
 - With `wall_thickness_m` the plugged and unplugged end bearing are compared (Sec. 8.1.2).
 - Without it the caller states `tip_condition`: `closed`, `plugged` or `open_lower_bound` (#5201). There is no default, in `axial_capacity`, `alpha_method_capacity`, `alpha_method_capacity_multilayer` or the two pile workflows.
