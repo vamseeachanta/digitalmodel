@@ -88,6 +88,9 @@ class PipeSizing():
             GJ = self.cfg['Outer_Pipe']['section_properties']['pipe']['GJ'] + \
                                 self.cfg['Inner_Pipe']['section_properties']['pipe']['GJ']
 
+            # Pipe-in-pipe: the two walls act in parallel, so mass and
+            # stiffnesses add (#7853; the update target did not exist).
+            self.cfg['equivalent_pipe']['section_properties'] = {'pipe': {}}
             self.cfg['equivalent_pipe']['section_properties']['pipe'].update({"MassPerUnitLength": MassPerUnitLength,
                                                            "EI": EI, "EA": EA,
                                                            "GJ": GJ})
@@ -125,7 +128,7 @@ class PipeSizing():
         OD = cfg["geometry"]["NominalOD"]+2*cfg["geometry"]["ExternalCoating"]['Thickness']
         ID = cfg["geometry"]["NominalOD"]
         data = {"OD": OD, "ID": ID}
-        cfg['InsulationSection'] = sectionProperties(data)
+        cfg['InsulationSection'] = self.sectionProperties(data)
 
         return cfg
 
@@ -133,7 +136,7 @@ class PipeSizing():
         OD = cfg['InsulationSection']["OD"]+2*cfg["LazyWaveCatenaryDefinition"]["UniformBuoyancy"]['Thickness']
         ID = cfg['InsulationSection']["OD"]
         data = {"OD": OD, "ID": ID}
-        cfg['BuoyancySection'] = sectionProperties(data)
+        cfg['BuoyancySection'] = self.sectionProperties(data)
 
         return cfg
 

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asset integrity custom pipe-sizing module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Asset integrity custom pipe-sizing module report</h1>
+<p>Section, mass and stiffness properties of single and pipe-in-pipe walls from <code>asset_integrity/custom/PipeSizing.py</code>; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic 0.200 m by 10.000 mm outer pipe around a 0.100 m by 8.000 mm inner pipe, both steel with E = 200 GPa, ν = 0.3 and ρ = 7800 kg/m³, <code>PipeSizing</code> gives a pipe-in-pipe mass of 64.594 kg/m, EA = 1656.25 MN, EI = 5894.93 kN·m² and GJ = 4534.56 kN·m² [H, S]. The coated legacy chain gives 136.203 kg/m in air with contents and a submerged weight of 602.46 N/m for a 10.000 in by 9.000 in steel pipe with a 1.000 in coating [H, S]. All values agree with the closed forms in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found two defects, now fixed. A pipe-in-pipe system raised KeyError because <code>system_properties</code> updated an equivalent-pipe record that did not exist (F1). The coated and buoyancy legacy chain raised NameError on an unbound <code>sectionProperties</code> call (F2). Neither path could have returned a value before this revision. Four further findings are recorded in section 8 without a change in method. The class computes section and stiffness properties only; no pressure, collapse or code check is made here.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report on the core PipeSizing class: public method inventory, a synthetic single pipe and pipe-in-pipe section worked by hand, the coated legacy mass and weight chain worked by hand and a wall-thickness sweep. Two defects fixed: a pipe-in-pipe system raised KeyError because the equivalent-pipe record it updated did not exist (F1), and the coated and buoyancy legacy chain raised NameError on an unbound sectionProperties call (F2).</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p><code>src/digitalmodel/asset_integrity/custom</code> holds 16 Python files and no package <code>__init__.py</code>. <code>PipeSizing.py</code> is the core: <code>asset_integrity/common/pipe_components.py</code>, <code>fracture_mechanics_components.py</code> and <code>PipeCapacity.py</code> all read its section and stiffness records [S]. This report covers the public methods of the <code>PipeSizing</code> class. <code>MaterialProperties.py</code> (derating and mass routing), <code>PipeCapacity.py</code> (burst, collapse and propagation code checks) and the <code>API579/</code> and <code>ASMEB31/</code> plotting helpers are left to follow-up reports, listed on the issue.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a catalogue pipe, a material grade or a design case. The grade strengths only pass through the record; no check uses them here.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Outer pipe OD; wall</td><td>0.200; 10.000</td><td>m; mm</td><td>[H]</td></tr>
+<tr><td>Inner pipe OD; wall</td><td>0.100; 8.000</td><td>m; mm</td><td>[H]</td></tr>
+<tr><td>E; ν; steel density</td><td>200; 0.3; 7800</td><td>GPa; -; kg/m³</td><td>[H]</td></tr>
+<tr><td>SMYS; SMUS (record only)</td><td>400; 500</td><td>MPa</td><td>[H]</td></tr>
+<tr><td>Legacy steel OD; ID; coating thickness</td><td>10.000; 9.000; 1.000</td><td>in</td><td>[H]</td></tr>
+<tr><td>Coating; seawater; contents density</td><td>900; 1025; 1000</td><td>kg/m³</td><td>[H]</td></tr>
+<tr><td>Gravity in the legacy weight</td><td>9.81</td><td>m/s²</td><td>[H], passed through cfg</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public method inventory</h2>
+<p>Each wall is a concentric annulus: A = π (D² − d²) / 4, I = π (D⁴ − d⁴) / 64 and J = π (D⁴ − d⁴) / 32 = 2 I. Mass per length is ρA, EA = E A, EI = E I and GJ = G J with G = E / (2 (1 + ν)) when no G is given [S, H]. For pipe-in-pipe the two walls are summed: m = m<sub>o</sub> + m<sub>i</sub> and EA, EI and GJ likewise. That treats the walls as parallel members bending about one axis, with no composite action or annulus contents [S].</p>
+<p>The legacy chain works in inches: section areas in in² are converted with 0.0254² m²/in². The mass is m = ρ<sub>s</sub> A<sub>s</sub> + ρ<sub>c</sub> A<sub>c</sub> + ρ<sub>f</sub> A<sub>bore</sub>, and the submerged weight is w = (m − ρ<sub>w</sub> A<sub>outer</sub>) g [S].</p>
+<table><thead><tr><th>Public method</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>evaluate_pipe_system_properties</code></td><td>cfg with Outer_Pipe, optional Inner_Pipe and Material records.</td><td>Fills section and stiffness records in cfg. [S]</td></tr><tr><td><code>pipe_properties</code></td><td>Pipe flag; two of OD, ID and WT [caller&#x27;s length unit].</td><td>Derives the third dimension, then section and FEA properties. [S]</td></tr><tr><td><code>pipe_section_properties</code></td><td>Pipe flag.</td><td>Ao, Ai, Io, Ii, Jo, Ji and the wall A, I, J. [S]</td></tr><tr><td><code>get_fea_properties</code></td><td>Pipe flag; E, ν, ρ and grade SMYS/SMUS from cfg.</td><td>Mass per length ρA, EA, EI and GJ, with G = E / (2(1 + ν)) when G is absent. [S]</td></tr><tr><td><code>system_properties</code></td><td>-</td><td>Equivalent pipe: the outer pipe, or the sum of both walls for pipe-in-pipe. [S]</td></tr><tr><td><code>get_pipe_system_properties</code></td><td>cfg as above.</td><td>The equivalent-pipe record. [S]</td></tr><tr><td><code>pipeProperties</code></td><td>Legacy cfg in inches with coating, optional strakes and buoyancy; contents density [kg/m³].</td><td>Steel, insulation and buoyancy sections; equivalentPipe mass [kg/m] and submerged weight [N/m]. [S]</td></tr><tr><td><code>steelSectionProperties</code></td><td>Legacy cfg.</td><td>SteelSection A, Ai, Ao, I [in², in⁴]. [S]</td></tr><tr><td><code>insulationSectionProperties</code></td><td>Legacy cfg.</td><td>InsulationSection over the coating. [S]</td></tr><tr><td><code>buoyancySectionProperties</code></td><td>Legacy cfg with uniform buoyancy thickness.</td><td>BuoyancySection over the insulation. [S]</td></tr><tr><td><code>sectionProperties</code></td><td>OD and ID.</td><td>A, Ai, Ao, I of the annulus. [S]</td></tr><tr><td><code>equivalentPipe</code></td><td>Legacy cfg; contents density; buoyancy flag.</td><td>equivalentPipe mass and weight per length. [S]</td></tr><tr><td><code>buoyancyFactorAndDiameter</code></td><td>-</td><td>Empty stub; returns None (finding F6). [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public methods of <code>PipeSizing</code>.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Outer pipe: d = 0.200 − 2 × 0.010 = 0.180 m. A = π (0.04 − 0.0324) / 4 = 5.96903e-3 m²; I = π (0.0016 − 0.00104976) / 64 = 2.70098e-5 m⁴; J = 5.40197e-5 m⁴. m = 7800 × 5.96903e-3 = 46.558 kg/m; EA = 1193.81 MN; EI = 5401.97 kN·m²; G = 200 / 2.6 = 76.923 GPa; GJ = 4155.36 kN·m² [H].</p>
+<p>Inner pipe: d = 0.100 − 2 × 0.008 = 0.084 m. A = π (0.01 − 0.007056) / 4 = 2.31221e-3 m²; I = π (1e-4 − 4.9787e-5) / 64 = 2.46482e-6 m⁴. m = 18.035 kg/m; EA = 462.44 MN; EI = 492.96 kN·m² [H].</p>
+<p>Pipe-in-pipe: m = 46.558 + 18.035 = 64.594 kg/m; EA = 1656.25 MN; EI = 5894.93 kN·m²; GJ = 4155.36 + 379.20 = 4534.56 kN·m², the inner GJ being 76.923 GPa × 4.92964e-6 m⁴ [H].</p>
+<p>Legacy coated pipe: steel A = π (100 − 81) / 4 = 14.9226 in², bore 63.6173 in², coating π (144 − 100) / 4 = 34.5575 in², outer 113.0973 in². m = (14.9226 × 7800 + 34.5575 × 900 + 63.6173 × 1000) × 6.4516e-4 = 136.203 kg/m; displaced 113.0973 × 1025 × 6.4516e-4 = 74.790 kg/m; w = (136.203 − 74.790) × 9.81 = 602.46 N/m [H].</p>
+<table><thead><tr><th>Case</th><th>A [cm²]</th><th>I [10⁻⁶ m⁴]</th><th>J [10⁻⁶ m⁴]</th><th>m [kg/m]</th><th>EA [MN]</th><th>EI [kN·m²]</th><th>GJ [kN·m²]</th></tr></thead><tbody><tr><td>Outer pipe</td><td>59.690</td><td>27.0098</td><td>54.0197</td><td>46.558</td><td>1193.81</td><td>5401.97</td><td>4155.36</td></tr><tr><td>Inner pipe</td><td>23.122</td><td>2.4648</td><td>4.9296</td><td>18.035</td><td>462.44</td><td>492.96</td><td>379.20</td></tr><tr><td>Pipe-in-pipe</td><td>-</td><td>-</td><td>-</td><td>64.594</td><td>1656.25</td><td>5894.93</td><td>4534.56</td></tr></tbody></table>
+<p class="caption">Table 4. Worked-example section and stiffness properties from the public class. The pipe-in-pipe record carries only the summed m, EA, EI and GJ; it has no A, I or J.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/asset_integrity/test_pipe_sizing_7853.py</code> asserts the pipe-in-pipe sums and the coated legacy mass and weight from closed forms written out with numbers. Both tests failed on the unfixed code, with KeyError and NameError. <code>tests/reporting/test_custom_module_report.py</code> repeats the oracle on the committed <a href="results.json">results.json</a>, checks that a 0.1 % change in one value fails, rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/asset_integrity/test_pipe_sizing.py</code> holds the existing section-property tests. The comparator class is a closed-form hand calculation; there is no measured or cross-solver comparison for this module.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Case</th><th>A [cm²]</th><th>I [10⁻⁶ m⁴]</th><th>J [10⁻⁶ m⁴]</th><th>m [kg/m]</th><th>EA [MN]</th><th>EI [kN·m²]</th><th>GJ [kN·m²]</th></tr></thead><tbody><tr><td>t = 5.000 mm (D/t = 40)</td><td>30.631</td><td>14.5686</td><td>29.1373</td><td>23.892</td><td>612.61</td><td>2913.73</td><td>2241.33</td></tr><tr><td>t = 10.000 mm (D/t = 20)</td><td>59.690</td><td>27.0098</td><td>54.0197</td><td>46.558</td><td>1193.81</td><td>5401.97</td><td>4155.36</td></tr><tr><td>t = 20.000 mm (D/t = 10)</td><td>113.097</td><td>46.3699</td><td>92.7398</td><td>88.216</td><td>2261.95</td><td>9273.98</td><td>7133.83</td></tr><tr><td>t = 50.000 mm (D/t = 4)</td><td>235.619</td><td>73.6311</td><td>147.2622</td><td>183.783</td><td>4712.39</td><td>14726.22</td><td>11327.86</td></tr><tr><td>t = 100.000 mm (D/t = 2)</td><td>314.159</td><td>78.5398</td><td>157.0796</td><td>245.044</td><td>6283.19</td><td>15707.96</td><td>12083.05</td></tr></tbody></table>
+<p class="caption">Table 5. Wall sweep of the single outer pipe at D = 0.200 m. The last row, t = D / 2, is a solid bar.</p>
+<figure><svg viewBox="0 0 720 210" role="img" aria-label="Bending stiffness against D/t"><polyline points="630.0,144.0 500.4,121.9 370.9,87.3 199.6,38.7 70.0,30.0" fill="none" stroke="var(--brand)" stroke-width="2"/><circle cx="630.0" cy="144.0" r="4" fill="var(--brand)"/><circle cx="500.4" cy="121.9" r="4" fill="var(--brand)"/><circle cx="370.9" cy="87.3" r="4" fill="var(--brand)"/><circle cx="199.6" cy="38.7" r="4" fill="var(--brand)"/><circle cx="70.0" cy="30.0" r="4" fill="var(--brand)"/><line x1="70" y1="170" x2="630" y2="170" stroke="currentColor"/><line x1="70" y1="30" x2="70" y2="170" stroke="currentColor"/><text x="8" y="35">15708 kN·m²</text><text x="60" y="190">D/t = 2</text><text x="580" y="190">D/t = 40</text><text x="300" y="205">log scale</text></svg><figcaption>Figure 1. Bending stiffness EI against D / t for the single outer pipe from the public class [S].</figcaption></figure>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded outputs in the units of the inputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>system_properties</code> with an inner pipe updated <code>cfg['equivalent_pipe']['section_properties']['pipe']</code>, which was never created, so every pipe-in-pipe call raised KeyError. The record is now created before the sums are written [S, T].</li>
+<li><b>F2, fixed.</b> <code>insulationSectionProperties</code> and <code>buoyancySectionProperties</code> called a bare <code>sectionProperties</code>, not the method, so <code>pipeProperties</code> raised NameError for every input. Both now call <code>self.sectionProperties</code> [S, T].</li>
+<li><b>F3, open.</b> Nothing checks the geometry. An ID at or above the OD, a negative wall or two missing dimensions give negative areas or a TypeError, not a ValueError. Callers in <code>common/</code> pass configured records, so the change is left for a decision with those callers.</li>
+<li><b>F4, open.</b> <code>get_fea_properties</code> writes a derived G into the shared material record and uses a bare <code>except</code> to detect its absence; a material record with a misspelt key silently takes the derived value [S].</li>
+<li><b>F5, open.</b> In the legacy chain the buoyancy branch ignores strakes, and the strakes branch ignores buoyancy. A pipe with both is not represented [S].</li>
+<li><b>F6, open.</b> <code>buoyancyFactorAndDiameter</code> is an empty stub that returns None [S].</li>
+<li>NOT_EVALUATED: composite action between the walls of a pipe-in-pipe, annulus contents and centralisers, the mass of contents in the new-style records, and every pressure, collapse and code check (in <code>PipeCapacity.py</code>, outside this report).</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 should be closed with a ValueError on impossible geometry once the two <code>common/</code> callers are checked. The duplicated pipe-section code in <code>structural/pipe_capacity/custom/PipeSizing.py</code> should be compared with this file, and one copy should be retired. Follow-up reports are recommended for <code>MaterialProperties.py</code> and <code>PipeCapacity.py</code>.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report on the core PipeSizing class: public method inventory, a synthetic single pipe and pipe-in-pipe section worked by hand, the coated legacy mass and weight chain worked by hand and a wall-thickness sweep. Two defects fixed: a pipe-in-pipe system raised KeyError because the equivalent-pipe record it updated did not exist (F1), and the coated and buoyancy legacy chain raised NameError on an unbound sectionProperties call (F2).</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the derivations in sections 4 and 5.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/asset_integrity/custom/PipeSizing.py</code>; SHA-256: <code>9ace2606c40d6e62c8cbb79395ff3570fd2b0ef583a23c08207daf806bbdc3f2</code></li><li><code>src/digitalmodel/asset_integrity/custom/MaterialProperties.py</code>; SHA-256: <code>82ea8dd81e2a2bce3d99eaaf5691185a689ddd296f9bbed75164b8e5fbb7e187</code></li><li><code>src/digitalmodel/asset_integrity/custom/PipeCapacity.py</code>; SHA-256: <code>2dd4ae3c09535137e102b45c3a12b0fb662fe66c9c257c24d2ea072c94aa524d</code></li><li><code>scripts/reports/build_custom_module_report.py</code>; SHA-256: <code>500af9b899899cf627105e208f2fe79138c39d4ee4827f521f16d4c5cd3a928f</code></li><li><code>tests/reporting/test_custom_module_report.py</code>; SHA-256: <code>b4901793d8d1889c1c612f7c5e11b6b23238d3ac95394c81e5a0766951e7a28b</code></li><li><code>tests/asset_integrity/test_pipe_sizing.py</code>; SHA-256: <code>fc644ff1dba630d5516b7c57d8e65d2211960605b9ffd0fb59ac0c68c18873fe</code></li><li><code>tests/asset_integrity/test_pipe_sizing_7853.py</code>; SHA-256: <code>74cde628921495bb83ce09f5ab937898b6eee24014df5ee19c6182d05f54b84b</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"inner": {"A": 0.0023122121930420876, "EA": 462442438.6084175, "EI": 492963.6395565731, "GJ": 379202.79965890234, "I": 2.4648181977828655e-06, "J": 4.929636395565731e-06, "MassPerUnitLength": 18.035255105728282}, "inputs": {"E_Pa": 200000000000.0, "g": 9.81, "inner_od_m": 0.1, "inner_wt_m": 0.008, "legacy_coating_in": 1.0, "legacy_id_in": 9.0, "legacy_od_in": 10.0, "outer_od_m": 0.2, "outer_wt_m": 0.01, "poisson": 0.3, "rho_coating": 900.0, "rho_contents": 1000.0, "rho_seawater": 1025.0, "rho_steel": 7800.0, "smus_Pa": 500000000.0, "smys_Pa": 400000000.0, "sweep_wt_m": [0.005, 0.01, 0.02, 0.05, 0.1]}, "legacy": {"coating_area_in2": 34.55751918948772, "mass_kg_m": 136.20297038140737, "outer_area_in2": 113.09733552923255, "steel_I_in4": 168.81151774523903, "steel_area_in2": 14.922565104551516, "steel_bore_in2": 63.61725123519331, "weight_N_m": 602.4610048375099}, "single": {"A": 0.005969026041820605, "EA": 1193805208.364121, "EI": 5401968.567847647, "GJ": 4155360.436805882, "I": 2.7009842839238233e-05, "J": 5.401968567847647e-05, "MassPerUnitLength": 46.558403126200716}, "sweep": [{"A": 0.0030630528372500507, "EA": 612610567.4500102, "EI": 2913729.011434112, "GJ": 2241330.008795471, "I": 1.4568645057170561e-05, "J": 2.9137290114341122e-05, "MassPerUnitLength": 23.891812130550395}, {"A": 0.005969026041820605, "EA": 1193805208.364121, "EI": 5401968.567847647, "GJ": 4155360.436805882, "I": 2.7009842839238233e-05, "J": 5.401968567847647e-05, "MassPerUnitLength": 46.558403126200716}, {"A": 0.011309733552923258, "EA": 2261946710.5846515, "EI": 9273981.513397072, "GJ": 7133831.933382363, "I": 4.636990756698536e-05, "J": 9.273981513397072e-05, "MassPerUnitLength": 88.21592171280142}, {"A": 0.02356194490192345, "EA": 4712388980.38469, "EI": 14726215.563702159, "GJ": 11327858.125924736, "I": 7.363107781851079e-05, "J": 0.00014726215563702158, "MassPerUnitLength": 183.78317023500293}, {"A": 0.031415926535897934, "EA": 6283185307.179586, "EI": 15707963.267948968, "GJ": 12083048.667653052, "I": 7.853981633974484e-05, "J": 0.00015707963267948968, "MassPerUnitLength": 245.04422698000388}], "system": {"EA": 1656247646.9725385, "EI": 5894932.20740422, "GJ": 4534563.2364647845, "MassPerUnitLength": 64.593658231929}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report on the core PipeSizing class: public method inventory, a synthetic single pipe and pipe-in-pipe section worked by hand, the coated legacy mass and weight chain worked by hand and a wall-thickness sweep. Two defects fixed: a pipe-in-pipe system raised KeyError because the equivalent-pipe record it updated did not exist (F1), and the coated and buoyancy legacy chain raised NameError on an unbound sectionProperties call (F2).", "date": "2026-12-25", "revision": "A"}]</script></body></html>

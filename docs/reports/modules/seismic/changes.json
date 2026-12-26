@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the core of the seismic package (sdof, spectrum, design_spectra): code review, hand-calculated worked example and a ground-type sweep. intensity_measures returned D5-95 = 0.0 s for a non-zero record whose squared samples underflow, and an infinite Arias intensity with D5-95 = 0.0 s when they overflow; the Husid curve is now built from the record scaled by its peak and an Arias intensity outside the float range is refused. Text and boolean inputs to integrate_sdof, elastic_response_spectrum and intensity_measures were cast to numbers (True read as a 1 s period or critical damping) and are now refused.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

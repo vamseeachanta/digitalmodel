@@ -4,8 +4,11 @@
 
 ``safety_factor_from_catalogue`` reads the cited safety class factors
 gamma_SC of ``data/on_bottom_stability`` (Sec. 3.6.3, Tables 3-5 to 3-8,
-safety class normal). ``seabed_roughness_from_catalogue`` reads the seabed
+safety classes low, normal and high, with each table's design condition). ``seabed_roughness_from_catalogue`` reads the seabed
 roughness z0 of ``data/seabed_roughness`` (Sec. 3.4.2, Table 3-1).
+``friction_coefficient_from_catalogue`` reads the soil friction coefficient
+of ``data/f109_soil_friction`` (Sec. 3.4.6, concrete-coated pipe on sand, clay
+and rock).
 ``peak_load_coefficients_from_catalogue`` reads C_Y* and C_Z* of
 ``data/f109_peak_load_coefficients`` (Sec. 3.6, Tables 3-9 and 3-10) for one
 K* and M*. ``expand_cases`` turns pipe sections and parameter
@@ -17,8 +20,8 @@ and the absolute-stability weight margin, Sec. 3.6.2 Eqs. (3.38)-(3.39), by
 :func:`~digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.absolute_stability_margin`.
 
 Pipe sections, densities, coating thicknesses, soil friction coefficients
-and the extreme-cycle peak loads are caller inputs. The catalogue holds the
-gamma_SC factors only.
+and the extreme-cycle peak loads are caller inputs to ``expand_cases``; the
+catalogue friction values are not applied to a case automatically.
 
 ``hydrodynamic_input_sets`` gives the sea-state and current inputs by
 metocean region, return period and water depth from the cited rows of
@@ -32,8 +35,8 @@ regional tables give surface current and sea-state parameters only.
 
 Not established in this slice (see #7297): peak loads from Tables 3-9 and
 3-10 inside each case spec, since U*, V* and T* at the pipe are not derived
-(so peak loads are caller inputs and every case is ``incomplete``); the soil friction coefficients; safety classes low and high; the design conditions of
-Tables 3-5 and 3-7; passive resistance; multilayer coatings; a solver writer;
+(so peak loads are caller inputs and every case is ``incomplete``); the
+friction coefficient of a pipe that is not concrete-coated; passive resistance; multilayer coatings; a solver writer;
 the near-bed current and the seabed wave velocity of each hydrodynamic set.
 """
 
@@ -47,6 +50,7 @@ from typing import Any
 from digitalmodel.common import validate as _v
 from digitalmodel.data_systems.engineering_databases import (
     load_f109_peak_load_coefficients,
+    load_f109_soil_friction,
     load_on_bottom_stability,
     load_seabed_roughness,
 )
@@ -57,6 +61,7 @@ from .dnv_rp_f109 import absolute_stability_margin, submerged_weight_per_meter
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[4] / "data" / "on_bottom_stability"
 DEFAULT_ROUGHNESS_CATALOGUE = DEFAULT_CATALOGUE.parent / "seabed_roughness"
 DEFAULT_PEAK_COEFFICIENT_CATALOGUE = DEFAULT_CATALOGUE.parent / "f109_peak_load_coefficients"
+DEFAULT_FRICTION_CATALOGUE = DEFAULT_CATALOGUE.parent / "f109_soil_friction"
 NOT_ESTABLISHED = "not established"
 STANDARD = "DNV-RP-F109 (2010)"
 SOILS = ("sand_rock", "clay")
@@ -72,8 +77,8 @@ _LOAD_GAP = (
     "were not read from the standard in this slice; the peak loads are caller inputs"
 )
 _FRICTION_GAP = (
-    f"{NOT_ESTABLISHED}: the F109 soil friction coefficient was not read from the "
-    "standard in this slice; the coefficient is a caller input"
+    f"{NOT_ESTABLISHED}: the friction coefficient is a caller input, not checked "
+    "against F109 Sec. 3.4.6 (see friction_coefficient_from_catalogue)"
 )
 _NEAR_BED_GAP = (
     f"{NOT_ESTABLISHED}: near-bed current at the F109 reference height; the regional "
@@ -152,7 +157,29 @@ def safety_factor_from_catalogue(
     raise ValueError(
         f"gamma_SC for Table {table}, {soil}, safety class {safety_class!r}: "
         f"{NOT_ESTABLISHED} in data/on_bottom_stability (the catalogue holds "
-        "safety class normal only)"
+        "Tables 3-5 to 3-8, safety classes low, normal and high, soils sand_rock and clay)"
+    )
+
+
+def friction_coefficient_from_catalogue(
+    soil: str, pipe_coating: str = "concrete",
+    directory: str | Path = DEFAULT_FRICTION_CATALOGUE,
+) -> dict[str, Any]:
+    """Return the soil friction coefficient and its source, Sec. 3.4.6.
+
+    ``soil`` is ``sand``, ``clay`` or ``rock``. Raises ValueError naming the
+    gap when the catalogue holds no such row.
+    """
+    for row in load_f109_soil_friction(directory):
+        if (row["soil"], row["pipe_coating"]) == (soil, pipe_coating):
+            citation = row["citation"]
+            source = (f"{citation['catalogue_number']} ({citation['date'][:4]}) Sec. 3.4.6, "
+                      f"page 14, {pipe_coating}-coated pipe, {soil}")
+            return {"value": row["friction_coefficient"], "source": source}
+    raise ValueError(
+        f"friction coefficient for {soil!r}, {pipe_coating!r} coating: {NOT_ESTABLISHED} "
+        "in data/f109_soil_friction (the catalogue holds a concrete-coated pipe on "
+        "sand, clay and rock)"
     )
 
 

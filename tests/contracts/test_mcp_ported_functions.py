@@ -339,6 +339,20 @@ def _box_hydro_coefficients(fn):
     return result["added_mass"]["A"]
 
 
+def _chilled_water_plant_screen(fn):
+    # Issue #8043 tool example: 1 MW, 7 to 13 degC, 350 kW chillers N+1, f = 0.02 on a 200 m main.
+    result = fn(
+        it_load_kw=1000.0, supply_c=7.0, return_c=13.0, chiller_capacity_kw=350.0,
+        redundancy="N+1", pump_capacity_m3_s=0.025, velocity_limit_m_s=2.0,
+        candidate_bores_m=[0.15, 0.2, 0.25],
+        main={"length_m": 200.0, "friction_factor": 0.02, "minor_loss_k": 10.0},
+        fixed_head_m=15.0, pump_efficiency=0.75,
+    )
+    assert (result["chillers"]["required"], result["chillers"]["installed"]) == (3, 4)
+    assert result["main"]["bore_m"] == 0.2
+    assert math.isclose(result["pump_power"]["shaft_power_w"], 9063.457146974608, rel_tol=REL_TOL)
+    return result
+
 def _buried_pipe_cover_screen(fn):
     # Tool example (#7717 test case): 0.8 m sand and 1.0 m rock over a 0.5 m pipe.
     layers = [
@@ -358,6 +372,14 @@ def _buried_pipe_cover_screen(fn):
         required_download_n_per_m=6000,
     )
 
+
+def _arc_flash_incident_energy_lee(fn):
+    # Issue #8056 tool example: Lee method, 34.5 kV, 20 kA, 0.1 s at 914.4 mm.
+    result = fn(system_voltage_kv=34.5, bolted_fault_current_ka=20.0, clearing_time_s=0.1,
+                working_distance_mm=914.4)
+    assert math.isclose(result.arc_flash_boundary_mm, 5425.60056504308, rel_tol=REL_TOL)
+    assert result.within_ieee_1584_voltage_range is False
+    return result
 
 def _tolerance_stackup_1d(fn):
     # Tool example: housing 30.5 +/- 0.2 less spacer 10 +/- 0.1 and shaft 20 +/- 0.2, RSS.

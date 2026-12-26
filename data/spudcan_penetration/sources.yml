@@ -8,6 +8,17 @@
 schema_version: 1
 citation_schema: "schema.json#/$defs/citation"
 citations:
+  hossain-2019-site-1:
+    title: "Measured and Calculated Spudcan Penetration Profiles for Case Histories in Sand-over-Clay (Hossain et al. 2019, accepted manuscript)"
+    publisher: "University of Western Australia research repository"
+    url: "https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/45701479/hossaintxt.pdf"
+    catalogue_number: null
+    revision: "Accepted manuscript; SHA-256 recorded in examples/data/jackup_screening/manifest.json (hossain_2019_manuscript); manuscript submitted July 2018 and revised October 2018; publication day and month not established, the date field gives the year"
+    date: "2019-01-01"
+    page: "Table 1 (p. 29) and Table 2 (p. 30), Site 1 rows (four layers); section 4.1(a), p. 15: layer description, normalised clay strengths, final preload, leg run, settlement and final penetration"
+    table: "Tables 1-2"
+    source_class: "public_paper"
+    reuse_terms: "CC BY-NC-ND (accepted manuscript); selected numerical facts as transcribed in tests/geotechnical/test_spudcan_cases_7321.py; no text, table or figure reproduced"
   hossain-2019-site-3:
     title: "Measured and Calculated Spudcan Penetration Profiles for Case Histories in Sand-over-Clay (Hossain et al. 2019, accepted manuscript)"
     publisher: "University of Western Australia research repository"
