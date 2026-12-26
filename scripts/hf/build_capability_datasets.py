@@ -35,7 +35,7 @@ if str(_REPO / "src") not in sys.path:  # run as a file as well as with -m
     sys.path.insert(0, str(_REPO / "src"))
 
 from digitalmodel.common.validate import (  # noqa: E402
-    finite, finite_values, non_negative, non_negative_values, positive,
+    finite, finite_values, in_range, non_negative, non_negative_values, positive,
 )
 
 
@@ -300,6 +300,107 @@ def casing_design_profile_rows(doc: dict | None = None) -> list[dict]:
             for i in range(len(columns["depth_ft"]))]
 
 
+#: shape key -> what the curve's x is. scripts/capabilities/build_sloshing_explorer.py
+#: `_norm_curve` always stores x = h / Lc; for the two equivalent-rectangle shapes
+#: that is the fill fraction F (horizontal cylinder, Lc = D) or F / 1.5 (elliptical,
+#: Lc = W, width/height = 1.5). The sidecar's `ratio` text labels the explorer's
+#: shape-lookup readout, not this x, so it is not used here.
+_SLOSHING_X_BASIS = {
+    "rectangular": "h / L",
+    "upright-cylinder": "h / D",
+    "horizontal-cylinder": "h / D (= fill fraction F)",
+    "elliptical": "h / W (= fill fraction F / 1.5 at width/height = 1.5)",
+}
+
+
+def sloshing_master_curve_rows(doc: dict | None = None) -> list[dict]:
+    """shapes[].curve [[x, Omega1]] -> one row per (shape, fill ratio).
+
+    Omega1 = omega_1 * sqrt(Lc / g) is dimensionless and x = fill_ratio = h / Lc
+    for every shape; the basis text comes from `_SLOSHING_X_BASIS` and the
+    characteristic length Lc is kept as a text column.
+    Each shape occurs once and lc starts with the corresponding length symbol.
+    Curves contain positive [x, Omega1] pairs with distinct x, a free surface
+    and frequencies within the explorer limits.
+    """
+    doc = _load("structural/sloshing-explorer.json") if doc is None else doc
+    out: list[dict] = []
+    if not isinstance(doc["shapes"], list) or not doc["shapes"]:
+        raise ValueError("shapes must be a non-empty list")
+    seen_shapes = set()
+    for s in doc["shapes"]:
+        key = _text("key", s["key"])
+        if key not in _SLOSHING_X_BASIS:
+            raise ValueError(f"unknown sloshing shape {key!r}; x basis undefined")
+        if key in seen_shapes:
+            raise ValueError(f"duplicate sloshing shape {key!r}")
+        seen_shapes.add(key)
+        basis = _SLOSHING_X_BASIS[key]
+        lc = _text("lc", s["lc"])
+        if f"h / {lc.split()[0]}" != basis.partition(" (")[0]:
+            raise ValueError(f"lc for {key} disagrees with {basis}")
+        if not isinstance(s["curve"], list) or not s["curve"]:
+            raise ValueError(f"{key} curve must be a non-empty list")
+        # Deep-water limits sqrt(pi) and sqrt(2 * first J1' root) at 4 d.p.
+        # _norm_curve cuts both equivalent-rectangle curves off at 1.95.
+        max_omega = {"rectangular": 1.7725, "upright-cylinder": 1.9189}.get(key, 1.95)
+        seen_ratios = set()
+        for point in s["curve"]:
+            if not isinstance(point, list) or len(point) != 2:
+                raise ValueError(f"curve point must be [x, Omega1], got {point!r}")
+            x = positive("fill_ratio", point[0])
+            if ((key == "horizontal-cylinder" and x >= 1)
+                    or (key == "elliptical" and x >= 1 / 1.5)):
+                raise ValueError(f"fill_ratio for {key} leaves no free surface")
+            if x in seen_ratios:
+                raise ValueError(f"duplicate fill_ratio for {key}")
+            seen_ratios.add(x)
+            out.append({"shape": key, "fill_ratio_basis": basis, "characteristic_length": lc,
+                        "fill_ratio": x,
+                        "omega1": in_range("omega1", point[1], 0, max_omega, low_inclusive=False)})
+    return out
+
+
+def sloshing_resonance_rows(doc: dict | None = None) -> list[dict]:
+    """resonance[] -> one row per fill depth of the upright-cylinder roll screen.
+
+    Domain: fill depth, first-mode period, roll period, cylinder diameter and tank
+    height positive. Distinct depths up to tank height, whole fill percentages,
+    non-negative tolerance and a Python bool per point. At least one point.
+    Keep the generator's resonance_check flag based on the unrounded period.
+    """
+    doc = _load("structural/sloshing-explorer.json") if doc is None else doc
+    meta = doc["meta"]
+    roll = positive("roll_t", meta["roll_t"])
+    tol = non_negative("tol", meta["tol"])
+    height = positive("tank_h", meta["tank_h"])
+    diameter = positive("cyl_d", meta["cyl_d"])
+    if not isinstance(doc["resonance"], list) or not doc["resonance"]:
+        raise ValueError("resonance must be a non-empty list")
+    out = []
+    seen_depths = set()
+    for p in doc["resonance"]:
+        depth = in_range("fill depth h", p["h"], 0, height, low_inclusive=False)
+        if depth in seen_depths:
+            raise ValueError("duplicate resonance fill depth")
+        seen_depths.add(depth)
+        pct = non_negative("fillpct", p["fillpct"])
+        # Match _resonance_series at half-percent ties (e.g. 23 of 40 m).
+        if pct != round(finite("fillpct", 100 * depth / height)):
+            raise ValueError("fillpct disagrees with rounded fill depth percentage")
+        period = positive("cyl", p["cyl"])
+        flag = _flag("resonant", p["resonant"])
+        # The unrounded period can be on either side of a band edge within
+        # half a 0.01 s display step. Reject only unambiguous contradictions.
+        margin = roll * tol - abs(period - roll)
+        if (flag and margin < -0.005) or (not flag and margin > 0.005):
+            raise ValueError("resonant flag disagrees with the roll period band")
+        out.append({"fill_depth_m": depth, "fill_pct": pct, "first_mode_period_s": period,
+                    "resonant": flag, "roll_period_s": roll, "tolerance_fraction": tol,
+                    "cylinder_diameter_m": diameter, "tank_height_m": height})
+    return out
+
+
 #: dataset id -> {table name: builder}. Grouped per the epic's decision 1 — one dataset
 #: per coherent projection, several capabilities to a dataset.
 DATASETS = {
@@ -316,6 +417,8 @@ DATASETS = {
     "digitalmodel-hydro": {
         "ship_resistance": ship_resistance_rows,
         "viv": viv_rows,
+        "sloshing_master_curve": sloshing_master_curve_rows,
+        "sloshing_resonance_screen": sloshing_resonance_rows,
     },
     "digitalmodel-well": {
         "pore_pressure": pore_pressure_rows,

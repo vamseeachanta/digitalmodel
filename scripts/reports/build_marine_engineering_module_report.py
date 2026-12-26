@@ -28,7 +28,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost), "
               "CALM buoy mooring fatigue and environmental loading (wind, current and yaw moment)"),
     package=PACKAGE,
-    reviewed_revision="ce8e870c0ef671a29496aaaa385ec7f85c475b1f",
+    reviewed_revision="019a6d2c6824c9ee4fbb460cc81b838248a69da1",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
@@ -61,9 +61,10 @@ SPEC = kit.ReportSpec(
               "Rebinds the reviewed source revision to main commit 8ba70444. No spread-mooring value "
               "changes. F2 stays open for the other sub-packages."},
              {"revision": "E", "date": "2026-12-26", "change":
-              "Adds environmental_loading at main ce8e870c0. H7 checks separate wind and current lookups "
-              "and H8 checks current reference areas after #6099. Covers F6, F8 and F9. F7, port-side "
-              "signs and F2 remain open. Spread and fatigue results are unchanged."}],
+              "Adds environmental_loading and rebinds the reviewed source revision to main commit "
+              "019a6d2c. H7 checks separate wind and current lookups and H8 checks current reference "
+              "areas after #6099. Covers F6, F8 and F9. F7, port-side signs and F2 remain open. "
+              "Spread and fatigue results are unchanged."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
