@@ -35,6 +35,7 @@ DATABASES = frozenset(
         "seabed_roughness", "seawater_properties", "marine_growth", "f110_friction_bounds",
         "f109_peak_load_coefficients", "f109_soil_friction",
         "slwr_design_bases", "ttr_design_bases", "pipe_soil_dynamic_stiffness",
+        "slor_bsr_configurations",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -251,6 +252,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         _check_scr_touchdown_soil(row)
     elif database == "slwr_design_bases":
         _check_slwr_design_basis(row)
+    elif database == "slor_bsr_configurations":
+        _check_slor_bsr(row)
     elif database == "ttr_design_bases":
         _check_ttr_design_basis(row)
     else:
@@ -590,6 +593,34 @@ def _check_slwr_design_basis(row: dict[str, Any]) -> None:
         if any(b <= a for a, b in zip(values, values[1:])) and \
                 any(b >= a for a, b in zip(values, values[1:])):
             raise CatalogueValidationError(f"design_space {key} must be strictly monotonic")
+
+
+def _check_slor_bsr(row: dict[str, Any]) -> None:
+    """Check the upright geometry before any static offset or flooding."""
+    inputs = row["inputs"]
+    if row["citation_id"] == "slor":
+        depth = inputs["water_depth_m"]
+        underside = depth - inputs["tower_length_m"]
+        if underside < inputs["can_height_m"]:
+            raise CatalogueValidationError("can_height_m requires full submergence")
+        rise = underside - inputs["hang_off_depth_m"]
+        span = inputs["jumper_span_m"]
+        prefix = "hybrid-slor"
+        counts = [inputs["compartments"], *row["flooded_compartments"]]
+    else:
+        depth = inputs["depth_m"]
+        rise = inputs["buoy_depth_m"]
+        if rise >= depth:
+            raise CatalogueValidationError("buoy_depth_m must leave positive tether length")
+        span = inputs["host_x_m"]
+        prefix = "bsr"
+        counts = [inputs["jumper_count"]]
+    if row["id"] != f"{prefix}-{int(depth)}m" or depth != int(depth):
+        raise CatalogueValidationError("configuration id must identify its water depth")
+    if any(type(count) is not int for count in [inputs["riser_count"], *counts]):
+        raise CatalogueValidationError("component counts must be integers")
+    if rise < 0 or inputs["jumper_length_m"] <= math.hypot(span, rise):
+        raise CatalogueValidationError("jumper requires non-negative rise and length above chord")
 
 
 def _check_ttr_design_basis(row: dict[str, Any]) -> None:
