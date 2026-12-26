@@ -1486,7 +1486,7 @@ wave-spectra,1,wave_spectra.frequency_grid.stop,changed,changed the result,used
 wave-spectra,1,wave_spectra.frequency_grid.num,changed,changed the result,used
 passing-ship,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 passing-ship,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-passing-ship,1,passing_ship.zz_misspelled_key,added,accepted silently,open
+passing-ship,1,passing_ship.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (common/block_keys.py)
 passing-ship,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 passing-ship,1,default.config.overwrite.output,changed,changed the result,used
 passing-ship,1,passing_ship.moored_vessel.length,changed,changed the result,used
@@ -1557,7 +1557,7 @@ rigging,1,rigging.groups.0.elements.2.part_number,changed,refused (ValueError),r
 rigging,1,rigging.groups.0.elements.2.wll_mt,changed,no effect,reported: named in inputs_not_used beside the result (PRO-107)
 lifting-lug-design,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 lifting-lug-design,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-lifting-lug-design,1,lifting_lug.zz_misspelled_key,added,accepted silently,open
+lifting-lug-design,1,lifting_lug.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (common/block_keys.py)
 lifting-lug-design,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 lifting-lug-design,1,default.config.overwrite.output,changed,changed the result,used
 lifting-lug-design,1,lifting_lug.lug.plate_thickness_mm,changed,changed the result,used
@@ -1579,7 +1579,7 @@ lifting-lug-atlas-query,1,parametric_query.point.plate_thickness_mm,changed,chan
 lifting-lug-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 weather-window,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 weather-window,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-weather-window,1,weather_window.zz_misspelled_key,added,accepted silently,open
+weather-window,1,weather_window.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (common/block_keys.py)
 weather-window,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 weather-window,1,default.config.overwrite.output,changed,changed the result,used
 weather-window,1,weather_window.operation.hs_limit_m,changed,changed the result,used
