@@ -1,0 +1,1 @@
+- Fix the OCIMF polar plots (matplotlib and Plotly): each port heading 360 - h now takes CXw(h) and -CYw(h) from the same row, and the 180 deg row is no longer drawn twice (#8591).

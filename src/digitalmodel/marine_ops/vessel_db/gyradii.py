@@ -26,6 +26,7 @@ form ``estimated:kxx=0.35*beam`` that callers write straight into the record.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Optional
 
@@ -89,7 +90,16 @@ def estimate_gyradii(
     dict[str, GyradiiEstimate]
         Keys among ``kxx_roll``, ``kyy_pitch``, ``kzz_yaw`` for the inputs that
         were available. Empty dict if neither beam nor length_bp is usable.
+        Zero or negative dimensions count as not available.
+
+    Raises
+    ------
+    ValueError
+        If ``beam`` or ``length_bp`` is infinite or NaN.
     """
+    for label, dim in (("beam", beam), ("length_bp", length_bp)):
+        if dim is not None and not math.isfinite(dim):
+            raise ValueError(f"{label} must be finite, got {dim!r}")
     out: dict[str, GyradiiEstimate] = {}
     ship_form = _is_ship_form(vessel_type)
     caveat = (

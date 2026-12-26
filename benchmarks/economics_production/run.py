@@ -179,8 +179,8 @@ def _material_balance_undersaturated(inp: dict) -> dict:
     """Tank material balance above the bubble point, no gas, water or aquifer.
 
     Cumulative oil Np comes from a constant-rate history over ``days`` (the
-    module integrates rates by the trapezoid rule). ``Boi`` is not passed:
-    MaterialBalance.tank_material_balance takes no initial oil FVF.
+    module integrates rates by the trapezoid rule). ``Boi`` is passed as
+    ``initial_oil_fvf``.
     """
     from datetime import datetime, timedelta
 
@@ -201,7 +201,7 @@ def _material_balance_undersaturated(inp: dict) -> dict:
         ProductionData(well_id="W1", date=start, oil_rate=rate),
         ProductionData(well_id="W1", date=start + timedelta(days=inp["days"]), oil_rate=rate),
     ])
-    return {"N": mb.tank_material_balance(inp["p"])["ooip_estimate"]}
+    return {"N": mb.tank_material_balance(inp["p"], initial_oil_fvf=inp["Boi"])["ooip_estimate"]}
 
 
 _HORNER_UNITS = {

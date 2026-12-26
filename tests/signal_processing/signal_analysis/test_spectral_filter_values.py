@@ -27,8 +27,9 @@ from digitalmodel.signal_processing.signal_analysis.filters.frequency import (
 def test_all_amplitude_bins_and_parseval(windowed):
     """N=256, fs=256, A=4, f=16: |X[16]|=512, other positive bins zero.
 
-    With a rectangular window, 2|X|/N=4 and df=1 Hz. This API's
-    FFT power uses 2|X|²/N, hence peak=2048 and sum(power)/N=8.
+    With a rectangular window, 2|X|/N=4 and df=1 Hz. Both methods
+    return the one-sided PSD 2|X|²/(N fs) (#6000, #6160). The peak
+    is 2·512²/(256·256)=8 and sum(power) df=8 over 129 bins.
     Two identical windows must preserve every bin. The 1e-9 absolute
     tolerance is the requested roundoff allowance, with no relative slack.
     """
@@ -40,23 +41,19 @@ def test_all_amplitude_bins_and_parseval(windowed):
         )
     else:
         spectrum = analyzer.compute_spectrum(signal, detrend="none")
-    # window_averaged_fft keeps the 128 Hz Nyquist bin (issue 6092): 129 rows.
-    n_bins = 129 if windowed else 128
+    # Both keep the 128 Hz Nyquist bin (#6000, issue 6092): 129 rows.
+    n_bins = 129
     expected = np.zeros(n_bins)
     expected[16] = 4
     assert spectrum.magnitude.to_numpy() == pytest.approx(expected, rel=0, abs=1e-9)
     assert spectrum.frequency.to_numpy() == pytest.approx(
         np.arange(n_bins), rel=0, abs=1e-9
     )
-    # window_averaged_fft power is the one-sided PSD 2|X|²/(fs N) (#6160):
-    # peak 2·512²/(256·256)=8 and area sum(power)·df=8 with df=1 Hz.
-    area = spectrum.power.sum() * (1 if windowed else 1 / 256)
-    assert area == pytest.approx(8, rel=0, abs=1e-9)
+    assert spectrum.power.sum() == pytest.approx(8, rel=0, abs=1e-9)
     assert np.mean(signal**2) == pytest.approx(8, rel=0, abs=1e-9)
     peaks = analyzer.find_peaks(n_peaks=1)
     assert peaks.frequency.tolist() == [16]
-    peak_power = 8 if windowed else 2048
-    assert peaks.power.iloc[0] == pytest.approx(peak_power, rel=0, abs=1e-9)
+    assert peaks.power.iloc[0] == pytest.approx(8, rel=0, abs=1e-9)
 
 
 @pytest.mark.parametrize("method", ["periodogram", "welch"])

@@ -406,3 +406,105 @@ def test_safe_window_widths_from_hand_interval_arithmetic(
     saved = result.as_dict()
     assert saved["static_width_ppg"] == pytest.approx(static_width, abs=1e-12)
     assert saved["dynamic_width_ppg"] == pytest.approx(dynamic_width, abs=1e-12)
+
+
+# ---------------------------------------------------------------------------
+# Issue #6341: NaN, booleans and non-numbers are refused at the boundary
+# ---------------------------------------------------------------------------
+
+_NAN = float("nan")
+_BOWERS_BASE = {"overburden_emw_ppg": 19.0, "tvd_ft": 10000.0}
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [{"tvd_ft": _NAN, "velocity_ft_s": 8000.0},
+     {"sonic_dt_us_ft": _NAN},
+     {"velocity_ft_s": 8000.0, "a": _NAN},
+     {"velocity_ft_s": 8000.0, "b": _NAN},
+     {"tvd_ft": float("inf"), "velocity_ft_s": 8000.0},
+     {"sonic_dt_us_ft": float("inf")}],
+    ids=["nan-tvd", "nan-dt", "nan-a", "nan-b", "inf-tvd", "inf-dt"],
+)
+def test_bowers_refuses_non_finite_inputs(overrides):
+    # On main each of these returned NaN (or the overburden for inf dt).
+    with pytest.raises(ValueError, match="tvd_ft|sonic_dt_us_ft|a must|b must"):
+        bowers_pore_pressure(**{**_BOWERS_BASE, **overrides})
+
+
+@pytest.mark.parametrize("bad", [True, None, "10000"], ids=["bool", "none", "text"])
+def test_bowers_refuses_non_numeric_depth(bad):
+    with pytest.raises(TypeError, match="tvd_ft"):
+        bowers_pore_pressure(overburden_emw_ppg=19.0, tvd_ft=bad, velocity_ft_s=8000.0)
+
+
+def test_bowers_numpy_integers_match_python_numbers():
+    # sigma_e = (3000/9)^(4/3) = 2311.2 psi; Pp = (9880 - 2311.2) / 520 = 14.555 ppg.
+    ref = bowers_pore_pressure(**_BOWERS_BASE, velocity_ft_s=8000.0)
+    out = bowers_pore_pressure(
+        overburden_emw_ppg=np.int32(19), tvd_ft=np.int32(10000),
+        velocity_ft_s=np.int64(8000), a=np.int32(9),
+    )
+    assert ref == pytest.approx(14.555, abs=1e-3)
+    assert out == pytest.approx(ref, rel=1e-15)
+
+
+@pytest.mark.parametrize(
+    "kwargs, field",
+    [({"p50": 12.0, "sigma": _NAN}, "sigma"),
+     ({"p50": _NAN, "sigma": 0.5}, "p50"),
+     ({"p50": 12.0, "sigma": True}, "sigma")],
+    ids=["nan-sigma", "nan-p50", "bool-sigma"],
+)
+def test_distribution_refuses_non_finite_inputs(kwargs, field):
+    # On main sigma=NaN built a distribution with P10 = P90 = NaN.
+    with pytest.raises((ValueError, TypeError), match=field):
+        PorePressureDistribution(**kwargs)
+
+
+@pytest.mark.parametrize(
+    "estimates, sigma, field",
+    [({"a": 12.0}, _NAN, "model_sigma_ppg"),
+     ({"a": 12.0, "b": _NAN}, 0.5, "estimates"),
+     ({"a": 12.0}, np.float64(_NAN), "model_sigma_ppg")],
+    ids=["nan-model-sigma", "nan-estimate", "np-nan-model-sigma"],
+)
+def test_combine_methods_refuses_nan(estimates, sigma, field):
+    with pytest.raises(ValueError, match=field):
+        combine_methods(estimates, model_sigma_ppg=sigma)
+
+
+def test_combine_methods_numpy_integers_match_python_numbers():
+    ref = combine_methods({"a": 12.0, "b": 13.0}, model_sigma_ppg=0.0)
+    out = combine_methods({"a": np.int32(12), "b": np.int64(13)}, model_sigma_ppg=np.int32(0))
+    assert (out.p50, out.sigma) == (12.5, 0.5) == (ref.p50, ref.sigma)
+
+
+@pytest.mark.parametrize("mode", ["shift", "scale"])
+def test_calibrate_refuses_nan_measurement(mode):
+    dist = combine_methods({"eaton": 12.0}, model_sigma_ppg=0.6)
+    with pytest.raises(ValueError, match="measured_emw_ppg"):
+        calibrate(dist, measured_emw_ppg=_NAN, mode=mode)
+
+
+@pytest.mark.parametrize(
+    "field", ["ecd_delta_ppg", "kick_margin_ppg", "loss_margin_ppg"],
+)
+def test_safe_drilling_window_refuses_nan_margin(field):
+    # On main ecd NaN gave a NaN dynamic ceiling with the static window still
+    # feasible; kick NaN gave NaN static and dynamic floors.
+    pp, frac = _pp_and_frac()
+    with pytest.raises(ValueError, match=field):
+        safe_drilling_window(pp, frac, **{field: _NAN})
+
+
+def test_safe_drilling_window_numpy_integer_margins():
+    pp = PorePressureDistribution(p50=10.0, sigma=0.0)
+    frac = PorePressureDistribution(p50=14.0, sigma=0.0)
+    w = safe_drilling_window(
+        pp, frac, ecd_delta_ppg=np.int32(1), kick_margin_ppg=np.int64(0),
+        loss_margin_ppg=np.int32(1),
+    )
+    # Floor 10 + 0 = 10; static ceiling 14 - 1 = 13; dynamic ceiling 13 - 1 = 12.
+    assert (w.static_low_emw_ppg, w.static_high_emw_ppg, w.dynamic_high_emw_ppg) == (10.0, 13.0, 12.0)
+    assert w.dynamic_width_ppg == 2.0
