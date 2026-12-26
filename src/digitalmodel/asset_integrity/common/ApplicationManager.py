@@ -164,7 +164,7 @@ class ConfigureApplicationInputs():
     def unify_application_and_default_and_custom_yamls(self, run_dict):
         self.ApplicationInputFile = os.getcwd(
         ) + '\\src\\asset_integrity\\tests\\test_data\\' + self.basename + '.yml'
-        self.get_custom_file()
+        self.get_custom_file(run_dict)
         if not os.path.isfile(self.ApplicationInputFile):
             try:
                 self.ApplicationInputFile = 'tests/test_data/' + self.basename + "/" + self.basename + '.yml'
@@ -182,6 +182,13 @@ class ConfigureApplicationInputs():
     def get_custom_file(self, run_dict=None):
         import sys
 
+        # The engine also passes the decoded CLI case as run_dict.
+        # Only a batch row supplies CustomInputs in place of the CLI file.
+        self.CustomInputs = run_dict.get('CustomInputs') if run_dict is not None else None
+        if self.CustomInputs is not None:
+            self.customYaml = None
+            return
+
         try:
             if (sys.argv[1] != None):
                 self.customYaml = sys.argv[1]
@@ -194,11 +201,15 @@ class ConfigureApplicationInputs():
                 "No update values file is provided. Running program default values "
                 "from {0}".format(self.ApplicationInputFile))
 
-        if run_dict is not None:
-            self.customYaml = None
-            self.CustomInputs = run_dict.get('CustomInputs', None)
-        else:
-            self.CustomInputs = None
+    @staticmethod
+    def _load_input_mapping(source, name):
+        try:
+            values = yaml.safe_load(source)
+        except yaml.YAMLError as exc:
+            raise ValueError(f"Invalid YAML in {name}") from exc
+        if not isinstance(values, dict) or not values:
+            raise ValueError(f"{name} must contain a non-empty YAML mapping")
+        return values
 
     def generateYMLInput(self, run_dict):
 
@@ -209,42 +220,27 @@ class ConfigureApplicationInputs():
             cfg = self.ApplicationInputFile_dict
 
         if self.customYaml is not None:
-            try:
-                with open(self.customYaml, 'r') as ymlfile:
-                    cfgCustomValues = yaml.safe_load(ymlfile)
-                    default_yaml_file = cfgCustomValues.get(
-                        'default_yaml', None)
-
-                with open(self.customYaml) as fp:
-                    custom_file_data = fp.read()
-            except Exception as e:
-                import sys
-                print("Update Input file could not be loaded successfully.")
-                print("Error is : {}".format(e))
-                print("Stopping program")
-                sys.exit()
+            with open(self.customYaml, 'r') as ymlfile:
+                custom = self._load_input_mapping(ymlfile, self.customYaml)
+            default_yaml_file = custom.get('default_yaml')
         elif self.CustomInputs is not None:
-            import json
+            if not isinstance(self.CustomInputs, str):
+                raise ValueError("CustomInputs must be YAML text")
             custom_file_data = self.CustomInputs.replace("\\\'", "\'").replace(
                 "\\n", "\n")
-            default_yaml_file = run_dict['DefaultInputFile']
+            custom = self._load_input_mapping(custom_file_data, 'CustomInputs')
+            default_yaml_file = run_dict.get('DefaultInputFile')
         else:
-            custom_file_data = ''
-            default_yaml_file = None
+            return cfg
 
-        if (self.customYaml is not None) or (self.CustomInputs is not None):
-            if default_yaml_file is None:
-                cfgDefaultAndCustomValues = yaml.safe_load(custom_file_data)
-            else:
-                with open(default_yaml_file) as fp:
-                    default_file_data = fp.read()
-                custom_and_default_yaml_data = custom_file_data + "\n" + default_file_data
-                cfgDefaultAndCustomValues = yaml.safe_load(
-                    custom_and_default_yaml_data)
+        if default_yaml_file is not None:
+            if not isinstance(default_yaml_file, (str, os.PathLike)) or not default_yaml_file:
+                raise ValueError("default_yaml or DefaultInputFile must be a file path")
+            with open(default_yaml_file) as fp:
+                defaults = self._load_input_mapping(fp, default_yaml_file)
+            cfg = update_deep_dictionary(cfg, defaults)
 
-            cfg = update_deep_dictionary(cfg, cfgDefaultAndCustomValues)
-
-        return cfg
+        return update_deep_dictionary(cfg, custom)
 
     def get_application_configuration_parameters(self, run_dict=None):
 
