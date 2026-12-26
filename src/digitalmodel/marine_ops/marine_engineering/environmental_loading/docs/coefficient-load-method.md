@@ -62,9 +62,12 @@ When it applies:
   span the port arc at every displacement: the largest gap among 180, the
   port headings and 360 may not exceed the largest step among the 0–180
   headings, or the table is rejected with `ValueError` ("partial port
-  coverage"). Example: a 0–195 table in 15-degree steps would read 270
-  degrees between 195 and the 360 closure: `CYw = -0.083333 × 90/165 =
-  -0.045455` instead of `-0.5`, about 9 % of the right size, with no warning.
+  coverage"). Example, using the linear synthetic table of
+  `tests/.../test_ocimf_port_heading_sign.py` (`CYw = 0.5 × (180 - h)/90`
+  above 90 degrees, so `CYw(195) = -0.083333` and the true `CYw(270)` is
+  `-0.5`): a 0–195 table in 15-degree steps would read 270 degrees between
+  195 and the 360 closure: `CYw = -0.083333 × 90/165 = -0.045455` instead of
+  `-0.5`, about 9 % of the right size, with no warning.
   The heading and displacement columns must be finite numbers.
 - Such a table needs no 360 row: if it has 0-degree rows and no 360-degree row, its
   0-degree rows are also used as 360-degree rows, so a heading between its last port heading and
