@@ -1,0 +1,1 @@
+- Add Hossain et al. (2019) Site 1, a four-layer sand-clay-sand-clay seabed, to `data/spudcan_penetration/` as a cited `layered` row (#7321): its case specs carry every layer, and the Hu two-layer screen refuses it.

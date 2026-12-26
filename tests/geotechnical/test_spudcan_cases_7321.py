@@ -36,7 +36,7 @@ def rows():
 
 def test_catalogue_rows_cite_their_source_and_match_the_transcribed_inputs():
     catalogue = rows()
-    assert set(catalogue) == {"hossain-2019-site-2", "hossain-2019-site-3",
+    assert set(catalogue) == {"hossain-2019-site-1", "hossain-2019-site-2", "hossain-2019-site-3",
                               "hossain-2019-site-4", "hossain-2019-site-5",
                               "hossain-2019-site-5-weighted"}
     site3 = catalogue["hossain-2019-site-3"]
@@ -106,7 +106,7 @@ def test_loader_refuses_a_reversed_or_nonfinite_penetration_range(tmp_path):
     for edge in ([1.6, 1.6], [0.1 * 3, 0.3]):
         data["records"][0]["published"]["observed_final_penetration_m"] = edge
         (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
-        assert len(load_spudcan_cases(target)) == 5
+        assert len(load_spudcan_cases(target)) == 6
 
 
 def test_profile_from_row_reproduces_the_pinned_site3_peak():
@@ -318,11 +318,11 @@ def test_site5_screen_depends_on_the_clay_strength_profile():
 
 
 def test_full_catalogue_matrix_case_count():
-    # 5 published profiles x 3 water depths x 2 preload factors = 30 cases.
+    # 6 published profiles x 3 water depths x 2 preload factors = 36 cases.
     cases = expand_cases(list(rows().values()), water_depths_m=[30.0, 60.0, 120.0],
                          preload_factors=[1.0, 1.2])
-    assert len(cases) == 30
-    assert len({case["case_id"] for case in cases}) == 30
+    assert len(cases) == 36
+    assert len({case["case_id"] for case in cases}) == 36
 
 
 def test_each_row_citation_names_its_own_site():
@@ -330,3 +330,69 @@ def test_each_row_citation_names_its_own_site():
     for row_id, row in rows().items():
         site = row_id.split("-")[3]
         assert re.search(rf"\bSite {site}\b", row["citation"]["page"]), row_id
+
+
+# Hossain et al. (2019) accepted manuscript, Site 1 (#7321): a four-layer
+# sand-clay-sand-clay seabed, Table 1 (p. 29) and Table 2 (p. 30); field record
+# section 4.1(a), p. 15. The Hu et al. (2015) two-layer screen does not cover it.
+SITE1_LAYERS = [
+    {"type": "sand", "top_m": 0.0, "bottom_m": 2.7, "submerged_weight_kn_m3": 9.1,
+     "relative_density": 0.227, "friction_angle_deg": 33.1, "dilation_angle_deg": 4.4},
+    {"type": "clay", "top_m": 2.7, "bottom_m": 6.1, "submerged_weight_kn_m3": 4.7,
+     "su_top_kpa": 10.30, "su_gradient_kpa_m": -0.23},
+    {"type": "sand", "top_m": 6.1, "bottom_m": 10.7, "submerged_weight_kn_m3": 7.9,
+     "relative_density": 0.244, "friction_angle_deg": 32.3, "dilation_angle_deg": 2.8},
+    {"type": "clay", "top_m": 10.7, "bottom_m": 27.1, "submerged_weight_kn_m3": 6.3,
+     "su_top_kpa": 14.49, "su_gradient_kpa_m": 1.19},
+]
+
+
+def test_site1_layered_row_matches_tables_1_and_2():
+    site1 = rows()["hossain-2019-site-1"]
+    assert site1["profile_type"] == "layered"
+    assert site1["spudcan"] == {"diameter_m": 12.1, "area_m2": 114.7}
+    assert site1["soil"] == {"su_datum": "layer_top", "layers": SITE1_LAYERS}
+    assert site1["published"]["preload_kn"] == 35500
+    assert site1["published"]["observed_final_penetration_m"] == [15.0, 21.0]
+    # The source reports a 10.5-13 m port-leg run and an 18.5-21 m bow-leg
+    # settlement but does not call either a punch-through: not established.
+    assert site1["published"]["observed_punch_through"] is None
+    assert "section 4.1(a), p. 15" in site1["citation"]["page"]
+
+
+def test_site1_normalised_clay_strengths_match_the_source_text():
+    # Section 4.1(a), p. 15 states kD/sum = -0.27 and 0.99 for the two clay
+    # layers; the Table 1 gradients with D = 12.1 m reproduce both.
+    clays = [layer for layer in rows()["hossain-2019-site-1"]["soil"]["layers"]
+             if layer["type"] == "clay"]
+    ratios = [c["su_gradient_kpa_m"] * 12.1 / c["su_top_kpa"] for c in clays]
+    assert [round(r, 2) for r in ratios] == [-0.27, 0.99]
+
+
+def test_layered_case_spec_keeps_all_four_layers_and_is_not_screened():
+    spec, = expand_cases([rows()["hossain-2019-site-1"]], water_depths_m=[60.0],
+                         preload_factors=[1.0])
+    assert spec["soil"]["profile_type"] == "layered"
+    assert spec["soil"]["layers"] == SITE1_LAYERS
+    assert spec["load_case"]["preload_kn"] == 35500
+    assert yaml.safe_load(yaml.safe_dump(spec)) == spec
+    with pytest.raises(ValueError, match="two-layer"):
+        evaluate_case(spec)
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda layers: layers[1].update(top_m=2.8),       # gap between layers
+    lambda layers: layers[0].update(top_m=0.5),       # does not start at mudline
+    lambda layers: layers[2].update(bottom_m=6.1),    # zero thickness
+    lambda layers: layers.__delitem__(slice(2, None)),  # two layers: use sand_over_clay
+    lambda layers: layers[1].update(type="sand"),    # clay layer without sand fields
+])
+def test_loader_rejects_a_discontinuous_or_degenerate_layered_row(tmp_path, mutate):
+    target = tmp_path / "spudcan_penetration"
+    shutil.copytree(CATALOGUE, target)
+    data = json.loads((target / "data.json").read_text(encoding="utf-8"))
+    row = next(r for r in data["records"] if r["id"] == "hossain-2019-site-1")
+    mutate(row["soil"]["layers"])
+    (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError):
+        load_spudcan_cases(target)
