@@ -26,8 +26,10 @@ def validate_section(geometry: PipeGeometry, material: PipeMaterial) -> None:
     """Boolean flags pass the dataclasses' numeric comparisons as 0 or 1."""
     for name in ("outer_diameter", "wall_thickness", "corrosion_allowance", "fabrication_tolerance"):
         require_finite(name, getattr(geometry, name))
-    for name in ("smys", "smts", "youngs_modulus", "poissons_ratio"):
-        require_finite(name, getattr(material, name))
+    require_finite("smys", material.smys)
+    require_finite("smts", material.smts)
+    require_finite("elastic collapse youngs_modulus", material.youngs_modulus)
+    require_finite("elastic collapse poissons_ratio", material.poissons_ratio)
 
 
 def validate_dnv_selectors(material: PipeMaterial, factors: DesignFactors) -> None:
