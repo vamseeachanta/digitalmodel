@@ -4355,7 +4355,11 @@ tests = [
 
 [sources."src/digitalmodel/economics/"]
 tests = [
+  "tests/field_development/test_energy_tech_screen_8068.py",
+  "tests/field_development/test_lng_export_economics.py",
+  "tests/field_development/test_lng_terminal_cost.py",
   "tests/field_development/test_pipeline_cost_model.py",
+  "tests/field_development/test_ppa_vs_grid_screen_8068.py",
 ]
 
 [sources."src/digitalmodel/engine.py"]

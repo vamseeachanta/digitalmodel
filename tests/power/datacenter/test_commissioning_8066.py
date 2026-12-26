@@ -133,6 +133,7 @@ def _ready(**kw):
         grounding_resistance_ohm=3.0,
         protection_settings_set=True,
         as_builts=True,
+        safe_work_condition_confirmed=True,
     )
     args.update(kw)
     return energization_readiness_check(**args)
@@ -287,3 +288,66 @@ def test_bad_ground_resistance_readings_refused(bad):
 def test_non_bool_flags_refused(bad):
     with pytest.raises(ValueError, match="as_builts"):
         _ready(as_builts=bad)
+
+
+# --- NFPA 70E safe-work-condition gate (remaining item 1 of #8066) ----------
+
+
+def _switchgear_without_gate_flag(**kw):
+    args = dict(
+        equipment_type="switchgear",
+        test_records_present=["visual_and_mechanical_inspection", "insulation_resistance",
+                              "protective_device_test", "ground_resistance"],
+        grounding_resistance_ohm=3.0,
+        protection_settings_set=True,
+        as_builts=True,
+    )
+    args.update(kw)
+    return energization_readiness_check(**args)
+
+
+def test_safe_work_gate_defaults_to_not_confirmed_for_electrical_equipment():
+    """Complete records alone do not make switchgear ready: the NFPA 70E gate
+    is an explicit input and its default is not confirmed."""
+    r = _switchgear_without_gate_flag()
+    assert r["ready"] is False
+    assert len(r["gaps"]) == 1
+    gap = r["gaps"][0]
+    assert gap["gap"].startswith("safe_work_condition: not confirmed")
+    assert r["energized_work_gate"] in gap["gap"]
+    assert "NFPA 70E" in gap["source"]
+    assert gap["source"] in r["method_references"]
+    assert r["inputs"]["safe_work_condition_confirmed"] is False
+    assert r["safe_work_gate_applies"] is True
+
+
+def test_confirming_the_safe_work_gate_clears_that_gap_only():
+    r = _switchgear_without_gate_flag(safe_work_condition_confirmed=True)
+    assert r["ready"] is True
+    assert r["inputs"]["safe_work_condition_confirmed"] is True
+    r = _switchgear_without_gate_flag(safe_work_condition_confirmed=True,
+                                      as_builts=False)
+    assert r["ready"] is False
+    assert not any(g["gap"].startswith("safe_work_condition") for g in r["gaps"])
+
+
+def test_safe_work_gate_is_not_applied_to_mechanical_equipment():
+    """The NFPA 70E gate is electrical; a mechanical type is screened on its
+    own records and the result says the gate does not apply."""
+    r = energization_readiness_check(
+        equipment_type="pump",
+        test_records_present=["visual_and_mechanical_inspection",
+                              "motor_insulation_resistance", "rotation_check"],
+        grounding_resistance_ohm=None,
+        protection_settings_set=True,
+        as_builts=True,
+    )
+    assert r["ready"] is True
+    assert r["safe_work_gate_applies"] is False
+    assert not any("NFPA 70E" in g["source"] for g in r["gaps"])
+
+
+@pytest.mark.parametrize("bad", [None, 1, "yes", np.bool_(True)])
+def test_non_bool_safe_work_flag_refused(bad):
+    with pytest.raises(ValueError, match="safe_work_condition_confirmed"):
+        _ready(safe_work_condition_confirmed=bad)
