@@ -91,16 +91,16 @@ def mesh_quarter_coupon(geometry: CouponGeometry, element_size):
     """Mesh the quarter outline; return (nodes (n, 2), quads (m, 4)).
 
     ``quads`` holds 0-based row indices into ``nodes``, counter-clockwise.
+    Raises RuntimeError if a Gmsh session is already initialized.
     """
     if not isinstance(geometry, CouponGeometry):
         raise TypeError("geometry must be a CouponGeometry")
     size = positive("element_size", element_size)
     gmsh = _gmsh_module()
-    owns = not bool(gmsh.isInitialized())
-    if owns:
-        gmsh.initialize()
+    if gmsh.isInitialized():
+        raise RuntimeError("Gmsh is already initialized, refusing to modify the active session")
+    gmsh.initialize()
     try:
-        gmsh.clear()
         gmsh.option.setNumber("General.Terminal", 0)
         g, x0 = geometry, geometry.gauge_length / 2
         x1, w, big = x0 + g.fillet_length, g.gauge_width / 2, g.grip_width / 2
@@ -130,5 +130,4 @@ def mesh_quarter_coupon(geometry: CouponGeometry, element_size):
         nodes = np.asarray(coords, dtype=float).reshape(-1, 3)[:, :2]
         return nodes, quads
     finally:
-        if owns:
-            gmsh.finalize()
+        gmsh.finalize()

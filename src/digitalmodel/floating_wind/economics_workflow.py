@@ -41,6 +41,7 @@ and ``sensitivities`` must be a list (F26).
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -86,8 +87,10 @@ class FloatingWindEconomicsWorkflow:
             "lcoe": self._lcoe_summary(result),
         }
 
-        rel = spec.get("reliability")
-        if rel is not None:
+        if "reliability" in spec:
+            rel = spec["reliability"]
+            if not isinstance(rel, Mapping):
+                raise ValueError("floating_wind_economics: reliability must be a mapping")
             scenario = ReliabilityScenario(**rel)
             summary["reliability"] = {
                 "failure_rate_reduction": scenario.failure_rate_reduction,
@@ -95,8 +98,8 @@ class FloatingWindEconomicsWorkflow:
             }
 
         sweep_rows = []
-        sens = spec.get("sensitivities")
-        if sens is not None and not isinstance(sens, list):
+        sens = spec.get("sensitivities", [])
+        if not isinstance(sens, list):
             raise ValueError(
                 f"floating_wind_economics: sensitivities must be a list of scenarios, "
                 f"got {type(sens).__name__}"

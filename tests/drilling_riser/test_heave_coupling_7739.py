@@ -9,6 +9,7 @@ import math
 
 import pytest
 
+from digitalmodel.drilling_riser import heave_coupling
 from digitalmodel.drilling_riser.heave_coupling import (
     deck_air_gap,
     heave_period_with_risers,
@@ -45,6 +46,15 @@ def test_period_ratio_matches_parallel_spring_identity(k_wp, k_r, n_r):
     assert ratio == pytest.approx(math.sqrt(k_wp / (k_wp + n_r * k_r)), rel=1e-12)
 
 
+def test_workbook_stiffness_units():
+    assert "(lbf/ft^3) * ft^2 = lbf/ft" in heave_coupling.__doc__
+    assert waterplane_heave_stiffness(64, 2500, 4) == 640000
+
+
+def test_oscillator_equation_numbers_are_assumed():
+    assert "15.9 and 15.10 assumed" in heave_coupling.__doc__
+
+
 def test_no_risers_leaves_period_unchanged():
     assert heave_period_with_risers(20.0, 640000.0, 300000.0, 0) == pytest.approx(20.0, abs=1e-12)
 
@@ -53,6 +63,20 @@ def test_negative_air_gap_means_wave_impact():
     result = deck_air_gap(25.0, 20.0, 30.0, 18.0)
     assert result["air_gap"] == pytest.approx(5.0 + 7.5 - 18.0, abs=1e-12)
     assert result["impact"] is True
+
+
+@pytest.mark.parametrize("draft, crest", [(-20, 18), (20, -18)])
+def test_negative_magnitudes_cannot_hide_impact(draft, crest):
+    with pytest.raises(ValueError):
+        deck_air_gap(25, draft, 30, crest)
+
+
+@pytest.mark.parametrize("direction", [0, 24, math.inf])
+def test_gap_sign_at_contact(direction):
+    height = math.nextafter(24, direction)
+    result = deck_air_gap(30, 20, height, 16)
+    assert result["air_gap"] == (height - 24) / 4
+    assert result["impact"] is (height < 24)
 
 
 @pytest.mark.parametrize(
