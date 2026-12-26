@@ -110,7 +110,7 @@ def bollard_pull_from_brake_power(*, brake_power_kw: float, propeller: str) -> d
         band = "500-2000"
         if within_limit(2000.0, cv):
             out["gaps"].append("2000 CV is the edge of both bands: the 500-2000 CV row is assumed. "
-                               f"the 2000-4000 CV row gives K_PF {KPF_TABLE[propeller]['2000-4000']}")
+                               f"The 2000-4000 CV row gives K_PF {KPF_TABLE[propeller]['2000-4000']}")
     elif within_limit(2000.0, cv) and within_limit(cv, 4000.0):
         band = "2000-4000"
     else:

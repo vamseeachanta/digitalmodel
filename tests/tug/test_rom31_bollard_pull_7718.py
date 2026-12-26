@@ -8,6 +8,7 @@ not import the code under test.
 """
 
 import math
+from pathlib import Path
 
 import pytest
 
@@ -114,3 +115,13 @@ def test_schottel_shared_edge_discloses_assumed_choice():
     assert r["bollard_pull_t"] == pytest.approx({"min": 18, "mid": 19, "max": 20})
     assert any("assumed" in gap and "500-2000" in gap and "2000-4000" in gap
                for gap in r["gaps"])
+
+
+def test_published_toolkit_ratio_range():
+    # The release script folds the fragment into CHANGELOG.md.
+    root = Path(__file__).resolve().parents[2]
+    fragment = root / "changelog.d/7718-rom31-bollard-pull.md"
+    record = fragment if fragment.exists() else root / "CHANGELOG.md"
+    low = 0.011 * 1500 * CV / 15.75
+    high = 0.0145 * 3000 * CV / 25.5
+    assert f"{low:.2f} to {high:.2f} of the ROM mid" in record.read_text(encoding="utf-8")
