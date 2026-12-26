@@ -14,8 +14,8 @@ dimensions (``span_m``, ``leg_height_m``, ``horizontal_m``, ``dip_m``,
 - ``u``: seabed U in plan, legs offset sideways by ``offset_m``
 - ``z_spool``: seabed Z spool in plan, a dogleg of ``offset_m`` after ``horizontal_m``
 
-These templates are the repository's geometric convention, not published
-dimensions. Every dimension, pipe section and material value is a caller input.
+The templates use the repository's geometric convention. The caller supplies
+dimensions, pipe section and material values to :func:`expand_cases`.
 By default the mesh keeps sharp corners (``mesh_polyline``). :func:`bend_geometry` fits
 tangent arcs of one caller-given bend radius at the interior vertices: a bend
 through deflection angle theta trims ``R tan(theta / 2)`` from each adjacent
@@ -28,11 +28,9 @@ One public example spool (Orcina F06: leg lengths, 3D bends, pipe section) is
 read by :mod:`.f06_example_spool`; its ``f06_section`` gives a ``section``
 mapping for :func:`expand_cases`.
 
-Not established in this slice (see #7301): published jumper dimensions beyond
-the F06 example, end connections (hub and connector types and loads), insulation and
-contents data, bend radii from a published source (the radius is a caller
-input), a modular-generator or solver writer, and a row in
-the input-database register (#3954).
+:func:`mj02_case` uses the public M-jumper example in the catalogue. Its
+central dip extends below the hub elevation. Seabed clearance, end connections,
+insulation, contents and a solver writer are not established.
 """
 
 from __future__ import annotations
@@ -82,19 +80,24 @@ def _number(name: str, value: Any, *, positive: bool) -> float:
 
 
 def family_vertices(
-    family: Mapping[str, Any], dimensions: Mapping[str, float]
+    family: Mapping[str, Any], dimensions: Mapping[str, float], *,
+    m_dip_position: str = "above_hubs",
 ) -> list[tuple[float, float, float]]:
-    """Evaluate a family template; every parameter it names must be given."""
+    """Evaluate the template, measuring the M dip down from the shoulders."""
+    if not isinstance(m_dip_position, str) or m_dip_position not in ("above_hubs", "below_hubs"):
+        raise ValueError("m_dip_position must be above_hubs or below_hubs")
     values = {}
     for name in family["parameters"]:
         if name not in dimensions:
             raise ValueError(f"family {family['family']!r} needs {name!r}")
         values[name] = _number(name, dimensions[name], positive=True)
-    if family["family"] == "m" and values["dip_m"] >= values["leg_height_m"]:
-        raise ValueError("dip_m must be less than leg_height_m (the dip stays above the hubs)")
-    if "horizontal_m" in values and 2 * values["horizontal_m"] >= values["span_m"] \
-            and family["family"] == "m":
-        raise ValueError("two horizontal runs of horizontal_m must be shorter than span_m")
+    if family["family"] == "m":
+        if m_dip_position == "above_hubs" and values["dip_m"] >= values["leg_height_m"]:
+            raise ValueError("dip_m must be less than leg_height_m for above_hubs")
+        if m_dip_position == "below_hubs" and values["dip_m"] <= values["leg_height_m"]:
+            raise ValueError("dip_m must exceed leg_height_m for below_hubs")
+        if 2 * values["horizontal_m"] >= values["span_m"]:
+            raise ValueError("two horizontal runs of horizontal_m must be shorter than span_m")
     if family["family"] == "z_spool" and values["horizontal_m"] >= values["span_m"]:
         raise ValueError("horizontal_m must be shorter than span_m")
     return [
@@ -352,6 +355,7 @@ def expand_cases(
     catalogue: str | Path = DEFAULT_CATALOGUE,
     bend_radius_m: float | None = None,
     elements_per_bend: int | None = None,
+    m_dip_position: str = "above_hubs",
 ) -> list[dict[str, Any]]:
     """Expand families x pipes x spans x leg heights into neutral case specs.
 
@@ -382,6 +386,8 @@ def expand_cases(
       density, modulus and gravity keys are ``validate.positive`` and the
       coating thickness, coating, contents and water densities are
       ``validate.non_negative``.
+    - ``m_dip_position``: ``above_hubs`` (default) or ``below_hubs``. A bottom
+      run at the hub elevation is refused in either mode. No seabed check.
     - ``elements_per_segment``: a Python ``int`` of at least 1.
 
     Booleans (Python and NumPy), masked entries, NaN, infinities, None,
@@ -449,10 +455,12 @@ def expand_cases(
         dims = {**fixed, "span_m": span}
         if height is not None:
             dims["leg_height_m"] = height
-        vertices = family_vertices(family, dims)
-        mesh = mesh_polyline(vertices, [elements_per_segment] * (len(vertices) - 1))
+        vertices = family_vertices(family, dims, m_dip_position=m_dip_position)
         segments = [math.dist(p, q) for p, q in zip(vertices, vertices[1:])]
-        method = "data/rigid_jumpers family template; mesh_polyline (sharp corners)"
+        method = "data/rigid_jumpers family template"
+        if elements_per_bend is None:
+            mesh = mesh_polyline(vertices, [elements_per_segment] * len(segments))
+            method += "; mesh_polyline (sharp corners)"
         bent = {}
         if bend_radius_m is not None:
             bends = bend_geometry(vertices, bend_radius_m)
@@ -487,3 +495,42 @@ def expand_cases(
         })
     _distinct("case_id", [case["case_id"] for case in cases])
     return cases
+
+
+def mj02_case(
+    *,
+    catalogue: str | Path = DEFAULT_CATALOGUE,
+    elements_per_segment: int = 1,
+    elements_per_bend: int = 4,
+) -> dict[str, Any]:
+    """Return the incomplete, solver-neutral MJ02 case with a bent mesh.
+
+    The public MJ02 model cites Zhu et al. (2022), Processes 10(10), 2133,
+    Table 1. As in that model, assume corner-to-corner lengths and D = OD.
+    The span includes both shoulders. Wall thickness is (OD - ID) / 2.
+    Lengths are in metres. Mesh counts are integers in 1..10,000 per
+    straight or bend to bound allocation for this example. Site, material,
+    contents and restraints are not established.
+    """
+    for count in (elements_per_segment, elements_per_bend):
+        element_count(count)
+        if count > 10_000:
+            raise ValueError("MJ02 element count cannot exceed 10000 per straight or bend")
+    family = load_families(catalogue).get("m")
+    if not family or "example" not in family:
+        raise ValueError("catalogue needs the MJ02 M-jumper example")
+    row = family["example"]
+    pipe = {"name": row["id"], "od_m": row["od_m"], "wt_m": (row["od_m"] - row["id_m"]) / 2}
+    (case,) = expand_cases(
+        families=["m"], pipes=[pipe], catalogue=catalogue,
+        spans_m=[2 * row["horizontal_m"] + row["bottom_run_m"]],
+        leg_heights_m=[row["leg_height_m"]],
+        fixed={"horizontal_m": row["horizontal_m"], "dip_m": row["dip_m"]},
+        m_dip_position="below_hubs",
+        bend_radius_m=row["bend_radius_over_od"] * row["od_m"],
+        elements_per_segment=elements_per_segment, elements_per_bend=elements_per_bend,
+    )
+    case["geometry"]["citation_id"] = family["citation_id"]
+    case["geometry"]["citation"] = family["citation"]
+    case["geometry"]["bend_radius_over_od"] = row["bend_radius_over_od"]
+    return case

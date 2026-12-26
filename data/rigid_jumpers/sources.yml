@@ -18,3 +18,14 @@ citations:
     table: null
     source_class: "own_design_basis"
     reuse_terms: "MIT licence of this repository. Topology templates only: no published dimensions, material constants or design limits; every dimension is a caller input."
+  digitalmodel-mj02:
+    title: "M family template and MJ02 full-scale M-jumper example"
+    publisher: "digitalmodel"
+    url: "https://github.com/vamseeachanta/digitalmodel/blob/5d3f3c9f9380c369a9117f34d1a2ce7082976463/docs/domains/orcaflex/library/model_library/mj02_zhu2022_m_jumper_fullscale/spec.yml"
+    catalogue_number: "digitalmodel MJ02"
+    revision: "5d3f3c9f9"
+    date: "2026-11-22"
+    page: "spec.yml lines 5–16, generic.line_types and generic.lines (section lengths and spline control points). Family convention in jumper_cases.py."
+    table: "Zhu et al., Processes 10(10), 2133 (2022), Table 1, doi:10.3390/pr10102133, via the public MJ02 model. Corner-to-corner lengths and D = OD assumed."
+    source_class: "own_design_basis"
+    reuse_terms: "Repository MIT licence. Public MJ02 record retrieved 2026-12-26. Independent verification against the open paper is not established."

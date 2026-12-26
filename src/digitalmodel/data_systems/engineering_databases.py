@@ -466,6 +466,27 @@ def _jumper_template(row: dict[str, Any]) -> None:
     if any(axis for axis in row["vertices"][0]):
         raise CatalogueValidationError("the first vertex is the first hub, at the origin")
 
+    if "example" not in row:
+        return
+    if (row["family"] != "m" or row["plane"] != "vertical"
+            or row["citation_id"] != "digitalmodel-mj02"):
+        raise CatalogueValidationError("MJ02 needs the vertical M family and its citation")
+    example = row["example"]
+    if example["id_m"] >= example["od_m"]:
+        raise CatalogueValidationError("MJ02 id_m must be less than od_m")
+    if example["dip_m"] <= example["leg_height_m"]:
+        raise CatalogueValidationError("MJ02 dip_m must take the bottom run below the hubs")
+    ratio = example["bend_radius_over_od"]
+    radius = ratio * example["od_m"]
+    if ratio <= 0.5 or not math.isfinite(radius) or radius <= 0:
+        raise CatalogueValidationError("MJ02 bend radius must be finite and exceed half the OD")
+    # Each quarter-circle consumes one radius on each adjoining leg.
+    if (radius > example["leg_height_m"]
+            or 2 * radius > min(example["horizontal_m"], example["dip_m"], example["bottom_run_m"])):
+        raise CatalogueValidationError("MJ02 bend tangents overlap")
+    sharp_length = 2 * (example["horizontal_m"] + example["dip_m"] + example["leg_height_m"])
+    _finite(sharp_length + example["bottom_run_m"])
+
 
 # Exact unit definitions: 1 in = 0.0254 m and 1 ft = 0.3048 m (NIST SP 811,
 # 2008 edition, Appendix B.9, "Length").

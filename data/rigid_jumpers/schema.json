@@ -85,6 +85,24 @@
               ]
             }
           },
+          "example": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id", "leg_height_m", "horizontal_m", "dip_m", "bottom_run_m",
+              "od_m", "id_m", "bend_radius_over_od"
+            ],
+            "properties": {
+              "id": { "const": "mj02" },
+              "leg_height_m": { "$ref": "#/$defs/positive" },
+              "horizontal_m": { "$ref": "#/$defs/positive" },
+              "dip_m": { "$ref": "#/$defs/positive" },
+              "bottom_run_m": { "$ref": "#/$defs/positive" },
+              "od_m": { "$ref": "#/$defs/positive" },
+              "id_m": { "$ref": "#/$defs/positive" },
+              "bend_radius_over_od": { "$ref": "#/$defs/positive" }
+            }
+          },
           "vertices": {
             "type": "array",
             "minItems": 2,

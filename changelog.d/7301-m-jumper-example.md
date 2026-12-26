@@ -1,0 +1,1 @@
+- Generate a solver-neutral M-jumper case from the public MJ02 dimensions and bend radius, retaining the centre run below the hubs (#7301).

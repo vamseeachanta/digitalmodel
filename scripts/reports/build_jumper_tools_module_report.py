@@ -25,6 +25,9 @@ CHANGES = [{
         "zero-angle bend and a NaN length, and a line that mixes two- and "
         "three-coordinate vertices, which had been truncated by zip."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": "Added the MJ02 M-jumper example and its comparison tests to the API inventory.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -55,6 +58,7 @@ OTHER = {
     "jumper_cases.bend_geometry": "Tangent-arc bends of one radius at interior vertices; worked in section 5.",
     "jumper_cases.mesh_bent_centreline": "Mesh of the straights and tangent arcs; covered by tests/subsea/jumper_tools.",
     "jumper_cases.family_vertices, load_families, expand_cases": "Rigid jumper family templates (data/rigid_jumpers) into neutral case specs; covered by tests/subsea/jumper_tools/test_jumper_cases_7301.py.",
+    "jumper_cases.mj02_case": "Public MJ02 M-jumper geometry and tangent bends. See tests/subsea/jumper_tools/test_mj02_case_7301.py for the hand and model comparisons.",
     "f06_example_spool.read_f06_spool, f06_section": "Orcina F06 example spool reader; covered by tests/subsea/jumper_tools/test_f06_example_spool_7301.py.",
     "workbook_formulas.extract_formulas": "Workbook formula reader (openpyxl, optional); comparison status NOT_EVALUATED.",
 }
