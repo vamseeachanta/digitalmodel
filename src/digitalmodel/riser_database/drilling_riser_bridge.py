@@ -315,8 +315,11 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     wave, current = env["wave"], env["current"]
     written_current = _current(current)
     raw_trains = _stream_order_raw_train(wave)
+    height = _number("wave height_m", wave["height_m"])
+    if height < 0:
+        raise ValueError("wave height_m must be non-negative")
     trains = [{"name": "Wave 1", "type": wave["type"],
-               "height": _positive("wave height_m", wave["height_m"]),
+               "height": height,
                "period": _positive("wave period_s", wave["period_s"]),
                "direction": _number("wave heading_deg", wave["heading_deg"])}]
     return {

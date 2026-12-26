@@ -164,6 +164,32 @@ def test_case_wave_train_is_written():
                               "profile": [[0.0, 1.0], [100.0, 1.0]]}
 
 
+def test_still_water_reaches_the_generated_model(tmp_path):
+    case = drs.base_case_spec(ROW)
+    case["environment"]["wave"]["height_m"] = 0
+    data = bridge_mod.to_modular_spec(case, bridge=_bridge())
+    ModularModelGenerator.from_spec(ProjectInputSpec(**data)).generate(tmp_path)
+    env = yaml.safe_load((tmp_path / "includes" / "03_environment.yml").read_text())["Environment"]
+    assert env["WaveTrains"][0]["WaveHeight"] == 0.0
+
+
+def test_matrix_preserves_still_water_and_b01_wave_height():
+    cases = drs.expand_matrix(ROW, water_depths_m=[1020], mud_densities_kg_m3=[1500],
+                              wave_heights_m=[0, 1.5])
+    assert [case["environment"]["wave"]["height_m"] for case in cases] == [0, 1.5]
+
+
+@pytest.mark.parametrize("bad", [-1, math.nan, math.inf, -math.inf, False, "0", None])
+def test_matrix_and_edited_case_refuse_invalid_wave_heights(bad):
+    with pytest.raises(ValueError, match="height_m"):
+        drs.expand_matrix(ROW, water_depths_m=[1020], mud_densities_kg_m3=[1500],
+                          wave_heights_m=[1.5, bad])
+    case = drs.base_case_spec(ROW)
+    case["environment"]["wave"]["height_m"] = bad
+    with pytest.raises(ValueError, match="height_m"):
+        bridge_mod.to_modular_spec(case, bridge=_bridge())
+
+
 def test_matrix_wave_height_reaches_the_generated_model(tmp_path):
     case = drs.expand_matrix(ROW, water_depths_m=[1020.0], mud_densities_kg_m3=[1500.0],
                              wave_heights_m=[4.0])[0]

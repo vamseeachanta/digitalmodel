@@ -396,6 +396,7 @@ def expand_matrix(row_id: str, *, water_depths_m: list[float], mud_densities_kg_
                   directory: str | Path = DATABASE_DIR) -> list[dict[str, Any]]:
     """Water depth x mud density x wave height, last axis fastest.
 
+    Wave height may be zero for still water. Depth and mud density must be positive.
     A water depth other than the row's own sets ``structure.riser_length_m``
     to ``None``: the cited length belongs to the cited depth.
     """
@@ -405,10 +406,11 @@ def expand_matrix(row_id: str, *, water_depths_m: list[float], mud_densities_kg_
             "environment.wave.height_m": wave_heights_m}
     for name, values in axes.items():
         if not isinstance(values, (list, tuple)):
-            raise ValueError(f"{name} needs a sequence of positive values")
+            raise ValueError(f"{name} needs a sequence of values")
+        check = validate.non_negative if name == "environment.wave.height_m" else validate.positive
         for value in values:
             try:
-                validate.positive(name, value)
+                check(name, value)
             except TypeError as exc:
                 raise ValueError(str(exc)) from None
     cases = full_factorial(base, axes)
