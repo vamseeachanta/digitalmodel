@@ -103,5 +103,10 @@
     "change": "Adds tabulated_py worked by hand: synthetic ratios scaled by y_ref 0.05 m and p_ref 200 kN/m, interpolated at 0.1 m (122 kN/m), reflected at -0.1 m and held at the 120 kN/m tail. Fix F39: a number or None in place of a ratio array raised TypeError. Fix F40: a scaled knot that underflowed gave an all-zero curve or a 'not increasing' message; each is now ValueError.",
     "date": "2026-12-25",
     "revision": "U"
+  },
+  {
+    "change": "Adds tabulated_py_curves worked by hand: a synthetic softening force table interpolated at 0.03 m (4,000 N) and 0.125 m (5,500 N), converted to 2,000 Pa on a 1 m by 2 m area, two pressure curves interpolated to 6 m (3,400 and 2,800 Pa) and mirrored into an odd spring table with sensitivity 0.25 (8,500 and 7,000 N). Fix F41: a number or None in place of a curve array raised TypeError. Fix F42: a curve or geometry of the wrong class raised AttributeError or TypeError; each is now ValueError.",
+    "date": "2026-12-25",
+    "revision": "V"
   }
 ]

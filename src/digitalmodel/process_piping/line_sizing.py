@@ -149,6 +149,25 @@ def _isothermal_outlet(
     return (lo + hi) / 2
 
 
+def _finite_result(result: "LineResult") -> "LineResult":
+    """Refuse a result that overflowed a float (#7112 F13); never return inf or NaN."""
+    for name in (
+        "velocity_m_s",
+        "reynolds",
+        "friction_factor",
+        "pressure_drop_pa",
+        "outlet_pressure_pa_abs",
+        "erosional_velocity_m_s",
+    ):
+        value = getattr(result, name)
+        if value is not None and not math.isfinite(value):
+            raise ValueError(
+                f"{name} overflowed a float ({value!r}); check flow, length, K, "
+                "elevation, density, viscosity and C"
+            )
+    return result
+
+
 def evaluate_line(
     flow: Flow, *, nps: float, schedule: str, velocity_limit_m_s: float
 ) -> LineResult:
@@ -166,6 +185,8 @@ def evaluate_line(
     Outlet velocity governs the velocity check even on the low-drop branch.
     Constant viscosity, temperature and Z are assumed. Inlet or calculated
     outlet isothermal choking is rejected. No acoustic-noise prediction.
+    A result that overflows a float (an infinite or NaN velocity, Re, f,
+    pressure drop, outlet pressure or erosional velocity) raises ValueError.
 
     Two-phase: API RP 14E 1991 2.5(a) eq.(2.14), Ve=C/sqrt(rho_m) in
     ft/s and lb/ft³. The SI conversion is Ve=.3048*C/sqrt(rho/16.01846337396).
@@ -200,7 +221,7 @@ def evaluate_line(
                 "No pressure-drop, slip, solids or erosion-corrosion model.",
             )
         )
-        return LineResult(
+        return _finite_result(LineResult(
             nps,
             schedule,
             diameter,
@@ -217,7 +238,7 @@ def evaluate_line(
             velocity <= min(velocity_limit_m_s, erosional),
             tuple(notes),
             refs,
-        )
+        ))
     reynolds = flow.density_kg_m3 * velocity * diameter / flow.viscosity_pa_s
     relative_roughness = flow.roughness_m / diameter
     if relative_roughness > 0.01:
@@ -269,7 +290,7 @@ def evaluate_line(
             notes.append(
                 "K is distributed equivalent resistance; local fitting choking is not resolved."
             )
-    return LineResult(
+    return _finite_result(LineResult(
         nps,
         schedule,
         diameter,
@@ -286,7 +307,7 @@ def evaluate_line(
         velocity <= velocity_limit_m_s,
         tuple(notes),
         refs,
-    )
+    ))
 
 
 def size_line(
