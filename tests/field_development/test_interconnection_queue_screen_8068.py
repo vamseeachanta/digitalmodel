@@ -75,6 +75,26 @@ def test_headroom_flag_from_caller_capacity():
     assert short["headroom_flag"] == "exceeds headroom"
 
 
+def test_headroom_counts_other_active_types_in_the_same_county():
+    # Synthetic storage request in Alpha. The withdrawn storage and active
+    # requests in Beta and ISO-B consume none of Alpha's 500 MW in ISO-A.
+    entries = [*ENTRIES, dict(ENTRIES[4], status="active", mw=250)]
+    for same_type in (True, False):
+        out = _screen(state_or_county="Alpha", queue_entries=entries, headroom_mw=500,
+                      same_resource_type_only=same_type)
+        assert out["active_mw"] == (150 if same_type else 400)
+        assert out["remaining_headroom_mw"] == 100  # 500 - 150 solar - 250 storage
+        assert out["headroom_flag"] == "exceeds headroom"  # 120 MW requested
+        assert out["active_mw_any_type"] == 400
+
+
+def test_other_types_alone_do_not_establish_a_matching_sample():
+    out = _screen(resource_type="wind", headroom_mw=500)
+    assert out["matched_entries"] == 0
+    assert out["remaining_headroom_mw"] is None
+    assert out["headroom_flag"].startswith(NOT_ESTABLISHED)
+
+
 def test_gaps_read_not_established():
     out = _screen()
     assert out["headroom_flag"].startswith(NOT_ESTABLISHED)
@@ -132,9 +152,11 @@ def test_invalid_capacity(field, bad):
         _screen(**overrides)
 
 
-def test_overflow_in_active_mw_refused():
+@pytest.mark.parametrize("second_type", ["solar", "storage"])
+def test_overflow_in_active_mw_refused(second_type):
+    entry = dict(ENTRIES[1], mw=1e308)
     with pytest.raises(ValueError, match="active_mw"):
-        _screen(queue_entries=[dict(ENTRIES[1], mw=1e308)] * 2)
+        _screen(queue_entries=[entry, dict(entry, resource_type=second_type)])
 
 
 @pytest.mark.parametrize("bad", [None, "False", 1, math.nan])
@@ -200,6 +222,21 @@ def test_lbnl_worked_example(workbook, monkeypatch):
     )
     assert combined["active_mw"] == 4471
     assert combined["headroom_flag"].startswith(NOT_ESTABLISHED)
+
+
+def test_incomplete_hybrid_blocks_solar_headroom(workbook, monkeypatch):
+    monkeypatch.setattr(queue, "_LBNL_SHA256", hashlib.sha256(workbook.read_bytes()).hexdigest())
+    data = queue.read_lbnl_nyiso_queue(workbook, retrieval_date="2026-12-26")
+    # PR #8641 review case. Add synthetic solar alongside the fixture hybrid
+    # and the 816 + 1310 MW of wind in Kings (sheet 03 rows 14744 and 15618).
+    data["queue_entries"].append(dict(ENTRIES[3], iso="NYISO", state="NY", county="Kings", mw=100))
+    out = interconnection_queue_screen("NYISO", "Kings", 50, "Solar", headroom_mw=500, **data)
+    assert out["active_entries"] == 1
+    assert out["active_mw"] == 100
+    assert out["remaining_headroom_mw"] is None
+    assert out["headroom_flag"] == "not established: incomplete active MW"
+    assert any("incomplete" in warning for warning in out["warnings"])
+    assert out["active_mw_any_type"] == 2326  # Reported MW, excluding the unknown component.
 
 
 def test_wrong_or_truncated_edition_rejected(workbook):

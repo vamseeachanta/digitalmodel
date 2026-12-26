@@ -1,1 +1,1 @@
-- Read NYISO requests from Berkeley Lab's May 2026 queue workbook with the source file and retrieval date. The queue screen withholds headroom when no request matches or active capacity is incomplete.
+- Read NYISO requests from Berkeley Lab's May 2026 queue workbook with the source file and retrieval date. The queue screen deducts active MW across all resource types in the same ISO and state or county from headroom. It withholds the result when no request matches or any active capacity there is incomplete.

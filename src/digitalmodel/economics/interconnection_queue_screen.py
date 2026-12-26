@@ -14,9 +14,10 @@ ignored) and, by default, of the same ``resource_type``. Over that selection::
     median study duration  = median of those durations
 
 With the caller's ``headroom_mw`` (hosting or transfer capacity at the point of
-interconnection, from the caller's own study)::
+interconnection, from the caller's own study), include every active request
+in the same ISO and state or county, regardless of resource type::
 
-    remaining headroom = headroom_mw - active MW
+    remaining headroom = headroom_mw - active_mw_any_type
     flag               = "within headroom" if mw_requested <= remaining
 
 These are this screen's definitions. They are not the definitions of any
@@ -187,6 +188,12 @@ def interconnection_queue_screen(
     ``status`` (``active``, ``withdrawn`` or ``operational``) and ``queue_date``
     (YYYY-MM-DD); ``county`` and ``agreement_date`` are optional. Capacity is
     assumed complete unless the record sets ``mw_complete=False``.
+
+    ``same_resource_type_only`` filters the sample for ``active_mw``, counts,
+    withdrawal shares and study durations. Headroom requires a nonempty
+    sample and uses ``active_mw_any_type``, the reported active MW across
+    all resource types in the same ISO and place. Any incomplete active
+    request there leaves headroom not established.
     """
     region = _text("iso", iso).lower()
     place = _text("state_or_county", state_or_county).lower()
@@ -209,10 +216,13 @@ def interconnection_queue_screen(
     exited = withdrawn + sum(e["status"] == "operational" for e in matched)
     active = [e for e in matched if e["status"] == "active"]
     active_mw = _v.finite("active_mw", sum(e["mw"] for e in active))
-    incomplete = any(not e["mw_complete"] for e in active)
     durations = [
         (e["agreement_date"] - e["queue_date"]).days for e in matched if e["agreement_date"] is not None
     ]
+
+    nearby_active = [e for e in nearby if e["status"] == "active"]
+    active_mw_any_type = _v.finite("active_mw_any_type", sum(e["mw"] for e in nearby_active))
+    incomplete = any(not e["mw_complete"] for e in nearby_active)
 
     warnings: list[str] = []
     if not matched:
@@ -223,7 +233,7 @@ def interconnection_queue_screen(
         warnings.append(f"median study duration rests on {len(durations)} entries")
 
     if incomplete:
-        warnings.append("active MW is incomplete because a component capacity is unknown")
+        warnings.append("active MW across all resource types is incomplete because a component capacity is unknown")
     if headroom is None:
         remaining = None
         flag = f"{NOT_ESTABLISHED}: no headroom_mw given"
@@ -232,7 +242,7 @@ def interconnection_queue_screen(
         reason = "no matching entries" if not matched else "incomplete active MW"
         flag = f"{NOT_ESTABLISHED}: {reason}"
     else:
-        remaining = headroom - active_mw
+        remaining = headroom - active_mw_any_type
         flag = "within headroom" if requested <= remaining else "exceeds headroom"
 
     return {
@@ -241,6 +251,7 @@ def interconnection_queue_screen(
         "resource_type": resource_type.strip(),
         "mw_requested": requested,
         "nearby_entries_any_type": len(nearby),
+        "active_mw_any_type": active_mw_any_type,
         "matched_entries": len(matched),
         "active_entries": len(active),
         "active_mw": active_mw,
@@ -257,8 +268,8 @@ def interconnection_queue_screen(
         "method": (
             "Selection by ISO and state or county; withdrawal share of exited entries is "
             "withdrawn / (withdrawn + operational); study duration is agreement_date - queue_date; "
-            "remaining headroom is headroom_mw less active MW. This screen's definitions, not a "
-            "published statistic's."
+            "remaining headroom is headroom_mw less active MW across all resource types in "
+            "that ISO and place. This screen's definitions, not a published statistic's."
         ),
         "warnings": warnings,
         "notice": SCREENING_NOTICE,
