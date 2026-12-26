@@ -1,0 +1,1 @@
+- `landing_string_joints.tension_screen` takes an optional `wall_contact["trip"]` (`pick_up`, `slack_off`) with the inclined axial ledger. It applies drag by the soft-string balance of Johancsik, Friesen and Dawson (1984), screens every ledger node, and computes the slip load from a ledger without overpull (part of #7294).
