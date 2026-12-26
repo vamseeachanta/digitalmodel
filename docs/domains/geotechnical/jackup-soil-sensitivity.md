@@ -115,7 +115,7 @@ mechanisms, excluding uncertainty in the distributions or the model itself.
 ## Probability results
 
 The compact [reference outputs](../../../examples/data/jackup_soil_sensitivity/reference/)
-were generated on 2026-10-28. The manifest records the executing source and input
+were reproduced byte for byte on 2026-12-26. The manifest records the executing source and input
 digests, precise output digests, sample CSV digests, N and seed. Human-readable
 values below use one decimal place; machine-readable CSV and JSON retain
 calculation precision. The control's nonzero upper confidence bound is shown as

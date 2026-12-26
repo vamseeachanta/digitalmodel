@@ -1,6 +1,6 @@
 {
   "basis": "assumed, based on previous experience",
-  "generated_utc": "2026-10-28T17:48:26Z",
+  "generated_utc": "2026-12-26T21:48:35Z",
   "inputs": {
     "sand_over_soft.json": "5b1ccb17794f0e14ce4b3043e3a591508fd559694b4f4a70701081d21aee07f6",
     "sand_over_soft_punching.json": "1abea38b7c9be10dd0768626c119607e75ea2b2a85ba52c0111734ab751fb47b",
@@ -34,6 +34,6 @@
   "sources": {
     "examples/domains/geotechnical/jackup_soil_sensitivity.py": "4b4a328d2915ee1e17512fce4019525c8bbb2d1a4137d966974f17ad5d20b60d",
     "src/digitalmodel/geotechnical/soil_sensitivity.py": "f2fea322c22467b6a3542b1c90f67b43d6883fd61fc382a11269a68904b3d9b7",
-    "src/digitalmodel/geotechnical/spudcan.py": "a3c613cc58b610939c4a825ac10edf84e33ae756c8e573f268203948e457f50d"
+    "src/digitalmodel/geotechnical/spudcan.py": "971c0e83edd037daf90e544580fc3ca76e04709cc275879358f0a634069ecc63"
   }
 }
