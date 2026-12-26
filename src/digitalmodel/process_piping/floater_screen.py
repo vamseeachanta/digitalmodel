@@ -48,9 +48,10 @@ correlation:
   the reference draft unless a ``hydrostatic_table`` (rows of displacement,
   draft, KM_T, LCF and MCT 1 m) is given: then KM_T, LCF and MCT are
   interpolated linearly at the final displacement of each step and the sinkage
-  is the table draft difference. The tank centroid does not move with level,
-  so the result is an estimate; the wall-sided box comparator in the tests gives the
-  spread. ``ballast_time`` reports these steps, with the elapsed time at each
+  is the table draft difference. A tank's centroid stays at x_m, y_m, z_m
+  unless it has a ``centroid_table`` (liquid centroid against fill fraction,
+  from the caller's tank tables), interpolated linearly at f. The result is an
+  estimate; the wall-sided box comparator in the tests gives the spread. ``ballast_time`` reports these steps, with the elapsed time at each
   step, when it is given ``list_trim``.
 
 * ``ring_main_network``: a single-loop ring main with offtakes at several
@@ -72,6 +73,7 @@ import json
 import math
 from typing import Any
 
+from digitalmodel.common import validate as _v
 from digitalmodel.process_piping.hydraulics import (
     GRAVITY_M_S2,
     LAMINAR_LIMIT_RE,
@@ -284,6 +286,44 @@ def _table_at(table: list[dict[str, float]], disp: float) -> dict[str, float]:
     raise AssertionError("unreachable")
 
 
+CENTROID_KEYS = ("fill_fraction", "x_m", "y_m", "z_m")
+
+
+def _centroid_table(name: str, rows: object) -> list[dict[str, float]]:
+    """Rows of liquid centroid against fill fraction, from 0 to 1, strictly increasing."""
+    if not isinstance(rows, list) or len(rows) < 2:
+        raise ValueError(f"{name} must be a list of at least two rows")
+    table = []
+    for j, row in enumerate(rows):
+        missing = [k for k in CENTROID_KEYS if not isinstance(row, dict) or k not in row]
+        if missing:
+            raise ValueError(f"{name}[{j}] must give {', '.join(missing)}")
+        try:  # finite real scalars; TypeError kept as ValueError, as for the other inputs
+            table.append({k: _v.finite(f"{name}[{j}].{k}", row[k]) for k in CENTROID_KEYS})
+        except TypeError as exc:
+            raise ValueError(str(exc)) from None
+    for row, edge in ((table[0], 0.0), (table[-1], 1.0)):
+        if not math.isclose(row["fill_fraction"], edge, rel_tol=1e-9, abs_tol=1e-9):
+            raise ValueError(f"{name} must run from fill_fraction 0 to 1, "
+                             f"got {row['fill_fraction']!r} at an end")
+        row["fill_fraction"] = edge
+    if any(b["fill_fraction"] <= a["fill_fraction"] for a, b in zip(table, table[1:])):
+        raise ValueError(f"{name} fill_fraction must increase strictly")
+    return table
+
+
+def _centroid_at(tank: dict[str, Any], f: float) -> dict[str, float]:
+    if tank["centroids"] is None:
+        return {"x_m": tank["x"], "y_m": tank["y"], "z_m": tank["z"]}
+    for a, b in zip(tank["centroids"], tank["centroids"][1:]):
+        if math.isclose(f, b["fill_fraction"], rel_tol=1e-9, abs_tol=1e-12):
+            return {k: b[k] for k in CENTROID_KEYS[1:]}
+        if f < b["fill_fraction"]:
+            u = (f - a["fill_fraction"]) / (b["fill_fraction"] - a["fill_fraction"])
+            return {k: a[k] + u * (b[k] - a[k]) for k in CENTROID_KEYS[1:]}
+    raise AssertionError("unreachable: fill fractions lie in [0, 1]")
+
+
 def ballast_list_trim(
     *, hydrostatics: dict[str, float], tanks: list[dict[str, Any]],
     fill_fractions: list[float], hydrostatic_table: list[dict[str, float]] | None = None,
@@ -298,7 +338,11 @@ def ballast_list_trim(
     free_surface_inertia_m4 (transverse second moment of its free surface) and
     free_surface_inertia_long_m4 (longitudinal second moment, about the
     surface's own transverse axis, which reduces MCT for part-filled tanks).
-    Trim is positive by the stern; list is positive to starboard.
+    Instead of x_m, y_m and z_m a tank may give ``centroid_table``: at least two
+    rows of fill_fraction (0 to 1, strictly increasing; ends within 1e-9 count
+    as 0 and 1), x_m, y_m and z_m, all finite real numbers; the centroid at each
+    step is interpolated linearly in fill fraction and reported per step in
+    ``tank_centroids``. Trim is positive by the stern; list is positive to starboard.
 
     ``hydrostatic_table`` (optional) is a list of rows with displacement_t
     (strictly increasing), draft_m, km_t_m, lcf_m and mct_t_m_per_m, from the
@@ -324,16 +368,22 @@ def ballast_list_trim(
         if not isinstance(tank, dict):
             raise ValueError(f"tanks[{i}] must be a dict")
         name = str(tank.get("name", f"tank {i + 1}"))
+        rows = tank.get("centroid_table")
+        given = [k for k in ("x_m", "y_m", "z_m") if k in tank]
+        if rows is not None and given:
+            raise ValueError(f"tanks[{i}] gives centroid_table and {', '.join(given)}; give one")
         try:
             entry = {
                 "name": name,
                 "mass_full_t": _number(f"tanks[{i}].capacity_m3", tank["capacity_m3"])
                 * _number(f"tanks[{i}].density_t_m3", tank["density_t_m3"]),
                 "density": float(tank["density_t_m3"]),
-                "x": _number(f"tanks[{i}].x_m", tank["x_m"], allow_negative=True),
-                "y": _number(f"tanks[{i}].y_m", tank["y_m"], allow_negative=True),
-                "z": _number(f"tanks[{i}].z_m", tank["z_m"], allow_negative=True),
+                "centroids": None if rows is None else _centroid_table(
+                    f"tanks[{i}].centroid_table", rows),
             }
+            if rows is None:
+                entry.update({k[0]: _number(f"tanks[{i}].{k}", tank[k], allow_negative=True)
+                              for k in ("x_m", "y_m", "z_m")})
         except KeyError as exc:
             raise ValueError(f"tanks[{i}] missing {exc.args[0]}") from None
         inertia = tank.get("free_surface_inertia_m4")
@@ -359,6 +409,7 @@ def ballast_list_trim(
     steps = []
     for f in fractions:
         masses = [f * t["mass_full_t"] for t in parsed]
+        cents = [_centroid_at(t, f) for t in parsed]
         w = sum(masses)
         disp1 = disp0 + w
         if table is None:
@@ -370,8 +421,8 @@ def ballast_list_trim(
             km, lcf, mct0 = row["km_t_m"], row["lcf_m"], row["mct_t_m_per_m"]
             sinkage = row["draft_m"] - draft0
             basis = "table at the final displacement"
-        kg1 = (disp0 * h["kg_m"] + sum(m * t["z"] for m, t in zip(masses, parsed))) / disp1
-        tcg1 = (disp0 * h["tcg_m"] + sum(m * t["y"] for m, t in zip(masses, parsed))) / disp1
+        kg1 = (disp0 * h["kg_m"] + sum(m * c["z_m"] for m, c in zip(masses, cents))) / disp1
+        tcg1 = (disp0 * h["tcg_m"] + sum(m * c["y_m"] for m, c in zip(masses, cents))) / disp1
         part = 0 < f < 1
         fsc = sum(t["density"] * t["inertia"] for t in parsed
                   if part and t["inertia"] is not None) / disp1
@@ -387,9 +438,10 @@ def ballast_list_trim(
             "free_surface_correction_long_m": fs_moment_long / disp1,
             "mct_effective_t_m_per_m": mct, "sinkage_m": sinkage,
             "mass_ratio": w / disp0,
+            "tank_centroids": [{"name": t["name"], **c} for t, c in zip(parsed, cents)],
         }
         if mct > 0:
-            trim = -sum(m * (t["x"] - lcf) for m, t in zip(masses, parsed)) / mct
+            trim = -sum(m * (c["x_m"] - lcf) for m, c in zip(masses, cents)) / mct
             step["trim_change_m"] = trim
             step["trim_status"] = "estimate"
             step["draft_change_aft_m"] = sinkage + trim * lcf / length
@@ -429,7 +481,10 @@ def ballast_list_trim(
             if table is None else
             "KM_T, LCF, MCT and draft interpolated linearly in the hydrostatic_table at "
             "the final displacement; MCT on the table's own KG basis",
-            "tank centroids fixed at the given points; no shift with fill level",
+            "tank centroids fixed at the given points; no shift with fill level for "
+            "tanks without a centroid_table"
+            if any(t["centroids"] is None for t in parsed) else
+            "tank centroids interpolated linearly in fill fraction in each centroid_table",
             "longitudinal free surface reduces MCT only for tanks given "
             "free_surface_inertia_long_m4",
             "trim + by the stern, list + to starboard, x from the aft perpendicular",

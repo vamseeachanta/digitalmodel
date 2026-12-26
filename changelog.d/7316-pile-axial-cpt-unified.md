@@ -1,0 +1,1 @@
+- Pile axial capacity in sand from a CPT profile by the Unified CPT-based method (Lehane et al. 2020, Tables 4 and 5): shaft friction with the plug length and effective area ratios, base resistance at 0.1 D, compression and tension, part of #7316.
