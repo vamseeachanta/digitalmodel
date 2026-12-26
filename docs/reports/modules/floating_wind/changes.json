@@ -128,5 +128,15 @@
     "change": "Adds the full 6x6 coupling. natural_periods now returns coupled_periods_6dof: the cross terms of K and of M + A(w) that join surge-heave-pitch to sway-roll-yaw, and, when there are any, the six periods solved over all six degrees of freedom with the same iteration and assignment. On a hull with the centre of mass off both axes the six periods match independent determinant roots within 1e-6 relative. The revision V hull has no cross term, so its six periods are the block periods; the block results are unchanged.",
     "date": "2026-12-26",
     "revision": "Z"
+  },
+  {
+    "change": "Adds fowt_flexible_body: the parallel-axis combination of two synthetic parts, worked by hand, and the static deflection of a synthetic uniform tower on a hull pitched and rolled 30 deg, checked against the cantilever formulas for a uniform and a tip load. Fixes F42: combine_mass_properties returned a NaN, infinite or negative mass and centre for a NaN, infinite, boolean or negative part mass, a zero total or an infinite centre, and raised ZeroDivisionError on no parts. Fixes F43: tower_top_deflection returned zero deflection for a negative steps_per_section, raised ZeroDivisionError for zero, read True as one step or a 1 rad hull rotation and returned NaN for a NaN rotation. Each is now refused with ValueError; every accepted input gives the same result.",
+    "date": "2026-12-26",
+    "revision": "AA"
+  },
+  {
+    "change": "Records F44 in platform_cases (fixed by #8323): to_modular_spec sent any builder name other than 'iea15' to the OC4 builder, so 'orcaflex' on an OC4 case built an OC4 model without a word and 'IEA15' on the IEA case failed with a bare KeyError. A builder other than 'iea15', 'oc4' or None is now refused with ValueError; both known builders build as before.",
+    "date": "2026-12-26",
+    "revision": "AB"
   }
 ]

@@ -23,7 +23,18 @@ dictionary in OrcaFlex units (m, te, kN):
   first row is 2300 kN at zero length in the B01 row, a preloaded spring
   that no linear spring of positive unstretched length represents.
   ``initial_link_tension`` gives the table tension at the link length of
-  the generated geometry (no extrapolation outside the table).
+  the generated geometry (no extrapolation outside the table);
+* the case wave as one regular train named as in the source ('Wave 1'),
+  with the case's ``stream_function_order`` (B01: 5) written as the train's
+  ``WaveStreamFunctionOrder`` through ``environment.raw_properties``, so the
+  generator default does not stand in for it. An order is refused unless it
+  is a positive integer on a ``dean_stream`` wave;
+* the case current: reference speed, reference direction and the depth
+  profile of (depth, factor) rows, written as the generator's interpolated
+  current. The profile needs two or more rows with increasing depth,
+  non-negative factors and zero rotation, because the modular current
+  carries no rotation column. A non-zero speed without a direction and a
+  profile in the case is refused.
 
 The plan radius of the tensioner points and the top elevation are caller
 inputs (``BRIDGE_KEYS``); :func:`source_tensioner_geometry` reads them from
@@ -50,7 +61,11 @@ MODULAR_BRIDGE_GAPS = (
     "stiffness are not carried",
     "the flex joint and the LMRP and BOP are not written: the riser base is a pinned seabed "
     "anchor at the riser base height",
-    "the case wave and current are not written; only still water is written",
+    "the case wave is written as one regular train 'Wave 1' (type, height, period, heading "
+    "and, for a Dean stream wave, the stream function order); a case without an order gets "
+    "the generator's default",
+    "the current profile is written without its rotation column; a profile with a non-zero "
+    "rotation is refused",
 )
 
 
@@ -85,6 +100,51 @@ def source_tensioner_geometry(row: dict[str, Any]) -> dict[str, float]:
             "riser_base_elevation_m": elevation("Flex Joint")}
 
 
+def _current(current: dict[str, Any]) -> dict[str, Any]:
+    speed = _number("current reference_speed_m_per_s", current["reference_speed_m_per_s"])
+    if speed < 0:
+        raise ValueError(f"current reference speed {speed} m/s must not be negative")
+    direction = current.get("reference_direction_deg")
+    profile = current.get("profile_depth_m_factor_rotation_deg")
+    if direction is None or profile is None:
+        if speed != 0.0:
+            raise ValueError(f"current reference speed {speed} m/s is not written: the case holds "
+                             "no current direction and profile")
+        return {"speed": speed, "direction": 0}
+    direction = _number("current reference_direction_deg", direction)
+    if not isinstance(profile, (list, tuple)) or len(profile) < 2:
+        raise ValueError("current profile needs two or more (depth, factor, rotation) rows")
+    rows = []
+    for row in profile:
+        if not isinstance(row, (list, tuple)) or len(row) != 3:
+            raise ValueError(f"current profile row {row!r} is not (depth, factor, rotation)")
+        depth, factor, rotation = (_number("current profile value", v) for v in row)
+        if depth < 0 or factor < 0:
+            raise ValueError(f"current profile row {row!r}: depth and factor must not be negative")
+        if rotation != 0.0:
+            raise ValueError(f"current profile row {row!r}: a non-zero rotation is not written "
+                             "(the modular current carries no rotation column)")
+        if rows and depth <= rows[-1][0]:
+            raise ValueError("current profile depths must be increasing")
+        rows.append([depth, factor])
+    return {"speed": speed, "direction": direction, "profile": rows}
+
+
+def _stream_order_raw_train(wave: dict[str, Any]) -> list[dict[str, Any]] | None:
+    """Raw ``WaveTrains`` base layer carrying the case stream function order, or ``None``."""
+    if "stream_function_order" not in wave:
+        return None
+    order = wave["stream_function_order"]
+    if isinstance(order, bool) or not isinstance(order, int) or order < 1:
+        raise ValueError(f"wave stream function order must be a positive integer, got {order!r}")
+    if wave["type"] != "dean_stream":
+        raise ValueError(f"a wave stream function order applies to a dean_stream wave only, "
+                         f"not {wave['type']!r}")
+    # The generator's own defaults for a train without a raw layer, plus the order.
+    return [{"Name": "Wave 1", "WaveOrigin": [0, 0], "WaveTimeOrigin": 0,
+             "WaveStreamFunctionOrder": order}]
+
+
 def initial_link_tension(table: list[list[float]], length: float) -> float:
     """Tension (kN) at ``length`` (m) in a length-tension table, linear between rows."""
     for (x0, t0), (x1, t1) in zip(table, table[1:]):
@@ -108,7 +168,9 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
         ValueError: A bridge key is missing, unknown or not a finite number,
             the case has no riser length (a varied water depth), the riser
             base would lie below the seabed, or the generated link length
-            is outside the cited tensioner table.
+            is outside the cited tensioner table, or the case current has a
+            non-zero speed without a direction and a profile, or a profile
+            the bridge cannot write (see the module docstring).
     """
     validate_case_spec(case)
     missing = [k for k in BRIDGE_KEYS if k not in bridge]
@@ -163,6 +225,13 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
                  "z_relative_to": "End A"}],
             "length_tension": table, "damping": t["damping_kn_s_m"]})
     seg = min(b["segment_length_m"], length)
+    wave, current = env["wave"], env["current"]
+    written_current = _current(current)
+    raw_trains = _stream_order_raw_train(wave)
+    trains = [{"name": "Wave 1", "type": wave["type"],
+               "height": _number("wave height_m", wave["height_m"]),
+               "period": _number("wave period_s", wave["period_s"]),
+               "direction": _number("wave heading_deg", wave["heading_deg"])}]
     return {
         "metadata": {"name": case["case_id"],
                      "description": f"Marine drilling riser on a {s['host_type']} host",
@@ -173,8 +242,10 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
             "seabed": {"type": "flat",
                        "stiffness": {"normal": b["seabed_normal_stiffness_kn_m_m2"],
                                      "shear": b["seabed_shear_stiffness_kn_m_m2"]}},
-            "current": {"speed": 0, "direction": 0},
+            "waves": {"trains": trains},
+            "current": written_current,
             "wind": {"speed": 0, "direction": 0},
+            **({"raw_properties": {"WaveTrains": raw_trains}} if raw_trains else {}),
         },
         "riser": {
             "vessel": {"name": "Host", "type_name": "Vessel Type1",
