@@ -535,6 +535,7 @@ def energization_readiness_check(
     protection_settings_set: bool,
     as_builts: bool,
     ground_resistance_limit_ohm: float | None = None,
+    safe_work_condition_confirmed: bool = False,
 ) -> dict:
     """Screen one piece of equipment for energization readiness.
 
@@ -568,6 +569,14 @@ def energization_readiness_check(
         ``None`` screens against ``GROUND_RESISTANCE_THRESHOLD_OHM`` and the
         result names that default as its basis. A reading equal to the limit
         (within a relative 1e-9) passes.
+    safe_work_condition_confirmed:
+        Electrical equipment only: the caller confirms the NFPA 70E gate
+        returned as ``energized_work_gate`` (an electrically safe work
+        condition established and the approach boundaries posted before any
+        work inside the enclosure). The default ``False`` is not confirmed,
+        and electrical equipment is then not ready. For a mechanical type the
+        gate does not apply (``safe_work_gate_applies`` is false) and the flag
+        does not change the verdict. Accepted: ``True`` or ``False``.
     """
     if equipment_type not in _REQUIRED_RECORDS:
         raise ValueError(
@@ -583,7 +592,8 @@ def energization_readiness_check(
             f"test_records_present has unknown record names: {', '.join(unknown)}"
         )
     for name, flag in (("protection_settings_set", protection_settings_set),
-                       ("as_builts", as_builts)):
+                       ("as_builts", as_builts),
+                       ("safe_work_condition_confirmed", safe_work_condition_confirmed)):
         if not isinstance(flag, bool):
             raise ValueError(f"{name} must be true or false")
     try:
@@ -658,6 +668,19 @@ def energization_readiness_check(
             "source": ASHRAE_0,
         })
 
+    energized_work_gate = (
+        "an electrically safe work condition shall be established, and the "
+        "approach boundaries posted, before any work inside the enclosure"
+        if electrical else
+        "stored energy shall be isolated and the equipment locked out before any "
+        "work inside the enclosure"
+    )
+    if electrical and not safe_work_condition_confirmed:
+        gaps.append({
+            "gap": f"safe_work_condition: not confirmed: {energized_work_gate}",
+            "source": NFPA_70E,
+        })
+
     if electrical:
         sources.add(NFPA_70E)
 
@@ -687,6 +710,7 @@ def energization_readiness_check(
             "protection_settings_set": protection_settings_set,
             "as_builts": as_builts,
             "ground_resistance_limit_ohm": None if ground_resistance_limit_ohm is None else limit,
+            "safe_work_condition_confirmed": safe_work_condition_confirmed,
         },
         "discipline": _EQUIPMENT[equipment_type]["discipline"],
         "required_records": list(required),
@@ -695,13 +719,8 @@ def energization_readiness_check(
         "ground_resistance_limit_basis": limit_basis,
         "ready": not gaps,
         "gaps": gaps,
-        "energized_work_gate": (
-            "an electrically safe work condition shall be established, and the "
-            "approach boundaries posted, before any work inside the enclosure"
-            if electrical else
-            "stored energy shall be isolated and the equipment locked out before any "
-            "work inside the enclosure"
-        ),
+        "energized_work_gate": energized_work_gate,
+        "safe_work_gate_applies": electrical,
         "is_signoff": False,
         "not_established": not_established,
         "method_references": sorted(sources),

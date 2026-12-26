@@ -49,6 +49,29 @@ SCHEMA_VERSION = 1
 VERIFY_MARKER = "VERIFY AGAINST SOURCE before use in a deliverable"
 
 
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """Safe loader that refuses a mapping key written twice (F8, #7993)."""
+
+
+def _unique_mapping(loader: _UniqueKeyLoader, node: yaml.MappingNode, deep: bool = False) -> dict:
+    loader.flatten_mapping(node)
+    seen: set = set()
+    for key_node, _ in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        if key in seen:
+            raise ValueError(
+                f"foam criteria library: duplicate key '{key}' "
+                f"(line {key_node.start_mark.line + 1})"
+            )
+        seen.add(key)
+    return loader.construct_mapping(node, deep=deep)
+
+
+_UniqueKeyLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_mapping
+)
+
+
 @dataclass(frozen=True)
 class LibraryEntry:
     """One validated library row: cited criterion + selection metadata."""
@@ -69,7 +92,7 @@ def load_criteria_library(path: Path | None = None) -> dict[str, LibraryEntry]:
     library_path = LIBRARY_PATH if path is None else Path(path)
     if not library_path.is_file():
         raise FileNotFoundError(f"foam criteria library not found: {library_path}")
-    payload = yaml.safe_load(library_path.read_text(encoding="utf-8"))
+    payload = yaml.load(library_path.read_text(encoding="utf-8"), Loader=_UniqueKeyLoader)
     if not isinstance(payload, dict):
         raise ValueError(f"foam criteria library must be a mapping: {library_path}")
     version = payload.get("schema_version")
@@ -126,7 +149,7 @@ def _entry(key: str, item: Any, library_path: Path) -> LibraryEntry:
         raise ValueError(
             f"{label}.citation is required (mapping with standard, edition, clause)"
         )
-    note = _clean(citation_cfg.get("note", ""))
+    note = _clean(citation_cfg.get("note") or "")
     if verify:
         note = f"{note} [{VERIFY_MARKER}]" if note else f"[{VERIFY_MARKER}]"
     try:
@@ -138,10 +161,8 @@ def _entry(key: str, item: Any, library_path: Path) -> LibraryEntry:
         )
         criterion = FoamCriterion(
             key=key,
-            application_rate_lpm_per_m2=float(
-                _req(item, "application_rate_lpm_per_m2", label)
-            ),
-            discharge_time_min=float(_req(item, "discharge_time_min", label)),
+            application_rate_lpm_per_m2=_number(item, "application_rate_lpm_per_m2", label),
+            discharge_time_min=_number(item, "discharge_time_min", label),
             citation=citation,
         )
     except (TypeError, ValueError) as exc:
@@ -162,6 +183,14 @@ def _req(item: dict, name: str, label: str) -> Any:
     if value is None:
         raise ValueError(f"{label}.{name} is required")
     return value
+
+
+def _number(item: dict, name: str, label: str) -> float:
+    """A YAML int or float; a boolean or a quoted string is refused (F9, #7993)."""
+    value = _req(item, name, label)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{label}.{name} must be a number, got {value!r}")
+    return float(value)
 
 
 def _clean(value: Any) -> str:

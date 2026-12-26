@@ -187,19 +187,28 @@ def test_filter_without_psd_column_still_works():
         -4.0,
         np.inf,
         -np.inf,
-        np.timedelta64(4, "ns"),
     ],
-    ids=["computed-nan", "nan", "negative", "inf", "neg-inf", "timedelta64"],
+    ids=["computed-nan", "nan", "negative", "inf", "neg-inf"],
 )
 def test_invalid_sampling_rate_raises(fs):
     # NaN fs once gave NaN frequencies with finite magnitudes, and a
     # filter-then-inverse returned all zeros; main raised IndexError.
     analyzer = SpectralAnalyzer(sampling_rate=fs)
-    with pytest.raises(ValueError, match="positive and finite"):
+    with pytest.raises(ValueError, match="sampling_rate must be finite"):
         analyzer.compute_psd([1.0, -1.0, 1.0, -1.0], method="fft", detrend="none")
 
 
-@pytest.mark.parametrize("fs", [4, np.int32(4), np.float32(4.0), "4"])
+@pytest.mark.parametrize("fs", [np.timedelta64(4, "ns"), "4"], ids=["timedelta64", "text"])
+def test_non_real_sampling_rate_raises_type_error(fs):
+    # np.timedelta64 is a NumPy integer and float() reads its raw tick
+    # count; text is not a number. Both are refused as validate.positive
+    # refuses them (#6095 moved timedelta64 from ValueError to TypeError).
+    analyzer = SpectralAnalyzer(sampling_rate=fs)
+    with pytest.raises(TypeError, match="sampling_rate must be a real scalar"):
+        analyzer.compute_psd([1.0, -1.0, 1.0, -1.0], method="fft", detrend="none")
+
+
+@pytest.mark.parametrize("fs", [4, np.int32(4), np.float32(4.0)])
 def test_valid_sampling_rate_types_accepted(fs):
     s = SpectralAnalyzer(sampling_rate=fs).compute_psd(
         [1.0, -1.0, 1.0, -1.0], method="fft", detrend="none"

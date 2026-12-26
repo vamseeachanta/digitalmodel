@@ -1410,7 +1410,7 @@ The following documents were found by `rg -l -i "catenary.riser|catenary_riser" 
 - [docs/domains/offshore-engineering/riser-fatigue-fundamentals.md:L1-L131].
 - [docs/session-handoffs/2026-10-12-catenary-canonicalization.md:L1-L32].
 - [docs/domains/risers/scr-slwr-coverage-2026-10.md:L1-L289].
-- [docs/domains/catenary/catenary_usage_analysis.md:L1-L684].
+- [docs/domains/catenary/catenary_usage_analysis.md:L1-L49].
 - [docs/domains/catenary/catenary_consolidation_plan.md:L1-L1036].
 - [docs/domains/catenary/CATENARY_CONSOLIDATION_EXECUTIVE_SUMMARY.md:L1-L349].
 - [docs/domains/infrastructure/SKILL_VERSIONING.md:L1-L431].

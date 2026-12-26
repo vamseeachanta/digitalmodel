@@ -9,7 +9,7 @@
   "generator": "scripts/reports/build_process_piping_module_report.py",
   "generator_sha256": "5dd409b12a6cd6106ed61921c3ec1168d4cfdeeb3b313624398c69ae6d102ee0",
   "kit": "scripts/reports/module_report_kit.py",
-  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
+  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "76e86dfc135cb53decae8bab6e4367a05fe1b9e2",
   "schema_version": 1,
   "sources": {
