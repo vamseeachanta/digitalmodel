@@ -1908,6 +1908,7 @@ tests = [
   "tests/fatigue/test_weld_classification.py",
   "tests/fatigue/test_weld_fatigue_quickcheck.py",
   "tests/fatigue/test_woehler_fitting.py",
+  "tests/lifting_lug/test_padeye_design_space.py",
   "tests/structural/analysis/test_f101_combined_form_review.py",
   "tests/structural/analysis/test_wall_thickness_geometry_finite.py",
   "tests/structural/analysis/wall_thickness_codes/test_api_rp_1111.py",
@@ -2469,6 +2470,7 @@ tests = [
   "tests/infrastructure/",
   "tests/installation/",
   "tests/integration/",
+  "tests/lifting_lug/",
   "tests/marine_ops/",
   "tests/materials/",
   "tests/motion_forecast/",
@@ -2601,6 +2603,7 @@ tests = [
   "tests/infrastructure/",
   "tests/installation/",
   "tests/integration/",
+  "tests/lifting_lug/",
   "tests/marine_ops/",
   "tests/materials/",
   "tests/motion_forecast/",
@@ -4076,6 +4079,7 @@ tests = [
   "tests/installation/test_installation_pamphlet.py",
   "tests/installation/test_pamphlet_confidentiality.py",
   "tests/integration/",
+  "tests/lifting_lug/",
   "tests/marine_ops/fowt_quasi_static/test_report.py",
   "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py",
   "tests/marine_ops/marine_engineering/test_cathodic_protection_dnv.py",
@@ -6096,6 +6100,7 @@ tests = [
 
 [sources."src/digitalmodel/lifting_lug/"]
 tests = [
+  "tests/lifting_lug/",
   "tests/workflows/test_durable_workflows.py",
   "tests/workflows/test_lifting_lug_design.py",
   "tests/workflows/test_welded_padeye_study.py",
