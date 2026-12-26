@@ -320,6 +320,14 @@ functions:
     expected: 65.06172035169753
     source: website parity, box_hydro_coefficients "digitalmodel #7737 golden case 1, 6 x 4 x 0.5 m box, solid (the tool example)", added_mass_z_te (aceengineer-website#586, digitalmodel ae139fbd); the heave added mass A_z of golden case 1, 65.06172 te in tests/hydrodynamics/test_box_hydro_coefficients.py::GOLDEN (DNV-RP-H103 (April 2011) Table A-2 with the 4.6.3.3 lambda correction; digitalmodel#7737)
 
+  - path: digitalmodel.thermal.chilled_water_plant.chilled_water_plant_screen
+    tool: chilled_water_plant_screen
+    tool_file: mcp-server/tools/chilled-water-plant-screen.js
+    parameters: [it_load_kw, supply_c, return_c, chiller_capacity_kw, redundancy, pump_capacity_m3_s, velocity_limit_m_s, candidate_bores_m, main, fixed_head_m, pump_efficiency, non_it_load_kw, branch, delta_t_range_k, pump_redundancy]
+    output: pump_head_m
+    expected: 17.44754202313318
+    source: website parity, chilled_water_plant_screen "Synthetic 1 MW hall, 7 to 13 degC, 350 kW chillers N+1, fixed f = 0.02 on a 200 m main (the tool example; digitalmodel test BASE)" (aceengineer-website#652, digitalmodel 71aa4269); by hand, water at the 10 degC mean from the engine's property table (999.702 kg/m3, 4195.16 J/kg K), m = 1000 kW / (4.19516 x 6 K) = 39.7283 kg/s, Q = 0.0397402 m3/s, 0.2 m bore at 1.26497 m/s, friction 0.02 x 200 / 0.2 x v^2 / 2g = 1.63169 m, minor 10 x v^2 / 2g = 0.81585 m, head 15 + 2.44754 = 17.44754 m; the call also checks 3 of 4 chillers and the shaft power rho g Q H / 0.75 = 9063.46 W. Hand arithmetic, not a published hydronic worked example (not established, digitalmodel#8043)
+
   - path: digitalmodel.subsea.pipeline.cover_screen.buried_pipe_cover_screen
     tool: buried_pipe_cover_screen
     tool_file: mcp-server/tools/buried-pipe-cover-screen.js
@@ -327,6 +335,14 @@ functions:
     output: overburden_block_n_per_m
     expected: 7091.427066177871
     source: website parity, buried_pipe_cover_screen "digitalmodel #7717 test case with a factor of 1.0 and a 6 kN/m demand (the tool example)" (aceengineer-website tests/parity/mcp-parity/buried_pipe_cover_screen.json first case); by hand, the block of pipe width from the springline up, D (H + D/2) - pi D^2/8 with H = 1.3 m of cover (0.3 m sand at 9000 N/m3 and 1.0 m rock at 11000 N/m3) is 0.5 (0.55 x 9000 + 1.0 x 11000) - (pi 0.25/8) x 9000 = 7975 - 883.57 = 7091.43 N/m
+
+  - path: digitalmodel.power.protection.arc_flash.arc_flash_incident_energy_lee
+    tool: arc_flash_incident_energy_lee
+    tool_file: mcp-server/tools/arc-flash-incident-energy-lee.js
+    parameters: [system_voltage_kv, bolted_fault_current_ka, clearing_time_s, working_distance_mm, boundary_energy_cal_per_cm2]
+    output: incident_energy_j_per_cm2
+    expected: 176.76493686320705
+    source: website parity, arc_flash_incident_energy_lee "hand-worked case of digitalmodel test_arc_flash_lee_8056.py (the tool example)" (digitalmodel 48796ee8); by hand, Ralph Lee (1982) E = 2.142e6 x 34.5 kV x 20 kA x 0.1 s / 914.4^2 mm2 = 176.765 J/cm2 (42.248 cal/cm2 at 4.184 J/cal); the call also checks the boundary sqrt(2.142e6 x 34.5 x 20 x 0.1 / 5.0208) = 5425.60 mm at 1.2 cal/cm2, and that 34.5 kV lies outside the IEEE 1584-2018 voltage range (digitalmodel#8056)
 
   - path: digitalmodel.specialized.manufacturing.tolerance_stackup.tolerance_stackup_1d
     tool: tolerance_stackup_1d

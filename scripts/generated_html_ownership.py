@@ -105,6 +105,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_well_barriers_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_seismic_module_report.py": (
+        "renders the seismic analysis under docs/reports/modules/seismic, "
+        "not docs/api; tests/reporting/test_seismic_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_signal_processing_module_report.py": (
         "renders the signal-processing core rainflow and spectral analysis under "
         "docs/reports/modules/signal_processing, not docs/api; "
@@ -169,6 +174,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the jumper installation load-screen analysis under "
         "docs/reports/modules/jumper_installation, not docs/api; "
         "tests/reporting/test_jumper_installation_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_vessel_db_module_report.py": (
+        "renders the vessel_db mass-properties analysis under "
+        "docs/reports/modules/vessel_db, not docs/api; "
+        "tests/reporting/test_vessel_db_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_pipe_cross_section_module_report.py": (
@@ -260,6 +271,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_hull_wastage_screen_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_rao_analysis_module_report.py": (
+        "renders the RAO-analysis check review under "
+        "docs/reports/modules/rao_analysis, not docs/api; "
+        "tests/reporting/test_rao_analysis_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_reservoir_module_report.py": (
         "renders the reservoir analysis under docs/reports/modules/reservoir, "
         "not docs/api; tests/reporting/test_reservoir_module_report.py verifies "
@@ -283,6 +300,11 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/reports/build_riser_study_module_report.py": (
         "renders the riser_study analysis under docs/reports/modules/riser_study, "
         "not docs/api; tests/reporting/test_riser_study_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_technical_safety_module_report.py": (
+        "renders the technical_safety analysis under docs/reports/modules/technical_safety, "
+        "not docs/api; tests/reporting/test_technical_safety_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_thermal_module_report.py": (
@@ -329,6 +351,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the BEMRosetta analysis under docs/reports/modules/bemrosetta, "
         "not docs/api; tests/reporting/test_bemrosetta_module_report.py verifies "
         "byte reproduction, digest bindings and independent values"
+    ),
+    "scripts/reports/build_wind_energy_module_report.py": (
+        "renders the wind_energy physics-layer analysis under docs/reports/modules/wind_energy, "
+        "not docs/api; tests/reporting/test_wind_energy_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_aqwa_module_report.py": (
         "renders the AQWA analysis under docs/reports/modules/aqwa, "

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "slice", "source_of_entries", "checked", "limits", "sources", "static_array_cable_33kv", "dynamic_cable_66kv", "layer_buildups", "stiffness_derivation_summary"],
+  "required": ["schema_version", "slice", "source_of_entries", "checked", "limits", "sources", "static_array_cable_33kv", "dynamic_cable_66kv", "reference_cable_66kv", "layer_buildups", "stiffness_derivation_summary"],
   "properties": {
     "schema_version": {"const": 1},
     "slice": {"const": "first slice: power cables and what was read"},
@@ -27,6 +27,38 @@
         "armour_caveat": {"$ref": "#/$defs/statement"}
       }
     },
+    "reference_cable_66kv": {
+      "type": "object", "additionalProperties": false,
+      "required": ["descriptor", "source_id", "locator", "conductor_mm2", "armour_wire_diameter_mm", "properties", "with_buoyancy_modules", "bending_stiffness"],
+      "properties": {
+        "descriptor": {"$ref": "#/$defs/statement"},
+        "source_id": {"$ref": "#/$defs/source_id"},
+        "locator": {"$ref": "#/$defs/text"},
+        "conductor_mm2": {"$ref": "#/$defs/positive"},
+        "armour_wire_diameter_mm": {"$ref": "#/$defs/positive"},
+        "properties": {
+          "type": "object", "additionalProperties": false,
+          "required": ["outer_diameter", "weight_in_air", "torsional_stiffness", "conductor_plastic_limit_curvature", "minimum_bend_radius", "conductor_plastic_limit_tension"],
+          "properties": {
+            "outer_diameter": {"$ref": "#/$defs/ref_value"},
+            "weight_in_air": {"$ref": "#/$defs/ref_value"},
+            "torsional_stiffness": {"$ref": "#/$defs/ref_value"},
+            "conductor_plastic_limit_curvature": {"$ref": "#/$defs/ref_value"},
+            "minimum_bend_radius": {"$ref": "#/$defs/ref_value"},
+            "conductor_plastic_limit_tension": {"$ref": "#/$defs/ref_value"}
+          }
+        },
+        "with_buoyancy_modules": {
+          "type": "object", "additionalProperties": false,
+          "required": ["outer_diameter", "weight_in_air"],
+          "properties": {
+            "outer_diameter": {"$ref": "#/$defs/ref_value"},
+            "weight_in_air": {"$ref": "#/$defs/ref_value"}
+          }
+        },
+        "bending_stiffness": {"$ref": "#/$defs/statement"}
+      }
+    },
     "layer_buildups": {
       "type": "object", "additionalProperties": false,
       "required": ["three_core_array_cable", "bonded_hose", "static_versus_dynamic", "working_load_limit_ratios"],
@@ -40,6 +72,17 @@
     "stiffness_derivation_summary": {"type": "array", "minItems": 6, "maxItems": 6, "items": {"$ref": "#/$defs/statement"}}
   },
   "$defs": {
+    "ref_value": {
+      "type": "object", "additionalProperties": false,
+      "required": ["value", "unit", "source_id", "locator", "basis"],
+      "properties": {
+        "value": {"$ref": "#/$defs/positive"},
+        "unit": {"enum": ["mm", "N/m", "kN.m2", "1/m", "m", "kN"]},
+        "source_id": {"$ref": "#/$defs/source_id"},
+        "locator": {"$ref": "#/$defs/text"},
+        "basis": {"$ref": "#/$defs/text"}
+      }
+    },
     "text": {"type": "string", "minLength": 1, "pattern": "\\S"},
     "source_id": {"type": "integer", "minimum": 1, "maximum": 16},
     "source_ids": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/source_id"}},
