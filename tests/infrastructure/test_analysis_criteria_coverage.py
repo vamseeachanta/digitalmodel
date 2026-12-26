@@ -117,7 +117,7 @@ def test_orcaflex_mooring_tension_iteration_is_enumerated(register):
     assert sub in enumerated_roots(register)
     rows = {row["module"]: row for row in register["rows"]}
     row = rows[sub + "/tension_analyzer.py"]
-    assert row["class"] == "gap" and row["follow_up"] > 0, row
+    assert row["class"] == "shared-operator", row
     assert "def line_converged(" in (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
 
 

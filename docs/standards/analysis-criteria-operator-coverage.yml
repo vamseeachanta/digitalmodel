@@ -222,9 +222,8 @@ rows:
       the module. The deck test checks the signed error only, at the reference and at
       1.02 times it (tests/ansys/test_nafems_le1_deck.py:101-102).
   - module: src/digitalmodel/solvers/orcaflex/mooring_tension_iteration/tension_analyzer.py
-    line: 89
+    line: 130
     operator: >-
-      abs(T - T_target) / T_target * 100 <= tolerance or abs(T - T_target) <=
-      min_tolerance_kn (local relative error in %, local absolute residual in kN)
-    class: gap
-    follow_up: 8173
+      Criterion(operator=relative_error, comparator=<=) or
+      Criterion(operator=absolute_residual, comparator=<=) per line (closed #8173 in #8179)
+    class: shared-operator
