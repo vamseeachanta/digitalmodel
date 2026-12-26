@@ -320,3 +320,148 @@ def test_fittings_factors_built_to_unity_count_as_unity():
     assert core().liquid_critical_drop_with_fittings(100, 10, unity, unity, 0.9) == 91
     with pytest.raises(ValueError):
         core().liquid_critical_drop_with_fittings(100, 10, 1 + 1e-6, 1, 0.9)
+
+
+# Fp and FLP from attached-fitting coefficients, issue #2003.
+# Fisher (2013), ch. 3 pp. 3-4–3-5: Fp = [1 + (SK/N2)(Cv/d**2)**2]**-0.5,
+# FLP = [(KI/N2)(Cv/d**2)**2 + 1/FL**2]**-0.5, KI = K1 + KB1, KB = 1 - (d/D)**4,
+# reducer K1 = 0.5(1 - d**2/D**2)**2, K2 = 1.0(1 - d**2/D**2)**2; N2 = 890 for
+# inches (Table 3-2, p. 3-2). Worked example pp. 3-6–3-7 (NPS 3, 4 valves in
+# NPS 8 line, Cv 121, 203, 121.7) reports SK 1.11, 0.84 and Fp 0.90, 0.93, 0.97.
+def test_reducer_coefficients_match_source_example():
+    """NPS 3 in NPS 8: 1.5*(55/64)**2 = 4537.5/4096; NPS 4: 1.5*(3/4)**2 = 0.84375."""
+    k = core().reducer_resistance_coefficient
+    assert k(3, 8, "inlet") + k(3, 8, "outlet") == pytest.approx(4537.5 / 4096, rel=1e-12)
+    assert k(4, 8, "inlet") == 0.28125 and k(4, 8, "outlet") == 0.5625
+    assert round(k(3, 8, "inlet") + k(3, 8, "outlet"), 2) == 1.11
+    assert round(k(4, 8, "inlet") + k(4, 8, "outlet"), 2) == 0.84
+
+
+def test_bernoulli_coefficient_hand_values():
+    """1 - (4/8)**4 = 0.9375; equal sizes give 0; d=0.1+0.2, D=0.3 counts as equal."""
+    assert core().bernoulli_coefficient(4, 8) == 0.9375
+    assert core().bernoulli_coefficient(8, 8) == 0
+    assert core().bernoulli_coefficient(0.1 + 0.2, 0.3) == 0
+    assert core().reducer_resistance_coefficient(0.1 + 0.2, 0.3, "outlet") == 0
+
+
+@pytest.mark.parametrize("valve, cv, expected", [
+    (3, 121, 0.90),    # SK=4537.5/4096: 1/sqrt(1 + SK*(121/9)**2/890) = 0.9035
+    (4, 203, 0.93),    # SK=0.84375: 1/sqrt(1 + 0.84375*(203/16)**2/890) = 0.9315
+    (4, 121.7, 0.97),  # 1/sqrt(1 + 0.84375*(121.7/16)**2/890) = 0.9737
+])
+def test_piping_geometry_factor_matches_source_example(valve, cv, expected):
+    k = core().reducer_resistance_coefficient
+    sum_k = k(valve, 8, "inlet") + k(valve, 8, "outlet")
+    fp = core().piping_geometry_factor(sum_k, cv, valve)
+    x = sum_k * (cv / valve**2) ** 2 / 890
+    assert fp == pytest.approx(1 / math.sqrt(1 + x), rel=1e-12)
+    assert round(fp, 2) == expected
+
+
+def test_piping_geometry_factor_hand_value_and_no_fittings():
+    """SK=4.45, Cv/d**2=10: 4.45*100/890 = 0.5, Fp = 1/sqrt(1.5); SK=0 gives 1."""
+    assert core().piping_geometry_factor(4.45, 40, 2) == pytest.approx(
+        1 / math.sqrt(1.5), rel=1e-12)
+    assert core().piping_geometry_factor(0, 40, 2) == 1
+
+
+def test_combined_recovery_factor_hand_values():
+    """KI=4.45, Cv/d**2=10, FL=0.8: 0.8/sqrt(1 + 0.64*0.5) = 0.8/sqrt(1.32)."""
+    flp = core().combined_recovery_factor(0.8, 4.45, 40, 2)
+    assert flp == pytest.approx(0.8 / math.sqrt(1.32), rel=1e-12)
+    # Source form [(KI/N2)(Cv/d**2)**2 + 1/FL**2]**-0.5 = [0.5 + 1.5625]**-0.5.
+    assert flp == pytest.approx(2.0625 ** -0.5, rel=1e-12)
+    assert core().combined_recovery_factor(0.8, 0, 40, 2) == 0.8  # KI=0: FLP=FL
+    assert core().combined_recovery_factor(1, 0, 40, 2) == 1
+
+
+def test_derived_factors_feed_fittings_drop():
+    """NPS 4 in NPS 8, Cv 203, FL 0.9: KI = 0.28125 + 0.9375 = 1.21875."""
+    pc = core()
+    ki = pc.reducer_resistance_coefficient(4, 8, "inlet") + pc.bernoulli_coefficient(4, 8)
+    assert ki == 1.21875
+    flp = pc.combined_recovery_factor(0.9, ki, 203, 4)
+    expected_flp = (1.21875 * (203 / 16) ** 2 / 890 + 1 / 0.81) ** -0.5
+    assert flp == pytest.approx(expected_flp, rel=1e-12)
+    assert round(flp, 4) == 0.829
+    fp = pc.piping_geometry_factor(0.84375, 203, 4)
+    drop = pc.liquid_critical_drop_with_fittings(100, 10, flp, fp, 0.9)
+    assert drop == pytest.approx((flp / fp) ** 2 * 91, rel=1e-12)
+
+
+FITTING_GOOD = {
+    "reducer_resistance_coefficient": (3.0, 8.0, "inlet"),
+    "bernoulli_coefficient": (3.0, 8.0),
+    "piping_geometry_factor": (1.0, 40.0, 2.0),
+    "combined_recovery_factor": (0.8, 1.0, 40.0, 2.0),
+}
+FITTING_CASES = [(f, i) for f, args in FITTING_GOOD.items() for i, v in enumerate(args)
+                 if not isinstance(v, str)]
+NON_REAL = [True, np.bool_(True), None, 1 + 0j, "1", np.timedelta64(1, "s"),
+            np.datetime64("2026-01-01"), np.ma.masked]
+
+
+def _fitting_call(func, index, value):
+    args = list(FITTING_GOOD[func])
+    args[index] = value
+    return getattr(core(), func)(*args)
+
+
+@pytest.mark.parametrize(("func", "index"), FITTING_CASES)
+@pytest.mark.parametrize("value", NON_REAL, ids=repr)
+def test_fitting_factor_helpers_refuse_non_real_inputs(func, index, value):
+    with pytest.raises(TypeError):
+        _fitting_call(func, index, value)
+
+
+@pytest.mark.parametrize(("func", "index"), FITTING_CASES)
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf, -1.0], ids=repr)
+def test_fitting_factor_helpers_refuse_nonfinite_or_negative(func, index, value):
+    with pytest.raises(ValueError):
+        _fitting_call(func, index, value)
+
+
+@pytest.mark.parametrize("func, args", [
+    ("reducer_resistance_coefficient", (8, 4, "inlet")),  # pipe below valve
+    ("reducer_resistance_coefficient", (3, 3 * (1 - 1e-6), "outlet")),
+    ("reducer_resistance_coefficient", (3, 8, "middle")),
+    ("bernoulli_coefficient", (8, 4)),
+    ("bernoulli_coefficient", (0, 8)),
+    ("piping_geometry_factor", (1, 0, 2)),
+    ("piping_geometry_factor", (1, 40, 0)),
+    ("combined_recovery_factor", (0, 1, 40, 2)),
+    ("combined_recovery_factor", (1.01, 1, 40, 2)),
+])
+def test_fitting_factor_helpers_refuse_out_of_domain(func, args):
+    with pytest.raises(ValueError):
+        getattr(core(), func)(*args)
+
+
+@pytest.mark.parametrize("position", [None, 1, b"inlet"])
+def test_reducer_position_must_be_text(position):
+    with pytest.raises(TypeError):
+        core().reducer_resistance_coefficient(3, 8, position)
+
+
+def test_fitting_factor_helpers_accept_numpy_scalars_and_unity_edge():
+    pc = core()
+    assert pc.bernoulli_coefficient(np.int32(4), np.int64(8)) == 0.9375
+    assert pc.piping_geometry_factor(np.float32(0), np.int32(40), np.int16(2)) == 1
+    unity = 0.33 + 0.56 + 0.11  # one rounding step above 1 counts as FL = 1
+    assert pc.combined_recovery_factor(unity, 0, 40, 2) == 1
+    from digitalmodel.subsea import trees
+    for name in ("reducer_resistance_coefficient", "bernoulli_coefficient",
+                 "piping_geometry_factor", "combined_recovery_factor"):
+        assert name in trees.__all__ and getattr(trees, name) is getattr(pc, name)
+
+
+def test_fitting_factor_helpers_extreme_magnitudes():
+    """SK=0 with Cv/d**2 = 1e300/1e-200**2 stays Fp = 1; an underflowing Fp raises."""
+    pc = core()
+    assert pc.piping_geometry_factor(0, 1e300, 1e-200) == 1
+    assert pc.combined_recovery_factor(0.8, 0, 1e300, 1e-200) == 0.8
+    with pytest.raises(ValueError):
+        pc.piping_geometry_factor(1, 1e300, 1e-200)
+    with pytest.raises(ValueError):
+        pc.combined_recovery_factor(0.8, 1, 1e300, 1e-200)
