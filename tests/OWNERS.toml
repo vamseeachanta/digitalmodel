@@ -1938,6 +1938,7 @@ tests = [
   "tests/structural/fatigue/test_rainflow_independent_histories.py",
   "tests/structural/fatigue/test_reliability_benchmark.py",
   "tests/structural/fatigue/test_scatter_fatigue.py",
+  "tests/structural/fatigue/test_sn_calculation_inputs.py",
   "tests/structural/fatigue/test_sn_comparison_report.py",
   "tests/structural/fatigue/test_sn_curves.py",
   "tests/structural/fatigue/test_sn_curves_new.py",

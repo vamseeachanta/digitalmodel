@@ -33,5 +33,10 @@
     "change": "Reviewed source revision moved to 3dc40ba (#4275 item U3). Response PSD calculations interpolate array power gains from the input grid and reject duplicate input frequencies, invalid transfer function values and nonfinite results. No report result changed.",
     "date": "2026-12-26",
     "revision": "G"
+  },
+  {
+    "change": "Reviewed source revision moved to 1acc717 (audit 037). S-N curves preserve unsigned slopes, validate inputs and handle the Gerber and Walker limits. No report result changed.",
+    "date": "2026-12-26",
+    "revision": "H"
   }
 ]
