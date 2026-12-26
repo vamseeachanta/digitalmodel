@@ -1,0 +1,1 @@
+- Geotechnical module report revision J works `pipeline_scour` by hand: the published example, current-only and waves-only equilibrium scour; open finding F25 records the steps of the source fit at m = 0.4 and 0.7 (#7103).

@@ -23,7 +23,7 @@ NPS × schedule × grade → a `LinePipe` carrying geometry, the `MaterialGrade`
 
 Weight is computed as metal area × density (7850 kg/m³, the matrix default),
 which reproduces ASME B36.10M's weight column. The closed form is
-`w = 10.68 · t · (OD − t)` lb/ft. Validated against published ASME B36.10M
+`w = 10.691 · t · (OD − t)` lb/ft (from the 7850 kg/m³ density; corrected from 10.68 in #7119). Validated against published ASME B36.10M
 plain-end weights (tolerance 0.3 %, since the formula is exact and the published
 column is rounded):
 

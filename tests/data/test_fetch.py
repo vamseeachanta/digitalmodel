@@ -333,3 +333,76 @@ def test_git_metadata_aliases_rejected_before_io(fetch_module, monkeypatch, path
 def test_nonmetadata_names_remain_unchanged(fetch_module, path):
     """Alias comparison must not rewrite or broadly reject payload names."""
     assert str(fetch_module.manifest_path(path)) == path
+
+
+def test_transfer_timeout_is_distinct_from_unreachable(fetch_module, store_case, monkeypatch):
+    """#2554: outlasting the 120 s transfer budget is not a connection failure."""
+    root, _, store_id, _ = store_case
+    monkeypatch.delenv("ACE_DATA_ROOT")
+    monkeypatch.setenv("ACE_DATA_REMOTE", "store-role:archive")
+
+    def slow(command, **kwargs):
+        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+    monkeypatch.setattr(fetch_module.subprocess, "run", slow)
+    with pytest.raises(fetch_module.StoreTransferTimeout, match="did not finish within 120 s"):
+        fetch_module.fetch_row(root, fetch_module.select_rows(fetch_module.read_manifest(root), store_id)[0])
+    # Still a StoreUnavailable, so store_data tests keep skipping rather than failing.
+    assert issubclass(fetch_module.StoreTransferTimeout, fetch_module.StoreUnavailable)
+
+
+def test_scp_runs_in_c_locale(fetch_module, store_case, monkeypatch):
+    """#2554: a translated scp message would escape the English network-error list."""
+    root, _, store_id, payload = store_case
+    monkeypatch.delenv("ACE_DATA_ROOT")
+    monkeypatch.setenv("ACE_DATA_REMOTE", "store-role:archive")
+    monkeypatch.setenv("LANG", "de_DE.UTF-8")
+    monkeypatch.setenv("LC_ALL", "de_DE.UTF-8")
+    monkeypatch.setenv("LANGUAGE", "de")
+    monkeypatch.setenv("LC_MESSAGES", "de_DE.UTF-8")
+    seen = {}
+
+    def transfer(command, **kwargs):
+        seen.update(kwargs["env"])
+        Path(command[-1]).write_bytes(payload)
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(fetch_module.subprocess, "run", transfer)
+    assert fetch_module.main([store_id], repo_root=root) == 0
+    assert seen["LC_ALL"] == "C" and seen["LANG"] == "C"
+    assert "LANGUAGE" not in seen and "LC_MESSAGES" not in seen
+    assert seen["ACE_DATA_REMOTE"] == "store-role:archive"
+
+
+def test_verified_existing_file_is_reused(fetch_module, store_case, monkeypatch, capsys):
+    """A destination whose size and SHA-256 match is kept without a transfer (#2554)."""
+    root, _, store_id, payload = store_case
+    target = root / "data/sample.dat"
+    target.write_bytes(payload)
+    before = target.stat()
+
+    def no_transfer(row, staged):
+        raise AssertionError("store must not be contacted for a verified file")
+
+    monkeypatch.setattr(fetch_module, "stage_blob", no_transfer)
+    assert fetch_module.main([store_id], repo_root=root) == 0
+    after = target.stat()
+    assert (after.st_ino, after.st_mtime_ns) == (before.st_ino, before.st_mtime_ns)
+    assert "Kept, already present" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("existing", [b"stored payloaD\n", b"stored payload\n\n", b""])
+def test_mismatched_existing_file_is_replaced(fetch_module, store_case, existing):
+    """Same-size different bytes, a longer file and an empty file are all refetched."""
+    root, _, store_id, payload = store_case
+    target = root / "data/sample.dat"
+    target.write_bytes(existing)
+    assert fetch_module.main([store_id], repo_root=root) == 0
+    assert target.read_bytes() == payload
+
+
+def test_existing_directory_is_not_reused(fetch_module, store_case):
+    root, _, store_id, _ = store_case
+    (root / "data/sample.dat").mkdir()
+    assert fetch_module.main([store_id], repo_root=root) != 0
+    assert (root / "data/sample.dat").is_dir()

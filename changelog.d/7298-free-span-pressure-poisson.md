@@ -1,0 +1,1 @@
+- Free-span closed-form statics: the effective tension adds the external-pressure and Poisson terms of the solver, `(1 - 2 nu) p_o a_o` with no bore (#7298).

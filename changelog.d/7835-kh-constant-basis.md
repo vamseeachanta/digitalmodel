@@ -1,0 +1,1 @@
+- `weather_window.persistence` takes `basis="shape"` for the Kuwashima-Hogben constants as restated by Kato and Nobuoka (1996, Eqs. 4a,b: A = 35 γ^-0.5, β = 0.6 γ^0.287); `kh_constant_basis_spread` gives both bases (golden case 1: 2.824 days against the workbook 4.465 days). The workbook basis stays the default (#7835).

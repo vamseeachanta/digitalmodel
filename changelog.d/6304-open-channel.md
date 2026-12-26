@@ -1,0 +1,1 @@
+- `hydrodynamics.open_channel` adds open-channel closed forms: Froude number and flow regime, specific energy, critical, alternate and Belanger sequent depths, jump head loss and Froude similarity ratios (#6304).

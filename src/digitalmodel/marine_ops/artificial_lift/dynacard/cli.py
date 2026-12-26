@@ -15,9 +15,14 @@ from .solver import DynacardWorkflow
 @click.argument("json_file", type=click.Path(exists=True))
 @click.option(
     "--solver",
-    type=click.Choice(["gibbs", "finite_difference"], case_sensitive=False),
-    default="gibbs",
-    help="Physics solver method (default: gibbs)",
+    type=click.Choice(
+        ["everitt_jennings", "gibbs", "finite_difference"], case_sensitive=False
+    ),
+    default="everitt_jennings",
+    help=(
+        "Physics solver method (default: everitt_jennings). gibbs and "
+        "finite_difference are comparison only, not for diagnosis."
+    ),
 )
 @click.option(
     "--output",

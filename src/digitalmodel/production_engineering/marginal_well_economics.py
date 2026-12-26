@@ -36,6 +36,10 @@ like they lose money often still rationally stay online::
     NPV(keep)     = PV(net operating cash to economic limit) - PV(P&A at limit)
     NPV(plug now) = -P&A today + bond release today
 
+Every cash item is the operator's share: revenue at the net revenue interest,
+and opex, shut-in cost, P&A net of bond release and workover cost at the
+working interest.
+
 So a well can carry a *negative* operating margin and still beat plugging, as
 long as the deferral of the P&A cost is worth more than the losses. This module
 makes that trade explicit rather than hiding it.
@@ -77,6 +81,11 @@ __all__ = [
     "evaluate_well",
     "price_breakeven",
 ]
+
+
+def _require_finite_non_negative(name: str, value: float) -> None:
+    if not (math.isfinite(value) and value >= 0):
+        raise ValueError(f"{name} must be finite and >= 0, got {value}")
 
 
 class Decision(str, Enum):
@@ -136,8 +145,10 @@ class WellCosts:
             "plugging_cost_usd",
             "bond_release_usd",
         ):
-            if getattr(self, name) < 0:
-                raise ValueError(f"{name} must be >= 0")
+            value = getattr(self, name)
+            # ``value < 0`` is False for NaN, so test finiteness first (#6278).
+            if not (math.isfinite(value) and value >= 0):
+                raise ValueError(f"{name} must be finite and >= 0, got {value}")
 
 
 @dataclass(frozen=True)
@@ -160,12 +171,14 @@ class WorkoverCase:
     Workover uplift often declines faster — set it explicitly if known."""
 
     def __post_init__(self) -> None:
-        if self.cost_usd < 0:
-            raise ValueError("cost_usd must be >= 0")
-        if self.uplift_bopd < 0:
-            raise ValueError("uplift_bopd must be >= 0")
+        # ``value < 0`` is False for NaN, so test finiteness first (F30, #7109).
+        _require_finite_non_negative("cost_usd", self.cost_usd)
+        _require_finite_non_negative("uplift_bopd", self.uplift_bopd)
         if not 0.0 <= self.success_probability <= 1.0:
             raise ValueError("success_probability must be in [0, 1]")
+        if self.incremental_decline_rate_per_yr is not None:
+            _require_finite_non_negative(
+                "incremental_decline_rate_per_yr", self.incremental_decline_rate_per_yr)
 
 
 @dataclass(frozen=True)
@@ -195,8 +208,9 @@ class MarginalWellInput:
     royalty_fraction: float = 0.0
     severance_tax_fraction: float = 0.0
     working_interest_fraction: float = 1.0
-    """Operator's share of costs. Net revenue interest is derived as
-    ``working_interest * (1 - royalty)``."""
+    """Operator's share of costs: recurring opex, shut-in cost, plugging net
+    of bond release, and workover cost all scale by it (#6277). Net revenue
+    interest is derived as ``working_interest * (1 - royalty)``."""
 
     # --- evaluation ---------------------------------------------------------
     discount_rate_per_yr: float = 0.10
@@ -204,20 +218,26 @@ class MarginalWellInput:
     workover: Optional[WorkoverCase] = None
 
     def __post_init__(self) -> None:
-        if self.oil_rate_bopd < 0 or self.water_rate_bwpd < 0:
-            raise ValueError("rates must be >= 0")
+        # NaN fails every comparison, so each number is tested for finiteness
+        # first; a NaN price or discount rate gave NaN NPVs and a decision (F29).
+        for name in ("oil_rate_bopd", "water_rate_bwpd", "decline_rate_per_yr"):
+            _require_finite_non_negative(name, getattr(self, name))
         if not 0.0 <= self.b_factor <= 1.0:
-            raise ValueError("b_factor must be in [0, 1]")
-        if self.decline_rate_per_yr < 0:
-            raise ValueError("decline_rate_per_yr must be >= 0")
+            raise ValueError(f"b_factor must be in [0, 1], got {self.b_factor}")
         for name in ("royalty_fraction", "severance_tax_fraction", "working_interest_fraction"):
             v = getattr(self, name)
             if not 0.0 <= v <= 1.0:
-                raise ValueError(f"{name} must be in [0, 1]")
-        if self.discount_rate_per_yr <= -1.0:
-            raise ValueError("discount_rate_per_yr must be > -1")
-        if self.max_horizon_months < 1:
-            raise ValueError("max_horizon_months must be >= 1")
+                raise ValueError(f"{name} must be in [0, 1], got {v}")
+        for name in ("oil_price_usd_per_bbl", "price_differential_usd_per_bbl"):
+            if not math.isfinite(getattr(self, name)):
+                raise ValueError(f"{name} must be finite, got {getattr(self, name)}")
+        if not (math.isfinite(self.discount_rate_per_yr) and self.discount_rate_per_yr > -1.0):
+            raise ValueError(
+                f"discount_rate_per_yr must be finite and > -1, got {self.discount_rate_per_yr}")
+        # bool is an int subclass: True would be a one-month horizon (F31).
+        months = self.max_horizon_months
+        if isinstance(months, bool) or not isinstance(months, int) or months < 1:
+            raise ValueError(f"max_horizon_months must be an integer >= 1, got {months!r}")
 
     @property
     def realised_price_usd_per_bbl(self) -> float:
@@ -416,10 +436,15 @@ def _produce(
     return flows, None, gross_oil
 
 
+def _net_plug_cost(inp: MarginalWellInput) -> float:
+    """Operator's net P&A bill: (cost - bond release) x working interest (#6277)."""
+    gross = inp.costs.plugging_cost_usd - inp.costs.bond_release_usd
+    return gross * inp.working_interest_fraction
+
+
 def _pv_plug(inp: MarginalWellInput, month: int) -> float:
-    """PV of the net P&A cash outflow (cost less bond release) at ``month``."""
-    net_cost = inp.costs.plugging_cost_usd - inp.costs.bond_release_usd
-    return -net_cost * _discount_factor(inp.discount_rate_per_yr, month)
+    """PV of the operator's net P&A cash outflow at ``month``."""
+    return -_net_plug_cost(inp) * _discount_factor(inp.discount_rate_per_yr, month)
 
 
 # ---------------------------------------------------------------------------
@@ -456,7 +481,7 @@ def evaluate_well(inp: MarginalWellInput) -> WellEconomicsResult:
     npv_keep = pv_ops + pv_plug_deferred
 
     # --- PLUG NOW: settle today (month 0, undiscounted) ---------------------
-    npv_plug_now = -(inp.costs.plugging_cost_usd - inp.costs.bond_release_usd)
+    npv_plug_now = -_net_plug_cost(inp)
 
     # --- SHUT IN: carry the well to the horizon, then plug ------------------
     # No revenue, but idle-well cost and the annual carry keep running.
@@ -487,7 +512,7 @@ def evaluate_well(inp: MarginalWellInput) -> WellEconomicsResult:
         )
         wo_plug_month = wo_limit if wo_limit is not None else inp.max_horizon_months
         npv_workover = (
-            -wo.cost_usd
+            -wo.cost_usd * inp.working_interest_fraction
             + sum(cf.discounted_net_cash_usd for cf in wo_flows)
             + _pv_plug(inp, wo_plug_month)
         )
@@ -554,12 +579,15 @@ def _rationale(
     margin = ranked[0][1] - ranked[1][1] if len(ranked) > 1 else 0.0
     runner_up = ranked[1][0].value if len(ranked) > 1 else "n/a"
 
-    life = (
-        f"{limit} months of positive cash remain"
-        if limit is not None
-        else f"still cash-positive at the {inp.max_horizon_months}-month horizon"
-    )
-    deferral = inp.costs.plugging_cost_usd - inp.costs.bond_release_usd + pv_plug_deferred
+    # ``limit`` is the first month with negative cash, so limit - 1 months of
+    # positive cash remain before it (F33, #7109).
+    if limit is None:
+        life = f"still cash-positive at the {inp.max_horizon_months}-month horizon"
+    elif limit == 1:
+        life = "no month of positive cash remains"
+    else:
+        life = f"{limit - 1} months of positive cash remain"
+    deferral = _net_plug_cost(inp) + pv_plug_deferred
 
     if decision is Decision.KEEP:
         return (
