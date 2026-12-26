@@ -1,0 +1,1 @@
+- ITI Energy barge: OrcaFlex generator spec (`build_iti_barge_spec`) with the whole-system mass properties, centre of buoyancy and eight-line mooring geometry read from the OpenFAST r-test inputs, digest-pinned (#7307).
