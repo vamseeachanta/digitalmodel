@@ -188,3 +188,35 @@ def test_slip_load_does_not_depend_on_overpull_with_drag():
     te_top, _ = _ivp(100, 0.25, 40.0, 0.0, -1.0, 1.0)
     assert loads[0] == pytest.approx(te_top, rel=1e-8)
     assert loads[1] == pytest.approx(loads[0], rel=1e-10)
+
+
+def test_inclined_axial_ledger_flag_is_the_rotating_balance():
+    # Main's flag and this branch's key name one balance: dTe/ds = W cos(theta).
+    base = {"inclination_deg": 30.0, "friction_factor": 0.25, "build_rate_deg_per_30m": 0.25}
+    flag = _screen({**base, "inclined_axial_ledger": True}, torque_lbf_ft=40000.0)
+    rotating = _screen({**base, "axial": "rotating"}, torque_lbf_ft=40000.0)
+    te_top, loss = _ivp(100, 0.25, 30.0, 0.25, 0.0)
+    assert flag["hook_load_n"] == pytest.approx(te_top, rel=1e-8)
+    assert flag["hook_load_n"] == rotating["hook_load_n"]
+    assert flag["torque_at_bottom_n_m"] == rotating["torque_at_bottom_n_m"]
+    assert flag["wall_contact"]["axial"] == "rotating"
+    assert flag["axial_ledger"] == "inclined"
+    off = _screen({**base, "inclined_axial_ledger": False})
+    assert off["wall_contact"]["axial"] == "vertical"
+    assert off["axial_ledger"] == "vertical"
+    assert off["hook_load_n"] == pytest.approx(PAYLOAD + W * 100 * JOINT_M, rel=1e-10)
+
+
+@pytest.mark.parametrize("flag, axial", [(True, "vertical"), (False, "rotating"),
+                                         (False, "pick_up")])
+def test_contradicting_flag_and_axial_are_refused(flag, axial):
+    with pytest.raises(ValueError, match="contradicts"):
+        _screen({"inclination_deg": 30.0, "friction_factor": 0.25,
+                 "inclined_axial_ledger": flag, "axial": axial})
+
+
+def test_flag_agreeing_with_axial_is_accepted():
+    base = {"inclination_deg": 30.0, "friction_factor": 0.25}
+    both = _screen({**base, "inclined_axial_ledger": True, "axial": "pick_up"})
+    alone = _screen({**base, "axial": "pick_up"})
+    assert both["hook_load_n"] == alone["hook_load_n"]
