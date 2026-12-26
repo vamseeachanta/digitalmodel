@@ -1,0 +1,1 @@
+- Added the subsea manifolds module report with a hand-worked four-well manifold; `aggregate_flow` now refuses non-finite rates and capacity (#7871).

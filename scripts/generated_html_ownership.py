@@ -75,6 +75,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_structural_fe_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_manifolds_module_report.py": (
+        "renders the subsea manifolds analysis under "
+        "docs/reports/modules/manifolds, not docs/api; "
+        "tests/reporting/test_manifolds_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_materials_module_report.py": (
         "renders the materials grade-matrix and line-pipe analysis under "
         "docs/reports/modules/materials, not docs/api; "

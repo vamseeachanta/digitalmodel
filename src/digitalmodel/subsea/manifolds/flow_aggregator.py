@@ -30,6 +30,7 @@ Mscf/d).  No unit conversion is performed.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
@@ -79,9 +80,9 @@ def aggregate_flow(
     ----------
     wells:
         List of per-well dicts, each with optional phase-rate keys ``q_oil``,
-        ``q_gas`` and ``q_water`` (each defaults to 0.0, must be >= 0).
+        ``q_gas`` and ``q_water`` (each defaults to 0.0, must be finite and >= 0).
     q_capacity:
-        Optional header / downstream-flowline capacity in the same total-rate
+        Optional finite header / downstream-flowline capacity in the same total-rate
         units as ``q_oil + q_water + q_gas``.  When supplied the result reports
         whether the commingled total stays within it (eq. 5).
 
@@ -92,16 +93,16 @@ def aggregate_flow(
     """
     if not wells:
         raise ValueError("at least one well is required")
-    if q_capacity is not None and q_capacity < 0:
-        raise ValueError("q_capacity must be >= 0 when provided")
+    if q_capacity is not None and (not math.isfinite(q_capacity) or q_capacity < 0):
+        raise ValueError("q_capacity must be finite and >= 0 when provided")
 
     q_oil = q_gas = q_water = 0.0
     for w in wells:
         o = float(w.get("q_oil", 0.0))
         g = float(w.get("q_gas", 0.0))
         wat = float(w.get("q_water", 0.0))
-        if o < 0 or g < 0 or wat < 0:
-            raise ValueError("phase rates must be >= 0")
+        if not all(math.isfinite(v) and v >= 0 for v in (o, g, wat)):
+            raise ValueError("phase rates must be finite and >= 0")
         q_oil += o
         q_gas += g
         q_water += wat
