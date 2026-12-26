@@ -136,3 +136,4 @@ class LifecycleSummary:
     total_realized_events: float = 0.0
     total_deferred_events: float = 0.0
     notes: list[str] = field(default_factory=list)
+    unassessed_resource_classes: list[str] = field(default_factory=list)
