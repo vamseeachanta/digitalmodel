@@ -57,6 +57,7 @@ INPUTS = (
     ("Pipeline on-bottom stability", "data/seabed_roughness/data.json", "records", "seabed roughness records"),
     ("Pipeline on-bottom stability", "data/f109_peak_load_coefficients/data.json", "records", "peak load coefficient rows"),
     ("Soil", "data/mudmat_soil/data.json", "soils", "soil profiles"),
+    ("Soil", "data/anchors/data.json", "methods", "anchor method rows"),
     ("Flexible riser configurations", "data/flexible_riser_configurations/data.json", "records",
      "configuration records"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
@@ -287,11 +288,26 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         records = array(read_json(root, relative)[selector], selector)
         count = len(records)
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
-        for row in records:
-            unresolved = sorted(set(row["source_ids"]) - set(sources["sources"]))
-            if unresolved:
-                raise ValueError(f"{relative}: {row['id']} source ids {unresolved} are not in sources.yml")
-        provenance = "source_ids per row resolved in sources.yml"
+        if all("source_ids" in row for row in records):
+            for row in records:
+                unresolved = sorted(set(row["source_ids"]) - set(sources["sources"]))
+                if unresolved:
+                    raise ValueError(f"{relative}: {row['id']} source ids {unresolved} are not in sources.yml")
+            provenance = "source_ids per row resolved in sources.yml"
+        else:
+            # One source_id per row (data/anchors, #7320): null only for a not-established method, and
+            # the source's locators name the row.
+            for row in records:
+                sid = row["source_id"]
+                if sid is None:
+                    if row["status"] != "not established":
+                        raise ValueError(f"{relative}: {row['id']} is {row['status']} without a source_id")
+                    continue
+                if sid not in sources["sources"]:
+                    raise ValueError(f"{relative}: {row['id']} source_id {sid!r} is not in sources.yml")
+                if row["id"] not in sources["sources"][sid].get("locators", {}):
+                    raise ValueError(f"{relative}: sources.yml {sid} has no locator for {row['id']}")
+            provenance = "source_id and locator per row resolved in sources.yml"
     elif selector == "examples":
         records = array(read_json(root, relative)[selector], selector)
         count = len(records)
@@ -600,7 +616,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 33 | 2026-12-26 | Count the ITTC 7.5-02-01-03 (2011) Table 3 standard seawater rows (#7314) under Metocean. |",
              "| 34 | 2026-12-26 | Count the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth zones (#7314) under Metocean. |",
              "| 35 | 2026-12-26 | Count the flexible riser configuration catalogue (#7291); resolve each record citation_id in sources.yml. |",
-             "| 36 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |", "",
+             "| 36 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |",
+             "| 37 | 2026-12-26 | Count the anchor method register (#7320) under Soil; resolve each source_id and its locator in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

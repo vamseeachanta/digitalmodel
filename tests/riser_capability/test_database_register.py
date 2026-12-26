@@ -1260,3 +1260,47 @@ def test_record_with_unresolved_citation_id_stops_generation(builder, inputs):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="missing-citation"):
         builder.build_register(inputs)
+
+
+# #7320: the anchor method register is a Soil row; each implemented row's source_id and locator resolve.
+def test_anchor_methods_are_registered_with_resolved_source_ids(builder):
+    path = "data/anchors/data.json"
+    methods = json.loads((ROOT / path).read_text(encoding="utf-8"))["methods"]
+    sources = yaml.safe_load((ROOT / "data/anchors/sources.yml").read_text(encoding="utf-8"))["sources"]
+    cited = [m for m in methods if m["source_id"] is not None]
+    assert all(m["id"] in sources[m["source_id"]]["locators"] for m in cited)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Soil"
+    assert row["selector"] == "methods"
+    # NAVFAC SP-2209 drag embedment, DNV-RP-E303 suction caisson, DNV-RP-E302 plate anchor (implemented)
+    # and dynamically installed anchors (not established, no source).
+    assert row["count"] == len(methods) == 4
+    assert [m["id"] for m in methods if m["status"] == "not established"] == ["dynamically_installed"]
+    assert row["unit"] == "anchor method rows"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "source_id and locator per row resolved in sources.yml"
+
+
+@pytest.mark.parametrize("defect, match", [
+    ("unknown_source", "missing-source"),
+    ("unlisted_locator", "vertically_loaded_plate"),
+    ("implemented_without_source", "drag_embedment"),
+])
+def test_anchor_method_without_resolved_source_stops_generation(builder, inputs, defect, match):
+    data_path = inputs / "data/anchors/data.json"
+    data = json.loads(data_path.read_text(encoding="utf-8"))
+    rows = {m["id"]: m for m in data["methods"]}
+    if defect == "unknown_source":
+        rows["suction_caisson_installation"]["source_id"] = "missing-source"
+    elif defect == "unlisted_locator":
+        sources_path = inputs / "data/anchors/sources.yml"
+        sources = yaml.safe_load(sources_path.read_text(encoding="utf-8"))
+        del sources["sources"]["dnv_rp_e302"]["locators"]["vertically_loaded_plate"]
+        sources_path.write_text(yaml.safe_dump(sources), encoding="utf-8")
+    else:
+        rows["drag_embedment"]["source_id"] = None
+    data_path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match=match):
+        builder.build_register(inputs)

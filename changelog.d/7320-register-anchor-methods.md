@@ -1,0 +1,1 @@
+- Count the anchor method register (`data/anchors/`, #7320) as a Soil row of the riser input-database register; an implemented method without a resolved source_id, or whose source has no locator for it, stops generation.
