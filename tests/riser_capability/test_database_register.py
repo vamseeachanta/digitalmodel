@@ -613,8 +613,9 @@ def test_free_span_factors_are_registered_with_resolved_citations(builder):
     row = rows[0]
     assert row["category"] == "Pipeline free spans"
     assert row["selector"] == "records"
-    # DNV-RP-F105 (2006) Table 2-1 gamma_IL and gamma_CF; Table 2-2 gamma_on (IL, CF), gamma_k and gamma_s.
-    assert row["count"] == len(records) == 6
+    # DNV-RP-F105 (2006) Table 2-1 gamma_IL and gamma_CF; Table 2-2 gamma_on (IL, CF), gamma_s and
+    # gamma_k for safety classes low, normal and high.
+    assert row["count"] == len(records) == 8
     assert row["unit"] == "safety factor records"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
@@ -749,7 +750,10 @@ def test_regional_metocean_is_registered_with_resolved_citations(builder):
     assert row["category"] == "Metocean"
     assert row["selector"] == "regions"
     # GoM West and West-Central, Buchan Deep, buoy 44008, PIL200, Rottnest Island 02, Exmouth and Cape Naturaliste 02 (#7617).
-    assert row["count"] == len(regions) == 8
+    # PIL100 (#7311).
+    # Albacora P-25 (#7310). NDBC 42002 West Gulf (#7308).
+    # Ekofisk platform (#7309).
+    assert row["count"] == len(regions) == 12
     assert row["unit"] == "regions"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per region and nested entry resolved in sources.yml"
@@ -1090,6 +1094,20 @@ def test_on_bottom_stability_catalogue_is_registered_and_recounted(builder):
     assert row["category"] == "Pipeline on-bottom stability"
     # DNV-RP-F109 (2010) Tables 3-5 to 3-8, safety class normal: 8 gamma_SC rows.
     assert row["count"] == len(records) == 8
+
+
+# #7301: the rigid jumper and spool family templates are a register row with recounted, cited records.
+def test_rigid_jumper_families_are_registered_and_recounted(builder):
+    path = "data/rigid_jumpers/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/rigid_jumpers/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" and r["citation_id"] in citations for r in records)
+    # The families are topology templates of the repository's own design basis, not published dimensions.
+    assert {citations[r["citation_id"]]["source_class"] for r in records} == {"own_design_basis"}
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Rigid jumpers and spools"
+    # Inverted-U, M, U and Z-spool families (#7454).
+    assert row["count"] == len(records) == 4
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
@@ -1126,3 +1144,58 @@ def test_steel_lazy_wave_riser_catalogue_is_registered_and_recounted(builder):
     assert row["count"] == len(records) == 1
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7319: the mudmat soil profiles are a Soil register row; each parameter names a geotechnical database row.
+def test_mudmat_soil_profiles_are_registered_and_recounted(builder):
+    path = "data/mudmat_soil/data.json"
+    soils = json.loads((ROOT / path).read_text(encoding="utf-8"))["soils"]
+    database = yaml.safe_load((ROOT / "data/geotechnical/geotech_database.yaml").read_text(encoding="utf-8"))
+    row_ids = {r["row_id"] for r in database["parameters"]}
+    assert all(set(s["parameters"].values()) <= row_ids for s in soils)
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Soil"
+    # Onsøy Unit II clay, generic GoM NC clay and Øysand Unit II (#7414).
+    assert row["count"] == len(soils) == 3
+    assert row["status"] == "populated"
+    assert row["provenance"] == "row_id per parameter resolved in data/geotechnical/geotech_database.yaml"
+
+
+def test_mudmat_soil_reference_to_a_missing_database_row_is_refused(builder, tmp_path):
+    for relative in ("data/mudmat_soil/data.json", "data/geotechnical/geotech_database.yaml"):
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((ROOT / relative).read_bytes())
+    data_path = tmp_path / "data/mudmat_soil/data.json"
+    data = json.loads(data_path.read_text(encoding="utf-8"))
+    data["soils"][0]["parameters"]["su_pa"] = "P99"
+    data_path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="P99"):
+        builder.count_input(tmp_path, "data/mudmat_soil/data.json", "soils")
+
+
+# #7314: the ITTC 7.5-02-01-03 (2011) Table 3 seawater catalogue is a register row.
+def test_seawater_properties_catalogue_is_registered_and_recounted(builder):
+    path = "data/seawater_properties/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Metocean"
+    # Table 3: 1 to 30 degC in 1 degC steps.
+    assert row["count"] == len(records) == 30
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7314: the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth catalogue is a register row.
+def test_marine_growth_catalogue_is_registered_and_recounted(builder):
+    path = "data/marine_growth/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    # Two latitude bands x two elevation zones.
+    assert rows[0]["category"] == "Metocean"
+    assert rows[0]["count"] == len(records) == 4
+    assert rows[0]["status"] == "populated"

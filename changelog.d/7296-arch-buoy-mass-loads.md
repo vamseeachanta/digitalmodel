@@ -1,0 +1,1 @@
+- Umbilicals: the A02 Arch buoy's hydrodynamic mass, fluid acceleration coefficients and contact area (blank in the examples) and its global and local applied loads (zero) in the typed buoy and steep-S writer (part of #7296).
