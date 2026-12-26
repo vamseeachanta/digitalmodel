@@ -82,6 +82,10 @@
       "length_m": 100.0,
       "roughness_mm": 0.045
     },
+    "four_hose_case": {
+      "count": 4,
+      "hose_terminal_lpm": 2250.0
+    },
     "hazen_williams_c": 120.0,
     "hose": {
       "count": 2,
@@ -266,5 +270,107 @@
     "required_flow_lpm": 3400.0,
     "shortfall_n2": 0,
     "shortfall_n3": 1
+  },
+  "workflow": {
+    "four_hoses": {
+      "csv": {
+        "citations": [
+          "SYNTHETIC (H) Table 3.1 — assumed",
+          "SYNTHETIC (H) Table 3.1 — assumed",
+          "SYNTHETIC (H) Table 3.1 — assumed"
+        ],
+        "demand_flow_lpm": {
+          "drill floor": 2600.0,
+          "helideck": 1950.0,
+          "hoses": 1600.0
+        },
+        "run_flow_lpm": {
+          "HELIDECK": 1950.0,
+          "HOSE": 2250.0,
+          "J1": 4200.0
+        },
+        "terminal_head_m": {
+          "HELIDECK": 100.509177305,
+          "HOSE": 79.05979196532
+        }
+      },
+      "flow_lpm": 4200.0,
+      "hydraulics": {
+        "governing_terminal": "HELIDECK",
+        "max_velocity_m_s": 4.774648292757,
+        "method": "hazen_williams",
+        "pump_flow_margin_lpm": -600.0,
+        "pump_flow_ok": false,
+        "pump_head_margin_m": 19.49082269502,
+        "pump_head_margin_percent": 16.24235224585,
+        "pump_head_ok": true,
+        "required_pump_head_m": 100.509177305,
+        "total_flow_lpm": 4200.0,
+        "warnings": []
+      },
+      "injection_lpm": 126.0,
+      "proportioner": {
+        "concentrate_flow_ok": true,
+        "concentration_match_ok": true,
+        "design_solution_flow_lpm": 4200.0,
+        "injection_rate_lpm": 126.0,
+        "messages": [
+          "design solution flow 4200 L/min outside proportioner range [500, 4000] L/min"
+        ],
+        "ok": false,
+        "solution_flow_ok": false,
+        "utilization_percent": 105.0
+      },
+      "total_l": 4260.0
+    },
+    "two_hoses": {
+      "csv": {
+        "citations": [
+          "SYNTHETIC (H) Table 3.1 — assumed",
+          "SYNTHETIC (H) Table 3.1 — assumed",
+          "SYNTHETIC (H) Table 3.1 — assumed"
+        ],
+        "demand_flow_lpm": {
+          "drill floor": 2600.0,
+          "helideck": 1950.0,
+          "hoses": 800.0
+        },
+        "run_flow_lpm": {
+          "HELIDECK": 1950.0,
+          "HOSE": 1450.0,
+          "J1": 3400.0
+        },
+        "terminal_head_m": {
+          "HELIDECK": 99.61180250675,
+          "HOSE": 69.64186437214
+        }
+      },
+      "flow_lpm": 3400.0,
+      "hydraulics": {
+        "governing_terminal": "HELIDECK",
+        "max_velocity_m_s": 3.076995566443,
+        "method": "hazen_williams",
+        "pump_flow_margin_lpm": 200.0,
+        "pump_flow_ok": true,
+        "pump_head_margin_m": 20.38819749325,
+        "pump_head_margin_percent": 16.99016457771,
+        "pump_head_ok": true,
+        "required_pump_head_m": 99.61180250675,
+        "total_flow_lpm": 3400.0,
+        "warnings": []
+      },
+      "injection_lpm": 102.0,
+      "proportioner": {
+        "concentrate_flow_ok": true,
+        "concentration_match_ok": true,
+        "design_solution_flow_lpm": 3400.0,
+        "injection_rate_lpm": 102.0,
+        "messages": [],
+        "ok": true,
+        "solution_flow_ok": true,
+        "utilization_percent": 85.0
+      },
+      "total_l": 3300.0
+    }
   }
 }

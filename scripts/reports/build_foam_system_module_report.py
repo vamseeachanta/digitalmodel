@@ -7,6 +7,7 @@ Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run; every rate is synthetic, none is taken
 from a standard.
 """
+import csv
 from pathlib import Path
 import sys
 
@@ -17,13 +18,17 @@ PACKAGE = "src/digitalmodel/foam_system"
 SPEC = kit.ReportSpec(
     slug="foam_system",
     title="Foam system sizing module report",
-    subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy and the cited criteria library",
+    subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy, the cited criteria library and the routed workflow",
     package=PACKAGE,
-    reviewed_revision="31423c7e6b615bd865db6477fe703b4f16fdc29b",
+    reviewed_revision="9903a3c3a200f651de15e019e5147fb77615c5e8",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
-             ("__init__", "sizing", "criteria_library", "pump_redundancy", "workflow")],
+             ("__init__", "sizing", "criteria_library", "pump_redundancy", "workflow")] + [
+                 f"{PACKAGE}/data/foam_criteria_library.yml",
+                 "docs/domains/fire_safety/foam-system-sizing.md",
+                 "tests/fire_safety/test_foam_system_sizing.py",
+             ],
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #7993: public API inventory of foam_system, a synthetic "
               "two-area deck worked by hand through demand, concentrate, proportioner and "
@@ -65,12 +70,18 @@ SPEC = kit.ReportSpec(
               "commit on main. No earlier reported value changes."},
              {"revision": "G", "date": "2026-12-26", "change":
               "Binds revision F to main commit 31423c7e (#8528), which holds the reviewed "
-              "criteria library and all other bound sources (#8557). No reported value changes."}],
+              "criteria library and all other bound sources (#8557). No reported value changes."},
+             {"revision": "H", "date": "2026-12-26", "change":
+              "Checks workflow.router and its three CSVs for two and four hoses [H8, H9]. "
+              "Fixes F11 (input coercion) and F12 (incomplete checks). Earlier values stand. "
+              "The reviewed revision holds the workflow fixes before merge."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"
-                  "`criteria_library` on a synthetic library, and records\n"
-                  "fixes F1 to F10. All rates are synthetic;\n"
+                  "`criteria_library` on a synthetic library. Revision H runs `workflow.router`\n"
+                  "and checks the demand, run and terminal CSVs against H8 and H9. Four hoses\n"
+                  "exceed the pump and proportioner flow ratings. F1 to F12 are recorded.\n"
+                  "All rates are synthetic (assumed) and\n"
                   "values from NFPA 11, the FSS Code or class rules are `NOT_EVALUATED`."),
 )
 # Synthetic inputs (round numbers); the same deck as tests/fire_safety/test_foam_system_sizing.py.
@@ -78,6 +89,7 @@ INPUTS = {
     "criteria": {"helideck": [6.5, 10.0], "drill_floor": [6.5, 15.0]},
     "areas": [["helideck", 300.0, "helideck"], ["drill floor", 400.0, "drill_floor"]],
     "hose": {"flow_lpm": 400.0, "count": 2, "duration_min": 20.0},
+    "four_hose_case": {"count": 4, "hose_terminal_lpm": 2250.0},
     "concentration_percent": 3.0,
     "reserve_percent": 100.0,
     "proportioner": {"min": 500.0, "max": 4000.0, "max_concentrate": 150.0, "rated_percent": 3.0},
@@ -145,6 +157,10 @@ def calculate(scratch):
         "inputs": INPUTS,
         "pump_redundancy": pumps,
         "criteria_library": criteria_library(work),
+        "workflow": {
+            "two_hoses": routed_deck(work / "two", h["count"], INPUTS["terminals"][1][1]),
+            "four_hoses": routed_deck(work / "four", **INPUTS["four_hose_case"]),
+        },
         "demand": {"governing_area": demand.governing_area,
                    "governing_area_flow_lpm": demand.governing_area_flow_lpm,
                    "hose_flow_lpm": demand.hose_flow_lpm,
@@ -170,6 +186,61 @@ def calculate(scratch):
                     "head_ok": net.pump_head_ok, "flow_ok": net.pump_flow_ok},
         "darcy_weisbach_headloss_m": darcy_weisbach_headloss_m(**INPUTS["darcy_run"]),
     })
+
+
+def routed_deck(output_dir, count, hose_terminal_lpm):
+    """Run the public router, then read back each CSV from its private scratch tree."""
+    from digitalmodel.foam_system.workflow import router
+
+    citation = {"standard": "SYNTHETIC", "edition": "H", "clause": "Table 3.1",
+                "note": "assumed"}
+    p = INPUTS["proportioner"]
+    settings = {
+        "output_dir": str(output_dir),
+        "criteria": {
+            key: {"application_rate_lpm_per_m2": rate, "discharge_time_min": time,
+                  "citation": citation}
+            for key, (rate, time) in INPUTS["criteria"].items()
+        },
+        "protected_areas": [{"name": name, "area_m2": area, "criterion": key}
+                            for name, area, key in INPUTS["areas"]],
+        "hose_streams": [{**INPUTS["hose"], "name": "hoses", "count": count, "citation": citation}],
+        "concentrate": {key: INPUTS[key] for key in ("concentration_percent", "reserve_percent")},
+        "proportioner": {"min_solution_flow_lpm": p["min"], "max_solution_flow_lpm": p["max"],
+                         "max_concentrate_flow_lpm": p["max_concentrate"],
+                         "rated_concentration_percent": p["rated_percent"]},
+        "hydraulics": {
+            "pump": INPUTS["pump"], "hazen_williams_c": INPUTS["hazen_williams_c"],
+            "runs": [{"from": a, "to": b, "length_m": length, "diameter_mm": diameter}
+                     for a, b, length, diameter in INPUTS["runs"]],
+            "terminals": [{"node": node, "flow_lpm": hose_terminal_lpm if node == "HOSE" else flow,
+                           "required_pressure_bar": pressure, "elevation_m": elevation}
+                          for node, flow, pressure, elevation in INPUTS["terminals"]],
+        },
+    }
+    key = "foam_system_sizing"
+    result = router({"basename": key, key: settings})[key]
+
+    def read_rows(name):
+        with Path(result[name]).open(encoding="utf-8", newline="") as stream:
+            return list(csv.DictReader(stream))
+
+    demand = read_rows("foam_demand_csv")
+    runs = read_rows("hydraulic_runs_csv")
+    terminals = read_rows("hydraulic_terminals_csv")
+    return {
+        "flow_lpm": result["demand"]["design_solution_flow_lpm"],
+        "total_l": result["concentrate_result"]["total_concentrate_l"],
+        "injection_lpm": result["concentrate_result"]["injection_rate_lpm"],
+        "proportioner": result["proportioner_result"],
+        "hydraulics": result["hydraulics_result"],
+        "csv": {
+            "demand_flow_lpm": {r["name"]: float(r["solution_flow_lpm"]) for r in demand},
+            "citations": [r["citation"] for r in demand],
+            "run_flow_lpm": {r["to_node"]: float(r["flow_lpm"]) for r in runs},
+            "terminal_head_m": {r["terminal"]: float(r["required_pump_head_m"]) for r in terminals},
+        },
+    }
 
 
 def pump_redundancy(cite):
@@ -253,6 +324,7 @@ def sections(data):
     t = n["terminals"]
     pr = data["pump_redundancy"]
     lib = data["criteria_library"]
+    base, high = data["workflow"]["two_hoses"], data["workflow"]["four_hoses"]
     numbers = kit.number_rows([
         ("Governing area flow (drill floor)", d["governing_area_flow_lpm"], "L/min", "[Z, H1]"),
         ("Design solution flow", d["design_solution_flow_lpm"], "L/min", "[Z, H1]"),
@@ -278,20 +350,38 @@ def sections(data):
         ("Solution flow, 300 m² at the library row deck", lib["area_flow_lpm"], "L/min", "[L, H7]"),
         ("Solution volume, library row deck", lib["solution_volume_l"], "L", "[L, H7]"),
     ])
+    for count, case, source in [(2, base, "[W, V, H8]"), (4, high, "[W, H9]")]:
+        hyd = case["hydraulics"]
+        for label, value, unit in [
+            ("design flow", case["flow_lpm"], "L/min"),
+            ("concentrate including reserve", case["total_l"], "L"),
+            ("injection", case["injection_lpm"], "L/min"),
+            ("proportioner utilisation", case["proportioner"]["utilization_percent"], "%"),
+            ("pump flow margin", hyd["pump_flow_margin_lpm"], "L/min"),
+            ("required head", hyd["required_pump_head_m"], "m"),
+            ("pump head margin", hyd["pump_head_margin_m"], "m"),
+        ]:
+            numbers.extend(kit.number_rows([(f"Router, {count} hoses, {label}", value, unit, source)]))
     inventory = kit.inventory(PACKAGE, [
         ("sizing", "m², L/min/m², min, L/min, mm, m, bar → L/min, L, %, m of head"),
         ("criteria_library", "library key → cited FoamCriterion from the shipped YAML"),
         ("pump_redundancy", "fire-water demand, pump set and common modes → largest independent qualifying set"),
-        ("workflow", "routed YAML config → CSV outputs (not worked here)"),
+        ("workflow", "routed config → duty checks and demand, run and terminal CSVs [H8, H9]"),
     ])
     return [
+        f"<p><strong>Four hoses exceed both flow ratings.</strong> At {high['flow_lpm']:.0f} L/min "
+        f"the pump flow margin is {high['hydraulics']['pump_flow_margin_lpm']:.0f} L/min against "
+        f"3600 L/min. The proportioner reaches {high['proportioner']['utilization_percent']:.0f} % "
+        "of 4000 L/min [H9]. Both flow checks fail despite positive head margin. "
+        "Screening result. Verify with a qualified engineer before use.</p>"
         f"<p>The <code>foam_system.sizing</code> functions reproduce hand calculations for a synthetic two-area deck. The drill floor governs at {d['governing_area_flow_lpm']:.3f} L/min, and the hose streams bring the design solution flow to {d['design_solution_flow_lpm']:.3f} L/min [H1]. The 3 % concentrate with a 100 % reserve totals {c['total_l']:.3f} L [H2]. The proportioner runs at {data['proportioner']['utilization_percent']:.3f} % of its rated flow [H3]. The Hazen-Williams network needs {t['HELIDECK']['required_pump_head_m']:.3f} m at the helideck, which leaves {n['head_margin_m']:.3f} m of the pump's synthetic 120 m rated head [H4]. Three fixes refuse non-finite and impossible inputs (F1 to F3), two keep the concentrate on the demand's fire scenario (F4, F5) and one flags runs in the transition range (F6). The pump redundancy screen counts {len(pr['independent_set'])} independent systems that each deliver {pr['required_flow_lpm']:.3f} L/min at 100 m, FP-A and FP-B; FP-C shares FP-A's generator and FP-D is short of flow [H6]. One fix makes the screen treat differently spelt names of one source as one source (F7). A row selected by key from a synthetic criteria library sizes a 300 m² deck at {lib['area_flow_lpm']:.3f} L/min [H7]; three fixes make the library loader refuse a key written twice (F8) and a boolean or quoted rate (F9), and keep a null note empty (F10). No rate in this report comes from a standard, and the standard values are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package screens foam and fire-water systems. This report works the <code>sizing</code> core (demand, concentrate, the proportioner check and the tree-network hydraulics) the fire-water pump redundancy screen and the cited criteria library loader. The routed workflow is inventoried here but not worked; it is follow-up scope for #7993.</p>{inventory}",
-        "<p>All inputs are synthetic round numbers. They are the same deck as the module test <code>tests/fire_safety/test_foam_system_sizing.py</code>, but here the citation is marked SYNTHETIC instead of naming a standard.</p>"
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package screens foam and fire-water systems. This report works the <code>sizing</code> core (demand, concentrate, the proportioner check and the tree-network hydraulics), the fire-water pump redundancy screen, the cited criteria library loader and the routed workflow [W].</p>{inventory}",
+        "<p>All equipment ratings, rates, durations and scenarios are synthetic (assumed). They are the same deck as the module test <code>tests/fire_safety/test_foam_system_sizing.py</code>, but here the citation is marked SYNTHETIC instead of naming a standard.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Helideck", "300 m², 6.5 L/min/m², 10 min", "Synthetic"),
             ("Drill floor", "400 m², 6.5 L/min/m², 15 min", "Synthetic"),
             ("Hose streams", "2 × 400 L/min for 20 min", "Synthetic"),
+            ("Routed variant [H9]", "4 × 400 L/min for 20 min, HOSE terminal at 2250 L/min", "assumed"),
             ("Concentrate", "3 %, reserve 100 %", "Synthetic"),
             ("Proportioner", "500 to 4000 L/min solution, 150 L/min concentrate, rated 3 %", "Synthetic"),
             ("Pump", "3600 L/min, 120 m, elevation 0 m", "Synthetic"),
@@ -305,15 +395,32 @@ def sections(data):
             ("FP-D", "3000 L/min at 140 m; power gen-3, room-D, caisson-4", "Synthetic"),
             ("Criteria library", "rows deck 6.5 L/min/m², 10 min and spill 4.1 L/min/m², 15 min; deck selected for 300 m²", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[Z] The area flow is the area times the application rate, and the solution volume is that flow times the discharge time. Under the max policy, the largest area flow governs and the hose flow is added on top. The concentrate is the largest area volume plus the hose flow × count × duration, times the concentration; the reserve is a percentage of that base. The injection rate is the design flow times the concentration. Utilisation is the design flow divided by the proportioner's maximum. The Hazen-Williams loss is h = 10.67 L Q^1.852 / (C^1.852 d^4.87), with Q in m³/s and d in m. The Darcy-Weisbach loss uses the Swamee-Jain friction factor 0.25 / log₁₀(ε/(3.7 d) + 5.74/Re^0.9)². The pressure head is p / (ρ g) with g = 9.80665 m/s². [P] A pump system qualifies when f × Q_demand ≤ Q_i and H_demand ≤ H_i, with Q_i the flow it delivers at H_i. Two systems are independent when they differ in every declared common-mode category (here power, fire area and suction). The screen returns the largest pairwise-independent set of qualifying systems; the requirement is met when that set holds at least N systems. [L] The library loader reads a YAML file of cited rows, refuses a row without standard, edition and clause, and returns the row named by key as a <code>FoamCriterion</code>.</p>",
+        "<p>[Z] The area flow is the area times the application rate, and the solution volume is that flow times the discharge time. Under the max policy, the largest area flow governs and the hose flow is added on top. The concentrate is the largest area volume plus the hose flow × count × duration, times the concentration; the reserve is a percentage of that base. The injection rate is the design flow times the concentration. Utilisation is the design flow divided by the proportioner's maximum. The Hazen-Williams loss is h = 10.67 L Q^1.852 / (C^1.852 d^4.87), with Q in m³/s and d in m. The Darcy-Weisbach loss uses the Swamee-Jain friction factor 0.25 / log₁₀(ε/(3.7 d) + 5.74/Re^0.9)². The pressure head is p / (ρ g) with g = 9.80665 m/s². [P] A pump system qualifies when f × Q_demand ≤ Q_i and H_demand ≤ H_i, with Q_i the flow it delivers at H_i. Two systems are independent when they differ in every declared common-mode category (here power, fire area and suction). The screen returns the largest pairwise-independent set of qualifying systems; the requirement is met when that set holds at least N systems. [L] The library loader reads a YAML file of cited rows, refuses a row without standard, edition and clause, and returns the row named by key as a <code>FoamCriterion</code>.</p>"
+        "<p>[W] The router applies the max policy and writes the three CSVs in scratch. "
+        "The builder reads back flows, citations and terminal heads. The hydraulic split is "
+        "assumed independently of the protected areas. The terminal total matches design flow "
+        "in both cases. Coverage at individual devices is NOT_EVALUATED.</p>",
         "<p>[H1] Helideck: 300 × 6.5 = 1950 L/min. Drill floor: 400 × 6.5 = 2600 L/min, which governs. Hose: 2 × 400 = 800 L/min. Design flow: 2600 + 800 = 3400 L/min. Under the sum policy: 1950 + 2600 + 800 = 5350 L/min.</p>"
         "<p>[H2] The largest area volume is 2600 × 15 = 39 000 L, which gives 39 000 × 0.03 = 1170 L of concentrate. Hose: 800 × 20 × 0.03 = 480 L. The base is 1650 L, the reserve is 1650 L and the total is 3300 L. Injection: 3400 × 0.03 = 102 L/min.</p>"
         "<p>[H3] 3400 lies in [500, 4000] L/min and 102 ≤ 150 L/min. Utilisation: 3400/4000 = 85 %.</p>"
         "<p>[H4] The run flows are the downstream terminal sums: 3400, 1950 and 1450 L/min. The Hazen-Williams losses are 1.874, 1.358 and 6.783 m. 7 bar = 7 × 10⁵ / (1000 × 9.80665) = 71.380 m, and 5 bar = 50.986 m. HELIDECK: 1.874 + 1.358 + 25 + 71.380 = 99.612 m, which governs. HOSE: 1.874 + 6.783 + 10 + 50.986 = 69.642 m. Margins: 120 − 99.612 = 20.388 m of head and 3600 − 3400 = 200 L/min of flow.</p>"
         "<p>[H5] v = (3400/60 000) / (π 0.2²/4) = 1.804 m/s and Re = 1.804 × 0.2 / 10⁻⁶ = 3.61 × 10⁵. The Swamee-Jain f with ε/d = 2.25 × 10⁻⁴ gives h = f (100/0.2) v²/(2g). The report test recomputes f from the closed form.</p>"
         "<p>[H6] Required flow: 1.0 × 3400 = 3400 L/min at 100 m. Flow margins: FP-A 3600 − 3400 = 200, FP-B 3400 − 3400 = 0 (at the limit, counted), FP-C 4000 − 3400 = 600 and FP-D 3000 − 3400 = −400 L/min, so FP-D does not qualify although its head of 140 m does. FP-A and FP-C name the same generator (gen-1, Gen-1), so they are not independent. No three of FP-A, FP-B and FP-C are pairwise independent; FP-A with FP-B is, so the set holds 2 systems. N = 2 is met; N = 3 is short by 1.</p>"
-        "<p>[H7] The row deck gives 6.5 L/min/m² for 10 min. Flow: 300 × 6.5 = 1950 L/min, with no hose streams. Volume: 1950 × 10 = 19 500 L.</p>",
-        "<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H7. The test evaluates the Hazen-Williams and Swamee-Jain forms itself at relative 1e-12. A negative control regenerates a consistent report with a wrong total concentrate and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The regression tests of F1 to F3 are in <code>tests/fire_safety/test_foam_sizing_input_checks.py</code>.</p>",
+        "<p>[H7] The row deck gives 6.5 L/min/m² for 10 min. Flow: 300 × 6.5 = 1950 L/min, with no hose streams. Volume: 1950 × 10 = 19 500 L.</p>"
+        "<p>[H8] With two hoses the demand CSV gives 1950 and 2600 L/min for alternative fires "
+        "plus 800 L/min for hoses. The run CSV gives 1950 + 1450 = 3400 L/min at J1. "
+        "The terminal CSV gives 99.612 m at HELIDECK and 69.642 m at HOSE [H4]. "
+        "The routed 3400 L/min, 3300 L, 85 % and 99.61 m at published precision agree with [V].</p>"
+        "<p>[H9] Four hoses add 1600 L/min to 2600, giving 4200 L/min. "
+        "Injection is 4200 × 0.03 = 126 L/min. Storage is (39 000 + 1600 × 20) × 0.03 × 2 = 4260 L. "
+        "The pump falls short by 4200 − 3600 = 600 L/min. The proportioner falls short by "
+        "4200 − 4000 = 200 L/min at 105 % utilisation, even though 126 ≤ 150 L/min. "
+        "Routing the extra 800 L/min to HOSE gives 2250 L/min there. The trunk loss rises to "
+        "2.771 m and the HOSE branch loss to 15.303 m [H4 method]. HELIDECK still governs at "
+        "2.771 + 1.358 + 25 + 71.380 = 100.509 m. The 120 m rating leaves 19.491 m.</p>",
+        "<p>[V] publishes the synthetic reference case to 0.01 m. The check allows half that "
+        "increment. An independent published four-hose result is not established. "
+        "The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H9. The test evaluates the Hazen-Williams and Swamee-Jain forms itself at relative 1e-12. A negative control regenerates a consistent report with a wrong total concentrate and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The regression tests of F1 to F3 are in <code>tests/fire_safety/test_foam_sizing_input_checks.py</code>.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (fixed). <code>FoamCriterion</code>, <code>ProtectedArea</code> and <code>HoseStream</code> checked only the sign. NaN fails every comparison, so a NaN rate, time, area or flow was accepted and the demand came out as NaN. Infinite values were accepted too. A hose stream also accepted a negative duration, which gave a negative hose concentrate, and a bool or fractional count. All of these now raise <code>ValueError</code>.</p>"
@@ -326,19 +433,31 @@ def sections(data):
         "<p>F8 (corrected, revision F). <code>load_criteria_library</code> read the YAML with the safe loader, which keeps the last of two entries under one key. An edit that repeated a key therefore replaced a cited rate with no error. The loader now refuses a key written twice and names its line. Tests [T8].</p>"
         "<p>F9 (corrected, revision F). The rate and time went through <code>float()</code>, so a YAML boolean (true, yes, on) loaded as 1.0 and a quoted string as a number. Both are now refused; an integer is still accepted. Tests [T8].</p>"
         f"<p>F10 (corrected, revision F). A null citation note became the text None, which then went into the citation label. A null note is now empty; a flagged row carries only the marker ({lib['null_notes_F10'][0]} here). Tests [T8].</p>"
-        f"<p>NOT_EVALUATED: application rates, discharge times and reserve policies from NFPA 11, the SOLAS II-2 / FSS Code and class rules; the values in the shipped criteria library ({lib['shipped_verify_flagged']} of its {lib['shipped_entries']} rows are flagged VERIFY AGAINST SOURCE); the number of independent systems and the capacity fraction from a current standard (the bundled NORSOK S-DP-001 values are superseded and tests-only); physical separation, start logic and fuel endurance of the pump systems, which the screen does not calculate; the workflow; foam-solution properties other than water-like flow.</p>",
-        "<p>A follow-up report should work the routed workflow. The library's flagged rates need to be checked against the purchased editions before they are used in a deliverable.</p>",
+        "<p>F11 (corrected, revision H). The router converted booleans and text to numbers "
+        "and truncated fractional hose counts. It now validates numbers and citation fields "
+        "before writing any CSV. Omit optional numbers to use defaults [T11].</p>"
+        "<p>F12 (corrected, revision H). Missing proportioner ratings or a hydraulic scenario "
+        "below design flow could produce a pass. Affected checks now report null "
+        "(NOT_EVALUATED) with a message. Known failures remain false [T11].</p>"
+        f"<p>NOT_EVALUATED: application rates, discharge times and reserve policies from NFPA 11, the SOLAS II-2 / FSS Code and class rules; the values in the shipped criteria library ({lib['shipped_verify_flagged']} of its {lib['shipped_entries']} rows are flagged VERIFY AGAINST SOURCE); the number of independent systems and the capacity fraction from a current standard (the bundled NORSOK S-DP-001 values are superseded and tests-only); physical separation, start logic and fuel endurance of the pump systems, which the screen does not calculate; foam-solution properties other than water-like flow.</p>",
+        "<p>For the four-hose case, review both flow ratings and obtain a pump curve at design flow before selection [H9]. The library's flagged rates need to be checked against the purchased editions before they are used in a deliverable.</p>",
         f"<ul><li>[Z] {kit.source_link(PACKAGE + '/sizing.py')}: demand, concentrate, proportioner, Hazen-Williams, Darcy-Weisbach and the tree network.</li>"
         f"<li>[L] {kit.source_link(PACKAGE + '/criteria_library.py')}: cited criteria library loader.</li>"
         f"<li>[P] {kit.source_link(PACKAGE + '/pump_redundancy.py')}: fire-water pump redundancy screen.</li>"
-        f"<li>[W] {kit.source_link(PACKAGE + '/workflow.py')}: routed workflow (inventory only).</li>"
+        f"<li>[W] {kit.source_link(PACKAGE + '/workflow.py')}: routed workflow and CSV writer.</li>"
+        f"<li>[V] {kit.source_link('docs/domains/fire_safety/foam-system-sizing.md')}, "
+        "revision 9672c404, § Validation. Published synthetic fixture, not independent field evidence.</li>"
+        "<li>[H4] NIST SP 811 (2008 edition), Appendix B.8, bar to pascal conversion and "
+        "standard gravity. The assumed density is 1000 kg/m³.</li>"
         "<li>Swamee, P. K. and Jain, A. K. (1976), Explicit equations for pipe-flow problems, J. Hydraulics Div. ASCE 102(5): the friction-factor form named in <code>sizing.py</code>.</li>"
         f"<li>[T] {kit.source_link('tests/fire_safety/test_foam_concentrate_scenario_7993.py')}: tests of fixes F4 and F5.</li>"
         f"<li>[T6] {kit.source_link('tests/fire_safety/test_foam_transition_flag_7993.py')}: tests of fix F6.</li>"
         f"<li>[T7] {kit.source_link('tests/fire_safety/test_pump_common_mode_spelling_7993.py')}: tests of fix F7.</li>"
         f"<li>[T8] {kit.source_link('tests/fire_safety/test_foam_criteria_library_loader_7993.py')}: tests of fixes F8 to F10.</li>"
+        f"<li>[T11] {kit.source_link('tests/fire_safety/test_foam_system_sizing.py')}, "
+        "router input, incomplete duty and failure checks.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
-        "<li>[H1] to [H7]: hand calculations in section 5.</li></ul>",
+        "<li>[H1] to [H9]: hand calculations in section 5.</li></ul>",
     ]
 
 

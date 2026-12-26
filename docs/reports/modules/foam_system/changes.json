@@ -33,5 +33,10 @@
     "change": "Binds revision F to main commit 31423c7e (#8528), which holds the reviewed criteria library and all other bound sources (#8557). No reported value changes.",
     "date": "2026-12-26",
     "revision": "G"
+  },
+  {
+    "change": "Checks workflow.router and its three CSVs for two and four hoses [H8, H9]. Fixes F11 (input coercion) and F12 (incomplete checks). Earlier values stand. The reviewed revision holds the workflow fixes before merge.",
+    "date": "2026-12-26",
+    "revision": "H"
   }
 ]
