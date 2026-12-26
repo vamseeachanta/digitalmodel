@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from digitalmodel.floating_wind import floaters
 from digitalmodel.floating_wind.floaters import (
@@ -61,7 +61,6 @@ SOURCES = (
     "https://www.nodc.noaa.gov/OC5/wod-woa-faqs.html",
 )
 NOT_EVALUATED = {
-    "diffraction_schema": "Diffraction package initialization imports solver components; validation deferred.",
     "mesh_quality": "Supply a wetted hull mesh consistent with the sized geometry; no mesh is inferred.",
     "diffraction_import": "Import new radiation, added-mass, damping and load-RAO data for this geometry.",
     "topside_inventory": "Confirm separate RNA/tower mass, CG and inertia in the supplied template.",
@@ -450,6 +449,23 @@ def prepare_chain(inputs: ChainInput, out_dir: str | Path) -> ChainBundle:
         (stage / "diffraction.yml").write_text(
             yaml.safe_dump(diffraction, sort_keys=False), encoding="utf-8", newline="\n"
         )
+        # Structural repository check of the written text; unknown keys are
+        # ignored by the schema. Importing it loads no solver binding (#2526).
+        from digitalmodel.hydrodynamics.diffraction.input_schemas import (
+            DiffractionSpec,
+        )
+
+        try:
+            DiffractionSpec.model_validate(
+                yaml.safe_load((stage / "diffraction.yml").read_text(encoding="utf-8"))
+            )
+        except ValidationError as error:
+            raise ValueError("diffraction input failed repository validation") from error
+        manifest["diffraction_validation"] = {
+            "schema": "digitalmodel.hydrodynamics.diffraction.input_schemas.DiffractionSpec",
+            "status": "PASSED",
+            "scope": "structural; unknown keys are ignored",
+        }
         for name, spec in coupled.items():
             spec_path = stage / f"{name}.yml"
             spec_path.write_text(

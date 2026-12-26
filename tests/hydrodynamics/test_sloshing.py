@@ -170,3 +170,42 @@ def test_ordinary_periods_unchanged_by_guard():
     k = math.pi / 10.0
     expected = 2.0 * math.pi / math.sqrt(s.G_STD * k * math.tanh(k * 5.0))
     assert s.rectangular_tank_periods(10.0, 5.0, n_modes=1)[0] == expected
+
+
+# ---------------------------------------------------------------------------
+# #6297: api650_convective_period refuses non-finite, bool and non-positive input
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "diameter, fill_height",
+    [
+        (math.nan, 20.0),
+        (40.0, math.nan),
+        (40.0, math.inf),
+        (math.inf, 20.0),
+        (True, True),
+        (40.0, True),
+        (0.0, 20.0),
+        (40.0, -1.0),
+        ("40", 20.0),
+        (None, 20.0),
+    ],
+)
+def test_api650_convective_period_refuses_bad_inputs(diameter, fill_height):
+    with pytest.raises(ValueError):
+        s.api650_convective_period(diameter, fill_height)
+
+
+def test_api650_convective_period_refuses_underflowed_depth_ratio():
+    # 3.68 * H / D underflows to 0, so tanh is 0 and Ks is undefined: refuse,
+    # do not raise ZeroDivisionError.
+    with pytest.raises(ValueError):
+        s.api650_convective_period(1e300, 1e-300)
+
+
+def test_api650_convective_period_accepts_numpy_integers():
+    np = pytest.importorskip("numpy")
+    assert s.api650_convective_period(np.int64(40), np.int64(20)) == pytest.approx(
+        s.api650_convective_period(40.0, 20.0), rel=1e-15
+    )

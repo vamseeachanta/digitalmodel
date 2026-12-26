@@ -85,6 +85,22 @@ REFERENCES: dict[str, Source] = {
         "confirmed",
         "printed to 4 decimals; the printed entries sum to 0.996",
     ),
+    "operational_domain_basis": Source(
+        CIRC_896,
+        "para 2.4.4.2 (Annex page 16), with paras 2.4.4.1 and 2.4.4.4",
+        "confirmed",
+        "F(Vref)k is zero for any (wind direction; wind force) pair outside the operational "
+        "domain validated in the operations manual; the circular does not state whether that "
+        "domain is on apparent or true wind, so the apparent-wind stowage limit of sail_forces "
+        "is the module's own basis",
+    ),
+    "open_top_bin_centre_25p5": Source(
+        CIRC_896,
+        "para 2.4.3.1.2 (Annex page 14) states the bin centre for closed bins only",
+        "to verify",
+        "25.5 m/s for the >=25 m/s bin is the module's own choice; every printed entry of that "
+        "row is 0.0000 (Appendix 2, Table 1, Annex page 23), so it changes no matrix result",
+    ),
     "ittc_wind_assisted_power_prediction": Source(
         "ITTC Specialist Committee on Wind Assisted and Wind Powered Ships "
         "(30th ITTC) guideline on power prediction for wind assisted ships",

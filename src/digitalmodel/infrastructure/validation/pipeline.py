@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import json
+import math
+from fractions import Fraction
 import time
 from datetime import datetime
 
@@ -16,9 +18,95 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel, Field, ConfigDict
 
+from digitalmodel.common import validate as check
+
 # HTML report generation
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
+
+
+def _dtype_identity(dtype: Any) -> Any:
+    """``str(dtype)``, except a categorical dtype adds its categories and order.
+
+    A categorical dtype prints as "category" whatever its category set, so
+    equal values with different categories, or ordered and unordered, shared
+    one identity (#2313). Other dtypes keep ``str()`` so their digests do not move.
+    """
+    if isinstance(dtype, pd.CategoricalDtype):
+        return {"__category__": dtype.categories, "ordered": bool(dtype.ordered)}
+    return str(dtype)
+
+
+def _json_identity(o: Any) -> Any:
+    """JSON stand-in for values json cannot encode.
+
+    NumPy arrays and scalars are identified by dtype, shape and the SHA-256 of
+    their C-order bytes; masked arrays add their mask. ``str()`` is not used for
+    them because it rounds to 8 digits and elides arrays over 1000 items, so
+    distinct arrays shared one identity (#2313). Object arrays are encoded item
+    by item, with dict items made encodable by ``_item_identity``. pandas objects are encoded as dtype, names, index and values for
+    the same reason: their ``str()`` rounds floats and elides rows. A
+    categorical dtype also carries its categories and order (``_dtype_identity``),
+    and a bare ``pd.Categorical`` is encoded as its dtype and codes. Any other
+    value keeps the earlier ``str()`` encoding.
+    """
+    if isinstance(o, pd.Index):
+        return {"__index__": _dtype_identity(o.dtype), "names": list(o.names), "values": o.to_numpy()}
+    if isinstance(o, pd.Series):
+        return {"__series__": _dtype_identity(o.dtype), "name": o.name, "index": o.index,
+                "values": o.to_numpy()}
+    if isinstance(o, pd.DataFrame):
+        # The index is encoded once for the frame, not again for each column.
+        return {"__dataframe__": o.columns, "index": o.index,
+                "dtypes": [_dtype_identity(t) for t in o.dtypes],
+                "data": [o.iloc[:, i].to_numpy() for i in range(o.shape[1])]}
+    if isinstance(o, pd.Categorical):
+        return {"__categorical__": _dtype_identity(o.dtype), "codes": o.codes}
+    if isinstance(o, np.ma.MaskedArray):
+        return {"__masked__": np.ma.getdata(o), "mask": np.ma.getmaskarray(o)}
+    if isinstance(o, (np.ndarray, np.generic)):
+        a = np.asarray(o)
+        if a.dtype.hasobject:
+            return {"__ndarray__": "object", "shape": list(a.shape),
+                    "items": [_item_identity(x) for x in a.ravel().tolist()]}
+        digest = hashlib.sha256(np.ascontiguousarray(a).tobytes()).hexdigest()
+        return {"__ndarray__": str(a.dtype), "shape": list(a.shape), "sha256": digest}
+    return str(o)
+
+
+def _json_text(data: Any) -> str:
+    return json.dumps(data, sort_keys=True, default=_json_identity)
+
+
+def _item_identity(x: Any) -> Any:
+    """JSON-encodable stand-in for an object item, recursing into dicts, lists and tuples.
+
+    json cannot encode a dict whose keys are tuples (``Series.to_dict()`` on a
+    MultiIndex), NumPy scalars or other non-JSON types, and ``sort_keys`` cannot
+    order mixed int and str keys. A dict is therefore encoded as a tagged list of
+    ``[identity(key), identity(value)]`` pairs sorted by their JSON text, so key
+    order is not part of the identity and int key 1 stays distinct from "1".
+    """
+    if isinstance(x, dict):
+        pairs = [[_item_identity(k), _item_identity(v)] for k, v in x.items()]
+        pairs.sort(key=_json_text)
+        return {"__dict__": pairs}
+    if isinstance(x, (list, tuple)):
+        return [_item_identity(e) for e in x]
+    return x
+
+
+def _data_identity(data: Any) -> str:
+    """SHA-256 of ``data`` as sorted-key JSON; plain JSON data keeps its earlier digest.
+
+    Data json cannot encode as it is (a dict with tuple, NumPy or mixed int/str
+    keys) is encoded through ``_item_identity`` instead of raising.
+    """
+    try:
+        data_str = _json_text(data)
+    except (TypeError, ValueError):  # ValueError: sort_keys comparing a NumPy key
+        data_str = _json_text(_item_identity(data))
+    return hashlib.sha256(data_str.encode()).hexdigest()
 
 
 class ValidationSeverity(IntEnum):
@@ -39,7 +127,8 @@ class ValidationIssue(BaseModel):
     validator_name: str
     field_name: Optional[str] = None
     value: Optional[Any] = None
-    expected_range: Optional[Tuple[float, float]] = None
+    # Either limit is None when the validator sets only the other one.
+    expected_range: Optional[Tuple[Optional[float], Optional[float]]] = None
     location: Optional[str] = None
 
     def __str__(self) -> str:
@@ -99,8 +188,82 @@ class BaseValidator(ABC):
 
     def _generate_data_hash(self, data: Any) -> str:
         """Generate SHA256 hash of data for caching"""
-        data_str = json.dumps(data, sort_keys=True, default=str)
-        return hashlib.sha256(data_str.encode()).hexdigest()
+        return _data_identity(data)
+
+
+
+def _exact_limit(name: str, limit: Any) -> Any:
+    """Return a finite real limit unrounded: int, float, Decimal or Fraction.
+
+    ``check.finite`` refuses booleans, NaN, infinities, complex, text and time
+    values and anything that does not fit in a float. The exact value is then
+    kept, so ``2**53 + 1`` is not stored as ``2**53``.
+    """
+    if limit is None:
+        return None
+    if isinstance(limit, np.ndarray) and limit.ndim == 0 and limit.dtype.kind == "O":
+        limit = limit[()]  # a 0-d object array holding a Decimal or Fraction
+    check.finite(name, limit)
+    if isinstance(limit, np.ndarray):
+        limit = limit[()]
+    if isinstance(limit, np.integer):
+        return int(limit)
+    if isinstance(limit, np.floating) and limit.dtype.itemsize > 8:
+        # np.longdouble wider than float64: keep the exact value when the
+        # float rounding would change it, as _exact_cell does for cells.
+        exact = Fraction(*limit.as_integer_ratio())
+        return float(limit) if float(limit) == exact else exact
+    if isinstance(limit, (np.floating, float)):
+        return float(limit)
+    return limit  # int, Decimal, Fraction or another exact Real
+
+
+def _exact_cell(x: Any) -> Any:
+    """An object-array cell as an exact Python number (finite_values passed it)."""
+    if isinstance(x, np.integer):
+        return int(x)
+    if isinstance(x, np.floating):
+        # A float wider than 64 bits keeps its exact value as a Fraction.
+        return Fraction(*x.as_integer_ratio()) if x.dtype.itemsize > 8 else float(x)
+    return x
+
+
+def _exact_compare(values: np.ndarray, numbers: np.ndarray, limit: Any,
+                   below: bool) -> np.ndarray:
+    """Exact ``values < limit`` (below) or ``values > limit``, elementwise.
+
+    ``values`` hold finite reals of integer, float or object dtype, and
+    ``numbers`` is their float cast. Python compares int, float, Decimal and
+    Fraction exactly with one another.
+    """
+    if values.dtype.kind in "iu":
+        # For an integer v: v < L iff v < ceil(L), and v > L iff v > floor(L).
+        bound = math.ceil(limit) if below else math.floor(limit)
+        info = np.iinfo(values.dtype)
+        if bound > info.max:
+            return np.full(values.shape, below)
+        if bound < info.min:
+            return np.full(values.shape, not below)
+        bound = values.dtype.type(bound)
+        return values < bound if below else values > bound
+    # Rounding to the nearest float is monotone, so float(v) < float(L)
+    # implies v < L, and float(v) > float(L) implies v > L. Only a tie,
+    # float(v) == float(L), needs the exact values. For a float v the tie
+    # is v == float(L), and v < L exactly when float(L) < L.
+    nearest = float(limit)
+    hits = numbers < nearest if below else numbers > nearest
+    if values.dtype.kind == "f":
+        tie_hit = nearest < limit if below else nearest > limit
+        return hits | ((numbers == nearest) & tie_hit)
+    ties = np.flatnonzero(numbers == nearest)
+    if ties.size:
+        flat_hits = hits.reshape(-1)
+        flat_values = values.reshape(-1)
+        for i in ties:
+            cell = _exact_cell(flat_values[i])
+            flat_hits[i] = cell < limit if below else cell > limit
+        hits = flat_hits.reshape(values.shape)
+    return hits
 
 
 class RangeValidator(BaseValidator):
@@ -122,10 +285,31 @@ class RangeValidator(BaseValidator):
             max_value: Maximum allowed value (inclusive)
             cacheable: Whether to cache results
 
+        Accepted inputs: ``field_name`` is a ``str``; each limit is None or a
+        finite real scalar that fits in a float: a Python or NumPy integer or
+        float, a ``Decimal``, a ``Fraction`` or a 0-d array of one. The exact
+        value is kept and compared exactly, so ``2**53 + 1``, an int64
+        nanosecond timestamp or a 20-digit ``Decimal`` is not rounded to the
+        nearest float first. NumPy integers are stored as ``int`` and NumPy
+        floats up to float64 as ``float``; an ``np.longdouble`` wider than
+        float64 is stored as ``float`` when that is exact, else as its exact
+        ``Fraction``.
+        ``expected_range`` in an issue reports the limits rounded to float.
+        ``cacheable`` is a ``bool`` or ``np.bool_``. Booleans, NaN,
+        infinities, complex values, text and time values are refused as
+        limits.
+
         Raises:
-            ValueError: If min_value >= max_value
+            TypeError: If an input has the wrong type
+            ValueError: If a limit is not finite, or min_value > max_value
         """
-        super().__init__(cacheable=cacheable)
+        if not isinstance(field_name, str):
+            raise TypeError(f"field_name must be a str, got {field_name!r}")
+        if not isinstance(cacheable, (bool, np.bool_)):
+            raise TypeError(f"cacheable must be boolean, got {cacheable!r}")
+        min_value = _exact_limit("min_value", min_value)
+        max_value = _exact_limit("max_value", max_value)
+        super().__init__(cacheable=bool(cacheable))
         self.field_name = field_name
         self.min_value = min_value
         self.max_value = max_value
@@ -135,8 +319,18 @@ class RangeValidator(BaseValidator):
             if min_value > max_value:
                 raise ValueError(f"min_value ({min_value}) must be less than or equal to max_value ({max_value})")
 
+    def _expected_range(self) -> Tuple[Optional[float], Optional[float]]:
+        """The limits rounded to float, for ``ValidationIssue.expected_range``."""
+        return tuple(None if limit is None else float(limit)
+                     for limit in (self.min_value, self.max_value))
+
     def validate(self, data: Any) -> ValidationResult:
-        """Validate field is within range"""
+        """Validate field is within range.
+
+        Integer, object and float data (float16 to float64, and an
+        ``np.longdouble`` wider than float64) are compared with the exact
+        limits. An empty input passes with no values checked.
+        """
         issues = []
 
         # Extract field value
@@ -157,15 +351,37 @@ class RangeValidator(BaseValidator):
         else:
             value = data
 
-        # Handle numpy arrays
-        if isinstance(value, np.ndarray):
-            values = value
-        else:
-            values = np.array([value])
+        # Values must be finite reals; NaN would pass both comparisons below.
+        try:
+            numbers = np.atleast_1d(check.finite_values(self.field_name, value))
+        except (TypeError, ValueError) as exc:
+            return ValidationResult(
+                passed=False,
+                issues=[ValidationIssue(
+                    severity=ValidationSeverity.ERROR,
+                    message=f"Field '{self.field_name}' must hold finite real values: {exc}",
+                    validator_name="RangeValidator",
+                    field_name=self.field_name,
+                    expected_range=self._expected_range()
+                )],
+                summary={},
+                validator_name="RangeValidator",
+                data_hash=self._generate_data_hash(data)
+            )
+
+        # finite_values is the guard; compare the caller's own integers and
+        # objects exactly, since their float cast can round onto a limit.
+        values = np.atleast_1d(np.asarray(value))
+        if values.dtype.kind == "f" and values.dtype.itemsize > 8:
+            # np.longdouble is wider than float64 on most Linux builds; its
+            # cells become exact Fractions in _exact_compare's tie check.
+            values = values.astype(object)
+        if values.dtype.kind not in "iuO":
+            values = numbers
 
         # Check range violations
         if self.min_value is not None:
-            below_min = values < self.min_value
+            below_min = _exact_compare(values, numbers, self.min_value, below=True)
             if np.any(below_min):
                 count = np.sum(below_min)
                 issues.append(ValidationIssue(
@@ -173,11 +389,11 @@ class RangeValidator(BaseValidator):
                     message=f"{count} value(s) below minimum {self.min_value}",
                     validator_name="RangeValidator",
                     field_name=self.field_name,
-                    expected_range=(self.min_value, self.max_value)
+                    expected_range=self._expected_range()
                 ))
 
         if self.max_value is not None:
-            above_max = values > self.max_value
+            above_max = _exact_compare(values, numbers, self.max_value, below=False)
             if np.any(above_max):
                 count = np.sum(above_max)
                 issues.append(ValidationIssue(
@@ -185,7 +401,7 @@ class RangeValidator(BaseValidator):
                     message=f"{count} value(s) above maximum {self.max_value}",
                     validator_name="RangeValidator",
                     field_name=self.field_name,
-                    expected_range=(self.min_value, self.max_value)
+                    expected_range=self._expected_range()
                 ))
 
         return ValidationResult(
@@ -731,8 +947,8 @@ class ValidationCache:
         self._cache: Dict[str, Tuple[ValidationResult, float]] = {}
 
     def store(self, key: str, result: ValidationResult):
-        """Store result in cache with timestamp"""
-        self._cache[key] = (result, time.time())
+        """Store a private copy of result with a timestamp"""
+        self._cache[key] = (result.model_copy(deep=True), time.time())
 
     def retrieve(self, key: str) -> Optional[ValidationResult]:
         """Retrieve result from cache if not expired"""
@@ -746,12 +962,11 @@ class ValidationCache:
             del self._cache[key]
             return None
 
-        return result
+        return result.model_copy(deep=True)
 
     def generate_key(self, data: Any) -> str:
         """Generate cache key from data"""
-        data_str = json.dumps(data, sort_keys=True, default=str)
-        return hashlib.sha256(data_str.encode()).hexdigest()
+        return _data_identity(data)
 
 
 class ValidationPipeline:
@@ -838,7 +1053,9 @@ class ValidationPipeline:
     def _run_validator(self, validator: BaseValidator, data: Any) -> ValidationResult:
         """Run single validator with caching"""
         if validator.cacheable:
-            cache_key = self.cache.generate_key(data) + type(validator).__name__
+            # Two validators of one class can differ in field and limits.
+            settings = _data_identity(vars(validator))
+            cache_key = f"{self.cache.generate_key(data)}:{type(validator).__name__}:{settings}"
             cached = self.cache.retrieve(cache_key)
 
             if cached is not None:

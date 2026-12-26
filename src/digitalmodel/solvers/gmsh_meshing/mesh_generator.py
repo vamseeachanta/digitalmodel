@@ -16,6 +16,20 @@ except (ImportError, OSError):
     GMSH_AVAILABLE = False
 
 
+# Gmsh and CalculiX list the mid-edge nodes of quadratic solids in different
+# orders (Gmsh reference manual, "Node ordering"; CalculiX manual, element
+# types C3D10 and C3D20). Column k of a written row is Gmsh node order[k];
+# tests/solvers/gmsh_meshing/test_inp_quadratic_node_order.py checks each
+# mid-edge node against its CalculiX edge. The linear elements and the Gmsh-native connectivity returned
+# by _extract_mesh_data are unchanged.
+GMSH_TO_CCX_NODE_ORDER = {
+    'Tetrahedron 10': [0, 1, 2, 3, 4, 5, 6, 7, 9, 8],
+    'Hexahedron 20': [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 13, 9, 16, 18, 19, 17, 10, 12, 14, 15,
+    ],
+}
+
+
 class GMSHMeshGenerator:
     """Finite element mesh generation using GMSH.
 
@@ -245,7 +259,11 @@ class GMSHMeshGenerator:
                 f.write(
                     f"*ELEMENT, TYPE={ccx_type}, ELSET={elset_name}\n"
                 )
-                for j, conn in enumerate(elem_data['connectivity']):
+                order = GMSH_TO_CCX_NODE_ORDER.get(elem_name)
+                rows = elem_data['connectivity']
+                if order is not None:
+                    rows = rows[:, order]
+                for j, conn in enumerate(rows):
                     node_ids = ", ".join(str(int(n) + 1) for n in conn)
                     f.write(f"{j + 1}, {node_ids}\n")
 

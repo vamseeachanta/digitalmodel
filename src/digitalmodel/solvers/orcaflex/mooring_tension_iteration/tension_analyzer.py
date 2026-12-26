@@ -10,6 +10,12 @@ from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass, field
 from loguru import logger
 from datetime import datetime
+from decimal import Decimal
+from fractions import Fraction
+import math
+
+from digitalmodel.common.validate import finite, non_negative, positive
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
 
 from .orcaflex_interface import OrcaFlexModelInterface, StaticResult
 
@@ -50,6 +56,38 @@ class TensionSnapshot:
                 f"Converged={'Yes' if self.converged else 'No'}")
 
 
+_SOURCE = "mooring tension iteration convergence tolerance (configuration)"
+
+
+def _exact(value: float) -> Decimal:
+    """The shortest decimal text of a float, as callers write it (0.1, not 0.1000...0555)."""
+    return Decimal(repr(float(value)))
+
+
+def _kn(value: float) -> Quantity:
+    return Quantity(_exact(value), "kN")
+
+
+def _criteria(tolerance: float, min_tolerance_kn: float) -> Tuple[Criterion, Criterion]:
+    """Relative error (fraction of target) and absolute residual (kN) criteria."""
+    percent = non_negative("tolerance", tolerance)
+    floor_kn = non_negative("min_tolerance_kn", min_tolerance_kn)
+    return (
+        Criterion("relative_error", "<=", "kN", Quantity(Fraction(_exact(percent)) / 100, "1"),
+                  _SOURCE),
+        Criterion("absolute_residual", "<=", "kN", _kn(floor_kn), _SOURCE),
+    )
+
+
+def _passes(result) -> bool:
+    """PASS, or a metric on its limit within rel_tol 1e-9 (float round-off at an edge)."""
+    if result.status == "PASS":
+        return True
+    return result.metric is not None and math.isclose(
+        float(result.metric), float(result.criterion.limit.value), rel_tol=1e-9
+    )
+
+
 class TensionAnalyzer:
     """
     Analyzer for mooring line tensions.
@@ -71,39 +109,56 @@ class TensionAnalyzer:
         # Convergence criterion, set from the configuration by set_tolerance.
         self.tolerance = 1.0  # % of target tension
         self.min_tolerance_kn = 0.1  # kN
+        self.criteria = _criteria(self.tolerance, self.min_tolerance_kn)
 
     def set_tolerance(self, tolerance: float, min_tolerance_kn: float) -> None:
         """
         Set the convergence criterion used by every check in this analyzer.
 
-        A line has converged when |T - T_target| / T_target * 100 <= tolerance
-        or |T - T_target| <= min_tolerance_kn.
+        A line has converged when |T - T_target| / T_target <= tolerance / 100
+        (shared ``relative_error`` operator) or |T - T_target| <= min_tolerance_kn
+        (shared ``absolute_residual`` operator); both comparators are ``<=``.
 
         Args:
-            tolerance: Percentage of target tension (%)
-            min_tolerance_kn: Absolute tension tolerance (kN)
+            tolerance: Percentage of target tension (%), finite and non-negative
+            min_tolerance_kn: Absolute tension tolerance (kN), finite and non-negative
         """
+        self.criteria = _criteria(tolerance, min_tolerance_kn)
         self.tolerance = float(tolerance)
         self.min_tolerance_kn = float(min_tolerance_kn)
 
     def line_converged(self, current: float, target: float,
                        tolerance: Optional[float] = None,
                        min_tolerance_kn: Optional[float] = None) -> bool:
-        """Single convergence rule: percentage or absolute tolerance (kN)."""
-        tolerance = self.tolerance if tolerance is None else tolerance
-        min_tolerance_kn = self.min_tolerance_kn if min_tolerance_kn is None else min_tolerance_kn
-        error = abs(current - target)
-        error_pct = (error / target) * 100 if target != 0 else float('inf')
-        return error_pct <= tolerance or error <= min_tolerance_kn
+        """Single convergence rule: relative error (%) or absolute residual (kN).
+
+        ``current`` must be a finite real tension (kN) and ``target`` a finite,
+        positive one; booleans, None, NaN, complex and text are refused. A
+        result within rel_tol 1e-9 of a limit counts as on it.
+        """
+        if tolerance is None and min_tolerance_kn is None:
+            criteria = self.criteria
+        else:
+            criteria = _criteria(
+                self.tolerance if tolerance is None else tolerance,
+                self.min_tolerance_kn if min_tolerance_kn is None else min_tolerance_kn,
+            )
+        value = _kn(finite("current tension", current))
+        reference = _kn(positive("target tension", target))
+        return any(_passes(c.evaluate(value, reference)) for c in criteria)
 
     def set_target_tensions(self, targets: Dict[str, float]) -> None:
         """
         Set target tensions for mooring lines.
         
         Args:
-            targets: Dictionary mapping line names to target tensions (kN)
+            targets: Dictionary mapping line names to target tensions (kN),
+                each finite and positive
         """
-        self.target_tensions = targets.copy()
+        self.target_tensions = {
+            name: positive(f"target tension of {name}", value)
+            for name, value in targets.items()
+        }
         logger.info(f"Set target tensions for {len(targets)} lines")
         
     def extract_mooring_tensions(self) -> Dict[str, float]:

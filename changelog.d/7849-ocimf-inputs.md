@@ -1,0 +1,1 @@
+- OCIMF environmental loading (`marine_ops/marine_engineering`): `EnvironmentalConditions` refuses negative or non-finite speeds, non-finite directions and densities <= 0, and `VesselGeometry` refuses dimensions and supplied areas that are not positive and finite; booleans and text raise ValueError naming the field (F6, #7849).

@@ -9,27 +9,66 @@ the largest and smallest caliper widths of the deformed ring (exact for the
 convex hull of the given points). Papers on elbows also use the change of one
 diameter in a fixed direction; convert before comparing with such a curve.
 
+The caliper widths are those of the convex hull, so an inward dent or a
+wrinkle on the ring does not show fully in them. For a ring of radius 100 mm
+(360 nodes) with a Gaussian dent 20 mm deep and 0.1 rad wide (standard
+deviation), this function gives 0.0198, while the diameter through the dent
+changes by (200 - 180) / 200 = 0.10. Use another measure where the run
+reaches local wrinkling (for example at the intrados).
+
 Accepted input: finite real numbers, including NumPy integer and float
-scalars. NaN, infinity, None, booleans and text are refused with ValueError.
+scalars and ``fractions.Fraction``. NaN, infinity, None, booleans, text,
+durations (``numpy.timedelta64``), ``decimal.Decimal``, integers too large
+for a float and anything that is not a column of numbers are refused with
+ValueError. A result that would not be finite is refused with ValueError too.
 """
 
 from __future__ import annotations
 
 import math
 import numbers
+from collections.abc import Mapping, Set
 from dataclasses import dataclass
 from typing import Sequence
 
+import numpy as np
+
+_REFUSED_TYPE_NAMES = ("timedelta64", "datetime64")
+
 
 def _real(value, name: str) -> float:
-    if isinstance(value, (bool, str, bytes)) or type(value).__name__ == "bool_":
+    if (
+        isinstance(value, (bool, np.bool_, str, bytes))
+        or type(value).__name__ in _REFUSED_TYPE_NAMES
+    ):
         raise ValueError(f"{name} must be a real number, got {value!r}")
     if not isinstance(value, numbers.Real):
         raise ValueError(f"{name} must be a real number, got {value!r}")
-    out = float(value)
+    try:
+        out = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a finite real number, got {value!r}") from exc
     if not math.isfinite(out):
         raise ValueError(f"{name} must be finite, got {value!r}")
     return out
+
+
+def _rows(values, name: str) -> list:
+    """Return the items of a column-like input, refusing non-columns."""
+    if values is None or isinstance(values, (str, bytes, Mapping, Set)):
+        raise ValueError(f"{name} must be a sequence, got {type(values).__name__}")
+    try:
+        return list(values)
+    except TypeError as exc:
+        raise ValueError(
+            f"{name} must be a sequence, got {type(values).__name__}"
+        ) from exc
+
+
+def _finite(value: float, what: str) -> float:
+    if not math.isfinite(value):
+        raise ValueError(f"{what} is not finite; rescale the input")
+    return value
 
 
 @dataclass(frozen=True)
@@ -39,21 +78,33 @@ class PeakMoment:
     index: int  # 0-based position of the first maximum
     rotation: float  # end rotation at the peak, unit of the input
     moment: float  # peak moment, unit of the input
-    passed: bool  # True when a later point is lower than the peak
+    passed: bool  # True when the last moment is below the peak (by > drop_tol)
     post_peak_drop: float  # (peak - last moment) / peak, 0 when not passed
 
 
-def peak_moment(rotation: Sequence, moment: Sequence) -> PeakMoment:
+def peak_moment(
+    rotation: Sequence, moment: Sequence, *, drop_tol: float = 0.0
+) -> PeakMoment:
     """Return the peak (limit) moment and whether the run went past it.
 
     ``rotation`` must strictly increase (displacement or rotation control),
     with at least three points; ``moment`` is the closing or opening moment
     taken positive. A run whose largest moment is its last point has not
     reached the limit point, so ``passed`` is False and the peak is a lower
-    bound only.
+    bound only. This holds also when the curve dips and comes back to the
+    peak value at the last point, as rounded output of a plateau does.
+
+    ``passed`` is True when the last moment is below the peak by more than
+    ``drop_tol`` times the peak (relative, 0 <= drop_tol < 1, default 0).
+    Give a small value such as 1e-6 to read a noisy plateau as not passed.
     """
-    rot = [_real(v, f"rotation[{i}]") for i, v in enumerate(rotation)]
-    mom = [_real(v, f"moment[{i}]") for i, v in enumerate(moment)]
+    tol = _real(drop_tol, "drop_tol")
+    if not 0.0 <= tol < 1.0:
+        raise ValueError(f"drop_tol must be in [0, 1), got {drop_tol!r}")
+    rot = [
+        _real(v, f"rotation[{i}]") for i, v in enumerate(_rows(rotation, "rotation"))
+    ]
+    mom = [_real(v, f"moment[{i}]") for i, v in enumerate(_rows(moment, "moment"))]
     if len(rot) != len(mom):
         raise ValueError(f"rotation has {len(rot)} points, moment has {len(mom)}")
     if len(rot) < 3:
@@ -64,8 +115,10 @@ def peak_moment(rotation: Sequence, moment: Sequence) -> PeakMoment:
     if peak <= 0.0:
         raise ValueError("No positive moment; give the moment taken positive")
     i = mom.index(peak)
-    passed = any(m < peak for m in mom[i + 1 :])
-    drop = (peak - mom[-1]) / peak if passed else 0.0
+    drop = _finite((peak - mom[-1]) / peak, "post_peak_drop")
+    passed = drop > tol
+    if not passed:
+        drop = 0.0
     return PeakMoment(i, rot[i], peak, passed, drop)
 
 
@@ -112,10 +165,16 @@ def ring_ovalization(points: Sequence, nominal_diameter) -> RingOvalization:
     if d0 <= 0.0:
         raise ValueError("nominal_diameter must be positive")
     pts = []
-    for i, row in enumerate(points):
-        if isinstance(row, (str, bytes)) or len(row) != 2:
+    for i, row in enumerate(_rows(points, "points")):
+        if isinstance(row, (str, bytes, Mapping, Set)):
             raise ValueError(f"points[{i}] must be one (x, y) pair")
-        pts.append((_real(row[0], f"points[{i}][0]"), _real(row[1], f"points[{i}][1]")))
+        try:
+            if len(row) != 2:
+                raise ValueError(f"points[{i}] must be one (x, y) pair")
+            x, y = row[0], row[1]
+        except (TypeError, KeyError, IndexError) as exc:
+            raise ValueError(f"points[{i}] must be one (x, y) pair") from exc
+        pts.append((_real(x, f"points[{i}][0]"), _real(y, f"points[{i}][1]")))
     hull = _hull(pts)
     if len(hull) < 3:
         raise ValueError("Need at least three non-collinear ring points")
@@ -125,4 +184,8 @@ def ring_ovalization(points: Sequence, nominal_diameter) -> RingOvalization:
         b = hull[(k + 1) % len(hull)]
         edge = math.dist(a, b)
         d_min = min(d_min, max(abs(_cross(a, b, p)) / edge for p in hull))
-    return RingOvalization(d_max, d_min, d0, (d_max - d_min) / d0)
+    _finite(d_max, "d_max")
+    _finite(d_min, "d_min")
+    return RingOvalization(
+        d_max, d_min, d0, _finite((d_max - d_min) / d0, "ovalization")
+    )

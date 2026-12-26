@@ -1,0 +1,404 @@
+{
+ "note": "Deckhand MCP tool stability_weight, called at table nodes with the table's peak loads",
+ "captured": "2026-12-23",
+ "server_commits": [
+  "c6f946f914a353106bfc9ce883aae396c6fa74b7"
+ ],
+ "cells": [
+  {
+   "inputs": {
+    "W_s": 500.0,
+    "D": 0.5,
+    "Hs": 4.0,
+    "Tp": 11.0,
+    "V_ref": 0.5,
+    "mu": 0.6
+   },
+   "soil": "clay",
+   "tool_args": {
+    "submerged_weight_n_per_m": 500.0,
+    "horizontal_peak_n_per_m": 1009.6830908477558,
+    "lift_peak_n_per_m": 605.8098545086535,
+    "mu_soil": 0.6,
+    "gamma_sc": 1.0
+   },
+   "result": {
+    "required_weight_n_per_m": 2288.61500592158,
+    "supplied_weight_n_per_m": 500,
+    "weight_margin_ratio": 0.21847274386749022,
+    "weight_margin_n_per_m": -1788.6150059215802,
+    "governing_check": "absolute_lateral",
+    "is_stable": false,
+    "lateral_utilisation": 4.5772300118431595,
+    "vertical_utilisation": 1.211619709017307,
+    "required_lateral_weight_n_per_m": 2288.61500592158,
+    "required_vertical_weight_n_per_m": 605.8098545086535
+   },
+   "warnings": [
+    "The supplied submerged weight fails the lateral slip check.",
+    "The supplied submerged weight fails the uplift check."
+   ]
+  },
+  {
+   "inputs": {
+    "W_s": 500.0,
+    "D": 0.5,
+    "Hs": 4.0,
+    "Tp": 11.0,
+    "V_ref": 0.5,
+    "mu": 0.6
+   },
+   "soil": "coarse_sand",
+   "tool_args": {
+    "submerged_weight_n_per_m": 500.0,
+    "horizontal_peak_n_per_m": 961.3736519132112,
+    "lift_peak_n_per_m": 576.8241911479267,
+    "mu_soil": 0.6,
+    "gamma_sc": 1.0
+   },
+   "result": {
+    "required_weight_n_per_m": 2179.113611003279,
+    "supplied_weight_n_per_m": 500,
+    "weight_margin_ratio": 0.22945109308449343,
+    "weight_margin_n_per_m": -1679.113611003279,
+    "governing_check": "absolute_lateral",
+    "is_stable": false,
+    "lateral_utilisation": 4.358227222006558,
+    "vertical_utilisation": 1.1536483822958534,
+    "required_lateral_weight_n_per_m": 2179.113611003279,
+    "required_vertical_weight_n_per_m": 576.8241911479267
+   },
+   "warnings": [
+    "The supplied submerged weight fails the lateral slip check.",
+    "The supplied submerged weight fails the uplift check."
+   ]
+  },
+  {
+   "inputs": {
+    "W_s": 5000.0,
+    "D": 1.0,
+    "Hs": 7.0,
+    "Tp": 15.0,
+    "V_ref": 0.0,
+    "mu": 0.2
+   },
+   "soil": "clay",
+   "tool_args": {
+    "submerged_weight_n_per_m": 5000.0,
+    "horizontal_peak_n_per_m": 5817.4787930142775,
+    "lift_peak_n_per_m": 3490.487275808566,
+    "mu_soil": 0.2,
+    "gamma_sc": 1.0
+   },
+   "result": {
+    "required_weight_n_per_m": 32577.88124087995,
+    "supplied_weight_n_per_m": 5000,
+    "weight_margin_ratio": 0.1534783665957322,
+    "weight_margin_n_per_m": -27577.88124087995,
+    "governing_check": "absolute_lateral",
+    "is_stable": false,
+    "lateral_utilisation": 6.51557624817599,
+    "vertical_utilisation": 0.6980974551617133,
+    "required_lateral_weight_n_per_m": 32577.88124087995,
+    "required_vertical_weight_n_per_m": 3490.487275808566
+   },
+   "warnings": [
+    "The supplied submerged weight fails the lateral slip check."
+   ]
+  },
+  {
+   "inputs": {
+    "W_s": 500.0,
+    "D": 0.25,
+    "Hs": 2.0,
+    "Tp": 8.0,
+    "V_ref": 1.0,
+    "mu": 0.4
+   },
+   "soil": "coarse_sand",
+   "tool_args": {
+    "submerged_weight_n_per_m": 500.0,
+    "horizontal_peak_n_per_m": 249.75501302127856,
+    "lift_peak_n_per_m": 149.85300781276715,
+    "mu_soil": 0.4,
+    "gamma_sc": 1.0
+   },
+   "result": {
+    "required_weight_n_per_m": 774.2405403659635,
+    "supplied_weight_n_per_m": 500,
+    "weight_margin_ratio": 0.6457941349385592,
+    "weight_margin_n_per_m": -274.2405403659635,
+    "governing_check": "absolute_lateral",
+    "is_stable": false,
+    "lateral_utilisation": 1.5484810807319271,
+    "vertical_utilisation": 0.2997060156255343,
+    "required_lateral_weight_n_per_m": 774.2405403659635,
+    "required_vertical_weight_n_per_m": 149.85300781276715
+   },
+   "warnings": [
+    "The supplied submerged weight fails the lateral slip check."
+   ]
+  },
+  {
+   "inputs": {
+    "W_s": 500.0,
+    "D": 0.5,
+    "Hs": 0.5,
+    "Tp": 6.0,
+    "V_ref": 1.0,
+    "mu": 0.6
+   },
+   "soil": "clay",
+   "tool_args": {
+    "submerged_weight_n_per_m": 500.0,
+    "horizontal_peak_n_per_m": 5936.334070797337,
+    "lift_peak_n_per_m": 251.73926733793328,
+    "mu_soil": 0.6,
+    "gamma_sc": 1.0
+   },
+   "result": {
+    "required_weight_n_per_m": 10145.629385333494,
+    "supplied_weight_n_per_m": 500,
+    "weight_margin_ratio": 0.04928230482406535,
+    "weight_margin_n_per_m": -9645.629385333494,
+    "governing_check": "absolute_lateral",
+    "is_stable": false,
+    "lateral_utilisation": 20.29125877066699,
+    "vertical_utilisation": 0.5034785346758666,
+    "required_lateral_weight_n_per_m": 10145.629385333494,
+    "required_vertical_weight_n_per_m": 251.73926733793328
+   },
+   "warnings": [
+    "The supplied submerged weight fails the lateral slip check."
+   ]
+  },
+  {
+   "inputs": {
+    "W_s": 500.0,
+    "D": 0.5,
+    "Hs": 1.0,
+    "Tp": 6.0,
+    "V_ref": 1.0,
+    "mu": 0.6
+   },
+   "soil": "clay",
+   "tool_args": {
+    "submerged_weight_n_per_m": 500.0,
+    "horizontal_peak_n_per_m": 3109.9392631910137,
+    "lift_peak_n_per_m": 263.76340086130756,
+    "mu_soil": 0.6,
+    "gamma_sc": 1.0
+   },
+   "result": {
+    "required_weight_n_per_m": 5446.995506179664,
+    "supplied_weight_n_per_m": 500,
+    "weight_margin_ratio": 0.09179372361015273,
+    "weight_margin_n_per_m": -4946.995506179664,
+    "governing_check": "absolute_lateral",
+    "is_stable": false,
+    "lateral_utilisation": 10.893991012359328,
+    "vertical_utilisation": 0.5275268017226151,
+    "required_lateral_weight_n_per_m": 5446.995506179664,
+    "required_vertical_weight_n_per_m": 263.76340086130756
+   },
+   "warnings": [
+    "The supplied submerged weight fails the lateral slip check."
+   ]
+  },
+  {
+   "inputs": {
+    "W_s": 20000.0,
+    "D": 1.5,
+    "Hs": 10.0,
+    "Tp": 20.0,
+    "V_ref": 1.5,
+    "mu": 1.0
+   },
+   "soil": "clay",
+   "tool_args": {
+    "submerged_weight_n_per_m": 20000.0,
+    "horizontal_peak_n_per_m": 46622.87429314472,
+    "lift_peak_n_per_m": 27973.724575886834,
+    "mu_soil": 1.0,
+    "gamma_sc": 1.0
+   },
+   "result": {
+    "required_weight_n_per_m": 74596.59886903156,
+    "supplied_weight_n_per_m": 20000,
+    "weight_margin_ratio": 0.26810873824306364,
+    "weight_margin_n_per_m": -54596.59886903156,
+    "governing_check": "absolute_lateral",
+    "is_stable": false,
+    "lateral_utilisation": 3.729829943451578,
+    "vertical_utilisation": 1.3986862287943418,
+    "required_lateral_weight_n_per_m": 74596.59886903156,
+    "required_vertical_weight_n_per_m": 27973.724575886834
+   },
+   "warnings": [
+    "The supplied submerged weight fails the lateral slip check.",
+    "The supplied submerged weight fails the uplift check."
+   ]
+  },
+  {
+   "inputs": {
+    "W_s": 20000.0,
+    "D": 0.25,
+    "Hs": 2.0,
+    "Tp": 8.0,
+    "V_ref": 1.0,
+    "mu": 0.4
+   },
+   "soil": "fine_sand",
+   "tool_args": {
+    "submerged_weight_n_per_m": 20000.0,
+    "horizontal_peak_n_per_m": 285.7044284763122,
+    "lift_peak_n_per_m": 171.4226570857873,
+    "mu_soil": 0.4,
+    "gamma_sc": 1.0
+   },
+   "result": {
+    "required_weight_n_per_m": 885.6837282765679,
+    "supplied_weight_n_per_m": 20000,
+    "weight_margin_ratio": 22.581424227943707,
+    "weight_margin_n_per_m": 19114.316271723434,
+    "governing_check": "absolute_lateral",
+    "is_stable": true,
+    "lateral_utilisation": 0.04428418641382839,
+    "vertical_utilisation": 0.008571132854289365,
+    "required_lateral_weight_n_per_m": 885.6837282765679,
+    "required_vertical_weight_n_per_m": 171.4226570857873
+   },
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "W_s": 5000.0,
+    "D": 0.5,
+    "Hs": 4.0,
+    "Tp": 11.0,
+    "V_ref": 0.5,
+    "mu": 0.6
+   },
+   "soil": "medium_sand",
+   "tool_args": {
+    "submerged_weight_n_per_m": 5000.0,
+    "horizontal_peak_n_per_m": 978.713730915164,
+    "lift_peak_n_per_m": 587.2282385490985,
+    "mu_soil": 0.6,
+    "gamma_sc": 1.0
+   },
+   "result": {
+    "required_weight_n_per_m": 2218.417790074372,
+    "supplied_weight_n_per_m": 5000,
+    "weight_margin_ratio": 2.2538585934403166,
+    "weight_margin_n_per_m": 2781.582209925628,
+    "governing_check": "absolute_lateral",
+    "is_stable": true,
+    "lateral_utilisation": 0.44368355801487436,
+    "vertical_utilisation": 0.11744564770981969,
+    "required_lateral_weight_n_per_m": 2218.417790074372,
+    "required_vertical_weight_n_per_m": 587.2282385490985
+   },
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "W_s": 500.0,
+    "D": 0.1,
+    "Hs": 1.0,
+    "Tp": 8.0,
+    "V_ref": 0.25,
+    "mu": 1.0
+   },
+   "soil": "clay",
+   "tool_args": {
+    "submerged_weight_n_per_m": 500.0,
+    "horizontal_peak_n_per_m": 9.878570802568213,
+    "lift_peak_n_per_m": 5.927142481540927,
+    "mu_soil": 1.0,
+    "gamma_sc": 1.0
+   },
+   "result": {
+    "required_weight_n_per_m": 15.805713284109139,
+    "supplied_weight_n_per_m": 500,
+    "weight_margin_ratio": 31.634130710361145,
+    "weight_margin_n_per_m": 484.1942867158909,
+    "governing_check": "absolute_lateral",
+    "is_stable": true,
+    "lateral_utilisation": 0.031611426568218276,
+    "vertical_utilisation": 0.011854284963081854,
+    "required_lateral_weight_n_per_m": 15.805713284109139,
+    "required_vertical_weight_n_per_m": 5.927142481540927
+   },
+   "warnings": []
+  },
+  {
+   "inputs": {
+    "W_s": 5000.0,
+    "D": 1.0,
+    "Hs": 4.0,
+    "Tp": 11.0,
+    "V_ref": 1.5,
+    "mu": 0.1
+   },
+   "soil": "coarse_sand",
+   "tool_args": {
+    "submerged_weight_n_per_m": 5000.0,
+    "horizontal_peak_n_per_m": 5412.032382549938,
+    "lift_peak_n_per_m": 3247.2194295299632,
+    "mu_soil": 0.1,
+    "gamma_sc": 1.0
+   },
+   "result": {
+    "required_weight_n_per_m": 57367.54325502934,
+    "supplied_weight_n_per_m": 5000,
+    "weight_margin_ratio": 0.08715729690170507,
+    "weight_margin_n_per_m": -52367.54325502934,
+    "governing_check": "absolute_lateral",
+    "is_stable": false,
+    "lateral_utilisation": 11.473508651005869,
+    "vertical_utilisation": 0.6494438859059927,
+    "required_lateral_weight_n_per_m": 57367.54325502934,
+    "required_vertical_weight_n_per_m": 3247.2194295299632
+   },
+   "warnings": [
+    "The supplied submerged weight fails the lateral slip check."
+   ]
+  },
+  {
+   "inputs": {
+    "W_s": 50.0,
+    "D": 0.1,
+    "Hs": 0.5,
+    "Tp": 4.0,
+    "V_ref": 0.0,
+    "mu": 0.6
+   },
+   "soil": "clay",
+   "tool_args": {
+    "submerged_weight_n_per_m": 50.0,
+    "horizontal_peak_n_per_m": 0.011578756876636452,
+    "lift_peak_n_per_m": 0.00012582770036643313,
+    "mu_soil": 0.6,
+    "gamma_sc": 1.0
+   },
+   "result": {
+    "required_weight_n_per_m": 0.01942375582809385,
+    "supplied_weight_n_per_m": 50,
+    "weight_margin_ratio": 2574.167449514667,
+    "weight_margin_n_per_m": 49.98057624417191,
+    "governing_check": "absolute_lateral",
+    "is_stable": null,
+    "lateral_utilisation": 0.00038847511656187706,
+    "vertical_utilisation": 2.5165540073286626e-06,
+    "required_lateral_weight_n_per_m": 0.01942375582809385,
+    "required_vertical_weight_n_per_m": 0.00012582770036643313
+   },
+   "warnings": [
+    "Check the unit of horizontal_peak_n_per_m. It is read in N/m, and the value, read as 0.01157876 N/m, is below the ordinary range of 0.1 to 50000 N/m (drag 0.5 \u03c1 C D U\u00b2 is about 0.1 N/m for a 0.0213 m pipe at 0.1 m/s and about 50,000 N/m for a 1.5 m line at 5 m/s with C = 2.6). A load in kN/m must be multiplied by 1000.",
+    "Check the unit of lift_peak_n_per_m. It is read in N/m, and the value, read as 0.0001258277 N/m, is below the ordinary range of 0.1 to 50000 N/m (drag 0.5 \u03c1 C D U\u00b2 is about 0.1 N/m for a 0.0213 m pipe at 0.1 m/s and about 50,000 N/m for a 1.5 m line at 5 m/s with C = 2.6). A load in kN/m must be multiplied by 1000.",
+    "The passing verdict is withheld until the units are confirmed. The numbers are calculated from the values as entered."
+   ]
+  }
+ ]
+}

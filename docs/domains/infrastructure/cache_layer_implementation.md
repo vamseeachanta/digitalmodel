@@ -23,10 +23,13 @@ High-performance caching layer for digitalmodel with Redis backend and automatic
 - Hit rate calculation
 - Export to JSON
 
-✅ **Pickle Serialization**
-- Fast binary serialization
-- Handles complex objects (numpy arrays, dicts, lists)
-- Internal use only (trusted data)
+✅ **JSON Serialization (Redis)**
+- Strict JSON; pickle is never written or read
+- Stores None, bool, int, float, str and lists/str-keyed dicts of these
+- Values that do not round-trip (NumPy arrays and scalars, tuples, NaN,
+  datetimes, enums) are not cached on Redis: `set` logs an error and deletes
+  any earlier entry for the key, so the next `get` is a miss
+- The in-memory backend stores the Python object itself
 
 ## Installation
 
@@ -178,17 +181,20 @@ Memory backend uses OrderedDict for O(1) LRU:
 - `set()`: Add to end, evict from beginning if over capacity
 - TTL: Check expiry on access, clean expired entries
 
-### Pickle Serialization
+### JSON Serialization
 
 ```python
-# Redis storage format
-value = pickle.dumps(data)
-redis.setex(key, ttl, value)
+# Redis storage format (CacheClient._encode)
+text = json.dumps(data, allow_nan=False)  # must round-trip with the same types
+redis.setex(key, ttl, text.encode("utf-8"))
 
-# Retrieval
+# Retrieval (CacheClient._decode)
 raw = redis.get(key)
-data = pickle.loads(raw)
+data = json.loads(raw.decode("utf-8"))  # non-JSON bytes, e.g. old pickle, are a miss
 ```
+
+A value that fails the round-trip check is not stored, and the key's earlier
+entry is deleted.
 
 ## Use Cases
 

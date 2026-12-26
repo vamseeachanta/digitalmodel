@@ -1,0 +1,1 @@
+- `geotechnical.tabulated_py_curves` refuses a number or None in place of a curve array (F41) and a curve or geometry of the wrong class (F42) with ValueError instead of TypeError or AttributeError; the geotechnical module report revision V works its force and depth interpolation, unit conversions and odd spring table by hand (#7103). Earlier revisions' values are unchanged.

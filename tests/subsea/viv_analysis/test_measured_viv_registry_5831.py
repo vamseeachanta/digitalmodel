@@ -58,3 +58,21 @@ def test_dhl03_accelerometers_are_three_channels_at_two_locations():
     entry = next(e for e in _load()["datasets"] if e["id"] == "mit-viv-dhl03")
     assert "two internal accelerometers" not in entry["measured"]
     assert "three channels at two locations" in entry["measured"]
+
+
+def test_every_entry_states_what_excited_the_riser():
+    # Measured against predicted damage needs a riser in a current. Glasgow 1412
+    # is a jumper in air with gas and liquid flowing inside it (its README gives
+    # gas and liquid superficial velocities), so it cannot be that case.
+    for d in _load()["datasets"]:
+        assert d.get("excitation"), f"{d['id']} lacks excitation"
+        assert d.get("fit_for_current_viv_comparison") in ("yes", "no"), d["id"]
+    gla = next(e for e in _load()["datasets"] if e["id"] == "gla-1412")
+    assert "internal" in gla["excitation"]
+    assert gla["fit_for_current_viv_comparison"] == "no"
+
+
+def test_worked_example_does_not_offer_glasgow_as_the_reproduction_route():
+    page = (REGISTRY.parent / "viv-digital-twin-worked-example.md").read_text(encoding="utf-8")
+    assert "fits the acceleration route better" not in page
+    assert "internal" in page.split("## Still open on #5831")[1]

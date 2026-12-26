@@ -1,0 +1,1 @@
+- Subsea tree flow-capacity and choke screens refuse booleans, None, complex, text, dates and masked values through `digitalmodel.common.validate` (part of #2003).

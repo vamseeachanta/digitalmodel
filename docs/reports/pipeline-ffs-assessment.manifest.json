@@ -844,7 +844,7 @@
       {
         "name": "Section B, 12.75 in line",
         "path": "examples/workflows/ffs-metal-loss/input.yml",
-        "sha256_lf": "ec3382b0370c3ba649a701f2f52a5bb293f8cf97810e271aee4260bd6ed53b7f"
+        "sha256_lf": "40ad7d543286fae66779a6a4230714f560b245306cacea7e49634a49ce3abd65"
       }
     ]
   },
@@ -862,7 +862,7 @@
     "src/digitalmodel/asset_integrity/assessment/pitting.py": "dc9141ff2059f10f022383ddf8fff43a8db24cb0dd5e962f9e29a46d6d7c877a",
     "src/digitalmodel/asset_integrity/circumferential_defect.py": "9317e658fc701acf0e71ed212394be7c9c5bb7cae445f8b27ab7f99ffd6b7e6b",
     "src/digitalmodel/asset_integrity/composite_repair.py": "3a20f39a2301ee3851f9f7cea66209536ade9902a3d3a8a83665c151bd07cdba",
-    "src/digitalmodel/asset_integrity/corroded_pipe.py": "54f9e795af7298479e509089a9511d89523f4446382d956f6935fe84ec484a90",
+    "src/digitalmodel/asset_integrity/corroded_pipe.py": "ec10645419bc71c27bf8705b21d433361c4023a45a17b4fca962ad2e4633ea37",
     "src/digitalmodel/asset_integrity/dnv_rp_f101.py": "e78e8d81ffd8cd936d6b46c62e9f82af292ae053b873fc890441ae89450c11b0",
     "src/digitalmodel/asset_integrity/pipeline_defect_screen.py": "c665ffd9f57e88567ee3a8597673457453c39f6a797e9c8894fe6a3079d32b32",
     "src/digitalmodel/asset_integrity/pipeline_defect_screen_inputs.py": "875626eb053a5333f082ee5c83486a048dee77dcc102e6bdbeed4e5e86aa7f1c",
@@ -873,7 +873,7 @@
     "src/digitalmodel/reporting/engine.py": "413fff74bcb8dc28435d99c2b4030b4cf1ff0d9c88e3520906ad38936a2d7736",
     "src/digitalmodel/units.py": "6a58cf3f3eec83ce148edc01d13b8a1ef241cfcab4eb3ee2bc93d91d652a616c"
   },
-  "configuration_sha256_lf": "a2021069629615b729b49b271bec7d306d04b571784d8aa31377b76927f506b6",
+  "configuration_sha256_lf": "717ef5c7e1ce38a15e9418c290703bea06b021cd4931257cbc357a81c4847711",
   "data_status": "synthetic, for demonstration",
   "digest_convention": "Input SHA-256 after CRLF to LF normalisation; output SHA-256 over exact UTF-8 bytes",
   "excluded_outputs": [
