@@ -1024,3 +1024,71 @@ def test_subsea_lift_structure_non_text_citation_id_in_memory_is_refused(builder
     monkeypatch.setattr(builder, "read_json", lambda root, rel: data if rel == relative else original(root, rel))
     with pytest.raises(ValueError, match="has no citation_id"):
         builder.count_input(inputs, relative, "records")
+
+
+# #7322: the pipe-soil seabeds are a Soil register row; each parameter id resolves to a source locator.
+def test_pipe_soil_seabeds_are_registered_with_resolved_parameter_ids(builder):
+    path = "data/pipe_soil/data.json"
+    seabeds = json.loads((ROOT / path).read_text(encoding="utf-8"))["seabeds"]
+    sources = yaml.safe_load((ROOT / "data/pipe_soil/sources.yml").read_text(encoding="utf-8"))["sources"]
+    located = {pid for source in sources.values() for pid in source["locators"]}
+    assert {pid for row in seabeds for pid in row["parameters"].values()} <= located
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Soil"
+    assert row["selector"] == "seabeds"
+    # gom_generic_nc_clay, onsoy_soft_clay and oysand_sandy_silt.
+    assert row["count"] == len(seabeds) == 3
+    assert row["status"] == "populated"
+    assert row["provenance"] == "parameter ids per row resolved to locators in sources.yml"
+
+
+def test_pipe_soil_unresolved_parameter_id_stops_generation(builder, inputs):
+    path = inputs / "data/pipe_soil/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["seabeds"][0]["parameters"]["su_mudline_pa"] = "P99"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="P99"):
+        builder.build_register(inputs)
+
+
+# #7315: the regional soil profiles are a Soil register row; each parameter id resolves to a source locator.
+def test_regional_soil_profiles_are_registered_with_resolved_parameter_ids(builder):
+    path = "data/regional_soil_profiles/data.json"
+    profiles = json.loads((ROOT / path).read_text(encoding="utf-8"))["profiles"]
+    sources = yaml.safe_load((ROOT / "data/regional_soil_profiles/sources.yml").read_text(encoding="utf-8"))["sources"]
+    located = {pid for source in sources.values() for pid in source["locators"]}
+    assert {pid for row in profiles for pid in row["parameters"].values()} <= located
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert (row["category"], row["selector"], row["unit"]) == ("Soil", "profiles", "soil profiles")
+    # Onsøy Unit II, Øysand Unit II, generic GoM clay and Luva clay.
+    assert row["count"] == len(profiles) == 4
+    assert row["status"] == "populated"
+    assert row["provenance"] == "parameter ids per row resolved to locators in sources.yml"
+
+
+def test_regional_soil_profile_unresolved_parameter_id_stops_generation(builder, inputs):
+    path = inputs / "data/regional_soil_profiles/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["profiles"][2]["parameters"]["su_mudline_kpa"] = "P98"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="P98"):
+        builder.build_register(inputs)
+
+
+# #7297: the on-bottom stability safety-factor catalogue is a register row with recounted, cited records.
+def test_on_bottom_stability_catalogue_is_registered_and_recounted(builder):
+    path = "data/on_bottom_stability/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline on-bottom stability"
+    # DNV-RP-F109 (2010) Tables 3-5 to 3-8, safety class normal: 8 gamma_SC rows.
+    assert row["count"] == len(records) == 8
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"

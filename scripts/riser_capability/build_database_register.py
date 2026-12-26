@@ -48,6 +48,9 @@ INPUTS = (
     ("Soil", "data/scr_touchdown_soil/data.json", "records", "touchdown soil records"),
     ("Soil", "data/lateral_pile/data.json", "methods", "soil-reaction method rows"),
     ("Analysis inputs", "data/case_spec_examples/data.json", "examples", "case-spec examples"),
+    ("Soil", "data/pipe_soil/data.json", "seabeds", "seabed profiles"),
+    ("Soil", "data/regional_soil_profiles/data.json", "profiles", "soil profiles"),
+    ("Pipeline on-bottom stability", "data/on_bottom_stability/data.json", "records", "records"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
@@ -290,6 +293,16 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
             if unresolved:
                 raise ValueError(f"{relative}: {row['id']} source ids {unresolved} are not in sources.yml")
         provenance = "source_id per cited value resolved in sources.yml"
+    elif selector in ("seabeds", "profiles"):
+        records = array(read_json(root, relative)[selector], selector)
+        count = len(records)
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        located = {pid for source in sources["sources"].values() for pid in source["locators"]}
+        for row in records:
+            unresolved = sorted(set(row["parameters"].values()) - located)
+            if unresolved:
+                raise ValueError(f"{relative}: {row['id']} parameter ids {unresolved} have no locator in sources.yml")
+        provenance = "parameter ids per row resolved to locators in sources.yml"
     elif selector == "dimensions_m":
         data = read_json(root, relative)
         count = len(array(data[selector], selector))
@@ -552,7 +565,10 @@ def render(register: dict) -> dict[str, bytes]:
              "| 21 | 2026-12-25 | Count the SCR touchdown soil catalogue (#7289) under Soil; read record fields of a schema that holds one of several row kinds (oneOf). |",
              "| 22 | 2026-12-25 | Recount the published SCR design bases (#7289): 4 after the SI paper row (Ogbeifun et al. 2021, Table 2). |",
              "| 23 | 2026-12-25 | Count the DNV-OS-E301 (2010) A206 dominant-effect candidates (#7288) in the load-case row (16 rule rows). |",
-             "| 24 | 2026-12-26 | Count the floating host catalogue (#7304) under Vessels; resolve each citation_ids entry in sources.yml. |", "",
+             "| 24 | 2026-12-26 | Count the floating host catalogue (#7304) under Vessels; resolve each citation_ids entry in sources.yml. |",
+             "| 25 | 2026-12-26 | Count the pipe-soil seabed profiles (#7322) under Soil; resolve each parameter id to a source locator. |",
+             "| 26 | 2026-12-26 | Count the regional soil profiles (#7315) under Soil. |",
+             "| 27 | 2026-12-26 | Count the on-bottom stability safety-factor catalogue (#7297). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
