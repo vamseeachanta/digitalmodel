@@ -257,14 +257,15 @@ def test_orcaflex_reporting_is_enumerated(register):
 
 
 def test_orcaflex_results_analysis_is_enumerated(register):
-    """The results-analysis limit checks have rows; the two local magnitude
-    checks are gaps with follow-ups (part of #2122)."""
+    """The results-analysis limit checks have rows; the typical-maximum check
+    uses the shared operator (#8428) and the percent-difference check is a gap
+    with a follow-up (part of #2122)."""
     sub = "src/digitalmodel/solvers/orcaflex/results_analysis"
     assert sub in enumerated_roots(register)
     rows = {row["module"]: row for row in register["rows"]}
     expected = {
         "anomaly_detection.py": ("value < limit.min_value", "signed-by-design"),
-        "data_validator.py": ("abs(max_val) > typical_max", "gap"),
+        "data_validator.py": ("return Criterion(", "shared-operator"),
         "comparative_analysis.py": ("abs(percent_diff) < 5", "gap"),
     }
     for module, (comparison, cls) in expected.items():

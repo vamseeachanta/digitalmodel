@@ -42,8 +42,8 @@
 # verdict, which only aggregates each check's shown_pass (models/report.py:52), and
 # display rounding against the limit (number_text, display_round).
 # results_analysis also excludes statistical outlier scores against a threshold factor
-# (anomaly_detection.py:230, :250, :540; data_validator.py:804), the missing-data
-# fraction (data_validator.py:323), and effect-size, correlation and p-value
+# (anomaly_detection.py:230, :250, :540; data_validator.py:864), the missing-data
+# fraction (data_validator.py:328), and effect-size, correlation and p-value
 # classification (sensitivity_analysis.py, statistical_analysis.py); none compares a
 # response with an engineering limit.
 # modular_generator also excludes schema and router input checks (matrix symmetry in
@@ -397,13 +397,13 @@ rows:
       value below the minimum and one above the maximum are different violations, so
       the signed comparison is the criterion.
   - module: src/digitalmodel/solvers/orcaflex/results_analysis/data_validator.py
-    line: 460
+    line: 527
     operator: >-
-      abs(max_val) > typical_max or abs(min_val) > typical_max (local absolute
-      residual against zero, typical_max from ENGINEERING_LIMITS at lines 102-118 in the
-      limit's base unit); the min and max range checks at lines 432 and 444 are signed
-    class: gap
-    follow_up: 8428
+      Criterion(operator='absolute_residual', comparator='<='): |governing extreme - 0|
+      <= typical_max via _typical_max_record (line 510), typical_max from
+      ENGINEERING_LIMITS at lines 107-144 in the limit's base unit (#8428); the min and
+      max range checks at lines 447 and 459 are signed
+    class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/results_analysis/comparative_analysis.py
     line: 740
     operator: >-
