@@ -1,1 +1,2 @@
 - `process_diagrams` module report revision B: the reviewed source revision is rebound to main commit 640d3625, which holds the bound bytes; branch commit 81e74a4d was dropped by the squash merge of #8006 (#7985). No reported value changes.
+- `tests/reporting/test_process_diagrams_reviewed_revision_on_main.py` checks that the `process_diagrams` report's reviewed revision is a full SHA and an ancestor of main, as the `process_piping` report's test does (#7985).
