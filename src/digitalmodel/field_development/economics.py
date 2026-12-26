@@ -270,17 +270,13 @@ class EconomicsInput:
             self.production_profile = tuple(self.production_profile)
             _annual_volumes(self.production_profile, self.field_life_years)
 
-        # EUR-based decline rate derivation — only fires when caller did NOT
-        # explicitly provide decline_rate (None sentinel).  An explicit
-        # decline_rate=0.0 is preserved as-is and will fail later validation
-        # for non-LINEAR types, giving the caller a clear error.
-        derive_rate = (
+        # Fit only when no profile or decline rate was supplied.
+        if (
             self.production_profile is None
             and self.reservoir_size_mmbbl is not None
             and self.decline_rate is None
             and self.decline_type == DeclineType.LINEAR
-        )
-        if derive_rate:
+        ):
             self.decline_type = DeclineType.EXPONENTIAL
             self.decline_rate = _derive_decline_rate_from_eur(
                 self.reservoir_size_mmbbl,
@@ -296,7 +292,17 @@ class EconomicsInput:
         # Decline curve validation
         if not isinstance(self.decline_type, DeclineType):
             self.decline_type = DeclineType(self.decline_type)
-        if not derive_rate and self.decline_type != DeclineType.LINEAR and (
+        # dataclasses.replace carries the derived rate into price sweeps.
+        flat_eur = (
+            self.decline_type == DeclineType.EXPONENTIAL
+            and self.decline_rate == 0
+            and self.reservoir_size_mmbbl is not None
+            and _derive_decline_rate_from_eur(
+                self.reservoir_size_mmbbl, self.production_capacity_bopd,
+                self.field_life_years, self.reservoir_recovery_factor,
+            ) == 0
+        )
+        if not flat_eur and self.decline_type != DeclineType.LINEAR and (
             self.decline_rate is None or self.decline_rate <= 0
         ):
             raise ValueError(
