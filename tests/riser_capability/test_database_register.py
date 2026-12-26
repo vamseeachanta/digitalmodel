@@ -1092,6 +1092,20 @@ def test_on_bottom_stability_catalogue_is_registered_and_recounted(builder):
     assert row["category"] == "Pipeline on-bottom stability"
     # DNV-RP-F109 (2010) Tables 3-5 to 3-8, safety class normal: 8 gamma_SC rows.
     assert row["count"] == len(records) == 8
+
+
+# #7301: the rigid jumper and spool family templates are a register row with recounted, cited records.
+def test_rigid_jumper_families_are_registered_and_recounted(builder):
+    path = "data/rigid_jumpers/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/rigid_jumpers/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" and r["citation_id"] in citations for r in records)
+    # The families are topology templates of the repository's own design basis, not published dimensions.
+    assert {citations[r["citation_id"]]["source_class"] for r in records} == {"own_design_basis"}
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Rigid jumpers and spools"
+    # Inverted-U, M, U and Z-spool families (#7454).
+    assert row["count"] == len(records) == 4
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
