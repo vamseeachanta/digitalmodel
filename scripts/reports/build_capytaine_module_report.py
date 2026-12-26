@@ -39,7 +39,11 @@ SPEC = kit.ReportSpec(
              {"revision": "C", "date": "2026-12-25", "change":
               "Rebuilt against main after #6845 fixed F4 in drag_band_flags (#6742 closed; "
               "reviewed revision d884cd63). The 6 s band edges 4.8 s and 7.2 s are now "
-              "flagged; no other computed value changed."}],
+              "flagged; no other computed value changed."},
+             {"revision": "D", "date": "2026-12-26", "change":
+              "Distinguish four band edges from two centres and pair flags by natural period "
+              "after JSON reload. Correct property access and check tolerances. Reject malformed "
+              "synthetic inputs and invalid results. Computed values are unchanged."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/hydrodynamics/capytaine`, checks the manual RAO solve,\n"
                   "rigid-body mass transfer, natural-period iteration and screening helpers\n"
@@ -63,17 +67,36 @@ INPUTS = {"heave": HEAVE, "rigid_body": RIGID, "coupled_surge_pitch": COUPLED,
 def _bem(omegas, added, damping, excitation, dofs):
     """A BEMResult carrying only the arrays compute_rao_manual reads."""
     import numpy as np
+    from digitalmodel.common.validate import finite_values
     from digitalmodel.hydrodynamics.capytaine import BEMResult
 
-    omegas = np.asarray(omegas, dtype=float)
-    return BEMResult(omegas=omegas, periods=2.0 * np.pi / omegas, headings=np.array([0.0]),
-                     dof_names=dofs, added_mass=np.asarray(added, dtype=float),
-                     radiation_damping=np.asarray(damping, dtype=float),
-                     excitation_force=np.asarray(excitation, dtype=complex))
+    omegas = finite_values("omegas", omegas)
+    if omegas.ndim != 1 or not omegas.size or np.any(omegas <= 0):
+        raise ValueError("omegas must be a nonempty positive vector")
+    with np.errstate(over="ignore", under="ignore"):
+        periods = 2.0 * np.pi / omegas
+        squared = omegas**2
+        if not np.isfinite(periods).all() or not np.isfinite(squared).all() or np.any(squared == 0):
+            raise ValueError("omegas give an unrepresentable period or squared frequency")
+    if dofs not in (["Heave"], ["Surge", "Pitch"]):
+        raise ValueError("Unexpected DOFs for the synthetic cases")
+    n, d = omegas.size, len(dofs)
+    added = finite_values("added mass", added)
+    damping = finite_values("damping", damping)
+    excitation = finite_values("real excitation", excitation)
+    if added.shape != (n, d, d) or damping.shape != added.shape or excitation.shape != (n, 1, d):
+        raise ValueError("Synthetic arrays must match the frequencies, single heading and DOFs")
+    if np.any(np.diagonal(damping, axis1=1, axis2=2) < 0):
+        raise ValueError("Diagonal radiation damping must be nonnegative")
+    return BEMResult(omegas=omegas, periods=periods, headings=np.array([0.0]),
+                     dof_names=dofs, added_mass=added, radiation_damping=damping,
+                     excitation_force=excitation.astype(complex))
 
 
 def calculate(scratch):
     """Run the public functions on the synthetic inputs."""
+    if scratch == "":
+        raise ValueError("Specify a scratch directory")
     kit.check_scratch(scratch)
     import numpy as np
     from digitalmodel.hydrodynamics.capytaine import WaveConditions, compute_rao_manual
@@ -148,7 +171,23 @@ def calculate(scratch):
 
 def sections(data):
     """The ten section bodies."""
-    hv, rm, cp = data["heave_rao"], data["rigid_mass"], data["coupled_rao"]
+    from digitalmodel.common.validate import non_negative
+
+    data = kit.canonical(data)
+    hv, rm = data["heave_rao"], data["rigid_mass"]
+    for result in hv.values():
+        non_negative("heave amplitude", result["amplitude_m_m"])
+    for field in ("coupled_surge_amplitude_m_m", "diagonal_only_surge_amplitude_m_m"):
+        non_negative(field, data[field])
+
+    band = data["inputs"]["drag_band"]
+    band_rows = []
+    for tn, periods in zip(band["natural_s"], band["periods_s"], strict=True):
+        flags = data["drag_band_flags"][f"{tn:g}"]
+        if len(flags) != len(periods) or not all(isinstance(flag, bool) for flag in flags):
+            raise ValueError("Expected one boolean flag per period")
+        band_rows.append((f"{tn:g}", ", ".join(f"{p:g}" for p in periods),
+                          ", ".join("yes" if flag else "no" for flag in flags)))
     pr, kt = data["period_range"], data["kochin_theta"]
     numbers = kit.number_rows([
         ("Heave RAO amplitude, ω = 0.5 rad/s", f'{hv["0.5"]["amplitude_m_m"]:.6f}', "m/m", "[R, H1]"),
@@ -169,7 +208,7 @@ def sections(data):
         ("default_kochin_theta count, first, last", f'{kt["n"]}, {kt["first_rad"]:.1f}, {kt["last_rad"]:.6f}', "—, rad, rad", "[D, H5]"),
     ])
     inventory = kit.inventory(PACKAGE, [
-        ("models", "configuration dataclasses: periods s or ω rad/s, headings rad, depth m (inf deep), ρ kg/m³, g m/s²"),
+        ("models", "configuration dataclasses: periods s or ω rad/s, headings rad (range constructors take degrees), depth m (inf deep), ρ kg/m³, g m/s²"),
         ("mesh_adapter", "BodyConfig → Capytaine FloatingBody (needs Capytaine ≥ 3)"),
         ("lid", "immersed mesh, lid z m, radius m → interior lid mesh"),
         ("solver", "body, waves, solver settings → BEMResult (A kg…, B N·s/m…, F N/m…), via Capytaine"),
@@ -181,22 +220,27 @@ def sections(data):
         ("cylinder_benchmark", "recorded cylinder coefficients → PASS / FAIL / NOT_EVALUATED screening record"),
         ("cylinder_benchmark_report", "screening record → HTML and figures"),
     ])
+    # The shared inventory formats every method as a call, including properties.
+    for prop in ("BodyConfig.rotation_center_or_com", "WaveConditions.omega_array",
+                 "WaveConditions.period_array", "CapytaineSolver.dataset",
+                 "CapytaineSolver.bem_solver", "CapytaineSolver.body"):
+        inventory = inventory.replace(f"{prop}()", f"{prop} (property)")
     return [
-        "<p>The functions of <code>hydrodynamics/capytaine</code> that run without a BEM solve reproduce "
+        "<p>The synthetic cases below for <code>hydrodynamics/capytaine</code> reproduce "
         f"independent hand values. The manual RAO gives {hv['1']['amplitude_m_m']:.3f} m/m at +90° at the "
         f"single-DOF heave resonance [H1]. The rigid-body mass transfer gives M15 = m z_G = {rm['M15_kg_m']:.3e} kg·m [H2]. "
         f"The coupled surge-pitch solve gives {data['coupled_surge_amplitude_m_m']:.4f} m/m against "
         f"{data['diagonal_only_surge_amplitude_m_m']:.4f} m/m when the coupling is dropped [H3]. The natural-period "
         f"iteration gives {data['natural_period_s']:.4f} s [H4]. Documentation faults F1 to F3 (manifest RAO "
         "sign, solver options, damping units) are filed as #6741. Defect F4 (#6742), the ±20 % drag band leaving out its "
-        "own edges for a 6 s natural period, is fixed on main by #6845; all six band edges are now flagged. Native Capytaine coefficients, hydrostatics, mean drift, "
+        "own edges for a 6 s natural period, is fixed on main by #6845; the flags cover all four band edges and both centres. Native Capytaine coefficients, hydrostatics, mean drift, "
         "NetCDF export and physical validation are NOT_EVALUATED: Capytaine is not installed in the build "
         "environment and no solver output is used.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package wraps the "
         "open-source Capytaine BEM solver (Apache-2.0). It configures a floating body, solves radiation and "
         "diffraction problems through Capytaine, extracts added mass, radiation damping and excitation into "
         "<code>BEMResult</code>, and post-processes RAOs, tables, plots and mean drift. This report checks the "
-        "parts that need no solve. The knowledge pack [A] and the module tests in "
+        "synthetic cases in Table 3.1. The knowledge pack [A] and the module tests in "
         "<code>tests/hydrodynamics/capytaine/</code> cover the solver path; those tests skip when Capytaine "
         f"is absent.</p>{inventory}",
         "<p>All inputs are synthetic. Each one exercises the software and represents no vessel.</p>"
@@ -205,7 +249,7 @@ def sections(data):
             ("Rigid body", "m = 1.0e6 kg; CoG (0, 0, −2) m; I = diag(1e8, 2e8, 2e8) kg·m² at CoG", "Synthetic"),
             ("Coupled surge-pitch", "ω = 0.6 rad/s; A = diag(1e5 kg, 2e7 kg·m²); B = diag(1e4 N·s/m, 1e6 N·m·s/rad); K = diag(1e5 N/m, 5e8 N·m/rad); excitation per unit wave amplitude: surge 1e5 N/m, then pitch 1e6 N·m/m", "Synthetic; M from the rigid-body row"),
             ("Natural period", "13 periods 4–10 s; A(T) = 1e5 + 2e4 T kg; M = 1e6 kg; K = 1.2e6 N/m", "Synthetic, linear in T"),
-            ("Drag band", "T_n = 6 s: T = 4.8, 7.2, 6.0 s; T_n = 10 s: T = 8, 12, 10 s", "Exact ±20 % edges"),
+            ("Drag band", "T_n = 6 s: T = 4.8, 7.2, 6.0 s; T_n = 10 s: T = 8, 12, 10 s", "Exact ±20 % edges and centres"),
             ("Wave grid", "from_period_range(5, 20) with defaults", "Package defaults [M]"),
         ], "Table 3.1. Synthetic inputs."),
         "<p>[R] <code>compute_rao_manual</code> solves Z ξ = F per frequency and heading, with "
@@ -228,10 +272,11 @@ def sections(data):
         "Z15 = −0.36(−2e6) = 7.2e5, Z55 = −0.36(2.04e8 + 2e7) − 0.6e6 i + 5e8. Cramer's rule: "
         "ξ_surge = F1 Z55/det, ξ_pitch = −F1 Z15/det for surge excitation. Dropping Z15 gives |F1/Z11|.</p>"
         "<p>[H4] With A(T) = a + bT, the fixed point satisfies (K/4π²) T² − b T − (M + a) = 0, so "
-        "T = [b + √(b² + 4c(M + a))]/(2c) with c = K/4π² = 30396.35 N/m (= kg·s⁻²): T = 6.353668 s.</p>"
+        "T = [b + √(b² + 4c(M + a))]/(2c) with c = K/4π² = 30396.355 N/m (= kg·s⁻²): T = 6.353668 s.</p>"
         "<p>[H5] 30 samples by default; first ω = 2π/5 = 1.256637 rad/s. Kochin angles: 181 points, last 2π + 0.1 = 6.383185 rad.</p>",
         "<p>The report test [Q] compares a fresh run and the delivered results with H1 to H5. The tolerance is "
-        "relative 1e-12 for closed forms and 1e-5 for the natural-period iteration, whose own stop is 1e-6. "
+        "relative 1e-12 for the closed forms except the coupled responses (1e-10 relative, 1e-12 absolute). "
+        "The natural-period check allows 1e-5 relative error and the iteration stops at 1e-6. "
         "A negative control regenerates a consistent report with a wrong resonance amplitude and requires the hand "
         "checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. "
         "The sign check of H1 pins the exp(−iωt) convention of the code, which F1 shows the manifest contradicts.</p>",
@@ -240,14 +285,12 @@ def sections(data):
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers,
                     "Table 7.1. Numbers in this report with their sources (section 10).")
         + kit.table(["T_n (s)", "Periods (s)", "Flags"],
-                    [(k, ", ".join(f"{p:g}" for p in BAND["periods_s"][i]),
-                      ", ".join("yes" if f else "no" for f in v))
-                     for i, (k, v) in enumerate(data["drag_band_flags"].items())],
-                    "Table 7.2. drag_band_flags at the exact ±20 % edges (finding F4, fixed by #6845)."),
+                    band_rows,
+                    "Table 7.2. drag_band_flags at the exact ±20 % edges and centres (finding F4, fixed by #6845)."),
         "<p>F1 (open, #6741). <code>manifest.yaml</code> states <code>compute_rao</code> as "
         "RAO = F_exc / (−ω²(M+A) + jωB + K). <code>rao.py</code> uses −jωB, the exp(−jωt) convention of "
-        "Capytaine's excitation force. The manifest feeds CI and the website, so readers there see the other "
-        "convention. The code is consistent with Capytaine; the documentation is wrong.</p>"
+        "Capytaine's excitation force. The manual solve agrees with the published Capytaine 3.1.0 "
+        "transfer function [C]. The manifest uses the opposite damping sign.</p>"
         "<p>F2 (open, #6741). <code>SolverConfig</code> comments list Green function \"XieStokesChu\" and method "
         "\"direct\". <code>CapytaineSolver</code> refuses every value except Delhommeau and indirect.</p>"
         "<p>F3 (open, #6741). The <code>compute_rao_manual</code> docstring gives N·s/m for all of "
@@ -279,6 +322,8 @@ def sections(data):
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
         "<li>DNV-RP-C205, Environmental conditions and environmental loads, edition 2021 as named in [F]; "
         "clauses assumed, not confirmed (F5).</li>"
+        "<li>[C] Capytaine 3.1.0, capytaine/post_pro/impedance.py (rao_transfer_function) and "
+        "capytaine/post_pro/rao.py, checked against the published PyPI distribution.</li>"
         "<li>Capytaine changelog, https://capytaine.org/stable/changelog.html, as cited in [D] and solver.py; "
         "not re-read in this review.</li>"
         "<li>[H1] to [H5]: hand calculations in section 5.</li></ul>",
@@ -287,6 +332,8 @@ def sections(data):
 
 def build(scratch, output_dir):
     """Write the five deliverables."""
+    if output_dir == "" or Path(output_dir).resolve() == kit.ROOT:
+        raise ValueError("Specify an output directory other than the checkout root")
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
 

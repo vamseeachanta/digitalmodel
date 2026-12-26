@@ -13,5 +13,10 @@
     "change": "Rebuilt against main after #6845 fixed F4 in drag_band_flags (#6742 closed; reviewed revision d884cd63). The 6 s band edges 4.8 s and 7.2 s are now flagged; no other computed value changed.",
     "date": "2026-12-25",
     "revision": "C"
+  },
+  {
+    "change": "Distinguish four band edges from two centres and pair flags by natural period after JSON reload. Correct property access and check tolerances. Reject malformed synthetic inputs and invalid results. Computed values are unchanged.",
+    "date": "2026-12-26",
+    "revision": "D"
   }
 ]

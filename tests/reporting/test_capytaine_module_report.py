@@ -72,7 +72,10 @@ def assert_hand_values(data):
     assert data["natural_period_s"] == pytest.approx(t_n, rel=1e-5)
     assert t_n == pytest.approx(6.353668, rel=1e-6)
     # Finding F4, fixed by #6845: |T - Tn| <= (0.2 + 16 eps) Tn keeps every exact edge.
-    assert data["drag_band_flags"] == {"6": [True, True, True], "10": [True, True, True]}
+    flags = data["drag_band_flags"]
+    assert set(flags) == {"6", "10"}
+    for row in flags.values():
+        assert len(row) == 3 and all(flag is True for flag in row)
     # H5: package defaults.
     assert data["period_range"] == {"n": 30, "omega_first_rad_s": pytest.approx(2 * math.pi / 5, **EXACT),
                                     "rho_kg_m3": 1025.0, "g_m_s2": 9.81}
@@ -139,3 +142,68 @@ def test_findings_name_their_issues():
     assert "F4 (fixed, #6742, closed by #6845)" in findings
     assert "F4 (open" not in page
     assert "NOT_EVALUATED" in findings
+
+
+@pytest.mark.parametrize("omega", [float("nan"), None, True, "1", [], 0, -1, 1e308, 1e-180, 5e-324])
+def test_synthetic_bem_refuses_unusable_frequency(omega):
+    with pytest.raises((TypeError, ValueError), match="omega"):
+        builder()._bem([omega], [[[1]]], [[[0]]], [[[1]]], ["Heave"])
+
+
+@pytest.mark.parametrize("field, value", [
+    (1, [[[True]]]), (2, [[["0"]]]), (2, [[[-1.0]]]), (3, [[[None]]]), (3, []), (4, [""]),
+])
+def test_synthetic_bem_rejects_malformed_arrays_and_dofs(field, value):
+    args = [[1.0], [[[1]]], [[[0]]], [[[1]]], ["Heave"]]
+    args[field] = value
+    with pytest.raises((ValueError, TypeError)):
+        builder()._bem(*args)
+
+
+def test_build_requires_explicit_directories(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    module = builder()
+    with pytest.raises(ValueError, match="output"):
+        module.build(tmp_path, "")
+    with pytest.raises(ValueError, match="scratch"):
+        module.calculate("")
+
+
+def test_band_rows_survive_sorted_json():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    sections = builder().sections(data)
+    summary, results = sections[0], sections[6]
+    assert "<td>6</td><td>4.8, 7.2, 6</td>" in results
+    assert "<td>10</td><td>8, 12, 10</td>" in results
+    assert "four band edges and both centres" in summary
+
+
+def test_report_methods_and_tolerances():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    sections = builder().sections(data)
+    assert "WaveConditions.omega_array()" not in sections[1]
+    assert "CapytaineSolver.body()" not in sections[1]
+    assert f"{1.2e6 / (4 * math.pi**2):.3f} N/m" in sections[4]
+    assert "1e-10" in sections[5]
+
+
+@pytest.mark.parametrize("value", [True, float("nan"), -1.0])
+def test_sections_refuse_invalid_amplitude(value):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["heave_rao"]["1"]["amplitude_m_m"] = value
+    with pytest.raises((TypeError, ValueError)):
+        builder().sections(data)
+
+
+def test_text_cannot_signal_a_positive_band_flag():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["drag_band_flags"]["6"][0] = "no"
+    with pytest.raises(ValueError):
+        builder().sections(data)
+
+
+def test_integer_cannot_stand_in_for_a_band_flag():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["drag_band_flags"]["6"][0] = 1
+    with pytest.raises(AssertionError):
+        assert_hand_values(data)
