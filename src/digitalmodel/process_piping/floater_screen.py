@@ -66,14 +66,15 @@ correlation:
 
 * ``ring_main_mesh``: a ring main given as pipes between named nodes, with
   cross-connections (several loops), closed valves and further supply nodes
-  at stated flows or at a fixed head (``supply_heads_m``; the flow of each is
-  found by Newton iteration around the Hardy Cross balance). The loops are
+  at stated flows, at a fixed head (``supply_heads_m``) or on a pump curve the
+  caller supplies (``supply_pump_curves``); the flow of each fixed-head or
+  pump-curve node is found by Newton iteration around the Hardy Cross balance. The loops are
   balanced by Hardy Cross through ``process_piping.hydraulics.solve_network``;
   a laminar network solved as a linear Kirchhoff system is the comparator in
   the tests.
 
-Not established in this slice: supply nodes on a pump curve; hose-stream demand beyond the hydrant
-allowance; velocity limits by service for the ring segments.
+Not established in this slice: pump operation outside the supplied curve; hose-stream demand
+beyond the hydrant allowance; velocity limits by service for the ring segments.
 """
 
 from __future__ import annotations
@@ -826,12 +827,61 @@ def _node_name(name: str, key: object) -> str:
     return str(key)
 
 
+def _pump_curves(values: object, nodes: list[str]) -> dict[str, list[tuple[float, float]]]:
+    """Parse ``supply_pump_curves`` into node -> [(flow m3/h, head m), ...]."""
+    if values is None:
+        return {}
+    if not isinstance(values, dict):
+        raise ValueError("supply_pump_curves must be a mapping of node to a list of points")
+    out: dict[str, list[tuple[float, float]]] = {}
+    for key, points in values.items():
+        n = _node_name("supply_pump_curves", key)
+        if n not in nodes:
+            raise ValueError(f"supply_pump_curves names node {n!r}, which no pipe connects")
+        if n in out:
+            raise ValueError(f"supply_pump_curves names node {n!r} twice")
+        if not isinstance(points, list) or len(points) < 2:
+            raise ValueError(f"supply_pump_curves[{n!r}] must be a list of at least two "
+                             f"{{flow_m3_h, head_m}} points")
+        curve = []
+        for i, pt in enumerate(points):
+            if not isinstance(pt, dict) or set(pt) != {"flow_m3_h", "head_m"}:
+                raise ValueError(f"supply_pump_curves[{n!r}][{i}] must be "
+                                 f"{{flow_m3_h, head_m}}")
+            curve.append((
+                _number(f"supply_pump_curves[{n!r}][{i}].flow_m3_h", pt["flow_m3_h"],
+                        allow_zero=True),
+                _number(f"supply_pump_curves[{n!r}][{i}].head_m", pt["head_m"],
+                        allow_zero=True, allow_negative=True)))
+        for (q0, h0), (q1, h1) in zip(curve, curve[1:]):
+            if q1 <= q0:
+                raise ValueError(f"supply_pump_curves[{n!r}] flows must be strictly increasing")
+            if h1 > h0:
+                raise ValueError(f"supply_pump_curves[{n!r}] head rises from {h0:g} m to "
+                                 f"{h1:g} m between {q0:g} and {q1:g} m3/h; a rising curve "
+                                 f"is not established")
+        out[n] = curve
+    return out
+
+
+def _curve_head(curve: list[tuple[float, float]], q: float) -> float:
+    """Head (m) on a pump curve at flow ``q`` (m3/h): linear between the points and
+    along the end segments beyond them (used only while iterating; the final point is
+    checked against the supplied flows)."""
+    i = 0
+    while i < len(curve) - 2 and q > curve[i + 1][0]:
+        i += 1
+    (q0, h0), (q1, h1) = curve[i], curve[i + 1]
+    return h0 + (h1 - h0) * (q - q0) / (q1 - q0)
+
+
 def ring_main_mesh(
     *, pipes: list[dict[str, Any]], offtakes_m3_h: dict[Any, float], supply_node: Any,
     inner_diameter_m: float, roughness_m: float, density_kg_m3: float,
     kinematic_viscosity_m2_s: float, supply_flows_m3_h: dict[Any, float] | None = None,
     node_elevations_m: dict[Any, float] | None = None,
     supply_heads_m: dict[Any, float] | None = None,
+    supply_pump_curves: dict[Any, list[dict[str, float]]] | None = None,
 ) -> dict[str, Any]:
     """Steady flows and heads in a ring main with cross-connections (several loops).
 
@@ -857,7 +907,14 @@ def ring_main_mesh(
     within 1e-9 m of its head (a finite-difference Jacobian). Each Newton step is
     halved until the inner balance converges and the largest head residual falls. A negative flow means
     the node takes water from the network; it is reported in ``warnings``.
-    Supply nodes on a pump curve are not established.
+    ``supply_pump_curves`` are further supply nodes on a pump curve the caller
+    supplies: a list of at least two ``{"flow_m3_h", "head_m"}`` points, flows
+    >= 0 and strictly increasing, heads (m, relative to the reference supply's
+    piezometric head, as ``supply_heads_m``) not rising with flow. The head is
+    interpolated linearly between the points; the flow is found by the same
+    Newton iteration, with the target head taken from the curve at each trial
+    flow. An operating point outside the supplied flows is refused (not
+    established), and each one is given in ``pump_operating_points``.
     """
     if not isinstance(pipes, list) or not pipes:
         raise ValueError("pipes must be a non-empty list of pipes")
@@ -924,9 +981,17 @@ def ring_main_mesh(
     if root in fixed:
         raise ValueError("supply_heads_m names the reference supply node; its head is the "
                          "datum (0 m)")
+    curves = _pump_curves(supply_pump_curves, nodes)
+    if root in curves:
+        raise ValueError("supply_pump_curves names the reference supply node; its head is "
+                         "the datum (0 m)")
     both = sorted(set(fixed) & set(feed))
     if both:
         raise ValueError(f"node {both[0]!r} is in both supply_flows_m3_h and supply_heads_m")
+    both = sorted(set(curves) & (set(fixed) | set(feed)))
+    if both:
+        raise ValueError(f"node {both[0]!r} is given more than one supply: supply_pump_curves "
+                         f"and supply_flows_m3_h or supply_heads_m")
     total = sum(take.values())
     if total <= 0:
         raise ValueError("offtakes_m3_h must carry a positive total flow")
@@ -948,7 +1013,8 @@ def ring_main_mesh(
                     frontier.append(b)
     isolated = [n for n in nodes if n not in reach]
     for name, values in (("offtake", take), ("supply", feed),
-                         ("fixed-head supply", {n: 1.0 for n in fixed})):
+                         ("fixed-head supply", {n: 1.0 for n in fixed}),
+                         ("pump-curve supply", {n: 1.0 for n in curves})):
         cut = [n for n in isolated if values.get(n, 0.0) > 0]
         if cut:
             raise ValueError(f"{name} at node {cut[0]!r} is isolated by closed pipes")
@@ -959,7 +1025,7 @@ def ring_main_mesh(
                   kinematic_viscosity=_number("kinematic_viscosity_m2_s",
                                               kinematic_viscosity_m2_s))
     live_pipes = [parsed[i][0] for i in live]
-    names = list(fixed)
+    names = list(fixed) + list(curves)
     stated, stated_total = dict(feed), given
 
     def balance(extra: list[float]):
@@ -979,7 +1045,8 @@ def ring_main_mesh(
 
         def misfit(x: list[float]) -> list[float]:
             heads_now = balance(x).node_heads_m
-            return [heads_now[n] - fixed[n] for n in names]
+            return [heads_now[n] - (fixed[n] if n in fixed else _curve_head(curves[n], q))
+                    for n, q in zip(names, x)]
 
         for _ in range(60):
             r = misfit(extra)
@@ -1015,6 +1082,12 @@ def ring_main_mesh(
             raise RuntimeError(f"fixed-head supplies did not converge; largest head "
                                f"residual {head_residual:.3e} m")
         extra = [float(x) for x in extra]
+        for n, q in zip(names, extra):
+            if n in curves and not (curves[n][0][0] - 1e-9 <= q <= curves[n][-1][0] + 1e-9):
+                raise ValueError(
+                    f"node {n!r} runs at {q:.6g} m3/h, outside the supplied pump curve "
+                    f"({curves[n][0][0]:g} to {curves[n][-1][0]:g} m3/h); the operating "
+                    f"point is not established")
         feed = {**feed, **dict(zip(names, extra))}
         given = math.fsum(feed.values())
     if live:
@@ -1043,7 +1116,7 @@ def ring_main_mesh(
     for n in nodes:
         hb = None if n in isolated else -heads[n] + z.get(n, 0.0) - z0
         node_out.append({"node": n, "status": "isolated" if n in isolated else
-                         ("fixed head" if n in fixed else
+                         ("fixed head" if n in fixed else "pump curve" if n in curves else
                           "supply" if n == root or feed.get(n, 0.0) > 0 else "supplied"),
                          "offtake_m3_h": take.get(n, 0.0),
                          "supply_m3_h": (total - given) if n == root else feed.get(n, 0.0),
@@ -1067,13 +1140,17 @@ def ring_main_mesh(
         - (z.get(governing, 0.0) - z0),
         "elevation_change_m": z.get(governing, 0.0) - z0,
         "fixed_head_residual_m": head_residual,
+        "pump_operating_points": [{"node": n, "flow_m3_h": feed[n],
+                                   "head_m": _curve_head(curves[n], feed[n])}
+                                  for n in curves],
         "warnings": [f"pipe {o['pipe']}: transitional flow, turbulent correlation used"
                      for o in pipe_out if o["regime"] == "transitional"]
         + [f"fixed-head node {n!r} takes {-feed[n]:.6g} m3/h from the network"
-           for n in names if feed[n] < 0]
+           for n in fixed if feed[n] < 0]
         + ([f"reference supply node {root!r} takes {given - total:.6g} m3/h from the network"]
            if names and total - given < 0 else []),
-        "not_established": ["supply nodes on a pump curve", "velocity limits by service"],
+        "not_established": ["pump operation outside the supplied curve",
+                            "velocity limits by service"],
         "references": ["Hardy Cross loop balance with Darcy-Weisbach and Colebrook-White "
                        "(process_piping.hydraulics.solve_network; EPANET Net1 cross-check "
                        "in tests/process_piping/test_network_epanet_net1_7112.py)"],
@@ -1165,6 +1242,11 @@ def fire_water_demand(
                 "pump check with ring_main supply_heads_m is not established: the head is "
                 "found with the fixed-head supplies feeding, not the duty each pump system "
                 "must meet on its own")
+        if ring_main.get("supply_pump_curves"):
+            raise ValueError(
+                "pump check with ring_main supply_pump_curves is not established: the head "
+                "is found with the pump-curve supplies feeding, not the duty each pump "
+                "system must meet on its own")
         if ring_main.get("supply_flows_m3_h"):
             raise ValueError(
                 "pump check with ring_main supply_flows_m3_h is not established: the head is "
