@@ -1,0 +1,1 @@
+- `economics.lng_terminal_cost.load_reference_class` refuses a NaN or infinite capacity, and a NaN, zero or negative cost or escalation factor, naming the project and the column; the economics module report adds revision B on `lng_terminal_cost` (#8241).

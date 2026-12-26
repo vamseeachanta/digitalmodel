@@ -127,22 +127,31 @@ def test_item21_formula_chain_has_no_claim_of_certification():
     assert chain.certification == "not specified"
 
 
-def test_item21_formula_chain_properties_are_placeholders(tmp_path, capsys):
-    # Design decision (#4278 item 18): the formula chain's safety factor is a
-    # screening placeholder, not a pass or fail. The formula gave R4 120 mm an
-    # MBL of about 321 kN from a mass coefficient; since #5432 it gives the
-    # grade formula, 0.0274 x 120^2 x (44 - 0.08 x 120) = 13572.864 kN, still
-    # not a certified property.
+def test_item21_formula_chain_properties_cite_sources(tmp_path, capsys):
+    # #4363: each formula property now names its published source, so the
+    # "placeholder" label is gone. The chain's certification is still not
+    # specified, so the safety factor stays a screening result, not a pass or
+    # fail. R4 120 mm MBL = 0.0274 x 120^2 x (44 - 0.08 x 120) = 13572.864 kN
+    # (Ramnas brochure p. 8 lists 13573 kN).
     cfg, summary, _ = _example_cfg(tmp_path)
     result = FPSOMooringFullWorkflow().router(cfg)["fpso_mooring_full"]
-    placeholder = "placeholder, not a certified property"
-    assert result["chain_property_status"] == {
-        "mbl": placeholder, "ea": placeholder, "weight": placeholder,
-    }
-    assert result["summary"]["verdict"].startswith("screening placeholder")
-    assert "not a pass or fail" in result["summary"]["verdict"]
+    status = result["chain_property_status"]
+    assert set(status) == {"mbl", "ea", "weight"}
+    assert "placeholder" not in " ".join(status.values())
+    assert status["mbl"].startswith("DNV-OS-E302 (Oct 2008) Ch.2 Sec.2 Table C1")
+    assert status["ea"].startswith("Orcina OrcaFlex help \"Chain\"")
+    assert status["weight"].startswith("Orcina OrcaFlex help \"Chain\"")
+    assert "in air" in status["weight"]
+    assert "1 - 1025/7850" in status["weight"]
+    assert result["chain"]["weight_air"] == pytest.approx(286.56)
+    assert result["chain"]["weight_water"] == pytest.approx(286.56 * 6825 / 7850)
+    assert result["chain"]["mbl"] == pytest.approx(13572.864, abs=1e-6)
+    verdict = result["summary"]["verdict"]
+    assert verdict.startswith("screening result")
+    assert "placeholder" not in verdict
+    assert "not a pass or fail" in verdict
     saved = __import__("json").loads(summary.read_text(encoding="utf-8"))
-    assert saved["summary"]["verdict"] == result["summary"]["verdict"]
+    assert saved["summary"]["verdict"] == verdict
 
 
 def test_item21_database_chain_has_no_placeholder_verdict(monkeypatch, tmp_path):
@@ -165,6 +174,27 @@ def test_chain_diameter_must_be_finite_and_positive(diameter, source):
         mooring["chain_source"] = source
     with pytest.raises(ValueError, match="chain_diameter must be finite and positive"):
         FPSOMooringFullWorkflow()._chain_properties(mooring)
+
+
+@pytest.mark.parametrize("diameter", [True, "120"])
+def test_screening_rejects_coerced_diameter(tmp_path, diameter):
+    cfg, summary, tensions = _example_cfg(tmp_path)
+    cfg["mooring"]["chain_diameter"] = diameter
+    with pytest.raises(TypeError, match="chain_diameter"):
+        FPSOMooringFullWorkflow().router(cfg)
+    assert not summary.exists() and not tensions.exists()
+
+
+@pytest.mark.parametrize("field", ["top_tension_N", "safety_factor"])
+@pytest.mark.parametrize("bad", [math.nan, math.inf, True, 0, -1])
+def test_screening_summary_cannot_hide_invalid_line(tmp_path, field, bad):
+    cfg, _, _ = _example_cfg(tmp_path)
+    workflow = FPSOMooringFullWorkflow()
+    chain = workflow._chain_properties(cfg["mooring"])
+    line = {"line_id": 1, "top_tension_N": 1e6, "safety_factor": chain.mbl / 1000}
+    spectrum = dict(m0=1, Hs_check=4, Tz=10, peak_frequency=0.6)
+    with pytest.raises((TypeError, ValueError), match=field):
+        workflow._result(cfg, {}, spectrum, chain, {}, [line, {**line, "line_id": 2, field: bad}])
 
 
 def test_pretension_readback_uses_relative_tolerance(chain, monkeypatch):
