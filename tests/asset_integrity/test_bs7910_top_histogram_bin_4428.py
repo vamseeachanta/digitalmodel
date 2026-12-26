@@ -58,10 +58,11 @@ class _Stub(BS7910_2013):
         )
         self.flaw = AttributeDict(dimensions={}, geometry="surface", theta=90)
         self.K_r, self.L_r = 0.0, 0.0
-        self.approximate_flaw_growth_df = pd.DataFrame(columns=[
-            "component", "flaw_location", "flaw_orientation",
-            "initial_flaw_length", "initial_flaw_depth",
-        ])
+        # 0.75 x 16/15 mm seeds the detailed growth at 0.8 mm (#3279 A78).
+        self.approximate_flaw_growth_df = pd.DataFrame(
+            [["component", "external", "circumferential", 10.0, 16 / 15]],
+            columns=["component", "flaw_location", "flaw_orientation",
+                     "initial_flaw_length", "initial_flaw_depth"])
 
     def get_flaw_fad_properties(self):
         self.delta_K_I = 10 * getattr(self, "delta_P_b", 0.0)
@@ -87,7 +88,7 @@ def _first_year_depth(counts, histogram_cfg):
     stub = _Stub(histogram_cfg)
     table = stub.get_flaw_growth_for_single_flaw_location(
         1.0, 1, 1.0, _histograms(counts), "external", "circumferential")
-    # No approximate result for this flaw, so the solver starts at a = 0.8 mm.
+    # The approximate depth seeds the solver at a = 0.8 mm.
     return table.loc[table.service_life == 1, "a"].iloc[0]
 
 

@@ -18,6 +18,7 @@ import yaml
 from digitalmodel.parametric.atlas import Atlas
 from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_ATLAS_ROOT = REPO_ROOT / "atlases"
@@ -43,13 +44,32 @@ WITHHELD_DISCLAIMER = (
 )
 
 
+_SETTINGS_KEYS = ("atlas", "point", "policy", "atlas_root", "output_dir")
+_POLICY_KEYS = ("on_out_of_range", "confidence")
+
+
 def router(cfg: dict) -> dict:
     settings = cfg.get("parametric_query") or {}
+    if not isinstance(settings, Mapping):
+        raise ValueError("parametric_query must be a mapping")
+    # A misspelled key would otherwise be ignored silently (#5415).
+    refuse_unknown_keys("parametric_query", settings, _SETTINGS_KEYS)
     basename = settings.get("atlas")
     if not basename:
         raise ValueError("parametric_query.atlas (workflow basename) is required")
     point = settings.get("point") or {}
     policy = settings.get("policy") or {}
+    for name, block in (("point", point), ("policy", policy)):
+        if not isinstance(block, Mapping):
+            raise ValueError(f"parametric_query.{name} must be a mapping")
+    refuse_unknown_keys("parametric_query.policy", policy, _POLICY_KEYS)
+    # Every answer carries a confidence band or withholds its verdict, so
+    # "required" is the only setting the router can honour.
+    confidence = policy.get("confidence", "required")
+    if not isinstance(confidence, str) or confidence != "required":
+        raise ValueError(
+            f"parametric_query.policy.confidence must be 'required', got {confidence!r}"
+        )
     on_out_of_range = policy.get("on_out_of_range", "escalate")
     if on_out_of_range not in {"escalate", "error"}:
         raise ValueError(
@@ -77,10 +97,28 @@ def router(cfg: dict) -> dict:
     return cfg
 
 
+def _operability_fingerprint() -> str:
+    from digitalmodel.drilling_riser import operability_atlas
+
+    return operability_atlas.content_fingerprint()
+
+
+# Computed atlases built outside the workflow registry, with their own basis hash.
+_OWN_FINGERPRINT: dict[str, Callable[[], str]] = {
+    "drilling_riser_operability": _operability_fingerprint,
+}
+
+
 def _staleness(atlas: Atlas) -> str | None:
-    """Return a reason string if the atlas is stale (its build basis has moved
-    since it was generated), else None. Detectable per the refresh contract
-    (#799): a stale atlas must escalate, not serve a superseded answer."""
+    """Return a reason string if the atlas is stale or its staleness cannot be
+    checked, else None. Per the refresh contract (#799) a stale atlas must
+    escalate, not serve a superseded answer; a check that cannot run escalates
+    too (#2746 item 13).
+
+    Accepted ``content_fingerprint``: a non-empty ``str``. Anything else (absent,
+    empty, a bool, a number, NaN, bytes) is a reason, as is a computed atlas with
+    no ``workflow_id`` and no own fingerprint function, or any exception raised
+    while recomputing the basis or the library drift."""
     from digitalmodel.parametric import refresh
 
     # licensed-solver libraries (#831): staleness judged vs the declared
@@ -88,21 +126,27 @@ def _staleness(atlas: Atlas) -> str | None:
     if atlas.provenance.get("kind") == "library":
         try:
             reasons = refresh.library_drift(atlas)  # checks THIS atlas, no re-load
-        except Exception:
-            return None
+        except Exception as exc:
+            return f"library staleness not checked ({type(exc).__name__}: {exc}) — refresh required"
         if reasons:
             return f"library stale: {'; '.join(reasons)} — licensed run required"
         return None
 
-    workflow_id = atlas.provenance.get("workflow_id")
     stored = atlas.provenance.get("content_fingerprint")
-    if not workflow_id or not stored:
-        return None  # atlas predates fingerprinting; nothing to check against
+    if not isinstance(stored, str) or not stored:
+        return "atlas has no content fingerprint, so its build basis cannot be checked — refresh required"
+    workflow_id = atlas.provenance.get("workflow_id")
+    own = _OWN_FINGERPRINT.get(atlas.basename)
+    if not workflow_id and own is None:
+        return "atlas has no workflow id, so its build basis cannot be checked — refresh required"
 
     try:
-        stale, _ = refresh.basis_status(workflow_id, atlas.provenance)
-    except Exception:
-        return None  # cannot recompute (e.g. registry absent) -> do not false-alarm
+        if workflow_id:
+            stale, _ = refresh.basis_status(workflow_id, atlas.provenance)
+        else:
+            stale = own() != stored
+    except Exception as exc:
+        return f"atlas staleness not checked ({type(exc).__name__}: {exc}) — refresh required"
     if stale:
         return (
             "atlas stale: build basis (spec / template / source / standard) "

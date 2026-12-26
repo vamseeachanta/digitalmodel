@@ -16,8 +16,11 @@ a relative 1e-9 of an edge (for example 3,000 steps of 0.1 m summed in a loop,
 299.9999999999997) counts as on that edge, where ``_depth_score`` would still
 compare it strictly.
 
-This is a depth-only screen. It says nothing about cost, schedule, reservoir
-size or riser/tendon design, and it is not evidence that a host is economical.
+The map itself is a depth-only screen. :func:`depth_cost_schedule_envelope`
+adds the existing screening CAPEX (``capex_estimator.estimate_capex``) and
+concept-to-first-oil schedule (``concept_screening.estimate_schedule_weeks``)
+to each in-band row; neither is evidence that a host is economical, and
+neither covers reservoir size or riser/tendon design.
 
 >>> rows = depth_workability_map([1000.0], hosts=["TLP"])
 >>> rows[0].status
@@ -33,7 +36,7 @@ from typing import Optional
 
 import numpy as np
 
-from digitalmodel.common.validate import non_negative_values, positive
+from digitalmodel.common.validate import non_negative, non_negative_values, positive
 from digitalmodel.field_development.concept_selection import (
     _DEPTH_LIMITS,
     _OPTIMAL_DEPTH,
@@ -215,6 +218,86 @@ def depth_workability_table(
     return "\n".join(lines)
 
 
+@dataclass(frozen=True)
+class DepthEnvelope:
+    """One host type at one water depth, with screening CAPEX and schedule.
+
+    ``capex_usd_bn`` is (low, base, high) in USD billions, 2024 basis, and
+    ``schedule_weeks`` is concept to first oil; both are ``None`` when the
+    depth is outside the host's hard band.
+    """
+
+    host_type: HostType
+    water_depth_m: float
+    status: str
+    capex_usd_bn: Optional[tuple[float, float, float]]
+    schedule_weeks: Optional[float]
+
+
+def depth_cost_schedule_envelope(
+    water_depths_m: object,
+    production_capacity_bopd: object,
+    well_count: object,
+    hosts: Optional[Iterable[object]] = None,
+    tieback_distance_km: object = None,
+) -> list[DepthEnvelope]:
+    """Return the cost and schedule envelope per host and depth.
+
+    Rows follow :func:`depth_workability_map` (hosts outer, depths in input
+    order). For an ``"optimal"`` or ``"marginal"`` row the CAPEX is
+    ``estimate_capex(host, production_capacity_bopd, depth,
+    tieback_distance_km)`` and the schedule is ``estimate_schedule_weeks``
+    with the shipped ``concept_params.yml``; this function adds no numbers.
+    The schedule does not vary with depth in that model.
+
+    Parameters
+    ----------
+    water_depths_m, hosts
+        As for :func:`depth_workability_map`.
+    production_capacity_bopd : real scalar
+        Finite and > 0 (``digitalmodel.common.validate.positive``).
+    well_count : int
+        A Python or NumPy integer >= 1; booleans and floats are refused.
+    tieback_distance_km : real scalar, optional
+        Finite and >= 0 (``validate.non_negative``); required when the host
+        set includes ``Subsea_Tieback``.
+    """
+    from types import SimpleNamespace
+
+    from digitalmodel.field_development.capex_estimator import estimate_capex
+    from digitalmodel.field_development.concept_screening import (
+        estimate_schedule_weeks,
+        load_params,
+    )
+
+    capacity = positive("production_capacity_bopd", production_capacity_bopd)
+    if isinstance(well_count, (bool, np.bool_)) or not isinstance(
+        well_count, (int, np.integer)
+    ):
+        raise TypeError(f"well_count must be an integer, got {well_count!r}")
+    wells = int(positive("well_count", well_count))
+    distance = (
+        None
+        if tieback_distance_km is None
+        else non_negative("tieback_distance_km", tieback_distance_km)
+    )
+    rows = depth_workability_map(water_depths_m, hosts)
+    if distance is None and any(r.host_type is HostType.SUBSEA_TIEBACK for r in rows):
+        raise ValueError("tieback_distance_km is required when hosts include Subsea_Tieback")
+    params = load_params()
+    # estimate_schedule_weeks reads only spec.well_count.
+    spec = SimpleNamespace(well_count=wells)
+    result: list[DepthEnvelope] = []
+    for r in rows:
+        capex = weeks = None
+        if r.status != "outside":
+            est = estimate_capex(r.host_type, capacity, r.water_depth_m, distance)
+            capex = (est.low_usd_bn, est.base_usd_bn, est.high_usd_bn)
+            weeks = estimate_schedule_weeks(r.host_type, spec, params)
+        result.append(DepthEnvelope(r.host_type, r.water_depth_m, r.status, capex, weeks))
+    return result
+
+
 def _optimal_gaps(hosts: list[HostType], top: float) -> list[tuple[float, float]]:
     """Depth intervals in [0, top] that lie in no listed host's optimal band."""
     gaps: list[tuple[float, float]] = []
@@ -291,7 +374,9 @@ def depth_workability_figure(
 
 
 __all__ = [
+    "DepthEnvelope",
     "DepthWorkability",
+    "depth_cost_schedule_envelope",
     "depth_workability_figure",
     "depth_workability_map",
     "depth_workability_table",

@@ -1,0 +1,1 @@
+- floating_wind module report revision AE: the OC3 spar builder `oc3_orcaflex_spec`, its member drag against a closed-form hand integral (H31), and the F46 and F47 input refusals in `member_quadratic_damping` and `_linear_terms`, part of #7105.

@@ -1,0 +1,1 @@
+- `well_access.expected_events` refuses a NaN, infinite, boolean, non-numeric or out-of-range access multiplier and a type key that names no intervention type, instead of taking it as full access; the well_access module report moves to revision B (#7860).

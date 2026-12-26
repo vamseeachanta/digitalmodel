@@ -167,3 +167,59 @@ def test_case_specs_write_as_yaml(tmp_path):
     assert len(paths) == 6
     loaded = yaml.safe_load(paths[0].read_text())
     assert loaded == json.loads(json.dumps(cases[0]))
+
+
+# Follow-up to #7349 (after-merge read), point 1. 360.0 has a spacing of
+# 2**-44 = 5.684e-14, so x + 360.0 rounds to exactly 360.0 for any x in
+# (-2.842e-14, 0); -2.9e-14 + 360.0 rounds to 359.99999999999994 instead.
+# math.degrees(math.atan2(-1e-18, 1.0)) = -5.73e-17 is such an x.
+import math  # noqa: E402
+
+import numpy as np  # noqa: E402
+
+
+@pytest.mark.parametrize("tiny", [-1e-14, -1e-20, -2.8e-14, -5e-324,
+                                  math.degrees(math.atan2(-1e-18, 1.0)),
+                                  np.float32(-1e-20), np.float64(-1e-14),
+                                  np.array(-1e-20)])
+def test_direction_wraps_tiny_negative_to_zero(tiny):
+    assert elc._direction(tiny, "heading") == 0.0
+
+
+@pytest.mark.parametrize("value, expected", [
+    (-2.9e-14, 359.99999999999994), (-0.0, 0.0), (360, 0.0), (-360, 0.0),
+    (720.0, 0.0), (359.999, 359.999), (-1, 359.0), (np.int64(-1), 359.0),
+    (np.int8(-90), 270.0)])
+def test_direction_range_is_half_open(value, expected):
+    wrapped = elc._direction(value, "heading")
+    assert wrapped == expected
+    assert 0.0 <= wrapped < 360.0
+
+
+def test_generator_refuses_tiny_negative_duplicate_heading():
+    with pytest.raises(ValueError, match="duplicate"):
+        elc.generate_cases(
+            rules=_rules(), rule_id="permanent-mooring-uls", return_period_years=100,
+            events=EVENTS, headings=[0, -1e-20], alignments=ALIGNMENTS,
+            basis_id="synthetic-example")
+
+
+def test_generator_tiny_negative_heading_is_zero():
+    cases = elc.generate_cases(
+        rules=_rules(), rule_id="permanent-mooring-uls", return_period_years=100,
+        events=EVENTS, headings=[-1e-14], alignments=ALIGNMENTS,
+        basis_id="synthetic-example")
+    assert {case["load_case"]["heading_deg"] for case in cases} == {0.0}
+    assert all(0.0 <= case["environment"][name]["direction_deg"] < 360.0
+               for case in cases for name in elc.COMPONENTS)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), None, float("nan"), float("inf"),
+                                 np.ma.masked, np.ma.array(10.0, mask=True),
+                                 __import__("datetime").timedelta(days=1),
+                                 np.timedelta64(10), np.datetime64("2020-01-01"),
+                                 __import__("datetime").datetime(2020, 1, 1),
+                                 10 + 0j, np.complex128(10), "10", "abc"])
+def test_direction_refuses_non_real_input(bad):
+    with pytest.raises(ValueError):
+        elc._direction(bad, "heading")

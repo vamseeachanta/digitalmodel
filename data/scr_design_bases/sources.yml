@@ -1,0 +1,41 @@
+# Row citation contract: schema.json defines every required citation field.
+# Each data row references a key below through citation_id.
+# Values are the Table 4.1 entries (page 4-1) of the report below: hull form,
+# water depth, riser type, service, riser OD and wall thickness for its three
+# case studies. The report's primary values are imperial (ft, in); the SI
+# values printed beside them are rounded by the report and held as printed_si.
+# The 20 deg hang-off angle of the Gulf of Mexico production riser is from the
+# Figure 4.1 caption (page 4-2); the 10,000 psi internal pressure of that riser
+# is from section 4.2 (page 4-1). tests/data_systems/test_scr_design_bases_7289.py
+# checks every value. These are JIP case-study design bases, not as-built
+# field designs; the report names no field.
+# The ogbeifun-et-al-2021 row (kind si_paper_design_basis) holds the Table 2
+# "Analysis data" values (page 13 of the accepted manuscript) and the section
+# 4.1 text on the same page (flex joint, 90 deg azimuth to the vessel heading)
+# of a generic FPSO study case. Its values are SI as printed; the paper gives a
+# nominal pipe size ("8inch") and no outer diameter, so no OD is held.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  mms-scr-tdz-jip-2008:
+    title: "New Touch Down Zone (TDZ) Solutions for Steel Catenary Risers (SCRs): Development and Qualification of Alternative Design Solutions, Joint Industry Project (JIP) Report, Summary Report"
+    publisher: "Granherne Inc, prepared for the US Department of the Interior, Minerals Management Service, and the US Department of Transportation, Pipeline and Hazardous Materials Safety Administration"
+    url: "https://bsee.gov/sites/bsee.gov/files/tap-technical-assessment-program/494aa.pdf"
+    catalogue_number: "BSEE Technical Assessment Program file 494aa; Granherne project J51018"
+    revision: "Revision 0; retrieved 2026-12-25"
+    date: "2008-03-28"
+    page: "Page 4-1 (section 4.2 and Table 4.1); page 4-2 (Figure 4.1 caption)"
+    table: "Table 4.1: Basis for Case Studies"
+    source_class: "public_agency_report"
+    reuse_terms: "Report prepared for two US federal agencies and published without login on the BSEE Technical Assessment Program site. No licence statement is printed in the report; only numerical values are recorded here with their locators, and no text, figure or table is reproduced."
+  ogbeifun-et-al-2021:
+    title: "Vessel relocation solution for steel catenary riser touch down fatigue management"
+    publisher: "Ogbeifun, Oterkus, Race, Naik, Moorthy, Bhowmik and Ingram; Ocean Engineering 237 (2021) 109632, Elsevier; accepted author manuscript deposited in Strathprints, University of Strathclyde"
+    url: "https://strathprints.strath.ac.uk/77387/"
+    catalogue_number: "doi:10.1016/j.oceaneng.2021.109632; Strathprints eprint 77387"
+    revision: "Accepted author manuscript; retrieved 2026-12-25"
+    date: "2021-10-01"
+    page: "Page 13 of the accepted manuscript (section 4.1 and Table 2)"
+    table: "Table 2: Analysis data"
+    source_class: "public_paper"
+    reuse_terms: "Accepted author manuscript under CC BY-NC-ND 4.0, as the Strathprints record states. Only numerical values are recorded here with their locators; no text, figure or table is reproduced."

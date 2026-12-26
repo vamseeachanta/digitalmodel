@@ -124,8 +124,10 @@ uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' --with 
     python scripts/cfd/jbc/reduce_jbc.py --cases cases --spiv S4-woDuct-woProp.dat --out reduce
 ```
 
-The reduced record, tables, figures, force histories, sampled wake, case
-dictionaries and run manifest are in
-[case_studies/jbc_resistance](case_studies/jbc_resistance/). Meshes, STL
-files and time directories are not kept; the STL digests are in
-`data/hull_stl_repair.json`.
+`scripts/cfd/jbc/package_results.py CASES_DIR REDUCE_DIR STL_DIR DEST` copies
+the reduced record, tables, figures, force histories, sampled wake, case
+dictionaries and run manifest into `DEST`; the STL digests go to
+`DEST/data/hull_stl_repair.json`. Meshes, STL files and time directories are
+not kept. No packaged copy of this campaign is held in the repository (the
+earlier `case_studies/jbc_resistance/` link pointed at a folder that was never
+committed).

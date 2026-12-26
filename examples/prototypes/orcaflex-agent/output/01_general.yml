@@ -8,8 +8,8 @@ General:
     - -10.0
     - 100.0
   TargetLogSampleInterval: 0.1
+  ImplicitUseVariableTimeStep: No
   ImplicitConstantTimeStep: 0.1
-  ImplicitVariableMaxTimeStep: ~
 
 StaticsMinDamping: 5
 DynamicsSolutionMethod: Implicit time domain
