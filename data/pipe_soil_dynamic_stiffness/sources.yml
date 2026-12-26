@@ -1,0 +1,33 @@
+# Row citation contract: schema.json defines every required citation field.
+# Required: title, publisher, url, catalogue_number, revision, date,
+# page, table, source_class and reuse_terms.
+# Each data row references a key below through citation_id.
+# Values were read from the free February 2006 PDF at the URL below (retrieved 2026-12-26).
+# Sec. 7.1.3 gives Tables 7-1 and 7-2 as a guide for early design in lieu of site data.
+# Sec. 7.4.10 gives the simplified KV and KL expressions that use CV and CL.
+# Numerical values with clause and table locators only, never the standard's text.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  dnv-rp-f105-2006-sand-tables-7-1-7-5:
+    title: "Free Spanning Pipelines"
+    publisher: "Det Norske Veritas"
+    url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2006-02/RP-F105.pdf"
+    catalogue_number: "DNV-RP-F105"
+    revision: "February 2006 (day not stated; the date field gives the month)"
+    date: "2006-02-01"
+    page: "Page 36 (Table 7-1) and page 38 (Table 7-5, Sec. 7.4.10)"
+    table: "Table 7-1 and Table 7-5"
+    source_class: "standard_values"
+    reuse_terms: "Free download from the publisher, retrieved 2026-12-26; numerical values with clause and table locators only, no text reproduced. Sand friction angle, submerged unit weight, Poisson's ratio, void ratio, CV, CL and KV,S."
+  dnv-rp-f105-2006-clay-tables-7-2-7-6:
+    title: "Free Spanning Pipelines"
+    publisher: "Det Norske Veritas"
+    url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2006-02/RP-F105.pdf"
+    catalogue_number: "DNV-RP-F105"
+    revision: "February 2006 (day not stated; the date field gives the month)"
+    date: "2006-02-01"
+    page: "Page 36 (Table 7-2) and page 38 (Table 7-6, OCR = 1, Sec. 7.4.10)"
+    table: "Table 7-2 and Table 7-6"
+    source_class: "standard_values"
+    reuse_terms: "Free download from the publisher, retrieved 2026-12-26; numerical values with clause and table locators only, no text reproduced. Clay undrained shear strength, submerged unit weight, Poisson's ratio, void ratio, CV, CL and KV,S (OCR = 1)."

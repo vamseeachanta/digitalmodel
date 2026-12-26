@@ -112,16 +112,21 @@ def test_demand_comparison(api, case, demand, verdict):
 def test_study_envelope_boundaries(api, case, field, lower, upper):
     """Cho (1987) section 6.3.1, page 193: listed grid extrema.
 
-    Each endpoint is inside the implemented study envelope. The adjacent
-    floating-point value outside is excluded; negative dent depth is invalid.
-    These checks establish the guard, not experimental validity between points.
+    Each endpoint is inside the implemented study envelope, and so is the
+    adjacent floating-point value outside it: a ratio computed from decimal
+    sizes lands there by round-off (#6779 follow-up). A value 2e-9 relative
+    outside, twice the 1e-9 tolerance of common.limits.within_limit, is
+    excluded; negative dent depth is invalid. These checks establish the
+    guard, not experimental validity between points.
     """
-    for endpoint in (lower, upper):
+    for endpoint in (lower, upper,
+                     math.nextafter(lower, -math.inf) if lower > 0 else lower,
+                     math.nextafter(upper, math.inf)):
         result = api.screen_dented_axial(replace(case, **{field: endpoint}))
         assert result.applicability_flags == ()
         assert result.capacity_ratio is not None
-    for value in (math.nextafter(lower, -math.inf),
-                  math.nextafter(upper, math.inf)):
+    for value in (lower * (1 - 2e-9) if lower > 0 else math.nextafter(0.0, -math.inf),
+                  upper * (1 + 2e-9)):
         if value < 0:
             with pytest.raises(ValueError):
                 api.screen_dented_axial(replace(case, **{field: value}))
@@ -307,3 +312,33 @@ def test_method_note_recheck_gap():
     assert "reuse for the corroded-member re-check remains a gap" in note
     assert "inelastic column denominator absent" not in note
     assert "absent from the unconditional bending allowable" not in note
+
+
+@pytest.mark.parametrize("value", [
+    (0.21 - 0.01) / 0.01,      # 19.999999999999996, the second reader's repro
+    (0.0854 - 0.0014) / 0.0014,  # 60.00000000000001
+])
+@pytest.mark.parametrize("kind", [float, "np.float64"])
+def test_computed_wall_ratio_is_inside(api, case, value, kind):
+    """Cho (1987) p.193 lists D/t = 20 and 60; round-off does not exclude them."""
+    if kind == "np.float64":
+        np = pytest.importorskip("numpy")
+        value = np.float64(value)
+    assert value not in (20.0, 60.0)
+    result = api.screen_dented_axial(
+        replace(case, midwall_diameter_to_thickness=value))
+    assert result.applicability_flags == ()
+    exact = api.screen_dented_axial(
+        replace(case, midwall_diameter_to_thickness=round(float(value))))
+    assert result.capacity_ratio == pytest.approx(exact.capacity_ratio, rel=1e-12)
+
+
+def test_wall_ratio_nan_and_numpy_integer(api, case):
+    """NaN is refused; a NumPy integer is refused as non-numerical, as on main."""
+    np = pytest.importorskip("numpy")
+    with pytest.raises(ValueError):
+        api.screen_dented_axial(
+            replace(case, midwall_diameter_to_thickness=math.nan))
+    with pytest.raises(TypeError):
+        api.screen_dented_axial(
+            replace(case, midwall_diameter_to_thickness=np.int64(20)))

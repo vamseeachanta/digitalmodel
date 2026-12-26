@@ -1,0 +1,1 @@
+- Subsea lift structures: inertia of a held multi-buoy assembly (F01 Manifold block) about its centre of mass in the parent buoy axes, child inertias turned and shifted (part of #7305).
