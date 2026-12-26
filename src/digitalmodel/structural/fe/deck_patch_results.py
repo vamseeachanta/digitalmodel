@@ -9,6 +9,10 @@ two results with their criteria:
   moment adds the top shear times the lever arm to the top moment.
 - Stiffener web bottom edge: sigma_xx at one (x, web plane), the mean of the
   two web faces, for the mesh-ladder change.
+- Plate faces: one stress component at one (x, y) on the top and bottom
+  faces, split into membrane and bending parts. For the test deck the plate
+  bay-centre sigma_yy changes by more than 2 % from per_bay 4 to 8, and by
+  2 % or less from 8 to 16, so the plate needs the ladder extended to 16.
 
 The FRD stresses are read at the shell's expanded 3D nodes (the deck's
 default ``*NODE FILE`` / ``*EL FILE`` output). Faces lie at mid-surface
@@ -178,3 +182,28 @@ def web_bottom_stress(patch: DeckPatch, xyz, stress, x: float, y: float) -> floa
     if sel.sum() != 2:
         raise ValueError(f"expected the two web-face nodes at x = {x}, y = {y}")
     return float(np.mean(stress[sel, 0]))
+
+
+_PLATE_COMPONENTS = {"sxx": 0, "syy": 1, "sxy": 3}
+
+
+def plate_face_stress(patch: DeckPatch, xyz, stress, x: float, y: float,
+                      component: str = "syy") -> dict:
+    """Plate stress (MPa) at one (x, y) on the top and bottom faces, z = +- t/2.
+
+    Returns both faces, the membrane part (their mean) and the bending part
+    (half of top minus bottom). ``component`` is one of sxx, syy or sxy.
+    """
+    if not isinstance(patch, DeckPatch):
+        raise ValueError("needs a DeckPatch")
+    if component not in _PLATE_COMPONENTS:
+        raise ValueError(f"component must be one of {sorted(_PLATE_COMPONENTS)}, got {component!r}")
+    xyz, stress = np.asarray(xyz, float), np.asarray(stress, float)
+    sel = ((np.abs(xyz[:, 0] - x) < _TOL) & (np.abs(xyz[:, 1] - y) < _TOL)
+           & (np.abs(np.abs(xyz[:, 2]) - patch.plate_t / 2) < _TOL))
+    if sel.sum() != 2:
+        raise ValueError(f"expected the two plate-face nodes at x = {x}, y = {y}")
+    z, s = xyz[sel, 2], stress[sel, _PLATE_COMPONENTS[component]]
+    top, bottom = float(s[np.argmax(z)]), float(s[np.argmin(z)])
+    return {"component": component, "top_mpa": top, "bottom_mpa": bottom,
+            "membrane_mpa": (top + bottom) / 2, "bending_mpa": (top - bottom) / 2}
