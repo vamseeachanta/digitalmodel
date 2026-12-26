@@ -452,6 +452,30 @@ def _generator_sizing_screen(fn):
     return result
 
 
+def _microgrid_load_step_screen(fn):
+    # Issue #8065 tool example: 100 MVA island, H 5 s, 5 % droop, Tg 0.5 s, 10 MW step, 20 MW reserve.
+    result = fn(5.0, 5.0, 100.0, 10.0, 20.0, governor_time_constant_s=0.5)
+    t_nadir = 2.0 * math.pi / (3.0 * math.sqrt(3.0))
+    assert math.isclose(result["time_to_nadir_s"], t_nadir, rel_tol=REL_TOL)
+    assert math.isclose(
+        result["frequency_nadir_deviation_hz"], -0.02 * 0.25 * (1.0 + math.exp(-t_nadir)) * 60.0, rel_tol=REL_TOL
+    )
+    assert math.isclose(result["rocof_hz_per_s"], -0.6, rel_tol=REL_TOL)
+    assert math.isclose(result["steady_state_deviation_hz"], -0.3, rel_tol=REL_TOL)
+    assert (result["damping_ratio"], result["natural_frequency_rad_s"]) == pytest.approx((0.5, 2.0), rel=REL_TOL)
+    assert result["load_shed_required_mw"] == 0.0
+    return result
+
+
+def _generation_capacity_reliability(fn):
+    # Issue #8065 tool example: two 50 MW units at q = 0.02, constant 60 MW load, N+1.
+    result = fn([50.0, 50.0], [0.02, 0.02], 60.0, n_plus_k=1)
+    assert result["n_plus_k"]["passes"] is False
+    assert math.isclose(result["n_plus_k"]["margin_mw"], -10.0, rel_tol=REL_TOL)
+    assert math.isclose(result["expected_available_capacity_mw"], 98.0, rel_tol=REL_TOL)
+    return result
+
+
 
 
 # Issue #7322 tool example: soft clay at the branch edge z/D = 0.05/0.5 = 0.1.
