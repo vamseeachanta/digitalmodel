@@ -3,12 +3,15 @@
 
 """Hand-calculation oracle and delivery-integrity checks for the report (#7109)."""
 
+import datetime
 import hashlib
 import importlib.util
 import json
 import math
+import re
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -561,6 +564,28 @@ def test_report_records_revision_i_and_f27_f28():
         assert marker in page
 
 
+F20_RECON_TEXT = ("Since revision I (F27) the flag adds one recommendation line in "
+                  "<code>reconciliation_workflow</code>, and it does not change the "
+                  "confidence (F28). Changing the rule changes which tests receive that line.")
+
+
+def test_f20_bullet_matches_reconciliation_behaviour(results):
+    """After-merge read of #7666: the F20 bullet said the choke flag feeds no
+    recommendation, which F27 made false."""
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    f20 = next(li for li in page.split("<li>") if li.startswith("<b>F20, open"))
+    assert "feeds no recommendation" not in f20
+    assert F20_RECON_TEXT in f20
+    # The sentence is checked against the committed run: the choke-only case
+    # gets one choke line in place of the no-flag line, at the same confidence.
+    none, choke, _ = results["reconciliation"]["cases"]
+    assert none["nonlinearity_flags"] == [] and choke["nonlinearity_flags"] == ["choke_near_critical"]
+    assert len(choke["recommendations"]) == 1
+    assert choke["recommendations"][0].startswith("Separator-to-wellhead pressure ratio is above")
+    assert choke["recommendations"] != none["recommendations"]
+    assert choke["confidence"] == choke["qc_confidence"] == none["confidence"]
+
+
 # Revision J: marginal well economics and the engine route, by closed form.
 def annuity(months, rate=0.10):
     r = (1.0 + rate) ** (1.0 / 12.0) - 1.0
@@ -620,3 +645,69 @@ def test_report_records_revision_j_and_f29_to_f33():
                    "<b>F33, fixed (revision J).</b>", "Table 3h.", "Table 3i.",
                    "Table 4l.", "Table 4m.", "<td>J</td>"):
         assert marker in page
+
+
+# Follow-up to #7682: the section 5 hand lines must replay to the cents they state.
+def _economics_paragraph():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    start = page.index("<b>Marginal well economics (revision J).</b> Monthly rate")
+    return page[start:page.index("</p>", start)]
+
+
+def test_printed_annuity_factors_match_closed_form():
+    text = _economics_paragraph()
+    a12 = float(re.search(r"a<sub>12</sub> = ([0-9]+\.[0-9]+)", text)[1])
+    a360 = float(re.search(r"a<sub>360</sub> = ([0-9]+\.[0-9]+)", text)[1])
+    assert a12 == pytest.approx(annuity(12), abs=5e-7)
+    assert a360 == pytest.approx(annuity(360), abs=5e-7)
+
+
+def test_printed_economics_lines_replay_to_the_stated_cent():
+    text = _economics_paragraph()
+    num = r"([−-]?[0-9][0-9,]*\.[0-9]+)"
+    keep = re.search(rf"keep = {num} × {num} − 30 000 / 1\.1 = {num} USD", text)
+    shut = re.search(rf"shut in = −200 × {num} − 30 000 / 1\.1 = {num} USD", text)
+    plug = re.search(rf"shut in = −500 × {num} − 30 000 × 1\.1<sup>−30</sup> = {num} USD", text)
+    assert keep and shut and plug
+
+    def value(s):
+        return float(s.replace(",", "").replace("−", "-"))
+
+    replay = [
+        (value(keep[1]) * value(keep[2]) - 30000.0 / 1.1, value(keep[3])),
+        (-200.0 * value(shut[1]) - 30000.0 / 1.1, value(shut[2])),
+        (-500.0 * value(plug[1]) - 30000.0 * 1.1 ** -30, value(plug[2])),
+    ]
+    for computed, stated in replay:
+        assert round(computed, 2) == stated
+
+
+def test_annuity_factor_matches_closed_form():
+    factor = builder().annuity_factor
+    assert factor(0.10, 12) == pytest.approx(annuity(12), rel=1e-14)
+    assert factor(0.10, 360) == pytest.approx(annuity(360), rel=1e-14)
+    assert factor(0.10, 1) == pytest.approx(1.0 / 1.1 ** (1.0 / 12.0), rel=1e-14)
+    assert factor(np.float64(0.10), np.int64(12)) == pytest.approx(annuity(12), rel=1e-14)
+    assert factor(0.10, 12.0) == pytest.approx(annuity(12), rel=1e-14)
+
+
+@pytest.mark.parametrize("rate, months", [
+    (0.0, 12), (-0.1, 12), (math.nan, 12), (math.inf, 12), (0.10, 0), (0.10, -12),
+    (0.10, 12.5), (0.10, math.nan), (0.10, math.inf),
+])
+def test_annuity_factor_refuses_out_of_domain_values(rate, months):
+    with pytest.raises(ValueError):
+        builder().annuity_factor(rate, months)
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), None, "12", "", np.timedelta64(12, "D"),
+    np.datetime64("2026-12-26"), datetime.timedelta(days=12), datetime.datetime(2026, 12, 26),
+    complex(12, 0), np.complex128(12), np.ma.masked,
+])
+def test_annuity_factor_refuses_non_real_values(bad):
+    factor = builder().annuity_factor
+    with pytest.raises(TypeError):
+        factor(bad, 12)
+    with pytest.raises(TypeError):
+        factor(0.10, bad)

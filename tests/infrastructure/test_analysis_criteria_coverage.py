@@ -236,3 +236,56 @@ def test_openfoam_validation_is_enumerated(register):
         row = rows[f"{VALIDATION}/{name}"]
         line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
         assert text in line, (row["module"], row["line"], line)
+
+
+def test_orcaflex_reporting_is_enumerated(register):
+    """The report's design-check and mesh verdicts have rows (part of #2122)."""
+    sub = "src/digitalmodel/solvers/orcaflex/reporting"
+    assert sub in enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    expected = {
+        "models/design_checks.py": "within_limit(self.uc, 1.0)",
+        "models/mesh.py": "< MESH_ADJACENT_RATIO_LIMIT",
+        "extractors/aggregator.py": "worst < 3.0",
+        "extractors/mesh_extractor.py": "worst_ratio < 3.0",
+        "section_builders/utils.py": "within_limit(0.8, uc)",
+    }
+    for module, comparison in expected.items():
+        row = rows[f"{sub}/{module}"]
+        line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert comparison in line, (row, line)
+
+
+def test_orcaflex_results_analysis_is_enumerated(register):
+    """The results-analysis limit checks have rows; the typical-maximum check
+    and the percent-difference band use the shared operator (#8428, #8425)
+    (part of #2122)."""
+    sub = "src/digitalmodel/solvers/orcaflex/results_analysis"
+    assert sub in enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    expected = {
+        "anomaly_detection.py": ("value < limit.min_value", "signed-by-design"),
+        "data_validator.py": ("return Criterion(", "shared-operator"),
+        "comparative_analysis.py": ("EQUIVALENCE_CRITERION = Criterion(", "shared-operator"),
+    }
+    for module, (comparison, cls) in expected.items():
+        row = rows[f"{sub}/{module}"]
+        line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert comparison in line, (row, line)
+        assert row["class"] == cls, row
+
+
+def test_orcaflex_modular_generator_is_enumerated(register):
+    """The tensioner capacity check and the S-lay Table B checks have rows (part of #2122)."""
+    sub = "src/digitalmodel/solvers/orcaflex/modular_generator"
+    assert sub in enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    expected = {
+        "schema/equipment.py": ("self.tension_value > self.capacity_kn", "signed-by-design"),
+        "slay_probe.py": ("criterion.evaluate(", "shared-operator"),
+    }
+    for module, (comparison, cls) in expected.items():
+        row = rows[f"{sub}/{module}"]
+        line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert comparison in line, (row, line)
+        assert row["class"] == cls, row
