@@ -29,7 +29,7 @@ DATABASES = frozenset(
         "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
-        "seabed_roughness", "pipe_soil_dynamic_stiffness",
+        "seabed_roughness", "pipe_soil_dynamic_stiffness", "seawater_properties", "marine_growth",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -143,6 +143,14 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             raise CatalogueValidationError("seabed roughness citation table must be Table 3-1")
     elif database == "pipe_soil_dynamic_stiffness":
         _check_pipe_soil_stiffness_row(row)
+    elif database == "seawater_properties":
+        _check_seawater_row(row, citation)
+    elif database == "marine_growth":
+        if not row["latitude_min_deg"] < row["latitude_max_deg"]:
+            raise CatalogueValidationError("latitude band must have min below max")
+        bottom = row["bottom_elevation_m"]
+        if bottom is not None and not bottom < row["top_elevation_m"]:
+            raise CatalogueValidationError("elevation band must have bottom below top")
     elif database == "scr_configurations":
         for bore in ("riser_pipe_id_m", "flowline_id_m"):
             if row[bore] >= row["od_m"]:
@@ -210,6 +218,26 @@ def _check_pipe_soil_stiffness_row(row: dict[str, Any]) -> None:
             raise CatalogueValidationError(f"{base} range must have min at or below max")
     if not row["cl_kn_m2_5"] < row["cv_kn_m2_5"]:
         raise CatalogueValidationError("CL must be below CV, as in Tables 7-5 and 7-6")
+
+
+def _half_last_digit(value: float, significant: int) -> float:
+    """Half a unit in the last place of ``value`` printed to ``significant`` figures."""
+    return 0.5 * 10.0 ** (math.floor(math.log10(abs(value))) - significant + 1)
+
+
+def _check_seawater_row(row: dict[str, Any], citation: dict[str, Any]) -> None:
+    """ITTC 7.5-02-01-03 (2011) Table 3: nu = mu / rho to the printed rounding.
+
+    Table 3 prints mu to 1e-6 Pa s and nu to five significant figures, so
+    |nu rho - mu| may reach 0.5e-6 Pa s plus half a last digit of nu times rho.
+    """
+    if citation["table"] != "Table 3":
+        raise CatalogueValidationError("seawater properties citation table must be Table 3")
+    nu, rho, mu = (row[k] for k in (
+        "kinematic_viscosity_m2_s", "density_kg_m3", "dynamic_viscosity_pa_s"))
+    bound = 0.5e-6 + _half_last_digit(nu, 5) * rho
+    if abs(nu * rho - mu) > bound:
+        raise CatalogueValidationError("kinematic viscosity must equal mu / rho to print rounding")
 
 
 def _check_end_stiffness_table(table: dict[str, Any]) -> None:
@@ -717,6 +745,55 @@ def load_pipe_soil_dynamic_stiffness(
     classes = [row["soil_class"] for row in rows]
     if len(set(classes)) != len(classes):
         raise CatalogueValidationError("duplicate soil class")
+    return rows
+
+
+def load_seawater_properties(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the standard seawater catalogue, ITTC 7.5-02-01-03 (2011) Table 3 (#7314).
+
+    Rows run from the coldest to the warmest temperature at one salinity;
+    temperature must increase strictly, and density, dynamic and kinematic
+    viscosity must fall from row to row, as in the table (1 to 30 degC).
+    """
+    rows = load_database("seawater_properties", directory, allow_synthetic=allow_synthetic)
+    temperatures = [row["temperature_c"] for row in rows]
+    if any(b <= a for a, b in zip(temperatures, temperatures[1:])):
+        raise CatalogueValidationError("temperature_c must increase from row to row")
+    for key in ("density_kg_m3", "dynamic_viscosity_pa_s", "kinematic_viscosity_m2_s"):
+        values = [row[key] for row in rows]
+        if any(b >= a for a, b in zip(values, values[1:])):
+            raise CatalogueValidationError(f"{key} must fall as temperature rises")
+    if len({row["absolute_salinity_g_kg"] for row in rows}) != 1:
+        raise CatalogueValidationError("Table 3 rows share one absolute salinity")
+    return rows
+
+
+def load_marine_growth(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the marine growth catalogue, DNV-RP-C205 (2010) Sec. 6.7.4.2 (#7314).
+
+    Within each latitude band the elevation zones must be contiguous from the
+    top down, the last reaching the seabed (``bottom_elevation_m`` null), and
+    each lower zone must be thinner than the one above it, as in the clause.
+    """
+    rows = load_database("marine_growth", directory, allow_synthetic=allow_synthetic)
+    bands: dict[tuple[float, float], list[dict[str, Any]]] = {}
+    for row in rows:
+        bands.setdefault((row["latitude_min_deg"], row["latitude_max_deg"]), []).append(row)
+    edges = sorted(bands)
+    if any(b[0] < a[1] for a, b in zip(edges, edges[1:])):
+        raise CatalogueValidationError("latitude bands must not overlap")
+    for zones in bands.values():
+        if zones[-1]["bottom_elevation_m"] is not None:
+            raise CatalogueValidationError("the deepest zone must reach the seabed")
+        for upper, lower in zip(zones, zones[1:]):
+            if lower["top_elevation_m"] != upper["bottom_elevation_m"]:
+                raise CatalogueValidationError("elevation zones must be contiguous")
+            if not lower["thickness_mm"] < upper["thickness_mm"]:
+                raise CatalogueValidationError("a lower zone must be thinner than the one above")
     return rows
 
 
