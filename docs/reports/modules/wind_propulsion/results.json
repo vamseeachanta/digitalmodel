@@ -159,6 +159,8 @@
     "ittc_wind_assisted_power_prediction",
     "knot_factor_0p5144",
     "limit_force_to_resistance",
+    "open_top_bin_centre_25p5",
+    "operational_domain_basis",
     "operational_limit_zero_force",
     "secondary_effects_ignored",
     "side_force_and_list_documented",
@@ -205,7 +207,8 @@
     "thrust_n": 0.0
   },
   "to_verify": [
-    "ittc_wind_assisted_power_prediction"
+    "ittc_wind_assisted_power_prediction",
+    "open_top_bin_centre_25p5"
   ],
   "wind_at_height_mps": {
     "10": 10.0,
