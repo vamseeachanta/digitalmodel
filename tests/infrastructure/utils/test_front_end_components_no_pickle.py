@@ -392,14 +392,54 @@ def test_datetime64_with_unit_multiplier_keeps_its_time(tmp_path):
     assert data["ps3"] == "1970-01-01T00:00:00.000000000021"
 
 
-def test_datetime64_multiplier_overflow_is_refused_and_old_file_kept(tmp_path):
+@pytest.mark.parametrize(
+    "count, unit",
+    [
+        # 10 * 2**62 = 2 * 2**64 + 2**63: numpy's int64 cast wraps this to NaT.
+        (2**62, "10s"),
+        # 10 * (2**62 + 1) = 2 * 2**64 + 2**63 + 10: wraps to -2**63 + 10 s, a wrong date.
+        (2**62 + 1, "10s"),
+        # 10 * 1844674407370955164 = 2**64 + 24: wraps to 24 s after the epoch.
+        (1844674407370955164, "10s"),
+        # 3 * 2**62 = 2**63 + 2**62: wraps to -2**62 ps.
+        (2**62, "3ps"),
+        # -(2**62 + 1) * 2 = -2**63 - 2: below the int64 range.
+        (-(2**62 + 1), "2D"),
+    ],
+)
+def test_datetime64_multiplier_overflow_is_refused_and_old_file_kept(tmp_path, count, unit):
     import numpy as np
 
-    # 2**62 steps of 10 s is past the int64 range of datetime64[s].
     target = tmp_path / "field_a.json"
     target.write_bytes(b'{"old": 1}')
     fe = _components(tmp_path)
-    fe.vars["bad"] = np.datetime64(2**62, "10s")
+    fe.vars["bad"] = np.datetime64(count, unit)
     with pytest.raises(TypeError):
         fe.save_report_data_as_json()
     assert target.read_bytes() == b'{"old": 1}'
+
+
+def test_datetime64_multiplier_overflow_in_array_is_refused():
+    import json
+
+    import numpy as np
+
+    from digitalmodel.infrastructure.utils.front_end_components import _json_default
+
+    with pytest.raises(TypeError):
+        json.dumps(np.array([2**62 + 1, 1], "M8[10s]"), default=_json_default)
+
+
+def test_datetime64_multiplier_int64_edge_is_kept():
+    import json
+
+    import numpy as np
+
+    from digitalmodel.infrastructure.utils.front_end_components import _json_default
+
+    # 10 * 922337203685477580 = 9223372036854775800 s < 2**63 - 1: in range.
+    out = json.dumps(np.datetime64(922337203685477580, "10s"), default=_json_default)
+    assert out == '"292277026596-12-04T15:30:00"'
+    # One step more, 9223372036854775810 s, is past 2**63 - 1 and is refused.
+    with pytest.raises(TypeError):
+        json.dumps(np.datetime64(922337203685477581, "10s"), default=_json_default)

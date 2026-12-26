@@ -74,7 +74,9 @@ def _json_default(value):
     (see _pandas_to_json). pd.NaT and pd.NA are null.
     Refused with TypeError: every timedelta (datetime.timedelta,
     pd.Timedelta, np.timedelta64 scalar or array, a timedelta column),
-    complex values (a complex pandas cell with a NaN part too), masked arrays with a masked entry, and any other type.
+    complex values (a complex pandas cell with a NaN part too), a
+    multiplier datetime64 whose count times step leaves the int64 range,
+    masked arrays with a masked entry, and any other type.
     """
     import datetime
 
@@ -88,11 +90,14 @@ def _json_default(value):
             return None
         if isinstance(value, np.datetime64):
             unit, step = np.datetime_data(value.dtype)
-            if step != 1:  # M8[10s]: pd.Timestamp drops the 10; cast to whole seconds
-                cast = value.astype(f"datetime64[{unit}]")
-                if np.isnat(cast):  # the count times the step overflows int64
+            if step != 1:  # M8[10s]: pd.Timestamp drops the 10; rebuild in whole units
+                # numpy's own cast multiplies in int64 and wraps silently, so
+                # multiply in Python integers and refuse what int64 cannot hold
+                # (-2**63 is NaT, so the open range -2**63 < total < 2**63).
+                total = int(value.astype(np.int64)) * step
+                if not -(2**63) < total < 2**63:
                     raise TypeError(f"{value!r} is out of the datetime64[{unit}] range")
-                value = cast
+                value = np.datetime64(total, unit)
             if unit in ("ps", "fs", "as"):
                 # pd.Timestamp reads these counts as ns (ps) or cuts them to ns.
                 return str(np.datetime_as_string(value))
