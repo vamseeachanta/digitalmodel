@@ -34,11 +34,24 @@ Lower-tail f is unfavourable for uplift (App. B.3.3), so the spread names the
 model with the lowest resistance as governing. No safety factor (F110 Sec. 8.3,
 gamma_UR) is applied: the values are characteristic resistances, not a design
 check.
+
+Ploughed clay backfill, App. B.4.3 and Table B-8 (``ploughed_clay_uplift``):
+``Rlocal = eta Nc sur D`` (Eq. (B.22)), ``Rglobal = g H D + 2 sur (H + D/2)``,
+``Rdrained = g H D + f g (H + D/2)^2`` and ``R = min`` of the three, with
+eta in [0.55, 0.80] (best estimate 0.65, B.4.3.1) and f in [0.25, 0.40].
+Table B-8 drops the ``g D^2 (1/2 - pi/8)`` term of Eq. (B.24) and (B.1).
+``Nc = 2 pi [1 + arctan((H + D/2)/D) (1 + r)/3]`` (Eq. (B.23)), r = 0 smooth
+to 1 rough, for (H + D/2)/D <= 4.5. Deeper, Nc is held at its value at 4.5
+(assumed: F110 gives the deep values only as about 9 smooth and 12 rough).
+Table B-8 holds for 1 < H/D < 8; outside it the result is not established.
+Jetted clay (Table B-8 first row) needs Hcons, Eq. (B.33), and is not covered.
 """
 
 from __future__ import annotations
 
 import math
+
+from digitalmodel.common import validate as _v
 
 F110 = "DNV-RP-F110 (October 2007)"
 
@@ -170,5 +183,67 @@ def sand_uplift_spread(
                       "eq_b1_n_per_m": lo,
                       "reason": "lower-tail f is unfavourable for uplift (F110 App. B.3.3)"},
         "max_over_min": hi / lo,
+        "safety_factor": "none applied; F110 Sec. 8.3 gamma_UR is not part of this screen",
+    }
+
+
+#: Table B-8 (ploughing) ranges: eta (low, best estimate B.4.3.1, high) and f.
+CLAY_ETA = (0.55, 0.65, 0.80)
+CLAY_F = (0.25, 0.40)
+
+
+def clay_bearing_factor(normalised_depth: float, *, roughness: float) -> float:
+    """Nc by F110 Eq. (B.23); depth (H + D/2)/D >= 0, roughness r in [0, 1]."""
+    x = min(_v.non_negative("normalised_depth", normalised_depth), 4.5)
+    r = _v.in_range("roughness", roughness, 0.0, 1.0)
+    return 2.0 * math.pi * (1.0 + math.atan(x) * (1.0 + r) / 3.0)
+
+
+def ploughed_clay_uplift(
+    *,
+    pipe_outer_diameter_m: float,
+    cover_height_m: float,
+    submerged_unit_weight_n_per_m3: float,
+    remoulded_shear_strength_n_per_m2: float,
+    roughness: float,
+) -> dict:
+    """Uplift resistance of ploughed clay, F110 Table B-8 (see module docstring).
+
+    D, g and sur must be finite and positive, H finite and non-negative and r in
+    [0, 1]. Values outside the Table B-8 parameter ranges are kept but warned.
+    """
+    d = _v.positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
+    h = _v.non_negative("cover_height_m", cover_height_m)
+    g = _v.positive("submerged_unit_weight_n_per_m3", submerged_unit_weight_n_per_m3)
+    su = _v.positive("remoulded_shear_strength_n_per_m2", remoulded_shear_strength_n_per_m2)
+    r = _v.in_range("roughness", roughness, 0.0, 1.0)
+    basis = f"{F110} App. B.4.3, Eq. (B.22) to (B.24), Table B-8 (ploughing)"
+    ratio = h / d
+    if any(math.isclose(ratio, edge, rel_tol=1e-9) for edge in (1.0, 8.0)) or not 1.0 < ratio < 8.0:
+        return {"status": "not established", "h_over_d": ratio, "basis": basis,
+                "reason": "Table B-8 formulae hold for 1 < H/D < 8"}
+    nc = clay_bearing_factor((h + d / 2.0) / d, roughness=r)
+    hc = h + d / 2.0
+    local = {k: eta * nc * su * d for k, eta in zip(("low", "best_estimate", "high"), CLAY_ETA)}
+    glob = g * h * d + 2.0 * su * hc
+    drained = {k: g * h * d + f * g * hc * hc for k, f in zip(("low", "high"), CLAY_F)}
+    governing = {}
+    for end in ("low", "high"):
+        cands = {"local": local[end], "global": glob, "drained": drained[end]}
+        name = min(cands, key=cands.get)
+        governing[end] = {"model": name, "n_per_m": cands[name]}
+    warnings = [f"{label} {value:g} is outside the Table B-8 range [{lo:g}, {hi:g}]"
+                for label, value, lo, hi in (("sur (N/m^2)", su, 2000.0, 20000.0),
+                                             ("gamma' (N/m^3)", g, 5500.0, 8500.0))
+                if not (lo <= value <= hi or math.isclose(value, lo, rel_tol=1e-9)
+                        or math.isclose(value, hi, rel_tol=1e-9))]
+    return {
+        "status": "established", "h_over_d": ratio, "roughness": r,
+        "bearing_factor_nc": nc, "eta": list(CLAY_ETA), "drained_f": list(CLAY_F),
+        "local_n_per_m": local, "global_n_per_m": glob, "drained_n_per_m": drained,
+        "governing": governing,
+        "max_over_min": governing["high"]["n_per_m"] / governing["low"]["n_per_m"],
+        "mobilisation_displacement_m": [0.2 * d, 0.4 * d],
+        "warnings": warnings, "basis": basis,
         "safety_factor": "none applied; F110 Sec. 8.3 gamma_UR is not part of this screen",
     }
