@@ -388,7 +388,11 @@ def _check_normal_drag(drag: dict[str, Any]) -> None:
         raise CatalogueValidationError("normal drag: Reynolds numbers and Cdn must be finite and > 0")
     if any(b <= a for a, b in zip(reynolds, reynolds[1:])):
         raise CatalogueValidationError("normal drag: Reynolds numbers must increase")
+    seen = set()
     for entry in drag["line_type_cdn"]:
+        if entry["line_type"] in seen:
+            raise CatalogueValidationError(f"normal drag: duplicate line type {entry['line_type']!r}")
+        seen.add(entry["line_type"])
         value = entry["cdn"]
         if isinstance(value, str):
             if value != table["source_name"]:

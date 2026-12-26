@@ -11,12 +11,15 @@ of each line type in ``05_line_types.yml`` and the environment's
 
 from __future__ import annotations
 
+import json
+import shutil
 from pathlib import Path
 
 import pytest
 import yaml
 
 from digitalmodel.data_systems.scr_cases import modular_case
+from digitalmodel.parametrics.case_spec import CaseSpecError
 from digitalmodel.parametrics.case_spec_orcaflex import to_modular_spec
 from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
 
@@ -121,3 +124,55 @@ def test_malformed_drag_table_is_refused(edit, match):
     edit(out["structure"]["drag_tables"][0])
     with pytest.raises(Exception, match=match):
         to_modular_spec(out)
+
+
+@pytest.mark.parametrize("value", [0, -1e-6, float("nan"), None, True])
+def test_invalid_viscosity_is_refused(value):
+    case = modular_case("a05-semisub-flexjoint", layout=_layout_from_example())
+    case["environment"]["kinematic_viscosity_m2_s"] = value
+    with pytest.raises(CaseSpecError, match="kinematic_viscosity_m2_s"):
+        to_modular_spec(case)
+
+
+@pytest.mark.parametrize("value", ["typo", None, 1])
+def test_unknown_reynolds_basis_is_refused(value):
+    case = modular_case("a05-semisub-flexjoint", layout=_layout_from_example())
+    case["environment"]["reynolds_number_calculation"] = value
+    with pytest.raises(CaseSpecError, match="reynolds_number_calculation"):
+        to_modular_spec(case)
+
+
+def test_cross_flow_basis_is_preserved():
+    case = modular_case("a05-semisub-flexjoint", layout=_layout_from_example())
+    case["environment"]["reynolds_number_calculation"] = "Cross flow"
+    assert to_modular_spec(case).environment.raw_properties["ReynoldsNumberCalculation"] == "Cross flow"
+
+
+@pytest.mark.parametrize("column, value", [("reynolds_number", True), ("drag_coefficient", False)])
+def test_boolean_drag_table_entry_is_refused(column, value):
+    case = modular_case("a05-semisub-flexjoint", layout=_layout_from_example())
+    case["structure"]["drag_tables"][0][column][0] = value
+    with pytest.raises(CaseSpecError, match=column):
+        to_modular_spec(case)
+
+
+@pytest.mark.parametrize("edit, error", [
+    ("duplicate", "duplicate.*Riser Pipe"),
+    ("missing", "a05-semisub-flexjoint.*normal_drag"),
+])
+def test_modular_case_needs_unambiguous_normal_drag(tmp_path, edit, error):
+    directory = tmp_path / "catalogue"
+    shutil.copytree(ROOT / "data/scr_configurations", directory)
+    path = directory / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    row = next(r for r in data["records"] if r["id"] == "a05-semisub-flexjoint")
+    if edit == "missing":
+        del row["normal_drag"]
+    else:
+        # Keep both drag lists in the same order so the only ambiguity is Cdn.
+        row["normal_drag"]["line_type_cdn"].append({"line_type": "Riser Pipe", "cdn": 0.9})
+        axial = row["axial_drag"]["line_type_cdz"]
+        axial.append(next(item for item in axial if item["line_type"] == "Riser Pipe"))
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match=error):
+        modular_case(row["id"], layout=_layout_from_example(), directory=directory)
