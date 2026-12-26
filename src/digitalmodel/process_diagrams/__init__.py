@@ -4,8 +4,9 @@ Builds P&ID sheets as standalone SVG: the ISA-5.1 symbol set, pipe runs with
 line-crossing jumps, instrument-tag and line-number parsing, and the sheet
 scaffold (zone-gridded border, numbered notes column, title block).
 
-Pure standard library, no plotting or CAD dependency, so a sheet can be
-generated in a report pipeline or embedded in an HTML page.
+No plotting or CAD dependency, so a sheet can be generated in a report
+pipeline or embedded in an HTML page. NumPy is loaded on import, through
+the coordinate check (``digitalmodel.common.validate``) in ``sheet.py``.
 
     >>> from digitalmodel.process_diagrams import Sheet, TitleBlock, symbols
     >>> sheet = Sheet(width=800, height=600,

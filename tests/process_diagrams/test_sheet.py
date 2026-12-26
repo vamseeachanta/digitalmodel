@@ -200,3 +200,30 @@ class TestInstrumentBubbleText:
         with pytest.raises(TypeError):
             sheet.add_instrument(100, 100, bad)
         assert sheet._tags == []
+
+
+class TestDependencyStatement:
+    """The package says what it imports: NumPy comes in through the coordinate check."""
+
+    def test_package_docstring_names_numpy(self):
+        import subprocess
+        import sys
+
+        import digitalmodel.process_diagrams as package
+
+        code = ("import sys, digitalmodel.process_diagrams; "
+                "print('numpy' in sys.modules)")
+        loaded = subprocess.run([sys.executable, "-c", code], capture_output=True,
+                                text=True, check=True).stdout.strip()
+        assert loaded == "True"
+        assert "standard library" not in package.__doc__
+        assert "NumPy" in package.__doc__
+
+    def test_report_does_not_claim_standard_library_only(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[2]
+        builder = root / "scripts/reports/build_process_diagrams_module_report.py"
+        report = root / "docs/reports/modules/process_diagrams/index.html"
+        for path in (builder, report):
+            assert "standard library only" not in path.read_text(encoding="utf-8"), path
