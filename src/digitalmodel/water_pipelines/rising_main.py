@@ -26,6 +26,8 @@ a = 1037 m/s) and closed-form asymptotes of Colebrook-White. See
 
 Limits
 ------
+The head loss and surge screens use Python floats. Integer inputs to their
+scalar checks must be exactly representable to preserve limit comparisons.
 Screening only. The surge estimate is frictionless; the limit checks add
 the steady friction head as a line-packing bound. No column separation
 model, no pump inertia, no air valves. A positive screen result does not
@@ -38,7 +40,9 @@ from __future__ import annotations
 
 import math
 from bisect import bisect_left
+from collections.abc import Mapping, Set
 from dataclasses import dataclass, field
+from operator import index
 from typing import Sequence
 
 from digitalmodel.common.hydraulics import swamee_jain_friction_factor
@@ -100,11 +104,20 @@ MATERIALS: dict[str, PipeMaterial] = {
 
 
 def _real(value: object) -> float | None:
-    """Python or NumPy real scalar as float; None for bool, str, None and other types."""
+    """Return a real scalar as a float, refusing lossy integer conversions."""
     try:
-        return real("value", value)
+        number = real("value", value)
     except (TypeError, ValueError):
         return None
+    # Converting adjacent large integers to the same float can erase a breach.
+    if abs(number) >= 2**53:
+        try:
+            integer = index(value)  # includes zero-dimensional integer arrays
+        except TypeError:
+            return number
+        if integer != number:
+            return None
+    return number
 
 
 # The checks below validate first (bool, str and None are refused) and then
@@ -167,7 +180,8 @@ def colebrook_white_friction_factor(reynolds: float, relative_roughness: float) 
         raise ValueError("relative_roughness must be finite and in [0, 0.1)")
     relative_roughness = rr
     if reynolds < LAMINAR_LIMIT_RE:
-        return 64.0 / reynolds
+        (factor,) = _positive(friction_factor=64.0 / reynolds)
+        return factor
     x = 1.0 / math.sqrt(swamee_jain_friction_factor(reynolds, relative_roughness))
     for _ in range(100):
         x_new = -2.0 * math.log10(relative_roughness / 3.7 + 2.51 * x / reynolds)
@@ -199,7 +213,9 @@ class HeadLoss:
 
 
 def _area(diameter: float) -> float:
-    return math.pi * diameter**2 / 4.0
+    (diameter,) = _positive(diameter_m=diameter)
+    (area,) = _positive(area_m2=math.pi / 4.0 * diameter * diameter)
+    return area
 
 
 def darcy_weisbach_head_loss(
@@ -217,7 +233,7 @@ def darcy_weisbach_head_loss(
         flow_m3_s: Volumetric flow [m3/s], >= 0.
         diameter_m: Internal (bore) diameter [m].
         length_m: Pipe length [m].
-        roughness_m: Equivalent sand roughness k_s [m]. Design values for
+        roughness_m: Equivalent sand roughness k_s [m], k_s/D < 0.1. Design values for
             aged mains are set by the employer's specification.
         minor_loss_k: Sum of fitting loss coefficients [-].
         fluid: Liquid properties.
@@ -226,20 +242,28 @@ def darcy_weisbach_head_loss(
     flow_m3_s, roughness_m, minor_loss_k = _nonnegative(
         flow_m3_s=flow_m3_s, roughness_m=roughness_m, minor_loss_k=minor_loss_k)
     velocity = flow_m3_s / _area(diameter_m)
-    velocity_head = velocity**2 / (2.0 * GRAVITY)
+    if not isinstance(fluid, Fluid):
+        raise ValueError("fluid must be a Fluid")
+    (viscosity,) = _positive(kinematic_viscosity=fluid.kinematic_viscosity)
+    velocity_head = velocity * velocity / (2.0 * GRAVITY)
     if flow_m3_s == 0:
+        if roughness_m / diameter_m >= 0.1:
+            raise ValueError("relative_roughness must be finite and in [0, 0.1)")
         return HeadLoss("colebrook_white", 0.0, 0.0, 0.0, 0.0, 0.0, None)
-    reynolds = velocity * diameter_m / fluid.kinematic_viscosity
+    reynolds = velocity * diameter_m / viscosity
     f = colebrook_white_friction_factor(reynolds, roughness_m / diameter_m)
     warnings: list[str] = []
     if LAMINAR_LIMIT_RE <= reynolds < TURBULENT_LIMIT_RE:
         warnings.append(f"transitional flow, Re = {reynolds:.0f}; friction factor uncertain")
+    friction = f * length_m / diameter_m * velocity_head
+    minor = minor_loss_k * velocity_head
+    _positive(friction_head_m=friction, total_head_m=friction + minor)
     return HeadLoss(
         method="colebrook_white",
         flow_m3_s=flow_m3_s,
         velocity_m_s=velocity,
-        friction_head_m=f * length_m / diameter_m * velocity_head,
-        minor_head_m=minor_loss_k * velocity_head,
+        friction_head_m=friction,
+        minor_head_m=minor,
         reynolds=reynolds,
         friction_factor=f,
         warnings=tuple(warnings),
@@ -263,10 +287,17 @@ def hazen_williams_head_loss(
         diameter_m=diameter_m, length_m=length_m, c_factor=c_factor)
     flow_m3_s, minor_loss_k = _nonnegative(flow_m3_s=flow_m3_s, minor_loss_k=minor_loss_k)
     velocity = flow_m3_s / _area(diameter_m)
-    friction = (
-        HW_SI_CONSTANT * length_m * flow_m3_s**1.852
-        / (c_factor**1.852 * diameter_m**4.8704)
-    )
+    if flow_m3_s == 0:
+        return HeadLoss("hazen_williams", 0.0, 0.0, 0.0, 0.0)
+    try:
+        friction = (
+            HW_SI_CONSTANT * length_m * flow_m3_s**1.852
+            / (c_factor**1.852 * diameter_m**4.8704)
+        )
+        minor = minor_loss_k * velocity**2 / (2.0 * GRAVITY)
+    except (OverflowError, ZeroDivisionError) as exc:
+        raise ValueError("Hazen-Williams head loss outside float range") from exc
+    _positive(friction_head_m=friction, total_head_m=friction + minor)
     warnings = ()
     if velocity > 3.0:
         warnings = ("velocity above 3 m/s; Hazen-Williams is outside its usual range",)
@@ -275,7 +306,7 @@ def hazen_williams_head_loss(
         flow_m3_s=flow_m3_s,
         velocity_m_s=velocity,
         friction_head_m=friction,
-        minor_head_m=minor_loss_k * velocity**2 / (2.0 * GRAVITY),
+        minor_head_m=minor,
         warnings=warnings,
     )
 
@@ -482,13 +513,17 @@ def joukowsky_head_rise(wave_speed_m_s: float, velocity_change_m_s: float) -> fl
     """Joukowsky head rise dH = a dV / g [m] for an instantaneous flow stop."""
     (wave_speed_m_s,) = _positive(wave_speed_m_s=wave_speed_m_s)
     (velocity_change_m_s,) = _nonnegative(velocity_change_m_s=velocity_change_m_s)
-    return wave_speed_m_s * velocity_change_m_s / GRAVITY
+    if velocity_change_m_s == 0:
+        return 0.0
+    (rise,) = _positive(joukowsky_head_m=wave_speed_m_s / GRAVITY * velocity_change_m_s)
+    return rise
 
 
 def pipe_period(length_m: float, wave_speed_m_s: float) -> float:
     """Pipe period 2L/a [s]: the time for a wave to travel to the end and back."""
     length_m, wave_speed_m_s = _positive(length_m=length_m, wave_speed_m_s=wave_speed_m_s)
-    return 2.0 * length_m / wave_speed_m_s
+    (period,) = _positive(pipe_period_s=2.0 * (length_m / wave_speed_m_s))
+    return period
 
 
 @dataclass(frozen=True)
@@ -585,12 +620,25 @@ def surge_screen(
     if not isinstance(closure_verified, bool):
         raise TypeError(
             f"closure_verified must be True or False, not {closure_verified!r}")
-    mat = MATERIALS[material] if isinstance(material, str) else material
+    mat = MATERIALS.get(material) if isinstance(material, str) else material
+    if not isinstance(mat, PipeMaterial):
+        raise ValueError("material must be a known material key or PipeMaterial")
+    diameter_m, wall_m, modulus = _positive(
+        diameter_m=diameter_m, wall_m=wall_m, elastic_modulus=mat.elastic_modulus)
+    (poisson,) = _nonnegative(poisson_ratio=mat.poisson_ratio)
+    if not isinstance(fluid, Fluid):
+        raise ValueError("fluid must be a Fluid")
+    density, bulk = _positive(density=fluid.density, bulk_modulus=fluid.bulk_modulus)
+    fluid = Fluid(density, bulk, fluid.kinematic_viscosity)
     (length_m,) = _positive(length_m=length_m)
     (closure_time_s,) = _nonnegative(closure_time_s=closure_time_s)
     (velocity_change_m_s,) = _nonnegative(velocity_change_m_s=velocity_change_m_s)
     (min_allowed_head_m,) = _finite(min_allowed_head_m=min_allowed_head_m)
-    raw = list(head_profile or ())
+    if head_profile is None:
+        head_profile = ()
+    if not isinstance(head_profile, Sequence) or isinstance(head_profile, (str, bytes, bytearray)):
+        raise ValueError("head_profile must be a sequence of head pairs")
+    raw = list(head_profile)
     if steady_head_m is not None:
         raw.append((steady_head_m, allowable_head_m))
     elif allowable_head_m is not None:
@@ -598,16 +646,23 @@ def surge_screen(
     # Validate each head before converting (float() would take "50" and True),
     # then keep the floats: margins below are differences of these heads.
     points: list[tuple[float, float | None]] = []
-    for i, (sh, ah) in enumerate(raw):
+    for i, row in enumerate(raw):
+        if isinstance(row, (str, bytes, bytearray, Mapping, Set)):
+            raise ValueError(f"head_profile point {i} must be a head pair")
+        try:
+            sh, ah = row
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"head_profile point {i} must be a head pair") from exc
         (sh,) = _finite(**{f"steady head at point {i}": sh})
         if ah is not None:
             (ah,) = _finite(**{f"allowable head at point {i}": ah})
         points.append((sh, ah))
-    c1 = restraint_factor(support, mat.poisson_ratio)
-    a = korteweg_wave_speed(diameter_m, wall_m, mat.elastic_modulus, c1=c1, fluid=fluid)
+    c1 = restraint_factor(support, poisson)
+    a = korteweg_wave_speed(diameter_m, wall_m, modulus, c1=c1, fluid=fluid)
     period = pipe_period(length_m, a)
     dh_j = joukowsky_head_rise(a, velocity_change_m_s)
-    dp_j = joukowsky_rise(fluid.density, a, velocity_change_m_s)
+    dp_j = joukowsky_rise(density, a, velocity_change_m_s)
+    _finite(joukowsky_pressure_pa=dp_j)
 
     notes: list[str] = []
     triggers: list[str] = []
@@ -618,7 +673,10 @@ def surge_screen(
             f"closure {closure_time_s:.2f} s <= pipe period {period:.2f} s: full Joukowsky surge")
     else:
         closure_class = "slow"
-        dh = min(dh_j, 2.0 * length_m * velocity_change_m_s / (GRAVITY * closure_time_s))
+        # Michaud: use the time ratio to avoid overflow in g times closure time.
+        dh = dh_j * (period / closure_time_s)
+        if dh_j > 0 and dh == 0:  # the time ratio alone can underflow
+            (dh,) = _positive(estimated_head_rise_m=dh_j * period / closure_time_s)
         if dh > 0.5 * dh_j:
             triggers.append(
                 f"slow-closure estimate {dh:.1f} m exceeds half the Joukowsky head {dh_j:.1f} m")
@@ -643,6 +701,7 @@ def surge_screen(
     unverified = closure_class == "slow" and not closure_verified
     fric = friction_head_m or 0.0
     bound = (dh_j if unverified else dh) + fric
+    _finite(bound_m=bound)
     why = "; ".join(
         ([f"slow closure not verified: full Joukowsky rise {dh_j:.1f} m used, establish "
           "the effective closure time for the valve law or pump run-down"]
@@ -655,24 +714,28 @@ def surge_screen(
     else:
         max_head = max(sh for sh, _ in points) + dh
         lowest = min(range(len(points)), key=lambda i: points[i][0])
-        min_head = points[lowest][0] - dh
-        if min_head < min_allowed_head_m:
+        low = points[lowest][0]
+        min_head = low - dh
+        _finite(max_head_m=max_head, min_head_m=min_head)
+        # A positive change breaches a zero margin even when the sum rounds
+        # back to the steady head. Otherwise the reported limits are inclusive.
+        if min_head < min_allowed_head_m or (low == min_allowed_head_m and dh > 0):
             triggers.append(
                 f"down-surge head {min_head:.1f} m at point {lowest} below "
                 f"{min_allowed_head_m:.1f} m: column separation risk")
-        elif points[lowest][0] - bound < min_allowed_head_m:
+        elif low - bound < min_allowed_head_m or (low == min_allowed_head_m and bound > 0):
             triggers.append(
-                f"down-surge bound {points[lowest][0] - bound:.1f} m at point {lowest} "
+                f"down-surge bound {low - bound:.1f} m at point {lowest} "
                 f"below {min_allowed_head_m:.1f} m ({why})")
         if any(ah is None for _, ah in points):
             triggers.append("allowable head not given at every point: up-surge not checked")
         checked = [(i, sh, ah) for i, (sh, ah) in enumerate(points) if ah is not None]
         if checked:
             i, sh, ah = min(checked, key=lambda p: p[2] - p[1])  # least margin
-            if sh + dh > ah:
+            if sh + dh > ah or (sh == ah and dh > 0):
                 triggers.append(
                     f"up-surge head {sh + dh:.1f} m at point {i} above allowable {ah:.1f} m")
-            elif sh + bound > ah:
+            elif sh + bound > ah or (sh == ah and bound > 0):
                 triggers.append(
                     f"up-surge bound {sh + bound:.1f} m at point {i} above allowable "
                     f"{ah:.1f} m ({why})")
