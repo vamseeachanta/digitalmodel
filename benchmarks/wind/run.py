@@ -48,7 +48,8 @@ Additions for the wind cases (the hydrodynamics format is otherwise unchanged):
   reported as a harness error (``harness_error: True``), not as a case failure.
   So is a case whose callable or inputs cannot be built (``HarnessError``):
   the callable and every input are built before the call, and only the call
-  itself can raise the expected exception of a ``raises`` case.
+  itself can raise the expected exception of a ``raises`` case. Invalid
+  case metadata and output paths are harness errors as well.
 * ``assumed: true``: the expected value could not be confirmed from two sources.
   The case runs and is reported, but it is kept out of the pass count.
 """
@@ -57,6 +58,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import inspect
 import math
 import sys
 from pathlib import Path
@@ -117,8 +119,10 @@ def _step(obj: Any, step: str) -> Any:
 
 def _extract(result: Any, path: str) -> Any:
     value = result
-    for step in path.split("."):
-        if step:
+    if path != "":
+        for step in path.split("."):
+            if not step:
+                raise ValueError(f"empty step in output path {path!r}")
             value = _step(value, step)
     value = getattr(value, "value", value)  # enums report their value
     if isinstance(value, np.ndarray) and value.size == 1:
@@ -140,14 +144,16 @@ ADAPTERS: dict[str, tuple[Callable[[dict], dict], dict]] = {}
 # Comparison and reporting
 # ---------------------------------------------------------------------------
 def _within(actual: Any, expected: Any, tol: dict) -> tuple[bool, float | None]:
-    if isinstance(expected, bool) or isinstance(expected, str) or expected is None:
-        return actual == expected, None
+    if isinstance(expected, (bool, str)) or expected is None:
+        return type(actual) is type(expected) and actual == expected, None
     if actual is None or isinstance(actual, (str, bool)):
         return False, None
-    actual = float(actual)
     if not math.isfinite(actual):
         return False, math.inf
     error = actual - expected
+    if not error and actual != expected:
+        # Mixed float/int subtraction can round distinct integers together above 2**53.
+        error = int(actual) - int(expected)
     rel = abs(error) / abs(expected) if expected else (math.inf if error else 0.0)
     limit_ok = False
     if "abs" in tol and abs(error) <= tol["abs"]:
@@ -165,7 +171,9 @@ def _tolerance_for(case: dict, name: str) -> dict:
 
 
 def _check_units(case: dict) -> None:
-    units = case.get("units") or {}
+    units = case.get("units", {})
+    if not isinstance(units, dict) or any(not isinstance(u, str) or not u.strip() for u in units.values()):
+        raise ValueError("units must map names to nonempty unit strings")
     keys = set(case.get("expected", {}))
     if "adapter" in case:
         keys |= set(case.get("inputs", {}))
@@ -207,7 +215,10 @@ def _exception_type(name: str) -> type:
 
 def run_case(case: dict) -> dict:
     """Run one case; return its outputs, comparison rows and verdict."""
-    if case.get("timeout_s"):
+    if "timeout_s" in case:
+        timeout = case["timeout_s"]
+        if not _finite_number(timeout) or timeout <= 0:
+            raise HarnessError("timeout_s must be finite and positive")
         return _run_with_timeout(case)
     return _run_case(case)
 
@@ -264,7 +275,7 @@ def _run_with_timeout(case: dict) -> dict:
     except subprocess.TimeoutExpired:  # subprocess.run kills the child
         return {"id": case["id"], "passes": False, "rows": [],
                 "error": f"TimeoutError: no result within {case['timeout_s']} s (the call did not return)"}
-    except OSError as exc:
+    except (OSError, OverflowError, ValueError) as exc:
         return {"id": case["id"], "passes": False, "rows": [], "harness_error": True,
                 "error": f"HarnessError: child process did not start: {exc}"}
     try:
@@ -279,32 +290,75 @@ def _run_with_timeout(case: dict) -> dict:
     return result
 
 
-def _run_case(case: dict) -> dict:
+def _finite_number(value: Any) -> bool:
+    try:
+        return type(value) in (int, float) and math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _validate_case(case: dict) -> None:
+    if not isinstance(case["id"], str) or not case["id"].strip():
+        raise ValueError("case id must be a nonempty string")
+    if not isinstance(case.get("assumed", False), bool):
+        raise ValueError("assumed must be a boolean")
+    if ("raises" in case) == ("expected" in case):
+        raise ValueError("give either expected or raises")
+    if "expected" in case:
+        if not isinstance(case["expected"], dict) or not case["expected"]:
+            raise ValueError("expected must name at least one output")
+        for name, value in case["expected"].items():
+            if isinstance(value, (str, bool)) or value is None:
+                continue
+            if not _finite_number(value):
+                raise ValueError(f"expected {name!r} must be finite")
+            tol = _tolerance_for(case, name)
+            if not tol or tol.keys() - {"abs", "rel"} or any(
+                not _finite_number(v) or v < 0 for v in tol.values()
+            ):
+                raise ValueError(f"invalid tolerance for {name!r}")
     _check_units(case)
     for key in ("args", "kwargs", "inputs", "expected", "instance"):
         _no_numeric_strings(case.get(key), key)
+
+
+def _run_case(case: dict) -> dict:
+    # Only exceptions from invoke() are findings about the tested API.
+    try:
+        _validate_case(case)
+        wanted = _exception_type(case["raises"]) if "raises" in case else None
+        invoke = _prepare(case)
+    except HarnessError:
+        raise
+    except Exception as exc:
+        raise HarnessError(f"invalid case {case.get('id')!r}: {exc}") from exc
+
+    try:
+        result = invoke()
+    except Exception as exc:
+        if wanted is None or not isinstance(exc, wanted):
+            return _error_result(case, exc)
+        return {"id": case["id"], "passes": True, "rows": [
+            {"output": "raises", "expected": case["raises"], "actual": type(exc).__name__,
+             "rel_error": None, "passes": True}]}
+    try:
+        return _compare(case, result)
+    except Exception as exc:
+        raise HarnessError(f"cannot check outputs of {case['id']!r}: {exc}") from exc
+
+
+def _compare(case: dict, result: Any) -> dict:
     if "raises" in case:
-        wanted = _exception_type(case["raises"])
-        invoke = _prepare(case)  # setup errors raise HarnessError, never the expected one
-        try:
-            returned = invoke()
-        except wanted as exc:
-            return {"id": case["id"], "passes": True, "rows": [
-                {"output": "raises", "expected": case["raises"], "actual": type(exc).__name__,
-                 "rel_error": None, "passes": True}]}
-        shown = returned
+        shown = result
         paths = case.get("outputs") or {}
         if paths:
-            shown = {name: _extract(returned, path) for name, path in paths.items()}
+            shown = {name: _extract(result, path) for name, path in paths.items()}
         return {"id": case["id"], "passes": False, "rows": [
             {"output": "raises", "expected": case["raises"], "actual": f"returned {shown!r}",
              "rel_error": None, "passes": False}]}
     if "adapter" in case:
-        fn, _ = ADAPTERS[case["adapter"]]
-        result = fn(dict(case["inputs"]))
         outputs = {name: result[name] for name in case["expected"]}
     else:
-        result = _prepare(case)()
         paths = case.get("outputs", {})
         outputs = {name: _extract(result, paths.get(name, name if paths else ""))
                    for name in case["expected"]}
@@ -325,13 +379,18 @@ def _prepare(case: dict) -> Callable[[], Any]:
     ``raises`` case can then only be credited by the call itself.
     """
     try:
+        if "adapter" in case:
+            fn, _ = ADAPTERS[case["adapter"]]
+            inputs = dict(case["inputs"])
+            return lambda: fn(inputs)
         target = case["call"]
         args = [_build(v) for v in case.get("args", [])]
         kwargs = {k: _build(v) for k, v in case.get("kwargs", {}).items()}
         if "instance" in case:
-            _module, _, attr = target.partition(":")
-            _cls, _, member = attr.rpartition(".")
+            owner, _, member = target.rpartition(".")
             obj = _build(case["instance"])
+            if not isinstance(obj, _resolve(owner)):
+                raise TypeError(f"instance does not match {owner!r}")
             if isinstance(getattr(type(obj), member, None), property):
                 if args or kwargs:
                     raise TypeError(f"{member!r} is a property; it takes no inputs")
@@ -343,6 +402,12 @@ def _prepare(case: dict) -> Callable[[], Any]:
             if args or kwargs:
                 raise TypeError(f"{target!r} is not callable; it takes no inputs")
             return lambda: func
+        try:
+            signature = inspect.signature(func)
+        except (TypeError, ValueError):
+            pass  # Some extension functions expose no signature.
+        else:
+            signature.bind(*args, **kwargs)
     except HarnessError:
         raise
     except Exception as exc:

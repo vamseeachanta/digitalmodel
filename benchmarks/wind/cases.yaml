@@ -1357,7 +1357,7 @@ cases:
   source:
     type: textbook
     ref: I = pi (D^4 - d^4) / 64 (Roark's Formulas for Stress and Strain, Table A.1)
-  hand_calculation: pi / 64 x (0.0625 - 0.48^4 = 0.05308416) = 4.6219897e-4 m4.
+  hand_calculation: pi / 64 x (0.0625 - 0.05308416) = pi / 64 x 0.00941584 = 4.6219897e-4 m4.
 
 - id: tube-cantilever-frequency
   function: digitalmodel.wind.tubular_vortex:beam_natural_frequency

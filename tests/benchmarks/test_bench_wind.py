@@ -428,3 +428,51 @@ def test_strict_fails_when_nothing_is_scored(tmp_path, capsys):
                        "kwargs": {}, "expected": {"x": 3.0}, "units": {"x": "-"}}
     only_assumed = _write_cases(tmp_path, [failing_assumed])
     assert run.main(["--strict", "--cases", str(only_assumed)]) == 2
+
+
+@pytest.mark.parametrize("actual, expected", [(2**53 + 1, 2**53), (2.0**53, 2**53 + 1)])
+def test_zero_tolerance_preserves_large_integer_differences(actual, expected):
+    assert not run._within(actual, expected, {"abs": 0, "rel": 0})[0]
+
+
+@pytest.mark.parametrize("value, flag", [(0, False), (1, True)])
+def test_numeric_output_cannot_pass_a_boolean_check(value, flag):
+    assert not run._within(value, flag, {})[0]
+    assert run._within(flag, flag, {})[0]
+
+
+@pytest.mark.parametrize("change", [
+    {"units": "x"}, {"units": {"x": None}}, {"outputs": {"x": "."}},
+    {"tolerance": {"x": {"other": 1}}}, {"timeout_s": 10**500},
+    {"expected": {}}, {"expected": {"x": math.nan}}, {"expected": {"x": math.inf}},
+    {"raises": "ValueError", "args": [-1]},
+    {"assumed": "false", "args": [9]}, {"units": {}}, {"outputs": {"x": "missing"}},
+    {"args": ["4"]}, {"id": ""}, {"id": True},
+    {"call": "builtins:list.count", "instance": "aaa", "args": ["a"]},
+    {"call": "unknown:Class.upper", "instance": "abc", "args": [], "expected": {"x": "ABC"}},
+    *[{"tolerance": {"rel": v}} for v in (True, None, "bad", -1, math.inf, math.nan)],
+    *[{"timeout_s": v} for v in (True, None, "", 0, -1, math.inf, math.nan)],
+])
+def test_invalid_case_cannot_hide_in_assumed_results(change, tmp_path):
+    good = {"id": "good", "call": "math:sqrt", "args": [4], "expected": {"x": 2}, "units": {"x": "-"}}
+    bad = {**good, "id": "bad", "assumed": True, **change}
+    path = _write_cases(tmp_path, [good, bad])
+    assert run.main(["--strict", "--cases", str(path)]) == 1
+    result, = run.run([bad])
+    assert result.get("harness_error") and not result["passes"]
+
+
+@pytest.mark.parametrize("timeout", [False, True])
+def test_bad_signature_cannot_earn_an_expected_type_error(timeout):
+    case = {"id": "missing-argument", "call": "math:sqrt", "args": [], "raises": "TypeError"}
+    if timeout:
+        case["timeout_s"] = 60
+    result, = run.run([case])
+    assert result.get("harness_error") and not result["passes"]
+
+
+def test_tube_second_moment_shows_the_fourth_power_difference():
+    case = next(c for c in CASES if c["id"] == "tube-second-moment")
+    difference = 0.5**4 - 0.48**4
+    assert f"{difference:.8f}" in case["hand_calculation"]
+    assert math.pi * difference / 64 == pytest.approx(case["expected"]["I"], rel=1e-7)
