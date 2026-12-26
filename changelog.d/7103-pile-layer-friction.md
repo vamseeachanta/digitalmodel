@@ -1,0 +1,1 @@
+- `geotechnical.pile_capacity`: `PileCapacityResult.layers` lists alpha, unit friction and shaft friction of every layer, from both alpha-method calls (module report revision AA, F5, #7103).
