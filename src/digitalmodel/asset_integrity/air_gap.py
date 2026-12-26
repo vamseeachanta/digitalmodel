@@ -6,11 +6,14 @@ Method: docs/domains/asset-integrity/air-gap-method.md. Clearance is
 deck underside minus downward subsidence minus still water minus crest height;
 margin subtracts the supplied minimum. Zero is the algebraic comparison boundary,
 not a selected engineering criterion. Annual labels identify samples only.
+``screen_wave_in_deck`` adds a silhouette drag screen with caller-supplied
+coefficients when the crest rises above the lowered deck underside.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
 from math import isfinite
 from typing import Sequence
 
@@ -81,6 +84,24 @@ def _finite_number(value: float, name: str, *, nonnegative: bool = False) -> Non
         raise ValueError(f"{name} requires a finite valid magnitude")
 
 
+def _validate_air_gap_inputs(basis: AirGapBasis, subsidence_m: float) -> None:
+    """Check the common inputs without computing an unused clearance margin."""
+    if not isinstance(basis, AirGapBasis):
+        raise ValueError("basis requires an AirGapBasis record")
+    for name in ("deck_underside", "still_water"):
+        elevation = getattr(basis, name)
+        if not isinstance(elevation, Elevation):
+            raise ValueError(f"{name} requires an Elevation record")
+        if not isinstance(elevation.datum, str) or not elevation.datum.strip():
+            raise ValueError("An explicit nonblank datum label is required")
+        _finite_number(elevation.value_m, "elevation")
+    if basis.deck_underside.datum != basis.still_water.datum:
+        raise ValueError("Deck and still-water datum labels must match exactly")
+    _finite_number(subsidence_m, "subsidence_m", nonnegative=True)
+    _finite_number(basis.crest_height_m, "crest_height_m", nonnegative=True)
+    _finite_number(basis.required_clearance_m, "required_clearance_m", nonnegative=True)
+
+
 def calculate_air_gap(basis: AirGapBasis, subsidence_m: float) -> AirGapResult:
     """Subtract supplied quantities and compare clearance >= supplied minimum.
 
@@ -96,15 +117,7 @@ def calculate_air_gap(basis: AirGapBasis, subsidence_m: float) -> AirGapResult:
         ValueError: Datum labels conflict or are missing, a magnitude is invalid,
             or derived arithmetic is nonfinite.
     """
-    for elevation in (basis.deck_underside, basis.still_water):
-        if not isinstance(elevation.datum, str) or not elevation.datum.strip():
-            raise ValueError("An explicit nonblank datum label is required")
-        _finite_number(elevation.value_m, "elevation")
-    if basis.deck_underside.datum != basis.still_water.datum:
-        raise ValueError("Deck and still-water datum labels must match exactly")
-    _finite_number(subsidence_m, "subsidence_m", nonnegative=True)
-    _finite_number(basis.crest_height_m, "crest_height_m", nonnegative=True)
-    _finite_number(basis.required_clearance_m, "required_clearance_m", nonnegative=True)
+    _validate_air_gap_inputs(basis, subsidence_m)
     clearance = (
         basis.deck_underside.value_m - subsidence_m
         - basis.still_water.value_m - basis.crest_height_m
@@ -154,3 +167,104 @@ def evaluate_sampled_air_gap(
             first_breach = label
         previous = label
     return SampledAirGap(tuple(rows), first_breach)
+
+
+@dataclass(frozen=True)
+class DeckSilhouette:
+    """Caller-supplied rectangular deck silhouette and drag inputs, SI units.
+
+    ``velocity_m_s`` is the horizontal water speed applied to the silhouette,
+    with any kinematics or current-blockage factors already applied by the caller.
+    """
+
+    height_m: float
+    width_m: float
+    drag_coefficient: float
+    velocity_m_s: float
+    water_density_kg_m3: float
+
+
+@dataclass(frozen=True)
+class WaveInDeckScreen:
+    """Screening estimate only; it does not replace a platform assessment."""
+
+    datum: str
+    inundation_m: float
+    area_m2: float
+    force_kN: float
+    force_elevation: Elevation | None
+    screening_only: bool = True
+
+
+def screen_wave_in_deck(
+    basis: AirGapBasis, subsidence_m: float, silhouette: DeckSilhouette,
+) -> WaveInDeckScreen:
+    """Estimate deck drag F = 0.5 rho Cd V^2 A on the wetted silhouette.
+
+    Inundation h is crest elevation minus lowered deck underside, floored at
+    zero and capped at the silhouette height; A = h * width. Under uniform
+    loading the force acts at the wetted area centroid, h/2 above the lowered
+    underside. See OpenStax University Physics, Vol. 1, sections 6.4 and 9.6.
+    The caller supplies all coefficients.
+
+    Args:
+        basis: Air-gap basis; its required clearance does not enter the load.
+        subsidence_m: Nonnegative supplied downward deck movement in metres.
+        silhouette: Positive height, width, drag coefficient and density;
+            nonnegative velocity.
+
+    Returns:
+        Inundation, wetted area, force in kN and its elevation (None at zero
+        inundation), on the basis datum.
+
+    Raises:
+        ValueError: Any input is missing, nonnumeric, nonfinite or out of range.
+    """
+    _validate_air_gap_inputs(basis, subsidence_m)
+    if not isinstance(silhouette, DeckSilhouette):
+        raise ValueError("silhouette requires a DeckSilhouette record")
+    for name in ("height_m", "width_m", "drag_coefficient", "water_density_kg_m3"):
+        value = getattr(silhouette, name)
+        _finite_number(value, name, nonnegative=True)
+        if value == 0:
+            raise ValueError(f"{name} requires a positive value")
+    _finite_number(silhouette.velocity_m_s, "velocity_m_s", nonnegative=True)
+
+    # Exact differences preserve subsidence even with a large common datum.
+    lowered = Fraction(basis.deck_underside.value_m) - Fraction(subsidence_m)
+    crest = Fraction(basis.still_water.value_m) + Fraction(basis.crest_height_m)
+    try:
+        float(lowered)
+        depth = float(crest - lowered)
+    except OverflowError as exc:
+        raise ValueError("lowered deck and clearance must be finite") from exc
+    inundation = min(max(0.0, depth), float(silhouette.height_m))
+    area = inundation * float(silhouette.width_m)
+    _finite_number(area, "area_m2 for force_kN")
+    if inundation > 0 and area == 0:
+        raise ValueError("area_m2 underflows for a wetted silhouette")
+
+    # Squaring a small speed in float can lose a representable drag load.
+    rho = Fraction(silhouette.water_density_kg_m3)
+    cd = Fraction(silhouette.drag_coefficient)
+    velocity = Fraction(silhouette.velocity_m_s)
+    try:
+        force_kn = float(rho * cd * velocity**2 * Fraction(area) / 2) / 1000
+    except OverflowError as exc:
+        raise ValueError("force_kN requires a finite valid magnitude") from exc
+    if area > 0 and velocity > 0 and force_kn == 0:
+        raise ValueError("force_kN underflows for a positive drag load")
+    elevation = None
+    if inundation > 0:
+        try:
+            centroid = float(lowered + Fraction(inundation) / 2)
+        except OverflowError as exc:
+            raise ValueError("force_elevation must be finite") from exc
+        elevation = Elevation(centroid, basis.deck_underside.datum)
+    return WaveInDeckScreen(
+        datum=basis.deck_underside.datum,
+        inundation_m=inundation,
+        area_m2=area,
+        force_kN=force_kn,
+        force_elevation=elevation,
+    )
