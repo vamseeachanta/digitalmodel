@@ -38,6 +38,7 @@ INPUTS = (
     ("Steel catenary risers", "data/scr_field_installations/data.json", "records", "named-field installations"),
     ("Steel lazy-wave risers", "data/steel_lazy_wave_risers/data.json", "records", "records"),
     ("Steel lazy-wave risers", "data/slwr_design_bases/data.json", "records", "published design bases"),
+    ("Top-tensioned risers", "data/ttr_design_bases/data.json", "records", "published design bases"),
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_string_joints/data.json", "records",
@@ -601,7 +602,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 33 | 2026-12-26 | Count the ITTC 7.5-02-01-03 (2011) Table 3 standard seawater rows (#7314) under Metocean. |",
              "| 34 | 2026-12-26 | Count the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth zones (#7314) under Metocean. |",
              "| 35 | 2026-12-26 | Count the flexible riser configuration catalogue (#7291); resolve each record citation_id in sources.yml. |",
-             "| 36 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |", "",
+             "| 36 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |",
+             "| 37 | 2026-12-26 | Count the published top-tensioned riser design bases (#7292); resolve each record citation_id in sources.yml. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

@@ -1,0 +1,68 @@
+{
+ "schema_version": 1,
+ "database": "ttr_design_bases",
+ "units": {
+  "water_depth_m": "m, as printed",
+  "riser_length_m": "m, as printed",
+  "od_m": "m, as printed",
+  "wall_thickness_m": "m, as printed",
+  "steel_density_kg_m3": "kg/m3, as printed",
+  "yield_strength_mpa": "MPa, as printed",
+  "ultimate_tensile_strength_mpa": "MPa, as printed",
+  "current_speed_m_s": "m/s, as printed",
+  "peak_wave_period_s": "s, as printed",
+  "significant_wave_height_m": "m, as printed",
+  "wind_speed_m_s": "m/s, as printed",
+  "external_pressure_mpa": "MPa, hydrostatic pressure at the water depth as printed",
+  "current_speed_range_m_s": "m/s, [low, high] studied",
+  "internal_pressure_range_mpa": "MPa, [low, high] studied",
+  "top_tension_kn": "kN; null where the source does not print it"
+ },
+ "records": [
+  {
+   "id": "wirakusuma-2026-gendalo-gehem-1823m-ttr",
+   "status": "cited",
+   "citation_id": "wirakusuma-et-al-2026",
+   "configuration": "not_stated",
+   "host_type": null,
+   "field": "Gendalo-Gehem (Rapak and Ganal Blocks, offshore East Kalimantan)",
+   "water_depth_m": 1823.0,
+   "riser_length_m": 1823.0,
+   "pipe": {
+    "material": "API 5L Grade X65",
+    "od_m": 0.45,
+    "wall_thickness_m": 0.03,
+    "steel_density_kg_m3": 7850.0,
+    "yield_strength_mpa": 450.0,
+    "ultimate_tensile_strength_mpa": 535.0
+   },
+   "environment": {
+    "current_speed_m_s": 0.5,
+    "peak_wave_period_s": 4.8,
+    "significant_wave_height_m": 2.5,
+    "wind_speed_m_s": 2.4
+   },
+   "external_pressure_mpa": 18.3245,
+   "current_speed_range_m_s": [
+    0.27,
+    1.0
+   ],
+   "internal_pressure_range_mpa": [
+    5.0,
+    25.0
+   ],
+   "top_tension_kn": null,
+   "gaps": [
+    "top tension: not printed; section 2.4 states only that it exceeds the effective submerged weight, so the tension factor is not established",
+    "host: the paper names no floating host (spar or TLP) and no tensioner system; host motions, set-down and tensioner stiffness are not established",
+    "riser string: single or dual casing, joint length, stress joint and keel joint are not printed; section 2.4 models the riser as one continuous pipe",
+    "yield strength: printed as 450 MPa; the X65 grade designation (65 ksi) converts to 448.2 MPa, so the printed value is held, not corrected",
+    "seawater density and gravity: not printed; the printed 18.3245 MPa over 1823 m implies a seawater density of 1025.0 kg/m3 at standard gravity, which is a cross-check, not a source value",
+    "drag and inertia coefficients: section 2.3 names the Morison equation but prints no drag or inertia coefficient; the Table 3 'total force' column is printed in MPa, so its quantity is not established and it is not held",
+    "internal pressure: Table 5 pairs each internal pressure with a current speed; the design internal pressure and contents density are not established",
+    "results: Table 4 prints equivalent strain as 1.90 to 3.73 with no unit, which is not consistent with the elastic response stated in section 3.6; no result from Table 4 is held",
+    "the environmental values of Table 1 are single observed values from forecast and analysis products, not return-period design values"
+   ]
+  }
+ ]
+}
