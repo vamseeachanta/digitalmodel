@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "1b42aac8d5a9c3c3963d183e4b79c4d974ddb2e71598496af6f77d89d53ee659",
     "changes.json": "e52c3584fae6773bd5d41bea3b76f01cecbb2f6139301996960ef3bb9fe8f70b",
-    "index.html": "66c9e82d5ca1aab1c2505541fab03fe025fc2f74558a19c67f19db25cb3e9f32",
+    "index.html": "c0a9abb487bcda5cb4e04bc7a24a59339197bde075f0bf94ef8dc346963b88b0",
     "results.json": "9827a5d195823df9c40f361f3bb425255c4de7d19528a6aa51f4ee2cdc2270fa"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -18,7 +18,7 @@
     "src/digitalmodel/subsea/riser_study/results_exchange.schema.json": "b08142bbd9beb403a5c0aa72f48770b4dbafc85879e8ff8e1199c5226951810a",
     "src/digitalmodel/subsea/riser_study/riser_configuration_plot.py": "65fa5ada57b82bf470509918440064f8ab7742b250e8670e812e7917006f5d3f",
     "src/digitalmodel/subsea/riser_study/riser_strength_runs.py": "66dff643034b3d49856429e3b3246f6809feb4f29a67c998a30c72ca86656a63",
-    "tests/reporting/test_riser_study_module_report.py": "17186676ea663461909f744087416a35e2b47f1f6dd4d73ce3ac6d5cb76032a3",
+    "tests/reporting/test_riser_study_module_report.py": "5d49ce40d8ede9e2c96c10e93c5aca784e0e8dfe7fc0fdf3688daa2482422662",
     "tests/subsea/riser_study/test_riser_study.py": "1837a9eb4f030d9b48de4816b89a8f47aac01d0a5bab514f5d28a006c563eda5",
     "tests/subsea/riser_study/test_riser_study_inputs_7989.py": "0220d2922a20bc552d363bd1a95112a426f0ceff0aff4b4ef7bb3cef5d7fc058"
   }
