@@ -22,7 +22,10 @@ def _wfft(signal, window_size, fs, window="boxcar", overlap=0.0):
     )
 
 
-@pytest.mark.parametrize("window", ["hann", "boxcar", "hamming"])
+@pytest.mark.parametrize("window", [
+    "hann", "boxcar", "hamming", ("kaiser", 8.6),
+    ("taylor", 4, 30, False), ("exponential", None, 2.0),
+])
 @pytest.mark.parametrize("window_size, overlap", [(64, 0.5), (63, 0.0), (64, 0.75)])
 def test_power_matches_welch_density(window, window_size, overlap):
     rng = np.random.default_rng(6160)
@@ -113,20 +116,57 @@ def test_one_sample_step_at_decimal_overlap():
     assert spec.power.iloc[0] == pytest.approx((9**2 + 20**2) / (2 * 100))
 
 
+def test_exact_sample_overlap_keeps_the_last_sample():
+    # 25 * 0.56 = 14 shared samples. Only the block starting at 11 sees 25.
+    spec = _wfft([0] * 35 + [25], 25, 25, overlap=0.56)
+    assert spec.power.iloc[0] == pytest.approx(25**2 / (2 * 25**2))
+
+
+def test_real_object_samples_keep_dc_and_propagate_nan():
+    samples = np.array([1, np.float32(2), np.int64(3), 4.0], dtype=object)
+    spec = _wfft(samples, 4, 4)
+    assert spec.power.iloc[0] == pytest.approx(10**2 / (4 * 4))
+    assert spec.magnitude.iloc[0] == pytest.approx(10 / 4)
+    samples[0] = np.nan
+    assert _wfft(samples, 4, 4).power.isna().all()
+
+
 @pytest.mark.parametrize("size", [True, np.bool_(True), 2.5, 0, np.inf, 10**100])
 def test_invalid_window_size_is_refused_before_allocation(size):
     with pytest.raises((TypeError, ValueError), match="window_size|too short"):
         _wfft(np.ones(8), size, 8, window="hann")
 
 
-@pytest.mark.parametrize("window", [False, np.nan, -1, 0, np.inf])
+@pytest.mark.parametrize("window", [False, np.nan, -1, 0, np.inf, 8.6])
 def test_window_name_cannot_silently_select_kaiser(window):
     with pytest.raises(TypeError, match="window_function"):
         _wfft(np.ones(8), 8, 8, window=window)
 
 
+@pytest.mark.parametrize("window", [
+    "8.6", (), (True, 1), ("kaiser", True), ("kaiser", np.nan),
+    ("kaiser", np.array(True)), ("kaiser", np.ones(9)),
+    ("kaiser", 1e308), ("general_cosine", [0.0, 0.0]),
+])
+def test_invalid_window_is_refused_even_with_missing_samples(window):
+    with pytest.raises((TypeError, ValueError), match="window_function"):
+        _wfft(np.full(8, np.nan), 8, 8, window=window)
+
+
+@pytest.mark.parametrize("scale", [1e-300, 1e300])
+def test_window_scale_cancels_in_the_density(scale):
+    # A single cosine-series coefficient gives a constant window. For DC
+    # with N = fs, (N * scale)**2 / (fs * N * scale**2) = 1 per Hz.
+    spec = _wfft(np.ones(8), 8, 8, window=("general_cosine", [scale]))
+    assert spec.power.iloc[0] == pytest.approx(1.0)
+    assert spec.magnitude.iloc[0] == pytest.approx(1.0)
+
+
 @pytest.mark.parametrize("samples", [
     [True, False], [1, True], [1, 1j], [1, np.inf],
+    [1, np.array(True)], [1, np.ma.masked],
+    np.array([1, True], dtype=object), np.array([1, "2"], dtype=object),
+    np.array([1, None], dtype=object), np.array([1, 2j], dtype=object),
     np.ma.array([1, 2], mask=[False, True]),
 ])
 def test_one_sided_density_requires_real_samples(samples):

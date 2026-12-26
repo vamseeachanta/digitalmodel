@@ -284,7 +284,7 @@ class SpectralAnalyzer:
                            window_size: int,
                            overlap: float = 0.5,
                            sampling_rate: Optional[float] = None,
-                           window_function: str = 'hann') -> pd.DataFrame:
+                           window_function: Union[str, tuple] = 'hann') -> pd.DataFrame:
         """
         Compute window-averaged FFT for long signals
         
@@ -301,8 +301,8 @@ class SpectralAnalyzer:
             Sampling rate in Hz, checked as in compute_spectrum (only None
             falls back; ValueError for NaN, inf or <= 0, TypeError for a
             non-real value)
-        window_function : str
-            Window function name
+        window_function : str or tuple
+            SciPy window name or name with parameters, e.g. ('kaiser', 8.6).
             
         Returns
         -------
@@ -313,12 +313,14 @@ class SpectralAnalyzer:
         """
         fs = self._resolve_rate(sampling_rate)
         # NumPy promotes booleans in a mixed list to numbers and drops masks.
-        if np.ma.is_masked(signal) or (
-            isinstance(signal, (list, tuple))
-            and any(isinstance(x, (bool, np.bool_)) for x in signal)
-        ):
+        if np.ma.is_masked(signal):
             raise TypeError("signal must contain real, unmasked samples")
-        signal = np.asarray(signal)
+        dtype = object if isinstance(signal, (list, tuple)) else None
+        signal = np.asarray(signal, dtype=dtype)
+        if signal.ndim == 1 and signal.dtype.kind == "O":
+            signal = np.fromiter(
+                (_validate.real("signal", x) for x in signal), dtype=float, count=len(signal)
+            )
         if signal.ndim != 1 or signal.dtype.kind not in "iuf":
             raise TypeError("signal must be a one-dimensional real array")
         if np.isinf(signal).any():
@@ -334,13 +336,45 @@ class SpectralAnalyzer:
         if window_size > len(signal):
             raise ValueError("Signal too short for specified window_size")
         overlap = _validate.in_range("overlap", overlap, 0, 1, high_inclusive=False)
-        # Subtract in samples so N=10 and overlap=0.9 give a step of one.
-        step = int(window_size - window_size * overlap)
+        # Round shared samples up, comparing in fractions at exact boundaries
+        # because 25 * 0.56 rounds just above 14 in binary floating point.
+        shared = round(window_size * overlap)
+        if overlap > shared / window_size:
+            shared += 1
+        step = window_size - shared
         if step < 1:
             raise ValueError("overlap must leave a step of at least one sample")
-        if not isinstance(window_function, str):
-            raise TypeError("window_function must be a window name")
-        window = scipy.signal.get_window(window_function, window_size)
+        # Use the tuple form so SciPy cannot read a numeric string as Kaiser beta.
+        if isinstance(window_function, str):
+            window_function = (window_function,)
+        if (
+            not isinstance(window_function, tuple)
+            or not window_function
+            or not isinstance(window_function[0], str)
+        ):
+            raise TypeError("window_function requires a window name")
+        name, *params = window_function
+        try:
+            # SciPy's non-scalar options are cosine coefficients, an automatic
+            # exponential centre and the Taylor normalization flag.
+            if name in ("general_cosine", "general cosine") and len(params) == 1:
+                params = params[0]
+            elif name in ("exponential", "poisson") and params and params[0] is None:
+                params = params[1:]
+            elif name in ("taylor", "taylorwin") and len(params) == 3:
+                if not isinstance(params.pop(), (bool, np.bool_)):
+                    raise TypeError("Taylor normalization requires a boolean")
+            for param in params:
+                _validate.finite("window_function parameter", param)
+            with np.errstate(invalid="raise", divide="raise", over="raise"):
+                window = scipy.signal.get_window(window_function, window_size)
+                # A common scale cancels in both outputs. Remove it before squaring.
+                window = window / np.max(np.abs(window))
+        except (TypeError, ValueError, ArithmeticError) as exc:
+            raise ValueError("invalid window_function") from exc
+        gain = abs(window.sum())
+        if not np.isfinite(gain) or gain == 0:
+            raise ValueError("window_function must have finite nonzero coherent gain")
 
         n_bins = window_size // 2 + 1
         df = fs / window_size
@@ -362,7 +396,7 @@ class SpectralAnalyzer:
         if window_size % 2 == 0:
             doubling[-1] = 1.0
         # Coherent gain sum(w)/N (Harris 1978, Table I) applies to amplitude.
-        magnitude = rms * (doubling / window.sum())
+        magnitude = rms * (doubling / gain)
         # Welch density (#6160). Scale before squaring to avoid overflow
         # in either |X|**2 or fs * sum(w**2) for representable results.
         with np.errstate(over="ignore"):
