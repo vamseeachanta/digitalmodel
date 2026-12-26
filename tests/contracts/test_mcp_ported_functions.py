@@ -714,6 +714,23 @@ def _alpha_method_capacity(fn):
     return result
 
 
+def _tip_resistance(fn):
+    # Issue #7316, website parity case "short wide open-ended pile, 40 mm wall": q = 9 x 100 kPa,
+    # D = 3 m, outer shaft 50 kPa x pi x 3 m x 10 m. API RP 2GEO Sec. 8.1.2: the lesser of the
+    # plugged tip and the wall annulus plus internal friction equal to the outer.
+    shaft = 50.0 * math.pi * 3.0 * 10.0
+    tip, basis = fn(900.0, 3.0, shaft, wall_thickness_m=0.04)
+    plugged = 900.0 * math.pi * 3.0**2 / 4.0
+    inner = 1.0 - 2.0 * 0.04 / 3.0
+    assert math.isclose(tip, plugged * (1.0 - inner**2) + shaft * inner, rel_tol=REL_TOL)
+    assert basis == "unplugged" and tip < plugged
+    # Wall not given: the bound is the lesser of the plugged tip and the shaft friction.
+    bound, bound_basis = fn(900.0, 3.0, shaft, tip_condition="open_lower_bound")
+    assert math.isclose(bound, min(plugged, shaft), rel_tol=REL_TOL)
+    assert bound_basis.startswith("open-ended, wall not given")
+    return tip
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
