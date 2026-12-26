@@ -173,3 +173,19 @@ def test_delegated_arithmetic_error_is_translated(monkeypatch):
     ) as caught:
         cycles_to_failure(SNDefinition(3.0, 3.0), 2.0)
     assert caught.value.__cause__ is error
+
+
+@pytest.mark.parametrize("function,args", [
+    (intercept_cycles_pa_m, (None,)), (cycles_to_failure, (None, 1e8)),
+    (stress_range_pa, (None, 1e6)), (thickness_stress_factor, (None,)),
+])
+def test_missing_definition(function, args):
+    with pytest.raises(ValueError, match="definition"):
+        function(*args)
+
+
+def test_input_beyond_float_range():
+    with pytest.raises(ValueError, match="stress_range_pa"):
+        cycles_to_failure(SNDefinition(30, 3), 10**400)
+    with pytest.raises(ValueError, match="stress_unit_pa"):
+        SNDefinition.from_log10_intercept(12, 3, stress_unit_pa=10**400)

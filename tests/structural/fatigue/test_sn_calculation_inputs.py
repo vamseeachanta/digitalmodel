@@ -1,0 +1,133 @@
+"""Hand checks with synthetic S-N curves meeting at 100 MPa and 1e6 cycles."""
+
+import math
+
+import numpy as np
+import pytest
+
+from digitalmodel.structural.fatigue.sn_curves import (
+    BilinearSNCurve,
+    MeanStressCorrection,
+    PowerLawSNCurve,
+    StandardSNCurves,
+    ThicknessCorrection,
+    get_dnv_curve,
+    plot_sn_curve,
+)
+
+
+def bilinear(**changes):
+    params = dict(A1=1e12, m1=3, A2=1e16, m2=5, transition_cycles=1e6, fatigue_limit=10)
+    return BilinearSNCurve("synthetic", **(params | changes))
+
+
+@pytest.mark.parametrize("curve", [
+    PowerLawSNCurve("one", 1e12, np.uint8(3)),
+    PowerLawSNCurve("two", 1e12, np.uint8(3), A2=1e16, m2=np.uint8(5), knee_cycles=1e6),
+    bilinear(m1=np.uint8(3), m2=np.uint8(5)),
+])
+def test_unsigned_slopes(curve):
+    assert curve.get_allowable_cycles(200) == pytest.approx(1e12 / 200**3)
+    if curve.m2 is not None:
+        assert curve.get_allowable_cycles(50) == pytest.approx(1e16 / 50**5)
+
+
+@pytest.mark.parametrize("changes", [
+    dict(A=0), dict(m=-3), dict(m=True), dict(A="1e12"), dict(fatigue_limit=math.inf),
+    dict(cutoff_cycles=-1), dict(cutoff_cycles=math.nan),
+    dict(A2=1e16, m2=5, knee_cycles=0), dict(A2=1e16, m2=math.nan, knee_cycles=1e6),
+])
+def test_invalid_power_law(changes):
+    with pytest.raises(ValueError):
+        PowerLawSNCurve("invalid", **(dict(A=1e12, m=3) | changes))
+
+
+@pytest.mark.parametrize("changes", [
+    dict(m1=0), dict(A2=-1), dict(transition_cycles=0), dict(fatigue_limit=True),
+])
+def test_invalid_bilinear(changes):
+    with pytest.raises(ValueError):
+        bilinear(**changes)
+
+
+@pytest.mark.parametrize("count", [None, math.nan, True, "1000", 0, -1, -math.inf,
+                                   [], np.array([1e6, 0]), [1e6, None]])
+def test_bilinear_inverse_refuses_invalid_counts(count):
+    with pytest.raises(ValueError, match="cycles"):
+        bilinear().get_stress_range(count)
+
+
+def test_inverse_arrays():
+    # 1e12/100**3 = 1e6, 1e16/50**5 = 32e6, infinite life at the 10 MPa limit.
+    assert bilinear().get_stress_range([1e6, 32e6, math.inf]) == pytest.approx([100, 50, 10])
+    with pytest.raises(ValueError, match="cycles"):
+        PowerLawSNCurve("empty", 1e12, 3).get_stress_range([])
+
+
+@pytest.mark.parametrize("method,args", [
+    ("goodman", (100, 100, math.inf)), ("soderberg", (-100, 100, 250)),
+    ("gerber", (True, 0, 400)), ("walker", (100, math.nan, 400)),
+    ("walker", (100, 50, None)), ("walker", (100, 50, 400, True)),
+])
+def test_invalid_correction_inputs(method, args):
+    with pytest.raises(ValueError):
+        getattr(MeanStressCorrection, method)(*args)
+
+
+@pytest.mark.parametrize("mean", [-400, -500])
+def test_gerber_has_no_finite_amplitude_outside_parabola(mean):
+    # 1 - (mean / 400)**2 <= 0 at either end of the parabola.
+    assert MeanStressCorrection.gerber(100, mean, 400) == math.inf
+    assert MeanStressCorrection.gerber(100, -100, 400) == pytest.approx(100 / 0.9375)
+
+
+@pytest.mark.parametrize("amplitude,mean", [(0, 100), (1e-15, 100), (np.uint8(100), np.uint8(200))])
+def test_walker_half_exponent(amplitude, mean):
+    # At gamma = 1/2 the expression reduces to sqrt(Sa * Smax).
+    expected = math.sqrt(float(amplitude) * (float(amplitude) + float(mean)))
+    assert MeanStressCorrection.walker(amplitude, mean, 400) == pytest.approx(expected, rel=1e-13, abs=0)
+
+
+def test_thickness_inputs():
+    with pytest.raises(ValueError, match="thickness"):
+        get_dnv_curve("D", thickness=True)
+    apply = ThicknessCorrection.apply_thickness_effect
+    base = PowerLawSNCurve("synthetic", 1e12, 3)
+    with pytest.raises(ValueError, match="exponent"):
+        apply(base, 50, 25, False)
+    with pytest.raises(ValueError, match="base_curve"):
+        apply(None, 50)
+    assert apply(base, 50, 25, 0.25).get_allowable_cycles(100) == pytest.approx(1e6 / 2**0.75)
+
+
+@pytest.mark.parametrize("bounds,count", [((0, 1e6), 3), ((math.nan, 1e6), 3),
+                                           ((), 3), ((1e6, 32e6), 0), ((1e6, 32e6), True)])
+def test_plot_requires_valid_cycle_grid(bounds, count):
+    with pytest.raises(ValueError):
+        plot_sn_curve(bilinear(), bounds, count)
+
+
+def test_curve_selection_requires_names():
+    with pytest.raises(ValueError, match="curve_class"):
+        StandardSNCurves.get_dnv_c203_curve(None)
+    with pytest.raises(ValueError, match="environment"):
+        StandardSNCurves.get_dnv_c203_curve("D", None)
+    with pytest.raises(ValueError, match="standard"):
+        StandardSNCurves.get_multislope_curve(None, "D_MULTISLOPE")
+    with pytest.raises(ValueError, match="curve_class"):
+        StandardSNCurves.get_curve("DNV", [])
+    # DNV-RP-C203 (2011), Table 2-1, D in air, upper branch.
+    assert StandardSNCurves.get_dnv_c203_curve("D").get_allowable_cycles(100) == pytest.approx(
+        10**12.164 / 100**3
+    )
+
+
+def test_plot_requires_a_curve_and_boolean_spacing():
+    with pytest.raises(ValueError, match="curve"):
+        plot_sn_curve(None)
+    curve = PowerLawSNCurve("synthetic", 1e12, 3)
+    with pytest.raises(ValueError, match="log_scale"):
+        plot_sn_curve(curve, (1e3, 1e5), 3, log_scale="False")
+    cycles, stress = plot_sn_curve(curve, (1e3, 1e5), 3, log_scale=False)
+    assert cycles[1] == 50500
+    assert stress[1] == pytest.approx((1e12 / 50500)**(1 / 3))

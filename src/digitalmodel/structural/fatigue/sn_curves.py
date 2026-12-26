@@ -89,6 +89,28 @@ class SNCurveBase(ABC):
         return f"{self.__class__.__name__}(name='{self.name}')"
 
 
+def _scalar(name, value, check=validate.finite) -> float:
+    """Normalize NumPy scalars before arithmetic and report invalid inputs by name."""
+    try:
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _cycle_counts(cycles: StressCycles, *, allow_missing: bool = False) -> np.ndarray:
+    try:
+        N = validate.finite_values("cycles", cycles)
+    except ValueError as exc:
+        # A cause means not real numbers; an object array may hide None.
+        if exc.__cause__ is not None or np.asarray(cycles).dtype.kind not in "iuf":
+            raise
+        # Check +inf and missing counts separately for numeric arrays.
+        N = np.asarray(cycles, dtype=float)
+    if not N.size or (N <= 0).any() or (not allow_missing and np.isnan(N).any()):
+        raise ValueError("cycles must contain positive counts or +inf")
+    return N
+
+
 class PowerLawSNCurve(SNCurveBase):
     """
     Single-slope power law S-N curve: N = A * S^(-m)
@@ -144,13 +166,19 @@ class PowerLawSNCurve(SNCurveBase):
             2.4 prescribes for variable-amplitude loading (#2165).
         """
         super().__init__(name, material)
-        self.A = A
-        self.m = m
-        self.fatigue_limit = fatigue_limit
-        self.cutoff_cycles = cutoff_cycles
+        self.A = _scalar("A", A, validate.positive)
+        self.m = _scalar("m", m, validate.positive)
+        self.fatigue_limit = _scalar("fatigue_limit", fatigue_limit, validate.non_negative)
+        self.cutoff_cycles = _scalar("cutoff_cycles", cutoff_cycles, validate.real)
+        if not self.cutoff_cycles > 0:  # +inf disables the cap.
+            raise ValueError("cutoff_cycles must be positive or +inf")
         given = [v is not None for v in (A2, m2, knee_cycles)]
         if any(given) and not all(given):
             raise ValueError("A second segment needs A2, m2 and knee_cycles together")
+        if all(given):
+            A2 = _scalar("A2", A2, validate.positive)
+            m2 = _scalar("m2", m2, validate.positive)
+            knee_cycles = _scalar("knee_cycles", knee_cycles, validate.positive)
         self.A2 = A2
         self.m2 = m2
         self.knee_cycles = knee_cycles
@@ -220,16 +248,7 @@ class PowerLawSNCurve(SNCurveBase):
         fatigue limit reach it: the result is ``fatigue_limit`` (#6738).
         """
         self._validate_citations()
-        try:
-            N = validate.finite_values("cycles", cycles)
-        except ValueError as exc:
-            # A cause means not real numbers; an object array may hide None.
-            if exc.__cause__ is not None or np.asarray(cycles).dtype.kind not in "iuf":
-                raise
-            # Real numbers with a non-finite entry: +inf and NaN are allowed.
-            N = np.asarray(cycles, dtype=float)
-        if np.nan_to_num(N, nan=1.0, posinf=1.0, neginf=-1.0).min(initial=1.0) <= 0:
-            raise ValueError("cycles must be positive, +inf or NaN")
+        N = _cycle_counts(cycles, allow_missing=True)
 
         # Handle scalar input
         if N.ndim == 0:
@@ -302,23 +321,21 @@ class BilinearSNCurve(SNCurveBase):
             Material properties
         """
         super().__init__(name, material)
-        self.A1 = A1
-        self.m1 = m1
-        self.A2 = A2
-        self.m2 = m2
-        self.transition_cycles = transition_cycles
-        self.fatigue_limit = fatigue_limit
+        self.A1 = _scalar("A1", A1, validate.positive)
+        self.m1 = _scalar("m1", m1, validate.positive)
+        self.A2 = _scalar("A2", A2, validate.positive)
+        self.m2 = _scalar("m2", m2, validate.positive)
+        self.transition_cycles = _scalar("transition_cycles", transition_cycles, validate.positive)
+        self.fatigue_limit = _scalar("fatigue_limit", fatigue_limit, validate.non_negative)
 
         # Calculate transition stress for continuity
-        self.transition_stress = (A1 / transition_cycles) ** (1/m1)
-        if not np.isscalar(fatigue_limit) or not np.isfinite(fatigue_limit) or fatigue_limit < 0:
-            raise ValueError("fatigue_limit must be a finite non-negative scalar")
-        if (fatigue_limit > self.transition_stress
-                and not np.isclose(fatigue_limit, self.transition_stress, rtol=1e-12, atol=0)):
+        self.transition_stress = (self.A1 / self.transition_cycles) ** (1/self.m1)
+        if (self.fatigue_limit > self.transition_stress
+                and not np.isclose(self.fatigue_limit, self.transition_stress, rtol=1e-12, atol=0)):
             raise ValueError("fatigue_limit must not exceed transition_stress")
 
         # Verify continuity
-        stress_check = (A2 / transition_cycles) ** (1/m2)
+        stress_check = (self.A2 / self.transition_cycles) ** (1/self.m2)
         if abs(self.transition_stress - stress_check) > 0.01 * self.transition_stress:
             logger.warning(f"Bilinear curve {name} may not be continuous at transition")
 
@@ -341,8 +358,8 @@ class BilinearSNCurve(SNCurveBase):
         return N if isinstance(stress_range, np.ndarray) else float(N)
 
     def get_stress_range(self, cycles: StressCycles) -> StressCycles:
-        """Calculate stress range for given cycles"""
-        N = np.asarray(cycles, dtype=float)
+        """Invert positive cycle counts. Only +inf denotes infinite life."""
+        N = _cycle_counts(cycles)
         finite_mask = np.isfinite(N)
 
         S = np.full_like(N, self.fatigue_limit, dtype=float)
@@ -359,7 +376,7 @@ class BilinearSNCurve(SNCurveBase):
             # Ensure minimum stress is fatigue limit
             S = np.maximum(S, self.fatigue_limit)
 
-        return S if isinstance(cycles, np.ndarray) else float(S)
+        return S if N.ndim or isinstance(cycles, np.ndarray) else float(S)
 
 
 class StandardSNCurves:
@@ -529,7 +546,9 @@ class StandardSNCurves:
         # User curves under their own names; a malformed entry raises.
         custom_block = standards.get("CUSTOM") or {}
         for curve_name, params in (custom_block.get("curves") or {}).items():
-            cls.register_custom_curve(str(curve_name), **params)
+            # PyYAML can read scientific notation such as 1.0e11 as text.
+            numeric = {k: float(v) if isinstance(v, str) else v for k, v in params.items()}
+            cls.register_custom_curve(str(curve_name), **numeric)
         try:
             if 'API' in standards and 'curves' in standards['API']:
                 cls.API_CURVES = standards['API']['curves']
@@ -618,6 +637,10 @@ class StandardSNCurves:
         bilinear curves have no cut-off; the tabulated fatigue limit at 1e7
         cycles is kept for reporting.
         """
+        if not isinstance(curve_class, str):
+            raise ValueError("curve_class must be a string")
+        if not isinstance(environment, str):
+            raise ValueError("environment must be a string")
         key = curve_class.upper()
         if key not in _c203.BILINEAR:
             raise ValueError(
@@ -687,6 +710,8 @@ class StandardSNCurves:
         cls._ensure_loaded()
         curves_dict = cls._all_curves_dict()
 
+        if not isinstance(standard, str) or not isinstance(curve_class, str):
+            raise ValueError("standard and curve_class must be strings")
         if standard not in curves_dict:
             raise ValueError(f"Unknown standard: {standard}")
 
@@ -745,6 +770,8 @@ class StandardSNCurves:
         from .analysis import MultislopeSNCurve
 
         cls._ensure_loaded()
+        if not isinstance(standard, str) or not isinstance(curve_class, str):
+            raise ValueError("standard and curve_class must be strings")
         if standard.upper() != 'DNV':
             raise ValueError("Multi-slope curves currently only available for DNV standard")
 
@@ -789,6 +816,14 @@ class StandardSNCurves:
         return all_curves
 
 
+def _correction_inputs(amplitude, mean, strength, name="ultimate_strength"):
+    return (
+        _scalar("stress_amplitude", amplitude, validate.non_negative),
+        _scalar("mean_stress", mean),
+        _scalar(name, strength, validate.positive),
+    )
+
+
 class MeanStressCorrection:
     """
     Mean stress correction methods for fatigue analysis
@@ -817,6 +852,9 @@ class MeanStressCorrection:
         float
             Equivalent fully reversed stress amplitude
         """
+        stress_amplitude, mean_stress, ultimate_strength = _correction_inputs(
+            stress_amplitude, mean_stress, ultimate_strength
+        )
         if mean_stress >= ultimate_strength:
             return float('inf')
 
@@ -843,7 +881,10 @@ class MeanStressCorrection:
         float
             Equivalent fully reversed stress amplitude
         """
-        if mean_stress >= ultimate_strength:
+        stress_amplitude, mean_stress, ultimate_strength = _correction_inputs(
+            stress_amplitude, mean_stress, ultimate_strength
+        )
+        if abs(mean_stress) >= ultimate_strength:
             return float('inf')
 
         return stress_amplitude / (1 - (mean_stress / ultimate_strength) ** 2)
@@ -869,6 +910,9 @@ class MeanStressCorrection:
         float
             Equivalent fully reversed stress amplitude
         """
+        stress_amplitude, mean_stress, yield_strength = _correction_inputs(
+            stress_amplitude, mean_stress, yield_strength, "yield_strength"
+        )
         if mean_stress >= yield_strength:
             return float('inf')
 
@@ -898,10 +942,15 @@ class MeanStressCorrection:
         float
             Equivalent fully reversed stress amplitude
         """
+        stress_amplitude, mean_stress, _ = _correction_inputs(
+            stress_amplitude, mean_stress, ultimate_strength
+        )
+        gamma = _scalar("gamma", gamma)
         stress_max = stress_amplitude + mean_stress
-        stress_ratio = mean_stress / stress_max if stress_max > 0 else 0
-
-        return stress_amplitude * ((1 - stress_ratio) ** (gamma - 1))
+        if stress_amplitude == 0 or stress_max <= 0:
+            return stress_amplitude
+        # Sa / Smax avoids cancellation in 1 - Sm / Smax for small amplitudes.
+        return stress_amplitude * (stress_amplitude / stress_max) ** (gamma - 1)
 
 
 class _DefaultThicknessExponent(float):
@@ -912,10 +961,10 @@ _DEFAULT_THICKNESS_EXPONENT = _DefaultThicknessExponent(0.25)
 
 
 def _validate_thicknesses(curve: PowerLawSNCurve, actual: float, reference: float) -> None:
+    if not isinstance(curve, PowerLawSNCurve):
+        raise ValueError("base_curve must be a PowerLawSNCurve")
     for thickness in (actual, reference):
-        if thickness is None or not np.isfinite(thickness):
-            raise ValueError("Actual and reference thickness must be finite")
-        if thickness <= 0:
+        if _scalar("thickness", thickness) <= 0:
             raise ValueError("Thickness must be positive")
     if curve._dnv_thickness_exponent is not None and reference != _c203.T_REF_WELDED_MM:
         raise ValueError("Tabulated non-tubular DNV curves require a 25 mm reference thickness")
@@ -961,6 +1010,7 @@ class ThicknessCorrection:
         class_exponent = base_curve._dnv_thickness_exponent
         if thickness_exponent is _DEFAULT_THICKNESS_EXPONENT and class_exponent is not None:
             thickness_exponent = class_exponent
+        thickness_exponent = _scalar("thickness_exponent", thickness_exponent, validate.non_negative)
         # No credit below the reference thickness, for any curve: a thinner
         # detail uses t_ref (DNV-RP-C203 (October 2011) Sec. 2.4.3). The other
         # members of this family (fatigue.damage.thickness_correction, the
@@ -1149,6 +1199,15 @@ def plot_sn_curve(curve: SNCurveBase,
         Corresponding stress range values; points with a non-finite or
         zero range are dropped from both arrays.
     """
+    if not callable(getattr(curve, "get_stress_range", None)):
+        raise ValueError("curve must provide get_stress_range")
+    if not isinstance(log_scale, (bool, np.bool_)):
+        raise ValueError("log_scale must be boolean")
+    cycles_range = validate.finite_values("cycles_range", cycles_range)
+    if cycles_range.shape != (2,) or (cycles_range <= 0).any():
+        raise ValueError("cycles_range must contain two positive counts")
+    if isinstance(n_points, bool) or not isinstance(n_points, (int, np.integer)) or n_points <= 0:
+        raise ValueError("n_points must be a positive integer")
     if log_scale:
         cycles = np.logspace(np.log10(cycles_range[0]), np.log10(cycles_range[1]), n_points)
     else:

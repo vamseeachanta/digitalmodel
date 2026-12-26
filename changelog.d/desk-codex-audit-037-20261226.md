@@ -1,0 +1,1 @@
+- Structural fatigue S-N curves preserve unsigned slopes, handle the Gerber and Walker limits, and reject invalid curve, cycle, correction, plot and SI definition inputs.
