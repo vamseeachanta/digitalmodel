@@ -35,6 +35,8 @@ from typing import Optional, Tuple
 import numpy as np
 from scipy.optimize import brentq
 
+from digitalmodel.common.validate import finite, positive, real
+
 
 @dataclass
 class CatenaryInput:
@@ -77,16 +79,26 @@ class CatenarySolver:
         """Initialize the catenary solver.
 
         Args:
-            tolerance: Root tolerance and relative endpoint closure tolerance.
+            tolerance: Positive finite root tolerance and relative endpoint closure tolerance.
                 Endpoint error must not exceed tolerance * max(length, 1 m).
-            max_iterations: Maximum number of Brent (``brentq``) iterations
+            max_iterations: Positive integer limit on Brent (``brentq``) iterations
                 for the free-hanging solve. The bracket search before it
                 stops at the first finite sign change and allows up to
                 ``max(max_iterations, 200)`` doublings; the grounded span
                 solve allows ``max(max_iterations, 200)`` Brent iterations.
         """
-        self.tolerance = tolerance
-        self.max_iterations = max_iterations
+        try:
+            self.tolerance = positive("tolerance", tolerance)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        # SciPy passes maxiter to Brent's method as a C int.
+        if (
+            isinstance(max_iterations, (bool, np.timedelta64))
+            or not isinstance(max_iterations, (int, np.integer))
+            or not 1 <= max_iterations <= np.iinfo(np.intc).max
+        ):
+            raise ValueError("max_iterations must be a positive integer that fits a C int")
+        self.max_iterations = int(max_iterations)
 
     def solve(self, params: CatenaryInput) -> CatenaryResults:
         """
@@ -107,15 +119,29 @@ class CatenarySolver:
         ValueError
             If inputs are invalid or solution cannot be found
         """
-        # Validate
+        # Only EA may be infinite (the inextensible limit).
+        try:
+            params = CatenaryInput(
+                length=finite("length", params.length),
+                horizontal_span=finite("horizontal_span", params.horizontal_span),
+                vertical_span=finite("vertical_span", params.vertical_span),
+                weight_per_length=finite("weight_per_length", params.weight_per_length),
+                ea_stiffness=real("ea_stiffness", params.ea_stiffness),
+                water_depth=None if params.water_depth is None else positive("water_depth", params.water_depth),
+                seabed_friction=finite("seabed_friction", params.seabed_friction),
+            )
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
         if params.length <= 0:
             raise ValueError("Length must be positive")
         if params.horizontal_span <= 0:
             raise ValueError("Horizontal span must be positive")
         if params.weight_per_length <= 0:
             raise ValueError("Weight per length must be positive")
-        if params.ea_stiffness <= 0:
+        if not params.ea_stiffness > 0:
             raise ValueError("EA stiffness must be positive")
+        if not np.isfinite(self.tolerance * max(params.length, 1.0)):
+            raise ValueError("tolerance gives a non-finite endpoint limit")
         if params.seabed_friction != 0.0:
             # The free-hanging solve has no grounded segment for friction to act on.
             raise ValueError(
@@ -125,8 +151,6 @@ class CatenarySolver:
 
         if params.water_depth is not None:
             depth = params.water_depth
-            if not np.isfinite(depth) or depth <= 0.0:
-                raise ValueError("water_depth must be finite and positive")
             if not 0.0 < params.vertical_span <= depth * (1.0 + 1e-12):
                 # The anchor is on the bed, so the fairlead rise must lie
                 # above the bed and not above the sea surface.

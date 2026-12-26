@@ -71,3 +71,9 @@ def test_f5_cycles_to_failure_refuses_nan():
     with pytest.raises(ValueError):
         CURVE.cycles_to_failure(math.nan)
     assert CURVE.cycles_to_failure(0.0) == math.inf
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(False), -1, math.inf, -math.inf, 1e308])
+def test_invalid_range_cannot_report_fatigue_life(bad):
+    with pytest.raises(ValueError, match="stress_range"):
+        CURVE.cycles_to_failure(bad)

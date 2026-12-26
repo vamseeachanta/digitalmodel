@@ -311,23 +311,27 @@ print(f"Causality satisfied: {kk_report.is_valid}")
 
 ### OrcaFlex Conversion
 
+Both calls take a complete `DiffractionResults` with RAOs, added mass and damping.
+Supply `qtf_data` from the QTF parser for second-order loads.
+
 ```python
 from digitalmodel.hydrodynamics.bemrosetta import OrcaFlexConverter, convert_to_orcaflex
 from pathlib import Path
 
 # Using converter class
 converter = OrcaFlexConverter(output_dir=Path("./output"))
-result = converter.convert(aqwa_results)
-
-print(f"Output files: {result.output_files}")
-print(f"Vessel type file: {result.vessel_type_file}")
+output_dir = converter.convert(diffraction_results)
+print(f"Output directory: {output_dir}")
 
 # Using convenience function
 result = convert_to_orcaflex(
-    aqwa_results,
+    diffraction_results,
     output_dir=Path("./output"),
     qtf_data=qtf_data,  # optional; omit for first-order data only
 )
+if not result.is_success:
+    raise RuntimeError(result.errors)
+print(f"Output directory: {result.primary_output}")
 ```
 
 ## Integration with Existing Modules

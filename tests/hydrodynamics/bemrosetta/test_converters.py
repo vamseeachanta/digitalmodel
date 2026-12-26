@@ -602,3 +602,17 @@ def sample_qtf_data_model(sample_frequencies, sample_headings):
         frequencies=sample_frequencies,
         headings=sample_headings,
     )
+
+
+def test_documented_orcaflex_conversion(
+    tmp_path, monkeypatch, mock_diffraction_results_complete, sample_qtf_data_model
+):
+    """Exercise both public calls in the guide with a complete diffraction result."""
+    monkeypatch.chdir(tmp_path)
+    guide = Path(__file__).resolve().parents[3] / "src/digitalmodel/hydrodynamics/bemrosetta/MODULE_README.md"
+    section = guide.read_text(encoding="utf-8").split("### OrcaFlex Conversion", 1)[1]
+    example = section.split("```python", 1)[1].split("```", 1)[0]
+    scope = {"diffraction_results": mock_diffraction_results_complete, "qtf_data": sample_qtf_data_model}
+    exec(example, scope)
+    assert scope["result"].is_success
+    assert list(scope["result"].primary_output.glob("*_qtf.csv"))

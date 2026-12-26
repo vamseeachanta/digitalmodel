@@ -43,7 +43,7 @@ from typing import Dict, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 
-from digitalmodel.common.validate import non_negative_values
+from digitalmodel.common.validate import non_negative, non_negative_values
 
 from digitalmodel.mooring_fatigue.curves import (
     CHAIN,
@@ -96,16 +96,24 @@ class SNcurve:
             stress_range: Tension range in kN (or MPa for structural curves).
 
         Returns:
-            Cycles to failure. Returns math.inf when stress_range <= 0.
+            Cycles to failure. Returns math.inf for zero range.
 
         Raises:
-            ValueError: for a NaN stress range.
+            ValueError: for an invalid range or unrepresentable cycle count.
         """
-        if math.isnan(stress_range):
-            raise ValueError("stress_range must not be NaN")
-        if stress_range <= 0.0:
+        try:
+            stress_range = non_negative("stress_range", stress_range)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        if stress_range == 0.0:
             return math.inf
-        return self.K / (stress_range ** self.m)
+        try:
+            cycles = self.K / (stress_range ** self.m)
+        except (OverflowError, ZeroDivisionError) as exc:
+            raise ValueError("stress_range exceeds the numerical range of the curve") from exc
+        if not math.isfinite(cycles) or cycles <= 0:
+            raise ValueError("stress_range produced an invalid cycle count")
+        return cycles
 
 
 # The source of these two curves is not established (#5101). They were labelled
