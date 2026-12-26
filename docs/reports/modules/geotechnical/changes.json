@@ -128,5 +128,10 @@
     "change": "Fix F3: alpha_method_capacity_multilayer raised Python's unpacking error for a layer tuple of the wrong length; it now raises ValueError naming the layer. Fix F8: axial_capacity raised a bare KeyError for a layer without su_kpa (clay), sigma_v_kpa, thickness_m or type, and TypeError for a layer that is not a mapping; each is now ValueError naming the 1-based layer. No computed value changes.",
     "date": "2026-12-26",
     "revision": "Z"
+  },
+  {
+    "change": "Fix F5: the alpha-method result reported alpha and unit friction of the tip layer only. PileCapacityResult now carries layers, one LayerFriction per layer (thickness, Su, sigma_v', alpha, f and shaft friction), from both the single- and multi-layer calls; the layer shaft frictions sum to the total. No computed value changes.",
+    "date": "2026-12-26",
+    "revision": "AA"
   }
 ]

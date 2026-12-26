@@ -27311,23 +27311,23 @@ families:
     signals: []
   - path: src/digitalmodel/geotechnical/pile_capacity.py
     symbol: alpha_method_capacity
-    line: 42
+    line: 57
     kind: function
     what: Routes a single-layer clay pile calculation to shared pile kernels.
     relation: delegate
     module: geotechnical/pile_capacity.py
-    file_sha256: 9ca2d1b8c176136d884c69df070ad5ba89e61fcbbe1713d0a931baeae30325d4
-    body_sha256: 146f316e73bd61d600d41d7e8f31e22eda0f8f59d711578c86c29a8dae610864
+    file_sha256: 0e3293e909670267000965abb8424b0366066f11da246cdf6a03af43629f92a3
+    body_sha256: 2fe16a1dfa6eccb59feb483d9a4e6b4d1f536b1dd0092b817910e3e1529e4e39
     signals: []
   - path: src/digitalmodel/geotechnical/pile_capacity.py
     symbol: alpha_method_capacity_multilayer
-    line: 113
+    line: 130
     kind: function
     what: Accumulates layer shaft contributions and tip bearing.
     relation: delegate
     module: geotechnical/pile_capacity.py
-    file_sha256: 9ca2d1b8c176136d884c69df070ad5ba89e61fcbbe1713d0a931baeae30325d4
-    body_sha256: 3c049ad0addce478928377b083341769e2b6960ffe39080e998c423b4bc591db
+    file_sha256: 0e3293e909670267000965abb8424b0366066f11da246cdf6a03af43629f92a3
+    body_sha256: 07005a0ae1bd7c98db435294243f6ad2861b0bd6dc5d631942f95cbc55fbf0cc
     signals: []
   - path: src/digitalmodel/geotechnical/anchors.py
     symbol: drag_anchor_capacity
@@ -37600,8 +37600,14 @@ rejected_candidates:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/pile_capacity.py
-  symbol: PileCapacityResult
+  symbol: LayerFriction
   line: 29
+  families:
+  - geotechnics
+  reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
+- path: src/digitalmodel/geotechnical/pile_capacity.py
+  symbol: PileCapacityResult
+  line: 41
   families:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
@@ -57758,7 +57764,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/flange_analysis/factors.py
   symbol: _solve3
-  line: 52
+  line: 61
   families:
   - *ada1ca9f368
   disposition: needs_review
