@@ -325,6 +325,56 @@
         }
       ],
       "not_established": "wave and wind extremes, scatter diagrams, tropical-cyclone (Category 3-5) design criteria and current extremes for the North West Shelf; no public table was read (the cloud network reaches the IMOS data bucket only). South China Sea and South East Asia regions are not covered."
+    },
+    {
+      "id": "nw_australia_kimberley_kim200",
+      "label": "North West Australia, Kimberley shelf, IMOS mooring KIM200 (15.535S 121.243E, 200 m)",
+      "transcribed_region": "IMOS ANMN site KIM200 (Kimberley 200 m mooring), North West Shelf, Western Australia",
+      "bounds": {"west_lon_deg": 121.2431, "east_lon_deg": 121.2431, "north_of_lat_deg": -15.5346, "south_of_lat_deg": -15.5346},
+      "basis": "measured current speed statistics by depth bin from moored ADCPs (single site, not a regional extreme)",
+      "citation_id": "imos_anmn_kim200_velocity_hourly",
+      "locator": "file IMOS_ANMN-QLD_VZ_20120202_KIM200_FV02_velocity-hourly-timeseries_END-20140827_C-20220622.nc, variables UCUR, VCUR, DEPTH, TIME",
+      "applicability": {"wave_min_water_depth_m": 200, "current_min_water_depth_m": 200, "wind_min_water_depth_m": 200, "max_water_depth_m": 200},
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [],
+      "current_profiles": [
+        {
+          "id": "kim200-2012-2014-hourly",
+          "citation_id": "imos_anmn_kim200_velocity_hourly",
+          "locator": "file IMOS_ANMN-QLD_VZ_20120202_KIM200_FV02_velocity-hourly-timeseries_END-20140827_C-20220622.nc, variables UCUR, VCUR, DEPTH, TIME",
+          "source_file_sha256": "76b518acb1d86735ec6fd21fc5a069ab7648b446a7bc39c8c4ab8eb4e79257ac",
+          "latitude_deg": -15.5346,
+          "longitude_deg": 121.2431,
+          "site_water_depth_m": 200,
+          "record_start": "2012-02-02T06:00:00Z",
+          "record_end": "2014-08-27T04:00:00Z",
+          "record_hours": 17791,
+          "averaging": "hourly bin means of quality-controlled ADCP samples (IMOS FV02 product, flagged data rejected); speed = magnitude of the hourly mean east and north components",
+          "bin_size_m": 10,
+          "min_coverage": 0.9,
+          "bins": [
+            {"depth_m": 28.0, "samples": 17740, "mean_m_s": 0.24, "p50_m_s": 0.23, "p90_m_s": 0.391, "p99_m_s": 0.576, "max_m_s": 1.328},
+            {"depth_m": 38.0, "samples": 17775, "mean_m_s": 0.252, "p50_m_s": 0.241, "p90_m_s": 0.418, "p99_m_s": 0.564, "max_m_s": 1.468},
+            {"depth_m": 48.0, "samples": 17796, "mean_m_s": 0.251, "p50_m_s": 0.242, "p90_m_s": 0.417, "p99_m_s": 0.563, "max_m_s": 0.872},
+            {"depth_m": 58.0, "samples": 17796, "mean_m_s": 0.249, "p50_m_s": 0.239, "p90_m_s": 0.413, "p99_m_s": 0.552, "max_m_s": 0.777},
+            {"depth_m": 68.0, "samples": 17796, "mean_m_s": 0.248, "p50_m_s": 0.239, "p90_m_s": 0.41, "p99_m_s": 0.554, "max_m_s": 0.76},
+            {"depth_m": 78.0, "samples": 17796, "mean_m_s": 0.247, "p50_m_s": 0.238, "p90_m_s": 0.411, "p99_m_s": 0.551, "max_m_s": 0.741},
+            {"depth_m": 88.0, "samples": 17796, "mean_m_s": 0.246, "p50_m_s": 0.235, "p90_m_s": 0.409, "p99_m_s": 0.552, "max_m_s": 0.751},
+            {"depth_m": 98.0, "samples": 17796, "mean_m_s": 0.244, "p50_m_s": 0.232, "p90_m_s": 0.41, "p99_m_s": 0.559, "max_m_s": 0.731},
+            {"depth_m": 108.0, "samples": 17796, "mean_m_s": 0.243, "p50_m_s": 0.231, "p90_m_s": 0.407, "p99_m_s": 0.562, "max_m_s": 0.792},
+            {"depth_m": 118.0, "samples": 17796, "mean_m_s": 0.241, "p50_m_s": 0.23, "p90_m_s": 0.404, "p99_m_s": 0.563, "max_m_s": 0.769},
+            {"depth_m": 128.0, "samples": 17796, "mean_m_s": 0.239, "p50_m_s": 0.227, "p90_m_s": 0.405, "p99_m_s": 0.558, "max_m_s": 0.76},
+            {"depth_m": 138.0, "samples": 17796, "mean_m_s": 0.241, "p50_m_s": 0.228, "p90_m_s": 0.41, "p99_m_s": 0.559, "max_m_s": 0.784},
+            {"depth_m": 148.0, "samples": 17796, "mean_m_s": 0.245, "p50_m_s": 0.229, "p90_m_s": 0.423, "p99_m_s": 0.58, "max_m_s": 0.928},
+            {"depth_m": 158.0, "samples": 17796, "mean_m_s": 0.253, "p50_m_s": 0.236, "p90_m_s": 0.442, "p99_m_s": 0.618, "max_m_s": 0.872},
+            {"depth_m": 168.0, "samples": 17796, "mean_m_s": 0.262, "p50_m_s": 0.242, "p90_m_s": 0.465, "p99_m_s": 0.653, "max_m_s": 0.963},
+            {"depth_m": 178.0, "samples": 17796, "mean_m_s": 0.265, "p50_m_s": 0.242, "p90_m_s": 0.482, "p99_m_s": 0.682, "max_m_s": 1.173}
+          ],
+          "not_established": "bins shallower than 23 m (fewer than 90 % of the fullest bin's samples: near-surface side-lobe rejection) and deeper than 183 m (below the deepest cell of the seabed ADCPs, instrument nominal depths 194.5 to 201 m); the site water depth of 200 m is the IMOS site nominal depth, not a surveyed depth; the record holds 17,791 valid hours over a span of about 22,486 hours (deployment KIM200-1307 holds 140 hours), so seasonal coverage is uneven; return-period extremes and tropical-cyclone design currents (2.5 years of record only); current direction; internal-tide and soliton statistics. The upper-bin maxima (1.328 m/s at 28 m and 1.468 m/s at 38 m) were not screened for instrument error, so max_m_s should not be used as a design value without screening."
+        }
+      ],
+      "not_established": "wave and wind extremes, scatter diagrams, tropical-cyclone (Category 3-5) design criteria and current extremes for the North West Shelf; no public table was read (the cloud network reaches the IMOS data bucket only). South China Sea and South East Asia regions are not covered."
     }
   ],
   "not_established": {
@@ -333,7 +383,7 @@
     "ndbc_buoy_records": "NDBC buoy records and BOEM or NOAA reports: not read (the cloud network refuses www.ndbc.noaa.gov)",
     "loop_current_profiles": "Loop Current and eddy current profiles with depth: no source read",
     "us_east_lease_areas": "NREL wind resource and NOAA wave data for the BOEM wind lease areas (Massachusetts/Rhode Island, New York Bight, Mid-Atlantic, Carolina): data.nrel.gov, www.ndbc.noaa.gov, www.boem.gov and coastwatch.pfeg.noaa.gov were refused by the cloud network on 25 Dec 2026",
-    "asia_pacific_extremes": "North West Shelf cyclone extremes, South China Sea and South East Asia (monsoon, solitons): no public table read; IMOS moorings KIM, NWSBRW, NWSROW, NWSLYN and NWSBAR hold further velocity records not yet summarised",
+    "asia_pacific_extremes": "North West Shelf cyclone extremes, South China Sea and South East Asia (monsoon, solitons): no public table read; IMOS moorings KIM050, KIM100, KIM400, NWSBRW, NWSROW, NWSLYN and NWSBAR hold further velocity records not yet summarised",
     "west_africa": "West Africa (Gulf of Guinea, Angola): no public station record or metocean table read; the earlier transcription holds only secondary headline values from paywalled papers (WASP, WAX), not used. ISD holds one buoy off Congo (995880-99999, 1989 to 1997), not read",
     "brazil_extremes": "Campos and Santos Basin wave and current extremes and scatter: the earlier transcription holds only secondary headline values from paywalled papers, not used; goosbrasil.org (PNBOIA buoys) was refused by the cloud network on 25 Dec 2026"
   }

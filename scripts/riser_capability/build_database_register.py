@@ -588,7 +588,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 28 | 2026-12-26 | Count the steel lazy-wave riser catalogue (#7290). |",
              "| 29 | 2026-12-26 | Count the mudmat soil profiles (#7319) under Soil; resolve each parameter row in the geotechnical database. |",
              "| 30 | 2026-12-26 | Recount the regional metocean regions (9 after the Campos Basin platform wind, #7310). |",
-             "| 31 | 2026-12-26 | Recount the regional metocean regions (10 after the PIL100 current profile, #7311). |", "",
+             "| 31 | 2026-12-26 | Recount the regional metocean regions (10 after the PIL100 current profile, #7311). |",
+             "| 32 | 2026-12-26 | Recount the regional metocean regions (11 after the KIM200 current profile, #7311). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

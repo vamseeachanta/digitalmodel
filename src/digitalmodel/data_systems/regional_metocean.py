@@ -50,7 +50,9 @@ PIL200 hourly velocity product (2012-2014, CC BY 4.0) with
 ``scripts/data/imos_current_profile.py``. :func:`current_profile_cases` gives
 one solver-neutral case per statistic and caller direction; the profile is
 not a return-period extreme. The region ``nw_australia_pilbara_pil100`` holds
-the PIL100 profile from the same programme in 8 m bins (one ADCP cell each).
+the PIL100 profile from the same programme in 8 m bins (one ADCP cell each), and
+``nw_australia_kimberley_kim200`` the KIM200 profile (Kimberley shelf, 200 m) in
+10 m bins (one ADCP cell each).
 
 Brazil (#7310): the region ``brazil_campos_albacora_p25`` holds wind
 statistics only, from the 2020 to 2024 ISD 868905 record of the Albacora P-25
