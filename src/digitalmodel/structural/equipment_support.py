@@ -45,9 +45,30 @@ Method and locators (values and clause numbers only)
   limits page and the Tekla Tedds ACI one-way slab verification example
   (retrieved 26 Dec 2026).
 
-Not established here: ``ap`` and ``Rp`` by component type, wind pressure from
-speed, passive lateral bearing, pad flexure and punching, the beam-size
-shortlist, slab flexure and punching under rack legs, and anchor design to ASCE 7-16 13.4.2
+- Equipment support beams: the equipment sits on two parallel simply supported
+  beams at the footprint width ``B``; its weight is a centred patch of length
+  ``a`` (footprint length along the span). Per beam, by statics,
+  ``M = P (2 L - a) / 8`` and the end reaction is ``P / 2``. The lateral force
+  ``H`` at the centre-of-gravity height ``h`` adds ``H h / B`` to one beam and
+  takes it from the other. Required plastic modulus
+  ``Zx = Omega_b M / Fy`` with ``Mn = Fy Zx`` (AISC 360-16 F2.1) and
+  ``Omega_b = 1.67`` (F1); only shapes compact by Table B4.1b (case 10 flange
+  ``bf / 2tf <= 0.38 sqrt(E / Fy)``, case 15 web ``h / tw <= 3.76 sqrt(E / Fy)``,
+  ``h = d - 2 k_des``) are shortlisted, with ``E = 29,000 ksi`` (AISC 360-16
+  B3 / Table B4.1b notation). Lateral-torsional buckling is not checked
+  (``Lb <= Lp`` is assumed and reported). The W-shape rows come from the
+  catalogue file the caller names (``data/aisc_shapes.yaml``).
+- Wind force on equipment: ASCE 7-16 Eq. 29.4-1 ``F = qz G Cf Af`` with
+  Eq. 26.10-1 ``qz = 0.00256 Kz Kzt Kd Ke V^2`` (psf, mph), evaluated here
+  from SI inputs by exact unit conversion (about ``0.613 V^2`` N/m^2 with V in
+  m/s). ``G = 0.85`` for a rigid structure (26.11.1) unless given;
+  ``Kz``, ``Kd``, ``Cf`` and ``Af`` are user inputs (Tables 26.10-1 and 26.6-1,
+  Figures 29.4-1 to 29.4-3 not held here); ``Kzt`` and ``Ke`` default to 1.0.
+  The rooftop-equipment provisions of 29.4.1 (``GCr``) are not applied.
+
+Not established here: ``ap`` and ``Rp`` by component type, passive lateral
+bearing, pad flexure and punching, lateral-torsional buckling and beam
+self-weight, slab flexure and punching under rack legs, and anchor design to ASCE 7-16 13.4.2
 (overstrength and ductility rules). Anchor demands are ASD-level and do not
 include overstrength.
 """
@@ -65,6 +86,8 @@ __all__ = [
     "equipment_pad_bearing_check",
     "ACI_318_19_TABLE_7_3_1_1",
     "rack_floor_load_screen",
+    "wind_force_on_equipment",
+    "equipment_support_load_screen",
 ]
 
 #: 1 psf = 0.45359237 kg x 9.80665 m/s^2 / 0.3048^2 m^2 [kPa]
@@ -406,5 +429,166 @@ def rack_floor_load_screen(
             "footprint pressure is a local figure; the uniform bay load is compared with a uniform live load",
             "slab flexure, shear and punching under the legs are not checked",
         ],
+        "notice": SCREENING_NOTICE,
+    }
+
+
+#: Exact unit factors (NIST SP 811 B.8).
+_MPH_PER_MS = 1.0 / 0.44704
+_KSI_TO_PA = 6.894757293168361e6
+_IN3_TO_M3 = 0.0254**3
+#: AISC 360-16 modulus of elasticity of steel [ksi].
+E_STEEL_KSI = 29000.0
+#: AISC 360-16 F1 safety factor for flexure (ASD).
+OMEGA_B = 1.67
+
+
+def wind_force_on_equipment(
+    wind_speed_ms: float,
+    kz: float,
+    kd: float,
+    cf: float,
+    projected_area_m2: float,
+    kzt: float = 1.0,
+    ke: float = 1.0,
+    gust_factor: float = 0.85,
+) -> dict:
+    """Nominal wind force on equipment, ASCE 7-16 Eq. 29.4-1 with Eq. 26.10-1 [kN]."""
+    v = _num("wind_speed_ms", wind_speed_ms, nonneg=True)
+    k = {n: _num(n, x, positive=True) for n, x in
+         (("kz", kz), ("kd", kd), ("cf", cf), ("kzt", kzt), ("ke", ke), ("gust_factor", gust_factor))}
+    af = _num("projected_area_m2", projected_area_m2, positive=True)
+    q_psf = 0.00256 * k["kz"] * k["kzt"] * k["kd"] * k["ke"] * (v * _MPH_PER_MS) ** 2
+    q_kpa = q_psf * PSF_TO_KPA
+    return {
+        "qz_kpa": q_kpa,
+        "force_kn": q_kpa * k["gust_factor"] * k["cf"] * af,
+        "edition_basis": "ASCE 7-16 Eq. 26.10-1 and 29.4-1; G per 26.11.1",
+        "notes": ["Kz, Kd, Cf and Af are user inputs; rooftop GCr (29.4.1) not applied"],
+    }
+
+
+def _shortlist(catalog_path, z_req_in3: float, fy_ksi: float, count: int) -> dict:
+    from digitalmodel.section_catalog import load_shapes
+
+    shapes = load_shapes(catalog_path)
+    lam_f = 0.38 * math.sqrt(E_STEEL_KSI / fy_ksi)
+    lam_w = 3.76 * math.sqrt(E_STEEL_KSI / fy_ksi)
+    ok, excluded = [], []
+    for name, row in shapes.items():
+        weight = float(str(name).split("x")[1])
+        flange = row["bf"] / (2.0 * row["tf"])
+        web = (row["d"] - 2.0 * row["k_des"]) / row["tw"]
+        entry = {"designation": name, "weight_lb_per_ft": weight, "zx_in3": float(row["Zx"]),
+                 "flange_ratio": flange, "web_ratio": web}
+        if flange > lam_f or web > lam_w:
+            excluded.append(entry)
+        elif entry["zx_in3"] >= z_req_in3:
+            entry["utilisation"] = z_req_in3 / entry["zx_in3"]
+            ok.append(entry)
+    ok.sort(key=lambda e: (e["weight_lb_per_ft"], -e["zx_in3"]))
+    return {"shortlist": ok[:count], "noncompact_excluded": excluded,
+            "flange_limit": lam_f, "web_limit": lam_w}
+
+
+def equipment_support_load_screen(
+    equipment_weight_kn: float,
+    footprint_m: Sequence[float],
+    span_m: float,
+    sds: float,
+    importance_factor: float,
+    wind_speed_ms: float,
+    attachment_height_ratio: float,
+    *,
+    ap: float,
+    rp: float,
+    cg_height_m: float,
+    catalog_path,
+    kz: float | None = None,
+    kd: float | None = None,
+    cf: float | None = None,
+    projected_area_m2: float | None = None,
+    kzt: float = 1.0,
+    ke: float = 1.0,
+    gust_factor: float = 0.85,
+    fy_ksi: float = 50.0,
+    shortlist_count: int = 3,
+) -> dict:
+    """Factored reactions, governing combination and W-shape shortlist for equipment on two beams.
+
+    ``footprint_m`` is ``(a, B)``: ``a`` along the beam span, ``B`` the beam
+    spacing. The lateral force (``Fp`` or ``W``) acts across the beams at
+    ``cg_height_m`` above the beam top. ``fy_ksi`` defaults to 50 ksi, the
+    ASTM A992 minimum yield stress. ``catalog_path`` names the W-shape file.
+    """
+    we = _num("equipment_weight_kn", equipment_weight_kn, positive=True)
+    if isinstance(footprint_m, (str, bytes)) or len(footprint_m) != 2:
+        raise ValueError("footprint_m must be (length along span, beam spacing)")
+    a = _num("footprint length", footprint_m[0], positive=True)
+    b = _num("beam spacing", footprint_m[1], positive=True)
+    span = _num("span_m", span_m, positive=True)
+    if a > span:
+        raise ValueError("footprint length along the span must not exceed span_m")
+    s = _num("sds", sds, nonneg=True)
+    v = _num("wind_speed_ms", wind_speed_ms, nonneg=True)
+    ratio = _num("attachment_height_ratio", attachment_height_ratio, nonneg=True)
+    hcg = _num("cg_height_m", cg_height_m, nonneg=True)
+    fy = _num("fy_ksi", fy_ksi, positive=True)
+
+    seismic = None
+    if s > 0:
+        seismic = nonstructural_seismic_force(we, s, ap, rp, importance_factor, ratio, 1.0)
+    wind = None
+    if v > 0:
+        missing = [n for n, x in (("kz", kz), ("kd", kd), ("cf", cf),
+                                  ("projected_area_m2", projected_area_m2)) if x is None]
+        if missing:
+            raise ValueError("wind_speed_ms > 0 needs " + ", ".join(missing))
+        wind = wind_force_on_equipment(v, kz, kd, cf, projected_area_m2, kzt, ke, gust_factor)
+
+    combos = [("ASCE 7-16 2.4.1 (1): D", 1.0, 0.0)]
+    if wind is not None:
+        combos += [("ASCE 7-16 2.4.1 (5): D + 0.6 W", 1.0, 0.6 * wind["force_kn"]),
+                   ("ASCE 7-16 2.4.1 (7): 0.6 D + 0.6 W", 0.6, 0.6 * wind["force_kn"])]
+    if seismic is not None:
+        combos += [("ASCE 7-16 12.4.2.3 (5): (1.0 + 0.14 SDS) D + 0.7 Eh",
+                    1.0 + 0.14 * s, 0.7 * seismic["fp_kn"]),
+                   ("ASCE 7-16 12.4.2.3 (8): (0.6 - 0.14 SDS) D + 0.7 Eh",
+                    0.6 - 0.14 * s, 0.7 * seismic["fp_kn"])]
+
+    rows = []
+    for name, k_d, h in combos:
+        couple = h * hcg / b
+        heavy = k_d * we / 2.0 + couple
+        light = k_d * we / 2.0 - couple
+        rows.append({
+            "combination": name,
+            "lateral_kn": h,
+            "beam_load_kn": heavy,
+            "light_beam_load_kn": light,
+            "beam_moment_knm": heavy * (2.0 * span - a) / 8.0,
+            "max_reaction_kn": heavy / 2.0,
+            "min_reaction_kn": light / 2.0,
+            "horizontal_per_support_kn": h / 4.0,
+        })
+    gov = max(rows, key=lambda r: r["beam_moment_knm"])
+    z_req = OMEGA_B * gov["beam_moment_knm"] * 1e3 / (fy * _KSI_TO_PA) / _IN3_TO_M3
+    beam = {"required_zx_in3": z_req, "fy_ksi": fy, "omega_b": OMEGA_B,
+            **_shortlist(catalog_path, z_req, fy, shortlist_count)}
+    uplift = min(r["min_reaction_kn"] for r in rows) < 0.0
+    not_established = ["lateral-torsional buckling (Lb <= Lp assumed)",
+                       "beam self-weight and shear", "anchor design (ASCE 7-16 13.4)"]
+    if not beam["shortlist"]:
+        not_established.append("no compact shape in the catalogue carries the moment")
+    return {
+        "governing": gov,
+        "combinations": rows,
+        "uplift": uplift,
+        "seismic": seismic,
+        "wind": wind,
+        "beam": beam,
+        "not_established": not_established,
+        "edition_basis": {**EDITION_BASIS, "beam": "AISC 360-16 F1, F2.1, Table B4.1b",
+                          "wind": "ASCE 7-16 Eq. 26.10-1 and 29.4-1"},
         "notice": SCREENING_NOTICE,
     }
