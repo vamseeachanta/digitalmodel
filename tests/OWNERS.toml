@@ -293,6 +293,7 @@ tests = [
   "tests/cross_repo/test_standards_compliance.py",
   "tests/docs/test_agent_pack_functions.py",
   "tests/docs/test_agent_pack_node_ids.py",
+  "tests/docs/test_aic09_floating_note.py",
   "tests/docs/test_codex_exec_stdin_runbook.py",
   "tests/docs/test_corrosion_agent_pack.py",
   "tests/docs/test_diffraction_benchmark_readiness.py",
