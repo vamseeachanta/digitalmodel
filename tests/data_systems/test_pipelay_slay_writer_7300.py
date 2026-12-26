@@ -10,6 +10,7 @@ checked by ``test_pipelay_installation_7300.py``.
 """
 
 import json
+import math
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
@@ -66,8 +67,13 @@ def test_e01_stinger_block_moves_the_origin_to_the_curve_start():
     # Source origin x = -30 m, path heading aft (orientation 180 deg): the curve
     # starts 20 m aft, at x = -50 m.
     assert stinger.origin_position == [-50.0, 0.0, 9.0]
-    assert [r.arc_length for r in stinger.rollers] == [0, 12, 24, 36, 48, 60, 72, 84]
-    assert {r.z_offset for r in stinger.rollers} == {1.0}
+    # Source curve arclengths 0, 12, ..., 84 m with a 1 m path-normal offset; the
+    # writer moves each roller so that a vertical offset lands on that position
+    # (test_pipelay_zoffset_7300.py): sin(theta') = (R + z) sin(theta) / R.
+    expected = [150.0 * math.asin(151.0 * math.sin(s / 150.0) / 150.0)
+                for s in (0, 12, 24, 36, 48, 60, 72, 84)]
+    assert [r.arc_length for r in stinger.rollers] == pytest.approx(expected, rel=1e-12)
+    assert stinger.rollers[0].z_offset == pytest.approx(1.0, rel=1e-12)
     assert {r.support_type for r in stinger.rollers} == {"U Support Single Section"}
     assert block["source"].startswith("Orcina")
 
