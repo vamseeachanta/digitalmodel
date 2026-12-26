@@ -11,7 +11,7 @@
     -2.0
   ],
   "fft": {
-    "linear_detrend_dc": 2.7929047963226594e-16,
+    "linear_detrend_dc": 0.0,
     "linear_detrend_sine_amplitude": 1.950410587205049,
     "n_bins": 33,
     "nyquist_hz": 32.0,

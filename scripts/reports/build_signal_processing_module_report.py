@@ -149,7 +149,9 @@ def calculate():
         "fft": {"rows": fft_rows, "spectrum_mean_square": float(spec.power.sum() * fs / n),
                 "n_bins": len(spec), "nyquist_hz": float(spec.frequency.iloc[-1]),
                 "linear_detrend_sine_amplitude": float(linear.magnitude.iloc[bins[1]]),
-                "linear_detrend_dc": float(linear.magnitude.iloc[0])},
+                # The fitted intercept removes DC. Round only this residual
+                # so BLAS-dependent noise near zero does not change the record.
+                "linear_detrend_dc": round(float(linear.magnitude.iloc[0]), 14)},
         "statistics": {k: float(stats[k]) for k in
                        ("mean", "std", "rms", "min", "max", "crest_factor", "zero_crossings")},
         "leakage_sweep": sweep,

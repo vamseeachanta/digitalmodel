@@ -91,6 +91,8 @@ def assert_oracle(data):
         assert row["amplitude"] == pytest.approx(hand, rel=1e-12)
         assert row["amplitude"] == pytest.approx(dft[row["bin"]][0], rel=1e-9)
         assert row["psd"] == pytest.approx(dft[row["bin"]][1], rel=1e-9)
+    # The constant term of the least-squares line makes residuals sum to zero.
+    assert data["fft"]["linear_detrend_dc"] == 0.0
     assert data["fft"]["spectrum_mean_square"] == pytest.approx(4.375, rel=1e-12)
     assert data["fft"]["nyquist_hz"] == 32.0 and data["fft"]["n_bins"] == 33
 

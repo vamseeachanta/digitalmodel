@@ -5,6 +5,7 @@ FFT and spectral analysis tools for signal processing.
 """
 
 import bisect
+import math
 
 import numpy as np
 import pandas as pd
@@ -390,17 +391,18 @@ class SpectralAnalyzer:
         Parameters
         ----------
         spectrum : pd.DataFrame, optional
-            Spectrum DataFrame (uses last_spectrum if not provided)
+            Spectrum with finite non-negative power (defaults to last_spectrum).
         threshold : float, optional
-            Minimum peak height threshold
+            Finite minimum peak height (inclusive)
         n_peaks : int, optional
-            Number of highest peaks to return
+            Non-negative number of highest peaks to return
         min_distance : float, optional
             Minimum frequency distance between peaks, in Hz. Measured on
             the actual 'frequency' values, so it holds on uniform and
             nonuniform grids alike. A gap equal to min_distance is kept.
-            Like scipy, the stronger peak wins and weaker peaks closer
-            than min_distance to a kept peak are dropped.
+            The distance must be finite and positive. Stronger peaks win,
+            with the lower index first on ties. Gaps below min_distance
+            times (1 - 8 * 2**-52) are dropped to allow for rounding.
             
         Returns
         -------
@@ -417,41 +419,31 @@ class SpectralAnalyzer:
         power = spectrum['power'].values
         freq = spectrum['frequency'].values
         
-        if min_distance is not None:
-            given = min_distance
-            min_distance = float(min_distance)
-            if (isinstance(given, (int, np.integer))
-                    and np.isfinite(min_distance)
-                    and int(min_distance) != int(given)):
-                raise ValueError(
-                    f"min_distance {given} does not convert to a binary64 "
-                    "float without rounding")
-            if not np.isfinite(min_distance) or min_distance <= 0:
-                raise ValueError(
-                    f"min_distance must be a positive finite frequency "
-                    f"in Hz, got {min_distance}")
-            gap_freq = self._exact_gap_frequencies(freq)
+        if threshold is not None:
+            threshold = _validate.finite("threshold", threshold)
+        if n_peaks is not None:
+            if not pd.api.types.is_integer(n_peaks):
+                raise TypeError("n_peaks must be an integer")
+            if n_peaks < 0:
+                raise ValueError("n_peaks must be non-negative")
 
-        # Find peaks using scipy; spacing is enforced below in Hz, because
-        # scipy counts `distance` in samples and a bin count is only exact
-        # on a uniform grid (issues #6005, #6163 follow-up).
-        peak_indices, peak_properties = scipy.signal.find_peaks(
-            power,
-            height=threshold,
-        )
-        if min_distance is not None and len(peak_indices) > 1:
+        # SciPy counts distance in samples. Apply the Hz rule separately
+        # because a single bin count cannot represent a nonuniform grid.
+        heights = _validate.non_negative_values("power", power)
+        peak_indices, _ = scipy.signal.find_peaks(heights, height=threshold)
+        if min_distance is not None:
             peak_indices = self._select_peaks_by_hz(
-                peak_indices, gap_freq, power, min_distance)
-        
+                peak_indices, freq, power, min_distance)
+
         # Create peaks DataFrame
         peaks_df = pd.DataFrame({
             'frequency': freq[peak_indices],
             'power': power[peak_indices],
-            'magnitude': np.sqrt(power[peak_indices])
+            'magnitude': np.sqrt(heights[peak_indices])
         })
         
         # Sort by power
-        peaks_df = peaks_df.sort_values('power', ascending=False)
+        peaks_df = peaks_df.sort_values('power', ascending=False, kind='stable')
         
         # Limit number of peaks
         if n_peaks is not None:
@@ -463,7 +455,7 @@ class SpectralAnalyzer:
 
     @staticmethod
     def _exact_gap_frequencies(freq) -> list:
-        """Frequencies as Python numbers whose differences are exact.
+        """Return Python integers or losslessly converted binary64 frequencies.
 
         Integer columns (any NumPy integer type) become Python ints, so
         gaps are exact integers and comparing them with the float cutoff
@@ -482,20 +474,16 @@ class SpectralAnalyzer:
                 raise ValueError(
                     "min_distance needs finite values in the 'frequency' "
                     "column; found NaN or infinite values")
-            freq = freq.to_numpy(dtype=dtype.numpy_dtype)
+            freq = freq.to_numpy(dtype=getattr(dtype, "numpy_dtype", dtype.type))
         raw = np.asarray(freq)
+        if raw.ndim != 1:
+            raise ValueError("frequency must be a one-dimensional column")
         if raw.dtype.kind in "iu":
+            # Array coercion can hide a mask or a bool in a mixed sequence.
+            if dtype is None or np.ma.isMaskedArray(freq):
+                _validate.finite_values("frequency", freq)
             return raw.tolist()
-        try:
-            as_float = np.asarray(raw, dtype=float)
-        except (TypeError, ValueError) as exc:
-            raise ValueError(
-                "min_distance needs numeric values in the 'frequency' "
-                f"column; got dtype {raw.dtype}") from exc
-        if not np.all(np.isfinite(as_float)):
-            raise ValueError(
-                "min_distance needs finite values in the 'frequency' "
-                "column; found NaN or infinite values")
+        as_float = _validate.finite_values("frequency", freq)
         # Compare each value as a Python number: NumPy rounds an integer
         # scalar to float64 before comparing, which hides the loss.
         if raw.dtype != as_float.dtype and not all(
@@ -507,8 +495,7 @@ class SpectralAnalyzer:
                 "change, so the gaps between them would too")
         return as_float.tolist()
 
-    @staticmethod
-    def _select_peaks_by_hz(peak_indices: np.ndarray, freq: list,
+    def _select_peaks_by_hz(self, peak_indices: np.ndarray, freq,
                             power: np.ndarray,
                             min_distance: float) -> np.ndarray:
         """Keep the strongest peaks at least ``min_distance`` Hz apart.
@@ -529,11 +516,21 @@ class SpectralAnalyzer:
         gaps) or binary64 floats (the gap is the binary64 difference of
         the two values; their own round-off is not absorbed).
         """
+        given = min_distance
+        min_distance = _validate.positive("min_distance", given)
+        if isinstance(given, np.ndarray):
+            given = given[()]
+        if isinstance(given, (int, np.integer)) and int(min_distance) != int(given):
+            raise ValueError("min_distance must convert to binary64 without rounding")
+        freq = self._exact_gap_frequencies(freq)
+        if len(peak_indices) < 2:
+            return peak_indices
+
         f = [freq[i] for i in peak_indices]
         order = np.argsort(-power[peak_indices], kind="stable")
-        # Built-in float: NumPy would round an int gap to float64 before
-        # comparing with a numpy.float64 cutoff.
-        cutoff = float(min_distance * (1.0 - 8 * np.finfo(float).eps))
+        # Python float arithmetic keeps integer comparisons exact and
+        # permits a subnormal cutoff even under NumPy's strict error mode.
+        cutoff = min_distance * (1.0 - 8 * math.ulp(1.0))
 
         # Python int - int is exact and int < float compares exactly.
         def too_close(a, b) -> bool:

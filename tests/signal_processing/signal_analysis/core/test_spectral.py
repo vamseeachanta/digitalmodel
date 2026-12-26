@@ -555,7 +555,9 @@ class TestFindPeaks:
     def _long_record_spectrum():
         # Tones at 10 and 15 Hz, fs = 100 Hz, 1000 s -> N = 100000,
         # df = 100 / 100000 = 0.001 Hz; bins 10000 and 15000 are 5000
-        # bins (5.0 Hz) apart. Powers N A^2 / 2 = 50000 and 32000.
+        # bins (5.0 Hz) apart. For a bin-centred sine, the one-sided
+        # boxcar PSD (scipy.signal.periodogram, scaling="density") is
+        # (A^2 / 2) / df, giving 500 and 320 units^2/Hz.
         fs = 100.0
         sig, _ = _multi_sine([10.0, 15.0], fs, 1000.0, amplitudes=[1.0, 0.8])
         sa = SpectralAnalyzer(sampling_rate=fs, method="fft")
@@ -564,7 +566,9 @@ class TestFindPeaks:
 
     def test_min_distance_equal_to_gap_keeps_both_on_fine_grid(self):
         sa, spectrum = self._long_record_spectrum()
-        thr = spectrum["power"].max() * 0.1  # 5000
+        assert spectrum.loc[[10000, 15000], "power"].tolist() == pytest.approx([500, 320])
+        thr = spectrum["power"].max() * 0.1
+        assert thr == pytest.approx(50)
         peaks = sa.find_peaks(spectrum, threshold=thr, min_distance=5.0)
         assert sorted(peaks["frequency"]) == pytest.approx([10.0, 15.0])
 
@@ -661,13 +665,72 @@ class TestFindPeaks:
         assert self._two_peak_indices(freq, 5.000000001) == [1]
         assert self._two_peak_indices(freq, 5.0) == [1, 3]
 
-    # -- integer grids use exact integer gaps (round 3, point 1) --
-
     @staticmethod
     def _peak_freqs(freq, min_distance, power=(0, 2, 0, 1, 0)):
         s = pd.DataFrame({"frequency": freq, "power": list(power)})
         peaks = SpectralAnalyzer().find_peaks(s, min_distance=min_distance)
         return peaks["frequency"].tolist()
+
+    @pytest.mark.parametrize("bad", [True, np.bool_(True), "1", np.complex128(1 + 2j)])
+    def test_min_distance_requires_real_scalar(self, bad):
+        with pytest.raises(TypeError, match="min_distance"):
+            self._peak_freqs(np.arange(5), bad)
+
+    @pytest.mark.parametrize("bad", [10**400, np.array(2**53 + 1)])
+    def test_min_distance_unrepresentable_integer(self, bad):
+        with pytest.raises(ValueError, match="min_distance"):
+            self._peak_freqs(np.arange(5), bad)
+
+    @pytest.mark.parametrize("freq", [
+        np.arange(5).astype(bool),
+        np.arange(5).astype(complex),
+        np.arange(5).astype("timedelta64[ns]"),
+        np.array([0, True, 2, 3, 4], dtype=object),
+        np.array([0, np.array(2**53 + 1), 2, 3, 4], dtype=object),
+        np.array([0, 10**400, 2, 3, 4], dtype=object),
+    ])
+    def test_min_distance_rejects_invalid_frequency_values(self, freq):
+        with pytest.raises(ValueError, match="frequency"):
+            self._peak_freqs(freq, 3)
+
+    @pytest.mark.parametrize("freq", [
+        [0, True, 2, 3, 4],
+        np.ma.array(np.arange(5), mask=[0, 1, 0, 0, 0]),
+    ])
+    def test_gap_frequencies_do_not_hide_invalid_integer_cells(self, freq):
+        with pytest.raises(ValueError, match="frequency"):
+            SpectralAnalyzer._exact_gap_frequencies(freq)
+
+    def test_min_distance_smallest_subnormal_keeps_exact_gap(self):
+        tiny = math.ulp(0.0)
+        with np.errstate(under="raise"):
+            assert self._peak_freqs([0., 0., 0., tiny, tiny], tiny) == [0., tiny]
+            assert self._peak_freqs([0.] * 5, tiny) == [0.]
+
+    def test_min_distance_sparse_integer_column(self):
+        freq = pd.arrays.SparseArray(2**53 + np.arange(5, dtype=np.int64))
+        assert self._peak_freqs(freq, 3) == [2**53 + 1]
+
+    @pytest.mark.parametrize("bad", [np.nan, np.inf, -1, 2 + 1j])
+    def test_invalid_power_cannot_win_or_hide_a_peak(self, bad):
+        with pytest.raises(ValueError, match="power"):
+            self._peak_freqs(np.arange(5), 3, [0, bad, 0, 1, 0])
+
+    @pytest.mark.parametrize("bad", [np.nan, np.inf, True])
+    def test_invalid_peak_threshold(self, bad):
+        with pytest.raises((TypeError, ValueError), match="threshold"):
+            SpectralAnalyzer().find_peaks(self._nonuniform_spectrum(), threshold=bad)
+
+    def test_negative_peak_count_is_not_a_slice(self):
+        with pytest.raises(ValueError, match="n_peaks"):
+            SpectralAnalyzer().find_peaks(self._nonuniform_spectrum(), n_peaks=-1)
+
+    def test_peak_limit_keeps_lower_indices_on_equal_power(self):
+        s = pd.DataFrame({"frequency": np.arange(45), "power": [0, 1, 0, 2] * 11 + [0]})
+        peaks = SpectralAnalyzer().find_peaks(s, min_distance=1, n_peaks=5)
+        assert peaks["frequency"].tolist() == [3, 7, 11, 15, 19]
+
+    # -- integer grids use exact integer gaps (round 3, point 1) --
 
     def test_min_distance_int64_above_2_53_uses_exact_gap(self):
         # Offsets 1 and 3 above 2**53 are 2 Hz apart; a binary64 cast
