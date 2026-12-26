@@ -14,7 +14,31 @@ Revision E adds a synthetic TLP, worked by hand, one more fixed defect
 Revision F adds a synthetic barge, worked by hand, the rest of F14 (Spar,
 Barge and TurbineTopside) and one open finding on the barge KB and BM (F16).
 Revision G adds the cost-driver `sweep`, worked by hand, and three more
-fixed defects (F17 to F19).
+fixed defects (F17 to F19). Revision H adds the `tradespace` Pareto front and
+correlations, checked against independent implementations, and two more
+fixed defects (F20, F21). The `tradespace_economics` LCOE per variant,
+worked by hand, and two more fixed defects (F22, F23) are in revision I.
+Revision J adds the `economics_report` data sheet, each cell checked
+against its closed form, and one more fixed defect (F24). Revision K adds
+the `economics_workflow` router summary, checked against the same closed
+forms, and two more fixed defects (F25, F26). Revision L adds an optional
+centre column to the semi-submersible, worked by hand (F14, centre column).
+Revision M adds the `qualification` gate, worked by hand, and four more
+fixed defects (F27 to F30). Revision N adds the `standardization` lever,
+worked by hand, and three more fixed defects (F31 to F33). Revision O adds
+the elastic catenary of `fowt_static_checks`, checked against an integration
+of the line equations, and one more fixed defect (F34). Revision P adds
+the horizontal mooring stiffness of a three-line spread, worked by hand,
+and one more fixed defect (F35). Revision Q adds
+the still-water equilibrium of the moored spread, worked by hand, and one
+more fixed defect (F36). Revision R adds the full 6x6 mooring stiffness of
+the spread, checked against a closed-form linearisation, and one more fixed
+defect (F37). Revision S adds the surge equilibrium of the spread under a
+steady thrust, checked against an independent bisection solve, and one more
+fixed defect (F38). Revision T frees heave and pitch under the same thrust,
+checked against an independent Newton solve; no defect was found. Revision U
+adds the natural periods of the moored hull, checked against closed forms,
+and two more fixed defects (F39, F40).
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:

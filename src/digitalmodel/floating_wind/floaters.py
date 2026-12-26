@@ -337,8 +337,15 @@ class SemiSubmersible(BaseModel):
     waterline, so the waterplane area is the sum of the column sections and the
     metacentric radius is dominated by their wide spacing (parallel-axis term).
 
+    An optional centre column of diameter ``centre_column_diameter`` stands at
+    the platform centre from the pontoon top through the waterline. It adds its
+    section to the waterplane, its submerged length to the volume and its own
+    section inertia to I_wp; it has no parallel-axis term. The horizontal mass
+    spread stays ``R / sqrt(2)``. Heave plates are not modelled.
+
     Inputs must be finite numbers, not booleans, and adjacent columns must not
-    overlap on their ring (spacing ``2 R sin(pi / n)`` above the diameter).
+    overlap on their ring (spacing ``2 R sin(pi / n)`` above the diameter). A
+    centre column must clear the ring columns: ``R > (D + D_c) / 2``.
     """
 
     model_config = ConfigDict(allow_inf_nan=False)
@@ -361,6 +368,9 @@ class SemiSubmersible(BaseModel):
     )
     ca_heave: float = Field(1.0, ge=0.0, description="Heave added-mass ratio a33/m")
     ca_pitch: float = Field(0.4, ge=0.0, description="Pitch added-inertia ratio")
+    centre_column_diameter: float | None = Field(
+        None, gt=0.0, description="Centre column diameter (m); None for no centre column"
+    )
     @field_validator("*", mode="before")
     @classmethod
     def _no_bool(cls, value: Any) -> Any:
@@ -370,6 +380,12 @@ class SemiSubmersible(BaseModel):
 
     @model_validator(mode="after")
     def _check_geometry(self) -> "SemiSubmersible":
+        dc = self.centre_column_diameter
+        if dc is not None and self.column_radius <= (self.column_diameter + dc) / 2.0:
+            raise ValueError(
+                "centre column overlaps the ring columns: column_radius must exceed "
+                "(column_diameter + centre_column_diameter) / 2"
+            )
         if self.pontoon_height >= self.draft:
             raise ValueError("pontoon_height must be less than draft")
         spacing = 2.0 * self.column_radius * math.sin(math.pi / self.n_columns)
@@ -383,14 +399,19 @@ class SemiSubmersible(BaseModel):
         a_col = math.pi / 4.0 * self.column_diameter**2
         # Submerged column volume above the pontoon top up to the waterline.
         col_sub_h = self.draft - self.pontoon_height
-        v_col = self.n_columns * a_col * col_sub_h
+        dc = self.centre_column_diameter
+        a_centre = 0.0 if dc is None else math.pi / 4.0 * dc**2
+        v_col = (self.n_columns * a_col + a_centre) * col_sub_h
         v = v_col + self.pontoon_volume
         displacement_t = RHO_SEAWATER * v / _KG_PER_TONNE
 
-        waterplane_area = self.n_columns * a_col
+        waterplane_area = self.n_columns * a_col + a_centre
         # I_wp about a centroidal horizontal axis: own section + parallel axis.
         # For n columns evenly spread on a ring, mean(r_perp^2) = R^2 / 2.
+        # A centre column adds its own section only (it sits on the axis).
         i_own = self.n_columns * (math.pi / 64.0 * self.column_diameter**4)
+        if dc is not None:
+            i_own += math.pi / 64.0 * dc**4
         i_spread = a_col * self.column_radius**2 * (self.n_columns / 2.0)
         i_wp = i_own + i_spread
         bm = i_wp / v
