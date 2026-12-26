@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty and tree-network hydraulics",
     package=PACKAGE,
-    reviewed_revision="1c37a064b5153d7ff887b19e5b7cd5441c637efc",
+    reviewed_revision="c109a3fc7f0020344cd9a75758e20f7b5e02b302",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -41,12 +41,15 @@ SPEC = kit.ReportSpec(
               "governs. F6 stays open. The reviewed revision is the fix commit of the pull request; "
               "it is to be rebound to the merge commit on main."},
              {"revision": "D", "date": "2026-12-26", "change":
-              "Rebinds the reviewed source revision to main commit 1c37a064 (the merge of #8269), which "
-              "holds the bound bytes. Revision C named 88d4fab2, a pull request branch commit the squash "
-              "merge left out of main. No reported value changes. F6 stays open."}],
+              "Fixes F6. solve_tree_network names the flow regime of every run (laminar below Re = "
+              "2300, transitional to 4000, turbulent above) and warns, in its result and in the routed "
+              "workflow summary, for a Darcy-Weisbach run in the transition range, where the turbulent "
+              "Swamee-Jain factor is used. No reported value changes: the worked Darcy-Weisbach run is "
+              "at Re = 3.61 x 10^5. The reviewed revision is the fix commit of the pull request; it is "
+              "to be rebound to the merge commit on main."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
-                  "records fixes F1 to F5 and open finding F6. All rates are synthetic;\n"
+                  "records fixes F1 to F6. All rates are synthetic;\n"
                   "values from NFPA 11, the FSS Code or class rules are `NOT_EVALUATED`."),
 )
 # Synthetic inputs (round numbers); the same deck as tests/fire_safety/test_foam_system_sizing.py.
@@ -149,7 +152,7 @@ def sections(data):
         ("workflow", "routed YAML config → CSV outputs (not worked here)"),
     ])
     return [
-        f"<p>The <code>foam_system.sizing</code> functions reproduce hand calculations for a synthetic two-area deck. The drill floor governs at {d['governing_area_flow_lpm']:.3f} L/min, and the hose streams bring the design solution flow to {d['design_solution_flow_lpm']:.3f} L/min [H1]. The 3 % concentrate with a 100 % reserve totals {c['total_l']:.3f} L [H2]. The proportioner runs at {data['proportioner']['utilization_percent']:.3f} % of its rated flow [H3]. The Hazen-Williams network needs {t['HELIDECK']['required_pump_head_m']:.3f} m at the helideck, which leaves {n['head_margin_m']:.3f} m of the pump's synthetic 120 m rated head [H4]. Three fixes refuse non-finite and impossible inputs (F1 to F3). Findings F4 to F6 are open. No rate in this report comes from a standard, and the standard values are NOT_EVALUATED.</p>",
+        f"<p>The <code>foam_system.sizing</code> functions reproduce hand calculations for a synthetic two-area deck. The drill floor governs at {d['governing_area_flow_lpm']:.3f} L/min, and the hose streams bring the design solution flow to {d['design_solution_flow_lpm']:.3f} L/min [H1]. The 3 % concentrate with a 100 % reserve totals {c['total_l']:.3f} L [H2]. The proportioner runs at {data['proportioner']['utilization_percent']:.3f} % of its rated flow [H3]. The Hazen-Williams network needs {t['HELIDECK']['required_pump_head_m']:.3f} m at the helideck, which leaves {n['head_margin_m']:.3f} m of the pump's synthetic 120 m rated head [H4]. Three fixes refuse non-finite and impossible inputs (F1 to F3), two keep the concentrate on the demand's fire scenario (F4, F5) and one flags runs in the transition range (F6). No rate in this report comes from a standard, and the standard values are NOT_EVALUATED.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package screens foam and fire-water systems. This report works the <code>sizing</code> core: demand, concentrate, the proportioner check and the tree-network hydraulics. The cited criteria library, the fire-water pump redundancy screen and the routed workflow are inventoried here but not worked; they are follow-up scope for #7993.</p>{inventory}",
         "<p>All inputs are synthetic round numbers. They are the same deck as the module test <code>tests/fire_safety/test_foam_system_sizing.py</code>, but here the citation is marked SYNTHETIC instead of naming a standard.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
@@ -177,15 +180,16 @@ def sections(data):
         "<p>F3 (fixed). <code>hazen_williams_headloss_m</code>, <code>PipeRun</code>, <code>Terminal</code> and <code>Pump</code> accepted NaN and infinite inputs; <code>darcy_weisbach_headloss_m</code> already refused them. They now raise <code>ValueError</code>.</p>"
         f"<p>F4 (corrected, revision C). <code>concentrate_quantity</code> took the hose streams as a separate argument, although <code>foam_demand</code> already counted their flow. When the list was left out, the total was 2340.000 L instead of 3300.000 L, with no warning. It now takes <code>demand.hose_streams</code> when none are passed ({c['total_hose_list_defaulted_F4_l']:.3f} L here) and refuses a list that differs from them. Tests [T] fail on the revision before the fix.</p>"
         f"<p>F5 (corrected, revision C). Under the max policy, the demand uses the area with the largest flow, but the concentrate uses the area with the largest volume. When these were different areas, the design flow and the stored concentrate described different fire scenarios and nothing reported it. <code>ConcentrateResult</code> now names the volume-governing area in <code>concentrate_area</code> ({c['concentrate_area_F5']} here) and returns a warning when it differs from <code>demand.governing_area</code>; the deck gives {len(c['warnings_F5'])} warnings. Tests [T].</p>"
-        "<p>F6 (open). <code>darcy_weisbach_headloss_m</code> applies the turbulent Swamee-Jain factor from Re = 2300 upwards, so it covers the transition range without a flag.</p>"
+        "<p>F6 (flagged, revision D). <code>darcy_weisbach_headloss_m</code> applies the turbulent Swamee-Jain factor from Re = 2300 upwards, so it covered the transition range without a flag. The loss is unchanged, since no transition correlation is held. <code>solve_tree_network</code> now gives each run its regime (<code>darcy_weisbach_regime</code>: laminar below Re = 2300, transitional to 4000, turbulent above, the limits of <code>process_piping.hydraulics</code>) and a warning for each Darcy-Weisbach run in the transition range. Tests [T6] fail on the revision before the fix.</p>"
         "<p>NOT_EVALUATED: application rates, discharge times and reserve policies from NFPA 11, the SOLAS II-2 / FSS Code and class rules; the values in the shipped criteria library (several are flagged VERIFY AGAINST SOURCE); the pump redundancy screen and the workflow; foam-solution properties other than water-like flow.</p>",
-        "<p>A follow-up report should work <code>pump_redundancy</code> and <code>criteria_library</code>. F6 should get a failing test. The library's flagged rates need to be checked against the purchased editions before they are used in a deliverable.</p>",
+        "<p>A follow-up report should work <code>pump_redundancy</code> and <code>criteria_library</code>. The library's flagged rates need to be checked against the purchased editions before they are used in a deliverable.</p>",
         f"<ul><li>[Z] {kit.source_link(PACKAGE + '/sizing.py')}: demand, concentrate, proportioner, Hazen-Williams, Darcy-Weisbach and the tree network.</li>"
         f"<li>[L] {kit.source_link(PACKAGE + '/criteria_library.py')}: cited criteria library loader (inventory only).</li>"
         f"<li>[P] {kit.source_link(PACKAGE + '/pump_redundancy.py')}: fire-water pump redundancy (inventory only).</li>"
         f"<li>[W] {kit.source_link(PACKAGE + '/workflow.py')}: routed workflow (inventory only).</li>"
         "<li>Swamee, P. K. and Jain, A. K. (1976), Explicit equations for pipe-flow problems, J. Hydraulics Div. ASCE 102(5): the friction-factor form named in <code>sizing.py</code>.</li>"
         f"<li>[T] {kit.source_link('tests/fire_safety/test_foam_concentrate_scenario_7993.py')}: tests of fixes F4 and F5.</li>"
+        f"<li>[T6] {kit.source_link('tests/fire_safety/test_foam_transition_flag_7993.py')}: tests of fix F6.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
         "<li>[H1] to [H5]: hand calculations in section 5.</li></ul>",
     ]
