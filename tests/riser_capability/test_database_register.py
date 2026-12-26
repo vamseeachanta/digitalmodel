@@ -847,8 +847,8 @@ def test_wave_scatter_is_registered_with_resolved_citations(builder):
     row = rows[0]
     assert row["category"] == "Metocean"
     assert row["selector"] == "records"
-    # NDBC 44008 (2023, 2015-2018 and 2019-2023), NDBC 42002, 42001 and 42040 (2019-2023), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
-    assert row["count"] == len(records) == 9
+    # NDBC 44008 (2023, 2008-2013, 2015-2018 and 2019-2023), NDBC 42002, 42001 and 42040 (2019-2023), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
+    assert row["count"] == len(records) == 10
     assert row["unit"] == "buoy scatter diagrams"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
@@ -1127,6 +1127,21 @@ def test_seabed_roughness_catalogue_is_registered_and_recounted(builder):
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
 
+# #7299: the F110 friction bound pairs (2007 Table 4-1) are a register row.
+def test_f110_friction_bounds_are_registered_and_recounted(builder):
+    path = "data/f110_friction_bounds/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline lateral buckling"
+    # Table 4-1: one pair without global buckling, two for maybe, three for global buckling.
+    assert row["count"] == len(records) == 6
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
 # #7290: the steel lazy-wave riser catalogue is a register row with recounted, cited records.
 def test_steel_lazy_wave_riser_catalogue_is_registered_and_recounted(builder):
     path = "data/steel_lazy_wave_risers/data.json"
@@ -1199,3 +1214,32 @@ def test_marine_growth_catalogue_is_registered_and_recounted(builder):
     assert rows[0]["category"] == "Metocean"
     assert rows[0]["count"] == len(records) == 4
     assert rows[0]["status"] == "populated"
+
+
+# #7291: the flexible riser configuration catalogue is a register row with recounted, cited records.
+def test_flexible_riser_configuration_catalogue_is_registered_and_recounted(builder):
+    path = "data/flexible_riser_configurations/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load(
+        (ROOT / "data/flexible_riser_configurations/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" and r["citation_id"] in citations for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Flexible riser configurations"
+    assert row["selector"] == "records"
+    # Orcina A01 catenary, lazy wave, steep wave and pliant wave (two rows); A02 lazy-S, steep-S and pliant-S
+    # (East and West rows for steep-S and pliant-S).
+    assert row["count"] == len(records) == 10
+    assert row["unit"] == "configuration records"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+def test_record_with_unresolved_citation_id_stops_generation(builder, inputs):
+    path = inputs / "data/flexible_riser_configurations/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["records"][0]["citation_id"] = "missing-citation"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-citation"):
+        builder.build_register(inputs)

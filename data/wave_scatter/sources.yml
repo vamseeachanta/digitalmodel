@@ -59,6 +59,17 @@ citations:
     table: null
     source_class: "public_agency_report"
     reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44008-stdmet-2008-2013:
+    title: "Station 44008 (Nantucket) historical standard meteorological data, 2008 to 2013"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44008h2008, 44008h2009, 44008h2010, 44008h2011, 44008h2012, 44008h2013 (44008h2013 ends 2013-03-26; no 44008h2014 file is published)"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); hourly extracts in data/wave_scatter/series/ndbc_44008_2008_2013_hourly.csv and ndbc_44008_2008_2013_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd); file sha256: 7fdb167c509084172f51f553a7519eda68d7211f87439d5b749bfd6d6d6fed5c 2008; 4dc6f931d50f0f9f862407f98e19f159780c5950ae205b0fff36cd1c7a9ae324 2009; 42074251e06ab84a343973155c06ef858259ad547bbac040f90312797062044f 2010; b67451adbf163dcff555d4752066b26cb4d122a7618ecddce9aece4907443d09 2011; 9e455183e7e7428e9795790cf2635385bfad979aa6f8ad736e616babd99f9a28 2012; 081b11722faef39a37ef36583c86a8bca1a64f83ab973b2a5773016cd27d82ea 2013"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
   ndbc-42002-stdmet-2019-2023:
     title: "Station 42002 (West Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
     publisher: "NOAA National Data Buoy Center"

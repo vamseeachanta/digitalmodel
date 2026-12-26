@@ -69,3 +69,58 @@ def test_nonuniform_trace_is_rejected(tmp_path):
     (directory / 'metadata.json').write_text(json.dumps(metadata))
     with pytest.raises(ValueError, match='uniform'):
         generate_report(tmp_path, tmp_path / 'forecast.html')
+
+
+# --- what the reader sees for a missing, non-finite or tied metric (#5438) ---
+
+from digitalmodel.workflows.installation_forecast_report import _metrics_table  # noqa: E402
+
+
+def _table(ar, persistence, history, **cells):
+    methods = {}
+    for name, rmse in (('autoregression', ar), ('persistence', persistence),
+                       ('history_mean', history)):
+        methods[name] = {'rmse': rmse, 'bias': cells.get('bias', 0.1),
+                         'correlation': cells.get('correlation', 0.5),
+                         'sample_count': cells.get('sample_count', 60)}
+    results = {'Sling#5_end_B': {'metrics': {'30': methods}, 'origin_metrics': {}}}
+    return _metrics_table(results, {'channels': {'Sling#5_end_B': {'units': 'kN'}}})
+
+
+def _rows(table):
+    return [row for row in table.split('<tr>')[2:]]
+
+
+@pytest.mark.parametrize('bad', [float('inf'), float('-inf'), True,
+                                 np.bool_(False), 'x', 1j])
+def test_non_finite_bool_or_text_baseline_reads_not_evaluated(bad):
+    table = _table(1.0, bad, 2.0)
+    persistence = next(row for row in _rows(table) if '<td>persistence</td>' in row)
+    assert 'not evaluated' in persistence
+    assert 'inf' not in table and 'nan' not in table and 'True' not in table
+    autoregression = next(row for row in _rows(table) if '<td>autoregression</td>' in row)
+    assert 'Lower observed RMSE' not in autoregression
+    assert autoregression.endswith('<td>not evaluated</td></tr>')
+
+
+@pytest.mark.parametrize('bad', [None, True, 'many', -1, 2.5, float('nan')])
+def test_missing_or_invalid_sample_count_reads_not_evaluated(bad):
+    table = _table(1.0, 2.0, 3.0, sample_count=bad)
+    assert all('<td>not evaluated</td><td>' in row for row in _rows(table))
+    assert 'None' not in table and 'True' not in table
+
+
+def test_rmse_on_the_best_baseline_is_no_advantage():
+    """0.3 against 0.1 + 0.2 is a tie, not a lower error."""
+    table = _table(0.3, 0.1 + 0.2, 1.0)
+    assert 'No advantage over best naive baseline' in table
+    assert 'Lower observed RMSE' not in table
+
+
+def test_baseline_rows_have_no_empty_comparison_cell():
+    table = _table(np.float32(1.5), np.float64(2.0), np.int32(3), sample_count=np.int32(60))
+    assert '<td></td>' not in table
+    autoregression = next(row for row in _rows(table) if '<td>autoregression</td>' in row)
+    assert '<td>1.5</td>' in autoregression and '<td>60</td>' in autoregression
+    assert 'Lower observed RMSE' in autoregression
+    assert table.count('<td>naive baseline</td>') == 2
