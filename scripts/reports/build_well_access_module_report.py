@@ -35,7 +35,8 @@ SPEC = kit.ReportSpec(
     readme_intro=("inventories the lifecycle core of\n"
                   "`src/digitalmodel/well_access` (age-banded intervention demand, resource-pool\n"
                   "loading and lifecycle uptime), works a synthetic 10-well field for dry-tree and\n"
-                  "subsea access against hand calculations and records open findings F1 to F5. The\n"
+                  "subsea access against hand calculations and records findings F1 to F5 (F1\n"
+                  "fixed in revision B, F2 to F5 open). The\n"
                   "demand projection, calibration, recovery comparison and router modules are\n"
                   "outside this revision. Calibration against field history is `NOT_EVALUATED`."),
 )
