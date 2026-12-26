@@ -1,0 +1,289 @@
+{
+  "check_findings": [
+    [
+      "missing-from-index",
+      "V2"
+    ],
+    [
+      "duplicate-tag",
+      "I2"
+    ],
+    [
+      "missing-from-sheet",
+      "PT-103"
+    ],
+    [
+      "missing-controller",
+      "102"
+    ],
+    [
+      "size-mismatch",
+      "V2"
+    ],
+    [
+      "unmarked-spec-break",
+      "L1 / L2"
+    ]
+  ],
+  "inputs": {
+    "check": {
+      "connections": [
+        [
+          "L1",
+          "V1",
+          false
+        ],
+        [
+          "V1",
+          "L2",
+          false
+        ],
+        [
+          "L3",
+          "V2",
+          false
+        ],
+        [
+          "V2",
+          "L4",
+          true
+        ]
+      ],
+      "index": [
+        "LIC-101",
+        "LV-101",
+        "PT-103"
+      ],
+      "items": {
+        "I1": [
+          "instrument",
+          "LIC-101",
+          null
+        ],
+        "I2": [
+          "instrument",
+          "LIC-101",
+          null
+        ],
+        "V1": [
+          "valve",
+          "LV-101",
+          6.0
+        ],
+        "V2": [
+          "valve",
+          "FV-102",
+          6.0
+        ]
+      },
+      "lines": {
+        "L1": "6\"-PG-1001-A1A",
+        "L2": "6\"-PG-1002-B1A",
+        "L3": "4\"-PG-1003-A1A",
+        "L4": "6\"-PG-1004-B1A"
+      }
+    },
+    "line_numbers": [
+      "12\"-PG-1001-A1A-IH",
+      "1-1/2\"-FG-2001-C1A",
+      "3/4\"-VT-9001-A1A"
+    ],
+    "polyline": [
+      [
+        0,
+        0
+      ],
+      [
+        30,
+        0
+      ],
+      [
+        30,
+        40
+      ],
+      [
+        60,
+        80
+      ]
+    ],
+    "refused_line_numbers": [
+      "0\"-PG-1001-A1A",
+      "1/0\"-PG-1001-A1A"
+    ],
+    "runs": {
+      "close_pair_F3": [
+        0,
+        100,
+        50,
+        [
+          40,
+          45
+        ]
+      ],
+      "endpoint": [
+        0,
+        100,
+        50,
+        [
+          100
+        ]
+      ],
+      "near_start_F3": [
+        0,
+        100,
+        50,
+        [
+          3
+        ]
+      ],
+      "one_hop": [
+        0,
+        100,
+        50,
+        [
+          40
+        ]
+      ],
+      "reversed": [
+        100,
+        0,
+        50,
+        [
+          40
+        ]
+      ],
+      "two_hops": [
+        0,
+        100,
+        50,
+        [
+          40,
+          70
+        ]
+      ]
+    },
+    "sheet": {
+      "instruments": [
+        "LIC-101",
+        "lic-101",
+        "PZHH-102 (SIS)",
+        "PZHH-102"
+      ],
+      "valve_without_fail": "LV-101"
+    },
+    "tags": [
+      "PDIC-1204",
+      "LSHH-102",
+      "PSV-101",
+      "PZHH-401",
+      "FQI-416"
+    ]
+  },
+  "line_numbers": {
+    "1-1/2\"-FG-2001-C1A": {
+      "insulation": null,
+      "piping_class": "C1A",
+      "sequence": "2001",
+      "service": "FG",
+      "size_in": 1.5
+    },
+    "12\"-PG-1001-A1A-IH": {
+      "insulation": "IH",
+      "piping_class": "A1A",
+      "sequence": "1001",
+      "service": "PG",
+      "size_in": 12.0
+    },
+    "3/4\"-VT-9001-A1A": {
+      "insulation": null,
+      "piping_class": "A1A",
+      "sequence": "9001",
+      "service": "VT",
+      "size_in": 0.75
+    }
+  },
+  "refused_line_numbers": {
+    "0\"-PG-1001-A1A": "TagError: line size must be positive: '0\"-PG-1001-A1A'",
+    "1/0\"-PG-1001-A1A": "TagError: line size has a zero denominator: '1/0\"-PG-1001-A1A'"
+  },
+  "run_length": 120.0,
+  "runs": {
+    "close_pair_F3": "M0,50 L33,50 A7,7 0 0 1 47,50 L38,50 A7,7 0 0 1 52,50 L100,50",
+    "endpoint": "M0,50 L100,50",
+    "near_start_F3": "M0,50 L-4,50 A7,7 0 0 1 10,50 L100,50",
+    "one_hop": "M0,50 L33,50 A7,7 0 0 1 47,50 L100,50",
+    "reversed": "M100,50 L47,50 A7,7 0 0 1 33,50 L0,50",
+    "two_hops": "M0,50 L33,50 A7,7 0 0 1 47,50 L63,50 A7,7 0 0 1 77,50 L100,50",
+    "vertical_one_hop": "M50,0 L50,33 A7,7 0 0 1 50,47 L50,100"
+  },
+  "sheet": {
+    "lint": [
+      "control valve LV-101 has no fail action annotated"
+    ],
+    "loop_text_with_suffix_F5": true,
+    "loops": {
+      "101": [
+        "LIC-101",
+        "lic-101",
+        "LV-101"
+      ],
+      "102": [
+        "PZHH-102 (SIS)",
+        "PZHH-102"
+      ]
+    },
+    "svg_starts_with_svg": true
+  },
+  "tags": {
+    "FQI-416": {
+      "describe": "flow, integrate or totalise, indicate",
+      "function_modifier": null,
+      "functions": "I",
+      "loop": "416",
+      "safety": false,
+      "trip": false,
+      "variable": "F",
+      "variable_modifier": "Q"
+    },
+    "LSHH-102": {
+      "describe": "level, switch, high-high",
+      "function_modifier": "HH",
+      "functions": "S",
+      "loop": "102",
+      "safety": false,
+      "trip": true,
+      "variable": "L",
+      "variable_modifier": null
+    },
+    "PDIC-1204": {
+      "describe": "pressure, differential, indicate, control",
+      "function_modifier": null,
+      "functions": "IC",
+      "loop": "1204",
+      "safety": false,
+      "trip": false,
+      "variable": "P",
+      "variable_modifier": "D"
+    },
+    "PSV-101": {
+      "describe": "pressure, safety, valve, damper or louver",
+      "function_modifier": null,
+      "functions": "V",
+      "loop": "101",
+      "safety": false,
+      "trip": false,
+      "variable": "P",
+      "variable_modifier": "S"
+    },
+    "PZHH-401": {
+      "describe": "pressure, safety instrumented system, high-high",
+      "function_modifier": "HH",
+      "functions": "",
+      "loop": "401",
+      "safety": true,
+      "trip": true,
+      "variable": "P",
+      "variable_modifier": "Z"
+    }
+  }
+}

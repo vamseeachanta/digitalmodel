@@ -1,0 +1,79 @@
+source_type: standard
+source_description: Seawater with cathodic protection. Tabulated stress at ten million cycles and independently evaluated life at 100 MPa.
+category: fatigue
+extracted_date: "2026-12-25"
+
+case: &case
+  use_as_test: true
+  provenance_type: closed_form_evaluation
+  tolerance_kind: relative
+  tolerance: 1.0e-12
+  tolerance_basis: Half the printed 0.01 MPa increment for the limit. Relative rounding for cycles using the tabulated coefficients.
+  source: DNV-RP-C203, Fatigue Design of Offshore Steel Structures
+  source_version: October 2011
+  source_table: Table 2-2
+  description: Uncorrected S-N curve at reference thickness
+  formula: >-
+    For S in MPa, N = 10^(log_a1) S^(-m1) up to one million cycles.
+    Above the knee in cycles use 10^(log_a2) S^(-5). The limit is read separately.
+  input_units: {detail: '-', stress_range: MPa}
+  output_units: {limit: MPa, cycles: cycles}
+  absolute_tolerance: {limit: 0.005}
+
+worked_examples:
+  - <<: *case
+    id: c203_cp_B1
+    inputs: {detail: B1, stress_range: 100}
+    outputs: {limit: 106.97, cycles: 13995873.22572618}
+  - <<: *case
+    id: c203_cp_B2
+    inputs: {detail: B2, stress_range: 100}
+    outputs: {limit: 93.59, cycles: 7177942.912713617}
+  - <<: *case
+    id: c203_cp_C
+    inputs: {detail: C, stress_range: 100}
+    outputs: {limit: 73.1, cycles: 2089296.130854039}
+  - <<: *case
+    id: c203_cp_C1
+    inputs: {detail: C1, stress_range: 100}
+    outputs: {limit: 65.5, cycles: 1205035.940371797}
+  - <<: *case
+    id: c203_cp_C2
+    inputs: {detail: C2, stress_range: 100}
+    outputs: {limit: 58.48, cycles: 796159.3504173188}
+  - <<: *case
+    id: c203_cp_D
+    inputs: {detail: D, stress_range: 100}
+    outputs: {limit: 52.63, cycles: 580764.4175213121}
+  - <<: *case
+    id: c203_cp_E
+    inputs: {detail: E, stress_range: 100}
+    outputs: {limit: 46.78, cycles: 407380.2778041127}
+  - <<: *case
+    id: c203_cp_F
+    inputs: {detail: F, stress_range: 100}
+    outputs: {limit: 41.52, cycles: 285101.8267503909}
+  - <<: *case
+    id: c203_cp_F1
+    inputs: {detail: F1, stress_range: 100}
+    outputs: {limit: 36.84, cycles: 199067.3338987187}
+  - <<: *case
+    id: c203_cp_F3
+    inputs: {detail: F3, stress_range: 100}
+    outputs: {limit: 32.75, cycles: 139958.7322572618}
+  - <<: *case
+    id: c203_cp_G
+    inputs: {detail: G, stress_range: 100}
+    outputs: {limit: 29.24, cycles: 99540.5417351527}
+  - <<: *case
+    id: c203_cp_W1
+    inputs: {detail: W1, stress_range: 100}
+    outputs: {limit: 26.32, cycles: 72610.59574351547}
+  - <<: *case
+    id: c203_cp_W2
+    inputs: {detail: W2, stress_range: 100}
+    outputs: {limit: 23.39, cycles: 50933.08710571954}
+  - <<: *case
+    id: c203_cp_W3
+    inputs: {detail: W3, stress_range: 100}
+    outputs: {limit: 21.05, cycles: 37153.52290971725}
