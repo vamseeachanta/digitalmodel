@@ -65,6 +65,7 @@ def assert_oracle(data):
         for code, value in hand.items():
             close(p["required_mbl_t"][code], value)
         close(p["spread_ratio"], max(hand.values()) / min(hand.values()))
+    assert set(data["wind_boolean_refusals"]) == {"speed_m_s", "period_s", "rho", "area_m2", "cf"}
     for name, message in data["wind_boolean_refusals"].items():
         assert message == f"{name} must be a finite number, not True"
     assert "no spread to show" in data["refusals"]["one_code"]
@@ -106,3 +107,30 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_report_describes_required_wall_input_check():
+    from digitalmodel.code_sensitivity import REGISTRY
+
+    with pytest.raises(ValueError, match="internal pressure"):
+        REGISTRY["required_wall_thickness"].check_inputs(
+            {"zone": "pipeline", "internal_pressure_mpa": 1, "external_pressure_mpa": 1}
+        )
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<code>required_wall_thickness</code> checks" in page
+    assert f"registers {len(REGISTRY)} comparisons" in page
+
+
+def test_sweep_records_the_tied_minimum():
+    sweep = builder().calculate()["sweep"]
+    assert [p["bollard_pull_t"] for p in sweep] == [20, 40, 60, 90, 120]
+    assert sweep[-1]["lowest"] == {"code": D20, "value": 240.0}
+    assert sweep[-1]["required_mbl_t"][ABS] == 240.0
+
+
+def test_missing_verdict_cannot_be_rendered_as_a_decision():
+    report = builder()
+    data = report.calculate()
+    data["codes"][0]["verdict"] = None
+    with pytest.raises(ValueError, match="verdict"):
+        report.render(data)

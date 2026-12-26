@@ -27,9 +27,21 @@ CHANGES = [{
         "TypeError. The five wind inputs now pass the shared finite-number check and "
         "a non-number raises ValueError."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": (
+        "Validate wind and pipe inputs before calculation. Refuse unresolved wind speeds "
+        "and invalid wind forces. Apply the step tolerance to unexplained differences, "
+        "retain disagreement when the chosen verdict is missing and show the sweep minimum."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, "registry.py", "runners.py")] + [
     "src/digitalmodel/tug/towline.py",
+    "src/digitalmodel/tug/constants.py",
+    "src/digitalmodel/common/limits.py",
+    "src/digitalmodel/wind/mooring.py",
+    "tests/code_sensitivity/test_pipe_wall_codes.py",
+    "tests/wind/test_wind_mooring.py",
     "scripts/reports/build_code_sensitivity_module_report.py",
     "tests/reporting/test_code_sensitivity_module_report.py",
     "tests/code_sensitivity/test_code_sensitivity.py",
@@ -97,10 +109,10 @@ def calculate():
     for bp in i["sweep_bollard_pull_t"]:
         s = code_sensitivity("towline_mbl", {"bollard_pull_t": bp}, i["chosen_code"])
         sweep.append({"bollard_pull_t": bp, "spread_ratio": s["spread_ratio"],
-                      "most_onerous_code": s["most_onerous_code"],
+                      "most_onerous_code": s["most_onerous_code"], "lowest": s["lowest"],
                       "required_mbl_t": {c["code"]: c["value"] for c in s["codes"]}})
     refusals = {}
-    for name in ("speed_m_s", "period_s", "rho"):
+    for name in ("speed_m_s", "period_s", "rho", "area_m2", "cf"):
         try:
             code_sensitivity("wind_basis", {**i["wind_probe"], name: True}, "BS 6349-1 (2000)")
             refusals[name] = "accepted"
@@ -160,6 +172,8 @@ def render(data):
     provenance = "".join(
         f"<li><code>{esc(p)}</code>; SHA-256: <code>{hashlib.sha256((ROOT / p).read_bytes()).hexdigest()}</code></li>"
         for p in SOURCES)
+    if any(type(r["verdict"]) is not bool for r in data["codes"]):
+        raise ValueError("The worked example needs a verdict for each rule")
     code_rows = "".join(
         f"<tr><td>{esc(r['code'])}</td><td>{r['class_factor']:.6f}</td><td>{r['value']:.3f}</td>"
         f"<td>{'pass' if r['verdict'] else 'fail'}</td><td>{r['ratio_to_chosen']:.5f}</td>"
@@ -167,7 +181,7 @@ def render(data):
     labels = [r["code"] for r in data["codes"]]
     sweep_rows = "".join(
         f"<tr><td>{p['bollard_pull_t']:.0f}</td>" + "".join(f"<td>{p['required_mbl_t'][c]:.3f}</td>" for c in labels)
-        + f"<td>{p['spread_ratio']:.4f}</td><td>{esc(p['most_onerous_code'])}</td></tr>" for p in data["sweep"])
+        + f"<td>{p['spread_ratio']:.4f}</td><td>{esc(p['lowest']['code'])}</td><td>{esc(p['most_onerous_code'])}</td></tr>" for p in data["sweep"])
     page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -180,12 +194,12 @@ nav a {{ margin-right: 1em; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For a 60 t bollard pull and a 150 t towline, the three class rules held by <code>tug.towline</code> require {d20['value']:.3f} t (DNVGL-RU-SHIP 2020, the chosen code), {d10['value']:.3f} t (DNV 2010) and {ab['value']:.3f} t (ABS 2014). The spread is {data['spread_ratio']:.4f} and DNV 2010 is the most onerous. The verdict changes: the line fails DNV 2010 (160.800 t required against 150 t) and passes the other two. The cause is the class factor alone, since the design load is the same 60 t in every rule. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [H, S, T].</p>
-<p>The code review found one defect, now fixed: the <code>wind_basis</code> entry had no input check, and the wind functions it calls check only positive and finite, so <code>True</code> was read as 1 m/s, 1 s or 1 kg/m3 and gave a force with no error. The five wind inputs now pass the shared finite-number check. Four further findings are recorded in section 8. The module compares codes on one case; it does not say which code to use.</p>
+<p>For a 60 t bollard pull and a 150 t towline, the three class rules held by <code>tug.towline</code> require {d20['value']:.3f} t (DNVGL-RU-SHIP 2020, the chosen code), {d10['value']:.3f} t (DNV 2010) and {ab['value']:.3f} t (ABS 2014). The spread is {data['spread_ratio']:.4f} and DNV 2010 is the most onerous. The 150 t line falls short by {d10['value'] - i['selected_mbl_t']:.3f} t under DNV 2010. Its margins under DNV 2020 and ABS are +{i['selected_mbl_t'] - d20['value']:.3f} t and +{i['selected_mbl_t'] - ab['value']:.3f} t. The cause is the class factor alone, since the design load is the same 60 t in every rule. Unrounded results agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [H, S, T].</p>
+<p>Screening result. Verify with a qualified engineer before use. Confirm the governing rule and the line condition before selection. Section 8 covers the input checks and comparison limits.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> registers 27 comparisons in <code>registry.py</code>. Each one names existing digitalmodel functions and adds no code rule of its own [S]. This report covers the entry point (<code>__init__.code_sensitivity</code>), the comparison rules in <code>core.py</code> and one complete adapter, <code>towline.py</code>, as the worked example. The wind_basis input check is fixed in <code>registry.py</code>. The other adapters (<code>berthing</code>, <code>bracelet_anode</code>, <code>corroded_pipe</code>, <code>fea_capacity</code>, <code>lift_point</code>, <code>morison</code>, <code>mooring_line_fatigue</code>, <code>padeye_fea</code>, <code>plate_buckling</code>, <code>splash_allowance</code>, <code>tank_acceleration</code>, <code>tubular_column</code>, <code>viv</code>), the runners in <code>registry.py</code> and <code>runners.py</code>, <code>report.py</code> and <code>workflow.py</code> are left to follow-up reports.</p>
+<p>The package <code>{PACKAGE}</code> registers 27 comparisons in <code>registry.py</code>. Two have no runnable codes [S]. This report covers the entry point (<code>__init__.code_sensitivity</code>), the comparison rules in <code>core.py</code> and one complete adapter, <code>towline.py</code>, as the worked example. The wind_basis input check is fixed in <code>registry.py</code>. The other adapters (<code>berthing</code>, <code>bracelet_anode</code>, <code>corroded_pipe</code>, <code>fea_capacity</code>, <code>lift_point</code>, <code>morison</code>, <code>mooring_line_fatigue</code>, <code>padeye_fea</code>, <code>plate_buckling</code>, <code>splash_allowance</code>, <code>tank_acceleration</code>, <code>tubular_column</code>, <code>viv</code>), the runners in <code>registry.py</code> and <code>runners.py</code>, <code>report.py</code> and <code>workflow.py</code> are left to follow-up reports.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>The inputs are synthetic and chosen for clean hand arithmetic [H]; they are not a tug or a towline on file. The rule factors are those that <code>tug.towline</code> holds, with the rule, edition and clause it names [S]; no text of the rules is reproduced.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -198,7 +212,7 @@ nav a {{ margin-right: 1em; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p><code>code_sensitivity</code> fills defaults and refuses unknown or missing inputs, then runs the module's input check. It calls every code with the same inputs. A code that cannot run the case (<code>NotAvailable</code>) or answers another question is listed with its reason and kept out of the lowest, highest and verdict comparison; it is never averaged [S]. For each code it reports the ratio of its value to the chosen code's value. It lists the steps whose values differ by more than 1e-9 relative, largest |ln ratio| first. The main cause is the first step that is not an intermediate result. A verdict differs only when both codes give one. The spread is highest / lowest when the lowest is positive. The most onerous code is the highest for a utilisation and the lowest for a capacity or a life [S]. Fewer than two codes, an unknown code, or a chosen code that cannot answer raises ValueError [S].</p>
+<p><code>code_sensitivity</code> fills defaults and refuses unknown or missing inputs, then runs the module's input check. It calls every code with the same inputs. A code that cannot run the case (<code>NotAvailable</code>) or answers another question is listed with its reason and kept out of the lowest, highest and verdict comparison; it is never averaged [S]. For each code it reports the ratio of its value to the chosen code's value. It lists the steps whose values differ by more than 1e-9 relative, largest |ln ratio| first. The main cause is the first step that is not an intermediate result. A pairwise verdict differs only when both codes give one. The overall flag records any pass and fail among comparable results. A line passes when its MBL meets the requirement, allowing 1e-9 relative for rounding [S]. The spread is highest / lowest when the lowest is positive. The most onerous code is the highest for a utilisation and the lowest for a capacity or a life [S]. Fewer than two codes, an unknown code, or a chosen code that cannot answer raises ValueError [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public top-level names of <code>__init__</code>, <code>core</code> and <code>towline</code>.</p>
 <h2 id="s5">5. Worked example</h2>
@@ -206,24 +220,24 @@ nav a {{ margin-right: 1em; }}
 <p>Comparison with DNV 2020 chosen: ratio 160.8 / 135.435 = 1.18729 for DNV 2010 and 120 / 135.435 = 0.88603 for ABS. Spread 160.8 / 120 = 1.34000, most onerous DNV 2010 (higher is more onerous). The only step that differs is the class factor; the design load is equal and is an intermediate result, so it cannot be the main cause. One code gives another verdict, so <code>verdict_changes</code> is {str(data['verdict_changes']).lower()} [H]. Lloyd's Register is listed as not comparable: "{esc(data['not_comparable'][0]['reason'])}" [S].</p>
 <p>Refusals: a boolean wind speed now raises "{esc(data['wind_boolean_refusals']['speed_m_s'])}". The towline module refuses an unknown code ("{esc(data['refusals']['unknown_code'][:120])}...") and an unknown input ("{esc(data['refusals']['unknown_input'][:110])}..."). A module with fewer than two codes raises "{esc(data['refusals']['one_code'][:110])}..." [S].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/code_sensitivity/</code> asserts every registered comparison against its source functions; <code>test_towline_codes.py</code> asserts the three factors, and <code>test_wind_basis.py</code> now refuses boolean, text and missing wind inputs. <code>tests/reporting/test_code_sensitivity_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on the factors <code>tug.towline</code> holds; the factors themselves are not re-checked here against the rule texts.</p>
+<p><code>tests/code_sensitivity/</code> asserts every registered comparison against its source functions; <code>test_towline_codes.py</code> asserts the three factors, and <code>test_wind_basis.py</code> now refuses boolean, text and missing wind inputs. <code>tests/reporting/test_code_sensitivity_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The independent arithmetic uses the factors in <code>tug.towline</code>. Agreement with the original DNV and ABS clauses is not established because the editions were unavailable for review.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Code</th><th>Class factor [-]</th><th>Required MBL [t]</th><th>150 t line</th><th>Ratio to chosen</th><th>Main cause</th><th>Basis returned</th></tr></thead><tbody>{code_rows}</tbody></table>
 <p class="caption">Table 4. Towline comparison at a 60 t bollard pull, DNVGL-RU-SHIP 2020 chosen.</p>
-<table><thead><tr><th>Bollard pull [t]</th>{"".join(f"<th>{esc(c)} [t]</th>" for c in labels)}<th>Spread</th><th>Most onerous</th></tr></thead><tbody>{sweep_rows}</tbody></table>
+<table><thead><tr><th>Bollard pull [t]</th>{"".join(f"<th>{esc(c)} [t]</th>" for c in labels)}<th>Spread</th><th>Lowest</th><th>Most onerous</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 5. Required minimum breaking load over bollard pull, dynamic factor 1.0. The DNV 2010 factor is continuous at 40 t (3.0) and 90 t (2.2).</p>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> <code>wind_basis</code> had no <code>check_inputs</code>, and <code>wind.mooring</code> checks only positive and finite, so True was read as 1 for speed, period, density, area and coefficient. Text and None raised TypeError. The five inputs now pass <code>core._number</code> [S, T].</li>
-<li><b>F2, open.</b> <code>on_bottom_stability</code> and <code>tubular_joints</code> are registered with no codes, <code>propagating_buckle</code> and <code>required_wall_thickness</code> have no module input check, and the downstream functions are relied on to refuse bad numbers. Each of them is recommended to have a refusal test like the one for F1 [S].</li>
-<li><b>F3, open.</b> <code>cause_not_separable</code> compares values exactly, so a difference at round-off level is reported as a cause that the steps do not expose [S].</li>
-<li><b>F4, open.</b> <code>verdict_changes</code> is false when the chosen code gives no verdict, even when the other codes disagree with each other [S].</li>
-<li><b>F5, open.</b> Ties in the lowest or highest value go to the code listed first in the registry; the result does not say that a tie occurred. At 120 t DNV 2020 and ABS both require 240 t, and DNV 2020 is reported as the lowest (Table 5) [S].</li>
+<li><b>F1, fixed.</b> The five <code>wind_basis</code> inputs must be positive finite numbers. The wind comparison rejects an unresolved averaging conversion or a non-positive or non-finite force [S, T].</li>
+<li><b>F2, fixed.</b> The pipe comparisons now check numeric inputs before unit conversion. Previously a boolean could enter the calculation as a pressure. <code>required_wall_thickness</code> checks the zone and requires internal pressure to exceed external pressure. <code>propagating_buckle</code> also checks numeric inputs. Two entries, <code>on_bottom_stability</code> and <code>tubular_joints</code>, have no codes and refuse comparison [S, T].</li>
+<li><b>F3, fixed.</b> The result and its steps use the same relative tolerance of 1e-9. Round-off alone no longer sets <code>cause_not_separable</code> [S, T].</li>
+<li><b>F4, fixed.</b> If the chosen code gives no verdict, <code>verdict_changes</code> still records disagreement among comparable codes. The list of verdicts differing from the chosen code stays empty [S, T].</li>
+<li><b>F5, tie.</b> At 120 t, DNV 2020 and ABS both require 240 t (Table 5). The API returns the first listed code for a tied minimum or maximum, here DNV 2020 for the minimum [S, T].</li>
 <li>NOT_EVALUATED: which code applies to a project, the rule factors against the rule texts (held by <code>tug.towline</code>), the dynamic factor for a given speed or sea state, and the line's condition and splice efficiency.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F2 is recommended as one parametrised refusal test over every registered module, so that a module without a check is found by the suite. Follow-up reports are recommended for the pipe wall, fatigue and lifting comparisons, which hold most of the codes.</p>
+<p>Later work could list every tied code and extend the review to the other adapters named in section 2.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -243,8 +257,8 @@ README = f"""# Code sensitivity module report
 The [module report](index.html) reviews the entry point and the comparison
 rules of `{PACKAGE}` and works the towline comparison by hand: three class
 rules at a 60 t bollard pull and a 150 t line, with one verdict that changes.
-It also sweeps the bollard pull. It records one fixed defect (wind_basis read
-a boolean input as 1) and four open findings.
+The sweep shows how the required loads and their spread change with pull.
+Section 8 covers wind and pipe input checks, comparison fixes and limits.
 
 Rebuild from the repository root:
 

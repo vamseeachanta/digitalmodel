@@ -85,6 +85,10 @@
   "sweep": [
     {
       "bollard_pull_t": 20.0,
+      "lowest": {
+        "code": "ABS Steel Vessels Under 90 m (2014)",
+        "value": 40.0
+      },
       "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)",
       "required_mbl_t": {
         "ABS Steel Vessels Under 90 m (2014)": 40.0,
@@ -95,6 +99,10 @@
     },
     {
       "bollard_pull_t": 40.0,
+      "lowest": {
+        "code": "ABS Steel Vessels Under 90 m (2014)",
+        "value": 80.0
+      },
       "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)",
       "required_mbl_t": {
         "ABS Steel Vessels Under 90 m (2014)": 80.0,
@@ -105,6 +113,10 @@
     },
     {
       "bollard_pull_t": 60.0,
+      "lowest": {
+        "code": "ABS Steel Vessels Under 90 m (2014)",
+        "value": 120.0
+      },
       "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)",
       "required_mbl_t": {
         "ABS Steel Vessels Under 90 m (2014)": 120.0,
@@ -115,6 +127,10 @@
     },
     {
       "bollard_pull_t": 90.0,
+      "lowest": {
+        "code": "ABS Steel Vessels Under 90 m (2014)",
+        "value": 180.0
+      },
       "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)",
       "required_mbl_t": {
         "ABS Steel Vessels Under 90 m (2014)": 180.0,
@@ -125,6 +141,10 @@
     },
     {
       "bollard_pull_t": 120.0,
+      "lowest": {
+        "code": "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)",
+        "value": 240.0
+      },
       "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)",
       "required_mbl_t": {
         "ABS Steel Vessels Under 90 m (2014)": 240.0,
@@ -136,6 +156,8 @@
   ],
   "verdict_changes": true,
   "wind_boolean_refusals": {
+    "area_m2": "area_m2 must be a finite number, not True",
+    "cf": "cf must be a finite number, not True",
     "period_s": "period_s must be a finite number, not True",
     "rho": "rho must be a finite number, not True",
     "speed_m_s": "speed_m_s must be a finite number, not True"

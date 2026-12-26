@@ -3,8 +3,8 @@
 The [module report](index.html) reviews the entry point and the comparison
 rules of `src/digitalmodel/code_sensitivity` and works the towline comparison by hand: three class
 rules at a 60 t bollard pull and a 150 t line, with one verdict that changes.
-It also sweeps the bollard pull. It records one fixed defect (wind_basis read
-a boolean input as 1) and four open findings.
+The sweep shows how the required loads and their spread change with pull.
+Section 8 covers wind and pipe input checks, comparison fixes and limits.
 
 Rebuild from the repository root:
 
