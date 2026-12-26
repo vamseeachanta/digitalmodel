@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from dataclasses import dataclass, field
 from itertools import product
 from pathlib import Path
@@ -40,6 +41,7 @@ import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
+from digitalmodel.common import validate
 from digitalmodel.units import ureg
 
 from .database import Database, load_database
@@ -165,12 +167,36 @@ def load_pipe_soil_inputs(
 
 
 def _positive_finite(name: str, value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise PipeSoilInputError(f"{name} must be a number")
-    value = float(value)
-    if not math.isfinite(value) or value <= 0:
-        raise PipeSoilInputError(f"{name} must be finite and positive")
+    try:
+        return validate.positive(name, value)
+    except (TypeError, ValueError) as exc:
+        raise PipeSoilInputError(str(exc)) from None
+
+
+def _plain_name(what: str, value: Any) -> str:
+    """Return ``value`` when it can be one part of a ``<case_id>.yml`` file name."""
+    if not isinstance(value, str):
+        raise PipeSoilInputError(f"{what} must be text, got {value!r}")
+    if (not value or value != value.strip() or not value.isprintable()
+            or "/" in value or "\\" in value or ".." in value or value == "."):
+        raise PipeSoilInputError(
+            f"{what} {value!r} must be a plain file name: non-empty printable text "
+            "with no surrounding space, no path separator and no '..'")
     return value
+
+
+def _names(what: str, values: Any) -> list[str]:
+    """Return unique plain names from a sequence that is not one string."""
+    if isinstance(values, (str, bytes, Mapping)) or not isinstance(values, Iterable):
+        raise PipeSoilInputError(
+            f"{what}s must be a sequence of names, got {type(values).__name__}")
+    names = [_plain_name(what, v) for v in values]
+    seen: set[str] = set()
+    for name in names:
+        if name in seen:
+            raise PipeSoilInputError(f"duplicate {what} {name!r}")
+        seen.add(name)
+    return names
 
 
 def pipe_soil_case_matrix(
@@ -192,35 +218,76 @@ def pipe_soil_case_matrix(
     when ``embedment_methods`` names them. A pipe may give
     ``bending_stiffness_n_m2`` and ``lay_tension_n`` (caller inputs, kept in the
     case geometry) for the touchdown method.
+
+    Accepted domain. ``pipes``: a sequence (not text, not a mapping) of
+    mappings. A pipe id, a seabed id and a load-case name: text usable as part
+    of a file name (non-empty, printable, no surrounding space, no ``/``,
+    ``\\`` or ``..``), unique within its list. Every resulting ``case_id`` is
+    unique too. ``outer_diameter_m``, each weight, ``bending_stiffness_n_m2``,
+    ``lay_tension_n`` and ``water_unit_weight_kn_m3``: a real, finite scalar
+    greater than zero (``digitalmodel.common.validate.positive``: Python or
+    NumPy integers and floats; booleans, NaN, None, complex, text, time and
+    masked values are refused). ``submerged_weight_n_per_m``: a mapping with
+    one value per load case. ``inputs``: None or ``PipeSoilInputs``.
+    ``embedment_methods``: a sequence of method names including ``static``.
+    Anything else raises ``PipeSoilInputError``.
     """
     wire = water_unit_weight_kn_m3 is not None or water_unit_weight_source is not None
+    if wire and water_unit_weight_kn_m3 is not None:
+        water_unit_weight_kn_m3 = _positive_finite("water_unit_weight_kn_m3",
+                                                   water_unit_weight_kn_m3)
+    if isinstance(embedment_methods, (str, bytes, Mapping)) or not isinstance(
+            embedment_methods, Iterable):
+        raise PipeSoilInputError(
+            f"embedment_methods must be a sequence of names, got {embedment_methods!r}")
     methods_asked = tuple(embedment_methods)
-    bad = [m for m in methods_asked if m not in _CASE_EMBEDMENT_METHODS]
+    bad = [m for m in methods_asked
+           if not isinstance(m, str) or m not in _CASE_EMBEDMENT_METHODS]
     if bad or "static" not in methods_asked:
         raise PipeSoilInputError(
             f"embedment_methods must include 'static' and name only "
             f"{sorted(_CASE_EMBEDMENT_METHODS)}, got {list(methods_asked)!r}")
     if wire:
         _water_unit_weight(water_unit_weight_kn_m3, water_unit_weight_source)
+    if inputs is not None and not isinstance(inputs, PipeSoilInputs):
+        raise PipeSoilInputError(f"inputs must be PipeSoilInputs or None, got {inputs!r}")
     inputs = inputs or load_pipe_soil_inputs()
-    ids = list(seabed_ids) if seabed_ids is not None else list(inputs.seabeds)
+    ids = (_names("seabed id", seabed_ids) if seabed_ids is not None
+           else _names("seabed id", list(inputs.seabeds)))
     for sid in ids:
         if sid not in inputs.seabeds:
             raise PipeSoilInputError(f"unknown seabed {sid!r}")
+    if isinstance(load_cases, str):
+        raise PipeSoilInputError(
+            f"load_cases must be a sequence of names, not one string {load_cases!r}")
+    load_cases = _names("load case", load_cases)
     if not load_cases:
         raise PipeSoilInputError("at least one load case is required")
+    if isinstance(pipes, (str, bytes, Mapping)) or not isinstance(pipes, Iterable):
+        raise PipeSoilInputError(f"pipes must be a sequence of pipe mappings, got {pipes!r}")
+    pipes = list(pipes)
+    for pipe in pipes:
+        if not isinstance(pipe, Mapping):
+            raise PipeSoilInputError(f"each pipe must be a mapping, got {pipe!r}")
+    if any(pipe.get("id") is None for pipe in pipes):
+        raise PipeSoilInputError("each pipe needs a non-empty pipe id")
+    _names("pipe id", [pipe["id"] for pipe in pipes])
     checked = []
     for pipe in pipes:
-        pid = pipe.get("id")
-        if not isinstance(pid, str) or not pid:
-            raise PipeSoilInputError("each pipe needs a non-empty id")
+        pid = pipe["id"]
         od = _positive_finite(f"{pid}.outer_diameter_m", pipe.get("outer_diameter_m"))
-        weights = pipe.get("submerged_weight_n_per_m") or {}
+        weights = pipe.get("submerged_weight_n_per_m")
+        if not isinstance(weights, Mapping):
+            raise PipeSoilInputError(
+                f"{pid}.submerged_weight_n_per_m must map each load case to a weight, "
+                f"got {weights!r}")
         w = {lc: _positive_finite(f"{pid}.submerged_weight_n_per_m.{lc}", weights.get(lc))
              for lc in load_cases}
         lay = {k: _positive_finite(f"{pid}.{k}", pipe[k])
                for k in _LAY_KEYS if pipe.get(k) is not None}
         checked.append((pid, od, w, lay))
+    case_ids = [f"{pid}-{sid}-{lc}" for (pid, *_), sid, lc in product(checked, ids, load_cases)]
+    _unique_case_ids(case_ids)
     cases = []
     for (pid, od, w, lay), sid, lc in product(checked, ids, load_cases):
         seabed = inputs.seabeds[sid]
@@ -396,8 +463,37 @@ def case_embedment(
             "note": res.note, "inputs": inputs}
 
 
+def _unique_case_ids(case_ids: Sequence[str]) -> None:
+    """Refuse case ids that would name the same file, also on a case-insensitive disk."""
+    seen: dict[str, str] = {}
+    for cid in case_ids:
+        key = cid.casefold()
+        if key in seen:
+            raise PipeSoilInputError(
+                f"duplicate case id {cid!r} (same file name as {seen[key]!r})")
+        seen[key] = cid
+
+
 def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) -> list[Path]:
-    """Write one ``<case_id>.yml`` per case and return the paths in order."""
+    """Write one ``<case_id>.yml`` per case and return the paths in order.
+
+    Accepted domain: ``directory`` is a non-empty ``str`` or ``os.PathLike``;
+    ``cases`` is a sequence of mappings, each with a ``case_id`` that is a
+    plain file name (as in ``pipe_soil_case_matrix``) and unique, ignoring
+    letter case. Every case is checked before any file is written; anything
+    else raises ``PipeSoilInputError``.
+    """
+    if isinstance(directory, bool) or not isinstance(directory, (str, os.PathLike)) or (
+            isinstance(directory, str) and not directory.strip()):
+        raise PipeSoilInputError(f"directory must be a non-empty path, got {directory!r}")
+    if isinstance(cases, (str, bytes, Mapping)) or not isinstance(cases, Iterable):
+        raise PipeSoilInputError(f"cases must be a sequence of case mappings, got {cases!r}")
+    cases = list(cases)
+    for case in cases:
+        if not isinstance(case, Mapping) or "case_id" not in case:
+            raise PipeSoilInputError(f"each case must be a mapping with a case id, got {case!r}")
+        _plain_name("case id", case["case_id"])
+    _unique_case_ids([case["case_id"] for case in cases])
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     paths = []

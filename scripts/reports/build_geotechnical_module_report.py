@@ -296,6 +296,16 @@ CHANGES = [{
         "F51: a NumPy integer was refused while a NumPy float was accepted; both are now "
         "read as numbers and a NumPy boolean is still refused."
     ),
+}, {
+    "revision": "Z", "date": "2026-12-26",
+    "change": (
+        "Fix F3: alpha_method_capacity_multilayer raised Python's unpacking error for a "
+        "layer tuple of the wrong length; it now raises ValueError naming the layer. Fix "
+        "F8: axial_capacity raised a bare KeyError for a layer without su_kpa (clay), "
+        "sigma_v_kpa, thickness_m or type, and TypeError for a layer that is not a "
+        "mapping; each is now ValueError naming the 1-based layer. No computed value "
+        "changes."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",
     f"{PACKAGE}/pile_resistance.py", f"{PACKAGE}/gef_cpt.py", f"{PACKAGE}/ags4_cpt.py", f"{PACKAGE}/cpt.py",
@@ -792,6 +802,11 @@ def calculate():
                 -100.0, 1.0, 50.0, wall_thickness_m=0.02)),
             "f7_nan_shaft": _refusal(lambda: piles.tip_resistance(
                 100.0, 1.0, float("nan"), wall_thickness_m=0.02)),
+            "f8_clay_without_su": _refusal(lambda: piles.axial_capacity(
+                1.0, 20.0, [{"type": "clay", "thickness_m": 10.0, "su_kpa": 50.0,
+                             "sigma_v_kpa": 100.0},
+                            {"type": "clay", "thickness_m": 10.0, "sigma_v_kpa": 100.0}],
+                tip_condition="closed")),
         },
         "sand_sweep": sand_sweep,
         "worked": {
@@ -801,6 +816,8 @@ def calculate():
                 -1.0, 20.0, 50.0, 100.0, tip_condition="closed")),
             "f2_negative_layer": _refusal(lambda: pc.alpha_method_capacity_multilayer(
                 1.0, [(20.0, 50.0, 100.0), (-10.0, 80.0, 200.0)], tip_condition="closed")),
+            "f3_long_tuple": _refusal(lambda: pc.alpha_method_capacity_multilayer(
+                1.0, [(20.0, 50.0, 100.0), (10.0, 80.0, 200.0, 1.0)], tip_condition="closed")),
         },
         "psi_sweep": sweep,
     }
@@ -2245,12 +2262,12 @@ nav a {{ margin-right: 1em; }}
 <ul>
 <li><b>F1, fixed.</b> <code>alpha_method_capacity(-1.0, 20, 50, 100, tip_condition="closed")</code> returned -1,868.012 kN. Now: <code>{esc(w['f1_negative_diameter'])}</code> [S, T].</li>
 <li><b>F2, fixed.</b> <code>alpha_method_capacity_multilayer</code> with layers (20, 50, 100) and (-10, 80, 200) returned 800.010 kN. Now: <code>{esc(w['f2_negative_layer'])}</code> [S, T].</li>
-<li><b>F3, open.</b> A layer tuple of the wrong length raises Python's unpacking error (<code>too many values to unpack</code>) without naming the layer [S].</li>
+<li><b>F3, fixed (revision Z).</b> A layer tuple of the wrong length raised Python's unpacking error (<code>too many values to unpack</code>) without naming the layer. Now, for a 4-item second layer: <code>{esc(w['f3_long_tuple'])}</code> [S, T].</li>
 <li><b>F4, open.</b> The single-layer form applies one &psi; to the whole length; for clay whose S<sub>u</sub> and &sigma;'<sub>v</sub> rise with depth it is a uniform-soil idealization, and the caller should use the multilayer form [S].</li>
 <li><b>F5, open.</b> The result reports &alpha; and f of the tip layer only; the per-layer values are not returned [S].</li>
 <li><b>F6, open.</b> The API RP 2GEO clause numbers are stated as the module docstrings give them; they are not checked against a publisher copy here [S].</li>
 <li><b>F7, fixed.</b> <code>tip_resistance(100, -1.0, 50, tip_condition="closed")</code> returned +78.540 kN; with q = -100 kPa it returned -78.540 kN; a NaN shaft friction returned the plugged value. Now: <code>{esc(pl['f7_negative_diameter'])}</code>; <code>{esc(pl['f7_negative_bearing'])}</code>; <code>{esc(pl['f7_nan_shaft'])}</code> [S, T].</li>
-<li><b>F8, open.</b> <code>axial_capacity</code> reads layer keys directly: a clay layer without <code>su_kpa</code> raises a bare <code>KeyError: 'su_kpa'</code> that does not name the layer [S].</li>
+<li><b>F8, fixed (revision Z).</b> <code>axial_capacity</code> read layer keys directly: a clay layer without <code>su_kpa</code> raised a bare <code>KeyError: 'su_kpa'</code> that did not name the layer. Every layer is now checked first for a mapping with <code>type</code>, <code>thickness_m</code> and <code>sigma_v_kpa</code>, and <code>su_kpa</code> for clay. Now, for a second clay layer without <code>su_kpa</code>: <code>{esc(pl['f8_clay_without_su'])}</code> [S, T].</li>
 <li><b>F9, open.</b> The Table 1 sand values are for open-ended pipe piles driven unplugged in siliceous soil; the module applies them to closed-ended piles too and does not apply the higher &beta; the clause permits for full-displacement piles [S].</li>
 <li><b>F10, open.</b> The sand Table 1 values are as <code>piles.SAND_TABLE_1</code> records them, with the edition evidence named in its docstring; they are not re-checked against a publisher copy here [S].</li>
 <li><b>F11, fixed.</b> Every public entry point of <code>pile_resistance</code> raised <code>OverflowError: int too large to convert to float</code> for an integer input of 10<sup>400</sup>, so a caller that catches <code>ValueError</code> missed it. Now: <code>{esc(pr['f11_huge_integer'])}</code> [S, T].</li>
@@ -2301,7 +2318,7 @@ nav a {{ margin-right: 1em; }}
 <li>NOT_EVALUATED: pivot selection and short-rigid-pile applicability (<code>pile_resistance</code> requires the caller to establish both), tension capacity, set-up and cyclic degradation, factors of safety, lateral response loose sand and silt (Table 1 gives no values; CPT-based methods are not covered) CPT interpretation beyond <code>correct_cpt</code>, <code>normalise_cpt</code>, <code>undrained_strength</code> and <code>sand_state</code> (the drainage screen and <code>to_database_rows</code> are inventoried, not worked), inclination correction of the GEF depth, and every module outside <code>pile_capacity</code>, <code>piles</code>, <code>pile_resistance</code>, <code>gef_cpt</code>, <code>ags4_cpt</code>, <code>cpt</code>, <code>pile_drivability</code>, <code>pipeline_scour</code> and <code>monopile_scour_lateral</code>, <code>scour</code> and <code>soft_clay_py</code>, <code>degradation_factor</code>, <code>clay_tz</code>, <code>clay_qz</code> and <code>clay_tz_kraft</code> of <code>py_curves</code>, <code>liquefaction</code>, <code>gravity_anchor_sliding</code>, <code>anchors</code>, <code>tabulated_py</code>, <code>tabulated_py_curves</code>, <code>lateral_soil_springs</code> and <code>lateral_soil_response</code> (every public function, revisions W and X); for <code>anchors</code>, the DNV-RP-E301 and DNV-RP-E303 methods and factors, open-top caissons, inclined load and caisson weight; for <code>gravity_anchor_sliding</code>, a required factor of safety, combined sliding and bearing and the inclination factors; for <code>liquefaction</code>, K<sub>&sigma;</sub> other than the caller value, the fines correction to (N<sub>1</sub>)<sub>60cs</sub>, CPT-based CRR and post-triggering strength or settlement.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3, F5 and F8 are small API changes with a test each and are recommended as follow-up issues. <code>slope_stability</code> should be worked in an environment that holds the optional xslope solver, against a published slope benchmark, before any factor of safety is reported; revision Y covers only its <code>slope_profile</code> preflight. The other modules of the package should each receive a report revision, starting with item 3 of the issue list (<code>py_curves</code> and the lateral modules); item 4, <code>pile_drivability</code>, is covered by revision I, and <code>pipeline_scour</code> of item 8 by revision J, <code>monopile_scour_lateral</code> by revision K and the <code>scour.py</code> sediment-motion and pipeline screens by revision L, the HEC-18 pier screen by revision M and the legacy monopile screen and rock armour by revision N, so every public function of <code>scour</code> is worked; revision O starts item 3 with the soft-clay p-y backbone of <code>py_curves</code> and revision P adds its t-z and Q-z backbones and revision Q the family assembly (the lateral solver of the module and the other lateral modules remain). Revision R works <code>liquefaction</code> of item 9; revision S works <code>gravity_anchor_sliding</code> of item 7 and revision T its <code>anchors</code>, so item 7 is worked; revision U works <code>tabulated_py</code> of item 3, revision V its <code>tabulated_py_curves</code> and revision W <code>lateral_soil_springs</code> and revision X the rest of <code>lateral_soil_response</code> (the lateral solver of <code>py_curves</code> remains); <code>slope_stability</code> and <code>slope_profile</code> remain, and the slope adapter needs the optional xslope 1.0.3 package. A rock armour check should use a stability limit with its published velocity basis; none is held. A scour depth with m near 0.4 or 0.7 should be reported from both sides of the edge (F25). A drivability result should be compared with a published wave-equation case before it is used for hammer selection. A soil classification near an I<sub>c</sub> zone boundary should be reported with both methods, as revision F shows. A pile design should use site S<sub>u</sub> and &sigma;'<sub>v</sub> profiles and the factors of the governing code, not these synthetic values.</p>
+<p>F5 is a small API change with a test and is recommended as a follow-up issue; F3 and F8 are fixed in revision Z. <code>slope_stability</code> should be worked in an environment that holds the optional xslope solver, against a published slope benchmark, before any factor of safety is reported; revision Y covers only its <code>slope_profile</code> preflight. The other modules of the package should each receive a report revision, starting with item 3 of the issue list (<code>py_curves</code> and the lateral modules); item 4, <code>pile_drivability</code>, is covered by revision I, and <code>pipeline_scour</code> of item 8 by revision J, <code>monopile_scour_lateral</code> by revision K and the <code>scour.py</code> sediment-motion and pipeline screens by revision L, the HEC-18 pier screen by revision M and the legacy monopile screen and rock armour by revision N, so every public function of <code>scour</code> is worked; revision O starts item 3 with the soft-clay p-y backbone of <code>py_curves</code> and revision P adds its t-z and Q-z backbones and revision Q the family assembly (the lateral solver of the module and the other lateral modules remain). Revision R works <code>liquefaction</code> of item 9; revision S works <code>gravity_anchor_sliding</code> of item 7 and revision T its <code>anchors</code>, so item 7 is worked; revision U works <code>tabulated_py</code> of item 3, revision V its <code>tabulated_py_curves</code> and revision W <code>lateral_soil_springs</code> and revision X the rest of <code>lateral_soil_response</code> (the lateral solver of <code>py_curves</code> remains); <code>slope_stability</code> and <code>slope_profile</code> remain, and the slope adapter needs the optional xslope 1.0.3 package. A rock armour check should use a stability limit with its published velocity basis; none is held. A scour depth with m near 0.4 or 0.7 should be reported from both sides of the edge (F25). A drivability result should be compared with a published wave-equation case before it is used for hammer selection. A soil classification near an I<sub>c</sub> zone boundary should be reported with both methods, as revision F shows. A pile design should use site S<sub>u</sub> and &sigma;'<sub>v</sub> profiles and the factors of the governing code, not these synthetic values.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -2362,7 +2379,8 @@ sand spring tables) by hand and fixes F43 to F45. Revision X works the rest of
 `lateral_soil_response` (cubic sand coefficient fits and the layer property
 interpolation) by hand and fixes F46 to F48. Revision Y works the
 `slope_profile` preflight on the synthetic two-layer profile of the preflight
-example by hand and fixes F49 to F51.
+example by hand and fixes F49 to F51. Revision Z fixes F3 and F8 (layer input
+errors now name the layer); no computed value changes.
 The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
