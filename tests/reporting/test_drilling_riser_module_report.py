@@ -8,6 +8,7 @@ import importlib.util
 import json
 import math
 from pathlib import Path
+import re
 
 import pytest
 
@@ -492,6 +493,27 @@ def test_report_records_revision_k_and_f22_f23():
     for marker in ("<b>F22, fixed (revision K).</b>", "<b>F23, fixed (revision K).</b>",
                    "Table 12.", "Revision K: conductor moment", "<td>K</td>"):
         assert marker in text
+
+
+def revision_k_history_pct(entries):
+    """The grid shortfall the revision K history line prints, as text."""
+    (entry,) = [c for c in entries if c["revision"] == "K"]
+    found = re.findall(r"reads (\d+\.\d+) % below it", entry["change"])
+    assert len(found) == 1, entry["change"]
+    return found[0]
+
+
+def test_revision_k_history_shortfall_matches_results():
+    """After-merge read of #7698: the K history line printed 0.027 %; the value rounds to 0.026 %."""
+    cd = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["conductor"]
+    shortfall = 100.0 * (cd["peak_moment_nm"] - cd["grid_max_moment_nm"]) / cd["peak_moment_nm"]
+    close(round(shortfall, 9), cd["grid_shortfall_pct"])
+    assert f"{shortfall:.3f}" == "0.026"
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert revision_k_history_pct(changes) == f"{cd['grid_shortfall_pct']:.3f}"
+    assert revision_k_history_pct(builder().CHANGES) == f"{cd['grid_shortfall_pct']:.3f}"
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "0.027 %" not in text
 
 
 def assert_capacity_oracle(data):
