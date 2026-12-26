@@ -160,6 +160,31 @@ class TestExtrapolateHotspot:
         with pytest.raises(ValueError):
             extrapolate_hotspot(HotspotInput(**data))
 
+    @pytest.mark.parametrize("field", ["plate_thickness", "distances", "stresses"])
+    def test_numpy_boolean_reading(self, field):
+        data = dict(plate_thickness=25, distances=[10, 25], stresses=[200, 180])
+        data[field] = np.bool_(True) if field == "plate_thickness" else [np.bool_(True), 25]
+        with pytest.raises(ValueError):
+            HotspotInput(**data)
+
+    def test_changed_reading_is_rechecked(self):
+        inp = HotspotInput(plate_thickness=25, distances=[10, 25], stresses=[200, 180])
+        inp.stresses[0] = True
+        with pytest.raises(ValueError):
+            extrapolate_hotspot(inp)
+
+    def test_rank_deficient_fit_is_refused(self):
+        inp = HotspotInput(plate_thickness=25, distances=[1, np.nextafter(1., 2.)],
+                           stresses=[200, 180])
+        with pytest.raises(ValueError, match="rank"):
+            extrapolate_hotspot(inp)
+
+    def test_distinct_readings_survive_normalisation(self):
+        inp = HotspotInput(plate_thickness=25, distances=[0, 1], stresses=[200, 180])
+        result = extrapolate_hotspot(inp)
+        assert result.hotspot_stress == 200
+        assert result.read_points == {"0.0t": 200, "0.04t": 180}
+
     def test_general_quadratic_needs_three_points(self):
         """Quadratic with only 2 points should raise ValueError."""
         t = 25.0

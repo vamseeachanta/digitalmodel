@@ -29,7 +29,7 @@ import math
 from typing import Annotated, List, Optional, Tuple, Union
 
 import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 from digitalmodel.common.inputs import require_inputs
 from digitalmodel.common.validate import finite, positive
 
@@ -40,7 +40,14 @@ _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 # Pydantic models
 # ---------------------------------------------------------------------------
 
-_Reading = Annotated[float, Field(strict=True, allow_inf_nan=False)]
+def _reading(value: object) -> float:
+    try:
+        return finite("reading", value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+_Reading = Annotated[float, BeforeValidator(_reading)]
 
 
 class HotspotInput(BaseModel):
@@ -59,6 +66,8 @@ class HotspotInput(BaseModel):
         ``"linear"`` (2-point) or ``"quadratic"`` (3-point).
         Default ``"linear"``.
     """
+    model_config = ConfigDict(revalidate_instances="always")
+
     plate_thickness: _Reading = Field(gt=0)
     distances: List[_Reading]
     stresses: List[_Reading]
@@ -204,6 +213,7 @@ def extrapolate_hotspot(inp: HotspotInput) -> HotspotResult:
     -------
     HotspotResult
     """
+    inp = HotspotInput.model_validate(inp)
     distances = np.asarray(inp.distances, dtype=float)
     stresses = np.asarray(inp.stresses, dtype=float)
 
@@ -225,9 +235,11 @@ def extrapolate_hotspot(inp: HotspotInput) -> HotspotResult:
         raise ValueError("distances must be nonnegative and strictly increasing")
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
-            coeffs = np.polyfit(distances, stresses, degree)
+            coeffs, _, rank, _, _ = np.polyfit(distances, stresses, degree, full=True)
     except (FloatingPointError, np.linalg.LinAlgError) as exc:
         raise ValueError("hotspot fit failed for these distances and stresses") from exc
+    if rank < degree + 1:
+        raise ValueError("hotspot fit is rank deficient")
     if not np.all(np.isfinite(coeffs)):
         raise ValueError("hotspot fit must have finite coefficients")
     poly = np.poly1d(coeffs)
@@ -237,10 +249,13 @@ def extrapolate_hotspot(inp: HotspotInput) -> HotspotResult:
     deriv = np.polyder(poly)
     grad = finite("gradient", deriv(0.0))
 
-    read_pts = {
-        f"{d/inp.plate_thickness:.1f}t": s
-        for d, s in zip(distances, stresses)
-    }
+    # Rounding the labels to tenths can overwrite a distinct measurement.
+    read_pts = {}
+    for d, s in zip(distances, stresses):
+        ratio = finite("normalised distance", float(d) / inp.plate_thickness)
+        read_pts[f"{ratio}t"] = s
+    if len(read_pts) != len(distances):
+        raise ValueError("normalised distances must remain distinct")
 
     return HotspotResult(
         hotspot_stress=round(hs, 3),

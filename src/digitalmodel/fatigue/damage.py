@@ -6,6 +6,7 @@ and DNV thickness correction for stress ranges.
 """
 
 import math
+from decimal import Decimal
 from numbers import Real
 
 import numpy as np
@@ -160,8 +161,13 @@ def validate_histogram(stress_ranges, cycles):
     """Require known non-negative bins; unloaded bins have valid zero damage."""
     try:
         for values in (stress_ranges, cycles):
+            # NumPy can convert nanosecond dates to integer counts even in object arrays.
+            if np.asarray(values).dtype.kind in "Mm":
+                raise ValueError("histogram entries cannot be dates or durations")
             raw = np.asarray(values, dtype=object)
-            if any(isinstance(value, (bool, np.bool_, complex, str, bytes)) for value in raw.flat):
+            if any(not isinstance(value, (Real, Decimal))
+                   or isinstance(value, (bool, np.bool_, np.timedelta64))
+                   for value in raw.flat):
                 raise ValueError("histogram entries must be real numbers")
         stress = np.asarray(stress_ranges, dtype=float)
         counts = np.asarray(cycles, dtype=float)
@@ -213,7 +219,10 @@ def design_life_check(
     _, cycles = validate_histogram(stress_histogram["stress_range"], stress_histogram["cycles"])
     scaled = stress_histogram.copy()
     with np.errstate(over="ignore"):
-        scaled["cycles"] = cycles * annual_cycles_factor
+        annual_cycles = cycles * annual_cycles_factor
+    if np.any((cycles > 0) & (annual_cycles == 0)):
+        raise ValueError("annual cycles underflowed to zero")
+    scaled["cycles"] = annual_cycles
     result = miner_damage(scaled, sn_curve)
     annual_damage = result.attrs["total_damage"]
 

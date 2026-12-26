@@ -126,6 +126,20 @@ class TestDesignLifeCheck:
         with pytest.raises(ValueError):
             design_life_check(hist, f_curve)
 
+    @pytest.mark.parametrize("bad", [np.complex64(1 + 9j), pd.Timestamp(0)])
+    def test_nonreal_cycle_count(self, f_curve, bad):
+        dtype = object if isinstance(bad, np.complex64) else None
+        hist = pd.DataFrame({"stress_range": [120], "cycles": pd.Series([bad], dtype=dtype)})
+        with pytest.raises(ValueError):
+            design_life_check(hist, f_curve)
+
+    def test_scaling_cannot_erase_exposure(self, f_curve):
+        # F curve above the knee: N = 10**11.854333 / (1e100)**3.
+        # 1e-350 cycles/year for 1e65 years gives damage about 1399, not zero.
+        hist = pd.DataFrame({"stress_range": [1e100], "cycles": [1e-200]})
+        with pytest.raises(ValueError, match="cycles"):
+            design_life_check(hist, f_curve, target_years=1e65, annual_cycles_factor=1e-150)
+
     def test_integer_cycle_scaling_does_not_wrap(self, f_curve):
         hist = pd.DataFrame({"stress_range": [f_curve.SD], "cycles": [2**62]})
         result = design_life_check(hist, f_curve, target_years=1, annual_cycles_factor=4)

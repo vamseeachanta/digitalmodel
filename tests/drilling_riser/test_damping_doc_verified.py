@@ -64,6 +64,12 @@ class TestRayleighDampingCoefficients:
         assert alpha == pytest.approx(0.01, rel=1e-12)
         assert beta == pytest.approx(0.04 / 1.8, rel=1e-12)
 
+    def test_small_frequencies_preserve_mass_term(self):
+        # Equal frequencies give alpha = zeta*w and beta = zeta/w.
+        alpha, beta = rayleigh_damping_coefficients(1e-200, 1e-200, 0.1)
+        assert alpha == pytest.approx(1e-201, abs=0, rel=1e-12)
+        assert beta == pytest.approx(1e199)
+
     def test_nonfinite_coefficients_rejected(self):
         with pytest.raises(ValueError):
             rayleigh_damping_coefficients(0.3, 1.5, 1e308)
@@ -108,6 +114,10 @@ class TestModalDampingEquivalent:
         # At 0.3 rad/s, alpha/(2w) = 1/60 and beta*w/2 = 1/300.
         result = modal_damping_equivalent(0.01, 0.04 / 1.8, 0.3 / (2 * math.pi))
         assert result == pytest.approx(0.02, rel=1e-12)
+
+    def test_large_modal_frequency_preserves_mass_term(self):
+        # At alpha = omega and beta = 0 the ratio is 1/2.
+        assert modal_damping_equivalent(1e308, 0, 1e308 / (2 * math.pi)) == pytest.approx(0.5)
 
     def test_modal_damping_overflow(self):
         with pytest.raises(ValueError):
