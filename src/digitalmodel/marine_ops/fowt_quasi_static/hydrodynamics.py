@@ -85,10 +85,18 @@ def solve_hydrodynamics(basis: dict, step: float, omega: np.ndarray,
 
 def coefficient_arrays(dataset: xr.Dataset) -> tuple:
     """Extract frequency/mode tensors with explicit axes independent of storage."""
-    added = dataset["added_mass"].squeeze().sel(influenced_dof=DOFS, radiating_dof=DOFS).transpose(
-        "omega", "influenced_dof", "radiating_dof").values
-    radiation = dataset["radiation_damping"].squeeze().sel(influenced_dof=DOFS, radiating_dof=DOFS).transpose(
-        "omega", "influenced_dof", "radiating_dof").values
-    excitation = dataset["excitation_force"].squeeze().sel(influenced_dof=DOFS).transpose(
-        "omega", "wave_direction", "influenced_dof").values
-    return added, radiation, excitation
+    def values(name, axes):
+        data = dataset[name]
+        # Drop only singleton metadata (e.g. depth), preserving single waves.
+        extra = [d for d in data.dims if d not in axes and data.sizes[d] == 1]
+        data = data.squeeze(dim=extra).sel({d: DOFS for d in axes if d.endswith("_dof")})
+        array = data.transpose(*axes).values
+        kinds = "iufc" if name == "excitation_force" else "iuf"
+        if not array.size or array.dtype.kind not in kinds or not np.isfinite(array).all():
+            raise ValueError(f"Invalid {name} coefficients")
+        return array
+
+    radiation_axes = ("omega", "influenced_dof", "radiating_dof")
+    return (values("added_mass", radiation_axes),
+            values("radiation_damping", radiation_axes),
+            values("excitation_force", ("omega", "wave_direction", "influenced_dof")))

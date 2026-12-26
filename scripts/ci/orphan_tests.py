@@ -30,8 +30,9 @@ OPAQUE_STEPS = {
     "docs": "0af977b47e8a9060459b",
     # Order nightly domains by duration and publish exact over-budget IDs after all shards
     # report, failures included (failed tests are not listed).
+    # Field-development also needs the full checkout for floating wind.
     # #7208: citations left the light checkout list (it reads docs/domains); no command changed.
-    "full-matrix-sweep": "dabf9b065c5c7643f637",
+    "full-matrix-sweep": "da7e0e9aac1537a60940",
     # Runtime resolver added to explicit pytest and Ruff lists; OC4 selectors retained.
     "gmsh-meshing-tests": "caecda72b3e29afde591",
     # Calls docs.yml for validation before the strict build and deployment.
@@ -68,9 +69,10 @@ OPAQUE_STEPS = {
     "publish": "b40937cfdd7c3fa2f5fd",
     # Locked project environments. Pushes defer two timing checks to the full sweep.
     # c145: no push-to-main trigger; develop pushes and manual runs keep every command.
+    # Field-development also needs the full checkout for floating wind.
     # #7208: citations left the light checkout list (it reads docs/domains); no command changed.
     # 24 Dec 2026: the aggregate runs aggregate_verdict.py (#3346); it starts no test.
-    "quality-gates-by-domain": "6c3115cf0c953a0c3f6c",
+    "quality-gates-by-domain": "d720b0aa07b9a66de928",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
     # c131: pull requests mount the CI image; the checks below it are unchanged.
     # c145: quality_gates_cli and its uploads removed; pr_legal_scans.py runs the two

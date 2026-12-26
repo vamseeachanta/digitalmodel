@@ -51,6 +51,12 @@ def _sections(basis: dict, segments: int) -> tuple:
 
 
 def _horizontal_faces(polygon: Polygon, z: float, step: float, up: bool) -> list:
+    for name, value in (("z", z), ("step", step)):
+        if (not isinstance(value, (int, float, np.integer, np.floating))
+                or isinstance(value, bool) or not math.isfinite(value)):
+            raise ValueError(f"{name} must be a finite real number")
+    if step <= 0 or not isinstance(up, (bool, np.bool_)):
+        raise ValueError("Expected a positive step and boolean up flag")
     polygon = segmentize(polygon, max_segment_length=step)
     xmin, ymin, xmax, ymax = polygon.bounds
     grid = [Point(x, y) for x in np.arange(xmin, xmax + step, step)
@@ -63,7 +69,7 @@ def _horizontal_faces(polygon: Polygon, z: float, step: float, up: bool) -> list
         for part in constrained_delaunay_triangles(clipped).geoms:
             if part.area > 1e-10:
                 xy = np.array(part.exterior.coords[:3])
-                if np.cross(xy[1] - xy[0], xy[2] - xy[0]) < 0:
+                if np.linalg.det(xy[1:] - xy[0]) < 0:
                     xy = xy[::-1]
                 if not up:
                     xy = xy[::-1]
