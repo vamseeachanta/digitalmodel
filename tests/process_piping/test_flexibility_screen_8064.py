@@ -168,3 +168,38 @@ def test_wall_below_required_is_flagged_and_mawp_below_design():
     assert r["wall_ok"] is False
     assert r["mawp_barg"] < 40.0
     assert r["formal_stress_analysis_required"] is True
+
+
+def test_exemption_is_withheld_where_the_legs_do_not_return_to_the_anchor_line():
+    """One leg leaves the anchors off the run line, so eq. (16) has no consistent U.
+
+    Codex review of PR #8075: with a single 6.1 m leg the screen reported
+    D y/(L - U)^2 = 206.4 against K1 = 211.7 and called formal analysis
+    unnecessary, taking U as the 30 m run. The anchors are then
+    sqrt(30^2 + 6.1^2) = 30.614 m apart, which gives at least 255.1 and fails.
+    """
+    r = screen(leg_lengths_m=[6.1])
+    assert r["eq16_value"] is None
+    assert r["eq16_assessed"] is False
+    assert r["formal_stress_analysis_required"] is True
+    assert any("anchor line" in w for w in r["warnings"])
+    # The displacement-stress check itself still stands and passes here.
+    assert r["flexibility_ok"] is True
+    assert r["leg_bending_stress_mpa"] == pytest.approx(125.916487776, abs=1e-6)
+
+
+def test_two_unequal_legs_also_withhold_the_exemption():
+    r = screen(leg_lengths_m=[3.0, 4.5])
+    assert r["eq16_assessed"] is False
+    assert r["eq16_value"] is None
+    assert r["formal_stress_analysis_required"] is True
+
+
+def test_a_symmetric_loop_keeps_the_eq16_exemption():
+    # Two equal legs return the run to the anchor line, so U is the anchor spacing.
+    k1 = 208000 * 207.0 / 203400.0
+    r = screen(leg_lengths_m=[6.0, 6.0])
+    assert r["eq16_assessed"] is True
+    assert r["eq16_value"] == pytest.approx(D * 45.63 / 144.0, abs=1e-9)
+    assert r["eq16_limit"] == pytest.approx(k1, abs=1e-9)
+    assert r["formal_stress_analysis_required"] is False
