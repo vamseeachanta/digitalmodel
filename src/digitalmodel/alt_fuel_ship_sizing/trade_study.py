@@ -76,6 +76,10 @@ def shaft_power_at_speed(inputs: TradeStudyInputs, speed_kn: float) -> float:
                 if s1 == s0:
                     return p0
                 return p0 + (p1 - p0) * (speed_kn - s0) / (s1 - s0)
+    for name in ("reference_speed_kn", "reference_shaft_power_kw", "power_speed_exponent"):
+        value = getattr(inputs, name)
+        if not (math.isfinite(value) and value > 0.0):
+            raise ValueError(f"{name} must be positive and finite, got {value!r}")
     return inputs.reference_shaft_power_kw * (
         speed_kn / inputs.reference_speed_kn
     ) ** inputs.power_speed_exponent
@@ -149,7 +153,8 @@ def run_trade_study(
                 )
             rows.append(row)
 
-    # relative fuel column: saving vs the no-wind case at the same speed
+    # relative fuel column: saving vs the no-wind case at the same speed;
+    # None (not evaluated) when no no-wind case was run at that speed
     no_wind = {
         row["speed_kn"]: row["required_fuel_mass_kg"]
         for row in rows
@@ -157,7 +162,9 @@ def run_trade_study(
     }
     for row in rows:
         base = no_wind.get(row["speed_kn"])
-        if base and base > 0.0:
+        if base is None:
+            row["fuel_saving_vs_no_wind_percent"] = None
+        elif base > 0.0:
             row["fuel_saving_vs_no_wind_percent"] = (
                 100.0 * (base - row["required_fuel_mass_kg"]) / base
             )
