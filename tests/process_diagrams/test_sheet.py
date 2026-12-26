@@ -228,4 +228,4 @@ class TestAgentPackLintClaims:
                 if Path(str(item.fspath)).resolve() == Path(__file__).resolve()]
         if len(here) < 20:
             pytest.skip("only part of test_sheet.py was selected")
-        assert row.split("|")[2].strip() == str(len(here))
+        assert f"Recount: {len(here)} at `308950485`" in row
