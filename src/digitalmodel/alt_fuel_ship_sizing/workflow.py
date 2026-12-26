@@ -116,6 +116,7 @@ from digitalmodel.alt_fuel_ship_sizing.trade_study import (
 from digitalmodel.alt_fuel_ship_sizing.wind_assist import (
     ThrustMatrix,
     WindRoseBin,
+    _finite,
     wind_assist_saving,
 )
 
@@ -154,8 +155,12 @@ def router(cfg: dict) -> dict:
 
     tank = _tank_parameters(_mapping(settings, "tank"))
 
-    wind_settings = settings.get("wind_assist") or {}
-    wind_enabled = bool(wind_settings.get("enabled", bool(wind_settings)))
+    wind_settings = settings.get("wind_assist", {})
+    if not isinstance(wind_settings, dict):
+        raise ValueError(f"{_LABEL} wind_assist must be a mapping")
+    wind_enabled = wind_settings.get("enabled", bool(wind_settings))
+    if not isinstance(wind_enabled, bool):
+        raise ValueError(f"{_LABEL} wind_assist.enabled must be a boolean")
     wind_inputs = _wind_inputs(wind_settings) if wind_enabled else None
 
     economics = settings.get("economics") or {}
@@ -359,7 +364,7 @@ def _positive(source: dict[str, Any], name: str, label: str | None = None) -> fl
     value = source.get(name)
     if value is None:
         raise ValueError(f"{_LABEL} {label} is required")
-    value = float(value)
+    value = _finite(label, value)
     if value <= 0.0:
         raise ValueError(f"{_LABEL} {label} must be positive")
     return value
@@ -372,7 +377,7 @@ def _non_negative(
     value = source.get(name)
     if value is None:
         raise ValueError(f"{_LABEL} {label} is required")
-    value = float(value)
+    value = _finite(label, value)
     if value < 0.0:
         raise ValueError(f"{_LABEL} {label} must be non-negative")
     return value
@@ -382,14 +387,16 @@ def _float_list(source: dict[str, Any], name: str, label: str) -> list[float]:
     value = source.get(name)
     if not isinstance(value, list) or not value:
         raise ValueError(f"{_LABEL} {label} must be a non-empty list")
-    return [float(v) for v in value]
+    return [_finite(label, v) for v in value]
 
 
 def _bool_list(source: dict[str, Any], name: str, label: str) -> list[bool]:
     value = source.get(name)
     if not isinstance(value, list) or not value:
         raise ValueError(f"{_LABEL} {label} must be a non-empty list")
-    return [bool(v) for v in value]
+    if not all(isinstance(v, bool) for v in value):
+        raise ValueError(f"{_LABEL} {label} must contain booleans")
+    return value
 
 
 def _voyage_legs(route: dict[str, Any]) -> list[VoyageLeg] | None:
@@ -478,10 +485,12 @@ def _wind_inputs(wind_settings: dict[str, Any]) -> WindAssistInputs:
     rose_raw = wind_settings.get("wind_rose")
     if not isinstance(rose_raw, list) or not rose_raw:
         raise ValueError(f"{_LABEL} wind_assist.wind_rose must be a non-empty list")
+    if not all(isinstance(item, dict) for item in rose_raw):
+        raise ValueError(f"{_LABEL} wind_assist.wind_rose must contain mappings")
     rose = [
         WindRoseBin(
             tws_mps=_non_negative(item, "tws_mps", f"wind_rose[{i}].tws_mps"),
-            twa_deg=float(item.get("twa_deg", 0.0)),
+            twa_deg=_finite(f"wind_rose[{i}].twa_deg", item.get("twa_deg")),
             probability=_non_negative(
                 item, "probability", f"wind_rose[{i}].probability"
             ),

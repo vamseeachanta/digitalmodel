@@ -414,5 +414,96 @@
       "thrust_n": 10780.0,
       "twa_deg": 180.0
     }
-  ]
+  ],
+  "wind_assist": {
+    "bins": [
+      {
+        "power_saving_kw": 396.8571429,
+        "probability": 0.4,
+        "thrust_kn": 45.0,
+        "twa_deg": 300.0,
+        "tws_mps": 7.5
+      },
+      {
+        "power_saving_kw": 500.0,
+        "probability": 0.2,
+        "thrust_kn": 100.0,
+        "twa_deg": 150.0,
+        "tws_mps": 15.0
+      },
+      {
+        "power_saving_kw": 110.2380952,
+        "probability": 0.1,
+        "thrust_kn": 12.5,
+        "twa_deg": 90.0,
+        "tws_mps": 2.5
+      },
+      {
+        "power_saving_kw": 0.0,
+        "probability": 0.1,
+        "thrust_kn": 0.0,
+        "twa_deg": 0.0,
+        "tws_mps": 5.0
+      }
+    ],
+    "calm_probability": 0.2,
+    "effective_shaft_power_kw": 230.2333333,
+    "expected_power_saving_kw": 269.7666667,
+    "inputs": {
+      "matrix": {
+        "thrust_kn": [
+          [
+            -10,
+            50
+          ],
+          [
+            -20,
+            100
+          ]
+        ],
+        "twa_deg": [
+          0,
+          90
+        ],
+        "tws_mps": [
+          5,
+          10
+        ]
+      },
+      "propulsive_efficiency": 0.7,
+      "required_shaft_power_kw": 500,
+      "rose": [
+        [
+          7.5,
+          300,
+          0.4
+        ],
+        [
+          15,
+          150,
+          0.2
+        ],
+        [
+          2.5,
+          90,
+          0.1
+        ],
+        [
+          5,
+          0,
+          0.1
+        ]
+      ],
+      "ship_speed_kn": 12
+    },
+    "required_shaft_power_kw": 500.0,
+    "saving_fraction": 0.5395333333,
+    "ship_speed_mps": 6.173333333,
+    "signed_thrust_kn": [
+      45.0,
+      100.0,
+      12.5,
+      -10.0
+    ]
+  }
 }

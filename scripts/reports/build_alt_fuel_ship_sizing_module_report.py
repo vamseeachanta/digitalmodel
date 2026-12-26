@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the alt_fuel_ship_sizing module report: tonnage, sail forces and fuel chain (#7115)."""
+"""Build the alt_fuel_ship_sizing module report (#7115)."""
 
 import argparse
 import ast
@@ -15,7 +15,7 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/alt_fuel_ship_sizing"
 OUT = "docs/reports/modules/alt_fuel_ship_sizing"
-SCOPE = ("tonnage", "sail_forces", "lh2_fuel_chain", "trade_study")
+SCOPE = ("tonnage", "sail_forces", "lh2_fuel_chain", "trade_study", "wind_assist")
 CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
@@ -50,16 +50,26 @@ CHANGES = [{
         "if wind assist saved nothing (F10); it now reports None. All three now raise "
         "ValueError naming the input or report the saving as not evaluated."
     ),
+}, {
+    "revision": "D", "date": "2026-12-26",
+    "change": (
+        "Adds wind_assist. The worked example folds the wind angle, interpolates "
+        "thrust and caps each bin before weighting. F11 rejects invalid wind inputs "
+        "and undefined saving fractions. F12 prevents excess probability from "
+        "giving a saving above shaft demand."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "tonnage.py", "sail_forces.py", "wind_assist.py", "lh2_fuel_chain.py",
-    "trade_study.py", "constants.py", "docs/agent-pack.md")] + [
+    "trade_study.py", "workflow.py", "constants.py", "docs/agent-pack.md")] + [
     "src/digitalmodel/naval_architecture/tonnage.py",
     "scripts/reports/build_alt_fuel_ship_sizing_module_report.py",
     "tests/reporting/test_alt_fuel_ship_sizing_module_report.py",
     "tests/naval_architecture/test_alt_fuel_review_7115.py",
     "tests/naval_architecture/test_alt_fuel_fuel_chain_review_7115.py",
     "tests/naval_architecture/test_alt_fuel_trade_study_review_7115.py",
+    "tests/naval_architecture/test_alt_fuel_wind_assist_review_7115.py",
+    "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
     "tests/naval_architecture/test_tonnage.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
@@ -98,6 +108,13 @@ INVENTORY = {
     "size_fuel_chain_voyage": ("Legs; shaft, hotel [kW]; efficiencies; tank; fuel; margin [-].", "VoyageFuelChainResult."),
     "FuelChainResult": ("-", "Single-passage totals, converged tank and boil-off."),
     "size_fuel_chain": ("Distance [nm]; speed [kn]; shaft, hotel [kW]; efficiencies; tank; fuel; margin.", "FuelChainResult (one sea leg)."),
+    "ThrustMatrix": ("Increasing TWS [m/s] and TWA [deg, 0 to 180] axes, at least two nodes each.",
+                     "Signed thrust [kN] by speed row and angle column. from_lists checks the same grid."),
+    "WindRoseBin": ("TWS [m/s], TWA [deg], probability [0, 1].", "One route condition."),
+    "WindAssistResult": ("-", "Expected saving [kW], fraction, effective and required power [kW], bins."),
+    "interpolate_thrust": ("ThrustMatrix, TWS [m/s], TWA [deg].", "Signed along-track thrust [kN]."),
+    "wind_assist_saving": ("Matrix, rose, speed [kn], positive demand [kW], efficiency (0, 1], tolerance [0, 1e-6].",
+                           "WindAssistResult with per-bin propulsion credit."),
     "WindAssistInputs": ("ThrustMatrix; wind rose; propulsive efficiency.", "Wind-assist inputs of a trade study."),
     "TradeStudyInputs": ("Distance [nm]; reference speed [kn] and shaft power [kW]; hotel [kW]; efficiencies; tank; fuel; margin; exponent; optional curve, wind and fuel price.", "Trade-study record."),
     "shaft_power_at_speed": ("TradeStudyInputs; speed [kn].", "Shaft power [kW]: curve interpolation, else P_ref (V/V_ref)^n."),
@@ -124,6 +141,16 @@ LEGS = [["sea", 200.0, 10.0], ["port", 24.0], ["sea", 100.0, 10.0]]
 TRADE = {"reference_speed_kn": 10.0, "reference_shaft_power_kw": 950.0,
          "speeds_kn": [6.0, 8.0, 10.0, 12.0], "curve": [[8.0, 500.0], [12.0, 1600.0]],
          "curve_speed_kn": 10.0}
+
+
+# [H] Separate assumed device at 12 kn. The rose leaves 20% calm.
+WIND = {
+    "matrix": {"tws_mps": [5, 10], "twa_deg": [0, 90], "thrust_kn": [[-10, 50], [-20, 100]]},
+    "rose": [[7.5, 300, 0.4], [15, 150, 0.2], [2.5, 90, 0.1], [5, 0, 0.1]],
+    "ship_speed_kn": 12, "required_shaft_power_kw": 500, "propulsive_efficiency": 0.70,
+}
+GRID_SOURCE = "SciPy 1.15.3, RegularGridInterpolator, Examples, first 3-D grid"
+KNOT_SOURCE = "NIST SP 811 (2008), Appendix B.8, knot to metre per second"
 
 
 def sig(value, digits=10):
@@ -181,7 +208,25 @@ def calculate():
             "lost": voyage("lost"),
         },
         "trade_study": trade_study(af),
+        "wind_assist": wind_assist(af),
     })
+
+
+def wind_assist(af):
+    """Retain signed lookups alongside the credit actually taken for each bin."""
+    from digitalmodel.alt_fuel_ship_sizing.constants import KNOT_MPS
+
+    matrix = af.ThrustMatrix.from_lists(**WIND["matrix"])
+    rose = [af.WindRoseBin(*row) for row in WIND["rose"]]
+    result = af.wind_assist_saving(matrix, rose, WIND["ship_speed_kn"],
+                                   WIND["required_shaft_power_kw"], WIND["propulsive_efficiency"])
+    return {
+        "inputs": WIND,
+        "ship_speed_mps": WIND["ship_speed_kn"] * KNOT_MPS,
+        "signed_thrust_kn": [af.interpolate_thrust(matrix, b.tws_mps, b.twa_deg) for b in rose],
+        "calm_probability": 1 - sum(b.probability for b in rose),
+        **asdict(result),
+    }
 
 
 def trade_study(af):
@@ -254,6 +299,12 @@ def render(data):
     aw, sf = data["apparent_wind"], data["sail_forces"]
     fc = data["fuel_chain"]
     ts = data["trade_study"]
+    wind = data["wind_assist"]
+    wind_rows = "".join(
+        f"<tr><td>{b['tws_mps']:g}</td><td>{b['twa_deg']:g}</td><td>{b['probability']:.2f}</td>"
+        f"<td>{signed:.2f}</td><td>{b['thrust_kn']:.2f}</td><td>{b['power_saving_kw']:.3f}</td>"
+        f"<td>{b['probability'] * b['power_saving_kw']:.3f}</td></tr>"
+        for signed, b in zip(wind["signed_thrust_kn"], wind["bins"], strict=True))
     trade_rows = "".join(
         f"<tr><td>{v:.1f}</td><td>{(v / 10.0) ** 3:.3f}</td><td>{kw:.3f}</td></tr>"
         for v, kw in zip(ts["inputs"]["speeds_kn"], ts["cube_law_kw"], strict=True))
@@ -265,6 +316,8 @@ def render(data):
         f"<td>{r['bog_lost_kg']:.3f}</td></tr>"
         for mode, res in (("consumed", fco), ("lost", fcl)) for r in res["legs"])
     _, rest = scope_names()
+    if rest:
+        raise ValueError(f"Unreviewed package exports: {rest}")
     history = "".join(
         f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
         for r in CHANGES)
@@ -285,23 +338,24 @@ def render(data):
     page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alternative-fuel ship sizing module report: tonnage, sail forces and fuel chain</title><style>{brand}\n{layout}
+<title>Alternative-fuel ship sizing module report</title><style>{brand}\n{layout}
 pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
 nav a {{ margin-right: 1em; }}
 </style></head><body class="hs-doc"><main class="wrap">
-<header><h1>Alternative-fuel ship sizing module report: tonnage, sail forces and fuel chain</h1>
-<p>ITC 1969 gross and net tonnage, the sail forces of a wind-assist rig and the LH2 fuel chain and the shaft power of the trade study, four modules of the concept-design sizing toolkit; draft for technical review.</p></header>
+<header><h1>Alternative-fuel ship sizing module report</h1>
+<p>Revision {CHANGES[-1]['revision']} · {CHANGES[-1]['date']} · digitalmodel · Draft for technical review. Screening result. Verify with a qualified engineer before use.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
+<p><b>Wind assist at 12 kn.</b> Retain the full 500 kW calm-water demand for sizing. The assumed wind rose reduces mean shaft demand by {wind['expected_power_saving_kw']:.3f} kW ({100 * wind['saving_fraction']:.3f} %) to {wind['effective_shaft_power_kw']:.3f} kW [H, S]. Calm conditions and stowed operation still need the full power. Actual route savings are not established because measured winds and a validated device matrix are missing.</p>
 <p>A synthetic ship with 50 000 m<sup>3</sup> of enclosed volume and 30 000 m<sup>3</sup> of cargo space, 10 m draught and 15 m depth, has GT {c['gross_tonnage']:.2f} and NT {c['net_tonnage']:.2f} by ITC 1969 Annex I Regs 3 and 4; with 100 cabin and 200 other passengers NT is {p['net_tonnage']:.2f}; with 5 000 m<sup>3</sup> of cargo space and 4 m draught both Reg 4 floors govern and NT is 0.30 GT = {f['net_tonnage']:.2f} [H, S]. A synthetic 1 000 m<sup>2</sup> rig on a ship at 6 m/s in a 10 m/s beam true wind sees {aw['aws_mps']:.4f} m/s at {aw['awa_deg']:.4f} deg and gives {sf['thrust_n'] / 1e3:.3f} kN of thrust and {sf['side_force_n'] / 1e3:.3f} kN of side force [H, S]. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-9 [T]. A synthetic LH2 fuel-cell ship with 950 kW shaft power and 100 kW hotel load burns {fc['fuel_mass_flow_kg_per_h']:.4f} kg/h at sea; over 200 nm at 10 kn, 24 h in port and 100 nm at 10 kn it needs {fco['required_fuel_mass_kg']:.3f} kg of LH2 and a {fco['gross_tank_volume_m3']:.3f} m<sup>3</sup> gross tank when sea BOG feeds the fuel cell (port BOG of {fco['bog_lost_kg']:.3f} kg is carried), and {fcl['required_fuel_mass_kg']:.3f} kg in {fcl['gross_tank_volume_m3']:.3f} m<sup>3</sup> when all BOG is vented [H, S]. The converged tank satisfies its own fixed point to 1e-9 [T]. These are concept estimates, not an admeasurement, a performance prediction or a tank design.</p>
-<p>The code review found two defects, now fixed: <code>tonnage</code> took NaN, infinite, fractional and bool passenger counts (NaN gave NT NaN, infinity gave NT infinity), and <code>apparent_wind</code> and <code>sail_forces_apparent</code> returned NaN or infinite forces for non-finite speeds, angles and heights. Revision B adds two more fixed defects in the fuel chain (F6, F7). Revision C adds <code>trade_study</code>: 950 kW at 10 kn scales by the cube law to {ts['cube_law_kw'][3]:.3f} kW at 12 kn, and a curve through (8 kn, 500 kW) and (12 kn, 1600 kW) gives {ts['curve_kw']:.3f} kW at 10 kn [H, S]. It fixes three more defects (F8 to F10); the one that misled was a 0 % fuel saving reported for a wind-assist case that had no no-wind case to compare with. Three findings stay open, F3 to F5 (section 8). The other modules of the package (wind assist over a wind rose and workflow) are not covered here; they are listed in section 2.</p>
+<p>The code review found two defects, now fixed: <code>tonnage</code> took NaN, infinite, fractional and bool passenger counts (NaN gave NT NaN, infinity gave NT infinity), and <code>apparent_wind</code> and <code>sail_forces_apparent</code> returned NaN or infinite forces for non-finite speeds, angles and heights. Revision B adds two more fixed defects in the fuel chain (F6, F7). Revision C adds <code>trade_study</code>: 950 kW at 10 kn scales by the cube law to {ts['cube_law_kw'][3]:.3f} kW at 12 kn, and a curve through (8 kn, 500 kW) and (12 kn, 1600 kW) gives {ts['curve_kw']:.3f} kW at 10 kn [H, S]. It fixes three more defects (F8 to F10); the one that misled was a 0 % fuel saving reported for a wind-assist case that had no no-wind case to compare with. Three findings stay open, F3 to F5 (section 8). Revision D adds the wind calculation and addresses F11 and F12.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> is a concept-design sizing toolkit for LH2, NH3 and methanol ships, routed through the engine basename <code>alt_fuel_ship_sizing</code> [S]. This report covers <code>tonnage.py</code>, <code>sail_forces.py</code>, <code>lh2_fuel_chain.py</code> and the shaft power and saving column of <code>trade_study.py</code>, the parts whose results can be checked by hand arithmetic alone; the trade-study rows of fuel and tank follow from the fuel chain. Not covered, and left for later revisions: {esc(', '.join(rest))}. The <code>naval_architecture.tonnage</code> facade delegates to the same tonnage equations and adds its own input checks [S].</p>
+<p>The package <code>{PACKAGE}</code> is a concept-design sizing toolkit for LH2, NH3 and methanol ships, routed through the engine basename <code>alt_fuel_ship_sizing</code> [S]. This report covers <code>tonnage.py</code>, <code>sail_forces.py</code>, <code>lh2_fuel_chain.py</code>, <code>wind_assist.py</code> and the shaft power and saving column of <code>trade_study.py</code>. The full engine route and the review of <code>constants.py</code> remain open. The <code>naval_architecture.tonnage</code> facade delegates to the same tonnage equations and adds its own input checks [S].</p>
 <h2 id="s3">3. Input basis</h2>
-<p>All inputs are synthetic [H]. The rig polar is invented for this report and represents no rig; the module holds no rig coefficients and takes air density as a caller input [S].</p>
+<p>The ship, rig and wind cases are assumed [H]. The rig polar is invented for this report and represents no rig; the module holds no rig coefficients and takes air density as a caller input [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
 <tr><td>Enclosed volume V; cargo volume Vc</td><td>50 000; 30 000 (5 000 in the floors case)</td><td>m3</td><td>[H]</td></tr>
 <tr><td>Moulded draught d; depth D</td><td>10.0 (4.0 in the floors case); 15.0</td><td>m</td><td>[H]</td></tr>
@@ -313,14 +367,18 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Drivetrain efficiency; fuel-cell efficiency (LHV); fuel margin</td><td>{CHAIN['eta_electric_drivetrain']:.2f}; {CHAIN['eta_fuel_cell_lhv']:.2f}; {CHAIN['fuel_margin_fraction']:.2f}</td><td>-</td><td>[H]</td></tr>
 <tr><td>Voyage legs</td><td>200 nm at 10 kn; 24 h port; 100 nm at 10 kn</td><td>nm; kn; h</td><td>[H]</td></tr>
 <tr><td>Tank ullage; L/D; insulation heat flux</td><td>{TANK['ullage_fraction']:.2f}; {TANK['length_to_diameter']:.1f}; {TANK['insulation_heat_flux_w_per_m2']:.1f}</td><td>-; -; W/m2</td><td>[H]</td></tr>
-<tr><td>LH2 density; LHV; latent heat; NBP</td><td>{lh2['density_kg_per_m3']}; {lh2['lhv_mj_per_kg']}; {lh2['heat_of_vaporization_kj_per_kg']}; {lh2['storage_temperature_k']}</td><td>kg/m3; MJ/kg; kJ/kg; K</td><td>[S] <code>constants.py</code>: NBS Monograph 168 (1981), NIST Chemistry WebBook (Leachman et al. 2009), DOE Hydrogen Analysis Resource Center for the LHV</td></tr>
+<tr><td>LH2 density; LHV; latent heat; NBP</td><td>{lh2['density_kg_per_m3']}; {lh2['lhv_mj_per_kg']}; {lh2['heat_of_vaporization_kj_per_kg']}; {lh2['storage_temperature_k']}</td><td>kg/m3; MJ/kg; kJ/kg; K</td><td>[S] Presets from <code>constants.py</code>, assumed for this calculation pending independent source review</td></tr>
+<tr><td>Wind case speed, shaft demand, propulsive efficiency</td><td>12, 500, 0.70</td><td>kn, kW, dimensionless</td><td>[H] assumed independently of the trade study</td></tr>
+<tr><td>Speed conversion</td><td>1852 / 3600</td><td>m/s per kn</td><td>[N, S]</td></tr>
+<tr><td>Thrust rows at 5 and 10 m/s, columns at 0 and 90 deg</td><td>{' and '.join(str(tuple(row)) for row in WIND['matrix']['thrust_kn'])}</td><td>kN</td><td>[H] assumed matrix. Table 8 gives the assumed rose.</td></tr>
 <tr><td>Polar AWA; CL; CD</td><td>{', '.join(f'{v:.0f}' for v in POLAR['awa_deg'])}; {', '.join(f'{v:.1f}' for v in POLAR['cl'])}; {', '.join(f'{v:.1f}' for v in POLAR['cd'])}</td><td>deg; -; -</td><td>[H] synthetic</td></tr>
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>Reg 3: GT = K1 V, K1 = 0.2 + 0.02 log10 V. Reg 4: NT = K2 Vc (4d/3D)<sup>2</sup> + K3 (N1 + N2/10), K2 = 0.2 + 0.02 log10 Vc, K3 = 1.25 (GT + 10 000)/10 000; (4d/3D)<sup>2</sup> at most 1; the cargo term at least 0.25 GT; N1 and N2 taken as zero when N1 + N2 &lt; 13; NT at least 0.30 GT. Apparent wind: u = V + TWS cos TWA, v = TWS sin TWA, AWS = (u<sup>2</sup> + v<sup>2</sup>)<sup>1/2</sup>, AWA = atan2(v, u). Lift and drag 0.5 &rho; AWS<sup>2</sup> A C<sub>L</sub>, C<sub>D</sub>; thrust X = L sin AWA - D cos AWA; side force Y = |L cos AWA + D sin AWA|; heeling moment Y z<sub>ce</sub> [S]. Fuel chain: P<sub>elec</sub> = P<sub>shaft</sub>/&eta;<sub>e</sub> + P<sub>hotel</sub>; mdot = (P<sub>elec</sub>/&eta;<sub>fc</sub>) 3.6/LHV [kg/h]; tank D = (4 V/(&pi; L/D))<sup>1/3</sup>, A = &pi; D L + &pi; D<sup>2</sup>/2; Q = q A, BOG = Q/h<sub>vap</sub>; BOR referenced to &rho; V (1 - ullage). Required fuel m = burn (1 + margin) + lost BOG(m), solved by fixed-point iteration; port BOG is always lost, sea BOG is lost only with <code>bog_handling = "lost"</code> [S].</p>
+<p>The wind calculation assumes port and starboard symmetry. <code>fold_twa_deg</code> maps angles to 0 through 180 deg. The lookup clamps angles and high speeds to the grid, scales thrust below the first positive speed by the squared speed ratio when the grid starts above zero, and interpolates bilinearly inside. Each <code>WindAssistBinResult</code> credits the lesser of shaft demand and max(thrust, 0) × ship speed / efficiency. Probability weights apply after this cap. A device that would add drag is assumed stowed without penalty [H, S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
-<p class="caption">Table 3. Public names of the package (<code>__all__</code>) from the four modules in scope.</p>
+<p class="caption">Table 3. Public names of the package (<code>__all__</code>) from the five modules in scope.</p>
 <h2 id="s5">5. Worked example</h2>
 <p><b>Cargo ship.</b> K1 = 0.2 + 0.02 log10 50 000 = {c['k1']:.6f}; GT = K1 x 50 000 = {c['gross_tonnage']:.4f}. K2 = 0.2 + 0.02 log10 30 000 = {c['k2']:.6f}; (4 x 10 / (3 x 15))<sup>2</sup> = (8/9)<sup>2</sup> = {c['draught_depth_factor']:.6f}; cargo term K2 x 30 000 x 64/81 = {c['cargo_term']:.4f}, above 0.25 GT = {0.25 * c['gross_tonnage']:.4f}; NT = {c['net_tonnage']:.4f}, above 0.30 GT [H].</p>
 <p><b>With passengers.</b> K3 = 1.25 (GT + 10 000)/10 000 = {p['k3']:.6f}; passenger term K3 (100 + 200/10) = {p['passenger_term']:.4f}; NT = {p['net_tonnage']:.4f} [H].</p>
@@ -332,7 +390,11 @@ nav a {{ margin-right: 1em; }}
 <p><b>Trade study.</b> Cube law P = P<sub>ref</sub> (V / V<sub>ref</sub>)<sup>3</sup> with 950 kW at 10 kn: 6 kn gives 950 x 0.216 = 205.2 kW, 8 kn 950 x 0.512 = 486.4 kW, 12 kn 950 x 1.728 = 1641.6 kW. Curve: 500 + (1600 - 500) x (10 - 8)/(12 - 8) = 1050 kW at 10 kn [H]. The API gives {', '.join(f'{kw:.3f}' for kw in ts['cube_law_kw'])} kW and {ts['curve_kw']:.3f} kW (Table 5). The cube law is a concept-stage scaling for small speed changes; it is not a resistance prediction [S].</p>
 <table><thead><tr><th>Speed [kn]</th><th>(V / 10)<sup>3</sup></th><th>Shaft power [kW]</th></tr></thead><tbody>{trade_rows}</tbody></table>
 <p class="caption">Table 5. Shaft power at speed by the cube law from 950 kW at 10 kn [H, S].</p>
+<p><b>Wind rose.</b> At 7.5 m/s, 300 deg folds to 60 deg. Two thirds across each row gives −10 + 60 × 2/3 = 30 kN and −20 + 120 × 2/3 = 60 kN. Halfway between rows gives 45 kN. At 15 m/s and 150 deg the upper corner gives 100 kN. At 2.5 m/s on the beam the lower row gives 50 × (2.5/5)² = 12.5 kN. The headwind gives −10 kN and earns zero credit [H, S].</p>
+<p>At 12 × 1852/3600 = {wind['ship_speed_mps']:.6f} m/s [N], 100 kN could displace {100 * wind['ship_speed_mps'] / WIND['propulsive_efficiency']:.3f} kW, above the 500 kW limit. Only that bin reaches the cap. The mean saving is (0.4 × 45 + 0.1 × 12.5) × (12 × 1852/3600) / 0.70 + 0.2 × 500 = {wind['expected_power_saving_kw']:.3f} kW. The remaining {wind['calm_probability']:.0%} probability outside the rose is calm [H, S].</p>
 <h2 id="s6">6. Checks</h2>
+<p>The published grid example [G] uses 2x³ + 3y² − z. Interpolation in z is exact, so each fixed-z slice provides a bilinear check. At (2.1, 6.2, 8.3) and (3.3, 5.2, 7.1) the test compares the lookup with 125.80469388 and 146.30069388 respectively, within 5 × 10<sup>−9</sup> [T]. These values have no ship units.</p>
+<p><code>test_alt_fuel_wind_assist_review_7115.py</code> checks F11 and F12 and the conversion at 1 kn against 0.5144444 m/s [N] within rounding (0.00000005 m/s). The report test checks signed thrust, credit, saving and residual demand to 1e-9 relative or absolute [T].</p>
 <p><code>tests/reporting/test_alt_fuel_ship_sizing_module_report.py</code> repeats the section 5 arithmetic on the committed <a href="results.json">results.json</a> and on an API replay, rebuilds the report byte for byte and checks the manifest digests. <code>tests/naval_architecture/test_alt_fuel_review_7115.py</code> pins F1 and F2, and <code>test_alt_fuel_fuel_chain_review_7115.py</code> pins F6 and F7, and <code>test_alt_fuel_trade_study_review_7115.py</code> pins F8 to F10 and the 12 kn cube-law value; <code>tests/naval_architecture/test_tonnage.py</code> and <code>test_alt_fuel_ship_sizing_sail_forces.py</code> hold the earlier hand checks [T]. The comparator class is hand arithmetic on the regulation formulae and the velocity triangle; no admeasured ship, wind-tunnel polar or sea-trial thrust is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>TWA [deg]</th><th>AWS [m/s]</th><th>AWA [deg]</th><th>C<sub>L</sub></th><th>C<sub>D</sub></th><th>Thrust [kN]</th><th>Side force [kN]</th><th>Heeling moment [kN m]</th></tr></thead><tbody>{sweep}</tbody></table>
@@ -341,6 +403,8 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>BOG handling</th><th>Leg</th><th>Type</th><th>Hours</th><th>Fuel burned [kg]</th><th>BOG generated [kg]</th><th>BOG consumed [kg]</th><th>BOG lost [kg]</th></tr></thead><tbody>{leg_rows}</tbody></table>
 <p class="caption">Table 7. Per-leg fuel and boil-off of the synthetic LH2 voyage at the converged tank size, for consumed and lost BOG handling.</p>
 <p>Venting all BOG raises the required LH2 by {fcl['required_fuel_mass_kg'] - fco['required_fuel_mass_kg']:.3f} kg and the gross tank by {fcl['gross_tank_volume_m3'] - fco['gross_tank_volume_m3']:.3f} m<sup>3</sup>. The BOR of {fco['boil_off']['bog_rate_percent_per_day']:.3f} %/day follows from the synthetic 5 W/m<sup>2</sup> heat flux on a 35 m<sup>3</sup> tank; it is not a measured tank figure. On both sea legs the BOG rate stays below the burn rate, so the consumed assumption holds and no warning is raised [S].</p>
+<table><thead><tr><th>TWS [m/s]</th><th>TWA [deg]</th><th>Probability</th><th>Signed thrust [kN]</th><th>Credit [kN]</th><th>Saving [kW]</th><th>Weighted saving [kW]</th></tr></thead><tbody>{wind_rows}</tbody></table>
+<p class="caption">Table 8. Assumed wind rose at 12 kn. The last column sums to {wind['expected_power_saving_kw']:.3f} kW before rounding [H, S].</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>tonnage(50000, 30000, 10, 15, 0, nan)</code> returned NT NaN and <code>inf</code> returned NT infinity; fractional and bool counts were accepted. Counts must now be nonnegative integers, as in the <code>naval_architecture.tonnage</code> facade [S, T].</li>
@@ -353,16 +417,21 @@ nav a {{ margin-right: 1em; }}
 <li><b>F8, fixed.</b> <code>max_iterations</code> and <code>tolerance_kg</code> were not checked: zero or negative iterations raised "did not converge", 2.5 raised TypeError, and a negative or NaN tolerance could never be met. <code>max_iterations</code> must now be a positive integer and <code>tolerance_kg</code> positive and finite (<code>{esc(ts['f8_zero_iterations'])}</code>) [S, T].</li>
 <li><b>F9, fixed.</b> <code>shaft_power_at_speed</code> did not check the cube-law inputs: a zero reference speed raised ZeroDivisionError, a negative reference power gave a negative shaft power and NaN gave NaN. Reference speed, reference power and exponent must now be positive and finite (<code>{esc(ts['f9_zero_reference_speed'])}</code>) [S, T].</li>
 <li><b>F10, fixed.</b> <code>run_trade_study</code> wrote a 0 % fuel saving for a wind-assist row when no no-wind case was run at that speed, so a saving that was never computed read as no saving. Such a row now carries None (here: {ts['f10_wind_only_saving_percent']}) [S, T].</li>
+<li><b>F11, fixed.</b> Infinite speed could select the top row and text or booleans could become numbers. The wind inputs now require finite numbers in range, positive demand for a defined fraction and no positive thrust in calm. Overflow raises ValueError before the cap [S, T].</li>
+<li><b>F12, fixed.</b> Rounding excess in the rose could give negative shaft demand. For totals just above one within tolerance, each weight is divided by the total. Larger excess raises ValueError. The default tolerance of 1e-6 can only be tightened [S, T].</li>
+<li>NOT_EVALUATED (wind assist). Device losses, real wind statistics, regulatory credit and resulting fuel savings for this assumed rose are not established.</li>
 <li>NOT_EVALUATED (fuel chain): tank structure and supports, pressure build-up in a closed tank, ortho-para conversion heat, heat flux of a real insulation system, partial-fill and sloshing BOG, and the speed-power curve (shaft power is an input).</li>
 <li>NOT_EVALUATED: certified admeasurement of V and Vc, exempted spaces, wind gradient and twist over the rig height, rig interaction, hull windage, leeway and the induced resistance of the side force.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 and F4 should move the facade's input checks into the shared tonnage equations so both entry points refuse the same inputs. The remaining modules should be covered by later revisions of this report: <code>wind_assist</code> (thrust matrix interpolation and saving over a wind rose, which the trade-study wind rows depend on), then <code>workflow</code> and <code>constants</code>.</p>
+<p>F3 and F4 should move the facade's input checks into the shared tonnage equations so both entry points refuse the same inputs. The remaining review covers the sign convention in F5, the engine route in <code>workflow</code> and the sources of <code>constants</code>.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
 <li>[S] Module source, the regulation formulae and the fuel constants with the sources it states; digests below. ITC 1969 Annex I Regs 3 and 4, formulae only; no text is reproduced.</li>
+<li>[G] <a href="https://docs.scipy.org/doc/scipy-1.15.3/reference/generated/scipy.interpolate.RegularGridInterpolator.html">{GRID_SOURCE}</a>. Numerical interpolation check only.</li>
+<li>[N] <a href="https://physics.nist.gov/cuu/pdf/sp811.pdf">{KNOT_SOURCE}</a>. This checks the speed conversion only.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
@@ -372,21 +441,22 @@ nav a {{ margin-right: 1em; }}
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
 
 
-README = f"""# Alternative-fuel ship sizing module report: tonnage, sail forces and fuel chain
+README = f"""# Alternative-fuel ship sizing module report
 
 The [module report](index.html) reviews the `tonnage`, `sail_forces`
 and `lh2_fuel_chain` modules of `{PACKAGE}`, works ITC 1969 gross and net
 tonnage (with passengers and with the Reg 4 floors), the sail forces of a
 synthetic rig and a three-leg LH2 voyage with port dwell by hand, and sweeps the
-true wind angle. It records four fixed defects and four open findings.
+true wind angle. Findings F3 to F5 remain open.
 Revision C adds the shaft power at speed of `trade_study`, worked by hand,
-and three more fixed defects (F8 to F10). The `wind_assist` and `workflow`
-modules are not covered yet.
+and three more fixed defects (F8 to F10). Revision D adds `wind_assist`, a hand check
+of interpolation and wind-rose savings, and fixes F11 and F12. The full
+`workflow` and `constants` reviews remain open.
 
-Rebuild from the repository root:
+To rebuild from the repository root, run
 
 ```sh
-uv run python scripts/reports/build_alt_fuel_ship_sizing_module_report.py --output-dir {OUT}
+PYTHONPATH=src python scripts/reports/build_alt_fuel_ship_sizing_module_report.py --output-dir {OUT}
 ```
 
 The builder uses the standard library and the public package only. It writes
@@ -407,6 +477,9 @@ def build(output_dir):
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
     manifest = {
         "schema_version": 1,
+        "wind_assist": {"speed_conversion": KNOT_SOURCE, "matrix_and_rose": "assumed",
+                        "interpolation_check": GRID_SOURCE,
+                        "method": "Bilinear thrust and probability-weighted capped shaft saving, section 5"},
         "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
         "sources": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in SOURCES},
         "artifacts": {n: hashlib.sha256((output_dir / n).read_bytes()).hexdigest() for n in outputs},

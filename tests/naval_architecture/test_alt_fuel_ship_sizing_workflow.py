@@ -64,6 +64,28 @@ def test_fixture_wind_assist_design_point(tmp_path):
     assert len(result["wind_assist"]["bins"]) == 2
 
 
+@pytest.mark.parametrize(("path", "value"), [
+    (("route", "service_speed_kn"), True),
+    (("powering", "shaft_power_kw"), "4750"),
+    (("wind_assist", "enabled"), "false"),
+    (("wind_assist", "propulsive_efficiency"), True),
+    (("wind_assist", "thrust_matrix", "tws_mps", 0), "5"),
+    (("wind_assist", "thrust_matrix", "thrust_kn", 0, 0), False),
+    (("wind_assist", "wind_rose", 0), None),
+    (("wind_assist", "wind_rose", 0, "twa_deg"), "90"),
+    (("wind_assist", "wind_rose", 0, "probability"), False),
+    (("trade_study", "wind_assist", 0), "false"),
+])
+def test_router_refuses_invalid_wind_inputs(tmp_path, path, value):
+    cfg = _fixture_cfg(tmp_path)
+    target = cfg["alt_fuel_ship_sizing"]
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+    with pytest.raises(ValueError):
+        router(cfg)
+
+
 def test_fixture_trade_study_and_tonnage(tmp_path):
     cfg = router(_fixture_cfg(tmp_path))
     result = cfg["alt_fuel_ship_sizing"]
