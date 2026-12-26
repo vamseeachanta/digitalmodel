@@ -151,3 +151,15 @@ def test_build_loss_matches_the_integral_to_quadrature_precision():
     res = _screen(contact)
     loss = _quad_loss(100, 0.25, 40.0, 1.0)
     assert 40000.0 * LBF_FT - res["torque_at_bottom_n_m"] == pytest.approx(loss, rel=1e-9)
+
+
+def test_inclination_carries_on_across_joint_types():
+    # Codex review on #8342: one 100-joint entry and two 50-joint entries of the
+    # same joint are the same string, so they must lose the same torque.
+    contact = {"inclination_deg": 40.0, "friction_factor": 0.25, "build_rate_deg_per_30m": 1.0}
+    one = _screen(contact)
+    two = lsj.tension_screen([(_row_id(), 50), (_row_id(), 50)],
+                             surface_torque_n_m=40000.0 * LBF_FT, wall_contact=contact, **INPUTS)
+    assert two["torque_at_bottom_n_m"] == pytest.approx(one["torque_at_bottom_n_m"], rel=1e-9)
+    loss = _quad_loss(100, 0.25, 40.0, 1.0)
+    assert 40000.0 * LBF_FT - two["torque_at_bottom_n_m"] == pytest.approx(loss, rel=1e-9)

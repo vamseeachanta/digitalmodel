@@ -317,8 +317,10 @@ def _build_normal_force_integral(w_e: float, te_top: float, te_bottom: float, z_
                                  a: float) -> float:
     """Integral over one joint type of sqrt((a T sin(theta))^2 + (w sin(theta) - b T)^2).
 
-    ``theta = theta_top + b z`` and ``T`` falls linearly from ``te_top`` to
-    ``te_bottom``. The signed lateral load ``g = w sin(theta) - b T`` can change
+    ``theta = theta_top + b z`` with ``z`` the depth from the top of the string
+    (``theta_top`` is the inclination at the string top, so the inclination
+    carries on across joint types) and ``T`` falls linearly from ``te_top`` at
+    ``z_top`` to ``te_bottom``. The signed lateral load ``g = w sin(theta) - b T`` can change
     sign inside a joint (the tension load cancels the weight), where the
     magnitude has a kink. Each joint is split at the stationary point of ``g``
     (``cos(theta) = T'/w``), so ``g`` is monotone on each piece, then at its
@@ -327,17 +329,17 @@ def _build_normal_force_integral(w_e: float, te_top: float, te_bottom: float, z_
     slope = (te_bottom - te_top) / length
 
     def g(z: float) -> float:
-        return w_e * math.sin(theta_top + b * (z - z_top)) - b * (te_top + slope * (z - z_top))
+        return w_e * math.sin(theta_top + b * z) - b * (te_top + slope * (z - z_top))
 
     def n(z: float) -> float:
-        s_th = math.sin(theta_top + b * (z - z_top))
+        s_th = math.sin(theta_top + b * z)
         return math.hypot(a * (te_top + slope * (z - z_top)) * s_th, g(z))
 
     stationary = []
     if w_e != 0.0 and abs(slope / w_e) <= 1.0:
         th = math.acos(slope / w_e)
         for t in (th, -th):  # theta is in [0, 90) deg here; both signs for safety
-            stationary.append(z_top + (t - theta_top) / b)
+            stationary.append((t - theta_top) / b)
     total = 0.0
     dl = length / count
     for j in range(count):
