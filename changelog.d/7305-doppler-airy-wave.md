@@ -1,0 +1,1 @@
+- Add `doppler_airy_wave` to `marine_ops.installation.lift_structure_cases`: a linear wave of absolute period on a uniform in-line current, Doppler-shifted for the lumped-part kinematics and drag (#7305).

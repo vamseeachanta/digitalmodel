@@ -43,6 +43,12 @@ block; `pipelay_cases.slay_tensioner` writes a row's set tension as its
 `Tensioner` block without a capacity. The other rows have no simple vessel
 support path, so their stinger blocks are not established.
 
+Every row holds its source vessel (`vessel`: vessel type length, Draught1 mass,
+the diagonal of its inertia tensor, centre of mass, initial position and
+orientation). `pipelay_cases.slay_vessel` writes it as the generator's `Vessel`
+block. The source vessel type holds no beam or draft, so the caller gives both.
+The source RAOs and vessel motion settings are not carried.
+
 Every row holds the source `Pipe` line sections (`line_sections`: line type,
 length, and target segment length or, for a tensioner slider, a segment count);
 the loader checks that they sum to `line_length_m`. `pipelay_cases.slay_pipeline`

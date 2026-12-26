@@ -1,0 +1,23 @@
+{
+  "artifacts": {
+    "README.md": "df7f105ea25d170e4782fd2bd965da46ad69b58e033f7a5cd14e0210d49c952f",
+    "changes.json": "38796c3c518cbde08aaf89520189f1ef9f0570f0e2ca8a3637054ebb69f3dd34",
+    "index.html": "c3564ad8bd7939530e5f5447b2958755aec3a45a4217b13ca78452aa838d6e88",
+    "results.json": "36c6891fb759370ef343f332aa6cc31b68b37a8c106c7d90953bbae5b5769fe2"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_vessel_db_module_report.py": "7d6bedb6012e7906e5f7f10647c0a20bcdf2cbb9b5430c16c0be2a25355bcdc1",
+    "src/digitalmodel/marine_ops/vessel_db/__init__.py": "aa6e36bb448861763ba3f165f6de68faebdba1a5d66a30c0197c5341d8688bcb",
+    "src/digitalmodel/marine_ops/vessel_db/gyradii.py": "08c75393fdfc032fce4b1f54334ad1d3252e17cf175ddbea8f438ae1ffcbf77f",
+    "src/digitalmodel/marine_ops/vessel_db/loader.py": "876ed256142e795aa7ac87209874959fecc4b9361aa246da0d0793dbfd7a1194",
+    "src/digitalmodel/marine_ops/vessel_db/mass_properties.py": "e342842345b9c5c61e82025025c5dcf9afcfbe93d6f8463e381f27d4aa36e4b4",
+    "tests/marine_ops/vessel_db/test_gyradii.py": "a32329caa65f2ef238f1cb759b2601a9a49d9e2b2f6c6af6cc4ec83a7d26b372",
+    "tests/marine_ops/vessel_db/test_mass_properties.py": "a45efca064efab920cefbcf7991f0b5e698ad1347b880c32b4b85614e2a0ee31",
+    "tests/marine_ops/vessel_db/test_vessel_db_review.py": "95197944c8447dec00a02e69a79f304ca0b0ffa34cf2c3fe7388276f60631af9",
+    "tests/reporting/test_vessel_db_module_report.py": "0e3dd24737bea844dac41e04f5c91068652c3206e133505bc2a91807c65696c6"
+  }
+}
