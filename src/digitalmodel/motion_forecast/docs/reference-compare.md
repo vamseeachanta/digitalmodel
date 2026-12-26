@@ -63,7 +63,7 @@ as `1 - exp(-(t/Ta)^4)` with Ta = 20 s (Dommermuth 2000).
 
 The sea is JONSWAP with Tp = 10 s and gamma = 3.3. Its 95 components lie
 between 0.6 and 2.5 times the peak frequency, with seed 1357. The domain is 16
-peak wavelengths long (2498 m) on 512 points, and the time step is 0.1 s. The
+peak wavelengths long (2497 m) on 512 points, and the time step is 0.1 s. The
 linear forecast holds the same components, amplitudes and phases as the HOS
 start. The nrmse is the root of the squared error averaged over 16 points
 spread evenly along the domain.
@@ -109,7 +109,7 @@ sea is JONSWAP with Tp = 10 s and gamma = 3.3. It spreads as
 wavenumber with a frequency between 0.6 and 2.5 times the peak frequency is
 one component, with `a^2/2 = S(omega) D (c_g / k) dkx dky`. That gives 952
 components, with seed 1357. The variance is scaled to Hs^2/16. The domain is
-4 x 4 peak wavelengths (625 m square) on 128 x 128 points, with a 0.1 s time
+4 x 4 peak wavelengths (624 m square) on 128 x 128 points, with a 0.1 s time
 step and a 120 s record. The nrmse is averaged over 16 points.
 
 Checks on the solver:
