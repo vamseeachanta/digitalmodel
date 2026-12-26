@@ -74,7 +74,7 @@ def _check_wall(inputs: Mapping[str, Any]) -> None:
 
 def _check_required_wall(inputs: Mapping[str, Any]) -> None:
     _check_wall(inputs)
-    if not 0 <= inputs["fabrication_tolerance"] < 1:
+    if not 0 <= inputs.get("fabrication_tolerance", WALL_INPUTS["fabrication_tolerance"]) < 1:
         raise ValueError("fabrication_tolerance must be in [0, 1)")
     if not inputs["internal_pressure_mpa"] > inputs["external_pressure_mpa"]:
         raise ValueError("the internal pressure must exceed the external pressure; there is no wall to require otherwise")

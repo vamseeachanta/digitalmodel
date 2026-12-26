@@ -131,3 +131,5 @@ def test_ec3_curve_depends_on_grade_and_route():
 def test_api_inclusive_dt_limit_in_metric_units():
     result = run(outside_diameter_mm=3300, wall_thickness_mm=11, yield_strength_mpa=355, axial_force_kn=3200)
     assert row(result, API)["value"] == pytest.approx(.198838, abs=1e-6)
+    with pytest.raises(ValueError, match="exceeds 300"):
+        run(outside_diameter_mm=3300.01, wall_thickness_mm=11)

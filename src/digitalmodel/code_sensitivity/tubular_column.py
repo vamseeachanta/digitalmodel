@@ -75,11 +75,15 @@ def _steps(strength: float, factor: float, load: float, fy: float, slenderness: 
 
 
 def api_2a_wsd(inputs: Mapping[str, Any]) -> CodeRun:
-    from digitalmodel.structural.jacket_topside.member_checks import TubularSection, axial_compression_uc
+    from digitalmodel.structural.jacket_topside.member_checks import MAX_DT_RATIO, TubularSection, axial_compression_uc
 
     area, _, _ = _section(inputs)
-    section = TubularSection(outer_diameter=inputs["outside_diameter_mm"] / 25.4,
-                             wall_thickness=inputs["wall_thickness_mm"] / 25.4,
+    d, t = inputs["outside_diameter_mm"], inputs["wall_thickness_mm"]
+    diameter, wall = d / 25.4, t / 25.4
+    # Preserve the inclusive API boundary when rounding the two lengths to inches.
+    if d / t <= MAX_DT_RATIO < diameter / wall:
+        wall = math.nextafter(wall, math.inf)
+    section = TubularSection(outer_diameter=diameter, wall_thickness=wall,
                              yield_strength=inputs["yield_strength_mpa"] / MPA_PER_KSI,
                              elastic_modulus=inputs["youngs_modulus_mpa"] / MPA_PER_KSI,
                              effective_length=inputs["effective_length_m"] * 1000 / 25.4)

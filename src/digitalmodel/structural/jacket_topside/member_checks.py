@@ -219,7 +219,7 @@ def _check_dt_ratio(section: TubularSection) -> float:
     """Return D/t, refusing D/t > 300 (Sec. 3.2.3: refer to API Bulletin 2U)."""
     _validate_section(section)
     dt = section.dt_ratio
-    if dt > math.nextafter(MAX_DT_RATIO, math.inf):  # allow one conversion ulp at D/t = 300
+    if dt > MAX_DT_RATIO:
         raise ValueError(
             f"D/t = {dt:.1f} exceeds 300; API RP 2A-WSD Sec. 3.2.3 refers "
             "to API Bulletin 2U, which this module does not implement"

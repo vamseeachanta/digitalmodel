@@ -6,6 +6,7 @@ It applies no factor, limit or default of its own.
 from __future__ import annotations
 
 
+import math
 from typing import Any, Callable, Mapping
 
 from digitalmodel.common.limits import within_limit
@@ -432,8 +433,6 @@ def _lift_factors(code: str, inputs: Mapping[str, Any]):
 
 
 def _split_factors(code: str, inputs: Mapping[str, Any]) -> tuple[float, float, list]:
-    import math
-
     factors, dynamic_name = _lift_factors(code, inputs)
     dynamic = next(f.value for f in factors if f.name == dynamic_name)
     others = math.prod(f.value for f in factors if f.name != dynamic_name)
@@ -453,8 +452,6 @@ def _padeye_run(code: str, inputs: Mapping[str, Any]) -> CodeRun:
 
     dynamic, others, factors = _split_factors(code, inputs)
     if code == "n001" and inputs["num_slings"] > 1:
-        import math
-
         share, angle = inputs["most_loaded_share"], inputs["sling_angle_deg"]
         if share is None or angle is None:
             raise ValueError("multi-sling padeyes require most_loaded_share and sling_angle_deg")
