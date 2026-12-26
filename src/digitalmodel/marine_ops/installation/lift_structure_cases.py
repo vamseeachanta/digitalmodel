@@ -35,8 +35,9 @@ Hand checks (closed form, no solver):
   lumped-buoy proportion wet PW = h_wet / h from the depth of the centre of
   volume, and the buoyancy, weight in water, added mass and drag of a lumped
   row scaled by it (#7305).
-- ``assembly_totals``: mass, displaced volume, submerged weight and centre
-  of mass over a parent buoy and its attached buoys (F01 Manifold block).
+- ``assembly_totals``: mass, displaced volume, submerged weight, centre
+  of mass and inertia over a parent buoy, its attached buoys and the lines
+  with both ends on it (F01 Manifold block: 60 buoys and 30 framework tubes).
 - ``assembly_lumped_hydrodynamics``: fully submerged added mass, Cd x drag
   area and slam area sums over the lumped parts of such an assembly, spar
   parts excluded.
@@ -79,6 +80,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
@@ -114,6 +116,28 @@ def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
 
 def _floats(values: Iterable[Any]) -> list[float]:
     return [float(v) for v in values]
+
+
+# PyYAML (YAML 1.1) reads a number in exponent form without a decimal point
+# or exponent sign, such as ``1e-6`` written by OrcaFlex or ``27e3``, as text.
+_EXPONENT_TEXT = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)[eE][+-]?\d+", re.ASCII)
+
+
+def _yaml_number(value: Any) -> Any:
+    """Return exponent-form text such as ``'1e-6'`` as a float; any other value unchanged.
+
+    Other text stays text, so ``digitalmodel.common.validate`` still refuses it.
+    """
+    if isinstance(value, str) and _EXPONENT_TEXT.fullmatch(value):
+        return float(value)
+    return value
+
+
+def _yaml_numbers(values: Any) -> Any:
+    """Apply :func:`_yaml_number` to each item of a YAML list; any other value unchanged."""
+    if isinstance(values, list):
+        return [_yaml_number(v) for v in values]
+    return values
 
 
 def _sea_state(wave: dict[str, Any]) -> dict[str, Any]:
@@ -280,76 +304,240 @@ def _child_buoy(buoy: dict[str, Any]) -> dict[str, Any]:
 
 
 def _component_volume_m3(buoy: dict[str, Any]) -> float:
+    name = buoy["Name"]
     if buoy["BuoyType"] == "Lumped buoy":
-        return float(buoy["Volume"])
+        return validate.non_negative(f"{name} Volume", _yaml_number(buoy["Volume"]))
     if buoy["BuoyType"] == "Spar buoy":
-        return sum(math.pi / 4.0 * (float(c["CylinderOuterDiameter"]) ** 2
-                                    - float(c["CylinderInnerDiameter"]) ** 2)
-                   * float(c["CylinderLength"]) for c in buoy["Cylinders"])
+        total = 0.0
+        for number, c in enumerate(buoy["Cylinders"], start=1):
+            label = f"{name} cylinder {number}"
+            outer = validate.positive(f"{label} outer diameter",
+                                      _yaml_number(c["CylinderOuterDiameter"]))
+            inner = validate.in_range(f"{label} inner diameter",
+                                      _yaml_number(c["CylinderInnerDiameter"]), 0.0, outer)
+            length = validate.non_negative(f"{label} length", _yaml_number(c["CylinderLength"]))
+            total += math.pi / 4.0 * (outer**2 - inner**2) * length
+        return total
     raise ValueError(f"buoy type {buoy['BuoyType']!r} is not supported")
 
 
-_LINE_END_KEY = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
-                 "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, "
-                 "ConnectionzRelativeTo")
+_LINE_END_COLUMNS = ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ")
 
 
-def _lines_on(source_dir: Path, part_names: set[str]) -> list[str]:
-    """Names of the lines in ``07_lines.yml`` with an end on one of ``part_names``.
+def _line_ends(line: dict[str, Any]) -> list[dict[str, Any]]:
+    """Each end of a line as a dict keyed by OrcaFlex column name (#7665 read).
 
-    An example without a lines file has no lines. A line without the end
-    connection table, or whose table is not a list of ends that each start
-    with the connected object's name, raises ``ValueError``: it cannot be
-    told whether that line hangs on the assembly.
+    OrcaFlex writes the end table under a key listing its columns, which
+    varies between examples, for example ``Connection, ConnectionX,
+    ConnectionY, ConnectionZ, ConnectionAzimuth, ConnectionDeclination,
+    ConnectionGamma, ConnectionReleaseStage, ConnectionzRelativeTo`` (F01) or
+    ``Connection, ConnectionX, ConnectionY, ConnectionZ,
+    ConnectionzRelativeTo`` (L04). The key is the one whose first column is
+    ``Connection``; the columns are read by name. A row may leave out
+    trailing columns (F07 ``Crane wire`` gives 8 of 9), never the first four.
     """
-    if not (source_dir / "includes" / "07_lines.yml").is_file():
-        return []
+    name = line.get("Name")
+    unreadable = f"line {name!r}: end connections are not readable"
+    keys = [k for k in line if isinstance(k, str) and k.split(", ")[0] == "Connection"]
+    if len(keys) != 1:
+        raise ValueError(f"{unreadable}: expected one end table keyed 'Connection, ...', "
+                         f"found {keys}")
+    columns = keys[0].split(", ")
+    missing = [c for c in _LINE_END_COLUMNS if c not in columns]
+    if missing:
+        raise ValueError(f"{unreadable}: end table has no {missing} column")
+    rows = line[keys[0]]
+    if not isinstance(rows, list) or len(rows) != 2:
+        raise ValueError(f"{unreadable}: expected two end rows, got {rows!r}")
+    ends = []
+    for row in rows:
+        if (not isinstance(row, list) or not len(_LINE_END_COLUMNS) <= len(row) <= len(columns)
+                or not isinstance(row[0], str)):
+            raise ValueError(f"{unreadable}: end row {row!r} does not match columns {columns}")
+        ends.append(dict(zip(columns, row)))  # trailing columns left out are absent
+    return ends
+
+
+# A frame line's unstretched length may differ from its end-to-end distance by
+# this fraction (F01: 3.041 m given for a 3.041381 m chord, 1.25e-4).
+_STRAIGHT_LINE_TOLERANCE = 1e-3
+
+
+class _LineNotRead(Exception):
+    """A line on the parent that :func:`_pipe_line` does not model; the text says why."""
+
+
+def _pipe_line(line: dict[str, Any], name: str, ends: list[dict[str, Any]],
+               line_types: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """One line with both ends on the parent, read as a straight homogeneous pipe.
+
+    Raises ``_LineNotRead`` for a feature it does not model and ``TypeError``
+    or ``ValueError`` (``digitalmodel.common.validate``) for a value outside
+    the domain of :func:`assembly_totals`.
+    """
+    if any(end.get("ConnectionzRelativeTo") is not None for end in ends):
+        raise _LineNotRead("z relative to another object")
+    if line.get("ContentsMethod", "Uniform") != "Uniform":
+        raise _LineNotRead("contents not uniform")
+    if any(key.startswith("Attachment") and line[key] for key in line):
+        raise _LineNotRead("attachments")
+    if "Sections" not in line:
+        raise _LineNotRead("no sections with NumberOfSegments")
+    end_a, end_b = (validate.finite_values(
+        f"line {name!r} end {side} position",
+        [_yaml_number(end[c]) for c in _LINE_END_COLUMNS[1:]]).reshape(3).tolist()
+        for side, end in zip("AB", ends))
+    contents_density = validate.non_negative(f"line {name!r} ContentsDensity",
+                                             _yaml_number(line["ContentsDensity"])) * 1000.0
+    span = math.dist(end_a, end_b)
+    sections = []
+    for number, section in enumerate(line["Sections"], start=1):
+        label = f"line {name!r} section {number}"
+        kind = line_types[section["LineType"]]
+        if kind.get("Category") != "Homogeneous pipe":
+            raise _LineNotRead(f"section {number} is not a homogeneous pipe")
+        for layer in ("CoatingThickness", "LiningThickness"):
+            if validate.non_negative(f"{label} {layer}",
+                                     _yaml_number(kind.get(layer, 0.0))) != 0.0:
+                raise _LineNotRead(f"section {number} is coated or lined")
+        outer = validate.positive(f"{label} OD", _yaml_number(kind["OD"]))
+        inner = validate.in_range(f"{label} ID", _yaml_number(kind["ID"]), 0.0, outer,
+                                  high_inclusive=False)
+        density = validate.positive(f"{label} MaterialDensity",
+                                    _yaml_number(kind["MaterialDensity"])) * 1000.0
+        length = validate.positive(f"{label} Length", _yaml_number(section["Length"]))
+        segments = validate.positive(f"{label} NumberOfSegments",
+                                     _yaml_number(section["NumberOfSegments"]))
+        if segments != int(segments):
+            raise ValueError(f"{label}: NumberOfSegments must be a whole number, got {segments!r}")
+        wall = math.pi / 4.0 * (outer**2 - inner**2)
+        sections.append({"line_type": section["LineType"], "length": length,
+                         "segments": int(segments), "wall_m2": wall,
+                         "steel_kg_m": density * wall,
+                         "contents_kg_m": contents_density * math.pi / 4.0 * inner**2,
+                         "outer_m2": math.pi / 4.0 * outer**2})
+    length = sum(s["length"] for s in sections)
+    if span == 0.0 or abs(length - span) > _STRAIGHT_LINE_TOLERANCE * span:
+        raise _LineNotRead(f"not straight: length {length} m, end distance {span} m")
+    direction = [(b - a) / span for a, b in zip(end_a, end_b)]
+    scale = span / length
+    nodes: list[list[float]] = [[0.0, 0.0]]  # per node: arc length, mass
+    for s in sections:
+        step = s["length"] / s["segments"]
+        half = (s["steel_kg_m"] + s["contents_kg_m"]) * step / 2.0
+        for _ in range(s["segments"]):
+            nodes[-1][1] += half
+            nodes.append([nodes[-1][0] + step, half])
+    node_points = [([a + d * arc * scale for a, d in zip(end_a, direction)], m)
+                   for arc, m in nodes]
+    steel_mass = sum(s["steel_kg_m"] * s["length"] for s in sections)
+    contents_mass = sum(s["contents_kg_m"] * s["length"] for s in sections)
+    mass = steel_mass + contents_mass
+    centre = [sum(m * p[axis] for p, m in node_points) / mass for axis in range(3)]
+    inertia = [[0.0] * 3 for _ in range(3)]
+    for p, m in node_points:
+        d = [x - x0 for x, x0 in zip(p, centre)]
+        d2 = sum(v * v for v in d)
+        for i in range(3):
+            for j in range(3):
+                inertia[i][j] += m * ((d2 if i == j else 0.0) - d[i] * d[j])
+    return {"name": name, "line_types": sorted({s["line_type"] for s in sections}),
+            "length_m": length,
+            "steel_volume_m3": sum(s["wall_m2"] * s["length"] for s in sections),
+            "steel_mass_kg": steel_mass, "contents_mass_kg": contents_mass,
+            "mass_kg": mass,
+            "displaced_volume_m3": sum(s["outer_m2"] * s["length"] for s in sections),
+            "centre_of_mass_m": centre,
+            "inertia_about_own_centre_kg_m2": inertia}
+
+
+def _parent_lines(source_dir: Path, parent_name: str,
+                  child_names: set[str]) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
+    """Lines with both ends on the parent buoy, as straight homogeneous pipes (#7665 read).
+
+    Each section's mass per unit length is the pipe wall, rho_s pi/4
+    (OD^2 - ID^2), plus the contents, rho_c pi/4 ID^2; its displaced volume
+    per unit length is pi/4 OD^2 (``docs/domains/orcaflex/reference/
+    line-types-geometry-mass.md``: the outer and inner diameters give the
+    buoyancy and the contents mass, the homogeneous-pipe mass comes from the
+    material density). Each segment's mass goes half to the node at each of
+    its ends (Orcina, "Line theory: Overview": "Each line segment is divided
+    into two halves and the properties (mass, weight, buoyancy, drag etc.) of
+    each half-segment are lumped and assigned to the node at that end of the
+    segment"). The nodes lie on the straight line from end A to end B.
+    Returns the lines read and, as (name, reason) pairs, the lines on the
+    assembly that are not summed (#7675: named, not summed): a line with an
+    end on the parent or a child and the other end elsewhere or on a child,
+    whose weight is shared with another object, and a line with both ends on
+    the parent that is not a straight, uniformly filled, uncoated
+    homogeneous pipe without attachments or z relative to another object.
+    A value outside the domain of :func:`assembly_totals` raises
+    ``TypeError`` or ``ValueError``.
+    """
+    path = source_dir / "includes" / "07_lines.yml"
+    if not path.is_file():
+        return [], []
     lines = (_include(source_dir, "07_lines.yml") or {}).get("Lines") or []
-    found = []
+    held: list[dict[str, Any]] = []
+    not_summed: list[tuple[str, str]] = []
+    line_types: dict[str, dict[str, Any]] | None = None
     for line in lines:
-        ends = line.get(_LINE_END_KEY)
-        if (not isinstance(ends, list) or not ends
-                or not all(isinstance(end, list) and end and isinstance(end[0], str) for end in ends)):
-            raise ValueError(f"line {line.get('Name')!r}: end connections are not readable")
-        if any(end[0] in part_names for end in ends):
-            found.append(str(line["Name"]))
-    return found
+        name = line["Name"]
+        ends = _line_ends(line)
+        owners = [end["Connection"] for end in ends]
+        if not any(o == parent_name or o in child_names for o in owners):
+            continue
+        if not all(o == parent_name for o in owners):
+            not_summed.append((str(name), "an end elsewhere or on a child"))
+            continue
+        if line_types is None:
+            line_types = {t["Name"]: t for t in
+                          _include(source_dir, "05_line_types.yml")["LineTypes"]}
+        try:
+            held.append(_pipe_line(line, name, ends, line_types))
+        except _LineNotRead as gap:
+            not_summed.append((str(name), str(gap)))
+    return held, not_summed
 
 
 def _checked_buoy(b: dict[str, Any], is_parent: bool) -> dict[str, Any]:
     """The numeric inputs of one assembly buoy, each checked with ``validate``."""
     name = b["Name"]
     checked = {
-        "mass_te": validate.non_negative(f"{name} Mass", b["Mass"]),
-        "centre_of_mass_m": validate.finite_values(f"{name} CentreOfMass", b["CentreOfMass"]),
+        "mass_te": validate.non_negative(f"{name} Mass", _yaml_number(b["Mass"])),
+        "centre_of_mass_m": validate.finite_values(f"{name} CentreOfMass", _yaml_numbers(b["CentreOfMass"])),
         "moments_of_inertia_te_m2": validate.non_negative_values(
-            f"{name} MomentsOfInertia", b["MomentsOfInertia"]),
+            f"{name} MomentsOfInertia", _yaml_numbers(b["MomentsOfInertia"])),
     }
     if not is_parent:
-        checked["position_m"] = validate.finite_values(f"{name} InitialPosition", b["InitialPosition"])
-        checked["attitude_deg"] = validate.finite_values(f"{name} InitialAttitude", b["InitialAttitude"])
+        checked["position_m"] = validate.finite_values(f"{name} InitialPosition", _yaml_numbers(b["InitialPosition"]))
+        checked["attitude_deg"] = validate.finite_values(f"{name} InitialAttitude", _yaml_numbers(b["InitialAttitude"]))
     for key, values in checked.items():
         if key != "mass_te" and values.shape != (3,):
             raise ValueError(f"{name} {key} must hold 3 values, got {values.tolist()!r}")
     if b["BuoyType"] == "Lumped buoy":
-        validate.non_negative(f"{name} Volume", b["Volume"])
+        validate.non_negative(f"{name} Volume", _yaml_number(b["Volume"]))
     elif b["BuoyType"] == "Spar buoy":
         for c in b["Cylinders"]:
             for key in ("CylinderOuterDiameter", "CylinderInnerDiameter", "CylinderLength"):
-                validate.non_negative(f"{name} {key}", c[key])
+                validate.non_negative(f"{name} {key}", _yaml_number(c[key]))
     return {k: (v if k == "mass_te" else [float(x) for x in v]) for k, v in checked.items()}
 
 
 def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
-    """Sum mass and displaced volume over a parent buoy and its attached buoys (#7305).
+    """Sum mass and displaced volume over a parent buoy, its attached buoys and its lines (#7305).
 
     For a multi-buoy example such as F01 Manifold block: a parent buoy with
-    lumped and spar child buoys connected to it. Mass is the sum of each
-    buoy's ``Mass`` (te to kg). Displaced volume is the lumped ``Volume`` or,
-    for a spar buoy, sum of pi/4 (OD^2 - ID^2) L over its cylinders. The
-    submerged weight is (M - rho V) g with the example's water density and
-    standard gravity, fully submerged. Only one level of children is read;
-    a child of a child raises ``ValueError``.
+    lumped and spar child buoys connected to it, and lines with both ends on
+    the parent (F01: the 30 framework tubes, Frame 1 to Frame 30). Mass is
+    the sum of each buoy's ``Mass`` (te to kg) and each line's pipe wall and
+    contents mass. Displaced volume is the lumped ``Volume`` or, for a spar
+    buoy, sum of pi/4 (OD^2 - ID^2) L over its cylinders, and pi/4 OD^2 L
+    for a line (see :func:`_parent_lines`). The submerged weight is
+    (M - rho V) g with the example's water density and standard gravity,
+    fully submerged. Only one level of children is read; a child of a child
+    raises ``ValueError``. ``buoy_totals`` and ``line_totals`` split the
+    three sums; ``lines`` gives each line.
 
     The centre of mass (``centre_of_mass_m``, parent buoy axes) is the
     mass-weighted mean of each part's centre of mass. A child's centre of
@@ -357,7 +545,7 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
     ``CentreOfMass`` turned by its ``InitialAttitude``: right-hand turns of
     rotation 1 about Bx, rotation 2 about the new By and rotation 3 about the
     new Bz (``docs/domains/orcaflex/reference/6d-buoys-common-data.md``,
-    "Initial position and attitude").
+    "Initial position and attitude"). A line's mass sits at its nodes.
 
     The inertia (``inertia_kg_m2``, 3 x 3, kg.m2) is about the assembly
     centre of mass in the parent buoy axes. Each part's ``MomentsOfInertia``
@@ -366,28 +554,42 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
     6d-buoys-common-data.md``, "Moments of inertia"). The part tensor is
     turned into the parent axes, R I R^T, and shifted by the parallel-axis
     term m (|d|^2 E - d d^T), with d the part centre of mass less the
-    assembly centre of mass.
+    assembly centre of mass. A line adds its node masses as points.
+
+    Accepted input domain (each value checked with
+    ``digitalmodel.common.validate``; booleans, NumPy booleans, masked
+    entries, NaN, infinities, None, time values, complex values and text
+    are refused with ``TypeError`` or ``ValueError``). The one text form
+    read as a number is an exponent such as ``1e-6`` or ``14.84375e3``,
+    which PyYAML loads as text (F07 Suction anchor, F01 Trapped water):
+
+    - ``source_dir``: a ``str`` or path-like naming an SI example folder;
+      ``parent_name``: a non-empty ``str``, the name of one 6D buoy;
+    - buoy ``Mass`` and lumped ``Volume``: finite, >= 0; the total mass > 0;
+    - spar cylinder OD > 0, 0 <= ID <= OD, length >= 0;
+    - ``CentreOfMass``, ``InitialPosition``, ``InitialAttitude``: 3 finite
+      numbers; ``MomentsOfInertia``: 3 finite numbers >= 0;
+    - water ``Density`` > 0;
+    - parent lines: end positions 3 finite numbers; ``ContentsDensity`` >= 0;
+      homogeneous pipe OD > 0, 0 <= ID < OD, MaterialDensity > 0, no
+      coating or lining; section length > 0, ``NumberOfSegments`` a whole
+      number >= 1. A parent line is read as straight when its total length
+      is within 0.1 % of its end distance; otherwise it is named, not summed.
+
+    Buoy names must be unique. A line's end table is read by column name,
+    whichever OrcaFlex column set it uses (see :func:`_line_ends`); an
+    unreadable table raises ``ValueError``. Lines that touch neither the
+    parent nor a child are skipped. A line with an end on the parent or a
+    child and the other end elsewhere or on a child (a mooring, a crane
+    wire) is not summed: it is named in ``lines_not_summed`` and put first
+    in ``not_established`` with the reason (#7675). So is a line with both
+    ends on the parent that is not read as a straight homogeneous pipe
+    (see :func:`_parent_lines`); the totals then leave it out.
 
     Drag and added mass are not combined here: the OrcaFlex immersion
     scaling of lumped child buoys would be needed. They are listed in
     ``not_established``. :func:`assembly_lumped_hydrodynamics` gives the fully
     submerged sums over the lumped parts.
-
-    Only the buoys are summed. Lines with an end on the parent or on a child
-    (in F01 Manifold block, the 30 framework tubes Frame 1 to Frame 30 on
-    Main Buoy) are named in ``lines_not_summed``, and their mass, volume,
-    centre of mass and inertia are put first in ``not_established``: every
-    total here is then the buoys' total, not the whole assembly's.
-
-    Accepted inputs: ``source_dir`` a ``str`` or ``os.PathLike`` and
-    ``parent_name`` a non-empty ``str``. In ``08_buoys.yml`` each part's
-    ``Mass``, lumped ``Volume`` and cylinder diameters and lengths are real,
-    finite and non-negative; ``CentreOfMass``, ``InitialPosition`` and
-    ``InitialAttitude`` (children) are 3 finite reals and
-    ``MomentsOfInertia`` 3 finite non-negative reals; the total mass is
-    positive; the water ``Density`` is positive. They are checked with
-    ``digitalmodel.common.validate``, which refuses booleans, ``None``,
-    NaN, infinities, text, complex, time and masked values.
     """
     if isinstance(source_dir, bool) or not isinstance(source_dir, (str, os.PathLike)):
         raise TypeError(f"source_dir must be a str or path, got {source_dir!r}")
@@ -399,7 +601,9 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
         raise ValueError("assembly_totals reads SI examples only")
     env = _include(source_dir, "03_environment.yml")["Environment"]
     buoys = _include(source_dir, "08_buoys.yml")["6DBuoys"]
-    names = {b["Name"] for b in buoys}
+    names = [b["Name"] for b in buoys]
+    if len(set(names)) != len(names):
+        raise ValueError("buoy names must be unique")
     if parent_name not in names:
         raise ValueError(f"no buoy named {parent_name!r}")
     children = [b for b in buoys if b["Connection"] == parent_name]
@@ -424,22 +628,45 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
                            "centre_of_mass_m": centre,
                            "inertia_about_own_centre_kg_m2": _turned_tensor(rotation, own)})
         by_type[b["BuoyType"]] = by_type.get(b["BuoyType"], 0) + 1
-    mass = validate.positive("assembly mass_kg", sum(c["mass_kg"] for c in components))
-    volume = sum(c["displaced_volume_m3"] for c in components)
-    rho = validate.positive("Environment Density", env["Density"]) * 1000.0
-    lines = _lines_on(source_dir, {b["Name"] for b in parts})
+    lines, lines_not_summed = _parent_lines(source_dir, parent_name, child_names)
+    rho = validate.positive("Environment Density", _yaml_number(env["Density"])) * 1000.0
+
+    def sums(items: list[dict[str, Any]]) -> dict[str, float]:
+        m = sum(c["mass_kg"] for c in items)
+        v = sum(c["displaced_volume_m3"] for c in items)
+        return {"mass_kg": m, "displaced_volume_m3": v,
+                "submerged_weight_n": (m - rho * v) * STANDARD_GRAVITY}
+
+    buoy_totals = sums(components)
+    line_totals = {"line_count": len(lines),
+                   "length_m": sum(line["length_m"] for line in lines),
+                   "steel_volume_m3": sum(line["steel_volume_m3"] for line in lines),
+                   "steel_mass_kg": sum(line["steel_mass_kg"] for line in lines),
+                   "contents_mass_kg": sum(line["contents_mass_kg"] for line in lines),
+                   **sums(lines)}
+    whole = sums(components + lines)
+    mass = validate.positive("assembly mass_kg", whole["mass_kg"])
+    volume = whole["displaced_volume_m3"]
     not_established = [
         "assembly drag, added mass and slam inputs",
         "immersion dependence of lumped child buoys (OrcaFlex scaling rule not held)",
     ]
     if lines:
+        not_established.append(
+            "rotational inertia of line nodes about their own centres (not stated in Orcina "
+            "'Line theory: Overview'); each line node is a point mass")
+    if lines_not_summed:
+        count = len(lines_not_summed)
+        reasons = "; ".join(f"{n}: {why}" for n, why in lines_not_summed)
         not_established.insert(0, f"mass, displaced volume, centre of mass and inertia of the "
-                                  f"{len(lines)} lines with an end on the assembly "
-                                  f"({', '.join(lines)}): not summed; the totals are the buoys' only")
-    centre_of_mass = [sum(c["mass_kg"] * c["centre_of_mass_m"][axis] for c in components) / mass
+                                  f"{count} line{'s' if count != 1 else ''} with an end on the "
+                                  f"assembly that {'are' if count != 1 else 'is'} not summed "
+                                  f"({reasons})")
+    massive = components + lines
+    centre_of_mass = [sum(c["mass_kg"] * c["centre_of_mass_m"][axis] for c in massive) / mass
                       for axis in range(3)]
     inertia = [[0.0] * 3 for _ in range(3)]
-    for c in components:
+    for c in massive:
         d = [x - x0 for x, x0 in zip(c["centre_of_mass_m"], centre_of_mass)]
         d2 = sum(v * v for v in d)
         for i in range(3):
@@ -451,13 +678,16 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
         "component_count": len(components),
         "components_by_type": by_type,
         "components": components,
+        "lines": lines,
+        "buoy_totals": buoy_totals,
+        "line_totals": line_totals,
         "mass_kg": mass,
         "displaced_volume_m3": volume,
         "water_density_kg_m3": rho,
-        "submerged_weight_n": (mass - rho * volume) * STANDARD_GRAVITY,
+        "submerged_weight_n": whole["submerged_weight_n"],
         "centre_of_mass_m": centre_of_mass,
         "inertia_kg_m2": inertia,
-        "lines_not_summed": lines,
+        "lines_not_summed": [n for n, _ in lines_not_summed],
         "not_established": not_established,
     }
 
