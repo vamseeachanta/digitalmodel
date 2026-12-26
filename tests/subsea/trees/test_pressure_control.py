@@ -326,7 +326,7 @@ def test_fittings_factors_built_to_unity_count_as_unity():
 # Fisher (2013), ch. 3 pp. 3-4–3-5: Fp = [1 + (SK/N2)(Cv/d**2)**2]**-0.5,
 # FLP = [(KI/N2)(Cv/d**2)**2 + 1/FL**2]**-0.5, KI = K1 + KB1, KB = 1 - (d/D)**4,
 # reducer K1 = 0.5(1 - d**2/D**2)**2, K2 = 1.0(1 - d**2/D**2)**2; N2 = 890 for
-# inches (Table 3-2, p. 3-2). Worked example pp. 3-6–3-7 (NPS 3, 4 valves in
+# inches (Table 3-2, p. 3-3). Worked example pp. 3-6 to 3-8 (NPS 3, 4 valves in
 # NPS 8 line, Cv 121, 203, 121.7) reports SK 1.11, 0.84 and Fp 0.90, 0.93, 0.97.
 def test_reducer_coefficients_match_source_example():
     """NPS 3 in NPS 8: 1.5*(55/64)**2 = 4537.5/4096; NPS 4: 1.5*(3/4)**2 = 0.84375."""

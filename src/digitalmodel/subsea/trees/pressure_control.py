@@ -37,7 +37,7 @@ ch. 3 p. 3-4; the source's figures 3-1 and 3-2 give the same factor graphically.
 ``reducer_resistance_coefficient``, ``bernoulli_coefficient``,
 ``piping_geometry_factor`` and ``combined_recovery_factor`` evaluate K1, K2,
 KB, Fp and FLP from fitting coefficients, pp. 3-4–3-5, with N2 = 890 for
-inches (Table 3-2, p. 3-2). Fittings other than short concentric reducers
+inches (Table 3-2, p. 3-3). Fittings other than short concentric reducers
 need caller-supplied K values.
 """
 
@@ -146,7 +146,7 @@ def liquid_critical_pressure_ratio(vapor_pressure_psi: float,
     return 0.96 - 0.28 * math.sqrt(ratio)
 
 
-N2_INCH = 890.0  # Fisher (2013), Table 3-2, p. 3-2: N2 with d in inches.
+N2_INCH = 890.0  # Fisher (2013), Table 3-2, p. 3-3: N2 with d in inches.
 
 
 def _pipe_ratio(valve_size: float, pipe_id: float) -> float:
