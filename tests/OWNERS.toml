@@ -111,6 +111,7 @@ tests = [
   "tests/materials/test_line_pipe.py",
   "tests/materials/test_psl1_example.py",
   "tests/pipelines/test_api_rp_1102.py",
+  "tests/pipelines/test_api_rp_1102_fatigue.py",
   "tests/process_piping/test_bolting.py",
   "tests/process_piping/test_example.py",
   "tests/process_piping/test_line_sizing.py",
