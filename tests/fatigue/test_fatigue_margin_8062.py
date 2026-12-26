@@ -228,3 +228,38 @@ def test_a_single_loop_block_repeats_once_per_pass():
                               mean_stress_correction="none")
     assert r["steady_state_damage_per_block"] == pytest.approx(1e-3, rel=1e-12)
     assert r["repeats_to_failure"] == pytest.approx(1000.0, rel=1e-12)
+
+
+def test_failure_inside_the_first_pass_reports_no_repeat_count():
+    """Extrapolating the affine repeated-block relation backwards gave a negative
+    repeat count once the first pass alone passed unit damage (Codex P2 on #8104)."""
+    r = rainflow_miner_damage([0, 90, -100, 50], 3, 50, ultimate_strength_mpa=100)
+    assert r["damage"] > 1.0
+    assert r["repeats_to_failure"] is None
+    assert any("first pass" in w for w in r["warnings"])
+    assert any("repeats to failure" in n for n in r["not_established"])
+
+
+def test_closure_is_judged_by_the_repeated_damage_not_by_half_cycles():
+    """The kernel leaves residual half cycles even for a block that repeats
+    linearly, so half cycles alone must not mark a block unclosed (Codex P2
+    on #8104). [0, 100, 0] repeats at exactly 1e-3 damage a pass."""
+    r = rainflow_miner_damage([0, 100, 0], 3.0, 1000.0, mean_stress_correction="none")
+    assert r["residual_half_cycles"] == 2
+    assert r["block_closed"] is True
+    assert r["steady_state_damage_per_block"] == pytest.approx(1e-3, rel=1e-12)
+    assert r["repeats_to_failure"] == pytest.approx(1000.0, rel=1e-12)
+    assert not any("does not close" in w for w in r["warnings"])
+
+
+def test_a_long_linear_history_still_reports_its_repeat_count():
+    history = [0, 100] + [0] * 1999
+    r = rainflow_miner_damage(history, 3.0, 1000.0, mean_stress_correction="none")
+    assert r["block_closed"] is True
+    assert r["repeats_to_failure"] == pytest.approx(1000.0, rel=1e-9)
+
+
+def test_an_unclosed_block_is_still_named_as_such():
+    r = rainflow_miner_damage([0, 100, 50], 3.0, 1000.0, mean_stress_correction="none")
+    assert r["block_closed"] is False
+    assert any("does not close" in w for w in r["warnings"])

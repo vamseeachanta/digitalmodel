@@ -57,7 +57,7 @@ _MARIN_KEYS = ("ka", "kb", "kc", "kd", "ke", "kf")
 _CORRECTIONS = ("goodman", "gerber", "none")
 
 
-_REPEAT_SAMPLE_LIMIT = 200_000
+_REPEAT_SAMPLE_LIMIT = 3_000_000
 
 
 def _corrected_range(s: float, sm: float, correction: str, sut: float | None) -> float:
@@ -388,21 +388,29 @@ def rainflow_miner_damage(
     if not cycles:
         warnings.append("no stress cycles in the history")
 
-    # A residual half cycle means the history does not close on itself: repeating
-    # the block pairs residues across passes, so one-pass damage does not scale by
-    # the repeat count. The steady-state damage of a repeated block is then the
-    # marginal damage of one more pass, D(n+1) - D(n), which is constant once the
-    # residue pattern repeats; counting three passes establishes it.
-    block_closed = bool(cycles) and all(c["count"] == 1.0 for c in cycles)
+    # Whether the block closes is decided by the damage of a repeated pass, not by
+    # the presence of a residual half cycle: the kernel leaves residues even for a
+    # history that repeats linearly. The steady-state damage of a repeated block is
+    # the marginal damage of one more pass, D(n+1) - D(n), constant once the residue
+    # pattern repeats; counting three passes establishes it.
     residual_half_cycles = sum(1 for c in cycles if c["count"] == 0.5)
-    per_block = damage if block_closed else None
-    if cycles and not block_closed:
-        if len(history) <= _REPEAT_SAMPLE_LIMIT:
+    per_block = None
+    block_closed = False
+    if cycles:
+        if len(history) * 3 <= _REPEAT_SAMPLE_LIMIT:
             d2 = _damage_of(history * 2, m, a, mean_stress_correction, sut)
             d3 = _damage_of(history * 3, m, a, mean_stress_correction, sut)
             marginal = d3 - d2
             if marginal > 0.0 and math.isclose(marginal, d2 - damage, rel_tol=1e-9):
                 per_block = marginal
+                block_closed = math.isclose(per_block, damage, rel_tol=1e-9)
+                if not block_closed:
+                    warnings.append(
+                        f"the block does not close on itself ({residual_half_cycles} "
+                        "residual half cycle(s) pair across passes): the damage of one "
+                        f"pass, {damage:g}, is not the damage of each pass in a repeated "
+                        f"block, {per_block:g}"
+                    )
             else:
                 warnings.append(
                     "steady-state damage per repeated block not established: the "
@@ -411,20 +419,36 @@ def rainflow_miner_damage(
                 )
         else:
             warnings.append(
-                f"history longer than {_REPEAT_SAMPLE_LIMIT} samples: the repeated-block "
-                "damage is not counted, so no repeat count is reported"
+                f"history longer than {_REPEAT_SAMPLE_LIMIT // 3} samples: the repeated "
+                "block is not counted, so no repeat count is reported"
             )
-        warnings.append(
-            f"{residual_half_cycles} residual half cycle(s) at the ends of the history: "
-            "the block does not close, so the damage of one pass is not the damage of "
-            "each pass in a repeated block"
-        )
 
+    not_established: list[str] = []
     if per_block is not None and per_block > 0.0:
-        # D(n) = per_block n + c, with c from the first pass; failure at D = 1.
-        repeats = (1.0 - (damage - per_block)) / per_block
+        if damage >= 1.0:
+            # The affine relation D(n) = per_block n + c holds at whole passes; it
+            # cannot be read backwards to a fraction of the first pass, and doing so
+            # returned a negative repeat count.
+            repeats = None
+            warnings.append(
+                f"unit damage is reached within the first pass (D = {damage:g}): the "
+                "repeated-block relation holds at whole passes only, so no repeat "
+                "count is reported"
+            )
+            not_established.append(
+                "repeats to failure: failure falls inside the first pass; count the "
+                "history itself to place it"
+            )
+        else:
+            # D(n) = per_block n + c, with c from the first pass; failure at D = 1.
+            repeats = (1.0 - (damage - per_block)) / per_block
     else:
         repeats = None
+        if cycles:
+            not_established.append(
+                "repeats to failure: the steady-state damage per repeated block is "
+                "not established"
+            )
 
     return {
         "inputs": {
@@ -452,6 +476,7 @@ def rainflow_miner_damage(
             "pass, D(3) - D(2), checked against D(2) - D(1)"
         ),
         "warnings": warnings,
+        "not_established": not_established,
         "method_references": list(METHOD_REFERENCES_RAINFLOW),
         "screening_notice": SCREENING_NOTICE,
         "review": {},
