@@ -18,9 +18,11 @@ Drained shape factors (phi > 0), with B'/L' the effective plan ratio:
     sc     = 1 + (B'/L') * Nq/Nc
     sq     = 1 + (B'/L') * tan(phi)
     sgamma = 1 - 0.4 * (B'/L')
-sq and sgamma are the De Beer (1970) factors as modified by Vesic (1973), not
-Brinch Hansen's own set: Brinch Hansen (1970) writes sq = 1 + (B'/L') * sin(phi)
-(Lyamin et al., Table 1; Qureshi et al. 2026, Eqs. 22 and 36; issue #8204).
+sq is Vesic's (1973) form; Brinch Hansen (1970) writes sq = 1 + (B'/L') * sin(phi)
+(Lyamin et al. 2007, Table 1; Qureshi et al. 2026, Eqs. 22 and 36; issue #8204).
+sgamma is given by both Brinch Hansen (1970) and Vesic (1973) (Lyamin et al.
+2007, Table 1). That table also states sgamma >= 0.6; with B'/L' <= 1,
+sgamma = 1 - 0.4 B'/L' >= 0.6 always, so the floor never binds.
 ``_shape_factors`` states the source of each factor.
 
 Load-inclination factors, for a horizontal load H at base level:
@@ -34,7 +36,10 @@ Load-inclination factors, for a horizontal load H at base level:
                ic     = iq - (1 - iq)/(Nc*tan(phi))
 
 References: DNV-RP-C212 (Offshore soil mechanics and geotechnical engineering);
-Brinch Hansen J. (1970) "A revised and extended formula for bearing capacity".
+Brinch Hansen J. (1970) "A revised and extended formula for bearing capacity";
+Lyamin A.V., Salgado R., Sloan S.W. and Prezzi M. (2007) "Two- and
+three-dimensional bearing capacity of footings in sand", Geotechnique, Table 1
+(author copy engineering.purdue.edu/~rodrigo/papers/01.pdf, p. 27).
 """
 
 from __future__ import annotations
@@ -43,11 +48,14 @@ import math
 from dataclasses import dataclass, field
 from typing import Literal
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
-# Label carried in every result. The drained sq and sgamma are Vesic's (1973)
-# forms, not Brinch Hansen's (1970); see ``_shape_factors`` (issue #8204).
-STANDARD = "DNV-RP-C212 / Brinch Hansen (1970); drained sq, sgamma: Vesic (1973)"
+# Label carried in every result. The drained sq is Vesic's (1973) form, not
+# Brinch Hansen's (1970). The drained sgamma = 1 - 0.4 B'/L' is given by both
+# Brinch Hansen (1970) and Vesic (1973) (Lyamin et al. 2007, Table 1), so it
+# needs no separate credit; see ``_shape_factors`` (issue #8204).
+STANDARD = "DNV-RP-C212 / Brinch Hansen (1970); drained sq: Vesic (1973)"
 
 
 @dataclass
@@ -69,18 +77,35 @@ class BearingCapacityResult:
     notes: list[str] = field(default_factory=list)
 
 
-def _validate_finite_inputs(**inputs: float | None) -> None:
-    """Reject Boolean and non-finite inputs before calculator arithmetic."""
+def _validate_finite_inputs(
+    optional: tuple[str, ...] = (), **inputs: float | None
+) -> dict[str, float | None]:
+    """Refuse every input that is not a finite real scalar.
+
+    None is allowed only for a name listed in ``optional``. Every other value
+    must pass ``digitalmodel.common.validate.finite``: a
+    Python or NumPy real (int, float, np.int32, np.float32, Decimal, ...).
+    bool and np.bool_, NaN and infinity, masked values, timedelta, datetime,
+    np.timedelta64, np.datetime64, complex values and text are refused. The
+    error stays a ValueError, as callers of this module expect. Returns each
+    value as a float (None stays None), so Decimal and Fraction inputs mix
+    with float arithmetic.
+    """
+    checked: dict[str, float | None] = {}
     for name, value in inputs.items():
-        if value is not None and (
-            isinstance(value, bool) or not math.isfinite(value)
-        ):
-            raise ValueError(f"{name} must be a finite number")
+        if value is None and name in optional:
+            checked[name] = None
+            continue
+        try:
+            checked[name] = validate.finite(name, value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{name} must be a finite number") from exc
+    return checked
 
 
 def bearing_capacity_factors(phi_deg: float) -> tuple[float, float, float]:
     """Brinch Hansen bearing-capacity factors (Nc, Nq, Ngamma)."""
-    _validate_finite_inputs(phi_deg=phi_deg)
+    phi_deg = _validate_finite_inputs(phi_deg=phi_deg)["phi_deg"]
     if phi_deg < 0.0:
         raise ValueError("friction angle must be non-negative")
     phi = math.radians(phi_deg)
@@ -101,12 +126,11 @@ def _shape_factors(
 
     - sc = 1 + (B'/L') Nq/Nc: source assumed (one secondary source, Qureshi
       et al. 2026, Eqs. 19 and 37).
-    - sq = 1 + (B'/L') tan(phi): Vesic's (1973) form, De Beer (1970) as
-      modified by Vesic (1973). Brinch Hansen (1970) gives
+    - sq = 1 + (B'/L') tan(phi): Vesic's (1973) form. Brinch Hansen (1970) gives
       sq = 1 + (B'/L') sin(phi) (Lyamin et al., Table 1; Qureshi et al.
       2026, Eq. 36); this module does not use that form.
-    - sgamma = 1 - 0.4 B'/L': De Beer (1970) as modified by Vesic (1973)
-      (Lyamin et al., Table 1; Qureshi et al. 2026, Eq. 38).
+    - sgamma = 1 - 0.4 B'/L': given by both Brinch Hansen (1970) and Vesic
+      (1973) (Lyamin et al. 2007, Table 1; Qureshi et al. 2026, Eq. 38).
 
     phi = 0 (undrained, or drained with phi' = 0): sc = 1 + 0.2 B'/L', the
     additive s'c of Brinch Hansen (1970) used as a product (source assumed,
@@ -203,12 +227,24 @@ def mudmat_bearing_capacity(
     the load acts above the base, include its moment in ``moment_knm``. A
     horizontal load above ``sliding_capacity_kn`` cannot be carried: the base
     slides, and the bearing capacity is returned as zero with a note.
+
+    Accepted inputs: every numeric argument is a finite real scalar (Python or
+    NumPy int or float, Decimal, Fraction), checked with
+    ``digitalmodel.common.validate``; only ``undrained_shear_strength_kpa``,
+    ``friction_angle_deg`` and ``interface_friction_angle_deg`` may be None.
+    bool, np.bool_, NaN, infinity, masked values, timedelta, datetime,
+    np.timedelta64, np.datetime64, complex values and text raise ValueError,
+    as does a ``condition`` that is not the text "undrained" or "drained".
     """
     # #5364: refuse NaN and values with no physical meaning.
-    v = float(submerged_unit_weight_kn_m3)
-    if not (math.isfinite(v) and v >= 0):
-        raise ValueError(f"submerged_unit_weight_kn_m3 must be finite and >= 0, got {submerged_unit_weight_kn_m3!r}")
-    _validate_finite_inputs(
+    try:
+        validate.non_negative("submerged_unit_weight_kn_m3", submerged_unit_weight_kn_m3)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            "submerged_unit_weight_kn_m3 must be finite and >= 0, "
+            f"got {submerged_unit_weight_kn_m3!r}"
+        ) from exc
+    checked = _validate_finite_inputs(
         width_b_m=width_b_m,
         length_l_m=length_l_m,
         embedment_depth_m=embedment_depth_m,
@@ -221,7 +257,24 @@ def mudmat_bearing_capacity(
         interface_friction_angle_deg=interface_friction_angle_deg,
         horizontal_load_kn=horizontal_load_kn,
         moment_other_axis_knm=moment_other_axis_knm,
+        optional=(
+            "undrained_shear_strength_kpa",
+            "friction_angle_deg",
+            "interface_friction_angle_deg",
+        ),
     )
+    width_b_m = checked["width_b_m"]
+    length_l_m = checked["length_l_m"]
+    embedment_depth_m = checked["embedment_depth_m"]
+    submerged_unit_weight_kn_m3 = checked["submerged_unit_weight_kn_m3"]
+    vertical_load_kn = checked["vertical_load_kn"]
+    moment_knm = checked["moment_knm"]
+    undrained_shear_strength_kpa = checked["undrained_shear_strength_kpa"]
+    friction_angle_deg = checked["friction_angle_deg"]
+    effective_cohesion_kpa = checked["effective_cohesion_kpa"]
+    interface_friction_angle_deg = checked["interface_friction_angle_deg"]
+    horizontal_load_kn = checked["horizontal_load_kn"]
+    moment_other_axis_knm = checked["moment_other_axis_knm"]
     if width_b_m <= 0.0 or length_l_m <= 0.0:
         raise ValueError("foundation width and length must be positive")
     if width_b_m > length_l_m:
@@ -236,6 +289,8 @@ def mudmat_bearing_capacity(
         raise ValueError("eccentricity_axis must be 'B' or 'L'")
 
     notes: list[str] = []
+    if not isinstance(condition, str):
+        raise ValueError("condition must be 'undrained' or 'drained'")
     condition = condition.strip().lower()
     if condition == "undrained":
         if undrained_shear_strength_kpa is None:

@@ -1,16 +1,20 @@
 """Issue #8204: the drained shape factor sq is Vesic's form, not Brinch Hansen's.
 
-sq = 1 + (B'/L') tan(phi') is listed as Vesic's (1973) form (De Beer 1970 as
-modified by Vesic 1973) by Lyamin et al., Table 1, and Qureshi et al.
-(2026), Eq. 22. Both list Brinch Hansen's (1970) own form as
-1 + (B'/L') sin(phi') (Qureshi et al., Eq. 36). The module keeps the tan form
+sq = 1 + (B'/L') tan(phi') is listed as Vesic's (1973) form by Lyamin et al.
+(2007), Table 1, and Qureshi et al. (2026), Eq. 22. Both list Brinch Hansen's
+(1970) own form as 1 + (B'/L') sin(phi') (Qureshi et al., Eq. 36).
+sgamma = 1 - 0.4 B'/L' is listed by Lyamin et al., Table 1, for both Brinch
+Hansen (1970) and Vesic (1973). The module keeps the tan form
 and states the source of each factor in the ``_shape_factors`` docstring,
 which the atlas fingerprint (ast-v2) ignores, so no atlas is rebuilt.
 """
 
 from __future__ import annotations
 
+import datetime
 import math
+from decimal import Decimal
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -38,7 +42,17 @@ def test_sq_is_attributed_to_vesic_not_brinch_hansen():
     assert "Brinch Hansen (1970) gives sq = 1 + (B'/L') sin(phi)" in doc
     assert "this module does not use that form" in doc
     module_doc = " ".join(mudmat.__doc__.split())
-    assert "not Brinch Hansen's own set" in module_doc
+    assert "not Brinch Hansen's own set" not in module_doc
+
+
+def test_sgamma_is_credited_to_both_authors_and_no_de_beer_row():
+    # Lyamin et al. (2007), Table 1 (manuscript p.27) lists sgamma = 1 - 0.4 B/L
+    # for Brinch Hansen (1970) and Vesic (1973) alike, and has no De Beer row.
+    shared = "given by both Brinch Hansen (1970) and Vesic (1973)"
+    for doc in (mudmat.__doc__, _shape_factors.__doc__, mudmat.__doc__.split("STANDARD")[0]):
+        assert "De Beer" not in " ".join((doc or "").split())
+    assert shared in " ".join(mudmat.__doc__.split())
+    assert shared in " ".join(_shape_factors.__doc__.split())
 
 
 def test_sq_hand_value_phi_32_b_over_l_two_thirds():
@@ -84,10 +98,88 @@ def _undrained(width, length):
     pytest.param(lambda: _drained(2.0, 3.0, np.int32(32)), id="drained-int32"),
     pytest.param(lambda: _undrained(2.0, 2.0), id="undrained"),
 ])
-def test_result_standard_names_vesic_shape_factors(result):
-    # Issue #8204 item 4: the result label no longer credits the drained sq
-    # and sgamma to Brinch Hansen (1970); the label is the same for every
-    # condition because it describes the whole module's factor set.
-    label = "DNV-RP-C212 / Brinch Hansen (1970); drained sq, sgamma: Vesic (1973)"
+def test_result_standard_credits_vesic_for_drained_sq_only(result):
+    # Issue #8204 item 4: the label credits only the drained sq to Vesic
+    # (1973). sgamma = 1 - 0.4 B'/L' is given by both Brinch Hansen (1970) and
+    # Vesic (1973) (Lyamin et al. 2007, Table 1), so it carries no separate
+    # credit. The label is the same for every condition: it describes the
+    # module's whole factor set.
+    label = "DNV-RP-C212 / Brinch Hansen (1970); drained sq: Vesic (1973)"
     assert result().standard == label
     assert mudmat.STANDARD == label
+
+
+_NUMERIC = (
+    "width_b_m", "length_l_m", "embedment_depth_m", "submerged_unit_weight_kn_m3",
+    "vertical_load_kn", "moment_knm", "friction_angle_deg", "effective_cohesion_kpa",
+    "interface_friction_angle_deg", "horizontal_load_kn", "moment_other_axis_knm",
+)
+_NOT_REAL = [
+    True, np.True_, np.False_, float("nan"), float("inf"), np.float32("nan"),
+    np.ma.masked, np.ma.array(2.0, mask=True), np.timedelta64(2, "s"),
+    np.timedelta64(2), np.datetime64("2026-01-01"), datetime.timedelta(seconds=2),
+    datetime.datetime(2026, 1, 1), 2 + 0j, np.complex128(2), "2", "2.0 m",
+]
+
+
+def _drained_kwargs():
+    return dict(
+        width_b_m=2.0, length_l_m=3.0, embedment_depth_m=1.0, condition="drained",
+        submerged_unit_weight_kn_m3=8.0, vertical_load_kn=1000.0,
+        friction_angle_deg=32.0,
+    )
+
+
+@pytest.mark.parametrize("bad", _NOT_REAL, ids=lambda b: f"{type(b).__name__}:{b!r}")
+@pytest.mark.parametrize("name", _NUMERIC)
+def test_every_numeric_input_refuses_values_that_are_not_finite_reals(name, bad):
+    # The PR touches mudmat_bearing_capacity, so its whole input domain is
+    # checked with digitalmodel.common.validate. np.bool_ used to pass:
+    # friction_angle_deg=np.True_ gave q_ult 4.478 kPa, as if phi = 1 deg.
+    kwargs = _drained_kwargs()
+    kwargs[name] = bad
+    with pytest.raises(ValueError):
+        mudmat_bearing_capacity(**kwargs)
+
+
+@pytest.mark.parametrize("name", [
+    "width_b_m", "length_l_m", "embedment_depth_m", "submerged_unit_weight_kn_m3",
+    "vertical_load_kn", "moment_knm", "effective_cohesion_kpa",
+    "horizontal_load_kn", "moment_other_axis_knm",
+])
+def test_required_numeric_input_refuses_none(name):
+    kwargs = _drained_kwargs()
+    kwargs[name] = None
+    with pytest.raises(ValueError):
+        mudmat_bearing_capacity(**kwargs)
+
+
+@pytest.mark.parametrize("condition", [None, 1, b"drained", "", "drainedx"])
+def test_condition_must_be_known_text(condition):
+    kwargs = _drained_kwargs()
+    kwargs["condition"] = condition
+    with pytest.raises(ValueError):
+        mudmat_bearing_capacity(**kwargs)
+
+
+@pytest.mark.parametrize("value", [
+    np.int32(2), np.int64(2), np.float32(2.0), Decimal("2"), Fraction(2), 2,
+])
+def test_numpy_and_exact_reals_give_the_float_result(value):
+    # B = 2 m given as int32, Decimal or Fraction gives the same q_ult as 2.0;
+    # Decimal used to fail in the eccentricity arithmetic (Decimal - float).
+    expected = mudmat_bearing_capacity(**_drained_kwargs()).q_ult_kpa
+    for name in ("width_b_m",):
+        kwargs = _drained_kwargs()
+        kwargs[name] = value
+        assert mudmat_bearing_capacity(**kwargs).q_ult_kpa == pytest.approx(
+            expected, rel=1e-12)
+    kwargs = _drained_kwargs()
+    kwargs["moment_knm"] = value * 50
+    assert mudmat_bearing_capacity(**kwargs).q_ult_kpa > 0.0
+
+
+@pytest.mark.parametrize("bad", [np.True_, np.timedelta64(2), np.ma.masked, None, "2"])
+def test_bearing_capacity_factors_refuses_values_that_are_not_finite_reals(bad):
+    with pytest.raises(ValueError):
+        mudmat.bearing_capacity_factors(bad)

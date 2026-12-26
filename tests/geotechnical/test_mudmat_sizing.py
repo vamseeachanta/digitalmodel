@@ -47,7 +47,7 @@ def test_selection_and_full_trace_match_independent_arithmetic(sizing, inputs):
         assert row.bearing_pass is (width >= 2)
         assert row.sliding_pass is (width >= 2)
         assert row.standard == (
-            "DNV-RP-C212 / Brinch Hansen (1970); drained sq, sgamma: Vesic (1973)"
+            "DNV-RP-C212 / Brinch Hansen (1970); drained sq: Vesic (1973)"
         )
 
 
