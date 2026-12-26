@@ -318,6 +318,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_thermal_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_wave_loads_module_report.py": (
+        "renders the wave_loads analysis under docs/reports/modules/wave_loads, "
+        "not docs/api; tests/reporting/test_wave_loads_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_alt_fuel_ship_sizing_module_report.py": (
         "renders the alt_fuel_ship_sizing analysis under docs/reports/modules/alt_fuel_ship_sizing, "
         "not docs/api; tests/reporting/test_alt_fuel_ship_sizing_module_report.py verifies "
