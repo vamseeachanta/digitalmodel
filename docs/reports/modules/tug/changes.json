@@ -3,5 +3,10 @@
     "change": "Initial module report for #7113: public API inventory of the bollard pull, towline and fendering core, a synthetic worked example checked against hand calculations, input fix F1 (bollard_pull and escort_force accepted NaN, inf and booleans), open findings F2 and F3.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Recomputed on the module's current air density, 0.001222 t/m3 (DNV-OS-C301, April 2011, Ch. 2 Sec. 1 B101; it was 0.00122): tow wind force 9.952 to 9.969 t and required pull 22.176 to 22.197 t. No other value changes.",
+    "date": "2026-12-26",
+    "revision": "B"
   }
 ]

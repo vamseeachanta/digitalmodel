@@ -31,6 +31,7 @@ _LINE_TYPE_FIELDS = {
     "drag_coefficient": "Cd",
     "added_mass_coefficient": "Ca",
     "axial_drag_coefficient": "Cd",
+    "axial_added_mass_coefficient": "Ca",
     "contact_diameter": "OuterContactDiameter",
     "allowable_tension": "AllowableTension",
     "stress_od": "StressOD",
@@ -48,6 +49,7 @@ _CELL_FIELDS = {
     "drag_coefficient": ("Cd", 0, 3),
     "axial_drag_coefficient": ("Cd", 2, 3),
     "added_mass_coefficient": ("Ca", 0, 3),
+    "axial_added_mass_coefficient": ("Ca", 2, 3),
 }
 
 
@@ -289,6 +291,9 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
     if len(end_rows) != 2:
         raise ValueError("Riser fallback requires exactly two end connections")
     for row, end in zip(end_rows, (typed_line.end_a, typed_line.end_b), strict=True):
+        if end.type.value == "line":
+            # The fallback holds one line; a line-to-line end is not rendered (#7296).
+            raise ValueError("Riser fallback does not render a line-to-line end connection")
         name = {"anchor": "Anchored", "fixed": "Fixed", "free": "Free"}.get(
             end.type.value, end.name
         )

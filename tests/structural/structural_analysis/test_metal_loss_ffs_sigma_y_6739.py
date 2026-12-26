@@ -9,6 +9,7 @@ corroded plate under transverse compression reads as a full pass. Numbers are
 unchanged.
 """
 
+import dataclasses
 import math
 
 import numpy as np
@@ -123,3 +124,56 @@ def test_numpy_integer_inputs_accepted():
 def test_max_acceptable_loss_refuses_non_real_fca(bad):
     with pytest.raises((TypeError, ValueError)):
         max_acceptable_loss(PLATE, STEEL_S355, 100.0, fca_mm=bad)
+
+
+
+# After-merge read of #6885: Poisson's ratio kept a chained range check, so a
+# bool passed as nu = 0 although the module says the material properties it
+# uses refuse bool. MaterialProperties itself accepts False (math.isfinite).
+def _material(nu):
+    material = dataclasses.replace(STEEL_S355)
+    material.poissons_ratio = nu  # bypass __post_init__ for out-of-range values
+    return material
+
+
+def _panel():
+    stiffener = StiffenerGeometry(web_height=200.0, web_thickness=10.0,
+                                  flange_width=0.0, flange_thickness=0.0,
+                                  spacing=800.0, section_type="flatbar")
+    return StiffenedPanelGeometry(plate_length=2400.0, plate_thickness=12.0,
+                                  stiffener=stiffener)
+
+
+ROUTES = {
+    "uniform": lambda m: assess_plate_uniform_loss(
+        PLATE, m, metal_loss_mm=2.0, sigma_x=100.0, tau=30.0),
+    "local": lambda m: assess_plate_local_loss(
+        PLATE, m, metal_loss_mm=2.0, patch_length_mm=600.0,
+        patch_width_mm=400.0, sigma_x=100.0, tau=30.0),
+    "panel": lambda m: assess_panel_uniform_loss(
+        _panel(), m, metal_loss_mm=2.0, sigma_x=100.0),
+    "max_loss": lambda m: max_acceptable_loss(PLATE, m, 100.0),
+}
+
+
+@pytest.mark.parametrize("route", sorted(ROUTES))
+@pytest.mark.parametrize("bad", [False, np.bool_(False), True, np.bool_(True)],
+                         ids=repr)
+def test_bool_poissons_ratio_refused(route, bad):
+    with pytest.raises(TypeError):
+        ROUTES[route](_material(bad))
+
+
+@pytest.mark.parametrize("route", sorted(ROUTES))
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -1.0, 0.5000001, None,
+                                 "0.3", 0.3 + 0j], ids=repr)
+def test_bad_poissons_ratio_refused(route, bad):
+    with pytest.raises((TypeError, ValueError)):
+        ROUTES[route](_material(bad))
+
+
+@pytest.mark.parametrize("nu", [np.int64(0), np.float32(0.0), np.float64(0.5)],
+                         ids=repr)
+def test_numeric_poissons_ratio_is_a_value(nu):
+    got = ROUTES["uniform"](_material(nu)).utilization
+    assert got == ROUTES["uniform"](_material(float(nu))).utilization

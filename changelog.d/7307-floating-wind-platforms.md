@@ -1,0 +1,1 @@
+- Add a cited floating wind reference-platform catalogue (`data/floating_wind_platforms/`, IEA 15 MW VolturnUS-S and NREL 5 MW OC4-DeepCwind), a solver-neutral case generator and an OrcaFlex modular-generator bridge with a 12-case worked matrix (`floating_wind/platform_cases.py`, part of #7307).

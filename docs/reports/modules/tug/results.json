@@ -58,9 +58,9 @@
   },
   "required_bp": {
     "current_t": 5.226045591512,
-    "required_t": 22.17621978772,
+    "required_t": 22.19661411198,
     "wave_drift_t": 2.5625,
-    "wind_t": 9.952430238665
+    "wind_t": 9.968745698072
   },
   "snapback_kj": 2451.6625,
   "towline": {

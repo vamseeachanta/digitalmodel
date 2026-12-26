@@ -1,0 +1,38 @@
+# Sources of the cited values in data.json (value_sources). Values listed in
+# example_inputs are illustrative choices and have no source.
+schema_version: 1
+sources:
+  M01:
+    publisher: National Renewable Energy Laboratory (NREL)
+    title: MoorPy 1.3.0, moorpy/library/MoorProps_default.yaml (old default line-property coefficients)
+    edition_or_date: "1.3.0 (PyPI wheel moorpy-1.3.0-py3-none-any.whl)"
+    url: https://pypi.org/project/MoorPy/1.3.0/
+    locators: {chain: "lineProps.chain (R4 grade studless chain), lines 58-70"}
+    sha256: "4f0b8d9b10eb1a7def04709350e8bc4a7afa6f4461f40cb0d2b4a4e700732cac"
+    retrieved: "2026-12-25"
+    licence: BSD-3-Clause
+  M02:
+    publisher: National Renewable Energy Laboratory (NREL)
+    title: MoorPy 1.3.0, moorpy/helpers.py, getLineProps
+    edition_or_date: "1.3.0 (PyPI wheel moorpy-1.3.0-py3-none-any.whl)"
+    url: https://pypi.org/project/MoorPy/1.3.0/
+    locators: {rho: "getLineProps signature, default rho=1025.0 kg/m3, line 625"}
+    sha256: "8ac9c719d05e88a1e709cb9c2e110721f4414ff2c847bd39325a34c399f48199"
+    retrieved: "2026-12-25"
+    licence: BSD-3-Clause
+  S01:
+    publisher: digitalmodel (this repository)
+    title: data/scr_configurations, row a05-semisub-flexjoint (values of the public Orcina A05 "Catenary with semisub" model, converted to SI; see that catalogue's sources.yml, citation orcina-a05-semisub)
+    edition_or_date: "catalogue schema_version 1"
+    url: https://github.com/vamseeachanta/digitalmodel/tree/main/data/scr_configurations
+    locators: {row: "records[id=a05-semisub-flexjoint]"}
+    retrieved: "2026-12-25"
+    licence: "Numbers only; Orcina publishes no licence for the example files (docs/domains/orcaflex/examples/catalog/orcina_examples_catalogue.md, Licence)"
+  S02:
+    publisher: Orcina Ltd
+    title: "OrcaFlex example A05, Steel catenary riser systems: A05 Catenary with semisub (modular YAML held in this repository)"
+    edition_or_date: "Model file written by OrcaFlex 11.5e; converted to modular YAML on 2026-01-18"
+    url: https://www.orcina.com/resources/examples/?key=a
+    locators: {files: "docs/domains/orcaflex/examples/modular/A05/A05 Catenary with semisub/includes/03_environment.yml, 05_line_types.yml, 06_vessels.yml, 07_lines.yml"}
+    retrieved: "2026-12-25"
+    licence: "Numbers only; Orcina publishes no licence for the example files (docs/domains/orcaflex/examples/catalog/orcina_examples_catalogue.md, Licence)"

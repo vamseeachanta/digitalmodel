@@ -1,0 +1,1 @@
+- `installation.pipelay.integrity.minimum_route_radius` takes passive lateral soil resistance and a safety factor on the tension (#7834).

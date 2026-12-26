@@ -1,0 +1,1 @@
+- Plate face stress reader for the stiffened deck patch; the plate bay-centre stress converges within 2 % from per_bay 8 to 16, not on the (2, 4, 8) ladder (#6788).

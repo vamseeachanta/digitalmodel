@@ -40,14 +40,14 @@ def assert_hand_values(data):
     assert data["escort"]["exceeds_bollard_pull"] is True
     # H3: wind, current and drift in kN over g; required = sum / 0.8.
     req = data["required_bp"]
-    wind = 0.5 * 0.00122 * 20**2 * 400 / G
+    wind = 0.5 * 0.001222 * 20**2 * 400 / G
     current = 0.5 * 1.025 * 1**2 * 100 / G
     drift = 1.025 * 20 * (0.5 * 2) ** 2 / 8
     assert req["wind_t"] == pytest.approx(wind, **EXACT)
     assert req["current_t"] == pytest.approx(current, **EXACT)
     assert req["wave_drift_t"] == pytest.approx(drift, **EXACT)
     assert req["required_t"] == pytest.approx((wind + current + drift) / 0.8, **EXACT)
-    assert req["required_t"] == pytest.approx(22.176, abs=5e-4)
+    assert req["required_t"] == pytest.approx(22.197, abs=5e-4)
     # H4: K = 2.625 - 43.5 g / 1600 (200 < T_b < 1000 kN); DNV 2010 3.64 - 0.8 x 43.5/50; ABS 2.
     k = 2.625 - 43.5 * G / 1600
     tl = data["towline"]

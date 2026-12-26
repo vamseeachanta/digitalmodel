@@ -29,7 +29,11 @@ SPEC = kit.ReportSpec(
               "Initial module report for #7113: public API inventory of the bollard pull, "
               "towline and fendering core, a synthetic worked example checked against hand "
               "calculations, input fix F1 (bollard_pull and escort_force accepted NaN, inf and "
-              "booleans), open findings F2 and F3."}],
+              "booleans), open findings F2 and F3."},
+             {"revision": "B", "date": "2026-12-26", "change":
+              "Recomputed on the module's current air density, 0.001222 t/m3 (DNV-OS-C301, "
+              "April 2011, Ch. 2 Sec. 1 B101; it was 0.00122): tow wind force 9.952 to 9.969 t "
+              "and required pull 22.176 to 22.197 t. No other value changes."}],
     readme_intro=("inventories the bollard pull, towline and fendering API of\n"
                   "`src/digitalmodel/tug`, works one synthetic example against independent\n"
                   "hand calculations and records fix F1 and open findings F2 and F3. All\n"
@@ -137,10 +141,10 @@ def sections(data):
             ("Snap-back", "load 50 t, length 100 m, MBL 100 t, elongation at break 0.2", "Synthetic"),
             ("Berthing", "10 000 t, 0.2 m/s, C_m = 1.5, C_e = 0.7, C_s = 1.0, fender rated 300 kJ", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[B] BP = factor × power; escort F = ½ ρ V² A C; wind F = ½ ρ_air V² Σ C_s C_h A (DNV-OS-C301, 2012, Ch. 2 Sec. 1 B101); current F = ½ ρ V² A C_D (DNV-RP-H103, 2011, 3.2.4.1); zero-speed wave drift F = ρ g B (R Hs)²/8 (DNV-RP-H103, 2011, 7.2.6.4); required pull = Σ F / efficiency; one tonne-force is 9.80665 kN. [T] Required MBL = BP × dynamic factor × K(BP), with K from the cited class rule; snap-back U = F²/(2k), k = MBL g/(L ε). [F] Berthing E = ½ M V² C_m C_e C_s; utilisation E/E_rated.</p>",
+        "<p>[B] BP = factor × power; escort F = ½ ρ V² A C; wind F = ½ ρ_air V² Σ C_s C_h A (DNV-OS-C301, April 2011, Ch. 2 Sec. 1 B101); current F = ½ ρ V² A C_D (DNV-RP-H103, 2011, 3.2.4.1); zero-speed wave drift F = ρ g B (R Hs)²/8 (DNV-RP-H103, 2011, 7.2.6.4); required pull = Σ F / efficiency; one tonne-force is 9.80665 kN. [T] Required MBL = BP × dynamic factor × K(BP), with K from the cited class rule; snap-back U = F²/(2k), k = MBL g/(L ε). [F] Berthing E = ½ M V² C_m C_e C_s; utilisation E/E_rated.</p>",
         "<p>[H1] 0.0145 × 3000 = 43.500 t; astern 0.95 × 43.5 = 41.325 t; transverse 1.00 × 43.5 = 43.500 t.</p>"
         "<p>[H2] V = 10 × 0.514444 = 5.14444 m/s; q = ½ × 1025 × 5.14444² = 13 563.4 Pa; steering = q × 100 × 1.6/9806.65 = 221.294 t; braking = q × 100 × 0.9/9806.65 = 124.478 t. The steering force exceeds the 43.5 t bollard pull.</p>"
-        "<p>[H3] Wind = ½ × 0.00122 × 20² × 400/9.80665 = 9.952 t; current = ½ × 1.025 × 1² × 100/9.80665 = 5.226 t; drift = 1.025 × 9.80665 × 20 × 1²/8/9.80665 = 2.563 t; required = (9.952 + 5.226 + 2.563)/0.8 = 22.176 t.</p>"
+        "<p>[H3] Wind = ½ × 0.001222 × 20² × 400/9.80665 = 9.969 t; current = ½ × 1.025 × 1² × 100/9.80665 = 5.226 t; drift = 1.025 × 9.80665 × 20 × 1²/8/9.80665 = 2.563 t; required = (9.969 + 5.226 + 2.563)/0.8 = 22.197 t.</p>"
         "<p>[H4] T_b = 43.5 × 9.80665 = 426.589 kN, inside 200–1000 kN, so K = 2.625 − 426.589/1600 = 2.358; MBL = 43.5 × 2.358 = 102.590 t. DNV 2010: 3.64 − 0.8 × 43.5/50 = 2.944. ABS 2014: 2.000.</p>"
         "<p>[H5] With g = 9806.65 N per tonne-force, U = F² L ε/(2 MBL g) = (50 g)² × 100 × 0.2/(2 × 100 g) = 250 g J = 2451.663 kJ.</p>"
         "<p>[H6] E = ½ × 10⁷ × 0.2² × 1.5 × 0.7 × 1.0/1000 = 210.000 kJ; utilisation 210/300 = 0.700.</p>",
@@ -152,7 +156,7 @@ def sections(data):
         "<p>F3 (open, not changed). <code>snapback_recoil_energy</code> tests <code>math.isfinite</code> only, so <code>True</code> is read as 1 t; the rest of the package refuses booleans through <code>_number</code>.</p>"
         "<p>NOT_EVALUATED: the class-rule factors against the publisher copies (the module's rule register cites rule, edition and clause); escort lift and drag coefficients against model tests; the girting, wet-tow and emissions modules; physical validation against measured tug performance.</p>",
         "<p>F2 should be resolved by citing a source for each factor. F3 should be fixed with the shared <code>_number</code> check and a regression test.</p>",
-        f"<ul><li>[B] {kit.source_link(PACKAGE + '/bollard_pull.py')} and {kit.source_link(PACKAGE + '/constants.py')}: DNV-OS-C301 (2012) Ch. 2 Sec. 1 B101; DNV-RP-H103 (April 2011) 3.2.4.1, 7.2.6.3–7.2.6.4, Table 7-1.</li>"
+        f"<ul><li>[B] {kit.source_link(PACKAGE + '/bollard_pull.py')} and {kit.source_link(PACKAGE + '/constants.py')}: DNV-OS-C301 (April 2011) Ch. 2 Sec. 1 B101; DNV-RP-H103 (April 2011) 3.2.4.1, 7.2.6.3–7.2.6.4, Table 7-1.</li>"
         f"<li>[T] {kit.source_link(PACKAGE + '/towline.py')}: DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3] (July 2020); DNV ship rules Pt.5 Ch.7 Sec.2 D104 Table D1 (January 2010); ABS Rules for Steel Vessels Under 90 m (2014) 5-11-1/9.3.</li>"
         f"<li>[F] {kit.source_link(PACKAGE + '/fendering.py')}: berthing energy and fender height.</li>"
         f"<li>[I] {kit.source_link(PACKAGE + '/_inputs.py')}: shared scalar input check.</li>"
