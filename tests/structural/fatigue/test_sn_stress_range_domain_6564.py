@@ -7,6 +7,7 @@ range in MPa, scalar or array.
 """
 
 import datetime
+from decimal import Decimal
 
 import numpy as np
 import pandas as pd
@@ -25,7 +26,7 @@ def _curves():
         "power_law_no_limit": PowerLawSNCurve(name="P", A=1e12, m=3),
         "power_law_limit": PowerLawSNCurve(name="L", A=1e12, m=3, fatigue_limit=20.0),
         "bilinear": BilinearSNCurve(name="B", A1=1e12, m1=3, A2=1e16, m2=5,
-                                    transition_cycles=1e7),
+                                    transition_cycles=1e6),
     }
 
 
@@ -44,6 +45,13 @@ BAD = [
     1 + 2j,
     "100",
     "abc",
+    bytearray(b"100"),
+    memoryview(b"100"),
+    [bytearray(b"100")],
+    [[np.ma.array([100], mask=[True])]],
+    Decimal("-1e-400"),
+    np.array([Decimal("-1e-400")], dtype=object),
+    1e308,  # even the final life underflows
     datetime.timedelta(seconds=1),
     np.datetime64("2026-01-01"),
     np.timedelta64(1, "s"),
@@ -67,7 +75,7 @@ BAD = [
 @pytest.mark.parametrize("value", BAD, ids=repr)
 def test_bad_stress_range_is_refused(name, value):
     curve = _curves()[name]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="stress_range"):
         curve.get_allowable_cycles(value)
 
 
@@ -96,3 +104,37 @@ def test_stress_exactly_on_fatigue_limit_is_infinite_life():
     # Limit built from decimal input the way callers build it: 0.1 * 200.
     curve = PowerLawSNCurve(name="L", A=1e12, m=3, fatigue_limit=20.0)
     assert curve.get_allowable_cycles(0.1 * 200) == np.inf
+
+
+@pytest.mark.parametrize("values", [[100, 50], (100, 50), pd.Series([100, 50], dtype="Int32")])
+def test_bilinear_numeric_sequences_keep_both_segments(values):
+    # The two synthetic lines intersect at 100 MPa and 1e6 cycles.
+    curve = _curves()["bilinear"]
+    assert curve.transition_stress == pytest.approx(100)
+    assert curve.get_allowable_cycles(curve.transition_stress) == pytest.approx(1e6)
+    np.testing.assert_allclose(curve.get_allowable_cycles(values), [1e6, 3.2e7])
+
+
+@pytest.mark.parametrize("name", CURVES)
+def test_large_stress_keeps_representable_life(name):
+    # S**-3 alone underflows. A/S**3 still fits in a float.
+    expected = 1.458814e-318 if name == "dnv_d_two_slope" else 1e-318
+    cycles = _curves()[name].get_allowable_cycles(1e110)
+    assert cycles == pytest.approx(expected, rel=1e-5, abs=0)
+
+
+@pytest.mark.parametrize("name", ["dnv_d_two_slope", "bilinear"])
+def test_uncapped_overflow_is_not_infinite_life(name):
+    with pytest.raises(ValueError, match="stress_range"):
+        _curves()[name].get_allowable_cycles(1e-100)
+
+
+def test_dnv_d_air_both_segments_and_knee():
+    # DNV-RP-C203 (2011), Table 2-1. Hand values for 10**12.164 / 100**3
+    # and 10**15.606 / 50**5, with the first line at the 1e7-cycle knee.
+    curve = get_dnv_curve("D")
+    assert curve.knee_stress == pytest.approx(52.6421154541)
+    np.testing.assert_allclose(
+        curve.get_allowable_cycles([100, curve.knee_stress, 50]),
+        [1458814.260275, 1e7, 12916652.574963], rtol=1e-10,
+    )

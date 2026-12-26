@@ -89,6 +89,41 @@ class SNCurveBase(ABC):
         return f"{self.__class__.__name__}(name='{self.name}')"
 
 
+def _stress_ranges(values: StressCycles) -> np.ndarray:
+    """Check the original inputs before conversion can hide bytes or masks."""
+    def check_container(item):
+        if isinstance(item, (bytearray, memoryview)) or np.ma.is_masked(item):
+            raise ValueError("stress_range must contain unmasked real numbers")
+        if isinstance(item, (list, tuple)):
+            for cell in item:
+                check_container(cell)
+
+    check_container(values)
+    stress = validate.non_negative_values("stress_range", values)
+    # Extended precision and Decimal values can round to signed zero, which
+    # would silently turn a nonzero range into infinite life.
+    raw = np.asarray(values)
+    if raw.dtype.kind == "O" or raw.dtype.itemsize > stress.itemsize:
+        if np.any((stress == 0) & (raw != 0)):
+            raise ValueError("stress_range is too small to represent")
+    return stress
+
+
+def _segment_cycles(stress: np.ndarray, A: float, m: float, cap: float = np.inf) -> np.ndarray:
+    """Evaluate A / S**m for positive ranges, preserving representable extremes."""
+    with np.errstate(over="ignore", under="ignore"):
+        factor = stress ** (-m)
+        cycles = A * factor
+        # A can bring a subnormal or overflowing intermediate back into range.
+        retry = (factor < np.finfo(float).tiny) | ~np.isfinite(factor)
+        if retry.any():
+            cycles[retry] = np.exp(np.log(A) - m * np.log(stress[retry]))
+        cycles = np.minimum(cycles, cap)
+    if np.any((cycles <= 0) | ~np.isfinite(cycles)):
+        raise ValueError("stress_range gives an unrepresentable cycle count")
+    return cycles
+
+
 class PowerLawSNCurve(SNCurveBase):
     """
     Single-slope power law S-N curve: N = A * S^(-m)
@@ -176,10 +211,11 @@ class PowerLawSNCurve(SNCurveBase):
         ``stress_range`` is a finite, non-negative real range in MPa, scalar
         or array; zero gives infinite life. NaN, infinities, negatives,
         booleans, None, complex, masked, time and text values are refused
-        (``ValueError``) rather than read as infinite life or failure (#6564).
+        (``ValueError``). The range and the resulting life above the
+        fatigue limit must fit in a float after any cycle cap (#6564).
         """
         self._validate_citations()
-        S = validate.non_negative_values("stress_range", stress_range)
+        S = _stress_ranges(stress_range)
 
         # Handle scalar input
         if S.ndim == 0:
@@ -193,18 +229,15 @@ class PowerLawSNCurve(SNCurveBase):
             N = np.full_like(S, np.inf)
             upper = S >= self.knee_stress
             lower = (S > 0) & ~upper
-            N[upper] = self.A * S[upper] ** (-self.m)
-            N[lower] = self.A2 * S[lower] ** (-self.m2)
+            N[upper] = _segment_cycles(S[upper], self.A, self.m)
+            N[lower] = _segment_cycles(S[lower], self.A2, self.m2)
             return float(N[0]) if scalar_input else N
 
         N = np.zeros_like(S)
 
         # Above fatigue limit
         above_limit = S > self.fatigue_limit
-        N[above_limit] = self.A * (S[above_limit] ** (-self.m))
-
-        # Apply cutoff
-        N = np.minimum(N, self.cutoff_cycles)
+        N[above_limit] = _segment_cycles(S[above_limit], self.A, self.m, self.cutoff_cycles)
 
         # Below fatigue limit - infinite life
         N[S <= self.fatigue_limit] = np.inf
@@ -334,21 +367,21 @@ class BilinearSNCurve(SNCurveBase):
         ``stress_range`` has the domain of ``PowerLawSNCurve.get_allowable_cycles``:
         a finite, non-negative real range in MPa, else ``ValueError`` (#6564).
         """
-        S = validate.non_negative_values("stress_range", stress_range)
+        S = _stress_ranges(stress_range)
         N = np.zeros_like(S)
 
         # High stress regime (low cycle)
         high_stress = S > self.transition_stress
-        N[high_stress] = self.A1 * (S[high_stress] ** (-self.m1))
+        N[high_stress] = _segment_cycles(S[high_stress], self.A1, self.m1)
 
         # Low stress regime (high cycle)
         low_stress = (S <= self.transition_stress) & (S > self.fatigue_limit)
-        N[low_stress] = self.A2 * (S[low_stress] ** (-self.m2))
+        N[low_stress] = _segment_cycles(S[low_stress], self.A2, self.m2)
 
         # Below fatigue limit
         N[S <= self.fatigue_limit] = np.inf
 
-        return N if isinstance(stress_range, np.ndarray) else float(N)
+        return N if S.ndim or isinstance(stress_range, np.ndarray) else float(N)
 
     def get_stress_range(self, cycles: StressCycles) -> StressCycles:
         """Calculate stress range for given cycles"""
