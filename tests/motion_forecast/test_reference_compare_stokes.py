@@ -17,6 +17,9 @@ drift that grows with lead on top of a constant bound-harmonic floor. The
 table in ``motion_forecast/docs/reference-compare.md`` comes from this test.
 """
 
+import re
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -27,6 +30,9 @@ OMEGA0 = 2.0 * np.pi / 10.0                 # 10 s linear period
 K = OMEGA0**2 / GRAVITY                     # deep-water wavenumber
 T = np.arange(0.0, 300.0, 0.05)
 EDGES = np.arange(0.0, 301.0, 30.0)         # 3 whole linear periods per bin
+KAS = (0.05, 0.1, 0.2)
+DOC = (Path(__file__).resolve().parents[2] / "src" / "digitalmodel"
+       / "motion_forecast" / "docs" / "reference-compare.md")
 
 
 def _stokes_case(ka):
@@ -48,12 +54,16 @@ def _hand_nrmse(a1, h2, h3, d_omega):
     return np.sqrt(4.0 * mean_sin2 + (h2**2 + h3**2) / a1**2)
 
 
-@pytest.mark.parametrize("ka", [0.05, 0.1, 0.2])
+@pytest.mark.parametrize("ka", KAS)
 def test_stokes_reference_error_matches_hand_formula(ka):
     fc, ref, a1, h2, h3, d_omega = _stokes_case(ka)
     res = error_vs_lead(fc, ref, 0.0, 0.0, T, lead_edges=EDGES)
     hand = _hand_nrmse(a1, h2, h3, d_omega)
-    # Cross terms between harmonics do not average out exactly over a bin.
+    # The hand formula is the slowly varying part of the squared error only;
+    # the terms at about twice the wave frequency and above, and the cross
+    # terms between harmonics, do not average out exactly over a bin. This is
+    # one combined bound, |diff| <= 0.01 + 0.01 |hand|; the separate measured
+    # gaps quoted in the docs are checked in the docs-sentence test below.
     np.testing.assert_allclose(res["nrmse"], hand, rtol=0.01, atol=0.01)
     rising = np.diff(hand) > 0                      # until drift reaches pi
     assert np.all(np.diff(res["nrmse"])[rising] > 0)
@@ -64,7 +74,50 @@ def test_stokes_first_bin_hand_value():
     # ka = 0.1: floor^2 = (0.05^2 + 0.00375^2) / 1.00125^2 = 0.002508;
     # drift d_omega = 0.005 * 0.6283 = 0.003142 rad/s, so over 0-30 s
     # 4 <sin^2(d_omega t/2)> ~ <(d_omega t)^2> = (0.003142 * 30)^2 / 3 = 0.002961;
-    # nrmse = sqrt(0.002508 + 0.002961) = 0.0740.
+    # nrmse = sqrt(0.002508 + 0.002961) = 0.0740 by hand. The computed value
+    # is 0.0715: the 0.0025 gap is the cross term between the harmonics,
+    # which does not average out over one bin, and abs = 0.004 covers it.
     fc, ref, *_ = _stokes_case(0.1)
     res = error_vs_lead(fc, ref, 0.0, 0.0, T, lead_edges=EDGES)
     assert res["nrmse"][0] == pytest.approx(0.0740, abs=0.004)
+
+
+def _computed_and_hand(ka):
+    fc, ref, a1, h2, h3, d_omega = _stokes_case(ka)
+    res = error_vs_lead(fc, ref, 0.0, 0.0, T, lead_edges=EDGES)
+    return res["nrmse"], _hand_nrmse(a1, h2, h3, d_omega)
+
+
+def test_doc_tolerance_sentence_matches_measured_gaps():
+    # The docs page states two bounds that must both hold: a largest absolute
+    # gap and a largest relative gap between the computed and hand values.
+    text = " ".join(DOC.read_text(encoding="utf-8").split())
+    m = re.search(r"agree with that formula within ([0-9.]+) absolute"
+                  r"[^.]*?([0-9.]+) % relative", text)
+    assert m, "tolerance sentence not found in the docs page"
+    stated_abs, stated_rel = float(m.group(1)), float(m.group(2)) / 100.0
+    gaps = [_computed_and_hand(ka) for ka in KAS]
+    max_abs = max(np.max(np.abs(r - h)) for r, h in gaps)
+    max_rel = max(np.max(np.abs(r - h) / h) for r, h in gaps)
+    assert max_abs <= stated_abs, (max_abs, stated_abs)
+    assert max_rel <= stated_rel, (max_rel, stated_rel)
+    # The stated bounds are the measured gaps rounded up, not loose limits.
+    assert stated_abs - max_abs < 0.001, (max_abs, stated_abs)
+    assert stated_rel - max_rel < 0.001, (max_rel, stated_rel)
+    # "Both gaps are largest in the first two bins."
+    for r, h in gaps:
+        assert np.argmax(np.abs(r - h)) in (0, 1)
+        assert np.argmax(np.abs(r - h) / h) in (0, 1)
+
+
+def test_doc_table_matches_computed_values():
+    # The Stokes table is the first table of the "## Result" section.
+    section = DOC.read_text(encoding="utf-8").split("## Result", 1)[1]
+    section = section.split("\n## ", 1)[0]
+    rows = [ln for ln in section.splitlines()
+            if re.match(r"\| \d+–\d+ \|", ln)]
+    table = np.array([[float(c) for c in ln.strip("|").split("|")[1:]]
+                      for ln in rows])
+    assert table.shape == (len(EDGES) - 1, len(KAS))
+    computed = np.column_stack([_computed_and_hand(ka)[0] for ka in KAS])
+    np.testing.assert_allclose(table, computed, rtol=0, atol=0.0005)
