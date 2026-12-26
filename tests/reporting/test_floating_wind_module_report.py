@@ -990,10 +990,62 @@ def test_report_records_revision_aa_flexible_body():
     for key in ("f42_nan_mass", "f42_no_parts", "f43_negative_steps", "f43_boolean_rotation"):
         assert fb[key].startswith("ValueError: "), key
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AA"
-    assert changes[-1]["change"].startswith("Adds fowt_flexible_body")
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["AA"].startswith("Adds fowt_flexible_body")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AA</td>" in text
     assert "F43, fixed (revision AA)" in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision AA adds `fowt_flexible_body`" in readme
+
+
+OPERATIONAL = {"name": "operational", "hs_m": 3.0, "tp_s": 10.0, "steady_load_kN": 1500.0}
+
+
+def assert_revision_ab(data):
+    """Revision AB: the trade-space margins name their one sea state (#7660 read)."""
+    assert data["inputs"]["tradespace"]["load_case"] == "operational"
+    assert data["tradespace"]["load_case"] == OPERATIONAL
+    # Revision C used two sea states; the trade space uses only the first.
+    assert [c["tp_s"] for c in data["inputs"]["load_cases"]] == [10.0, 14.0]
+
+
+def test_committed_revision_ab_records_tradespace_load_case():
+    assert_revision_ab(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_ab():
+    assert_revision_ab(builder().calculate())
+
+
+def test_wrong_revision_ab_load_case_fails_oracle():
+    data = builder().calculate()
+    data["tradespace"]["load_case"] = dict(OPERATIONAL, tp_s=14.0)
+    with pytest.raises(AssertionError):
+        assert_revision_ab(data)
+
+
+def test_report_states_tradespace_sea_state():
+    """Section 2, H15 and the Table 5d caption say the margins are Tp 10 s only."""
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    sec2 = text[text.index("<p>Revision H adds the trade space."):]
+    sec2 = sec2[:sec2.index("</p>")]
+    h15 = text[text.index("<p>[H15] Trade space."):]
+    h15 = h15[:h15.index("</p>")]
+    cap = text[text.index("Table 5d. Spar sweep"):]
+    cap = cap[:cap.index("</p>")]
+    for part in (sec2, h15, cap):
+        assert "operational sea state only" in part or "operational load case only" in part
+        assert "Hs 3 m, Tp 10 s" in part
+        assert "Tp 14 s" in part
+    assert "<td>AB</td>" in text
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "AB"
+    assert "Revision AB states" in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
+def test_tradespace_load_case_must_name_one_case(monkeypatch):
+    mod = builder()
+    monkeypatch.setitem(mod.INPUTS["tradespace"], "load_case", "storm")
+    with pytest.raises(ValueError, match="storm"):
+        mod.tradespace_load_case()

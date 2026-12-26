@@ -652,6 +652,7 @@
         110.0,
         130.0
       ],
+      "load_case": "operational",
       "objectives": [
         [
           "steel_mass_t",
@@ -1185,6 +1186,12 @@
       "motion",
       "motion"
     ],
+    "load_case": {
+      "hs_m": 3.0,
+      "name": "operational",
+      "steady_load_kN": 1500.0,
+      "tp_s": 10.0
+    },
     "records": [
       {
         "GM_m": 17.88273871282282,
