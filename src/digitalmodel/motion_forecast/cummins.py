@@ -27,7 +27,7 @@ import numpy as np
 
 from digitalmodel.common import validate
 
-from .models import DOF_NAMES, MotionForecast, WaveForecast
+from .models import DOF_NAMES, ROTATION_DOFS, MotionForecast, WaveForecast
 from .reconstruct import wavenumber
 
 
@@ -209,6 +209,11 @@ def simulate_cummins_coupled(
     return x
 
 
+def _to_forecast_units(dof: str, x: np.ndarray) -> np.ndarray:
+    """Solver output to the MotionForecast convention: rotations rad -> deg."""
+    return np.rad2deg(x) if dof in ROTATION_DOFS else x
+
+
 def _excitation_force(forecast: WaveForecast, force_rao, dofs: tuple, dt: object,
                       asset_location: object):
     """Excitation force of each DOF in ``dofs`` at the asset, on the forecast grid.
@@ -272,6 +277,8 @@ def cummins_forecast(
     metre of wave amplitude); ``dof`` one of ``DOF_NAMES``;
     ``asset_location`` two finite numbers (m); ``mass``, ``a_inf``,
     ``stiffness``, ``kernel`` and ``dt`` as in :func:`simulate_cummins`.
+    A rotation is solved in radians and returned in degrees, as
+    :class:`MotionForecast` holds rotations.
     """
     if dof not in DOF_NAMES:
         raise ValueError(f"unknown dof {dof!r}; expected one of {DOF_NAMES}")
@@ -280,7 +287,7 @@ def cummins_forecast(
     force = force[:, 0]
     x = simulate_cummins(mass, a_inf, stiffness, kernel, dt, force)
     return MotionForecast(
-        t=t, dof={dof: x}, origin_time=t0, horizon=horizon,
+        t=t, dof={dof: _to_forecast_units(dof, x)}, origin_time=t0, horizon=horizon,
         metadata={"method": "cummins", "starts_at_rest": True, "force": force,
                   "asset_location": (float(loc[0]), float(loc[1])),
                   "n_components": len(forecast.components)},
@@ -299,9 +306,10 @@ def cummins_forecast_coupled(
     passes them to :func:`simulate_cummins_coupled`. Row and column ``j`` of
     ``mass``, ``a_inf``, ``stiffness`` and ``kernel`` belong to ``dofs[j]``.
     The body starts at rest at ``origin_time`` (``starts_at_rest`` in
-    metadata). Results carry the units of the caller's matrices and force
-    RAO (for example radians for a rotation solved in N m and N m/rad);
-    no conversion to degrees is applied.
+    metadata). The matrices and force RAO are in consistent SI units, with
+    rotations in radians (moments in N m, rotational stiffness in N m/rad);
+    rotations in the returned :class:`MotionForecast` are converted to
+    degrees, its unit convention.
 
     Accepted input: ``dofs`` a non-empty sequence of distinct names from
     ``DOF_NAMES`` (not a bare string); ``forecast``, ``force_rao``,
@@ -323,7 +331,7 @@ def cummins_forecast_coupled(
                                                     asset_location)
     x = simulate_cummins_coupled(mass, a_inf, stiffness, kernel, dt, force)
     return MotionForecast(
-        t=t, dof={name: x[:, j] for j, name in enumerate(names)},
+        t=t, dof={name: _to_forecast_units(name, x[:, j]) for j, name in enumerate(names)},
         origin_time=t0, horizon=horizon,
         metadata={"method": "cummins_coupled", "starts_at_rest": True,
                   "force": {name: force[:, j] for j, name in enumerate(names)},

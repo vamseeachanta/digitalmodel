@@ -78,7 +78,9 @@ def test_coupled_forecast_matches_frequency_domain_amplitude_and_phase():
     tail = res.t > 200.0
     for j, name in enumerate(("heave", "pitch")):
         expected = abs(x[j]) * np.cos(w * res.t + np.angle(x[j]))
-        assert np.max(np.abs(res.dof[name][tail] - expected[tail])) < 0.005 * abs(x[j])
+        if name == "pitch":
+            expected = np.rad2deg(expected)
+        assert np.max(np.abs(res.dof[name][tail] - expected[tail])) < 0.005 * np.max(np.abs(expected))
     assert res.metadata["method"] == "cummins_coupled" and res.metadata["starts_at_rest"]
     assert res.metadata["dofs"] == ("heave", "pitch")
     # Excitation force recorded per DOF: heave amplitude a |H| = 6 N.
@@ -93,7 +95,9 @@ def _steady_error(dt, dx=50.0, w=0.8):
     f = 2.0 * np.array([HF["heave"], HF["pitch"]]) * np.exp(1j * (0.3 - wavenumber(w) * dx))
     x = np.linalg.solve(z, f)
     tail = res.t > 200.0
-    return [np.max(np.abs(res.dof[n][tail] - abs(x[j]) * np.cos(w * res.t[tail] + np.angle(x[j]))))
+    unit = {"heave": 1.0, "pitch": 180.0 / np.pi}
+    return [np.max(np.abs(res.dof[n][tail] / unit[n]
+                          - abs(x[j]) * np.cos(w * res.t[tail] + np.angle(x[j]))))
             / abs(x[j]) for j, n in enumerate(("heave", "pitch"))]
 
 
@@ -148,8 +152,9 @@ def test_dof_order_follows_the_matrices():
     ba = cummins_forecast_coupled(fc, _ForceRAO(), ("pitch", "heave"), mass=p @ M @ p,
                                   a_inf=p @ A_INF @ p, stiffness=p @ C @ p,
                                   kernel=p[None] @ kern @ p[None], dt=dt)
-    for name in ("heave", "pitch"):
-        assert np.max(np.abs(ab.dof[name] - ba.dof[name])) < 1e-12
+    for name in ("heave", "pitch"):  # pitch in degrees: tolerance scales with it
+        assert np.max(np.abs(ab.dof[name] - ba.dof[name])) < 1e-12 * max(
+            1.0, np.max(np.abs(ab.dof[name])))
 
 
 @pytest.mark.parametrize("dofs, err", [
@@ -188,3 +193,22 @@ def test_other_bad_inputs_refused():
     with pytest.raises(ValueError, match="force RAO for pitch"):
         cummins_forecast_coupled(_forecast(horizon=1.0), _NanPitch(),
                                  ("heave", "pitch"), **kw)
+
+
+def test_rotations_returned_in_degrees():
+    # MotionForecast holds rotations in degrees; the solver works in radians.
+    # A free unit inertia under a unit moment gives 0.5 t^2 rad, so
+    # 0.5 rad = 28.6479 deg at t = 1 s. Heave keeps metres.
+    class _Unit:
+        def H(self, dof, omega, heading):
+            return 1.0
+
+    fc = WaveForecast([WaveComponent(0.0, 1.0, 0.0, 0.0)], horizon=1.0)
+    res = cummins_forecast_coupled(fc, _Unit(), ("heave", "pitch"), mass=np.eye(2),
+                                   a_inf=np.zeros((2, 2)), stiffness=np.zeros((2, 2)),
+                                   kernel=np.zeros((1, 2, 2)), dt=0.1)
+    assert res.dof["heave"][-1] == pytest.approx(0.5, rel=1e-9)
+    assert res.dof["pitch"][-1] == pytest.approx(28.6479, abs=1e-4)
+    one = cummins_forecast(fc, _Unit(), "roll", mass=1.0, a_inf=0.0, stiffness=0.0,
+                           kernel=[0.0], dt=0.1)
+    assert one.dof["roll"][-1] == pytest.approx(28.6479, abs=1e-4)
