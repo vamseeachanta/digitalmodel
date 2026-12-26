@@ -189,7 +189,9 @@ def de_waard_milliams_co2(
     )
 
 
-# NORSOK M-506 rev. 2 (June 2005), Table 1: K_t at the tabulated temperatures.
+# NORSOK M-506 Rev. 2 (June 2005), clause 5.2. Coefficients and pH branches
+# checked against NeqSim NorsokM506Rev2.java, blob
+# 6fb6544a1c22f6aaee252643efb4638d5654653a. Official tables unchecked.
 _M506_KT = {
     5.0: 0.42, 15.0: 1.59, 20.0: 4.762, 40.0: 8.927, 60.0: 10.695,
     80.0: 9.949, 90.0: 6.250, 120.0: 7.770, 150.0: 5.203,
@@ -241,7 +243,8 @@ def _m506_rate_at(t: float, f_co2: float, ph: float, shear_pa: float) -> float:
 
 def norsok_m506_co2(
     temperature_c: float,
-    co2_partial_pressure_bar: float,
+    *,
+    co2_fugacity_bar: float,
     ph: float = 4.5,
     wall_shear_stress_Pa: float = 10.0,
 ) -> CO2CorrosionResult:
@@ -253,29 +256,28 @@ def norsok_m506_co2(
     Between tabulated temperatures the rate is interpolated linearly
     between the rates at the temperatures above and below (clause 5.2).
 
-    The CO2 input is used directly as the fugacity f_CO2 (no fugacity
-    coefficient, M-506 Eq. 4, is applied). pH and wall shear stress are
-    inputs; the M-506 pH and shear-stress prediction models are not
-    implemented. Issue #5789.
+    Supply CO2 fugacity by keyword. For partial pressure p in bar and
+    fugacity coefficient phi, pass co2_fugacity_bar=phi * p (Eq. 4).
+    The caller supplies both pH and wall shear stress.
 
-    Table 2 pH intervals share their endpoints (for example pH 4.6 from 5
-    to 40 degC). At a shared endpoint this implementation uses the upper
-    interval's function. The precedence is the implementation's choice;
-    no M-506 rule for it has been confirmed (open-6). At 20 degC,
-    f_CO2 1 bar, S 19 Pa and pH 4.6 this gives 4.7822 mm/y, against
-    4.7880 mm/y from the lower line. No extrapolation: inputs outside the
-    ranges below raise ValueError.
+    The independent comparator is NeqSim NorsokM506Rev2.java (#5789).
+    Agreement with the official Rev. 2 tables is not established, especially
+    for high-temperature branches and shared pH endpoints (open-6).
+    No later edition was checked.
+
+    At shared pH endpoints this implementation follows NeqSim and uses
+    the upper interval. At 20 degC, f_CO2 1 bar, S 19 Pa and pH 4.6 this
+    gives 4.7822 mm/y, against 4.7880 mm/y from the lower line.
+
+    Non-real inputs, including booleans and text, raise TypeError.
+    Nonfinite and out-of-range values raise ValueError.
 
     Parameters
     ----------
     temperature_c : float
         Temperature [°C], 5 to 150 (M-506 Table 3 range).
-    co2_partial_pressure_bar : float
-        CO2 fugacity f_CO2 [bar], 0.1 to 10 bar (0.01 to 1 MPa, the
-        published application range of the 2005 model; the 2005 table
-        itself has not been inspected). Supply the fugacity (partial
-        pressure x fugacity coefficient, M-506 Eq. 4); the value is used
-        as given, with no correction.
+    co2_fugacity_bar : float
+        CO2 fugacity [bar], 0.1 to 10, used without further correction.
     ph : float
         Solution pH, 3.5 to 6.5 (M-506 Table 3 range).
     wall_shear_stress_Pa : float
@@ -289,21 +291,12 @@ def norsok_m506_co2(
         because the function is not given the partial pressure or the
         fugacity coefficient.
     """
-    T = float(temperature_c)
-    if not 5.0 <= T <= 150.0:
-        raise ValueError(f"temperature_c={T} outside NORSOK M-506 range 5 to 150 degC")
-    if not 3.5 <= ph <= 6.5:
-        raise ValueError(f"ph={ph} outside NORSOK M-506 range 3.5 to 6.5")
-    f_co2 = float(co2_partial_pressure_bar)
-    if not 0.1 <= f_co2 <= 10.0:  # also rejects NaN and both infinities
-        raise ValueError(
-            f"co2_partial_pressure_bar (fugacity)={f_co2} outside NORSOK M-506 "
-            "range 0.1 to 10 bar"
-        )
-    if not 1.0 <= wall_shear_stress_Pa <= 150.0:
-        raise ValueError(
-            f"wall_shear_stress_Pa={wall_shear_stress_Pa} outside NORSOK M-506 range 1 to 150 Pa"
-        )
+    T = _v.in_range("temperature_c", temperature_c, 5.0, 150.0)
+    f_co2 = _v.in_range("co2_fugacity_bar", co2_fugacity_bar, 0.1, 10.0)
+    ph = _v.in_range("ph", ph, 3.5, 6.5)
+    wall_shear_stress_Pa = _v.in_range(
+        "wall_shear_stress_Pa", wall_shear_stress_Pa, 1.0, 150.0
+    )
 
     temps = sorted(_M506_KT)
     if T in _M506_KT:

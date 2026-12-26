@@ -201,14 +201,16 @@ Historical local, unreproduced evidence: the separate cp-g2-6 inverse API lifeti
 
 ### PR #5897 check (separate from the 2026-10-15 record)
 
-The regression-21 and regression-22 rows above are the 2026-10-15 offline record at BASE `e5e2e60f118c5deecb0771abfb0490ac222dad57`, and their line citations refer to that revision. In that record regression-21 was XFAIL: the old linear K_t ramp gave 0.8258 mm/y against an expected 4.762 mm/y at 5 % relative tolerance (lower bound 4.5239 mm/y), and regression-22 ran at S = 10 Pa. PR #5897 (branch `desk/dmone14-feed-4`, #5789) replaces the model with NORSOK M-506 rev. 2 Tables 1 and 2 and changes both nodes; this paragraph records that check without overwriting the historical rows.
+The regression-21 and regression-22 rows above are the 2026-10-15 offline record at BASE `e5e2e60f118c5deecb0771abfb0490ac222dad57`, and their line citations refer to that revision. In that record regression-21 was XFAIL: the old linear K_t ramp gave 0.8258 mm/y against an expected 4.762 mm/y at 5 % relative tolerance (lower bound 4.5239 mm/y), and regression-22 ran at S = 10 Pa. PR #5897 (branch `desk/dmone14-feed-4`, #5789) uses the NORSOK M-506 Rev. 2 model and changes both nodes.
 
 | Node | 2026-10-15 record (BASE) | PR #5897 check |
 |---|---|---|
 | regression-21 `test_20c_1bar_ph4_6_19pa_published_point` | XFAIL: 0.8258 mm/y against 4.762 mm/y, 5 % relative | PASS: 4.7822 mm/y (4.762 x 1.004248, upper pH interval at the 4.6 endpoint), 1e-4 mm/y absolute |
 | regression-22 `test_pco2_exponent_0_62_is_the_published_one` | PASS at S = 10 Pa, 40 degC, pH 4.5 | PASS at S = 19 Pa (shear term 1), 40 degC, pH 4.5: 24.9053 / 5.9744 = 4.168670 against 10^0.62 = 4.168694, 2e-3 relative |
 
-PR check run, 2026-12-23, code and tests of commit `a8ae77605f` on that branch, same `uv run --no-sources` dependency arguments, `PYTHONPATH=src`, `-n 8`: `python -m pytest tests/cathodic_protection/ tests/specialized/cathodic_protection/` gave 4034 collected / 4023 passed / 3 failed / 8 skipped / 0 XFAIL. The three failures are in `tests/cathodic_protection/test_report_adapters.py` (report wording) and fail identically at the PR base `f7f8d9db24` with this change removed; they are not caused by the M-506 change. The independent-source question in open-6 remains open: the 4.7822 mm/y point is recomputed from the rev. 2 tables as transcribed, and the rev. 2 PDF has not been read in this repository.
+PR check run, 2026-12-23, code and tests of commit `a8ae77605f` on that branch, same `uv run --no-sources` dependency arguments, `PYTHONPATH=src`, `-n 8`: `python -m pytest tests/cathodic_protection/ tests/specialized/cathodic_protection/` gave 4034 collected / 4023 passed / 3 failed / 8 skipped / 0 XFAIL. The three failures are in `tests/cathodic_protection/test_report_adapters.py` (report wording) and fail identically at the PR base `f7f8d9db24` with this change removed; they are not caused by the M-506 change.
+
+The 4.7822 mm/y hand calculation agrees with NeqSim `NorsokM506Rev2.java` (blob `6fb6544a1c22f6aaee252643efb4638d5654653a`). Agreement with the official Rev. 2 tables is not established (open-6), especially for high-temperature branches and shared pH endpoints. No later edition was checked.
 
 The execution harness reads all Python fences, honors existing not-runnable markers, and checks router keys, without supplying an independent numeric oracle. [tests/cathodic_protection/test_worked_examples.py:L49-L69] [tests/cathodic_protection/test_worked_examples.py:L82-L104]
 
