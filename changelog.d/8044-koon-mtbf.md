@@ -1,0 +1,1 @@
+- Added `koon_mtbf`, the repairable k-out-of-n MTBF of Kuo and Zuo (2003) eq. (7.131), and pinned the cooling screen failure frequency against it (part of #8044).
