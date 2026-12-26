@@ -1,0 +1,124 @@
+source_type: workshop_benchmark
+source_description: >-
+  DTMB 5415 (US Navy combatant) main particulars and test conditions,
+  transcribed cell by cell from the SIMMAN 2008 "Geometry and Conditions"
+  page. Full scale and the five tested model conditions are separate rows.
+  No resistance data are held here: towing-tank CT for DTMB 5415 is not
+  established in the repository (issue 7715).
+extracted_date: "2026-12-25"
+legal_scan_passed: true
+category: "marine"
+subcategory: "calm_water_resistance"
+
+citations:
+  simman2008_5415_geometry:
+    title: "SIMMAN 2008, US Navy Combatant DTMB 5415, Geometry and Conditions"
+    url: "http://www.simman2008.dk/5415/5415_geometry.htm"
+    locator: "table 'Ship data for: 5415', rows Main particulars to Service speed"
+    retrieved: "2026-12-25"
+    sha256: "aca6721c187222ae86a7d94413ad41075606f109a219fea953daf734850615bf"
+
+# Page notes kept with the data:
+# - The scale row spans the three MARIN-built model columns with 35.480;
+#   INSEAN is 24.830 and IIHR 46.588. The "Model built by" header row is
+#   misaligned in the page markup; the scale and Lpp rows fix the mapping.
+# - The INSEAN and IIHR columns repeat the FORCE speeds 0.86, 1.75, 2.57 m/s
+#   and the FORCE Fn 0.138, 0.280, 0.410. On their own Lpp these cannot both
+#   hold. Both are recorded as stated; tests keep the counterexample.
+# - Full-scale speeds are stated in knots, model speeds in m/s.
+# - "TBD" and "n.a." cells are recorded as not_established with value null.
+
+conditions:
+  full_scale:
+    tested_at: "n.a."
+    values:
+      scale: {value: 1.000, provenance: stated}
+      lpp_m: {value: 142.00, provenance: stated}
+      lwl_m: {value: 142.18, provenance: stated}
+      bwl_m: {value: 19.06, provenance: stated}
+      t_m: {value: 6.15, provenance: stated}
+      displacement_m3: {value: 8424.4, provenance: stated}
+      wetted_surface_no_rudder_m2: {value: 2972.6, provenance: stated}
+      cb: {value: 0.507, provenance: stated}
+      cm: {value: 0.821, provenance: stated}
+      lcb_pct_lpp_fwd_positive: {value: -0.683, provenance: stated}
+      rudder_wetted_surface_each_m2: {value: 30.8, provenance: stated}
+      rudder_lateral_area_each_m2: {value: 15.4, provenance: stated}
+      lcg_m: {value: -0.652, provenance: stated}
+      speeds_kn: {value: [18.0, 30.0], provenance: stated}
+      froude_numbers: {value: [0.248, 0.413], provenance: stated}
+  marin_free:
+    tested_at: "MARIN (free)"
+    values:
+      scale: {value: 35.480, provenance: stated}
+      lpp_m: {value: 4.002, provenance: stated}
+      lwl_m: {value: 4.007, provenance: stated}
+      bwl_m: {value: 0.537, provenance: stated}
+      t_m: {value: 0.173, provenance: stated}
+      displacement_m3: {value: 0.189, provenance: stated}
+      wetted_surface_no_rudder_m2: {value: 2.361, provenance: stated}
+      cb: {value: 0.507, provenance: stated}
+      cm: {value: 0.821, provenance: stated}
+      lcb_pct_lpp_fwd_positive: {value: -0.683, provenance: stated}
+      speeds_m_s: {value: [1.56, 2.59], provenance: stated}
+      froude_numbers: {value: [0.248, 0.413], provenance: stated}
+  force_pmm_appended:
+    tested_at: "FORCE (PMM app)"
+    values:
+      scale: {value: 35.480, provenance: stated}
+      lpp_m: {value: 4.002, provenance: stated}
+      lwl_m: {value: 4.008, provenance: stated}
+      bwl_m: {value: 0.538, provenance: stated}
+      t_m: {value: 0.172, provenance: stated}
+      displacement_m3: {value: 0.188, provenance: stated}
+      wetted_surface_no_rudder_m2: {value: 2.424, provenance: stated}
+      cb: {value: 0.507, provenance: stated}
+      cm: {value: 0.821, provenance: stated}
+      lcb_pct_lpp_fwd_positive: {value: -0.652, provenance: stated}
+      speeds_m_s: {value: [1.56, 2.59], provenance: stated}
+      froude_numbers: {value: [0.248, 0.413], provenance: stated}
+  force_pmm_bare:
+    tested_at: "FORCE (PMM bare), BEC (CMT bare)"
+    values:
+      scale: {value: 35.480, provenance: stated}
+      lpp_m: {value: 4.002, provenance: stated}
+      lwl_m: {value: 4.008, provenance: stated}
+      bwl_m: {value: 0.538, provenance: stated}
+      t_m: {value: 0.174, provenance: stated}
+      displacement_m3: {value: 0.190, provenance: stated}
+      wetted_surface_no_rudder_m2: {value: null, provenance: not_established}
+      cb: {value: 0.506, provenance: stated}
+      cm: {value: 0.821, provenance: stated}
+      lcb_pct_lpp_fwd_positive: {value: -0.652, provenance: stated}
+      speeds_m_s: {value: [0.86, 1.75, 2.57], provenance: stated}
+      froude_numbers: {value: [0.138, 0.280, 0.410], provenance: stated}
+  insean_pmm_bare:
+    tested_at: "INSEAN (PMM bare)"
+    values:
+      scale: {value: 24.830, provenance: stated}
+      lpp_m: {value: 5.719, provenance: stated}
+      lwl_m: {value: 5.726, provenance: stated}
+      bwl_m: {value: 0.768, provenance: stated}
+      t_m: {value: 0.248, provenance: stated}
+      displacement_m3: {value: 0.554, provenance: stated}
+      wetted_surface_no_rudder_m2: {value: null, provenance: not_established}
+      cb: {value: null, provenance: not_established}
+      cm: {value: 0.821, provenance: stated}
+      lcb_pct_lpp_fwd_positive: {value: null, provenance: not_established}
+      speeds_m_s: {value: [0.86, 1.75, 2.57], provenance: stated}
+      froude_numbers: {value: [0.138, 0.280, 0.410], provenance: stated}
+  iihr_pmm_bare:
+    tested_at: "IIHR (PMM bare)"
+    values:
+      scale: {value: 46.588, provenance: stated}
+      lpp_m: {value: 3.048, provenance: stated}
+      lwl_m: {value: 3.052, provenance: stated}
+      bwl_m: {value: 0.409, provenance: stated}
+      t_m: {value: 0.132, provenance: stated}
+      displacement_m3: {value: 0.0826, provenance: stated}
+      wetted_surface_no_rudder_m2: {value: null, provenance: not_established}
+      cb: {value: null, provenance: not_established}
+      cm: {value: null, provenance: not_established}
+      lcb_pct_lpp_fwd_positive: {value: null, provenance: not_established}
+      speeds_m_s: {value: [0.86, 1.75, 2.57], provenance: stated}
+      froude_numbers: {value: [0.138, 0.280, 0.410], provenance: stated}

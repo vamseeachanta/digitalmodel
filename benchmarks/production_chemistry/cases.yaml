@@ -742,7 +742,6 @@ cases:
 # ===========================================================================
 - id: sat-halite-saturated-brine-25c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
-  known_gap: "#6048"
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 124540.0, cl: 192054.0, ph: 7.0}}, t_f: 77.0, p_psia: 14.7}
   outputs: {si: "halite.si"}
@@ -758,8 +757,9 @@ cases:
     124540 mg/L and Cl = 192054 mg/L. Thermodynamic check: mean activity coefficient of NaCl
     at saturation is about 1.0, so log10(m^2) = 2 log10(6.153) = 1.578 = log K 1.57-1.60.
     Any density from 1.19 to 1.21 g/mL changes the mg/L inputs by under 1 %, or 0.009 in SI.
-    The module's halite constant (pK -1.576) is molal, but it is applied to mol/L (5.417
-    mol/L here), giving SI = 2 log10(5.417) - 1.576 = -0.109.
+    Before #6048 the module applied its molal halite constant (pK -1.576) to mol/L (5.417
+    mol/L here), giving SI = 2 log10(5.417) - 1.576 = -0.109. With molality (estimated
+    density 1.2019 g/mL, water 0.8853 kg/L) the module gives SI = -0.003.
 
 
 # ===========================================================================

@@ -29,15 +29,7 @@ _spec.loader.exec_module(run)
 CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-KNOWN_GAPS: dict[str, str] = {
-    "design-collapse-internal-pressure-formula9-aade-ex1":
-        "#6015: check_collapse compares Po - Pi with the unreduced rating; Formula 9 "
-        "(1994 Bulletin) gives DF 0.953, the module 1.0014",
-    "design-collapse-internal-pressure-tr5c3-2015":
-        "#6015: the 2015 Addendum adds Pi to the axial stress in Ypa; DF 0.9886, the module 1.0014",
-    "hydraulics-nan-depth-refused":
-        "#6016: WellboreHydraulics accepts NaN inputs and returns a NaN ECD",
-}
+KNOWN_GAPS: dict[str, str] = {}
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
 

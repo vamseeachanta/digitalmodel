@@ -34,6 +34,7 @@ import yaml
 import json
 
 from digitalmodel.fatigue import c203_sn_tables as _c203
+from digitalmodel.fatigue import sn_library as _sn_library
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator as CurveCalculator,
 )
@@ -53,6 +54,32 @@ def _dnv_air_preset(curve_class: str) -> Dict:
         "endurance_limit": 0.0,
         "description": f"DNV {curve_class} curve in air, DNV-RP-C203 (October 2011) Table 2-1",
     }
+
+def _library_air_preset(
+    curve_id: str,
+    endurance_limit: Optional[float] = None,
+    cutoff_cycles: Optional[float] = None,
+    description: str = "",
+) -> Dict:
+    """Bilinear preset from :mod:`digitalmodel.fatigue.sn_library` (#6317).
+
+    The first segment defines the knee stress. Rounded catalogue intercepts
+    can leave a small jump in cycles there. Preserve both intercepts. The
+    infinite-life stress is given or taken on segment two at ``cutoff_cycles``.
+    """
+    rec = _sn_library.get_library_curve(curve_id)
+    if cutoff_cycles is not None:
+        endurance_limit = 10 ** ((rec.log_a2 - np.log10(cutoff_cycles)) / rec.m2)
+    return {
+        "log_a1": rec.log_a1,
+        "m1": rec.m1,
+        "log_a2": rec.log_a2,
+        "m2": rec.m2,
+        "threshold_cycles": rec.n_transition,
+        "endurance_limit": float(endurance_limit or 0.0),
+        "description": description,
+    }
+
 
 # Set up logging
 logging.basicConfig(
@@ -102,24 +129,23 @@ class SNCurve:
             # cut-off (2011 section 2.4), as for ABS E above (#4265 item 3).
             "DNV_C_in_air": _dnv_air_preset("C"),
             "DNV_D_in_air": _dnv_air_preset("D"),
-            "API_WJ_in_air": {
-                "log_a1": 11.950,
-                "m1": 3.0,
-                "log_a2": 16.327,
-                "m2": 5.0,
-                "threshold_cycles": 1e7,
-                "endurance_limit": 52.0,  # MPa
-                "description": "API WJ curve in air"
-            },
-            "Eurocode3_80": {
-                "log_a1": 11.908,
-                "m1": 3.0,
-                "log_a2": 16.327,
-                "m2": 5.0,
-                "threshold_cycles": 5e6,
-                "endurance_limit": 36.8,  # MPa
-                "description": "Eurocode 3 detail category 80"
-            }
+            # From the S-N catalogue, as above (#6317). API RP 2A-WSD 21st
+            # edition Table 5.5.1-1 curve WJ: no fatigue limit is stated.
+            "API_WJ_in_air": _library_air_preset(
+                "API-RP-2A:WJ:air", endurance_limit=0.0,
+                description=(
+                    "API WJ curve in air, API RP 2A-WSD 21st edition Table 5.5.1-1. "
+                    "Rounded catalogue intercepts give about 9,923,541 cycles just "
+                    "below the knee (67.0914 MPa), 0.76% below the 10,000,000 cycles at it."
+                ),
+            ),
+            # EN 1993-1-9 detail category 80: m = 3 to the knee at 5e6, m = 5
+            # to the cut-off limit at 1e8 cycles (clause 7.1), below which the
+            # life is infinite (#6317).
+            "Eurocode3_80": _library_air_preset(
+                "EC3:Cat80:air", cutoff_cycles=1e8,
+                description="Eurocode 3 detail category 80, EN 1993-1-9",
+            ),
         }
         
         if curve_type in sn_curves:
@@ -145,7 +171,7 @@ class SNCurve:
         if stress_range <= self.parameters.get('endurance_limit', 0):
             return float('inf')
         
-        # Calculate threshold stress
+        # Switch at the knee stress of the first segment, retaining catalogue rounding.
         N_threshold = self.parameters['threshold_cycles']
         S_threshold = 10 ** ((self.parameters['log_a1'] - np.log10(N_threshold)) / self.parameters['m1'])
         
@@ -518,7 +544,7 @@ class FatigueDamageCalculator:
         report_text = "\n".join(report)
         
         if save_path:
-            with open(save_path, 'w') as f:
+            with open(save_path, 'w', encoding='utf-8') as f:
                 f.write(report_text)
             logger.info(f"Report saved to: {save_path}")
         
@@ -564,29 +590,10 @@ def main():
         logger.info(f"Annual Damage: {result['annual_damage']:.6f}")
         logger.info(f"Fatigue Life: {result['fatigue_life']:.1f} years")
     else:
-        # Process all configurations
-        # This would typically involve loading configuration data
-        # and processing multiple stress directories
-        logger.info("Batch processing mode")
-        logger.info(f"Processing stress files from: {args.stress_dir}")
-        
-        # Generate sample results for demonstration
-        sample_results = {
-            'fsts_l015': {
-                'Strut1': {'annual_damage': 0.02, 'fatigue_life': 50.0, 'critical_condition': 45},
-                'Strut2': {'annual_damage': 0.025, 'fatigue_life': 40.0, 'critical_condition': 23}
-            },
-            'fsts_l095': {
-                'Strut1': {'annual_damage': 0.03, 'fatigue_life': 33.3, 'critical_condition': 67},
-                'Strut2': {'annual_damage': 0.035, 'fatigue_life': 28.6, 'critical_condition': 12}
-            }
-        }
-        
-        # Generate report
-        report_path = Path(args.output_dir) / "fatigue_report.txt"
-        report = calculator.generate_fatigue_report(sample_results, report_path)
-        print(report)
-
+        # Batch mode is not wired to process_configuration(); refuse rather than
+        # report lives that no stress file produced (#6509).
+        parser.error("batch mode is not implemented; pass --single-file <stress.csv>, "
+                     "or call FatigueDamageCalculator.process_configuration() from Python")
 
 if __name__ == "__main__":
     main()

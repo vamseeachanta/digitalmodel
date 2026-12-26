@@ -1,0 +1,1 @@
+- `floating_wind`: module report revision B adds the reliability and scaling drivers, worked by closed-form annuities (H8, H9); `scale_economics` validates the scaled project, refusing a boolean or fractional turbine count and an infinite or zero rating (F6), and `ReliabilityScenario` refuses booleans (F7) (#7105).

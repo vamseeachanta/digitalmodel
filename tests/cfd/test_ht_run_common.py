@@ -72,3 +72,26 @@ def test_patterns_are_quoted_and_lattice_has_every_outer_face(tmp_path):
     assert txt.count("hex (") == 2
     faces = txt[txt.index("boundary"):].count("(") - 1 - 3        # list brackets
     assert faces == 10                                             # 2 x 6 less the shared face twice
+
+
+def test_zero_fine_value_gives_no_percentages():
+    """#6339: a fine value of 0 raised ZeroDivisionError; the percentages are undefined."""
+    u = load("study").uncertainty([4, 2, 1], [1.0, 1.1, 0.0])
+    assert u["change_fine_pct"] is None
+    assert u["U_fine_pct"] is None
+    assert u["R"] == pytest.approx(-1.1 / 0.1)
+
+
+def test_zero_fine_value_with_monotonic_triplet_keeps_state():
+    # e21 = 0.25, e32 = 1: order 2, extrapolated -1/12; only the percent of 0 is undefined.
+    u = load("study").uncertainty([4, 2, 1], [1.25, 0.25, 0.0])
+    assert u["state"] == "monotonic"
+    assert u["order"] == pytest.approx(2.0)
+    assert u["extrapolated"] == pytest.approx(-0.25 / 3)
+    assert u["U_fine_pct"] is None
+
+
+def test_all_zero_values_are_no_change():
+    u = load("study").uncertainty([4, 2, 1], [np.int32(0), np.int64(0), 0.0])
+    assert u["state"] == "no change"
+    assert u["U_fine_pct"] == 0.0

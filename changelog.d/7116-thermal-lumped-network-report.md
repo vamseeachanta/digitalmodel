@@ -1,0 +1,1 @@
+- Thermal module report revision C adds `lumped_network` with its worked example checked by hand; `lumped_network` now refuses booleans and text as physical inputs and raises `ValueError` when finite inputs give an infinite result (part of #7116).

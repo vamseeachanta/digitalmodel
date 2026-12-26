@@ -1,0 +1,91 @@
+"""Landing-string catalogue, neutral case specs and static runner (#7294).
+
+The one cited row is the "Drill String" line of the public OrcaFlex example
+B01 "Drilling riser" (Orcina, OrcaFlex 11.5e), read back from the converted
+copy in docs/domains/orcaflex/examples/modular/B01/. Payload, overpull,
+surface pressure and gravity are caller inputs in these tests (assumed
+examples), not example values.
+"""
+
+import math
+
+import pytest
+
+from digitalmodel.data_systems.engineering_databases import CatalogueValidationError
+from digitalmodel.parametrics.case_spec import validate_case_spec
+from digitalmodel.riser_database.landing_strings import (
+    SOURCE_FIELDS,
+    base_case_spec,
+    expand_matrix,
+    landing_string_row,
+    load_landing_strings,
+    run_case,
+    source_value,
+)
+
+ROW = "orcina-b01-drill-string"
+CALLER = {"payload_n": 250000.0, "overpull_n": 50000.0, "surface_pressure_pa": 0.0,
+          "gravity_m_s2": 9.80665, "source": "assumed example inputs for the test"}
+
+
+def test_catalogue_numbers_equal_the_example_values():
+    row = landing_string_row(ROW)
+    for field in SOURCE_FIELDS:
+        assert row[field] == pytest.approx(source_value(row, field), rel=1e-12), field
+    assert row["outer_diameter_m"] == 0.1397 and row["string_length_m"] == 1035.0
+    assert row["inside_fluid_density_kg_m3"] == 2200.0
+    assert all(text.startswith("not established: ") for text in row["gaps"].values())
+
+
+def test_loader_refuses_a_bore_at_or_above_the_outer_diameter(tmp_path):
+    import json
+    import shutil
+
+    from digitalmodel.riser_database import landing_strings
+
+    for name in ("schema.json", "sources.yml", "data.json"):
+        shutil.copy(landing_strings.DATABASE_DIR / name, tmp_path / name)
+    data = json.loads((tmp_path / "data.json").read_text())
+    data["records"][0]["inner_diameter_m"] = 0.2
+    (tmp_path / "data.json").write_text(json.dumps(data))
+    with pytest.raises(CatalogueValidationError):
+        load_landing_strings(tmp_path)
+
+
+def test_base_case_is_a_valid_neutral_spec_and_keeps_the_gaps():
+    spec = base_case_spec(ROW, **CALLER)
+    validate_case_spec(spec)
+    assert spec["structure"]["string_length_m"] == 1035.0
+    assert spec["load_case"]["payload_n"] == 250000.0
+    assert spec["structure"]["gaps"]["tool_joints"].startswith("not established")
+
+
+def test_hook_load_equals_the_closed_form_weight_in_fluid():
+    # Uniform string, one fluid inside and out, no surface pressure:
+    # hook = payload + overpull + g L (rho_s A_s + rho_i A_i - rho_o A_o).
+    result = run_case(base_case_spec(ROW, **CALLER))
+    od, bore, length, g = 0.1397, 0.120396, 1035.0, 9.80665
+    a_o, a_i = math.pi * od**2 / 4, math.pi * bore**2 / 4
+    w_e = g * (7850.0 * (a_o - a_i) + 2200.0 * a_i - 2200.0 * a_o)
+    assert result["hook_load_n"] == pytest.approx(300000.0 + w_e * length, rel=1e-12)
+    assert result["hook_load_n"] == pytest.approx(526141.536, rel=1e-8)
+    assert result["axial_stretch_m"] > 0
+
+
+def test_worked_matrix_has_eighteen_cases_with_unique_ids():
+    cases = expand_matrix(ROW, payloads_n=[100000.0, 250000.0, 400000.0],
+                          overpulls_n=[0.0, 50000.0, 100000.0],
+                          outside_fluid_densities_kg_m3=[1025.0, 2200.0], **{
+                              k: v for k, v in CALLER.items()
+                              if k not in ("payload_n", "overpull_n")})
+    assert len(cases) == 18 and len({c["case_id"] for c in cases}) == 18
+    hooks = [run_case(c)["hook_load_n"] for c in cases]
+    # Lighter annulus fluid (seawater) gives less buoyancy, so a heavier hook.
+    assert hooks[0] > hooks[1]
+
+
+@pytest.mark.parametrize("bad", [{"payload_n": -1.0}, {"gravity_m_s2": 0.0},
+                                 {"overpull_n": float("nan")}, {"source": ""}])
+def test_caller_inputs_are_checked(bad):
+    with pytest.raises(ValueError):
+        base_case_spec(ROW, **(CALLER | bad))
