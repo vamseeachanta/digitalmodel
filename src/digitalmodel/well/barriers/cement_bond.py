@@ -9,7 +9,10 @@ share one length unit of the caller's choice.
 A segment between two consecutive samples counts as bonded only when both of
 its end samples are bonded (index >= the minimum). The bonded length of an
 interval is the sum of its bonded segments; the longest unbroken run of
-bonded segments decides acceptance. How the bond index is derived from the
+bonded segments decides acceptance. A run's length is its base depth minus
+its top depth, and the minimum length is inclusive within float round-off
+(``basis.short_of``): a run spanning exactly the minimum in decimal depths
+(2040.7 to 2050.7 against 10) passes. How the bond index is derived from the
 log (amplitude, impedance or attenuation) and its calibration are not
 assessed; neither is the position of the interval against a zone.
 """
@@ -23,20 +26,27 @@ import numpy as np
 
 from digitalmodel.common.validate import finite_values, in_range, non_negative_values, positive
 
+from .basis import exceeds, short_of
+
 __all__ = ["CementBondCriteria", "CementBondResult", "assess_cement_bond"]
 
 
 @dataclass(frozen=True)
 class CementBondCriteria:
-    """Minimum bond index in (0, 1], minimum bonded length (> 0), basis."""
+    """Minimum bond index in (0, 1], minimum bonded length (> 0), basis.
+
+    The two numbers are stored as the plain floats the checks use.
+    """
 
     min_bond_index: float
     min_bonded_length: float
     basis: str
 
     def __post_init__(self) -> None:
-        in_range("min_bond_index", self.min_bond_index, 0.0, 1.0, low_inclusive=False)
-        positive("min_bonded_length", self.min_bonded_length)
+        object.__setattr__(self, "min_bond_index", in_range(
+            "min_bond_index", self.min_bond_index, 0.0, 1.0, low_inclusive=False))
+        object.__setattr__(
+            self, "min_bonded_length", positive("min_bonded_length", self.min_bonded_length))
         if not isinstance(self.basis, str) or not self.basis.strip():
             raise ValueError("basis must be a nonempty string")
 
@@ -78,22 +88,27 @@ def assess_cement_bond(
         raise ValueError("depths_md must be strictly increasing")
     if np.any(b > 1.0):
         raise ValueError("bond_index must be in [0, 1]")
-    bonded = b >= float(criteria.min_bond_index)
+    bonded = b >= criteria.min_bond_index
     segment = bonded[:-1] & bonded[1:]
-    lengths = np.diff(z)
     best, best_top, best_base = 0.0, None, None
-    run, run_top = 0.0, 0.0
+    total, run_top = 0.0, None
     for i, ok in enumerate(segment):
         if not ok:
-            run = 0.0
+            run_top = None
             continue
-        if run == 0.0:
+        if run_top is None:
             run_top = float(z[i])
-        run += float(lengths[i])
-        if run > best:
-            best, best_top, best_base = run, run_top, float(z[i + 1])
-    defects = ("bond_length",) if best < float(criteria.min_bonded_length) else ()
+        base = float(z[i + 1])
+        run = base - run_top
+        if not segment[i + 1:i + 2].any():  # the run ends here
+            total += run
+        # A run longer only by round-off does not displace a shallower one.
+        if best_top is None or exceeds(run, best, run_top, base, best_top, best_base):
+            best, best_top, best_base = run, run_top, base
+    short = best_top is None or short_of(
+        best, criteria.min_bonded_length, best_top, best_base)
+    defects = ("bond_length",) if short else ()
     return CementBondResult(
-        not defects, best, best_top, best_base,
-        float(lengths[segment].sum()), float(z[-1] - z[0]), defects, criteria,
+        not defects, best, best_top, best_base, total,
+        float(z[-1] - z[0]), defects, criteria,
     )

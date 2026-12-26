@@ -1,0 +1,12 @@
+[
+  {
+    "change": "Initial module report for #7117: public API inventory, a synthetic worked example of every screen checked against hand calculations, fender root fixes F1 (precision on a near-flat segment) and F2 (domain error at full capacity of a falling segment), NOT_EVALUATED limits.",
+    "date": "2026-12-25",
+    "revision": "A"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit 20560854 (the merge of #7180), which holds the bound bytes. Revision A named branch commit 033f3bfd, which the squash merge dropped, so the reviewed-revision test failed on main (#8540). No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "B"
+  }
+]

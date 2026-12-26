@@ -35,8 +35,9 @@ Methods and public sources
 
 from __future__ import annotations
 
+import functools
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from digitalmodel.geotechnical.piles import end_bearing_clay, skin_friction_clay
@@ -72,7 +73,10 @@ GRAVITY = 9.81
 def _finite(name: str, value: float, *, positive: bool = False, nonnegative: bool = False) -> float:
     if isinstance(value, bool):
         raise ValueError(f"{name} must be a number, got {value!r}")
-    v = float(value)
+    try:
+        v = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} must be finite, got an integer too large for a float") from None
     if not math.isfinite(v):
         raise ValueError(f"{name} must be finite, got {value!r}")
     if positive and v <= 0:
@@ -80,6 +84,34 @@ def _finite(name: str, value: float, *, positive: bool = False, nonnegative: boo
     if nonnegative and v < 0:
         raise ValueError(f"{name} must be >= 0, got {value!r}")
     return v
+
+
+def _all_finite(result: object) -> bool:
+    if isinstance(result, ShaftResistance):
+        return _all_finite(result.increments) and _all_finite(result.cumulative)
+    if isinstance(result, (list, tuple)):
+        return all(_all_finite(v) for v in result)
+    return math.isfinite(result)
+
+
+def _finite_result(func: Callable) -> Callable:
+    """Refuse a result outside the float range with ``ValueError`` (F24).
+
+    Finite inputs whose powers overflow raised ``OverflowError``, and products
+    beyond the float range returned ``inf``; both now raise ``ValueError``.
+    """
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        try:
+            result = func(*args, **kwargs)
+        except OverflowError:
+            raise ValueError(f"{func.__name__}: inputs give a result outside the float range") from None
+        if not _all_finite(result):
+            raise ValueError(f"{func.__name__}: inputs give a result outside the float range")
+        return result
+
+    return wrapper
 
 
 def _depths(depths: Sequence[float]) -> list[float]:
@@ -104,6 +136,7 @@ def _same_length(name: str, values: Sequence[float], n: int) -> list[float]:
 # ---------------------------------------------------------------------------
 
 
+@_finite_result
 def tubular_mass_per_length(outer_diameter: float, inner_diameter: float, density: float) -> float:
     """Mass per length in air of a plain tube, kg/m: ``pi/4 (Do^2 - Di^2) rho``."""
     do = _finite("outer_diameter", outer_diameter, positive=True)
@@ -114,6 +147,7 @@ def tubular_mass_per_length(outer_diameter: float, inner_diameter: float, densit
     return math.pi / 4 * (do**2 - di**2) * rho
 
 
+@_finite_result
 def fluid_column_mass_per_length(diameter: float, density: float) -> float:
     """Mass per length of a fluid column of the given diameter, kg/m."""
     d = _finite("diameter", diameter, nonnegative=True)
@@ -121,6 +155,7 @@ def fluid_column_mass_per_length(diameter: float, density: float) -> float:
     return math.pi / 4 * d**2 * rho
 
 
+@_finite_result
 def apparent_mass_per_length(
     outer_diameter: float,
     inner_diameter: float,
@@ -143,6 +178,7 @@ def apparent_mass_per_length(
     return steel + (math.pi / 4 * di**2 * rho_i) - (math.pi / 4 * do**2 * rho_e)
 
 
+@_finite_result
 def string_weight(segments: Sequence[tuple[float, float]], gravity: float = GRAVITY) -> float:
     """Weight in N of a string made of ``(mass_per_length_kg_m, length_m)`` segments.
 
@@ -156,6 +192,7 @@ def string_weight(segments: Sequence[tuple[float, float]], gravity: float = GRAV
     return total * g
 
 
+@_finite_result
 def submerged_string_weight_to_depth(
     depth_below_mudline: float,
     stick_up: float,
@@ -171,6 +208,7 @@ def submerged_string_weight_to_depth(
     ``(apparent_mass_kg_m, length_m)`` from the top down; give the last
     section ``math.inf`` length to extend it indefinitely. ``top_mass`` is a
     lumped apparent mass at the top (e.g. a low-pressure wellhead housing).
+    A boolean, negative, NaN or -inf section length raises ``ValueError``.
     """
     z = _finite("depth_below_mudline", depth_below_mudline)
     h = _finite("stick_up", stick_up)
@@ -180,7 +218,9 @@ def submerged_string_weight_to_depth(
     mass = _finite("top_mass", top_mass)
     for section_mass, length in sections:
         m = _finite("section mass", section_mass)
-        if not (isinstance(length, (int, float)) and (math.isinf(length) or length >= 0)):
+        if isinstance(length, bool) or not (
+            isinstance(length, (int, float)) and (length == math.inf or length >= 0)
+        ):
             raise ValueError(f"section length must be >= 0 or inf, got {length!r}")
         if remaining < length:
             mass += remaining * m
@@ -193,6 +233,7 @@ def submerged_string_weight_to_depth(
     return mass * _finite("gravity", gravity, positive=True)
 
 
+@_finite_result
 def weight_on_bit(string_weight_n: float, utilisation_ratio: float) -> float:
     """Weight on bit applied while jetting: ``R`` times the submerged string weight.
 
@@ -210,6 +251,7 @@ def weight_on_bit(string_weight_n: float, utilisation_ratio: float) -> float:
 # ---------------------------------------------------------------------------
 
 
+@_finite_result
 def effective_overburden_profile(
     depths: Sequence[float],
     submerged_unit_weights: Sequence[float],
@@ -229,6 +271,7 @@ def effective_overburden_profile(
     return out
 
 
+@_finite_result
 def depth_averaged_profile(depths: Sequence[float], values: Sequence[float]) -> list[float]:
     """Running average of a soil property from the first depth down.
 
@@ -248,6 +291,7 @@ def depth_averaged_profile(depths: Sequence[float], values: Sequence[float]) -> 
     return out
 
 
+@_finite_result
 def skin_friction_profile(
     undrained_shear_strengths: Sequence[float],
     effective_overburden: Sequence[float],
@@ -263,6 +307,7 @@ def skin_friction_profile(
     return [skin_friction_clay(s, p).unit_friction_kpa for s, p in zip(su, sv)]
 
 
+@_finite_result
 def unit_end_bearing_clay(undrained_shear_strength: float, bearing_factor: float = 9.0) -> float:
     """Unit end bearing ``q = Nc Su`` (API RP 2GEO Sec. 8.1.3, Nc = 9).
 
@@ -280,6 +325,7 @@ class ShaftResistance:
     cumulative: tuple[float, ...]
 
 
+@_finite_result
 def cumulative_shaft_resistance(
     depths: Sequence[float],
     unit_resistance: Sequence[float],
@@ -290,11 +336,13 @@ def cumulative_shaft_resistance(
     ``dQ_i = (r_{i-1} + r_i) / 2 * w_i * (z_i - z_{i-1})`` with the width
     ``w_i`` taken at the lower node of each step. For axial skin friction the
     width is the perimeter ``pi D``; for lateral soil resistance it is the
-    projected width ``D``.
+    projected width ``D``. A negative width raises ``ValueError``.
     """
     z = _depths(depths)
     r = _same_length("unit_resistance", unit_resistance, len(z))
     w = _same_length("widths", widths, len(z))
+    if any(wi < 0 for wi in w):
+        raise ValueError("widths must be >= 0")
     inc = [0.0]
     cum = [0.0]
     for i in range(1, len(z)):
@@ -304,6 +352,7 @@ def cumulative_shaft_resistance(
     return ShaftResistance(tuple(inc), tuple(cum))
 
 
+@_finite_result
 def factored_resistance(resistance: float, factor_of_safety: float) -> float:
     """Allowable resistance: ultimate resistance divided by a factor of safety."""
     return _finite("resistance", resistance) / _finite("factor_of_safety", factor_of_safety, positive=True)
@@ -314,6 +363,7 @@ def factored_resistance(resistance: float, factor_of_safety: float) -> float:
 # ---------------------------------------------------------------------------
 
 
+@_finite_result
 def cement_bonded_length(conductor_penetration: float, top_of_cement_depth: float) -> float:
     """Length of cement between conductor and casing above the conductor shoe.
 
@@ -325,6 +375,7 @@ def cement_bonded_length(conductor_penetration: float, top_of_cement_depth: floa
     return lc - toc if lc - toc >= 0 else 0.0
 
 
+@_finite_result
 def cement_bond_capacity(casing_outer_diameter: float, bond_stress: float, bonded_length: float) -> float:
     """Axial cement shear bond capacity on the casing OD: ``pi D f_ba L``.
 
@@ -341,6 +392,7 @@ def cement_bond_capacity(casing_outer_diameter: float, bond_stress: float, bonde
 # ---------------------------------------------------------------------------
 
 
+@_finite_result
 def jetted_conductor_capacity(
     weight_on_bit_kn: float,
     average_undrained_shear_strength: float,
@@ -381,6 +433,7 @@ def jetted_conductor_capacity(
 # ---------------------------------------------------------------------------
 
 
+@_finite_result
 def matlock_shallow_pressure(
     undrained_shear_strength: float,
     effective_vertical_stress: float,
@@ -401,11 +454,13 @@ def matlock_shallow_pressure(
     return 3 * su + sv + jj * su * z / d
 
 
+@_finite_result
 def matlock_deep_pressure(undrained_shear_strength: float) -> float:
     """Deep flow-around ultimate soil pressure ``9 Su`` (Matlock 1970)."""
     return 9 * _finite("undrained_shear_strength", undrained_shear_strength, nonnegative=True)
 
 
+@_finite_result
 def matlock_ultimate_pressure(
     undrained_shear_strength: float,
     effective_vertical_stress: float,
@@ -425,15 +480,19 @@ def matlock_ultimate_pressure(
 # ---------------------------------------------------------------------------
 
 
+@_finite_result
 def shaft_torsional_resistance(
     axial_increments: Sequence[float], diameters: Sequence[float]
 ) -> ShaftResistance:
     """Torsional soil resistance from skin friction acting at the shaft radius.
 
-    ``dT_i = dQ_i D_i / 2``; returns increments and their running sum.
+    ``dT_i = dQ_i D_i / 2``; returns increments and their running sum. A
+    negative diameter raises ``ValueError``.
     """
     q = [_finite("axial_increment", v) for v in axial_increments]
     d = _same_length("diameters", diameters, len(q))
+    if any(di < 0 for di in d):
+        raise ValueError("diameters must be >= 0")
     inc = [qi * di / 2 for qi, di in zip(q, d)]
     cum: list[float] = []
     for i, v in enumerate(inc):
@@ -441,6 +500,7 @@ def shaft_torsional_resistance(
     return ShaftResistance(tuple(inc), tuple(cum))
 
 
+@_finite_result
 def tube_torsional_yield_torque(outer_diameter: float, inner_diameter: float, shear_stress: float) -> float:
     """Torque at which the outer fibre of a tube reaches ``shear_stress``.
 

@@ -34,6 +34,16 @@ CHANGES = [{
         "changes the rebuilt bytes (#6946). Stored errors move in their 5th "
         "to 10th significant figure; the displayed percentages are unchanged."
     ),
+}, {
+    "revision": "C", "date": "2026-12-25",
+    "change": (
+        "Sections 7 and 10 no longer call the stored relative errors workflow "
+        "outputs or unrounded: each error is computed from the stored "
+        "10-significant-figure loads (revision B), so a fine-mesh row carries "
+        "fewer meaningful figures, about four for the eight-element fixed-free "
+        "column. The buckling rows refuse a workflow load that is not a finite "
+        "positive real number. No stored or displayed number changes."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -129,6 +139,7 @@ def _block(n, loads, bcs, out):
 
 def calculate():
     """Call the public workflow routers on the synthetic inputs."""
+    from digitalmodel.common import validate
     from digitalmodel.structural.fe import elastic_buckling_workflow, von_mises_workflow
 
     i = INPUTS
@@ -147,9 +158,15 @@ def calculate():
             block.update(axial_force=1.0, num_modes=2,
                          reference={"effective_length_factor": k_factor})
             s = elastic_buckling_workflow.router({"basename": "report", "elastic_buckling": block})
-        row = _sig({k: s["elastic_buckling"][k] for k in keep_eb})
+        out = s["elastic_buckling"]
+        row = _sig({k: out[k] for k in keep_eb})
+        # Accepted domain: both loads finite positive real scalars [N]; booleans,
+        # NaN, None, complex, timedelta and text are refused (#6968 read).
+        for key in ("first_critical_load", "euler_reference_load"):
+            row[key] = _sig(validate.positive(key, out[key]))
         # The error is a difference of near-equal loads: derive it from the
         # stored loads, so eigensolver round-off cannot change its digits (#6946).
+        # It then carries fewer meaningful figures than the loads (section 7).
         first, euler = row["first_critical_load"], row["euler_reference_load"]
         row["euler_relative_error"] = _sig(abs(first - euler) / euler)
         return row
@@ -267,7 +284,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <table><thead><tr><th>Elements</th><th>Fixed-free P_cr [kN]</th><th>Error [%]</th><th>Pinned-pinned P_cr [kN]</th><th>Error [%]</th></tr></thead><tbody>{buck_rows}</tbody></table>
 <p class="caption">Table 5. First critical load against mesh; error relative to the Euler load with K = 2 and K = 1.</p>
 <figure>{figure}<figcaption>Figure 1. Pinned-pinned first critical load: relative error to the Euler load against element count (logarithmic vertical scale) [H, S].</figcaption></figure>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps the workflow outputs to 10 significant figures.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps the static workflow outputs and the buckling loads to 10 significant figures. Each relative error is computed from those stored loads (revision B), so a fine-mesh row carries fewer meaningful figures: about four for the eight-element fixed-free column, whose two loads differ by {data['fixed_free'][-1]['first_critical_load'] - data['fixed_free'][-1]['euler_reference_load']:.4f} N.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>BeamElement.compute_element_stresses</code> took an "axial stress" as E v1 / L, a transverse displacement divided by length, and bending from the element-mean curvature. On main f45d6ff4 a 2 m cantilever (I = 1e-6 m⁴, A = 1.2e-3 m²) under 1 kN reported {b['stress_x_load_pa'] / 1e6:,.0f} MPa; the hand value is {b['stress_hand_pa'] / 1e6:.0f} MPa [P]. Axial stress is now zero and bending uses the end moments.</li>
@@ -292,7 +309,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li>[S] Module and solver source; digests below.</li>
 <li>[T] The two test files named in section 6.</li>
 </ul>
-<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<p>Delivery files: <a href="results.json">stored results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
