@@ -10,7 +10,8 @@ holds every bound package source (``src/``) byte for byte. The builder and the
 report test are bound too, but they change when the revision is repinned, so
 only the package bytes are compared. When a change binds package bytes main
 does not hold yet, the test skips on that pull request and runs after merge.
-foam_system has its own test; technical_safety is repinned in its own change.
+foam_system has its own test; technical_safety is repinned in its own change;
+tug joined in #8532.
 Kept out of the report tests because those files are bound sources.
 """
 import hashlib
@@ -24,7 +25,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 MAIN = "refs/remotes/origin/main"
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
-REPORTS = ("capping_stack", "parachute", "structural_analysis", "subsea_trees_connectors")
+REPORTS = ("capping_stack", "parachute", "structural_analysis", "subsea_trees_connectors", "tug")
 
 
 def kit():
