@@ -221,7 +221,9 @@ def test_refinement_corrects_the_free_length_false_pass(start):
     assert exact[0] == pytest.approx(60.6169649, rel=1e-8)
     if start == "float banded solve":
         u0 = solve_banded((3, 3), _stiffness_bands(z, EI, spring), load)
-        assert abs(u0[0] / exact[0] - 1.0) > 1e-2  # round-off alone moves it by 1.9 %
+        # Round-off alone moves it by 1.9 % on aarch64 and 0.72 % on x86-64 CI;
+        # the size depends on the BLAS, so only check that it is well off.
+        assert abs(u0[0] / exact[0] - 1.0) > 1e-3
     else:
         u0 = exact * (64.1042 / 60.6169649)
     deflection, rotation, moment = _refine(z, EI, spring, H, 0.0, u0[0::2], u0[1::2])
