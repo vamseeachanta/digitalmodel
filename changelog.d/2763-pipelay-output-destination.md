@@ -1,0 +1,1 @@
+- The pipelay router rejects an `outputs.summary_json` that is not a bare `.json` file name, and an empty or non-text `outputs.directory`, before any calculation, so the summary cannot be written outside the selected directory.

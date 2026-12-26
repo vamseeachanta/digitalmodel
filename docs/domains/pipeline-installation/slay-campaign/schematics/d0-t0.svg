@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000.000" height="630.000" viewBox="0 0 1000.000 630.000" font-family="sans-serif" font-size="12">
+<title>S-lay declared layout: Generic lay hull</title>
+<rect width="1000.000" height="630.000" fill="#ffffff"/>
+<text x="60.000" y="20.000" font-weight="bold">Plan (x, y)</text>
+<text x="960.000" y="292.000" text-anchor="end">x (m): -2024.800 to 91.100; y (m): 0.000 to 0.000</text>
+<line id="plan-hull" x1="882.501" y1="150.000" x2="960.000" y2="150.000" stroke="#333333" stroke-width="3"/>
+<line id="plan-chord" x1="908.022" y1="150.000" x2="60.000" y2="150.000" stroke="#777777" stroke-dasharray="6 4"/>
+<circle class="support" cx="908.022" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="905.895" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="903.769" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="901.642" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="899.515" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="897.388" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="895.262" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="893.135" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="891.008" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="888.881" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="886.755" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="884.628" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="882.501" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="880.375" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="878.251" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="876.131" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="874.019" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="871.917" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="869.826" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="867.749" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="865.688" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="863.646" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="861.625" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="859.627" cy="150.000" r="3" fill="#9932CC"/>
+<circle class="support" cx="857.655" cy="150.000" r="3" fill="#9932CC"/>
+<circle id="plan-end-a" cx="908.022" cy="150.000" r="3" fill="#1E90FF"/>
+<circle id="plan-end-b" cx="60.000" cy="150.000" r="3" fill="#8B4513"/>
+<text x="60.000" y="320.000" font-weight="bold">Elevation (x, z)</text>
+<text x="960.000" y="592.000" text-anchor="end">x (m): -2024.800 to 91.100; z (m): -40.000 to 0.000</text>
+<line id="elevation-sea-surface" x1="60.000" y1="441.493" x2="960.000" y2="441.493" stroke="#1E90FF"/>
+<line id="elevation-seabed" x1="60.000" y1="458.507" x2="960.000" y2="458.507" stroke="#8B4513"/>
+<line id="elevation-hull" x1="882.501" y1="441.493" x2="960.000" y2="441.493" stroke="#333333" stroke-width="3"/>
+<line id="elevation-chord" x1="908.022" y1="441.493" x2="60.000" y2="458.301" stroke="#777777" stroke-dasharray="6 4"/>
+<circle class="support" cx="908.022" cy="442.125" r="3" fill="#9932CC"/>
+<circle class="support" cx="905.895" cy="442.125" r="3" fill="#9932CC"/>
+<circle class="support" cx="903.769" cy="442.125" r="3" fill="#9932CC"/>
+<circle class="support" cx="901.642" cy="442.125" r="3" fill="#9932CC"/>
+<circle class="support" cx="899.515" cy="442.125" r="3" fill="#9932CC"/>
+<circle class="support" cx="897.388" cy="442.125" r="3" fill="#9932CC"/>
+<circle class="support" cx="895.262" cy="442.125" r="3" fill="#9932CC"/>
+<circle class="support" cx="893.135" cy="442.125" r="3" fill="#9932CC"/>
+<circle class="support" cx="891.008" cy="442.125" r="3" fill="#9932CC"/>
+<circle class="support" cx="888.881" cy="442.125" r="3" fill="#9932CC"/>
+<circle class="support" cx="886.755" cy="442.125" r="3" fill="#9932CC"/>
+<circle class="support" cx="884.628" cy="442.125" r="3" fill="#9932CC"/>
+<circle class="support" cx="882.501" cy="442.125" r="3" fill="#9932CC"/>
+<circle class="support" cx="880.375" cy="442.160" r="3" fill="#9932CC"/>
+<circle class="support" cx="878.251" cy="442.266" r="3" fill="#9932CC"/>
+<circle class="support" cx="876.131" cy="442.443" r="3" fill="#9932CC"/>
+<circle class="support" cx="874.019" cy="442.691" r="3" fill="#9932CC"/>
+<circle class="support" cx="871.917" cy="443.009" r="3" fill="#9932CC"/>
+<circle class="support" cx="869.826" cy="443.396" r="3" fill="#9932CC"/>
+<circle class="support" cx="867.749" cy="443.854" r="3" fill="#9932CC"/>
+<circle class="support" cx="865.688" cy="444.380" r="3" fill="#9932CC"/>
+<circle class="support" cx="863.646" cy="444.974" r="3" fill="#9932CC"/>
+<circle class="support" cx="861.625" cy="445.636" r="3" fill="#9932CC"/>
+<circle class="support" cx="859.627" cy="446.366" r="3" fill="#9932CC"/>
+<circle class="support" cx="857.655" cy="447.161" r="3" fill="#9932CC"/>
+<circle id="elevation-end-a" cx="908.022" cy="441.493" r="3" fill="#1E90FF"/>
+<circle id="elevation-end-b" cx="60.000" cy="458.301" r="3" fill="#8B4513"/>
+<text x="60.000" y="620.000">declared inputs only; suspended configuration not computed; markers are support roller centres; the dashed chord is not a pipe path</text>
+</svg>

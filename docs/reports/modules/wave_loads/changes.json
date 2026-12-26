@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review, a hand-calculated worked example (linear dispersion, Airy kinematics, KC, DNV-RP-C205 smooth-cylinder coefficients and the closed-form Morison base shear and overturning moment to still water level) and the reference-case code spread. A zero, negative or non-finite psi_high_kc gave a zero or negative drag coefficient (psi -2: Cd -1.3) and is now refused; keulegan_carpenter refuses non-finite, bool and text inputs.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

@@ -29,16 +29,24 @@ def _required_text(value: str | None, name: str) -> None:
 
 @dataclass(frozen=True, init=False)
 class Quantity:
-    """An exact decimal value and an opaque unit token; no unit conversion."""
+    """An exact decimal or rational value and an opaque unit token; no unit conversion.
 
-    value: Decimal
+    A Fraction keeps a repeating rational (such as 25/3) exact; its record text
+    is ``numerator/denominator`` and round-trips through ``Fraction(text)``.
+    """
+
+    value: Decimal | Fraction
     unit: str
 
-    def __init__(self, value: str | Decimal, unit: str) -> None:
+    def __init__(self, value: str | Decimal | Fraction, unit: str) -> None:
         """Refuse inexact and nonfinite numbers before they enter a criterion."""
         _required_text(unit, "unit")
+        if isinstance(value, Fraction):
+            object.__setattr__(self, "value", value)
+            object.__setattr__(self, "unit", unit)
+            return
         if not isinstance(value, (str, Decimal)):
-            raise ValueError("value must be an exact decimal string or Decimal")
+            raise ValueError("value must be an exact decimal string, Decimal or Fraction")
         try:
             number = Decimal(value)
         except InvalidOperation as exc:
@@ -49,7 +57,7 @@ class Quantity:
         object.__setattr__(self, "unit", unit)
 
     def to_record(self) -> dict:
-        """Return exact decimal text and the declared unit for JSON storage."""
+        """Return exact decimal or rational text and the declared unit for JSON storage."""
         return {"value": str(self.value), "unit": self.unit}
 
 
