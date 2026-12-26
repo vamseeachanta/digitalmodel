@@ -454,3 +454,13 @@ def test_cli_refuses_invalid_mesh_even_without_solvers(cases, monkeypatch):
     monkeypatch.setattr(cases, "_available", lambda name: False)
     with pytest.raises(ValueError, match="n_phi"):
         cases.main(["--meshes", "3"])
+
+
+def test_hams_rejects_double_exponent_before_fortran(cases, monkeypatch):
+    # pyHAMS 1.3.1 appends D0, turning 1e+16 into an invalid 1e+16D0.
+    monkeypatch.setitem(sys.modules, "pyhams", None)
+    nodes, panels = cases.hemisphere_panels(1, 3, 1)
+    with pytest.raises(ValueError, match="depth"):
+        cases.run_pyhams(nodes, panels, 1e16, [1])
+    with pytest.raises(ImportError):
+        cases.run_pyhams(nodes, panels, math.nextafter(1e16, 0), [1])

@@ -325,6 +325,9 @@ def run_pyhams(nodes, panels, depth: float, omegas, limits: bool = False, thread
     Raises ImportError when pyHAMS is absent.
     """
     depth, omegas = _solver_inputs(nodes, panels, depth, omegas, limits)
+    # pyHAMS 1.3.1 appends D0 to the depth. A second exponent aborts Fortran.
+    if "e" in str(depth):
+        raise ValueError("depth cannot use exponent notation in the HAMS control file")
     threads = _count("threads", threads)
     from pyhams import pyhams as ph
 
