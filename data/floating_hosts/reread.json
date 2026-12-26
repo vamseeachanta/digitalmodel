@@ -1,0 +1,288 @@
+{
+  "schema_version": 1,
+  "database": "floating_hosts",
+  "reread_date": "2026-12-26",
+  "method": "Each Wikipedia article was read as wikitext (MediaWiki API, revision content) and each held value located in the infobox or body text. source_value and source_unit are the value and unit as printed; status 'matches' means the printed quantity is the held field, 'other quantity' means the number equals the held value but the source names a different quantity.",
+  "unit_factors_to_si": {
+    "m": 1.0,
+    "t": 1.0,
+    "LT": 1.0160469088
+  },
+  "rows": {
+    "terra_nova_fpso": {
+      "citation_id": "terra_nova_fpso-1",
+      "revision": {
+        "oldid": 1335667775,
+        "timestamp": "2026-01-30T14:20:52Z",
+        "url": "https://en.wikipedia.org/w/index.php?title=Terra_Nova_FPSO&oldid=1335667775"
+      },
+      "values": {
+        "loa_m": {
+          "locator": "infobox ship/characteristics, length",
+          "source_value": 292.2,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "beam_m": {
+          "locator": "infobox ship/characteristics, beam",
+          "source_value": 45.5,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "depth_m": {
+          "locator": "infobox ship/characteristics, height",
+          "source_value": 27.94,
+          "source_unit": "m",
+          "status": "other quantity",
+          "note": "printed as 91 ft 8 in (convert template, 27.94 m); the infobox gives a height and no depth, so the held depth_m is the height field and is not established as a moulded depth"
+        },
+        "displacement_t": {
+          "locator": "infobox ship/characteristics, displacement",
+          "source_value": 193000,
+          "source_unit": "t",
+          "status": "matches"
+        }
+      },
+      "in_source_not_held": {}
+    },
+    "searose_fpso": {
+      "citation_id": "searose_fpso-1",
+      "revision": {
+        "oldid": null,
+        "timestamp": null,
+        "url": "https://en.wikipedia.org/wiki/SeaRose_FPSO"
+      },
+      "values": {
+        "loa_m": {
+          "locator": "infobox ship/characteristics, length",
+          "source_value": 258,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "beam_m": {
+          "locator": "infobox ship/characteristics, beam",
+          "source_value": 46,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "draft_m": {
+          "locator": "infobox ship/characteristics, draught",
+          "source_value": 18.043,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "displacement_t": {
+          "locator": "infobox ship/characteristics, displacement",
+          "source_value": 187100,
+          "source_unit": "LT",
+          "status": "matches",
+          "note": "187,100 long tons; 1 LT = 1.0160469088 t gives 190,102.4 t, held as the template's rounded 190,102 t"
+        }
+      },
+      "in_source_not_held": {},
+      "note": "current revision read with action=raw on 2026-12-26; the revision id is not recorded because the MediaWiki API refused the request (rate limit)"
+    },
+    "fpso_noble_seillean": {
+      "citation_id": "fpso_noble_seillean-1",
+      "revision": {
+        "oldid": 1344152692,
+        "timestamp": "2026-03-18T17:27:15Z",
+        "url": "https://en.wikipedia.org/w/index.php?title=FPSO_Noble_Seillean&oldid=1344152692"
+      },
+      "values": {
+        "loa_m": {
+          "locator": "infobox ship/characteristics, length",
+          "source_value": 249.7,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "beam_m": {
+          "locator": "infobox ship/characteristics, beam",
+          "source_value": 37,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "depth_m": {
+          "locator": "infobox ship/characteristics, depth",
+          "source_value": 19.8,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "draft_m": {
+          "locator": "infobox ship/characteristics, draught",
+          "source_value": 11.54,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "displacement_t": {
+          "locator": "body text, 'had a displacement of 79,600 tonnes' (infobox displacement is blank)",
+          "source_value": 79600,
+          "source_unit": "t",
+          "status": "matches"
+        }
+      },
+      "in_source_not_held": {}
+    },
+    "fdpso_azurite": {
+      "citation_id": "fdpso_azurite-1",
+      "revision": {
+        "oldid": 1391101329,
+        "timestamp": "2026-12-12T10:04:57Z",
+        "url": "https://en.wikipedia.org/w/index.php?title=FDPSO_Azurite&oldid=1391101329"
+      },
+      "values": {
+        "loa_m": {
+          "locator": "infobox ship/characteristics, length",
+          "source_value": 322.22,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "beam_m": {
+          "locator": "infobox ship/characteristics, beam",
+          "source_value": 56,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "depth_m": {
+          "locator": "infobox ship/characteristics, depth",
+          "source_value": 29.5,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "draft_m": {
+          "locator": "infobox ship/characteristics, draught",
+          "source_value": 19.667,
+          "source_unit": "m",
+          "status": "matches"
+        }
+      },
+      "in_source_not_held": {}
+    },
+    "yavuz_drillship": {
+      "citation_id": "yavuz_drillship-1",
+      "revision": {
+        "oldid": 1391110252,
+        "timestamp": "2026-12-12T11:12:26Z",
+        "url": "https://en.wikipedia.org/w/index.php?title=Yavuz_(drillship)&oldid=1391110252"
+      },
+      "values": {
+        "loa_m": {
+          "locator": "infobox ship/characteristics, length",
+          "source_value": 229.19,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "beam_m": {
+          "locator": "infobox ship/characteristics, beam",
+          "source_value": 36,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "draft_m": {
+          "locator": "infobox ship/characteristics, draft",
+          "source_value": 14.7,
+          "source_unit": "m",
+          "status": "matches"
+        }
+      },
+      "in_source_not_held": {}
+    },
+    "fatih_drillship": {
+      "citation_id": "fatih_drillship-1",
+      "revision": {
+        "oldid": 1327874067,
+        "timestamp": "2025-12-16T16:07:34Z",
+        "url": "https://en.wikipedia.org/w/index.php?title=Fatih_(drillship)&oldid=1327874067"
+      },
+      "values": {
+        "loa_m": {
+          "locator": "infobox ship/characteristics, length",
+          "source_value": 229.19,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "beam_m": {
+          "locator": "infobox ship/characteristics, beam",
+          "source_value": 36,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "draft_m": {
+          "locator": "infobox ship/characteristics, draft",
+          "source_value": 16.1,
+          "source_unit": "m",
+          "status": "matches"
+        }
+      },
+      "in_source_not_held": {}
+    },
+    "thunder_horse_pdq": {
+      "citation_id": "thunder_horse_pdq-1",
+      "revision": {
+        "oldid": 1366843397,
+        "timestamp": "2026-07-30T15:30:06Z",
+        "url": "https://en.wikipedia.org/w/index.php?title=Thunder_Horse_PDQ&oldid=1366843397"
+      },
+      "values": {
+        "loa_m": {
+          "locator": "infobox ship/characteristics, length",
+          "source_value": 136,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "draft_m": {
+          "locator": "infobox ship/characteristics, draught",
+          "source_value": 30,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "displacement_t": {
+          "locator": "infobox ship/characteristics, displacement",
+          "source_value": 130000,
+          "source_unit": "t",
+          "status": "matches"
+        }
+      },
+      "in_source_not_held": {
+        "beam_m": {
+          "locator": "infobox ship/characteristics, beam",
+          "source_value": 112,
+          "source_unit": "m",
+          "note": "not held: the vessel record floating_thunder_horse_pdq has no beam; adding it needs that record changed first"
+        }
+      }
+    },
+    "fsru_independence": {
+      "citation_id": "fsru_independence-1",
+      "revision": {
+        "oldid": 1327093349,
+        "timestamp": "2025-12-12T15:36:03Z",
+        "url": "https://en.wikipedia.org/w/index.php?title=FSRU_Independence&oldid=1327093349"
+      },
+      "values": {
+        "loa_m": {
+          "locator": "infobox ship/characteristics, length",
+          "source_value": 294,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "beam_m": {
+          "locator": "infobox ship/characteristics, beam",
+          "source_value": 46,
+          "source_unit": "m",
+          "status": "matches"
+        },
+        "draft_m": {
+          "locator": "infobox ship/characteristics, draft",
+          "source_value": 12.6,
+          "source_unit": "m",
+          "status": "matches"
+        }
+      },
+      "in_source_not_held": {}
+    }
+  },
+  "not_reread": {
+    "drill_gustoprd12000_1": "class-level record from worldenergydata drilling_rigs.csv and an Offshore magazine article; not re-read in this slice"
+  }
+}
