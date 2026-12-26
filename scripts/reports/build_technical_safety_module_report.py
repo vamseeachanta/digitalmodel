@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle="Ship impact energy, emergency move-off, fire heat load, blowdown need, "
              "wall heat-up to rupture, tubular denting and fender energy",
     package=PACKAGE,
-    reviewed_revision="b558a76434af3e3e351a70b152b2ab4332fdac9c",
+    reviewed_revision="188dc6de30e30f0875615a58c266caf41be47984",
     builder="scripts/reports/build_technical_safety_module_report.py",
     report_test="tests/reporting/test_technical_safety_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES]
@@ -40,7 +40,11 @@ SPEC = kit.ReportSpec(
               "failed on main (#8540). No reported value changes."},
              {"revision": "C", "date": "2026-12-26", "change":
               "The criteria register now links to the public-source audit (#6208). "
-              "The source digest changed. All calculation results are unchanged."}],
+              "The source digest changed. All calculation results are unchanged."},
+             {"revision": "D", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit 188dc6de (the merge "
+              "of #6208), which holds the bound bytes. The earlier revision b558a764 is not "
+              "a commit of main. No reported value changes."}],
     readme_intro=("inventories the public screening API of\n"
                   "`src/digitalmodel/technical_safety`, works one synthetic example of each\n"
                   "screen against independent hand calculations and records fixes F1 and F2.\n"

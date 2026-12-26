@@ -13,5 +13,10 @@
     "change": "The criteria register now links to the public-source audit (#6208). The source digest changed. All calculation results are unchanged.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit 188dc6de (the merge of #6208), which holds the bound bytes. The earlier revision b558a764 is not a commit of main. No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "D"
   }
 ]
