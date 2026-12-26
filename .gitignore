@@ -718,6 +718,14 @@ docs/reports/*
 !/docs/reports/modules/on_bottom_stability/results.json
 !/docs/reports/modules/on_bottom_stability/manifest.json
 
+# installation_pamphlet module report (#7992)
+!/docs/reports/modules/installation_pamphlet/
+/docs/reports/modules/installation_pamphlet/*
+!/docs/reports/modules/installation_pamphlet/README.md
+!/docs/reports/modules/installation_pamphlet/index.html
+!/docs/reports/modules/installation_pamphlet/changes.json
+!/docs/reports/modules/installation_pamphlet/results.json
+!/docs/reports/modules/installation_pamphlet/manifest.json
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -1073,6 +1081,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_pipelay_module_report.py
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
+!/scripts/reports/build_installation_pamphlet_module_report.py
 !/scripts/reports/build_jumper_installation_module_report.py
 !/scripts/reports/build_signal_processing_module_report.py
 !/scripts/reports/build_viv_analysis_module_report.py
