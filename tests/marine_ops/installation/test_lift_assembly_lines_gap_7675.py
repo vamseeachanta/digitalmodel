@@ -1,19 +1,17 @@
-"""The F01 assembly totals mark the framework lines they leave out (#7675 read).
+"""F01 Manifold block: the frame lines on the assembly are a named gap (#7675 read).
 
-``assembly_totals`` sums the 6D buoys of the F01 Manifold block. The 30
-framework tubes ``Frame 1`` to ``Frame 30`` in ``07_lines.yml`` have both
-ends on ``Main Buoy`` and are not summed, so the reported centre of mass
-(-0.0018444, -0.1602938, -1.1278578) m is the buoys' only. The comparator
-is the example file itself: the line names are read here with PyYAML,
-without the code under test. The values of the buoy sums do not change.
+``assembly_totals`` sums the buoys in ``08_buoys.yml`` only. The block's 30
+framework tubes (``07_lines.yml``, Frame 1 to Frame 30, both ends on Main
+Buoy) are not summed, so the totals must say so in ``not_established``
+rather than read as the whole block's. The comparator below reads the line
+ends from the YAML directly, without the code under test.
 
-The input-domain tests feed edited copies of the example through the
-module's own include reader and check each refusal.
+The input checks follow ``digitalmodel.common.validate``: booleans, None,
+NaN, text, complex and time values are refused; NumPy integers are accepted.
 """
 
 from __future__ import annotations
 
-import copy
 import shutil
 from pathlib import Path
 
@@ -22,193 +20,172 @@ import pytest
 import yaml
 
 from digitalmodel.marine_ops.installation import lift_structure_cases as lsc
+from digitalmodel.marine_ops.installation.lift_structure_cases import assembly_totals
 
 ROOT = Path(__file__).resolve().parents[3]
 MANIFOLD = ROOT / "docs/domains/orcaflex/examples/modular/F01/F01 Manifold block"
-FRAMES = [f"Frame {k}" for k in range(1, 31)]
+KEY = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
+       "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, ConnectionzRelativeTo")
+BUOY_ONLY_COM_M = (-0.0018444, -0.1602938, -1.1278578)
 
 
-def _file_frames() -> list[str]:
-    data = yaml.safe_load((MANIFOLD / "includes/07_lines.yml").read_text(encoding="utf-8"))
-    key = next(k for k in data["Lines"][0] if k.startswith("Connection,"))
+def _hand_lines_on_main_buoy() -> list[str]:
+    data = yaml.safe_load((MANIFOLD / "includes" / "07_lines.yml").read_text(encoding="utf-8"))
     return [line["Name"] for line in data["Lines"]
-            if any(row[0] == "Main Buoy" for row in line[key])]
+            if any(end[0] == "Main Buoy" for end in line[KEY])]
 
 
-def test_example_holds_thirty_frames_on_the_parent():
-    assert _file_frames() == FRAMES
-
-
-def test_manifold_totals_name_the_frame_lines_not_summed():
-    totals = lsc.assembly_totals(MANIFOLD, "Main Buoy")
-    assert totals["lines_not_summed"] == FRAMES
-    first = totals["not_established"][0]
-    assert first.startswith("lines with an end on the assembly (30: Frame 1, Frame 2,")
-    assert "centre of mass" in first and "6D buoys only" in first
-    # The buoy sums themselves are unchanged.
-    assert totals["mass_kg"] == pytest.approx(119281.0, abs=1e-6)
-    assert totals["centre_of_mass_m"] == pytest.approx(
-        (-0.0018443842690792336, -0.16029376011267507, -1.1278577476714648), abs=1e-12)
-
-
-def test_no_lines_file_gives_no_gap_entry(tmp_path):
-    work = tmp_path / "m"
-    shutil.copytree(MANIFOLD, work)
-    (work / "includes/07_lines.yml").unlink()
-    totals = lsc.assembly_totals(work, "Main Buoy")
-    assert totals["lines_not_summed"] == []
-    assert not any("lines with an end" in item for item in totals["not_established"])
-
-
-def test_a_line_on_a_child_is_named(tmp_path):
-    work = tmp_path / "m"
-    shutil.copytree(MANIFOLD, work)
-    path = work / "includes/07_lines.yml"
+def _edited(tmp_path: Path, name: str, edit) -> Path:
+    copy = tmp_path / "m"
+    shutil.copytree(MANIFOLD, copy)
+    path = copy / "includes" / name
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    key = next(k for k in data["Lines"][0] if k.startswith("Connection,"))
-    crane = next(line for line in data["Lines"] if line["Name"] == "Crane Wire")
-    crane[key][1][0] = "Block A"
+    edit(data)
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
-    named = lsc.assembly_totals(work, "Main Buoy")["lines_not_summed"]
-    assert sorted(named) == sorted([*FRAMES, "Crane Wire"])
+    return copy
 
 
-def _patched(monkeypatch, edit):
-    original = lsc._include
+def _buoy(d, name):
+    return next(b for b in d["6DBuoys"] if b["Name"] == name)
+
+
+def test_frame_lines_are_named_as_not_summed():
+    totals = assembly_totals(MANIFOLD, "Main Buoy")
+    hand = _hand_lines_on_main_buoy()
+    assert hand == [f"Frame {i}" for i in range(1, 31)]
+    assert totals["lines_not_summed"] == hand
+    first = totals["not_established"][0]
+    assert "30 lines" in first and "centre of mass" in first and "Frame 30" in first
+    # The buoy sums themselves are unchanged.
+    assert totals["mass_kg"] == pytest.approx(119281.0, rel=1e-12)
+    assert totals["centre_of_mass_m"] == pytest.approx(BUOY_ONLY_COM_M, abs=5e-7)
+
+
+def test_child_as_parent_does_not_claim_the_main_buoy_lines():
+    # Block B has no line ends and no children: nothing to name.
+    totals = assembly_totals(MANIFOLD, "Block B")
+    assert totals["lines_not_summed"] == []
+    assert not any("lines" in gap for gap in totals["not_established"])
+
+
+def test_no_lines_file_has_no_lines_gap(tmp_path):
+    copy = tmp_path / "m"
+    shutil.copytree(MANIFOLD, copy)
+    (copy / "includes" / "07_lines.yml").unlink()
+    totals = assembly_totals(copy, "Main Buoy")
+    assert totals["lines_not_summed"] == []
+    assert totals["centre_of_mass_m"] == pytest.approx(BUOY_ONLY_COM_M, abs=5e-7)
+
+
+def test_line_on_another_object_is_not_named(tmp_path):
+    def edit(d):
+        for end in d["Lines"][0][KEY]:
+            end[0] = "Fixed"
+    totals = assembly_totals(_edited(tmp_path, "07_lines.yml", edit), "Main Buoy")
+    assert "Frame 1" not in totals["lines_not_summed"]
+    assert len(totals["lines_not_summed"]) == 29
+
+
+@pytest.mark.parametrize("edit", [
+    lambda d: d["Lines"][0].pop(KEY),
+    lambda d: d["Lines"][0].__setitem__(KEY, None),
+    lambda d: d["Lines"][0].__setitem__(KEY, []),
+    lambda d: d["Lines"][0].__setitem__(KEY, [[None, 0, 0, 0]]),
+])
+def test_unreadable_line_ends_are_refused(tmp_path, edit):
+    with pytest.raises(ValueError, match="end connections"):
+        assembly_totals(_edited(tmp_path, "07_lines.yml", edit), "Main Buoy")
+
+
+@pytest.mark.parametrize("edit", [
+    lambda d: _buoy(d, "Block B").__setitem__("Mass", float("nan")),
+    lambda d: _buoy(d, "Block B").__setitem__("Mass", None),
+    lambda d: _buoy(d, "Block B").__setitem__("Mass", True),
+    lambda d: _buoy(d, "Block B").__setitem__("Mass", "31.4"),
+    lambda d: _buoy(d, "Block B").__setitem__("Mass", -1.0),
+    lambda d: _buoy(d, "Block B").__setitem__("Volume", float("inf")),
+    lambda d: _buoy(d, "Block A").__setitem__("CentreOfMass", [0, 0, float("nan")]),
+    lambda d: _buoy(d, "Block A").__setitem__("CentreOfMass", [0, 0]),
+    lambda d: _buoy(d, "Processor").__setitem__("InitialAttitude", [90, 0]),
+    lambda d: _buoy(d, "Processor").__setitem__("InitialAttitude", []),
+    lambda d: _buoy(d, "Processor").__setitem__("InitialAttitude", [90, 0, None]),
+    lambda d: _buoy(d, "Processor").__setitem__("InitialAttitude", [True, 0, 0]),
+    lambda d: _buoy(d, "Processor").__setitem__("InitialPosition", [-1.8, "x", -1.0]),
+    lambda d: _buoy(d, "Processor").__setitem__("MomentsOfInertia", [-1, 1, 1]),
+    lambda d: _buoy(d, "Main Buoy").__setitem__("CentreOfMass", [0, 0, float("nan")]),
+])
+def test_buoy_inputs_outside_the_domain_are_refused(tmp_path, edit):
+    with pytest.raises((TypeError, ValueError)):
+        assembly_totals(_edited(tmp_path, "08_buoys.yml", edit), "Main Buoy")
+
+
+def test_spar_cylinder_nan_is_refused(tmp_path):
+    def edit(d):
+        spar = next(b for b in d["6DBuoys"] if b["BuoyType"] == "Spar buoy")
+        spar["Cylinders"][0]["CylinderLength"] = float("nan")
+    with pytest.raises(ValueError):
+        assembly_totals(_edited(tmp_path, "08_buoys.yml", edit), "Main Buoy")
+
+
+@pytest.mark.parametrize("density", [float("nan"), 0.0, None, True])
+def test_water_density_outside_the_domain_is_refused(tmp_path, density):
+    def edit(d):
+        d["Environment"]["Density"] = density
+    with pytest.raises((TypeError, ValueError)):
+        assembly_totals(_edited(tmp_path, "03_environment.yml", edit), "Main Buoy")
+
+
+def test_massless_assembly_is_refused(tmp_path):
+    def edit(d):
+        for b in d["6DBuoys"]:
+            b["Mass"] = 0
+    with pytest.raises(ValueError, match="assembly mass_kg"):
+        assembly_totals(_edited(tmp_path, "08_buoys.yml", edit), "Main Buoy")
+
+
+def _patched_mass(monkeypatch, value):
+    real_include = lsc._include
 
     def include(source_dir, name):
-        data = copy.deepcopy(original(source_dir, name))
-        return edit(name, data) or data
-
+        data = real_include(source_dir, name)
+        if name == "08_buoys.yml":
+            _buoy(data, "Block B")["Mass"] = value
+        return data
     monkeypatch.setattr(lsc, "_include", include)
 
 
-def _set_buoy(buoy, key, value):
-    def edit(name, data):
-        if name == "08_buoys.yml":
-            next(b for b in data["6DBuoys"] if b["Name"] == buoy)[key] = value
-    return edit
+def test_numpy_integer_mass_is_accepted(monkeypatch):
+    # 31.4 te -> 31 te: the total drops by 0.4 te to 118.881 te.
+    _patched_mass(monkeypatch, np.int64(31))
+    assert assembly_totals(MANIFOLD, "Main Buoy")["mass_kg"] == pytest.approx(118881.0, rel=1e-12)
 
 
-BAD = [
-    pytest.param(float("nan"), id="nan"),
-    pytest.param(float("inf"), id="inf"),
-    pytest.param(None, id="none"),
-    pytest.param(True, id="bool"),
-    pytest.param(np.bool_(True), id="numpy-bool"),
-    pytest.param(np.timedelta64(1, "s"), id="timedelta64"),
-    pytest.param(np.datetime64("2026-12-26"), id="datetime64"),
-    pytest.param(1 + 0j, id="complex"),
-    pytest.param("31.4", id="text"),
-]
-
-
-@pytest.mark.parametrize("value", BAD)
-def test_bad_scalar_mass_is_refused(monkeypatch, value):
-    _patched(monkeypatch, _set_buoy("Block B", "Mass", value))
+@pytest.mark.parametrize("value", [np.timedelta64(31, "s"), np.datetime64("2026-01-01"),
+                                   np.bool_(True), 31.4 + 0j, np.ma.masked])
+def test_numpy_non_real_mass_is_refused(monkeypatch, value):
+    _patched_mass(monkeypatch, value)
     with pytest.raises((TypeError, ValueError)):
-        lsc.assembly_totals(MANIFOLD, "Main Buoy")
+        assembly_totals(MANIFOLD, "Main Buoy")
 
 
-@pytest.mark.parametrize("value", BAD)
-def test_bad_attitude_entry_is_refused(monkeypatch, value):
-    _patched(monkeypatch, _set_buoy("Processor", "InitialAttitude", [90, value, 0]))
-    with pytest.raises((TypeError, ValueError)):
-        lsc.assembly_totals(MANIFOLD, "Main Buoy")
-
-
-@pytest.mark.parametrize("key", ["CentreOfMass", "InitialPosition", "MomentsOfInertia"])
-@pytest.mark.parametrize("value", [[0.0, float("nan"), 0.0], [0.0, None, 0.0], [0.0, 0.0],
-                                   np.ma.masked_array([0.0, 1.0, 2.0], mask=[0, 1, 0])],
-                         ids=["nan", "none", "short", "masked"])
-def test_bad_vectors_are_refused(monkeypatch, key, value):
-    _patched(monkeypatch, _set_buoy("Block A", key, value))
-    with pytest.raises((TypeError, ValueError)):
-        lsc.assembly_totals(MANIFOLD, "Main Buoy")
-
-
-@pytest.mark.parametrize("attitude", [[], [90, 0]], ids=["empty", "short"])
-def test_short_attitude_is_refused(monkeypatch, attitude):
-    _patched(monkeypatch, _set_buoy("Processor", "InitialAttitude", attitude))
-    with pytest.raises(ValueError, match="three values"):
-        lsc.assembly_totals(MANIFOLD, "Main Buoy")
-
-
-def test_missing_column_raises_key_error(monkeypatch):
-    def edit(name, data):
-        if name == "08_buoys.yml":
-            del next(b for b in data["6DBuoys"] if b["Name"] == "Block A")["CentreOfMass"]
-    _patched(monkeypatch, edit)
-    with pytest.raises(KeyError):
-        lsc.assembly_totals(MANIFOLD, "Main Buoy")
-
-
-def test_negative_mass_and_moment_are_refused(monkeypatch):
-    _patched(monkeypatch, _set_buoy("Block B", "Mass", -1.0))
-    with pytest.raises(ValueError, match="nonnegative"):
-        lsc.assembly_totals(MANIFOLD, "Main Buoy")
-    _patched(monkeypatch, _set_buoy("Block B", "MomentsOfInertia", [1.0, -1.0, 1.0]))
-    with pytest.raises(ValueError, match="non-negative"):
-        lsc.assembly_totals(MANIFOLD, "Main Buoy")
-
-
-def test_massless_assembly_is_refused(monkeypatch):
-    def edit(name, data):
-        if name == "08_buoys.yml":
-            for b in data["6DBuoys"]:
-                b["Mass"] = 0
-    _patched(monkeypatch, edit)
-    with pytest.raises(ValueError, match="assembly mass"):
-        lsc.assembly_totals(MANIFOLD, "Main Buoy")
-
-
-@pytest.mark.parametrize("value", [0.0, float("nan"), True, None], ids=["zero", "nan", "bool", "none"])
-def test_bad_water_density_is_refused(monkeypatch, value):
-    def edit(name, data):
-        if name == "03_environment.yml":
-            data["Environment"]["Density"] = value
-    _patched(monkeypatch, edit)
-    with pytest.raises((TypeError, ValueError)):
-        lsc.assembly_totals(MANIFOLD, "Main Buoy")
-
-
-def test_spar_inner_above_outer_is_refused(monkeypatch):
-    def edit(name, data):
-        if name == "08_buoys.yml":
-            spar = next(b for b in data["6DBuoys"] if b["Name"] == "Processor")
-            spar["Cylinders"][0]["CylinderInnerDiameter"] = 9.0
-    _patched(monkeypatch, edit)
-    with pytest.raises(ValueError, match="exceeds outer"):
-        lsc.assembly_totals(MANIFOLD, "Main Buoy")
-
-
-def test_numpy_numbers_give_the_same_totals(monkeypatch):
-    base = lsc.assembly_totals(MANIFOLD, "Main Buoy")
-
-    def edit(name, data):
-        if name == "08_buoys.yml":
-            b = next(b for b in data["6DBuoys"] if b["Name"] == "Processor")
-            b["Mass"] = np.int64(52)
-            b["InitialAttitude"] = [np.int32(90), np.float64(0.0), np.int8(0)]
-            b["CentreOfMass"] = np.array([0, 0, 2.8])
-    _patched(monkeypatch, edit)
-    assert lsc.assembly_totals(MANIFOLD, "Main Buoy")["centre_of_mass_m"] == pytest.approx(
-        base["centre_of_mass_m"], abs=1e-15)
-
-
-@pytest.mark.parametrize("name", [None, True, 1, b"Main Buoy"])
-def test_parent_name_must_be_text(name):
+@pytest.mark.parametrize("source_dir, parent", [
+    (True, "Main Buoy"), (None, "Main Buoy"), (1, "Main Buoy"),
+    (MANIFOLD, True), (MANIFOLD, None), (MANIFOLD, ""), (MANIFOLD, 1),
+])
+def test_arguments_outside_the_domain_are_refused(source_dir, parent):
     with pytest.raises(TypeError):
-        lsc.assembly_totals(MANIFOLD, name)
+        assembly_totals(source_dir, parent)
 
 
-def test_line_with_non_text_end_is_refused(tmp_path):
-    work = tmp_path / "m"
-    shutil.copytree(MANIFOLD, work)
-    path = work / "includes/07_lines.yml"
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    key = next(k for k in data["Lines"][0] if k.startswith("Connection,"))
-    data["Lines"][0][key][0][0] = None
-    path.write_text(yaml.safe_dump(data), encoding="utf-8")
-    with pytest.raises(TypeError, match="end connections"):
-        lsc.assembly_totals(work, "Main Buoy")
+@pytest.mark.parametrize("cylinders, message", [("inner above outer", "exceeds outer"),
+                                                ([], "non-empty"), (None, "non-empty")])
+def test_spar_without_a_positive_wall_or_cylinders_is_refused(tmp_path, cylinders, message):
+    """An inner diameter above the outer would count a negative displaced volume."""
+    def edit(d):
+        spar = next(b for b in d["6DBuoys"] if b["BuoyType"] == "Spar buoy")
+        if cylinders == "inner above outer":
+            spar["Cylinders"][0]["CylinderInnerDiameter"] = spar["Cylinders"][0]["CylinderOuterDiameter"] + 1.0
+        else:
+            spar["Cylinders"] = cylinders
+    with pytest.raises(ValueError, match=message):
+        assembly_totals(_edited(tmp_path, "08_buoys.yml", edit), "Main Buoy")

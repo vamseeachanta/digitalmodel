@@ -91,3 +91,30 @@ def test_loader_refuses_held_value_without_reread(tmp_path):
     (target / "reread.json").write_text(json.dumps(reread), encoding="utf-8")
     with pytest.raises(CatalogueValidationError, match="re-read"):
         load_hosts(target)
+
+
+@pytest.mark.parametrize("field, unit", [
+    ("draft_m", "t"),             # a length recorded in tonnes (factor 1, same number)
+    ("draft_m", "LT"),
+    ("displacement_t", "m"),      # a mass recorded in metres
+    ("draft_m", "ft"),            # a unit the file does not hold
+])
+def test_loader_refuses_a_source_unit_of_the_wrong_kind(tmp_path, field, unit):
+    # Codex review r5059673714: m and t both convert with factor 1, so the unit
+    # must be tied to the field before the conversion.
+    target = _copy(tmp_path)
+    reread = json.loads((target / "reread.json").read_text(encoding="utf-8"))
+    row = next(r for r in reread["rows"].values() if field in r["values"])
+    row["values"][field]["source_unit"] = unit
+    (target / "reread.json").write_text(json.dumps(reread), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="source_unit"):
+        load_hosts(target)
+
+
+def test_yavuz_draft_recorded_in_tonnes_is_refused(tmp_path):
+    target = _copy(tmp_path)
+    reread = json.loads((target / "reread.json").read_text(encoding="utf-8"))
+    reread["rows"]["yavuz_drillship"]["values"]["draft_m"]["source_unit"] = "t"
+    (target / "reread.json").write_text(json.dumps(reread), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="source_unit"):
+        load_hosts(target)

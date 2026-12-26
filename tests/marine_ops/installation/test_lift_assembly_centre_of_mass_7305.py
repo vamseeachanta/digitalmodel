@@ -42,13 +42,13 @@ HAND_COM_M = tuple(m / HAND_MASS_TE for m in HAND_MOMENT_TE_M)
 def test_manifold_centre_of_mass_equals_hand_sum():
     totals = assembly_totals(MANIFOLD, "Main Buoy")
     assert totals["centre_of_mass_m"] == pytest.approx(HAND_COM_M, abs=1e-9)
-    # Rounded values for the record: (-0.002, -0.160, -1.128) m.
+    # Rounded, the buoys' centre of mass is (-0.002, -0.160, -1.128) m. It is
+    # not the whole block's: the 30 frame lines on Main Buoy are not summed,
+    # and the gap says so (#7675 after-merge read, point 1).
     assert totals["centre_of_mass_m"] == pytest.approx((-0.0018444, -0.1602938, -1.1278578),
                                                        abs=5e-7)
-    # That value is the 6D buoys' only: the 30 frame lines on the Main Buoy
-    # are not summed, and the first not_established entry says so (#7675 read).
     assert "centre of mass" in totals["not_established"][0]
-    assert "6D buoys only" in totals["not_established"][0]
+    assert "30 lines" in totals["not_established"][0]
 
 
 def test_processor_rotation_moves_its_centre_of_mass_to_parent_minus_y():
