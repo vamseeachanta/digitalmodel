@@ -1,0 +1,1 @@
+- Catalogue named-field SCR installations (Auger TLP, Independence Hub) from the public MMS TA&R 572 report in `data/scr_field_installations` (#7289).
