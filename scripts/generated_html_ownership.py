@@ -215,6 +215,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_hipps_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_corrosion_allowance_module_report.py": (
+        "renders the corrosion_allowance analysis under docs/reports/modules/corrosion_allowance, "
+        "not docs/api; tests/reporting/test_corrosion_allowance_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_hull_wastage_screen_module_report.py": (
         "renders the hull_wastage_screen analysis under docs/reports/modules/hull_wastage_screen, "
         "not docs/api; tests/reporting/test_hull_wastage_screen_module_report.py verifies "
