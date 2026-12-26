@@ -6,6 +6,7 @@
 import hashlib
 import importlib.util
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -67,6 +68,46 @@ def assert_oracle(data):
     assert data["inputs"]["load_sweep_kw"] == [300, 600, 900, 1200, 1400, 1450, 1500, 1800]
     for load, row in zip(data["inputs"]["load_sweep_kw"], data["load_sweep"], strict=True):
         assert_row(row, load)
+    assert_load_flow_oracle(data["load_flow"])
+
+
+def hand_two_bus(p):
+    """Lossless 1 pu slack, x = 0.1 pu, unity-pf load p: (V2, angle2 [deg], Q1), high-voltage root."""
+    c = (1.0 - (p / 5.0) ** 2) ** 0.5
+    return ((1.0 + c) / 2.0) ** 0.5, -math.degrees(0.5 * math.asin(p / 5.0)), 5.0 * (1.0 - c)
+
+
+def assert_load_flow_oracle(lf):
+    assert lf["inputs"]["p_load_pu"] == [1.0, 2.0, 3.0, 4.0, 4.9, 5.5]
+    cases = {c["p_load_pu"]: c for c in lf["cases"]}
+    # The solver stops at a 1e-6 pu mismatch; 1e-5 bounds the state error here.
+    for p in (1.0, 2.0, 3.0, 4.0, 4.9):
+        c = cases[p]
+        assert c["converged"] is True
+        v2, angle2, q1 = hand_two_bus(p)
+        b1, b2 = c["bus_results"]
+        assert b1["v_pu"] == 1.0 and b1["angle_deg"] == 0.0
+        assert b2["v_pu"] == pytest.approx(v2, abs=1e-5)
+        assert b2["angle_deg"] == pytest.approx(angle2, abs=1e-5)
+        assert b1["p_net_pu"] == pytest.approx(p, abs=1e-5)
+        assert b1["q_net_pu"] == pytest.approx(q1, abs=1e-5)
+        (br,) = c["branch_results"]
+        assert br["p_loss_pu"] == pytest.approx(0.0, abs=1e-9)
+        assert br["q_loss_pu"] == pytest.approx(q1, abs=1e-5)
+    # Closed-form spot values of section 5.
+    assert hand_two_bus(3.0)[0] == pytest.approx(0.9 ** 0.5, rel=1e-12)
+    assert hand_two_bus(4.0)[2] == pytest.approx(2.0, rel=1e-12)
+    assert cases[5.5] == {"p_load_pu": 5.5, "converged": False, "iterations": 50}
+    assert lf["f8_unknown_bus"].startswith("ValueError") and "bus 9" in lf["f8_unknown_bus"]
+    assert lf["f8_self_loop"].startswith("ValueError") and "same bus" in lf["f8_self_loop"]
+    assert lf["f9_nan_tap"].startswith("ValueError") and "finite" in lf["f9_nan_tap"]
+
+
+def test_wrong_load_flow_value_fails_oracle():
+    data = builder().calculate()
+    data["load_flow"]["cases"][2]["bus_results"][1]["v_pu"] += 1e-3
+    with pytest.raises(AssertionError):
+        assert_load_flow_oracle(data["load_flow"])
 
 
 def test_committed_results_match_hand_calculation():
