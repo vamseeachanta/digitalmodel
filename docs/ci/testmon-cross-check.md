@@ -8,15 +8,15 @@ Measured 23 Dec 2026 (batch c171) on five pull requests merged to main from 21 t
 
 - Across the five pull requests, 16 tests that pass at the base commit failed once the pull request's changes outside `tests/` were applied. The replay keeps the base tests, so it does not show that these 16 failed after merge. The fast gate caught 14 and testmon caught 11. Together they caught all 16.
 - testmon missed 5 of these failures: 4 in #5677 and 1 in #5682. Neither pull request would have passed a testmon-only run, because both testmon runs exited 1 ([pytest: tests failed](https://docs.pytest.org/en/stable/reference/exit-codes.html)). In #5677 testmon caught the other 6. In #5682 it caught none of the regressions, and the JSON does not record which test failed. The replay therefore shows five missed failures, not a pull request that testmon alone would have passed.
-- The gate missed 2 failures and testmon caught both. They were the hull-wastage goldens broken by #5722. They reached main and needed a follow-up pull request, #5758. Their cause is a gap in the generated `tests/OWNERS.toml`, and that gap is still on main (see [Gate miss](#gate-miss-on-5722)).
-- testmon ran 846 tests where the gate ran 10,678, about 13 times fewer. It was not faster overall: 158.1 s against 132.7 s summed over the five runs. Collecting the widened scope costs more time than the skipped tests save.
+- The gate missed 2 failures and testmon caught both. They were the hull-wastage goldens broken by #5722. They reached main and needed a follow-up pull request, #5758. The gate missed them because the ownership map omits this dependency (see [Gate miss](#gate-miss-on-5722)).
+- The gate ran 10,678 tests and testmon ran 846. The gate ran 12.62 times as many tests. Across the five runs testmon took 158.1 s against 132.7 s for the gate. The timings do not separate collection from execution.
 - The optional `make testmon-check` target added here changes no default, no CI job and no dependency.
 
-The promotion rule proposed in #5806 cannot be met. It allows promotion after 30 days of shadow data with no regression that testmon misses and the gate catches, and this sample already has five.
+This replay does not meet the promotion rule proposed in #5806. The rule requires 30 days of shadow data with no regression that testmon misses and the gate catches. The five replays contain five such misses.
 
 ## Results
 
-| PR | Change | Scope files | Breaks | Fast gate: tests / s / caught | testmon: tests / s / caught | Missed by testmon | Missed by gate |
+| PR | Change | Scope targets | Breaks | Fast gate: tests / s / caught | testmon: tests / s / caught | Missed by testmon | Missed by gate |
 |---|---|---:|---:|---|---|---:|---:|
 | #5729 | ISO 19901-1 spreading factor (`morison.py`, register YAML) | 55 | 0 | 956 / 20.2 / 0 | 20 / 8.3 / 0 | 0 | 0 |
 | #5722 | DNV-RP-C201 kappa branches, flat-bar fET (numbers change) | 422 | 3 | 2259 / 21.3 / 1 | 381 / 22.5 / 3 | 0 | 2 |
@@ -25,13 +25,15 @@ The promotion rule proposed in #5806 cannot be met. It allows promotion after 30
 | #5682 | chain mass per metre, FPSO mooring atlas rebuilt | 206 | 1 | 5662 / 58.4 / 1 | 218 / 21.1 / 0 | 1 | 0 |
 | **Total** | | | **16** | **10,678 / 132.7 / 14** | **846 / 158.1 / 11** | **5** | **2** |
 
-Table 1. Tests run, wall time in seconds and regressions caught for each selector. One pytest process per selector, 4 xdist workers on 4 CPUs, Python 3.12, `-m "not slow"`, 60 s per-test timeout. The times leave out CI runner setup and the testmon database build. "Scope files" is `scope_files` in the JSON and still counts the gate files that do not exist at B; the testmon and reference runs used the files that do exist: 48, 418, 587, 625 and 195 (55−7, 422−4, 590−3, 626−1 and 206−11).
+Table 1. Non-skipped tests, wall time in seconds and regressions caught per selector. Each selector ran once per replay under Python 3.12 with 4 xdist workers on 4 CPUs, `-m "not slow"` and a 60 s per-test timeout. Times exclude CI setup and the testmon database build.
+
+The JSON fields `scope_files`, `gate_files` and `files` count pytest targets. A target can be a file or an individual test node. For example, #5722 selected 87 gate targets across 84 files because four workflow nodes share one file. Scope includes targets missing at B. The reference and testmon runs used 48, 418, 587, 625 and 195 targets (55−7, 422−4, 590−3, 626−1 and 206−11).
 
 Tests missed by testmon:
 
 - #5677: `test_aqwa_reference_data::test_q12_stiffness_reproduces_the_published_elongation` at B reads only `rope.csv`, through `importlib.resources`, and #5677 changed that file. testmon tracks Python code, not data files, so a CSV change alone does not select it.
-- #5677: `test_berth_stiffness_example::test_hmpe_lines_are_flagged_as_estimates`, `test_berth_stiffness_example::test_table_values` and `test_berth_worked_example::test_key_results`. Their fixtures load `examples/mooring/berth_stiffness_ropes.py` and `examples/mooring/berth_worked_example.py` in-process with `exec_module` and call `compute()`. Both scripts reach `berth_stiffness.py`, which the pull request changed together with the rope CSV files. This check did not trace why testmon left these three tests out. The cause is not established.
-- #5682: `test_fpso_atlas_query_current_4354::test_shipped_query_interpolates_instead_of_escalating`. It reads `atlases/fpso_mooring_full/` files (`default.txt`, the atlas manifest) directly. The pull request changed those files and no Python file that the test imports. The gate selected it because the pull request also changed the test file itself. Rerunning `fast_gate.py select --pr --base ff7b410a --head 31bc8da9` gives the reason "changed test file (not yet in OWNERS.toml)" and 206 selected files, matching the run. In the replay the test stays at its base version.
+- #5677: `test_berth_stiffness_example::test_hmpe_lines_are_flagged_as_estimates`, `test_berth_stiffness_example::test_table_values` and `test_berth_worked_example::test_key_results`. Their fixtures load `examples/mooring/berth_stiffness_ropes.py` and `examples/mooring/berth_worked_example.py` in-process with `exec_module` and call `compute()`. Both scripts reach `berth_stiffness.py`, which the pull request changed together with the rope CSV files. The JSON records failures caught, without per-test selection traces. The reason for these three misses is not established.
+- #5682: `test_fpso_atlas_query_current_4354::test_shipped_query_interpolates_instead_of_escalating`. It reads `atlases/fpso_mooring_full/` files (`default.txt` and `grid.parquet`) directly. A separate test reads the manifest. The pull request changed those files and no Python file that the test imports. The gate selected it because the pull request also changed the test file itself. Rerunning `fast_gate.py select --pr --base ff7b410a --head 31bc8da9` gives the reason "changed test file (not yet in OWNERS.toml)" and 206 selected targets at `05899b073`, matching the run. In the replay the test stays at its base version.
 
 Tests missed by the gate:
 
@@ -46,13 +48,15 @@ Other costs:
 
 The script is `scripts/oss_pilots/testmon_vs_fast_gate.py`, unchanged from #5807. For each merge commit M with base B = M^1:
 
-1. `fast_gate.py select --pr --base B --head M` gives the gate's selection, using the current gate code and `tests/OWNERS.toml`.
-2. The scope is the gate's files plus every test file in a top-level `tests/<dir>` that holds at least 3 gate files. This lets testmon pick tests the gate does not select. For #5682 the widened scope (576 files) was too large for a 10-minute foreground run, so the scope was the gate's 206 files (`--dir-min 1000`). In that run testmon could only drop tests, not add them.
-3. testmon builds its database over the scope at B.
-4. The pull request's changes outside `tests/` are applied. The tests stay at B, so a test that pins an old number fails. Those failures are the regressions both selectors have to catch.
-5. The script runs the whole scope without testmon as the reference, then the gate's files, then the scope under `pytest --testmon-forceselect`.
+1. Run `fast_gate.py select --pr --base B --head M` with the gate at `05899b073`, the parent of the pilot report. The gate regenerates ownership in memory and uses tracked tests in that checkout.
+2. Start with the selected targets. Count targets outside the gate's `whole` list by top-level test directory. At 3 or more, add every `test_*.py` under that directory at B, except in `contracts`, `scripts`, `docs` and `workflows`. In #5682 this would add 925 targets to the 206 selected, giving 1,131 targets. The pilot used `--dir-min 1000` to fit a 10-minute foreground run, limiting testmon to the gate's 206 targets.
+3. Build the testmon database over the scope at B.
+4. Apply changes outside `tests/` and keep the tests at B. This checks whether each selector catches failures of the original tests, including those that pin a superseded value.
+5. Run the scope without testmon as the reference, then the gate targets, then the scope under `pytest --testmon-forceselect`.
 
-A regression is a test that passes at B and fails on the changed tree. The raw results are in `docs/ci/testmon-cross-check-results.json`. Some gate files do not exist at B: 7 of 55 for #5729, 4 of 87 for #5722, 3 of 51 for #5751, 1 of 34 for #5677 and 11 of 206 for #5682. The selection was run in the 23 Dec checkout with that day's `tests/OWNERS.toml`, and the gate columns count only the files that exist at B. Each pull request's own new test file is among the missing ones (each adds exactly one), and the rest are test files that reached main after B and that the 23 Dec OWNERS map selects. The pull requests were chosen to mix numerical changes in Python, CSV data, atlases and orchestration code.
+A regression here passes at B and fails in the reference run. A selector catches it if the same test fails in that selector's run. The [run summaries](testmon-cross-check-results.json) give the counts and failure sets. The pilot script emits the measurements. The combined record also identifies each PR and its `dir_min`.
+
+Gate targets missing at B numbered 7 of 55 for #5729, 4 of 87 for #5722, 3 of 51 for #5751, 1 of 34 for #5677 and 11 of 206 for #5682. Each PR added one test file among these. The other missing files reached main after B. The pilot excluded all missing targets before invoking pytest. The pull requests mix numerical changes in Python, CSV data, atlases and orchestration code.
 
 Environment notes:
 
@@ -62,22 +66,22 @@ Environment notes:
 
 ## Gate miss on #5722
 
-`src/digitalmodel/hull_wastage_screen/buckling.py` imports `digitalmodel.structural.structural_analysis.panel_buckling` at module level. `screen.py` reaches `buckling.py` through a function-level import (`from .buckling import buckling_screen`, line 301 at 7924088f). On main, the `[sources."src/digitalmodel/structural/structural_analysis/"]` entry of `tests/OWNERS.toml` lists no `hull_wastage_screen` test. A change to `panel_buckling.py` therefore does not select the hull-wastage goldens. The gate ran only the `test_workflow_registry[hull-wastage-screen]` node, and that node passed.
+`src/digitalmodel/hull_wastage_screen/buckling.py` imports `digitalmodel.structural.structural_analysis.panel_buckling` at module level. `screen.py` reaches `buckling.py` through a function-level import (`from .buckling import buckling_screen`, line 301 at 7924088f). On main, the `[sources."src/digitalmodel/structural/structural_analysis/"]` entry of `tests/OWNERS.toml` lists no `hull_wastage_screen` test. A change to `panel_buckling.py` therefore does not select the hull-wastage goldens. For this workflow the gate selected `test_workflow_registry[hull-wastage-screen]`. Its individual outcome is not established by the run summaries.
 
-The root cause in `scripts/ci/generate_owners.py` is not established; this check did not trace the generator. A separate issue for the mapping should be opened. It is a change to a required gate and needs its own review.
+`scripts/ci/generate_owners.py` follows function-local source imports only within the unit being narrowed. The import inside `screen.py` lies outside the structural analysis unit. A separate issue for the mapping should be opened. It is a change to a required gate and needs its own review.
 
 ## Optional wiring
 
 ```bash
-make testmon-check                       # whole suite: builds .venv-testmon and .testmondata on the first run
+make testmon-check TESTMON_ARGS="tests/scripts/test_oss_pilot_testmon.py"
 make testmon-check TESTMON_ARGS="tests/structural tests/asset_integrity"
 ```
 
-The target builds `.venv-testmon` once with the `test` extra, the pinned assetutilities tag, pytest-testmon 2.4.2 and coverage 7.10 or later. It then runs `pytest --testmon-forceselect -m "not slow" -p no:randomly -n logical`. `.testmondata*` and `.venv-testmon/` are git-ignored. The target is not a prerequisite of `fast-check`, `full-check` or any workflow, and `pyproject.toml` and `uv.lock` are unchanged.
+The target marks `.venv-testmon` ready only after installation succeeds, so a failed install retries on the next run. It builds the environment with the `test` extra, the pinned assetutilities tag, pytest-testmon 2.4.2 and coverage 7.10 or later. It then runs `pytest --testmon-forceselect -m "not slow" -p no:randomly -n logical`. `.testmondata*` and `.venv-testmon/` are git-ignored. The target is not a prerequisite of `fast-check`, `full-check` or any workflow, and `pyproject.toml` and `uv.lock` are unchanged.
 
 Use it after `make fast-check`, not instead of it. Treat any test that testmon selects and the gate leaves out as a possible gate gap.
 
 ## Next step (advice)
 
-- The shadow job proposed in #5806 should report the set difference: tests testmon selects that the gate does not. Each such test that fails is evidence of an OWNERS gap like the one above.
+- The shadow job proposed in #5806 should report the set difference: tests testmon selects that the gate does not. Check each failure against the base and the gate selection before attributing it to an ownership gap.
 - testmon selection should never remove a test from the gate.
