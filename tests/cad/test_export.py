@@ -324,8 +324,10 @@ def test_gltf_axis_map_uses_float_values_of_numpy_integers(tmp_path, dtype):
 @pytest.mark.parametrize("kind", ["Fraction", "Decimal"])
 def test_refuses_collinear_rational_triangle(tmp_path, writer, kind):
     """Issue #5962 point 2. (0, 0), (1/2, 1/10), (5/2, 1/2) lie on y = x/5:
-    exact double area 1/2 x 1/2 - 1/10 x 5/2 = 0. Rounded to binary64 first,
-    1/10 and 1/2 x 5/2 no longer cancel and the triangle was exported."""
+    exact double area 1/2 x 1/2 - 1/10 x 5/2 = 0. With the inputs rounded to
+    binary64 the terms no longer cancel when multiplied exactly (-2**-56), though
+    binary64 multiplication 0.25 - 0.1 * 2.5 happens to round to 0; as stored in
+    float32 the exact determinant is -2**-28, and the triangle was exported."""
     from decimal import Decimal
     from fractions import Fraction
 
@@ -346,3 +348,622 @@ def test_refuses_non_finite_decimal(tmp_path, bad):
     g = CadGeometry(tuple(pts), (GeometryEntity("polygon", (0, 1, 2, 3)),), M, "obj")
     with pytest.raises(CadExportError, match="not finite"):
         write_stl(g, tmp_path / "face")
+
+
+# --- Follow-up to #6012 (the second reader, after merge) -----------------------
+
+
+def _one(points, kind, indices):
+    return CadGeometry(tuple(points), (GeometryEntity(kind, tuple(indices)),), M, "obj")
+
+
+# Plane z = 1e6 + 1/128 + x + y over a 1/64 m square. Float32 spacing at 1e6 m is
+# 2**(19 - 23) = 1/16 m, so the height offsets 1/128, 3/128, 5/128, 3/128 are
+# stored as 0, 0, 1/16, 0 (5/128 > 1/32 rounds up; 3/128 < 1/32 rounds down).
+BENT = tuple((i / 64, j / 64, 1e6 + 1 / 128 + (i + j) / 64) for i, j in ((0, 0), (1, 0), (1, 1), (0, 1)))
+
+
+def _fan_normals(points):
+    """Exact cross products of the fan (0,1,2), (0,2,3) on the stored vertices."""
+    from fractions import Fraction
+
+    from digitalmodel.cad.export import stored_point
+
+    s = [[Fraction(c) for c in stored_point(p)] for p in points]
+
+    def cross(a, b, c):
+        u = [b[i] - a[i] for i in range(3)]
+        v = [c[i] - a[i] for i in range(3)]
+        return (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+
+    return s, cross(s[0], s[1], s[2]), cross(s[0], s[2], s[3])
+
+
+def _angle_and_area_ratio(n1, n2, input_area):
+    dot = sum(float(a * b) for a, b in zip(n1, n2))
+    l1, l2 = (math.sqrt(float(sum(c * c for c in n))) for n in (n1, n2))
+    return math.degrees(math.acos(dot / (l1 * l2))), (l1 + l2) / 2 / input_area
+
+
+def test_flat_polygon_is_bent_by_float32_as_the_review_states():
+    """Hand: stored fans (0,1,2), (0,2,3) have cross products (0,-4,1)/4096 and
+    (-4,0,1)/4096: cos = 1/17, angle 86.63 deg; area sqrt(17)/4096 against the
+    input's sqrt(3)/4096 m^2 (ratio 2.38). Derived here from the stored vertices."""
+    from fractions import Fraction
+
+    s, n1, n2 = _fan_normals(BENT)
+    assert [z - 10**6 for _, _, z in s] == [0, 0, Fraction(1, 16), 0]
+    assert n1 == (0, Fraction(-4, 4096), Fraction(1, 4096))
+    assert n2 == (Fraction(-4, 4096), 0, Fraction(1, 4096))
+    angle, ratio = _angle_and_area_ratio(n1, n2, math.sqrt(3) / 4096)
+    assert angle == pytest.approx(math.degrees(math.acos(1 / 17)), abs=1e-9)  # 86.62771
+    assert ratio == pytest.approx(math.sqrt(17 / 3), rel=1e-12)  # 2.380476
+
+
+# Round 2, point 1. Heights z + (3 + 2x) u/8 lie on one plane. Float32 spacing
+# at 8192 m is 2**(13 - 23) = u, so offsets u/8, 3u/8, 5u/8, 3u/8 are stored as
+# 0, 0, u, 0 (5u/8 > u/2 rounds up; 3u/8 < u/2 rounds down). The diamond is
+# 2 m long and u/2 = 2**-11 m wide, so the plane ratio and turn sum pass.
+U, Z = 2**-10, 8192
+DIAMOND = ((-1, 0, Z + U / 8), (0, -U / 4, Z + 3 * U / 8), (1, 0, Z + 5 * U / 8), (0, U / 4, Z + 3 * U / 8))
+
+
+def test_narrow_diamond_is_folded_by_float32_as_the_review_states():
+    """Hand, from the stored vertices: fan crosses (-2**-22, -+2**-10, 2**-11);
+    dot = 2**-44 - 2**-20 + 2**-22, lengths sqrt(2**-44 + 2**-20 + 2**-22):
+    angle 126.869892 deg. Input area 2 x 2**-11 / 2 = 2**-11 = 0.00048828 m^2;
+    stored area sqrt(5 + 2**-22) x 2**-11 = 0.00109183 m^2, ratio 2.23607."""
+    from fractions import Fraction
+
+    s, n1, n2 = _fan_normals(DIAMOND)
+    assert [z - Z for _, _, z in s] == [0, 0, Fraction(U), 0]
+    assert n1 == (Fraction(-1, 2**22), Fraction(-1, 2**10), Fraction(1, 2**11))
+    assert n2 == (Fraction(-1, 2**22), Fraction(1, 2**10), Fraction(1, 2**11))
+    angle, ratio = _angle_and_area_ratio(n1, n2, 2**-11)
+    assert angle == pytest.approx(126.869892, abs=5e-7)
+    assert ratio == pytest.approx(math.sqrt(5), rel=1e-6)
+    assert 2**-11 * ratio == pytest.approx(0.0010918301, abs=1e-10)
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_refuses_narrow_polygon_that_float32_folds(tmp_path, writer):
+    """Round 2, point 1: the plane and turn tests passed this diamond and both
+    writers wrote two facets folded by 126.87 deg."""
+    with pytest.raises(CadExportError, match="fold"):
+        writer(_one(DIAMOND, "polygon", range(4)), tmp_path / "fold")
+    assert not (tmp_path / "fold").exists()
+
+
+def _ngon(n, off):
+    a, b = math.radians(20), math.radians(47)
+    pts = []
+    for k in range(n):
+        x, y, z = math.cos(2 * math.pi * k / n), math.sin(2 * math.pi * k / n), 0.0
+        y, z = y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a)
+        x, z = x * math.cos(b) + z * math.sin(b), -x * math.sin(b) + z * math.cos(b)
+        pts.append((off + x, off + y, off + z))
+    return pts
+
+
+def test_fold_limit_keeps_tessellated_circle_near_site_origin(tmp_path):
+    """Guard on the 0.02 rad fold limit: a 1 m 64-gon at 1 km folds by under
+    0.015 rad as stored and is exported as 62 fan facets; at 10 km its stored
+    fans fold by up to ~0.24 rad and the export is refused."""
+    assert write_stl(_one(_ngon(64, 1e3), "polygon", range(64)), tmp_path / "c1")["facets"] == 62
+    with pytest.raises(CadExportError, match="fold"):
+        write_stl(_one(_ngon(64, 1e4), "polygon", range(64)), tmp_path / "c2")
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_refuses_flat_polygon_that_float32_bends(tmp_path, writer):
+    """Review point 1. Stored Newell normal (-2,-2,1)/2048, length 3/2048; vertex 1
+    is (2/(2048*64)) / (3/2048) = 1/96 m off the plane through vertex 0. The stored
+    polygon is sqrt(18)/64 = 0.0663 m across (vertex 0 to vertex 2), so the ratio
+    is 0.157, far above the stored limit 1e-3. Main wrote both fans."""
+    with pytest.raises(CadExportError, match="non-planar"):
+        writer(_one(BENT, "polygon", (0, 1, 2, 3)), tmp_path / "bent")
+    assert not (tmp_path / "bent").exists()
+
+
+@pytest.mark.parametrize("off", [0.0, 1000.0])
+def test_tilted_hexagon_is_still_exported_after_float32(tmp_path, off):
+    """Guard on the stored planarity limit: a 1 m regular hexagon turned 20 deg
+    about X then 47 deg about Y is off its plane by ~1e-7 (origin) and ~1e-4
+    (1 km) of its size as float32; both are below 1e-3, so 4 fan facets."""
+    a, b = math.radians(20), math.radians(47)
+    pts = []
+    for k in range(6):
+        x, y, z = math.cos(math.pi * k / 3), math.sin(math.pi * k / 3), 0.0
+        y, z = y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a)
+        x, z = x * math.cos(b) + z * math.sin(b), -x * math.sin(b) + z * math.cos(b)
+        pts.append((off + x, off + y, off + z))
+    assert write_stl(_one(pts, "polygon", range(6)), tmp_path / "hex")["facets"] == 4
+
+
+X_FRACTION = "fraction"
+X_DECIMAL = "decimal"
+
+
+def _midpoint_plus(kind):
+    """Just above the binary32 midpoint 1 + 2**-24 between 1 and 1 + 2**-23."""
+    from decimal import Decimal
+    from fractions import Fraction
+
+    if kind == X_FRACTION:
+        return Fraction(1) + Fraction(1, 2**24) + Fraction(1, 2**54)
+    return Decimal("1.00000005960464478")  # midpoint is 1.000000059604644775390625
+
+
+@pytest.mark.parametrize("kind", [X_FRACTION, X_DECIMAL])
+def test_exact_coordinate_is_rounded_once_to_float32(kind):
+    """Review point 2. x exceeds 1 + 2**-24 by 2**-54 (Fraction) or ~4.6e-18
+    (Decimal), both under half the binary64 step 2**-53 there, so float(x) is
+    the midpoint itself and binary32 ties to even give 1. Rounded once, x is
+    nearer 1 + 2**-23."""
+    from fractions import Fraction
+
+    from digitalmodel.cad.export import stored_point
+
+    x = _midpoint_plus(kind)
+    assert Fraction(x) > 1 + Fraction(1, 2**24) and float(x) == 1 + 2**-24
+    assert stored_point((x, 0, 0)) == (1 + 2**-23, 0.0, 0.0)
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("kind", [X_FRACTION, X_DECIMAL])
+def test_refuses_triangle_that_direct_float32_rounding_collapses(tmp_path, writer, kind):
+    """Review point 2. Vertices 0 and 1 both round to 1 + 2**-23, so the stored
+    triangle has zero area; main wrote x = 1 and 1.0000001192092896 (area 2**-24)."""
+    pts = ((_midpoint_plus(kind), 0, 0), (1 + 2**-23, 0, 0), (1, 1, 0))
+    with pytest.raises(CadExportError, match="zero-area"):
+        writer(_one(pts, "triangle", (0, 1, 2)), tmp_path / "tri")
+    assert not (tmp_path / "tri").exists()
+
+
+@pytest.mark.parametrize("dtype", ["int64", "uint64", "int"])
+def test_large_integer_is_rounded_once_to_float32(dtype):
+    """n = 2**60 + 2**36 + 1. Binary32 step there is 2**37 (midpoint 2**60 + 2**36);
+    binary64 step is 2**8, so float(n) is the midpoint and ties to even give 2**60.
+    n is above the midpoint: direct rounding gives 2**60 + 2**37."""
+    from digitalmodel.cad.export import stored_point
+
+    n = 2**60 + 2**36 + 1
+    if dtype != "int":
+        np = pytest.importorskip("numpy")
+        n = getattr(np, dtype)(n)
+    assert float(n) == 2**60 + 2**36
+    assert stored_point((n, 0, -n if dtype != "uint64" else 0))[0] == 2.0**60 + 2.0**37
+
+
+def test_float32_overflow_edge_is_rounded_once():
+    """The largest binary32 is 2**128 - 2**104; values from the midpoint
+    2**128 - 2**103 up round to infinity (ties to even) and refuse the export."""
+    from fractions import Fraction
+
+    from digitalmodel.cad.export import stored_point
+
+    edge = Fraction(2**128 - 2**103)
+    assert stored_point((edge - Fraction(1, 2**60), 0, 0))[0] == 2.0**128 - 2.0**104
+    with pytest.raises(CadExportError, match="does not fit a float32"):
+        stored_point((edge, 0, 0))
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("kind, indices", [
+    ("triangle", (0, 1, -1)),
+    ("triangle", (0, 1, 4)),
+    ("polygon", (0, 1, 2, -1)),
+    ("triangle", (0, 1, 2.0)),
+    ("triangle", (0, True, 2)),
+])
+def test_refuses_index_outside_the_point_list(tmp_path, writer, kind, indices):
+    """Review point 3. Python reads -1 as the last point: main wrote the STL
+    facet (0,0,0), (1,0,0), (0,0,7) with area |(1,0,0) x (0,0,7)|/2 = 3.5 m^2,
+    and glTF remapped (0, 1, -1) to (1, 2, 0) with vertex 0 = (0, 7, 0). Index 4
+    raised a bare IndexError; non-integer indices are refused too."""
+    pts = ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 7))
+    with pytest.raises(CadExportError, match="point index"):
+        writer(_one(pts, kind, indices), tmp_path / "idx")
+    assert not (tmp_path / "idx").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_numpy_integer_indices_are_exported(tmp_path, writer):
+    np = pytest.importorskip("numpy")
+    g = _one(SQ, "polygon", tuple(np.int64(i) for i in (0, 1, 2, 3)))
+    info = writer(g, tmp_path / "face")
+    assert info.get("facets", info.get("triangles")) == 2
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("third, match", [
+    ((0, 1), "three coordinates"),
+    ((0, None, 0), "not a number"),
+    ((0, float("nan"), 0), "not finite"),
+    ("column", "three coordinates"),
+    ("010", "not a sequence"),
+    (b"010", "not a sequence"),
+    (None, "not a sequence"),
+    ((0, "1", 0), "not a number"),
+    ((0, b"1", 0), "not a number"),
+    ("numpy-text", "not a number"),
+])
+def test_refuses_malformed_triangle_coordinate(tmp_path, writer, third, match):
+    """Review note. On main a standalone triangle with a short or None point
+    raised struct.error; "column" drops Z from every point. Round 2, point 2:
+    the text point "010" (and NumPy text) was read as (0, 1, 0) and both
+    writers emitted a 0.5 m^2 triangle; b"010" iterates bytes, (48, 49, 48),
+    area |(1,0,0) x (48,49,48)|/2 = |(0,-48,49)|/2 = sqrt(4705)/2 = 34.2965 m^2;
+    a None point raised TypeError."""
+    pts = [(0, 0, 0), (1, 0, 0), third]
+    if third == "column":
+        pts = [(0, 0), (1, 0), (0, 1)]
+    if third == "numpy-text":
+        np = pytest.importorskip("numpy")
+        pts[2] = np.array(["0", "1", "0"])
+    with pytest.raises(CadExportError, match=match):
+        writer(_one(pts, "triangle", (0, 1, 2)), tmp_path / "tri")
+    assert not (tmp_path / "tri").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_numpy_int32_point_rows_are_exported(tmp_path, writer):
+    """Hand: int32 rows (0,0,0), (1,0,0), (0,1,0) are one 0.5 m^2 triangle."""
+    np = pytest.importorskip("numpy")
+    pts = tuple(np.array(p, dtype=np.int32) for p in ((0, 0, 0), (1, 0, 0), (0, 1, 0)))
+    info = writer(_one(pts, "triangle", range(3)), tmp_path / "tri")
+    assert info.get("facets", info.get("triangles")) == 1
+
+
+def _round3_third(name):
+    np = pytest.importorskip("numpy")
+    return {
+        "np-0d-str": (0, np.array("1"), 0),
+        "np-0d-bytes": (0, np.array(b"1"), 0),
+        "complex-nan": (0, np.complex128(complex(1, float("nan"))), 0),
+        "complex-real": (0, complex(1, 0), 0),
+        "np-1d-coord": (0, np.array([1.0]), 0),
+        "dict": {0: 0, 1: 1, 2: 0},
+        "set": {0, 1, 2},
+        "dict-keys": {0: 0, 1: 1, 2: 0}.keys(),
+    }[name]
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("name, match", [
+    ("np-0d-str", "not a number"),
+    ("np-0d-bytes", "not a number"),
+    ("complex-nan", "not real"),
+    ("complex-real", "not real"),
+    ("np-1d-coord", "not a number"),
+    ("dict", "not a sequence"),
+    ("set", "not a sequence"),
+    ("dict-keys", "not a sequence"),
+])
+def test_refuses_round3_false_coordinates(tmp_path, writer, name, match):
+    """Round 3. Before the fix: np.array("1") and np.array(b"1") passed the
+    text check and float() parsed them to 1, so vertex 2 was (0,1,0) and both
+    writers wrote one 0.5 m^2 triangle; complex(1, nan) was cast to 1 with a
+    ComplexWarning, same 0.5 m^2 triangle; the dict {0:0, 1:1, 2:0} iterated
+    its keys, vertex 2 = (0,1,2), area |(1,0,0) x (0,1,2)|/2 = |(0,-2,1)|/2 =
+    sqrt(5)/2 = 1.118034 m^2. Each now refuses before any file is created."""
+    third = _round3_third(name)
+    with pytest.raises(CadExportError, match=match):
+        writer(_one(((0, 0, 0), (1, 0, 0), third), "triangle", range(3)), tmp_path / "face")
+    assert not (tmp_path / "face").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("kind", ["0d-float", "0d-int32", "float32-row", "list", "0d-object-fraction"])
+def test_numeric_point_rows_still_export(tmp_path, writer, kind):
+    """Round 3 guard: numeric rows and 0-d numeric arrays are unwrapped, not
+    refused. Hand: (0,0,0), (1,0,0), (0,1,0) is one 0.5 m^2 triangle."""
+    np = pytest.importorskip("numpy")
+    from fractions import Fraction
+
+    third = {
+        "0d-float": (0, np.array(1.0), 0),
+        "0d-int32": (0, np.array(1, dtype=np.int32), 0),
+        "float32-row": np.array((0, 1, 0), dtype=np.float32),
+        "list": [0, 1, 0],
+        "0d-object-fraction": (0, np.array(Fraction(1), dtype=object), 0),
+    }[kind]
+    info = writer(_one(((0, 0, 0), (1, 0, 0), third), "triangle", range(3)), tmp_path / "face")
+    assert info.get("facets", info.get("triangles")) == 1
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_input_only_fold_names_the_input(tmp_path, writer):
+    """Round 2 note: with h = 2**-30 every stored height rounds to 8192 (float32
+    spacing there is 2**-10), so the fold is in the input only and the message
+    shall not blame float32 storage."""
+    h = 2**-30
+    pts = ((-1, 0, 8192), (0, -h, 8192), (1, 0, 8192 + h), (0, h, 8192))
+    with pytest.raises(CadExportError, match="fold") as err:
+        writer(_one(pts, "polygon", range(4)), tmp_path / "fold")
+    assert "as stored" not in str(err.value) and "input" in str(err.value)
+    assert not (tmp_path / "fold").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", range(3))
+def test_missing_numpy_coordinate(tmp_path, writer, case):
+    """A masked (missing) NumPy coordinate is refused, not unwrapped.
+
+    Hand: the hidden 7 in case 0 would give vertex (0,7,0), area 7/2 = 3.5 m^2;
+    cases 1 and 2 would read the missing z as 0, vertex (0,1,0), area 0.5 m^2.
+    """
+    np = pytest.importorskip("numpy")
+    third = [
+        (0, np.ma.array(7.0, mask=True), 0),
+        np.ma.array([0., 1., 7.], mask=[False, False, True]),
+        (0, 1, np.ma.masked),
+    ][case]
+    g = _one(((0, 0, 0), (1, 0, 0), third), "triangle", range(3))
+    path = tmp_path / "face"
+    with pytest.raises(CadExportError, match="missing"):
+        writer(g, path)
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", range(3))
+def test_unmasked_numpy_coordinate_is_exported(tmp_path, writer, case):
+    """Hand: an unmasked masked-array value is ordinary; (0,0,0), (1,0,0),
+    (0,1,0) is one triangle of area 1/2 m^2."""
+    np = pytest.importorskip("numpy")
+    third = [
+        (0, np.ma.array(1.0, mask=False), 0),
+        np.ma.array([0., 1., 0.], mask=[False, False, False]),
+        np.ma.array(np.array([0, 1, 0], dtype=np.int32)),
+    ][case]
+    info = writer(_one(((0, 0, 0), (1, 0, 0), third), "triangle", range(3)), tmp_path / "f")
+    assert info.get("facets", info.get("triangles")) == 1
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", ["index", "ns", "ps"])
+def test_temporal_input(tmp_path, writer, case):
+    """A NumPy duration is not an index and a timestamp is not a length.
+
+    np.timedelta64 is registered as numbers.Integral and int() gives its
+    count, so (0, 1, timedelta64(2, "ns")) selected vertex 2; datetime64
+    .item() gives an integer count for units finer than microseconds, so
+    1 ns (= 1000 ps) after the epoch became Y = 1 or 1000 m.
+    """
+    np = pytest.importorskip("numpy")
+    y, i = 1, 2
+    if case == "index":
+        i = np.timedelta64(2, "ns")
+    else:
+        y = np.datetime64(1, "ns") if case == "ns" else np.datetime64(1000, "ps")
+    g = _one(((0, 0, 0), (1, 0, 0), (0, y, 0)), "triangle", (0, 1, i))
+    path = tmp_path / "face"
+    with pytest.raises(CadExportError):
+        writer(g, path)
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", ["td_coord", "array_ns", "obj_dt", "row_dt"])
+def test_temporal_coordinate_forms(tmp_path, writer, case):
+    """Durations and timestamps refuse in every wrapping: a timedelta64
+    coordinate, a 0-d datetime64 array, a 0-d object array holding one, and
+    a datetime64 row."""
+    np = pytest.importorskip("numpy")
+    y = {
+        "td_coord": np.timedelta64(1, "ns"),
+        "array_ns": np.array(np.datetime64(1, "ns")),
+        "obj_dt": np.array(np.datetime64(1, "ns"), dtype=object),
+        "row_dt": None,
+    }[case]
+    if case == "row_dt":
+        pts = ((0, 0, 0), (1, 0, 0), np.array([0, 1, 0], dtype="datetime64[ns]"))
+    else:
+        pts = ((0, 0, 0), (1, 0, 0), (0, y, 0))
+    g = _one(pts, "triangle", (0, 1, 2))
+    path = tmp_path / "face"
+    with pytest.raises(CadExportError):
+        writer(g, path)
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", ["int32_index", "float_array", "obj_fraction", "int32_row"])
+def test_temporal_controls_still_export(tmp_path, writer, case):
+    """Numeric controls keep giving one 0.5 m^2 triangle."""
+    from fractions import Fraction
+    np = pytest.importorskip("numpy")
+    i, pts = 2, ((0, 0, 0), (1, 0, 0), (0, 1, 0))
+    if case == "int32_index":
+        i = np.int32(2)
+    elif case == "float_array":
+        pts = ((0, 0, 0), (1, 0, 0), (0, np.array(1.0), 0))
+    elif case == "obj_fraction":
+        pts = ((0, 0, 0), (1, 0, 0), (0, np.array(Fraction(1), dtype=object), 0))
+    else:
+        pts = ((0, 0, 0), (1, 0, 0), np.array([0, 1, 0], dtype=np.int32))
+    g = _one(pts, "triangle", (0, 1, i))
+    path = tmp_path / ("face.stl" if writer is write_stl else "face.gltf")
+    info = writer(g, path)
+    assert path.exists()
+    if writer is write_stl:
+        assert info["facets"] == 1
+        v = struct.unpack("<9f", path.read_bytes()[96:132])
+        a, b, c = v[0:3], v[3:6], v[6:9]
+        u = [b[k] - a[k] for k in range(3)]
+        w = [c[k] - a[k] for k in range(3)]
+        cr = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+        assert math.hypot(*cr) / 2 == 0.5  # |(1,0,0) x (0,1,0)| / 2
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", ["nat", "missing_column"])
+def test_temporal_nat_and_missing_column(tmp_path, writer, case):
+    """NaT (not-a-time) and a row with a missing column both refuse."""
+    np = pytest.importorskip("numpy")
+    last = (0, np.datetime64("NaT", "ns"), 0) if case == "nat" else (0, np.timedelta64(1, "ns"))
+    g = _one(((0, 0, 0), (1, 0, 0), last), "triangle", (0, 1, 2))
+    path = tmp_path / "face"
+    with pytest.raises(CadExportError):
+        writer(g, path)
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_equal_x_coordinates(tmp_path, writer):
+    """Round 6: an mpmath real equal to a Fraction is not a different point.
+
+    Both X values are exactly 1 + 2**-24 + 2**-54 (55-bit numerator over 2**54,
+    exact at 64-bit precision). float() of the mpf drops 2**-54 and leaves the
+    binary32 midpoint 1 + 2**-24, which ties to 1; the Fraction rounds directly
+    to 1 + 2**-23, so the stored triangle had area 2**-23 / 2 = 5.96e-8 m**2.
+    The mpf cannot be held exactly in binary64, so it is refused.
+    """
+    from fractions import Fraction
+    mp = pytest.importorskip("mpmath")
+
+    q = Fraction(2**54 + 2**30 + 1, 2**54)
+    with mp.workprec(64):
+        x = mp.mpf(q.numerator) / q.denominator
+        assert x * q.denominator == q.numerator
+        g = _one(((x, 0, 0), (q, 0, 0), (1, 1, 0)), "triangle", range(3))
+        path = tmp_path / "face"
+        with pytest.raises(CadExportError):
+            writer(g, path)
+        assert not path.exists()
+
+
+def _other_real(case):
+    np = pytest.importorskip("numpy")
+    mp = pytest.importorskip("mpmath")
+    if case == "mpf_inexact":
+        with mp.workprec(64):
+            return mp.mpf(1) + mp.mpf(2) ** -60
+    if case == "mpf_nan":
+        return mp.nan
+    if case == "longdouble_inexact":
+        if np.finfo(np.longdouble).nmant <= 52:
+            pytest.skip("longdouble is binary64 here")
+        return np.longdouble(1) + np.longdouble(2) ** -60
+    if case == "mpf_exact":
+        return mp.mpf(1)
+    if case == "longdouble_exact":
+        return np.longdouble(1)
+    return np.float32(1)
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", ["mpf_inexact", "mpf_nan", "longdouble_inexact"])
+def test_refuses_real_not_exact_in_binary64(tmp_path, writer, case):
+    """A real whose float() would lose bits (or is NaN) refuses the export."""
+    y = _other_real(case)
+    g = _one(((0, 0, 0), (1, 0, 0), (0, y, 0)), "triangle", range(3))
+    path = tmp_path / "face"
+    with pytest.raises(CadExportError):
+        writer(g, path)
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("case", ["mpf_exact", "longdouble_exact", "float32"])
+def test_real_exact_in_binary64_exports(tmp_path, writer, case):
+    """Controls: Y = 1 held exactly gives one 0.5 m**2 triangle."""
+    y = _other_real(case)
+    g = _one(((0, 0, 0), (1, 0, 0), (0, y, 0)), "triangle", range(3))
+    path = tmp_path / ("face.stl" if writer is write_stl else "face.gltf")
+    info = writer(g, path)
+    assert path.exists()
+    if writer is write_stl:
+        assert info["facets"] == 1
+        assert struct.unpack("<9f", path.read_bytes()[96:132]) == (0, 0, 0, 1, 0, 0, 0, 1, 0)
+
+
+# After-merge read of #6012, point 1: a straight vertex next to the fan start.
+# 2 x 1 m rectangle with a straight vertex at (1, 0). Fan triangles by hand
+# (double areas, z of the cross product): from point 0, (0,1,2) = 1*0 - 0*2 = 0,
+# (0,2,3) = 2*1 - 0*2 = 2, (0,3,4) = 2*1 - 1*0 = 2; from point 1, 1 + 1 + 2.
+# Area 2 m^2 from every start; facets 2 when the start or the vertex after it
+# sits next to (1, 0) on the straight run, else 3.
+RECT_T = ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (2.0, 0.0, 0.0), (2.0, 1.0, 0.0), (0.0, 1.0, 0.0))
+
+
+def _stl_area_and_normals(raw):
+    count = struct.unpack_from("<I", raw, 80)[0]
+    total, normals = 0.0, set()
+    for f in range(count):
+        v = [struct.unpack_from("<3f", raw, 84 + 50 * f + 12 * (j + 1)) for j in range(3)]
+        u, w = [v[1][i] - v[0][i] for i in range(3)], [v[2][i] - v[0][i] for i in range(3)]
+        total += 0.5 * (u[0] * w[1] - u[1] * w[0])
+        normals.add(struct.unpack_from("<3f", raw, 84 + 50 * f))
+    return count, total, normals
+
+
+@pytest.mark.parametrize("order, facets", [
+    ((0, 1, 2, 3, 4), 2), ((0, 1, 2, 3, 4, 0), 2), ((1, 2, 3, 4, 0), 3),
+    ((2, 3, 4, 0, 1), 2), ((3, 4, 0, 1, 2), 3), ((4, 0, 1, 2, 3), 3)])
+def test_straight_vertex_next_to_fan_start_is_exported(tmp_path, order, facets):
+    g = CadGeometry(RECT_T, (GeometryEntity("polygon", order),), M, "obj")
+    info = write_stl(g, tmp_path / "r.stl")
+    assert info == {"facets": facets, "bytes": 84 + 50 * facets, "skipped_entities": 0, "units": "m"}
+    count, total, normals = _stl_area_and_normals((tmp_path / "r.stl").read_bytes())
+    assert (count, total, normals) == (facets, 2.0, {(0.0, 0.0, 1.0)})
+    gl = write_gltf(g, tmp_path / "r")
+    assert gl["triangles"] == facets
+    # Unused points are not written: 4 vertices (48 B) + 6 indices (24 B) = 72 B,
+    # or 5 vertices (60 B) + 9 indices (36 B) = 96 B.
+    assert gl["bytes"] == {2: 72, 3: 96}[facets]
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_hexagon_with_two_straight_vertices_is_exported(tmp_path, writer):
+    """2 x 2 m square with straight vertices (1, 0) and (2, 1). From (0, 0):
+    (0,1,2) is a segment; (0,2,3) = 2*1 - 0*2 = 2, (0,3,4) = 2*2 - 1*2 = 2,
+    (0,4,5) = 2*2 - 2*0 = 4: double area 8, so 4 m^2 in 3 facets."""
+    pts = ((0.0, 0, 0), (1.0, 0, 0), (2.0, 0, 0), (2.0, 1, 0), (2.0, 2, 0), (0.0, 2, 0))
+    g = CadGeometry(pts, (GeometryEntity("polygon", (0, 1, 2, 3, 4, 5)),), M, "obj")
+    info = writer(g, tmp_path / "h")
+    assert info.get("facets", info.get("triangles")) == 3
+    if writer is write_stl:
+        assert _stl_area_and_normals((tmp_path / "h").read_bytes())[:2] == (3, 4.0)
+
+
+@pytest.mark.parametrize("dtype", ["int64", "uint8", "float32"])
+def test_numpy_rectangle_with_straight_vertex_is_exported(tmp_path, dtype):
+    np = pytest.importorskip("numpy")
+    pts = tuple(tuple(np.array(p, dtype=dtype)) for p in RECT_T)
+    order = tuple(np.array((0, 1, 2, 3, 4), dtype="int64"))
+    g = CadGeometry(pts, (GeometryEntity("polygon", order),), M, "obj")
+    assert write_stl(g, tmp_path / "r.stl")["facets"] == 2
+    assert _stl_area_and_normals((tmp_path / "r.stl").read_bytes())[1] == 2.0
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("bad", [float("nan"), None, "missing"])
+def test_straight_vertex_polygon_still_refuses_bad_coordinates(tmp_path, writer, bad):
+    pts = [list(p) for p in RECT_T]
+    if bad == "missing":
+        pts = [p[:2] for p in pts]
+        match = "three coordinates"
+    else:
+        pts[1][1] = bad  # on the straight vertex itself
+        match = "not finite" if bad is not None else "not a number"
+    g = CadGeometry(tuple(map(tuple, pts)), (GeometryEntity("polygon", (0, 1, 2, 3, 4)),), M, "obj")
+    with pytest.raises(CadExportError, match=match):
+        writer(g, tmp_path / "r")
+    assert not (tmp_path / "r").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_refuses_straight_vertex_that_float32_bends(tmp_path, writer):
+    """Exact input points (0,0), (3,5), (7, 35/3) on y = 5x/3, then (7,14), (0,14).
+    35/3 = 11 + 2/3; the float32 step in [8, 16) is 2**-20 and (2/3) * 2**20 =
+    699050.67 rounds up to 699051, so the stored y is 35/3 + 2**-20/3. Stored
+    fan triangle (0,1,2): 3 * y - 5 * 7 = 2**-20 > 0 (convex as stored), so the
+    skipped segment would have area once written: refused."""
+    from fractions import Fraction
+
+    pts = ((0, 0, 0), (3, 5, 0), (7, Fraction(35, 3), 0), (7, 14, 0), (0, 14, 0))
+    g = CadGeometry(pts, (GeometryEntity("polygon", (0, 1, 2, 3, 4)),), M, "obj")
+    with pytest.raises(CadExportError, match="not straight after float32"):
+        writer(g, tmp_path / "b")
