@@ -350,8 +350,8 @@ class TestScatterOccurrenceValidation:
     def test_cells_main_accepted_now_refused(self, bad):
         # Main read a bytes cell b"1" and a generic np.timedelta64(1) as 1
         # (second-reader round-3 NOTE 3); neither is a count. Main also read
-        # these time cells as their ticks or unit counts: 5 gave a share of
-        # (5 + 1) / (5 + 3) = 0.75 at Hs <= 1 (second reader, round 5, CHANGES 1).
+        # these time cells as their ticks or unit counts: in [[5, 1], [2, 3]]
+        # a 5 gave (5 + 1) / (5 + 1 + 2 + 3) = 6/11 = 0.5455 at Hs <= 1.
         with pytest.raises(ValueError):
             self._sd([[bad, 1.0], [2.0, 3.0]])
 
