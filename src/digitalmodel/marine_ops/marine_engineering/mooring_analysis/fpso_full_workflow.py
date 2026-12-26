@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 from scipy.optimize import least_squares
 
+from digitalmodel.common.validate import positive
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
     EnvironmentalConditions,
@@ -99,7 +100,7 @@ class FPSOMooringFullWorkflow:
         steady = calculator.calculate_total_forces(
             conditions,
             geometry,
-            float(vessel["displacement"]),
+            self._vessel_dimensions(vessel)["displacement"],
         )
         wave = self._wave_drift_force(environment, spectrum)
         total_fx = steady.total_fx + wave["force_N"] * wave["unit_x"]
@@ -124,11 +125,24 @@ class FPSOMooringFullWorkflow:
             create_sample_database(str(path))
         return OCIMFDatabase(path)
 
+    @staticmethod
+    def _vessel_dimensions(vessel: dict) -> dict:
+        """Return vessel loa, beam, draft, freeboard (m) and displacement (t).
+
+        Each must be a finite real number greater than zero; freeboard defaults
+        to 10 m. Booleans, None, text, NaN, inf, complex and masked values are
+        refused before conversion (#8571: ``draft: true`` used to become 1 m).
+        """
+        raw = {**vessel, "freeboard": vessel.get("freeboard", 10.0)}
+        return {
+            key: positive(f"vessel.{key}", raw[key])
+            for key in ("loa", "beam", "draft", "freeboard", "displacement")
+        }
+
     def _vessel_geometry(self, vessel: dict) -> VesselGeometry:
-        loa = float(vessel["loa"])
-        beam = float(vessel["beam"])
-        draft = float(vessel["draft"])
-        freeboard = float(vessel.get("freeboard", 10.0))
+        dims = self._vessel_dimensions(vessel)
+        loa, beam, draft = dims["loa"], dims["beam"], dims["draft"]
+        freeboard = dims["freeboard"]
         return VesselGeometry(
             loa=loa,
             beam=beam,
@@ -210,7 +224,9 @@ class FPSOMooringFullWorkflow:
         water_depth = float(mooring["water_depth"])
         line_length = float(mooring["line_length"])
         pretension = float(mooring["pretension"])
-        fairlead_radius = float(mooring.get("fairlead_radius", vessel["loa"] / 2.0))
+        fairlead_radius = float(
+            mooring.get("fairlead_radius", positive("vessel.loa", vessel["loa"]) / 2.0)
+        )
         return {
             "n_lines": int(mooring["n_lines"]),
             "line_length": line_length,

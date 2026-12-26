@@ -1,0 +1,1 @@
+- FPSO full mooring workflow (`marine_ops/marine_engineering/mooring_analysis`): vessel `loa`, `beam`, `draft`, `freeboard` and `displacement` must be finite real numbers greater than zero before conversion; booleans, None, text, NaN, inf, complex and masked values raise an error naming `vessel.<field>` (`draft: true` used to become a 1 m draft) (#8571 item 1).
