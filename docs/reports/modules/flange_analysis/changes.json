@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #7990: API inventory, the PVEng (2008) integral flange worked by hand (gasket width, bolt loads, moments) and against the published stresses, the bolt-spacing correction, a pressure sweep and the tapered-to-uniform hub limit; fix F1 (boolean temperature, oversized integers and non-mapping input refused with ValueError) and open findings F2 to F4.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

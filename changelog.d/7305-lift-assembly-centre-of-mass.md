@@ -1,0 +1,1 @@
+- Subsea lift structures: centre of mass of a held multi-buoy assembly (F01 Manifold block) in the parent buoy axes, with child attitudes applied (part of #7305).

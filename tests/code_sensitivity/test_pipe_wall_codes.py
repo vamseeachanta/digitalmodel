@@ -146,3 +146,15 @@ def test_f101_2005_matches_2013_where_the_criteria_have_the_same_form(module):
     res = code_sensitivity(module, {k: v for k, v in F101_CASE.items() if k != drop}, F101)
     assert row(res, F101_2005)["value"] == pytest.approx(row(res, F101)["value"], rel=1e-12)
     assert "DNV-OS-F101 (2005)" in row(res, F101_2005)["basis"]
+
+
+@pytest.mark.parametrize("module, inputs, pressure", [
+    ("propagating_buckle", PIPE, "external_pressure_mpa"),
+    ("required_wall_thickness", REQ, "internal_pressure_mpa"),
+    ("pressure_containment", PIPE, "internal_pressure_mpa"),
+    ("collapse", PIPE, "external_pressure_mpa"),
+])
+@pytest.mark.parametrize("bad", [True, None, "1", float("nan")])
+def test_pipe_wall_refuses_non_numeric_pressure(module, inputs, pressure, bad):
+    with pytest.raises(ValueError, match=pressure):
+        code_sensitivity(module, {**inputs, pressure: bad}, API)

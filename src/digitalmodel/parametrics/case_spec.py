@@ -1,6 +1,7 @@
 # ABOUTME: Solver-neutral case spec schema with full-factorial and seeded Latin hypercube expanders.
 # ABOUTME: Specs carry structure, line types, environment, soil, load case and analysis settings (#7287).
 # ABOUTME: Joint-table cases and samples, and rank-correlated Latin hypercube (Iman-Conover).
+# ABOUTME: Parametric Hs-Tp joint model (Weibull Hs, conditional log-normal Tp) as a sampler input.
 """Solver-neutral case spec and parametric matrix expanders.
 
 A case spec is a mapping with eight sections (``CASE_SPEC_SCHEMA``):
@@ -24,6 +25,15 @@ samples carry a target rank correlation while every stratum keeps exactly one
 sample (Iman and Conover (1982), Communications in Statistics - Simulation and
 Computation 11(3), 311-334, section 3, van der Waerden scores).
 
+Parametric joint model: ``parametric_joint_sample`` draws Hs from a
+3-parameter Weibull and Tp from a log-normal conditional on Hs, with
+``mu(h) = a0 + a1 h**a2`` and ``sigma(h) = b0 + b1 exp(b2 h)`` for
+``ln Tp`` (the conditional modelling form of Bitner-Gregersen and Haver
+(1991), Proceedings of the First International Offshore and Polar Engineering
+Conference, Edinburgh). A Latin hypercube in probability space keeps one
+sample per stratum of Hs and of Tp given Hs. The caller supplies every
+coefficient from a fit to its own record; none is held here.
+
 No values are supplied here: every number comes from the caller's base spec
 and ranges. ``case_spec_orcaflex`` bridges riser and mooring cases to
 ``solvers/orcaflex/modular_generator`` specs (#7287).
@@ -36,6 +46,8 @@ import hashlib
 import itertools
 import json
 import math
+import re
+from collections.abc import Mapping
 from pathlib import Path
 from statistics import NormalDist
 from typing import Any
@@ -44,6 +56,8 @@ import numpy as np
 import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
+
+from digitalmodel.common import validate
 
 SECTIONS = ("structure", "environment", "soil", "load_case", "analysis")
 
@@ -69,6 +83,9 @@ CASE_SPEC_SCHEMA: dict[str, Any] = {
     },
 }
 _PROTECTED = {"case_id", "parameters", "basis"}
+# A list index is ASCII decimal without a leading zero: str.isdigit() also passes
+# "01", "\u00b2" (int() then fails) and Arabic-Indic digits (#7347 after-merge read).
+_LIST_INDEX = re.compile(r"0|[1-9][0-9]*")
 
 
 class CaseSpecError(ValueError):
@@ -96,7 +113,7 @@ def _set(spec: dict[str, Any], path: str, value: Any) -> None:
     for index, part in enumerate(parts):
         last = index == len(parts) - 1
         if isinstance(node, list):
-            if not part.isdigit() or int(part) >= len(node):
+            if not _LIST_INDEX.fullmatch(part) or int(part) >= len(node):
                 raise CaseSpecError(f"path {path!r}: no list item {part!r}")
             key: Any = int(part)
         elif isinstance(node, dict):
@@ -126,18 +143,76 @@ def _make(base: dict[str, Any], parameters: dict[str, Any]) -> dict[str, Any]:
     return spec
 
 
+def _plain_value(where: str, value: Any) -> Any:
+    """Return ``value`` as plain Python data that JSON and ``yaml.safe_dump`` both write.
+
+    Accepted: a finite real scalar (Python, NumPy or 0-d array, Decimal or
+    Fraction; an integer type stays ``int``, any other becomes ``float``);
+    text that is not empty, has no surrounding blanks or control characters and
+    is not numeric; and lists, tuples (written as lists) and string-keyed
+    mappings of these. Refused, with ``where`` in the message: booleans, None,
+    NaN, infinities, complex, dates, times, time spans (``np.timedelta64`` is a
+    NumPy integer, so the numeric check, not an isinstance test, refuses it),
+    masked entries and any other object.
+    """
+    if isinstance(value, str):
+        if (not value or value != value.strip() or not value.isprintable()
+                or _numeric_text(value)):
+            raise CaseSpecError(f"{where}: text {value!r} is empty, padded, not printable "
+                                "or a number written as text")
+        return str(value)
+    if isinstance(value, Mapping):
+        plain = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise CaseSpecError(f"{where}: mapping key {key!r} is not text")
+            plain[_plain_value(where, key)] = _plain_value(f"{where}.{key}", item)
+        return plain
+    if isinstance(value, (list, tuple)):
+        return [_plain_value(f"{where}.{i}", item) for i, item in enumerate(value)]
+    try:
+        number = validate.finite(where, value)
+    except (TypeError, ValueError) as exc:
+        raise CaseSpecError(f"{where}: {value!r} is not a finite real number, text or "
+                            f"a list or mapping of them ({exc})") from None
+    scalar = value[()] if isinstance(value, np.ndarray) else value
+    return int(scalar) if isinstance(scalar, (int, np.integer)) else number
+
+
+def _numeric_text(text: str) -> bool:
+    try:
+        float(text)
+    except ValueError:
+        return False
+    return True
+
+
 def full_factorial(base: dict[str, Any], axes: dict[str, list[Any]]) -> list[dict[str, Any]]:
-    """Every combination of the axis values, in axis order (last axis fastest)."""
+    """Every combination of the axis values, in axis order (last axis fastest).
+
+    ``base`` must pass ``validate_case_spec``; its section contents are the
+    writers' to check, as for every expander here. ``axes`` is a mapping of
+    dotted path to a non-empty list or tuple of values. Each value must be one
+    ``_plain_value`` accepts: NumPy scalars (``list(np.arange(...))``) are
+    set as Python ``int`` or ``float``, so a case hashes and writes to YAML as
+    the same plain value would. A date, NaN, None or boolean is refused with
+    the axis named.
+    """
     validate_case_spec(base)
+    if not isinstance(axes, Mapping):
+        raise CaseSpecError(f"axes must be a mapping of path to values, got {axes!r}")
     if not axes:
         raise CaseSpecError("axes must not be empty")
+    plain_axes = {}
     for path, values in axes.items():
         _parts(path)
         if not isinstance(values, (list, tuple)) or not values:
             raise CaseSpecError(f"axis {path!r} needs at least one value")
-    paths = list(axes)
+        plain_axes[path] = [_plain_value(f"axis {path!r} value {i}", v)
+                            for i, v in enumerate(values)]
+    paths = list(plain_axes)
     cases = [_make(base, dict(zip(paths, combo)))
-             for combo in itertools.product(*(axes[p] for p in paths))]
+             for combo in itertools.product(*(plain_axes[p] for p in paths))]
     if len({c["case_id"] for c in cases}) != len(cases):
         raise CaseSpecError("repeated axis values give duplicate cases")
     return cases
@@ -326,6 +401,134 @@ def joint_table_sample(
         spec = _make(base, parameters)
         spec["parameters"].update(probability=occupied[pick][1], seed=seed, sample=index)
         spec["case_id"] = _case_id(base["case_id"], {**parameters, "seed": seed, "sample": index})
+        cases.append(spec)
+    return cases
+
+
+def _coefficients(name: str, values: Any) -> list[float]:
+    if (not isinstance(values, (list, tuple)) or len(values) != 3
+            or not all(_finite(v) for v in values)):
+        raise CaseSpecError(f"tp_given_hs.{name} must be three finite numbers")
+    return [float(v) for v in values]
+
+
+def _check_joint_model(model: Any) -> tuple[str, str, dict[str, float], list[float], list[float]]:
+    if not isinstance(model, dict):
+        raise CaseSpecError("model must be a mapping with hs_path, tp_path, hs and tp_given_hs")
+    hs_path, tp_path = model.get("hs_path"), model.get("tp_path")
+    if not isinstance(hs_path, str) or not isinstance(tp_path, str):
+        raise CaseSpecError("model needs hs_path and tp_path as dotted paths")
+    _parts(hs_path)
+    _parts(tp_path)
+    if hs_path == tp_path:
+        raise CaseSpecError("hs_path and tp_path must be distinct")
+    hs = model.get("hs")
+    if not isinstance(hs, dict) or hs.get("distribution") != "weibull_3p":
+        raise CaseSpecError("model.hs.distribution must be 'weibull_3p'")
+    weibull = {}
+    for key in ("scale", "shape", "location"):
+        value = hs.get(key)
+        if not _finite(value) or (key != "location" and value <= 0):
+            raise CaseSpecError(f"hs.{key} must be finite" + ("" if key == "location"
+                                                              else " and positive"))
+        weibull[key] = float(value)
+    if weibull["location"] < 0:
+        raise CaseSpecError("hs.location must not be negative")
+    if "lower_tail" in hs:
+        weibull.update(_check_lower_tail(hs["lower_tail"], weibull))
+    tp = model.get("tp_given_hs")
+    if not isinstance(tp, dict) or tp.get("distribution") != "lognormal":
+        raise CaseSpecError("model.tp_given_hs.distribution must be 'lognormal'")
+    return (hs_path, tp_path, weibull, _coefficients("mu", tp.get("mu")),
+            _coefficients("sigma", tp.get("sigma")))
+
+
+def _weibull_hs(weibull: dict[str, float], u: float) -> float:
+    return weibull["location"] + weibull["scale"] * (-math.log1p(-u)) ** (1.0 / weibull["shape"])
+
+
+def _check_lower_tail(tail: Any, weibull: dict[str, float]) -> dict[str, float]:
+    """Validate ``hs.lower_tail``: a log-normal tail joined to the Weibull at ``join_probability``.
+
+    Below the join, ``Hs(u) = join_hs_m exp(sigma_ln (Phi^-1(u) - Phi^-1(p)))``.
+    ``join_hs_m`` must equal the Weibull quantile at ``p`` (relative 1e-9), so
+    the distribution function of Hs is continuous at the join.
+    """
+    if not isinstance(tail, dict) or tail.get("distribution") != "lognormal_joined":
+        raise CaseSpecError("hs.lower_tail.distribution must be 'lognormal_joined'")
+    p, eta, s = (tail.get(k) for k in ("join_probability", "join_hs_m", "sigma_ln"))
+    if not _finite(p) or not 0.0 < p < 1.0:
+        raise CaseSpecError("hs.lower_tail.join_probability must lie inside (0, 1)")
+    if not _finite(s) or s <= 0:
+        raise CaseSpecError("hs.lower_tail.sigma_ln must be finite and positive")
+    expected = _weibull_hs(weibull, float(p))
+    if not _finite(eta) or not math.isclose(float(eta), expected, rel_tol=1e-9) or expected <= 0:
+        raise CaseSpecError(f"hs.lower_tail.join_hs_m must equal the Weibull quantile "
+                            f"{expected:g} at join_probability {p:g}")
+    return {"join_probability": float(p), "join_hs_m": float(eta), "sigma_ln": float(s)}
+
+
+def _joint_quantile(weibull: dict[str, float], mu: list[float], sigma: list[float],
+                    u_hs: float, u_tp: float) -> tuple[float, float]:
+    if "join_probability" in weibull and u_hs < weibull["join_probability"]:
+        nd = NormalDist()
+        hs = weibull["join_hs_m"] * math.exp(
+            weibull["sigma_ln"] * (nd.inv_cdf(u_hs) - nd.inv_cdf(weibull["join_probability"])))
+    else:
+        hs = _weibull_hs(weibull, u_hs)
+    try:
+        mean = mu[0] + mu[1] * hs ** mu[2]
+        spread = sigma[0] + sigma[1] * math.exp(sigma[2] * hs)
+    except (ZeroDivisionError, OverflowError):
+        raise CaseSpecError(f"tp_given_hs coefficients are not finite at Hs {hs:g}") from None
+    if not (math.isfinite(mean) and math.isfinite(spread)) or spread <= 0:
+        raise CaseSpecError(f"tp_given_hs gives sigma {spread:g} at Hs {hs:g}; "
+                            "sigma must be finite and positive over the sampled Hs")
+    return hs, math.exp(mean + spread * NormalDist().inv_cdf(u_tp))
+
+
+def hs_tp_conditional_quantile(model: dict[str, Any], u_hs: float,
+                               u_tp: float) -> tuple[float, float]:
+    """(Hs, Tp) at non-exceedance probability ``u_hs`` of Hs and ``u_tp`` of Tp given Hs.
+
+    ``Hs = location + scale (-ln(1 - u_hs))**(1/shape)``, or, with an optional
+    ``hs.lower_tail`` and ``u_hs`` below its ``join_probability`` p,
+    ``Hs = join_hs_m exp(sigma_ln (Phi^-1(u_hs) - Phi^-1(p)))``;
+    ``Tp = exp(mu(Hs) + sigma(Hs) Phi^-1(u_tp))``. Both probabilities must lie
+    in the open interval (0, 1). Units are those of the caller's coefficients.
+    """
+    _, _, weibull, mu, sigma = _check_joint_model(model)
+    for u in (u_hs, u_tp):
+        if not _finite(u) or not 0.0 < u < 1.0:
+            raise CaseSpecError("probabilities must be finite and inside (0, 1)")
+    return _joint_quantile(weibull, mu, sigma, float(u_hs), float(u_tp))
+
+
+def parametric_joint_sample(
+    base: dict[str, Any], model: dict[str, Any], *, n_samples: int, seed: int,
+) -> list[dict[str, Any]]:
+    """``n_samples`` cases from a parametric Hs-Tp model, one per probability stratum.
+
+    ``model`` is ``{"hs_path", "tp_path", "hs": {"distribution": "weibull_3p",
+    "scale", "shape", "location"}, "tp_given_hs": {"distribution": "lognormal",
+    "mu": [a0, a1, a2], "sigma": [b0, b1, b2]}}``. A seeded Latin hypercube
+    over (u_hs, u_tp) is mapped through ``hs_tp_conditional_quantile``, so each
+    of the ``n_samples`` strata of the Hs distribution and of the conditional Tp
+    distribution holds one case. The model is recorded in
+    ``parameters.joint_model``.
+    """
+    validate_case_spec(base)
+    _check_count_seed(n_samples, seed)
+    hs_path, tp_path, weibull, mu, sigma = _check_joint_model(model)
+    rng = np.random.default_rng(seed)
+    columns = _lhs_columns({"u_hs": (0.0, 1.0), "u_tp": (0.0, 1.0)}, n_samples, rng)
+    cases = []
+    for index, (u_hs, u_tp) in enumerate(zip(columns["u_hs"], columns["u_tp"])):
+        # rng.random() lies in [0, 1); a zero draw in stratum 0 is moved inside (0, 1).
+        u_hs, u_tp = (max(u, 0.5 / (n_samples * 1e6)) for u in (u_hs, u_tp))
+        hs, tp = _joint_quantile(weibull, mu, sigma, u_hs, u_tp)
+        spec = _make(base, {hs_path: hs, tp_path: tp})
+        spec["parameters"].update(seed=seed, sample=index, joint_model=copy.deepcopy(model))
         cases.append(spec)
     return cases
 

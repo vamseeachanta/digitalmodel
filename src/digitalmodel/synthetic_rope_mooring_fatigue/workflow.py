@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import csv
 import math
+import sys
 from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -79,6 +81,9 @@ def router(cfg: dict) -> dict:
         design_life_years,
         dff,
         config_tn,
+        config_creep,
+        creep_safety_factor,
+        min_tension,
         governing,
         summaries,
         csv_path,
@@ -94,6 +99,9 @@ def _workflow_summary(
     design_life_years: float,
     dff: float,
     config_tn: dict[str, float],
+    config_creep: dict[str, float],
+    creep_safety_factor: float,
+    min_tension: dict[str, float],
     governing: dict[str, Any],
     summaries: list[dict[str, Any]],
     csv_path: Path,
@@ -103,6 +111,12 @@ def _workflow_summary(
         "design_life_years": design_life_years,
         "dff": dff,
         "tn_curve": config_tn,
+        # Every model value used is echoed (#2744 item 2). ``tn_curve`` and
+        # ``creep`` are the global models; each line's ``tn_curve_source`` and
+        # ``creep_source`` say whether it used them or its own ("line").
+        "creep_safety_factor": creep_safety_factor,
+        "creep": config_creep,
+        "min_ratio_allow": min_tension["min_ratio_allow"],
         "governing_line": governing["line_id"],
         "governing_mechanism": governing["governing_mechanism"],
         "governing_margin": governing["line_margin"],
@@ -154,6 +168,8 @@ def _evaluate_line(
         dff,
         creep_safety_factor,
     )
+    summary["tn_curve_source"] = "line" if line.get("tn_curve") else "global"
+    summary["creep_source"] = "line" if line.get("creep") else "global"
     return rows, summary
 
 
@@ -196,9 +212,9 @@ def _check_tension_order(
         )
 
 
-def _stated(value: float) -> Decimal:
-    """The decimal value as written in the input (shortest float repr, exact)."""
-    return Decimal(repr(float(value)))
+def _stated(value: float) -> Fraction:
+    """The decimal value as written in the input (shortest float repr), as an exact fraction."""
+    return Fraction(Decimal(repr(float(value))))
 
 
 def _check_bins(
@@ -214,8 +230,9 @@ def _check_bins(
     ``mean - range/2`` and peak ``mean + range/2``.  A range above MBL, a trough
     below the stated minimum tension, or a peak above MBL is refused.
 
-    The limits are inclusive and compared in decimal arithmetic on the stated
-    values (#5740 review): in binary floating point 500.2 - 500 is
+    The limits are inclusive and compared exactly, as fractions of the stated
+    decimal values (#5740 review; a 28-digit Decimal rounded 3000 - 1e-26 back
+    to 3000, #2744): in binary floating point 500.2 - 500 is
     0.19999999999998863, below a half-range of 0.2, and 100.2 + 0.4 is
     100.60000000000001, above an MBL of 100.6, so both exact boundaries were
     refused.  No tolerance is applied, so a range larger by a factor of
@@ -234,13 +251,13 @@ def _check_bins(
         if half_d > mean_d - min_d:
             raise ValueError(
                 f"{line_id} tension_range_kN bin {index} ({rng:g}): half the range exceeds "
-                f"mean_tension_kN - min_tension_kN ({mean_d - min_d}); "
+                f"mean_tension_kN - min_tension_kN ({float(mean_d - min_d):g}); "
                 "the trough would lie below the stated minimum tension"
             )
         if mean_d + half_d > mbl_d:
             raise ValueError(
                 f"{line_id} tension_range_kN bin {index} ({rng:g}): the peak "
-                f"mean_tension_kN + range/2 ({mean_d + half_d}) exceeds "
+                f"mean_tension_kN + range/2 ({float(mean_d + half_d)!r}) exceeds "
                 f"MBL_kN ({mbl:g})"
             )
 
@@ -259,6 +276,14 @@ def _fatigue_rows(
     total_damage = 0.0
     for index, item in enumerate(bins):
         normalised_range = item["tension_range_kN"] / mbl
+        # A subnormal ratio has lost its digits: 7e-300 / 1e24 is stored as
+        # 2^-1074 = 4.94e-324, and a failing bin passed (#2744 review point 2).
+        if normalised_range < sys.float_info.min:
+            raise ValueError(
+                f"{line_id} tension_range_kN bin {index} "
+                f"({item['tension_range_kN']:g}): the normalised range / MBL "
+                f"({normalised_range!r}) is below the normal float range"
+            )
         allowable_cycles = a_eff * normalised_range ** (-tn["slope"])
         damage = item["n_cycles"] / allowable_cycles
         total_damage += damage

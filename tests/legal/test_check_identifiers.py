@@ -185,6 +185,11 @@ class TestBacklogStructuralFalsePositives:
         "tests/workflows/test_registry_versioning.py",
         "tests/solvers/orcaflex/test_parameterised_model.py",
         "tests/legal/test_published_pages_have_no_internal_paths.py",
+        # A pinned workflow row is named <id>@<version>.yaml by the registry
+        # (workflow_registry.row_path); the path read as an e-mail address.
+        "docs/registry/workflows/mooring-fatigue" + "@" + "2.yaml",
+        # A link to a published article whose slug names a public incident.
+        "docs/domains/sensitivity-index.md",
     ])
     def test_file_has_no_identifier_findings(self, path):
         out = run(path)
@@ -201,6 +206,16 @@ class TestBacklogStructuralFalsePositives:
         """
         out = run("tests/data_systems/test_vessel_specs.py")
         assert "scanned 1 file" in out.stdout
+        assert out.returncode == 0, out.stdout
+
+    def test_reviewed_compressed_force_history_is_in_the_baseline(self):
+        """The DTC hull force history is gzip, which the gate cannot read.
+
+        Its decompressed text (one header and 4000 rows of numbers) was
+        reviewed and its digest recorded, so it passes by baseline match.
+        """
+        out = run("docs/domains/cfd/benchmarks/dtchull/forces.csv.gz")
+        assert "1 uninspectable file(s) match the baseline" in out.stdout
         assert out.returncode == 0, out.stdout
 
     CATALOGUE = (

@@ -241,8 +241,12 @@ _EFTHYMIOU_VALIDITY: dict[str, tuple[float, float]] = {
 }
 
 
-def _check_efthymiou_ty_inputs(geom: TubularJointGeometry) -> None:
-    """Raise ValueError naming the input when ``geom`` is outside the box.
+def _check_efthymiou_ty_inputs(
+    geom: TubularJointGeometry,
+) -> tuple[float, float, float, float, float]:
+    """Return ``(beta, gamma, tau, alpha, theta)`` of ``geom``, inside the box.
+
+    Raise ValueError naming the input when ``geom`` is outside the box.
 
     Dimensions must be finite and positive (``L`` may be 0, meaning the
     ``2.5*D`` default). The non-dimensional parameters must then lie inside
@@ -250,12 +254,20 @@ def _check_efthymiou_ty_inputs(geom: TubularJointGeometry) -> None:
     The box implies ``d <= D``, ``t <= T`` and walls thinner than the radius.
     A non-real value assigned after construction (bool, ``numpy.bool_``,
     None, text, complex, date, timedelta, masked) raises ``TypeError``.
+
+    A value accepted on the 1e-12 tolerance of :func:`_within_box` is
+    returned snapped to its bound, so the equations never see a ratio a ulp
+    outside the box: beta ``1.0000000000000002`` (d 1219.2 on D 48*25.4)
+    would otherwise fail F1-F3 (``beta`` in (0, 1]) and ``sqrt(1 - beta^2)``
+    of Eqn 5 (#7206 after-merge read). Use the returned values, not
+    ``geom.beta`` and so on, in the equations.
     """
     from digitalmodel.common import validate as _v  # #6778
 
     for name in ("D", "T", "d", "t", "theta"):
         _v.positive(name, getattr(geom, name))
     _v.non_negative("L", geom.L)  # 0 selects 2.5*D
+    checked = []
     for name, (lo, hi) in _EFTHYMIOU_VALIDITY.items():
         value = getattr(geom, name)
         if not _within_box(value, lo, hi):
@@ -266,6 +278,9 @@ def _check_efthymiou_ty_inputs(geom: TubularJointGeometry) -> None:
                 f"{name}={shown} is outside the Efthymiou validity range "
                 f"{lo:g} <= {name} <= {hi:g} (DNV-RP-C203 App. B)"
             )
+        checked.append(min(max(float(value), lo), hi))  # snap to the bound
+    beta, gamma, tau, alpha, theta = checked
+    return beta, gamma, tau, alpha, theta
 
 
 def _within_box(value: float, lo: float, hi: float) -> bool:
@@ -327,32 +342,34 @@ def efthymiou_ty_axial(
     if chord_ends not in ("fixed", "pinned", "general"):
         raise ValueError("chord_ends must be 'fixed', 'pinned' or 'general'")
     if chord_ends == "general":
-        if isinstance(fixity, bool) or not isinstance(fixity, numbers.Real):
+        from digitalmodel.common import validate as _v
+
+        try:
+            c_fix = _v.in_range("fixity", fixity, 0.5, 1.0)
+        except TypeError as exc:  # None, bool, timedelta, text, complex ...
             raise ValueError(
                 "fixity (chord end fixity parameter C) is required as a real "
                 f"number for chord_ends='general', got {fixity!r}"
-            )
-        c_fix = float(fixity)
-        if not math.isfinite(c_fix) or not 0.5 <= c_fix <= 1.0:
+            ) from exc
+        except ValueError as exc:  # NaN, inf or outside the range
             raise ValueError(
                 f"fixity C={fixity!r} is outside 0.5 <= C <= 1.0 "
                 "(DNV-RP-C203 App. B Table B-1)"
-            )
+            ) from exc
     elif fixity is not None:
         raise ValueError(
             "fixity applies only to chord_ends='general'; "
             f"got chord_ends={chord_ends!r}"
         )
-    _check_efthymiou_ty_inputs(geom)
-    b, g, t, a = geom.beta, geom.gamma, geom.tau, geom.alpha
-    sin_th = math.sin(math.radians(geom.theta))
+    b, g, t, a, theta = _check_efthymiou_ty_inputs(geom)
+    sin_th = math.sin(math.radians(theta))
     scf_cs, scf_cc, scf_bs, scf_bc = _axial_base_terms(b, g, t, a, sin_th)
     if chord_ends == "general":
         c1, c2, c3 = 2.0 * (c_fix - 0.5), c_fix / 2.0, c_fix / 5.0
         # Eqn 5: Eqn 1 plus the fixity term (F2 applied below).
         scf_cs += (
             c1 * (0.8 * a - 6.0) * t * b**2 * math.sqrt(1.0 - b**2)
-            * math.sin(2.0 * math.radians(geom.theta)) ** 2
+            * math.sin(2.0 * math.radians(theta)) ** 2
         )
         # Eqn 6a: chord crown with C2 in place of 0.25.
         scf_cc = (
@@ -411,11 +428,8 @@ def efthymiou_ty_ipb(geom: TubularJointGeometry) -> SCFResult:
     Worked case: D 1000, T 50, d 500, t 25 mm, theta 90 deg gives chord
     1.838 and brace 2.249 (``tests/fatigue/test_scf_library.py``).
     """
-    _check_efthymiou_ty_inputs(geom)
-    b = geom.beta
-    g = geom.gamma
-    t = geom.tau
-    th = math.radians(geom.theta)
+    b, g, t, a, theta = _check_efthymiou_ty_inputs(geom)
+    th = math.radians(theta)
     sin_th = math.sin(th)
 
     # Chord crown
@@ -455,15 +469,12 @@ def efthymiou_ty_opb(geom: TubularJointGeometry) -> SCFResult:
     outside it, non-finite or non-positive dimensions and a negative ``L``
     raise ``ValueError`` naming the input (#4068).
     """
-    _check_efthymiou_ty_inputs(geom)
-    b = geom.beta
-    g = geom.gamma
-    t = geom.tau
-    th = math.radians(geom.theta)
+    b, g, t, a, theta = _check_efthymiou_ty_inputs(geom)
+    th = math.radians(theta)
     sin_th = math.sin(th)
 
     scf_cs = g * t * b * (1.7 - 1.05 * b ** 3) * sin_th ** 1.6
-    scf_cs *= short_chord_factor_f3(b, g, geom.alpha)
+    scf_cs *= short_chord_factor_f3(b, g, a)
     scf_bs = t ** -0.54 * g ** -0.05 * (0.99 - 0.47 * b + 0.08 * b ** 4) * scf_cs
 
     scf_chord = max(abs(scf_cs), 1.0)

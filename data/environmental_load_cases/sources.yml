@@ -59,3 +59,34 @@ citations:
     clause: "A.6.4.2.2"
     page: "63"
     source_class: "licensed standard (values and clause locators only)"
+  # DNV-OS-E301 "Position Mooring", October 2010, free from DNV at
+  # https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/OS-E301.pdf
+  # (retrieved 2026-12-25). The edition names the month only; the date field
+  # gives day 01 of that month. Values and clause locators only.
+  dnv-os-e301-2010-ch2-sec1-a205:
+    title: "Position Mooring"
+    publisher: "Det Norske Veritas"
+    designation: "DNV-OS-E301"
+    revision: "October 2010"
+    date: "2010-10-01"
+    clause: "Ch.2 Sec.1 A205"
+    page: "18"
+    source_class: "free DNV publication (values and clause locators only)"
+  dnv-os-e301-2010-ch2-sec1-a206:
+    title: "Position Mooring"
+    publisher: "Det Norske Veritas"
+    designation: "DNV-OS-E301"
+    revision: "October 2010"
+    date: "2010-10-01"
+    clause: "Ch.2 Sec.1 A206"
+    page: "18"
+    source_class: "free DNV publication (values and clause locators only)"
+  dnv-os-e301-2010-ch2-sec1-b507:
+    title: "Position Mooring"
+    publisher: "Det Norske Veritas"
+    designation: "DNV-OS-E301"
+    revision: "October 2010"
+    date: "2010-10-01"
+    clause: "Ch.2 Sec.1 B507"
+    page: "26-27"
+    source_class: "free DNV publication (values and clause locators only)"

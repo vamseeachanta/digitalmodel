@@ -1,0 +1,311 @@
+{
+  "schema_version": 1,
+  "database": "case_spec_examples",
+  "description": "Solver-neutral case specs (digitalmodel.parametrics.case_spec) ready to expand and write. Every numeric value is either cited in value_sources (dotted path to a source and locator) or listed in example_inputs as an illustrative choice that is not a design value.",
+  "examples": [
+    {
+      "id": "moordyn_chain76_single_line",
+      "description": "One 76 mm R4 studless chain line, anchor on the seabed to a fairlead at the surface, for the MoorDyn writer",
+      "value_sources": {
+        "structure.lines.0.segments.0.hydrodynamic_diameter_m": {"source_id": "M01", "locator": "lineProps.chain.dvol_dnom (1.80) x 0.076 m"},
+        "structure.lines.0.segments.0.mass_per_length_kg_m": {"source_id": "M01", "locator": "lineProps.chain.mass_d2 (20.0e3 kg/m/m2) x 0.076^2"},
+        "structure.lines.0.segments.0.axial_stiffness_kn": {"source_id": "M01", "locator": "lineProps.chain.EA_d2 (85.6e9 N/m2) x 0.076^2 + EA_d3 (-3.93e7 N/m3) x 0.076^3"},
+        "structure.lines.0.segments.0.drag_coefficient": {"source_id": "M01", "locator": "lineProps.chain.Cd"},
+        "structure.lines.0.segments.0.added_mass_coefficient": {"source_id": "M01", "locator": "lineProps.chain.Ca"},
+        "structure.lines.0.segments.0.axial_drag_coefficient": {"source_id": "M01", "locator": "lineProps.chain.Cd_ax"},
+        "structure.lines.0.segments.0.axial_added_mass_coefficient": {"source_id": "M01", "locator": "lineProps.chain.Ca_ax"},
+        "environment.water_density_kg_m3": {"source_id": "M02", "locator": "getLineProps default rho"}
+      },
+      "example_inputs": [
+        "structure.lines.0.anchor.position_m.0",
+        "structure.lines.0.anchor.position_m.1",
+        "structure.lines.0.anchor.position_m.2",
+        "structure.lines.0.fairlead.position_m.0",
+        "structure.lines.0.fairlead.position_m.1",
+        "structure.lines.0.fairlead.position_m.2",
+        "structure.lines.0.segments.0.length_m",
+        "structure.lines.0.segments.0.number_of_segments",
+        "structure.lines.0.segments.0.axial_damping_ratio",
+        "environment.water_depth_m",
+        "soil.seabed_stiffness_pa_m",
+        "soil.seabed_damping_pa_s_m",
+        "soil.seabed_friction_coefficient",
+        "analysis.time_step_s",
+        "analysis.ic_time_step_s",
+        "analysis.ic_max_time_s",
+        "analysis.ic_threshold",
+        "analysis.ic_drag_scale"
+      ],
+      "case": {
+        "case_id": "moordyn-chain76",
+        "basis": {"status": "synthetic", "statement": "generic 76 mm chain from the MoorPy 1.3.0 library curves; geometry and solver settings are example inputs, not a design"},
+        "structure": {"type": "mooring", "lines": [{
+          "name": "L1",
+          "anchor": {"position_m": [0.0, 0.0, -150.0]},
+          "fairlead": {"position_m": [760.0, 0.0, 0.0]},
+          "segments": [{
+            "length_m": 800.0, "number_of_segments": 80,
+            "hydrodynamic_diameter_m": 0.1368, "mass_per_length_kg_m": 115.52,
+            "axial_stiffness_kn": 494408.3482432, "drag_coefficient": 1.333,
+            "added_mass_coefficient": 1.0, "axial_drag_coefficient": 0.639,
+            "axial_added_mass_coefficient": 0.5, "axial_damping_ratio": 1.0,
+            "property_basis": "MoorPy 1.3.0 library/MoorProps_default.yaml, chain, 76 mm (generic library curve)"
+          }]
+        }]},
+        "line_types": [],
+        "environment": {"water_depth_m": 150.0, "water_density_kg_m3": 1025.0},
+        "soil": {"seabed_stiffness_pa_m": 3.0e6, "seabed_damping_pa_s_m": 3.0e5, "seabed_friction_coefficient": 0.0},
+        "load_case": {"name": "static"},
+        "analysis": {"solver": "moordyn", "time_step_s": 2.0e-4, "ic_time_step_s": 1.0, "ic_max_time_s": 300.0, "ic_threshold": 1.0e-6, "ic_drag_scale": 4.0}
+      }
+    },
+    {
+      "id": "orcaflex_scr_a05_semisub_bare_pipe",
+      "description": "Steel catenary riser from a semisubmersible in 2000 m, bare pipe in one section, for the OrcaFlex modular-generator bridge",
+      "value_sources": {
+        "structure.vessel.position_m.0": {
+          "source_id": "S02",
+          "locator": "06_vessels.yml, Semi, InitialPosition[0] (ft) x 0.3048"
+        },
+        "structure.lines.0.end_a.position_m.0": {
+          "source_id": "S02",
+          "locator": "07_lines.yml, Riser with Flexjoint, ConnectionX End A (ft) x 0.3048"
+        },
+        "structure.lines.0.end_b.position_m.0": {
+          "source_id": "S02",
+          "locator": "07_lines.yml, Riser with Flexjoint, ConnectionX End B (ft) x 0.3048"
+        },
+        "structure.vessel.position_m.1": {
+          "source_id": "S02",
+          "locator": "06_vessels.yml, Semi, InitialPosition[1] (ft) x 0.3048"
+        },
+        "structure.lines.0.end_a.position_m.1": {
+          "source_id": "S02",
+          "locator": "07_lines.yml, Riser with Flexjoint, ConnectionY End A (ft) x 0.3048"
+        },
+        "structure.lines.0.end_b.position_m.1": {
+          "source_id": "S02",
+          "locator": "07_lines.yml, Riser with Flexjoint, ConnectionY End B (ft) x 0.3048"
+        },
+        "structure.vessel.position_m.2": {
+          "source_id": "S02",
+          "locator": "06_vessels.yml, Semi, InitialPosition[2] (ft) x 0.3048"
+        },
+        "structure.lines.0.end_a.position_m.2": {
+          "source_id": "S02",
+          "locator": "07_lines.yml, Riser with Flexjoint, ConnectionZ End A (ft) x 0.3048"
+        },
+        "structure.lines.0.end_b.position_m.2": {
+          "source_id": "S02",
+          "locator": "07_lines.yml, Riser with Flexjoint, ConnectionZ End B (ft) x 0.3048"
+        },
+        "structure.lines.0.end_a.azimuth_deg": {
+          "source_id": "S02",
+          "locator": "07_lines.yml, Riser with Flexjoint, ConnectionAzimuth End A"
+        },
+        "structure.lines.0.end_b.azimuth_deg": {
+          "source_id": "S02",
+          "locator": "07_lines.yml, Riser with Flexjoint, ConnectionAzimuth End B (360, written as 0: the generator takes azimuth below 360)"
+        },
+        "structure.lines.0.end_b.declination_deg": {
+          "source_id": "S02",
+          "locator": "07_lines.yml, Riser with Flexjoint, ConnectionDeclination End B"
+        },
+        "structure.lines.0.end_a.declination_deg": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, hang_off_declination_deg"
+        },
+        "structure.lines.0.sections.0.length_m": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, line_length_m (sum of the source line's sections)"
+        },
+        "structure.lines.0.contents.density_te_m3": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, contents_density_kg_per_m3 / 1000"
+        },
+        "structure.lines.0.contents.pressure_kpa": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, contents_pressure_pa / 1000"
+        },
+        "line_types.0.outer_diameter_m": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, od_m"
+        },
+        "line_types.0.inner_diameter_m": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, riser_pipe_id_m"
+        },
+        "line_types.0.mass_per_length_te_m": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint: steel_density x pi/4 (od^2 - id^2) + coating_density x pi/4 ((od + 2 coating_thickness)^2 - od^2), kg/m / 1000 (scr_cases.line_type)"
+        },
+        "line_types.0.bending_stiffness_kn_m2": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint: youngs_modulus x pi/64 (od^4 - id^4) / 1000, steel only (scr_cases.line_type)"
+        },
+        "line_types.0.axial_stiffness_kn": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint: youngs_modulus x pi/4 (od^2 - id^2) / 1000, steel only (scr_cases.line_type)"
+        },
+        "line_types.0.poisson_ratio": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, poisson_ratio"
+        },
+        "line_types.0.added_mass_coefficient": {
+          "source_id": "S02",
+          "locator": "05_line_types.yml, Riser Pipe, Can"
+        },
+        "line_types.0.seabed_lateral_friction": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, seabed_lateral_friction"
+        },
+        "line_types.0.seabed_axial_friction": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, seabed_axial_friction"
+        },
+        "environment.water_depth_m": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, water_depth_m"
+        },
+        "environment.water_density_te_m3": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, seawater_density_kg_per_m3 / 1000"
+        },
+        "environment.seabed.normal_stiffness_kn_m_m2": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, seabed_normal_stiffness_pa_per_m / 1000"
+        },
+        "environment.seabed.shear_stiffness_kn_m_m2": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, seabed_shear_stiffness_pa_per_m / 1000"
+        },
+        "environment.wave.height_m": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, wave_height_m"
+        },
+        "environment.wave.period_s": {
+          "source_id": "S01",
+          "locator": "data/scr_configurations row a05-semisub-flexjoint, wave_period_s"
+        },
+        "environment.wave.heading_deg": {
+          "source_id": "S02",
+          "locator": "03_environment.yml, WaveTrains[0], WaveDirection"
+        }
+      },
+      "example_inputs": [
+        "structure.lines.0.sections.0.segment_length_m",
+        "analysis.time_step_s",
+        "structure.vessel.orientation_deg.0",
+        "structure.vessel.orientation_deg.1",
+        "structure.vessel.orientation_deg.2"
+      ],
+      "case": {
+        "case_id": "orcaflex-scr-a05-semisub-bare-pipe",
+        "basis": {
+          "status": "synthetic",
+          "statement": "bare-pipe simplification of the public Orcina A05 semisubmersible SCR (data/scr_configurations row a05-semisub-flexjoint): one section of the riser pipe over the cited line length, without the flex joint, strakes, Reynolds-number drag table, vessel RAOs, current or the source's -2 deg vessel trim (the riser vessel builder emits the heading only); segment length and solver settings are example inputs, not a design"
+        },
+        "structure": {
+          "type": "riser",
+          "vessel": {
+            "name": "Semi",
+            "type_name": "Semi",
+            "position_m": [
+              -199.9488,
+              0.0,
+              0.0
+            ],
+            "orientation_deg": [
+              0,
+              0,
+              0
+            ],
+            "primary_motion": "None",
+            "superimposed_motion": "None",
+            "included_in_statics": "None"
+          },
+          "lines": [
+            {
+              "name": "SCR",
+              "configuration": "catenary",
+              "end_a": {
+                "type": "vessel",
+                "name": "Semi",
+                "position_m": [
+                  44.196,
+                  -9.144,
+                  -32.004
+                ],
+                "azimuth_deg": 0,
+                "declination_deg": 173.0
+              },
+              "end_b": {
+                "type": "anchor",
+                "position_m": [
+                  1776.984,
+                  -9.144,
+                  0.121887488
+                ],
+                "azimuth_deg": 0,
+                "declination_deg": 89.9990158809782
+              },
+              "sections": [
+                {
+                  "line_type": "riser_pipe",
+                  "length_m": 3233.928,
+                  "segment_length_m": 15.0
+                }
+              ],
+              "contents": {
+                "density_te_m3": 0.272313877,
+                "pressure_kpa": 41368.5438
+              },
+              "statics_method": "Catenary"
+            }
+          ]
+        },
+        "line_types": [
+          {
+            "name": "riser_pipe",
+            "description": "A05 semisub riser pipe, steel section plus coating mass",
+            "outer_diameter_m": 0.231775,
+            "inner_diameter_m": 0.180975,
+            "mass_per_length_te_m": 0.13340907166930338,
+            "bending_stiffness_kn_m2": 18868.181925078785,
+            "axial_stiffness_kn": 3491214.53098176,
+            "poisson_ratio": 0.3,
+            "added_mass_coefficient": 1.0,
+            "seabed_lateral_friction": 1.26,
+            "seabed_axial_friction": 0.73
+          }
+        ],
+        "environment": {
+          "water_depth_m": 1999.488,
+          "water_density_te_m3": 1.025,
+          "seabed": {
+            "normal_stiffness_kn_m_m2": 5000.0,
+            "shear_stiffness_kn_m_m2": 250.0
+          },
+          "wave": {
+            "theory": "dean_stream",
+            "height_m": 7.62,
+            "period_s": 14.0,
+            "heading_deg": 180
+          }
+        },
+        "soil": {
+          "type": "not established",
+          "status": "linear seabed stiffness only, from the A05 model"
+        },
+        "load_case": {
+          "name": "regular_wave",
+          "type": "dynamic"
+        },
+        "analysis": {
+          "solver": "orcaflex",
+          "time_step_s": 0.1
+        }
+      }
+    }
+  ]
+}

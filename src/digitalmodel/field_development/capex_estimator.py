@@ -102,11 +102,15 @@ def _depth_scale(depth_m: float, host: HostType) -> float:
     """Depth scale factor relative to reference depth.
 
     Deeper water increases CAPEX due to longer risers, mooring,
-    and installation costs. Factor is ~0.02% per metre difference.
+    and installation costs: the factor is 1 up to 1500 m and rises by
+    0.015% per metre beyond it. Floating hosts only; a subsea tieback's
+    CAPEX does not depend on water depth (#7936), so it is refused.
     """
     if host is HostType.SUBSEA_TIEBACK:
-        # Tieback depth mainly affects flowline length, not host hull
-        return 1.0 + max(0.0, depth_m - _REF_DEPTH_M) * 0.00008
+        raise ValueError(
+            "Subsea_Tieback CAPEX does not depend on water depth; "
+            "_depth_scale applies to floating hosts only."
+        )
     return 1.0 + max(0.0, depth_m - _REF_DEPTH_M) * 0.00015
 
 
@@ -162,7 +166,8 @@ def estimate_capex(
     production_capacity_bopd : float
         Peak production capacity in barrels of oil per day (must be > 0).
     water_depth : float
-        Water depth in metres (must be > 0).
+        Water depth in metres (must be > 0). Scales floating-host CAPEX
+        above 1500 m; a Subsea_Tieback estimate does not depend on it.
     tieback_distance_km : float, optional
         For Subsea_Tieback only — distance to host in km (must be >= 0).
         Required when host_type is HostType.SUBSEA_TIEBACK.
@@ -230,7 +235,8 @@ def estimate_capex(
         basis = (
             "screening assumption, not sourced; " + money.clause +
             f"GoM subsea tieback; distance={tieback_distance_km:.1f} km, "
-            f"capacity={production_capacity_bopd:,.0f} bopd, depth={water_depth:.0f} m."
+            f"capacity={production_capacity_bopd:,.0f} bopd, depth={water_depth:.0f} m "
+            "(depth not applied to tieback CAPEX)."
             + money.index_note
         )
     else:
