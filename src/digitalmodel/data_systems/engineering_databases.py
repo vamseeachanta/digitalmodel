@@ -38,6 +38,8 @@ DATABASES = frozenset(
 # Basis: docs/plans/engineering-databases-plan-lite.md, Numerical validation basis;
 # PEP 485 (2015), "Proposed Implementation", https://peps.python.org/pep-0485/.
 CONSISTENCY_REL_TOL = 1e-6
+# ITTC 7.5-02-01-03 (2011) tables held in data/seawater_properties (#7314).
+SEAWATER_TABLES = ("Table 3", "Table 4")
 # Mooring chain coefficient forms (#7303): breaking and proof loads are
 # c d^2 (44 - 0.08 d); mass in air and axial stiffness are c d^2 (d in mm).
 MOORING_CHAIN_FORMULAS = {
@@ -197,13 +199,14 @@ def _half_last_digit(value: float, significant: int) -> float:
 
 
 def _check_seawater_row(row: dict[str, Any], citation: dict[str, Any]) -> None:
-    """ITTC 7.5-02-01-03 (2011) Table 3: nu = mu / rho to the printed rounding.
+    """ITTC 7.5-02-01-03 (2011) Tables 3 and 4: nu = mu / rho to the printed rounding.
 
-    Table 3 prints mu to 1e-6 Pa s and nu to five significant figures, so
+    Both tables print mu to 1e-6 Pa s and nu to five significant figures, so
     |nu rho - mu| may reach 0.5e-6 Pa s plus half a last digit of nu times rho.
     """
-    if citation["table"] != "Table 3":
-        raise CatalogueValidationError("seawater properties citation table must be Table 3")
+    if citation["table"] not in SEAWATER_TABLES:
+        raise CatalogueValidationError(
+            "seawater properties citation table must be Table 3 or Table 4")
     nu, rho, mu = (row[k] for k in (
         "kinematic_viscosity_m2_s", "density_kg_m3", "dynamic_viscosity_pa_s"))
     bound = 0.5e-6 + _half_last_digit(nu, 5) * rho
@@ -696,24 +699,44 @@ def load_seabed_roughness(
 
 
 def load_seawater_properties(
-    directory: str | Path, *, allow_synthetic: bool = False
+    directory: str | Path, *, allow_synthetic: bool = False, table: str = "Table 3"
 ) -> list[dict[str, Any]]:
-    """Load the standard seawater catalogue, ITTC 7.5-02-01-03 (2011) Table 3 (#7314).
+    """Load the rows of one table of the seawater catalogue, ITTC 7.5-02-01-03 (2011) (#7314).
 
-    Rows run from the coldest to the warmest temperature at one salinity;
-    temperature must increase strictly, and density, dynamic and kinematic
-    viscosity must fall from row to row, as in the table (1 to 30 degC).
+    ``table`` is ``"Table 3"`` (the default: standard salinity, 1 to 30 degC)
+    or ``"Table 4"`` (15 degC, absolute salinity 10 to 40 g/kg). Table 3 rows
+    run from the coldest to the warmest temperature at one salinity; density,
+    dynamic and kinematic viscosity must fall from row to row. Table 4 rows
+    run from the lowest to the highest salinity at one temperature; density,
+    dynamic and kinematic viscosity must rise and vapour pressure must fall,
+    as in the printed table.
     """
-    rows = load_database("seawater_properties", directory, allow_synthetic=allow_synthetic)
-    temperatures = [row["temperature_c"] for row in rows]
-    if any(b <= a for a, b in zip(temperatures, temperatures[1:])):
-        raise CatalogueValidationError("temperature_c must increase from row to row")
+    if table not in SEAWATER_TABLES:
+        raise ValueError(f"table must be Table 3 or Table 4, not {table!r}")
+    every = load_database("seawater_properties", directory, allow_synthetic=allow_synthetic)
+    rows = [row for row in every if row["citation"]["table"] == table]
+    if not rows:
+        raise CatalogueValidationError(f"the catalogue holds no {table} rows")
+    axis, fixed, label = (
+        ("temperature_c", "absolute_salinity_g_kg", "one absolute salinity")
+        if table == "Table 3"
+        else ("absolute_salinity_g_kg", "temperature_c", "one temperature")
+    )
+    steps = [row[axis] for row in rows]
+    if any(b <= a for a, b in zip(steps, steps[1:])):
+        raise CatalogueValidationError(f"{axis} must increase from row to row")
+    rising = table == "Table 4"
     for key in ("density_kg_m3", "dynamic_viscosity_pa_s", "kinematic_viscosity_m2_s"):
         values = [row[key] for row in rows]
-        if any(b >= a for a, b in zip(values, values[1:])):
-            raise CatalogueValidationError(f"{key} must fall as temperature rises")
-    if len({row["absolute_salinity_g_kg"] for row in rows}) != 1:
-        raise CatalogueValidationError("Table 3 rows share one absolute salinity")
+        if any((b <= a) if rising else (b >= a) for a, b in zip(values, values[1:])):
+            trend = "rise as salinity rises" if rising else "fall as temperature rises"
+            raise CatalogueValidationError(f"{key} must {trend}")
+    if rising:
+        pressures = [row["vapour_pressure_mpa"] for row in rows]
+        if any(b >= a for a, b in zip(pressures, pressures[1:])):
+            raise CatalogueValidationError("vapour_pressure_mpa must fall as salinity rises")
+    if len({row[fixed] for row in rows}) != 1:
+        raise CatalogueValidationError(f"{table} rows share {label}")
     return rows
 
 
