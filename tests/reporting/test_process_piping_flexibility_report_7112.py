@@ -105,5 +105,4 @@ def test_report_names_revision_r_and_h18():
     assert "pipe_flexibility.py" in html
     assert "[H18]" in html
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    revisions = changes if isinstance(changes, list) else changes.get("changes", changes)
-    assert any(entry.get("revision") == "R" for entry in revisions)
+    assert changes[-1]["revision"] == "R"
