@@ -1736,6 +1736,10 @@ nastran = [
 nde = [
     { name = "the-well" },
 ]
+opensees = [
+    { name = "openseespy", marker = "python_full_version >= '3.12' or sys_platform != 'win32'" },
+    { name = "openseespylinux", marker = "sys_platform == 'linux'" },
+]
 pdf = [
     { name = "weasyprint" },
 ]
@@ -1895,6 +1899,8 @@ requires-dist = [
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.8.0,<2.0.0" },
     { name = "numpy", specifier = ">=1.24.0,<2.0.0" },
     { name = "openpyxl", specifier = ">=3.1.0,<4.0.0" },
+    { name = "openseespy", marker = "(python_full_version >= '3.12' or sys_platform != 'win32') and extra == 'opensees'", specifier = "==3.7.1.2" },
+    { name = "openseespylinux", marker = "sys_platform == 'linux' and extra == 'opensees'", specifier = "==3.7.1.2" },
     { name = "orcfxapi", marker = "extra == 'solvers'" },
     { name = "pandas", specifier = ">=2.0.0,<3.0.0" },
     { name = "pillow", specifier = "==10.1.0" },
@@ -1978,7 +1984,7 @@ requires-dist = [
     { name = "xslope", marker = "extra == 'slope'", specifier = "==1.0.3" },
     { name = "xslope", marker = "extra == 'slope-seepage'", specifier = "==1.0.3" },
 ]
-provides-extras = ["pdf", "slope", "slope-seepage", "metocean", "fowt", "mooring-dynamics", "flife", "drawings", "cad", "gis-imagery", "curvature", "dev", "test", "docs", "well", "nde", "solvers", "nastran", "pynite", "mesh", "cfd", "gci", "viz", "web", "async", "markitdown"]
+provides-extras = ["pdf", "slope", "slope-seepage", "metocean", "fowt", "mooring-dynamics", "flife", "drawings", "cad", "gis-imagery", "curvature", "dev", "test", "docs", "well", "nde", "solvers", "nastran", "pynite", "opensees", "mesh", "cfd", "gci", "viz", "web", "async", "markitdown"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -5095,6 +5101,43 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/3d/f9/88d94a75de065ea32619465d2f77b29a0469500e99012523b91cc4141cd1/openpyxl-3.1.5.tar.gz", hash = "sha256:cf0e3cf56142039133628b5acffe8ef0c12bc902d2aadd3e0fe5878dc08d1050", size = 186464, upload-time = "2024-06-28T14:03:44.161Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c0/da/977ded879c29cbd04de313843e76868e6e13408a94ed6b987245dc7c8506/openpyxl-3.1.5-py2.py3-none-any.whl", hash = "sha256:5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2", size = 250910, upload-time = "2024-06-28T14:03:41.161Z" },
+]
+
+[[package]]
+name = "openseespy"
+version = "3.7.1.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "openseespylinux", marker = "sys_platform == 'linux'" },
+    { name = "openseespymac", marker = "sys_platform == 'darwin'" },
+    { name = "openseespywin", marker = "sys_platform == 'win32'" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/21/5f/f18204abfd86bab27afe9a6cce547d2bc2f9730b76dd8edfd2e3c8fe7ecc/openseespy-3.7.1.2-py3-none-any.whl", hash = "sha256:1f16bc7466c252e432ac2ca69f4e9ca08f6c053e8b977157c6dccba3dfa19e65", size = 5337, upload-time = "2025-02-21T03:09:43.174Z" },
+]
+
+[[package]]
+name = "openseespylinux"
+version = "3.7.1.2"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/dc/b0/105a00c990ec9455321e7128d0a3514f1c236f0f1a1410cbe1b5e6c9b5de/openseespylinux-3.7.1.2-py3-none-any.whl", hash = "sha256:63d919a3ed06bd00e7e09ce55afac6394ad82fd89180e046070b19d68717308a", size = 58094841, upload-time = "2025-02-21T03:05:29.131Z" },
+]
+
+[[package]]
+name = "openseespymac"
+version = "3.8.0.0"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/42/ca/4d8eff97f95ad415010fefe595738162fc052cb8536434d5124fb0b46e99/openseespymac-3.8.0.0-py3-none-macosx_13_0_arm64.whl", hash = "sha256:c6ddd1a28ce528258ef41237dd7883c827b8aa6f1a2d9b62e65da1f1074779ef", size = 10115801, upload-time = "2026-03-18T22:21:08.233Z" },
+]
+
+[[package]]
+name = "openseespywin"
+version = "3.8.0.0"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fc/6f/7d77002684c8075e024001fbe82ba695dbd553cb30d5ee2335a677344faa/openseespywin-3.8.0.0-py3-none-win_amd64.whl", hash = "sha256:ee0f48317582641cf06347fe0babd34a230823b56397603c9b5b2d3b96089b73", size = 6787016, upload-time = "2026-03-18T22:18:55.099Z" },
 ]
 
 [[package]]
