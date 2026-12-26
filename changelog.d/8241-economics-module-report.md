@@ -1,1 +1,2 @@
 - `economics`: module report revision A on `pipeline_cost_model`; `estimate_pipeline_capex` refuses a mobilisation cost without the vessel inputs and a tie-in end count without a per-end cost, which it had dropped (#8241).
+- `docs/audits/capability-report-inventory.json`: the economics report raises the discovered report count from 105 to 106 and the unreviewed count from 100 to 101 (#8241).
