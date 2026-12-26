@@ -31,7 +31,7 @@ DATABASES = frozenset(
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
         "seabed_roughness", "seawater_properties", "marine_growth", "f110_friction_bounds",
-        "f109_peak_load_coefficients", "f109_soil_friction",
+        "f109_peak_load_coefficients", "f109_soil_friction", "pipeline_weight_coats",
         "slwr_design_bases", "ttr_design_bases", "pipe_soil_dynamic_stiffness",
     }
 )
@@ -159,6 +159,9 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             raise CatalogueValidationError(
                 f"{row['coefficient']} citation table must be {expected}"
             )
+    elif database == "pipeline_weight_coats":
+        if (row["corrosion_coating_m"] == 0) != (row["corrosion_coating_density_kg_m3"] == 0):
+            raise CatalogueValidationError("corrosion coating thickness and density must agree on absence")
     elif database == "f109_soil_friction":
         pass  # Sec. 3.4.6 states the values in text, not a table; the schema bounds them.
     elif database == "seabed_roughness":
@@ -859,6 +862,13 @@ def load_pipe_soil_dynamic_stiffness(
                 if not stronger[key] > weaker[key]:
                     raise CatalogueValidationError(f"{soil} {key} must rise with strength")
     return rows
+
+
+def load_pipeline_weight_coats(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Concrete and optional corrosion layers from assumed submerged-weight examples."""
+    return load_database("pipeline_weight_coats", directory, allow_synthetic=allow_synthetic)
 
 
 def load_f109_soil_friction(

@@ -63,6 +63,7 @@ INPUTS = (
     ("Pipeline on-bottom stability", "data/seabed_roughness/data.json", "records", "seabed roughness records"),
     ("Pipeline on-bottom stability", "data/f109_peak_load_coefficients/data.json", "records", "peak load coefficient rows"),
     ("Pipeline on-bottom stability", "data/f109_soil_friction/data.json", "records", "soil friction rows"),
+    ("Pipeline on-bottom stability", "data/pipeline_weight_coats/data.json", "records", "assumed weight coats"),
     ("Soil", "data/mudmat_soil/data.json", "soils", "soil profiles"),
     ("Flexible riser configurations", "data/flexible_riser_configurations/data.json", "records",
      "configuration records"),

@@ -22,9 +22,10 @@ existing engine: submerged weight by
 and the absolute-stability weight margin, Sec. 3.6.2 Eqs. (3.38)-(3.39), by
 :func:`~digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.absolute_stability_margin`.
 
-Pipe sections (caller values or ``catalogue_pipe_sections``), densities,
-coating thicknesses and the extreme-cycle peak loads are caller inputs to
-``expand_cases``. The soil friction coefficient is either a caller input
+Pipe sections, bulk densities and extreme-cycle peak loads are caller inputs.
+The coating can be a caller layer or an explicit selection of assumed
+concrete and corrosion layers from ``data/pipeline_weight_coats``.
+The soil friction coefficient is either a caller input
 (``friction_coefficients``, kept as ``not established``) or, with
 ``pipe_coating="concrete"``, the cited Sec. 3.4.6 catalogue value with its
 source; the soil ``sand_rock`` takes the sand and rock rows, which must agree.
@@ -42,7 +43,8 @@ regional tables give surface current and sea-state parameters only.
 Not established in this slice (see #7297): peak loads from Tables 3-9 and
 3-10 inside each case spec, since U*, V* and T* at the pipe are not derived
 (so peak loads are caller inputs and every case is ``incomplete``); the
-friction coefficient of a pipe that is not concrete-coated; passive resistance; multilayer coatings; a solver writer;
+friction coefficient of a pipe that is not concrete-coated; passive
+resistance; qualified coating properties; a solver writer;
 the near-bed current and the seabed wave velocity of each hydrodynamic set.
 """
 
@@ -58,9 +60,11 @@ from digitalmodel.data_systems.engineering_databases import (
     load_f109_peak_load_coefficients,
     load_f109_soil_friction,
     load_on_bottom_stability,
+    load_pipeline_weight_coats,
     load_seabed_roughness,
 )
 from digitalmodel.data_systems.regional_metocean import expand_metocean_cases
+from digitalmodel.lookup.submerged_weight import equivalent_coating_density
 from digitalmodel.materials.line_pipe import od_for_nps, wt_for_schedule
 
 from .dnv_rp_f109 import absolute_stability_margin, submerged_weight_per_meter
@@ -69,6 +73,8 @@ DEFAULT_CATALOGUE = Path(__file__).resolve().parents[4] / "data" / "on_bottom_st
 DEFAULT_ROUGHNESS_CATALOGUE = DEFAULT_CATALOGUE.parent / "seabed_roughness"
 DEFAULT_PEAK_COEFFICIENT_CATALOGUE = DEFAULT_CATALOGUE.parent / "f109_peak_load_coefficients"
 DEFAULT_FRICTION_CATALOGUE = DEFAULT_CATALOGUE.parent / "f109_soil_friction"
+DEFAULT_WEIGHT_COATS = DEFAULT_CATALOGUE.parent / "pipeline_weight_coats"
+_ASSUMED_MATERIAL = "steel line pipe with assumed concrete weight coat"
 NOT_ESTABLISHED = "not established"
 STANDARD = "DNV-RP-F109 (2010)"
 SOILS = ("sand_rock", "clay")
@@ -365,15 +371,36 @@ def catalogue_pipe_sections(sizes: list[dict[str, Any]]) -> list[dict[str, Any]]
     return pipes
 
 
+def _weight_coats(ids: list[str]) -> list[dict[str, Any]]:
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, str) for i in ids):
+        raise ValueError("assumed_weight_coat_ids must be a non-empty list of row IDs")
+    if len(set(ids)) != len(ids):
+        raise ValueError("assumed_weight_coat_ids must be unique")
+    rows = load_pipeline_weight_coats(DEFAULT_WEIGHT_COATS, allow_synthetic=True)
+    by_id = {row["id"]: row for row in rows}
+    if any(i not in by_id for i in ids):
+        raise ValueError("assumed_weight_coat_ids contains an unknown weight coat")
+    return [by_id[i] for i in ids]
+
+
+def _layer_density(od_m: float, row: dict[str, Any]) -> float:
+    """Preserve both annular masses at the actual steel OD (P14 module 17)."""
+    return equivalent_coating_density(
+        od_m, row["corrosion_coating_m"], row["corrosion_coating_density_kg_m3"],
+        row["concrete_m"], row["concrete_density_kg_m3"],
+    )
+
+
 def expand_cases(
     *,
     pipes: list[dict[str, Any]],
-    coating_thicknesses_m: Any,
+    coating_thicknesses_m: Any = None,
     soils: Any,
     peak_load_sets: list[dict[str, Any]],
     table: str,
     steel_density_kgm3: float,
-    coating_density_kgm3: float,
+    coating_density_kgm3: float | None = None,
+    assumed_weight_coat_ids: list[str] | None = None,
     content_density_kgm3: float,
     water_density_kgm3: float,
     water_depth_m: float | None = None,
@@ -392,7 +419,11 @@ def expand_cases(
     soil, peak load set; keys as in ``CASE_SCHEMA``. Each pipe gives
     ``name``, steel ``od_m`` and ``wt_m``; each load set gives ``name``,
     ``peak_horizontal_n_per_m`` and ``peak_lift_n_per_m`` (extreme-cycle peaks,
-    Sec. 3.6.4). Densities have no defaults. Give exactly one of
+    Sec. 3.6.4). Supply coating_thicknesses_m and coating_density_kgm3,
+    or opt into synthetic examples with assumed_weight_coat_ids (h2, h3).
+    Each example pairs concrete with its own underlayer, if present.
+    The equivalent density preserves mass and the outer layer is concrete.
+    For caller coatings give exactly one of
     ``friction_coefficients`` (per soil, a caller input reported as a gap) or
     ``pipe_coating`` (the coating named in ``data/f109_soil_friction``, Sec.
     3.4.6); a catalogue coating needs every coating thickness above 0.
@@ -413,16 +444,30 @@ def expand_cases(
     for load in peak_load_sets:
         _check_named("load set", load, ("peak_horizontal_n_per_m", "peak_lift_n_per_m"),
                      positive=False)
-    coatings = _numbers("coating_thicknesses_m", coating_thicknesses_m, positive=False)
+    coatings: list[tuple[float, dict[str, Any] | None]]
+    if assumed_weight_coat_ids is not None:
+        if coating_thicknesses_m is not None or coating_density_kgm3 is not None:
+            raise ValueError("assumed_weight_coat_ids excludes caller thicknesses and density")
+        if pipe_coating not in (None, "concrete") or friction_coefficients is not None:
+            raise ValueError("assumed_weight_coat_ids requires concrete catalogue friction")
+        pipe_coating = "concrete"
+        coatings = [(row["concrete_m"] + row["corrosion_coating_m"], row)
+                    for row in _weight_coats(assumed_weight_coat_ids)]
+    else:
+        if coating_thicknesses_m is None or coating_density_kgm3 is None:
+            raise ValueError("give coating_thicknesses_m and coating_density_kgm3")
+        thicknesses = _numbers("coating_thicknesses_m", coating_thicknesses_m, positive=False)
+        _numbers("coating_density_kgm3", [coating_density_kgm3], positive=any(thicknesses))
+        coatings = [(t, None) for t in thicknesses]
     soils = list(soils)
     if not soils or any(soil not in SOILS for soil in soils):
         raise ValueError(f"soils must be a non-empty list of {SOILS}")
-    friction = _case_friction(soils, coatings, friction_coefficients, pipe_coating,
-                              friction_catalogue)
+    friction = _case_friction(soils, [t for t, _ in coatings], friction_coefficients,
+                              pipe_coating, friction_catalogue)
     if table not in TABLES:
         raise ValueError(f"table must be one of {TABLES}")
     _numbers("densities", [steel_density_kgm3, water_density_kgm3], positive=True)
-    _numbers("densities", [coating_density_kgm3, content_density_kgm3], positive=False)
+    _numbers("content_density_kgm3", [content_density_kgm3], positive=False)
     if water_depth_m is not None:
         _numbers("water_depth_m", [water_depth_m], positive=True)
     if hydrodynamic_sets is not None:
@@ -443,10 +488,23 @@ def expand_cases(
 
     cases = []
     sea_states = hydrodynamic_sets if hydrodynamic_sets is not None else [None]
-    for pipe, coat, soil, load, hset in itertools.product(
+    for pipe, (coat, row), soil, load, hset in itertools.product(
             pipes, coatings, soils, peak_load_sets, sea_states):
         gamma = factors[soil]
-        case_id = f"{pipe['name']}-c{coat:g}-{soil}-{load['name']}"
+        coating_id = f"c{coat:g}" if row is None else f"assumed-{row['id']}"
+        case_id = f"{pipe['name']}-{coating_id}-{soil}-{load['name']}"
+        od = float(pipe["od_m"])
+        coated_od = od + 2 * coat
+        if not math.isfinite(coated_od) or (coat > 0 and coated_od <= od):
+            raise ValueError("coating thickness must give a finite, larger coated diameter")
+        material: dict[str, Any] = {"steel_density_kgm3": float(steel_density_kgm3)}
+        if row is None:
+            material["type"] = "steel line pipe with one coating layer"
+            material["coating_density_kgm3"] = float(coating_density_kgm3)
+        else:
+            material["type"] = _ASSUMED_MATERIAL
+            material["weight_coat"] = {**row, "citation": dict(row["citation"])}
+            material["coating_density_kgm3"] = _layer_density(od, row)
         environment: dict[str, Any] = {
             "water_depth_m": water_depth_m if hset is None else float(hset["water_depth_m"]),
             "water_density_kgm3": float(water_density_kgm3),
@@ -459,14 +517,12 @@ def expand_cases(
             "case_id": case_id,
             "status": "incomplete",
             "geometry": {
-                "pipe": pipe["name"], "od_m": float(pipe["od_m"]), "wt_m": float(pipe["wt_m"]),
+                "pipe": pipe["name"], "od_m": od, "wt_m": float(pipe["wt_m"]),
                 "coating_thickness_m": coat,
-                "coated_od_m": float(pipe["od_m"]) + 2 * coat,
+                "coated_od_m": coated_od,
                 **({"pipe_source": pipe["source"]} if "source" in pipe else {}),
             },
-            "material": {"type": "steel line pipe with one coating layer",
-                         "steel_density_kgm3": float(steel_density_kgm3),
-                         "coating_density_kgm3": float(coating_density_kgm3)},
+            "material": material,
             "environment": environment,
             "soil": {"type": soil, **friction[soil]},
             "load_case": {"type": "on_bottom_absolute_stability", "name": load["name"],
@@ -484,16 +540,29 @@ def expand_cases(
 def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     """Check one case: submerged weight and the absolute-stability weight margin.
 
-    The status stays ``incomplete``: the peak loads and the friction
-    coefficient are caller inputs, not values read from the standard.
+    Peak loads are caller inputs, so status stays ``incomplete``. With
+    assumed coatings a failed check returns False and a nonnegative
+    screening margin leaves is_stable undecided (None).
     """
     g, m, env, soil, load = (case["geometry"], case["material"], case["environment"],
                              case["soil"], case["load_case"])
+    gaps = [load["load_basis"]]
+    assumed = "weight_coat" in m or m.get("type") == _ASSUMED_MATERIAL
+    if assumed:
+        row = m.get("weight_coat")
+        if not isinstance(row, dict) or row != _weight_coats([row.get("id")])[0]:
+            raise ValueError("weight_coat must match its catalogue row")
+        thickness = row["concrete_m"] + row["corrosion_coating_m"]
+        if (g["coating_thickness_m"] != thickness
+                or isinstance(g["coated_od_m"], bool)
+                or g["coated_od_m"] != g["od_m"] + 2 * thickness
+                or m["coating_density_kgm3"] != _layer_density(g["od_m"], row)):
+            raise ValueError("weight_coat geometry or equivalent density is inconsistent")
+        gaps.append(f"{NOT_ESTABLISHED}: assumed weight coat {row['id']}, no supplier qualification")
     weight = submerged_weight_per_meter(
         g["od_m"], g["wt_m"], m["steel_density_kgm3"], m["coating_density_kgm3"],
         g["coating_thickness_m"], load["content_density_kgm3"], env["water_density_kgm3"],
     )
-    gaps = [load["load_basis"]]
     if soil["friction_basis"].startswith(NOT_ESTABLISHED):
         gaps.append(soil["friction_basis"])
     if isinstance(env["seabed_roughness"], str):
@@ -506,6 +575,8 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         weight, load["peak_horizontal_n_per_m"], load["peak_lift_n_per_m"],
         soil["friction_coefficient"], case["criteria"]["gamma_SC"]["value"],
     )
+    # A tolerance on utilisation must never mask a negative reported margin.
+    stable = margin.is_stable and margin.weight_margin_N_m >= 0
     return {
         "case_id": case["case_id"],
         "status": "incomplete",
@@ -515,7 +586,7 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "lateral_utilisation": margin.lateral_utilisation,
         "vertical_utilisation": margin.vertical_utilisation,
         "governing_check": margin.governing_check,
-        "is_stable": margin.is_stable,
+        "is_stable": None if assumed and stable else stable,
         "gaps": gaps,
         "method": case["method"],
     }

@@ -138,6 +138,7 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/seabed_roughness/", ("subsea",)),
     ("data/f109_peak_load_coefficients/", ("subsea",)),
     ("data/f109_soil_friction/", ("subsea",)),
+    ("data/pipeline_weight_coats/", ("subsea",)),
     # Read by data_systems/seawater_properties.py (infrastructure-core) and counted by the register (subsea), #7314.
     ("data/seawater_properties/", ("infrastructure-core", "subsea")),
     ("data/marine_growth/", ("infrastructure-core", "subsea")),

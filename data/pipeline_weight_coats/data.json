@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "database": "pipeline_weight_coats",
+  "units": {
+    "concrete_m": "m",
+    "concrete_density_kg_m3": "kg/m3",
+    "corrosion_coating_m": "m",
+    "corrosion_coating_density_kg_m3": "kg/m3"
+  },
+  "records": [
+    {
+      "id": "h2",
+      "status": "synthetic",
+      "basis": "assumed",
+      "citation_id": "submerged-weight-h2",
+      "concrete_m": 0.05,
+      "concrete_density_kg_m3": 3400,
+      "corrosion_coating_m": 0,
+      "corrosion_coating_density_kg_m3": 0
+    },
+    {
+      "id": "h3",
+      "status": "synthetic",
+      "basis": "assumed",
+      "citation_id": "submerged-weight-h3",
+      "concrete_m": 0.1,
+      "concrete_density_kg_m3": 2250,
+      "corrosion_coating_m": 0.005,
+      "corrosion_coating_density_kg_m3": 900
+    }
+  ]
+}
