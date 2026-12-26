@@ -854,7 +854,8 @@ def ring_main_mesh(
     or a second main at a known pressure). The flow each one supplies is
     unknown: it is found by Newton iteration on those flows, each step a
     Hardy Cross balance with the flows given, until every fixed-head node is
-    within 1e-9 m of its head (a finite-difference Jacobian). A negative flow means
+    within 1e-9 m of its head (a finite-difference Jacobian). Each Newton step is
+    halved until the inner balance converges and the largest head residual falls. A negative flow means
     the node takes water from the network; it is reported in ``warnings``.
     Supply nodes on a pump curve are not established.
     """
@@ -991,7 +992,25 @@ def ring_main_mesh(
                 bumped[j] += step
                 columns.append([(b - a) / step for a, b in zip(r, misfit(bumped))])
             jac = [[columns[j][i] for j in range(len(names))] for i in range(len(names))]
-            extra = [x - d for x, d in zip(extra, _solve_linear(jac, r))]
+            delta = _solve_linear(jac, r)
+            # Safeguarded step: halve the Newton update until the inner balance
+            # converges and the largest head residual falls. From the laminar start
+            # the full step can overshoot far enough that Hardy Cross fails.
+            t = 1.0
+            for _ in range(60):
+                trial = [x - t * d for x, d in zip(extra, delta)]
+                try:
+                    r_trial = misfit(trial)
+                except RuntimeError:
+                    r_trial = None
+                if r_trial is not None and max(abs(v) for v in r_trial) < head_residual:
+                    extra = trial
+                    break
+                t *= 0.5
+            else:
+                raise RuntimeError(f"fixed-head supplies did not converge: no step along "
+                                   f"the Newton direction reduces the head residual "
+                                   f"{head_residual:.3e} m")
         else:
             raise RuntimeError(f"fixed-head supplies did not converge; largest head "
                                f"residual {head_residual:.3e} m")

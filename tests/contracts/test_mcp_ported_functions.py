@@ -263,6 +263,26 @@ def _hole_stress_concentration(fn):
     return fn("ellipse", 20.0, 10.0, 90.0, 100.0)
 
 
+def _nonstructural_seismic_force(fn):
+    # Tool example: 100 kN flexible component at mid-height, ap 2.5, Rp 6, Ip 1.5, SDS 1.0 g.
+    return fn(100.0, 1.0, 2.5, 6.0, 1.5, 5.0, 10.0)
+
+
+def _equipment_pad_bearing_check(fn):
+    # Tool example: 200 kN skid on a 4 m x 3 m, 72 kN pad on IBC class 4 sand; the bearing entry is pinned.
+    return fn(
+        200.0,
+        (4.0, 3.0),
+        soil_class=4,
+        lateral_force_kn=40.0,
+        lateral_load="seismic",
+        sds=1.0,
+        force_height_m=1.5,
+        pad_weight_kn=72.0,
+        anchor_spacing_m=2.0,
+    )["bearing"]
+
+
 def _weld_preheat(fn):
     # C-Mn steel, CET 0.302, d 30 mm, Q 1.5 kJ/mm, HD 5 ml/100 g (EN 1011-2 method B, CET).
     composition = {"C": 0.15, "Mn": 1.40, "Cr": 0.05, "Mo": 0.02, "V": 0.01, "Ni": 0.10, "Cu": 0.10, "Si": 0.30}
@@ -319,6 +339,20 @@ def _box_hydro_coefficients(fn):
     return result["added_mass"]["A"]
 
 
+def _chilled_water_plant_screen(fn):
+    # Issue #8043 tool example: 1 MW, 7 to 13 degC, 350 kW chillers N+1, f = 0.02 on a 200 m main.
+    result = fn(
+        it_load_kw=1000.0, supply_c=7.0, return_c=13.0, chiller_capacity_kw=350.0,
+        redundancy="N+1", pump_capacity_m3_s=0.025, velocity_limit_m_s=2.0,
+        candidate_bores_m=[0.15, 0.2, 0.25],
+        main={"length_m": 200.0, "friction_factor": 0.02, "minor_loss_k": 10.0},
+        fixed_head_m=15.0, pump_efficiency=0.75,
+    )
+    assert (result["chillers"]["required"], result["chillers"]["installed"]) == (3, 4)
+    assert result["main"]["bore_m"] == 0.2
+    assert math.isclose(result["pump_power"]["shaft_power_w"], 9063.457146974608, rel_tol=REL_TOL)
+    return result
+
 def _buried_pipe_cover_screen(fn):
     # Tool example (#7717 test case): 0.8 m sand and 1.0 m rock over a 0.5 m pipe.
     layers = [
@@ -337,6 +371,16 @@ def _buried_pipe_cover_screen(fn):
         flotation_safety_factor=1.0,
         required_download_n_per_m=6000,
     )
+
+
+def _tolerance_stackup_1d(fn):
+    # Tool example: housing 30.5 +/- 0.2 less spacer 10 +/- 0.1 and shaft 20 +/- 0.2, RSS.
+    chain = [
+        {"name": "housing", "nominal": 30.5, "tol": 0.2},
+        {"name": "spacer", "nominal": 10, "tol": 0.1, "direction": -1},
+        {"name": "shaft", "nominal": 20, "tol": 0.2, "direction": -1},
+    ]
+    return fn(chain, method="rss", lower_spec=0, upper_spec=1)["rss"]
 
 
 CALLS = {
