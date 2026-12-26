@@ -1,0 +1,1 @@
+- SCR modular case: the source line's Flowline section at End B as its own line type (#7289).

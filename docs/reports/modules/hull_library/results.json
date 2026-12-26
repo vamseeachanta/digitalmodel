@@ -22,14 +22,14 @@
     "uniform": 12800.0
   },
   "builtin_cb": {
-    "BOX-50": 0.2439024390244,
-    "FPSO-260": 0.6409285306422,
-    "FPSO-320": 0.6210478771454,
-    "FST-100": 0.2956393200296,
-    "FST-150": 0.2973286875726,
-    "LNGC-250": 0.7102517941256,
-    "LNGC-300": 0.650406504065,
-    "SEMI-100": 0.2771618625277
+    "BOX-50": 1.0,
+    "FPSO-260": 0.85,
+    "FPSO-320": 0.85,
+    "FST-100": 0.85,
+    "FST-150": 0.85,
+    "LNGC-250": 0.75,
+    "LNGC-300": 0.75,
+    "SEMI-100": null
   },
   "inputs": {
     "box_source_m": {
@@ -42,6 +42,7 @@
       "draft": 7.0,
       "length": 150.0
     },
+    "dry_box_top_z_m": 10.0,
     "keel_at_zero_waterline_z_m": 5.0,
     "lookup_refused_m": {
       "beam": 44.0,
@@ -93,6 +94,10 @@
     },
     "uniform_factor": 2.0
   },
+  "keel_above_waterline": {
+    "bounding_box_ok": false,
+    "draft_m": -5.0
+  },
   "keel_at_zero": {
     "bounding_box_ok": false,
     "draft_m": 0.0
@@ -103,7 +108,7 @@
   },
   "lookup": [
     {
-      "displacement_ratio": 0.9090909090909,
+      "displacement_ratio": 0.6854850595104,
       "factors": {
         "beam": 0.9565217391304,
         "draft": 0.9285714285714,
@@ -114,7 +119,7 @@
       "source": "builtin"
     },
     {
-      "displacement_ratio": 1.111111111111,
+      "displacement_ratio": 1.052224880186,
       "factors": {
         "beam": 1.023255813953,
         "draft": 1.130434782609,
@@ -125,7 +130,7 @@
       "source": "builtin"
     },
     {
-      "displacement_ratio": 0.7692307692308,
+      "displacement_ratio": 0.6670835939129,
       "factors": {
         "beam": 0.88,
         "draft": 1.0,

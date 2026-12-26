@@ -27,18 +27,17 @@ def builder():
     return module
 
 
-def _trapezoid(y, x):
-    return sum((x[i + 1] - x[i]) * (y[i + 1] + y[i]) / 2 for i in range(len(x) - 1))
-
-
-def hand_vertical_acceleration(hs=4.0, tp=10.0, gamma=3.3, w_min=0.02, w_max=8.0, n=400):
-    """2 sqrt(m0) of w^4 S(w) for a unit heave RAO, JONSWAP rescaled to 4 sqrt(m0) = Hs."""
+def hand_vertical_acceleration():
+    """H5, fixed JONSWAP case. The constant frequency step cancels in m4/m0."""
+    hs, tp, gamma, w_min, w_max, n = 4.0, 10.0, 3.3, 0.02, 8.0, 400
     wp = 2 * math.pi / tp
     w = [w_min + (w_max - w_min) * i / (n - 1) for i in range(n)]
     shape = [x**-5 * math.exp(-1.25 * (wp / x) ** 4)
              * gamma ** math.exp(-((x - wp) ** 2) / (2 * (0.07 if x <= wp else 0.09) ** 2 * wp**2)) for x in w]
-    scale = hs**2 / 16 / _trapezoid(shape, w)
-    return 2 * math.sqrt(_trapezoid([x**4 * s * scale for x, s in zip(w, shape)], w))
+    shape[0] *= 0.5
+    shape[-1] *= 0.5
+    m4_over_m0 = math.fsum(x**4 * s for x, s in zip(w, shape)) / math.fsum(shape)
+    return hs / 2 * math.sqrt(m4_over_m0)
 
 
 def hand_refusal():
@@ -55,9 +54,10 @@ def assert_hand_values(data):
     assert lk[0]["score"] == pytest.approx(math.exp(-math.hypot(2 / 40, 1 / 12)), **EXACT)
     assert lk[1]["score"] == pytest.approx(math.exp(-math.sqrt(0.05**2 + 0.025**2 + 0.125**2)), **EXACT)
     assert lk[2]["score"] == pytest.approx(math.exp(-0.25), **EXACT)
-    assert lk[0]["factors"]["beam"] == pytest.approx(44 / 46, **EXACT)
-    assert lk[0]["factors"]["draft"] == pytest.approx(13 / 14, **EXACT)
-    assert lk[0]["displacement_ratio"] == pytest.approx(100000 / 110000, **EXACT)
+    assert lk[0]["factors"] == pytest.approx({"loa": 1.0, "beam": 44 / 46, "draft": 13 / 14}, **EXACT)
+    # #6853 screening assumptions. Hydrostatic mass = rho * Cb * L * B * T.
+    masses = (1.025 * .85 * 260 * 46 * 14, 1.025 * .75 * 250 * 43 * 11.5, 1.025 * .75 * 300 * 50 * 13)
+    assert [m["displacement_ratio"] for m in lk] == pytest.approx([100000 / d for d in masses], **EXACT)
     assert lk[1]["factors"] == pytest.approx({"loa": 260 / 250, "beam": 44 / 43, "draft": 13 / 11.5}, **EXACT)
     assert lk[2]["factors"] == pytest.approx({"loa": 260 / 300, "beam": 44 / 50, "draft": 1.0}, **EXACT)
     _, refused = hand_refusal()
@@ -72,16 +72,20 @@ def assert_hand_values(data):
     assert v["bounding_box_ok"] and v["no_degenerate_panels"] and v["normals_consistent"]
     assert v["max_aspect_ratio"] == pytest.approx(150 / 7, **EXACT)
     assert v["high_aspect_panels"] == 2
+    assert v["degenerate_count"] == 0
+    assert v["actual_dims"] == {"length_m": 150, "beam_m": 25, "draft_m": 7}
     # F1 counterexample: keel at z = 0 reads draft 0 (#6746).
     assert data["keel_at_zero"] == {"draft_m": 0.0, "bounding_box_ok": False}
     # F1 fix on main (#6847): the same box with waterline_z = 5 m reads draft 5 m.
     assert data["keel_at_zero_waterline_5"] == {"draft_m": 5.0, "bounding_box_ok": True}
-    # F2: built-in Cb = displacement / (1.025 L B T) (#6747).
-    assert data["builtin_cb"]["BOX-50"] == pytest.approx(300 / (1.025 * 50 * 12 * 2), **EXACT)
-    assert data["builtin_cb"]["FST-100"] == pytest.approx(3000 / (1.025 * 100 * 18 * 5.5), **EXACT)
-    assert data["builtin_cb"]["FST-150"] == pytest.approx(8000 / (1.025 * 150 * 25 * 7), **EXACT)
-    assert data["builtin_cb"]["LNGC-250"] == pytest.approx(90000 / (1.025 * 250 * 43 * 11.5), **EXACT)
-    assert data["builtin_cb"]["FPSO-320"] == pytest.approx(220000 / (1.025 * 320 * 60 * 18), **EXACT)
+    # #7220: the keel is 5 m ABOVE the waterline. Absolute depth would pass.
+    assert data["keel_above_waterline"] == {"draft_m": -5.0, "bounding_box_ok": False}
+    # F2: infer Cb from the calculated masses, compare to the stated assumptions.
+    assert data["builtin_cb"]["SEMI-100"] is None
+    assert data["builtin_cb"] == pytest.approx({
+        "BOX-50": 1.0, "FST-100": .85, "FST-150": .85, "FPSO-260": .85, "FPSO-320": .85,
+        "LNGC-250": .75, "LNGC-300": .75, "SEMI-100": None,
+    }, **EXACT)
     # H3: inclusive bounds.
     assert data["rao_query_hits"] == ["v0", "v1"]
     # H4: 4 sqrt(m0) = Hs, so 2 sqrt(m0) = Hs / 2 for a unit RAO.
@@ -143,14 +147,52 @@ def test_findings_name_their_issues():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     findings = page.split('<h2 id="s8">', 1)[1].split('<h2 id="s9">', 1)[0]
     url = "https://github.com/vamseeachanta/digitalmodel"
-    assert f"F2 (open, <a href=\"{url}/issues/6747\">#6747</a>)" in findings
-    for label, issue, fix in (("F1", 6746, 6847), ("F3", 6748, 6848)):
+    for label, issue, fix in (("F1", 6746, 6847), ("F2", 6747, 6853), ("F3", 6748, 6848)):
         assert (f"{label} (fixed on main, <a href=\"{url}/issues/{issue}\">#{issue}</a>, "
                 f"by <a href=\"{url}/pull/{fix}\">#{fix}</a>)") in findings
-    assert "(open, " not in findings.replace("F2 (open, ", "")
+    assert "(open, " not in findings
+    assert "waterline_z − z_min" in findings and "/pull/7220" in findings
+    assert "SEMI-100" in findings and "not established" in findings
+    assert "100 000/145 882.1 = 0.685485" in page
+    assert "max_uncovered_m0_fraction" in page and "heading_tolerance_deg" in page
 
 
 def test_page_prints_hand_refusal_values():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     d, score = hand_refusal()
     assert f"= {d:.6f}, score = {score:.6f} &lt; 0.05, refused" in page
+
+
+@pytest.mark.parametrize("value", [math.nan, math.inf, None, True, False, "5", "", [], 0, -1, 1e308])
+def test_box_refuses_invalid_geometry(value):
+    module = builder()
+    for index in range(4):
+        if index == 3 and type(value) is int:  # top elevation can be zero or negative
+            continue
+        dims = [100, 20, 5, 0]
+        dims[index] = value
+        with pytest.raises((TypeError, ValueError)):
+            module._box(*dims)
+
+
+def test_returned_hull_cannot_be_reported_as_refused():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["lookup_refused"] = "returned"
+    with pytest.raises(ValueError, match="refusal"):
+        builder().sections(data)
+
+
+def test_empty_output_cannot_overwrite_checkout_readme(tmp_path, monkeypatch):
+    module = builder()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(module.kit, "ROOT", tmp_path)
+    for output in ("", Path(".")):
+        with pytest.raises(ValueError, match="output"):
+            module.build(tmp_path.parent / "scratch", output)
+    assert not (tmp_path / "README.md").exists()
+
+
+def test_empty_scratch_outside_checkout_is_refused(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ValueError, match="scratch"):
+        builder().calculate("")
