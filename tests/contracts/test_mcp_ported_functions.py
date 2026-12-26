@@ -319,6 +319,26 @@ def _box_hydro_coefficients(fn):
     return result["added_mass"]["A"]
 
 
+def _buried_pipe_cover_screen(fn):
+    # Tool example (#7717 test case): 0.8 m sand and 1.0 m rock over a 0.5 m pipe.
+    layers = [
+        {"name": "sand backfill", "material": "sand", "thickness_m": 0.8, "submerged_unit_weight_n_per_m3": 9000},
+        {"name": "rock cover", "material": "rock", "thickness_m": 1.0, "submerged_unit_weight_n_per_m3": 11000},
+    ]
+    return fn(
+        pipe_outer_diameter_m=0.5,
+        pipe_submerged_weight_n_per_m=1500,
+        pipe_specific_gravity=2.2,
+        trench_depth_m=2.0,
+        trench_bottom_width_m=1.0,
+        trench_side_slope_h_per_v=1.5,
+        bedding_thickness_m=0.2,
+        layers=layers,
+        flotation_safety_factor=1.0,
+        required_download_n_per_m=6000,
+    )
+
+
 def _tolerance_stackup_1d(fn):
     # Tool example: housing 30.5 +/- 0.2 less spacer 10 +/- 0.1 and shaft 20 +/- 0.2, RSS.
     chain = [
