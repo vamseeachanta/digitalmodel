@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field development economics | Capital recovery at shutdown</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code, td, li { overflow-wrap: anywhere; white-space: normal; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Field development economics</h1>
+<p>Synthetic field · Capital recovery at shutdown · Revision A · 2026-12-26 · Digital Model Project · Draft for review</p></header>
+<nav aria-label="Report sections"><a href="#s1">Decision</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p><strong>Reject the one-year case on pre-tax value.</strong> At a 10% annual discount rate its net present value (NPV) is -1.181818 million USD against an assumed zero limit. Extending production for a second year raises the margin to +3.198347 million USD [H, S]. The investment decision remains open because tax and field data are not established.</p>
+<p>Screening result. Verify with a qualified engineer before use.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>Change</th></tr></thead><tbody><tr><td>A</td><td>2026-12-26</td><td>Charge outstanding capital at shutdown for a one-year life. Previously the last 20% was omitted. Reject invalid inputs, missing NPV, failed tax calculations and unusable index factors. Identify pre-tax results.</td></tr></tbody></table>
+<p class="caption">Table 1. Calculation and report revisions.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The review covers <code>field_development/economics.py</code> and <code>_money_year.py</code>. It asks whether discounted production covers capital, operating and abandonment charges. The builder runs the local annual cash-flow and NumPy routines to keep the fiscal basis fixed. The regression tests also exercise the public evaluator and the schedule bridge [T]. See the <a href="../field_development/index.html">production profile</a> and <a href="../field_development_timeline/index.html">timeline</a> reports for separate questions.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>The same assumed TLP at 1,000 m produces 1,000,000/365 bbl/day at plateau. All amounts use assumed 2024 USD. Synthetic oil revenue and operating cost per barrel are 12 and 2 USD respectively. Initial capital totals 10 million USD. Abandonment costs 1 million USD at shutdown. Gas, carbon charges and tax are excluded. The US selector supplies no fiscal evidence [H].</p>
+<p>Only field life varies. Harmonic decline at 1 per year follows a plateau of max(1, floor(0.6 × life)) years. Both cases have one plateau year [H, S].</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Discount each year-end net flow by (1 + rate) raised to its year number. Year zero enters in full. The internal rate of return (IRR) sets this sum to zero [P]. The engine keeps distinct roots above −1. If several exist, selection requires a single nonnegative root within numerical tolerance [S]. NPV governs this screen [H].</p>
+<table><thead><tr><th>Public name</th><th>Input or role</th><th>Output or rule</th></tr></thead><tbody><tr><td><code>DeclineType</code></td><td>Production model</td><td>Linear, exponential, hyperbolic or harmonic [S]</td></tr><tr><td><code>FiscalRegime</code></td><td>Jurisdiction selector</td><td>Optional calculator selection [S]</td></tr><tr><td><code>AnnualPrices</code></td><td>USD/bbl, USD/Mcf, retained fraction</td><td>One year of sales inputs [S]</td></tr><tr><td><code>EconomicsInput</code></td><td>Depth [m], capacity [bbl/d], life [y], costs and annual rates</td><td>Screening case [S]</td></tr><tr><td><code>CostEstimates</code></td><td>Capital and abandonment [USD MM], operations [USD MM/y]</td><td>Amounts and cost basis [S]</td></tr><tr><td><code>EvaluationMetrics</code></td><td>Annual flows and rate</td><td>NPV [USD MM], rates and payback [y] where defined [S]</td></tr><tr><td><code>EconomicsResult</code></td><td>Field, regime, costs and metrics</td><td>Screen with fiscal basis [S]</td></tr><tr><td><code>internal_rates_of_return</code></td><td>Signed periodic amounts</td><td>Distinct real rates above −1 [S]</td></tr><tr><td><code>select_internal_rate</code></td><td>Candidate rates</td><td>Selected and other rates, or error on ambiguity [S]</td></tr><tr><td><code>evaluate_economics</code></td><td>EconomicsInput</td><td>EconomicsResult, pre-tax if fiscal module absent [S]</td></tr><tr><td><code>build_economics_schedule</code></td><td>Case, optional amounts [USD MM] and money year</td><td>Pre-tax USD and tCO₂ by year [S]</td></tr><tr><td><code>carbon_sensitivity</code></td><td>Case, discount rate and USD/tCO₂ grid</td><td>External NPV curve [S]</td></tr><tr><td><code>DeclineSensitivityResult</code></td><td>Sweep outputs</td><td>Rate grid, NPVs [USD MM] and optional crossing [S]</td></tr><tr><td><code>decline_sensitivity</code></td><td>Case, model, rates [/y] and discount rate</td><td>First bracketed zero or exact root [S]</td></tr><tr><td><code>Restatement</code></td><td>Multiplier and index evidence</td><td>Basis text and availability flag [S]</td></tr><tr><td><code>restatement</code></td><td>Optional calendar year</td><td>Restatement, with extrapolation refused [S]</td></tr></tbody></table>
+<p class="caption">Table 2. Public definitions in the reviewed files [S]. MM denotes millions.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>At plateau the net operating inflow is 1 × (12 − 2) = 10 million USD. The assumed capital payments are 30%, 50% and 20% in years 0, 1 and 2 [H, S]. The assumed settlement rule brings the outstanding 20% forward if shutdown occurs in year 1.</p>
+<p><strong>One year.</strong> Pay 3 at time zero and 7 at shutdown. After abandonment the final flow is 10 − 7 − 1 = 2. NPV = −3 + 2/1.1 = −1.181818 million USD. IRR = 2/3 − 1. Omitting the last 2 of capital gave −3 + 4/1.1 = +0.636364 million USD and reversed the decision [H, T].</p>
+<p><strong>Two years.</strong> Year 1 returns 10 − 5 = 5. Year 2 produces at 1/(1 + 1) of plateau and returns 5 − 2 − 1 = 2. NPV = −3 + 5/1.1 + 2/1.1² = +3.198347 million USD. At a rate of 100%, −3 + 5/2 + 2/4 = 0 [H, T].</p>
+<p><strong>Money year.</strong> With no adjustment the held-year factor is 1.0. Supplied costs remain as given. For a separate assumed index ratio of 1.25, a 2024 benchmark of 4 billion USD becomes 4 × 1.25 = 5 billion USD in 2026 [T]. The ratio is a test input. Actual escalation is NOT_EVALUATED.</p>
+<h2 id="s6">6. Independent checks</h2>
+<p>The first published NPV example discounts USD at 8% per period. The IRR example uses the same period spacing and gives a fractional rate. The absolute tolerance is half the last published decimal place (0.000005) [P, T].</p>
+<table><thead><tr><th>Metric</th><th>Cash flows from time zero</th><th>Engine</th><th>Published</th><th>Source</th></tr></thead><tbody><tr><td>NPV</td><td>[-40000, 5000, 8000, 12000, 30000]</td><td>3065.22266818</td><td>3065.22267</td><td>[P]</td></tr><tr><td>IRR</td><td>[-100, 39, 59, 55, 20]</td><td>0.28094842</td><td>0.28095</td><td>[P]</td></tr></tbody></table>
+<p class="caption">Table 3. External arithmetic checks [P]. Field performance is not established by these examples.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Life [y]</th><th>Flows [USD MM]</th><th>NPV margin [USD MM]</th><th>Annual IRR</th><th>NPV vs zero</th><th>Source</th></tr></thead><tbody><tr><td>1</td><td>[-3.0, 2.0]</td><td>-1.181818</td><td>-33.3333%</td><td>Below limit</td><td>[H, S]</td></tr><tr><td>2</td><td>[-3.0, 5.0, 2.0]</td><td>+3.198347</td><td>100.0000%</td><td>At or above limit</td><td>[H, S]</td></tr></tbody></table>
+<p class="caption">Table 4. Pre-tax results at 10% [H, S]. Calculations use full precision. The record rounds IRR to 12 decimals [T].</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul><li>Fixed [S, T]. The evaluator, tax basis and USD schedule now charge all capital through shutdown. An invalid fiscal charge or missing NPV stops evaluation. Missing fiscal modules leave the result explicitly pre-tax.</li>
+<li>Fixed [S, T]. Numeric inputs reject booleans, text and nonfinite values. None is reserved for omitted optional inputs. The assumed index interface range is 1970 to 2040 even when the provider is absent. An actual adjustment needs a positive finite factor and covered years. An unavailable index cannot relabel benchmark costs in a schedule.</li>
+<li>Open [S]. An automatically fitted decline can exceed recoverable volume if plateau production already exhausts the target. These cases specify decline directly.</li>
+<li>NOT_EVALUATED. Live index data, fiscal regimes, external carbon curves and calibrated project costs. No governing standard edition or regulatory clause is established for this synthetic decision. No licensed solver was used.</li></ul>
+<h2 id="s9">9. Way forward</h2>
+<p>Confirm the contract payment dates, recoverable volume, cost basis and jurisdiction before comparing after-tax cases. The cost estimator review remains a separate item under #7104.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Charge outstanding capital at shutdown for a one-year life. Previously the last 20% was omitted. Reject invalid inputs, missing NPV, failed tax calculations and unusable index factors. Identify pre-tax results.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[H] Synthetic assumptions and hand calculation in section 5, revision A.</li><li>[S] economics.py and _money_year.py at the source digests in the manifest.</li><li>[T] Hand calculations and regression tests listed in the manifest.</li><li>[P] NumPy Financial 1.0.0, npv and irr, Notes and Examples. https://github.com/numpy/numpy-financial/blob/v1.0.0/numpy_financial/_financial.py</li></ul>
+<p><a href="results.json">Numbers and sources</a> · <a href="changes.json">Revisions</a> · <a href="manifest.json">Manifest</a> · <a href="README.md">Rebuild instructions</a></p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/field_development/economics.py</code>; SHA-256: <code>afcc4bce83212ca9b4d707a8e6de3d4ba7d0dadb88d6f099cc78ec612b62e2e3</code></li><li><code>src/digitalmodel/field_development/_money_year.py</code>; SHA-256: <code>f1629ae952fe5ca1e7a73fd2e5b3e69c82621f73aa934492facc24214d8d330d</code></li><li><code>src/digitalmodel/field_development/production_profile.py</code>; SHA-256: <code>aea56d61c9a7852af5f1f6f710f44aec4e9733073a169ba8a821a30cb2ba8db9</code></li><li><code>scripts/reports/build_field_development_economics_module_report.py</code>; SHA-256: <code>f68dea6f7c34c1d380ddd10f773158c9d049563786db905f43a89e115af43602</code></li><li><code>tests/reporting/test_field_development_economics_module_report.py</code>; SHA-256: <code>0a9eacc547273bc7a703ad1321bc2fd204a447c1c06b8feab4368dfba7fccd4d</code></li><li><code>tests/field_development/test_economics_screen_7104.py</code>; SHA-256: <code>4c9b980aff94b20888ca6c5f5c58572eead1d8689c60864b62c2aa394b251a63</code></li><li><code>tests/field_development/test_cost_money_year.py</code>; SHA-256: <code>441748a036c87440ab3c2028e201999b8d5c8b12d47ad3e8eb9bcbad17cb51ba</code></li><li><code>tests/field_development/test_economics_schedule_money_year.py</code>; SHA-256: <code>1c1acd5c4f3706356152f1f1c93914fcc779cb7a8456d5b9b006431388b15b70</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"assumed_inputs": {"abex_usd_mm": 1, "capex_usd_mm": 10, "decline_rate": 1, "decline_type": "harmonic", "discount_rate": 0.1, "field_name": "Synthetic", "fiscal_regime": "US", "host_type": "TLP", "oil_price_usd_per_bbl": 12, "opex_usd_per_bbl": 2, "production_capacity_bopd": 2739.72602739726, "water_depth_m": 1000}, "cases": [{"cashflows_usd_mm": [-3.0, 2.0], "decision": "Below limit", "irr": -0.333333333333, "life_years": 1, "npv_usd_mm": -1.1818181818181819, "source": "H, S"}, {"cashflows_usd_mm": [-3.0, 5.0, 2.0], "decision": "At or above limit", "irr": 1.0, "life_years": 2, "npv_usd_mm": 3.198347107438016, "source": "H, S"}], "limit_usd_mm": 0, "money_year": {"basis": 2024, "factor": 1.0, "index_adjustment": "NOT_EVALUATED", "source": "S"}, "published": {"irr": {"computed": 0.28094842116, "flows": [-100, 39, 59, 55, 20], "reference": 0.28095}, "npv": {"computed": 3065.2226681795255, "flows": [-40000, 5000, 8000, 12000, 30000], "rate": 0.08, "reference": 3065.22267}}, "references": {"H": "Synthetic assumptions and hand calculation in section 5, revision A.", "P": "NumPy Financial 1.0.0, npv and irr, Notes and Examples. https://github.com/numpy/numpy-financial/blob/v1.0.0/numpy_financial/_financial.py", "S": "economics.py and _money_year.py at the source digests in the manifest.", "T": "Hand calculations and regression tests listed in the manifest."}}</script>
+<script id="changes" type="application/json">[{"change": "Charge outstanding capital at shutdown for a one-year life. Previously the last 20% was omitted. Reject invalid inputs, missing NPV, failed tax calculations and unusable index factors. Identify pre-tax results.", "date": "2026-12-26", "revision": "A"}]</script></body></html>

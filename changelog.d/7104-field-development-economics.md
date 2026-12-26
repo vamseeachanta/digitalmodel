@@ -1,0 +1,1 @@
+- Field development economics now charges all capital through shutdown for a one-year field, rejects invalid financial inputs and distinguishes pre-tax results. The report checks both field lives and published NPV and IRR examples (#7104).

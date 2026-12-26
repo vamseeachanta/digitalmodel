@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Charge outstanding capital at shutdown for a one-year life. Previously the last 20% was omitted. Reject invalid inputs, missing NPV, failed tax calculations and unusable index factors. Identify pre-tax results.",
+    "date": "2026-12-26",
+    "revision": "A"
+  }
+]
