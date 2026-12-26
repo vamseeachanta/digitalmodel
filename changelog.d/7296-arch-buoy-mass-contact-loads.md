@@ -1,0 +1,1 @@
+- Arch buoy hydrodynamic mass, contact area, fluid acceleration coefficient and applied loads in the typed buoy and steep-S writer (part of #7296).
