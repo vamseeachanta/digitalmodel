@@ -44,7 +44,8 @@ Hand checks (closed form, no solver):
   regular wave's surface at one instant, and its particle velocity and
   acceleration at each part's centre of wetted volume (DNV-RP-C205 Table 3-1);
   ``assembly_wave_drag`` the lumped-buoy drag of each part from that velocity
-  plus a uniform current, and ``assembly_wave_inertia`` its fluid
+  plus a uniform current or a current profile with depth (linear between
+  the given points), and ``assembly_wave_inertia`` its fluid
   acceleration load Cm M_ref a, less Ca M_ref times the assembly acceleration.
 - ``assembly_drag_force_n``: 0.5 rho |v| (Cd A tensor) v for such an
   assembly, the lumped-buoy drag of the OrcaFlex theory page summed in the
@@ -883,7 +884,8 @@ def assembly_rotating_drag(hydro: dict[str, Any], *, fluid_velocity_m_s: Iterabl
 def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
                        current_m_s: Iterable[float] = (0.0, 0.0, 0.0),
                        structure_velocity_m_s: Iterable[float] = (0.0, 0.0, 0.0),
-                       about_m: Iterable[float] = (0.0, 0.0, 0.0)) -> dict[str, Any]:
+                       about_m: Iterable[float] = (0.0, 0.0, 0.0),
+                       current_profile: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Drag of the lumped parts from the wave velocity at each part, N and N m (#7305).
 
     ``hydro`` is the result of :func:`assembly_lumped_hydrodynamics` and
@@ -905,8 +907,23 @@ def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
     ``dry_parts``. With a vanishing wave this equals
     :func:`assembly_drag_force_n` and :func:`assembly_drag_moment_nm` for the
     current alone.
+
+    ``current_profile`` instead gives the current as it varies with depth:
+    two or more points ``{"z_m", "velocity_m_s"}`` (z up from the still-water
+    level, velocity [x, y, z] in the parent axes), in any order and at
+    distinct depths. The current at a part is the linear interpolation, at
+    the still-water z of its load point (not stretched), between the two
+    points that bracket it; a part outside the profile is refused, not
+    extrapolated. The current used at each part is returned in
+    ``current_by_part_m_s``. Wave-current interaction is not modelled: the
+    profile is added to the wave velocity as given.
     """
     current = _three_finite(current_m_s, "current_m_s")
+    profile = None
+    if current_profile is not None:
+        if any(current):
+            raise ValueError("give current_m_s or current_profile, not both")
+        profile = _current_profile(current_profile)
     structure = _three_finite(structure_velocity_m_s, "structure_velocity_m_s")
     about = _three_finite(about_m, "about_m")
     by_part = _kinematics_by_part(hydro, kinematics)
@@ -914,13 +931,15 @@ def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
     force, moment = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
     forces: dict[str, list[float]] = {}
     relative: dict[str, list[float]] = {}
+    currents: dict[str, list[float]] = {}
     dry: list[str] = []
     for part in hydro["lumped_drag_parts"]:
         name, kin = part["name"], by_part[part["name"]]
         if kin is None:
             dry.append(name)
             continue
-        u = [kin["velocity_m_s"][i] + current[i] - structure[i] for i in range(3)]
+        here = current if profile is None else _profile_current(profile, kin["point_m"][2], name)
+        u = [kin["velocity_m_s"][i] + here[i] - structure[i] for i in range(3)]
         speed = math.sqrt(sum(c * c for c in u))
         tensor = part["cd_area_tensor_m2"]
         f = [0.5 * rho * speed * sum(tensor[i][k] * u[k] for k in range(3)) for i in range(3)]
@@ -930,21 +949,54 @@ def assembly_wave_drag(hydro: dict[str, Any], kinematics: dict[str, Any], *,
         moment[0] += r[1] * f[2] - r[2] * f[1]
         moment[1] += r[2] * f[0] - r[0] * f[2]
         moment[2] += r[0] * f[1] - r[1] * f[0]
-        forces[name], relative[name] = f, u
+        forces[name], relative[name], currents[name] = f, u, here
     return {
         "force_n": force,
         "moment_nm": moment,
         "about_m": about,
         "force_by_part_n": forces,
         "relative_velocity_by_part_m_s": relative,
+        "current_by_part_m_s": currents,
         "dry_parts": dry,
         "not_established": [
             "fluid inertia load from the wave acceleration: see assembly_wave_inertia",
-            "current profile with depth and wave-current interaction: a uniform current is "
-            "added to the wave velocity as given",
+            "wave-current interaction: the current (uniform or profile) is added to the wave "
+            "velocity as given",
             "slam at the surface crossing, shielding between parts and the spar parts",
         ],
     }
+
+
+_PROFILE_KEYS = {"z_m", "velocity_m_s"}
+
+
+def _current_profile(points: Any) -> list[tuple[float, list[float]]]:
+    """Check a current profile and return its points sorted from the top down."""
+    if not isinstance(points, list) or len(points) < 2:
+        raise ValueError("current_profile needs at least two points")
+    out = []
+    for i, point in enumerate(points):
+        if not isinstance(point, dict) or set(point) != _PROFILE_KEYS:
+            raise ValueError(f"current_profile[{i}] must have exactly the keys "
+                             f"{sorted(_PROFILE_KEYS)}")
+        out.append((_finite_number(point["z_m"], f"current_profile[{i}].z_m"),
+                    _three_finite(point["velocity_m_s"], f"current_profile[{i}].velocity_m_s")))
+    out.sort(key=lambda p: -p[0])
+    for (z1, _), (z2, _) in zip(out, out[1:]):
+        if z1 == z2:
+            raise ValueError(f"current_profile has two points at the same depth z {z1} m")
+    return out
+
+
+def _profile_current(profile: list[tuple[float, list[float]]], z: float,
+                     name: str) -> list[float]:
+    """Linear interpolation of the current at still-water z between bracketing points."""
+    for (z1, v1), (z2, v2) in zip(profile, profile[1:]):
+        if z2 <= z <= z1:
+            t = (z - z1) / (z2 - z1)
+            return [a + t * (b - a) for a, b in zip(v1, v2)]
+    raise ValueError(f"load point of {name!r} at z {z} m is outside the current profile "
+                     f"({profile[-1][0]} to {profile[0][0]} m)")
 
 
 def _kinematics_by_part(hydro: dict[str, Any], kinematics: dict[str, Any]) -> dict[str, Any]:
