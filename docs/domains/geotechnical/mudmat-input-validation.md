@@ -41,7 +41,8 @@ arguments even when the selected drainage condition does not use them.
 A negative drained `friction_angle_deg` is refused by
 `bearing_capacity_factors`, so the message names `phi_deg`. `moment_knm`,
 `moment_other_axis_knm` and `effective_cohesion_kpa` default to 0; passing
-`None` for them raises a `TypeError` (before revision 5 it was read as 0).
+`None` for them raises a `TypeError` (before revision 5 `None` was read as 0,
+except for cohesion in the drained condition, which already raised).
 
 The three optional arguments `undrained_shear_strength_kpa`, `friction_angle_deg`,
 and `interface_friction_angle_deg` may be `None` where the selected condition
