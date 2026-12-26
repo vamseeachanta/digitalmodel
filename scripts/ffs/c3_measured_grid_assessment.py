@@ -5,7 +5,8 @@
 
 Article: "Fitness for service of corroded pipelines: strength and remaining
 useful life (RUL)", revision 6. Since 25 Dec 2026 the grid is the SYNTHETIC
-full-resolution window of scan A in
+full-resolution grid assigned to scan A (J01), generated independently of
+the scan A ds8 grid, in
 ``tests/asset_integrity/test_data/synthetic_riser_inspection``, written by
 ``scripts/ffs/generate_synthetic_riser_scans.py`` (see the fixture README); the
 published article results are not reproduced from it. The assessment calls the same function that rates the

@@ -112,3 +112,24 @@ def test_committed_fixtures_match_the_seeded_generator():
         capture_output=True, text=True, cwd=root,
     )
     assert run.returncode == 0, run.stdout + run.stderr
+
+
+def test_check_flags_a_fixture_whose_line_endings_changed(tmp_path, monkeypatch):
+    """--check compares bytes: a CRLF copy of a fixture is stale, not equal."""
+    import importlib.util
+
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location(
+        "_gen_synthetic_riser_scans", root / "scripts/ffs/generate_synthetic_riser_scans.py"
+    )
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    for name in gen.build():
+        (tmp_path / name).write_bytes((DATA / name).read_bytes())
+    monkeypatch.setattr(gen, "OUT", tmp_path)
+    assert gen.main(["--check"]) == 0
+    crlf = (DATA / "flaw_register.csv").read_bytes().replace(b"\n", b"\r\n")
+    (tmp_path / "flaw_register.csv").write_bytes(crlf)
+    assert gen.main(["--check"]) == 1
+    (tmp_path / "flaw_register.csv").unlink()
+    assert gen.main(["--check"]) == 1

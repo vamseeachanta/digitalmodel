@@ -47,6 +47,34 @@ def test_public_report_states_synthetic_data(tmp_path):
     assert "no value is a field measurement" in fixture_paragraph
     for metadata in (statement, title, date, fixture_paragraph):
         assert not re.search(r"\b(?:19|20)\d{2}\b", metadata)
+    assert "measured fleet" not in report
+    assert "no independent qualification of any fleet" in report
+
+
+def test_validation_record_matches_report_verdicts_and_grid_origin(tmp_path):
+    """Table 3 states each grid's reported verdict; scan A grids are separate draws."""
+    result = run_report(tmp_path)
+    report = Path(result["report_html"]).read_text(encoding="utf-8")
+    record = (
+        ROOT / "docs/domains/asset-integrity" / "riser-joint-ffs-validation-2026-10-10.md"
+    ).read_text(encoding="utf-8")
+    assert "same scan" not in record
+    assert "two independently generated grids, both assigned to scan A (J01)" in " ".join(
+        record.split()
+    )
+    rows = {
+        line.split("|")[1].strip(): line.split("|")[4].strip()
+        for line in record.splitlines()
+        if line.startswith("| Scan ")
+    }
+    for grid, csv in (("Scan B ds8", "scan-b"), ("Scan C ds8", "scan-c")):
+        cell = re.search(
+            rf"<td>ut_grid_scan-{csv[-1]}_ds8.csv</td>(?:<td>[^<]*</td>){{3}}<td>(\w+)</td>",
+            report,
+        ).group(1)
+        assert cell == "NOT_EVALUATED"
+        assert rows[grid].startswith("NOT_EVALUATED (incomplete coverage")
+        assert "measured stations only: RESTRICTED" in rows[grid]
 
 
 def test_report_reads_four_grids_and_records_exact_bytes(tmp_path):

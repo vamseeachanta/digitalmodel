@@ -6,8 +6,8 @@ Anchors, per repo validation convention:
   ``asset_integrity/common/fad.py``, over the whole Lr grid); Newman-Raju
   limiting coefficient 1.04/sqrt(Q) for the shallow semicircular flaw
   (Newman & Raju 1981); Annex J Charpy correlation closed form.
-- REGRESSION-ANCHOR: verdict cases on the real (anonymized) flaw-register
-  dimensions from the 0151-derived fixtures.
+- REGRESSION-ANCHOR: verdict cases on the synthetic flaw-register
+  dimensions from the seeded synthetic riser-inspection fixtures.
 """
 
 import math
@@ -27,7 +27,7 @@ from digitalmodel.asset_integrity.assessment.crack_fad import (
 
 # X-80 in SI
 SY, SU, E = 551.6, 620.5, 207_000.0
-T_RISER = 22.225  # the real fleet's nominal main-tube wall (mm)
+T_RISER = 22.225  # nominal main-tube wall of the synthetic riser fixtures (mm)
 
 
 # ---------------------------------------------------------------------------
@@ -120,7 +120,7 @@ def test_charpy_correlation_annex_j_value():
 
 
 # ---------------------------------------------------------------------------
-# Level-2 assessment — real flaw-register dimensions (REGRESSION-ANCHOR)
+# Level-2 assessment — synthetic flaw-register dimensions (REGRESSION-ANCHOR)
 # ---------------------------------------------------------------------------
 def _assess(a, length, sigma_m=150.0, sigma_b=30.0, kmat=100.0):  # noqa: D103
     return assess_crack_like_flaw(

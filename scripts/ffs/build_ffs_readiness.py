@@ -143,7 +143,7 @@ def render(cat, review, registry, available):
                         'Evidence gap: validation unavailable')
         note = engine.get("note", "")
         if key == "riser-joint-ffs":
-            note = "anonymized C-scan composition record; independent multi-asset qualification not established"
+            note = "synthetic C-scan composition record; independent multi-asset qualification not established"
         limits = "; ".join(filter(None, (engine.get("caveat"), note)))
         module = escape(engine.get("module", ""))
         lines.append(f'<tr data-engine="{escape(key, quote=True)}"><th scope="row">{escape(label)}<small>{module}</small></th>'

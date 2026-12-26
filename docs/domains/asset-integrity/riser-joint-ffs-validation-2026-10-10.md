@@ -56,7 +56,8 @@ the executable anchors supply that comparison. No licensed source table is copie
 
 Four scan assessments are returned with start/end envelopes, measured minimum
 wall, collapse-limited water depth and one placement assessment per scan.
-Scan A has two grids representing the same scan: neither is counted as
+Scan A has two independently generated grids, both assigned to scan A (J01):
+neither is a window or downsample of the other, and neither is counted as
 an additional fleet joint. Roll-up uses the 26 distinct joint IDs of the register's Line A (main tube) rows;
 fit plus repair equals 26 for each of four campaign horizons. Campaign-end
 lengths shall not exceed corresponding start lengths. Hashes shall match the
@@ -80,8 +81,8 @@ and the fixture README states the generation basis.
 |---|---:|---:|---|
 | Scan A ds8 | 15.635 | 2385.8 | REPAIR: below half of 5000 ft campaign depth |
 | Scan A full resolution | 15.380 | 2278.7 | REPAIR: below half of 5000 ft campaign depth |
-| Scan B ds8 | 16.165 | 2616.8 | RESTRICTED: above half-depth threshold, below 5000 ft |
-| Scan C ds8 | 17.717 | 3357.0 | RESTRICTED: above half-depth threshold, below 5000 ft |
+| Scan B ds8 | 16.165 | 2616.8 | NOT_EVALUATED (incomplete coverage 0.830, 4441 of 26048 cells unmeasured); measured stations only: RESTRICTED (above half-depth threshold, below 5000 ft) |
+| Scan C ds8 | 17.717 | 3357.0 | NOT_EVALUATED (incomplete coverage 0.945, 1318 of 24000 cells unmeasured); measured stations only: RESTRICTED (above half-depth threshold, below 5000 ft) |
 
 Table 3. Regenerated collapse/placement outputs use the fully evacuated head basis.
 

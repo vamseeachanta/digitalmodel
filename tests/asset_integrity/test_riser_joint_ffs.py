@@ -222,5 +222,6 @@ def test_fleet_rollup_on_synthetic_register():
     assert fits == sorted(fits, reverse=True)
     assert all(x["fit_joints"] + x["repair_joints"] == 26 for x in c)
     assert all(x["high_fatigue_qualified"] <= x["fit_joints"] for x in c)
-    # the register has repairs by campaign 1 (worst joint: 4.32 yr < 3x margin)
+    # campaign 1 has no repairs, but not every joint keeps the high-fatigue margin
+    # (13 of 26 qualify)
     assert c[0]["high_fatigue_qualified"] < 26

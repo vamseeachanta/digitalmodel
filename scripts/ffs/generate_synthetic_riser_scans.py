@@ -215,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
     files = build()
     if args.check:
         stale = [n for n, text in files.items()
-                 if not (OUT / n).exists() or (OUT / n).read_text(encoding="utf-8") != text]
+                 if not (OUT / n).exists() or (OUT / n).read_bytes() != text.encode("utf-8")]
         if stale:
             print("stale synthetic fixtures: " + ", ".join(stale))
             return 1
