@@ -111,9 +111,11 @@ class FatigueAnalysis:
         fatigue_curve = self.get_fatigue_curve(cfg)
         damage = 0
         cfg_timetraces = cfg["inputs"]["timetraces"].copy()
-        for timetrace in cfg_timetraces:
+        for index, timetrace in enumerate(cfg_timetraces):
             s_trace = timetrace["s_trace"]
-            n_traces = timetrace["n_traces"]
+            # The count multiplies the trace damage: a negative, NaN, infinite
+            # or non-numeric count would give a false result (#5913 follow-up).
+            n_traces = non_negative(f"inputs.timetraces[{index}].n_traces", timetrace["n_traces"])
             rainflow_df, rainflow_dict = self.get_rainflow_from_timetrace(s_trace)
             timetrace.update({"rainflow": rainflow_dict})
 

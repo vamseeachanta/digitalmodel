@@ -46,6 +46,66 @@ dm = DataManagement()
 viz_templates = VisualizationTemplates()
 
 
+def _finite_sample(index, value):
+    """Sample ``index`` of a trace as an exact Python int or a finite float, else raise.
+
+    rainflow 3.2.0 finds a reversal from the sign of the product of successive
+    differences. With NumPy fixed-width integers that product wraps (int16:
+    200 x -200 = -40,000 becomes +25,536), so the peak of [0, 200, 0] is lost
+    and the trace gives no cycle. A NaN compares false and loses its reversal
+    the same way, so a missing reading would count as zero damage (#5957
+    round 3). Booleans and text are not stresses.
+
+    Integers stay exact Python ints: as floats, 2**53 and 2**53 + 1 are equal
+    and their cycles vanish (#5957 round 4). Complex is refused before any
+    conversion: NumPy's float() of a complex scalar only warns and keeps the
+    real part, even when the imaginary part is NaN (#5957 round 4).
+
+    A 0-D array is unwrapped to its scalar first, so the checks below see
+    its true type: float() of np.array(2**53 + 1) would round it, and of
+    np.array(True) or np.array("5") would pass it (#5957 round 5). An array
+    with any dimension is not one sample.
+    """
+    if isinstance(value, np.ndarray):
+        if value.ndim != 0:
+            raise TypeError(f"time series sample {index} is an array, not a number: {value!r}")
+        value = value[()]
+    if isinstance(value, (bool, np.bool_, str, bytes)) or np.iscomplexobj(value):
+        raise TypeError(f"time series sample {index} is not a number: {value!r}")
+    try:
+        sample = float(value)
+    except OverflowError:
+        sample = math.inf
+    except (TypeError, ValueError) as error:
+        raise TypeError(f"time series sample {index} is not a number: {value!r}") from error
+    if not math.isfinite(sample):
+        raise ValueError(
+            f"time series sample {index} is not finite "
+            f"(NaN or infinite values are refused): {value!r}"
+        )
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    return sample
+
+
+def _exact_trace(time_series):
+    """The trace as finite samples whose differences are exact or floats.
+
+    A trace of integers stays integral. In a trace that mixes integers and
+    floats, each integer is compared with a float; one that has no exact float
+    (beyond 2**53) is refused rather than rounded (#5957 round 4).
+    """
+    series = [_finite_sample(i, x) for i, x in enumerate(time_series)]
+    if any(isinstance(x, float) for x in series):
+        for i, x in enumerate(series):
+            if isinstance(x, int) and float(x) != x:
+                raise ValueError(
+                    f"time series sample {i} ({x}) has no exact float; "
+                    "give the whole trace as integers or as floats"
+                )
+    return series
+
+
 class TimeSeriesComponents:
     # https://plot.ly/python/v3/fft-filters/
     # http://scipy-lectures.org/intro/scipy/auto_examples/plot_fftpack.html
@@ -651,21 +711,25 @@ class TimeSeriesComponents:
         """
         logging.debug("Rainflow count from time series ... BEGIN")
 
-        # A NaN sample silently drops every range that crosses it (#5966), so
-        # refuse non-finite input as fatigue.rainflow_count does.
-        if hasattr(time_series, "__len__"):
-            values = np.asarray(time_series, dtype=float)
-        else:
-            values = np.fromiter(time_series, dtype=float)
-        if not np.all(np.isfinite(values)):
-            bad = np.flatnonzero(~np.isfinite(values))
-            raise ValueError(
-                "time_series must not contain NaN or infinite values "
-                f"(first at index {int(bad[0])})"
-            )
-
         df_columns = ["range", "mean", "count", "i_start", "i_end"]
-        df = pd.DataFrame(rainflow.extract_cycles(values), columns=df_columns)
+        # Materialize once: an iterator would be used up by rainflow, leaving
+        # nothing for the two-point check below (#5957 round 2). Each sample
+        # becomes an exact int or a finite float (#5957 rounds 3-4), see
+        # _finite_sample and _exact_trace.
+        # A NaN sample silently drops every range that crosses it (#5966), so
+        # refuse non-finite input as fatigue.rainflow_count does: _exact_trace
+        # raises ValueError for a NaN or infinite sample, naming its index.
+        series = _exact_trace(time_series)
+        # A zero range is no stress cycle, and 0 ** -m has no fatigue life:
+        # rainflow 3.2.0 emits one for [5, 5, 5], and 3.3.0 also for [5, 5].
+        cycles = [c for c in rainflow.extract_cycles(series) if c[0] != 0]
+        if not cycles and len(series) == 2 and series[0] != series[1]:
+            # rainflow 3.2.0 reversals() yields the last point only after a
+            # third sample, so a two-point series lost its one excursion: a
+            # residual half cycle (#5913 follow-up).
+            first, last = series
+            cycles = [(abs(last - first), 0.5 * (first + last), 0.5, 0, 1)]
+        df = pd.DataFrame(cycles, columns=df_columns)
         dict = df.to_dict()
 
         logging.debug("Rainflow count from time series ... END")

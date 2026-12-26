@@ -50,7 +50,7 @@ _INPUT_COMPANIONS = {
     "ship-design-seasam": (
         "fatigue_data.csv",
         "seasam_test/MinDraft/SigXX-Lower_P1.txt",
-        "seasam_test/MaxDraft/SigXX-Lower_P1.txt",
+        "seasam_test/MaxDraft-matched/SigXX-Lower_P1.txt",
     ),
     "riser-joint-ffs": (
         f"{_INSPECTION_DATA}/gml_results_register.csv",
