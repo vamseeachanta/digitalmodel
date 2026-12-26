@@ -154,6 +154,7 @@ paths = [
     "tests/floating_wind/test_fowt_sway_roll_yaw_coupled_7105.py",
     "tests/floating_wind/test_fowt_six_dof_coupled_7105.py",
     "tests/floating_wind/test_fowt_flexible_body_7105.py",
+    "tests/floating_wind/test_platform_cases_builder_7105.py",
     "tests/floating_wind/test_standardization_inputs_7105.py",
     "tests/floating_wind/test_reliability.py",
     "tests/floating_wind/test_report.py",

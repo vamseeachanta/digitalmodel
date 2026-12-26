@@ -1,0 +1,1 @@
+- `ttr_cases.to_modular_spec` writes an optional keel-guide radial clearance (`keel_guide={..., "clearance_m": c}`) as a dead-band length-tension table on the four guide links, so an opposed pair carries the `solve_ttr_keel_spring` guide force `K max(|u| - c, 0)` (#7292).
