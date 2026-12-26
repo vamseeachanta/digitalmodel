@@ -1,0 +1,1 @@
+- `hydrodynamics.added_resistance` scalar checks refuse booleans with TypeError; before, `added_shaft_power(True, True, propulsive_efficiency=True)` returned 1.0 W (finding F1 of the module report, #7868). The report results replace `f1_boolean_shaft_power_w` (1.0) with `f1_boolean_shaft_power_refused`; no reported engineering value changes.

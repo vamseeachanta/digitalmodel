@@ -59,8 +59,8 @@ def assert_hand_values(data):
     assert data["speed_loss_status"] == "EVALUATED"
     assert data["reduced_speed_m_s"] == pytest.approx(root, abs=1e-9)
     assert data["speed_loss_m_s"] == pytest.approx(6.0 - root, abs=1e-9)
-    # F1 (open): booleans pass the scalar checks as 1.
-    assert data["f1_boolean_shaft_power_w"] == 1.0
+    # F1 (fixed in revision B): booleans are refused by the scalar checks.
+    assert data["f1_boolean_shaft_power_refused"] is True
 
 
 def test_public_functions_match_hand_values(tmp_path):

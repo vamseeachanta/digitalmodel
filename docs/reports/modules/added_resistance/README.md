@@ -3,7 +3,8 @@
 [index.html](index.html) inventories the screening core of
 `src/digitalmodel/hydrodynamics/added_resistance` (STAWAVE-1 reflection with its
 gates, the spectral mean, added shaft power and constant-power speed loss), works a
-synthetic ship against hand calculations and records open findings F1 and F2. The
+synthetic ship against hand calculations and records finding F1 (booleans
+accepted as numbers, fixed in revision B) and open finding F2. The
 Gerritsma-Beukelman radiated-energy route is outside this revision. Physical
 validation is `NOT_EVALUATED`.
 
