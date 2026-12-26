@@ -1,0 +1,1 @@
+- The riser input-database register lists the hybrid riser tower catalogue `data/hybrid_riser_towers/data.json` (1 record, citation per row resolved in `sources.yml`) (#7295).
