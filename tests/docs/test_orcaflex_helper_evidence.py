@@ -971,3 +971,18 @@ def test_map_row_citations_match_pinned_definitions():
         if [start, end] not in spans:
             wrong.append(f"{name} {path}:L{start}-L{end} pin={spans}")
     assert wrong == []
+
+
+@pytest.mark.parametrize("path", [
+    ROOT / "docs/domains/orcaflex/qa-admission.md",
+    MODULE / "docs/agent-pack.md",
+])
+def test_b3_documents_required_pass_checks(path):
+    """A caller following either B3 row needs the full G2 and G5 record shape."""
+    row = next(line for line in path.read_text(encoding="utf-8").splitlines()
+               if line.startswith("| B3 "))
+    assert "G2" in row and "G5" in row
+    assert "nonempty `checks` list" in row
+    fields = row.split("`checks`", 1)[1]
+    for term in ("nonblank", "`criterion`", "`disposition`", "`status=PASS`"):
+        assert term in fields

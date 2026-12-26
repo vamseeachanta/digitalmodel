@@ -86,7 +86,7 @@ it is not an independent signature-authenticating admission API.
 | --- | --- |
 | B1 | A mapping with `case_id` matching the requested case. |
 | B2 | `input_sha256` exactly matching the independently supplied fingerprint. |
-| B3 | `gates` entries for G0, G1, G2, G3, G4 and G5. Each has `status=PASS`, or `status=NOT_APPLICABLE` with a nonblank `reason`. FAIL, NOT_RUN, NOT_EVALUATED, missing and unknown statuses refuse admission. |
+| B3 | `gates` entries for G0, G1, G2, G3, G4 and G5. Each has `status=PASS`, or `status=NOT_APPLICABLE` with a nonblank `reason`. For G2 and G5, a PASS gate requires its own nonempty `checks` list. Each check must have nonblank `criterion` and `disposition` strings and `status=PASS`. FAIL, NOT_RUN, NOT_EVALUATED, missing and unknown statuses refuse admission. |
 | B4 | `program=OrcaFlex` and `program_version` equal to the requested DLL version. The worker retains its independent actual DLL-version check. |
 | B5 | `images` maps every required role to its SHA-256 digest; each actual file is readable and has the same digest. |
 | B6 | Nonblank `producer` and `signature.reviewer`, distinct from each other; the trusted verifier approves the exact payload and signature. |
