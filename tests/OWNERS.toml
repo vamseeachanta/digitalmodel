@@ -2235,6 +2235,7 @@ tests = [
   "tests/subsea/trees/test_flow_capacity.py",
   "tests/subsea/trees/test_pressure_control.py",
   "tests/subsea/trees/test_tree_catalog.py",
+  "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
   "tests/subsea/umbilicals/test_chemical_flow.py",
   "tests/subsea/umbilicals/test_lay_analysis.py",
   "tests/subsea/umbilicals/test_umbilical_sizing.py",
@@ -3793,6 +3794,7 @@ tests = [
   "tests/subsea/pipeline/test_thermal_expansion.py",
   "tests/subsea/structural_checks/",
   "tests/subsea/test_generic_mooring_workflow.py",
+  "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
   "tests/subsea/viv_analysis/test_audit_regressions.py",
   "tests/subsea/viv_analysis/test_frequency_analytic_limits.py",
   "tests/subsea/viv_analysis/test_import_boundaries.py",
@@ -4267,6 +4269,7 @@ tests = [
   "tests/data_systems/test_solver_reference_export.py",
   "tests/data_systems/test_vessel_specs.py",
   "tests/data_systems/test_vessel_specs_review.py",
+  "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
 ]
 
 [sources."src/digitalmodel/data_systems/data_procurement/"]
@@ -6778,6 +6781,7 @@ tests = [
   "tests/subsea/pipeline/test_pipeline_pressure.py",
   "tests/subsea/riser/",
   "tests/subsea/test_generic_mooring_workflow.py",
+  "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
   "tests/test_field_development_schematic.py",
   "tests/test_parametric_coordinator.py",
   "tests/test_restructure_compat.py",
@@ -7038,6 +7042,7 @@ tests = [
   "tests/solvers/orcaflex/test_slay_execution.py",
   "tests/subsea/catenary_riser/test_static_reconciliation.py",
   "tests/subsea/test_generic_mooring_workflow.py",
+  "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
   "tests/test_restructure_compat.py",
   "tests/workflows/test_durable_workflows.py",
   "tests/workflows/test_lifting_lug_design.py",
@@ -7114,6 +7119,7 @@ tests = [
   "tests/solvers/orcaflex/test_slay_execution.py",
   "tests/subsea/catenary_riser/test_static_reconciliation.py",
   "tests/subsea/test_generic_mooring_workflow.py",
+  "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
   "tests/test_restructure_compat.py",
   "tests/workflows/test_durable_workflows.py",
   "tests/workflows/test_lifting_lug_design.py",
@@ -7200,6 +7206,11 @@ tests = [
   "tests/scripts/test_run_shard.py",
   "tests/workflows/test_durable_workflows.py",
   "tests/workflows/test_lifting_lug_design.py",
+]
+
+[sources."src/digitalmodel/parametrics/"]
+tests = [
+  "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
 ]
 
 [sources."src/digitalmodel/power/"]
@@ -10372,6 +10383,11 @@ tests = [
   "tests/visualization/test_export_destinations.py",
   "tests/visualization/test_reporting_exporters.py",
   "tests/visualization/test_reporting_models.py",
+]
+
+[sources."src/digitalmodel/viv_lock_in_bands.py"]
+tests = [
+  "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
 ]
 
 [sources."src/digitalmodel/weather_window/"]

@@ -88,6 +88,7 @@ INPUTS = (
      "structure records"),
     ("Umbilicals and dynamic power cables", "data/umbilicals/data.json", "line_types", "umbilical line types"),
     ("Umbilicals and dynamic power cables", "data/umbilicals/data.json", "configurations", "umbilical configurations"),
+    ("Umbilicals and dynamic power cables", "data/dynamic_cables/data.json", "records", "dynamic array cables"),
     ("Metocean", "data/vessels/raw/support__metocean.json", "records", "metocean records"),
     *(("Vessels", f"data/vessels/raw/{name}.json", "records", "vessel records") for name in (
         "floating__particulars", "floating__rao", "install__crane_deck", "install__particulars",
@@ -634,7 +635,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 40 | 2026-12-26 | Count the marine riser and tensioner rows of the nine cited drillships (#7293); resolve each source_key in the file's sources list. |",
              "| 41 | 2026-12-26 | Count the Hobbs (1984) Table 1 lateral buckling mode constants (#7299); resolve each citation_id in sources.yml. |",
              "| 42 | 2026-12-26 | Count the published top-tensioned riser design bases (#7292); resolve each record citation_id in sources.yml. |",
-             "| 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |", "",
+             "| 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |",
+             "| 44 | 2026-12-26 | Count the three Task 49 dynamic array cable designs (#7296). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

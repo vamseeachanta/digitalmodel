@@ -16,7 +16,8 @@ The top tension is compared with the source's terminated axial working load
 limit. That ratio compares with a supplied limit; it is not a code criterion.
 
 Not established in this slice (see #7296): bending stiffness and minimum
-bend radius (no value was read for any family, catalogue ``limits``); lazy-wave
+bend radius for these COREWIND sets (see ``array_cable_cases`` for separate
+Task 49 designs); lazy-wave
 buoyancy modules and bend stiffeners; umbilical cross-sections; current, wave
 and vessel-motion loads; axial elasticity (the stored EA is not used); the
 seabed (touchdown is a point).
@@ -62,8 +63,7 @@ _UNITS = {"outer_diameter": ("mm", 1e-3), "weight_in_air": ("kg/m", 1.0),
           "weight_in_seawater": ("kg/m", 1.0), "axial_stiffness": ("MN", 1e6),
           "terminated_axial_working_load_limit": ("kN", 1e3)}
 _GAPS = (
-    f"{NOT_ESTABLISHED}: bending stiffness and minimum bend radius (no value read "
-    "for any family, see the catalogue limits)",
+    f"{NOT_ESTABLISHED}: bending stiffness and minimum bend radius for these COREWIND sets",
     f"{NOT_ESTABLISHED}: lazy-wave buoyancy and bend stiffener inputs",
     f"{NOT_ESTABLISHED}: current, wave and vessel-motion loads (static catenary only)",
 )
