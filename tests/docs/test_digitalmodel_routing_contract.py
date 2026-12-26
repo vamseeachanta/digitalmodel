@@ -270,3 +270,13 @@ def test_registry_preserves_solver_submodule_routes() -> None:
             "qa_family": family,
         }
     assert solver["submodules"] == expected
+
+
+def test_economics_package_is_routed_8068() -> None:
+    """#8068: the economics screens are a package with a map row and a registry entry."""
+    assert "economics" in package_domains()
+    assert "economics" in operator_map_domains()
+    data = load_registry(REGISTRY.read_text(encoding="utf-8"))
+    entry = next(row for row in data["modules"] if row["module"] == "economics")
+    for path in entry["key_tests"]:
+        assert (ROOT / path).exists(), path
