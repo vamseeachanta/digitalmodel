@@ -47,7 +47,6 @@ COLLECTS_BUT_RED = {
         for name in (
             "test_full_pipeline_workflow.py",
             "test_integration_performance.py",
-            "test_legacy_compatibility.py",
             "test_multi_module_interaction.py",
             "test_template_validation.py",
         )
