@@ -87,6 +87,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_production_engineering_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_process_diagrams_module_report.py": (
+        "renders the process_diagrams P&ID grammar, geometry and sheet-check analysis under "
+        "docs/reports/modules/process_diagrams, not docs/api; "
+        "tests/reporting/test_process_diagrams_module_report.py verifies "
+        "byte reproduction, digest bindings and hand derivations"
+    ),
     "scripts/reports/build_safety_case_module_report.py": (
         "renders the safety-case ALARP and MAH register analysis under "
         "docs/reports/modules/safety_case, not docs/api; "

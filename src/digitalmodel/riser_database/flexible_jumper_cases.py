@@ -14,14 +14,20 @@ N.m2), and a test keeps each catalogue row equal to its extraction.
 the jumper's weight in water with its contents, and the global end positions
 from which the chord length and the slack ratio (line length / chord) follow.
 ``expand_cases`` turns rows x sea states x mean vessel offsets into
-solver-neutral case specs. Nothing is run in a licensed solver.
+solver-neutral case specs, and ``to_modular_spec`` writes one as a
+``ProjectInputSpec`` dictionary for the OrcaFlex modular generator. Nothing
+is run in a licensed solver.
 
 Limits:
 - End B positions use the tower can's initial position from the example, not
   its static equilibrium position, which the solver finds. The chord length
   and slack ratio are therefore layout screens, not static results.
-- The tower can is a 6D buoy in the example. The OrcaFlex modular generator
-  riser bridge has no buoy end yet (#7287), so no modular spec is written.
+- The tower can is a 6D buoy in the example. ``to_modular_spec`` writes a
+  modular-generator spec with the can held fixed: End B is a ``fixed`` end
+  at the can connection's initial global position, so can motion and the
+  can's static equilibrium are not modelled. The can's spar-buoy data and
+  the riser tower below it are not carried. The mesh target (2 m) and the
+  simulation stages are modelling choices, not source values.
 - Normal drag is the first (subcritical) value of the example's Reynolds
   number drag table; the Reynolds dependence is dropped.
 - Minimum bend radius, allowable tension, design pressure and temperature,
@@ -376,3 +382,96 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
                                 "gaps": list(row["gaps"])},
                 })
     return cases
+
+
+def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
+    """Write a neutral jumper case as a ``ProjectInputSpec`` dictionary (m, te, kN).
+
+    End A is on the host vessel. The tower can is held fixed: End B is a
+    ``fixed`` end at the can connection's global position from
+    ``end_positions_m`` (can initial position, level start), with the row's
+    azimuth, declination and end fixity. Can motion and the can's static
+    equilibrium are therefore not modelled. The power-law current is written
+    as OrcaFlex ``Power law`` data, unchanged.
+    """
+    geometry, materials, env, soil = (case["geometry"], case["materials"],
+                                      case["environment"], case["soil"])
+    current = env["current"]
+    if current.get("profile") != "power_law":
+        raise ValueError("the bridge writes power-law currents only")
+    names = {name: f"lt{index}" for index, name in enumerate(materials["line_types"], 1)}
+    line_types = []
+    for name, props in materials["line_types"].items():
+        entry = {
+            "name": names[name],
+            "description": name,
+            "outer_diameter": props["outer_diameter_m"],
+            "inner_diameter": props["inner_diameter_m"],
+            "mass_per_length": props["mass_per_length_kg_m"] / 1000.0,
+            "bending_stiffness": props["bending_stiffness_nm2"] / 1000.0,
+            "axial_stiffness": props["axial_stiffness_n"] / 1000.0,
+            "torsional_stiffness": props["torsional_stiffness_nm2"] / 1000.0,
+            "poisson_ratio": 0.5,
+            "drag_coefficient": props["normal_drag_coefficient"],
+            "added_mass_coefficient": props["normal_added_mass_coefficient"],
+            "seabed_lateral_friction": props["seabed_lateral_friction"],
+        }
+        if props["minimum_bend_radius_m"] is not None:
+            entry["min_bend_radius"] = props["minimum_bend_radius_m"]
+        if props["allowable_tension_n"] is not None:
+            entry["allowable_tension"] = props["allowable_tension_n"] / 1000.0
+        line_types.append(entry)
+    end_a, end_b = geometry["end_a"], geometry["end_b"]
+    _, b_global = end_positions_m(geometry)
+    stiffness = {"pinned": 0.0, "fixed": math.inf}
+    return {
+        "metadata": {"name": case["case_id"],
+                     "description": f"Flexible {geometry['service']} jumper to a tower can "
+                                    "held fixed at its initial position",
+                     "structure": "riser", "operation": "in-place",
+                     "project": "Flexible jumper database (#7302)", "version": "1.0"},
+        "environment": {
+            "water": {"depth": env["water_depth_m"], "density": env["water_density_kg_m3"] / 1000.0},
+            "seabed": {"type": "flat",
+                       "stiffness": {"normal": soil["normal_stiffness_n_m_m2"] / 1000.0,
+                                     "shear": soil["shear_stiffness_n_m_m2"] / 1000.0}},
+            "waves": {"trains": [{"name": train.get("name", f"Wave {index}"),
+                                  "type": "dean_stream", "height": train["height_m"],
+                                  "period": train["period_s"],
+                                  "direction": train["direction_deg"], "stream_order": 5}
+                                 for index, train in enumerate(env["wave_trains"], 1)]},
+            "current": {"speed": current["surface_speed_m_s"],
+                        "direction": current["direction_deg"]},
+            "wind": {"speed": 0, "direction": 0},
+            "raw_properties": {"VerticalCurrentVariationMethod": "Power law",
+                               "CurrentSpeedAtSeabed": current["seabed_speed_m_s"],
+                               "CurrentExponent": current["exponent"]},
+        },
+        "riser": {
+            "vessel": {"name": end_a["host_name"], "type_name": "Vessel Type1",
+                       "position": list(end_a["host_position_m"]),
+                       "orientation": [0, 0, end_a["host_heading_deg"]]},
+            "line_types": line_types,
+            "lines": [{
+                "name": "Flexible jumper",
+                "configuration": "free_hanging",
+                "end_a": {"type": "vessel", "name": end_a["host_name"],
+                          "position": list(end_a["position_on_host_m"]),
+                          "azimuth": end_a["azimuth_deg"],
+                          "declination": end_a["declination_deg"],
+                          "bending_stiffness": stiffness[end_a["fixity"]]},
+                "end_b": {"type": "fixed", "position": b_global,
+                          "azimuth": end_b["azimuth_deg"],
+                          "declination": end_b["declination_deg"],
+                          "bending_stiffness": stiffness[end_b["fixity"]]},
+                "sections": [{"line_type": names[s["line_type"]], "length": s["length_m"],
+                              "segment_length": min(2.0, s["length_m"])}
+                             for s in geometry["sections"]],
+                "contents": {"density": materials["contents"]["density_kg_m3"] / 1000.0,
+                             "pressure": materials["contents"]["pressure_pa"] / 1000.0},
+                "statics_method": "Catenary",
+                "statics_step2": "Full statics",
+            }],
+        },
+        "simulation": {"time_step": 0.1, "stages": [10, 60]},
+    }
