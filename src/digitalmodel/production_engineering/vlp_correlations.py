@@ -155,7 +155,7 @@ def _tubing_area_ft2(tubing_id_in: float) -> float:
 
 
 def _require(name: str, value: float, ok: bool, valid: str) -> None:
-    if not (math.isfinite(value) and ok):
+    if isinstance(value, bool) or not (math.isfinite(value) and ok):
         raise ValueError(f"{name} must be finite and {valid}, got {value}")
 
 
@@ -353,7 +353,7 @@ def vlp_curve(
     result = []
     for q in rates_bopd:
         flow = FlowConditions(
-            q_l_bopd=max(1.0, q),  # avoid zero-rate edge case
+            q_l_bopd=q,
             watercut=watercut,
             gor_scf_per_bbl=gor_scf_per_bbl,
         )

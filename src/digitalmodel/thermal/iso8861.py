@@ -14,7 +14,7 @@ the combustion air that also carries heat out of the room (issue #6274).
 
 Design basis values quoted by the standard: outside air 35 C, design rise
 dT = 12.5 K, rho = 1.13 kg/m3, c = 1.01 kJ/(kg K). The specific combustion air
-demand m_ad defaults to 0.0023 kg/(kW s) for two-stroke and 0.0020 kg/(kW s)
+demand m_ad must be supplied for engines. Example values are 0.0023 kg/(kW s) for two-stroke and 0.0020 kg/(kW s)
 for four-stroke engines when maker data are absent. Generator losses are
 Phi_g = P_el * (1 - eta) / eta.
 
@@ -25,6 +25,8 @@ defaults in :func:`typical_engine_room` are assumptions stated in the report.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+
+from digitalmodel.common import validate
 
 RHO_AIR = 1.13  # kg/m3, ISO 8861 at 35 C
 CP_AIR = 1.01  # kJ/(kg K), ISO 8861
@@ -55,7 +57,8 @@ class HeatSource:
     def generator_loss_kw(self) -> float:
         if self.generator_kwe <= 0:
             return 0.0
-        return self.generator_kwe * (1.0 - self.generator_eta) / self.generator_eta
+        eta = validate.in_range("generator_eta", self.generator_eta, 0, 1, low_inclusive=False)
+        return self.generator_kwe * (1.0 - eta) / eta
 
     @property
     def heat_kw(self) -> float:
@@ -63,6 +66,8 @@ class HeatSource:
 
     @property
     def combustion_kg_s(self) -> float:
+        if self.engine_power_kw > 0:
+            return self.engine_power_kw * validate.positive("m_ad", self.m_ad)
         return self.engine_power_kw * self.m_ad
 
 

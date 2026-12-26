@@ -98,9 +98,9 @@ CASE1 = INPUTS[0]
 
 
 def test_cullender_smith_refuses_negative_wellhead_z():
-    # sg 1.2: Tpc = 540 degR, Tpr(hf) = 497/540 = 0.920370 passes, but z(800 psia) < 0
+    # sg 1.2: Tpc = 540 degR, Tpr(hf) = 497/540 = 0.920370 is outside the screen and z(800 psia) < 0
     # and the old bisection converged on the pole I_mf = -I_hf.
-    with pytest.raises(ValueError, match="not positive"):
+    with pytest.raises(ValueError, match="Tpr"):
         gas_bhp_cullender_smith(**dict(CASE1, sg=1.2, T_hf=37, p_hf=800))
 
 
@@ -121,7 +121,7 @@ def test_average_tz_keeps_friction_near_horizontal():
 def test_tpr_refusal_names_colder_end(fn):
     # Tpr at the bottom = 480/540 = 0.8889
     with pytest.raises(ValueError, match=r"T_wf = 20\.0 degF Tpr = 0\.8889"):
-        fn(**dict(CASE1, sg=1.2, T_wf=20))
+        fn(**dict(CASE1, sg=1.2, T_hf=150, T_wf=20))
     with pytest.raises(ValueError, match=r"T_hf = 20\.0 degF"):
         fn(**dict(CASE1, sg=1.2, T_hf=20, T_wf=200))
 
@@ -131,7 +131,7 @@ def test_tpr_on_limit_is_refused(fn):
     # 0.92 * 540 = 496.8 degR -> 36.8 degF, built from decimals as a caller would
     with pytest.raises(ValueError, match="Tpr"):
         fn(**dict(CASE1, sg=1.2, T_hf=36.8, T_wf=36.8 + 0.1 * 3))
-    fn(**dict(CASE1, sg=1.2, T_hf=60, T_wf=80, p_hf=200))
+    fn(**dict(CASE1, sg=1.2, T_hf=140, T_wf=160, p_hf=200))
 
 
 @pytest.mark.parametrize(
@@ -157,5 +157,5 @@ def test_average_tz_refuses_vanishing_mean_z_instead_of_overflow():
     # Bisection reaches z -> 0+, where e^s overflowed (OverflowError) on the old code.
     inp = dict(sg=1.238429, d=3.893384, e_d=0.000392, L=19735.95521, theta=78.903169,
                p_hf=144.834818, T_hf=60.528663, T_wf=52.395236, q=28.818591)
-    with pytest.raises(ValueError, match="mean pressure"):
+    with pytest.raises(ValueError, match="Tpr"):
         gas_bhp_average_tz(**inp)

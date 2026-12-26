@@ -91,7 +91,8 @@ def size_esp(
 
     Every input must be finite. The dynamic fluid level (depth below surface, m)
     and the wellhead pressure (gauge, kPa) must be >= 0: a negative value would
-    lower the head and could pass an undersized pump.
+    lower the head and could pass an undersized pump. The pump must be
+    submerged and stage power must cover the hydraulic work.
     """
     inputs = {
         "flow_rate_m3_per_day": flow_rate_m3_per_day,
@@ -130,6 +131,13 @@ def size_esp(
         raise ValueError("bhp_per_stage_hp must be positive")
     if not math.isfinite(max_stages) or max_stages <= 0:
         raise ValueError(f"max_stages must be finite and positive, got {max_stages}")
+
+    if pump_setting_depth_m <= dynamic_fluid_level_m:
+        raise ValueError("pump_setting_depth_m must exceed dynamic_fluid_level_m")
+    # DOE pump energy balance, rho*g*Q*H. Both stage ratings are for water.
+    hydraulic_w = 1000.0 * _G * (flow_rate_m3_per_day / _SECONDS_PER_DAY) * head_per_stage_m
+    if hydraulic_w > bhp_per_stage_hp * 745.7:
+        raise ValueError("stage hydraulic power exceeds brake power (efficiency above 100%)")
 
     net_lift = dynamic_fluid_level_m
     friction_head = hazen_williams_head_m(

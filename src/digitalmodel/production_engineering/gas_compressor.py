@@ -10,8 +10,8 @@ Method source (unconfirmed against the edition): Guo, Lyons and Ghalambor
 (2007), *Petroleum Production Engineering: A Computer-Assisted Approach*,
 ch. 13, field-unit constants 3.027 and 229 and the fixed 50 hp bearing and
 seal allowance; GPSA *Engineering Data Book* section 13 for the polytropic
-relations. The textbook forms are kept as the workbooks have them: the
-centrifugal inlet volume is corrected by ``z1/z2``, and the reciprocating
+relations. Conservation of molar flow (Natural Gas Compression, Eq. 14.1)
+corrects centrifugal inlet volume by ``z1/zbase``. The reciprocating
 discharge exponent is ``z1*(k - 1)/k``.
 """
 
@@ -103,7 +103,7 @@ def centrifugal_stage_power(
     """Centrifugal stage power, polytropic, efficiency from inlet volume.
 
     ``E_p = 0.61 + 0.031*log10(q1)``, ``x = (k - 1)/(k*E_p)``; ``z2`` at the
-    first discharge estimate; inlet volume corrected by ``z1/z2``; then
+    first discharge estimate; inlet volume corrected by ``z1/zbase``; then
     ``Hp_g = q1'*p1/(229*E_p')*(z1 + z2)/(2*z1)*(r^x' - 1)/x'``,
     brake hp = gas hp + 50, and head
     ``H_p = 1544/(29*sg)*T1*(z1 + z2)/2*(r^x' - 1)/x'``.
@@ -117,7 +117,7 @@ def centrifugal_stage_power(
     t2_first = t1 * r**x
     z1 = _z(sg, t1, p1_psia)
     z2 = _z(sg, t2_first, p2_psia)
-    q1c = z1 / z2 * q1
+    q1c = z1 / _z(sg, tb, pb_psia) * q1
     ep = 0.61 + 0.031 * math.log10(q1c)
     for name, value in (("E_p", ep_first), ("E_p corrected", ep)):
         if not 0.0 < value <= 1.0:

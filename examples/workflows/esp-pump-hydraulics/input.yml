@@ -22,13 +22,13 @@ esp_pump_hydraulics:
   tubing:
     inner_diameter_m: 0.076           # ~3 in tubing
   pump:
-    head_per_stage_m: 6.0             # at design rate (manufacturer curve)
-    bhp_per_stage_hp: 0.5             # brake hp per stage at design rate (water)
+    head_per_stage_m: 6.0             # at design rate (synthetic curve)
+    bhp_per_stage_hp: 2.0             # brake hp per stage at design rate (water)
     max_stages: 400                   # pump housing limit
     min_rate_m3_per_day: 600.0        # recommended operating range
     max_rate_m3_per_day: 2000.0
   motor:
-    rating_hp: 250.0
+    rating_hp: 1000.0
   outputs:
     directory: results/esp_pump_hydraulics
     summary_json: esp_pump_hydraulics_summary.json

@@ -45,6 +45,8 @@ from enum import Enum
 import math
 from typing import Optional, Protocol
 
+from scipy.optimize import brentq
+
 from digitalmodel.production_engineering.pi_diagnostics import (
     PwfSource,  # noqa: F401  (re-exported for triage callers)
     ReservoirRockFluid,
@@ -116,9 +118,8 @@ class GigoDetector:
     """
     Compares model-predicted operating rate against field test rate.
 
-    The model rate is estimated by finding the operating point on the IPR
-    at the flowing wellhead pressure measured during the test, then applying
-    the VLP correction to derive implied bottomhole pressure.
+    Solve the IPR/VLP intersection at the measured flowing wellhead pressure.
+    Compare total liquid unless the IPR declares rate_basis="oil".
     """
 
     def compare(
@@ -163,24 +164,27 @@ class GigoDetector:
         if skin is not None and not math.isfinite(skin):
             raise ValueError("skin must be finite")
 
-        # Model rate: use IPR at the measured flowing wellhead pressure
-        # A test GOR of 0 is a measurement and is used as 0 (F23). Without oil
-        # the GOR is undefined and 500 scf/bbl is an uncited placeholder (F25).
-        test_gor = test.gor_scf_per_bbl
-        flow = FlowConditions(
-            q_l_bopd=max(1.0, test.liquid_rate_blpd),
-            watercut=test.watercut,
-            gor_scf_per_bbl=500.0 if test_gor is None else test_gor,
-        )
-        pwf_vlp = simplified_homogeneous_pwf(flow, tubing, fluid, whp_psi)
-        model_rate = ipr.flow_rate(pwf_vlp)
-        if isinstance(model_rate, bool) or not math.isfinite(model_rate):
-            # A NaN divergence compares False with the threshold (F24).
-            raise ValueError(
-                f"the IPR gave a non-finite model rate, {model_rate!r} bopd, "
-                f"at Pwf {pwf_vlp!r} psi")
+        # Solve q = IPR(VLP(q)) at the measured water cut and GOR.
+        # A test without oil has undefined GOR (placeholder, F25).
+        gor = test.gor_scf_per_bbl
+        oil_basis = getattr(ipr, "rate_basis", "liquid") == "oil"
+        fraction = 1.0 - test.watercut if oil_basis else 1.0
+        if fraction == 0:
+            raise ValueError("an oil IPR needs a positive oil fraction")
 
-        test_rate = test.oil_rate_bopd
+        def residual(q: float) -> float:
+            flow = FlowConditions(q / fraction, test.watercut, 500.0 if gor is None else gor)
+            pwf = simplified_homogeneous_pwf(flow, tubing, fluid, whp_psi)
+            rate = ipr.flow_rate(pwf)
+            if isinstance(rate, bool) or not math.isfinite(rate):
+                raise ValueError(f"the IPR gave a non-finite model rate, {rate!r} at Pwf {pwf!r} psi")
+            return rate - q
+
+        # Approach zero from the flowing side, before friction becomes significant.
+        low = 1e-10
+        upper = residual(low) + low
+        model_rate = brentq(residual, low, upper) if upper > low else 0.0
+        test_rate = test.oil_rate_bopd if oil_basis else test.liquid_rate_blpd
         if model_rate <= 0:
             divergence = 1.0
         else:
@@ -276,7 +280,7 @@ class GigoDetector:
         cause_names = [c.value for c in causes]
         return (
             f"Model {direction} test by {divergence:.0%}. "
-            f"Model: {model_rate:.0f} bopd, Test: {test_rate:.0f} bopd. "
+            f"Model: {model_rate:.0f} bbl/d, Test: {test_rate:.0f} bbl/d. "
             f"Likely causes: {', '.join(cause_names)}."
         )
 

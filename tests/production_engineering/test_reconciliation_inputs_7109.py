@@ -2,7 +2,7 @@
 
 F27: ``ReconciliationWorkflow`` gave no recommendation for the nonlinearity
 flag ``choke_near_critical``. A test whose only flag was that one (separator
-500 psi over wellhead 800 psi, ratio 0.625 above the 0.528 rule of
+200 psi over wellhead 800 psi, ratio 0.250 below the 0.528 rule of
 ``nonlinearity_flags``) received the closing line "Test data quality is
 acceptable. Model and test are consistent. Proceed with nodal analysis
 calibration.", which contradicts the raised flag. ``gas_lift_instability``
@@ -42,7 +42,7 @@ def run(separator_psi: float):
 
 
 def test_choke_flag_alone_gets_its_own_recommendation():
-    result = run(500.0)
+    result = run(200.0)
     assert result.nonlinearity_flags == [NonlinearityFlag.CHOKE_NEAR_CRITICAL]
     assert result.qc_score.flags == [] and not result.gigo_result.flagged
     assert len(result.recommendations) == 1
@@ -52,7 +52,7 @@ def test_choke_flag_alone_gets_its_own_recommendation():
 
 
 def test_no_flag_text_names_the_checks_without_acceptable():
-    result = run(200.0)
+    result = run(500.0)
     assert result.nonlinearity_flags == [] and result.qc_score.flags == []
     assert not result.gigo_result.flagged
     assert result.recommendations == [
@@ -63,7 +63,7 @@ def test_no_flag_text_names_the_checks_without_acceptable():
 
 def test_every_nonlinearity_flag_has_a_recommendation():
     wf = ReconciliationWorkflow()
-    clean = run(200.0)
+    clean = run(500.0)
     for flag in NonlinearityFlag:
         recs = wf._build_recommendations(clean.qc_score, [flag], clean.gigo_result)
         assert not any("Proceed" in r for r in recs), flag

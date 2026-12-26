@@ -104,9 +104,10 @@ class Vessel:
 
 
 def h_external_axial(u: float, length: float, sw: dict = SW) -> float:
-    """Mean external h for uniform hull flux, turbulent axial flow, flat-plate analogy.
+    """Mean external h for uniform hull flux, axial flow, flat-plate analogy.
 
-    Local Nu_x = 0.0308 Re_x^0.8 Pr^(1/3) (uniform heat flux, Incropera Eq. 7.46);
+    Below Re_L = 5e5 use the laminar uniform-flux relation. For turbulent flow,
+    local Nu_x = 0.0308 Re_x^0.8 Pr^(1/3) (uniform heat flux, Incropera Eq. 7.46);
     the length-mean wall excess temperature is dT(L)/1.2, so h_mean = 1.2 h(L).
 
     Accepted domain: u [m/s], length [m] and the seawater properties rho, cp,
@@ -125,6 +126,11 @@ def h_external_axial(u: float, length: float, sw: dict = SW) -> float:
     nu = p["mu"] / p["rho"]
     pr = p["mu"] * p["cp"] / p["k"]
     re = u * length / nu
+    if re < 5e5:
+        # Uniform flux, untripped plate. Wall excess scales as sqrt(x),
+        # so its mean is 2/3 of the end value (Incropera, ch. 7).
+        h_l = 0.453 * math.sqrt(re) * pr ** (1 / 3) * p["k"] / length
+        return validate.positive("external h", 1.5 * h_l)
     h_l = 0.0308 * re**0.8 * pr ** (1 / 3) * p["k"] / length
     return validate.positive("external h", 1.2 * h_l)
 
@@ -165,6 +171,8 @@ class NatickNetwork:
         p["hx_effectiveness"] = validate.in_range(
             "hx_effectiveness", self.hx_effectiveness, 0.0, 1.0, low_inclusive=False)
         p["t_sw_c"] = validate.finite("t_sw_c", self.t_sw_c)
+        if p["t_sw_c"] < -273.15:
+            raise ValueError("t_sw_c is below absolute zero")
         return p
 
     def solve(self) -> dict:
@@ -222,4 +230,6 @@ class NatickNetwork:
 
     def wake_mixed_rise(self, q_w: float, area_m2: float) -> float:
         """Fully mixed temperature rise of a stream tube of ``area_m2`` carrying ``q_w``."""
-        return q_w / (SW["rho"] * SW["cp"] * self.current_m_s * area_m2)
+        speed = validate.positive("current_m_s", self.current_m_s)
+        area = validate.positive("area_m2", area_m2)
+        return validate.finite("q_w", q_w) / (SW["rho"] * SW["cp"] * speed * area)

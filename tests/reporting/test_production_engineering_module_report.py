@@ -87,7 +87,7 @@ def test_vlp_and_nodal_match_hand_traverse(results):
     assert v["gas_pwf_psi"] < traverse_hand(1000.0, 0.0, 0.0)  # gas lightens the column
     assert v["aliases_equal"] is True
     for row in v["curve"]:
-        close(row["pwf_psi"], traverse_hand(max(1.0, row["q_bopd"]), 1.0, 0.0))
+        close(row["pwf_psi"], traverse_hand(row["q_bopd"], 1.0, 0.0))
     # Nodal point: Vogel Pr = Pb = 3000 psi, qmax 2000 bopd, water traverse.
     lo, hi = 0.1, 2000.0
     for _ in range(200):
@@ -97,7 +97,7 @@ def test_vlp_and_nodal_match_hand_traverse(results):
         else:
             hi = mid
     n = v["nodal"]
-    assert n["q_bopd"] == pytest.approx(lo, abs=0.1)
+    assert n["q_bopd"] == pytest.approx(lo, abs=1e-8)
     close(n["pwf_psi"], traverse_hand(n["q_bopd"], 1.0, 0.0))
     assert (n["confidence"], n["q_uncertainty_fraction"]) == ("Amber", 0.15)
     close(n["q_low_bopd"], n["q_bopd"] * 0.85)
@@ -393,7 +393,7 @@ def nonlinearity_hand(f):
         a, b = f["gas_lift_rate_start_mscfd"], f["gas_lift_rate_end_mscfd"]
         if abs(b - a) / ((a + b) / 2) > 0.15:
             flags.append("gas_lift_instability")
-    if f["separator_pressure_psi"] / 800.0 > 0.528:
+    if f["separator_pressure_psi"] / 800.0 <= 0.528:
         flags.append("choke_near_critical")
     if watercut >= 0.80:
         flags.append("high_watercut")
@@ -412,12 +412,12 @@ def assert_nonlinearity_oracle(nl):
     close(nl["cases"][1]["watercut"], 0.9)
     close(nl["cases"][1]["gor_scf_bbl"], 100.0)
     close(nl["cases"][2]["watercut"], 0.8)
-    close(nl["cases"][0]["separator_ratio"], 0.25)
+    close(nl["cases"][0]["separator_ratio"], 0.625)
     # F20: the isentropic critical ratio for k = 1.4 is 0.5283 (hand value).
     assert nl["ideal_gas_critical_ratio_k1_4"] == pytest.approx(0.52828, abs=5e-6)
     assert len(nl["refusals"]) == 4
     assert "duration_hours" in nl["refusals"]["duration NaN (F19)"]
-    assert "flowing_wellhead_pressure_psi must be positive" in nl["refusals"]["flowing WHP -800 psi (F19)"]
+    assert "flowing_wellhead_pressure_psi must be nonnegative" in nl["refusals"]["flowing WHP -800 psi (F19)"]
 
 
 def test_committed_nonlinearity_flags_match_hand_rules(results):
@@ -437,7 +437,7 @@ def test_wrong_nonlinearity_value_fails_oracle():
 
 def test_report_records_revision_g_and_f19_f21():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    for marker in ("<b>F19, fixed (revision G).</b>", "<b>F20, open (revision G).</b>",
+    for marker in ("<b>F19, fixed (revision G).</b>", "<b>F20, fixed (revision G).</b>",
                    "<b>F21, open (revision G).</b>", "Table 3e.", "Table 4g.", "Table 4h."):
         assert marker in page
 
@@ -448,7 +448,7 @@ def test_report_records_revision_g_and_f19_f21():
 def gigo_hand(case):
     f, options = case["fields"], case["options"]
     model = 1.0 * (3000.0 - case["pwf_psi"])
-    test = f["oil_rate_bopd"]
+    test = f["oil_rate_bopd"] + f["water_rate_bwpd"]
     divergence = abs(model - test) / model if model > 0 else 1.0
     causes = []
     if divergence >= 0.20:
@@ -469,15 +469,16 @@ def gigo_hand(case):
 
 def assert_gigo_oracle(gg):
     assert [c["causes"] for c in gg["cases"]] == [
-        [], ["unknown"], ["watercut_change", "scale_or_formation_damage"]]
+        [], ["unknown"], ["watercut_change"]]
     assert [c["flagged"] for c in gg["cases"]] == [False, True, True]
     for case in gg["cases"]:
         model, divergence, causes = gigo_hand(case)
         close(case["model_rate_bopd"], model, rel=1e-9)
         close(case["divergence"], divergence, rel=1e-9)
         assert case["causes"] == causes
-    # The 500 scf/bbl case is the revision C oil traverse at 1000 bbl/d.
-    close(gg["cases"][1]["pwf_psi"], 1257.4046970339627, rel=1e-9)
+        close(case["pwf_psi"], traverse_hand(model, case["watercut"], case["gor_scf_bbl"]), rel=1e-9)
+        close(case["test_rate_bopd"], case["fields"]["oil_rate_bopd"] + case["fields"]["water_rate_bwpd"])
+    close(gg["cases"][1]["pwf_psi"], 1316.602899, rel=1e-9)
     # Dead oil: GOR 0 is used; the unfixed 500 scf/bbl gives the revision C model rate (F23).
     assert gg["cases"][0]["gor_scf_bbl"] == 0.0
     close(gg["f23_unfixed"]["model_rate_bopd"], 3000.0 - 1257.4046970339627, rel=1e-9)
@@ -516,7 +517,7 @@ def assert_reconciliation_oracle(rc, gg):
     no_flag = ("No QC, nonlinearity or model-to-test divergence flag was raised. "
                "Proceed with nodal analysis calibration.")
     names = [c["case"] for c in rc["cases"]]
-    assert names == ["no flag", "choke ratio 0.600 only (F27)", "divergence flagged"]
+    assert names == ["no flag", "choke ratio 0.500 only (F27)", "divergence flagged"]
     for case in rc["cases"]:
         f = case["fields"]
         # Scorer credits of revision F: 12 h, no endpoints, drawdown 0.8, separator < 0.8 WHP.
@@ -524,7 +525,7 @@ def assert_reconciliation_oracle(rc, gg):
         assert case["qc_score"] == 25 + 15 + 20 + 15 + 10 == 85 and case["qc_confidence"] == "Green"
         ratio = f["separator_pressure_psi"] / f["flowing_wellhead_pressure_psi"]
         close(case["separator_ratio"], ratio)
-        assert case["nonlinearity_flags"] == (["choke_near_critical"] if ratio > 0.528 else [])
+        assert case["nonlinearity_flags"] == (["choke_near_critical"] if ratio <= 0.528 else [])
         flagged = case["divergence"] >= 0.20
         assert case["gigo_flagged"] is flagged
         assert case["confidence"] == (lower[case["qc_confidence"]] if flagged else case["qc_confidence"])
@@ -538,7 +539,7 @@ def assert_reconciliation_oracle(rc, gg):
     close(rc["cases"][1]["divergence"], gg["cases"][0]["divergence"])
     close(rc["cases"][2]["divergence"], gg["cases"][1]["divergence"])
     assert "0.528" in rc["cases"][1]["recommendations"][0]
-    assert rc["cases"][2]["recommendations"][0].startswith("Model/test divergence 43%")
+    assert rc["cases"][2]["recommendations"][0].startswith("Model/test divergence 41%")
 
 
 def test_committed_reconciliation_matches_hand_rules(results):
@@ -573,7 +574,7 @@ def test_f20_bullet_matches_reconciliation_behaviour(results):
     """After-merge read of #7666: the F20 bullet said the choke flag feeds no
     recommendation, which F27 made false."""
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    f20 = next(li for li in page.split("<li>") if li.startswith("<b>F20, open"))
+    f20 = next(li for li in page.split("<li>") if li.startswith("<b>F20, fixed"))
     assert "feeds no recommendation" not in f20
     assert F20_RECON_TEXT in f20
     # The sentence is checked against the committed run: the choke-only case
@@ -581,7 +582,7 @@ def test_f20_bullet_matches_reconciliation_behaviour(results):
     none, choke, _ = results["reconciliation"]["cases"]
     assert none["nonlinearity_flags"] == [] and choke["nonlinearity_flags"] == ["choke_near_critical"]
     assert len(choke["recommendations"]) == 1
-    assert choke["recommendations"][0].startswith("Separator-to-wellhead pressure ratio is above")
+    assert choke["recommendations"][0].startswith("Separator-to-wellhead pressure ratio is at or below")
     assert choke["recommendations"] != none["recommendations"]
     assert choke["confidence"] == choke["qc_confidence"] == none["confidence"]
 

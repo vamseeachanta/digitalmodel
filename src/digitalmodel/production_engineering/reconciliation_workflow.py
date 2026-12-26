@@ -236,7 +236,7 @@ class ReconciliationWorkflow:
         # here received the closing "proceed" line.
         if NonlinearityFlag.CHOKE_NEAR_CRITICAL in nl_flags:
             recs.append(
-                "Separator-to-wellhead pressure ratio is above 0.528 (choke "
+                "Separator-to-wellhead pressure ratio is at or below 0.528 (choke "
                 "criticality screen of nonlinearity_flags). The choke flow regime is "
                 "not established; confirm it before using the test rates for calibration."
             )

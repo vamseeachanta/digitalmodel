@@ -1955,7 +1955,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         )
         assert result["stages_required"] == 405
         # brake power = stages * bhp_per_stage * SG
-        assert result["brake_power_hp"] == pytest.approx(405 * 0.5 * 0.85)
+        assert result["brake_power_hp"] == pytest.approx(405 * 2.0 * 0.85)
         # stages exceed the 400 housing -> governing fail; motor + rate pass
         checks = {c["name"]: c for c in result["checks"]}
         assert checks["pump_stages"]["passes"] is False
@@ -2897,9 +2897,9 @@ def test_esp_pump_hydraulics_tdh_and_sizing_closed_form():
         specific_gravity=0.85,
         tubing_inner_diameter_m=0.076,
         head_per_stage_m=6.0,
-        bhp_per_stage_hp=0.5,
+        bhp_per_stage_hp=2.0,
         max_stages=400,
-        motor_rating_hp=250.0,
+        motor_rating_hp=1000.0,
         min_rate_m3_per_day=600.0,
         max_rate_m3_per_day=2000.0,
         hazen_williams_c=120.0,
@@ -2910,7 +2910,7 @@ def test_esp_pump_hydraulics_tdh_and_sizing_closed_form():
     assert r.discharge_head_m == pytest.approx(expected_discharge, rel=1e-12)
     assert r.total_dynamic_head_m == pytest.approx(expected_tdh, rel=1e-12)
     assert r.stages_required == math.ceil(expected_tdh / 6.0)
-    assert r.brake_power_hp == pytest.approx(r.stages_required * 0.5 * 0.85, rel=1e-12)
+    assert r.brake_power_hp == pytest.approx(r.stages_required * 2.0 * 0.85, rel=1e-12)
     assert r.screening_status == "fail"  # 405 stages > 400 housing
 
 

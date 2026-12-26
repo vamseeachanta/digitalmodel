@@ -96,7 +96,7 @@ INVENTORY = {
     "datacenter.rci": ("Inlet temperatures [C]; recommended and allowable ranges.", "(RCI_HI, RCI_LO) [%]; ValueError for no or non-finite inlets."),
     "datacenter.rti": ("Return, supply [C]; equipment rise [K].", "RTI [%]."),
     "datacenter.classify": ("Inlet temperature [C].", "recommended, A1 allowable, A2 allowable or outside A2."),
-    "datacenter.RowDesign": ("Racks; kW per rack; liquid share; rack rise [K]; supply [C]; supply ratio.", "Rack and supply air flow, mixed return [C] and RTI [%]."),
+    "datacenter.RowDesign": ("Racks; kW per rack; liquid share; rack rise [K]; supply [C]; supply ratio.", "Rack and supply air flow, recirculation-adjusted inlet and exhaust, mixed return [C] and RTI [%]."),
     "iso8861.RHO_AIR": ("-", "1.13 kg/m3 at 35 C."),
     "iso8861.CP_AIR": ("-", "1.01 kJ/(kg K)."),
     "iso8861.DT_DESIGN": ("-", "12.5 K design rise."),
@@ -111,7 +111,7 @@ INVENTORY = {
     "natick.CP_N2": ("-", "1040 J/(kg K), nitrogen."),
     "natick.spheroid_cap_area": ("Cap semi-axis a and radius b [m], 0 < a < b.", "Area of half an oblate spheroid [m2]; ValueError otherwise."),
     "natick.Vessel": ("Length, diameter, cap length, wall [m]; steel k [W/(m K)].", "Hull area [m2]; ValueError for impossible geometry."),
-    "natick.h_external_axial": ("Current [m/s]; length [m]; seawater properties.", "Mean external h [W/(m2 K)], turbulent flat-plate analogy, uniform flux."),
+    "natick.h_external_axial": ("Current [m/s]; length [m]; seawater properties.", "Mean external h [W/(m2 K)], uniform-flux flat plate, laminar below Re 500000."),
     "lumped_network.ConvectionResult": ("-", "Correlation name, mean Nu, h [W/(m2 K)] and the validity checks passed; ValueError for non-finite Nu or h."),
     "lumped_network.series_resistance": ("Resistances [K/W].", "Sum [K/W]."),
     "lumped_network.parallel_resistance": ("Resistances [K/W].", "1/sum(1/R) [K/W]; 0 if any path is 0."),
@@ -229,13 +229,14 @@ def cold_plate_calculation(i):
         sweep.append({"flow_lpm": q, "re": n["flow"]["re"], "h_w_m2k": n["heat"]["h_w_m2k"],
                       "r_ja_k_w": n["summary"]["r_ja_k_w"], "t_junction_max_c": n["summary"]["t_junction_max_c"],
                       "t_out_c": n["summary"]["t_out_c"], "dp_pa": n["summary"]["dp_pa"]})
-    high = cp.ColdPlate(flow_lpm=i["f13_flow_lpm"]).network()["flow"]
+    high = cp.ColdPlate(flow_lpm=i["f13_flow_lpm"])
     return {
         "worked": cp.ColdPlate().network(),
         "flow_sweep": sweep,
         "f12_source_larger_than_plate": refusal(lambda: cp.spreading_resistance(0.03, 0.02, 0.002, 390.0, 1e4)),
         "f12_negative_power": refusal(lambda: cp.ColdPlate(power_w=-700.0).network()),
-        "f13_high_flow_re": high["re"],
+        "f13_high_flow_re": sweep[0]["re"] * high.flow_lpm / sweep[0]["flow_lpm"],
+        "f13_refusal": refusal(high.network),
     }
 
 
@@ -546,20 +547,20 @@ nav a {{ margin-right: 1em; }}
 <li><b>F1, fixed.</b> <code>rci([nan, nan, nan, nan])</code> returned (100.0, 100.0): a NaN fails both range comparisons and counted as inside. It now raises <code>{esc(w['f1_nan_inlets'])}</code> [S, T].</li>
 <li><b>F2, open.</b> With combustion air ducted to the turbochargers, the module's own energy balance gives a room rise of {v['rise_exhaust_ducted_combustion_k']:.3f} K for the generic engine room, above the {v['rise_design_k']:.1f} K design rise; with room air drawn by the engines it gives {v['rise_mixed_room_air_combustion_k']:.3f} K. The result reports both rises but flags neither [S].</li>
 <li><b>F3, open.</b> <code>RowDesign</code> does not check the liquid share (a share above 1 gives negative air heat) or the supply ratio (0 raises ZeroDivisionError) [S].</li>
-<li><b>F4, open.</b> <code>HeatSource</code> does not check the generator efficiency: 0 raises ZeroDivisionError and a value above 1 gives a negative loss. Negative radiated heat is not refused [S].</li>
+<li><b>F4, partly fixed.</b> <code>HeatSource</code> checks generator efficiency in (0, 1] and requires combustion demand for powered engines. Negative radiated heat is not refused [S].</li>
 <li><b>F5, open.</b> The ASHRAE ranges, the RCI and RTI definitions and the ISO 8861 clause numbers and design values are stated as the module docstrings give them; they are not checked against publisher copies here [S].</li>
 <li><b>F6, fixed.</b> <code>natick</code> accepted impossible inputs. An effectiveness of 1.5 gave a cold aisle of 5.98 C below a 10 C sea; a negative cap length gave a positive cap area of 10.049 m&sup2;; a 1.5 m vessel with 1.0 m caps lost hull area through a negative cylinder length; NaN inputs gave NaN temperatures and a zero internal h divided by zero. They now raise <code>{esc(nat['f6_effectiveness_1_5'])}</code> and similar messages [S, T]. The after-merge read found that the check still accepted an effectiveness of 1.0, and that the lumped hull path cools the gas below the sea whenever e C<sub>min</sub>/C<sub>g</sub> + UA/(2 C<sub>g</sub>) &ge; 1: with a 10 C sea, e = 1.0 gave a cold aisle of 9.903 C, a 5 kW load 8.539 C and an internal h of 100 W/(m&sup2; K) 9.695 C. These now raise <code>{esc(nat['f6_effectiveness_1_0'])}</code>; booleans are refused as well [S, T].</li>
 <li><b>F7, open.</b> The seawater flow is sized from the design rise with all heat to the rack exchangers, then reused while part of the heat leaves through the hull; the computed discharge rise is therefore slightly below the design rise. The hull path uses the mean gas temperature and a single internal coefficient for the whole hull [S].</li>
-<li><b>F8, open.</b> <code>wake_mixed_rise</code> does not check its stream-tube area or heat; a zero area divides by zero [S].</li>
+<li><b>F8, fixed.</b> <code>wake_mixed_rise</code> checks finite heat and positive finite area and speed [S].</li>
 <li><b>F9, fixed.</b> <code>lumped_network</code> read a boolean as a number: <code>plane_wall_resistance(True, 1, 1)</code> gave 1.0 K/W and <code>node_temperature(True, 1, 1)</code> gave 2.0. Finite inputs could also give an infinite result: <code>node_temperature(1e308, 1e308, 10)</code> returned inf and <code>flat_plate_turbulent</code> returned h = inf for k = 1e308 W/(m K) and L = 1e-308 m. Both now raise, for example <code>{esc(net['f9_boolean_thickness'])}</code> [S, T].</li>
 <li><b>F10, fixed.</b> <code>liquid_cooling</code> returned non-finite results from finite inputs: <code>coolant_flow(1e308, 20, 30, 1e-3, 1000)</code> gave an infinite mass flow, a supply of -1e308 C and a return of 1e308 C gave an infinite rise and zero flow, <code>cdu_exchanger</code> gave UA = inf for terminal differences near 1e-300 K, <code>pump_power(1e200, 1e200, 1000, 0.7)</code> gave inf W, and <code>branch_resistance</code> gave inf for D = 1e-80 m and raised ZeroDivisionError for D = 1e-100 m. They now raise, for example <code>{esc(lq['f10_pump_overflow'])}</code> [S, T].</li>
 <li><b>F11, open.</b> <code>coolant_flow</code> and <code>pump_power</code> take fluid properties and efficiency from the caller with no range check against the coolant; a glycol mix needs the caller to supply its own c<sub>p</sub> and density at the loop temperature [S].</li>
 <li><b>F12, fixed.</b> <code>cold_plate</code> accepted impossible inputs: <code>spreading_resistance(0.03, 0.02, 0.002, 390, 1e4)</code> (source larger than the plate) returned a complex average resistance, -0.0185j K/W; <code>fre_rect(-0.5)</code> gave 1164.667; <code>ColdPlate(power_w=-700)</code> gave a junction of -30.022 C; zero channels or a zero film coefficient raised ZeroDivisionError, a negative flow raised TypeError, and a die longer than the plate was accepted. They now raise <code>{esc(cpd['f12_source_larger_than_plate'])}</code> and the like [S, T].</li>
-<li><b>F13, open.</b> <code>ColdPlate</code> uses the laminar fits at any flow and does not flag turbulent channel flow: at {i['cold_plate']['f13_flow_lpm']:.0f} L/min the channel Re is {cpd['f13_high_flow_re']:.0f}, above the usual laminar limit of about 2300. The Hausen increment is the circular-tube, constant-wall-temperature form added to the rectangular-duct H1 number, a model-form approximation, and the water properties have no stated temperature [S].</li>
+<li><b>F13, partly fixed.</b> <code>ColdPlate</code> refuses flow outside the laminar range ({esc(cpd['f13_refusal'])}). For example, at {i['cold_plate']['f13_flow_lpm']:.0f} L/min the channel Re is {cpd['f13_high_flow_re']:.0f}, above the usual laminar limit of about 2300. The Hausen increment is the circular-tube, constant-wall-temperature form added to the rectangular-duct H1 number, a model-form approximation, and the water properties have no stated temperature [S].</li>
 <li>NOT_EVALUATED: header losses and a flow-dependent friction factor in <code>liquid_cooling</code>; crossflow and multipass exchanger correction factors; transient warm-up and failure cases of the vessel; biofouling of the hull and heat exchangers; humidity and dew point; air distribution and recirculation in a room; engine-room heat from maker data; class-society ventilation rules.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 and F4 are small input checks with a test each and are recommended as follow-up issues. F2 is recommended as a flag in <code>VentilationResult</code> when a computed rise exceeds the design rise. F8 is a small input check. F11 is recommended as a documented coolant-property table with a source. F13 is recommended as a Reynolds-number flag in <code>ColdPlate.network</code> and a citation check of the Hausen form against Shah and London. A calibration of <code>natick</code> against published operating temperatures would need the assumed inputs to be replaced by measured or maker values first. A ventilation design should use maker heat-radiation data, not the generic percentages.</p>
+<p>F3 and F4 are small input checks with a test each and are recommended as follow-up issues. F2 is recommended as a flag in <code>VentilationResult</code> when a computed rise exceeds the design rise. F11 is recommended as a documented coolant-property table with a source. F13 is recommended as a citation check of the Hausen form against Shah and London. A calibration of <code>natick</code> against published operating temperatures would need the assumed inputs to be replaced by measured or maker values first. A ventilation design should use maker heat-radiation data, not the generic percentages.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>

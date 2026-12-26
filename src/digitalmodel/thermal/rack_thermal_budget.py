@@ -28,7 +28,7 @@ Method
   continuous at the demand flow, and the supply temperature alone never states
   the equipment-side temperature.
 * Air balance: the server demand CFM against the supplied CFM. After Herrlin's
-  Return Temperature Index (ASHRAE Transactions 2007), RTI = demand / supply x
+  Return Temperature Index (ASHRAE Transactions 114(2), 2008, Eq. 2), RTI = demand / supply x
   100 % for a mixed room: above 100 % the servers draw more air than is
   supplied (recirculation of hot exhaust); below 100 % supplied air returns
   unused (bypass).
@@ -95,7 +95,7 @@ EDITION_BASIS = (
     "ASHRAE TC 9.9 liquid classes W17-W45 and W+ by class name (Water-Cooled Servers, "
     "2nd ed., 2019); air inlet classes as digitalmodel.thermal.datacenter "
     "(Thermal Guidelines for Data Processing Environments, 5th ed.)",
-    "Herrlin, Return Temperature Index, ASHRAE Transactions 2007",
+    "Herrlin, Return Temperature Index, ASHRAE Transactions 114(2), 2008, Eq. 2",
     "Standard air 0.075 lb/ft3, 0.24 Btu/(lb F): 1.08 Btu/(h CFM F) derived",
     WATER_SOURCE,
 )
@@ -185,6 +185,8 @@ def rack_thermal_budget(
     if not 0.0 <= frac <= 1.0:
         raise ValueError(f"liquid_capture_fraction must be within 0 to 1, got {liquid_capture_fraction!r}")
     t_air = _real("air_supply_temp_c", air_supply_temp_c)
+    if min(t_air, t_in) < -273.15:
+        raise ValueError("air_supply_temp_c and coolant_inlet_temp_c cannot be below absolute zero")
 
     if (coolant_density_kg_m3 is None) != (coolant_cp_j_kg_k is None):
         raise ValueError("give both coolant_density_kg_m3 and coolant_cp_j_kg_k, or neither (water)")

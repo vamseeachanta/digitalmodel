@@ -1,6 +1,7 @@
 """Golden cases for centrifugal and reciprocating compressor stage power (#7837).
 
-Expected values were computed by evaluating the legacy workbooks' own formulas
+Centrifugal corrected fields use the inlet/base Z ratio (Eq. 14.1).
+The other expected values were computed by evaluating the legacy workbooks' own formulas
 on synthetic inputs and are transcribed from issue #7837. They check the port
 against the workbook method, not against vendor compressor performance data.
 """
@@ -30,13 +31,13 @@ CEN = {
     "T2_first_F": [297.479122, 292.268454, 349.703964],
     "z1": [0.973603, 0.924261, 0.985776],
     "z2": [0.979404, 0.943012, 0.991471],
-    "q_corrected_cfm": [1686.106557, 1334.847236, 1271.302412],
-    "Ep": [0.710033, 0.706888, 0.706232],
-    "n_ratio": [0.308084, 0.300752, 0.335076],
-    "T2_F": [297.508001, 292.355977, 349.743336],
-    "gas_hp": [2039.699724, 3939.460018, 1048.758729],
-    "brake_hp": [2089.699724, 3989.460018, 1098.758729],
-    "poly_head_lbfft_lbm": [55614.14091, 45303.9086, 73410.60818],
+    "q_corrected_cfm": [1656.231308, 1263.116578, 1263.770555],
+    "Ep": [0.709793, 0.706145, 0.706152],
+    "n_ratio": [0.308189, 0.301069, 0.335114],
+    "T2_F": [297.594945, 292.597065, 349.783965],
+    "gas_hp": [2004.360225, 3732.319140, 1042.691529],
+    "brake_hp": [2054.360225, 3782.319140, 1092.691529],
+    "poly_head_lbfft_lbm": [55617.512169, 45311.534404, 73412.585396],
 }
 
 REC = {

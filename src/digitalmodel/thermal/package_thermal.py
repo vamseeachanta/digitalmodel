@@ -42,7 +42,7 @@ Warpage (thin-layer beam theory):
 * The warpage over a span is the sagitta of a circular arc of that curvature,
   R - sqrt(R^2 - (L/2)^2), over the die diagonal and the substrate diagonal.
   By default every layer covers the span. With ``die_layers=n`` the top n
-  layers cover only the die: the full stack bends under the die diagonal, and
+  layers cover only the die. The full stack bends inside the footprint and
   beyond it only the lower layers remain, with their own stack curvature (zero
   for one layer, which then runs straight along the tangent at the die edge).
   Deflection and slope are continuous at the edge. It is a strip along the
@@ -133,6 +133,8 @@ def package_thermal_resistance_stack(
     power = _positive("die_power_w", die_power_w)
     t_amb = _real("ambient_temp_c", ambient_temp_c)
     t_lim = _real("tj_limit_c", tj_limit_c)
+    if min(t_amb, t_lim) < -273.15:
+        raise ValueError("ambient_temp_c and tj_limit_c cannot be below absolute zero")
     if not isinstance(layer_stack, (list, tuple)) or not layer_stack:
         raise ValueError("layer_stack must be a non-empty list of layers")
     layers: list[dict[str, Any]] = []
@@ -356,7 +358,11 @@ def package_warpage_screen(
         outside = 0.0 if lower == 1 else stack_curvature(
             layer_cte_ppm_per_k[:lower], layer_moduli_gpa[:lower], layer_thicknesses_mm[:lower],
             reflow_delta_t_c)["curvature_1_m"]
-        w_sub = _stepped_warpage_um(kappa, outside, d_die * MM, d_sub * MM)
+        # A centered die clips the substrate diagonal at the first edge.
+        # Align corresponding sides, rotating only if needed for the die to fit.
+        sides = die if all(d <= s for d, s in zip(die, sub)) else die[::-1]
+        inner = d_sub * min(d / s for d, s in zip(sides, sub))
+        w_sub = _stepped_warpage_um(kappa, outside, inner * MM, d_sub * MM)
         footprint = {"die_layers": int(count), "curvature_outside_die_1_m": outside}
     else:
         w_sub = _sagitta_um(kappa, d_sub * MM)

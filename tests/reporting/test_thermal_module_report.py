@@ -263,6 +263,7 @@ def assert_cold_plate_oracle(c):
     assert c["f12_source_larger_than_plate"].startswith("ValueError")
     assert c["f12_negative_power"].startswith("ValueError")
     assert c["f13_high_flow_re"] > 2300
+    assert c["f13_refusal"].startswith("ValueError: laminar")
 
 
 def test_committed_results_match_hand_calculation():

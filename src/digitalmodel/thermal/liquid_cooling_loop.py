@@ -58,8 +58,8 @@ Method
 * ASHRAE TC9.9 liquid-cooling classes W17, W27, W32, W40, W45 and W+ (above
   45 degC), cited by class name: the class number is the upper facility water
   supply temperature in degC. The class is taken for ``facility_supply_temp_c``
-  when given, else for the loop supply temperature with that stated. Lower
-  limits and dew point are not checked.
+  when given, else for the loop supply temperature with that stated. The 2 degC minimum
+  applies to all classes. Dew point is not checked.
 
 Not established by this module: glycol properties, header, CDU and
 quick-disconnect losses not stated by the caller, pump
@@ -193,6 +193,9 @@ def water_properties(temperature_c: float) -> dict[str, float]:
 def ashrae_liquid_class(supply_temp_c: float) -> str:
     """Lowest ASHRAE W class whose upper supply temperature is at or above ``supply_temp_c``."""
     t = _real("supply_temp_c", supply_temp_c)
+    # ASHRAE Thermal Guidelines, 5th ed., reference card Table 3.1.
+    if t < 2.0:
+        return "not established"
     for name, upper in ASHRAE_W_CLASSES:
         if t <= upper:
             return name
@@ -414,6 +417,10 @@ def liquid_cooling_loop_screen(
     t_sup = _real("supply_temp_c", supply_temp_c)
     dt = _positive("target_dt_c", target_dt_c)
     t_ret = t_sup + dt
+    if isinstance(coolant, str) and coolant.strip().lower() == "water":
+        # Both endpoints must lie within the NIST liquid-water table.
+        water_properties(t_sup)
+        water_properties(t_ret)
     props = _coolant(coolant, t_sup + dt / 2.0)
     rho, cp, mu = props["density_kg_m3"], props["cp_j_kgk"], props["dynamic_viscosity_pa_s"]
     branches = _branches(branch_segments, k_factors)

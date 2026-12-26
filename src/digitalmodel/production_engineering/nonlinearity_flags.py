@@ -142,7 +142,7 @@ class NonlinearityDetector:
         pressure_ratio = (
             test.separator_pressure_psi / test.flowing_wellhead_pressure_psi
         )
-        if pressure_ratio > _CHOKE_CRITICAL_PRESSURE_RATIO:
+        if pressure_ratio <= _CHOKE_CRITICAL_PRESSURE_RATIO:
             flags.append(NonlinearityFlag.CHOKE_NEAR_CRITICAL)
 
     def _check_high_watercut(

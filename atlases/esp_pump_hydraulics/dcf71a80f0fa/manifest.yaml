@@ -1,0 +1,35 @@
+atlas_id: dcf71a80f0fa
+basename: esp_pump_hydraulics
+physics: utilization_threshold
+response: governing_utilisation
+axes:
+- name: flow_rate_m3_per_day
+  scale: linear
+  grid:
+  - 700.0
+  - 1000.0
+  - 1300.0
+  - 1600.0
+  - 1900.0
+- name: dynamic_fluid_level_m
+  scale: linear
+  grid:
+  - 1200.0
+  - 1500.0
+  - 1800.0
+  - 2100.0
+  - 2400.0
+validation:
+  metric: max_rel_error
+  max_rel_error: 0.0026737967914437933
+  threshold: 0.1
+  passes: true
+provenance:
+  basename: esp_pump_hydraulics
+  code_version: 839c96a56
+  standards: []
+  response_kwargs: {}
+  workflow_id: esp-pump-hydraulics
+  content_fingerprint: dcf71a80f0fa1d125d8a606f9ecbdf506282c8584aea5fdedc7202617fa18cb2
+  input_template_sha256: 3709f10bdb90e42b7759ad3cf2b6ce05130bf1d963a0edda4019c6302a6d0fc8
+  content_fingerprint_scheme: ast-v2

@@ -31,12 +31,21 @@ def point(q, **changes):
     return WellTestPoint(**values)
 
 
+@pytest.mark.parametrize("rate_tolerance", [0.05, 0.10])
+def test_inclusive_pi_tolerance(rate_tolerance):
+    thresholds = TriageThresholds(0.05, rate_tolerance, 0.05, 0.10, 2.0, 50.0, 50.0)
+    result = pre_stimulation_triage(point(950), point(1000), ROCK, thresholds)
+    assert result.cause is TriageCause.NO_DECLINE
+
+
 def test_valid_records_still_reach_the_skin_step():
     result = pre_stimulation_triage(point(800.0), point(1000.0), ROCK, THRESHOLDS)
     assert result.cause is TriageCause.SKIN_DAMAGE and result.step == 5
 
 
 @pytest.mark.parametrize("changes,match", [
+    ({"stabilised": "false"}, "stabilised"),
+    ({"stabilised": math.nan}, "stabilised"),
     ({"choke_64ths": math.nan}, "choke_64ths"),
     ({"choke_64ths": math.inf}, "choke_64ths"),
     ({"choke_64ths": -5.0}, "choke_64ths"),

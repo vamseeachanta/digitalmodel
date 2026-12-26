@@ -32,15 +32,13 @@ Accepted inputs (each checked with ``digitalmodel.common.validate``; booleans,
 None, complex, time values, masked values and text raise TypeError): ``sg``,
 ``d``, ``e_d``, ``L``, ``p_hf`` real, finite and positive, ``e_d < 0.5``; ``q``
 real, finite and non-negative; ``theta`` finite with ``|theta| < 90``;
-``T_hf``, ``T_wf`` finite with Tpr > 0.92 at the colder end (the refusal names
-it; a Tpr within 1e-9 of 0.92 counts as on the limit and is refused);
+``T_hf``, ``T_wf`` finite with 1.1 <= Tpr <= 2.0 at both ends;
 ``degrees_per_radian`` None or real, finite and positive. A result is refused
 (ValueError) when Brill-Beggs z is not positive at a node the answer uses (the
 mean state for average T-z; wellhead, mid-depth and bottom for
 Cullender-Smith), or when the answer does not satisfy its own equation: the
 average T-z residual within ``1e-9 p_wf^2``, each Cullender-Smith step within
-``1e-9 * 18.75 sg L + 1e-11 p_lo |I_lo + I_up|``. Bisection may probe
-pressures where z <= 0 on its way.
+``1e-9 * 18.75 sg L + 1e-11 p_lo |I_lo + I_up|``. The same z check applies during bisection.
 The legacy workbook converts degrees with ``theta/57.3``; the default here is
 exact radians. Pass ``degrees_per_radian=57.3`` to reproduce the workbook to
 the last digit (for theta = 20 deg the bottom pressure moves by about 2e-6
@@ -59,6 +57,7 @@ from dataclasses import dataclass
 import math
 
 from digitalmodel.common.validate import finite, positive
+from digitalmodel.production_engineering.gas_pvt import z_brill_beggs as _z_brill_beggs
 
 __all__ = [
     "AverageTzResult",
@@ -68,31 +67,11 @@ __all__ = [
 ]
 
 _RANKINE = 460.0
-_TPR_MIN = 0.92
-
-
-def _tpr_ok(t: float) -> bool:
-    """Brill-Beggs range ``Tpr > 0.92``; a value within 1e-9 of 0.92 counts as on it."""
-    return t > _TPR_MIN and not math.isclose(t, _TPR_MIN, rel_tol=1e-9)
 
 
 def _standing_pseudo_criticals(sg: float) -> tuple[float, float]:
     """Return (Ppc psia, Tpc degR), Standing (1977)."""
     return 677.0 + 15.0 * sg - 37.5 * sg * sg, 168.0 + 325.0 * sg - 12.5 * sg * sg
-
-
-def _z_brill_beggs(T_R: float, p_psia: float, Tpc: float, Ppc: float) -> float:
-    """Brill-Beggs (1974) explicit z-factor; refuses ``Tpr <= 0.92``."""
-    t = T_R / Tpc
-    pr = p_psia / Ppc
-    if not _tpr_ok(t):
-        raise ValueError(f"Brill-Beggs z needs Tpr > 0.92, got {t:.4f}")
-    a = 1.39 * math.sqrt(t - 0.92) - 0.36 * t - 0.101
-    b = ((0.62 - 0.23 * t) * pr + (0.066 / (t - 0.86) - 0.037) * pr * pr
-         + 0.32 * pr ** 6 / 10.0 ** (9.0 * (t - 1.0)))
-    c = 0.132 - 0.32 * math.log10(t)
-    d = 10.0 ** (0.3106 - 0.49 * t + 0.1824 * t * t)
-    return a + (1.0 - a) * math.exp(-b) + c * pr ** d
 
 
 def _moody_fully_rough(e_d: float) -> float:
@@ -139,13 +118,13 @@ def _common(sg, d, e_d, L, theta, p_hf, T_hf, T_wf, q, degrees_per_radian):
     rad = math.radians(theta) if degrees_per_radian is None else theta / positive(
         "degrees_per_radian", degrees_per_radian)
     Ppc, Tpc = _standing_pseudo_criticals(sg)
-    # The linear temperature profile reaches both ends; name the colder one.
-    name, T_cold = ("T_wf", T_wf) if T_wf < T_hf else ("T_hf", T_hf)
-    t_cold = (T_cold + _RANKINE) / Tpc
-    if not _tpr_ok(t_cold):
-        raise ValueError(
-            f"Brill-Beggs z needs Tpr > 0.92 along the tubing; at {name} = {T_cold!r} degF "
-            f"Tpr = {t_cold:.4f} (Tpc = {Tpc:.4f} degR)")
+    # The temperature profile is linear, so its extrema are at the ends.
+    for name, temp in (("T_hf", T_hf), ("T_wf", T_wf)):
+        tpr = (temp + _RANKINE) / Tpc
+        if not 1.1 <= tpr <= 2.0:
+            raise ValueError(
+                f"Brill-Beggs z needs 1.1 <= Tpr <= 2.0 along the tubing; at {name} = "
+                f"{temp!r} degF Tpr = {tpr:.4f} (Tpc = {Tpc:.4f} degR)")
     return sg, d, L, p_hf, q, T_hf, T_wf, math.cos(rad), Ppc, Tpc, _moody_fully_rough(e_d)
 
 

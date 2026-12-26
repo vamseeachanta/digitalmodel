@@ -67,7 +67,7 @@ class ProductionTestRecord:
     """
     A single production well test record.
 
-    All rates are at stock-tank conditions. Pressures at wellhead.
+    All rates are at stock-tank conditions. All pressures are absolute (psia).
     """
 
     well_id: str
@@ -124,6 +124,8 @@ _NONNEGATIVE_FIELDS = (
     "oil_rate_bopd",
     "gas_rate_mscfd",
     "water_rate_bwpd",
+    "flowing_wellhead_pressure_psi",
+    "separator_pressure_psi",
 )
 _OPTIONAL_NONNEGATIVE_FIELDS = (
     "rate_start_bopd",
@@ -131,7 +133,6 @@ _OPTIONAL_NONNEGATIVE_FIELDS = (
     "gas_lift_rate_start_mscfd",
     "gas_lift_rate_end_mscfd",
 )
-_FINITE_FIELDS = ("flowing_wellhead_pressure_psi", "separator_pressure_psi")
 
 
 def _number(name: str, value: object) -> float:
@@ -147,7 +148,7 @@ def validate_test_record(test: ProductionTestRecord) -> None:
     """Refuse a record that the five criteria cannot score as a measurement.
 
     Durations and rates are finite and nonnegative; the flowing wellhead and
-    separator pressures are finite; a static wellhead pressure, when given, is
+    separator pressures are finite and nonnegative; a static wellhead pressure, when given, is
     finite and positive (it divides the drawdown). Raises ``ValueError`` that
     names the field (review findings F16 and F17, #7109).
     """
@@ -160,8 +161,6 @@ def validate_test_record(test: ProductionTestRecord) -> None:
         value = getattr(test, name)
         if value is not None and _number(name, value) < 0:
             raise ValueError(f"{name} must be nonnegative, got {value!r}")
-    for name in _FINITE_FIELDS:
-        _number(name, getattr(test, name))
     static = test.static_wellhead_pressure_psi
     if static is not None and _number("static_wellhead_pressure_psi", static) <= 0:
         raise ValueError(

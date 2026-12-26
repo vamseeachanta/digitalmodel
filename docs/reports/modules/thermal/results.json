@@ -2,7 +2,8 @@
   "cold_plate": {
     "f12_negative_power": "ValueError: power_w must be >= 0, got -700.0",
     "f12_source_larger_than_plate": "ValueError: source radius a = 0.03 exceeds plate radius b = 0.02",
-    "f13_high_flow_re": 3070.987654320988,
+    "f13_high_flow_re": 3070.9876543209875,
+    "f13_refusal": "ValueError: laminar channel correlations require Reynolds number below 2300",
     "flow_sweep": [
       {
         "dp_pa": 172.16573799232683,

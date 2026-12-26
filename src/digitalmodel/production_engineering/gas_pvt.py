@@ -66,6 +66,8 @@ def _check_gas(sg: float, y_n2: float, y_co2: float, y_h2s: float) -> None:
     _fraction("y_n2", y_n2)
     _fraction("y_co2", y_co2)
     _fraction("y_h2s", y_h2s)
+    if math.fsum((y_n2, y_co2, y_h2s)) > 1.0:
+        raise ValueError("combined nonhydrocarbon mole fractions exceed unity")
 
 
 def _reduced(
@@ -168,9 +170,10 @@ def z_hall_yarborough(
 def brill_beggs_coefficients(
     Tpr: float, Ppr: float
 ) -> tuple[float, float, float, float]:
-    """Brill-Beggs intermediates ``A, B, C, D`` (base-10 logs). Valid for Tpr > 0.92."""
-    if not Tpr > 0.92:
-        raise ValueError(f"Tpr must exceed 0.92 for Brill-Beggs, got {Tpr!r}")
+    """Brill-Beggs intermediates ``A, B, C, D`` (base-10 logs). Screened at 1.1 <= Tpr <= 2.0."""
+    # Restrict the screen to the gas range, away from the near-critical pole.
+    if not 1.1 <= Tpr <= 2.0:
+        raise ValueError(f"Tpr must be in [1.1, 2.0] for Brill-Beggs, got {Tpr!r}")
     _positive("Ppr", Ppr)
     a = 1.39 * (Tpr - 0.92) ** 0.5 - 0.36 * Tpr - 0.101
     b = (
@@ -186,11 +189,14 @@ def brill_beggs_coefficients(
 def z_brill_beggs(T_R: float, p_psia: float, Tpc_R: float, Ppc_psia: float) -> float:
     """Brill-Beggs z factor, ``z = A + (1 - A)*exp(-B) + C*Ppr^D``.
 
-    ``T_R`` in degR, ``p_psia`` in psia. Raises ``ValueError`` for Tpr <= 0.92.
+    ``T_R`` in degR, ``p_psia`` in psia. Raises ``ValueError`` outside the screened Tpr range or for nonpositive z.
     """
     tpr, ppr = _reduced(T_R, p_psia, Tpc_R, Ppc_psia)
     a, b, c, d = brill_beggs_coefficients(tpr, ppr)
-    return a + (1.0 - a) * math.exp(-b) + c * ppr**d
+    z = a + (1.0 - a) * math.exp(-b) + c * ppr**d
+    if not math.isfinite(z) or z <= 0:
+        raise ValueError("Brill-Beggs z must be finite and positive")
+    return z
 
 
 def gas_density_lbm_ft3(sg: float, p_psia: float, z: float, T_R: float) -> float:

@@ -87,6 +87,13 @@ UFC_TABLE_9_3: dict[str, dict[str, tuple[tuple[float, float], ...]]] = {
     "extra": {"wet": ((0.3, 2500.0), (0.3, 3600.0), (0.5, 3000.0)),
               "dry": ((0.3, 3500.0), (0.3, 4600.0), (0.5, 4000.0))},
 }
+# Change 6, Table 9-3. Minimum K by ceiling band. None means that the
+# minimum has not been established for this screen.
+UFC_MIN_K = {
+    "light": (None, None, None),
+    "ordinary": (8.0, None, None),
+    "extra": (None, None, None),
+}
 # UFC 3-600-01 Table 9-4: hose gpm (ceilings <= 60 ft) and duration min.
 UFC_TABLE_9_4: dict[str, tuple[float, float]] = {
     "light": (250.0, 60.0), "ordinary": (250.0, 60.0), "extra": (500.0, 90.0),
@@ -237,6 +244,8 @@ def fire_water_demand_screen(
 
     if sprinkler_flow_gpm is not None:
         q_s = _number("sprinkler_flow_gpm", sprinkler_flow_gpm)
+        if q_s < density * area and not math.isclose(q_s, density * area, rel_tol=1e-12):
+            raise ValueError("sprinkler_flow_gpm is below the selected density times design area")
         warnings.append("Sprinkler flow taken from the user's hydraulic calculation")
     else:
         q_s = density * area * overage
@@ -270,6 +279,12 @@ def fire_water_demand_screen(
         raise ValueError("give sprinkler_k and sprinkler_coverage_ft2 together")
     if sprinkler_k is not None:
         k = _number("sprinkler_k", sprinkler_k)
+        if criteria == "ufc_3_600_01":
+            minimum = UFC_MIN_K[group][band]
+            if minimum is None:
+                warnings.append("Minimum sprinkler K for this UFC band is not established")
+            elif k < minimum:
+                raise ValueError(f"sprinkler_k must be at least {minimum} for this UFC band")
         cov = _number("sprinkler_coverage_ft2", sprinkler_coverage_ft2)
         p_end = (density * cov / k) ** 2
         result["end_sprinkler_flow_gpm"] = density * cov

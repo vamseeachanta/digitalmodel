@@ -45,15 +45,15 @@ detector = NonlinearityDetector()
 
 def test_valid_clean_record_still_has_no_flags():
     # 12 h >= 2 x 4 h; GOR 1000 scf/bbl; watercut 100/1100 = 0.091;
-    # separator ratio 200/800 = 0.25 <= 0.528.
-    assert detector.detect(_record()) == []
+    # separator ratio 500/800 = 0.625 > 0.528.
+    assert detector.detect(_record(separator_pressure_psi=500)) == []
 
 
 def test_valid_record_still_flags_each_condition():
     flags = detector.detect(_record(
         well_type=WellType.GAS_LIFT, duration_hours=10.0,
         oil_rate_bopd=100.0, gas_rate_mscfd=10.0, water_rate_bwpd=900.0,
-        separator_pressure_psi=700.0,
+        separator_pressure_psi=200.0,
         gas_lift_rate_start_mscfd=700.0, gas_lift_rate_end_mscfd=1300.0))
     assert flags == [
         NonlinearityFlag.TRANSIENT_FLOW,
@@ -93,8 +93,7 @@ def test_infinite_gas_lift_rate_is_refused():
 
 
 def test_negative_flowing_pressure_is_refused():
-    # validate_test_record only requires a finite FWHP; the detector divides
-    # by it, so a value at or below 0 psi is refused here.
+    # The shared validator rejects negative absolute pressures.
     with pytest.raises(ValueError, match="flowing_wellhead_pressure_psi"):
         detector.detect(_record(flowing_wellhead_pressure_psi=-800.0))
 

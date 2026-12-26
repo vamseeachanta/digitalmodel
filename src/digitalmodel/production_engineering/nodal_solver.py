@@ -28,6 +28,8 @@ from typing import Optional, Protocol
 
 from scipy.optimize import brentq
 
+from digitalmodel.common.validate import in_range, positive
+
 from digitalmodel.production_engineering.vlp_correlations import (
     FlowConditions,
     FluidProperties,
@@ -56,6 +58,7 @@ _QUALITY_BOUNDS: dict[ConfidenceBound, float] = {
 def _classify_confidence(quality_score: Optional[float]) -> ConfidenceBound:
     if quality_score is None:
         return ConfidenceBound.AMBER
+    quality_score = in_range("test_quality_score", quality_score, 0, 100)
     if quality_score >= 80:
         return ConfidenceBound.GREEN
     if quality_score >= 50:
@@ -140,7 +143,7 @@ class NodalSolver:
 
         def vlp_pwf(q: float) -> float:
             flow = FlowConditions(
-                q_l_bopd=max(1.0, q),
+                q_l_bopd=q,
                 watercut=watercut,
                 gor_scf_per_bbl=gor_scf_per_bbl,
             )
@@ -160,7 +163,7 @@ class NodalSolver:
             residual, q_search_max_bopd, ipr
         )
 
-        q_op = brentq(residual, q_low, q_high, xtol=0.1, maxiter=100)
+        q_op = brentq(residual, q_low, q_high, xtol=1e-10, maxiter=100)
         pwf_op = vlp_pwf(q_op)
 
         confidence = _classify_confidence(test_quality_score)
@@ -184,10 +187,10 @@ class NodalSolver:
         IPR > VLP at low q (reservoir pressure > backpressure required).
         IPR < VLP at high q (reservoir depleted below what VLP needs).
         """
-        q_low = 0.1  # avoid zero exactly
-        # Scan upward until residual turns negative
-        q_high = min(q_search_max, ipr.flow_rate(0.0) * 1.1)
-        q_high = max(q_high, 10.0)
+        ceiling = positive("q_search_max_bopd", q_search_max)
+        q_high = min(ceiling, ipr.flow_rate(0.0) * 1.1)
+        # Use the flowing limit. Exactly zero gives a static, gas-free column.
+        q_low = min(1e-10, q_high / 2)
 
         # Verify bracket validity
         r_low = residual_fn(q_low)
