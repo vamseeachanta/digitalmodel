@@ -17,8 +17,9 @@ restated in the OrcaFlex help topic "Seabed nonlinear soil model theory"::
 penetration mode. The uplift, suction-decay and repenetration modes
 (Eqs (2), (5) to (14), the degradation under cyclic touchdown contact) and
 the soil extra buoyancy force (Eq (15)) are given per mode further down,
-with the caller carrying the model state; mode switching over a time
-history is not implemented.
+with the caller carrying the model state, and
+:func:`penetration_history_response` switches modes over a penetration
+history (pp. 2-3, Figure 1).
 The paper gives typical, not default, values (p. 5: (a, b) from (5, 0.2)
 to (6.5, 0.3), rounded (6, 0.25); Kmax 150 to 250 for soft clay, p. 4), so
 the caller gives a, b and Kmax with their source. The normalised secant
@@ -156,8 +157,8 @@ def initial_penetration_curve(
 # z0 and P0 at the start of the current mode, zmax (largest ever penetration),
 # zP=0 (largest penetration at which suction has started during uplift) and,
 # for repenetration from a positive resistance, z* (penetration when the
-# preceding uplift started). Mode switching and state tracking over a time
-# history are not implemented here.
+# preceding uplift started). penetration_history_response, at the end,
+# switches modes and carries the state over a penetration history.
 
 CYCLIC_REFERENCE = (
     "Randolph and Quiggin (2009), OMAE2009-79259, Eqs (2), (5)-(14): uplift, "
@@ -358,3 +359,170 @@ def soil_extra_buoyancy_kn_per_m(
     else:
         area = r * r * math.acos((r - z) / r) - (r - z) * math.sqrt(max(0.0, 2.0 * r * z - z * z))
     return fb * area * (rho_soil - rho_sea) * g / 1000.0
+
+
+# --- Mode switching over a penetration history (pp. 2-3, Figure 1) ---
+
+HISTORY_REFERENCE = (
+    "Randolph and Quiggin (2009), OMAE2009-79259, Penetration Modes and Figure 1, "
+    "pp. 2-3: mode switching; Eqs (1)-(14) per mode"
+)
+NOT_IN_CONTACT = "not_in_contact"
+INITIAL_PENETRATION = "initial_penetration"
+UPLIFT = "uplift"
+REPENETRATION = "repenetration"
+_ROOT_ITERATIONS = 200
+
+
+def _suction_start_in_step(uplift_args: dict, z_upper: float, z_lower: float) -> float:
+    """Penetration in (z_lower, z_upper] where the unbounded uplift resistance is 0.
+
+    The unbounded resistance, Eqs (5)-(7), does not depend on zP=0; bisection
+    to the float resolution of the step.
+    """
+    def unbounded(z):
+        return uplift_resistance_kn_per_m(penetration_m=z, **uplift_args)["unbounded_kn_per_m"]
+
+    hi, lo = z_upper, z_lower  # unbounded(hi) >= 0 > unbounded(lo)
+    for _ in range(_ROOT_ITERATIONS):
+        mid = 0.5 * (hi + lo)
+        if mid in (hi, lo):
+            break
+        if unbounded(mid) >= 0.0:
+            hi = mid
+        else:
+            lo = mid
+    return 0.5 * (hi + lo)
+
+
+def penetration_history_response(
+    *, penetrations_m: object, contact_diameter_m: float, su_mudline_kpa: float,
+    su_gradient_kpa_per_m: float, a: float, b: float, k_max: float, f_suc: float,
+    lambda_suc: float, lambda_rep: float,
+) -> dict:
+    """Seabed resistance of one pipe element over a penetration history [kN/m].
+
+    Mode switching of Randolph and Quiggin (2009), pp. 2-3 and Figure 1. The
+    first entry is the static position: Initial Penetration if the
+    penetration is positive, Not In Contact otherwise. Then, step by step:
+    Not In Contact goes to Initial Penetration at the first positive
+    penetration and to Repenetration at any later contact; Initial
+    Penetration and Repenetration go to Uplift when the penetration
+    decreases; Uplift goes to Not In Contact when the penetration falls to
+    zero or below and to Repenetration when it increases. An unchanged
+    penetration keeps the mode. Each new episode starts at the previous
+    step's penetration and resistance (z0, P0); z* is the start of the
+    latest uplift.
+
+    The state is carried as the paper defines it (p. 2): zmax is the largest
+    penetration so far, and zP=0 the largest penetration at which suction
+    has started during uplift, located inside the step where the unbounded
+    uplift resistance crosses zero. Repenetration before any suction has
+    started is refused, because Eq (14) needs zP=0 and the paper defines it
+    only after suction has started (not established). zP=0 is found from
+    the signs of the unbounded resistance at the two ends of a step, so a
+    step that passes into suction and out again, or lifts off in one step,
+    does not record it: steps should be small against D/Kmax.
+
+    ``penetrations_m`` is a non-empty array of finite values (negative
+    means above the mudline). The soil extra buoyancy, Eq (15), is not
+    included; :func:`soil_extra_buoyancy_kn_per_m` gives it per step.
+    Returns per-step arrays of penetration, resistance, zmax and zP=0 (NaN
+    before suction has started) and the list of modes.
+    """
+    try:
+        z_hist = validate.finite_values("penetrations_m", penetrations_m).ravel()
+    except (TypeError, ValueError) as exc:
+        raise SeabedSoilModelError(str(exc)) from exc
+    if z_hist.size == 0:
+        raise SeabedSoilModelError("penetrations_m must hold at least one value")
+    soil = dict(contact_diameter_m=contact_diameter_m, su_mudline_kpa=su_mudline_kpa,
+                su_gradient_kpa_per_m=su_gradient_kpa_per_m, a=a, b=b)
+    _soil(contact_diameter_m, su_mudline_kpa, su_gradient_kpa_per_m)
+    k_max = _checked(validate.positive, "k_max", k_max)
+    f_suc = _fraction("f_suc", f_suc)
+    lambda_suc = _checked(validate.positive, "lambda_suc", lambda_suc)
+    lambda_rep = _checked(validate.non_negative, "lambda_rep", lambda_rep)
+
+    n = z_hist.size
+    modes: list[str] = []
+    resistance = np.zeros(n)
+    z_max_hist = np.zeros(n)
+    z_p0_hist = np.full(n, np.nan)
+
+    mode = None
+    contacted = False
+    z_max = 0.0
+    z_p0 = None
+    z0 = p0 = z_star = 0.0
+    z_prev = p_prev = 0.0
+
+    def ip(z):
+        return initial_penetration_resistance_kn_per_m(penetration_m=z, k_max=k_max, **soil)
+
+    for i, z in enumerate(float(v) for v in z_hist):
+        try:
+            if mode is None:  # static position
+                mode = INITIAL_PENETRATION if z > 0.0 else NOT_IN_CONTACT
+            elif mode == NOT_IN_CONTACT:
+                if z > 0.0:
+                    mode = REPENETRATION if contacted else INITIAL_PENETRATION
+                    z0, p0 = 0.0, 0.0
+            elif mode in (INITIAL_PENETRATION, REPENETRATION):
+                if z < z_prev:
+                    mode = UPLIFT
+                    z0 = z_star = z_prev
+                    p0 = p_prev
+            elif mode == UPLIFT and z > z_prev:
+                mode = REPENETRATION
+                z0, p0 = z_prev, p_prev
+            if mode == UPLIFT and z <= 0.0:
+                mode = NOT_IN_CONTACT
+
+            if mode == NOT_IN_CONTACT:
+                p = 0.0
+            elif mode == INITIAL_PENETRATION:
+                contacted = True
+                z_max = max(z_max, z)
+                p = ip(z)
+            elif mode == UPLIFT:
+                args = dict(start_penetration_m=z0, start_resistance_kn_per_m=p0,
+                            max_penetration_m=z_max, suction_start_penetration_m=z_max,
+                            k_max=k_max, f_suc=f_suc, lambda_suc=lambda_suc, **soil)
+                upper = uplift_resistance_kn_per_m(penetration_m=z_prev, **args)
+                here = uplift_resistance_kn_per_m(penetration_m=z, **args)
+                if here["unbounded_kn_per_m"] < 0.0 <= upper["unbounded_kn_per_m"]:
+                    start = _suction_start_in_step(args, z_prev, z)
+                    z_p0 = start if z_p0 is None else max(z_p0, start)
+                args["suction_start_penetration_m"] = z_p0
+                p = uplift_resistance_kn_per_m(penetration_m=z, **args)["resistance_kn_per_m"]
+            else:  # REPENETRATION
+                if z_p0 is None:
+                    raise SeabedSoilModelError(
+                        "repenetration before any suction has started: zP=0 and so "
+                        "Eq (14) are not established")
+                contacted = True
+                p = repenetration_resistance_kn_per_m(
+                    penetration_m=z, start_penetration_m=z0, start_resistance_kn_per_m=p0,
+                    uplift_start_penetration_m=z_star, max_penetration_m=z_max,
+                    suction_start_penetration_m=z_p0, k_max=k_max, lambda_suc=lambda_suc,
+                    lambda_rep=lambda_rep, **soil)["resistance_kn_per_m"]
+                z_max = max(z_max, z)
+        except SeabedSoilModelError as exc:
+            raise SeabedSoilModelError(f"step {i} (penetration {z!r} m): {exc}") from exc
+        modes.append(mode)
+        resistance[i] = p
+        z_max_hist[i] = z_max
+        if z_p0 is not None:
+            z_p0_hist[i] = z_p0
+        z_prev, p_prev = z, p
+
+    return {
+        "penetration_m": z_hist,
+        "mode": modes,
+        "resistance_kn_per_m": resistance,
+        "max_penetration_m": z_max_hist,
+        "suction_start_penetration_m": z_p0_hist,
+        "reference": HISTORY_REFERENCE,
+        "note": "soil extra buoyancy (Eq 15) excluded",
+    }
