@@ -2,7 +2,7 @@
 # Licensed under the MIT License. See LICENSE file for details.
 
 """Hand-calculation oracle and delivery-integrity checks for the economics
-module report (#8241). Expected values are the closed forms H1 to H4 of the
+module report (#8241). Expected values are the closed forms H1 to H7 of the
 report, section 5, never builder output."""
 
 import hashlib
@@ -57,13 +57,49 @@ def assert_oracle(data):
         t = r["wall_thickness_m"]
         close(r["steel_mass_kg"], pi * t * (1 - t) * 24000)
         close(r["total_cost"], 2 * pi * t * (1 - t) * 24000 + 72 * pi + 100)
+    assert_lng_oracle(data["lng"])
+
+
+def lng_close(actual, expected):
+    # The fit is exact in real arithmetic; least squares leaves rounding only.
+    assert actual == pytest.approx(expected, rel=1e-9, abs=0)
+
+
+def assert_lng_oracle(g):
+    # H5: the chosen coefficients come back from the exact synthetic class.
+    assert g["n"] == 10 and g["max_abs_residual_below_1e-9"] is True
+    lng_close(g["base_usd_per_tpa"], 1000.0)
+    for name, value in {"brownfield": 0.75, "floating": 1.25, "integrated_upstream": 1.5,
+                        "scope_unknown": 0.9, "australia": 2.0, "other_region": 1.6}.items():
+        lng_close(g["multipliers"][name], value)
+    lng_close(g["scale_exponent"], 0.75)
+    assert g["excluded"] == {
+        "x01": "EPC contract only, not comparable with plant cost",
+        "x02": "no USD cost at FID",
+        "x03": "development type not stated",
+    }
+    # H6: 1000 USD/tpa x 10 mtpa; 20 mtpa at 2 ** -0.25.
+    lng_close(g["typical"]["total_usd_bn"], 10.0)
+    lng_close(g["four_trains"]["usd_per_tpa"], 1000 * 2 ** -0.25)
+    lng_close(g["four_trains"]["total_usd_bn"], 20 * 2 ** -0.25)
+    # H7: growth 0, 10, 20, 30, 40 %; linear quantiles.
+    o = g["overrun"]
+    assert o["n"] == 5
+    for k, v in {"P10": 4.0, "P50": 20.0, "P80": 32.0, "P90": 36.0}.items():
+        close(o["quantiles"][k], v)
+    close(o["mean_pct"], 20.0)
+    close(o["share_over_budget"], 0.8)
+    for k, v in {"P10": 10.4, "P50": 12.0, "P80": 13.2, "P90": 13.6}.items():
+        lng_close(g["at_completion_usd_bn"][k], v)
 
 
 def test_rendered_hand_values():
     assert f"{2160 * pi:,.3f}" == "6,785.840"
     assert f"{4418.4 * pi + 3974:,.3f}" == "17,854.813"
+    assert f"{20 * 2 ** -0.25:,.3f}" == "16.818"
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "6,785.840 kg" in text and "17,854.813 USD" in text
+    assert "10.000 USD bn" in text and "16.818" in text
 
 
 def test_committed_results_match_hand_calculation():
@@ -79,6 +115,23 @@ def test_wrong_value_fails_oracle():
     data["capex"]["breakdown"]["installation"] = 2000.0
     with pytest.raises(AssertionError):
         assert_oracle(data)
+
+
+def test_wrong_lng_value_fails_oracle():
+    data = builder().calculate()
+    data["lng"]["scale_exponent"] = 0.8
+    with pytest.raises(AssertionError):
+        assert_lng_oracle(data["lng"])
+
+
+def test_unescalated_fit_fails_lng_oracle(monkeypatch):
+    """Row s02 is stored below its 2026 cost; skipping escalation moves m."""
+    from digitalmodel.economics import lng_terminal_cost as lc
+
+    fit = lc.fit_unit_cost_model
+    monkeypatch.setattr(lc, "fit_unit_cost_model", lambda p, **k: fit(p, escalate=False))
+    with pytest.raises(AssertionError):
+        assert_lng_oracle(builder().calculate_lng())
 
 
 def test_rebuild_is_byte_identical(tmp_path):
@@ -109,7 +162,7 @@ def test_report_names_every_package_module():
     modules = sorted(p.stem for p in (ROOT / "src/digitalmodel/economics").glob("*.py") if p.stem != "__init__")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert f"holds {words[len(modules)]} modules" in text
-    assert f"the other {words[len(modules) - 1]} modules" in text
+    assert f"the other {words[len(modules) - 2]} modules" in text
     for name in modules:
         assert f"<code>{name}</code>" in text, name
     assert ("<code>energy_tech_screen</code>, <code>interconnection_queue_screen</code> "

@@ -10,8 +10,13 @@
     "revision": "B"
   },
   {
-    "change": "Review fix F2 (#6749): the batch-processor converters need an explicit tension-stress table and refuse tension ranges outside it instead of clamping. No finding stays open.",
+    "change": "Open finding F2 linked to issue #6749; the ASTM E1049 reference names the 2017 edition with its historical status, and its clause number is marked assumed (not confirmed against the standard text).",
     "date": "2026-12-25",
     "revision": "C"
+  },
+  {
+    "change": "Review fix F2 (#6749): the batch-processor converters need an explicit tension-stress table and refuse tension ranges outside it instead of clamping. No finding stays open.",
+    "date": "2026-12-25",
+    "revision": "D"
   }
 ]

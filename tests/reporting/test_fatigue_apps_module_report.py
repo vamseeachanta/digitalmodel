@@ -109,7 +109,7 @@ def test_page_records_f2_as_corrected_not_open():
     assert "No finding is open." in page
     assert "F2 should be closed" not in page
     history = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert [row["revision"] for row in history] == ["A", "B", "C"]
+    assert [row["revision"] for row in history] == ["A", "B", "C", "D"]
 
 
 def test_docs_index_row_records_f2_as_fixed():
@@ -122,3 +122,21 @@ def test_docs_index_row_records_f2_as_fixed():
     assert "open finding F2" not in rows[0]  # main's row after #6750
     assert "F3 (SCF location, unit and extrapolation checks)" in rows[0]
     assert "no open finding" in rows[0]
+
+
+def test_rainflow_reference_names_the_edition_once():
+    # #6753 r2 note: "rainflow counting" was repeated, and the 2017 edition's status was not given.
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    item = html.split("<li>[R] ", 1)[1].split("</li>", 1)[0]
+    assert item.count("rainflow counting") == 1
+    assert "E1049-85 (reapproved 2017)" in item and "5.4.4 is assumed" in item
+    assert "historical" in item and "E1049-85(2023) as active" in item
+
+
+def test_f3_is_corrected_and_f2_links_its_issue():
+    # #6753 r3 point 1: after #6854 the report shall not call F3 open or #6750 unresolved.
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "F3 (corrected, #6750)" in html and "F3 (open" not in html
+    assert '<a href="https://github.com/vamseeachanta/digitalmodel/issues/6749">F2 (corrected, #6749)</a>' in html
+    revisions = [c["revision"] for c in json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))]
+    assert revisions == ["A", "B", "C", "D"]

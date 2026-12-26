@@ -653,3 +653,34 @@ def test_reference_value_is_unchanged(entry):
         f"{entry['path']} returned {entry['output']} = {got!r}, pinned {entry['expected']!r} "
         f"({entry['source']}). The MCP tool {entry['tool']} ports it."
     )
+
+
+# Source readings and clause attributions that no official source has yet
+# confirmed. Each must say so in its source note (the after-merge read of #8508).
+ASSUMED_ATTRIBUTIONS = {
+    "digitalmodel.geotechnical.suction_caisson_installation.suction_caisson_installation": [
+        "DNV-RP-E303 (2005) Eqs. (A-1) and (A-2) (assumed; clauses not independently confirmed)",
+    ],
+    "digitalmodel.structural.equipment_support.equipment_support_load_screen": [
+        "ASCE 7-16 Eq. 13.3-3, assumed pending confirmation",
+        "per beam, by 12.4.2.3 (5) (assumed pending confirmation)",
+    ],
+    "digitalmodel.tug.rom31_speed_thrust.ahead_thrust_at_speed": [
+        "99.7 % at zero speed and 92.1 % at 25 % speed (readings assumed pending confirmation)",
+    ],
+    "digitalmodel.tug.rom31_bollard_pull.bollard_pull_from_brake_power": [
+        "500-2000 CV band, K_PF mid 10.5 (band and midpoint assumed pending confirmation)",
+    ],
+    "digitalmodel.tug.rom31_beam_coefficients.beam_coefficients": [
+        "C_CT 1.00 in deep water (ROM 3.1-99 Table 4.2, p. 133-135; reading assumed pending confirmation)",
+    ],
+}
+
+
+@pytest.mark.contracts
+@pytest.mark.parametrize("path", sorted(ASSUMED_ATTRIBUTIONS))
+def test_unconfirmed_source_readings_are_marked_assumed(path):
+    sources = [e["source"] for e in ENTRIES if e["path"] == path]
+    assert len(sources) == 1, f"{path} must appear once in the table"
+    missing = [m for m in ASSUMED_ATTRIBUTIONS[path] if m not in sources[0]]
+    assert missing == [], f"{path} source note lacks the assumed marking: {missing}"

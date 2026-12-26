@@ -370,6 +370,23 @@ CHANGES = [{
         "assignment and use. It accepts zero-dimensional numeric arrays and "
         "refuses booleans, numeric text and non-scalar arrays."
     ),
+}, {
+    "revision": "AE", "date": "2026-12-26",
+    "change": (
+        "States the sea state of the revision H trade space. Its governing "
+        "margins are for the operational sea state only (Hs 3 m, Tp 10 s); "
+        "revision C screened the spar against Tp 10 s and Tp 14 s, so the two "
+        "margins are not comparable. results.json now records the load case "
+        "in inputs.tradespace and tradespace.load_case. No value changes."
+    ),
+}, {
+    "revision": "AF", "date": "2026-12-26",
+    "change": (
+        "Adds the OC3 spar builder oc3_orcaflex_spec and its member drag integral (H31). "
+        "F46 covers invalid density, drag coefficients and member geometry. Joint "
+        "elevations may be negative. F47 covers invalid AddBLin and AddCLin entries. "
+        "The builders reject invalid inputs with ValueError and retain the packaged results."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/economics.py",
@@ -423,6 +440,11 @@ SOURCES = [
     "tests/floating_wind/test_platform_cases_builder_7105.py",
     f"{PACKAGE}/iea15_mass_basis.py",
     "tests/floating_wind/test_iea15_mass_basis_disposition_7105.py",
+    f"{PACKAGE}/oc3_orcaflex_spec.py",
+    f"{PACKAGE}/iea15_orcaflex_spec.py",
+    "docs/domains/orcaflex/wind/fowt-oc3-hywind/basis.yml",
+    "docs/domains/orcaflex/wind/fowt-oc3-hywind/generator_data.yml",
+    "tests/floating_wind/test_oc3_spec_inputs_7105.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -440,6 +462,8 @@ INVENTORY = {
     "base_case": ("-", "The packaged public base case, 15 MW x 33."),
 }
 # [H] synthetic inputs, chosen for clean hand arithmetic; not a project or a cost estimate.
+OPERATIONAL_CASE = {"name": "operational", "hs_m": 3.0, "tp_s": 10.0, "steady_load_kN": 1500.0}
+SEVERE_CASE = {"name": "severe", "hs_m": 8.0, "tp_s": 14.0, "steady_load_kN": 2000.0}
 INPUTS = {
     "synthetic": {
         "name": "synthetic_100MW", "turbine_rating_mw": 10.0, "turbine_count": 10, "capacity_factor": 0.4,
@@ -460,8 +484,7 @@ INPUTS = {
     # Revision C. Synthetic spar and sea states, chosen for hand arithmetic; the
     # topside is the module's IEA 15 MW reference (IEA_15MW_RNA).
     "spar": {"diameter": 15.0, "draft": 120.0, "steel_mass_t": 3000.0},
-    "load_cases": [{"name": "operational", "hs_m": 3.0, "tp_s": 10.0, "steady_load_kN": 1500.0},
-                   {"name": "severe", "hs_m": 8.0, "tp_s": 14.0, "steady_load_kN": 2000.0}],
+    "load_cases": [dict(OPERATIONAL_CASE), dict(SEVERE_CASE)],
     "criteria": {"mooring_stiffness_kN_per_m": 100.0, "max_offset_m": 30.0},
     # Revision D. Synthetic three-column semi-submersible, chosen for hand
     # arithmetic; the module defaults apply to the steel VCG (0.45 T) and the
@@ -484,8 +507,10 @@ INPUTS = {
     "sweep": [{"name": "substructure -25 %", "changes": [{"path": "capex.substructure", "scale": 0.75}]},
               {"name": "capacity factor 0.45", "changes": [{"path": "capacity_factor", "value": 0.45}]}],
     # Revision H. The revision C spar swept over steel mass and draft, one
-    # operational load case; a screening grid, not a design.
+    # operational load case; a screening grid, not a design. Revision AE
+    # records that load case by name (revision C used both).
     "tradespace": {"steel_mass_t": [2500.0, 3000.0, 3500.0], "draft": [110.0, 130.0],
+                   "load_case": "operational",
                    "objectives": [["steel_mass_t", "min"], ["governing_margin", "max"]],
                    "columns": ["param_steel_mass_t", "param_draft", "governing_margin", "GM_m"]},
     # Revision L. The revision D semi with a synthetic 10 m centre column; not a design.
@@ -627,6 +652,7 @@ def calculate():
         "flexible_body": calculate_flexible_body(),
         "platform_builder": calculate_platform_builder(),
         "mass_basis_disposition": calculate_mass_basis_disposition(),
+        "oc3_spec": calculate_oc3_spec(),
         "inputs": i,
         "worked": {"capex_per_kw": econ.capex.total_per_kw, "result": ec.compute_lcoe(econ).model_dump(),
                    "opex_year_20_usd": ec.opex_year_usd(econ, 20)},
@@ -1302,6 +1328,51 @@ def calculate_platform_builder():
     }
 
 
+def calculate_oc3_spec():
+    """Revision AF: the OC3 spar builder, its member drag (H31) and F46, F47."""
+    import copy
+
+    from digitalmodel.floating_wind import oc3_orcaflex_spec as oc3
+
+    basis, data = oc3.load_sources()
+    spec = oc3.build_oc3_spec(basis, data)
+    hull = spec["fowt"]["hull"]
+
+    def refused(call):
+        try:
+            call()
+        except ValueError as exc:
+            return f"ValueError: {exc}"
+        return "accepted"
+
+    def edited(path_fn, value):
+        changed = copy.deepcopy(data)
+        path_fn(changed["hydrodynamics"], value)
+        return changed
+
+    def set_cd(h, v):
+        h["member_simple_coefficients"]["value"]["SimplCd"] = v
+
+    def set_diameter(h, v):
+        h["member_property_sets"]["value"][0][1] = v
+
+    def set_damping(h, v):
+        h["additional_linear_damping"]["value"][0][0] = v
+    return {
+        "water_density_te_m3": spec["environment"]["water"]["density"],
+        "cd": data["hydrodynamics"]["member_simple_coefficients"]["value"]["SimplCd"],
+        "quadratic_damping": hull["other_quadratic_damping"],
+        "linear_damping": hull["other_linear_damping"],
+        "f46_nan_density": refused(lambda: oc3.member_quadratic_damping(data, math.nan)),
+        "f46_negative_cd": refused(
+            lambda: oc3.member_quadratic_damping(edited(set_cd, -0.6), 1.025)),
+        "f46_zero_diameter": refused(
+            lambda: oc3.member_quadratic_damping(edited(set_diameter, 0.0), 1.025)),
+        "f47_negative_damping": refused(
+            lambda: oc3.build_oc3_spec(basis, edited(set_damping, -1.0e5))),
+    }
+
+
 def _bisect(fn, lo, hi, tol=1e-15):
     f_lo = fn(lo)
     for _ in range(200):
@@ -1409,6 +1480,24 @@ def calculate_sweep():
     }
 
 
+def tradespace_load_case():
+    """Revision AE: the one named load case of the trade space, as a mapping."""
+    from digitalmodel.floating_wind.screening import LoadCase
+
+    name = INPUTS["tradespace"].get("load_case")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("tradespace load_case must be a nonempty name")
+    cases = [c for c in INPUTS["load_cases"] if c["name"] == name]
+    if len(cases) != 1:
+        raise ValueError(f"tradespace load_case {name!r} must name exactly one of INPUTS['load_cases']")
+    case = cases[0]
+    # The JSON record and the screen must use the same numbers without coercion.
+    for field in ("hs_m", "tp_s", "steady_load_kN"):
+        if type(case.get(field)) not in (int, float):
+            raise ValueError(f"tradespace load_case {field} must be a number")
+    return LoadCase(**case).model_dump()
+
+
 def calculate_tradespace():
     """Revision H: Pareto front and correlations of a spar sweep, and the F20-F21 refusals."""
     from digitalmodel.floating_wind import tradespace as ts
@@ -1417,11 +1506,12 @@ def calculate_tradespace():
     from digitalmodel.orcaflex.batch_parametric import ParameterSweep
 
     i, t = INPUTS, INPUTS["tradespace"]
+    case = tradespace_load_case()
     results = screen_concept(
         "spar", i["spar"],
         [ParameterSweep(name="steel_mass_t", values=t["steel_mass_t"]),
          ParameterSweep(name="draft", values=t["draft"])],
-        IEA_15MW_RNA, [LoadCase(**i["load_cases"][0])], ScreeningCriteria(**i["criteria"]))
+        IEA_15MW_RNA, [LoadCase(**case)], ScreeningCriteria(**i["criteria"]))
     objectives = [tuple(o) for o in t["objectives"]]
 
     def refused(call):
@@ -1433,6 +1523,7 @@ def calculate_tradespace():
 
     keep = ("case_id", "param_steel_mass_t", "param_draft", "steel_mass_t", "governing_margin", "GM_m")
     return {
+        "load_case": case,
         "records": [{k: r[k] for k in keep} for r in ts.metric_records(results)],
         "governing_checks": [v.governing_check for v in results.variants],
         "front": [r["case_id"] for r in ts.pareto_front(results, objectives)],
@@ -1455,7 +1546,7 @@ def calculate_tradespace_economics():
         "spar", i["spar"],
         [ParameterSweep(name="steel_mass_t", values=t["steel_mass_t"]),
          ParameterSweep(name="draft", values=t["draft"])],
-        IEA_15MW_RNA, [LoadCase(**i["load_cases"][0])], ScreeningCriteria(**i["criteria"]))
+        IEA_15MW_RNA, [LoadCase(**tradespace_load_case())], ScreeningCriteria(**i["criteria"]))
     econ = ec.ProjectEconomics.from_mapping(i["synthetic"])
     objectives = [("lcoe_usd_per_mwh", "min"), ("governing_margin", "max")]
 
@@ -1612,6 +1703,12 @@ def render(data):
     tlp = tl["properties"]
     bg = data["barge"]
     td = data["tradespace"]
+    # The fixed revision C comparison and revision H caption require these cases.
+    cases = i["load_cases"]
+    if (i["tradespace"].get("load_case") != "operational"
+            or td.get("load_case") != OPERATIONAL_CASE
+            or len(cases) != 2 or OPERATIONAL_CASE not in cases or SEVERE_CASE not in cases):
+        raise ValueError("Revision H requires the operational load case and revision C comparison")
     tdc = td["correlation"]
     te = data["tradespace_economics"]
     te_rows = "".join(
@@ -1638,6 +1735,7 @@ def render(data):
     fbd, fbt = data["flexible_body"], INPUTS["flexible_body"]["tower"]
     pbd = data["platform_builder"]
     mbd = data["mass_basis_disposition"]
+    o3 = data["oc3_spec"]
     cfg_z = -INPUTS["spread"]["fairlead_z_m"]
     kr_names = ["surge", "sway", "heave", "roll", "pitch", "yaw"]
     kr_rows = "".join(
@@ -1715,7 +1813,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s2">2. Context and scope</h2>
 <p>Revision F adds the barge. A synthetic barge (60 m long, 50 m beam, draft 10 m, 3,000 t of steel, module defaults for the block and waterplane coefficients) carrying the same topside displaces {bgp['displacement_t']:,.1f} t, has GM {bgp['GM_m']:.3f} m and heave and pitch periods of {bgp['heave_natural_period_s']:.3f} s and {bgp['pitch_natural_period_s']:.3f} s [H13]. <code>Spar</code>, <code>Barge</code> and <code>TurbineTopside</code> had the F12 defects, now fixed (F14, rest). The barge KB and waterplane inertia hold only for a box (F16).</p>
 <p>Revision G adds the cost-driver sweep. On the synthetic project, a 25 % cut in substructure CAPEX moves LCOE by {sw_sub['delta_vs_base']:.3f} $/MWh ({sw_sub['pct_vs_base']:.3f} %), and a capacity factor of 0.45 in place of 0.40 moves it by {sw_cf['delta_vs_base']:.3f} $/MWh ({sw_cf['pct_vs_base']:.3f} %) [H14]. Before this revision a lever change was applied without the model's checks: a capacity factor of 1.5 or a discount rate of 0 was computed, and an infinite scale gave an infinite LCOE (F17). A boolean lever was read as 1 (F18), and an integer field was rounded without a note (F19). All three are now refused.</p>
-<p>Revision H adds the trade space. The revision C spar swept over steel mass (2,500, 3,000 and 3,500 t) and draft (110 and 130 m) gives six feasible variants, all governed by the motion check. Over minimum steel mass and maximum governing margin, the Pareto front is the three 130 m variants, because at each steel mass the deeper draft has the larger margin [H15]. Across the six variants, draft correlates with GM at r = {tdc['param_draft']['GM_m']:.3f}, and steel mass with GM at r = {tdc['param_steel_mass_t']['GM_m']:.3f} [H15]. The review fixed two defects. F20: an objective key that no record holds (for example a misspelt <code>steel_mas</code>) returned every variant as the front. F21: an unknown correlation column was dropped without a note. Both are now refused.</p>
+<p>Revision H adds the trade space. The revision C spar swept over steel mass (2,500, 3,000 and 3,500 t) and draft (110 and 130 m) gives six feasible variants, all governed by the motion check. The margins are for the operational sea state only (Hs {td['load_case']['hs_m']:g} m, Tp {td['load_case']['tp_s']:g} s); revision C also screened the spar at Tp 14 s, and its margin came from that sea state, so the two margins are not comparable. Over minimum steel mass and maximum governing margin, the Pareto front is the three 130 m variants, because at each steel mass the deeper draft has the larger margin [H15]. Across the six variants, draft correlates with GM at r = {tdc['param_draft']['GM_m']:.3f}, and steel mass with GM at r = {tdc['param_steel_mass_t']['GM_m']:.3f} [H15]. The review fixed two defects. F20: an objective key that no record holds (for example a misspelt <code>steel_mas</code>) returned every variant as the front. F21: an unknown correlation column was dropped without a note. Both are now refused.</p>
 <p>Revision I adds <code>tradespace_economics</code>. Each variant of the revision H spar sweep takes the synthetic project with its substructure CAPEX scaled by steel mass against the {te['reference_steel_mass_t']:,.0f} t mean, so the 2,500 t and 3,500 t variants have an LCOE of {te_by_mass[2500.0]:.4f} and {te_by_mass[3500.0]:.4f} $/MWh against {te['base_lcoe_usd_per_mwh']:.4f} $/MWh at 3,000 t, a step of {te_by_mass[3000.0] - te_by_mass[2500.0]:.4f} $/MWh per 500 t [H16]. Over minimum LCOE and maximum governing margin, the front is again the three 130 m variants [H16]. The review fixed two defects. F22: a NaN reference steel mass gave a NaN LCOE, and an infinite one dropped the substructure CAPEX without a note. F23: <code>pareto_front_with_lcoe</code> with an objective key that no record holds returned every variant as the front, the defect F20 fixed in <code>tradespace</code>. Both are now refused.</p>
 <p>Revision J adds <code>economics_report</code>, the one-page LCOE/TOTEX data sheet. For the synthetic project the sheet shows a headline of {esc(er['headline'])}, and each CAPEX and TOTEX cell equals its closed form at the printed precision [H17]. The review fixed one defect. F24: the sheet printed the inputs from the project and the costs from whatever result it was given, so a result of another project appeared under this project's inputs. It now refuses a result that <code>compute_lcoe</code> does not reproduce.</p>
 <p>Revision K adds <code>economics_workflow</code>, the router that runs a case from an <code>input.yml</code>. For the synthetic project its summary gives an LCOE of {ew_lcoe['lcoe_usd_per_mwh']:.3f} $/MWh, equal to the closed form of H1 at the three printed decimals [H18]. The review fixed two defects. F25: a key under <code>floating_wind_economics</code> that no part of the workflow reads was ignored, so a misspelt <code>reliablity</code> block ran the case without the scenario. F26: an empty <code>reliability</code> block, or a <code>sensitivities</code> block that is not a list, was skipped or failed on its keys. Both are now refused.</p>
@@ -1734,7 +1832,8 @@ nav a {{ margin-right: 1em; }}
 <p>Revision AA adds <code>fowt_flexible_body</code>, which builds the rigid-equivalent body of a flexible FOWT spec and the static deflection of its tower [S]. <code>combine_mass_properties</code> joins 2 kg at the origin with a unit inertia and 6 kg at (4, 4, 0) m into {fbd['mass_kg']:g} kg at ({fbd['centre_m'][0]:g}, {fbd['centre_m'][1]:g}, {fbd['centre_m'][2]:g}) m with I<sub>xx</sub> = I<sub>yy</sub> = {fbd['inertia_kg_m2'][0][0]:g}, I<sub>xy</sub> = {fbd['inertia_kg_m2'][0][1]:g} and I<sub>zz</sub> = {fbd['inertia_kg_m2'][2][2]:g} kg&middot;m<sup>2</sup>, equal to the parallel-axis theorem worked by hand [H30]. A synthetic uniform tower ({fbt['length_m']:g} m long, EI {fbt['ei_n_m2']:.1e} N&middot;m<sup>2</sup>, {fbt['mass_per_length_kg_per_m']:,.0f} kg/m, {fbt['rna_mass_kg']:,.0f} kg RNA at the top) on a hull pitched {fbt['hull_angle_deg']:g}&deg; deflects {fbd['pitched']['top_displacement_x']:.6f} m at the top with a rotation of {fbd['pitched']['top_rotation_about_y']:.6e} rad; rolled {fbt['hull_angle_deg']:g}&deg;, it deflects {fbd['rolled']['top_displacement_y']:.6f} m in y. The cantilever formulas for a uniform and a tip load give 0.224736 m and 3.268883e-3 rad, within 1e-3 relative at {fbt['steps_per_section']} steps [H30, T]. The review fixed two defects. F42: <code>combine_mass_properties</code> returned a NaN, infinite or negative mass and centre without a note, and raised ZeroDivisionError on no parts. F43: <code>tower_top_deflection</code> returned zero deflection for a negative step count, raised ZeroDivisionError for zero, read <code>True</code> as one step or a 1 rad rotation and returned NaN for a NaN rotation. The deflection is linear and excludes P-delta, as the module states; the hull is rigid and the tower sections are thin-walled tubes [S].</p>
 <p>Revision AC fixes F45 in <code>iea15_mass_basis</code>, which repeats the IEA 15 MW still-water equilibrium with only the system mass set to Allen et al. (2020), NREL/TP-5000-76773, Table 1 [S]. On the packaged basis the model mass is {mbd['packaged']['system_mass'] / 1e3:,.1f} t against {mbd['packaged']['published_system_mass'] / 1e3:,.1f} t ({100.0 * mbd['packaged']['deviation']:.2f} %); the still-water heave is {mbd['packaged']['still_water_heave']:.3f} m at the model mass and {mbd['packaged']['still_water_heave_at_published_mass']:.3f} m at the published mass, against the {mbd['packaged']['draft_tolerance']} m draft tolerance [S, T]. The packaged sentence is unchanged; the fix changes only the words of other inputs. This revision adds no hand case, and the equilibrium solver is the one reviewed in revisions Q to S [S, T].</p>
 <p>Revision AB records F44 in <code>platform_cases</code>, which writes a catalogue platform case as a modular-generator spec [S]. <code>to_modular_spec</code> now accepts only the builders {', '.join(pbd['builders'])} or None; on the packaged cases the known builders give iea15: {pbd['known_builds']['iea15']}; oc4: {pbd['known_builds']['oc4']}. The fix is #8323; this revision adds no hand case, and the rest of <code>platform_cases</code> is not reviewed here [S, T].</p>
-<p>The package <code>{PACKAGE}</code> holds the floating-wind concept screen (floaters, screening, tradespace), the economics stack (economics, reliability, scaling, sweep, tradespace economics, economics report and workflow), qualification and standardisation records, and FOWT model builders and checks for OpenFAST and OrcaFlex [S]. This report covers the core every economics module builds on, <code>{MODULE}</code>, (revision B) the <code>reliability</code> and <code>scaling</code> drivers that adjust its inputs, and (revision C) the concept screen, <code>floaters</code> and <code>screening</code>, on one spar and (revision D) one semi-submersible, (revisions E and F) a TLP and a barge, and (revision G) the cost-driver <code>sweep</code>, and (revision H) the trade-space analysis <code>tradespace</code>, and (revision I) its LCOE axis <code>tradespace_economics</code>, and (revision J) the data sheet <code>economics_report</code>, and (revision K) its router <code>economics_workflow</code>, and (revision L) a centre column on the semi, and (revision M) the qualification gate <code>qualification</code>, and (revision N) the standardisation lever <code>standardization</code>, and (revision O) the elastic catenary of <code>fowt_static_checks</code>, and (revision P) its mooring stiffness, and (revision Q) its still-water equilibrium, and (revision R) its full mooring stiffness, and (revision S) its surge equilibrium under a steady thrust, and (revision T) that equilibrium with heave and pitch free, and (revision U) its natural periods, and (revision V) those periods with a frequency-dependent added mass and an offset centre of mass, and (revision AA) the rigid-equivalent body and tower deflection of <code>fowt_flexible_body</code>, and (revision AB) the builder check of <code>platform_cases</code>. It includes the module's public names, one synthetic worked example, the packaged base case and a discount-rate sweep. The other sub-modules are not covered by this revision and are listed as follow-up work on issue #7105.</p>
+<p>Revision AF adds <code>oc3_orcaflex_spec</code>, which writes the NREL 5 MW OC3-Hywind spar as a modular-generator spec from the OpenFAST r-test inputs held in the repository [S]. Its member drag, written as diagonal quadratic damping about the hull origin at still water level, is {o3['quadratic_damping'][0]:.6f} kN/(m/s)<sup>2</sup> in surge and sway and {o3['quadratic_damping'][4]:,.4f} kN&middot;m/(rad/s)<sup>2</sup> in roll and pitch, at &rho; = {o3['water_density_te_m3']:g} t/m<sup>3</sup> and C<sub>d</sub> = {o3['cd']:g}; a closed-form integral over the three members by hand gives the same values within 1e-12 relative [H31, T]. Dividing the HydroDyn AddBLin diagonal by 1,000 gives the linear damping (kN per m/s for translation, kN&middot;m per rad/s for rotation), {', '.join(f"{b:g}" for b in o3['linear_damping'])} [S]. The review fixed two defects (F46, F47). The rest of the spec, the mass properties and the mooring from <code>build_spec</code>, is checked by the #7307 tests and is not reviewed here [S].</p>
+<p>The package <code>{PACKAGE}</code> holds the floating-wind concept screen (floaters, screening, tradespace), the economics stack (economics, reliability, scaling, sweep, tradespace economics, economics report and workflow), qualification and standardisation records, and FOWT model builders and checks for OpenFAST and OrcaFlex [S]. This report covers the core every economics module builds on, <code>{MODULE}</code>, (revision B) the <code>reliability</code> and <code>scaling</code> drivers that adjust its inputs, and (revision C) the concept screen, <code>floaters</code> and <code>screening</code>, on one spar and (revision D) one semi-submersible, (revisions E and F) a TLP and a barge, and (revision G) the cost-driver <code>sweep</code>, and (revision H) the trade-space analysis <code>tradespace</code>, and (revision I) its LCOE axis <code>tradespace_economics</code>, and (revision J) the data sheet <code>economics_report</code>, and (revision K) its router <code>economics_workflow</code>, and (revision L) a centre column on the semi, and (revision M) the qualification gate <code>qualification</code>, and (revision N) the standardisation lever <code>standardization</code>, and (revision O) the elastic catenary of <code>fowt_static_checks</code>, and (revision P) its mooring stiffness, and (revision Q) its still-water equilibrium, and (revision R) its full mooring stiffness, and (revision S) its surge equilibrium under a steady thrust, and (revision T) that equilibrium with heave and pitch free, and (revision U) its natural periods, and (revision V) those periods with a frequency-dependent added mass and an offset centre of mass, and (revision AA) the rigid-equivalent body and tower deflection of <code>fowt_flexible_body</code>, and (revision AB) the builder check of <code>platform_cases</code>, and (revision AF) the member drag of the OC3 spar builder <code>oc3_orcaflex_spec</code>. It includes the module's public names, one synthetic worked example, the packaged base case and a discount-rate sweep. The other sub-modules are not covered by this revision and are listed as follow-up work on issue #7105.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>The synthetic inputs are chosen for clean hand arithmetic [H]. They are not a cost estimate, a site or a project. The base-case values are the packaged YAML file. The module attributes them to public Wood plc / A. Whooley (2021), NREL 2019 Cost of Wind Energy Review and ORE Catapult (2021) sources; they are not checked against those sources here [S].</p>
 <table><thead><tr><th>Number</th><th>Synthetic</th><th>Base case</th><th>Unit</th></tr></thead><tbody>
@@ -1765,9 +1864,9 @@ nav a {{ margin-right: 1em; }}
 <p>[H12] TLP, n = 4, D = 10 m, R = 30 m, T = 25 m, pontoon height 6 m and volume 8,000 m&sup3; [S]. Column area a = &pi;/4 &times; 10&sup2; = 78.5398 m&sup2;; A<sub>wp</sub> = 4a = {tlp['waterplane_area_m2']:.4f} m&sup2;. V<sub>c</sub> = 4a &times; (25 - 6); V = V<sub>c</sub> + 8,000; &Delta; = &rho; V = {tlp['displacement_t']:,.3f} t. KB = (8,000 &times; 3 + V<sub>c</sub> &times; (6 + 19/2)) / V = {tlp['KB_m']:.4f} m. I<sub>wp</sub> = 4 &pi; D<sup>4</sup>/64 + a R&sup2; &times; 4/2; BM = I<sub>wp</sub>/V = {tlp['BM_m']:.4f} m. Ballast = &Delta; - 3000 - 2280 = {tlp['ballast_mass_t']:,.3f} t at 0.05 T; steel at 0.45 T; KG = {tlp['KG_m']:.4f} m, so GM = {tlp['GM_m']:.4f} m. The tendons set the vertical-plane periods: k = 4 EA / L = 4 &times; 5.0 &times; 10<sup>9</sup> / 175 N/m; with the module's mass 1.3 &times; (3000 + 2280) t, T<sub>3</sub> = 2&pi; &radic;(1.3 m / k) = {tlp['heave_natural_period_s']:.4f} s. Pitch: k<sub>5</sub> = k R&sup2; / 2; k<sub>yy</sub> = 0.45 &times; 2R = 27 m; T<sub>5</sub> = 2&pi; &radic;(1.3 m k<sub>yy</sub>&sup2; / k<sub>5</sub>) = {tlp['pitch_natural_period_s']:.4f} s. The reported radius of gyration, {tlp['pitch_radius_gyration_m']:.4f} m, is the hydrostatic one from the mass stack with k<sub>yy</sub> = 27 m as the horizontal term; the period does not use it.</p>
 <p>[H13] Barge, L = 60 m, B = 50 m, T = 10 m, module defaults C<sub>B</sub> = 0.95 and C<sub>WP</sub> = 1.0 [S]. V = L B T C<sub>B</sub> = 28,500 m&sup3;; &Delta; = &rho; V = {bgp['displacement_t']:,.3f} t. A<sub>wp</sub> = C<sub>WP</sub> L B = {bgp['waterplane_area_m2']:.4f} m&sup2;. KB = T/2 = {bgp['KB_m']:.4f} m. The module takes the transverse (beam) inertia I<sub>wp</sub> = C<sub>WP</sub> L B&sup3;/12 as the smaller one; BM = I<sub>wp</sub>/V = {bgp['BM_m']:.4f} m. Ballast = &Delta; - 3000 - 2280 = {bgp['ballast_mass_t']:,.3f} t at 0.05 T = 0.5 m; steel at 0.50 T = 5 m; topside at 10 + {scr['topside_cg_above_swl_m']:.4f} m. KG = {bgp['KG_m']:.4f} m, so GM = {bgp['GM_m']:.4f} m. Heave, with 1.8 = 1 + the default heave added-mass ratio 0.8: T<sub>3</sub> = 2&pi; &radic;(1.8 &Delta; / (&rho; g A<sub>wp</sub>)) = {bgp['heave_natural_period_s']:.4f} s. Pitch: I<sub>55</sub> = &Sigma; m (z - KG)&sup2; + &Delta; B&sup2;/12, k<sub>yy</sub> = {bgp['pitch_radius_gyration_m']:.4f} m; with 1.3 = 1 + the default pitch added-inertia ratio 0.3, T<sub>5</sub> = 2&pi; &radic;(1.3 I<sub>55</sub> / (&rho; g V GM)) = {bgp['pitch_natural_period_s']:.4f} s. The beam enters both the inertia and the horizontal radius of gyration, so this period is the roll-axis value under the module's name for pitch.</p>
 <p>[H14] Sweep on the synthetic project of [H]. CAPEX enters LCOE linearly, so a change &delta;C [$/kW] moves LCOE by &delta;C P / E<sub>disc</sub>, with P = 100,000 kW and E<sub>disc</sub> = AEP (1 - 1.05<sup>-20</sup>) / 0.05 = 350,400 &times; 12.46221 = {r['energy_discounted_mwh']:,.3f} MWh. Substructure 1,000 $/kW &times; 0.75: &delta;C = -250 $/kW, &delta;LCOE = -250 &times; 100,000 / {r['energy_discounted_mwh']:,.3f} = {sw_sub['delta_vs_base']:.4f} $/MWh. Every cost is independent of the capacity factor and energy is proportional to it, so a capacity factor of 0.45 gives LCOE = {r['lcoe_usd_per_mwh']:.4f} &times; 0.40 / 0.45 = {sw_cf['lcoe_usd_per_mwh']:.4f} $/MWh, &delta;LCOE = {sw_cf['delta_vs_base']:.4f} $/MWh.</p>
-<p>[H15] Trade space. The six records come from the public API (Table 5d). The front is checked by a second, brute-force non-dominated filter in the test: a record is on the front unless another record is no worse on both objectives and strictly better on one. At each steel mass the 130 m draft has the larger margin and the same steel mass, so it dominates the 110 m variant. Among the 130 m variants, more steel gives more margin, so none dominates another. The front is therefore {esc(', '.join(td['front']))}. The correlations are checked against <code>statistics.correlation</code>. In the full-factorial grid the two swept parameters are uncorrelated by construction, and r(steel mass, draft) = {tdc['param_steel_mass_t']['param_draft']:.3f}.</p>
+<p>[H15] Trade space. The six records come from the public API (Table 5d), screened against the operational load case only (Hs {td['load_case']['hs_m']:g} m, Tp {td['load_case']['tp_s']:g} s, recorded in <code>inputs.tradespace.load_case</code>); revision C screened the same spar at Tp 10 s and Tp 14 s, so a margin here is not comparable with the revision C margin. The front is checked by a second, brute-force non-dominated filter in the test: a record is on the front unless another record is no worse on both objectives and strictly better on one. At each steel mass the 130 m draft has the larger margin and the same steel mass, so it dominates the 110 m variant. Among the 130 m variants, more steel gives more margin, so none dominates another. The front is therefore {esc(', '.join(td['front']))}. The correlations are checked against <code>statistics.correlation</code>. In the full-factorial grid the two swept parameters are uncorrelated by construction, and r(steel mass, draft) = {tdc['param_steel_mass_t']['param_draft']:.3f}.</p>
 <table><thead><tr><th>Variant</th><th>Steel mass [t]</th><th>Draft [m]</th><th>GM [m]</th><th>Governing margin [-]</th><th>On the front</th></tr></thead><tbody>{trade_rows}</tbody></table>
-<p class="caption">Table 5d. Spar sweep of revision H from the public API; the front is taken over minimum steel mass and maximum governing margin.</p>
+<p class="caption">Table 5d. Spar sweep of revision H from the public API, against the operational sea state only (Hs {td['load_case']['hs_m']:g} m, Tp {td['load_case']['tp_s']:g} s; revision C also used Tp 14 s); the front is taken over minimum steel mass and maximum governing margin.</p>
 <p>[H16] Trade-space LCOE. A variant keeps every cost of the synthetic project except the substructure, 1,000 $/kW &times; m / m<sub>ref</sub>, with m<sub>ref</sub> = (2 &times; 2,500 + 2 &times; 3,000 + 2 &times; 3,500) / 6 = {te['reference_steel_mass_t']:,.0f} t, the module default. CAPEX enters LCOE linearly (H14), so &delta;LCOE = 1,000 &times; (m / m<sub>ref</sub> - 1) &times; 100,000 / E<sub>disc</sub>. For 2,500 t: 1,000 &times; (-1/6) &times; 100,000 / {data['worked']['result']['energy_discounted_mwh']:,.3f} = {te_by_mass[2500.0] - te['base_lcoe_usd_per_mwh']:.4f} $/MWh; 3,500 t gives the same step upward [H]. LCOE therefore ranks the variants as steel mass does, and at each steel mass the 130 m draft has the larger margin, so the front over LCOE and governing margin is {esc(', '.join(te['front']))}, as in H15.</p>
 <table><thead><tr><th>Variant</th><th>Steel mass [t]</th><th>Draft [m]</th><th>LCOE [$/MWh]</th><th>Governing margin [-]</th><th>On the front</th></tr></thead><tbody>{te_rows}</tbody></table>
 <p class="caption">Table 5e. LCOE of the revision H spar variants from the public API, substructure CAPEX scaled by steel mass against the 3,000 t mean; the front is taken over minimum LCOE and maximum governing margin.</p>
@@ -1793,6 +1892,7 @@ nav a {{ margin-right: 1em; }}
 <p>[H28] Natural periods of the synthetic moored hull [H, S]. The centre of mass is at the origin and a<sub>15</sub> = 0, so the mass matrix is diagonal with M<sub>1</sub> = m + &rho; a<sub>11</sub>, M<sub>3</sub> = m + &rho; a<sub>33</sub>, M<sub>5</sub> = I<sub>55</sub> + &rho; a<sub>55</sub> and M<sub>6</sub> = I<sub>66</sub> + &rho; a<sub>66</sub>. The mooring stiffness is the H25 closed-form linearisation. The symmetric three-line spread has K<sub>13</sub> = K<sub>35</sub> = 0, so heave is uncoupled: T<sub>3</sub> = 2&pi; &radic;(M<sub>3</sub> / (K<sub>33,h</sub> + 3 G<sub>VV</sub>)), with 3 G<sub>VV</sub> = 22,202.673 N/m. Surge and pitch couple through K<sub>15</sub>; with a = K<sub>11</sub> / M<sub>1</sub> and b = K<sub>55</sub> / M<sub>5</sub>, &lambda; = (a + b)/2 &#8723; &radic;(((a &minus; b)/2)<sup>2</sup> + K<sub>15</sub><sup>2</sup> / (M<sub>1</sub> M<sub>5</sub>)) and T = 2&pi; / &radic;&lambda;, the smaller &lambda; being surge. Yaw: T<sub>6</sub> = 2&pi; &radic;(M<sub>6</sub> / K<sub>66</sub>), with K<sub>66</sub> = 30,383,233.863 N&middot;m/rad. <code>tests/floating_wind/test_fowt_natural_periods_7105.py</code> matches the module within 1e-6 relative, with the frequency-dependent and the infinite-frequency added-mass options [T].</p>
 <p>[H29] Natural periods with a frequency-dependent added mass and an offset centre of mass [H, S]. With c = (c<sub>x</sub>, c<sub>y</sub>, c<sub>z</sub>) the rigid mass matrix about the origin has M<sub>15</sub> = m c<sub>z</sub>, M<sub>35</sub> = &minus;m c<sub>x</sub>, M<sub>26</sub> = m c<sub>x</sub>, M<sub>24</sub> = &minus;m c<sub>z</sub> and M<sub>55</sub> = I<sub>55</sub> + m (c<sub>x</sub><sup>2</sup> + c<sub>z</sub><sup>2</sup>), M<sub>66</sub> = I<sub>66</sub> + m (c<sub>x</sub><sup>2</sup> + c<sub>y</sub><sup>2</sup>). A(&omega;) is linear in &omega; between the zero-frequency matrix and the rows at &omega; = 2&pi;/T, and held at the 15 s row above it. The stiffness is the H25 closed form plus the hydrostatic K<sub>33</sub> and K<sub>55</sub>. Each surge, heave and pitch frequency is a root of det(K &minus; &omega;<sup>2</sup>(M + A(&omega;))) = 0 over those three degrees of freedom, bracketed on a grid of 10,000 points from 0.01 to 1 rad/s and refined by Brent's method; yaw is the root of K<sub>66</sub> = &omega;<sup>2</sup>(M<sub>66</sub> + A<sub>66</sub>(&omega;)). <code>tests/floating_wind/test_fowt_natural_periods_frequency_7105.py</code> matches the module within 1e-6 relative, with the frequency-dependent and the infinite-frequency added-mass options, and gives the coupled sway-roll-yaw root for F41 [T].</p>
 <p>[H30] Flexible body of revision AA [H, S]. Parallel axes: the centre is (2 &times; 0 + 6 &times; 4) / 8 = 3 m in x and in y; with d<sub>1</sub> = (&minus;3, &minus;3, 0) m and d<sub>2</sub> = (1, 1, 0) m, I = I<sub>1</sub> + &Sigma; m<sub>i</sub> (|d<sub>i</sub>|<sup>2</sup> E &minus; d<sub>i</sub> d<sub>i</sub><sup>T</sup>) gives I<sub>xx</sub> = 1 + 2 &times; 9 + 6 &times; 1 = 25, I<sub>xy</sub> = &minus;(2 &times; 9 + 6 &times; 1) = &minus;24 and I<sub>zz</sub> = 1 + 2 &times; 18 + 6 &times; 2 = 49 kg&middot;m<sup>2</sup>. Tower: with the hull pitched 30&deg;, gravity in hull axes has the lateral part g sin 30&deg;, so q = 1,000 &times; 9.80665 / 2 = 4,903.325 N/m and P = 100,000 &times; 9.80665 / 2 = 490,332.5 N. The Euler-Bernoulli cantilever gives &delta; = q L<sup>4</sup> / (8 EI) + P L<sup>3</sup> / (3 EI) = 0.061292 + 0.163444 = 0.224736 m and &theta; = q L<sup>3</sup> / (6 EI) + P L<sup>2</sup> / (2 EI) = 3.268883e-3 rad (EI w&Prime; = M(z) integrated twice with w = w&prime; = 0 at the base). Rolled 30&deg;, the lateral part is &minus;g sin 30&deg; in y, so the deflection is &minus;&delta; and the rotation about x is +&theta;. <code>tests/floating_wind/test_fowt_flexible_body_7105.py</code> checks both within 1e-3 relative at 400 steps per section [T].</p>
+<p>[H31] OC3 member drag of revision AF [H, S]. OpenFAST v4.1.0, <code>Morison.f90</code> lines 3940 and 4300, gives radial drag with radius D/2. For pure pitch in calm water the speed is |z| times the angular speed. Squaring the speed and multiplying by the moment arm gives the |z|<sup>3</sup> weight. The HydroDyn input (OpenFAST r-test dd5feaaa) holds three vertical members on the hull axis, 9.4 m diameter from z = &minus;120 to &minus;12 m, a linear taper to 6.5 m at &minus;4 m and 6.5 m up to +10 m, of which only the part below z = 0 counts. With s = &minus;z, the taper is D(s) = 5.05 + 0.3625 s on 4 &le; s &le; 12 m. Then &int;D dz = 9.4 &times; 108 + 8 &times; (9.4 + 6.5) / 2 + 6.5 &times; 4 = 1,104.8 m<sup>2</sup> and &int;D |z|<sup>3</sup> dz = 9.4 (120<sup>4</sup> &minus; 12<sup>4</sup>) / 4 + 5.05 (12<sup>4</sup> &minus; 4<sup>4</sup>) / 4 + 0.3625 (12<sup>5</sup> &minus; 4<sup>5</sup>) / 5 + 6.5 &times; 4<sup>4</sup> / 4 = 487,291,508.48 m<sup>5</sup>. With 0.5 &rho; C<sub>d</sub> = 0.5 &times; 1.025 &times; 0.6 = 0.3075 t/m<sup>3</sup>, surge is 339.726 kN/(m/s)<sup>2</sup> and pitch 149,842,138.8576 kN&middot;m/(rad/s)<sup>2</sup>. <code>tests/reporting/test_floating_wind_module_report.py</code> checks both within 1e-12 relative; the #7307 test checks the same terms with a midpoint sum over the taper [T].</p>
 <table><thead><tr><th>Row</th><th>surge</th><th>sway</th><th>heave</th><th>roll</th><th>pitch</th><th>yaw</th></tr></thead><tbody>{kr_rows}</tbody></table>
 <p class="caption">Table 5k. Mooring stiffness of the revision P spread about the hull origin from <code>mooring_stiffness</code> (N/m, N/rad, N&middot;m/m or N&middot;m/rad by row and column).</p>
 <table><thead><tr><th>Summary field</th><th>Value [$/MWh]</th></tr></thead><tbody>{ew_rows}</tbody></table>
@@ -1800,7 +1900,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Case</th><th>CAPEX [$/MWh]</th><th>OPEX [$/MWh]</th><th>DECOMEX [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody>{split_rows}</tbody></table>
 <p class="caption">Table 5. Levelised cost split from the public API.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/floating_wind/test_economics_inputs_7105.py</code> checks the refusals; <code>tests/floating_wind/test_sweep_inputs_7105.py</code> checks the sweep refusals and H14 on the packaged base case. <code>tests/reporting/test_floating_wind_module_report.py</code> recomputes the synthetic case and every sweep row from the closed-form annuities, and checks that the per-MWh split sums to the LCOE. It does this on the committed <a href="results.json">results.json</a> and on a fresh API call. It also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic with closed forms that the engine does not use. The base-case figure is a regression value of the module, not an independent comparison [S]. Revision H: <code>tests/floating_wind/test_tradespace_report_7105.py</code> checks the front against a brute-force filter, checks the correlations against the statistics module, and checks the F20 and F21 refusals. The two refusal tests failed on the unfixed code (2 failed, 2 passed). Revision I: <code>tests/floating_wind/test_tradespace_economics_report_7105.py</code> recomputes the LCOE step from the closed-form annuity, checks the front over LCOE and margin, and checks the F22 and F23 refusals; it failed on the unfixed code (3 failed, 2 passed). Revision J: <code>tests/floating_wind/test_economics_report_7105.py</code> compares every CAPEX and TOTEX cell of the rendered sheet with its closed form and checks the F24 refusal; it failed on the unfixed code (1 failed, 2 passed). Revision K: <code>tests/floating_wind/test_economics_workflow_report_7105.py</code> compares the router summary with the closed forms, runs the engine-merged shape (base-case fields beside <code>project</code>) and checks the F25 and F26 refusals; it failed on the unfixed code (6 failed, 2 passed). Revision M: <code>tests/floating_wind/test_qualification_inputs_7105.py</code> checks H20 and the F27 to F30 refusals; it failed on the unfixed code (9 failed, 2 passed). Revision N: <code>tests/floating_wind/test_standardization_inputs_7105.py</code> checks H21 and the F31 to F33 refusals; it failed on the unfixed code (9 failed, 4 passed). Revision O: <code>tests/floating_wind/test_fowt_static_checks_inputs_7105.py</code> checks H22 and the F34 refusals; it failed on the unfixed code (8 failed, 5 passed). Revision P: <code>tests/floating_wind/test_fowt_mooring_stiffness_7105.py</code> checks H23 and the F35 refusals; it failed on the unfixed code (5 failed, 5 passed); the NaN and infinite steps were already refused, by <code>solve_catenary</code> with a message about the line, not the step. Revision Q: <code>tests/floating_wind/test_fowt_equilibrium_7105.py</code> checks H24 and the F36 refusals; it failed on the unfixed code (10 failed, 5 passed). Revision R: <code>tests/floating_wind/test_fowt_spread_stiffness_7105.py</code> checks H25 and the F37 refusals; it failed on the unfixed code (7 failed, 3 passed). Revision S: <code>tests/floating_wind/test_fowt_thrust_equilibrium_7105.py</code> checks H26 and the F38 refusals; it failed on the unfixed code (7 failed, 7 passed). Revision T: <code>tests/floating_wind/test_fowt_free_thrust_equilibrium_7105.py</code> checks H27; it passed on the unfixed module (5 passed), as no defect was found, and the revision T report checks failed on the unfixed builder (4 failed). Revision U: <code>tests/floating_wind/test_fowt_natural_periods_7105.py</code> checks H28 and the F39 and F40 refusals; it failed on the unfixed code (11 failed, 1 passed), and its one-to-one assignment cases with a centre of mass off the origin failed on the first F40 fix (3 failed, 12 passed). Revision V: <code>tests/floating_wind/test_fowt_natural_periods_frequency_7105.py</code> checks H29 and F41; it passed on the unfixed module (6 passed), as no defect was found, and the revision V report checks failed on the unfixed builder (4 failed). Revision X: <code>tests/floating_wind/test_fowt_yaw_coupling_note_7105.py</code> checks the F41 note on the H29 hull and its absence with the centre of mass on the yaw axis; it failed on the unfixed code (2 failed, 1 passed). Revision Y: <code>tests/floating_wind/test_fowt_sway_roll_yaw_coupled_7105.py</code> checks the coupled sway, roll and yaw periods against the H29 determinant roots, the coupled yaw against the uncoupled yaw with the centre on the axis and sway-roll against surge-pitch on the symmetric hull; it failed on the unfixed code (4 failed). Revision Z: <code>tests/floating_wind/test_fowt_six_dof_coupled_7105.py</code> checks the six coupled periods against determinant roots over all six degrees of freedom on a hull with the centre of mass off both axes, the block periods on the H29 hull, and the symmetric hull with equal surge and sway periods; it failed on the unfixed code (3 failed). Revision AA: <code>tests/floating_wind/test_fowt_flexible_body_7105.py</code> checks H30 and the F42 and F43 refusals; it failed on the unfixed code (17 failed, 7 passed), and the hand cases passed before the fix. Revision AB: <code>tests/floating_wind/test_platform_cases_builder_7105.py</code> checks the F44 refusals and that both known builders still build (#8323); the revision AB report check failed on the unfixed builder (1 failed). Revision AC: <code>tests/floating_wind/test_iea15_mass_basis_disposition_7105.py</code> checks the F45 sentence at the packaged mass, at a published mass equal to the model mass and at one 1 % above it; it failed on the unfixed code (2 failed, 1 passed).</p>
+<p><code>tests/floating_wind/test_economics_inputs_7105.py</code> checks the refusals; <code>tests/floating_wind/test_sweep_inputs_7105.py</code> checks the sweep refusals and H14 on the packaged base case. <code>tests/reporting/test_floating_wind_module_report.py</code> recomputes the synthetic case and every sweep row from the closed-form annuities, and checks that the per-MWh split sums to the LCOE. It does this on the committed <a href="results.json">results.json</a> and on a fresh API call. It also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic with closed forms that the engine does not use. The base-case figure is a regression value of the module, not an independent comparison [S]. Revision H: <code>tests/floating_wind/test_tradespace_report_7105.py</code> checks the front against a brute-force filter, checks the correlations against the statistics module, and checks the F20 and F21 refusals. The two refusal tests failed on the unfixed code (2 failed, 2 passed). Revision I: <code>tests/floating_wind/test_tradespace_economics_report_7105.py</code> recomputes the LCOE step from the closed-form annuity, checks the front over LCOE and margin, and checks the F22 and F23 refusals; it failed on the unfixed code (3 failed, 2 passed). Revision J: <code>tests/floating_wind/test_economics_report_7105.py</code> compares every CAPEX and TOTEX cell of the rendered sheet with its closed form and checks the F24 refusal; it failed on the unfixed code (1 failed, 2 passed). Revision K: <code>tests/floating_wind/test_economics_workflow_report_7105.py</code> compares the router summary with the closed forms, runs the engine-merged shape (base-case fields beside <code>project</code>) and checks the F25 and F26 refusals; it failed on the unfixed code (6 failed, 2 passed). Revision M: <code>tests/floating_wind/test_qualification_inputs_7105.py</code> checks H20 and the F27 to F30 refusals; it failed on the unfixed code (9 failed, 2 passed). Revision N: <code>tests/floating_wind/test_standardization_inputs_7105.py</code> checks H21 and the F31 to F33 refusals; it failed on the unfixed code (9 failed, 4 passed). Revision O: <code>tests/floating_wind/test_fowt_static_checks_inputs_7105.py</code> checks H22 and the F34 refusals; it failed on the unfixed code (8 failed, 5 passed). Revision P: <code>tests/floating_wind/test_fowt_mooring_stiffness_7105.py</code> checks H23 and the F35 refusals; it failed on the unfixed code (5 failed, 5 passed); the NaN and infinite steps were already refused, by <code>solve_catenary</code> with a message about the line, not the step. Revision Q: <code>tests/floating_wind/test_fowt_equilibrium_7105.py</code> checks H24 and the F36 refusals; it failed on the unfixed code (10 failed, 5 passed). Revision R: <code>tests/floating_wind/test_fowt_spread_stiffness_7105.py</code> checks H25 and the F37 refusals; it failed on the unfixed code (7 failed, 3 passed). Revision S: <code>tests/floating_wind/test_fowt_thrust_equilibrium_7105.py</code> checks H26 and the F38 refusals; it failed on the unfixed code (7 failed, 7 passed). Revision T: <code>tests/floating_wind/test_fowt_free_thrust_equilibrium_7105.py</code> checks H27; it passed on the unfixed module (5 passed), as no defect was found, and the revision T report checks failed on the unfixed builder (4 failed). Revision U: <code>tests/floating_wind/test_fowt_natural_periods_7105.py</code> checks H28 and the F39 and F40 refusals; it failed on the unfixed code (11 failed, 1 passed), and its one-to-one assignment cases with a centre of mass off the origin failed on the first F40 fix (3 failed, 12 passed). Revision V: <code>tests/floating_wind/test_fowt_natural_periods_frequency_7105.py</code> checks H29 and F41; it passed on the unfixed module (6 passed), as no defect was found, and the revision V report checks failed on the unfixed builder (4 failed). Revision X: <code>tests/floating_wind/test_fowt_yaw_coupling_note_7105.py</code> checks the F41 note on the H29 hull and its absence with the centre of mass on the yaw axis; it failed on the unfixed code (2 failed, 1 passed). Revision Y: <code>tests/floating_wind/test_fowt_sway_roll_yaw_coupled_7105.py</code> checks the coupled sway, roll and yaw periods against the H29 determinant roots, the coupled yaw against the uncoupled yaw with the centre on the axis and sway-roll against surge-pitch on the symmetric hull; it failed on the unfixed code (4 failed). Revision Z: <code>tests/floating_wind/test_fowt_six_dof_coupled_7105.py</code> checks the six coupled periods against determinant roots over all six degrees of freedom on a hull with the centre of mass off both axes, the block periods on the H29 hull, and the symmetric hull with equal surge and sway periods; it failed on the unfixed code (3 failed). Revision AA: <code>tests/floating_wind/test_fowt_flexible_body_7105.py</code> checks H30 and the F42 and F43 refusals; it failed on the unfixed code (17 failed, 7 passed), and the hand cases passed before the fix. Revision AB: <code>tests/floating_wind/test_platform_cases_builder_7105.py</code> checks the F44 refusals and that both known builders still build (#8323); the revision AB report check failed on the unfixed builder (1 failed). Revision AC: <code>tests/floating_wind/test_iea15_mass_basis_disposition_7105.py</code> checks the F45 sentence at the packaged mass, at a published mass equal to the model mass and at one 1 % above it; it failed on the unfixed code (2 failed, 1 passed). Revision AF: <code>tests/floating_wind/test_oc3_spec_inputs_7105.py</code> checks the F46 and F47 refusals and the packaged OC3 inputs. The report test compares the member drag with H31.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Discount rate [%]</th><th>Discounted energy [MWh]</th><th>Discounted TOTEX [M$]</th><th>CAPEX share [$/MWh]</th><th>LCOE [$/MWh]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 6. Synthetic project against discount rate, other inputs unchanged.</p>
@@ -1860,6 +1960,8 @@ nav a {{ margin-right: 1em; }}
 <li><b>F43, fixed (revision AA).</b> <code>tower_top_deflection</code> took the step count and the hull rotation without a check. A negative <code>steps_per_section</code> built no elements and returned zero deflection, zero raised ZeroDivisionError, and <code>True</code> was read as one step; a NaN rotation returned NaN and a boolean rotation was read as 1 rad. The step count is now a whole number &ge; 1 and the rotation three finite angles. Now: <code>{esc(fbd['f43_negative_steps'][:120])}</code>; <code>{esc(fbd['f43_boolean_rotation'][:120])}</code> [S, T].</li>
 <li><b>F45, fixed (revision AC).</b> <code>iea15_mass_basis.mass_basis</code> wrote "outside the draft tolerance", "inside it", "above" and "sinks" whatever the computed flags and signs were. With the published mass set equal to the model mass both heaves lie outside the tolerance, and the sentence said "inside it"; with the published mass 1 % above the model mass it said "-0.99 % above". Now: <code>{esc(mbd['f45_published_one_percent_above_model']['disposition'][:120])}</code> [S, T].</li>
 <li><b>F44, fixed (revision AB).</b> <code>platform_cases.to_modular_spec</code> sent any builder name other than "iea15" to the OC4 builder: "orcaflex" on an OC4 case built an OC4 model without a word, and "IEA15" on the IEA case failed with a bare KeyError. A builder other than {', '.join(f'"{b}"' for b in pbd['builders'])} or None is now refused. Now: <code>{esc(pbd['f44_orcaflex_on_oc4'][:120])}</code> [S, T].</li>
+<li><b>F46, fixed (revision AF).</b> <code>oc3_orcaflex_spec.member_quadratic_damping</code> multiplied its inputs without a check. A NaN or infinite water density, <code>SimplCd</code>, member diameter or joint elevation gave NaN or infinite damping; a negative density, coefficient or diameter could give negative damping, which adds energy; a zero density gave zero damping; and <code>True</code> was read as a density of 1 t/m<sup>3</sup> or a C<sub>d</sub> of 1. The density is now a finite number &gt; 0, <code>SimplCd</code> a finite number &ge; 0, each diameter a finite number &gt; 0 and each joint coordinate finite. The check precedes density conversion and rejects empty member tables, invalid references, zero spans and unrepresentable damping. Examples include <code>{esc(o3['f46_nan_density'][:120])}</code>; <code>{esc(o3['f46_zero_diameter'][:120])}</code> [S, T].</li>
+<li><b>F47, fixed (revision AF).</b> <code>oc3_orcaflex_spec._linear_terms</code>, which the OC3, ITI barge and MIT/NREL TLP builders share, checked only that AddBLin is diagonal and AddCLin holds yaw alone. A negative or NaN diagonal damping entry went into the hull spec, and a NaN yaw spring into its source note. Each diagonal entry is now a finite number &ge; 0 and the yaw spring a finite number. Both matrices require six rows and six numeric entries per row. The check rejects loss of positive damping in unit conversion. One example is <code>{esc(o3['f47_negative_damping'][:120])}</code> [S, T].</li>
 <li>Flexible-body limits as the module states: the tower deflection is linear Euler-Bernoulli bending of a cantilever fixed to a rigid hull, with P-delta excluded; the tower inertia treats each section as a thin-walled tube on the hull z axis [S].</li>
 <li>Catenary limits as the module states: one line type, equal line lengths, zero seabed friction, the seabed at the anchor elevation; the line equations neglect current and line dynamics [S].</li>
 <li>Standardisation limits: the learning rate, the reference count and the discount fraction are module inputs; the packaged LR 0.90 and reference 100 units have no cited calibration in this report, and the lever applies the same factor to every learning component [S].</li>
@@ -1872,7 +1974,7 @@ nav a {{ margin-right: 1em; }}
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
-<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5; [H8] and [H9] are the revision B hand calculations, [H10] the revision C spar, [H11] the revision D semi-submersible, [H12] the revision E TLP, [H13] the revision F barge, [H14] the revision G sweep, [H15] the revision H trade space, [H16] the revision I trade-space LCOE, [H17] the revision J data sheet, [H18] the revision K workflow summary, [H19] the revision L semi with a centre column, [H20] the revision M qualification gate, [H21] the revision N standardisation lever, [H22] the revision O elastic catenary, [H23] the revision P mooring stiffness, [H24] the revision Q still-water equilibrium, [H25] the revision R full mooring stiffness, [H26] the revision S surge equilibrium under thrust, [H27] the revision T equilibrium under thrust with heave and pitch free, [H28] the revision U natural periods, [H29] the revision V natural periods with a frequency-dependent added mass, [H30] the revision AA flexible body.</li>
+<li>[H] Synthetic inputs and the arithmetic in sections 4 and 5; [H8] and [H9] are the revision B hand calculations, [H10] the revision C spar, [H11] the revision D semi-submersible, [H12] the revision E TLP, [H13] the revision F barge, [H14] the revision G sweep, [H15] the revision H trade space, [H16] the revision I trade-space LCOE, [H17] the revision J data sheet, [H18] the revision K workflow summary, [H19] the revision L semi with a centre column, [H20] the revision M qualification gate, [H21] the revision N standardisation lever, [H22] the revision O elastic catenary, [H23] the revision P mooring stiffness, [H24] the revision Q still-water equilibrium, [H25] the revision R full mooring stiffness, [H26] the revision S surge equilibrium under thrust, [H27] the revision T equilibrium under thrust with heave and pitch free, [H28] the revision U natural periods, [H29] the revision V natural periods with a frequency-dependent added mass, [H30] the revision AA flexible body, [H31] the revision AF OC3 member drag.</li>
 <li>[S] Module source, docstrings and the packaged base-case YAML; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
@@ -1938,6 +2040,10 @@ Revision AB records F44, the unknown-builder refusal of `platform_cases`.
 Revision AC fixes F45, the `iea15_mass_basis` disposition sentence.
 Revision AD completes F7: a NumPy boolean in `ReliabilityScenario` is now
 refused too.
+Revision AE states that the revision H margins are for the operational
+sea state only.
+Revision AF adds the OC3 spar builder `oc3_orcaflex_spec`: its member drag
+worked by hand (H31) and two more fixed defects (F46, F47).
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
