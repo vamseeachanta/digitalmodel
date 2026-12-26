@@ -2,7 +2,7 @@
 
 [index.html](index.html) inventories the public tag, line-number, geometry, check and sheet API of
 `src/digitalmodel/process_diagrams`, works one synthetic example against
-hand derivations and records fixes F1 and F2 and open findings F3 to F5. All inputs
+hand derivations and records fixes F1, F2 and F5 and open findings F3 and F4. All inputs
 are synthetic; agreement of the letter tables and symbols with ISA-5.1-2009 is `NOT_EVALUATED`.
 
 ## Rebuild

@@ -65,7 +65,8 @@ def assert_hand_values(data):
     assert sheet["lint"] == ["control valve LV-101 has no fail action annotated"]
     assert sheet["loops"] == {"101": ["LIC-101", "lic-101", "LV-101"], "102": ["PZHH-102 (SIS)", "PZHH-102"]}
     assert sheet["svg_starts_with_svg"] is True
-    assert sheet["loop_text_with_suffix_F5"] is True
+    # F5 (#8198): the bubble shows the parsed loop, not "102 (SIS)".
+    assert sheet["suffix_drawn_on_loop_line_F5"] is False
 
 
 def test_public_functions_match_hand_values(tmp_path):
