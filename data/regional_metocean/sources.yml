@@ -14,6 +14,19 @@ sources:
       gom_west_central: Table 4.5.2-1A
     retrieved: "2026-06-18"
     licence: posted publicly as a document incorporated by reference in US federal regulations (law.resource.org cfr/ibr); values only, with table locators, never text
+  ndbc_42002_stdmet_2019_2023:
+    publisher: NOAA National Data Buoy Center
+    title: "Station 42002 (West Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
+    edition_or_date: "Annual historical files 42002h2019, 42002h2020, 42002h2021, 42002h2022 and 42002h2023, as fetched 25 Dec 2026"
+    url: https://www.ndbc.noaa.gov/data/historical/stdmet/
+    locators:
+      gom_west_ndbc_42002: "data/wave_scatter row ndbc-42002-2019-2023: columns WVHT and DPD, hourly extract data/wave_scatter/series/ndbc_42002_2019_2023_hourly.csv"
+    retrieved: "2026-12-25"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      The region holds no values of its own: its scatter is the data/wave_scatter
+      row ndbc-42002-2019-2023, whose citation (same source, with file hashes and the
+      station page read for position and depth) is in data/wave_scatter/sources.yml.
   hywind_buchan_deep_mdb_rev2:
     publisher: posted by Marine Scotland (marine.gov.scot); the document author is not recorded in the transcription
     title: Hywind Buchan Deep Metocean Design Basis, RE2014-002
@@ -110,3 +123,18 @@ sources:
       2023 7,531 / 8,760, 0, 10; 2024 7,670 / 8,784, 0, 24; 2025 5,280 / 8,760, 0, 24
       (file ends in August). Years 2020 to 2024 hold at least 70 % of their hours and
       are used: 36,507 hours. Speeds are whole METAR knots stored as m/s to 0.1.
+  imos_anmn_pil100_velocity_hourly:
+    publisher: Integrated Marine Observing System (IMOS), Australian National Mooring Network (ANMN); mooring operated by the Australian Institute of Marine Science
+    title: Long Timeseries Velocity Hourly Aggregated product, UCUR, VCUR, WCUR, DEPTH at PIL100
+    edition_or_date: FV02, created 2022-06-22; record 2012-02-20 to 2014-08-17 (five ADCP deployments, instrument nominal depths 92 to 97.4 m in NOMINAL_DEPTH)
+    url: https://imos-data.s3-ap-southeast-2.amazonaws.com/IMOS/ANMN/QLD/PIL100/hourly_timeseries/IMOS_ANMN-QLD_VZ_20120220_PIL100_FV02_velocity-hourly-timeseries_END-20140817_C-20220622.nc
+    locators:
+      nw_australia_pilbara_pil100: "file IMOS_ANMN-QLD_VZ_20120220_PIL100_FV02_velocity-hourly-timeseries_END-20140817_C-20220622.nc, variables UCUR, VCUR, DEPTH, TIME"
+    retrieved: "2026-12-25"
+    licence: Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file's licence attribute
+    note: >-
+      Data was sourced from the Integrated Marine Observing System (IMOS) - IMOS is a
+      national collaborative research infrastructure, supported by the Australian
+      Government. The statistics are computed by scripts/data/imos_current_profile.py
+      (8 m bins from 6 m, one ADCP cell per bin, run with --bin-size 8 --first-edge 6 --top 86; bins kept with at least 90 % of the fullest bin's samples); the file
+      is not held in the repository and its sha256 is stored with the profile.
