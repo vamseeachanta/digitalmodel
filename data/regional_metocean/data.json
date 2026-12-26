@@ -540,35 +540,6 @@
       }
     },
     {
-      "id": "us_east_ny_bight_44025",
-      "label": "US East Coast, New York Bight, 30 NM south of Islip, NY (NDBC 44025, 40.258 N 73.175 W, 40.2 m water depth)",
-      "transcribed_region": "not transcribed: Hs-Tp counts computed from the NDBC 44025 historical standard meteorological files 2015 to 2022, held as the hourly extract data/wave_scatter/series/ndbc_44025_2015_2022_hourly.csv",
-      "bounds": {
-        "west_lon_deg": -73.175,
-        "east_lon_deg": -73.175,
-        "north_of_lat_deg": 40.258,
-        "south_of_lat_deg": 40.258
-      },
-      "basis": "single-station operational statistics at one buoy (a point, not a regional field)",
-      "citation_id": "ndbc_44025_stdmet_2015_2022",
-      "locator": "data/wave_scatter row ndbc-44025-2015-2022: columns WVHT, DPD and MWD, hourly extracts data/wave_scatter/series/ndbc_44025_2015_2022_hourly.csv and ndbc_44025_2015_2022_hourly_mwd.csv",
-      "applicability": {
-        "wave_min_water_depth_m": 40.2,
-        "current_min_water_depth_m": 0,
-        "wind_min_water_depth_m": 0
-      },
-      "return_periods_years": [],
-      "extremes": {},
-      "scatter_diagrams": [
-        {
-          "database": "wave_scatter",
-          "record_id": "ndbc-44025-2015-2022"
-        }
-      ],
-      "current_profiles": [],
-      "not_established": "extremes by return period (no public extreme table read; eight years of hourly waves do not establish them), wind statistics (WSPD of the same files not counted) and current profiles (no record read for this site), years before 2015 and after 2022 (not counted), the BOEM New York Bight lease areas themselves and transfer of the 40.2 m station waves to other water depths"
-    },
-    {
       "id": "gom_mid_ndbc_42001",
       "label": "US Gulf of Mexico, Mid Gulf, NDBC 42001 (25.922 N 89.638 W, 3195 m water depth)",
       "transcribed_region": "not transcribed: Hs-Tp counts computed from the NDBC 42001 historical standard meteorological files 2019 to 2023, held as the hourly extract data/wave_scatter/series/ndbc_42001_2019_2023_hourly.csv",
@@ -625,6 +596,35 @@
       ],
       "current_profiles": [],
       "not_established": "extremes by return period (a five-year operational record with no records between 2020-09-15 and 2021-04-16; the 2020 file stops inside a storm, Hs 5.67 m; the buoy lies within the 89.5W to 86.5W span of the Central region, whose Table 4.5.3 is not transcribed, in water shallower than the 1000 m wave applicability of the held API regions), wind statistics (WSPD of the same files not counted), Loop Current and eddy current profiles, years before 2019 and after 2023 (not counted), transfer of the 192 m station waves to other water depths"
+    },
+    {
+      "id": "us_east_ny_bight_44025",
+      "label": "US East Coast, New York Bight, 30 NM south of Islip, NY (NDBC 44025, 40.258 N 73.175 W, 40.2 m water depth)",
+      "transcribed_region": "not transcribed: Hs-Tp counts computed from the NDBC 44025 historical standard meteorological files 2015 to 2022, held as the hourly extract data/wave_scatter/series/ndbc_44025_2015_2022_hourly.csv",
+      "bounds": {
+        "west_lon_deg": -73.175,
+        "east_lon_deg": -73.175,
+        "north_of_lat_deg": 40.258,
+        "south_of_lat_deg": 40.258
+      },
+      "basis": "single-station operational statistics at one buoy (a point, not a regional field)",
+      "citation_id": "ndbc_44025_stdmet_2015_2022",
+      "locator": "data/wave_scatter row ndbc-44025-2015-2022: columns WVHT, DPD and MWD, hourly extracts data/wave_scatter/series/ndbc_44025_2015_2022_hourly.csv and ndbc_44025_2015_2022_hourly_mwd.csv",
+      "applicability": {
+        "wave_min_water_depth_m": 40.2,
+        "current_min_water_depth_m": 0,
+        "wind_min_water_depth_m": 0
+      },
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [
+        {
+          "database": "wave_scatter",
+          "record_id": "ndbc-44025-2015-2022"
+        }
+      ],
+      "current_profiles": [],
+      "not_established": "extremes by return period (no public extreme table read; eight years of hourly waves do not establish them), wind statistics (WSPD of the same files not counted) and current profiles (no record read for this site), years before 2015 and after 2022 (not counted), the BOEM New York Bight lease areas themselves and transfer of the 40.2 m station waves to other water depths"
     }
   ],
   "not_established": {
