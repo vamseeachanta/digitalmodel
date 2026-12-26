@@ -208,18 +208,27 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         if cited:
             provenance = f"{key} on {cited} of {count} entries"
     elif selector == "records":
-        records = array(read_json(root, relative)["records"], selector)
+        data = read_json(root, relative)
+        if not isinstance(data, dict) or "records" not in data:
+            raise ValueError(f"{relative}: has no records array")
+        records = array(data["records"], selector)
         count = inventory.record_count(path)
         schema = read_json(root, str(Path(relative).with_name("schema.json")))
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
         fields = record_fields(schema)
         if "citation_id" in fields and "citations" in sources:
             citations = sources["citations"]
+            if not isinstance(citations, (dict, list)):
+                raise ValueError(f"{relative}: sources.yml citations must be a mapping or a list")
             keys = set(citations) if isinstance(citations, dict) else {c.get("id") for c in citations if isinstance(c, dict)}
+            # Accepted domain: every row is a mapping whose citation_id is a str key of sources.yml (exact match).
+            # A null, missing, NaN, boolean, numeric, list or other non-str citation_id, or a non-mapping row, is refused.
             for index, row in enumerate(records):
-                if isinstance(row, dict) and row.get("citation_id") is not None and row["citation_id"] not in keys:
-                    raise ValueError(f"{relative}: {row.get('id', f'record {index}')} citation_id "
-                                     f"{row['citation_id']!r} is not in sources.yml")
+                name = row.get("id", f"record {index}") if isinstance(row, dict) else f"record {index}"
+                if not isinstance(row, dict) or not isinstance(row.get("citation_id"), str):
+                    raise ValueError(f"{relative}: {name} has no citation_id")
+                if row["citation_id"] not in keys:
+                    raise ValueError(f"{relative}: {name} citation_id {row['citation_id']!r} is not in sources.yml")
             provenance = "citation_id per row resolved in sources.yml"
         elif "citation_ids" in fields and "citations" in sources:
             citations = sources["citations"]
