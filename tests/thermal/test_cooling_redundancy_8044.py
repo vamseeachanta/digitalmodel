@@ -189,14 +189,32 @@ def test_derated_capacity_matches_two_of_three_at_full_load():
     assert result["concurrently_maintainable"] is True
 
 
-def test_derating_roundoff_does_not_hide_an_overload():
+@pytest.mark.parametrize("configuration", ["N+1", {"n": 3, "k": 2}])
+def test_load_with_margin_matches_two_of_three_at_full_load(configuration):
+    # 700 kW + 10% = 770 kW = 2 * 385 kW. TM 5-698-1 Eq. 4-2 at p = 10/11.
+    load = 700 * 1.1
+    assert units_for_configuration(load, 385, configuration) == (3, 2, 1)
+    stage = dict(_stage(1000, 100), unit_capacity_kw=385, configuration=configuration)
+    result = cooling_redundancy_screen(load, [stage], header="ring")
+    row = result["subsystems"][0]
+    assert result["it_load_kw"] == 770
+    assert (row["units_required"], row["units_installed"]) == (2, 3)
+    assert result["availability"] == pytest.approx(1300 / 1331, abs=1e-15)
+    assert row["spare_capacity_kw"] == 385
+    assert row["comparison"][0]["spare_capacity_kw"] == 0
+    assert row["comparison"][3]["spare_capacity_kw"] == 0
+    assert result["concurrently_maintainable"] is True
+
+
+def test_load_and_derating_allow_one_step_of_roundoff_each():
     capacity = 700 * 0.7
-    assert units_for_configuration(math.nextafter(980, math.inf), capacity, "N") == (3, 3, 1)
+    assert units_for_configuration(math.nextafter(980, math.inf), capacity, "N") == (2, 2, 1)
+    assert units_for_configuration(980 + 2 * math.ulp(980), capacity, "N") == (3, 3, 1)
     assert units_for_configuration(980, math.nextafter(capacity, 0), "N") == (3, 3, 1)
 
 
-def test_load_just_above_two_units_cannot_lose_a_unit():
-    load = math.nextafter(1000, math.inf)
+def test_load_beyond_roundoff_cannot_lose_a_unit():
+    load = 1000 + 2 * math.ulp(1000)
     with pytest.raises(ValueError, match="cannot carry"):
         cooling_redundancy_screen(load, [_stage()], header="ring")
     stage = dict(_stage(), configuration={"n": 3})

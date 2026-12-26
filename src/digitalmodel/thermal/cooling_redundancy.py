@@ -40,9 +40,10 @@ Method
 
 Configuration labels: ``"N"``, ``"N+1"``, ``"N+2"``, ``"2N"``, or
 ``{"n": n, "k": k}`` for distributed redundancy (k of n units carry the load).
-N is ``ceil(load / unit capacity)``. A capacity one float step below its
-15-significant-digit rating is treated as that rating to allow for derating
-roundoff. The load is never rounded down.
+N is ``ceil(load / unit capacity)``. A load one float step above its
+15-significant-digit value or a capacity one step below its rating is treated
+as roundoff from applying a load margin or derating. Sizing and reported
+spare capacity use the same corrected values.
 
 Concurrent maintainability (one unit or one header segment out for planned work
 without loss of cooling): a koon subsystem passes when ``n - 1 >= k``; 2N passes
@@ -209,24 +210,24 @@ def parallel_availability(values: Sequence[float]) -> float:
     return 1.0 - math.prod(1.0 - a for a in _availabilities(values))
 
 
-def _unit_capacity(name: str, value: float) -> float:
-    """Use the same derated rating for unit counts and reported capacity."""
-    capacity = validate.positive(name, value)
-    # Binary64 preserves 15 decimal digits. Correct only a one-step shortfall
-    # such as 700 * 0.7 = 489.99999999999994 kW, without relaxing the load.
-    rating = float(format(capacity, ".15g"))
-    if math.isfinite(rating) and rating == math.nextafter(capacity, math.inf):
+def _rated_kw(name: str, value: float, *, toward: float) -> float:
+    """Correct a one-step load excess or capacity shortfall in kW."""
+    kw = validate.positive(name, value)
+    # A margin can put 700 * 1.1 one step above 770, just as derating
+    # can put 700 * 0.7 one step below 490. Binary64 preserves 15 digits.
+    rating = float(format(kw, ".15g"))
+    if math.isfinite(rating) and rating == math.nextafter(kw, toward):
         return rating
-    return capacity
+    return kw
 
 
 def units_for_configuration(
     load_kw: float, unit_capacity_kw: float, configuration: Any
 ) -> tuple[int, int, int]:
     """Return (units installed, units needed for the load, trains)."""
-    load_kw = validate.positive("load_kw", load_kw)
-    unit_capacity_kw = _unit_capacity("unit_capacity_kw", unit_capacity_kw)
-    # Compare the supplied decimal kW values without an epsilon that could
+    load_kw = _rated_kw("load_kw", load_kw, toward=0.0)
+    unit_capacity_kw = _rated_kw("unit_capacity_kw", unit_capacity_kw, toward=math.inf)
+    # Compare the corrected decimal kW values without an epsilon that could
     # silently discard an overload or turn a small positive load into zero.
     n_req = math.ceil(Fraction(str(load_kw)) / Fraction(str(unit_capacity_kw)))
     validate.in_range("required units", n_req, 1, _MAX_UNITS)
@@ -306,7 +307,7 @@ def cooling_redundancy_screen(
     Each k-of-n block is limited to 1024 units, including the N+2 comparison.
     Downtime is evaluated independently when availability rounds to one.
     """
-    load = validate.positive("it_load_kw", it_load_kw)
+    load = _rated_kw("it_load_kw", it_load_kw, toward=0.0)
     if not isinstance(subsystems, Sequence) or not subsystems or not all(
         isinstance(sub, Mapping) for sub in subsystems
     ):
@@ -324,7 +325,9 @@ def cooling_redundancy_screen(
     plant_downtime = 0.0
     for sub in subsystems:
         name = str(sub.get("name", "subsystem"))
-        cap = _unit_capacity(f"{name} unit_capacity_kw", sub.get("unit_capacity_kw"))
+        cap = _rated_kw(
+            f"{name} unit_capacity_kw", sub.get("unit_capacity_kw"), toward=math.inf
+        )
         mtbf, mttr = sub.get("mtbf_h"), sub.get("mttr_h")
         if ("mtbf_h" in sub or "mttr_h" in sub) and (mtbf is None or mttr is None):
             raise ValueError(f"{name}: give both mtbf_h and mttr_h, or neither")
