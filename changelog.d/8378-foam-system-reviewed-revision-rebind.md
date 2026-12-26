@@ -1,0 +1,1 @@
+- `foam_system` module report revision D: the reviewed source revision is rebound to main commit 1c37a064, the merge of #8269, which holds the bound bytes; revision C named 88d4fab2, a pull request branch commit the squash merge left out of main (#8378). No reported value changes.

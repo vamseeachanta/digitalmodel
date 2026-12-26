@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty and tree-network hydraulics",
     package=PACKAGE,
-    reviewed_revision="88d4fab2df2b3e7c1725a2d71226c17fc5d54d5e",
+    reviewed_revision="1c37a064b5153d7ff887b19e5b7cd5441c637efc",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -39,7 +39,11 @@ SPEC = kit.ReportSpec(
               "names the area whose volume governs and warns, in its result and in the routed workflow, "
               "when that is not the area whose flow "
               "governs. F6 stays open. The reviewed revision is the fix commit of the pull request; "
-              "it is to be rebound to the merge commit on main."}],
+              "it is to be rebound to the merge commit on main."},
+             {"revision": "D", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit 1c37a064 (the merge of #8269), which "
+              "holds the bound bytes. Revision C named 88d4fab2, a pull request branch commit the squash "
+              "merge left out of main. No reported value changes. F6 stays open."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "records fixes F1 to F5 and open finding F6. All rates are synthetic;\n"
