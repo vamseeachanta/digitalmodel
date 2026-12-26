@@ -126,6 +126,9 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/on_bottom_stability/", ("subsea",)),
     # Read by subsea/on_bottom_stability/stability_cases.py (seabed roughness, Table 3-1), #7297.
     ("data/seabed_roughness/", ("subsea",)),
+    # Read by data_systems/seawater_properties.py (infrastructure-core) and counted by the register (subsea), #7314.
+    ("data/seawater_properties/", ("infrastructure-core", "subsea")),
+    ("data/marine_growth/", ("infrastructure-core", "subsea")),
     ("data/mudmat_soil/", ("subsea",)),
     ("data/rigid_jumpers/", ("subsea",)),
     ("data/flexible_jumpers/", ("subsea",)),
