@@ -1,1 +1,1 @@
-- The input-database register counts the flexible riser configuration catalogue `data/flexible_riser_configurations/` (10 configuration records, register revision 33); a test checks that a record whose `citation_id` is not in `sources.yml` stops generation (#7291).
+- The input-database register counts the flexible riser configuration catalogue `data/flexible_riser_configurations/` (10 configuration records, register revision 35); a test checks that a record whose `citation_id` is not in `sources.yml` stops generation (#7291).
