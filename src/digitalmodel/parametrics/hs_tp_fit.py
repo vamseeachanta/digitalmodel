@@ -39,6 +39,27 @@ Tp of its 3.0-3.5 m bin is 3.06 % under the record's (tested).
 summer (6, 7, 8) fits hold their season's Hs quantiles from 50 % to 99 %
 within 5 %. The 44008 2019-2023 winter median is 2.00 m, the summer median
 1.02 m, so a pooled fit does not describe either season (tested).
+
+``sectors`` fits one or more 30-degree mean-wave-direction sectors of a row
+with a held ``*_hourly_mwd.csv`` series (``HELD_DIRECTION``). A sector is named
+by its centre, 0 to 330 degrees, and holds directions as
+``wave_scatter.count_direction_table`` counts them, so the pair count of a
+sector equals that sector's column of the row's committed ``wave_direction``
+table (tested). The direction is where the waves come from, measured clockwise
+from true north. A sector fit is of the hours in that sector only; the
+directional distribution of extremes is not established by it.
+
+``lower_tail_join_probability`` p replaces the Weibull below its quantile at p
+with a log-normal tail joined there: ``Hs(u) = eta exp(s (Phi^-1(u) - Phi^-1(p)))``,
+eta the Weibull quantile at p. The slope s is the least-squares fit through
+the origin of ``ln(record quantile / eta)`` on ``Phi^-1(u) - Phi^-1(p)`` at
+u = 0.005, 0.010, ... below p. The distribution function is continuous at eta;
+the density is not. A log-normal lower body joined to a Weibull upper tail is
+the hybrid form of Haver (1985), Applied Ocean Research 7(2), 85-92; the
+anchored slope fit is this module's own and not from that paper. With p = 0.5
+the 1 % quantile of the NDBC 44008 and 42002 2019-2023 fits moves from +25.5 %
+and +47.0 % to -7.5 % and -5.4 % of the record's; quantiles at and above p
+are those of the Weibull (tested).
 """
 
 from __future__ import annotations
@@ -62,6 +83,7 @@ METHOD = (
 )
 MIN_BINS = 3
 MU_EXPONENT_MIN = 1e-3  # keeps h**a2 defined and monotone
+TAIL_STEP = 0.005  # probability step of the record quantiles the lower-tail slope is fitted to
 
 
 def _mu(h, a0, a1, a2):
@@ -90,6 +112,7 @@ def _pairs(hs: Sequence[float], tp: Sequence[float]) -> tuple[np.ndarray, np.nda
 def fit_hs_tp_joint_model(
     hs: Sequence[float], tp: Sequence[float], *, hs_path: str, tp_path: str,
     bin_width_m: float = 0.5, min_bin_count: int = 50, hs_method: str = "mm",
+    lower_tail_join_probability: float | None = None,
 ) -> dict[str, Any]:
     """Fit the joint model to paired Hs [m] and Tp [s] samples.
 
@@ -98,8 +121,15 @@ def fit_hs_tp_joint_model(
     ``diagnostics`` holds the pair count, the method, the bins used (mean Hs,
     count, mean and standard deviation of ln Tp) and the Hs range of the fit.
     Fewer than three bins with ``min_bin_count`` pairs are refused.
+    ``lower_tail_join_probability`` adds ``model.hs.lower_tail`` (see the
+    module docstring).
     """
     h, t = _pairs(hs, tp)
+    join = lower_tail_join_probability
+    if join is not None and (isinstance(join, bool) or not isinstance(join, (int, float))
+                             or not math.isfinite(join) or not 2 * TAIL_STEP <= join < 1.0):
+        raise CaseSpecError(f"lower_tail_join_probability must be a number in "
+                            f"[{2 * TAIL_STEP:g}, 1)")
     if hs_method not in HS_METHODS:
         raise CaseSpecError(f"hs_method must be one of {sorted(HS_METHODS)}")
     if not (isinstance(bin_width_m, (int, float)) and math.isfinite(bin_width_m)
@@ -153,6 +183,8 @@ def fit_hs_tp_joint_model(
         "tp_given_hs": {"distribution": "lognormal", "mu": [float(v) for v in a],
                         "sigma": [float(v) for v in b]},
     }
+    if join is not None:
+        model["hs"]["lower_tail"] = _lower_tail(h, model["hs"], float(join))
     hs_range = [float(h.min()), float(h.max())]
     for value in hs_range:
         if _sigma(value, *b) <= 0:
@@ -173,12 +205,35 @@ def fit_hs_tp_joint_model(
         "bin_width_m": float(bin_width_m), "min_bin_count": min_bin_count,
         "bins": bins, "hs_range_m": hs_range,
         "conditional_fit_hs_range_m": [float(x.min()), float(x.max())],
+        "lower_tail_join_probability": None if join is None else float(join),
         "not_established": [
             "extreme values: the body fit is not an extreme-value analysis",
             "wave direction and season: the fit pools all directions and months",
             "Tp beyond the binned Hs range: mu and sigma are extrapolated there",
-        ],
+        ] + ([] if join is None else [
+            "Hs density at the join: the log-normal tail and the Weibull meet in "
+            "value, not in slope, so the density jumps there"]),
     }}
+
+
+def _lower_tail(h: np.ndarray, weibull: dict[str, float], join: float) -> dict[str, Any]:
+    from statistics import NormalDist
+
+    nd = NormalDist()
+    eta = weibull["location"] + weibull["scale"] * (-math.log1p(-join)) ** (1.0 / weibull["shape"])
+    if not eta > 0:
+        raise CaseSpecError(f"the Weibull quantile at {join:g} is not positive")
+    us = [TAIL_STEP * k for k in range(1, math.ceil(join / TAIL_STEP))
+          if TAIL_STEP * k < join]
+    z = np.array([nd.inv_cdf(u) - nd.inv_cdf(join) for u in us])
+    y = np.log(np.quantile(h, us) / eta)
+    slope = float(np.dot(z, y) / np.dot(z, z))
+    if not (math.isfinite(slope) and slope > 0):
+        raise CaseSpecError(f"lower-tail slope {slope:g} is not positive")
+    return {"distribution": "lognormal_joined", "join_probability": join,
+            "join_hs_m": float(eta), "sigma_ln": slope,
+            "fit": f"least squares through the join on record quantiles u = "
+                   f"{TAIL_STEP:g} .. {us[-1]:g} step {TAIL_STEP:g}"}
 
 
 def _months(months: Sequence[int] | None) -> list[int] | None:
@@ -196,31 +251,83 @@ def _months(months: Sequence[int] | None) -> list[int] | None:
     return sorted(values)
 
 
+def _sectors(sectors: Sequence[float] | None) -> list[float] | None:
+    from digitalmodel.data_systems.wave_scatter import DIRECTION_SECTOR_WIDTH_DEG as width
+
+    if sectors is None:
+        return None
+    message = (f"sectors must be distinct sector centres, multiples of {width:g} degrees "
+               f"from 0 to {360 - width:g}, at least one")
+    if isinstance(sectors, (str, bytes)):
+        raise CaseSpecError(message)
+    try:
+        values = list(sectors)
+    except TypeError:
+        raise CaseSpecError(message) from None
+    centres = [width * k for k in range(round(360.0 / width))]
+    if (not values or len(set(values)) != len(values)
+            or any(isinstance(v, bool) or not isinstance(v, (int, float)) or v not in centres
+                   for v in values)):
+        raise CaseSpecError(message)
+    return sorted(float(v) for v in values)
+
+
+def _sector_of(deg: float) -> float:
+    from digitalmodel.data_systems.wave_scatter import DIRECTION_SECTOR_WIDTH_DEG as width
+
+    # The rule of wave_scatter.count_direction_table.
+    return width * int(((deg + width / 2.0) % 360.0) // width)
+
+
 def fit_hs_tp_record(path: str | Path, *, hs_path: str, tp_path: str,
                      bin_width_m: float = 0.5, min_bin_count: int = 50,
                      hs_method: str = "mm",
-                     months: Sequence[int] | None = None) -> dict[str, Any]:
+                     months: Sequence[int] | None = None,
+                     direction_path: str | Path | None = None,
+                     sectors: Sequence[float] | None = None,
+                     lower_tail_join_probability: float | None = None) -> dict[str, Any]:
     """Fit the joint model to an hourly record read by ``wave_scatter.read_hourly``.
 
     Hours missing Hs or Tp are skipped; ``diagnostics.source`` names the file.
     ``months`` (calendar months 1 to 12 of ``time_utc``, UTC) restricts the fit
     to a season, for example ``(12, 1, 2)``; ``diagnostics.months`` names them
     and ``diagnostics.n_pairs_all_months`` counts the pairs of every month.
+
+    ``sectors`` (centres of 30-degree mean-wave-direction sectors, degrees
+    from true north, waves coming from) restricts the fit to the hours whose
+    MWD in ``direction_path`` (read by ``wave_scatter.read_hourly_direction``,
+    the same hours as ``path``) falls in those sectors. Hours without MWD are
+    left out of a sector fit and counted in
+    ``diagnostics.missing_direction_hours``.
     """
     from digitalmodel.data_systems import wave_scatter
 
     season = _months(months)
+    heading = _sectors(sectors)
+    if heading is not None and direction_path is None:
+        raise CaseSpecError("sectors need a direction_path holding hourly MWD")
     rows = wave_scatter.read_hourly(path)
     every = [r for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
+    direction: dict[Any, float | None] = {}
+    if heading is not None:
+        direction_rows = wave_scatter.read_hourly_direction(direction_path)
+        if [r["time_utc"] for r in rows] != [r["time_utc"] for r in direction_rows]:
+            raise CaseSpecError(f"{direction_path}: direction file hours differ from {path}")
+        direction = {r["time_utc"]: r["mwd_deg"] for r in direction_rows}
+    missing = sum(1 for r in every if heading is not None and direction[r["time_utc"]] is None)
     pairs = [(r["hs_m"], r["tp_s"]) for r in every
-             if season is None or r["time_utc"].month in season]
+             if (season is None or r["time_utc"].month in season)
+             and (heading is None or (direction[r["time_utc"]] is not None
+                                      and _sector_of(direction[r["time_utc"]]) in heading))]
     if not pairs:
         raise CaseSpecError(f"{path}: no hour holds both Hs and Tp"
-                            + ("" if season is None else f" in months {season}"))
+                            + ("" if season is None else f" in months {season}")
+                            + ("" if heading is None else f" in sectors {heading}"))
     hs, tp = zip(*pairs)
     fit = fit_hs_tp_joint_model(hs, tp, hs_path=hs_path, tp_path=tp_path,
                                 bin_width_m=bin_width_m, min_bin_count=min_bin_count,
-                                hs_method=hs_method)
+                                hs_method=hs_method,
+                                lower_tail_join_probability=lower_tail_join_probability)
     diag = fit["diagnostics"]
     diag.update(source=Path(path).as_posix(), hours_in_file=len(rows),
                 n_pairs_all_months=len(every), months=season or list(range(1, 13)))
@@ -232,6 +339,20 @@ def fit_hs_tp_record(path: str | Path, *, hs_path: str, tp_path: str,
             for item in diag["not_established"]
         ] + [f"season: months {names} only; the fit does not describe the other months, "
              "and year-to-year variation within the season is pooled"]
+    if heading is not None:
+        names = ", ".join(f"{v:g}" for v in heading)
+        diag.update(direction_source=Path(direction_path).as_posix(), sectors_deg=heading,
+                    direction_basis="mean_wave_direction_mwd_from_true_north",
+                    missing_direction_hours=missing)
+        diag["not_established"] = [
+            item for item in (
+                "season: the fit pools all months"
+                if item.startswith("wave direction and season") else item
+                for item in diag["not_established"]
+            ) if not item.startswith("wave direction")
+        ] + [f"direction: sectors centred on {names} degrees only (MWD, the mean "
+             "direction of the whole sea state, not of swell or wind sea apart); "
+             "the fit does not describe the other sectors"]
     return fit
 
 
@@ -248,17 +369,30 @@ HELD_SERIES = {
 }
 
 
+# Hourly mean-wave-direction series held behind the rows with a
+# ``wave_direction`` table, by row id. Read by ``wave_scatter.read_hourly_direction``.
+HELD_DIRECTION = {
+    "ndbc-44008-2019-2023": "NDBC_44008_2019_2023_MWD",
+    "ndbc-42002-2019-2023": "NDBC_42002_2019_2023_MWD",
+    "ndbc-44008-2015-2018": "NDBC_44008_2015_2018_MWD",
+}
+
+
 def fit_wave_scatter_row(row_id: str, *, hs_path: str, tp_path: str,
                          bin_width_m: float = 0.5, min_bin_count: int = 50,
                          hs_method: str = "mm",
-                         months: Sequence[int] | None = None) -> dict[str, Any]:
+                         months: Sequence[int] | None = None,
+                         sectors: Sequence[float] | None = None,
+                         lower_tail_join_probability: float | None = None) -> dict[str, Any]:
     """Fit the joint model to the held hourly series of a ``data/wave_scatter`` row.
 
     ``diagnostics`` also names the row, its ``citation_id`` and its
     ``period_basis`` (NDBC rows use DPD, the dominant period; DoT WA rows use
     the spectral peak period), because the fitted Tp is of that kind. The pair
     count of every month must equal the row's ``record.valid_hours``;
-    ``months`` selects a season as in :func:`fit_hs_tp_record`.
+    ``months`` selects a season as in :func:`fit_hs_tp_record`. ``sectors``
+    selects direction sectors from the row's held MWD series
+    (``HELD_DIRECTION``); a row without one is refused.
 
     Raises:
         CaseSpecError: unknown row, a series that disagrees with its row, or a
@@ -268,11 +402,17 @@ def fit_wave_scatter_row(row_id: str, *, hs_path: str, tp_path: str,
 
     if row_id not in HELD_SERIES:
         raise CaseSpecError(f"{row_id!r}: no held hourly series; known rows: {sorted(HELD_SERIES)}")
+    if sectors is not None and row_id not in HELD_DIRECTION:
+        raise CaseSpecError(f"{row_id!r}: no held hourly direction series; rows with one: "
+                            f"{sorted(HELD_DIRECTION)}")
     row = wave_scatter.scatter_row(row_id)
+    direction_path = (getattr(wave_scatter, HELD_DIRECTION[row_id])
+                      if sectors is not None else None)
     fit = fit_hs_tp_record(getattr(wave_scatter, HELD_SERIES[row_id]), hs_path=hs_path,
                            tp_path=tp_path, bin_width_m=bin_width_m,
                            min_bin_count=min_bin_count, hs_method=hs_method,
-                           months=months)
+                           months=months, direction_path=direction_path, sectors=sectors,
+                           lower_tail_join_probability=lower_tail_join_probability)
     diag = fit["diagnostics"]
     if diag["n_pairs_all_months"] != row["record"]["valid_hours"]:
         raise CaseSpecError(f"{row_id}: {diag['n_pairs_all_months']} pairs in the series, "

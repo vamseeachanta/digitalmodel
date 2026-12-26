@@ -280,6 +280,16 @@ def _hull_resistance_holtrop(fn):
     )["rows"][0]
 
 
+def _hs_persistence(fn):
+    # Issue #7835 golden case 1: Weibull k = 1.8, lam = 2.0 m, Hs limit 2.5 m.
+    return fn(1.8, 2.0, 2.5, x=[0.5, 1.0, 1.5])
+
+
+
+def _fire_water_demand_screen(fn):
+    path = {"length_ft": 250, "equivalent_length_ft": 60, "diameter_in": 4.026, "c_factor": 120, "elevation_ft": 20}
+    return fn("ordinary_1", sprinkler_k=5.6, sprinkler_coverage_ft2=130, path=path)
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())

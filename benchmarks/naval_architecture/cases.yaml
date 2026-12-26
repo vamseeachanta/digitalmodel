@@ -734,17 +734,17 @@ cases:
         windage_lever_m: 6.0
         max_heel_deg: 14.0
         citation: {new: "digitalmodel.naval_architecture.vessel_stability_screening:Citation", kwargs: {standard: 46 CFR 170.170, edition: eCFR 2026, clause: "170.170(a)"}}
-  kwargs: {displacement_t: 5248.0, gm_fluid_m: 2.057926829268292, deck_edge_immersion_deg: 40.0}
+  kwargs: {displacement_t: 5248.0, gm_fluid_m: 2.057926829268292, half_freeboard_immersion_deg: 40.0}
   outputs: {GM_req: required, passed: passed}
   expected: {GM_req: 0.10773181355779063, passed: true}
   tolerance: {rel: 1.0e-9}
-  units: {displacement_t: t, gm_fluid_m: m, deck_edge_immersion_deg: deg, GM_req: m, passed: "-"}
+  units: {displacement_t: t, gm_fluid_m: m, half_freeboard_immersion_deg: deg, GM_req: m, passed: "-"}
   source:
     type: standard
     ref: 46 CFR 170.170(a) (eCFR), P = 0.055 + (L/1309)^2 metric t/m2, T <= 14 deg
   hand_calculation: >-
-    P = 0.055 + (80/1309)^2 = 0.0587351 t/m2. With a deck edge at 40 deg (half-freeboard angle
-    well above 14 deg) T = 14: GM_req = 0.0587351 x 400 x 6 / (5248 x tan 14) = 140.9642 /
+    P = 0.055 + (80/1309)^2 = 0.0587351 t/m2. With the half-freeboard angle at 40 deg (above
+    14 deg) T = 14: GM_req = 0.0587351 x 400 x 6 / (5248 x tan 14) = 140.9642 /
     (5248 x 0.2493280) = 0.1077318 m.
 
 - id: cfr170-weather-half-freeboard-angle
@@ -758,18 +758,18 @@ cases:
         windage_lever_m: 6.0
         max_heel_deg: 14.0
         citation: {new: "digitalmodel.naval_architecture.vessel_stability_screening:Citation", kwargs: {standard: 46 CFR 170.170, edition: eCFR 2026, clause: "170.170(a)"}}
-  kwargs: {displacement_t: 5248.0, gm_fluid_m: 2.057926829268292, deck_edge_immersion_deg: 20.556045219583464}
+  kwargs: {displacement_t: 5248.0, gm_fluid_m: 2.057926829268292, half_freeboard_immersion_deg: 10.619655276155134}
   outputs: {GM_req: required}
   expected: {GM_req: 0.14325630889086846}
   tolerance: {rel: 1.0e-6}
-  units: {displacement_t: t, gm_fluid_m: m, deck_edge_immersion_deg: deg, GM_req: m}
+  units: {displacement_t: t, gm_fluid_m: m, half_freeboard_immersion_deg: deg, GM_req: m}
   source:
     type: standard
     ref: 46 CFR 170.170(a) (eCFR), definition of T (one half the freeboard to the deck edge immersed)
   hand_calculation: >-
     Box B 16 m, T 4 m, depth 7 m: freeboard f = 3 m. Upright wall-sided box: deck edge
-    immerses at atan(f / (B/2)) = atan(0.375) = 20.5560 deg (the input, as the parameter is
-    named and documented); half the freeboard immerses at atan(1.5/8) = 10.6197 deg < 14, so
+    immerses at atan(f / (B/2)) = atan(0.375) = 20.5560 deg; half the freeboard immerses at
+    atan(1.5/8) = 10.6197 deg < 14 (the input half_freeboard_immersion_deg), so
     T = 10.6197 deg and GM_req = 140.9642 / (5248 x 0.1875) = 0.1432563 m. Using 14 deg
     (0.1077318 m) understates the requirement by 25 %.
 
@@ -1601,7 +1601,7 @@ cases:
     router: "digitalmodel.vessel_stability_screening.workflow:router"
     basename: vessel_stability_screening
     settings:
-      vessel: {name: benchmark box barge, lbp_m: 80.0, deck_edge_immersion_deg: 20.556045219583464, downflooding_angle_deg: 40.0}
+      vessel: {name: benchmark box barge, lbp_m: 80.0, deck_edge_immersion_deg: 20.556045219583464, half_freeboard_immersion_deg: 10.619655276155134, downflooding_angle_deg: 40.0}
       hydrostatics:
         table:
           - {draft_m: 2.0, displacement_t: 2624.0, km_m: 11.666666666666666, lcb_m: 40.0, lcf_m: 40.0, mct_t_m_per_cm: 87.46666667, tpc_t_per_cm: 13.12}
@@ -1635,7 +1635,8 @@ cases:
     GM fluid and trim as stab-equilibrium-gm-and-trim. The vessel's deck edge immerses at
     20.556 deg (freeboard 3 m on a 16 m beam); half the freeboard immerses at 10.620 deg, so
     T = 10.620 deg and GM_req = 0.1432563 m (see cfr170-weather-half-freeboard-angle). The
-    workflow passes the one vessel deck-edge angle to the weather criterion.
+    vessel gives both angles; the workflow passes the half-freeboard angle to the weather
+    criterion.
 
 # ===========================================================================
 # Semisubmersible screens (Deckhand semisub_heave, semisub_stability)
