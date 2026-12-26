@@ -141,3 +141,21 @@ def test_loader_refuses_a_held_value_of_another_quantity(tmp_path):
     (target / "reread.json").write_text(json.dumps(reread), encoding="utf-8")
     with pytest.raises(CatalogueValidationError, match="other quantity"):
         load_hosts(target)
+
+
+def test_every_reread_row_records_its_revision(hosts):
+    # Each Wikipedia read pins the revision: oldid, timestamp and an oldid URL.
+    for host_id, host in hosts.items():
+        if host["reread"] is None:
+            continue
+        revision = host["reread"]["revision"]
+        assert isinstance(revision["oldid"], int), host_id
+        assert revision["timestamp"], host_id
+        assert revision["url"].endswith(f"oldid={revision['oldid']}"), host_id
+
+
+def test_searose_revision(hosts):
+    # Wikipedia, SeaRose FPSO, rev 1383170018 (2026-11-01T09:37:26Z), read 2026-12-26.
+    revision = hosts["searose_fpso"]["reread"]["revision"]
+    assert revision["oldid"] == 1383170018
+    assert revision["timestamp"] == "2026-11-01T09:37:26Z"
