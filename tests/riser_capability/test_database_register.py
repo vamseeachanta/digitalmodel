@@ -1127,6 +1127,21 @@ def test_seabed_roughness_catalogue_is_registered_and_recounted(builder):
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
 
+# #7299: the F110 friction bound pairs (2007 Table 4-1) are a register row.
+def test_f110_friction_bounds_are_registered_and_recounted(builder):
+    path = "data/f110_friction_bounds/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline lateral buckling"
+    # Table 4-1: one pair without global buckling, two for maybe, three for global buckling.
+    assert row["count"] == len(records) == 6
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
 # #7290: the steel lazy-wave riser catalogue is a register row with recounted, cited records.
 def test_steel_lazy_wave_riser_catalogue_is_registered_and_recounted(builder):
     path = "data/steel_lazy_wave_risers/data.json"
