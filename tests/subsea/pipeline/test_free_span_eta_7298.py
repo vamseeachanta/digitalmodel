@@ -1,4 +1,5 @@
-"""Allowable fatigue damage eta by safety class, DNV-RP-F105 (2006) Table 2-2 (#7298)."""
+"""Allowable fatigue damage eta (Table 2-2) and natural-frequency factor gamma_f
+(Table 2-3), DNV-RP-F105 (2006) (#7298)."""
 import json
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from digitalmodel.subsea.pipeline.free_span.span_cases import (
     evaluate_case,
     expand_cases,
     factors_from_catalogue,
+    gamma_f_from_catalogue,
 )
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -65,3 +67,47 @@ def test_case_criteria_carry_eta_and_screening_still_runs():
     assert cases[0]["criteria"]["eta"] == {
         "value": 0.25, "source": "DNV-RP-F105 (2006) Table 2-2, safety class high"}
     evaluate_case(cases[0])
+
+
+# DNV-RP-F105 (February 2006) Table 2-3, p. 18: gamma_f on the natural frequency
+# (fn / gamma_f), by free-span type and safety class (low, normal, high).
+TABLE_2_3 = {
+    "very_well_defined": (1.0, 1.0, 1.0),
+    "well_defined": (1.05, 1.1, 1.15),
+    "not_well_defined": (1.1, 1.2, 1.3),
+}
+
+
+@pytest.mark.parametrize("span_type", sorted(TABLE_2_3))
+@pytest.mark.parametrize("index,safety_class", list(enumerate(("low", "normal", "high"))))
+def test_gamma_f_matches_f105_2006_table_2_3(span_type, index, safety_class):
+    factor = gamma_f_from_catalogue(safety_class, span_type, DIRECTORY)
+    assert factor["value"] == TABLE_2_3[span_type][index]
+    assert factor["source"] == (
+        f"DNV-RP-F105 (2006) Table 2-3, safety class {safety_class}, "
+        f"span type {span_type}")
+
+
+def test_gamma_f_rows_stay_out_of_the_class_factors():
+    assert "gamma_f" not in factors_from_catalogue("normal", DIRECTORY)
+
+
+def test_unknown_span_type_is_not_established():
+    with pytest.raises(ValueError, match="not established"):
+        gamma_f_from_catalogue("normal", "measured", DIRECTORY)
+
+
+def test_catalogue_refuses_gamma_f_without_span_type(tmp_path):
+    def edit(records):
+        del next(r for r in records if r["factor"] == "gamma_f")["span_type"]
+    _copy_catalogue(tmp_path, edit)
+    with pytest.raises(catalogues.CatalogueValidationError):
+        catalogues.load_free_span(tmp_path)
+
+
+def test_catalogue_refuses_span_type_on_other_factors(tmp_path):
+    def edit(records):
+        next(r for r in records if r["factor"] == "gamma_k")["span_type"] = "well_defined"
+    _copy_catalogue(tmp_path, edit)
+    with pytest.raises(catalogues.CatalogueValidationError):
+        catalogues.load_free_span(tmp_path)

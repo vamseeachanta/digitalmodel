@@ -614,8 +614,9 @@ def test_free_span_factors_are_registered_with_resolved_citations(builder):
     assert row["category"] == "Pipeline free spans"
     assert row["selector"] == "records"
     # DNV-RP-F105 (2006) Table 2-1 gamma_IL and gamma_CF; Table 2-2 gamma_on (IL, CF), gamma_s and
-    # gamma_k and eta (allowable fatigue damage) for safety classes low, normal and high.
-    assert row["count"] == len(records) == 11
+    # gamma_k and eta (allowable fatigue damage) for safety classes low, normal and high;
+    # Table 2-3 gamma_f by free-span type and safety class.
+    assert row["count"] == len(records) == 20
     assert row["unit"] == "safety factor records"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"

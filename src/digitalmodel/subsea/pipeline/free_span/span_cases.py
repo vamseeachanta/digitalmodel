@@ -26,6 +26,8 @@ region beyond the one cited scatter. The catalogue holds Table 2-2 for safety
 classes low, normal and high (gamma_k and the allowable fatigue damage eta by
 class; gamma_s and gamma_on for all). Each case carries eta under
 ``criteria``; no fatigue damage is computed against it here.
+:func:`gamma_f_from_catalogue` reads Table 2-3, the natural-frequency factor
+by free-span type and safety class; cases do not apply it.
 
 :func:`to_modular_spec` writes a pinned-pinned case as a modular-generator
 spec (a line between two anchors); static equilibrium is not run, see
@@ -108,7 +110,7 @@ def factors_from_catalogue(
     rows = load_free_span(directory)
     result: dict[str, dict[str, Any]] = {}
     for row in rows:
-        if row["safety_class"] not in ("all", safety_class):
+        if row["safety_class"] not in ("all", safety_class) or "span_type" in row:
             continue
         citation = row["citation"]
         source = f"{citation['catalogue_number']} ({citation['date'][:4]}) {citation['table']}"
@@ -122,6 +124,31 @@ def factors_from_catalogue(
             "in data/free_span (the catalogue holds safety classes low, normal and high)"
         )
     return result
+
+
+def gamma_f_from_catalogue(
+    safety_class: str, span_type: str, directory: str | Path = DEFAULT_CATALOGUE
+) -> dict[str, Any]:
+    """Return the natural-frequency factor gamma_f (fn / gamma_f) and its source.
+
+    DNV-RP-F105 (2006) Table 2-3 by free-span type (``very_well_defined``,
+    ``well_defined``, ``not_well_defined``; Sec. 2.6.3 defines them) and safety
+    class. The span type is a caller judgement. Raises ValueError naming the
+    gap when the catalogue holds no row for the pair.
+    """
+    for row in load_free_span(directory):
+        if (row["factor"] == "gamma_f" and row["safety_class"] == safety_class
+                and row["span_type"] == span_type):
+            citation = row["citation"]
+            return {"value": row["value"],
+                    "source": f"{citation['catalogue_number']} ({citation['date'][:4]}) "
+                              f"{citation['table']}, safety class {safety_class}, "
+                              f"span type {span_type}"}
+    raise ValueError(
+        f"gamma_f for safety class {safety_class!r} and span type {span_type!r}: "
+        f"{NOT_ESTABLISHED} in data/free_span (Table 2-3 holds very_well_defined, "
+        "well_defined and not_well_defined for safety classes low, normal and high)"
+    )
 
 
 def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:

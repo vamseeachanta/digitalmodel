@@ -27,7 +27,7 @@ PIPES = [
 
 def test_catalogue_loads_with_shared_citation_contract():
     rows = catalogues.load_free_span(DIRECTORY)
-    assert len(rows) == 11
+    assert len(rows) == 20
     assert {row["status"] for row in rows} == {"cited"}
     schema = json.loads((DIRECTORY / "schema.json").read_text(encoding="utf-8"))
     reference = json.loads((ROOT / "data/line_pipe/schema.json").read_text(encoding="utf-8"))
