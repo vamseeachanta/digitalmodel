@@ -25,7 +25,7 @@
     "revision": "E"
   },
   {
-    "change": "Rebinds the reviewed source revision from 11a7187b to main commit 10df1fdb (the merge of #8422), which holds the source files used for revision E. No reported value changes.",
+    "change": "Works criteria_library on a synthetic library against hand calculation H7 and fixes F8 to F10: a key written twice was read as its last entry with no error (F8); a YAML boolean loaded as a rate or time of 1.0 and a quoted string as a number (F9); a null citation note came out as the text None (F10). Revision E's reviewed revision 11a7187b is not on main; its bytes were merged as 10df1fdb (#8422). The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main. No earlier reported value changes.",
     "date": "2026-12-26",
     "revision": "F"
   }
