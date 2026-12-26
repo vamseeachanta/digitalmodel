@@ -1,0 +1,1 @@
+- thermal.rack_thermal_budget (#8059): rack thermal budget, liquid and air legs, and loss-of-cooling time (in progress).
