@@ -6,13 +6,19 @@ is verified (tested or otherwise accepted by the caller). The caller supplies
 the required number of envelopes per state and names its basis; no standard
 value is embedded, although two is the common principle.
 
-An envelope qualifies when every element in it is verified. A state passes
-when at least the required number of envelopes qualify and no element name
-appears in more than one qualified envelope. Defects: ``envelope_count``
-(too few qualified envelopes) and ``shared_element`` (qualified envelopes
-share an element, so they are not independent). Element names are compared
-exactly. Element acceptance criteria, leak paths and the physical position
-of each element are not assessed; see ``leak_path`` and ``permanent``.
+An element name stands for one physical element within a state, so an
+element counts as verified only when every occurrence of that name in the
+state is verified; one unverified occurrence rejects every envelope that
+names it. An envelope qualifies when every element in it counts as verified.
+A state passes when it holds at least the required number of qualified
+envelopes that share no element name (any such set, searched in input
+order; extra qualified envelopes that overlap them do not fail the state).
+Defects: ``envelope_count`` (too few qualified envelopes) and
+``shared_element`` (enough envelopes qualify, but no set of the required
+size is element-disjoint, so they are not independent). Element names are
+compared exactly. Element acceptance criteria, leak paths and the physical
+position of each element are not assessed; see ``leak_path`` and
+``permanent``.
 """
 
 from __future__ import annotations
@@ -99,7 +105,14 @@ class WellState:
 
 @dataclass(frozen=True)
 class WellStateResult:
-    """Per state; ``rejected_envelopes`` pairs an envelope with its unverified elements."""
+    """Per state result.
+
+    ``rejected_envelopes`` pairs an envelope with its elements that do not count
+    as verified in this state. ``shared_elements`` lists names that appear in
+    more than one qualified envelope (reported even when the state passes).
+    ``independent_envelopes`` is the first element-disjoint set of the required
+    size, in input order, or ``()`` when there is none.
+    """
 
     state: str
     passes: bool
@@ -107,6 +120,7 @@ class WellStateResult:
     rejected_envelopes: tuple[tuple[str, tuple[str, ...]], ...]
     shared_elements: tuple[str, ...]
     defects: tuple[str, ...]
+    independent_envelopes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -115,6 +129,26 @@ class TwoBarrierResult:
     states: tuple[WellStateResult, ...]
     failed_states: tuple[str, ...]
     criteria: TwoBarrierCriteria
+
+
+def _disjoint_set(envelopes: list, required: int) -> tuple:
+    """First set of ``required`` envelopes, in input order, sharing no element.
+
+    Depth-first search that prunes on overlap; returns ``()`` when none exists.
+    """
+    sets = [frozenset(e.name for e in env.elements) for env in envelopes]
+
+    def search(start: int, used: frozenset, chosen: tuple) -> tuple:
+        if len(chosen) == required:
+            return chosen
+        for i in range(start, len(envelopes) - (required - len(chosen)) + 1):
+            if not sets[i] & used:
+                found = search(i + 1, used | sets[i], chosen + (envelopes[i],))
+                if found:
+                    return found
+        return ()
+
+    return search(0, frozenset(), ())
 
 
 def assess_well_states(
@@ -131,9 +165,13 @@ def assess_well_states(
     required = int(criteria.required_envelopes)
     results = []
     for state in states:
+        # An element name is one physical element: unverified anywhere in the
+        # state means unverified everywhere in the state.
+        unverified = {e.name for env in state.envelopes for e in env.elements
+                      if not e.verified}
         qualified, rejected = [], []
         for envelope in state.envelopes:
-            failed = tuple(e.name for e in envelope.elements if not e.verified)
+            failed = tuple(e.name for e in envelope.elements if e.name in unverified)
             if failed:
                 rejected.append((envelope.name, failed))
             else:
@@ -144,13 +182,16 @@ def assess_well_states(
             names = {e.name for e in envelope.elements}
             shared |= seen & names
             seen |= names
+        independent = (_disjoint_set(qualified, required)
+                       if len(qualified) >= required else ())
         defects = tuple(name for name, found in (
             ("envelope_count", len(qualified) < required),
-            ("shared_element", bool(shared)),
+            ("shared_element", len(qualified) >= required and not independent),
         ) if found)
         results.append(WellStateResult(
             state.name, not defects, tuple(e.name for e in qualified),
             tuple(rejected), tuple(sorted(shared)), defects,
+            tuple(e.name for e in independent),
         ))
     return TwoBarrierResult(
         all(r.passes for r in results), tuple(results),

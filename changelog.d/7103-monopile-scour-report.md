@@ -1,0 +1,1 @@
+- Geotechnical module report revision K works `monopile_scour_lateral` by hand: Reese sand coefficients, general-scour equivalent depths and the post-scour stress against its far-field limit; fixes F26, a boolean read as a number in `reese_sand_coefficients` (#7103).

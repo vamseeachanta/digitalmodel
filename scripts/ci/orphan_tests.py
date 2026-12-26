@@ -36,7 +36,8 @@ OPAQUE_STEPS = {
     # Runtime resolver added to explicit pytest and Ruff lists; OC4 selectors retained.
     "gmsh-meshing-tests": "caecda72b3e29afde591",
     # Calls docs.yml for validation before the strict build and deployment.
-    "pages": "2d0edd785ce9382860c3",
+    # #6990 follow-up: the publish-path step and its two guards removed; no test command changed.
+    "pages": "fcc4c13e984d27893ab2",
     # Both jobs use pinned setup-uv. The parametric pytest selector is unchanged.
     "parametric-atlas-drift": "54f615aba0fbf38b589f",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
@@ -50,11 +51,15 @@ OPAQUE_STEPS = {
     # #5847: the history step also runs `git fetch --refetch --no-filter` on the image's
     # promisor clone (git only, no test command). #5509: a background step syncs the
     # test environment and imports digitalmodel and pytest only; it runs no test.
-    "pr-fast": "0447a212d0ade0d95f75",
+    # The aggregate also fails on test-relevant paths that select no test (the
+    # selection's "unrouted" list); it reads JSON only and runs no test command.
+    "pr-fast": "2fee3f85a8e42315e91c",
     # P51: on each push to main runs fast_gate.py select --pr and run (slow tests kept) as
     # pr-fast does; the report step reads JUnit files and the issue step runs gh only.
     # P130 (#6867): the issue step runs scripts/ci/main_red_issue.py, which calls gh only.
-    "main-after-merge": "51d278af4383698c5868",
+    # #8157: an inventory step runs scripts/reporting/capability_report_inventory.py
+    # (no pytest) and uploads its output.
+    "main-after-merge": "aeb603ae46e05eb4e968",
     # c131: builds the CI image; runs fast_gate.py select (no pytest) to store parse results.
     "ci-image": "58e08181324e4e04691b",
     # A base change calls both quality-gates.yml and pr-fast.yml.
@@ -64,7 +69,8 @@ OPAQUE_STEPS = {
     # c145: no push-to-main trigger; develop pushes and manual runs keep every command.
     # The same subsea OpenBLAS setup runs before the unchanged domain gate.
     # #7208: citations left the light checkout list (it reads docs/domains); no command changed.
-    "quality-gates-by-domain": "65cd9830af192d636f83",
+    # 24 Dec 2026: the aggregate runs aggregate_verdict.py (#3346); it starts no test.
+    "quality-gates-by-domain": "22cb8e750d8c78fa9523",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
     # c131: pull requests mount the CI image; the checks below it are unchanged.
     # c145: quality_gates_cli and its uploads removed; pr_legal_scans.py runs the two

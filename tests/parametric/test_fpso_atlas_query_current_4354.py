@@ -8,7 +8,6 @@ interpolation.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pandas as pd
@@ -38,21 +37,12 @@ def test_default_pointer_names_an_atlas_built_from_the_current_basis():
 
 
 def test_exact_ocimf_lookup_preserves_the_published_atlas():
-    """The #5614 lookup optimisation retains main's published grid and validation.
-
-    Atlas e23087293d71 is main's build before the optimisation; the default is
-    the rebuild with it. Main's 3ee98d45f added two miss counters to the
-    validation record, so the rebuild carries them as zero counts.
-    """
-    source = ATLAS_DIR / "e23087293d71"
+    """Compare the #5614 rebuild with the last published grid before the lookup change."""
+    source = ATLAS_DIR / "489f15b2f874"
     updated = ATLAS_DIR / _default_id()
     assert updated != source
-    assert (updated / "grid.parquet").read_bytes() == (source / "grid.parquet").read_bytes()
-    published = json.loads((source / "validation.json").read_text())
-    rebuilt = json.loads((updated / "validation.json").read_text())
-    assert {key: rebuilt[key] for key in published} == published
-    assert {key: rebuilt[key] for key in set(rebuilt) - set(published)} == {
-        "undefined_errors": 0, "zero_reference_misses": 0}
+    for filename in ("grid.parquet", "validation.json"):
+        assert (updated / filename).read_bytes() == (source / filename).read_bytes()
 
 
 def test_shipped_query_interpolates_instead_of_escalating(tmp_path: Path):
@@ -88,6 +78,12 @@ def test_shipped_query_interpolates_instead_of_escalating(tmp_path: Path):
     # Atlas 16554ca09c6b: studless chain mass 0.0199 d^2 kg/m (Orcina / Ramnas,
     # #4363) replaces the uncited 0.0277 d^2, and the tension changes from
     # 8430303.276736258 N (atlas aba5d84c1721), -8.60 %.
-    assert result["value"] == pytest.approx(7705192.481998112, rel=1e-6)
+    # Atlas 1d73d677660f uses a surge current area of L x T (#5973). The
+    # tension changes from 7705192.481998112 N, +47.33 %.
+    # Merge ce582fe5f retains both 1d73d677660f and main's 74268f87f0d3.
+    # Rebuilding with the lookup checks (#7849) gives c5bd59835f43, with
+    # all 36 tensions unchanged from 1d73d677660f, including this midpoint's
+    # two adjacent grid values.
+    assert result["value"] == pytest.approx(11352222.68839392, rel=1e-6)
     lo, hi = result["confidence"]["band"]
     assert lo <= result["value"] <= hi

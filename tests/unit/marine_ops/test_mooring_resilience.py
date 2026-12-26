@@ -266,3 +266,50 @@ def test_onepager_line_factors_match_screen_defaults():
     assert f"{f.fos_intact:.2f}" in text and f"{f.fos_damaged:.2f}" in text
     assert "ABS" in text and "quasi-static" in text
     assert "assumed" in spec["bullets"][1]
+
+
+def test_published_screen_matches_fpso_grid(tmp_path, monkeypatch):
+    """Reproduce the example from the Hs=3 m, Tp=11 s grid rows (#5973)."""
+    from examples.marine_ops.mooring_resilience import run_resilience_curves as curves
+    from digitalmodel.parametric.atlas import Atlas
+    from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT
+
+    grid = Atlas.load(DEFAULT_ATLAS_ROOT, "fpso_mooring_full").grid
+    rows = grid[(grid.Hs == 3) & (grid.Tp == 11)].set_index("water_depth_m")
+    tension_mn = rows["max_line_tension_N"] / 1e6
+    # 15 MN line MBL, ABS April 2022 Sec. 3/7.7 Table 3 line factors
+    # and the example's assumed one-line redistribution of 1.30.
+    intact = 2.00 * tension_mn[1000] / 15
+    damaged = 1.43 * 1.30 * tension_mn[1000] / 15
+    assert intact > 1 > damaged
+
+    published = (_example_dir() / "README.md").read_text(encoding="utf-8")
+    assert f"intact utilisation **{intact:.2f}**" in published
+    assert f"damaged utilisation **{damaged:.2f}**" in published
+    assert f"{tension_mn[1000]:.3f} MN" in published
+    assert f"{15 / 2 - tension_mn[1000]:+.3f} MN" in published
+    assert "**RED**" in published.split("## Baseline unit")[1].split("## Curves")[0]
+    assert f"{tension_mn[500]:.2f} MN to {tension_mn[1500]:.2f} MN" in published
+
+    monkeypatch.setattr(curves, "OUT", tmp_path)
+    paths = [tmp_path / f"{name}.png" for name in (
+        "resilience_vs_Hs", "util_intact_vs_damaged", "foundation_vs_soil",
+        "resilience_map_Hs_depth",
+    )]
+    assert curves.write_report(paths).read_text(encoding="utf-8") == published
+
+
+@pytest.mark.parametrize("plot", [
+    "curve_intact_vs_damaged", "curve_foundation_vs_soil", "curve_vs_Hs",
+])
+def test_screen_curves_show_full_range(plot, monkeypatch, tmp_path):
+    from examples.marine_ops.mooring_resilience import run_resilience_curves as curves
+
+    figures = []
+    monkeypatch.setattr(curves, "OUT", tmp_path)
+    monkeypatch.setattr(curves.plt.Figure, "savefig", lambda fig, *a, **kw: figures.append(fig))
+    getattr(curves, plot)()
+    for ax in figures[0].axes:
+        low, high = ax.get_ylim()
+        for line in ax.lines:
+            assert low <= min(line.get_ydata()) <= max(line.get_ydata()) <= high

@@ -53,6 +53,8 @@ from mpl_toolkits.mplot3d import Axes3D
 import seaborn as sns
 import warnings
 
+from digitalmodel.common import validate as _v
+
 # Optional plotly for interactive 3D charts
 try:
     import plotly.graph_objects as go
@@ -101,6 +103,14 @@ class OCIMFCoefficients:
         }
 
 
+def _checked(check, name, value):
+    """Apply a ``common.validate`` check; a boolean or text value raises ValueError."""
+    try:
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
+
+
 @dataclass
 class EnvironmentalConditions:
     """Environmental conditions for force calculation."""
@@ -111,6 +121,13 @@ class EnvironmentalConditions:
     air_density: float = 1.225  # kg/m³ (standard at sea level)
     water_density: float = 1025.0  # kg/m³ (seawater)
 
+    def __post_init__(self):
+        """Refuse booleans, text, non-finite values, negative speeds and densities <= 0."""
+        for name, check in (("wind_speed", _v.non_negative), ("current_speed", _v.non_negative),
+                            ("wind_direction", _v.finite), ("current_direction", _v.finite),
+                            ("air_density", _v.positive), ("water_density", _v.positive)):
+            setattr(self, name, _checked(check, name, getattr(self, name)))
+
 
 @dataclass
 class VesselGeometry:
@@ -120,11 +137,22 @@ class VesselGeometry:
     draft: float  # Draft in meters
     frontal_area_wind: Optional[float] = None  # Projected frontal area for wind (m²)
     lateral_area_wind: Optional[float] = None  # Projected lateral area for wind (m²)
-    frontal_area_current: Optional[float] = None  # Projected frontal area for current (m²)
+    frontal_area_current: Optional[float] = None  # Surge current reference area, L x T (m²)
     lateral_area_current: Optional[float] = None  # Projected lateral area for current (m²)
 
     def __post_init__(self):
-        """Calculate projected areas if not provided."""
+        """Check the dimensions and supplied areas; estimate the missing areas.
+
+        Each dimension and supplied area must be a positive finite number.
+        The wind-area estimates assume a 10 m freeboard; that value has no
+        stated source, so supply the wind areas for a real vessel.
+        """
+        for name in ("loa", "beam", "draft"):
+            setattr(self, name, _checked(_v.positive, name, getattr(self, name)))
+        for name in ("frontal_area_wind", "lateral_area_wind",
+                     "frontal_area_current", "lateral_area_current"):
+            if getattr(self, name) is not None:
+                setattr(self, name, _checked(_v.positive, name, getattr(self, name)))
         if self.frontal_area_wind is None:
             # Simplified estimate: beam × (0.8 × freeboard + above water structures)
             freeboard = 10.0  # Assumed average freeboard
@@ -136,8 +164,9 @@ class VesselGeometry:
             self.lateral_area_wind = self.loa * freeboard
 
         if self.frontal_area_current is None:
-            # Simplified estimate: beam × draft
-            self.frontal_area_current = self.beam * self.draft
+            # OCIMF surge current force is referred to L x T, like sway
+            # (Fxc = 0.5 C_Xc rho V^2 L_BP T); LOA stands in for L_BP here.
+            self.frontal_area_current = self.loa * self.draft
 
         if self.lateral_area_current is None:
             # Simplified estimate: loa × draft
@@ -156,9 +185,11 @@ class EnvironmentalForceResults:
     total_fx: float  # Total force longitudinal (N)
     total_fy: float  # Total force lateral (N)
     total_mz: float  # Total moment (N·m)
-    coefficients: OCIMFCoefficients  # Coefficients used
+    coefficients: OCIMFCoefficients  # Lookup at the wind direction (wind loads)
     conditions: EnvironmentalConditions  # Conditions used
     geometry: VesselGeometry  # Geometry used
+    # Lookup at the current direction: the coefficients of the current loads (#7849, F9)
+    current_coefficients: Optional[OCIMFCoefficients] = None
 
 
 class _CoefficientInterpolator:
@@ -382,7 +413,14 @@ class OCIMFDatabase:
 
         Note:
             Heading is normalized to 0-180 degrees (port/starboard symmetry)
+
+        Raises:
+            ValueError: a heading that is not a finite number, or a
+                displacement that is not a positive finite number; booleans
+                and text are refused (#7849, F8).
         """
+        heading = _checked(_v.finite, "heading", heading)
+        displacement = _checked(_v.positive, "displacement", displacement)
         # Normalize heading to 0-180 range (symmetry assumption)
         heading_norm = heading % 360
         if heading_norm > 180:
@@ -719,9 +757,14 @@ class EnvironmentalForces:
         total_fy = wind_fy + current_fy
         total_mz = wind_mz + current_mz
 
-        # Get coefficients for reference
+        # Coefficients for reference: the wind-direction lookup keeps its
+        # field; the current-direction lookup is the one the current loads use.
         coeffs = self.database.get_coefficients(
-            conditions.wind_direction,  # Use wind direction as primary
+            conditions.wind_direction,
+            displacement
+        )
+        current_coeffs = self.database.get_coefficients(
+            conditions.current_direction,
             displacement
         )
 
@@ -737,7 +780,8 @@ class EnvironmentalForces:
             total_mz=total_mz,
             coefficients=coeffs,
             conditions=conditions,
-            geometry=geometry
+            geometry=geometry,
+            current_coefficients=current_coeffs,
         )
 
     def plot_force_diagram(self, results: EnvironmentalForceResults,

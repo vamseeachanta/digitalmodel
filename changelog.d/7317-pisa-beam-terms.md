@@ -1,0 +1,1 @@
+- The lateral pile beam solver now carries the PISA distributed moment, base shear and base moment springs, and `run_lateral_pile_case` solves all four PISA components by default (`soil.pisa_components`: `all` or `distributed_load`). At 2000 kN head shear on the 8 m, L/D = 4 clay example the head displacement drops from 1.437 mm to 1.140 mm (#7317).

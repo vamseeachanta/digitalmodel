@@ -1,6 +1,33 @@
 import logging
 
 
+def _json_default(value):
+    """Map values json cannot write to JSON types; raise TypeError otherwise."""
+    import datetime
+
+    import numpy as np
+    import pandas as pd
+
+    if value is pd.NaT or value is pd.NA:
+        return None
+    if isinstance(value, (np.datetime64, np.timedelta64)):
+        if np.isnat(value):
+            return None
+        if isinstance(value, np.datetime64):
+            return pd.Timestamp(value).isoformat()
+        raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+    if isinstance(value, (datetime.date, datetime.time)):  # datetime, Timestamp too
+        return value.isoformat()
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if isinstance(value, (pd.DataFrame, pd.Series)):
+        import json
+        return json.loads(value.to_json(orient="records", date_format="iso"))
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+
 class FEComponents():
     """Front-end components for data retrieval, transformation, and reporting.
 
@@ -224,19 +251,27 @@ class FEComponents():
         html_file.close()
 
     def save_report_data_as_json(self):
-        """Save report variables as a JSON file to the result folder."""
+        """Save report variables as a JSON file to the result folder.
+
+        Dates, times and timestamps are written as ISO 8601 text, numpy
+        scalars and arrays as plain numbers and lists, a DataFrame as a list
+        of row records, and NaT/NA as null. The text is built before the file
+        is opened, so a value JSON cannot hold raises TypeError and leaves any
+        existing file as it was.
+        """
         import json
         file_name_without_extension = self.cfg['Analysis']['result_folder'] + self.cfg.custom_parameters[
             'field_nickname']
         file_name = file_name_without_extension + '.json'
 
-        with open(file_name, 'w') as fp:
-            json.dump(self.vars, fp)
+        text = json.dumps(self.vars, default=_json_default)
+        with open(file_name, 'w', encoding='utf-8') as fp:
+            fp.write(text)
 
     def save_report_data_as_pkl(self):
         """Deprecated alias of save_report_data_as_json; writes JSON, not pickle.
 
-        Pickle files are not written (security lint B403/B301, #2453). The
+        Pickle files are not written (security lint B403, #2453). The
         report variables go to ``<result_folder><field_nickname>.json``.
         """
         import warnings

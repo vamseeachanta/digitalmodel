@@ -8,5 +8,45 @@
     "change": "Adds esp_pump_hydraulics: TDH, stage count and brake power worked by hand. Fix F8: a design rate below the pump's minimum failed the screen, but the governing check named a passing check (pump_stages at 0.736 for 50 m3/d against an 80 m3/d minimum). The rate utilization is now the larger of rate / maximum and minimum / rate, and a failing check governs.",
     "date": "2026-12-25",
     "revision": "B"
+  },
+  {
+    "change": "Adds vlp_correlations and nodal_solver: the simplified homogeneous traverse worked by hand for a water column and a gassy oil, and the Vogel/VLP operating point checked by an independent bisection. Fix F10: a zero rate raised ZeroDivisionError in the laminar friction branch; it now returns the static column (2366.667 psia for 5000 ft of water at 200 psia). Fix F11: a well that cannot flow raised 'range() arg 3 must not be zero' or brentq's sign error; it now raises a ValueError that names the missing intersection.",
+    "date": "2026-12-25",
+    "revision": "C"
+  },
+  {
+    "change": "Adds method_selector: nine IPR selection cases and four VLP requests checked against the decision rule written from the docstrings, with five input refusals. Every selection stays NOT_EVALUATED for qualification. Fix F14: a list regime raised TypeError (unhashable) instead of the documented ValueError for an unknown regime; a non-text regime is now refused as unknown.",
+    "date": "2026-12-25",
+    "revision": "D"
+  },
+  {
+    "change": "Adds pi_diagnostics: the PI and its Pwf-error band, the Darcy radial PI, skin, skin pressure drop, flow efficiency and PI ratio worked by hand, and eight triage cases that stop at each cause. Fix F15: a NaN choke compared as equal, so the triage diagnosed skin damage (S = 29.34) from an unrecorded choke; a water cut outside 0 to 1 and a negative GOR were also accepted. Each is now refused.",
+    "date": "2026-12-25",
+    "revision": "E"
+  },
+  {
+    "change": "Adds test_quality_scorer: three synthetic tests scored by hand (100 Green, 65 Amber, 25 Red) against the five criteria. Fix F16: a static wellhead pressure of 0 psi raised ZeroDivisionError. Fix F17: invalid records were scored as measurements; an infinite duration took the duration credit and a static pressure of -100 psi with 50 psi flowing scored 100 Green. Durations and rates must now be finite and nonnegative, pressures finite and the static pressure positive, or the scorer raises ValueError.",
+    "date": "2026-12-25",
+    "revision": "F"
+  },
+  {
+    "change": "Adds nonlinearity_flags: three synthetic tests checked against the five flag rules (none; all five; high water cut alone at the 0.80 bound). Fix F19: the detector did not check the record, so a NaN duration or water rate and a negative flowing wellhead pressure were reported as clean, and a text well type raised KeyError. It now applies validate_test_record and refuses a flowing wellhead pressure at or below 0 psi. F20 (the choke flag is raised for a subcritical pressure ratio) and F21 (uncited thresholds) stay open.",
+    "date": "2026-12-25",
+    "revision": "G"
+  },
+  {
+    "change": "Adds gigo_detector: three synthetic tests against a linear IPR, with the divergence and the cause rules worked by hand. Fix F22: compare did not check the record, so an infinite end rate was accepted and a 0 psi static wellhead pressure raised ZeroDivisionError; it now applies validate_test_record. Fix F23: a test GOR of 0 scf/bbl was replaced by 500 scf/bbl in the traverse, so a matched dead-oil test (6.0 % divergence) was flagged at 42.6 %. Fix F24: a non-finite model rate gave a NaN divergence and no flag; it is now refused. F25 (the 500 scf/bbl placeholder for a test without oil) and F26 (uncited thresholds) stay open.",
+    "date": "2026-12-25",
+    "revision": "H"
+  },
+  {
+    "change": "Adds reconciliation_workflow: three synthetic tests run through the five stages, with the confidence rule and the recommendations checked by hand. Fix F27: the choke_near_critical and gas_lift_instability flags had no recommendation, so a test flagged only for the choke ratio received the closing line that test quality is acceptable and model and test are consistent; each flag now has its own line, and the closing line names the three checks without the word acceptable. F28 (nonlinearity flags do not change the confidence) stays open.",
+    "date": "2026-12-25",
+    "revision": "I"
+  },
+  {
+    "change": "Adds marginal_well_economics and workflow. Three synthetic wells give keep, shut in and plug now, each NPV checked against the closed-form annuity, and the month-1 price breakeven against its closed form; the workflow nodal route reproduces the revision C operating point. Fixes F29 (a NaN price, differential or discount rate gave NaN NPVs and still a decision), F30 (a NaN or infinite workover cost and a NaN uplift were accepted) and F31 (the horizon took True as one month) and F33 (the rationale counted the first negative month as a month of positive cash). F32 (the workflow fills uncited fluid and tubing defaults without recording them) stays open.",
+    "date": "2026-12-25",
+    "revision": "J"
   }
 ]
