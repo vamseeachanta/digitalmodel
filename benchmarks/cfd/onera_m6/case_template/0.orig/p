@@ -1,0 +1,17 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      p;
+}
+
+#include "../flowConditions"
+dimensions      [1 -1 -2 0 0 0 0];
+internalField   uniform $pinf;
+boundaryField
+{
+    farfield { type freestreamPressure; freestreamValue uniform $pinf; supersonic false; value uniform $pinf; }
+    wing     { type zeroGradient; }
+    symmetry { type symmetry; }
+}

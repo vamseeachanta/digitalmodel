@@ -1,0 +1,17 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volScalarField;
+    object      nut;
+}
+
+#include "../flowConditions"
+dimensions      [0 2 -1 0 0 0 0];
+internalField   uniform $nutInf;
+boundaryField
+{
+    farfield { type calculated; value uniform $nutInf; }
+    wing     { type nutLowReWallFunction; value uniform 0; }
+    symmetry { type symmetry; }
+}
