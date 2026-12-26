@@ -1,0 +1,1 @@
+- Pipelay catalogue: E01 simple-geometry support path (origin, 11 supports) and `slay_stinger` / `slay_tensioner`, which write the OrcaFlex modular generator's `Stinger` and `Tensioner` blocks from cited rows; rows without a simple vessel support path or a set tension are refused (part of #7300).

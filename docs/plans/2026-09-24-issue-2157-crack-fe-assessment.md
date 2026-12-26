@@ -73,7 +73,7 @@ The cards gated at later phases (P0: S02, S03, S05, B12; P1: B05–B09, B14, B15
   - Option 3 is derived from FE of the cracked component as Kr = √(Je/J) against Lr = P/P_L.
   - API 579 Level 3 uses elastic-plastic FE with J.
   - Sources: ScienceDirect "Failure Assessment Diagrams" topic page; University of Plymouth FAD tutorial; OSTI ETDEWEB 21170575.
-- Drive-index search (run 2026-09-24): all five indexes were unreachable from the Windows host. Card E05: a repeat from ace-linux-1 was blocked, because that checkout lacks the search script and the master index. No drive files were retrieved.
+- Drive-index search (run 2026-09-24): all five indexes were unreachable from the Windows host. Card E05: a repeat from the Linux development workstation was blocked, because that checkout lacks the search script and the master index. No drive files were retrieved.
 
 ### Gaps identified
 1. An FE crack-model generator (weldolet + root flaw), a CINT extraction parser, and a verification case with a published solution.
@@ -370,12 +370,12 @@ life(law, dk_of_a, a0, af, dKth, rule):
 
 Gemini remains unavailable on this host, so the review stays at T2.
 
-**Licensed-source checks (housekeeping card E06, 2026-09-24, read-only on ace-linux-1):**
+**Licensed-source checks (housekeeping card E06, 2026-09-24, read-only on the Linux development workstation):**
 - The API 579-1/ASME FFS-1 2016 PDF is present at its licensed location. It is protected by FileOpen DRM, so text extraction is refused; the Level 2 equation needs an owner check in an authorised viewer.
 - BS 7910:2013 is present, and its Option 1 is confirmed to be the (1 + 0.5Lr²)^-0.5 form that `crack_fad` implements.
 - No BS 7910:2019 copy is on record.
 - The recorded RP 579 (2000) path is missing.
-- E05, the drive-index search, is blocked: the ace-linux-1 `workspace-hub` checkout lacks the search script and the master index.
+- E05, the drive-index search, is blocked: the Linux development workstation `workspace-hub` checkout lacks the search script and the master index.
 
 ## Risks and Open Questions
 - **R1 – CINT on a weldolet tet mesh.** Crack-front meshing in pure APDL may prove difficult. Mitigation: the verification deck proves the extraction first. If the weldolet mesh fails the contour guard, a structured crack-block submodel will be used instead, and the report will state the change.

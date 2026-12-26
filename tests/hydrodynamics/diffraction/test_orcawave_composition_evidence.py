@@ -97,6 +97,16 @@ def test_yz_mirror_negates_x_and_lid_is_recorded():
     (_yml(), _gdf(isx=2), 'box.gdf'),
     (_yml(), _gdf(ulen='0'), 'box.gdf'),
     (_yml(), _gdf(ulen='inf'), 'box.gdf'),
+    # After-merge read of #7256: WAMIT §6.1 requires both ULEN and GRAV.
+    (_yml(), _gdf().replace(' 1.0 9.80665 ULEN, GRAV', ''), 'box.gdf'),      # blank line 2
+    (_yml(), _gdf().replace(' 1.0 9.80665 ULEN, GRAV', ' 1.0'), 'box.gdf'),  # ULEN only
+    (_yml(), _gdf().replace('9.80665', 'nan'), 'box.gdf'),
+    (_yml(), _gdf().replace('9.80665', '0'), 'box.gdf'),
+    (_yml(), _gdf().replace('9.80665', '-9.80665'), 'box.gdf'),
+    (_yml(), _gdf().replace('9.80665', 'True'), 'box.gdf'),
+    (_yml(), _gdf().replace('9.80665', '1+2j'), 'box.gdf'),
+    (_yml(symmetry='[a]'), _gdf(), 'box.gdf'),             # unhashable YAML list
+    (_yml(symmetry='{a: 1}'), _gdf(), 'box.gdf'),          # unhashable YAML map
     (None, _gdf(), 'box.gdf'),
     (True, _gdf(), 'box.gdf'),
     (_yml(), b'bytes', 'box.gdf'),

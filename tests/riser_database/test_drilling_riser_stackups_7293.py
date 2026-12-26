@@ -39,7 +39,7 @@ def test_spot_values():
     assert row["riser_pipe"]["outer_diameter_m"] == 0.65
     assert row["mud_density_kg_m3"] == pytest.approx(2200.0)
     assert row["tensioners"]["count"] == 4
-    assert row["tensioners"]["stroke_tension_m_kn"][-1] == [16.0, 3600.0]
+    assert row["tensioners"]["link_length_tension_m_kn"][-1] == [16.0, 3600.0]
 
 
 def test_effective_weight_hand_check():
@@ -79,5 +79,29 @@ def test_tensioner_tables_and_line_lengths_equal_the_example():
     row = drs.stackup_row(ROW)
     tables = drs.source_tensioners(row)
     assert len(tables) == row["tensioners"]["count"]
-    assert all(t == row["tensioners"]["stroke_tension_m_kn"] for t in tables)
+    assert all(t == row["tensioners"]["link_length_tension_m_kn"] for t in tables)
     assert drs.source_choke_and_kill_lengths(row) == [row["choke_and_kill"]["length_m"]] * 2
+
+
+def test_tensioner_table_is_keyed_as_link_length_not_stroke():
+    # B01 11_links.yml holds "SpringLength, SpringTension": link length, not stroke.
+    row = drs.stackup_row(ROW)
+    assert "stroke_tension_m_kn" not in row["tensioners"]
+    assert row["tensioners"]["link_length_tension_m_kn"] == drs.source_tensioners(row)[0]
+    spec_tensioners = drs.base_case_spec(ROW)["structure"]["tensioners"]
+    assert "stroke_tension_m_kn" not in spec_tensioners
+    assert spec_tensioners["link_length_tension_m_kn"][0] == [0.0, 2300.0]
+
+
+def test_a_stream_function_order_on_another_wave_theory_is_refused(tmp_path):
+    import json
+    import shutil
+
+    from digitalmodel.data_systems.engineering_databases import CatalogueValidationError
+
+    directory = shutil.copytree(drs.DATABASE_DIR, tmp_path / drs.DATABASE)
+    data = json.loads((directory / "data.json").read_text(encoding="utf-8"))
+    data["records"][0]["source_environment"]["wave_theory"] = "airy"
+    (directory / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="stream function order"):
+        drs.load_stackups(directory)

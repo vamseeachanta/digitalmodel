@@ -87,7 +87,8 @@
           },
           "period_basis": {
             "enum": [
-              "dominant_wave_period_dpd"
+              "dominant_wave_period_dpd",
+              "peak_spectral_period_wppe"
             ]
           },
           "record": {
@@ -162,8 +163,70 @@
             }
           },
           "wave_direction": {
-            "type": "null",
-            "description": "not established in this slice"
+            "description": "Hs-by-direction-sector counts, or null where no direction table is counted",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "basis",
+                  "sector_width_deg",
+                  "sector_centres_deg",
+                  "hs_edges_m",
+                  "valid_hours",
+                  "missing_direction_hours",
+                  "counts"
+                ],
+                "properties": {
+                  "basis": {
+                    "const": "mean_wave_direction_mwd_from_true_north"
+                  },
+                  "sector_width_deg": {
+                    "$ref": "#/$defs/positive"
+                  },
+                  "sector_centres_deg": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "exclusiveMaximum": 360
+                    }
+                  },
+                  "hs_edges_m": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "valid_hours": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "missing_direction_hours": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "counts": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                }
+              }
+            ]
           },
           "not_established": {
             "type": "array",

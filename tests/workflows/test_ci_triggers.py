@@ -18,6 +18,10 @@ from typing import Any
 import pytest
 import yaml
 
+# Spelled in two parts: fast_gate.named_tests treats a test file that holds a
+# file name as a reader of that file, which would hide the gap tested here.
+HELPER = "tests/engine_test_support" ".py"
+
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 # Workflows that gate pull requests and also run on develop pushes.
@@ -30,7 +34,6 @@ GATES = ("quality-gates.yml",)
 # Every push has its own diff. Each must finish even when another arrives.
 PUSH_ISOLATED = (
     "quality-gates-by-domain.yml",
-    "parametric-atlas-drift.yml",
     "docs.yml",
     "gmsh-meshing-tests.yml",
 )
@@ -409,13 +412,29 @@ def test_required_aggregate_needs_all_successful_runners(status, tmp_path):
     for runner, path in enumerate(["a", "b", "c", "d"], 1):
         folder = tmp_path / f"pr-fast-gate-{runner}"
         folder.mkdir()
-        (folder / "selection.json").write_text(json.dumps({"all_selected": ["a", "b", "c", "d"], "selected": [path]}))
+        (folder / "selection.json").write_text(json.dumps(
+            {"all_selected": ["a", "b", "c", "d"], "selected": [path], "unrouted": []}))
         (folder / "result.json").write_text(json.dumps({"verdict": "pass", "selected_count": 1, "junit": {"tests": 3}}))
     assert (aggregate().returncode == 0) == (status == "success")
     if status == "success":
         assert "12 tests" in (tmp_path / "summary").read_text()
-        (folder / "selection.json").write_text(json.dumps({"all_selected": ["a", "b", "c", "d"], "selected": ["a"]}))
+        # Issue #3346: a test-relevant path that selects no test fails the check,
+        # and so does a selection that does not record the list.
+        selections = {path: json.loads(path.read_text())
+                      for path in tmp_path.glob("pr-fast-gate-*/selection.json")}
+        for missing in (False, True):
+            for path, data in selections.items():
+                changed = {**data, "unrouted": [HELPER]}
+                if missing:
+                    del changed["unrouted"]
+                path.write_text(json.dumps(changed))
+                assert aggregate().returncode != 0  # includes disagreement between runners
+            for path, data in selections.items():
+                path.write_text(json.dumps(data))
+        last = folder / "selection.json"
+        last.write_text(json.dumps({**selections[last], "selected": ["a"]}))
         assert aggregate().returncode != 0  # duplicate a and missing b
+        last.write_text(json.dumps(selections[last]))
         (folder / "result.json").unlink()
         assert aggregate().returncode != 0
 
@@ -663,6 +682,27 @@ def test_pushes_on_the_same_ref_have_independent_runs(filename: str) -> None:
     second = concurrency_result(filename, "push", 102)
     assert first == (f"{load_workflow(filename)['name']}-run-101", False)
     assert second == (f"{load_workflow(filename)['name']}-run-102", False)
+
+
+@pytest.mark.parametrize("event", ("push", "workflow_dispatch", "schedule"))
+def test_atlas_drift_keeps_one_pending_run_per_branch(event: str) -> None:
+    """Runs on one branch share a group without cancelling; the check reads the whole tree.
+
+    GitHub keeps one running and one pending run per group and drops older pending
+    ones, so a burst of merges no longer queues a run per merge.
+    """
+    first = concurrency_result("parametric-atlas-drift.yml", event, 101)
+    second = concurrency_result("parametric-atlas-drift.yml", event, 102)
+    assert first == ("Parametric atlas drift-refs/heads/main", False)
+    assert second == first
+
+
+def test_atlas_drift_pull_requests_cancel_superseded_runs() -> None:
+    first = concurrency_result("parametric-atlas-drift.yml", "pull_request", 101, number=1)
+    update = concurrency_result("parametric-atlas-drift.yml", "pull_request", 102, number=1)
+    other = concurrency_result("parametric-atlas-drift.yml", "pull_request", 103, number=2)
+    assert first == update == ("Parametric atlas drift-pr-1", True)
+    assert other == ("Parametric atlas drift-pr-2", True)
 
 
 def test_only_main_pushes_queue_for_domain_setup() -> None:
@@ -1047,6 +1087,8 @@ def test_domain_matrix_scope(event, ref, mode, tmp_path):
         if [[ "$*" == *detect_touched_domains.py* ]]; then
             echo "$*" > command
             echo '{"include":[{"domain":"sample"}]}'
+        elif [[ "$*" == *aggregate_verdict.py* ]]; then
+            echo true
         else
             shift 2
             "$@"
@@ -1064,6 +1106,7 @@ def test_domain_matrix_scope(event, ref, mode, tmp_path):
         assert command[command.index("--head") + 1] == "new"
         assert command[command.index("--on-missing-base") + 1] == "full"
     assert "has_domains=true" in (tmp_path / "out").read_text()
+    assert "test_relevant=true" in (tmp_path / "out").read_text()
 
 
 def test_no_workflow_reads_the_pull_request_title_or_description() -> None:
@@ -1318,7 +1361,7 @@ def test_shard_scope_summaries_name_the_nightly_sweep() -> None:
     assert set(triggers) == {"schedule", "workflow_dispatch"}
 
 
-@pytest.mark.parametrize("filename", PUSH_ISOLATED)
+@pytest.mark.parametrize("filename", (*PUSH_ISOLATED, "parametric-atlas-drift.yml"))
 def test_every_job_has_a_timeout(filename: str) -> None:
     """A stuck job must free its runner."""
     for job_id, job in load_workflow(filename)["jobs"].items():

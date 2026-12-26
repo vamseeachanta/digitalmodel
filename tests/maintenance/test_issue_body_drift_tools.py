@@ -58,7 +58,7 @@ def test_audit_human_body_and_null_body_are_not_drift():
 
 
 def _edits(*snaps):
-    return {"userContentEdits": {"nodes": [
+    return {"userContentEdits": {"totalCount": len(snaps), "nodes": [
         {"editedAt": f"2024-01-0{i + 1}T00:00:00Z", "diff": s}
         for i, s in enumerate(snaps)]}}
 
@@ -130,3 +130,129 @@ def test_recover_main_writes_commented_restore_for_blank_original(
     assert summary[0]["original_blank"] is True
     cmds = (tmp_path / "RESTORE_COMMANDS.sh").read_text()
     assert '# gh issue edit 14 --repo o/r --body ""' in cmds
+
+
+# --- follow-up to #7089 (after-merge read) ---------------------------------
+import datetime as _dt  # noqa: E402
+import json as _json  # noqa: E402
+
+import numpy as _np  # noqa: E402
+import pytest  # noqa: E402
+
+_T = "2024-01-0{}T00:00:00Z".format
+_REDACTED = "2025-01-01T00:00:00Z"
+
+
+def _nodes(*specs):
+    """specs: (diff, deletedAt) pairs, newest first."""
+    return [{"editedAt": _T(i + 1), "deletedAt": d, "diff": s}
+            for i, (s, d) in enumerate(specs)]
+
+
+def _full(nodes, total=None):
+    return {"userContentEdits": {
+        "totalCount": len(nodes) if total is None else total, "nodes": nodes}}
+
+
+def test_recover_redacted_middle_revision_is_not_a_blank_original():
+    # The second reader's repro: stamp, redacted revision, blank creation.
+    # The body before the stamp was deleted text, not a blank body.
+    body, note = recover.pick_original(_full(_nodes(
+        (WRK_BODY, None), (None, _REDACTED), (None, None))))
+    assert body is None
+    assert "redacted" in note
+
+
+def test_recover_redacted_newest_revision_is_not_a_blank_original():
+    body, note = recover.pick_original(_full(_nodes(
+        (None, _REDACTED), (WRK_BODY, None), ("", None))))
+    assert body is None
+    assert "redacted" in note
+
+
+def test_recover_any_node_without_deleted_at_claims_no_blank_original():
+    nodes = _nodes((WRK_BODY, None), (None, None), (None, None))
+    del nodes[1]["deletedAt"]
+    body, _ = recover.pick_original(_full(nodes))
+    assert body is None
+
+
+def test_recover_human_text_behind_a_redacted_revision_names_it():
+    # The human text is still the newest readable one; the note says so.
+    body, note = recover.pick_original(_full(_nodes(
+        (WRK_BODY, None), (None, _REDACTED), ("- [ ] human task\n", None))))
+    assert body == "- [ ] human task\n"
+    assert "redacted" in note
+
+
+def test_recover_null_node_or_null_connection_does_not_crash():
+    nodes = _nodes((WRK_BODY, None), (None, None))
+    body, note = recover.pick_original(_full([nodes[0], None, nodes[1]]))
+    assert body is None
+    assert "missing" in note
+    assert recover.pick_original({"userContentEdits": None}) == (
+        None, "no edit history available")
+
+
+def test_recover_numpy_integer_total_count_is_accepted():
+    body, _ = recover.pick_original(
+        _full(_nodes((WRK_BODY, None), (None, None)), total=_np.int64(2)))
+    assert body == ""
+
+
+@pytest.mark.parametrize("total", [
+    float("nan"), float("inf"), True, _np.bool_(True), None, "2", 2.5,
+    2 + 0j, -1, 1, _np.timedelta64(2), _dt.timedelta(2),
+    _dt.datetime(2024, 1, 1), _np.ma.masked])
+def test_recover_refuses_bad_total_count(total):
+    # 1 is fewer than the two nodes returned: an inconsistent count.
+    issue = _full(_nodes((WRK_BODY, None), (None, None)))
+    issue["userContentEdits"]["totalCount"] = total
+    with pytest.raises((TypeError, ValueError)):
+        recover.pick_original(issue)
+
+
+def test_recover_refuses_missing_total_count():
+    issue = _full(_nodes((WRK_BODY, None), (None, None)))
+    del issue["userContentEdits"]["totalCount"]
+    with pytest.raises(TypeError):
+        recover.pick_original(issue)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("diff", float("nan")), ("diff", 3), ("diff", True), ("diff", b"x"),
+    ("deletedAt", True), ("deletedAt", "yesterday"), ("deletedAt", 0),
+    ("deletedAt", _np.datetime64("2025-01-01")),
+    ("editedAt", None), ("editedAt", "t2"), ("editedAt", _np.bool_(False)),
+    ("editedAt", _dt.datetime(2024, 1, 1))])
+def test_recover_refuses_bad_node_fields(field, value):
+    nodes = _nodes((WRK_BODY, None), (None, None))
+    nodes[1][field] = value
+    with pytest.raises((TypeError, ValueError)):
+        recover.pick_original(_full(nodes))
+
+
+def test_recover_main_records_a_refused_issue_and_goes_on(tmp_path, monkeypatch):
+    bad = _full(_nodes((WRK_BODY, None), (None, None)), total=float("nan"))
+    good = _full(_nodes((WRK_BODY, None), ("- [ ] human task\n", None)))
+    for issue in (bad, good):
+        issue.update(title="Example issue title", body=WRK_BODY)
+    monkeypatch.setattr(recover, "gh_graphql",
+                        lambda o, n, num: bad if num == 1 else good)
+    assert recover.main(["--repo", "o/r", "--issues", "1,2",
+                         "--out", str(tmp_path)]) == 0
+    summary = _json.loads((tmp_path / "RECOVERY_SUMMARY.json").read_text())
+    assert summary[0]["recovered"] is False
+    assert summary[0]["note"].startswith("refused input:")
+    assert summary[1]["recovered"] is True
+
+
+def test_recover_main_blank_original_with_unstamped_live_body(
+        tmp_path, monkeypatch):
+    issue = _full(_nodes(("", None), (None, None)))
+    issue.update(title="Example issue title", body="human text")
+    monkeypatch.setattr(recover, "gh_graphql", lambda o, n, num: issue)
+    recover.main(["--repo", "o/r", "--issues", "14", "--out", str(tmp_path)])
+    cmds = (tmp_path / "RESTORE_COMMANDS.sh").read_text()
+    assert "live body is not a WRK stamp" in cmds
+    assert "uncomment to clear the WRK stamp" not in cmds

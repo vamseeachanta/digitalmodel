@@ -1,0 +1,58 @@
+source_type: literature
+source_description: Synthetic inflow cases using the equation ledger in docs/domains/production/production-engineering-literature.md.
+category: production
+extracted_date: "2026-12-25"
+
+case: &case
+  use_as_test: true
+  provenance_type: closed_form_evaluation
+  tolerance_kind: relative
+  tolerance: 1.0e-12
+  tolerance_basis: Double precision rounding of the closed form at the stated inputs.
+  source: M. A. Nass, Inflow Performance Relationships (IPR) for Solution Gas Drive Reservoirs, Texas A&M University
+  source_version: MS thesis, May 2010
+  input_units: {Pr: psi, Pb: psi, J: bbl/d/psi, Pwf: psi}
+  output_units: {rate: bbl/d}
+
+linear: &linear
+  <<: *case
+  model: linear
+  description: Single phase inflow above the bubble point
+  source_section: Eq. (1.7)
+  printed_page: 3
+  formula: q = J (Pr - Pwf)
+
+vogel: &vogel
+  <<: *case
+  model: vogel
+  description: Saturated Vogel inflow with a specified open flow rate
+  source_section: Eq. (1.12)
+  printed_page: 5
+  formula: q = qmax (1 - 0.2 r - 0.8 r^2), r = Pwf/Pr
+  input_units: {Pr: psi, Pb: psi, J: bbl/d/psi, Pwf: psi, qmax: bbl/d}
+
+worked_examples:
+  - <<: *linear
+    id: nass_linear_1
+    inputs: {Pr: 3000, Pb: 2000, J: 2, Pwf: 2500}
+    outputs: {rate: 1000.0}
+  - <<: *linear
+    id: nass_linear_2
+    inputs: {Pr: 4200, Pb: 2200, J: 1.25, Pwf: 3200}
+    outputs: {rate: 1250.0}
+  - <<: *linear
+    id: nass_linear_3
+    inputs: {Pr: 2500, Pb: 1200, J: 0.8, Pwf: 1400}
+    outputs: {rate: 880.0}
+  - <<: *vogel
+    id: nass_vogel_4
+    inputs: {Pr: 2000, Pb: 2000, J: 1, Pwf: 1000, qmax: 1000}
+    outputs: {rate: 700.0}
+  - <<: *vogel
+    id: nass_vogel_5
+    inputs: {Pr: 4000, Pb: 4000, J: 1, Pwf: 3000, qmax: 2000}
+    outputs: {rate: 800.0}
+  - <<: *vogel
+    id: nass_vogel_6
+    inputs: {Pr: 2400, Pb: 2400, J: 1, Pwf: 600, qmax: 1200}
+    outputs: {rate: 1080.0}
