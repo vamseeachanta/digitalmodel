@@ -8,5 +8,10 @@
     "change": "Review fix F3 (#6750): the converter refuses a location missing from the SCF file and a lookup header whose unit is not kN or MPa, matches numeric locations such as 0 and 3.0 to their SCF, and records the SCF applied and the extrapolated ranges in each output. Open finding F2.",
     "date": "2026-12-24",
     "revision": "B"
+  },
+  {
+    "change": "Review fix F2 (#6749): the batch-processor converters need an explicit tension-stress table and refuse tension ranges outside it instead of clamping. No finding stays open.",
+    "date": "2026-12-25",
+    "revision": "C"
   }
 ]

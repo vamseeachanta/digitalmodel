@@ -45,6 +45,8 @@ def assert_hand_values(data):
     assert data["miner_damage"] == pytest.approx(1.93536e-7, **EXACT)
     # F1: a missing lookup table is refused.
     assert data["f1_refused"] == ["missing lookup table"]
+    # F2 (#6749): the batch converter needs a table and refuses 251 kN on a 25-250 kN table.
+    assert data["f2_refused"] == ["no lookup table", "tension range above the table"]
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -94,3 +96,29 @@ def test_existing_scratch_files_survive_and_do_not_feed_the_run(tmp_path):
     data = builder().calculate(scratch)
     assert {p.name: p.read_bytes() for p in scratch.iterdir() if p.is_file()} == before
     assert_hand_values(data)
+
+
+def test_page_records_f2_as_corrected_not_open():
+    """The page must describe the converters it binds: F2 was corrected in #6749."""
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "F2 (corrected)" in page
+    assert "F2 (open)" not in page
+    assert "Open findings F2" not in page  # old summary; the revision A row keeps lower-case text
+    assert "Open finding F2 is in section 8" not in page  # main's rev B summary (#6750)
+    assert "F3 (corrected, #6750)" in page
+    assert "No finding is open." in page
+    assert "F2 should be closed" not in page
+    history = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert [row["revision"] for row in history] == ["A", "B", "C"]
+
+
+def test_docs_index_row_records_f2_as_fixed():
+    """The hand-written docs index row must match the page: F1, F2 and F3 fixed."""
+    index = (ROOT / "docs" / "README.md").read_text(encoding="utf-8")
+    rows = [line for line in index.splitlines() if "reports/modules/fatigue_apps/index.html" in line]
+    assert len(rows) == 1
+    assert "open findings F2" not in rows[0]
+    assert "F2 (batch converters need an explicit table and do not clamp)" in rows[0]
+    assert "open finding F2" not in rows[0]  # main's row after #6750
+    assert "F3 (SCF location, unit and extrapolation checks)" in rows[0]
+    assert "no open finding" in rows[0]

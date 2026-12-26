@@ -220,9 +220,12 @@ class TestAnalysisExecution:
             folder = tmp_path / "fsts_l015" / ref
             folder.mkdir(parents=True)
             (folder / "Strut1.csv").write_text(f"time,Vessel End Effective\n0,0\n1,{peak}\n2,0\n")
+        # Synthetic stress = tension / 4 table wide enough for every scaled condition (#6749).
+        (tmp_path / "table.csv").write_text("Tension Range (kN),Stress Range (Mpa)\n0,0\n100000,25000\n")
         monkeypatch.setattr(sys, "argv", [
             "prog", "-d", str(tmp_path), "-o", "results", "--configs", "fsts_l015",
             "--struts", "1", "--sn-curve", curve_key, "--scf", "2", "--parallel", str(workers),
+            "--stress-table", str(tmp_path / "table.csv"),
         ])
         assert run_analysis(parse_arguments())
         results = pd.read_csv("results/fatigue_analysis_results.csv")

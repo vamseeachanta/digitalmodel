@@ -19,7 +19,7 @@ Usage:
 
     # Python API
     from digitalmodel.structural.fatigue_apps import ReferenceSeaStateProcessor
-    processor = ReferenceSeaStateProcessor(data_path="./data")
+    processor = ReferenceSeaStateProcessor(data_path="./data", stress_table_path="table.csv")
     processor.run_analysis()
 """
 

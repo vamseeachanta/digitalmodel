@@ -26,35 +26,10 @@ from digitalmodel.structural.fatigue_apps import (
 class TestTensionToStressConverter:
     """Test suite for tension to stress conversion"""
     
-    def test_default_linear_conversion(self):
-        """Test default linear tension-stress relationship"""
-        converter = TensionToStressConverter()
-        
-        # Default should be Stress = Tension / 4
-        assert converter.convert_to_stress(0) == 0
-        assert converter.convert_to_stress(100) == 25
-        assert converter.convert_to_stress(2000) == 500
-    
-    def test_interpolation(self):
-        """Test interpolation between lookup table values"""
-        converter = TensionToStressConverter()
-        
-        # Test intermediate values
-        stress_500 = converter.convert_to_stress(500)
-        assert 0 < stress_500 < 500
-        assert abs(stress_500 - 125) < 1  # Should be ~125 for linear
-    
-    def test_array_conversion(self):
-        """Test converting array of tensions"""
-        converter = TensionToStressConverter()
-        
-        tensions = np.array([0, 100, 500, 1000, 2000])
-        stresses = converter.convert_array(tensions)
-        
-        assert len(stresses) == len(tensions)
-        assert stresses[0] == 0
-        assert stresses[-1] == 500
-        assert np.all(stresses >= 0)
+    def test_no_default_table(self):
+        """No built-in tension-stress line: a table is required (#6749)"""
+        with pytest.raises(ValueError, match="table"):
+            TensionToStressConverter()
     
     def test_custom_lookup_table(self, tmp_path):
         """Test loading custom lookup table"""
@@ -344,6 +319,9 @@ class TestProcessingIntegration:
                     })
                     df.to_csv(strut_file, index=False)
         
+        # Synthetic 0-2000 kN -> 0-500 MPa table, covering the mock tension ranges
+        pd.DataFrame({'Tension Range (kN)': [0, 2000], 'Stress Range (Mpa)': [0, 500]}
+                     ).to_csv(tmp_path / "stress_table.csv", index=False)
         return tmp_path
     
     def test_load_strut_data(self, mock_data_structure):
@@ -362,7 +340,8 @@ class TestProcessingIntegration:
         """Test processing single fatigue condition"""
         processor = ReferenceSeaStateProcessor(
             data_path=str(mock_data_structure),
-            sample_timesteps=100  # Use fewer timesteps for speed
+            sample_timesteps=100,  # Use fewer timesteps for speed
+            stress_table_path=str(mock_data_structure / "stress_table.csv")
         )
         
         condition = FatigueCondition(
@@ -390,7 +369,8 @@ class TestProcessingIntegration:
         """Test processing entire configuration"""
         processor = ReferenceSeaStateProcessor(
             data_path=str(mock_data_structure),
-            sample_timesteps=100
+            sample_timesteps=100,
+            stress_table_path=str(mock_data_structure / "stress_table.csv")
         )
         
         conditions = [
@@ -411,7 +391,8 @@ class TestProcessingIntegration:
         processor = ReferenceSeaStateProcessor(
             data_path=str(mock_data_structure),
             output_path=str(mock_data_structure / "output"),
-            sample_timesteps=100
+            sample_timesteps=100,
+            stress_table_path=str(mock_data_structure / "stress_table.csv")
         )
         
         # Run limited analysis

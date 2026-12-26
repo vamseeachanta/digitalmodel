@@ -26,6 +26,7 @@ import json
 # Import existing modules
 from .rainflow_counter import RainflowCounter
 from .fatigue_damage_calculator import FatigueDamageCalculator, SNCurveParameters
+from digitalmodel.common.validate import non_negative_values
 
 logger = logging.getLogger(__name__)
 
@@ -65,41 +66,68 @@ class FatigueResult:
     occurrence_pct: float
 
 class TensionToStressConverter:
-    """Convert tension ranges to stress ranges using lookup table or formula"""
-    
+    """Convert tension ranges (kN) to stress ranges (MPa) with a lookup table.
+
+    The table is a CSV with ``Tension Range (kN)`` and ``Stress Range (Mpa)``
+    columns: at least two rows, finite and non-negative values, tension
+    strictly increasing. There is no built-in table (#6749): no path, or a
+    path that does not exist, raises. A tension range outside the table
+    raises ValueError instead of being clamped to the end value.
+    """
+
     def __init__(self, lookup_table_path: Optional[str] = None):
-        """
-        Initialize converter with optional lookup table
-        
-        Args:
-            lookup_table_path: Path to CSV with tension-stress mapping
-        """
-        if lookup_table_path and Path(lookup_table_path).exists():
-            self.lookup_df = pd.read_csv(lookup_table_path)
-            self.tension_values = self.lookup_df['Tension Range (kN)'].values
-            self.stress_values = self.lookup_df['Stress Range (Mpa)'].values
-            logger.info(f"Loaded tension-stress lookup table from {lookup_table_path}")
-        else:
-            # Default linear relationship: Stress = Tension / 4
-            self.tension_values = np.array([0, 2000])  # kN
-            self.stress_values = np.array([0, 500])    # MPa
-            logger.info("Using default linear tension-stress relationship")
-    
-    def convert_to_stress(self, tension_range: float) -> float:
-        """
-        Convert tension range to stress range
-        
-        Args:
-            tension_range: Tension range in kN
-            
-        Returns:
-            Stress range in MPa
-        """
-        return np.interp(tension_range, self.tension_values, self.stress_values)
-    
+        if not lookup_table_path:
+            raise ValueError("a tension-stress lookup table path is required")
+        path = Path(lookup_table_path)
+        if not path.is_file():
+            raise FileNotFoundError(f"tension-stress lookup table not found: {path}")
+        self.lookup_df = pd.read_csv(path)
+        for column in ('Tension Range (kN)', 'Stress Range (Mpa)'):
+            if column not in self.lookup_df.columns:
+                raise ValueError(f"lookup table {path} has no '{column}' column")
+        self.tension_values = non_negative_values(
+            'Tension Range (kN)', self.lookup_df['Tension Range (kN)'].to_numpy())
+        self.stress_values = non_negative_values(
+            'Stress Range (Mpa)', self.lookup_df['Stress Range (Mpa)'].to_numpy())
+        if self.tension_values.size < 2 or np.any(np.diff(self.tension_values) <= 0):
+            raise ValueError(
+                f"lookup table {path} needs at least two rows with tension strictly increasing")
+        logger.info(f"Loaded tension-stress lookup table from {path}")
+
+    def convert_to_stress(self, tension_range):
+        """Interpolate stress range (MPa); a scalar gives a float, a sequence an array."""
+        if isinstance(tension_range, str):
+            raise TypeError(f"tension range must be numeric, got {tension_range!r}")
+        values = non_negative_values('tension range (kN)', tension_range)
+        low, high = self.tension_values[0], self.tension_values[-1]
+        off = (values < low) | (values > high)
+        if off.any():
+            raise ValueError(
+                f"tension range {values[off].flat[0]!r} kN is outside the table "
+                f"({low!r} to {high!r} kN)")
+        stress = np.interp(values, self.tension_values, self.stress_values)
+        return float(stress) if stress.ndim == 0 else stress
+
     def convert_array(self, tension_ranges: np.ndarray) -> np.ndarray:
-        """Convert array of tension ranges to stress ranges"""
-        return np.array([self.convert_to_stress(t) for t in tension_ranges])
+        """Convert an array of tension ranges (kN) to stress ranges (MPa)."""
+        return np.atleast_1d(self.convert_to_stress(tension_ranges))
+
+
+class _NoStressTable:
+    """Stand-in converter for a processor built without ``stress_table_path``."""
+
+    def convert_to_stress(self, tension_range):
+        raise ValueError("no tension-stress table: pass stress_table_path to the processor")
+
+    convert_array = convert_to_stress
+
+
+def stress_converter_for(stress_table_path: Optional[str]):
+    """Return a table converter, or a stand-in that raises when used."""
+    if stress_table_path is None:
+        return _NoStressTable()
+    return TensionToStressConverter(stress_table_path)
+
 
 class ReferenceSeaStateProcessor:
     """
@@ -136,7 +164,8 @@ class ReferenceSeaStateProcessor:
                  sn_curve: Optional[SNCurveParameters] = None,
                  scf: float = 1.0,
                  design_life_years: float = 20.0,
-                 sample_timesteps: Optional[int] = None):
+                 sample_timesteps: Optional[int] = None,
+                 stress_table_path: Optional[str] = None):
         """
         Initialize the processor
         
@@ -147,6 +176,8 @@ class ReferenceSeaStateProcessor:
             scf: Stress Concentration Factor
             design_life_years: Design life for fatigue assessment
             sample_timesteps: Limit timesteps for testing (None = use all)
+            stress_table_path: Tension-stress lookup CSV; without it, stress
+                conversion raises ValueError
         """
         self.data_path = Path(data_path)
         self.output_path = Path(output_path)
@@ -158,7 +189,7 @@ class ReferenceSeaStateProcessor:
         
         # Initialize components
         self.rainflow_counter = RainflowCounter(gate_value=0.0001)  # 0.01% gate
-        self.stress_converter = TensionToStressConverter()
+        self.stress_converter = stress_converter_for(stress_table_path)
         
         # Initialize fatigue calculator
         if sn_curve is None:

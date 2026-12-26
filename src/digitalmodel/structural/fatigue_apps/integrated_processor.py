@@ -22,6 +22,9 @@ from digitalmodel.structural.fatigue_apps.rainflow_counter import RainflowCounte
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator, SNCurveParameters
 )
+from digitalmodel.structural.fatigue_apps.reference_seastate_processor import (  # noqa: F401
+    TensionToStressConverter, stress_converter_for
+)
 
 # Set up logging
 logging.basicConfig(
@@ -49,24 +52,6 @@ class FatigueCondition:
     tp: float          # s
     wave_dir: float    # degrees
     occurrence: float  # percentage
-
-class TensionToStressConverter:
-    """Convert tension ranges to stress ranges using lookup table"""
-    
-    def __init__(self, lookup_table_path: str = None):
-        """Initialize the converter with lookup table"""
-        if lookup_table_path and Path(lookup_table_path).exists():
-            self.lookup_df = pd.read_csv(lookup_table_path)
-            self.tension_values = self.lookup_df['Tension Range (kN)'].values
-            self.stress_values = self.lookup_df['Stress Range (Mpa)'].values
-        else:
-            # Default linear relationship: Stress = Tension / 4
-            self.tension_values = np.array([0, 2000])
-            self.stress_values = np.array([0, 500])
-    
-    def convert_to_stress(self, tension_range: float) -> float:
-        """Convert tension range to stress range using interpolation"""
-        return np.interp(tension_range, self.tension_values, self.stress_values)
 
 class ProductionDataHandler:
     """Handles production data loading and processing"""
@@ -182,14 +167,15 @@ class IntegratedFatigueProcessor:
     """Integrated processor with rainflow counting and fatigue damage calculation"""
     
     def __init__(self, data_handler: ProductionDataHandler, sn_curve: Optional[SNCurveParameters] = None,
-                 scf: float = 1.0, design_life_years: float = 20.0):
+                 scf: float = 1.0, design_life_years: float = 20.0,
+                 stress_table_path: Optional[str] = None):
         self.data_handler = data_handler
         self.base_wind_speed = 10.0  # m/s
         self.base_hs = 0.5  # m
         
         # Initialize components
         self.rainflow_counter = RainflowCounter(gate_value=0.0001)  # 0.01% gate
-        self.stress_converter = TensionToStressConverter(STRESS_TABLE_PATH)
+        self.stress_converter = stress_converter_for(stress_table_path)
         
         self.sn_curve = replace(sn_curve or FatigueDamageCalculator.CURVES['ABS_E_AIR'])
         self.fatigue_calculator = FatigueDamageCalculator(
@@ -387,7 +373,8 @@ def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1,
     
     # Initialize handlers
     if processor is None:
-        processor = IntegratedFatigueProcessor(ProductionDataHandler(base_path=data_path, sample_timesteps=1000))
+        processor = IntegratedFatigueProcessor(ProductionDataHandler(base_path=data_path, sample_timesteps=1000),
+                                               stress_table_path=STRESS_TABLE_PATH)
     data_handler = processor.data_handler
     
     # Create output directories

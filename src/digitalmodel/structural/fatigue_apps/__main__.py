@@ -46,6 +46,7 @@ from digitalmodel.structural.fatigue_apps.integrated_processor import (
     FatigueCondition as IntegratedFatigueCondition,
     IntegratedFatigueProcessor,
     ProductionDataHandler,
+    STRESS_TABLE_PATH,
     main as run_integrated_analysis,
 )
 from digitalmodel.structural.fatigue_apps.reference_seastate_processor import (
@@ -133,7 +134,7 @@ Examples:
     parser.add_argument(
         '--stress-table',
         type=str,
-        help='Path to tension-to-stress conversion table'
+        help=f'Tension-to-stress lookup CSV; the run stops if it is missing (default: {STRESS_TABLE_PATH})'
     )
     
     # Sample data options
@@ -290,7 +291,8 @@ def run_analysis(args):
         
         # Create processor
         curve = FatigueDamageCalculator.CURVES[args.sn_curve]
-        processor = IntegratedFatigueProcessor(data_handler, curve, args.scf, args.design_life)
+        processor = IntegratedFatigueProcessor(data_handler, curve, args.scf, args.design_life,
+                                               stress_table_path=args.stress_table or STRESS_TABLE_PATH)
         
         # Load custom conditions if provided
         if args.conditions:
@@ -365,9 +367,8 @@ def run_analysis(args):
             # Create base processor for parallel processing
             from .reference_seastate_processor import (
                 ReferenceSeaStateProcessor,
-                TensionToStressConverter
             )
-            from .integrated_processor import STRESS_TABLE_PATH, summarize_struts
+            from .integrated_processor import summarize_struts
             
             base_processor = ReferenceSeaStateProcessor(
                 data_path=data_path,
@@ -375,11 +376,11 @@ def run_analysis(args):
                 sn_curve=curve,
                 scf=args.scf,
                 design_life_years=args.design_life,
-                sample_timesteps=args.timesteps
+                sample_timesteps=args.timesteps,
+                # Same stress table as the sequential path, so the worker count
+                # does not change the damage.
+                stress_table_path=args.stress_table or STRESS_TABLE_PATH,
             )
-            # Same stress conversion as the sequential path, so the worker count
-            # does not change the damage.
-            base_processor.stress_converter = TensionToStressConverter(STRESS_TABLE_PATH)
             
             # Create appropriate parallel processor
             if adaptive_processing:

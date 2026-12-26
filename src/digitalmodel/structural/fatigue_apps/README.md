@@ -53,7 +53,8 @@ processor = ReferenceSeaStateProcessor(
     data_path="/path/to/data",
     output_path="output",
     scf=1.0,
-    design_life_years=20.0
+    design_life_years=20.0,
+    stress_table_path="tension_stress.csv",  # required: no built-in table
 )
 
 # Load fatigue conditions
