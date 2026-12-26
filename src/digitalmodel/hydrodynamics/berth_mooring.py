@@ -329,6 +329,9 @@ def native_model(spec: dict) -> dict:
         "General": {
             "UnitsSystem": "SI",
             "DynamicsSolutionMethod": "Implicit time domain",
+            # Orcina General data: Implicit integration: the constant step is
+            # read only with variable time stepping off; set it, not a default.
+            "ImplicitUseVariableTimeStep": "No",
             "ImplicitConstantTimeStep": time_step,
             "StartTime": times[0],
             "FirstStage": 1,

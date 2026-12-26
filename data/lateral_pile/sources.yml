@@ -70,6 +70,33 @@ sources:
     evidence: >-
       tests/geotechnical/test_reese_stiff_clay_py_7317.py,
       tests/geotechnical/test_welch_reese_stiff_clay_py_7317.py
+  caltrans-py-2026:
+    publisher: California Department of Transportation, Geotechnical Services
+    title: Geotechnical Design Parameters for p-y Curves
+    edition: September 2026
+    locator: page 5, Table 4 (eps50 by average su, psf; cites the LPILE Technical Manual)
+    url: https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/geotechnical-services/20260715_geotechnicaldesign_parametersfor_p-y_curves-a11y.pdf
+    retrieved: 2026-12-25
+    licence: state government publication; values cited as fact
+    evidence: tests/geotechnical/test_reese_stiff_clay_tables_7317.py
+  openseespy-reese-stiff-clay:
+    publisher: OpenSeesPy documentation
+    title: ReeseStiffClayBelowWS
+    edition: latest, read 2026-12-25
+    locator: tables of static k_s and eps50 by average su (ton/ft^2), linking FHWA-SA-91-048 p. 328
+    url: https://openseespydoc.readthedocs.io/en/latest/src/ReeseStiffClayBelowWS.html
+    retrieved: 2026-12-25
+    licence: open documentation; values cited as fact
+    evidence: tests/geotechnical/test_reese_stiff_clay_tables_7317.py
+  bentley-staad-soil-section:
+    publisher: Bentley Systems
+    title: STAAD Foundation Advanced Help v18, Soil Section page
+    edition: v18, read 2026-12-25
+    locator: Table 1 (eps50) and Table 2 (k_s static, k_c cyclic) by average su (ksf), from USACE EI 02C097
+    url: https://docs.bentley.com/LiveContent/web/STAAD%20Foundation%20Advanced%20Help-v18/en/PLT_DRILLED_SOIL_SECTIONS.html
+    retrieved: 2026-12-25
+    licence: public help page; values cited as fact
+    evidence: tests/geotechnical/test_reese_stiff_clay_tables_7317.py
   welch-reese-1972:
     publisher: Center for Highway Research, The University of Texas at Austin
     title: Welch, R.C. and Reese, L.C., Lateral Load Behavior of Drilled Shafts, Research Report No. 3-5-65-99

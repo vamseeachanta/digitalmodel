@@ -226,7 +226,8 @@ def evaluate_static_acceptance(*, wire_length, end_a_reaction, last_support_forc
     S1 bounds conformity; S2 design acceptance and convergence remain separate.
     Required diameter (pipe outer diameter) and radius (stinger radius) are in
     metres. The report retains both inputs, the dimensionless S1 limit
-    1.10 * diameter / (2 * radius), and their units (m, m, 1).
+    1.10 * diameter / (2 * radius), and their units (m, m, 1). The 1.10 factor
+    is maintainer-adopted; it is not derived from a published standard (#2625).
     """
     if len(grounded_tension) == 0:
         raise ValueError("Grounded tension readback is required")
