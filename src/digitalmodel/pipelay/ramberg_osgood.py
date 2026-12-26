@@ -47,8 +47,13 @@ _XT, _WT = np.polynomial.legendre.leggauss(_NT)
 
 
 def _real(name: str, value) -> float:
-    """Finite real number; refuses bool, None, text and NaN/inf."""
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real):
+    """Finite real number; refuses bool, None, text, times and NaN/inf.
+
+    ``np.timedelta64`` subclasses ``np.signedinteger`` (so it passes
+    ``numbers.Real``) and ``float()`` returns its raw count for the ``ns`` and
+    generic units; it is refused as a time, as in ``_real_array``.
+    """
+    if isinstance(value, (bool, np.bool_, np.timedelta64)) or not isinstance(value, numbers.Real):
         raise TypeError(f"{name} must be a real number; got {value!r}")
     value = float(value)
     if not math.isfinite(value):

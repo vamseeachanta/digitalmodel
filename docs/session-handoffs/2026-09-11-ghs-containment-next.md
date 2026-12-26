@@ -3,7 +3,7 @@ Verified: 2026-09-13.
 Issue: [2089](https://github.com/vamseeachanta/digitalmodel/issues/2089), OPEN.
 PR: [2102](https://github.com/vamseeachanta/digitalmodel/pull/2102), OPEN DRAFT.
 Branch: chore/2089-ghs-containment-plan.
-Worktree: agent-worktrees/dm-2089-containment-plan on ace-linux-1.
+Worktree: agent-worktrees/dm-2089-containment-plan on the Linux development workstation.
 
 ## Completed and verified
 M1 merged at 6c89b4e30c9c224cccaef6cba4cc57885ba11153.

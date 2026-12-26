@@ -1,6 +1,6 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""CLI wiring of the checked single-zone CP screening and its ledger file (#689)."""
+"""CLI wiring of the checked single- and multi-zone CP screening and its ledger file (#689)."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import yaml
 from digitalmodel.cathodic_protection import cli
 from digitalmodel.cathodic_protection.checked_design import (
     checked_design_from_yaml,
+    checked_design_zones_from_yaml,
     design_assumptions,
 )
 
@@ -48,13 +49,29 @@ def test_committed_demo_ledger_matches_the_cli(tmp_path):
     assert target.read_text(encoding="utf-8") == LEDGER_ARTIFACT.read_text(encoding="utf-8")
 
 
-def test_checked_refuses_a_multi_zone_file_without_writing(tmp_path, capsys):
+def test_checked_multi_zone_prints_checks_and_writes_ledger(tmp_path, capsys):
     target = tmp_path / "ledger.json"
     argv = ["design", "--checked", "--config", str(MULTI), "--ledger-out", str(target)]
+    assert cli.main(argv) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out == checked_design_zones_from_yaml(MULTI)
+    assert out["totals"]["required_anode_mass_kg"] == pytest.approx(262.8)
+    assert len(out["sanity_checks"]) == 9
+    assert all(c["passed"] for c in out["sanity_checks"])
+    assert target.read_text(encoding="utf-8") == LEDGER_ARTIFACT.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("bad", [float("nan"), True, None, "1.2e"])
+def test_checked_multi_zone_bad_input_writes_no_ledger(tmp_path, capsys, bad):
+    data = yaml.safe_load(MULTI.read_text(encoding="utf-8"))
+    data["zones"][1]["design"]["area_m2"] = bad
+    config = tmp_path / "spec.yml"
+    config.write_text(yaml.safe_dump(data), encoding="utf-8")
+    target = tmp_path / "ledger.json"
+    argv = ["design", "--checked", "--config", str(config), "--ledger-out", str(target)]
     assert cli.main(argv) == 1
     captured = capsys.readouterr()
-    assert captured.out == ""
-    assert captured.err.startswith("CP design failed:") and "multi-zone" in captured.err
+    assert captured.out == "" and captured.err.startswith("CP design failed:")
     assert not target.exists()
 
 

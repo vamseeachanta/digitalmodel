@@ -1,0 +1,1 @@
+- `motion_forecast.cummins.cummins_forecast` drives the one-DOF Cummins equation with the wave excitation force of a phased forecast, transferred through an excitation-force RAO and propagated to the asset (#1358).

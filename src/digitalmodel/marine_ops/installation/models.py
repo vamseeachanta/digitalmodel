@@ -255,7 +255,7 @@ class OperabilityResult(NamedTuple):
     tp_limits_s : np.ndarray
         Tp range [s] at the Hs limit.
     governing_criterion : str
-        Which criterion governs (e.g. 'crane_tip_heave', 'hook_load').
+        Which criterion governs: 'crane_tip_heave' or 'crane_tip_velocity'.
     operability_pct : float
         Percentage operability from scatter diagram (0–100).
     details : dict

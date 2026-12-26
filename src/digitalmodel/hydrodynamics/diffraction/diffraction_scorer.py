@@ -31,11 +31,24 @@ a quantity as "reported by one only". A value that only one result reports is
 
 Criteria are checked on every path, whether read by :func:`load_criteria` or
 handed in directly: each required id present, every limit and the agreement
-band a finite non-negative real number (bool excluded), and the
+band a finite non-negative real number (bool excluded), the agreement band
+and every limit on a relative measure (``relative``, ``peak_relative``) below 1,
+since they are fractions (``limit: 5`` meant as 5 % is 500 %), and the
 mesh-convergence ``applies_to`` naming exactly the four dynamic quantities,
 else ValueError. ``criteria=None`` reads the default file; any other value,
 ``{}`` included, is checked as given. :func:`load_criteria` also rejects a
-mapping key repeated anywhere in the file, and any ``<<`` merge key.
+mapping key repeated anywhere in the file, any ``<<`` merge key, and any
+number that YAML 1.2 (core schema, 10.3.2) would not read as the same number:
+PyYAML follows YAML 1.1, which reads ``12:30:00`` as 45000, ``1_0`` as 10 and
+``010`` as 8.
+
+Verdicts allow for float rounding only: a difference fails when it exceeds the
+limit by more than ``1e-9`` of the limit plus four double-precision ulps of the
+magnitude compared (1 for the dimensionless measures, the largest coordinate or
+grid value for the absolute ones). So a difference typed exactly on the limit,
+such as 1.00 against 0.95 on a 5 % limit, passes, as the criteria file states.
+The slack is far below any engineering margin: 5.00793 % against 5 % is 1.6e-3
+of the limit above it and fails.
 
 This scorer is the N-program, criteria-file companion of
 :mod:`cross_solver_acceptance`, which grades one pair by physics tier.
@@ -46,6 +59,8 @@ from __future__ import annotations
 import itertools
 import math
 import numbers
+import re
+import sys
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
@@ -74,6 +89,12 @@ _REQUIRED_CRITERIA = ("grid_identical", "cog", "hydrostatics", "added_mass", "da
                       "excitation", "rao", "rao_peak_period", "rao_peak_amplitude",
                       "natural_period", "mesh_convergence")
 PAIR_SEPARATOR = " vs "
+# Criteria judged on a relative or peak-relative measure: their limits are fractions, below 1.
+_FRACTION_CRITERIA = ("hydrostatics", "added_mass", "damping", "excitation", "rao",
+                      "rao_peak_amplitude", "natural_period", "mesh_convergence")
+# Rounding slack of a verdict (see the module docstring).
+_LIMIT_SLACK = 1e-9
+_ULP_SLACK = 4 * sys.float_info.epsilon
 _RESULT_KEYS = frozenset(("solver", "version", "mesh", "periods_s", "headings_deg", "cog_m",
                           "hydrostatics", "natural_periods_s", "body", "units") + _SERIES + _GRIDDED)
 
@@ -109,12 +130,34 @@ def _construct_unique_mapping(loader: _UniqueKeyLoader, node: yaml.MappingNode, 
 
 _UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_unique_mapping)
 
+# YAML 1.2.2 core schema (10.3.2) int and float forms. A leading-zero decimal such
+# as 010 is 10 in YAML 1.2 and 8 in YAML 1.1, so it is rejected as ambiguous.
+_YAML12_INT = re.compile(r"[-+]?(0|[1-9][0-9]*)|0o[0-7]+|0x[0-9a-fA-F]+")
+_YAML12_FLOAT = re.compile(r"[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?"
+                           r"|[-+]?\.(inf|Inf|INF)|\.(nan|NaN|NAN)")
+
+
+def _yaml12_number(pattern: re.Pattern, construct):
+    def constructor(loader: _UniqueKeyLoader, node: yaml.ScalarNode):
+        if not pattern.fullmatch(node.value):
+            raise ValueError(f"criteria file number {node.value!r} (line {node.start_mark.line + 1}) "
+                             "is read differently by YAML 1.1 and YAML 1.2; write it as a plain "
+                             "decimal such as 0.05")
+        return construct(loader, node)
+    return constructor
+
+
+_UniqueKeyLoader.add_constructor("tag:yaml.org,2002:int",
+                                 _yaml12_number(_YAML12_INT, yaml.SafeLoader.construct_yaml_int))
+_UniqueKeyLoader.add_constructor("tag:yaml.org,2002:float",
+                                 _yaml12_number(_YAML12_FLOAT, yaml.SafeLoader.construct_yaml_float))
+
 
 def _check_criteria(criteria: Mapping) -> None:
     """Raise ValueError unless the criteria mapping is usable as given (raw values, no conversion)."""
     band = criteria.get("agreement_band")
-    if not _finite(band) or band < 0:
-        raise ValueError(f"agreement_band {band!r} is not a finite non-negative number")
+    if not _finite(band) or not 0 <= band < 1:
+        raise ValueError(f"agreement_band {band!r} is not a finite fraction, at least 0 and below 1")
     by_id = criteria.get("by_id")
     if not isinstance(by_id, Mapping):
         raise ValueError("criteria need a 'by_id' mapping")
@@ -125,6 +168,9 @@ def _check_criteria(criteria: Mapping) -> None:
         limit = c.get("limit") if isinstance(c, Mapping) else None
         if not _finite(limit) or limit < 0:
             raise ValueError(f"criterion {cid!r}: limit {limit!r} is not a finite non-negative number")
+        if cid in _FRACTION_CRITERIA and limit >= 1:
+            raise ValueError(f"criterion {cid!r}: limit {limit!r} is a fraction and shall be below 1 "
+                             "(write 5 % as 0.05)")
     applies = by_id["mesh_convergence"].get("applies_to")
     if (not isinstance(applies, (list, tuple)) or not all(isinstance(q, str) for q in applies)
             or sorted(applies) != sorted(_DYNAMIC)):
@@ -227,24 +273,35 @@ def _peak_relative(a: Sequence[float], b: Sequence[float]) -> tuple[float, int, 
     return (0.0 if scale == 0 else diffs[worst] / scale), worst, local
 
 
-def _verdict(difference: float, limit: float, band: float | None, bound: str = "max") -> str:
-    """``bound="max"``: the difference shall not exceed the limit; ``"min"``: it shall reach it."""
-    if not _finite(difference, limit):
+def _slack(threshold: float, scale: float) -> float:
+    """Float rounding allowed at a threshold: 1e-9 of it plus four ulps of the magnitude compared."""
+    return _LIMIT_SLACK * abs(threshold) + _ULP_SLACK * abs(scale)
+
+
+def _verdict(difference: float, limit: float, band: float | None, bound: str = "max",
+             scale: float = 1.0) -> str:
+    """``bound="max"``: the difference shall not exceed the limit; ``"min"``: it shall reach it.
+
+    ``scale`` is the magnitude compared: 1 for a dimensionless measure, the largest
+    value for an absolute one. A difference on a threshold within rounding counts as on it.
+    """
+    if not _finite(difference, limit, scale):
         return "fail"
     if bound == "min":
-        return "pass" if difference >= limit else "fail"
-    if difference > limit:
+        return "pass" if difference >= limit - _slack(limit, scale) else "fail"
+    if difference > limit + _slack(limit, scale):
         return "fail"
-    if band is not None and difference <= band:
+    if band is not None and difference <= band + _slack(band, scale):
         return "agree"
     return "pass"
 
 
 def _row(pair: str, criterion: str, quantity: str, difference: float, limit: float,
-         band: float | None, unit: str = "-", detail: str = "", bound: str = "max") -> dict:
+         band: float | None, unit: str = "-", detail: str = "", bound: str = "max",
+         scale: float = 1.0) -> dict:
     return {"pair": pair, "criterion": criterion, "quantity": quantity,
             "difference": difference, "limit": limit, "unit": unit, "bound": bound,
-            "verdict": _verdict(difference, limit, band, bound), "detail": detail}
+            "verdict": _verdict(difference, limit, band, bound, scale), "detail": detail}
 
 
 def _not_compared(pair: str, criterion: str, quantity: str, limit: float, why: str,
@@ -288,7 +345,8 @@ def _grid_rows(a, b, pair, crit) -> tuple[list[dict], bool]:
             same = False
             continue
         diff = max(abs(float(x) - float(y)) for x, y in zip(ga, gb))
-        row = _row(pair, "grid_identical", key, diff, limit, None, unit=unit)
+        scale = max(abs(float(v)) for v in ga + gb)
+        row = _row(pair, "grid_identical", key, diff, limit, None, unit=unit, scale=scale)
         rows.append(row)
         same &= row["verdict"] != "fail"
     return rows, same
@@ -311,9 +369,10 @@ def compare_pair(a: Mapping[str, Any], b: Mapping[str, Any], criteria: Mapping |
 
     crit = by_id["cog"]
     if "cog_m" in a and "cog_m" in b:
-        diff = max(abs(float(x) - float(y)) for x, y in zip(a["cog_m"], b["cog_m"])) \
-            if _finite(*a["cog_m"], *b["cog_m"]) else math.nan
-        rows.append(_row(pair, "cog", "cog_m", diff, float(crit["limit"]), None, unit="m"))
+        finite = _finite(*a["cog_m"], *b["cog_m"])
+        diff = max(abs(float(x) - float(y)) for x, y in zip(a["cog_m"], b["cog_m"])) if finite else math.nan
+        scale = max(abs(float(v)) for v in [*a["cog_m"], *b["cog_m"]]) if finite else 0.0
+        rows.append(_row(pair, "cog", "cog_m", diff, float(crit["limit"]), None, unit="m", scale=scale))
     else:
         present = _flatten([r["cog_m"] for r in (a, b) if "cog_m" in r])
         rows.append(_skipped(pair, "cog", "cog_m", crit["limit"], "cog_m missing", present, unit="m"))

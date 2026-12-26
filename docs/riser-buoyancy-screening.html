@@ -79,8 +79,10 @@ and their source. Nonnegative PSD, finite values and ordered frequencies are req
 <p>Module distribution is uniform by default, set by starting position and clear gap.
 An irregular arrangement gives <code>module_gaps_m</code>, one clear gap [m] per
 adjacent module pair; <code>module_spacing_m</code> is then their mean, and equal
-gaps are stored as the uniform layout. Modules keep one length and one net uplift.
-Per-module length or uplift, dynamic response generation, code-derived S-N
+gaps are stored as the uniform layout. Likewise <code>module_lengths_m</code> [m] and
+<code>module_uplifts_N</code> [N] give one positive value per module, with
+<code>module_length_m</code> and <code>net_buoyancy_per_module_N</code> then their means;
+<code>total_net_buoyancy_N</code> sums the uplift. Dynamic response generation, code-derived S-N
 curve selection, certification, automatic search refinement, and historical corpus
 ingestion remain outside this interface. A missing configuration response remains
 visible as <code>NOT_EVALUATED</code>; no synthetic fallback is used.</p>

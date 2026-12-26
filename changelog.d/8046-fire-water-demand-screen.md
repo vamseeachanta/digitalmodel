@@ -1,0 +1,1 @@
+- Data-center fire-protection water demand screen `fire_water_demand_screen` (sprinkler density/area, hose allowance, duration, riser pressure, tank volume) (#8046).
