@@ -82,7 +82,7 @@ UNVERIFIED: the top-level OPP output contract does not establish a checked unit
 mapping for the five strength channels, the source model's coordinate origin,
 angular phase convention or unit conversion; no numerical strength result is
 qualified here (open item U1).
-[src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L48-L90]
+[src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L84-L171]
 [examples/workflows/orcaflex-strength-post/input.yml:L39-L51]
 
 ## 3. Method and governing standards
@@ -149,10 +149,14 @@ qualified here (open item U1).
    [src/digitalmodel/solvers/orcaflex/sim_retention.py:L130-L169]
 
 The OPP range-graph implementation applies a square root when the variable is
-labelled "API STD 2RD Method 1"; UNVERIFIED: edition, clause title and a Citation sidecar are
-not established by that branch (U1). No standard-derived threshold is reproduced.
-Clause text not checked against the licensed copy (U1).
-[src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L76-L91]
+labelled "API STD 2RD Method 1". Since #2519 each such column is listed in
+`DataFrame.attrs["transforms"]` as API STD 2RD (2013), *Dynamic Risers for
+Floating Production Systems*; UNVERIFIED: the edition and the clause number and
+title were not checked against an official copy, and no Citation sidecar is
+emitted (U1). Negative or non-finite values are refused before the root. No
+standard-derived threshold is reproduced.
+[src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L15-L26]
+[src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L149-L168]
 
 Legacy installation generation emits elevation variants and orientation
 overrides and declares replacement by `CampaignSpec`; the two umbilical
@@ -261,7 +265,7 @@ does enforce admission of an evidence record per case (B1–B9, below) through
 | G0.2 / C02   | Applicable: round-trip blank/default fixtures through `orcaflex_load` and `orcaflex_dump`; require 0 unintended null/default changes (count). | Loader/dumper distinguish blank text from explicit null and emit tilde defaults; blanket acceptance of arbitrary null positions is not established. [src/digitalmodel/solvers/orcaflex/yaml_utils.py:L17-L60] [src/digitalmodel/solvers/orcaflex/yaml_utils.py:L63-L115]                                                                                                                                        |
 | G0.3 / C03   | Applicable: exercise `_maximum_issue` and `_mapping_issues` on contradictory timestep assignments; require 0 accepted contradictions (count). | `_maximum_issue` and `_mapping_issues` check supported preceding method/mode; general selector-table completeness is UNVERIFIED (U1). [src/digitalmodel/solvers/orcaflex/yaml_timestep_validation.py:L83-L112]                                                                                                                                       |
 | G0.4 / C04   | Applicable: compare `validate_file` diagnostics with target-version data-name and object-reference fixtures; require 0 unresolved references and 0 unsupported data names accepted (count). | Structural validation dispatches checks but no version-exported name table is supplied in this dispatch; full target-version coverage is UNVERIFIED (U1). [src/digitalmodel/solvers/orcaflex/yaml_validator.py:L296-L327]                                                                                                                            |
-| G0.5 / C05   | Applicable: check `validate_file` input-basis diagnostics and OPP channel unit records; require 0 unit/design-basis mismatches and 0 unitless extracted channels (count). | At the code pin, the WaterDepth check only checks numeric type [src/digitalmodel/solvers/orcaflex/yaml_validator.py:L450-L458]. From `0dfc66414` (#6730), WaterDepth must be finite and greater than zero (bool, NaN, infinity, zero, negatives and non-numbers are errors; `~` stays a property default; a file named by `includefile` is checked only when it is validated itself); no design-basis range or unit system is checked [src/digitalmodel/solvers/orcaflex/yaml_validator.py:L165-L182] (commit 0dfc66414). OPP copies range arrays without a unit record. Design-basis range and channel-unit qualification is UNVERIFIED (U1). [src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L76-L90]                                                               |
+| G0.5 / C05   | Applicable: check `validate_file` input-basis diagnostics and OPP channel unit records; require 0 unit/design-basis mismatches and 0 unitless extracted channels (count). | At the code pin, the WaterDepth check only checks numeric type [src/digitalmodel/solvers/orcaflex/yaml_validator.py:L450-L458]. From `0dfc66414` (#6730), WaterDepth must be finite and greater than zero (bool, NaN, infinity, zero, negatives and non-numbers are errors; `~` stays a property default; a file named by `includefile` is checked only when it is validated itself); no design-basis range or unit system is checked [src/digitalmodel/solvers/orcaflex/yaml_validator.py:L165-L182] (commit 0dfc66414). OPP range frames record OrcFxAPI-reported units per column in `attrs["units"]` and refuse a variable without reported units (#2519). Design-basis range and channel-unit qualification is UNVERIFIED (U1). [src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L141-L165]                                                               |
 | G0.6 / C06   | Applicable: challenge `validate_file` with fixtures whose independent arc-length error exceeds 0.1 %, endpoint error exceeds 0.01 m, or sections mismatch; require 0 `valid=True` outcomes for these violations (count). | `validate_file` returns `ValidationResult(valid=...)` and dispatches structural checks; full starting-shape acceptance remains UNVERIFIED (U1). [src/digitalmodel/solvers/orcaflex/yaml_validator.py:L158-L173] [src/digitalmodel/solvers/orcaflex/yaml_validator.py:L296-L327] |
 | G0.7 / C07   | Applicable: compare `input_digest` with a closed model/include/case fingerprint; require 0 mismatches (count). | `input_digest` hashes the selected relative master path, files below the master folder and case JSON; external referenced files are not automatically resolved by this loop. AQG input-closure equivalence is UNVERIFIED (U1). [src/digitalmodel/solvers/orcaflex/parallel_runner.py:L148-L159] [src/digitalmodel/solvers/orcaflex/parallel_runner.py:L167-L184] (main 205ab782a)                                                                                        |
 | G0.8 / C08   | Applicable: audit `run_one` records for generator, template and basis revisions; require 0 missing revision fields (count). | Initial native record lists input digest and DLL, and on main the QA evidence digest, but not those three provenance revisions. UNVERIFIED: complete provenance record (U2). [src/digitalmodel/solvers/orcaflex/parallel_runner.py:L215-L248] [src/digitalmodel/solvers/orcaflex/parallel_runner.py:L251-L255] (main 205ab782a)                                                                                                                                                     |
@@ -1137,7 +1141,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `_apply_overrides` [src/digitalmodel/solvers/orcaflex/modular_generator/schema/campaign.py:L411-L478] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
 | `Mooring.mooring_pre_tension_analysis` [src/digitalmodel/solvers/orcaflex/mooring.py:L127-L287] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | this pack |
 | `Mooring.evaluate_line_length_next_iteration` [src/digitalmodel/solvers/orcaflex/mooring.py:L289-L348] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | this pack |
-| `OPPRangeGraph.postProcessRange` [src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L34-L102] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | this pack |
+| `OPPRangeGraph.postProcessRange` [src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L84-L171] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | this pack |
 | `OrcaFlexAnalysis.postProcessRange` [src/digitalmodel/solvers/orcaflex/orcaflex_analysis_components.py:L401-L456] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | this pack |
 | `OrcaflexModelComponents.orcaflex_model` [src/digitalmodel/solvers/orcaflex/orcaflex_model_components.py:L14-L81] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | this pack |
 | `OrcaflexModelComponents.customize_fj_types` [src/digitalmodel/solvers/orcaflex/orcaflex_model_components.py:L673-L708] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms; AST-equivalent definition after docstring removal | copy | not checked | this pack |
