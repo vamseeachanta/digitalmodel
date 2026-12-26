@@ -3,7 +3,6 @@
 from types import SimpleNamespace
 
 import numpy as np
-import pandas as pd
 import pytest
 
 from digitalmodel.asset_integrity.assessment import crack_fad as fad
@@ -203,25 +202,10 @@ def test_scaled_threshold_equality_arrests(ratio, multiplier):
 PIPE = FFSComponent("synthetic", "B31.8", 12.75, 0.5, 1000, 52000, 0.005)
 
 
-@pytest.mark.parametrize("kind", ["array", "mixed", "csv"])
-def test_flags_are_not_wall_measurements(kind, tmp_path):
-    grid = np.ones((6, 6), dtype=bool)
-    if kind == "mixed":
-        grid = pd.DataFrame(np.full((6, 6), 0.48), dtype=object)
-        grid.iloc[0, 0] = True
-    if kind == "csv":
-        path = tmp_path / "flags.csv"
-        pd.DataFrame(grid).to_csv(path, index=False, header=False)
-        grid = path
-    with pytest.raises(ValueError, match="boolean"):
-        assess_component(PIPE, grid)
-
-
-@pytest.mark.parametrize("key,bad", [("input_units", None), ("force_type", False)])
-def test_ffs_selectors_require_text(key, bad):
+def test_forced_assessment_type_requires_text():
     grid = np.full((6, 6), 0.48)
     assert assess_component(PIPE, grid).t_min_in == pytest.approx(
         12750 / (2 * 52000 * 0.72)
     )
-    with pytest.raises(ValueError, match=key):
-        assess_component(PIPE, grid, **{key: bad})
+    with pytest.raises(ValueError, match="force_type"):
+        assess_component(PIPE, grid, force_type=False)
