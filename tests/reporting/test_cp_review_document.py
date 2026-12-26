@@ -424,6 +424,17 @@ def test_geometry_warning_limits_the_count_to_the_calculation() -> None:
     assert "geometry" in text and "mass" in text and "rerun" in text
 
 
+def test_adapter_count_is_not_an_installation_instruction() -> None:
+    spec = public_source()
+    block = spec.sections[0].blocks[-1]
+    block.detail = "N_final=40; install 40 anodes (B401 Sec. 7.8); " + USE_STATUS
+    results = _flat_fail(final_geometry_warning="inconsistent net mass")
+    page = api().render_review(spec, "S02", data_basis="synthetic", results=results)
+    assert "install 40 anodes" not in visible_text(page)
+    assert "N_final=40; calculated requirement of 40 anodes (B401 Sec. 7.8)" in page
+    assert "install 40 anodes" in block.detail
+
+
 @pytest.mark.parametrize("value", [None, float("nan"), True, "PASS", [], 0, -1, 10**100])
 def test_malformed_status_and_phase_records_cannot_grant_approval(value: object) -> None:
     module = api()

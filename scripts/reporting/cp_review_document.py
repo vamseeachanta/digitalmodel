@@ -46,6 +46,7 @@ def _public_control(spec: ReportSpec) -> None:
 def _public_use_status(spec: ReportSpec) -> None:
     """Retain independent validation requirements in the presentation copy."""
     def public(text: str) -> str:
+        text = re.sub(r"; install (?=\d+ anodes \(B401 )", "; calculated requirement of ", text)
         return text.replace(_USE_STATUS, _PUBLIC_USE_STATUS).replace(
             "not for client use", "not for design use"
         )
