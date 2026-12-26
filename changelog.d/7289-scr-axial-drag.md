@@ -1,0 +1,1 @@
+- Record the source axial drag coefficient (Cdz) of every line type in the SCR catalogue rows (#7289); the modular writer now gives the flex-joint, riser pipe and flowline types their source Cdz 0 instead of the generator default 0.008.

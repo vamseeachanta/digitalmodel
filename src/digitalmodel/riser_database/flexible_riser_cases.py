@@ -28,15 +28,33 @@ Limits:
   carries its seabed tether as cited data: the link from the anchor to the
   line, its unstretched length and stiffness, and the clamp clump attachment
   at the tether arclength. The bridge writes them as a riser link, a clump
-  type and one clump attachment. The example's detailed tether variant
-  (two lines on a 6D buoy clamp) is not catalogued.
+  type and one clump attachment. The tether anchor z, like ``end_b``
+  position z of an anchored line, is a height above the seabed (OrcaFlex
+  measures an anchored connection from the seabed), not a global z. The
+  clump is read only with y = ``~`` (same as x), 'Line axes' and no Offset,
+  the only form the bridge writes; any other clump is refused.
+- The detailed pliant-wave row (same example, lines '10" Pliant Detailed Up'
+  and 'Dn') holds the upper line from the host to the 6D spar buoy 'Clamp',
+  ``lower_line`` from the clamp to the seabed anchor, the clamp's mass,
+  inertia and cylinder in ``clamp_buoy`` and the tether line 'Tether Pliant
+  Detailed' from the anchor to the clamp in ``tether_line``. The bridge
+  refuses it: it builds no 6D buoy or tether line.
 - The steep-S row (A02 Steep S, lines '10" upper East' and '10" lower
   East') holds two lines joined at the 6D buoy 'Arch': the row's line runs
   from the host to the buoy (``end_b`` in the buoy frame) and
   ``lower_line`` from the buoy to the seabed anchor, with the buoy's mass,
-  volume and position in ``arch_buoy``. The arch's tethers and bridles and
-  the example's other lines on it are not catalogued; the bridge refuses
-  the row.
+  volume, position, height, centres of mass and volume, inertia, drag areas
+  and translational drag and added-mass coefficients in ``arch_buoy``. A
+  second row holds the West pair ('10" upper West', '10" lower West') on the
+  same arch; its two lines meet the buoy 0.051 m apart in the example.
+  ``arch_moorings`` holds the arch's chain: the bridles from the buoy to the
+  free End A of each tether, the tethers from there to the seabed anchor and
+  their one line type. The umbilical pair on the arch is in
+  ``data/umbilicals``; the bridge refuses both rows.
+- The pliant-S rows (A02 Pliant S, East and West pairs) have the same two-line
+  layout on the 6D buoy 'Arch'; each lower line also carries its seabed
+  tether (``lower_line.tether``, from 11_links.yml, no clamp), and the same
+  ``arch_buoy`` and ``arch_moorings`` fields; the bridge refuses both rows.
 - The steep wave base is a drawing shape in the example; the bridge anchors
   End B at the base height. Bend stiffeners are not carried.
 - Waves other than a row's own and vessel offsets are parametric inputs, not
@@ -48,6 +66,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -55,6 +74,7 @@ import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -194,12 +214,19 @@ def extract_row(source_dir: str | Path, line_name: str, *,
         row["mid_water_arch"] = arch
     if lower is not None:
         buoy = buoys[end_b[0]]
-        row["arch_buoy"] = {
-            "buoy": buoy["Name"],
-            "buoy_mass_kg": float(buoy["Mass"]) * 1000.0,
-            "buoy_volume_m3": float(buoy["Volume"]),
-            "buoy_initial_position_m": [float(v) for v in buoy["InitialPosition"]],
-        }
+        if buoy.get("BuoyType") == "Spar buoy":
+            row["clamp_buoy"] = _spar_clamp(buoy)
+            row["tether_line"] = _tether_line(lines, types, buoy["Name"],
+                                              exclude={line["Name"], lower["Name"]})
+        else:
+            row["arch_buoy"] = {
+                "buoy": buoy["Name"],
+                "buoy_mass_kg": float(buoy["Mass"]) * 1000.0,
+                "buoy_volume_m3": float(buoy["Volume"]),
+                "buoy_initial_position_m": [float(v) for v in buoy["InitialPosition"]],
+                **_arch_hydrodynamics(buoy),
+            }
+            row["arch_moorings"] = _arch_moorings(lines, types, buoy["Name"])
         row["lower_line"] = {
             "line_name": lower["Name"],
             "sections": [{"line_type": name, "length_m": float(length)}
@@ -214,14 +241,228 @@ def extract_row(source_dir: str | Path, line_name: str, *,
             "contents": {"density_kg_m3": float(lower["ContentsDensity"]) * 1000.0,
                          "pressure_pa": float(lower["ContentsPressure"]) * 1000.0},
         }
+        lower_tether = _lower_line_tether(source_dir, lower)
+        if lower_tether is not None:
+            row["lower_line"]["tether"] = lower_tether
     tether = _seabed_tether(source_dir, line)
     if tether is not None:
         row["tether"] = tether
     return row
 
 
+def _arch_hydrodynamics(buoy: dict[str, Any]) -> dict[str, Any]:
+    """Height, centres, inertia and translational drag and added mass of a lumped 6D buoy.
+
+    Moments of inertia in te.m2 are converted to kg.m2. Drag area moments,
+    hydrodynamic inertia and added inertia coefficients are not read.
+    """
+    if buoy.get("BuoyType") != "Lumped buoy":
+        raise ValueError("extract_row reads arch hydrodynamics of a lumped buoy only")
+    return {
+        "height_m": float(buoy["Height"]),
+        "centre_of_mass_m": [float(v) for v in buoy["CentreOfMass"]],
+        "centre_of_volume_m": [float(v) for v in buoy["CentreOfVolume"]],
+        "moments_of_inertia_kg_m2": [float(v) * 1000.0 for v in buoy["MomentsOfInertia"]],
+        "drag_area_m2": [float(v) for v in buoy["DragArea"]],
+        "drag_coefficient": [float(v) for v in buoy["DragForceCoefficient"]],
+        "added_mass_coefficient": [float(v) for v in buoy["AddedMassCoefficient"]],
+    }
+
+
+def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
+                   buoy: str) -> dict[str, Any]:
+    """Bridles from the arch buoy to the free End A of each tether, and the tethers.
+
+    A bridle is a line with End A on ``buoy`` and End B on another line's
+    End A; that line is a tether from a free End A to an anchored End B. All
+    of them use one line type of one section each.
+    """
+    bridles = [item for item in lines if item[_CONNECTION][0][0] == buoy
+               and len(item[_CONNECTION][1]) > 8 and item[_CONNECTION][1][8] == "End A"]
+    if not bridles:
+        raise ValueError(f"extract_row finds no bridle on buoy {buoy!r}")
+    tether_names = list(dict.fromkeys(item[_CONNECTION][1][0] for item in bridles))
+    tethers = [_named(lines, name) for name in tether_names]
+    used: set[str] = set()
+
+    def one_section(item: dict[str, Any]) -> tuple[str, float]:
+        sections = item[_SECTIONS]
+        if len(sections) != 1:
+            raise ValueError("extract_row reads arch mooring lines of one section only")
+        ((type_name, length, _segment),) = sections
+        used.add(type_name)
+        return type_name, float(length)
+
+    tether_rows = []
+    for item in tethers:
+        end_a, end_b = item[_CONNECTION]
+        if end_a[0] != "Free" or end_b[0] != "Anchored":
+            raise ValueError("extract_row reads arch tethers from a free End A to an "
+                             "anchored End B only")
+        type_name, length = one_section(item)
+        tether_rows.append({
+            "line_name": item["Name"], "line_type": type_name, "length_m": length,
+            "end_a": {"free_position_m": [float(v) for v in end_a[1:4]]},
+            "end_b": {"position_m": [float(v) for v in end_b[1:4]],
+                      "azimuth_deg": float(end_b[4]), "declination_deg": float(end_b[5])},
+        })
+    bridle_rows = []
+    for item in bridles:
+        end_a, end_b = item[_CONNECTION]
+        type_name, length = one_section(item)
+        bridle_rows.append({
+            "line_name": item["Name"], "line_type": type_name, "length_m": length,
+            "end_a": {"buoy": buoy, "position_on_buoy_m": [float(v) for v in end_a[1:4]]},
+            "end_b": {"line": end_b[0], "line_end": "End A"},
+        })
+    if len(used) != 1:
+        raise ValueError("extract_row reads arch mooring lines of one line type only")
+    (type_name,) = used
+    lt = _named(types, type_name)
+    if any(isinstance(v, str) for v in (lt["Cd"][0], lt["Cd"][2], lt["Ca"][0], lt["Ca"][2])):
+        raise ValueError("extract_row reads a mooring line type with numeric Cd and Ca only")
+    return {
+        "line_type": {
+            "name": type_name,
+            "outer_diameter_m": float(lt["OD"]),
+            "mass_per_length_kg_m": float(lt["MassPerUnitLength"]) * 1000.0,
+            "axial_stiffness_n": float(lt["EA"]) * 1000.0,
+            "bending_stiffness_nm2": float(lt["EI"][0]) * 1000.0,
+            "normal_drag_coefficient": float(lt["Cd"][0]),
+            "axial_drag_coefficient": float(lt["Cd"][2]),
+            "normal_added_mass_coefficient": float(lt["Ca"][0]),
+            "axial_added_mass_coefficient": float(lt["Ca"][2]),
+        },
+        "tethers": tether_rows,
+        "bridles": bridle_rows,
+    }
+
+
+def _spar_clamp(buoy: dict[str, Any]) -> dict[str, Any]:
+    """A 6D spar buoy used as a line clamp (A01 Pliant wave riser, 'Clamp').
+
+    Mass, inertia, centre of mass, stack base, initial position and attitude,
+    and each cylinder with its drag areas and normal/axial coefficients, as
+    the example gives them (te and te.m2 converted to kg and kg.m2). The
+    buoy volume follows from the cylinders; it is not a field of the example.
+    """
+    cylinders = []
+    for cyl in buoy["Cylinders"]:
+        if cyl.get("InertiaForceCoefficient", [None, None]) != [None, None]:
+            raise ValueError("extract_row reads spar cylinders with default inertia "
+                             "coefficients only")
+        cylinders.append({
+            "outer_diameter_m": float(cyl["CylinderOuterDiameter"]),
+            "inner_diameter_m": float(cyl["CylinderInnerDiameter"]),
+            "length_m": float(cyl["CylinderLength"]),
+            "drag_area_m2": [float(v) for v in cyl["DragArea"]],
+            "drag_coefficient": [float(v) for v in cyl["DragForceCoefficient"]],
+            "added_mass_coefficient": [float(v) for v in cyl["AddedMassForceCoefficient"]],
+        })
+    return {
+        "buoy": buoy["Name"],
+        "buoy_type": "spar",
+        "mass_kg": float(buoy["Mass"]) * 1000.0,
+        "moments_of_inertia_kg_m2": [float(v) * 1000.0 for v in buoy["MomentsOfInertia"]],
+        "centre_of_mass_m": [float(v) for v in buoy["CentreOfMass"]],
+        "stack_base_centre_m": [float(v) for v in buoy["StackBaseCentre"]],
+        "initial_position_m": [float(v) for v in buoy["InitialPosition"]],
+        "initial_attitude_deg": [float(v) for v in buoy["InitialAttitude"]],
+        "cylinders": cylinders,
+    }
+
+
+def _tether_line(lines: list[dict[str, Any]], types: list[dict[str, Any]], buoy: str, *,
+                 exclude: set[str]) -> dict[str, Any]:
+    """The one line from a seabed anchor (End A) to the clamp buoy (End B)."""
+    found = [item for item in lines if item["Name"] not in exclude
+             and any(c[0] == buoy for c in item[_CONNECTION])]
+    if len(found) != 1:
+        raise ValueError(f"extract_row needs one tether line on buoy {buoy!r}")
+    (tether,) = found
+    end_a, end_b = tether[_CONNECTION]
+    if end_a[0] != "Anchored" or end_b[0] != buoy:
+        raise ValueError("extract_row reads a tether line from Anchored (End A) "
+                         "to the clamp buoy (End B) only")
+    sections = tether[_SECTIONS]
+    if len(sections) != 1:
+        raise ValueError("extract_row reads a tether line of one section only")
+    ((type_name, length, _segment),) = sections
+    lt = _named(types, type_name)
+    if isinstance(lt["Cd"][0], str):
+        raise ValueError("extract_row reads a tether line type with a numeric Cd only")
+    return {
+        "line_name": tether["Name"],
+        "line_type": {
+            "name": type_name,
+            "outer_diameter_m": float(lt["OD"]),
+            "mass_per_length_kg_m": float(lt["MassPerUnitLength"]) * 1000.0,
+            "axial_stiffness_n": float(lt["EA"]) * 1000.0,
+            "bending_stiffness_nm2": float(lt["EI"][0]) * 1000.0,
+            "normal_drag_coefficient": float(lt["Cd"][0]),
+            "normal_added_mass_coefficient": float(lt["Ca"][0]),
+        },
+        "length_m": float(length),
+        "end_a": {"position_m": [float(v) for v in end_a[1:4]]},
+        "end_b": {"buoy": buoy, "position_on_buoy_m": [float(v) for v in end_b[1:4]]},
+    }
+
+
+def _lower_line_tether(source_dir: Path, lower: dict[str, Any]) -> dict[str, Any] | None:
+    """The tether link from a seabed anchor to the lower line of an arch pair.
+
+    The pliant-S lower line (A02 Pliant S) is held down near its anchor by one
+    tether in 11_links.yml, measured along the line from End A or End B as the
+    example gives it (``arclength_from``); the example puts no clamp on the
+    line at the tether. Returns None if no link names the line.
+    """
+    path = source_dir / "includes" / "11_links.yml"
+    if not path.exists():
+        return None
+    links = [link for link in _include(source_dir, "11_links.yml")["Links"]
+             if any(c[0] == lower["Name"] for c in link[_LINK_CONNECTION])]
+    if not links:
+        return None
+    if len(links) != 1:
+        raise ValueError("extract_row reads one tether per lower line only")
+    (link,) = links
+    ends = {c[0]: c for c in link[_LINK_CONNECTION]}
+    if set(ends) != {"Anchored", lower["Name"]} or link["LinkType"] != "Tether":
+        raise ValueError("extract_row reads a tether from Anchored to the lower line only")
+    anchor, on_line = ends["Anchored"], ends[lower["Name"]]
+    if len(on_line) < 5 or on_line[4] not in ("End A", "End B") or on_line[1:3] != [0, 0]:
+        raise ValueError("extract_row reads a tether on the line axis from End A or End B only")
+    return {
+        "link": link["Name"],
+        "link_type": "tether",
+        "anchor_position_m": [float(v) for v in anchor[1:4]],
+        "line_arclength_m": float(on_line[3]),
+        "arclength_from": on_line[4],
+        "unstretched_length_m": float(link["UnstretchedLength"]),
+        "axial_stiffness_n": float(link["Stiffness"]) * 1000.0,
+    }
+
+
 _LINK_CONNECTION = "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo"
 _ATTACHMENTS = "AttachmentType, Attachmentx, Attachmenty, Attachmentz, AttachmentzRelativeTo"
+
+
+# YAML 1.2 core-schema float text. OrcaFlex writes numbers such as
+# 367.00000000000006e3, which PyYAML (YAML 1.1, exponent sign required) loads
+# as text; OrcaFlex reads them as numbers. Other text (base 60, underscores,
+# blanks, words) stays text, and the validate checks refuse it.
+_YAML12_FLOAT = re.compile(r"[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?")
+
+
+def _yaml12(value: object) -> object:
+    """Read a YAML 1.2 float written as text; return anything else unchanged."""
+    if isinstance(value, str) and _YAML12_FLOAT.fullmatch(value):
+        return float(value)
+    return value
+
+
+_CLUMP_KEYS = frozenset({"Name", "Mass", "Volume", "Height", "AlignWith", "Offset",
+                         "DragArea", "Cd", "Ca", "Pen"})
 
 
 def _seabed_tether(source_dir: Path, line: dict[str, Any]) -> dict[str, Any] | None:
@@ -232,11 +473,38 @@ def _seabed_tether(source_dir: Path, line: dict[str, Any]) -> dict[str, Any] | N
     at the tether arclength, with its clump type from 01_general.yml. The
     anchor coordinates are kept as the example gives them (its
     ConnectionzRelativeTo is blank). Returns None if no link names the line.
+
+    Accepted domain (each checked with ``digitalmodel.common.validate``, so a
+    boolean, NumPy boolean, masked value, NaN, None, time value, complex
+    value or text in a number cell is refused; NumPy integers and floats are
+    accepted):
+
+    - anchor x and y finite; anchor z non-negative, a height above the seabed
+      as OrcaFlex reads an anchored connection, with a blank zRelativeTo;
+    - the on-line connection at x = y = 0 on the line axis, its z (the tether
+      arclength from End A) within [0, line length], where each section
+      length is positive;
+    - unstretched length and stiffness positive; a blank ReleaseStage;
+    - each attachment x, y and z finite; the clamp attachment at x = y = 0;
+    - clump mass non-negative, volume and height positive; DragArea, Cd and
+      Ca three cells each, x and z non-negative and y blank (``~``, which
+      OrcaFlex reads as "same as x"); AlignWith 'Line axes'; Offset absent or
+      zero; no clump field other than these and Pen.
+
+    The bridge writes the clump with y = ``~``, 'Line axes' and no Offset,
+    and the attachment at x = y = 0, so a clump or attachment outside this
+    domain is refused rather than dropped (#7462 after-merge read).
     """
     path = source_dir / "includes" / "11_links.yml"
     if not path.exists():
         return None
-    links = [link for link in _include(source_dir, "11_links.yml")["Links"]
+    data = _include(source_dir, "11_links.yml")
+    if not isinstance(data, dict) or not isinstance(data.get("Links"), list):
+        raise ValueError("extract_row needs a Links list in 11_links.yml")
+    if any(not isinstance(link, dict) or not isinstance(link.get(_LINK_CONNECTION), list)
+           for link in data["Links"]):
+        raise ValueError(f"extract_row needs a {_LINK_CONNECTION!r} column on every link")
+    links = [link for link in data["Links"]
              if any(c[0] == line["Name"] for c in link[_LINK_CONNECTION])]
     if not links:
         return None
@@ -244,34 +512,82 @@ def _seabed_tether(source_dir: Path, line: dict[str, Any]) -> dict[str, Any] | N
         raise ValueError("extract_row reads one tether per line only")
     (link,) = links
     ends = {c[0]: c for c in link[_LINK_CONNECTION]}
-    if set(ends) != {"Anchored", line["Name"]} or link["LinkType"] != "Tether":
+    if (len(link[_LINK_CONNECTION]) != 2 or set(ends) != {"Anchored", line["Name"]}
+            or link["LinkType"] != "Tether"):
         raise ValueError("extract_row reads a tether from Anchored to the line only")
+    if link.get("ReleaseStage") is not None:
+        raise ValueError("extract_row reads a tether with a blank ReleaseStage only")
     anchor, on_line = ends["Anchored"], ends[line["Name"]]
-    if len(on_line) < 5 or on_line[4] != "End A" or on_line[1:3] != [0, 0]:
+    if len(anchor) not in (4, 5) or (len(anchor) == 5 and anchor[4] is not None):
+        raise ValueError("extract_row reads an anchor with a blank zRelativeTo only")
+    anchor_m = [validate.finite("tether anchor x", _yaml12(anchor[1])),
+                validate.finite("tether anchor y", _yaml12(anchor[2])),
+                validate.non_negative("tether anchor z above the seabed", _yaml12(anchor[3]))]
+    if len(on_line) != 5 or on_line[4] != "End A":
         raise ValueError("extract_row reads a tether on the line axis from End A only")
-    arclength = float(on_line[3])
-    clamps = [a for a in line.get(_ATTACHMENTS, [])
-              if a[4] == "End A" and math.isclose(float(a[3]), arclength, abs_tol=1e-6)]
+    if (validate.finite("tether line x", _yaml12(on_line[1])) != 0.0
+            or validate.finite("tether line y", _yaml12(on_line[2])) != 0.0):
+        raise ValueError("extract_row reads a tether on the line axis from End A only")
+    length = sum(validate.positive("line section length", _yaml12(s[1])) for s in line[_SECTIONS])
+    arclength = validate.in_range("tether arclength from End A", _yaml12(on_line[3]), 0.0, length)
+    unstretched = validate.positive("tether UnstretchedLength",
+                                    _yaml12(link.get("UnstretchedLength")))
+    stiffness = validate.positive("tether Stiffness", _yaml12(link.get("Stiffness")))
+    clamps = []
+    for a in line.get(_ATTACHMENTS) or []:
+        x = validate.finite("attachment x", _yaml12(a[1]))
+        y = validate.finite("attachment y", _yaml12(a[2]))
+        z = validate.finite("attachment z", _yaml12(a[3]))
+        if a[4] == "End A" and math.isclose(z, arclength, abs_tol=1e-6):
+            clamps.append((a, x, y, z))
     if len(clamps) != 1:
         raise ValueError("extract_row needs one clump attachment at the tether arclength")
-    (clamp,) = clamps
-    clump = _named(_include(source_dir, "01_general.yml")["ClumpTypes"], clamp[0])
+    ((clamp, x, y, z),) = clamps
+    if x != 0.0 or y != 0.0:
+        raise ValueError("extract_row reads a clamp attachment at x = y = 0 only; "
+                         "the bridge writes no attachment offset")
+    general = _include(source_dir, "01_general.yml")
+    if not isinstance(general, dict) or not isinstance(general.get("ClumpTypes"), list):
+        raise ValueError("extract_row needs a ClumpTypes list in 01_general.yml")
+    found = [item for item in general["ClumpTypes"] if item.get("Name") == clamp[0]]
+    if len(found) != 1:
+        raise ValueError(f"extract_row needs one clump type {clamp[0]!r}")
+    (clump,) = found
+    extra = set(clump) - _CLUMP_KEYS
+    if extra:
+        raise ValueError(f"extract_row does not read clump fields {sorted(extra)}")
+    if clump.get("AlignWith") != "Line axes":
+        raise ValueError("extract_row reads a clump aligned with 'Line axes' only; "
+                         "the bridge writes no other alignment")
+    if "Offset" in clump and validate.finite("clump Offset", _yaml12(clump["Offset"])) != 0.0:
+        raise ValueError("extract_row reads a clump with no Offset only; "
+                         "the bridge writes none")
+    xz = {}
+    for key in ("DragArea", "Cd", "Ca"):
+        cells = clump.get(key)
+        if not isinstance(cells, list) or len(cells) != 3:
+            raise ValueError(f"extract_row needs three clump {key} cells (x, y, z)")
+        if cells[1] is not None:
+            raise ValueError(f"extract_row reads a clump {key} with y = ~ (same as x) only; "
+                             "the bridge carries x and z")
+        xz[key] = [validate.non_negative(f"clump {key} x", _yaml12(cells[0])),
+                   validate.non_negative(f"clump {key} z", _yaml12(cells[2]))]
     return {
         "link": link["Name"],
         "link_type": "tether",
-        "anchor_position_m": [float(v) for v in anchor[1:4]],
+        "anchor_position_m": anchor_m,
         "line_arclength_m": arclength,
-        "unstretched_length_m": float(link["UnstretchedLength"]),
-        "axial_stiffness_n": float(link["Stiffness"]) * 1000.0,
+        "unstretched_length_m": unstretched,
+        "axial_stiffness_n": stiffness * 1000.0,
         "clamp": {
             "clump_type": clump["Name"],
-            "mass_kg": float(clump["Mass"]) * 1000.0,
-            "volume_m3": float(clump["Volume"]),
-            "height_m": float(clump["Height"]),
-            "drag_area_m2": [float(clump["DragArea"][0]), float(clump["DragArea"][2])],
-            "drag_coefficient": [float(clump["Cd"][0]), float(clump["Cd"][2])],
-            "added_mass_coefficient": [float(clump["Ca"][0]), float(clump["Ca"][2])],
-            "arclength_m": float(clamp[3]),
+            "mass_kg": validate.non_negative("clump Mass", _yaml12(clump.get("Mass"))) * 1000.0,
+            "volume_m3": validate.positive("clump Volume", _yaml12(clump.get("Volume"))),
+            "height_m": validate.positive("clump Height", _yaml12(clump.get("Height"))),
+            "drag_area_m2": xz["DragArea"],
+            "drag_coefficient": xz["Cd"],
+            "added_mass_coefficient": xz["Ca"],
+            "arclength_m": z,
         },
     }
 
@@ -427,8 +743,11 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
                                     if "mid_water_arch" in row else {}),
                                  **({"tether": json.loads(json.dumps(row["tether"]))}
                                     if "tether" in row else {}),
-                                 **({"arch_buoy": json.loads(json.dumps(row["arch_buoy"])),
-                                     "lower_line": {
+                                 **{key: json.loads(json.dumps(row[key]))
+                                    for key in ("arch_buoy", "arch_moorings", "clamp_buoy",
+                                                "tether_line")
+                                    if key in row},
+                                 **({"lower_line": {
                                          **json.loads(json.dumps(row["lower_line"])),
                                          "total_length_m": sum(
                                              s["length_m"] for s in row["lower_line"]["sections"])}}
@@ -465,6 +784,9 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
     if "arch_buoy" in geometry:
         raise ValueError("the bridge does not build a two-line riser on a mid-water arch "
                          "(6D buoy, upper and lower lines, bridles and tethers): not established")
+    if "clamp_buoy" in geometry:
+        raise ValueError("the bridge does not build a two-line riser on a 6D spar buoy "
+                         "clamp with a tether line: not established")
     if "mid_water_arch" in geometry:
         raise ValueError("the bridge does not build a mid-water arch (6D buoy, clamp "
                          "constraint, bridles and tethers): not established")

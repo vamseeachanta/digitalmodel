@@ -35,9 +35,9 @@
         "preload_kn": 35600,
         "predicted_peak_kn": 46600,
         "prediction_method": "Hu et al. (2015) formulation as evaluated in the source",
-        "observed_final_penetration_m": null,
-        "observed_punch_through": null,
-        "gaps": "Observed final penetration and punch-through outcome are not recorded in the repository transcription; not established."
+        "observed_final_penetration_m": [1.0, 1.6],
+        "observed_punch_through": false,
+        "gaps": null
       }
     },
     {
@@ -62,7 +62,7 @@
         "prediction_method": null,
         "observed_final_penetration_m": [15.8, 18.5],
         "observed_punch_through": true,
-        "gaps": "The source's own peak prediction for Site 2 is not recorded in the repository transcription; not established."
+        "gaps": "The source gives its Hu et al. (2015) peak for Site 2 only as a 12% difference from the measured peak (section 4.1(b)); a peak in kN is not established."
       }
     }
   ]

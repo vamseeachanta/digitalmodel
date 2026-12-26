@@ -1,0 +1,1 @@
+- `network_system_curve` refuses an empty or non-Pipe pipe list, an unknown or unhashable source or sink, `fluid=None` and an unknown friction method with `ValueError` when the curve is built (F10, process_piping report revision I, part of #7112).

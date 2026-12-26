@@ -1,0 +1,1 @@
+- Pipelay catalogue: every row carries the geometry of its source support types (U, V or flat) read from the held E-series models (#7300).

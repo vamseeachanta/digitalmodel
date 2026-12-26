@@ -1,0 +1,1 @@
+- `technical_safety.summarise_pile_fos`: pile axial factor of safety from damaged-state compression loads against `geotechnical.pile_capacity` results, the governing pile and every pile below a caller-cited required FOS (#3840).

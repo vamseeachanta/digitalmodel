@@ -30,7 +30,11 @@
         "axial_drag_coefficient": "-",
         "water_depth_m": "m",
         "seawater_density_kg_m3": "kg/m^3",
-        "sections.length_m": "m"
+        "sections.length_m": "m",
+        "end_connections.position_m": "m, in the frame named by position_frame (vessel or buoy axes; seabed: global x, y and height above the seabed)",
+        "end_connections.azimuth_deg, declination_deg, gamma_deg": "deg",
+        "end_connections.bending_stiffness_n_m_per_rad": "N m/rad, or 'infinite' where the model gives Infinity (fixed end)",
+        "host.initial_position_m, orientation_deg": "m (global), deg"
       }
     },
     "line_types": {
@@ -176,7 +180,11 @@
           "configuration": {
             "enum": [
               "jumper",
-              "lazy_wave"
+              "lazy_wave",
+              "steep_s_upper",
+              "steep_s_lower",
+              "pliant_s_upper",
+              "pliant_s_lower"
             ]
           },
           "water_depth_m": {
@@ -215,6 +223,652 @@
                 "length_m": {
                   "type": "number",
                   "exclusiveMinimum": 0
+                }
+              }
+            }
+          },
+          "host": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Host vessel of the line's vessel end, as the example gives it (OrcaFlex vessel initial position and orientation, global axes) (#7296).",
+            "required": [
+              "vessel",
+              "initial_position_m",
+              "orientation_deg"
+            ],
+            "properties": {
+              "vessel": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "initial_position_m": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "orientation_deg": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "end_connections": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "End A and End B connections of the line, as the example gives them: connected object, position in the frame named by position_frame, end orientation and end bending stiffness (#7296).",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "end",
+                "object",
+                "position_frame",
+                "position_m",
+                "azimuth_deg",
+                "declination_deg",
+                "gamma_deg",
+                "bending_stiffness_n_m_per_rad"
+              ],
+              "properties": {
+                "end": {
+                  "enum": [
+                    "End A",
+                    "End B"
+                  ]
+                },
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "position_frame": {
+                  "enum": [
+                    "vessel",
+                    "buoy",
+                    "seabed"
+                  ]
+                },
+                "position_m": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "azimuth_deg": {
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMaximum": 360
+                },
+                "declination_deg": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 180
+                },
+                "gamma_deg": {
+                  "type": "number"
+                },
+                "bending_stiffness_n_m_per_rad": {
+                  "oneOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "const": "infinite"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "tether": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Seabed tether link on the line (OrcaFlex link), as the example gives it; arclength measured from arclength_from.",
+            "required": [
+              "link",
+              "link_type",
+              "anchor_position_m",
+              "line_arclength_m",
+              "arclength_from",
+              "unstretched_length_m",
+              "axial_stiffness_n"
+            ],
+            "properties": {
+              "link": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "link_type": {
+                "enum": [
+                  "tether"
+                ]
+              },
+              "anchor_position_m": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "line_arclength_m": {
+                "type": "number",
+                "minimum": 0
+              },
+              "arclength_from": {
+                "enum": [
+                  "End A",
+                  "End B"
+                ]
+              },
+              "unstretched_length_m": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "axial_stiffness_n": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          },
+          "arch_buoy": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Mid-water arch buoy (OrcaFlex 6D lumped buoy) at one end of the line, as the example gives it, with its hydrodynamic data, its two seabed tethers and the bridles from the buoy to the tethers (#7296).",
+            "required": [
+              "buoy",
+              "buoy_type",
+              "connection",
+              "mass_kg",
+              "volume_m3",
+              "initial_position_m",
+              "initial_attitude_deg",
+              "line_end",
+              "position_on_buoy_m",
+              "hydrodynamics",
+              "tether_line_type",
+              "tethers",
+              "bridles"
+            ],
+            "properties": {
+              "buoy": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "buoy_type": {
+                "enum": [
+                  "lumped"
+                ]
+              },
+              "connection": {
+                "enum": [
+                  "free"
+                ]
+              },
+              "mass_kg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "volume_m3": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "initial_position_m": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "initial_attitude_deg": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                },
+                "description": "InitialAttitude rx, ry, rz (deg) of the buoy as the example gives it: the starting attitude for statics."
+              },
+              "line_end": {
+                "enum": [
+                  "End A",
+                  "End B"
+                ]
+              },
+              "position_on_buoy_m": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "hydrodynamics": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "height_m",
+                  "centre_of_mass_m",
+                  "centre_of_volume_m",
+                  "moments_of_inertia_kg_m2",
+                  "drag_area_m2",
+                  "drag_force_coefficient",
+                  "drag_area_moment_m5",
+                  "drag_moment_coefficient",
+                  "added_mass_coefficient",
+                  "hydrodynamic_inertia_kg_m2",
+                  "added_inertia_coefficient",
+                  "unit_damping_force_n_s_m",
+                  "unit_damping_moment_n_m_s_rad",
+                  "slam_area_m2",
+                  "slam_force_data_entry",
+                  "slam_force_data_exit",
+                  "seabed_friction_coefficient",
+                  "damping_relative_to",
+                  "hydrodynamic_mass_kg",
+                  "fluid_acceleration_force_coefficient",
+                  "global_applied_loads",
+                  "local_applied_loads",
+                  "total_contact_area_m2"
+                ],
+                "properties": {
+                  "height_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "centre_of_mass_m": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "centre_of_volume_m": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "moments_of_inertia_kg_m2": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "drag_area_m2": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "drag_force_coefficient": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "drag_area_moment_m5": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "drag_moment_coefficient": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "added_mass_coefficient": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "hydrodynamic_inertia_kg_m2": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "added_inertia_coefficient": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "unit_damping_force_n_s_m": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "unit_damping_moment_n_m_s_rad": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "slam_area_m2": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "slam_force_data_entry": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "slam_force_data_exit": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "seabed_friction_coefficient": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "damping_relative_to": {
+                    "type": "string",
+                    "enum": [
+                      "Earth",
+                      "Fluid"
+                    ]
+                  },
+                  "hydrodynamic_mass_kg": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0
+                    }
+                  },
+                  "fluid_acceleration_force_coefficient": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0
+                    }
+                  },
+                  "global_applied_loads": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "origin_m",
+                        "force_n",
+                        "moment_n_m"
+                      ],
+                      "properties": {
+                        "origin_m": {
+                          "type": "array",
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "items": {
+                            "type": "number"
+                          }
+                        },
+                        "force_n": {
+                          "type": "array",
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "items": {
+                            "type": "number"
+                          }
+                        },
+                        "moment_n_m": {
+                          "type": "array",
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "items": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "local_applied_loads": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "origin_m",
+                        "force_n",
+                        "moment_n_m"
+                      ],
+                      "properties": {
+                        "origin_m": {
+                          "type": "array",
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "items": {
+                            "type": "number"
+                          }
+                        },
+                        "force_n": {
+                          "type": "array",
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "items": {
+                            "type": "number"
+                          }
+                        },
+                        "moment_n_m": {
+                          "type": "array",
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "items": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "total_contact_area_m2": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0
+                  }
+                },
+                "description": "Lumped-buoy data in the buoy frame (x, y, z): inertia and hydrodynamic inertia in kg m^2, drag area in m^2, drag area moment in m^5; unit damping force in N s/m and unit damping moment in N m s/rad (OrcaFlex SI kN/(m/s) and kN.m/(rad/s) x 1000); slam area in m^2; slam force data and seabed friction coefficient as the example gives them; damping_relative_to is the frame of the unit damping (OrcaFlex DampingRelativeTo). hydrodynamic_mass_kg, fluid_acceleration_force_coefficient and total_contact_area_m2 hold null where the example is blank (~, the OrcaFlex value); applied-load rows give origin in m, force in N and moment in N m (OrcaFlex SI kN and kN.m x 1000)."
+              },
+              "tether_line_type": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source_line_type",
+                  "outer_diameter_m",
+                  "mass_per_length_kg_m",
+                  "axial_stiffness_n",
+                  "normal_drag_coefficient",
+                  "axial_drag_coefficient",
+                  "normal_added_mass_coefficient",
+                  "axial_added_mass_coefficient",
+                  "normal_drag_diameter_m",
+                  "axial_drag_diameter_m"
+                ],
+                "properties": {
+                  "source_line_type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  },
+                  "outer_diameter_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "mass_per_length_kg_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "axial_stiffness_n": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "normal_drag_coefficient": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "axial_drag_coefficient": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "normal_added_mass_coefficient": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "axial_added_mass_coefficient": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "normal_drag_diameter_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "axial_drag_diameter_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "description": "Line type of the tethers and bridles (mass in air, kg/m; EA in N)."
+              },
+              "tethers": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "line",
+                    "length_m",
+                    "end_a_position_m",
+                    "anchor_position_m"
+                  ],
+                  "properties": {
+                    "line": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "\\S"
+                    },
+                    "length_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "end_a_position_m": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "anchor_position_m": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "description": "Tether from a free end A (where the bridles meet) to an anchored end B; positions as the model gives them."
+                }
+              },
+              "bridles": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "line",
+                    "length_m",
+                    "position_on_buoy_m",
+                    "tether"
+                  ],
+                  "properties": {
+                    "line": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "\\S"
+                    },
+                    "length_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "position_on_buoy_m": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "tether": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "\\S"
+                    }
+                  },
+                  "description": "Bridle from the arch (end A, buoy frame) to end A of the named tether."
                 }
               }
             }
