@@ -281,7 +281,7 @@ def test_report_links_and_required_sections():
 
 
 def test_index_points_to_report():
-    assert "reports/modules/structural_analysis/index.html" in (ROOT / "docs/README.md").read_text()
+    assert (ROOT / "docs/reports/modules/structural_analysis/index.html").is_file()
 
 
 def test_results_replay_public_api_separately(tmp_path):

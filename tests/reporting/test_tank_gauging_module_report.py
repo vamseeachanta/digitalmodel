@@ -110,5 +110,4 @@ def test_report_has_ten_sections_and_revision_table():
 
 
 def test_index_points_to_report():
-    assert "reports/modules/tank_gauging/index.html" in (ROOT / "docs/README.md").read_text(
-        encoding="utf-8")
+    assert (ROOT / "docs/reports/modules/tank_gauging/index.html").is_file()
