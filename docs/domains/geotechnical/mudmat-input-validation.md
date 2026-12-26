@@ -25,7 +25,7 @@ arguments even when the selected drainage condition does not use them.
 | 5 | 2026-12-23 | #5990: refuse negative strength, an interface angle outside [0, 90) deg, a drained soil angle of 90 deg or more, and any non-finite factor or capacity from overflow. |
 | 6 | 2026-12-24 | #5990: check every numeric argument with the shared `digitalmodel.common.validate.finite`, so NumPy Booleans, `np.timedelta64`, `np.datetime64`, complex values and text are refused with `ValueError`; list `moment_other_axis_knm` (main's two-way eccentricity). |
 | 7 | 2026-12-26 | #5990 review. Reject missing required numbers and Boolean configuration values, check both moments and retain precision near zero friction. |
-| 8 | 2026-12-26 | #7896: check each numeric argument's domain with `validate.positive`, `validate.non_negative` or `validate.finite`, naming the argument; refuse 0-d Boolean and 1-element arrays and a non-text `eccentricity_axis`; treat B = L within rounding as square; re-record the atlas. |
+| 8 | 2026-12-26 | #7896: check each numeric argument's domain with `validate.positive`, `validate.non_negative` or `validate.finite`, naming the argument; refuse a non-text `eccentricity_axis` (main already refuses 0-d Boolean and 1-element arrays since revision 6); treat B = L within rounding as square; re-record the atlas. |
 | 9 | 2026-12-26 | Merge revisions 5 to 7 with revision 8: type refusals keep the `ValueError` of revision 6, and every non-finite factor or capacity is refused as in revision 5, so no inf or nan result remains below 90 deg. |
 
 ## Input contract
