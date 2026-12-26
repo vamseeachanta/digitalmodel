@@ -29,6 +29,7 @@ stiffness); F105 does not give the contact width conversion for that.
 from __future__ import annotations
 
 import math
+from numbers import Real
 from pathlib import Path
 from typing import Any
 
@@ -43,16 +44,28 @@ _STRENGTH = {
 }
 
 
+def _positive(name: str, value: float) -> float:
+    if isinstance(value, Real) and not isinstance(value, bool):
+        try:
+            number = float(value)
+        except OverflowError:
+            raise ValueError(f"{name} exceeds the floating-point range") from None
+        if math.isfinite(number) and number > 0:
+            return number
+    raise ValueError(f"{name} must be a finite positive number")
+
+
 def soil_class_from_strength(
     soil: str, strength: float, directory: str | Path = DEFAULT_CATALOGUE
 ) -> str:
     """Return the Table 7-1 (friction angle, deg) or 7-2 (su, kPa) class.
 
-    A value on an edge shared by two classes, or outside every range, is not
-    established: the tables print the edges in both classes.
+    Strength must be finite and positive. A class is not established outside
+    the tabulated ranges or at an edge shared by two classes.
     """
-    if soil not in _STRENGTH:
+    if not isinstance(soil, str) or soil not in _STRENGTH:
         raise ValueError(f"soil {soil!r}: {NOT_ESTABLISHED}; F105 Tables 7-1 and 7-2 cover sand and clay")
+    strength = _positive("strength", strength)
     low_key, high_key, unit = _STRENGTH[soil]
     matches = []
     for row in load_pipe_soil_dynamic_stiffness(directory):
@@ -63,7 +76,7 @@ def soil_class_from_strength(
             matches.append(row["soil_class"])
     if len(matches) != 1:
         raise ValueError(
-            f"{soil} class at {strength} {unit}: {NOT_ESTABLISHED} "
+            f"{soil} class at strength {strength} {unit}: {NOT_ESTABLISHED} "
             f"({'a shared class edge' if matches else 'outside the table ranges'}, {SOURCE})"
         )
     return matches[0]
@@ -91,30 +104,34 @@ def f105_soil_stiffness(
             (Sec. 7.4.11, the default); False uses the selected class.
 
     Raises:
-        ValueError: rs outside 1.2 < rs < 2.0, a non-positive D, an unknown
-            drainage, or a class the catalogue does not hold.
+        ValueError: Non-finite inputs, rs outside 1.2 < rs < 2.0, non-positive D,
+            an invalid option or a class the catalogue does not hold.
     """
+    outer_diameter_m = _positive("outer_diameter_m", outer_diameter_m)
+    specific_mass_ratio = _positive("specific_mass_ratio", specific_mass_ratio)
     if not 1.2 < specific_mass_ratio < 2.0:
-        raise ValueError("Sec. 7.4.10 expressions are valid for 1.2 < rs < 2.0")
-    if not outer_diameter_m > 0:
-        raise ValueError("outer diameter must be positive")
-    if drainage not in ("drained", "undrained"):
+        raise ValueError("specific_mass_ratio must satisfy 1.2 < rs < 2.0 (Sec. 7.4.10)")
+    if not isinstance(sand_lateral_as_loose, bool):
+        raise ValueError("sand_lateral_as_loose must be a boolean")
+    if not isinstance(soil, str) or soil not in _STRENGTH:
+        raise ValueError(f"soil: {NOT_ESTABLISHED}, expected sand or clay")
+    if not isinstance(soil_class, str):
+        raise ValueError("soil_class must be a string")
+    if not isinstance(drainage, str) or drainage not in ("drained", "undrained"):
         raise ValueError("drainage must be 'drained' or 'undrained'")
     rows = {(r["soil"], r["soil_class"]): r for r in load_pipe_soil_dynamic_stiffness(directory)}
     row = rows.get((soil, soil_class))
     if row is None:
-        raise ValueError(f"{soil} {soil_class!r}: {NOT_ESTABLISHED} in data/pipe_soil_dynamic_stiffness")
-    lateral = row
-    if soil == "sand" and sand_lateral_as_loose:
-        lateral = rows.get(("sand", "loose"))
-        if lateral is None:
-            raise ValueError(f"loose sand: {NOT_ESTABLISHED} in data/pipe_soil_dynamic_stiffness")
+        raise ValueError(f"{soil} soil_class {soil_class!r}: {NOT_ESTABLISHED} in data/pipe_soil_dynamic_stiffness")
+    lateral = rows[("sand", "loose")] if soil == "sand" and sand_lateral_as_loose else row
     nu = 0.5 if drainage == "undrained" else row["poisson_ratio"]
     mass_term = 2.0 / 3.0 * specific_mass_ratio + 1.0 / 3.0
     root_d = math.sqrt(outer_diameter_m)
+    kv = row["cv_kn_m2_5"] / (1.0 - nu) * mass_term * root_d
+    kl = lateral["cl_kn_m2_5"] * (1.0 + nu) * mass_term * root_d
     return {
-        "kv_kn_m_m": row["cv_kn_m2_5"] / (1.0 - nu) * mass_term * root_d,
-        "kl_kn_m_m": lateral["cl_kn_m2_5"] * (1.0 + nu) * mass_term * root_d,
+        "kv_kn_m_m": _positive("vertical stiffness", kv),
+        "kl_kn_m_m": _positive("lateral stiffness", kl),
         "lateral_soil_class": lateral["soil_class"],
         "static_vertical_stiffness_kn_m_m": (
             float(row["static_vertical_stiffness_min_kn_m_m"]),
