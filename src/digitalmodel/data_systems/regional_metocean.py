@@ -41,7 +41,10 @@ statistics attached. ``python -m digitalmodel.data_systems.regional_metocean
 --check`` recomputes the wind statistics and fails when ``data.json`` differs.
 
 A second US East Coast region, ``us_east_montauk_44017``, holds wind
-statistics only, from the 2003 and 2004 ISD 996330 record of NDBC buoy 44017.
+statistics from the 2003 and 2004 ISD 996330 record of NDBC buoy 44017 and
+references the 2015-2022 NDBC 44017 Hs-Tp scatter of ``data/wave_scatter``
+(48 m). The wind and wave years do not overlap, so no joint wind-wave
+distribution is held.
 
 Western Australia buoy scatters (#7313): the regions
 ``sw_australia_rottnest_island_02``, ``nw_australia_exmouth`` and

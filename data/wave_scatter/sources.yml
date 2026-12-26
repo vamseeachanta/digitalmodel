@@ -70,6 +70,17 @@ citations:
     table: null
     source_class: "public_agency_report"
     reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44017-stdmet-2015-2022:
+    title: "Station 44017 (Montauk Point, 3 m foam buoy) historical standard meteorological data, 2015 to 2022"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44017h2015, 44017h2016, 44017h2017, 44017h2018, 44017h2019, 44017h2020, 44017h2021, 44017h2022"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); station position 40.693 N 72.049 W and water depth 48 m from the station page https://www.ndbc.noaa.gov/station_page.php?station=44017 as read 26 Dec 2026 (the page also states the station was recovered on 2/10/23); hourly extracts in data/wave_scatter/series/ndbc_44017_2015_2022_hourly.csv and ndbc_44017_2015_2022_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd); file sha256: 5dfd9200261c06ac6f38bfaa1e7093b2549a407a3a19f5ca4c271aa29fa564f0 2015; a6f6e77060173d79a6e08b7dc1e440ac973a5f65cac07a21c5724de5d371c573 2016; aa7cc5203a0c863fb32a0aaaa47e43bf7f2980335cdb6ab548900cf7b89862a8 2017; 8d1e946a0f232e52dafa736e0fe2bb0b2c8b719e2af5cb05756cee5fb322dfd8 2018; 7729bceec1170bfacd940afff8ad38ace5c26ddd5a11c287cdd92ef7342f65c2 2019; de01016e147443013b486ece6e47052a0f3d42616e1f5b639fdf267e2396ed23 2020; 1700f649065fac7513e7456ddebe1f20ebc52cee99ce3f6c83f0a34c9de1c341 2021; b1f796281096a0aa94406407633f6fedb637d721de4bc35b9a987793849d7bc1 2022"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
   ndbc-42002-stdmet-2019-2023:
     title: "Station 42002 (West Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
     publisher: "NOAA National Data Buoy Center"
