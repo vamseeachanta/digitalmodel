@@ -16,17 +16,19 @@ the nominal stress range to obtain the hotspot stress range.
 
 References
 ----------
-- DNV-RP-C203 (2021), Appendix B (tubular joints) & Appendix D (plates)
+- DNV-RP-C203 (October 2011), Appendix B (T/Y joints). Equivalence to
+  the 2021 amendment is assumed. See also Appendix D (2021) for plates.
 - Efthymiou, M. (1988), "Development of SCF formulae …", OTC 4829
 - ISO 19902:2020, Annex A.16.5
 - IIW-2259-15, Section 3.3 — SCF for misalignment
 """
 
 import math
-import numbers
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationInfo, field_validator
+
+from digitalmodel.common import validate as _v
 
 from ._scf_details import (
     PlateGeometry as PlateGeometry,
@@ -37,7 +39,6 @@ from ._scf_details import (
     scf_fillet_weld_toe as scf_fillet_weld_toe,
     scf_shoulder_fillet as scf_shoulder_fillet,
 )
-from digitalmodel.common.inputs import require_inputs
 
 
 # ---------------------------------------------------------------------------
@@ -64,6 +65,15 @@ class TubularJointGeometry(BaseModel):
     theta: float = 90.0
     g: float = 0.0
     L: float = 0.0
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _real_dimension(cls, value: object, info: ValidationInfo) -> float:
+        """Reject text and booleans before float coercion can select a valid joint."""
+        try:
+            return _v.real(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     @property
     def beta(self) -> float:
@@ -116,24 +126,30 @@ class SCFResult(BaseModel):
 # Efthymiou SCF equations — T/Y joints
 # ---------------------------------------------------------------------------
 
-def _require_factor_inputs(beta: object, gamma: object, alpha: object) -> None:
-    """Refuse non-real, boolean, NaN or out-of-range short-chord inputs (#4068).
+_TY_SOURCE = (
+    "DNV-RP-C203 (October 2011) App. B Table B-1, "
+    "2021 equivalence assumed"
+)
 
-    NumPy integer and floating scalars are accepted; ``None``, ``bool``,
-    ``numpy.bool_`` and strings raise ``ValueError`` naming the input.
-    """
-    for name, value in (("beta", beta), ("gamma", gamma), ("alpha", alpha)):
-        if isinstance(value, bool) or not isinstance(value, numbers.Real):
-            raise ValueError(f"{name} must be a real number, got {value!r}")
-    require_inputs(
-        beta=(beta, "fraction"), gamma=(gamma, "positive"), alpha=(alpha, "positive")
-    )
+
+def _require_factor_inputs(
+    beta: object, gamma: object, alpha: object,
+) -> tuple[float, float, float]:
+    """Enforce the T/Y validity box even for direct calls on long chords."""
+    try:
+        return (
+            _v.in_range("beta", beta, *_EFTHYMIOU_VALIDITY["beta"]),
+            _v.in_range("gamma", gamma, *_EFTHYMIOU_VALIDITY["gamma"]),
+            _v.in_range("alpha", alpha, *_EFTHYMIOU_VALIDITY["alpha"]),
+        )
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def short_chord_factor_f1(beta: float, gamma: float, alpha: float) -> float:
     """Efthymiou short-chord correction factor F1 (axial saddle terms).
 
-    DNV-RP-C203 (2021) Appendix B, Table B-1 / Efthymiou (1988), OTC 4829.
+    DNV-RP-C203 (October 2011) Appendix B, Table B-1. The 2021 match is assumed.
     For short chords (``alpha < 12``) the brace-**axial** *saddle* SCFs — chord
     saddle (Eqn. 1) and brace saddle (Eqn. 3) — are reduced by F1 for
     **fixed chord ends**::
@@ -149,11 +165,11 @@ def short_chord_factor_f1(beta: float, gamma: float, alpha: float) -> float:
 
     Parameters
     ----------
-    beta : float  — brace/chord diameter ratio d/D.
-    gamma : float — chord radius/thickness ratio D/(2T).
-    alpha : float — chord length parameter 2L/D.
+    beta : float  — brace/chord diameter ratio d/D in [0.2, 1].
+    gamma : float — chord radius/thickness ratio D/(2T) in [8, 32].
+    alpha : float — chord length parameter 2L/D in [4, 40].
     """
-    _require_factor_inputs(beta, gamma, alpha)  # #5364, #4068
+    beta, gamma, alpha = _require_factor_inputs(beta, gamma, alpha)
     if alpha >= 12.0:
         return 1.0
     return 1.0 - (0.83 * beta - 0.56 * beta**2 - 0.02) * gamma**0.23 * math.exp(
@@ -164,16 +180,16 @@ def short_chord_factor_f1(beta: float, gamma: float, alpha: float) -> float:
 def short_chord_factor_f2(beta: float, gamma: float, alpha: float) -> float:
     """Axial saddle F2 for general/pinned chord-end fixity.
 
-    DNV-RP-C203 (2021) Appendix B, Table B-1, axial load, general fixity,
-    short-chord column; Efthymiou (1988), OTC 4829::
+    DNV-RP-C203 (October 2011) Appendix B, Table B-1, axial load, general
+    fixity. The 2021 match is assumed. The short-chord factor is::
 
         F2 = 1 - (1.43*beta - 0.97*beta^2 - 0.03) * gamma^0.04
                  * exp(-0.71 * gamma^(-1.38) * alpha^2.5)
 
-    ``beta=d/D``, ``gamma=D/(2T)``, ``alpha=2L/D``. For ``alpha >= 12``,
+    The ratio limits of :func:`short_chord_factor_f1` apply. For ``alpha >= 12``,
     return exactly 1.0. F2 corrects both axial saddles, never the crowns.
     """
-    _require_factor_inputs(beta, gamma, alpha)  # #5364, #4068
+    beta, gamma, alpha = _require_factor_inputs(beta, gamma, alpha)
     if alpha >= 12.0:
         return 1.0
     return 1.0 - (1.43 * beta - 0.97 * beta**2 - 0.03) * gamma**0.04 * math.exp(
@@ -184,16 +200,16 @@ def short_chord_factor_f2(beta: float, gamma: float, alpha: float) -> float:
 def short_chord_factor_f3(beta: float, gamma: float, alpha: float) -> float:
     """OPB saddle short-chord factor F3.
 
-    DNV-RP-C203 (2021) Appendix B, Table B-1, out-of-plane bending,
-    saddle short-chord column; Efthymiou (1988), OTC 4829::
+    DNV-RP-C203 (October 2011) Appendix B, Table B-1, out-of-plane bending.
+    The 2021 match is assumed. The short-chord factor is::
 
         F3 = 1 - 0.55*beta^1.8 * gamma^0.16
                  * exp(-0.49 * gamma^(-0.89) * alpha^1.8)
 
-    ``beta=d/D``, ``gamma=D/(2T)``, ``alpha=2L/D``. For ``alpha >= 12``,
+    The ratio limits of :func:`short_chord_factor_f1` apply. For ``alpha >= 12``,
     return exactly 1.0. IPB crown terms take no short-chord correction.
     """
-    _require_factor_inputs(beta, gamma, alpha)  # #4068
+    beta, gamma, alpha = _require_factor_inputs(beta, gamma, alpha)
     if alpha >= 12.0:
         return 1.0
     return 1.0 - 0.55 * beta**1.8 * gamma**0.16 * math.exp(
@@ -262,7 +278,8 @@ def _check_efthymiou_ty_inputs(
     of Eqn 5 (#7206 after-merge read). Use the returned values, not
     ``geom.beta`` and so on, in the equations.
     """
-    from digitalmodel.common import validate as _v  # #6778
+    if not isinstance(geom, TubularJointGeometry):
+        raise ValueError("geom must be a TubularJointGeometry")
 
     for name in ("D", "T", "d", "t", "theta"):
         _v.positive(name, getattr(geom, name))
@@ -302,7 +319,9 @@ def efthymiou_ty_axial(
     chord_ends: Literal["fixed", "pinned", "general"] = "fixed",
     fixity: float | None = None,
 ) -> SCFResult:
-    """T/Y axial SCF, DNV-RP-C203 (2021) App. B Table B-1; OTC 4829 (1988).
+    """T/Y axial SCF, DNV-RP-C203 (October 2011) App. B Table B-1.
+
+    Equivalence to the 2021 amendment is assumed.
 
     Validity range (DNV-RP-C203 App. B), enforced: ``0.2 <= beta <= 1.0``,
     ``0.2 <= tau <= 1.0``, ``8 <= gamma <= 32``, ``4 <= alpha <= 40``,
@@ -342,8 +361,6 @@ def efthymiou_ty_axial(
     if chord_ends not in ("fixed", "pinned", "general"):
         raise ValueError("chord_ends must be 'fixed', 'pinned' or 'general'")
     if chord_ends == "general":
-        from digitalmodel.common import validate as _v
-
         try:
             c_fix = _v.in_range("fixity", fixity, 0.5, 1.0)
         except TypeError as exc:  # None, bool, timedelta, text, complex ...
@@ -407,7 +424,7 @@ def efthymiou_ty_axial(
         scf_chord=round(scf_chord, 3),
         scf_brace=round(scf_brace, 3),
         method=f"Efthymiou T/Y axial, {chord_ends} chord ends{approximation} "
-        f"(DNV-RP-C203 App. B Table B-1, {eqns})",
+        f"({_TY_SOURCE}, {eqns})",
     )
 
 
@@ -454,7 +471,8 @@ def efthymiou_ty_opb(geom: TubularJointGeometry) -> SCFResult:
     """Efthymiou SCF for T/Y joint under out-of-plane bending.
 
     DNV-RP-C203 (October 2011) App. B, Table B-1, Eqns 10 and 11; OTC 4829
-    (1988). F3 reduces both saddles for ``alpha < 12``; ``alpha >= 12`` is
+    (1988). The 2021 match is assumed.
+    F3 reduces both saddles for ``alpha < 12``; ``alpha >= 12`` is
     unreduced. The brace saddle (Eqn 11) is a multiple of the chord saddle::
 
         chord saddle = gamma tau beta (1.7 - 1.05 beta^3) sin(theta)^1.6 * F3
@@ -484,7 +502,7 @@ def efthymiou_ty_opb(geom: TubularJointGeometry) -> SCFResult:
         scf_chord=round(scf_chord, 3),
         scf_brace=round(scf_brace, 3),
         method="Efthymiou T/Y out-of-plane bending "
-        "(DNV-RP-C203 App. B Table B-1, Eqns 10-11, F3)",
+        f"({_TY_SOURCE}, Eqns 10-11, F3)",
     )
 
 

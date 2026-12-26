@@ -1,8 +1,7 @@
-"""F2/F3 goldens from the F1 validation record and Decimal re-evaluation; #1148.
+"""Short-chord checks for #1148 and #4068.
 
-The approved fallback retains the fixed-end axial base equations and leaves
-the unverified OPB brace equation unchanged. These are factor-wiring tests,
-not validation of a complete general-fixity or OPB brace model.
+DNV-RP-C203 (October 2011) App. B Table B-1 as recorded in the F2/F3
+validation record. Agreement with the 2021 amendment is assumed.
 """
 
 import math
@@ -156,8 +155,39 @@ def test_general_fixity_oblique_goldens(fixity, chord, brace):
     geom = scf.TubularJointGeometry(D=1000, T=50, d=500, t=25, theta=45)
     result = scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=fixity)
     assert (result.scf_chord, result.scf_brace) == (chord, brace)
+    assert result.governing == max(chord, brace)
     assert f"C={fixity:g}" in result.method
     assert "Eqns 5, 6a, 3, 7a" in result.method
+
+
+def test_general_fixity_chord_crown_governs():
+    # Independent Eqn 6a hand check at C=0.8, alpha=10, sin(theta)=0.5.
+    # 1.584893 * 0.8 * 2.7625 + 0.64 * (4 - 3) * 0.5 = 3.822614.
+    # Eqn 5 gives 2.534028. Eqn 7a gives 2.475899 + 0.256 = 2.731899.
+    geom = scf.TubularJointGeometry(D=1000, T=50, d=800, t=40, L=5000, theta=30)
+    result = scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=0.8)
+    assert result.governing == result.scf_chord == 3.823
+    assert result.scf_brace == 2.732
+
+
+def test_opb_brace_governs_after_f3():
+    # Published F2/F3 validation record, Table 3a, beta=tau=0.3.
+    # Eqn 10 gives 1.504485 * 0.970996923. Eqn 11 multiplies the unrounded
+    # chord value by 1.450753283, giving 2.119333 (2.120 if rounded early).
+    geom = scf.TubularJointGeometry(D=1000, T=50, d=300, t=15)
+    result = scf.efthymiou_ty_opb(geom)
+    assert result.scf_chord == 1.461
+    assert result.governing == result.scf_brace == 2.119
+
+
+def test_short_chord_results_qualify_edition():
+    geom = scf.TubularJointGeometry(D=1000, T=50, d=500, t=25)
+    for result in (
+        scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=0.7),
+        scf.efthymiou_ty_opb(geom),
+    ):
+        assert "DNV-RP-C203 (October 2011) App. B Table B-1" in result.method
+        assert "2021" in result.method and "assumed" in result.method
 
 
 def test_general_fixity_half_equals_pinned():
@@ -210,13 +240,33 @@ def test_opb_brace_saddle_independent_golden(dims, length, brace):
 
 @pytest.mark.parametrize("update", [
     {"t": float("nan")}, {"L": float("nan")}, {"theta": float("inf")},
-    {"D": 0.0}, {"L": -1.0}, {"d": True}, {"d": 1500.0}, {"theta": 10.0},
+    {"D": 0.0}, {"L": -1.0}, {"d": 1500.0}, {"theta": 10.0},
 ])
 def test_opb_refuses_inputs_outside_its_validity(update):
     base = dict(D=1000, T=50, d=500, t=25)
     geom = scf.TubularJointGeometry(**{**base, **update})
     with pytest.raises(ValueError):
         scf.efthymiou_ty_opb(geom)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("D", "1000"), ("T", "50"), ("d", True), ("t", "25"), ("theta", "45"),
+    ("L", False), ("L", np.False_), ("L", "0"), ("L", None),
+])
+def test_geometry_refuses_coercion_before_equations(field, value):
+    # False and "0" would otherwise select the valid default alpha=5.
+    inputs = dict(D=1000, T=50, d=500, t=25)
+    inputs[field] = value
+    with pytest.raises(ValueError, match=field):
+        scf.TubularJointGeometry(**inputs)
+
+
+@pytest.mark.parametrize("geom", [None, True, "joint", float("nan")])
+def test_missing_or_invalid_geometry_refused(geom):
+    with pytest.raises(ValueError, match="geom"):
+        scf.efthymiou_ty_opb(geom)
+    with pytest.raises(ValueError, match="geom"):
+        scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=0.7)
 
 
 _FACTORS = ["short_chord_factor_f1", "short_chord_factor_f2",
@@ -228,6 +278,8 @@ _FACTORS = ["short_chord_factor_f1", "short_chord_factor_f2",
     (float("nan"), 12, 5), (0.5, float("nan"), 5), (0.5, 12, float("nan")),
     (None, 12, 5), (0.5, None, 5), (True, 12, 5), (0.5, 12, np.True_),
     ("0.5", 12, 5), (0.5, 0.0, 5), (0.5, 12, -1.0), (1.2, 12, 5),
+    (0.19, 12, 5), (0.5, 7.9, 5), (0.5, 32.1, 5),
+    (0.5, 12, 3.9), (0.5, 12, 40.1),
 ])
 def test_factors_refuse_unusual_inputs(factor_name, args):
     with pytest.raises(ValueError):

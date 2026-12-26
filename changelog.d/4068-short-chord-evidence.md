@@ -1,0 +1,1 @@
+- Fatigue SCFs now report the October 2011 basis and flag 2021 equivalence as assumed. Tubular geometry rejects boolean and text inputs, and direct F1/F2/F3 calls enforce the T/Y ratio limits. Worked checks cover a governing OPB brace saddle and a governing general-fixity chord crown (#4068).
