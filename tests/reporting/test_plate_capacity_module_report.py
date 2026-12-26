@@ -3,7 +3,7 @@
 
 """Hand checks and delivery integrity of the plate_capacity module report (#7844).
 
-Expected values are the hand calculations H1 to H5 of the report, section 5,
+Expected values are the hand calculations H1 to H7 of the report, section 5,
 an independent Navier double series for the simply supported square and an
 independent Galerkin solution for the clamped square, never builder output.
 """
@@ -147,6 +147,29 @@ def assert_bending_values(data):
     assert abs(alpha - 0.00126) > 5e-6 and abs(beta - 0.0231) > 5e-5
 
 
+def assert_curve_values(data):
+    # H6. MIT 2.080J (Fall 2013), Lecture 11 §11.2, Eqs. 11.15–11.16,
+    # Lecture 4 Eq. 4.60: k=4 and D=Et³/[12(1-ν²)] for the comparator.
+    # The legacy curves have no established published benchmark.
+    curve = data["curve_212"]
+    assert curve["capacity_status"] == "NOT_EVALUATED"
+    assert curve["x1"] == 50
+    assert curve["n"] == pytest.approx(400 / 53, **EXACT)
+    assert curve["sig_cr10"] == pytest.approx(64422.641509434, **EXACT)
+    assert data["linear_excess_over_yield_psi"] == pytest.approx(28422.641509434, **EXACT)
+    assert curve["sig_cr11"] == pytest.approx(7864.1424, **EXACT)
+    rigidity = 30e6 * 0.25**3 / 10.92
+    stress = 4 * math.pi**2 * rigidity / (25**2 * 0.25)
+    assert data["elastic_square_psi"] == pytest.approx(stress, **EXACT)
+    assert data["curve_11_difference_pct"] == pytest.approx(100 * (7864.1424 / stress - 1), **EXACT)
+    # H7. A separate abscissa of 40 gives 19,660,356 / 1600 psi.
+    assert curve["sig_cr12"] == pytest.approx(12287.7225, **EXACT)
+    assert (curve["a_1"], curve["a_2"], curve["a_3"]) == (5, 1.25, 1.125)
+    assert curve["p_1"] == pytest.approx(61438.6125, **EXACT)
+    assert curve["P_2"] == 39000
+    assert curve["p_3"] == 30000
+
+
 def assert_hand_values(data):
     # H1: k = 4 for the simply supported square.
     assert data["square_sigma_cr_MPa"] == pytest.approx(square(12.0, 800.0), **EXACT)
@@ -171,6 +194,7 @@ def assert_hand_values(data):
     # F1 (fixed in revision B): a boolean aspect ratio is refused.
     assert data["f1_boolean_aspect_refused"] is True
     assert_bending_values(data)
+    assert_curve_values(data)
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -206,6 +230,22 @@ def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
     module.kit.check_delivery(module.SPEC, module.build, tmp_path)
 
 
+def test_reviewed_revision_holds_bound_sources():
+    module = builder()
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    try:
+        module.kit.check_reviewed_revision(module.SPEC, manifest)
+    except LookupError as exc:
+        pytest.skip(str(exc))
+
+
+def test_curve_cannot_be_rendered_as_a_pass():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["curve_212"]["capacity_status"] = "PASS"
+    with pytest.raises(ValueError, match="design capacity"):
+        builder().sections(data)
+
+
 def test_rendered_hand_steps_match_independent_values():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     section = page.split('<h2 id="s5">', 1)[1].split('<h2 id="s6">', 1)[0]
@@ -216,6 +256,10 @@ def test_rendered_hand_steps_match_independent_values():
         f"= {square(12.0, 800.0):.3f} MPa",
         f"k(3) = (1.2 + 0.833333)² = {(1.2 + 2.5 / 3) ** 2:.6f}",
         f"= {square(12.0, 800.0) * (1.2 + 2.5 / 3) ** 2 / 4:.3f} MPa",
+        "sig_cr10 = 64 800 − 50 × (400/53) = 64422.642 psi, above yield",
+        "sig_cr11 = 19 660 356/2500 = 7864.1424 psi",
+        "p_1 = 5 × 12287.7225 = 61438.6125 lbf",
+        "P_2 = p_3 + 1.125 × 8000 = 39000 lbf",
         f"λ̄ = 80/π × √(355/210 000) = {lam:.6f}",
     ):
         assert text in section, text
