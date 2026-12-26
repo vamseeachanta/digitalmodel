@@ -307,9 +307,14 @@ class InfluxAboveShoeRefused(ValueError):
         )
 
 
+_KickStatus = Literal[
+    "no tolerance", "below required fracture EMW", "below minimum volume", "meets minimum volume"
+]
+
+
 @dataclass(frozen=True)
 class KickTolerance:
-    """Static single-bubble influx capacity and minimum-volume comparison."""
+    """Static single-bubble capacity checked against shoe and volume limits."""
 
     section: CasingSection
     influx_density_ppg: float
@@ -325,7 +330,7 @@ class KickTolerance:
     annular_capacity_bbl_ft: float
     influx_height_ft: float
     volume_bbl: float
-    status: Literal["no tolerance", "below minimum volume", "meets minimum volume"]
+    status: _KickStatus
     passes: bool
     screening_basis: str = SCREENING_BASIS
 
@@ -350,9 +355,10 @@ def kick_tolerance(
     rounding of KI_0, or above it, gives "no tolerance", even at zero minimum
     volume. A height at, or within rounding of, the open-section length raises
     :class:`InfluxAboveShoeRefused` (see the module docstring).
-    With positive shoe headroom a manual section must meet its stated
-    fracture requirement, which cannot be lower than MW. An overweight
-    column retains its signed deficit and always gives "no tolerance".
+    The fracture requirement must be at least MW. A shoe below that
+    requirement fails the screen even if the calculated volume meets the
+    minimum. An overweight column retains its signed deficit and always
+    gives "no tolerance".
     Use validated floats throughout to avoid integer wraparound. Refuse
     unrepresentable pressure, height, capacity or volume.
     """
@@ -365,8 +371,8 @@ def kick_tolerance(
     mud = positive("mud weight", section.mud_weight_ppg)
     fracture = positive("shoe fracture EMW", section.fracture_at_shoe_ppg)
     required = positive("required fracture EMW", section.required_fracture_ppg)
-    if fracture > mud and not (mud <= required and within_limit(required, fracture)):
-        raise ValueError("required fracture EMW must lie between mud weight and shoe fracture EMW")
+    if required < mud:
+        raise ValueError("required fracture EMW must be at least mud weight")
     influx_density_ppg = non_negative("influx density", influx_density_ppg)
     if within_limit(mud, influx_density_ppg):
         raise ValueError("influx density must be below mud weight")
@@ -408,13 +414,16 @@ def kick_tolerance(
     positive("annular capacity", capacity)
     if height > 0:
         positive("influx volume", volume)
-    passes = height > 0.0 and within_limit(minimum_volume_bbl, volume)
-    status: Literal[
-        "no tolerance", "below minimum volume", "meets minimum volume"
-    ] = (
-        "no tolerance" if height == 0.0 else
-        "meets minimum volume" if passes else "below minimum volume"
-    )
+    status: _KickStatus
+    if height == 0.0:
+        status = "no tolerance"
+    elif not within_limit(required, fracture):
+        status = "below required fracture EMW"
+    elif not within_limit(minimum_volume_bbl, volume):
+        status = "below minimum volume"
+    else:
+        status = "meets minimum volume"
+    passes = status == "meets minimum volume"
     return KickTolerance(
         section, influx_density_ppg, hole_diameter_in, pipe_diameter_in,
         design_kick_intensity_ppg, minimum_volume_bbl, influx_density_basis,

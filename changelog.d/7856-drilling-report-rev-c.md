@@ -1,1 +1,1 @@
-- Compare casing seats and static kick tolerance in drilling report revision C and prevent false volume passes from invalid fracture requirements or integer wraparound (#7856).
+- Compare casing seats and static kick tolerance in drilling report revision C. Report unmet shoe fracture requirements as failed checks, reject invalid requirements and prevent false passes from integer wraparound (#7856).

@@ -131,6 +131,18 @@ def test_workability_and_well(inputs):
     assert study.casing_kick_tolerance(p).value == pytest.approx(650 * (12**2 - 5**2) / 1029.4)
 
 
+def test_vertical_kick_sweep_reports_unmet_shoe_margin(inputs):
+    # casing_kick_tolerance.csv, -10% fracture EMW. 13.5 < 13.6 ppg required.
+    # KI_0 = 5000 × (13.5 - 12.5) / 10000 = 0.5 ppg, below the 0.6 ppg kick.
+    curves = study.sweep(study.casing_kick_tolerance, inputs["casing_kick_tolerance"])
+    fracture = next(
+        c for c in curves if c.case == "vertical" and c.driver == "fracture_emw_at_shoe_ppg"
+    )
+    result = fracture.results[study.STEPS.index(-10)]
+    assert result.value == 0
+    assert result.state == "no tolerance, shoe margin met=False"
+
+
 def test_production_and_signed_cash(inputs):
     # July and August each span 31 days, the half-life of these rates.
     p = dict(
