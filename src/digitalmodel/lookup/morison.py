@@ -94,6 +94,7 @@ __all__ = [
 #: grid by a bounded search; :func:`elevation_cell` takes the largest sampled
 #: value (the module's own CSV table, ``wave_loads.lookup``, also uses 360).
 N_PHASE = 360
+PILE_PHASES = 144
 #: Stream-function order (the module default).
 ORDER = 18
 #: Member diameter of the ``member`` and ``elevation`` tables (m).
@@ -181,7 +182,7 @@ def _f(x, name: str = "input") -> float:
         raise ValueError(f"{name} must be a real number, not {type(x).__name__} {x!r}")
     if isinstance(x, np.generic) and x.dtype.kind not in "iuf":
         raise ValueError(f"{name} must be a real number, not {type(x).__name__} {x!r}")
-    return float(x)
+    return validate.real(name, x)
 
 
 _POSITIVE = {"height_m", "period_s", "depth_m", "diameter_m"}
@@ -213,6 +214,8 @@ def table_names() -> list:
 
 
 def _kind(name: str) -> str:
+    if not isinstance(name, str) or name not in table_names():
+        raise ValueError(f"name must be one of {table_names()}, got {name!r}")
     return name.split("_")[0]
 
 
@@ -233,6 +236,8 @@ def wave_state(height_m: float, period_s: float, depth_m: float, current_m_s: fl
     """
     h, t, d = _f(height_m, "height_m"), _f(period_s, "period_s"), _f(depth_m, "depth_m")
     c = _f(current_m_s, "current_m_s")
+    if not isinstance(stretching, str) or stretching not in ("wheeler", "none"):
+        raise ValueError("stretching must be 'wheeler' or 'none'")
     key = (h, t, d, c, stretching)
     if key in _WAVES:
         return _WAVES[key]
@@ -242,7 +247,9 @@ def wave_state(height_m: float, period_s: float, depth_m: float, current_m_s: fl
     state = {"wave": None, "region": ch.region, "method": ch.method, "t_app": t_app, "v_i": vi,
              "h_over_hb": ch.relative_height, "ursell": ch.ursell, "converged": True, "order_warning": False,
              "load_kw": {"current": profile, "accel_scale": t_app / t}}
-    if stretching == "none":
+    validate.finite("H/Hb", ch.relative_height)
+    validate.finite("Ursell number", ch.ursell)
+    if stretching == "none" and ch.region != "breaking":
         state["method"] = "airy"
     state["solver_error"] = ""
     if state["method"] != "none":
@@ -265,7 +272,7 @@ def wave_state(height_m: float, period_s: float, depth_m: float, current_m_s: fl
 
 def _peaks(state: dict, diameter: float, cd: float, cm: float) -> tuple[float, float]:
     ld = morison_member_load(state["wave"], diameter, cd, cm, n_phase=N_PHASE, **state["load_kw"])
-    return ld.base_shear, ld.overturning_moment
+    return validate.finite("base shear", ld.base_shear), validate.finite("moment", ld.overturning_moment)
 
 
 def _flags(state: dict) -> dict:
@@ -365,6 +372,7 @@ def pile_cell(height_m: float, period_s: float, depth_m: float, diameter_m: floa
     ``member_*`` is ``morison_member_load`` on the same Airy wave (Wheeler,
     no current), as the reference for the pile function.
 
+    ``shear_phase_deg`` locates peak shear and ``phase_deg`` locates peak moment.
     ``morison_pile_load`` refuses H >= 2d (issue 6376); such a cell holds NaN
     loads and the flag ``pile_refused``. Such a wave is past the depth limit
     of breaking (H_b <= 0.78 d). Any other refusal is raised.
@@ -376,26 +384,33 @@ def pile_cell(height_m: float, period_s: float, depth_m: float, diameter_m: floa
     cd, cm = _checked("cd", cd), _checked("cm", cm)
     ch = select_theory(h, t, d)
     try:
-        tot = morison_pile_load(h, t, d, D, cd, cm)
+        tot = morison_pile_load(h, t, d, D, cd, cm, n_phase=PILE_PHASES)
     except ValueError:
         if not h >= 2.0 * d:
             raise
         keys = ("shear_kn", "moment_knm", "drag_shear_kn", "drag_moment_knm", "inertia_shear_kn",
-                "inertia_moment_knm", "inertia_amplitude_kn", "phase_deg", "member_shear_kn",
+                "inertia_moment_knm", "inertia_amplitude_kn", "phase_deg", "shear_phase_deg",
+                "member_shear_kn",
                 "member_moment_knm", "log10_shear")
         return {**{k: math.nan for k in keys}, "ursell": math.nan, "h_over_hb": ch.relative_height,
                 "beyond_linear": ch.region != "linear", "pile_refused": True}
-    dr = morison_pile_load(h, t, d, D, cd, 0.0)
-    ine = morison_pile_load(h, t, d, D, 0.0, cm)
+    dr = morison_pile_load(h, t, d, D, cd, 0.0, n_phase=PILE_PHASES)
+    ine = morison_pile_load(h, t, d, D, 0.0, cm, n_phase=PILE_PHASES)
     wave = make_wave("airy", h, t, d)
     m = morison_member_load(wave, D, cd, cm, n_phase=N_PHASE)
-    return {
+    loads = {
         "shear_kn": tot["base_shear_kn"], "moment_knm": tot["mudline_moment_knm"],
         "drag_shear_kn": dr["base_shear_kn"], "drag_moment_knm": dr["mudline_moment_knm"],
         "inertia_shear_kn": ine["base_shear_kn"], "inertia_moment_knm": ine["mudline_moment_knm"],
         "inertia_amplitude_kn": tot["inertia_amplitude_kn"], "phase_deg": tot["phase_deg"],
+        "shear_phase_deg": tot["shear_phase_deg"],
         "member_shear_kn": m.base_shear / 1e3, "member_moment_knm": m.overturning_moment / 1e3,
-        "log10_shear": math.log10(tot["base_shear_kn"]),
+    }
+    for key, value in loads.items():
+        validate.finite(key, value)
+    return {
+        **loads,
+        "log10_shear": math.log10(loads["shear_kn"]) if loads["shear_kn"] > 0 else math.nan,
         "ursell": tot["ursell_number"], "h_over_hb": ch.relative_height,
         "beyond_linear": ch.region != "linear", "pile_refused": False,
     }
@@ -407,19 +422,26 @@ def instant_cell(diameter_m: float, velocity_m_s: float, acceleration_m_s2: floa
     r = hydrodynamic_loads(_f(diameter_m, "diameter_m"), _f(velocity_m_s, "velocity_m_s"),
                            _f(acceleration_m_s2, "acceleration_m_s2"), _f(rho, "rho"), _f(cd, "cd"),
                            _f(cm, "cm"), _f(cl, "cl"))
-    return {"drag_n_per_m": r.drag_n_per_m, "inertia_n_per_m": r.inertia_n_per_m,
-            "total_n_per_m": r.total_horizontal_n_per_m, "lift_n_per_m": r.lift_n_per_m}
+    return {"drag_n_per_m": validate.finite("drag", r.drag_n_per_m),
+            "inertia_n_per_m": validate.finite("inertia", r.inertia_n_per_m),
+            "total_n_per_m": validate.finite("total", r.total_horizontal_n_per_m),
+            "lift_n_per_m": validate.finite("lift", r.lift_n_per_m)}
 
 
 # ---------------------------------------------------------------------------
 # Building
 # ---------------------------------------------------------------------------
 def _grid(kind: str, overrides: Optional[Mapping[str, Sequence[float]]] = None) -> dict:
+    if overrides is not None and not isinstance(overrides, Mapping):
+        raise ValueError("grid must map axis names to values")
     over = dict(overrides or {})
     out = {}
     for key in _GRID_KEYS[kind]:
         axis = _RENAME.get(key, key)
-        out[axis] = list(over.get(axis, AXES[key]))
+        # sweep converts coordinates to float before calling the cell.
+        out[axis] = [_checked(axis, v) for v in over.pop(axis, AXES[key])]
+    if over:
+        raise ValueError(f"unknown {kind} grid axes: {list(over)}")
     return out
 
 
@@ -438,11 +460,13 @@ def build_table(name: str, grid: Optional[Mapping[str, Sequence[float]]] = None,
     force by 0.04 (``elevation``), log10 shear by 0.04 (``pile``) and
     drag by 50 N/m (``instant``).
     """
-    if name not in table_names():
-        raise ValueError(f"name must be one of {table_names()}, got {name!r}")
     kind = _kind(name)
     if max_cells is None:
         max_cells = MAX_CELLS[kind]
+    if isinstance(max_cells, (bool, np.timedelta64)) or not isinstance(max_cells, (int, np.integer)) or max_cells < 1:
+        raise ValueError("max_cells must be a positive integer")
+    if not isinstance(refine, (bool, np.bool_)):
+        raise ValueError("refine must be a boolean")
     g = _grid(kind, grid)
     fixed: dict = {}
     scale: dict = {}
@@ -468,7 +492,11 @@ def build_table(name: str, grid: Optional[Mapping[str, Sequence[float]]] = None,
         fn = "subsea.on_bottom_stability.simplified.hydrodynamic_loads"
     table = sweep(func, g, fixed, flags=flags, refine_tol=tol, refine=refine, axis_scale=scale,
                   max_cells=max_cells)
-    table.meta.update({"table": name, "function": "digitalmodel." + fn, "n_phase": N_PHASE})
+    table.meta.update({"table": name, "function": "digitalmodel." + fn})
+    if kind == "pile":
+        table.meta.update(n_phase=PILE_PHASES, member_n_phase=N_PHASE)
+    elif kind != "instant":
+        table.meta["n_phase"] = N_PHASE
     if kind in ("member", "elevation"):
         table.meta.update({"diameter_m": DIAMETER, "combos_cd_cm": COMBOS, "current_profile": "slab"})
     if kind == "coeff":
@@ -489,7 +517,9 @@ class Scaling(Invariant):
 
     def __init__(self, output: str, along: str, power: float, *, rel_tol: float = 1e-9,
                  name: Optional[str] = None) -> None:
-        self.output, self.along, self.power, self.rel_tol = output, along, power, rel_tol
+        self.output, self.along = output, along
+        self.power = _checked("power", power)
+        self.rel_tol = validate.non_negative("rel_tol", _f(rel_tol, "rel_tol"))
         self.name = name or f"{output} proportional to {along}^{power:g}"
 
     def evaluate(self, table: Table) -> tuple[list, int]:
@@ -511,6 +541,9 @@ class Scaling(Invariant):
 
 def _at_least(total: str, term: str, factor: float = 1.0, rel: float = 1e-9):
     """Row rule: ``total >= factor * term`` (NaN cells pass; NoNaN covers them)."""
+    factor = _checked("factor", factor)
+    rel = validate.non_negative("rel", _f(rel, "rel"))
+
     def ok(r) -> bool:
         a, b = _num(r[total]), factor * _num(r[term])
         if math.isnan(a) or math.isnan(b):
@@ -526,7 +559,7 @@ def _is_true(x) -> bool:
 
 
 def _rel_equal(a: float, b: float, rel: float) -> bool:
-    return abs(a - b) <= rel * max(abs(a), abs(b), 1e-300)
+    return math.isfinite(a) and math.isfinite(b) and abs(a - b) <= rel * max(abs(a), abs(b), 1e-300)
 
 
 _SOLVER_RULE = RowRule("a stream function that fails raises RuntimeError (documented)",
@@ -658,21 +691,11 @@ PROBES = (
 #: probe raises ``ValueError``.
 KNOWN_CAUSES: dict = {}
 
-#: Invariant breaks found in the tables, with the issue that records each
-#: cause: #6374 pile shear taken at the moment peak (open; it also explains
-#: every pile shear cell more than 0.5 % from ``wave_loads``: the largest
-#: |shear| over the same phases agrees to 0.054 % or better), and #6382 stream
-#: function of order 18 not converged near breaking (closed: the module now
-#: issues ``StreamFunctionOrderWarning``, recorded here as the flag
-#: ``order_warning``; the order-18 value is unchanged). The pile moment rule has
-#: no entry: since #6375 (closed, Gauss depth quadrature) it holds everywhere,
-#: so a break of it fails the tests.
-KNOWN_BREAKS = {
-    "inertia_shear_kn non-decreasing in H": 6382,
-    "shear_kn >= inertia_shear_kn": 6374,
-    "shear_kn >= drag_shear_kn": 6374,
-    "pile shear = wave_loads Airy shear within 0.5 %": 6374,
-}
+#: The order-18 stream function can lose convergence near breaking (#6382).
+#: The module warns and the table records order_warning. Peak shear (#6539)
+#: and depth quadrature (#6612) are fixed, so no pile break is expected.
+KNOWN_BREAKS = {"inertia_shear_kn non-decreasing in H": 6382}
+
 
 _PROBE_BASE = {
     "member": {"diameter": 1.0, "cd": 1.0, "cm": 1.6},

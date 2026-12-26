@@ -58,6 +58,8 @@ def _direct(name, point):
 
 
 def accuracy(table, name, n, seed):
+    if type(n) is not int or n <= 0:
+        raise ValueError("accuracy needs a positive integer sample count")
     rng = random.Random(seed)
     out = {}
     for output in ACCURACY[ml._kind(name)]:
@@ -81,7 +83,7 @@ def accuracy(table, name, n, seed):
         errs.sort()
         k = len(errs)
         out[output] = {
-            "points": n, "trusted": k + skipped, "untrusted_flag_boundary": untrusted, "nan_or_zero": skipped,
+            "points": n, "trusted": k + skipped, "untrusted": untrusted, "nan_or_zero": skipped,
             "rel_error_median": statistics.median(errs) if errs else None,
             "rel_error_p90": errs[min(k - 1, int(0.9 * k))] if errs else None,
             "rel_error_max": errs[-1] if errs else None,
@@ -136,6 +138,8 @@ def check_one(table, name, out, secs):
 # ---------------------------------------------------------------------------
 def k_hand(period, depth):
     """Linear dispersion omega^2 = g k tanh(k d), by Newton from the deep-water guess."""
+    period = ml._checked("period_s", period)
+    depth = ml._checked("depth_m", depth)
     w2 = (2 * math.pi / period) ** 2
     k = w2 / G
     for _ in range(100):
@@ -210,6 +214,8 @@ def main(argv=None):
                     help="re-check the tables already in --out (no rebuild); keep build times and "
                          "accuracy from the existing summary.json")
     args = ap.parse_args(argv)
+    if args.points < 0:
+        ap.error("--points must be non-negative")
     out, docs = Path(args.out), Path(args.docs)
     out.mkdir(parents=True, exist_ok=True)
     docs.mkdir(parents=True, exist_ok=True)
@@ -224,6 +230,10 @@ def main(argv=None):
             s = check_one(tables[n], n, out, old["tables"][n]["build_seconds"])
             if "accuracy" in old["tables"][n]:
                 s["accuracy"] = old["tables"][n]["accuracy"]
+                # Older builds counted every untrusted point, including NaN-only cells.
+                for stats in s["accuracy"].values():
+                    if "untrusted_flag_boundary" in stats:
+                        stats["untrusted"] = stats.pop("untrusted_flag_boundary")
             summary["tables"][n] = s
         summary["build_seconds"] = old["build_seconds"]
     else:

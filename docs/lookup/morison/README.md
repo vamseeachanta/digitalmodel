@@ -1,14 +1,14 @@
 # Morison wave and current load lookup table (P14 module 19)
 
-**Answer.** There are **106,691 cells** in 12 tables. On the current module code, **4,097 cells or cell pairs break an invariant**, and every one has a known cause in one of two issues: #6374 (4,096, the pile function) and #6382 (1). Four more issues (#6375, #6376, #6377 and #6378) were filed from this sweep and are now fixed in the module: the table records the fixed behaviour.
+**Answer.** Across **106,691 cells** in 12 tables, **one pair breaks an invariant**. Near breaking, the order-18 stream function gives a lower inertia shear for the taller wave (#6382). The table flags the higher wave. The pile table passes every check after #6539 separated the shear and moment peaks.
 
 | Issue | State | Function | What breaks | Breaks |
 |---|---|---|---|---:|
-| #6374 | open | `wind_energy.waves.morison_pile_load` | "Peak base shear" is the shear at the moment peak. It is below the inertia-only peak at 1,711 `pile` cells, and it differs from the `wave_loads` Airy peak shear by more than 0.5 % at 2,385 cells (up to 4.9 %). At all 2,385, the largest \|shear\| over the same 144 phases agrees with `wave_loads` to 0.041 % or better (0.054 % over all 7,623 unrefused cells), so the phase choice is the whole cause. | 4,096 |
+| #6374 | closed | `wind_energy.waves.morison_pile_load` | Fixed by #6539. Peak shear agrees with the `wave_loads` Airy solution within 0.054 % at all 7,623 unrefused cells. The previous calculation used the moment phase and failed 4,096 checks at 3,577 distinct cells. | 0 |
 | #6375 | closed | `morison_pile_load` | Fixed by #6612: Gauss quadrature on panels that follow exp(kz) replaced the 80-point trapezoid rule over depth. The pile moment agrees with `wave_loads` to 0.07 % or better at every cell (it differed by more than 0.5 % at 421 cells before the fix). | 0 |
 | #6382 | closed | `wave_loads` stream function, order 18 | Not converged near breaking: the inertia-only shear falls from 103.704 to 103.431 kN between H 27.5 and 30 m (T 13 s, d 50 m, 1 m/s current; H/H_b 0.912 and 0.995). The module now issues `StreamFunctionOrderWarning` for the 30 m wave, and the table flags that cell `order_warning`; the order-18 value is unchanged. | 1 |
 | #6376 | closed | `morison_pile_load` | Fixed: it now refuses NaN, zero, negative and boolean inputs, and H >= 2d. The 99 `pile` cells at H >= 2d are flagged `pile_refused` and hold NaN loads. | 0 |
-| #6377 | closed | `wave_loads.theory.StreamFunctionWave` | Fixed: a singular Jacobian near breaking now raises the documented `RuntimeError`. All 110 member and 112 elevation cells that fail to converge record `RuntimeError`. | 0 |
+| #6377 | closed | `wave_loads.theory.StreamFunctionWave` | Fixed: a singular Jacobian near breaking now raises the documented `RuntimeError`. All 106 member and 112 elevation cells that fail to converge record `RuntimeError`. | 0 |
 | #6378 | closed | `morison_member_load`, `AiryWave`, `hydrodynamic_loads` | Fixed: booleans are refused. All 20 input probes now raise `ValueError`. The cell functions of this module refuse booleans too. | 0 |
 
 The owner's three invariants hold everywhere in the `wave_loads` tables apart from the single #6382 pair:
@@ -44,16 +44,16 @@ Current is a separate table, not an axis. Each cell solves its own stream-functi
 
 ## How to read the table
 
-- **Build.** `python scripts/lookup/build_morison_table.py` builds the 12 tables in 12 parallel processes, which took 437 s (7.3 minutes) here. The script sets one BLAS thread per process (`OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` default to 1); with the default thread pool on a loaded machine one cell ran about 6 times slower. It writes the tables (CSV, Parquet and meta JSON) and their violation lists to `reports/lookup/morison/`, which git ignores, and writes `docs/lookup/morison/summary.json`. `--reuse` re-checks tables that are already built. The cell counts, `RuntimeError` counts and accuracy figures here are those of the published build. The stream function near breaking and the capped refinement react to last-bit floating-point differences, so a rebuild on other hardware can choose slightly different refined grids (the second reader's rebuild gave 106,839 cells: `member_u1p5` 3,990 and `elevation_u1` 7,840). The 4,097 invariant breaks, the hand values, the Deckhand comparison and the probes do not depend on this.
+- **Build.** `python scripts/lookup/build_morison_table.py --workers 5` rebuilt the 12 tables in 3,367.9 s (56.1 minutes). After #6539 the pile table and its accuracy sample were rebuilt separately with the script’s `build_one`, then `--reuse` rechecked all tables. The overall build time records the initial run. The default is 12 workers. The script sets one BLAS thread per process (`OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` default to 1); with the default thread pool on a loaded machine one cell ran about 6 times slower. It writes the tables (CSV, metadata JSON and Parquet when PyArrow is available) and their violation lists to `reports/lookup/morison/`, which git ignores, and writes `docs/lookup/morison/summary.json`. `--reuse` re-checks tables that are already built. The cell counts, solver failures, order warnings and accuracy figures here are those of the published build. The stream function near breaking and the capped refinement react to last-bit floating-point differences, so a rebuild on other hardware can choose slightly different refined grids (the second reader's rebuild gave 106,839 cells: `member_u1p5` 3,990 and `elevation_u1` 7,840). The published summary records the results of this build.
 - **Flags.**
   - `breaking`: H >= H_b at the apparent period. These cells hold NaN loads.
   - `stream_function`: the chart chose the stream function.
   - `no_convergence`: the stream function failed; `solver_error` names the exception (`RuntimeError`, as documented). `summary.json` counts these cells by type in `solver_error_cells`.
-  - `order_warning`: the stream function converged, but its series is not converged in the order: `|E_N|/|E_1|` is above the module's `ORDER_TAIL_LIMIT` (1e-3), where the module issues `StreamFunctionOrderWarning` (#6382). There are 409 such member cells and 197 elevation cells. The loads are kept.
+  - `order_warning`: the stream function converged, but its series is not converged in the order: `|E_N|/|E_1|` is above the module's `ORDER_TAIL_LIMIT` (1e-3), where the module issues `StreamFunctionOrderWarning` (#6382). There are 413 such member cells and 197 elevation cells. The loads are kept.
   - `pile_refused`: `morison_pile_load` refused the cell (H >= 2d, #6376). These cells hold NaN loads.
   - `diffraction`: D/L > 0.2. No cell of the three sea states reaches it.
   - `beyond_linear`: a `pile` cell outside the chart's linear region. The pile function is Airy only.
-- **Refinement.** The tool inserts midpoints where a flag flips or where an output bends more than its tolerance:
+- **Refinement.** The tool inserts midpoints when the breaking, theory, convergence, diffraction, linearity or pile refusal flag changes, or when adjacent outputs differ by more than the following tolerances. The order warning affects lookup trust but does not trigger refinement by itself.
   - log10 of the rough-pair shear by 0.04 in `member`, and log10 of the rough-pair force in `elevation`;
   - the combination factor (total over the larger single term) by 0.01 in `coeff`;
   - log10 shear by 0.04 in `pile`;
@@ -66,19 +66,19 @@ Current is a separate table, not an axis. Each cell solves its own stream-functi
   - NaN and infinity;
   - H, T, d or D at or below 0, a negative Cd, Cm or Cl, and z/d outside [−1, 0] (seabed to still water level).
 
-  `elevation_cell` applies the same z/d check. A key the table does not sweep is refused unless it is a fixed input at its fixed value. So `current_m_s=1.5` on `member_u0` is refused, and `current_m_s=0` is accepted. A numeric fixed input passes the same type and finiteness checks as a swept one, so `current_m_s=numpy.timedelta64(0)` on `member_u0` is refused, although its raw count is 0. An output name the table does not hold raises `KeyError`. A result with `trusted = False` lies outside the grid or across a flag edge, such as breaking, a change of theory or `order_warning`. For such a point, call the cell function directly.
-- **Interpolation error.** These come from 150 random points per table, compared with a direct call:
+  Grid overrides are checked before conversion and may name only swept axes. The cells reject overflow in calculated loads. At Cd = Cm = 0 the pile shear and moment are zero and the logarithm of shear is undefined. A key the table does not sweep is refused unless it is a fixed input at its fixed value. So `current_m_s=1.5` on `member_u0` is refused, and `current_m_s=0` is accepted. A numeric fixed input passes the same type and finiteness checks as a swept one, so `current_m_s=numpy.timedelta64(0)` on `member_u0` is refused, although its raw count is 0. An output name the table does not hold raises `KeyError`. A result has `trusted = False` outside the grid, across a flag edge (such as a change of theory or `order_warning`), or when any contributing corner has a NaN for a requested output. For such a point, call the cell function directly.
+- **Interpolation error.** These come from 150 random points per output, compared with a direct call:
 
   | Table | Output | Median | 90th percentile | Max |
   |---|---|---:|---:|---:|
   | `member_*` | rough-pair shear | 0.24–1.1 % | 0.96–3.3 % | 2.9–8.4 % |
   | `member_*` | rough-pair moment | 1.0–1.3 % | 1.8–2.6 % | 4.0–6.3 % |
   | `coeff_*` | total shear | 0.4–2.8 % | 2.3–11 % | 28–35 % |
-  | `pile` | shear | 1.6 % | 3.9 % | 13 % |
+  | `pile` | shear | 1.55 % | 3.68 % | 12.23 % |
   | `elevation_*` | rough-pair force | 5.3–9.9 % | 18–72 % | 47 % to 28 times |
 
-  The errors are taken over trusted points only. In the member tables 85 to 109 of the 150 points per output are trusted, and in the elevation tables 102 and 110; the rest lie across a flag edge. The elevation tables are review tables. The local force changes by decades with z in deep water and switches between wet and dry near still water level, so take their values from a direct call. `instant` is signed and crosses zero, so its relative errors near zero are meaningless; its median is 2.5 %.
-- **Peaks.** `morison_member_load` refines each peak from 360 phases by a bounded search. The elevation peaks are the largest of 360 sampled phases, so their monotone and term checks allow 1e-4 for the sampling (1 − cos 0.5°). In addition, the elevation H checks allow 1e-6 N/m absolute: at the seabed in deep water, stream-function drag is round-off of about 1e-25 N/m, and without that allowance one such pair counted as a break.
+  The errors are taken over trusted points only. In the member tables 85 to 109 of the 150 points per output are trusted, and in the elevation tables 102 and 110; the remaining points cross a flag edge or use a NaN corner. The `untrusted` count includes both cases. The elevation tables are review tables. The local force changes by decades with z in deep water and switches between wet and dry near still water level, so take their values from a direct call. `instant` is signed and crosses zero, so its relative errors near zero are meaningless; its median is 2.5 %.
+- **Peaks.** `morison_member_load` refines each peak from 360 phases by a bounded search. The pile solver samples 144 phases. At H = 2 m, T = 8 s, d = 30 m and D = 1 m, peak shear is 15.192 kN at 272.5° (`shear_phase_deg`) and peak moment is 281.621 kN m at 277.5° (`phase_deg`). The instantaneous table has no phase sweep. The elevation peaks are the largest of 360 sampled phases, so their monotone and term checks allow 1e-4 for sampling (1 − cos 0.5° ≈ 3.81e-5). In addition, the elevation H checks allow 1e-6 N/m absolute: at the seabed in deep water, stream-function drag is round-off of about 1e-25 N/m, and without that allowance one such pair counted as a break.
 
 ## Invariants
 
@@ -108,7 +108,7 @@ Each hand value is a closed form, with k solved independently by Newton iteratio
 | H5 inertia | same | ρ Cm (πD²/4) ω² a / sinh kd | 15.927328 N/m | 15.927328 |
 | H6 | `pile` H 2 m, T 8 s, d 100 m, D 1 m | inertia amplitude ρ Cm (πD²/4) g (H/2) tanh kd, Cm 2 | 15.789247 kN | 15.789247 |
 
-Here a = H/2. Against the table nodes, the largest relative difference is 3.8e-15 (H3). The table node and a direct call agree exactly. Before #6375 was fixed, the same closed forms showed that `morison_member_load` was right to 1e-13 in the deep-water cells and the old `morison_pile_load` was high; since #6612 `morison_pile_load` gives the closed-form inertia shear (7.894678 kN at H 1 m, T 4 s, d 200 m, D 1 m).
+Here a = H/2. Against the table nodes, the largest relative difference is 3.33e-16 (H3). The table node and a direct call agree exactly. Before #6375 was fixed, the same closed forms showed that `morison_member_load` was right to 1e-13 in the deep-water cells and the old `morison_pile_load` was high; since #6612 `morison_pile_load` gives the closed-form inertia shear (7.894678 kN at H 1 m, T 4 s, d 200 m, D 1 m).
 
 ## Deckhand tool
 
@@ -120,10 +120,12 @@ Only values are quoted, not text of any standard.
 
 | Value | Status | Sources read |
 |---|---|---|
-| Morison load per metre, 0.5 ρ Cd D \|u\| u + ρ Cm (πD²/4) a | confirmed | DNV-RP-C205 (October 2010) 6.1.2, p. 52, from DNV's own PDF (rules.dnv.com): an inertia term proportional to acceleration plus a drag term proportional to velocity squared. MIT OpenCourseWare 13.42 (2004), A. H. Techet, "Morrison's Equation", eq. 3.1, gives the same form term by term. TU Delft OpenCourseWare Module 4b gives the per-unit-length form. |
+| Morison load per metre, 0.5 ρ Cd D \|u\| u + ρ Cm (πD²/4) a | confirmed | DNV-RP-C205 (October 2010) 6.1.2, p. 52, from DNV's own PDF (rules.dnv.com): an inertia term proportional to acceleration plus a drag term proportional to velocity squared. MIT OpenCourseWare 13.42 (2004), A. H. Techet, "Morrison's Equation", eq. 3.1, gives the same form term by term. TU Delft OpenCourseWare Module 4b gives the per-unit-length form. [OpenFAST HydroDyn](https://github.com/OpenFAST/openfast/blob/main/modules/hydrodyn/src/Morison.f90) independently gives the same terms for a fixed circular member with Cm = Ca + Cp. |
 | g = 9.80665 m/s² | confirmed | NIST CODATA value of the standard acceleration of gravity (exact); BIPM, 3rd CGPM (1901) Declaration 2, 980.665 cm/s². |
-| Depth-limited breaking H_b <= 0.78 d | assumed | DNV-RP-C205 (2010) 3.4.6.2, p. 30, text "0.78 times the local water depth". The Coastal Engineering Manual could not be read from the USACE site (403), so this is one source. |
-| Miche limit H_b = 0.142 L tanh kd; linear dispersion ω² = g k tanh kd | assumed | Named in DNV-RP-C205 (2010) 3.4.6.1 and 3.2.2.3, but the equations there are images. Both are used here only for flags and for the hand values. |
+| Depth-limited breaking H_b <= 0.78 d | indirect | DNV-RP-C205 (2010) 3.4.6.2 and USACE CEM II-4 p. II-4-3 per the [source register](../../standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml), `wave.module.breaking_depth_ratio`. Direct verification in this review was not established. |
+| Miche limit H_b = 0.142 L tanh kd | indirect | DNV-RP-C205 (2010) 3.4.6.1 and USACE CEM II-1 eq. II-1-72 per the same register, `wave.module.breaking_miche`. Direct verification in this review was not established. |
+| Linear dispersion ω² = g k tanh kd, Airy kinematics and Wheeler stretching | confirmed | [OpenFAST SeaState, Waves.f90](https://github.com/OpenFAST/openfast/blob/main/modules/seastate/src/Waves.f90) implements dispersion, the cosh/sinh depth factor and the Wheeler coordinate map. |
+| Instantaneous lift | assumed | The module uses the velocity squared with Cl supplied by the caller. Independent confirmation of this lift model for a specific pipe was not established. |
 | API RP 2A-WSD / ISO 19902 Cd 0.65 and 1.05, Cm 1.6 and 1.2 | assumed | The module's register (`wave_loads/data/wave_basis_register.yml`, status "to verify"). Of the reports it cites, only the CSI SAP2000 help page could be read here, and it gives the numbers. |
 | ρ 1025 kg/m³ | assumed | Module default. |
 

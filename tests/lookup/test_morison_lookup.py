@@ -43,12 +43,14 @@ def test_every_break_has_a_known_cause(name):
     assert not unknown, unknown[:3]
 
 
-def test_pile_shear_break_is_the_moment_phase():
-    """morison_pile_load reports the shear at the moment peak, below the inertia-only peak here."""
+def test_pile_shear_and_moment_peak_at_different_phases():
+    """#6539 fixes #6374. Compare with the independent Airy member calculation."""
     row = ml.pile_cell(2.0, 8.0, 30.0, 1.0)
-    assert row["shear_kn"] < row["inertia_shear_kn"]
-    assert row["shear_kn"] < row["member_shear_kn"]
-    assert "shear_kn >= inertia_shear_kn" in ml.KNOWN_BREAKS
+    assert row["shear_phase_deg"] == pytest.approx(272.5)
+    assert row["phase_deg"] == pytest.approx(277.5)
+    assert row["shear_kn"] >= row["inertia_shear_kn"]
+    assert row["shear_kn"] == pytest.approx(row["member_shear_kn"], rel=0.005)
+    assert 6374 not in ml.KNOWN_BREAKS.values()
 
 
 DEEP_PILE = {"height_m": [1.0, 2.0, 4.0], "period_s": [4.0, 6.0, 8.0], "depth_m": [100.0, 200.0],
@@ -81,18 +83,17 @@ def _peak_shear_kn(h, T, d, D, cd=1.0, cm=2.0, n_phase=144):
     return float(np.abs((f * w).sum(axis=1) * jac).max() / 1e3)
 
 
-def test_pile_shear_breaks_are_the_moment_phase_6374():
-    """Every pile shear cell more than 0.5 % from wave_loads is #6374: the peak |shear| agrees."""
+def test_pile_shear_uses_the_cycle_peak_6374():
+    """The pile shear is the largest absolute shear over all 144 phases."""
     t = ml.build_table("pile", {"height_m": [1.0, 2.0, 4.0], "period_s": [4.0, 8.0], "depth_m": [10.0, 30.0],
                                 "diameter_m": [1.0, 4.0]}, refine=False)
     rep = check(t, ml.invariants("pile"))
-    cells = [c for v in rep.violations if v.invariant == SHEAR_RULE for c in v.cells]
-    assert cells and ml.KNOWN_BREAKS[SHEAR_RULE] == 6374
-    for c in cells:
-        row = t[t.index[tuple(c[a] for a in t.inputs)]]
-        peak = _peak_shear_kn(c["height_m"], c["period_s"], c["depth_m"], c["diameter_m"])
-        assert abs(row["shear_kn"] / row["member_shear_kn"] - 1) > 0.005
-        assert peak == pytest.approx(row["member_shear_kn"], rel=0.005), c
+    assert rep.checked[SHEAR_RULE] == len(t) == 24
+    assert rep.ok, rep.violations
+    for row in t:
+        peak = _peak_shear_kn(row["height_m"], row["period_s"], row["depth_m"], row["diameter_m"])
+        assert row["shear_kn"] == pytest.approx(peak, rel=1e-12)
+        assert peak == pytest.approx(row["member_shear_kn"], rel=0.005)
 
 
 def test_published_pile_breaks():
@@ -100,9 +101,10 @@ def test_published_pile_breaks():
     s = json.loads(SUMMARY.read_text(encoding="utf-8"))
     p = s["tables"]["pile"]
     assert p["cells"] == 7722
-    assert p["invariant_breaks"] == {"shear_kn >= inertia_shear_kn": 1711, SHEAR_RULE: 2385}
-    assert p["breaks_total"] == 4096 and p["known_cause_issues"] == [6374]
-    assert s["breaks_total"] == 4097
+    assert p["invariant_breaks"] == {}
+    assert p["breaks_total"] == 0 and p["known_cause_issues"] == []
+    assert s["breaks_total"] == 1
+    assert s["tables"]["member_u1"]["invariant_breaks"] == {"inertia_shear_kn non-decreasing in H": 1}
 
 
 def test_stream_function_singular_cell_raises_runtime_error():
@@ -123,9 +125,10 @@ def test_pile_cell_records_refusal_at_twice_depth():
     """morison_pile_load refuses H >= 2d (#6376); the cell records it and the table builds."""
     row = ml.pile_cell(20.0, 8.0, 10.0, 1.0)
     assert row["pile_refused"] is True
+    assert math.isnan(row["shear_phase_deg"])
     assert math.isnan(row["shear_kn"]) and math.isnan(row["member_shear_kn"])
     below = ml.pile_cell(19.9, 8.0, 10.0, 1.0)
-    assert below["pile_refused"] is False and below["shear_kn"] == pytest.approx(815.87, rel=1e-4)
+    assert below["pile_refused"] is False and below["shear_kn"] == pytest.approx(815.958134, rel=1e-6)
     t = ml.build_table("pile", {"height_m": [2.0, 20.0], "period_s": [8.0], "depth_m": [10.0, 20.0],
                                 "diameter_m": [1.0]}, refine=False)
     assert sum(r["pile_refused"] for r in t) == 1
@@ -308,6 +311,8 @@ def test_published_summary():
     for p in s["range_probes"]:
         assert (p["refused"] and p["error"] == "ValueError") or p["known_cause_issue"] is not None, p
     for t in s["tables"].values():
+        for stats in t["accuracy"].values():
+            assert stats["trusted"] + stats["untrusted"] == stats["points"]
         assert "linalg_error_cells" not in t
         assert set(t.get("solver_error_cells", {})) <= {"RuntimeError"}, t["solver_error_cells"]
 
@@ -350,3 +355,116 @@ def test_lookup_refuses_non_numbers(member_table, bad):
 def test_lookup_refuses_an_unknown_output(member_table):
     with pytest.raises(KeyError):
         ml.lookup_load(member_table, ["nope"], height_m=4, period_s=10, depth_m=75)
+
+
+@pytest.mark.parametrize("override", [
+    {"diameter_m": [True]}, {"diameter_m": ["1"]}, {"diameter_m": [np.timedelta64(1)]},
+    {"diameter_m": [np.complex128(1 + 2j)]}, {"rho": [998.0]},
+])
+def test_grid_refuses_coercion_and_unused_axes(override):
+    grid = {a: [v[0]] for a, v in SMALL["instant"].items()}
+    with pytest.raises(ValueError):
+        ml.build_table("instant", {**grid, **override}, refine=False)
+
+
+@pytest.mark.parametrize("option", [{"max_cells": math.nan}, {"max_cells": True}, {"refine": "False"}])
+def test_invalid_build_controls(option):
+    grid = {a: [v[0]] for a, v in SMALL["instant"].items()}
+    with pytest.raises(ValueError):
+        ml.build_table("instant", grid, **option)
+
+
+@pytest.mark.parametrize("stretching", [None, False, "", "other"])
+def test_wave_state_checks_stretching_before_theory_selection(stretching):
+    with pytest.raises(ValueError, match="stretching"):
+        ml.wave_state(20, 8, 10, stretching=stretching)
+
+
+def test_unstretched_wave_still_breaks_at_depth_limit():
+    state = ml.wave_state(0.78 * 10, 20, 10, stretching="none")
+    assert state["h_over_hb"] == pytest.approx(1)
+    assert state["region"] == "breaking" and state["wave"] is None
+
+
+def test_pile_zero_coefficients():
+    # Both terms in the Morison equation vanish at Cd = Cm = 0.
+    row = ml.pile_cell(2, 8, 30, 1, cd=0, cm=0)
+    assert not row["pile_refused"]
+    assert row["shear_kn"] == row["moment_knm"] == 0
+    assert math.isnan(row["log10_shear"])
+
+
+@pytest.mark.parametrize("call", [
+    lambda: ml.instant_cell(1, 1, 1e308, 1, 2, 1),
+    lambda: ml.coeff_cell(1, 1e308, 2, case="airy_none"),
+    lambda: ml.pile_cell(2, 8, 30, 1, cm=1e308),
+    lambda: ml.wave_state(1e308, 12, 80),
+    lambda: ml.instant_cell(10**400, 1, 1, 1, 2, 1),
+])
+def test_overflow_cannot_produce_an_unflagged_result(call):
+    with np.errstate(over="ignore", invalid="ignore"), pytest.raises(ValueError):
+        call()
+
+
+@pytest.mark.parametrize("power,tol", [(math.nan, 0), (1, math.nan), (1, -1), (True, 0)])
+def test_scaling_refuses_invalid_comparison(power, tol):
+    with pytest.raises(ValueError):
+        ml.Scaling("drag_n_per_m", "diameter_m", power, rel_tol=tol)
+
+
+def test_accuracy_does_not_mislabel_uniformly_breaking_points():
+    from scripts.lookup.build_morison_table import accuracy
+
+    t = ml.build_table("member_u0", {"height_m": [20], "period_s": [8], "depth_m": [10]}, refine=False)
+    for result in accuracy(t, "member_u0", 1, seed=1).values():
+        assert result["trusted"] == 0
+        assert result["untrusted"] == 1
+        assert "untrusted_flag_boundary" not in result
+
+
+@pytest.mark.parametrize("name", ["instant", "pile"])
+def test_phase_metadata_matches_calculation(name):
+    grid = {a: [v[0]] for a, v in SMALL[name].items()}
+    meta = ml.build_table(name, grid, refine=False).meta
+    if name == "instant":
+        assert "n_phase" not in meta
+    else:
+        assert meta["n_phase"] == 144
+        assert meta["member_n_phase"] == ml.N_PHASE == 360
+
+
+@pytest.mark.parametrize("bad", [math.nan, True, -1.0])
+def test_hand_dispersion_refuses_bad_inputs(bad):
+    from scripts.lookup.build_morison_table import k_hand
+
+    with pytest.raises(ValueError):
+        k_hand(bad, 30)
+    with pytest.raises(ValueError):
+        k_hand(8, bad)
+
+
+def test_negative_sample_count_cannot_publish_statistics(instant_table):
+    from scripts.lookup.build_morison_table import accuracy
+
+    with pytest.raises(ValueError):
+        accuracy(instant_table, "instant", -1, seed=0)
+
+
+def test_invalid_comparisons_cannot_pass(instant_table):
+    assert not ml._rel_equal(math.inf, 1.0, 0.005)
+    with pytest.raises(ValueError):
+        ml._at_least("cd", "cm", math.nan).evaluate(instant_table)
+
+
+def test_grid_requires_a_mapping():
+    with pytest.raises(ValueError):
+        ml._grid("instant", False)
+
+
+def test_unknown_table_cannot_select_a_calculation(instant_table):
+    from scripts.lookup.build_morison_table import _direct
+
+    with pytest.raises(ValueError):
+        _direct("typo", instant_table.inputs_of(instant_table[0]))
+    with pytest.raises(ValueError):
+        ml.invariants("member_typo")
