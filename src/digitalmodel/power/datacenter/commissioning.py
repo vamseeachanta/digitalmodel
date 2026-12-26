@@ -29,6 +29,7 @@ text, checklist table or test form is reproduced.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 
 ASHRAE_0 = "ASHRAE Guideline 0, The Commissioning Process (phase structure and construction checklists)"
@@ -547,7 +548,9 @@ def energization_readiness_check(
         misspelled record cannot pass as present.
     grounding_resistance_ohm:
         Measured ground-electrode resistance [ohm], or ``None`` when no
-        measurement exists.
+        measurement exists. Where the equipment type requires a ground
+        resistance record, ``None`` leaves the screen unevaluated and the
+        verdict is not ready. Non-finite values are refused.
     protection_settings_set:
         Protective-device settings applied from the approved coordination
         study (electrical equipment) or safety and interlock set points
@@ -580,6 +583,8 @@ def energization_readiness_check(
             r_ground = float(grounding_resistance_ohm)
         except (TypeError, ValueError):
             raise ValueError("grounding_resistance_ohm must be a number or None") from None
+        if not math.isfinite(r_ground):
+            raise ValueError("grounding_resistance_ohm must be finite")
         if r_ground < 0.0:
             raise ValueError("grounding_resistance_ohm must be >= 0")
 
@@ -605,7 +610,19 @@ def energization_readiness_check(
                 "source": record_source,
             })
 
-    if r_ground is not None and r_ground > GROUND_RESISTANCE_THRESHOLD_OHM:
+    if "ground_resistance" in required and r_ground is None and "ground_resistance" in present:
+        # The record name alone leaves the criterion unevaluated: without the
+        # measured value the verdict cannot be ready. When the record itself is
+        # absent the missing-record gap above already says so.
+        gaps.append({
+            "gap": (
+                "ground_resistance: no measured ground resistance value given, so the "
+                f"{GROUND_RESISTANCE_THRESHOLD_OHM:g} ohm screen cannot be evaluated"
+            ),
+            "source": _GROUND_SOURCE,
+        })
+        sources.add(_GROUND_SOURCE)
+    elif r_ground is not None and r_ground > GROUND_RESISTANCE_THRESHOLD_OHM:
         gaps.append({
             "gap": (
                 f"measured ground resistance {r_ground:g} ohm exceeds the screening "
@@ -633,7 +650,13 @@ def energization_readiness_check(
     if electrical:
         sources.add(NFPA_70E)
 
-    not_established = [
+    not_established = []
+    if "ground_resistance" in required and r_ground is None:
+        not_established.append(
+            "measured ground resistance value: not given, so the resistance screen "
+            "is not evaluated"
+        )
+    not_established += [
         "project ground-resistance limit: not established here; 5 ohm is a commonly "
         "used industrial and commercial value, and the specification and the "
         "authority having jurisdiction govern",

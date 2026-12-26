@@ -196,3 +196,32 @@ def test_a_mechanical_equipment_type_uses_its_own_record_set():
 def test_bad_readiness_inputs_refused(bad):
     with pytest.raises(ValueError):
         _ready(**bad)
+
+
+def test_record_name_without_a_measured_value_is_not_ready():
+    """A ground_resistance record name with no measured value leaves the
+    criterion unevaluated, so the verdict stays not ready (Codex P1 on #8082)."""
+    r = _ready(grounding_resistance_ohm=None)
+    assert r["ready"] is False
+    assert any("no measured ground resistance value" in g["gap"] for g in r["gaps"])
+    assert any("measured ground resistance value" in n for n in r["not_established"])
+
+
+def test_a_mechanical_type_without_the_ground_record_ignores_a_missing_value():
+    r = energization_readiness_check(
+        equipment_type="pump",
+        test_records_present=["visual_and_mechanical_inspection",
+                              "motor_insulation_resistance", "rotation_check"],
+        grounding_resistance_ohm=None,
+        protection_settings_set=True,
+        as_builts=True,
+    )
+    assert r["ready"] is True
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf"), "NaN"])
+def test_non_finite_resistance_refused(bad):
+    """NaN and infinity must not pass the range check and reach a JSON result
+    (Codex P2 on #8082)."""
+    with pytest.raises(ValueError, match="grounding_resistance_ohm"):
+        _ready(grounding_resistance_ohm=bad)
