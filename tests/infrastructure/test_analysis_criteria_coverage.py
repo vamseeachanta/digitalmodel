@@ -112,12 +112,13 @@ def test_openfoam_warm_start_is_enumerated(register):
 
 
 def test_orcaflex_mooring_tension_iteration_is_enumerated(register):
-    """The tension-iteration convergence rule has a row (part of #2122)."""
+    """The tension-iteration convergence rule has a row (part of #2122); since
+    #8173 it evaluates the shared relative_error and absolute_residual operators."""
     sub = "src/digitalmodel/solvers/orcaflex/mooring_tension_iteration"
     assert sub in enumerated_roots(register)
     rows = {row["module"]: row for row in register["rows"]}
     row = rows[sub + "/tension_analyzer.py"]
-    assert row["class"] == "gap" and row["follow_up"] > 0, row
+    assert row["class"] == "shared-operator" and "follow_up" not in row, row
     assert "def line_converged(" in (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
 
 
