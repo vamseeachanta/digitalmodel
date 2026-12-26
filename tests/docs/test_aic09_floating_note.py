@@ -8,6 +8,7 @@ edit can neither change a pinned statement nor add a competing one.
 
 import math
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -31,7 +32,7 @@ NUMBER = r"(?<![\w.])([-+\u2212]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\w.])"
 # links included.
 _SCALE = r"(?:k|m|mn|bn|thousand|million|billion)"
 PRICE = re.compile(
-    r"(?:\bUSD|US\$|\$|\bNOK|\bEUR|\bGBP|\u20ac|\u00a3)\s?\d"
+    r"(?:\bUSD|US\$|\$|\bNOK|\bEUR|\bGBP|\u20ac|\u00a3)\s*\d"
     r"|\d\s*" + _SCALE + r"?\s*(?:USD|US dollars|dollars|NOK|EUR|euros?|GBP|pounds)\b"
     r"|\bM/MW\b|\bM per MW\b|\bper (?:serving )?MW-year\b"
     r"|[-_/]\d+(?:\.\d+)?" + _SCALE + r"(?=[-_/.]|$)",
@@ -64,28 +65,43 @@ LEFTOVER = {
 }
 
 
+def valid_number(value, places):
+    # The note uses at most five decimal places. Reject text and boolean coercions.
+    return (
+        isinstance(value, (int, float, np.integer, np.floating))
+        and not isinstance(value, bool)
+        and -sys.float_info.max <= value <= sys.float_info.max
+        and type(places) is int
+        and 0 <= places <= 5
+    )
+
+
 def fmt(value, places=0):
     """``value`` as written in the note: thousands commas, ``places`` decimals."""
-    value = float(value)
-    assert math.isfinite(value), value
-    return f"{value:,.{places}f}"
+    assert valid_number(value, places), (value, places)
+    return f"{float(value):,.{places}f}"
 
 
 def to_number(text):
-    return float(text.replace(",", "").replace("\u2212", "-"))
+    assert isinstance(text, str) and re.fullmatch(NUMBER, text)
+    number = float(text.replace(",", "").replace("\u2212", "-"))
+    assert math.isfinite(number)
+    return number
 
 
 def numbers_before(text, unit):
     """Every signed decimal number written directly before ``unit`` in ``text``."""
-    pattern = NUMBER + r"\s*" + re.escape(unit)
+    if not isinstance(text, str) or not isinstance(unit, str) or not unit.strip():
+        return []
+    pattern = NUMBER + r"\s*" + re.escape(unit) + r"(?![\w/])"
     return [to_number(m.group(1)) for m in re.finditer(pattern, text or "")]
 
 
 def written_as(value, text, unit, places=2):
     """True when ``value``, rounded to ``places``, is written before ``unit``."""
-    value = float(value)
-    if not math.isfinite(value):
+    if not valid_number(value, places):
         return False
+    value = float(value)
     return any(
         abs(n - round(value, places)) < 0.5 * 10**-places
         for n in numbers_before(text, unit)
@@ -94,7 +110,8 @@ def written_as(value, text, unit, places=2):
 
 def kelvin(deg_f):
     """A Fahrenheit difference in kelvin, to one decimal as the note writes it."""
-    return fmt(deg_f * 5 / 9, 1)
+    assert valid_number(deg_f, 1)
+    return fmt(float(deg_f) * (5 / 9), 1)
 
 
 def claims():
@@ -135,8 +152,9 @@ def claims():
         ),
         (
             stockton,
-            f"For example, a {example_f} F rise would exceed the estimate but "
-            "pass the limit. Neither number establishes actual operation.",
+            "If both reference temperatures coincide and the rise is constant, "
+            f"a {example_f} F rise would exceed the estimate but "
+            "pass the temperature limit. Neither number establishes actual operation.",
         ),
         (
             sea,
@@ -245,6 +263,7 @@ def claims():
         ),
         (
             texas,
+            "A Large Load is one or more facilities at a single site with an "
             f"aggregate peak demand of {threshold} MW or more behind one or more "
             "common points of interconnection or service delivery points (Nodal Protocols "
             f"section 2, p. 2-48) [F65]. Either is enough: a site with {threshold} MW behind "
@@ -253,6 +272,7 @@ def claims():
         ),
         (
             texas,
+            "On 18 December 2026 ERCOT resumed processing energization requests "
             "only for Large Loads that meet three conditions [F52]: they completed "
             "Planning Guide section 9.6; they passed Batch Zero eligibility verification; "
             "and Batch Zero classed them as Base Load not Subject to Additional Study. A "
@@ -297,6 +317,7 @@ def claims():
         ),
         (
             ("sources", "F65", "note"),
+            "One or more facilities at a single site with an "
             f"aggregate peak demand of {threshold} MW or more "
             "behind one or more common points of interconnection or service delivery "
             "points.",
@@ -357,7 +378,8 @@ def claims():
             ("records", "C06", "inputs"),
             f"2024 asking price, about {installed} MW of critical IT installed, 5.58 MW "
             f"leased [F4]; 2026 sale price, {cash} percent cash and {debt} percent seller "
-            f"financing, {serving_mw} MW serving customers [F2]",
+            f"financing, {serving_mw} MW serving customers [F2]; the amounts are in the "
+            "sources and are not repeated here (repository rule on prices)",
         ),
         (
             ("sources", "F2", "note"),
@@ -377,10 +399,14 @@ def claims():
 
 
 def load(markdown, records_text, sources_text):
+    assert isinstance(markdown, str) and markdown.strip()
     sources = yaml.safe_load(sources_text)
+    assert isinstance(sources, dict) and sources.get("sources")
     records = yaml.safe_load(records_text)
     projects = {p["id"]: p for p in records["records"]["projects"]}
     computed = {c["id"]: c for c in records["records"]["computed"]}
+    assert len(projects) == len(records["records"]["projects"]) == 16
+    assert len(computed) == len(records["records"]["computed"]) == 8
     return sources, projects, computed, markdown
 
 
@@ -405,6 +431,7 @@ def section(markdown, start, end):
 def field(note, file, rid, name):
     """The text of one record field; missing records, fields and NaN give ''."""
     sources, projects, computed, _ = note
+    assert file in ("records", "sources")
     if file == "sources":
         table = {s.get("id"): s for s in sources["sources"]}
     else:
@@ -412,7 +439,8 @@ def field(note, file, rid, name):
     value = (table.get(rid) or {}).get(name)
     if value is None or (isinstance(value, float) and not math.isfinite(value)):
         return ""
-    return str(value)
+    assert isinstance(value, str), (rid, name)
+    return value
 
 
 def all_texts(note):
@@ -442,7 +470,10 @@ def check_claims(note, group):
             where = section(note[3], loc[1], loc[2])
         else:
             where = field(note, *loc)
-        assert text in where, (loc, text)
+        if loc[0] == "records" and loc[1].startswith("C"):
+            assert where == text, loc
+        else:
+            assert text in where, (loc, text)
     for text in all_texts(note):
         for _, pinned in pins:
             text = text.replace(pinned, "")
@@ -452,7 +483,9 @@ def check_claims(note, group):
 
 def check_no_prices(raw):
     """No money amount, unit price or price in a link anywhere in the public files."""
+    assert raw
     for name, text in raw.items():
+        assert isinstance(text, str) and text.strip(), name
         hits = [ln.strip()[:100] for ln in text.splitlines() if PRICE.search(ln)]
         assert not hits, (name, hits)
 
@@ -472,6 +505,15 @@ def check_c05(computed):
         assert shown == round(float(value), 2), (label, shown, value)
     uplift = (25_000 / 7_580) / (19_200 / 7_580) - 1
     assert written_as(100 * uplift, result, "percent", places=1)
+    # A correct list of magnitudes can still have the wrong basis or direction.
+    shi, sea, hull, press = written
+    assert result == (
+        f"SHI 50,000 kW / {190 * 60:,} m2 = {shi:.2f} kW/m2 of hull plan; "
+        f"Keppel 19,200 kW / 7,580 m2 = {sea:.2f} kW/m2 of sea space and "
+        f"19,200 / {101 * 57:,} = {hull:.2f} kW/m2 of hull plan. "
+        f"Using the press figure of 25 MW would give {press:.2f} kW/m2 of sea space, "
+        f"{100 * uplift:.1f} percent higher"
+    )
 
 
 # The distributed-backup recommendation of FM DS 5-32, pinned from subject to section.
@@ -632,6 +674,43 @@ def test_missing_nan_or_int32_fields_fail_cleanly(note):
 # Every edit the second reader showed passing an earlier round's tests. Each must be
 # rejected by the named check. "|" separates replacements made together.
 MUTANTS = {
+    "C05 footprint labels exchanged": (
+        "records",
+        "2.53 kW/m2 of sea space",
+        "2.53 kW/m2 of hull plan",
+        "c05",
+    ),
+    "C05 denominator changed": ("records", "19,200 / 5,757", "19,200 / 575", "c05"),
+    "C05 direction reversed": (
+        "records",
+        "30.2 percent higher",
+        "30.2 percent lower",
+        "c05",
+    ),
+    "C01 negative heat input": (
+        "records",
+        "inputs: 7 MW heat",
+        "inputs: -7 MW heat",
+        "cooling",
+    ),
+    "C01 reversed sign": (
+        "records",
+        "result: 7,000,000",
+        "result: -7,000,000",
+        "cooling",
+    ),
+    "P09 qualifier negated": (
+        "md",
+        "resumed processing energization",
+        "never resumed processing energization",
+        "texas",
+    ),
+    "F65 negated definition": (
+        "sources",
+        "One or more facilities",
+        "No facilities",
+        "texas",
+    ),
     # Rounds 3 and 4.
     "fire exclusion negated": (
         "md",
@@ -901,7 +980,7 @@ def test_stockton_estimate_is_kept_apart_from_the_permit_limit(note):
 def test_keppel_it_load_uses_the_eia_value(note):
     _, projects, computed, _ = note
     p02 = projects["P02"]
-    assert "19.2" in str(p02["it_capacity_mw"]) and "F8" in str(p02["it_capacity_mw"])
+    assert p02["it_capacity_mw"].startswith("up to 19.2 MW IT load per EIA [F8];")
     assert "retention pile" in p02["mooring"]
     assert "3.3 kW/m2 of sea space" not in computed["C05"]["result"]
 
@@ -922,7 +1001,8 @@ def test_yokohama_ratings_are_recorded(note):
     _, projects, _, markdown = note
     assert "No IT kW, solar kW or battery kWh has been published" not in markdown
     power = projects["P03"]["power"]
-    assert "44 kW" in power and "358 kWh" in power and "80 kW" in power
+    assert numbers_before(power, "kW") == [44, 80]
+    assert numbers_before(power, "kWh") == [358]
 
 
 def test_orcadian_events_are_separate(note):
@@ -937,7 +1017,7 @@ def test_orcadian_power_station_rating_is_not_it_capacity(note):
     _, projects, _, markdown = note
     p16 = projects["P16"]
     it, power = str(p16["it_capacity_mw"]), str(p16["power"])
-    assert "200 MW offshore power station" in power and "F56" in power
+    assert power.startswith("200 MW offshore power station") and "F56" in power
     assert "F56" in it and "not stated" in it
     assert "power station" not in it
     assert "mutual" in p16["status"]
@@ -948,7 +1028,10 @@ def test_orcadian_power_station_rating_is_not_it_capacity(note):
 def test_stockton_approval_count(note):
     _, _, _, markdown = note
     assert "Eight agencies gave approvals" not in markdown
-    assert "seven" in markdown and "F57" in markdown
+    assert (
+        "eight approval items: one CEQA analysis and seven named agencies" in markdown
+        and "F57" in markdown
+    )
 
 
 def test_fire_note_follows_the_cited_ds_5_32_edition(note):
@@ -974,3 +1057,118 @@ def test_dell_guide_is_dated_from_its_cover(note):
     sources = {s["id"]: s for s in note[0]["sources"]}
     citation = sources["F44"]["citation"]
     assert "June 2021, Rev. A08" in citation and "May 2021" not in citation
+
+
+def test_abs_scope_tracks_the_published_map(note):
+    sources, _, _, markdown = note
+    link = "abs-data-center-requirements-map.md"
+    mapped = (DOC_DIR / link).read_text("utf-8")
+    assert "October 2026" in mapped and "| N06 | 2/3 |" in mapped
+    assert f"]({link})" in markdown and "October 2026" in markdown
+    assert "no IT motion limit" in markdown
+    assert not re.search(
+        "cannot be built|values were not obtained|Obtain the ABS", markdown
+    )
+    assert any(
+        s.get("locator") == link and s["status"] == "read" for s in sources["sources"]
+    )
+    assert "assumed" in section(markdown, "## Findings", "### Projects")
+
+
+def test_site_and_ratings_are_qualified(note):
+    _, _, _, markdown = note
+    summary = section(markdown, "## Executive summary", "## Findings")
+    assert "100 kW" not in summary or "press" in summary.split("Coupling")[1]
+    assert "Every unit built or ordered" not in markdown
+    assert "wave loads" in markdown and "not established" in section(
+        markdown, "**Moorings.", "**Power cables."
+    )
+    assert "not established" in section(
+        markdown, "**Power cables.", "**Seawater cooling."
+    )
+    assert f"range of {3 * 3} to {3 * 4} MW" in markdown  # F34
+    assert "not established" in section(
+        markdown, "- **Risk to value.", "## Open questions"
+    )
+
+
+def test_c02_flows_and_intake_share(note):
+    _, _, computed, markdown = note
+    # F28 design IT as heat, C01 properties, F45 intake and F8 outfall.
+    flows = [50e6 * 3600 / (RHO_CP * rise) for rise in (5, 2.2)]
+    assert flows == pytest.approx([8802.49, 20005.67], abs=0.005)
+    low, high = (fmt(round(v, -2)) for v in flows)
+    result = f"{low} m3/h at 5 K; {high} m3/h at 2.2 K"
+    assert computed["C02"]["result"] == result
+    assert f"{low} m3/h at a 5 K rise, and {high} m3/h at 2.2 K" in markdown
+    assert f"{low} to {high} m3/h (C02)" in markdown
+    heat = 4800 / 3600 * RHO_CP * 5 / 1e6
+    assert heat == pytest.approx(27.265)
+    for text in (computed["C02"]["compare"], markdown):
+        assert f"{heat:.1f} MW of heat" in text
+    lower, upper = (v / 50_000 * 100 for v in flows)
+    assert f"{lower:.1f} to {upper:.1f} percent of the 50,000 m3/h" in markdown
+
+
+def test_energy_and_power_ratios(note):
+    _, _, computed, markdown = note
+    # F28 tank capacities and ratings, C03 assumptions, 3.6 GJ per MWh.
+    gj = 2 * 10_000 * 0.45 * 50 * 0.45
+    mwh = gj / 3.6
+    hours = mwh / 60
+    assert (gj, mwh, hours) == pytest.approx((202_500, 56_250, 937.5))
+    duration = f"about {hours / 24:.0f} days"
+    assert (
+        f"{gj:,.0f} GJ electric = {mwh:,.0f} MWh; / 60 MW = about {round(hours, -1):.0f} h = {duration}"
+        in computed["C03"]["result"]
+    )
+    assert f"{round(mwh, -3):,.0f} MWh of electricity, or {duration}" in markdown
+    assert computed["C04"]["result"].startswith(f"{80 / 50:.1f};")
+    # F34 pairs the low and high ratings. PUE scales the IT load.
+    ratio = 10 / 15
+    assert ratio == 12 / 18
+    demand = ratio * 1.08
+    inputs = f"{10 * 1.08:g} / 15 = {12 * 1.08:g} / 18"
+    assert f"10 / 15 = 12 / 18 = {ratio:.3f}" in computed["C08"]["result"]
+    assert f"facility demand {inputs} = {demand:.2f}." in computed["C08"]["result"]
+    assert f"IT capacity is {ratio:.2f} of turbine nameplate" in markdown
+    assert (
+        f"facility demand is {demand:.2f} of nameplate ({10 * 1.08:g}/15 and {12 * 1.08:g}/18)"
+        in markdown
+    )
+
+
+def test_invalid_numeric_inputs_and_units():
+    for bad in (True, False, np.bool_(True), "1", None, "", float("nan"), float("inf")):
+        with pytest.raises(AssertionError):
+            fmt(bad)
+        with pytest.raises(AssertionError):
+            kelvin(bad)
+        assert not written_as(bad, "1 MW and 0 MW", "MW")
+    assert fmt(1, 5) == "1.00000"
+    assert not written_as(10**400, "1 MW", "MW")
+    for places in (True, -1, 1.5, 6, 10**9):
+        with pytest.raises(AssertionError):
+            fmt(1, places)
+        assert not written_as(1, "1 MW", "MW", places)
+    assert not written_as(1, "1 MWh", "MW")
+    assert not written_as(1, "1 MW", "")
+    assert not written_as(1, "1", "MW")
+    assert kelvin(0) == "0.0" and kelvin(-9) == "-5.0"
+    assert math.isfinite(float(kelvin(1e308).replace(",", "")))
+
+
+def test_bad_records_cannot_hide_claims():
+    raw = raw_texts()
+    for bad in (None, "", True, 0, -1, float("nan"), 1e308):
+        with pytest.raises(AssertionError):
+            load(bad, raw["records"], raw["sources"])
+    duplicate = raw["records"].replace(
+        "  - id: C01", "  - id: C01\n    result: invalid\n  - id: C01"
+    )
+    with pytest.raises(AssertionError):
+        load(raw["md"], duplicate, raw["sources"])
+    with pytest.raises(AssertionError):
+        check_no_prices({})
+    with pytest.raises(AssertionError):
+        check_no_prices({"md": "USD  99 million"})

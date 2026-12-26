@@ -2,7 +2,7 @@ schema_version: 1
 document: docs/research/ai-compute-infrastructure/aic-09-floating-offshore-data-centres.md
 issue: 5855
 source_of_entries: AIC-09 research note, public web sources only
-checked: '2026-12-22'
+checked: '2026-12-26'
 companion_file: aic-09-floating-offshore-data-centres.records.yaml
 status_key:
   read: page fetched and read for this note
@@ -98,10 +98,10 @@ sources:
   url: https://ww2.eagle.org/en/Products-and-Services/offshore-energy/offshore-data-centers.html
   status: read
 - id: F22
-  citation: Requirements for Data Centers for Marine and Offshore Applications (download link given in F17 and F18). American Bureau of Shipping, Dec 2026.
+  citation: Requirements for Data Centers for Marine and Offshore Applications (download link given in F17 and F18). American Bureau of Shipping, October 2026 edition per F68.
   url: https://pub-rm20.apps.eagle.org/r/Data-Centers-for-Marine-and-Offshore-Applications
   status: failed
-  note: HTTP 404 on 22 Dec 2026. The document text, edition and clause numbers were not obtained.
+  note: HTTP 404 on 22 Dec 2026. This failed attempt predates the successful review recorded in F68.
 - id: F23
   citation: 'Floating data centres: map the new ABS requirements to our modules. GitHub issue vamseeachanta/digitalmodel#5850, opened 22 Dec 2026.'
   url: https://github.com/vamseeachanta/digitalmodel/issues/5850
@@ -301,3 +301,8 @@ sources:
   url: https://www.aikidotechnologies.com/news-stories/aikido-announces-contract-award-for-fabrication-of-100kw-scale-floating-wind-platform
   status: read
   note: Read 23 Dec 2026 (round 6). Morrison fabricates "a 1:4 scale 100kW floating wind platform" (Aikido One) in Harvey, Louisiana; the 100 kW rates the wind platform, not a data centre.
+- id: F68
+  citation: ABS data-centre requirements mapped to digitalmodel modules, issue 5850, October 2026 edition, reviewed 23 Dec 2026.
+  locator: abs-data-center-requirements-map.md
+  status: read
+  note: Checked the repository map on 26 Dec 2026. The ABS reader was not independently accessed for this check.
