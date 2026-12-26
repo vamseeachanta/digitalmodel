@@ -1,0 +1,1 @@
+- geotechnical: FHWA-SA-91-048 Tables 3.2 and 3.3 read first-hand (p. 331); `table_average_su_kpa` gives the footnote's average su to 5 pile diameters (#7317)
