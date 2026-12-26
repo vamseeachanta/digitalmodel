@@ -36,13 +36,43 @@ def wave_number(period_s: float, depth_m: float) -> float:
 
     Linear dispersion ``omega^2 = g k tanh(k d)`` solved by Newton iteration in
     ``free_span.wave_velocity.solve_dispersion`` with g = 9.80665 m/s2.
-    A ``bool`` or ``numpy.bool_`` period raises ValueError (#6393); the shared
-    solver checks the depth.
+    A boolean period or depth, or a boolean array or column, raises ValueError
+    (#6393). The period is a finite real scalar above zero
+    (``validate.positive``): NaN, None, complex, text, a time value or an array
+    is refused, so a complex period no longer drops its imaginary part.
     """
-    if isinstance(period_s, (bool, np.bool_)):
-        raise ValueError(f"period_s must be a number, not a boolean, got {period_s!r}")
-    omega = 2.0 * np.pi / period_s
+    for name, value in (("period_s", period_s), ("depth_m", depth_m)):
+        if _holds_boolean(value):
+            raise ValueError(f"{name} must be a number, not a boolean, got {value!r}")
+    omega = 2.0 * np.pi / _v.positive("period_s", period_s)
     return float(solve_dispersion(np.array([omega]), depth_m)[0])
+
+
+def _holds_boolean(value: object) -> bool:
+    """True for a bool, a NumPy bool, a boolean array or column, or an array holding one.
+
+    ``float()`` and NumPy arithmetic read ``np.array(True)``, ``np.array([True])``
+    (a bool table column through ``.to_numpy()``) and an object array holding a
+    bool as 1, so an ``isinstance`` test alone misses them (#6608 read).
+    """
+    if isinstance(value, (bool, np.bool_)):
+        return True
+    if hasattr(value, "to_numpy") and not isinstance(value, np.ndarray):
+        # A categorical column reports kind "O" but is not object, and a
+        # DataFrame has no single dtype; both hide a bool (#7354 read).
+        value = value.to_numpy()
+    dtype = getattr(value, "dtype", None)
+    if getattr(dtype, "kind", None) == "b":
+        return True
+    if dtype is None and not isinstance(value, (list, tuple)):
+        return False
+    if dtype is not None and dtype != object:
+        return False
+    try:
+        cells = np.asarray(value, dtype=object).ravel()
+    except (TypeError, ValueError):
+        return False
+    return any(_holds_boolean(cell) for cell in cells)
 
 
 def kinematics(height_m: float, period_s: float, depth_m: float, z, phase):
