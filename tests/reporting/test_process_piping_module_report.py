@@ -380,3 +380,14 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
         module.kit.check_reviewed_revision(module.SPEC, manifest)
     except LookupError as error:
         pytest.skip(str(error))
+
+
+def test_not_evaluated_list_does_not_contradict_the_net1_check():
+    """After-merge read of #7623: H17 checks solve_network on the Net1 loops, so the
+    general NOT_EVALUATED list must not also list the network solver against a
+    published loop example. Net1 publishes inputs only, so what stays open is a
+    comparison with published loop results."""
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "the network solver against a published loop example" not in html
+    assert ("the network solver against published loop results (Net1 is checked "
+            "against an EPANET 2.2 run, H17)") in html
