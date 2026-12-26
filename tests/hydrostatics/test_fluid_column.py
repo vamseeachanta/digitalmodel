@@ -61,6 +61,21 @@ class TestUnitConversions:
         with pytest.raises(ValueError, match="density_ppg"):
             ppg_to_kg_m3(np.array([8.0, np.nan]))
 
+    @pytest.mark.parametrize("empty", [[], np.empty((2, 0))])
+    def test_ppg_refuses_empty_density(self, empty):
+        with pytest.raises(ValueError, match="density_ppg"):
+            ppg_to_kg_m3(empty)
+
+    @pytest.mark.parametrize("large", [1e308, np.array([8.0, 1e308])])
+    def test_ppg_refuses_overflow(self, large):
+        with pytest.raises(ValueError, match="density_ppg"):
+            ppg_to_kg_m3(large)
+
+    def test_ppg_widens_before_multiplication(self):
+        # 600 lb / 3.785411784 L exceeds the float16 output range in kg/m^3.
+        got = ppg_to_kg_m3(np.array([600], dtype=np.float16))
+        np.testing.assert_allclose(got, [71895.856390138], rtol=1e-12)
+
     def test_ft_to_m(self):
         assert ft_to_m(10000.0) == pytest.approx(3048.0, rel=1e-9)
 

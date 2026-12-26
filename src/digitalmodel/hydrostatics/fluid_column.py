@@ -31,6 +31,8 @@ from __future__ import annotations
 
 from typing import Union
 
+import numpy as np
+
 from digitalmodel.common.units import PA_PER_PSI
 from digitalmodel.common.validate import finite_values, non_negative_values
 
@@ -52,13 +54,13 @@ __all__ = [
     "seabed_pressure",
 ]
 
-ArrayLike = Union[float, "object"]  # float or numpy ndarray (numpy not required)
+ArrayLike = Union[float, "object"]  # float or numpy ndarray
 
 # Standard gravity g_n, exact (CODATA 2022; NIST SP 811 B.8), m/s^2.
 # PA_PER_PSI uses the same value, so column and psi results agree (#6179).
 G_STANDARD = 9.80665
 
-# Unit conversion constants, from the exact definitions (NIST Handbook 44 App. C):
+# Unit conversion constants, from the exact definitions (NIST Handbook 44, 2026, App. C):
 # 1 lb = 0.45359237 kg, 1 US gal = 231 in^3, 1 in = 0.0254 m.
 PPG_TO_KG_M3 = 0.45359237 / (231 * 0.0254**3)  # 1 lb/US-gal -> kg/m^3 (119.8264273...)
 FT_TO_M = 0.3048                  # 1 ft -> m
@@ -70,9 +72,16 @@ PSI_TO_BAR = 1.0 / BAR_TO_PSI
 
 
 def ppg_to_kg_m3(density_ppg: ArrayLike) -> ArrayLike:
-    """Convert fluid density from pounds-per-gallon (ppg) to kg/m^3."""
-    non_negative_values("density_ppg", density_ppg)
-    return density_ppg * PPG_TO_KG_M3
+    """Convert one or more finite, non-negative densities from lb/US gal to kg/m^3."""
+    try:
+        with np.errstate(over="raise"):
+            density = non_negative_values("density_ppg", density_ppg)
+            if not density.size:
+                raise ValueError("density_ppg must contain at least one value")
+            result = density * PPG_TO_KG_M3
+    except FloatingPointError as exc:
+        raise ValueError("density_ppg is too large to convert to kg/m^3") from exc
+    return float(result) if result.ndim == 0 else result
 
 
 def ft_to_m(depth_ft: ArrayLike) -> ArrayLike:
