@@ -167,3 +167,24 @@ def test_exemption_refuses_length_over_span_and_bad_inputs():
         if not (isinstance(bad, float) and bad == 0.0):
             with pytest.raises((TypeError, ValueError)):
                 fsicr_ordinary_frame_permitted(3.0, bad)
+
+
+# Round 2: the function has no frame-position input, so the docstring is the
+# only place the caller learns to pass the speed only inside the belt.
+def test_docstring_keeps_frame_position_rule():
+    doc = " ".join(fsicr_framing_extent.__doc__.split())
+    assert "Pass the speed only for frames inside the upper bow ice belt" in doc
+    assert "cannot check the frame position" in doc
+    assert "never reported for the stern" in doc
+    assert "may be passed for every" not in doc
+
+
+# A bow or midbody frame aft of the belt's end is called without a speed and
+# gets Table 4-6 alone. UIWL 7.5 m: IA 7.5 + 1.0 = 8.5 m, IA Super
+# 7.5 + 1.2 = 8.7 m (with a speed of 20 kn it would be 10.0 / 10.1 m).
+@pytest.mark.parametrize("ice_class, upper", [("IA", 8.5), ("IA Super", 8.7)])
+@pytest.mark.parametrize("region", ["bow", "midbody"])
+def test_frame_aft_of_belt_takes_no_speed(ice_class, upper, region):
+    r = fsicr_framing_extent(ice_class, region, 7.5, 5.0)
+    assert r.upper_bow_ice_belt_top_m is None
+    assert r.upper_limit_m == pytest.approx(upper, rel=1e-12)

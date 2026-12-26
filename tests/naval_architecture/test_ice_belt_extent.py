@@ -149,3 +149,25 @@ def test_bad_speed_refused_for_stern(bad):
     # The speed is still checked where it does not set the belt.
     with pytest.raises((TypeError, ValueError)):
         fsicr_ice_belt_extent("IA", "stern", 7.5, 5.0, service_speed_kn=bad)
+
+
+# Round 2: the docstring must say to pass the speed only for frames inside
+# the belt, as the function cannot check the frame position.
+def test_docstring_keeps_frame_position_rule():
+    import digitalmodel.naval_architecture.ice_belt_extent as mod
+
+    doc = " ".join(fsicr_ice_belt_extent.__doc__.split())
+    assert "Pass the speed only for frames inside the upper bow ice belt" in doc
+    assert "cannot check the frame position" in doc
+    assert "never reported for the stern" in doc
+    assert "may be passed for" not in doc
+    assert "cannot check it" in " ".join(mod.__doc__.split())
+
+
+# A midbody frame aft of the belt's end takes no speed: IA upper limit
+# 7.5 + 0.50 = 8.0 m, IA Super 7.5 + 0.60 = 8.1 m, no belt top.
+@pytest.mark.parametrize("ice_class, upper", [("IA", 8.0), ("IA Super", 8.1)])
+def test_frame_aft_of_belt_takes_no_speed(ice_class, upper):
+    r = fsicr_ice_belt_extent(ice_class, "midbody", 7.5, 5.0)
+    assert r.upper_bow_ice_belt_top_m is None
+    assert r.upper_limit_m == pytest.approx(upper, rel=1e-12)
