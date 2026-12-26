@@ -1,12 +1,14 @@
 # ABOUTME: Solver-neutral on-bottom stability case specs from parameter ranges (#7297).
-# ABOUTME: Expands pipe x coating x soil x peak loads; checks by DNV-RP-F109 (2010) Sec. 3.6.
+# ABOUTME: Expands pipe x coating x soil x peak loads (x regional sea states); checks by DNV-RP-F109 (2010) Sec. 3.6.
 """On-bottom stability case generator, DNV-RP-F109 (October 2010).
 
 ``safety_factor_from_catalogue`` reads the cited safety class factors
 gamma_SC of ``data/on_bottom_stability`` (Sec. 3.6.3, Tables 3-5 to 3-8,
 safety class normal). ``seabed_roughness_from_catalogue`` reads the seabed
 roughness z0 of ``data/seabed_roughness`` (Sec. 3.4.2, Table 3-1).
-``expand_cases`` turns pipe sections and parameter
+``peak_load_coefficients_from_catalogue`` reads C_Y* and C_Z* of
+``data/f109_peak_load_coefficients`` (Sec. 3.6, Tables 3-9 and 3-10) for one
+K* and M*. ``expand_cases`` turns pipe sections and parameter
 ranges into solver-neutral case specs (geometry, material, environment,
 soil, load case, criteria). ``evaluate_case`` checks one spec with the
 existing engine: submerged weight by
@@ -18,11 +20,21 @@ Pipe sections, densities, coating thicknesses, soil friction coefficients
 and the extreme-cycle peak loads are caller inputs. The catalogue holds the
 gamma_SC factors only.
 
-Not established in this slice (see #7297): the peak load coefficients of
-Tables 3-9 and 3-10 (so peak loads are caller inputs and every case is
-``incomplete``); the soil friction
-coefficients; safety classes low and high; the design conditions of
-Tables 3-5 and 3-7; passive resistance; multilayer coatings; a solver writer.
+``hydrodynamic_input_sets`` gives the sea-state and current inputs by
+metocean region, return period and water depth from the cited rows of
+``data/regional_metocean`` (via
+:func:`~digitalmodel.data_systems.regional_metocean.expand_metocean_cases`),
+keeping each region's water-depth gate: a value outside its listed depth
+range is ``not established`` with the reason. ``expand_cases`` takes these
+sets as an optional further axis. The near-bed current at the F109
+reference height and the seabed wave velocity are not computed: the
+regional tables give surface current and sea-state parameters only.
+
+Not established in this slice (see #7297): peak loads from Tables 3-9 and
+3-10 inside each case spec, since U*, V* and T* at the pipe are not derived
+(so peak loads are caller inputs and every case is ``incomplete``); the soil friction coefficients; safety classes low and high; the design conditions of
+Tables 3-5 and 3-7; passive resistance; multilayer coatings; a solver writer;
+the near-bed current and the seabed wave velocity of each hydrodynamic set.
 """
 
 from __future__ import annotations
@@ -32,15 +44,19 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common import validate as _v
 from digitalmodel.data_systems.engineering_databases import (
+    load_f109_peak_load_coefficients,
     load_on_bottom_stability,
     load_seabed_roughness,
 )
+from digitalmodel.data_systems.regional_metocean import expand_metocean_cases
 
 from .dnv_rp_f109 import absolute_stability_margin, submerged_weight_per_meter
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[4] / "data" / "on_bottom_stability"
 DEFAULT_ROUGHNESS_CATALOGUE = DEFAULT_CATALOGUE.parent / "seabed_roughness"
+DEFAULT_PEAK_COEFFICIENT_CATALOGUE = DEFAULT_CATALOGUE.parent / "f109_peak_load_coefficients"
 NOT_ESTABLISHED = "not established"
 STANDARD = "DNV-RP-F109 (2010)"
 SOILS = ("sand_rock", "clay")
@@ -59,6 +75,64 @@ _FRICTION_GAP = (
     f"{NOT_ESTABLISHED}: the F109 soil friction coefficient was not read from the "
     "standard in this slice; the coefficient is a caller input"
 )
+_NEAR_BED_GAP = (
+    f"{NOT_ESTABLISHED}: near-bed current at the F109 reference height; the regional "
+    "tables give surface current only and no current profile to the seabed"
+)
+_SEABED_WAVE_GAP = (
+    f"{NOT_ESTABLISHED}: seabed wave velocity; not computed from Hs, Tp and water depth "
+    "in this slice (F109 Sec. 3.4.3 spectral transfer not read from the standard)"
+)
+# Peak period keys in order of preference: the listed Tp, then the associated mean Tp.
+_TP_KEYS = ("tp_s", "tp_associated_mean_s")
+
+
+def _component(block: dict[str, Any], key: str, missing: str) -> dict[str, Any]:
+    if key not in block:
+        return {"value": NOT_ESTABLISHED, "reason": missing}
+    return dict(block[key], key=key)
+
+
+def hydrodynamic_input_sets(
+    region_ids: Any,
+    *,
+    return_periods_years: Any,
+    water_depths_m: Any,
+) -> list[dict[str, Any]]:
+    """Sea-state and current inputs by region, return period and water depth.
+
+    Returns one dict per region x return period x water depth with
+    ``set_id``, ``water_depth_m``, ``hs_m``, ``tp_s`` and
+    ``surface_current_m_s`` (each the cited value with unit, citation,
+    locator and basis status, or ``not established`` with the reason), the
+    near-bed current and seabed wave velocity as named gaps, and ``status``
+    ``incomplete``. ``tp_s`` is the listed Tp where the source gives one,
+    else the associated mean Tp (``key`` names which). An unlisted return
+    period is refused (no interpolation).
+    """
+    sets = []
+    for case in expand_metocean_cases(region_ids, return_periods_years=return_periods_years,
+                                      water_depths_m=water_depths_m):
+        env, load = case["environment"], case["load_case"]
+        wave, current = env["wave"], env["current"]
+        tp_key = next((key for key in _TP_KEYS if key in wave), _TP_KEYS[0])
+        region = load["region"]
+        sets.append({
+            "set_id": case["case_id"],
+            "region": region,
+            "return_period_years": load["return_period_years"],
+            "water_depth_m": env["water_depth_m"],
+            "hs_m": _component(wave, "hs_m", f"region {region} lists no Hs"),
+            "tp_s": _component(wave, tp_key, f"region {region} lists no peak period"),
+            "surface_current_m_s": _component(
+                current, "surface_current_m_s", f"region {region} lists no surface current"),
+            "near_bed_current_m_s": {"value": NOT_ESTABLISHED, "reason": _NEAR_BED_GAP},
+            "seabed_wave_velocity_m_s": {"value": NOT_ESTABLISHED, "reason": _SEABED_WAVE_GAP},
+            "combination": load["combination"],
+            "status": "incomplete",
+            "method": case["method"],
+        })
+    return sets
 
 
 def safety_factor_from_catalogue(
@@ -107,6 +181,71 @@ def seabed_roughness_from_catalogue(
     )
 
 
+def _bracket(grid: list[float], x: float) -> tuple[int, int, float]:
+    """Return the grid indices around ``x`` and the weight of the upper one."""
+    for i, value in enumerate(grid):
+        if x == value:
+            return i, i, 0.0
+        if x < value:
+            return i - 1, i, (x - grid[i - 1]) / (value - grid[i - 1])
+    raise AssertionError("x lies above the grid")  # callers clamp or refuse first
+
+
+def peak_load_coefficients_from_catalogue(
+    k_star: float,
+    m_star: float,
+    directory: str | Path = DEFAULT_PEAK_COEFFICIENT_CATALOGUE,
+    *,
+    interpolation: str | None = None,
+) -> dict[str, Any]:
+    """Return C_Y* (Table 3-9) and C_Z* (Table 3-10) for one K* and M*.
+
+    DNV-RP-F109 (2010) Sec. 3.6, page 18. K* above 140 takes the K* >= 140
+    column. Below K* = 2.5, C_Y* = C_Y*(K* = 2.5) * 2.5 / K* (the rule under
+    Table 3-10) and C_Z* takes the K* <= 2.5 column. The page states no
+    interpolation rule for these tables, so a K* or M* between table heads
+    raises ValueError naming the gap unless the caller passes
+    ``interpolation="linear"`` (linear in K* and in M*, the caller's choice,
+    named in ``method``). M* above 10 is outside both tables and raises.
+    """
+    if interpolation not in (None, "linear"):
+        raise ValueError("interpolation must be None or 'linear'")
+    k = _v.positive("k_star", k_star)
+    m = _v.non_negative("m_star", m_star)
+    tables = load_f109_peak_load_coefficients(directory)
+    k_grid, m_grid = tables["C_Y"]["k_star"], tables["C_Y"]["m_star"]
+    if m > m_grid[-1]:
+        raise ValueError(
+            f"peak load coefficients at M* = {m}: {NOT_ESTABLISHED}; Tables 3-9 and "
+            f"3-10 end at M* = {m_grid[-1]}"
+        )
+    k_low = min(max(k, k_grid[0]), k_grid[-1])
+    i0, i1, wm = _bracket(m_grid, m)
+    j0, j1, wk = _bracket(k_grid, k_low)
+    on_grid = i0 == i1 and j0 == j1
+    if not on_grid and interpolation is None:
+        raise ValueError(
+            f"peak load coefficients at K* = {k}, M* = {m}: {NOT_ESTABLISHED}; the value "
+            "lies between table heads and page 18 states no interpolation rule for "
+            "Tables 3-9 and 3-10; pass interpolation='linear' to choose one"
+        )
+    result: dict[str, Any] = {}
+    for name, table in tables.items():
+        v = table["values"]
+        low = v[i0][j0] * (1 - wk) + v[i0][j1] * wk
+        high = v[i1][j0] * (1 - wk) + v[i1][j1] * wk
+        result[name] = low * (1 - wm) + high * wm
+    if k < k_grid[0]:
+        result["C_Y"] *= k_grid[0] / k
+    result["k_star"], result["m_star"] = k, m
+    result["source"] = f"{STANDARD} Tables 3-9 and 3-10"
+    result["method"] = (
+        "table entry" if on_grid
+        else "linear interpolation in K* and M* (caller choice; no rule stated on page 18)"
+    )
+    return result
+
+
 def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
     values = list(values)
     if not values:
@@ -146,6 +285,7 @@ def expand_cases(
     catalogue: str | Path = DEFAULT_CATALOGUE,
     seabed: str | None = None,
     roughness_catalogue: str | Path = DEFAULT_ROUGHNESS_CATALOGUE,
+    hydrodynamic_sets: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Expand pipes and ranges into solver-neutral on-bottom stability case specs.
 
@@ -156,6 +296,9 @@ def expand_cases(
     Sec. 3.6.4). Densities and friction coefficients have no defaults.
     ``seabed`` names a Table 3-1 class; its roughness z0 enters each case's
     environment. Without it the roughness stays ``not established``.
+    ``hydrodynamic_sets`` (from :func:`hydrodynamic_input_sets`) adds a last
+    axis: each case takes the set's water depth and carries the set under
+    ``environment.hydrodynamic_set``; it excludes ``water_depth_m``.
     """
     if not pipes:
         raise ValueError("pipes must not be empty")
@@ -182,6 +325,15 @@ def expand_cases(
     _numbers("densities", [coating_density_kgm3, content_density_kgm3], positive=False)
     if water_depth_m is not None:
         _numbers("water_depth_m", [water_depth_m], positive=True)
+    if hydrodynamic_sets is not None:
+        if water_depth_m is not None:
+            raise ValueError("give water_depth_m or hydrodynamic_sets, not both")
+        if not hydrodynamic_sets:
+            raise ValueError("hydrodynamic_sets must not be empty")
+        for hset in hydrodynamic_sets:
+            if "set_id" not in hset or "water_depth_m" not in hset:
+                raise ValueError("each hydrodynamic set needs 'set_id' and 'water_depth_m'")
+            _v.positive("hydrodynamic set water_depth_m", hset["water_depth_m"])
     factors = {soil: safety_factor_from_catalogue(table, soil, safety_class, catalogue)
                for soil in soils}
     roughness: str | dict[str, Any] = f"{NOT_ESTABLISHED}: Table 3-1"
@@ -190,10 +342,21 @@ def expand_cases(
         roughness = {"seabed": seabed, "z0_m": found["value_m"], "source": found["source"]}
 
     cases = []
-    for pipe, coat, soil, load in itertools.product(pipes, coatings, soils, peak_load_sets):
+    sea_states = hydrodynamic_sets if hydrodynamic_sets is not None else [None]
+    for pipe, coat, soil, load, hset in itertools.product(
+            pipes, coatings, soils, peak_load_sets, sea_states):
         gamma = factors[soil]
+        case_id = f"{pipe['name']}-c{coat:g}-{soil}-{load['name']}"
+        environment: dict[str, Any] = {
+            "water_depth_m": water_depth_m if hset is None else float(hset["water_depth_m"]),
+            "water_density_kgm3": float(water_density_kgm3),
+            "seabed_roughness": roughness,
+        }
+        if hset is not None:
+            case_id = f"{case_id}-{hset['set_id']}"
+            environment["hydrodynamic_set"] = hset
         cases.append({
-            "case_id": f"{pipe['name']}-c{coat:g}-{soil}-{load['name']}",
+            "case_id": case_id,
             "status": "incomplete",
             "geometry": {
                 "pipe": pipe["name"], "od_m": float(pipe["od_m"]), "wt_m": float(pipe["wt_m"]),
@@ -203,9 +366,7 @@ def expand_cases(
             "material": {"type": "steel line pipe with one coating layer",
                          "steel_density_kgm3": float(steel_density_kgm3),
                          "coating_density_kgm3": float(coating_density_kgm3)},
-            "environment": {"water_depth_m": water_depth_m,
-                            "water_density_kgm3": float(water_density_kgm3),
-                            "seabed_roughness": roughness},
+            "environment": environment,
             "soil": {"type": soil, "friction_coefficient": float(friction_coefficients[soil]),
                      "friction_basis": _FRICTION_GAP},
             "load_case": {"type": "on_bottom_absolute_stability", "name": load["name"],
@@ -232,6 +393,13 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         g["od_m"], g["wt_m"], m["steel_density_kgm3"], m["coating_density_kgm3"],
         g["coating_thickness_m"], load["content_density_kgm3"], env["water_density_kgm3"],
     )
+    gaps = [load["load_basis"], soil["friction_basis"]]
+    if isinstance(env["seabed_roughness"], str):
+        gaps.append(env["seabed_roughness"])
+    hset = env.get("hydrodynamic_set")
+    if hset is not None:
+        gaps += [hset["near_bed_current_m_s"]["reason"],
+                 hset["seabed_wave_velocity_m_s"]["reason"]]
     margin = absolute_stability_margin(
         weight, load["peak_horizontal_n_per_m"], load["peak_lift_n_per_m"],
         soil["friction_coefficient"], case["criteria"]["gamma_SC"]["value"],
@@ -246,7 +414,6 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "vertical_utilisation": margin.vertical_utilisation,
         "governing_check": margin.governing_check,
         "is_stable": margin.is_stable,
-        "gaps": [load["load_basis"], soil["friction_basis"]]
-        + ([env["seabed_roughness"]] if isinstance(env["seabed_roughness"], str) else []),
+        "gaps": gaps,
         "method": case["method"],
     }

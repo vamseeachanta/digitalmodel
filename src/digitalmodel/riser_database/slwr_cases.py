@@ -30,9 +30,11 @@ Limits:
   Cd 0.100807126929134), and the buoyed section's normal and axial drag
   diameter is the example's 1.04 ft (``buoyed_section.drag_diameter_m``), not
   its 2.229 ft OD. The other sections use the OrcaFlex default, the OD.
-  Added mass is not carried: the bridge writes the generator's Ca 1.0 normal
-  and 0 axial, where the example's buoyed section has Ca 0.598 normal and
-  0.402 axial.
+  Added mass follows the example's line types (``added_mass_normal`` and
+  ``added_mass_axial``): Can 1 and Caz 0 for the flex joint, straked and bare
+  sections, Ca 0.598266961162241 normal and 0.401733038837759 axial for the
+  buoyed section. The example's inertia coefficients (Cm) are left at the
+  OrcaFlex default, as in the example.
 - The flex-joint rotation stiffness table (restoring moment against
   deflection angle, the example's End A connection) is carried in the row and
   the neutral spec (``geometry.end_a_bending_stiffness``). The bridge writes
@@ -118,6 +120,14 @@ SOURCE_FIELDS: dict[str, tuple[str, tuple[Any, ...], float]] = {
     "drag_axial.straked": (_LT, ("LineTypes", ("Name", "Lazy Straked"), "Cdz"), 1.0),
     "drag_axial.bare": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "Cdz"), 1.0),
     "drag_axial.buoyed": (_LT, ("LineTypes", ("Name", "Lazy Buoyed"), "Cd", 2), 1.0),
+    "added_mass_normal.flex_joint": (_LT, ("LineTypes", ("Name", "Flex joint"), "Can"), 1.0),
+    "added_mass_normal.straked": (_LT, ("LineTypes", ("Name", "Lazy Straked"), "Can"), 1.0),
+    "added_mass_normal.bare": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "Can"), 1.0),
+    "added_mass_normal.buoyed": (_LT, ("LineTypes", ("Name", "Lazy Buoyed"), "Ca", 0), 1.0),
+    "added_mass_axial.flex_joint": (_LT, ("LineTypes", ("Name", "Flex joint"), "Caz"), 1.0),
+    "added_mass_axial.straked": (_LT, ("LineTypes", ("Name", "Lazy Straked"), "Caz"), 1.0),
+    "added_mass_axial.bare": (_LT, ("LineTypes", ("Name", "Lazy Bare"), "Caz"), 1.0),
+    "added_mass_axial.buoyed": (_LT, ("LineTypes", ("Name", "Lazy Buoyed"), "Ca", 2), 1.0),
     "buoyed_section.drag_diameter_m": (
         _LT, ("LineTypes", ("Name", "Lazy Buoyed"), "NormalDragLiftDiameter"), FT),
     "buoyed_section.outer_diameter_m": (_LT, ("LineTypes", ("Name", "Lazy Buoyed"), "OD"), FT),
@@ -410,6 +420,8 @@ def _line_types(row: dict[str, Any]) -> dict[str, dict[str, Any]]:
     for kind, props in types.items():
         props["drag_table"] = tables[kind]
         props["axial_drag_coefficient"] = row["drag_axial"][kind]
+        props["added_mass_coefficient"] = row["added_mass_normal"][kind]
+        props["axial_added_mass_coefficient"] = row["added_mass_axial"][kind]
     return types
 
 
@@ -523,6 +535,8 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
                                  else props["drag_table"]),
             "axial_drag_coefficient": props["axial_drag_coefficient"],
             "drag_diameter": props["drag_diameter_m"],
+            "added_mass_coefficient": props["added_mass_coefficient"],
+            "axial_added_mass_coefficient": props["axial_added_mass_coefficient"],
             "seabed_lateral_friction": soil["lateral_friction"],
             "seabed_axial_friction": soil["axial_friction"],
             "stress_od": props["stress_od_m"],
