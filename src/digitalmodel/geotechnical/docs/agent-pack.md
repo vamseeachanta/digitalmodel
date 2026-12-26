@@ -132,7 +132,7 @@ These are code-attributed methods, not independent confirmations of the named st
 
 UNVERIFIED: U1 — normative correctness, edition selection and clause/table attribution of the six named standards, and independent qualification of the published-method formulas, remain unconfirmed; code tags do not provide that evidence; issue pending (1). [src/digitalmodel/geotechnical/piles.py:L1-L25] [src/digitalmodel/geotechnical/anchors.py:L13-L31] [src/digitalmodel/geotechnical/scour.py:L10-L12] [src/digitalmodel/geotechnical/mudmat.py:L16-L17] [src/digitalmodel/geotechnical/liquefaction.py:L18-L19]
 
-The downstream atlas refresh metadata selects API RP 2GEO edition 2011, DNV-RP-E303 edition 2005 and DNV-RP-C212 edition 2021-09; those are consumer metadata, not editions established by the calculator docstrings; qualify the association under issue pending (1). [src/digitalmodel/parametric/refresh.py:L42-L50]
+The downstream atlas refresh metadata selects API RP 2GEO edition 2011, DNV-RP-E303 edition 2005 and DNV-RP-C212 edition 2019-09 amended 2021-09; those are consumer metadata, not editions established by the calculator docstrings; qualify the association under issue pending (1). [src/digitalmodel/parametric/refresh.py:L58-L72]
 
 The calculator result schemas and summary writers carry string standard tags but no per-formula Citation objects or citation sidecar; reference qualification is part of issue pending (1). [src/digitalmodel/geotechnical/piles.py:L71-L104] [src/digitalmodel/geotechnical/anchors.py:L40-L58] [src/digitalmodel/geotechnical/mudmat.py:L27-L42] [src/digitalmodel/geotechnical/workflow.py:L93-L115] [src/digitalmodel/geotechnical/cfg_workflows.py:L311-L328]
 

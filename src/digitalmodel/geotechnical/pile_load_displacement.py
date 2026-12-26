@@ -11,8 +11,9 @@ Method (load-transfer marching from the tip): choose a tip displacement
 ``z_b``; the tip carries ``Q(z_b)``. Going up one element of length h, the
 axial force grows by the mobilised shaft friction ``t(z_mid) p h`` and the
 displacement grows by the elastic shortening ``(P_bottom + P_top) / 2 * h / EA``.
-The element mid-point displacement is iterated to convergence. The head load
-and head displacement of each chosen tip displacement give one point of the
+A two-point linear spring with a plateau splits the element at yield when
+the element spans both branches. The midpoint is iterated to convergence.
+The head load and displacement at each chosen tip displacement give one point of the
 load-displacement curve, so the curve is traced without a stiffness matrix
 and follows a softening (clay residual) branch.
 
@@ -82,9 +83,21 @@ def _march(segments: list[dict[str, Any]], tip: list[tuple[float, float]],
     for segment in reversed(segments):
         h = segment["thickness_m"]
         p = segment["perimeter_m"]
+        curve = segment["tz_kpa"]
+        # Split a linear, capped spring at yield. On the elastic part the
+        # midpoint equations give F_y^2 - F^2 = EA p (t_y + t) (z_y - z).
+        # A single midpoint can otherwise miss the whole yielded length.
+        if len(curve) == 2 and z < curve[-1][0]:
+            z_y, t_y = curve[-1]
+            dz = z_y - z
+            force_y = math.sqrt(force ** 2 + ea * p * (t_y + mobilised(curve, z)) * dz)
+            if 2.0 * ea * dz < h * (force + force_y):
+                h -= 2.0 * ea * dz / (force + force_y)
+                shaft += force_y - force
+                force, z = force_y, z_y
         z_mid = z
         for _ in range(_MAX_ITERATIONS):
-            friction = mobilised(segment["tz_kpa"], z_mid) * p * h
+            friction = mobilised(curve, z_mid) * p * h
             z_top = z + (2.0 * force + friction) / 2.0 * h / ea
             new_mid = 0.5 * (z + z_top)
             if abs(new_mid - z_mid) <= _TOLERANCE_M + 1e-12 * abs(new_mid):
@@ -94,7 +107,7 @@ def _march(segments: list[dict[str, Any]], tip: list[tuple[float, float]],
         else:
             raise RuntimeError("element displacement did not converge; "
                                "use shorter segments")
-        friction = mobilised(segment["tz_kpa"], z_mid) * p * h
+        friction = mobilised(curve, z_mid) * p * h
         z = z + (2.0 * force + friction) / 2.0 * h / ea
         force += friction
         shaft += friction

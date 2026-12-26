@@ -4,7 +4,8 @@ Lehane et al. (2020), Proc. 4th ISFOG, p. 467-468: qp is the qc profile filtered
 by the Boulanger and DeJong (2018) model with z' = z / d. The filter is
 Boulanger and DeJong (2018), Proc. CPT'18, pp. 25-44, Eqs. (3)-(8), with the
 baseline z'50,ref = 4.0, mz = 3.0, m50 = 0.5, mq = 2, C2 = 0.8 above the tip
-and the window truncated at -30 <= z' <= 30 and at the sounding limits (p. 29).
+and the window truncated at -30 <= z' <= 30 and at the sounding limits (p. 30).
+Absolute distance in Eq. (5) is assumed for decay on both sides of the tip.
 Expected values below are worked by hand, not taken from the module.
 """
 import math
@@ -123,3 +124,23 @@ def test_filter_refuses_a_window_without_samples():
     with pytest.raises(ValueError, match="sample"):
         boulanger_dejong_filtered_qc([0.0, 10.0], [10000.0, 10000.0], tip_depth_m=5.0,
                                      diameter_m=0.1)
+
+
+def test_open_pile_filter_uses_equivalent_diameter_and_gross_base_area():
+    # Lehane et al. (2020), p. 469 and Table 5. Are = 0.0784, d_eq = 0.28 m.
+    depth = np.linspace(0.0, 40.0, 4001)
+    qc = np.where(depth < 21.0, 5000.0, 25000.0)
+    cap = unified_axial_capacity(depth, qc, 10 * depth, outer_diameter_m=1.0,
+                                 inner_diameter_m=0.96, penetration_m=20.0,
+                                 plug_length_ratio=1.0, qp_method="filtered")
+    assert cap.qp_kpa == pytest.approx(5691.378, abs=0.001)
+    assert cap.base_kn == pytest.approx(669.570, abs=0.001)
+    assert cap.total_kn == pytest.approx(1696.903, abs=0.002)
+    assert "D sqrt(Are)" in cap.limits[1]
+
+
+def test_filter_window_source_and_asymmetric_weights():
+    doc = boulanger_dejong_filtered_qc.__doc__
+    assert "p. 30" in doc and "asymmetric" in doc
+    assert _w(-4, 1, 1) == pytest.approx(0.169312, abs=1e-6)
+    assert _w(4, 1, 1) == pytest.approx(0.5)

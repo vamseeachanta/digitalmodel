@@ -18871,7 +18871,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: parametric/refresh.py
-    file_sha256: 2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657
+    file_sha256: 64efc733d8df543750506a38e10e7f397b78e2a26ced74e6519f7403f6ecb9d9
   - path: *aa14d8977f7
     symbol: router
     line: 34
@@ -59185,7 +59185,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/mudmat_vhm.py
   symbol: evaluate_case
-  line: 473
+  line: 508
   families:
   - *a07dc977c19
   disposition: needs_review

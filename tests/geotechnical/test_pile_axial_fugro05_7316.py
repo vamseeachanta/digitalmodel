@@ -79,6 +79,7 @@ def test_uniform_profile_closed_pile_matches_the_closed_form_integral():
     assert cap.total_kn == pytest.approx(cap.shaft_kn + cap.base_kn, rel=1e-12)
     assert cap.area_ratio == 1.0 and cap.qc_avg_kpa == pytest.approx(10000.0, rel=1e-12)
     assert cap.source == SOURCE
+    assert "Gandina (2018), Table 2.2" in cap.limits[2]
 
 
 def test_tension_has_no_base_and_uses_eq_8():

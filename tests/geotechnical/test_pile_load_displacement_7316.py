@@ -239,3 +239,11 @@ def test_head_load_accepts_numpy_integers():
     answer = head_displacement_at_load(result, np.int32(9000))
     assert answer["status"] == "established"
     assert math.isclose(answer["head_load_kn"], 9000.0, rel_tol=1e-9)
+
+
+def test_yield_inside_the_first_element_matches_the_plastic_top_solution():
+    # At 360 kN the yielded length is 0.246745 m, less than one 0.5 m element.
+    answer = head_displacement_at_load(_compressible_sand_pile(0.5), 360.0)
+    assert answer["status"] == "established"
+    expected = _closed_form_plastic_top_head_displacement(360.0)
+    assert answer["head_displacement_m"] == pytest.approx(expected, rel=2e-4)
