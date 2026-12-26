@@ -401,10 +401,8 @@ def cylindrical_tank_geometry(
     ``D = (4 V / (pi (L/D)))^(1/3)``; wetted surface (shell + 2 flat ends)
     ``A = pi D L + pi D^2 / 2``.
     """
-    if gross_volume_m3 <= 0.0:
-        raise ValueError("gross_volume_m3 must be positive")
-    if length_to_diameter <= 0.0:
-        raise ValueError("length_to_diameter must be positive")
+    _require_finite("gross_volume_m3", gross_volume_m3)
+    _require_finite("length_to_diameter", length_to_diameter)
     diameter = (4.0 * gross_volume_m3 / (math.pi * length_to_diameter)) ** (1.0 / 3.0)
     length = length_to_diameter * diameter
     area = math.pi * diameter * length + math.pi * diameter**2 / 2.0
@@ -476,8 +474,7 @@ def size_fuel_chain_voyage(
     iteration as the single-passage sizing: lost BOG grows the required
     fuel, which grows the tank, which grows the heat leak.
     """
-    if fuel_margin_fraction < 0.0:
-        raise ValueError("fuel_margin_fraction must be non-negative")
+    _require_finite("fuel_margin_fraction", fuel_margin_fraction, allow_zero=True)
     if not legs:
         raise ValueError("voyage profile needs at least one leg")
     if not any(isinstance(leg, SeaLeg) for leg in legs):

@@ -6,12 +6,21 @@ and API SPEC 16F riser running equipment requirements.
 
 from __future__ import annotations
 
+import math
+
 from digitalmodel.common import validate as _v
 
 # ---------------------------------------------------------------------------
 # Default margins (industry practice)
 # ---------------------------------------------------------------------------
 DEFAULT_MARGIN_M: float = 1.5  # [m] default spacing margin for tool passage
+
+
+def _finite_result(value: float, name: str) -> float:
+    """Refuse a result that left the float range although every input was finite."""
+    if not math.isfinite(value):
+        raise ValueError(f"{name} is not finite: the inputs overflow the float range")
+    return value
 
 
 def annular_clearance_mm(
@@ -36,8 +45,8 @@ def annular_clearance_mm(
     float
         Radial annular clearance [mm].
     """
-    _v.positive("riser_id_mm", riser_id_mm)
-    _v.positive("tool_od_mm", tool_od_mm)
+    riser_id_mm = _v.positive("riser_id_mm", riser_id_mm)
+    tool_od_mm = _v.positive("tool_od_mm", tool_od_mm)
     return (riser_id_mm - tool_od_mm) / 2.0
 
 
@@ -61,9 +70,9 @@ def minimum_riser_id_required(
     float
         Minimum required riser internal diameter [mm].
     """
-    _v.positive("tool_od_mm", tool_od_mm)
-    _v.non_negative("clearance_mm", clearance_mm)
-    return tool_od_mm + 2.0 * clearance_mm
+    tool_od_mm = _v.positive("tool_od_mm", tool_od_mm)
+    clearance_mm = _v.non_negative("clearance_mm", clearance_mm)
+    return _finite_result(tool_od_mm + 2.0 * clearance_mm, "minimum riser ID")
 
 
 def spacing_requirement_m(
@@ -91,7 +100,7 @@ def spacing_requirement_m(
     float
         Required spacing between connectors [m].
     """
-    for name, value in (("connector_length_m", connector_length_m),
-                        ("tool_length_m", tool_length_m), ("margin_m", margin_m)):
-        _v.non_negative(name, value)
-    return connector_length_m + tool_length_m + margin_m
+    connector_length_m = _v.non_negative("connector_length_m", connector_length_m)
+    tool_length_m = _v.non_negative("tool_length_m", tool_length_m)
+    margin_m = _v.non_negative("margin_m", margin_m)
+    return _finite_result(connector_length_m + tool_length_m + margin_m, "spacing requirement")

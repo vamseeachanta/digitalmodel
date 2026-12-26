@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: public API inventory, one synthetic box tank worked by hand from sounding to GM loss, a sounding and an ullage calibration of the same tank, a qualified trim/list correction table, a breadth sweep of the free-surface moment and the recorded refusals. The code review found no defect that changes a result; one open finding (numeric strings accepted at the public API) is recorded.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

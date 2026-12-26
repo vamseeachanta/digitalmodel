@@ -86,7 +86,7 @@ def test_complete_bundle_and_reference_differences(packaging, tmp_path):
     assert differences["difference_count"] == len(differences["differences"])
     assert differences["difference_count"] > 0
     assert differences["reference_compatible"] is False
-    assert differences["schema_version"] == 3
+    assert differences["schema_version"] == 4
     assert differences["representation_rule"] == packaging._representation_rule()
     assert differences["representation_rule"]["waives_difference"] is False
     counts = differences["value_or_type_representation_counts"]
@@ -239,7 +239,7 @@ def test_missing_mapping_container_and_present_empty_mapping_share_disclosed_lea
     present_empty_mapping = list(packaging._differences(reference, {"Section": {}}))
     assert absent_container == present_empty_mapping
     assert absent_container == [{
-        "path": "/Section/Value", "kind": "missing_key",
+        "path": "/Section/Value", "kind": "missing_key", "member_class": "unclassified",
         "reference_present": True, "candidate_present": False,
         "reference_value_sha256": packaging._value_hash(1),
         "candidate_value_sha256": packaging._value_hash(None, present=False),
@@ -278,7 +278,7 @@ def test_missing_list_mapping_member_hashes_whole_member(
 def test_missing_mapping_key_with_list_hashes_whole_value(packaging):
     difference, = list(packaging._differences({"Lines": [{"Name": "A"}]}, {}))
     assert difference == {
-        "path": "/Lines", "kind": "missing_key",
+        "path": "/Lines", "kind": "missing_key", "member_class": "unclassified",
         "reference_present": True, "candidate_present": False,
         "reference_value_sha256": packaging._value_hash([{"Name": "A"}]),
         "candidate_value_sha256": packaging._value_hash(None, present=False),
@@ -420,3 +420,64 @@ def test_representation_class_does_not_waive_difference(packaging):
     # Every row is still reported as a difference with distinct value hashes.
     assert all(row["reference_value_sha256"] != row["candidate_value_sha256"]
                for row in rows.values())
+
+
+@pytest.mark.parametrize("path", [
+    "/General/DefaultViewMode", "/General/DefaultViewSize", "/General/DefaultViewCentre",
+    "/General/DefaultViewAzimuth", "/General/DefaultViewElevation",
+    "/Lines/0/ContactPen", "/Lines/0/DrawNodesAsDiscs", "/Lines/3/DrawShadedNodesAsSpheres",
+])
+@pytest.mark.parametrize("side", ["reference", "candidate"])
+def test_missing_drawing_key_is_display_only(packaging, path, side):
+    """Drawing keys from the OrcaFlex 'Drawing' data pages are reported, not blocking."""
+    key = path.rsplit("/", 1)[1]
+    if path.startswith("/Lines/"):
+        index = int(path.split("/")[2])
+        full = {"Lines": [{} for _ in range(4)]}
+        full["Lines"][index][key] = 1
+        empty = {"Lines": [{} for _ in range(4)]}
+    else:
+        full, empty = {"General": {key: 1}}, {"General": {}}
+    args = (full, empty) if side == "reference" else (empty, full)
+    row, = list(packaging._differences(*args))
+    assert row["path"] == path
+    assert row["kind"] == "missing_key"
+    assert row["member_class"] == "display_only"
+    assert row["reference_value_sha256"] != row["candidate_value_sha256"]
+
+
+@pytest.mark.parametrize("reference,candidate,path", [
+    # Physical input (wind speed profile with height): never display-only.
+    ({"Environment": {"VerticalWindVariationFactor": None}}, {"Environment": {}},
+     "/Environment/VerticalWindVariationFactor"),
+    # Near-miss names, wrong section, nesting and list members stay unclassified.
+    ({"General": {"DefaultViewAzimuthX": 1}}, {"General": {}}, "/General/DefaultViewAzimuthX"),
+    ({"Environment": {"DefaultViewMode": 1}}, {"Environment": {}},
+     "/Environment/DefaultViewMode"),
+    ({"Lines": [{"ContactPenX": 1}]}, {"Lines": [{}]}, "/Lines/0/ContactPenX"),
+    ({"Lines": {"x": {"ContactPen": 1}}}, {"Lines": {"x": {}}}, "/Lines/x/ContactPen"),
+    ({"General": {"ContactPen": 1}}, {"General": {}}, "/General/ContactPen"),
+    ({"Lines": [{"ContactPen": 1}]}, {"Lines": []}, "/Lines/0"),
+])
+def test_other_missing_members_stay_unclassified(packaging, reference, candidate, path):
+    row, = list(packaging._differences(reference, candidate))
+    assert row["path"] == path
+    assert row["member_class"] == "unclassified"
+
+
+def test_reference_rerun_counts_and_residuals(packaging, tmp_path):
+    """Offline re-run against C07: only the wind profile factor is left unexplained."""
+    root = packaging.prepare_bundle(tmp_path / "output").parent
+    report = json.loads((root / "reference-differences.json").read_text())
+    assert report["schema_version"] == 4
+    assert report["difference_count"] == 56
+    assert report["value_or_type_representation_counts"] == {
+        "equal_numeric_value": 39, "boolean_yes_no_spelling": 7,
+        "null_empty_string": 1, "unclassified": 0}
+    assert report["missing_member_count"] == 9
+    assert report["missing_member_class_counts"] == {"display_only": 8, "unclassified": 1}
+    assert report["missing_member_rule"] == packaging._missing_member_rule()
+    assert report["missing_member_rule"]["waives_difference"] is False
+    assert report["residual_unclassified_paths"] == ["/Environment/VerticalWindVariationFactor"]
+    assert report["reference_compatible"] is False
+    assert report["engineering_parity"] is False

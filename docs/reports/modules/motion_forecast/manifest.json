@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "03b9cbdf24f622dae46bd15d4a858a1eb158e429e24f86a17f0d0dc202129d0b",
     "changes.json": "9a856576ec679b8c9e2a559ee9ece24f50d121e6cd252b208d04a34ab183a002",
-    "index.html": "1eff4b87c7d56487475e445d7e6179e20fff13a9e03738f34f42dc4700f09077",
+    "index.html": "8f59b75c298208b2f39e6a53cd81f1cd0b3b3b736c7c72239b52bd26c5d0c1dc",
     "results.json": "d0b4babaeda468c7223ec9c895f25aa94a175afb372b497502f143742e38b36b"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -19,7 +19,7 @@
     "src/digitalmodel/motion_forecast/criteria_defaults.yml": "0a38ddc3b4822c2b7a198761e414e3740dbdb7f49d70dd490e4ad50b9174f564",
     "src/digitalmodel/motion_forecast/decision.py": "2dedca1cddbe6998d9967ae26b65a424b22fa2529f73a0c4e45956ff6df9d440",
     "src/digitalmodel/motion_forecast/derived.py": "13782153b56623a2f0b022b3902fce4d2ffdc4cf76dffd501fecf31d81250be8",
-    "src/digitalmodel/motion_forecast/docs/agent-pack.md": "2eed3e5f4b2bfe0f0bda0532cd15ff5596ee54cbebaac6d1d527355f81cc5df0",
+    "src/digitalmodel/motion_forecast/docs/agent-pack.md": "ca944096895a973cf70e4a285b9ef42fd130a87ae901c12b042f49aec9de9967",
     "src/digitalmodel/motion_forecast/models.py": "b78cd45b2944b0eef2528afb559a73fb6227af6a4f58e6209be3224f20b3d8e6",
     "src/digitalmodel/motion_forecast/rao_adapter.py": "de33b0bbd25340f4d880f5f2a2361f3edc4ea99661fe0b65ee07fe671b33995e",
     "src/digitalmodel/motion_forecast/reconstruct.py": "d7bb8cd12285812875b84c5b3a4051f3643f36e7e536293d56deb1b3bcfa0cde",

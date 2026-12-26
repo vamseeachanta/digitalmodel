@@ -305,3 +305,35 @@ class TestEstimateCapexValidation:
                 water_depth=900,
                 tieback_distance_km=-3.0,
             )
+
+
+# ---------------------------------------------------------------------------
+# #7936: tieback CAPEX does not depend on water depth
+# ---------------------------------------------------------------------------
+
+class TestTiebackDepthIndependence:
+    @pytest.mark.parametrize("depth", [100.0, 1500.0, 1500.0 + 1e-9, 3000.0])
+    def test_tieback_capex_same_at_every_depth(self, depth):
+        ref = estimate_capex(HostType.SUBSEA_TIEBACK, 100_000, 1500.0, 15.0)
+        est = estimate_capex(HostType.SUBSEA_TIEBACK, 100_000, depth, 15.0)
+        assert (est.low_usd_bn, est.base_usd_bn, est.high_usd_bn) == (0.3, 0.6, 0.85)
+        assert (est.low_usd_bn, est.base_usd_bn, est.high_usd_bn) == (
+            ref.low_usd_bn, ref.base_usd_bn, ref.high_usd_bn,
+        )
+
+    def test_tieback_basis_says_depth_not_applied(self):
+        est = estimate_capex(HostType.SUBSEA_TIEBACK, 100_000, 3000.0, 15.0)
+        assert "depth not applied" in est.basis
+
+    def test_depth_scale_refuses_tieback(self):
+        from digitalmodel.field_development.capex_estimator import _depth_scale
+
+        with pytest.raises(ValueError, match="does not depend on water depth"):
+            _depth_scale(3000.0, HostType.SUBSEA_TIEBACK)
+
+    def test_depth_scale_unchanged_for_hosts(self):
+        from digitalmodel.field_development.capex_estimator import _depth_scale
+
+        assert _depth_scale(1500.0, HostType.SPAR) == 1.0
+        # 1 + (2500 - 1500) * 0.00015 = 1.15
+        assert _depth_scale(2500.0, HostType.SPAR) == pytest.approx(1.15, rel=1e-12)

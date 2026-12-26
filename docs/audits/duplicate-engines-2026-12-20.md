@@ -207,3 +207,30 @@ Table 8. Findings left open in the six new groups, with the reason and the evide
 | `structural.fatigue.sn_curves.ThicknessCorrection.apply_thickness_effect` | DNV class exponent, else 0.25 | credit for non-DNV curves | 10 mm, k 0.25: life x1.99 (unsafe); now no credit |
 
 Table 9. The four thickness-correction members, run on 50 thicknesses from 5 mm to 100 mm with k 0.20 and 0.25. With the same exponent all four now give a stress factor of max((t/25)^k, 1), the DNV-RP-C203 (October 2011) Sec. 2.4.3 form. The exponent defaults differ, and each member states its own default. No committed example uses a non-DNV curve below 25 mm, so no published number changes. Test: `tests/structural/test_duplicate_engines_fatigue_spectra.py::test_thickness_correction_members_give_the_same_stress_factor`.
+
+## Spectral fatigue (#5433, family D5 of #4949)
+
+| Method | Members | Largest relative difference |
+|---|---|---|
+| Narrow band, one slope | `fatigue.spectral_fatigue.narrow_band_damage` (reference), `structural.fatigue.frequency_domain.NarrowBandMethod`, `SingleMomentMethod`, `structural.spectral_fatigue.narrow_band_damage` (moments in Hz, N = T/Tz) | 2.3e-15 |
+| Narrow band, DNV-D two slopes | `subsea.viv_analysis.measured_damage.narrow_band_damage_rate` (incomplete gamma functions), `NarrowBandMethod` on the same two-slope curve | 1.3e-14 |
+| Dirlik (1985) | `fatigue.spectral_fatigue.dirlik_damage`, `DirlikMethod` | 1.1e-15 |
+| Benasciutti-Tovo BT2 | `fatigue.spectral_fatigue.benasciutti_tovo_damage`, `TovoBenasciuttiMethod` | 7.2e-16 |
+
+Table 10. Spectral fatigue members compared on 50 cases (10 stress PSDs with irregularity factor α2 from 0.56 to 0.997, times the slopes 3, 3.5, 4, 4.38 and 5 with log10(a) 12.164). The two-slope check uses 5 RMS stresses from 0.5 MPa to 200 MPa.
+
+All members of each method agree to floating-point precision, so no member is corrected. Wirsching-Light has one member, `fatigue.spectral_fatigue.wirsching_light_damage`, so it has no comparison. Test: `tests/structural/test_duplicate_engines_spectral_fatigue.py`. It also checks that neither wide-band method exceeds the narrow-band damage. Families D6 (S-N fitting), D7 (critical plane) and D8 (plotting) are still to be compared.
+
+## Miner sum (#5433, family D2 of #4949)
+
+| Member | S-N curve object | Largest relative difference |
+|---|---|---|
+| `fatigue.damage.miner_damage` (reference) | pyLife `WoehlerCurve`, knee at (N0, S0) | 0 |
+| `fatigue.histogram_rebin.histogram_damage` (k = 0.5) | (log a1, m1, log a2, m2) | 7.8e-15 |
+| `structural.fatigue.damage_accumulation.LinearDamageAccumulation` | `PowerLawSNCurve`, `BilinearSNCurve`, `analysis.MultislopeSNCurve` | 6.7e-15 |
+| `fatigue.fatg.fatg_sea_state_damage` | one slope, nine block-heading bins | below 1e-9 |
+| `fatigue.fatigue_margin.rainflow_miner_damage` (no mean correction) | one slope, its own rainflow cycles | below 1e-9 |
+
+Table 11. Linear Miner sums compared on 50 cases: 10 stress-range histograms (1 to 40 bins, 0.5 MPa to 400 MPa, several straddling the knee) times 5 curves: single slopes m = 3, 4 and 5 with log a 12.164, and the DNV-RP-C203 (October 2011) Table 2-1 two-slope curves D and F in air. FATG and the rainflow member run on 3 and 2 slopes against their own bins. The FATG and rainflow members agree within the test tolerance of 1e-9. With the same curve all members agree, so no member is corrected.
+
+Two curve conventions differ, and each states its own. `PowerLawSNCurve` with one slope caps life at `cutoff_cycles` (default 1e7) above the fatigue limit; with the default cap the damage in these cases is up to 6.7e4 times the uncapped sum, on the side of shorter life. `BilinearSNCurve` places the slope change at `transition_cycles`; with 1e7 in place of the knee N0 (1.0023e7 for curve D) the damage is up to 9.5e-7 relative higher, also on the side of shorter life. The comparison passes N0 and an infinite cap. `ModifiedMinersRule` and `NonlinearDamageAccumulation` are not linear sums and are not in this family. Test: `tests/structural/test_duplicate_engines_miner_sum.py`.

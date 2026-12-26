@@ -42,10 +42,10 @@
       "source": "src/digitalmodel/subsea/trees/flow_capacity.py"
     },
     {
-      "inputs": "Absolute pressure/drop (psi), rate (U.S. gal/min), effective Cv, specific gravity, travel, trim, rangeability, recovery/fluid factors",
-      "interface": "liquid_critical_drop; trim_cv; valve_pressure_drop; series_pressure_drop; liquid_choke_flow; ChokeFlow",
-      "limits": "INSPECTED ONLY. The liquid screen assumes no attached fittings. Factors require qualification. No gas, flashing, viscosity correction or installed-network solution.",
-      "outputs": "Critical drop, valve/series loss (psi), effective Cv, liquid rate (U.S. gal/min), capped drop (psi) and regime",
+      "inputs": "Absolute pressure/drop (psi), rate (U.S. gal/min), effective Cv, specific gravity, travel, trim, rangeability, recovery/fluid factors, FLP, Fp, vapour and critical pressure",
+      "interface": "liquid_critical_drop; liquid_critical_drop_with_fittings; liquid_critical_pressure_ratio; trim_cv; valve_pressure_drop; series_pressure_drop; liquid_choke_flow; ChokeFlow",
+      "limits": "INSPECTED ONLY. Attached fittings enter only as supplied FLP and Fp. Factors require qualification. No gas, flashing, viscosity correction or installed-network solution.",
+      "outputs": "FF, critical drop, valve/series loss (psi), effective Cv, liquid rate (U.S. gal/min), capped drop (psi) and regime",
       "source": "src/digitalmodel/subsea/trees/pressure_control.py"
     },
     {

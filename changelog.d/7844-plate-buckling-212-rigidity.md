@@ -1,0 +1,1 @@
+- `structural/plate_capacity/PlateBuckling_212.py`: the seven elastic plate stresses divide by 12(1 − ν²) instead of multiplying by (1 − ν²); they were 17.2 % low at ν = 0.3 (#7844).
