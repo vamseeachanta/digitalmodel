@@ -23,6 +23,7 @@
         "citation_id": {"type": "string", "minLength": 1},
         "locator": {"type": "string", "minLength": 1},
         "series_file": {"type": "string", "minLength": 1},
+        "series_format": {"enum": ["isd_hourly_csv_gz", "gtmba_erddap_daily_wind"], "description": "optional; absent means isd_hourly_csv_gz (hourly time_utc, wspd_ms, wdir_deg); gtmba_erddap_daily_wind is a GTMBA ERDDAP daily wind CSV read by summarise_daily_wind_file"},
         "height_m": {"type": ["number", "null"], "exclusiveMinimum": 0},
         "height_status": {"type": "string", "minLength": 1},
         "averaging": {"type": "string", "minLength": 1},
