@@ -263,6 +263,26 @@ def _hole_stress_concentration(fn):
     return fn("ellipse", 20.0, 10.0, 90.0, 100.0)
 
 
+def _nonstructural_seismic_force(fn):
+    # Tool example: 100 kN flexible component at mid-height, ap 2.5, Rp 6, Ip 1.5, SDS 1.0 g.
+    return fn(100.0, 1.0, 2.5, 6.0, 1.5, 5.0, 10.0)
+
+
+def _equipment_pad_bearing_check(fn):
+    # Tool example: 200 kN skid on a 4 m x 3 m, 72 kN pad on IBC class 4 sand; the bearing entry is pinned.
+    return fn(
+        200.0,
+        (4.0, 3.0),
+        soil_class=4,
+        lateral_force_kn=40.0,
+        lateral_load="seismic",
+        sds=1.0,
+        force_height_m=1.5,
+        pad_weight_kn=72.0,
+        anchor_spacing_m=2.0,
+    )["bearing"]
+
+
 def _weld_preheat(fn):
     # C-Mn steel, CET 0.302, d 30 mm, Q 1.5 kJ/mm, HD 5 ml/100 g (EN 1011-2 method B, CET).
     composition = {"C": 0.15, "Mn": 1.40, "Cr": 0.05, "Mo": 0.02, "V": 0.01, "Ni": 0.10, "Cu": 0.10, "Si": 0.30}
@@ -312,24 +332,12 @@ def _critical_power_capacity_screen(fn):
     return fn(1350.0, "N+1", [500.0] * 4, {"ambient": 0.95})
 
 
-def _nonstructural_seismic_force(fn):
-    # Tool example: 100 kN flexible component at mid-height, ap 2.5, Rp 6, Ip 1.5, SDS 1.0 g.
-    return fn(100.0, 1.0, 2.5, 6.0, 1.5, 5.0, 10.0)
 
-
-def _equipment_pad_bearing_check(fn):
-    # Tool example: 200 kN skid on a 4 m x 3 m, 72 kN pad on IBC class 4 sand; the bearing entry is pinned.
-    return fn(
-        200.0,
-        (4.0, 3.0),
-        soil_class=4,
-        lateral_force_kn=40.0,
-        lateral_load="seismic",
-        sds=1.0,
-        force_height_m=1.5,
-        pad_weight_kn=72.0,
-        anchor_spacing_m=2.0,
-    )["bearing"]
+def _box_hydro_coefficients(fn):
+    # Tool example, golden case 1: 6 x 4 x 0.5 m solid box; the heave added mass.
+    result = fn(weight_air_te=6.0, weight_water_te=5.2, length_m=6.0, width_m=4.0,
+                height_m=0.5, perforation_pct=0.0, xg_m=0.0, yg_m=0.0, zg_m=0.25)
+    return result["added_mass"]["A"]
 
 
 CALLS = {
