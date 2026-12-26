@@ -4,8 +4,8 @@ Comparators are hand calculations from general methods; no standard value is
 involved.
 
 1. Pipe wall under tension T and moment M, no pressure: the axial stress at
-   the outer fibre is T/A + M*ro/I and von Mises equals |axial|, so the
-   maximum tension is T = A*(sigma_allow - M*ro/I). Pipe OD 0.24765 m,
+   the two outer fibres is T/A +/- M*ro/I. The upper force bound is
+   A*(sigma_allow - |M|*ro/I). Pipe OD 0.24765 m,
    WT 0.034925 m: A = pi/4*(OD^2 - ID^2) = 0.0233402 m^2,
    I = pi/64*(OD^4 - ID^4) = 1.35582e-4 m^4; sigma_allow = 0.666*552 MPa.
 2. Bilinear curve E 200 GPa, f_y 400 MPa, hardening 2 GPa. The 0.2 % offset
@@ -19,6 +19,9 @@ involved.
 """
 
 import math
+import runpy
+import shutil
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -76,13 +79,80 @@ def test_maximum_tension_uses_full_bending_stress(analyzer, moment, tension_hand
     assert t_neg == pytest.approx(-AREA * (SIGMA_ALLOW - sigma_b), rel=1e-9)
 
 
-@pytest.mark.parametrize("moment", [0.0, 1.0e5, 4.6e5])
+def _fibre_utilizations(analyzer, force, moment):
+    # The combined-stress API evaluates one signed fibre per call.
+    return [
+        analyzer.calculate_combined_stress(
+            LoadingCondition(axial_force=force, bending_moment=m)
+        )["von_mises"] / SIGMA_ALLOW
+        for m in (moment, -moment)
+    ]
+
+
+@pytest.mark.parametrize("moment", [0.0, 1.0e5, -1.0e5, 3.6e5])
 def test_maximum_tension_round_trip_reaches_allowable(analyzer, moment):
-    t_pos, _ = analyzer.calculate_maximum_tension(moment)
-    result = analyzer.calculate_combined_stress(
-        LoadingCondition(axial_force=t_pos, bending_moment=moment)
-    )
-    assert result["von_mises"] / SIGMA_ALLOW == pytest.approx(1.0, rel=1e-9)
+    upper, lower = analyzer.calculate_maximum_tension(moment)
+    assert lower <= upper
+    for force in (lower, upper):
+        assert max(_fibre_utilizations(analyzer, force, moment)) == pytest.approx(1.0, rel=1e-9)
+
+
+@pytest.mark.parametrize(("factor", "hand_limit"), [(1.0, 402539.21), (0.8, 322031.37)])
+def test_pure_bending_separates_feasible_and_empty_intervals(analyzer, factor, hand_limit):
+    analyzer.set_design_factors(design_case_factor=factor)
+    limit = (0.666 * factor * 552e6) * (INERTIA / (OD / 2))
+    assert limit == pytest.approx(hand_limit, abs=0.005)
+    for sign in (1, -1):
+        assert analyzer.calculate_maximum_tension(sign * limit) == (0.0, 0.0)
+        upper, lower = analyzer.calculate_maximum_tension(sign * math.nextafter(limit, math.inf))
+        assert upper < 0 < lower
+
+
+@pytest.mark.parametrize("moment", [math.nan, math.inf, -math.inf, True, np.bool_(False),
+                                    "100000", 1j, np.complex128(100000 + 2j)])
+def test_refuse_invalid_moment_before_conversion(analyzer, moment):
+    with pytest.raises(ValueError, match="bending_moment"):
+        analyzer.calculate_maximum_tension(moment)
+    with pytest.raises(ValueError, match="moment"):
+        analyzer.generate_interaction_envelope([0, 460000, moment])
+
+
+@pytest.mark.parametrize("factor", [1.0, 0.5])
+def test_envelope_ends_at_pure_bending(analyzer, factor):
+    analyzer.set_design_factors(design_case_factor=factor)
+    limit_knm = factor * SIGMA_ALLOW * INERTIA / (OD / 2) / 1000
+    env = analyzer.generate_interaction_envelope([0, 100000, -420000, 460000])
+    for side in ("positive_envelope", "negative_envelope"):
+        assert env[side]["moments"] == pytest.approx([0, 100, limit_knm])
+        assert env[side]["tensions"][-1] == 0.0
+    assert min(env["moments"]) == pytest.approx(-limit_knm)
+    assert max(env["moments"]) == pytest.approx(limit_knm)
+    for moment, force in zip(env["moments"], env["tensions"], strict=True):
+        assert _worst_fibre_ratio(force * 1000, moment * 1000) == pytest.approx(factor)
+
+
+@pytest.mark.parametrize(("script", "entry", "overloads"), [
+    ("simple_demo.py", "main", 1),
+    ("stress_analysis_demo.py", "demonstrate_vm_stress_analysis", 1),
+    ("vm_stress_example.py", "main", 2),
+])
+def test_demos_flag_infeasible_moments(script, entry, overloads, tmp_path, monkeypatch, capsys):
+    import matplotlib.pyplot as plt
+
+    # Keep example plot output and the simple demo's path changes local.
+    source = Path(__file__).resolve().parents[3] / "examples/domains/stress/stress_examples"
+    target = tmp_path / "domains/stress/stress_examples"
+    target.mkdir(parents=True)
+    shutil.copy(source / script, target)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setattr(plt, "show", lambda: None)
+    before = set(plt.get_fignums())
+    try:
+        runpy.run_path(str(target / script))[entry]()
+        assert capsys.readouterr().out.count("No admissible axial force") == overloads
+    finally:
+        for number in set(plt.get_fignums()) - before:
+            plt.close(number)
 
 
 def _bilinear_curve():
@@ -244,9 +314,16 @@ def test_compression_root_hand_values(analyzer, moment, compression_hand):
     assert t_neg == pytest.approx(compression_hand, rel=1e-5)
 
 
-def test_no_axial_force_admissible_beyond_bending_limit(analyzer):
+@pytest.mark.parametrize("moment", [4.6e5, -4.6e5])
+def test_no_axial_force_admissible_beyond_bending_limit(analyzer, moment):
     # sigma_b = 4.6e5*ro/I = 420.1 MPa > 367.6 MPa allowable
-    t_pos, t_neg = analyzer.calculate_maximum_tension(4.6e5)
+    t_pos, t_neg = analyzer.calculate_maximum_tension(moment)
+    assert t_pos < 0 < t_neg
+    # At either reversed bound the opposite fibre reaches 2*|M|/M_limit - 1.
+    for force in (t_pos, t_neg):
+        assert sorted(_fibre_utilizations(analyzer, force, moment)) == pytest.approx(
+            [1.0, 1.28549165]
+        )
     assert t_pos == pytest.approx(-1.22485e6, rel=1e-5)
     assert t_neg == pytest.approx(1.22485e6, rel=1e-5)
 

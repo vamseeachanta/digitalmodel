@@ -63,9 +63,9 @@ def _library_air_preset(
 ) -> Dict:
     """Bilinear preset from :mod:`digitalmodel.fatigue.sn_library` (#6317).
 
-    Both segments and the knee come from the catalogue record, so the two
-    segments meet at the knee. The infinite-life stress is either given or
-    taken on the second segment at ``cutoff_cycles``.
+    The first segment defines the knee stress. Rounded catalogue intercepts
+    can leave a small jump in cycles there. Preserve both intercepts. The
+    infinite-life stress is given or taken on segment two at ``cutoff_cycles``.
     """
     rec = _sn_library.get_library_curve(curve_id)
     if cutoff_cycles is not None:
@@ -133,7 +133,11 @@ class SNCurve:
             # edition Table 5.5.1-1 curve WJ: no fatigue limit is stated.
             "API_WJ_in_air": _library_air_preset(
                 "API-RP-2A:WJ:air", endurance_limit=0.0,
-                description="API WJ curve in air, API RP 2A-WSD 21st edition Table 5.5.1-1",
+                description=(
+                    "API WJ curve in air, API RP 2A-WSD 21st edition Table 5.5.1-1. "
+                    "Rounded catalogue intercepts give about 9,923,541 cycles just "
+                    "below the knee (67.0914 MPa), 0.76% below the 10,000,000 cycles at it."
+                ),
             ),
             # EN 1993-1-9 detail category 80: m = 3 to the knee at 5e6, m = 5
             # to the cut-off limit at 1e8 cycles (clause 7.1), below which the
@@ -167,7 +171,7 @@ class SNCurve:
         if stress_range <= self.parameters.get('endurance_limit', 0):
             return float('inf')
         
-        # Calculate threshold stress
+        # Switch at the knee stress of the first segment, retaining catalogue rounding.
         N_threshold = self.parameters['threshold_cycles']
         S_threshold = 10 ** ((self.parameters['log_a1'] - np.log10(N_threshold)) / self.parameters['m1'])
         

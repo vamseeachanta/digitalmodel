@@ -7,4 +7,7 @@
   the line E*(strain - 0.002), interpolates the crossing and is None when no
   samples bracket it; the strain-driven plasticity solver no longer adds
   plastic strain to the applied total strain, and its last history entry
-  equals the applied strain exactly.
+  equals the applied strain exactly. The envelope ends at zero axial force
+  at the pure-bending limit (±402.539 kN·m in the example). The demos flag
+  empty intervals. Both the solver and the plot reject nonfinite, boolean,
+  text and complex moments.

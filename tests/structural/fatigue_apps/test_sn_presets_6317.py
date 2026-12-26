@@ -1,4 +1,4 @@
-"""Issue #6317: API_WJ_in_air and Eurocode3_80 presets meet at their own knee.
+"""Issue #6317: API_WJ_in_air and Eurocode3_80 presets use rounded catalogue intercepts.
 
 Comparators, worked by hand:
 
@@ -14,7 +14,7 @@ Comparators, worked by hand:
   58.94*(5e6/1e8)**(1/5) = 32.37 MPa. At 80 MPa, N = 2.000e6.
 """
 
-from math import inf, log10
+from math import inf, log10, nextafter
 
 import pytest
 
@@ -28,17 +28,22 @@ def knee_jump(curve):
     return s_knee, n2 / p["threshold_cycles"]
 
 
-def test_api_wj_preset_meets_at_knee():
+def test_api_wj_preset_documents_rounded_knee():
     curve = SNCurve("API_WJ_in_air")
     s_knee, ratio = knee_jump(curve)
     assert s_knee == pytest.approx(67.09, abs=0.01)
-    # Table constants are rounded to two decimals: 0.8 % at the knee.
-    assert ratio == pytest.approx(1.0, abs=0.01)
+    # 10**(16.13 - 5*(12.48 - 7)/3) gives the low-stress limit.
+    assert curve.calculate_cycles_to_failure(nextafter(s_knee, 0)) == pytest.approx(
+        9_923_541, abs=0.5
+    )
+    assert curve.calculate_cycles_to_failure(s_knee) == pytest.approx(10_000_000)
+    assert 100 * (1 - ratio) == pytest.approx(0.76459, abs=1e-5)
+    assert "0.76%" in curve.parameters["description"]
     assert curve.calculate_cycles_to_failure(100.0) == pytest.approx(3.020e6, rel=1e-3)
     assert curve.calculate_cycles_to_failure(30.0) == pytest.approx(5.551e8, rel=1e-3)
 
 
-def test_eurocode3_cat80_preset_meets_at_knee():
+def test_eurocode3_cat80_preset_rounded_knee():
     curve = SNCurve("Eurocode3_80")
     p = curve.parameters
     assert p["log_a1"] == pytest.approx(3 * log10(80) + log10(2e6), abs=5e-4)
