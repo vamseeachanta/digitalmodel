@@ -46,6 +46,13 @@
 # fraction (data_validator.py:323), and effect-size, correlation and p-value
 # classification (sensitivity_analysis.py, statistical_analysis.py); none compares a
 # response with an engineering limit.
+# modular_generator also excludes schema and router input checks (matrix symmetry in
+# schema/generic.py:292, schema/fowt.py:209, routers/fowt_router.py:50; the blade tip
+# station in schema/beam_blade.py:155; the seabed position in schema/root.py:247;
+# wave phase in schema/wave_drift.py:76), iteration caps (schema/campaign.py:403,
+# :593), the segment boundary snap (builders/riser_lines_builder.py:189), the axis
+# offset input check (slay_probe.py:87) and node and station searches in
+# slay_readback.py; none compares a response with a limit.
 schema_version: 1
 search_command: >-
   grep -rnE "(<=|>=| < | > ).*(tol|tolerance|limit|allowable|threshold|criteri)|(tol|tolerance|limit|allowable|threshold)[a-z_]* *(<=|>=|<|>)"
@@ -78,6 +85,7 @@ packages:
       - src/digitalmodel/solvers/orcaflex/utils
       - src/digitalmodel/solvers/orcaflex/reporting
       - src/digitalmodel/solvers/orcaflex/results_analysis
+      - src/digitalmodel/solvers/orcaflex/modular_generator
   - path: src/digitalmodel/hydrodynamics/diffraction
     status: not-yet-enumerated
   - path: src/digitalmodel/solvers/openfoam
@@ -402,3 +410,20 @@ rows:
       mean, line 94; also lines 916, 953)
     class: gap
     follow_up: 8425
+  - module: src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py
+    line: 468
+    operator: "tension_value > capacity_kn gives FAIL (tensioner capacity check, kN)"
+    class: signed-by-design
+    reason: >-
+      The applied tension is positive by its field constraint (gt=0) and is checked
+      against a positive capacity; only a tension above capacity fails, so the
+      signed comparison is the magnitude comparison.
+  - module: src/digitalmodel/solvers/orcaflex/modular_generator/slay_probe.py
+    line: 249
+    operator: >-
+      abs(lift_off_arc - reference) <= 5 + 1e-12 and abs(departure_angle - reference)
+      <= 3 + 1e-12 (local absolute residuals against Table B, line 251); the wire
+      length band, End A reaction, S1 conformity and grounded tension rows
+      (lines 244-253) are signed bounds
+    class: gap
+    follow_up: 8429

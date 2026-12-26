@@ -272,3 +272,19 @@ def test_orcaflex_results_analysis_is_enumerated(register):
         line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
         assert comparison in line, (row, line)
         assert row["class"] == cls, row
+
+
+def test_orcaflex_modular_generator_is_enumerated(register):
+    """The tensioner capacity check and the S-lay Table B checks have rows (part of #2122)."""
+    sub = "src/digitalmodel/solvers/orcaflex/modular_generator"
+    assert sub in enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    expected = {
+        "schema/equipment.py": ("self.tension_value > self.capacity_kn", "signed-by-design"),
+        "slay_probe.py": ('abs(lift_off_arc - reference["lift_off_arc"]) <= 5', "gap"),
+    }
+    for module, (comparison, cls) in expected.items():
+        row = rows[f"{sub}/{module}"]
+        line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert comparison in line, (row, line)
+        assert row["class"] == cls, row
