@@ -17,7 +17,8 @@ overflow checks; revision P fixes F14 in the pressure-design
 overflow checks; revision R adds the pipe flexibility
 screen and records findings F15 to F17; revision S fixes
 them in the leg-length checks; revision U clears a
-network-solver contradiction in `NOT_EVALUATED`. All inputs are
+network-solver contradiction in `NOT_EVALUATED`; revision V
+re-exports the flexibility screen from the package. All inputs are
 synthetic; code values and physical validation are `NOT_EVALUATED`.
 
 ## Rebuild
