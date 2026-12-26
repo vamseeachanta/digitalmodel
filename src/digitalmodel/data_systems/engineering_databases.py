@@ -32,7 +32,7 @@ DATABASES = frozenset(
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
         "seabed_roughness", "seawater_properties", "marine_growth", "f110_friction_bounds",
         "f109_peak_load_coefficients", "f109_soil_friction",
-        "slwr_design_bases", "ttr_design_bases",
+        "slwr_design_bases", "ttr_design_bases", "pipe_soil_dynamic_stiffness",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -164,6 +164,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "seabed_roughness":
         if citation["table"] != "Table 3-1":
             raise CatalogueValidationError("seabed roughness citation table must be Table 3-1")
+    elif database == "pipe_soil_dynamic_stiffness":
+        _check_pipe_soil_stiffness_row(row, citation)
     elif database == "seawater_properties":
         _check_seawater_row(row, citation)
     elif database == "marine_growth":
@@ -216,6 +218,43 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         _check_ttr_design_basis(row)
     else:
         raise CatalogueValidationError("no engineering checks for database")
+
+
+_SOIL_STRENGTH = {
+    "sand": ("friction_angle_min_deg", "friction_angle_max_deg"),
+    "clay": ("undrained_shear_strength_min_kpa", "undrained_shear_strength_max_kpa"),
+}
+_F105_CLASSES = {
+    "sand": ("loose", "medium", "dense"),
+    "clay": ("very_soft", "soft", "firm", "stiff", "very_stiff", "hard"),
+}
+
+
+def _check_pipe_soil_stiffness_row(row: dict[str, Any], citation: dict[str, Any]) -> None:
+    """DNV-RP-F105 (2006) Tables 7-1/7-2 and 7-5/7-6: one strength measure per soil."""
+    tables = "Table 7-1 and Table 7-5" if row["soil"] == "sand" else "Table 7-2 and Table 7-6"
+    if row["status"] == "cited" and citation["table"] != tables:
+        raise CatalogueValidationError("pipe-soil citation tables do not match soil")
+    if not all(math.isfinite(v) for v in row.values() if isinstance(v, (int, float))):
+        raise CatalogueValidationError("pipe-soil values must be finite")
+    for soil, keys in _SOIL_STRENGTH.items():
+        values = [row[k] for k in keys]
+        if soil != row["soil"] and any(v is not None for v in values):
+            raise CatalogueValidationError(f"a {row['soil']} row carries no {soil} strength")
+    low, high = (row[k] for k in _SOIL_STRENGTH[row["soil"]])
+    if (low is None) != (row["soil_class"] == "very_soft") or (
+        (high is None) != (row["soil_class"] == "hard")
+    ):
+        raise CatalogueValidationError("open strength bound does not match soil class")
+    if low is not None and high is not None and not low < high:
+        raise CatalogueValidationError("strength range must have min below max")
+    for base in ("submerged_unit_weight", "void_ratio", "static_vertical_stiffness"):
+        unit = {"submerged_unit_weight": "_kn_m3", "void_ratio": "",
+                "static_vertical_stiffness": "_kn_m_m"}[base]
+        if row[f"{base}_min{unit}"] > row[f"{base}_max{unit}"]:
+            raise CatalogueValidationError(f"{base} range must have min at or below max")
+    if not row["cl_kn_m2_5"] < row["cv_kn_m2_5"]:
+        raise CatalogueValidationError("CL must be below CV, as in Tables 7-5 and 7-6")
 
 
 def _half_last_digit(value: float, significant: int) -> float:
@@ -791,6 +830,34 @@ def load_seabed_roughness(
     seabeds = [row["seabed"] for row in rows]
     if len(set(seabeds)) != len(seabeds):
         raise CatalogueValidationError("duplicate seabed class")
+    return rows
+
+
+def load_pipe_soil_dynamic_stiffness(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness catalogue (#7315).
+
+    Each soil needs all its classes in order so shared edges stay ambiguous.
+    Strength ranges must join end to end, and CV, CL and the static stiffness
+    must rise from class to class, as in Tables 7-1, 7-2, 7-5 and 7-6.
+    """
+    if not isinstance(directory, (str, Path)) or not directory:
+        raise CatalogueValidationError("directory must be a catalogue path")
+    if not isinstance(allow_synthetic, bool):
+        raise CatalogueValidationError("allow_synthetic must be a boolean")
+    rows = load_database("pipe_soil_dynamic_stiffness", directory, allow_synthetic=allow_synthetic)
+    for soil, (low_key, high_key) in _SOIL_STRENGTH.items():
+        group = [row for row in rows if row["soil"] == soil]
+        if tuple(row["soil_class"] for row in group) != _F105_CLASSES[soil]:
+            raise CatalogueValidationError(f"{soil} classes must follow F105 table order")
+        for weaker, stronger in zip(group, group[1:]):
+            if weaker[high_key] is None or weaker[high_key] != stronger[low_key]:
+                raise CatalogueValidationError(f"{soil} strength ranges must join end to end")
+            for key in ("cv_kn_m2_5", "cl_kn_m2_5", "static_vertical_stiffness_min_kn_m_m",
+                        "static_vertical_stiffness_max_kn_m_m"):
+                if not stronger[key] > weaker[key]:
+                    raise CatalogueValidationError(f"{soil} {key} must rise with strength")
     return rows
 
 
