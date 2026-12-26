@@ -24,8 +24,8 @@ and the absolute-stability weight margin, Sec. 3.6.2 Eqs. (3.38)-(3.39), by
 
 Pipe sections (caller values or ``catalogue_pipe_sections``), densities,
 coating thicknesses and the extreme-cycle peak loads are caller inputs to
-``expand_cases``. The soil friction coefficient is either a caller input (``friction_coefficients``, kept as ``not established``)
-or, with ``pipe_coating="concrete"``, the cited Sec. 3.4.6 catalogue value
+``expand_cases``. The soil friction coefficient is either a caller input
+(``friction_coefficients``, kept as ``not established``) or, with ``pipe_coating="concrete"``, the cited Sec. 3.4.6 catalogue value
 with its source; the soil ``sand_rock`` takes the sand and rock rows, which
 must agree.
 
