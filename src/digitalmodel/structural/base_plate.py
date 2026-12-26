@@ -4,6 +4,8 @@ Method of AISC Manual of Steel Construction, ASD 9th ed. (1989), column base
 plates (pp. 3-106 to 3-110), with the allowables of AISC ASD 9th ed. chapters
 D, F and J. Any consistent units (e.g. kN and m, or N and mm).
 
+Load and contingency are nonnegative magnitudes. The projection may be zero.
+
 * load with contingency ``R = (1 + c/100) P``;
 * bearing pressure ``fp = R / (N B)``;
 * plate area needed at an allowable stress ``A = R / F`` (``F = 0.6 Fy``
@@ -22,6 +24,8 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common.validate import non_negative, positive
+
 __all__ = [
     "load_with_contingency",
     "bearing_pressure",
@@ -32,37 +36,36 @@ __all__ = [
 ]
 
 
-def _pos(value: float, name: str) -> float:
-    if not math.isfinite(value) or value <= 0.0:
-        raise ValueError(f"{name} must be finite and positive")
-    return float(value)
-
-
 def load_with_contingency(load: float, contingency_pct: float) -> float:
     """``(1 + c/100) * P``."""
-    return (1.0 + contingency_pct / 100.0) * load
+    c = non_negative("contingency_pct", contingency_pct)
+    return (1.0 + c / 100.0) * non_negative("load", load)
 
 
 def bearing_pressure(load: float, length: float, width: float) -> float:
     """Uniform bearing pressure ``fp = P / (N B)``."""
-    return load / (_pos(length, "length") * _pos(width, "width"))
+    return non_negative("load", load) / (positive("length", length) * positive("width", width))
 
 
 def required_area(load: float, allowable_stress: float) -> float:
     """Area needed so that ``P / A`` equals the allowable stress."""
-    return load / _pos(allowable_stress, "allowable_stress")
+    return non_negative("load", load) / positive("allowable_stress", allowable_stress)
 
 
 def punching_shear_thickness(load: float, allowable_shear: float, diameter: float) -> float:
     """Plate thickness for shear around a circular perimeter, ``P / (Fv pi d)``."""
-    return load / (_pos(allowable_shear, "allowable_shear") * math.pi * _pos(diameter, "diameter"))
+    perimeter = math.pi * positive("diameter", diameter)
+    return non_negative("load", load) / (positive("allowable_shear", allowable_shear) * perimeter)
 
 
 def cantilever_projection(plate_length: float, column_depth: float, factor: float) -> float:
     """Cantilever projection ``m = (N - k d) / 2``; ``factor`` is ``k``."""
-    return (plate_length - factor * column_depth) / 2.0
+    length = positive("plate_length", plate_length)
+    depth = positive("factor", factor) * positive("column_depth", column_depth)
+    return non_negative("projection", (length - depth) / 2.0)
 
 
 def base_plate_thickness_asd(projection: float, bearing: float, fy: float) -> float:
     """``tp = 2 m sqrt(fp / Fy)`` (AISC ASD 9th ed., ``Fb = 0.75 Fy``)."""
-    return 2.0 * projection * math.sqrt(bearing / _pos(fy, "fy"))
+    m = non_negative("projection", projection)
+    return 2.0 * m * math.sqrt(non_negative("bearing", bearing) / positive("fy", fy))

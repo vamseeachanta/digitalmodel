@@ -30,7 +30,7 @@ from digitalmodel.structural.structural_analysis.models import (
 )
 from digitalmodel.structural.structural_analysis.buckling import PlateBucklingAnalyzer
 from digitalmodel.common.limits import display_round, within_limit
-from digitalmodel.common.inputs import require_inputs
+from digitalmodel.common.validate import positive
 
 
 STANDARD = "DNV-RP-C201"
@@ -93,13 +93,8 @@ REFERENCE_LOAD = (150.0, 0.0, 0.0)
 
 def slenderness_beta(width: float, thickness: float, fy: float, E: float) -> float:
     """Plate slenderness beta = (b/t) * sqrt(fy/E)."""
-    require_inputs(  # #5364
-        width=(width, 'positive'),
-        thickness=(thickness, 'positive'),
-        fy=(fy, 'positive'),
-        E=(E, 'positive'),
-    )
-    return (width / thickness) * math.sqrt(fy / E)
+    b, t = positive("width", width), positive("thickness", thickness)
+    return (b / t) * math.sqrt(positive("fy", fy) / positive("E", E))
 
 
 def _round(x: float, n: int = 4) -> float:
@@ -122,11 +117,17 @@ def run_sweep(cfg: BucklingSweepConfig) -> list[dict]:
     ``digitalmodel.common.validate`` in ``check_plate_buckling``). Bool,
     NumPy bool, None, NaN, infinity, complex and text are refused.
     """
+    for name in ("grades", "thicknesses", "widths", "plate_lengths", "load_cases"):
+        values = getattr(cfg, name)
+        if isinstance(values, (str, bytes)) or values is None or len(values) == 0:
+            raise ValueError(f"{name} must be a nonempty sequence")
     rows: list[dict] = []
 
     # Build one analyzer per grade (cheap, but avoids re-instantiation in loop).
     analyzers: dict[str, PlateBucklingAnalyzer] = {}
     for grade in cfg.grades:
+        if not isinstance(grade, str) or grade not in MARINE_GRADES:
+            raise ValueError(f"unknown plate grade {grade!r}")
         material = MARINE_GRADES[grade]
         analyzers[grade] = PlateBucklingAnalyzer(material)
 
@@ -141,6 +142,8 @@ def run_sweep(cfg: BucklingSweepConfig) -> list[dict]:
         material = MARINE_GRADES[grade]
         fy = material.yield_strength
         E = material.youngs_modulus
+        if load is None or len(load) != 3:
+            raise ValueError("load_cases must contain triples of sigma_x, sigma_y and tau")
         sigma_x, sigma_y, tau = load
 
         plate = PlateGeometry(length=length, width=width, thickness=thickness)
@@ -154,18 +157,19 @@ def run_sweep(cfg: BucklingSweepConfig) -> list[dict]:
             {
                 "grade": grade,
                 "fy": _round(fy, 1),
-                "thickness_mm": _round(thickness, 2),
-                "width_mm": _round(width, 1),
-                "length_mm": _round(length, 1),
+                # Keep distinct cases on either side of the limit distinct in the index.
+                "thickness_mm": float(thickness),
+                "width_mm": float(width),
+                "length_mm": float(length),
                 "aspect": _round(length / width, 3),
                 "slenderness_beta": _round(beta, 4),
-                "sigma_x": _round(sigma_x, 2),
+                "sigma_x": float(sigma_x),
                 "sigma_y": _round(sigma_y, 2),
-                "tau": _round(tau, 2),
+                "tau": float(tau),
                 # Rounded for the table, but never to 1.0 beside a FAIL (#5438).
                 "utilization": display_round(res.utilization, 4, 1.0),
                 "critical_stress_mpa": _round(res.critical_stress, 2),
-                "safety_factor": _round(res.safety_factor, 4)
+                "safety_factor": display_round(res.safety_factor, 4, 1.0)
                 if math.isfinite(res.safety_factor)
                 else None,
                 "governing": "plate_buckling",
@@ -227,8 +231,8 @@ def utility_curves(
                 plate, sigma_x=sigma_x, sigma_y=sigma_y, tau=tau, gamma_m=cfg.gamma_m
             )
             not_evaluated.update(dict.fromkeys(res.not_evaluated))
-            thk_series.append(_round(t, 2))
-            util_series.append(_round(res.utilization, 4))
+            thk_series.append(float(t))
+            util_series.append(display_round(res.utilization, 4, 1.0))
             crit_series.append(_round(res.critical_stress, 2))
             beta_series.append(_round(slenderness_beta(ref_width, t, fy, E), 4))
 

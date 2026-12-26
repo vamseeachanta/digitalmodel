@@ -86,3 +86,50 @@ def test_stiff_beam_on_soft_springs_keeps_equilibrium_and_tends_to_rigid(ei):
         b = w * (xc - xm) / np.sum((xs - xm) ** 2)
         rigid = w / n + b * (xs - xm)
         assert np.allclose(r.reactions, rigid, rtol=1e-3)
+
+
+@pytest.mark.parametrize("n", [1, 3])
+def test_peak_between_nodes(n):
+    r = solve_beam_on_supports([Strip(0, 10, -100)], [Support(0), Support(10)], 2e5, n)
+    # V = 50 - 10x vanishes at 5 m. M = 50(5) - 5(5)^2 = 125 kN m.
+    assert r.max_abs_moment == pytest.approx(125)
+
+
+def test_one_sided_shear_at_large_station():
+    # Translating the beam does not change its W/2 end reactions.
+    x = 1e6
+    r = solve_beam_on_supports([Strip(x, x + 10, -100)], [Support(x), Support(x + 10)], 2e5)
+    assert r.shear[0, 0] == pytest.approx(50)
+    assert r.shear[-1, 1] == pytest.approx(-50)
+
+
+@pytest.mark.parametrize("kwargs", [
+    dict(ei=-2e5), dict(ei=0), dict(ei=lambda x: np.nan),
+    dict(n_elements=0), dict(x_range=(0, 8)),
+    dict(supports=[Support(5, k=10)]),
+])
+def test_invalid_model(kwargs):
+    model = dict(strips=[Strip(0, 10, -100)], supports=[Support(0), Support(10)], ei=2e5, n_elements=2)
+    with pytest.raises(ValueError):
+        solve_beam_on_supports(**(model | kwargs))
+
+
+@pytest.mark.parametrize("k", [0, -100, np.nan])
+def test_invalid_spring(k):
+    with pytest.raises(ValueError):
+        solve_beam_on_supports([Strip(0, 10, -100)], [Support(0, k), Support(10)], 2e5, 2)
+
+
+def test_invalid_strip():
+    with pytest.raises(TypeError, match="fz"):
+        Strip(0, 10, True)
+
+
+def test_invalid_settlement():
+    with pytest.raises(ValueError, match="settlement"):
+        Support(0, settlement=np.nan)
+
+
+def test_no_moment_arm():
+    with pytest.raises(ValueError):
+        two_support_reactions([Strip(0, 10, -100)], 1, 1)

@@ -89,3 +89,28 @@ def test_propped_uniform_dmax_is_the_exact_extremum():
     curve = max(BF.propped_uniform(1.0, 8.0, x, EI)["dx"] for x in xs)
     assert BF.propped_uniform(1.0, 8.0, 0.0, EI)["dmax"] == pytest.approx(curve, rel=1e-7)
     assert BF.two_span_uniform(1.0, 8.0, EI)["dmax"] == pytest.approx(curve, rel=1e-7)
+
+
+def test_integer_dimensions_do_not_overflow():
+    import numpy as np
+
+    # b d^3 / 12 in mm^4 and 5 w L^4 / (384 EI) in mm.
+    assert BF.rectangle_second_moment(np.int32(300), np.int32(600)) == 5.4e9
+    r = BF.simple_uniform(2., np.int32(8000), np.int32(4000), 4e14)
+    assert r["dx"] == pytest.approx(4 / 15)
+    assert r["dmax"] == pytest.approx(4 / 15)
+    # 60000^4 exceeds the signed 64-bit range even with NumPy 1.x.
+    r = BF.simple_uniform(2., np.int64(60000), np.int64(30000), 4e16)
+    assert r["dmax"] == pytest.approx(8.4375)
+
+
+@pytest.mark.parametrize("fn,args", [
+    (BF.simple_uniform, (True, 10, 5, EI)),
+    (BF.simple_uniform, (2, 10, 5, True)),
+    (BF.simple_uniform, (math.nan, 10, 5, EI)),
+    (BF.simple_two_symmetric_loads, (3, 2, 10, 11, EI)),
+    (BF.cantilever_point_load, (5, -1, 4, 0, EI)),
+])
+def test_invalid_beam_inputs(fn, args):
+    with pytest.raises((ValueError, TypeError)):
+        fn(*args)
