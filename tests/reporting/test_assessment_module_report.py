@@ -3,7 +3,7 @@
 
 """Hand checks and delivery integrity of the asset_integrity/assessment module report (#7851).
 
-Expected values are the hand calculations H1 to H4 of the report, section 5,
+Expected values are the hand calculations H1 to H8 of the report, section 5,
 never builder output.
 """
 import copy
@@ -56,6 +56,24 @@ def assert_hand_values(data):
     assert data["arrest_cycles"] is None
     assert data["interpolated_k_at_3mm"] == pytest.approx(15.0, rel=1e-12)
     assert data["extrapolation_refused"] is True
+    # H5: B31.8 t = P D / (2 SMYS F E T) = 1000 x 12.75 / (2 x 52000 x 0.72).
+    l1 = data["level1"]
+    assert l1["b31_8"]["t_min_in"] == pytest.approx(12750.0 / 74880.0, rel=1e-12)
+    assert l1["b31_8"]["margin_in"] == pytest.approx(0.250 - 12750.0 / 74880.0, rel=1e-12)
+    assert l1["b31_8"]["verdict"] == "ACCEPT"
+    # H6: B31.4 at equality, t = 1800 x 10 / (2 x 50000 x 0.72) = 0.25 in exactly.
+    assert l1["b31_4_equal"]["t_min_in"] == pytest.approx(0.25, rel=1e-12)
+    assert l1["b31_4_equal"]["margin_in"] == pytest.approx(0.0, abs=1e-15)
+    assert l1["b31_4_equal"]["verdict"] == "ACCEPT"
+    # H7: UG-27(c)(1) with R = OD/2: 150 x 24 / (20000 x 0.85 - 0.6 x 150).
+    assert l1["asme_viii"]["t_min_in"] == pytest.approx(3600.0 / 16910.0, rel=1e-12)
+    assert l1["asme_viii"]["margin_in"] == pytest.approx(0.200 - 3600.0 / 16910.0, rel=1e-12)
+    assert l1["asme_viii"]["verdict"] == "FAIL_LEVEL_1"
+    # Inside radius R = Ro - t solved for t: P Ro / (S E + 0.4 P).
+    assert l1["asme_viii_inside_radius_t_in"] == pytest.approx(3600.0 / 17060.0, rel=1e-12)
+    # H8: missing or inconsistent inputs are refused, not defaulted.
+    assert l1["refused"] == {"asme_viii_without_allowable": True, "se_not_above_0_6p": True,
+                             "b31_8_without_smys": True, "factor_above_one": True}
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -100,5 +118,17 @@ def test_rendered_hand_steps_match_independent_values():
         "N = 212 500 cycles",
         "212 500/2³ = 26 562.5 cycles",
         "a = 0.001 + 0.002 × (4 − 2)/(4 − 1) = 0.002333 m",
+        "t = 1000 × 12.75/(2 × 52 000 × 0.72) = 12 750/74 880 = 0.170 in",
+        "t = 1800 × 10/(2 × 50 000 × 0.72) = 0.250 in",
+        "t = 150 × 24/(20 000 × 0.85 − 0.6 × 150) = 3600/16 910 = 0.213 in",
+        "3600/17 060 = 0.211 in",
     ):
         assert text in section, text
+
+
+def test_rendered_f2_ratio_matches_independent_value():
+    # F2: UG-27(c)(1) with R = OD/2 against R = Ro - t, (3600/16910)/(3600/17060) - 1.
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    ratio = (17060.0 / 16910.0 - 1.0) * 100.0
+    assert f"{ratio:.1f} %" == "0.9 %"
+    assert "this gives 0.9 % more thickness than R = OD/2 − t" in page
