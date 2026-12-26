@@ -64,8 +64,14 @@ correlation:
   ``segments``. Hagen-Poiseuille (laminar) gives the closed-form comparator
   in the tests.
 
-Not established in this slice: a ring main with cross-connections (more than
-one loop) or several supply nodes; hose-stream demand beyond the hydrant
+* ``ring_main_mesh``: a ring main given as pipes between named nodes, with
+  cross-connections (several loops), closed valves and further supply nodes
+  at stated flows. The loops are balanced by Hardy Cross through
+  ``process_piping.hydraulics.solve_network``; a laminar network solved as a
+  linear Kirchhoff system is the comparator in the tests.
+
+Not established in this slice: supply nodes at a fixed head or on a pump
+curve (only the reference supply holds the head); hose-stream demand beyond the hydrant
 allowance; velocity limits by service for the ring segments.
 """
 
@@ -82,6 +88,7 @@ from digitalmodel.process_piping.hydraulics import (
     TURBULENT_LIMIT_RE,
     Pipe,
     pipe_head_loss,
+    solve_network,
 )
 from digitalmodel.foam_system.pump_redundancy import (
     FireWaterDemand,
@@ -103,6 +110,7 @@ FIRE_WATER_REFERENCES = (
     "Deluge demand = sum(area x application rate); rates from the caller's cited basis",
     "Ring main split by equal Darcy-Weisbach head loss on the two paths (line_pressure_drop)",
     "Ring main with several offtakes: single-loop head balance (ring_main_network)",
+    "Ring main with cross-connections: Hardy Cross loop balance (ring_main_mesh)",
     "Pump redundancy: foam_system.pump_redundancy.screen_pump_redundancy",
 )
 
@@ -788,6 +796,195 @@ def ring_main_network(
     return result
 
 
+_MESH_PIPE_KEYS = {"from", "to", "length_m", "inner_diameter_m", "minor_loss_k", "closed"}
+
+
+def _node_name(name: str, key: object) -> str:
+    if isinstance(key, bool) or not isinstance(key, (str, int)):
+        raise ValueError(f"{name} names {key!r}, which is not a node name")
+    return str(key)
+
+
+def ring_main_mesh(
+    *, pipes: list[dict[str, Any]], offtakes_m3_h: dict[Any, float], supply_node: Any,
+    inner_diameter_m: float, roughness_m: float, density_kg_m3: float,
+    kinematic_viscosity_m2_s: float, supply_flows_m3_h: dict[Any, float] | None = None,
+    node_elevations_m: dict[Any, float] | None = None,
+) -> dict[str, Any]:
+    """Steady flows and heads in a ring main with cross-connections (several loops).
+
+    ``pipes`` are ``{"from", "to", "length_m"}`` with optional
+    ``inner_diameter_m`` (else the network value), ``minor_loss_k`` and
+    ``closed``; a positive flow runs from -> to. Node names are strings
+    (integers are read as their decimal string). ``supply_node`` is the
+    reference supply: it holds the head and supplies the balance of the
+    demand. ``supply_flows_m3_h`` are further supply nodes, each feeding a
+    stated flow (for example a second pump set at its rated duty); they may not
+    exceed the total offtake. The loops are balanced by Hardy Cross on the
+    fundamental loops through ``process_piping.hydraulics.solve_network``
+    (Darcy-Weisbach, Colebrook-White). Closed pipes carry nothing; nodes left
+    without a path to the reference supply are "isolated", and an offtake or
+    supply there is refused. ``head_below_supply_m`` at a node is the
+    piezometric head drop from the reference supply plus the rise
+    ``z_node - z_supply``; the governing node is the offtake with the largest.
+    Supply nodes at a fixed head (pumps on their curves) are not established.
+    """
+    if not isinstance(pipes, list) or not pipes:
+        raise ValueError("pipes must be a non-empty list of pipes")
+    for key in ("inner_diameter_m", "density_kg_m3", "kinematic_viscosity_m2_s"):
+        _number(key, {"inner_diameter_m": inner_diameter_m, "density_kg_m3": density_kg_m3,
+                      "kinematic_viscosity_m2_s": kinematic_viscosity_m2_s}[key])
+    eps = _number("roughness_m", roughness_m, allow_zero=True)
+    parsed = []
+    for i, p in enumerate(pipes):
+        if not isinstance(p, dict):
+            raise ValueError(f"pipes[{i}] must be a mapping")
+        unknown = set(p) - _MESH_PIPE_KEYS
+        if unknown:
+            raise ValueError(f"pipes[{i}] has unknown keys {sorted(unknown)}")
+        closed = p.get("closed", False)
+        if not isinstance(closed, bool):
+            raise ValueError(f"pipes[{i}].closed must be true or false, got {closed!r}")
+        a = _node_name(f"pipes[{i}].from", p.get("from"))
+        b = _node_name(f"pipes[{i}].to", p.get("to"))
+        if a == b:
+            raise ValueError(f"pipes[{i}] starts and ends at node {a!r}")
+        pipe = Pipe(
+            a, b, _number(f"pipes[{i}].length_m", p.get("length_m")),
+            _number(f"pipes[{i}].inner_diameter_m", p.get("inner_diameter_m", inner_diameter_m)),
+            roughness_m=eps,
+            minor_loss_k=_number(f"pipes[{i}].minor_loss_k", p.get("minor_loss_k", 0.0),
+                                 allow_zero=True),
+            name=str(i))
+        parsed.append((pipe, closed))
+    nodes: list[str] = []
+    for pipe, _ in parsed:
+        for n in (pipe.start, pipe.end):
+            if n not in nodes:
+                nodes.append(n)
+    root = _node_name("supply_node", supply_node)
+    if root not in nodes:
+        raise ValueError(f"supply_node {root!r} is not a node of the pipes")
+
+    def node_map(name: str, values: object, *, allow_negative: bool = False) -> dict[str, float]:
+        if values is None:
+            return {}
+        if not isinstance(values, dict):
+            raise ValueError(f"{name} must be a mapping of node to value")
+        out: dict[str, float] = {}
+        for key, value in values.items():
+            n = _node_name(name, key)
+            if n not in nodes:
+                raise ValueError(f"{name} names node {n!r}, which no pipe connects")
+            out[n] = out.get(n, 0.0) + _number(f"{name}[{n!r}]", value, allow_zero=True,
+                                               allow_negative=allow_negative)
+        return out
+
+    if not isinstance(offtakes_m3_h, dict) or not offtakes_m3_h:
+        raise ValueError("offtakes_m3_h must be a non-empty mapping of node to flow")
+    take = node_map("offtakes_m3_h", offtakes_m3_h)
+    if take.get(root, 0.0) > 0:
+        raise ValueError(f"offtakes_m3_h names the supply node {root!r}")
+    feed = node_map("supply_flows_m3_h", supply_flows_m3_h)
+    if root in feed:
+        raise ValueError("supply_flows_m3_h names the reference supply node; its flow is "
+                         "the balance")
+    z = node_map("node_elevations_m", node_elevations_m, allow_negative=True)
+    total = sum(take.values())
+    if total <= 0:
+        raise ValueError("offtakes_m3_h must carry a positive total flow")
+    given = sum(feed.values())
+    if given > total * (1 + 1e-12):
+        raise ValueError(f"supply_flows_m3_h total {given!r} m3/h exceed the offtakes "
+                         f"{total!r} m3/h; the reference supply would take flow back")
+
+    # Nodes reachable from the reference supply through open pipes.
+    reach, frontier = {root}, [root]
+    while frontier:
+        n = frontier.pop()
+        for pipe, closed in parsed:
+            if closed:
+                continue
+            for a, b in ((pipe.start, pipe.end), (pipe.end, pipe.start)):
+                if a == n and b not in reach:
+                    reach.add(b)
+                    frontier.append(b)
+    isolated = [n for n in nodes if n not in reach]
+    for name, values in (("offtake", take), ("supply", feed)):
+        cut = [n for n in isolated if values.get(n, 0.0) > 0]
+        if cut:
+            raise ValueError(f"{name} at node {cut[0]!r} is isolated by closed pipes")
+
+    live = [i for i, (pipe, closed) in enumerate(parsed)
+            if not closed and pipe.start in reach]
+    fluid = Fluid(density=_number("density_kg_m3", density_kg_m3), bulk_modulus=math.inf,
+                  kinematic_viscosity=_number("kinematic_viscosity_m2_s",
+                                              kinematic_viscosity_m2_s))
+    demands = {n: (take.get(n, 0.0) - feed.get(n, 0.0)) / 3600.0 for n in reach}
+    demands[root] = -(total - given) / 3600.0
+    solved = None
+    if live:
+        solved = solve_network([parsed[i][0] for i in live], demands, reference_node=root,
+                               reference_head_m=0.0, fluid=fluid, method="colebrook",
+                               tolerance_m=1e-10)
+    pipe_out = []
+    for i, (pipe, closed) in enumerate(parsed):
+        k = live.index(i) if i in live else None
+        q = 0.0 if k is None else solved.flows_m3_s[k] * 3600.0
+        re = 0.0 if k is None else abs(solved.reynolds[k])
+        regime = ("none" if q == 0.0 else "laminar" if re < LAMINAR_LIMIT_RE else
+                  "transitional" if re < TURBULENT_LIMIT_RE else "turbulent")
+        pipe_out.append({
+            "pipe": i, "from_node": pipe.start, "to_node": pipe.end,
+            "inner_diameter_m": pipe.diameter_m,
+            "status": "closed" if closed else ("no flow" if q == 0.0 else "open"),
+            "flow_m3_h": q,
+            "velocity_m_s": 0.0 if k is None else abs(solved.velocities_m_s[k]),
+            "reynolds": re, "regime": regime,
+            "head_loss_m": 0.0 if k is None else abs(solved.head_losses_m[k]),
+            "velocity_check": {"status": "not established",
+                               "gap": "velocity limit by service not supplied"},
+        })
+    heads = solved.node_heads_m if solved else {root: 0.0}
+    z0 = z.get(root, 0.0)
+    node_out = []
+    for n in nodes:
+        hb = None if n in isolated else -heads[n] + z.get(n, 0.0) - z0
+        node_out.append({"node": n, "status": "isolated" if n in isolated else
+                         ("supply" if n == root or feed.get(n, 0.0) > 0 else "supplied"),
+                         "offtake_m3_h": take.get(n, 0.0),
+                         "supply_m3_h": (total - given) if n == root else feed.get(n, 0.0),
+                         "elevation_m": z.get(n, 0.0), "head_below_supply_m": hb})
+    by_node = {o["node"]: o for o in node_out}
+    governing = max((n for n in nodes if take.get(n, 0.0) > 0),
+                    key=lambda n: by_node[n]["head_below_supply_m"])
+    result = {
+        "tool": "ring_main_mesh", "status": "computed",
+        "basis": "Hardy Cross on the fundamental loops of the open pipes "
+                 "(process_piping.hydraulics.solve_network)",
+        "supply_node": root, "total_offtake_m3_h": total,
+        "reference_supply_m3_h": total - given,
+        "loop_count": 0 if solved is None else len(solved.loops),
+        "pipes": pipe_out, "nodes": node_out,
+        "loop_head_residual_m": 0.0 if solved is None else solved.max_loop_residual_m,
+        "continuity_error_m3_h": 0.0 if solved is None
+        else solved.max_continuity_error_m3_s * 3600.0,
+        "governing_node": governing,
+        "head_loss_m": by_node[governing]["head_below_supply_m"]
+        - (z.get(governing, 0.0) - z0),
+        "elevation_change_m": z.get(governing, 0.0) - z0,
+        "warnings": [f"pipe {o['pipe']}: transitional flow, turbulent correlation used"
+                     for o in pipe_out if o["regime"] == "transitional"],
+        "not_established": ["supply nodes at a fixed head or on a pump curve",
+                            "velocity limits by service"],
+        "references": ["Hardy Cross loop balance with Darcy-Weisbach and Colebrook-White "
+                       "(process_piping.hydraulics.solve_network; EPANET Net1 cross-check "
+                       "in tests/process_piping/test_network_epanet_net1_7112.py)"],
+    }
+    json.dumps(result, allow_nan=False)
+    return result
+
+
 def fire_water_demand(
     *, deluge_zones: list[dict[str, Any]], rate_basis: dict[str, str],
     hydrant_count: int = 0, hydrant_flow_m3_h: float = 0.0,
@@ -808,7 +1005,10 @@ def fire_water_demand(
     A ``ring_main`` with ``segments`` is instead the keyword set of
     ``ring_main_network`` (several offtakes, closed sectioning valves); its
     offtakes must total the demand, and the pump head is set by the governing
-    offtake node.
+    offtake node. A ``ring_main`` with ``pipes`` is the keyword set of
+    ``ring_main_mesh`` (cross-connections, further supplies at stated flows),
+    with the same rule; the pump check is refused when it has further supplies
+    (``supply_flows_m3_h``), since its head assumes they run.
     ``pump_systems`` are ``{"name", "flow_m3_h", "head_m", "common_mode"}``;
     ``redundancy`` is ``{"required_independent_systems", "capacity_fraction",
     "standard", "edition", "clause"}``.
@@ -843,8 +1043,8 @@ def fire_water_demand(
     if ring_main is not None:
         if not isinstance(ring_main, dict):
             raise ValueError("ring_main must be a mapping")
-        if "segments" in ring_main:
-            ring = ring_main_network(**ring_main)
+        if "pipes" in ring_main or "segments" in ring_main:
+            ring = (ring_main_mesh if "pipes" in ring_main else ring_main_network)(**ring_main)
             if not math.isclose(ring["total_offtake_m3_h"], demand, rel_tol=1e-9):
                 raise ValueError(
                     f"ring_main offtakes total {ring['total_offtake_m3_h']!r} m3/h but the "
@@ -863,6 +1063,11 @@ def fire_water_demand(
         if "pump_head_m" not in result:
             raise ValueError("pump check needs ring_main and remote_pressure_required_kpa "
                              "to set the pump head")
+        if ring_main.get("supply_flows_m3_h"):
+            raise ValueError(
+                "pump check with ring_main supply_flows_m3_h is not established: the head is "
+                "found with the further supplies running, not the duty each pump system "
+                "must meet on its own")
         if not isinstance(redundancy, dict):
             raise ValueError("redundancy must be a mapping")
         criteria = PumpRedundancyCriteria(

@@ -687,6 +687,53 @@
       "wave_height_m": 10.0
     }
   },
+  "integrity": {
+    "annual_damage": 0.015,
+    "bending_moment_nm": 1000000.0,
+    "collapse_pressure_pa": 56868131.86813188,
+    "combined_utilization": 0.65,
+    "effective_tension_n": 400000.0,
+    "f37_boolean_w_sub": "ValueError: w_sub must be a real scalar, got True",
+    "f38_moment_overflow": "ValueError: bending moment is not finite for these inputs (overflow)",
+    "f39_collapse_overflow": "ValueError: collapse pressure is not finite for these inputs (overflow)",
+    "f40_combined_overflow": "ValueError: combined utilization is not finite for these inputs (overflow)",
+    "f40_tensile_overflow": "ValueError: tensile utilization is not finite for these inputs (overflow)",
+    "f41_boolean_n_f": "ValueError: sea_states[0]['N_f'] must be a real scalar, got True",
+    "f41_damage_overflow": "ValueError: sea_states[0] damage is not finite for these inputs (overflow)",
+    "f41_missing_key": "ValueError: sea_states[0] has no 'N_f'",
+    "f41_text_n_f": "ValueError: sea_states[0]['N_f'] must be a real scalar, got '1e7'",
+    "inputs": {
+      "a_steel_m2": 0.04,
+      "bop_weight_n": 50000.0,
+      "d_m": 0.5,
+      "delta_m": 2.0,
+      "e_pa": 207000000000.0,
+      "f_y_pa": 500000000.0,
+      "m_allow_nm": 4000000.0,
+      "moment_tension_n": 500000.0,
+      "nu": 0.3,
+      "safety_factor": 1.2,
+      "sea_states": [
+        {
+          "N_f": 10000000.0,
+          "n_cycles": 100000.0
+        },
+        {
+          "N_f": 4000000.0,
+          "n_cycles": 20000.0
+        }
+      ],
+      "t_allow_n": 1000000.0,
+      "t_eff_n": 400000.0,
+      "t_m": 0.025,
+      "t_top_n": 1000000.0,
+      "w_sub_n_m": 2000.0,
+      "z_m": 300.0
+    },
+    "life_years": 66.66666666666667,
+    "minimum_top_tension_n": 780000.0,
+    "tensile_utilization": 0.02
+  },
   "joint": {
     "buoyancy_diameter_m": 0.502182632980984,
     "f9_buoyancy_diameter": "ValueError: buoyancy diameter is not finite: the inputs overflow the float range",

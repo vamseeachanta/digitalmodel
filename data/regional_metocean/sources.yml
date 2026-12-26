@@ -158,6 +158,22 @@ sources:
       Government. The statistics are computed by scripts/data/imos_current_profile.py
       (8 m bins from 6 m, one ADCP cell per bin, run with --bin-size 8 --first-edge 6 --top 86; bins kept with at least 90 % of the fullest bin's samples); the file
       is not held in the repository and its sha256 is stored with the profile.
+  isd_996330_44017:
+    publisher: NOAA National Centers for Environmental Information (NCEI)
+    title: Integrated Surface Database (ISD), station 996330-99999 "23 NAUTICAL MILES SOUTHWEST OF MONTAUK P" (WMO number of NDBC buoy 44017), hourly wind
+    edition_or_date: yearly files 1991, 1992, 1994, 2001 to 2004 and 2008, read 25 Dec 2026
+    url: https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/996330-99999-{YEAR}.gz
+    locators:
+      us_east_montauk_44017: "file data/regional_metocean/isd_996330_44017_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_44017_hourly.py; completeness table in sources.yml"
+    retrieved: "2026-12-25"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      Position 40.700 N 72.000 W (isd-history.csv). Hours with a valid wind record
+      by calendar year (valid / hours, calm): 1991, 1992, 1994 and 2001 0 (fewer than
+      6 records each); 2002 2,756 / 8,760, 12; 2003 8,419 / 8,760, 45; 2004 7,927 /
+      8,784, 78; 2008 1,630 / 8,784, 30. No ISD file for 1993, 1995 to 2000 and 2005
+      to 2007. Years 2003 and 2004 hold at least 70 % of their hours and are used:
+      16,346 hours. Speeds are whole m/s.
   gtmba_pirata_6s8e_daily_currents:
     publisher: NOAA Pacific Marine Environmental Laboratory (PMEL), Global Tropical Moored Buoy Array (GTMBA) Project Office; PIRATA array
     title: "TAO/TRITON, RAMA, and PIRATA Buoys, Daily, 1977-present, Currents (ERDDAP dataset pmelTaoDyCur), station 6s8e"
