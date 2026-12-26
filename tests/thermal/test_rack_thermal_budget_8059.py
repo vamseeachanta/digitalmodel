@@ -1,0 +1,158 @@
+"""Rack thermal budget and loss-of-cooling transient (#8059)."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from digitalmodel.thermal.rack_thermal_budget import (
+    NIST_WATER_ISOBAR_0101325_MPA,
+    STANDARD_AIR_BTU_H_PER_CFM_F,
+    liquid_class,
+    rack_thermal_budget,
+    water_properties,
+)
+
+BASE = dict(
+    node_power_w=10_000.0,
+    nodes_per_rack=10,
+    rack_count=4,
+    coolant_inlet_temp_c=30.0,
+    coolant_flow_lpm_per_rack=120.0,
+    liquid_capture_fraction=0.8,
+    air_supply_temp_c=24.0,
+)
+
+
+def test_standard_air_coefficient_is_derived_as_1_08():
+    # 0.075 lb/ft3 x 0.24 Btu/(lb F) x 60 min/h = 1.08 Btu/(h CFM F)
+    assert STANDARD_AIR_BTU_H_PER_CFM_F == pytest.approx(1.08, abs=1e-12)
+
+
+def test_water_properties_reproduce_nist_rows():
+    p = water_properties(30.0)
+    assert p["density_kg_m3"] == pytest.approx(995.649, abs=1e-9)
+    assert p["cp_j_kgk"] == pytest.approx(4179.82, abs=1e-6)
+    mid = water_properties(32.5)
+    assert mid["density_kg_m3"] == pytest.approx((995.649 + 994.033) / 2, abs=1e-9)
+    assert NIST_WATER_ISOBAR_0101325_MPA[0][0] == 10.0
+
+
+def test_liquid_leg_energy_balance_hand_check():
+    r = rack_thermal_budget(**BASE)
+    assert r["rack_kw"] == pytest.approx(100.0)
+    assert r["total_kw"] == pytest.approx(400.0)
+    assert r["liquid_kw_per_rack"] == pytest.approx(80.0)
+    assert r["air_kw_per_rack"] == pytest.approx(20.0)
+    # Hand check: m = 995.649 kg/m3 x 0.120/60 m3/s; dT = 80 000 / (m x 4179.82)
+    m = 995.649 * 0.120 / 60.0
+    dt = 80_000.0 / (m * 4179.82)
+    assert r["coolant_mass_flow_kg_s_per_rack"] == pytest.approx(m, rel=1e-12)
+    assert r["coolant_dt_k"] == pytest.approx(dt, abs=1e-3)
+    assert r["coolant_dt_k"] == pytest.approx(9.6118, abs=1e-3)
+    assert r["coolant_return_temp_c"] == pytest.approx(30.0 + dt, abs=1e-3)
+    assert r["liquid_class"] == "W32"
+
+
+def test_energy_closes_between_liquid_and_air_legs():
+    r = rack_thermal_budget(**{**BASE, "liquid_capture_fraction": 0.63})
+    assert r["liquid_kw_per_rack"] + r["air_kw_per_rack"] == pytest.approx(r["rack_kw"], abs=1e-12)
+    assert r["energy_balance_residual_kw"] == pytest.approx(0.0, abs=1e-12)
+
+
+def test_full_liquid_capture_leaves_zero_air_load():
+    r = rack_thermal_budget(**{**BASE, "liquid_capture_fraction": 1.0}, server_air_dt_k=12.0,
+                            air_cfm_per_rack=500.0)
+    assert r["air_kw_per_rack"] == 0.0
+    assert r["required_cfm_per_rack"] == 0.0
+    assert r["rack_air_dt_k"] == 0.0
+
+
+def test_air_leg_required_cfm_matches_1_08_rule():
+    r = rack_thermal_budget(**BASE, server_air_dt_k=12.0, air_cfm_per_rack=1000.0)
+    q_btu_h = 20_000.0 / 0.29307107  # W to Btu/h (IT Btu)
+    cfm = q_btu_h / (1.08 * 12.0 * 1.8)
+    assert r["required_cfm_per_rack"] == pytest.approx(cfm, rel=1e-5)
+    assert r["rack_air_dt_k"] == pytest.approx(12.0 * cfm / 1000.0, rel=1e-5)
+    # The servers draw about 2925 CFM; 1000 CFM supplied means recirculation.
+    assert cfm == pytest.approx(2924.9, abs=0.5)
+    assert r["air_flow_ratio"] == pytest.approx(1000.0 / cfm, rel=1e-5)
+    assert r["rti_pct"] == pytest.approx(100.0 * cfm / 1000.0, rel=1e-5)
+    assert r["recirculation_risk"] is True
+    assert r["bypass_risk"] is False
+    assert r["air_supply_class"] == "recommended"
+
+
+def test_loss_of_cooling_adiabatic_time_matches_closed_form():
+    r = rack_thermal_budget(**BASE, thermal_mass_j_per_k=2.0e6, trip_temp_c=60.0)
+    t0 = r["coolant_return_temp_c"]
+    expected = 2.0e6 * (60.0 - t0) / 80_000.0
+    assert r["time_to_trip_s"] == pytest.approx(expected, abs=1e-3)
+
+
+def test_loss_of_cooling_with_heat_loss_matches_closed_form():
+    ua = 500.0
+    r = rack_thermal_budget(**BASE, thermal_mass_j_per_k=2.0e6, trip_temp_c=60.0,
+                            heat_loss_ua_w_per_k=ua)
+    t0 = r["coolant_return_temp_c"]
+    tau = 2.0e6 / ua
+    # C dT/dt = P - UA (T - T0), T(0) = T0: T - T0 = (P/UA)(1 - exp(-t/tau))
+    expected = -tau * math.log(1.0 - (60.0 - t0) * ua / 80_000.0)
+    assert r["time_to_trip_s"] == pytest.approx(expected, abs=1e-3)
+    # Residual check: the closed form reaches the trip temperature at that time.
+    rise = 80_000.0 / ua * (1.0 - math.exp(-r["time_to_trip_s"] / tau))
+    assert t0 + rise == pytest.approx(60.0, abs=1e-9)
+
+
+def test_trip_never_reached_when_heat_loss_holds_temperature():
+    r = rack_thermal_budget(**BASE, thermal_mass_j_per_k=2.0e6, trip_temp_c=60.0,
+                            heat_loss_ua_w_per_k=10_000.0)
+    assert r["time_to_trip_s"] is None
+    assert "not reached" in r["time_to_trip_basis"]
+
+
+def test_missing_inputs_are_not_established_and_review_block_empty():
+    r = rack_thermal_budget(**BASE)
+    assert r["required_cfm_per_rack"] is None
+    assert r["time_to_trip_s"] is None
+    assert "not established" in r["time_to_trip_basis"]
+    assert r["review"] == []
+    assert "screening" in r["notice"].lower()
+    assert r["edition_basis"]
+
+
+@pytest.mark.parametrize("t, cls", [(17.0, "W17"), (17.1, "W27"), (27.0, "W27"), (40.0, "W40"),
+                                    (45.0, "W45"), (45.5, "W+")])
+def test_liquid_class_by_supply_temperature(t, cls):
+    assert liquid_class(t) == cls
+
+
+@pytest.mark.parametrize("bad", [
+    {"liquid_capture_fraction": 1.2},
+    {"liquid_capture_fraction": -0.1},
+    {"node_power_w": float("nan")},
+    {"nodes_per_rack": 0},
+    {"rack_count": 2.5},
+    {"coolant_flow_lpm_per_rack": 0.0},
+    {"coolant_inlet_temp_c": 80.0},
+    {"air_supply_temp_c": True},
+])
+def test_invalid_inputs_raise(bad):
+    with pytest.raises(ValueError):
+        rack_thermal_budget(**{**BASE, **bad})
+
+
+def test_other_coolant_needs_both_properties():
+    with pytest.raises(ValueError):
+        rack_thermal_budget(**BASE, coolant_density_kg_m3=1020.0)
+    r = rack_thermal_budget(**{**BASE, "coolant_inlet_temp_c": 70.0},
+                            coolant_density_kg_m3=1020.0, coolant_cp_j_kg_k=3900.0)
+    m = 1020.0 * 0.120 / 60.0
+    assert r["coolant_dt_k"] == pytest.approx(80_000.0 / (m * 3900.0), rel=1e-12)
+    assert r["coolant_property_source"] == "caller"
+
+
+def test_trip_temperature_at_or_below_start_is_rejected():
+    with pytest.raises(ValueError):
+        rack_thermal_budget(**BASE, thermal_mass_j_per_k=2.0e6, trip_temp_c=35.0)

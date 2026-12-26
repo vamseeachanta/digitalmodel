@@ -919,6 +919,56 @@
     ],
     "watch_circle_m": 75.0
   },
+  "screening": {
+    "f32_boolean_depth": "ValueError: water_depth_m must be a real scalar, got True",
+    "f32_boolean_offset": "ValueError: offset_pct must be a real scalar, got True",
+    "f32_string_current": "ValueError: current_speed_mps must be a real scalar, got '0.5'",
+    "f33_negative_current": "ValueError: current_speed_mps must be finite and nonnegative, got -0.5",
+    "f34_offset_overflow": "ValueError: case outside the float range of the static envelope: (34, 'Numerical result out of range')",
+    "f34_zero_length": "ValueError: length_m must be finite and positive, got 0.0",
+    "inputs": {
+      "bottom_tension_n": 600000.0,
+      "config": "rsu_a__drilling",
+      "node": [
+        1.0,
+        0.0
+      ],
+      "outer_diameter_m": 0.5334,
+      "points": [
+        [
+          0.5,
+          0.25
+        ],
+        [
+          1.5,
+          0.0
+        ]
+      ],
+      "tension_n": 3000000.0,
+      "tj_stroke_m": 12.0,
+      "wall_thickness_m": 0.0254,
+      "water_depth_m": 1500.0
+    },
+    "negative_offset_light": "ESCALATE",
+    "node_atlas_uc": 0.676317402300077,
+    "node_direct_uc": 0.676317402300077,
+    "rows": [
+      {
+        "current_speed_mps": 0.25,
+        "eps": 0.11795826213566686,
+        "light": "OPERABLE",
+        "offset_pct": 0.5,
+        "uc": 0.8377017204125259
+      },
+      {
+        "current_speed_mps": 0.0,
+        "eps": 0.15587276923022314,
+        "light": "ESCALATE",
+        "offset_pct": 1.5,
+        "uc": 1.0144761034501155
+      }
+    ]
+  },
   "section": {
     "f8_infinite_ei": "ValueError: axial_stiffness does not fit in a float for these inputs",
     "f8_overflow_od": "ValueError: moment_of_inertia does not fit in a float for these inputs",
