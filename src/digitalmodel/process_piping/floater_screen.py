@@ -50,7 +50,9 @@ correlation:
   interpolated linearly at the final displacement of each step and the sinkage
   is the table draft difference. A tank's centroid stays at x_m, y_m, z_m
   unless it has a ``centroid_table`` (liquid centroid against fill fraction,
-  from the caller's tank tables), interpolated linearly at f. The result is an
+  from the caller's tank tables), interpolated linearly at f. Its free-surface
+  inertias stay fixed unless it has a ``free_surface_table`` (i_T and/or i_L
+  against fill fraction), also interpolated linearly at f. The result is an
   estimate; the wall-sided box comparator in the tests gives the spread. ``ballast_time`` reports these steps, with the elapsed time at each
   step, when it is given ``list_trim``.
 
@@ -62,8 +64,15 @@ correlation:
   ``segments``. Hagen-Poiseuille (laminar) gives the closed-form comparator
   in the tests.
 
-Not established in this slice: a ring main with cross-connections (more than
-one loop) or several supply nodes; hose-stream demand beyond the hydrant
+* ``ring_main_mesh``: a ring main given as pipes between named nodes, with
+  cross-connections (several loops), closed valves and further supply nodes
+  at stated flows or at a fixed head (``supply_heads_m``; the flow of each is
+  found by Newton iteration around the Hardy Cross balance). The loops are
+  balanced by Hardy Cross through ``process_piping.hydraulics.solve_network``;
+  a laminar network solved as a linear Kirchhoff system is the comparator in
+  the tests.
+
+Not established in this slice: supply nodes on a pump curve; hose-stream demand beyond the hydrant
 allowance; velocity limits by service for the ring segments.
 """
 
@@ -80,6 +89,7 @@ from digitalmodel.process_piping.hydraulics import (
     TURBULENT_LIMIT_RE,
     Pipe,
     pipe_head_loss,
+    solve_network,
 )
 from digitalmodel.foam_system.pump_redundancy import (
     FireWaterDemand,
@@ -101,6 +111,7 @@ FIRE_WATER_REFERENCES = (
     "Deluge demand = sum(area x application rate); rates from the caller's cited basis",
     "Ring main split by equal Darcy-Weisbach head loss on the two paths (line_pressure_drop)",
     "Ring main with several offtakes: single-loop head balance (ring_main_network)",
+    "Ring main with cross-connections: Hardy Cross loop balance (ring_main_mesh)",
     "Pump redundancy: foam_system.pump_redundancy.screen_pump_redundancy",
 )
 
@@ -324,6 +335,61 @@ def _centroid_at(tank: dict[str, Any], f: float) -> dict[str, float]:
     raise AssertionError("unreachable: fill fractions lie in [0, 1]")
 
 
+FREE_SURFACE_KEYS = ("free_surface_inertia_m4", "free_surface_inertia_long_m4")
+
+
+def _free_surface_table(name: str, rows: object) -> list[dict[str, float]]:
+    """Rows of free-surface second moments against fill fraction, 0 to 1."""
+    if not isinstance(rows, list) or len(rows) < 2:
+        raise ValueError(f"{name} must be a list of at least two rows")
+    if not all(isinstance(row, dict) for row in rows):
+        raise ValueError(f"{name} rows must be dicts")
+    columns = [k for k in FREE_SURFACE_KEYS if k in rows[0]]
+    if not columns:
+        raise ValueError(f"{name}[0] must give free_surface_inertia_m4, "
+                         "free_surface_inertia_long_m4 or both")
+    table = []
+    for j, row in enumerate(rows):
+        if "fill_fraction" not in row:
+            raise ValueError(f"{name}[{j}] must give fill_fraction")
+        if [k for k in FREE_SURFACE_KEYS if k in row] != columns:
+            raise ValueError(f"{name}: every row must give the same inertia columns "
+                             f"({', '.join(columns)}); row {j} differs")
+        try:
+            entry = {"fill_fraction": _v.finite(f"{name}[{j}].fill_fraction",
+                                                row["fill_fraction"])}
+        except TypeError as exc:
+            raise ValueError(str(exc)) from None
+        entry.update({k: _number(f"{name}[{j}].{k}", row[k], allow_zero=True)
+                      for k in columns})
+        table.append(entry)
+    for row, edge in ((table[0], 0.0), (table[-1], 1.0)):
+        if not math.isclose(row["fill_fraction"], edge, rel_tol=1e-9, abs_tol=1e-9):
+            raise ValueError(f"{name} must run from fill_fraction 0 to 1, "
+                             f"got {row['fill_fraction']!r} at an end")
+        row["fill_fraction"] = edge
+    if any(b["fill_fraction"] <= a["fill_fraction"] for a, b in zip(table, table[1:])):
+        raise ValueError(f"{name} fill_fraction must increase strictly")
+    return table
+
+
+def _row_at(table: list[dict[str, float]], f: float, key: str) -> float:
+    for a, b in zip(table, table[1:]):
+        if math.isclose(f, b["fill_fraction"], rel_tol=1e-9, abs_tol=1e-12):
+            return b[key]
+        if f < b["fill_fraction"]:
+            u = (f - a["fill_fraction"]) / (b["fill_fraction"] - a["fill_fraction"])
+            return a[key] + u * (b[key] - a[key])
+    raise AssertionError("unreachable: fill fractions lie in [0, 1]")
+
+
+def _inertia_at(tank: dict[str, Any], f: float, key: str, short: str) -> float | None:
+    table = tank["fs_table"]
+    if table is None or key not in table[0]:
+        return tank[short]
+    return _row_at(table, f, key)
+
+
 def ballast_list_trim(
     *, hydrostatics: dict[str, float], tanks: list[dict[str, Any]],
     fill_fractions: list[float], hydrostatic_table: list[dict[str, float]] | None = None,
@@ -342,7 +408,15 @@ def ballast_list_trim(
     rows of fill_fraction (0 to 1, strictly increasing; ends within 1e-9 count
     as 0 and 1), x_m, y_m and z_m, all finite real numbers; the centroid at each
     step is interpolated linearly in fill fraction and reported per step in
-    ``tank_centroids``. Trim is positive by the stern; list is positive to starboard.
+    ``tank_centroids``. Instead of the two fixed inertias a tank may give
+    ``free_surface_table``: at least two rows of fill_fraction (0 to 1, strictly
+    increasing) and free_surface_inertia_m4, free_surface_inertia_long_m4 or
+    both (the same columns in every row, m4, from the caller's tank tables);
+    the inertias at each part-filled step are interpolated linearly in fill
+    fraction and reported per step in ``free_surface_inertias``; between rows
+    the chord is an estimate (for a V-section tank it overstates i_T, see
+    tests/process_piping/test_floater_free_surface_table_7720.py). Trim is
+    positive by the stern; list is positive to starboard.
 
     ``hydrostatic_table`` (optional) is a list of rows with displacement_t
     (strictly increasing), draft_m, km_t_m, lcf_m and mct_t_m_per_m, from the
@@ -386,6 +460,13 @@ def ballast_list_trim(
                               for k in ("x_m", "y_m", "z_m")})
         except KeyError as exc:
             raise ValueError(f"tanks[{i}] missing {exc.args[0]}") from None
+        fs_rows = tank.get("free_surface_table")
+        fixed = [k for k in FREE_SURFACE_KEYS if k in tank]
+        if fs_rows is not None and fixed:
+            raise ValueError(f"tanks[{i}] gives free_surface_table and "
+                             f"{', '.join(fixed)}; give one")
+        entry["fs_table"] = None if fs_rows is None else _free_surface_table(
+            f"tanks[{i}].free_surface_table", fs_rows)
         inertia = tank.get("free_surface_inertia_m4")
         entry["inertia"] = None if inertia is None else _number(
             f"tanks[{i}].free_surface_inertia_m4", inertia, allow_zero=True)
@@ -424,11 +505,14 @@ def ballast_list_trim(
         kg1 = (disp0 * h["kg_m"] + sum(m * c["z_m"] for m, c in zip(masses, cents))) / disp1
         tcg1 = (disp0 * h["tcg_m"] + sum(m * c["y_m"] for m, c in zip(masses, cents))) / disp1
         part = 0 < f < 1
-        fsc = sum(t["density"] * t["inertia"] for t in parsed
-                  if part and t["inertia"] is not None) / disp1
+        i_t = [_inertia_at(t, f, "free_surface_inertia_m4", "inertia") for t in parsed]
+        i_l = [_inertia_at(t, f, "free_surface_inertia_long_m4", "inertia_long")
+               for t in parsed]
+        fsc = sum(t["density"] * i for t, i in zip(parsed, i_t)
+                  if part and i is not None) / disp1
         gm1 = km - kg1 - fsc
-        fs_moment_long = sum(t["density"] * t["inertia_long"] for t in parsed
-                             if part and t["inertia_long"] is not None)
+        fs_moment_long = sum(t["density"] * i for t, i in zip(parsed, i_l)
+                             if part and i is not None)
         mct = mct0 - fs_moment_long / length
         step: dict[str, Any] = {
             "fill_fraction": f, "added_mass_t": w, "displacement_t": disp1,
@@ -440,6 +524,11 @@ def ballast_list_trim(
             "mass_ratio": w / disp0,
             "tank_centroids": [{"name": t["name"], **c} for t, c in zip(parsed, cents)],
         }
+        if any(t["fs_table"] is not None for t in parsed):
+            step["free_surface_inertias"] = [
+                {"name": t["name"], "free_surface_inertia_m4": a if part else 0.0,
+                 "free_surface_inertia_long_m4": b if part else 0.0}
+                for t, a, b in zip(parsed, i_t, i_l)]
         if mct > 0:
             trim = -sum(m * (c["x_m"] - lcf) for m, c in zip(masses, cents)) / mct
             step["trim_change_m"] = trim
@@ -463,13 +552,18 @@ def ballast_list_trim(
     warnings = []
     if any(s["gm_t_m"] <= 0 for s in steps):
         warnings.append("GM <= 0 at one or more fill steps")
-    if any(t["inertia"] is None for t in parsed) and any(0 < f < 1 for f in fractions):
+    def missing_inertia(t: dict[str, Any], key: str, short: str) -> bool:
+        return t[short] is None and (t["fs_table"] is None or key not in t["fs_table"][0])
+
+    if any(missing_inertia(t, "free_surface_inertia_m4", "inertia") for t in parsed) \
+            and any(0 < f < 1 for f in fractions):
         warnings.append("free-surface inertia not given for a part-filled tank: "
                         "its free-surface correction is not included")
     if any(s["mct_effective_t_m_per_m"] <= 0 for s in steps):
         warnings.append("MCT <= 0 at one or more fill steps after the longitudinal "
                         "free-surface reduction")
-    if any(t["inertia_long"] is None for t in parsed) and any(0 < f < 1 for f in fractions):
+    if any(missing_inertia(t, "free_surface_inertia_long_m4", "inertia_long")
+           for t in parsed) and any(0 < f < 1 for f in fractions):
         warnings.append("longitudinal free-surface inertia not given for a part-filled "
                         "tank: its reduction of MCT is not included")
     result = {
@@ -486,7 +580,9 @@ def ballast_list_trim(
             if any(t["centroids"] is None for t in parsed) else
             "tank centroids interpolated linearly in fill fraction in each centroid_table",
             "longitudinal free surface reduces MCT only for tanks given "
-            "free_surface_inertia_long_m4",
+            "free_surface_inertia_long_m4 or that column of free_surface_table",
+            "free-surface inertias fixed at the given values for tanks without a "
+            "free_surface_table; linear in fill fraction in each free_surface_table",
             "trim + by the stern, list + to starboard, x from the aft perpendicular",
         ],
         "warnings": warnings, "references": list(LIST_TRIM_REFERENCES),
@@ -701,6 +797,291 @@ def ring_main_network(
     return result
 
 
+def _solve_linear(a: list[list[float]], b: list[float]) -> list[float]:
+    """Solve a x = b by Gaussian elimination with partial pivoting (small systems)."""
+    n = len(b)
+    m = [list(row) + [rhs] for row, rhs in zip(a, b)]
+    for c in range(n):
+        piv = max(range(c, n), key=lambda r: abs(m[r][c]))
+        if m[piv][c] == 0.0:
+            raise RuntimeError("fixed-head supplies: singular Jacobian (a fixed-head node "
+                               "whose flow does not change its head)")
+        m[c], m[piv] = m[piv], m[c]
+        for r in range(c + 1, n):
+            f = m[r][c] / m[c][c]
+            for k in range(c, n + 1):
+                m[r][k] -= f * m[c][k]
+    x = [0.0] * n
+    for r in range(n - 1, -1, -1):
+        x[r] = (m[r][n] - math.fsum(m[r][k] * x[k] for k in range(r + 1, n))) / m[r][r]
+    return x
+
+
+_MESH_PIPE_KEYS = {"from", "to", "length_m", "inner_diameter_m", "minor_loss_k", "closed"}
+
+
+def _node_name(name: str, key: object) -> str:
+    if isinstance(key, bool) or not isinstance(key, (str, int)):
+        raise ValueError(f"{name} names {key!r}, which is not a node name")
+    return str(key)
+
+
+def ring_main_mesh(
+    *, pipes: list[dict[str, Any]], offtakes_m3_h: dict[Any, float], supply_node: Any,
+    inner_diameter_m: float, roughness_m: float, density_kg_m3: float,
+    kinematic_viscosity_m2_s: float, supply_flows_m3_h: dict[Any, float] | None = None,
+    node_elevations_m: dict[Any, float] | None = None,
+    supply_heads_m: dict[Any, float] | None = None,
+) -> dict[str, Any]:
+    """Steady flows and heads in a ring main with cross-connections (several loops).
+
+    ``pipes`` are ``{"from", "to", "length_m"}`` with optional
+    ``inner_diameter_m`` (else the network value), ``minor_loss_k`` and
+    ``closed``; a positive flow runs from -> to. Node names are strings
+    (integers are read as their decimal string). ``supply_node`` is the
+    reference supply: it holds the head and supplies the balance of the
+    demand. ``supply_flows_m3_h`` are further supply nodes, each feeding a
+    stated flow (for example a second pump set at its rated duty); they may not
+    exceed the total offtake. The loops are balanced by Hardy Cross on the
+    fundamental loops through ``process_piping.hydraulics.solve_network``
+    (Darcy-Weisbach, Colebrook-White). Closed pipes carry nothing; nodes left
+    without a path to the reference supply are "isolated", and an offtake or
+    supply there is refused. ``head_below_supply_m`` at a node is the
+    piezometric head drop from the reference supply plus the rise
+    ``z_node - z_supply``; the governing node is the offtake with the largest.
+    ``supply_heads_m`` are further supply nodes held at a fixed piezometric
+    head, in m relative to the reference supply's (for example a header tank
+    or a second main at a known pressure). The flow each one supplies is
+    unknown: it is found by Newton iteration on those flows, each step a
+    Hardy Cross balance with the flows given, until every fixed-head node is
+    within 1e-9 m of its head (a finite-difference Jacobian). Each Newton step is
+    halved until the inner balance converges and the largest head residual falls. A negative flow means
+    the node takes water from the network; it is reported in ``warnings``.
+    Supply nodes on a pump curve are not established.
+    """
+    if not isinstance(pipes, list) or not pipes:
+        raise ValueError("pipes must be a non-empty list of pipes")
+    for key in ("inner_diameter_m", "density_kg_m3", "kinematic_viscosity_m2_s"):
+        _number(key, {"inner_diameter_m": inner_diameter_m, "density_kg_m3": density_kg_m3,
+                      "kinematic_viscosity_m2_s": kinematic_viscosity_m2_s}[key])
+    eps = _number("roughness_m", roughness_m, allow_zero=True)
+    parsed = []
+    for i, p in enumerate(pipes):
+        if not isinstance(p, dict):
+            raise ValueError(f"pipes[{i}] must be a mapping")
+        unknown = set(p) - _MESH_PIPE_KEYS
+        if unknown:
+            raise ValueError(f"pipes[{i}] has unknown keys {sorted(unknown)}")
+        closed = p.get("closed", False)
+        if not isinstance(closed, bool):
+            raise ValueError(f"pipes[{i}].closed must be true or false, got {closed!r}")
+        a = _node_name(f"pipes[{i}].from", p.get("from"))
+        b = _node_name(f"pipes[{i}].to", p.get("to"))
+        if a == b:
+            raise ValueError(f"pipes[{i}] starts and ends at node {a!r}")
+        pipe = Pipe(
+            a, b, _number(f"pipes[{i}].length_m", p.get("length_m")),
+            _number(f"pipes[{i}].inner_diameter_m", p.get("inner_diameter_m", inner_diameter_m)),
+            roughness_m=eps,
+            minor_loss_k=_number(f"pipes[{i}].minor_loss_k", p.get("minor_loss_k", 0.0),
+                                 allow_zero=True),
+            name=str(i))
+        parsed.append((pipe, closed))
+    nodes: list[str] = []
+    for pipe, _ in parsed:
+        for n in (pipe.start, pipe.end):
+            if n not in nodes:
+                nodes.append(n)
+    root = _node_name("supply_node", supply_node)
+    if root not in nodes:
+        raise ValueError(f"supply_node {root!r} is not a node of the pipes")
+
+    def node_map(name: str, values: object, *, allow_negative: bool = False) -> dict[str, float]:
+        if values is None:
+            return {}
+        if not isinstance(values, dict):
+            raise ValueError(f"{name} must be a mapping of node to value")
+        out: dict[str, float] = {}
+        for key, value in values.items():
+            n = _node_name(name, key)
+            if n not in nodes:
+                raise ValueError(f"{name} names node {n!r}, which no pipe connects")
+            out[n] = out.get(n, 0.0) + _number(f"{name}[{n!r}]", value, allow_zero=True,
+                                               allow_negative=allow_negative)
+        return out
+
+    if not isinstance(offtakes_m3_h, dict) or not offtakes_m3_h:
+        raise ValueError("offtakes_m3_h must be a non-empty mapping of node to flow")
+    take = node_map("offtakes_m3_h", offtakes_m3_h)
+    if take.get(root, 0.0) > 0:
+        raise ValueError(f"offtakes_m3_h names the supply node {root!r}")
+    feed = node_map("supply_flows_m3_h", supply_flows_m3_h)
+    if root in feed:
+        raise ValueError("supply_flows_m3_h names the reference supply node; its flow is "
+                         "the balance")
+    z = node_map("node_elevations_m", node_elevations_m, allow_negative=True)
+    fixed = node_map("supply_heads_m", supply_heads_m, allow_negative=True)
+    if root in fixed:
+        raise ValueError("supply_heads_m names the reference supply node; its head is the "
+                         "datum (0 m)")
+    both = sorted(set(fixed) & set(feed))
+    if both:
+        raise ValueError(f"node {both[0]!r} is in both supply_flows_m3_h and supply_heads_m")
+    total = sum(take.values())
+    if total <= 0:
+        raise ValueError("offtakes_m3_h must carry a positive total flow")
+    given = sum(feed.values())
+    if given > total * (1 + 1e-12):
+        raise ValueError(f"supply_flows_m3_h total {given!r} m3/h exceed the offtakes "
+                         f"{total!r} m3/h; the reference supply would take flow back")
+
+    # Nodes reachable from the reference supply through open pipes.
+    reach, frontier = {root}, [root]
+    while frontier:
+        n = frontier.pop()
+        for pipe, closed in parsed:
+            if closed:
+                continue
+            for a, b in ((pipe.start, pipe.end), (pipe.end, pipe.start)):
+                if a == n and b not in reach:
+                    reach.add(b)
+                    frontier.append(b)
+    isolated = [n for n in nodes if n not in reach]
+    for name, values in (("offtake", take), ("supply", feed),
+                         ("fixed-head supply", {n: 1.0 for n in fixed})):
+        cut = [n for n in isolated if values.get(n, 0.0) > 0]
+        if cut:
+            raise ValueError(f"{name} at node {cut[0]!r} is isolated by closed pipes")
+
+    live = [i for i, (pipe, closed) in enumerate(parsed)
+            if not closed and pipe.start in reach]
+    fluid = Fluid(density=_number("density_kg_m3", density_kg_m3), bulk_modulus=math.inf,
+                  kinematic_viscosity=_number("kinematic_viscosity_m2_s",
+                                              kinematic_viscosity_m2_s))
+    live_pipes = [parsed[i][0] for i in live]
+    names = list(fixed)
+    stated, stated_total = dict(feed), given
+
+    def balance(extra: list[float]):
+        supplied = dict(stated)
+        supplied.update(zip(names, extra))
+        demands = {n: (take.get(n, 0.0) - supplied.get(n, 0.0)) / 3600.0 for n in reach}
+        demands[root] = -(total - stated_total - math.fsum(extra)) / 3600.0
+        return solve_network(live_pipes, demands, reference_node=root, reference_head_m=0.0,
+                             fluid=fluid, method="colebrook", tolerance_m=1e-10)
+
+    solved = None
+    extra = [0.0] * len(names)
+    head_residual = 0.0
+    if names:
+        # Newton on the fixed-head supply flows (m3/h); residual = head - target.
+        step = max(total * 1e-6, 1e-9)
+
+        def misfit(x: list[float]) -> list[float]:
+            heads_now = balance(x).node_heads_m
+            return [heads_now[n] - fixed[n] for n in names]
+
+        for _ in range(60):
+            r = misfit(extra)
+            head_residual = max(abs(v) for v in r)
+            if head_residual <= 1e-9:
+                break
+            columns = []
+            for j in range(len(names)):
+                bumped = list(extra)
+                bumped[j] += step
+                columns.append([(b - a) / step for a, b in zip(r, misfit(bumped))])
+            jac = [[columns[j][i] for j in range(len(names))] for i in range(len(names))]
+            delta = _solve_linear(jac, r)
+            # Safeguarded step: halve the Newton update until the inner balance
+            # converges and the largest head residual falls. From the laminar start
+            # the full step can overshoot far enough that Hardy Cross fails.
+            t = 1.0
+            for _ in range(60):
+                trial = [x - t * d for x, d in zip(extra, delta)]
+                try:
+                    r_trial = misfit(trial)
+                except RuntimeError:
+                    r_trial = None
+                if r_trial is not None and max(abs(v) for v in r_trial) < head_residual:
+                    extra = trial
+                    break
+                t *= 0.5
+            else:
+                raise RuntimeError(f"fixed-head supplies did not converge: no step along "
+                                   f"the Newton direction reduces the head residual "
+                                   f"{head_residual:.3e} m")
+        else:
+            raise RuntimeError(f"fixed-head supplies did not converge; largest head "
+                               f"residual {head_residual:.3e} m")
+        extra = [float(x) for x in extra]
+        feed = {**feed, **dict(zip(names, extra))}
+        given = math.fsum(feed.values())
+    if live:
+        solved = balance(extra)
+    pipe_out = []
+    for i, (pipe, closed) in enumerate(parsed):
+        k = live.index(i) if i in live else None
+        q = 0.0 if k is None else solved.flows_m3_s[k] * 3600.0
+        re = 0.0 if k is None else abs(solved.reynolds[k])
+        regime = ("none" if q == 0.0 else "laminar" if re < LAMINAR_LIMIT_RE else
+                  "transitional" if re < TURBULENT_LIMIT_RE else "turbulent")
+        pipe_out.append({
+            "pipe": i, "from_node": pipe.start, "to_node": pipe.end,
+            "inner_diameter_m": pipe.diameter_m,
+            "status": "closed" if closed else ("no flow" if q == 0.0 else "open"),
+            "flow_m3_h": q,
+            "velocity_m_s": 0.0 if k is None else abs(solved.velocities_m_s[k]),
+            "reynolds": re, "regime": regime,
+            "head_loss_m": 0.0 if k is None else abs(solved.head_losses_m[k]),
+            "velocity_check": {"status": "not established",
+                               "gap": "velocity limit by service not supplied"},
+        })
+    heads = solved.node_heads_m if solved else {root: 0.0}
+    z0 = z.get(root, 0.0)
+    node_out = []
+    for n in nodes:
+        hb = None if n in isolated else -heads[n] + z.get(n, 0.0) - z0
+        node_out.append({"node": n, "status": "isolated" if n in isolated else
+                         ("fixed head" if n in fixed else
+                          "supply" if n == root or feed.get(n, 0.0) > 0 else "supplied"),
+                         "offtake_m3_h": take.get(n, 0.0),
+                         "supply_m3_h": (total - given) if n == root else feed.get(n, 0.0),
+                         "elevation_m": z.get(n, 0.0), "head_below_supply_m": hb})
+    by_node = {o["node"]: o for o in node_out}
+    governing = max((n for n in nodes if take.get(n, 0.0) > 0),
+                    key=lambda n: by_node[n]["head_below_supply_m"])
+    result = {
+        "tool": "ring_main_mesh", "status": "computed",
+        "basis": "Hardy Cross on the fundamental loops of the open pipes "
+                 "(process_piping.hydraulics.solve_network)",
+        "supply_node": root, "total_offtake_m3_h": total,
+        "reference_supply_m3_h": total - given,
+        "loop_count": 0 if solved is None else len(solved.loops),
+        "pipes": pipe_out, "nodes": node_out,
+        "loop_head_residual_m": 0.0 if solved is None else solved.max_loop_residual_m,
+        "continuity_error_m3_h": 0.0 if solved is None
+        else solved.max_continuity_error_m3_s * 3600.0,
+        "governing_node": governing,
+        "head_loss_m": by_node[governing]["head_below_supply_m"]
+        - (z.get(governing, 0.0) - z0),
+        "elevation_change_m": z.get(governing, 0.0) - z0,
+        "fixed_head_residual_m": head_residual,
+        "warnings": [f"pipe {o['pipe']}: transitional flow, turbulent correlation used"
+                     for o in pipe_out if o["regime"] == "transitional"]
+        + [f"fixed-head node {n!r} takes {-feed[n]:.6g} m3/h from the network"
+           for n in names if feed[n] < 0]
+        + ([f"reference supply node {root!r} takes {given - total:.6g} m3/h from the network"]
+           if names and total - given < 0 else []),
+        "not_established": ["supply nodes on a pump curve", "velocity limits by service"],
+        "references": ["Hardy Cross loop balance with Darcy-Weisbach and Colebrook-White "
+                       "(process_piping.hydraulics.solve_network; EPANET Net1 cross-check "
+                       "in tests/process_piping/test_network_epanet_net1_7112.py)"],
+    }
+    json.dumps(result, allow_nan=False)
+    return result
+
+
 def fire_water_demand(
     *, deluge_zones: list[dict[str, Any]], rate_basis: dict[str, str],
     hydrant_count: int = 0, hydrant_flow_m3_h: float = 0.0,
@@ -721,7 +1102,10 @@ def fire_water_demand(
     A ``ring_main`` with ``segments`` is instead the keyword set of
     ``ring_main_network`` (several offtakes, closed sectioning valves); its
     offtakes must total the demand, and the pump head is set by the governing
-    offtake node.
+    offtake node. A ``ring_main`` with ``pipes`` is the keyword set of
+    ``ring_main_mesh`` (cross-connections, further supplies at stated flows),
+    with the same rule; the pump check is refused when it has further supplies
+    (``supply_flows_m3_h`` or ``supply_heads_m``), since its head assumes they run.
     ``pump_systems`` are ``{"name", "flow_m3_h", "head_m", "common_mode"}``;
     ``redundancy`` is ``{"required_independent_systems", "capacity_fraction",
     "standard", "edition", "clause"}``.
@@ -756,8 +1140,8 @@ def fire_water_demand(
     if ring_main is not None:
         if not isinstance(ring_main, dict):
             raise ValueError("ring_main must be a mapping")
-        if "segments" in ring_main:
-            ring = ring_main_network(**ring_main)
+        if "pipes" in ring_main or "segments" in ring_main:
+            ring = (ring_main_mesh if "pipes" in ring_main else ring_main_network)(**ring_main)
             if not math.isclose(ring["total_offtake_m3_h"], demand, rel_tol=1e-9):
                 raise ValueError(
                     f"ring_main offtakes total {ring['total_offtake_m3_h']!r} m3/h but the "
@@ -776,6 +1160,16 @@ def fire_water_demand(
         if "pump_head_m" not in result:
             raise ValueError("pump check needs ring_main and remote_pressure_required_kpa "
                              "to set the pump head")
+        if ring_main.get("supply_heads_m"):
+            raise ValueError(
+                "pump check with ring_main supply_heads_m is not established: the head is "
+                "found with the fixed-head supplies feeding, not the duty each pump system "
+                "must meet on its own")
+        if ring_main.get("supply_flows_m3_h"):
+            raise ValueError(
+                "pump check with ring_main supply_flows_m3_h is not established: the head is "
+                "found with the further supplies running, not the duty each pump system "
+                "must meet on its own")
         if not isinstance(redundancy, dict):
             raise ValueError("redundancy must be a mapping")
         criteria = PumpRedundancyCriteria(
