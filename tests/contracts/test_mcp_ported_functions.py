@@ -383,6 +383,27 @@ def _tolerance_stackup_1d(fn):
     return fn(chain, method="rss", lower_spec=0, upper_spec=1)["rss"]
 
 
+def _run_lateral_pile_case(fn):
+    # Tool example (digitalmodel#7317): 1 m pile, 30 m embedded, EI 2e6 kN m2, 100 kN at the mudline,
+    # one Matlock (1970) soft-clay layer su 20 kPa, gamma' 6 kN/m3, eps50 0.02, J 0.5.
+    result = fn(
+        {
+            "geometry": {"diameter_m": 1.0, "embedded_length_m": 30.0, "ei_kn_m2": 2.0e6},
+            "soil": {
+                "method": "matlock_1970_soft_clay",
+                "layers": [
+                    {"top_m": 0.0, "bottom_m": 30.0, "su_kpa": 20.0, "effective_unit_weight_kn_m3": 6.0,
+                     "eps50": 0.02, "j": 0.5}
+                ],
+            },
+            "load_case": {"head_shear_kn": 100.0, "head_moment_kn_m": 0.0, "cyclic": False},
+        }
+    )
+    assert math.isclose(result["head_displacement_m"], 0.005521512137519518, rel_tol=REL_TOL)
+    assert abs(result["force_balance_kn"]) < 1e-3 and abs(result["moment_balance_kn_m"]) < 1e-3
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
