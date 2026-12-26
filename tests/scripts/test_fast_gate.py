@@ -291,6 +291,13 @@ def test_history_is_fetched_for_the_module_report_revision_check():
     assert fast_gate.needs_history([real], ROOT) is True
 
 
+def test_history_is_fetched_for_the_duplicate_inventory_commit_scan():
+    # #7637: Table 2 of DUPLICATE_SETS.md is compared with a scan of the commit it
+    # names, an older commit of main, through inventory_at_commit.
+    real = "tests/solvers/orcaflex/test_duplicate_sets_doc_7600.py"
+    assert fast_gate.needs_history([real], ROOT) is True
+
+
 @pytest.mark.parametrize("changed", [
     ["docs/domains/subsea/notes.md"],
     ["docs/domains/subsea/notes.md", "docs/img/plot.png", "data/new_table.csv"],

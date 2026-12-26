@@ -1,0 +1,1 @@
+- Environmental load cases: DNV-OS-E301 (October 2010) Ch.2 Sec.1 A206 dominant-effect candidates as cited rule rows, read by `dominant_effect_candidates` (part of #7288).

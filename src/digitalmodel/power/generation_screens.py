@@ -1,0 +1,421 @@
+"""Power generation screens: load-step frequency response and capacity reliability.
+
+Engines of the planned Deckhand MCP tools ``microgrid_load_step_screen`` and
+``generation_capacity_reliability`` (issue #8065). Screening only: neither
+replaces a dynamic study or a utility-grade reliability study.
+
+Load step (``microgrid_load_step_screen``)
+------------------------------------------
+Aggregate single-machine model in per unit on ``system_mva``, frequency
+deviation ``x = df / f0``:
+
+- Swing equation ``2 H dx/dt = dPm - dPL - D x`` (Kundur, Power System
+  Stability and Control, 1994, section 3.9).
+- Speed governor with droop ``R`` and one time constant ``Tg``:
+  ``Tg dPm/dt = -dPm - x / R`` (Kundur 1994, section 11.1).
+- Initial rate of change of frequency at the step: ``-dPL / (2 H) * f0``.
+- Steady state (composite regulating characteristic, Kundur 1994,
+  section 11.1): ``x_ss = -dPL / (D + 1 / R)``.
+- Nadir: exact step response of the second-order system
+  ``2 H Tg s^2 + (2 H + D Tg) s + (D + 1/R) = 0``, under-, critically or
+  over-damped (derived here from the two equations above).
+- Settling time: the time after which ``|x(t) - x_ss|`` stays within 2 % of
+  ``|x_ss|``, from the envelope of the exact transient (amplitude
+  ``hypot(a, b) e^(-sigma t)`` when underdamped, the sum of the absolute terms
+  otherwise). The amplitude of the transient is several times the final
+  deviation in a lightly damped system, so a fixed ``4 / (zeta wn)`` would
+  report settling while the response is still far outside the band.
+
+The model is linear. It does not limit the governor to the spinning reserve,
+does not model turbine or engine dynamics beyond ``Tg``, inverter-based
+resources, voltage dependence of load, or protection. When the step exceeds the
+spinning reserve, the shortfall is a load-shed requirement and the linear nadir
+is not valid. Frequency limits (IEEE 1547, NERC, utility or island rules) are not
+held here: give ``nadir_limit_hz`` and ``rocof_limit_hz_per_s`` from the
+governing document.
+
+Capacity reliability (``generation_capacity_reliability``)
+-----------------------------------------------------------
+Two-state units (in service or on forced outage with probability equal to the
+forced outage rate), independent; exact capacity outage probability table by
+recursive addition of one unit at a time (Billinton and Allan, Reliability
+Evaluation of Power Systems, 2nd ed., 1996, chapter 2). Loss-of-load probability
+at a constant load is the probability that available capacity is below the load.
+Forced outage rates are user input: IEEE 493 (Gold Book) data are not held here,
+so no default rate is given (not established without the user's source).
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any, Sequence
+
+__all__ = [
+    "microgrid_load_step_screen",
+    "capacity_outage_table",
+    "generation_capacity_reliability",
+]
+
+SCREENING_NOTICE = (
+    "Screening estimate. It does not replace a dynamic stability study or a "
+    "generation adequacy study by a qualified engineer."
+)
+
+LOAD_STEP_REFERENCES = [
+    "Kundur, Power System Stability and Control (1994), section 3.9: swing equation, "
+    "inertia constant H",
+    "Kundur (1994), section 11.1: governor droop and composite regulating characteristic",
+    "Frequency and RoCoF limits: user supplied (IEEE 1547 and NERC values not held here)",
+]
+
+RELIABILITY_REFERENCES = [
+    "Billinton and Allan, Reliability Evaluation of Power Systems, 2nd ed. (1996), "
+    "chapter 2: two-state unit model and capacity outage probability table",
+    "Forced outage rates: user supplied (IEEE 493 values not held here: not established)",
+]
+
+HOURS_PER_YEAR = 8760.0
+
+
+def _finite(name: str, value: Any, *, positive: bool = True, allow_zero: bool = False) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a number")
+    v = float(value)
+    if not math.isfinite(v):
+        raise ValueError(f"{name} must be finite")
+    if positive and (v < 0 or (v == 0 and not allow_zero)):
+        raise ValueError(f"{name} must be {'>= 0' if allow_zero else '> 0'}")
+    return v
+
+
+def _settling_from_envelope(
+    envelope, x_ss_abs: float, time_scale: float, band: float = 0.02, start: float = 0.0
+) -> float:
+    """Time after which the transient envelope stays within ``band`` of ``x_ss``.
+
+    ``envelope(t)`` bounds ``|x(t) - x_ss|`` and decays to zero monotonically from
+    ``start`` onward; the search begins there, so a response whose transient
+    passes through zero and grows again (a critically damped one with terms of
+    opposite sign) is not cut off at its first entry into the band. The crossing
+    is bracketed by doubling and then bisected.
+    """
+    target = band * x_ss_abs
+    if target <= 0:
+        return math.inf
+    lo = max(0.0, start)
+    hi = max(lo + time_scale, lo + 1e-9)
+    for _ in range(200):
+        if envelope(hi) <= target:
+            break
+        hi *= 2.0
+    else:
+        return math.inf
+    if envelope(lo) <= target:
+        return lo
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if envelope(mid) > target:
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
+def _step_response(h: float, r: float, d: float, tg: float, p: float) -> dict[str, float]:
+    """Nadir of x(t) for a step p (pu) in the swing-plus-governor model."""
+    a2 = 2.0 * h * tg
+    a1 = 2.0 * h + d * tg
+    a0 = d + 1.0 / r
+    x_ss = -p / a0
+    dx0 = -p / (2.0 * h)
+    wn = math.sqrt(a0 / a2)
+    zeta = a1 / (2.0 * math.sqrt(a0 * a2))
+    sigma = zeta * wn
+    if zeta < 1.0 - 1e-9:
+        wd = wn * math.sqrt(1.0 - zeta**2)
+        a = -x_ss
+        b = (dx0 + sigma * a) / wd
+        t_n = (math.atan2(wd * b - sigma * a, sigma * b + wd * a) % math.pi) / wd
+        x_n = x_ss + math.exp(-sigma * t_n) * (a * math.cos(wd * t_n) + b * math.sin(wd * t_n))
+        settling = _settling_from_envelope(
+            lambda t: math.hypot(a, b) * math.exp(-sigma * t), abs(x_ss), 1.0 / sigma
+        )
+    elif zeta > 1.0 + 1e-9:
+        root = math.sqrt(a1**2 - 4.0 * a2 * a0)
+        r1 = (-a1 + root) / (2.0 * a2)  # slow root
+        r2 = (-a1 - root) / (2.0 * a2)  # fast root
+        c2 = (dx0 + r1 * x_ss) / (r2 - r1)
+        c1 = -x_ss - c2
+        ratio = -r2 * c2 / (r1 * c1) if c1 != 0 else 0.0
+        t_n = math.log(ratio) / (r1 - r2) if ratio > 0 else math.inf
+        if math.isfinite(t_n) and t_n > 0:
+            x_n = x_ss + c1 * math.exp(r1 * t_n) + c2 * math.exp(r2 * t_n)
+        else:
+            t_n, x_n = math.inf, x_ss
+        settling = _settling_from_envelope(
+            lambda t: abs(c1) * math.exp(r1 * t) + abs(c2) * math.exp(r2 * t),
+            abs(x_ss),
+            1.0 / abs(r1),
+        )
+    else:
+        rr = -a1 / (2.0 * a2)
+        c1 = -x_ss
+        c2 = dx0 - rr * c1
+        t_n = -(rr * c1 + c2) / (rr * c2) if c2 != 0 else math.inf
+        if math.isfinite(t_n) and t_n > 0:
+            x_n = x_ss + (c1 + c2 * t_n) * math.exp(rr * t_n)
+        else:
+            t_n, x_n = math.inf, x_ss
+        # |c1 + c2 t| exp(rr t) falls to zero at t = -c1 / c2 and rises again to a
+        # peak at c2 + rr (c1 + c2 t) = 0; search from that peak so the crossing
+        # found is the last one.
+        t_peak = -1.0 / rr - c1 / c2 if c2 != 0 else 0.0
+        settling = _settling_from_envelope(
+            lambda t: abs(c1 + c2 * t) * math.exp(rr * t),
+            abs(x_ss),
+            1.0 / abs(rr),
+            start=max(0.0, t_peak),
+        )
+    return {
+        "x_nadir": min(x_n, x_ss),
+        "t_nadir": t_n,
+        "zeta": zeta,
+        "wn": wn,
+        "settling": settling,
+    }
+
+
+def microgrid_load_step_screen(
+    inertia_constant_h_s: float,
+    droop_pct: float,
+    system_mva: float,
+    step_load_mw: float,
+    spinning_reserve_mw: float,
+    *,
+    governor_time_constant_s: float | None = None,
+    load_damping_pu: float = 0.0,
+    nominal_frequency_hz: float = 60.0,
+    nadir_limit_hz: float | None = None,
+    rocof_limit_hz_per_s: float | None = None,
+) -> dict[str, Any]:
+    """Frequency response of an islanded system to a sudden load step.
+
+    ``inertia_constant_h_s`` is the aggregate H of the online units on the
+    ``system_mva`` base [s]; ``droop_pct`` the governor droop [% speed for 100 %
+    power]; ``step_load_mw`` the load added at once [MW]; ``spinning_reserve_mw``
+    the headroom of the online units [MW]. ``governor_time_constant_s`` [s] is
+    needed for the nadir and settling time; without it they are not established.
+    ``load_damping_pu`` is D [pu power per pu frequency]; 0 neglects load relief.
+    Frequency deviations are negative for a load increase.
+    """
+    h = _finite("inertia_constant_h_s", inertia_constant_h_s)
+    r = _finite("droop_pct", droop_pct) / 100.0
+    s = _finite("system_mva", system_mva)
+    step = _finite("step_load_mw", step_load_mw)
+    reserve = _finite("spinning_reserve_mw", spinning_reserve_mw, allow_zero=True)
+    d = _finite("load_damping_pu", load_damping_pu, allow_zero=True)
+    f0 = _finite("nominal_frequency_hz", nominal_frequency_hz)
+    tg = None
+    if governor_time_constant_s is not None:
+        tg = _finite("governor_time_constant_s", governor_time_constant_s)
+    if nadir_limit_hz is not None:
+        nadir_limit_hz = _finite("nadir_limit_hz", nadir_limit_hz)
+        if nadir_limit_hz >= f0:
+            raise ValueError("nadir_limit_hz must be below nominal_frequency_hz")
+    if rocof_limit_hz_per_s is not None:
+        rocof_limit_hz_per_s = _finite("rocof_limit_hz_per_s", rocof_limit_hz_per_s)
+
+    p = step / s
+    warnings: list[str] = []
+    rocof = -p / (2.0 * h) * f0
+    x_ss = -p / (d + 1.0 / r)
+
+    nadir_dev = t_nadir = zeta = wn = settling = None
+    if tg is None:
+        warnings.append(
+            "frequency nadir and settling time not established: give "
+            "governor_time_constant_s from the unit or governor data"
+        )
+    else:
+        resp = _step_response(h, r, d, tg, p)
+        nadir_dev = resp["x_nadir"] * f0
+        t_nadir = resp["t_nadir"] if math.isfinite(resp["t_nadir"]) else None
+        zeta, wn, settling = resp["zeta"], resp["wn"], resp["settling"]
+
+    shed_reserve = max(0.0, step - reserve)
+    shed_nadir = 0.0
+    within = None
+    if shed_reserve > 0:
+        warnings.append(
+            f"step {step:.3f} MW exceeds spinning reserve {reserve:.3f} MW: shed at least "
+            f"{shed_reserve:.3f} MW; the linear nadir is not valid beyond the reserve"
+        )
+    if nadir_limit_hz is not None:
+        if nadir_dev is None:
+            warnings.append("nadir limit not checked: nadir not established")
+        elif shed_reserve > 0:
+            # The governor cannot deliver the step, so the linear nadir is not a
+            # result to judge the limit by; the shed requirement stands on its own.
+            warnings.append(
+                "nadir limit not resolved: the step exceeds the spinning reserve, so the "
+                "linear nadir is not valid; judge the limit on the post-shed step"
+            )
+        else:
+            allowed = nadir_limit_hz - f0
+            within = nadir_dev >= allowed
+            if not within:
+                # Deviation is linear in the step in this model.
+                shed_nadir = step * (1.0 - allowed / nadir_dev)
+    if shed_reserve > 0:
+        # Only the nadir-derived requirement rests on the saturated governor.
+        shed_nadir = 0.0
+    rocof_within = None
+    shed_rocof = 0.0
+    if rocof_limit_hz_per_s is not None:
+        rocof_within = abs(rocof) <= rocof_limit_hz_per_s
+        if not rocof_within:
+            # The initial RoCoF is set by inertia alone, so this requirement holds
+            # whether or not the governor can deliver the step.
+            shed_rocof = step * (1.0 - rocof_limit_hz_per_s / abs(rocof))
+    if nadir_limit_hz is None and rocof_limit_hz_per_s is None:
+        warnings.append(
+            "no frequency or RoCoF limit given: limits are not held here; give the "
+            "values from the governing interconnection or island rule"
+        )
+    warnings.append(
+        "linear aggregate model: governor output not capped at the reserve; engine or "
+        "turbine dynamics beyond Tg, inverter resources and protection not modelled"
+    )
+
+    return {
+        "per_unit_step": p,
+        "nominal_frequency_hz": f0,
+        "rocof_hz_per_s": rocof,
+        "rocof_within_limit": rocof_within,
+        "steady_state_deviation_hz": x_ss * f0,
+        "steady_state_frequency_hz": f0 + x_ss * f0,
+        "frequency_nadir_deviation_hz": nadir_dev,
+        "frequency_nadir_hz": None if nadir_dev is None else f0 + nadir_dev,
+        "time_to_nadir_s": t_nadir,
+        "damping_ratio": zeta,
+        "natural_frequency_rad_s": wn,
+        "settling_time_s": settling,
+        "settling_band_pct": 2.0,
+        "nadir_within_limit": within,
+        "load_shed_required_mw": max(shed_reserve, shed_nadir, shed_rocof),
+        "warnings": warnings,
+        "review": [],
+        "screening_notice": SCREENING_NOTICE,
+        "references": list(LOAD_STEP_REFERENCES),
+    }
+
+
+def _check_units(unit_ratings_mw: Sequence[float], forced_outage_rates: Sequence[float]):
+    ratings = list(unit_ratings_mw)
+    fors = list(forced_outage_rates)
+    if not ratings:
+        raise ValueError("give at least one unit")
+    if len(ratings) != len(fors):
+        raise ValueError("unit_ratings_mw and forced_outage_rates differ in length")
+    ratings = [_finite(f"unit_ratings_mw[{i}]", v) for i, v in enumerate(ratings)]
+    fors = [_finite(f"forced_outage_rates[{i}]", v, allow_zero=True) for i, v in enumerate(fors)]
+    if any(q > 1.0 for q in fors):
+        raise ValueError("forced outage rates must be in [0, 1]")
+    return ratings, fors
+
+
+def capacity_outage_table(
+    unit_ratings_mw: Sequence[float], forced_outage_rates: Sequence[float]
+) -> list[dict[str, float]]:
+    """Exact capacity outage probability table of independent two-state units.
+
+    Rows in increasing capacity out: ``capacity_out_mw``,
+    ``capacity_available_mw``, ``probability`` (exactly this capacity out) and
+    ``cumulative_probability`` (this capacity out or more).
+    """
+    ratings, fors = _check_units(unit_ratings_mw, forced_outage_rates)
+    table: dict[float, float] = {0.0: 1.0}
+    for c, q in zip(ratings, fors):
+        new: dict[float, float] = {}
+        for out, prob in table.items():
+            new[out] = new.get(out, 0.0) + prob * (1.0 - q)
+            key = round(out + c, 9)
+            new[key] = new.get(key, 0.0) + prob * q
+        table = new
+    installed = sum(ratings)
+    rows = []
+    cum = 0.0
+    for out in sorted(table, reverse=True):
+        cum += table[out]
+        rows.append(
+            {
+                "capacity_out_mw": out,
+                "capacity_available_mw": installed - out,
+                "probability": table[out],
+                "cumulative_probability": cum,
+            }
+        )
+    rows.reverse()
+    return rows
+
+
+# Capacity comparisons use this tolerance so that decimal ratings summing to the
+# load (10.1 + 20.2 = 30.299999999999997) count as carrying it.
+_MW_TOL = 1e-9
+
+
+def generation_capacity_reliability(
+    unit_ratings_mw: Sequence[float],
+    forced_outage_rates: Sequence[float],
+    load_mw: float,
+    n_plus_k: int = 1,
+) -> dict[str, Any]:
+    """Capacity outage table, loss-of-load probability and an N+k check.
+
+    ``load_mw`` is a constant load [MW]. ``n_plus_k`` is the number of the
+    largest units that may be out while the rest carry the load (deterministic
+    check). The loss-of-load expectation in hours per year assumes this load all
+    year; with a load duration curve it is lower.
+    """
+    ratings, fors = _check_units(unit_ratings_mw, forced_outage_rates)
+    load = _finite("load_mw", load_mw)
+    if isinstance(n_plus_k, bool) or int(n_plus_k) != n_plus_k or n_plus_k < 0:
+        raise ValueError("n_plus_k must be an integer >= 0")
+    k = int(n_plus_k)
+    if k >= len(ratings):
+        raise ValueError("n_plus_k must be smaller than the number of units")
+
+    table = capacity_outage_table(ratings, fors)
+    installed = sum(ratings)
+    lolp = sum(
+        row["probability"] for row in table if row["capacity_available_mw"] < load - _MW_TOL
+    )
+    expected = sum(c * (1.0 - q) for c, q in zip(ratings, fors))
+    after = installed - sum(sorted(ratings, reverse=True)[:k])
+    warnings: list[str] = []
+    if installed < load - _MW_TOL:
+        warnings.append(f"installed capacity {installed:.3f} MW is below the load {load:.3f} MW")
+    warnings.append(
+        "independent two-state units: common-cause outages, fuel supply, derated states "
+        "and planned maintenance are not modelled; each raises the true LOLP"
+    )
+    return {
+        "installed_capacity_mw": installed,
+        "load_mw": load,
+        "capacity_outage_table": table,
+        "loss_of_load_probability": lolp,
+        "probability_load_served": 1.0 - lolp,
+        "loss_of_load_expectation_h_per_yr_constant_load": lolp * HOURS_PER_YEAR,
+        "expected_available_capacity_mw": expected,
+        "expected_capacity_availability": expected / installed,
+        "n_plus_k": {
+            "k": k,
+            "capacity_after_outage_mw": after,
+            "margin_mw": after - load,
+            "passes": after >= load - _MW_TOL,
+        },
+        "warnings": warnings,
+        "review": [],
+        "screening_notice": SCREENING_NOTICE,
+        "references": list(RELIABILITY_REFERENCES),
+    }

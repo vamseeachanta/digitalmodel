@@ -530,6 +530,15 @@ docs/reports/*
 !/docs/reports/modules/process_piping/changes.json
 !/docs/reports/modules/process_piping/results.json
 !/docs/reports/modules/process_piping/manifest.json
+
+# riser_results module report (#7991)
+!/docs/reports/modules/riser_results/
+/docs/reports/modules/riser_results/*
+!/docs/reports/modules/riser_results/README.md
+!/docs/reports/modules/riser_results/index.html
+!/docs/reports/modules/riser_results/changes.json
+!/docs/reports/modules/riser_results/results.json
+!/docs/reports/modules/riser_results/manifest.json
 # hull_wastage_screen module report (#7120)
 !/docs/reports/modules/hull_wastage_screen/
 /docs/reports/modules/hull_wastage_screen/*
@@ -1081,6 +1090,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_process_piping_module_report.py
+!/scripts/reports/build_riser_results_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
