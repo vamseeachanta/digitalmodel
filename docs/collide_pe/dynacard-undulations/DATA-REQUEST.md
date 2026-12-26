@@ -47,20 +47,28 @@ polished-rod load and widens a card; it cannot lift the whole card.
 Two hard limits apply to any string: MPRL must not exceed the rod weight in
 air `Wr`, and PPRL must not fall below the static upstroke load `Wrf + Fo`
 (`Wrf = Wr (1 - 0.128 x 0.85)`, `Fo = 2,096 lb` as computed in `analyze2.py`).
-For a single-diameter 4,200 ft string (API rod weights including couplings):
+That `Fo` assumes the fluid level is at the pump (net lift 4,300 ft), which is
+the largest `Fo` the well can have; the fluid level is still unknown (item 5).
+For a single-diameter 4,200 ft string (API rod weights including couplings),
+with the fluid level at the pump:
 
 | Rod | `Wr` (lb) | MPRL − `Wr` (lb) | `Wrf + Fo` (lb) | PPRL − (`Wrf + Fo`) (lb) | Verdict |
 |---|---:|---:|---:|---:|---|
 | 3/4 in | 6,863 | +2,411 | 8,212 | +4,226 | MPRL impossible |
 | **7/8 in** | 9,341 | −67 | 10,420 | +2,018 | **Both limits met** |
-| 1 in | 12,197 | −2,923 | 12,965 | −527 | PPRL impossible |
+| 1 in | 12,197 | −2,923 | 12,965 | −527 | PPRL impossible if the fluid level is at the pump; met if it is shallower than about 3,130 ft below surface (item 5) |
 
-7/8 in is the only size that meets both limits. So two causes stay open, and
-neither should be put to the operator as fact until one is confirmed:
+7/8 in is the only size that meets both limits with the fluid level at the pump.
+A shallower fluid level lowers `Fo`: across the 3,000–4,300 ft range in the
+note under item 7, 7/8 in meets both limits at every level, 3/4 in fails the
+MPRL limit at every level (that limit does not depend on `Fo`), and 1 in also
+meets both limits if the fluid level is shallower than about 3,130 ft. So two
+causes stay open, and neither should be put to the operator as fact until one
+is confirmed:
 
-1. **The string is heavier than recorded** — for example 7/8 in rod, or
-   heavier top joints that never reached the paperwork. Ask for the rod tally
-   or the last workover ticket.
+1. **The string is heavier than recorded** — for example 7/8 in rod, 1 in rod
+   if the fluid level is high, or heavier top joints that never reached the
+   paperwork. Ask for the rod tally or the last workover ticket.
 2. **A load-cell zero or scale offset** (item 2).
 
 ### 2. Load-cell make, model, and last calibration date

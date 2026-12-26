@@ -55,6 +55,8 @@ def assert_oracle(data):
     # regression value of the packaged base case, which the module ties to its public source
     assert data["base_case"]["result"]["lcoe_usd_per_mwh"] == pytest.approx(184.0, abs=0.01)
     assert data["f1_boolean_life"].startswith("ValidationError")
+    for key in ("f1_numpy_boolean_life", "f1_numpy_boolean_count", "f1_numpy_boolean_capacity_factor"):
+        assert data[key].startswith("ValidationError"), key  # revision U, #7245 read
     assert_revision_b(data)
 
 
@@ -792,3 +794,121 @@ def test_report_records_revision_s():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<b>F38, fixed (revision S).</b>", "[H26]", "<td>S</td>"):
         assert marker in text
+
+
+def assert_revision_t(data):
+    """H27: surge, heave and pitch of the spread under 200 kN, from the hand Newton solve."""
+    ft = data["free_thrust"]
+    assert ft["surge_m"] == pytest.approx(1.739772, abs=1e-6)
+    assert ft["heave_m"] == pytest.approx(-0.006778, abs=1e-6)
+    assert ft["pitch_rad"] == pytest.approx(0.021725, abs=1e-6)
+    assert ft["mooring_fx_n"] == pytest.approx(-2.0e5 * math.cos(ft["pitch_rad"]), rel=1e-6)
+    # Freeing heave and pitch moves the hull further than the H26 held case.
+    assert ft["surge_m"] > data["thrust"]["surge_m"]
+
+
+def test_committed_revision_t_matches_hand_values():
+    assert_revision_t(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_t():
+    assert_revision_t(builder().calculate())
+
+
+def test_wrong_revision_t_value_fails_oracle():
+    data = builder().calculate()
+    data["free_thrust"]["surge_m"] = data["thrust"]["surge_m"]  # the held-pitch offset
+    with pytest.raises(AssertionError):
+        assert_revision_t(data)
+
+
+def test_report_records_revision_t():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("[H27]", "<td>T</td>", "Revision T adds"):
+        assert marker in text
+
+
+def assert_revision_u(data):
+    """H28: natural periods of the spread on the synthetic hull, from the closed forms."""
+    nat = data["natural"]["periods_s"]
+    assert nat["surge"] == pytest.approx(65.335495, rel=1e-6)
+    assert nat["heave"] == pytest.approx(49.811293, rel=1e-6)
+    assert nat["pitch"] == pytest.approx(24.052641, rel=1e-6)
+    assert nat["yaw"] == pytest.approx(125.128545, rel=1e-6)
+    # F40: heave and pitch are distinct modes on the stiff hull.
+    f40 = data["natural"]["f40_periods_s"]
+    assert f40["pitch"] < 10.0 < f40["heave"]
+    assert data["natural"]["f39_zero_iterations"].startswith("ValueError: iterations")
+
+
+def test_committed_revision_u_matches_hand_values():
+    assert_revision_u(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_u():
+    assert_revision_u(builder().calculate())
+
+
+def test_wrong_revision_u_value_fails_oracle():
+    data = builder().calculate()
+    data["natural"]["periods_s"]["pitch"] = data["natural"]["periods_s"]["heave"]  # F40 label
+    with pytest.raises(AssertionError):
+        assert_revision_u(data)
+
+
+def test_report_records_revision_u():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("[H28]", "<td>U</td>", "Revision U adds", "<b>F40, fixed (revision U).</b>"):
+        assert marker in text
+
+
+def assert_revision_v(data):
+    """H29: natural periods with a frequency-dependent added mass and an offset centre of mass."""
+    from tests.floating_wind.test_fowt_natural_periods_frequency_7105 import hand_periods
+
+    nat = data["natural_frequency"]
+    hand = hand_periods(cog=tuple(nat["cog_m"]))
+    for name in ("surge", "heave", "pitch", "yaw"):
+        assert nat["periods_s"][name] == pytest.approx(hand[name], rel=1e-6), name
+    assert nat["yaw_coupled_s"] == pytest.approx(hand["yaw_coupled"], rel=1e-6)
+    assert nat["periods_s"]["surge"] == pytest.approx(66.471014, rel=1e-6)
+    assert nat["periods_s"]["pitch"] == pytest.approx(23.865571, rel=1e-6)
+
+
+def test_committed_revision_v_matches_hand_values():
+    assert_revision_v(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_v():
+    assert_revision_v(builder().calculate())
+
+
+def test_wrong_revision_v_value_fails_oracle():
+    data = builder().calculate()
+    data["natural_frequency"]["periods_s"]["yaw"] = data["natural_frequency"]["yaw_coupled_s"]
+    with pytest.raises(AssertionError):
+        assert_revision_v(data)
+
+
+def test_report_records_revision_v():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("[H29]", "<td>V</td>", "Revision V adds"):
+        assert marker in text
+
+
+def test_revision_letters_are_unique_and_f1_completion_is_revision_w():
+    """Each revision letter is used once, in order; the F1 completion is W (#7765)."""
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    letters = [c["revision"] for c in changes]
+    assert letters == [chr(ord("A") + k) for k in range(len(letters))]
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["W"].startswith("Completes F1.")
+    assert by_letter["U"].startswith("Adds the natural periods")
+    assert by_letter["M"].startswith("Adds the qualification gate")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "$1,989.78/MWh until revision W." in text
+    assert "Revision W checks every numeric field" in text
+    for old in ("M", "U"):
+        assert f"until revision {old}." not in text and f"Revision {old} checks every" not in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision W completes F1" in readme and "Revision U completes F1" not in readme
