@@ -3,7 +3,9 @@
 """Free-span screening case generator, DNV-RP-F105 (February 2006).
 
 ``factors_from_catalogue`` reads the cited screening and safety factors of
-``data/free_span`` (Table 2-1 and Table 2-2). ``expand_cases`` turns pipe
+``data/free_span`` (Table 2-1 and Table 2-2); ``fatigue_criteria_from_catalogue``
+reads the fatigue criteria eta (Table 2-2) and gamma_f by free-span type
+(Table 2-3). ``expand_cases`` turns pipe
 sections and parameter ranges into solver-neutral case specs (geometry,
 material, environment, soil, load case, criteria). ``evaluate_case`` screens
 one spec with the existing engine: natural frequencies by
@@ -23,7 +25,10 @@ Not established in this slice (see #7298): dynamic soil stiffness at the span
 shoulders (the F105 soil tables were not read here), so every case is
 ``incomplete`` and its boundary condition is a caller choice; sea states by
 region beyond the one cited scatter. The catalogue holds Table 2-2 for safety
-classes low, normal and high (gamma_k by class; gamma_s and gamma_on for all).
+classes low, normal and high (gamma_k and eta by class; gamma_s and gamma_on
+for all) and Table 2-3 gamma_f by class and free-span type. The cases carry
+the screening factors; eta and gamma_f are read on request and not yet applied
+to a fatigue damage sum here.
 
 :func:`to_modular_spec` writes a pinned-pinned case as a modular-generator
 spec (a line between two anchors); static equilibrium is not run, see
@@ -83,6 +88,8 @@ WAVE_METHOD = (
     "theory at the pipe centre (free_span.wave_velocity.compute_wave_velocity)"
 )
 FACTORS = ("gamma_IL", "gamma_CF", "gamma_on_IL", "gamma_on_CF", "gamma_k", "gamma_s")
+# DNV-RP-F105 (2006) Table 2-3 rows, the free-span types of its guidance note.
+SPAN_TYPES = ("very_well_defined", "well_defined", "not_well_defined")
 _SOIL_GAP = (
     f"{NOT_ESTABLISHED}: F105 dynamic soil stiffness at the span shoulders was not "
     "read from the standard in this slice; the boundary condition is a caller choice"
@@ -100,18 +107,54 @@ def factors_from_catalogue(
     rows = load_free_span(directory)
     result: dict[str, dict[str, Any]] = {}
     for row in rows:
-        if row["safety_class"] not in ("all", safety_class):
+        if row["factor"] not in FACTORS or row["safety_class"] not in ("all", safety_class):
             continue
-        citation = row["citation"]
-        source = f"{citation['catalogue_number']} ({citation['date'][:4]}) {citation['table']}"
-        if row["safety_class"] != "all":
-            source += f", safety class {row['safety_class']}"
-        result[row["factor"]] = {"value": row["value"], "source": source}
+        result[row["factor"]] = {"value": row["value"], "source": _row_source(row)}
     missing = [name for name in FACTORS if name not in result]
     if missing:
         raise ValueError(
             f"{', '.join(missing)} for safety class {safety_class!r}: {NOT_ESTABLISHED} "
             "in data/free_span (the catalogue holds safety classes low, normal and high)"
+        )
+    return result
+
+
+def _row_source(row: dict[str, Any]) -> str:
+    citation = row["citation"]
+    source = f"{citation['catalogue_number']} ({citation['date'][:4]}) {citation['table']}"
+    if row["safety_class"] != "all":
+        source += f", safety class {row['safety_class']}"
+    if "span_type" in row:
+        source += f", span type {row['span_type']}"
+    return source
+
+
+def fatigue_criteria_from_catalogue(
+    safety_class: str, span_type: str, directory: str | Path = DEFAULT_CATALOGUE
+) -> dict[str, dict[str, Any]]:
+    """Return eta and gamma_f, each with its value and source, for one span.
+
+    eta is the allowable fatigue damage of DNV-RP-F105 (2006) Table 2-2 for the
+    safety class; gamma_f is the Table 2-3 safety factor on the natural
+    frequency (fn / gamma_f) for the class and free-span type, one of
+    ``SPAN_TYPES``. Raises ValueError naming the gap when the catalogue holds
+    no value for the class or span type.
+    """
+    rows = load_free_span(directory)
+    result: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        if row["safety_class"] != safety_class:
+            continue
+        if row["factor"] == "eta" or (
+            row["factor"] == "gamma_f" and row.get("span_type") == span_type
+        ):
+            result[row["factor"]] = {"value": row["value"], "source": _row_source(row)}
+    missing = [name for name in ("eta", "gamma_f") if name not in result]
+    if missing:
+        raise ValueError(
+            f"{', '.join(missing)} for safety class {safety_class!r} and span type "
+            f"{span_type!r}: {NOT_ESTABLISHED} in data/free_span (the catalogue holds "
+            f"safety classes low, normal and high and span types {', '.join(SPAN_TYPES)})"
         )
     return result
 

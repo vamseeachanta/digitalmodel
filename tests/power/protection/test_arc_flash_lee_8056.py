@@ -108,3 +108,17 @@ def test_as_dict_is_json_serialisable_with_units_in_keys():
     assert d["equation_set"].startswith("Ralph Lee")
     assert d["ppe_category"] is None
     assert d["review"] == {}
+
+
+def test_below_ieee_1584_range_is_not_within_it():
+    # IEEE 1584-2018 covers 0.208 kV to 15 kV; 0.12 kV lies below it.
+    below = arc_flash_incident_energy_lee(**{**CASE, "system_voltage_kv": 0.12})
+    assert below.within_ieee_1584_voltage_range is False
+    assert not any("is within the IEEE 1584-2018" in w for w in below.warnings)
+    assert any("below the IEEE 1584-2018" in w for w in below.warnings)
+    low_edge = arc_flash_incident_energy_lee(**{**CASE, "system_voltage_kv": 0.208})
+    assert low_edge.within_ieee_1584_voltage_range is True
+    just_below = arc_flash_incident_energy_lee(
+        **{**CASE, "system_voltage_kv": 0.207999}
+    )
+    assert just_below.within_ieee_1584_voltage_range is False
