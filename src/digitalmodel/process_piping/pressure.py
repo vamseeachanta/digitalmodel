@@ -9,10 +9,23 @@ No material allowables, quality factors or temperature tables are supplied.
 """
 
 from dataclasses import dataclass
+import math
+import sys
 
 from digitalmodel.citations.schema import Citation
 from digitalmodel.common.limits import within_limit
 from ._basis import citations, is_real, positive, nonnegative
+
+
+_NORMAL_MIN = sys.float_info.min
+
+
+def _normal(name: str, value: float) -> None:
+    """Refuse a positive result that overflowed or underflowed a float (#7112, F14)."""
+    if not math.isfinite(value):
+        raise ValueError(f"{name} overflows a float")
+    if value < _NORMAL_MIN:
+        raise ValueError(f"{name} underflows a float")
 
 
 @dataclass(frozen=True)
@@ -77,6 +90,9 @@ def pressure_thickness(design: PressureDesign) -> ThicknessResult:
     ):
         raise ValueError("E and W must be <=1, Y<=1, and mill tolerance <1")
     p, d, s = design.pressure_pa, design.outside_diameter_m, design.allowable_stress_pa
+    if s * design.quality_factor * design.weld_strength_factor < _NORMAL_MIN:
+        # #7112 F14: an underflowing S*E raised ZeroDivisionError.
+        raise ValueError("allowable_stress_pa: S*E*W underflows a float")
     if not within_limit(p / (s * design.quality_factor), 0.385):
         raise ValueError(
             "pressure_pa: B31.3 304.1.2(b) special high-pressure consideration required"
@@ -86,6 +102,7 @@ def pressure_thickness(design: PressureDesign) -> ThicknessResult:
         * d
         / (2 * (s * design.quality_factor * design.weld_strength_factor + p * design.y))
     )
+    _normal("pressure thickness", t)
     finished = t + design.corrosion_allowance_m + design.mechanical_allowance_m
     nominal = finished / (1 - design.mill_tolerance_fraction)
     if within_limit(d / 6, nominal):
@@ -169,11 +186,19 @@ def hydrotest_pressure(
         else 1.0
     )
     required = 1.5 * design_pressure_pa * ratio
+    _normal("required test pressure", required)
     ro = outside_diameter_m / 2
     ri = ro - minimum_test_wall_m
+    # #7112 F14: an overflowing ro*ro gave a NaN yield limit, which min() passed
+    # over, so the full 1.5P target was returned as not reduced for yield; an
+    # underflowing ri*ri raised ZeroDivisionError, and a subnormal one lost precision.
+    _normal("outer radius squared", ro * ro)
+    _normal("inner radius squared", ri * ri)
     metal = ro * ro - ri * ri
     hoop_limit = test_yield_pa * metal / (ro * ro + ri * ri)
     axial_limit = remaining * metal / (ri * ri)
+    _normal("hoop yield pressure limit", hoop_limit)
+    _normal("longitudinal yield pressure limit", axial_limit)
     limit = min(hoop_limit, axial_limit)
     target = min(required, limit)
     return HydrotestResult(

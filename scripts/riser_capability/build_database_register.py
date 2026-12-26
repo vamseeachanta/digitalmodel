@@ -27,6 +27,7 @@ INPUTS = (
     ("Stack-ups and rig interface", "data/riser_database/rig_riser_interface.csv", "", "rows"),
     ("Stack-ups and rig interface", "data/drilling_rigs/udw_rig_fleet_external.yml", "rigs", "rigs"),
     ("Stack-ups and rig interface", "data/drilling_rigs/udw_rig_fleet_external.yml", "contracts", "contracts"),
+    ("Stack-ups and rig interface", "data/drilling_rigs/udw_rig_riser_systems.yml", "rigs", "rig riser systems"),
     ("Flexible pipe", "data/flexible_pipe/data.json", "records", "records"),
     ("Structural sections", "data/riser_database/structure_properties/data.json", "records", "records"),
     ("Buoyancy modules", "data/riser_buoyancy/data.json", "records", "records"),
@@ -34,15 +35,36 @@ INPUTS = (
     ("Flex joints, stress joints and keel joints", "data/riser_joints/data.json", "records", "records"),
     ("Tensioners", "data/riser_tensioners/data.json", "records", "records"),
     ("Steel catenary risers", "data/scr_configurations/data.json", "records", "records"),
+    ("Steel catenary risers", "data/scr_design_bases/data.json", "records", "published design bases"),
+    ("Steel catenary risers", "data/scr_field_installations/data.json", "records", "named-field installations"),
+    ("Steel lazy-wave risers", "data/steel_lazy_wave_risers/data.json", "records", "records"),
+    ("Steel lazy-wave risers", "data/slwr_design_bases/data.json", "records", "published design bases"),
     ("Stack-ups and rig interface", "data/drilling_riser_stackups/data.json", "records", "records"),
     ("Landing strings and completion/workover strings", "data/landing_strings/data.json", "records", "records"),
+    ("Landing strings and completion/workover strings", "data/landing_string_joints/data.json", "records",
+     "joint records"),
     ("Pipelay installation", "data/pipelay_installation/data.json", "records", "records"),
     ("Pipeline free spans", "data/free_span/data.json", "records", "safety factor records"),
+    ("Pipeline lateral buckling", "data/f110_friction_bounds/data.json", "records", "friction bound pairs"),
+    ("Rigid jumpers and spools", "data/rigid_jumpers/data.json", "records", "records"),
+    ("Flexible jumpers", "data/flexible_jumpers/data.json", "records", "records"),
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
     ("Soil", "data/geotechnical/geotech_database.yaml", "parameters", "parameter rows"),
     ("Soil", "data/spudcan_penetration/data.json", "records", "records"),
+    ("Soil", "data/scr_touchdown_soil/data.json", "records", "touchdown soil records"),
     ("Soil", "data/lateral_pile/data.json", "methods", "soil-reaction method rows"),
+    ("Soil", "data/anchors/data.json", "methods", "anchor method rows"),
     ("Analysis inputs", "data/case_spec_examples/data.json", "examples", "case-spec examples"),
+    ("Soil", "data/pipe_soil/data.json", "seabeds", "seabed profiles"),
+    ("Soil", "data/regional_soil_profiles/data.json", "profiles", "soil profiles"),
+    ("Pipeline on-bottom stability", "data/on_bottom_stability/data.json", "records", "records"),
+    ("Pipeline on-bottom stability", "data/seabed_roughness/data.json", "records", "seabed roughness records"),
+    ("Pipeline on-bottom stability", "data/f109_peak_load_coefficients/data.json", "records", "peak load coefficient rows"),
+    ("Pipeline on-bottom stability", "data/f109_soil_friction/data.json", "records", "soil friction rows"),
+    ("Soil", "data/mudmat_soil/data.json", "soils", "soil profiles"),
+    ("Flexible riser configurations", "data/flexible_riser_configurations/data.json", "records",
+     "configuration records"),
+    ("Hybrid riser towers", "data/hybrid_riser_towers/data.json", "records", "riser tower records"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
     ("Vessel RAOs", "data/rao_database.parquet", "", "rows"),
@@ -50,11 +72,14 @@ INPUTS = (
     ("Metocean", "data/environmental_load_cases/data.json", "rules", "load-case rule rows"),
     ("Metocean", "data/regional_metocean/data.json", "regions", "regions"),
     ("Metocean", "data/wave_scatter/data.json", "records", "buoy scatter diagrams"),
+    ("Metocean", "data/seawater_properties/data.json", "records", "seawater property rows"),
+    ("Metocean", "data/marine_growth/data.json", "records", "marine growth zones"),
     ("Standards crosswalk", "data/riser_database/standards_crosswalk.csv", "", "rows"),
     ("Vessels (drillship basis)", "data/vessels/processed/drillship_basis.json", "dimensions_m", "drillship dimension rows"),
     ("Vessels", "data/vessels/processed/crane_summary.csv", "", "rows"),
     ("Vessels", "data/vessels/processed/particulars.csv", "", "rows"),
     ("Vessels", "data/vessels/processed/rao_datasets.csv", "", "rows"),
+    ("Vessels", "data/floating_hosts/data.json", "records", "floating host records"),
     ("Floating wind platforms", "data/floating_wind_platforms/data.json", "records", "records"),
     ("Subsea structures for lifting and installation", "data/subsea_lift_structures/data.json", "records",
      "structure records"),
@@ -76,7 +101,9 @@ INPUTS = (
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/fatg.py", "FATG_SN_CURVES", "S-N curves"),
 )
 # Rule lists counted by the "rules" selector of data/environmental_load_cases (#7288).
-LOAD_CASE_RULES = ("return_period_rules", "combination_rules", "direction_count_rules")
+LOAD_CASE_RULES = ("return_period_rules", "combination_rules", "direction_count_rules",
+                   "associated_return_period_rules", "alignment_rules", "dominant_effect_candidate_rules")
+GEOTECH_DATABASE = "data/geotechnical/geotech_database.yaml"
 # Category, directory, count unit, member suffixes excluded by name. One direct member is one file.
 LIBRARIES = (
     ("Line pipe and tubulars", "config/pipe/", "pipe configuration files", (".bat",)),
@@ -99,6 +126,7 @@ NON_CATALOGUE = {
         "DATASET_CITATIONS", "EXCLUDED_DATASETS", "GUSSET_CHECK_LENGTH_MM", "WELD_GROUPS"),
     "src/digitalmodel/fatigue/fatlas_growth_multiaxial.py": ("DATASETS", "GROWTH_CASES", "STEEL_FAMILIES"),
     "src/digitalmodel/fatigue/fatg.py": ("FATG_BLOCK_FACTORS", "FATG_DIRECTION_FACTOR_PRESETS", "FATG_SPREADING_MATRIX"),
+    "src/digitalmodel/fatigue/fatigue_margin.py": ("METHOD_REFERENCES_MARGIN", "METHOD_REFERENCES_RAINFLOW"),
 }
 FATIGUE_ROOT = "src/digitalmodel/fatigue"
 # Only the checkout's trusted implementations may be executed, even for a copied input tree.
@@ -135,15 +163,29 @@ def array(value, name: str) -> list:
     return value
 
 
-def record_fields(schema: dict) -> dict:
-    """Record properties, inline or behind one local ``#/$defs/<name>`` reference."""
-    item = schema["properties"]["records"]["items"]
+def _local_item(schema: dict, item: dict) -> dict:
+    """Follow one local ``#/$defs/<name>`` reference; refuse any other."""
     reference = item.get("$ref")
-    if reference is not None:
-        prefix = "#/$defs/"
-        if not (isinstance(reference, str) and reference.startswith(prefix)):
-            raise ValueError(f"records items $ref {reference!r} is not a local #/$defs reference")
-        item = schema["$defs"][reference[len(prefix):]]
+    if reference is None:
+        return item
+    prefix = "#/$defs/"
+    if not (isinstance(reference, str) and reference.startswith(prefix)):
+        raise ValueError(f"records items $ref {reference!r} is not a local #/$defs reference")
+    return schema["$defs"][reference[len(prefix):]]
+
+
+def record_fields(schema: dict) -> dict:
+    """Record properties, inline or behind one local ``#/$defs/<name>`` reference.
+
+    A ``oneOf`` over row kinds (#7289) gives the union of every kind's
+    properties, each kind inline or behind a local reference.
+    """
+    item = _local_item(schema, schema["properties"]["records"]["items"])
+    if "oneOf" in item:
+        fields = {}
+        for kind in array(item["oneOf"], "records items oneOf"):
+            fields.update(_local_item(schema, kind)["properties"])
+        return fields
     return item["properties"]
 
 
@@ -186,19 +228,39 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         if cited:
             provenance = f"{key} on {cited} of {count} entries"
     elif selector == "records":
-        records = array(read_json(root, relative)["records"], selector)
+        data = read_json(root, relative)
+        if not isinstance(data, dict) or "records" not in data:
+            raise ValueError(f"{relative}: has no records array")
+        records = array(data["records"], selector)
         count = inventory.record_count(path)
         schema = read_json(root, str(Path(relative).with_name("schema.json")))
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
         fields = record_fields(schema)
         if "citation_id" in fields and "citations" in sources:
             citations = sources["citations"]
+            if not isinstance(citations, (dict, list)):
+                raise ValueError(f"{relative}: sources.yml citations must be a mapping or a list")
+            keys = set(citations) if isinstance(citations, dict) else {c.get("id") for c in citations if isinstance(c, dict)}
+            # Accepted domain: every row is a mapping whose citation_id is a str key of sources.yml (exact match).
+            # A null, missing, NaN, boolean, numeric, list or other non-str citation_id, or a non-mapping row, is refused.
+            for index, row in enumerate(records):
+                name = row.get("id", f"record {index}") if isinstance(row, dict) else f"record {index}"
+                if not isinstance(row, dict) or not isinstance(row.get("citation_id"), str):
+                    raise ValueError(f"{relative}: {name} has no citation_id")
+                if row["citation_id"] not in keys:
+                    raise ValueError(f"{relative}: {name} citation_id {row['citation_id']!r} is not in sources.yml")
+            provenance = "citation_id per row resolved in sources.yml"
+        elif "citation_ids" in fields and "citations" in sources:
+            citations = sources["citations"]
             keys = set(citations) if isinstance(citations, dict) else {c.get("id") for c in citations if isinstance(c, dict)}
             for index, row in enumerate(records):
-                if isinstance(row, dict) and row.get("citation_id") is not None and row["citation_id"] not in keys:
-                    raise ValueError(f"{relative}: {row.get('id', f'record {index}')} citation_id "
-                                     f"{row['citation_id']!r} is not in sources.yml")
-            provenance = "citation_id per row resolved in sources.yml"
+                name = row.get("id", f"record {index}")
+                if not row.get("citation_ids"):
+                    raise ValueError(f"{relative}: {name} has no citation_ids")
+                unresolved = sorted(set(row["citation_ids"]) - keys)
+                if unresolved:
+                    raise ValueError(f"{relative}: {name} citation_ids {unresolved} are not in sources.yml")
+            provenance = "citation_ids per row resolved in sources.yml"
     elif selector == "rules":
         data = read_json(root, relative)
         records = [row for key in LOAD_CASE_RULES for row in array(data[key], key)]
@@ -231,11 +293,21 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         records = array(read_json(root, relative)[selector], selector)
         count = len(records)
         sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        provenance = "source_ids per row resolved in sources.yml"
         for row in records:
-            unresolved = sorted(set(row["source_ids"]) - set(sources["sources"]))
+            if "source_ids" in row:
+                ids = set(row["source_ids"])
+            else:
+                # data/anchors (#7320): one source_id per row; null only on a not-established method.
+                provenance = "source_id per established row resolved in sources.yml"
+                if row.get("source_id") is None:
+                    if row.get("status") != "not established":
+                        raise ValueError(f"{relative}: {row['id']} has no source but is {row.get('status')!r}")
+                    continue
+                ids = {row["source_id"]}
+            unresolved = sorted(ids - set(sources["sources"]))
             if unresolved:
                 raise ValueError(f"{relative}: {row['id']} source ids {unresolved} are not in sources.yml")
-        provenance = "source_ids per row resolved in sources.yml"
     elif selector == "examples":
         records = array(read_json(root, relative)[selector], selector)
         count = len(records)
@@ -248,6 +320,28 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
             if unresolved:
                 raise ValueError(f"{relative}: {row['id']} source ids {unresolved} are not in sources.yml")
         provenance = "source_id per cited value resolved in sources.yml"
+    elif selector in ("seabeds", "profiles"):
+        records = array(read_json(root, relative)[selector], selector)
+        count = len(records)
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        located = {pid for source in sources["sources"].values() for pid in source["locators"]}
+        for row in records:
+            unresolved = sorted(set(row["parameters"].values()) - located)
+            if unresolved:
+                raise ValueError(f"{relative}: {row['id']} parameter ids {unresolved} have no locator in sources.yml")
+        provenance = "parameter ids per row resolved to locators in sources.yml"
+    elif selector == "soils":
+        # Each profile parameter names a row of the geotechnical database, which carries the source.
+        soils = array(read_json(root, relative)[selector], selector)
+        count = len(soils)
+        database = _parse_yaml(input_file(root, GEOTECH_DATABASE).read_text(encoding="utf-8"))
+        row_ids = {row["row_id"] for row in array(database["parameters"], "parameters")}
+        for soil in soils:
+            missing = sorted(set(soil["parameters"].values()) - row_ids)
+            if missing:
+                raise ValueError(f"{relative}: {soil['id']} names rows absent from {GEOTECH_DATABASE}: {missing}")
+        if count and all(soil["parameters"] for soil in soils):
+            provenance = f"row_id per parameter resolved in {GEOTECH_DATABASE}"
     elif selector == "dimensions_m":
         data = read_json(root, relative)
         count = len(array(data[selector], selector))
@@ -282,6 +376,14 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
             provenance = ", ".join(k for k in ("source_id", "locator", "source_keys") if any(k in r for r in selected)) or "none"
             if selector == "rigs" and data.get("sources"):
                 provenance = "file-level sources list"
+                if any("source_key" in row for row in selected):
+                    # Per-rig keys (#7293): each must name an entry of the file's own sources list.
+                    keys = {source.get("key") for source in array(data["sources"], "sources")}
+                    for row in selected:
+                        if row.get("source_key") not in keys:
+                            raise ValueError(f"{relative}: rig {row.get('rig')!r} source_key "
+                                             f"{row.get('source_key')!r} is not in the sources list")
+                    provenance = "source_key per rig resolved in the file's sources list"
     status = inventory.population(count).split(" ", 1)[0]
     if records and all(row.get("status") == "synthetic" for row in records):
         status = "seeded"
@@ -505,7 +607,28 @@ def render(register: dict) -> dict[str, bytes]:
              "| 16 | 2026-12-25 | Count the regional metocean catalogue (#7309) under Metocean; resolve every region and nested citation_id in sources.yml. |",
              "| 17 | 2026-12-25 | Count the umbilical line types and configurations (#7296); resolve each citation_id in sources.yml. |",
              "| 18 | 2026-12-25 | Count the subsea lift-structure catalogue (#7305); resolve each citation_id of a records row in sources.yml. Recount the regional metocean regions (8 after #7617). |",
-             "| 19 | 2026-12-25 | Count the buoy-record wave scatter catalogue (#7313) under Metocean; resolve each citation_id of a records row in sources.yml. |", "",
+             "| 19 | 2026-12-25 | Count the buoy-record wave scatter catalogue (#7313) under Metocean; resolve each citation_id of a records row in sources.yml. |",
+             "| 20 | 2026-12-25 | Count the DNV-OS-E301 (2010) associated return-period and alignment rules (#7288) in the load-case row (12 rule rows); resolve each citation_id in sources.yml. |",
+             "| 21 | 2026-12-25 | Count the SCR touchdown soil catalogue (#7289) under Soil; read record fields of a schema that holds one of several row kinds (oneOf). |",
+             "| 22 | 2026-12-25 | Recount the published SCR design bases (#7289): 4 after the SI paper row (Ogbeifun et al. 2021, Table 2). |",
+             "| 23 | 2026-12-25 | Count the DNV-OS-E301 (2010) A206 dominant-effect candidates (#7288) in the load-case row (16 rule rows). |",
+             "| 24 | 2026-12-26 | Count the floating host catalogue (#7304) under Vessels; resolve each citation_ids entry in sources.yml. |",
+             "| 25 | 2026-12-26 | Count the pipe-soil seabed profiles (#7322) under Soil; resolve each parameter id to a source locator. |",
+             "| 26 | 2026-12-26 | Count the regional soil profiles (#7315) under Soil. |",
+             "| 27 | 2026-12-26 | Count the on-bottom stability safety-factor catalogue (#7297). |",
+             "| 28 | 2026-12-26 | Count the steel lazy-wave riser catalogue (#7290). |",
+             "| 29 | 2026-12-26 | Count the mudmat soil profiles (#7319) under Soil; resolve each parameter row in the geotechnical database. |",
+             "| 30 | 2026-12-26 | Recount the regional metocean regions (9 after the Campos Basin platform wind, #7310). |",
+             "| 31 | 2026-12-26 | Recount the regional metocean regions (10 after the PIL100 current profile, #7311). |",
+             "| 32 | 2026-12-26 | Count the rigid jumper and spool family templates (#7301). |",
+             "| 33 | 2026-12-26 | Count the ITTC 7.5-02-01-03 (2011) Table 3 standard seawater rows (#7314) under Metocean. |",
+             "| 34 | 2026-12-26 | Count the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth zones (#7314) under Metocean. |",
+             "| 35 | 2026-12-26 | Count the flexible riser configuration catalogue (#7291); resolve each record citation_id in sources.yml. |",
+             "| 36 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |",
+             "| 37 | 2026-12-26 | Count the flexible jumper catalogue (#7302): the three OrcaFlex A03 jumpers. |",
+             "| 38 | 2026-12-26 | Count the anchor holding-capacity method rows (#7320) under Soil; resolve each established source_id. |",
+             "| 39 | 2026-12-26 | Recount the SLWR design bases (6 after the Ogbeifun et al. 2021 FPSO rows at 1500 m, #7290). |",
+             "| 40 | 2026-12-26 | Count the marine riser and tensioner rows of the nine cited drillships (#7293); resolve each source_key in the file's sources list. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

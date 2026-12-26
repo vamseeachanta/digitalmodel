@@ -8,6 +8,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.solvers.openfoam.gmsh_bridge import hash_tree
@@ -513,8 +514,75 @@ def test_release_and_run_manifest_failures_are_both_reported(
     assert result.status is OpenFOAMRunStatus.FAILED
     assert result.error_message == (
         "execution completed, lock release failed (OSError) "
-        "(execution failed, run manifest failed (PermissionError))"
+        "(execution completed, run manifest failed (PermissionError))"
     )
+
+
+# Follow-up to #7082: a detached solve outlives the attestation and the lock.
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_detached_prebuilt_run_is_refused_before_any_stage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dry_run: bool
+) -> None:
+    case, manifest = _make_attested_case(tmp_path)
+    calls = _patch_execution(monkeypatch)
+    launched: list[list[str]] = []
+    monkeypatch.setattr(
+        OpenFOAMRunner,
+        "_launch_detached",
+        lambda self, case_dir, argv: launched.append(list(argv)),
+    )
+    config = OpenFOAMRunConfig(
+        to_vtk=False,
+        detach=True,
+        timeout_seconds=None,
+        wallclock_budget_hours=1.0,
+        dry_run=dry_run,
+    )
+
+    result = _run(case, manifest, config)
+
+    assert result.status is OpenFOAMRunStatus.FAILED
+    assert result.error_message == (
+        "prebuilt mesh execution cannot be detached: the snapshot is "
+        "attested and its lock released before a detached solver ends"
+    )
+    assert calls == [] and launched == []
+    assert result.stages == []
+    assert not list(case.parent.glob(f".{case.name}.run-*"))
+    assert not list(case.parent.glob(f".{case.name}.digitalmodel-run.lock"))
+    assert not list(tmp_path.rglob("run_manifest.json"))
+
+
+def test_detached_run_without_prebuilt_manifest_is_not_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case, _ = _make_attested_case(tmp_path)
+    config = OpenFOAMRunConfig(
+        to_vtk=False,
+        detach=True,
+        timeout_seconds=None,
+        wallclock_budget_hours=1.0,
+        dry_run=True,
+    )
+
+    result = OpenFOAMRunner(config).run(case)
+
+    assert result.status is OpenFOAMRunStatus.DRY_RUN
+
+
+@pytest.mark.parametrize(
+    "status",
+    [None, "completed", True, np.bool_(True), np.int64(0), float("nan"),
+     np.timedelta64(1, "s")],
+)
+def test_recording_failed_refuses_a_status_that_is_not_a_run_status(status) -> None:
+    from digitalmodel.solvers.openfoam.runner import OpenFOAMRunResult
+
+    result = OpenFOAMRunResult(status=OpenFOAMRunStatus.COMPLETED, case_dir=Path("."))
+    with pytest.raises(TypeError, match="OpenFOAMRunStatus"):
+        OpenFOAMRunner._recording_failed(result, "lock release", OSError(), status)
+    assert result.status is OpenFOAMRunStatus.COMPLETED
+    assert result.error_message is None
 
 
 # Issue 2124: a failed prebuilt preparation keeps its snapshot as evidence.

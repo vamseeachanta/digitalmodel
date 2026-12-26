@@ -43,10 +43,33 @@ increase, and its last depth reaches the seabed, so MoorDyn never holds the
 end value beyond the table. It is written as MoorDyn ``Currents = 1`` with a
 ``current_profile.txt`` beside the input file (MoorDyn-C water kinematics
 documentation, "Currents = 1 (Steady Currents Grid)", MoorDyn v2.7.2:
-rows ``z ux uy uz``, linear in z between rows). Waves and wind are refused:
-MoorDyn reads wave kinematics from separate inputs, which this writer does not
-produce yet, so a case carrying them would otherwise run in still water
-without saying so. Soil:
+rows ``z ux uy uz``, linear in z between rows). ``wave`` is optional: one
+regular (Airy) wave with ``theory: airy``, ``height_m`` (crest to trough, m),
+``period_s`` (s) and ``heading_deg`` (the direction the waves travel towards,
+anticlockwise from global x, the convention the OrcaFlex bridge passes to
+``WaveDirection``). All four are required. It is written as MoorDyn
+``WaveKin = 7`` (summing component waves) with a ``wave_frequencies.txt``
+beside the input file (MoorDyn-C water kinematics documentation, "WaveKin = 7",
+MoorDyn v2.7.2: rows ``omega re(a) im(a) beta`` in rad/s, m, m, rad; the first
+row is at 0 rad/s). The one component has amplitude ``height_m / 2`` and zero
+phase, so MoorDyn's surface is ``zeta = a sin(omega t - k (x cos(beta) +
+y sin(beta)))`` with Wheeler stretching of the kinematics to the instantaneous
+surface (MoorDyn source ``source/Waves/SpectrumKin.cpp``, v2.7.2). A JONSWAP
+sea has ``theory: jonswap``, ``hs_m`` (m), ``tp_s`` (s), ``gamma`` (1 to 7,
+the range over which the energy normalisation of ``digitalmodel._jonswap`` is
+qualified), ``heading_deg``, the band ``omega_min_rad_s`` and
+``omega_max_rad_s`` (rad/s), ``components`` (an integer >= 1) and ``seed`` (an
+integer >= 0); all are required, so no band, resolution or phase set is
+hidden. The JONSWAP shape is that of the SIMA public documentation (SIMO /
+Modelling / Environment / Waves / JONSWAP Spectra, section 1: beta = 5/4,
+sigma = 0.07 / 0.09), scaled so the full spectrum holds Hs^2/16. The band is
+cut into ``components`` equal bands; each component sits at its band midpoint
+with amplitude ``sqrt(2 S(omega) d_omega)`` and a phase drawn uniformly on
+[0, 2 pi) by ``numpy.random.default_rng(seed)``, written as ``re = a cos(phase)``
+and ``im = a sin(phase)`` (MoorDyn reads the phase as ``atan2(im, re)``,
+``SpectrumKin.cpp`` v2.7.2). Energy outside the band is not represented; the
+waves are long-crested. Wind is refused: this writer does not produce it, so a
+case carrying it would otherwise run without it and without saying so. Soil:
 ``seabed_stiffness_pa_m`` (``kbot``) and ``seabed_damping_pa_s_m`` (``cbot``)
 are optional; when absent MoorDyn's own defaults apply.
 ``seabed_friction_coefficient`` (``FrictionCoefficient``) is required (0 for
@@ -74,7 +97,8 @@ from typing import Any
 from digitalmodel.parametrics.case_spec import CaseSpecError, validate_case_spec
 
 __all__ = ["G", "to_moordyn_input", "to_moordyn_current_profile", "write_moordyn_input",
-           "fairlead_positions", "static_fairlead_loads", "CURRENT_PROFILE_FILE"]
+           "fairlead_positions", "static_fairlead_loads", "CURRENT_PROFILE_FILE",
+           "to_moordyn_wave_frequencies", "wave_kinematics", "WAVE_FREQUENCIES_FILE"]
 
 G = 9.80665  # m/s^2, standard gravity
 
@@ -89,6 +113,13 @@ _LINE_KEYS = {"name", "anchor", "fairlead", "segments"}
 _END_KEYS = {"position_m"}
 _ENV_KEYS = {"water_depth_m", "water_density_kg_m3"}
 _CURRENT_KEYS = ("surface_speed_m_s", "heading_deg", "profile")
+_WAVE_KEYS = ("theory", "height_m", "period_s", "heading_deg")
+_SEA_KEYS = ("theory", "hs_m", "tp_s", "gamma", "heading_deg", "omega_min_rad_s",
+             "omega_max_rad_s", "components", "seed")
+# digitalmodel._jonswap.normalising_factor is qualified on this range (issue #2543).
+_GAMMA_RANGE = (1.0, 7.0)
+# MoorDyn 2.7.2 reads the wave components (WaveKin = 7) from this file beside the input file.
+WAVE_FREQUENCIES_FILE = "wave_frequencies.txt"
 # MoorDyn 2.7.2 reads the steady current profile from this file beside the input file.
 CURRENT_PROFILE_FILE = "current_profile.txt"
 _SOIL_KEYS = {"seabed_stiffness_pa_m": "kbot", "seabed_damping_pa_s_m": "cbot",
@@ -189,6 +220,71 @@ def _current(current: Any, depth: float) -> dict[str, Any]:
     return {"speed": speed, "heading": heading, "profile": rows}
 
 
+def _integer(value: Any, where: str, minimum: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        raise CaseSpecError(f"{where}: needs an integer >= {minimum}, got {value!r}")
+    return value
+
+
+def _jonswap_components(sea: dict[str, Any]) -> list[tuple[float, float, float, float]]:
+    """Equal-band components ``(omega, re(a), im(a), beta)`` of a JONSWAP sea."""
+    import numpy as np
+
+    from digitalmodel._jonswap import normalising_factor
+
+    wp = 2.0 * math.pi / sea["tp"]
+    gamma, n = sea["gamma"], sea["components"]
+    dw = (sea["omega_max"] - sea["omega_min"]) / n
+    omega = sea["omega_min"] + (np.arange(n) + 0.5) * dw
+    x = omega / wp
+    sigma = np.where(x <= 1.0, 0.07, 0.09)
+    enhancement = gamma ** np.exp(-0.5 * ((x - 1.0) / sigma) ** 2)
+    shape = 5.0 * x**-5 * np.exp(-1.25 / x**4) * enhancement
+    s = sea["hs"] ** 2 / 16.0 * normalising_factor(gamma) * shape / wp  # m^2 s/rad
+    amplitude = np.sqrt(2.0 * s * dw)
+    phase = np.random.default_rng(sea["seed"]).uniform(0.0, 2.0 * math.pi, n)
+    beta = math.radians(sea["heading"])
+    return [(float(w), float(a * math.cos(p)), float(a * math.sin(p)), beta)
+            for w, a, p in zip(omega, amplitude, phase)]
+
+
+def _wave(wave: Any) -> dict[str, Any]:
+    """One regular (Airy) wave or a JONSWAP sea, as MoorDyn wave components."""
+    where = "environment.wave"
+    theory = wave.get("theory") if isinstance(wave, dict) else None
+    sea = isinstance(theory, str) and theory.strip().casefold() == "jonswap"
+    keys = _SEA_KEYS if sea else _WAVE_KEYS
+    wave = _only(wave, set(keys), where)
+    for key in keys:
+        if key not in wave:
+            raise CaseSpecError(f"{where}.{key}: required by the MoorDyn writer")
+    if sea:
+        parsed = {"hs": _number(wave["hs_m"], f"{where}.hs_m", positive=True),
+                  "tp": _number(wave["tp_s"], f"{where}.tp_s", positive=True),
+                  "gamma": _finite(wave["gamma"], f"{where}.gamma"),
+                  "heading": _finite(wave["heading_deg"], f"{where}.heading_deg"),
+                  "omega_min": _number(wave["omega_min_rad_s"], f"{where}.omega_min_rad_s",
+                                       positive=True),
+                  "omega_max": _number(wave["omega_max_rad_s"], f"{where}.omega_max_rad_s",
+                                       positive=True),
+                  "components": _integer(wave["components"], f"{where}.components", 1),
+                  "seed": _integer(wave["seed"], f"{where}.seed", 0)}
+        lo, hi = _GAMMA_RANGE
+        if not lo <= parsed["gamma"] <= hi:
+            raise CaseSpecError(f"{where}.gamma: the JONSWAP normalisation is qualified for "
+                                f"{lo} <= gamma <= {hi}, got {parsed['gamma']}")
+        if parsed["omega_max"] <= parsed["omega_min"]:
+            raise CaseSpecError(f"{where}.omega_max_rad_s: must exceed omega_min_rad_s")
+        return {"components": _jonswap_components(parsed)}
+    if not isinstance(theory, str) or theory.strip().casefold() != "airy":
+        raise CaseSpecError(f"{where}.theory: the MoorDyn writer covers one regular 'airy' "
+                            f"wave or a 'jonswap' sea, got {theory!r}")
+    height = _number(wave["height_m"], f"{where}.height_m", positive=True)
+    period = _number(wave["period_s"], f"{where}.period_s", positive=True)
+    heading = _finite(wave["heading_deg"], f"{where}.heading_deg")
+    return {"components": [(2.0 * math.pi / period, height / 2.0, 0.0, math.radians(heading))]}
+
+
 def _parse(case: dict[str, Any]) -> dict[str, Any]:
     validate_case_spec(case)
     solver = case["analysis"].get("solver")
@@ -201,13 +297,14 @@ def _parse(case: dict[str, Any]) -> dict[str, Any]:
         raise CaseSpecError("line_types: the MoorDyn writer reads segment properties from "
                             "structure.lines; line_types must be empty")
     _only(case["structure"], {"type", "lines"}, "structure")
-    env = _only(case["environment"], _ENV_KEYS | {"current"}, "environment")
+    env = _only(case["environment"], _ENV_KEYS | {"current", "wave"}, "environment")
     for key in _ENV_KEYS:
         if key not in env:
             raise CaseSpecError(f"environment.{key}: required by the MoorDyn writer")
     depth = _number(env["water_depth_m"], "environment.water_depth_m", positive=True)
     rho = _number(env["water_density_kg_m3"], "environment.water_density_kg_m3", positive=True)
     current = _current(env["current"], depth) if "current" in env else None
+    wave = _wave(env["wave"]) if "wave" in env else None
     soil = _only(case["soil"], set(_SOIL_KEYS), "soil")
     if "seabed_friction_coefficient" not in soil:
         raise CaseSpecError("soil.seabed_friction_coefficient: required by the MoorDyn writer "
@@ -253,7 +350,7 @@ def _parse(case: dict[str, Any]) -> dict[str, Any]:
     if len(set(names)) != len(names):
         raise CaseSpecError("structure.lines: line names must be unique")
     return {"case_id": case["case_id"], "statement": case["basis"]["statement"],
-            "depth": depth, "rho": rho, "current": current, "seabed": seabed, "ic": ic, "dt": dt, "lines": parsed}
+            "depth": depth, "rho": rho, "current": current, "wave": wave, "seabed": seabed, "ic": ic, "dt": dt, "lines": parsed}
 
 
 def _initial_join(anchor: list[float], fairlead: list[float], total: float,
@@ -349,6 +446,8 @@ def to_moordyn_input(case: dict[str, Any]) -> str:
         f"{parsed['rho']!r}    rho",
         f"{G!r}      g",
     ]
+    if parsed["wave"] is not None:
+        out.append("7    WaveKin")
     if parsed["current"] is not None:
         out.append("1    Currents")
     out += [f"{value!r}    {key}" for key, value in parsed["seabed"].items()]
@@ -383,17 +482,38 @@ def to_moordyn_current_profile(case: dict[str, Any]) -> str | None:
     return "\n".join(out) + "\n"
 
 
+def to_moordyn_wave_frequencies(case: dict[str, Any]) -> str | None:
+    """``wave_frequencies.txt`` text for the case's wave or sea, or None without one.
+
+    Rows are ``omega re(a) im(a) beta`` (rad/s, m, m, rad): the 0 rad/s row
+    MoorDyn requires first, then one row per component. A regular wave has
+    omega = 2 pi / period with amplitude height / 2, zero phase and
+    beta = heading; a JONSWAP sea has the equal-band components described in
+    the module docstring.
+    """
+    wave = _parse(case)["wave"]
+    if wave is None:
+        return None
+    rows = ["0.0 0.0 0.0 0.0"]
+    rows += [f"{w!r} {re!r} {im!r} {b!r}" for w, re, im, b in wave["components"]]
+    return "\n".join(rows) + "\n"
+
+
 def write_moordyn_input(case: dict[str, Any], path: str | Path) -> Path:
     """Write :func:`to_moordyn_input` to ``path``.
 
-    A case with a current also gets ``current_profile.txt`` in the same folder,
-    where MoorDyn looks for it.
+    A case with a current also gets ``current_profile.txt``, and a case with a
+    wave ``wave_frequencies.txt``, in the same folder, where MoorDyn looks for
+    them.
     """
     path = Path(path)
     path.write_text(to_moordyn_input(case), encoding="utf-8")
     profile = to_moordyn_current_profile(case)
     if profile is not None:
         (path.parent / CURRENT_PROFILE_FILE).write_text(profile, encoding="utf-8")
+    waves = to_moordyn_wave_frequencies(case)
+    if waves is not None:
+        (path.parent / WAVE_FREQUENCIES_FILE).write_text(waves, encoding="utf-8")
     return path
 
 
@@ -445,9 +565,12 @@ def static_fairlead_loads(case: dict[str, Any], *,
     ``STATIC_RESIDUAL_LIMIT`` of the largest line tension; otherwise
     ``RuntimeError`` is raised (the line has not settled).
     """
+    parsed = _parse(case)
+    if parsed["wave"] is not None:
+        raise CaseSpecError("environment.wave: a wave case has no static state; the static "
+                            "fairlead load is for still water or a steady current")
     import moordyn  # optional, BSD-3-Clause
 
-    parsed = _parse(case)
     if hold_s is None:
         hold_s = HOLD_S if parsed["current"] is None else CURRENT_HOLD_S
     hold = _finite(hold_s, "hold_s")
@@ -512,6 +635,58 @@ def static_fairlead_loads(case: dict[str, Any], *,
         md_version = "unknown"
     return {"case_id": case["case_id"], "lines": results, "static_residual": residual,
             "moordyn_version": md_version}
+
+
+def wave_kinematics(case: dict[str, Any], points_m: list[list[float]] | list[tuple],
+                    times_s: list[float]) -> dict[str, Any]:
+    """MoorDyn's water kinematics of the case's wave at given points and times.
+
+    Each row holds ``point_m``, ``time_s``, the surface elevation ``zeta_m``
+    above the point, the velocity ``u_m_s`` and the acceleration ``ud_m_s2``
+    (global x, y, z) that MoorDyn applies to a line node there. The fairleads
+    are held at their positions; times must be ascending and >= 0. This reads
+    the kinematics MoorDyn uses; it gives no line response. Needs the optional
+    ``moordyn`` package.
+    """
+    if _parse(case)["wave"] is None:
+        raise CaseSpecError("environment.wave: the case has no wave")
+    import moordyn  # optional, BSD-3-Clause
+
+    points = [_position({"position_m": list(p)}, f"points_m.{i}") for i, p in enumerate(points_m)]
+    times = [_number(t, f"times_s.{i}") for i, t in enumerate(times_s)]
+    if not points or not times or any(b < a for a, b in zip(times, times[1:])):
+        raise CaseSpecError("points_m and times_s: need points and ascending times")
+    x0 = [v for pos in fairlead_positions(case) for v in pos]
+    v0 = [0.0] * len(x0)
+    rows = []
+    with tempfile.TemporaryDirectory() as tmp:
+        path = write_moordyn_input(case, Path(tmp) / "case.txt")
+        with _quiet_stdout():
+            system = moordyn.Create(str(path))
+            try:
+                moordyn.SetVerbosity(system, moordyn.LEVEL_ERR)
+                if moordyn.Init(system, x0, v0) != 0:
+                    raise RuntimeError("MoorDyn initial condition failed")
+                waves = moordyn.GetWaves(system)
+                t = 0.0
+                for target in times:
+                    if target > t:
+                        moordyn.Step(system, x0, v0, t, target - t)
+                        t = target
+                    for p in points:
+                        u, ud, zeta, _pdyn = moordyn.GetWavesKin(waves, *p)
+                        rows.append({"point_m": p, "time_s": t, "zeta_m": float(zeta),
+                                     "u_m_s": [float(v) for v in u],
+                                     "ud_m_s2": [float(v) for v in ud]})
+            finally:
+                moordyn.Close(system)
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        md_version = version("moordyn")
+    except PackageNotFoundError:  # pragma: no cover - module without metadata
+        md_version = "unknown"
+    return {"case_id": case["case_id"], "rows": rows, "moordyn_version": md_version}
 
 
 # Hold after the initial-condition solve (s): still water, and with a steady current.

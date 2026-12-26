@@ -43,7 +43,11 @@
         "current_reference_speed_m_per_s": "m/s",
         "flex_joint_stiffness": "angle_deg in deg against moment_n_m in N.m (End A restoring moment)",
         "normal_drag": "reynolds_number and cdn dimensionless; kinematic_viscosity_m2_per_s in m^2/s",
-        "stress_joint": "length_m, target_segment_length_m, arc_length_m (from the section start at End A), od_m, id_m and coating_thickness_m in m"
+        "axial_drag": "cdz dimensionless (axial drag coefficient of each line type on the line, order of first use)",
+        "stress_joint": "length_m, target_segment_length_m, arc_length_m (from the section start at End A), od_m, id_m and coating_thickness_m in m",
+        "flex_joint_section": "length_m, target_segment_length_m, od_m, id_m and coating_thickness_m in m (first section at End A)",
+        "flowline_section": "length_m, od_m, id_m and coating_thickness_m in m; coating_density_kg_per_m3 in kg/m^3 (last run of sections at End B)",
+        "straked_section": "start_arc_length_m (from End A), length_m, od_m, id_m and coating_layers thickness_m in m; coating_layers density_kg_per_m3 in kg/m^3, inner layer first; cdn and cdz dimensionless (run of Straked sections after the End A section)"
       }
     },
     "records": {
@@ -82,7 +86,10 @@
           "wave_height_m",
           "wave_period_s",
           "current_reference_speed_m_per_s",
-          "current_profile"
+          "current_profile",
+          "straked_section",
+          "flowline_section",
+          "axial_drag"
         ],
         "properties": {
           "id": {
@@ -318,6 +325,75 @@
               }
             }
           },
+          "axial_drag": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "line_type_cdz"
+            ],
+            "properties": {
+              "line_type_cdz": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "line_type",
+                    "cdz"
+                  ],
+                  "properties": {
+                    "line_type": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "cdz": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "flex_joint_section": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "end",
+              "line_type",
+              "length_m",
+              "target_segment_length_m",
+              "od_m",
+              "id_m",
+              "coating_thickness_m"
+            ],
+            "properties": {
+              "end": {
+                "const": "A"
+              },
+              "line_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "target_segment_length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "od_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "id_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "coating_thickness_m": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
           "stress_joint": {
             "type": "object",
             "additionalProperties": false,
@@ -371,6 +447,109 @@
               "coating_thickness_m": {
                 "type": "number",
                 "minimum": 0
+              }
+            }
+          },
+          "straked_section": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "line_type",
+              "start_arc_length_m",
+              "length_m",
+              "od_m",
+              "id_m",
+              "coating_name",
+              "coating_layers",
+              "cdn",
+              "cdz"
+            ],
+            "properties": {
+              "line_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "start_arc_length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "od_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "id_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "coating_name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "coating_layers": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "thickness_m",
+                    "density_kg_per_m3"
+                  ],
+                  "properties": {
+                    "thickness_m": {
+                      "$ref": "#/$defs/positive"
+                    },
+                    "density_kg_per_m3": {
+                      "$ref": "#/$defs/positive"
+                    }
+                  }
+                }
+              },
+              "cdn": {
+                "type": "number",
+                "minimum": 0
+              },
+              "cdz": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
+          "flowline_section": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "end",
+              "line_type",
+              "length_m",
+              "od_m",
+              "id_m",
+              "coating_thickness_m",
+              "coating_density_kg_per_m3"
+            ],
+            "properties": {
+              "end": {
+                "const": "B"
+              },
+              "line_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "length_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "od_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "id_m": {
+                "$ref": "#/$defs/positive"
+              },
+              "coating_thickness_m": {
+                "type": "number",
+                "minimum": 0
+              },
+              "coating_density_kg_per_m3": {
+                "$ref": "#/$defs/positive"
               }
             }
           }
