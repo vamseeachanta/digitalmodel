@@ -488,6 +488,14 @@ docs/reports/*
 !/docs/reports/modules/parametric_hull_analysis/manifest.json
 !/docs/reports/modules/parametric_hull_analysis/README.md
 
+# Retain the deterministic flange_analysis module report deliverables (#7990).
+!/docs/reports/modules/flange_analysis/
+/docs/reports/modules/flange_analysis/*
+!/docs/reports/modules/flange_analysis/index.html
+!/docs/reports/modules/flange_analysis/changes.json
+!/docs/reports/modules/flange_analysis/results.json
+!/docs/reports/modules/flange_analysis/manifest.json
+!/docs/reports/modules/flange_analysis/README.md
 # Retain the deterministic marine_engineering module report deliverables (#7849).
 !/docs/reports/modules/marine_engineering/
 /docs/reports/modules/marine_engineering/*
@@ -530,6 +538,15 @@ docs/reports/*
 !/docs/reports/modules/process_piping/changes.json
 !/docs/reports/modules/process_piping/results.json
 !/docs/reports/modules/process_piping/manifest.json
+
+# riser_results module report (#7991)
+!/docs/reports/modules/riser_results/
+/docs/reports/modules/riser_results/*
+!/docs/reports/modules/riser_results/README.md
+!/docs/reports/modules/riser_results/index.html
+!/docs/reports/modules/riser_results/changes.json
+!/docs/reports/modules/riser_results/results.json
+!/docs/reports/modules/riser_results/manifest.json
 # hull_wastage_screen module report (#7120)
 !/docs/reports/modules/hull_wastage_screen/
 /docs/reports/modules/hull_wastage_screen/*
@@ -709,6 +726,14 @@ docs/reports/*
 !/docs/reports/modules/on_bottom_stability/results.json
 !/docs/reports/modules/on_bottom_stability/manifest.json
 
+# installation_pamphlet module report (#7992)
+!/docs/reports/modules/installation_pamphlet/
+/docs/reports/modules/installation_pamphlet/*
+!/docs/reports/modules/installation_pamphlet/README.md
+!/docs/reports/modules/installation_pamphlet/index.html
+!/docs/reports/modules/installation_pamphlet/changes.json
+!/docs/reports/modules/installation_pamphlet/results.json
+!/docs/reports/modules/installation_pamphlet/manifest.json
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -1065,6 +1090,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
 !/scripts/reports/build_riser_bom_module_report.py
+!/scripts/reports/build_installation_pamphlet_module_report.py
 !/scripts/reports/build_jumper_installation_module_report.py
 !/scripts/reports/build_signal_processing_module_report.py
 !/scripts/reports/build_viv_analysis_module_report.py
@@ -1080,10 +1106,12 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_hull_wastage_screen_module_report.py
 !/scripts/reports/build_weather_window_module_report.py
 !/scripts/reports/build_process_piping_module_report.py
+!/scripts/reports/build_riser_results_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
 !/scripts/reports/build_structural_analysis_buckling_module_report.py
+!/scripts/reports/build_flange_analysis_module_report.py
 !/scripts/reports/build_plate_capacity_module_report.py
 !/scripts/reports/build_marine_engineering_module_report.py
 !/scripts/reports/build_parametric_hull_analysis_module_report.py
