@@ -3,7 +3,7 @@ reference_commit: dd5feaaaa500ba7283140107806300d551cff0a7
 retrieved: '2026-12-26'
 source_url: https://github.com/OpenFAST/r-test/tree/dd5feaaaa500ba7283140107806300d551cff0a7
 licence: Apache License 2.0 (LICENSE at the pinned revision)
-extraction: scripts/fowt/extract_iti_barge_generator_data.py
+extraction: scripts/fowt/extract_wamit_platform_generator_data.py iti_barge
 source_sha256:
   glue-codes/openfast/5MW_Baseline/HydroData/Barge.hst: 0af44d33f4c283f0015c83de506c93b2e374039d7cc286e6a76a83fa716c254b
   glue-codes/openfast/5MW_Baseline/HydroData/Barge.1: 5c1a9660b2e4671d0f8a8a0b30bef9b35960ac210fc887a77626c698d0e0394e

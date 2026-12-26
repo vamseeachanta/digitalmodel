@@ -1,21 +1,22 @@
-"""Extract the NREL 5 MW / ITI Energy barge hydrodynamic values for the generator.
+"""Extract the WAMIT and HydroDyn values of the ITI Energy barge and the MIT/NREL TLP.
 
-    python scripts/fowt/extract_iti_barge_generator_data.py <raw_dir> <output_folder>
+    python scripts/fowt/extract_wamit_platform_generator_data.py <platform> <raw_dir> <output_folder>
 
-Writes ``generator_data.yml`` into ``output_folder`` in the layout of the OC3
-folder (``docs/domains/orcaflex/wind/fowt-oc3-hywind/generator_data.yml``), so a
-later barge builder can share the spec builder. ``basis.yml`` of the barge
-folder is not written here; it holds the mass and mooring values.
+``platform`` is ``iti_barge`` or ``mit_nrel_tlp``. Writes ``generator_data.yml``
+into ``output_folder`` in the layout of the OC3 folder
+(``docs/domains/orcaflex/wind/fowt-oc3-hywind/generator_data.yml``), so a later
+builder can share the spec builder. ``basis.yml`` of each folder is not written
+here; it holds the mass and mooring values.
 
-Source: OpenFAST/r-test at the pinned revision (Apache-2.0): WAMIT
-``Barge.hst``, ``Barge.1`` and ``Barge.3`` (wave excitation: heading 0, and
-headings 0 to 180 deg in 30 deg steps for all six modes; the file holds -180 to
-180 deg in 10 deg steps) and the HydroDyn input of case
-5MW_ITIBarge_DLL_WTurb_WavesIrr (PtfmVol0, WAMITULEN, AddCLin, AddBLin,
-AddBQuad, and the strip-theory member: joints, cylindrical property set,
-simple cylindrical-member coefficients (model 1) and member). The definition
-report (Jonkman 2007, NREL/TP-500-41958) was not read; no value here is taken
-from it.
+Source: OpenFAST/r-test at the pinned revision (Apache-2.0): the WAMIT ``.hst``,
+``.1`` and ``.3`` files named by the HydroDyn PotFile of each case (``Barge`` for
+5MW_ITIBarge_DLL_WTurb_WavesIrr, ``tlpmit`` for
+5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti) and that HydroDyn input (PtfmVol0,
+WAMITULEN, AddCLin, AddBLin, AddBQuad, and the strip-theory member: joints,
+cylindrical property set, simple cylindrical-member coefficients (model 1) and
+member). Wave excitation is written at heading 0, and at headings 0 to 180 deg
+in 30 deg steps for all six modes; the files hold -180 to 180 deg in 10 deg
+steps. The definition reports were not read; no value here is taken from them.
 
 ``raw_dir`` holds the r-test files under their base names. Their SHA-256
 digests are verified against the pinned values before parsing; any other
@@ -37,32 +38,55 @@ _spec.loader.exec_module(oc3)
 
 COMMIT = oc3.COMMIT
 R = "OpenFAST/r-test"
-FILES = {
-    "hst": "glue-codes/openfast/5MW_Baseline/HydroData/Barge.hst",
-    "wamit1": "glue-codes/openfast/5MW_Baseline/HydroData/Barge.1",
-    "wamit3": "glue-codes/openfast/5MW_Baseline/HydroData/Barge.3",
-    "hydrodyn": "glue-codes/openfast/5MW_ITIBarge_DLL_WTurb_WavesIrr/"
-                "NRELOffshrBsline5MW_ITIBarge4_HydroDyn.dat",
+_HD = "glue-codes/openfast/5MW_Baseline/HydroData/"
+# Files and the bytes expected at COMMIT, pinned independently of the generated
+# output; verified before any file is parsed.
+PLATFORMS = {
+    "iti_barge": {
+        "description": "Hydrodynamic values for the ITI Energy barge (NREL 5 MW).",
+        "files": {
+            "hst": _HD + "Barge.hst",
+            "wamit1": _HD + "Barge.1",
+            "wamit3": _HD + "Barge.3",
+            "hydrodyn": "glue-codes/openfast/5MW_ITIBarge_DLL_WTurb_WavesIrr/"
+                        "NRELOffshrBsline5MW_ITIBarge4_HydroDyn.dat",
+        },
+        "sha256": {
+            "hst": "0af44d33f4c283f0015c83de506c93b2e374039d7cc286e6a76a83fa716c254b",
+            "wamit1": "5c1a9660b2e4671d0f8a8a0b30bef9b35960ac210fc887a77626c698d0e0394e",
+            "wamit3": "00d37c7fc0ad6be45fb7f87ac226aff743db9d2609b1824986e0d1c5702c08ea",
+            "hydrodyn": "a2a09288842e9adf3229c96feaee95d1a819f11b16da6aa9b90ac18a0b76fe92",
+        },
+    },
+    "mit_nrel_tlp": {
+        "description": "Hydrodynamic values for the MIT/NREL TLP (NREL 5 MW).",
+        "files": {
+            "hst": _HD + "tlpmit.hst",
+            "wamit1": _HD + "tlpmit.1",
+            "wamit3": _HD + "tlpmit.3",
+            "hydrodyn": "glue-codes/openfast/5MW_TLP_DLL_WTurb_WavesIrr_WavesMulti/"
+                        "NRELOffshrBsline5MW_MIT_NREL_TLP_HydroDyn.dat",
+        },
+        "sha256": {
+            "hst": "4353419a2e495c6602a25fd76e4df4fd1e49a85b4e2e2a155ea02810e0447af3",
+            "wamit1": "0929b3c4d745ba87c69de10366d047e283343232a6b9445efb96348dc9addc6f",
+            "wamit3": "3a8042b0492be2061a58eda4f01d4631c882dc19e4d4a38367b3cc0433dd9f02",
+            "hydrodyn": "88d808ad35afd527fdc2cf1e078e32b7e46826c6792329f3d9b410130aaa1683",
+        },
+    },
 }
-# Expected bytes at COMMIT, pinned independently of the generated output;
-# verified before any file is parsed.
-EXPECTED_SHA256 = {
-    "hst": "0af44d33f4c283f0015c83de506c93b2e374039d7cc286e6a76a83fa716c254b",
-    "wamit1": "5c1a9660b2e4671d0f8a8a0b30bef9b35960ac210fc887a77626c698d0e0394e",
-    "wamit3": "00d37c7fc0ad6be45fb7f87ac226aff743db9d2609b1824986e0d1c5702c08ea",
-    "hydrodyn": "a2a09288842e9adf3229c96feaee95d1a819f11b16da6aa9b90ac18a0b76fe92",
-}
 
 
-def src(key: str, where: str) -> str:
-    return f"{R}; {FILES[key]}; {where}; commit {COMMIT}"
+def build(platform: str, raw: Path) -> dict:
+    files, expected = PLATFORMS[platform]["files"], PLATFORMS[platform]["sha256"]
 
+    def src(key: str, where: str) -> str:
+        return f"{R}; {files[key]}; {where}; commit {COMMIT}"
 
-def build(raw: Path) -> dict:
-    names = {k: raw / Path(v).name for k, v in FILES.items()}
+    names = {k: raw / Path(v).name for k, v in files.items()}
     digests = {k: hashlib.sha256(p.read_bytes()).hexdigest() for k, p in names.items()}
     for key, digest in digests.items():
-        if digest != EXPECTED_SHA256[key]:
+        if digest != expected[key]:
             raise ValueError(f"source digest mismatch: {names[key].name}")
     hd = names["hydrodyn"]
     add_c, add_c_line = oc3.matrix(hd, "AddCLin")
@@ -77,13 +101,13 @@ def build(raw: Path) -> dict:
     members, member_rows, member_line = oc3.section_table(hd, "MEMBERS ---", "NMembers")
     item = oc3.item
     return {
-        "description": "Hydrodynamic values for the ITI Energy barge (NREL 5 MW).",
+        "description": PLATFORMS[platform]["description"],
         "reference_commit": COMMIT,
         "retrieved": "2026-12-26",
         "source_url": f"https://github.com/OpenFAST/r-test/tree/{COMMIT}",
         "licence": "Apache License 2.0 (LICENSE at the pinned revision)",
-        "extraction": "scripts/fowt/extract_iti_barge_generator_data.py",
-        "source_sha256": {FILES[k]: digest for k, digest in digests.items()},
+        "extraction": f"scripts/fowt/extract_wamit_platform_generator_data.py {platform}",
+        "source_sha256": {files[k]: digest for k, digest in digests.items()},
         "hydrodynamics": {
             "wamit_length_scale": item(oc3.value(hd, "WAMITULEN"), "m",
                                        src("hydrodyn", "WAMITULEN")),
@@ -161,8 +185,8 @@ def build(raw: Path) -> dict:
 
 
 def main(argv: list[str]) -> int:
-    raw, out = Path(argv[1]), Path(argv[2])
-    data = build(raw)
+    platform, raw, out = argv[1], Path(argv[2]), Path(argv[3])
+    data = build(platform, raw)
     out.mkdir(parents=True, exist_ok=True)
     (out / "generator_data.yml").write_text(yaml.safe_dump(data, sort_keys=False, width=100),
                                             encoding="utf-8", newline="\n")

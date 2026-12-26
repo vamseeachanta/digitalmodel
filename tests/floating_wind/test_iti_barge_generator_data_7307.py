@@ -1,7 +1,7 @@
 """ITI Energy barge: hydrodynamic generator data from the OpenFAST r-test (#7307).
 
 ``docs/domains/orcaflex/wind/fowt-iti-barge/generator_data.yml`` is written by
-``scripts/fowt/extract_iti_barge_generator_data.py`` from the OpenFAST/r-test
+``scripts/fowt/extract_wamit_platform_generator_data.py iti_barge`` from the OpenFAST/r-test
 files at commit dd5feaaa (WAMIT ``Barge.hst``, ``Barge.1`` and ``Barge.3``;
 HydroDyn input of case 5MW_ITIBarge_DLL_WTurb_WavesIrr), in the layout of the
 OC3 folder.
@@ -31,7 +31,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 FOLDER = ROOT / "docs" / "domains" / "orcaflex" / "wind" / "fowt-iti-barge"
-SCRIPT = ROOT / "scripts" / "fowt" / "extract_iti_barge_generator_data.py"
+SCRIPT = ROOT / "scripts" / "fowt" / "extract_wamit_platform_generator_data.py"
 COMMIT = "dd5feaaaa500ba7283140107806300d551cff0a7"
 RAW_ENV = "DIGITALMODEL_ITI_BARGE_RAW"
 HEADINGS = [0.0, 30.0, 60.0, 90.0, 120.0, 150.0, 180.0]
@@ -48,7 +48,7 @@ def _hydro(data, key):
 
 def test_every_value_carries_unit_and_pinned_source(data):
     assert data["reference_commit"] == COMMIT
-    assert data["extraction"] == "scripts/fowt/extract_iti_barge_generator_data.py"
+    assert data["extraction"] == "scripts/fowt/extract_wamit_platform_generator_data.py iti_barge"
     for key, entry in data["hydrodynamics"].items():
         assert entry["unit"], key
         assert "OpenFAST/r-test" in entry["source"] and COMMIT in entry["source"], key
@@ -136,7 +136,7 @@ def test_additional_matrices_are_zero(data):
 
 @pytest.mark.skipif(not os.environ.get(RAW_ENV), reason=f"{RAW_ENV} not set")
 def test_extraction_reproduces_the_committed_file(data):
-    spec = importlib.util.spec_from_file_location("extract_iti_barge", SCRIPT)
+    spec = importlib.util.spec_from_file_location("extract_wamit_platform", SCRIPT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert module.build(Path(os.environ[RAW_ENV])) == data
+    assert module.build("iti_barge", Path(os.environ[RAW_ENV])) == data

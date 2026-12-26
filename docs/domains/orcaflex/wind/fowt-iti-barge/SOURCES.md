@@ -14,7 +14,7 @@
 
    They were retrieved on 2026-12-25 under the Apache License 2.0. Only the numerical values are used.
 
-2. The same commit, folder `glue-codes/openfast/5MW_Baseline/HydroData`: WAMIT `Barge.hst`, `Barge.1` and `Barge.3`, with the HydroDyn input above. `generator_data.yml` holds their hydrostatic, radiation and wave-excitation values (headings 0 to 180 deg in 30 deg steps) and the strip-theory member. It is written by `scripts/fowt/extract_iti_barge_generator_data.py`, which refuses any file whose SHA-256 differs from the pinned digest. Retrieved on 2026-12-26 under the Apache License 2.0.
+2. The same commit, folder `glue-codes/openfast/5MW_Baseline/HydroData`: WAMIT `Barge.hst`, `Barge.1` and `Barge.3`, with the HydroDyn input above. `generator_data.yml` holds their hydrostatic, radiation and wave-excitation values (headings 0 to 180 deg in 30 deg steps) and the strip-theory member. It is written by `scripts/fowt/extract_wamit_platform_generator_data.py iti_barge`, which refuses any file whose SHA-256 differs from the pinned digest. Retrieved on 2026-12-26 under the Apache License 2.0.
 
 ## Not established
 
