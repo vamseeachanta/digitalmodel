@@ -70,6 +70,10 @@ def test_nan_seastate_fails_closed():
 def test_seastate_guard_tolerance_is_1e_9_m_as_documented():
     # the module text states the guard trips only more than 1e-9 m above the ceiling
     assert _roll_verdict(_point(), wave_hs_m=1.0000000005, hs_ceiling_m=1.0)[0] is DecisionState.GO
+    limit = 1.0 + 1e-9
+    assert _roll_verdict(_point(), wave_hs_m=limit, hs_ceiling_m=1.0)[0] is DecisionState.GO
+    above = np.nextafter(limit, np.inf)
+    assert _roll_verdict(_point(), wave_hs_m=above, hs_ceiling_m=1.0)[0] is DecisionState.NO_GO
     assert _roll_verdict(_point(), wave_hs_m=1.0000000011, hs_ceiling_m=1.0)[0] is DecisionState.NO_GO
     assert _roll_verdict(_point(), wave_hs_m=1.0000001, hs_ceiling_m=1.0)[0] is DecisionState.NO_GO
     assert _roll_verdict(_point(), wave_hs_m=float("inf"), hs_ceiling_m=1.0)[0] is DecisionState.NO_GO

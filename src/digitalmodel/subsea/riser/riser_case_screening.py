@@ -348,7 +348,7 @@ def build_calc_note(
     # Different categories can share a case name. Keep the verdict on its row.
     shown_status = []
     for result in results:
-        if not result.checks:
+        if not result.checks or result.status not in ("PASS", "FAIL"):
             shown_status.append("NOT EVALUATED")
             continue
         # Burst can be signed under external pressure. Method 1 combined demand cannot.

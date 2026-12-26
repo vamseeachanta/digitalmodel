@@ -4478,7 +4478,7 @@ families:
     signals: *a323f369cf7
     relation: independent
     module: subsea/riser
-    file_sha256: d5c83761f0a8e1b88856f940133ee4a72eaa7964b6d3838f6d7794d23bbf5ab6
+    file_sha256: 3bf0ad5f239294b6f305222793140817d8db284e1ff00e9f6029c0f2fbbef0ab
     body_sha256: 35246b7b53d148fb1c0513172a23a40b56159bb5c28d8a7faf03bcd20d45fdfd
   - path: *acb28ccb541
     symbol: run_riser_screening
@@ -4488,7 +4488,7 @@ families:
     signals: *a323f369cf7
     relation: independent
     module: subsea/riser
-    file_sha256: d5c83761f0a8e1b88856f940133ee4a72eaa7964b6d3838f6d7794d23bbf5ab6
+    file_sha256: 3bf0ad5f239294b6f305222793140817d8db284e1ff00e9f6029c0f2fbbef0ab
     body_sha256: 391716dbd7c855ae5c2134550c72d804ce35f8dde97fa516aba6a31d43a2cbb5
   - path: src/digitalmodel/subsea/vertical_riser/legacy/orcaRiserStackup.py
     symbol: StackUpDiagram

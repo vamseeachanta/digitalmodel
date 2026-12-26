@@ -467,3 +467,12 @@ def test_note_external_pressure_limit_uses_collapse_capacity(geometry, material,
         assert strategy._check_combined(geometry, material, loads)[0] == expected
     loads = DesignLoads(external_pressure=math.nextafter(limit, 0), effective_tension=1)
     assert math.isfinite(strategy._check_combined(geometry, material, loads)[0])
+
+
+@pytest.mark.parametrize("status", [None, False, "", float("nan"), "NOT_EVALUATED"])
+def test_note_unknown_status_is_not_evaluated(geometry, material, status):
+    result = CaseScreenResult("op", "operating", checks={"combined": 0.1},
+                              max_utilisation=0.1, status=status)
+    note = build_calc_note(geometry, material, DesignCode.API_STD_2RD, [result], "test")
+    assert "**Overall status:** NOT EVALUATED" in note
+    assert "| NOT EVALUATED |" in note
