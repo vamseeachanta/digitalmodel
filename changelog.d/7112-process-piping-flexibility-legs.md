@@ -1,0 +1,1 @@
+- `process_piping.pipe_flexibility`: a subnormal or overflowing leg length and a string or Boolean leg list are refused with `ValueError` (F15 to F17, #7112).
