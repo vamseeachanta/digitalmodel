@@ -285,6 +285,11 @@ def _hs_persistence(fn):
     return fn(1.8, 2.0, 2.5, x=[0.5, 1.0, 1.5])
 
 
+
+def _critical_power_capacity_screen(fn):
+    # Tool example: four 500 kW modules in N+1 at 0.95 ambient derating, 1350 kW load.
+    return fn(1350.0, "N+1", [500.0] * 4, {"ambient": 0.95})
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
