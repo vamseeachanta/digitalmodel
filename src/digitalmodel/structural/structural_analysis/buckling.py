@@ -128,6 +128,7 @@ class PlateBucklingAnalyzer:
         Returns:
             Critical buckling stress
         """
+        _v.finite("sigma_e", sigma_e)  # #6291: NaN returned NaN
         return johnson_ostenfeld(sigma_e, self.fy)
 
     def johnson_ostenfeld_shear(
@@ -161,18 +162,33 @@ class PlateBucklingAnalyzer:
         gamma_m: float = 1.15
     ) -> BucklingResult:
         """
-        Check plate buckling under combined loading.
+        Check plate buckling under longitudinal compression and shear.
+
+        utilization = sigma_x / (sigma_cr_x / gamma_m) + (tau / (tau_cr / gamma_m))**2
+
+        Transverse stress is not evaluated: no biaxial interaction is
+        implemented, so ``sigma_y`` does not enter the utilization. A nonzero
+        ``sigma_y`` is reported in ``BucklingResult.not_evaluated`` as
+        ``("sigma_y",)``; plate buckling under that load is not established
+        (#6739).
 
         Args:
             plate: Plate geometry
-            sigma_x: Compressive stress in x (MPa, positive = compression)
-            sigma_y: Compressive stress in y (MPa)
-            tau: Shear stress (MPa)
-            gamma_m: Material factor
+            sigma_x: Compressive stress in x (MPa, positive = compression);
+                real and finite
+            sigma_y: Transverse stress (MPa); real and finite; not evaluated
+            tau: Shear stress (MPa); real and finite
+            gamma_m: Material factor; real, finite and > 0
+
+        Bool, NumPy bool, None, NaN, infinity, complex, text and masked
+        values are refused for every stress input.
 
         Returns:
-            BucklingResult with utilization
+            BucklingResult with utilization and not_evaluated
         """
+        sigma_x = _v.finite("sigma_x", sigma_x)
+        sigma_y = _v.finite("sigma_y", sigma_y)
+        tau = _v.finite("tau", tau)
         _require_gamma_m(gamma_m)
         # Calculate individual buckling stresses
         b = plate.width
@@ -204,6 +220,7 @@ class PlateBucklingAnalyzer:
             mode="plate_buckling",
             passes=within_limit(total_util, 1.0),
             code_reference=DNV_RP_C201.label,
+            not_evaluated=("sigma_y",) if sigma_y != 0 else (),
         )
 
 
@@ -280,6 +297,7 @@ class ColumnBucklingAnalyzer:
                 f"buckling_curve must be one of {', '.join(alpha_dict)}, got {buckling_curve!r}"
             )
         alpha = alpha_dict[buckling_curve]
+        _v.finite("lambda_bar", lambda_bar)  # #6291: NaN returned NaN
 
         # Calculate reduction factor
         phi = 0.5 * (1 + alpha * (lambda_bar - 0.2) + lambda_bar**2)

@@ -188,7 +188,7 @@ class TestCacheClientRedisBackend:
         return client
 
     def test_redis_set_and_get(self, cache_client):
-        """Test Redis set and get with pickle serialization."""
+        """Test Redis set and get with JSON serialization."""
         test_data = {"array": [1, 2, 3], "value": 42.5}
         cache_client.set("key1", test_data)
         result = cache_client.get("key1")

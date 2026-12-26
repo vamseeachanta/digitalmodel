@@ -26,7 +26,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from digitalmodel.common.limits import within_limit
-from digitalmodel.weather_window.workflow import assess_weather_window
+from digitalmodel.weather_window.workflow import _reading, assess_weather_window
 
 
 def _utc(time: datetime) -> datetime:
@@ -89,7 +89,8 @@ def assess_forecast_window(
     if step.total_seconds() <= 0 or any(b - a != step for a, b in zip(times, times[1:])):
         raise ValueError("forecast times must increase by a constant step")
     step_hours = step.total_seconds() / 3600.0
-    heights = [float(record["wave_height"]) for record in records]
+    # Check each sample before use: float() would turn True or "1.0" into a calm hour.
+    heights = [_reading(record["wave_height"]) for record in records]
     result = assess_weather_window(
         heights, hs_limit, required_duration_hours, step_hours, required_workability_pct)
     first = _first_viable_start(times, heights, hs_limit, required_duration_hours / step_hours)

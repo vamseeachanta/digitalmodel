@@ -52,6 +52,53 @@ def _chart_style(function: Callable[..., Any]) -> Callable[..., Any]:
     return styled
 
 
+# Columns read by mirror_port_headings; plot callers drop rows blank in these.
+_MIRROR_COLUMNS = ["heading", "CXw", "CYw"]
+
+
+def mirror_port_headings(data: Any) -> Any:
+    """Extend a 0-180 deg wind table to 0-360 deg by port/starboard symmetry.
+
+    Each row with 0 < heading < 180 gets a port row at 360 - heading with
+    CXw unchanged and CYw (and CMw, when present) negated, all taken from
+    that same row (#5974, #8591). The 0 and 180 rows lie on the symmetry
+    axis and are not repeated; a heading within rel_tol=1e-9 of 180 counts
+    as 180. A table whose largest heading is above 180 is returned as is.
+
+    Accepted input: a pandas DataFrame with ``heading`` (finite, >= 0, deg),
+    ``CXw`` and ``CYw`` (finite) columns, and optionally ``CMw`` (finite).
+    Booleans, NaN, None, text, complex and time values are refused with
+    ``ValueError``; a missing column raises ``ValueError``; a non-DataFrame
+    raises ``TypeError``. The result is sorted by heading.
+    """
+    import math
+
+    import numpy as np
+    import pandas as pd
+
+    from digitalmodel.common.validate import finite_values, non_negative_values
+
+    if not isinstance(data, pd.DataFrame):
+        raise TypeError(f"data must be a pandas DataFrame, got {type(data).__name__}")
+    for column in ("heading", "CXw", "CYw"):
+        if column not in data.columns:
+            raise ValueError(f"data has no {column!r} column")
+    headings = non_negative_values("heading", data["heading"])
+    signed = [c for c in ("CYw", "CMw") if c in data.columns]
+    for column in ["CXw", *signed]:
+        finite_values(column, data[column])
+
+    top = float(headings.max()) if headings.size else 0.0
+    if top > 180.0 and not math.isclose(top, 180.0, rel_tol=1e-9):
+        return data
+    on_axis = np.isclose(headings, 180.0, rtol=1e-9, atol=0.0) | (headings == 0.0)
+    mirror = data[~on_axis].copy()
+    mirror["heading"] = 360 - mirror["heading"]
+    for column in signed:
+        mirror[column] = -mirror[column]
+    return pd.concat([data, mirror]).sort_values("heading", kind="stable").reset_index(drop=True)
+
+
 def load_data(csv_file: str | Path | None = None) -> Any:
     """Load OCIMF database."""
     import pandas as pd
@@ -138,7 +185,6 @@ def plot_polar_diagrams(
     """
     import matplotlib.pyplot as plt
     import numpy as np
-    import pandas as pd
     if displacements is None:
         displacements = sorted(df['displacement'].unique())[:3]  # Use first 3
 
@@ -158,16 +204,9 @@ def plot_polar_diagrams(
             (disp_data['displacement_ratio'] == first_ratio)
         ].sort_values('heading').copy()
 
-        # Extend 0-180° to 0-360° using symmetry
-        # For wind coefficients: CXw is symmetric, CYw is anti-symmetric about 180°
-        if data['heading'].max() <= 180:
-            # Create mirrored data for 180-360°
-            mirror_data = data[data['heading'] > 0].copy()
-            mirror_data['heading'] = 360 - mirror_data['heading']
-            mirror_data['CXw'] = data[data['heading'] > 0]['CXw'].values[::-1]
-            mirror_data['CYw'] = -data[data['heading'] > 0]['CYw'].values[::-1]  # Anti-symmetric
-
-            data = pd.concat([data, mirror_data]).sort_values('heading').reset_index(drop=True)
+        # Extend 0-180° to 0-360°: CXw symmetric, CYw anti-symmetric (#8591).
+        # A blank cell stays a gap in the plot, as before, not an error.
+        data = mirror_port_headings(data.dropna(subset=_MIRROR_COLUMNS))
 
         # CXw
         ax1 = fig.add_subplot(2, len(displacements), idx + 1, projection='polar')

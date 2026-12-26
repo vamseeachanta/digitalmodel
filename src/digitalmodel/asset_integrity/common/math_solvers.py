@@ -33,8 +33,22 @@ class Polynomial():
 class Scipy_Interpolation():
 
     def solve_y_for_X(self, X, y, n_neighbors, input_array_to_predict):
+        import operator
+
+        import numpy as np
+
+        # sklearn accepts only an integral count; int() would truncate 1.9 to 1
+        if isinstance(n_neighbors, (bool, np.bool_)):
+            raise TypeError("n_neighbors must be an integer, got a bool")
+        try:
+            n_neighbors = operator.index(n_neighbors)
+        except TypeError:
+            raise TypeError(
+                f"n_neighbors must be an integer, got {n_neighbors!r}"
+            ) from None
+
         from sklearn.neighbors import KNeighborsRegressor
-        neigh = KNeighborsRegressor(n_neighbors=2)
+        neigh = KNeighborsRegressor(n_neighbors=n_neighbors)
         neigh.fit(X, y)
         return neigh.predict([input_array_to_predict])
 
@@ -64,22 +78,26 @@ class FFT_Methods():
 class Geometry():
 
     def max_distance_for_spatial_sets(self, spatial_data_sets):
-        import random as rd
-
         import numpy as np
         from scipy.spatial.distance import pdist, squareform
 
-        # Running a sample example data
-        spatial_data_sets_sample = np.array([np.array([rd.randint(-5, 5) for x in range(3)]) for y in range(500)])
+        points = np.asarray(spatial_data_sets, dtype=float)
+        if points.ndim != 2 or points.shape[0] < 2:
+            raise ValueError("spatial_data_sets needs at least two points as rows")
+        if points.shape[1] == 0:
+            raise ValueError("spatial_data_sets points need at least one coordinate")
+        if not np.all(np.isfinite(points)):
+            raise ValueError("spatial_data_sets must hold finite coordinates only")
 
-        D = pdist(spatial_data_sets)
-        D = squareform(D)
-        distance_max = D.max()
-        distance_list = list(D[0])
-        distance_list.sort()
-        distance_min = distance_list[1]
-        max_data_set = np.where(D == distance_max)
-        min_data_set = np.where(D == distance_min)
+        # issue #6320: the minimum is over all pairs, not only point 0's pairs
+        pair_distances = pdist(points)
+        D = squareform(pair_distances)
+        distance_max = pair_distances.max()
+        distance_min = pair_distances.min()
+        # a point's distance to itself is not a pair (matters when all coincide)
+        off_diagonal = ~np.eye(len(points), dtype=bool)
+        max_data_set = np.where((D == distance_max) & off_diagonal)
+        min_data_set = np.where((D == distance_min) & off_diagonal)
         result = {
             'distance_max': distance_max,
             'distance_min': distance_min,

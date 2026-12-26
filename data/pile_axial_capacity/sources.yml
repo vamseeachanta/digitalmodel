@@ -1,0 +1,21 @@
+# Row citation contract: schema.json defines every required citation field.
+# Required: title, publisher, url, catalogue_number, revision, date,
+# page, table, source_class and reuse_terms.
+# Each data row references a key below through citation_id.
+# Different value locators require separate citation entries.
+# Quote ISO dates; retain public reuse terms and the exact page or table.
+# Licensed standard: numerical values with clause and table locators only, never its text.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  api-rp-2geo-2011-table-1:
+    title: "Geotechnical and Foundation Design Considerations"
+    publisher: "American Petroleum Institute"
+    url: null
+    catalogue_number: "API RP 2GEO"
+    revision: "1st edition, April 2011 (day not stated; the date field gives the month); values also in API RP 2A-WSD 21st edition, Table 6.4.3-1"
+    date: "2011-04-01"
+    page: "Sec. 8.1.4, Eq. 21 and 22"
+    table: "Table 1"
+    source_class: "standard_values"
+    reuse_terms: "Licensed standard; numerical values with clause and table locators only, no text reproduced. Values as transcribed in src/digitalmodel/geotechnical/piles.py SAND_TABLE_1."

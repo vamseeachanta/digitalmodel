@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for marine_ops/w2w_gangway: code review, the relative landing RAO and the heave, inclination and velocity limits worked by hand, the weighted operability of a synthetic scatter, a persistence count and a peak-period sweep. GangwayEnvelope, LandingPoint and gangway_operability_table now refuse booleans; True was taken as 1 (a 1 deg slew, a 1 m lever arm, a Pierson-Moskowitz shape for gamma, a 1 h time step).",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

@@ -81,3 +81,83 @@ def test_inverse_without_metadata_retains_legacy_convention():
         rtol=0,
         atol=1e-12,
     )
+
+
+def test_nyquist_is_one_row_and_never_appended_twice():
+    """N=fs=16, x=2*(-1)**j: one-sided rows k=0..8, X[8]=32 in the last row.
+
+    The row replaces the former attrs copy, so filtering and the inverse use
+    it once: 9 rows, no nyquist_coefficient attribute, 16 samples back.
+    """
+    samples = 2.0 * (-1.0) ** np.arange(16)
+    analyzer = SpectralAnalyzer(sampling_rate=16)
+    spectrum = analyzer.compute_spectrum(samples, detrend="none")
+    assert len(spectrum) == 9
+    assert spectrum["frequency"].iloc[-1] == 8.0
+    assert spectrum["fft_complex"].iloc[-1] == pytest.approx(32 + 0j, abs=1e-12)
+    assert "nyquist_coefficient" not in spectrum.attrs
+    filtered = analyzer.filter_spectrum(spectrum, "lowpass", high_freq=8)
+    assert len(filtered) == 9
+    restored = analyzer.inverse_transform(filtered)
+    assert restored.shape == (16,)
+    np.testing.assert_allclose(restored, samples, rtol=0, atol=1e-12)
+
+
+@pytest.mark.parametrize("high_freq, keep", [(7, False), (8, True)])
+def test_older_attrs_only_nyquist_spectrum_still_filters_and_inverts(high_freq, keep):
+    """Spectra saved before #6000 had 8 rows and X[8]=32 in attrs."""
+    samples = 2.0 * (-1.0) ** np.arange(16)
+    spectrum = pd.DataFrame({
+        "frequency": np.arange(8.0),
+        "power": np.zeros(8),
+        "magnitude": np.zeros(8),
+        "fft_complex": np.zeros(8, dtype=complex),
+    })
+    spectrum.attrs.update(
+        fft_length=16, nyquist_coefficient=32 + 0j, nyquist_frequency=8.0
+    )
+    analyzer = SpectralAnalyzer(sampling_rate=16)
+    filtered = analyzer.filter_spectrum(spectrum, "lowpass", high_freq=high_freq)
+    expected = samples if keep else np.zeros(16)
+    np.testing.assert_allclose(
+        analyzer.inverse_transform(filtered), expected, rtol=0, atol=1e-12
+    )
+
+
+@pytest.mark.parametrize(
+    "n_samples, filter_type, cutoffs",
+    [
+        (22, "lowpass", {"high_freq": 50}),
+        (26, "highpass", {"low_freq": 50}),
+        (22, "bandpass", {"low_freq": 50, "high_freq": 50}),
+        (26, "bandpass", {"low_freq": 50, "high_freq": 50}),
+    ],
+)
+def test_nyquist_row_is_exactly_half_fs_at_inclusive_cutoffs(
+    n_samples, filter_type, cutoffs
+):
+    """fs = 100, x[j] = (-1)**j has only X[N/2] = N, at exactly 50 Hz.
+
+    rfftfreq gives 11 * (1 / (22 * 0.01)) = 50.00000000000001 for N = 22
+    and 49.99999999999999 for N = 26, so a 50 Hz inclusive cutoff dropped
+    the whole signal. The row must read fs / 2 = 50.0 exactly and pass
+    unchanged through both inclusive limits.
+    """
+    samples = (-1.0) ** np.arange(n_samples)
+    analyzer = SpectralAnalyzer(sampling_rate=100)
+    spectrum = analyzer.compute_spectrum(samples, detrend="none")
+    assert spectrum["frequency"].iloc[-1] == 50.0
+    filtered = analyzer.filter_spectrum(spectrum, filter_type, **cutoffs)
+    np.testing.assert_allclose(
+        analyzer.inverse_transform(filtered), samples, rtol=0, atol=1e-12
+    )
+
+
+@pytest.mark.parametrize("fs", [100, np.int32(100), 100.0])
+def test_odd_length_last_bin_is_not_relabelled_half_fs(fs):
+    """N = 21 at 100 Hz: the last bin k = 10 is 1000/21 Hz, below 50 Hz."""
+    spectrum = SpectralAnalyzer(sampling_rate=fs).compute_spectrum(
+        np.arange(21.0), detrend="none"
+    )
+    assert len(spectrum) == 11
+    assert spectrum["frequency"].iloc[-1] == pytest.approx(1000 / 21, rel=1e-15)
