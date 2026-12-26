@@ -164,7 +164,7 @@ def test_coarse_grid_cannot_grant_a_pass(tmp_path):
     assert out["refined_life_years"] == pytest.approx(1 / damage, rel=1e-4)
     assert cfg["screening_status"] == out["screening_status"] == "not established"
     assert not out["passes"]
-    with open(out["summary_csv"]) as stream:
+    with open(out["summary_csv"], encoding="utf-8") as stream:
         assert next(csv.DictReader(stream))["passes"] == "False"
 
 
