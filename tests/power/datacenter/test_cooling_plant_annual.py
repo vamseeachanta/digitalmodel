@@ -11,6 +11,7 @@ import math
 
 import pytest
 
+from digitalmodel.power.datacenter import cooling_plant_annual
 from digitalmodel.power.datacenter.cooling_plant_annual import (
     PLANTS,
     bin_hourly_weather,
@@ -239,3 +240,47 @@ def test_zero_hour_bins_do_not_set_the_peak():
     r = run("air_cooled", bins)
     assert r["peak"]["dry_bulb_c"] == 30.0
     assert r["peak"] == run("air_cooled", HOT)["peak"]
+
+
+def test_decimal_bin_edges_keep_water_economizer_loads_separate():
+    bins = bin_hourly_weather([18.1, 18.2], [8, 18], 0.1)
+    r = run("water_cooled_economizer", bins)
+    # Wet bulbs give 100% and 10% free cooling. The remaining 900 kW
+    # uses COP = 141.575 / 19 with 3% extra heat rejection power.
+    expected_kwh = 2 * 50 + 1.03 * 900 * 19 / 141.575
+    assert 1000 * r["annual_cooling_energy_mwh"] == pytest.approx(expected_kwh)
+    assert [b["hours"] for b in bins] == [1, 1]
+
+
+@pytest.mark.parametrize("dry, approach, full", [(13.3, 1.8, 100), (22.7, 2.4, 0)])
+def test_economizer_decimal_cutoffs(dry, approach, full):
+    bins = [{"hours": 100, "dry_bulb_c": dry, "wet_bulb_c": 10}]
+    r = run(
+        "air_cooled_economizer",
+        bins,
+        chw_supply_c=15.1,
+        chw_return_c=25.1,
+        economizer_approach_k=approach,
+    )
+    assert r["partial_free_cooling_hours"] == 0
+    assert r["full_free_cooling_hours"] == full
+    assert r["peak"]["economizer_fraction"] == full / 100
+
+
+@pytest.mark.parametrize("dry, approach, full", [(13.3, 1.7, 3), (22.9, 2.1, 0)])
+def test_mean_temperature_at_economizer_cutoffs(dry, approach, full):
+    # Only the 20 C hour lies between supply and return after approach.
+    bins = bin_hourly_weather([20] + [dry] * 3, [10] * 4, 2)
+    r = run("air_cooled_economizer", bins, economizer_approach_k=approach)
+    assert r["partial_free_cooling_hours"] == 1
+    assert r["full_free_cooling_hours"] == full
+
+
+def test_tower_evaporation_assumes_zero_sensible_heat():
+    r = run("water_cooled", [{"hours": 1, "dry_bulb_c": 40, "wet_bulb_c": 20}])
+    # Hot air can add sensible heat to the 24-29 C tower water.
+    rate = r["evaporation_m3"] * 1000 / 3600
+    assert rate == pytest.approx(1148.33 / 2450, rel=1e-5)
+    for text in (cooling_plant_annual.__doc__, " ".join(r["warnings"])):
+        assert "zero sensible heat transfer" in text
+        assert "upper bound" not in text

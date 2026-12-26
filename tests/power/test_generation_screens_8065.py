@@ -3,11 +3,11 @@
 Hand values
 -----------
 - Initial rate of change of frequency, swing equation (Kundur, Power System
-  Stability and Control, 1994, section 3.9): RoCoF = dP / (2 H S) * f0.
-  H = 5 s, S = 100 MVA, dP = 10 MW, f0 = 60 Hz: 0.1 / 10 * 60 = 0.6 Hz/s.
+  Stability and Control, 1994, section 3.9). A 10 MW load increase on
+  100 MVA gives p = 10/100 = 0.1 pu. At 60 Hz with H = 5 s,
+  RoCoF = -60p / (2 * 5) = -0.6 Hz/s.
 - Steady-state deviation, composite regulating characteristic (Kundur 1994,
-  section 11.1): df = -dP / (D + 1/R) * f0. R = 0.05, D = 0:
-  -0.1 * 0.05 * 60 = -0.3 Hz.
+  section 11.1). With R = 0.05 and D = 0, df = -60p / (0 + 1/0.05) = -0.3 Hz.
 - Capacity outage table of two 50 MW units, forced outage rate 0.02 each, by
   hand (Billinton and Allan, Reliability Evaluation of Power Systems, 2nd ed.,
   1996, chapter 2, two-state unit model): P(0 out) = 0.98^2 = 0.9604,
@@ -284,3 +284,53 @@ def test_n_plus_k_passes_at_zero_margin_with_decimal_ratings():
 def test_n_plus_k_still_fails_beyond_the_tolerance():
     r = generation_capacity_reliability([10.1, 20.2, 60.7], [0.02, 0.02, 0.02], 30.300001, 1)
     assert r["n_plus_k"]["passes"] is False
+
+
+def test_fractional_unit_ratings_carry_exact_load_with_four_outages():
+    r = generation_capacity_reliability([20 / 3] * 7, [0.1] * 7, 20)
+    # Three units carry the load. Only five, six or seven outages lose it.
+    tail = sum(math.comb(7, k) * 0.1**k * 0.9 ** (7 - k) for k in range(5, 8))
+    assert r["loss_of_load_probability"] == pytest.approx(tail)
+    assert r["loss_of_load_expectation_h_per_yr_constant_load"] == pytest.approx(
+        1.54614
+    )
+    assert r["capacity_outage_table"][4]["capacity_available_mw"] == pytest.approx(
+        20, abs=1e-12
+    )
+
+
+def test_peak_load_bounds_shortfall_hours_at_unchanged_availability():
+    def hours(load):
+        r = generation_capacity_reliability([50, 50], [0.02, 0.02], load)
+        return r["loss_of_load_expectation_h_per_yr_constant_load"]
+
+    # Half a year at each load has the same mean as 50 MW all year.
+    varying = (hours(40) + hours(60)) / 2
+    assert varying == pytest.approx(175.2)
+    assert hours(50) < varying <= hours(60)
+    doc = generation_capacity_reliability.__doc__
+    assert "peak load" in doc and "upper bound" in doc and "unchanged" in doc
+
+
+def test_shared_outages_can_lower_loss_probability():
+    r = generation_capacity_reliability([50, 50], [0.02, 0.02], 90)
+    # Either outage loses load. Perfectly shared outages lose it only 2% of the time.
+    assert r["loss_of_load_probability"] == pytest.approx(0.0396)
+    assert r["loss_of_load_probability"] > 0.02
+    warning = " ".join(r["warnings"])
+    assert "common-cause" in warning and "raises" not in warning
+
+
+def test_added_load_example_uses_signed_per_unit_response():
+    assert "p = 10/100 = 0.1 pu" in __doc__
+    assert "-60p / (2 * 5) = -0.6 Hz/s" in __doc__
+    assert "-60p / (0 + 1/0.05) = -0.3 Hz" in __doc__
+
+
+def test_equal_decimal_outages_still_share_one_probability_row():
+    table = capacity_outage_table([0.1, 0.2, 0.3], [0.5] * 3)
+    # Two of eight equally likely states lose 0.3 MW.
+    assert [row["probability"] for row in table if row["capacity_out_mw"] == 0.3] == [
+        0.25
+    ]
+    assert len(table) == 7

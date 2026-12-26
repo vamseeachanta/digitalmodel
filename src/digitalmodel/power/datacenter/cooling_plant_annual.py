@@ -36,8 +36,8 @@ Relations, per bin (temperatures in degC, absolute in K, power in kW):
   heat_rejection_kw_per_kw * Q_rej`` (chilled-water pumps, and condenser or
   tower fans with condenser-water pumps).
 * Tower water (water-cooled plants only): evaporation ``E = Q_rej / h_fg``
-  (all heat rejected as latent heat: an upper bound on evaporation for
-  screening), circulating flow ``M = Q_rej / (c_p * range)``, drift
+  (assumes zero sensible heat transfer between air and water),
+  circulating flow ``M = Q_rej / (c_p * range)``, drift
   ``D = drift_fraction * M``, blowdown ``B = E / (C - 1) - D`` (cycles of
   concentration ``C``), make-up ``E + D + B = E C / (C - 1)``.
 
@@ -242,7 +242,11 @@ def cooling_plant_annual_energy(
         cop = eta * t_evap_k / lift
         f = 0.0
         if economizer:
-            f = min(max((chwr - t_econ) / (chwr - chws), 0.0), 1.0)
+            # Decimal approaches and bin means can put an endpoint just inside.
+            if t_econ <= chws + 1e-12:
+                f = 1.0
+            elif t_econ < chwr - 1e-12:
+                f = (chwr - t_econ) / (chwr - chws)
         if f >= 1.0:
             full_h += hours
         elif f > 0.0:
@@ -297,8 +301,8 @@ def cooling_plant_annual_energy(
         )
     if water_cooled:
         warnings.append(
-            "evaporation assumes all rejected heat leaves as latent heat: an upper "
-            "bound for screening"
+            "evaporation assumes zero sensible heat transfer. Heat gained from "
+            "hot air can increase evaporation above this estimate."
         )
 
     return {
@@ -362,7 +366,12 @@ def bin_hourly_weather(
         wb = _finite(f"wet_bulb_c[{i}]", wb)
         if wb > db:
             raise ValueError(f"wet_bulb_c[{i}] ({wb}) exceeds dry_bulb_c[{i}] ({db})")
-        groups.setdefault(math.floor(db / w), []).append((db, wb))
+        # Decimal bin edges such as 18.2 / 0.1 can land one ulp below an integer.
+        quotient = db / w
+        nearest = round(quotient)
+        if abs(quotient - nearest) <= 2 * math.ulp(quotient):
+            quotient = nearest
+        groups.setdefault(math.floor(quotient), []).append((db, wb))
     return [
         {
             "hours": float(len(recs)),

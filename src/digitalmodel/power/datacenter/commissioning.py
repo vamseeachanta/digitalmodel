@@ -17,9 +17,8 @@ Process sources, cited by document and section name:
 * NETA Acceptance Testing Specifications (ATS): the two test categories for
   each electrical device, visual and mechanical inspection and electrical
   tests, named by category.
-* NFPA 70E, Standard for Electrical Safety in the Workplace: establishing an
-  electrically safe work condition and the approach boundaries, for the gate
-  before any energized work.
+* NFPA 70E, Standard for Electrical Safety in the Workplace, informs the
+  assumed project screening rule for enclosure work.
 
 Locators are given to document and section-name level. Section, clause and
 table numbers were not checked against the standards in this run, so they are
@@ -37,7 +36,10 @@ from digitalmodel.common import validate
 ASHRAE_0 = "ASHRAE Guideline 0, The Commissioning Process (phase structure and construction checklists)"
 ASHRAE_11 = "ASHRAE Guideline 1.1, HVAC&R Technical Requirements for the Commissioning Process"
 NETA_ATS = "NETA Acceptance Testing Specifications (ATS), visual and mechanical inspection and electrical test categories"
-NFPA_70E = "NFPA 70E, Standard for Electrical Safety in the Workplace (electrically safe work condition, approach boundaries)"
+NFPA_70E = (
+    "assumed project screening rule informed by NFPA 70E, Standard for Electrical "
+    "Safety in the Workplace (electrically safe work condition, approach boundaries)"
+)
 
 SCREENING_NOTICE = (
     "Generated checklist for screening and planning. It is not a sign-off, not a "
@@ -570,7 +572,7 @@ def energization_readiness_check(
         result names that default as its basis. A reading equal to the limit
         (within a relative 1e-9) passes.
     safe_work_condition_confirmed:
-        Electrical equipment only: the caller confirms the NFPA 70E gate
+        Electrical equipment only: the caller confirms the assumed project rule
         returned as ``energized_work_gate`` (an electrically safe work
         condition established and the approach boundaries posted before any
         work inside the enclosure). The default ``False`` is not confirmed,
@@ -586,6 +588,8 @@ def energization_readiness_check(
         test_records_present, Sequence
     ):
         raise ValueError("test_records_present must be a sequence of record names")
+    if any(not isinstance(record, str) for record in test_records_present):
+        raise ValueError("test_records_present must contain only record names")
     unknown = sorted(set(test_records_present) - _KNOWN_RECORDS)
     if unknown:
         raise ValueError(
@@ -608,6 +612,7 @@ def energization_readiness_check(
     except TypeError as exc:
         raise ValueError(str(exc)) from None
 
+    limit_source = _GROUND_SOURCE if ground_resistance_limit_ohm is None else limit_basis
     required = _REQUIRED_RECORDS[equipment_type]
     electrical = _EQUIPMENT[equipment_type]["discipline"] == "electrical"
     record_source = NETA_ATS if electrical else ASHRAE_11
@@ -621,9 +626,9 @@ def energization_readiness_check(
         if record == "ground_resistance":
             gaps.append({
                 "gap": "ground_resistance: no ground resistance measurement record for this equipment",
-                "source": _GROUND_SOURCE,
+                "source": limit_source,
             })
-            sources.add(_GROUND_SOURCE)
+            sources.add(limit_source)
         else:
             gaps.append({
                 "gap": f"{record}: acceptance record not present",
@@ -639,9 +644,9 @@ def energization_readiness_check(
                 "ground_resistance: no measured ground resistance value given, so the "
                 f"{limit:g} ohm screen cannot be evaluated"
             ),
-            "source": _GROUND_SOURCE,
+            "source": limit_source,
         })
-        sources.add(_GROUND_SOURCE)
+        sources.add(limit_source)
     elif (r_ground is not None and r_ground > limit
           and not math.isclose(r_ground, limit, rel_tol=1e-9)):
         gaps.append({
@@ -649,9 +654,9 @@ def energization_readiness_check(
                 f"measured ground resistance {r_ground:g} ohm exceeds the screening "
                 f"limit of {limit:g} ohm ({limit_basis})"
             ),
-            "source": _GROUND_SOURCE,
+            "source": limit_source,
         })
-        sources.add(_GROUND_SOURCE)
+        sources.add(limit_source)
 
     if not protection_settings_set:
         gaps.append({
@@ -669,8 +674,8 @@ def energization_readiness_check(
         })
 
     energized_work_gate = (
-        "an electrically safe work condition shall be established, and the "
-        "approach boundaries posted, before any work inside the enclosure"
+        "assumed project screening rule: establish an electrically safe work "
+        "condition and post the approach boundaries before any work inside the enclosure"
         if electrical else
         "stored energy shall be isolated and the equipment locked out before any "
         "work inside the enclosure"
@@ -685,16 +690,15 @@ def energization_readiness_check(
         sources.add(NFPA_70E)
 
     not_established = []
-    if "ground_resistance" in required and r_ground is None:
+    if r_ground is None:
         not_established.append(
             "measured ground resistance value: not given, so the resistance screen "
-            "is not evaluated"
+            "was not performed"
         )
     if ground_resistance_limit_ohm is None:
         not_established.append(
-            "project ground-resistance limit: not established here; screened against "
-            f"{GROUND_RESISTANCE_THRESHOLD_OHM:g} ohm, a commonly used industrial and "
-            "commercial value, and the specification and the authority having "
+            "project ground-resistance limit: not established here. The screening "
+            f"default is {limit:g} ohm. The specification and the authority having "
             "jurisdiction govern"
         )
     not_established += [

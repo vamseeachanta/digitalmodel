@@ -48,6 +48,7 @@ so no default rate is given (not established without the user's source).
 from __future__ import annotations
 
 import math
+from decimal import Decimal
 from typing import Any, Sequence
 
 __all__ = [
@@ -334,23 +335,26 @@ def capacity_outage_table(
     ``cumulative_probability`` (this capacity out or more).
     """
     ratings, fors = _check_units(unit_ratings_mw, forced_outage_rates)
-    table: dict[float, float] = {0.0: 1.0}
-    for c, q in zip(ratings, fors):
-        new: dict[float, float] = {}
+    # Add decimal ratings without rounding each outage. Equal sums such as
+    # 0.1 + 0.2 and 0.3 must still share a probability row.
+    capacities = [Decimal(str(c)) for c in ratings]
+    table = {Decimal(0): 1.0}
+    for c, q in zip(capacities, fors):
+        new: dict[Decimal, float] = {}
         for out, prob in table.items():
             new[out] = new.get(out, 0.0) + prob * (1.0 - q)
-            key = round(out + c, 9)
+            key = out + c
             new[key] = new.get(key, 0.0) + prob * q
         table = new
-    installed = sum(ratings)
+    installed = sum(capacities)
     rows = []
     cum = 0.0
     for out in sorted(table, reverse=True):
         cum += table[out]
         rows.append(
             {
-                "capacity_out_mw": out,
-                "capacity_available_mw": installed - out,
+                "capacity_out_mw": float(out),
+                "capacity_available_mw": float(installed - out),
                 "probability": table[out],
                 "cumulative_probability": cum,
             }
@@ -374,8 +378,9 @@ def generation_capacity_reliability(
 
     ``load_mw`` is a constant load [MW]. ``n_plus_k`` is the number of the
     largest units that may be out while the rest carry the load (deterministic
-    check). The loss-of-load expectation in hours per year assumes this load all
-    year; with a load duration curve it is lower.
+    check). With unchanged availability, using the peak load all year gives
+    an upper bound on expected shortfall hours for a load duration curve.
+    Equality is possible. Using the mean load gives no such bound.
     """
     ratings, fors = _check_units(unit_ratings_mw, forced_outage_rates)
     load = _finite("load_mw", load_mw)
@@ -397,7 +402,7 @@ def generation_capacity_reliability(
         warnings.append(f"installed capacity {installed:.3f} MW is below the load {load:.3f} MW")
     warnings.append(
         "independent two-state units: common-cause outages, fuel supply, derated states "
-        "and planned maintenance are not modelled; each raises the true LOLP"
+        "and planned maintenance are not modelled"
     )
     return {
         "installed_capacity_mw": installed,

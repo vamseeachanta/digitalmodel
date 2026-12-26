@@ -21,7 +21,7 @@ equation numbers only:
   at the triple point 0.01 degC as PsychroLib does;
 - vapour pressure from dew point, pw = pws(Tdp) (eqn 36);
 - humidity ratio W = 0.621945 pw / (p - pw) (eqn 20);
-- wet bulb Tw solving eqn 35 (Tw >= 0 degC) or eqn 33 (Tw < 0 degC) for the
+- wet bulb Tw solving eqn 33 (Tw >= 0 degC) or eqn 35 (Tw < 0 degC) for the
   humidity ratio, by bisection between dew point and dry bulb.
 
 The coefficients follow PsychroLib 2.5.0 (MIT licence; Meyer and Thevenard
@@ -33,6 +33,7 @@ station pressure (82.7 kPa at a 1829 m site).
 from __future__ import annotations
 
 import math
+from calendar import monthrange
 from os import PathLike
 from pathlib import Path
 from typing import Union
@@ -103,11 +104,11 @@ def _humidity_ratio(pw: float, p: float) -> float:
 
 def _w_from_wet_bulb(db: float, wb: float, p: float) -> float:
     ws = _humidity_ratio(saturation_vapour_pressure_pa(wb), p)
-    if wb >= 0.0:  # eqn 35
+    if wb >= 0.0:  # eqn 33
         return ((2501.0 - 2.326 * wb) * ws - 1.006 * (db - wb)) / (
             2501.0 + 1.86 * db - 4.186 * wb
         )
-    # eqn 33
+    # eqn 35
     return ((2830.0 - 0.24 * wb) * ws - 1.006 * (db - wb)) / (
         2830.0 + 1.86 * db - 2.1 * wb
     )
@@ -216,9 +217,24 @@ def read_epw(source: Union[str, PathLike]) -> dict:
         db, dp, rh, p = vals[6], vals[7], vals[8], vals[9]
         if dp > db:
             raise ValueError(f"EPW line {n}: dew point {dp} exceeds dry bulb {db}")
-        out["month"].append(int(f[1]))
-        out["day"].append(int(f[2]))
-        out["hour"].append(int(f[3]))
+        # EnergyPlus EPW data dictionary, hourly fields 2-4 and 9-10.
+        if not 31_000 <= p <= 120_000:
+            raise ValueError(
+                f"EPW line {n}: station pressure {p:g} Pa outside 31000-120000 Pa"
+            )
+        if not 0 <= rh <= 110:
+            raise ValueError(f"EPW line {n}: relative humidity {rh:g}% outside 0-110%")
+        month, day, hour = map(int, f[1:4])
+        if not 1 <= month <= 12:
+            raise ValueError(f"EPW line {n}: invalid month {month}")
+        # Typical-year records can mix source years. Allow February 29.
+        if not 1 <= day <= monthrange(2000, month)[1]:
+            raise ValueError(f"EPW line {n}: invalid day {day} for month {month}")
+        if not 1 <= hour <= 24:
+            raise ValueError(f"EPW line {n}: invalid hour {hour}")
+        out["month"].append(month)
+        out["day"].append(day)
+        out["hour"].append(hour)
         out["dry_bulb_c"].append(db)
         out["dew_point_c"].append(dp)
         out["relative_humidity_pct"].append(rh)

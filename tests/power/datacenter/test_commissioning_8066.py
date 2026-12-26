@@ -163,6 +163,7 @@ def test_high_ground_resistance_is_a_gap_against_the_stated_threshold():
     assert r["ready"] is False
     assert any("5 ohm" in g["gap"] for g in r["gaps"])
     assert r["ground_resistance_threshold_ohm"] == 5.0
+    assert "IEEE 142" in r["gaps"][0]["source"]
     assert any("not established" in n for n in r["not_established"])
 
 
@@ -307,7 +308,7 @@ def _switchgear_without_gate_flag(**kw):
 
 
 def test_safe_work_gate_defaults_to_not_confirmed_for_electrical_equipment():
-    """Complete records alone do not make switchgear ready: the NFPA 70E gate
+    """Complete records alone do not make switchgear ready: the project gate
     is an explicit input and its default is not confirmed."""
     r = _switchgear_without_gate_flag()
     assert r["ready"] is False
@@ -315,6 +316,8 @@ def test_safe_work_gate_defaults_to_not_confirmed_for_electrical_equipment():
     gap = r["gaps"][0]
     assert gap["gap"].startswith("safe_work_condition: not confirmed")
     assert r["energized_work_gate"] in gap["gap"]
+    assert "assumed project screening rule" in r["energized_work_gate"]
+    assert "assumed project screening rule" in gap["source"]
     assert "NFPA 70E" in gap["source"]
     assert gap["source"] in r["method_references"]
     assert r["inputs"]["safe_work_condition_confirmed"] is False
@@ -332,7 +335,7 @@ def test_confirming_the_safe_work_gate_clears_that_gap_only():
 
 
 def test_safe_work_gate_is_not_applied_to_mechanical_equipment():
-    """The NFPA 70E gate is electrical; a mechanical type is screened on its
+    """The project gate is electrical; a mechanical type is screened on its
     own records and the result says the gate does not apply."""
     r = energization_readiness_check(
         equipment_type="pump",
@@ -351,3 +354,38 @@ def test_safe_work_gate_is_not_applied_to_mechanical_equipment():
 def test_non_bool_safe_work_flag_refused(bad):
     with pytest.raises(ValueError, match="safe_work_condition_confirmed"):
         _ready(safe_work_condition_confirmed=bad)
+
+
+@pytest.mark.parametrize("reading", [3.0, None])
+def test_only_project_limit_is_cited_for_limit_gaps(reading):
+    r = _ready(grounding_resistance_ohm=reading, ground_resistance_limit_ohm=1.0)
+    (gap,) = r["gaps"]
+    assert (
+        gap["source"]
+        == r["ground_resistance_limit_basis"]
+        == "caller: project specification"
+    )
+    assert gap["source"] in r["method_references"]
+    assert not any("IEEE 142" in ref for ref in r["method_references"])
+
+
+@pytest.mark.parametrize("equipment", ["pump", "switchgear"])
+def test_no_reading_means_no_resistance_screen(equipment):
+    records = _ready(equipment_type=equipment, test_records_present=[])[
+        "required_records"
+    ]
+    r = _ready(
+        equipment_type=equipment,
+        test_records_present=records,
+        grounding_resistance_ohm=None,
+    )
+    assert r["ready"] is (equipment == "pump")
+    notes = " ".join(r["not_established"])
+    assert "5 ohm" in notes and "default" in notes
+    assert "screen was not performed" in notes
+    assert "screened against" not in notes
+
+
+def test_null_record_names_are_refused_before_formatting():
+    with pytest.raises(ValueError, match="test_records_present"):
+        _ready(test_records_present=[None])
