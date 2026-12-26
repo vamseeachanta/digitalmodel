@@ -298,6 +298,9 @@ def test_router_full_fixture(tmp_path):
     demand = out["demand"]
     assert demand["governing_area"] == "drill floor"
     assert demand["design_solution_flow_lpm"] == pytest.approx(3400.0)
+    # #7993 F5: the routed result names the volume-governing area and its warnings.
+    assert out["concentrate_result"]["concentrate_area"] == "drill floor"
+    assert out["concentrate_result"]["warnings"] == []
 
     conc = out["concentrate_result"]
     assert conc["total_concentrate_l"] == pytest.approx(3300.0)
