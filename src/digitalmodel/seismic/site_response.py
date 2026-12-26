@@ -298,10 +298,12 @@ def layer_strain_stress(
     M_m = sum_{j<m} rho_j*h_j + rho_m*h_m/2 the mass per unit area above
     mid-depth, the w -> 0 limit of the expression above (a*z/c**2 in uniform
     rock). That bin keeps its real part, and the stress bin is a0*M_m. A
-    record that does not end at rest (sum(a)*dt not zero) is then exact for
-    an undamped column: the strain response to an acceleration impulse lasts
-    a finite time (2z/c in uniform rock), shorter than the padding, which is
-    as in ``propagate_outcrop_record``.
+    record that does not end at rest (sum(a)*dt not zero) is then exact when
+    the strain impulse response has died out within the padding, which is
+    as in ``propagate_outcrop_record``. In uniform rock it lasts 2z/c. An
+    undamped or lightly damped column over much stiffer rock rings longer
+    and wraps onto the start of the record, whether or not the record ends
+    at rest.
 
     Args:
         acceleration_m_s2: 1-D, at least two finite real rock-outcrop
