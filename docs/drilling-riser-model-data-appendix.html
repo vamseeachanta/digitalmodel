@@ -45,11 +45,27 @@ never rounded. Each interface reports the lower/upper segment-length ratio.</p>
 component, top to bottom on the snapshot elevations, for hydrodynamic
 diameter, EI, dry mass per length and added mass per length. Each flagged
 interface names the C.2 metrics whose screen flag is true; with no screening
-limit, no interface is flagged. The figure itself is not drawn
-(<code>render_status</code> is <code>NOT_EVALUATED</code>).</p>
+limit, no interface is flagged. <code>build_appendix</code> does not draw the
+figure (<code>render_status</code> stays <code>NOT_EVALUATED</code>);
+<code>model_appendix_figure.render_step_profile_svg(figures["C-1"])</code>
+draws it as one SVG: four panels on the shared elevation axis, a vertical
+step per component joined at the shared elevations, a dashed line labelled
+with the metrics at each flagged interface, and the digest caption below the
+plot. A <code>NOT_EVALUATED</code> step is not drawn and its band reads "not
+evaluated". Each value axis is linear from zero to the rounded ceiling of 1.1
+times its largest value. The SVG uses lines, rectangles and text only (no
+pattern, clip path, mask or filter), so it prints alike in PDF engines.
+Tests in <code>tests/drilling_riser/test_model_appendix_figure.py</code> check
+the pixel positions against the stated linear mapping by hand.</p>
+<p>Optional <code>lumped_bodies</code> (<code>LumpedBodySnapshot</code> from
+<code>model_appendix_lumped</code>) add C.3 <code>lumped_bodies</code> rows,
+top to bottom. Displaced mass = ρV; per body direction x, y, z, added mass =
+Ca·ρV when Ca is given, or the supplied added mass (not both); total inertial
+mass = mass + added mass; drag factor = ρ·Cd·A/2. CoG and CoB are retained as
+supplied. A body must lie on the line, ends included; a missing direction
+value stays <code>NOT_EVALUATED</code>.</p>
 <p>Later work will implement the solved-model adapter, shared reconciliation
-with the stack-up drawing, lumped bodies, special components, node positions
-and rendering of the step-profile figure. No licensed solver will
+with the stack-up drawing, special components and axial loading. No licensed solver will
 be imported or queried by the snapshot builder.</p>
 <h2>Inputs and output</h2>
 <p>Import <code>ComponentSnapshot</code> and <code>build_appendix</code> from
@@ -113,7 +129,7 @@ buoyancy modules, auxiliary lines and trapped water are not automatically
 added. The supplied mass, diameters and coefficients must already represent
 their intended inclusion. A field source is recorded, not independently
 qualified by this builder.</p>
-<p>Axial, non-circular, partially submerged and lumped-body loading,
+<p>Axial, non-circular and partially submerged line loading,
 flex-joint curves, tensioners, stroke limits, composite sections, VIV
 suppression, node positions, design-basis reconciliation and graphical
 profiles are not evaluated. These remain later parts of

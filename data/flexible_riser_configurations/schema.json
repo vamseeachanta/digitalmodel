@@ -1,0 +1,1526 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Flexible riser configuration catalogue",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "database",
+    "units",
+    "records"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "database": {
+      "const": "flexible_riser_configurations"
+    },
+    "units": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "status",
+        "citation_id",
+        "source_dir",
+        "line_name",
+        "configuration",
+        "host_type",
+        "end_b_support",
+        "water_depth_m",
+        "line_types",
+        "sections",
+        "end_a",
+        "end_b",
+        "contents",
+        "seabed",
+        "source_environment",
+        "gaps"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "status": {
+          "enum": [
+            "cited",
+            "synthetic"
+          ]
+        },
+        "citation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_dir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "configuration": {
+          "enum": [
+            "catenary",
+            "lazy_wave",
+            "steep_wave",
+            "pliant_wave",
+            "lazy_s",
+            "steep_s",
+            "pliant_s",
+            "pliant_wave_detailed"
+          ]
+        },
+        "host_type": {
+          "enum": [
+            "FPSO",
+            "semi-submersible",
+            "spar",
+            "TLP",
+            "buoy"
+          ]
+        },
+        "end_b_support": {
+          "type": "string",
+          "minLength": 1
+        },
+        "water_depth_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "line_types": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "outer_diameter_m",
+              "inner_diameter_m",
+              "mass_per_length_kg_m",
+              "axial_stiffness_n",
+              "bending_stiffness_nm2",
+              "torsional_stiffness_nm2",
+              "minimum_bend_radius_m",
+              "allowable_tension_n",
+              "normal_drag_coefficient",
+              "drag_diameter_m",
+              "normal_added_mass_coefficient"
+            ],
+            "properties": {
+              "outer_diameter_m": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "inner_diameter_m": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "mass_per_length_kg_m": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "axial_stiffness_n": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "bending_stiffness_nm2": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "torsional_stiffness_nm2": {
+                "type": "number",
+                "minimum": 0
+              },
+              "minimum_bend_radius_m": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "allowable_tension_n": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "normal_drag_coefficient": {
+                "type": "number",
+                "minimum": 0
+              },
+              "drag_diameter_m": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "normal_added_mass_coefficient": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "sections": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "line_type",
+              "length_m"
+            ],
+            "properties": {
+              "line_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "length_m": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        },
+        "end_a": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "host_position_m",
+            "host_heading_deg",
+            "position_on_host_m",
+            "azimuth_deg",
+            "declination_deg"
+          ],
+          "properties": {
+            "host_position_m": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "host_heading_deg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 360
+            },
+            "position_on_host_m": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "azimuth_deg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 360
+            },
+            "declination_deg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 180
+            }
+          }
+        },
+        "end_b": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "position_m",
+            "azimuth_deg",
+            "declination_deg"
+          ],
+          "properties": {
+            "position_m": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "azimuth_deg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 360
+            },
+            "declination_deg": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 180
+            },
+            "bending_stiffness_n_m_per_rad": {
+              "description": "End bending stiffness, N.m/rad; 'infinite' is a fixed end (OrcaFlex Infinity). Held for lines on a 6D buoy.",
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "enum": [
+                    "infinite"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "contents": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "density_kg_m3",
+            "pressure_pa"
+          ],
+          "properties": {
+            "density_kg_m3": {
+              "type": "number",
+              "minimum": 0
+            },
+            "pressure_pa": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "seabed": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "normal_stiffness_n_m_m2",
+            "shear_stiffness_n_m_m2",
+            "lateral_friction",
+            "soil_type"
+          ],
+          "properties": {
+            "normal_stiffness_n_m_m2": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "shear_stiffness_n_m_m2": {
+              "type": "number",
+              "minimum": 0
+            },
+            "lateral_friction": {
+              "type": "number",
+              "minimum": 0
+            },
+            "soil_type": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "source_environment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "water_density_kg_m3",
+            "wave"
+          ],
+          "properties": {
+            "water_density_kg_m3": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "wave": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "height_m",
+                "period_s",
+                "direction_deg"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "dean_stream"
+                  ]
+                },
+                "height_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "period_s": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "direction_deg": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "mid_water_arch": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "buoy",
+            "buoy_mass_kg",
+            "buoy_volume_m3",
+            "buoy_initial_position_m",
+            "clamp",
+            "clamp_position_on_buoy_m",
+            "clamp_arclengths_m"
+          ],
+          "properties": {
+            "buoy": {
+              "type": "string",
+              "minLength": 1
+            },
+            "buoy_mass_kg": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "buoy_volume_m3": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "buoy_initial_position_m": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "clamp": {
+              "type": "string",
+              "minLength": 1
+            },
+            "clamp_position_on_buoy_m": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "clamp_arclengths_m": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "tether": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "link",
+            "link_type",
+            "anchor_position_m",
+            "line_arclength_m",
+            "unstretched_length_m",
+            "axial_stiffness_n",
+            "clamp"
+          ],
+          "properties": {
+            "link": {
+              "type": "string",
+              "minLength": 1
+            },
+            "link_type": {
+              "enum": [
+                "tether"
+              ]
+            },
+            "anchor_position_m": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "line_arclength_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "unstretched_length_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "axial_stiffness_n": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "clamp": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "clump_type",
+                "mass_kg",
+                "volume_m3",
+                "height_m",
+                "drag_area_m2",
+                "drag_coefficient",
+                "added_mass_coefficient",
+                "arclength_m"
+              ],
+              "properties": {
+                "clump_type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "mass_kg": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "volume_m3": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "height_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "drag_area_m2": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "drag_coefficient": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "added_mass_coefficient": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "arclength_m": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        "arch_buoy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "buoy",
+            "buoy_mass_kg",
+            "buoy_volume_m3",
+            "buoy_initial_position_m",
+            "height_m",
+            "centre_of_mass_m",
+            "centre_of_volume_m",
+            "moments_of_inertia_kg_m2",
+            "drag_area_m2",
+            "drag_coefficient",
+            "added_mass_coefficient"
+          ],
+          "properties": {
+            "buoy": {
+              "type": "string",
+              "minLength": 1
+            },
+            "buoy_mass_kg": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "buoy_volume_m3": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "buoy_initial_position_m": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "height_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "centre_of_mass_m": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "centre_of_volume_m": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "moments_of_inertia_kg_m2": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "drag_area_m2": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "drag_coefficient": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "added_mass_coefficient": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "lower_line": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "line_name",
+            "sections",
+            "end_a",
+            "end_b",
+            "contents"
+          ],
+          "properties": {
+            "line_name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sections": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "line_type",
+                  "length_m"
+                ],
+                "properties": {
+                  "line_type": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "length_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                }
+              }
+            },
+            "end_a": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "buoy",
+                "position_on_buoy_m",
+                "azimuth_deg",
+                "declination_deg"
+              ],
+              "properties": {
+                "buoy": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "position_on_buoy_m": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "azimuth_deg": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 360
+                },
+                "declination_deg": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 180
+                },
+                "bending_stiffness_n_m_per_rad": {
+                  "description": "End bending stiffness, N.m/rad; 'infinite' is a fixed end (OrcaFlex Infinity). Held for lines on a 6D buoy.",
+                  "oneOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "enum": [
+                        "infinite"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "end_b": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "position_m",
+                "azimuth_deg",
+                "declination_deg"
+              ],
+              "properties": {
+                "position_m": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "azimuth_deg": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 360
+                },
+                "declination_deg": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 180
+                },
+                "bending_stiffness_n_m_per_rad": {
+                  "description": "End bending stiffness, N.m/rad; 'infinite' is a fixed end (OrcaFlex Infinity). Held for lines on a 6D buoy.",
+                  "oneOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "enum": [
+                        "infinite"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "contents": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "density_kg_m3",
+                "pressure_pa"
+              ],
+              "properties": {
+                "density_kg_m3": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "pressure_pa": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            },
+            "tether": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "link",
+                "link_type",
+                "anchor_position_m",
+                "line_arclength_m",
+                "arclength_from",
+                "unstretched_length_m",
+                "axial_stiffness_n"
+              ],
+              "properties": {
+                "link": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "link_type": {
+                  "enum": [
+                    "tether"
+                  ]
+                },
+                "anchor_position_m": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "line_arclength_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "arclength_from": {
+                  "enum": [
+                    "End A",
+                    "End B"
+                  ]
+                },
+                "unstretched_length_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "axial_stiffness_n": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            }
+          }
+        },
+        "clamp_buoy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "buoy",
+            "buoy_type",
+            "mass_kg",
+            "moments_of_inertia_kg_m2",
+            "centre_of_mass_m",
+            "stack_base_centre_m",
+            "initial_position_m",
+            "initial_attitude_deg",
+            "cylinders"
+          ],
+          "properties": {
+            "buoy": {
+              "type": "string",
+              "minLength": 1
+            },
+            "buoy_type": {
+              "enum": [
+                "spar"
+              ]
+            },
+            "mass_kg": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "moments_of_inertia_kg_m2": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "centre_of_mass_m": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "stack_base_centre_m": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "initial_position_m": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "initial_attitude_deg": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "cylinders": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "outer_diameter_m",
+                  "inner_diameter_m",
+                  "length_m",
+                  "drag_area_m2",
+                  "drag_coefficient",
+                  "added_mass_coefficient"
+                ],
+                "properties": {
+                  "outer_diameter_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "inner_diameter_m": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "length_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "drag_area_m2": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "drag_coefficient": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "added_mass_coefficient": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tether_line": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "line_name",
+            "line_type",
+            "length_m",
+            "end_a",
+            "end_b"
+          ],
+          "properties": {
+            "line_name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "line_type": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "outer_diameter_m",
+                "mass_per_length_kg_m",
+                "axial_stiffness_n",
+                "bending_stiffness_nm2",
+                "normal_drag_coefficient",
+                "normal_added_mass_coefficient"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "outer_diameter_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "mass_per_length_kg_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "axial_stiffness_n": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "bending_stiffness_nm2": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "normal_drag_coefficient": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "normal_added_mass_coefficient": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            },
+            "length_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "end_a": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "position_m"
+              ],
+              "properties": {
+                "position_m": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "end_b": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "buoy",
+                "position_on_buoy_m"
+              ],
+              "properties": {
+                "buoy": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "position_on_buoy_m": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "arch_moorings": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Chain on the mid-water arch: bridles from the buoy to the free End A of each tether, tethers from there to the seabed anchor, and their one line type, as the example gives them.",
+          "required": [
+            "line_type",
+            "tethers",
+            "bridles"
+          ],
+          "properties": {
+            "line_type": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "outer_diameter_m",
+                "mass_per_length_kg_m",
+                "axial_stiffness_n",
+                "bending_stiffness_nm2",
+                "normal_drag_coefficient",
+                "axial_drag_coefficient",
+                "normal_drag_diameter_m",
+                "axial_drag_diameter_m",
+                "normal_added_mass_coefficient",
+                "axial_added_mass_coefficient"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "outer_diameter_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "mass_per_length_kg_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "axial_stiffness_n": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "bending_stiffness_nm2": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "normal_drag_coefficient": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "axial_drag_coefficient": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "normal_drag_diameter_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "axial_drag_diameter_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "normal_added_mass_coefficient": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "axial_added_mass_coefficient": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            },
+            "tethers": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "line_name",
+                  "line_type",
+                  "length_m",
+                  "end_a",
+                  "end_b"
+                ],
+                "properties": {
+                  "line_name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "line_type": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "length_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "end_a": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "free_position_m"
+                    ],
+                    "properties": {
+                      "free_position_m": {
+                        "type": "array",
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  },
+                  "end_b": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "position_m",
+                      "azimuth_deg",
+                      "declination_deg"
+                    ],
+                    "properties": {
+                      "position_m": {
+                        "type": "array",
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "items": {
+                          "type": "number"
+                        }
+                      },
+                      "azimuth_deg": {
+                        "type": "number"
+                      },
+                      "declination_deg": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "bridles": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "line_name",
+                  "line_type",
+                  "length_m",
+                  "end_a",
+                  "end_b"
+                ],
+                "properties": {
+                  "line_name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "line_type": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "length_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "end_a": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "buoy",
+                      "position_on_buoy_m"
+                    ],
+                    "properties": {
+                      "buoy": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "position_on_buoy_m": {
+                        "type": "array",
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  },
+                  "end_b": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "line",
+                      "line_end"
+                    ],
+                    "properties": {
+                      "line": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "line_end": {
+                        "enum": [
+                          "End A"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "configuration": {
+                "enum": [
+                  "steep_s",
+                  "pliant_s"
+                ]
+              }
+            },
+            "required": [
+              "configuration"
+            ]
+          },
+          "then": {
+            "required": [
+              "arch_buoy",
+              "lower_line",
+              "arch_moorings"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "clamp_buoy"
+                  ]
+                },
+                {
+                  "required": [
+                    "tether_line"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "if": {
+              "properties": {
+                "configuration": {
+                  "const": "pliant_wave_detailed"
+                }
+              },
+              "required": [
+                "configuration"
+              ]
+            },
+            "then": {
+              "required": [
+                "clamp_buoy",
+                "lower_line",
+                "tether_line"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "arch_buoy"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "tether"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "arch_moorings"
+                    ]
+                  }
+                ]
+              }
+            },
+            "else": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "arch_buoy"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "lower_line"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "clamp_buoy"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "tether_line"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "arch_moorings"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "configuration": {
+                "const": "pliant_s"
+              }
+            },
+            "required": [
+              "configuration"
+            ]
+          },
+          "then": {
+            "properties": {
+              "lower_line": {
+                "required": [
+                  "tether"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "catalogue_number",
+        "revision",
+        "date",
+        "page",
+        "table",
+        "source_class",
+        "reuse_terms"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "publisher": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "catalogue_number": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "page": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "table": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "source_class": {
+          "enum": [
+            "public_example_model",
+            "public_paper",
+            "public_agency_report",
+            "synthetic_fixture"
+          ]
+        },
+        "reuse_terms": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "citation_schema",
+        "citations"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "citation_schema": {
+          "const": "schema.json#/$defs/citation"
+        },
+        "citations": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/citation"
+          }
+        }
+      }
+    }
+  }
+}

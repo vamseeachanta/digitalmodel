@@ -53,6 +53,23 @@ def _finite(value: float) -> float:
     return value
 
 
+def plastic_curve(rows) -> list[tuple[float, float]]:
+    """Return ``*PLASTIC`` rows as float pairs, refusing a curve ccx should not get.
+
+    The curve must be non-empty pairs of finite (true stress, equivalent
+    plastic strain), start at zero strain, keep stress above zero and strain
+    at or above zero, with strain rising and stress never falling.
+    """
+    curve = [tuple(map(_finite, row)) for row in rows]
+    if not curve or any(len(row) != 2 for row in curve):
+        raise ValueError("Plastic rows require stress and plastic strain")
+    if curve[0][1] != 0 or any(s <= 0 or e < 0 for s, e in curve):
+        raise ValueError("Plastic curve must start at zero strain with positive stress")
+    if any(b[1] <= a[1] or b[0] < a[0] for a, b in zip(curve, curve[1:])):
+        raise ValueError("Plastic strain must increase and stress must not decrease")
+    return curve
+
+
 class INPWriter:
     """
     Write CalculiX-compatible INP files from mesh data.
@@ -121,15 +138,11 @@ class INPWriter:
         use the same units as E. Accepts TrueStressStrainCurve.plastic_table()
         output from the existing FFS material library; no allowables are inferred.
         """
-        curve = [tuple(map(_finite, row)) for row in rows]
-        if not curve or any(len(row) != 2 for row in curve):
-            raise ValueError("Plastic rows require stress and plastic strain")
-        if curve[0][1] != 0 or any(s <= 0 or e < 0 for s, e in curve):
-            raise ValueError("Plastic curve must start at zero strain with positive stress")
-        if any(b[1] <= a[1] or b[0] < a[0] for a, b in zip(curve, curve[1:])):
-            raise ValueError("Plastic strain must increase and stress must not decrease")
+        curve = plastic_curve(rows)
         for mat in self._materials:
             if mat["name"] == material:
+                if "user" in mat:
+                    raise ValueError("*PLASTIC is not written for a *USER MATERIAL")
                 mat["plastic"] = curve
                 return
         raise ValueError("Plasticity requires an existing material")
@@ -139,7 +152,7 @@ class INPWriter:
 
         ``name`` is ``@LIBRARY_FUNCTION`` (``mfront.mfront_material_name``);
         ``constants`` are finite values in the behaviour's order, written eight
-        per line; ``depvar`` is the integer count of state variables, at least 0.
+        per line in fields of at most 20 characters (``_ccx_field``); ``depvar`` is the integer count of state variables, at least 0.
         Solid elements take it through the single-material ``EALL`` default.
         """
         if not isinstance(name, str) or not re.fullmatch(r"@[A-Z][A-Z0-9]*_[A-Z][A-Z0-9]*", name):
@@ -418,8 +431,14 @@ class INPWriter:
             if "user" in mat:
                 values = mat["user"]
                 lines.append(f"*USER MATERIAL, CONSTANTS={len(values)}")
-                lines.extend(", ".join(map(str, values[i:i + 8]))
-                             for i in range(0, len(values), 8))
+                # ccx usermaterials.f reads int(CONSTANTS/8)+1 lines, eight
+                # values each, then the temperature; at a multiple of eight the
+                # temperature line is mandatory (0.0: one set, so not used).
+                fields = [_ccx_field(v) for v in values]
+                if len(fields) % 8 == 0:
+                    fields.append("0.0")
+                lines.extend(", ".join(fields[i:i + 8])
+                             for i in range(0, len(fields), 8))
                 if mat["depvar"]:
                     lines.extend(["*DEPVAR", str(mat["depvar"])])
                 continue
@@ -592,17 +611,43 @@ class INPWriter:
         lines.append("*BOUNDARY")
         for bc in conditions:
             lines.append(
-                f"{bc['node_set']}, {bc['dof']}, {bc['dof']}, {bc['value']}"
+                f"{bc['node_set']}, {bc['dof']}, {bc['dof']}, {_ccx_field(bc['value'])}"
             )
 
     def _write_loads(self, lines: list[str], loads):
         for load in loads:
             if load["type"] == "pressure":
-                lines.extend(["*DLOAD", f"{load['set']}, {load['face']}, {load['magnitude']}"])
+                lines.extend(["*DLOAD",
+                              f"{load['set']}, {load['face']}, {_ccx_field(load['magnitude'])}"])
             if load["type"].lower() == "cload":
                 lines.append("*CLOAD")
                 direction = load.get("direction") or (1, 0, 0)
                 for dof_idx, component in enumerate(direction, start=1):
                     if component != 0:
                         mag = load["magnitude"] * component
-                        lines.append(f"{load['set']}, {dof_idx}, {mag}")
+                        lines.append(f"{load['set']}, {dof_idx}, {_ccx_field(mag)}")
+
+
+def _ccx_field(value) -> str:
+    """Write a constant in at most 20 characters, as ccx reads it.
+
+    Used for material constants and for the *BOUNDARY, *CLOAD and *DLOAD
+    values. CalculiX 2.23 refused a 22-character *CLOAD value
+    (``-1.043964670300677E-13``) with ``*ERROR reading *CLOAD`` (#6788).
+
+    CalculiX ``usermaterials.f`` reads each field as ``textpart(i)(1:20)``
+    with ``f20.0``, so a longer ``repr`` is cut and misread without error
+    (``1.234567890123456e-05`` is read as ``1.234567890123456``). The shortest
+    round-trip ``repr`` is kept when it fits; otherwise the most digits that
+    fit in E format: 13 after the point for a two-digit exponent, 12 for a
+    three-digit one, a relative error of at most 5e-13.
+    """
+    value = float(value)
+    text = repr(value)
+    if len(text) <= 20:
+        return text
+    for digits in range(16, 0, -1):
+        text = f"{value:.{digits}E}"
+        if len(text) <= 20:
+            return text
+    raise ValueError(f"Cannot write {value!r} in 20 characters")  # pragma: no cover

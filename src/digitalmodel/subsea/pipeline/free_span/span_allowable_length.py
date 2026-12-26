@@ -36,7 +36,7 @@ import math
 from dataclasses import dataclass
 from typing import Callable
 
-from .models import BoundaryConditionF105, PipeSpanInput
+from .models import BoundaryConditionF105, PipeSpanInput, hydrodynamic_diameter
 from .span_natural_frequency import (
     _C1,
     _EULER_FACTORS,
@@ -95,6 +95,18 @@ class SpanLimits:
             self.cross_flow_m: CRITERION_CROSS_FLOW,
             self.in_line_m: CRITERION_IN_LINE,
         }[self.allowable_m]
+
+
+def _in_line_demand(inp: PipeSpanInput, velocity: float) -> float:
+    """(Uc + Uw) / (VR_onset_IL D) [Hz], before the (1 - (L/D)/250) factor (Sec. 2.3.3)."""
+    return velocity * inp.gamma_on_IL / (_VR_ONSET_IL_DEFAULT * hydrodynamic_diameter(inp))
+
+
+def _cross_flow_demand(inp: PipeSpanInput, velocity: float) -> float:
+    """(Uc + Uw) / (VR_onset_CF D) [Hz] (Sec. 2.3.4)."""
+    from .span_onset_screening import _cf_onset_velocity
+
+    return velocity / (_cf_onset_velocity(inp) * hydrodynamic_diameter(inp))
 
 
 # Ratio between successive lengths of the march in ``_first_violation``.
@@ -231,9 +243,10 @@ class SpanAllowableLength:
         A_bore = math.pi / 4.0 * id_m**2
         m_pipe = inp.steel_density_kgm3 * A_steel
         m_content = inp.content_density_kgm3 * A_bore
-        Ca = _added_mass_coefficient(inp.seabed_gap_m / inp.od_m)
-        m_added = Ca * inp.water_density_kgm3 * math.pi / 4.0 * inp.od_m**2
-        return m_pipe + m_content + m_added
+        d_h = hydrodynamic_diameter(inp)
+        Ca = _added_mass_coefficient(inp.seabed_gap_m / d_h)
+        m_added = Ca * inp.water_density_kgm3 * math.pi / 4.0 * d_h**2
+        return m_pipe + m_content + inp.coating_mass_kgm + m_added
 
     # ------------------------------------------------------------------
     # Allowable span limits
@@ -247,12 +260,13 @@ class SpanAllowableLength:
         """
         if self._external is not None:
             return self._external[mode] * (self._inp.span_length_m / length) ** 2
+        stiffening = 1.0 + self._inp.concrete_stiffness_factor  # F105 (2006) Sec. 6.7.2
         axial = 1.0 + self._inp.effective_axial_force_N * length**2 / (
-            _EULER_FACTORS[self._inp.bc] * self._EI
+            _EULER_FACTORS[self._inp.bc] * self._EI * stiffening
         )
         return (
             _C1[self._inp.bc] / (_TWO_PI * length**2)
-            * math.sqrt(self._EI / self._m_e) * math.sqrt(max(0.0, axial))
+            * math.sqrt(stiffening * self._EI / self._m_e) * math.sqrt(max(0.0, axial))
         )
 
     def _flow_velocity(self) -> float:
@@ -265,7 +279,7 @@ class SpanAllowableLength:
         velocity = self._flow_velocity()
         if velocity <= 0.0:
             return math.inf
-        demand = velocity * inp.gamma_on_IL / (_VR_ONSET_IL_DEFAULT * inp.od_m)
+        demand = _in_line_demand(inp, velocity)
         ld_limit = _LD_DIVISOR * inp.od_m
 
         def margin(length: float) -> float:
@@ -275,13 +289,11 @@ class SpanAllowableLength:
 
     def _L_max_cross_flow(self) -> float:
         """Span limit of the cross-flow screen, Sec. 2.3.4 [m]."""
-        from .span_onset_screening import _cf_onset_velocity
-
         inp = self._inp
         velocity = self._flow_velocity()
         if velocity <= 0.0:
             return math.inf
-        demand = velocity / (_cf_onset_velocity(inp) * inp.od_m)
+        demand = _cross_flow_demand(inp, velocity)
 
         def margin(length: float) -> float:
             return self._frequency(length, 1) / inp.gamma_CF - demand
@@ -297,7 +309,8 @@ class SpanAllowableLength:
         compression = -self._inp.effective_axial_force_N
         if compression <= 0.0:
             return math.inf
-        length = math.sqrt(_EULER_FACTORS[self._inp.bc] * self._EI / compression)
+        stiffening = 1.0 + self._inp.concrete_stiffness_factor  # Pcr, F105 (2006) Sec. 6.7.2
+        length = math.sqrt(_EULER_FACTORS[self._inp.bc] * self._EI * stiffening / compression)
         return length * (1.0 - 1e-12)
 
     # ------------------------------------------------------------------
@@ -328,9 +341,23 @@ class SpanAllowableLength:
         """Expected maximum scour span without better data, Sec. 2.2.2 [m].
 
         Length whose static mid-span deflection equals one outer diameter. Not an
-        allowable span.
+        allowable span. The deflection is the Sec. 6.7.7 form
+        ``C6 q L^4 / (EI (1 + CSF)) / (1 + Seff / Pcr)`` with
+        ``Pcr = (1 + CSF) C2 pi^2 EI / L^2``. With ``x = L^2`` it is the positive
+        root of ``a x^2 - D b x - D = 0``, ``a = C6 q / (EI (1 + CSF))`` and
+        ``b = Seff / (C2 pi^2 EI (1 + CSF))``. Tension lengthens the span; under
+        compression the root stays below the Euler length.
         """
         if self._W_sub == 0.0:
             return math.inf
         coefficient = _STATIC_COEFFICIENT[self._inp.bc]
-        return (self._EI * self._inp.od_m / (coefficient * self._W_sub)) ** 0.25
+        stiffness = self._EI * (1.0 + self._inp.concrete_stiffness_factor)  # Sec. 6.7.7
+        a = coefficient * self._W_sub / stiffness
+        b = self._inp.effective_axial_force_N / (_EULER_FACTORS[self._inp.bc] * stiffness)
+        d = self._inp.od_m
+        if b == 0.0:
+            return (d / a) ** 0.25
+        root = math.sqrt((d * b) ** 2 + 4.0 * a * d)
+        # Two algebraically equal forms; each avoids cancellation for its sign of b.
+        x = (d * b + root) / (2.0 * a) if b > 0.0 else 2.0 * d / (root - d * b)
+        return math.sqrt(x)

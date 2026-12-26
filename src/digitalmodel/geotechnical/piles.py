@@ -342,6 +342,11 @@ def tip_resistance(
             f"{TIP_CONDITIONS}. An open-ended pile is not taken as plugged by default "
             "(API RP 2GEO Sec. 8.1.2)"
         )
+    # #7103: D = -1 m gave a positive tip (the square hides the sign); a NaN shaft
+    # made the unplugged comparison false and silently returned the plugged value.
+    unit_bearing_kpa = _finite("unit_bearing_kpa", unit_bearing_kpa, positive=False)
+    pile_diameter_m = _finite("pile_diameter_m", pile_diameter_m)
+    shaft_friction_kn = _finite("shaft_friction_kn", shaft_friction_kn, positive=False)
     plugged = unit_bearing_kpa * math.pi * (pile_diameter_m / 2.0) ** 2
     if tip_condition is not None:
         if tip_condition not in TIP_CONDITIONS:

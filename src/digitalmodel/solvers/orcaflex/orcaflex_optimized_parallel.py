@@ -16,6 +16,9 @@ import time
 from datetime import datetime
 import traceback
 import gc
+import math
+
+from digitalmodel.common import validate
 
 from digitalmodel.solvers.orcaflex.run_state import check_simulation, check_statics
 
@@ -45,6 +48,23 @@ if OrcFxAPI is None:
 logger = logging.getLogger(__name__)
 
 
+def _solver_threads(value: Any) -> Optional[int]:
+    """Return None or a whole positive native thread count (#2130).
+
+    Accepts a Python or NumPy real scalar that is positive, finite and whole
+    within ``rel_tol=1e-9`` (so ``0.1 * 3 * 10`` counts as 3). Booleans, NaN,
+    infinities, masked values, text, complex values, datetimes and timedeltas
+    are refused through ``validate.positive``.
+    """
+    if value is None:
+        return None
+    number = validate.positive("solver_threads", value)
+    whole = round(number)
+    if whole < 1 or not math.isclose(number, whole, rel_tol=1e-9, abs_tol=0.0):
+        raise ValueError(f"solver_threads must be a whole number, got {value!r}")
+    return int(whole)
+
+
 class OrcaFlexOptimizedParallelAnalysis:
     """
     Optimized parallel processing for OrcaFlex analysis files.
@@ -52,7 +72,8 @@ class OrcaFlexOptimizedParallelAnalysis:
     """
     
     def __init__(self, num_threads: int = None, use_processes: bool = True, 
-                 enable_monitoring: bool = True):
+                 enable_monitoring: bool = True,
+                 solver_threads: Optional[int] = None):
         """
         Initialize optimized parallel analysis handler.
         
@@ -60,7 +81,13 @@ class OrcaFlexOptimizedParallelAnalysis:
             num_threads: Number of parallel threads/processes (None for auto-detection)
             use_processes: If True, use ProcessPoolExecutor; if False, use ThreadPoolExecutor
             enable_monitoring: Enable performance monitoring
+            solver_threads: Native threads per model, passed to
+                ``Model(threadCount=...)`` and checked against the readback
+                before LoadData (#2130). None keeps the OrcFxAPI default,
+                which Orcina documents as the number of processing cores;
+                the pool size does not bound it.
         """
+        self.solver_threads = _solver_threads(solver_threads)
         self.use_processes = use_processes
         self.enable_monitoring = enable_monitoring
         self.results = []
@@ -104,7 +131,8 @@ class OrcaFlexOptimizedParallelAnalysis:
             'duration': None,
             'error': None,
             'output_files': [],
-            'file_size_mb': 0
+            'file_size_mb': 0,
+            'solver_threads_requested': self.solver_threads,
         }
         
         try:
@@ -123,8 +151,17 @@ class OrcaFlexOptimizedParallelAnalysis:
                 )
             else:
                 # Create model
-                model = OrcFxAPI.Model()
-                
+                requested = self.solver_threads
+                model = OrcFxAPI.Model(
+                    **({} if requested is None else {'threadCount': requested})
+                )
+                observed = int(model.threadCount)
+                if requested is not None and observed != requested:
+                    raise RuntimeError(
+                        f"OrcaFlex thread count {observed} != {requested}"
+                    )
+                result['solver_threads'] = observed
+
                 # Load the file
                 logger.info(f"Loading: {file_path} ({file_size:.1f}MB)")
                 model.LoadData(str(file_path))
@@ -375,7 +412,8 @@ class OrcaFlexOptimizedParallelAnalysis:
 def run_optimized_parallel_analysis(file_list: List[str],
                                    num_threads: int = None,
                                    config: Optional[Dict[str, Any]] = None,
-                                   enable_monitoring: bool = True) -> Dict[str, Any]:
+                                   enable_monitoring: bool = True,
+                                   solver_threads: Optional[int] = None) -> Dict[str, Any]:
     """
     Convenience function to run optimized parallel OrcaFlex analysis.
     
@@ -384,13 +422,16 @@ def run_optimized_parallel_analysis(file_list: List[str],
         num_threads: Number of parallel threads (None for auto-detection)
         config: Configuration dictionary
         enable_monitoring: Enable performance monitoring
+        solver_threads: Native threads per model; None keeps the OrcFxAPI
+            default (number of processing cores)
         
     Returns:
         Processing summary with performance metrics
     """
     analyzer = OrcaFlexOptimizedParallelAnalysis(
         num_threads=num_threads,
-        enable_monitoring=enable_monitoring
+        enable_monitoring=enable_monitoring,
+        solver_threads=solver_threads,
     )
     return analyzer.process_files_parallel(file_list, config)
 

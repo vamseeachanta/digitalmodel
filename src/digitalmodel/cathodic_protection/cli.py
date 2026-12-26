@@ -7,11 +7,12 @@
         --checked --ledger-out ledger.json
 
 A file with a top-level ``zones`` key is read as a multi-zone specification; any
-other file as a single zone. The result is printed as JSON. ``--checked`` runs
-the single-zone screening through ``checked_design_from_yaml`` (assumption
-ledger and recomputed output checks, #689); a multi-zone file is refused there.
-``--ledger-out`` (only with ``--checked``) writes the assumption ledger as JSON
-to the named file after the checks pass; no other file is written.
+other file as a single zone. The result is printed as JSON. ``--checked`` adds
+the assumption ledger and recomputed output checks (#689), through
+``checked_design_from_yaml`` for one zone and ``checked_design_zones_from_yaml``
+for several, where each zone and each total is checked. ``--ledger-out`` (only
+with ``--checked``) writes the assumption ledger as JSON to the named file after
+the checks pass; no other file is written.
 """
 
 from __future__ import annotations
@@ -24,7 +25,10 @@ from pathlib import Path
 
 import yaml
 
-from digitalmodel.cathodic_protection.checked_design import checked_design_from_yaml
+from digitalmodel.cathodic_protection.checked_design import (
+    checked_design_from_yaml,
+    checked_design_zones_from_yaml,
+)
 from digitalmodel.cathodic_protection.design_spec import design_from_yaml, load_unique_yaml
 from digitalmodel.cathodic_protection.multi_zone_design_spec import design_zones_from_yaml
 
@@ -39,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     design.add_argument(
         "--checked",
         action="store_true",
-        help="single zone: add the assumption ledger and recomputed output checks",
+        help="add the assumption ledger and recomputed output checks",
     )
     design.add_argument("--ledger-out", help="with --checked: write the ledger JSON here")
     args = parser.parse_args(argv)
@@ -49,9 +53,8 @@ def main(argv: list[str] | None = None) -> int:
         data = load_unique_yaml(args.config)
         multi_zone = isinstance(data, Mapping) and "zones" in data
         if args.checked:
-            if multi_zone:
-                raise ValueError("--checked covers a single zone; a multi-zone file was given")
-            result = checked_design_from_yaml(args.config)
+            run = checked_design_zones_from_yaml if multi_zone else checked_design_from_yaml
+            result = run(args.config)
             if args.ledger_out is not None:
                 ledger = json.dumps(result["assumption_ledger"], indent=2, sort_keys=True)
                 Path(args.ledger_out).write_text(ledger + "\n", encoding="utf-8")

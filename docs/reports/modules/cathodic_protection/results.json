@@ -1,0 +1,172 @@
+{
+  "boundary_check": {
+    "long_ohm": 0.21158719291005587,
+    "short_form_ohm": 0.22604260056072306
+  },
+  "breakdown_check": {
+    "kernel_final": 1.0,
+    "kernel_mean": 0.85,
+    "time_average_capped": 0.73,
+    "time_to_bare_years": 18.0
+  },
+  "inputs": {
+    "alloy_density_kg_m3": 2700.0,
+    "anode_length_m": 2.0,
+    "anode_net_mass_kg": 200.0,
+    "area_m2": 2000.0,
+    "bracelet_area_m2": 0.5,
+    "breakdown_a": 0.05,
+    "breakdown_b": 0.02,
+    "breakdown_check": {
+      "a": 0.1,
+      "b": 0.05,
+      "life_years": 30.0
+    },
+    "capacity_Ah_kg": 2000.0,
+    "close_distance_m": 0.2,
+    "count_check": {
+      "demand_A": 2.1,
+      "output_A": 0.7
+    },
+    "driving_voltage_V": 0.25,
+    "final_density_A_m2": 0.09,
+    "flush": {
+      "length_m": 1.0,
+      "thickness_m": 0.05,
+      "width_m": 0.2
+    },
+    "life_years": 20.0,
+    "mean_density_A_m2": 0.07,
+    "pipe": {
+      "demand_A_m": 0.0034,
+      "length_m": 100.0,
+      "outer_diameter_m": 0.5,
+      "steel_resistivity_ohm_m": 2e-07,
+      "wall_m": 0.025
+    },
+    "resistivity_ohm_m": 0.3,
+    "sweep_length_over_radius": [
+      1.0,
+      2.0,
+      3.0,
+      3.999,
+      4.0,
+      6.0,
+      10.0
+    ],
+    "sweep_radius_m": 0.1,
+    "sweep_resistivity_ohm_m": [
+      0.2,
+      0.25,
+      0.3,
+      0.5,
+      1.0,
+      1.5
+    ],
+    "utilisation": 0.9
+  },
+  "resistivity_sweep": [
+    {
+      "count": 18,
+      "output_A": 4.760385686738395,
+      "resistance_ohm": 0.05251675314806034,
+      "resistivity_ohm_m": 0.2
+    },
+    {
+      "count": 22,
+      "output_A": 3.808308549390716,
+      "resistance_ohm": 0.06564594143507543,
+      "resistivity_ohm_m": 0.25
+    },
+    {
+      "count": 26,
+      "output_A": 3.173590457825597,
+      "resistance_ohm": 0.07877512972209051,
+      "resistivity_ohm_m": 0.3
+    },
+    {
+      "count": 43,
+      "output_A": 1.904154274695358,
+      "resistance_ohm": 0.13129188287015087,
+      "resistivity_ohm_m": 0.5
+    },
+    {
+      "count": 86,
+      "output_A": 0.952077137347679,
+      "resistance_ohm": 0.26258376574030173,
+      "resistivity_ohm_m": 1.0
+    },
+    {
+      "count": 128,
+      "output_A": 0.6347180915651194,
+      "resistance_ohm": 0.39387564861045254,
+      "resistivity_ohm_m": 1.5
+    }
+  ],
+  "shape_sweep": [
+    {
+      "form": "short",
+      "length_m": 0.1,
+      "length_over_radius": 1.0,
+      "selected_ohm": 0.3941956727675347
+    },
+    {
+      "form": "short",
+      "length_m": 0.2,
+      "length_over_radius": 2.0,
+      "selected_ohm": 0.31367914758664567
+    },
+    {
+      "form": "short",
+      "length_m": 0.30000000000000004,
+      "length_over_radius": 3.0,
+      "selected_ohm": 0.26175461710202713
+    },
+    {
+      "form": "short",
+      "length_m": 0.39990000000000003,
+      "length_over_radius": 3.999,
+      "selected_ohm": 0.22607277227753722
+    },
+    {
+      "form": "long",
+      "length_m": 0.4,
+      "length_over_radius": 4.0,
+      "selected_ohm": 0.21158719291005587
+    },
+    {
+      "form": "long",
+      "length_m": 0.6000000000000001,
+      "length_over_radius": 6.0,
+      "selected_ohm": 0.17332401671005596
+    },
+    {
+      "form": "long",
+      "length_m": 1.0,
+      "length_over_radius": 10.0,
+      "selected_ohm": 0.12838453695014104
+    }
+  ],
+  "worked": {
+    "anode_output_A": 3.173590457825597,
+    "bracelet_ohm": 0.13364318164425748,
+    "breakdown_final": 0.45,
+    "breakdown_mean": 0.25,
+    "consumed_mass_kg": 3066.0,
+    "count_by_final_current": 26,
+    "count_by_mass": 18,
+    "count_by_mass_even": 18,
+    "count_check_anodes": 3,
+    "count_check_quotient": 3.0000000000000004,
+    "demand_final_A": 81.0,
+    "demand_mean_A": 35.0,
+    "equivalent_radius_m": 0.10857833597842664,
+    "long_flush_ohm": 0.25,
+    "net_mass_kg": 3406.6666666666665,
+    "pipe_line_resistance_ohm_m": 5.361008609411212e-06,
+    "pipe_metallic_drop_V": 0.00018227429271998119,
+    "pipe_steel_area_m2": 0.03730641276137879,
+    "resistance_close_ohm": 0.10240766863871767,
+    "resistance_free_ohm": 0.07877512972209051
+  }
+}

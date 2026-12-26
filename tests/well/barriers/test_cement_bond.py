@@ -127,3 +127,63 @@ def test_single_sample_refused():
 def test_criteria_type_checked():
     with pytest.raises(TypeError):
         assess_cement_bond(GOOD_DEPTHS, GOOD_BOND, (0.8, 25.0, "basis"))
+
+
+def decimal_log(start, step, count, places=2):
+    # Depths as a LAS reader returns them: the nearest double to each decimal.
+    return [round(start + step * k, places) for k in range(count + 1)]
+
+
+# Each run spans exactly its minimum in decimal depths: 2050.7 - 2040.7 = 10,
+# 4103.4 - 4078.4 = 25 and 1046.1 - 946.1 = 100 (#6886 after-merge read).
+DECIMAL_WALLS = [(2040.7, 0.1, 100, 10.0), (4078.4, 0.25, 100, 25.0),
+                 (946.1, 0.5, 200, 100.0), (1219.2, 0.1524, 100, 15.24)]
+
+
+@pytest.mark.parametrize("start, step, count, length", DECIMAL_WALLS)
+def test_decimal_depths_meeting_the_minimum_pass(start, step, count, length):
+    depths = decimal_log(start, step, count, places=4)
+    r = assess_cement_bond(depths, [0.9] * len(depths), criteria(length=length))
+    assert r.passes and r.defects == ()
+    assert r.longest_bonded_length == pytest.approx(length, abs=1e-9)
+    assert (r.bonded_top, r.bonded_base) == (depths[0], depths[-1])
+    assert r.total_bonded_length >= r.longest_bonded_length
+
+
+@pytest.mark.parametrize("start, step, count, length", DECIMAL_WALLS)
+def test_decimal_depths_one_step_short_fail(start, step, count, length):
+    # One sample fewer: the run is one step (>= 0.1) short of the minimum.
+    depths = decimal_log(start, step, count - 1, places=4)
+    r = assess_cement_bond(depths, [0.9] * len(depths), criteria(length=length))
+    assert not r.passes and r.defects == ("bond_length",)
+    assert r.longest_bonded_length == pytest.approx(length - step, abs=1e-9)
+
+
+def test_decimal_equal_runs_report_the_shallowest():
+    # 2040.7-2041.0 and 2041.6-2041.9 are both 0.3 long; in doubles the deeper
+    # span is 2.3e-13 longer, which must not displace the shallower run.
+    depths = decimal_log(2040.7, 0.1, 12, places=1)
+    bond = [0.9] * 4 + [0.5] * 5 + [0.9] * 4
+    r = assess_cement_bond(depths, bond, criteria(length=0.3))
+    assert r.passes and (r.bonded_top, r.bonded_base) == (2040.7, 2041.0)
+    assert r.total_bonded_length == pytest.approx(0.6, abs=1e-9)
+
+
+def test_tiny_minimum_with_no_bonded_segment_still_fails():
+    # The round-off allowance must not let an empty run meet a minimum below it.
+    r = assess_cement_bond(DEPTHS, [0.9, 0.5] * 3 + [0.5], criteria(length=1e-15))
+    assert not r.passes and r.defects == ("bond_length",) and r.bonded_top is None
+
+
+def test_criteria_store_plain_floats():
+    c = CementBondCriteria(np.int32(1), np.array(25), "b")
+    assert type(c.min_bond_index) is float and c.min_bond_index == 1.0
+    assert type(c.min_bonded_length) is float and c.min_bonded_length == 25.0
+
+
+@pytest.mark.parametrize("column", [[float("nan")] * 4, [None] * 4, []])
+@pytest.mark.parametrize("which", ["depths", "bond"])
+def test_fully_missing_column_refused(column, which):
+    depths, bond = (column, GOOD_BOND) if which == "depths" else (GOOD_DEPTHS, column)
+    with pytest.raises(ValueError):
+        assess_cement_bond(depths, bond, criteria())

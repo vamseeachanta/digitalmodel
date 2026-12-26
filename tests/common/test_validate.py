@@ -527,7 +527,10 @@ def test_array_validators_refuse_booleans(check, values):
     np.ma.array([1.0, 2.0], mask=[False, True]),
     np.ma.masked,
     [1.0, np.ma.masked],
-], ids=["masked-entry", "masked-constant", "masked-constant-in-list"])
+    [np.ma.array([0.0, 0.0]), np.ma.array([1.0, 2.0], mask=[False, True])],
+    (np.ma.array([1.0, 2.0], mask=[True, False]),),
+], ids=["masked-entry", "masked-constant", "masked-constant-in-list",
+        "masked-row-in-list", "masked-row-in-tuple"])
 @pytest.mark.filterwarnings("ignore:Warning. converting a masked element")
 def test_array_validators_refuse_a_masked_entry(check, values):
     # The mask hides a valid-looking 2.0; reading it would treat missing data as real.
@@ -541,6 +544,12 @@ def test_array_validators_accept_a_masked_array_without_masked_entries(check, ma
     result = check("x", np.ma.array([1.0, 2.0], mask=mask))
     assert type(result) is np.ndarray
     np.testing.assert_array_equal(result, [1.0, 2.0])
+
+
+@_ARRAY_VALIDATORS
+def test_array_validators_accept_unmasked_rows(check):
+    rows = [np.ma.array([0.0, 0.0]), np.ma.array([1.0, 2.0], mask=[False, False])]
+    np.testing.assert_array_equal(check("x", rows), [[0.0, 0.0], [1.0, 2.0]])
 
 
 @_ARRAY_VALIDATORS

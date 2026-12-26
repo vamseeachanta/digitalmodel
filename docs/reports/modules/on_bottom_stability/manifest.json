@@ -1,0 +1,25 @@
+{
+  "artifacts": {
+    "README.md": "ffd692ee1774737f6040c43a5dfd6ef3261c8e727f85eb7a1b829773e0b11c15",
+    "changes.json": "edeadc98c85f57dac0fe7622641b6ba5e28a8d865956c0282f1393f4c9e2bbd2",
+    "index.html": "b4bcba2b87d45852928e157197507d9c6403c7b2162d318522ba6c8819411a17",
+    "results.json": "4ccc63776acd2e917957c894076c7a715b4e8e33209ab04756b5621b18c0b06a"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reports/build_on_bottom_stability_module_report.py",
+  "generator_sha256": "9b0e7b09264464af42b996e17e1f9297e216ff6ec4c618bb8f31948846e40932",
+  "kit": "scripts/reports/module_report_kit.py",
+  "kit_sha256": "f4aa49ad245adfadd21c8a404cd9e1f7cbc3b493ce2875ec48d517cb280dc5c6",
+  "reviewed_source_revision": "e0161057e85cc044c559e530e0b22702a069544b",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/subsea/on_bottom_stability/__init__.py": "42ab6093c70d7d8a4b3791f74f1530d278c3822c9cb66ec77d17241be6f943ff",
+    "src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py": "b62485b7be6ce18673a90687f7239d50c95f235a7e5ab9ba70ff1828b2fd84b0",
+    "src/digitalmodel/subsea/on_bottom_stability/simplified.py": "b540e83a8d2de82e86837ef5ed42833305403eb1b16f1e01b4817fd07a7d6da7",
+    "tests/reporting/test_on_bottom_stability_module_report.py": "1fca07c4d6372525dc4d2dee9fe4750eabe2ee832bc6d015bf9d1662b7c35125",
+    "tests/subsea/on_bottom_stability/test_dnv_rp_f109.py": "4456e58be4cda5ee1cf01aedaddc1571de8792b2a4383fa3ef186e82fd2163f0",
+    "tests/subsea/on_bottom_stability/test_f109_text_inputs_7858.py": "2154db5186e091aec03e57ee97007ca9a7c667992f1d2b220a6105b3f0d81bc8"
+  }
+}
