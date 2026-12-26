@@ -44,7 +44,8 @@ Table B-8 drops the ``g D^2 (1/2 - pi/8)`` term of Eq. (B.24) and (B.1).
 to 1 rough, for (H + D/2)/D <= 4.5. Deeper, Nc is held at its value at 4.5
 (assumed: F110 gives the deep values only as about 9 smooth and 12 rough).
 Table B-8 holds for 1 < H/D < 8; outside it the result is not established.
-Jetted clay (Table B-8 first row) needs Hcons, Eq. (B.33), and is not covered.
+Jetted clay, Table B-8 first row (``jetted_clay_uplift``): Hcons by the
+compaction front, Eq. (B.31) and (B.32), and the trench-wall limit, Eq. (B.33).
 """
 
 from __future__ import annotations
@@ -244,6 +245,95 @@ def ploughed_clay_uplift(
         "governing": governing,
         "max_over_min": governing["high"]["n_per_m"] / governing["low"]["n_per_m"],
         "mobilisation_displacement_m": [0.2 * d, 0.4 * d],
+        "warnings": warnings, "basis": basis,
+        "safety_factor": "none applied; F110 Sec. 8.3 gamma_UR is not part of this screen",
+    }
+
+
+#: Table B-8 (jetting) ranges: eta (low, high) and su/s'v (low, high).
+JETTED_ETA = (0.55, 0.80)
+JETTED_SU_RATIO = (0.22, 0.26)
+
+
+def jetted_clay_uplift(
+    *,
+    pipe_outer_diameter_m: float,
+    cover_height_m: float,
+    submerged_unit_weight_n_per_m3: float,
+    roughness: float,
+    trench_width_m: float,
+    fluidised_height_m: float,
+    consolidation_coefficient_m2_per_year: float,
+    time_years: float,
+    wall_friction_angle_deg: float,
+    k_gamma: float = 2.0,
+) -> dict:
+    """Uplift resistance of jetted clay backfill, F110 Table B-8 (jetting row).
+
+    Consolidation by the 'compaction front' model of F110 App. B.4.6:
+    ``H' = sqrt(k_gamma Cv t)`` capped at the fluidised height Ht (Eq. (B.31)),
+    completed at ``tc = Ht^2 / (k_gamma Cv)`` (Eq. (B.32)), with k_gamma = 2
+    suggested for consolidation under the weight of the fluidised material.
+    The trench-wall friction limit of Eq. (B.33) gives
+    ``Hcons = [1 - K0 tan(phi) (Ht - D/2) / B] H' >= 0`` with ``K0 = 1 - sin(phi)``,
+    phi the friction angle of the intact clay along the wall and B the trench
+    width. Table B-8: ``Rlocal = eta Nc (su/s'v) g Hcons D`` and
+    ``Rglobal = g Hcons (D + (su/s'v) Hcons)``, ``R = min``, with eta in
+    [0.55, 0.80], su/s'v in [0.22, 0.26] and Nc by Eq. (B.23); the low end pairs
+    the low eta and ratio, the high end the high ones. Ht is the height after
+    the about 10 % settlement loss F110 B.4.6 notes; the caller applies it.
+
+    D, g, B, Ht and Cv must be finite and positive, H and t finite and
+    non-negative, r in [0, 1] and phi in (0, 90) degrees. Outside 1 < H/D < 8
+    the result is not established.
+    """
+    d = _v.positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
+    h = _v.non_negative("cover_height_m", cover_height_m)
+    g = _v.positive("submerged_unit_weight_n_per_m3", submerged_unit_weight_n_per_m3)
+    r = _v.in_range("roughness", roughness, 0.0, 1.0)
+    b = _v.positive("trench_width_m", trench_width_m)
+    ht = _v.positive("fluidised_height_m", fluidised_height_m)
+    cv = _v.positive("consolidation_coefficient_m2_per_year", consolidation_coefficient_m2_per_year)
+    t = _v.non_negative("time_years", time_years)
+    phi_deg = _number("wall_friction_angle_deg", wall_friction_angle_deg)
+    if not 0.0 < phi_deg < 90.0:
+        raise ValueError(f"wall_friction_angle_deg must be in (0, 90), got {phi_deg}")
+    kg = _v.positive("k_gamma", k_gamma)
+    basis = f"{F110} App. B.4.3 and B.4.6, Eq. (B.23), (B.31) to (B.33), Table B-8 (jetting)"
+    ratio = h / d
+    if any(math.isclose(ratio, edge, rel_tol=1e-9) for edge in (1.0, 8.0)) or not 1.0 < ratio < 8.0:
+        return {"status": "not established", "h_over_d": ratio, "basis": basis,
+                "reason": "Table B-8 formulae hold for 1 < H/D < 8"}
+    tc = ht * ht / (kg * cv)
+    h_prime = min(math.sqrt(kg * cv * t), ht)
+    phi = math.radians(phi_deg)
+    k0 = 1.0 - math.sin(phi)
+    wall_factor = 1.0 - k0 * math.tan(phi) * (ht - d / 2.0) / b
+    hcons = max(wall_factor * h_prime, 0.0)
+    nc = clay_bearing_factor((h + d / 2.0) / d, roughness=r)
+    local, glob, governing = {}, {}, {}
+    for end, eta, su_ratio in zip(("low", "high"), JETTED_ETA, JETTED_SU_RATIO):
+        local[end] = eta * nc * su_ratio * g * hcons * d
+        glob[end] = g * hcons * (d + su_ratio * hcons)
+        name = "local" if local[end] <= glob[end] else "global"
+        governing[end] = {"model": name, "n_per_m": min(local[end], glob[end])}
+    warnings = []
+    if not (4000.0 <= g <= 8000.0 or math.isclose(g, 4000.0, rel_tol=1e-9)
+            or math.isclose(g, 8000.0, rel_tol=1e-9)):
+        warnings.append(f"gamma' (N/m^3) {g:g} is outside the Table B-8 range [4000, 8000]")
+    if ht < h + d / 2.0:
+        warnings.append("fluidised height is less than the depth to the pipe centre: "
+                        "Table B-8 assumes jetted clay around and above the pipe")
+    return {
+        "status": "established", "h_over_d": ratio, "roughness": r,
+        "consolidation_time_years": tc, "consolidation_complete": t >= tc,
+        "consolidated_height_m": h_prime, "wall_factor": wall_factor,
+        "consolidation_stress_height_m": hcons, "bearing_factor_nc": nc,
+        "eta": list(JETTED_ETA), "su_over_sigma_v": list(JETTED_SU_RATIO),
+        "local_n_per_m": local, "global_n_per_m": glob, "governing": governing,
+        "mobilisation_displacement_m": [0.03 * d, 0.07 * d],
+        "hcons_condition": ("Eq. (B.33) applies for K0 s'v tan(phi) < alpha su of the intact "
+                            "wall clay; this condition is not checked here"),
         "warnings": warnings, "basis": basis,
         "safety_factor": "none applied; F110 Sec. 8.3 gamma_UR is not part of this screen",
     }

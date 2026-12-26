@@ -113,5 +113,10 @@
     "change": "Adds lateral_soil_springs worked by hand on synthetic soil points: a static clay curve at 5 m (pu 150 kPa, 150 and 300 kN at y/yc 1 and 8), a cyclic clay curve (z/XR 0.75; 150, 216, 189, 162 and 162 kN at y/yc 1, 3, 9, 15 and 20) and a static sand curve at 1 m (A pu 143 kN/m; 257.4 kN at the 0.9 target fraction). Fix F43: a number or None in place of a knot sequence, or a list of SpringPoint, raised TypeError or AttributeError. Fix F44: a soil point of the wrong class raised AttributeError. Fix F45: an integer too large for a float raised OverflowError; each is now ValueError.",
     "date": "2026-12-26",
     "revision": "W"
+  },
+  {
+    "change": "Adds the rest of lateral_soil_response worked by hand: sand_coefficients_one on synthetic cubic fits at 20, 30 and 40 deg (C3 22, 46 and 90), linear_property_at_depth inside a 1,000 to 3,000 Pa layer (2,000 Pa at 5 m) and extrapolated to 12 m (3,400 Pa), and the chain to sand pu (gamma' 9,400 N/m3 at 2 m, pu 131,600 N/m). Fix F46: None, a list or an integer too large for a float as a layer value raised TypeError or OverflowError. Fix F47: a fit of the wrong class raised AttributeError. Fix F48: a falling layer extrapolated below zero returned a negative property; each is now ValueError.",
+    "date": "2026-12-26",
+    "revision": "X"
   }
 ]
