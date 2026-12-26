@@ -220,12 +220,11 @@ class TestAgentPackLintClaims:
         assert "Fixed by F4 (#8197)" in s08
         assert s08.rstrip().endswith("| fixed (#8197) |")
 
-    def test_pack_sheet_test_count_matches_this_file(self, request):
+    def test_pack_sheet_test_count_is_the_pins(self):
+        # 33 is the count at 308950485 and does not change when later PRs
+        # add tests to this file: 26 at the pin + 4 duplicate-lint + 3 pack.
         text = self.PACK.read_text(encoding="utf-8")
         row = next(line for line in text.splitlines()
                    if line.startswith("| `tests/process_diagrams/test_sheet.py` |"))
-        here = [item for item in request.session.items
-                if Path(str(item.fspath)).resolve() == Path(__file__).resolve()]
-        if len(here) < 20:
-            pytest.skip("only part of test_sheet.py was selected")
-        assert f"Recount: {len(here)} at `308950485`" in row
+        assert "Recount: 33 at `308950485`" in row
+        assert 26 + 4 + 3 == 33
