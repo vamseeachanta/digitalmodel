@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "4559485771487007c38a5f521d61c05350451650d2014f5f2500ac2d2e382e79",
     "changes.json": "ffe025ca4785eae24017665db4ccd40e3d8faeac756fc358e490bff1fc4b16fd",
-    "index.html": "ef71b347cdee3b8c2079ca82de77463f9d43f59d10e0748017c47ffddb77660c",
+    "index.html": "60951125a26ad67c1dde3d56e99ad4dbb977460417148b9a76b6bfbddebab8c6",
     "results.json": "79c30629c4aafb358aaf1096a26013642bdaf5380c8af68a002966d173bbadf2"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -20,7 +20,7 @@
     "src/digitalmodel/well/barriers/plug_placement.py": "bfa43b837f0aa922d5ea0034f83f4f1f29073ada72fa52eaec6df3d7ace6fd8d",
     "src/digitalmodel/well/barriers/pressure_test.py": "eb4977e24457f4754c6fb13f53c4a8be852c0de25b847b0f778db1414b5b716c",
     "src/digitalmodel/well/barriers/two_barrier.py": "3d5edd56d7811485592df0adb64692fade473ae7dacdaf82b17634221b1c15e2",
-    "tests/reporting/test_well_barriers_module_report.py": "99b42f87daeb7c87508c32080905409530af528f404f4ad114ebf1c8bdccc50d",
+    "tests/reporting/test_well_barriers_module_report.py": "29722caac3ea9358524100c2966267eb6e968bb9cd841d68fac3edebcaafef4b",
     "tests/well/barriers/test_cement_bond.py": "09fb5cec29fcd9913603931e2dbca78f7821e26c303c143d491ce35cd5aa1845",
     "tests/well/barriers/test_leak_path.py": "2112fe77679325253301e99517f73a33c07606b361a277153593627d2df901ed",
     "tests/well/barriers/test_permanent.py": "b64f32b4375c2be32071f5f06c5be630f0898f55750989f402bfaaa4ed681338",

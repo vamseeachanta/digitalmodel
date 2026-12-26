@@ -18,7 +18,7 @@ def read_cad(
     """Read geometry in metres, refusing absent or contradictory units.
 
     ``units`` states the source coordinate unit; it fills missing file metadata.
-    STEP and IGES kernel adapters are deferred and fail explicitly.
+    STEP and IGES faces are triangulated with the optional OCCT kernel.
     """
     path = Path(path)
     if not path.is_file():
@@ -43,7 +43,9 @@ def read_cad(
 
         return read_dwg(path, units, converter)
     if suffix in {".step", ".stp", ".iges", ".igs"}:
-        raise CadReadError("STEP and IGES kernel adapters are not implemented")
+        from .exchange import read_exchange
+
+        return read_exchange(path, units)
     raise CadReadError(
-        "Unsupported format; supported: DXF, STL, OBJ, DWG via converter"
+        "Unsupported format; supported: STEP, IGES, DXF, STL, OBJ, DWG via converter"
     )
