@@ -17,6 +17,7 @@ def _statistic_cells(column_df, statistic, column_label, as_float, unknown):
     import pandas as pd
     from digitalmodel.common.validate import finite
 
+    bigint = not column_df.empty and str(column_df.ColumnDataType.iloc[0]).lower() == "bigint"
     values = []
     import dateutil.parser
 
@@ -27,6 +28,8 @@ def _statistic_cells(column_df, statistic, column_label, as_float, unknown):
             unknown.append({"column": column_label, "StartTime": start,
                             "reason": "{} statistic missing".format(statistic)})
             values.append(np.nan)
+        elif bigint and type(item) is int:
+            values.append(item)
         elif as_float:
             name = "{} {} at {}".format(column_label, statistic, start)
             if isinstance(item, str):
@@ -37,7 +40,8 @@ def _statistic_cells(column_df, statistic, column_label, as_float, unknown):
             values.append(finite(name, item))
         else:
             values.append(item)
-    return values
+    # A list containing both bigint and NaN would tie distinct peaks above 2**53.
+    return np.asarray(values, dtype=object) if bigint else values
 
 
 def get_db_connection(db_properties):

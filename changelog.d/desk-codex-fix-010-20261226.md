@@ -1,0 +1,1 @@
+- Correct voyage fuel sizing, flaw growth seeds, extreme event selection and lift appraisal reports. Reject invalid diffraction evidence and padeye geometry, and preserve earlier voyage CSVs on a failed rerun.

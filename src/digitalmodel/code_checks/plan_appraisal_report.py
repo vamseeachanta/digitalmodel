@@ -423,10 +423,19 @@ def appraisal_markdown(result: dict[str, Any], *, title: str | None = None) -> s
                 NOT_COMPUTED if stale else _num(row["delta"]), compare, _cell(row["basis"]),
             ]) + " |"
         )  # fmt: skip
+    if result["code"] == "DNVGL-ST-N001":
+        equation = (
+            "Pin bearing uses (demand / capacity)² and tear-out uses demand / capacity. "
+            "Demand and capacity are stresses in MPa."
+        )
+    else:
+        equation = (
+            "Utilisation is factor x demand / capacity. "
+            "Demand and capacity are in the packet's units."
+        )
     lines += [
         "",
-        "Table 1: Recomputed checks against submitted ratios. Utilisation is "
-        "factor x demand / capacity; demand and capacity in the packet's units.",
+        "Table 1: Recomputed checks against submitted ratios. " + equation,
         "",
         "## References",
         "",

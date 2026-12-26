@@ -284,3 +284,116 @@ def test_engine_registers_basename():
     source = Path(spec.origin).read_text(encoding="utf-8", errors="ignore")
     assert 'basename == "alt_fuel_ship_sizing"' in source
     assert "from digitalmodel.alt_fuel_ship_sizing.workflow import" in source
+
+
+def _passage(tmp_path, *, wind=False):
+    cfg = _fixture_cfg(tmp_path) if wind else _no_wind_cfg(tmp_path)
+    s = cfg["alt_fuel_ship_sizing"]
+    s["route"] = {"service_speed_kn": 10, "legs": [
+        {"type": "sea", "distance_nm": 1000, "speed_kn": 10},
+    ]}
+    s["powering"].update(shaft_power_kw=900, hotel_load_kw=100)
+    s["efficiency"]["electric_drivetrain"] = 0.9
+    s["trade_study"]["speeds_kn"] = [10]
+    if wind:
+        s["wind_assist"].update(
+            propulsive_efficiency=0.8,
+            wind_rose=[dict(tws_mps=10, twa_deg=90, probability=1)],
+        )
+        s["wind_assist"]["thrust_matrix"]["thrust_kn"][1][1] = 36
+    return cfg
+
+
+def test_voyage_uses_speed_curve_without_trade_study(tmp_path):
+    cfg = _passage(tmp_path)
+    s = cfg["alt_fuel_ship_sizing"]
+    del s["trade_study"]
+    s["route"]["legs"][0].update(distance_nm=1200, speed_kn=12)
+    s["powering"]["speed_power_curve"] = [
+        dict(speed_kn=10, shaft_power_kw=900), dict(speed_kn=12, shaft_power_kw=1600),
+    ]
+    summary = router(cfg)["alt_fuel_ship_sizing"]["summary"]
+    # 100 h at 12 kn, 3.6 MJ/kWh, 50% fuel cell, 120 MJ/kg, 10% margin.
+    assert summary["required_fuel_mass_kg"] == pytest.approx((1600 / 0.9 + 100) * 6.6)
+
+
+@pytest.mark.parametrize("speed,power", [(10, 900), (12, 1200)])
+def test_wind_reduces_explicit_leg_power_at_leg_speed(tmp_path, speed, power):
+    cfg = _passage(tmp_path, wind=True)
+    s = cfg["alt_fuel_ship_sizing"]
+    s["route"]["legs"][0].update(
+        distance_nm=100 * speed, speed_kn=speed, shaft_power_kw=power,
+    )
+    saved = 36 * speed * 1852 / 3600 / 0.8  # thrust x speed / propulsive efficiency
+    summary = router(cfg)["alt_fuel_ship_sizing"]["summary"]
+    expected = ((power - saved) / 0.9 + 100) * 6.6
+    assert summary["required_fuel_mass_kg"] == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("block,key", [
+    ("leg", "shaft_power_kw"), ("fuel", "lhv_mj_per_kg"),
+    ("tank", "length_to_diameter"), ("fuel", "margin_fraction"),
+    ("powering", "power_speed_exponent"),
+])
+def test_physical_overrides_reject_booleans(tmp_path, block, key):
+    cfg = _passage(tmp_path)
+    s = cfg["alt_fuel_ship_sizing"]
+    target = s["route"]["legs"][0] if block == "leg" else s[block]
+    target[key] = True
+    with pytest.raises((TypeError, ValueError), match=key):
+        router(cfg)
+
+
+def test_ambient_methanol_dwell_has_no_boil_off(tmp_path):
+    cfg = _passage(tmp_path)
+    s = cfg["alt_fuel_ship_sizing"]
+    s["fuel"] = {"preset": "methanol"}
+    s["tank"]["insulation_heat_flux_w_per_m2"] = 3
+    s["route"]["legs"].append(dict(type="port", dwell_h=720))
+    result = router(cfg)["alt_fuel_ship_sizing"]
+    # Ambient liquid preset, 19.9 MJ/kg, 1100 kW electrical for 100 h.
+    expected = 1100 * 3.6 / 0.5 / 19.9 * 100 * 1.1
+    assert result["summary"]["required_fuel_mass_kg"] == pytest.approx(expected)
+    assert result["summary"]["bog_lost_kg"] == 0
+    assert result["trade_study"][0]["bog_rate_percent_per_day"] == 0
+
+
+@pytest.mark.parametrize("key,count", [
+    ("passengers_in_cabins_up_to_8_berths", -0.5), ("passengers_other", 12.9),
+])
+def test_fractional_passengers_rejected(tmp_path, key, count):
+    cfg = _passage(tmp_path)
+    cfg["alt_fuel_ship_sizing"]["tonnage"][key] = count
+    with pytest.raises(ValueError, match=key):
+        router(cfg)
+
+
+def test_failed_rerun_preserves_csv_set(tmp_path):
+    router(_passage(tmp_path))
+    files = {p: p.read_bytes() for p in (tmp_path / "results").glob("*.csv")}
+    assert len(files) == 4
+    cfg = _passage(tmp_path)
+    s = cfg["alt_fuel_ship_sizing"]
+    s["route"]["legs"][0]["distance_nm"] = 2000
+    s["trade_study"]["speeds_kn"] = []
+    with pytest.raises(ValueError, match="speeds_kn"):
+        router(cfg)
+    assert {p: p.read_bytes() for p in files} == files
+
+
+def test_failed_csv_replacement_rolls_back_earlier_files(tmp_path, monkeypatch):
+    router(_passage(tmp_path))
+    files = {p: p.read_bytes() for p in (tmp_path / "results").glob("*.csv")}
+    replace = Path.replace
+
+    def fail_trade(self, target):
+        if self.name.endswith("_trade_study.csv"):
+            raise OSError("trade file locked")
+        return replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", fail_trade)
+    cfg = _passage(tmp_path)
+    cfg["alt_fuel_ship_sizing"]["route"]["legs"][0]["distance_nm"] = 2000
+    with pytest.raises(OSError, match="trade file locked"):
+        router(cfg)
+    assert {p: p.read_bytes() for p in files} == files
