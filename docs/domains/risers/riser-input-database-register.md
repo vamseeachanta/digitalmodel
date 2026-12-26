@@ -63,6 +63,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 35 | 2026-12-26 | Count the flexible riser configuration catalogue (#7291); resolve each record citation_id in sources.yml. |
 | 36 | 2026-12-26 | Recount the spudcan penetration catalogue (5 after Hossain et al. 2019 Sites 4 and 5, #7321). |
 | 37 | 2026-12-26 | Count the flexible jumper catalogue (#7302): the three OrcaFlex A03 jumpers. |
+| 38 | 2026-12-26 | Recount the regional metocean regions (16 after the KIM200 current profile, #7311). |
 
 Table 1. Register revision history.
 
@@ -113,7 +114,7 @@ Table 1. Register revision history.
 | Vessel RAOs | `data/rao_database.parquet` | parquet | 4 | rows | populated | sources in rao_database.manifest.json entries | none |
 | Metocean | `data/vessels/processed/metocean_criteria.csv` | csv | 7 | rows | populated | n_citations | none |
 | Metocean | `data/environmental_load_cases/data.json` | json | 16 | load-case rule rows | populated | citation_id per row resolved in sources.yml | none |
-| Metocean | `data/regional_metocean/data.json` | json | 15 | regions | populated | citation_id per region and nested entry resolved in sources.yml | none |
+| Metocean | `data/regional_metocean/data.json` | json | 16 | regions | populated | citation_id per region and nested entry resolved in sources.yml | none |
 | Metocean | `data/wave_scatter/data.json` | json | 8 | buoy scatter diagrams | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/seawater_properties/data.json` | json | 61 | seawater property rows | populated | citation_id per row resolved in sources.yml | none |
 | Metocean | `data/marine_growth/data.json` | json | 4 | marine growth zones | populated | citation_id per row resolved in sources.yml | none |
