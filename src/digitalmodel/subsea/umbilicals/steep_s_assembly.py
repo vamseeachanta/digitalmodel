@@ -8,9 +8,11 @@
 OrcaFlex SI unit system (m, te, kN):
 
 - the host vessel ``FPSO`` at the row's initial position and heading;
-- the free 6D lumped buoy ``Arch``: mass, moments of inertia, centres of mass
-  and volume, displaced volume, height, drag areas and force coefficients and
-  added mass coefficients (kg to te, kg m^2 to te m^2);
+- the free 6D lumped buoy ``Arch``: initial position and attitude, mass,
+  moments of inertia, centres of mass and volume, displaced volume, height,
+  drag areas and force coefficients, drag area moments and moment
+  coefficients, added mass coefficients, hydrodynamic inertia and added
+  inertia coefficients (kg to te, kg m^2 to te m^2);
 - ``Umb upper`` (FPSO to Arch) and ``Umb lower`` (Arch to an anchor) with the
   cited sections and end connections. The catalogue's ``infinite`` end
   bending stiffness is written as ``math.inf``, which the riser lines builder
@@ -62,10 +64,8 @@ _POSITIVE = ("umbilical_segment_length_m", "chain_segment_length_m")
 
 MODULAR_BRIDGE_GAPS = (
     "not established: static or dynamic results; no OrcaFlex statics run (no licence)",
-    "not carried: the Arch buoy initial attitude (the example starts statics at "
-    "2.787, -1.763, 10 deg; the catalogue does not hold it, so the buoy starts level)",
-    "not carried: the Arch drag area moments and moment coefficients, hydrodynamic "
-    "inertia and added inertia coefficients (the typed RiserBuoy has no field for them)",
+    "not carried: the Arch HydrodynamicMass (blank, ~, in the example), damping, slam, "
+    "applied-load and seabed contact data (the typed RiserBuoy has no field for them)",
     "not carried: the FPSO vessel type (RAOs, displacement); the generator's default "
     "vessel type is written",
     "not carried: the example's spline statics starting shape and as-laid seabed "
@@ -204,6 +204,7 @@ def to_modular_spec(bridge: dict[str, Any],
             "buoys": [{
                 "name": arch["buoy"], "connection": "Free",
                 "position": list(arch["initial_position_m"]),
+                "attitude": list(arch["initial_attitude_deg"]),
                 "mass": arch["mass_kg"] / 1000.0,
                 "moments_of_inertia": [v / 1000.0 for v in hydro["moments_of_inertia_kg_m2"]],
                 "centre_of_mass": list(hydro["centre_of_mass_m"]),
@@ -212,6 +213,11 @@ def to_modular_spec(bridge: dict[str, Any],
                 "drag_area": list(hydro["drag_area_m2"]),
                 "drag_coefficient": list(hydro["drag_force_coefficient"]),
                 "added_mass_coefficient": list(hydro["added_mass_coefficient"]),
+                "drag_area_moment": list(hydro["drag_area_moment_m5"]),
+                "drag_moment_coefficient": list(hydro["drag_moment_coefficient"]),
+                "hydrodynamic_inertia": [v / 1000.0
+                                         for v in hydro["hydrodynamic_inertia_kg_m2"]],
+                "added_inertia_coefficient": list(hydro["added_inertia_coefficient"]),
             }],
             "line_types": [
                 {"name": UMBILICAL_LINE_TYPE,
