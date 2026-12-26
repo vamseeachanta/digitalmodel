@@ -4,8 +4,20 @@ The [module report](index.html) reviews `microgrid/droop_control` in `src/digita
 It works the droop curves by hand, shares an island load between two
 generators and recommends droop settings for a target split. It also sweeps
 the island load to the total rating and beyond. It records six corrected findings
-and the common no-load frequency assumption. The other power sub-packages are not
-covered yet.
+and the common no-load frequency assumption.
+
+Revision C reviews `analysis/load_flow`: a lossless two-bus load flow is solved in
+closed form from 1 pu to past the 5 pu transfer limit. It records two fixed
+input faults (F8: a branch end not in the network or on one bus; F9:
+non-finite numbers) and one open finding (F10). The other power sub-packages
+are not covered yet.
+
+Revision D reviews `microgrid/bess_controller`: the SOC derating limits are worked by hand
+at ten SOC values, with a clamp-then-step example. It records two fixed input
+faults (F11: invalid constructor numbers; F12: NaN requests and invalid time
+steps) and one open finding (F13: `update_soc` clamps without reporting the
+energy beyond the limit). Revision E fixes F13: `update_soc` now returns the
+energy actually delivered in kWh.
 
 Rebuild from the repository root:
 
