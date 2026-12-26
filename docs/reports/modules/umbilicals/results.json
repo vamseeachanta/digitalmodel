@@ -1,0 +1,322 @@
+{
+  "depth_sweep": [
+    {
+      "elements": {
+        "hp": {
+          "burst": {
+            "allowable_Pa": 50000000.0,
+            "demand_Pa": 30000000.0,
+            "status": "PASS",
+            "utilisation": 0.6
+          },
+          "collapse": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          }
+        },
+        "lp": {
+          "burst": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 5000000.0,
+            "status": "PASS",
+            "utilisation": 0.25
+          },
+          "collapse": {
+            "allowable_Pa": null,
+            "demand_Pa": 0,
+            "status": "NOT_EVALUATED",
+            "utilisation": null
+          }
+        }
+      },
+      "external_pressure_Pa": 0.0,
+      "status": "NOT_EVALUATED"
+    },
+    {
+      "elements": {
+        "hp": {
+          "burst": {
+            "allowable_Pa": 50000000.0,
+            "demand_Pa": 24974091.875,
+            "status": "PASS",
+            "utilisation": 0.4994818375
+          },
+          "collapse": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          }
+        },
+        "lp": {
+          "burst": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          },
+          "collapse": {
+            "allowable_Pa": null,
+            "demand_Pa": 25908.125,
+            "status": "NOT_EVALUATED",
+            "utilisation": null
+          }
+        }
+      },
+      "external_pressure_Pa": 5025908.125,
+      "status": "NOT_EVALUATED"
+    },
+    {
+      "elements": {
+        "hp": {
+          "burst": {
+            "allowable_Pa": 50000000.0,
+            "demand_Pa": 19948183.75,
+            "status": "PASS",
+            "utilisation": 0.398963675
+          },
+          "collapse": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          }
+        },
+        "lp": {
+          "burst": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          },
+          "collapse": {
+            "allowable_Pa": null,
+            "demand_Pa": 5051816.25,
+            "status": "NOT_EVALUATED",
+            "utilisation": null
+          }
+        }
+      },
+      "external_pressure_Pa": 10051816.25,
+      "status": "NOT_EVALUATED"
+    },
+    {
+      "elements": {
+        "hp": {
+          "burst": {
+            "allowable_Pa": 50000000.0,
+            "demand_Pa": 9896367.5,
+            "status": "PASS",
+            "utilisation": 0.19792735
+          },
+          "collapse": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          }
+        },
+        "lp": {
+          "burst": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          },
+          "collapse": {
+            "allowable_Pa": null,
+            "demand_Pa": 15103632.5,
+            "status": "NOT_EVALUATED",
+            "utilisation": null
+          }
+        }
+      },
+      "external_pressure_Pa": 20103632.5,
+      "status": "NOT_EVALUATED"
+    },
+    {
+      "elements": {
+        "hp": {
+          "burst": {
+            "allowable_Pa": 50000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          },
+          "collapse": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 155448.75,
+            "status": "PASS",
+            "utilisation": 0.0077724375
+          }
+        },
+        "lp": {
+          "burst": {
+            "allowable_Pa": 20000000.0,
+            "demand_Pa": 0,
+            "status": "PASS",
+            "utilisation": 0.0
+          },
+          "collapse": {
+            "allowable_Pa": null,
+            "demand_Pa": 25155448.75,
+            "status": "NOT_EVALUATED",
+            "utilisation": null
+          }
+        }
+      },
+      "external_pressure_Pa": 30155448.75,
+      "status": "NOT_EVALUATED"
+    }
+  ],
+  "f1_refused_limit_values": [
+    "True",
+    "'5'"
+  ],
+  "inputs": {
+    "armour": {
+      "density": 8000.0,
+      "material_fraction": 0.8,
+      "thickness": 0.004
+    },
+    "core_diameter": 0.1,
+    "elements": [
+      {
+        "burst_limit_Pa": 50000000.0,
+        "collapse_limit_Pa": 20000000.0,
+        "contents_density": 1000.0,
+        "count": 4,
+        "inner_diameter": 0.016,
+        "kind": "steel_tube",
+        "name": "hp",
+        "outer_diameter": 0.02,
+        "wall_density": 8000.0
+      },
+      {
+        "burst_limit_Pa": 20000000.0,
+        "collapse_limit_Pa": null,
+        "contents_density": 1000.0,
+        "count": 2,
+        "inner_diameter": 0.02,
+        "kind": "thermoplastic_hose",
+        "name": "lp",
+        "outer_diameter": 0.03,
+        "wall_density": 1200.0
+      }
+    ],
+    "filler_density": 950.0,
+    "gravity": 9.80665,
+    "internal_pressures_Pa": {
+      "hp": 30000000.0,
+      "lp": 5000000.0
+    },
+    "sheath": {
+      "density": 950.0,
+      "material_fraction": 1.0,
+      "thickness": 0.006
+    },
+    "sweep_depth_m": [
+      0.0,
+      500.0,
+      1000.0,
+      2000.0,
+      3000.0
+    ],
+    "sweep_sheath_m": [
+      0.004,
+      0.006,
+      0.008,
+      0.01
+    ],
+    "water_density": 1025.0,
+    "water_depth": 1000.0
+  },
+  "pressure": {
+    "elements": {
+      "hp": {
+        "burst": {
+          "allowable_Pa": 50000000.0,
+          "demand_Pa": 19948183.75,
+          "status": "PASS",
+          "utilisation": 0.398963675
+        },
+        "collapse": {
+          "allowable_Pa": 20000000.0,
+          "demand_Pa": 0,
+          "status": "PASS",
+          "utilisation": 0.0
+        }
+      },
+      "lp": {
+        "burst": {
+          "allowable_Pa": 20000000.0,
+          "demand_Pa": 0,
+          "status": "PASS",
+          "utilisation": 0.0
+        },
+        "collapse": {
+          "allowable_Pa": null,
+          "demand_Pa": 5051816.25,
+          "status": "NOT_EVALUATED",
+          "utilisation": null
+        }
+      }
+    },
+    "external_pressure_Pa": 10051816.25,
+    "status": "NOT_EVALUATED"
+  },
+  "sheath_sweep": [
+    {
+      "element_count": 6,
+      "filler_area_m2": 0.005183627878423,
+      "mass_kg_m": 20.61984338184,
+      "outer_diameter_m": 0.116,
+      "packing_status": "NOT_EVALUATED",
+      "standard_status": "NOT_EVALUATED",
+      "weight_in_air_N_m": 202.2115871005,
+      "weight_in_water_N_m": 95.9807996424
+    },
+    {
+      "element_count": 6,
+      "filler_area_m2": 0.005183627878423,
+      "mass_kg_m": 21.32418845477,
+      "outer_diameter_m": 0.12,
+      "packing_status": "NOT_EVALUATED",
+      "standard_status": "NOT_EVALUATED",
+      "weight_in_air_N_m": 209.11885271,
+      "weight_in_water_N_m": 95.43548919954
+    },
+    {
+      "element_count": 6,
+      "filler_area_m2": 0.005183627878423,
+      "mass_kg_m": 22.05240963187,
+      "outer_diameter_m": 0.124,
+      "packing_status": "NOT_EVALUATED",
+      "standard_status": "NOT_EVALUATED",
+      "weight_in_air_N_m": 216.2602629164,
+      "weight_in_water_N_m": 94.87169365693
+    },
+    {
+      "element_count": 6,
+      "filler_area_m2": 0.005183627878423,
+      "mass_kg_m": 22.80450691314,
+      "outer_diameter_m": 0.128,
+      "packing_status": "NOT_EVALUATED",
+      "standard_status": "NOT_EVALUATED",
+      "weight_in_air_N_m": 223.6358177198,
+      "weight_in_water_N_m": 94.28941301456
+    }
+  ],
+  "sizing": {
+    "element_count": 6,
+    "filler_area_m2": 0.005183627878423,
+    "mass_kg_m": 21.32418845477,
+    "outer_diameter_m": 0.12,
+    "packing_status": "NOT_EVALUATED",
+    "standard_status": "NOT_EVALUATED",
+    "weight_in_air_N_m": 209.11885271,
+    "weight_in_water_N_m": 95.43548919954
+  }
+}
