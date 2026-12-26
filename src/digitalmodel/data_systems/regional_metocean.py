@@ -30,6 +30,10 @@ Gulf of Mexico buoy (#7308): the region ``gom_west_ndbc_42002`` holds no
 extremes, wind or current. It references the NDBC 42002 (West Gulf, 3208 m)
 2019-2023 Hs-Tp scatter of ``data/wave_scatter``; the buoy lies 0.05 deg south
 of the 26 N bound of the API 2INT-MET regions, so it is a point region of its own.
+The regions ``gom_mid_ndbc_42001`` (Mid Gulf, 3195 m) and
+``gom_shelf_edge_ndbc_42040`` (192 m) reference the NDBC 42001 and 42040
+2019-2023 scatter rows in the same way; both lie east of the held API
+West-Central region and hold no extremes, wind or current.
 
 US East Coast (#7312): the region ``us_east_nantucket_44008`` holds no
 extremes. It references the NDBC 44008 (2023) Hs-Tp scatter of
