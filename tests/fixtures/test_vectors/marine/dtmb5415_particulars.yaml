@@ -3,8 +3,8 @@ source_description: >-
   DTMB 5415 (US Navy combatant) main particulars and test conditions,
   transcribed cell by cell from the SIMMAN 2008 "Geometry and Conditions"
   page. Full scale and the five tested model conditions are separate rows.
-  No resistance data are held here: towing-tank CT for DTMB 5415 is not
-  established in the repository (issue 7715).
+  The secondary INSEAN resistance series is separate (dtmb5415/sources.yml).
+  Primary readback is not established (issue 7715).
 extracted_date: "2026-12-25"
 legal_scan_passed: true
 category: "marine"

@@ -39,8 +39,8 @@ citations:
 # Validation status (geometry-validation rules): these values establish
 # geometric integration of one surface model only. They are checked against
 # the stated particulars below. Holtrop-Mennen resistance of DTMB 5415 is not
-# validated by them: towing-tank CT for DTMB 5415 is not held, and Cstern is
-# not established.
+# validated by them. The INSEAN comparison uses a secondary transcription
+# (dtmb5415/sources.yml) and Cstern is not established.
 cross_checks:
   # stated: SIMMAN 2008 page values (dtmb5415_particulars.yaml); band is the
   # largest relative difference accepted before the run is called inconsistent.

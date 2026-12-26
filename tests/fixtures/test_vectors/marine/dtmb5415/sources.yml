@@ -1,0 +1,38 @@
+# Dates for existing records refer to their original readback in this repository.
+tank:
+  title: INSEAN 2340 towing tests, public transcription attributed to Olivieri et al. (2001)
+  url: https://raw.githubusercontent.com/shaner06/Michell-Method-for-DTMB-5415-Hull-Types/3e1ee8ae110d86052b01e991f4f60151e9b1bc4d/olivieri_ct.csv
+  sha256: b3cbe628dce2bf2c928355a8c00f8063fb45415677f6a7d269c2afaec40db307
+  retrieved: "2026-12-26"
+  locator: "olivieri_ct.csv, Fr/CTM/Re/CF, lines 11, 24, 29, 33, 35-36, 42, 52-54"
+  attribution: https://github.com/shaner06/Michell-Method-for-DTMB-5415-Hull-Types/blob/3e1ee8ae110d86052b01e991f4f60151e9b1bc4d/README.md#reference-data
+  primary_readback: "IIHR Report 421 (2001), DTIC ADA458075, table and test conditions not established"
+  lines: [11, 24, 29, 33, 35, 36, 42, 52, 53, 54]
+area:
+  title: DTMB 5415 public source notes, secondary evidence
+  url: https://github.com/the6thdimension/Deep-Water/blob/eb0ae9d30d6470c52937a9b81a91576ed5d3dbff/Assets/General%20Quarters/Calibration~/DTMB5415-SOURCES.md#L158-L177
+  retrieved: "2026-12-26"
+  locator: >-
+    Section 2a, lines 161 and 177. Cites 27th ITTC Resistance Committee
+    (2014) §4.1 and Gothenburg 2010 case 3.1a. INSEAN CT 0.00423 at
+    Fn 0.28 corroborates the CSV. The multi-tank mean is a different case.
+  nominal_area_m2: 4.786
+  qualification: "assumed for INSEAN 2340 from the large geosim reference area"
+geometry:
+  title: SIMMAN 2008, DTMB 5415
+  url: http://www.simman2008.dk/5415/5415_geometry.htm
+  retrieved: "2026-12-25"
+  locator: "../dtmb5415_particulars.yaml, insean_pmm_bare, main particulars"
+integration:
+  title: SIMMAN 2008, DTMB 5415 hull IGES, INSEAN model
+  retrieved: "2026-12-26"
+  locator: "../dtmb5415_hull_integration.yaml, citations.simman2008_5415_hull_iges and integration.results"
+method:
+  title: Holtrop and Mennen (1982), ISP 29 (335), and Holtrop (1984), ISP 31 (363)
+  retrieved: "2026-12-19"
+  url: https://moodle2.units.it/pluginfile.php/493107/mod_resource/content/0/Holtrop%20calcolo%20statistico%20resistenza.pdf
+  locator: "1982 pp. 166-168 for form, wave and transom terms. 1984 §2 for the adopted Fn limit."
+friction:
+  title: ITTC 7.5-02-02-01, Rev. 05 (2021)
+  retrieved: "2026-12-26"
+  locator: "§3.6.1 p. 10, ITTC-1957 line, via ../closed_form_resistance.yaml, ittc57_cf_decade_1"
