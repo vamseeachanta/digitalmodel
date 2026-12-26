@@ -105,6 +105,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_viv_analysis_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_current_loads_module_report.py": (
+        "renders the current loads module report under "
+        "docs/reports/modules/current_loads, not docs/api; "
+        "tests/reporting/test_current_loads_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_installation_pamphlet_module_report.py": (
         "renders the installation pamphlet splash-zone analysis under "
         "docs/reports/modules/installation_pamphlet, not docs/api; "
