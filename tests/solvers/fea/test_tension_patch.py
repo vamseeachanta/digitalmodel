@@ -16,6 +16,7 @@ from digitalmodel.fea.mesh_machine.tension_patch import (
 )
 from digitalmodel.solvers.calculix import CalculiXResultParser
 from digitalmodel.solvers.calculix.result_parser import DAT_STRESS_VERSIONS
+from digitalmodel.solvers.calculix.inp_writer import _ccx_field
 
 
 # 100/200000 = 0.0005, -0.3 times that = -0.00015.
@@ -104,7 +105,7 @@ def test_load_transfer_and_output_requests(tmp_path):
     for row in transfer.mapped:
         assert f"*NSET, NSET=CUT{row.node_id}\n{row.node_id}\n" in local
         for dof, value in enumerate(row.u_mm, 1):
-            assert f"CUT{row.node_id}, {dof}, {dof}, {value}" in bc
+            assert f"CUT{row.node_id}, {dof}, {dof}, {_ccx_field(value)}" in bc  # <= 20 chars
     for mesh in (GLOBAL, transfer.mesh):
         # Right-handed rectangular bricks spanning the full cross-section.
         corners = mesh.nodes[mesh.elements]
