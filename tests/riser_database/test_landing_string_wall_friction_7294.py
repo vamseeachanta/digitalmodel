@@ -57,6 +57,53 @@ def test_torque_left_after_wall_friction_matches_the_hand_soft_string_value():
     assert res["wall_contact"]["torque_reaches_bottom"] is True
 
 
+def test_premium_friction_uses_the_premium_tool_joint_diameter():
+    a, _ = _ids()
+    res = lsj.tension_screen([(a, 100)], condition="premium", surface_torque_n_m=840.0,
+                             wall_contact={"inclination_deg": 3.0, "friction_factor": 0.25},
+                             **INPUTS)
+    loss = _loss(48.6, 14.07, 23.31, 31.89, 100, 8.375, 0.25, 3.0)
+    assert res["torque_at_bottom_n_m"] == pytest.approx(840.0 - loss, rel=1e-10)
+    assert res["wall_contact"]["torque_reaches_bottom"] is True
+
+
+@pytest.mark.parametrize("applied", [{}, {"surface_torque_n_m": 0.0}])
+def test_no_applied_torque_does_not_reach_bottom(applied):
+    a, _ = _ids()
+    res = lsj.tension_screen([(a, 100)], **applied, **INPUTS,
+                             wall_contact={"inclination_deg": 3.0, "friction_factor": 0.25})
+    assert res["torque_at_bottom_n_m"] == 0.0
+    assert res["wall_contact"]["torque_reaches_bottom"] is False
+
+
+def test_one_joint_friction_threshold_discards_only_roundoff():
+    a, _ = _ids()
+    # mu * w * sin(30 deg) * length * radius, evaluated with sin(30 deg) = 1/2.
+    loss = 0.25 * 616.3849005982294 * 0.5 * 9.720072 * 0.10795
+    for excess in (0.0, 1e-8):
+        res = lsj.tension_screen([(a, 1)], surface_torque_n_m=loss + excess, **INPUTS,
+                                 wall_contact={"inclination_deg": 30.0, "friction_factor": 0.25})
+        assert res["wall_contact"]["torque_reaches_bottom"] is (excess > 0)
+        assert res["torque_at_bottom_n_m"] == pytest.approx(excess, abs=1e-13)
+
+
+def test_torque_criterion_uses_local_torque_after_friction():
+    a, b = _ids()
+    res = lsj.tension_screen([(a, 100), (b, 100)], surface_torque_n_m=59000 * LBF_FT,
+                             wall_contact={"inclination_deg": 3.0, "friction_factor": 0.25},
+                             **INPUTS)
+    assert res["sections"][1]["make_up_torque_utilisation"] == pytest.approx(
+        (59000 - 624.141289) / 58560, rel=1e-10)
+    assert "|torque at the top of each joint type|" in res["torque_criterion"]
+    assert "|surface torque|" not in res["torque_criterion"]
+
+
+def test_mixed_stack_starts_at_zero_surface_pressure_and_depth():
+    a, b = _ids()
+    res = lsj.tension_screen([(a, 1), (b, 1), (a, 2)], **INPUTS)
+    assert res["sections"][0]["depth_top_m"] == 0.0
+
+
 def test_vertical_string_or_zero_friction_loses_no_torque():
     a, b = _ids()
     t_s = 30000.0 * LBF_FT
