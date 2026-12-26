@@ -1,0 +1,1 @@
+- SCR modular case: the riser pipe and flowline line types take the OD over the coating for buoyancy and drag, with the steel OD and bore as stress diameters, and every layout input is checked with `digitalmodel.common.validate` (follow-up to #7679).

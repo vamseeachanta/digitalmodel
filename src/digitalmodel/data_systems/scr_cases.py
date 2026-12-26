@@ -31,9 +31,9 @@ units: m, te, kN, kPa): the row's End A flex-joint section
 steel, as the source ``Flexjoint`` line type has no coating), the row's
 ``straked_section`` (the source line's run of ``Straked`` sections after
 End A, its length summed) at the caller's segment length, one section
-of the riser pipe, steel section plus coating mass, the row's End B
+of the riser pipe, steel section plus coating mass with the OD over the coating, the row's End B
 ``flowline_section`` (the source line's last run of ``Flowline`` sections,
-its length summed, with the flowline bore and its own coating) at the caller's
+its length summed, with the flowline bore and its own coating, OD over the coating) at the caller's
 segment length, the riser pipe taking the rest of the cited line length,
 the row's seabed and regular wave,
 the row's Reynolds-number normal drag table (``normal_drag``: the table, each
@@ -368,12 +368,6 @@ def expand_matrix(
     return cases
 
 
-def _positive(name: str, value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be a positive finite number, got {value!r}")
-    return float(value)
-
-
 def modular_case(row_id: str, *, layout: dict[str, Any],
                  directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
     """Write one flex-joint catalogue row as a bare-pipe OrcaFlex case spec.
@@ -381,36 +375,73 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
     The result goes to ``case_spec_orcaflex.to_modular_spec``. Row values
     convert by unit only: kg/m3 to te/m3, Pa to kPa, N to kN, N/m/m2 to
     kN/m/m2; mass per length is the steel plus coating mass of
-    :func:`line_type`, ``EA`` and ``EI`` the steel section.
+    :func:`line_type`, ``EA`` and ``EI`` the steel section. The riser pipe
+    and flowline outer diameters are over the coating (``OD + 2 t_c``), as
+    the source's homogeneous-pipe coating raises the outer and drag
+    diameters, so the General line type's buoyancy and drag count the
+    coating's volume; the steel OD and bore are the stress diameters.
+
+    Accepted domain (each number checked with ``digitalmodel.common.validate``;
+    a Python or NumPy integer or float, Fraction or Decimal is accepted, and
+    booleans, NumPy booleans, masked values, NaN, infinity, None, time,
+    complex values and text are refused):
+
+    - ``row_id``: a row id of ``directory`` with a flex-joint top;
+    - ``vessel_name``, ``vessel_type_name``: non-blank text;
+    - ``vessel_position_m``, ``end_a_position_m``, ``end_b_position_m``:
+      three finite numbers (``validate.finite_values``);
+    - ``end_a_azimuth_deg``, ``end_b_azimuth_deg``: in [0, 360);
+    - ``end_b_declination_deg``: in [0, 180];
+    - ``segment_length_m``, ``time_step_s``: finite and positive;
+    - ``added_mass_coefficient``: finite and non-negative;
+    - ``wave_heading_deg``: finite (any direction).
 
     Args:
         row_id: A row of ``data/scr_configurations`` with a flex-joint top.
         layout: Every key of ``LAYOUT_KEYS`` and no other; positions in m
             (three values), angles in degrees, time step in s. No value is
-            defaulted.
+            defaulted. Numbers are written as ``float``.
 
     Raises:
+        TypeError: A layout number is not a real scalar (or a position is
+            not a list of real numbers).
         ValueError: The row has a tapered stress joint, or a layout key is
-            missing or unknown, or the segment length or time step is not
-            positive.
+            missing or unknown, or a layout value is outside its domain.
     """
     row = scr_row(row_id, directory)
     if row["top_termination"] != "flex_joint":
         raise ValueError(
             f"row {row_id!r} has a {row['top_termination']} top: the source holds two points of the "
             "stress-joint profile and the shape between them is not established")
+    if not isinstance(layout, dict):
+        raise TypeError(f"layout must be a dict, got {type(layout).__name__}")
     keys = set(layout)
     missing, unknown = set(LAYOUT_KEYS) - keys, keys - set(LAYOUT_KEYS)
     if missing or unknown:
         raise ValueError(f"layout keys missing {sorted(missing)}, unknown {sorted(unknown)}")
-    segment = _positive("segment_length_m", layout["segment_length_m"])
-    _positive("time_step_s", layout["time_step_s"])
+    vessel_name = _FREE_TEXT("vessel_name", layout["vessel_name"])
+    vessel_type = _FREE_TEXT("vessel_type_name", layout["vessel_type_name"])
+    positions = {}
+    for key in ("vessel_position_m", "end_a_position_m", "end_b_position_m"):
+        values = validate.finite_values(key, layout[key])
+        if values.shape != (3,):
+            raise ValueError(f"{key} must hold three numbers, got {layout[key]!r}")
+        positions[key] = values.tolist()
+    azimuth = {key: validate.in_range(key, layout[key], 0.0, 360.0, high_inclusive=False)
+               for key in ("end_a_azimuth_deg", "end_b_azimuth_deg")}
+    end_b_declination = validate.in_range("end_b_declination_deg",
+                                          layout["end_b_declination_deg"], 0.0, 180.0)
+    segment = validate.positive("segment_length_m", layout["segment_length_m"])
+    time_step = validate.positive("time_step_s", layout["time_step_s"])
+    added_mass = validate.non_negative("added_mass_coefficient", layout["added_mass_coefficient"])
+    heading = validate.finite("wave_heading_deg", layout["wave_heading_deg"])
     lt = line_type(row)
     name = "riser_pipe"
     flowline = row["flowline_section"]
     fl_od, fl_bore = flowline["od_m"], flowline["id_m"]
     fl_area = math.pi / 4.0 * (fl_od**2 - fl_bore**2)
-    fl_coating = math.pi / 4.0 * ((fl_od + 2.0 * flowline["coating_thickness_m"])**2 - fl_od**2)
+    fl_coated = fl_od + 2.0 * flowline["coating_thickness_m"]
+    fl_coating = math.pi / 4.0 * (fl_coated**2 - fl_od**2)
     straked = row["straked_section"]
     st_od, st_bore = straked["od_m"], straked["id_m"]
     st_area = math.pi / 4.0 * (st_od**2 - st_bore**2)
@@ -460,8 +491,8 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
         },
         "structure": {
             "type": "riser",
-            "vessel": {"name": layout["vessel_name"], "type_name": layout["vessel_type_name"],
-                       "position_m": list(layout["vessel_position_m"]),
+            "vessel": {"name": vessel_name, "type_name": vessel_type,
+                       "position_m": positions["vessel_position_m"],
                        "orientation_deg": [0, 0, 0], "primary_motion": "None",
                        "superimposed_motion": "None", "included_in_statics": "None"},
             "end_stiffness_tables": [table],
@@ -469,14 +500,14 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "lines": [{
                 "name": "SCR",
                 "configuration": "catenary",
-                "end_a": {"type": "vessel", "name": layout["vessel_name"],
-                          "position_m": list(layout["end_a_position_m"]),
-                          "azimuth_deg": layout["end_a_azimuth_deg"],
+                "end_a": {"type": "vessel", "name": vessel_name,
+                          "position_m": positions["end_a_position_m"],
+                          "azimuth_deg": azimuth["end_a_azimuth_deg"],
                           "declination_deg": row["hang_off_declination_deg"],
                           "bending_stiffness_table": table["name"]},
-                "end_b": {"type": "anchor", "position_m": list(layout["end_b_position_m"]),
-                          "azimuth_deg": layout["end_b_azimuth_deg"],
-                          "declination_deg": layout["end_b_declination_deg"]},
+                "end_b": {"type": "anchor", "position_m": positions["end_b_position_m"],
+                          "azimuth_deg": azimuth["end_b_azimuth_deg"],
+                          "declination_deg": end_b_declination},
                 "sections": [
                     {"line_type": "flex_joint", "length_m": section["length_m"],
                      "segment_length_m": section["target_segment_length_m"]},
@@ -503,7 +534,7 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "bending_stiffness_kn_m2": e * math.pi / 64.0 * (flex_od**4 - flex_bore**4) / 1000.0,
             "axial_stiffness_kn": e * flex_area / 1000.0,
             "poisson_ratio": row["poisson_ratio"],
-            "added_mass_coefficient": layout["added_mass_coefficient"],
+            "added_mass_coefficient": added_mass,
             "drag_coefficient": cdn[sources["flex_joint"]],
             "axial_drag_coefficient": float(cdz[sources["flex_joint"]]),
             "seabed_lateral_friction": row["seabed_lateral_friction"],
@@ -520,21 +551,24 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "bending_stiffness_kn_m2": e * math.pi / 64.0 * (st_od**4 - st_bore**4) / 1000.0,
             "axial_stiffness_kn": e * st_area / 1000.0,
             "poisson_ratio": row["poisson_ratio"],
-            "added_mass_coefficient": layout["added_mass_coefficient"],
+            "added_mass_coefficient": added_mass,
             "drag_coefficient": cdn[sources["straked"]],
             "axial_drag_coefficient": float(cdz[sources["straked"]]),
             "seabed_lateral_friction": row["seabed_lateral_friction"],
             "seabed_axial_friction": row["seabed_axial_friction"],
         }, {
             "name": name,
-            "description": f"{row['id']} riser pipe, steel section plus coating mass",
-            "outer_diameter_m": lt["outer_diameter_m"],
+            "description": (f"{row['id']} riser pipe, steel section plus coating mass; "
+                            "OD over the coating"),
+            "outer_diameter_m": lt["outer_diameter_m"] + 2.0 * lt["coating_thickness_m"],
             "inner_diameter_m": lt["inner_diameter_m"],
+            "stress_od_m": lt["outer_diameter_m"],
+            "stress_id_m": lt["inner_diameter_m"],
             "mass_per_length_te_m": (lt["steel_mass_kg_per_m"] + lt["coating_mass_kg_per_m"]) / 1000.0,
             "bending_stiffness_kn_m2": lt["bending_stiffness_n_m2"] / 1000.0,
             "axial_stiffness_kn": lt["axial_stiffness_n"] / 1000.0,
             "poisson_ratio": row["poisson_ratio"],
-            "added_mass_coefficient": layout["added_mass_coefficient"],
+            "added_mass_coefficient": added_mass,
             "drag_coefficient": cdn[sources[name]],
             "axial_drag_coefficient": float(cdz[sources[name]]),
             "seabed_lateral_friction": row["seabed_lateral_friction"],
@@ -542,15 +576,17 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
         }, {
             "name": "flowline",
             "description": (f"{row['id']} flowline section ({flowline['line_type']}), "
-                            "steel section plus coating mass"),
-            "outer_diameter_m": fl_od,
+                            "steel section plus coating mass; OD over the coating"),
+            "outer_diameter_m": fl_coated,
             "inner_diameter_m": fl_bore,
+            "stress_od_m": fl_od,
+            "stress_id_m": fl_bore,
             "mass_per_length_te_m": (row["steel_density_kg_per_m3"] * fl_area
                                      + flowline["coating_density_kg_per_m3"] * fl_coating) / 1000.0,
             "bending_stiffness_kn_m2": e * math.pi / 64.0 * (fl_od**4 - fl_bore**4) / 1000.0,
             "axial_stiffness_kn": e * fl_area / 1000.0,
             "poisson_ratio": row["poisson_ratio"],
-            "added_mass_coefficient": layout["added_mass_coefficient"],
+            "added_mass_coefficient": added_mass,
             "drag_coefficient": cdn[sources["flowline"]],
             "axial_drag_coefficient": float(cdz[sources["flowline"]]),
             "seabed_lateral_friction": row["seabed_lateral_friction"],
@@ -564,12 +600,12 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
             "seabed": {"normal_stiffness_kn_m_m2": row["seabed_normal_stiffness_pa_per_m"] / 1000.0,
                        "shear_stiffness_kn_m_m2": row["seabed_shear_stiffness_pa_per_m"] / 1000.0},
             "wave": {"theory": row["wave_type"], "height_m": row["wave_height_m"],
-                     "period_s": row["wave_period_s"], "heading_deg": layout["wave_heading_deg"]},
+                     "period_s": row["wave_period_s"], "heading_deg": heading},
         },
         "soil": {"type": "not established",
                  "status": f"linear seabed stiffness only, from row {row['id']}"},
         "load_case": {"name": "regular_wave", "type": "dynamic"},
-        "analysis": {"solver": "orcaflex", "time_step_s": layout["time_step_s"]},
+        "analysis": {"solver": "orcaflex", "time_step_s": time_step},
         "not_established": list(MODULAR_CASE_NOT_ESTABLISHED),
     }
 
