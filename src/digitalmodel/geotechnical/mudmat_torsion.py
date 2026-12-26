@@ -18,7 +18,7 @@ found where T_c / H_c = T / H, and the utilisation is H / H_c (= T / T_c).
 This is the lower- and upper-bound interface solution of Dunne (2016),
 "Finite element limit analysis of offshore mudmat foundations subject to
 combined loads", Proc. 25th European Young Geotechnical Engineers
-Conference, Sibiu, pp. 267-272, Section 3.1, Eqs. (1)-(5) (ISSMGE online
+Conference, Sibiu, pp. 267-274, Section 3.1, Eqs. (1)-(5) (ISSMGE online
 library, open access); the paper reports that its bounds coincide and agree
 with finite element limit analysis. The integrals are evaluated here in closed
 form. The base is rigid, the interface fully rough and su uniform over it;
