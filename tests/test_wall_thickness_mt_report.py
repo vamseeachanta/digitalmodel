@@ -19,7 +19,9 @@ from digitalmodel.structural.analysis.wall_thickness_mt_report import (
     _find_limit_bisection,
     _trace_envelope,
     _von_mises_util_single,
+    end_thrust,
     generate_mt_report,
+    wall_tension,
 )
 
 
@@ -435,3 +437,102 @@ def test_cross_code_comparison(geometry, material):
         assert code.value in html
         assert "Executive Summary" in html
         assert "PASS" in html or "FAIL" in html
+
+
+@pytest.mark.parametrize("code", [DesignCode.API_RP_2RD, DesignCode.API_STD_2RD])
+def test_mt_rejects_consumed_wall(code, material):
+    # 20.000 mm nominal minus 20.000 mm lost leaves no pressure boundary.
+    with pytest.raises(ValueError, match="Remaining wall"):
+        generate_mt_report(PipeGeometry(0.5, 0.02, 0.02), material, 10e6, 0, code)
+
+
+@pytest.mark.parametrize("code", [None, "API-RP-1111", []])
+def test_mt_rejects_invalid_code(geometry, material, code):
+    with pytest.raises(ValueError, match="code"):
+        generate_mt_report(geometry, material, 0, 0, code)
+
+
+@pytest.mark.parametrize("field", ["geometry", "material", "fabrication_type"])
+def test_mt_rejects_missing_section_or_unparsed_route(geometry, material, field):
+    args = dict(geometry=geometry, material=material)
+    if field == "fabrication_type":
+        material.fabrication_type = "seamless"
+    else:
+        args[field] = None
+    with pytest.raises(ValueError, match=field):
+        generate_mt_report(**args, internal_pressure=10e6, external_pressure=0,
+                           code=DesignCode.API_STD_2RD)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("outer_diameter", True), ("outer_diameter", -1.0),
+    ("corrosion_allowance", False), ("fabrication_tolerance", False),
+    ("poissons_ratio", False), ("youngs_modulus", True),
+])
+def test_mt_rechecks_section_inputs(geometry, material, field, value):
+    setattr(geometry if hasattr(geometry, field) else material, field, value)
+    with pytest.raises((ValueError, TypeError), match=field):
+        generate_mt_report(geometry, material, 1e6, 0)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("D", -0.5), ("D", 0), ("d_i", 0.5), ("d_i", -0.48),
+    ("d_i", 0), ("d_i", True), ("d_i", None), ("D", ""),
+    ("internal_pressure", -1), ("external_pressure", float("nan")),
+    ("internal_pressure", True), ("external_pressure", []),
+    ("effective_tension", True), ("effective_tension", float("nan")),
+])
+def test_mt_rejects_bad_tension_conversion(field, value):
+    args = dict(D=0.5, d_i=0.48, internal_pressure=4e6, external_pressure=0)
+    args[field] = value
+    with pytest.raises((TypeError, ValueError), match=field):
+        (wall_tension if field == "effective_tension" else end_thrust)(**args)
+
+
+def test_mt_preserves_compression():
+    # -1 MN + 4 MPa x pi/4 x (0.48 m)^2 = -276177.053 N.
+    assert wall_tension(-1e6, 0.5, 0.48, 4e6, 0) == pytest.approx(-276177.053, abs=0.001)
+
+
+def test_mt_small_pipe_bending_limit():
+    # Zero hoop and axial stress give M = 0.72 x 450 MPa x Z.
+    D, d = 0.0267, 0.02096
+    area = math.pi * (D**2 - d**2) / 4
+    modulus = math.pi * (D**4 - d**4) / (32 * D)
+    limit = _find_limit_bisection(area, modulus, 0, 450e6, 0.72, 0, 0, "M")
+    assert limit == pytest.approx(375.5189145, abs=1e-5)
+    assert limit <= 324e6 * modulus
+    html = generate_mt_report(PipeGeometry(D, 0.00287), PipeMaterial("test", 450e6, 530e6), 0, 0)
+    assert "<td>0.3755</td>" in html
+
+
+@pytest.mark.parametrize("pressure", [10e6, 30e6])
+def test_mt_method2_domain(monkeypatch, pressure):
+    from plotly.graph_objects import Figure
+
+    traces = {}
+
+    def capture(fig, **kwargs):
+        traces.update((trace.name, trace) for trace in fig.data)
+        return ""
+
+    monkeypatch.setattr(Figure, "to_html", capture)
+    generate_mt_report(PipeGeometry(0.5, 0.02), PipeMaterial("test", 450e6, 530e6),
+                       pressure, 0, DesignCode.API_STD_2RD)
+    name = "SLS (Operating) — Method 2 (Cosine)"
+    # p_b = 0.45(450 + 530) ln(500/460) = 36.77129 MPa.
+    if pressure == 30e6:  # 30 > 0.8 x 36.77129 MPa
+        assert name not in traces
+        return
+    # The first cosine zeros are at +/- sqrt(0.8^2 - (10/p_b)^2) x A x SMYS.
+    trace = traces[name]
+    assert (min(trace.x), max(trace.x)) == pytest.approx((-10210.76159, 10210.76159))
+    assert max(trace.y) == pytest.approx(1560.08945)  # factor x 450e6 x 0.48^2 x 0.02 / 1000
+    assert trace.y[0] == pytest.approx(0, abs=1e-9)
+
+
+def test_mt_fractional_pressure_labels(material):
+    html = generate_mt_report(PipeGeometry(0.5, 0.02), material, 400_000, 0)
+    for label in ("0.4", "0.6 (+50%)", "0.8 (+100%)"):
+        assert f'<td rowspan="4">{label}</td>' in html
+        assert f"P_i = {label.split()[0]} MPa" in html

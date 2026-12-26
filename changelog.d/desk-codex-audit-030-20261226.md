@@ -1,0 +1,1 @@
+- The wall thickness M–T report checks the remaining wall and numeric inputs, preserves small bending limits and fractional pressures, and stops Method 2 curves at their tension limits.
