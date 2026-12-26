@@ -17,12 +17,16 @@ recommendation for the application); no default margin is applied. Not
 covered: dissolved-gas release, transient suction pressure, NPSHr correction
 for liquids other than cold water, and inducer or suction-specific-speed
 checks.
+
+A result that overflows a float (an infinite or undefined head) raises
+ValueError; it is never returned (#7112, F11).
 """
 
 from dataclasses import dataclass
 from fractions import Fraction
+from math import isfinite
 
-from ._basis import is_real, nonnegative, positive
+from ._basis import _isfinite, is_real, nonnegative, positive
 
 GRAVITY_M_S2 = 9.80665
 
@@ -64,12 +68,14 @@ def npsh_available(
             "vapour_pressure_pa_abs exceeds surface_pressure_pa_abs: "
             "the liquid boils at the surface"
         )
-    rho_g = density_kg_m3 * GRAVITY_M_S2
-    return (
-        (surface_pressure_pa_abs - vapour_pressure_pa_abs) / rho_g
-        + surface_height_m
-        - suction_loss_m
+    rho_g = float(density_kg_m3) * GRAVITY_M_S2
+    npsha = (
+        (float(surface_pressure_pa_abs) - float(vapour_pressure_pa_abs)) / rho_g
+        + float(surface_height_m)
+        - float(suction_loss_m)
     )
+    _no_overflow(npsha_m=npsha, pressure_head_m=float(surface_pressure_pa_abs) / rho_g)
+    return npsha
 
 
 def check_suction(
@@ -124,11 +130,17 @@ def check_suction(
 
 
 def _finite(**values: float) -> None:
+    """Finite real scalars; an integer too large for a float is a ValueError (F11)."""
     for name, value in values.items():
-        if not is_real(value):
+        if not is_real(value) or not _isfinite(name, value):
             raise ValueError(f"{name} must be a finite number")
-        if value != value or value in (float("inf"), float("-inf")):
-            raise ValueError(f"{name} must be a finite number")
+
+
+def _no_overflow(**values: float) -> None:
+    """Refuse a computed head that overflowed a float (inf or nan), F11."""
+    for name, value in values.items():
+        if not isfinite(value):
+            raise ValueError(f"{name} overflowed a float ({value!r}); check the inputs")
 
 
 @dataclass(frozen=True)
@@ -181,11 +193,19 @@ def total_dynamic_head(
     rho_g = float(density_kg_m3) * GRAVITY_M_S2
     pressure = (float(destination_pressure_pa) - float(source_pressure_pa)) / rho_g
     static = float(destination_elevation_m) - float(source_elevation_m)
-    velocity = (
-        float(destination_velocity_m_s) ** 2 - float(source_velocity_m_s) ** 2
-    ) / (2.0 * GRAVITY_M_S2)
+    v_dest = float(destination_velocity_m_s)
+    v_src = float(source_velocity_m_s)
+    # v * v gives inf on overflow; float ** 2 raises OverflowError (F11).
+    velocity = (v_dest * v_dest - v_src * v_src) / (2.0 * GRAVITY_M_S2)
     loss = float(suction_loss_m) + float(discharge_loss_m)
     tdh = pressure + static + velocity + loss
+    _no_overflow(
+        pressure_head_m=pressure,
+        static_head_m=static,
+        velocity_head_m=velocity,
+        loss_head_m=loss,
+        tdh_m=tdh,
+    )
     notes = ["Pressures must share one basis (both absolute or both gauge)."]
     if tdh <= 0:
         notes.append("TDH is not positive: the flow runs by gravity and pressure alone.")

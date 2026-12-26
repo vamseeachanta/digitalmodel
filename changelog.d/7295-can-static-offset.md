@@ -1,0 +1,1 @@
+- `hybrid_riser_tower_cases.can_static_offset` gives the hybrid riser tower can's static position under its flexible jumper loads: the tower and risers as one elastic catenary bundle from their base, the jumpers by elastic catenary at the solved can position. For the A03 example the can moves 72.044 m towards the host from its initial position (#7295).

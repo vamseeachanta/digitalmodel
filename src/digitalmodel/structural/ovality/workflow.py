@@ -8,6 +8,7 @@ allowable fraction.
 from __future__ import annotations
 
 import csv
+import math
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,8 @@ def router(cfg: dict) -> dict:
         out_of_roundness = _out_of_roundness(nominal_od, max_od, min_od)
     else:
         out_of_roundness = _required_ovality_fraction(settings)
+        if out_of_roundness >= 2.0:
+            raise ValueError("pipe_ovality ovality fraction must be less than 2 (min_OD = D (1 - O/2) > 0)")
         max_od = nominal_od * (1.0 + out_of_roundness / 2.0)
         min_od = nominal_od * (1.0 - out_of_roundness / 2.0)
 
@@ -65,7 +68,7 @@ def _out_of_roundness(nominal_od: float, max_od: float, min_od: float) -> float:
 def _required_ovality_fraction(settings: dict[str, Any]) -> float:
     for key in ("ovality_fraction", "out_of_roundness", "ovality"):
         if settings.get(key) is not None:
-            value = float(settings[key])
+            value = _number(settings[key], key)
             if value < 0.0:
                 raise ValueError(f"pipe_ovality {key} must be non-negative")
             return value
@@ -106,7 +109,7 @@ def _required_positive_float(settings: dict[str, Any], name: str) -> float:
     value = settings.get(name)
     if value is None:
         raise ValueError(f"pipe_ovality {name} is required")
-    value = float(value)
+    value = _number(value, name)
     if value <= 0.0:
         raise ValueError(f"pipe_ovality {name} must be positive")
     return value
@@ -120,7 +123,7 @@ def _optional_positive_float(
     value = settings.get(name)
     if value is None:
         return default
-    value = float(value)
+    value = _number(value, name)
     if value <= 0.0:
         raise ValueError(f"pipe_ovality {name} must be positive")
     return value
@@ -130,7 +133,20 @@ def _optional_float(settings: dict[str, Any], name: str) -> float | None:
     value = settings.get(name)
     if value is None:
         return None
-    return float(value)
+    return _number(value, name)
+
+
+def _number(value: Any, name: str) -> float:
+    """Return a finite float; refuse booleans, text, NaN, infinity and overflow."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"pipe_ovality {name} must be a finite number")
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"pipe_ovality {name} must be a finite number") from exc
+    if not math.isfinite(number):
+        raise ValueError(f"pipe_ovality {name} must be a finite number")
+    return number
 
 
 def _display_path(path: Path) -> str:

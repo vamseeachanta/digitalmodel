@@ -1,0 +1,1 @@
+- Criterion-operator coverage register: `solvers/openfoam/validation` is enumerated (11 modules, all gaps, follow-up issues #8261, #8262, #8265, #8266, #8268, #8272, #8276, #8279, #8282, #8283, #8286); modules that only compute an error or record a tolerance are excluded on reading (#6960).

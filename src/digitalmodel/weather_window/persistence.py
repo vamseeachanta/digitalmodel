@@ -29,11 +29,27 @@ Step 2: ``C = Gamma(1 + 1/k)^k``, ``A = 35/sqrt(C)`` [h], ``beta = 0.6 C^0.287``
 ``P(tau_calm < x tau_l) = 1 - exp(-C_l x^alpha_l)``. Mean storm duration from
 the identity ``tau_g = tau_l (1 - P)/P`` (not shown in the workbook).
 
-Reference: Kuwashima, S. and Hogben, N. (1986), "The estimation of
-persistence statistics from cumulative probabilities of wave height",
-National Maritime Institute report. Unconfirmed: the constants 35, 0.6,
-0.287, 0.267 and 0.4 and the report number have not been checked against the
-paper. No OrcaFlex or pandas dependency.
+References: Kuwashima, S. and Hogben, N. (1984), "The estimation of
+persistence statistics from cumulative probabilities of wave height", NMI
+report R183; and (1986), "The estimation of wave height and wind speed
+persistence statistics from cumulative probability distributions", Coastal
+Engineering 9, pp. 563-590. Neither primary source has been read.
+
+Secondary restatement: Kato, H. and Nobuoka, H. (1996), "Estimation of
+persistence statistics of the waves observed on Japanese coast in the light of
+recent studies", Proc. 25th ICCE, Chapter 63, pp. 794-807 (open access,
+icce-ojs-tamu.tdl.org article 5267). It agrees with this port on Eqs. (1) and
+(5) (``tau_g = A (-ln Q)^-beta``, ``tau_l = tau_g (1 - Q)/Q``, Q the
+exceedance probability), Eqs. (6)-(8) (duration Weibull, ``0.267 gamma
+(h_t/h_bar)^(+/-0.4)``, ``C = Gamma(1 + 1/alpha)^alpha``). It differs on Eqs.
+(4a,b), p. 795: ``A = 35 gamma^-0.5`` and ``beta = 0.6 gamma^0.287`` with
+``gamma`` the Weibull shape, where the workbook uses ``C = Gamma(1 + 1/k)^k``
+in place of ``gamma``. ``basis="workbook"`` (default, the golden cases) keeps
+the workbook form; ``basis="shape"`` gives the restated form. Which one the
+1986 paper prints is not established; the primary paper is needed. At golden
+case 1 the shape basis gives 2.824 days against 4.465 days (ratio 0.633);
+:func:`kh_constant_basis_spread` reports the pair. No OrcaFlex or pandas
+dependency.
 """
 
 from __future__ import annotations
@@ -47,6 +63,7 @@ __all__ = [
     "hs_persistence",
     "kh_calm_duration_cdf",
     "kh_coefficients",
+    "kh_constant_basis_spread",
     "kh_duration_shapes",
     "kh_mean_calm_duration",
     "kh_mean_calm_duration_from_p",
@@ -62,6 +79,9 @@ _COV_POLY = (0.767366, 0.53138, -0.335115, 0.00432, 0.032051)
 #: Workbook tolerance on the signed CoV check.
 COV_TOL = 0.05
 _HOURS = {"hours": 1.0, "days": 24.0}
+#: Constant bases for A and beta: the workbook's C, or the Weibull shape gamma
+#: (Kato and Nobuoka 1996, Eqs. 4a,b).
+BASES = ("workbook", "shape")
 
 
 def _finite(name: str, value: float) -> float:
@@ -156,30 +176,51 @@ def weibull_from_binned_histogram(
     return k, lam, mean, bool(cov_ok)
 
 
-def kh_coefficients(k: float) -> tuple[float, float, float]:
-    """Kuwashima-Hogben ``(C, A_h, beta)``: ``Gamma(1+1/k)^k``, ``35/sqrt(C)`` [h], ``0.6 C^0.287``."""
+def kh_coefficients(k: float, basis: str = "workbook") -> tuple[float, float, float]:
+    """Kuwashima-Hogben ``(C, A_h, beta)`` with ``C = Gamma(1+1/k)^k``.
+
+    ``basis="workbook"``: ``A = 35/sqrt(C)`` [h], ``beta = 0.6 C^0.287``.
+    ``basis="shape"``: ``A = 35 k^-0.5`` [h], ``beta = 0.6 k^0.287``
+    (Kato and Nobuoka 1996, Eqs. 4a,b). See the module docstring.
+    """
     k = _positive("k", k)
+    if basis not in BASES:
+        raise ValueError(f"basis must be one of {BASES}, got {basis!r}")
     c = math.gamma(1.0 + 1.0 / k) ** k
-    return c, 35.0 / math.sqrt(c), 0.6 * c**0.287
+    g = c if basis == "workbook" else k
+    return c, 35.0 / math.sqrt(g), 0.6 * g**0.287
 
 
-def kh_mean_calm_duration_from_p(k: float, p: float, unit: str = "days") -> float:
+def kh_mean_calm_duration_from_p(k: float, p: float, unit: str = "days", basis: str = "workbook") -> float:
     """Mean calm duration ``P/(1-P) A (-ln(1-P))^(-beta)`` for non-exceedance ``P``."""
     p = _open_p(p)
     div = _divisor(unit)
-    _, a, beta = kh_coefficients(k)
+    _, a, beta = kh_coefficients(k, basis)
     return p / (1.0 - p) * a * (-math.log1p(-p)) ** (-beta) / div
 
 
-def kh_mean_calm_duration(k: float, lam: float, h_t: float, unit: str = "days") -> float:
+def kh_mean_calm_duration(k: float, lam: float, h_t: float, unit: str = "days", basis: str = "workbook") -> float:
     """Mean duration of a calm spell with Hs below ``h_t`` [m]."""
-    return kh_mean_calm_duration_from_p(k, weibull_cdf(h_t, k, lam), unit)
+    return kh_mean_calm_duration_from_p(k, weibull_cdf(h_t, k, lam), unit, basis)
 
 
-def kh_mean_storm_duration(k: float, lam: float, h_t: float, unit: str = "days") -> float:
+def kh_mean_storm_duration(k: float, lam: float, h_t: float, unit: str = "days", basis: str = "workbook") -> float:
     """Mean duration above ``h_t``: ``tau_l (1 - P)/P`` (identity; not in the workbook)."""
     p = _open_p(weibull_cdf(h_t, k, lam))
-    return kh_mean_calm_duration_from_p(k, p, unit) * (1.0 - p) / p
+    return kh_mean_calm_duration_from_p(k, p, unit, basis) * (1.0 - p) / p
+
+
+def kh_constant_basis_spread(k: float, lam: float, h_t: float) -> dict:
+    """Mean calm duration [days] on both constant bases and their ratio (shape / workbook)."""
+    p = _open_p(weibull_cdf(h_t, k, lam))
+    tau = {b: kh_mean_calm_duration_from_p(k, p, "days", b) for b in BASES}
+    return {
+        "P_below": p,
+        "tau_calm_mean_days": tau,
+        "ratio_shape_over_workbook": tau["shape"] / tau["workbook"],
+        "reference": "workbook: C-based A and beta; shape: Kato and Nobuoka (1996) Eqs. 4a,b; "
+        "the 1986 primary form is not established",
+    }
 
 
 @dataclass(frozen=True)
