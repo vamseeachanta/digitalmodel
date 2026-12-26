@@ -1,0 +1,1 @@
+- Fatigue applications now check S-N and load inputs, preserve fractional mean stress corrections, and accumulate configuration damage per strut. Damage exports give the value per cycle at each range and scale labels preserve decimal hundredths.

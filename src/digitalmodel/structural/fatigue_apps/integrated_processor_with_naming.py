@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import Dict, List, Tuple, Optional
 from dataclasses import dataclass, replace
 
+from digitalmodel.common.validate import non_negative_values
+from .integrated_processor import _overall_life, _validate_condition, TensionToStressConverter
 from .strut_foundation_processor import ProductionDataHandler, LoadScaler, FatigueCondition, SeaState
 from .rainflow_counter import RainflowCounter
 from .fatigue_damage_calculator import FatigueDamageCalculator, SNCurveParameters
@@ -23,6 +25,7 @@ logger = logging.getLogger(__name__)
 
 def _strut_summary(df_results: pd.DataFrame) -> pd.DataFrame:
     """Strut life is 1 / annual damage summed over its conditions (Miner sum)."""
+    non_negative_values("annual_damage", df_results["annual_damage"])
     summary = df_results.groupby('strut', as_index=False)['annual_damage'].sum()
     damage = summary['annual_damage'].to_numpy(dtype=float)
     with np.errstate(divide='ignore'):
@@ -43,7 +46,6 @@ class IntegratedFatigueProcessorWithNaming:
         self.rainflow_counter = RainflowCounter(gate_value=0.0001)
         
         # Create tension-to-stress converter
-        from .integrated_processor import TensionToStressConverter
         stress_table_path = Path("input/tension_range_to_stress_range_function.csv")
         if stress_table_path.exists():
             self.stress_converter = TensionToStressConverter(str(stress_table_path))
@@ -86,6 +88,7 @@ class IntegratedFatigueProcessorWithNaming:
         """
         Process a single condition (fatigue condition or sea state) with proper file naming
         """
+        _validate_condition(condition)
         # Get file namer for this configuration
         namer = self.namers[config_name]
         
@@ -148,7 +151,9 @@ class IntegratedFatigueProcessorWithNaming:
             df_damage = pd.DataFrame({
                 'Stress_Range_MPa': stress_ranges,
                 'Cycle_Count': cycle_counts,
-                'Damage_Per_Cycle': damage / np.sum(cycle_counts) if np.sum(cycle_counts) > 0 else 0,
+                'Damage_Per_Cycle': [
+                    1.0 / self.fatigue_calculator.cycles_to_failure(s) for s in stress_ranges
+                ],
                 'Total_Damage': damage,
                 'Weighted_Damage': weighted_damage,
                 'Annual_Damage': annual_damage,
@@ -354,16 +359,8 @@ class IntegratedFatigueProcessorWithNaming:
             overall_namer = self.namers['overall']
             overall_file = overall_namer.get_overall_summary_filename()
             
-            # Calculate weighted overall fatigue life
-            weighted_life = 0
-            for config_name, summary in config_summaries.items():
-                weight = summary['weight_pct'] / 100.0
-                min_life = summary['min_fatigue_life']
-                if min_life != float('inf'):
-                    weighted_life += weight / min_life
-            
-            overall_fatigue_life = 1 / weighted_life if weighted_life > 0 else float('inf')
-            
+            overall_fatigue_life = _overall_life(config_summaries)
+
             # Save overall summary
             overall_summary = pd.DataFrame([{
                 'Overall_Fatigue_Life_Years': overall_fatigue_life,
