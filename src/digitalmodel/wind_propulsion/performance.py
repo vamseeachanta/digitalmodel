@@ -52,6 +52,15 @@ KNOT_MPS_CIRC896 = 0.5144
 ETA_D_CIRC896 = 0.7
 
 
+def _finite(name: str, value: float, minimum: float | None = 0.0) -> float:
+    """Return ``value`` as float; refuse NaN, infinity and values below ``minimum``."""
+    x = float(value)
+    if not math.isfinite(x) or (minimum is not None and x < minimum):
+        bound = "" if minimum is None else f" and >= {minimum:g}"
+        raise ValueError(f"{name} must be finite{bound}, got {value!r}")
+    return x
+
+
 @dataclass(frozen=True)
 class HullResistance:
     """Calm-water total resistance [kN] against ship speed [m/s]."""
@@ -61,6 +70,9 @@ class HullResistance:
     source: Source
 
     def __post_init__(self) -> None:
+        for i, (v, r) in enumerate(zip(self.speed_mps, self.resistance_kn)):
+            _finite(f"speed_mps[{i}]", v)
+            _finite(f"resistance_kn[{i}]", r)
         if len(self.speed_mps) < 2 or any(b <= a for a, b in zip(self.speed_mps, self.speed_mps[1:])):
             raise ValueError("speed_mps needs at least 2 strictly increasing points")
         if len(self.resistance_kn) != len(self.speed_mps):
@@ -145,6 +157,8 @@ class WindBin:
     probability: float
 
     def __post_init__(self) -> None:
+        _finite("tws10_mps", self.tws10_mps)
+        _finite("twa_deg", self.twa_deg, minimum=None)
         if self.tws10_mps < 0.0 or not 0.0 <= self.probability <= 1.0:
             raise ValueError("tws10_mps must be >= 0 and probability in [0, 1]")
 
@@ -220,6 +234,10 @@ def route_saving(
         bins.append(BinSaving(b.tws10_mps, b.twa_deg, b.probability, t_kn,
                               f.side_force_n / 1000.0, f.heel_moment_nm / 1000.0, drive_kw, saving))
     fuel = None
+    if hours is not None:
+        _finite("hours", hours)
+    if sfoc_g_per_kwh is not None:
+        _finite("sfoc_g_per_kwh", sfoc_g_per_kwh)
     if hours is not None and sfoc_g_per_kwh is not None:
         fuel = expected * hours * sfoc_g_per_kwh / 1e6
     return RouteSaving(ship_speed_mps, p_req, expected, expected / p_req if p_req else 0.0,
@@ -309,6 +327,10 @@ def available_effective_power(
     """
     if not cells:
         raise ValueError("cells must be non-empty")
+    if _finite("v_ref_kn", v_ref_kn) <= 0.0:
+        raise ValueError(f"v_ref_kn must be > 0, got {v_ref_kn!r}")
+    if not 0.0 < _finite("eta_d", eta_d) <= 1.0:
+        raise ValueError(f"eta_d must be in (0, 1], got {eta_d!r}")
     ordered = sorted(cells, key=lambda c: c.force_kn, reverse=True)
     cum = 0.0
     q = 0
