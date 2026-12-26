@@ -310,3 +310,13 @@ def test_channel_friction_against_rectangular_duct_series():
     series = sum(math.tanh(5 * n * math.pi) / n**5 for n in range(1, 500, 2))
     exact = 24 / (1.1**2 * (1 - 19.2 * series / math.pi**5))
     assert load().channel_flow(1.)["f_re"] == pytest.approx(exact, rel=.0004)
+
+
+def test_verdict_rejects_stale_grid_uncertainty():
+    rd = load_reduce()
+    record = json.loads((CASE / "results.json").read_text(encoding="utf-8"))
+    grid = record["grid_study"]
+    for ref in grid["resolved"].values():
+        ref["dp_ports_pa"]["gci_fine_pct"] = 0.
+    verdict, _ = rd.judge(record["porous_against_resolved"], grid, [1., 1.5, 2.], 5.)
+    assert verdict == {"r_heater_mean_k_w": True, "dp_ports_pa": None}

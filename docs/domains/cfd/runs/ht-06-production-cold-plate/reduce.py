@@ -143,19 +143,25 @@ def study(runs, model, flow, key):
     picked = [r for r in runs if r["model"] == model and mc.finite(r["flow_l_min"])
               and r["flow_l_min"] == flow and r.get("finished", True) is True]
     pick = {r["grid"]: r[key] for r in picked}
-    if (not mc.finite(flow) or flow <= 0 or len(picked) != len(pick)
-            or not all(mc.finite(v) and v > 0 for v in pick.values())):
+    if not mc.finite(flow) or flow <= 0 or len(picked) != len(pick):
         return None
     if not all(g in pick for g in GRIDS):
         return None
+    return grid_metrics([pick[x] for x in GRIDS])
+
+
+def grid_metrics(vals):
+    """Compute the uncertainty from a complete coarse-to-fine triplet."""
+    if not (isinstance(vals, (list, tuple)) and len(vals) == len(GRIDS)
+            and all(mc.finite(v) and v > 0 for v in vals)):
+        return None
     try:
-        g = grid_convergence([H[x] for x in GRIDS[::-1]], [pick[x] for x in GRIDS[::-1]])
+        g = grid_convergence([H[x] for x in GRIDS[::-1]], vals[::-1])
     except GridConvergenceError as e:
-        vals = [pick[x] for x in GRIDS]
         return {"state": f"no order: {e}", "values": vals,
-                "half_range_pct": 100 * float(np.ptp(vals)) / 2 / abs(pick["fine"])}
+                "half_range_pct": 50 * float(np.ptp(vals)) / abs(vals[-1])}
     return {"state": "oscillatory" if g.oscillatory else "monotonic", "order": g.p, "extrapolated": g.f_ext,
-            "gci_fine_pct": g.gci_fine_pct, "values": [pick[x] for x in GRIDS],
+            "gci_fine_pct": g.gci_fine_pct, "values": vals,
             "asymptotic_ratio": g.asymptotic_ratio}
 
 
@@ -211,15 +217,15 @@ def judge(compare, grid, flows, lim):
             entry = (references.get(q) or {}).get(k)
             u = uncertainty_pct(entry)
             vals = entry.get("values") if isinstance(entry, dict) else None
-            if not (mc.finite(lim) and lim >= 0 and mc.finite(error) and math.isfinite(u)
-                    and isinstance(vals, (list, tuple)) and len(vals) == len(GRIDS)
-                    and all(mc.finite(v) and v > 0 for v in vals)):
+            metrics = grid_metrics(vals)
+            if not (mc.finite(lim) and lim >= 0 and mc.finite(error) and math.isfinite(u) and metrics):
                 states.append((None, f"{q} L/min: inputs incomplete, invalid or not finite"))
                 continue
-            if f"{k}_resolved" in c or f"{k}_porous" in c:
+            if "resolved_grid" in c or "porous_grid" in c or f"{k}_resolved" in c or f"{k}_porous" in c:
                 a, b = c.get(f"{k}_resolved"), c.get(f"{k}_porous")
                 if not (mc.finite(a) and a == vals[-1] and mc.finite(b) and b > 0
-                        and math.isclose(error, 100 * (b / a - 1), abs_tol=1e-12)):
+                        and math.isclose(error, 100 * (b / a - 1), abs_tol=1e-12)
+                        and math.isclose(u, uncertainty_pct(metrics), abs_tol=1e-12)):
                     states.append((None, f"{q} L/min: inconsistent comparison"))
                     continue
             e = abs(float(error))
