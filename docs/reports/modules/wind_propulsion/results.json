@@ -10,11 +10,26 @@
     "q": 2
   },
   "circ896_matrix": {
+    "boundary_cell": {
+      "force_kn": 17.58758583191,
+      "probability": 0.0017,
+      "twa_deg": 135.0,
+      "tws10_mps": 5.5
+    },
     "cells": 1872,
     "feff_peff_kw": 554.5370132902,
+    "next_cell": {
+      "force_kn": 17.58758583191,
+      "probability": 0.0015,
+      "twa_deg": 225.0,
+      "tws10_mps": 5.5
+    },
     "probability_total": 0.996,
     "probability_used": 0.5014,
-    "q": 1049
+    "q": 1049,
+    "resistance_cap_kn": 384.192,
+    "sum_force_probability_kn": 31.53048874491,
+    "tie_swapped_feff_peff_kw": 554.696408604
   },
   "f1_refused": [
     "sail_forces aws = nan",

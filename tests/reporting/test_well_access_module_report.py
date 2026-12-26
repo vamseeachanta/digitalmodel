@@ -53,10 +53,11 @@ def assert_hand_values(data):
     assert dry["uptime"]["f_deferred"] == 0.0
     assert dry["uptime"]["field_uptime"] == pytest.approx(round(0.95 * (1 - f_int_dry), 4), **EXACT)
     assert data["uptime_delta"] == pytest.approx(0.9423 - 0.9235, abs=1e-12)
-    # H4 (open findings): a NaN or 1.5 multiplier and a misspelt key all realise every event.
-    assert data["f1_deferred_nan_multiplier"] == 0.0
-    assert data["f1_deferred_multiplier_1p5"] == 0.0
-    assert data["f1_deferred_misspelt_key"] == 0.0
+    # H4: F1 is fixed; a NaN or 1.5 multiplier and a misspelt key are refused by name.
+    assert data["f1_refusal_nan_multiplier"].startswith("access_multiplier['light_well_intervention']")
+    assert data["f1_refusal_multiplier_1p5"].endswith("got 1.5")
+    assert "light_well_interventions" in data["f1_refusal_misspelt_key"]
+    # H4 (open findings F2 and F3).
     assert data["f2_negative_duration_demand_days"] == pytest.approx(-24 * 8, **EXACT)
     assert data["f3_dry_tree_mob_days_shared_pools"] == pytest.approx(min(40, 20) * 20 + 6 * 30, **EXACT)
 

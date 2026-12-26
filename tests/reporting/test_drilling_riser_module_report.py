@@ -329,10 +329,10 @@ def test_report_records_revision_g_and_f15_f16():
     assert "<b>F16, open" not in text
 
 
-def test_report_records_revision_r_and_f46():
+def test_report_records_revision_s_and_f46():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
-    for marker in ("<b>F46, fixed (revision R).</b>", "<td>R</td>", "35.160 m",
-                   "before fix F46 (revision R)"):
+    for marker in ("<b>F46, fixed (revision S).</b>", "<td>S</td>", "35.160 m",
+                   "before fix F46 (revision S)"):
         assert marker in text
     # Table 8, 100 s row: escalate at the offset at t_now, not the 5.000 m start.
     assert "<td>100</td><td>115.163</td><td>-44.837</td><td>35.160</td><td>escalate</td>" in text
@@ -347,9 +347,12 @@ def test_each_finding_number_is_published_once():
     assert numbers, "no findings list found"
     duplicates = sorted({n for n in numbers if numbers.count(n) > 1}, key=int)
     assert duplicates == []
+    states = re.findall(r"<li><b>F\d+, (fixed|open)", text)
+    # The README words must match the published list: 37 fixed, 9 open.
+    assert (states.count("fixed"), states.count("open")) == (37, 9)
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
-    assert "thirty-five fixed defects" in readme
-    assert "F46) and eleven open findings" in readme
+    assert "thirty-seven fixed defects" in readme
+    assert "F46) and nine open findings" in readme
 
 
 def assert_damping_oracle(data):
@@ -675,7 +678,8 @@ def assert_operations_envelope_oracle(data):
     close(oe["shedding_foam_hz"], 0.2 * 0.5 / 1.2446)
     for key in ("f35_fractional_failed", "f35_nan_mud", "f36_nan_speed", "f36_boolean_diameter",
                 "f42_nan_length", "f42_boolean_length", "f42_nan_depth", "f42_negative_drill_floor",
-                "f43_budget_overflow"):
+                "f43_budget_overflow", "f44_thick_wall", "f44_nan_diameter", "f44_boolean_mass",
+                "f45_nan_depth", "f45_nan_ratio"):
         assert oe[key].startswith("ValueError:"), oe[key]
 
 
@@ -698,6 +702,13 @@ def test_report_records_revision_q_and_f35_f36_f42_f43():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<b>F35, fixed (revision Q).</b>", "<b>F36, fixed (revision Q).</b>",
                    "<b>F42, fixed (revision Q).</b>", "<b>F43, fixed (revision Q).</b>",
-                   "<b>F44, open (revision Q).</b>", "<b>F45, open (revision Q).</b>",
                    "Table 18.", "Revision Q: operations envelope", "<td>Q</td>"):
         assert marker in text
+
+
+def test_report_records_revision_r_and_f44_f45_fixed():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F44, fixed (revision R).</b>", "<b>F45, fixed (revision R).</b>",
+                   "<td>R</td>"):
+        assert marker in text
+    assert "F44, open" not in text and "F45, open" not in text
