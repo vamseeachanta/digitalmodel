@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "database": "scr_field_installations",
+  "units": {
+    "water_depth_ft": "ft (report primary value)",
+    "water_depth_m": "m (water_depth_ft x 0.3048)",
+    "nominal_size_in": "in, nominal size as the report states it; null where the report gives none"
+  },
+  "records": [
+    {
+      "id": "auger-tlp-export-scrs",
+      "status": "cited",
+      "citation_id": "mms-tar-572-auger",
+      "field": "Auger",
+      "host_type": "tlp",
+      "region": "gulf_of_mexico",
+      "area_block": "GB 426",
+      "water_depth_ft": 2860.0,
+      "water_depth_m": 871.728,
+      "riser_type": "export",
+      "service_fluid": null,
+      "nominal_size_in": 12.0,
+      "riser_count": null,
+      "top_termination": null,
+      "first_installed_year": 1994,
+      "gaps": {
+        "wall_thickness": "not established: the report gives no wall thickness",
+        "hang_off_angle": "not established: the report gives no hang-off angle",
+        "line_length_and_touchdown": "not established: the report gives no line length, hang-off position or touchdown soil",
+        "export_product": "not established: the report says export SCRs without naming oil or gas",
+        "riser_count": "not established: the report gives no number of SCRs",
+        "top_termination": "not established: the report names no top termination for the Auger SCRs"
+      }
+    },
+    {
+      "id": "independence-hub-production-scrs",
+      "status": "cited",
+      "citation_id": "mms-tar-572-independence-hub",
+      "field": "Independence Hub",
+      "host_type": "semisubmersible",
+      "region": "gulf_of_mexico",
+      "area_block": "MC 920",
+      "water_depth_ft": 8000.0,
+      "water_depth_m": 2438.4,
+      "riser_type": "production",
+      "service_fluid": "gas",
+      "nominal_size_in": null,
+      "riser_count": 7,
+      "top_termination": "flex_joint",
+      "first_installed_year": null,
+      "gaps": {
+        "wall_thickness": "not established: the report gives no wall thickness",
+        "hang_off_angle": "not established: the report gives no hang-off angle",
+        "line_length_and_touchdown": "not established: the report gives no line length, hang-off position or touchdown soil",
+        "nominal_size": "not established: the report gives no SCR size for Independence Hub",
+        "installation_year": "not established: the report gives no installation year"
+      }
+    }
+  ]
+}

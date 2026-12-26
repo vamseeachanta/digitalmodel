@@ -25,8 +25,10 @@ bolts. The step 2 hold-down bolt check of 2-2/5.13.3 sets its own loads: `M` and
 `V` are calculated from the loads of 2-2/5.1 with 3.75 times the vertical design
 load (2-2/7, 2-2/9 or 2-2/11), not from the `PF`-scaled reactions. The bolt load
 `Pb = 4M/(ND) - V/N` is then the step 2 bolt tension with `V` as a negative axial
-force, and its limit is on bolt tensile stress: `Pb` is at most the minimum
-specified ultimate tensile strength of the bolt times its tensile stress area.
+force, and its limit is on bolt tensile stress (`Pb` / area <= Fu, the minimum
+specified ultimate tensile strength of the bolt material). This spec takes the
+tensile stress area `As` (assumed, because 2-2/5.13.3 does not name the area), so
+`Pb` <= Fu As; on the nominal bolt area the limit would be about 1.3 times higher.
 
 Not yet established: the flange bolt shear capacity (2-2/5.11 refers to AISC or
 other recognized standards, not checked here), the pedestal factor of shipboard

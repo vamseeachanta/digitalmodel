@@ -115,8 +115,14 @@ class ControlTopology:
         Empty fault sets mean all nodes and links are enabled. Disabled nodes
         block every incident link; disabled links block only their own identity.
         Unknown disabled IDs raise ValueError rather than silently having no
-        effect. Faults are applied only to this query, never to the input graph.
+        effect. A bare string is refused, because iterating it would disable
+        one ID per character. Faults are applied only to this query, never to
+        the input graph.
         """
+        for value, field in ((disabled_nodes, "disabled_nodes"),
+                             (disabled_links, "disabled_links")):
+            if isinstance(value, (str, bytes)):
+                raise ValueError(f"{field} must be an iterable of IDs, not a string")
         node_ids = {node.id for node in self.nodes}
         link_ids = {link.id for link in self.links}
         blocked_nodes, blocked_links = set(disabled_nodes), set(disabled_links)

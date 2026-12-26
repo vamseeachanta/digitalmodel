@@ -5,7 +5,7 @@
 Chain spot values are recomputed from the coefficients the catalogue
 ``data/mooring_chain`` cites, for R4 studless 76 mm:
 - MBL = 0.0274 x 76^2 x (44 - 0.08 x 76) = 6,001.31 kN
-  (DNVGL-OS-E302, July 2018, Table 1, p. 30);
+  (DNV-OS-E302, October 2008, Ch.2 Sec.2 Table C1, p. 22);
 - EA = 85.4 x 76^2 = 493,270.4 kN and mass = 0.0199 x 76^2 = 114.9424 kg/m
   (Orcina OrcaFlex help "Chain", studless, by construction).
 The router mass 0.0219 d^2 kg/m is the modular generator's own stud-link value
@@ -14,12 +14,17 @@ Polyester 152 mm is not used: only seed sizes bridge; polyester 76 mm is
 MBL = 308e6 x 0.076^2 = 1,779.008 kN (MoorPy MoorProps_default.yaml).
 """
 
+import json
 import math
+import shutil
+from pathlib import Path
 
 import pytest
 
 from digitalmodel.data_systems import mooring_rope_cases as rope
 from digitalmodel.parametrics.case_spec import validate_case_spec
+
+CHAIN_DIRECTORY = Path(__file__).resolve().parents[2] / "data/mooring_chain"
 
 LAYOUT = {"n_legs": 3, "first_azimuth_deg": 0.0, "anchor_radius_m": 1200.0,
           "fairlead_radius_m": 40.0, "fairlead_z_m": -10.0}
@@ -46,9 +51,21 @@ def test_chain_segment_matches_the_cited_r4_studless_coefficients():
         100 * (0.0219 / 0.0199 - 1))
 
 
-def test_chain_without_a_cited_breaking_load_is_refused():
+def test_chain_without_a_cited_breaking_load_is_refused(tmp_path):
+    directory = tmp_path / "catalogue"
+    shutil.copytree(CHAIN_DIRECTORY, directory)
+    data = json.loads((directory / "data.json").read_text(encoding="utf-8"))
+    data["records"] = [r for r in data["records"]
+                       if (r["property"], r["grade"]) != ("breaking_load", "R3")]
+    (directory / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="not established"):
-        rope.chain_segment("R3", 76.0, "studless", length_m=150.0)
+        rope.chain_segment("R3", 76.0, "studless", length_m=150.0, directory=directory)
+
+
+def test_r3_chain_uses_the_table_c1_breaking_load():
+    # DNV-OS-E302 (Oct 2008) Table C1, p. 22: 0.0223 * 5776 * 37.92 = 4,884.28 kN.
+    seg = rope.chain_segment("R3", 76.0, "studless", length_m=150.0)
+    assert seg["properties"]["breaking_load_kn"] == pytest.approx(4884.278016)
 
 
 def test_orq_chain_is_refused_because_the_generator_has_no_orq_grade():

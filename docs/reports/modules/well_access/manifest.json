@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "70fe0db22fc5c8d51d397fd8a082f545db7a57824da7777451be646ed012a803",
     "changes.json": "be18d4317db06fff0eb1e8ccec23f13faab3e2827b92e3a5e76e7f75496892b0",
-    "index.html": "0dd77ba5f3b5a4bb42509b8b15e98f032f4929f128b30ff6e374dfe1be2af81f",
+    "index.html": "5ac0eb8e0f52ea7709293152e0eced4a68061d0f8a7df2a7b7b2c44e4bb6b9a6",
     "results.json": "b3cc01365d1361798e142a6528b0dbd0876e75313790732580e2f3b5a8008f6b"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -22,6 +22,6 @@
     "src/digitalmodel/well_access/resource_queue.py": "d238c765303afc593f3787a495afcafb7db7e9173ec55fdc74f332e122ab621a",
     "src/digitalmodel/well_access/uptime_rollup.py": "50294d6c1231cc399ef8c13908395c36c87f917bdb09542fbc108f1f08e36114",
     "tests/reporting/test_well_access_module_report.py": "ca55cb50bdccffcda5e66979445dd34887dc64389e86f73b1437261fd7262213",
-    "tests/well_access/test_well_access.py": "19de720d29b32246583eadaa52082659dfe22b566e8e34d76364b584a11244ea"
+    "tests/well_access/test_well_access.py": "52d92ea67c6bf6a52c819ad58783fbd8d9dd3b5cab304bed2faf9d570767299a"
   }
 }
