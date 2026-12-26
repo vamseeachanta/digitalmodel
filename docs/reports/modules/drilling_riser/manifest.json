@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "352b65de2a6764d53eef2fc12ebb125d35ab28b4db205467022d661d5bcb20c6",
     "changes.json": "7db9ae6e7646cd47cfc967d5a908988fdfa1300faaa9b14be7e0bdc13a9a55fc",
-    "index.html": "5ef8a982578475c7d6b3ecaa4dd9fbe9406841e325c7e5ad9495484663c4b3b2",
+    "index.html": "27b91896d982fd78a4636dbe651a547403b1291b85962fdaaa90f0dd3ef4dc71",
     "results.json": "6b27708574d509b48d17262bcf9174d2f85ec9af3c09741c51ed439eed1dda00"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -15,7 +15,7 @@
     "src/digitalmodel/drilling_riser/assembly.py": "340046c5322d0dda02bcdc4040c75b9e5394c4810022f165e0846e202edcaf9d",
     "src/digitalmodel/drilling_riser/conductor_capacity.py": "38fb226245aeefe46f2ed6d2dd711a281aeb8554cb0f53a55b2ae71eeee00a95",
     "src/digitalmodel/drilling_riser/conductor_response.py": "28fec021580dd320d824f6bc8dd77cd5a1395067f369b86372976dd4ff1817f4",
-    "src/digitalmodel/drilling_riser/damping.py": "a59299e3f195de50b6016202b5ab8c37b6c19b46ef528af7f22407abb426d243",
+    "src/digitalmodel/drilling_riser/damping.py": "352bfb8e481a31a75c8aa6e7699e717cce24e8b585e03095cdb10c4a3e73ec23",
     "src/digitalmodel/drilling_riser/drift_off.py": "6cb3471cbae9fde578669951dd6b3cd49bcac99f0fee14a675c83937d6e16832",
     "src/digitalmodel/drilling_riser/drift_off_config.yml": "7fc4015083ef04feeefe869962c292fbee4bc50360b0afe5feb2efaeb8ab1b89",
     "src/digitalmodel/drilling_riser/heave_response.py": "98bbf64bd584bbbdc4af01408d9fe2db51201ac61caa1c824c0cd02d68b13779",

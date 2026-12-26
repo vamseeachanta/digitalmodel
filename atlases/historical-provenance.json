@@ -14655,12 +14655,12 @@
       }
     },
     {
-      "manifest": "atlases/riser_fatigue/6136d4770fb8/manifest.yaml",
+      "manifest": "atlases/riser_fatigue/7c204ecf0181/manifest.yaml",
       "workflow_id": "riser-fatigue",
-      "recorded_code_version": "36b4c74a3",
+      "recorded_code_version": "cd009678d",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
-      "content_fingerprint": "6136d4770fb8c35af5653caa2538cbd2afd9f3ceae49daf5ebbc6649144cced5",
+      "content_fingerprint": "7c204ecf01818a87a43dae1945a258046a2e9084a62225c55aa222f5ec9c633a",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -14721,24 +14721,24 @@
         "src/digitalmodel/riser_fatigue/validation.py": "fe887a35be2542052d48f65d43379b7d78aadabc48261e2b5da57c715ec389b0",
         "src/digitalmodel/fatigue/sn_curves.py": "9c74185434bf486b2696ab7bd1bd18a430904ad46a00fa9f0c3aad2e6be8a43b",
         "src/digitalmodel/fatigue/c203_sn_tables.py": "c2986dc8b56ec8a0e018f0dbdb522c05a5d81ab9028a5cf1ad7c17798589df6e",
-        "src/digitalmodel/fatigue/damage.py": "d677f86ec6721213f48d344d6fa732d2f21dde20fa0f5f45a7db6adebdeb7891",
+        "src/digitalmodel/fatigue/damage.py": "8922ecb09f80fd647091ae9eef6ae407ed1b81389abbd13c28536f11c54ab666",
         "src/digitalmodel/fatigue/_deterministic.py": "3b3bc244f4bbb4d5464361326ac2ea19a980d6902636e6bcdadd91a75c32d374",
         "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
       },
       "artifacts": {
-        "atlases/riser_fatigue/6136d4770fb8/manifest.yaml": "8943374e62a502acddba6da3a8f941e8e72d6ae1d2032f9c79d3c1ca8def3599",
-        "atlases/riser_fatigue/6136d4770fb8/grid.parquet": "45b68ee6e779ce262cfe535fe0b9885cf25fc1d8ce479915b13acd35b68e1ffd",
-        "atlases/riser_fatigue/6136d4770fb8/surrogate.json": "2e448dc0797ce0a727ad9ca8bd0fb1773b7a45c53df1caf88a185955003440ed",
-        "atlases/riser_fatigue/6136d4770fb8/validation.json": "06494b9c48f41df4b53e3f17fac13f0f2698d604d56d556aaf89ea84d8ee2bd8"
+        "atlases/riser_fatigue/7c204ecf0181/manifest.yaml": "a88ee604a00f7280bcd341171aa5d9da1b1c8fb9907cabd84a8bb43f8efdb75b",
+        "atlases/riser_fatigue/7c204ecf0181/grid.parquet": "45b68ee6e779ce262cfe535fe0b9885cf25fc1d8ce479915b13acd35b68e1ffd",
+        "atlases/riser_fatigue/7c204ecf0181/surrogate.json": "e14a86c68b94eb3ae30ac773e635e007c0cd1b4ba820b791d6f627c6c0f0bae6",
+        "atlases/riser_fatigue/7c204ecf0181/validation.json": "06494b9c48f41df4b53e3f17fac13f0f2698d604d56d556aaf89ea84d8ee2bd8"
       }
     },
     {
-      "manifest": "atlases/mooring_fatigue/135025ac34b0/manifest.yaml",
+      "manifest": "atlases/mooring_fatigue/cf56387d1c72/manifest.yaml",
       "workflow_id": "mooring-fatigue",
-      "recorded_code_version": "36b4c74a3",
+      "recorded_code_version": "cd009678d",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
-      "content_fingerprint": "135025ac34b05c380010d89fccad368e43217a965ac7b08f3c205d325d940779",
+      "content_fingerprint": "cf56387d1c723389c17f0bc0979abcc049f705cd72371becf3d130744997ab20",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -14816,14 +14816,14 @@
         "src/digitalmodel/mooring_fatigue/curves.py": "ba71aa692fc9b01624f590f9c3374d46f7041591c48677fb0080a0e55533dd0e",
         "src/digitalmodel/fatigue/sn_curves.py": "9c74185434bf486b2696ab7bd1bd18a430904ad46a00fa9f0c3aad2e6be8a43b",
         "src/digitalmodel/fatigue/c203_sn_tables.py": "c2986dc8b56ec8a0e018f0dbdb522c05a5d81ab9028a5cf1ad7c17798589df6e",
-        "src/digitalmodel/fatigue/damage.py": "d677f86ec6721213f48d344d6fa732d2f21dde20fa0f5f45a7db6adebdeb7891",
+        "src/digitalmodel/fatigue/damage.py": "8922ecb09f80fd647091ae9eef6ae407ed1b81389abbd13c28536f11c54ab666",
         "src/digitalmodel/fatigue/_deterministic.py": "3b3bc244f4bbb4d5464361326ac2ea19a980d6902636e6bcdadd91a75c32d374"
       },
       "artifacts": {
-        "atlases/mooring_fatigue/135025ac34b0/manifest.yaml": "2cfd61844d15cefbe352288784d49187d9644c1b3c109d25f9d554c4e4be3cfe",
-        "atlases/mooring_fatigue/135025ac34b0/grid.parquet": "a9f1a467f26072998802281d66a9a8d500558a6a94a12a07c2b2f38b6d93e5eb",
-        "atlases/mooring_fatigue/135025ac34b0/surrogate.json": "e44b0041261182fdea26dc9f19a0c2a0623194e3756d7b0577e4b36829ebc91e",
-        "atlases/mooring_fatigue/135025ac34b0/validation.json": "0d8b382ad5bda9cf58af7fd9d553b1126dd33e29a806c25ae16489eff5c4dca0"
+        "atlases/mooring_fatigue/cf56387d1c72/manifest.yaml": "afb3c1cc9808e97ff1524e6fbce637b1aa07dda532e8594d9024a35b57f7abcb",
+        "atlases/mooring_fatigue/cf56387d1c72/grid.parquet": "a9f1a467f26072998802281d66a9a8d500558a6a94a12a07c2b2f38b6d93e5eb",
+        "atlases/mooring_fatigue/cf56387d1c72/surrogate.json": "0205f81391f867f346a18acb9d6276f9e31b3026a9555066c438dd7e944d57ad",
+        "atlases/mooring_fatigue/cf56387d1c72/validation.json": "0d8b382ad5bda9cf58af7fd9d553b1126dd33e29a806c25ae16489eff5c4dca0"
       }
     }
   ]

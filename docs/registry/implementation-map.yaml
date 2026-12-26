@@ -17970,26 +17970,26 @@ families:
     body_sha256: 413e35908b2a8e352c365026e58bd8e8c83dd56a56e7784164bd3d4e8efec62b
   - path: *a8bada9dc15
     symbol: miner_damage
-    line: 21
+    line: 22
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: fatigue/damage.py
-    file_sha256: d677f86ec6721213f48d344d6fa732d2f21dde20fa0f5f45a7db6adebdeb7891
+    file_sha256: 8922ecb09f80fd647091ae9eef6ae407ed1b81389abbd13c28536f11c54ab666
     body_sha256: ec884f5471ce52d5c06692f23734d51d1629abe32fee2a25a3d7df7eb2443790
   - path: *a8bada9dc15
     symbol: design_life_check
-    line: 181
+    line: 187
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: fatigue/damage.py
-    file_sha256: d677f86ec6721213f48d344d6fa732d2f21dde20fa0f5f45a7db6adebdeb7891
+    file_sha256: 8922ecb09f80fd647091ae9eef6ae407ed1b81389abbd13c28536f11c54ab666
     delegates_to: &aae8603f976
     - *aa1c7c319a5
-    body_sha256: 3acec2a12424320d4c3c0afa2cccc339995c57251f07c784af93648b8cd67a1c
+    body_sha256: 617e3a63aae7c33db24333663c4f24623c7e00a46134ba8f47ffffa7f6cfd778
   - path: &ab2868dd15a src/digitalmodel/fatigue/environmental_correction.py
     symbol: environment_correction
     line: 245
@@ -20504,28 +20504,28 @@ families:
     signals: *a799f0be845
     relation: test_helper
     module: tests
-    file_sha256: 6d1fcddc529d86632ca68aaa3f95c65e174af392e42dfb11f51bbb74926d1d57
+    file_sha256: 472914fc1053d33eba6fc02c48b0b79d06ee5d979ce17e008d6f9d7a4c877ef3
     delegates_to: *acdba0a9dfb
     body_sha256: eeb3545cecf139600ffe5bddc379100e02a67d6f8a7d991edbfd4c4ec373314c
   - path: *a97f4e54367
     symbol: TestThicknessCorrection.test_correction_above_ref
-    line: 168
+    line: 182
     kind: function
     what: *a7503bcdb06
     signals: *ae576e525ff
     relation: test_helper
     module: tests
-    file_sha256: 6d1fcddc529d86632ca68aaa3f95c65e174af392e42dfb11f51bbb74926d1d57
+    file_sha256: 472914fc1053d33eba6fc02c48b0b79d06ee5d979ce17e008d6f9d7a4c877ef3
     body_sha256: 9008a11fc1b8ea485a743be908fe434f649c57c5130420c2dfbedd474e139392
   - path: *a97f4e54367
     symbol: TestThicknessCorrection.test_correction_formula
-    line: 175
+    line: 189
     kind: function
     what: *a7503bcdb06
     signals: *ae576e525ff
     relation: test_helper
     module: tests
-    file_sha256: 6d1fcddc529d86632ca68aaa3f95c65e174af392e42dfb11f51bbb74926d1d57
+    file_sha256: 472914fc1053d33eba6fc02c48b0b79d06ee5d979ce17e008d6f9d7a4c877ef3
     body_sha256: 9ba7fa75ea7b4e04adb06573420df4ef6153e6a61de555fd9130ecbee480daeb
   - path: &a9fe9d7515c tests/fatigue/test_fatg.py
     symbol: TestAgainstTransliterationSweep.test_all_presets_and_curves
@@ -43799,7 +43799,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a8bada9dc15
   symbol: validate_histogram
-  line: 159
+  line: 160
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -50316,7 +50316,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a8bada9dc15
   symbol: _allowable_cycles
-  line: 128
+  line: 129
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -51303,7 +51303,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a8bada9dc15
   symbol: thickness_correction
-  line: 235
+  line: 244
   families:
   - *a71442a175b
   disposition: needs_review
