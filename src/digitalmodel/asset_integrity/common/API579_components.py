@@ -10,6 +10,7 @@ from ..custom.API579.plotContourf import plotContourf
 from ..custom.API579.customInputs import ExcelRead
 from ..custom.MaterialProperties import MaterialProperties
 from .data import AttributeDict
+from digitalmodel.common import validate
 from .pipe_components import PipeComponents
 
 from .DataFrame_To_Image import DataFrame_To_Image
@@ -1189,8 +1190,8 @@ class API579_components():
                     "Spatial integration only; edition-specific API 579 "
                     "procedure and pressure equations remain unqualified. "
                     "s uses index span + 1; Level 2 uses endpoint distance. "
-                    "Folias interpolation clamps outside the supplied table range; "
-                    "table coverage and source values require qualification."
+                    "A flaw parameter outside the supplied Folias table range "
+                    "is refused; table source values require qualification."
                 ),
                 "Mt, L2": min(MtL2),
                 "tavg": trd,
@@ -1218,18 +1219,75 @@ class API579_components():
             'Zero Corrosion Allowance']
         return max_pressure_based_on_thickness
 
-    def LMLMAWPrEvaluation(self, data, cfg, Level):
-        import numpy as np
+    @staticmethod
+    def _folias_table(cfg):
+        """Return the supplied cylindrical Folias table as checked arrays.
 
-        RSFa = data['RSFa']
+        Abscissae are finite and strictly increasing, factors finite and
+        positive, at least two pairs. Values are the caller's; none are
+        standards-derived constants.
+        """
+        table = cfg['API579Parameters']['FoliasFactor']
+        flaw = validate.non_negative_values(
+            "FoliasFactor FlawParameter", table['FlawParameter'])
+        mt = validate.finite_values(
+            "FoliasFactor Mt Cylindrical", table['Mt']['Cylindrical'])
+        if flaw.ndim != 1 or flaw.shape != mt.shape or flaw.size < 2:
+            raise ValueError(
+                "FoliasFactor FlawParameter and Mt Cylindrical must be paired "
+                "1-D lists of at least two entries, got {0} and {1}".format(
+                    flaw.shape, mt.shape))
+        if not np.all(np.diff(flaw) > 0):
+            raise ValueError("FoliasFactor FlawParameter must be strictly increasing")
+        if not np.all(mt > 0):
+            raise ValueError("FoliasFactor Mt Cylindrical must be positive")
+        return flaw, mt
+
+    def LMLMAWPrEvaluation(self, data, cfg, Level):
+        """Folias factor, RSF and reduced MAWP for one LML flaw parameter.
+
+        Accepted domain: ``Level`` is the integer 1 or 2 (NumPy integers
+        accepted, booleans refused); flaw parameter finite, >= 0 and inside
+        the supplied table's range (an edge within rel_tol 1e-9 counts as on
+        it; outside the range is refused, not clamped); ``Rt`` finite;
+        ``RSFa`` in (0, 1]; ``MAWP`` finite and positive. Level 2 also needs
+        ``AARatio`` finite and not below ``Rt``: a mean-wall ratio cannot be
+        below the minimum-wall ratio of the same flaw (equal within
+        rel_tol 1e-9 counts as equal).
+        """
+        if isinstance(Level, (bool, np.bool_)) or not isinstance(
+                Level, (int, np.integer)) or Level not in (1, 2):
+            raise ValueError("Level must be the integer 1 or 2, got {0!r}".format(Level))
+        flaw_parameter = validate.non_negative(
+            "LongitudinalFlawLengthParameter", data['LongitudinalFlawLengthParameter'])
+        Rt = validate.finite("Rt", data['Rt'])
+        RSFa = validate.in_range("RSFa", data['RSFa'], 0, 1, low_inclusive=False)
+        MAWP = validate.positive("MAWP", data['MAWP'])
+        if Level == 2:
+            AARatio = validate.finite("AARatio", data['AARatio'])
+            if AARatio < Rt and not math.isclose(AARatio, Rt, rel_tol=1e-9):
+                raise ValueError(
+                    "AARatio {0!r} is below Rt {1!r}: a mean-wall ratio cannot be "
+                    "below the minimum-wall ratio".format(AARatio, Rt))
+
         # API 579-1/ASME FFS-1, Fitness-For-Service (2016), Part 5,
         # Table 5.2, Folias Factor: use the caller-supplied cylindrical table.
         # Source values and edition coverage remain the caller's responsibility;
         # this interpolation adds no standards-derived constants.
-        Mt = np.interp(
-            data['LongitudinalFlawLengthParameter'],
-            cfg['API579Parameters']['FoliasFactor']['FlawParameter'],
-            cfg['API579Parameters']['FoliasFactor']['Mt']['Cylindrical'])
+        flaw_table, mt_table = self._folias_table(cfg)
+        low, high = float(flaw_table[0]), float(flaw_table[-1])
+        if math.isclose(flaw_parameter, low, rel_tol=1e-9, abs_tol=0.0):
+            flaw_parameter = low
+        elif math.isclose(flaw_parameter, high, rel_tol=1e-9):
+            flaw_parameter = high
+        if not low <= flaw_parameter <= high:
+            raise ValueError(
+                "LongitudinalFlawLengthParameter {0!r} is outside the supplied "
+                "Folias table range [{1}, {2}]; no factor is extrapolated".format(
+                    flaw_parameter, low, high))
+        Mt = float(np.interp(flaw_parameter, flaw_table, mt_table))
+        data = dict(data, LongitudinalFlawLengthParameter=flaw_parameter,
+                    Rt=Rt, RSFa=RSFa, MAWP=MAWP)
         if data['LongitudinalFlawLengthParameter'] <= 0.354:
             RtFloor = 0.2
         elif data['LongitudinalFlawLengthParameter'] <= 20:

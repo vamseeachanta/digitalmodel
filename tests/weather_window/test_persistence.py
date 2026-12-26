@@ -124,3 +124,51 @@ def test_rejects_non_contiguous_bins():
 def test_rejects_negative_probability():
     with pytest.raises(ValueError, match="probabilit"):
         ps.weibull_from_binned_histogram([0, 0.5, 1.0], [0.5, -0.1])
+
+
+# Shape-parameter basis, Kato and Nobuoka (1996), Proc. 25th ICCE, Chapter 63,
+# p. 795, Eqs. (4a,b): A = 35 gamma^-0.5 [h], beta = 0.6 gamma^0.287, gamma the
+# Weibull shape of Hs. Expected values from those closed forms (math only).
+# (k, lam, h_t, A_h, beta, tau_calm days)
+SHAPE = [
+    (1.8, 2.0, 2.5, 26.087459737497547, 0.7102552610605299, 2.8244009807896124),
+    (1.5, 1.2, 1.5, 28.577380332470412, 0.6740458540027287, 2.8936828867061943),
+    (2.2, 3.0, 4.0, 23.596995186213473, 0.7523614933142659, 3.4039625837633647),
+]
+
+
+@pytest.mark.parametrize("k, lam, h_t, a_h, beta, tau", SHAPE)
+def test_shape_basis_constants_and_calm_duration(k, lam, h_t, a_h, beta, tau):
+    c, a, b = ps.kh_coefficients(k, basis="shape")
+    assert c == pytest.approx(math.gamma(1.0 + 1.0 / k) ** k, rel=1e-12)
+    assert a == pytest.approx(a_h, rel=1e-12)
+    assert b == pytest.approx(beta, rel=1e-12)
+    assert ps.kh_mean_calm_duration(k, lam, h_t, basis="shape") == pytest.approx(tau, rel=1e-12)
+
+
+@pytest.mark.parametrize("row", KH)
+def test_workbook_basis_is_the_default(row):
+    k, lam, h_t = row[:3]
+    assert ps.kh_coefficients(k) == ps.kh_coefficients(k, basis="workbook")
+    assert ps.kh_mean_calm_duration(k, lam, h_t) == pytest.approx(row[8], rel=1e-6)
+
+
+def test_constant_basis_spread_case1():
+    s = ps.kh_constant_basis_spread(1.8, 2.0, 2.5)
+    assert s["tau_calm_mean_days"]["workbook"] == pytest.approx(4.46491738, rel=1e-6)
+    assert s["tau_calm_mean_days"]["shape"] == pytest.approx(2.8244009807896124, rel=1e-12)
+    assert s["ratio_shape_over_workbook"] == pytest.approx(2.8244009807896124 / 4.46491738, rel=1e-6)
+    assert s["P_below"] == pytest.approx(0.77559454, rel=1e-6)
+
+
+def test_shape_basis_storm_duration_identity():
+    k, lam, h_t = 1.8, 2.0, 2.5
+    p = ps.weibull_cdf(h_t, k, lam)
+    tau_g = ps.kh_mean_storm_duration(k, lam, h_t, unit="hours", basis="shape")
+    # Eq. (1): tau_g = A [-ln Q(>= h_t)]^-beta with Q = 1 - P
+    assert tau_g == pytest.approx(26.087459737497547 * (-math.log(1.0 - p)) ** -0.7102552610605299, rel=1e-12)
+
+
+def test_unknown_basis_rejected():
+    with pytest.raises(ValueError, match="basis"):
+        ps.kh_coefficients(1.8, basis="C")

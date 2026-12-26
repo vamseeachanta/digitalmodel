@@ -19,144 +19,249 @@
   "units": {
    "const": {
     "water_depth_ft": "ft (report primary value)",
-    "water_depth_m": "m (water_depth_ft x 0.3048)",
+    "water_depth_m": "m (water_depth_ft x 0.3048; paper rows: as printed)",
     "od_in": "in (report primary value)",
     "od_m": "m (od_in x 0.0254)",
     "wall_thickness_in": "in (report primary value)",
-    "wall_thickness_m": "m (wall_thickness_in x 0.0254)",
+    "wall_thickness_m": "m (wall_thickness_in x 0.0254; paper rows: wall_thickness_mm x 0.001)",
     "printed_si": "water_depth_m in m, od_mm and wall_thickness_mm in mm, as printed (rounded) beside the imperial values",
     "hang_off_angle_from_vertical_deg": "deg from vertical; null where the report gives none",
-    "internal_pressure_psi": "psi; null where the report gives none"
+    "internal_pressure_psi": "psi; null where the report gives none",
+    "kind": "row kind: absent for report rows (imperial primary); si_paper_design_basis for paper rows (SI as printed)",
+    "nominal_size_in": "in, nominal pipe size as printed; not an outer diameter",
+    "wall_thickness_mm": "mm, as printed (paper rows)",
+    "smys_mpa": "MPa, as printed (paper rows)",
+    "internal_design_pressure_ksi": "ksi, as printed (paper rows)",
+    "content_density_kg_m3": "kg/m3, as printed (paper rows)",
+    "flex_joint_stiffness_linear_kn_m_per_deg": "kN.m/deg, linear, as printed (paper rows)",
+    "azimuth_to_vessel_heading_deg": "deg from the vessel heading (paper rows)",
+    "design_life_years": "years (paper rows)"
    }
   },
   "records": {
    "type": "array",
    "minItems": 1,
    "items": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-     "id",
-     "status",
-     "citation_id",
-     "region",
-     "host_type",
-     "riser_type",
-     "service",
-     "water_depth_ft",
-     "water_depth_m",
-     "od_in",
-     "od_m",
-     "wall_thickness_in",
-     "wall_thickness_m",
-     "printed_si",
-     "hang_off_angle_from_vertical_deg",
-     "internal_pressure_psi"
-    ],
-    "properties": {
-     "id": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$"
-     },
-     "status": {
-      "enum": [
-       "cited",
-       "synthetic"
-      ]
-     },
-     "citation_id": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9_-]*$"
-     },
-     "region": {
-      "enum": [
-       "gulf_of_mexico",
-       "west_of_africa"
-      ]
-     },
-     "host_type": {
-      "enum": [
-       "semisubmersible",
-       "fpso",
-       "spar",
-       "tlp"
-      ]
-     },
-     "riser_type": {
-      "enum": [
-       "production",
-       "oil_export",
-       "gas_export",
-       "injection"
-      ]
-     },
-     "service": {
-      "enum": [
-       "sour",
-       "non_sour"
-      ]
-     },
-     "water_depth_ft": {
-      "$ref": "#/$defs/positive"
-     },
-     "water_depth_m": {
-      "$ref": "#/$defs/positive"
-     },
-     "od_in": {
-      "$ref": "#/$defs/positive"
-     },
-     "od_m": {
-      "$ref": "#/$defs/positive"
-     },
-     "wall_thickness_in": {
-      "$ref": "#/$defs/positive"
-     },
-     "wall_thickness_m": {
-      "$ref": "#/$defs/positive"
-     },
-     "printed_si": {
+    "oneOf": [
+     {
       "type": "object",
       "additionalProperties": false,
       "required": [
+       "id",
+       "status",
+       "citation_id",
+       "region",
+       "host_type",
+       "riser_type",
+       "service",
+       "water_depth_ft",
        "water_depth_m",
-       "od_mm",
-       "wall_thickness_mm"
+       "od_in",
+       "od_m",
+       "wall_thickness_in",
+       "wall_thickness_m",
+       "printed_si",
+       "hang_off_angle_from_vertical_deg",
+       "internal_pressure_psi"
       ],
       "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+       },
+       "status": {
+        "enum": [
+         "cited",
+         "synthetic"
+        ]
+       },
+       "citation_id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+       },
+       "region": {
+        "enum": [
+         "gulf_of_mexico",
+         "west_of_africa"
+        ]
+       },
+       "host_type": {
+        "enum": [
+         "semisubmersible",
+         "fpso",
+         "spar",
+         "tlp"
+        ]
+       },
+       "riser_type": {
+        "enum": [
+         "production",
+         "oil_export",
+         "gas_export",
+         "injection"
+        ]
+       },
+       "service": {
+        "enum": [
+         "sour",
+         "non_sour"
+        ]
+       },
+       "water_depth_ft": {
+        "$ref": "#/$defs/positive"
+       },
        "water_depth_m": {
         "$ref": "#/$defs/positive"
        },
-       "od_mm": {
+       "od_in": {
+        "$ref": "#/$defs/positive"
+       },
+       "od_m": {
+        "$ref": "#/$defs/positive"
+       },
+       "wall_thickness_in": {
+        "$ref": "#/$defs/positive"
+       },
+       "wall_thickness_m": {
+        "$ref": "#/$defs/positive"
+       },
+       "printed_si": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "water_depth_m",
+         "od_mm",
+         "wall_thickness_mm"
+        ],
+        "properties": {
+         "water_depth_m": {
+          "$ref": "#/$defs/positive"
+         },
+         "od_mm": {
+          "$ref": "#/$defs/positive"
+         },
+         "wall_thickness_mm": {
+          "$ref": "#/$defs/positive"
+         }
+        }
+       },
+       "hang_off_angle_from_vertical_deg": {
+        "anyOf": [
+         {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 90
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "internal_pressure_psi": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/positive"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "status",
+       "citation_id",
+       "kind",
+       "host_type",
+       "top_termination",
+       "azimuth_to_vessel_heading_deg",
+       "nominal_size_in",
+       "wall_thickness_mm",
+       "wall_thickness_m",
+       "smys_mpa",
+       "internal_design_pressure_ksi",
+       "content_density_kg_m3",
+       "hang_off_angle_from_vertical_deg",
+       "flex_joint_stiffness_linear_kn_m_per_deg",
+       "water_depth_m",
+       "design_life_years"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+       },
+       "status": {
+        "enum": [
+         "cited",
+         "synthetic"
+        ]
+       },
+       "citation_id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+       },
+       "kind": {
+        "const": "si_paper_design_basis"
+       },
+       "host_type": {
+        "enum": [
+         "semisubmersible",
+         "fpso",
+         "spar",
+         "tlp"
+        ]
+       },
+       "top_termination": {
+        "enum": [
+         "flex_joint"
+        ]
+       },
+       "azimuth_to_vessel_heading_deg": {
+        "type": "number",
+        "minimum": 0,
+        "exclusiveMaximum": 360
+       },
+       "nominal_size_in": {
         "$ref": "#/$defs/positive"
        },
        "wall_thickness_mm": {
         "$ref": "#/$defs/positive"
-       }
-      }
-     },
-     "hang_off_angle_from_vertical_deg": {
-      "anyOf": [
-       {
+       },
+       "wall_thickness_m": {
+        "$ref": "#/$defs/positive"
+       },
+       "smys_mpa": {
+        "$ref": "#/$defs/positive"
+       },
+       "internal_design_pressure_ksi": {
+        "$ref": "#/$defs/positive"
+       },
+       "content_density_kg_m3": {
+        "$ref": "#/$defs/positive"
+       },
+       "hang_off_angle_from_vertical_deg": {
         "type": "number",
         "exclusiveMinimum": 0,
         "exclusiveMaximum": 90
        },
-       {
-        "type": "null"
-       }
-      ]
-     },
-     "internal_pressure_psi": {
-      "anyOf": [
-       {
+       "flex_joint_stiffness_linear_kn_m_per_deg": {
         "$ref": "#/$defs/positive"
        },
-       {
-        "type": "null"
+       "water_depth_m": {
+        "$ref": "#/$defs/positive"
+       },
+       "design_life_years": {
+        "$ref": "#/$defs/positive"
        }
-      ]
+      }
      }
-    }
+    ]
    }
   }
  },

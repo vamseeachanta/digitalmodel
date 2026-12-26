@@ -39,12 +39,29 @@ def test_table_two_rows_are_consistent():
     assert tuple(totals) == rows["Total"]
 
 
-@pytest.mark.slow
-def test_table_two_matches_a_scan_of_the_tracked_tree(tmp_path):
-    subprocess.run([sys.executable, str(SCRIPT), "--output-dir", str(tmp_path)],
+def _git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+
+
+def inventory_at_commit(commit, output):
+    """Scan the named commit, not the working tree, so later files leave it fixed (#7637).
+
+    The name is in scripts/ci/fast_gate.py HISTORY_READERS: CI fetches main's history."""
+    if _git("cat-file", "-e", f"{commit}^{{commit}}").returncode:
+        if _git("rev-parse", "--is-shallow-repository").stdout.strip() == "true":
+            pytest.skip(f"shallow checkout without {commit}")
+        pytest.fail(f"DUPLICATE_SETS.md names {commit}, which is not a commit here")
+    subprocess.run([sys.executable, str(SCRIPT), "--ref", commit, "--output-dir", str(output)],
                    cwd=ROOT, check=True, capture_output=True)
-    counts = json.loads((tmp_path / "duplicate_counts.json").read_text(encoding="utf-8"))
+    return json.loads((output / "duplicate_counts.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.slow
+def test_table_two_matches_a_scan_of_the_named_commit(tmp_path):
     section, rows = _table_two()
+    named = re.findall(r"The tracked model tree at `([0-9a-f]{7,40})`", section)
+    assert len(named) == 1, named
+    counts = inventory_at_commit(named[0], tmp_path)
     for label, key in FAMILIES.items():
         family = counts["families"][key]
         assert rows[label] == (family["sets"], family["files"], family["redundant"]), label

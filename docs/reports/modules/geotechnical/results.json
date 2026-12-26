@@ -1,4 +1,66 @@
 {
+  "anchors": {
+    "drag": {
+      "soft_clay": {
+        "anchor_type": "stevpris_mk3",
+        "anchor_weight_kn": 44.482216152605,
+        "design_standard": "DNV-RP-E301",
+        "efficiency": 18.88103760403063,
+        "holding_capacity_kn": 839.8703958879537,
+        "notes": [],
+        "soil_type": "soft_clay",
+        "standard": "NAVFAC SP-2209-OCN"
+      },
+      "stiff_clay": {
+        "anchor_type": "stevpris_mk3",
+        "anchor_weight_kn": 44.482216152605,
+        "design_standard": "DNV-RP-E301",
+        "efficiency": 20.99022251794154,
+        "holding_capacity_kn": 933.6916151343523,
+        "notes": [],
+        "soil_type": "stiff_clay",
+        "standard": "NAVFAC SP-2209-OCN"
+      }
+    },
+    "fos": {
+      "actual_fos": 2.0817952214571984,
+      "passes": true,
+      "required_fos": 1.5
+    },
+    "inputs": {
+      "alpha": 0.65,
+      "demand_kn": 1000.0,
+      "diameter_m": 5.0,
+      "drag_anchor_type": "stevpris_mk3",
+      "drag_weight_kips": 10.0,
+      "length_m": 10.0,
+      "nc": 9.0,
+      "required_fos": 1.5,
+      "su_kpa": 10.0,
+      "wall_thickness_m": 0.04
+    },
+    "refusals": {
+      "caisson diameter 10**400": "ValueError: diameter_m must be finite and positive, got an integer too large for a float",
+      "caisson diameter 1e200": "ValueError: outer_friction_kn is not finite for these inputs (float overflow)",
+      "caisson su numpy True": "ValueError: su_kpa must be a number, not a boolean, got True",
+      "drag anchor weight 10**400": "ValueError: anchor_weight_kn must be finite and positive, got an integer too large for a float",
+      "drag anchor weight True": "ValueError: anchor_weight_kn must be a number, not a boolean, got True",
+      "drag anchor weight numpy True": "ValueError: anchor_weight_kn must be a number, not a boolean, got True",
+      "drag soil type ['soft_clay']": "ValueError: soil_type must be text, got list",
+      "fos 1e308 / 1e-300": "ValueError: capacity_kn / demand_kn is not finite for these inputs (float overflow)",
+      "fos capacity True": "ValueError: capacity_kn must be a number, not a boolean, got True",
+      "fos demand 10**400": "ValueError: demand_kn must be finite and positive, got an integer too large for a float"
+    },
+    "suction": {
+      "governing_mechanism": "wall_pullout",
+      "plug_uplift_capacity_kn": 2788.1634800609418,
+      "reverse_end_bearing_kn": 56.096278422499445,
+      "skin_friction_kn": 2025.698943034699,
+      "standard": "DNV-RP-E303",
+      "total_capacity_kn": 2081.7952214571983,
+      "wall_pullout_capacity_kn": 2081.7952214571983
+    }
+  },
   "axial_curves": {
     "clay_qz": {
       "displacements_m": [
@@ -584,6 +646,45 @@
       "pile length True (F23)": "ValueError: length must be a finite real number, got True"
     }
   },
+  "gravity_anchor": {
+    "base_friction_kn": 792.0755515204357,
+    "drained_factor_of_safety": 1.7304403807021473,
+    "front_resistance_kn": 59.99999999999996,
+    "horizontal_kn": 492.403876506104,
+    "inputs": {
+      "bearing_factor": 5.14,
+      "correction_factor": 1.0,
+      "effective_area_m2": 25.0,
+      "front_depth_m": 1.0,
+      "gamma_eff_kn_m3": 9.0,
+      "gravity_m_s2": 9.80665,
+      "line_angle_deg": 10.0,
+      "line_tension_kn": 500.0,
+      "mass_t": 200.0,
+      "phi_deg": 30.0,
+      "su_kpa": 10.0,
+      "volume_m3": 50.0,
+      "water_density_t_m3": 1.025,
+      "width_m": 5.0
+    },
+    "passive_coefficient": 2.9999999999999982,
+    "reaction_factor": 2.6666666666666647,
+    "refusals": {
+      "load -1": "ValueError: load must be > 0, got -1.0",
+      "load NaN": "ValueError: load must be finite, got nan",
+      "mass NaN": "ValueError: mass must be finite, got nan",
+      "phi_deg True": "ValueError: phi_deg must be a number, not a boolean, got True",
+      "submerged_weight_on_base numpy True": "ValueError: submerged_weight_on_base must be a number, not a boolean, got True",
+      "tension NaN": "ValueError: tension must be finite, got nan",
+      "undrained_shear_strength 10**400": "ValueError: undrained_shear_strength must be finite, got an integer too large for a float",
+      "undrained_shear_strength True": "ValueError: undrained_shear_strength must be a number, not a boolean, got True"
+    },
+    "submerged_weight_kn": 1458.7391874999998,
+    "undrained_bearing_kn": 1285.0,
+    "undrained_factor_of_safety": 0.5077133059428726,
+    "undrained_sliding_kn": 250.0,
+    "uplift_kn": 86.82408883346517
+  },
   "hec18": {
     "capped": {
       "froude_number": 0.5048187773461522,
@@ -660,6 +761,18 @@
       "kN/m2",
       "kN/m2"
     ],
+    "anchors": {
+      "alpha": 0.65,
+      "demand_kn": 1000.0,
+      "diameter_m": 5.0,
+      "drag_anchor_type": "stevpris_mk3",
+      "drag_weight_kips": 10.0,
+      "length_m": 10.0,
+      "nc": 9.0,
+      "required_fos": 1.5,
+      "su_kpa": 10.0,
+      "wall_thickness_m": 0.04
+    },
     "axial": {
       "annulus_bearing_kpa": 3000.0,
       "full_base_bearing_kpa": 2000.0,
@@ -871,6 +984,22 @@
       "coneResistance": -999.0,
       "porePressureU2": -999.0
     },
+    "gravity_anchor": {
+      "bearing_factor": 5.14,
+      "correction_factor": 1.0,
+      "effective_area_m2": 25.0,
+      "front_depth_m": 1.0,
+      "gamma_eff_kn_m3": 9.0,
+      "gravity_m_s2": 9.80665,
+      "line_angle_deg": 10.0,
+      "line_tension_kn": 500.0,
+      "mass_t": 200.0,
+      "phi_deg": 30.0,
+      "su_kpa": 10.0,
+      "volume_m3": 50.0,
+      "water_density_t_m3": 1.025,
+      "width_m": 5.0
+    },
     "hec18": {
       "capped": {
         "bed_condition": "clear_water",
@@ -884,6 +1013,107 @@
         "pile_diameter_m": 2.0,
         "water_depth_m": 10.0
       }
+    },
+    "lateral_soil_response": {
+      "extrapolated_depth_m": 12.0,
+      "fit": {
+        "c1_coefficients_per_deg_power": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "c2_coefficients_per_deg_power": [
+          2.0,
+          0.1,
+          0.0,
+          0.0
+        ],
+        "c3_coefficients_per_deg_power": [
+          10.0,
+          0.0,
+          0.01,
+          0.001
+        ],
+        "maximum_angle_deg": 40.0,
+        "minimum_angle_deg": 20.0
+      },
+      "friction_angles_deg": [
+        20.0,
+        30.0,
+        40.0
+      ],
+      "gamma_layer": {
+        "end_depth_m": 10.0,
+        "end_value_si": 11000.0,
+        "start_depth_m": 0.0,
+        "start_value_si": 9000.0
+      },
+      "inside_depths_m": [
+        0.0,
+        5.0,
+        10.0
+      ],
+      "layer": {
+        "end_depth_m": 10.0,
+        "end_value_si": 3000.0,
+        "start_depth_m": 0.0,
+        "start_value_si": 1000.0
+      },
+      "sand": {
+        "depth_m": 2.0,
+        "diameter_m": 1.0,
+        "friction_angle_deg": 30.0,
+        "subgrade_modulus_n_per_m3": 10000000.0
+      }
+    },
+    "lateral_soil_springs": {
+      "clay": {
+        "depth_m": 5.0,
+        "diameter_m": 1.0,
+        "effective_unit_weight_n_per_m3": 8000.0,
+        "empirical_j_one": 0.5,
+        "strain_at_half_strength_one": 0.01,
+        "undrained_strength_pa": 20000.0
+      },
+      "clay_cyclic": {
+        "ratios": [
+          1.0,
+          3.0,
+          9.0,
+          15.0,
+          20.0
+        ],
+        "tail_displacement_m": 1.0,
+        "tail_factor_one": 1.0
+      },
+      "clay_static": {
+        "ratios": [
+          1.0,
+          8.0
+        ],
+        "tail_displacement_m": 0.5,
+        "tail_factor_one": 1.0
+      },
+      "sand": {
+        "c1_one": 3.0,
+        "c2_one": 3.5,
+        "c3_one": 60.0,
+        "depth_m": 1.0,
+        "diameter_m": 1.0,
+        "effective_unit_weight_n_per_m3": 10000.0,
+        "subgrade_modulus_n_per_m3": 10000000.0
+      },
+      "sand_curve": {
+        "fractions": [
+          0.5,
+          1.0
+        ],
+        "tail_displacement_m": 0.05,
+        "tail_factor_one": 1.0,
+        "target_resistance_fraction_one": 0.9
+      },
+      "tributary_length_m": 2.0
     },
     "layers": [
       [
@@ -921,6 +1151,31 @@
         "rock_density_kg_m3": 2650.0,
         "water_density_kg_m3": 1025.0
       }
+    },
+    "liquefaction": {
+      "layers": [
+        {
+          "N1_60cs": 15.0,
+          "depth_m": 6.0,
+          "sigma_v_eff_kpa": 70.0,
+          "sigma_v_kpa": 110.0
+        },
+        {
+          "N1_60cs": 25.0,
+          "depth_m": 12.0,
+          "sigma_v_eff_kpa": 130.0,
+          "sigma_v_kpa": 220.0
+        },
+        {
+          "N1_60cs": 32.0,
+          "depth_m": 25.0,
+          "sigma_v_eff_kpa": 250.0,
+          "sigma_v_kpa": 460.0
+        }
+      ],
+      "magnitude": 7.0,
+      "pga_g": 0.25,
+      "required_factor_of_safety": 1.2
     },
     "mixed": [
       {
@@ -977,6 +1232,45 @@
       2.0,
       4.0
     ],
+    "py_family": {
+      "depths_m": [
+        2.0,
+        5.0,
+        10.0,
+        15.0
+      ],
+      "diameter_m": 1.0,
+      "displacements_m": [
+        0.0,
+        0.025,
+        0.05,
+        1.0
+      ],
+      "layers": [
+        {
+          "bottom_m": 5.0,
+          "effective_unit_weight_kn_m3": 6.0,
+          "eps50": 0.02,
+          "j": 0.5,
+          "source_row_ids": [
+            "synthetic-upper"
+          ],
+          "su_kpa": 20.0,
+          "top_m": 0.0
+        },
+        {
+          "bottom_m": 15.0,
+          "effective_unit_weight_kn_m3": 8.0,
+          "eps50": 0.01,
+          "j": 0.5,
+          "source_row_ids": [
+            "synthetic-lower"
+          ],
+          "su_kpa": 40.0,
+          "top_m": 5.0
+        }
+      ]
+    },
     "rigid_depths_m": {
       "load_depth_m": 1.0,
       "pivot_depth_m": 4.0,
@@ -1046,6 +1340,71 @@
       "Su": 50.0,
       "sigma_v": 100.0
     },
+    "slope_profile": {
+      "bottom_elevation_m": -10,
+      "circles": [
+        {
+          "radius_m": 20,
+          "x_m": 10,
+          "y_m": 15
+        }
+      ],
+      "ground_surface_m": [
+        [
+          0,
+          10
+        ],
+        [
+          10,
+          10
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          40,
+          0
+        ]
+      ],
+      "layers": [
+        {
+          "Su_kpa": 5,
+          "gamma_kn_m3": 18,
+          "reference_elevation_m": 10,
+          "saturated_unit_weight_kn_m3": 20,
+          "su_gradient_kpa_per_m": 1.5
+        },
+        {
+          "c_kpa": 2,
+          "phi_deg": 30,
+          "saturated_unit_weight_kn_m3": 21,
+          "top_boundary_m": [
+            [
+              0,
+              -2
+            ],
+            [
+              40,
+              -2
+            ]
+          ],
+          "unit_weight_kn_m3": 20
+        }
+      ],
+      "units": "SI",
+      "water_table_m": [
+        [
+          0,
+          -1
+        ],
+        [
+          40,
+          -1
+        ]
+      ],
+      "water_unit_weight_kn_m3": 9.81
+    },
     "soft_clay_py": {
       "cycles": 100.0,
       "depth_m": 5.0,
@@ -1067,7 +1426,382 @@
       "su_kpa": 20.0
     },
     "sweep_sigma_v": 100.0,
+    "tabulated_py": {
+      "displacement_ratios": [
+        0.0,
+        1.0,
+        3.0,
+        8.0,
+        15.0
+      ],
+      "evaluate_at_m": [
+        0.0,
+        0.025,
+        0.1,
+        -0.1,
+        0.5,
+        1.0,
+        -1.0
+      ],
+      "reference_displacement_m": 0.05,
+      "reference_resistance_kn_m": 200.0,
+      "resistance_ratios": [
+        0.0,
+        0.5,
+        0.72,
+        1.0,
+        0.6
+      ]
+    },
+    "tabulated_py_curves": {
+      "depth_m": 6.0,
+      "diameter_m": 1.0,
+      "evaluate_at_m": [
+        0.0,
+        0.01,
+        0.03,
+        0.125,
+        0.2
+      ],
+      "force_curve": {
+        "depth_m": 5.0,
+        "displacement_m": [
+          0.0,
+          0.01,
+          0.05,
+          0.2
+        ],
+        "force_n": [
+          0.0,
+          2000.0,
+          6000.0,
+          5000.0
+        ]
+      },
+      "force_to_round_n": 4001.0,
+      "integration_length_m": 2.0,
+      "line_resistance_n_per_m": 1500.0,
+      "pressure_curves": [
+        {
+          "depth_m": 5.0,
+          "displacement_m": [
+            0.0,
+            0.05,
+            0.2
+          ],
+          "pressure_pa": [
+            0.0,
+            3000.0,
+            2500.0
+          ]
+        },
+        {
+          "depth_m": 10.0,
+          "displacement_m": [
+            0.0,
+            0.05,
+            0.2
+          ],
+          "pressure_pa": [
+            0.0,
+            5000.0,
+            4000.0
+          ]
+        }
+      ],
+      "quantum_n": 500.0,
+      "sensitivity_ratio": 0.25,
+      "tributary_length_m": 2.0
+    },
     "wall_m": 0.025
+  },
+  "lateral_soil_response": {
+    "coefficients": [
+      {
+        "c1_one": 1.0,
+        "c2_one": 4.0,
+        "c3_one": 22.0,
+        "friction_angle_deg": 20.0
+      },
+      {
+        "c1_one": 1.0,
+        "c2_one": 5.0,
+        "c3_one": 46.0,
+        "friction_angle_deg": 30.0
+      },
+      {
+        "c1_one": 1.0,
+        "c2_one": 6.0,
+        "c3_one": 90.0,
+        "friction_angle_deg": 40.0
+      }
+    ],
+    "falling_at_15_m": 0.0,
+    "gamma_at_2_m": 9400.0,
+    "inputs": {
+      "extrapolated_depth_m": 12.0,
+      "fit": {
+        "c1_coefficients_per_deg_power": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "c2_coefficients_per_deg_power": [
+          2.0,
+          0.1,
+          0.0,
+          0.0
+        ],
+        "c3_coefficients_per_deg_power": [
+          10.0,
+          0.0,
+          0.01,
+          0.001
+        ],
+        "maximum_angle_deg": 40.0,
+        "minimum_angle_deg": 20.0
+      },
+      "friction_angles_deg": [
+        20.0,
+        30.0,
+        40.0
+      ],
+      "gamma_layer": {
+        "end_depth_m": 10.0,
+        "end_value_si": 11000.0,
+        "start_depth_m": 0.0,
+        "start_value_si": 9000.0
+      },
+      "inside_depths_m": [
+        0.0,
+        5.0,
+        10.0
+      ],
+      "layer": {
+        "end_depth_m": 10.0,
+        "end_value_si": 3000.0,
+        "start_depth_m": 0.0,
+        "start_value_si": 1000.0
+      },
+      "sand": {
+        "depth_m": 2.0,
+        "diameter_m": 1.0,
+        "friction_angle_deg": 30.0,
+        "subgrade_modulus_n_per_m3": 10000000.0
+      }
+    },
+    "interpolations": [
+      {
+        "depth_m": 0.0,
+        "value_si": 1000.0
+      },
+      {
+        "depth_m": 5.0,
+        "value_si": 2000.0
+      },
+      {
+        "depth_m": 10.0,
+        "value_si": 3000.0
+      },
+      {
+        "depth_m": 12.0,
+        "value_si": 3400.0
+      }
+    ],
+    "refusals": {
+      "depth 12 m without extrapolation": "ValueError: depth outside layer interval",
+      "falling layer extrapolated to 19 m": "ValueError: extrapolated value is negative (-800.0) at depth 19.0 m",
+      "fit angle domain 40 to 20 deg": "ValueError: angle domain must have positive width",
+      "fit coefficients as a list": "ValueError: each cubic fit requires an immutable four-coefficient tuple",
+      "friction angle 45 deg (outside 20 to 40)": "ValueError: friction angle outside the qualified fit domain",
+      "layer end value 10**400": "ValueError: quantities must be finite",
+      "layer end value [3000.0]": "ValueError: quantities must be real numbers",
+      "layer start value None": "ValueError: quantities must be real numbers",
+      "sand_coefficients_one with a coefficient tuple": "ValueError: fit must be a SandCoefficientFit",
+      "sand_coefficients_one with fit None": "ValueError: fit must be a SandCoefficientFit"
+    },
+    "sand_ultimate_n_per_m": 131600.0
+  },
+  "lateral_soil_springs": {
+    "clay_cyclic": [
+      {
+        "displacement_m": -1.0,
+        "force_n": -162000.0
+      },
+      {
+        "displacement_m": -0.5,
+        "force_n": -162000.0
+      },
+      {
+        "displacement_m": -0.375,
+        "force_n": -162000.0
+      },
+      {
+        "displacement_m": -0.225,
+        "force_n": -189000.0
+      },
+      {
+        "displacement_m": -0.07500000000000001,
+        "force_n": -216000.0
+      },
+      {
+        "displacement_m": -0.025,
+        "force_n": -150000.0
+      },
+      {
+        "displacement_m": 0.0,
+        "force_n": 0.0
+      },
+      {
+        "displacement_m": 0.025,
+        "force_n": 150000.0
+      },
+      {
+        "displacement_m": 0.07500000000000001,
+        "force_n": 216000.0
+      },
+      {
+        "displacement_m": 0.225,
+        "force_n": 189000.0
+      },
+      {
+        "displacement_m": 0.375,
+        "force_n": 162000.0
+      },
+      {
+        "displacement_m": 0.5,
+        "force_n": 162000.0
+      },
+      {
+        "displacement_m": 1.0,
+        "force_n": 162000.0
+      }
+    ],
+    "clay_static": [
+      {
+        "displacement_m": -0.5,
+        "force_n": -300000.0
+      },
+      {
+        "displacement_m": -0.2,
+        "force_n": -300000.0
+      },
+      {
+        "displacement_m": -0.025,
+        "force_n": -150000.0
+      },
+      {
+        "displacement_m": 0.0,
+        "force_n": 0.0
+      },
+      {
+        "displacement_m": 0.025,
+        "force_n": 150000.0
+      },
+      {
+        "displacement_m": 0.2,
+        "force_n": 300000.0
+      },
+      {
+        "displacement_m": 0.5,
+        "force_n": 300000.0
+      }
+    ],
+    "clay_transition_depth_m": 6.666666666666667,
+    "clay_ultimate_pressure_pa": 150000.0,
+    "fraction_at_ratio_27": 1.5,
+    "inputs": {
+      "clay": {
+        "depth_m": 5.0,
+        "diameter_m": 1.0,
+        "effective_unit_weight_n_per_m3": 8000.0,
+        "empirical_j_one": 0.5,
+        "strain_at_half_strength_one": 0.01,
+        "undrained_strength_pa": 20000.0
+      },
+      "clay_cyclic": {
+        "ratios": [
+          1.0,
+          3.0,
+          9.0,
+          15.0,
+          20.0
+        ],
+        "tail_displacement_m": 1.0,
+        "tail_factor_one": 1.0
+      },
+      "clay_static": {
+        "ratios": [
+          1.0,
+          8.0
+        ],
+        "tail_displacement_m": 0.5,
+        "tail_factor_one": 1.0
+      },
+      "sand": {
+        "c1_one": 3.0,
+        "c2_one": 3.5,
+        "c3_one": 60.0,
+        "depth_m": 1.0,
+        "diameter_m": 1.0,
+        "effective_unit_weight_n_per_m3": 10000.0,
+        "subgrade_modulus_n_per_m3": 10000000.0
+      },
+      "sand_curve": {
+        "fractions": [
+          0.5,
+          1.0
+        ],
+        "tail_displacement_m": 0.05,
+        "tail_factor_one": 1.0,
+        "target_resistance_fraction_one": 0.9
+      },
+      "tributary_length_m": 2.0
+    },
+    "refusals": {
+      "SpringPoint displacement 10**400": "ValueError: quantities must be finite",
+      "clay ratios 2.0": "ValueError: positive_displacement_ratios_one must be a list or tuple, got float",
+      "clay_spring_curve on a SandPoint": "ValueError: point must be a ClayPoint, got SandPoint",
+      "sand fractions None": "ValueError: displacement_fractions_one must be a list or tuple, got NoneType",
+      "sand target fraction 1.0": "ValueError: resistance fraction must be less than one",
+      "sand_spring_curve on a ClayPoint": "ValueError: point must be a SandPoint, got ClayPoint",
+      "static clay ratio 9 (beyond y/yc 8)": "ValueError: clay knots exceed the local model range",
+      "symmetric_spring_points positive_points None": "ValueError: positive_points must be a list or tuple, got NoneType",
+      "symmetric_spring_points with (y, F) tuples": "ValueError: positive_points must hold SpringPoint values",
+      "tail at the last knot": "ValueError: tail displacement must exceed the last knot",
+      "tail displacement 10**400": "ValueError: quantities must be finite"
+    },
+    "sand_static": [
+      {
+        "displacement_m": -0.05,
+        "force_n": -257400.0
+      },
+      {
+        "displacement_m": -0.02105273870104005,
+        "force_n": -257400.0
+      },
+      {
+        "displacement_m": -0.010526369350520025,
+        "force_n": -179261.6557941519
+      },
+      {
+        "displacement_m": 0.0,
+        "force_n": 0.0
+      },
+      {
+        "displacement_m": 0.010526369350520025,
+        "force_n": 179261.6557941519
+      },
+      {
+        "displacement_m": 0.02105273870104005,
+        "force_n": 257400.0
+      },
+      {
+        "displacement_m": 0.05,
+        "force_n": 257400.0
+      }
+    ]
   },
   "legacy_scour": {
     "inputs": {
@@ -1165,6 +1899,85 @@
         "thickness_m": 0.6
       }
     }
+  },
+  "liquefaction": {
+    "governing_depth_m": 6.0,
+    "governing_factor_of_safety": 0.7845718092655186,
+    "inputs": {
+      "layers": [
+        {
+          "N1_60cs": 15.0,
+          "depth_m": 6.0,
+          "sigma_v_eff_kpa": 70.0,
+          "sigma_v_kpa": 110.0
+        },
+        {
+          "N1_60cs": 25.0,
+          "depth_m": 12.0,
+          "sigma_v_eff_kpa": 130.0,
+          "sigma_v_kpa": 220.0
+        },
+        {
+          "N1_60cs": 32.0,
+          "depth_m": 25.0,
+          "sigma_v_eff_kpa": 250.0,
+          "sigma_v_kpa": 460.0
+        }
+      ],
+      "magnitude": 7.0,
+      "pga_g": 0.25,
+      "required_factor_of_safety": 1.2
+    },
+    "layers": [
+      {
+        "crr": 0.16005761445032698,
+        "crr75": 0.16005761445032698,
+        "csr": 0.24363624999999997,
+        "depth_m": 6.0,
+        "factor_of_safety": 0.7845718092655186,
+        "liquefies": true,
+        "msf": 1.1942582933128034,
+        "rd": 0.9541
+      },
+      {
+        "crr": 0.29187084384010553,
+        "crr75": 0.29187084384010553,
+        "csr": 0.23474,
+        "depth_m": 12.0,
+        "factor_of_safety": 1.4849159744068,
+        "liquefies": false,
+        "msf": 1.1942582933128034,
+        "rd": 0.8535999999999999
+      },
+      {
+        "crr": 2.0,
+        "crr75": 2.0,
+        "csr": 0.16265600000000002,
+        "depth_m": 25.0,
+        "factor_of_safety": 14.684466522142475,
+        "liquefies": false,
+        "msf": 1.1942582933128034,
+        "rd": 0.544
+      }
+    ],
+    "msf": 1.1942582933128034,
+    "rd_edges": {
+      "23.0": 0.5598999999999998,
+      "30.0": 0.504,
+      "9.15": 0.9300025
+    },
+    "refusals": {
+      "N1_60cs 10**400": "ValueError: n1_60cs must fit in a float, got an integer of 1329 bits",
+      "depth_m '6'": "ValueError: depth_m must be a real number, got '6'",
+      "layer without sigma_v_kpa": "ValueError: layer 0 is missing sigma_v_kpa, sigma_v_eff_kpa, N1_60cs",
+      "layers {'a': 1}": "ValueError: layers must be a non-empty list",
+      "magnitude NaN": "ValueError: magnitude must be finite, got nan",
+      "magnitude True": "ValueError: magnitude must be a real number, got True",
+      "required_factor_of_safety NaN": "ValueError: required_factor_of_safety must be finite, got nan",
+      "sigma_v_eff_kpa inf": "ValueError: sigma_v_eff_kpa must be finite, got inf"
+    },
+    "screening_status": "fail",
+    "standard": "Seed-Idriss simplified (Youd et al. 2001 / NCEER)"
   },
   "monopile_scour": {
     "general_scour": {
@@ -1448,6 +2261,106 @@
       "unit_friction_kpa": 141.4213562373095
     }
   ],
+  "py_family": {
+    "depths_m": [
+      2.0,
+      5.0,
+      10.0,
+      15.0
+    ],
+    "inputs": {
+      "depths_m": [
+        2.0,
+        5.0,
+        10.0,
+        15.0
+      ],
+      "diameter_m": 1.0,
+      "displacements_m": [
+        0.0,
+        0.025,
+        0.05,
+        1.0
+      ],
+      "layers": [
+        {
+          "bottom_m": 5.0,
+          "effective_unit_weight_kn_m3": 6.0,
+          "eps50": 0.02,
+          "j": 0.5,
+          "source_row_ids": [
+            "synthetic-upper"
+          ],
+          "su_kpa": 20.0,
+          "top_m": 0.0
+        },
+        {
+          "bottom_m": 15.0,
+          "effective_unit_weight_kn_m3": 8.0,
+          "eps50": 0.01,
+          "j": 0.5,
+          "source_row_ids": [
+            "synthetic-lower"
+          ],
+          "su_kpa": 40.0,
+          "top_m": 5.0
+        }
+      ]
+    },
+    "layer_indices": [
+      0,
+      1,
+      1,
+      1
+    ],
+    "refusals": {
+      "depths_m 5.0": "ValueError: depths_m must be a sequence",
+      "displacements_m 0.05": "ValueError: displacements_m must be a sequence",
+      "layers None": "ValueError: layers must be a sequence",
+      "layers ['layer']": "ValueError: layers must hold ClayLayer items",
+      "layers a single ClayLayer": "ValueError: layers must be a sequence"
+    },
+    "resistances_kn_m": [
+      [
+        0.0,
+        36.51022419526859,
+        46.0,
+        92.0
+      ],
+      [
+        0.0,
+        125.0,
+        157.49013123685916,
+        250.0
+      ],
+      [
+        0.0,
+        180.0,
+        226.78578898107716,
+        360.0
+      ],
+      [
+        0.0,
+        180.0,
+        226.78578898107716,
+        360.0
+      ]
+    ],
+    "source_row_ids": [
+      [
+        "synthetic-upper"
+      ],
+      [
+        "synthetic-lower"
+      ],
+      [
+        "synthetic-lower"
+      ],
+      [
+        "synthetic-lower"
+      ]
+    ]
+  },
   "sand_sweep": [
     {
       "bearing_limited": false,
@@ -1543,6 +2456,135 @@
       "sediment lighter than water": "ValueError: sediment_density_kg_m3 must exceed water_density_kg_m3"
     }
   },
+  "slope_profile": {
+    "inputs": {
+      "bottom_elevation_m": -10,
+      "circles": [
+        {
+          "radius_m": 20,
+          "x_m": 10,
+          "y_m": 15
+        }
+      ],
+      "ground_surface_m": [
+        [
+          0,
+          10
+        ],
+        [
+          10,
+          10
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          40,
+          0
+        ]
+      ],
+      "layers": [
+        {
+          "Su_kpa": 5,
+          "gamma_kn_m3": 18,
+          "reference_elevation_m": 10,
+          "saturated_unit_weight_kn_m3": 20,
+          "su_gradient_kpa_per_m": 1.5
+        },
+        {
+          "c_kpa": 2,
+          "phi_deg": 30,
+          "saturated_unit_weight_kn_m3": 21,
+          "top_boundary_m": [
+            [
+              0,
+              -2
+            ],
+            [
+              40,
+              -2
+            ]
+          ],
+          "unit_weight_kn_m3": 20
+        }
+      ],
+      "units": "SI",
+      "water_table_m": [
+        [
+          0,
+          -1
+        ],
+        [
+          40,
+          -1
+        ]
+      ],
+      "water_unit_weight_kn_m3": 9.81
+    },
+    "layers": [
+      {
+        "reference_elevation_m": 10.0,
+        "saturated_unit_weight_kn_m3": 20,
+        "su_gradient_kpa_per_m": 1.5,
+        "su_kpa": 5.0,
+        "top_boundary_m": [
+          [
+            0.0,
+            10.0
+          ],
+          [
+            10.0,
+            10.0
+          ],
+          [
+            20.0,
+            0.0
+          ],
+          [
+            40.0,
+            0.0
+          ]
+        ],
+        "unit_weight_kn_m3": 18.0
+      },
+      {
+        "c_kpa": 2.0,
+        "phi_deg": 30.0,
+        "saturated_unit_weight_kn_m3": 21,
+        "top_boundary_m": [
+          [
+            0.0,
+            -2.0
+          ],
+          [
+            40.0,
+            -2.0
+          ]
+        ],
+        "unit_weight_kn_m3": 20.0
+      }
+    ],
+    "lower_thickness_m": 8.0,
+    "numpy_int_bottom_m": -10.0,
+    "refusals": {
+      "bottom_elevation_m 10**400": "ValueError: bottom_elevation_m must be a finite number",
+      "bottom_elevation_m numpy.bool_(True)": "ValueError: bottom_elevation_m must be a finite number",
+      "circle ['x_m', 'y_m', 'radius_m']": "ValueError: circle needs x_m, y_m and radius_m",
+      "circles None": "ValueError: circles must be a sequence of mappings",
+      "layers None": "ValueError: layers must be a sequence of mappings",
+      "radius_m 10**400": "ValueError: radius_m must be a finite number",
+      "second layer 5": "ValueError: each layer must be a mapping",
+      "second layer ['unit_weight_kn_m3']": "ValueError: each layer must be a mapping"
+    },
+    "seismic_coefficient": 0.0,
+    "upper_thickness_at_vertices_m": [
+      12.0,
+      12.0,
+      2.0,
+      2.0
+    ]
+  },
   "soft_clay_py": {
     "cyclic": {
       "resistances_kn_m": [
@@ -1615,6 +2657,217 @@
       "ultimate_kn_m": 140.0,
       "y50_m": 0.05
     }
+  },
+  "tabulated_py": {
+    "displacements_m": [
+      0.0,
+      0.05,
+      0.15000000000000002,
+      0.4,
+      0.75
+    ],
+    "evaluations": [
+      {
+        "displacement_m": 0.0,
+        "resistance_kn_m": 0.0
+      },
+      {
+        "displacement_m": 0.025,
+        "resistance_kn_m": 50.0
+      },
+      {
+        "displacement_m": 0.1,
+        "resistance_kn_m": 122.0
+      },
+      {
+        "displacement_m": -0.1,
+        "resistance_kn_m": -122.0
+      },
+      {
+        "displacement_m": 0.5,
+        "resistance_kn_m": 177.14285714285714
+      },
+      {
+        "displacement_m": 1.0,
+        "resistance_kn_m": 120.0
+      },
+      {
+        "displacement_m": -1.0,
+        "resistance_kn_m": -120.0
+      }
+    ],
+    "inputs": {
+      "displacement_ratios": [
+        0.0,
+        1.0,
+        3.0,
+        8.0,
+        15.0
+      ],
+      "evaluate_at_m": [
+        0.0,
+        0.025,
+        0.1,
+        -0.1,
+        0.5,
+        1.0,
+        -1.0
+      ],
+      "reference_displacement_m": 0.05,
+      "reference_resistance_kn_m": 200.0,
+      "resistance_ratios": [
+        0.0,
+        0.5,
+        0.72,
+        1.0,
+        0.6
+      ]
+    },
+    "refusals": {
+      "displacement 1e-10 x 1e-320 (underflow)": "ValueError: scaled displacement underflows to zero",
+      "displacement_ratios 5.0": "ValueError: displacement_ratios must be an array of ratios",
+      "reference_displacement_m True": "ValueError: reference_displacement_m must be a positive finite number",
+      "reference_resistance_kn_m 10**400": "ValueError: reference_resistance_kn_m must be a positive finite number",
+      "resistance 1e-10 x 1e-320 (underflow)": "ValueError: scaled resistance underflows to zero",
+      "resistance 1e200 x 1e200 (overflow)": "ValueError: scaled resistance must be finite",
+      "resistance_ratios None": "ValueError: resistance_ratios must be an array of ratios",
+      "resistance_ratios not from the origin": "ValueError: curve must start at the origin"
+    },
+    "resistances_kn_m": [
+      0.0,
+      100.0,
+      144.0,
+      200.0,
+      120.0
+    ]
+  },
+  "tabulated_py_curves": {
+    "depth_pressure_pa": [
+      0.0,
+      3400.0,
+      2800.0
+    ],
+    "force_evaluations": [
+      {
+        "displacement_m": 0.0,
+        "force_n": 0.0
+      },
+      {
+        "displacement_m": 0.01,
+        "force_n": 2000.0
+      },
+      {
+        "displacement_m": 0.03,
+        "force_n": 3999.9999999999995
+      },
+      {
+        "displacement_m": 0.125,
+        "force_n": 5500.0
+      },
+      {
+        "displacement_m": 0.2,
+        "force_n": 5000.0
+      }
+    ],
+    "force_from_line_resistance_n": 3000.0,
+    "force_from_pressure_n": 4000.0,
+    "inputs": {
+      "depth_m": 6.0,
+      "diameter_m": 1.0,
+      "evaluate_at_m": [
+        0.0,
+        0.01,
+        0.03,
+        0.125,
+        0.2
+      ],
+      "force_curve": {
+        "depth_m": 5.0,
+        "displacement_m": [
+          0.0,
+          0.01,
+          0.05,
+          0.2
+        ],
+        "force_n": [
+          0.0,
+          2000.0,
+          6000.0,
+          5000.0
+        ]
+      },
+      "force_to_round_n": 4001.0,
+      "integration_length_m": 2.0,
+      "line_resistance_n_per_m": 1500.0,
+      "pressure_curves": [
+        {
+          "depth_m": 5.0,
+          "displacement_m": [
+            0.0,
+            0.05,
+            0.2
+          ],
+          "pressure_pa": [
+            0.0,
+            3000.0,
+            2500.0
+          ]
+        },
+        {
+          "depth_m": 10.0,
+          "displacement_m": [
+            0.0,
+            0.05,
+            0.2
+          ],
+          "pressure_pa": [
+            0.0,
+            5000.0,
+            4000.0
+          ]
+        }
+      ],
+      "quantum_n": 500.0,
+      "sensitivity_ratio": 0.25,
+      "tributary_length_m": 2.0
+    },
+    "pressure_from_force_pa": 1999.9999999999998,
+    "refusals": {
+      "ForceCurve displacement_m 5.0": "ValueError: displacement_m must be an array of numbers",
+      "ForceCurve force_n None": "ValueError: force_n must be an array of numbers",
+      "PressureCurve pressure_pa 1": "ValueError: pressure_pa must be an array of numbers",
+      "force_curve depth True": "ValueError: depth_m must be finite and >= 0.0",
+      "interpolate_depth curves None": "ValueError: curves must be an array of numbers",
+      "interpolate_depth with a number in the curves": "ValueError: each of curves must be a PressureCurve",
+      "interpolate_force at 0.3 m (outside the table)": "ValueError: interpolation coordinate is outside the supplied range",
+      "interpolate_force on a PressureCurve": "ValueError: curve must be a ForceCurve",
+      "pressure_from_force geometry None": "ValueError: geometry must be a SpringGeometry",
+      "symmetric spring without a (0, 0) origin": "ValueError: a symmetric spring requires an explicit (0, 0) origin",
+      "symmetric_spring_points geometry (1, 2)": "ValueError: geometry must be a SpringGeometry"
+    },
+    "rounded_force_n": 4500.0,
+    "springs": [
+      {
+        "displacement_m": -0.2,
+        "force_n": -7000.0
+      },
+      {
+        "displacement_m": -0.05,
+        "force_n": -8500.0
+      },
+      {
+        "displacement_m": 0.0,
+        "force_n": 0.0
+      },
+      {
+        "displacement_m": 0.05,
+        "force_n": 8500.0
+      },
+      {
+        "displacement_m": 0.2,
+        "force_n": 7000.0
+      }
+    ]
   },
   "worked": {
     "f1_negative_diameter": "ValueError: D must be finite and > 0, got -1.0",
