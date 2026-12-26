@@ -5,6 +5,7 @@ items 1-3; the inputs are synthetic.
 """
 import datetime
 import math
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -133,3 +134,53 @@ def test_one_pile_is_not_a_group(soil, extra):
     with pytest.raises(ValueError, match="at least 2"):
         pg.pile_group_capacity(1, 1, 1.0, 0.4, 100.0, soil, **extra)
     assert pg.pile_group_capacity(1, 2, 1.0, 0.4, 100.0, soil, **extra).n_piles == 2
+
+
+def test_strength_limit_uses_unrounded_ksf_conversion():
+    # 2 kip/ft², from 4.4482216152605 kN/kip and 0.3048 m/ft.
+    limit = float(Decimal("8.896443230521") / Decimal("0.3048") ** 2)
+    assert pg.clay_group_efficiency(1, 0.4, math.nextafter(limit, 0), False) == 0.65
+    assert pg.pile_group_capacity(**dict(CLAY_3X3, su_shaft_kpa=limit)).total_kn == 4500
+
+
+def test_float32_diameter_on_spacing_limit():
+    diameter = np.float32(0.4)
+    assert pg.pile_group_capacity(**dict(CLAY_3X3, pile_diameter_m=diameter)).total_kn == 2925
+    with pytest.raises(ValueError, match="spacing_m"):
+        pg.clay_group_efficiency(0.999999, diameter, 40, False)
+
+
+@pytest.mark.parametrize("count", [2**53 + 1, np.uint64(2**53 + 1)])
+def test_integer_count_is_not_rounded(count):
+    assert pg.pile_group_capacity(count, 1, 3, 1, 1, "sand").n_piles == 2**53 + 1
+
+
+def test_fractional_count_that_rounds_to_a_whole_float_is_refused():
+    with pytest.raises(ValueError, match="n_columns"):
+        pg.pile_group_capacity(2, Decimal("1.00000000000000001"), 3, 1, 1, "sand")
+
+
+@pytest.mark.parametrize("size", [1e308, 1e-200])
+def test_unrepresentable_block_resistance_is_refused(size):
+    with pytest.raises(ValueError, match="block"):
+        pg.block_failure_kn(size, size, size, 20, 20)
+
+
+@pytest.mark.parametrize("soil, extra", [
+    ("sand", {}),
+    ("clay", dict(embedded_length_m=15, su_shaft_kpa=40, su_base_kpa=60, cap_in_contact=False)),
+])
+def test_overflow_is_refused_even_when_the_block_would_govern(soil, extra):
+    with pytest.raises(ValueError, match="single_pile_kn"):
+        pg.pile_group_capacity(2, 3, 3, 1, 1e308, soil, **extra)
+
+
+def test_unrepresentable_group_count_is_refused():
+    with pytest.raises(ValueError, match="n_rows"):
+        pg.pile_group_capacity(10**200, 10**200, 3, 1, 1, "sand")
+
+
+def test_underflow_cannot_hide_the_toe_contribution():
+    # Eq. 7-36: shaft 4e-200 plus toe 9e-200 kN. B * Z alone underflows.
+    assert pg.block_failure_kn(1, 1e-200, 1e-200, 1, 1e200) == pytest.approx(
+        1.3e-199, rel=1e-12, abs=0)
