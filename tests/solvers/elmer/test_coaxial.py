@@ -3,6 +3,7 @@
 import datetime
 import math
 import sys
+from pathlib import Path
 from unittest.mock import Mock
 
 import numpy as np
@@ -289,3 +290,12 @@ def test_solver_refuses_a_partial_line_at_division_limits(saved_case, divisions)
     (saved_case / "line.dat").write_text("0.1 1 17.37\n")
     with pytest.raises(ValueError, match="line.dat"):
         solve_coaxial(*CASE, SIGMA, saved_case, mesh_size=0.1, divisions=divisions)
+
+
+def test_register_identifies_the_checked_elmer_source():
+    # The release-26.2.1 tag and the archive's PAX comment identify the same commit.
+    register = Path(__file__).resolve().parents[3] / "docs/integrations/open-source-cae-register.md"
+    note = next(line for line in register.read_text(encoding="utf-8").splitlines()
+                if line.startswith("Elmer FEM 26.2.1 spike"))
+    assert "a19504ac53ec222e3355e182b08f2ff280c2203a" in note
+    assert "2271444cabdc9ae6185df961d939359062d43b1940ac9a7463a2b8adf7e0009b" in note
