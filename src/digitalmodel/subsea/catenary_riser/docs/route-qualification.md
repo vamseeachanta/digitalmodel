@@ -18,6 +18,8 @@ qualify native exports, elasticity, bending, fatigue, current or dynamics.
 | DRAFT 2 | 2026-10-25 | Bind qualification observations to direct behavioral assertions and retain broader route gaps. |
 | DRAFT 3 | 2026-11-05 | Separate unqualified native conventions from analytical metadata and test the legacy simple-plot datum. |
 | DRAFT 4 | 2026-11-06 | Align the simple-plot axis label with its sea-level datum, state its angle-route input requirement and limit coverage claims to the tested inputs. |
+| DRAFT 5 | 2026-12-24 | Correct the legacy force dispatch without weight and record the completing sweep regression (#2756). |
+| DRAFT 6 | 2026-12-26 | State that the legacy wrapper also refuses a bad supplied value the selected route does not use (#2756). |
 
 ## Sources and applicability
 
@@ -61,7 +63,7 @@ and positive effective weight acts downward.
 | `simple_top_tension` | Same vertex; force governs span | Same | Same parameterised test |
 | `simple_span` | Same vertex; offset is suspended span, excluding any grounded tail | Same | Same parameterised test; `test_audit_regressions::test_geometry_inverse_and_exhaustion` |
 | `legacy_force` | Implied vertex; `d` is positive height; `F` is total top tension and `w` already N/m | No calculated angle; any supplied `q` is retained input when `F`, `w` and `d` are supplied | `test_route_qualification::test_legacy_vertex_overlap`, both legacy callers; retention and non-use of `q` checked by `test_legacy_force_metadata_does_not_promise_an_angle` |
-| `legacy_angle` | Implied vertex; `BendRadius=a`; `b=1/a` only on the force route | `q` from vertical | Same test, both legacy callers |
+| `legacy_angle` | Implied vertex; `BendRadius=a`; `b=1/a` only on the force route | `q` from vertical; a supplied `F` without `w` is retained input | Same test, both legacy callers; `test_legacy_force_without_weight_uses_the_angle_route` |
 | `lazy_wave_analyzer` | No coordinates returned | No angle returned | QUARANTINED; `test_lazy_wave_quarantine` |
 | `legacy_exports` | Export-specific origin/axes; no common global transformation qualified | NOT_EVALUATED | NOT_EVALUATED for units, force signs and phase as well; missing type data and native evidence |
 | `legacy_simple_plot` | X=0 at hang-off, positive toward touchdown; Y=0 at mean sea level, positive upward | No angle output; requires `legacy_angle` result with `BendRadius`; unmodified `legacy_force` output raises `KeyError` | `test_route_qualification::test_legacy_simple_plot_matches_modern_vertex_frame`; coordinate output and requested axis label; `test_generic_plot_uses_requested_datum_and_preserves_default` checks the plotting helper's axis label; `test_simple_plot_refuses_force_output_before_plotting` checks the input boundary |
@@ -162,7 +164,7 @@ assignment is not evidence that a reviewer has accepted or completed the work.
 | Native export coordinates and units | Riser and mooring engineering maintainer | Qualified type data, connection-frame transformation and target-version load/statics comparison | OPEN |
 | RAO phase and motion conventions | Riser and mooring engineering maintainer | Dataset provenance, axes/origins, phase signs and target-version comparison | OPEN |
 | Historical readiness and section-10 discoveries | Documentation maintainer | Claim-to-function-to-assertion review of the remaining inventory | OPEN |
-| Legacy force dispatch without weight and dependent sweep | Engineering maintainer | `catenaryEquation` selects its force branch on `F` alone, while the calculator requires `F`, `w` and `d`; with `F` and `q` but no `w`, the wrapper raises `KeyError` after the angle calculation. `gethorizontalDistanceHangofftoTDPrange` supplies that incomplete input and cannot complete. `test_legacy_force_without_weight_retains_open_dispatch_defect` records the wrapper failure; clearance requires corrected dispatch and a completing sweep regression. | OPEN |
+| Legacy force dispatch without weight and dependent sweep | Engineering maintainer | Resolved for #2756: `catenaryEquation` selects its force branch only when `F` and `w` are both supplied, as the adapter does. `F` with `q` and `d` but no `w` uses the angle route and keeps `F` as input; `F` with neither `w` nor `q` raises `ValueError`. `CatenaryCalculator` checks `F`, `w`, `d` and `q` with `digitalmodel.common.validate`, which refuses booleans, NaN, masked, complex, date and text values. `catenaryEquation` also applies these checks to a supplied value that the selected route does not use. Evidence: `test_legacy_force_without_weight_uses_the_angle_route`, `test_legacy_force_without_weight_or_angle_fails_loudly`, `test_legacy_sweep_completes_with_an_axial_line_force`, the two refusal sweeps and `test_legacy_equation_refuses_every_bad_supplied_input` in `test_route_qualification`. | CLOSED, pending maintainer review |
 | Final clearance | Documentation and engineering maintainers | Recorded independent review and disposition of the open evidence | DRAFT |
 
 Table 2. Remaining review record for #2755; no approval is recorded.

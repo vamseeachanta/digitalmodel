@@ -11,7 +11,8 @@ directly applicable to ultrasonic NDE of subsea structures.
 
 Dataset variants
 ----------------
-basic        acoustic_scattering_discontinuous — piecewise-constant media
+basic        acoustic_scattering_discontinuous — two smoothly varying media,
+                                                one discontinuous interface
 maze         acoustic_scattering_maze         — labyrinthine obstacle geometries
 inclusions   acoustic_scattering_inclusions   — multi-scatter inclusions fields
 
@@ -33,6 +34,8 @@ from __future__ import annotations
 
 import numbers
 from typing import Any
+
+import numpy as np
 
 # ---------------------------------------------------------------------------
 # Optional dependency guard
@@ -135,13 +138,18 @@ class AcousticScatteringLoader:
         Raises
         ------
         TypeError
-            When *n_steps* is not an integer (bool, float and NaN included).
+            When *n_steps* is not an integer (bool, float, NaN and
+            numpy.timedelta64, NaT included).
         ValueError
             When *n_steps* is less than 1.
         RuntimeError
             When ``the_well`` package is not installed.
         """
-        if isinstance(n_steps, bool) or not isinstance(n_steps, numbers.Integral):
+        # np.timedelta64 subclasses np.signedinteger, so it passes numbers.Integral;
+        # NaT then compares False with every count and the loop reads the whole split.
+        if isinstance(n_steps, (bool, np.timedelta64)) or not isinstance(
+            n_steps, numbers.Integral
+        ):
             raise TypeError(f"n_steps must be an integer, got {n_steps!r}")
         if n_steps < 1:
             raise ValueError(f"n_steps must be at least 1, got {n_steps!r}")

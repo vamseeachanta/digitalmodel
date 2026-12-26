@@ -171,6 +171,16 @@ def _flatten_echo(mapping: Mapping[str, Any], prefix: str = "") -> list[tuple[st
     return rows
 
 
+def _signoff_input(key: str) -> bool:
+    """Whether an echo key is an engineering input the sign-off should source.
+
+    ``report.*`` holds document-control notes, and ``verification_evidence``
+    holds the published values that the comparison section already cites.
+    """
+    parts = key.split(".")
+    return parts[0] != "report" and "verification_evidence" not in parts
+
+
 def _image_data_uri(image_path: str) -> str:
     path = Path(image_path)
     if not path.is_file():
@@ -229,7 +239,7 @@ def render_html(spec: ReportSpec, *, pdf_status: str = PDF_STATUS_PLACEHOLDER,
     document = spec.document
     signoff = sign_off(
         document.model_dump(),
-        ((key, document.input_sources.get(key)) for key, _ in inputs),
+        ((key, document.input_sources.get(key)) for key, _ in inputs if _signoff_input(key)),
     )
     return template.render(
         brand=BRAND,

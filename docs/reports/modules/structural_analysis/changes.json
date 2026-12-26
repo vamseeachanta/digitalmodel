@@ -18,5 +18,10 @@
     "change": "#6112: the DNV-ST-F101 combined check factors its moment and tension terms by 1.15 x gamma_SC for the other limit states (1.04 / 1.14 / 1.26), not the pressure-containment row. The worked combined utilisation moves from 0.6077700081 to 0.6078881137; propagation still governs.",
     "date": "2026-12-23",
     "revision": "D"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit bedd9be7 (the merge of #6529), which holds the bound package bytes of revisions A to D. The historical baseline d962227b is not a commit of main (#8557). No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "E"
   }
 ]
