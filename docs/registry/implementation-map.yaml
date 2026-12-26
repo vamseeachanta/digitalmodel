@@ -19909,55 +19909,55 @@ families:
     body_sha256: 57e4b1af07174ca4f92a4079f6cc5207236d53a932c76e7b818974e789f14c36
   - path: src/digitalmodel/structural/fatigue_apps/__main__.py
     symbol: run_analysis
-    line: 250
+    line: 251
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 44be84a9c885fbd10e353db9befa68a41435710a6703e3c3f1468737aca4db15
+    file_sha256: 9ad98c853673e4b651a88f0204973504e4ad1ecba4f421c83595c6f9f4d70576
     delegates_to:
     - {path: *a2334d5836c, symbol: main}
-    body_sha256: 2849344c5f78824c05cbfe27090cadc412f3808b7efa8ae14b44054f63226f1b
+    body_sha256: e4374efd5eedea28ba4cb2237c458994261b91386922a5281a466be42d65c1db
   - path: &a34a2998b82 src/digitalmodel/structural/fatigue_apps/fatigue_damage.py
     symbol: SNCurve._load_sn_parameters
-    line: 78
+    line: 105
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: ab2ec709af38ea2160159e1930b3e246f4cc2e3c8696f9f810492e3ac6750252
-    body_sha256: 36d71a6e349ba064aa431b4a9c058e36dde5a9521aa0a64e921d379dda8d29be
+    file_sha256: e66320cf46c05a6c500e0433233710889d34014606971c89d929905683ed0b06
+    body_sha256: 6c147447bd43190808474288cd7fbd70a82c8d724e837d567f03b7db2057059f
   - path: *a34a2998b82
     symbol: SNCurve.calculate_cycles_to_failure
-    line: 131
+    line: 155
     kind: function
     what: *a0b83b0ff16
     signals: *ae576e525ff
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: ab2ec709af38ea2160159e1930b3e246f4cc2e3c8696f9f810492e3ac6750252
-    body_sha256: b8448afa2dda555f96b52476d7a5036493185931fad80aeb8bc62ecad91f66f0
+    file_sha256: e66320cf46c05a6c500e0433233710889d34014606971c89d929905683ed0b06
+    body_sha256: 416f25778c66866b3310a3523d9ffc9640fe657739142442e47d4bca8548cdc5
   - path: *a34a2998b82
     symbol: *af59c010717
-    line: 193
+    line: 236
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: ab2ec709af38ea2160159e1930b3e246f4cc2e3c8696f9f810492e3ac6750252
-    body_sha256: b2182a0045fb76c1a9a5d110ae2cac15135060af07f4fab71c4ddc37cc60d6b9
+    file_sha256: e66320cf46c05a6c500e0433233710889d34014606971c89d929905683ed0b06
+    body_sha256: 69a5e85c9a04818a8faae43796c60dcc9e6806025cdb9995d76f6dc608c18dbb
   - path: *a34a2998b82
     symbol: main
-    line: 528
+    line: 580
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: ab2ec709af38ea2160159e1930b3e246f4cc2e3c8696f9f810492e3ac6750252
+    file_sha256: e66320cf46c05a6c500e0433233710889d34014606971c89d929905683ed0b06
     body_sha256: d6e865d690593a20aaedfb223419da4bcf018edfb2fe883a60de06addcfbfcfc
   - path: &ab2bd70efce src/digitalmodel/structural/fatigue_apps/fatigue_damage_calculator.py
     symbol:
@@ -48678,7 +48678,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/fatigue_apps/__main__.py
   symbol: validate_inputs
-  line: 210
+  line: 211
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -50911,7 +50911,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a34a2998b82
   symbol: SNCurve.calculate_cycles_to_failure
-  line: 131
+  line: 155
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -51597,7 +51597,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a34a2998b82
   symbol: SNCurve
-  line: 65
+  line: 92
   families:
   - *a71442a175b
   disposition: needs_review

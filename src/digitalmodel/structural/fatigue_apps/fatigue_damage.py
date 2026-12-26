@@ -29,7 +29,7 @@ from typing import Dict, List, Tuple, Optional, Union
 import logging
 from datetime import datetime
 
-from digitalmodel.common.validate import non_negative, non_negative_values, positive
+from digitalmodel.common.validate import in_range, non_negative, non_negative_values, positive, real
 import yaml
 import json
 
@@ -148,11 +148,9 @@ class SNCurve:
             ),
         }
         
-        if curve_type in sn_curves:
-            return sn_curves[curve_type]
-        else:
-            logger.warning(f"Unknown S-N curve type: {curve_type}, using ABS E as default")
-            return sn_curves["ABS_E_in_air"]
+        if not isinstance(curve_type, str) or curve_type not in sn_curves:
+            raise ValueError(f"Unknown S-N curve type: {curve_type!r}")
+        return sn_curves[curve_type]
     
     def calculate_cycles_to_failure(self, stress_range: float) -> float:
         """
@@ -164,8 +162,7 @@ class SNCurve:
         Returns:
             Number of cycles to failure
         """
-        if stress_range <= 0:
-            return float('inf')
+        stress_range = non_negative("stress_range", stress_range)
         
         # Check against endurance limit
         if stress_range <= self.parameters.get('endurance_limit', 0):
@@ -186,6 +183,26 @@ class SNCurve:
         return N
 
 
+def _check_condition_ids(values):
+    ids = non_negative_values("condition_id", values)
+    if (ids < 1).any() or (ids != np.floor(ids)).any():
+        raise ValueError("condition_id must be a positive integer")
+
+
+def _condition_columns(frame):
+    """Accept the fatigue conditions CSV headings and the Python field names."""
+    conditions = frame.rename(columns={"Row": "condition_id", "Occurrence (%)": "occurrence_pct"})
+    if not conditions.columns.is_unique:
+        raise ValueError("Ambiguous fatigue condition columns")
+    if "condition_id" in conditions:
+        _check_condition_ids(conditions["condition_id"])
+    if "occurrence_pct" in conditions:
+        percentages = non_negative_values("occurrence_pct", conditions["occurrence_pct"])
+        if percentages.sum() > 100 + 1e-10:
+            raise ValueError("Total occurrence_pct exceeds 100%")
+    return conditions
+
+
 class FatigueDamageCalculator:
     """Calculates fatigue damage using Miner's rule"""
     
@@ -204,8 +221,8 @@ class FatigueDamageCalculator:
             output_dir: Directory for damage outputs
         """
         self.sn_curve = SNCurve(sn_curve_type)
-        self.design_life_years = design_life_years
-        self.safety_factor = safety_factor
+        self.design_life_years = positive("design_life_years", design_life_years)
+        self.safety_factor = positive("safety_factor", safety_factor)
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)
         
@@ -231,22 +248,17 @@ class FatigueDamageCalculator:
         Returns:
             Accumulated damage value
         """
-        if len(stress_ranges) == 0:
-            return 0.0
-        non_negative_values("stress_ranges", stress_ranges)
-        non_negative_values("cycle_counts", cycle_counts)
-        
-        total_damage = 0.0
-        
-        for stress, cycles in zip(stress_ranges, cycle_counts):
-            N_failure = self.sn_curve.calculate_cycles_to_failure(stress)
-            
-            if N_failure < float('inf'):
-                damage = cycles / N_failure
-                total_damage += damage
-        
-        return total_damage
-    
+        positive("duration_seconds", duration_seconds)
+        return sum(self._bin_damage(stress_ranges, cycle_counts), 0.0)
+
+    def _bin_damage(self, stress_ranges, cycle_counts):
+        """Miner contributions n_i / N_i in input order."""
+        ranges = non_negative_values("stress_ranges", stress_ranges)
+        counts = non_negative_values("cycle_counts", cycle_counts)
+        if ranges.ndim != 1 or ranges.shape != counts.shape:
+            raise ValueError("stress_ranges and cycle_counts must be equal-length vectors")
+        return [n / self.sn_curve.calculate_cycles_to_failure(s) for s, n in zip(ranges, counts)]
+
     def calculate_annual_damage(self,
                                damage: float,
                                duration_seconds: float,
@@ -262,9 +274,9 @@ class FatigueDamageCalculator:
         Returns:
             Annual damage value
         """
-        non_negative("damage", damage)
-        positive("duration_seconds", duration_seconds)
-        non_negative("occurrence_percentage", occurrence_percentage)
+        damage = non_negative("damage", damage)
+        duration_seconds = positive("duration_seconds", duration_seconds)
+        occurrence_percentage = in_range("occurrence_percentage", occurrence_percentage, 0, 100)
         # Scale to annual basis
         repetitions_per_year = self.seconds_per_year / duration_seconds
         annual_damage = damage * repetitions_per_year
@@ -284,7 +296,8 @@ class FatigueDamageCalculator:
         Returns:
             Fatigue life in years
         """
-        if non_negative("annual_damage", annual_damage) == 0:
+        annual_damage = non_negative("annual_damage", annual_damage)
+        if annual_damage == 0:
             return float('inf')
         
         # Apply safety factor
@@ -323,7 +336,11 @@ class FatigueDamageCalculator:
         
         df = pd.read_csv(stress_file, skiprows=data_start)
         
+        if not {"stress_mpa", "cycles"}.issubset(df.columns):
+            raise ValueError("Expected stress_mpa and cycles from tension_stress_conversion")
+
         if len(df) == 0:
+            self.calculate_annual_damage(0.0, duration_seconds, occurrence_percentage)
             logger.warning(f"No stress ranges found in {stress_file}")
             return {
                 'file': stress_file.name,
@@ -334,12 +351,11 @@ class FatigueDamageCalculator:
             }
         
         # Get stress ranges and cycle counts
-        stress_ranges = df['stress_mpa'].values if 'stress_mpa' in df.columns else df.iloc[:, 0].values
-        cycle_counts = df['cycles'].values if 'cycles' in df.columns else df.iloc[:, 1].values
-        
-        # Calculate damage
-        damage = self.calculate_damage(stress_ranges, cycle_counts, duration_seconds)
-        
+        stress_ranges = df['stress_mpa'].values
+        cycle_counts = df['cycles'].values
+        contributions = self._bin_damage(stress_ranges, cycle_counts)
+        damage = sum(contributions, 0.0)
+
         # Calculate annual damage
         annual_damage = self.calculate_annual_damage(damage, duration_seconds, occurrence_percentage)
         
@@ -352,7 +368,7 @@ class FatigueDamageCalculator:
             'max_stress': float(np.max(stress_ranges)) if len(stress_ranges) > 0 else 0,
             'total_cycles': float(np.sum(cycle_counts)) if len(cycle_counts) > 0 else 0,
             'damage_per_cycle': damage / np.sum(cycle_counts) if np.sum(cycle_counts) > 0 else 0,
-            'critical_stress': float(stress_ranges[np.argmax(stress_ranges * cycle_counts)]) if len(stress_ranges) > 0 else 0
+            'critical_stress': float(stress_ranges[np.argmax(contributions)])
         }
         
         result = {
@@ -388,10 +404,11 @@ class FatigueDamageCalculator:
         
         logger.info(f"Processing configuration: {config_name} (weight: {config_weight}%)")
         
-        # Process each fatigue condition
-        for idx, condition in fatigue_conditions.iterrows():
+        config_weight = in_range("config_weight", config_weight, 0, 100)
+        conditions = _condition_columns(fatigue_conditions)
+        for idx, condition in conditions.iterrows():
             condition_id = int(condition.get('condition_id', idx + 1))
-            occurrence = condition.get('occurrence_pct', 100.0 / len(fatigue_conditions))
+            occurrence = condition.get('occurrence_pct', 100.0 / len(conditions))
             
             # Process each strut
             for strut in range(1, 9):
@@ -437,6 +454,14 @@ class FatigueDamageCalculator:
         """
         aggregated = {}
         
+        # Check every row before filtering and summing (pandas skips NaN).
+        _check_condition_ids(all_results["condition_id"])
+        struts = non_negative_values("strut", all_results["strut"])
+        if not np.isin(struts, range(1, 9)).all():
+            raise ValueError("strut must be an integer between 1 and 8")
+        for column in ("annual_damage", "weighted_annual_damage"):
+            non_negative_values(column, all_results[column])
+
         # Group by configuration and strut
         for config in all_results['config'].unique():
             config_data = all_results[all_results['config'] == config]
@@ -450,10 +475,11 @@ class FatigueDamageCalculator:
                     total_damage = strut_data['weighted_annual_damage'].sum()
                     fatigue_life = self.calculate_fatigue_life(total_damage)
                     
+                    critical = strut_data['annual_damage'].argmax()
                     aggregated[config][f'Strut{strut}'] = {
                         'annual_damage': total_damage,
                         'fatigue_life': fatigue_life,
-                        'critical_condition': int(strut_data.loc[strut_data['annual_damage'].idxmax(), 'condition_id'])
+                        'critical_condition': int(strut_data['condition_id'].iloc[critical])
                     }
         
         return aggregated
@@ -506,7 +532,7 @@ class FatigueDamageCalculator:
 
             for strut, data in strut_results.items():
                 life = data['fatigue_life']
-                if not is_missing(life) and life < min_life:
+                if not is_missing(life) and real("fatigue_life", life) < min_life:
                     min_life = life
                     critical_strut = strut
 

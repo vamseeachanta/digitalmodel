@@ -39,6 +39,7 @@ PRODUCTION_DATA_PATH = Path(os.environ.get("DIGITALMODEL_PRIVATE_DATA", "<projec
 # Add parent directory to path
 sys.path.append(str(Path(__file__).parent.parent.parent.parent))
 
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator,
 )
@@ -273,6 +274,13 @@ def run_analysis(args):
     
     # Initialize processor
     try:
+        positive("scf", args.scf)
+        positive("design_life", args.design_life)
+        if args.timesteps < 2:
+            raise ValueError("timesteps must allow at least two samples for a range")
+        if len(set(strut_list)) != len(strut_list):
+            raise ValueError("Duplicate strut selection")
+
         # Create data handler
         data_handler = ProductionDataHandler(
             base_path=data_path,
@@ -283,33 +291,45 @@ def run_analysis(args):
         if config_list:
             available_configs = {k: v for k, v in data_handler.configurations.items() 
                                if k in config_list}
-            if not available_configs:
-                logging.error(f"No matching configurations found. Available: {list(data_handler.configurations.keys())}")
+            if len(available_configs) != len(config_list):
+                logging.error(f"Unknown or duplicate configuration. Available: {list(data_handler.configurations)}")
                 return False
             data_handler.configurations = available_configs
         
+        if args.weights:
+            import pandas as pd
+            weights = pd.read_csv(args.weights).set_index("configuration", verify_integrity=True)
+            for name, config in data_handler.configurations.items():
+                config.weight = in_range("weight_pct", weights.at[name, "weight_pct"], 0, 100)
+            if sum(c.weight for c in data_handler.configurations.values()) > 100 + 1e-10:
+                raise ValueError("Configuration weights exceed 100%")
+
         # Create processor
         curve = FatigueDamageCalculator.CURVES[args.sn_curve]
         processor = IntegratedFatigueProcessor(data_handler, curve, args.scf, args.design_life)
         
-        # Load custom conditions if provided
-        if args.conditions:
+        # Validate CSV values before converting booleans or truncating row IDs.
+        conditions_path = Path(args.conditions or "input/fatigue_conditions.csv")
+        if args.conditions or conditions_path.is_file():
             import pandas as pd
-            df = pd.read_csv(args.conditions)
+            from digitalmodel.structural.fatigue_apps.fatigue_damage import _condition_columns
+            df = _condition_columns(pd.read_csv(conditions_path))
+            if "occurrence_pct" not in df:
+                raise ValueError("Conditions require Occurrence (%) or occurrence_pct")
             # Convert to FatigueCondition objects
             conditions = []
             for _, row in df.iterrows():
                 conditions.append(IntegratedFatigueCondition(
-                    id=int(row.get('Row', len(conditions) + 1)),
-                    wind_speed=float(row.get('Wind Speed (m/s)', 5.0)),
-                    wind_dir=float(row.get('Wind Dir (°)', 0.0)),
-                    hs=float(row.get('Hs (m)', 0.15)),
-                    tp=float(row.get('Tp (s)', 2.0)),
-                    wave_dir=float(row.get('Wave Dir (°)', 0.0)),
-                    occurrence=float(row.get('Occurrence (%)', 1.0))
+                    id=int(row.get('condition_id', len(conditions) + 1)),
+                    wind_speed=non_negative('wind_speed', row.get('Wind Speed (m/s)', 5.0)),
+                    wind_dir=finite('wind_dir', row.get('Wind Dir (°)', 0.0)),
+                    hs=non_negative('hs', row.get('Hs (m)', 0.15)),
+                    tp=positive('tp', row.get('Tp (s)', 2.0)),
+                    wave_dir=finite('wave_dir', row.get('Wave Dir (°)', 0.0)),
+                    occurrence=in_range('occurrence', row['occurrence_pct'], 0, 100)
                 ))
             processor.fatigue_conditions = conditions
-            logging.info(f"Loaded {len(conditions)} fatigue conditions from {args.conditions}")
+            logging.info(f"Loaded {len(conditions)} fatigue conditions from {conditions_path}")
         
         # Create output directory
         output_path = Path(args.output_directory)
