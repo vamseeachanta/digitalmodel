@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "58e684aea71b77027cdaf16c94922a2ce5af08ef58f2d5546e2a4295cf60aa2c",
     "changes.json": "dda6165956bd1dc93887bfc9824111e64e16a01e1d8803789a203f000bbbbc43",
-    "index.html": "81c86a9d0e4be1ac9ce321b8551959c0e8372eecb7a8a17551489cc057c22ad3",
+    "index.html": "ca52835d91912ee536bd838d8441477a012c9ca7631ec1b194dcb21eb6c77881",
     "results.json": "74927f8377867bde115907514ea74a365fa24ff657818fd639807855197375d9"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -23,7 +23,7 @@
     "src/digitalmodel/structural/fatigue_apps/reference_seastate_processor.py": "2b87101631611c114502ef3a45b787e2f6b60c0703b9aa2917eb42c97d441ca1",
     "src/digitalmodel/structural/fatigue_apps/tension_stress_conversion.py": "435bf74d1ec70ed72c0c8a9a1515e0490cb4fc5e292d0397b08cd76a2abc5c1a",
     "tests/reporting/test_fatigue_apps_module_report.py": "58092098ff86b1f66ef712bebd32113410eb00517a8da8d4881e056741694c66",
-    "tests/structural/fatigue_apps/test_load_scaling.py": "2ede43dfd5cca9ee39f7b67ec1c9466ce6524907add9ad7dfd55d2f8daa99ca5",
+    "tests/structural/fatigue_apps/test_load_scaling.py": "bc119d6907dea366f2b5aa417110fcad95fe2230ca03c62ccfdf91f33f2d1beb",
     "tests/structural/fatigue_apps/test_review_fixes_3322.py": "283d4cd3b7cc6a2d7ba593f3aff7d051da9a27ed7fc4f2a856ae7e65160f3bd5",
     "tests/structural/fatigue_apps/test_scf_extrapolation_units_6750.py": "bdc46a1fbcd3216cbfa166f9adff68ab775c27509a34540ac697cbaa5e8d9a24"
   }
