@@ -312,6 +312,13 @@ def _critical_power_capacity_screen(fn):
     return fn(1350.0, "N+1", [500.0] * 4, {"ambient": 0.95})
 
 
+def _box_hydro_coefficients(fn):
+    # Tool example, golden case 1: 6 x 4 x 0.5 m solid box; the heave added mass.
+    result = fn(weight_air_te=6.0, weight_water_te=5.2, length_m=6.0, width_m=4.0,
+                height_m=0.5, perforation_pct=0.0, xg_m=0.0, yg_m=0.0, zg_m=0.25)
+    return result["added_mass"]["A"]
+
+
 def _run_lateral_pile_case(fn):
     # Tool example (digitalmodel#7317): 1 m pile, 30 m embedded, EI 2e6 kN m2, 100 kN at the mudline,
     # one Matlock (1970) soft-clay layer su 20 kPa, gamma' 6 kN/m3, eps50 0.02, J 0.5.
