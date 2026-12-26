@@ -1,8 +1,8 @@
 """S-N allowable cycles refuse a stress range that is not a real range (#6564 item 5).
 
-Before the fix a NaN range gave inf (DNV D, bilinear) or 0.0 (power law
-without a fatigue limit), so a missing range read as infinite life or as
-instant failure. The accepted domain is a finite, non-negative real stress
+Before the fix a NaN range gave inf (two-slope curves such as DNV D) or 0.0
+(single-slope power law and BilinearSNCurve), so a missing range read as
+infinite life or as instant failure. The accepted domain is a finite, non-negative real stress
 range in MPa, scalar or array.
 """
 
