@@ -400,8 +400,11 @@ def check(args) -> int:
     level_path = record_dir / f"level_{args.mesh_level}.yml"
     reference = _checkpoint_reference(args, target, recorded, level_path)
     n_cold = int(reference["n_cold"]); n_abort = args.n_abort or int((n_cold/3)//args.checkpoint*args.checkpoint)
-    result = evaluate_checkpoint(target, reference, n_cold=n_cold, n_abort=n_abort,
-                                 checkpoint=args.checkpoint, hop=args.hop)
+    try:
+        result = evaluate_checkpoint(target, reference, n_cold=n_cold, n_abort=n_abort,
+                                     checkpoint=args.checkpoint, hop=args.hop)
+    except TypeError as exc:  # a quoted or non-number record value (#7149)
+        raise ValueError(f"cold reference {level_path}: {exc}") from exc
     reason = result.reason or f"iteration={result.iteration}"
     shape_note = (f"; shape reference={args.cold_ref} (different condition at the same speed accepted)"
                   if args.cold_ref else "")
