@@ -10,7 +10,7 @@ with surrounding whitespace). Revision E works the hull-girder global check
 (`global_screen`) by hand on a three-member section. Revision F adds the
 offline workflow (`workflow.py`). Revision G adds the stiffened-panel path of
 `buckling.py` (column and tripping) worked by hand. Revision H fixes finding
-F9 (a fully consumed section member). Revision I fixes finding F8 (the workflow
+F9 (a fully consumed section member). Revision `I` fixes finding F8 (the workflow
 HTML revision row now comes from the configuration). It records six open
 findings and three fixed.
 
