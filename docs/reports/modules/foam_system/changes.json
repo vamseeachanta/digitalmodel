@@ -1,0 +1,27 @@
+[
+  {
+    "change": "Initial module report for #7993: public API inventory of foam_system, a synthetic two-area deck worked by hand through demand, concentrate, proportioner and Hazen-Williams network, a Darcy-Weisbach run, fixes F1 to F3 (non-finite and impossible inputs refused) and open findings F4 to F6.",
+    "date": "2026-12-25",
+    "revision": "A"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit a55c07bd (the merge of #8019), which holds the bound bytes. Revision A named 436ead9e, a pull request branch commit the squash merge left out of main. No reported value changes. F4 to F6 stay open.",
+    "date": "2026-12-26",
+    "revision": "B"
+  },
+  {
+    "change": "Fixes F4 and F5. concentrate_quantity now takes the hose streams counted in the demand when none are passed (3300.000 L, not 2340.000 L) and refuses a list that differs; it names the area whose volume governs and warns, in its result and in the routed workflow, when that is not the area whose flow governs. F6 stays open. The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main.",
+    "date": "2026-12-26",
+    "revision": "C"
+  },
+  {
+    "change": "Fixes F6. solve_tree_network names the flow regime of every run (laminar below Re = 2300, transitional to 4000, turbulent above) and warns, in its result and in the routed workflow summary, for a Darcy-Weisbach run in the transition range, where the turbulent Swamee-Jain factor is used. No reported value changes: the worked Darcy-Weisbach run is at Re = 3.61 x 10^5. The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main.",
+    "date": "2026-12-26",
+    "revision": "D"
+  },
+  {
+    "change": "Works pump_redundancy on a synthetic four-system set against hand calculation H6 and fixes F7: common-mode identifiers that differ only in case or spacing (gen-1, Gen-1) were judged independent, so two systems on one generator were both counted (3 instead of 2 here). Identifiers are now matched with case and inner spacing ignored. Revision D's reviewed revision c109a3fc is not on main; its bytes were merged as 29a6ffe3 (#8370). The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main. No earlier reported value changes.",
+    "date": "2026-12-26",
+    "revision": "E"
+  }
+]

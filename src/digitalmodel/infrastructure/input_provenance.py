@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import keyword
 import math
 import re
 from collections.abc import Iterator
@@ -298,3 +299,188 @@ def verify_payload_inventory(payloads: dict, expected_sha256: dict,
             "inventory_completeness": "NOT_EVALUATED",
             "source_rights": "NOT_EVALUATED", "retention": "NOT_EVALUATED",
             "engineering_qualification": "NOT_EVALUATED"}
+
+
+def _ids(mapping: Any, name: str) -> dict:
+    if type(mapping) is not dict or not mapping:
+        raise ValueError(f"{name} must be a nonempty object")
+    if any(type(key) is not str or not key.strip() for key in mapping):
+        raise ValueError(f"{name} IDs must be nonblank strings")
+    return mapping
+
+
+def verify_retained_package(retained: dict, source_sha256: dict,
+                            emitted: list | tuple) -> dict:
+    """Verify a replay package retains its pinned sources and resolves references.
+
+    Accepted domain: ``retained`` is a nonempty plain ``dict`` mapping nonblank
+    plain ``str`` IDs to plain ``bytes`` (the package contents, including the
+    derived case and any generated check receipt). ``source_sha256`` is a
+    nonempty plain ``dict`` of source ID to a lowercase SHA-256 hex pin,
+    supplied independently of the package. ``emitted`` is a ``list`` or
+    ``tuple`` of the plain ``str`` IDs the derived case refers to, extracted
+    by the caller; a repeated ID counts once. A pin whose bytes are absent
+    refuses as not retained, which is distinct from a digest mismatch: a pin
+    alone prevents substitution but keeps no evidence for reproduction.
+    Rerunning the case is not attempted, so reproducibility is NOT_EVALUATED.
+    """
+    retained = _ids(retained, "Retained package")
+    source_sha256 = _ids(source_sha256, "Source pins")
+    if type(emitted) not in (list, tuple):
+        raise ValueError("Emitted references must be a list or tuple")
+    if any(type(raw) is not bytes for raw in retained.values()):
+        raise ValueError("Retained payloads must be bytes")
+    # hashlib SHA-256 digest_size gives the width; hex uses two characters
+    # per byte. A representation length, not a design limit.
+    hex_width = hashlib.sha256().digest_size * 2
+    for identity, pin in source_sha256.items():
+        if type(pin) is not str or not re.fullmatch(f"[0-9a-f]{{{hex_width}}}", pin):
+            raise ValueError("Invalid source pin")
+        if identity not in retained:
+            raise ValueError(f"Pinned source not retained: {identity}")
+        if hashlib.sha256(retained[identity]).hexdigest() != pin:
+            raise ValueError(f"Retained source digest mismatch: {identity}")
+    for edge in emitted:
+        if type(edge) is not str or edge not in retained:
+            raise ValueError("Unresolved emitted reference")
+    return {"integrity": "VERIFIED", "retention": "VERIFIED",
+            "references": "VERIFIED", "source_count": len(source_sha256),
+            "reference_count": len(set(emitted)),
+            "reproducibility": "NOT_EVALUATED", "source_rights": "NOT_EVALUATED",
+            "engineering_qualification": "NOT_EVALUATED"}
+
+
+def _pid(value: Any, *, parent: bool = False) -> int:
+    # PIDs are identifiers, not quantities: only plain int is admitted, so
+    # bool, NumPy integers, floats, NaN, None, complex and text refuse.
+    if type(value) is not int or value < (0 if parent else 1):
+        raise ValueError("Invalid PID")
+    return value
+
+
+def _pid_set(values: Any, parents: dict, name: str) -> frozenset:
+    if type(values) not in (set, frozenset):
+        raise ValueError(f"{name} PIDs must be a set")
+    for pid in values:
+        if _pid(pid) not in parents:
+            raise ValueError(f"{name} PID not observed")
+    return frozenset(values)
+
+
+def descendant_closure(parents: dict, *, seeds: set | frozenset,
+                       bound: set | frozenset = frozenset()) -> frozenset:
+    """Return the seeds, bound PIDs and every descendant of either.
+
+    Accepted domain: ``parents`` is a nonempty plain ``dict`` mapping each
+    observed PID (plain ``int`` >= 1) to its parent PID (plain ``int`` >= 0;
+    0 or an unobserved PID places the parent outside the population).
+    ``seeds`` is a nonempty and ``bound`` a possibly empty ``set`` or
+    ``frozenset`` of observed PIDs. Bound owner/controller PIDs are closure
+    roots, not additions after closure, so their ordinary children are kept.
+    Parent cycles refuse. One snapshot does not show continuous observation.
+    """
+    if type(parents) is not dict or not parents:
+        raise ValueError("A nonempty parent map is required")
+    children: dict[int, list[int]] = {}
+    for pid, parent in parents.items():
+        children.setdefault(_pid(parent, parent=True), []).append(_pid(pid))
+    seeds = _pid_set(seeds, parents, "Seed")
+    if not seeds:
+        raise ValueError("Seed PIDs must be a nonempty set")
+    roots = seeds | _pid_set(bound, parents, "Bound")
+    acyclic: set[int] = set()
+    for start in parents:
+        chain, cursor = set(), start
+        while cursor in parents and cursor not in acyclic:
+            if cursor in chain:
+                raise ValueError("Parent PID cycle")
+            chain.add(cursor)
+            cursor = parents[cursor]
+        acyclic |= chain
+    closure, stack = set(roots), list(roots)
+    while stack:
+        for child in children.get(stack.pop(), ()):
+            if child not in closure:
+                closure.add(child)
+                stack.append(child)
+    return frozenset(closure)
+
+
+def check_stable_closure(samples: list, *, seeds: set | frozenset,
+                         bound: set | frozenset = frozenset()) -> dict:
+    """Refuse unless every sampled closure has the same PIDs and parents.
+
+    Accepted domain: ``samples`` is a plain ``list`` of two or more parent
+    maps (for example initial enumeration, detail collection and final
+    stability), each valid for descendant_closure with the same ``seeds`` and
+    ``bound``. A descendant seen in only one sample, or a closure PID whose
+    parent differs between samples (PID reuse), refuses. Processes outside
+    the closure may change. Agreement between samples does not establish
+    observation between them, so the receipt marks it NOT_EVALUATED.
+    """
+    if type(samples) is not list or len(samples) < 2:
+        raise ValueError("At least two samples are required in a list")
+    first = descendant_closure(samples[0], seeds=seeds, bound=bound)
+    for sample in samples[1:]:
+        closure = descendant_closure(sample, seeds=seeds, bound=bound)
+        if closure != first or any(sample[pid] != samples[0][pid]
+                                   for pid in closure):
+            raise ValueError("Process population changed between samples")
+    return {"closure": "STABLE", "process_count": len(first),
+            "sample_count": len(samples),
+            "continuous_observation": "NOT_EVALUATED"}
+
+
+def _dotted(name: Any, role: str) -> tuple[str, ...]:
+    # Names are identifiers, not quantities: only plain str is admitted, so
+    # bool, NumPy scalars, floats, NaN, None, complex and bytes refuse.
+    parts = name.split(".") if type(name) is str else None
+    if not parts or any(not part.isidentifier() or keyword.iskeyword(part)
+                        for part in parts):
+        raise ValueError(f"Invalid {role} name: {name!r}")
+    return tuple(parts)
+
+
+def _name_set(values: Any, name: str) -> frozenset:
+    if type(values) not in (set, frozenset) or not values:
+        raise ValueError(f"{name} must be a nonempty set")
+    return frozenset(values)
+
+
+def check_module_closure(modules: set | frozenset, *,
+                         entrypoints: set | frozenset) -> dict:
+    """Refuse a runtime module inventory missing a parent or an entrypoint.
+
+    Accepted domain: ``modules`` and ``entrypoints`` are nonempty ``set`` or
+    ``frozenset`` of plain ``str``. A module name is dotted Python identifiers
+    (no keywords); an entrypoint is ``module`` or ``module:attr.path``. Every
+    parent package of an inventoried module (``a`` and ``a.b`` for ``a.b.c``)
+    and every entrypoint module must be inventoried, since importing a module
+    first executes its parents. Whether an attribute exists, where a module
+    was loaded from and which bytecode ran are not inspected: the receipt
+    marks them NOT_EVALUATED. The caller supplies the observed inventory.
+    """
+    modules = _name_set(modules, "Module inventory")
+    entrypoints = _name_set(entrypoints, "Entrypoints")
+    parsed = [_dotted(module, "module") for module in modules]
+    targets = []
+    for entry in entrypoints:
+        pieces = entry.split(":") if type(entry) is str else None
+        if not pieces or len(pieces) > 2:
+            raise ValueError(f"Invalid entrypoint name: {entry!r}")
+        _dotted(pieces[0], "entrypoint")
+        if len(pieces) == 2:
+            _dotted(pieces[1], "entrypoint attribute")
+        targets.append(pieces[0])
+    for parts in sorted(parsed):
+        for end in range(1, len(parts)):
+            parent = ".".join(parts[:end])
+            if parent not in modules:
+                raise ValueError(f"Parent module not inventoried: {parent}")
+    for target in sorted(targets):
+        if target not in modules:
+            raise ValueError(f"Entrypoint module not inventoried: {target}")
+    return {"parent_modules": "CLOSED", "entrypoints": "RESOLVED",
+            "module_count": len(modules), "entrypoint_count": len(entrypoints),
+            "attributes": "NOT_EVALUATED", "module_origins": "NOT_EVALUATED",
+            "bytecode_identity": "NOT_EVALUATED"}

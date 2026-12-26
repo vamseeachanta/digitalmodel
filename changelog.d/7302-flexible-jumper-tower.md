@@ -1,0 +1,1 @@
+- Flexible jumper rows from the A03 example now read the riser tower below them: the top can as a spar buoy and the anchored tower lines in SI units, with the can net buoyancy (28 146.4 kN) and the tower lines' weight in water (2 487.3 kN) as hand checks (#7302).

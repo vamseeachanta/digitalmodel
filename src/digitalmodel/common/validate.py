@@ -271,6 +271,13 @@ def _hidden_sequence_cell(item: object) -> bool:
     return False
 
 
+# np.str_ and np.bytes_ subclass str and bytes.
+_HIDDEN_OBJECT_CELLS = (
+    np.ndarray, np.void, bool, np.bool_, np.timedelta64, np.datetime64,
+    str, bytes, bytearray, memoryview,
+)
+
+
 def finite_values(name: str, values: object) -> np.ndarray:
     """Return a float array whose entries are all finite; negatives are allowed.
 
@@ -297,25 +304,33 @@ def finite_values(name: str, values: object) -> np.ndarray:
     refused, as are bytes and text dtypes. An object array is checked for
     ``np.timedelta64`` and ``np.datetime64`` cells as well, because
     ``np.timedelta64`` subclasses ``np.signedinteger`` and so passes
-    ``numbers.Real``.
+    ``numbers.Real``. A text or bytes cell (``str``, ``bytes``,
+    ``bytearray``, ``memoryview`` and their NumPy forms) of an object array
+    or Series is refused too, as a text dtype is: the float cast would
+    parse ``"1"`` as 1.0 (#8419).
     """
     try:
         if np.iscomplexobj(values):
             raise TypeError("complex input")
         if np.ma.isMaskedArray(values) and np.ma.getmask(values).any():
             raise TypeError("masked entry")
+        # A list or tuple of masked rows casts to a plain array and drops each
+        # row's mask; np.ma.asarray keeps those masks (#7327 after-merge read).
+        if isinstance(values, (list, tuple)) and any(np.ma.isMaskedArray(row) for row in values):
+            if np.ma.getmask(np.ma.asarray(values)).any():
+                raise TypeError("masked entry in a row")
         array = np.asarray(values)
         if array.dtype.fields is not None:
             raise TypeError("structured (record) array")
         if array.dtype.kind == "b":
             raise TypeError("boolean array")
         # np.timedelta64 subclasses np.signedinteger, so it passes numbers.Real.
+        # float() parses a text or bytes cell that spells a number (#8419).
         if array.dtype == object and any(
-            isinstance(item, (np.ndarray, np.void, bool, np.bool_, np.timedelta64, np.datetime64))
-            or np.iscomplexobj(item)
+            isinstance(item, _HIDDEN_OBJECT_CELLS) or np.iscomplexobj(item)
             for item in array.flat
         ):
-            raise TypeError("array, record, boolean, time or complex element")
+            raise TypeError("array, record, boolean, time, text, bytes or complex element")
         # A list or tuple that mixes booleans or time values with numbers casts
         # to a numeric dtype, so read its elements as objects to find them.
         # Anything with its own dtype (an ndarray, a Series) already shows a

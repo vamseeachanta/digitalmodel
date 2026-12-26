@@ -30,7 +30,6 @@ GATES = ("quality-gates.yml",)
 # Every push has its own diff. Each must finish even when another arrives.
 PUSH_ISOLATED = (
     "quality-gates-by-domain.yml",
-    "parametric-atlas-drift.yml",
     "docs.yml",
     "gmsh-meshing-tests.yml",
 )
@@ -663,6 +662,27 @@ def test_pushes_on_the_same_ref_have_independent_runs(filename: str) -> None:
     second = concurrency_result(filename, "push", 102)
     assert first == (f"{load_workflow(filename)['name']}-run-101", False)
     assert second == (f"{load_workflow(filename)['name']}-run-102", False)
+
+
+@pytest.mark.parametrize("event", ("push", "workflow_dispatch", "schedule"))
+def test_atlas_drift_keeps_one_pending_run_per_branch(event: str) -> None:
+    """Runs on one branch share a group without cancelling; the check reads the whole tree.
+
+    GitHub keeps one running and one pending run per group and drops older pending
+    ones, so a burst of merges no longer queues a run per merge.
+    """
+    first = concurrency_result("parametric-atlas-drift.yml", event, 101)
+    second = concurrency_result("parametric-atlas-drift.yml", event, 102)
+    assert first == ("Parametric atlas drift-refs/heads/main", False)
+    assert second == first
+
+
+def test_atlas_drift_pull_requests_cancel_superseded_runs() -> None:
+    first = concurrency_result("parametric-atlas-drift.yml", "pull_request", 101, number=1)
+    update = concurrency_result("parametric-atlas-drift.yml", "pull_request", 102, number=1)
+    other = concurrency_result("parametric-atlas-drift.yml", "pull_request", 103, number=2)
+    assert first == update == ("Parametric atlas drift-pr-1", True)
+    assert other == ("Parametric atlas drift-pr-2", True)
 
 
 def test_only_main_pushes_queue_for_domain_setup() -> None:
@@ -1318,7 +1338,7 @@ def test_shard_scope_summaries_name_the_nightly_sweep() -> None:
     assert set(triggers) == {"schedule", "workflow_dispatch"}
 
 
-@pytest.mark.parametrize("filename", PUSH_ISOLATED)
+@pytest.mark.parametrize("filename", (*PUSH_ISOLATED, "parametric-atlas-drift.yml"))
 def test_every_job_has_a_timeout(filename: str) -> None:
     """A stuck job must free its runner."""
     for job_id, job in load_workflow(filename)["jobs"].items():
@@ -1482,7 +1502,7 @@ def test_docs_and_atlas_use_independent_pr_filters_and_run_nightly():
     assert load_workflow("pages.yml")[True]["push"] == {"branches": ["main"]}
 
 
-def test_docs_build_once_and_only_pages_publishes(tmp_path):
+def test_docs_build_once_and_only_pages_publishes():
     docs = load_workflow("docs.yml")
     pages = load_workflow("pages.yml")
     assert set(pages[True]) == {"push", "workflow_dispatch"}
@@ -1492,36 +1512,11 @@ def test_docs_build_once_and_only_pages_publishes(tmp_path):
                 if "mkdocs build --strict" in step.get("run", "")]
     assert build["if"] == "${{ !inputs.pages_build }}"
     job = pages["jobs"]["build"]
-    assert job["outputs"]["publish"] == "${{ steps.paths.outputs.publish }}"
-    assert pages["jobs"]["deploy"]["if"] == "needs.build.outputs.publish == 'true'"
+    # Every run publishes main as it is (no path filter, #6990 after-merge read).
+    assert "outputs" not in job and "if" not in pages["jobs"]["deploy"]
     (upload,) = [s for s in job["steps"] if "upload-pages-artifact@" in s.get("uses", "")]
-    assert upload["if"] == "steps.paths.outputs.publish == 'true'"
-    (paths,) = [s for s in job["steps"] if s.get("id") == "paths"]
-    assert paths["env"]["BEFORE"] == "${{ github.event.before }}"
-
-    # Exercise the actual publication condition across a multi-commit push.
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-
-    def git(*args):
-        return subprocess.check_output(
-            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
-            cwd=tmp_path, env=env, text=True,
-        ).strip()
-
-    git("init", "-q")
-    for path in ("README.md", "docs/domains/guide.md", "changelog.d/entry.md"):
-        target = tmp_path / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.touch()
-        git("add", path)
-        git("commit", "-qm", "add file")
-    output = tmp_path / "output"
-    for before, expected in (("", "true"), (git("rev-parse", "HEAD^"), "false"),
-                             (git("rev-parse", "HEAD^^"), "true")):
-        output.write_text("")
-        subprocess.run(["bash", "-e", "-c", paths["run"]], cwd=tmp_path, check=True,
-                       env={**env, "BEFORE": before, "GITHUB_OUTPUT": str(output)})
-        assert output.read_text().strip() == f"publish={expected}"
+    assert "if" not in upload
+    assert not [s for s in job["steps"] if s.get("id") == "paths"]
 
 
 @pytest.mark.skipif(shutil.which("jq") is None, reason="jq is on the GitHub runner, not here")
@@ -1578,3 +1573,62 @@ def test_history_step_fetches_legacy_blobs_in_the_blob_less_image(tmp_path) -> N
                           env={**env, "GIT_NO_LAZY_FETCH": "1"}, capture_output=True, text=True)
     assert read.returncode == 0, read.stderr
     assert read.stdout == "frozen evidence\n"
+
+
+def _pages_run_publishes(repo: Path, before: str) -> bool:
+    """Replay the pages build/deploy publish decision for one run whose ``github.event.before`` is ``before``."""
+    pages = load_workflow("pages.yml")
+    job = pages["jobs"]["build"]
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    outputs: dict[str, str] = {}
+    for step in job["steps"]:
+        if step.get("id") == "paths":
+            output = repo / "github-output"
+            output.write_text("")
+            subprocess.run(["bash", "-e", "-c", step["run"]], cwd=repo, check=True,
+                           env={**env, "BEFORE": before, "GITHUB_OUTPUT": str(output)})
+            outputs.update(line.split("=", 1) for line in output.read_text().split())
+
+    def holds(condition: str | None) -> bool:
+        if condition is None:
+            return True
+        match = re.fullmatch(r"(?:steps\.paths\.outputs|needs\.build\.outputs)\.publish == 'true'", condition)
+        assert match, f"unknown publish condition {condition!r}"
+        return outputs.get("publish") == "true"
+
+    (upload,) = [s for s in job["steps"] if "upload-pages-artifact@" in s.get("uses", "")]
+    return holds(upload.get("if")) and holds(pages["jobs"]["deploy"].get("if"))
+
+
+def test_a_replaced_docs_run_is_still_published_by_the_run_that_replaced_it(tmp_path) -> None:
+    """#6990 after-merge read: push 1 changes docs and its pending run is replaced by push 2's run.
+
+    Push 2 touches no publish path (changelog only). Its ``github.event.before`` is push 1, so a path
+    filter over ``before..HEAD`` would skip the deploy and push 1's pages would never be published.
+    The run that replaces a pending run must publish main as it is.
+    """
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+    def git(*args: str) -> str:
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
+            cwd=tmp_path, env=env, text=True,
+        ).strip()
+
+    git("init", "-q")
+    shas = []
+    for path in ("README.md", "docs/domains/guide.md", "changelog.d/entry.md"):  # base, push 1, push 2
+        target = tmp_path / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(path)
+        git("add", path)
+        git("commit", "-qm", f"add {path}")
+        shas.append(git("rev-parse", "HEAD"))
+    base, push1, push2 = shas
+    assert git("rev-parse", "HEAD") == push2
+    # Push 2's run, after it replaced push 1's pending run: BEFORE is push 1.
+    assert _pages_run_publishes(tmp_path, push1) is True
+    # Other BEFORE values the run can see: the whole range, a new branch (zeros), none (dispatch),
+    # and a re-run on the same commit. Each publishes main as it is.
+    for before in (base, "0" * 40, "", push2):
+        assert _pages_run_publishes(tmp_path, before) is True

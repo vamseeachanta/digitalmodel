@@ -1,0 +1,129 @@
+"""Fugro-05 CPT-based pile axial capacity in sand, as restated in Energies 13, 3128 (#7316)."""
+import math
+
+import numpy as np
+import pytest
+
+from digitalmodel.geotechnical.pile_axial_fugro05 import (
+    SOURCE, fugro05_axial_capacity, fugro05_base_resistance_kpa, fugro05_equivalent_radius_m,
+    fugro05_shaft_friction_kpa)
+
+
+def _uniform(qc=10000.0, gamma=10.0, bottom=21.5, step=0.005):
+    depth = np.linspace(0.0, bottom, round(bottom / step) + 1)
+    return depth, np.full_like(depth, qc), gamma * depth
+
+
+def test_equivalent_radius_is_the_steel_annulus_radius():
+    # R* = (R^2 - Ri^2)^0.5 (Eq. 4 notes): D 2.0, Di 1.9 gives (1 - 0.9025)^0.5 = 0.3122499 m.
+    assert fugro05_equivalent_radius_m(2.0, 1.9) == pytest.approx(0.0975 ** 0.5, rel=1e-12)
+    assert fugro05_equivalent_radius_m(1.0, 0.0) == 0.5
+
+
+def test_point_friction_worked_by_hand_compression_and_tension():
+    # qc 20 MPa, s'v 100 kPa (= pref, so the stress term is 1), h 10 m, closed D 1.0 (R* 0.5):
+    # h/R* = 20. Eq. 6: 0.08 x 20000 x 20^-0.9 = 1600 / 14.822689 = 107.94263 kPa.
+    # Eq. 8: 0.045 x 20000 x 20^-0.85 = 900 / 12.760729 = 70.52888 kPa.
+    comp = fugro05_shaft_friction_kpa([20000.0], [100.0], [10.0], 1.0, 0.0)
+    assert comp[0] == pytest.approx(107.94263, rel=1e-6)
+    ten = fugro05_shaft_friction_kpa([20000.0], [100.0], [10.0], 1.0, 0.0, tension=True)
+    assert ten[0] == pytest.approx(70.52888, rel=1e-6)
+
+
+def test_stress_term_exponents_differ_by_direction():
+    # s'v 400 kPa: (400/100)^0.05 = 1.071773 in compression, (4)^0.15 = 1.231144 in tension.
+    base_c = fugro05_shaft_friction_kpa([20000.0], [100.0], [10.0], 1.0, 0.0)[0]
+    base_t = fugro05_shaft_friction_kpa([20000.0], [100.0], [10.0], 1.0, 0.0, tension=True)[0]
+    c = fugro05_shaft_friction_kpa([20000.0], [400.0], [10.0], 1.0, 0.0)[0]
+    t = fugro05_shaft_friction_kpa([20000.0], [400.0], [10.0], 1.0, 0.0, tension=True)[0]
+    assert c / base_c == pytest.approx(4.0 ** 0.05, rel=1e-12)
+    assert t / base_t == pytest.approx(4.0 ** 0.15, rel=1e-12)
+
+
+def test_compression_friction_tapers_linearly_below_four_radii_and_is_continuous():
+    # Eq. 7: for h/R* < 4, tau = 0.08 qc s^0.05 4^-0.9 (h / 4R*); it meets Eq. 6 at h = 4 R*
+    # and is 0 at the tip. Tension (Eq. 8) holds the h/R* = 4 value instead.
+    h = np.array([0.0, 1.0, 2.0 - 1e-12, 2.0, 2.0 + 1e-9])  # h/R* = 0, 2, ~4, 4, ~4
+    tau = fugro05_shaft_friction_kpa([12000.0] * 5, [80.0] * 5, h, 1.0, 0.0)
+    assert tau[0] == 0.0
+    assert tau[1] == pytest.approx(0.5 * tau[3], rel=1e-12)
+    assert tau[2] == pytest.approx(tau[3], rel=1e-9)
+    assert tau[4] == pytest.approx(tau[3], rel=1e-8)
+    ten = fugro05_shaft_friction_kpa([12000.0] * 3, [80.0] * 3, [0.0, 1.0, 2.0], 1.0, 0.0,
+                                     tension=True)
+    assert ten[0] == ten[1] == ten[2]
+
+
+def test_base_resistance_worked_by_hand():
+    # Eq. 13: qb0.1 = 8.5 qc,avg (pref / qc,avg)^0.5 Ar^0.25. qc,avg 10 MPa, closed (Ar 1):
+    # 8.5 x 10000 x (100 / 10000)^0.5 = 8500 kPa. Open D 2.0, Di 1.9: Ar = 0.0975,
+    # Ar^0.25 = 0.5587933, qb = 4749.743 kPa.
+    assert fugro05_base_resistance_kpa(10000.0, 1.0) == pytest.approx(8500.0, rel=1e-12)
+    assert fugro05_base_resistance_kpa(10000.0, 0.0975) == pytest.approx(4749.743, rel=1e-6)
+
+
+def test_uniform_profile_closed_pile_matches_the_closed_form_integral():
+    # Closed D 1.0 (R* 0.5), L 20 m, qc 10 MPa, s'v = 10 z. Compression shaft:
+    # pi D int_0^L 0.08 qc (s'v/pref)^0.05 f(h) dz with f from Eqs. 6-7, integrated finely
+    # here by a 1e-4 m midpoint rule in place of the module's trapezoid on 5 mm steps.
+    depth, qc, sv = _uniform()
+    cap = fugro05_axial_capacity(depth, qc, sv, outer_diameter_m=1.0, inner_diameter_m=0.0,
+                                 penetration_m=20.0)
+    z = np.arange(0.0, 20.0, 1e-4) + 5e-5
+    h_r = (20.0 - z) / 0.5
+    shape = np.where(h_r >= 4.0, np.maximum(h_r, 1e-300) ** -0.9, 4.0 ** -0.9 * h_r / 4.0)
+    tau = 0.08 * 10000.0 * (10.0 * z / 100.0) ** 0.05 * shape
+    expected_shaft = math.pi * 1.0 * float(np.sum(tau) * 1e-4)
+    assert cap.shaft_kn == pytest.approx(expected_shaft, rel=2e-3)
+    assert cap.base_kn == pytest.approx(8500.0 * math.pi / 4.0, rel=1e-9)
+    assert cap.total_kn == pytest.approx(cap.shaft_kn + cap.base_kn, rel=1e-12)
+    assert cap.area_ratio == 1.0 and cap.qc_avg_kpa == pytest.approx(10000.0, rel=1e-12)
+    assert cap.source == SOURCE
+
+
+def test_tension_has_no_base_and_uses_eq_8():
+    depth, qc, sv = _uniform()
+    cap = fugro05_axial_capacity(depth, qc, sv, outer_diameter_m=1.0, inner_diameter_m=0.0,
+                                 penetration_m=20.0, load_direction="tension")
+    assert cap.base_kn == 0.0 and cap.total_kn == cap.shaft_kn
+    comp = fugro05_axial_capacity(depth, qc, sv, outer_diameter_m=1.0, inner_diameter_m=0.0,
+                                  penetration_m=20.0)
+    assert 0.0 < cap.shaft_kn < comp.shaft_kn
+
+
+def test_open_pile_uses_the_area_ratio_and_annulus_radius():
+    depth, qc, sv = _uniform()
+    cap = fugro05_axial_capacity(depth, qc, sv, outer_diameter_m=1.0, inner_diameter_m=0.95,
+                                 penetration_m=20.0)
+    assert cap.area_ratio == pytest.approx(1.0 - 0.95 ** 2, rel=1e-12)
+    assert cap.equivalent_radius_m == pytest.approx((0.25 - 0.475 ** 2) ** 0.5, rel=1e-12)
+    assert cap.base_kn == pytest.approx(8500.0 * cap.area_ratio ** 0.25 * math.pi / 4.0,
+                                        rel=1e-9)
+
+
+@pytest.mark.parametrize("kwargs, match", [
+    ({"inner_diameter_m": 1.0}, "inner_diameter_m"),
+    ({"penetration_m": -1.0}, "penetration_m"),
+    ({"load_direction": "up"}, "load_direction"),
+    ({"penetration_m": 21.0}, "1.5 D"),
+    ({"reference_stress_kpa": 0.0}, "reference_stress_kpa"),
+])
+def test_bad_inputs_raise(kwargs, match):
+    depth, qc, sv = _uniform()
+    args = dict(outer_diameter_m=1.0, inner_diameter_m=0.0, penetration_m=20.0)
+    args.update(kwargs)
+    with pytest.raises(ValueError, match=match):
+        fugro05_axial_capacity(depth, qc, sv, **args)
+
+
+def test_point_inputs_refuse_nan_negative_and_mismatched_shapes():
+    with pytest.raises(ValueError):
+        fugro05_shaft_friction_kpa([float("nan")], [100.0], [1.0], 1.0, 0.0)
+    with pytest.raises(ValueError):
+        fugro05_shaft_friction_kpa([1000.0], [-1.0], [1.0], 1.0, 0.0)
+    with pytest.raises(ValueError, match="one shape"):
+        fugro05_shaft_friction_kpa([1000.0, 2.0], [1.0], [1.0], 1.0, 0.0)
+    with pytest.raises(TypeError):
+        fugro05_shaft_friction_kpa([1000.0], [1.0], [1.0], 1.0, 0.0, tension="yes")
+    with pytest.raises(ValueError):
+        fugro05_base_resistance_kpa(-1.0, 1.0)

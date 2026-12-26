@@ -224,6 +224,173 @@ def _drift_to_hazard(fn):
     return fn(flow, wave_east_m_s=0.2, wave_north_m_s=0, hazard_distance_m=1800)
 
 
+def _screen_ttr(fn):
+    # 1500 m riser, 10.75 in x 0.797 in casing with 4.5 in tubing, oil contents, TF 1.4
+    # (tests/subsea/riser/test_ttr_screening.py CASE). Base tension = (TF - 1) w L.
+    return fn(
+        length_m=1500.0, outer_diameter_m=0.27305, wall_thickness_m=0.020244,
+        inner_strings=((0.1143, 0.00688),), steel_density_kg_m3=7850.0, youngs_modulus_pa=207.0e9,
+        contents_density_kg_m3=800.0, seawater_density_kg_m3=1025.0, top_offset_m=0.0,
+        current_load_n_per_m=0.0, minimum_tension_factor=1.3, stroke_capacity_m=7.5, tension_factor=1.4,
+    )
+
+
+def _solve_static_response(fn):
+    # Constant tension, kL = 100: y'(0) = X/L + wL/(2T) - kC = 0.059 rad
+    # (closed form in the docstring of digitalmodel/drilling_riser/riser_response.py).
+    return fn(
+        length_m=1000.0, top_offset_m=10.0, tension_n=1.0e6, ei_nm2=1.0e8,
+        current_load_n_per_m=100.0, constant_tension=True,
+    )
+
+
+def _solve_static_response_base_spring(fn):
+    # Varying tension 1.2e6 to 0.8e6 N, stress-joint spring 1e8 N.m/rad at the base.
+    from digitalmodel.drilling_riser.riser_response import solve_static_response
+
+    case = dict(length_m=1000.0, top_offset_m=10.0, tension_n=1.2e6, bottom_tension_n=0.8e6, ei_nm2=1.0e8)
+    response, base_moment = fn(line_load_n_per_m=100.0, base_rotational_stiffness_nm_per_rad=1.0e8, **case)
+    assert math.isclose(base_moment, 1.0e8 * response.angle_lower_rad, rel_tol=REL_TOL)
+    pinned, pinned_moment = fn(line_load_n_per_m=100.0, base_rotational_stiffness_nm_per_rad=0.0, **case)
+    reference = solve_static_response(current_load_n_per_m=100.0, **case)
+    assert pinned_moment == 0.0
+    assert math.isclose(pinned.angle_lower_rad, reference.angle_lower_rad, rel_tol=REL_TOL)
+    return base_moment
+
+
+def _hole_stress_concentration(fn):
+    # Ellipse a/b = 2, load normal to the a-axis: Kt = 1 + 2a/b = 5 (Inglis 1913).
+    return fn("ellipse", 20.0, 10.0, 90.0, 100.0)
+
+
+def _nonstructural_seismic_force(fn):
+    # Tool example: 100 kN flexible component at mid-height, ap 2.5, Rp 6, Ip 1.5, SDS 1.0 g.
+    return fn(100.0, 1.0, 2.5, 6.0, 1.5, 5.0, 10.0)
+
+
+def _equipment_pad_bearing_check(fn):
+    # Tool example: 200 kN skid on a 4 m x 3 m, 72 kN pad on IBC class 4 sand; the bearing entry is pinned.
+    return fn(
+        200.0,
+        (4.0, 3.0),
+        soil_class=4,
+        lateral_force_kn=40.0,
+        lateral_load="seismic",
+        sds=1.0,
+        force_height_m=1.5,
+        pad_weight_kn=72.0,
+        anchor_spacing_m=2.0,
+    )["bearing"]
+
+
+def _weld_preheat(fn):
+    # C-Mn steel, CET 0.302, d 30 mm, Q 1.5 kJ/mm, HD 5 ml/100 g (EN 1011-2 method B, CET).
+    composition = {"C": 0.15, "Mn": 1.40, "Cr": 0.05, "Mo": 0.02, "V": 0.01, "Ni": 0.10, "Cu": 0.10, "Si": 0.30}
+    return fn(composition, 30.0, 1.5, 5.0)
+
+
+def _hull_resistance_holtrop(fn):
+    # Holtrop and Mennen (1982) p. 170 numerical example at 25 kn; the 25 kn row is compared.
+    return fn(
+        length_waterline_m=205.0, beam_m=32.0, draft_m=10.0, draft_forward_m=10.0,
+        displacement_volume_m3=37500.0, midship_coefficient=0.98, waterplane_coefficient=0.75,
+        lcb_percent_lwl_forward=-0.75, stern_shape_cstern=10, bulb_transverse_area_m2=20.0,
+        bulb_centre_height_m=4.0, transom_area_m2=16.0, appendage_areas_m2=[50.0],
+        appendage_form_factors=[1.5], speeds_knots=[25.0],
+    )["rows"][0]
+
+
+def _hs_persistence(fn):
+    # Issue #7835 golden case 1: Weibull k = 1.8, lam = 2.0 m, Hs limit 2.5 m.
+    return fn(1.8, 2.0, 2.5, x=[0.5, 1.0, 1.5])
+
+
+def _cooling_redundancy_screen(fn):
+    # Issue #8044: 2-out-of-3 chillers, unit A = 990 / (990 + 10) = 0.99.
+    return fn(
+        1000.0,
+        [
+            {
+                "name": "chillers",
+                "unit_capacity_kw": 500.0,
+                "configuration": {"n": 3, "k": 2},
+                "mtbf_h": 990.0,
+                "mttr_h": 10.0,
+            }
+        ],
+        header="looped",
+    )
+
+
+def _fire_water_demand_screen(fn):
+    path = {"length_ft": 250, "equivalent_length_ft": 60, "diameter_in": 4.026, "c_factor": 120, "elevation_ft": 20}
+    return fn("ordinary_1", sprinkler_k=5.6, sprinkler_coverage_ft2=130, path=path)
+
+
+def _critical_power_capacity_screen(fn):
+    # Tool example: four 500 kW modules in N+1 at 0.95 ambient derating, 1350 kW load.
+    return fn(1350.0, "N+1", [500.0] * 4, {"ambient": 0.95})
+
+
+def _box_hydro_coefficients(fn):
+    # Tool example, golden case 1: 6 x 4 x 0.5 m solid box; the heave added mass.
+    result = fn(weight_air_te=6.0, weight_water_te=5.2, length_m=6.0, width_m=4.0,
+                height_m=0.5, perforation_pct=0.0, xg_m=0.0, yg_m=0.0, zg_m=0.25)
+    return result["added_mass"]["A"]
+
+
+def _chilled_water_plant_screen(fn):
+    # Issue #8043 tool example: 1 MW, 7 to 13 degC, 350 kW chillers N+1, f = 0.02 on a 200 m main.
+    result = fn(
+        it_load_kw=1000.0, supply_c=7.0, return_c=13.0, chiller_capacity_kw=350.0,
+        redundancy="N+1", pump_capacity_m3_s=0.025, velocity_limit_m_s=2.0,
+        candidate_bores_m=[0.15, 0.2, 0.25],
+        main={"length_m": 200.0, "friction_factor": 0.02, "minor_loss_k": 10.0},
+        fixed_head_m=15.0, pump_efficiency=0.75,
+    )
+    assert (result["chillers"]["required"], result["chillers"]["installed"]) == (3, 4)
+    assert result["main"]["bore_m"] == 0.2
+    assert math.isclose(result["pump_power"]["shaft_power_w"], 9063.457146974608, rel_tol=REL_TOL)
+    return result
+
+def _buried_pipe_cover_screen(fn):
+    # Tool example (#7717 test case): 0.8 m sand and 1.0 m rock over a 0.5 m pipe.
+    layers = [
+        {"name": "sand backfill", "material": "sand", "thickness_m": 0.8, "submerged_unit_weight_n_per_m3": 9000},
+        {"name": "rock cover", "material": "rock", "thickness_m": 1.0, "submerged_unit_weight_n_per_m3": 11000},
+    ]
+    return fn(
+        pipe_outer_diameter_m=0.5,
+        pipe_submerged_weight_n_per_m=1500,
+        pipe_specific_gravity=2.2,
+        trench_depth_m=2.0,
+        trench_bottom_width_m=1.0,
+        trench_side_slope_h_per_v=1.5,
+        bedding_thickness_m=0.2,
+        layers=layers,
+        flotation_safety_factor=1.0,
+        required_download_n_per_m=6000,
+    )
+
+
+def _arc_flash_incident_energy_lee(fn):
+    # Issue #8056 tool example: Lee method, 34.5 kV, 20 kA, 0.1 s at 914.4 mm.
+    result = fn(system_voltage_kv=34.5, bolted_fault_current_ka=20.0, clearing_time_s=0.1,
+                working_distance_mm=914.4)
+    assert math.isclose(result.arc_flash_boundary_mm, 5425.60056504308, rel_tol=REL_TOL)
+    assert result.within_ieee_1584_voltage_range is False
+    return result
+
+def _tolerance_stackup_1d(fn):
+    # Tool example: housing 30.5 +/- 0.2 less spacer 10 +/- 0.1 and shaft 20 +/- 0.2, RSS.
+    chain = [
+        {"name": "housing", "nominal": 30.5, "tol": 0.2},
+        {"name": "spacer", "nominal": 10, "tol": 0.1, "direction": -1},
+        {"name": "shaft", "nominal": 20, "tol": 0.2, "direction": -1},
+    ]
+    return fn(chain, method="rss", lower_spec=0, upper_spec=1)["rss"]
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())

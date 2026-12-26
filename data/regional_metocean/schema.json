@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Regional metocean criteria and statistics (one schema for all regions)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "database", "description", "units", "regions", "not_established"],
+  "$defs": {
+    "series": {"type": "array", "minItems": 1, "items": {"anyOf": [{"type": "number", "exclusiveMinimum": 0}, {"type": "null"}]}},
+    "weibull": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["k", "scale_m_s"],
+      "properties": {"k": {"type": "number", "exclusiveMinimum": 0}, "scale_m_s": {"type": "number", "exclusiveMinimum": 0}}
+    },
+    "wind_resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["citation_id", "locator", "series_file", "height_m", "height_status", "averaging",
+                   "speed_resolution_m_s", "years_used", "record_hours", "calm_hours", "mean_m_s", "std_m_s",
+                   "max_m_s", "weibull_mle_non_calm", "weibull_moments_all", "direction_sector_count",
+                   "sector_frequencies", "not_established"],
+      "properties": {
+        "citation_id": {"type": "string", "minLength": 1},
+        "locator": {"type": "string", "minLength": 1},
+        "series_file": {"type": "string", "minLength": 1},
+        "height_m": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "height_status": {"type": "string", "minLength": 1},
+        "averaging": {"type": "string", "minLength": 1},
+        "speed_resolution_m_s": {"type": "number", "exclusiveMinimum": 0},
+        "years_used": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 1900}},
+        "record_hours": {"type": "integer", "minimum": 1},
+        "calm_hours": {"type": "integer", "minimum": 0},
+        "mean_m_s": {"type": "number", "exclusiveMinimum": 0},
+        "std_m_s": {"type": "number", "exclusiveMinimum": 0},
+        "max_m_s": {"type": "number", "exclusiveMinimum": 0},
+        "weibull_mle_non_calm": {"$ref": "#/$defs/weibull"},
+        "weibull_moments_all": {"$ref": "#/$defs/weibull"},
+        "direction_sector_count": {"type": "integer", "minimum": 1},
+        "sector_frequencies": {"type": "array", "minItems": 1, "items": {"type": "number", "minimum": 0, "maximum": 1}},
+        "not_established": {"type": "string", "minLength": 1}
+      }
+    },
+    "current_bin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["depth_m", "samples", "mean_m_s", "p50_m_s", "p90_m_s", "p99_m_s", "max_m_s"],
+      "properties": {
+        "depth_m": {"type": "number", "exclusiveMinimum": 0},
+        "samples": {"type": "integer", "minimum": 1},
+        "mean_m_s": {"type": "number", "exclusiveMinimum": 0},
+        "p50_m_s": {"type": "number", "exclusiveMinimum": 0},
+        "p90_m_s": {"type": "number", "exclusiveMinimum": 0},
+        "p99_m_s": {"type": "number", "exclusiveMinimum": 0},
+        "max_m_s": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "current_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "citation_id", "locator", "source_file_sha256", "latitude_deg", "longitude_deg",
+                   "site_water_depth_m", "record_start", "record_end", "record_hours", "averaging",
+                   "bin_size_m", "min_coverage", "bins", "not_established"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+        "citation_id": {"type": "string", "minLength": 1},
+        "locator": {"type": "string", "minLength": 1},
+        "source_file_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "latitude_deg": {"type": "number", "minimum": -90, "maximum": 90},
+        "longitude_deg": {"type": "number", "minimum": -180, "maximum": 180},
+        "site_water_depth_m": {"type": "number", "exclusiveMinimum": 0},
+        "record_start": {"type": "string", "minLength": 1},
+        "record_end": {"type": "string", "minLength": 1},
+        "record_hours": {"type": "integer", "minimum": 1},
+        "averaging": {"type": "string", "minLength": 1},
+        "bin_size_m": {"type": "number", "exclusiveMinimum": 0},
+        "min_coverage": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "bins": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/current_bin"}},
+        "not_established": {"type": "string", "minLength": 1}
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {"const": 1},
+    "database": {"const": "regional_metocean"},
+    "description": {"type": "string", "minLength": 1},
+    "units": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}},
+    "regions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "transcribed_region", "bounds", "basis", "citation_id", "locator",
+                     "applicability", "return_periods_years", "extremes", "scatter_diagrams",
+                     "current_profiles", "not_established"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "label": {"type": "string", "minLength": 1},
+          "transcribed_region": {"type": "string", "minLength": 1},
+          "bounds": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["west_lon_deg", "east_lon_deg"],
+            "properties": {
+              "west_lon_deg": {"type": "number", "minimum": -180, "maximum": 180},
+              "east_lon_deg": {"type": "number", "minimum": -180, "maximum": 180},
+              "north_of_lat_deg": {"type": "number", "minimum": -90, "maximum": 90},
+              "south_of_lat_deg": {"type": "number", "minimum": -90, "maximum": 90}
+            }
+          },
+          "basis": {"type": "string", "minLength": 1},
+          "basis_status": {"type": "string", "pattern": "^(cited|assumed: .+)$"},
+          "citation_id": {"type": "string", "minLength": 1},
+          "locator": {"type": "string", "minLength": 1},
+          "applicability": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["wave_min_water_depth_m", "current_min_water_depth_m", "wind_min_water_depth_m"],
+            "properties": {
+              "wave_min_water_depth_m": {"type": "number", "minimum": 0},
+              "current_min_water_depth_m": {"type": "number", "minimum": 0},
+              "wind_min_water_depth_m": {"type": "number", "minimum": 0},
+              "max_water_depth_m": {"type": "number", "exclusiveMinimum": 0}
+            }
+          },
+          "return_periods_years": {"type": "array", "minItems": 0, "items": {"type": "integer", "minimum": 1}},
+          "extremes": {
+            "type": "object",
+            "minProperties": 0,
+            "propertyNames": {"enum": ["hs_m", "hmax_m", "crest_elevation_m", "tp_s", "tp_associated_mean_s",
+                                       "tp_associated_p5_s", "tp_associated_p95_s", "wind_1h_10m_m_s",
+                                       "wind_gust_3s_10m_m_s", "surface_current_m_s"]},
+            "additionalProperties": {"$ref": "#/$defs/series"}
+          },
+          "scatter_diagrams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["database", "record_id"],
+              "properties": {"database": {"const": "wave_scatter"}, "record_id": {"type": "string", "minLength": 1}}
+            }
+          },
+          "current_profiles": {"type": "array", "items": {"$ref": "#/$defs/current_profile"}},
+          "not_established": {"type": "string", "minLength": 1},
+          "wind_resource": {"$ref": "#/$defs/wind_resource"}
+        }
+      }
+    },
+    "not_established": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}}
+  }
+}

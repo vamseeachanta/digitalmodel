@@ -47,7 +47,10 @@ Cho section 6.3.1, page 193, lists an axial study grid spanning:
 mid-thickness diameter/thickness from 20 to 60; reduced slenderness from
 0.25 to 1.50; normalized dent depth from 0 to 0.15; normalized bow from
 0.0005 to 0.02. Elastic modulus/yield stress is held at 600.
-The extrema bound the implemented envelope. Continuous interpolation between
+The extrema bound the implemented envelope; each end is compared with
+`common.limits.within_limit` (1e-9 relative), so a ratio such as
+(0.21 - 0.01)/0.01, which floating point gives just below 20, counts as the
+grid point. Continuous interpolation between
 study points is an implementation assumption, not independent validation.
 Applicability requires the study material ratio of 600. The named absolute
 `MATERIAL_RATIO_ROUNDOFF_TOLERANCE` is four double-precision units in the last

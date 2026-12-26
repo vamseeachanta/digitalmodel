@@ -5,11 +5,14 @@ issue: D = 1.0 m, t = 25 mm, f_y = 355 MPa, B/D = 0 (c1 = 22, c2 = 0.55).
 """
 
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
 
 from digitalmodel.technical_safety.impact_absorption import (
+    DEFAULT_EDITION,
+    DENT_CURVES,
     TubularDentInput,
     dent_depth_for_energy,
     dent_energy_j,
@@ -17,6 +20,7 @@ from digitalmodel.technical_safety.impact_absorption import (
     fender_response,
     residual_axial_after_impact,
 )
+from digitalmodel.structural.jacket_topside.dented_axial_screen import screen_dented_axial
 
 
 def _tube(**kw):
@@ -188,3 +192,101 @@ def test_tube_must_be_dent_input():
                                     neutral_axis_bow_ratio=0.001,
                                     elastic_to_yield_ratio=600.0,
                                     axial_demand_ratio=0.5, **CONDITIONS)
+
+
+# --- #6779 follow-up: tubes exactly on Cho's D_m/t walls (Sec. 6.3.1, p.193).
+# D = 0.21 m, t = 0.01 m: D_m/t = (0.21 - 0.01) / 0.01 = 0.20 / 0.01 = 20,
+# which floating point gives as 19.999999999999996.
+# D = 0.0854 m, t = 0.0014 m: D_m/t = 0.084 / 0.0014 = 60, computed as
+# 60.00000000000001. Both are study-grid points, so both are inside.
+@pytest.mark.parametrize("diameter, thickness, wall", [
+    (0.21, 0.01, 20.0),
+    (0.0525, 0.0025, 20.0),
+    (0.0854, 0.0014, 60.0),
+])
+def test_tube_on_cho_diameter_to_thickness_wall_is_computed(diameter, thickness, wall):
+    tube = _tube(diameter_m=diameter, wall_thickness_m=thickness)
+    midwall = diameter - thickness
+    # Dent of 5 % of D_m: inside the 0 to 0.15 grid, so only D_m/t is at a wall.
+    energy = dent_energy_j(tube, 0.05 * midwall)
+    args = dict(reduced_slenderness=0.5, neutral_axis_bow_ratio=0.001,
+                elastic_to_yield_ratio=600.0, axial_demand_ratio=0.5, **CONDITIONS)
+    result = residual_axial_after_impact(tube, energy, **args)
+    assert result.axial_input.midwall_diameter_to_thickness == pytest.approx(wall, rel=1e-12)
+    assert result.axial.applicability_flags == ()
+    assert result.axial.verdict != "outside_applicability"
+    exact = screen_dented_axial(replace(result.axial_input,
+                                        midwall_diameter_to_thickness=wall))
+    assert result.axial.capacity_ratio == pytest.approx(exact.capacity_ratio, rel=1e-12)
+
+
+def test_numpy_float64_energy_matches_float():
+    energy = dent_energy_j(_tube(), 0.10)
+    assert (_run(energy_j=np.float64(energy)).axial.capacity_ratio
+            == _run(energy_j=energy).axial.capacity_ratio)
+
+# D in DNV-RP-C204 (October 2010) Eq. (3.6) (#3840). The free publisher copy
+# (rules.dnv.com, read 26 Dec 2026) defines D in Sec. 1.6 Symbols, page 8, as
+# the diameter of circular sections; Sec. 3.6, page 14, does not say outer or
+# mid-wall, so the outer reading is assumed and every dent result says so.
+
+def _tube_3840():
+    return TubularDentInput(diameter_m=1.0, wall_thickness_m=0.025,
+                            yield_strength_pa=355e6, contact_width_m=0.0)
+
+
+def test_curve_records_where_d_is_defined_and_that_outer_is_assumed():
+    curve = DENT_CURVES[DEFAULT_EDITION]
+    assert curve.diameter_status == "assumed"
+    assert curve.diameter_reading == "outer"
+    assert "Sec. 1.6" in curve.diameter_locator
+    assert "page 8" in curve.diameter_locator
+
+
+def test_constants_match_the_publisher_copy_of_eq_3_6():
+    # Sec. 3.6, page 14: c1 = 22 + 1.2 B/D, c2 = 1.925 / (3.5 + B/D);
+    # Figure 3-8 plots B/D 0 to 2 and w_d/D 0 to 0.5.
+    curve = DENT_CURVES[DEFAULT_EDITION]
+    assert (curve.c1_base, curve.c1_slope) == (22.0, 1.2)
+    assert (curve.c2_numerator, curve.c2_offset) == (1.925, 3.5)
+    assert (curve.b_over_d_max, curve.dent_ratio_max) == (2.0, 0.5)
+
+
+def test_dent_result_carries_the_diameter_status():
+    dent = dent_depth_for_energy(_tube_3840(), 0.1403e6)
+    assert dent.dent_depth_m == pytest.approx(0.100, abs=5e-4)
+    assert dent.diameter_status == "assumed"
+    assert "outer" in dent.diameter_basis and "Sec. 1.6" in dent.diameter_basis
+
+
+def test_residual_axial_hand_off_keeps_the_status():
+    result = residual_axial_after_impact(
+        _tube_3840(), 0.05e6, reduced_slenderness=0.5, neutral_axis_bow_ratio=0.001,
+        elastic_to_yield_ratio=600.0, axial_demand_ratio=0.5, simply_supported=True,
+        sharp_midspan_dent=True, bow_at_plastic_neutral_axis=True,
+        has_applied_bending=False, has_hydrostatic_pressure=False)
+    assert result.dent.diameter_status == "assumed"
+
+
+def test_fender_root_on_near_flat_segment_keeps_precision():
+    # #7117 F1. Second segment: f0 = 1e6 N, slope s = 1e-3 / 0.999 N/m.
+    # Hand: u = 2 e / (f0 + sqrt(f0^2 + 2 s e)) = 1.000e-6 m for e = 1 J
+    # (s e / f0^2 is 1e-15, so u = e / f0 to 15 digits).
+    x = [0.0, 0.001, 1.0]
+    f = [0.0, 1.0e6, 1.0e6 + 1.0e-3]
+    result = fender_response(x, f, 500.0 + 1.0)
+    assert result.deflection_m - 0.001 == pytest.approx(1.0e-6, rel=1e-9)
+    result = fender_response(x, f, 500.0 + 1.0e-3)
+    assert result.deflection_m - 0.001 == pytest.approx(1.0e-9, rel=1e-6)
+
+
+def test_fender_full_capacity_on_falling_segment():
+    # #7117 F2. Triangle curve dropping to zero force: E at the last point is
+    # the whole area 0.5 x 763774.855 x 0.99198 J; the root lies at the end.
+    x = [0.0, 0.14302060167127723, 0.9919800012391375]
+    f = [0.0, 763774.855201995, 0.0]
+    energy = 0.5 * f[1] * x[1] + 0.5 * f[1] * (x[2] - x[1])
+    result = fender_response(x, f, energy)
+    assert result.deflection_m == pytest.approx(x[2], rel=1e-6)
+    assert result.reaction_n == pytest.approx(0.0, abs=1.0)
+    assert result.capacity_j == pytest.approx(energy, rel=1e-12)

@@ -355,3 +355,118 @@ def effective_power(resistance_n: float, speed_ms: float) -> float:
     """Effective power PE = RT * V (watts)."""
     _validate_non_negative(resistance_n=resistance_n, speed_ms=speed_ms)
     return resistance_n * speed_ms
+
+
+#: International knot, 1852 m per hour (NIST SP 811, 2008, table 9).
+KNOT_MS = 1852.0 / 3600.0
+
+#: Method references reported with every speed sweep.
+REFERENCES = (
+    "J. Holtrop and G.G.J. Mennen, An approximate power prediction method, "
+    "International Shipbuilding Progress 29 (335), 1982, pp. 166-170",
+    "J. Holtrop, A statistical re-analysis of resistance and propulsion data, "
+    "International Shipbuilding Progress 31 (363), 1984, section 2 (Fn <= 0.4, hB <= 0.6 TF)",
+    "ITTC 1957 model-ship correlation line for the frictional coefficient",
+)
+
+
+def hull_resistance_holtrop(
+    *,
+    length_waterline_m: float,
+    beam_m: float,
+    draft_m: float,
+    draft_forward_m: float,
+    displacement_volume_m3: float,
+    midship_coefficient: float,
+    waterplane_coefficient: float,
+    lcb_percent_lwl_forward: float,
+    stern_shape_cstern: int,
+    bulb_transverse_area_m2: float,
+    bulb_centre_height_m: float,
+    transom_area_m2: float,
+    appendage_areas_m2: list[float],
+    appendage_form_factors: list[float],
+    speeds_knots: list[float],
+) -> dict:
+    """Calm-water resistance and effective power over a speed range (H82, H84).
+
+    Shaped for the Deckhand tool ``hull_resistance_holtrop``. CB and CP are
+    derived from the displacement volume on the waterline length, as in H82.
+    Each row reports RF, RAPP, RW, RB, RTR and RA in N, RT in N and PE in kW.
+    A speed above Fn = 0.4 (H84 section 2) is reported ``not established``
+    instead of computed. Hull-form values outside the method envelope are
+    listed in ``warnings``; the result is still computed.
+    """
+    if not speeds_knots:
+        raise ValueError("speeds_knots must contain at least one speed")
+    for speed in speeds_knots:
+        if not math.isfinite(speed) or speed <= 0:
+            raise ValueError(f"each speed must be finite and positive, got {speed}")
+    _validate_positive(
+        length_waterline_m=length_waterline_m, beam_m=beam_m, draft_m=draft_m,
+        displacement_volume_m3=displacement_volume_m3,
+    )
+    lwl, beam, draft = length_waterline_m, beam_m, draft_m
+    cb = displacement_volume_m3 / (lwl * beam * draft)
+    cm = midship_coefficient
+    cp = cb / cm
+    hull = {
+        "lwl": lwl, "beam": beam, "draft": draft, "cb": cb, "cm": cm,
+        "cwp": waterplane_coefficient, "cp": cp,
+        "lcb_pct": lcb_percent_lwl_forward, "cstern": stern_shape_cstern,
+        "abt": bulb_transverse_area_m2, "tf": draft_forward_m,
+        "hb": bulb_centre_height_m, "at": transom_area_m2,
+    }
+    s = wetted_surface_holtrop(lwl, beam, draft, cb, cm, waterplane_coefficient,
+                               bulb_transverse_area_m2)
+    k1 = form_factor_k1(lwl, beam, draft, cp, lcb_percent_lwl_forward,
+                        stern_shape_cstern)
+    c2 = coeff_c2(coeff_c3(bulb_transverse_area_m2, beam, draft,
+                           draft_forward_m, bulb_centre_height_m))
+    ca = correlation_allowance(lwl, cb, draft_forward_m, c2)
+
+    rows = []
+    for speed_kn in speeds_knots:
+        v = speed_kn * KNOT_MS
+        fn = v / math.sqrt(G * lwl)
+        row = {"speed_knots": speed_kn, "speed_m_s": v, "froude_number": fn}
+        if fn > FN_MAX_WAVE:
+            row.update(
+                status="not established", rf_n=None, rapp_n=None, rw_n=None,
+                rb_n=None, rtr_n=None, ra_n=None, rt_n=None, pe_kw=None,
+                reason=f"Fn = {fn:.3f} exceeds the wave-resistance range "
+                       f"Fn <= {FN_MAX_WAVE} (H84 section 2)",
+            )
+            rows.append(row)
+            continue
+        rf = frictional_resistance(lwl, v, s)
+        rapp = appendage_resistance(v, list(appendage_areas_m2),
+                                    list(appendage_form_factors), lwl)
+        rw = wave_resistance(speed_ms=v, **hull)
+        rb = bulbous_bow_resistance(v, bulb_transverse_area_m2, draft_forward_m,
+                                    bulb_centre_height_m)
+        rtr = transom_resistance(v, transom_area_m2, beam, waterplane_coefficient, lwl)
+        ra = 0.5 * RHO_SW * v ** 2 * s * ca
+        rt = rf * k1 + rapp + rw + rb + rtr + ra
+        row.update(
+            status="computed", rf_n=rf, rapp_n=rapp, rw_n=rw, rb_n=rb,
+            rtr_n=rtr, ra_n=ra, rt_n=rt, pe_kw=effective_power(rt, v) / 1000.0,
+        )
+        rows.append(row)
+
+    return {
+        "method": "Holtrop-Mennen 1982 statistical resistance prediction",
+        "derived": {
+            "block_coefficient": cb,
+            "prismatic_coefficient": cp,
+            "wetted_surface_m2": s,
+            "form_factor_1_plus_k1": k1,
+            "correlation_allowance": ca,
+        },
+        "rows": rows,
+        "warnings": [
+            f"Holtrop-Mennen range: {flag}"
+            for flag in range_flags(lwl, beam, draft, cp, stern_shape_cstern)
+        ],
+        "references": list(REFERENCES),
+    }

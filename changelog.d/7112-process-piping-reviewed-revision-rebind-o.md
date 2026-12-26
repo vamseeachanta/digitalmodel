@@ -1,0 +1,1 @@
+- process_piping module report revision O binds the reviewed source revision to main commit d88b06c4 (part of #7112).

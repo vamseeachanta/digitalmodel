@@ -1,0 +1,43 @@
+# Row citation contract: schema.json defines every required citation field.
+# Required: title, publisher, url, catalogue_number, revision, date,
+# page, table, source_class and reuse_terms.
+# Each data row references a key below through citation_id.
+# Different value locators require separate citation entries.
+# Quote ISO dates; retain public reuse terms and the exact page or table.
+# Licensed standard: numerical values with clause and table locators only, never its text.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  dnv-rp-f105-2006-table-2-1:
+    title: "Free Spanning Pipelines"
+    publisher: "Det Norske Veritas"
+    url: null
+    catalogue_number: "DNV-RP-F105"
+    revision: "February 2006 (day not stated; the date field gives the month)"
+    date: "2006-02-01"
+    page: "p. 18 (Sec. 2.6.1; applied in Sec. 2.3.3 and 2.3.4, in-line and cross-flow screening)"
+    table: "Table 2-1"
+    source_class: "standard_values"
+    reuse_terms: "Licensed standard; numerical values with clause and table locators only, no text reproduced. Values as transcribed in src/digitalmodel/subsea/pipeline/free_span/models.py (gamma_IL, gamma_CF) and span_allowable_length.py."
+  dnv-rp-f105-2006-table-2-2:
+    title: "Free Spanning Pipelines"
+    publisher: "Det Norske Veritas"
+    url: null
+    catalogue_number: "DNV-RP-F105"
+    revision: "February 2006 (day not stated; the date field gives the month)"
+    date: "2006-02-01"
+    page: "p. 18 (Sec. 2.6.2)"
+    table: "Table 2-2"
+    source_class: "standard_values"
+    reuse_terms: "Licensed standard; numerical values with clause and table locators only, no text reproduced. Re-read on 2026-12-26 from the public PDF at https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2006-02/RP-F105.pdf (page image of p. 18): gamma_k 1.0, 1.15 and 1.30 for safety classes low, normal and high; gamma_s 1.3, gamma_on,IL 1.1 and gamma_on,CF 1.2 are one value across all three classes; eta (allowable damage) 1.0, 0.5 and 0.25 for low, normal and high, re-read from the same page on 2026-12-26."
+  dnv-rp-f105-2006-table-2-3:
+    title: "Free Spanning Pipelines"
+    publisher: "Det Norske Veritas"
+    url: "https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2006-02/RP-F105.pdf"
+    catalogue_number: "DNV-RP-F105"
+    revision: "February 2006 (day not stated; the date field gives the month)"
+    date: "2006-02-01"
+    page: "p. 18 (Sec. 2.6.2; free-span types defined in the guidance note under Table 2-3)"
+    table: "Table 2-3"
+    source_class: "standard_values"
+    reuse_terms: "Licensed standard; numerical values with clause and table locators only, no text reproduced. Read on 2026-12-26 from the public PDF at the url (p. 18): gamma_f by free-span type and safety class low, normal, high: very well defined 1.0, 1.0, 1.0; well defined 1.05, 1.1, 1.15; not well defined 1.1, 1.2, 1.3. gamma_f divides the natural frequency (fn / gamma_f)."

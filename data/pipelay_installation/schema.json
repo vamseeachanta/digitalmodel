@@ -1,0 +1,847 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pipelay installation analysis inputs",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "database",
+    "units",
+    "records"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "database": {
+      "const": "pipelay_installation"
+    },
+    "units": {
+      "const": {
+        "water_depth_m": "m",
+        "seawater_density_kg_m3": "kg/m^3",
+        "pipe.outer_diameter_m": "m",
+        "pipe.inner_diameter_m": "m",
+        "pipe.steel_density_kg_m3": "kg/m^3",
+        "pipe.youngs_modulus_pa": "Pa",
+        "pipe.poisson_ratio": "-",
+        "pipe.coating_thickness_m": "m",
+        "contents_density_kg_m3": "kg/m^3",
+        "line_length_m": "m (sum of the example's Pipe line sections, tensioner slider sections included)",
+        "line_sections": "m; target segment length in m, or a segment count where the source gives one (tensioner slider)",
+        "vessel_end.x_m": "m (vessel axes, OrcaFlex End A)",
+        "vessel_end.z_m": "m (vessel axes, OrcaFlex End A)",
+        "vessel_end.declination_deg": "deg (OrcaFlex End A declination; 90 = horizontal)",
+        "stinger.radius_m": "m (bend radius of the curved support-path section)",
+        "stinger.curved_length_m": "m",
+        "stinger.straight_length_m": "m",
+        "tensioner_set_tension_n": "N (winch specified tension in the final stage, not an equipment capacity)",
+        "seabed.normal_stiffness_n_m_m2": "N/m/m^2",
+        "seabed.shear_stiffness_n_m_m2": "N/m/m^2",
+        "seabed.lateral_friction": "-",
+        "source_environment.wave.hs_m": "m",
+        "source_environment.wave.tz_s": "s",
+        "source_environment.wave.direction_deg": "deg (OrcaFlex global)",
+        "source_environment.current_reference_speed_m_s": "m/s",
+        "source_environment.current_direction_deg": "deg (OrcaFlex global)",
+        "support_path.origin_position_m": "m (vessel axes, OrcaFlex SupportPathOriginPos)",
+        "support_path.origin_orientation_deg": "deg (OrcaFlex SupportPathOriginOrientation)",
+        "support_path.supports.arc_length_m": "m (from the support path origin)",
+        "support_path.supports.z_offset_m": "m (OrcaFlex SupportzOffset)",
+        "support_types": "diameter_m and lengths in m; angle_deg in deg (OrcaFlex support type data); contact stiffness not recorded",
+        "vessel.type_length_m": "m (OrcaFlex vessel type Length)",
+        "vessel.mass_kg": "kg (OrcaFlex Draught1 Mass, te x 1000)",
+        "vessel.inertia_diagonal_kg_m2": "kg.m^2 (diagonal of the Draught1 moment of inertia tensor about the centre of mass, te.m^2 x 1000)",
+        "vessel.centre_of_mass_m": "m (vessel axes, Draught1 CentreOfMass)",
+        "vessel.initial_position_m": "m (global, OrcaFlex vessel InitialPosition)",
+        "vessel.orientation_deg": "deg (OrcaFlex vessel Orientation; the third is the heading)"
+      }
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "citation_id",
+          "lay_method",
+          "stinger_type",
+          "water_depth_m",
+          "seawater_density_kg_m3",
+          "pipe",
+          "contents_density_kg_m3",
+          "line_length_m",
+          "line_sections",
+          "slider_line_types",
+          "vessel_end",
+          "vessel",
+          "stinger",
+          "tensioner_set_tension_n",
+          "seabed",
+          "source_environment",
+          "support_types"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "status": {
+            "enum": [
+              "cited",
+              "synthetic"
+            ]
+          },
+          "citation_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "lay_method": {
+            "enum": [
+              "s_lay",
+              "j_lay",
+              "reel_lay"
+            ]
+          },
+          "stinger_type": {
+            "enum": [
+              "simple_geometry_rigid",
+              "explicit_geometry_rigid",
+              "rigid_hinged",
+              "detailed_hinged_frame",
+              "articulated",
+              "none"
+            ]
+          },
+          "water_depth_m": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "seawater_density_kg_m3": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "pipe": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "outer_diameter_m",
+              "inner_diameter_m",
+              "steel_density_kg_m3",
+              "youngs_modulus_pa",
+              "poisson_ratio",
+              "coating_thickness_m"
+            ],
+            "properties": {
+              "outer_diameter_m": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "inner_diameter_m": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "steel_density_kg_m3": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "youngs_modulus_pa": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "poisson_ratio": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "exclusiveMaximum": 0.5
+              },
+              "coating_thickness_m": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
+          "contents_method": {
+            "description": "OrcaFlex line ContentsMethod; absent means uniform. Free flooding fills the line with sea water below the surface and states no density.",
+            "enum": [
+              "uniform",
+              "free_flooding"
+            ]
+          },
+          "contents_density_kg_m3": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "line_length_m": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "line_sections": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "line_type",
+                "length_m",
+                "target_segment_length_m",
+                "number_of_segments"
+              ],
+              "properties": {
+                "line_type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "length_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "target_segment_length_m": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "exclusiveMinimum": 0
+                },
+                "number_of_segments": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "slider_line_types": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "OrcaFlex General-category line type of a tensioner slider section (one segment), converted from te and kN to kg and N. The source leaves the y entries of EI, Ca and Cd blank.",
+              "required": [
+                "name",
+                "outer_diameter_m",
+                "inner_diameter_m",
+                "mass_per_length_kg_m",
+                "bending_stiffness_n_m2",
+                "axial_stiffness_n",
+                "torsional_stiffness_n_m2",
+                "poisson_ratio",
+                "drag_coefficient_normal",
+                "drag_coefficient_axial",
+                "added_mass_coefficient_normal",
+                "added_mass_coefficient_axial",
+                "seabed_lateral_friction_coefficient"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "outer_diameter_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "inner_diameter_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "mass_per_length_kg_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "bending_stiffness_n_m2": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "axial_stiffness_n": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "torsional_stiffness_n_m2": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "poisson_ratio": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.5
+                },
+                "drag_coefficient_normal": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "drag_coefficient_axial": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "added_mass_coefficient_normal": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "added_mass_coefficient_axial": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "seabed_lateral_friction_coefficient": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "vessel_end": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x_m",
+              "z_m",
+              "declination_deg"
+            ],
+            "properties": {
+              "x_m": {
+                "type": "number"
+              },
+              "z_m": {
+                "type": "number"
+              },
+              "declination_deg": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 180
+              }
+            }
+          },
+          "vessel": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "source vessel type Draught1 and vessel placement (04_vessel_types.yml, 06_vessels.yml); the source holds no beam or draft",
+            "required": [
+              "type_length_m",
+              "mass_kg",
+              "inertia_diagonal_kg_m2",
+              "centre_of_mass_m",
+              "initial_position_m",
+              "orientation_deg"
+            ],
+            "properties": {
+              "type_length_m": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "mass_kg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "inertia_diagonal_kg_m2": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "centre_of_mass_m": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "initial_position_m": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "orientation_deg": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "stinger": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "radius_m",
+              "curved_length_m",
+              "straight_length_m"
+            ],
+            "properties": {
+              "radius_m": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "curved_length_m": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "straight_length_m": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "support_path": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "simple-geometry vessel support path of the source model (SupportGeometrySpecification Simple); sections are the stinger block's straight and curved lengths",
+            "required": [
+              "origin_position_m",
+              "origin_orientation_deg",
+              "supports"
+            ],
+            "properties": {
+              "origin_position_m": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "origin_orientation_deg": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              },
+              "supports": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "support_type",
+                    "arc_length_m",
+                    "z_offset_m"
+                  ],
+                  "properties": {
+                    "support_type": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "arc_length_m": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "z_offset_m": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "explicit_support_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "number of explicit supports on the vessel (SupportGeometrySpecification Explicit); no bend radius is stated for them"
+          },
+          "tensioner_set_tension_n": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seabed": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "normal_stiffness_n_m_m2",
+              "shear_stiffness_n_m_m2",
+              "lateral_friction"
+            ],
+            "properties": {
+              "normal_stiffness_n_m_m2": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "shear_stiffness_n_m_m2": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "lateral_friction": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
+          "source_environment": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "wave",
+              "current_reference_speed_m_s",
+              "current_direction_deg"
+            ],
+            "properties": {
+              "wave": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "hs_m",
+                  "tz_s",
+                  "direction_deg"
+                ],
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "JONSWAP"
+                    ]
+                  },
+                  "hs_m": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "tz_s": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "direction_deg": {
+                    "type": "number"
+                  }
+                }
+              },
+              "current_reference_speed_m_s": {
+                "type": "number",
+                "minimum": 0
+              },
+              "current_direction_deg": {
+                "type": "number"
+              }
+            }
+          },
+          "support_types": {
+            "type": "array",
+            "minItems": 1,
+            "description": "support types defined in the source model's SupportTypes (01_general.yml), in source order; contact stiffness is not recorded",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "geometry",
+                    "diameter_m",
+                    "horizontal_length_m",
+                    "vertical_length_m"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "geometry": {
+                      "const": "U shaped"
+                    },
+                    "diameter_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "horizontal_length_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "vertical_length_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "geometry",
+                    "diameter_m",
+                    "length_m",
+                    "angle_deg"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "geometry": {
+                      "const": "V shaped"
+                    },
+                    "diameter_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "length_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "angle_deg": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "geometry",
+                    "diameter_m",
+                    "length_m"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "geometry": {
+                      "const": "Flat"
+                    },
+                    "diameter_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "length_m": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "positive": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "catalogue_number",
+        "revision",
+        "date",
+        "page",
+        "table",
+        "source_class",
+        "reuse_terms"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "catalogue_number": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "table": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_class": {
+          "enum": [
+            "mill_catalogue",
+            "manufacturer_catalogue",
+            "public_paper",
+            "public_thesis",
+            "public_agency_report",
+            "own_design_basis",
+            "standard_values",
+            "synthetic_fixture"
+          ]
+        },
+        "reuse_terms": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "properties": {
+                "catalogue_number": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "properties": {
+                "table": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "description": "A locator for the values in each referencing row; class declarations require independent source review."
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "citation_schema",
+        "citations"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "citation_schema": {
+          "const": "schema.json#/$defs/citation"
+        },
+        "citations": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/citation"
+          }
+        }
+      }
+    }
+  }
+}
