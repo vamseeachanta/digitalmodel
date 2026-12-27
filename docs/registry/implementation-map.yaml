@@ -19497,8 +19497,8 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 37418613a56f2bab4d571e581f2e81f4c6becbb3ad8b3a43cbb0c16d06cfc48e
-    body_sha256: b6f40f9a438d77aec79b79fe15b19bd9977409ac001d8212b4d1217445ba0213
+    file_sha256: 38e63b5e410fb7faabe16f71472a5dde9c7fa562dcacccba595589aad636d32c
+    body_sha256: 989c27af2134452ccc6aaa6b9363bbc00b6b3bf9ea14d74076b1c1e92034dc33
   - path: &a815483138c src/digitalmodel/structural/fatigue/fatigue_reliability.py
     symbol: failure_probability
     line: 103
@@ -33025,7 +33025,7 @@ rejected_candidates:
   families: [*a71442a175b]
 - path: *ad3680212a4
   symbol: DesignCodeReport._sn_curve_table_html
-  line: 248
+  line: 275
   reason: *a0957e52299
   families: [*a71442a175b]
 - path: *a99c85b63ba
