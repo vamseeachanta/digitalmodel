@@ -387,12 +387,27 @@ PISA_NOT_ESTABLISHED = (
     "PISA distributed lateral load springs only and do not reproduce a PISA "
     "monopile analysis"
 )
-PISA_ALL_NOT_ESTABLISHED = (
-    "the four PISA components are solved together, but the calibrations are read "
-    "through OpenPile 1.0.3 and not from Byrne et al. (2020) or Burd et al. (2020); "
-    "no comparison with a published field test or 3D finite element benchmark is "
-    "made, and the relative-density calibration range is not established"
-)
+_PISA_ALL_COMMON = (
+    "no comparison with a published field test or 3D finite element benchmark "
+    "is made; the beam is Euler-Bernoulli (the PISA 1D model uses Timoshenko "
+    "elements), and the calibration range is not enforced")
+# Scope of a four-component run, by method: where its calibration was read and
+# which published response it has been compared with.
+PISA_ALL_NOT_ESTABLISHED = {
+    "pisa_cowden_clay_py": (
+        "the four PISA components are solved together with the calibration read "
+        "first-hand from Byrne et al. (2020) Table 4; no published pile response "
+        "is compared; " + _PISA_ALL_COMMON),
+    "pisa_bothkennar_clay_py": (
+        "the four PISA components are solved together, but the calibration is read "
+        "through OpenPile 1.0.3 and not first-hand from Burd et al. (2020); "
+        + _PISA_ALL_COMMON),
+    "pisa_dunkirk_sand_py": (
+        "the four PISA components are solved together with the calibration read "
+        "first-hand from Burd et al. (2020) Table 6; the response matches the "
+        "published 1D model of Burd et al. (2020) Table 7 (piles C1 and C4, "
+        "DR 75 %) within 1.7 %; " + _PISA_ALL_COMMON),
+}
 
 
 def _layer_at(ordered: Sequence[Mapping[str, Any]], depth: float, method: str) -> Mapping[str, Any]:
@@ -985,7 +1000,7 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
             "soil_reaction_kn_m": list(result.soil_reaction_kn_m),
             "element_rotation_rad": rotations,
             "distributed_moment_kn_m_per_m": list(result.distributed_moment_kn_m_per_m),
-            "not_established": (PISA_ALL_NOT_ESTABLISHED if components == "all"
+            "not_established": (PISA_ALL_NOT_ESTABLISHED[method] if components == "all"
                                 else PISA_NOT_ESTABLISHED),
         }
     return output
