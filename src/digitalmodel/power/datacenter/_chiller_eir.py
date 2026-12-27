@@ -3,6 +3,9 @@
 Public source, EnergyPlus v24.2.0, StandardRatings.unit.cc, cases
 ChillerIPLVTestAirCooled (216 kW) and ChillerIPLVTestWaterCooled (471.2 kW).
 https://github.com/NREL/EnergyPlus/blob/v24.2.0/tst/EnergyPlus/unit/StandardRatings.unit.cc#L1027-L1199
+Checked against the tag's file (git blob 406d05f688fc582703c7d36a6929527a2b8c1838):
+coefficients and limits L1035-L1090 and L1122-L1177, published SI IPLV
+3.88 (L1110) and 5.44 (L1197), rounded to two decimals.
 Power relation from StandardRatings.cc, CalcChillerIPLV, ElectricEIR branch.
 https://github.com/NREL/EnergyPlus/blob/v24.2.0/src/EnergyPlus/StandardRatings.cc#L503-L679
 The fitted modifiers are dimensionless and use temperatures in degC.
