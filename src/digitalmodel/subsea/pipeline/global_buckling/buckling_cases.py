@@ -148,7 +148,8 @@ def friction_bounds_from_mean(mean: float, sd: float, *, n_sd: float = 2.0) -> d
     mean_, n_ = _numbers("mean and n_sd", [mean, n_sd], positive=True)
     (sd_,) = _numbers("sd", [sd], positive=False)  # sd = 0: a deterministic value
     lower = mean_ - n_ * sd_
-    if lower <= 0.0:
+    # A decimal zero can leave one unit in the last place after subtraction.
+    if lower <= math.ulp(mean_):
         raise ValueError("the lower bound mean - n_sd * sd must be positive")
     return {"LB": lower, "BE": mean_, "UB": mean_ + n_ * sd_}
 
@@ -306,6 +307,8 @@ def expand_cases(
             "criteria": {"modes": criteria, "acceptance": _CRITERIA_GAP},
             "method": f"{METHOD} Table 1, Eqs. 26-29, lateral modes 1-4",
         })
+    if len({case["case_id"] for case in cases}) != len(cases):
+        raise ValueError("duplicate case_id in buckling cases")
     return cases
 
 
