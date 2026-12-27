@@ -21,9 +21,13 @@ at the pipe centre (gap + OD/2) from the existing engine
 :func:`~.wave_velocity.compute_wave_velocity` (JONSWAP spectrum, linear wave
 theory), with the same elevation convention as ``FreespanVIVFatigue``.
 
-Not established in this slice (see #7298): dynamic soil stiffness at the span
-shoulders (the F105 soil tables were not read here), so every case is
-``incomplete`` and its boundary condition is a caller choice; sea states by
+Not established in this slice (see #7298): the use of the shoulder soil
+stiffness in the boundary condition, so every case is ``incomplete`` and its
+boundary condition is a caller choice. :func:`soil_stiffness_for_case` gives
+the Sec. 7.4.10 dynamic stiffness KV and KL of a case (from
+``data/pipe_soil_dynamic_stiffness``, Tables 7-5 and 7-6) and
+:func:`with_soil_stiffness` records it under ``soil``; the screens do not
+apply it. Sea states by
 region beyond the one cited scatter. The catalogue holds Table 2-2 for safety
 classes low, normal and high (gamma_k and eta by class; gamma_s and gamma_on
 for all) and Table 2-3 gamma_f by class and free-span type. The cases carry
@@ -69,6 +73,10 @@ import numpy as np
 from digitalmodel.common import validate
 from digitalmodel.data_systems import wave_scatter
 from digitalmodel.data_systems.engineering_databases import load_free_span
+from digitalmodel.geotechnical.f105_soil_stiffness import (
+    f105_soil_stiffness,
+    soil_class_from_strength,
+)
 
 from .concrete_stiffening import concrete_stiffness_factor
 from .models import BoundaryConditionF105, PipeSpanInput
@@ -532,6 +540,78 @@ def concrete_stiffness_for_case(
     raise ValueError(f"case {case['case_id']!r} has no coating layer named {layer!r}")
 
 
+_SOIL_APPLIED_GAP = (
+    f"{NOT_ESTABLISHED}: the shoulder soil stiffness under soil.dynamic_stiffness "
+    f"({STANDARD} Sec. 7.4.10) is recorded, not applied; the boundary condition "
+    "and the natural frequency coefficients do not depend on it here"
+)
+
+
+def specific_mass_ratio(case: dict[str, Any]) -> float:
+    """rs of F105 Sec. 7.4.10: pipe mass without added mass over displaced water mass.
+
+    The pipe mass is steel, contents and coating layers per metre (the mass
+    that bears on the shoulders, assumed: F105 names the pipe mass without
+    defining contents); the displaced water is that of the outer (coated) diameter.
+    """
+    g, m, env, load = case["geometry"], case["material"], case["environment"], case["load_case"]
+    od, wt = g["od_m"], g["wt_m"]
+    mass = (math.pi / 4 * (od**2 - (od - 2 * wt) ** 2) * m["steel_density_kgm3"]
+            + math.pi / 4 * (od - 2 * wt) ** 2 * load["content_density_kgm3"]
+            + coating_mass_kg_per_m(case))
+    diameter = g.get("outer_diameter_m", od)
+    return mass / (math.pi / 4 * diameter**2 * env["water_density_kgm3"])
+
+
+def soil_stiffness_for_case(
+    case: dict[str, Any],
+    *,
+    soil: str,
+    drainage: str,
+    soil_class: str | None = None,
+    strength: float | None = None,
+    sand_lateral_as_loose: bool = True,
+) -> dict[str, Any]:
+    """F105 Sec. 7.4.10 shoulder stiffness KV, KL (kN/m/m) for the case's pipe.
+
+    Give exactly one of ``soil_class`` (Table 7-5 or 7-6) or ``strength``
+    (friction angle in degrees for sand, su in kPa for clay; class from
+    Table 7-1 or 7-2). D is the outer (coated) diameter and rs is
+    :func:`specific_mass_ratio`; outside 1.2 < rs < 2.0 the stiffness is
+    refused, as Sec. 7.4.10 limits its validity.
+    """
+    if (soil_class is None) == (strength is None):
+        raise ValueError("give exactly one of soil_class or strength")
+    if strength is not None:
+        soil_class = soil_class_from_strength(soil, strength)
+    ratio = specific_mass_ratio(case)
+    diameter = case["geometry"].get("outer_diameter_m", case["geometry"]["od_m"])
+    out = f105_soil_stiffness(soil, soil_class, diameter, ratio, drainage=drainage,
+                              sand_lateral_as_loose=sand_lateral_as_loose)
+    return {**out, "specific_mass_ratio": ratio, "outer_diameter_m": diameter,
+            "drainage": drainage}
+
+
+def with_soil_stiffness(case: dict[str, Any], stiffness: dict[str, Any]) -> dict[str, Any]:
+    """Copy of ``case`` with ``stiffness`` recorded under ``soil.dynamic_stiffness``.
+
+    The stiffness must come from :func:`soil_stiffness_for_case` on a case of
+    the same outer diameter and rs. The screens still use the caller boundary
+    condition; the case stays ``incomplete``.
+    """
+    diameter = case["geometry"].get("outer_diameter_m", case["geometry"]["od_m"])
+    if not isinstance(stiffness, dict) or "kv_kn_m_m" not in stiffness:
+        raise ValueError("stiffness must be a soil_stiffness_for_case result")
+    if stiffness.get("outer_diameter_m") != diameter:
+        raise ValueError(f"case {case['case_id']!r}: stiffness outer diameter "
+                         f"{stiffness.get('outer_diameter_m')!r} m differs from {diameter} m")
+    if not math.isclose(stiffness.get("specific_mass_ratio", math.nan),
+                        specific_mass_ratio(case), rel_tol=1e-12):
+        raise ValueError(f"case {case['case_id']!r}: stiffness rs differs from the case")
+    updated = {**case, "soil": {**case["soil"], "dynamic_stiffness": dict(stiffness)}}
+    return updated
+
+
 _COATING_GAP = (
     f"{NOT_ESTABLISHED}: concrete stiffening of the coating ({STANDARD} Sec. 6.2, CSF); "
     "bending stiffness is the steel pipe's, while the coating mass and the coated "
@@ -574,7 +654,8 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
 def _case_gaps(case: dict[str, Any], inp: PipeSpanInput) -> list[str]:
     """Gaps shared by every screen of a case: soil, ULS and coating stiffness."""
     csf_gap = _CSF_GAP if inp.concrete_stiffness_factor > 0 else _COATING_GAP
-    return ([case["soil"]["dynamic_stiffness"],
+    soil = case["soil"]["dynamic_stiffness"]
+    return ([soil if isinstance(soil, str) else _SOIL_APPLIED_GAP,
              f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
             + ([csf_gap] if case["geometry"].get("coatings")
                or inp.concrete_stiffness_factor > 0 else []))

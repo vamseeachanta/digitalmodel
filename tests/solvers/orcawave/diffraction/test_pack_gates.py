@@ -996,3 +996,46 @@ def test_real_pool_startup_cleanup(
         capture_output=True, text=True, timeout=30,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("setting", [
+    "omitted", None, "", "   ", "missing-dir", "a-file", "${GEOMETRY_PATH}",
+    True, np.bool_(True), 0, np.int32(3), 1.5, float("nan"), 1j, ["geometry"],
+])
+def test_g0_geometry_setting_refused_before_subprocess(workflow, monkeypatch, tmp_path, setting):
+    """G0-GEOMETRY (S011, S012): an absent, malformed or nonexistent geometry
+    directory setting fails phase-1 validation instead of bypassing it."""
+    (tmp_path / "a-file").write_text("not a directory\n", encoding="utf-8")
+    vessel = {}
+    if setting in ("missing-dir", "a-file"):
+        vessel["geometry_path"] = str(tmp_path / setting)
+    elif not (isinstance(setting, str) and setting == "omitted"):
+        vessel["geometry_path"] = setting
+    workflow.config = {"analysis": {"vessel": vessel}}
+
+    def unexpected_run(*args, **kwargs):
+        pytest.fail("refused geometry setting reached the validation subprocess")
+
+    monkeypatch.setattr(orchestrator.subprocess, "run", unexpected_run)
+    assert workflow._validate_geometry_files() is False
+
+
+@pytest.mark.parametrize("relative", [False, True])
+def test_g0_geometry_existing_directory_reaches_validation(
+    workflow, monkeypatch, tmp_path, relative
+):
+    """An existing directory, absolute or repository-relative, is still validated."""
+    geometry_dir = tmp_path / "geometry"
+    geometry_dir.mkdir()
+    monkeypatch.setattr(workflow, "_find_repo_root", lambda: tmp_path)
+    setting = "geometry" if relative else str(geometry_dir)
+    workflow.config = {"analysis": {"vessel": {"geometry_path": setting}}}
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(orchestrator.subprocess, "run", fake_run)
+    assert workflow._validate_geometry_files() is True
+    assert calls[0][calls[0].index("--path") + 1] == str(geometry_dir)

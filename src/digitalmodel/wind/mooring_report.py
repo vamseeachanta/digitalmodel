@@ -18,7 +18,7 @@ from digitalmodel.wind.mooring import (
 )
 from digitalmodel.wind.mooring_figures import (  # noqa: F401  (chart names are part of the report API)
     chart, choose_chart, choose_widget, mixup_figure, peak_chart, period_chart, ratio_bars, ratio_chart,
-    spread_chart, time_trace,
+    spread_cause, spread_chart, time_trace,
 )
 from digitalmodel.wind import mooring_formulas
 from digitalmodel.wind.mooring_animation import widget as animation_widget
@@ -68,9 +68,9 @@ def trace_table(rows):
 
 def spread_table(rows, governing=GOVERNING):
     base = next(r["F_N"] for r in rows if r["code"] == governing)
-    return _aligned(["Basis", "Force on 1 m2 (N)", f"Against {governing.split(' (')[0]}", "Cause of the difference"],
+    return _aligned(["Basis", "Force (N)", f"Against {governing.split(' (')[0]}", "Cause of the difference"],
                      [[r["code"], f'{r["F_N"]:.1f}', f'{(r["F_N"]/base-1)*100:+.1f} %' if abs(r["F_N"]-base) > 0.05 else "0 %",
-                       CAUSES[r["code"]]] for r in rows if r["group"] == "mooring"], {1, 2})
+                       CAUSES[r["code"]] if governing == GOVERNING else spread_cause(r, governing)] for r in rows if r["group"] == "mooring"], {1, 2})
 
 
 def sources_table(rows):
@@ -94,6 +94,7 @@ def figures(rows, seeds):
     u = reg["mooring.ufc.ratios"].require()
     ufc = {c: [(3.0, u[f"three_over_30_{c}"]/u[f"hour_over_30_{c}"]), (30.0, 1/u[f"hour_over_30_{c}"]),
                (60.0, u[f"sixty_over_30_{c}"]/u[f"hour_over_30_{c}"]), (3600.0, 1.0)] for c in ("non_hurricane", "hurricane")}
+    ufc["hurricane"].insert(-1, (400.0, u["four_hundred_over_30_hurricane"]/u["hour_over_30_hurricane"]))
     older = [(t, older_api_gust(t)) for t in (3.0, 5.0, 10.0, 20.0, 30.0, 60.0)]
     return {
         "mooring-averaging-trace": time_trace(speed, trace),

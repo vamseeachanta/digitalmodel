@@ -21,7 +21,7 @@ non-positive or non-integer count is now refused.
 
 F40: each named mode was the eigenvalue nearest a fixed guess (surge 140 s,
 heave 20 s, pitch 28 s), not the mode of that degree of freedom. A hull with
-a 16 s heave and a 6.6 s pitch reported 16 s for both heave and pitch. Each
+a 16 s heave and a 6.4 s pitch reported 16 s for both heave and pitch. Each
 mode is now the eigenvector with the largest mass-weighted share in its
 degree of freedom. A stiffness eigenvalue that is not positive, which failed
 inside SciPy with an unrelated message, and a period that does not settle in
@@ -37,6 +37,8 @@ from scipy.linalg import eig
 from digitalmodel.floating_wind.fowt_static_checks import (
     Model,
     catenary_endpoint,
+    hydro_and_weight,
+    mooring_loads,
     mooring_stiffness,
     natural_periods,
     rigid_mass_matrix,
@@ -106,7 +108,8 @@ def model_and_data(k33=K33_H, k55=K55_H, inertia=INERTIA, added=ADDED):
         "added_mass_zero_frequency_nondimensional": {"value": a_nd.tolist()},
         "added_mass_infinite_frequency_nondimensional": {"value": a_nd.tolist()},
     }}
-    model = Model(mass=MASS, cog=np.zeros(3), inertia_cg=np.diag(inertia), volume=1.0e4,
+    model = Model(mass=MASS, cog=np.zeros(3), inertia_cg=np.diag(inertia),
+                  volume=(MASS + len(HEADINGS) * V / G) / RHO,
                   rho=RHO, g=G, k_hydro=np.diag([k33, k55, k55]), fairleads=fair,
                   anchors=anch, length=L, w=W, ea=EA, mbl=None,
                   radiation_added_mass=((0.0, RHO * a_nd), (50.0, RHO * a_nd)))
@@ -127,6 +130,14 @@ def hand_periods(span):
         "pitch": 2 * math.pi / math.sqrt(high),
         "yaw": 2 * math.pi * math.sqrt(m6 / k[5, 5]),
     }, k
+
+
+def test_h28_origin_is_an_equilibrium():
+    model, _, _ = model_and_data()
+    origin = np.zeros(6)
+    lines, _ = mooring_loads(model, origin)
+    assert lines[2] == pytest.approx(-1_500_000, abs=1e-6)
+    assert hydro_and_weight(model, origin) + lines == pytest.approx(origin, abs=1e-6)
 
 
 def test_h28_closed_form_inputs():
@@ -163,7 +174,7 @@ def test_f39_bad_iteration_count_refused(iterations):
 
 
 def test_f40_pitch_is_not_reported_as_heave():
-    # Heave about 16.3 s and pitch about 6.6 s: before the fix both were 16.3 s.
+    # Heave about 16.3 s and pitch about 6.4 s: before the fix both were 16.3 s.
     model, data, _ = model_and_data(k33=3.0e6, k55=1.0e9, inertia=(1e9, 1e9, 1e9),
                                     added=(1.0e3, 1.0e4, 1.0e5, 0.0, 1.0e5))
     out = natural_periods(model, data, np.zeros(6))["periods"]

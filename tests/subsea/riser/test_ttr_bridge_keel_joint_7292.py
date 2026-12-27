@@ -119,6 +119,15 @@ def test_rotational_stiffness_out_of_range_is_refused(value):
         _spec(dict(KEEL, keel_joint_rotational_stiffness_kn_m_per_rad=value))
 
 
+@pytest.mark.parametrize("stiffness, torsion", [(KR, "Yes"), (0.0, "No")])
+def test_parent_takes_child_moments_only_for_a_sprung_hinge(tmp_path, stiffness, torsion):
+    # Orcina web help, Object connections, line as parent.
+    data = _spec(dict(KEEL, keel_joint_rotational_stiffness_kn_m_per_rad=stiffness))
+    ModularModelGenerator.from_spec(ProjectInputSpec(**data)).generate(tmp_path)
+    lines = yaml.safe_load((tmp_path / "includes" / "07_riser_lines.yml").read_text("utf-8"))["Lines"]
+    assert next(line for line in lines if line["Name"] == "TTR")["IncludeTorsion"] == torsion
+
+
 def test_generator_writes_the_keel_hinge(tmp_path):
     data = _spec(dict(HINGE, clearance_m=0.05))
     ModularModelGenerator.from_spec(ProjectInputSpec(**data)).generate(tmp_path)
@@ -128,7 +137,10 @@ def test_generator_writes_the_keel_hinge(tmp_path):
     conn_key = next(k for k in by_name["TTR_Lower"] if k.startswith("Connection, "))
     stiff_key = next(k for k in by_name["TTR_Lower"] if k.startswith("ConnectionxBendingStiffness"))
     assert by_name["TTR_Lower"][conn_key][0] == ["TTR", 0.0, 0.0, 0.0, 0, 0, 0, None, "End B"]
-    assert by_name["TTR_Lower"][stiff_key][0][0] == KR
+    # Connection table units in UJME2-15108968, p. 38, Fig. 1 (kN.m/degree).
+    per_degree = by_name["TTR_Lower"][stiff_key][0][0]
+    assert per_degree == pytest.approx(436.332313, abs=1e-6)
+    assert per_degree * math.degrees(0.01) == pytest.approx(250.0)
 
 
 def test_bridge_gaps_carry_the_keel_joint_stiffness():

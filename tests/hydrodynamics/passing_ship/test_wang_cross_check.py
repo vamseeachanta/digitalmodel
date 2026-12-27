@@ -144,13 +144,13 @@ def test_reported_differences(comparison):
 
 
 @pytest.mark.parametrize("component", COMPONENTS)
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="#4672: calculator scaling, yaw integrand and depth correction differ from Wang",
-)
-def test_calculator_agrees_with_wang(comparison, component):
-    """Run with --runxfail to enforce numerical agreement for every component."""
-    _, actual, reference = comparison
+def test_calculator_agrees_with_wang(comparison, component, request):
+    """Only the explicitly accepted finite-depth placeholder differs."""
+    depth, actual, reference = comparison
+    if depth is not None:
+        request.node.add_marker(pytest.mark.xfail(
+            strict=True, raises=AssertionError,
+            reason="#4672: finite-depth placeholder differs from image sum",
+        ))
     errors = _differences(actual, reference)[COMPONENTS.index(component)]
     assert np.all(np.abs(errors) <= TOLERANCE), errors
