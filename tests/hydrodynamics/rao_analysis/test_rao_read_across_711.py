@@ -64,6 +64,7 @@ def test_read_across_carries_the_bundled_heave_values():
         frame = analysis.get_rao_data_for_vessel(vessel, draughts)["operating"]
         row = frame[(frame["RAODirection"] == 0) & (frame["RAOPeriodOrFrequency"] == 8.0)]
         heave[entry["Label"]] = float(row["RAOHeaveAmp"].iloc[0])
-    # Values typed in the two bundled files (head seas, 8 s).
+    # Values typed in the two bundled files at 0 deg relative wave direction
+    # (waves from astern in the OrcaFlex convention, not head seas), 8 s.
     assert heave == {"reference": 0.80, "candidate": 0.88}
 
