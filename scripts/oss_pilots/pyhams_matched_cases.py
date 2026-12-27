@@ -490,7 +490,9 @@ def cylinder_case(solver: str = "pyhams", mesh=(32, 6, 6), omegas=CYLINDER_OMEGA
     path = _PILOT.parents[2] / "src/digitalmodel/hydrodynamics/diffraction/analytical_cylinder.py"
     analytical = runpy.run_path(str(path))
     geometry = analytical["CylinderGeometry"](cyl.RADIUS, cyl.DRAFT, depth)
-    rows = [analytical["heave_added_mass_damping"](om, geometry, water_density=RHO)
+    # Table 3 uses a fixed 60-mode reference at the published depth.
+    modes = 60 if depth == CYLINDER_DEPTH else None
+    rows = [analytical["heave_added_mass_damping"](om, geometry, water_density=RHO, modes=modes)
             for om in sorted(omegas)]
     ref = {"omegas": sorted(omegas), "A33_kg": [r.added_mass for r in rows],
            "B33_Ns_m": [r.damping for r in rows]}

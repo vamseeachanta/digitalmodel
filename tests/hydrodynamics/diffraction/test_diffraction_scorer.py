@@ -277,7 +277,9 @@ def test_committed_analytical_file_matches_the_module():
     geometry = CylinderGeometry(1.0, 0.5, 10.0)
     for i in (0, 8, 16):
         omega = 2 * math.pi / ref["periods_s"][i]
-        c = heave_added_mass_damping(omega, geometry, water_density=1000.0, gravity=9.81)
+        # Replay the published truncation even when the adaptive default refines it.
+        assert "60 modes" in ref["version"]
+        c = heave_added_mass_damping(omega, geometry, water_density=1000.0, gravity=9.81, modes=60)
         assert ref["added_mass"]["heave"][i] == pytest.approx(c.added_mass, rel=1e-9)
         assert ref["damping"]["heave"][i] == pytest.approx(c.damping, rel=1e-9)
 

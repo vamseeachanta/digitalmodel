@@ -86,7 +86,7 @@ def _require_finite_nodes(nodes: np.ndarray) -> np.ndarray:
 def _panel_cycle(panel) -> List[int]:
     """Panel vertex indices with the collapsed edge of a triangle-as-quad and
     any repeated consecutive index removed."""
-    idx = [int(i) for i in panel]
+    idx = [int(i) for i in panel if i != -1]
     out = [i for k, i in enumerate(idx) if i != idx[k - 1]] if len(idx) > 1 else idx
     return out or idx[:1]
 
@@ -200,7 +200,14 @@ class GeometryQualityChecker:
         """
         if not len(panels):
             return 0, []
-        vertices = nodes[np.asarray(panels)]
+        indices = np.asarray(panels)
+        if indices.shape[1] == 4 and np.any(indices[:, 3] == -1):
+            # PanelMesh marks triangle padding with -1. Collapse the last
+            # edge here so vector area never indexes the final mesh node.
+            indices = indices.copy()
+            triangles = indices[:, 3] == -1
+            indices[triangles, 3] = indices[triangles, 2]
+        vertices = nodes[indices]
         diagonals = np.cross(
             vertices[:, 2] - vertices[:, 0], vertices[:, -1] - vertices[:, 1]
         )
@@ -239,12 +246,7 @@ class GeometryQualityChecker:
         edge_count = {}
 
         for panel in panels:
-            indices = list(panel)
-            # Triangles are often stored as degenerate quads (last index
-            # repeated); drop the duplicate so no self-edge (v, v) is
-            # counted as an open edge.
-            if len(indices) == 4 and indices[3] == indices[2]:
-                indices = indices[:3]
+            indices = _panel_cycle(panel)
             # Get edges from panel
             n = len(indices)
             for i in range(n):
@@ -396,11 +398,7 @@ class GeometryQualityChecker:
         min_aspect = float('inf')
 
         for panel in panels:
-            indices = list(panel)
-            # Triangles are often stored as degenerate quads (last index
-            # repeated); drop the duplicate so every edge has real length.
-            if len(indices) == 4 and indices[3] == indices[2]:
-                indices = indices[:3]
+            indices = _panel_cycle(panel)
             panel_nodes = nodes[indices]
 
             # Calculate edge lengths
@@ -448,11 +446,7 @@ class GeometryQualityChecker:
         # Calculate characteristic size for each panel
         sizes = []
         for panel in panels:
-            indices = list(panel)
-            # Triangles are often stored as degenerate quads (last index
-            # repeated); drop the duplicate so every edge has real length.
-            if len(indices) == 4 and indices[3] == indices[2]:
-                indices = indices[:3]
+            indices = _panel_cycle(panel)
             panel_nodes = nodes[indices]
 
             # Use edge lengths

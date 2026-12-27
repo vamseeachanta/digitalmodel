@@ -142,7 +142,7 @@ def _panel_triangles(
     vertices: np.ndarray, panel: Sequence[int]
 ) -> list[tuple[np.ndarray, np.ndarray]]:
     """Fan-triangulate a panel, returning (vector area, centroid) per triangle."""
-    idx = list(panel)
+    idx = [i for i in panel if i != -1]
     pts = vertices[idx]
     v0 = pts[0]
     out = []
@@ -357,7 +357,7 @@ def orientation_report(
 ) -> OrientationReport:
     """Assess whether a panel mesh is consistently outward-oriented."""
     vertices = np.asarray(mesh.vertices, dtype=float)
-    panels = [list(p) for p in np.asarray(mesh.panels)]
+    panels = [[i for i in p if i != -1] for p in np.asarray(mesh.panels)]
 
     tri_vecs, tri_cens, tri_owner = _triangle_terms(vertices, panels)
     flip, components, boundary, non_manifold, boundary_keys = _consistency_flips(panels)
@@ -470,7 +470,9 @@ def orient_outward(mesh, strict: bool = True) -> tuple[object, tuple[int, ...]]:
         _refuse_if_unreliable(report)
     panels = np.asarray(mesh.panels).copy()
     for i in report.inverted_panels:
-        if len(panels[i]) == 4:
+        if panels[i, -1] == -1:
+            panels[i, :3] = panels[i, :3][::-1]
+        elif len(panels[i]) == 4:
             panels[i] = panels[i][[0, 3, 2, 1]]
         else:
             panels[i] = panels[i][::-1]

@@ -186,8 +186,6 @@ class DATHandler(BaseMeshHandler):
                 while len(panel_indices) < 4:
                     panel_indices.append(-1)
 
-                if panel_indices[3] == panel_indices[2]:
-                    panel_indices[3] = -1
                 panels.append(panel_indices)
             except ValueError as e:
                 raise MeshError(

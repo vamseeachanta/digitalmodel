@@ -145,7 +145,7 @@ def run_analytical():
     CylinderGeometry, heave_added_mass_damping = module.CylinderGeometry, module.heave_added_mass_damping
 
     geometry = CylinderGeometry(RADIUS, DRAFT, DEPTH)
-    rows = [heave_added_mass_damping(w, geometry, water_density=RHO, gravity=G) for w in OMEGAS]
+    rows = [heave_added_mass_damping(w, geometry, water_density=RHO, gravity=G, modes=60) for w in OMEGAS]
     idx = _order(OMEGAS)
     a33 = [rows[i].added_mass for i in range(len(OMEGAS))]
     return {"solver": "analytical", "version": "Yeung (1981) eigenfunction, 60 modes",

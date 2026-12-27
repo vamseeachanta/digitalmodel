@@ -6370,13 +6370,13 @@ families:
     body_sha256: 3133916408ec75049af0e25ea59cde5b3974ea5928c5dc38b513137511c8b768
   - path: &a246917d54c src/digitalmodel/hydrodynamics/bemrosetta/converters/to_orcaflex.py
     symbol: OrcaFlexConverter.convert_to_vessel_yaml
-    line: 160
+    line: 163
     kind: writer
     what: *ae08252f3a6
     signals: *aeef24b049b
     relation: independent
     module: hydrodynamics/bemrosetta
-    file_sha256: a1bcda7bd472186bbf7fc56ce2f6d615faa882fd86709709144f6cd4d14ceac1
+    file_sha256: cb4333202c6bb855ebd62cece4d93016c4558ef23e0b9da85d61a4e93a58af61
     body_sha256: a592cfd41254749a62d7223d7e5e5e176fdd18751abcc4d1c3e10a38c86d4601
   - path: &a2462c16b7f src/digitalmodel/hydrodynamics/diffraction/benchmark_mesh_schematic.py
     symbol: _add_fdf_surface_traces
@@ -10769,83 +10769,83 @@ families:
     signals: *a721041d87f
     relation: independent
     module: hydrodynamics/bemrosetta
-    file_sha256: 641c088dfae3f4a052305d1f08e81dd4e644f6fa5da1630165d5097189e32966
+    file_sha256: 861123ea70798a750d71bd06f903e47d40e7bab317e58725541053313fe5eafa
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/cli.py:L25-L132'
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/cli.py:L25-L137'
     delegates_to:
     - {path: *a3f454f195f, symbol: _export_raos_csv}
-    body_sha256: 6ff21ce4fee1d054bfda5c69767d2c0f77aced2c2703ae4c5530e550e7291b74
+    body_sha256: ddd4724b00bf633bc2c565d82353f21d75d32c3e83d4cd52da31bdf4ff113fdb
   - path: *a3f454f195f
     symbol: _export_raos_csv
-    line: 193
+    line: 198
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: hydrodynamics/bemrosetta
-    file_sha256: 641c088dfae3f4a052305d1f08e81dd4e644f6fa5da1630165d5097189e32966
+    file_sha256: 861123ea70798a750d71bd06f903e47d40e7bab317e58725541053313fe5eafa
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/cli.py:L193-L222'
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/cli.py:L198-L227'
     body_sha256: f601b9e5e906454b2ffe168fbd51370191ca55be7483f90b4ce0c99803fcd6e0
   - path: *a3f454f195f
     symbol: status
-    line: 594
+    line: 603
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: hydrodynamics/bemrosetta
-    file_sha256: 641c088dfae3f4a052305d1f08e81dd4e644f6fa5da1630165d5097189e32966
+    file_sha256: 861123ea70798a750d71bd06f903e47d40e7bab317e58725541053313fe5eafa
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/cli.py:L594-L623'
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/cli.py:L603-L632'
     body_sha256: 38b5e0e59dfc879094f5a3cbd63b45d461f625a2cae1449d5500a503f9865e25
   - path: *a246917d54c
     symbol: &a8a323bf949 OrcaFlexConverter._call_orcaflex_exporter
-    line: 137
+    line: 140
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: hydrodynamics/bemrosetta
-    file_sha256: a1bcda7bd472186bbf7fc56ce2f6d615faa882fd86709709144f6cd4d14ceac1
+    file_sha256: cb4333202c6bb855ebd62cece4d93016c4558ef23e0b9da85d61a4e93a58af61
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/converters/to_orcaflex.py:L137-L158'
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/converters/to_orcaflex.py:L140-L161'
     body_sha256: 69129d6bedb074783e77d8fa43df943bdd3a5ce2163db9596734058ba618d4e6
   - path: *a246917d54c
     symbol: &a84acbec467 OrcaFlexConverter._build_vessel_yaml
-    line: 186
+    line: 189
     kind: reader
     what: *aaa8e7d5515
     signals: *a84f1a640dd
     relation: independent
     module: hydrodynamics/bemrosetta
-    file_sha256: a1bcda7bd472186bbf7fc56ce2f6d615faa882fd86709709144f6cd4d14ceac1
+    file_sha256: cb4333202c6bb855ebd62cece4d93016c4558ef23e0b9da85d61a4e93a58af61
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/converters/to_orcaflex.py:L186-L235'
-    body_sha256: 784532d33461dd407bd957011043ec6b960545fd2b19e5c82548aa8c0cbbecfe
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/converters/to_orcaflex.py:L189-L244'
+    body_sha256: 83e0236182a201a881a5792459e695be6a279182c9c83e0e2cb5297ae912c49c
   - path: &afbb97812f6 src/digitalmodel/hydrodynamics/bemrosetta/mesh/dat_handler.py
     symbol: &ae4b136a959 DATHandler._parse_aqwa_deck
-    line: 232
+    line: 267
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: hydrodynamics/bemrosetta
-    file_sha256: 6408a54a2db1fd6dc89f322dbf92876711b862d44f6e5fe5549a5e0273c158b9
+    file_sha256: bf97a1d9a3e6bd8a215a6abc7712bed3da508ea17d465e56078549f84d00f807
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/mesh/dat_handler.py:L232-L333'
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/mesh/dat_handler.py:L267-L368'
     body_sha256: 2328bac2aa124b1c921ce28ea1cf71e7e99891f83bf931ec80533883d972dc81
   - path: &a24d6f74461 src/digitalmodel/hydrodynamics/bemrosetta/parsers/aqwa_parser.py
     symbol: AQWAParser.supported_extensions
@@ -10855,7 +10855,7 @@ families:
     signals: *aa78a02b006
     relation: independent
     module: hydrodynamics/bemrosetta
-    file_sha256: 97a11343b5476817aeceef3aa027041b9892e050dd73f52836bde1086bbb438a
+    file_sha256: 1a05f702cc175c56d6b7757a90a81f8f1727d3389c5298a31f660a14ed171a10
     defects:
     - issue: 2107
       affected: not_checked
@@ -10869,28 +10869,28 @@ families:
     signals: *a06caafbbd3
     relation: independent
     module: hydrodynamics/bemrosetta
-    file_sha256: 97a11343b5476817aeceef3aa027041b9892e050dd73f52836bde1086bbb438a
+    file_sha256: 1a05f702cc175c56d6b7757a90a81f8f1727d3389c5298a31f660a14ed171a10
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/parsers/aqwa_parser.py:L67-L152'
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/parsers/aqwa_parser.py:L67-L149'
     delegates_to:
     - {path: *a24d6f74461, symbol: AQWAParser._extract_raos}
-    body_sha256: b0da4026429a8cf37e8e8bb4e7fb6d061066cec3fe25f80c7971689ed8af83a6
+    body_sha256: 887d6108c56f2bccc17ee1ff138d0a8cf79caacc33af8ebf91b84d40da99806b
   - path: *a24d6f74461
     symbol: AQWAParser._extract_raos
-    line: 479
+    line: 447
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: hydrodynamics/bemrosetta
-    file_sha256: 97a11343b5476817aeceef3aa027041b9892e050dd73f52836bde1086bbb438a
+    file_sha256: 1a05f702cc175c56d6b7757a90a81f8f1727d3389c5298a31f660a14ed171a10
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/parsers/aqwa_parser.py:L479-L612'
-    body_sha256: d698ec319b288ee71aa7c46f2167e1f043602686e984c3b6c805504d55b51d34
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/parsers/aqwa_parser.py:L447-L541'
+    body_sha256: 0838b68733e97998ccba0ad588acf7fa3caad120c2f98a5beb970fd85a7fa850
   - path: &a7492f6ee8b src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py
     symbol: &a68a40f9091 AQWAConverter._extract_rao_data
     line: 240
@@ -13620,14 +13620,14 @@ families:
     body_sha256: 74514a1cb367287e600a0fa9e257aeaa374c696558bd51cb8c8299ef510ed0cc
   - path: src/digitalmodel/hydrodynamics/bemrosetta/mesh/gdf_handler.py
     symbol: GDFHandler.write
-    line: 171
+    line: 177
     kind: function
     what: *a1df6f6ab14
     signals: *adbecefad1d
     relation: independent
     module: hydrodynamics/bemrosetta
-    file_sha256: 94301a9e665615698e1750392702501388acfe9449df597e3243116bd8ae7e10
-    body_sha256: fdc2d66577e6d8417299ecc7c0471690051d508f2470fb74e0adbf15d95e5b1b
+    file_sha256: b521773bbe177aac677f4b765389459f0f31cbee66c9d7bfc34ab48316b02060
+    body_sha256: 0c23bfbe87e4f124c5e9c8e7d3688b615daaee7c7587d23c439ed35d4ba41b09
   - path: &ac672980c33 src/digitalmodel/hydrodynamics/capytaine/mesh_adapter.py
     symbol: create_floating_body
     line: 51
@@ -13696,17 +13696,17 @@ families:
     signals: *adbecefad1d
     relation: independent
     module: *a37c5301771
-    file_sha256: 40821af0eb42dfaf710f2125fd96f72de6307476a7bf64e214343c9d5e775bdb
+    file_sha256: 85a84df208afec17f16a73b475d598d25c6a5451b2256365eeb83d7e5a415013
     body_sha256: 3130df7f15fef81cc450581f4c915cfe8f2bdbb3c7cba3bc3e230b660f9bb7c1
   - path: *a9f9c0e6586
     symbol: repair_gdf_text
-    line: 498
+    line: 500
     kind: function
     what: *a1df6f6ab14
     signals: *adbecefad1d
     relation: independent
     module: *a37c5301771
-    file_sha256: 40821af0eb42dfaf710f2125fd96f72de6307476a7bf64e214343c9d5e775bdb
+    file_sha256: 85a84df208afec17f16a73b475d598d25c6a5451b2256365eeb83d7e5a415013
     delegates_to:
     - {path: *a9f9c0e6586, symbol: _refuse_if_unreliable}
     body_sha256: 76067a5e1e1018a3b7be0527694a2c0e221a2a2ec9db2a0081e890540acd325c
@@ -26538,7 +26538,7 @@ families:
     signals: &aff1185f302 [*a397a0b8005, *a1fbc2b2cbd]
     relation: independent
     module: *a37c5301771
-    file_sha256: 423771975136c089107c82bf09b07b589f36b5dd3caeaba8863869cf7a08a6ca
+    file_sha256: 8ee557e9b426dba8b88abb57d1e805914593be9deffd0940d8a502ee129c795e
     body_sha256: 8159a5e534b1d0f5ade8b9c7eaa5c9bc9f4ae92942feb2c8a5f3c0882c455097
   - path: *aa5d64d2293
     symbol: wavenumbers.propagating
@@ -26548,7 +26548,7 @@ families:
     signals: [*a397a0b8005]
     relation: independent
     module: *a37c5301771
-    file_sha256: 423771975136c089107c82bf09b07b589f36b5dd3caeaba8863869cf7a08a6ca
+    file_sha256: 8ee557e9b426dba8b88abb57d1e805914593be9deffd0940d8a502ee129c795e
     body_sha256: 2fbad9c69d52b41ef6729f9423bf194101ae8a7887957676a1a43800341d4a9d
   - path: &a39fed92015 src/digitalmodel/hydrodynamics/parametric_hull_analysis/forward_speed.py
     symbol: wave_number
@@ -26628,7 +26628,7 @@ families:
     signals: *aff1185f302
     relation: test_helper
     module: tests
-    file_sha256: fa5a098a9fd345b067a3bd916f5f78e109463981552652f164bed57de79284cf
+    file_sha256: 4f7f072ada68fe24c7ac51873b1470972852233a9396257537ef33eed273fb03
     delegates_to:
     - {path: *aa5d64d2293, symbol: wavenumbers}
     body_sha256: 404b87b7c1e3a015fc35953f9f73ec0c0e04575311eca0a8e911120d5d81a1ec
@@ -26830,17 +26830,17 @@ families:
     what: Extracts the signed real part of stored diagonal values for difference-frequency QTFs; rejects sum-frequency use and non-real diagonals.
     relation: data_model
     module: hydrodynamics/bemrosetta/models/qtf_data.py
-    file_sha256: e4741325e34023cc388044784f78b7612393e5a747ce3979d7603c6c52fd2402
-    body_sha256: 82294ec0ee8bcafc00cdd5c0c8192dd77db1c334041cd5ba697827456d875c28
+    file_sha256: 4b0bb2483a4090a75869d724f4a1f34be28a70baad37f3c92f43daa986a1cd07
+    body_sha256: 8a6f162bece6a5e1618c8f0b142751a169f1d19bb6c95a4fc948d1c164fcff64
     signals: []
   - path: src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
     symbol: QTFData.get_mean_drift_forces
-    line: 154
+    line: 156
     kind: function
     what: Collects mean-drift diagonals by degree of freedom and heading.
     relation: data_model
     module: hydrodynamics/bemrosetta/models/qtf_data.py
-    file_sha256: e4741325e34023cc388044784f78b7612393e5a747ce3979d7603c6c52fd2402
+    file_sha256: 4b0bb2483a4090a75869d724f4a1f34be28a70baad37f3c92f43daa986a1cd07
     body_sha256: 14839de9f9f8f1c48a3d7934d58fd9dc890014ee5bd555489c6963868f83db4a
     signals: []
   identical_groups: []
@@ -30132,12 +30132,12 @@ rejected_candidates:
   families: [*a4a6997f7bf]
 - path: *a3f454f195f
   symbol: _export_raos_csv
-  line: 193
+  line: 198
   reason: *a0957e52299
   families: *af82562913d
 - path: *a3f454f195f
   symbol: validate
-  line: 305
+  line: 313
   families: [*a453a1f09d6]
   reason: *aa4e066eaf8
 - path: src/digitalmodel/hydrodynamics/bemrosetta/converters/base.py
@@ -30147,37 +30147,37 @@ rejected_candidates:
   reason: *aa4e066eaf8
 - path: *a246917d54c
   symbol: OrcaFlexConverter.output_format
-  line: 42
+  line: 43
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *a246917d54c
   symbol: OrcaFlexConverter.convert
-  line: 81
+  line: 82
   reason: *a0957e52299
   families: *ae21016381d
 - path: *a246917d54c
   symbol: *a8a323bf949
-  line: 137
+  line: 140
   reason: *a0957e52299
   families: *ae21016381d
 - path: *a246917d54c
   symbol: *a84acbec467
-  line: 186
+  line: 189
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *a246917d54c
   symbol: OrcaFlexConverter._export_qtf
-  line: 237
+  line: 246
   reason: *a0957e52299
   families: [*a4a6997f7bf]
 - path: *a246917d54c
   symbol: convert_to_orcaflex
-  line: 354
+  line: 380
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *afbb97812f6
   symbol: *ae4b136a959
-  line: 232
+  line: 267
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *a24d6f74461
@@ -30197,17 +30197,17 @@ rejected_candidates:
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *a24d6f74461
   symbol: AQWAParser._parse_metadata
-  line: 197
+  line: 194
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *a24d6f74461
   symbol: AQWAParser._extract_frequencies_and_periods
-  line: 269
+  line: 266
   reason: *a0957e52299
   families: [*a453a1f09d6]
 - path: *a24d6f74461
   symbol: AQWAParser._extract_added_mass
-  line: 350
+  line: 318
   reason: *a0957e52299
   families: *acfbf4d8720
 - path: src/digitalmodel/hydrodynamics/capytaine/models.py
@@ -37486,7 +37486,7 @@ rejected_candidates:
   reason: Returns stored amplitude and phase as complex numbers; no drift force or response is calculated.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
   symbol: QTFData
-  line: 96
+  line: 98
   families: [second-order-slow-drift-response]
   reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/orcawave/drift_forces.py
@@ -38919,7 +38919,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a246917d54c
   symbol: OrcaFlexConverter
-  line: 29
+  line: 30
   families:
   - *a4a6997f7bf
   disposition: needs_review
@@ -40256,14 +40256,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
   symbol: _import_capytaine
-  line: 24
+  line: 25
   families:
   - *a453a1f09d6
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
   symbol: CapytaineSolver
-  line: 34
+  line: 35
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -44071,14 +44071,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a3f454f195f
   symbol: validate
-  line: 305
+  line: 313
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a3f454f195f
   symbol: validate_mesh
-  line: 518
+  line: 526
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -44148,63 +44148,63 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/causality_checker.py
   symbol: CausalityChecker.validate
-  line: 164
+  line: 174
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/causality_checker.py
   symbol: CausalityChecker.is_valid
-  line: 245
+  line: 256
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py
   symbol: CoefficientValidator
-  line: 20
+  line: 26
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py
   symbol: CoefficientValidator.validate
-  line: 56
+  line: 64
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py
   symbol: CoefficientValidator.is_valid
-  line: 98
+  line: 106
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py
   symbol: CoefficientValidator._validate_added_mass
-  line: 131
+  line: 152
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py
   symbol: CoefficientValidator._validate_damping
-  line: 173
+  line: 201
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py
   symbol: CoefficientValidator._validate_raos
-  line: 215
+  line: 243
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py
   symbol: validate_coefficients
-  line: 260
+  line: 288
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -44239,7 +44239,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
   symbol: CapytaineSolver.validate_inputs
-  line: 62
+  line: 63
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -54704,7 +54704,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a246917d54c
   symbol: OrcaFlexConverter
-  line: 29
+  line: 30
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -54767,35 +54767,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/models.py
   symbol: SolverConfig
-  line: 165
+  line: 170
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
   symbol: CapytaineSolver
-  line: 34
+  line: 35
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
   symbol: CapytaineSolver.solve
-  line: 109
+  line: 116
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
   symbol: CapytaineSolver._build_solver
-  line: 189
+  line: 196
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
   symbol: CapytaineSolver.bem_solver
-  line: 325
+  line: 332
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -59345,7 +59345,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
   symbol: QTFData.get_mean_drift_forces
-  line: 154
+  line: 156
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -59366,21 +59366,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/results.py
   symbol: excitation_force_table
-  line: 89
+  line: 95
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/results.py
   symbol: plot_excitation_force
-  line: 255
+  line: 265
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/aqwa_ah1_parser.py
   symbol: _parse_force_rao
-  line: 502
+  line: 490
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -62250,21 +62250,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/models.py
   symbol: WaveConditions.omega_array
-  line: 114
+  line: 119
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/models.py
   symbol: WaveConditions.from_omega_range
-  line: 146
+  line: 151
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/screening.py
   symbol: finite_depth_wave_number
-  line: 76
+  line: 83
   families:
   - linear-wave-kinematics
   disposition: needs_review
