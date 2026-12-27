@@ -25,6 +25,8 @@ Operations:
 - ``api_clay_py``: openpile's API clay p-y curve (``py_curves.api_clay``), the
   function behind its ``API_clay`` model.
 - ``pisa_py``: openpile's PISA p-y curves (``cowden_clay``, ``dunkirk_sand``).
+- ``pisa_spring``: openpile's PISA distributed moment, base shear and base moment
+  springs (``mt_curves``, ``Hb_curves``, ``Mb_curves``; ``cowden_clay``, ``dunkirk_sand``).
 - ``openpile_sand_head``: Winkler model with ``API_sand`` p-y curves.
 - ``openpile_sand_springs``: the p-y spring points that model builds.
 """
@@ -139,6 +141,17 @@ def pisa_py(a: dict) -> dict:
     return {"y_m": [float(v) for v in y], "p_kn_m": [float(v) for v in p]}
 
 
+def pisa_spring(a: dict) -> dict:
+    from openpile.utils import Hb_curves, Mb_curves, mt_curves
+
+    module = {"distributed_moment": mt_curves, "base_shear": Hb_curves, "base_moment": Mb_curves}[a["component"]]
+    if a["model"] not in ("cowden_clay", "dunkirk_sand"):
+        raise ValueError(f"unknown PISA model {a['model']!r}")
+    names = ("sig", "X", "Su", "Dr", "G0", "p", "D", "L", "output_length")
+    x, y = getattr(module, a["model"])(**{k: a[k] for k in names if k in a})
+    return {"deformation": [float(v) for v in x], "resistance": [float(v) for v in y]}
+
+
 def _openpile_sand_model(a: dict):
     from openpile.construct import CircularPileSection, Layer, Model, Pile, SoilProfile
     from openpile.materials import PileMaterial
@@ -237,7 +250,7 @@ def openpile_sand_head(a: dict) -> dict:
 
 OPERATIONS = {f.__name__: f for f in (probe, openpile_lateral_head, matlock_1970,
                                       groundhog_clay, groundhog_sand, api_sand_py, api_clay_py,
-                                      pisa_py, openpile_sand_head, openpile_sand_springs)}
+                                      pisa_py, pisa_spring, openpile_sand_head, openpile_sand_springs)}
 
 
 def main() -> int:
