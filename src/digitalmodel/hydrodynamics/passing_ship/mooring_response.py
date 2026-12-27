@@ -88,7 +88,10 @@ def solve_response(
             raise ValueError("line must have a positive finite horizontal reach")
         rows.append(_arm(*(delta / reach), line.fairlead_x, line.fairlead_y))
         stiffness.append(line.horizontal_stiffness_n_m)
-        pretension.append(line.pretension * _KN_TO_N)
+        pretension.append(
+            line.pretension * _KN_TO_N if line.horizontal_pretension_n is None
+            else line.horizontal_pretension_n
+        )
     b = np.asarray(rows)
     k = np.asarray(stiffness)
     t0 = np.asarray(pretension)
@@ -140,7 +143,7 @@ def solve_response(
             active = updated
         tension = t0 + k * (b @ q)
         reaction = fk * np.maximum(fb @ q - gaps, 0)
-        if np.any(tension < 0):
+        if np.any(tension <= 0):
             raise ValueError("slack line: taut tangent response is not applicable")
         if np.linalg.norm(q[:2]) > settings.max_translation_m:
             raise ValueError("translation exceeds supplied model validity bound")
