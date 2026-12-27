@@ -766,6 +766,7 @@ extras = [
 [shards.infrastructure-core]
 tests = [
   "tests/benchmarks/test_bench_drilling_window.py",
+  "tests/benchmarks/test_bench_process_thermal.py",
   "tests/benchmarks/test_bench_ship_power.py",
   "tests/benchmarks/test_bench_signal_statistics.py",
   "tests/benchmarks/test_bench_wind.py",

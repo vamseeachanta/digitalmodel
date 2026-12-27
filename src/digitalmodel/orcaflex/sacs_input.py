@@ -20,6 +20,10 @@ GRUP       id 6-8; taper 9; section 10-16; OD 18-23; WT 24-29;         cm
 MEMBER     offsets 7; joints 8-11, 12-15; MEMB2 flag 16; group 17-19;
            gap 22; end releases 23-28 and 29-34; density 65-70
 MEMBER     OFFSETS: end A X, Y, Z 36-53, end B X, Y, Z 54-71          cm
+SECT       WF only: name 6-12; type 15-16; A 19-24; J 25-32;            cm2, cm4,
+           Iy 33-40; Iz 41-48; flange width 50-55, flange thickness     cm
+           56-60, depth 61-66, web thickness 67-71. A given A, J, Iy and
+           Iz take precedence; otherwise three rectangles (#6154)
 PGRUP      id 7-9; thickness 11-16; density 73-80. Refused: z offset   cm, t/m3
            generation 10, group z offset 36-41, stiffeners 42-48, 58-64
 PLATE      id 7-10; joints 12-15 .. 24-27; group 28-30; thickness
@@ -69,9 +73,9 @@ METRIC_KN = "MN"
 SUPPORT_KEYWORDS = {"FIXED": "111111", "PINNED": "111000"}
 HEADERS = ("GRUP", "PGRUP", "JOINT", "MEMBER", "PLATE", "LOAD", "SECT")
 # Cards that change nothing the reader reports: options and print control,
-# section libraries (GRUP refuses named sections), load combinations.
+# load combinations. SECT is read (WF only); a GRUP may name a SECT section.
 # LCFAC is not here: it factors load cases (Bentley LCFAC), so it is refused.
-IGNORED_CARDS = ("LCSEL", "UCPART", "SECT", "LCOMB", "END", "PCODE", "SLVOPT")
+IGNORED_CARDS = ("LCSEL", "UCPART", "LCOMB", "END", "PCODE", "SLVOPT")
 SPAN_TOL_M = 1.0e-6
 
 Point = tuple[float, float, float]
@@ -89,10 +93,17 @@ class Group:
     young_kpa: float
     shear_kpa: float
     density_t_m3: float
+    named_section: dict[str, float] | None = None
 
     @property
     def section(self) -> dict[str, float]:
-        """Tube area A [m2], second moment I [m4] and polar J = 2I [m4]."""
+        """Tube: area A [m2], second moment I [m4] and polar J = 2I [m4].
+
+        A named WF section gives A [m2] and Iy, Iz, J [m4] instead, with no
+        single ``I``: a reader of a tube-only key fails rather than guessing.
+        """
+        if self.named_section is not None:
+            return dict(self.named_section)
         props = tube_section_properties(self.od_m, self.wt_m)
         return {"A": props["A"], "I": props["I"], "J": 2.0 * props["I"]}
 
@@ -427,6 +438,26 @@ def _blank(line: str, first: int, last: int, what: str, where: str) -> None:
         raise SacsInputError(f"{where}: {what} (columns {first}-{last}) is not supported")
 
 
+def _wf_section(line: str, where: str) -> dict[str, float]:
+    """One SECT WF card: explicit A, J, Iy, Iz, else three rectangles (cm -> m)."""
+    explicit = [_num(_cols(line, a, b), where) for a, b in ((19, 24), (25, 32), (33, 40), (41, 48))]
+    if all(v is not None for v in explicit):
+        area, j, iy, iz = explicit  # type: ignore[misc]
+    elif any(v is not None for v in explicit):
+        raise SacsInputError(f"{where}: SECT WF gives some of A, J, Iy, Iz (columns 19-48); all or none")
+    else:
+        bf, tf, d, tw = (_req(_cols(line, a, b), where) for a, b in ((50, 55), (56, 60), (61, 66), (67, 71)))
+        if not (bf > 0 and tf > 0 and tw > 0 and d > 2 * tf):
+            raise SacsInputError(f"{where}: SECT WF dimensions must give a positive web height")
+        hw = d - 2 * tf
+        arm = (d - tf) / 2
+        area = 2 * bf * tf + hw * tw
+        iy = 2 * (bf * tf**3 / 12 + bf * tf * arm**2) + tw * hw**3 / 12
+        iz = (2 * tf * bf**3 + hw * tw**3) / 12
+        j = (2 * bf * tf**3 + hw * tw**3) / 3  # thin-strip approximation
+    return {"A": area * CM**2, "J": j * CM**4, "Iy": iy * CM**4, "Iz": iz * CM**4}
+
+
 def parse_sacinp(source: str | Path) -> SacsModel:
     """Parse a sacinp file path, or its text when ``source`` has newlines."""
     text = source if isinstance(source, str) and "\n" in source else Path(source).read_text(encoding="latin-1")
@@ -436,6 +467,8 @@ def parse_sacinp(source: str | Path) -> SacsModel:
     seastate = False
     last_member: Member | None = None
     raw_groups: dict[str, tuple[float, float, float, float, float | None]] = {}
+    sections: dict[str, dict[str, float]] = {}
+    named: dict[str, str] = {}
     raw_pgroups: dict[str, tuple[float, float | None]] = {}
     for number, raw in enumerate(text.splitlines(), start=1):
         stripped = raw.strip()
@@ -481,17 +514,31 @@ def parse_sacinp(source: str | Path) -> SacsModel:
                         for s in (12, 19, 26))
             model.joints[jid] = xyz  # type: ignore[assignment]
             model.fixity[jid] = _support_code(_cols(line, 55, 60), where)
+        elif line.startswith("SECT "):
+            sid = _cols(line, 6, 12).strip()
+            if _cols(line, 15, 17).strip() != "WF":
+                raise SacsInputError(f"{where}: SECT {sid} type {_cols(line, 15, 17).strip()!r}; WF only")
+            if not sid or sid in sections:
+                raise SacsInputError(f"{where}: blank or duplicate SECT {sid}")
+            sections[sid] = _wf_section(line, where)
         elif line.startswith("GRUP "):
             gid = _cols(line, 6, 8).strip()
             _blank(line, 9, 9, "tapered GRUP", where)
-            if _cols(line, 10, 16).strip():
-                raise SacsInputError(f"{where}: GRUP {gid} uses a named section; OD and WT only")
+            sid = _cols(line, 10, 16).strip()
+            if sid and sid not in sections:
+                raise SacsInputError(f"{where}: GRUP {gid} uses named section {sid!r}, which no SECT WF card "
+                                     "defines (library sections are not read)")
             _blank(line, 30, 30, "gap element", where)
             _blank(line, 77, 80, "GRUP segment length", where)
             if gid in raw_groups:
                 raise SacsInputError(f"{where}: segmented GRUP {gid} is not supported")
-            raw_groups[gid] = (_req(_cols(line, 18, 23), where), _req(_cols(line, 24, 29), where),
-                               _req(_cols(line, 31, 35), where), _req(_cols(line, 36, 40), where),
+            if sid:
+                _blank(line, 18, 29, "OD and WT of a named-section GRUP", where)
+                named[gid] = sid
+                od_wt = (0.0, 0.0)
+            else:
+                od_wt = (_req(_cols(line, 18, 23), where), _req(_cols(line, 24, 29), where))
+            raw_groups[gid] = (*od_wt, _req(_cols(line, 31, 35), where), _req(_cols(line, 36, 40), where),
                                _num(_cols(line, 71, 76), where))
         elif line.startswith("MEMBER OFFSETS"):
             if last_member is None:
@@ -557,7 +604,8 @@ def parse_sacinp(source: str | Path) -> SacsModel:
         raise SacsInputError("LDOPT steel density must be positive")
     for gid, (od, wt, e, g, rho) in raw_groups.items():
         model.groups[gid] = Group(gid, od * CM, wt * CM, e * SACS_MODULUS_TO_KPA, g * SACS_MODULUS_TO_KPA,
-                                  density if rho is None else rho)
+                                  density if rho is None else rho,
+                                  sections[named[gid]] if gid in named else None)
     for pid, (t, rho) in raw_pgroups.items():
         model.plate_groups[pid] = PlateGroup(pid, t * CM, density if rho is None else rho)
     _validate(model)
@@ -610,7 +658,8 @@ def _validate(model: SacsModel) -> None:
     if not model.members:
         raise SacsInputError("frame has no members")
     for g in model.groups.values():
-        if not g.name or not 0 < g.wt_m < g.od_m / 2 or not all(
+        tube_ok = g.named_section is not None or 0 < g.wt_m < g.od_m / 2
+        if not g.name or not tube_ok or not all(
             math.isfinite(x) and x > 0 for x in (g.young_kpa, g.shear_kpa, g.density_t_m3)
         ):
             raise SacsInputError(f"invalid GRUP {g.name}: check tube dimensions, moduli and density")
