@@ -320,6 +320,6 @@ def test_method_cites_wheeler_stretching_in_section_3_3_3():
              "lumped_drag_parts": [{"name": "point", "load_point_m": [0, 0, -1],
                                     "proportion_wet": 1}]}
     method = assembly_wave_kinematics(hydro, wave, time_s=-2.5)["method"]
-    assert "Wheeler stretching Sections 3.3.3.1-3.3.3.2" in method
+    assert "Wheeler stretching Section 3.3.3.1, with Section 3.3.3.2," in method
     assert "3.2.3" not in method
     assert "assumption" in method

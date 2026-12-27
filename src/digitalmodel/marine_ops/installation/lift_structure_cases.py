@@ -1288,7 +1288,7 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
     w = omega H/2 sinh(k(z+d))/sinh(kd) sin(theta), and their local time
     derivatives (DNV-RP-C205, October 2010, Section 3.2.2, Table 3-1). With
     ``wave.stretching == "wheeler"`` z is stretched to d (z - eta)/(d + eta)
-    (DNV-RP-C205, October 2010, Section 3.3.3.1). Using linear elevation
+    (DNV-RP-C205, October 2010, Sections 3.3.3.1-2). Using linear elevation
     is a modelling assumption that can underpredict kinematics (Sections
     3.3.3.2 and 3.3.3.4). A dry part has no kinematics and is named in
     ``dry_parts``.
@@ -1371,7 +1371,7 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
         "by_part": by_part,
         "dry_parts": dry,
         "method": "linear (Airy) regular wave, DNV-RP-C205 (October 2010) Section 3.2.2 "
-                  "Table 3-1. Wheeler stretching Sections 3.3.3.1-3.3.3.2 uses linear "
+                  "Table 3-1. Wheeler stretching Section 3.3.3.1, with Section 3.3.3.2, uses linear "
                   "elevation here as a modelling assumption (Section 3.3.3.2 recommends "
                   "nonlinear elevation input) that can underpredict kinematics. "
                   "Fixed-point derivative at frozen evaluation depth (assumed) uses "
