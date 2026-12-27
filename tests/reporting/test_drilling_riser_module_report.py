@@ -56,7 +56,8 @@ def assert_oracle(data):
     assert w["f1_negative_n_fail"].startswith("ValueError") and "n_fail" in w["f1_negative_n_fail"]
     assert w["f1_negative_demand"].startswith("ValueError")
     assert w["f2_fractional_n_fail"].startswith("ValueError")
-    close(w["f3_depth_share_1_5_kn"], -200.0)
+    assert w["f3_depth_share_1_5"].startswith("ValueError: depth_factor")
+    assert w["f4_fractional_count"].startswith(("ValueError", "TypeError")) and "count" in w["f4_fractional_count"]
     for p in data["mud_sweep"]:
         t_sr, t_min, capacity, util = chain(p["mud_density_kn_m3"])
         close(p["t_srmin_kn"], t_sr)
