@@ -73,7 +73,11 @@ def test_hot_propagation():
     pipe = make_pipe(fluidTemperature=25, external=.5, minimumInternal=0)
     pipe.temperatureDeratingValues(150)
     pipe.propagationBuckling(.5, "Seamless")
-    # DNV-OS-F101 (2013) Fig. 2 and Eq. 5.16, 50 MPa reduction.
+    # Assumed, not confirmed against the official October 2013 edition: the
+    # 50 MPa reduction at 150 C is the repository's reading of the Figure 2
+    # C-Mn curve (_C_MN_DERATING_POINTS in RigidPipe.py). The test checks the
+    # arithmetic of the Eq. 5.16 propagation pressure with that reading.
+    assert pipe.fy_temp * 6.894757293168361 == pytest.approx(50)
     assert pipe.propagationPressure / 1.449 == pytest.approx(.47455, abs=.00001)
     assert not pipe.propagationBucklingCheckPass
 
