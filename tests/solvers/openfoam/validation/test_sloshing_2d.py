@@ -255,5 +255,11 @@ def test_measure_natural_frequency_on_synthetic_tone() -> None:
     t = np.arange(0.0, 16.0, 0.02)
     y = 0.3 + 0.02 * np.cos(2.0 * math.pi * f0 * t)
     out = measure_natural_frequency(list(t), list(y))
-    # parabolic refinement should land within 2% of the injected tone.
-    assert out["refined_frequency"] == pytest.approx(f0, rel=0.02)
+    # 800 samples at 0.02 s give 0.0625 Hz bins; the nearest bin, 0.75 Hz, is
+    # 0.008 Hz (1.06 %) low, inside the old 2 % band, so the old check passed
+    # with no refinement at all. Over tones from 0.70 to 0.82 Hz the 3-point
+    # parabolic fit on this Hann-windowed spectrum stayed within 0.0033 Hz, so
+    # 0.004 Hz (half the raw-bin error here) separates refined from raw.
+    assert out["raw_frequency"] == pytest.approx(0.75, rel=1e-12)
+    assert abs(out["refined_frequency"] - f0) < 0.004
+    assert abs(out["refined_frequency"] - f0) < abs(out["raw_frequency"] - f0)

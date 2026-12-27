@@ -65,6 +65,7 @@ True
 
 from __future__ import annotations
 
+import inspect
 from dataclasses import dataclass
 from math import isfinite, pi
 from numbers import Real
@@ -286,6 +287,7 @@ def estimate_pipeline_capex(
     *,
     concrete_thickness_m: float | None = None,
     concrete_rate_per_m3: float | None = None,
+    anticorrosion_coating_thickness_m: float = 0.0,
     vessel_day_rate: float | None = None,
     lay_rate_m_per_day: float | None = None,
     mobilisation_cost: float = 0.0,
@@ -298,8 +300,10 @@ def estimate_pipeline_capex(
 ) -> PipelineCapexEstimate:
     """Combine the steel/coating/weld base with the optional categories.
 
-    Concrete volume is pi/4*((OD+2t)^2-OD^2)*length, taken over the steel OD
-    (anti-corrosion coating thickness is neglected). Lay days are
+    Concrete volume is pi/4*((D+2t)^2-D^2)*length over the bore
+    D = OD + 2*anticorrosion_coating_thickness_m (#8241 F4). The default 0.0
+    places the concrete on the steel OD; a nonzero thickness without the
+    concrete group is refused, since it would be dropped. Lay days are
     length/lay_rate; installation is days*vessel_day_rate + mobilisation_cost.
     Survey is fixed + per-km*length/1000. Tie-in is per_end*tie_in_ends.
     Category inputs must be supplied as complete groups, otherwise ValueError.
@@ -332,7 +336,15 @@ def estimate_pipeline_capex(
              (concrete_thickness_m, concrete_rate_per_m3)):
         t = _number("concrete_thickness_m", concrete_thickness_m)
         r = _number("concrete_rate_per_m3", concrete_rate_per_m3, allow_zero=True)
-        bd["concrete_coating"] = pi * t * (od + t) * length * r
+        t_ac = _number("anticorrosion_coating_thickness_m",
+                       anticorrosion_coating_thickness_m, allow_zero=True)
+        bore = od + 2.0 * t_ac
+        bd["concrete_coating"] = pi * t * (bore + t) * length * r
+    elif (isinstance(anticorrosion_coating_thickness_m, bool)
+          or anticorrosion_coating_thickness_m != 0.0):
+        raise ValueError("anticorrosion_coating_thickness_m given without "
+                         "concrete_thickness_m and concrete_rate_per_m3; "
+                         "concrete coating would drop it")
     lay_days = None
     if group(("vessel_day_rate", "lay_rate_m_per_day"),
              (vessel_day_rate, lay_rate_m_per_day)):
@@ -383,5 +395,31 @@ def capex_sensitivity(
 
     Use for cost vs pipe size (outer_diameter_m, wall_thickness_m), cost vs
     wall thickness, or cost vs vessel (vessel_day_rate, lay_rate_m_per_day).
+
+    Raises:
+        ValueError: a case or the common inputs hold a key that neither
+            estimate_pipeline_capex nor estimate_pipeline_cost accepts; the
+            message names the key and the case index (#8241 F3).
     """
-    return [(c, estimate_pipeline_capex(**{**common, **c})) for c in cases]
+    known = _capex_input_names()
+    results = []
+    for i, c in enumerate(cases):
+        merged = {**common, **c}
+        unknown = sorted(set(merged) - known)
+        if unknown:
+            raise ValueError(
+                f"unknown input {unknown[0]!r} in case {i} of capex_sensitivity; "
+                f"accepted inputs: {', '.join(sorted(known))}"
+            )
+        results.append((c, estimate_pipeline_capex(**merged)))
+    return results
+
+
+def _capex_input_names() -> frozenset[str]:
+    """Keyword names accepted by estimate_pipeline_capex, its base included."""
+    names = set()
+    for fn in (estimate_pipeline_capex, estimate_pipeline_cost):
+        for p in inspect.signature(fn).parameters.values():
+            if p.kind is inspect.Parameter.KEYWORD_ONLY:
+                names.add(p.name)
+    return frozenset(names)

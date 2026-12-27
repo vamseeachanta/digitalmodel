@@ -73,6 +73,13 @@ def test_edited_extremes_are_refused():
         _cases(events, out["metocean"])
 
 
+def test_masked_extreme_status_cannot_establish_cited_cases():
+    out = _west()
+    out["metocean"]["extreme_status"] = np.ma.masked
+    with pytest.raises(ValueError, match="metocean.extreme_status"):
+        _cases(out["events"], out["metocean"], years=np.int64(100), headings=[0, 90])
+
+
 def test_minimal_block_is_refused():
     with pytest.raises(ValueError, match="metocean.region"):
         _cases(_west()["events"], {"return_period_years": 100, "extreme_status": "cited"})

@@ -42,5 +42,5 @@ uv run --no-project python scripts/reporting/capability_report_inventory.py --ro
 A test that checks a new report is listed should check that its folder holds
 `index.html`, not that `docs/README.md` names it. `check_delivery` in
 `scripts/reports/module_report_kit.py`, which every kit report test runs, no
-longer looks for a `docs/README.md` row. Some reports merged before #8157 check
-their own row in their own test; those rows stay in the table.
+longer looks for a `docs/README.md` row. Rows added before #8157 stay in the
+table.

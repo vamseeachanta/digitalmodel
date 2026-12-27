@@ -1,0 +1,1 @@
+- Liquid cooling loop screen: the pump point is not established when the parallel split at the pump flow has no equal-drop solution, and an exact crossing at the Re 2300 jump is found at either end of the final bisection bracket (follow-up to #8468, part of #8058).

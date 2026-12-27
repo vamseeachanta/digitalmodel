@@ -56,19 +56,19 @@ def assert_hand_values(data):
     assert data["f1_shoe_broken_down"] is True
     # F2 (fixed, revision B): an overbalance of MW or more is refused.
     assert data["f2_overbalance_refusal"].startswith("ValueError: dMW_ob")
-    assert_seat_values(data["casing_seats"])
+    assert_seat_values(data)
 
 
 def assert_seat_values(case):
     # H5: public issue #3842, first worked case. Both crossings are below the mudline.
-    sections = case["bottom_up"]
-    assert [s["shoe_ft"] for s in sections] == pytest.approx([8800, 3000, 1000], **EXACT)
-    assert [s["criterion"] for s in sections] == [
-        "fracture_gradient", "fracture_gradient", "profile_top",
-    ]
-    assert [s["mud_weight_ppg"] for s in sections] == pytest.approx([15.5, 12.3, 9.5], **EXACT)
-    assert [s["required_fracture_ppg"] for s in sections] == pytest.approx([16, 12.8, 10], **EXACT)
-    assert [s["fracture_at_shoe_ppg"] for s in sections] == pytest.approx([16, 12.8, 11.6], **EXACT)
+    names = ("deep", "shallow", "top")
+    def seats(field):
+        return [case[f"seat_{name}_{field}"] for name in names]
+    assert seats("ft") == pytest.approx([8800, 3000, 1000], **EXACT)
+    assert seats("criterion") == ["fracture_gradient", "fracture_gradient", "profile_top"]
+    assert seats("mw_ppg") == pytest.approx([15.5, 12.3, 9.5], **EXACT)
+    assert seats("required_fg_ppg") == pytest.approx([16, 12.8, 10], **EXACT)
+    assert seats("fg_ppg") == pytest.approx([16, 12.8, 11.6], **EXACT)
 
     # H6: #3842 publishes 228.8 psi, 0.367 ppg, 325.9 ft and 15.0 bbl.
     assert case["shoe_margin_psi"] == pytest.approx(228.8, **EXACT)
@@ -78,7 +78,13 @@ def assert_seat_values(case):
     # NIST SP 811 (2008) Appendix B.8. Independent geometry in cubic inches.
     geometric = math.pi * 47.25 / 4 * 12 / (231 * 42)
     assert case["capacity_bbl_ft"] == pytest.approx(geometric, rel=5e-5)
-    swab, tight, design = case["kicks"]
+
+    def kick(name):
+        return {key: case[f"kick_{name}_{key}"] for key in (
+            "intensity_ppg", "minimum_bbl", "height_ft", "volume_bbl", "margin_bbl",
+            "status", "passes")}
+
+    swab, tight, design = kick("swab"), kick("tight"), kick("design")
     assert round(swab["height_ft"], 1) == 325.9
     assert round(swab["volume_bbl"], 1) == 15.0
     for row, minimum, passes, status in (
@@ -98,11 +104,11 @@ def assert_seat_values(case):
 
     # H7: 11.25 ppg at 7750 ft, then the 15.1 ppg limit at 11600 ft
     # puts the last whole 250 ft step at 11500 ft. The final string reaches TD.
-    top = case["top_down"]
-    assert case["step_ft"] == 250
-    assert [r["seat_ft"] for r in top] == [7750, 11500, 12000]
-    assert [r["criterion"] for r in top] == ["pore_side", "pore_side", "td"]
-    assert [r["mud_weight_ppg"] for r in top] == pytest.approx([11.25, 15, 15.5], **EXACT)
+    rows = ("1", "2", "3")
+    assert case["seat_step_ft"] == 250
+    assert [case[f"top_down_{r}_ft"] for r in rows] == [7750, 11500, 12000]
+    assert [case[f"top_down_{r}_criterion"] for r in rows] == ["pore_side", "pore_side", "td"]
+    assert [case[f"top_down_{r}_mw_ppg"] for r in rows] == pytest.approx([11.25, 15, 15.5], **EXACT)
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -123,7 +129,7 @@ def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error)
         if error == "pressure":
             data["masp_full_psi"] = 12000.0
         else:
-            data["casing_seats"]["kicks"][1].update(passes=True, status="meets minimum volume")
+            data.update(kick_tight_passes=True, kick_tight_status="meets minimum volume")
         return data
 
     monkeypatch.setattr(module, "calculate", wrong)
@@ -162,5 +168,7 @@ def test_rendered_decisions_preserve_both_failures():
     summary = page.split('<h2 id="s1">')[1].split("<h3>Revision history")[0]
     assert "no tolerance" in summary and "−10.000 bbl" in summary
     results = page.split('<h2 id="s7">')[1].split('<h2 id="s8">')[0]
-    assert "<td>14.960</td><td>−0.040</td><td>below minimum volume</td>" in results
-    assert "<td>0.000</td><td>−10.000</td><td>no tolerance</td>" in results
+    assert "<td>Volume margin case 2</td><td>-0.03982902661745</td><td>bbl</td>" in results
+    assert "<td>Decision case 2</td><td>below minimum volume</td>" in results
+    assert "<td>Volume margin case 3</td><td>-10.0</td><td>bbl</td>" in results
+    assert "<td>Decision case 3</td><td>no tolerance</td>" in results

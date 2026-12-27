@@ -1,0 +1,1 @@
+- The process_piping module report revision AA checks `fire_water_demand` of `floater_screen.py` against hand calculation H22: deluge and hydrant demand, the split on a two-path ring main and the pump discharge pressure (#7112). The new results.json entries are the H22 values; no earlier reported value changes.

@@ -36,13 +36,12 @@ class FAD():
         import pandas as pd
 
         from digitalmodel.asset_integrity.assessment.crack_fad import (
-            fad_curve_option1,
+            fad_curve_option1, lr_max,
         )
 
-        smys = self.material_grade_properties['SMYS']
-        smus = self.material_grade_properties['SMUS']
+        smys, smus = self._strengths()
         E = self.material_properties['E']
-        plastic_collapse_load_ratio_limit = self.get_plastic_collapse_load_ratio_limit()
+        plastic_collapse_load_ratio_limit = lr_max(smys, smus)
         logging.info("Plastic collapse load ratio limit : {}" .format(plastic_collapse_load_ratio_limit))
 
         n_divisions = 100
@@ -60,12 +59,22 @@ class FAD():
     def BS7910_2013_option_3(self):
         self.FAD.update({'option_3': None})
 
-    def get_plastic_collapse_load_ratio_limit(self):
-        # BS7910, Clause 7.3.2
-        Lr_max = (self.material_grade_properties['SMYS'] + self.material_grade_properties['SMUS'])/(2*self.material_grade_properties['SMYS'])
-        plastic_collapse_load_ratio_limit = Lr_max
+    def _strengths(self):
+        from digitalmodel.common.validate import positive
 
-        return plastic_collapse_load_ratio_limit
+        # Convert before addition so integer strengths in Pa cannot wrap.
+        smys = positive("SMYS", self.material_grade_properties['SMYS'])
+        smus = positive("SMUS", self.material_grade_properties['SMUS'])
+        if smus < smys:
+            raise ValueError("SMUS must be at least SMYS")
+        return smys, smus
+
+    def get_plastic_collapse_load_ratio_limit(self):
+        # BS 7910:2013, Clause 7.3.2 (assumed: not checked against the
+        # licensed edition).
+        from digitalmodel.asset_integrity.assessment.crack_fad import lr_max
+
+        return lr_max(*self._strengths())
 
     def init_assign_key_properties(self):
         self.material_grade = self.cfg['Outer_Pipe']['Material']['Material_Grade']

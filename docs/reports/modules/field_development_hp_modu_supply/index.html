@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>field_development module report: HP-MODU supply and the demand crossover</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>field_development module report: HP-MODU supply and the demand crossover</h1>
+<p>Intervention rig-days from the high-pressure MODU fleet by pressure class, compared at or above each class with the intervention demand, through the public API; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic fleet of 5, 3 and 1 rigs rated 10,000, 15,000 and 20,000 psi, at 0.8 utilization, a 0.5 intervention share and 15 mob/demob days per rig, each rig gives 140 intervention rig-days per year [H]. Demand at or above 20,000 psi first exceeds supply in 2028, and at or above 15,000 and 10,000 psi in 2029; every value agrees with a hand calculation [H, S, T]. Comparing the 15,000 psi supply with the demand of that class alone gives no crossover (none), so the module's at-or-above comparison is needed to see the 2029 shortfall.</p>
+<p>No defect needed a code change. Three open findings are recorded in section 8. The module bundles no fleet data; every number here is synthetic.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-27</td><td>Initial module report for field_development/hp_modu_supply.py: public API review, intervention rig-days from rigs, supply and demand at or above each pressure class, the crossover year, shortfall and wells deferred for a synthetic three-class scenario, the utilization sweep and the 1e-9 equality band, all worked by hand. No code change and no published value change; three open findings are recorded.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>This report covers <code>hp_modu_supply.py</code> in <code>src/digitalmodel/field_development</code> (issue #892), one of the follow-up groups listed for issue #7104. Fleet counts, utilization and intervention share come from the caller; the module adds no fleet numbers [S]. <code>plot_crossover</code> and <code>load_scenario</code> are listed in the inventory and not exercised here.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic [H]: years 2027 to 2029, 365 days per year, 20 rig-days per well, and the rigs and class demand of Table 2. Each scenario number carries the source text "synthetic report input [H], not fleet data", which <code>run_scenario</code> requires.</p>
+<table><thead><tr><th>Class [psi]</th><th>Rigs</th><th>Rig-days of the class [per yr]</th><th>Supply at or above</th><th>Demand of the class alone</th><th>Demand at or above</th></tr></thead><tbody><tr><td>10,000</td><td>5</td><td>700, 700, 700</td><td>1,260, 1,260, 1,260</td><td>500, 600, 700</td><td>900, 1,130, 1,300</td></tr><tr><td>15,000</td><td>3</td><td>420, 420, 420</td><td>560, 560, 560</td><td>300, 380, 420</td><td>400, 530, 600</td></tr><tr><td>20,000</td><td>1</td><td>140, 140, 140</td><td>140, 140, 140</td><td>100, 150, 180</td><td>100, 150, 180</td></tr></tbody></table>
+<p class="caption">Table 2. Synthetic fleet and demand, and the at-or-above sums from the API, 2027 to 2029 [H, S].</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Rig-days per year are rigs × (days per year − mob/demob days) × utilization × intervention share. A rig rated for class P can work a well of a lower class, so supply and demand for P are both summed over the classes at or above P. The first year with demand above supply is the crossover; demand within a relative 1e-9 of supply is not above it. The shortfall is demand less supply in rig-days per year, and wells deferred are the shortfall over rig-days per well, not rounded [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>intervention_rig_days</code></td><td>Rigs per year (1-D); utilization and intervention share in [0, 1]; mob/demob days per rig; days per year in (0, 366].</td><td>Intervention rig-days per year. [S]</td></tr><tr><td><code>supply_at_or_above</code></td><td>Rig-days per year by pressure class [psi]: 10,000, 15,000 or 20,000.</td><td>Rig-days per year able to work a well of each class (sum over classes at or above). [S]</td></tr><tr><td><code>demand_at_or_above</code></td><td>Rig-days per year needed by wells of each class alone.</td><td>Demand at or above each class, the comparator for the supply at or above it. [S]</td></tr><tr><td><code>Crossover</code></td><td>-</td><td>First year demand exceeds supply (or None), shortfall [rig-days/yr], wells deferred. [S]</td></tr><tr><td><code>demand_crossover</code></td><td>Years (whole, increasing); supply and demand [rig-days/yr]; rig-days per well, optional.</td><td>Crossover; demand within a relative 1e-9 of supply is not a shortfall. [S]</td></tr><tr><td><code>crossover_sensitivity</code></td><td>Years, rigs, demand [rig-days/yr]; lists of utilizations and intervention shares.</td><td>Crossover year for each (utilization, share) pair, one class. [S]</td></tr><tr><td><code>load_scenario</code></td><td>Path to a YAML scenario.</td><td>The scenario mapping; duplicate keys refused. [S]</td></tr><tr><td><code>run_scenario</code></td><td>Scenario mapping; every fleet number as {value, source}.</td><td>Crossover for each class in fleet_rigs, compared at or above. [S]</td></tr><tr><td><code>plot_crossover</code></td><td>Years; supply at or above and demand by class; output path, optional.</td><td>matplotlib Figure, one panel per class. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Top-level public names of hp_modu_supply.py.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Rig-days per rig: (365 − 15) × 0.8 × 0.5 = 140 per year. The class rig-days are 5 × 140 = 700, 3 × 140 = 420 and 1 × 140 = 140; supply at or above is 140 for 20,000 psi, 420 + 140 = 560 for 15,000 psi and 700 + 560 = 1,260 for 10,000 psi [H].</p>
+<p>Demand at or above 20,000 psi is 100, 150 and 180: above 140 from 2028, shortfall 0, 10 and 40 rig-days, or 0, 0.5 and 2.0 wells at 20 rig-days per well. At or above 15,000 psi: 300 + 100 = 400, 380 + 150 = 530 and 420 + 180 = 600 against 560: crossover 2029, shortfall 40. At or above 10,000 psi: 900, 1,130 and 1,300 against 1,260: crossover 2029, shortfall 40 [H].</p>
+<p>The 15,000 psi demand alone, 300, 380 and 420, stays below 560 in every year, so a class-alone comparison shows no crossover; the 20,000 psi wells take 180 of the 560 rig-days in 2029 [H].</p>
+<p>Sweep: 4, 5 and 6 rigs against 600, 700 and 800 rig-days. At 0.8 utilization and 0.5 share each rig gives 182.5 × 0.8 = 146 at 365 days with no mob/demob, so supply is 584, 730 and 876: 600 &gt; 584 in 2027. At 0.9 each rig gives 164.25: 657, 821.25 and 985.5, above demand in every year, so no crossover [H].</p>
+<p>Equality band: against 140 rig-days, demand of 140 × (1 + 10<sup>−10</sup>) is within 1e-9 and not a shortfall; 140 × (1 + 10<sup>−8</sup>) is, so the crossover is 2028 with a shortfall of 1.4e-06 rig-days [H, S].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_field_development_hp_modu_supply_module_report.py</code> writes the rig-day product and the at-or-above sums out independently and checks the supply, demand, crossover years, shortfalls, wells deferred, the class-alone case, the sweep and the equality band against the API replay and the committed <a href="results.json">results.json</a>. A perturbed crossover year must fail the oracle, the report must rebuild byte for byte and the manifest digests must match [T]. <code>tests/field_development/test_hp_modu_supply.py</code> covers the input refusals and the sourced-number rule [T]. The comparator is a hand calculation of the same model; no fleet record is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Class [psi]</th><th>Crossover year</th><th>Shortfall [rig-days/yr]</th><th>Wells deferred [per yr]</th></tr></thead><tbody><tr><td>10,000</td><td>2029</td><td>0, 0, 40</td><td>0.0, 0.0, 2.0</td></tr><tr><td>15,000</td><td>2029</td><td>0, 0, 40</td><td>0.0, 0.0, 2.0</td></tr><tr><td>20,000</td><td>2028</td><td>0, 10, 40</td><td>0.0, 0.5, 2.0</td></tr></tbody></table>
+<p class="caption">Table 4. Crossover at or above each class from run_scenario, 2027 to 2029, 20 rig-days per well.</p>
+<table><thead><tr><th>Utilization</th><th>Intervention share</th><th>Crossover year</th></tr></thead><tbody><tr><td>0.8</td><td>0.5</td><td>2027</td></tr><tr><td>0.9</td><td>0.5</td><td>none</td></tr></tbody></table>
+<p class="caption">Table 5. crossover_sensitivity for 4, 5 and 6 rigs against 600, 700 and 800 rig-days, one class.</p>
+<p><a href="results.json">results.json</a> keeps the unrounded arrays, the class-alone case and the equality band.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, open.</b> <code>run_scenario</code> requires a source for the utilization, intervention share, mob/demob days and rig counts, but not for <code>rig_days_per_well</code> or <code>days_per_year</code>. Rig-days per well sets the wells deferred, so an unsourced value changes a reported number; the docstring states the rule, but the sourced-number check of issue #892 does not cover it [S].</li>
+<li><b>F2, open.</b> The equality band uses <code>np.isclose(demand, supply, rtol=1e-9)</code>, which scales the tolerance by the supply only, while the comment names <code>math.isclose</code>, which scales by the larger of the two. The two differ only below about 10<sup>−18</sup> relative, so no reported year changes; the comment should name the rule used [S].</li>
+<li><b>F3, open.</b> <code>crossover_sensitivity</code> compares one class with one demand series. For several classes it does not cumulate demand, so a caller who passes the class-alone demand gets the masked result of section 5; the docstring directs such callers to <code>run_scenario</code> [S].</li>
+<li>NOT_EVALUATED: fleet counts, utilization, intervention share and rig-days per well for any real fleet (none bundled; issues #899 and #891); <code>plot_crossover</code> (drawing only); <code>load_scenario</code> (file reading).</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>A sourced fleet table (#899) and demand model (#891) should replace the synthetic inputs before a crossover year is quoted. F1 should be settled by requiring a source for rig-days per well, with a test. The remaining #7104 groups include <code>cost_estimation.py</code> and the concept-selection, layout and subsea modules.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for field_development/hp_modu_supply.py: public API review, intervention rig-days from rigs, supply and demand at or above each pressure class, the crossover year, shortfall and wells deferred for a synthetic three-class scenario, the utilization sweep and the 1e-9 equality band, all worked by hand. No code change and no published value change; three open findings are recorded.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/field_development/hp_modu_supply.py</code>; SHA-256: <code>c1b6673d75535f44c11f71c3ba11a37d0a0974f2a73c6604529b37a016c5526c</code></li><li><code>tests/field_development/test_hp_modu_supply.py</code>; SHA-256: <code>bfd01f233c39c8901295e9a1a49c5e018574c20112e40d948de32927a02f6570</code></li><li><code>scripts/reports/build_field_development_hp_modu_supply_module_report.py</code>; SHA-256: <code>1bad05f193e05db50460780bb8ebae2804f82d5fed0fc94073f5a300282ece9f</code></li><li><code>tests/reporting/test_field_development_hp_modu_supply_module_report.py</code>; SHA-256: <code>6d8699bbef291635fa2950dd45c84ab9c6e87cb4a15eab7e16295a034fcaac63</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"class_alone_15000": {"shortfall_rig_days": [0.0, 0.0, 0.0], "year": null}, "crossover": {"10000": {"shortfall_rig_days": [0.0, 0.0, 40.0], "wells_deferred": [0.0, 0.0, 2.0], "year": 2029}, "15000": {"shortfall_rig_days": [0.0, 0.0, 40.0], "wells_deferred": [0.0, 0.0, 2.0], "year": 2029}, "20000": {"shortfall_rig_days": [0.0, 10.0, 40.0], "wells_deferred": [0.0, 0.5, 2.0], "year": 2028}}, "demand_at_or_above": {"10000": [900.0, 1130.0, 1300.0], "15000": [400.0, 530.0, 600.0], "20000": [100.0, 150.0, 180.0]}, "equality_band": {"shortfall_rig_days": [0.0, 1.4000000021496817e-06], "year": 2028}, "inputs": {"scenario": {"demand_rig_days": {"10000": [500.0, 600.0, 700.0], "15000": [300.0, 380.0, 420.0], "20000": [100.0, 150.0, 180.0]}, "fleet_rigs": {"10000": {"source": "synthetic report input [H], not fleet data", "value": [5, 5, 5]}, "15000": {"source": "synthetic report input [H], not fleet data", "value": [3, 3, 3]}, "20000": {"source": "synthetic report input [H], not fleet data", "value": [1, 1, 1]}}, "intervention_share": {"source": "synthetic report input [H], not fleet data", "value": 0.5}, "mob_demob_days_per_rig": {"source": "synthetic report input [H], not fleet data", "value": 15.0}, "rig_days_per_well": 20.0, "utilization": {"source": "synthetic report input [H], not fleet data", "value": 0.8}, "years": [2027, 2028, 2029]}, "sweep": {"demand_rig_days": [600.0, 700.0, 800.0], "intervention_shares": [0.5], "rigs": [4, 5, 6], "utilizations": [0.8, 0.9]}}, "rig_days_by_class": {"10000": [700.0, 700.0, 700.0], "15000": [420.0, 420.0, 420.0], "20000": [140.0, 140.0, 140.0]}, "supply_at_or_above": {"10000": [1260.0, 1260.0, 1260.0], "15000": [560.0, 560.0, 560.0], "20000": [140.0, 140.0, 140.0]}, "sweep": [{"intervention_share": 0.5, "utilization": 0.8, "year": 2027}, {"intervention_share": 0.5, "utilization": 0.9, "year": null}]}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for field_development/hp_modu_supply.py: public API review, intervention rig-days from rigs, supply and demand at or above each pressure class, the crossover year, shortfall and wells deferred for a synthetic three-class scenario, the utilization sweep and the 1e-9 equality band, all worked by hand. No code change and no published value change; three open findings are recorded.", "date": "2026-12-27", "revision": "A"}]</script></body></html>

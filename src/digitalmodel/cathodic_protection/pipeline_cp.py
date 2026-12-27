@@ -16,6 +16,7 @@ References
 from __future__ import annotations
 
 import math
+import sys
 import warnings
 from enum import Enum
 from fractions import Fraction
@@ -164,8 +165,9 @@ def anode_spacing(
 ) -> AnodeSpacingResult:
     """Calculate anode spacing for a galvanic anode pipeline CP system.
 
-    Anode spacing is determined by the current demand per unit length
-    and the current output of each anode.
+    Divide length into equal segments, one per anode. A single anode
+    covers the full length even when shorter than the minimum separation.
+    The maximum pitch applies at zero demand too.
 
     Parameters
     ----------
@@ -192,35 +194,51 @@ def anode_spacing(
         pitch limits the count below ``ceil(demand / output)``: a spacing
         constraint cannot make ``N * output < demand`` adequate (#4276 item 32).
     """
-    if not math.isfinite(anode_current_output_A) or anode_current_output_A <= 0:
+    # Validate without widening single-precision inputs before taking their
+    # decimal representations. See review #4346.
+    def quantity(name, value, *, allow_zero=False):
+        try:
+            if allow_zero:
+                _v.non_negative(name, value)
+            else:
+                _v.positive(name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        return Fraction(str(value))
+
+    length = quantity("pipeline_length_m", pipeline_length_m)
+    demand = quantity("current_demand_A", current_demand_A, allow_zero=True)
+    output = quantity("anode_current_output_A", anode_current_output_A)
+    lower = quantity("min_spacing_m", min_spacing_m)
+    upper = quantity("max_spacing_m", max_spacing_m)
+    if lower > upper:
+        raise ValueError("min_spacing_m cannot exceed max_spacing_m")
+
+    required = math.ceil(demand / output)
+    minimum = math.ceil(length / upper)
+    # A single anode has no neighbour to constrain its minimum separation.
+    maximum = max(1, math.floor(length / lower))
+    if minimum > maximum:
+        raise ValueError("infeasible: no integer count satisfies both spacing bounds")
+    count = min(max(required, minimum), maximum)
+    # Only the capacity comparison uses the common rounding allowance.
+    # Applying a tolerance before ceil could remove a required anode.
+    # Surplus capacity can exceed float range. All demands fit a float.
+    capacity = float(min(count * output, sys.float_info.max))
+    if not within_limit(float(demand), capacity) or (
+        required > count and float(demand) > math.nextafter(capacity, math.inf)
+    ):
         raise ValueError(
-            f"anode_current_output_A must be finite and positive, got {anode_current_output_A!r}"
+            f"infeasible: {count} anodes supply {capacity!r} A, "
+            f"below the {current_demand_A} A demand ({required} anodes needed)"
         )
-    if current_demand_A <= 0:
-        return AnodeSpacingResult(
-            anode_spacing_m=max_spacing_m,
-            number_of_anodes=1,
-            current_per_anode_A=0.0,
-        )
-
-    n_anodes = max(1, math.ceil(current_demand_A / anode_current_output_A))
-    spacing = pipeline_length_m / n_anodes
-
-    # Clamp to min/max
-    spacing = max(min_spacing_m, min(spacing, max_spacing_m))
-    n_anodes = max(1, math.ceil(pipeline_length_m / spacing))
-    if not within_limit(current_demand_A, n_anodes * anode_current_output_A):
-        raise ValueError(
-            f"infeasible: {n_anodes} anodes at the {min_spacing_m:g} m minimum pitch supply "
-            f"{n_anodes * anode_current_output_A:g} A, below the {current_demand_A:g} A demand "
-            f"({math.ceil(current_demand_A / anode_current_output_A)} anodes needed)"
-        )
-    current_per_anode = current_demand_A / n_anodes
-
+    current = demand / count
+    if 0 < current < math.ulp(0.0):
+        raise ValueError("current_per_anode_A is too small to represent")
     return AnodeSpacingResult(
-        anode_spacing_m=spacing,
-        number_of_anodes=n_anodes,
-        current_per_anode_A=current_per_anode,
+        anode_spacing_m=float(length / count),
+        number_of_anodes=count,
+        current_per_anode_A=float(current),
     )
 
 

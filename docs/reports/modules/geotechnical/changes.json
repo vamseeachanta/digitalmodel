@@ -85,7 +85,7 @@
     "revision": "Q"
   },
   {
-    "change": "Adds liquefaction (Seed-Idriss simplified, as held in the module after Youd et al. 2001) worked by hand on a synthetic three-layer profile at a_max 0.25 g and Mw 7.0: rd, CSR, CRR7.5, MSF and the factor of safety per layer. Fix F35: the public checks read a boolean as a number, returned NaN or 0.0 for a NaN or infinite magnitude, sigma_v' or (N1)60cs, raised OverflowError for an integer too large for a float and TypeError or KeyError for text or a malformed layer list, and gave fail for a NaN required factor; each is now ValueError. F36 (open): the MSF constant 174 differs from 10^2.24 = 173.780 by 0.13 %.",
+    "change": "Adds liquefaction (Seed-Idriss simplified, as held in the module after Youd et al. 2001) worked by hand on a synthetic three-layer profile at a_max 0.25 g and Mw 7.0: rd, CSR, CRR7.5, MSF and the factor of safety per layer. Fix F35: the public checks read a boolean as a number, returned NaN or 0.0 for a NaN or positive infinite magnitude or sigma_v', NaN for NaN N and CRR 2.0 for positive infinite N, raised OverflowError for an integer too large for a float and TypeError or KeyError for text or a malformed layer list, and gave fail for a NaN required factor; each is now ValueError. F36 (open): the MSF constant 174 differs from 10^2.24 = 173.780 by 0.13 %.",
     "date": "2026-12-25",
     "revision": "R"
   },
@@ -133,5 +133,10 @@
     "change": "Fix F5: the alpha-method result reported alpha and unit friction of the tip layer only. PileCapacityResult now carries layers, one LayerFriction per layer (thickness, Su, sigma_v', alpha, f and shaft friction), from both the single- and multi-layer calls; the layer shaft frictions sum to the total. No computed value changes.",
     "date": "2026-12-26",
     "revision": "AA"
+  },
+  {
+    "change": "Adds the spudcan reference pressures worked by hand: clay_resistance_kpa (Hu et al. 2015 Eq. 5 at zero sand thickness, 6.34 su + 0.56 k D = 135.2 kPa for su 20 kPa, k 1.5 kPa/m, D 10 m) and sand_resistance_kpa (circular-plate expression, 1611.365 kPa for D 10 m, d 5 m, gamma' 10 kN/m3, phi 30 deg). Fix F52: the spudcan number check raised OverflowError for an integer too large for a float; it now raises ValueError.",
+    "date": "2026-12-27",
+    "revision": "AB"
   }
 ]

@@ -2,15 +2,12 @@
 import argparse
 import importlib.util
 import json
-import math
-from dataclasses import asdict, replace
 from pathlib import Path
 
-from scipy.optimize import brentq
 import yaml
 
 from digitalmodel.subsea.riser.buoyancy_supported_riser import (
-    jumper_load, scr_load, tether_reaction,
+    solve_equilibrium as solve,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,43 +27,6 @@ def cases():
     folder = ROOT / "examples/workflows/riser-worked-configurations"
     for depth in (1500, 2000, 2200):
         yield yaml.safe_load((folder / f"bsr-{depth}m.yml").read_text(encoding="utf8"))
-
-
-def solve(c, removed, factor):
-    length = c["depth_m"] - c["buoy_depth_m"]
-    uplift = c["uplift_n"] * factor
-
-    def forces(x):
-        h = math.sqrt(length**2-x*x)
-        scr, tension = scr_load(h, c["scr_weight_n_m"], c["departure_deg"])
-        jumper, radius = jumper_load(c["host_x_m"]-x, c["depth_m"]-h,
-                                     c["jumper_length_m"], c["jumper_weight_n_m"])
-        loads = [replace(scr, name=f"scr{i}") for i in range(c["riser_count"]-removed)]
-        loads.extend(replace(jumper, name=f"jumper{i}") for i in range(c["jumper_count"]))
-        return tether_reaction(uplift, loads), tension, radius
-
-    def residual(x):
-        r, _, _ = forces(x)
-        return r.sum_fx_n - (uplift+r.sum_fz_n)*x/math.sqrt(length**2-x*x)
-
-    # Find a sign change from the vertical position without crossing a taut jumper.
-    direction = math.copysign(1, residual(0))
-    bound = min(length, c["host_x_m"])
-    for i in range(1, 100):
-        trial = direction*bound*i/100
-        if direction*residual(trial) <= 0:
-            break
-    else:
-        raise ValueError("no equilibrium bracket in the suspended span")
-    x = brentq(residual, *sorted((0, trial)))
-    r, scr, radius = forces(x)
-    if r.slack or abs(residual(x)) > 1e-9*uplift:
-        raise ValueError("no taut closed equilibrium")
-    margins = dict(tension_ratio=r.tension_ratio-c["min_ratio"],
-                   angle_deg=c["max_angle_deg"]-r.inclination_deg,
-                   scr_n=c["allowable_scr_n"]-scr, radius_m=radius-c["min_radius_m"])
-    return dict(**asdict(r), offset_m=x, scr_n=scr, radius_m=radius, removed=removed,
-                uplift_factor=factor, scr_ratio=scr/c["allowable_scr_n"], margins=margins)
 
 
 def drawing(c, row):

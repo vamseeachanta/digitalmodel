@@ -225,3 +225,41 @@ def test_server_exhaust_needs_both_the_server_rise_and_the_supplied_flow():
     for r in (rack_thermal_budget(**BASE, server_air_dt_k=12.0),
               rack_thermal_budget(**BASE, air_cfm_per_rack=1000.0)):
         assert "not established" in r["server_air_basis"]
+
+
+@pytest.mark.parametrize("flow,ua,trip", [(90, 3000, 60.0), (125, 2000, 69.6)])
+def test_trip_at_heat_loss_asymptote_is_unreachable(flow, ua, trip):
+    # T_inf = 20 + 80000 / (flow / 60 * 4000) + 80000 / UA.
+    r = rack_thermal_budget(
+        **{**BASE, "coolant_inlet_temp_c": 20, "coolant_flow_lpm_per_rack": flow},
+        coolant_density_kg_m3=1000, coolant_cp_j_kg_k=4000, thermal_mass_j_per_k=2e6,
+        trip_temp_c=trip, heat_loss_ua_w_per_k=ua,
+    )
+    assert r["time_to_trip_s"] is None
+    assert "not reached" in r["time_to_trip_basis"]
+
+
+@pytest.mark.parametrize("temp,expected", [(1, "outside W classes"), (2, "W17")])
+def test_facility_water_lower_limit(temp, expected):
+    # ASHRAE TC 9.9 fifth edition reference card p. 8 (AIC-03 S61).
+    r = rack_thermal_budget(**{**BASE, "coolant_inlet_temp_c": temp},
+                            coolant_density_kg_m3=1020, coolant_cp_j_kg_k=3900)
+    assert r["liquid_class"] == liquid_class(temp) == expected
+
+
+def test_liquid_class_source_identifies_the_renamed_classes():
+    source = rack_thermal_budget(**BASE)["edition_basis"][0]
+    assert "2021" in source and "reference card p. 8" in source
+    assert "S61" in source and "assumed" in source
+
+
+@pytest.mark.parametrize("rise", [7, 9, 19])
+def test_exact_demand_has_no_recirculation_or_bypass(rise):
+    demand = rack_thermal_budget(**BASE, server_air_dt_k=rise)["required_cfm_per_rack"]
+    r = rack_thermal_budget(**BASE, server_air_dt_k=rise, air_cfm_per_rack=demand)
+    assert r["server_inlet_temp_c"] == pytest.approx(24.0)
+    assert r["mixed_return_temp_c"] == pytest.approx(24.0 + rise)
+    assert r["server_exhaust_temp_c"] == pytest.approx(24.0 + rise)
+    assert "balanced" in r["server_air_basis"]
+    assert r["rti_pct"] == 100.0
+    assert r["recirculation_risk"] is r["bypass_risk"] is False

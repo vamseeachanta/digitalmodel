@@ -85,3 +85,9 @@ Use it after `make fast-check`, not instead of it. Treat any test that testmon s
 
 - The shadow job proposed in #5806 should report the set difference: tests testmon selects that the gate does not. Check each failure against the base and the gate selection before attributing it to an ownership gap.
 - testmon selection should never remove a test from the gate.
+
+## Nightly shadow (#8761)
+
+`.github/workflows/testmon-shadow.yml` runs `make testmon-check TESTMON_WORKERS=auto` over `tests` nightly on main and uploads `.testmondata` as the `testmondata` artifact (kept 7 days). It requires no check and its pytest exit status goes to the step summary only; the Full Matrix Sweep still reports test failures.
+
+`scripts/ci/testmon_shadow.py` compares a fast-gate selection with `pytest --testmon-forceselect --collect-only -qq` output and writes the tests testmon selects whose file or node the gate left out. It reads the selection and never writes it, so testmon removes no test from the gate. Running it on each pull request against the nightly database is the next step; promotion still needs 30 days of shadow data.

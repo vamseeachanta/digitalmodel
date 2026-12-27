@@ -85,7 +85,7 @@ def _citation(value: Any, name: str) -> Citation:
 
 def _mode_key(value: str) -> str:
     """Match key of a common-mode identifier: case and inner spacing ignored (F7, #7993)."""
-    return " ".join(value.split()).casefold()
+    return "".join(value.split()).casefold()
 
 
 def _flow_lpm(value: float, unit: str) -> float:

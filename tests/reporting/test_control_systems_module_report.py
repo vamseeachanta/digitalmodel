@@ -83,3 +83,14 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_fmea_method_distinguishes_non_connectivity_modes():
+    module = builder()
+    data = module.calculate()
+    page = module.render(data)
+    method = page.split('id="s4"')[1].split('id="s5"')[0]
+    assert "loses_connectivity=True" in method
+    assert "Other modes lose no trees" in method
+    assert "The package docstring states" not in page
+    assert_oracle(data)

@@ -2,7 +2,6 @@
 # Implements retry logic, HA failover, metrics tracking, and backward compatibility
 
 import logging
-import math
 import os
 import time
 import warnings
@@ -612,10 +611,11 @@ class DatabaseManager:
 
         pool_size = None
         if 'pool_size' in db_properties:
-            size = positive('pool_size', db_properties['pool_size'])
-            if not math.isclose(size, round(size), rel_tol=1e-9):
+            size = db_properties['pool_size']
+            positive('pool_size', size)
+            pool_size = int(size)
+            if size != pool_size:
                 raise ValueError(f"pool_size must be a whole number, got {size!r}")
-            pool_size = int(round(size))
 
         return cls(
             db_type=db_type,

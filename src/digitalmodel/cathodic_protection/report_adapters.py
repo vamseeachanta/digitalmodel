@@ -232,13 +232,26 @@ def _require_inputs_in_file(data: bytes, inputs: Any, identifier: str) -> None:
 
 
 def _provenance(
-    cfg: Mapping[str, Any], results: Mapping[str, Any], what: str
+    cfg: Mapping[str, Any],
+    results: Mapping[str, Any],
+    what: str,
+    *,
+    bind_inputs: bool,
 ) -> Provenance:
     """Input YAML (relative to the config dir, sha256) plus the results digest.
 
-    The input file is read once; its digest is recorded only when those bytes
-    hold the reported ``cfg['inputs']`` (see :func:`_require_inputs_in_file`).
+    The input file is read once. With ``bind_inputs`` (the reports that show
+    ``cfg['inputs']``) its digest is recorded only when those bytes hold the
+    reported ``cfg['inputs']`` (see :func:`_require_inputs_in_file`). Reports
+    that never show ``cfg['inputs']`` (the assessment report) pass ``False``:
+    the file is then recorded as read, with no input binding (#7380 follow-up).
+
+    Accepted domain: ``cfg`` and ``results`` are mappings; ``what`` is a
+    string; ``bind_inputs`` is exactly ``True`` or ``False`` (no default, so a
+    new adapter must choose; ``np.bool_``, 0/1 and None are refused).
     """
+    if type(bind_inputs) is not bool:
+        raise TypeError(f"bind_inputs must be True or False, got {bind_inputs!r}")
     prov = Provenance(
         code_edition=package_code_edition(),
         units_system="SI",
@@ -254,12 +267,17 @@ def _provenance(
             except ValueError:
                 identifier = path.name
             data = path.read_bytes()
-            _require_inputs_in_file(data, cfg.get("inputs"), identifier)
+            if bind_inputs:
+                _require_inputs_in_file(data, cfg.get("inputs"), identifier)
             prov.add(
                 "file",
                 identifier,
                 digest=_sha256(data),
-                description="routed input YAML (cathodic_protection)",
+                description=(
+                    "routed input YAML (cathodic_protection)" if bind_inputs
+                    else "routed input YAML (cathodic_protection); not bound to "
+                    "the reported block"
+                ),
             )
     prov.add(
         "results",
@@ -2057,7 +2075,8 @@ def anode_design_report(cfg: Mapping[str, Any]) -> ReportSpec:
         document, _ = _document(cfg, f"Cathodic protection analysis: jacket at {depth:g} m water depth")
         return ReportSpec(document=document, sections=reference_sections(cfg),
                           standards=_standards(results, calc_type),
-                          provenance=_provenance(cfg, results, "results"),
+                          provenance=_provenance(
+                              cfg, results, "results", bind_inputs=True),
                           verification_presentation=True)
     display = _mapping(_mapping(inputs.get("structure")).get("report_geometry"))
     default_title = f"Cathodic protection anode design - {standard}".strip(" -")
@@ -2098,7 +2117,7 @@ def anode_design_report(cfg: Mapping[str, Any]) -> ReportSpec:
             for c in _citations_from_labels(results.get("citations") or [], note)
         ],
         sections=sections,
-        provenance=_provenance(cfg, results, "results"),
+        provenance=_provenance(cfg, results, "results", bind_inputs=True),
         input_echo=echo,
         appendices=appendices,
     )
@@ -2425,6 +2444,7 @@ def assessment_report(cfg: Mapping[str, Any]) -> ReportSpec:
         cfg,
         {"report": report.model_dump(), "cis_points": len(cis_points)},
         "assessment",
+        bind_inputs=False,
     )
     return build_assessment_spec(
         report,

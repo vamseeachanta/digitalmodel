@@ -10,6 +10,11 @@
     "revision": "B"
   },
   {
+    "change": "Correct F1 for nonzero dFG. The breakdown flag compares MW with FG. The signed shoe pressure retains the workbook offset.",
+    "date": "2026-12-26",
+    "revision": "B.1"
+  },
+  {
     "change": "F3 adds casing_seats. Compare bottom-up and top-down seats and check kick tolerance against public issue #3842. Fix F4 (invalid or unmet fracture requirement) and F5 (numeric wraparound and unrepresentable inputs). Ten modules remain.",
     "date": "2026-12-26",
     "revision": "C"

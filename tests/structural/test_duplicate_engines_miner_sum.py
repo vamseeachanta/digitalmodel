@@ -26,7 +26,12 @@ from digitalmodel.structural.fatigue.damage_accumulation import LinearDamageAccu
 from digitalmodel.structural.fatigue.sn_curves import BilinearSNCurve, PowerLawSNCurve
 
 RTOL = 1e-9
-# (log a1, m1, log a2, m2); DNV-RP-C203 (October 2011) Table 2-1 in air for D and F.
+# Relative only: pytest.approx otherwise keeps abs=1e-12, which on damages near
+# 1e-6 passes relative errors near 1e-7 (after-merge read of #8356, point 1).
+APPROX = {"rel": RTOL, "abs": 0.0}
+# (log a1, m1, log a2, m2); DNV-RP-C203 (October 2011) Table 2-1 in air for D and F:
+# D 3.0 12.164 / 15.606, F 3.0 11.855 / 15.091, m2 = 5.0 (page 18 of
+# https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2011-10/RP-C203.pdf).
 CURVES = {
     "m3": (12.164, 3.0, None, None),
     "m4": (12.164, 4.0, None, None),
@@ -77,6 +82,17 @@ def test_fifty_cases():
     assert len(CASES) == 50
 
 
+def test_tolerance_is_relative_only():
+    """A 5e-13 shift of a damage near 6e-6 (relative 8.2e-8) must fail; 1e-9 relative must pass."""
+    edges, counts = HISTOGRAMS["h4"]
+    stress = edges[:-1] + 0.5 * (edges[1:] - edges[:-1])
+    ref = _reference(stress, counts, CURVES["D air"])
+    assert ref == pytest.approx(6.123893566238216e-6, rel=1e-12, abs=0.0)
+    assert ref + 5e-13 != pytest.approx(ref, **APPROX)
+    assert ref * (1 + 0.99e-9) == pytest.approx(ref, **APPROX)
+    assert ref * (1 + 1.01e-9) != pytest.approx(ref, **APPROX)
+
+
 @pytest.mark.parametrize("hname,cname", CASES)
 def test_miner_sum_members_agree(hname, cname):
     edges, counts = HISTOGRAMS[hname]
@@ -93,7 +109,7 @@ def test_miner_sum_members_agree(hname, cname):
         got[f"LinearDamageAccumulation[{type(sn).__name__}]"] = result["total_damage"]
 
     for member, value in got.items():
-        assert value == pytest.approx(ref, rel=RTOL), member
+        assert value == pytest.approx(ref, **APPROX), member
 
 
 @pytest.mark.parametrize("m", [3.0, 4.0, 5.0])
@@ -105,7 +121,7 @@ def test_fatg_sea_state_sum_is_the_shared_miner_sum(m):
     factors = fatg.FATG_DIRECTION_FACTOR_PRESETS["general"]
     stress = [sigma * b * f for f in factors for b in fatg.FATG_BLOCK_FACTORS]
     counts = [n for n in n_heading for _ in fatg.FATG_BLOCK_FACTORS]
-    assert got == pytest.approx(_reference(stress, counts, (log_a, m, None, None)), rel=RTOL)
+    assert got == pytest.approx(_reference(stress, counts, (log_a, m, None, None)), **APPROX)
 
 
 @pytest.mark.parametrize("m", [3.0, 5.0])
@@ -117,4 +133,4 @@ def test_rainflow_miner_sum_is_the_shared_miner_sum(m):
     stress = [c["range"] for c in out["cycles"]]
     counts = [c["count"] for c in out["cycles"]]
     assert out["damage"] == pytest.approx(
-        _reference(stress, counts, (log_a, m, None, None)), rel=RTOL)
+        _reference(stress, counts, (log_a, m, None, None)), **APPROX)

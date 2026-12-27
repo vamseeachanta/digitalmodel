@@ -79,6 +79,7 @@
         "shaft_power_kw": 950.0
       },
       "fuel": {
+        "ambient_liquid": false,
         "density_kg_per_m3": 70.85,
         "heat_of_vaporization_kj_per_kg": 446.0,
         "lhv_mj_per_kg": 119.96,

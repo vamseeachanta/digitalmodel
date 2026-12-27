@@ -161,7 +161,7 @@ They are not exported from the package root. See [integration_guide.md](integrat
 | `--parallel`, `-p N` | 1 | Worker threads, 1 to 100 |
 | `--output-directory`, `--output`, `-o` | `results` | Folder, created if missing |
 | `--export-json FILE`, `--export-csv FILE` | | Write results |
-| `--stagger-range min,max,step` | | Integer stagger sweep, e.g. `--stagger-range=-100,100,50` |
+| `--stagger-range min,max,step` | | Single-configuration sweep allowing fractional positions and steps, e.g. `--stagger-range=-100,100,50` |
 | `--dry-run` | off | List what would run |
 | `--cache` / `--no-cache` | cache on | Accepted; the single-file and batch paths do not pass it to the calculator |
 | `--verbose`, `-v` / `--quiet`, `-q` | | Output level |

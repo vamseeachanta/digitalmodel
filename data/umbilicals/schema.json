@@ -157,6 +157,16 @@
           "end_b",
           "sections"
         ],
+        "if": {
+          "properties": {"citation_id": {"const": "orcina-a02"}}
+        },
+        "then": {
+          "required": ["end_connections"],
+          "if": {
+            "properties": {"configuration": {"enum": ["steep_s_upper", "pliant_s_upper"]}}
+          },
+          "then": {"required": ["host"]}
+        },
         "properties": {
           "id": {
             "type": "string",

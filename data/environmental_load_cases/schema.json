@@ -103,7 +103,7 @@
                      "dominant_return_period_years", "other_effects"],
         "properties": {
           "id": {"$ref": "#/$defs/identifier"},
-          "status": {"$ref": "#/$defs/status"},
+          "status": {"const": "cited"},
           "citation_id": {"$ref": "#/$defs/identifier"},
           "application": {"$ref": "#/$defs/text"},
           "dominant": {"enum": ["squall_wind", "current"]},

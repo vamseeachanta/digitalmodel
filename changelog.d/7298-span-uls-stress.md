@@ -1,0 +1,1 @@
+- Free-span ULS environmental stress and bending moment from DNV-RP-F105 (2006) Sec. 2.5.7, 2.5.8 and 2.5.12 (`span_uls_stress`), part of #7298.

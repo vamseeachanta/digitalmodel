@@ -191,7 +191,8 @@ def scatter_operability(
         On non-positive ``hs_limit``, ``alpha`` outside (0, 1], an empty diagram,
         a negative ``hs`` or ``probability``, or a zero total probability.
     """
-    _v.non_negative("hs_limit", hs_limit)
+    hs_limit = _v.non_negative("hs_limit", hs_limit)
+    alpha = _v.finite("alpha", alpha)
     for _i, _cell in enumerate(scatter_diagram):
         _v.non_negative(f"scatter_diagram[{_i}].hs", _cell["hs"])
     if hs_limit <= 0.0:

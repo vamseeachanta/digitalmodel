@@ -103,6 +103,20 @@ def as_number(value: float | SourcedValue, name: str) -> float:
         raise ValueError(str(exc)) from exc
 
 
+def non_negative_number(value: float | SourcedValue, name: str) -> float:
+    number = as_number(value, name)
+    if number < 0:
+        raise ValueError(f"{name} must be non-negative")
+    return number
+
+
+def positive_number(value: float | SourcedValue, name: str) -> float:
+    number = as_number(value, name)
+    if number <= 0:
+        raise ValueError(f"{name} must be positive")
+    return number
+
+
 @dataclass(frozen=True)
 class Register:
     """Parsed register of code values (see ``data/wind_basis_register.yml``)."""

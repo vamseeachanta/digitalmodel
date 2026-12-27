@@ -2,10 +2,10 @@
 
 Source: Puertos del Estado, ROM 3.1-99 *Proyecto de la configuración marítima
 de los puertos; canales de acceso y áreas de flotación* (free PDF,
-puertos.es). Values and locators only:
+puertos.es). ROM and UFC source readings below are assumed pending publisher verification.
 
 - Table 4.1 (p. 127-131): wind. Simplified form R_V = (rho/2g) C_VF V^2
-  (A_TV cos^2 a + A_LV sin^2 a) = C_VF V^2 (...)/16000, rho = 1.225e-3 t/m3,
+  (A_TV cos^2 a + A_LV sin^2 a) ≈ C_VF V^2 (...)/16000, rho = 1.225e-3 t/m3,
   g = 9.81 m/s2, C_VF 1.0 to 1.3 (1.3 without model tests); C_VT about 1.25
   at a = 90 deg; M_TV = F_TV K_ev L, L the overall length, eccentricity
   positive toward the bow; K_ev tables by superstructure position and loading.
@@ -62,10 +62,11 @@ def test_wind_eccentricity_table_4_1_at_beam(superstructure, loading, kev):
 
 
 def test_wind_force_table_4_1_simplified_matches_16000_form():
-    # 22 m/s is the Table 4.1 default limit wind for a ship staying at berth.
+    # Assume 22 m/s for the arithmetic check.
     f_exact = rom.beam_wind_force_t(wind_speed_m_s=22.0, lateral_area_m2=1000.0,
                                     form_factor=1.3)
     assert f_exact == pytest.approx(1.225e-3 / (2 * 9.81) * 1.3 * 22.0**2 * 1000.0)
+    assert "≈ C_VF" in rom.__doc__
     # Table 4.1 rounds 2g/rho to 16000: 1.3 x 484 x 1000 / 16000 = 39.325 t.
     assert f_exact == pytest.approx(1.3 * 22.0**2 * 1000.0 / 16000.0, rel=1.1e-3)
 
@@ -109,15 +110,19 @@ def test_yaw_stays_about_cg_without_cg_position_and_says_so():
     assert any("cg_forward_of_midships_m" in g for g in beam["gaps"])
 
 
-def test_rom_versus_ufc_spread_same_ship():
-    rom_beam = _beam(cg_forward_of_midships_m=0.0)
-    ufc_beam = ufc.beam_coefficients(
+def _ufc_beam(offset):
+    return ufc.beam_coefficients(
         wind_ship_type="typical", wind_yaw_row="others_midships_superstructure",
         current_hull="ffg", water_depth_m=1e6,
         superstructure_height_m=23.9, hull_height_m=6.43, superstructure_area_m2=1203.0,
         hull_area_m2=1036.1, longitudinal_area_m2=A_LV,
         waterline_length_m=LPP, beam_m=B, draft_m=D, midship_coefficient=0.78,
-        displaced_volume_m3=3555.7, cg_forward_of_midships_m=0.0)
+        displaced_volume_m3=3555.7, cg_forward_of_midships_m=offset)
+
+
+def test_rom_versus_ufc_spread_same_ship():
+    rom_beam = _beam(cg_forward_of_midships_m=0.0)
+    ufc_beam = _ufc_beam(0.0)
     spread = rom.spread_against_ufc(rom_beam, ufc_beam)
     # Wind, same area: 1.3 against 0.92 x 0.940 (UFC destroyer, Eq. 4-2).
     assert spread["wind_lateral_force_ratio"] == pytest.approx(
@@ -163,3 +168,32 @@ def test_rom_inputs_run_through_tug_push_alongside():
 def test_rejects_out_of_range_inputs(kw):
     with pytest.raises(ValueError):
         _beam(**kw)
+
+
+@pytest.mark.parametrize("rom_offset, ufc_offset, load", [
+    (None, None, "current"), (None, -2, "wind"), (-2, None, "wind"),
+])
+def test_yaw_ratio_requires_common_origin(rom_offset, ufc_offset, load):
+    r, u = _beam(cg_forward_of_midships_m=rom_offset), _ufc_beam(ufc_offset)
+    spread = rom.spread_against_ufc(r, u)
+    assert spread[f"{load}_yaw_moment_ratio"] is None
+    assert any(load in note and "origin" in note for note in spread["notes"])
+    assert spread[f"{load}_lateral_force_ratio"] == pytest.approx(
+        r[load]["lateral_coefficient"] / u[load]["lateral_coefficient"])
+
+
+def test_yaw_ratios_at_midships():
+    r, u = _beam(cg_forward_of_midships_m=-2), _ufc_beam(-2)
+    spread = rom.spread_against_ufc(r, u)
+    for load in ("wind", "current"):
+        assert r[load]["moment_origin"] == u[load]["moment_origin"] == "midships"
+    # Equal areas cancel. Wind arm = 0.02 LOA - 2 m, current arm = -2 m.
+    assert spread["wind_yaw_moment_ratio"] == pytest.approx(1.3 * (0.02 * LOA - 2) / (-2 * 0.864604))
+    assert spread["current_yaw_moment_ratio"] == pytest.approx(-2 * 1.011299 / (LPP * 0.848928 * -0.0021))
+
+
+def test_beam_source_limits():
+    beam = _beam()
+    assert "assumed" in beam["references"][0]
+    assert "assumed" in _ufc_beam(None)["references"][0]
+    assert any("ahead thrust" in gap and "not established" in gap for gap in beam["gaps"])
