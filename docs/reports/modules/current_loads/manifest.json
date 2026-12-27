@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "2a9098fff4c30451595780fb50c48a81c32a5ca3566dfc8f5f4c9563efc2f697",
     "changes.json": "3f8f8ac3a63fcd239cc2b07a0200f3f9d1c4adaeefb0d42c8846c41e60efe273",
-    "index.html": "654b98c2d1f2bcf6917fab542a9a8527fdddfce8020503b6aa6a45eaa0a5a997",
+    "index.html": "2a0cd3ec7bf36e053d59dd84835ee55731aa027ec8147af2bef50e35e16cc28b",
     "results.json": "3124022e07e03469e64adb1dc6ba7e1be12af187d8783d85a3a685fb3acd00ea"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -16,9 +16,9 @@
     "src/digitalmodel/current_loads/data/current_basis_register.yml": "36f32018d5fa76afc962038ef0f0cd7747ceba8a0c48355ff8b22290a90a59fa",
     "src/digitalmodel/current_loads/loads.py": "640e15800212d31c8e1377afa1927670900aa7400ba93de8b772de50a2774f28",
     "src/digitalmodel/current_loads/lookup.py": "1f30b168c6372adc88f6008e2be5aa97c60add5e46b67de7e1678f9d73a9e3ea",
-    "src/digitalmodel/current_loads/profiles.py": "b892484d2577090765eb07b54c7e817faa99299cec31c4562a67ca87094396e3",
+    "src/digitalmodel/current_loads/profiles.py": "b01638d20e6dcdaa14b5379a080cd8d3a1a50c6b30f65f8f73ebe54acb53e907",
     "src/digitalmodel/current_loads/sources.py": "5cfe37c03fdb71a86fd5f38810594a16941e70ba36dce612cc4c78eb78d68681",
-    "tests/current_loads/test_current_loads.py": "2bb37c6f5344ae879a97a11150874d7d2a6bcece2441ad453847c90c07d6c2f8",
+    "tests/current_loads/test_current_loads.py": "09452a4d46ff0a19db175c92f79353738b6548d8c66ea53f7aa11ac62e26a730",
     "tests/current_loads/test_review_7986.py": "3b4be6e0ab4ec0117f81e9ee95f7dc360102389c082513d00e60dffcf3b958e0",
     "tests/reporting/test_current_loads_module_report.py": "e91d00e8749da6457ca23496a4397801d2a2f57235e9da9ffd88c08b69a50fde"
   }
