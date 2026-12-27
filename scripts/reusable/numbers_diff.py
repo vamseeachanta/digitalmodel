@@ -373,7 +373,10 @@ def value(spec, declared=None, documented=None, key=""):
         target = expected_unit(name, key, declared, documented)
         scale = factor(spec["unit"], target)
         numbers = spec["value"]
-        convert = lambda n: n if scale == 1 else float(Fraction(str(n)) * scale)
+
+        def convert(number):
+            return number if scale == 1 else float(Fraction(str(number)) * scale)
+
         result = [convert(n) for n in numbers] if isinstance(numbers, list) else convert(numbers)
         if not all(map(math.isfinite, result if isinstance(result, list) else [result])):
             raise ValueError(f"{key}: converted value overflows")
