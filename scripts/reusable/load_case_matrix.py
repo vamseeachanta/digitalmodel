@@ -12,7 +12,7 @@ All selected writers must succeed for a row to be published.
   --openfoam TANK    wave_height_m, wave_period_s
                      2D StokesII tank, propagation along +x (heading 0)
   --calculix PATCH   load_n (total downward footprint load)
-                     DeckPatch in mm, N, MPa with explicit per_bay
+                     DeckPatch without pedestal in mm, N, MPa, explicit per_bay
 
 Use propagation headings in degrees from +x, counterclockwise, [0, 360).
 See examples/load_case_matrix for the tank and patch fields. No solver runs.
@@ -42,9 +42,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 if __name__ == "__main__":
+    sys.dont_write_bytecode = True
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from digitalmodel.infrastructure.input_provenance import load_bounded_yaml
+from digitalmodel.infrastructure.input_provenance import (
+    bounded_leaves,
+    load_bounded_yaml,
+)
 
 
 def require(ok, message):
@@ -119,7 +123,11 @@ def orcaflex(base, loads, out):
 
     model = {}
     require(not base.is_symlink(), "expected regular model or directory")
-    paths = sorted(base.glob("[0-9]*.yml")) if base.is_dir() else [base]
+    paths = [base]
+    if base.is_dir():
+        paths = sorted(
+            p for p in base.iterdir() if re.fullmatch(r"[0-9].*\.ya?ml", p.name)
+        )
     for path in paths:
         raw = read_bytes(path)
         section = mapping(parse_yaml(raw), path.name)
@@ -130,13 +138,29 @@ def orcaflex(base, loads, out):
         mapping(model.get("General"), "General").get("UnitsSystem") == "SI",
         "OrcaFlex requires General.UnitsSystem: SI",
     )
-    require(
-        not {"BaseFile", "IncludeFile", "RestartingFrom"} & model.keys(),
-        "supply a standalone model",
-    )
+    # No external dependency is copied for a standalone OrcaFlex deck.
+    for keys, value in bounded_leaves(model, max_nodes=250_000, max_depth=40).items():
+        if value and any(
+            isinstance(k, str)
+            and k.lower().endswith(
+                (
+                    "basefile",
+                    "includefile",
+                    "datafile",
+                    "scriptfile",
+                    "filename",
+                    "restartingfrom",
+                    "script",
+                )
+            )
+            for k in keys
+        ):
+            raise ValueError(f"expected a standalone OrcaFlex model, found {keys}")
     require(
         any(
-            model.get(key)
+            isinstance(model.get(key), list)
+            and model[key]
+            and all(isinstance(obj, dict) and obj.get("Name") for obj in model[key])
             for key in (
                 "Lines",
                 "Vessels",
@@ -149,6 +173,8 @@ def orcaflex(base, loads, out):
         "expected a model with structural objects",
     )
     env = mapping(model.get("Environment"), "Environment")
+    depth = env.get("SeabedOriginDepth", env.get("WaterDepth"))
+    number(depth, "OrcaFlex water depth (m)")
     trains = env.get("WaveTrains", [env])
     require(isinstance(trains, list) and len(trains) == 1, "expected one wave train")
     wave = mapping(trains[0], "wave train")
@@ -290,6 +316,10 @@ def calculix(base, loads, out):
     )
     per_bay = data.pop("per_bay", None)
     require(type(per_bay) is int and per_bay > 0, "per_bay must be a positive integer")
+    require(
+        "pedestal" not in data and "pedestal_load" not in data,
+        "expected a patch without a pedestal",
+    )
     patch = DeckPatch(**data, load_n=loads["load_n"])
     # Bound mesh allocation before build_mesh constructs coordinate arrays.
     size = patch.bay_spacing / per_bay
@@ -297,9 +327,8 @@ def calculix(base, loads, out):
     ny = patch.n_bays * per_bay + 2
     nz = math.ceil((patch.girder_h or patch.web_h) / size) + 1
     require(
-        not patch.pedestal
-        and nx * ny + nz * (nx * patch.n_bays + ny * len(patch.girder_x)) <= 100_000,
-        "expected a patch without pedestal and at most 100000 estimated elements",
+        nx * ny + nz * (nx * patch.n_bays + ny * len(patch.girder_x)) <= 100_000,
+        "patch exceeds 100000 estimated elements",
     )
     mesh = build_mesh(patch, per_bay)
     require(
@@ -389,7 +418,14 @@ def render(rows, models, root):
                 }
             )
     expected = len(rows) * len(models)
-    actual = sum(len(case["decks"]) for case in accepted)
+    expected_paths = {
+        f"{case['case_id']}/{name}" for case in accepted for name in models
+    }
+    generated = {p.relative_to(root).as_posix() for p in root.glob("*/*") if p.is_dir()}
+    require(
+        generated == expected_paths, "generated directories do not match accepted cases"
+    )
+    actual = len(generated)
     require(actual + len(refused) * len(models) == expected, "unaccounted cases")
     return {
         "rows": len(rows),
@@ -435,6 +471,13 @@ def main(argv=None):
         require(
             not target.exists() or target.is_dir(), "destination must be a directory"
         )
+        existing = target.is_dir() and any(target.iterdir())
+        if existing:
+            previous = target / "manifest.json"
+            require(
+                previous.is_file() and not previous.is_symlink(),
+                "nonempty destination without a regular manifest.json",
+            )
         if not args.dry:
             target.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=None if args.dry else target.parent) as temp:
@@ -443,9 +486,10 @@ def main(argv=None):
             manifest = render(rows, models, root)
             text = json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False)
             (root / "manifest.json").write_text(text + "\n", encoding="utf-8")
-            if target.exists() and any(target.iterdir()):
+            if existing:
                 require(
-                    inventory(target) == inventory(root),
+                    previous.read_bytes() == (root / "manifest.json").read_bytes()
+                    and inventory(target) == inventory(root),
                     "destination differs, choose a fresh --out directory",
                 )
             elif not args.dry:

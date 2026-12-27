@@ -191,3 +191,40 @@ def test_unsafe_mesh_reference(tmp_path):
     assert matrix.main([str(cases), "--orcawave", str(spec), "--out", str(out)]) == 1
     assert "adjacent GDF" in read(out / "manifest.json")
     assert not (out / "beam").exists()
+
+
+def test_external_orcaflex_dependency_is_refused(tmp_path):
+    base = tmp_path / "model.yml"
+    base.write_text(
+        "General: {UnitsSystem: SI}\n"
+        "Environment: {WaterDepth: 100, WaveType: Airy}\n"
+        "Vessels: [{Name: Hull, DraughtFileName: missing.dat}]\n",
+        encoding="utf-8",
+    )
+    cases = tmp_path / "cases.csv"
+    cases.write_text(
+        "case_id,wave_height_m,wave_period_s,wave_heading_deg\nbeam,2,8,90\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "out"
+    assert matrix.main([str(cases), "--orcaflex", str(base), "--out", str(out)]) == 1
+    assert "standalone" in read(out / "manifest.json")
+    assert not (out / "beam").exists()
+
+
+def test_unrelated_destination_never_scanned(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        matrix, "inventory", lambda root: pytest.fail("read unrelated files")
+    )
+    (tmp_path / "keep.txt").write_text("keep", encoding="utf-8")
+    with pytest.raises(SystemExit, match="2"):
+        matrix.main(
+            [
+                str(EXAMPLE / "cases.csv"),
+                "--calculix",
+                str(EXAMPLE / "patch.yml"),
+                "--out",
+                str(tmp_path),
+            ]
+        )
+    assert read(tmp_path / "keep.txt") == "keep"
