@@ -3,6 +3,7 @@
 from dataclasses import replace
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.mooring_analysis import dynmoor as dm
@@ -46,8 +47,56 @@ def test_anchor_lift_off():
     uplift = 5 * (100 * math.sqrt(1 + 2500**2 / 240000) - 500)
     span = 2500 * math.asinh(math.sqrt(240000) / 2500)
     assert dm.anchor_pull(table, 12500) == pytest.approx((uplift, 0), rel=0.002)
-    assert dm.qinter_table(table, span) == pytest.approx((0, uplift / 1000), rel=0.005)
+    grounded, pull = dm.qinter_table(table, span)
+    assert grounded == 0 and uplift <= pull * 1000 <= 1.01 * uplift  # 100.71 vs 100.08 lb
     assert dm.anchor_pull(table, 11999)[0] == 0
+
+
+def suspended_uplift(length, horizontal, depth=100, weight=10):
+    """Span and anchor uplift of a fully suspended inextensible catenary."""
+    c = horizontal / weight
+    chord = math.sqrt(length**2 - depth**2)  # = 2c sinh(span / 2c)
+    span = 2 * c * math.asinh(chord / (2 * c))
+    middle = math.acosh(length / chord)  # Mean of the end slope parameters.
+    return span, horizontal * math.sinh(middle - span / (2 * c))
+
+
+def test_short_line_uplift_by_span():
+    # 200 ft line, 100 ft deep: lift-off at H = 10 * (200**2 - 100**2) / 200 = 1,500 lb.
+    table = dm.build_line_table(line((200,)))
+    span = 448 * math.asinh(math.sqrt(30000) / 448)
+    uplift = 5 * (100 * math.sqrt(1 + 448**2 / 30000) - 200)
+    assert (span, uplift) == pytest.approx(suspended_uplift(200, 2240))
+    assert span == pytest.approx(169.1569236) and uplift == pytest.approx(386.5545, abs=1e-4)
+    grounded, pull = dm.qinter_table(table, span)
+    assert grounded == 0 and uplift <= pull * 1000 <= 1.015 * uplift  # 391.13 lb
+
+
+@pytest.mark.parametrize("length", [120, 150, 200, 300, 500, 1000])
+@pytest.mark.parametrize("factor", [1.01, 1.1, 1.3, 2, 5])
+def test_uplift_by_span_never_understated(length, factor):
+    table = dm.build_line_table(line((length,)))
+    horizontal = table.lift_off[0] * factor
+    if horizontal > table.h[-1]:
+        pytest.skip("beyond the table")
+    span, uplift = suspended_uplift(length, horizontal)
+    pull = dm.qinter_table(table, span)[1] * 1000
+    assert uplift - 1e-6 <= pull <= uplift + 35
+
+
+@pytest.mark.parametrize("value", [True, np.bool_(False), np.timedelta64(1), float("nan"), None,
+                                   1 + 0j, "100", np.datetime64("2026"), np.ma.masked])
+def test_anchor_lookups_refuse_non_real(value):
+    table = dm.build_line_table(line())
+    for lookup in (dm.anchor_pull, dm.qinter_table):
+        with pytest.raises((TypeError, ValueError)):
+            lookup(table, value)
+
+
+def test_anchor_lookups_accept_numpy_numbers():
+    table = dm.build_line_table(line())
+    assert dm.anchor_pull(table, np.int32(12500)) == dm.anchor_pull(table, 12500.0)
+    assert dm.qinter_table(table, np.float32(480)) == dm.qinter_table(table, 480.0)
 
 
 @pytest.mark.parametrize("kind,broken", [(0, []), (2, []), (True, []), (1, ["1"]), (1, [2]), (1, [True])])

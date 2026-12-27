@@ -851,37 +851,62 @@ def interp_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
     return table.h[idx - 1] + dh * xx3 / dx, table.t[idx - 1] + dt * xx3 / dx
 
 
+def _lagrange(x, points):
+    """Value at ``x`` of the polynomial through ``points`` of (abscissa, value)."""
+    return sum(value * math.prod((x - xj) / (xi - xj)
+                                 for j, (xj, _) in enumerate(points) if j != i)
+               for i, (xi, value) in enumerate(points))
+
+
 def _anchor_reaction(table: LineTable, x: float, *, by_span: bool) -> tuple[float, float]:
-    """Interpolate vertical pull and bed contact on one side of lift-off."""
+    """Interpolate vertical pull and bed contact on one side of lift-off.
+
+    ``x`` is a horizontal tension (lb) or, with ``by_span``, a fairlead-anchor
+    span (ft), already checked to be a finite value inside the table range.
+    """
     axis = table.u if by_span else table.h
     rows = list(zip(axis, table.vertical_anchor_pull_lb, table.z))
     if x >= axis[-1]:
         return rows[-1][1:]
-    suspended = False
     if table.lift_off is not None:
         load, span, vertical = table.lift_off
         boundary = span if by_span else load
+        if by_span and x > boundary:
+            # Span flattens rapidly once the line is suspended, so a stencil
+            # in span understates the uplift. Invert the smooth span-load
+            # relation over the bracketing rows and the next two, then read
+            # uplift by load. This stencil overstated, never understated, the
+            # single-segment catenary uplift in the regression sweep.
+            knots = [(load, span)] + [(h, u) for h, u in zip(table.h, table.u) if h > load]
+            right = next(i for i, (_, u) in enumerate(knots) if u >= x)
+            if x == knots[right][1]:
+                return _anchor_reaction(table, knots[right][0], by_span=False)
+            start = max(0, min(right - 1, len(knots) - 4))
+            points = knots[start:start + 4]
+            # The bracket rows are stencil nodes, so the polynomial spans x there.
+            low, high = knots[right - 1][0], knots[right][0]
+            for _ in range(200):
+                mid = (low + high) / 2
+                if mid in (low, high):
+                    break
+                if _lagrange(mid, points) < x:
+                    low = mid
+                else:
+                    high = mid
+            return _anchor_reaction(table, (low + high) / 2, by_span=False)
         knot = (boundary, vertical, 0.0)
         if x <= boundary:
             rows = [row for row in rows if row[0] < boundary] + [knot]
         else:
-            suspended = True
             rows = [knot] + [row for row in rows if row[0] > boundary]
     # Preserve the legacy three-row stencil away from the transition.
-    # Span flattens rapidly just after lift-off. Use one more suspended
-    # sample there to resolve the curvature of the inverse relation.
     right = next(i for i, row in enumerate(rows) if row[0] >= x)
     if x == rows[right][0]:
         return rows[right][1:]
-    count = 4 if by_span and suspended and right <= 2 else 3
-    start = max(0, right + 1 - count)
-    points = rows[start:start + count]
-    pull = grounded = 0.0
-    for i, (xi, v, z) in enumerate(points):
-        weight = math.prod((x - xj) / (xi - xj)
-                           for j, (xj, _, _) in enumerate(points) if j != i)
-        pull += weight * v
-        grounded += weight * z
+    start = max(0, right - 2)
+    points = rows[start:start + 3]
+    pull = _lagrange(x, [(xi, v) for xi, v, _ in points])
+    grounded = _lagrange(x, [(xi, z) for xi, _, z in points])
     return pull, max(0.0, grounded)
 
 
@@ -898,6 +923,7 @@ def anchor_pull(table: LineTable, horizontal_lb: float) -> tuple[float, float]:
         if _values is not None:
             for _i, _value in enumerate(_values if hasattr(_values, "__iter__") else [_values]):
                 _v.finite(f"table.{_name}[{_i}]", _value)
+    horizontal_lb = _v.non_negative("horizontal_lb", horizontal_lb)
     # Same one-rounding-step endpoint allowance as _check_excursion.
     if not 0.0 <= horizontal_lb <= math.nextafter(table.h[-1], math.inf):
         raise ValueError(
@@ -917,6 +943,7 @@ def qinter_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
         if _values is not None:
             for _i, _value in enumerate(_values if hasattr(_values, "__iter__") else [_values]):
                 _v.finite(f"table.{_name}[{_i}]", _value)
+    distance_ft = _v.non_negative("distance_ft", distance_ft)
     _check_excursion(table, distance_ft)
     if distance_ft <= table.u[0]:
         return table.z[0], table.vertical_anchor_pull_lb[0] / 1000.0
