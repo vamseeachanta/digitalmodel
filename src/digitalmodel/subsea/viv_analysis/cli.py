@@ -93,16 +93,21 @@ def natural_frequency(length, diameter, thickness, material, boundary, n_modes, 
         sys.exit(1)
 
 
-_STATUS_RANK = {"lock-in": 0, "marginal": 1, "safe": 2}
-
-
 def _governing_rank(result):
-    """Rank screened modes: lock-in before marginal before safe.
+    """Rank screened modes: lock-in, then other susceptible (marginal), then safe.
 
-    Within one category the lowest safety factor governs, so a susceptible
-    mode is never hidden behind a safe mode with a smaller factor.
+    ``is_susceptible`` is true exactly for lock-in and marginal modes, so this
+    orders lock-in before marginal before safe. Within one category the
+    lowest safety factor governs, so a susceptible mode is never hidden
+    behind a safe mode with a smaller factor.
     """
-    return (_STATUS_RANK[str(result.lock_in_status)], float(result.safety_factor))
+    if str(result.lock_in_status) == "lock-in":
+        category = 0
+    elif bool(result.is_susceptible):
+        category = 1
+    else:
+        category = 2
+    return (category, float(result.safety_factor))
 
 
 @cli.command('screening')
