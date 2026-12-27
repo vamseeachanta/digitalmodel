@@ -19,7 +19,8 @@ Method
   check of the structure, not as a plant figure.
 - Repairable koon failure frequency (steady state): the subsystem goes down
   from a state with exactly k units up when one of them fails,
-  ``w = C(n, k) A^k (1 - A)^(n - k) k / MTBF``. This is the frequency balance of
+  ``w = C(n, k) A^k (1 - A)^(n - k) k / MTBF``, in log space when a power
+  underflows. This is the frequency balance of
   the binomial state probabilities. The up time per failure ``A_s / w`` equals
   the repairable koon MTBF of Kuo and Zuo, Optimal Reliability Modeling (Wiley,
   2003), eq. (7.131), with ``n - k + 1`` repair facilities; ``koon_mtbf`` gives
@@ -65,6 +66,7 @@ from __future__ import annotations
 
 import math
 import re
+import sys
 from fractions import Fraction
 from typing import Any, Mapping, Sequence
 
@@ -153,10 +155,36 @@ def koon_mttf(n: int, k: int, failure_rate_per_h: float) -> float:
 
 
 def koon_failure_frequency(n: int, k: int, mtbf_h: float, mttr_h: float) -> float:
-    """Steady-state failure frequency of a repairable koon subsystem [1/h]."""
+    """Steady-state failure frequency of a repairable koon subsystem [1/h].
+
+    ``w = C(n, k) A^k (1 - A)^(n - k) k / MTBF``. When ``A^k`` or
+    ``(1 - A)^(n - k)`` falls below the normal float range (``q**64`` for
+    256 units with k = 192), the product is evaluated in log space, so the
+    power does not underflow before it meets the binomial coefficient.
+
+    Accepted inputs: ``n`` and ``k`` whole real numbers with ``1 <= k <= n <= 1024``
+    (NumPy integers allowed); ``mtbf_h`` and ``mttr_h`` real, finite and > 0.
+    Booleans, NumPy booleans, masked entries, NaN, None, timedelta, datetime,
+    complex values and text are refused (``digitalmodel.common.validate``).
+    A frequency below the smallest positive float is refused.
+    """
     n, k = _check_koon(n, k)
-    a, q = _unit_probabilities(mtbf_h, mttr_h)
-    frequency = math.comb(n, k) * a**k * q ** (n - k) * k / float(mtbf_h)
+    mtbf = validate.positive("mtbf_h", mtbf_h)
+    a, q = _unit_probabilities(mtbf, mttr_h)
+    up_power, down_power = a**k, q ** (n - k)
+    if min(up_power, down_power) >= sys.float_info.min:
+        # Both powers are normal floats, so the direct product keeps full precision.
+        frequency = math.comb(n, k) * up_power * down_power * k / mtbf
+    else:
+        log_frequency = (
+            math.log(math.comb(n, k)) + k * math.log(a) + (n - k) * math.log(q)
+            + math.log(k) - math.log(mtbf)
+        )
+        frequency = math.exp(log_frequency)
+        if frequency == 0.0:
+            raise ValueError(
+                f"failure frequency exp({log_frequency}) per hour is below the float range"
+            )
     return validate.positive("failure frequency", frequency)
 
 

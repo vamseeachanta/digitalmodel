@@ -173,3 +173,52 @@ def test_invalid_scalar_in_each_field(field, bad):
 def test_out_of_domain_cannot_report_within_limits(change):
     with pytest.raises(ValueError):
         screen(**change)
+
+
+ON_BOUND = dict(layer_cte_ppm_per_k=(3, 21), layer_thicknesses_mm=(0.135, 0.135))
+
+
+@pytest.mark.parametrize("modulus", [100, 110, np.int64(110)])
+def test_rotation_exactly_at_inclusive_bound_is_accepted(modulus):
+    # Equal layers: |k_inf| = 1.5 * 18e-6 * 200 / 0.000270 m = 20/m, times a = 0.005 m is 0.1.
+    # At 110 GPa the float solve gives 0.10000000000000002 (#8640 after-merge read).
+    # Perfect-bond bow, slope 0.1 at the die edge, flat beyond, 10 mm and 20 mm diagonals:
+    # 5 mm * 0.1 / (1 + sqrt(0.99)) + 5 mm * 0.1 / sqrt(0.99) = 753.147052 um.
+    r = screen(**ON_BOUND, layer_moduli_gpa=(modulus, modulus))
+    assert abs(r["centre_curvature_1_m"]) <= 20
+    assert r["perfect_bond_substrate_warpage_um"] == pytest.approx(753.147052)
+    assert r["governing_warpage_um"] == pytest.approx(753.147052)
+    assert r["status"] == "exceeds limit"
+
+
+@pytest.mark.parametrize("scale", [1 + 1e-9, 1.0000005])
+def test_rotation_above_bound_is_still_rejected(scale):
+    # Curvature does not depend on the die size, so rotation scales with the die diagonal.
+    with pytest.raises(ValueError, match="small-slope bound of 0.1"):
+        screen(**ON_BOUND, layer_moduli_gpa=(110, 110), die_dims_mm=(6 * scale, 8 * scale))
+
+
+def test_rotation_just_below_bound_is_accepted():
+    r = screen(**ON_BOUND, layer_moduli_gpa=(110, 110), die_dims_mm=(6 * 0.9999995, 8 * 0.9999995))
+    assert r["status"] == "exceeds limit"
+
+
+@pytest.mark.parametrize("field", CASE)
+@pytest.mark.parametrize("bad", [
+    np.timedelta64(1, "D"), np.datetime64("2020-01-01"), 1 + 0j, np.complex128(1),
+    np.ma.masked, np.ma.array(1.0, mask=True), "1e", None,
+])
+def test_unusual_types_refused_in_each_field_and_position(field, bad):
+    value = CASE[field]
+    cases = [(bad, value[1]), (value[0], bad)] if isinstance(value, tuple) else [bad]
+    for case in cases:
+        with pytest.raises((TypeError, ValueError)):
+            screen(**{field: case})
+
+
+@pytest.mark.parametrize("field", [f for f in CASE if isinstance(CASE[f], tuple)])
+def test_fully_missing_pair_refused(field):
+    with pytest.raises((TypeError, ValueError)):
+        screen(**{field: (None, None)})
+    with pytest.raises((TypeError, ValueError)):
+        screen(**{field: (math.nan, math.nan)})

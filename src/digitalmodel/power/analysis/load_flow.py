@@ -6,6 +6,9 @@ computing voltage magnitudes, angles, and power flows.
 References
 ----------
 Glover, Sarma & Overbye — Power Systems Analysis and Design, 6th ed.
+MATPOWER User's Manual — the ``pf.enforce_q_lims`` power flow option: a
+generator past a reactive limit is held at that limit, its bus becomes PQ
+and the power flow is solved again.
 IEEE Std 399 — Recommended Practice for Industrial and Commercial
 Power Systems Analysis (Brown Book).
 """
@@ -65,6 +68,10 @@ class Bus:
         Minimum voltage limit [per unit].
     v_max_pu : float
         Maximum voltage limit [per unit].
+    q_min_pu, q_max_pu : float or None
+        Generator reactive limits [per unit] on ``q_gen_pu``. Applied to a PV
+        bus only: a PV bus whose generator would leave them is held at the
+        limit as a PQ bus (#7106 F10). None leaves that side unlimited.
     """
 
     bus_id: int
@@ -77,6 +84,8 @@ class Bus:
     q_load_pu: float = 0.0
     v_min_pu: float = 0.9
     v_max_pu: float = 1.1
+    q_min_pu: float | None = None
+    q_max_pu: float | None = None
 
     def __post_init__(self) -> None:
         self.bus_type = BusType(self.bus_type)
@@ -86,6 +95,18 @@ class Bus:
                 raise ValueError(
                     f"bus {self.bus_id}: {name} must be finite, got {getattr(self, name)}"
                 )
+        for name in ("q_min_pu", "q_max_pu"):
+            value = getattr(self, name)
+            if value is not None and not math.isfinite(value):
+                raise ValueError(
+                    f"bus {self.bus_id}: {name} must be finite, got {value}"
+                )
+        if (self.q_min_pu is not None and self.q_max_pu is not None
+                and self.q_min_pu > self.q_max_pu):
+            raise ValueError(
+                f"bus {self.bus_id}: q_min_pu must be <= q_max_pu, got "
+                f"{self.q_min_pu} > {self.q_max_pu}"
+            )
         if self.v_min_pu <= 0:
             raise ValueError(
                 f"v_min_pu must be positive, got {self.v_min_pu}"
@@ -195,16 +216,28 @@ class PowerFlowResult:
         Number of iterations performed.
     bus_results : list[dict[str, Any]]
         Per-bus results with keys: bus_id, v_pu, angle_deg,
-        p_net_pu, q_net_pu.
+        p_net_pu, q_net_pu, q_gen_pu (q_net_pu + q_load_pu), v_min_pu,
+        v_max_pu, v_status ("low", "high" or "ok" against the bus's
+        inclusive voltage limits) and q_limit ("min" or "max" for a PV bus
+        held at a reactive limit, else None).
+        Empty when ``converged`` is false: the last iterate is not a
+        solution.
     branch_results : list[dict[str, Any]]
         Per-branch results with keys: from_bus, to_bus,
         p_flow_pu, q_flow_pu, p_loss_pu, q_loss_pu.
+        Empty when ``converged`` is false.
+    voltage_violations : list[int]
+        Bus IDs whose solved voltage lies outside [v_min_pu, v_max_pu].
+    q_limited_buses : list[int]
+        PV bus IDs held at a reactive limit (solved as PQ buses).
     """
 
     converged: bool
     iterations: int
     bus_results: list[dict[str, Any]]
     branch_results: list[dict[str, Any]]
+    voltage_violations: list[int] = field(default_factory=list)
+    q_limited_buses: list[int] = field(default_factory=list)
 
 
 def build_ybus(network: Network) -> np.ndarray:
@@ -262,6 +295,15 @@ def solve_power_flow(
     -------
     PowerFlowResult
         Solution containing bus voltages, angles, and branch flows.
+
+    Notes
+    -----
+    PV reactive limits follow MATPOWER's ``pf.enforce_q_lims``: after a
+    converged solve, every PV bus whose generator reactive output lies outside
+    [q_min_pu, q_max_pu] by more than ``tol`` is held at the violated limit
+    as a PQ bus, and the solve is repeated from the last state. A bus is not
+    switched back to PV. ``iterations`` counts every Newton step of every
+    solve; ``max_iter`` applies to each solve.
     """
     n = len(network.buses)
     bus_id_to_idx = {b.bus_id: i for i, b in enumerate(network.buses)}
@@ -271,16 +313,17 @@ def solve_power_flow(
     g = ybus.real
     b = ybus.imag
 
-    # Initial voltage vector
+    # Initial voltage vector. dtype=float: integer bus values must not make
+    # integer arrays, which would truncate the updates and a held Q limit.
     v = np.array([bus.voltage_pu for bus in network.buses], dtype=float)
     theta = np.array([bus.angle_rad for bus in network.buses], dtype=float)
 
     # Scheduled power injections (generation - load)
     p_sched = np.array(
-        [bus.p_gen_pu - bus.p_load_pu for bus in network.buses]
+        [bus.p_gen_pu - bus.p_load_pu for bus in network.buses], dtype=float
     )
     q_sched = np.array(
-        [bus.q_gen_pu - bus.q_load_pu for bus in network.buses]
+        [bus.q_gen_pu - bus.q_load_pu for bus in network.buses], dtype=float
     )
 
     # Index sets
@@ -311,6 +354,73 @@ def solve_power_flow(
     # Indices for unknowns: theta for PV+PQ, V for PQ only
     pv_pq_idx = sorted(pv_idx + pq_idx)
 
+    q_limit: dict[int, str] = {}
+    total_iterations = 0
+    while True:
+        converged, iteration = _newton_raphson(
+            g, b, v, theta, p_sched, q_sched, pv_pq_idx, pq_idx, tol, max_iter
+        )
+        total_iterations += iteration
+        if not converged:
+            break
+        q_calc = _injections(g, b, v, theta)[1]
+        new_limits = False
+        for i in list(pv_idx):
+            bus = network.buses[i]
+            q_gen = q_calc[i] + bus.q_load_pu
+            if bus.q_max_pu is not None and q_gen > bus.q_max_pu + tol:
+                q_limit[i], q_held = "max", bus.q_max_pu
+            elif bus.q_min_pu is not None and q_gen < bus.q_min_pu - tol:
+                q_limit[i], q_held = "min", bus.q_min_pu
+            else:
+                continue
+            # Held at the limit: the bus becomes PQ with this reactive output.
+            q_sched[i] = q_held - bus.q_load_pu
+            pv_idx.remove(i)
+            pq_idx = sorted(pq_idx + [i])
+            new_limits = True
+        if not new_limits:
+            break
+    iteration = total_iterations
+
+    if not converged:
+        # F10 (#7106): the last iterate is not a solution; return no values.
+        return PowerFlowResult(
+            converged=False,
+            iterations=iteration,
+            bus_results=[],
+            branch_results=[],
+        )
+
+    p_calc, q_calc = _injections(g, b, v, theta)
+    return _results(network, bus_id_to_idx, v, theta, p_calc, q_calc,
+                    q_limit, converged, iteration)
+
+
+def _injections(g: np.ndarray, b: np.ndarray, v: np.ndarray,
+                theta: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Net active and reactive injections at each bus from V and theta."""
+    n = len(v)
+    p_calc = np.zeros(n)
+    q_calc = np.zeros(n)
+    for i in range(n):
+        for j in range(n):
+            angle_diff = theta[i] - theta[j]
+            p_calc[i] += v[i] * v[j] * (
+                g[i, j] * math.cos(angle_diff)
+                + b[i, j] * math.sin(angle_diff)
+            )
+            q_calc[i] += v[i] * v[j] * (
+                g[i, j] * math.sin(angle_diff)
+                - b[i, j] * math.cos(angle_diff)
+            )
+    return p_calc, q_calc
+
+
+def _newton_raphson(g, b, v, theta, p_sched, q_sched, pv_pq_idx, pq_idx,
+                    tol, max_iter) -> tuple[bool, int]:
+    """Newton-Raphson steps on v and theta in place; returns (converged, iterations)."""
+    n = len(v)
     converged = False
     iteration = 0
 
@@ -412,30 +522,36 @@ def solve_power_flow(
         for ci, i in enumerate(pq_idx):
             v[i] += dx[n_pv_pq + ci]
 
-    # Recompute final power injections
-    p_calc = np.zeros(n)
-    q_calc = np.zeros(n)
-    for i in range(n):
-        for j in range(n):
-            angle_diff = theta[i] - theta[j]
-            p_calc[i] += v[i] * v[j] * (
-                g[i, j] * math.cos(angle_diff)
-                + b[i, j] * math.sin(angle_diff)
-            )
-            q_calc[i] += v[i] * v[j] * (
-                g[i, j] * math.sin(angle_diff)
-                - b[i, j] * math.cos(angle_diff)
-            )
+    return converged, iteration
 
+
+def _results(network, bus_id_to_idx, v, theta, p_calc, q_calc, q_limit,
+             converged, iteration) -> PowerFlowResult:
+    """Bus and branch results of a converged solve."""
     # Bus results
     bus_results: list[dict[str, Any]] = []
+    voltage_violations: list[int] = []
     for i, bus in enumerate(network.buses):
+        v_pu = float(v[i])
+        if v_pu < bus.v_min_pu:
+            v_status = "low"
+        elif v_pu > bus.v_max_pu:
+            v_status = "high"
+        else:
+            v_status = "ok"
+        if v_status != "ok":
+            voltage_violations.append(bus.bus_id)
         bus_results.append({
             "bus_id": bus.bus_id,
-            "v_pu": float(v[i]),
+            "v_pu": v_pu,
             "angle_deg": float(math.degrees(theta[i])),
             "p_net_pu": float(p_calc[i]),
             "q_net_pu": float(q_calc[i]),
+            "q_gen_pu": float(q_calc[i] + bus.q_load_pu),
+            "v_min_pu": bus.v_min_pu,
+            "v_max_pu": bus.v_max_pu,
+            "v_status": v_status,
+            "q_limit": q_limit.get(i),
         })
 
     # Branch results
@@ -476,4 +592,6 @@ def solve_power_flow(
         iterations=iteration,
         bus_results=bus_results,
         branch_results=branch_results,
+        voltage_violations=voltage_violations,
+        q_limited_buses=[network.buses[i].bus_id for i in sorted(q_limit)],
     )

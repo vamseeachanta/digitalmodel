@@ -1,18 +1,18 @@
 """Islanding detection — ROCOF and vector shift methods.
 
 Implements rate-of-change-of-frequency (ROCOF) via linear regression
-and voltage vector shift detection per IEEE 1547.4 §6.4.
-
-References
-----------
-IEEE 1547.4-2011 §6.4 — Islanding detection requirements.
+and voltage vector shift detection. A basis in IEEE 1547.4-2011 §6.4
+for the trip settings is not established. Both thresholds must be finite
+and positive. A trip occurs at or above either threshold. Samples and
+angles must be finite, the two sample lists of one length, and the times
+not all equal: a NaN would read as no trip (#7106 F15, F16).
 """
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
-from statistics import linear_regression
+
+from digitalmodel.common.validate import finite, finite_values, in_range, positive
 
 
 @dataclass
@@ -28,9 +28,9 @@ class DetectionResult:
     vector_shift_value : float
         Computed vector shift [degrees].
     rocof_tripped : bool
-        True if |ROCOF| exceeded threshold.
+        True if |ROCOF| reached the threshold.
     vector_shift_tripped : bool
-        True if vector shift exceeded threshold.
+        True if vector shift reached the threshold.
     """
 
     tripped: bool
@@ -46,9 +46,9 @@ class IslandDetector:
     Parameters
     ----------
     rocof_threshold : float
-        ROCOF trip threshold [Hz/s]. Default 1.0 per IEEE 1547.4 §6.4.
+        ROCOF trip threshold [Hz/s]. Default 1.0 (assumed value).
     vector_shift_threshold : float
-        Vector shift trip threshold [degrees]. Default 10.0.
+        Vector shift trip threshold in (0, 180] degrees. Default 10.0.
     """
 
     def __init__(
@@ -56,8 +56,10 @@ class IslandDetector:
         rocof_threshold: float = 1.0,
         vector_shift_threshold: float = 10.0,
     ) -> None:
-        self.rocof_threshold = rocof_threshold
-        self.vector_shift_threshold = vector_shift_threshold
+        self.rocof_threshold = positive("rocof_threshold", rocof_threshold)
+        self.vector_shift_threshold = in_range(
+            "vector_shift_threshold", vector_shift_threshold, 0, 180, low_inclusive=False
+        )
 
     @staticmethod
     def compute_rocof(
@@ -66,7 +68,7 @@ class IslandDetector:
     ) -> float:
         """Compute rate-of-change-of-frequency via linear regression.
 
-        Fits f(t) = a + b*t using least-squares; ROCOF = b [Hz/s].
+        Fits f(t) = a + b*t using least-squares on centred samples; ROCOF = b [Hz/s].
 
         Parameters
         ----------
@@ -83,19 +85,30 @@ class IslandDetector:
         Raises
         ------
         ValueError
-            If samples are unpaired, nonfinite or have no time span.
+            If fewer than 2 samples, lists of unequal length, a non-finite
+            sample, or timestamps that are all equal.
         """
-        n = len(timestamps)
+        times = finite_values("timestamps", timestamps).ravel()
+        freqs = finite_values("frequencies", frequencies).ravel()
+        n = times.size
         if n < 2:
             raise ValueError(f"Need at least 2 samples, got {n}")
-        if (n != len(frequencies) or not all(map(math.isfinite, timestamps))
-                or not all(map(math.isfinite, frequencies))):
-            raise ValueError("timestamps and frequencies must be paired and finite")
+        if freqs.size != n:
+            raise ValueError(
+                f"timestamps and frequencies must have the same length, got {n} and {freqs.size}"
+            )
+        timestamps = [float(t) for t in times]
+        frequencies = [float(f) for f in freqs]
         if min(timestamps) == max(timestamps):
-            raise ValueError("timestamps must span a nonzero interval")
-        # Remove the epoch before fitting to preserve sub-second differences.
-        elapsed = [t - timestamps[0] for t in timestamps]
-        return linear_regression(elapsed, frequencies).slope
+            raise ValueError("timestamps must hold at least two distinct times")
+        # Least-squares slope on centred samples: b = S_tf / S_tt. Centring keeps
+        # S_tt > 0 for distinct times with a large offset (t near 1e9 s), where
+        # n*sum(t^2) - (sum t)^2 cancels to 0 in floating point.
+        t_mean = sum(timestamps) / n
+        f_mean = sum(frequencies) / n
+        s_tt = sum((t - t_mean) ** 2 for t in timestamps)
+        s_tf = sum((t - t_mean) * (f - f_mean) for t, f in zip(timestamps, frequencies))
+        return s_tf / s_tt
 
     @staticmethod
     def compute_vector_shift(
@@ -118,9 +131,14 @@ class IslandDetector:
         -------
         float
             Absolute angular shift [degrees], in [0, 180].
+
+        Raises
+        ------
+        ValueError
+            If either angle is not finite.
         """
-        if not math.isfinite(angle_prev) or not math.isfinite(angle_curr):
-            raise ValueError("voltage angles must be finite")
+        angle_prev = finite("angle_prev", angle_prev)
+        angle_curr = finite("angle_curr", angle_curr)
         diff = (angle_curr - angle_prev) % 360.0
         if diff > 180.0:
             diff = 360.0 - diff

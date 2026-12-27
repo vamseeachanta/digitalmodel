@@ -108,7 +108,10 @@ class OvercurrentRelay:
     time_dial_setting : float
         Time dial setting (TDS). Must be positive.
     instantaneous_pickup_A : float | None
-        Instantaneous element pickup [A], if enabled.
+        Instantaneous element pickup [A], if enabled. Positive and
+        finite when given. :func:`coordination_check` treats it as an
+        ideal instantaneous element (0 s, no breaker opening time); the
+        timed-curve functions do not use it.
     """
 
     relay_id: str
@@ -136,9 +139,10 @@ class DifferentialRelay:
     slope_percent : float
         Percentage slope setting [%]. Must be between 0 and 100.
     minimum_operate_current_A : float
-        Minimum differential current to operate [A]. Must be positive.
+        Minimum differential current to operate [A]. Must be positive
+        and finite.
     restraint_current_A : float
-        Restraint current setting [A].
+        Restraint current setting [A]. Must be finite and not negative.
     """
 
     relay_id: str
@@ -151,10 +155,11 @@ class DifferentialRelay:
             raise ValueError(
                 f"slope_percent must be between 0 and 100, got {self.slope_percent}"
             )
-        if self.minimum_operate_current_A <= 0:
+        _require_positive("minimum_operate_current_A", self.minimum_operate_current_A)
+        _require_finite("restraint_current_A", self.restraint_current_A)
+        if self.restraint_current_A < 0:
             raise ValueError(
-                "minimum_operate_current_A must be positive, "
-                f"got {self.minimum_operate_current_A}"
+                f"restraint_current_A must not be negative, got {self.restraint_current_A}"
             )
 
 
@@ -236,17 +241,25 @@ def coordination_check(
     fault_current_A : float
         Fault current for the coordination study [A].
     min_margin_s : float
-        Minimum required grading margin [s]. Default 0.3 s.
+        Minimum required grading margin [s]. Default 0.3 s. Must be
+        finite and not negative: a negative margin would pass a pair
+        whose upstream relay operates first.
 
     Returns
     -------
     dict
         Keys: ``pass`` (bool), ``margin_s`` (float),
         ``upstream_time_s`` (float), ``downstream_time_s`` (float).
+
+    Raises
+    ------
+    ValueError
+        If ``min_margin_s`` is not finite or is negative, or as
+        :func:`inverse_time_curve` raises.
     """
     _require_finite("min_margin_s", min_margin_s)
     if min_margin_s < 0:
-        raise ValueError("min_margin_s must be nonnegative")
+        raise ValueError(f"min_margin_s must not be negative, got {min_margin_s}")
     _require_finite("fault_current_A", fault_current_A)
 
     def trip_time(relay: OvercurrentRelay) -> float:
@@ -329,8 +342,6 @@ def time_current_intersection(
     d_lo = _delta(i_lo)
     if d_lo == 0:
         return crossing(i_lo)
-    if _delta(i_hi) == 0:
-        return crossing(i_hi)
 
     # Equal endpoint signs can enclose more than one crossing.
     start = i_lo
@@ -338,7 +349,7 @@ def time_current_intersection(
     for k in range(1, intervals + 1):
         current = i_hi if k == intervals else start * (i_hi / start) ** (k / intervals)
         delta = _delta(current)
-        if delta == 0:
+        if delta == 0:  # an exact root, the upper endpoint included, only once the scan reaches it
             return crossing(current)
         if d_lo * delta < 0:
             i_hi = current

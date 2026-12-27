@@ -17,8 +17,9 @@ The tables below describe the historical code revision in the header. The
 [regenerated diagnostics](evidence/protection-relay-probes.json) supersede
 its D1–D3 observations for the calculation source at `8c1e33b48`.
 
-- D1 now verifies rejection of nonfinite pickup, negative time dial and
-  negative grading margin. The two differential input limitations remain.
+- D1 now verifies rejection of nonfinite pickup, negative time dial,
+  negative grading margin, NaN differential minimum and negative restraint
+  (the last two refused since #9074).
 - D2 checks ideal instantaneous operation at or above the specified pickup.
   With both elements active at 500 A the grading margin is 0 s and fails the
   0.3 s requirement. Breaker opening time is outside this calculation.
@@ -51,13 +52,13 @@ The containing power domain is registered as beta; that label is a routing matur
 | `OvercurrentRelay.relay_id`, `relay_type`, `curve_type` | Identifier; `RelayType` and `CurveType` enum selections | No runtime type or enum-membership validation | Required | [src/digitalmodel/power/protection/relay_coordination.py:L24-L60] [src/digitalmodel/power/protection/relay_coordination.py:L96-L111] |
 | `OvercurrentRelay.pickup_current_A` | A | Rejects NaN, infinite and values <= 0 (#6064) | Required | [src/digitalmodel/power/protection/relay_coordination.py:L88-L111] |
 | `OvercurrentRelay.time_dial_setting` | Raw time dial; definite-time output uses the same number in s | Rejects NaN, infinite and values <= 0 (#6064) | Required | [src/digitalmodel/power/protection/relay_coordination.py:L90-L111] [src/digitalmodel/power/protection/relay_coordination.py:L173-L194] |
-| `OvercurrentRelay.instantaneous_pickup_A` | A | Stored without range validation | `None` (element unspecified) | [src/digitalmodel/power/protection/relay_coordination.py:L92-L111] |
+| `OvercurrentRelay.instantaneous_pickup_A` | A | When given, rejects NaN, infinite and values <= 0 (#7106, F18); stored only | `None` (element unspecified) | [src/digitalmodel/power/protection/relay_coordination.py:L92-L111] |
 | `DifferentialRelay.relay_id` | Identifier | No runtime validation | Required | [src/digitalmodel/power/protection/relay_coordination.py:L130-L144] |
 | `DifferentialRelay.slope_percent` | % | `0 < slope_percent <= 100` | Required | [src/digitalmodel/power/protection/relay_coordination.py:L122-L144] |
-| `DifferentialRelay.minimum_operate_current_A` | A | Rejects values <= 0; no explicit finiteness check | Required | [src/digitalmodel/power/protection/relay_coordination.py:L124-L144] |
-| `DifferentialRelay.restraint_current_A` | A | No range or finiteness validation | Required | [src/digitalmodel/power/protection/relay_coordination.py:L126-L144] |
+| `DifferentialRelay.minimum_operate_current_A` | A | Rejects NaN, infinite and values <= 0 (#7106, F18) | Required | [src/digitalmodel/power/protection/relay_coordination.py:L124-L144] |
+| `DifferentialRelay.restraint_current_A` | A | Rejects NaN, infinite and negative values (#7106, F18) | Required | [src/digitalmodel/power/protection/relay_coordination.py:L126-L144] |
 | `inverse_time_curve(fault_current_A, pickup_current_A, time_dial_setting, curve_type)` | Fault-current magnitude and pickup in A; output s | All three numbers must be finite, pickup and time dial positive, and `fault_current_A > pickup_current_A`, including definite time (#6064) | All required | [src/digitalmodel/power/protection/relay_coordination.py:L150-L194] |
-| `coordination_check(upstream, downstream, fault_current_A, min_margin_s)` | Backup upstream minus primary downstream time, s; same fault magnitude in A for both | Curve function enforces fault above each pickup; margin sign/range not separately checked | `min_margin_s = 0.3` s; relays and current required | [src/digitalmodel/power/protection/relay_coordination.py:L200-L246] |
+| `coordination_check(upstream, downstream, fault_current_A, min_margin_s)` | Backup upstream minus primary downstream time, s; same fault magnitude in A for both | Curve function enforces fault above each pickup; `min_margin_s` must be finite and not negative (#7106, F17) | `min_margin_s = 0.3` s; relays and current required | [src/digitalmodel/power/protection/relay_coordination.py:L200-L246] |
 | `time_current_intersection(relay1, relay2, current_range)` | `(low, high)` in A | Lower bound silently raised to maximum pickup multiplied by the factor at line 286; non-increasing effective range returns `None` | Relays and range required | [src/digitalmodel/power/protection/relay_coordination.py:L252-L289] |
 | `tolerance`, `max_iterations` | A; iterations (count) | Neither positivity nor finiteness checked; additional time-residual termination exists | `1e-3` A; 100 iterations | [src/digitalmodel/power/protection/relay_coordination.py:L252-L282] [src/digitalmodel/power/protection/relay_coordination.py:L309-L327] |
 

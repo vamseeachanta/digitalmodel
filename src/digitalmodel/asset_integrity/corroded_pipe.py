@@ -105,6 +105,8 @@ class CorrodedPipeResult:
 # ---------------------------------------------------------------------------
 def folias_original(z: float) -> Optional[float]:
     """Original B31G Folias factor; ``None`` signals the infinite-length regime."""
+    if not _is_finite_number(z) or z < 0:
+        raise ValueError("z must be finite and non-negative.")
     if z <= 20.0:
         return math.sqrt(1.0 + 0.8 * z)
     return None
@@ -112,6 +114,8 @@ def folias_original(z: float) -> Optional[float]:
 
 def folias_modified(z: float) -> float:
     """Modified B31G / RSTRENG two-part Folias factor."""
+    if not _is_finite_number(z) or z < 0:
+        raise ValueError("z must be finite and non-negative.")
     if z <= 50.0:
         return math.sqrt(1.0 + 0.6275 * z - 0.003375 * z * z)
     return 0.032 * z + 3.3
@@ -174,6 +178,8 @@ def safety_factor_for_location_class(location_class: int) -> float:
     Class 1 returns the customary 1.39 (1/0.72 as quoted in B31G practice);
     classes 2/3/4 return 1/0.60, 1/0.50, 1/0.40.
     """
+    if not _is_finite_number(location_class):
+        raise ValueError("location_class must be a number from 1 to 4.")
     if location_class == 1:
         return ASME_B318_CLASS1_SAFETY_FACTOR
     try:
@@ -211,12 +217,12 @@ def b31g_original(
         maop_psi: maximum allowable operating pressure for an accept/reject flag.
         safety_factor: applied to failure pressure for the safe pressure.
 
-    Accepts finite real numbers (NumPy scalars too) with 0 < t < D,
+    Accepts finite real numbers (NumPy scalars too) with 0 < 2t < D,
     0 <= d <= t, L >= 0 (L > 0 when d > 0) and smys_psi > 0; NaN, None,
     booleans and text raise ValueError.
     A through-wall defect (d = t) returns a failure pressure of 0.
     """
-    _validate(D, t, d, L)
+    D, t, d, L = _validate(D, t, d, L)
     _validate_flaw_length(d, L)
     _validate_strength(smys_psi)
     flow = _capped_flow(1.1 * smys_psi, smys_psi, smts_psi)
@@ -251,7 +257,7 @@ def modified_b31g(
     Same arguments and input domain as :func:`b31g_original`; a through-wall
     defect (d = t) returns a failure pressure of 0.
     """
-    _validate(D, t, d, L)
+    D, t, d, L = _validate(D, t, d, L)
     _validate_flaw_length(d, L)
     _validate_strength(smys_psi)
     flow = _capped_flow(smys_psi + _FLOW_ADDER_PSI, smys_psi, smts_psi)
@@ -281,17 +287,20 @@ def rstreng_effective_area(
         depths_in: metal-loss DEPTH at each position (in); 0 = full wall.
     The governing sub-segment (lowest predicted failure pressure) is returned.
     """
-    _validate_geometry(D, t)
-    x = np.asarray(positions_in, dtype=float)
-    d = np.asarray(depths_in, dtype=float)
+    D, t = _validate_geometry(D, t)
+
+    # Check before NumPy can turn a flag, text or a masked reading into a depth.
+    def profile(values, name):
+        raw = np.asarray(values, dtype=object)
+        if (raw.ndim != 1 or np.ma.is_masked(values)
+                or not all(_is_finite_number(v) for v in raw)):
+            raise ValueError(f"{name} must be a vector of finite measurements.")
+        return raw.astype(float)
+
+    x = profile(positions_in, "positions_in")
+    d = profile(depths_in, "depths_in")
     if x.shape != d.shape or x.size < 2:
         raise ValueError("positions_in and depths_in must be equal-length (>=2).")
-    # #3279 A42: every coordinate and depth must be finite; a NaN window would
-    # otherwise never win the worst-capacity comparison and be dropped silently.
-    if not (np.all(np.isfinite(x)) and np.all(np.isfinite(d))):
-        raise ValueError(
-            "positions_in and depths_in must all be finite (complete measured "
-            "profile required).")
     if np.any(np.diff(x) <= 0):
         raise ValueError("positions_in must be strictly increasing.")
     if np.any(d < 0) or np.any(d > t):
@@ -359,7 +368,13 @@ def allowable_flaw_length_checked(
             "a missing demand is not a zero demand.")
     if not _is_finite_number(max_length_in) or max_length_in <= 0:
         raise ValueError(f"max_length_in={max_length_in!r} must be finite and > 0.")
-    fn = modified_b31g if method.lower().startswith("mod") else b31g_original
+    key = method.strip().lower().replace(" ", "_") if isinstance(method, str) else ""
+    if key in {"modified", "modified_b31g", "mod", "mod_b31g"}:
+        fn = modified_b31g
+    elif key in {"original", "b31g", "b31g_original", "original_b31g"}:
+        fn = b31g_original
+    else:
+        raise ValueError("method must identify original or modified B31G.")
     records = []
 
     def safe(L: float) -> float:
@@ -367,8 +382,8 @@ def allowable_flaw_length_checked(
         records.append(r.applicability)
         return r.safe_pressure_psi
 
-    # Acceptable at L=0; find the length where safe pressure drops to design.
-    lo, hi = 1.0e-6, max_length_in
+    # Zero denotes no admissible positive length if even the intact pipe fails.
+    lo, hi = 0.0, max_length_in
     if safe(hi) >= design_pressure_psi:
         length = max_length_in
     else:
@@ -397,6 +412,7 @@ def allowable_flaw_length(
     Reconstructs the ASME B31G "allowable defect length" relationship by
     bisecting the failure-pressure curve for the chosen method.
 
+    Returns zero when no positive length meets the design pressure.
     Returns ``None`` (not evaluated) when the flaw depth is outside the
     method's applicability range, never an extrapolated positive length; use
     :func:`allowable_flaw_length_checked` for the status and flags
@@ -424,9 +440,9 @@ def b31g_original_allowable_length(D: float, t: float, d: float) -> float:
     inversion), this is the pressure-independent geometric B31G chart and
     reproduces the published ASME table for a given diameter.
     """
-    _validate(D, t, d, 0.0)
+    D, t, d, _ = _validate(D, t, d, 0.0)
     dt = d / t
-    if dt > 0.80:
+    if not within_limit(dt, _B31G_MAX_DT):
         return 0.0
     denom = 1.1 * dt - 0.15
     if denom <= 0.0:
@@ -466,16 +482,20 @@ def _validate_flaw_length(d: float, L: float) -> None:
             "an unmeasured length is not a no-defect condition.")
 
 
-def _validate_geometry(D: float, t: float) -> None:
+def _validate_geometry(D: float, t: float) -> tuple[float, float]:
+    """Promote narrow NumPy inputs before forming products such as D * t."""
     if not (_is_finite_number(D) and _is_finite_number(t)):
         raise ValueError(f"Invalid geometry: D={D}, t={t} must be finite.")
-    if D <= 0 or t <= 0 or t >= D:
+    D, t = float(D), float(t)
+    if D <= 0 or t <= 0 or 2.0 * t >= D:
         raise ValueError(f"Invalid geometry: D={D}, t={t}.")
+    return D, t
 
 
-def _validate(D: float, t: float, d: float, L: float) -> None:
-    _validate_geometry(D, t)
+def _validate(D: float, t: float, d: float, L: float) -> tuple[float, float, float, float]:
+    D, t = _validate_geometry(D, t)
     if not (_is_finite_number(d) and 0.0 <= d <= t):
         raise ValueError(f"defect depth d={d} must be in [0, t={t}].")
     if not _is_finite_number(L) or L < 0:
         raise ValueError(f"defect length L={L} must be >= 0.")
+    return D, t, float(d), float(L)

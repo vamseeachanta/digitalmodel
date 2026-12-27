@@ -5,8 +5,8 @@
 ROP Prediction Models
 =====================
 
-Bourgoyne-Young (1986): 8-parameter exponential model capturing formation
-strength, compaction, overbalance, WOB, RPM, bit wear, and jet impact.
+Bourgoyne-Young (1986), simplified implementation: 8-parameter exponential model
+for formation, compaction, overbalance, WOB, RPM, bit wear; f8 = exp(a8), a constant.
 
 Warren (1987): 2-parameter power law K*(WOB/d_b)^a * RPM^b, fitted via
 log-linear least squares regression from offset-well data.
@@ -28,10 +28,10 @@ class RopPrediction:
 
 class BourgoineYoungROP:
     """
-    Bourgoyne-Young 8-parameter ROP model.
+    Bourgoyne-Young 8-parameter ROP model (simplified implementation).
 
-    ROP = exp(a1) * f2(depth) * f3(depth) * f4(overbalance)
-          * f5(WOB/d_b) * f6(RPM) * f7(bit_wear) * f8(jet_impact)
+    ROP = exp(2.303*a1) * f2(depth) * f3(depth) * f4(overbalance)
+          * f5(WOB/d_b) * f6(RPM) * f7(bit_wear) * exp(a8)
 
     Parameters
     ----------
@@ -42,7 +42,7 @@ class BourgoineYoungROP:
     a5 : WOB per unit bit diameter exponent
     a6 : RPM exponent
     a7 : bit tooth wear coefficient
-    a8 : jet impact function coefficient
+    a8 : constant factor exp(a8); the published jet-force ratio is not modelled
     """
 
     def __init__(
@@ -127,7 +127,7 @@ class BourgoineYoungROP:
         # f7: bit tooth wear (tooth wear degrades cutting efficiency)
         f7 = math.exp(-self.a7 * bit_wear)
 
-        # f8: jet impact (default to 1.0 — a8 is jet enhancement term)
+        # f8: constant exp(a8); no jet-force input (simplified implementation)
         f8 = math.exp(self.a8)
 
         rop = f1 * f2 * f3 * f4 * f5 * f6 * f7 * f8
