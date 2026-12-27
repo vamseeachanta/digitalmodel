@@ -6,7 +6,14 @@ from numbers import Integral
 
 
 def _position(name, value, upper):
-    if isinstance(value, bool) or not isinstance(value, Integral) or not 1 <= value <= upper:
+    from digitalmodel.common.validate import in_range
+
+    # in_range refuses flags, NaN, None, text and np.timedelta64 (a NumPy integer).
+    try:
+        in_range(name, value, 1, upper)
+    except (TypeError, ValueError):
+        value = None
+    if not isinstance(value, Integral):
         raise ValueError(f"{name} must be an integer from 1 to {upper}")
     return int(value)
 
@@ -652,16 +659,22 @@ class DateTimeUtility():
 def _table_json(df, orient):
     import json
 
+    import numpy as np
+
     encoded = df.to_json(orient=orient, double_precision=15)
     if orient != 'records':
         return encoded
     # Preserve pandas date and null handling. Its 15-place limit still rounds
     # small damage increments (e.g. 1.2e-15 to 1e-15) in measurement columns.
     records = json.loads(encoded)
-    for column in df.select_dtypes(include="floating"):
-        for record, value in zip(records, df[column]):
-            key = str(column)
-            if key in record and record[key] is not None:
+    for record, row in zip(records, df.itertuples(index=False, name=None)):
+        keys = list(record)
+        if len(keys) != len(row):
+            continue
+        # Match cells by position: column labels and dtypes vary (object, dates).
+        for key, value in zip(keys, row):
+            if (isinstance(value, (float, np.floating)) and math.isfinite(value)
+                    and record[key] is not None):
                 record[key] = float(value)
     return json.dumps(records)
 
@@ -706,7 +719,9 @@ class Transform():
     def get_gis_converted_df_superseded(self, data_set_cfg, df):
         if data_set_cfg.__contains__('gis'):
             import pyproj
-            p = pyproj.Proj(proj='utm', zone=data_set_cfg['gis']['zone'], ellps='WGS84')
+            # UTM zones are numbered 1 to 60.
+            zone = _position('zone', data_set_cfg['gis']['zone'], 60)
+            p = pyproj.Proj(proj='utm', zone=zone, ellps='WGS84')
             if data_set_cfg['gis']['long_lat_to_northing_easting']['flag']:
                 longitude_column = data_set_cfg['gis']['long_lat_to_northing_easting']['Longitude']
                 latitude_column = data_set_cfg['gis']['long_lat_to_northing_easting']['Latitude']
@@ -720,12 +735,18 @@ class Transform():
                 import utm
                 longitude_column = data_set_cfg['gis']['long_lat_to_x_y']['Longitude']
                 latitude_column = data_set_cfg['gis']['long_lat_to_x_y']['Latitude']
-                # The x/y columns share one grid even when a survey crosses a zone boundary.
-                zone = int(data_set_cfg['gis']['zone'])
+                from digitalmodel.common.validate import in_range
+
+                # The x/y columns share one grid even when a survey crosses a zone
+                # boundary or the equator: one zone and one false northing.
+                lat = [in_range('Latitude', _number('Latitude', y), -80, 84)
+                       for y in df[latitude_column]]
+                lon = [in_range('Longitude', _number('Longitude', x), -180, 180)
+                       for x in df[longitude_column]]
+                northern = not lat or max(lat) >= 0
                 points = [
-                    utm.from_latlon(_number('Latitude', lat), _number('Longitude', lon),
-                                    force_zone_number=zone)
-                    for lat, lon in zip(df[latitude_column], df[longitude_column])
+                    utm.from_latlon(y, x, force_zone_number=zone, force_northern=northern)
+                    for y, x in zip(lat, lon)
                 ]
                 df['x'] = [point[0] for point in points]
                 df['y'] = [point[1] for point in points]
@@ -928,6 +949,9 @@ class TransformData():
         elif isinstance(data, np.ndarray):
             cfg['data'] = np.array([transform(item) for item in data.flat]).reshape(data.shape)
         elif isinstance(data, pd.Series):
+            cfg['data'] = data.map(transform)
+        elif isinstance(data, pd.DataFrame):
+            # Each cell is one measurement; labels and index are kept.
             cfg['data'] = data.map(transform)
         else:
             cfg['data'] = transform(data)

@@ -269,3 +269,96 @@ def test_missing_survey_cannot_truncate_workbook(tmp_path, writer):
     with pytest.raises(ValueError, match="dfArray"):
         writer([None], dict(FileName=path, SheetNames=["UT"]))
     assert path.read_bytes() == before
+
+
+def _xy_survey(zone, lat, lon):
+    gis = dict(
+        zone=zone,
+        long_lat_to_northing_easting=dict(flag=False),
+        long_lat_to_x_y=dict(flag=True, Longitude="lon", Latitude="lat"),
+    )
+    df = pd.DataFrame(dict(lon=lon, lat=lat))
+    return Transform().get_gis_converted_df_superseded(dict(gis=gis), df)
+
+
+def test_xy_survey_across_6e_stays_in_zone_31():
+    # PROJ, zone 31 WGS84: x = 832864.275 m and 835092.849 m, so 2228.574 m apart.
+    # Per-point zones gave 167135.725 m for 6.01 E, an apparent 665728.550 m gap.
+    result = _xy_survey(31, [0, 0], [5.99, 6.01])
+    assert result["x"].tolist() == pytest.approx([832864.275, 835092.849], abs=0.001)
+    assert result["x"][1] - result["x"][0] == pytest.approx(2228.574, abs=0.001)
+
+
+def test_xy_survey_across_the_equator_keeps_one_false_northing():
+    # At 3 E, 0.01 degree of latitude is 1105.300 m either side of the equator.
+    # A per-point southern false northing put the first point 10,000 km away.
+    result = _xy_survey(31, [-0.01, 0.01], [3, 3])
+    assert result["y"].tolist() == pytest.approx([-1105.300, 1105.300], abs=0.001)
+
+
+def test_xy_survey_in_the_south_keeps_the_southern_false_northing():
+    # 10,000,000 m - 1105.300 m for both points, as the per-point zones gave.
+    result = _xy_survey(31, [-0.01, -0.01], [3, 3])
+    assert result["y"].tolist() == pytest.approx([9998894.700] * 2, abs=0.001)
+
+
+@pytest.mark.parametrize(
+    "zone", [True, 0, 61, 31.5, "31", None, np.nan, np.timedelta64(31), np.bool_(True)]
+)
+def test_xy_survey_refuses_an_invalid_zone(zone):
+    with pytest.raises(ValueError, match="zone"):
+        _xy_survey(zone, [0], [3])
+
+
+@pytest.mark.parametrize(
+    "lat, lon", [([np.nan], [3]), ([85], [3]), ([0], [181]), ([True], [3]), ([0], [None])]
+)
+def test_xy_survey_refuses_an_invalid_coordinate(lat, lon):
+    with pytest.raises(ValueError, match="itude"):
+        _xy_survey(31, lat, lon)
+
+
+def test_xy_survey_accepts_numpy_integer_zone():
+    result = _xy_survey(np.int32(31), [np.int32(0)], [np.int32(3)])
+    assert result.loc[0, ["x", "y"]].tolist() == pytest.approx([500000, 0])
+
+
+def test_linear_transforms_a_structured_dataframe(tmp_path):
+    path = tmp_path / "load.out"
+    path.write_text("1 2\n3 4\n5 6\n")
+    cfg = dict(io=str(path), start_line=1, end_line=3, delimiter="space",
+               DataFrame=True, columns=["X", "Y"])
+    df = ReadData().from_ascii_file_get_structured_data_delimited_white_space(cfg)
+    result = TransformData().linear(dict(data=df, scale=2, shift=3))["data"]
+    # 2 * [1..6] + 3
+    assert result.values.tolist() == [[5, 7], [9, 11], [13, 15]]
+    assert list(result.columns) == ["X", "Y"]
+
+
+@pytest.mark.parametrize("cell", [np.nan, None, True, "3", pd.Timestamp("2024-02-29")])
+def test_linear_refuses_an_invalid_dataframe_cell(cell):
+    df = pd.DataFrame({"X": [1, cell]}, dtype=object)
+    with pytest.raises(ValueError, match="data"):
+        TransformData().linear(dict(data=df, scale=2, shift=3))
+
+
+def test_linear_dataframe_count_does_not_wrap():
+    df = pd.DataFrame({"n": np.array([2**62], dtype=np.int64)})
+    result = TransformData().linear(dict(data=df, scale=2, shift=0))["data"]
+    assert int(result["n"][0]) == 2**63
+
+
+@pytest.mark.parametrize("export", ["dataframe_to_dict", "dataframe_to_json"])
+@pytest.mark.parametrize(
+    "frame",
+    [
+        pd.DataFrame({"damage": [1.2e-15, "ND"]}),
+        pd.DataFrame({pd.Timestamp("2024-02-29"): [1.2e-15, 2.4e-15]}),
+        pd.DataFrame({7: np.array([1.2e-15, np.nan], dtype=np.float64)}),
+    ],
+)
+def test_small_damage_survives_any_column_dtype_or_label(export, frame):
+    # 15 decimal places round 1.2e-15 to 1e-15, a 16.7% understatement.
+    result = getattr(Transform(), export)(frame.copy(), {"index": False})
+    records = json.loads(result) if isinstance(result, str) else result
+    assert list(records[0].values()) == [1.2e-15]
