@@ -50,11 +50,11 @@ Rows: 768. Columns: allowable_delta_v, anodic_member, delta_v, environment, envi
 
 ## Build
 
-Built from digitalmodel commit `a0cdaf5b5c6ac3fe5c431914f6ae40878d8ae953` on 2026-12-27 by `scripts/hf/republish_capability_datasets.py`.
+Built from digitalmodel commit `3a92785d523c8dab5ebc59400bec3539d86db2bd` on 2026-12-27 by `scripts/hf/republish_capability_datasets.py`.
 
 | Table | Standard | Edition |
 |---|---|---|
 | cathodic_protection | DNV-RP-B401 | 2021 |
-| galvanic_compatibility | MIL-F-14072 | D, Table VI (preliminary index heuristic, passive stainless ranges based on Dexter Table 1) |
+| galvanic_compatibility | MIL-F-14072 | D, Table VI (preliminary index heuristic). Only marine and industrial copper/passive stainless pairs use assumed flowing-seawater ranges (Dexter Table 1) |
 
 Table: standards and editions declared by the source of each table.
