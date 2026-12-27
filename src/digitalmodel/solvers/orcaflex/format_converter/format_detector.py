@@ -57,6 +57,14 @@ def detect_format(path: Path) -> FormatType:
     if data is None:
         raise ValueError(f"File '{path}' is empty or invalid YAML")
 
+    # Spec: has 'metadata' + 'pipeline' (or 'metadata' + 'environment').
+    # Checked before includes: a spec's generic objects may name native
+    # IncludeFile entries, which do not make the spec a modular model.
+    if isinstance(data, dict):
+        top_keys = set(data.keys())
+        if 'metadata' in top_keys and ('pipeline' in top_keys or 'environment' in top_keys):
+            return FormatType.SPEC
+
     if ModularToSingleConverter._extract_includefiles(data):
         return FormatType.MODULAR
 
@@ -65,11 +73,6 @@ def detect_format(path: Path) -> FormatType:
 
     if not isinstance(data, dict):
         raise ValueError(f"File '{path}' has unexpected YAML structure: {type(data)}")
-
-    # Spec: has 'metadata' + 'pipeline' (or 'metadata' + 'environment')
-    top_keys = set(data.keys())
-    if 'metadata' in top_keys and ('pipeline' in top_keys or 'environment' in top_keys):
-        return FormatType.SPEC
 
     # Single: has OrcaFlex section keys
     if top_keys & VALID_TOP_LEVEL_SECTIONS:

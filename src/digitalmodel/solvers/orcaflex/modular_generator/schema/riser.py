@@ -422,6 +422,21 @@ class RiserContents(BaseModel):
     pressure: float = Field(default=0, ge=0, description="Internal pressure (kPa)")
     flow_rate: float = Field(default=0, ge=0, description="Flow rate (m/s)")
 
+    @field_validator("density", "pressure", mode="before")
+    @classmethod
+    def check_measurement(cls, value, info):
+        """Finite and nonnegative, as ``validate.non_negative`` accepts it.
+
+        Python and NumPy integers and floats pass. Booleans (NumPy ones too),
+        NaN, infinities, None, text, complex, timedelta and datetime values
+        are refused before pydantic would turn ``false`` into 0 and ``true``
+        into 1.
+        """
+        try:
+            return _v.non_negative(f"contents.{info.field_name}", value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
 
 class BuoyancyZone(BaseModel):
     """

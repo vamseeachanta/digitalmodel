@@ -657,3 +657,62 @@ def test_time_step_sweep_refuses_invalid_value(single_riser, value):
 def test_time_step_sweep_takes_numpy_integer(single_riser):
     spec = upgrade_spec(single_riser, DetectedModelType.RISER)
     assert campaign_run(spec, {"simulation.time_step": np.int32(1)})["simulation"] == {"time_step": 1}
+
+
+def test_authored_spec_save_and_reload_keeps_native_values(single_riser, tmp_path):
+    """Saving an authored spec writes no unset default, so a reload generates the same model."""
+    from digitalmodel.solvers.orcaflex.inverse_resolver import resolve
+    from digitalmodel.solvers.orcaflex.spec_author import AuthoredSpec
+
+    single_riser["generic"]["lines"][0]["properties"].update(
+        ContentsMethod="Uniform", ContentsPressure=3000, IncludeTorsion="Yes")
+    partial = upgrade_spec(single_riser, DetectedModelType.RISER)
+    partial["environment"].update(waves={"trains": [{"direction": 90}]},
+                                  current={"direction": 90}, wind={"direction": 90})
+    spec, ledger = resolve("riser_static", {"partial_spec": partial})
+    saved = AuthoredSpec(spec=spec, ledger=ledger, intent=None).to_spec_yaml(tmp_path / "spec.yml")
+    reloaded = yaml.safe_load(saved.read_text(encoding="utf-8"))
+    assert "north_direction" not in reloaded.get("simulation", {})
+
+    def native(data, out):
+        model = generated_mapping(data, tmp_path / out)
+        env = model["includes/03_environment.yml"]["Environment"]
+        objects = model["includes/20_generic_objects.yml"]
+        line = objects["Lines"][0]
+        return (env["WaveTrains"][0]["WaveDirection"], env["RefCurrentDirection"],
+                env["WindDirection"], line["ContentsPressure"], line["ContentsDensity"],
+                objects["Vessels"][0]["InitialHeading"], line["IncludeTorsion"])
+
+    direct = native(spec.model_dump(exclude_unset=True), "direct")
+    assert direct == (90, 90, 90, 3000, 0.8, 25, "Yes")
+    assert native(reloaded, "reloaded") == direct
+
+
+def _uniform_contents_spec(single_riser):
+    single_riser["generic"]["lines"][0]["properties"].update(
+        ContentsMethod="Uniform", ContentsPressure=3000)
+    return upgrade_spec(single_riser, DetectedModelType.RISER)
+
+
+@pytest.mark.parametrize("field", ["density", "pressure"])
+@pytest.mark.parametrize("value", [False, True, np.bool_(False), float("nan"), float("inf"), None,
+                                   "3000", "", 1j, np.timedelta64(1, "s"),
+                                   np.datetime64("2026-01-01"), -1])
+def test_contents_edit_refuses_non_measurement(single_riser, tmp_path, field, value):
+    """A boolean or nonfinite contents edit is refused, not written as 0 or 1."""
+    spec = _uniform_contents_spec(single_riser)
+    spec["riser"]["lines"][0]["contents"] = {field: value}
+    with pytest.raises(ValueError, match=f"contents.{field}"):
+        generated_mapping(spec, tmp_path / "model")
+
+
+@pytest.mark.parametrize("field, value, native", [
+    ("density", np.int32(2), "ContentsDensity"),
+    ("pressure", np.float32(5000), "ContentsPressure"),
+    ("pressure", 0, "ContentsPressure"),
+])
+def test_contents_edit_takes_numpy_number(single_riser, tmp_path, field, value, native):
+    spec = _uniform_contents_spec(single_riser)
+    spec["riser"]["lines"][0]["contents"] = {field: value}
+    line = generated_mapping(spec, tmp_path / "model")["includes/20_generic_objects.yml"]["Lines"][0]
+    assert line[native] == float(value)

@@ -401,10 +401,20 @@ class AuthoredSpec:
     intent: OrcaFlexIntent
 
     def to_spec_yaml(self, path: str | Path) -> Path:
-        """Write the clean, reloadable analysis-SSOT spec YAML."""
+        """Write the clean, reloadable analysis-SSOT spec YAML.
+
+        Only authored and edited fields are written. Unset schema defaults stay
+        unset on reload, so builders that defer to native values (an omitted
+        North, uniform contents, vessel heading, torsion) generate the same
+        model from the saved file as from ``self.spec``.
+        """
+        from digitalmodel.solvers.orcaflex.modular_generator.schema._overrides import (
+            dump_authored,
+        )
+
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        data = self.spec.model_dump(mode="json", exclude_none=True)
+        data = dump_authored(self.spec, mode="json", exclude_none=True)
         with open(path, "w", encoding="utf-8") as f:
             yaml.safe_dump(data, f, default_flow_style=False, sort_keys=False)
         return path

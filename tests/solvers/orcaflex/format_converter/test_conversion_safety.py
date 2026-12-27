@@ -112,3 +112,23 @@ def test_missing_or_malformed_values_give_a_report(paths, text, success):
     assert report.success is success
     if not success:
         assert "250" in output.read_text()
+
+
+def test_spec_with_native_include_is_detected_as_spec(paths):
+    """A spec whose generic object names a native IncludeFile stays a spec."""
+    from digitalmodel.solvers.orcaflex.format_converter.format_detector import (
+        FormatType,
+        detect_format,
+    )
+
+    master, output = paths
+    (master.parent / "hull.yml").write_text("Breadth: 24")
+    master.write_text(yaml.safe_dump({
+        "metadata": {"name": "riser", "description": "d", "structure": "riser",
+                     "operation": "in-place"},
+        "environment": {"water": {"depth": 100}},
+        "generic": {"vessel_types": [{"name": "T", "properties": {"IncludeFile": "hull.yml"}}]},
+    }))
+    assert detect_format(master) == FormatType.SPEC
+    main(["auto", str(master), "--to", "single", "-o", str(output)])
+    assert yaml.safe_load(output.read_text()) == {"Environment": {"WaterDepth": 250}}
