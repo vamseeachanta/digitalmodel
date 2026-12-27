@@ -458,7 +458,11 @@ def _apply_overrides(
     if "tension" in combo:
         if spec.equipment.tensioner is None:
             raise ValueError("Cannot apply tension override: no tensioner in spec")
-        spec.equipment.tensioner.tension_value = combo["tension"]
+        # Recheck edited axes and direct overrides before a run can report PASS.
+        tensioner = spec.equipment.tensioner
+        spec.equipment.tensioner = tensioner.model_validate({
+            **tensioner.model_dump(exclude_unset=True), "tension_value": combo["tension"]
+        })
 
     if "environment" in combo and matrix.environments:
         env_name = combo["environment"]

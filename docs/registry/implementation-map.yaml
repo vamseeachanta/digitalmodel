@@ -3960,7 +3960,7 @@ families:
     signals: *ab91de4efe6
     relation: independent
     module: solvers/orcaflex
-    file_sha256: dc7e8713fa45dc52c66ecf888c4610ef12e093f0a69ddf2adc950bdf6d9d2976
+    file_sha256: 31d5ef2313cf27f61cce99356cc8e23656d79e7fe021529ae1977110f8836259
     body_sha256: dddf17e375525d4339f87ec595062ca5e5d5fc857772c71e31f7584f74e5f530
   - path: &a65b657957b src/digitalmodel/solvers/orcaflex/mooring.py
     symbol: Mooring.mooring_pre_tension_analysis
@@ -7503,13 +7503,13 @@ families:
     body_sha256: e7270a461491fc946d7456563c3b578fffb812a9d54c4845036acc664d7bad10
   - path: *ad8129dfbc0
     symbol: CampaignGenerator.generate
-    line: 549
+    line: 553
     kind: writer
     what: *ae08252f3a6
     signals: *a6cb00a24cb
     relation: independent
     module: solvers/orcaflex
-    file_sha256: dc7e8713fa45dc52c66ecf888c4610ef12e093f0a69ddf2adc950bdf6d9d2976
+    file_sha256: 31d5ef2313cf27f61cce99356cc8e23656d79e7fe021529ae1977110f8836259
     body_sha256: a1855a603556f7003b304a7b1a4827e8c2cd9ed22cea10268ceb0d7ee1ebb130
   - path: src/digitalmodel/solvers/orcaflex/modular_generator/writers/basefile.py
     symbol: write_variation_model
@@ -14963,7 +14963,7 @@ families:
     signals: *ad5eef87bc0
     relation: independent
     module: solvers/orcaflex
-    file_sha256: dc7e8713fa45dc52c66ecf888c4610ef12e093f0a69ddf2adc950bdf6d9d2976
+    file_sha256: 31d5ef2313cf27f61cce99356cc8e23656d79e7fe021529ae1977110f8836259
     defects:
     - issue: 2543
       affected: not_checked
@@ -47410,7 +47410,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad8129dfbc0
   symbol: CampaignGenerator.validate
-  line: 519
+  line: 523
   families:
   - *a7fa80f5c67
   disposition: needs_review

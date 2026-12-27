@@ -474,9 +474,9 @@ def test_every_referenced_support_type_is_defined():
     )
 
     builder = SupportsBuilder.__new__(SupportsBuilder)
-    station = SimpleNamespace(support_type="V roller")
+    station = SimpleNamespace(support_type="V roller", diameter=0.5, friction_coefficient=0.1)
     builder.spec = SimpleNamespace(equipment=SimpleNamespace(
-        rollers=SimpleNamespace(support_type="Deck roller"),
+        rollers=SimpleNamespace(support_type="Deck roller"), tugs=None, support_types=[],
         get_effective_rollers=lambda: SimpleNamespace(stations=[station, station]),
         stinger=SimpleNamespace(rollers=[SimpleNamespace(support_type="Stinger roller"),
                                          SimpleNamespace(support_type="Support type2")]),
@@ -507,12 +507,16 @@ def test_unreadable_generated_file_is_an_error(tmp_path):
 def test_buoyancy_modules_include_the_last_position(start, end, spacing, count):
     from digitalmodel.solvers.orcaflex.modular_generator.schema.root import ProjectInputSpec
 
-    spec = SimpleNamespace(
+    spec = ProjectInputSpec.model_construct(
         equipment=SimpleNamespace(buoyancy_modules=SimpleNamespace(
             start_arc_length=start, end_arc_length=end, spacing=spacing)),
-        get_total_pipeline_length=lambda: 10.0,
+        pipeline=SimpleNamespace(segments=[SimpleNamespace(length=10.0)]),
     )
-    positions = ProjectInputSpec.get_buoyancy_module_positions(spec)
+    if start >= end:
+        with pytest.raises(ValueError, match="buoyancy zone"):
+            spec.get_buoyancy_module_positions()
+        return
+    positions = spec.get_buoyancy_module_positions()
     assert positions == [round(start + i * spacing, 6) for i in range(count)]
 
 

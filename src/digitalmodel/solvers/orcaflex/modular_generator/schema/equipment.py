@@ -436,7 +436,7 @@ class Stinger(BaseModel):
         return self
 
 
-class Tensioner(BaseModel, validate_assignment=True):
+class Tensioner(BaseModel):
     """Tensioner configuration for S-lay pipeline installation.
 
     ``capacity_kn`` is checked against ``tension_value`` when a model is
