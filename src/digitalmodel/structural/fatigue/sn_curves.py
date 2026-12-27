@@ -935,20 +935,28 @@ class MeanStressCorrection:
         ultimate_strength : float
             Ultimate tensile strength
         gamma : float, default=0.5
-            Walker exponent
+            Walker exponent, a finite real number in [0, 1]
 
         Returns
         -------
         float
-            Equivalent fully reversed stress amplitude
+            Equivalent fully reversed stress amplitude,
+            ``Smax ** (1 - gamma) * Sa ** gamma`` with ``Smax = Sa + Sm``.
+            At ``gamma = 0`` this is ``Smax`` for every amplitude, including
+            zero. A cycle with ``Smax <= 0`` returns ``Sa`` unchanged.
         """
         stress_amplitude, mean_stress, _ = _correction_inputs(
             stress_amplitude, mean_stress, ultimate_strength
         )
-        gamma = _scalar("gamma", gamma)
+        gamma = _scalar("gamma", gamma, lambda name, value: validate.in_range(name, value, 0, 1))
         stress_max = stress_amplitude + mean_stress
-        if stress_amplitude == 0 or stress_max <= 0:
+        if stress_max <= 0:
             return stress_amplitude
+        # Sa ** 0 is 1 in the limit Sa -> 0+, so gamma = 0 keeps Smax.
+        if gamma == 0:
+            return stress_max
+        if stress_amplitude == 0:
+            return 0.0
         # Sa / Smax avoids cancellation in 1 - Sm / Smax for small amplitudes.
         return stress_amplitude * (stress_amplitude / stress_max) ** (gamma - 1)
 

@@ -88,6 +88,20 @@ def test_walker_half_exponent(amplitude, mean):
     assert MeanStressCorrection.walker(amplitude, mean, 400) == pytest.approx(expected, rel=1e-13, abs=0)
 
 
+@pytest.mark.parametrize("amplitude", [0, 1e-6, np.int32(0), 50])
+def test_walker_zero_exponent_returns_maximum_stress(amplitude):
+    # At gamma = 0, Smax ** 1 * Sa ** 0 = Smax = Sa + 100 MPa, also as Sa -> 0+.
+    result = MeanStressCorrection.walker(amplitude, 100, 400, gamma=0)
+    assert result == pytest.approx(float(amplitude) + 100, rel=1e-15, abs=0)
+
+
+@pytest.mark.parametrize("gamma", [-0.1, 1.5, math.nan, math.inf, None, np.bool_(True),
+                                   np.timedelta64(1, "s"), 1j, "0.5"])
+def test_walker_exponent_outside_zero_to_one_is_refused(gamma):
+    with pytest.raises(ValueError, match="gamma"):
+        MeanStressCorrection.walker(0, 100, 400, gamma=gamma)
+
+
 def test_thickness_inputs():
     with pytest.raises(ValueError, match="thickness"):
         get_dnv_curve("D", thickness=True)
