@@ -10635,7 +10635,7 @@ families:
     signals: *aa78a02b006
     relation: independent
     module: hydrodynamics/aqwa
-    file_sha256: cf9c087e915b6f16342287433d77f3a5ce635b11c780826c104b186ef54124df
+    file_sha256: 0cd47b0b00fc02cbd53eee1c913e72da222ee4ac51510d20d7f376b7a96ac99d
     defects:
     - issue: 2107
       affected: not_checked
@@ -10649,7 +10649,7 @@ families:
     signals: *aa78a02b006
     relation: independent
     module: hydrodynamics/aqwa
-    file_sha256: cf9c087e915b6f16342287433d77f3a5ce635b11c780826c104b186ef54124df
+    file_sha256: 0cd47b0b00fc02cbd53eee1c913e72da222ee4ac51510d20d7f376b7a96ac99d
     defects:
     - issue: 2107
       affected: not_checked
@@ -10663,7 +10663,7 @@ families:
     signals: *aa78a02b006
     relation: independent
     module: hydrodynamics/aqwa
-    file_sha256: cf9c087e915b6f16342287433d77f3a5ce635b11c780826c104b186ef54124df
+    file_sha256: 0cd47b0b00fc02cbd53eee1c913e72da222ee4ac51510d20d7f376b7a96ac99d
     defects:
     - issue: 2107
       affected: not_checked
@@ -10671,17 +10671,17 @@ families:
     body_sha256: 6b209a706890dbf6d7f136eb811e23540c85a3e0ddcd1dddc794d4d70e04cb50
   - path: *aee1a92189f
     symbol: AqwaRAOs.get_raos_by_cfg
-    line: 681
+    line: 672
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: hydrodynamics/aqwa
-    file_sha256: cf9c087e915b6f16342287433d77f3a5ce635b11c780826c104b186ef54124df
+    file_sha256: 0cd47b0b00fc02cbd53eee1c913e72da222ee4ac51510d20d7f376b7a96ac99d
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_raos.py:L681-L728'
+      evidence: 'src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_raos.py:L672-L719'
     body_sha256: 68bf1773b25b60f0256032daf2af39897992925ffaf997c8797ed696824f568a
   - path: &ab310ca4651 src/digitalmodel/hydrodynamics/aqwa/aqwa_cli.py
     symbol: create_parser
@@ -10691,7 +10691,7 @@ families:
     signals: *a721041d87f
     relation: independent
     module: hydrodynamics/aqwa
-    file_sha256: 41bd486eb7e5a8bc4629bf96af34181a3af14e516960e88ed9e80ace32c55eb9
+    file_sha256: fa9fcce015e97839312bb437ac0b6dc389100d95b5ed4a0551940ecb32f4aa09
     defects:
     - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/aqwa/aqwa_cli.py:L16-L81'}
     body_sha256: 674bcaa537ee2441f3b55f5dbc22087c5206826f3dc220bbd1cc20f5c5eabe55
@@ -10703,52 +10703,52 @@ families:
     signals: *a84c9fb2c69
     relation: independent
     module: hydrodynamics/aqwa
-    file_sha256: 41bd486eb7e5a8bc4629bf96af34181a3af14e516960e88ed9e80ace32c55eb9
+    file_sha256: fa9fcce015e97839312bb437ac0b6dc389100d95b5ed4a0551940ecb32f4aa09
     defects:
     - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/aqwa/aqwa_cli.py:L84-L119'}
     body_sha256: de0d786ce7a95c2e93c59d02a0651d105d501f5024f0f1339c2cfb46d5a7307e
   - path: &a087be5c42d src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py
     symbol: &aee23c14ae9 AqwaReader.get_change_of_data_result_group
-    line: 195
+    line: 196
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: hydrodynamics/aqwa
-    file_sha256: dd4e4d0251e51bde11f051636f13677e4a2ac48828997261b5087e6a6f63deb1
+    file_sha256: 1a41d10cf11cf2d5f4e4b857ccda5471739eb1050c8499669dc5f5aa088300c7
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py:L195-L252'
-    body_sha256: bb41bc9e6bcb6f4887268623d37d1957de5f8cfee0edf6aa89a7bfa85a7dfccb
+      evidence: 'src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py:L196-L253'
+    body_sha256: 9a235cc8bf241c2ea6976bb118bd41e955cac63d2fcd345f8585767a7e38af08
   - path: *a087be5c42d
     symbol: &a9b03ad1dbd AqwaReader.get_property_args_array
-    line: 301
+    line: 303
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: hydrodynamics/aqwa
-    file_sha256: dd4e4d0251e51bde11f051636f13677e4a2ac48828997261b5087e6a6f63deb1
+    file_sha256: 1a41d10cf11cf2d5f4e4b857ccda5471739eb1050c8499669dc5f5aa088300c7
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py:L301-L317'
+      evidence: 'src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py:L303-L319'
     body_sha256: e9f6b167ffd23b31a02daa70e4977e4bfdbff5d7146637d67d0a7ecf931239e9
   - path: src/digitalmodel/hydrodynamics/aqwa/viscous_damping_determination.py
     symbol: ViscousDampingDetermination._process_case
-    line: 181
+    line: 184
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: hydrodynamics/aqwa
-    file_sha256: 1fe7bbfd4bd0d583b529d28ccc2c10015f8dba342eb6f5e0a7c2cb29c863fd4f
+    file_sha256: 0345a0d815f88a4aa0549dcbd5c9aae4493bf1c62f6e805afbbf16d63d36eea2
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/aqwa/viscous_damping_determination.py:L181-L340'
-    body_sha256: 1bb770f4c02ee24b0807046f24a575a13702ade9e13f4698df19fa3feecf72a9
+      evidence: 'src/digitalmodel/hydrodynamics/aqwa/viscous_damping_determination.py:L184-L349'
+    body_sha256: a8de9dd30caeeb9f0f3ea535363a01d08932dee92ff0c98c94904b3e0cd0fe09
   - path: src/digitalmodel/hydrodynamics/bemrosetta/__init__.py
     symbol: get_module_info
     line: 149
@@ -14268,92 +14268,92 @@ families:
     body_sha256: 7eb34eef000f45b76b1178c652ece89f416570b77eeeb8f76ae33c42d335d148
   - path: &a504f56c9e4 src/digitalmodel/hydrodynamics/wave_spectra.py
     symbol: &a42f397b3f1 WaveSpectra._normalize_to_significant_height
-    line: 184
+    line: 186
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: &acd5d7e5149 hydrodynamics/wave_spectra.py
-    file_sha256: 7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086
+    file_sha256: ba7cbf1e2ec7ccc1ac45664ec3313d75852cd1e95093361f55bdb11408fe4c5e
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L184-L211'
-    body_sha256: d995fe9a65a0683a71ec43757bc3024ca21509dbf142338e3a641d5bc0556e95
+      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L186-L213'
+    body_sha256: 8deaedc4b553ffcab4e91082602717f04ec04bbcf6f96b3d72b5607f9de9556b
   - path: *a504f56c9e4
     symbol: WaveSpectra.jonswap
-    line: 213
+    line: 215
     kind: function
     what: *a28b9c3911c
     signals: &abc3c78ebae [*a59814e705b, *af44e5a5512, *a60e376e5f7]
     relation: independent
     module: *acd5d7e5149
-    file_sha256: 7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086
+    file_sha256: ba7cbf1e2ec7ccc1ac45664ec3313d75852cd1e95093361f55bdb11408fe4c5e
     defects:
     - issue: 2543
       affected: 'no'
-      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L213-L276'
+      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L215-L278'
     delegates_to: &a6b5956b828
     - {path: *a504f56c9e4, symbol: *a42f397b3f1}
     body_sha256: 2f712d638928da0833342fa1d9517f3b810fc350d078d50e1041bde82a3ab4b6
   - path: *a504f56c9e4
     symbol: &a144aa6542e WaveSpectra.pierson_moskowitz
-    line: 278
+    line: 280
     kind: function
     what: *a28b9c3911c
     signals: *a653af6d17d
     relation: independent
     module: *acd5d7e5149
-    file_sha256: 7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086
+    file_sha256: ba7cbf1e2ec7ccc1ac45664ec3313d75852cd1e95093361f55bdb11408fe4c5e
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L278-L330'
+      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L280-L332'
     delegates_to: *a6b5956b828
     body_sha256: c1a6d7299dae3e8b65121c2de9a59b8006b23299381e9d9ba944657088394af0
   - path: *a504f56c9e4
     symbol: &a84af9b2d26 WaveSpectra.bretschneider
-    line: 332
+    line: 334
     kind: function
     what: *a28b9c3911c
     signals: *a653af6d17d
     relation: independent
     module: *acd5d7e5149
-    file_sha256: 7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086
+    file_sha256: ba7cbf1e2ec7ccc1ac45664ec3313d75852cd1e95093361f55bdb11408fe4c5e
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L332-L380'
+      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L334-L382'
     delegates_to: *a6b5956b828
     body_sha256: 26cb3bd8ad01bb163dd9d82214bf8344ea65eb020379e61dc4131494e9390545
   - path: *a504f56c9e4
     symbol: WaveSpectra.issc
-    line: 382
+    line: 384
     kind: function
     what: *a28b9c3911c
     signals: *a653af6d17d
     relation: independent
     module: *acd5d7e5149
-    file_sha256: 7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086
+    file_sha256: ba7cbf1e2ec7ccc1ac45664ec3313d75852cd1e95093361f55bdb11408fe4c5e
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L382-L431'
+      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L384-L433'
     delegates_to: *a6b5956b828
     body_sha256: 20210f288fc92e783d0e4aaeb47dd06e7078d1fc4c4d9cb3d9c79848e8c620e1
   - path: *a504f56c9e4
     symbol: WaveSpectra.generate_spectrum
-    line: 433
+    line: 435
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: wrapper
     module: *acd5d7e5149
-    file_sha256: 7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086
+    file_sha256: ba7cbf1e2ec7ccc1ac45664ec3313d75852cd1e95093361f55bdb11408fe4c5e
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L433-L480'
+      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L435-L482'
     delegates_to:
     - {path: *a504f56c9e4, symbol: *a84af9b2d26}
     - {path: *a504f56c9e4, symbol: WaveSpectra.issc}
@@ -14362,45 +14362,45 @@ families:
     body_sha256: 7268f3f6c3b22a730a459651769d9eeafb67f160defc263450f2a0660f251669
   - path: *a504f56c9e4
     symbol: WaveSpectra.significant_height_from_spectrum
-    line: 535
+    line: 542
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: *acd5d7e5149
-    file_sha256: 7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086
+    file_sha256: ba7cbf1e2ec7ccc1ac45664ec3313d75852cd1e95093361f55bdb11408fe4c5e
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L535-L553'
+      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L542-L560'
     body_sha256: e699232217c6bd07556e1ae6b7459a47c5ab92f6985e2eb71480a2ef6cb95e1d
   - path: *a504f56c9e4
     symbol: WaveSpectra.zero_crossing_period_from_spectrum
-    line: 555
+    line: 562
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: *acd5d7e5149
-    file_sha256: 7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086
+    file_sha256: ba7cbf1e2ec7ccc1ac45664ec3313d75852cd1e95093361f55bdb11408fe4c5e
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L555-L575'
+      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L562-L582'
     body_sha256: 667a7ea5ef36c89ee3e1dcb8f25ecbcfc8adeca297834e6fc12448f5a8045626
   - path: *a504f56c9e4
     symbol: WaveSpectra.spectrum_statistics
-    line: 629
+    line: 636
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: *acd5d7e5149
-    file_sha256: 7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086
+    file_sha256: ba7cbf1e2ec7ccc1ac45664ec3313d75852cd1e95093361f55bdb11408fe4c5e
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L629-L678'
+      evidence: 'src/digitalmodel/hydrodynamics/wave_spectra.py:L636-L685'
     body_sha256: 9d51c964c90402993645dc7aec8415ae9311af497217149ec5bd6993dd80ec1e
   - path: &a2174ebdc7c src/digitalmodel/hydrodynamics/wave_spectrum/workflow.py
     symbol: router
@@ -25310,13 +25310,13 @@ families:
     body_sha256: 037671be42ab94f75e09693c49be1fa51b11725e324287fd5f8a94648a131a2e
   - path: *a087be5c42d
     symbol: &a9e9e934893 AqwaReader.get_result_group
-    line: 134
+    line: 135
     kind: function
     what: *a5d0238fa9b
     signals: *a53b704c3ea
     relation: independent
     module: hydrodynamics/aqwa
-    file_sha256: dd4e4d0251e51bde11f051636f13677e4a2ac48828997261b5087e6a6f63deb1
+    file_sha256: 1a41d10cf11cf2d5f4e4b857ccda5471739eb1050c8499669dc5f5aa088300c7
     body_sha256: c7c2f6f5707427132fb13a1c9cf7d009fa50f4b27f4fdca24461cd99fd2b53f6
   - path: &ad0a91d23f2 src/digitalmodel/hydrodynamics/aqwa/aqwa_utilities.py
     symbol: &a15162970c8 AqwaUtilities.run_aqwa_analysis_as_subprocess
@@ -29954,37 +29954,37 @@ rejected_candidates:
   families: *a4e9ab42df0
 - path: *aee1a92189f
   symbol: AqwaRAOs.get_damping_values
-  line: 528
+  line: 519
   reason: *a0957e52299
   families: [*a453a1f09d6]
 - path: *aee1a92189f
   symbol: AqwaRAOs.plot_raos_by_cfg
-  line: 743
+  line: 734
   reason: *a0957e52299
   families: *acfbf4d8720
 - path: &a376d17dac6 src/digitalmodel/hydrodynamics/aqwa/aqwa_dat_files.py
   symbol: AqwaDATFiles.get_dc_header
-  line: 118
+  line: 120
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *a376d17dac6
   symbol: AqwaDATFiles.get_dc_footer
-  line: 133
+  line: 135
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *a376d17dac6
   symbol: AqwaDATFiles.validate_ldrg_option
-  line: 552
+  line: 567
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *a376d17dac6
   symbol: AqwaDATFiles.validate_cog_element
-  line: 561
+  line: 576
   reason: *a0957e52299
   families: [*a7fa80f5c67]
 - path: *a376d17dac6
   symbol: AqwaDATFiles._read_decks_from_file
-  line: 578
+  line: 593
   reason: *a0957e52299
   families: [*a4a6997f7bf]
 - path: &a990e15beba src/digitalmodel/hydrodynamics/aqwa/aqwa_post_process.py
@@ -29999,32 +29999,32 @@ rejected_candidates:
   families: [*ada1ca9f368]
 - path: *a087be5c42d
   symbol: AqwaReader.router
-  line: 49
+  line: 50
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *a087be5c42d
   symbol: AqwaReader.get_result_groups
-  line: 124
+  line: 125
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *a087be5c42d
   symbol: *a9e9e934893
-  line: 134
+  line: 135
   reason: *a0957e52299
   families: [*a4a6997f7bf, *a453a1f09d6]
 - path: *a087be5c42d
   symbol: *aee23c14ae9
-  line: 195
+  line: 196
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *a087be5c42d
   symbol: AqwaReader.get_args_for_data
-  line: 254
+  line: 255
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *a087be5c42d
   symbol: *a9b03ad1dbd
-  line: 301
+  line: 303
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: &ab52681d83e src/digitalmodel/hydrodynamics/aqwa/aqwa_router.py
@@ -30117,17 +30117,17 @@ rejected_candidates:
   families: [*a4a6997f7bf]
 - path: *a421837efec
   symbol: *aa3681d3528
-  line: 387
+  line: 352
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *a421837efec
   symbol: *a665e1682fc
-  line: 390
+  line: 355
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
 - path: *a421837efec
   symbol: AqwaUserForceServer.Run
-  line: 436
+  line: 401
   reason: *a0957e52299
   families: [*a4a6997f7bf]
 - path: *a3f454f195f
@@ -30865,7 +30865,7 @@ rejected_candidates:
   families: [wave-spectra]
 - path: *a504f56c9e4
   symbol: WaveSpectra.peak_frequency_from_spectrum
-  line: 611
+  line: 618
   reason: *a0957e52299
   families: [wave-spectra]
 - path: *a2174ebdc7c
@@ -40074,7 +40074,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a376d17dac6
   symbol: AqwaDATFiles
-  line: 82
+  line: 84
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -40109,7 +40109,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a087be5c42d
   symbol: AqwaReader
-  line: 26
+  line: 27
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -40165,7 +40165,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/aqwa/composition_evidence.py
   symbol: aqwa_generated_lids
-  line: 96
+  line: 98
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -40186,7 +40186,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a421837efec
   symbol: AqwaUserForceServer
-  line: 386
+  line: 351
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -44001,7 +44001,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a376d17dac6
   symbol: AqwaDATFiles.validate_ldrg_option
-  line: 552
+  line: 567
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -44022,7 +44022,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/aqwa/composition_evidence.py
   symbol: aqwa_generated_lids
-  line: 96
+  line: 98
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -44050,21 +44050,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/aqwa/qa_gates.py
   symbol: validate_signature
-  line: 88
+  line: 89
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/aqwa/qa_gates.py
   symbol: validate_report_gates
-  line: 112
+  line: 113
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/aqwa/viscous_damping_determination.py
   symbol: ViscousDampingDetermination._validate_frequency_alignment
-  line: 379
+  line: 388
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -44981,7 +44981,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/wang_passing_ship.py
   symbol: _validate_scalars
-  line: 234
+  line: 237
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -49825,14 +49825,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a504f56c9e4
   symbol: WaveSpectra.spectral_moment
-  line: 482
+  line: 484
   families:
   - wave-spectra
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a504f56c9e4
   symbol: WaveSpectra.energy_period_from_spectrum
-  line: 577
+  line: 584
   families:
   - wave-spectra
   disposition: needs_review
@@ -54585,7 +54585,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a376d17dac6
   symbol: AqwaDATFiles
-  line: 82
+  line: 84
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -54613,7 +54613,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a087be5c42d
   symbol: AqwaReader
-  line: 26
+  line: 27
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -54662,7 +54662,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/aqwa/composition_evidence.py
   symbol: aqwa_generated_lids
-  line: 96
+  line: 98
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -54683,21 +54683,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a421837efec
   symbol: AqwaUserForceServer
-  line: 386
+  line: 351
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/aqwa/viscous_damping_determination.py
   symbol: ViscousDampingDetermination._resolve_file_pairs
-  line: 121
+  line: 124
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/aqwa/viscous_damping_determination.py
   symbol: ViscousDampingDetermination._resolve_hydro_property
-  line: 342
+  line: 351
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -58673,7 +58673,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: scripts/reports/build_passing_ship_module_report.py
   symbol: calculate.forces
-  line: 162
+  line: 166
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -59289,7 +59289,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a83d7f00dd6
   symbol: AqwaEFServer.get_ramp_force
-  line: 348
+  line: 347
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -59310,35 +59310,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a421837efec
   symbol: ForceTorque
-  line: 300
+  line: 279
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a421837efec
   symbol: Analysis.ApplyForceOnStructureAtPoint
-  line: 371
+  line: 335
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a421837efec
   symbol: AqwaUserForceServer
-  line: 386
+  line: 351
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a421837efec
   symbol: BlankForceAddMass
-  line: 479
+  line: 444
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a421837efec
   symbol: BlankForce
-  line: 580
+  line: 545
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -59695,21 +59695,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/wang_passing_ship.py
   symbol: WangForceResult
-  line: 138
+  line: 141
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/wang_passing_ship.py
   symbol: wang_passing_forces
-  line: 411
+  line: 422
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/wang_passing_ship.py
   symbol: wang_forces_scalar
-  line: 543
+  line: 554
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
