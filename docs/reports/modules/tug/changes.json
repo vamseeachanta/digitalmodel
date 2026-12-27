@@ -13,5 +13,10 @@
     "change": "Rebinds the reviewed source revision to main commit bc9fc2b9 (the squash merge of #7185), which holds the bound source bytes. The earlier revision 47d2da49 is not a commit of main (#8532). No reported value changes.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "Refresh the source record after marking the ROM bollard pull basis as assumed in the package overview. The worked results are unchanged.",
+    "date": "2026-12-26",
+    "revision": "D"
   }
 ]

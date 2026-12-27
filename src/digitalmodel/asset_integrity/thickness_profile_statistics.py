@@ -62,6 +62,8 @@ class ThicknessStatistics:
 
 def sample_thickness_statistics(inputs: ThicknessReadings) -> ThicknessStatistics:
     """Reduce a profile using existing grid reductions and sample statistics."""
+    if not isinstance(inputs, ThicknessReadings):
+        raise ValueError('inputs must be a ThicknessReadings profile')
     inch_values = ureg.Quantity(inputs.thicknesses_m, 'm').to('inch').magnitude
     frame = pd.DataFrame(inch_values)
     minimum = ureg.Quantity(GridParser.min_thickness(frame), 'inch').to('m').magnitude

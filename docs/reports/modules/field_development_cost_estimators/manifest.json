@@ -1,0 +1,20 @@
+{
+  "artifacts": {
+    "README.md": "0b0bc687d1416c1343c7d5f46a0340de99f7fffb8df9b1376f4fc229af844b2a",
+    "changes.json": "611f85f63d6ae529a3d08cbf893d62260b1499f604ab5816177993be0dc552b7",
+    "index.html": "87c157a7cee34efce5b5427c8d719385ef38d02d1dad4de59e922954db877293",
+    "results.json": "15515e4fe6fffc0f3bff890456eb4140199e83f8efeda84d43b86cdc0792c63e"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_field_development_cost_estimators_module_report.py": "66ccd429f604f8aba182cd6ddaba7bbed20eee2e47459121cf47a0809a0c53ac",
+    "src/digitalmodel/field_development/_money_year.py": "f1629ae952fe5ca1e7a73fd2e5b3e69c82621f73aa934492facc24214d8d330d",
+    "src/digitalmodel/field_development/capex_estimator.py": "ed0bff55177e0a5e6d33ac629384f9f1af125a0e7a1e913bbc81e1f0bcf35ff5",
+    "src/digitalmodel/field_development/opex_estimator.py": "76a4aac1aceb36e2fc1a2cb9f992ad634a13c863e970bc315ae0025c27b35288",
+    "tests/field_development/test_opex_host_type_coercion.py": "1f114244b370f00c97a1dc36ba313dd272ba5027e434325c0a9b9831502fcab2",
+    "tests/reporting/test_field_development_cost_estimators_module_report.py": "b45824b9cf3a6fbefefcc4fa8ff77b77235170766abe0a4603417885b2379565"
+  }
+}

@@ -684,6 +684,9 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
         lower = dict(line, name=KEEL_LOWER_LINE, sections=sections[1:],
                      contents=dict(contents))
         line["sections"] = sections[:1]
+        # Orcina, Object connections: the parent needs torsion to take child moments.
+        stiffness = guide["keel_joint_rotational_stiffness_kn_m_per_rad"]
+        line["include_torsion"] = stiffness > 0.0
         # Upper End B free at the keel point of the straight top-to-wellhead line.
         line["end_b"] = {"type": "free",
                          "position": [offset * zk / length, 0.0, zk - c["water_depth_m"]],
@@ -691,7 +694,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
         lower["end_a"] = {
             "type": "line", "name": "TTR", "position": [0.0, 0.0, 0.0],
             "z_relative_to": "End B", "declination": 0,
-            "bending_stiffness": guide["keel_joint_rotational_stiffness_kn_m_per_rad"]}
+            "bending_stiffness": stiffness}
         lines.append(lower)
     return {
         "metadata": {"name": case["case_id"],

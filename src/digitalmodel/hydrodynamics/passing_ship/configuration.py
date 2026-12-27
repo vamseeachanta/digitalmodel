@@ -12,12 +12,23 @@ import re
 import ast
 import operator
 from pathlib import Path
-from typing import Dict, Any, Optional, List, Union, Tuple
+from typing import Literal, Dict, Any, Optional, List, Union, Tuple
 from pydantic import BaseModel, Field, field_validator, model_validator
 import numpy as np
 
+from .input_schemas import EnvironmentSpec
 
-class VesselConfig(BaseModel):
+
+class _NumericConfig(BaseModel):
+    @field_validator("*", mode="before")
+    @classmethod
+    def reject_boolean_numbers(cls, value, info):
+        if info.field_name != "accept_placeholder_depth_factor" and isinstance(value, (bool, np.bool_)):
+            raise ValueError(f"{info.field_name} cannot be a boolean")
+        return value
+
+
+class VesselConfig(_NumericConfig):
     """Configuration for vessel dimensions and properties."""
     
     length: float = Field(..., gt=0, description="Vessel length [m]")
@@ -41,13 +52,18 @@ class VesselConfig(BaseModel):
     model_config = {"validate_assignment": True}
 
 
-class EnvironmentalConfig(BaseModel):
+class EnvironmentalConfig(_NumericConfig):
     """Configuration for environmental conditions."""
     
     water_depth: Optional[float] = Field(None, gt=0, description="Water depth [m], None for infinite")
     water_density: float = Field(1025.0, gt=0, description="Water density [kg/m³]")
     current_velocity: Optional[float] = Field(0.0, ge=0, description="Current velocity [m/s]")
     
+    @field_validator("water_density")
+    @classmethod
+    def check_density(cls, value):
+        return EnvironmentSpec.validate_water_density(value)
+
     @property
     def is_infinite_depth(self) -> bool:
         """Check if infinite depth condition."""
@@ -66,7 +82,7 @@ class EnvironmentalConfig(BaseModel):
     model_config = {"validate_assignment": True}
 
 
-class CalculationConfig(BaseModel):
+class CalculationConfig(_NumericConfig):
     """Configuration for calculation parameters."""
     
     stagger_distance: Optional[float] = Field(None, description="Longitudinal stagger distance [m]")
@@ -130,7 +146,7 @@ class PassingShipConfig(BaseModel):
     passing_vessel: VesselConfig
     environment: EnvironmentalConfig
     calculation: CalculationConfig
-    output_units: str = Field("SI", description="Output unit system (SI/Imperial)")
+    output_units: Literal["SI"] = "SI"
     description: Optional[str] = Field(None, description="Configuration description")
     
     @model_validator(mode='after')
@@ -160,12 +176,16 @@ class YAMLConfigParser:
     def _setup_yaml_constructors(self):
         """Set up custom YAML tag constructors.
 
-        Constructors are registered on SafeLoader so parsing can use
+        Constructors are registered on a parser-local SafeLoader subclass so parsing can use
         yaml.safe-style loading (no arbitrary !!python/object instantiation)
         while still supporting this module's own !var / !eval tags.
         """
-        yaml.add_constructor('!eval', self._eval_constructor, Loader=yaml.SafeLoader)
-        yaml.add_constructor('!var', self._var_constructor, Loader=yaml.SafeLoader)
+        class ConfigLoader(yaml.SafeLoader):
+            pass
+
+        self.loader = ConfigLoader
+        yaml.add_constructor('!eval', self._eval_constructor, Loader=self.loader)
+        yaml.add_constructor('!var', self._var_constructor, Loader=self.loader)
     
     def _eval_constructor(self, loader, node):
         """Evaluate mathematical expressions in YAML."""
@@ -187,7 +207,7 @@ class YAMLConfigParser:
         def replace_var(match):
             var_name = match.group(1)
             if var_name in self.variables:
-                return str(self.variables[var_name])
+                return f"({self.variables[var_name]})"
             raise ValueError(f"Variable '{var_name}' not found")
         
         expression = re.sub(pattern, replace_var, expression)
@@ -242,6 +262,7 @@ class YAMLConfigParser:
     
     def _extract_variables(self, raw_text: str) -> None:
         """Extract variables from YAML text using safe_load (first pass)."""
+        self.variables = {}
         # Strip custom tags so safe_load can parse the variables section
         stripped = re.sub(r'![a-zA-Z_]+\s+', '', raw_text)
         try:
@@ -249,7 +270,7 @@ class YAMLConfigParser:
         except yaml.YAMLError:
             pre_data = None
         if isinstance(pre_data, dict) and 'variables' in pre_data:
-            self.variables = pre_data['variables']
+            self.variables = pre_data['variables'] or {}
 
     def parse_file(self, filepath: str) -> PassingShipConfig:
         """Parse YAML configuration file."""
@@ -260,7 +281,7 @@ class YAMLConfigParser:
         self._extract_variables(raw_text)
 
         # Second pass: full parse with custom tag constructors
-        data = yaml.load(raw_text, Loader=yaml.SafeLoader)
+        data = yaml.load(raw_text, Loader=self.loader)
 
         # Remove variables section from config data
         if isinstance(data, dict) and 'variables' in data:
@@ -275,7 +296,7 @@ class YAMLConfigParser:
         self._extract_variables(yaml_string)
 
         # Second pass: full parse with custom tag constructors
-        data = yaml.load(yaml_string, Loader=yaml.SafeLoader)
+        data = yaml.load(yaml_string, Loader=self.loader)
 
         # Remove variables section from config data
         if isinstance(data, dict) and 'variables' in data:
