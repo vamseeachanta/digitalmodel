@@ -35,7 +35,7 @@ def cases():
 def test_unknown_builder_is_refused(cases, builder_of_case, bad):
     case = copy.deepcopy(cases[builder_of_case])
     case["method"]["builder"] = bad
-    with pytest.raises(ValueError, match=r"builder must be one of \[.iea15., .oc4.\] or None"):
+    with pytest.raises(ValueError, match=r"builder must be one of \[.iea15., .oc4.\], got"):
         to_modular_spec(case)
 
 

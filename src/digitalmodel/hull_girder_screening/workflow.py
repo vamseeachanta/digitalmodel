@@ -102,7 +102,6 @@ Units: t, t/m, t·m (kN·m in the summary via g = 9.81).
 from __future__ import annotations
 
 import csv
-import math
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -132,6 +131,8 @@ from digitalmodel.naval_architecture.hull_girder_screening import (
     utilization_at_frames,
 )
 from digitalmodel.naval_architecture.hull_girder_strength import (
+    S11_EDITION,
+    _s11_scalar,
     wave_length_applicable,
 )
 from digitalmodel.common.limits import within_limit
@@ -292,7 +293,7 @@ def router(cfg: dict) -> dict:
             "rule_block_coefficient": wave.rule_block_coefficient,
             "wave_coefficient": wave.wave_coefficient,
             "applicability_note": wave.applicability_note,
-            "code_reference": "IACS UR S11 (Rev.7, 2010) 2.2.1-2.2.2",
+            "code_reference": f"{S11_EDITION} S11.2.2.1-S11.2.2.2",
         },
         "section_modulus": [
             {**asdict(screen), "check": asdict(screen.check)}
@@ -683,8 +684,8 @@ def _positive_float(source: dict, name: str, label: str | None = None) -> float:
     value = source.get(name)
     if value is None:
         raise ValueError(f"hull_girder_screening {label} is required")
-    value = float(value)
-    if not math.isfinite(value) or value <= 0.0:
+    value = _s11_scalar(label, value)
+    if value <= 0.0:
         raise ValueError(f"hull_girder_screening {label} must be finite and positive")
     return value
 

@@ -56,10 +56,12 @@ OPAQUE_STEPS = {
     "pr-fast": "2fee3f85a8e42315e91c",
     # P51: on each push to main runs fast_gate.py select --pr and run (slow tests kept) as
     # pr-fast does; the report step reads JUnit files and the issue step runs gh only.
+    # Follow-up to #6526: the report skips unreadable JUnit files and caps the list at 200;
+    # the issue step writes a printf fallback body (no test command added).
     # P130 (#6867): the issue step runs scripts/ci/main_red_issue.py, which calls gh only.
     # #8157: an inventory step runs scripts/reporting/capability_report_inventory.py
     # (no pytest) and uploads its output.
-    "main-after-merge": "aeb603ae46e05eb4e968",
+    "main-after-merge": "8947cc5b9d16131f5f02",
     # c131: builds the CI image; runs fast_gate.py select (no pytest) to store parse results.
     "ci-image": "58e08181324e4e04691b",
     # A base change calls both quality-gates.yml and pr-fast.yml.
@@ -82,6 +84,9 @@ OPAQUE_STEPS = {
     "repo-structure": "45b010c487b5fcf76039",
     # #2554: the install step pins pytest, pytest-asyncio and pyyaml; no test command changed.
     "store-data-tests": "8546e02724881d7ca0e6",
+    # #8761: nightly and manual only; `make testmon-check` runs the whole tests/ tree under
+    # testmon as an advisory shadow and uploads .testmondata. It selects no PR test.
+    "testmon-shadow": "c0c996a49d2629be44b8",
     # c131: runs only when a Python file or this workflow changes.
     "text-encoding": "761ba83c82ebfa77f9d9",
     "workflow-automation-tests": "86b7f606943f78d31066",

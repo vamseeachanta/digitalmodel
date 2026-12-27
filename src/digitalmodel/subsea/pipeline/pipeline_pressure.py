@@ -16,8 +16,11 @@ All pressures in MPa; all dimensions in metres (SI throughout).
 from __future__ import annotations
 
 import math
+import sys
 import warnings
 from dataclasses import dataclass
+
+import numpy as np
 
 from digitalmodel.code_checks.dnv_os_f101 import PropagationValidityWarning
 from digitalmodel.common.limits import within_limit
@@ -225,18 +228,32 @@ def _validate_sizing_allowances(
     corrosion_error = "t_corr (corrosion_allowance_m) must be finite and >= 0"
     tolerance_error = "fab_tol_pct must be finite and satisfy 0 <= fab_tol_pct < 100"
     try:
-        t_corr = float(t_corr)
+        # Configuration files also allow numeric strings. Bare float()
+        # accepts booleans and can discard a NumPy scalar's imaginary part.
+        t_corr = float(t_corr) if isinstance(t_corr, str) else _v.real("t_corr", t_corr)
     except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(corrosion_error) from exc
     if not math.isfinite(t_corr) or t_corr < 0.0:
         raise ValueError(corrosion_error)
     try:
-        fab_tol_pct = float(fab_tol_pct)
+        fab_tol_pct = (
+            float(fab_tol_pct) if isinstance(fab_tol_pct, str)
+            else _v.real("fab_tol_pct", fab_tol_pct)
+        )
     except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(tolerance_error) from exc
     if not math.isfinite(fab_tol_pct) or not 0.0 <= fab_tol_pct < 100.0:
         raise ValueError(tolerance_error)
     return t_corr, fab_tol_pct
+
+
+def _remaining_fraction(tol_pct: float) -> float:
+    """Fraction of nominal wall left by a validated fabrication tolerance."""
+    # Above 50%, subtraction is exact (Sterbenz). Dividing first loses
+    # 21.875% of the remaining fraction at the last float below 100%.
+    if tol_pct > 50.0:
+        return (100.0 - tol_pct) / 100.0
+    return 1.0 - tol_pct / 100.0
 
 
 # ---------------------------------------------------------------------------
@@ -321,7 +338,7 @@ def dnv_wall_thickness(
             t_bare = D * (p_req / (k + p_req))
     # Invert t1 = t * (1 - fab_tol_pct/100) - t_corr (as in dnv_burst_resistance):
     # the mill tolerance applies to the whole nominal wall, corrosion allowance included.
-    t_min = (t_bare + t_corr) / (1.0 - fab_tol_pct / 100.0)
+    t_min = (t_bare + t_corr) / _remaining_fraction(fab_tol_pct)
     # The checking functions refuse t_nom >= D/2; no hollow pipe meets the criterion.
     # A nonfinite wall is refused too, never returned, and so is a positive
     # demand whose wall underflowed to zero.
@@ -348,9 +365,53 @@ def _characteristic_burst_strength(
     mat: PipeMaterial, temp_derating: float = 0.0,
 ) -> float:
     """f_cb = min(f_y, f_u / 1.15), f_y = (SMYS - f_temp) alpha_U, f_u = (SMTS - f_temp) alpha_U."""
-    f_y = (mat.SMYS - temp_derating) * ALPHA_U
-    f_u = (mat.SMTS - temp_derating) * ALPHA_U
+    f_y = (float(mat.SMYS) - temp_derating) * ALPHA_U
+    f_u = (float(mat.SMTS) - temp_derating) * ALPHA_U
     return min(f_y, f_u / 1.15)
+
+
+# A remaining wall below this many times its first-order rounding bound is
+# rounding noise, not steel. The bound (see _t1_rounding_bound) already takes
+# a full eps per rounding, about twice the half-ulp worst case; 8 is a margin.
+_CANCEL_ULPS = 8.0
+
+
+def _representation_eps(value: object) -> float:
+    """Relative rounding allowance for a validated operand, including subnormals."""
+    dtype = getattr(value, "dtype", None)
+    if isinstance(value, int) or (dtype is not None and dtype.kind in "iu"):
+        return 0.0
+    magnitude = abs(float(value))
+    if not magnitude:
+        return 0.0
+    # Below the smallest normal value the spacing is constant. Relative
+    # epsilon alone would understate the error of a small corrosion allowance.
+    info = np.finfo(dtype if dtype is not None and dtype.kind == "f" else float)
+    return max(sys.float_info.epsilon, float(info.eps), float(info.smallest_subnormal) / magnitude)
+
+
+def _t1_rounding_bound(
+    t_nom: float, tol_frac: float, t_corr: float,
+    eps_t: float, eps_tol: float, eps_corr: float,
+) -> float:
+    """First-order bound on the error of t1 = t*(1 - tol/100) - t_corr in float64.
+
+    Each operand's representation error is scaled by its own share of the
+    subtraction, so an exact operand (an integer, or zero) adds nothing::
+
+        a = tol/100        |da| <= a (eps_tol + eps)
+        f = 1 - a          |df| <= |da| + eps f
+        t f                |d|  <= t |df| + t f (eps_t + eps)
+        t f - t_corr       |d|  += t_corr eps_corr  (the difference itself is
+                                    exact near cancellation, Sterbenz)
+
+    Above 50%, _remaining_fraction subtracts exactly before dividing.
+    The same bound covers the input error a eps_tol and division error eps f.
+    """
+    eps = sys.float_info.epsilon
+    f = 1.0 - tol_frac
+    df = tol_frac * (eps_tol + eps) + eps * f
+    return t_nom * df + t_nom * f * (eps_t + eps) + t_corr * eps_corr
 
 
 def dnv_burst_resistance(
@@ -387,23 +448,40 @@ def dnv_burst_resistance(
         Burst resistance p_b [MPa].
 
     Raises:
-        ValueError: If the wall t1 left after the deductions is not positive.
+        ValueError: If the remaining wall is consumed or within the rounding
+            margin, or de-rating or arithmetic leaves no positive finite resistance.
     """
-    positive("D", D)
-    positive("t_nom", t_nom)
-    if 2.0 * t_nom >= D:
+    D = positive("D", D)
+    t_nom_f = positive("t_nom", t_nom)
+    if 2.0 * t_nom_f >= D:
         raise ValueError(f"t_nom ({t_nom}) must be < D/2 ({D / 2.0})")
-    non_negative("temp_derating", temp_derating)
+    temp_derating = non_negative("temp_derating", temp_derating)
+    if temp_derating >= float(mat.SMYS):
+        raise ValueError("temp_derating must be less than SMYS")
+    raw_corr, raw_tol = t_corr, t_fab_neg
     t_corr, t_fab_neg = _validate_sizing_allowances(t_corr, t_fab_neg)
     f_cb = _characteristic_burst_strength(mat, temp_derating)
-    t1 = t_nom * (1.0 - t_fab_neg / 100.0) - t_corr
-    if not t1 > 0.0:
-        # Issue #6187: a consumed wall gave a negative p_b and MAOP.
+    t1 = t_nom_f * _remaining_fraction(t_fab_neg) - t_corr
+    # Issue #6187: a consumed wall gave a negative p_b and MAOP. When the
+    # subtraction nearly cancels, rounding can leave a remainder of a few ulps
+    # (1.7e-18 m for 15.9 mm, 12.5 %, 13.9125 mm), so trust the sign above the
+    # rounding bound of its operands. Exact zero allowances add no noise. With
+    # no corrosion the true t1 = t*(1 - tol/100) is positive for any accepted
+    # tol < 100, so its sign is certain and any positive t1 stands.
+    t1_noise = 0.0
+    if t_corr > 0.0:
+        t1_noise = _CANCEL_ULPS * _t1_rounding_bound(
+            t_nom_f, t_fab_neg / 100.0, t_corr, _representation_eps(t_nom),
+            _representation_eps(raw_tol), _representation_eps(raw_corr),
+        )
+    if not t1 > t1_noise:
         raise ValueError(
             f"wall after deductions t1 = t_nom*(1 - t_fab_neg/100) - t_corr must be > 0, "
-            f"got t1={t1} (t_nom={t_nom}, t_fab_neg={t_fab_neg}, t_corr={t_corr})"
+            f"got t1={t1}, rounding margin {t1_noise:.3g} m "
+            f"(t_nom={t_nom}, t_fab_neg={t_fab_neg}, t_corr={t_corr})"
         )
-    return 2.0 * t1 / (D - t1) * f_cb * 2.0 / math.sqrt(3.0)
+    p_b = 2.0 * t1 / (D - t1) * f_cb * 2.0 / math.sqrt(3.0)
+    return positive("burst resistance", p_b)
 
 
 # ---------------------------------------------------------------------------
@@ -555,7 +633,8 @@ def dnv_maop(
         MAOP [MPa].
 
     Raises:
-        ValueError: If safety_class is invalid.
+        ValueError: If safety_class is invalid, or the wall t1 left after the
+            deductions is consumed (see :func:`dnv_burst_resistance`).
     """
     _validate_safety_class(safety_class)
     gsc = dnv_containment_resistance_factor(safety_class)

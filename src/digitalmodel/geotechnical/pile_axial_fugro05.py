@@ -36,7 +36,7 @@ import numpy as np
 from digitalmodel.common.validate import (
     finite_values, in_range, non_negative, non_negative_values, positive)
 from digitalmodel.geotechnical.pile_axial_uwa05 import (
-    _mean_qc, _shaft_grid, _trapezoid)
+    SHAFT_GRID_LIMIT, _mean_qc, _shaft_grid, _trapezoid)
 
 SOURCE = ("Fugro-05, Kolk, Baaijens and Senders (2005), as restated in Prendergast, Gandina "
           "and Gavin (2020), Energies 13, 3128, Sec. 2.3, Eqs. 6-8 (shaft) and 13 (base)")
@@ -46,7 +46,8 @@ LIMITS = ("siliceous sand, driven piles; the method's own calibration range appl
           "qc,avg is the mean qc within 1.5 D of the tip, not an averaging rule from the "
           "method",
           "base on the unplugged area ratio Ar = 1 - (Di/D)^2; no plugged variant",
-          "tension: no base resistance; pile and plug weight not added")
+          "tension: no base resistance; pile and plug weight not added",
+          SHAFT_GRID_LIMIT)
 
 
 @dataclass(frozen=True)

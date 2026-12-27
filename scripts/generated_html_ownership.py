@@ -81,6 +81,13 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_offshore_container_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_structural_analysis_buckling_module_report.py": (
+        "renders the structural_analysis buckling analysis under "
+        "docs/reports/modules/structural_analysis_buckling, not docs/api; it "
+        "matches only through the DNV-RP-C201 PDF link (rules.dnv.com/docs/...); "
+        "tests/reporting/test_structural_analysis_buckling_module_report.py "
+        "verifies byte-identical rebuilds, digest bindings and hand values"
+    ),
     "scripts/reports/build_structural_fe_module_report.py": (
         "renders the structural FE workflow analysis under "
         "docs/reports/modules/structural_fe, not docs/api; "
@@ -241,6 +248,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_on_bottom_stability_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_riser_fatigue_module_report.py": (
+        "renders the riser fatigue touchdown-core analysis under "
+        "docs/reports/modules/riser_fatigue, not docs/api; "
+        "tests/reporting/test_riser_fatigue_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_cathodic_protection_module_report.py": (
         "renders the cathodic protection formula-kernel analysis under "
         "docs/reports/modules/cathodic_protection, not docs/api; "
@@ -343,6 +356,29 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_field_development_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_field_development_cost_estimators_module_report.py": (
+        "renders the field_development CAPEX and OPEX estimator analysis under "
+        "docs/reports/modules/field_development_cost_estimators, not docs/api; "
+        "tests/reporting/test_field_development_cost_estimators_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_depth_workability_module_report.py": (
+        "renders the field_development depth workability analysis under "
+        "docs/reports/modules/field_development_depth_workability, not docs/api; "
+        "tests/reporting/test_field_development_depth_workability_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_economics_module_report.py": (
+        "renders docs/reports/modules/field_development_economics/index.html "
+        "outside docs/api. The economics module report test checks byte reproduction, "
+        "hand calculations and the published NPV and IRR examples."
+    ),
+    "scripts/reports/build_field_development_rig_capability_module_report.py": (
+        "renders the field_development rig capability analysis under "
+        "docs/reports/modules/field_development_rig_capability, not docs/api; "
+        "tests/reporting/test_field_development_rig_capability_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_field_development_timeline_module_report.py": (
         "renders the field_development timeline analysis under "
         "docs/reports/modules/field_development_timeline, not docs/api; "
@@ -439,6 +475,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the BEMRosetta analysis under docs/reports/modules/bemrosetta, "
         "not docs/api; tests/reporting/test_bemrosetta_module_report.py verifies "
         "byte reproduction, digest bindings and independent values"
+    ),
+    "scripts/reports/build_capytaine_module_report.py": (
+        "renders the Capytaine analysis under docs/reports/modules/capytaine, "
+        "not docs/api; tests/reporting/test_capytaine_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_wind_energy_module_report.py": (
         "renders the wind_energy physics-layer analysis under docs/reports/modules/wind_energy, "

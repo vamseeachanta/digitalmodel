@@ -1,1 +1,1 @@
-- `scr_cases.typical_hang_off_angle_screen` flags SCR hang-off angles outside the 8 to 24 deg range that the MMS TA&R project 572 report (2007, page 24 of 98, section 7.2) gives as typical; the Orcina A05 semisubmersible rows (7 deg) lie 1 deg below it (#7289).
+- `scr_cases.typical_hang_off_angle_screen` flags angles outside 8 to 24 deg from vertical. The range and reference axis are assumed pending verification of MMS TA&R project 572, section 7.2. The Orcina A05 semisubmersible rows (7 deg) lie 1 deg below the range (#7289).
