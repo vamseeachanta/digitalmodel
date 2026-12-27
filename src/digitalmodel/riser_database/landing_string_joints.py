@@ -137,6 +137,7 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import replace
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -177,9 +178,6 @@ NOT_ESTABLISHED = (
     "slip crush: the sheets give no slip-crush capacity; it is screened only when the "
     "caller gives the slip length, taper angle and friction coefficient",
     "dynamic heave loads, bending and shoulder separation: not checked",
-    "tool joint torque: screened against the sheet's New-column make-up torque and "
-    "tool-joint torsional yield only; the premium column gives no tool-joint torque "
-    "values, so with condition='premium' the tool-joint torque is not screened",
     "torque loss to wall friction: only evaluated with wall_contact, assuming contact "
     "at the tool-joint radius on a constant-rate path",
     "axial ledger: vertical (no cos(theta) weight component) unless wall_contact sets "
@@ -357,17 +355,8 @@ def tube_von_mises(od_m: float, wall_m: float, *, axial_force_n: float,
             "bore_pa": out["bore"], "outer_pa": out["outer"]}
 
 
-def _tool_joint_torque(row: dict[str, Any], condition: str, torque_n_m: float,
-                       ratio: float) -> dict[str, float | None]:
-    """Tool-joint torque utilisations from the sheet's New column.
-
-    The make-up torque utilisation is |T| / sheet maximum make-up torque; the
-    torsion utilisation is |T| / (ratio x sheet tool-joint torsional yield).
-    The premium column holds no tool-joint torque values, so both are None.
-    """
-    if condition != "new":
-        return {"make_up_torque_max_n_m": None, "tool_joint_torsional_yield_n_m": None,
-                "make_up_torque_utilisation": None, "tool_joint_torsion_utilisation": None}
+def _tool_joint_torque(row: dict[str, Any], torque_n_m: float, ratio: float) -> dict[str, float]:
+    """Torque utilisations against the limits for the selected joint condition."""
     make_up = row["make_up_torque_max_lbf_ft"] * LBF * FT
     tj_torsion = row["tool_joint_torsional_yield_lbf_ft"] * LBF * FT
     t = abs(torque_n_m)
@@ -579,7 +568,7 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
     ``stack`` is a list of (row id, number of joints). ``payload_n`` is an
     effective force (weight in fluid of hanger and completion). ``condition``
     selects the sheet's "new" or "premium" (80 % remaining body wall) tensile
-    yields; weights and volumes are the sheet's single operational column.
+    yields and torque limits. Weights and volumes use the single operational column.
     ``source`` names where the caller's numbers come from; it is required.
     ``surface_torque_n_m`` defaults to zero. The tube von Mises check
     uses local torque after any loss to wall friction.
@@ -713,8 +702,11 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
     t_left = abs(torque)
     sign = -1.0 if torque < 0 else 1.0
     if build_rad_m != 0.0:
-        theta_bottom = math.degrees(theta_rad + build_rad_m * result.sections[-1].depth_bottom_m)
-        if not 0.0 <= theta_bottom < 90.0:
+        # Check the decimal inputs in degrees. An endpoint
+        # rounded across either boundary changes the validity of the whole path.
+        length_ft = sum(Decimal(str(row["built_in_length_ft"])) * count for row, count in used)
+        theta_bottom = Decimal(str(theta)) + Decimal(str(build)) * length_ft * Decimal(str(FT)) / 30
+        if not 0 <= theta_bottom < 90:
             raise ValueError(f"inclination at the bottom of the string is {theta_bottom:g} deg; "
                              "the build rate must keep it in 0 <= theta < 90")
 
@@ -858,7 +850,7 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
             "von_mises_top_pa": vm["von_mises_pa"], "von_mises_surface": vm["surface"],
             "von_mises_max_pa": vm_max,
             "combined_utilisation": combined,
-            **_tool_joint_torque(row, condition, t_sec, ratio),
+            **_tool_joint_torque(tube, t_sec, ratio),
         })
     slip = None
     if slips is not None:
@@ -928,11 +920,9 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
     keys = ("tube_utilisation", "tool_joint_utilisation", "combined_utilisation")
     gov = max(out, key=lambda s: max(s[k] for k in keys))
     tkeys = ("make_up_torque_utilisation", "tool_joint_torsion_utilisation")
-    gov_t = None
-    if condition == "new":
-        t_sec = max(out, key=lambda s: max(s[k] for k in tkeys))
-        gov_t = {"section": t_sec["joint_id"],
-                 "utilisation": max(t_sec[k] for k in tkeys)}
+    t_sec = max(out, key=lambda s: max(s[k] for k in tkeys))
+    gov_t = {"section": t_sec["joint_id"],
+             "utilisation": max(t_sec[k] for k in tkeys)}
     return {
         "hook_load_n": hook_load,
         "notice": "Screening result. Verify with a qualified engineer before use.",
@@ -951,7 +941,7 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
                       f"sheet tensile yield / tube area"),
         "governing_torque": gov_t,
         "torque_criterion": (f"|local torque| <= sheet maximum make-up torque, and "
-                             f"<= {ratio} x sheet tool-joint torsional yield (New column), with "
+                             f"<= {ratio} x sheet tool-joint torsional yield ({condition.title()} column), with "
                              f"the torque at the top of each joint type"
                              + ("" if wall_contact is not None
                                 else "; no torque loss to wall friction")),
