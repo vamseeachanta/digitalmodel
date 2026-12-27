@@ -1,5 +1,5 @@
 # ABOUTME: Hs-Tp wave scatter diagrams counted from free buoy records, NDBC and WA DoT (#7313).
-# ABOUTME: Record length and gaps, cited catalogue loader, solver-neutral sea-state cases.
+# ABOUTME: Record length and gaps, Hs and Tp by direction, cited loader, solver-neutral sea-state cases.
 """Wave scatter diagrams computed from free buoy records (#7313).
 
 ``count_scatter`` bins hourly significant wave height ``Hs`` and peak period
@@ -9,6 +9,12 @@ so the table total always equals the number of hours with both values.
 Counting basis: NIST/SEMATECH e-Handbook of Statistical Methods (2012),
 section 1.3.3.14, histogram:
 https://www.itl.nist.gov/div898/handbook/eda/section3/histogra.htm
+
+``count_direction_table`` counts Hs by 30-degree MWD sector, and
+``count_tp_direction_table`` counts Tp (DPD) by the same sectors. NDBC defines
+MWD as the direction from which the waves at the dominant period come
+(Measurement Descriptions and Units, https://www.ndbc.noaa.gov/faq/measdes.shtml),
+so a row's ``wave_direction_tp`` pairs the DPD and MWD of one record.
 
 ``record_summary`` gives the record length, the hours with both values, and
 the gaps: maximal runs of consecutive hours without a valid ``Hs``-``Tp`` pair.
@@ -297,6 +303,61 @@ def count_direction_table(
     return counts
 
 
+def count_tp_direction_table(
+    tp_s: Iterable[float],
+    direction_deg: Iterable[float],
+    tp_edges_s: Sequence[float] = TP_EDGES_S,
+    sector_width_deg: float = DIRECTION_SECTOR_WIDTH_DEG,
+) -> list[list[int]]:
+    """Count paired ``(Tp, direction)`` values into ``counts[tp_bin][sector]``.
+
+    Sectors are those of :func:`count_direction_table`. Tp bins are
+    ``[edge_i, edge_i+1)``; a value outside the outer edges is refused.
+
+    Raises:
+        ValueError: unequal lengths, bad edges or width, or a value outside the range.
+    """
+    tp_edges = _strictly_increasing(tp_edges_s, "Tp edges")
+    tp_values, directions = list(tp_s), list(direction_deg)
+    if len(tp_values) != len(directions):
+        raise ValueError("Tp and direction must be paired")
+    # count_direction_table with one [0, 1) Hs bin gives the sector of each
+    # direction under its own rules (width check, 0 to 360 range, wrap at north).
+    sectors = count_direction_table([0.0] * len(directions), directions, [0.0, 1.0],
+                                    sector_width_deg)[0]
+    counts = [[0] * len(sectors) for _ in range(len(tp_edges) - 1)]
+    width = float(sector_width_deg)
+    for tp, deg in zip(tp_values, directions):
+        counts[_bin(float(tp), tp_edges, "Tp")][int(((float(deg) + width / 2.0) % 360.0) // width)] += 1
+    return counts
+
+
+def tp_direction_distribution(rows: Sequence[dict[str, Any]],
+                              direction_rows: Sequence[dict[str, Any]],
+                              tp_edges_s: Sequence[float] = TP_EDGES_S) -> dict[str, Any]:
+    """Tp-by-direction-sector table of the hours that hold Hs, Tp and MWD.
+
+    NDBC's MWD is the direction from which the waves at the dominant period
+    come, so the DPD and MWD of one record are paired; the hour rules are those
+    of :func:`direction_distribution`.
+    """
+    hs_table = direction_distribution(rows, direction_rows)
+    tp, deg = [], []
+    for row, direction in zip(rows, direction_rows):
+        if row["tp_s"] is not None and direction["mwd_deg"] is not None:
+            tp.append(row["tp_s"])
+            deg.append(direction["mwd_deg"])
+    return {
+        "basis": "dominant_period_dpd_by_mwd_from_true_north",
+        "sector_width_deg": hs_table["sector_width_deg"],
+        "sector_centres_deg": hs_table["sector_centres_deg"],
+        "tp_edges_s": [float(edge) for edge in tp_edges_s],
+        "valid_hours": len(tp),
+        "missing_direction_hours": hs_table["missing_direction_hours"],
+        "counts": count_tp_direction_table(tp, deg, tp_edges_s),
+    }
+
+
 def read_hourly_direction(path: str | Path) -> list[dict[str, Any]]:
     """Read an hourly direction file: ``time_utc`` with ``mwd_deg`` or ``None``."""
     with open(path, encoding="utf-8", newline="") as handle:
@@ -527,7 +588,8 @@ def build_ndbc_44008_multiyear_record(
     MWD of the same chosen records (``--mwd`` extract of the same script).
     """
     rows = read_hourly(path)
-    direction = direction_distribution(rows, read_hourly_direction(direction_path))
+    direction_rows = read_hourly_direction(direction_path)
+    direction = direction_distribution(rows, direction_rows)
     pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
     return {
         "id": "ndbc-44008-2019-2023",
@@ -542,14 +604,15 @@ def build_ndbc_44008_multiyear_record(
         "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs],
                                 tp_edges_s=TP_EDGES_SWELL_S),
         "wave_direction": direction,
+        "wave_direction_tp": tp_direction_distribution(rows, direction_rows, TP_EDGES_SWELL_S),
         "not_established": [
             "long-term statistics beyond 2019-2023: 2015-2018, 2008-2013 and 1999-2007"
             " are counted in their own rows, ndbc-44008-2015-2018, ndbc-44008-2008-2013"
             " and ndbc-44008-1999-2007 (no 2014 file), 1982-1995 in ndbc-44008-1982-1995"
             " and 1996-1998 in ndbc-44008-1996-1998",
             "2019 is a partial year: 5,564 of 8,760 hours hold both Hs and Tp",
-            "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
-            " only; no spectral directional data are counted",
+            "wind-sea/swell split and direction at periods other than DPD: MWD is the"
+            " direction at DPD only; no spectral directional data are counted",
         ],
     }
 
@@ -567,7 +630,8 @@ def build_ndbc_44008_2015_2018_record(
     the MWD of the same chosen records (``--mwd`` extract of the same script).
     """
     rows = read_hourly(path)
-    direction = direction_distribution(rows, read_hourly_direction(direction_path))
+    direction_rows = read_hourly_direction(direction_path)
+    direction = direction_distribution(rows, direction_rows)
     pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
     return {
         "id": "ndbc-44008-2015-2018",
@@ -582,6 +646,7 @@ def build_ndbc_44008_2015_2018_record(
         "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs],
                                 tp_edges_s=TP_EDGES_SWELL_S),
         "wave_direction": direction,
+        "wave_direction_tp": tp_direction_distribution(rows, direction_rows, TP_EDGES_SWELL_S),
         "not_established": [
             "long-term statistics before 2015: no 2014 file is published; 2008-2013"
             " are counted in their own row, ndbc-44008-2008-2013",
@@ -591,8 +656,8 @@ def build_ndbc_44008_2015_2018_record(
             " neither; the station-page position used by the 2019-2023 row is kept",
             "storm extremes and return-period values: the largest hourly Hs, 9.04 m on"
             " 2016-01-24, is a measured value, not a design extreme",
-            "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
-            " only; no spectral directional data are counted",
+            "wind-sea/swell split and direction at periods other than DPD: MWD is the"
+            " direction at DPD only; no spectral directional data are counted",
         ],
     }
 
@@ -611,7 +676,8 @@ def build_ndbc_44008_2008_2013_record(
     records (``--mwd`` extract of the same script).
     """
     rows = read_hourly(path)
-    direction = direction_distribution(rows, read_hourly_direction(direction_path))
+    direction_rows = read_hourly_direction(direction_path)
+    direction = direction_distribution(rows, direction_rows)
     pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
     return {
         "id": "ndbc-44008-2008-2013",
@@ -626,6 +692,7 @@ def build_ndbc_44008_2008_2013_record(
         "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs],
                                 tp_edges_s=TP_EDGES_SWELL_S),
         "wave_direction": direction,
+        "wave_direction_tp": tp_direction_distribution(rows, direction_rows, TP_EDGES_SWELL_S),
         "not_established": [
             "long-term statistics before 2008: 1999-2007 are counted in their own row,"
             " ndbc-44008-1999-2007, 1996-1998 in ndbc-44008-1996-1998 and 1982-1995 in"
@@ -638,8 +705,8 @@ def build_ndbc_44008_2008_2013_record(
             " neither; the station-page position used by the 2019-2023 row is kept",
             "storm extremes and return-period values: the largest hourly Hs, 10.97 m on"
             " 2012-10-29, is a measured value, not a design extreme",
-            "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
-            " only; no spectral directional data are counted",
+            "wind-sea/swell split and direction at periods other than DPD: MWD is the"
+            " direction at DPD only; no spectral directional data are counted",
         ],
     }
 
@@ -795,7 +862,8 @@ def build_ndbc_42002_multiyear_record(
     (``--mwd`` extract of the same script).
     """
     rows = read_hourly(path)
-    direction = direction_distribution(rows, read_hourly_direction(direction_path))
+    direction_rows = read_hourly_direction(direction_path)
+    direction = direction_distribution(rows, direction_rows)
     pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
     return {
         "id": "ndbc-42002-2019-2023",
@@ -809,6 +877,7 @@ def build_ndbc_42002_multiyear_record(
         "tp_edges_s": list(TP_EDGES_S),
         "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs]),
         "wave_direction": direction,
+        "wave_direction_tp": tp_direction_distribution(rows, direction_rows, TP_EDGES_S),
         "not_established": [
             "long-term statistics beyond 2019-2023: other years of the buoy are not counted",
             "hurricane extremes and return-period values: five years of hourly records"
@@ -816,8 +885,8 @@ def build_ndbc_42002_multiyear_record(
             " (Hurricane Delta), is a measured value, not a design extreme",
             "deployment positions during 2019-2023: the stdmet files hold no position;"
             " the station-page position of 25 Dec 2026 is used",
-            "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
-            " only; no spectral directional data are counted",
+            "wind-sea/swell split and direction at periods other than DPD: MWD is the"
+            " direction at DPD only; no spectral directional data are counted",
         ],
     }
 
@@ -837,7 +906,8 @@ def build_ndbc_42001_multiyear_record(
     (``--mwd`` extract of the same script).
     """
     rows = read_hourly(path)
-    direction = direction_distribution(rows, read_hourly_direction(direction_path))
+    direction_rows = read_hourly_direction(direction_path)
+    direction = direction_distribution(rows, direction_rows)
     pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
     return {
         "id": "ndbc-42001-2019-2023",
@@ -852,6 +922,7 @@ def build_ndbc_42001_multiyear_record(
         "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs],
                                 tp_edges_s=TP_EDGES_WIDE_S),
         "wave_direction": direction,
+        "wave_direction_tp": tp_direction_distribution(rows, direction_rows, TP_EDGES_WIDE_S),
         "not_established": [
             "a five-year long-term scatter: 18,626 of 43,824 hours hold Hs and Tp; the"
             " files hold no records before 2019-06-01, between 2020-09-20 20:20 and"
@@ -862,8 +933,8 @@ def build_ndbc_42001_multiyear_record(
             " Hs, 5.60 m on 2023-12-16, is a measured value, not a design extreme",
             "deployment positions during 2019-2023: the stdmet files hold no position;"
             " the station-page position of 26 Dec 2026 is used",
-            "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
-            " only; no spectral directional data are counted",
+            "wind-sea/swell split and direction at periods other than DPD: MWD is the"
+            " direction at DPD only; no spectral directional data are counted",
         ],
     }
 
@@ -883,7 +954,8 @@ def build_ndbc_42040_multiyear_record(
     (``--mwd`` extract of the same script).
     """
     rows = read_hourly(path)
-    direction = direction_distribution(rows, read_hourly_direction(direction_path))
+    direction_rows = read_hourly_direction(direction_path)
+    direction = direction_distribution(rows, direction_rows)
     pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
     return {
         "id": "ndbc-42040-2019-2023",
@@ -897,6 +969,7 @@ def build_ndbc_42040_multiyear_record(
         "tp_edges_s": list(TP_EDGES_S),
         "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs]),
         "wave_direction": direction,
+        "wave_direction_tp": tp_direction_distribution(rows, direction_rows, TP_EDGES_S),
         "not_established": [
             "a gap-free five-year scatter: the files hold no records between"
             " 2020-09-15 01:50 and 2021-04-16 15:50 UTC (5,126 hours without Hs and Tp)",
@@ -906,8 +979,8 @@ def build_ndbc_42040_multiyear_record(
             " value, not a design extreme",
             "deployment positions during 2019-2023: the stdmet files hold no position;"
             " the station-page position of 26 Dec 2026 is used",
-            "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
-            " only; no spectral directional data are counted",
+            "wind-sea/swell split and direction at periods other than DPD: MWD is the"
+            " direction at DPD only; no spectral directional data are counted",
         ],
     }
 
@@ -939,7 +1012,8 @@ def build_ndbc_44017_2015_2022_record(
     if (rows[0]["time_utc"] != datetime(2015, 1, 1, tzinfo=timezone.utc)
             or rows[-1]["time_utc"] != datetime(2022, 12, 31, 23, tzinfo=timezone.utc)):
         raise ValueError("expected the 2015-2022 UTC record for station 44017")
-    direction = direction_distribution(rows, read_hourly_direction(direction_path))
+    direction_rows = read_hourly_direction(direction_path)
+    direction = direction_distribution(rows, direction_rows)
     hours = Counter(r["time_utc"].year for r in valid)
     peak = max(valid, key=lambda r: r["hs_m"])
     return {
@@ -955,6 +1029,7 @@ def build_ndbc_44017_2015_2022_record(
         "counts": count_scatter([r["hs_m"] for r in valid], [r["tp_s"] for r in valid],
                                 tp_edges_s=TP_EDGES_SWELL_S),
         "wave_direction": direction,
+        "wave_direction_tp": tp_direction_distribution(rows, direction_rows, TP_EDGES_SWELL_S),
         "not_established": [
             "long-term statistics outside 2015-2022: other years of the buoy are not"
             " counted",
@@ -966,8 +1041,8 @@ def build_ndbc_44017_2015_2022_record(
             " the station-page position of 26 Dec 2026 is used",
             f"storm extremes and return-period values: the largest hourly Hs, {peak['hs_m']:g} m on"
             f" {peak['time_utc']:%Y-%m-%d}, is a measured value, not a design extreme",
-            "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
-            " only; no spectral directional data are counted",
+            "wind-sea/swell split and direction at periods other than DPD: MWD is the"
+            " direction at DPD only; no spectral directional data are counted",
         ],
     }
 
@@ -998,7 +1073,9 @@ def build_ndbc_44025_2015_2022_record(
     if (rows[0]["time_utc"] != datetime(2015, 1, 1, tzinfo=timezone.utc)
             or rows[-1]["time_utc"] != datetime(2022, 12, 31, 23, tzinfo=timezone.utc)):
         raise ValueError("expected the 2015-2022 UTC record for station 44025")
-    direction = direction_distribution(rows, read_hourly_direction(direction_path))
+    direction_rows = read_hourly_direction(direction_path)
+    direction = direction_distribution(rows, direction_rows)
+    tp_direction = tp_direction_distribution(rows, direction_rows)
     hours = Counter(r["time_utc"].year for r in valid)
     peak = max(valid, key=lambda r: r["hs_m"])
     years = ", ".join(f"{year}: {hours[year]:,}" for year in range(2015, 2023))
@@ -1014,6 +1091,7 @@ def build_ndbc_44025_2015_2022_record(
         "tp_edges_s": list(TP_EDGES_S),
         "counts": count_scatter([r["hs_m"] for r in valid], [r["tp_s"] for r in valid]),
         "wave_direction": direction,
+        "wave_direction_tp": tp_direction,
         "not_established": [
             "long-term statistics outside 2015-2022: other years of the buoy are not"
             " counted",
@@ -1022,8 +1100,8 @@ def build_ndbc_44025_2015_2022_record(
             " the station-page position of 26 Dec 2026 is used",
             f"storm extremes and return-period values: the largest hourly Hs, {peak['hs_m']:g} m on"
             f" {peak['time_utc']:%Y-%m-%d}, is a measured value, not a design extreme",
-            "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
-            " only; no spectral directional data are counted",
+            "wind-sea/swell split and direction at periods other than DPD: MWD is the"
+            " direction at DPD only; no spectral directional data are counted",
             "the BOEM wind lease areas themselves: the buoy is a point in the New York"
             " Bight, and no transfer of its 40.2 m waves to lease-area depths is made",
         ],
@@ -1123,6 +1201,20 @@ def _check_row(row: dict[str, Any]) -> None:
             raise CatalogueValidationError("direction table total differs from its valid hours")
         if direction["valid_hours"] + direction["missing_direction_hours"] != record["valid_hours"]:
             raise CatalogueValidationError("direction hours do not sum to the valid Hs/Tp hours")
+    tp_table = row.get("wave_direction_tp")
+    if tp_table is not None:
+        if direction is None:
+            raise CatalogueValidationError("a Tp-by-direction table needs the Hs-by-direction table")
+        table = tp_table["counts"]
+        if len(table) != len(tp_table["tp_edges_s"]) - 1 or any(
+            len(line) != len(tp_table["sector_centres_deg"]) for line in table
+        ):
+            raise CatalogueValidationError("Tp-by-direction table shape does not match its bins")
+        if sum(map(sum, table)) != tp_table["valid_hours"] or (
+            tp_table["valid_hours"] != direction["valid_hours"]
+        ):
+            raise CatalogueValidationError(
+                "Tp-by-direction table total differs from the direction table's valid hours")
 
 
 def scatter_row(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
