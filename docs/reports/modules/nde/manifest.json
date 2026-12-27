@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "9d6e6090f2e684c5f553f57f4eecee763c3b55b156a4bea44ca23ad9c36bcc40",
     "changes.json": "fe2380ab2bbc65ebdc10ced881a3f0e0ee6195f3aec4f0d8d0d442f4c1d4b28d",
-    "index.html": "c5906eecdc41cce97b516db763007eaa4214cb33c3923ff05e926fd985cbb99c",
+    "index.html": "3cb866a642ce12c0002d6cec453d33cb1184bd12a08802d8e4849c7c895e4191",
     "results.json": "e4517326b2682d189d609272788db90cf5cdb7aadf1a57dc29224cf16ebcacef"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -12,8 +12,8 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "scripts/reports/build_nde_module_report.py": "6fa0245183c2d1ea0b6492253dba51077c84c5028cd65282e418ecd13400eab7",
     "src/digitalmodel/nde/__init__.py": "7ef19df059ca9e50ff84db1e9747122767b544c3bcc0b5364a1343534636742b",
-    "src/digitalmodel/nde/docs/agent-pack.md": "34733674327787eadb3839f5b2ac9eef9b651dacb67f3abd55d6f62d89cc4842",
-    "src/digitalmodel/nde/pulse_timing.py": "2a12b15387b3c12247db62ca5127e02b157fe709caee0ab5b48bb6dd309f1c79",
+    "src/digitalmodel/nde/docs/agent-pack.md": "766759c7103059b19b5a193862db142c441c69fb486b4eca2e47671f6dd51dd6",
+    "src/digitalmodel/nde/pulse_timing.py": "8e87c02a1fac0f109f76216026b6c654bb837227d1322f5ca4a8253f7db4c6db",
     "src/digitalmodel/nde/well_acoustic/__init__.py": "3448adfa757210b38a1e7878c5f76ab9b845ea67781a1803f28f32087d7d0ea0",
     "src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py": "024eb6049b856de746733166dff4481511c8bfb11cd2ade638fa1038492b0175",
     "tests/nde/test_pulse_timing.py": "f022f20db0be79bdfaba1d584c35556c017119c0b18f8889d003aeef54accf95",

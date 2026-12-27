@@ -53,7 +53,7 @@ def pulse_peak_time(time_s: Sequence[float], pressure: Sequence[float]) -> float
         Timestamp in seconds of the unique absolute peak.
 
     Raises:
-        TypeError: If a sample is a boolean or not a real number.
+        TypeError: If a sample is a boolean, NumPy duration or non-real value.
         ValueError: If arrays are empty, mismatched, nonfinite (an integer
             beyond the float range included), unordered after conversion to
             float, identically zero, or have tied absolute maxima.
