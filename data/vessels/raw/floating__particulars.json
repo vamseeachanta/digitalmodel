@@ -596,7 +596,7 @@
         "LBP_m": "gap",
         "beam_m": 39.01,
         "depth_m": "gap",
-        "draft_operating_m": "gap",
+        "draft_operating_m": 10.0,
         "draft_transit_m": "gap",
         "displacement_t": "gap",
         "moonpool": "11.2 m x 9.8 m, just aft of midship (design description)"
@@ -604,7 +604,6 @@
       "gaps": [
         "LBP",
         "depth",
-        "operating draft (the only cited source, the offshore_assets drilling_rigs.csv, is no longer public)",
         "transit draft",
         "displacement range (not published for this class)",
         "mass properties"
@@ -615,7 +614,7 @@
             "LOA_m",
             "beam_m"
           ],
-          "source": "worldenergydata vessel_fleet curated drilling_rigs.csv, columns LOA_M / BEAM_M, DATA_SOURCE bsee_war (BSEE well activity reports), row for a hull of this design class; LOA 187.45 m is the hull value, the curated rig table gives 615 ft deck length",
+          "source": "worldenergydata vessel_fleet curated drilling_rigs.csv, columns LOA_M / BEAM_M, DATA_SOURCE bsee_war (BSEE well activity reports), row for a hull of this design class; LOA 187.45 m is the hull value, 615 ft x 0.3048 = 187.452 m; BSEE 790aa p. A-4 gives 187.5 m (615 ft) for Noble Bully I",
           "url": "https://github.com/vamseeachanta/worldenergydata/blob/main/packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/_data/curated/drilling_rigs.csv",
           "access": "public-dataset",
           "access_date": "2026-09-26"
@@ -629,6 +628,15 @@
           "url": "https://www.offshore-mag.com/vessels/article/16754249/downsized-drillship-allows-operations-in-wider-depth-range",
           "access": "public",
           "access_date": "2026-09-26"
+        },
+        {
+          "fields": [
+            "draft_operating_m"
+          ],
+          "source": "BSEE, 'Suitability of Source Control and Containment Equipment versus Same Season Relief Well in the Alaska OCS Region' (1 Oct 2018), Appendix A 1.1.2, p. A-4 (PDF p. 177), Noble Bully I (Gusto MSC Design PRD12,000, length 187.5 m, breadth 39 m): 'Draft (Operating/Transit) 10 meters (33 feet / 33 feet)'; vessel-specific value, the same hull as the LOA and beam; the metre figure is held (33 ft x 0.3048 = 10.06 m)",
+          "url": "https://www.bsee.gov/sites/bsee.gov/files/research-reports/790aa.pdf",
+          "access": "public",
+          "access_date": "2026-12-27"
         }
       ]
     }

@@ -136,15 +136,39 @@ def _searose(hosts):
     return [row for row in hosts if row["id"] == "searose_fpso"]
 
 
-def test_prd12000_draft_is_not_held_from_the_withdrawn_dataset(hosts):
+BSEE_790AA = "https://www.bsee.gov/sites/bsee.gov/files/research-reports/790aa.pdf"
+
+
+def test_prd12000_draft_is_held_from_bsee_not_the_withdrawn_dataset(hosts):
+    # BSEE 790aa (1 Oct 2018), App. A 1.1.2, p. A-4: Noble Bully I, Gusto MSC PRD12,000,
+    # "Draft (Operating/Transit): 10 meters (33 feet / 33 feet)".
     row = next(r for r in hosts if r["id"] == "drill_gustoprd12000_1")
-    assert row["principal_dimensions"]["draft_m"] is None
-    assert "draft_m" in row["gaps"]
+    assert row["principal_dimensions"]["draft_m"] == 10.0
+    assert "draft_m" not in row["gaps"]
+    assert any(c["url"] == BSEE_790AA and "draft_operating_m" in c["fields"]
+               for c in row["citations"])
     assert all(WITHDRAWN not in c["url"] for host in hosts for c in host["citations"])
     raw = next(r for r in json.loads(VESSELS_RAW.read_text(encoding="utf-8"))["records"]
                if r.get("vessel_db_id") == "drill_gustoprd12000_1")
-    assert raw["fields"]["draft_operating_m"] == "gap"
+    assert raw["fields"]["draft_operating_m"] == 10.0
+    assert any(c["url"] == BSEE_790AA and c["fields"] == ["draft_operating_m"]
+               for c in raw["citations"])
     assert all(WITHDRAWN not in c["url"] for c in raw["citations"])
+
+
+@pytest.mark.parametrize("depth", [8.0, 9.91, 10.0, 1e-300])
+def test_prd12000_refuses_a_depth_not_above_its_draft(hosts, depth):
+    row = [r for r in hosts if r["id"] == "drill_gustoprd12000_1"]
+    with pytest.raises(ValueError, match="draft"):
+        expand_cases(row, water_depths_m=[depth], sea_states=SEA_STATES[:1])
+
+
+def test_prd12000_accepts_a_depth_just_above_its_draft(hosts):
+    row = [r for r in hosts if r["id"] == "drill_gustoprd12000_1"]
+    cases = expand_cases(row, water_depths_m=[np.nextafter(10.0, 11.0), np.int32(11)],
+                         sea_states=SEA_STATES[:1])
+    assert [c["case_id"] for c in cases] == ["drill_gustoprd12000_1_wd10p000000000000002_s1",
+                                             "drill_gustoprd12000_1_wd11_s1"]
 
 
 def test_case_ids_keep_every_digit_of_the_depth(hosts):
