@@ -8,7 +8,7 @@ works the plug-placement intervals of two synthetic rules by hand. Revision C
 works the permanent-barrier screen for four synthetic envelopes by hand.
 Revision D works the barrier-envelope count of six synthetic well states by
 hand. Revision E works the leak-path ranking of one synthetic well graph by
-hand. It records no defect needing a code change and seven open findings.
+hand. Revision G applies the bond-index tolerance at both ends of each segment.
 
 Rebuild from the repository root:
 

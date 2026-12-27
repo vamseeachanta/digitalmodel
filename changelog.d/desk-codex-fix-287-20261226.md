@@ -1,0 +1,1 @@
+- Well barriers apply the inclusive bond-index tolerance at both ends of a segment. At a minimum of 0.80, a computed index of 0.7 + 0.1 now preserves both 5 m segments and the report records a 10 m bonded run.

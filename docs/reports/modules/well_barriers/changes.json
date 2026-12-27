@@ -28,5 +28,10 @@
     "change": "Integrate constant failure rates over the test interval, exclude unused rate evidence and preserve validated plug inputs.",
     "date": "2026-12-26",
     "revision": "F"
+  },
+  {
+    "change": "Apply the inclusive bond-index tolerance to both segment endpoints and the sample table. At a minimum of 0.80, a middle reading of 0.7 + 0.1 joins two 5 m segments into a 10 m run.",
+    "date": "2026-12-27",
+    "revision": "G"
   }
 ]

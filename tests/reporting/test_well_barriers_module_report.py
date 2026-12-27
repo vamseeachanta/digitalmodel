@@ -529,3 +529,11 @@ def test_report_scopes_synchronized_test_factor():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "exact under independent random proof-test phases" in page
     assert "unfailed events tested together at a common interval" in page
+
+
+def test_log_table_counts_index_within_round_off():
+    report = builder()
+    report.INPUTS["cement_bond"]["bond_index"][1] = 0.7 + 0.1
+    data = report.calculate()
+    assert data["bond_worked"]["total_bonded_length"] == 18
+    assert "<td>2002.0</td><td>0.80</td><td>yes</td>" in report.render(data)

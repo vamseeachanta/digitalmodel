@@ -70,6 +70,9 @@ CHANGES = [{
 }, {
     "revision": "F", "date": "2026-12-26",
     "change": "Integrate constant failure rates over the test interval, exclude unused rate evidence and preserve validated plug inputs.",
+}, {
+    "revision": "G", "date": "2026-12-27",
+    "change": "Apply the inclusive bond-index tolerance to both segment endpoints and the sample table. At a minimum of 0.80, a middle reading of 0.7 + 0.1 joins two 5 m segments into a 10 m run.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "basis.py", "pressure_test.py", "cement_bond.py", "plug_placement.py",
@@ -509,6 +512,8 @@ def outcome(row):
 
 def render(data):
     """Render a self-contained report in the existing house typography."""
+    from digitalmodel.well.barriers.basis import short_of
+
     exemplar = (ROOT / "docs/api/cfd/turbulent-flat-plate-verification.html").read_text(encoding="utf-8")
     layout = re.search(r"<style>(.*?)</style>", exemplar, re.S)[1]
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
@@ -523,7 +528,8 @@ def render(data):
         for p in SOURCES)
     record_rows = "".join(f"<tr><td>{t:.1f}</td><td>{p:.1f}</td></tr>"
                           for t, p in zip(pt["times_min"], pt["pressures_psi"]))
-    log_rows = "".join(f"<tr><td>{z:.1f}</td><td>{b:.2f}</td><td>{'yes' if b >= cb['min_bond_index'] else 'no'}</td></tr>"
+    log_rows = "".join(f"<tr><td>{z:.1f}</td><td>{b:.2f}</td>"
+                       f"<td>{'yes' if b > 0 and not short_of(b, cb['min_bond_index']) else 'no'}</td></tr>"
                        for z, b in zip(cb["depths_m"], cb["bond_index"]))
     hold_rows = "".join(
         f"<tr><td>{r['hold_minutes']:.1f}</td><td>{r['end_pressure']:.1f}</td><td>{r['decline']:.1f}</td>"
@@ -636,7 +642,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Revision C: for the synthetic zone at {perm['inputs']['zone']['top_md_m']:.1f} m MD, <code>screen_permanent_barriers</code> qualifies two of four envelopes with base margins of {perm['cases'][0]['margins_mpa'][0]:.1f} and {perm['cases'][0]['margins_mpa'][1]:.1f} MPa, meets the synthetic count of two, and holds the screen for a shared independence group, a single envelope and an unknown gas-migration observation (Tables 11 and 12) [S, H].</p>
 <p>Revision D: for six synthetic well states at {tbd['inputs']['base_required']} required envelopes, <code>assess_well_states</code> passes {', '.join(s['state'] for s in tb_base['states'] if s['passes'])} and fails {', '.join(tb_base['failed_states'])}; the overall result does not pass because any failed state fails it (Tables 13 and 14) [H, S]. Every state outcome at one, two and three required envelopes agrees with an independent combination search written in the rebuild test [T].</p>
 <p>Revision E: for a synthetic graph of reservoir, tubing and A-annulus with surface and aquifer sinks, <code>rank_leak_paths</code> gives a nominal union probability of {lbase['surface']['probability']['nominal']:.7e} to surface (three minimal paths, two sharing the DHSV event) and {lbase['aquifer']['probability']['nominal']:.7e} to the aquifer, and ranks surface first on risk scores of {lbase['surface']['risk']['nominal']:.7e} against {lbase['aquifer']['risk']['nominal']:.7e} (Tables 15 and 16) [H, S]. Every band of every case agrees with an independent path search and inclusion-exclusion written in the rebuild test [T].</p>
-<p>The code review found no defect needing a code change in the two checks: non-finite, negative, Boolean, text and multi-dimensional inputs are refused, and each inclusive limit holds within float round-off. Four open findings on the two checks (F1 to F4) and two on <code>two_barrier</code> (F5, F6) and one on <code>leak_path</code> (F7) are recorded in section 8. No criterion value is embedded; the module neither supplies nor checks a standard's numbers.</p>
+<p>Revision G applies the inclusive tolerance to the bond index as well as the run length. A zero index cannot meet a positive minimum. Four open findings on the two checks (F1 to F4) and two on <code>two_barrier</code> (F5, F6) and one on <code>leak_path</code> (F7) are recorded in section 8. No criterion value is embedded; the module neither supplies nor checks a standard's numbers.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -653,7 +659,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p class="caption">Table 2. Criteria used, with sources. The records are in Tables 4 and 5.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
 <p><b>Pressure test.</b> The hold starts at the first reading t₀. The end pressure is linearly interpolated at t₀ + hold; later readings are ignored. Decline = start − end. The minimum covers every reading in the hold and the interpolated end. Defects: <code>below_test_pressure</code> when the minimum is below the test pressure, <code>decline</code> when the decline exceeds the allowance, <code>short_record</code> when the record ends before the hold does (the end is then the last reading) [S].</p>
-<p><b>Cement bond.</b> A sample is bonded when its index is at least the minimum. A segment between consecutive samples is bonded only when both end samples are bonded. A run is an unbroken chain of bonded segments, of length base − top. The longest run decides acceptance (the shallowest on a tie); the defect is <code>bond_length</code> when it is shorter than the minimum [S].</p>
+<p><b>Cement bond.</b> A sample counts as bonded if its index is positive and reaches the minimum within 64 machine epsilons. Depth does not affect this tolerance. A segment between consecutive samples is bonded only when both end samples are bonded. A run is an unbroken chain of bonded segments, of length base − top. The longest run decides acceptance (the shallowest on a tie); the defect is <code>bond_length</code> when it is shorter than the minimum [S].</p>
 <p>Both checks treat a value within 64 machine epsilons of the largest operand as meeting an inclusive limit (<code>basis.short_of</code>, <code>basis.exceeds</code>) [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
@@ -739,7 +745,7 @@ works the plug-placement intervals of two synthetic rules by hand. Revision C
 works the permanent-barrier screen for four synthetic envelopes by hand.
 Revision D works the barrier-envelope count of six synthetic well states by
 hand. Revision E works the leak-path ranking of one synthetic well graph by
-hand. It records no defect needing a code change and seven open findings.
+hand. Revision G applies the bond-index tolerance at both ends of each segment.
 
 Rebuild from the repository root:
 
