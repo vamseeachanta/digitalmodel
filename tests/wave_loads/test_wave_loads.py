@@ -383,6 +383,19 @@ def _piecewise_inline_current(depths, speeds, k, depth):
     return c / math.sinh(c * depth) * total
 
 
+@pytest.mark.parametrize("depths, speeds, expected_period", [
+    ((0, 5, 12, 22, 35, 50, 72, 100), (1.3, 1.25, 1.1, 0.9, 0.75, 0.6, 0.45, 0.3), 13.2171157446),
+    ((0, 10, 50, 200, 1500), (1.3, 1.25, 0.9, 0.6, 0.3), 13.2999329414),
+])
+def test_apparent_period_for_tabulated_current(depths, speeds, expected_period):
+    # Bisect sqrt(g k tanh(k d)) + k V_I(k) = 2 pi / T using the exact segment integrals above.
+    depth = depths[-1]
+    profile = TabulatedProfile(depths, speeds, depth)
+    period, k, speed = apparent_period(T, depth, profile.speed)
+    assert speed == pytest.approx(_piecewise_inline_current(depths, speeds, k, depth), abs=1e-10)
+    assert period == pytest.approx(expected_period, abs=1e-10)
+
+
 def test_tabulated_subsurface_peak_is_integrated():
     """Second reader, round 2: a 1.5 m/s peak at 5 m lies between the first
     adaptive samples (3.49 and 6.75 m); the old quadrature returned 0.5."""
