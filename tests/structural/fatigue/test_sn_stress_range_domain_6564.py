@@ -138,3 +138,37 @@ def test_dnv_d_air_both_segments_and_knee():
         curve.get_allowable_cycles([100, curve.knee_stress, 50]),
         [1458814.260275, 1e7, 12916652.574963], rtol=1e-10,
     )
+
+
+# Coefficient from the design point 200 MPa at 10**6 cycles, slope 6, as a
+# Python int: 10**6 * 200**6 = 6.4e19, beyond int64, so NumPy would make an
+# object array unless the coefficient is converted to float first.
+INT_A6 = 10**6 * 200**6
+INT_A3 = 10**6 * 200**3  # 8e12
+
+
+@pytest.mark.parametrize("coef_type", [int, np.int64])
+def test_integer_coefficient_power_law(coef_type):
+    A = INT_A6 if coef_type is int else np.int64(INT_A3)
+    m = 6 if coef_type is int else np.int32(3)
+    p = PowerLawSNCurve("P", A=A, m=m, cutoff_cycles=float("inf"))
+    # 6.4e19 / 200**6 = 1e6; 8e12 / 200**3 = 1e6.
+    assert p.get_allowable_cycles(200.0) == pytest.approx(1e6, rel=1e-12)
+    assert p.get_allowable_cycles(0.0) == float("inf")
+    assert isinstance(p.get_allowable_cycles(200.0), float)
+
+
+def test_integer_coefficient_bilinear_mixed_segments():
+    b = BilinearSNCurve("B", INT_A3, 3, INT_A6, 6, 10**6)
+    # Transition 200 MPa. 6.4e19 / 100**6 = 6.4e7; 8e12 / 400**3 = 1.25e5.
+    assert b.get_allowable_cycles(100.0) == pytest.approx(6.4e7, rel=1e-12)
+    assert b.get_allowable_cycles(0.0) == float("inf")
+    out = b.get_allowable_cycles(np.array([400.0, 100.0, 0.0]))
+    assert out.dtype == float
+    np.testing.assert_allclose(out, [1.25e5, 6.4e7, np.inf], rtol=1e-12)
+
+
+@pytest.mark.parametrize("A", [True, np.bool_(True), float("nan"), float("inf"), -1e12, 0, 1e12 + 0j, np.timedelta64(5, "s")])
+def test_bad_coefficient_is_refused_at_evaluation(A):
+    with pytest.raises((TypeError, ValueError)):
+        PowerLawSNCurve("P", A=A, m=3).get_allowable_cycles(100.0)

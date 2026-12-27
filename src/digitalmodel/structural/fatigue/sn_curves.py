@@ -110,7 +110,16 @@ def _stress_ranges(values: StressCycles) -> np.ndarray:
 
 
 def _segment_cycles(stress: np.ndarray, A: float, m: float, cap: float = np.inf) -> np.ndarray:
-    """Evaluate A / S**m for positive ranges, preserving representable extremes."""
+    """Evaluate A / S**m for positive ranges, preserving representable extremes.
+
+    ``A`` and ``m`` are finite positive reals and ``cap`` is a positive real or
+    infinity. They are converted to float first: an integer coefficient above
+    int64 (for example 10**6 * 200**6) would otherwise give an object array.
+    """
+    A = validate.positive("A", A)
+    m = validate.positive("m", m)
+    if not (isinstance(cap, float) and cap == np.inf):
+        cap = validate.positive("cutoff_cycles", cap)
     with np.errstate(over="ignore", under="ignore"):
         factor = stress ** (-m)
         cycles = A * factor
