@@ -9,9 +9,10 @@ revision E names the revision D merge on main as the reviewed source;
 revision F checks `project_rig_days` of the demand projection, H5;
 revision G checks `compare_recovery` of the recovery comparison, H6;
 revision H checks `field_ooip` and `recovery_table`, H7;
-the ninth revision checks `scenario_rig_days` on the shipped scenario YAML, H8). The
-calibration and router modules are
-outside this revision. Calibration against field history is `NOT_EVALUATED`.
+the ninth revision checks `scenario_rig_days` on the shipped scenario YAML, H8;
+revision J checks `wed_calibration` on the shipped snapshot, H9, and fixes F6
+and F7; revision K checks `router` on the shipped example, H10, and fixes F8
+and F9). Calibration against field history is `NOT_EVALUATED`.
 
 ## Rebuild
 

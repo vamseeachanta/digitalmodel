@@ -43,6 +43,10 @@ SPEC = kit.ReportSpec(
               "Records inline SVG output and input checks for marker IDs and control valves "
               "and flags blank fail actions and collapsed valve edges (#6324). The worked results are unchanged."},
              {"revision": "F", "date": "2026-12-26", "change":
+              "Binds revision E to main commit 2a58a10a (the merge of #6324), which holds "
+              "the bound bytes. Revision E named commit 2c7eaf5c, which is not on main, so the "
+              "reviewed-revision test failed on main (#8905). No reported value changes."},
+             {"revision": "G", "date": "2026-12-27", "change":
               "parse_tag and parse_line_number refuse a value that is not text (NaN, a number, a "
               "boolean, bytes, None) with TagError; before, None, NaN, numbers and booleans raised "
               "AttributeError and bytes raised TypeError. check_sheet reports such an item tag as "

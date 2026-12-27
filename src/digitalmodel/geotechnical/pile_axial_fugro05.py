@@ -17,13 +17,10 @@ and m, with h the height above the tip:
 * qb0.1 = 8.5 qc,avg (pref / qc,avg)^0.5 Ar^0.25, Ar = 1 - (Di / D)^2 the
   area ratio (Eq. 10 notes); Q_base = qb0.1 pi D^2 / 4, compression only.
 
-Not established here: the value of pref, which the paper does not state;
-100 kPa, the reference stress pa that Gandina (2018) gives for UWA-05
-(:mod:`digitalmodel.geotechnical.pile_axial_uwa05`), is the default and the
-caller may change it. Also not established: the qc averaging rule Fugro-05
-specifies for qc,avg (the mean qc within 1.5 D of the tip is used, as for the
-UWA-05 module); a plugged-base variant, which the paper runs as an extreme
-case without giving its expression; and ICP-05 and NGI-05.
+Gandina (2018), Tables 2.1 and 2.2 give the reference stress (default
+100 kPa, adjustable) and the Fugro-05 averaging interval of 1.5 D above
+and below the tip. See also Lehane et al. (2020), End Bearing Formulations.
+The plugged-base variant, ICP-05 and NGI-05 are outside this module.
 """
 
 from __future__ import annotations
@@ -40,11 +37,10 @@ from digitalmodel.geotechnical.pile_axial_uwa05 import (
 
 SOURCE = ("Fugro-05, Kolk, Baaijens and Senders (2005), as restated in Prendergast, Gandina "
           "and Gavin (2020), Energies 13, 3128, Sec. 2.3, Eqs. 6-8 (shaft) and 13 (base)")
-P_REF_KPA = 100.0  # not stated in the Energies paper; pa of Gandina (2018) Table 2.1 notes
+P_REF_KPA = 100.0  # Gandina (2018), Table 2.1
 LIMITS = ("siliceous sand, driven piles; the method's own calibration range applies",
-          "pref is not stated in the restating paper; 100 kPa is assumed unless supplied",
-          "qc,avg is the mean qc within 1.5 D of the tip, not an averaging rule from the "
-          "method",
+          "pref defaults to 100 kPa (Gandina (2018), Table 2.1)",
+          "Fugro-05 qc,avg is the mean qc within 1.5 D of the tip (Gandina (2018), Table 2.2)",
           "base on the unplugged area ratio Ar = 1 - (Di/D)^2; no plugged variant",
           "tension: no base resistance; pile and plug weight not added",
           SHAFT_GRID_LIMIT)
