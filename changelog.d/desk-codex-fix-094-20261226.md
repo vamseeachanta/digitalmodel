@@ -1,1 +1,1 @@
-- Correct OrcaFlex roller contact, studless chain and flooded wire loads, joint matrices and campaign profiles. Reject invalid installation, riser, mooring, environmental and floating wind inputs.
+- Correct OrcaFlex roller contact, studless and studlink chain and flooded wire loads, joint matrices and campaign profiles. Keep a named support geometry's diameter and drop base current rotations when a campaign replaces the current. Reject invalid installation, riser, mooring, environmental and floating wind inputs.
