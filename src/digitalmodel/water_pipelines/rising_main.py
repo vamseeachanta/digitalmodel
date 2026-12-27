@@ -435,8 +435,11 @@ def pump_duty_point(
     if any(b[1] > a[1] for a, b in zip(pts, pts[1:])):
         raise ValueError("pump_curve head must not rise with flow")
 
+    # Other system curves (process-piping networks) offer only ``head``.
+    trial_head = getattr(system, "_trial_head", system.head)
+
     def gap(q: float) -> float:
-        return _interp(pts, q) - system._trial_head(q)
+        return _interp(pts, q) - trial_head(q)
 
     lo, hi = pts[0][0], pts[-1][0]
     g_lo, g_hi = gap(lo), gap(hi)
@@ -458,9 +461,9 @@ def pump_duty_point(
     # crossing only when neither end meets.
     g_lo, g_hi = gap(lo), gap(hi)
     q = lo if abs(g_lo) <= abs(g_hi) else hi
-    h = system._trial_head(q)
+    h = trial_head(q)
     if min(abs(g_lo), abs(g_hi)) > 1e-6 * max(1.0, abs(h)):
-        step = abs(system._trial_head(hi) - system._trial_head(lo))
+        step = abs(trial_head(hi) - trial_head(lo))
         raise ValueError(
             f"curves do not meet: the system curve steps by {step:.4f} m "
             f"past the pump curve near Q = {q:.6g} m3/s (laminar/turbulent switch)")
