@@ -14,9 +14,9 @@ length, both end conditions and the seabed elevation range along the line
 (``line_length_m``, ``end_a``, ``end_b``, ``seabed_elevation_range_m``) has
 that force capped by :func:`friction_limited_force` at
 W * (mu_a * L + dz) with one free end, or W * (mu_a * L / 2 + dz) with both
-ends free, dz being the elevation range. A line with a free end reaches the
-fully restrained force only where friction and the weight component along a
-slope suffice; otherwise the cap governs (#7468 after-merge read).
+ends free, dz being the elevation range. The cap is a screening upper
+bound: where it does not govern, a line with a free end is assumed fully
+restrained for screening, not shown to be (#7468 after-merge read).
 
 Expansion refuses a catalogue whose coefficients differ from the engine's
 ``MODE_CONSTANTS``, so the cases and the engine cannot drift apart.
@@ -316,6 +316,7 @@ RESTRAINED_ENDS = ("Anchored", "Fixed")
 FREE_END = "Free"
 _END_KEYS = ("line_length_m", "end_a", "end_b", "seabed_elevation_range_m")
 _FULLY_RESTRAINED = "fully restrained"
+_SCREENING_RESTRAINED = "fully restrained assumed for screening"
 _ASSUMED_RESTRAINED = (
     f"{_FULLY_RESTRAINED} (assumed: the case gives no line length, end conditions "
     "and seabed elevation range)"
@@ -341,7 +342,11 @@ def friction_limited_force(
     the lower end and free at the upper end expands uphill; friction and the
     weight component then both act towards the anchor. So the force cannot
     exceed W * (mu_a * L + dz) with one end free, or W * (mu_a * L / 2 + dz)
-    with both ends free. With both ends restrained ("Anchored" or "Fixed")
+    with both ends free. Expanding downhill, gravity assists movement: on a
+    profile falling steadily towards the anchor with gradient below mu_a the
+    force is at most W * (mu_a * L - dz), so the bound is not attained. It is
+    a screening upper bound for either direction and does not show that a
+    free-end line reaches full restraint. With both ends restrained ("Anchored" or "Fixed")
     friction sets no limit and the result is ``math.inf``. On a flat seabed
     (dz = 0) the bound is mu_a * W * L (or mu_a * W * L / 2).
 
@@ -388,9 +393,15 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     by :func:`friction_limited_force` when the geometry gives
     ``line_length_m``, ``end_a``, ``end_b`` and ``seabed_elevation_range_m``
     (all four or none; without them the line is assumed fully restrained). The
-    driving force is min(fully restrained force, cap); the line is fully
-    restrained over part of its length whenever the cap is at least the fully
-    restrained force. Susceptibility compares this driving force with the
+    driving force is min(fully restrained force, cap). The cap is a screening
+    upper bound, not a proof of full restraint: it adds W * dz with dz the
+    unsigned elevation range, which is exact only where friction and the
+    weight component both act towards the restrained end (expansion uphill).
+    Expanding downhill, gravity assists movement and the force stays lower.
+    So ``restraint`` reads "fully restrained" only with both ends Anchored or
+    Fixed; for a line with a free end whose cap does not govern it reads
+    "fully restrained assumed for screening", and whether full restraint is
+    attained is not established. Susceptibility compares this driving force with the
     critical snap-through force: a case is susceptible when the driving force
     reaches the critical force, whichever of the two forces set it. The
     driving force is the largest along the line; the force at a given buckle
@@ -431,15 +442,22 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
             seabed_elevation_range_m=g["seabed_elevation_range_m"],
         )
         ends_text = f"End A {g['end_a']}, End B {g['end_b']}"
+        half = " / 2" if g["end_a"] == g["end_b"] == FREE_END else ""
         if limit < restrained:
             driving = limit
-            half = " / 2" if g["end_a"] == g["end_b"] == FREE_END else ""
             restraint = (f"friction-limited ({ends_text}, seabed elevation range "
                          f"{float(g['seabed_elevation_range_m']):.6g} m): "
                          f"W * (mu_a * L{half} + dz) = {limit:.6g} N "
                          f"is below the fully restrained {restrained:.6g} N")
-        else:
+        elif math.isinf(limit):
             restraint = f"{_FULLY_RESTRAINED} ({ends_text})"
+        else:
+            # The cap is an upper bound only: it uses the unsigned elevation
+            # range, so it does not show that a free-end line reaches full
+            # restraint (downhill expansion builds less force).
+            restraint = (f"{_SCREENING_RESTRAINED} ({ends_text}): the upper bound "
+                         f"W * (mu_a * L{half} + dz) = {limit:.6g} N does not govern; "
+                         f"whether the line attains the fully restrained {restrained:.6g} N is not established")
     # A line in net tension (zero driving force) cannot buckle; the governing
     # mode is still the one with the lowest snap-through force.
     governing = screen_modes(pipe, soil, driving if driving > 0.0 else 1.0,

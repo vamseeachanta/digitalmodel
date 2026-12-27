@@ -218,12 +218,31 @@ def test_walking_line_reaches_full_restraint_and_is_susceptible_below_the_cap():
     (result,) = [evaluate_case(c) for c in _walking(0.5, (12.0,))]
     assert result["fully_restrained_force_N"] == pytest.approx(329_836, abs=1)
     assert result["driving_force_N"] == result["fully_restrained_force_N"]
-    assert result["restraint"].startswith("fully restrained")
+    assert result["restraint"].startswith("fully restrained assumed for screening")
     assert _distance_to_full_restraint(result["driving_force_N"], 0.5) == pytest.approx(
         2_074.1, abs=0.1)
     assert result["critical_force_N"] == pytest.approx(312_734, abs=1)
     assert result["utilisation"] == pytest.approx(1.054686, abs=1e-6)
     assert result["susceptible"] is True
+
+
+def test_reversed_walking_ends_are_only_assumed_fully_restrained():
+    # Second reader, round 4: anchor uphill, free end downhill. At 16 K the
+    # fully restrained force 439 781.91 N is below the unsigned-range cap
+    # 296.757065 * (0.5 * 3000 + 100) = 474 811.30 N, but expanding downhill
+    # the force is at most 296.757065 * (0.5 * 3000 - 100) = 415 459.89 N
+    # (profile gradient at most 0.05354 < 0.5). Full restraint is not
+    # attained, so the result must not claim it.
+    (case,) = _walking(0.5, (16.0,))
+    case["geometry"].update(end_a="Free", end_b="Anchored")
+    result = evaluate_case(case)
+    assert result["fully_restrained_force_N"] == pytest.approx(439_781.91, abs=0.01)
+    assert result["driving_force_N"] == result["fully_restrained_force_N"]
+    assert W_HAND * (0.5 * 3000.0 - RISE_M) == pytest.approx(415_459.89, abs=0.01)
+    assert result["restraint"].startswith(
+        "fully restrained assumed for screening (End A Free, End B Anchored)")
+    assert "474811 N does not govern" in result["restraint"]
+    assert "not established" in result["restraint"]
 
 
 def test_lateral_buckling_model_stays_fully_restrained():
@@ -234,7 +253,7 @@ def test_lateral_buckling_model_stays_fully_restrained():
     # 212e9 * 0.0122313 m^2 * 1.06e-5 * 40 = 1 099 455 N, uncapped.
     assert result["driving_force_N"] == pytest.approx(1_099_455, abs=1)
     assert result["driving_force_N"] == result["fully_restrained_force_N"]
-    assert result["restraint"].startswith("fully restrained")
+    assert result["restraint"] == "fully restrained (End A Anchored, End B Anchored)"
 
 
 def test_friction_limit_by_end_conditions():
