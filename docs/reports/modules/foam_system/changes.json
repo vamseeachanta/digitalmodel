@@ -35,8 +35,13 @@
     "revision": "G"
   },
   {
-    "change": "Corrects both Darcy regime boundaries and the warning at zero effective length. The router checks the lowest alternative flow including hoses against the proportioner minimum and requires nonblank hydraulic node identifiers. The worked example values are unchanged. The reviewed revision is the pull request's merge of main, which holds the bound bytes; it is to be rebound to the merge commit on main.",
+    "change": "Binds the report to main commit d2d91cec (#8824), which holds all bound sources. #8824 made the F7 match ignore every inner space (gen- 1 and gen-1 are one generator) and named 87afd5a3, a pull request branch commit the squash merge left out of main (#8876). No reported value changes.",
     "date": "2026-12-26",
     "revision": "H"
+  },
+  {
+    "change": "Corrects both Darcy regime boundaries and the warning at zero effective length. The router checks the lowest alternative flow including hoses against the proportioner minimum and requires nonblank hydraulic node identifiers. The worked example values are unchanged. The reviewed revision is the pull request's merge of main, which holds the bound bytes; it is to be rebound to the merge commit on main.",
+    "date": "2026-12-27",
+    "revision": "I"
   }
 ]

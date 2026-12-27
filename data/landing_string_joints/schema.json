@@ -176,6 +176,8 @@
             "tube_tensile_yield_lbf",
             "tool_joint_od_in",
             "tool_joint_tensile_yield_lbf",
+            "tool_joint_torsional_yield_lbf_ft",
+            "make_up_torque_max_lbf_ft",
             "burst_psi",
             "collapse_psi"
           ],
@@ -200,6 +202,12 @@
               "$ref": "#/$defs/pos"
             },
             "tool_joint_tensile_yield_lbf": {
+              "$ref": "#/$defs/pos"
+            },
+            "tool_joint_torsional_yield_lbf_ft": {
+              "$ref": "#/$defs/pos"
+            },
+            "make_up_torque_max_lbf_ft": {
               "$ref": "#/$defs/pos"
             },
             "burst_psi": {
