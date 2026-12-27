@@ -15,7 +15,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/mooring_analysis"
-REVIEWED_REVISION = "ae8ad2054fa38b4211fb9f009ca659abe693117a"
+REVIEWED_REVISION = "22a5b91e31f1713ed9f62757eaa24e1a3e46bba4"
 CHANGES = [{
     "revision": "A", "date": "2026-12-18",
     "change": (
@@ -53,6 +53,13 @@ CHANGES = [{
         "no-alias OrcaFlexDumper, so an object used twice is written in full rather "
         "than as a YAML anchor and alias (assetutilities#250). The worked example "
         "does not use the writer; no tension, factor or pass result changed."
+    ),
+}, {
+    "revision": "F", "date": "2026-12-27",
+    "change": (
+        "The material library uses submerged mass estimates for free-flooding polyester. "
+        "The load case validates the condition and the line checks each segment strength. "
+        "The synthetic chain example retains its previous tensions and factors."
     ),
 }]
 REVIEWED_FILES = ("catenary.py", "designer.py", "models.py", "cli.py")

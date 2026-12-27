@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Submerged weight, diameter-mean current, peak loads and the no-slip lateral and "
               "uplift checks with caller-supplied factors; draft for technical review"),
     package=PACKAGE,
-    reviewed_revision="e0161057e85cc044c559e530e0b22702a069544b",
+    reviewed_revision="22a5b91e31f1713ed9f62757eaa24e1a3e46bba4",
     builder="scripts/reports/build_on_bottom_stability_module_report.py",
     report_test="tests/reporting/test_on_bottom_stability_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "dnv_rp_f109", "simplified")]
@@ -34,7 +34,10 @@ SPEC = kit.ReportSpec(
               "pipe checked by hand through submerged weight, diameter-mean current, peak loads, "
               "the no-slip check and the required weight, a concrete thickness sweep, fix F1 "
               "(text, None and containers raise ValueError, not TypeError) and open findings "
-              "F2 to F5."}],
+              "F2 to F5."},
+             {"revision": "B", "date": "2026-12-27", "change":
+              "Current, weight and stability checks use validated real scalars converted "
+              "to Python floats before arithmetic. The worked example is unchanged."}],
     readme_intro=("reviews the absolute static check of\n"
                   "`src/digitalmodel/subsea/on_bottom_stability` (`dnv_rp_f109`), works one\n"
                   "synthetic concrete-coated pipe by hand, sweeps the concrete thickness and\n"
