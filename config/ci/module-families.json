@@ -7160,6 +7160,7 @@
   "tests/reporting/test_process_diagrams_module_report.py": "ENGINE",
   "tests/reporting/test_process_diagrams_reviewed_revision_on_main.py": "ENGINE",
   "tests/reporting/test_process_piping_ballast_time_report_7112.py": "ENGINE",
+  "tests/reporting/test_process_piping_fire_water_report_7112.py": "ENGINE",
   "tests/reporting/test_process_piping_flexibility_report_7112.py": "ENGINE",
   "tests/reporting/test_process_piping_flexibility_screen_report_7112.py": "ENGINE",
   "tests/reporting/test_process_piping_floater_line_report_7112.py": "ENGINE",
