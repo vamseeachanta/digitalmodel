@@ -114,6 +114,54 @@ def test_depth_fraction_must_be_numeric():
         fad.critical_flaw_depth_mm(length_mm=2, max_depth_fraction=None, **PLATE)
 
 
+MIXED = dict(
+    length_mm=20, t_mm=12, sigma_m_mpa=-220, sigma_b_mpa=350,
+    sigma_y_mpa=350, sigma_u_mpa=500, k_mat=100,
+)
+# Collapse limit, Annex P with flow stress (350+500)/2 = 425 MPa and
+# a/t' = a/26.4 (c = 10 mm, t = 12 mm):
+# a = 26.4 * (1 - sqrt(700/1275 + (220/425)**2)) = 2.537874 mm.
+MIXED_LIMIT_MM = 26.4 * (1 - (700 / 1275 + (220 / 425) ** 2) ** 0.5)
+
+
+def test_nonpositive_k_at_the_cap_still_brackets_a_valid_depth():
+    # Both K are negative at the 10 mm cap; 2.5 mm is accepted at 423.986 MPa.
+    assert MIXED_LIMIT_MM == pytest.approx(2.537874, abs=1e-6)
+    coarse = fad.critical_flaw_depth_mm(tol_mm=0.1, **MIXED)
+    assert MIXED_LIMIT_MM - 0.1 <= coarse <= MIXED_LIMIT_MM
+    assert coarse == 2.5
+    fine = fad.critical_flaw_depth_mm(tol_mm=1e-9, **MIXED)
+    assert fine == pytest.approx(MIXED_LIMIT_MM, abs=1e-8)
+    assert fine <= MIXED_LIMIT_MM + 1e-12
+
+
+def test_pure_compression_is_still_unsupported():
+    with pytest.raises(ValueError, match="stress intensity is not positive"):
+        fad.critical_flaw_depth_mm(tol_mm=0.1, **dict(MIXED, sigma_m_mpa=-100, sigma_b_mpa=0))
+
+
+def test_numpy_integer_dimensions_match_python_numbers():
+    numpy_inputs = dict(MIXED, length_mm=np.int32(20), t_mm=np.int32(12))
+    assert fad.critical_flaw_depth_mm(tol_mm=0.1, **numpy_inputs) == 2.5
+
+
+@pytest.mark.parametrize(
+    "key,bad",
+    [
+        ("tol_mm", np.timedelta64(1, "s")),
+        ("t_mm", np.ma.masked),
+        ("length_mm", None),
+        ("tol_mm", 1j),
+        ("t_mm", "12"),
+        ("max_depth_fraction", np.bool_(True)),
+        ("max_depth_fraction", float("nan")),
+    ],
+)
+def test_depth_search_refuses_non_numeric_inputs(key, bad):
+    with pytest.raises(ValueError, match=key):
+        fad.critical_flaw_depth_mm(**{**MIXED, "tol_mm": 0.1, key: bad})
+
+
 def test_bisection_stops_at_float_resolution(monkeypatch):
     original = fad.inside_fad
     calls = 0

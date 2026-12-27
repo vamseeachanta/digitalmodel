@@ -1,1 +1,1 @@
-- Asset integrity screens reject invalid crack inputs, reverse bending in the collapse calculation and invalid routing overrides. The flaw-depth search includes its cap and FE growth preserves arrest at threshold equality.
+- Asset integrity screens reject invalid crack inputs, reverse bending in the collapse calculation and invalid routing overrides. The flaw-depth search includes its cap, still finds a valid depth when the cap has a nonpositive governing stress intensity, and FE growth preserves arrest at threshold equality.

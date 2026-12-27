@@ -49,7 +49,6 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from numbers import Real
 from typing import Optional
 
 from digitalmodel.common.limits import within_limit
@@ -322,7 +321,7 @@ def assess_crack_like_flaw(
                            width_mm=width_mm, phi_deg=0.0)
     k_applied = max(k_deep, k_surf)
     if not math.isfinite(k_applied) or k_applied <= 0.0:
-        raise ValueError(
+        raise _NonPositiveK(
             "The governing stress intensity is not positive; compressive or "
             "unsupported load signs are outside this FAD assessment."
         )
@@ -386,23 +385,47 @@ def critical_flaw_depth_mm(
     Bisects :func:`assess_crack_like_flaw` — the fracture analogue of the
     metal-loss acceptance envelope (feeds the weld region of the riser-joint
     Level-1 chart).  Returns 0.0 when even a vanishing depth is unacceptable.
-    Depth is additionally capped so a/c stays within Newman-Raju validity.
+    Depth is additionally capped so a/c stays within Newman-Raju validity;
+    the cap itself is returned when it is acceptable.
+
+    Accepted inputs: ``length_mm``, ``t_mm`` and ``tol_mm`` finite and
+    positive; ``max_depth_fraction`` finite in the open interval (0, 1); the
+    remaining inputs as for :func:`assess_crack_like_flaw`.  Booleans, None,
+    NaN, infinities, text, complex, datetime and timedelta values raise
+    ``ValueError``.
+
+    A trial depth whose governing stress intensity is not positive (mixed
+    membrane compression and bending can do this at depth) is not proven
+    acceptable, so it bounds the search from above.  ``ValueError`` is raised
+    only when no trial depth gives a positive governing stress intensity.
     """
     _require_positive(length_mm, "length_mm")
     _require_positive(t_mm, "t_mm")
     _require_positive(tol_mm, "tol_mm")
-    max_depth_fraction = _require_finite(max_depth_fraction, "max_depth_fraction")
-    if not (0.0 < max_depth_fraction < 1.0):
-        raise ValueError("max_depth_fraction must lie in (0, 1).")
+    try:
+        max_depth_fraction = _v.in_range("max_depth_fraction", max_depth_fraction,
+                                         0.0, 1.0, low_inclusive=False,
+                                         high_inclusive=False)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     c_mm = length_mm / 2.0
     hi_cap = min(max_depth_fraction * t_mm, c_mm)  # a <= c validity
     kwargs = dict(c_mm=c_mm, t_mm=t_mm, sigma_m_mpa=sigma_m_mpa,
                   sigma_b_mpa=sigma_b_mpa, sigma_y_mpa=sigma_y_mpa,
                   sigma_u_mpa=sigma_u_mpa, k_mat=k_mat,
                   cvn_joules=cvn_joules, e_mpa=e_mpa)
+    unsupported: list = []
+    assessed = False
 
     def ok(a: float) -> bool:
-        return inside_fad(assess_crack_like_flaw(a_mm=a, **kwargs))
+        nonlocal assessed
+        try:
+            result = assess_crack_like_flaw(a_mm=a, **kwargs)
+        except _NonPositiveK as exc:
+            unsupported.append(exc)
+            return False
+        assessed = True
+        return inside_fad(result)
 
     lo, hi = 0.0, hi_cap
     if ok(hi):
@@ -415,17 +438,26 @@ def critical_flaw_depth_mm(
             lo = mid
         else:
             hi = mid
+    if not assessed:
+        raise unsupported[-1]
     return lo
 
 
+class _NonPositiveK(ValueError):
+    """The governing stress intensity is not positive at the trial depth."""
+
+
 def _require_finite(value, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number; got {value!r}")
-    return float(value)
+    # digitalmodel.common.validate refuses bool, NumPy bool, None, text,
+    # complex, datetime and timedelta; this module reports them as ValueError.
+    try:
+        return _v.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _require_positive(value, name: str) -> float:
-    value = _require_finite(value, name)
-    if value <= 0.0:
-        raise ValueError(f"{name} must be positive; got {value!r}")
-    return value
+    try:
+        return _v.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
