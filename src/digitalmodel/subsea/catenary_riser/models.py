@@ -7,7 +7,8 @@ ABOUTME: Data models for catenary riser analysis including simple catenary,
 lazy wave configurations, buoyancy modules, and results per DNV-OS-F201 and API RP 1111.
 """
 
-from dataclasses import dataclass, field, replace
+from copy import copy
+from dataclasses import dataclass, field
 from typing import Optional, List, Dict
 from enum import Enum
 from numbers import Real
@@ -170,9 +171,9 @@ class RiserConfiguration:
 
     def __post_init__(self):
         # Presets are mutable. Keep edits local to this configuration.
-        self.material = replace(self.material)
-        self.internal_fluid = replace(self.internal_fluid)
-        self.external_fluid = replace(self.external_fluid)
+        self.material = copy(self.material)
+        self.internal_fluid = copy(self.internal_fluid)
+        self.external_fluid = copy(self.external_fluid)
         for name in ("outer_diameter", "wall_thickness", "length", "gravity"):
             _range(name, getattr(self, name), positive=True)
         if 2 * self.wall_thickness >= self.outer_diameter:

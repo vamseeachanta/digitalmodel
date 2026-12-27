@@ -132,7 +132,10 @@ def test_connector_bending():
 def test_deployment():
     scenario = deployment.DeploymentScenario(1.66e6, 1000, 1, 2)
     result = deployment.feasibility(deployment.CappingStack(100000), scenario)
-    assert result.lift_utilisation == pytest.approx(2 * (100000 - 1025 * 25) * 9.80665 / 1.66e6)
+    assert result.lift_utilisation == pytest.approx(2 * 100000 * 9.80665 / 1.66e6)
+    assert not result.feasible
+    specified = deployment.feasibility(deployment.CappingStack(100000, 25), scenario)
+    assert specified.lift_utilisation == pytest.approx(2 * (100000 - 1025 * 25) * 9.80665 / 1.66e6)
     with pytest.raises(ValueError, match="mass_air"):
         deployment.feasibility(deployment.CappingStack(-100000), scenario)
 
