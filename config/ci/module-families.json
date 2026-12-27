@@ -5257,6 +5257,7 @@
   "tests/drilling_riser/test_telemetry_inputs.py": "subsea",
   "tests/drilling_riser/test_tension_chain_counts_7102.py": "subsea",
   "tests/drilling_riser/test_tool_passage_doc_verified.py": "subsea",
+  "tests/drilling_riser/test_tool_passage_check_7102.py": "subsea",
   "tests/drilling_riser/test_tool_passage_report_7102.py": "subsea",
   "tests/drilling_riser/test_travel_independent.py": "subsea",
   "tests/drilling_riser/test_tsj_workflow.py": "subsea",
