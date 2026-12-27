@@ -29,9 +29,10 @@ text was not seen, and the code uses van der Waerden scores).
 Parametric joint model: ``parametric_joint_sample`` draws Hs from a
 3-parameter Weibull and Tp from a log-normal conditional on Hs, with
 ``mu(h) = a0 + a1 h**a2`` and ``sigma(h) = b0 + b1 exp(b2 h)`` for
-``ln Tp`` (the conditional modelling form of Bitner-Gregersen and Haver
-(1991), Proceedings of the First International Offshore and Polar Engineering
-Conference, Edinburgh). A Latin hypercube in probability space keeps one
+``ln Tp`` (form attributed to Bitner-Gregersen and Haver (1991), Proceedings
+of the First International Offshore and Polar Engineering Conference,
+Edinburgh; assumed: the publisher's text was not seen, and no title or pages
+are given because none could be confirmed). A Latin hypercube in probability space keeps one
 sample per stratum of Hs and of Tp given Hs. The caller supplies every
 coefficient from a fit to its own record; none is held here.
 
