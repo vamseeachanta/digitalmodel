@@ -19,8 +19,9 @@ def is_finite_real(value):
 def resolve_pressure_value(value):
     """Return a pressure in psi from a plain value or a fluid column.
 
-    Accepted domain: a finite real scalar (Python or NumPy, any sign; callers
-    that size against external pressure refuse a negative value), or a dict
+    Accepted domain: a finite real scalar (Python or NumPy, any sign; the
+    API STD 2RD collapse sizing and the API RP 1111 propagation sizing refuse
+    a negative external pressure, the DNV-OS-F101 routes do not), or a dict
     whose ``fluid_density`` (psi/in) and ``fluid_column`` (ft) are finite,
     nonnegative reals, giving ``fluid_density * fluid_column * 12``.
     Booleans, NumPy Booleans, numeric strings, complex, datetime, timedelta,
