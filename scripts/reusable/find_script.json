@@ -1,0 +1,9 @@
+{
+  "name": "find_script",
+  "need": "Find an existing script and its example command before writing a new one.",
+  "replaces": "Searching filenames and reading script descriptions by hand to locate a command.",
+  "input": "Words describing a task, or --check to validate all reusable records.",
+  "output": "Ranked records followed by matching Python docstrings, with --json for agents.",
+  "example": "python scripts/reusable/find_script.py \"changelog fragments\"",
+  "minutes_saved_per_use": 2
+}

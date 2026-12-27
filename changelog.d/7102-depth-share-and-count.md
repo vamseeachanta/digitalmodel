@@ -1,0 +1,1 @@
+- `drilling_riser.stackup.effective_tension` refuses a depth share outside 0 to 1, which gave a tension below the mudline, and `RiserStackupModel.from_records` refuses a fractional joint count instead of truncating it to one joint. The drilling_riser module report adds revision U (#7102).

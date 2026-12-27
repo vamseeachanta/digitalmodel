@@ -24,7 +24,7 @@ def test_hand_values():
 
 
 def test_oversize_tool_gives_negative_clearance():
-    # F11 (open): no refusal; the sign is the only interference signal.
+    # F11 (fixed, revision V): the sign is kept; tool_passage_check compares it with a criterion.
     assert annular_clearance_mm(480.0, 490.0) == -5.0
 
 
