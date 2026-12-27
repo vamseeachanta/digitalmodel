@@ -146,6 +146,38 @@ def test_wrong_load_flow_value_fails_oracle():
         assert_load_flow_oracle(data["load_flow"])
 
 
+def assert_fault_oracle(case):
+    # H17, IAEI July/August 2018 example: 1500 kVA, 5.75 %, 480 V on 13.2 kV, 6740 A.
+    rt3 = 3 ** 0.5
+    fla = 1500e3 / (rt3 * 480.0)
+    kva_sc = rt3 * 13200.0 * 6740.0 / 1000.0
+    zs = 100.0 * 1500.0 / kva_sc
+    w, b = case["with_source"], case["infinite_bus"]
+    assert w["full_load_current_a"] == pytest.approx(fla, rel=1e-12)
+    assert w["short_circuit_kva"] == pytest.approx(kva_sc, rel=1e-12)
+    assert w["source_percent_impedance"] == pytest.approx(zs, rel=1e-12)
+    assert w["fault_current_a"] == pytest.approx(100.0 * fla / (5.75 + zs), rel=1e-12)
+    assert b["fault_current_a"] == pytest.approx(100.0 * fla / 5.75, rel=1e-12)
+    assert b["source_percent_impedance"] is None and b["short_circuit_kva"] is None
+    assert w["rating_margin_a"] == pytest.approx(30000.0 - 100.0 * fla / (5.75 + zs), rel=1e-12)
+    assert w["rating_satisfied"] is True and w["x_over_r"] is None
+    # Published values, from the article's rounded intermediates (0.97 %, 1,804 A).
+    assert w["fault_current_a"] == pytest.approx(26845.0, rel=1e-3)
+    assert b["fault_current_a"] == pytest.approx(31374.0, rel=1e-3)
+
+
+def test_fault_oracle_on_committed_and_replayed_results():
+    assert_fault_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["fault"])
+    assert_fault_oracle(builder().calculate()["fault"])
+
+
+def test_wrong_fault_value_fails_oracle():
+    case = builder().calculate()["fault"]
+    case["with_source"]["fault_current_a"] = case["infinite_bus"]["fault_current_a"]  # source left out
+    with pytest.raises(AssertionError):
+        assert_fault_oracle(case)
+
+
 def test_committed_results_match_hand_calculation():
     assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
@@ -182,7 +214,9 @@ def test_report_has_ten_sections_and_revision_table():
     assert "Revision history" in text and "changes-panel" in text
     assert "<b>F13, fixed in revision E.</b>" in text and "<b>F13, open.</b>" not in text
     assert "<b>F10, fixed in revision F except PV reactive limits.</b>" in text
+    assert "<b>F7, fixed in revisions G and H.</b>" in text and "57.9 Hz" in text
     assert "<b>F10, open.</b>" not in text
+    assert "<b>F14, open.</b>" in text and "IAEI Magazine" in text
 
 
 def test_f10_load_flow_flags_low_voltage_and_drops_non_converged_values():

@@ -20,7 +20,7 @@
     {
       "id": "gom_generic_nc_clay",
       "condition": "undrained",
-      "description": "Generic normally consolidated deepwater clay profile, Gulf of Mexico",
+      "description": "Generic normally consolidated clay profile from an MMS deepwater study whose site data are Gulf of Mexico; S03 Fig. 3 names no region (Gulf of Mexico assumed)",
       "parameters": {
         "su_mudline_pa": "P30",
         "su_gradient_pa_per_m": "P31"
