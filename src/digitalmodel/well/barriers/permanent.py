@@ -48,7 +48,8 @@ Both pressures are MPa at this barrier's base, including the governing future
 recharge case. No surface-to-base pressure conversion is performed. The
 rock-to-rock assertion covers the entire cross-section, including all annuli;
 it requires external verification. Independence groups identify shared jobs
-or other dependencies. This simplified screen rejects overlapping envelopes.
+or other dependencies. Overlap between qualified envelopes in one zone
+fails the zone's independence check without disqualifying either envelope.
 """
 
     barrier_id: str
