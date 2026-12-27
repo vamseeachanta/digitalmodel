@@ -25,10 +25,10 @@ def tops_table(tops: Tops, order: list[str] | None = None) -> pd.DataFrame:
 def check_order(table: pd.DataFrame) -> list[tuple[str, str, str]]:
     """Return (well, upper, lower) where a deeper formation is picked shallower."""
     bad = []
-    cols = list(table.columns)
     for well, row in table.iterrows():
+        cols = row.dropna().index
         for up, lo in zip(cols[:-1], cols[1:]):
-            if pd.notna(row[up]) and pd.notna(row[lo]) and row[lo] < row[up]:
+            if row[lo] < row[up]:
                 bad.append((well, up, lo))
     return bad
 

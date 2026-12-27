@@ -87,16 +87,14 @@ class ProviderDataRecord:
     specifications: dict[str, SpecValue | list[SpecValue]]
     orcaflex_mapping: dict[str, str] = field(default_factory=dict)
 
-    _REQUIRED_SPECS: ClassVar[frozenset[str]] = frozenset(
-        {
-            "mwd_m",
-            "mwp_psi",
-            "bore_production_id_m",
-            "design_temp_min_degF",
-            "design_temp_max_degF",
-            "subsea_package_weight_kg",
-        }
-    )
+    _REQUIRED_UNITS: ClassVar[dict[str, str]] = {
+        "mwd_m": "m",
+        "mwp_psi": "psi",
+        "bore_production_id_m": "m",
+        "design_temp_min_degF": "degF",
+        "design_temp_max_degF": "degF",
+        "subsea_package_weight_kg": "kg",
+    }
 
     def validate(self) -> None:
         if not isinstance(self.provider, ProviderDataSource):
@@ -107,11 +105,17 @@ class ProviderDataRecord:
                 raise ValueError(f"ProviderDataRecord.{name} must be non-empty string")
         if not isinstance(self.specifications, dict):
             raise ValueError("ProviderDataRecord.specifications must be a mapping")
-        missing = self._REQUIRED_SPECS - self.specifications.keys()
+        missing = self._REQUIRED_UNITS.keys() - self.specifications.keys()
         if missing:
             raise ValueError(
                 f"ProviderDataRecord missing required specs: {sorted(missing)}"
             )
+        units = self._REQUIRED_UNITS | {
+            "mwd_ft": "ft", "bore_production_id_in": "in",
+            "subsea_package_weight_lbs": "lbs",
+            "subsea_package_weight_with_safety_head_lbs": "lbs",
+            "subsea_package_weight_with_safety_head_kg": "kg",
+        }
         for key, spec in self.specifications.items():
             if not isinstance(key, str) or not key.strip():
                 raise ValueError("Specification keys must be non-empty strings")
@@ -121,12 +125,41 @@ class ProviderDataRecord:
             for item in items:
                 if not isinstance(item, SpecValue):
                     raise ValueError(f"Spec {key!r} must contain SpecValue entries")
+                if key in units and item.unit != units[key]:
+                    raise ValueError(f"Spec {key!r} requires a numeric value in {units[key]}")
+                if key == "bore_production_id_m" and item.value == 0:
+                    raise ValueError("bore_production_id_m must be positive")
                 if isinstance(item.value, (int, float)):
                     if not math.isfinite(item.value) or item.value < 0:
                         raise ValueError(
                             f"Spec {key!r} must be finite non-negative numeric value"
                         )
+        for low, high in self._pairs("design_temp_min_degF", "design_temp_max_degF"):
+            if low >= high:
+                raise ValueError("design_temp_min_degF must be below design_temp_max_degF")
+        # Conversion factors and reporting precision from the paired pilot ratings.
+        for metric, other, factor, tolerance in (
+            ("mwd_m", "mwd_ft", 0.3048, 0.0),
+            ("bore_production_id_m", "bore_production_id_in", 0.0254, 0.00001),
+            ("subsea_package_weight_kg", "subsea_package_weight_lbs", 0.45359237, 1.0),
+            ("subsea_package_weight_with_safety_head_kg",
+             "subsea_package_weight_with_safety_head_lbs", 0.45359237, 0.1),
+        ):
+            if metric in self.specifications and other in self.specifications:
+                for value, equivalent in self._pairs(metric, other):
+                    if not math.isclose(value, equivalent * factor, rel_tol=1e-6, abs_tol=tolerance):
+                        raise ValueError(f"{metric} disagrees with {other}")
         _validate_orcaflex_mapping(self.orcaflex_mapping, self.specifications)
+
+    def _pairs(self, first: str, second: str):
+        """Match variants in order. A single rating applies to all variants."""
+        left, right = self.specifications[first], self.specifications[second]
+        a = left if isinstance(left, list) else [left]
+        b = right if isinstance(right, list) else [right]
+        if len(a) != len(b) and min(len(a), len(b)) != 1:
+            raise ValueError(f"{first} and {second} have different variant counts")
+        for i in range(max(len(a), len(b))):
+            yield a[i % len(a)].value, b[i % len(b)].value
 
 
 def _validate_orcaflex_mapping(mapping: object, specifications: dict) -> None:
@@ -156,6 +189,21 @@ def _spec_value(raw: object, key: str) -> SpecValue:
         raise ValueError(f"Spec {key!r}: {exc}") from exc
 
 
+class _ProviderLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        mapping = super().construct_mapping(node, deep=deep)
+        if len(mapping) != len(node.value):
+            raise ValueError(f"Duplicate mapping key at {node.start_mark}")
+        return mapping
+
+    def construct_scalar(self, node):
+        if node.tag == "tag:yaml.org,2002:int":
+            digits = node.value.lstrip("+-").replace("_", "")
+            if digits.startswith("0") and len(digits) > 1 and digits.isdigit():
+                raise ValueError(f"Ambiguous leading zero in {node.value!r}")
+        return super().construct_scalar(node)
+
+
 def load_provider_yaml(yaml_path: Path) -> ProviderDataRecord:
     """Read a provider YAML file and validate its structure and specifications.
 
@@ -163,7 +211,7 @@ def load_provider_yaml(yaml_path: Path) -> ProviderDataRecord:
     filesystem errors propagate. Provenance dates should be quoted in YAML to
     retain their string representation.
     """
-    raw = _mapping(yaml.safe_load(yaml_path.read_text(encoding="utf-8")), "Record")
+    raw = _mapping(yaml.load(yaml_path.read_text(encoding="utf-8"), Loader=_ProviderLoader), "Record")
     try:
         source_fields = _mapping(raw["source"], "source")
         system = _mapping(raw["system"], "system")

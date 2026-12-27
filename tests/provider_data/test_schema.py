@@ -96,3 +96,30 @@ def test_provider_data_record_negative_value_raises(source_fields, parameters_pa
                 record.validate()
     record.specifications["mwp_psi"] = SpecValue(value=0.0, unit="psi")
     record.validate()
+
+
+@pytest.mark.parametrize("key, spec", [
+    ("mwd_m", SpecValue(10000, "ft")),
+    ("mwd_ft", [SpecValue(10000, "ft"), SpecValue(3000, "ft")]),
+    ("bore_production_id_in", SpecValue(5, "in")),
+    ("subsea_package_weight_lbs", SpecValue(100000, "lbs")),
+    ("mwp_psi", SpecValue("TBD", "categorical")),
+    ("mwp_psi", [SpecValue(15000, "psi"), SpecValue("N/A", "categorical")]),
+    ("design_temp_min_degF", SpecValue(301, "degF")),
+    ("design_temp_max_degF", SpecValue(35, "degF")),
+    ("bore_production_id_m", SpecValue(0, "m")),
+])
+def test_required_rating_limits(source_fields, parameters_payload, key, spec):
+    record = _record(source_fields, parameters_payload)
+    record.specifications[key] = spec
+    with pytest.raises(ValueError, match=key):
+        record.validate()
+
+
+def test_paired_depth_units(source_fields, parameters_payload):
+    record = _record(source_fields, parameters_payload)
+    record.specifications["mwd_ft"] = SpecValue(10000, "ft")
+    record.validate()  # 10,000 ft x 0.3048 m/ft = 3,048 m
+    record.specifications["mwd_m"] = SpecValue(10000, "m")
+    with pytest.raises(ValueError, match="mwd_m"):
+        record.validate()

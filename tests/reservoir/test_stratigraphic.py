@@ -204,4 +204,4 @@ class TestErrorHandling:
         df_well["Adj_Depth"] = df_well["Depth"] - 1020.0
 
         plot_facies_track(mock_ax, df_well)
-        mock_ax.imshow.assert_called()
+        mock_ax.pcolormesh.assert_called()

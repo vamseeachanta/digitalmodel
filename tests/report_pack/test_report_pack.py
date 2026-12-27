@@ -531,3 +531,80 @@ def test_report_pack_refuses_approval_before_writing(tmp_path):
     with pytest.raises(ValueError, match="Independent check"):
         router(_cfg(tmp_path, settings))
     assert not list((tmp_path / "results").glob("case_report.*"))
+
+
+def test_markdown_keeps_utilisation_column(tmp_path):
+    settings = _base_settings(tmp_path)
+    (tmp_path / "data/results.csv").write_text('Case,Hs (m),UC\n"LC1 | Beam\nA",0.65,1.25\n')
+    router(_cfg(tmp_path, settings))
+    assert r"| LC1 \| Beam A | 0.65 | 1.25 |" in (tmp_path / "results/case_report.md").read_text()
+
+
+def test_markdown_links_distinct_figures(tmp_path):
+    settings = _base_settings(tmp_path)
+    out = tmp_path / "results"
+    out.mkdir()
+    figures = settings["results"]["figures"] = []
+    for folder, uc in (("results", "0.76"), ("data", "1.25")):
+        path = f"{folder}/uc.svg"
+        (tmp_path / path).write_text(f"<svg><text>{uc}</text></svg>")
+        figures.append({"path": path})
+    for _ in range(2):
+        router(_cfg(tmp_path, settings))
+        links = re.findall(r"!\[.*?\]\((.*?)\)", (out / "case_report.md").read_text())
+        assert len(set(links)) == 2
+        assert [re.search(r"<text>(.*?)</text>", (out / link).read_text())[1]
+                for link in links] == ["0.76", "1.25"]
+
+
+def test_padded_revision_requires_independent_check(tmp_path):
+    settings = _base_settings(tmp_path)
+    settings["document"]["revision_history"] = [{"rev": "00 ", "approved": "Approved"}]
+    with pytest.raises(ValueError, match="Independent check"):
+        router(_cfg(tmp_path, settings))
+
+
+def test_text_units_flag_rejected(tmp_path):
+    settings = _base_settings(tmp_path)
+    settings["results"]["tables"][0]["units_row"] = "false"
+    with pytest.raises(ReportPackConfigError, match="units_row"):
+        router(_cfg(tmp_path, settings))
+
+
+def test_unplaced_results_refused(tmp_path):
+    settings = _base_settings(tmp_path)
+    settings["sections"][2]["title"] = "Design checks"
+    with pytest.raises(ReportPackConfigError, match="results"):
+        router(_cfg(tmp_path, settings))
+
+
+def test_second_pack_preserves_manifest(tmp_path):
+    settings = _base_settings(tmp_path)
+    router(_cfg(tmp_path, settings))
+    path = tmp_path / "results/report-layer-manifest.json"
+    original = path.read_bytes()
+    settings["manifest"]["input_source_ids"] = ["SECOND"]
+    cfg = _cfg(tmp_path, settings)
+    cfg["_config_file_path"] = str(tmp_path / "second.yml")
+    with pytest.raises(ReportPackConfigError, match="manifest"):
+        router(cfg)
+    assert path.read_bytes() == original
+    assert not list(path.parent.glob("second*"))
+
+
+def test_pack_preserves_content_source(tmp_path):
+    settings = _base_settings(tmp_path)
+    source = tmp_path / "results/case_report.md"
+    source.parent.mkdir()
+    source.write_text("Original analysis notes")
+    settings["sections"][0] = {"title": "Scope", "content_file": "results/case_report.md"}
+    with pytest.raises(ReportPackConfigError, match="input"):
+        router(_cfg(tmp_path, settings))
+    assert source.read_text() == "Original analysis notes"
+
+
+def test_appendix_letter_limit(tmp_path):
+    settings = _base_settings(tmp_path)
+    settings["appendices"] = [{"title": "Records", "files": ["data/results.csv"]}] * 27
+    with pytest.raises(ReportPackConfigError, match="26"):
+        router(_cfg(tmp_path, settings))

@@ -32,8 +32,9 @@ from typing import Optional
 
 import matplotlib.colors as mpl_colors
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
+
+from .cutoffs import _sample_edges
 
 
 # ---------------------------------------------------------------------------
@@ -219,16 +220,12 @@ def plot_facies_track(
     if facies_colors is None:
         facies_colors = DEFAULT_FACIES_COLORS
 
-    color_list = [facies_colors[i] for i in sorted(facies_colors.keys())]
-    cmap_facies = mpl_colors.ListedColormap(color_list)
-
-    facies_data = df[[facies_col]].values
-    ax.imshow(
-        facies_data,
-        aspect="auto",
-        cmap=cmap_facies,
-        extent=[-1, 1, df["Adj_Depth"].max(), df["Adj_Depth"].min()],
-    )
+    cmap = mpl_colors.ListedColormap(list(facies_colors.values()))
+    indices = df[facies_col].map({code: i for i, code in enumerate(facies_colors)})
+    edges = _sample_edges(df["Adj_Depth"])
+    ax.pcolormesh([-1, 1], edges, indices.to_numpy()[:, None], cmap=cmap,
+                  vmin=-0.5, vmax=len(facies_colors) - 0.5)
+    ax.yaxis.set_inverted(True)
     ax.set_xlabel("FACIES")
 
 

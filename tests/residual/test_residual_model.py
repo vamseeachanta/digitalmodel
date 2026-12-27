@@ -4,11 +4,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.residual import (
     ACTIVE,
     Correction,
+    correlation,
     ResidualModel,
     is_significant,
     rmse,
@@ -152,3 +154,63 @@ def test_model_is_domain_neutral_on_arbitrary_arrays():
     assert model.active
     assert model.scale == pytest.approx(1.3, abs=0.05)
     assert model.apply(15.0).value == pytest.approx(1.3 * 15.0 + 2.0, abs=0.1)
+
+
+def test_unsigned_loss_is_not_gain():
+    before, after = np.uint16(1), np.uint16(2)
+    assert skill_gain(before, after) == -1
+    assert not is_significant(before, after, 0.1)
+
+
+def test_masked_pair_excluded_from_skill_and_fit():
+    p = np.arange(8)
+    m = np.ma.array([0, 1, 2, 3, 0, 5, 6, 7], mask=p == 4)
+    result = ResidualModel.fit(m, p).apply(4)
+    assert result.escalated and result.value == 4
+    assert rmse(m, p) == 0
+    assert correlation(p, m) == pytest.approx(1)
+
+
+def test_decimal_constant_has_zero_range():
+    p = [0.3] * 10
+    result = ResidualModel.fit([0.6] * 10, p).apply(0.3)
+    assert result.escalated and result.value == 0.3
+    assert np.isnan(correlation(p, p))
+
+
+def test_correlation_uses_corresponding_cells():
+    a = np.array([[1, 2], [3, 4]])
+    assert correlation(a, 5 - a) == pytest.approx(-1)
+    with pytest.raises(ValueError, match="shape"):
+        correlation(a, a.ravel())
+
+
+@pytest.mark.parametrize("limits", [
+    {"lo": 5, "hi": 1}, {"hi": np.nan}, {"lo": np.nan},
+    {"min_pairs": np.nan}, {"min_pairs": 1.5}, {"bias_max": np.nan},
+    {"bias_max": -1}, {"scale_bounds": (0.5, np.nan)},
+])
+def test_invalid_fit_limits(limits):
+    with pytest.raises(ValueError):
+        ResidualModel.fit(range(8), range(8), **limits)
+
+
+def test_boolean_observation_is_not_a_pair():
+    m = [0, 1, 2, 3, False, 5, 6, 7]
+    result = ResidualModel.fit(m, range(8)).apply(4)
+    assert result.escalated and result.value == 4
+
+
+def test_boolean_query_refused():
+    model = ResidualModel.fit(np.arange(8) + 0.5, range(8))
+    with pytest.raises(ValueError, match="predicted"):
+        model.apply(True)
+
+
+def test_boolean_rmse_refused():
+    with pytest.raises(ValueError, match="rmse"):
+        is_significant(1.0, False, 0.2)
+
+
+def test_boolean_noise_cannot_establish_significance():
+    assert not is_significant(1.0, 0.9, False)

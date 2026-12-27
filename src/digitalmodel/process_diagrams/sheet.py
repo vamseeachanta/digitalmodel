@@ -72,9 +72,10 @@ class Sheet:
         from .symbols import bubble
 
         parsed = parse_tag(tag)
-        self._tags.append(parsed)
         letters, loop = parsed.raw.split("-", 1)
-        return self.add(bubble(cx, cy, letters, loop, **kwargs))
+        symbol = bubble(cx, cy, letters, loop, **kwargs)
+        self._tags.append(parsed)
+        return self.add(symbol)
 
     def add_control_valve(self, cx: float, cy: float, tag: str,
                           fail: str | None = "FC", **kwargs) -> "Sheet":

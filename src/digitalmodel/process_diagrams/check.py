@@ -7,6 +7,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from itertools import combinations
 from math import isfinite
+from numbers import Real
 from typing import Literal
 
 from .tags import LineNumber, Tag, TagError, parse_line_number, parse_tag
@@ -28,7 +29,8 @@ class Item:
         if self.kind not in ("valve", "inline", "instrument"):
             raise ValueError(f"Unknown item kind {self.kind!r}")
         if self.kind != "instrument" and (
-            self.size_in is None or not isfinite(self.size_in) or self.size_in <= 0
+            isinstance(self.size_in, bool) or not isinstance(self.size_in, Real)
+            or not isfinite(self.size_in) or self.size_in <= 0
         ):
             raise ValueError(f"{self.kind} requires a positive nominal size in inches")
         if self.loop_role not in (None, "controller", "final", "hand", "none"):
@@ -43,6 +45,11 @@ class Connection:
     b: str
     reducer: bool = False
     spec_break: bool = False
+
+    def __post_init__(self):
+        for name in ("reducer", "spec_break"):
+            if not isinstance(getattr(self, name), bool):
+                raise ValueError(f"{name} must be a boolean")
 
 
 @dataclass(frozen=True)
@@ -130,8 +137,13 @@ def _connection_findings(lines, items, connections):
         if a not in parsed:
             continue
         if b in parsed:
+            pair = tuple(sorted((a, b)))
+            if not edge.reducer and parsed[a].size_in != parsed[b].size_in:
+                yield Finding("size-mismatch", " / ".join(pair),
+                              f"Line {a} is {parsed[a].size_in:g} in and line {b} is "
+                              f"{parsed[b].size_in:g} in with no reducer.")
             if not edge.spec_break:
-                boundaries.add(tuple(sorted((a, b))))
+                boundaries.add(pair)
         elif b in items and items[b].kind != "instrument":
             size = items[b].size_in
             if not edge.reducer and parsed[a].size_in != size:

@@ -25,16 +25,18 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+import numpy as np
+
 BBL_PER_ACRE_FT = 7758.0
 
 
 def _non_negative(name: str, value: float) -> None:
-    if not (math.isfinite(value) and value >= 0.0):
+    if isinstance(value, (bool, np.bool_)) or not (math.isfinite(value) and value >= 0.0):
         raise ValueError(f"{name} must be finite and >= 0, got {value}")
 
 
 def _fraction(name: str, value: float) -> None:
-    if not (math.isfinite(value) and 0.0 <= value <= 1.0):
+    if isinstance(value, (bool, np.bool_)) or not (math.isfinite(value) and 0.0 <= value <= 1.0):
         raise ValueError(f"{name} must be finite and in [0, 1], got {value}")
 
 
@@ -56,7 +58,7 @@ def ooip_stb(inputs: VolumetricInputs) -> float:
     _fraction("porosity", inputs.porosity)
     _fraction("oil_saturation", inputs.oil_saturation)
     fvf = inputs.formation_volume_factor
-    if not (math.isfinite(fvf) and fvf > 0.0):
+    if isinstance(fvf, (bool, np.bool_)) or not (math.isfinite(fvf) and fvf > 0.0):
         raise ValueError(f"formation_volume_factor must be finite and > 0, got {fvf}")
     return (
         BBL_PER_ACRE_FT

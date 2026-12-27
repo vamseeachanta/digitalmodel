@@ -103,6 +103,7 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Optional, cast
+from urllib.parse import quote
 
 from digitalmodel._report_signoff import sign_off
 from digitalmodel.citations.schema import Citation, CitationValidationError
@@ -172,6 +173,48 @@ class ReportPack:
 # ---------------------------------------------------------------------------
 
 
+def _check_outputs(cfg, pack, outputs):
+    """Protect all declared sources, including paths aliased by links."""
+    settings = cfg["report_pack"]
+    inputs = []
+    if cfg.get("_config_file_path"):
+        inputs.append(Path(cfg["_config_file_path"]))
+    for entry in [*settings["sections"], *(settings.get("appendices") or [])]:
+        if entry.get("content_file"):
+            inputs.append(pack.config_dir / entry["content_file"])
+        inputs.extend(pack.config_dir / str(name) for name in entry.get("files") or [])
+    results = settings.get("results") or {}
+    inputs.extend(pack.config_dir / table["csv"] for table in results.get("tables") or [])
+    inputs.extend(figure["path"] for figure in pack.results["figures"])
+    for output in outputs:
+        for source in inputs:
+            if output.resolve() == source.resolve() or (
+                output.exists() and source.exists() and output.samefile(source)
+            ):
+                raise ReportPackConfigError(f"Output {output.name} would overwrite an input")
+
+
+def _stage_figures(pack: ReportPack) -> list[Path]:
+    """Keep existing files intact and reuse identical copies on repeat builds."""
+    staged = []
+    for figure in pack.results["figures"]:
+        source = figure["path"]
+        target = pack.output_dir / source.name
+        content = source.read_bytes()
+        if target.exists() and target.read_bytes() != content:
+            digest = hashlib.sha256(content).hexdigest()[:16]
+            target = pack.output_dir / f"{source.stem}-{digest}{source.suffix}"
+        if target.exists():
+            if target.read_bytes() != content:
+                raise ReportPackConfigError(f"Conflicting figure {target.name}")
+        else:
+            with target.open("xb") as stream:
+                stream.write(content)
+        figure["markdown_name"] = target.name
+        staged.append(target)
+    return staged
+
+
 def router(cfg: dict) -> dict:
     pack = load_pack(cfg)
     settings = cfg["report_pack"]
@@ -188,6 +231,13 @@ def router(cfg: dict) -> dict:
     file_manifest_path = out_dir / f"{stem}_manifest.json"
     layer_manifest_path = out_dir / "report-layer-manifest.json"
 
+    _check_outputs(cfg, pack, [md_path, html_path, pdf_path, citations_path,
+                               file_manifest_path, layer_manifest_path])
+    if layer_manifest_path.exists():
+        existing = json.loads(layer_manifest_path.read_text(encoding="utf-8"))
+        if not isinstance(existing, dict) or existing.get("generated_manifest") != file_manifest_path.name:
+            raise ReportPackConfigError("Output directory has another report's manifest")
+    figures = _stage_figures(pack)
     markdown = render_markdown(
         pack.document, pack.sections, pack.results, pack.appendices, pack.citations,
         input_echo=spec.input_echo,
@@ -200,7 +250,7 @@ def router(cfg: dict) -> dict:
 
     _write_json(citations_path, {"citations": spec.citations})
 
-    emitted = [md_path, html_path, citations_path]
+    emitted = [md_path, html_path, citations_path, *figures]
     if pdf_written:
         emitted.append(pdf_path)
 
@@ -245,7 +295,7 @@ def load_pack(cfg: dict) -> ReportPack:
     if not isinstance(settings, dict) or not settings:
         raise ReportPackConfigError("report_pack settings block is required")
     config_dir = _config_dir(cfg)
-    return ReportPack(
+    pack = ReportPack(
         stem=_input_stem(cfg),
         config_dir=config_dir,
         output_dir=_output_dir(cfg, settings),
@@ -257,6 +307,9 @@ def load_pack(cfg: dict) -> ReportPack:
         manifest_inputs=_validate_manifest_inputs(settings),
         pdf_mode=_pdf_mode(settings),
     )
+    if any(pack.results.values()) and not any(_is_results_section(s["title"]) for s in pack.sections):
+        raise ReportPackConfigError("Configured results require a results section")
+    return pack
 
 
 # ---------------------------------------------------------------------------
@@ -305,7 +358,12 @@ def _validate_document(settings: dict[str, Any]) -> dict[str, Any]:
     resolved = dict(document)
     resolved["number"] = number
     resolved["revision"] = revision
-    resolved["revision_history"] = history
+    resolved["revision_history"] = []
+    for row in history:
+        rev = row.get("rev")
+        if not isinstance(rev, str) or not rev.strip():
+            raise ReportPackConfigError("revision_history.rev must be a non-empty string")
+        resolved["revision_history"].append({**row, "rev": rev.strip()})
     return resolved
 
 
@@ -338,6 +396,8 @@ def _validate_appendices(
     if not isinstance(raw, list):
         raise ReportPackConfigError("report_pack.appendices must be a list")
     appendices: list[dict[str, Any]] = []
+    if len(raw) > len(APPENDIX_LETTERS):
+        raise ReportPackConfigError("At most 26 appendices can be lettered A-Z")
     used_letters: set[str] = set()
     auto_index = 0
     for index, entry in enumerate(raw, start=1):
@@ -467,6 +527,8 @@ def _table_units(
     """Resolve the optional units row: ``units_row: true`` (second CSV row) or
     an inline ``units:`` list. Returns ``(units, rows_without_units_row)``."""
     units_row = entry.get("units_row", False)
+    if not isinstance(units_row, bool):
+        raise ReportPackConfigError(f"{label}.units_row must be a boolean")
     inline = entry.get("units")
     if units_row and inline is not None:
         raise ReportPackConfigError(f"{label}: give units_row or units, not both")
@@ -798,6 +860,14 @@ def _input_echo(pack: ReportPack) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+def _markdown_row(cells) -> str:
+    def escape_cell(cell):
+        text = " ".join(str(cell).splitlines())
+        return text.replace("\\", "\\\\").replace("|", "\\|")
+
+    return "| " + " | ".join(map(escape_cell, cells)) + " |"
+
+
 def render_markdown(
     document: dict[str, Any],
     sections: list[dict[str, str]],
@@ -814,13 +884,11 @@ def render_markdown(
     lines.append("")
     lines.append("| Field | Value |")
     lines.append("|---|---|")
-    lines.append(f"| Document number | {document['number']} |")
-    lines.append(f"| Revision | {document['revision']} |")
-    lines.append(f"| Title | {document['title']} |")
-    lines.append(f"| Project | {document['project']} |")
-    lines.append(f"| Client | {document['client']} |")
-    if document.get("date"):
-        lines.append(f"| Date | {document['date']} |")
+    for label, key in (("Document number", "number"), ("Revision", "revision"),
+                       ("Title", "title"), ("Project", "project"), ("Client", "client"),
+                       ("Date", "date")):
+        if document.get(key):
+            lines.append(_markdown_row([label, document[key]]))
     for role, key in (
         ("Prepared by", "prepared_by"),
         ("Checked by", "checked_by"),
@@ -828,7 +896,7 @@ def render_markdown(
         ("Status", "status"),
     ):
         if document.get(key):
-            lines.append(f"| {role} | {document[key]} |")
+            lines.append(_markdown_row([role, document[key]]))
     sources = document.get("input_sources", {})
     signoff = sign_off(
         document, ((key, sources.get(key)) for key, _ in _flatten_echo(input_echo or {}))
@@ -841,16 +909,8 @@ def render_markdown(
     lines.append("| Rev | Date | Description | Prepared | Checked | Approved |")
     lines.append("|---|---|---|---|---|---|")
     for row in document["revision_history"]:
-        lines.append(
-            "| {rev} | {date} | {description} | {prepared} | {checked} | {approved} |".format(
-                rev=row.get("rev", ""),
-                date=row.get("date", ""),
-                description=row.get("description", ""),
-                prepared=row.get("prepared", ""),
-                checked=row.get("checked", ""),
-                approved=row.get("approved", ""),
-            )
-        )
+        lines.append(_markdown_row([row.get(key, "") for key in
+                                    ("rev", "date", "description", "prepared", "checked", "approved")]))
     lines.append("")
     for number, section in enumerate(sections, start=1):
         lines.append(f"## {number}. {section['title']}")
@@ -887,17 +947,18 @@ def _markdown_results(results: dict[str, Any]) -> list[str]:
     for table in results["tables"]:
         lines.append(f"### {table['title']}")
         lines.append("")
-        lines.append("| " + " | ".join(table["header"]) + " |")
+        lines.append(_markdown_row(table["header"]))
         lines.append("|" + "---|" * len(table["header"]))
         if table["units"]:
-            lines.append("| " + " | ".join(table["units"]) + " |")
+            lines.append(_markdown_row(table["units"]))
         for row in table["rows"]:
-            lines.append("| " + " | ".join(row) + " |")
+            lines.append(_markdown_row(row))
         lines.append("")
         lines.append(f"Source: `{table['source']}`")
         lines.append("")
     for figure in results["figures"]:
-        lines.append(f"![{figure['title']}]({figure['path'].name})")
+        name = figure.get("markdown_name", figure["path"].name)
+        lines.append(f"![{figure['title']}]({quote(name)})")
         lines.append("")
     return lines
 

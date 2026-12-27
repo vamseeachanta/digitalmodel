@@ -72,3 +72,11 @@ class TestCollidePeProblem20260521:
         assert incremental_recovery_stb(self.ooip, 0.22, 0.30) == pytest.approx(
             3_431_891.0, rel=1e-6
         )
+
+
+def test_boolean_is_not_a_physical_quantity():
+    with pytest.raises(ValueError, match="porosity"):
+        ooip_stb(VolumetricInputs(100, 10, True, 0.75, 1.25))
+    assert ooip_stb(VolumetricInputs(100, 10, 0.2, 0.75, 1.25)) == 930960
+    with pytest.raises(ValueError):
+        recoverable_stb(930960, True)

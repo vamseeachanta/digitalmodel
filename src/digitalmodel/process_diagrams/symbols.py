@@ -57,6 +57,10 @@ def bubble(cx: float, cy: float, top: str, bottom: str = "",
     - ``interlock`` — simple interlock logic, AND/OR only (plain diamond)
     - ``auxiliary`` — auxiliary or local panel location (circle, double line)
     """
+    if isinstance(kind, str):
+        kind = kind.lower()
+    if kind not in get_args(BubbleKind):
+        raise ValueError(f"Unknown bubble kind: {kind!r}")
     r = radius
     out = ""
     if kind in ("bpcs", "sis"):
@@ -127,6 +131,8 @@ def control_valve(cx: float, cy: float, actuator: Actuator = "diaphragm",
     sheet the anti-surge recycle valve is typically the only ``FO`` among
     otherwise ``FC`` valves, and reversing that wrecks the machine.
     """
+    if isinstance(actuator, str):
+        actuator = actuator.lower()
     if actuator not in get_args(Actuator):
         raise ValueError(f"Unknown actuator: {actuator!r}")
     if not isinstance(vertical_run, bool):

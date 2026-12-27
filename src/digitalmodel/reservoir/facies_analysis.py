@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .cutoffs import sample_thickness
+from .cutoffs import _sample_edges, sample_thickness
 
 
 def _frame(depth, facies, well=None, zone=None) -> pd.DataFrame:
@@ -42,22 +42,27 @@ def proportions_by_zone(depth, facies, zone_tops: dict[str, float]) -> pd.DataFr
     d = np.asarray(depth, dtype=float)
     names = sorted(zone_tops, key=zone_tops.get)
     tops = [zone_tops[n] for n in names]
-    df = _frame(d, facies)
-    idx = np.searchsorted(tops, d, side="right") - 1
-    df["zone"] = [names[i] if i >= 0 else None for i in idx]
-    df = df.dropna(subset=["zone", "facies"])
-    if df.empty:
+    edges = _sample_edges(d)
+    codes = pd.Series(list(facies), dtype=object)
+    if len(codes) != len(d):
+        raise ValueError("facies and depth must have the same length")
+    rows = {}
+    for name, top, base in zip(names, tops, tops[1:] + [d[-1]]):
+        # Clipping both edges splits a sample at every intervening zone top.
+        weights = pd.Series(np.diff(np.clip(edges, top, base)))
+        totals = weights.groupby(codes).sum()
+        if totals.sum() > 0:
+            rows[name] = totals / totals.sum()
+    if not rows:
         raise ValueError("no valid facies samples inside the zones")
-    t = df.pivot_table(index="zone", columns="facies", values="dz", aggfunc="sum", fill_value=0.0)
-    t = t.div(t.sum(axis=1), axis=0)
-    return t.reindex([n for n in names if n in t.index])
+    return pd.DataFrame(rows).T.rename_axis("zone").rename_axis("facies", axis=1)
 
 
 def facies_thickness_stats(depth, facies) -> pd.DataFrame:
     """Per-facies bed count, total, mean and max bed thickness (consecutive runs)."""
     df = _frame(depth, facies)
-    df = df.dropna(subset=["facies"])
     run = (df["facies"] != df["facies"].shift()).cumsum()
+    df = df.dropna(subset=["facies"])
     beds = df.groupby(run).agg(facies=("facies", "first"), thickness=("dz", "sum")).reset_index(drop=True)
     g = beds.groupby("facies")["thickness"]
     return pd.DataFrame({"beds": g.count(), "total": g.sum(),
@@ -66,12 +71,14 @@ def facies_thickness_stats(depth, facies) -> pd.DataFrame:
 
 def transition_matrix(facies, normalize: bool = True) -> pd.DataFrame:
     """Vertical facies transition counts (or row probabilities) between distinct beds."""
-    s = pd.Series(list(facies), dtype=object).dropna()
-    s = s[s != s.shift()].reset_index(drop=True)
-    if len(s) < 2:
+    s = pd.Series(list(facies), dtype=object)
+    previous = s.shift()
+    change = s.notna() & previous.notna() & (s != previous)
+    if not change.any():
         raise ValueError("need at least two distinct consecutive facies")
-    m = pd.crosstab(s.iloc[:-1].reset_index(drop=True), s.iloc[1:].reset_index(drop=True))
-    m = m.reindex(index=sorted(set(s)), columns=sorted(set(s)), fill_value=0)
+    m = pd.crosstab(previous[change], s[change])
+    codes = sorted(set(s.dropna()))
+    m = m.reindex(index=codes, columns=codes, fill_value=0)
     m.index.name, m.columns.name = "from", "to"
     if normalize:
         rs = m.sum(axis=1).replace(0, np.nan)

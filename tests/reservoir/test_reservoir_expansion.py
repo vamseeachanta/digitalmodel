@@ -165,7 +165,7 @@ def test_proportions_by_group_rows_sum_to_one():
 def test_proportions_by_zone():
     t = fa.proportions_by_zone(D, FAC, {"upper": 1000.0, "lower": 1005.0})
     assert list(t.index) == ["upper", "lower"]
-    assert t.loc["upper", "shale"] == pytest.approx(3.0 / 4.5)
+    assert t.loc["upper", "shale"] == pytest.approx(3.0 / 5.0)  # includes 0.5 m of sand above the top
     assert t.sum(axis=1).tolist() == pytest.approx([1.0, 1.0])
 
 
@@ -197,3 +197,57 @@ def test_pay_zones_uneven_spacing_uses_midpoint_edges():
     flag = [False, True, True, False]
     assert sum(r["thickness"] for r in co.pay_zones(depth, flag)) == pytest.approx(
         co.net_to_gross(depth, flag) * 4.0)
+
+
+def test_missing_saturation_does_not_count_as_pay():
+    result = co.cutoff_summary([100, 110, 120], [0.2] * 3, [0.4, -999.25, 0.4])
+    assert result["pay"] == 10  # 5 m at each end
+    assert result["mean_sw_pay"] == pytest.approx(0.4)
+    assert not co.net_flag([1.2, 0.2], [0, -999.25]).any()
+
+
+def test_missing_flag_has_no_thickness():
+    depth, flags = [100, 110, 120], [False, np.nan, False]
+    assert co.net_to_gross(depth, flags) == 0
+    assert co.pay_zones(depth, flags) == []
+
+
+def test_inversion_across_unpicked_top():
+    table = pd.DataFrame([[1000, np.nan, 980]], columns=list("ABC"), index=["W"])
+    assert wc.check_order(table) == [("W", "A", "C")]
+
+
+def test_zone_splits_midpoint_interval():
+    t = fa.proportions_by_zone([100, 110, 120], ["S", "M", "M"], {"A": 100, "B": 110})
+    assert t.loc["A"].to_dict() == {"M": 0.5, "S": 0.5}  # 100-105 S, 105-110 M
+    assert t.loc["B", "M"] == 1
+
+
+def test_unknown_breaks_beds():
+    beds = fa.facies_thickness_stats([100, 110, 120], ["S", None, "S"])
+    assert beds.loc["S", "beds"] == 2
+    assert beds.loc["S", "max"] == 5
+
+
+def test_unknown_breaks_transitions():
+    matrix = fa.transition_matrix(["S", None, "M", "S"], normalize=False)
+    assert matrix.loc["S", "M"] == 0
+    assert matrix.loc["M", "S"] == 1
+
+
+@pytest.mark.parametrize("check", ["colors", "edges"])
+def test_facies_mesh(check):
+    from matplotlib.figure import Figure
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.colors import to_rgba
+    from digitalmodel.reservoir.stratigraphic import plot_facies_track
+
+    fig = Figure()
+    ax = fig.subplots()
+    plot_facies_track(ax, pd.DataFrame({"Adj_Depth": [0, 2, 12], "KMeans": [1, 2, 1]}))
+    FigureCanvasAgg(fig).draw()
+    mesh = ax.collections[0]
+    if check == "colors":
+        np.testing.assert_allclose(mesh.get_facecolors(), [to_rgba(c) for c in ("blue", "red", "blue")])
+    else:
+        np.testing.assert_allclose(mesh.get_coordinates()[:, 0, 1], [0, 1, 7, 12])

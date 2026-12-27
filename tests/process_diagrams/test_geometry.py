@@ -68,3 +68,12 @@ class TestRuns:
     def test_coordinates_drop_trailing_zeros(self):
         assert horizontal(0.0, 100.0, 50.0) == "M0,50 L100,50"
         assert "12.5" in horizontal(0, 100, 12.5)
+
+
+@pytest.mark.parametrize("points", [
+    [], [(0, 0)], [(0, 0), (True, 0)], [(0, 0), (float("nan"), 4)],
+    [(0, float("inf")), (1, 2)],
+])
+def test_takeoff_requires_finite_segment(points):
+    with pytest.raises(ValueError):
+        run_length(points)

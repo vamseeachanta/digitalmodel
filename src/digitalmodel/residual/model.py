@@ -15,11 +15,12 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from numbers import Integral
 from typing import Any
 
 import numpy as np
 
-from digitalmodel.residual.skill import rmse
+from digitalmodel.residual.skill import _pairs, rmse
 
 #: Bounds — a bad fixture cannot yield a wild / non-physical correction.
 SCALE_MIN = 0.5
@@ -110,16 +111,22 @@ class ResidualModel:
         bounds (the riser adapter passes angle-appropriate ones; another domain sets
         its own) — the spine itself stays domain-neutral.
         """
-        m = np.asarray(measured, dtype=float)
-        p = np.asarray(predicted, dtype=float)
-        if m.shape != p.shape:
-            raise ValueError(f"measured/predicted shape mismatch: {m.shape} vs {p.shape}")
+        if not isinstance(min_pairs, Integral) or isinstance(min_pairs, bool) or min_pairs < 1:
+            raise ValueError("min_pairs must be a positive integer")
+        if not math.isfinite(bias_max) or bias_max < 0 or isinstance(bias_max, (bool, np.bool_)):
+            raise ValueError("bias_max must be finite and nonnegative")
+        if not lo <= hi or lo == math.inf or hi == -math.inf:
+            raise ValueError("lo and hi must define an ordered output interval")
+        s_min, s_max = scale_bounds
+        if not (math.isfinite(s_min) and math.isfinite(s_max) and s_min <= s_max):
+            raise ValueError("scale_bounds must be finite and ordered")
+        m, p = _pairs(measured, predicted)
         finite = np.isfinite(m) & np.isfinite(p)
         m, p = m[finite], p[finite]
         n = int(m.size)
         if n < min_pairs:
             return cls.identity(f"insufficient_pairs({n}<{min_pairs})", lo=lo, hi=hi)
-        if np.std(p) == 0:
+        if np.ptp(p) == 0:
             return cls.identity("degenerate_predicted(no_variation)", lo=lo, hi=hi)
 
         scale, bias = (float(v) for v in np.polyfit(p, m, 1))
@@ -128,7 +135,6 @@ class ResidualModel:
         corrected = np.clip(scale * p + bias, lo, hi)
         rmse_after = rmse(m, corrected)
 
-        s_min, s_max = scale_bounds
         _tol = 1e-9  # tolerate a float-edge fit landing exactly on a bound
         if not (s_min - _tol <= scale <= s_max + _tol) or abs(bias) > bias_max + _tol:
             return cls(
@@ -153,6 +159,8 @@ class ResidualModel:
         """Correct one prediction. Out-of-domain or a non-active model ESCALATES
         (returns the raw ``predicted`` with an escalate status), never a
         silently-fabricated correction."""
+        if isinstance(predicted, (bool, np.bool_)):
+            raise ValueError("predicted must be numeric")
         x = float(predicted)
         if not self.active:
             return Correction(x, self.status, self.status.split(":", 1)[-1])

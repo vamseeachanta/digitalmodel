@@ -126,3 +126,16 @@ assert SpecValue(1, 'count').value == 1
         text=True,
     )
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("key, replacement", [
+    ("109770.0", "0100000"),
+    ("  mwp_psi:", "  mwp_psi: {value: 10000, unit: psi}\n  mwp_psi:"),
+])
+def test_ambiguous_yaml_rejected(tmp_path, parameters_payload, key, replacement):
+    path = _write_payload(tmp_path, parameters_payload)
+    text = path.read_text()
+    assert text.count(key) == 1
+    path.write_text(text.replace(key, replacement))
+    with pytest.raises(ValueError):
+        load_provider_yaml(path)
