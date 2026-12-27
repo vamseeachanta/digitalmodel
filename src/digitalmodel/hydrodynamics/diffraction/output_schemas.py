@@ -484,7 +484,8 @@ class DiffractionResults:
 def _numeric_samples(values) -> np.ndarray:
     # Inspect before NumPy promotes mixed Boolean and numeric JSON lists.
     samples = np.asarray(values, dtype=object)
-    if any(type(v) not in (float, int) for v in samples.flat):
+    if any(isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating))
+           for v in samples.flat):
         raise ValueError("Expected numeric samples")
     return samples.astype(float)
 

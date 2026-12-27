@@ -480,3 +480,9 @@ def test_failed_regeneration_preserves_pair(tmp_path):
 def test_strict_mass_override(mass):
     with pytest.raises(ValueError):
         SpecGeneratorConfig(mass_override=mass)
+
+
+def test_staged_mesh_cannot_escape_output(tmp_path):
+    with pytest.raises(ValueError, match="filename"):
+        generate_spec_yaml(_make_barge_profile(name="../outside"), tmp_path / "out", _estimating_config())
+    assert not (tmp_path / "outside.gdf").exists()

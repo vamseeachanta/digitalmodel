@@ -72,6 +72,9 @@ def orcawave_body_domain(yml_text, gdf_text, gdf_name):
     or maps where text is expected, and malformed text are refused with
     ValueError.
 
+    The positioned panels must be planar and at or below the waterline.
+    Clipping, solver subdivision and projection are unsupported.
+
     Output nodes are the GDF vertices in file order, then each mirror copy
     (yz plane negates x, then xz plane negates y), all moved by the position.
     Cells index four nodes each; a copy made by an odd number of mirrors has

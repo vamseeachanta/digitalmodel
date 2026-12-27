@@ -45,7 +45,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Radiation and diffraction solve | `hydrodynamics/capytaine/solver.py` | DNV-RP-C205 §§7.1, 7.2.1 | 3/10 | 2/2 (100.0%) | 14 | 63/127 (49.6%) | 20/52 (38.5%) | PARTIAL |
 | Coupled motion RAOs | `hydrodynamics/capytaine/rao.py` | DNV-RP-C205 §7.2.5 | 2/11 | 1/2 (50.0%) | 64 | 53/69 (76.8%) | 20/24 (83.3%) | PARTIAL |
 | Load RAOs and coefficient extraction | `hydrodynamics/diffraction/solver/orcawave_data_extraction.py` | None | 1/17 | 4/4 (100.0%) | 17 | 174/179 (97.2%) | 49/58 (84.5%) | PARTIAL |
-| Diffraction result screening | `hydrodynamics/diffraction/output_validator.py` | None | 1/22 | 2/2 (100.0%) | 40 | 191/198 (96.5%) | 98/108 (90.7%) | PARTIAL |
+| Diffraction result screening | `hydrodynamics/diffraction/output_validator.py` | None | 1/23 | 2/2 (100.0%) | 40 | 191/198 (96.5%) | 98/108 (90.7%) | PARTIAL |
 | Mean and slow drift | `orcawave/drift_forces.py` | None | 1/11 | 6/8 (75.0%) | 115 | 161/161 (100.0%) | 52/52 (100.0%) | PARTIAL |
 | Per-axis vessel criteria | `vessel_seakeeping/workflow.py` | DNV-RP-C205 for spectra | 2/12 | 1/1 (100.0%) | 10 | 103/124 (83.1%) | 36/57 (63.2%) | PARTIAL |
 | Crane-tip operating limits | `marine_ops/installation/operability.py` | DNV-RP-H103, DNV-ST-N001 | 1/52 | 3/3 (100.0%) | 92 | 107/107 (100.0%) | 56/56 (100.0%) | PARTIAL |

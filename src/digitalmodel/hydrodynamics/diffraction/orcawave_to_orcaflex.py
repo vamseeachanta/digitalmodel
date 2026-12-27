@@ -130,7 +130,7 @@ def rao_data_to_diffraction_results(
         max_heading=float(np.max(rao.directions)),
     )
 
-    rotation_unit = source.rotation_unit if source is not None else rao.rotation_unit
+    rotation_unit = source.rotation_unit if source is not None else getattr(rao, "rotation_unit", None)
     if rotation_unit not in (None, "deg/m", "rad/m"):
         raise ValueError(f"Unsupported rotation unit {rotation_unit!r}")
     dof_list = [DOF.SURGE, DOF.SWAY, DOF.HEAVE, DOF.ROLL, DOF.PITCH, DOF.YAW]

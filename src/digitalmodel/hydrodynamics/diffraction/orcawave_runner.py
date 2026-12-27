@@ -7,12 +7,14 @@ Data flow::
     DiffractionSpec (spec.yml)
       -> OrcaWaveBackend.generate_single()  [existing, WRK-059]
       -> OrcaWaveRunner.prepare()           [generates files, copies mesh, validates]
-      -> OrcaWaveRunner.execute()           [invokes orcawave.exe or dry-run]
+      -> OrcaWaveRunner.execute()           [API, batch driver or dry-run]
       -> RunResult                          [status, paths, logs, duration]
 
 Modular file decision
 ---------------------
-OrcaWave batch mode requires a single ``.yml`` input file.  The runner always
+The default API path uses Diffraction.Calculate(). A subprocess driver
+must calculate the supplied model and write a fresh sibling .owr file.
+Opening a model alone does not establish a result. The runner always
 generates this single file for solver consumption via
 ``OrcaWaveBackend.generate_single()``.  When ``RunConfig.generate_modular`` is
 True (the default), modular section files are *also* generated alongside via
@@ -1010,7 +1012,7 @@ class OrcaWaveRunner:
     def _extract_hydrostatics(
         diffraction: Any, vessel_name: str
     ) -> HydrostaticResults | None:
-        """Best-effort hydrostatics extraction; None if unavailable."""
+        """Reject nonfinite measurements when hydrostatics are available."""
         try:
             hs = diffraction.hydrostaticResults[0]
             # OrcaWave WebHelp, Data: Model, Units and Results: Hydrostatics

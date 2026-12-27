@@ -151,13 +151,7 @@ class MeshPipeline:
         Returns:
             Path to the written file.
         """
-        output_path = Path(output_path)
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-
-        fmt_str = target_format.value
-        handler = _handler_for_format_str(fmt_str)
-        logger.info(f"Converting mesh to {fmt_str}: {output_path}")
-        return handler.write(mesh, output_path)
+        return self.convert_by_name(mesh, target_format.value, output_path)
 
     def convert_by_name(
         self,
@@ -182,6 +176,8 @@ class MeshPipeline:
         output_path = Path(output_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
+        if target_format_name.lower() == "dat" and mesh.symmetry_plane:
+            raise ValueError("DAT cannot preserve symmetry. Supply the full mesh.")
         handler = _handler_for_format_str(target_format_name)
         logger.info(
             f"Converting mesh to {target_format_name}: {output_path}"
@@ -231,17 +227,13 @@ class MeshPipeline:
         # Load the mesh
         mesh = self.load(mesh_path)
 
-        if target_ext == ".dat" and mesh.symmetry_plane:
-            raise ValueError("DAT cannot preserve symmetry. Supply the full mesh.")
-
         # Write in target format
         output_path = output_dir / f"{mesh_path.stem}{target_ext}"
         logger.info(
             f"Preparing mesh for {solver}: "
             f"{mesh_path} -> {output_path} ({target_fmt_str})"
         )
-        handler = _handler_for_format_str(target_fmt_str)
-        return handler.write(mesh, output_path)
+        return self.convert_by_name(mesh, target_fmt_str, output_path)
 
     def validate(self, mesh: PanelMesh) -> MeshQualityReport:
         """Run quality checks on the mesh.

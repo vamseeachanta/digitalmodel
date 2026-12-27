@@ -172,7 +172,8 @@ class OrcaWaveBatchRunner:
     # ----- single job processing -----
 
     def _output_dir(self, job: BatchJobConfig) -> Path:
-        return Path(job.output_dir or self._config.base_output_dir / (job.job_name or job.spec_path.stem))
+        name = job.job_name or job.spec_path.stem
+        return Path(job.output_dir or self._config.base_output_dir / name)
 
     def _process_single_job(self, job: BatchJobConfig) -> BatchJobResult:
         job_start = time.monotonic()

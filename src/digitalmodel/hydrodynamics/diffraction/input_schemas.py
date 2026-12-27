@@ -597,7 +597,8 @@ class IrregularFrequencyMethod(str, Enum):
     - ``none``: no removal (legacy ``remove_irregular_frequencies: false``)
     - ``interior_panels``: interior surface panels, triangulation method
       (legacy ``remove_irregular_frequencies: true`` and the default)
-    - ``control_surface``: removal via the body's control surface mesh
+    - ``control_surface``: unsupported by the OrcaWave writer. The control
+      surface for quadratic loads does not provide interior panels.
     """
 
     NONE = "none"

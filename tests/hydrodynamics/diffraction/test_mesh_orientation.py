@@ -436,8 +436,23 @@ def test_dat_padding_is_not_a_corner():
 
 
 def test_collinear_wetted_panel_refused():
-    from types import SimpleNamespace
-    mesh = SimpleNamespace(vertices=[[0, 0, -1], [0, 0, -0.5], [0, 0, 0]],
-                           panels=[[0, 1, 2, 2]])
+    # Split one side at the midpoint of its vertical edge. A collinear
+    # triangle closes the connectivity to the unsplit neighbouring side.
+    panels = _box_panels()
+    a, b, c, d = panels[1]
+    m = (a + d) / 2
+    mesh = _mesh_from_quads(np.array([
+        panels[0], [a, b, m, m], [m, b, c, d], [a, m, d, d], *panels[2:],
+    ]))
     with pytest.raises(UnreliableOrientation, match="zero-area"):
         orientation_report(mesh)
+
+
+def test_rewind_dat_padding():
+    mesh = _mesh_from_quads(_box_panels())
+    a, b, c, d = mesh.panels[0]
+    mesh.panels = np.array([[a, c, b, -1], [a, c, d, -1], *mesh.panels[1:]])
+    fixed, flipped = orient_outward(mesh)
+    assert flipped == (0,)
+    assert fixed.panels[0].tolist() == [a, b, c, -1]
+    assert orientation_report(fixed).volume == pytest.approx(1)

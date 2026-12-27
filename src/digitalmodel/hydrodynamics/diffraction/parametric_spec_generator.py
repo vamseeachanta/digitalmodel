@@ -306,6 +306,8 @@ def generate_diffraction_spec(
     if config is None:
         config = SpecGeneratorConfig()
     _check_inertia_inputs(config)
+    if Path(profile.name).name != profile.name:
+        raise ValueError("Profile name must be a filename without directories")
 
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
