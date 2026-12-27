@@ -1,0 +1,9 @@
+{
+  "name": "update_orphan_exception_ledger",
+  "need": "Use when new tests missed by automatic CI have approval to join existing exception groups.",
+  "replaces": "Find the matching issue and sibling tests, insert each exact path in the TOML ledger and run the selection guard.",
+  "input": "approved-orphans.yaml maps exact repository-relative test paths to existing integer issue numbers. The issue and directory must match one group.",
+  "output": "Checked additions to scripts/ci/orphan_exceptions.toml, or a preview with --dry.",
+  "example": "python scripts/reusable/update_orphan_exception_ledger.py approved-orphans.yaml --dry",
+  "minutes_saved_per_use": 3
+}
