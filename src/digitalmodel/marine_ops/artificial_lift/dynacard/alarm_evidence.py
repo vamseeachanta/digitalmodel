@@ -195,7 +195,7 @@ class AlarmEvidence:
     def from_json(cls, document: str) -> AlarmEvidence:
         """Restore immutable evidence, rejecting invalid event envelopes."""
         try:
-            values = json.loads(document)
+            values = json.loads(document, object_pairs_hook=_unique_fields)
             cards = values.pop("cards")
             if not isinstance(cards, list) or any(
                 not isinstance(card, dict) for card in cards
@@ -205,6 +205,13 @@ class AlarmEvidence:
             return cls(cards=snapshots, **values)
         except (AttributeError, KeyError, TypeError) as exc:
             raise ValueError("invalid alarm evidence document") from exc
+
+
+def _unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate key in alarm evidence")
+    return fields
 
 
 def capture_alarm_evidence(

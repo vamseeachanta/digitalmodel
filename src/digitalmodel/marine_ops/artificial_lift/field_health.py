@@ -9,6 +9,8 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from digitalmodel.marine_ops.artificial_lift.dynacard.card_generators import (
     get_generator,
@@ -93,6 +95,18 @@ def load_and_map_well(
 ) -> DynacardAnalysisContext:
     """Map an inline field-health well definition to dynacard context."""
     well_cfg = _merge_well(defaults or {}, well)
+    spm = well_cfg.get("spm", 10.0)
+    params = well_cfg.get("input_params")
+    test = well_cfg.get("well_test")
+    if params is not None:
+        params = {"strokes_per_minute": spm, **params}
+    measurements = (spm, *well_cfg["pump"].values(), *(params or {}).values(),
+                    *(test or {}).values())
+    if any(isinstance(value, (bool, np.bool_)) for value in measurements):
+        raise ValueError("well measurements must not be boolean")
+    for inputs in (params, test):
+        if inputs and "runtime" in inputs and not 0 <= inputs["runtime"] <= 24:
+            raise ValueError("runtime must be in [0, 24] hours")
     card, is_synthetic = _surface_card(well_cfg)
     ctx = DynacardAnalysisContext(
         api14=str(well_cfg["api14"]),
@@ -100,7 +114,9 @@ def load_and_map_well(
         rod_string=_rod_sections(well_cfg),
         pump=PumpProperties(**well_cfg["pump"]),
         surface_unit=SurfaceUnit(**well_cfg.get("surface_unit", {})),
-        spm=float(well_cfg.get("spm", 10.0)),
+        spm=float(spm),
+        input_params=params,
+        well_test=test,
     )
     if is_synthetic:
         # The generators emit DOWNHOLE cards -- they are named for pump
@@ -168,7 +184,14 @@ def _field_summary(
     settings: dict[str, Any],
 ) -> dict[str, Any]:
     status_counts = _status_counts(rows)
-    fail_states = set(settings.get("fail_health_states") or ["critical", "failure"])
+    states = settings.get("fail_health_states", ["critical", "failure"])
+    if isinstance(states, str):
+        states = [states]
+    if not isinstance(states, (list, tuple, set)) or not states or any(
+        not isinstance(s, str) or s not in STATUS_RANK for s in states
+    ):
+        raise ValueError("fail_health_states must contain known health states")
+    fail_states = set(states)
     worst_limit = int(settings.get("worst_wells_limit", 5))
     worst_wells = sorted(
         rows,
@@ -295,6 +318,10 @@ def _merge_well(
     well: dict[str, Any],
 ) -> dict[str, Any]:
     merged = deepcopy(defaults)
+    aliases = {"rod", "rods", "rod_string"}
+    if aliases.intersection(well):
+        for key in aliases.difference(well):
+            merged.pop(key, None)
     for key, value in well.items():
         if isinstance(value, dict) and isinstance(merged.get(key), dict):
             merged[key].update(value)

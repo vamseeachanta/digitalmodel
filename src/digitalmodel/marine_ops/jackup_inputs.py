@@ -13,6 +13,7 @@ import math
 import statistics
 from collections.abc import Iterable
 from datetime import datetime
+from numbers import Real
 from pathlib import Path
 
 
@@ -43,7 +44,7 @@ def observation_summary(records: Iterable[dict], *, wind_key: str = 'wind_speed'
             timestamps.append(record['timestamp'].isoformat())
         for output_key, source_key in (('wave_height', 'wave_height'), ('wind_speed', wind_key)):
             value = record.get(source_key)
-            if (isinstance(value, (int, float)) and not isinstance(value, bool)
+            if (isinstance(value, Real) and not isinstance(value, bool)
                     and math.isfinite(value) and 0 <= value < 99):
                 values[output_key].append(float(value))
     if not count or any(not samples for samples in values.values()):
@@ -85,9 +86,13 @@ def query_public_inputs(noaa_client, era5_client, gebco_client, start_date, end_
         raise ValueError('a positive, qualified offshore water depth is required')
     noaa = observation_summary(noaa_client.query_by_date(
         start_date=start_date, end_date=end_date, station_id=station_id))
-    era5 = observation_summary(era5_client.query_by_date(
+    records = era5_client.query_by_date(
         start_date=start_date, end_date=end_date, location=location,
-        parameters=['wave_height', 'wind_speed_10m']), wind_key='wind_speed_10m')
+        parameters=['wave_height', 'wind_speed_10m'])
+    # ERA5 requests may return the entire calendar day for a partial-day query.
+    era5 = observation_summary(
+        (row for row in records if row.get('timestamp') is None
+         or start_date <= row['timestamp'] <= end_date), wind_key='wind_speed_10m')
     return {'water_depth_m': depth, 'noaa': noaa, 'era5': era5,
             'return_levels_status': 'not_evaluated'}
 

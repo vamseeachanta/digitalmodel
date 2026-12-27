@@ -104,6 +104,7 @@ def allowable_hs_table(
         positive(op.alpha, "alpha")
         if op.alpha > 1:
             raise ValueError("alpha must be <= 1")
+        op = replace(op, criteria=tuple(op.criteria))
         if not op.criteria:
             raise ValueError("operation must contain criteria")
         labels = set()
@@ -117,7 +118,8 @@ def allowable_hs_table(
 
     spectra = WaveSpectra()
     # The same wave spectrum serves every operation and heading at each Tp.
-    waves = [spectrum(spectra, 1.0, tp, 1.0 if spectrum_type == "pierson_moskowitz" else gamma)
+    grids = [component for _, components in prepared for component in components]
+    waves = [spectrum(spectra, 1.0, tp, 1.0 if spectrum_type == "pierson_moskowitz" else gamma, grids)
              for tp in tps]
     rows = []
     for op, components in prepared:

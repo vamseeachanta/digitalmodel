@@ -93,8 +93,8 @@ class Thruster:
             raise ValueError(f"{self.name}: forbidden zones apply to azimuth thrusters only")
         for zone in self.forbidden_zones_deg:
             start, end = zone
-            validate.finite(f"{self.name}: forbidden zone start", start)
-            validate.finite(f"{self.name}: forbidden zone end", end)
+            start = validate.finite(f"{self.name}: forbidden zone start", start)
+            end = validate.finite(f"{self.name}: forbidden zone end", end)
             if not 0.0 < (end - start) % 360.0 < 360.0:
                 raise ValueError(f"{self.name}: forbidden zone {zone} has no width")
 
@@ -109,6 +109,7 @@ class Thruster:
         # Forbidden arcs as intervals on [0, 360), split at 0 deg, then merged.
         intervals: list[tuple[float, float]] = []
         for s, e in self.forbidden_zones_deg:
+            s, e = float(s), float(e)
             s, w = s % 360.0, (e - s) % 360.0
             if s + w <= 360.0:
                 intervals.append((s, s + w))
@@ -158,13 +159,13 @@ class CapabilityPoint:
     thrust_kN: Mapping[str, tuple[float, float]]
 
 
-def _load(fn: Load | None, heading: float) -> np.ndarray:
-    if fn is None:
-        return np.zeros(3)
+def _load(fn: Load, heading: float) -> np.ndarray:
+    if not callable(fn):
+        raise ValueError("a load function is required")
     # Copied when received: np.asarray can keep a view of a caller buffer that
     # the next callback overwrites (101 kN fixed load erased, #3929/#3832 r6).
-    value = np.array(fn(heading), dtype=float, copy=True)
-    if value.shape != (3,) or not np.all(np.isfinite(value)):
+    value = validate.finite_values("load", fn(heading)).copy()
+    if value.shape != (3,):
         raise ValueError("a load function must return finite (Fx_kN, Fy_kN, Mz_kNm)")
     return value
 
@@ -288,7 +289,7 @@ def capability_polar(
         heading = float(heading)
         if not math.isfinite(heading):
             raise ValueError("headings must be finite")
-        fixed = _load(fixed_load, heading)
+        fixed = np.zeros(3) if fixed_load is None else _load(fixed_load, heading)
         raw_scaled = _load(scaled_load, heading)
         # The program is solved for the scaled load divided by its largest
         # absolute component and q rescaled on return, so the level does not
@@ -343,7 +344,7 @@ def _no_thrust_point(heading: float, fixed_load: Load | None,
     fixed load a zero scaled load is held at every level (``inf``) and a
     nonzero one at level 0 only.
     """
-    fixed = _load(fixed_load, heading)
+    fixed = np.zeros(3) if fixed_load is None else _load(fixed_load, heading)
     scaled = _load(scaled_load, heading)
     if np.any(fixed):
         return CapabilityPoint(heading, 0.0, False, {})

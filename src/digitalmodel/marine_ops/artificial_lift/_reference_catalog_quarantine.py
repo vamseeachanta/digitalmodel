@@ -49,9 +49,13 @@ def _number(value) -> float | None:
     return number if math.isfinite(number) else None
 
 
-def rod_quarantine_reason(diameter_in, area_in2) -> str:
+def rod_quarantine_reason(diameter_in, area_in2, grade, weight) -> str:
     """Return the rule a rod row breaks, or an empty string."""
     diameter, area = _number(diameter_in), _number(area_in2)
+    # S88 specification, p. 2, full-size coupling: 72.5 lbf / 25 ft.
+    # Preserve the source entry for review until row 424 is corrected.
+    if grade == "S88" and diameter == 1 and _number(weight) == 0.72:
+        return "S88 unit weight disagrees with the 2.90 lbf/ft coupled value"
     if diameter is None or area is None or diameter <= 0 or area <= 0:
         return "rod diameter or area is not a positive number"
     nominal = math.pi * diameter**2 / 4

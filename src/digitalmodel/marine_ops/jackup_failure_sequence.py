@@ -379,6 +379,9 @@ def screen_jackup(*, profile: LayeredProfile, spudcan: Spudcan,
             upper = min(upper, 0.95*(p.dry_weight_kn-response.initial_buoyancy_kn)
                         /(hull_vertical-ballast_slope))
         load_factors = tuple(upper*i/40 for i in range(41))
+        # Retain the design point even when the buoyancy margin clips the grid.
+        if p.dry_weight_kn + ballast_slope > response.initial_buoyancy_kn + hull_vertical:
+            load_factors = tuple(sorted(set(load_factors) | {1.0}))
     result = rank_failures(modes, load_factors)
     return JackupFailureScreen(result, curve, response,
                               {'horizontal_force_kn': horizontal, 'moment_magnitude_knm': moment,

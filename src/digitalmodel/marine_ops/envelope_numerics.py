@@ -66,7 +66,7 @@ def integrate(x, y):
     return float(_trapezoid(y, x))
 
 
-def spectrum(spectra, hs, tp, gamma):
+def spectrum(spectra, hs, tp, gamma, components=()):
     """Peak-scaled JONSWAP; captured raw variance before Hs normalization (B3)."""
     wp = 2 * np.pi / tp
     omega, density = spectra.jonswap(
@@ -85,7 +85,18 @@ def spectrum(spectra, hs, tp, gamma):
     fraction = captured / (captured + tail)
     if not np.isfinite(fraction) or fraction < .99:
         raise ValueError('spectrum captured variance must be at least 99%')
-    return omega, density, float(fraction)
+    # Resolve squared linear RAOs even when a resonance is narrower than a
+    # spectrum step. Interpolating density preserves its trapezoidal integral.
+    grids = [omega]
+    for component in components:
+        knots = np.sort(np.asarray(component.frequencies.values, dtype=float))
+        # Subdivide only under-resolved intervals on the original wave grid.
+        narrow = np.diff(knots) < 128 * (omega[1] - omega[0])
+        refined = np.linspace(knots[:-1][narrow], knots[1:][narrow], 129).ravel()
+        refined = np.concatenate((knots, refined))
+        grids.append(refined[(refined > omega[0]) & (refined < omega[-1])])
+    grid = np.unique(np.concatenate(grids))
+    return grid, np.interp(grid, omega, density), float(fraction)
 
 
 def extrapolated_fraction(component, omega, density, rao_on_omega):
@@ -127,6 +138,8 @@ def heading_column(available, target):
     target = finite('heading', target)
     distance = np.abs((angles - (target % 360) + 180) % 360 - 180)
     column = int(np.argmin(distance))
+    if np.count_nonzero(np.isclose(distance, distance[column], rtol=0, atol=1e-12)) > 1:
+        raise ValueError(f'ambiguous nearest heading for {target}')
     sorted_angles = np.sort(angles)
     steps = np.diff(np.r_[sorted_angles, sorted_angles[0] + 360])
     tolerance = float(steps.min() / 2) if len(angles) > 1 else 0.

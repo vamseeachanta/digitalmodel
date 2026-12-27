@@ -25,6 +25,15 @@ def _cyclic_phase(load: np.ndarray, start: int, stop: int) -> np.ndarray:
     return load[indices]
 
 
+def _card_arrays(card: CardData):
+    position = np.asarray(card.position, dtype=float)
+    load = np.asarray(card.load, dtype=float)
+    if (not position.size or position.shape != load.shape
+            or not np.isfinite(position).all() or not np.isfinite(load).all()):
+        raise ValueError("card requires equal nonempty finite position and load traces")
+    return position, load
+
+
 def calculate_fluid_load(
     downhole_card: CardData,
     method: str = 'avg'
@@ -42,8 +51,7 @@ def calculate_fluid_load(
     Returns:
         FluidLoadAnalysis with upstroke, downstroke, and fluid load
     """
-    position = np.asarray(downhole_card.position, dtype=np.float64)
-    load = np.asarray(downhole_card.load, dtype=np.float64)
+    position, load = _card_arrays(downhole_card)
     position, load, _ = canonicalize_card_direction(
         position, load, clockwise=True
     )
@@ -91,7 +99,7 @@ def calculate_max_plunger_travel(downhole_card: CardData) -> float:
     Returns:
         Gross stroke in inches
     """
-    position = np.array(downhole_card.position)
+    position, _ = _card_arrays(downhole_card)
     return float(np.max(position) - np.min(position))
 
 
@@ -108,10 +116,12 @@ def calculate_effective_plunger_travel(downhole_card: CardData) -> Tuple[float, 
     Returns:
         (net_stroke, br_corner_idx): Net stroke in inches and corner index
     """
-    position = np.array(downhole_card.position)
-
-    # Get corners
+    position, load = _card_arrays(downhole_card)
+    if np.ptp(load) == 0:
+        raise ValueError("fillage requires a nonzero load span")
     corners, _ = calculate_corners(downhole_card)
+    if np.ptp(position) > 0 and len(set(corners)) < 4:
+        raise ValueError("fillage requires distinct corner phases")
     br_idx = corners[3]  # Bottom right corner
 
     # Net stroke is position at BR corner relative to minimum
@@ -214,9 +224,17 @@ def _cpip_density_basis(ctx: DynacardAnalysisContext) -> Tuple[float, float, str
         if not np.isfinite(density) or density <= 0:
             raise ValueError("fluid_density must be finite and positive for CPIP")
         return density, density / 144.0, "context"
-    water_cut = ctx.well_test.water_cut if ctx.well_test is not None else 50.0
+    test = ctx.well_test
+    water_cut, source = 50.0, "assumed_50pct_mixture"
+    if test is not None:
+        if "water_cut" in test.model_fields_set:
+            water_cut, source = test.water_cut, "well_test_mixture"
+        elif {"oil_rate", "water_rate"} <= test.model_fields_set:
+            non_negative(oil_rate=test.oil_rate, water_rate=test.water_rate)
+            total = test.oil_rate + test.water_rate
+            if total > 0:
+                water_cut, source = 100 * test.water_rate / total, "well_test_mixture"
     gradient, density = calculate_tubing_gradient(water_cut=water_cut)
-    source = "well_test_mixture" if ctx.well_test is not None else "assumed_50pct_mixture"
     return density, gradient, source
 
 
@@ -241,13 +259,16 @@ def calculate_cpip(
     """
     fluid_density, tubing_gradient, density_source = _cpip_density_basis(ctx)
     # Get tubing pressure from input parameters
-    if ctx.input_params is not None and ctx.input_params.tubing_pressure:
+    if ctx.input_params is not None and "tubing_pressure" in ctx.input_params.model_fields_set:
         tubing_pressure = ctx.input_params.tubing_pressure
     else:
         tubing_pressure = 100.0  # Default psi
 
     # Get pump depth and area
     pump_depth = ctx.pump.depth  # feet
+    positive(diameter=ctx.pump.diameter)
+    non_negative(pump_depth=pump_depth)
+    finite(tubing_pressure=tubing_pressure)
     pump_area = ctx.pump_area  # sq inches
 
     # Calculate fluid load from downhole card
@@ -309,6 +330,10 @@ def calculate_theoretical_production(
 
     # Strokes per minute
     spm = ctx.spm
+    positive(diameter=d_pump, spm=spm)
+    non_negative(stroke=stroke)
+    if not 0 <= fillage_analysis.fillage <= 100:
+        raise ValueError("fillage must be in [0, 100] percent")
 
     # Conversion factor: 1 barrel = 9702 cubic inches
     # Minutes per day = 1440
@@ -348,7 +373,9 @@ def calculate_theoretical_production(
     theoretical_production = net_displacement * runtime_fraction
 
     # Pump efficiency (compare to well test if available)
-    if ctx.well_test is not None and ctx.well_test.oil_rate + ctx.well_test.water_rate > 0:
+    if ctx.well_test is not None:
+        non_negative(oil_rate=ctx.well_test.oil_rate, water_rate=ctx.well_test.water_rate)
+    if ctx.well_test is not None and {"oil_rate", "water_rate"} & ctx.well_test.model_fields_set:
         actual_production = ctx.well_test.oil_rate + ctx.well_test.water_rate
         pump_efficiency = (actual_production / theoretical_production) * 100.0 if theoretical_production > 0 else 0.0
     else:

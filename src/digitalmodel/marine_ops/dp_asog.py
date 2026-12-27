@@ -48,6 +48,8 @@ class AsogLimit:
     rising: bool = True
 
     def __post_init__(self) -> None:
+        if not isinstance(self.rising, bool):
+            raise ValueError("rising must be boolean")
         values = (self.advisory, self.yellow, self.red)
         if any(isinstance(v, bool) or not math.isfinite(v) for v in values):
             raise ValueError(f"{self.parameter}: thresholds must be finite")

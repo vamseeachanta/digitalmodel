@@ -301,7 +301,8 @@ def operation_envelope(
 
 
 def _evaluate_point(rao_set, op, tp, headings, hs_ref, gamma, hs_cap_m, spectra):
-    omega, s_wave, captured = spectrum(spectra, hs_ref, tp, gamma)
+    components = [_component_for(rao_set, limit.dof) for limit in op.limits]
+    omega, s_wave, captured = spectrum(spectra, hs_ref, tp, gamma, components)
     best_hs, gov_dof, gov_hdg, excluded = hs_cap_m, 'cap', None, 0.
     for limit in op.limits:
         component = _component_for(rao_set, limit.dof)
