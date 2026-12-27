@@ -61,8 +61,8 @@ from typing import Any, Optional
 import yaml
 
 from digitalmodel.materials.line_pipe import line_pipe
+from digitalmodel.common import validate
 from digitalmodel.common.limits import display_round, within_limit
-from digitalmodel.common.validate import in_range, non_negative, positive
 
 from .layout_model import FieldLayoutModel, RoutedConnection
 from .onshore_layout import SECONDS_PER_DAY, FieldLayout, darcy_weisbach_pressure_drop
@@ -106,17 +106,19 @@ def erosional_velocity_api_rp_14e(density_kg_per_m3: float, c_factor: float) -> 
 
         Ve = C / sqrt(rho_m)   [Ve in ft/s, rho_m in lb/ft^3]
 
-    with C = 100 for continuous, non-corrosive, solids-free service (lower C
-    for corrosive or sandy service per the RP). This function converts the
+    Reported screening factors for solids-free service are 100 continuous
+    and 125 intermittent, or 150-200 continuous with corrosion absent or
+    controlled. Applicability with solids is not established by this screen.
+    See Wear 426-427 (2019), doi:10.1016/j.wear.2019.01.119. This function converts the
     field-unit correlation to SI exactly; the C-factor keeps its RP 14E
     field-unit definition and comes from config, never hardcoded.
     """
-    if density_kg_per_m3 <= 0:
-        raise ValueError(f"density must be > 0, got {density_kg_per_m3!r}")
-    if c_factor <= 0:
-        raise ValueError(f"c_factor must be > 0, got {c_factor!r}")
-    density_lb_ft3 = density_kg_per_m3 * _LB_PER_FT3_PER_KG_PER_M3
-    return _M_PER_FT * c_factor / math.sqrt(density_lb_ft3)
+    density = validate.positive("density_kg_per_m3", density_kg_per_m3)
+    c = validate.positive("c_factor", c_factor)
+    # Take square roots separately so subnormal densities do not round to zero.
+    root_density = math.sqrt(density) * math.sqrt(_LB_PER_FT3_PER_KG_PER_M3)
+    # Apply the unit conversion to the denominator so a tiny C survives.
+    return validate.positive("erosional velocity", c / (root_density / _M_PER_FT))
 
 
 # ---------------------------------------------------------------------------
@@ -230,10 +232,10 @@ def size_cable(
     are swept ascending; ``selected`` is the smallest passing size (``None``
     if none passes).
     """
-    load_kw = positive("load_kw", load_kw)
-    line_voltage_v = positive("line_voltage_v", line_voltage_v)
-    length_m = non_negative("length_m", length_m)
-    power_factor = in_range("power_factor", power_factor, 0, 1, low_inclusive=False)
+    load_kw = validate.positive("load_kw", load_kw)
+    line_voltage_v = validate.positive("line_voltage_v", line_voltage_v)
+    length_m = validate.positive("length_m", length_m)
+    power_factor = validate.in_range("power_factor", power_factor, 0, 1, low_inclusive=False)
     cfg = defaults or load_screening_defaults()
     cable_cfg = cfg["cable_screening"]
     materials = cfg["conductors"]["materials"]
@@ -683,7 +685,13 @@ def screening_report(results: dict[str, Any], path: str | Path) -> str:
         if (flowlines or cables)
         else False
     )
-    lines.append(f"**Overall: {_flag(overall)}**")
+    skipped = results.get("skipped_connections", [])
+    if skipped:
+        lines.append("## Connections not assessed")
+        lines.extend(f"- {c['id']} — {c['reason']}" for c in skipped)
+        lines.append("")
+    verdict = "INCOMPLETE" if skipped else _flag(overall)
+    lines.append(f"**Overall: {verdict}**")
     lines.append("")
 
     dest = Path(path)

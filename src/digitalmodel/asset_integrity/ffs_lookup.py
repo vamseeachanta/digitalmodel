@@ -91,9 +91,9 @@ def _key_value(field_name: str, v: Any) -> str:
         if not math.isfinite(f):
             raise ValueError(f"{field_name} must be finite, got {v!r}")
         return repr(f)
-    if isinstance(v, str):
+    if field_name in ("method", "grade") and isinstance(v, str):
         return v
-    raise ValueError(f"{field_name} must be a number or string, got {type(v).__name__}")
+    raise ValueError(f"{field_name} has invalid type {type(v).__name__}")
 
 
 def signature(domain: str, inputs: dict) -> str:
@@ -136,11 +136,30 @@ def _record(domain, inputs, metric, metric_name, acceptable, governing,
 # ---------------------------------------------------------------------------
 # Domain handlers
 # ---------------------------------------------------------------------------
+def _pipe_dimensions(D_in, t_in):
+    D_in = _v.positive("D_in", D_in)
+    t_in = _v.positive("t_in", t_in)
+    if D_in <= 2 * t_in:
+        raise ValueError("D_in must exceed twice t_in for a positive bore")
+    return D_in, t_in
+
+
+def _pipe_method(method):
+    if not isinstance(method, str):
+        raise ValueError("method must be a pipe method name")
+    return method.lower().replace("-", "_").replace(" ", "_")
+
+
+def _smys(grade):
+    if not isinstance(grade, str) or grade not in SMYS_PSI:
+        raise ValueError(f"unknown pipe grade {grade!r}")
+    return SMYS_PSI[grade]
+
+
 def barlow_maop_psi(D_in: float, t_in: float, smys_psi: float) -> float:
     """Design MAOP = design_factor * 2*SMYS*t/D (Barlow)."""
-    _v.positive("D_in", D_in)
-    _v.positive("t_in", t_in)
-    _v.positive("smys_psi", smys_psi)
+    D_in, t_in = _pipe_dimensions(D_in, t_in)
+    smys_psi = _v.positive("smys_psi", smys_psi)
     return _DESIGN_FACTOR * 2.0 * smys_psi * t_in / D_in
 
 
@@ -149,10 +168,13 @@ def evaluate_pipe_corroded(
     L_in: float, maop_psi: Optional[float] = None, safety_factor: float = 1.39,
 ) -> dict:
     """Corroded-pipe remaining strength via the selected method."""
-    smys = SMYS_PSI[grade]
+    smys = _smys(grade)
+    # Fixed-width NumPy integers can wrap in L² and D*t before division.
+    D_in, t_in = _pipe_dimensions(D_in, t_in)
+    L_in = _v.non_negative("L_in", L_in)
     if maop_psi is None:
         maop_psi = barlow_maop_psi(D_in, t_in, smys)
-    m = method.lower().replace("-", "_").replace(" ", "_")
+    m = _pipe_method(method)
     factor_extra = {}
     if m in ("b31g", "b31g_original"):
         r = b31g_original(D_in, t_in, d_in, L_in, smys,
@@ -167,6 +189,8 @@ def evaluate_pipe_corroded(
                                    maop_psi=maop_psi, safety_factor=safety_factor)
         metric, mname, accept = r.safe_pressure_psi, "safe_pressure_psi", r.acceptable
     elif m in ("dnv_f101", "dnv_rp_f101", "dnv"):
+        if safety_factor != _PIPE_SAFETY_FACTOR:
+            raise ValueError("DNV Part B uses fixed usage factors, no safety_factor override")
         # Part B F1 x F2 = 0.9 x 0.72, DNV-RP-F101 (Oct 2010) Sec. 8.2 (#5154);
         # F2 equals the Barlow design factor used for the MAOP datum.
         r = dnv_f101_single_defect(
@@ -199,6 +223,12 @@ def evaluate_plate_metal_loss(
     gamma_m: float = 1.15,
 ) -> dict:
     """Plate buckling FFS at a reduced thickness."""
+    if not isinstance(grade, str) or grade not in MARINE_GRADES:
+        raise ValueError(f"unknown plate grade {grade!r}")
+    # Subtract the losses in floating point to prevent unsigned wraparound.
+    thickness_mm = _v.positive("thickness_mm", thickness_mm)
+    metal_loss_mm = _v.non_negative("metal_loss_mm", metal_loss_mm)
+    fca_mm = _v.non_negative("fca_mm", fca_mm)
     material = MARINE_GRADES[grade]
     geometry = PlateGeometry(length_mm, width_mm, thickness_mm)
     r = assess_plate_uniform_loss(
@@ -306,14 +336,17 @@ def query_index(lookup: dict, domain: str, **params) -> Optional[dict]:
             f"FFS lookup key format {found!r} does not match {KEY_FORMAT!r}; "
             "rebuild the lookup (examples/demos/asset_integrity/ffs_lookup_build.py)"
         )
-    params = dict(params)
+    if domain not in _KEY_FIELDS:
+        raise ValueError(f"unknown domain {domain!r}")
+    unexpected = params.keys() - set(_KEY_FIELDS[domain])
+    if unexpected:
+        raise ValueError(f"unexpected {domain} inputs: {sorted(unexpected)}")
     if domain == "pipe_corroded_strength":
         if "method" in params:
-            params["method"] = params["method"].lower().replace("-", "_").replace(" ", "_")
+            params["method"] = _pipe_method(params["method"])
         if params.get("maop_psi") is None:
             params["maop_psi"] = barlow_maop_psi(
-                params["D_in"], params["t_in"], SMYS_PSI[params["grade"]])
-        params["maop_psi"] = float(params["maop_psi"])
+                params.get("D_in"), params.get("t_in"), _smys(params.get("grade")))
         params.setdefault("safety_factor", _PIPE_SAFETY_FACTOR)
     elif domain == "plate_metal_loss":
         params.setdefault("fca_mm", _PLATE_FCA_MM)

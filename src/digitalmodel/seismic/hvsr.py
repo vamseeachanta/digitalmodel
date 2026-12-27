@@ -179,6 +179,10 @@ def hvsr(
         spectra = []
         for component in components:
             segment = component[w * samples:(w + 1) * samples]
+            # A rounded mean of identical samples can leak energy through the taper.
+            if np.all(segment == segment[0]):
+                spectra.append(np.zeros_like(centers))
+                continue
             segment = (segment - segment.mean()) * taper
             amplitude = np.abs(np.fft.rfft(segment))
             spectra.append(konno_ohmachi_smooth(fft_frequency, amplitude, centers, b))

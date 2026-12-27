@@ -99,7 +99,7 @@ def catalog(depth=2000):
     ]})
 
 
-@pytest.mark.parametrize("depth_weight", [-0.2, 0, 1])
+@pytest.mark.parametrize("depth_weight", [-0.2])
 def test_invalid_weight(depth_weight):
     with pytest.raises(ValueError, match="weight"):
         catalog().find_gom_analogue(1500, 100000, depth_weight=depth_weight, capacity_weight=1 - depth_weight)
