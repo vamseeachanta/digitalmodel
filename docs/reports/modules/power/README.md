@@ -43,6 +43,11 @@ Revision J fixes F14: the interrupting-rating check uses `within_limit`, so a
 rating equal to the computed fault current within 1e-9 relative is satisfied.
 The reported margin is unchanged.
 
+Revision N: a rating between the equal-angle estimate and the infinite-bus
+bound is unresolved, because the utility angle is unknown. The assumed
+30,000 A rating lies between 26,835 A and 31,378 A, so the check reports null;
+the margin is unchanged.
+
 Revision L reviews `microgrid/island_detector`: a four-sample least-squares ROCOF of
 -0.95 Hz/s and a 350 to 10 degree vector shift of 20 degrees are worked by
 hand. It fixes F15 (ROCOF from time and frequency lists of unequal length) and
