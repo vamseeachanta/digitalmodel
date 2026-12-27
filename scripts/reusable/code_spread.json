@@ -1,0 +1,9 @@
+{
+  "name": "code_spread",
+  "need": "Use this when a design decision depends on how the same check varies across codes or editions.",
+  "replaces": "Writing a separate case driver, collecting comparable results, calculating the spread and charting which code governs and why.",
+  "input": "One JSON object with module, reference code in code, and explicit shared inputs in registry units. Use --describe MODULE for fields and code names.",
+  "output": "Markdown table and bar chart with governing editions, reason, exclusions and percent above the minimum, or --json for the full calculation.",
+  "example": "python scripts/reusable/code_spread.py examples/code_sensitivity/towline.json",
+  "minutes_saved_per_use": 15
+}
