@@ -19,6 +19,8 @@ established.
 """
 from __future__ import annotations
 
+import math
+
 import pytest
 import yaml
 
@@ -91,6 +93,25 @@ def test_opposed_pair_gives_the_solver_guide_force(u):
     # The riser moves u towards the host point of the 0-degree link.
     push = -_tension(near["length_tension"], R - u) + _tension(far["length_tension"], R + u)
     assert push == pytest.approx(K * max(u - CLEARANCE, 0.0), rel=1e-12, abs=1e-9)
+
+
+def test_off_axis_contact_follows_a_circular_arc():
+    links = _links(GUIDE)
+
+    def tensions(x, y):
+        values = []
+        for link in links:
+            anchor = link["connections"][0]
+            length = math.hypot(anchor["x"] - x, anchor["y"] - y)
+            values.append(_tension(link["length_tension"], length))
+        return values
+
+    assert tensions(0.0505, 0.0)[0] == pytest.approx(-50.0)
+    assert tensions(0.0505, 0.05) == [0.0] * 4
+    onset = R - math.sqrt((R - CLEARANCE)**2 - 0.05**2)
+    assert onset == pytest.approx(0.050641131, abs=1e-9)
+    assert tensions(onset + 1e-6, 0.05)[0] < 0
+    assert "circular arcs" in " ".join(ttr_cases.MODULAR_BRIDGE_GAPS)
 
 
 def test_zero_clearance_table_matches_the_linear_pair():
