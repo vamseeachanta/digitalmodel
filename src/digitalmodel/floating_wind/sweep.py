@@ -40,12 +40,11 @@ References
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from .economics import ProjectEconomics, compute_lcoe
+from .economics import ProjectEconomics, _checked_number, compute_lcoe
 
 __all__ = [
     "LeverChange",
@@ -75,14 +74,11 @@ class LeverChange(BaseModel):
 
     @field_validator("scale", "value", mode="before")
     @classmethod
-    def _finite_number(cls, v: Any) -> Any:
+    def _finite_number(cls, v: Any, info: Any) -> Any:
         # #7105 F18: a boolean was read as 1 (value=True made a CAPEX line $1/kW).
         if isinstance(v, bool):
             raise ValueError("must be a number, not a boolean")
-        # #7105 F17: an infinite or NaN lever gave an infinite or NaN LCOE.
-        if isinstance(v, (int, float)) and not math.isfinite(v):
-            raise ValueError("must be finite")
-        return v
+        return None if v is None else _checked_number(v, info)
 
     @model_validator(mode="after")
     def _exactly_one(self) -> "LeverChange":
@@ -119,7 +115,7 @@ def _split(path: str) -> tuple[str | None, str]:
 
 def _current(econ: ProjectEconomics, group: str | None, field: str) -> float:
     obj = getattr(econ, group) if group else econ
-    if not hasattr(obj, field):
+    if field not in type(obj).model_fields:
         raise ValueError(f"unknown field: {field!r}")
     return getattr(obj, field)
 
