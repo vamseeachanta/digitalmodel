@@ -285,8 +285,17 @@ def test_later_body_mismatch_writes_no_deck(tmp_path, backend_type):
     data["bodies"] = [{"vessel": vessel}, {"vessel": vessel}]
     multi = DiffractionSpec.model_validate(data)
     multi.bodies[1].vessel.geometry.symmetry = "xz"
-    with pytest.raises(ValueError, match="GDF symmetry.*spec symmetry"):
-        generate(backend_type(), multi, tmp_path, "modular")
+    if backend_type is AQWABackend:
+        # Card-level checks still inspect later meshes. Full decks need one body.
+        with pytest.raises(ValueError, match="GDF symmetry.*spec symmetry"):
+            backend = AQWABackend()
+            backend._spec_dir = tmp_path
+            backend.build_deck1(multi)
+        with pytest.raises(ValueError, match="single body"):
+            generate(backend_type(), multi, tmp_path, "modular")
+    else:
+        with pytest.raises(ValueError, match="GDF symmetry.*spec symmetry"):
+            generate(backend_type(), multi, tmp_path, "modular")
     assert not list((tmp_path / "output").glob("*"))
 
 
