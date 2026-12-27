@@ -104,6 +104,20 @@ def test_nan_sample_and_all_nan_signal():
     assert np.isnan(missing["power"]).all()
 
 
+def test_nan_only_propagates_from_samples_in_complete_windows():
+    # N = 8 on 9 samples: one complete window, sample 8 is discarded (as Welch).
+    # Boxcar DC density 8**2/(fs*N) = 64/64 = 1; other bins are zero.
+    tail = _wfft([1.0] * 8 + [np.nan], 8, 8)
+    assert np.isfinite(tail["power"]).all()
+    assert tail["power"].iloc[0] == pytest.approx(1.0, rel=1e-12)
+    # Default periodic Hann: sum(w) = 4, sum(w^2) = 3, DC 4**2/(8*3) = 2/3.
+    hann = SpectralAnalyzer(8).window_averaged_fft([1.0] * 8 + [np.nan], 8)
+    assert hann["power"].iloc[0] == pytest.approx(2 / 3, rel=1e-12)
+    # The last included sample does reach every bin.
+    last = _wfft([1.0] * 7 + [np.nan, 1.0], 8, 8)
+    assert np.isnan(last["power"]).all() and np.isnan(last["magnitude"]).all()
+
+
 @pytest.mark.parametrize("overlap", [-0.125, False, 1.0, np.inf, 0.99])
 def test_invalid_overlap_or_zero_step_is_refused(overlap):
     with pytest.raises((TypeError, ValueError), match="overlap"):

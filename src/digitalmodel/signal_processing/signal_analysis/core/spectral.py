@@ -294,7 +294,10 @@ class SpectralAnalyzer:
         Parameters
         ----------
         signal : array-like
-            One-dimensional real samples. NaN samples propagate to the spectrum.
+            One-dimensional real samples. A NaN sample inside a complete
+            window makes every power and magnitude bin NaN. Trailing samples
+            that do not fill a complete window are discarded, as in
+            ``scipy.signal.welch``, so a NaN there does not reach the result.
         window_size : int
             Positive number of samples per window, at most the record length
         overlap : float, default=0.5
