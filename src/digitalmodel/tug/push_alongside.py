@@ -31,7 +31,7 @@ import math
 
 import numpy as np
 
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
 from digitalmodel.common import validate
 from digitalmodel.tug._inputs import _checked, _is_bool
 from digitalmodel.tug.constants import (
@@ -71,12 +71,18 @@ def _count(name: str, value) -> int | None:
     return int(value)
 
 
+#: Most tugs one position may need; above it the push is refused (issue 9023),
+#: as in the website port. It keeps the count loop below short.
+MAX_TUGS_PER_POSITION = 1_000_000
+
+
 def _tugs_needed(req_tf: float, capacity_tf: float) -> int:
     """Fewest tugs whose utilisation passes ``within_limit(util, 1.0)``.
 
     ``req_tf`` is finite and non-negative, ``capacity_tf`` finite and positive
     (both checked by the caller). The count uses the same rule as the verdict,
-    so a row never reads "pass" with fewer tugs available than needed.
+    so a row never reads "pass" with fewer tugs available than needed. A count
+    above ``MAX_TUGS_PER_POSITION`` raises ValueError.
     """
     if req_tf <= 0:
         return 0
@@ -84,9 +90,18 @@ def _tugs_needed(req_tf: float, capacity_tf: float) -> int:
     if not math.isfinite(ratio):
         raise ValueError("tugs needed is not finite: push required over capacity per tug "
                          f"overflows a float ({req_tf!r} tf over {capacity_tf!r} tf)")
+    too_many = ValueError(
+        f"tugs needed exceeds {MAX_TUGS_PER_POSITION} tugs at one position "
+        f"({req_tf!r} tf over {capacity_tf!r} tf per tug)")
+    # Above the bound by more than the tolerance: refuse before counting, as
+    # stepping down from ceil(ratio) takes about ratio x 1e-9 steps.
+    if ratio > MAX_TUGS_PER_POSITION * (1 + 2 * LIMIT_REL_TOL) + 1:
+        raise too_many
     needed = math.ceil(ratio)
     while needed > 1 and within_limit(req_tf / ((needed - 1) * capacity_tf), 1.0):
         needed -= 1
+    if needed > MAX_TUGS_PER_POSITION:
+        raise too_many
     return needed
 
 
