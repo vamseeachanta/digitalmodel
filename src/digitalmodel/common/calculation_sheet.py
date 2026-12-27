@@ -31,7 +31,7 @@ def numeric(value: object) -> bool:
 
 
 def display_value(value, unit="", name="", limit=None) -> str:
-    """Keep counts exact, three decimals for wall gauges, and guard limits."""
+    """Keep counts exact, at least three decimals for wall gauges, and guard limits."""
     if value is None or isinstance(value, float) and not math.isfinite(value):
         return UNKNOWN
     if not numeric(value):
@@ -41,10 +41,12 @@ def display_value(value, unit="", name="", limit=None) -> str:
         return str(int(value))
     if unit in {"mm", "in"} and ("thickness" in quantity or quantity == "wt"):
         shown = f"{value:.3f}"
-        if (float(shown) or not value) and (
+        if math.isclose(float(shown), value, rel_tol=0.01) and (
             not numeric(limit) or value == limit or shown != f"{limit:.3f}"
         ):
             return shown
+        if not numeric(limit):
+            return f"{value:.4g}"
     if ("utilisation" in quantity or "utilization" in quantity
             or quantity in {"unity check", "factored damage"}):
         digits = 5

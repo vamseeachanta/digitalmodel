@@ -33,7 +33,8 @@ length or an index, and is refused. Point
 indices shall lie in 0 <= i < len(points). Areas and STL normals
 are computed from the float32 coordinates that are written, so a triangle
 that collapses on rounding (e.g. two vertices 0.01 m apart near x = 1e6 m,
-where the float32 spacing is 2**-4 = 0.0625 m) is refused.
+where the float32 spacing is 2**-4 = 0.0625 m) is refused. Export also
+refuses a change above 1% in any triangle edge length or area.
 
 Formats:
 
@@ -379,6 +380,15 @@ def _checked_indices(indices, count: int) -> list[int]:
     return out
 
 
+def _distorted(before, after):
+    """Compare squared lengths or squared double areas without taking roots."""
+    return not 99**2 * before <= 100**2 * after <= 101**2 * before
+
+
+def _edge_squared(a, b):
+    return sum((x - y)**2 for x, y in zip(_exact(a), _exact(b)))
+
+
 def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]], int]:
     """Return (triangles as point-index triples, count of skipped non-surface entities).
 
@@ -421,6 +431,7 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
             # The same shape tests on the float32 points that are written: rounding
             # can bend a flat polygon (a fold between fan triangles) or make it reflex.
             _check_convex_planar([at(i) for i in indices], _STORED_PLANAR_TOL, _STORED_TURN_TOL)
+        distorted = False
         for k in range(1, len(indices) - 1):
             tri = (indices[0], indices[k], indices[k + 1])
             # Each output triangle, fan or standalone: non-zero area in the input,
@@ -453,8 +464,14 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
             if prev is not None and _folds(prev[0], n):
                 raise CadExportError("adjacent fan triangles fold by more than "
                                      f"{_FOLD_TOL} rad; the polygon is not flat as stored")
+            distorted |= _distorted(_dot(n_in, n_in), _dot(n, n))
+            for i, j in zip(tri, tri[1:] + tri[:1]):
+                distorted |= _distorted(_edge_squared(geometry.points[i], geometry.points[j]),
+                                        _edge_squared(at(i), at(j)))
             prev = (n, n_in)
             triangles.append(tri)
+        if distorted:
+            raise CadExportError("float32 rounding distorts an edge or area by more than 1%")
     if not triangles:
         raise CadExportError("geometry has no triangle or polygon faces to export")
     return triangles, skipped

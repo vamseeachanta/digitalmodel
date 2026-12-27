@@ -68,7 +68,7 @@ from digitalmodel.data_systems.mooring_chain_cases import (
     DEFAULT_CATALOGUE as CHAIN_CATALOGUE,
 )
 from digitalmodel.data_systems.mooring_chain_cases import chain_properties
-from digitalmodel.parametrics.case_spec import validate_case_spec
+from digitalmodel.parametrics.case_spec import _case_id, validate_case_spec
 from digitalmodel.parametrics.case_spec_orcaflex import to_modular_spec
 from digitalmodel.solvers.orcaflex.modular_generator.routers.mooring_router import (
     CHAIN_DATABASE,
@@ -343,8 +343,16 @@ def composite_spread_case(segments: list[dict[str, Any]], *, water_depth_m: floa
 
 def _with_wave(case: dict[str, Any], wave: dict[str, Any] | None) -> dict[str, Any]:
     if wave is not None:
-        case["environment"]["wave"] = dict(wave)
-        case["case_id"] += f"-hs{wave['hs_m']:g}-tp{wave['tp_s']:g}"
+        wave = dict(wave)
+        wave["hs_m"] = validate.non_negative("hs_m", wave.get("hs_m"))
+        wave["tp_s"] = validate.positive("tp_s", wave.get("tp_s"))
+        wave["heading_deg"] = validate.finite("heading_deg", wave.get("heading_deg"))
+        for key in ("gamma", "tz_s"):
+            if key in wave:
+                wave[key] = validate.positive(key, wave[key])
+        case["environment"]["wave"] = wave
+        label = f"-hs{wave['hs_m']:g}-tp{wave['tp_s']:g}-dir{wave['heading_deg']:g}"
+        case["case_id"] = _case_id(case["case_id"] + label, wave)
         case["load_case"]["type"] = "dynamic"
         validate_case_spec(case)
     return case

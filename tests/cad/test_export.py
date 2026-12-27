@@ -1010,3 +1010,12 @@ def test_extreme_face_inputs_raise_export_error(tmp_path, writer, case):
     with pytest.raises(CadExportError):
         writer(_one(pts, kind, indices), tmp_path / "face")
     assert not (tmp_path / "face").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_refuse_distorted_float32_width(tmp_path, writer):
+    # 40 mm becomes 31.25 mm at this easting, reducing area by 21.875%.
+    points = ((500000, 0, 0), (500000.04, 0, 0), (500000, 1, 0))
+    geometry = CadGeometry(points, (GeometryEntity("triangle", (0, 1, 2)),), M, "dxf")
+    with pytest.raises(CadExportError, match="distort"):
+        writer(geometry, tmp_path / "face")

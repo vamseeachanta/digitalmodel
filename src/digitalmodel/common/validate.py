@@ -278,6 +278,17 @@ _HIDDEN_OBJECT_CELLS = (
 )
 
 
+def _check_array_inputs(values: object) -> None:
+    """NumPy can discard units and masks even during dtype inference."""
+    if hasattr(values, "units"):
+        raise TypeError("convert quantities to the required units first")
+    if np.ma.isMaskedArray(values) and np.ma.getmask(values).any():
+        raise TypeError("masked entry")
+    if isinstance(values, (list, tuple)):
+        for item in values:
+            _check_array_inputs(item)
+
+
 def finite_values(name: str, values: object) -> np.ndarray:
     """Return a float array whose entries are all finite; negatives are allowed.
 
@@ -310,15 +321,21 @@ def finite_values(name: str, values: object) -> np.ndarray:
     parse ``"1"`` as 1.0 (#8419).
     """
     try:
+        numbers = real_values(name, values)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be finite numbers") from exc
+    bad = ~np.isfinite(numbers)
+    if bad.any():
+        raise ValueError(f"{name} must be finite, got {numbers[bad].flat[0]!r}")
+    return numbers
+
+
+def real_values(name: str, values: object) -> np.ndarray:
+    """As finite_values, but preserve NaN and infinity for elementwise comparisons."""
+    try:
+        _check_array_inputs(values)
         if np.iscomplexobj(values):
             raise TypeError("complex input")
-        if np.ma.isMaskedArray(values) and np.ma.getmask(values).any():
-            raise TypeError("masked entry")
-        # A list or tuple of masked rows casts to a plain array and drops each
-        # row's mask; np.ma.asarray keeps those masks (#7327 after-merge read).
-        if isinstance(values, (list, tuple)) and any(np.ma.isMaskedArray(row) for row in values):
-            if np.ma.getmask(np.ma.asarray(values)).any():
-                raise TypeError("masked entry in a row")
         array = np.asarray(values)
         if array.dtype.fields is not None:
             raise TypeError("structured (record) array")
@@ -327,7 +344,7 @@ def finite_values(name: str, values: object) -> np.ndarray:
         # np.timedelta64 subclasses np.signedinteger, so it passes numbers.Real.
         # float() parses a text or bytes cell that spells a number (#8419).
         if array.dtype == object and any(
-            isinstance(item, _HIDDEN_OBJECT_CELLS) or np.iscomplexobj(item)
+            isinstance(item, _HIDDEN_OBJECT_CELLS) or hasattr(item, "units") or np.iscomplexobj(item)
             for item in array.flat
         ):
             raise TypeError("array, record, boolean, time, text, bytes or complex element")
@@ -346,10 +363,6 @@ def finite_values(name: str, values: object) -> np.ndarray:
         # number), and a bytes or text dtype is not a number at all.
         if array.dtype.kind not in "iufO":
             raise TypeError(f"{array.dtype} array")
-        numbers = np.asarray(array, dtype=float)
+        return np.asarray(array, dtype=float)
     except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError(f"{name} must be finite numbers") from exc
-    bad = ~np.isfinite(numbers)
-    if bad.any():
-        raise ValueError(f"{name} must be finite, got {numbers[bad].flat[0]!r}")
-    return numbers
+        raise ValueError(f"{name} must be real numbers without units or missing entries") from exc

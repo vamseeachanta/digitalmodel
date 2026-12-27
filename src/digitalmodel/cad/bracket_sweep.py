@@ -255,17 +255,27 @@ def solve_concept(c: Concept, work_dir, *, load_n: float = DEFAULT_LOAD_N,
 
 
 def von_mises(s: dict) -> float:
-    return math.sqrt(0.5 * ((s["sxx"] - s["syy"]) ** 2 + (s["syy"] - s["szz"]) ** 2
-                            + (s["szz"] - s["sxx"]) ** 2)
-                     + 3.0 * (s["sxy"] ** 2 + s["syz"] ** 2 + s["szx"] ** 2))
+    xx, yy, zz, xy, yz, zx = (float(s[k]) for k in ("sxx", "syy", "szz", "sxy", "syz", "szx"))
+    if not all(map(math.isfinite, (xx, yy, zz, xy, yz, zx))):
+        raise ValueError("stress components must be finite")
+    return math.sqrt(0.5 * ((xx - yy) ** 2 + (yy - zz) ** 2 + (zz - xx) ** 2)
+                     + 3.0 * (xy ** 2 + yz ** 2 + zx ** 2))
+
+
+def _stress_nodes(nodes, stresses):
+    for node_id, s in stresses.items():
+        if (not isinstance(node_id, numbers.Integral)
+                or isinstance(node_id, (bool, np.timedelta64))
+                or not 1 <= int(node_id) <= len(nodes)):
+            raise ValueError("stress node ID must be an integer from 1 to the node count")
+        yield nodes[int(node_id) - 1], s
 
 
 def peak_von_mises(nodes, stresses: dict, c: Concept):
     """Largest nodal von Mises outside the stated exclusion zones (see module docstring)."""
     best, where = -1.0, (math.nan,) * 3
     tol = 1e-6 * max(c.length, c.flange_height)
-    for node_id, s in stresses.items():
-        x, y, z = nodes[node_id - 1]
+    for (x, y, z), s in _stress_nodes(nodes, stresses):
         if x > c.length - c.thickness or abs(x + c.flange_thickness) < tol:
             continue
         vm = von_mises(s)
@@ -297,14 +307,17 @@ def fe_top_fibre_stress(nodes, stresses: dict, c: Concept, x: float, half_band: 
     band = half_band if half_band is not None else 0.1 * c.length
     tol = 1e-6 * max(c.length, c.flange_height)
     xs, sx = [], []
-    for node_id, s in stresses.items():
-        px, _, pz = nodes[node_id - 1]
+    for (px, _, pz), s in _stress_nodes(nodes, stresses):
         if abs(pz - c.thickness) < tol and abs(px - x) <= band:
             xs.append(px)
             sx.append(s["sxx"])
     if len(xs) < 3:
         raise ValueError("too few top-surface nodes near the station")
-    slope, icpt = np.polyfit(np.array(xs), np.array(sx), 1)
+    if len(set(xs)) < 2 or not np.isfinite(sx).all():
+        raise ValueError("need finite stresses at distinct longitudinal stations")
+    (slope, icpt), _, fit_rank, _, _ = np.polyfit(xs, sx, 1, full=True)
+    if fit_rank != 2:
+        raise ValueError("top-surface stress fit is rank deficient")
     return float(slope * x + icpt), len(xs)
 
 
@@ -316,6 +329,8 @@ def closed_form_check(fe_value: float, reference: float, tolerance: float = 0.05
     as 95 and 105 against 100 do. Binary64 forms fail some exact endpoints: |1.05 - 1.0| and
     105 / 100 - 1 are both 0.050000000000000044, and 3e-06 - 0.05 * 3e-06 is
     2.8500000000000002e-06, above 2.85e-06. The reported error is still fe / reference - 1."""
+    if any(isinstance(v, (bool, np.bool_)) for v in (fe_value, reference, tolerance)):
+        raise ValueError("comparison values and tolerance must be real numbers")
     fe_value, reference, tolerance = float(fe_value), float(reference), float(tolerance)
     if not (math.isfinite(fe_value) and math.isfinite(reference)) or reference == 0:
         raise ValueError("finite values and a non-zero reference are required")

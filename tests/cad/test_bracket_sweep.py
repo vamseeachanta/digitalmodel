@@ -288,3 +288,41 @@ def test_fe_mid_arm_stress_matches_beam_within_5_percent(tmp_path):
     assert check["status"] == "PASS", check
     assert r["mesh_volume_ratio"] == pytest.approx(1.0, abs=1e-3)
     assert 0 < r["utilisation"] < 5
+
+
+def _uniaxial(stress):
+    return dict.fromkeys(("syy", "szz", "sxy", "syz", "szx"), np.int16(0)) | {"sxx": stress}
+
+
+def test_uniaxial_integer_overload():
+    # Uniaxial von Mises equals |sigma_x|, above 355/1.5 MPa.
+    assert bs.von_mises(_uniaxial(np.int16(260))) == 260 > bs.ALLOWABLE_MPA
+    # Opposite normal stresses also overflow on subtraction under legacy promotion.
+    biaxial = _uniaxial(np.int8(100)) | {"syy": np.int8(-100)}
+    assert bs.von_mises(biaxial) == pytest.approx(100 * math.sqrt(3))
+
+
+@pytest.mark.parametrize("first,stress", [(1, math.nan), (0, 260), (True, 260), (4, 260)])
+def test_invalid_peak_node(first, stress):
+    c = bs.Concept("arm", **{**P, "length": 100, "thickness": 10})
+    nodes = [(5, 0, 10), (50, 0, 10), (100, 0, 10)]
+    with pytest.raises(ValueError):
+        bs.peak_von_mises(nodes, {first: _uniaxial(stress), 2: _uniaxial(100)}, c)
+
+
+def test_fit_needs_more_than_one_station():
+    c = bs.Concept("arm", **{**P, "length": 100, "thickness": 10})
+    # sigma_x = 2(100-x) MPa. Three points at 55 cannot establish the slope.
+    nodes = [(55, y, 10) for y in (0, 20, 40)]
+    stresses = {i: _uniaxial(90) for i in (1, 2, 3)}
+    with pytest.raises(ValueError):
+        bs.fe_top_fibre_stress(nodes, stresses, c, 50)
+    nodes[0], stresses[1] = (45, 0, 10), _uniaxial(110)
+    assert bs.fe_top_fibre_stress(nodes, stresses, c, 50)[0] == pytest.approx(100)
+
+
+@pytest.mark.parametrize("check", [bs.closed_form_check, bs.convergence_check])
+@pytest.mark.parametrize("flag", [True, np.bool_(True)])
+def test_boolean_cannot_relax_tolerance(check, flag):
+    with pytest.raises(ValueError):
+        check(190, 100, flag)

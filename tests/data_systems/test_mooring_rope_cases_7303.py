@@ -102,3 +102,23 @@ def test_worked_matrix_has_eighteen_cases_and_each_bridges():
     assert {s.environment.water.depth for s in specs} == {150.0, 200.0, 250.0}
     assert {s.mooring.lines[0].segments[0].type.value for s in specs} == {"wire_rope", "polyester"}
     assert sorted({s.environment.waves.trains[0].height for s in specs}) == [2.0, 4.0, 6.0]
+
+
+def _wave_cases(*waves):
+    return rope.expand_matrix(components=[("wire", 32)], line_length_m=1000,
+                              water_depths_m=[200], sea_states=list(waves), **LAYOUT)
+
+
+@pytest.mark.parametrize("key,bad", [("heading_deg", math.nan), ("hs_m", True), ("tp_s", True)])
+def test_invalid_wave_cannot_reach_bridge(key, bad):
+    with pytest.raises((TypeError, ValueError), match=key):
+        _wave_cases({**SEA_STATES[0], key: bad})
+
+
+def test_directional_cases_reach_bridge():
+    waves = [{**SEA_STATES[0], "heading_deg": d} for d in (0, 90)]
+    cases = _wave_cases(*waves)
+    assert len({case["case_id"] for case in cases}) == 2
+    assert [rope.to_orcaflex(c).environment.waves.trains[0].direction for c in cases] == [0, 90]
+    with pytest.raises(ValueError, match="duplicate"):
+        _wave_cases(waves[0], waves[0])

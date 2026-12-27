@@ -15,7 +15,7 @@ the eight sections of ``digitalmodel.parametrics.case_spec.CASE_SPEC_SCHEMA``.
 
 - wall ``t = (OD - ID) / 2``;
 - steel area ``A = pi/4 (OD^2 - ID^2)``, steel mass ``rho_s A``;
-- displaced mass ``rho_w pi/4 OD^2`` (coating thickness is zero in every row);
+- displaced mass ``rho_w pi/4 (OD + 2 coating_thickness)^2`` (coating thickness is zero in every row);
 - ``EA = E A`` and ``EI = E pi/64 (OD^4 - ID^4)``.
 
 Masses are given per metre, not weights: no value of gravity is assumed here.
@@ -58,6 +58,7 @@ import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -195,22 +196,35 @@ def pipelay_row(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[
 def line_type(row: dict[str, Any]) -> dict[str, Any]:
     """Pipe line type of a row, with closed-form steel section properties."""
     pipe = row["pipe"]
-    od, bore = pipe["outer_diameter_m"], pipe["inner_diameter_m"]
-    area = math.pi / 4.0 * (od**2 - bore**2)
-    e = pipe["youngs_modulus_pa"]
-    return {
+    line = {
         "name": f"{row['id']}-pipe",
-        "outer_diameter_m": od,
-        "inner_diameter_m": bore,
-        "wall_thickness_m": (od - bore) / 2.0,
+        "outer_diameter_m": pipe["outer_diameter_m"],
+        "inner_diameter_m": pipe["inner_diameter_m"],
         "coating_thickness_m": pipe["coating_thickness_m"],
         "steel_density_kg_per_m3": pipe["steel_density_kg_m3"],
-        "youngs_modulus_pa": e,
+        "youngs_modulus_pa": pipe["youngs_modulus_pa"],
         "poisson_ratio": pipe["poisson_ratio"],
         "smys_pa": None,
         "smys_note": "not established: the source example gives no steel grade",
-        "steel_mass_kg_per_m": pipe["steel_density_kg_m3"] * area,
-        "displaced_mass_kg_per_m": row["seawater_density_kg_m3"] * math.pi / 4.0 * od**2,
+    }
+    line.update(_section_properties(line, row["seawater_density_kg_m3"]))
+    return line
+
+
+def _section_properties(line, water_density):
+    od = validate.positive("outer_diameter_m", line["outer_diameter_m"])
+    bore = validate.non_negative("inner_diameter_m", line["inner_diameter_m"])
+    if bore >= od:
+        raise ValueError("inner_diameter_m must be below outer_diameter_m")
+    coating = validate.non_negative("coating_thickness_m", line["coating_thickness_m"])
+    steel = validate.positive("steel_density_kg_per_m3", line["steel_density_kg_per_m3"])
+    water = validate.positive("seawater_density_kg_per_m3", water_density)
+    e = validate.positive("youngs_modulus_pa", line["youngs_modulus_pa"])
+    area = math.pi / 4.0 * (od**2 - bore**2)
+    return {
+        "wall_thickness_m": (od - bore) / 2.0,
+        "steel_mass_kg_per_m": steel * area,
+        "displaced_mass_kg_per_m": water * math.pi / 4.0 * (od + 2 * coating)**2,
         "axial_stiffness_n": e * area,
         "bending_stiffness_n_m2": e * math.pi / 64.0 * (od**4 - bore**4),
     }
@@ -290,7 +304,17 @@ def expand_matrix(
         "statement": (f"parametric variation of cited row {row_id}; the values in parameters "
                       "are study axes chosen by the caller, not cited values"),
     }
-    return full_factorial(base, axes)
+    cases = full_factorial(base, axes)
+    for case in cases:
+        env = case["environment"]
+        validate.positive("water_depth_m", env["water_depth_m"])
+        validate.non_negative("hs_m", env["wave"]["hs_m"])
+        line = case["line_types"][0]
+        derived = _section_properties(line, env["seawater_density_kg_per_m3"])
+        if any(f"line_types.0.{key}" in axes for key in derived):
+            raise ValueError("vary pipe inputs instead of derived section properties")
+        line.update(derived)
+    return cases
 
 
 def _check_writable(value: float, what: str) -> float:

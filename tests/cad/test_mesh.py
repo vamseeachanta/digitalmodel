@@ -210,3 +210,13 @@ def test_obj_independent_appearance_indexing_is_ignored(tmp_path):
     )
     result = read_cad(path, units="m")
     assert result.entities[0].indices == (0, 1, 2)
+
+
+def test_stl_facets_cannot_borrow_vertices(tmp_path):
+    path = tmp_path / "broken.stl"
+    vertex = "    vertex 0 2000 0\n"
+    facet = ASCII_STL[ASCII_STL.index("facet"):ASCII_STL.index("endsolid")]
+    path.write_text("solid synthetic\n" + facet.replace(vertex, "")
+                    + facet.replace(vertex, vertex * 2) + "endsolid synthetic\n")
+    with pytest.raises(CadReadError):
+        read_cad(path, units="m")
