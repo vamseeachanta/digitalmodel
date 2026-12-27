@@ -116,9 +116,10 @@ def test_a66_failed_life_ratio_withholds_life_only(tmp_path):
     tmm 0.25): limit = max(0.5*0.3, 0.2*0.5, 0.1) = 0.15.
     Life (allowance 0.4375 - 0.3 = 0.1375): (0.25 - 0.1375)/0.15 = 0.75 < 1.
     Rows: (0.25 - 0)/0.15 = 1.667 and (0.25 - 0.05)/0.15 = 1.333, both pass.
-    MAWP uses the smallest window average. The legacy second averaging pass
-    repeats cells, so that window is (0.25, 0.25, 0.5, 0.5) with tam 0.375;
-    with the stub MAWP = 1000 t the rows are 375 and 325.
+    The stations sit at 0-3 inch on a pi * 4 = 12.566 inch circumference, so
+    wrapping from the 3-inch station back to 0 is 9.566 inch, not 1. The
+    window at 2 inch is (0.25, 0.5) with tam 0.375, the smallest mean; with
+    the stub MAWP = 1000 t the rows are 1000 * 0.375 and 1000 * 0.325.
     """
     result = _gml(_gml_cfg(tmp_path, [[0.5, 0.5, 0.25, 0.5]] * 2))
     summary = result["Circumference"][0]
