@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "Reject infeasible weld repairs, crushing factors below one and boolean stress inputs. Clarify wall force and area units.",
+    "change": "Reject infeasible weld repairs, crushing factors below one and boolean stress inputs. Clarify conversion from effective tension to wall force.",
     "date": "2026-12-26",
     "revision": "B"
   }

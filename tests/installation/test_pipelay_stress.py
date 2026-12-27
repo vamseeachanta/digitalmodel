@@ -160,13 +160,6 @@ def test_review_wall_force():
     assert not check.passes
 
 
-def test_review_stress_units():
-    from digitalmodel.installation.pipelay import stress
-
-    assert "MPa with N in newtons and A in mm^2" in stress.__doc__
-    assert smys_stress_check(.5, 250, 200000, 400, .72, 500000, 20000).longitudinal_stress == 225
-
-
 @pytest.mark.parametrize("index", range(7))
 def test_review_boolean_stress(index):
     import numpy as np

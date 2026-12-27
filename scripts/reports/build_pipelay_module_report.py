@@ -35,7 +35,7 @@ CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
             "force subtracted from the bending stress) corrected."},
            {"revision": "B", "date": "2026-12-26", "change":
             "Reject infeasible weld repairs, crushing factors below one and boolean stress "
-            "inputs. Clarify wall force and area units."}]
+            "inputs. Clarify conversion from effective tension to wall force."}]
 # Synthetic S-lay case in SI units (N, m, Pa reported as MPa); not a project pipe.
 INPUTS = {
     "outer_diameter_m": 0.3239,

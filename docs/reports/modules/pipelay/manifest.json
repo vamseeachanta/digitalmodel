@@ -1,13 +1,13 @@
 {
   "artifacts": {
     "README.md": "56e0101c73db72802330043347b0afeffd7e03e7e821a53cef3c3ab0c4066424",
-    "changes.json": "5c823ed4b585670c030b1a711b48e8b84efa8d2a4a60a1a98f96677431cd8a77",
-    "index.html": "0aa919c6550156f59e8b8e50dc8ef8a0170860987f6e9a73d7f637ae099a47dc",
+    "changes.json": "447e956a415abcc8dabcf353ffc9824d1f653fdd46dcac9ddddeab0efae68daa",
+    "index.html": "1e65b70c91f202e2925c0ce03177fc775ace916a434c6e9496a0e53ee3e381e1",
     "results.json": "e0df7f29f3081fcf191229372e51af84a906f218127915048a101079b542c92b"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_pipelay_module_report.py",
-  "generator_sha256": "2832b99e2075c8483ea2a470818342f85a82d66db9cdab44917ef38de7298906",
+  "generator_sha256": "2c47a23b52d042f22e0cd0db54c3e3030cb214f3ff74a441c3cfd78aebfe71a0",
   "reviewed_source_revision": "9a5884c4697f7dbf6a6c4bada23fc23e76f14670",
   "schema_version": 1,
   "sources": {
@@ -17,7 +17,7 @@
     "src/digitalmodel/installation/pipelay/__init__.py": "384dd90aab9ef6cd8a5d8042fdd35a2487e85e5e36bd65c35e106db3e4c1544c",
     "src/digitalmodel/installation/pipelay/docs/agent-pack.md": "dc763d67c63f244e2e3efb4306783d8842c1d17dbe7c98bd4bb6ffc9be8a0262",
     "src/digitalmodel/installation/pipelay/integrity.py": "9f1bdddb6bf4ac23ec0f1e40e3cf15e3f5fd7f31e0a0d42d5f0040cd8a188f22",
-    "src/digitalmodel/installation/pipelay/stress.py": "3d4ceb435980d2884a4f6c725e9b1e5fdf9f7b903404b8dfce423f3959d479da",
+    "src/digitalmodel/installation/pipelay/stress.py": "6db747c1a3886059db09762a96c1bdffbbfb5e7b83acfa53324908502a819f42",
     "tests/installation/test_pipelay_integrity.py": "8aafc42d813a8997c5e64c5dfd900d0ae0d8940c536200b97f5ed8f022bdabff",
     "tests/installation/test_pipelay_stress_finite_inputs.py": "38ee476fb8f69432fec6dccd594e28b4bc4099ca820c0d9cf9b8f10ca7fd5466",
     "tests/installation/test_review_fixes_3312.py": "e5c3307daff93f6785e81c35d24bf2335bc48933da557833fe39da4eb6e837ba",
