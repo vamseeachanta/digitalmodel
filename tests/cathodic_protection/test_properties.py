@@ -197,7 +197,7 @@ class TestAnodeCount:
 class TestProtectedLength:
     @PROPERTY
     @given(
-        dE=_finite(0.01, 1.0), D=_finite(0.05, 2.0), wt_ratio=_finite(0.01, 0.5),
+        dE=_finite(0.01, 1.0), D=_finite(0.05, 2.0), wt_ratio=_finite(0.01, math.nextafter(0.5, 0.0)),
         f=_finite(1e-4, 1.0), i=_finite(1e-3, 1.0), k=scale,
     )
     def test_decreasing_in_current_density(self, dE, D, wt_ratio, f, i, k):
@@ -210,7 +210,7 @@ class TestProtectedLength:
 
     @PROPERTY
     @given(
-        dE=_finite(0.01, 1.0), D=_finite(0.05, 2.0), wt_ratio=_finite(0.01, 0.5),
+        dE=_finite(0.01, 1.0), D=_finite(0.05, 2.0), wt_ratio=_finite(0.01, math.nextafter(0.5, 0.0)),
         f=_finite(1e-4, 1.0), i=_finite(1e-3, 1.0), k=scale,
     )
     def test_decreasing_in_final_breakdown(self, dE, D, wt_ratio, f, i, k):
@@ -272,10 +272,11 @@ def test_anode_mass_rejects(args):
         (0.15, 0.022, 0.329, 2.0e-7, 0.0042, 0.0),
         (0.15, 0.022, 0.329, 2.0e-7, -0.0042, 0.25),
         (0.15, 0.022, 0.329, 2.0e-7, 0.0042, -0.25),
+        (0.15, 0.1645, 0.329, 2.0e-7, 0.0042, 0.25),
         (0.15, 0.329, 0.329, 2.0e-7, 0.0042, 0.25),
     ],
     ids=["zero_dE", "zero_WT", "zero_D", "zero_rho_me", "zero_f_cf", "zero_i_cm",
-         "negative_f_cf", "negative_i_cm", "WT_not_below_D"],
+         "negative_f_cf", "negative_i_cm", "zero_bore", "WT_not_below_D"],
 )
 def test_protected_length_rejects(args):
     with pytest.raises(ValueError):
