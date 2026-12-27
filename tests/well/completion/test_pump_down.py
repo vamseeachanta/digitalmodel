@@ -386,3 +386,67 @@ def test_table_has_each_rate_and_position_and_consistent_loads():
 def test_invalid_inputs(call):
     with pytest.raises(ValueError):
         call()
+
+
+def test_quantity_angles_resolve_weight_and_capstan_turn():
+    horizontal = Q_(90, "deg")
+    assert resisting_force(1000, 0, 0, horizontal, .3, 0).magnitude == pytest.approx(300)
+    assert capstan_factor(.3, horizontal) == pytest.approx(math.exp(.3 * math.pi / 2))
+
+
+def test_horizontal_payout_loses_sixty_newtons():
+    stations = [dict(measured_depth_m=d, inclination_deg=Q_(90, "deg"), azimuth_deg=0)
+                for d in (0, 100)]
+    with pytest.raises(ValueError, match="slack"):
+        tension_profile(stations, 50, 2)
+    stations[0]["azimuth_deg"] = False
+    with pytest.raises((TypeError, ValueError)):
+        tension_profile(stations, 100, 2)
+
+
+def test_exact_static_capacity_stalls():
+    # K rho (Q/Ab)^2 Ac / 2 = 1000 N
+    result = solve_line_speed(.012, BypassGeometry(.01, .0088, .0012, .12), 1000, 1000)
+    assert result.stall and result.line_speed.magnitude == 0
+
+
+@pytest.mark.parametrize("gradient,loss", [(500, 0), (0, 1e6)])
+def test_static_head_has_no_flow_losses(gradient, loss):
+    from digitalmodel.well.completion.pump_down.envelope import surface_pressure
+
+    args = dict(rate=0, reservoir_pressure=28e6, injectivity_index=1e-8,
+                measured_depth=5000, true_vertical_depth=3000, density=1000)
+    with pytest.raises(ValueError):
+        surface_pressure(**args, friction_gradient=gradient, restriction_loss=loss)
+    result = surface_pressure(**args, friction_gradient=0)
+    assert result.on_vacuum and result.surface_pressure.magnitude == pytest.approx(-1419950)
+
+
+def test_no_plug_conveyance_in_open_bore():
+    bore = bypass(4.778, 0)
+    with pytest.raises(ValueError):
+        restriction(.04, 0, bore, 1000)
+    with pytest.raises(ValueError):
+        solve_line_speed(.04, bore, 1000, 100)
+
+
+def test_zero_tool_diameter_cannot_establish_passage():
+    with pytest.raises(ValueError):
+        runnable(0, 4.653)
+
+
+def test_rate_step_requires_real_density():
+    import numpy as np
+    from digitalmodel.well.completion.pump_down.transients import maximum_rate_step
+
+    for density in (np.bool_(True), True):
+        with pytest.raises((TypeError, ValueError)):
+            maximum_rate_step(1e5, density, 1000, .01, 100)
+    assert maximum_rate_step(1e5, 1000, 1000, .01, 100).magnitude == pytest.approx(.001)
+
+
+def test_frictionless_horizontal_speed_is_bulk_velocity():
+    force = resisting_force(1000, 2, 100, 90, 0)
+    assert force.magnitude == 0
+    speed = solve_line_speed(.04, bypass(4.778, 4.5), 1000, force)
+    assert speed.line_speed.magnitude == pytest.approx(3.45788, abs=5e-6)
