@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "a23a41b69e65f8724581bdc7bacb8878df329293e2deea81d555f61402bbca05",
     "changes.json": "54a3fa75895c9fc2f8f411a3a1e2d3cbe994d61b685ed3175d24a6a933bcac9d",
-    "index.html": "a92d10070a9ad90d1c8af351e35c30fcb54940943647ac0622aa1f858c963836",
+    "index.html": "7fd4c15e3d289a6914970d6f2732f64b35578d0b696fffaf2c35173f5719f305",
     "results.json": "b94d5850c4463c9d9f1f6ea6ac12b05ab0e6141ee297ccd32ccab068d464c6b3"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -12,14 +12,14 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "docs/domains/risers/results-exchange/README.md": "04c193d28370966908f8eda6dd5ac957c94863b63c61fcb065341a622ef31fa8",
     "docs/domains/risers/results-exchange/basis-v1.md": "ea631910e280cf16719a6475f73659a1ec28375aeb8460f37aca27f0ba8ab968",
-    "scripts/reports/build_riser_results_module_report.py": "f5f394ba161007a53786b85a81d094e60263f4d1e0541481602506806733825f",
+    "scripts/reports/build_riser_results_module_report.py": "5c201b4427514662b7bd644e630bbc309f638d5d95d6e4108ea60d997c9bb736",
     "src/digitalmodel/riser_results/__init__.py": "81a38d940b34f1a75089fa0edb84677705ce9e4c6e48043618316204fe114344",
     "src/digitalmodel/riser_results/__main__.py": "2fab5a3b8eaff6015c647e20d7551da5cad671ae2cff8f5c23680ada8b368467",
     "src/digitalmodel/riser_results/exporter.py": "354660c5a629a10e236a005668ecbe22314ae99d08d911b8320f9398ce728d02",
     "src/digitalmodel/riser_results/native.py": "1856c5b0044a1aac29be91c9e8f35cca14b20c45a0ee3b8e35e55a8f31dfa999",
     "src/digitalmodel/riser_results/schema.py": "b7be131fae7e3789e8f0cd474b6a29790cf00da1a8fc7ef8f55531229fda381f",
     "src/digitalmodel/structural/rainflow_cycles.py": "35188d6ca040cc8e5141a37e9736afeb7c69f9196182fc31e86cb45f63c32cd3",
-    "tests/reporting/test_riser_results_module_report.py": "424866e1ab64656b7a93c645c06999a8581ab5d0e624c66da941d5ae035bc8c2",
+    "tests/reporting/test_riser_results_module_report.py": "cd70b8b0aafee3e638d53e20c37990ae13592561d38612dbe9891c36a44f9a58",
     "tests/riser_results/test_exchange.py": "e47965f175d998169e877cc7943aacf2f4d19d4f174c2e5be0927a2b8740b9d5"
   }
 }

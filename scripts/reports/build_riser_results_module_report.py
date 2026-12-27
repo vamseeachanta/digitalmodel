@@ -43,7 +43,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in MODULES] + [
 ]
 INVENTORY = {
     "read_document": ("JSON file path.", "Document dict; refuses duplicate keys, NaN and Infinity constants and non-object roots."),
-    "validate_document": ("Document dict; kind 'strength' or 'fatigue'.", "None; raises ValueError on any structural or arithmetic inconsistency."),
+    "validate_document": ("Document dict; kind 'strength' or 'fatigue'.", "None on success. Raises ValueError for failed checks listed in section 4."),
     "number": ("Value; label; optional minimum.", "Finite float; refuses booleans, text, non-finite and (F1) out-of-range integers."),
     "text": ("Value; label.", "Nonempty string."),
     "vector": ("Sequence; label; optional length.", "List of finite floats."),
@@ -240,7 +240,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> converts a completed riser simulation into two exchange documents, <code>strength.json</code> and <code>fatigue-&lt;sea&gt;.json</code>, and validates both by recomputing their internal arithmetic [S]. Its own <a href="../../../domains/risers/results-exchange/README.md">exchange README</a> and <a href="../../../domains/risers/results-exchange/basis-v1.md">screening basis v1</a> record the method and its assumptions [D, B]. This report covers every public module-level name, a dynamic and a static case built from synthetic snapshots, and the validator's refusals. The native adapter needs a licensed binding and is not run here.</p>
+<p>The package <code>{PACKAGE}</code> converts a completed riser simulation into two exchange documents, <code>strength.json</code> and <code>fatigue-&lt;sea&gt;.json</code>, and checks selected fields and calculations in both documents [S]. Its own <a href="../../../domains/risers/results-exchange/README.md">exchange README</a> and <a href="../../../domains/risers/results-exchange/basis-v1.md">screening basis v1</a> record the method and its assumptions [D, B]. This report covers every public module-level name, a dynamic and a static case built from synthetic snapshots, and the validator's refusals. The native adapter needs a licensed binding and is not run here.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The section (273.100 mm outside diameter, 25.600 mm nominal and 19.400 mm checked wall) and the 450 MPa SMYS repeat the example row of screening basis v1, which records them as assumed, not qualified [B].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -257,7 +257,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>Strength: the governing equivalent stress at each station is the larger of the static value and the dynamic maximum. Utilisation u = σ<sub>eq</sub> / σ<sub>a</sub> with σ<sub>a</sub> = C<sub>f</sub> × (2/3) × SMYS, the legacy WSD form labelled in the repository strategy for API RP 2RD [S, B]. The peak station is labelled hang-off at 0 m, touchdown inside the swept touchdown range, and span otherwise. Units are converted by SI prefix (kPa × 0.001 = MPa) [S].</p>
 <p>Fatigue: each touchdown and hang-off history at each fibre is rainflow counted with <code>structural/rainflow_cycles</code> into a range histogram. Annual damage D = Σ n<sub>i</sub> (SCF × S<sub>i</sub>)<sup>m</sup> / a × (8760 × 3600 / T) × p, with a = 2 × 10⁶ × 80<sup>m</sup>, m = 3, T the recorded duration and p the annual occurrence. The governing damage is the largest station damage; its reciprocal is reported as a benchmark life, not a service life [S, F].</p>
-<p>Validation: <code>validate_document</code> recomputes every utilisation from its stress and allowable, the peak and touchdown stations, envelope ordering, the annual cycle count and damage of each hot spot from its histogram, and the reciprocal life, each to a relative tolerance of 1e-9 [S].</p>
+<p><code>validate_document</code> checks envelope ordering, each stress-to-allowable ratio, the peak value and station, each hot spot’s annual cycle count and damage from its histogram, and reciprocal life [S]. For touchdown it checks station membership and utilisation at that station. It does not check the recorded touchdown bounds. In Table 4, moving the reported touchdown to 10 m with utilisation 150 / 360 = 0.416667 passes validation even though both bounds are 20 m, where utilisation is 180 / 360 = 0.500000 [T].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public module-level names of the package; <code>__all__</code> exports <code>read_document</code> and <code>validate_document</code>.</p>
 <h2 id="s5">5. Worked example</h2>
@@ -326,12 +326,39 @@ calculation against `results.json`, a byte-identical rebuild and the manifest.
 """
 
 
+def _check_destination(directory, names):
+    """Only replace intact artifacts from an earlier build of this report."""
+    manifest = directory / "manifest.json"
+    targets = [manifest, *(directory / name for name in names)]
+    if directory.is_symlink() or any(path.is_symlink() for path in targets):
+        raise ValueError("--output-dir cannot use symlinks for the report or its files")
+    existing = [path for path in targets if path.exists()]
+    if not existing:
+        return
+    if not manifest.is_file() or any(not p.is_file() or p.stat().st_nlink != 1 for p in existing):
+        raise ValueError("--output-dir contains unverified report files")
+    try:
+        previous = json.loads(manifest.read_text(encoding="utf-8"))
+        if (previous["schema_version"] != 1 or not isinstance(previous["sources"], dict)
+                or Path(__file__).resolve().relative_to(ROOT).as_posix() not in previous["sources"]
+                or not isinstance(previous["artifacts"], dict) or set(previous["artifacts"]) != set(names)):
+            raise ValueError
+        for path in existing:
+            if path != manifest and hashlib.sha256(path.read_bytes()).hexdigest() != previous["artifacts"][path.name]:
+                raise ValueError
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("--output-dir contains unrelated or modified report files") from exc
+
+
 def build(output_dir):
+    if not str(output_dir).strip() or Path(output_dir).resolve() == Path.cwd():
+        raise ValueError("--output-dir must name a nonblank directory other than the working directory")
     data = calculate()
     output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"index.html": render(data), "results.json": json_text(data),
                "changes.json": json_text(CHANGES), "README.md": README}
+    _check_destination(output_dir, outputs)
+    output_dir.mkdir(parents=True, exist_ok=True)
     for name, text in outputs.items():
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
     manifest = {
@@ -345,7 +372,7 @@ def build(output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", required=True)
     build(parser.parse_args().output_dir)
 
 

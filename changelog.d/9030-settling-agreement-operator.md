@@ -1,0 +1,1 @@
+- `force_cycle_average` settling agreement now uses the shared `relative_error` criterion and records its operator, comparator and limit (#9030).

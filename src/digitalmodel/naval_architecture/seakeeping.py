@@ -14,11 +14,13 @@ References:
 
 import math
 import warnings
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Optional
 
 from digitalmodel.citations.registry import get_en400_reference
 from digitalmodel.citations.schema import CitationResolutionError
+from digitalmodel.common import validate
 
 from ._checks import finite, non_negative, positive
 from .effective_rotational_inertia import EffectiveRotationalInertiaResult
@@ -199,6 +201,89 @@ def encounter_frequency(
     mu_rad = math.radians(heading_deg)
     return wave_freq_rad - (wave_freq_rad**2 / G) * speed_ms * math.cos(
         mu_rad
+    )
+
+
+PeriodBasis = Literal["dry", "added_inertia", "solver"]
+PERIOD_BASES: tuple[str, ...] = ("dry", "added_inertia", "solver")
+
+
+@dataclass(frozen=True)
+class ResonanceMarginResult:
+    """Natural period against one encounter-shifted wave peak period."""
+
+    natural_period_s: float
+    basis: str
+    wave_peak_period_s: float
+    encounter_peak_period_s: float
+    separation: float
+    required_margin: float
+    clear: bool
+
+
+def resonance_margin(
+    natural_period_s: float,
+    basis: PeriodBasis,
+    wave_peak_period_s: float,
+    speed_ms: float,
+    heading_deg: float,
+    margin: float,
+) -> ResonanceMarginResult:
+    """Compare a natural period with an encounter-shifted wave peak period.
+
+    The wave peak frequency omega_p = 2 pi / Tp is shifted to the encounter
+    frequency omega_e = omega_p - omega_p**2 V cos(mu) / g (the relation of
+    `encounter_frequency`, g = 9.81 m/s2) and Te = 2 pi / |omega_e|. When
+    the ship moves at the wave phase speed (omega_p V cos(mu) / g within
+    rel_tol 1e-9 of 1), Te is infinite. The separation is |Te - Tn| / Tn,
+    the same fractional band as `capytaine.screening.drag_band_flags`.
+    The period is clear only when the separation exceeds the margin; a
+    separation within rel_tol 1e-9 of the margin is on the edge and is not
+    clear. The margin is the caller's operating margin: no default is
+    given, because the DNV-RP-F205 and DNV-ST-N001 criteria are not yet
+    confirmed from those editions (assumed, #9109).
+
+    Period bases (the caller states which one the natural period has):
+        "dry": no added inertia, as `natural_heave_period`, or
+            `natural_roll_period`/`natural_pitch_period` with a rigid
+            radius of gyration.
+        "added_inertia": added mass or moment included, as
+            `capytaine.screening.natural_period`, or the roll/pitch periods
+            with an `EffectiveRotationalInertiaResult`.
+        "solver": a period taken from solver output, as
+            `diffraction.report_computations.compute_natural_periods`.
+
+    Accepted inputs: natural_period_s and wave_peak_period_s finite and
+    positive (s); speed_ms finite and non-negative (m/s); heading_deg in
+    [0, 360] (0 following, 180 head seas); margin finite and positive (a
+    fraction of the natural period); basis one of PERIOD_BASES. Python or
+    NumPy real scalars only: booleans, None, NaN, complex, datetime,
+    timedelta, masked values and text are refused.
+    """
+    if not isinstance(basis, str) or basis not in PERIOD_BASES:
+        raise ValueError(f"basis must be one of {PERIOD_BASES}, got {basis!r}")
+    tn = validate.positive("natural_period_s", natural_period_s)
+    tp = validate.positive("wave_peak_period_s", wave_peak_period_s)
+    speed = validate.non_negative("speed_ms", speed_ms)
+    heading = validate.in_range("heading_deg", heading_deg, 0.0, 360.0)
+    required = validate.positive("margin", margin)
+
+    omega = 2 * math.pi / tp
+    ratio = omega * speed * math.cos(math.radians(heading)) / G
+    if math.isclose(ratio, 1.0, rel_tol=1e-9):
+        te = math.inf
+    else:
+        te = 2 * math.pi / abs(omega * (1.0 - ratio))
+    separation = abs(te - tn) / tn
+    on_edge = math.isclose(separation, required, rel_tol=1e-9)
+    return ResonanceMarginResult(
+        natural_period_s=tn,
+        basis=basis,
+        wave_peak_period_s=tp,
+        encounter_peak_period_s=te,
+        separation=separation,
+        required_margin=required,
+        clear=(not on_edge) and separation > required,
     )
 
 
