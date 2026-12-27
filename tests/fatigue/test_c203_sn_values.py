@@ -331,7 +331,7 @@ def test_non_dnv_bilinear_set_is_what_the_switch_test_covers():
         "NORSOK N-004": 14,
         "EN 13445": 8,
         "ISO 19902": 16,
-        "ABS Steel Vessel Rules": 4,
+        "ABS Offshore Fatigue Guide": 4,
         "API RP 2A": 1,
     }
     assert all(

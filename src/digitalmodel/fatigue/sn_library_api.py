@@ -27,11 +27,12 @@ References
 from typing import List, Optional, Union
 
 import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .sn_library import (
     SNCurveRecord,
     _bilinear_cycles,
+    _check_endurance_limit,
     _switch_stress,
     get_library_curve,
     require_confirmed_curve,
@@ -118,11 +119,15 @@ class SNCurve(BaseModel):
     log_a2: Optional[float] = Field(default=None, allow_inf_nan=False)
     knee_point: Optional[float] = Field(default=1e7, gt=0, allow_inf_nan=False)
     cutoff_mpa: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
-    endurance_limit: Optional[float] = None
+    endurance_limit: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
     thickness_ref: float = 25.0
     thickness_exponent: float = 0.25
     note: str = ""
     unconfirmed: Optional[str] = None
+
+    _endurance_limit = field_validator("endurance_limit", mode="before")(
+        lambda value: _check_endurance_limit(value)
+    )
 
 
 class ComparisonData(BaseModel):

@@ -329,3 +329,60 @@ def test_aws_locator():
     curve = next(c for c in library.get_catalog().curves if c.curve_id == "AWS-D1.1:D:air")
     assert "Table 4.5" in curve.source
     assert "Table 2.5" not in curve.note
+
+
+# Second-reader round 2 on #9130.
+
+@pytest.mark.parametrize("cls,env", [("E", "air"), ("F", "seawater_cp")])
+@pytest.mark.parametrize("bad", [np.nan, np.inf, 0, -5, True, np.bool_(True), "27", np.timedelta64(30, "s"), 1j])
+def test_abs_bilinear_refuses_bad_switch_stress(cls, env, bad):
+    record = library.get_library_curve(f"ABS:{cls}:{env}").model_dump()
+    with pytest.raises((TypeError, ValueError)):
+        library.SNCurveRecord(**{**record, "endurance_limit": bad})
+    with pytest.raises((TypeError, ValueError)):
+        api.SNCurve(**{**record, "endurance_limit": bad})
+
+
+@pytest.mark.parametrize("cls,env,expected", [("E", "air", 1.04e6), ("F", "seawater_cp", 2.52e5)])
+def test_abs_bilinear_needs_its_switch_stress(cls, env, expected):
+    record = library.get_library_curve(f"ABS:{cls}:{env}")
+    assert record.cycles(100) == pytest.approx(expected)
+    missing = library.SNCurveRecord(**{**record.model_dump(), "endurance_limit": None})
+    with pytest.raises(TypeError, match="endurance_limit"):
+        missing.cycles(100)
+    with pytest.raises(TypeError, match="endurance_limit"):
+        api.calculate_endurance(api.SNCurve(**{**record.model_dump(), "endurance_limit": None}), 100)
+
+
+def test_endurance_limit_accepts_numpy_integer():
+    record = library.get_library_curve("ABS:E:air").model_dump()
+    rebuilt = library.SNCurveRecord(**{**record, "endurance_limit": np.int32(47)})
+    assert rebuilt.endurance_limit == 47.0
+
+
+@pytest.mark.parametrize("name,log_a", [
+    ("PD5500:E:air", 12.02), ("HSE-OTH92:E:air", 12.02), ("DoE1990:E:air", 12.02),
+    ("HSE-OTH92:E:free_corrosion", 12.02 - 0.3), ("BS7608:E:air", 12.0153),
+])
+def test_class_e_coefficients_per_standard(name, log_a):
+    # Only BS 7608 Class E carries the Im and Choung (2021) Table 9 value.
+    assert library.get_library_curve(name).cycles(100) == pytest.approx(10**log_a / 100**3)
+
+
+def test_abs_legacy_rows_name_no_table_as_source():
+    curves = {c.curve_id: c for c in library.get_catalog().curves}
+    for cls in "ACDG":
+        for env in ("air", "seawater_cp"):
+            c = curves[f"ABS:{cls}:{env}"]
+            assert c.source.startswith("Unverified legacy values; not taken from")
+            assert c.standard_edition == "unverified (legacy)"
+    for name in ("ABS:B:air", "ABS:E:seawater_cp"):
+        assert curves[name].source.endswith(("Table 1", "Table 2"))
+    assert {c.standard for c in curves.values() if c.curve_id.startswith("ABS:")} == {
+        "ABS Offshore Fatigue Guide"}
+    assert len(library.search_curves(standard="ABS Steel Vessel Rules")) == 14
+
+
+def test_ec3_note_cites_clause_7_1():
+    note = library.get_library_curve("EC3:Cat36:air").note
+    assert "clause 7.1" in note and "Tables 8.1 to 8.10" in note

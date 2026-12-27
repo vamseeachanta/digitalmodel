@@ -17,7 +17,7 @@ ships.  It consolidates fatigue design curves from:
   8. ASME VIII Div 2 (2021) — 7 rows, unconfirmed; they refuse to run (#5621)
   9. EN 13445-3 (2021)     — 8 weld class curves
  10. PD 5500 (2021)        — 8 classes (D-W)
- 11. ABS Steel Vessel Rules — 7 classes
+ 11. ABS Offshore Fatigue Guide (2020) — 7 classes × 2 environments
  12. ISO 19902 (2020)      — 8 T-curve classes + 8 tube-member classes = 16
  13. CSA S16 (2019)        — 7 detail categories
  14. HSE OTH 92/390        — 8 classes × 2 environments = 16
@@ -61,9 +61,10 @@ from types import MappingProxyType
 from typing import Dict, List, Mapping, Optional, Union
 
 import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from digitalmodel.citations.schema import Citation, validate_citation
+from digitalmodel.common import validate
 
 from . import c203_sn_tables as c203
 from .c203_editions import (
@@ -157,12 +158,16 @@ class SNCurveRecord(BaseModel):
     log_a2: Optional[float] = Field(default=None, allow_inf_nan=False)
     n_transition: Optional[float] = Field(default=1e7, gt=0, allow_inf_nan=False)
     cutoff_mpa: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
-    endurance_limit: Optional[float] = None
+    endurance_limit: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
     thickness_ref: float = 25.0
     thickness_exponent: float = 0.25
     note: str = ""
     source: str = ""
     unconfirmed: Optional[str] = None
+
+    _endurance_limit = field_validator("endurance_limit", mode="before")(
+        lambda value: _check_endurance_limit(value)
+    )
 
     def require_confirmed(self) -> None:
         """Raise :class:`UnconfirmedSNCurveError` for an unconfirmed curve.
@@ -237,6 +242,16 @@ class SNCurveRecord(BaseModel):
         )
 
 
+def _check_endurance_limit(value: object) -> Optional[float]:
+    """``None`` or a finite positive real stress (MPa).
+
+    Refuses NaN, infinity, zero, negatives, booleans, text, dates and
+    timedeltas, so a missing switch cannot leave a bilinear curve with no
+    branch (#9130 review r2).
+    """
+    return None if value is None else validate.positive("endurance_limit", value)
+
+
 def _knee_stress(
     log_a1: float,
     m1: float,
@@ -282,12 +297,16 @@ def _switch_stress(
     stored endurance limit is rounded and log a1 is rounded to 3 decimals, so
     a knee-stress switch would move the switch point by up to 0.036 MPa
     (Eurocode 3 Cat160: 117.890 to 117.854 MPa).
+
+    A bilinear curve that switches at the endurance limit needs a finite
+    positive one: ``None``, NaN or a non-numeric value raises, because no
+    branch would match and every life would be infinite (#9130 review r2).
     """
     if m2 is None or log_a2 is None:
         return None
     if standard in _KNEE_SWITCH_STANDARDS or curve_id in _KNEE_SWITCH_CURVES:
         return _knee_stress(log_a1, m1, m2, log_a2, n_knee)
-    return endurance_limit
+    return validate.positive(f"{curve_id} endurance_limit (switch stress)", endurance_limit)
 
 
 def _bilinear_cycles(
@@ -371,6 +390,7 @@ class SNCatalog(BaseModel):
 
     def classes_for_standard(self, standard: str) -> List[str]:
         """Return curve classes available for a given standard."""
+        standard = _standard_name(standard)
         return sorted({c.curve_class for c in self.curves if c.standard == standard})
 
     def filter(
@@ -382,6 +402,7 @@ class SNCatalog(BaseModel):
         """Filter curves by any combination of criteria."""
         result = self.curves
         if standard is not None:
+            standard = _standard_name(standard)
             result = [c for c in result if c.standard == standard]
         if environment is not None:
             result = [c for c in result if c.environment == environment]
@@ -393,6 +414,21 @@ class SNCatalog(BaseModel):
 # ---------------------------------------------------------------------------
 # Internal curve data — 17 standards
 # ---------------------------------------------------------------------------
+
+#: Public ``standard`` name of the ABS records. They come from the offshore
+#: fatigue guide, not the Steel Vessel Rules (#9130 review r2).
+_ABS_STANDARD = "ABS Offshore Fatigue Guide"
+
+#: Former standard names still accepted by the filters.
+_STANDARD_ALIASES: Mapping[str, str] = MappingProxyType(
+    {"ABS Steel Vessel Rules": _ABS_STANDARD}
+)
+
+
+def _standard_name(standard: str) -> str:
+    """Current name for *standard*, mapping a former name."""
+    return _STANDARD_ALIASES.get(standard, standard) if isinstance(standard, str) else standard
+
 
 def _sd(log_a: float, m: float, nd: float) -> float:
     """Endurance limit stress at knee point."""
@@ -826,7 +862,8 @@ def _build_eurocode3_curves() -> List[SNCurveRecord]:
             n_transition=ND,
             endurance_limit=round(sd, 2),
             cutoff_mpa=cat * (2e6 / ND)**(1/3) * (ND / 1e8)**(1/5),
-            note=f"EN 1993-1-9 Table 8.1, detail category {cat}, cut-off at 1e8 cycles",
+            note=(f"EN 1993-1-9 clause 7.1 (fatigue strength curve, cut-off at 1e8 cycles), "
+                  f"detail category {cat}; detail classification in Tables 8.1 to 8.10"),
         ))
     return out
 
@@ -988,7 +1025,7 @@ def _build_pd5500_curves() -> List[SNCurveRecord]:
     """
     raw = {
         "D":  {"m1": 3.0, "log_a1": 12.18},
-        "E":  {"m1": 3.0, "log_a1": 12.0153},
+        "E":  {"m1": 3.0, "log_a1": 12.02},
         "F":  {"m1": 3.0, "log_a1": 11.80},
         "F2": {"m1": 3.0, "log_a1": 11.63},
         "G":  {"m1": 3.0, "log_a1": 11.39},
@@ -1015,12 +1052,21 @@ def _build_pd5500_curves() -> List[SNCurveRecord]:
 
 
 def _build_abs_curves() -> List[SNCurveRecord]:
-    """ABS Guide (June 2020), Section 3, Tables 1 and 2, MPa.
+    """ABS Guide for Fatigue Assessment of Offshore Structures (June 2020),
+    Section 3, Tables 1 and 2, MPa.
 
-    E and F use the same two branches as the structural fatigue calculator.
-    For B only the primary branch is established here. No longer-life
-    continuation is credited. Retain other legacy rows for inspection only.
+    B, E and F come from Tables 1 (air) and 2 (seawater with CP). E and F use
+    the same two branches as the structural fatigue calculator. For B only
+    the primary branch is established here. No longer-life continuation is
+    credited.
+
+    A, C, D and G are legacy library values of unknown provenance. They are
+    not the June 2020 Table 1 values (that table has no Class A, and its
+    Class C has slope 3.5), so they stay withdrawn and are kept for
+    inspection only. The guide is their intended replacement reference, not
+    their source (#9130 review r2).
     """
+    guide = "ABS Guide for Fatigue Assessment of Offshore Structures, June 2020, Section 3"
     # Class: slope, air A, protected A, second-branch C, protected knee.
     branches = {
         "B": (4, 1.01e15, 4.04e14, None, None),
@@ -1045,16 +1091,24 @@ def _build_abs_curves() -> List[SNCurveRecord]:
                 else:
                     switch = None
                     note += ". Primary branch only. Long-life continuation not established."
+                edition = "June 2020"
+                source = f"{guide}, Table {2 if cp else 1}"
             else:
                 intercept, limit = legacy[cls]
                 m1, log_a1, log_a2 = 3, intercept - (0.25 if cp else 0), None
                 knee, switch = 1e7, limit * (0.9 if cp else 1)
-                reason = "ABS class-specific branches not established. Legacy values withdrawn."
+                note = (f"Legacy library values for ABS Class {cls}, {environment}; "
+                        "provenance unverified")
+                reason = ("Legacy values of unverified provenance, not found in the "
+                          f"{guide} tables. Withdrawn.")
+                edition = "unverified (legacy)"
+                source = (f"Unverified legacy values; not taken from {guide}, Table "
+                          f"{2 if cp else 1}. Intended replacement reference: that table.")
             out.append(SNCurveRecord(
                 curve_id=f"ABS:{cls}:{environment}",
-                standard="ABS Steel Vessel Rules",
-                standard_edition="June 2020",
-                source=f"ABS Guide for Fatigue Assessment of Offshore Structures, June 2020, Section 3, Table {2 if cp else 1}",
+                standard=_ABS_STANDARD,
+                standard_edition=edition,
+                source=source,
                 curve_class=cls, environment=environment,
                 m1=m1, log_a1=log_a1, m2=5 if log_a2 is not None else None,
                 log_a2=log_a2, n_transition=knee, endurance_limit=switch,
@@ -1194,7 +1248,7 @@ def _build_hse_curves() -> List[SNCurveRecord]:
         "B":  {"m1": 4.0, "log_a1": 15.01},
         "C":  {"m1": 3.5, "log_a1": 13.63},
         "D":  {"m1": 3.0, "log_a1": 12.18},
-        "E":  {"m1": 3.0, "log_a1": 12.0153},
+        "E":  {"m1": 3.0, "log_a1": 12.02},
         "F":  {"m1": 3.0, "log_a1": 11.80},
         "F2": {"m1": 3.0, "log_a1": 11.63},
         "G":  {"m1": 3.0, "log_a1": 11.39},
@@ -1239,7 +1293,7 @@ def _build_doe_curves() -> List[SNCurveRecord]:
         "B":  {"m1": 4.0, "log_a1": 15.01},
         "C":  {"m1": 3.5, "log_a1": 13.63},
         "D":  {"m1": 3.0, "log_a1": 12.18},
-        "E":  {"m1": 3.0, "log_a1": 12.0153},
+        "E":  {"m1": 3.0, "log_a1": 12.02},
         "F":  {"m1": 3.0, "log_a1": 11.80},
         "F2": {"m1": 3.0, "log_a1": 11.63},
         "G":  {"m1": 3.0, "log_a1": 11.39},
@@ -1363,13 +1417,13 @@ _STANDARD_SOURCES: Dict[str, str] = {
     "API RP 2A": "API RP 2A-WSD, Table 5.5-1",
     "BS 7608": "BS 7608:2014, clause 16.2, Table 18",
     "IIW": "IIW-2259-15 (2016), Table 4.1",
-    "Eurocode 3": "EN 1993-1-9:2005, Table 8.1",
+    "Eurocode 3": "EN 1993-1-9:2005, clause 7.1 (curves and cut-off); Tables 8.1 to 8.10 (detail categories)",
     "NORSOK N-004": "NORSOK N-004 (2013), Annex C",
     "AWS D1.1": "AWS D1.1 (2020), clause 4.14.1, Table 4.5, p. 42 (locator only)",
     "ASME VIII Div 2": "ASME Section VIII, Division 2 (2021), Annex 3-F, Figures 3-F.1 to 3-F.6",
     "EN 13445": "EN 13445-3 (2021), Section 18, Annex P",
     "PD 5500": "PD 5500 (2021), Annex C",
-    "ABS Steel Vessel Rules": "ABS Guide for Fatigue Assessment of Offshore Structures, Section 3",
+    _ABS_STANDARD: "ABS Guide for Fatigue Assessment of Offshore Structures, Section 3",
     "ISO 19902": "ISO 19902 (2020), Tables A.16.7-1 and A.16.7-2; clause A.16.9",
     "CSA S16": "CSA S16 (2019), Annex K, Table K-1",
     "HSE OTH 92 390": (
@@ -1433,7 +1487,7 @@ def get_catalog() -> SNCatalog:
     >>> cat.total_count
     224
     >>> cat.standards()  # list of 17 standard names
-    ['ABS Steel Vessel Rules', 'API RP 2A', ...]
+    ['ABS Offshore Fatigue Guide', 'API RP 2A', ...]
     """
     _ensure_loaded()
     assert _CURVE_LIST is not None
@@ -1528,6 +1582,7 @@ def search_curves(
     assert _CURVE_LIST is not None
     result: List[SNCurveRecord] = _CURVE_LIST
     if standard is not None:
+        standard = _standard_name(standard)
         result = [c for c in result if c.standard == standard]
     if environment is not None:
         result = [c for c in result if c.environment == environment]
