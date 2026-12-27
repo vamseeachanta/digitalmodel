@@ -182,6 +182,12 @@ def concept_benchmark_bands(
     """Aggregate concept type counts by water-depth band.
 
     Projects missing ``water_depth_m`` or ``concept_type`` are excluded.
+    A ``concept_type`` that is not text, or that is empty once case and the
+    separators ``_`` and ``-`` are ignored (``""``, ``"-"``, NaN), counts as
+    missing. Spellings that differ only in case and separator count as one
+    concept: ``"subsea-tieback"`` and ``"Subsea_Tieback"`` count as
+    ``"Subsea Tieback"``, and ``"tlp"`` as ``"TLP"``. Other labels keep the
+    first spelling seen.
 
     Parameters
     ----------
@@ -194,15 +200,17 @@ def concept_benchmark_bands(
         Inner dict maps concept type → count.
     """
     result: dict[str, dict[str, int]] = {band: {} for band in DEPTH_BANDS}
+    spellings = dict(_CANONICAL_CONCEPTS)
 
     for p in projects:
-        if p.water_depth_m is None or p.concept_type is None:
+        concept = _concept_label(p.concept_type, spellings)
+        if p.water_depth_m is None or concept is None:
             continue
         band_label = _classify_depth(p.water_depth_m)
         if band_label is None:
             continue
         bucket = result[band_label]
-        bucket[p.concept_type] = bucket.get(p.concept_type, 0) + 1
+        bucket[concept] = bucket.get(concept, 0) + 1
 
     return result
 
@@ -480,7 +488,8 @@ def validate_against_cases(
           Pass a list or tuple to accept multiple valid answers (e.g.
           ``["Spar", "Semi"]``). Labels match ignoring case and the
           separator (``"Subsea_Tieback"`` matches ``"Subsea Tieback"``).
-          Each label must be nonempty text.
+          Each label must be text that is nonempty ignoring case and
+          separators (``"-"`` is refused).
 
         ``water_depth`` and ``reservoir_size_mmbbl`` must be finite real
         numbers > 0 and ``distance_to_infra_km`` None or a finite real
@@ -568,11 +577,35 @@ def _label_key(label: str) -> str:
     return " ".join(label.replace("_", " ").replace("-", " ").split()).casefold()
 
 
+# One spelling per concept the predictor and the ranker know by name.
+_CANONICAL_CONCEPTS = {
+    _label_key(c): c for c in ("TLP", "Spar", "Semi", "FPSO", "Subsea Tieback")
+}
+
+
+def _concept_label(value: object, spellings: dict[str, str]) -> Optional[str]:
+    """Return one spelling of a benchmark concept label, or None when missing.
+
+    Text that is empty ignoring case and separators, and anything that is not
+    text (None, NaN, numbers), is missing. ``spellings`` maps each label key
+    to its spelling and gains the first spelling of any new key.
+    """
+    if not isinstance(value, str):
+        return None
+    key = _label_key(value)
+    if not key:
+        return None
+    return spellings.setdefault(key, " ".join(value.split()))
+
+
 def _expected_labels(expected: object) -> tuple[str, ...]:
-    """Return the accepted labels of a case: nonempty text, or a list or tuple of it."""
+    """Return the accepted labels of a case: nonempty text, or a list or tuple of it.
+
+    A label that is empty ignoring case and separators (``"-"``) is refused.
+    """
     labels = (expected,) if isinstance(expected, str) else expected
     if not isinstance(labels, (list, tuple)) or not labels or not all(
-        isinstance(label, str) and label.strip() for label in labels
+        isinstance(label, str) and _label_key(label) for label in labels
     ):
         raise ValueError(
             f"expected_concept must be nonempty text or a list of it, got {expected!r}"

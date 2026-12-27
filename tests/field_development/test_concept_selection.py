@@ -702,3 +702,16 @@ def test_numpy_integers_and_infinite_distance_are_accepted():
     assert [o.score for o in numpy.ranked_options] == [o.score for o in plain.ranked_options]
     far = concept_selection(1000, 120, float("inf"), "oil")
     assert _score(far, HostType.SUBSEA_TIEBACK) == 0.0
+
+
+# --- Follow-up to #8845, round 2 (the second reader) -----------------------
+
+
+@pytest.mark.parametrize("label", ["subsea-tieback", "Subsea Tieback", "Subsea_Tieback"])
+def test_benchmark_wrapper_accepts_every_tieback_spelling(label):
+    projects = _load_projects([dict(name="A", water_depth_m=1000, concept_type=label)])
+    result = concept_selection_with_benchmarks(1000, 120, 10, "oil", projects)
+    # One label: probability 1.0, so 0.9 x 87.5 + 0.1 x 100 = 88.75.
+    assert result.selected_host == HostType.SUBSEA_TIEBACK
+    assert _score(result, HostType.SUBSEA_TIEBACK) == 88.75
+    assert _score(result, HostType.TLP) == 79.74

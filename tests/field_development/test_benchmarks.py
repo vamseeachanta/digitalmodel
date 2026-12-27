@@ -11,6 +11,7 @@ from digitalmodel.field_development.benchmarks import (
     SubseaProject,
     load_projects,
     concept_benchmark_bands,
+    concept_probability_matrix,
     subsea_architecture_stats,
     DEPTH_BANDS,
 )
@@ -920,3 +921,49 @@ def test_unusual_case_depths_are_refused(value):
     projects = load_projects([dict(name="A", water_depth_m=1000, concept_type="TLP")])
     with pytest.raises((TypeError, ValueError), match="water_depth"):
         _validate(projects, [_tieback_case("TLP", water_depth=value)])
+
+
+# --- Follow-up to #8845, round 2 (the second reader) -----------------------
+
+
+@pytest.mark.parametrize("first", ["subsea-tieback", "Subsea Tieback", "SUBSEA_TIEBACK"])
+def test_tieback_spelling_does_not_change_the_prediction(first):
+    # Bases 0.5 / 0.5. 300 MMbbl >= 200: tieback max(0.01, 0.5 x 0.2) = 0.10,
+    # Semi 0.5 + 0.05 = 0.55. 80 km > 60: tieback max(0.01, 0.10 x 0.3) = 0.03.
+    # Total 0.58: Semi 0.55/0.58 = 0.948276, tieback 0.03/0.58 = 0.051724.
+    projects = load_projects([dict(name="A", water_depth_m=1000, concept_type=first),
+                              dict(name="B", water_depth_m=1000, concept_type="Semi")])
+    case = _tieback_case("Subsea_Tieback", reservoir_size_mmbbl=300, distance_to_infra_km=80)
+    result = _validate(projects, [case])
+    assert result["accuracy"] == 0.0
+    assert result["details"][0]["predicted"] == "Semi"
+    probabilities = concept_probability_matrix(projects)["800-1500m"]
+    assert probabilities == {"Subsea Tieback": 0.5, "Semi": 0.5}
+    from digitalmodel.field_development.benchmarks import predict_concept_type
+    p = predict_concept_type(projects, 1000, 300, 80).probabilities
+    assert p == pytest.approx({"Semi": 0.55 / 0.58, "Subsea Tieback": 0.03 / 0.58})
+    assert p["Semi"] == pytest.approx(0.948276, abs=5e-7)
+
+
+@pytest.mark.parametrize("label", ["", "  ", "-", "_ -", float("nan"), None, 5, _np.int32(5)])
+def test_missing_benchmark_labels_are_excluded(label):
+    projects = load_projects([dict(name="A", water_depth_m=1000, concept_type=label)])
+    assert concept_benchmark_bands(projects)["800-1500m"] == {}
+    result = _validate(projects, [_tieback_case("TLP")])
+    # The empty band falls back to uniform priors; 10 km boosts the tieback.
+    assert result["details"][0]["predicted"] == "Subsea Tieback"
+    assert result["accuracy"] == 0.0
+
+
+@pytest.mark.parametrize("expected", ["-", "_", " - ", ["TLP", "-"], ("_",)])
+def test_separator_only_expected_concept_is_refused(expected):
+    projects = load_projects([dict(name="A", water_depth_m=1000, concept_type="")])
+    with pytest.raises(ValueError, match="expected_concept"):
+        _validate(projects, [_tieback_case(expected)])
+
+
+def test_label_spellings_are_counted_together():
+    projects = load_projects([dict(name=n, water_depth_m=1000, concept_type=c) for n, c in
+                              [("A", "tlp"), ("B", "TLP"), ("C", " Semi "), ("D", "Subsea_Tieback")]])
+    assert concept_benchmark_bands(projects)["800-1500m"] == {
+        "TLP": 2, "Semi": 1, "Subsea Tieback": 1}

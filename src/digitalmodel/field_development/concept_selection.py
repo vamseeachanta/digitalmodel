@@ -572,14 +572,18 @@ def concept_selection_with_benchmarks(
 
     # Map benchmark concept names to HostType values for compatibility
     # SubseaIQ uses "Subsea Tieback" but HostType uses "Subsea_Tieback"
+    # Spellings that differ only in case and separator name one host, so
+    # their probabilities are summed before concept_selection sees them;
+    # concept_selection still refuses a host named twice by a caller.
     mapped_weights: dict[str, float] = {}
     _NAME_MAP = {
-        "Subsea Tieback": "Subsea_Tieback",
-        "Semi-submersible": "Semi",
-        "Fixed Platform": "TLP",  # closest standalone analogue
+        _label_key("Subsea Tieback"): "Subsea_Tieback",
+        _label_key("Semi-submersible"): "Semi",
+        _label_key("Fixed Platform"): "TLP",  # closest standalone analogue
     }
     for concept, prob in prediction.probabilities.items():
-        mapped_name = _NAME_MAP.get(concept, concept)
+        host = _HOST_BY_LABEL.get(_label_key(concept))
+        mapped_name = host.value if host else _NAME_MAP.get(_label_key(concept), concept)
         mapped_weights[mapped_name] = mapped_weights.get(mapped_name, 0.0) + prob
 
     return concept_selection(
