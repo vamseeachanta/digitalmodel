@@ -5,7 +5,8 @@ The [module report](index.html) reviews
 capability from a well programme, the hard-gate screen of candidate rigs and
 the weighted fit score of the rigs that pass. It works two synthetic well
 programmes with the four bundled rig classes by hand and through the public
-API. Three input defects are fixed (F1 to F3); four findings are open. The
+API. Three input defects are fixed (F1 to F3); revision B fixes F4 (an
+unknown rig class key is refused); three findings are open. The
 rig-class values are marketing-grade and are not checked here.
 
 Rebuild from the repository root:
