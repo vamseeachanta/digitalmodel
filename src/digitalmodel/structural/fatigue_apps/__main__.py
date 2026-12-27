@@ -303,8 +303,8 @@ def run_analysis(args):
             data_handler.configurations = available_configs
         
         if args.weights:
-            import pandas as pd
-            weights = pd.read_csv(args.weights).set_index("configuration", verify_integrity=True)
+            from digitalmodel.structural.fatigue_apps.fatigue_damage import read_csv_unique_headings
+            weights = read_csv_unique_headings(args.weights).set_index("configuration", verify_integrity=True)
             for name, config in data_handler.configurations.items():
                 config.weight = in_range("weight_pct", weights.at[name, "weight_pct"], 0, 100)
             if sum(c.weight for c in data_handler.configurations.values()) > 100 + 1e-10:
@@ -318,9 +318,9 @@ def run_analysis(args):
         # Validate CSV values before converting booleans or truncating row IDs.
         conditions_path = Path(args.conditions or "input/fatigue_conditions.csv")
         if args.conditions or conditions_path.is_file():
-            import pandas as pd
-            from digitalmodel.structural.fatigue_apps.fatigue_damage import _condition_columns
-            df = _condition_columns(pd.read_csv(conditions_path))
+            from digitalmodel.structural.fatigue_apps.fatigue_damage import (
+                _CONDITION_ALIASES, _condition_columns, read_csv_unique_headings)
+            df = _condition_columns(read_csv_unique_headings(conditions_path, _CONDITION_ALIASES))
             if "occurrence_pct" not in df:
                 raise ValueError("Conditions require Occurrence (%) or occurrence_pct")
             # Convert to FatigueCondition objects
@@ -328,11 +328,11 @@ def run_analysis(args):
             for _, row in df.iterrows():
                 conditions.append(IntegratedFatigueCondition(
                     id=int(row.get('condition_id', len(conditions) + 1)),
-                    wind_speed=non_negative('wind_speed', row.get('Wind Speed (m/s)', 5.0)),
-                    wind_dir=finite('wind_dir', row.get('Wind Dir (°)', 0.0)),
-                    hs=non_negative('hs', row.get('Hs (m)', 0.15)),
-                    tp=positive('tp', row.get('Tp (s)', 2.0)),
-                    wave_dir=finite('wave_dir', row.get('Wave Dir (°)', 0.0)),
+                    wind_speed=non_negative('wind_speed', row.get('wind_speed', 5.0)),
+                    wind_dir=finite('wind_dir', row.get('wind_direction', 0.0)),
+                    hs=non_negative('hs', row.get('hs', 0.15)),
+                    tp=positive('tp', row.get('tp', 2.0)),
+                    wave_dir=finite('wave_dir', row.get('wave_direction', 0.0)),
                     occurrence=in_range('occurrence', row['occurrence_pct'], 0, 100)
                 ))
             processor.fatigue_conditions = conditions

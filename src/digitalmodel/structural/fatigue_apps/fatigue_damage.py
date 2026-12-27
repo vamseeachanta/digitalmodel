@@ -187,15 +187,50 @@ def _check_condition_ids(values):
     ids = non_negative_values("condition_id", values)
     if (ids < 1).any() or (ids != np.floor(ids)).any():
         raise ValueError("condition_id must be a positive integer")
+    return ids
+
+
+# Fatigue conditions CSV headings (Row, Occurrence (%), ...) and the documented
+# INPUT_FILE_STRUCTURE.md names map to one field name each.
+_CONDITION_ALIASES = {
+    "Row": "condition_id",
+    "Occurrence (%)": "occurrence_pct",
+    "Wind Speed (m/s)": "wind_speed",
+    "Wind Dir (°)": "wind_direction",
+    "Hs (m)": "hs",
+    "Tp (s)": "tp",
+    "Wave Dir (°)": "wave_direction",
+}
+
+
+def read_csv_unique_headings(path, aliases=None):
+    """Read a CSV whose headings, after alias mapping, are all distinct.
+
+    pandas renames a repeated heading ``x`` to ``x.1``, which hides the
+    ambiguity, so the raw heading row is checked first.
+    """
+    aliases = aliases or {}
+    raw = pd.read_csv(path, header=None, nrows=1, dtype=str, keep_default_na=False)
+    headings = [aliases.get(h, h) for h in raw.iloc[0].tolist()] if len(raw) else []
+    repeated = sorted({h for h in headings if headings.count(h) > 1})
+    if repeated:
+        raise ValueError(f"Repeated CSV headings in {path}: {repeated}")
+    return pd.read_csv(path)
 
 
 def _condition_columns(frame):
-    """Accept the fatigue conditions CSV headings and the Python field names."""
-    conditions = frame.rename(columns={"Row": "condition_id", "Occurrence (%)": "occurrence_pct"})
+    """Accept the fatigue conditions CSV headings and the Python field names.
+
+    Condition IDs are unique positive integers; occurrences are non-negative
+    finite percentages totalling at most 100.
+    """
+    conditions = frame.rename(columns=_CONDITION_ALIASES)
     if not conditions.columns.is_unique:
         raise ValueError("Ambiguous fatigue condition columns")
     if "condition_id" in conditions:
-        _check_condition_ids(conditions["condition_id"])
+        ids = _check_condition_ids(conditions["condition_id"])
+        if len(np.unique(ids)) != len(ids):
+            raise ValueError("condition_id values must be unique")
     if "occurrence_pct" in conditions:
         percentages = non_negative_values("occurrence_pct", conditions["occurrence_pct"])
         if percentages.sum() > 100 + 1e-10:
@@ -406,8 +441,9 @@ class FatigueDamageCalculator:
         
         config_weight = in_range("config_weight", config_weight, 0, 100)
         conditions = _condition_columns(fatigue_conditions)
-        for idx, condition in conditions.iterrows():
-            condition_id = int(condition.get('condition_id', idx + 1))
+        # Positions, not index labels, number unnamed conditions (labels may repeat).
+        for position, (_, condition) in enumerate(conditions.iterrows()):
+            condition_id = int(condition.get('condition_id', position + 1))
             occurrence = condition.get('occurrence_pct', 100.0 / len(conditions))
             
             # Process each strut

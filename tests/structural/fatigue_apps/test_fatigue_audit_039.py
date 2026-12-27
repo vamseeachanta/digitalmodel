@@ -231,3 +231,75 @@ def test_no_invented_condition_or_exposure(cli_case, tmp_path, csv):
     path = tmp_path / "custom.csv"
     path.write_text(csv, encoding="utf-8")
     assert not cli_case("--conditions", str(path))
+
+
+DOCUMENTED = "condition_id,wind_speed,wind_direction,hs,tp,wave_direction,occurrence_pct\n"
+
+
+def test_documented_condition_headings(cli_case, tmp_path):
+    path = tmp_path / "documented.csv"
+    path.write_text(DOCUMENTED + "2,10,0,0.1,2,0,0.1\n", encoding="utf-8")
+    assert cli_case("--conditions", str(path))
+    row = pd.read_csv(tmp_path / "out/fatigue_analysis_results.csv").iloc[0]
+    # 10 m/s keeps the 100 MPa range: 31557600 / 0.3 / 1040000 * 0.001 per year.
+    assert row.annual_damage == pytest.approx(31557600 / 0.3 / 1040000 * 0.001)
+    assert row.condition_id == 2
+
+
+@pytest.mark.parametrize("csv", [
+    DOCUMENTED + "1,10,0,0.1,2,0,50\n1,10,0,0.1,2,0,50\n",
+    "condition_id,occurrence_pct,occurrence_pct,Wind Speed (m/s)\n1,0,100,10\n",
+    "Row,condition_id,occurrence_pct\n1,2,100\n",
+    "condition_id,Wind Speed (m/s),wind_speed,occurrence_pct\n1,10,5,100\n",
+])
+def test_reject_repeated_condition_ids_or_headings(cli_case, tmp_path, csv):
+    path = tmp_path / "custom.csv"
+    path.write_text(csv, encoding="utf-8")
+    assert not cli_case("--conditions", str(path))
+    assert not (tmp_path / "out/fatigue_analysis_results.csv").exists()
+
+
+@pytest.mark.parametrize("csv", [
+    "configuration,weight_pct,weight_pct\nfsts_l015,0,100\n",
+    "configuration,configuration,weight_pct\nfsts_l015,fsts_l015,100\n",
+])
+def test_reject_repeated_weight_headings(cli_case, tmp_path, csv):
+    (tmp_path / "weights.csv").write_text(csv, encoding="utf-8")
+    assert not cli_case("--weights", "weights.csv")
+    assert not (tmp_path / "out/configuration_summary.json").exists()
+
+
+@pytest.fixture
+def two_level_dir(tmp_path):
+    for i, stress in ((1, 50), (2, 100)):
+        (tmp_path / f"FC00{i}_Strut1_stress.csv").write_text(
+            f"stress_mpa,cycles\n{stress},1\n", encoding="utf-8")
+    return tmp_path
+
+
+@pytest.mark.parametrize("ids", [[1, 1], np.array([1, 1], dtype=np.int32), [1.0, 1.0]])
+def test_reject_repeated_condition_ids(calc, two_level_dir, ids):
+    conditions = pd.DataFrame({"Row": ids, "Occurrence (%)": [50, 50]})
+    with pytest.raises(ValueError, match="condition_id"):
+        calc.process_configuration(two_level_dir, conditions, "A", 100)
+
+
+@pytest.mark.parametrize("ids", [
+    [1, np.nan], [1, None], [1, True], np.array([1, 2], dtype="timedelta64[s]"),
+    [1, 2 + 0j], [1, "2"],
+])
+def test_reject_unusual_condition_ids(calc, two_level_dir, ids):
+    conditions = pd.DataFrame({"condition_id": ids, "occurrence_pct": [50, 50]})
+    with pytest.raises((TypeError, ValueError), match="condition_id"):
+        calc.process_configuration(two_level_dir, conditions, "A", 100)
+
+
+def test_int32_ids_and_unnamed_conditions_select_both_files(calc, two_level_dir):
+    named = pd.DataFrame({"condition_id": np.array([1, 2], dtype=np.int32),
+                          "occurrence_pct": np.array([50, 50], dtype=np.int32)})
+    unnamed = pd.DataFrame({"occurrence_pct": [50, 50]}, index=[0, 0])
+    for conditions in (named, unnamed):
+        rows = calc.process_configuration(two_level_dir, conditions, "A", 100)
+        assert list(rows.condition_id) == [1, 2]
+        # One cycle each: 50 MPa gives N = 1.04e12 / 50**3 = 8.32e6, 100 MPa gives 1.04e6.
+        assert rows.damage.tolist() == pytest.approx([1 / 8.32e6, 1 / 1.04e6])

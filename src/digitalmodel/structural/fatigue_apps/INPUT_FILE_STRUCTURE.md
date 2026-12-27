@@ -49,6 +49,11 @@ condition_id,wind_speed,wind_direction,hs,tp,wave_direction,occurrence_pct
 - `wave_direction`: Wave direction in degrees
 - `occurrence_pct`: Annual occurrence percentage
 
+The CLI also accepts the headings `Row`, `Wind Speed (m/s)`, `Wind Dir (°)`, `Hs (m)`, `Tp (s)`,
+`Wave Dir (°)` and `Occurrence (%)` for the same fields. A file that repeats a heading, gives one
+field under two headings, or repeats a `condition_id` is refused. `occurrence_pct` is required;
+an absent environmental column takes the CLI default (5 m/s, 0°, 0.15 m, 2.0 s, 0°).
+
 #### 3. Time Series Data (Optional)
 If you have actual time series data, provide them in a directory structure:
 ```
