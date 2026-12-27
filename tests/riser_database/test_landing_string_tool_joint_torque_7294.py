@@ -46,15 +46,17 @@ def test_counter_torque_is_screened_by_its_size():
         30000.0 / 65500.0, rel=1e-12)
 
 
-def test_premium_column_gives_no_tool_joint_torque_values():
-    a, _ = _ids()
-    result = lsj.tension_screen([(a, 50)], condition="premium",
-                                surface_torque_n_m=1.0e4, **INPUTS)
+@pytest.mark.parametrize("index, make_up, torsion", [(0, 65200, 108800), (1, 58300, 97200)])
+def test_premium_torque_uses_published_connection_limits(index, make_up, torsion):
+    # DP-6.625-04 and -05, page 1, Connection Data, Premium column (lbf-ft).
+    joint = _ids()[index]
+    result = lsj.tension_screen([(joint, 50)], condition="premium",
+                                surface_torque_n_m=60000 * LBF_FT, **INPUTS)
     sec = result["sections"][0]
-    assert sec["make_up_torque_utilisation"] is None
-    assert sec["tool_joint_torsion_utilisation"] is None
-    assert result["governing_torque"] is None
-    assert any("premium" in s and "torque" in s for s in result["not_established"])
+    assert sec["make_up_torque_utilisation"] == pytest.approx(60000 / make_up)
+    assert sec["tool_joint_torsion_utilisation"] == pytest.approx(60000 / (0.9 * torsion))
+    assert result["governing_torque"]["utilisation"] == pytest.approx(60000 / make_up)
+    assert "premium" in result["torque_criterion"].lower()
 
 
 def test_tool_joint_torque_stays_out_of_the_tension_governing_case():
