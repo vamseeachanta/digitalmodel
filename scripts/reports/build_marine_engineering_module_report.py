@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost) "
               "and CALM buoy mooring fatigue (Miner damage of a tension history)"),
     package=PACKAGE,
-    reviewed_revision="02ebd18d5ec65aa21886c4e5a63007b1a8dca892",
+    reviewed_revision="63d50dde256acb6c43b65b9f639a3bc88590d164",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
@@ -57,7 +57,13 @@ SPEC = kit.ReportSpec(
              {"revision": "F", "date": "2026-12-26", "change":
               "Rebinds the reviewed source revision to main commit 336cbacf (the merge of #8840), "
               "which holds every bound source byte. The previous revision named 019a6d2c, a commit "
-              "of #8632 that its squash merge left off main. No reported value changes. F2 stays open."}],
+              "of #8632 that its squash merge left off main. No reported value changes. F2 stays open."},
+             {"revision": "G", "date": "2026-12-27", "change":
+              "Binds the CALM fatigue input checks of #8848: cycle ranges and counts that are NaN, infinite, "
+              "negative, boolean, complex, masked or a date or time are refused, and so is a NumPy boolean "
+              "area. Rebinds the reviewed "
+              "source revision to 63d50dde, the #8848 branch commit that holds every bound source byte; "
+              "a rebind to the squash commit follows the merge. No reported value changes. F2 stays open."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"

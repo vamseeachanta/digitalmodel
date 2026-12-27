@@ -220,6 +220,7 @@ VALIDATION_VERDICT_MODULES = {
     "__init__.py": "def within_tolerance(",
     "cylinder_stats.py": "settled = ",
     "double_body_form_factor.py": "stable = ",
+    "floating_body.py": "monotone = all(p2 <= p1 * 1.05",
     "free_surface_closed_form.py": "verdict = PASS if",
     "kcs_step1.py": '"passed": abs(actual - expected) <= bound',
     "maccamy_fuchs.py": "within_force = ",
@@ -229,6 +230,12 @@ VALIDATION_VERDICT_MODULES = {
     "wave_excited_body.py": '"rao": bool(abs(rao - 1.0) <= RAO_TOLERANCE)',
     "wave_excited_body_rao.py": '"within_band": bool(rel_err <= band)',
 }
+
+
+def test_wave_tank_exclusion_identifies_the_input_check():
+    source = (ROOT / VALIDATION / "wave_tank.py").read_text().splitlines()
+    assert "0.0 < kh < SHALLOW_WATER_KH_LIMIT" in source[157]
+    assert "wave_tank.py:158" in REGISTER.read_text()
 
 
 def test_openfoam_validation_is_enumerated(register):
@@ -380,14 +387,16 @@ def test_openfoam_grid_convergence_is_read_with_no_row(register):
     assert module not in {row["module"] for row in register["rows"]}
 
 
-def test_openfoam_force_cycle_average_is_a_gap_row(register):
-    """force_cycle_average.py's settling agreement is a local relative error (part of #6960)."""
+def test_openfoam_force_cycle_average_is_a_shared_operator_row(register):
+    """force_cycle_average.py's settling agreement uses the shared relative_error (#9032)."""
     module = "src/digitalmodel/solvers/openfoam/force_cycle_average.py"
     assert module in enumerated_roots(register)
     row = {row["module"]: row for row in register["rows"]}[module]
-    assert row["class"] == "gap" and row["follow_up"] == 9030, row
-    line = (ROOT / module).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
-    assert "agreement <= 2.0" in line, line
+    assert row["class"] == "shared-operator" and "follow_up" not in row, row
+    lines = (ROOT / module).read_text(encoding="utf-8").splitlines()
+    line = lines[row["line"] - 1]
+    assert "return SETTLING_AGREEMENT.evaluate(" in line, line
+    assert "cycle_change_pct\"] = float(abs(" in lines[334 - 1], "cycle power gate moved"
 
 
 OPENFOAM_READ_NO_ROW = {
