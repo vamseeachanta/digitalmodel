@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+from html import escape
 from typing import Any
 
 from digitalmodel.installation.installation_pamphlet.risk_reference import RISK_DATA
@@ -455,7 +456,12 @@ def render_pamphlet_html(result: dict[str, Any], generated_label: str | None = N
             )
         return blocks
 
-    SZ = d.get("splashzone") or []
+    splash = d.get("splashzone") or []
+    SZ = [s for s in splash if "hs_by_tp" in s]
+    missing_splash = "".join(
+        f"<p>{escape(str(s['item'] or s['id']))} NOT_EVALUATED. {escape(s['reason'])}</p>"
+        for s in splash if s.get("status") == "NOT_EVALUATED"
+    )
 
     def splashzone_svg():
         W, H, ml, mr, mt, mb = 460, 250, 46, 150, 16, 34
@@ -725,7 +731,7 @@ confirm against vessel RAO, MWS approval and the bridge/DP &amp; mooring teams b
 </div>
 <div class="note"><b>Envelope basis:</b> {d['envelope_proxy']}. {envelope_note_tail}</div>
 {band_block()}
-{splashzone_block()}
+{missing_splash}{splashzone_block()}
 
 <h2>4 &nbsp;Lift Items (reference catalogs)</h2>
 <table><tr><th class="l">Item</th><th>Footprint L&times;W&times;H (m)</th><th>Air mass (te)</th><th>Source</th></tr>

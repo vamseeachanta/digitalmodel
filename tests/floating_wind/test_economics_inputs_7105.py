@@ -129,3 +129,10 @@ def test_opex_year_one_is_the_year_one_basis(year):
 def test_opex_year_accepts_every_integral_real(year):
     # 140 $/kW/yr x 495,000 kW x 1.03**2 = 69,300,000 x 1.0609 = 73,520,370 $.
     assert opex_year_usd(base_case(), year) == pytest.approx(73_520_370.0, rel=1e-14)
+
+
+def test_unknown_decommissioning_key_279():
+    data = case(decomex_per_kw=200)
+    data["decomex_per_kW"] = data.pop("decomex_per_kw")
+    with pytest.raises(ValidationError, match="decomex_per_kW"):
+        ProjectEconomics.model_validate(data)

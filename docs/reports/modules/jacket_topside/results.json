@@ -155,6 +155,7 @@
         "unity_check": 0.0
       }
     },
+    "crossing_ft": 81.54845977091,
     "dt_ratio": 36.0,
     "governing": {
       "check_type": "combined",

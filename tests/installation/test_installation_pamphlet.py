@@ -1004,3 +1004,12 @@ def test_router_wires_envelope_band_from_settings(vessel_info, lifts, tmp_path):
     assert "damping-controlled" in result["provenance"]["damping_note"]
     html = (out_dir / "case_pamphlet.html").read_text()
     assert "Roll-damping sensitivity band" in html
+
+
+def test_partial_splashzone_renders_reason_279(vessel_info):
+    rows = _lifts_with_records()
+    del rows[1]["catalog_record"]["mass_properties"]["submerged_weight_kn"]
+    result = _assemble(vessel_info, rows, "drillship", runs=[DRILLSHIP_RUN])
+    page = render_pamphlet_html(result, "LBL")
+    assert "NOT_EVALUATED. Missing mass_properties.submerged_weight_kn" in page
+    assert "Governing lowering Hs" in page

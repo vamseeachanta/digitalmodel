@@ -33,7 +33,10 @@ SOURCES = [f"{PACKAGE}/{name}.py" for name in ["__init__", *REVIEWED_MODULES]] +
 CHANGES = [{"revision": "A", "date": "2026-12-21", "change":
             "Initial module report for #3340: public API inventory, synthetic SIL, closure-envelope, "
             "surge and valve-sizing values against hand calculations, review findings F1 and F2 "
-            "corrected, F3 to F6 open."}]
+            "corrected, F3 to F6 open."}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": "Adds SIL crossings and the wave round trip to the curves, evaluates valve closure and includes equality at choking.",
+}]
 
 # All inputs are synthetic illustrations chosen for this report. They are not
 # vendor failure rates, a project design pressure or a qualified fluid basis.
@@ -88,8 +91,23 @@ def calculate(scratch):
         c = classify_sil(pfd, target_sil=s["target_sil"])
         results[name] = {"pfd_avg": pfd, "sil": int(c.sil), "rrf": c.rrf,
                          "meets_target": c.meets_target}
-    results["sweep"] = [{"proof_test_interval_h": t, "pfd_1oo1": pfd_avg_1oo1(lam, t),
-                         "pfd_1oo2": pfd_avg_1oo2(lam, t, beta)} for t in s["sweep_intervals_h"]]
+
+    def pfd_row(t):
+        return {"proof_test_interval_h": t, "pfd_1oo1": pfd_avg_1oo1(lam, t),
+                "pfd_1oo2": pfd_avg_1oo2(lam, t, beta)}
+
+    intervals = s["sweep_intervals_h"]
+    results["sweep"] = [pfd_row(t) for t in intervals]
+    # Keep adjacent log-plot points close and include both sets of band edges.
+    times = set(intervals)
+    t = min(intervals)
+    while t < max(intervals):
+        times.add(t)
+        t *= 1.05
+    a, b = ((1 - beta) * lam)**2 / 3, beta * lam / 2
+    for edge in (1e-4, 1e-3, 1e-2):
+        times.update((2 * edge / lam, 2 * edge / (b + math.sqrt(b * b + 4 * a * edge))))
+    results["curve"] = [pfd_row(t) for t in sorted(times) if min(intervals) <= t <= max(intervals)]
 
     stroke = stroke_time(stroke_length=e["stroke_length_m"], actuator_speed=e["actuator_speed_m_s"])
 
@@ -125,7 +143,13 @@ def calculate(scratch):
         sweep.append({"closure_time_s": closure, "peak_pressure_pa": r.peak_pressure_pa,
                       "peak_rise_pa": r.peak_pressure_pa - w["reservoir_pressure_pa"],
                       "sampled_dpdt_pa_s": r.dpdt_pa_s, "time_step_s": r.time_step_s})
+    trip = 2 * w["length_m"] / speed
+    closures = {trip, *w["sweep_closure_s"]}
+    closures.update(i / 4 for i in range(int(max(closures) * 4) + 1))
     surge_data = {
+        "curve": [{"closure_time_s": t,
+                   "peak_rise_pa": surge(t).peak_pressure_pa - w["reservoir_pressure_pa"]}
+                  for t in sorted(closures)],
         "acoustic_speed_m_s": speed, "round_trip_s": 2 * w["length_m"] / speed,
         "velocity_m_s": velocity, "joukowsky_rise_pa": rise,
         "case": {"peak_pressure_pa": case.peak_pressure_pa, "sampled_dpdt_pa_s": case.dpdt_pa_s,
@@ -273,12 +297,12 @@ def svg_chart(fig_id, title, xlabel, ylabel, series, *, xlim, ylim, log_y=False,
 
 def figures(data):
     """Four figures drawn from the canonical results only."""
-    sw = data["sil"]["sweep"]
+    sw = data["sil"]["curve"]
     years = [row["proof_test_interval_h"] / 8760 for row in sw]
     fig1 = svg_chart("fig1", "PFDavg against proof-test interval", "Proof-test interval (years)",
                      "PFDavg (dimensionless)",
-                     [("1oo1", years, [r["pfd_1oo1"] for r in sw], False, True),
-                      ("1oo2, β = 0.05", years, [r["pfd_1oo2"] for r in sw], True, True)],
+                     [("1oo1", years, [r["pfd_1oo1"] for r in sw], False, False),
+                      ("1oo2, β = 0.05", years, [r["pfd_1oo2"] for r in sw], True, False)],
                      xlim=(0, 5), ylim=(1e-5, 1e-1), log_y=True,
                      hlines=[(1e-2, "SIL 1 / SIL 2"), (1e-3, "SIL 2 / SIL 3"), (1e-4, "SIL 3 / SIL 4")])
     es = data["envelope"]["sweep"]
@@ -299,11 +323,11 @@ def figures(data):
                      hlines=[((p0 + s["joukowsky_rise_pa"]) / 1e6, "p0 + ρ a v0"),
                              ((p0 - s["joukowsky_rise_pa"]) / 1e6, "p0 − ρ a v0")],
                      vlines=[(s["round_trip_s"], "2L/a")])
-    sweep = s["sweep"]
+    sweep = s["curve"]
     fig4 = svg_chart("fig4", "Peak pressure rise against closure time", "Valve closure time (s)",
                      "Peak pressure rise (MPa)",
                      [("characteristics solver", [r["closure_time_s"] for r in sweep],
-                       [r["peak_rise_pa"] / 1e6 for r in sweep], False, True)],
+                       [r["peak_rise_pa"] / 1e6 for r in sweep], False, False)],
                      xlim=(0, 32), ylim=(0, 2),
                      hlines=[(s["joukowsky_rise_pa"] / 1e6, "Joukowsky ρ a v0")],
                      vlines=[(s["round_trip_s"], "2L/a")])
@@ -411,7 +435,7 @@ def render(data):
 <p>Every cell and figure is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p>
 <table><thead><tr><th>Reliability quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody>{sil_rows}</tbody></table>
 <p class="caption">Table 4. PFDavg, RRF and SIL band for 1oo1 and 1oo2 (target SIL {si["target_sil"]}: 1oo1 {verdict[one["meets_target"]]}, 1oo2 {verdict[two["meets_target"]]}).</p>
-<figure>{fig1}<figcaption>Figure 1. PFDavg against proof-test interval for the synthetic λ_DU; dotted lines are the SIL band boundaries encoded in [S]. 1oo1 leaves the SIL 2 band beyond 10,000 h (1.14 years); 1oo2 leaves the SIL 3 band between the 1-year and 2-year intervals.</figcaption></figure>
+<figure>{fig1}<figcaption>Figure 1. PFDavg against proof-test interval for the synthetic λ_DU; dotted lines are the SIL band boundaries encoded in [S]. 1oo1 leaves the SIL 2 band at 10,000 h (1.14 years); 1oo2 leaves the SIL 3 band between the 1-year and 2-year intervals.</figcaption></figure>
 <table><thead><tr><th>Envelope quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody>{env_rows}</tbody></table>
 <p class="caption">Table 5. Closure envelope for the {env["stroke_time_s"]:.3f} s stroke ({"PASS" if case["passed"] else "FAIL"} against p_close ≤ p_design).</p>
 <figure>{fig2}<figcaption>Figure 2. Pressure at full closure against stroke time with 1 s of detection and logic delay; the line crosses the design pressure at {max_stroke:.3f} s.</figcaption></figure>
@@ -419,8 +443,8 @@ def render(data):
 <p class="caption">Table 6. Liquid surge for the synthetic 5 km line and a 2 s linear closure.</p>
 <figure>{fig3}<figcaption>Figure 3. Valve pressure history for the 2 s linear closure. The valve reaches p0 + ρ a v0 at closure and the reservoir reflection returns at 2L/a; without friction the oscillation does not decay.</figcaption></figure>
 <table><thead><tr><th>Closure time (s)</th><th>Peak rise (MPa)</th><th>Peak / Joukowsky</th><th>Sampled dp/dt (MPa/s)</th></tr></thead><tbody>{sweep_rows}</tbody></table>
-<p class="caption">Table 7. Peak rise against closure time. {len(fast)} of {len(s["sweep"])} closure times are at or below 2L/a and reach the Joukowsky rise; the sampled dp/dt of the 0 s step closure equals 2Δp_J/Δt, the one-step jump from p0 − Δp_J to p0 + Δp_J when the reflection returns, and so changes with the grid.</p>
-<figure>{fig4}<figcaption>Figure 4. Peak pressure rise against closure time. The plateau up to 2L/a is the Joukowsky rise; only closures slower than the wave round trip reduce the peak.</figcaption></figure>
+<p class="caption">Table 7. The peak includes all grid samples and the exact valve closure event. {len(fast)} of {len(s["sweep"])} closure times are at or below 2L/a and reach the Joukowsky rise; the sampled dp/dt of the 0 s step closure equals 2Δp_J/Δt, the one-step jump from p0 − Δp_J to p0 + Δp_J when the reflection returns, and so changes with the grid.</p>
+<figure>{fig4}<figcaption>Figure 4. Peak pressure rise at 0.25 s intervals and the exact wave round trip. The plateau up to 2L/a is the Joukowsky rise; only closures slower than the wave round trip reduce the peak.</figcaption></figure>
 <table><thead><tr><th>Valve quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody>{valve_rows}</tbody></table>
 <p class="caption">Table 8. Liquid and gas valve sizing and closure-law values in the dimensionless unit set.</p>
 <details><summary>Canonical calculation data</summary><pre>{html.escape(json_text(data))}</pre></details>

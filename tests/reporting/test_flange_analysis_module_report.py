@@ -170,3 +170,9 @@ def test_rounding_basis_is_limited_to_operating_values():
     assert "seating load and moment agree" in checks
     assert round(data["bolt_loads"]["Wm2"]) == 164849
     assert round(data["moments"]["seating"]) == 269196
+
+
+def test_operating_comparison_279():
+    page = (REPORT / "index.html").read_text()
+    assert "W<sub>m1</sub> alone is 0.05 %" in page
+    assert "20,106.193 lbf" in page and "0.397 %" in page

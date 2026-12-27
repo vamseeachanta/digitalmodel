@@ -383,6 +383,15 @@ def _build_rao_set(rao_basis: str, rao_artifact: str | Path | None = None):
     )
 
 
+def _period_grid(tp_grid_s: list[float]) -> list[float]:
+    """Vessel and structure tables share keys at one decimal place."""
+    periods = [_v.positive(f"tp_grid_s[{i}]", t) for i, t in enumerate(tp_grid_s)]
+    for t in periods:
+        if t != round(t, 1):
+            raise ValueError(f"tp_grid_s value {t} must lie on the 0.1 s grid")
+    return periods
+
+
 def compute_envelopes(
     rao_basis: str,
     operations: list[str],
@@ -403,7 +412,7 @@ def compute_envelopes(
     from digitalmodel.marine_ops.operation_envelope import operation_envelope
 
     rset, _from_artifact = _build_rao_set(rao_basis, rao_artifact)
-    tp_grid = [float(t) for t in tp_grid_s]
+    tp_grid = _period_grid(tp_grid_s)
     env_out: dict[str, Any] = {}
     for op in operations:
         env = operation_envelope(rset, op, tp_range_s=tp_grid)
@@ -554,7 +563,7 @@ def compute_splashzone_envelope(
     if k_qs == 0.0 and k_in == 0.0:
         raise ValueError("structure has no slam, drag or inertia term; Hs limit undefined")
 
-    periods = [_v.positive(f"tp_grid_s[{i}]", t) for i, t in enumerate(tp_grid_s)]
+    periods = _period_grid(tp_grid_s)
     keys = [f"{round(tp, 1):.1f}" for tp in periods]
     for key in set(keys):
         if keys.count(key) > 1:
@@ -612,21 +621,35 @@ def compute_splashzone_set(
 
     Each lift item may carry a ``catalog_record`` (the full mudmat / structure
     catalog dict). Items that expose ``hydrodynamic_coefficients`` +
-    ``projected_areas`` + ``mass_properties.displaced_volume_m3`` get a closed-form
-    splash-zone envelope. When ``heavy_lift_env`` (the vessel-motion heavy-lift
+    ``projected_areas`` and complete mass properties get a closed-form
+    splash-zone envelope. Partial hydro records return NOT_EVALUATED.
+    When ``heavy_lift_env`` (the vessel-motion heavy-lift
     envelope from :func:`compute_envelopes`) is supplied, each structure also gets
     a ``combined_hs_by_tp`` = min(vessel heavy-lift limit, structure splash-zone
     limit) — the governing lowering limit. Deterministic.
     """
     out: list[dict[str, Any]] = []
+    required = {
+        "hydrodynamic_coefficients": ("slamming_coefficient_Cs", "drag_coefficient_Cd",
+                                     "added_mass_coefficient_Ca"),
+        "projected_areas": ("bottom_m2",),
+        "mass_properties": ("displaced_volume_m3", "submerged_weight_kn"),
+    }
     hl = (heavy_lift_env or {}).get("hs_by_tp") if heavy_lift_env else None
     for it in lifts:
         rec = it.get("catalog_record")
         if not isinstance(rec, dict):
             continue
-        if "hydrodynamic_coefficients" not in rec or "projected_areas" not in rec:
+        if "hydrodynamic_coefficients" not in rec and "projected_areas" not in rec:
             continue
-        if "displaced_volume_m3" not in (rec.get("mass_properties") or {}):
+        missing = []
+        for block, fields in required.items():
+            values = rec.get(block)
+            missing.extend(f"{block}.{key}" for key in fields
+                           if not isinstance(values, dict) or values.get(key) is None)
+        if missing:
+            out.append({"id": rec.get("id"), "item": it.get("item"), "kind": it.get("kind"),
+                        "status": "NOT_EVALUATED", "reason": "Missing " + ", ".join(missing)})
             continue
         env = compute_splashzone_envelope(rec, tp_grid_s)
         env["item"] = it.get("item")
@@ -912,7 +935,7 @@ def assemble_result(
         rao_basis,
         vessel_name=vessel_info.get("name", "Installation vessel"),
         structure_catalog_used=structure_catalog_used,
-        splashzone_computed=bool(splashzone),
+        splashzone_computed=any("hs_by_tp" in s for s in splashzone),
         rao_from_artifact=rao_from_artifact,
         damping_band=band_active,
         vessel_run_tokens=vessel_run_tokens,

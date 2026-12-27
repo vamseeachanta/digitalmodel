@@ -607,7 +607,9 @@ def combined_axial_bending_uc(
     Fy = section.yield_strength
 
     axial_ratio = fa / Fa
+    allowable = Fa
     if loads.is_tension:
+        allowable = 0.6 * Fy
         uc_eq1 = None
         uc_eq2 = fa / (0.6 * Fy) + fb / Fb
         uc_eq3 = None
@@ -629,12 +631,16 @@ def combined_axial_bending_uc(
         uc_eq2 = fa / (0.6 * Fy) + fb / Fb
         uc_eq3 = None
         uc = max(uc_eq1, uc_eq2)
-        governing_eq = "3.3.1-1" if uc_eq1 >= uc_eq2 else "3.3.1-2"
+        if uc_eq1 >= uc_eq2:
+            governing_eq = "3.3.1-1"
+        else:
+            governing_eq = "3.3.1-2"
+            allowable = 0.6 * Fy
 
     return MemberCheckResult(
         check_type="combined",
         applied_stress=fa,
-        allowable_stress=Fa,
+        allowable_stress=allowable,
         unity_check=uc,
         passes=within_limit(uc, 1.0),
         details={

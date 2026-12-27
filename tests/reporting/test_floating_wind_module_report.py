@@ -1160,15 +1160,14 @@ def test_report_records_revision_af_oc3_member_drag():
     for key in ("f46_nan_density", "f46_negative_cd", "f46_zero_diameter", "f47_negative_damping"):
         assert oc3[key].startswith("ValueError: "), key
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AG"
-    assert changes[-2]["revision"] == "AF"
-    assert changes[-2]["change"].startswith("Adds the OC3 spar builder")
+    assert [row["revision"] for row in changes[-3:]] == ["AF", "AG", "AH"]
+    assert changes[-3]["change"].startswith("Adds the OC3 spar builder")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AF</td>" in text
     assert "F46, fixed (revision AF)" in text and "F47, fixed (revision AF)" in text
     assert "[H31]" in text
     assert f"{k * inertia:,.4f} kN&middot;m/(rad/s)" in text
-    assert "negative water density, drag coefficient, diameter or joint elevation" not in changes[-2]["change"]
+    assert "negative water density, drag coefficient, diameter or joint elevation" not in changes[-3]["change"]
     assert "Morison.f90" in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision AF adds the OC3 spar builder" in readme
@@ -1266,3 +1265,12 @@ def test_render_refuses_mismatched_tradespace_record():
     data["tradespace"]["load_case"]["tp_s"] = 14.0
     with pytest.raises(ValueError, match="operational"):
         mod.render(data)
+
+
+def test_synthetic_mass_comparison_279():
+    data = json.loads((REPORT / "results.json").read_text())["mass_basis_disposition"]
+    for key, row in data.items():
+        assert row["published_system_mass"] == 20_093_000  # Allen Table 1, kg
+        if key != "packaged":
+            assert "synthetic" in row["disposition"].lower()
+    assert "synthetic model masses" in (REPORT / "index.html").read_text()
