@@ -6410,6 +6410,7 @@
   "tests/marine_ops/installation/test_jumper_lift.py": "marine-operations",
   "tests/marine_ops/installation/test_jumper_report_pdf.py": "marine-operations",
   "tests/marine_ops/installation/test_jumper_report_pipeline.py": "marine-operations",
+  "tests/marine_ops/installation/test_jumper_report_svg.py": "marine-operations",
   "tests/marine_ops/installation/test_lift_assembly_blank_names_8380_followup.py": "marine-operations",
   "tests/marine_ops/installation/test_lift_assembly_centre_of_mass_7305.py": "marine-operations",
   "tests/marine_ops/installation/test_lift_assembly_compound_attitude_7305.py": "marine-operations",
