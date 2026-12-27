@@ -26,7 +26,10 @@ Relations, per bin (temperatures in degC, absolute in K, power in kW):
   pressure control that keeps a chiller above its minimum lift.
 * Chiller COP ``= carnot_efficiency * (T_e + 273.15) / L`` (reversed-Carnot
   COP times a second-law efficiency). The second-law efficiency is an input;
-  this module holds no manufacturer curve.
+  this is the default model for cooling_plant_annual_energy.
+* Alternatively, cooling_plant_annual_energy_eir uses public EnergyPlus
+  capacity and electric input ratio (EIR) curves. See its operating limits
+  below. Both models use the same economizer, auxiliary and tower balances.
 * Economizer share of the load, for a series economizer on the return water,
   ``f = clamp((chw_return - T_econ) / (chw_return - chw_supply), 0, 1)``;
   ``f = 1`` is full free cooling (compressors off), ``0 < f < 1`` partial.
@@ -49,8 +52,8 @@ Metrics:
   White Paper 35 and ISO/IEC 30134-9. Only tower make-up water is counted.
 
 There are no default inputs: every approach, efficiency, auxiliary ratio and
-water property is supplied by the caller with its source. Chiller capacity
-derating at high ambient, humidification water, adiabatic assist on dry
+water property for the lift model is supplied by the caller with its source.
+Site-specific capacity derating, humidification water, adiabatic assist on dry
 coolers and compliance with the ASHRAE 90.4 mechanical load component are not
 established by this screen.
 
@@ -63,12 +66,17 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
+from numbers import Real
+from typing import NamedTuple
+
+from digitalmodel.power.datacenter._chiller_eir import AIR, WATER
 
 __all__ = [
     "PLANTS",
     "bin_hourly_weather",
     "compare_cooling_plants",
     "cooling_plant_annual_energy",
+    "cooling_plant_annual_energy_eir",
 ]
 
 PLANTS = (
@@ -103,9 +111,11 @@ NOT_ESTABLISHED = (
 def _finite(
     name: str, value: float, *, positive: bool = False, nonneg: bool = False
 ) -> float:
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number")
     try:
         v = float(value)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{name} must be a number, got {value!r}") from exc
     if not math.isfinite(v):
         raise ValueError(f"{name} must be finite, got {value!r}")
@@ -118,8 +128,12 @@ def _finite(
 
 def _check_bins(
     weather_bins: Sequence[Mapping[str, float]],
-) -> list[tuple[float, float, float]]:
-    if not weather_bins:
+) -> tuple[list[tuple[float, float, float]], float]:
+    if (
+        not isinstance(weather_bins, Sequence)
+        or isinstance(weather_bins, (str, bytes))
+        or not weather_bins
+    ):
         raise ValueError("weather_bins must hold at least one bin")
     out = []
     for i, b in enumerate(weather_bins):
@@ -132,6 +146,10 @@ def _check_bins(
         h = _finite(f"weather_bins[{i}].hours", h, nonneg=True)
         db = _finite(f"weather_bins[{i}].dry_bulb_c", db)
         wb = _finite(f"weather_bins[{i}].wet_bulb_c", wb)
+        if wb <= -KELVIN_OFFSET or db <= -KELVIN_OFFSET:
+            raise ValueError(
+                f"wet_bulb_c and dry_bulb_c at index {i} must exceed absolute zero"
+            )
         if wb > db:
             raise ValueError(
                 f"weather_bins[{i}].wet_bulb_c ({wb}) exceeds dry_bulb_c ({db})"
@@ -142,7 +160,15 @@ def _check_bins(
         raise ValueError(
             f"weather_bins hours must total more than 0 and at most {HOURS_PER_LEAP_YEAR:g}, got {total:g}"
         )
-    return out
+    return out, total
+
+
+class _LiftModel(NamedTuple):
+    evaporator_approach: float
+    air_approach: float
+    water_approach: float
+    minimum_lift: float
+    efficiency: float
 
 
 def cooling_plant_annual_energy(
@@ -174,14 +200,6 @@ def cooling_plant_annual_energy(
     The IT load is constant over the year. See the module docstring for the
     relations, units and what is not established.
     """
-    if plant not in PLANTS:
-        raise ValueError(f"plant must be one of {PLANTS}, got {plant!r}")
-    bins = _check_bins(weather_bins)
-    q = _finite("it_load_kw", it_load_kw, positive=True)
-    chws = _finite("chw_supply_c", chw_supply_c)
-    chwr = _finite("chw_return_c", chw_return_c)
-    if chwr <= chws:
-        raise ValueError(f"chw_return_c ({chwr}) must exceed chw_supply_c ({chws})")
     evap_app = _finite("evaporator_approach_k", evaporator_approach_k, nonneg=True)
     air_app = _finite(
         "air_cooled_condenser_approach_k", air_cooled_condenser_approach_k, nonneg=True
@@ -191,15 +209,117 @@ def cooling_plant_annual_energy(
         water_cooled_condenser_approach_k,
         nonneg=True,
     )
+    min_lift = _finite("minimum_lift_k", minimum_lift_k, positive=True)
+    eta = _finite("carnot_efficiency", carnot_efficiency, positive=True)
+    if eta > 1.0:
+        raise ValueError(f"carnot_efficiency must be in (0, 1], got {eta}")
+    return _annual(
+        weather_bins,
+        it_load_kw,
+        plant,
+        chw_supply_c,
+        chw_return_c,
+        tower_approach_k,
+        condenser_water_range_k,
+        economizer_approach_k,
+        chw_pump_kw_per_kw,
+        heat_rejection_kw_per_kw,
+        installed_cooling_capacity_kw,
+        cycles_of_concentration,
+        drift_fraction,
+        latent_heat_kj_per_kg,
+        water_specific_heat_kj_per_kgk,
+        water_density_kg_per_m3,
+        _LiftModel(evap_app, air_app, water_app, min_lift, eta),
+    )
+
+
+def cooling_plant_annual_energy_eir(
+    weather_bins: Sequence[Mapping[str, float]],
+    it_load_kw: float,
+    plant: str,
+    chw_supply_c: float,
+    chw_return_c: float,
+    tower_approach_k: float,
+    condenser_water_range_k: float,
+    economizer_approach_k: float,
+    chw_pump_kw_per_kw: float,
+    heat_rejection_kw_per_kw: float,
+    installed_cooling_capacity_kw: float,
+    cycles_of_concentration: float,
+    drift_fraction: float,
+    latent_heat_kj_per_kg: float,
+    water_specific_heat_kj_per_kgk: float,
+    water_density_kg_per_m3: float,
+) -> dict:
+    """Annual screen using EnergyPlus v24.2.0 ElectricEIR test chillers.
+
+    Use the same bins, plant names and SI inputs as cooling_plant_annual_energy.
+    The installed kW scale the reference capacity. Compressor power is available
+    kW times EIRFT times EIRFPLR divided by reference COP. The air curve uses
+    chilled-water supply 4.44 to 10 degC and dry bulb 23.89 to 46.11 degC.
+    The water curve uses supply 7.22 to 12.78 degC and wet bulb plus tower
+    approach 12.78 to 26.67 degC. An operating bin outside either fit raises
+    ValueError. Full free cooling needs no condenser fit and has no chiller COP.
+
+    Capacity requires both installed kW >= IT load and sufficient available
+    kW for each bin's mechanical demand. The smallest of these margins sets
+    available_kw and required_kw. On shortage, energy and tower water
+    cover the served load only, with unmet cooling reported separately in MWh.
+    """
+    return _annual(
+        weather_bins,
+        it_load_kw,
+        plant,
+        chw_supply_c,
+        chw_return_c,
+        tower_approach_k,
+        condenser_water_range_k,
+        economizer_approach_k,
+        chw_pump_kw_per_kw,
+        heat_rejection_kw_per_kw,
+        installed_cooling_capacity_kw,
+        cycles_of_concentration,
+        drift_fraction,
+        latent_heat_kj_per_kg,
+        water_specific_heat_kj_per_kgk,
+        water_density_kg_per_m3,
+        None,
+    )
+
+
+def _annual(
+    weather_bins: Sequence[Mapping[str, float]],
+    it_load_kw: float,
+    plant: str,
+    chw_supply_c: float,
+    chw_return_c: float,
+    tower_approach_k: float,
+    condenser_water_range_k: float,
+    economizer_approach_k: float,
+    chw_pump_kw_per_kw: float,
+    heat_rejection_kw_per_kw: float,
+    installed_cooling_capacity_kw: float,
+    cycles_of_concentration: float,
+    drift_fraction: float,
+    latent_heat_kj_per_kg: float,
+    water_specific_heat_kj_per_kgk: float,
+    water_density_kg_per_m3: float,
+    lift_model: _LiftModel | None,
+) -> dict:
+    if not isinstance(plant, str) or plant not in PLANTS:
+        raise ValueError(f"plant must be one of {PLANTS}, got {plant!r}")
+    bins, total_h = _check_bins(weather_bins)
+    q = _finite("it_load_kw", it_load_kw, positive=True)
+    chws = _finite("chw_supply_c", chw_supply_c)
+    chwr = _finite("chw_return_c", chw_return_c)
+    if chwr <= chws:
+        raise ValueError(f"chw_return_c ({chwr}) must exceed chw_supply_c ({chws})")
     tower_app = _finite("tower_approach_k", tower_approach_k, nonneg=True)
     cw_range = _finite(
         "condenser_water_range_k", condenser_water_range_k, positive=True
     )
     econ_app = _finite("economizer_approach_k", economizer_approach_k, nonneg=True)
-    min_lift = _finite("minimum_lift_k", minimum_lift_k, positive=True)
-    eta = _finite("carnot_efficiency", carnot_efficiency, positive=True)
-    if eta > 1.0:
-        raise ValueError(f"carnot_efficiency must be in (0, 1], got {eta}")
     pump = _finite("chw_pump_kw_per_kw", chw_pump_kw_per_kw, nonneg=True)
     rej = _finite("heat_rejection_kw_per_kw", heat_rejection_kw_per_kw, nonneg=True)
     cap = _finite(
@@ -217,29 +337,39 @@ def cooling_plant_annual_energy(
     )
     rho = _finite("water_density_kg_per_m3", water_density_kg_per_m3, positive=True)
 
+    it_kwh = _finite("it_load_kw * total_hours", q * total_h, positive=True)
     water_cooled = plant.startswith("water_cooled")
     economizer = plant.endswith("economizer")
-    t_evap = chws - evap_app
-    t_evap_k = t_evap + KELVIN_OFFSET
-    if t_evap_k <= 0.0:
-        raise ValueError("chw_supply_c - evaporator_approach_k is below absolute zero")
+    curve = WATER if water_cooled else AIR
+    if lift_model is None:
+        curve.check_supply(chws)
+    else:
+        t_evap = chws - lift_model.evaporator_approach
+        t_evap_k = t_evap + KELVIN_OFFSET
+        if t_evap_k <= 0.0:
+            raise ValueError(
+                "chw_supply_c - evaporator_approach_k is below absolute zero"
+            )
 
+    heat_per_kg = _finite(
+        "water_specific_heat_kj_per_kgk * condenser_water_range_k",
+        cp * cw_range,
+        positive=True,
+    )
+    margin = cap - q
+    required, available = q, cap
+    unmet_kwh = 0.0
     comp_kwh = aux_kwh = 0.0
     evap_kg = drift_kg = blow_kg = 0.0
-    full_h = partial_h = total_h = 0.0
+    full_h = partial_h = 0.0
     peak = None
     blowdown_clipped = False
 
     for hours, db, wb in bins:
-        total_h += hours
-        if water_cooled:
-            t_cond = wb + tower_app + cw_range + water_app
-            t_econ = wb + tower_app + econ_app
-        else:
-            t_cond = db + air_app
-            t_econ = db + econ_app
-        lift = max(t_cond - t_evap, min_lift)
-        cop = eta * t_evap_k / lift
+        if hours == 0:
+            continue
+        inlet = wb + tower_app if water_cooled else db
+        t_econ = inlet + econ_app
         f = 0.0
         if economizer:
             f = min(max((chwr - t_econ) / (chwr - chws), 0.0), 1.0)
@@ -247,14 +377,38 @@ def cooling_plant_annual_energy(
             full_h += hours
         elif f > 0.0:
             partial_h += hours
-        w = (1.0 - f) * q / cop
-        q_rej = q + w
-        p_aux = pump * q + rej * q_rej
+        demand = (1.0 - f) * q
+        served = q
+        if lift_model is not None:
+            if water_cooled:
+                t_cond = inlet + cw_range + lift_model.water_approach
+            else:
+                t_cond = inlet + lift_model.air_approach
+            lift = max(t_cond - t_evap, lift_model.minimum_lift)
+            cop = _finite(
+                "chiller COP", lift_model.efficiency * t_evap_k / lift, positive=True
+            )
+            w = demand / cop
+        elif demand > 0:
+            capacity = curve.available_kw(chws, inlet, cap)
+            w = curve.power_kw(chws, inlet, capacity, demand)
+            _finite("chiller power", w, positive=True)
+            cop = min(demand, capacity) / w
+            if capacity - demand < margin:
+                margin = capacity - demand
+                required, available = demand, capacity
+            if demand > capacity:
+                served = f * q + capacity
+                unmet_kwh += (demand - capacity) * hours
+        else:
+            cop, w = None, 0.0
+        q_rej = served + w
+        p_aux = pump * served + rej * q_rej
         comp_kwh += w * hours
         aux_kwh += p_aux * hours
         if water_cooled:
             e = q_rej * SECONDS_PER_HOUR / h_fg * hours
-            d = drift * q_rej * SECONDS_PER_HOUR / (cp * cw_range) * hours
+            d = drift * q_rej * SECONDS_PER_HOUR / heat_per_kg * hours
             b = e / (coc - 1.0) - d
             if b < 0.0:
                 blowdown_clipped = True
@@ -262,8 +416,8 @@ def cooling_plant_annual_energy(
             evap_kg += e
             drift_kg += d
             blow_kg += b
-        power = w + p_aux
-        if hours > 0.0 and (peak is None or power > peak["cooling_power_kw"]):
+        power = _finite("cooling_power_kw", w + p_aux)
+        if peak is None or power > peak["cooling_power_kw"]:
             peak = {
                 "dry_bulb_c": db,
                 "wet_bulb_c": wb,
@@ -272,7 +426,6 @@ def cooling_plant_annual_energy(
                 "cooling_power_kw": power,
             }
 
-    it_kwh = q * total_h
     cool_kwh = comp_kwh + aux_kwh
     water_m3 = (evap_kg + drift_kg + blow_kg) / rho
 
@@ -285,8 +438,7 @@ def cooling_plant_annual_energy(
             f"weather bins cover {total_h:g} h, not a full year of 8760 h: annual "
             "totals are for the hours given"
         )
-    margin = cap - q
-    if margin < 0.0:
+    if cap < q:
         warnings.append(
             f"installed cooling capacity {cap:g} kW is below the IT load {q:g} kW"
         )
@@ -301,7 +453,32 @@ def cooling_plant_annual_energy(
             "bound for screening"
         )
 
-    return {
+    references = list(METHOD_REFERENCES)
+    gaps = list(NOT_ESTABLISHED)
+    criterion = "installed chiller capacity >= IT heat load (no ambient derating)"
+    extra = {}
+    if lift_model is None:
+        references[0] = (
+            f"EnergyPlus v24.2.0 StandardRatings.unit.cc {curve.case}, "
+            "StandardRatings.cc CalcChillerIPLV ElectricEIR power equation."
+        )
+        gaps[1] = (
+            "Applicability to site equipment is not established without site curves."
+        )
+        criterion = "installed >= IT load and available >= mechanical load in every occupied bin"
+        warnings.append(
+            "Assumed reference capacity scaling, no overload and ideal cycling "
+            f"below {curve.min_unloading:g} part load. Screening result. "
+            "Verify with a qualified engineer before use."
+        )
+        if unmet_kwh > 0:
+            warnings.append(
+                "Insufficient capacity. Energy and water exclude unmet cooling."
+            )
+        extra["unmet_cooling_mwh"] = unmet_kwh / 1000.0
+
+    result = {
+        **extra,
         "plant": plant,
         "total_hours": total_h,
         "annual_it_energy_mwh": it_kwh / 1000.0,
@@ -319,15 +496,20 @@ def cooling_plant_annual_energy(
         "peak": peak,
         "capacity_check": {
             "installed_kw": cap,
-            "required_kw": q,
+            **({"available_kw": available} if lift_model is None else {}),
+            "required_kw": required,
             "margin_kw": margin,
             "passes": margin >= 0.0,
-            "criterion": "installed chiller capacity >= IT heat load (no ambient derating)",
+            "criterion": criterion,
         },
         "warnings": warnings,
-        "method_references": list(METHOD_REFERENCES),
-        "not_established": list(NOT_ESTABLISHED),
+        "method_references": references,
+        "not_established": gaps,
     }
+    for name, value in result.items():
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError(f"inputs outside numerical range for {name}")
+    return result
 
 
 def compare_cooling_plants(
@@ -354,20 +536,38 @@ def bin_hourly_weather(
     from a public weather file (for example a TMY file).
     """
     w = _finite("bin_width_k", bin_width_k, positive=True)
+    for name, series in (("dry_bulb_c", dry_bulb_c), ("wet_bulb_c", wet_bulb_c)):
+        if (
+            not isinstance(series, Sequence)
+            or isinstance(series, (str, bytes))
+            or not series
+        ):
+            raise ValueError(f"{name} must be a nonempty sequence")
+    if len(dry_bulb_c) > HOURS_PER_LEAP_YEAR:
+        raise ValueError("dry_bulb_c exceeds 8784 hourly records")
     if len(dry_bulb_c) != len(wet_bulb_c):
         raise ValueError("dry_bulb_c and wet_bulb_c must have the same length")
     groups: dict[int, list[tuple[float, float]]] = {}
     for i, (db, wb) in enumerate(zip(dry_bulb_c, wet_bulb_c)):
         db = _finite(f"dry_bulb_c[{i}]", db)
         wb = _finite(f"wet_bulb_c[{i}]", wb)
+        if wb <= -KELVIN_OFFSET or db <= -KELVIN_OFFSET:
+            raise ValueError(
+                f"wet_bulb_c and dry_bulb_c at index {i} must exceed absolute zero"
+            )
         if wb > db:
             raise ValueError(f"wet_bulb_c[{i}] ({wb}) exceeds dry_bulb_c[{i}] ({db})")
-        groups.setdefault(math.floor(db / w), []).append((db, wb))
+        index = math.floor(_finite("dry_bulb_c / bin_width_k", db / w))
+        groups.setdefault(index, []).append((db, wb))
     return [
         {
             "hours": float(len(recs)),
-            "dry_bulb_c": sum(db for db, _ in recs) / len(recs),
-            "wet_bulb_c": sum(wb for _, wb in recs) / len(recs),
+            "dry_bulb_c": _finite(
+                "dry_bulb_c mean", sum(db for db, _ in recs) / len(recs)
+            ),
+            "wet_bulb_c": _finite(
+                "wet_bulb_c mean", sum(wb for _, wb in recs) / len(recs)
+            ),
         }
         for _, recs in sorted(groups.items())
     ]
