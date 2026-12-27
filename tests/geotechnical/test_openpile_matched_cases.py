@@ -146,8 +146,10 @@ def test_api_clay_springs_against_openpile(gpl, case, depth_m):
     assert op[4] == pytest.approx(0.5 * 3**0.33, abs=1e-5)
     assert matlock[1] == pytest.approx(0.5 * 0.1 ** (1 / 3), abs=1e-5)
     assert max(abs(a - b) for a, b in zip(op, matlock)) == pytest.approx(0.002636, abs=2e-6)
-    # Matlock's 1/3 rounds to every API RP 2GEO table entry (0.23, 0.33, 0.50,
-    # 0.72, 1.00). openpile's 0.33 does not at 0.3 y50: 0.5*0.3**0.33 = 0.336062
+    # Matlock's 1/3 rounds to every entry of main's API_CLAY_STATIC_TABLE
+    # (0.23, 0.33, 0.50, 0.72, 1.00), which is taken as the API RP 2GEO static
+    # table ('assumed': the paid standard was not checked; this test pins only
+    # the rounding). openpile's 0.33 does not at 0.3 y50: 0.5*0.3**0.33 = 0.336062
     # rounds to 0.34, 0.006062 above the table's 0.33.
     assert all(round(m, 2) == t for m, t in zip(matlock[1:], table[1:]))
     assert round(op[2], 2) == 0.34 and op[2] - table[2] == pytest.approx(0.006062, abs=1e-5)
@@ -253,6 +255,36 @@ def test_example_2_3_openpile_against_published_figure(gpl):
     assert relative_difference(ours.head_deflection_m, ref.head_deflection_m) == pytest.approx(0, abs=0.03)
     assert relative_difference(ours.max_moment_kn_m, ref.max_moment_kn_m) == pytest.approx(0, abs=0.02)
 
+
+def test_openpile_report_values_at_printed_precision(gpl):
+    """Pin the openpile 1.0.3 outputs printed in rows 3 to 6 of
+    docs/oss-landscape/openpile-matched-cases.md at the precision printed there."""
+    eb = crosscheck.openpile_sand_head(SHEN_D3, 10.0, wall_m=0.04)
+    timo = crosscheck.openpile_sand_head(SHEN_D3, 10.0, wall_m=0.04, element_type="Timoshenko")
+    assert eb.mudline_deflection_m == pytest.approx(4.494e-5, abs=5e-9)  # row 3
+    assert round(relative_difference(timo.mudline_deflection_m, eb.mudline_deflection_m), 3) == 0.016
+    for load_kn, head_m, moment_kn_m in ((1000.0, 6.807e-3, 6054), (5000.0, 3.707e-2, 31933),
+                                         (10000.0, 9.131e-2, 70964)):  # row 4
+        ref = crosscheck.openpile_sand_head(SHEN_D3, load_kn, wall_m=0.04, coarseness=0.25)
+        assert ref.head_deflection_m == pytest.approx(head_m, rel=5e-4)
+        assert round(ref.max_moment_kn_m) == moment_kn_m
+    psf, pcf, ksi = 0.04788026, 0.157087464, 6894.757  # row 5, Example 2-3 as above
+    case = crosscheck.LateralCase(
+        diameter_m=2 * (18 + 18) / math.pi * INCH, embedded_length_m=56.7 * FT, load_height_m=10 * FT,
+        lateral_load_kn=10 * KIP, ei_kn_m2=4415 * ksi * 8748 * INCH**4, su_kpa=400 * psf,
+        effective_unit_weight_kn_m3=110 * pcf, eps50=0.02, j=0.5)
+    ref = crosscheck.openpile_lateral_head(case, element_type="EulerBernoulli")
+    assert round(ref.head_deflection_m / INCH, 3) == 2.026
+    assert round(ref.max_moment_kn_m / KIP / FT, 1) == 136.4
+    assert round(ref.max_moment_depth_below_head_m / FT, 1) == 16.5
+    ei = 210e6 * math.pi * (8.0**4 - 7.84**4) / 64  # row 6, monopile of test_crosscheck_open_source
+    for load_kn, mudline_m, gap in ((1000.0, 9.003e-3, 0.015), (4000.0, 4.336e-2, 0.025)):
+        mono = crosscheck.LateralCase(8.0, 40.0, 30.0, load_kn, ei, 60.0, 8.0, 0.01, 0.5)
+        ref = crosscheck.openpile_lateral_head(mono, element_type="EulerBernoulli")
+        ours = crosscheck.ours_lateral_head(mono, curve="api_table")
+        assert ref.mudline_deflection_m == pytest.approx(mudline_m, rel=5e-4)
+        assert round(relative_difference(ours.mudline_deflection_m, ref.mudline_deflection_m), 3) == gap
+        assert abs(relative_difference(ours.max_moment_kn_m, ref.max_moment_kn_m)) < 0.001
 
 def test_openpile_sand_head_rejects_scour_and_thick_wall():
     from dataclasses import replace
