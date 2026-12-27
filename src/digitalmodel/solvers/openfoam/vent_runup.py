@@ -79,6 +79,10 @@ def assess_vent_hold(
     tank coordinates across the entire requested interval, for this case and
     the top-vent variant. Sparse probes and global-frame heights do not qualify.
     Its extraction method and numerical uncertainty belong in ``source``.
+
+    The volume check is the shared ``relative_error`` criterion,
+    ``|V - V0| / V0 <= tolerance_pct / 100`` for every sample, in exact
+    arithmetic; its record is returned as ``volume_criterion``.
     """
     for name, value in (
         ("initial_volume_m3", initial_volume_m3), ("tank_height_m", tank_height_m),

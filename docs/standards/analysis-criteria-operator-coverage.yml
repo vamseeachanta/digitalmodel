@@ -468,7 +468,7 @@ rows:
       Severe and error face counts are non-negative integers against a one-sided upper
       limit; fewer faces is the pass, so the signed comparison is the magnitude comparison.
   - module: src/digitalmodel/solvers/openfoam/vent_runup.py
-    line: 125
+    line: 129
     operator: >-
       Criterion(operator=relative_error, comparator=<=).evaluate(V, V0) per sample in m3,
       limit tolerance_pct / 100; the record is returned as volume_criterion (#8980)
