@@ -1,1 +1,1 @@
-- Marine engineering report revision E checks wind and current loads by hand against two public synthetic benchmark cases, records the input and lookup fixes, and leaves freeboard and port-side signs open (#7849).
+- Marine engineering report revision F checks wind and current loads by hand against two public synthetic benchmark cases, records the input and lookup fixes, and leaves freeboard and port-side signs open (#7849).

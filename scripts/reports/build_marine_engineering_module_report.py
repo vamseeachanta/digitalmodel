@@ -28,7 +28,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost), "
               "CALM buoy mooring fatigue and environmental loading (wind, current and yaw moment)"),
     package=PACKAGE,
-    reviewed_revision="019a6d2c6824c9ee4fbb460cc81b838248a69da1",
+    reviewed_revision="66be9cfc2d527985e97311cebdd3ee0521d46207",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
@@ -61,17 +61,22 @@ SPEC = kit.ReportSpec(
               "Rebinds the reviewed source revision to main commit 8ba70444. No spread-mooring value "
               "changes. F2 stays open for the other sub-packages."},
              {"revision": "E", "date": "2026-12-26", "change":
+              "Corrects the CALM input label. Both lines start at their minimum of 1000 kN. "
+              "The cycle means are 1100 kN for L1 and 1050 kN for L2. Damage is unchanged."},
+             {"revision": "F", "date": "2026-12-26", "change":
               "Adds environmental_loading and rebinds the reviewed source revision to main commit "
-              "019a6d2c. H7 checks separate wind and current lookups and H8 checks current reference "
-              "areas after #6099. Covers F6, F8 and F9. F7, port-side signs and F2 remain open. "
-              "Spread and fatigue results are unchanged."}],
+              "66be9cfc (the merge of #8632), which holds every bound source byte. The previous pin, "
+              "019a6d2c, is a #8632 branch commit that is not on main. H7 checks separate "
+              "wind and current lookups and H8 checks current reference areas after #6099. Covers F6, "
+              "F8 and F9. F7, port-side signs and F2 remain open. Spread and fatigue results are "
+              "unchanged."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
                   "against an independent closed-form catenary, records F1 (fixed in revision B)\n"
                   "and open finding F2. Revision D adds `calm_buoy_fatigue`: a synthetic\n"
                   "constant-amplitude tension history worked by hand and the F3 to F5 refusals.\n"
-                  "Revision E adds `environmental_loading` with two hand checks against the public\n"
+                  "Revision F adds `environmental_loading` with two hand checks against the public\n"
                   "synthetic moored-vessel benchmark. H7 sums loads at different headings and\n"
                   "H8 checks the current reference area. Both supply wind areas explicitly.\n"
                   "The other sub-packages are outside this revision. Code conformance and dynamic\n"
@@ -80,7 +85,7 @@ SPEC = kit.ReportSpec(
 DEPTH, LENGTH, W, R, PRE, LOAD = 200.0, 1000.0, 1500.0, 30.0, 1.0e6, 4.0e5
 # CALM buoy fatigue (synthetic): ten full cycles in 100 s, ranges 200 and 100 kN.
 CALM_CURVE, CALM_D_MM, CALM_LIFE_Y, CALM_SF = "DNVGL-OS-E301:studless_chain", 84.0, 20.0, 3.0
-CALM_MEAN_KN, CALM_RANGES_KN, CALM_STEP_S, CALM_POINTS = 1000.0, {"L1": 200.0, "L2": 100.0}, 5.0, 21
+CALM_MIN_KN, CALM_RANGES_KN, CALM_STEP_S, CALM_POINTS = 1000.0, {"L1": 200.0, "L2": 100.0}, 5.0, 21
 
 
 def stable(value, digits=9):
@@ -103,11 +108,11 @@ def spread(azimuths=(0.0, 90.0, 180.0, 270.0)):
 
 
 def calm_history_csv():
-    """Time (s) and two line tensions (kN): mean, mean + range, mean, ... over 100 s."""
+    """Time (s) and two line tensions (kN): minimum, minimum + range, minimum, ... over 100 s."""
     rows = ["Time (s)," + ",".join(f"{name} Effective Tension (kN)" for name in CALM_RANGES_KN)]
     for k in range(CALM_POINTS):
         rows.append(",".join([repr(CALM_STEP_S * k)] + [
-            repr(CALM_MEAN_KN + (rng if k % 2 else 0.0)) for rng in CALM_RANGES_KN.values()]))
+            repr(CALM_MIN_KN + (rng if k % 2 else 0.0)) for rng in CALM_RANGES_KN.values()]))
     return "\n".join(rows) + "\n"
 
 
@@ -126,7 +131,7 @@ def calm(scratch):
     curve = MOORING_CURVES[CALM_CURVE]
     area = cbf.nominal_area_mm2(curve, CALM_D_MM)
     ranges, counts = cbf.RainflowFatigue().count_cycles(
-        np.array([CALM_MEAN_KN + (200.0 if k % 2 else 0.0) for k in range(CALM_POINTS)]))
+        np.array([CALM_MIN_KN + (200.0 if k % 2 else 0.0) for k in range(CALM_POINTS)]))
 
     def refused(call):
         try:
@@ -152,7 +157,7 @@ def calm(scratch):
     return {
         "inputs": {"curve": CALM_CURVE, "nominal_diameter_mm": CALM_D_MM,
                    "design_life_years": CALM_LIFE_Y, "inspection_interval_safety_factor": CALM_SF,
-                   "mean_tension_kN": CALM_MEAN_KN, "tension_ranges_kN": dict(CALM_RANGES_KN),
+                   "minimum_tension_kN": CALM_MIN_KN, "tension_ranges_kN": dict(CALM_RANGES_KN),
                    "time_step_s": CALM_STEP_S, "points": CALM_POINTS},
         "curve_intercept": curve.intercept,
         "curve_m": curve.m,
@@ -369,7 +374,7 @@ def sections(data):
         "Vessel coefficients and the port-side sign convention are not established. "
         "Screening result. Verify with a qualified engineer before use.</p>"
         f"<p>The spread-mooring screen of <code>marine_ops/marine_engineering</code> reproduces an independent closed-form catenary for a synthetic four-line chain spread in 200 m of water. A pretension of 1 000 000 N gives H0 = 715 000 N and anchors at {data['anchor_radius_m']:.3f} m [H1]. A 400 000 N load along +x moves the platform {i['offset_x_m']:.3f} m, and the line anchored on the far side carries {i['L3_fairlead_tension_N']:.0f} N [H2]. The line forces close on the load to within 0.001 N, and every line meets T − H = w h [H3]. Losing that line (L3, found as the worst of the four by the screen) gives a quasi-static offset of {data['l3_removed_offset_x_m']:.3f} m with the opposite line slack and a smallest safety factor of {data['worst_case_min_safety_factor']:.3f} on MBL [H4]. No defect changes a reported value for a balanced spread. F1 is fixed in revision B: a one-sided spread that returns an offset of {data['f1_one_sided_offset_m']:.3f} m, beyond its own {data['f1_one_sided_anchor_radius_m']:.3f} m anchor radius, now carries a zero-offset imbalance of {data['f1_one_sided_zero_load_residual_N']:.3f} N and a passed-anchor warning; the balanced spread carries none. Revision D adds the CALM buoy mooring fatigue route: ten 200 kN cycles in 100 s on 84 mm studless chain, repeated for 20 years, give a stress range of {l1['stress_range_MPa']:.3f} MPa and a design-life damage of {l1['damage']:.3f} (fatigue life {l1['fatigue_life_years']:.3f} years) against the hand value [H6]; halving the range divides the damage by 8, as m = 3 requires. The input refusals F3 to F5 (fixed by #8289) hold on every probe. Open finding F2: the other sub-packages are not covered. Code conformance and transient overshoot are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package holds the spread-mooring screen (the engine of the Deckhand mooring line-loss tool), a CALM buoy fatigue module, OCIMF environmental loading, hydrodynamic coefficient parsing and plotting, an FPSO mooring workflow, a component database and visualisation helpers. The report covers the spread-mooring screen, the CALM tension history and, in revision E, the <code>environmental_loading</code> CSV lookup and force methods. Plotting and sample generation are inventoried only. The screen's line law, the elastic multi-segment catenary, lives in <code>marine_analysis/catenary</code>, and the fatigue route's S-N curves live in <code>mooring_fatigue/curves</code>; both are bound as sources. The other sub-packages are follow-ups (F2).</p>{inventory}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package holds the spread-mooring screen (the engine of the Deckhand mooring line-loss tool), a CALM buoy fatigue module, OCIMF environmental loading, hydrodynamic coefficient parsing and plotting, an FPSO mooring workflow, a component database and visualisation helpers. The report covers the spread-mooring screen, the CALM tension history and, in revision F, the <code>environmental_loading</code> CSV lookup and force methods. Plotting and sample generation are inventoried only. The screen's line law, the elastic multi-segment catenary, lives in <code>marine_analysis/catenary</code>, and the fatigue route's S-N curves live in <code>mooring_fatigue/curves</code>; both are bound as sources. The other sub-packages are follow-ups (F2).</p>{inventory}",
         "<p>All inputs are synthetic. The chain is near-inextensible (EA 1e15 N) so that the closed-form catenary is an exact comparator.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Water depth", "200 m; fairleads at z = −10 m, so rise h = 190 m", "Synthetic"),
@@ -442,8 +447,8 @@ def sections(data):
         f"<li>[T] {kit.source_link('tests/marine_ops/marine_engineering/test_spread_mooring_screen.py')} and {kit.source_link('tests/marine_ops/marine_engineering/test_spread_independent.py')}: module tests.</li>"
         f"<li>[K] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
         f"<li>[F] {kit.source_link('tests/marine_ops/marine_engineering/test_spread_pattern_check_7849.py')}: F1 pattern-check test.</li>"
-        f"<li>[C] {kit.source_link(PACKAGE + '/' + CALM + '.py')}: CALM buoy mooring fatigue; DNV-OS-E301 (October 2008) Ch.2 Sec.2 F102 and F103, as cited in the module.</li>"
-        f"<li>[C] {kit.source_link(CURVES)}: S-N curves; {c['curve_basis']}, as cited in the module.</li>"
+        f"<li>[C] {kit.source_link(PACKAGE + '/' + CALM + '.py')}: CALM buoy mooring fatigue; DNV-OS-E301 (October 2008) Ch.2 Sec.2 F102 and F103 (module citations, clause locations assumed).</li>"
+        f"<li>[C] {kit.source_link(CURVES)}: S-N curves; {c['curve_basis']} (module citation, table location assumed).</li>"
         f"<li>[T] {kit.source_link('tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py')} and {kit.source_link('tests/marine_ops/marine_engineering/test_calm_buoy_fatigue_inputs_7849.py')}: CALM module tests.</li>"
         f"<li>[E] {kit.source_link(f'{PACKAGE}/{OCIMF}.py')} implements the force and yaw equations.</li>"
         f"<li>[B] {kit.source_link(f'{BENCH}/cases.yaml')} and {kit.source_link(f'{BENCH}/{TABLE}')} "

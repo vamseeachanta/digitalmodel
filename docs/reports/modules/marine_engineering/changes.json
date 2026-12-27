@@ -20,8 +20,13 @@
     "revision": "D"
   },
   {
-    "change": "Adds environmental_loading and rebinds the reviewed source revision to main commit 019a6d2c. H7 checks separate wind and current lookups and H8 checks current reference areas after #6099. Covers F6, F8 and F9. F7, port-side signs and F2 remain open. Spread and fatigue results are unchanged.",
+    "change": "Corrects the CALM input label. Both lines start at their minimum of 1000 kN. The cycle means are 1100 kN for L1 and 1050 kN for L2. Damage is unchanged.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "Adds environmental_loading and rebinds the reviewed source revision to main commit 66be9cfc (the merge of #8632), which holds every bound source byte. The previous pin, 019a6d2c, is a #8632 branch commit that is not on main. H7 checks separate wind and current lookups and H8 checks current reference areas after #6099. Covers F6, F8 and F9. F7, port-side signs and F2 remain open. Spread and fatigue results are unchanged.",
+    "date": "2026-12-26",
+    "revision": "F"
   }
 ]

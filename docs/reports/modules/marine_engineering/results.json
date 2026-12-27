@@ -11,7 +11,7 @@
       "curve": "DNVGL-OS-E301:studless_chain",
       "design_life_years": 20.0,
       "inspection_interval_safety_factor": 3.0,
-      "mean_tension_kN": 1000.0,
+      "minimum_tension_kN": 1000.0,
       "nominal_diameter_mm": 84.0,
       "points": 21,
       "tension_ranges_kN": {

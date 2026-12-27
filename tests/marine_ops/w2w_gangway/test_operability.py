@@ -204,3 +204,17 @@ def test_landing_point_refuses_boolean_lever_arms(side):
 def test_operability_refuses_boolean_keywords(sov_spar, keywords):
     with pytest.raises(ValueError, match="boolean"):
         gangway_operability_table(*sov_spar, **keywords)
+
+
+@pytest.mark.parametrize("flag", [np.bool_(True), np.array(True)])
+def test_numpy_flags_cannot_increase_operating_window(sov_spar, flag):
+    records = dict(hs_timeseries=[2.5], tp_timeseries=[12.0])
+    result = gangway_operability_table(*sov_spar, **records)
+    assert result.persistence.total_hours_below == 0
+    with pytest.raises(ValueError, match="boolean"):
+        GangwayEnvelope(**{**REVIEW_ENVELOPE, "heave_comp_m": flag})
+    with pytest.raises(ValueError, match="boolean"):
+        LandingPoint(sov_xyz_m=(20, 0, flag), floater_xyz_m=(0, 0, 0))
+    for key in ("gamma", "time_step_hours"):
+        with pytest.raises(ValueError, match="boolean"):
+            gangway_operability_table(*sov_spar, **records, **{key: flag})

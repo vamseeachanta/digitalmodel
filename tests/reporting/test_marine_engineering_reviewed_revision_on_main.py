@@ -10,7 +10,11 @@ ancestor of ``refs/remotes/origin/main``, else HEAD) that holds every bound
 source byte for byte. When a change binds bytes main does not hold yet, no
 main commit can hold them before the merge, so the test skips on that pull
 request and is checked after the merge (main-after-merge.yml and the nightly
-sweep). Kept out of the report test because that file is a bound source.
+sweep). Only the package sources the builder names (SPEC.sources) are compared,
+as in check_reviewed_revision: the report test and style files change with the
+report, so comparing them made the test skip on every report pull request and
+let a branch commit pin (019a6d2c, revision E and earlier) through.
+Kept out of the report test because that file is a bound source.
 """
 import hashlib
 import importlib.util
@@ -36,8 +40,9 @@ def main_ref(kit):
     return MAIN if kit._git("rev-parse", "--verify", "--quiet", MAIN).returncode == 0 else "HEAD"
 
 
-def holds_bound_bytes(kit, ref, manifest):
-    for path, digest in manifest["sources"].items():
+def holds_bound_bytes(kit, ref, manifest, paths):
+    for path in paths:
+        digest = manifest["sources"][path]
         shown = kit._git("show", f"{ref}:{path}")
         if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != digest:
             return False
@@ -51,7 +56,7 @@ def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     if kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
         pytest.skip("shallow checkout cannot prove ancestry")
     ref = main_ref(kit)
-    if not holds_bound_bytes(kit, ref, manifest):
+    if not holds_bound_bytes(kit, ref, manifest, module.SPEC.sources):
         pytest.skip(f"this change binds source bytes {ref} does not hold yet")
     kit.check_reviewed_revision(module.SPEC, manifest)
     revision = manifest["reviewed_source_revision"]
