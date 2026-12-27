@@ -215,10 +215,11 @@ def test_rendered_hand_figures_match_the_closed_forms():
     assert "(computed, not hand-checked)" not in (REPORT / "index.html").read_text(encoding="utf-8")
 
 
-def test_sources_match_the_reviewed_revision_except_the_f6_correction():
+def test_sources_match_the_reviewed_revision_except_documented_corrections():
     # The manifest binds the corrected bytes. The reviewed main commit holds
     # revisions A to E. F6 changes the package and performance tests; main
-    # #8840 changes the matrix re-read script and its test.
+    # #8840 changes the matrix re-read script and its test. Revision G
+    # changes only the module docstring in aero.py.
     import hashlib
     import subprocess
 
@@ -240,7 +241,9 @@ def test_sources_match_the_reviewed_revision_except_the_f6_correction():
     changed = set()
     for path in module.SPEC.sources:
         shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{revision}:{path}"], capture_output=True)
-        if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != manifest["sources"][path]:
+        if path.endswith("/aero.py"):
+            assert shown.stdout.split(b'"""', 2)[2] == (ROOT / path).read_bytes().split(b'"""', 2)[2]
+        elif shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != manifest["sources"][path]:
             changed.add(path)
     assert changed == corrected
 
@@ -268,3 +271,15 @@ def test_zero_weight_top_bin_can_change_q(tmp_path, monkeypatch):
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "changes no matrix result" not in page
     assert "power is unchanged" in page
+
+
+def test_report_resolves_port_and_quartering_winds():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "AWA = atan2(|v|, u)" in page
+    assert "Y = s (L cos AWA + D sin AWA)" in page
+    # H3 with the beam wind mirrored, and qA = 61.25 kN at AWS 10 m/s.
+    wind = 10 * 3 ** (1 / 9)
+    factor = 0.6125 * math.hypot(6, wind)
+    assert f"X = {factor * (1.5 * wind - 0.3 * 6):.3f} kN" in page
+    assert f"Y = {-factor * (1.5 * 6 + 0.3 * wind):.3f} kN" in page
+    assert f"Y = {61.25 * (0.3 - 1.5) / math.sqrt(2):.3f} kN" in page
