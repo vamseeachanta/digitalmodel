@@ -176,3 +176,23 @@ def test_modular_case_needs_unambiguous_normal_drag(tmp_path, edit, error):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match=error):
         modular_case(row["id"], layout=_layout_from_example(), directory=directory)
+
+
+def test_real_catalogue_rows_pass_the_normal_drag_rules():
+    """Every committed catalogue row carries normal_drag, one Cdn per line type.
+
+    The catalogue loader applies the duplicate-line-type check, so a load of
+    the committed ``data/scr_configurations`` is the check on the real rows.
+    The two flex-joint rows are also compared with the A05 source files above.
+    """
+    from digitalmodel.data_systems.engineering_databases import load_scr_configurations
+
+    rows = load_scr_configurations(ROOT / "data/scr_configurations")
+    assert sorted(r["id"] for r in rows) == [
+        "a05-semisub-flexjoint", "a05-semisub-tsj", "a05-spar-flexjoint"]
+    for row in rows:
+        names = [item["line_type"] for item in row["normal_drag"]["line_type_cdn"]]
+        assert len(names) == len(set(names)) == 4, row["id"]
+        cdn = {item["line_type"]: item["cdn"] for item in row["normal_drag"]["line_type_cdn"]}
+        assert cdn["Riser Pipe"] == row["normal_drag"]["reynolds_table"]["source_name"], row["id"]
+        assert cdn["Straked"] == 1.6, row["id"]
