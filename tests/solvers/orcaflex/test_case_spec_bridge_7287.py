@@ -199,3 +199,34 @@ def test_duration_without_a_generator_field_is_refused():
         to_modular_spec(case)
     case["analysis"] = {"solver": "orcaflex", "stages_s": [8, 16]}
     assert to_modular_spec(case).simulation.stages == [8, 16]
+
+
+def test_profile_starts_at_reference_speed():
+    case = copy.deepcopy(RISER)
+    case["environment"]["current"].update(surface_speed_m_s=2, profile=[[0, .5], [100, .25]])
+    with pytest.raises(CaseSpecError, match="profile"):
+        to_modular_spec(case)
+
+
+def test_soil_normal_stiffness():
+    case = copy.deepcopy(MOORING)
+    del case["environment"]["seabed"]
+    case["soil"]["seabed_stiffness_pa_m"] = 3e6
+    assert to_modular_spec(case).environment.seabed.stiffness.normal == 3000  # N to kN
+
+
+@pytest.mark.parametrize("path, value", [
+    ("environment.wave.height_m", False), ("environment.wave.heading_deg", None),
+    ("analysis.stages_s", [8, float("nan")]),
+    ("environment.kinematic_viscosity_m2_s", 0),
+    ("environment.kinematic_viscosity_m2_s", -1e-6),
+])
+def test_explicit_bad_numbers(path, value):
+    case = copy.deepcopy(RISER)
+    node = case
+    *keys, field = path.split(".")
+    for key in keys:
+        node = node[key]
+    node[field] = value
+    with pytest.raises(CaseSpecError, match=field):
+        to_modular_spec(case)
