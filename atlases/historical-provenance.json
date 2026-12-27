@@ -15042,12 +15042,12 @@
       }
     },
     {
-      "manifest": "atlases/mooring_fatigue/c90eb8057441/manifest.yaml",
+      "manifest": "atlases/mooring_fatigue/a52ec1b98c91/manifest.yaml",
       "workflow_id": "mooring-fatigue",
-      "recorded_code_version": "a168971661",
+      "recorded_code_version": "90866aab0b",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
-      "content_fingerprint": "c90eb8057441440af11f19af84bd663f55637e4454162625ecda3750e88e6c85",
+      "content_fingerprint": "a52ec1b98c91ae794d4044769923304c3364f30419648dbc00ef5563d8265352",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -15123,7 +15123,7 @@
         "src/digitalmodel/parametric/refresh.py": "7edbe2de24a1c31d4a6550275bf3c2f40935d3bbb855ff88ac8979f244874c38",
         "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
         "examples/workflows/mooring-fatigue/input.yml": "3557af3b43e16b80ce38daf64d8700a2efed49e9c0901079922986794412f9e1",
-        "src/digitalmodel/mooring_fatigue/curves.py": "6d903141c1cd3bdb6c585832249212b6d535c7c03ed6bb754ab210f1c12a812c",
+        "src/digitalmodel/mooring_fatigue/curves.py": "8164aea4b2c21d37fe9b8a32693f99815ed61d0c536e94977607551599fa4b45",
         "src/digitalmodel/fatigue/sn_curves.py": "9c74185434bf486b2696ab7bd1bd18a430904ad46a00fa9f0c3aad2e6be8a43b",
         "src/digitalmodel/fatigue/c203_sn_tables.py": "c2986dc8b56ec8a0e018f0dbdb522c05a5d81ab9028a5cf1ad7c17798589df6e",
         "src/digitalmodel/fatigue/damage.py": "7f776f8106ad1858fe6725cd3e6e0890ae1e0f1bf67e4f8d55e5c2c78b87bc15",
@@ -15131,10 +15131,10 @@
         "src/digitalmodel/riser_fatigue/validation.py": "fe887a35be2542052d48f65d43379b7d78aadabc48261e2b5da57c715ec389b0"
       },
       "artifacts": {
-        "atlases/mooring_fatigue/c90eb8057441/manifest.yaml": "9de8091b9b587b6d766a48f2127c99ea6651562a92d2bfc979f944df5c388449",
-        "atlases/mooring_fatigue/c90eb8057441/grid.parquet": "c05bab1a52cd591ac2aad48cc9b919278e7016560caf576df78fdf7d03e0b688",
-        "atlases/mooring_fatigue/c90eb8057441/surrogate.json": "d25f32695df479c71c54275ae9e72501960e2e234019bad57d67ed6d43afb443",
-        "atlases/mooring_fatigue/c90eb8057441/validation.json": "653830052fa6c6257fd92936620789e754ceab6ae62335a98d57ebaa8d1d4a2b"
+        "atlases/mooring_fatigue/a52ec1b98c91/manifest.yaml": "5c691e9fc662c977737dda39b3ce9940950e9dc901f022e7e7eabc7bbe93f94d",
+        "atlases/mooring_fatigue/a52ec1b98c91/grid.parquet": "284ca100231d5b49a071223f937d02301df1da19d48e7abe9f783f4e35f2247c",
+        "atlases/mooring_fatigue/a52ec1b98c91/surrogate.json": "84786bbdba7ada77fb2b7684ff6a5809a91ce1e76d2e85637f9d156109e62f61",
+        "atlases/mooring_fatigue/a52ec1b98c91/validation.json": "653830052fa6c6257fd92936620789e754ceab6ae62335a98d57ebaa8d1d4a2b"
       }
     }
   ]

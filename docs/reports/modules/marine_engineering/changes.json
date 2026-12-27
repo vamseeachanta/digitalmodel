@@ -30,7 +30,7 @@
     "revision": "F"
   },
   {
-    "change": "Rebuilds the CALM example with the updated mooring curve input checks. The valid stress ranges give the same damage.",
+    "change": "Rebuilds the CALM example with the updated mooring curve input checks, now from digitalmodel.common.validate. Rebinds the reviewed source revision to 90866aab, the branch commit that holds the changed curve bytes. The valid stress ranges give the same damage.",
     "date": "2026-12-27",
     "revision": "G"
   }
