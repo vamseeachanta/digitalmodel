@@ -104,9 +104,12 @@ def _factor_step(name: str) -> str:
 
 
 def run_case(title: str, bases: Sequence[BenchmarkBasis], design: DesignWind,
-             elements: Sequence[Element]) -> CaseResult:
+             elements: Sequence[Element], *, include_moment: bool = True) -> CaseResult:
     """Force per basis, step multipliers and the spread between the bases."""
     rows, multipliers = [], {}
+    columns = ["period_s", "F_kN"]
+    if include_moment:
+        columns.append("M_base_kNm")
     for plan in bases:
         stages = [0.0] * (len(STEPS) + 1)
         moment = 0.0
@@ -128,12 +131,15 @@ def run_case(title: str, bases: Sequence[BenchmarkBasis], design: DesignWind,
                 stages[k] += running
             if not math.isclose(running, row["F_N"], rel_tol=1e-9):
                 raise AssertionError(f"{plan.name}: steps do not reproduce the runner force")
-            moment += row["F_N"] * element.height
+            if include_moment:
+                moment += row["F_N"] * element.height
             period = period_seconds(basis.period)
         multipliers[plan.name] = {s: stages[k + 1] / stages[k] for k, s in enumerate(STEPS)}
-        rows.append({"basis": plan.name, "period_s": period, "F_kN": stages[-1] / 1e3,
-                     "M_base_kNm": moment / 1e3, **multipliers[plan.name]})
-    table = ResultsTable(label="basis", columns=["period_s", "F_kN", "M_base_kNm", *STEPS], rows=rows)
+        result = {"basis": plan.name, "period_s": period, "F_kN": stages[-1] / 1e3}
+        if include_moment:
+            result["M_base_kNm"] = moment / 1e3
+        rows.append({**result, **multipliers[plan.name]})
+    table = ResultsTable(label="basis", columns=[*columns, *STEPS], rows=rows)
     spread = table.spread()["F_kN"]
     high, low = multipliers[spread.max_row], multipliers[spread.min_row]
     total = math.log(spread.ratio)
@@ -150,8 +156,14 @@ def _models(reg: Register) -> dict[str, object]:
     }
 
 
+def require_reference_height(wind: DesignWind) -> None:
+    if wind.height != 10.0:
+        raise ValueError("design wind must be specified at 10 m")
+
+
 def _en_basic_speed(wind: DesignWind, reg: Register) -> float:
     """Design wind as the 10 min mean that EN 1991-1-4 expects (Durst, as in the EN basis)."""
+    require_reference_height(wind)
     return _models(reg)["durst"].convert(wind.speed, wind.period, "10 min", wind.height)
 
 
@@ -258,7 +270,12 @@ def stack_bases(stack: Stack, reg: Register) -> list[BenchmarkBasis]:
     cf_asce = co.interpolate(slenderness, reg["loads.asce7.chimney_cf"].require())
     rho_asce = 2.0 * reg["loads.asce7.q_constant"].require()
 
+    v3 = models["durst"].convert(stack.wind.speed, stack.wind.period, "3 s")
+
     def asce_build(e: Element):
+        q = 0.5 * rho_asce * asce.kz(e.height) * v3**2
+        if stack.diameter * math.sqrt(q) <= 5.3:
+            raise ValueError("ASCE 7-02 Fig. 6-19 registered chimney Cf requires D sqrt(q) > 5.3")
         return WindBasis("ASCE 7-02", "3 s", models["durst"], rho_asce, cf_asce, asce,
                          {"Gf": dyn.gust_factor}), e.height
 
@@ -266,7 +283,12 @@ def stack_bases(stack: Stack, reg: Register) -> list[BenchmarkBasis]:
                                   / stack.diameter)
               * co.dnv_finite_length(reg, 2.0 * slenderness))  # 5.4.3: one end abutting, l/d doubled
 
+    u0 = models["dnv"].reference_speed(stack.wind.speed, stack.wind.period, stack.wind.height)
+
     def dnv_build(e: Element):
+        speed = models["dnv"].speed(u0, gust_period, e.height)
+        if speed * stack.diameter / reg["viscosity.dnv"].require() <= 1e6:
+            raise ValueError("DNV-RP-C205 6.7.1.5 registered cylinder drag requires Re > 1e6")
         return WindBasis("DNV-RP-C205", gust_period, models["dnv"], reg["loads.dnv.air_density"],
                          cf_dnv), e.height
 
@@ -356,6 +378,8 @@ class PipeRack:
     wind: DesignWind = field(default_factory=lambda: DesignWind(28.0, "10 min", 10.0))
 
     def elements(self) -> list[Element]:
+        if len(self.pipes) != len(self.levels) or any(len(row) != len(self.offsets) for row in self.pipes):
+            raise ValueError("pipes require one row per level and one diameter per offset")
         gross = self.bay * self.height
         beam_length = self.bay - self.column_width
         line_area = self.column_width * self.height + len(self.levels) * self.beam_depth * beam_length
@@ -493,6 +517,7 @@ SHIP_BASES = (
 def run_ship(ship: MooredShip | None = None, reg: Register | None = None) -> CaseResult:
     ship, reg = ship or MooredShip(), reg or load_register()
     models = _models(reg)
+    require_reference_height(ship.wind)
     # Equation 4-2 holds the height profile inside Cyw, so the force is evaluated at 10 m.
     flat = PowerLawProfile("inside Cyw", 0.0)
 
@@ -501,7 +526,9 @@ def run_ship(ship: MooredShip | None = None, reg: Register | None = None) -> Cas
         return BenchmarkBasis(name, lambda e: (basis, e.height))
 
     element = Element("ship, beam wind", 10.0, ship.area)
-    return run_case("Moored ship, beam wind", [plan(*b) for b in SHIP_BASES], ship.wind, [element])
+    # The force application height is unknown.
+    return run_case("Moored ship, beam wind", [plan(*b) for b in SHIP_BASES], ship.wind,
+                    [element], include_moment=False)
 
 
 def ship_mislabel_table(ship: MooredShip | None = None, reg: Register | None = None) -> ResultsTable:

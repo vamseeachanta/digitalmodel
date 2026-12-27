@@ -37,8 +37,16 @@
   "f1_refusal_misspelt_key": "access_multiplier has unknown intervention types ['light_well_interventions']; known types are ['light_well_intervention']",
   "f1_refusal_multiplier_1p5": "access_multiplier['light_well_intervention'] must be a finite number in [0, 1], got 1.5",
   "f1_refusal_nan_multiplier": "access_multiplier['light_well_intervention'] must be a finite number in [0, 1], got nan",
-  "f2_negative_duration_demand_days": -192.0,
-  "f3_dry_tree_mob_days_shared_pools": 580.0,
+  "f2_refusals": {
+    "available_days_per_year": "available_days_per_year of lwi_vessel must be finite and positive, got -1",
+    "duration_days": "duration_days of light_well_intervention must be finite and positive, got -8",
+    "mobilisation_lead_days": "mobilisation_lead_days of lwi_vessel must be finite, got nan"
+  },
+  "f4_refusals": {
+    "n_wells_2p5": "n_wells must be a whole number of wells, got 2.5",
+    "n_wells_string": "n_wells must be a whole number of wells, got '4'",
+    "n_wells_true": "n_wells must be a whole number of wells, got True"
+  },
   "inputs": {
     "calibration": {
       "base_rates": {
@@ -109,9 +117,11 @@
       "facility_availability": 0.95,
       "field_life_years": 20,
       "n_wells": 10
-    }
+    },
+    "tight_lwi_days_per_year": 25.0
   },
   "lwi_demand_per_well": 4.0,
+  "mobilisation_delta_days": 490.0,
   "subsea": {
     "events": {
       "light_well_intervention": [
@@ -146,6 +156,14 @@
       "f_intervention": 0.004479,
       "field_uptime": 0.9235
     }
+  },
+  "tight_lwi": {
+    "available_days": 500.0,
+    "demand_days": 592.0,
+    "mobilisation_days": 400.0,
+    "resource_class": "lwi_vessel",
+    "rho": 1.184,
+    "wait_days": 92.0
   },
   "uptime_delta": 0.0188,
   "workover_demand_per_well": 0.6
