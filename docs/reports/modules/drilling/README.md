@@ -1,6 +1,6 @@
 # Drilling module analysis
 
-[index.html](index.html) — Static maximum anticipated surface pressure (MASP) screens for a vertical well
+[index.html](index.html) — Casing seats, static kick tolerance and maximum anticipated surface pressure (MASP)
 
 Rebuild from the repository root in the test environment. Save the input YAML at the path shown below.
 
