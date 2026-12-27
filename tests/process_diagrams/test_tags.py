@@ -204,3 +204,20 @@ def test_report_section_2_names_numpy():
     html = (IMPORT_ROOT / "docs/reports/modules/process_diagrams/index.html").read_text(encoding="utf-8")
     assert "standard library plus NumPy" in html
     assert "standard library only" not in html
+
+
+def test_revision_e_names_the_reviewed_commit_truthfully():
+    """Revision E calls the reviewed revision a merge commit only if git shows two parents (#8505)."""
+    report = json.loads((IMPORT_ROOT / "docs/reports/modules/process_diagrams/changes.json").read_text(encoding="utf-8"))
+    manifest = json.loads((IMPORT_ROOT / "docs/reports/modules/process_diagrams/manifest.json").read_text(encoding="utf-8"))
+    entry = next(item for item in report if item["revision"] == "E")
+    sha = manifest["reviewed_source_revision"]
+    says_merge = "merge commit of the pull request" in entry["change"]
+    if not says_merge:
+        assert f"branch commit {sha[:8]}" in entry["change"]
+    try:
+        parents = subprocess.run(["git", "-C", str(IMPORT_ROOT), "log", "-1", "--format=%P", sha],
+                                 capture_output=True, text=True, check=True).stdout.split()
+    except (OSError, subprocess.CalledProcessError) as error:
+        pytest.skip(f"reviewed revision not readable from git: {error}")
+    assert says_merge == (len(parents) > 1), (sha, parents)
