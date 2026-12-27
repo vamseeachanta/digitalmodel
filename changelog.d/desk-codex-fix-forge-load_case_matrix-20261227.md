@@ -1,0 +1,1 @@
+- `load_case_matrix` prepares solver inputs from CSV or YAML and records deck counts, file hashes and refused cases without starting a solver.

@@ -1,0 +1,10 @@
+# Synthetic sweep using the WaveTankConfig fast regression geometry.
+# The matrix supplies the regular wave height and period for each case.
+depth_m: 0.4
+tank_length_m: 20.0
+tank_height_m: 0.55
+nx: 250
+nz: 28
+end_time_s: 16.0
+write_interval_s: 0.25
+gauges_x_m: [2.0, 8.0, 8.8, 9.6, 10.4, 11.2, 12.0, 12.8, 14.0, 18.0]

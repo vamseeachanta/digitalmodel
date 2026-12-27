@@ -1,0 +1,3 @@
+case_id,wave_height_m,wave_period_s,wave_heading_deg,load_n
+short,0.05,8,0,100000
+long,0.05,10,0,100000
