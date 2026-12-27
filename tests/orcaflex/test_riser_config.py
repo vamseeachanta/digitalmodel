@@ -161,3 +161,21 @@ class TestUtilityFunctions:
         angle = estimate_scr_hang_off_angle(water_depth=1000.0, horizontal_offset=500.0)
         assert angle > 0
         assert angle < 90
+
+
+# Issue #1147: the riser grade table takes the canonical ISO 3183 strengths.
+# Old (legacy) values: SMYS 358/414/448/483/552, SMTS 455/517/531/565/621 MPa.
+@pytest.mark.parametrize("grade, smys, smts", [
+    ("X52", 360.0, 460.0), ("X60", 415.0, 520.0), ("X65", 450.0, 535.0),
+    ("X70", 485.0, 570.0), ("X80", 555.0, 625.0),
+])
+def test_pipe_grades_use_canonical_strengths(grade, smys, smts):
+    from digitalmodel.orcaflex.riser_config import PIPE_GRADES
+
+    row = PIPE_GRADES[grade]
+    assert row["smys_mpa"] == smys
+    assert row["smts_mpa"] == smts
+    # E and density stay on the canonical record (unchanged by #1147).
+    assert row["E_gpa"] == 207.0
+    assert row["density_kg_m3"] == 7850.0
+
