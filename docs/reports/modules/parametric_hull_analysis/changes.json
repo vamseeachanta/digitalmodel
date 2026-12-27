@@ -15,8 +15,13 @@
     "revision": "C"
   },
   {
-    "change": "Depth classification preserves decimal boundaries. Encounter and sweep inputs and matched heave comparisons are checked before use.",
-    "date": "2026-12-26",
+    "change": "Rebuilt on #6392: wave_number refuses a positive omega whose omega^2, omega^2 / g or omega^2 h / g is not a finite normal float; no computed value in this report changed.",
+    "date": "2026-12-27",
     "revision": "D"
+  },
+  {
+    "change": "Depth classification preserves decimal boundaries. Encounter and sweep inputs and matched heave comparisons are checked before use.",
+    "date": "2026-12-27",
+    "revision": "E"
   }
 ]
