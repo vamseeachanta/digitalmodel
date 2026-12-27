@@ -476,6 +476,17 @@ def test_wave_breakpoint_between_stations(tmp_path):
     assert result["screening_status"] == "fail"
 
 
+def test_scantling_plates_on_moulded_lines(tmp_path):
+    web = {"height_m": 8, "thickness_m": 0.02, "z_m": 4}
+    plates = [{"breadth_m": 20, "thickness_m": 0.016, "z_m": z} for z in (0, 8)]
+    section = {"yield_mpa": 235, "scantlings": {"depth_m": 8, "elements": [web, web, *plates]}}
+    result = router(_box(tmp_path, 8500, section_modulus=section))["hull_girder_screening"]
+    # Parallel axes about mid-depth, with deck and keel each 4 m from the axis.
+    inertia = 2 * (0.02 * 8**3 / 12 + 20 * 0.016**3 / 12 + 20 * 0.016 * 4**2)
+    for key in ("sm_deck_m3", "sm_keel_m3"):
+        assert result["section_properties"][key] == pytest.approx(inertia / 4)
+
+
 @pytest.mark.parametrize("element", [
     {"height_m": 10, "thickness_m": 0.02, "z_m": 5},
     {"breadth_m": 20, "thickness_m": 0.02, "z_m": 0.008},

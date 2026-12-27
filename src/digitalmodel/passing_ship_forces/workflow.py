@@ -85,8 +85,12 @@ def router(cfg: dict) -> dict:
         # Check reduced orders against the validated production order.
         reference = integrate(DEFAULT_QUAD_NODES)
         for component in ("surge", "sway", "yaw"):
-            if not np.allclose(getattr(result, component), getattr(reference, component),
-                               rtol=1e-3, atol=1e-8):
+            expected = getattr(reference, component)
+            # Cancellation at symmetry zeros leaves round-off on the scale of
+            # the component's peak, accumulated over the reference nodes.
+            roundoff = DEFAULT_QUAD_NODES * np.finfo(float).eps * np.max(np.abs(expected))
+            if not np.allclose(getattr(result, component), expected,
+                               rtol=1e-3, atol=max(1e-8, roundoff)):
                 raise ValueError(f"quadrature_nodes does not resolve {component}")
 
     rows = [

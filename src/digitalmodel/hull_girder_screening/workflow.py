@@ -674,7 +674,11 @@ def _element(item: dict, depth: float | None) -> SectionElement:
     if supplied in (["height_m"], ["breadth_m"]):
         thickness = _positive_float(item, "thickness_m")
         dimension = _positive_float(item, supplied[0])
-        half_height = (dimension if supplied == ["height_m"] else thickness) / 2
+        if supplied == ["height_m"]:
+            half_height = dimension / 2
+        elif z_m not in (0.0, depth):
+            # Deck and bottom plates may be centred on the moulded lines.
+            half_height = thickness / 2
     if depth is not None and (z_m - half_height < -1e-9 or z_m + half_height > depth + 1e-9):
         raise ValueError(f"section element {name!r} extends outside keel to depth_m")
     if item.get("area_m2") is not None:

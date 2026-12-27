@@ -156,6 +156,19 @@ def test_yaw_needs_resolved_quadrature(tmp_path, nodes):
     assert _si_passage(tmp_path, stagger=stagger)["peak_yaw_moment"] == pytest.approx(2493466.87)
 
 
+@pytest.mark.parametrize("nodes", [16, 32, 48, 64, 95])
+def test_yaw_roundoff_at_zero_stagger(tmp_path, nodes):
+    vessel = {"length": 400, "midship_area": 1300}
+    result = _si_passage(
+        tmp_path, moored_vessel=vessel, passing_vessel=vessel,
+        passing_velocity=5, separation_distance=100, quadrature_nodes=nodes,
+        stagger={"range": {"start": -400, "stop": 400, "num": 41, "normalized": False}},
+    )
+    # Wang's yaw integrand is odd abeam. Adaptive integration peaks at ±120 m.
+    assert result["forces"][20]["yaw_moment"] == pytest.approx(0, abs=1e-6)
+    assert abs(result["peak_yaw_moment"]) == pytest.approx(145661003.99, rel=1e-6)
+
+
 def test_stagger_units_require_boolean(tmp_path):
     sweep = {"start": 40, "stop": 60, "num": 3, "normalized": "false"}
     with pytest.raises(ValueError, match="normalized"):
