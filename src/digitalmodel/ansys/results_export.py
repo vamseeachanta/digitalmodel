@@ -110,9 +110,14 @@ parse. The mean is ``sum(S_e V_e) / sum(V_e)``: area-weighted for a panel
 of uniform thickness, thickness-weighted otherwise. ``kcn`` is 0 (global
 Cartesian) or a local system number above 10 that the deck defines; the
 system should be Cartesian with x and y in the panel plane, which the block
-does not check. The block saves the active RSYS and restores it after the
-panels; it leaves ``SHELL,MID`` active and the last panel component
-selected, and it runs last, before ``FINISH``. Whether ``VOLU`` of a shell
+does not check. Before the products the block issues ``SABS,0`` (algebraic
+values): the PyMAPDL 0.74.1 ``sabs``, ``smult`` and ``ssum`` docstrings state
+that ``SABS,1`` makes ``SMULT`` and ``SSUM`` use absolute values, which would
+export a compressed panel as positive and stop stresses of opposite sign
+from cancelling. The block saves the active RSYS and restores it after the
+panels; it leaves ``SHELL,MID`` and ``SABS,0`` active (the deck's earlier
+``SABS`` key is not restored: a ``*GET`` item for it is not established) and
+the last panel component selected, and it runs last, before ``FINISH``. Whether ``VOLU`` of a shell
 element includes its thickness, and what a non-shell element in the
 component stores, are not established by a licensed run; the component
 should hold the plate-field shell elements only. Which stresses a buckling
@@ -243,8 +248,10 @@ def _panels(panels, wanted: bool) -> tuple:
 
 
 def _panel_lines(panels) -> list[str]:
-    lines = ["*GET,DMXPRSYS,ACTIVE,0,RSYS", "SHELL,MID", "*CFOPEN,panel_stress,csv", "*VWRITE",
-             f"('{','.join(TABLES['panel_stress'])}')"]
+    # SABS,0: with SABS,1 left active by the deck, SMULT and SSUM use absolute values
+    # (PyMAPDL 0.74.1 sabs, smult and ssum docstrings) and the signed sums are lost.
+    lines = ["*GET,DMXPRSYS,ACTIVE,0,RSYS", "SHELL,MID", "SABS,0", "*CFOPEN,panel_stress,csv",
+             "*VWRITE", f"('{','.join(TABLES['panel_stress'])}')"]
     for k, (name, kcn) in enumerate(panels, start=1):
         lines += [f"! panel {k}: component {name}, results system {kcn}",
                   f"CMSEL,S,{name}", f"RSYS,{kcn}", "ETABLE,DMXPV,VOLU"]
