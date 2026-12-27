@@ -14,6 +14,7 @@ import csv
 import json
 import math
 from pathlib import Path
+import shutil
 import textwrap
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -59,8 +60,25 @@ def _write_pair(output, rows, csv_name, name, content):
             writer.writeheader()
             writer.writerows(rows)
         (staged / name).write_bytes(content)
-        (staged / name).replace(output / name)
-        (staged / csv_name).replace(output / csv_name)
+        # Keep the previous pair so a failed second replacement (for example a
+        # CSV held open on Windows) restores both files rather than mixing runs.
+        backups = {}
+        for target in (name, csv_name):
+            if (output / target).exists():
+                backups[target] = staged / ("previous-" + target)
+                shutil.copy2(output / target, backups[target])
+        replaced = []
+        try:
+            for target in (name, csv_name):
+                (staged / target).replace(output / target)
+                replaced.append(target)
+        except BaseException:
+            for target in replaced:
+                if target in backups:
+                    backups[target].replace(output / target)
+                else:
+                    (output / target).unlink()
+            raise
 
 
 def render_artifact(output: Path, token: str, rows: list[dict[str, Any]], *,

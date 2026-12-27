@@ -134,8 +134,9 @@ class VerticalRiser:
         od, wall = self._tube_dimensions(joint["Pipe OD"], joint["Pipe WT"])
         material = self.cfg["Material"]
         units = self.cfg.get("default", {}).get("units", {})
-        # PipeSizing works in inches and pounds. Older inputs omit units.
-        steel_unit = units.get("SteelRho", units.get("Rho", "lb/in3"))
+        # PipeSizing works in inches and pounds. The generic Rho unit is the
+        # seawater basis, so legacy inputs without SteelRho keep lb/in3 steel.
+        steel_unit = units.get("SteelRho", "lb/in3")
         if steel_unit == "kg/m3":
             steel = dict(material["Steel"])
             steel["Rho"] = validate.positive("Steel Rho", steel["Rho"]) * 0.0254**3 / 0.4536

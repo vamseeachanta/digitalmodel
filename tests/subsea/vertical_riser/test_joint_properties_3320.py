@@ -118,12 +118,36 @@ def test_only_matching_stack_component_includes_auxiliary_contents():
 
 def test_explicit_si_steel_density():
     model = riser(ROWS)
-    model.cfg["default"] = {"units": {"Rho": "kg/m3"}}
+    model.cfg["default"] = {"units": {"Rho": "kg/m3", "SteelRho": "kg/m3"}}
     model.cfg["Material"]["Steel"]["Rho"] = 7850
     model.calculate_auxiliary_line_properties()
     model.calculate_joint_properties()
     dry = model.pipe_properties[0]["section_properties"]["pipe"]["MassPerUnitLength"]
     assert dry == pytest.approx(7850 * math.pi / 4 * (0.5334**2 - 0.48895**2), rel=3e-5)
+
+
+def test_legacy_generic_density_unit_keeps_imperial_steel():
+    # Main's YAML declares Rho: kg/m3 for seawater and no SteelRho; steel stays
+    # 0.2817929 lb/in3 = 7800.0 kg/m3 (1 lb = 0.4536 kg, 1 in = 0.0254 m).
+    model = riser(ROWS)
+    model.cfg["default"] = {"units": {"Rho": "kg/m3"}}
+    model.calculate_auxiliary_line_properties()
+    model.calculate_joint_properties()
+    pipe = model.pipe_properties[0]["section_properties"]["pipe"]
+    area = math.pi / 4 * (0.5334**2 - 0.48895**2)
+    assert pipe["MassPerUnitLength"] == pytest.approx(0.2817929 * 0.4536 / 0.0254**3 * area, rel=3e-5)
+    assert pipe["MassPerUnitLength"] == pytest.approx(278.396, rel=1e-5)
+    # Wet mass removes the seawater displaced by the steel annulus.
+    assert pipe["wet_weight_per_unit_length"] == pytest.approx(278.396 - 1025.0 * area, rel=1e-5)
+
+
+@pytest.mark.parametrize("unit", ["kg/m^3", "", None, True])
+def test_unknown_steel_density_unit_is_refused(unit):
+    model = riser(ROWS)
+    model.cfg["default"] = {"units": {"SteelRho": unit}}
+    model.calculate_auxiliary_line_properties()
+    with pytest.raises(ValueError, match="SteelRho"):
+        model.calculate_joint_properties()
 
 
 @pytest.mark.parametrize("kind", ["riser_joint", "auxiliary_line"])

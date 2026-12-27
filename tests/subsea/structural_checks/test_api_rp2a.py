@@ -425,3 +425,31 @@ def test_reducer_rejects_inconsistent_failure(status):
     check = CheckResult("bending", 200, 100, 2, False, status, "example", "over")
     with pytest.raises(ValueError, match="status"):
         UnityChecks(None, 1, 1, 1, (check,), ()).status
+
+
+@pytest.mark.parametrize("wrap", [iter, list, tuple, lambda c: (x for x in c)])
+def test_reducer_keeps_failed_check_from_one_shot_iterables(wrap):
+    from digitalmodel.subsea.structural_checks.api_rp2a import CheckResult, UnityChecks
+
+    bad = CheckResult("bending", 200, 100, 2, False, "FAIL", "example", "over")
+    result = UnityChecks(None, 1, 1, 1, wrap([bad]), ())
+    assert result.checks == (bad,)
+    assert result.status == "FAIL"
+    assert result.passes is False
+    assert result.max_unity_ratio == 2
+
+
+def test_reducer_empty_iterator_is_not_evaluated():
+    from digitalmodel.subsea.structural_checks.api_rp2a import UnityChecks
+
+    result = UnityChecks(None, 1, 1, 1, iter(()), ())
+    assert result.status == "NOT_EVALUATED"
+    assert result.passes is None
+
+
+@pytest.mark.parametrize("checks", ["FAIL", b"FAIL", {"bending": 1}, None, 1, [None], [float("nan")]])
+def test_reducer_rejects_unsupported_check_containers(checks):
+    from digitalmodel.subsea.structural_checks.api_rp2a import UnityChecks
+
+    with pytest.raises(ValueError, match="CheckResult"):
+        UnityChecks(None, 1, 1, 1, checks, ())

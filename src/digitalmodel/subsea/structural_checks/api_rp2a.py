@@ -113,7 +113,18 @@ class UnityChecks:
     demand_sources: tuple[str, ...] = DEMAND_SOURCES
 
     def __post_init__(self) -> None:
-        for check in self.checks:
+        # Accept any iterable of CheckResult records, materialised once so a
+        # one-shot iterator cannot be consumed by validation and then read empty.
+        if isinstance(self.checks, (str, bytes, bytearray, Mapping, CheckResult)):
+            raise ValueError("checks must be an iterable of CheckResult records")
+        try:
+            checks = tuple(self.checks)
+        except TypeError as error:
+            raise ValueError("checks must be an iterable of CheckResult records") from error
+        if not all(isinstance(check, CheckResult) for check in checks):
+            raise ValueError("checks must be an iterable of CheckResult records")
+        object.__setattr__(self, "checks", checks)
+        for check in checks:
             if check.status not in ("PASS", "FAIL", "NOT_EVALUATED"):
                 raise ValueError("invalid check status")
             if check.status == "PASS" and check.passes is not True:

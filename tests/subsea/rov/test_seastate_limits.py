@@ -1,5 +1,6 @@
 """Tests for ROV LARS sea-state operability (API 17H / IMCA R 004)."""
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.rov.seastate_limits import (
@@ -186,6 +187,58 @@ def test_harmonic_velocity_at_launch_limit():
     # 15 full cycles. Twice the RMS of -A omega sin(omega t).
     assert result.v_significant == pytest.approx(math.sqrt(2) * 0.25 * math.pi / 2)
     assert not result.operable
+
+
+def _nyquist_case():
+    import math
+    from digitalmodel.motion_forecast import AnalyticRAO, WaveComponent, WaveForecast
+
+    forecast = WaveForecast([WaveComponent(math.pi / 2, 0.5, 0)], 60)
+    return forecast, AnalyticRAO({"heave": lambda w, b: 0.5})
+
+
+@pytest.mark.parametrize("dt", [2.0, 1.5, 1.01, 3.0, 7.0])
+def test_unresolved_component_frequency_is_refused(dt):
+    # omega = pi/2 rad/s (T = 4 s). At dt = 2 s every sample lands on a zero
+    # crossing of the velocity; any step above T/4 = 1 s is refused.
+    forecast, rao = _nyquist_case()
+    with pytest.raises(ValueError, match="does not resolve"):
+        rao_based_operability(forecast, rao, velocity_limit=0.15, dt=dt)
+
+
+@pytest.mark.parametrize("dt", [1.0, 0.5, 0.2])
+def test_resolved_step_recovers_analytical_velocity(dt):
+    import math
+
+    forecast, rao = _nyquist_case()
+    result = rao_based_operability(forecast, rao, velocity_limit=0.15, dt=dt)
+    # 2 * sigma = sqrt(2) * a * |H| * omega = sqrt(2) * 0.5 * 0.5 * pi/2 = 0.555360 m/s.
+    assert result.v_significant == pytest.approx(0.555360, abs=5e-7)
+    assert not result.operable
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"dt": float("nan")}, {"dt": 0.0}, {"dt": -0.2}, {"dt": True}, {"dt": None},
+    {"dt": "0.2"}, {"dt": 0.2 + 0j}, {"dt": np.timedelta64(1, "s")},
+    {"alpha": True}, {"alpha": np.bool_(True)}, {"alpha": float("nan")}, {"alpha": None},
+    {"velocity_limit": True}, {"velocity_limit": float("nan")}, {"velocity_limit": None},
+    {"velocity_limit": np.datetime64("2026-01-01")},
+    {"deployment_offset": (0.0, float("nan"), 0.0)}, {"deployment_offset": (True, 0.0, 0.0)},
+    {"deployment_offset": (0.0, 0.0)}, {"deployment_offset": "abc"},
+])
+def test_rao_operability_refuses_out_of_domain_inputs(kwargs):
+    forecast, rao = _nyquist_case()
+    args = {"velocity_limit": 0.6, "dt": 0.2, **kwargs}
+    with pytest.raises((TypeError, ValueError)):
+        rao_based_operability(forecast, rao, **args)
+
+
+def test_numpy_integer_inputs_are_accepted():
+    forecast, rao = _nyquist_case()
+    result = rao_based_operability(forecast, rao, velocity_limit=np.int32(1), alpha=np.int64(1),
+                                   dt=np.float32(0.5), deployment_offset=(np.int32(0), 0, 0))
+    assert result.v_significant == pytest.approx(0.555360, abs=5e-7)
+    assert result.operable
 
 
 def test_mechanical_limits_require_qualified_evidence():

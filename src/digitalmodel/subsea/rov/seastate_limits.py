@@ -293,7 +293,19 @@ def rao_based_operability(
         Weather-forecast allowance (0 < alpha <= 1, default 1.0), applied as
         ``v_oplim = alpha * velocity_limit`` (same semantics as the Hs path).
     dt:
-        Reconstruction time step [s].
+        Reconstruction time step [s], finite and positive. The grid step
+        actually used, ``horizon / round(horizon / dt)``, must satisfy
+        ``omega_max * step <= pi / 2`` (at least four samples per shortest
+        component period). At ``omega * step = pi`` every sample can fall on
+        a zero crossing. Below the bound, the sampled sum of each double- or
+        sum-frequency term exceeds its continuous-window value by at most a
+        factor ``x / sin(x) <= pi / 2``, and no term aliases to zero frequency.
+
+    Accepted input domain: ``velocity_limit`` and ``dt`` finite and > 0;
+    ``alpha`` finite in (0, 1]; ``deployment_offset`` three finite reals;
+    component ``omega`` finite and >= 0. Booleans, NaN, None, text,
+    complex, timedelta and datetime values raise ``TypeError`` or
+    ``ValueError``.
 
     Returns
     -------
@@ -302,11 +314,29 @@ def rao_based_operability(
     Raises
     ------
     ValueError
-        On non-positive ``velocity_limit`` or ``alpha`` outside (0, 1].
+        On non-positive ``velocity_limit``, ``alpha`` outside (0, 1], or a
+        time step that does not resolve the highest component frequency.
     """
+    import math
+
     velocity_limit = _v.positive("velocity_limit", velocity_limit)
-    if not (0.0 < alpha <= 1.0):
-        raise ValueError(f"alpha must be in (0, 1], got {alpha!r}")
+    alpha = _v.in_range("alpha", alpha, 0.0, 1.0, low_inclusive=False)
+    dt = _v.positive("dt", dt)
+    if isinstance(deployment_offset, (str, bytes)) or len(deployment_offset) != 3:
+        raise ValueError("deployment_offset must be three finite coordinates")
+    deployment_offset = tuple(
+        _v.finite(f"deployment_offset[{i}]", value) for i, value in enumerate(deployment_offset)
+    )
+    if not forecast.components:
+        raise ValueError("forecast has no wave components")
+    omega_max = max(_v.non_negative("component omega", c.omega) for c in forecast.components)
+    horizon = _v.positive("forecast horizon", forecast.horizon)
+    step = horizon / max(1, int(round(horizon / dt)))  # grid of reconstruct_motion
+    if omega_max * step > math.pi / 2:
+        raise ValueError(
+            f"time step {step!r} s does not resolve omega {omega_max!r} rad/s; "
+            f"need step <= pi / (2 * omega) = {math.pi / (2 * omega_max)!r} s"
+        )
 
     import numpy as np
     from digitalmodel.motion_forecast import reconstruct_motion, vertical_motion_at

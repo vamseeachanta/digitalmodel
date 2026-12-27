@@ -640,6 +640,57 @@ def test_failed_render_preserves_numeric_export(tmp_path):
     assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
 
 
+def _refuse_csv_replace(monkeypatch):
+    """Simulate Windows refusing to replace a CSV that a reader holds open."""
+    real_replace = Path.replace
+
+    def replace(self, target):
+        if Path(target).suffix == ".csv" and Path(target).exists():
+            raise PermissionError("CSV held open")
+        return real_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", replace)
+
+
+@pytest.mark.parametrize("kind", ["table", "figure"])
+def test_failed_replacement_restores_previous_pair(tmp_path, monkeypatch, kind):
+    from digitalmodel.subsea.riser_study.plotting import render_artifact, render_table, row
+
+    def export(value):
+        if kind == "table":
+            render_table(tmp_path, "checks", [{"utilisation": value}], title="Checks")
+        else:
+            rows = [row("U1", "R08-W1-SCR", "static", 0, value, "m", "-", "synthetic")]
+            render_artifact(tmp_path, "U1", rows, title="U1", x_title="x", y_title="U")
+
+    export(1.2)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    with monkeypatch.context() as patch:
+        _refuse_csv_replace(patch)
+        with pytest.raises(PermissionError):
+            export(0.8)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+    assert b"1.2" in b"".join(before.values())
+    export(0.8)  # once the reader closes, both files update together
+    assert all(b"0.8" in p.read_bytes() for p in tmp_path.iterdir())
+
+
+def test_failed_first_export_leaves_no_partial_pair(tmp_path, monkeypatch):
+    from digitalmodel.subsea.riser_study.plotting import _write_pair
+
+    real_replace = Path.replace
+
+    def replace(self, target):
+        if Path(target).suffix == ".csv":
+            raise PermissionError("locked")
+        return real_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", replace)
+    with pytest.raises(PermissionError):
+        _write_pair(tmp_path, [{"u": 1.0}], "t.csv", "t.md", b"x\n")
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_buoyancy_includes_both_segment_ends(tmp_path, geometry, monkeypatch):
     from digitalmodel.subsea.riser_study.riser_configuration_plot import build_configuration
     from digitalmodel.riser_configuration_screen.static import lazy_wave_offsets
