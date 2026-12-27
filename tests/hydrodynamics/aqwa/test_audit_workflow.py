@@ -186,6 +186,19 @@ def test_dat_lis_mismatch(tmp_path):
         module._process_case(dataset, config)
 
 
+@pytest.mark.parametrize("lis_structure,error", [(2, "no FDR2 block"), (1, "Frequency grids")])
+def test_dat_lis_missing_structure(tmp_path, monkeypatch, lis_structure, error):
+    # AQWA 2025 R1, Chapter 10: FDR1 is structure 1's grid; LIS grid is 0.2, 0.5, 0.8.
+    module, dataset, config = case(tmp_path)
+    parse = module.lis_parser.parse_lis_file
+    monkeypatch.setattr(module.lis_parser, "parse_lis_file",
+                        lambda path: {**parse(path), "structure": lis_structure})
+    with dataset["manifest"][0]["dat"].open("a") as stream:
+        stream.write("\nDECK 6\nFDR1\n      FREQ    1    3       0.3       0.6       0.9\n")
+    with pytest.raises(ValueError, match=error):
+        module._process_case(dataset, config)
+
+
 @pytest.mark.parametrize("field", ["fluid_density", "wave_amplitude"])
 def test_boolean_physical_input(tmp_path, field):
     module, dataset, config = case(tmp_path)

@@ -639,6 +639,13 @@ class AqwaDATFiles:
                 continue
             tokens = line.split()
             if line[6:10].upper() == keyword and len(line) >= 80:
+                # AQWA 2025 R1, 11.3.1 and 11.6.1: columns 11-15 are unused and
+                # the row number is I5 in columns 16-20.
+                if line[10:15].strip() or not line[15:20].strip().isdigit():
+                    raise ValueError(
+                        f"{keyword} row number must be in columns 16-20 with "
+                        f"columns 11-15 blank: {line!r}"
+                    )
                 tokens = [keyword, line[15:20]] + [line[i:i+10] for i in range(20, 80, 10)]
             if not tokens or tokens[0].upper() != keyword:
                 continue
@@ -682,7 +689,11 @@ class AqwaDATFiles:
             stripped = line.strip()
             if not stripped or stripped.startswith("*"):
                 continue
-            # AQWA 7.3: the node and mass may fill both adjacent fields.
+            # AQWA 2025 R1, 7.3: columns 16-20 hold the material group number
+            # (I5) and columns 21-30 the first property, which is the mass for
+            # a PMAS element. get_dc_03_body writes its "node" value into the
+            # group field; a 5-digit group and a 10-character mass may then
+            # touch, so a space is inserted before the mass field.
             if (len(line.rstrip()) == 30 and line[:4].isspace()
                     and line[4:6].strip().isdigit() and line[6:15].isspace()
                     and line[15:20].strip().isdigit()):

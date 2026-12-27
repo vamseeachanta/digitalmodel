@@ -151,6 +151,22 @@ def test_deck7_matrix_types(tmp_path):
     assert result.added_mass_matrix.matrix[2, 2] == 3000
 
 
+@pytest.mark.parametrize("card", ["FIDP", "FIAM", "LSTF"])
+def test_deck7_row_outside_columns_16_20(card):
+    # AQWA 2025 R1, 11.3.1 and 11.6.1: row number I5 in columns 16-20.
+    record = f"      {card}    3     " + "".join(f"{x:10.1f}" for x in [0, 0, 300, 0, 0, 0])
+    with pytest.raises(ValueError, match="columns 16-20"):
+        AqwaDATFiles()._parse_deck7([record], card)
+
+
+def test_deck7_writer_layout_reads_back():
+    data = {"raw": {"added_damping": {"rxx": 4e6, "ryy": 5e6}}, "element_type": "FIDP"}
+    lines = AqwaDATFiles().get_dc_07_body({}, {"data": data})
+    assert all(line[10:15].isspace() and line[15:20].strip().isdigit() for line in lines)
+    matrix = AqwaDATFiles()._parse_deck7(lines).matrix
+    assert (matrix[3, 3], matrix[4, 4]) == (4e6, 5e6)
+
+
 def test_inactive_ldrg(tmp_path):
     path = tmp_path / "options.dat"
     path.write_text("DECK 0\n* OPTIONS LDRG END\nOPTIONS END\n")

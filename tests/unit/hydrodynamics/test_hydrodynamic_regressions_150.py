@@ -70,6 +70,19 @@ def test_coarse_band():
         WaveSpectra().jonswap(4, 10, 5, 0.02, 2 * math.pi / 10, 5)
 
 
+def test_coarse_samples_of_wide_band():
+    # 20 points over 0.02-8 rad/s sample 38.9% of the m0 for Tp = 10 s;
+    # the band itself holds almost all of it.
+    with pytest.raises(SpectrumBandCoverageError, match="grid samples .* 38.9%"):
+        WaveSpectra().jonswap(4, 10, 5, 0.02, 8, 20)
+
+
+@pytest.mark.parametrize("hs", [True, np.bool_(True), np.timedelta64(4)])
+def test_non_real_height(hs):
+    with pytest.raises(TypeError):
+        WaveSpectra().jonswap(hs, 10)
+
+
 @pytest.mark.parametrize("omega,density", [
     ([], []), ([0.6], [3]), ([0.6, 0.6], [3, 3]), ([1, 2], [1]),
     ([1, 2], np.ma.array([1, 2], mask=[True, False])),

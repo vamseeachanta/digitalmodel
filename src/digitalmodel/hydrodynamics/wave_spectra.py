@@ -7,6 +7,8 @@ JONSWAP, Pierson-Moskowitz, Bretschneider, and ISSC spectra.
 import math
 import numpy as np
 from typing import Tuple, Optional, Dict
+from digitalmodel.common.validate import finite_values, non_negative, non_negative_values, positive
+
 from .models import WaveParameters, WaveSpectrumType
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -146,6 +148,7 @@ class WaveSpectra:
     def _check_band_coverage(
         self,
         frequencies: np.ndarray,
+        spectrum: np.ndarray,
         tp: float,
         raw_shape,
     ) -> None:
@@ -154,10 +157,16 @@ class WaveSpectra:
         Rescaling the energy in an arbitrary band to the full Hs moves the sea
         state to the wrong frequencies. The band must contain the peak frequency
         and at least MIN_BAND_ENERGY_FRACTION of the full-band m0, evaluated on a
-        reference band of 0 to 50 x omega_p.
+        reference band of 0 to 50 x omega_p. Both the band itself (resolved on
+        the reference grid) and the energy the caller's grid actually samples
+        must meet the fraction: a wide band sampled too coarsely to resolve the
+        peak is refused before it is rescaled to Hs.
         """
-        if not (np.isfinite(tp) and tp > 0.0):
-            raise ValueError(f"Peak period tp must be finite and positive, got {tp!r}")
+        # Domain: tp a finite positive real scalar; frequencies finite and
+        # spectrum finite and non-negative arrays of the same shape.
+        tp = positive("Peak period tp", tp)
+        frequencies = finite_values("frequencies", frequencies)
+        spectrum = non_negative_values("spectrum", spectrum)
         omega_p = 2 * np.pi / tp
         f_lo, f_hi = float(np.min(frequencies)), float(np.max(frequencies))
         if not (f_lo <= omega_p <= f_hi):
@@ -173,15 +182,17 @@ class WaveSpectra:
         interior = reference[(reference > f_lo) & (reference < f_hi)]
         band = np.concatenate(([f_lo], interior, [f_hi]))
         band_m0 = self.spectral_moment(band, raw_shape(band), n=0)
+        sampled_m0 = self.spectral_moment(frequencies, spectrum, n=0)
         if not (full_m0 > 0.0):
             return  # zero-energy sea state; handled by the normalisation
-        fraction = band_m0 / full_m0
-        if not fraction >= MIN_BAND_ENERGY_FRACTION:
-            raise SpectrumBandCoverageError(
-                f"The sampled frequency band [{f_lo:.4g}, {f_hi:.4g}] rad/s holds {fraction:.1%} "
-                f"of the spectrum m0 for Tp = {tp} s; at least "
-                f"{MIN_BAND_ENERGY_FRACTION:.0%} is required before rescaling to Hs"
-            )
+        for label, m0 in (("frequency band", band_m0), ("grid samples", sampled_m0)):
+            fraction = m0 / full_m0
+            if not fraction >= MIN_BAND_ENERGY_FRACTION:
+                raise SpectrumBandCoverageError(
+                    f"The {label} [{f_lo:.4g}, {f_hi:.4g}] rad/s holds {fraction:.1%} "
+                    f"of the spectrum m0 for Tp = {tp} s; at least "
+                    f"{MIN_BAND_ENERGY_FRACTION:.0%} is required before rescaling to Hs"
+                )
 
     def _normalize_to_significant_height(
         self,
@@ -200,9 +211,11 @@ class WaveSpectra:
         frequency) are given, the sampled band is first checked to contain the
         peak and the required share of the full-band energy (HY-02).
         """
+        # Domain: hs a finite non-negative real scalar (0 is a calm sea).
+        hs = non_negative("Significant height hs", hs)
         target_m0 = hs**2 / 16.0
         if raw_shape is not None and tp is not None and target_m0 > 0.0:
-            self._check_band_coverage(frequencies, tp, raw_shape)
+            self._check_band_coverage(frequencies, spectrum, tp, raw_shape)
         if target_m0 <= 0.0:
             return np.zeros_like(spectrum)
 

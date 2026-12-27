@@ -214,6 +214,15 @@ class ViscousDampingDetermination(AqwaRAOs):
             frequencies = lis_basic["frequencies"]
             structure = lis_basic.get("structure", 1)
             dat_grid = inspection.frequency_grids.get(structure)
+            # AQWA 2025 R1, Chapter 10: FDRn holds structure n's grid. Inline
+            # grids for other structures only cannot confirm the LIS grid.
+            if dat_grid is None and any(
+                grid.frequencies for grid in inspection.frequency_grids.values()
+            ):
+                raise ValueError(
+                    f"Frequency grids: DAT deck 6 defines no FDR{structure} block "
+                    f"for LIS structure {structure}"
+                )
             if dat_grid and dat_grid.frequencies:
                 self._validate_frequency_alignment(frequencies, dat_grid.as_array())
             declared_units = config.get("context", {}).get("rao_units", {})
