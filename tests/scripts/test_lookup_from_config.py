@@ -1,0 +1,159 @@
+"""End-to-end checks against hand cases in tests/contracts/mcp_ported_functions.yaml."""
+
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+
+from digitalmodel.lookup import lookup, read_csv
+from scripts.reusable import lookup_from_config as builder
+
+EXAMPLES = Path(__file__).resolve().parents[2] / "examples/lookup"
+SEISMIC = EXAMPLES / "seismic_force.yaml"
+STRESS = EXAMPLES / "plane_stress.yaml"
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_seismic_case_boundary_dry_and_repeat(tmp_path):
+    out = tmp_path / "lookup"
+    args = [str(SEISMIC), "--out", str(out)]
+    assert builder.main(args + ["--dry"]) == 0
+    assert not out.exists()
+    assert builder.main(args) == 0
+    table = read_csv(out / "table.csv")
+    assert len(table) == 121
+    assert table.meta["units"]["fp_kn"] == "kN"
+    assert table.fixed["h_m"] == 10
+    # ASCE 7-16 Eq. 13.3-1, 0.4 * 2.5 * 100 / (6 / 1.5) * (1 + 2 * 5 / 10).
+    assert lookup(table, {"wp_kn": 100, "z_m": 5}).values["fp_kn"] == 50
+    boundary = lookup(table, {"wp_kn": 100, "z_m": 3.5})
+    assert not boundary.trusted and boundary.flag_boundary == ["governing"]
+    probes = read(out / "probes.json")
+    assert any(
+        p["point"] == {"wp_kn": 100, "z_m": 3.5} and p["flag_boundary"] == ["governing"]
+        for p in probes
+    )
+    summary = read(out / "summary.json")
+    assert summary["interpolation"]["flag_changes"] == 21
+    assert summary["interpolation"]["probes"] == 320
+    assert (out / "chart.png").read_bytes().startswith(b"\x89PNG")
+    for name, digest in summary["sha256"].items():
+        assert hashlib.sha256((out / name).read_bytes()).hexdigest() == digest
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+    assert builder.main(args) == 0
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+
+
+def test_three_axes_and_independent_midpoint_error(tmp_path):
+    out = tmp_path / "stress"
+    assert builder.main([str(STRESS), "--out", str(out)]) == 0
+    table = read_csv(out / "table.csv")
+    assert len(table) == 405
+    # Strength of Materials Sec. 12.3, centre 50 + radius sqrt(30**2 + 40**2).
+    point = {"sigma_x_mpa": 80, "sigma_y_mpa": 20, "tau_xy_mpa": 40}
+    assert lookup(table, point).values["sigma_1_mpa"] == 100
+    mid = dict(point, tau_xy_mpa=42.5)
+    probes = read(out / "probes.json")
+    probe = next(p for p in probes if p["point"] == mid)
+    exact = 50 + (30**2 + 42.5**2) ** 0.5
+    linear = (100 + 50 + (30**2 + 45**2) ** 0.5) / 2
+    assert probe["direct"]["sigma_1_mpa"] == pytest.approx(exact)
+    assert probe["abs_error"] == pytest.approx(linear - exact)
+    stats = table.meta["interpolation"]
+    assert stats["probes"] == len(probes) == 1300
+    assert stats["nonlinear"] == sum(p["nonlinear"] for p in probes) > 0
+    assert stats["max_abs_error_within_regime"] == max(p["abs_error"] for p in probes)
+    assert stats["max_abs_error_within_regime"] <= table.meta["limits"]["max_abs_error"]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("wp_kn: kN", "wp_kn: ''", "wp_kn"),
+        ("sds: 1.0", "sds: .nan", "sds"),
+        ("min: 0", "min: false", "z_m"),
+        ("count: 11", "count: 1", "count"),
+        ("max_cells: 150", "max_cells: 100", "max_cells"),
+        (
+            "max_cells: 150",
+            "max_cells: 150, valid_max: 10",
+            "outside the declared valid range",
+        ),
+        ("ip: 1.5", "ip: 2", "ip"),
+        ("ip: 1.5", "ip: 1, ip: 1.5", "unique"),
+        ("ip: 1.5, ", "", "ip"),
+        ("[governing]", "[missing]", "missing"),
+        (
+            "digitalmodel.structural.equipment_support.nonstructural_seismic_force",
+            "os.system",
+            "digitalmodel",
+        ),
+        ("nonstructural_seismic_force", "unknown", "contracts"),
+        ("sds: 1.0", "sds: !!python/name:builtins.print ''", "constructor"),
+    ],
+)
+def test_bad_config_writes_nothing(tmp_path, capsys, old, new, message):
+    config = tmp_path / "bad.yaml"
+    config.write_text(
+        SEISMIC.read_text(encoding="utf-8").replace(old, new), encoding="utf-8"
+    )
+    out = tmp_path / "out"
+    with pytest.raises(SystemExit) as error:
+        builder.main([str(config), "--out", str(out)])
+    assert error.value.code != 0
+    assert message in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_error_limit_failure_preserves_destination(tmp_path, capsys):
+    cfg = yaml.safe_load(STRESS.read_text(encoding="utf-8"))
+    cfg["limits"]["max_abs_error"] = 0
+    path = tmp_path / "strict.yaml"
+    path.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    out = tmp_path / "result"
+    out.mkdir()
+    old = out / "table.csv"
+    old.write_bytes(b"original")
+    with pytest.raises(SystemExit):
+        builder.main([str(path), "--out", str(out)])
+    assert "exceeds max_abs_error" in capsys.readouterr().err
+    assert list(out.iterdir()) == [old] and old.read_bytes() == b"original"
+
+
+def test_scalar_return_and_explicit_fixed_inputs():
+    # Hyperbolic decline, hand case in tests/contracts/mcp_ported_functions.yaml.
+    cfg = {
+        "function": "digitalmodel.production_engineering.marginal_well_economics.monthly_rate",
+        "source": "Synthetic production decline at one year",
+        "axes": {
+            "initial_rate": {"min": 500, "max": 1000, "count": 2},
+            "decline_rate_per_yr": {"min": 0.39, "max": 0.4, "count": 2},
+        },
+        "fixed": {"b_factor": 0.5, "month": 12},
+        "output": "value",
+        "flags": [],
+        "units": {
+            "initial_rate": "bopd",
+            "decline_rate_per_yr": "1/yr",
+            "b_factor": "-",
+            "month": "months",
+            "value": "bopd",
+        },
+        "limits": {"max_cells": 4, "nonlinear_abs": 0.001, "max_abs_error": 0.1},
+    }
+    table, _ = builder.build(cfg)
+    assert table.row_at((1, 1))["value"] == pytest.approx(1000 / 1.44)
+
+
+def test_refuse_unrelated_files(tmp_path):
+    sentinel = tmp_path / "chart.png"
+    sentinel.write_bytes(b"original")
+    with pytest.raises(SystemExit):
+        builder.main([str(SEISMIC), "--out", str(tmp_path)])
+    assert list(tmp_path.iterdir()) == [sentinel]
+    assert sentinel.read_bytes() == b"original"
