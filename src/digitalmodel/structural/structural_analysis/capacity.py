@@ -70,6 +70,14 @@ class MemberCapacityChecker:
         Returns:
             CapacityResult
         """
+        axial_force = _v.non_negative("axial_force", axial_force)
+        area_gross = _v.positive("area_gross", area_gross)
+        area_net = _v.positive("area_net", area_net)
+        if area_net > area_gross:
+            raise ValueError("area_net cannot exceed area_gross")
+        gamma_m0 = _v.positive("gamma_m0", gamma_m0)
+        gamma_m2 = _v.positive("gamma_m2", gamma_m2)
+
         # Plastic capacity
         N_pl = area_gross * self.material.yield_strength / gamma_m0
 

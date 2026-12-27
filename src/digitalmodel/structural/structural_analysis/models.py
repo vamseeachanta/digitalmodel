@@ -5,7 +5,7 @@ Defines data structures for stress states, material properties,
 geometry, and analysis results.
 
 Material grades follow IACS UR W11 (marine hull steels: Grade A / AH36 / EH40)
-and EN 10025-2 (structural steels: S275 / S355 / S420).
+and EN 10025-2 (structural steels: S275 / S355) and EN 10025-3 (S420N, up to 16 mm).
 """
 
 import math
@@ -25,6 +25,10 @@ class StressState:
     tau_xy: float = 0.0     # Shear stress xy (MPa)
     tau_xz: float = 0.0     # Shear stress xz (MPa)
     tau_yz: float = 0.0     # Shear stress yz (MPa)
+
+    def __post_init__(self):
+        for name in ("sigma_x", "sigma_y", "sigma_z", "tau_xy", "tau_xz", "tau_yz"):
+            setattr(self, name, _v.finite(name, getattr(self, name)))
 
     def von_mises(self) -> float:
         """Calculate Von Mises equivalent stress."""
@@ -101,7 +105,7 @@ STEEL_S420 = MaterialProperties(
     youngs_modulus=210000,
     poissons_ratio=0.3,
     density=7850,
-    name="S420"
+    name="S420N (EN 10025-3, t <= 16 mm)"
 )
 
 
@@ -163,7 +167,8 @@ class PlateGeometry:
     def __post_init__(self) -> None:
         # Real, finite and > 0 mm; bool, None, text and complex are refused (#6739).
         for field_name in ("length", "width", "thickness"):
-            _v.positive(f"plate {field_name} (mm)", getattr(self, field_name))
+            value = _v.positive(f"plate {field_name} (mm)", getattr(self, field_name))
+            setattr(self, field_name, value)
 
 
 @dataclass

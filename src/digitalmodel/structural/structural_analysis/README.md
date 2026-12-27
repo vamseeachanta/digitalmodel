@@ -153,7 +153,7 @@ print(f"Governing: {result.governing_mode}")
 |-------|-------------|----------------|---------|-------------|
 | **S275** | 275 | 430 | 210000 | General structures |
 | **S355** | 355 | 510 | 210000 | Offshore platforms |
-| **S420** | 420 | 520 | 210000 | High-strength applications |
+| **S420** | 420 | 520 | 210000 | S420N, EN 10025-3, up to 16 mm |
 
 ## Standards Compliance
 

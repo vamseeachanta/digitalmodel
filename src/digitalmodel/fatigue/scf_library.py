@@ -291,9 +291,15 @@ def _check_efthymiou_ty_inputs(
     for name in ("D", "T", "d", "t", "theta"):
         _v.positive(name, getattr(geom, name))
     _v.non_negative("L", geom.L)  # 0 selects 2.5*D
+    return _check_ty_ratios(geom.beta, geom.gamma, geom.tau, geom.alpha, geom.theta)
+
+
+def _check_ty_ratios(beta, gamma, tau, alpha, theta):
+    """Validate dimensionless T/Y inputs for both component and joint checks."""
     checked = []
+    ratios = dict(beta=beta, gamma=gamma, tau=tau, alpha=alpha, theta=theta)
     for name, (lo, hi) in _EFTHYMIOU_VALIDITY.items():
-        value = getattr(geom, name)
+        value = _v.finite(name, ratios[name])
         if not _within_box(value, lo, hi):
             shown = f"{value:.4g}"
             if shown in (f"{lo:g}", f"{hi:g}"):  # just outside: show it all

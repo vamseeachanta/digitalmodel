@@ -88,15 +88,15 @@ def test_refuses_bad_loads(kw):
 
 
 @pytest.mark.parametrize(
-    "panel",
-    [
-        replace(PANEL, plate_thickness=True),
-        replace(PANEL, stiffener=replace(TEE, web_height=np.bool_(True))),
-        replace(PANEL, stiffener=replace(TEE, flange_thickness=True)),
-    ],
+    "field,value",
+    [("plate_thickness", True), ("web_height", np.bool_(True)), ("flange_thickness", True)],
 )
-def test_refuses_boolean_geometry(panel):
+def test_refuses_boolean_geometry(field, value):
     with pytest.raises((TypeError, ValueError)):
+        if field == "plate_thickness":
+            panel = replace(PANEL, plate_thickness=value)
+        else:
+            panel = replace(PANEL, stiffener=replace(TEE, **{field: value}))
         abs_panel_check(panel, STEEL_GRADE_A, compression_mpa=100, shear_mpa=0)
 
 

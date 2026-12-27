@@ -14,15 +14,26 @@ from typing import Annotated, Literal
 
 import numpy as np
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 from digitalmodel.fatigue.damage import miner_damage
 from digitalmodel.fatigue.rainflow import rainflow_count
 from digitalmodel.fatigue.sn_curves import get_sn_curve
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite
 
-Positive = Annotated[float, Field(gt=0, strict=True)]
-Nonnegative = Annotated[float, Field(ge=0, strict=True)]
+
+def _scalar(value):
+    try:
+        return finite("load input", value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+Scalar = Annotated[float, Field(strict=True), BeforeValidator(_scalar)]
+
+Positive = Annotated[float, Field(gt=0, strict=True), BeforeValidator(_scalar)]
+Nonnegative = Annotated[float, Field(ge=0, strict=True), BeforeValidator(_scalar)]
 CurveName = Literal["B1", "B2", "C", "C1", "C2", "D", "E", "F", "F1",
                     "F3", "G", "W1", "W2", "W3"]
 
@@ -30,6 +41,14 @@ CurveName = Literal["B1", "B2", "C", "C1", "C2", "D", "E", "F", "F1",
 class _Input(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False,
                               str_strip_whitespace=True)
+
+    @field_validator("stress_ranges_mpa", "cycle_counts", "stress_history_mpa",
+                     "load_cases", mode="before", check_fields=False)
+    @classmethod
+    def ordered(cls, value):
+        if isinstance(value, (set, frozenset)):
+            raise ValueError("load inputs must be ordered")
+        return value
 
 
 class HistogramCase(_Input):
@@ -53,7 +72,7 @@ class HistoryCase(_Input):
 
     name: str = Field(min_length=1)
     kind: Literal["history"]
-    stress_history_mpa: list[Annotated[float, Field(strict=True)]] = Field(min_length=2)
+    stress_history_mpa: list[Scalar] = Field(min_length=2)
 
 
 class AssessmentInput(_Input):
@@ -69,7 +88,7 @@ class AssessmentInput(_Input):
     environment: Literal["air", "seawater_cp", "free_corrosion"] = "air"
     block_years: Positive
     design_years: Positive
-    design_fatigue_factor: Annotated[float, Field(ge=1, strict=True)] = 1.0
+    design_fatigue_factor: Annotated[float, Field(ge=1, strict=True), BeforeValidator(_scalar)] = 1.0
     load_cases: list[Annotated[HistogramCase | HistoryCase,
                                Field(discriminator="kind")]] = Field(min_length=1)
 

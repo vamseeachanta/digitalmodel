@@ -106,7 +106,7 @@ def calculate_stress(sigma_x, sigma_y, sigma_z, tau_xy, tau_xz, tau_yz, material
 @click.option('--length', type=float, required=True, help='Plate length a (mm)')
 @click.option('--width', type=float, required=True, help='Plate width b (mm)')
 @click.option('--thickness', type=float, required=True, help='Plate thickness t (mm)')
-@click.option('--sigma-x', type=float, required=True, help='Compressive stress (MPa)')
+@click.option('--sigma-x', type=click.FloatRange(min=0), required=True, help='Compressive stress (MPa)')
 @click.option('--sigma-y', type=float, default=0.0,
               help='Transverse stress (MPa); not evaluated: a nonzero value gives status NOT ESTABLISHED')
 @click.option('--tau', type=float, default=0.0, help='Shear stress (MPa)')
@@ -226,7 +226,7 @@ def check_column_buckling(axial_force, area, i_min, l_eff, curve, material, gamm
 @click.option('--tension', is_flag=True, help='Check tension capacity')
 @click.option('--axial-force', type=float, required=True, help='Axial force (N)')
 @click.option('--area-gross', type=float, required=True, help='Gross area (mm²)')
-@click.option('--area-net', type=float, help='Net area at connections (mm²)')
+@click.option('--area-net', type=click.FloatRange(min=0, min_open=True), help='Net area at connections (mm²)')
 @click.option('--material', type=click.Choice(['S275', 'S355', 'S420']), default='S355')
 @click.option('--output', '-o', type=click.Path(), help='Output file (JSON)')
 def check_capacity(tension, axial_force, area_gross, area_net, material, output):
@@ -236,7 +236,7 @@ def check_capacity(tension, axial_force, area_gross, area_net, material, output)
     checker = MemberCapacityChecker(mat)
 
     if tension:
-        if not area_net:
+        if area_net is None:
             area_net = area_gross  # Assume no holes if not specified
 
         result = checker.check_tension_member(axial_force, area_gross, area_net)

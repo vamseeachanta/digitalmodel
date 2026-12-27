@@ -252,10 +252,8 @@ class PipeStressAnalyzer:
         """
         Calculate pressure-induced stresses in pipe
 
-        Thin-wall hoop stress on the inner radius,
-        sigma_h = (p_i - p_o) * r_i / t; radial stress -p_i (inner surface);
-        closed-end axial stress (p_i - p_o) * r_i^2 / (r_o^2 - r_i^2).
-        No standard is stated in source for this variant.
+        Closed-end Lamé stresses at the bore. The radial stress is fixed
+        by the pressure boundary and radial + hoop = 2 * axial pressure.
 
         Args:
             internal_pressure: Internal pressure (Pa)
@@ -275,19 +273,13 @@ class PipeStressAnalyzer:
         # Geometric properties
         ro = self.geometry.outer_diameter / 2
         ri = self.geometry.inner_diameter / 2
-        t = self.geometry.wall_thickness
-
-        # Pressure difference
-        pressure_diff = internal_pressure - external_pressure
-
-        # Circumferential stress (hoop stress)
-        sigma_circumferential = (pressure_diff * ri) / t
-
-        # Radial stress (at inner surface)
+        # Superpose differential pressure on hydrostatic compression.
+        sigma_axial_pressure = (
+            (internal_pressure - external_pressure) * ri**2 / (ro**2 - ri**2)
+            - external_pressure
+        )
         sigma_radial = -internal_pressure
-
-        # Axial stress due to pressure (closed end condition)
-        sigma_axial_pressure = (pressure_diff * ri**2) / (ro**2 - ri**2)
+        sigma_circumferential = 2 * sigma_axial_pressure - sigma_radial
 
         return {
             'radial': sigma_radial,
@@ -331,37 +323,16 @@ class PipeStressAnalyzer:
     def calculate_combined_stress(self, loading: LoadingCondition,
                                   fibre: Optional[float] = None) -> Dict[str, float]:
         """
-        Calculate combined stress at the outer fibre with signed stress M*ro/I.
-        With a single fibre, reversing the bending moment evaluates the
-        opposite fibre.
-
-        By default both outer fibres (+ro and -ro, bending stress +M*ro/I and
-        -M*ro/I) are evaluated and the one with the larger Von Mises stress
-        governs; on a tie (within rel_tol=1e-9) the +ro fibre is reported.
-        Pass ``fibre=1`` or ``fibre=-1`` for a single-fibre result.
-
-        Args:
-            loading: Loading conditions; each value a finite real scalar
-            fibre: None (governing fibre), 1 (+ro) or -1 (-ro)
-
-        Returns:
-            Dictionary containing the stress components, Von Mises stress,
-            allowable and safety factor of the reported fibre, its signed
-            bending stress ('bending', Pa) and its position ('fibre', 1.0 for
-            +ro, -1.0 for -ro).
+        Check both wall surfaces under closed-end pressure, axial force,
+        bending and torque. Report the largest von Mises stress in Pa with
+        its radius in m. Pass fibre=1 or -1 to sample just the specified
+        outer fibre. By default check both sides and prefer +1 on a tie.
         """
         loading.validate()
-        if fibre is None:
-            plus = self.calculate_combined_stress(loading, fibre=1)
-            minus = self.calculate_combined_stress(loading, fibre=-1)
-            if (minus['von_mises'] > plus['von_mises'] and
-                    not math.isclose(minus['von_mises'], plus['von_mises'],
-                                     rel_tol=1e-9)):
-                return minus
-            return plus
-        sign = finite("fibre", fibre)
-        if sign not in (1.0, -1.0):
-            raise ValueError(f"fibre must be None, 1 or -1, got {fibre!r}")
+        if fibre is not None:
+            fibre = finite("fibre", fibre)
+            if fibre not in (1.0, -1.0):
+                raise ValueError(f"fibre must be None, 1 or -1, got {fibre!r}")
 
         # Pressure stresses
         pressure_stresses = self.calculate_pressure_stresses(
@@ -371,35 +342,31 @@ class PipeStressAnalyzer:
         # Axial stress from force
         axial_stress_force = self.calculate_axial_stress(loading.axial_force)
 
-        # Bending stress at the selected outer fibre
-        bending_stress = sign * self.calculate_bending_stress(loading.bending_moment, "outer")
+        pressure_axial = pressure_stresses["axial_pressure"]
+        polar_inertia = 2 * self.geometry.moment_of_inertia
+        allowable = self.calculate_allowable_stress()
 
-        # Total stresses
-        sigma_radial = pressure_stresses['radial']
-        sigma_circumferential = pressure_stresses['circumferential']
-        sigma_axial = (pressure_stresses['axial_pressure'] +
-                      axial_stress_force + bending_stress)
+        def surface(sign, location, diameter, pressure):
+            radius = diameter / 2
+            radial = -pressure
+            hoop = 2 * pressure_axial - radial
+            bending = sign * self.calculate_bending_stress(loading.bending_moment, location)
+            axial = pressure_axial + axial_stress_force + bending
+            shear = float(loading.torque) * radius / polar_inertia
+            vm = calculate_vm_stress(axial, hoop, radial, tau_xy=shear)
+            return {
+                "radial": radial, "circumferential": hoop, "axial": axial,
+                "bending": bending, "torsional_shear": shear, "radius": radius,
+                "fibre": sign, "von_mises": vm, "allowable": allowable,
+                "safety_factor": allowable / vm if vm > 0 else float("inf"),
+            }
 
-        # Create stress state
-        stress_state = StressState(
-            sigma_x=sigma_axial,
-            sigma_y=sigma_circumferential,
-            sigma_z=sigma_radial
-        )
-
-        # Von Mises stress
-        vm_stress = VonMisesStressCalculator.calculate_from_stress_state(stress_state)
-
-        return {
-            'radial': sigma_radial,
-            'circumferential': sigma_circumferential,
-            'axial': sigma_axial,
-            'bending': bending_stress,
-            'fibre': sign,
-            'von_mises': vm_stress,
-            'allowable': self.calculate_allowable_stress(),
-            'safety_factor': self.calculate_allowable_stress() / vm_stress if vm_stress > 0 else float('inf')
-        }
+        outer = ("outer", self.geometry.outer_diameter, loading.external_pressure)
+        if fibre is not None:
+            return surface(fibre, *outer)
+        inner = ("inner", self.geometry.inner_diameter, loading.internal_pressure)
+        results = (surface(sign, *wall) for sign in (1.0, -1.0) for wall in (outer, inner))
+        return max(results, key=lambda result: result["von_mises"])
 
     @staticmethod
     def _moment_magnitude(bending_moment: float) -> float:

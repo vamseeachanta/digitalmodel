@@ -23,16 +23,14 @@ controlling buckling utilisation replacing a stress-based RSF):
 - **Level 2 (local metal loss)** -- a localized thinned patch;
   ``assess_plate_local_loss``. The patch is idealised as an isolated,
   simply-supported plate field of the patch dimensions at the reduced
-  thickness (see that function's docstring for the simplification and why it is
-  conservative).
+  thickness. The intact full plate must also pass.
 
 Key reported quantities (see :class:`MetalLossFFSResult`):
 
 - ``utilization``            -- buckling utilisation at the reduced thickness.
 - ``utilization_original``   -- buckling utilisation of the nominal section.
 - ``capacity_retained_frac`` -- fraction of buckling capacity retained
-  (see each assessment function for the exact definition; it is in ``(0, 1]``
-  for any non-negative loss and decreases monotonically with loss).
+  (see each assessment for the load basis).
 - ``max_acceptable_loss_mm`` -- the largest *metal loss* (excluding FCA) for
   which the section still passes (utilisation <= 1.0) at the given stress.
 - ``not_evaluated``          -- applied inputs the buckling check accepted but
@@ -50,6 +48,7 @@ Units are consistent with the rest of ``structural_analysis``: lengths/thickness
 in mm, stresses in MPa.
 """
 
+import math
 from dataclasses import dataclass, field
 from typing import Dict, Optional, Tuple
 
@@ -88,7 +87,7 @@ class MetalLossFFSResult:
     remaining_thickness_mm: float       # t_nominal - metal_loss - FCA
     utilization: float                  # at the reduced thickness
     utilization_original: float         # nominal (un-corroded) section
-    capacity_retained_frac: float       # in (0, 1] for loss >= 0
+    capacity_retained_frac: Optional[float]
     passes: bool
     mode: Optional[str] = None              # plate buckling mode
     governing_mode: Optional[str] = None    # panel governing mode
@@ -115,7 +114,8 @@ def _validate_buckling_inputs(geometry, material, sigma_x, sigma_y, tau, gamma_m
     # in_range refuses bool: a chained compare read False as nu = 0 (#6885 read).
     _v.in_range("poissons_ratio", material.poissons_ratio, -1, 0.5,
                 low_inclusive=False)
-    for name, value in (("sigma_x", sigma_x), ("sigma_y", sigma_y), ("tau", tau)):
+    _v.non_negative("sigma_x", sigma_x)
+    for name, value in (("sigma_y", sigma_y), ("tau", tau)):
         _v.finite(name, value)
     if isinstance(geometry, StiffenedPanelGeometry):
         stiffener = geometry.stiffener
@@ -136,10 +136,11 @@ def _validate_loss_inputs(t_nominal: float, metal_loss_mm: float, fca_mm: float)
     thickness (``t_nominal - metal_loss - fca``) is not strictly positive --
     a non-positive remaining wall is a perforation, not a buckling problem.
     """
-    for name, value in (("metal_loss_mm", metal_loss_mm), ("fca_mm", fca_mm)):
-        _v.non_negative(name, value)
-    t_rem = t_nominal - metal_loss_mm - fca_mm
-    if t_rem <= 0:
+    t_nominal = _v.positive("t_nominal", t_nominal)
+    loss = _v.non_negative("metal_loss_mm", metal_loss_mm)
+    allowance = _v.non_negative("fca_mm", fca_mm)
+    t_rem = t_nominal - (loss + allowance)
+    if t_rem <= math.ulp(t_nominal):
         raise ValueError(
             f"remaining thickness <= 0 (t_nominal={t_nominal}, "
             f"metal_loss={metal_loss_mm}, fca={fca_mm}); the wall is fully "
@@ -260,13 +261,9 @@ def assess_panel_uniform_loss(
     (plate-field, overall column, stiffener tripping) at the reduced plate
     thickness and reports the governing one.
 
-    For a panel the governing mode can switch as the plate thins (e.g.
-    plate-field -> tripping, because a thinner plate gives the stiffener less
-    rotational restraint). ``capacity_retained_frac`` is therefore defined as
-    the *allowable-load ratio* ``utilization_original / utilization`` (at fixed
-    applied stress this equals the governing-capacity ratio). It is robust to
-    mode switching and decreases monotonically with loss. ``details`` records
-    whether the governing mode changed vs nominal.
+    Retention compares limiting axial forces at constant applied shear to
+    axial stress ratio. Pure shear compares limiting shear stresses. With no
+    applied load there is no loading direction and the ratio is undefined.
     """
     _validate_buckling_inputs(panel, material, sigma_x, sigma_y, tau, gamma_m)
     t_nom = panel.plate_thickness
@@ -277,9 +274,37 @@ def assess_panel_uniform_loss(
     util0, crit0, gov_mode0, _ = _panel_eval(
         material, panel, t_nom, sigma_x, sigma_y, tau, gamma_m)
 
-    # Allowable-load ratio (governing-mode robust). util increases with loss,
-    # so this is in (0, 1] and monotonically decreasing.
-    capacity_retained = util0 / util if util > 0 else 1.0
+    capacity_retained = None
+    if sigma_x or tau:
+        sigma_x = float(sigma_x)
+        tau = float(tau)
+
+        def capacity(t):
+            # Recheck each mode at proportional load, including the quadratic
+            # shear term and the load-dependent restraint against tripping.
+            def passes(scale):
+                return _panel_eval(material, panel, t, sigma_x * scale, sigma_y,
+                                   tau * scale, gamma_m)[0] <= 1.0
+
+            # Yield bounds the plate resistance in both compression and shear.
+            lo = 0.0
+            hi = material.yield_strength / (gamma_m * max(sigma_x, abs(tau)))
+            for _ in range(48):
+                mid = (lo + hi) / 2
+                if passes(mid):
+                    lo = mid
+                else:
+                    hi = mid
+            if sigma_x:
+                st = panel.stiffener
+                area = (st.spacing * t + st.web_height * st.web_thickness
+                        + st.flange_width * st.flange_thickness)
+                return lo * sigma_x * area
+            return lo * abs(tau)
+
+        nominal = capacity(t_nom)
+        if nominal > 0:
+            capacity_retained = capacity(t_rem) / nominal
 
     max_loss = max_acceptable_loss(
         panel, material, sigma_x, sigma_y=sigma_y, tau=tau,
@@ -290,7 +315,7 @@ def assess_panel_uniform_loss(
         remaining_thickness_mm=t_rem,
         utilization=util,
         utilization_original=util0,
-        capacity_retained_frac=float(capacity_retained),
+        capacity_retained_frac=capacity_retained,
         passes=bool(within_limit(util, 1.0)),
         mode=None,
         governing_mode=gov_mode,
@@ -342,20 +367,21 @@ def max_acceptable_loss(
       (``["sigma_y"]`` for a plate with nonzero ``sigma_y``, #6739); the loss
       then covers only the evaluated inputs.
 
-    Utilisation is monotonically increasing in metal loss (thinner -> weaker),
-    so a simple bisection on the utilisation = 1 crossing is exact to ``tol_mm``.
+    The plate check is monotone. For panels, scan from the thin end to
+    bracket the last passing interval before refining its edge to tol_mm.
     """
     t_nom = geometry.plate_thickness if is_panel else geometry.thickness
     _validate_buckling_inputs(geometry, material, sigma_x, sigma_y, tau, gamma_m)
     _positive(tol_mm=tol_mm)
-    if not _v.non_negative("fca_mm", fca_mm) < t_nom:
+    fca_mm = _v.non_negative("fca_mm", fca_mm)
+    if fca_mm >= t_nom:
         raise ValueError(
             f"fca_mm must be finite and in [0, {t_nom})")
 
     evaluator = _panel_eval if is_panel else _plate_eval
 
     def util_at_loss(loss):
-        t = t_nom - loss - fca_mm
+        t = t_nom - (loss + fca_mm)
         u, _, _, _ = evaluator(material, geometry, t, sigma_x, sigma_y, tau, gamma_m)
         return u
 
@@ -368,7 +394,23 @@ def max_acceptable_loss(
     hi_limit = t_nom - fca_mm
     eps = min(tol_mm, hi_limit * 1e-6)
 
-    if util_at_loss(0.0) > 1.0:
+    lo, hi = 0.0, hi_limit - eps
+    if is_panel:
+        # A thinning panel can shed axial force faster than its resistance
+        # falls. Start at the plate-field limit, beyond which no mode can pass.
+        field = PlateGeometry(geometry.plate_length, geometry.stiffener.spacing, t_nom)
+        bound = max_acceptable_loss(field, material, sigma_x, sigma_y, tau,
+                                    gamma_m, fca_mm, tol_mm=tol_mm)
+        # Include the plate crossing itself even for a narrow passing band.
+        upper = bound["metal_loss_mm"]
+        hi = min(hi, upper + tol_mm)
+        for i in range(257):
+            lo = upper * (1 - i / 256)
+            if util_at_loss(lo) <= 1.0:
+                break
+            hi = lo
+
+    if util_at_loss(lo) > 1.0:
         return {
             "metal_loss_mm": 0.0,
             "metal_loss_pct": 0.0,
@@ -389,7 +431,6 @@ def max_acceptable_loss(
         }
 
     # Bisect for the utilisation = 1 crossing. lo passes, hi fails.
-    lo, hi = 0.0, hi_limit - eps
     while hi - lo > tol_mm:
         mid = 0.5 * (lo + hi)
         if util_at_loss(mid) <= 1.0:
@@ -430,31 +471,9 @@ def assess_plate_local_loss(
     the reduced thickness** ``t_rem = thickness - metal_loss - fca`` and run
     through the validated :class:`PlateBucklingAnalyzer`.
 
-    Documented simplification / why this is conservative
-    ----------------------------------------------------
-    Treating the patch as a stand-alone simply-supported plate ignores two
-    favourable effects of the surrounding *intact, thicker* plate:
-      1. in-plane load redistribution away from the soft (thinned) patch, and
-      2. the rotational/edge restraint the thicker surround provides to the
-         patch boundary.
-    Both raise the true buckling capacity, so the isolated-patch idealisation is
-    generally conservative for a patch embedded in a larger plate. It does *not*
-    capture the (un-conservative) case of a patch so large it approaches the
-    full panel -- for that, use the Level-1 uniform assessment, which this
-    function reduces to when the patch equals the full plate.
-
-    Reference frame for the reported numbers
-    ----------------------------------------
-    All three of ``utilization``, ``utilization_original`` and
-    ``capacity_retained_frac`` are for the *patch field* (so they form a
-    consistent set): ``utilization_original`` is the patch field at the nominal
-    thickness, ``utilization`` is the patch field at ``t_rem``, and
-    ``capacity_retained_frac = critical_stress(patch, t_rem) /
-    critical_stress(patch, t_nom)`` -- the fraction of the patch's intact local
-    buckling capacity it retains (in ``(0, 1]``, decreasing with loss). Note a
-    small patch can be *less* utilised than the wider full plate (a narrow field
-    buckles at a higher stress); the governing full-plate nominal utilisation is
-    recorded in ``details["full_plate_nominal_utilization"]`` for context.
+    Screen both the intact full plate and the reduced patch. The higher
+    utilisation governs. Retention compares patch critical stresses at the
+    two thicknesses. Edge restraint and redistribution are not established.
     """
     _validate_buckling_inputs(geometry, material, sigma_x, sigma_y, tau, gamma_m)
     _positive(patch_length_mm=patch_length_mm, patch_width_mm=patch_width_mm)
@@ -466,13 +485,13 @@ def assess_plate_local_loss(
     t_nom = geometry.thickness
     t_rem = _validate_loss_inputs(t_nom, metal_loss_mm, fca_mm)
 
-    patch = PlateGeometry(patch_length_mm, patch_width_mm, t_rem)
+    patch = PlateGeometry(patch_length_mm, patch_width_mm, t_nom)
     util, sigma_cr, mode, not_eval = _plate_eval(
         material, patch, t_rem, sigma_x, sigma_y, tau, gamma_m)
     # Reference: the same patch field, intact (nominal thickness).
     util0, sigma_cr0, _, _ = _plate_eval(
         material, patch, t_nom, sigma_x, sigma_y, tau, gamma_m)
-    # Context only: the governing full-plate nominal utilisation.
+    # The patch cannot provide restraint to a failing full plate.
     full_util0, _, _, _ = _plate_eval(
         material, geometry, t_nom, sigma_x, sigma_y, tau, gamma_m)
 
@@ -482,6 +501,12 @@ def assess_plate_local_loss(
     max_loss = max_acceptable_loss(
         patch, material, sigma_x, sigma_y=sigma_y, tau=tau,
         gamma_m=gamma_m, fca_mm=fca_mm, is_panel=False)
+
+    patch_util = util
+    util = max(util, full_util0)
+    util0 = max(util0, full_util0)
+    if not within_limit(full_util0, 1.0):
+        max_loss["metal_loss_mm"] = 0.0
 
     return MetalLossFFSResult(
         level=2,
@@ -503,11 +528,8 @@ def assess_plate_local_loss(
             "patch_width_mm": patch_width_mm,
             "full_plate_nominal_utilization": full_util0,
             "model": "isolated simply-supported plate field of patch size at t_rem",
-            "model_note": (
-                "Conservative for a patch embedded in thicker intact plate "
-                "(ignores load redistribution and edge restraint from the "
-                "surround)."
-            ),
+            "patch_utilization": patch_util,
+            "model_note": "Full plate and patch checked separately. Edge restraint not established.",
             "critical_stress_reduced_MPa": sigma_cr,
             "critical_stress_nominal_MPa": sigma_cr0,
             "standard": "DNV-RP-C201 (buckling) + ASME FFS-1-style screening",

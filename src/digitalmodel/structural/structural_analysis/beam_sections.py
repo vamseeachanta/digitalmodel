@@ -38,6 +38,7 @@ class Section:
     ix: float
     iy: float
     ixy: float = 0.0
+    top_contact: tuple[float, float] | None = None
 
     @property
     def s_top(self) -> float:
@@ -80,18 +81,20 @@ class Section:
         _check(spacing, thickness)
         if not isfinite(offset):
             raise ValueError("Plate offset must be finite")
-        width = spacing
+        width, thickness = float(spacing), float(thickness)
         if width_ratio is not None:
             _check(width_ratio)
-            width = min(width, width_ratio * thickness)
+            width = min(width, float(width_ratio) * thickness)
         left = (self.width - width) / 2 + offset
-        if left >= self.width or left + width <= 0:
+        start, end = self.top_contact or (0, self.width)
+        if left >= end or left + width <= start:
             raise ValueError("Plate must overlap the section")
         return _combine((self, 0, 0), (_rectangle(width, thickness), left, self.depth))
 
 
 def _rectangle(width: float, depth: float) -> Section:
     _check(width, depth)
+    width, depth = float(width), float(depth)
     area = width * depth
     return Section(
         width,
@@ -118,11 +121,15 @@ def _combine(*parts: tuple[Section, float, float]) -> Section:
         ix += s.ix + s.area * dy**2
         iy += s.iy + s.area * dx**2
         ixy += s.ixy + s.area * dx * dy
-    return Section(right - left, depth, area, cx - left, cy, ix, iy, ixy)
+    # Each built-up profile has one uppermost rectangle.
+    top, x, _ = max(parts, key=lambda p: p[2] + p[0].depth)
+    contact = (x - left, x - left + top.width)
+    return Section(right - left, depth, area, cx - left, cy, ix, iy, ixy, contact)
 
 
 def tee(width: float, depth: float, web: float, flange: float) -> Section:
     """Inverted T with overall width and depth, web and flange thicknesses."""
+    width, depth, web, flange = map(float, (width, depth, web, flange))
     _check(width - web)
     return _combine(
         (_rectangle(width, flange), 0, 0),
@@ -139,6 +146,9 @@ def plate_girder(
     top_thickness: float,
 ) -> Section:
     """Centered built-up girder. Measure clear web height between flanges."""
+    web_height, web, bottom_width, bottom_thickness, top_width, top_thickness = map(
+        float, (web_height, web, bottom_width, bottom_thickness, top_width, top_thickness)
+    )
     _check(bottom_width - web, top_width - web)
     return _combine(
         (_rectangle(bottom_width, bottom_thickness), -bottom_width / 2, 0),
@@ -153,11 +163,13 @@ def plate_girder(
 
 def wide_flange(width: float, depth: float, web: float, flange: float) -> Section:
     """W shape of overall width and depth with equal flanges."""
+    width, depth, web, flange = map(float, (width, depth, web, flange))
     return plate_girder(depth - 2 * flange, web, width, flange, width, flange)
 
 
 def angle(width: float, depth: float, thickness: float) -> Section:
     """L with outside leg dimensions and equal thickness."""
+    width, depth, thickness = map(float, (width, depth, thickness))
     _check(width - thickness)
     return _combine(
         (_rectangle(width, thickness), 0, 0),
@@ -167,6 +179,7 @@ def angle(width: float, depth: float, thickness: float) -> Section:
 
 def channel(width: float, depth: float, web: float, flange: float) -> Section:
     """C open to the right. Width includes the web."""
+    width, depth, web, flange = map(float, (width, depth, web, flange))
     _check(width - web)
     face = _rectangle(width, flange)
     return _combine(
@@ -178,6 +191,7 @@ def channel(width: float, depth: float, web: float, flange: float) -> Section:
 
 def box(width: float, depth: float, web: float, flange: float) -> Section:
     """Rectangular hollow section with side wall and face thicknesses."""
+    width, depth, web, flange = map(float, (width, depth, web, flange))
     _check(width - 2 * web)
     face = _rectangle(width, flange)
     wall = _rectangle(web, depth - 2 * flange)

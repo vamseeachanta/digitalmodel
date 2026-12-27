@@ -23,6 +23,8 @@ from typing import Literal, Sequence
 import numpy as np
 from scipy.linalg import solve_banded
 
+from digitalmodel.common.validate import finite
+
 
 @dataclass(frozen=True)
 class PointLoad:
@@ -71,7 +73,7 @@ class Span:
             self,
             "loads",
             tuple(
-                type(v)(*map(float, astuple(v)))
+                type(v)(*(finite("load component", x) for x in astuple(v)))
                 if isinstance(v, (PointLoad, Couple, LineLoad))
                 else v
                 for v in self.loads

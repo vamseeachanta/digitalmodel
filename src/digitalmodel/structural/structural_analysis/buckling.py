@@ -175,7 +175,7 @@ class PlateBucklingAnalyzer:
         Args:
             plate: Plate geometry
             sigma_x: Compressive stress in x (MPa, positive = compression);
-                real and finite
+                real, finite and nonnegative
             sigma_y: Transverse stress (MPa); real and finite; not evaluated
             tau: Shear stress (MPa); real and finite
             gamma_m: Material factor; real, finite and > 0
@@ -186,7 +186,7 @@ class PlateBucklingAnalyzer:
         Returns:
             BucklingResult with utilization and not_evaluated
         """
-        sigma_x = _v.finite("sigma_x", sigma_x)
+        sigma_x = _v.non_negative("sigma_x", sigma_x)
         sigma_y = _v.finite("sigma_y", sigma_y)
         tau = _v.finite("tau", tau)
         _require_gamma_m(gamma_m)
@@ -211,12 +211,14 @@ class PlateBucklingAnalyzer:
         util_tau = (tau / (tau_cr / gamma_m))**2 if tau_cr > 0 else 0
 
         total_util = util_x + util_tau
+        # Proportional loading reaches unity at a*factor + b*factor**2 = 1.
+        denominator = util_x + np.hypot(util_x, 2 * np.sqrt(util_tau))
 
         return BucklingResult(
             critical_stress=sigma_cr_x,
             applied_stress=sigma_x,
             utilization=total_util,
-            safety_factor=1 / total_util if total_util > 0 else float('inf'),
+            safety_factor=2 / denominator if denominator > 0 else float('inf'),
             mode="plate_buckling",
             passes=within_limit(total_util, 1.0),
             code_reference=DNV_RP_C201.label,
@@ -249,6 +251,8 @@ class ColumnBucklingAnalyzer:
         Returns:
             Critical load (N)
         """
+        I = _v.positive("I", I)
+        L_eff = _v.positive("L_eff", L_eff)
         return np.pi**2 * self.E * I / L_eff**2
 
     def slenderness_ratio(
@@ -333,7 +337,8 @@ class ColumnBucklingAnalyzer:
         Returns:
             BucklingResult
         """
-        _v.positive("area", area)
+        axial_force = _v.finite("axial_force", axial_force)
+        area = _v.positive("area", area)
         _v.positive("I_min", I_min)
         # Zero is a stub column at the squash load; negative made lambda_bar
         # negative and reported a pass.

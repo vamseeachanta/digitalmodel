@@ -36,8 +36,8 @@ def _hand(pressure, force, moment, sign):
     ro, ri = D / 2, D / 2 - T_WALL
     area = math.pi * (ro**2 - ri**2)
     inertia = math.pi / 4 * (ro**4 - ri**4)
-    hoop = pressure * ri / T_WALL
-    radial = -pressure
+    hoop = 2 * pressure * ri**2 / (ro**2 - ri**2)
+    radial = 0  # outer Lamé boundary
     axial = pressure * ri**2 / (ro**2 - ri**2) + force / area + sign * moment * ro / inertia
     vm = math.sqrt(0.5 * ((axial - hoop) ** 2 + (hoop - radial) ** 2 + (radial - axial) ** 2))
     return axial, vm
@@ -77,10 +77,10 @@ def test_pressure_case(pipe):
     assert result["fibre"] == -1.0
     assert result["axial"] == pytest.approx(axial, rel=1e-12)
     assert result["von_mises"] == pytest.approx(vm, rel=1e-12)
-    assert result["von_mises"] / 1e6 == pytest.approx(395.344, abs=1e-3)
-    assert result["circumferential"] / 1e6 == pytest.approx(25.455, abs=1e-3)
-    assert result["radial"] == -10e6
-    assert result["safety_factor"] == pytest.approx(0.92990, abs=1e-5)
+    assert result["von_mises"] / 1e6 == pytest.approx(391.673, abs=1e-3)
+    assert result["circumferential"] / 1e6 == pytest.approx(21.275, abs=1e-3)
+    assert result["radial"] == 0
+    assert result["safety_factor"] == pytest.approx(0.93862, abs=1e-5)
 
 
 def test_zero_bending_both_fibres_equal(pipe):
