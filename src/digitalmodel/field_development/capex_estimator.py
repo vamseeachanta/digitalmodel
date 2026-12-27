@@ -11,11 +11,19 @@ basis and are escalated only when ``money_year`` is given (see ``_money_year``).
 
 GoM Benchmark Data (2024 basis):
 - TLP:            $2-6B (Mars 896 m, Ursa 1067 m)
-- Spar:           $3-7B (GoM-UD-Spar 2438 m, Whale 2100 m)
-- Semi:           $4-10B (Appomattox 2250 m, Thunder Horse 1844 m)
+- Spar:           $3-7B (GoM-UD-Spar 2438 m)
+- Semi:           $4-10B (Whale over 2600 m, Thunder Horse 1844 m)
 - FPSO:           $5-12B (emerging GoM, Brazil pre-salt analogue)
-- Tieback <10 km: $200-500M
-- Tieback >20 km: $500M-1.2B
+- Dry-tree unit:  $3.5-8B
+- Tieback screening assumptions at 100,000 bopd (low, base, high)
+  through 10 km are $100M, $350M and $500M. Interpolate linearly to
+  $500M, $850M and $1.2B at 20 km. Beyond 20 km add $12M, $20M and
+  $28M per additional km respectively.
+- Whale host and depth from Shell's January 2025 production announcement.
+
+Host values are at 100,000 bopd and 1500 m or less. Capacity scales by
+(bopd/100,000)^0.6 (^0.4 for tiebacks); depth adds 0.015 % per metre beyond
+1500 m (none for tiebacks).
 
 Usage
 -----
@@ -102,11 +110,15 @@ def _depth_scale(depth_m: float, host: HostType) -> float:
     """Depth scale factor relative to reference depth.
 
     Deeper water increases CAPEX due to longer risers, mooring,
-    and installation costs. Factor is ~0.02% per metre difference.
+    and installation costs: the factor is 1 up to 1500 m and rises by
+    0.015% per metre beyond it. Floating hosts only; a subsea tieback's
+    CAPEX does not depend on water depth (#7936), so it is refused.
     """
     if host is HostType.SUBSEA_TIEBACK:
-        # Tieback depth mainly affects flowline length, not host hull
-        return 1.0 + max(0.0, depth_m - _REF_DEPTH_M) * 0.00008
+        raise ValueError(
+            "Subsea_Tieback CAPEX does not depend on water depth; "
+            "_depth_scale applies to floating hosts only."
+        )
     return 1.0 + max(0.0, depth_m - _REF_DEPTH_M) * 0.00015
 
 
@@ -158,11 +170,13 @@ def estimate_capex(
     Parameters
     ----------
     host_type : HostType
-        The facility type to estimate (TLP, Spar, Semi, FPSO, Subsea_Tieback).
+        The facility type to estimate (TLP, Spar, Semi, FPSO, Subsea_Tieback,
+        Dry_Tree_Unit).
     production_capacity_bopd : float
         Peak production capacity in barrels of oil per day (must be > 0).
     water_depth : float
-        Water depth in metres (must be > 0).
+        Water depth in metres (must be > 0). Scales floating-host CAPEX
+        above 1500 m; a Subsea_Tieback estimate does not depend on it.
     tieback_distance_km : float, optional
         For Subsea_Tieback only — distance to host in km (must be >= 0).
         Required when host_type is HostType.SUBSEA_TIEBACK.
@@ -192,6 +206,7 @@ def estimate_capex(
     True
     """
     # --- Validation ---
+    host_type = HostType(host_type)
     # #6299: NaN passed the <= checks; max(0, nan - 1500) gave the 1500 m value.
     _v.finite("production_capacity_bopd", production_capacity_bopd)
     _v.finite("water_depth", water_depth)
@@ -230,7 +245,8 @@ def estimate_capex(
         basis = (
             "screening assumption, not sourced; " + money.clause +
             f"GoM subsea tieback; distance={tieback_distance_km:.1f} km, "
-            f"capacity={production_capacity_bopd:,.0f} bopd, depth={water_depth:.0f} m."
+            f"capacity={production_capacity_bopd:,.0f} bopd, depth={water_depth:.0f} m "
+            "(depth not applied to tieback CAPEX)."
             + money.index_note
         )
     else:

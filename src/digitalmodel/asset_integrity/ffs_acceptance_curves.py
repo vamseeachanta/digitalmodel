@@ -76,12 +76,19 @@ def _pipe_safe_pressure(method, D, t, d, L, grade) -> float:
 
 def _finite_positive(name, value) -> float:
     try:
-        v = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be a finite positive number, got {value!r}") from exc
-    if isinstance(value, bool) or not math.isfinite(v) or v <= 0.0:
-        raise ValueError(f"{name} must be a finite positive number, got {value!r}")
-    return v
+        return _v.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _sweep(name, values):
+    try:
+        items = list(values)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a sequence") from exc
+    if not items:
+        raise ValueError(f"{name} must not be empty")
+    return items
 
 
 def _max_acceptable_length_checked(method, D, t, d, grade, maop, max_length_in):
@@ -141,6 +148,10 @@ def pipe_acceptance_curve(
     ``NOT_EVALUATED_OUTSIDE_APPLICABILITY`` with their applicability record
     (#3279 A48).
     """
+    if not isinstance(grade, str) or grade not in SMYS_PSI:
+        raise ValueError(f"Unknown pipe grade: {grade}")
+    if not isinstance(method, str):
+        raise ValueError("method must be text")
     if 2.0 * _finite_positive("t", t) >= _finite_positive("D", D):
         raise ValueError("t must be less than D/2")
     _finite_positive("max_length_in", max_length_in)
@@ -148,8 +159,7 @@ def pipe_acceptance_curve(
             else barlow_maop_psi(D, t, SMYS_PSI[grade]))
     if depth_fracs is None:
         depth_fracs = [round(0.1 * i, 2) for i in range(1, 9)]  # 0.1..0.8
-    if not depth_fracs:
-        raise ValueError("depth_fracs must not be empty")
+    depth_fracs = _sweep("depth_fracs", depth_fracs)
     for frac in depth_fracs:
         if (isinstance(frac, bool) or not isinstance(frac, (int, float))
                 or not math.isfinite(frac) or not 0.0 < frac < 1.0):
@@ -159,7 +169,8 @@ def pipe_acceptance_curve(
         d = frac * t
         depth_in.append(round(d, 4))
         length, app = _max_acceptable_length_checked(method, D, t, d, grade, maop, max_length_in)
-        max_len.append(None if length is None else round(length, 3))
+        # Rounding up can cross the original B31G long-flaw pressure step.
+        max_len.append(length)
         status.append("EVALUATED" if length is not None
                       else "NOT_EVALUATED_OUTSIDE_APPLICABILITY")
         applicability.append(app.to_dict())
@@ -188,9 +199,12 @@ def pipe_pressure_wall_screen(
     loss gives RSTRENG a rectangular two-point axial profile; B31G methods use
     their own area approximations. Width/axial load/instability are not assessed.
     """
-    if not all(math.isfinite(v) and v > 0 for v in
-               (D, t, axial_length_in, pressure_psi, safety_factor, max_depth_fraction)):
-        raise ValueError('Finite positive geometry, demand and factors required')
+    D = _finite_positive("D", D)
+    t = _finite_positive("t", t)
+    axial_length_in = _finite_positive("axial_length_in", axial_length_in)
+    pressure_psi = _finite_positive("pressure_psi", pressure_psi)
+    safety_factor = _finite_positive("safety_factor", safety_factor)
+    max_depth_fraction = _finite_positive("max_depth_fraction", max_depth_fraction)
     if 2*t >= D or max_depth_fraction >= 1 or safety_factor < 1:
         raise ValueError('Invalid geometry, depth fraction or safety factor')
     if method not in {'b31g', 'modified_b31g', 'rstreng'}:
@@ -292,16 +306,19 @@ def plate_acceptance_curve(
     sigma_x_values: Optional[list] = None, fca_mm: float = 0.0,
 ) -> dict:
     """Max acceptable metal loss for a range of applied stresses."""
+    if not isinstance(grade, str) or grade not in MARINE_GRADES:
+        raise ValueError(f"Unknown plate grade: {grade}")
     material = MARINE_GRADES[grade]
     geometry = PlateGeometry(length_mm, width_mm, thickness_mm)
-    sigma_x_values = sigma_x_values or [50.0, 75.0, 100.0, 125.0, 150.0,
-                                        175.0, 200.0, 225.0, 250.0]
+    if sigma_x_values is None:
+        sigma_x_values = [50.0, 75.0, 100.0, 125.0, 150.0, 175.0, 200.0, 225.0, 250.0]
     sx, loss_mm, loss_pct = [], [], []
-    for s in sigma_x_values:
+    for s in _sweep("sigma_x_values", sigma_x_values):
         r = _plate_max_loss(geometry, material, s, fca_mm=fca_mm)
         sx.append(s)
-        loss_mm.append(round(r["metal_loss_mm"], 3))
-        loss_pct.append(round(r["metal_loss_pct"], 2))
+        # Keep the passing side of the solver's buckling or perforation limit.
+        loss_mm.append(r["metal_loss_mm"])
+        loss_pct.append(r["metal_loss_pct"])
     return {
         "domain": "plate_acceptance_envelope",
         "grade": grade, "length_mm": length_mm, "width_mm": width_mm,
@@ -348,7 +365,8 @@ def _positive_margin_life(margin: float, rate: float) -> float:
             f"remaining life overflows the float range for corrosion rate "
             f"{rate!r} in/yr and wall margin {margin!r} in"
         )
-    return round(life, 1)
+    # Tenths of a year can overstate a few weeks of remaining life.
+    return round(life, 12)
 
 
 def general_metal_loss_curves(
@@ -366,6 +384,7 @@ def general_metal_loss_curves(
     life is 0.0 and ``wall_margin_exhausted`` is True. Only with a positive
     margin does a rate of exactly zero (a measured zero) give infinite life;
     a positive rate whose life overflows the float range is rejected.
+    Both the re-rated pressure and life start from the current wall.
     When ``current_t_in`` is omitted the nominal wall is used and the result
     says so in ``current_wall_basis`` and ``assumptions``.
     """
@@ -374,17 +393,15 @@ def general_metal_loss_curves(
     D = _v.positive("D", D)
     t = _v.positive("t", t)
     t_min_in = _v.positive("t_min_in", t_min_in)
-    design_factor = _v.positive("design_factor", design_factor)
+    design_factor = _v.in_range("design_factor", design_factor, 0, 1, low_inclusive=False)
     if grade not in SMYS_PSI:
         raise ValueError(f"Unknown pipe grade: {grade}")
     s_allow = SMYS_PSI[grade] * design_factor
     if fca_values_in is None:
         fca_values = [round(0.02 * i, 3) for i in range(0, 11)]  # 0..0.2 in
     else:
-        fca_values = [_exact_non_negative("fca_values_in", f) for f in fca_values_in]
-        if not fca_values:
-            raise ValueError("fca_values_in must not be empty")
-    mawp = [round(2.0 * s_allow * max(t - f, 0.0) / D, 1) for f in fca_values]
+        fca_values = [_exact_non_negative("fca_values_in", f)
+                      for f in _sweep("fca_values_in", fca_values_in)]
 
     assumptions = []
     if current_t_in is None:
@@ -392,13 +409,14 @@ def general_metal_loss_curves(
         assumptions.append("CURRENT_WALL_NOT_SUPPLIED_NOMINAL_USED")
     else:
         ct, wall_basis = _v.positive("current_t_in", current_t_in), "supplied"
+    if 2 * max(t, ct, t_min_in) >= D:
+        raise ValueError("t, current_t_in and t_min_in must each be less than D/2")
+    mawp = [round(2.0 * s_allow * max(ct - f, 0.0) / D, 1) for f in fca_values]
     if corrosion_rates_in_yr is None:
         rates = [round(0.002 * i, 3) for i in range(1, 11)]
     else:
         rates = [_exact_non_negative("corrosion_rates_in_yr", r)
-                 for r in corrosion_rates_in_yr]
-        if not rates:
-            raise ValueError("corrosion_rates_in_yr must not be empty")
+                 for r in _sweep("corrosion_rates_in_yr", corrosion_rates_in_yr)]
     margin = ct - t_min_in
     exhausted = margin <= 0.0
     if exhausted:

@@ -1,6 +1,125 @@
 import logging
 
 
+def _not_serializable(value):
+    return TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+
+def _pandas_cell(value):
+    """Map a missing pandas cell (NaN, NaT, NA, None) to None; keep any other value.
+
+    A complex cell is refused first: pd.isna is True for complex(0.5, nan),
+    which would otherwise be written as null and lose the value.
+    """
+    import numpy as np
+    import pandas as pd
+
+    if isinstance(value, (complex, np.complexfloating)):
+        raise _not_serializable(value)
+    if pd.api.types.is_scalar(value) and pd.isna(value):
+        return None
+    return value
+
+
+def _is_default_index(index):
+    """True for an unnamed 0..n-1 RangeIndex (or an empty index): no labels to keep."""
+    import pandas as pd
+
+    if index.name is not None:
+        return False
+    if len(index) == 0:
+        return True
+    return isinstance(index, pd.RangeIndex) and index.start == 0 and index.step == 1
+
+
+def _record_keys_ok(columns):
+    """True when column labels can be unique JSON object keys of a record."""
+    return columns.is_unique and all(isinstance(c, str) for c in columns)
+
+
+def _pandas_to_json(value):
+    """Write a Series or DataFrame cell by cell with the scalar rules of _json_default.
+
+    A default index gives the compact form: a list of values (Series) or of
+    row records (DataFrame). Any other index, or column labels that cannot
+    be unique string keys, gives the split form, which keeps every label:
+    ``{"name", "index", "data"}`` for a Series and
+    ``{"index", "columns", "data"}`` for a DataFrame.
+    """
+    import pandas as pd
+
+    def labels(index):
+        return [_pandas_cell(x) for x in index.tolist()]
+
+    if isinstance(value, pd.Series):
+        data = [_pandas_cell(x) for x in value.astype(object).tolist()]
+        if _is_default_index(value.index):
+            return data
+        return {"name": value.name, "index": labels(value.index), "data": data}
+    rows = [[_pandas_cell(x) for x in row] for row in value.astype(object).values.tolist()]
+    if _is_default_index(value.index) and _record_keys_ok(value.columns):
+        columns = value.columns.tolist()
+        return [dict(zip(columns, row)) for row in rows]
+    return {"index": labels(value.index), "columns": labels(value.columns), "data": rows}
+
+
+def _json_default(value):
+    """Map values json cannot write to JSON types; raise TypeError otherwise.
+
+    Accepted: dates, times and timestamps (ISO 8601 text, full precision),
+    np.datetime64 scalars and arrays of any unit, ps/fs/as and unit
+    multipliers such as M8[10s] included (ISO 8601 text at the value's own
+    precision, NaT as null), NumPy real, bool
+    and str scalars, other NumPy arrays, and pandas Series and DataFrames
+    (see _pandas_to_json). pd.NaT and pd.NA are null.
+    Refused with TypeError: every timedelta (datetime.timedelta,
+    pd.Timedelta, np.timedelta64 scalar or array, a timedelta column),
+    complex values (a complex pandas cell with a NaN part too), a
+    multiplier datetime64 whose count times step leaves the int64 range,
+    masked arrays with a masked entry, and any other type.
+    """
+    import datetime
+
+    import numpy as np
+    import pandas as pd
+
+    if value is pd.NaT or value is pd.NA:
+        return None
+    if isinstance(value, (np.datetime64, np.timedelta64)):
+        if np.isnat(value):
+            return None
+        if isinstance(value, np.datetime64):
+            unit, step = np.datetime_data(value.dtype)
+            if step != 1:  # M8[10s]: pd.Timestamp drops the 10; rebuild in whole units
+                # numpy's own cast multiplies in int64 and wraps silently, so
+                # multiply in Python integers and refuse what int64 cannot hold
+                # (-2**63 is NaT, so the open range -2**63 < total < 2**63).
+                total = int(value.astype(np.int64)) * step
+                if not -(2**63) < total < 2**63:
+                    raise TypeError(f"{value!r} is out of the datetime64[{unit}] range")
+                value = np.datetime64(total, unit)
+            if unit in ("ps", "fs", "as"):
+                # pd.Timestamp reads these counts as ns (ps) or cuts them to ns.
+                return str(np.datetime_as_string(value))
+            return pd.Timestamp(value).isoformat()
+        raise _not_serializable(value)
+    if isinstance(value, (datetime.date, datetime.time)):  # datetime, Timestamp too
+        return value.isoformat()
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, np.ma.MaskedArray):
+        if np.ma.getmaskarray(value).any():
+            raise TypeError("A masked array with masked entries is not JSON serializable")
+        return _json_default(np.asarray(value))
+    if isinstance(value, np.ndarray):
+        if value.dtype.kind in "Mm":  # each element goes through the scalar branch
+            return value[()] if value.ndim == 0 else list(value)
+        return value.tolist()
+    if isinstance(value, (pd.DataFrame, pd.Series)):
+        return _pandas_to_json(value)
+    raise _not_serializable(value)
+
+
 class FEComponents():
     """Front-end components for data retrieval, transformation, and reporting.
 
@@ -224,22 +343,37 @@ class FEComponents():
         html_file.close()
 
     def save_report_data_as_json(self):
-        """Save report variables as a JSON file to the result folder."""
+        """Save report variables as a JSON file to the result folder.
+
+        Dates, times and timestamps are written as ISO 8601 text at full
+        precision, numpy scalars and arrays as plain numbers and lists, and
+        NaT/NA as null. A Series or DataFrame with a default index is a list
+        of values or row records; any other index keeps its labels in the
+        split form (see _pandas_to_json). The text is built before the file
+        is opened, so a value JSON cannot hold (a timedelta, a complex value,
+        a dict key that is not text or a number) raises TypeError and leaves
+        any existing file as it was.
+        """
         import json
         file_name_without_extension = self.cfg['Analysis']['result_folder'] + self.cfg.custom_parameters[
             'field_nickname']
         file_name = file_name_without_extension + '.json'
 
-        with open(file_name, 'w') as fp:
-            json.dump(self.vars, fp)
+        text = json.dumps(self.vars, default=_json_default)
+        with open(file_name, 'w', encoding='utf-8') as fp:
+            fp.write(text)
 
     def save_report_data_as_pkl(self):
-        """Save report variables as a pickle file to the result folder."""
-        import pickle
-        file_name_without_extension = self.cfg['Analysis']['result_folder'] + self.cfg.custom_parameters[
-            'field_nickname']
-        file_name = file_name_without_extension + '.pkl'
+        """Deprecated alias of save_report_data_as_json; writes JSON, not pickle.
 
-        with open(file_name, 'wb') as fp:
-            # pickle.dump(self.vars, fp, protocol=pickle.HIGHEST_PROTOCOL)
-            pickle.dump(self.vars, fp, protocol=pickle.DEFAULT_PROTOCOL)
+        Pickle files are not written (security lint B403, #2453). The
+        report variables go to ``<result_folder><field_nickname>.json``.
+        """
+        import warnings
+        warnings.warn(
+            "save_report_data_as_pkl is deprecated and writes JSON; "
+            "use save_report_data_as_json",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        self.save_report_data_as_json()

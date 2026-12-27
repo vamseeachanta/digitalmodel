@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import csv
 import math
+import numpy as np
+from scipy.integrate import quad
 from pathlib import Path
 from typing import Any
 
@@ -65,8 +67,7 @@ def router(cfg: dict) -> dict:
         # with Hs_input by construction. This is the share of m0 in the band
         # before that rescaling.
         "band_energy_fraction": _band_energy_fraction(
-            generator, spectrum, significant_height, peak_period, gamma,
-            frequencies, spectral_density,
+            peak_period, gamma, frequencies,
         ),
         "m0": m0,
         "peak_frequency": peak_frequency,
@@ -77,28 +78,21 @@ def router(cfg: dict) -> dict:
     return cfg
 
 
-def _band_energy_fraction(
-    generator: WaveSpectra, spectrum: str, hs: float, tp: float,
-    gamma: float | None, frequencies, density,
-) -> float:
-    """Share of the full-band m0 inside the sampled frequency band.
+def _band_energy_fraction(tp: float, gamma: float | None, frequencies) -> float:
+    """Integrate the unscaled PM/JONSWAP shape in multiples of peak frequency.
 
-    Both spectra have the same shape and the same m0 after rescaling, so at any
-    frequency S_full / S_band = m0_band / m0_full. The full band runs from 0 to
-    12 times the frequency of the largest sampled density, 200 steps to each.
+    The dimensional multiplier cancels. Split at the peak where sigma changes
+    and resolve the tail independently of the requested CSV spacing.
     """
-    peak = max(range(len(density)), key=lambda i: density[i])
-    steps = 200
-    grid = {
-        "freq_min": 0.0,
-        "freq_max": 12.0 * float(frequencies[peak]),
-        "n_points": 12 * steps + 1,
-    }
-    if spectrum == "jonswap":
-        _, full = generator.jonswap(hs=hs, tp=tp, gamma=gamma, **grid)
-    else:
-        _, full = generator.pierson_moskowitz(hs=hs, tp=tp, **grid)
-    return float(full[steps] / density[peak])
+    def shape(x):
+        sigma = 0.07 if x <= 1 else 0.09
+        peak = math.exp(-0.5 * ((x - 1) / sigma)**2)
+        return x**-5 * math.exp(-1.25 / x**4) * (gamma or 1.0)**peak
+
+    low, high = frequencies[[0, -1]] * tp / math.tau
+    band = quad(shape, low, 1)[0] + quad(shape, 1, high)[0]
+    full = quad(shape, 0, 1)[0] + quad(shape, 1, math.inf)[0]
+    return float(band / full)
 
 
 def _settings_key(cfg: dict) -> str:
@@ -196,6 +190,8 @@ def _positive_float(
     value = settings.get(name)
     if value is None:
         raise ValueError(f"wave_spectrum {name} is required")
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"wave_spectrum {name} cannot be a boolean")
     value = float(value)
     if value <= 0.0 or not math.isfinite(value):
         raise ValueError(f"wave_spectrum {name} must be positive")
@@ -210,6 +206,8 @@ def _required_positive_float(
     value = settings.get(name)
     if value is None:
         raise ValueError(f"wave_spectrum {context}.{name} is required")
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"wave_spectrum {name} cannot be a boolean")
     value = float(value)
     if value <= 0.0 or not math.isfinite(value):
         raise ValueError(f"wave_spectrum {context}.{name} must be positive")

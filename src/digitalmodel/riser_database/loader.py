@@ -24,11 +24,15 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
+import re
 from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Iterator, Mapping, Optional
 
 import yaml
+
+from digitalmodel.common import validate
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_DB_ROOT = REPO_ROOT / "data" / "riser_database"
@@ -46,15 +50,76 @@ class RiserDatabaseError(RuntimeError):
         super().__init__(f"riser_database[{table}]: {reason}")
 
 
+#: Plain decimal cell text (#6723 S03): optional sign, dot decimal, optional
+#: exponent; no thousands grouping, underscores, padding, nan or inf.
+_DECIMAL_TEXT = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
+
+
 def _opt_float(value: str, *, table: str, column: str) -> Optional[float]:
+    """Empty text is unknown (``None``); anything else is a finite plain decimal."""
     if value == "":
         return None
-    try:
-        return float(value)
-    except ValueError as exc:
+    if not _DECIMAL_TEXT.fullmatch(value):
         raise RiserDatabaseError(
             table=table, reason=f"non-numeric {column}: {value!r}"
+        )
+    try:
+        return validate.finite(column, float(value))
+    except ValueError as exc:
+        raise RiserDatabaseError(
+            table=table, reason=f"non-finite {column}: {value!r}"
         ) from exc
+
+
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """``SafeLoader`` that refuses a repeated mapping key (#6723 S25)."""
+
+
+def _unique_mapping(loader: _UniqueKeyLoader, node: yaml.MappingNode) -> dict:
+    seen: set = set()
+    for key_node, _value in node.value:
+        key = loader.construct_object(key_node)
+        try:
+            repeated = key in seen
+        except TypeError:  # unhashable key: construct_mapping reports it
+            continue
+        if repeated:
+            raise RiserDatabaseError(
+                table="manifest", reason=f"duplicate manifest key {key!r}"
+            )
+        seen.add(key)
+    return loader.construct_mapping(node)
+
+
+_UniqueKeyLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_mapping
+)
+
+
+def _manifest_rows(entry: object, *, table: str) -> int:
+    """The manifest's declared row count: a whole number of at least one (#6723 S04)."""
+    rows = entry.get("rows") if isinstance(entry, dict) else None
+    if not isinstance(rows, int) or isinstance(rows, bool):
+        raise RiserDatabaseError(
+            table=table, reason=f"manifest rows must be a whole number, got {rows!r}"
+        )
+    try:
+        validate.positive("rows", rows)
+    except ValueError as exc:
+        raise RiserDatabaseError(
+            table=table, reason=f"manifest rows must be at least 1, got {rows!r}"
+        ) from exc
+    return rows
+
+
+def _manifest_sha256(entry: object, *, table: str) -> str:
+    """The manifest's declared digest: 64 lower-case hex characters (#7854 F1)."""
+    digest = entry.get("sha256") if isinstance(entry, dict) else None
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise RiserDatabaseError(
+            table=table, reason=f"manifest sha256 must be 64 hex characters, got {digest!r}"
+        )
+    return digest
 
 
 @dataclass(frozen=True)
@@ -206,7 +271,9 @@ def _read_bounded(path: Path, *, table: str) -> bytes:
     return path.read_bytes()
 
 
-def _load_table(root: Path, table: str, expected_sha256: str) -> dict[str, object]:
+def _load_table(
+    root: Path, table: str, expected_sha256: str, expected_rows: int
+) -> dict[str, object]:
     file_name, key_column, row_type = _TABLE_SPECS[table]
     raw = _read_bounded(root / file_name, table=table)
     digest = hashlib.sha256(raw).hexdigest()
@@ -216,7 +283,7 @@ def _load_table(root: Path, table: str, expected_sha256: str) -> dict[str, objec
             reason=f"fingerprint mismatch: manifest {expected_sha256[:12]}… "
             f"!= file {digest[:12]}…",
         )
-    reader = csv.DictReader(raw.decode("utf-8").splitlines())
+    reader = csv.DictReader(io.StringIO(raw.decode("utf-8"), newline=""))
     expected_columns = [f.name for f in fields(row_type)]
     if list(reader.fieldnames or []) != expected_columns:
         raise RiserDatabaseError(
@@ -239,6 +306,11 @@ def _load_table(root: Path, table: str, expected_sha256: str) -> dict[str, objec
         if key in rows:
             raise RiserDatabaseError(table=table, reason=f"duplicate key: {key!r}")
         rows[key] = row
+    if len(rows) != expected_rows:
+        raise RiserDatabaseError(
+            table=table,
+            reason=f"row count {len(rows)} != manifest rows {expected_rows}",
+        )
     return rows
 
 
@@ -268,8 +340,17 @@ class RiserDatabase:
                 table="manifest", reason=f"database root missing: {root}"
             )
         manifest_raw = _read_bounded(root / "manifest.yaml", table="manifest")
-        manifest = yaml.safe_load(manifest_raw.decode("utf-8"))
-        if not isinstance(manifest, dict) or "tables" not in manifest:
+        try:
+            parser = _UniqueKeyLoader(manifest_raw.decode("utf-8"))
+            try:
+                manifest = parser.get_single_data()
+            finally:
+                parser.dispose()
+        except yaml.YAMLError as exc:
+            raise RiserDatabaseError(
+                table="manifest", reason=f"malformed manifest: {exc}"
+            ) from exc
+        if not isinstance(manifest, dict) or not isinstance(manifest.get("tables"), dict):
             raise RiserDatabaseError(table="manifest", reason="malformed manifest")
         listed = set(manifest["tables"])
         if listed != set(_TABLE_SPECS):
@@ -279,7 +360,12 @@ class RiserDatabase:
                 f"{sorted(_TABLE_SPECS)}",
             )
         loaded = {
-            table: _load_table(root, table, manifest["tables"][table]["sha256"])
+            table: _load_table(
+                root,
+                table,
+                _manifest_sha256(manifest["tables"][table], table=table),
+                _manifest_rows(manifest["tables"][table], table=table),
+            )
             for table in _TABLE_SPECS
         }
         return cls(

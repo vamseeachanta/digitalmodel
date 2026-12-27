@@ -441,3 +441,14 @@ def test_example_uses_validated_sidecars_with_synthetic_metadata():
     assert payload["conditional_displacement_interaction"]["utilisation"] == pytest.approx(0.49194913549)
     assert len(payload["pressure"]["citations"]) == 2
     assert len(payload["conditional_displacement_interaction"]["citations"]) == 1
+
+
+def test_poisson_ratio_numpy_scalars_match_floats():
+    """After-merge read of #6579: refusing booleans keeps NumPy real scalars."""
+    np = pytest.importorskip("numpy")
+    base = pressure_screen(**pressure_inputs())
+    same = pressure_screen(**{**pressure_inputs(), "poisson_ratio": np.float64(0.3)})
+    assert same.elastic_collapse_pa == pytest.approx(base.elastic_collapse_pa)
+    # A NumPy integer 0 is a real nu = 0: Pel = 2*200e9*(0.02/0.5)^3 = 25.6 MPa.
+    zero = pressure_screen(**{**pressure_inputs(), "poisson_ratio": np.int64(0)})
+    assert zero.elastic_collapse_pa == pytest.approx(25.6e6)

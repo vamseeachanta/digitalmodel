@@ -1,0 +1,1 @@
+- W5 combined ABS buckling and bulkhead scantlings report, a committed synthetic sample report and the W5 spec with its writer rules (`structural_analysis.abs_w5_report`, #6736).

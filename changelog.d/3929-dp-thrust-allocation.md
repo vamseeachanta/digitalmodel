@@ -1,0 +1,1 @@
+- Added quadratic thrust allocation for a steady DP demand: least weighted squared thrust under the force and moment balance, thrust limits and forbidden azimuth sectors (#3929).

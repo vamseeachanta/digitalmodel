@@ -5,8 +5,8 @@
  "cells_base_total": 30016,
  "violations_total": 0,
  "build_seconds": {
-  "base": 0.3849940961226821,
-  "refined": 3.514293238054961
+  "base": 0.46655209304299206,
+  "refined": 4.662506466032937
  },
  "tables": {
   "uniform_plugged": {
@@ -25,9 +25,12 @@
     "violations": {
      "no NaN": 0,
      "alpha <= 1.0": 0,
+     "alpha > 0": 0,
      "f <= Su": 0,
      "Q non-decreasing in L": 0,
      "Q non-decreasing in Su": 0,
+     "Q non-decreasing in D": 0,
+     "capacity >= 0": 0,
      "total = shaft + tip": 0
     }
    },
@@ -62,34 +65,41 @@
     "checked": {
      "no NaN": 19992,
      "alpha <= 1.0": 19992,
+     "alpha > 0": 19992,
      "f <= Su": 19992,
      "Q non-decreasing in L": 17136,
      "Q non-decreasing in Su": 19040,
+     "Q non-decreasing in D": 17493,
+     "capacity >= 0": 19992,
      "total = shaft + tip": 19992
     },
     "violations": {
      "no NaN": 0,
      "alpha <= 1.0": 0,
+     "alpha > 0": 0,
      "f <= Su": 0,
      "Q non-decreasing in L": 0,
      "Q non-decreasing in Su": 0,
+     "Q non-decreasing in D": 0,
+     "capacity >= 0": 0,
      "total = shaft + tip": 0
     },
     "violating_cells": 0,
     "file_bytes": {
      "csv": 4118042,
-     "meta": 1533,
+     "meta": 1534,
      "parquet": 215633
     }
    },
    "flag_counts": {
     "alpha_capped": 8008,
-    "psi_above_1": 5488
+    "psi_above_1": 5488,
+    "tip_basis": 19992
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 50.66593270748854,
-    "direct_call_us": 3.0747000128030777,
+    "lookup_us": 51.67970899492502,
+    "direct_call_us": 2.3896810016594827,
     "rel_error_Q_median_all": 0.001165001527554363,
     "rel_error_Q_p99_all": 0.016985003327529818,
     "rel_error_Q_max_all": 0.035393677498015245,
@@ -117,9 +127,12 @@
     "violations": {
      "no NaN": 0,
      "alpha <= 1.0": 0,
+     "alpha > 0": 0,
      "f <= Su": 0,
      "Q non-decreasing in L": 0,
      "Q non-decreasing in Su": 0,
+     "Q non-decreasing in D": 0,
+     "capacity >= 0": 0,
      "total = shaft + tip": 0
     }
    },
@@ -154,35 +167,42 @@
     "checked": {
      "no NaN": 19440,
      "alpha <= 1.0": 19440,
+     "alpha > 0": 19440,
      "f <= Su": 19440,
      "Q non-decreasing in L": 17280,
      "Q non-decreasing in Su": 18144,
+     "Q non-decreasing in D": 17820,
+     "capacity >= 0": 19440,
      "total = shaft + tip": 19440
     },
     "violations": {
      "no NaN": 0,
      "alpha <= 1.0": 0,
+     "alpha > 0": 0,
      "f <= Su": 0,
      "Q non-decreasing in L": 0,
      "Q non-decreasing in Su": 0,
+     "Q non-decreasing in D": 0,
+     "capacity >= 0": 0,
      "total = shaft + tip": 0
     },
     "violating_cells": 0,
     "file_bytes": {
      "csv": 4738669,
-     "meta": 1426,
+     "meta": 1427,
      "parquet": 250437
     }
    },
    "flag_counts": {
     "alpha_capped": 5184,
     "psi_above_1": 8100,
-    "tip_is_shaft": 720
+    "tip_is_shaft": 720,
+    "tip_basis": 19440
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 81.29612822085619,
-    "direct_call_us": 5.1581971347332,
+    "lookup_us": 78.45993299270049,
+    "direct_call_us": 4.36374603305012,
     "rel_error_Q_median_all": 0.0017947049886564072,
     "rel_error_Q_p99_all": 0.03640360915128478,
     "rel_error_Q_max_all": 0.05096960472698701,
@@ -211,9 +231,12 @@
     "violations": {
      "no NaN": 0,
      "alpha <= 1.0": 0,
+     "alpha > 0": 0,
      "f <= Su": 0,
      "Q non-decreasing in L": 0,
      "Q non-decreasing in Su": 0,
+     "Q non-decreasing in D": 0,
+     "capacity >= 0": 0,
      "total = shaft + tip": 0
     }
    },
@@ -253,17 +276,23 @@
     "checked": {
      "no NaN": 58320,
      "alpha <= 1.0": 58320,
+     "alpha > 0": 58320,
      "f <= Su": 58320,
      "Q non-decreasing in L": 51840,
      "Q non-decreasing in Su": 53460,
+     "Q non-decreasing in D": 53460,
+     "capacity >= 0": 58320,
      "total = shaft + tip": 58320
     },
     "violations": {
      "no NaN": 0,
      "alpha <= 1.0": 0,
+     "alpha > 0": 0,
      "f <= Su": 0,
      "Q non-decreasing in L": 0,
      "Q non-decreasing in Su": 0,
+     "Q non-decreasing in D": 0,
+     "capacity >= 0": 0,
      "total = shaft + tip": 0
     },
     "violating_cells": 0,
@@ -276,12 +305,13 @@
    "flag_counts": {
     "alpha_capped": 23220,
     "psi_above_1": 16200,
-    "unplugged": 1210
+    "unplugged": 1210,
+    "tip_basis": 58320
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 101.68395703658462,
-    "direct_call_us": 5.584708880633116,
+    "lookup_us": 94.16919498471543,
+    "direct_call_us": 4.654530028346926,
     "rel_error_Q_median_all": 0.004735325838047713,
     "rel_error_Q_p99_all": 0.05197878733559677,
     "rel_error_Q_max_all": 0.0624063523137674,
@@ -308,11 +338,14 @@
     "violations": {
      "no NaN": 0,
      "alpha <= 1.0 (every layer)": 0,
+     "alpha > 0 (every layer)": 0,
      "f <= Su (every layer)": 0,
      "f <= Su (tip layer)": 0,
      "Q non-decreasing in L": 0,
      "Q non-decreasing in su0": 0,
      "Q non-decreasing in k": 0,
+     "Q non-decreasing in D": 0,
+     "capacity >= 0": 0,
      "total = shaft + tip": 0
     }
    },
@@ -352,38 +385,45 @@
     "checked": {
      "no NaN": 19208,
      "alpha <= 1.0 (every layer)": 19208,
+     "alpha > 0 (every layer)": 19208,
      "f <= Su (every layer)": 19208,
      "f <= Su (tip layer)": 19208,
      "Q non-decreasing in L": 17836,
      "Q non-decreasing in su0": 16464,
      "Q non-decreasing in k": 16464,
+     "Q non-decreasing in D": 14406,
+     "capacity >= 0": 19208,
      "total = shaft + tip": 19208
     },
     "violations": {
      "no NaN": 0,
      "alpha <= 1.0 (every layer)": 0,
+     "alpha > 0 (every layer)": 0,
      "f <= Su (every layer)": 0,
      "f <= Su (tip layer)": 0,
      "Q non-decreasing in L": 0,
      "Q non-decreasing in su0": 0,
      "Q non-decreasing in k": 0,
+     "Q non-decreasing in D": 0,
+     "capacity >= 0": 0,
      "total = shaft + tip": 0
     },
     "violating_cells": 0,
     "file_bytes": {
-     "csv": 3667352,
-     "meta": 1192,
-     "parquet": 492945
+     "csv": 4003312,
+     "meta": 1212,
+     "parquet": 496760
     }
    },
    "flag_counts": {
     "any_layer_capped": 11024,
-    "tip_psi_above_1": 4
+    "tip_psi_above_1": 4,
+    "tip_basis": 19208
    },
    "timing": {
     "points": 1000,
-    "lookup_us": 91.2634520791471,
-    "direct_call_us": 71.12709293141961,
+    "lookup_us": 75.73067100020126,
+    "direct_call_us": 113.35113900713623,
     "rel_error_Q_median_all": 0.009417092065627547,
     "rel_error_Q_p99_all": 0.03373303555285642,
     "rel_error_Q_max_all": 0.04760309862653922,

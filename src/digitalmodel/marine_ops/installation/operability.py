@@ -1,7 +1,9 @@
 """Installation operability calculator.
 
-Determines Hs/Tp operational limits for a vessel/structure combination
-based on allowable crane tip motions, hook loads, and tilt criteria.
+Determines Hs/Tp operational limits for a vessel from allowable crane-tip
+heave and crane-tip velocity. ``compute_operability`` does not apply the
+hook-load or tilt criteria and does not use the structure, so its boundary
+is motion-only and not structure-specific (#2131).
 
 Given a wave scatter diagram, computes percentage operability (weather
 window availability) for each vessel.
@@ -13,6 +15,7 @@ References:
 from __future__ import annotations
 
 import numpy as np
+from collections.abc import Mapping
 from typing import Callable
 from digitalmodel.common.limits import within_limit
 from .models import (
@@ -83,10 +86,18 @@ def compute_operability(
     tp_range_s: np.ndarray,
     heading_deg: float = 0.0,
 ) -> OperabilityResult:
-    """Compute Hs limits and governing criterion for a vessel/structure pair.
+    """Compute motion-only Hs limits and the governing motion criterion.
 
-    For each Tp in the range, finds the maximum Hs satisfying all criteria.
-    The governing criterion is whichever gives the lowest limit.
+    For each Tp in the range, finds the maximum Hs at which crane-tip heave
+    and crane-tip velocity are within ``criteria``. The governing criterion
+    is whichever gives the lower mean limit.
+
+    The boundary is not structure-specific. ``structure`` is accepted for
+    the call signature but not used, and ``criteria.max_hook_load_factor``
+    and ``criteria.max_tilt_deg`` are not applied, so structures of
+    different mass, size or buoyancy give the same limits (#2131).
+    ``details`` records this in ``criteria_applied``,
+    ``criteria_not_applied`` and ``structure_dependent`` (False).
 
     Parameters
     ----------
@@ -168,7 +179,8 @@ def compute_operability(
     else:
         governing = "crane_tip_velocity"
 
-    # Apply operational contingency factor
+    # DNV-ST-N001 alpha factor, in (0, 1] (checked by InstallationCriteria):
+    # the forecast Hs limit is alpha x the operational limit.
     hs_combined *= criteria.alpha_operational
 
     hs_limit = float(np.min(hs_combined))
@@ -184,6 +196,12 @@ def compute_operability(
             "hs_combined": hs_combined,
             "heading_deg": heading_deg,
             "tp_range_s": tp_range_s,
+            "criteria_applied": (
+                "max_crane_tip_heave_m",
+                "max_crane_tip_velocity_m_s",
+            ),
+            "criteria_not_applied": ("max_hook_load_factor", "max_tilt_deg"),
+            "structure_dependent": False,
         },
     )
 
@@ -258,7 +276,12 @@ def weather_window_operability(
     """
     scatter_hs = _finite_real_1d(scatter_hs, "scatter_hs")
     scatter_tp = _finite_real_1d(scatter_tp, "scatter_tp")
-    tp_limits = operability.details.get("tp_range_s", np.array([]))
+    details = operability.details
+    if not isinstance(details, Mapping):
+        raise ValueError(f"operability.details must be a dict, not {details!r}")
+    tp_limits = details.get("tp_range_s", np.array([]))
+    if tp_limits is None:
+        raise ValueError("details['tp_range_s'] is None: give a Tp curve or leave it out")
     if len(tp_limits) > 0:
         tp_limits = _finite_real_1d(tp_limits, "details['tp_range_s']")
         hs_limits = _finite_real_1d(operability.tp_limits_s, "tp_limits_s")
@@ -270,7 +293,8 @@ def weather_window_operability(
             )
     else:
         hs_lim = operability.hs_limit_m
-        if isinstance(hs_lim, (bool, np.bool_)) or not isinstance(
+        # np.timedelta64 subclasses np.signedinteger but is a duration.
+        if isinstance(hs_lim, (bool, np.bool_, np.timedelta64)) or not isinstance(
             hs_lim, (int, float, np.integer, np.floating)
         ) or not np.isfinite(hs_lim):
             raise ValueError(f"hs_limit_m must be a finite real number, not {hs_lim!r}")
@@ -301,9 +325,15 @@ def weather_window_operability(
     if np.any(scatter_counts < 0):
         raise ValueError("scatter_counts must be non-negative occurrence counts")
 
-    total = np.sum(scatter_counts)
-    if total == 0:
+    if scatter_counts.size == 0 or np.max(scatter_counts) == 0:
         return 0.0
+    # Scale by a power of two so the largest weight lies in [0.5, 1): sums of
+    # very large weights (above ~1e306) then cannot overflow to inf or NaN,
+    # which min(100.0, ...) below would hide as 100 %. A power of two scales
+    # exactly, so ordinary scatters give the same bits as before.
+    _, exponent = np.frexp(np.max(scatter_counts))
+    scatter_counts = np.ldexp(scatter_counts, -int(exponent))
+    total = np.sum(scatter_counts)
 
     operable = 0.0
     inoperable = 0.0
@@ -323,4 +353,7 @@ def weather_window_operability(
     # report more than 100 % (#6409).
     if inoperable == 0.0:
         return 100.0
-    return min(100.0, 100.0 * operable / total)
+    pct = 100.0 * operable / total
+    if not np.isfinite(pct):  # cannot happen after scaling; never hide it
+        raise ArithmeticError(f"operability ratio is not finite: {pct!r}")
+    return min(100.0, pct)

@@ -8,5 +8,35 @@
     "change": "Reviewed source revision moved to d7a3b44 (#5932), the commit whose sn_curves.py and damage_accumulation.py the manifest binds; revision A named 7b434eb, which predates the refusal of zero, negative or NaN allowable cycles (#5921). No result changed.",
     "date": "2026-12-23",
     "revision": "B"
+  },
+  {
+    "change": "F1 fixed for issue #6738: cutoff_cycles stays a cycle cap and get_stress_range now inverts it, so the cap probe inverse at 10⁹ cycles changes from 10.000 MPa to 0.000 MPa (the fatigue limit). The frequency-domain equivalent range clamps a life rounded one ulp past the cap also when the curve has a fatigue limit. Section 8 no longer says a fatigue limit removes the cap. Reviewed source revision moved to the fix commit 616f15e. No other result changed.",
+    "date": "2026-12-24",
+    "revision": "C"
+  },
+  {
+    "change": "Reviewed source revision moved to d967a4c (#6855), the merge commit on main; revision C named 616f15e, a branch commit the squash merge left out of main (#7529). Both commits hold the same bound source bytes. No result changed.",
+    "date": "2026-12-25",
+    "revision": "D"
+  },
+  {
+    "change": "Reviewed source revision moved to 8accf24 (#5433 D6): SNDataFitting.fit_power_law no longer sets a fatigue limit from the 10th-percentile test stress and refuses bad entries; the inventory line numbers after it move by 11. No result changed.",
+    "date": "2026-12-26",
+    "revision": "E"
+  },
+  {
+    "change": "Reviewed source revision moved to 16d3b96 (#5433 D6). SNDataFitting.fit_power_law rejects ambiguous columns, flat or rising fits and unrepresentable lives. Later inventory entries move another 17 lines. No report result changed.",
+    "date": "2026-12-26",
+    "revision": "F"
+  },
+  {
+    "change": "Reviewed source revision moved to 3dc40ba (#4275 item U3). Response PSD calculations interpolate array power gains from the input grid and reject duplicate input frequencies, invalid transfer function values and nonfinite results. No report result changed.",
+    "date": "2026-12-26",
+    "revision": "G"
+  },
+  {
+    "change": "The reviewed revision is 3767fce, the squash merge of #6818 on main. It holds the source files for revision G. All calculated results are unchanged.",
+    "date": "2026-12-26",
+    "revision": "H"
   }
 ]

@@ -38,7 +38,7 @@ def _require_finite(name: str, value, *, positive: bool = False,
 def _validate_force_inputs(U, y, x, rho, L1, A1, L2, A2) -> None:
     """Reject inputs that would make the Wang integrals meaningless (PS-02)."""
     _require_finite("U", U, non_negative=True)
-    _require_finite("y", y)
+    _require_finite("y", y, positive=True)
     _require_finite("x", x)
     _require_finite("rho", rho, positive=True)
     for name, value in (("L1", L1), ("A1", A1), ("L2", L2), ("A2", A2)):
@@ -312,7 +312,7 @@ def calculate_surge_force_infinite(
     _validate_force_inputs(U, y, x, rho, L1, A1, L2, A2)
     result = _wang_double_integral(integrand, L1, L2, tolerance)
 
-    force = (2.0 / 3.0) * rho * U**2 * A1 * A2 * result
+    force = (1 / (2 * math.pi)) * rho * U**2 * A1 * A2 * result
     return force
 
 
@@ -359,7 +359,7 @@ def calculate_sway_force_infinite(
     _validate_force_inputs(U, y, x, rho, L1, A1, L2, A2)
     result = _wang_double_integral(integrand, L1, L2, tolerance)
 
-    force = (2.0 / 3.0) * rho * U**2 * A1 * A2 * result
+    force = (1 / math.pi) * rho * U**2 * A1 * A2 * result
     return force
 
 
@@ -401,12 +401,15 @@ def calculate_yaw_moment_infinite(
             A2 = A1
 
     def integrand(eta, xi):
-        return eta * f_kernel(xi, eta, x, y, L1, L2)
+        # Varyani et al. (2003), Eq. 2.6: derivative of eta S1(eta).
+        dx = x + xi - eta
+        slope = eta * ds1_dx(eta, L1) + s1_function(eta, L1)
+        return slope * ds1_dx(xi, L2) * y / (dx**2 + y**2)**1.5
 
     _validate_force_inputs(U, y, x, rho, L1, A1, L2, A2)
     result = _wang_double_integral(integrand, L1, L2, tolerance)
 
-    moment = (2.0 / 3.0) * rho * U**2 * A1 * A2 * result
+    moment = (1 / math.pi) * rho * U**2 * A1 * A2 * result
     return moment
 
 

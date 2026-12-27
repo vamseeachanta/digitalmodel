@@ -103,9 +103,15 @@ class CheckpointManager:
                     return True  # Skip save, not enough progress
             
             # Encode before touching any file: state JSON cannot hold
-            # exactly (a set, NaN, a NumPy scalar, bytes) fails the save
-            # and leaves the earlier checkpoint as it was (#2453).
-            text = json.dumps(self.state.to_dict(), indent=2, allow_nan=False)
+            # exactly fails the save and leaves the earlier checkpoint as it
+            # was (#2453). json.dumps refuses what it cannot encode (a set,
+            # NaN, bytes, most NumPy scalars); the decode check refuses what
+            # it would encode as a different value (a tuple becomes a list,
+            # a non-str dict key becomes a str).
+            data = self.state.to_dict()
+            text = json.dumps(data, indent=2, allow_nan=False)
+            if json.loads(text) != data:
+                raise ValueError("state does not round-trip through JSON")
             
             # Backup existing checkpoint if enabled
             if self.enable_backup:
@@ -282,6 +288,10 @@ class CheckpointManager:
         Returns:
             True if rollback successful
         """
+        # Rollback only deletes phase keys and moves current_phase, so a
+        # shallow copy is enough to undo it when the save is refused.
+        saved_phase_progress = dict(self.state.phase_progress)
+        saved_current_phase = self.state.current_phase
         try:
             if to_phase:
                 # Rollback to specific phase
@@ -309,8 +319,15 @@ class CheckpointManager:
                     logger.warning("Cannot rollback further")
                     return False
             
-            # Save rollback state
-            self.save(force=True)
+            # Save rollback state; a refused save is not a rollback
+            if not self.save(force=True):
+                logger.error(
+                    f"Rollback to phase {self.state.current_phase} was not "
+                    f"saved; the checkpoint keeps phase {saved_current_phase}"
+                )
+                self.state.phase_progress = saved_phase_progress
+                self.state.current_phase = saved_current_phase
+                return False
             logger.info(f"Rolled back to phase: {self.state.current_phase}")
             return True
             

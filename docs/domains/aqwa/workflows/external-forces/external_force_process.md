@@ -141,7 +141,7 @@ A EF server can be started from AQWA provided method (or) advanced programming e
     - Custom finish function to save output data
   - port number needs to match the EF Server run. See screenshot below.
 
-<img src="v222\101_s01_hr_vscode_socket_running.PNG" alt="geometry_schematic" width="300"/>
+<img src="v222/101_s01_hr_vscode_socket_running.PNG" alt="geometry_schematic" width="300"/>
 
 ```markdown
 # Server waiting for a connection from an AqwaClient on

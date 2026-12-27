@@ -1,5 +1,5 @@
 # ABOUTME: Onshore field-development tracer — YAML layout + terrain routing + screening + plot.
-# ABOUTME: Issue #1508 (tracer slice of epic #1507). Synthetic DEM stands in for USGS 3DEP.
+# ABOUTME: Issue #1508 (tracer slice of epic #1507). Terrain: synthetic, CSV grid or DEM file (3DEP).
 """
 digitalmodel.field_development.onshore_layout
 ==============================================
@@ -11,9 +11,9 @@ onshore field taken end-to-end —
      properties, plot/scene output paths. ALL constants live in the YAML
      (see ``data/onshore_demo_field.yml``); nothing is hardcoded here.
   2. **Terrain**      — a small deterministic elevation grid. Either a
-     ``synthetic`` analytic surface sampled onto a grid, or a ``csv_grid``
-     bundled elevation table. Real USGS 3DEP DEM ingestion is deliberately
-     OUT of this slice (that wiring is worldenergydata#930's deliverable).
+     ``synthetic`` analytic surface sampled onto a grid, a ``csv_grid``
+     bundled elevation table, or a ``dem_file`` (ESRI ASCII grid or GeoTIFF,
+     e.g. from worldenergydata's ``fetch_dem``; #1531).
   3. **Layout model** — typed asset/flowline objects placed on the terrain
      surface; straight-line plan routing with the flowline length computed
      OVER the terrain (3D length, not plan length).
@@ -34,8 +34,9 @@ Scope honesty
 -------------
 Screening-grade only: straight-line routing (no obstacle avoidance, no
 least-cost path), single-phase incompressible pressure drop (no multiphase
-flow assurance), synthetic terrain. Each of those is a follow-on workstream
-of epic #1507, not this tracer.
+flow assurance), DEM georeferencing not read (the config gives the
+extents). Each of those is a follow-on workstream of epic #1507, not this
+tracer.
 
 Usage
 -----
@@ -60,6 +61,7 @@ import numpy as np
 import yaml
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, finite_values, non_negative, positive
 
 matplotlib.use("Agg")  # non-interactive backend for file output
 import matplotlib.pyplot as plt  # noqa: E402
@@ -143,6 +145,111 @@ def _build_csv_terrain(spec: dict[str, Any], base_dir: Path) -> TerrainGrid:
     return TerrainGrid(x_m=x, y_m=y, z_m=z, source=f"csv_grid:{csv_path.name}")
 
 
+_ASC_HEADER_KEYS = ("ncols", "nrows", "xllcorner", "xllcenter", "yllcorner",
+                    "yllcenter", "cellsize", "nodata_value")
+_GDAL_NODATA_TAG = 42113  # GeoTIFF ASCII tag written by GDAL and Esri services
+_ASC_DEFAULT_NODATA = -9999.0  # Esri ASCII raster format: NODATA_value optional, default -9999
+
+
+def _read_esri_ascii_grid(path: Path) -> tuple[np.ndarray, np.ndarray, float]:
+    """Return (rows as stored, NODATA mask, NODATA_value) from an ESRI ASCII grid (.asc).
+
+    Esri's format: ``NODATA_value`` is optional, default -9999.
+    """
+    tokens = path.read_text(encoding="utf-8").split()
+    header: dict[str, str] = {}
+    while len(tokens) >= 2 and tokens[0].lower() in _ASC_HEADER_KEYS:
+        header[tokens[0].lower()] = tokens[1]
+        tokens = tokens[2:]
+    for key in ("ncols", "nrows"):
+        if key not in header or not header[key].isdigit():
+            raise ValueError(f"{path.name}: header needs a whole-number {key}")
+    ncols, nrows = int(header["ncols"]), int(header["nrows"])
+    if len(tokens) != ncols * nrows:
+        raise ValueError(f"{path.name}: expected {ncols * nrows} cells, got {len(tokens)}")
+    try:
+        cells = np.array([float(t) for t in tokens]).reshape(nrows, ncols)
+        nodata = float(header.get("nodata_value", _ASC_DEFAULT_NODATA))
+    except ValueError as exc:
+        raise ValueError(f"{path.name}: malformed value ({exc})") from exc
+    return cells, cells == nodata, nodata
+
+
+def _read_tiff_band(path: Path) -> tuple[np.ndarray, Optional[np.ndarray], Optional[float]]:
+    """Return (rows as stored, NODATA mask, GDAL_NODATA) from a single-band (Geo)TIFF.
+
+    The NODATA test is made in the band's own type before widening, as GDAL
+    does (a Float32 pixel is NODATA when it equals float32(nodata)): a value
+    such as -99999.9 is not exact in float32, so a float64 test misses it.
+    A bilevel (mode "1") or palette (mode "P") band is refused: it holds
+    booleans or colour indices, not elevations.
+    """
+    from PIL import Image
+
+    with Image.open(path) as img:
+        if len(img.getbands()) != 1:
+            raise ValueError(f"{path.name}: expected one band, got {img.getbands()}")
+        if img.mode in ("1", "P"):
+            raise ValueError(f"{path.name}: band mode {img.mode!r} holds no elevations")
+        raw = np.asarray(img)
+        tag = img.tag_v2.get(_GDAL_NODATA_TAG) if hasattr(img, "tag_v2") else None
+    try:
+        nodata = float(str(tag).strip("\x00 ")) if tag is not None else None
+    except ValueError as exc:
+        raise ValueError(f"{path.name}: malformed GDAL_NODATA {tag!r}") from exc
+    if nodata is None:
+        hit = None
+    elif raw.dtype.kind == "f":
+        with np.errstate(over="ignore"):
+            hit = raw == raw.dtype.type(nodata)
+    else:
+        hit = raw == nodata  # an integer band: exact in float64
+    return raw.astype(float), hit, nodata
+
+
+_DEM_READERS = {".asc": _read_esri_ascii_grid, ".tif": _read_tiff_band, ".tiff": _read_tiff_band}
+
+
+def _build_dem_file_terrain(spec: dict[str, Any], base_dir: Path) -> TerrainGrid:
+    """Elevation grid from a real DEM file: ESRI ASCII grid or single-band GeoTIFF.
+
+    The consumer path for worldenergydata's ``fetch_dem`` GeoTIFF (#1531).
+    The file supplies the elevation posts only; ``x_min_m`` .. ``y_max_m``
+    give the first and last post positions in the layout's local metres
+    (the file's georeferencing is not read). Rows are taken north-up, as DEM
+    files store them: the first stored row is ``y_max_m``. Accepted: a
+    ``.asc``/``.tif``/``.tiff`` path, at least 2 x 2 posts, every post finite
+    and not NODATA (.asc: the header value, default -9999; .tif: GDAL_NODATA,
+    matched in the band's own type), finite real extents with max above min.
+    Refused: any other path type, booleans, NaN/inf posts or extents, None,
+    complex, time values, masked extents, malformed text, bilevel or palette
+    TIFF bands. Float64 TIFFs cannot be opened by Pillow and are refused.
+    """
+    if not isinstance(spec.get("path"), (str, Path)):
+        raise ValueError(f"terrain.path must be a file path, got {spec.get('path')!r}")
+    path = Path(spec["path"])
+    if not path.is_absolute():
+        path = base_dir / path
+    reader = _DEM_READERS.get(path.suffix.lower())
+    if reader is None:
+        raise ValueError(f"terrain.path suffix must be one of {sorted(_DEM_READERS)}, got {path.name}")
+    cells, hit, nodata = reader(path)
+    if hit is not None and np.any(hit):
+        count = int(np.sum(hit))
+        raise ValueError(f"{path.name}: {count} cell(s) hold NODATA_value {nodata}; fill or clip them")
+    z = finite_values(f"terrain {path.name} elevations", np.flipud(cells))
+    ny, nx = z.shape
+    if nx < 2 or ny < 2:
+        raise ValueError(f"{path.name}: need at least 2 x 2 posts, got {nx} x {ny}")
+    ext = {k: finite(f"terrain.{k}", spec.get(k)) for k in ("x_min_m", "x_max_m", "y_min_m", "y_max_m")}
+    for lo, hi in (("x_min_m", "x_max_m"), ("y_min_m", "y_max_m")):
+        if not ext[hi] > ext[lo]:
+            raise ValueError(f"terrain.{hi} must exceed terrain.{lo}, got {ext[hi]} <= {ext[lo]}")
+    x = np.linspace(ext["x_min_m"], ext["x_max_m"], nx)
+    y = np.linspace(ext["y_min_m"], ext["y_max_m"], ny)
+    return TerrainGrid(x_m=x, y_m=y, z_m=z, source=f"dem_file:{path.name}")
+
+
 def build_terrain(spec: dict[str, Any], base_dir: Path) -> TerrainGrid:
     """Build the terrain grid described by the config ``terrain`` section."""
     kind = spec.get("kind")
@@ -150,7 +257,11 @@ def build_terrain(spec: dict[str, Any], base_dir: Path) -> TerrainGrid:
         return _build_synthetic_terrain(spec)
     if kind == "csv_grid":
         return _build_csv_terrain(spec, base_dir)
-    raise ValueError(f"terrain.kind must be 'synthetic' or 'csv_grid', got {kind!r}")
+    if kind == "dem_file":
+        return _build_dem_file_terrain(spec, base_dir)
+    raise ValueError(
+        f"terrain.kind must be 'synthetic', 'csv_grid' or 'dem_file', got {kind!r}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -215,6 +326,33 @@ def load_field_config(config_path: str | Path) -> dict[str, Any]:
     return config
 
 
+def _drape_leg(
+    surface: TerrainGrid,
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    sample_spacing_m: float,
+    *, include_crossings: bool = True,
+) -> np.ndarray:
+    """One straight plan leg p0 -> p1, sampled and draped over the surface.
+
+    Returns an (n+1, 3) array including both endpoints; z is the bilinear
+    surface elevation at each sample.
+    """
+    plan_length = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+    n_segments = max(1, int(math.ceil(plan_length / sample_spacing_m)))
+    t = np.linspace(0.0, 1.0, n_segments + 1)
+    if include_crossings:
+        # A regular sample can skip alternating peaks and troughs of the DEM.
+        for posts, start, end in ((surface.x_m, p0[0], p1[0]), (surface.y_m, p0[1], p1[1])):
+            if start != end:
+                crossings = (posts - start) / (end - start)
+                t = np.union1d(t, crossings[(crossings > 0) & (crossings < 1)])
+    xs = p0[0] + t * (p1[0] - p0[0])
+    ys = p0[1] + t * (p1[1] - p0[1])
+    zs = np.array([surface.elevation_at(x, y) for x, y in zip(xs, ys)])
+    return np.column_stack([xs, ys, zs])
+
+
 def _route_flowline(
     spec: dict[str, Any],
     assets: dict[str, Asset],
@@ -229,26 +367,23 @@ def _route_flowline(
                 f"flowline {spec.get('id')!r} references unknown asset {asset_id!r}"
             )
     a, b = assets[from_id], assets[to_id]
+    if a.kind != "well" or b.kind != "host":
+        raise ValueError("Onshore flowlines must route directly from a well to the host")
     plan_length = math.hypot(b.x_m - a.x_m, b.y_m - a.y_m)
-    n_segments = max(1, int(math.ceil(plan_length / sample_spacing_m)))
-    t = np.linspace(0.0, 1.0, n_segments + 1)
-    xs = a.x_m + t * (b.x_m - a.x_m)
-    ys = a.y_m + t * (b.y_m - a.y_m)
-    zs = np.array([terrain.elevation_at(x, y) for x, y in zip(xs, ys)])
-    path = np.column_stack([xs, ys, zs])
+    path = _drape_leg(terrain, (a.x_m, a.y_m), (b.x_m, b.y_m), sample_spacing_m)
     seg = np.diff(path, axis=0)
     terrain_length = float(np.sum(np.sqrt(np.sum(seg**2, axis=1))))
     return FlowlineRoute(
         flowline_id=str(spec["id"]),
         from_id=from_id,
         to_id=to_id,
-        inner_diameter_m=float(spec["inner_diameter_m"]),
-        roughness_m=float(spec["roughness_m"]),
+        inner_diameter_m=positive("inner_diameter_m", spec["inner_diameter_m"]),
+        roughness_m=non_negative("roughness_m", spec["roughness_m"]),
         rate_m3_per_day=a.rate_m3_per_day,
         path_xyz_m=path,
         plan_length_m=plan_length,
         terrain_length_m=terrain_length,
-        elevation_change_m=float(zs[-1] - zs[0]),
+        elevation_change_m=float(path[-1, 2] - path[0, 2]),
     )
 
 
@@ -278,7 +413,7 @@ def build_layout(config: dict[str, Any], base_dir: str | Path = ".") -> FieldLay
             x_m=float(w["x_m"]),
             y_m=float(w["y_m"]),
             z_m=terrain.elevation_at(float(w["x_m"]), float(w["y_m"])),
-            rate_m3_per_day=float(w["rate_m3_per_day"]),
+            rate_m3_per_day=positive("rate_m3_per_day", w["rate_m3_per_day"]),
         )
         for w in config["wells"]
     ]
@@ -287,7 +422,7 @@ def build_layout(config: dict[str, Any], base_dir: str | Path = ".") -> FieldLay
         raise ValueError("asset ids must be unique across host and wells")
 
     routing = config.get("routing", {})
-    sample_spacing = float(routing.get("sample_spacing_m", 25.0))
+    sample_spacing = positive("sample_spacing_m", routing.get("sample_spacing_m", 25.0))
     flowlines = [
         _route_flowline(fl, assets, terrain, sample_spacing)
         for fl in config["flowlines"]
@@ -339,8 +474,7 @@ def darcy_weisbach_pressure_drop(
         "elevation_change_m": elevation_change_m,
     }
     for name, value in values.items():
-        if not math.isfinite(value):
-            raise ValueError(f"{name} must be finite, got {value!r}")
+        finite(name, value)
     if inner_diameter_m <= 0 or length_m < 0:
         raise ValueError("inner_diameter_m must be > 0 and length_m >= 0")
     if rate_m3_per_s <= 0:
@@ -389,13 +523,15 @@ def screen_flowline(
         length_m=flowline.terrain_length_m,
         inner_diameter_m=flowline.inner_diameter_m,
         roughness_m=flowline.roughness_m,
-        density_kg_per_m3=float(fluid["density_kg_per_m3"]),
-        viscosity_pa_s=float(fluid["viscosity_pa_s"]),
+        density_kg_per_m3=positive("density_kg_per_m3", fluid["density_kg_per_m3"]),
+        viscosity_pa_s=positive("viscosity_pa_s", fluid["viscosity_pa_s"]),
         elevation_change_m=flowline.elevation_change_m,
     )
     max_velocity = (screening or {}).get("max_velocity_m_per_s")
     if max_velocity is not None:
-        result["velocity_ok"] = within_limit(result["velocity_m_per_s"], float(max_velocity))
+        result["velocity_ok"] = within_limit(
+            result["velocity_m_per_s"], positive("max_velocity_m_per_s", max_velocity)
+        )
     return result
 
 

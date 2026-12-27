@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.lookup import (
@@ -39,6 +41,9 @@ def test_lookup_is_exact_for_a_multilinear_function():
     assert r.values["z"] == pytest.approx(2.0 * 0.3 + 3.0 * 0.4)
     # The unlisted bool output "pass" is a flag and flips inside this cell.
     assert r.flag_boundary == ["pass"] and not r.trusted
+    # Asked for by name, the boolean is not interpolated either.
+    rb = lookup(t, {"x": 0.3, "y": 0.4}, ["pass"])
+    assert rb.bool_mix == ["pass"] and rb.values["pass"] is None and not rb.trusted
 
 
 def test_lookup_flags_points_outside_the_grid_and_clamps():
@@ -170,3 +175,137 @@ def test_lookup_still_raises_key_error_for_a_missing_axis():
     t = sweep(plane, {"x": [0.0, 1.0], "y": [0.0, 1.0]}, refine=False)
     with pytest.raises(KeyError):
         lookup(t, {"x": 0.5})
+
+
+def _recip(x):
+    return {"z": math.inf if x == 0.0 else 1.0 / x, "w": math.nan if x > 1.5 else x,
+            "name": "a" if x < 1.0 else "b"}
+
+
+def test_lookup_distrusts_a_mix_of_finite_and_infinite_or_nan_corners():
+    t = sweep(_recip, {"x": [0.0, 1.0, 2.0]}, refine=False)
+    r = lookup(t, {"x": 0.5}, ["z", "name"])
+    assert math.isinf(r.values["z"]) and r.nonfinite_mix == ["z"] and not r.trusted
+    r = lookup(t, {"x": 1.5}, ["w"])
+    assert math.isnan(r.values["w"]) and r.nonfinite_mix == ["w"] and not r.trusted
+    r = lookup(t, {"x": 0.0}, ["z"])  # at a node: inf is the value, not a mix
+    assert r.trusted and math.isinf(r.values["z"])
+    assert lookup(t, {"x": 1.5}, ["z"]).trusted  # text column not judged, finite z
+    with pytest.raises(KeyError):
+        lookup(t, {"x": 0.5}, ["missing"])
+
+
+def test_lookup_check_must_name_a_function_in_the_lookup_package():
+    t = sweep(plane, {"x": [0.0, 1.0], "y": [0.0, 1.0]}, refine=False)
+    t.meta["lookup_check"] = "os:system"
+    with pytest.raises(ValueError):
+        lookup(t, {"x": 0.5, "y": 0.5})
+
+
+def _screen(x):
+    return {"ok": x < 1.5, "np_ok": np.bool_(x < 1.5), "v": x}
+
+
+def test_boolean_outputs_are_not_interpolated(tmp_path):
+    # Review round 3, point 3: a False/True cell must not come back as a truthy 0.5.
+    t = sweep(_screen, {"x": [1.0, 2.0, 3.0]}, refine=False)
+    for tab in (t, None):
+        if tab is None:  # the same after a CSV reload
+            save(t, tmp_path / "s")
+            tab = read_csv(tmp_path / "s.csv")
+        r = lookup(tab, {"x": 1.5}, ["ok", "np_ok", "v"])
+        assert r.values["ok"] is None and r.values["np_ok"] is None
+        assert r.bool_mix == ["ok", "np_ok"] and not r.trusted
+        assert r.values["v"] == pytest.approx(1.5)
+        r = lookup(tab, {"x": 2.5}, ["ok", "np_ok"])  # both corners False: a real False
+        assert r.values["ok"] is False and r.values["np_ok"] is False and r.trusted
+        r = lookup(tab, {"x": np.int32(1)}, ["ok"])  # at a node
+        assert r.values["ok"] is True and r.trusted
+        # A numeric output alone is not interpolated as a boolean, but the
+        # flipping boolean outputs are flags of the table and mark the cell (#6527).
+        rv = lookup(tab, {"x": 1.5}, ["v"])
+        assert not rv.bool_mix and rv.flag_boundary == ["ok", "np_ok"] and not rv.trusted
+
+
+# After-merge read of #6204: the release note must state only what shipped.
+# Before #6204, ``lookup`` returned NaN marked trusted for a NaN coordinate but
+# clamped an infinite one (untrusted, listed in ``outside_grid``), and ``spread``
+# has no ``trusted`` field, so the note may not say both "returned NaN marked as
+# trusted".
+RELEASE_NOTE_6170 = (
+    "- lookup (#6170): `lookup` and `spread` now raise `ValueError` naming the axis "
+    "when a coordinate is NaN or infinite."
+)
+
+
+def _release_note_6170(root: Path) -> str:
+    """Return the #6170 entry, whitespace-normalised, from its fragment or, once
+    ``fold`` has moved it and deleted the fragment, from ``CHANGELOG.md``."""
+    fragment = root / "changelog.d" / "6170-lookup-non-finite.md"
+    if fragment.exists():
+        text = fragment.read_text(encoding="utf-8")
+    else:
+        lines = (root / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+        starts = [i for i, line in enumerate(lines) if line.startswith("- lookup (#6170):")]
+        assert len(starts) == 1, f"expected one #6170 entry in CHANGELOG.md, found {len(starts)}"
+        entry = [lines[starts[0]]]
+        for line in lines[starts[0] + 1:]:
+            if not line.startswith((" ", "\t")) or not line.strip():
+                break
+            entry.append(line)
+        text = "\n".join(entry)
+    return " ".join(text.split())
+
+
+def test_release_note_6170_states_only_the_shipped_behaviour():
+    root = Path(__file__).resolve().parents[2]
+    assert _release_note_6170(root) == RELEASE_NOTE_6170
+    t = sweep(plane, {"x": [0.0, 0.5, 1.0], "y": [0.0, 1.0]}, refine=False)
+    for bad in (math.nan, math.inf, -math.inf):
+        for call in (lambda p: lookup(t, p), lambda p: spread(t, p, "z")):
+            with pytest.raises(ValueError, match="'x'"):
+                call({"x": bad, "y": 0.4})
+
+
+@pytest.mark.parametrize("wording, matches", [
+    ("now raise `ValueError` naming the axis\n  when a coordinate is NaN or infinite.", True),
+    ("now   raise `ValueError` naming the axis when\n\ta coordinate is NaN or infinite.", True),
+    ("never raise `ValueError` naming the axis\n  when a coordinate is NaN or infinite.", False),
+    ("now raise `ValueError` naming the axis\n  when a coordinate is NaN.", False),
+])
+@pytest.mark.parametrize("folded", [False, True])
+def test_release_note_6170_check_rejects_a_changed_claim(tmp_path, wording, matches, folded):
+    entry = f"- lookup (#6170): `lookup` and `spread` {wording}\n"
+    (tmp_path / "changelog.d").mkdir()
+    if folded:
+        (tmp_path / "CHANGELOG.md").write_text(
+            "# Changelog\n\n## [Unreleased]\n\n- other (#1): x.\n" + entry + "- next (#2): y.\n",
+            encoding="utf-8")
+    else:
+        (tmp_path / "changelog.d" / "6170-lookup-non-finite.md").write_text(entry, encoding="utf-8")
+    assert (_release_note_6170(tmp_path) == RELEASE_NOTE_6170) is matches
+
+
+def test_lookup_coordinates_and_ring_are_numeric():
+    t = sweep(plane, {"x": [0, 1], "y": [0, 1]}, refine=False)
+    for bad in (True, np.bool_(False), "1", None, ""):
+        with pytest.raises(ValueError, match="x"):
+            lookup(t, {"x": bad, "y": 0})
+        with pytest.raises(ValueError, match="x"):
+            spread(t, {"x": bad, "y": 0}, "z")
+    for ring in (-1, True, 1.5):
+        with pytest.raises(ValueError, match="ring"):
+            spread(t, {"x": 0, "y": 0}, "z", ring=ring)
+
+
+def test_spread_keeps_unbounded_endpoints():
+    t = sweep(_recip, {"x": [0.]}, refine=False)
+    band = spread(t, {"x": 0}, "z")
+    assert band["min"] == band["max"] == math.inf
+
+
+def test_meta_only_selects_a_registered_check():
+    t = sweep(_recip, {"x": [0.]}, refine=False)
+    t.meta["lookup_check"] = "digitalmodel.lookup.table:spread"
+    with pytest.raises(ValueError, match="lookup_check"):
+        lookup(t, {"x": 0}, ["z"])

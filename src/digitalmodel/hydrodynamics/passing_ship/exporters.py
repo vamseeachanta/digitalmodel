@@ -8,6 +8,7 @@ other marine analysis tools.
 
 import json
 import csv
+from tempfile import NamedTemporaryFile
 from pathlib import Path
 from typing import Dict, Any, List, Union, Optional
 import numpy as np
@@ -44,6 +45,18 @@ def _component(result: Dict[str, Any], name: str) -> float:
     if len(set(values)) > 1:
         raise ValueError(f"'{keys[0]}' and '{keys[1]}' disagree: {values}")
     return values[0]
+
+
+def _z_up_body_axes(force: Dict[str, float]) -> Dict[str, float]:
+    """
+    Turn surge, sway and yaw from this module's axes into z-up body axes.
+
+    This module uses +x forward, +y starboard and yaw positive bow-to-starboard,
+    a right-handed frame only with +z down. AQWA and OrcaFlex vessel axes are
+    right-handed with +z up, so +y points to port. The two frames differ by a
+    180 degree rotation about x: Fx is unchanged, Fy and Mz change sign.
+    """
+    return {'surge': force['surge'], 'sway': -force['sway'], 'yaw': -force['yaw']}
 
 
 class ResultExporter:
@@ -119,11 +132,17 @@ class ResultExporter:
             raise ValueError("Results must be dict or list of dicts")
         
         if rows:
-            # Write CSV
-            with open(filepath, 'w', newline='') as f:
-                writer = csv.DictWriter(f, fieldnames=rows[0].keys())
-                writer.writeheader()
-                writer.writerows(rows)
+            columns = dict.fromkeys(key for row in rows for key in row)
+            stream = NamedTemporaryFile('w', dir=filepath.parent, newline='', delete=False, encoding='utf-8')
+            temporary = Path(stream.name)
+            try:
+                with stream:
+                    writer = csv.DictWriter(stream, fieldnames=columns)
+                    writer.writeheader()
+                    writer.writerows(rows)
+                temporary.replace(filepath)
+            finally:
+                temporary.unlink(missing_ok=True)
     
     def to_dataframe(self) -> pd.DataFrame:
         """
@@ -171,6 +190,10 @@ class ResultExporter:
     def to_orcaflex_format(self, filepath: Union[str, Path]) -> None:
         """
         Export results in OrcaFlex-compatible format.
+
+        OrcaFlex vessel axes are right-handed with +z up, so +y is port and yaw
+        is positive bow-to-port. SwayForce and YawMoment are the calculator's
+        sway and yaw negated; SurgeForce is unchanged (see CONVENTIONS.md).
         
         Args:
             filepath: Output file path
@@ -178,10 +201,12 @@ class ResultExporter:
         filepath = Path(filepath)
         filepath.parent.mkdir(parents=True, exist_ok=True)
         
-        # Format for OrcaFlex constraint forces
+        # Format for OrcaFlex constraint forces, in OrcaFlex vessel axes
         orcaflex_data = {
             'ForceType': 'PassingShip',
-            'TimeHistories': self._create_time_histories(),
+            'Axes': 'OrcaFlex vessel axes: +x forward, +y port, +z up; '
+                    'sway and yaw negated from the calculator',
+            'TimeHistories': self._create_time_histories(_z_up_body_axes),
             'Units': {
                 'Force': 'N',
                 'Moment': 'N.m',
@@ -196,15 +221,16 @@ class ResultExporter:
         """
         Export results in AQWA-compatible format.
 
-        Values keep this module's axes (+y starboard, yaw clockwise). AQWA uses the
-        opposite sway and yaw signs, so negate both before use (see CONVENTIONS.md).
-        Heave, roll and pitch are 0 unless the result carries 'heave_force',
-        'roll_moment' or 'pitch_moment'; the calculator does not compute them.
+        Values are written in AQWA vessel axes (+x forward, +y port, +z up): FY
+        and MZ are the calculator's sway and yaw negated, FX is unchanged (see
+        CONVENTIONS.md). Heave, roll and pitch are 0 unless the result carries
+        'heave_force', 'roll_moment' or 'pitch_moment'; the calculator does not
+        compute them, and such values are written as given, in AQWA axes.
         
         Args:
             filepath: Output file path
         """
-        forces = self._forces()
+        forces = [_z_up_body_axes(force) for force in self._forces()]
         filepath = Path(filepath)
         filepath.parent.mkdir(parents=True, exist_ok=True)
         
@@ -214,7 +240,8 @@ class ResultExporter:
             f.write(f"* Generated: {self.timestamp}\n")
             f.write("*\n")
             
-            f.write("* Axes: +Y starboard, yaw clockwise. Negate FY and MZ for AQWA.\n")
+            f.write("* Axes: AQWA +X forward, +Y port, +Z up. FY and MZ are negated\n")
+            f.write("* from the calculator's +Y starboard, bow-to-starboard yaw.\n")
             f.write("* Heave, roll and pitch are 0 where the source has no value.\n")
             f.write("*\n")
             
@@ -311,18 +338,29 @@ class ResultExporter:
             for result in self._result_list()
         ]
 
-    def _create_time_histories(self) -> Dict[str, List[float]]:
+    def _create_time_histories(self, axes=None) -> Dict[str, List[float]]:
         """
         Create time history data from results.
-        
+
+        Args:
+            axes: Optional transform applied to each surge, sway and yaw set
+
         Returns:
             Time history dictionary
         """
         forces = self._forces()
+        if axes is not None:
+            forces = [axes(force) for force in forces]
         if isinstance(self.results, dict):
             # Single point - create constant time history
             time = [0.0, 1.0]
             forces = forces * 2
+        elif any("time" in row for row in self.results):
+            time = [row.get("time") for row in self.results]
+            if any(isinstance(t, (bool, np.bool_)) or not isinstance(t, (int, float, np.integer, np.floating))
+                   or not np.isfinite(t) for t in time) or any(b <= a for a, b in zip(time, time[1:])):
+                raise ValueError("time must be finite and strictly increasing for every row")
+            time = list(map(float, time))
         else:
             # Multiple points - use as time series
             time = list(range(len(forces)))

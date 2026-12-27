@@ -1,0 +1,1 @@
+- Subsea lift cases now account for depth-varying current in the Doppler shift and report fixed-point acceleration separately from the intrinsic acceleration used for inertia loads (#7305).

@@ -19,15 +19,18 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from collections.abc import Set
 from dataclasses import InitVar, dataclass, field
+from decimal import Decimal
 from enum import Enum
 from fractions import Fraction
+from numbers import Real
 from pathlib import Path
 from types import MappingProxyType
 from typing import Iterable, Mapping
 
 SOURCE_DOCUMENT = "hydrodynamics/diffraction/docs/agent-pack.md"
-SOURCE_DIGEST = "9520e25530f8f48bdd21e6467f2690221585cfab3d0e14034429427f46c23053"
+SOURCE_DIGEST = "5ab17a6a053fe5a2436dcb5c9fd7824b091632ed1e2cd384a45c6dc4bc649ef1"
 
 # Each criterion below is transcribed from knowledge pack r4, section 5,
 # rows G4.1a-G4.8e (AQG r0 section 8). These are internal QA requirements,
@@ -106,7 +109,7 @@ def _text(value: str, name: str) -> str:
 
 
 def _positive(value: float, name: str) -> float:
-    if isinstance(value, bool):
+    if isinstance(value, bool) or not isinstance(value, (Real, Decimal, str)):
         raise ValueError(f"{name} must be a finite positive number")
     try:
         number = float(value)
@@ -361,6 +364,9 @@ def check_panels(
     waterline_note="",
 ) -> tuple[Check, Check]:
     """G4.4b/c; shortest wavelength requires an independent dispersion basis."""
+    for values in (aspect_ratios, at_waterline):
+        if isinstance(values, (Mapping, Set, str, bytes, bytearray, memoryview)):
+            raise ValueError("panel ratios and waterline flags must be ordered values")
     ratios, flags = list(aspect_ratios), list(at_waterline)
     if (
         not ratios

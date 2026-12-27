@@ -15,12 +15,14 @@ from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass
+from fractions import Fraction
 from typing import Mapping
 
 import numpy as np
 
 from digitalmodel.fatigue.spectral_fatigue import SpectralMoments, narrow_band_damage
 from digitalmodel.parametric.atlas import Atlas
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -51,22 +53,60 @@ def _source(value: str) -> None:
         raise ValueError("source must describe the input basis")
 
 
-def _increasing(values, name: str) -> None:
-    _finite(values, name)
-    if (
-        len(values) < 2
-        or values[0] < 0
-        or any(b <= a for a, b in zip(values, values[1:]))
-    ):
+def _increasing(values, name: str) -> tuple[float, ...]:
+    """Return ``values`` as floats: one-dimensional, nonnegative, finite, increasing.
+
+    Accepted input: a list, tuple or 1-d array of at least two Python or NumPy
+    real numbers (Decimal and Fraction too). Booleans, NumPy booleans, masked
+    entries, NaN, infinity, None, complex, time values (``np.timedelta64`` and
+    ``np.datetime64`` included) and text are refused, through
+    ``validate.non_negative_values``.
+    """
+    if isinstance(values, (str, bytes)) or np.ndim(values) != 1:
+        raise ValueError(f"{name} must be a one-dimensional sequence of numbers")
+    try:
+        numbers = tuple(map(float, validate.non_negative_values(name, values)))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must contain finite numbers ({exc})") from exc
+    if len(numbers) < 2 or any(b <= a for a, b in zip(numbers, numbers[1:])):
         raise ValueError(f"{name} must be nonnegative and strictly increasing")
+    return numbers
+
+
+def _per_module(values, name, mean, mean_name, size, label, positive, what):
+    """One value per module (or gap) whose mean is the scalar field; () = uniform."""
+    if isinstance(values, tuple) and not values:
+        return ()
+    if np.ndim(values) != 1 or isinstance(values, (str, bytes)):
+        raise ValueError(f"{name} must be a sequence of {what}")
+    try:
+        numbers = validate.non_negative_values(name, values)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must hold valid {what}: {exc}") from exc
+    if positive and (numbers == 0).any():
+        raise ValueError(f"{name} must hold positive {what}")
+    if not len(numbers):  # a parquet round trip of () gives an empty array
+        return ()
+    if len(numbers) != size:
+        raise ValueError(f"{name} needs {label} {what}")
+    if not math.isclose(float(numbers.mean()), mean, rel_tol=1e-9, abs_tol=1e-12):
+        raise ValueError(f"{mean_name} must equal the mean of {name}")
+    return () if bool(np.all(numbers == mean)) else tuple(map(float, numbers))
 
 
 @dataclass(frozen=True)
 class BuoyancyLayout:
-    """Uniform modules; spacing is clear gap, uplift is per-module net uplift.
+    """Buoyancy modules along the riser; spacing is clear gap, uplift per module.
 
-    Distribution is set by the start position and gap. Irregular distributions
-    require an upstream response/parameterisation extension, not interpolation.
+    Accepted input: module_count a positive whole number (Python or NumPy
+    integer, or a whole float); module length and net uplift positive and
+    finite; spacing and start nonnegative and finite. Booleans, None, text,
+    complex and time values are refused. A uniform layout leaves
+    ``module_gaps_m``, ``module_lengths_m`` and ``module_uplifts_N`` empty.
+    An irregular layout gives one nonnegative finite clear gap per adjacent
+    module pair, and/or one positive finite length [m] or net uplift [N] per
+    module, in order from the start; the matching scalar field shall then
+    equal their mean. Empty or all-equal values are stored as uniform.
     """
 
     module_count: int
@@ -74,20 +114,84 @@ class BuoyancyLayout:
     module_spacing_m: float
     net_buoyancy_per_module_N: float
     buoyancy_start_m: float
+    module_gaps_m: tuple[float, ...] = ()
+    module_lengths_m: tuple[float, ...] = ()
+    module_uplifts_N: tuple[float, ...] = ()
 
     def __post_init__(self):
-        values = tuple(asdict(self).values())
-        _finite(values, "layout")
-        if (
-            isinstance(self.module_count, bool)
-            or self.module_count <= 0
-            or self.module_count != int(self.module_count)
-        ):
+        def number(name, value, check, message):
+            try:
+                return check(name, value)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(message) from exc
+
+        count = number("module_count", self.module_count, validate.positive,
+                       "module_count must be a positive integer")
+        if count != int(count):
             raise ValueError("module_count must be a positive integer")
-        if self.module_length_m <= 0 or self.net_buoyancy_per_module_N <= 0:
-            raise ValueError("module length and net buoyancy must be positive")
-        if self.module_spacing_m < 0 or self.buoyancy_start_m < 0:
-            raise ValueError("module spacing and start must be nonnegative")
+        sizes = "module length and net buoyancy must be positive"
+        places = "module spacing and start must be nonnegative"
+        values = dict(
+            module_count=int(count),
+            module_length_m=number("module_length_m", self.module_length_m,
+                                   validate.positive, sizes),
+            module_spacing_m=number("module_spacing_m", self.module_spacing_m,
+                                    validate.non_negative, places),
+            net_buoyancy_per_module_N=number(
+                "net_buoyancy_per_module_N", self.net_buoyancy_per_module_N,
+                validate.positive, sizes),
+            buoyancy_start_m=number("buoyancy_start_m", self.buoyancy_start_m,
+                                    validate.non_negative, places),
+        )
+        n = values["module_count"]
+        for name, scalar, size, label, positive, what in (
+            ("module_gaps_m", "module_spacing_m", n - 1, "module_count - 1",
+             False, "gaps"),
+            ("module_lengths_m", "module_length_m", n, "module_count",
+             True, "per-module lengths"),
+            ("module_uplifts_N", "net_buoyancy_per_module_N", n, "module_count",
+             True, "per-module uplifts"),
+        ):
+            values[name] = _per_module(getattr(self, name), name, values[scalar],
+                                       scalar, size, label, positive, what)
+        for name, value in values.items():
+            object.__setattr__(self, name, value)
+
+    def _exact_starts(self) -> list[Fraction]:
+        """Exact module starts: the start plus every earlier length and gap.
+
+        Each float is exact as a Fraction, so the sum carries no rounding until
+        it is read back; ``float()`` then rounds once, as ``math.fsum`` would.
+        A running float sum drifts by ulps and could put an exactly fitting
+        layout past the last sampled station (#7041 after-merge read).
+        """
+        gaps = self.module_gaps_m or (self.module_spacing_m,) * (self.module_count - 1)
+        starts = [Fraction(self.buoyancy_start_m)]
+        for length, gap in zip(self.lengths_m, gaps):
+            starts.append(starts[-1] + Fraction(length) + Fraction(gap))
+        return starts
+
+    @property
+    def module_starts_m(self) -> tuple[float, ...]:
+        """Arc position of each module's start [m], from the riser top."""
+        return tuple(map(float, self._exact_starts()))
+
+    @property
+    def lengths_m(self) -> tuple[float, ...]:
+        """Length of each module [m], in order from the start."""
+        return self.module_lengths_m or (self.module_length_m,) * self.module_count
+
+    @property
+    def total_net_buoyancy_N(self) -> float:
+        """Sum of the net uplift of every module [N]."""
+        if self.module_uplifts_N:
+            return math.fsum(self.module_uplifts_N)
+        return self.module_count * self.net_buoyancy_per_module_N
+
+    @property
+    def end_m(self) -> float:
+        """Arc position where the last module ends [m]."""
+        return float(self._exact_starts()[-1] + Fraction(self.lengths_m[-1]))
 
     def to_dict(self) -> dict:
         """Return the exact parameter fields stored in each atlas row."""
@@ -165,9 +269,15 @@ class StressSpectrum:
     source: str
 
     def __post_init__(self):
-        _finite((self.arc_length_m,), "spectrum station")
-        if self.arc_length_m < 0:
-            raise ValueError("spectrum station must be nonnegative")
+        # Accepted station: one finite, nonnegative Python or NumPy real number
+        # (Decimal and Fraction too), stored as a float. Booleans, NumPy
+        # booleans, masked values, NaN, None, complex, time values and text
+        # are refused through validate.non_negative.
+        try:
+            station = validate.non_negative("spectrum station", self.arc_length_m)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"spectrum station must be a finite number ({exc})") from exc
+        object.__setattr__(self, "arc_length_m", station)
         _increasing(self.frequency_Hz, "frequency")
         _finite(self.psd_MPa2_per_Hz, "PSD")
         if len(self.frequency_Hz) != len(self.psd_MPa2_per_Hz):
@@ -205,8 +315,34 @@ class CandidateResponse:
     spectra: tuple[StressSpectrum, ...] = ()
 
     def __post_init__(self):
-        _increasing(self.arc_length_m, "arc length")
-        _increasing(self.touchdown_interval_m, "touchdown interval")
+        """Check the supplied evidence; store the stations and interval as floats.
+
+        Accepted input: ``layout`` a BuoyancyLayout; ``arc_length_m`` at least
+        two nonnegative, finite, strictly increasing stations [m];
+        ``touchdown_interval_m`` two such values inside the stations, with a
+        station inside it; ``excursions`` ExcursionResponse objects with
+        unique names, aligned with the stations; ``spectra`` StressSpectrum
+        objects at unique sampled stations; ``source`` a nonblank string.
+        The stations and the interval refuse what ``_increasing`` refuses.
+        The layout may end exactly at the last station: equality is judged
+        with ``within_limit`` (rel 1e-9), not a raw float comparison.
+        """
+        if not isinstance(self.layout, BuoyancyLayout):
+            raise ValueError("layout must be a BuoyancyLayout")
+        if isinstance(self.excursions, (str, bytes)) or not all(
+            isinstance(e, ExcursionResponse) for e in self.excursions
+        ):
+            raise ValueError("excursions must be ExcursionResponse objects")
+        if isinstance(self.spectra, (str, bytes)) or not all(
+            isinstance(p, StressSpectrum) for p in self.spectra
+        ):
+            raise ValueError("spectra must be StressSpectrum objects")
+        arc = _increasing(self.arc_length_m, "arc length")
+        interval = _increasing(self.touchdown_interval_m, "touchdown interval")
+        if len(interval) != 2:
+            raise ValueError("touchdown interval must be two arc positions")
+        object.__setattr__(self, "arc_length_m", arc)
+        object.__setattr__(self, "touchdown_interval_m", interval)
         lo, hi = self.touchdown_interval_m
         if lo < self.arc_length_m[0] or hi > self.arc_length_m[-1]:
             raise ValueError("touchdown interval must lie inside the sampled profile")
@@ -217,17 +353,14 @@ class CandidateResponse:
         names = [e.name for e in self.excursions]
         if len(set(names)) != len(names):
             raise ValueError("excursion names must be unique")
-        stations = [p.arc_length_m for p in self.spectra]
+        # Compare as floats: the stations above are stored as floats, so a
+        # Decimal('0.1') spectrum station must match the stored 0.1.
+        stations = [float(p.arc_length_m) for p in self.spectra]
         if len(set(stations)) != len(stations) or any(
             s not in self.arc_length_m for s in stations
         ):
             raise ValueError("spectra must have unique, sampled arc stations")
-        end = (
-            self.layout.buoyancy_start_m
-            + self.layout.module_count * self.layout.module_length_m
-            + (self.layout.module_count - 1) * self.layout.module_spacing_m
-        )
-        if end > self.arc_length_m[-1]:
+        if not within_limit(self.layout.end_m, self.arc_length_m[-1]):
             raise ValueError("module layout extends beyond the sampled riser")
         _source(self.source)
 
@@ -439,7 +572,9 @@ def _evaluate(case_id, layout, response, limits, basis) -> dict:
 
 
 def _evaluate_spectra(row, response, indices, basis):
-    spectra = {s.arc_length_m: s for s in response.spectra}
+    # Key by float: the stored stations are floats, and Decimal('0.1') or
+    # Fraction(1, 10) neither equals nor hashes like the float 0.1.
+    spectra = {float(s.arc_length_m): s for s in response.spectra}
     stations = tuple(response.arc_length_m[i] for i in indices)
     if basis is None or not all(s in spectra for s in stations):
         row["reasons"].append("Spectral basis or complete touchdown stress PSD missing")
@@ -482,8 +617,9 @@ def rank_buoyancy_candidates(
     rows = []
     layouts = []
     for record in records:
+        # An atlas written before irregular gaps has no gap column: uniform.
         layout = BuoyancyLayout(
-            **{k: record[k] for k in BuoyancyLayout.__dataclass_fields__}
+            **{k: record[k] for k in BuoyancyLayout.__dataclass_fields__ if k in record}
         )
         if layout in layouts:
             raise ValueError("atlas layout values must be unique")

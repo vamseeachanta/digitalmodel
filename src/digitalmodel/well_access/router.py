@@ -28,6 +28,8 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common.validate import non_negative, positive, real
+
 from .lifecycle_summary import compare_architectures, run_lifecycle
 from .models import AccessClass, WellProgram
 from .wed_calibration import load_wed_calibration
@@ -107,9 +109,10 @@ def _render_note(summary_payload: dict[str, Any]) -> str:
     lines.append("| Pool | Demand-days | Available-days | rho | Wait-days | Mob-days |")
     lines.append("|---|---|---|---|---|---|")
     for r in pr["resources"]:
+        status = "over capacity" if r["wait_days"] > 0 else "within capacity"
         lines.append(
             f"| {r['resource_class']} | {r['demand_days']:.0f} | "
-            f"{r['available_days']:.0f} | {r['rho']:.2f} | {r['wait_days']:.0f} | "
+            f"{r['available_days']:.0f} | {r['rho']:.4g} ({status}) | {r['wait_days']:.4g} | "
             f"{r['mobilisation_days']:.0f} |"
         )
     lines.append("")
@@ -139,10 +142,9 @@ def _render_note(summary_payload: dict[str, Any]) -> str:
             f"| Deferred backlog (subsea − dry-tree), events | "
             f"{d['deferred_backlog_delta_events']:+.2f} | positive = subsea defers more |"
         )
-        lines.append(
-            f"| Mobilisation (subsea − dry-tree), days | "
-            f"{d['mobilisation_delta_days']:+.0f} | sign-aware, see note below |"
-        )
+        mobilisation = d["mobilisation_delta_days"]
+        value = "NOT_EVALUATED" if mobilisation is None else f"{mobilisation:+.0f}"
+        lines.append(f"| Mobilisation (subsea − dry-tree), days | {value} | see note below |")
         lines.append("")
         lines.append(c["interpretation"])
         lines.append("")
@@ -165,18 +167,34 @@ def router(cfg: dict[str, Any]) -> dict[str, Any]:
     """Engine entry for basename == 'well_access'."""
     params = cfg["well_access"]
     wp_cfg = params["well_program"]
+    life = positive("field_life_years", wp_cfg["field_life_years"])
+    if not life.is_integer():
+        raise ValueError("field_life_years must be a whole number of years")
+    wells = positive("n_wells", wp_cfg["n_wells"])
+    if not wells.is_integer():
+        raise ValueError("n_wells must be a whole number of wells")
+    # F9 (#7860): int() truncated a fractional year and read True as year 1.
+    first_year = real("first_production_year", wp_cfg.get("first_production_year", 0))
+    if not first_year.is_integer():
+        raise ValueError("first_production_year must be a whole year, got "
+                         f"{wp_cfg.get('first_production_year')!r}")
     well_program = WellProgram(
-        n_wells=int(wp_cfg["n_wells"]),
-        field_life_years=int(wp_cfg["field_life_years"]),
+        n_wells=int(wells),
+        field_life_years=int(life),
         access_class=AccessClass(str(wp_cfg["access_class"])),
-        first_production_year=int(wp_cfg.get("first_production_year", 0)),
-        facility_availability=float(wp_cfg.get("facility_availability", 0.95)),
+        first_production_year=int(first_year),
+        facility_availability=real(
+            "facility_availability", wp_cfg.get("facility_availability", 0.95)
+        ),
     )
 
     calibration = _load_calibration(cfg, params)
     access_table = params.get("access_multiplier", {})
     resources_cfg = params.get("resources", [])
-    deferred_loss = float(params.get("deferred_loss_per_event_days", 30.0))
+    # F8 (#7860): float() read True as 1 day and "90" as 90 days; refuse both.
+    deferred_loss = non_negative(
+        "deferred_loss_per_event_days", params.get("deferred_loss_per_event_days", 30.0)
+    )
 
     # Optional, additive: calibrate to the committed worldenergydata access-gap
     # snapshot (digitalmodel#890). Default OFF — only engages when a `wed_calibration`
@@ -223,7 +241,7 @@ def router(cfg: dict[str, Any]) -> dict[str, Any]:
             AccessClass(str(cmp_cfg["subsea_class"])),
             calibration,
             access_table,
-            resources_cfg,
+            cmp_cfg.get("resources", resources_cfg),
             deferred_loss,
         )
         payload["comparison"] = {
