@@ -284,7 +284,7 @@ def farm_table(layout: Layout, curve, model: str = "gaussian", k: float | None =
     lo, hi = curve.cut_in, curve.cut_out
     boundaries = [np.nextafter(lo, -np.inf), lo, hi, np.nextafter(hi, np.inf)]
     if speeds.size:  # an empty grid stays empty: a table with no speed columns
-        speeds = np.union1d(speeds, [u for u in boundaries if speeds[0] <= u <= speeds[-1]])
+        speeds = np.union1d(speeds, [u for u in boundaries if speeds.min() <= u <= speeds.max()])
     k = DEFAULT_K[model] if k is None else k
     if type(curve) is not PowerCurve:  # its methods may use more than the table
         return FarmTable(*_tabulate(layout, curve, model, k, direction_step_deg, direction_sigma_deg, speeds))

@@ -109,6 +109,15 @@ def test_empty_speed_grid():
     assert table.farm_power_kw.shape == (4, 0)
 
 
+def test_unsorted_speed_grid():
+    # The grid is sorted; cut-in 3 and cut-out 25 lie inside the span 0 to 30.
+    curve = PowerCurve.generic(3000, 100, 90)
+    table = wake.farm_table(wake.grid_layout(1, 1, 0, 0), curve, speeds=[10, 0, 30, 20],
+                            direction_step_deg=90)
+    assert {3.0, 25.0} <= set(table.speeds) and np.all(np.diff(table.speeds) > 0)
+    np.testing.assert_allclose(table.farm_power([25, 25.5], 0), [3000, 0])
+
+
 @pytest.mark.parametrize("bad", [
     {"speeds": [np.nan]}, {"speeds": [True, 2.0]}, {"speeds": [[1.0, 2.0]]},
     {"speeds": np.array([1], dtype="timedelta64[s]")}, {"direction_step_deg": True},
