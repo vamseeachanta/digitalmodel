@@ -8,5 +8,10 @@
     "change": "Rebinds the reviewed source revision to main commit f81c9b52 (the merge of #5344), which holds the bound package bytes. The earlier revision 09089a12 is not a commit of main (#8557). No reported value changes.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Dry pickup governs at 19613.3 N and raises crane utilisation from 50% to 100%.",
+    "date": "2026-12-26",
+    "revision": "C"
   }
 ]

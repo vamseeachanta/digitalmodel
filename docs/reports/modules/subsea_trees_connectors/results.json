@@ -63,7 +63,7 @@
       "source": "src/digitalmodel/subsea/connectors/section_properties.py"
     },
     {
-      "inputs": "PipeSection, positive radius (m), elastic modulus and explicit stress limit (Pa)",
+      "inputs": "PipeSection, positive radius (m), elastic modulus, explicit stress limit (Pa) and optional minimum bend radius (m)",
       "interface": "bending_from_radius; BendingResult",
       "limits": "EXECUTED. Linear elastic curvature with a finite stress limit. No contact, ovalization or flexible-layer response.",
       "outputs": "Curvature (1/m), elastic stress (Pa), moment (N·m), utilization and passed",
@@ -72,7 +72,7 @@
     {
       "inputs": "Section, material strength/modulus (Pa), pressure (Pa), axial/preload/seating forces (N), moment (N·m), seal diameter (m), usage factor and make-up type",
       "interface": "end_cap_force; verify_connector; ConnectorType; ConnectorMaterial; ConnectorCheckResult; ConnectorCheckResult.utilisation",
-      "limits": "INSPECTED ONLY. Thin-wall hoop approximation, signed bending treatment, default factors and seal policy need engineering review.",
+      "limits": "INSPECTED ONLY. Lamé pressure stresses and both bending signs are checked at each surface. Pressurised seal acceptance requires a supplied diameter.",
       "outputs": "Pressure thrust, separating/residual force (N), stress/allowable (Pa), body/seal utilization, governing check, notes and passed",
       "source": "src/digitalmodel/subsea/connectors/connector_design.py"
     },

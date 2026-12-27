@@ -17,7 +17,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-REVIEWED_REVISION = "3e6c000b7bef3fa962d261efa8cc57c3a870aa19"
+REVIEWED_REVISION = "e50c6e134567bf88dc7f004cff52eefcce57e1e3"
 SCRIPT = "scripts/reports/build_subsea_trees_connectors_module_report.py"
 TEST = "tests/reporting/test_subsea_trees_connectors_module_report.py"
 DESTINATION = "docs/reports/modules/subsea_trees_connectors"
@@ -31,7 +31,9 @@ CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
            {"revision": "D", "date": "2026-12-26", "change":
             "Add the Fp and FLP fitting-factor helpers to Table A (issue #2003); repin the reviewed source."},
            {"revision": "E", "date": "2026-12-26", "change":
-            "Rebinds the reviewed source revision to main commit 3e6c000b (the merge of #8491), which holds the bound package bytes. The earlier revision 3ca34e9a is not a commit of main (#8557). No reported value changes."}]
+            "Rebinds the reviewed source revision to main commit 3e6c000b (the merge of #8491), which holds the bound package bytes. The earlier revision 3ca34e9a is not a commit of main (#8557). No reported value changes."},
+           {"revision": "F", "date": "2026-12-26", "change":
+            "Record the two-surface connector stress envelope, seal inputs and optional bend radius check."}]
 
 # Synthetic input basis [H1-H4] in the report: no code-prescribed factors.
 INPUTS = {
@@ -109,13 +111,13 @@ def inventory():
          "Inner diameter (m), annular/bore areas (m²), second moment (m⁴), elastic modulus of section (m³)",
          "EXECUTED. The circular section assumes a homogeneous material."),
         ("connectors/bending_analysis.py", "bending_from_radius; BendingResult",
-         "PipeSection, positive radius (m), elastic modulus and explicit stress limit (Pa)",
+         "PipeSection, positive radius (m), elastic modulus, explicit stress limit (Pa) and optional minimum bend radius (m)",
          "Curvature (1/m), elastic stress (Pa), moment (N·m), utilization and passed",
          "EXECUTED. Linear elastic curvature with a finite stress limit. No contact, ovalization or flexible-layer response."),
         ("connectors/connector_design.py", "end_cap_force; verify_connector; ConnectorType; ConnectorMaterial; ConnectorCheckResult; ConnectorCheckResult.utilisation",
          "Section, material strength/modulus (Pa), pressure (Pa), axial/preload/seating forces (N), moment (N·m), seal diameter (m), usage factor and make-up type",
          "Pressure thrust, separating/residual force (N), stress/allowable (Pa), body/seal utilization, governing check, notes and passed",
-         "INSPECTED ONLY. Thin-wall hoop approximation, signed bending treatment, default factors and seal policy need engineering review."),
+         "INSPECTED ONLY. Lamé pressure stresses and both bending signs are checked at each surface. Pressurised seal acceptance requires a supplied diameter."),
         ("connectors/thermal_expansion.py", "thermal_expansion_load; ThermalResult",
          "Section, heated length (m), temperature change (K or °C difference), expansion coefficient (1/K), modulus (Pa), restraint fraction",
          "Thermal strain, free growth (m), fully restrained stress (Pa), fraction-scaled axial force (N)",
@@ -315,7 +317,7 @@ Production flow is <strong>{h['production_rate_m3_s']:.5f} m³/s</strong> agains
 <tr><td>Network coupling</td><td>NOT_EVALUATED. Port handoff retains data but solves no pressure-flow or thermomechanical boundary problem.</td><td>Define interface units, geometry, losses, continuity and pressure/load mapping.</td></tr>
 <tr><td>Standards compliance</td><td>NOT_EVALUATED. Applicable editions, clauses, load combinations and acceptance basis are not established.</td><td>Establish the governing design basis and qualify equations, factors and rating data before design use.</td></tr>
 </tbody></table><p class="caption">Table D. Evidence needed beyond the static example.</p>
-<p>The combined connector check uses a thin-wall hoop approximation and signed bending contribution with caller/default policy factors. The synthetic thick annulus is used only for exact geometry and pure bending, never for that pressure model. A limiting-fibre envelope requires checking both bending signs. The bending helper defaults to an infinite allowable, so this case passes an explicit finite limit. Defaults and embedded rating-table claims are not independently qualified. No arithmetic correction or algorithm replacement is made by this report.</p>
+<p>The combined connector check evaluates both bending signs at the bore and outer surface with Lamé stresses for internal pressure. The worked example covers pure bending with no supplied minimum bend radius. The bending helper defaults to an infinite allowable, so this case passes an explicit finite limit. Defaults and embedded rating-table claims are not independently qualified. No arithmetic correction or algorithm replacement is made by this report.</p>
 <h2 id="s9">9. Way forward</h2>
 <p>Rebuild the tables and figure using the command in the accompanying README. Physical use remains conditional on qualified material, geometry, flow-coefficient and load data, plus an explicit acceptance basis. The rating, pressure-control, thermal and combined-stress interfaces should receive independent worked cases before their output is used for design. The separate fatigue, dynamic, network and standards gaps above should remain open.</p>
 <h2 id="s10">10. References and evidence</h2>

@@ -23,5 +23,10 @@
     "change": "Rebinds the reviewed source revision to main commit 3e6c000b (the merge of #8491), which holds the bound package bytes. The earlier revision 3ca34e9a is not a commit of main (#8557). No reported value changes.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "Record the two-surface connector stress envelope, seal inputs and optional bend radius check.",
+    "date": "2026-12-26",
+    "revision": "F"
   }
 ]
