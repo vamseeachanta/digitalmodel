@@ -308,3 +308,15 @@ def test_published_inventory_total_matches_family_rows(document):
     assert {k: int(v) for k, v in rows.items()} == counts
     stated = int(re.search(r"The inventory holds (\d+) members\.", text).group(1))
     assert stated == sum(counts.values()) == 82
+
+
+def test_implementation_map_entry_total_matches_yaml(document):
+    """The map page's family and entry totals equal the YAML (issue 8584 round 2)."""
+    import re
+    text = (ROOT / "docs/registry/implementation-map.md").read_text()
+    match = re.search(r"The map now contains (\d+) families and ([\d,]+) entries", text)
+    assert match, "entry-total sentence missing from implementation-map.md"
+    families = document["families"]
+    entries = sum(len(f.get("implementations") or []) for f in families)
+    assert int(match.group(1)) == len(families)
+    assert int(match.group(2).replace(",", "")) == entries
