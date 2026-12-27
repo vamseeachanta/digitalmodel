@@ -11,8 +11,9 @@ production calculations.
 Libraries (both GPL-3.0, never vendored and never imported into this process):
 
 - openpile 1.0.3, https://github.com/TchilDill/openpile: Matlock (API) soft
-  clay and API sand p-y curves, PISA Cowden clay and Dunkirk sand p-y curves
-  and a Winkler beam solver. Matched cases and their results (#5773):
+  clay and API sand p-y curves, PISA Cowden clay and Dunkirk sand p-y,
+  distributed moment, base shear and base moment springs and a Winkler beam
+  solver. Matched cases and their results (#5773):
   ``tests/geotechnical/test_openpile_matched_cases.py`` and
   ``docs/oss-landscape/openpile-matched-cases.md``.
 - groundhog 0.15.0, https://github.com/snakesonabrain/groundhog: API RP 2GEO
@@ -58,7 +59,19 @@ from .piles import (
     skin_friction_clay,
     skin_friction_sand,
 )
-from .pisa_py import pisa_cowden_clay_py, pisa_dunkirk_sand_py
+from digitalmodel.common import validate
+
+from .pisa_py import (
+    PisaSpring,
+    pisa_cowden_clay_hb,
+    pisa_cowden_clay_mb,
+    pisa_cowden_clay_mt,
+    pisa_cowden_clay_py,
+    pisa_dunkirk_sand_hb,
+    pisa_dunkirk_sand_mb,
+    pisa_dunkirk_sand_mt,
+    pisa_dunkirk_sand_py,
+)
 from .py_curves import Curve, SoftClay, soft_clay_py, solve_lateral_pile
 
 # API RP 2GEO static soft clay p-y table: (y/yc, p/pu), linear between points.
@@ -331,16 +344,17 @@ def _head_result(out: dict[str, Any], top: float) -> LateralHeadResult:
 # Matched cases (#5773): API sand and API clay p-y springs, a sand pile, PISA
 # ---------------------------------------------------------------------------
 
-def _paired_curve(out: dict[str, Any], length: int) -> tuple[list[float], list[float]]:
-    """``y_m`` and ``p_kn_m`` from a worker curve reply, checked before any comparison.
+def _paired_curve(out: dict[str, Any], length: int, x_key: str = "y_m",
+                  y_key: str = "p_kn_m") -> tuple[list[float], list[float]]:
+    """``y_m`` and ``p_kn_m`` (or ``x_key``, ``y_key``) from a worker curve reply, checked before any comparison.
 
     Both columns must be present, hold ``length`` finite real numbers each, and
     so pair one to one. A short, uneven, missing or NaN column raises
     ``RuntimeError``; otherwise a comparison over ``zip`` could pass while
     checking fewer points than requested (#5773 review round 2).
     """
-    y = _result_column(out, "y_m", "curve")
-    p = _result_column(out, "p_kn_m", "curve")
+    y = _result_column(out, x_key, "curve")
+    p = _result_column(out, y_key, "curve")
     if len(y) != length or len(p) != length:
         raise RuntimeError(f"openpile curve needs {length} pairs, got {len(y)} and {len(p)}")
     if y[0] != 0 or p[0] != 0 or any(b <= a for a, b in zip(y, y[1:])) or min(p[1:]) <= 0:
@@ -446,6 +460,90 @@ def openpile_pisa_curve(model: str, **args: float) -> tuple[list[float], list[fl
                              normalized_displacements=(1.0,))
     out = run_gpl_worker("pisa_py", {"model": model, "output_length": PISA_POINTS, **args})
     return _paired_curve(out, PISA_POINTS)
+
+
+# openpile 1.0.3 modules and the digitalmodel spring for each PISA component and calibration.
+# The base springs take openpile's base depth X as the embedded length L.
+_PISA_SPRINGS = {
+    ("distributed_moment", "cowden_clay"): ({"X", "Su", "G0", "D"}, lambda a, f: pisa_cowden_clay_mt(
+        depth_m=a["X"], su_kpa=a["Su"], g0_kpa=a["G0"], diameter_m=a["D"], normalized_displacements=f)),
+    ("base_shear", "cowden_clay"): ({"Su", "G0", "D", "L"}, lambda a, f: pisa_cowden_clay_hb(
+        su_kpa=a["Su"], g0_kpa=a["G0"], diameter_m=a["D"], embedded_length_m=a["L"], normalized_displacements=f)),
+    ("base_moment", "cowden_clay"): ({"Su", "G0", "D", "L"}, lambda a, f: pisa_cowden_clay_mb(
+        su_kpa=a["Su"], g0_kpa=a["G0"], diameter_m=a["D"], embedded_length_m=a["L"], normalized_displacements=f)),
+    ("distributed_moment", "dunkirk_sand"): ({"sig", "X", "Dr", "G0", "p", "D", "L"}, lambda a, f: pisa_dunkirk_sand_mt(
+        depth_m=a["X"], sigma_v_kpa=a["sig"], relative_density=a["Dr"] / 100, g0_kpa=a["G0"], p_kn_per_m=a["p"],
+        diameter_m=a["D"], embedded_length_m=a["L"], normalized_displacements=f)),
+    ("base_shear", "dunkirk_sand"): ({"sig", "Dr", "G0", "D", "L"}, lambda a, f: pisa_dunkirk_sand_hb(
+        sigma_v_kpa=a["sig"], relative_density=a["Dr"] / 100, g0_kpa=a["G0"], diameter_m=a["D"],
+        embedded_length_m=a["L"], normalized_displacements=f)),
+    ("base_moment", "dunkirk_sand"): ({"sig", "Dr", "G0", "D", "L"}, lambda a, f: pisa_dunkirk_sand_mb(
+        sigma_v_kpa=a["sig"], relative_density=a["Dr"] / 100, g0_kpa=a["G0"], diameter_m=a["D"],
+        embedded_length_m=a["L"], normalized_displacements=f)),
+}
+
+
+def _pisa_spring_case(component: str, model: str, args: dict[str, Any],
+                      fractions: Sequence[float] = (1.0,)) -> tuple[dict[str, float], PisaSpring]:
+    """Checked inputs as floats and digitalmodel's spring at ``fractions`` of the ultimate deformation.
+
+    Accepted: ``component`` one of ``distributed_moment``, ``base_shear``, ``base_moment``;
+    ``model`` ``cowden_clay`` or ``dunkirk_sand``; exactly the keys that pair needs, each a
+    finite real number (``validate.finite``: bool, NumPy bool, NaN, inf, None, complex,
+    text and time values are refused). The digitalmodel spring then checks the calibration
+    domain (positive Su, G0, sig, D, L and |p|; 0 <= X <= L for sand; Dr in [0, 100] %;
+    a positive conic). openpile instead replaces a conic below its secant by a line.
+    """
+    key = (component, model)
+    if not isinstance(component, str) or not isinstance(model, str) or key not in _PISA_SPRINGS:
+        raise ValueError(f"no PISA spring {key!r}; components distributed_moment, base_shear, base_moment "
+                         "for cowden_clay and dunkirk_sand")
+    expected, ours = _PISA_SPRINGS[key]
+    if args.keys() != expected:
+        raise ValueError(f"{model} {component} missing or unexpected arguments: {sorted(expected ^ args.keys())}")
+    try:
+        args = {name: validate.finite(name, value) for name, value in args.items()}
+    except TypeError as exc:  # this module reports every refused input as ValueError
+        raise ValueError(str(exc)) from None
+    return args, ours(args, fractions)
+
+
+def pisa_spring_ultimate(component: str, model: str, **args: float) -> tuple[float, float]:
+    """digitalmodel's ultimate (deformation, resistance) of a PISA spring; inputs as ``openpile_pisa_spring``."""
+    _, spring = _pisa_spring_case(component, model, args)
+    return spring.deformations[-1], spring.resistances[-1]
+
+
+def openpile_pisa_spring(component: str, model: str, **args: float) -> tuple[list[float], list[float]]:
+    """openpile PISA moment or base spring (``mt_curves``, ``Hb_curves``, ``Mb_curves``), out of process.
+
+    Arguments use openpile's names and units: X, D and L in m, Su, sig and G0 in kPa,
+    p in kN/m (lateral load at X; sign ignored) and Dr in percent. Returns (deformation
+    in m or rad, resistance in kN*m/m, kN or kN*m), ``PISA_POINTS`` finite pairs from
+    the origin, else ``RuntimeError``. The domain is checked by digitalmodel first.
+    """
+    args, _ = _pisa_spring_case(component, model, args)
+    request = {"component": component, "model": model, "output_length": PISA_POINTS, **args}
+    if component != "distributed_moment":
+        request["X"] = args["L"]
+    out = run_gpl_worker("pisa_spring", request)
+    return _paired_curve(out, PISA_POINTS, "deformation", "resistance")
+
+
+def pisa_spring_difference(component: str, model: str, **args: float) -> dict[str, float]:
+    """Largest |openpile - digitalmodel| resistance over the ultimate, at openpile's points.
+
+    digitalmodel's conic is evaluated at each openpile deformation as a fraction of
+    its own ultimate deformation (the ultimate beyond it). Inputs as ``openpile_pisa_spring``.
+    """
+    x, r = openpile_pisa_spring(component, model, **args)
+    x_u, r_u = pisa_spring_ultimate(component, model, **args)
+    # openpile returns float32 values: a point within 1e-6 of x_u is on it.
+    inside = [(xi, ri) for xi, ri in zip(x[1:], r[1:]) if xi < x_u * (1 - 1e-6)]
+    _, spring = _pisa_spring_case(component, model, args, [xi / x_u for xi, _ in inside] + [1.0])
+    ours = list(spring.resistances[1:-1]) + [r_u] * (len(x) - 1 - len(inside))
+    return {"points": len(x), "ultimate_ours": r_u, "ultimate_openpile": r[-1],
+            "max_abs_difference_over_ultimate": max(abs(a - b) for a, b in zip(r[1:], ours)) / r_u}
 
 
 def openpile_sand_head(case: MonopileScourCase, lateral_load_kn: float, *, wall_m: float, coarseness: float = 0.5,
@@ -631,5 +729,6 @@ __all__: Sequence[str] = (
     "API_CLAY_STATIC_TABLE", "RP2GEO_SAND_CLASSES", "GplWorkerUnavailable", "run_gpl_worker", "LateralCase", "LateralHeadResult", "ours_lateral_head",
     "openpile_lateral_head", "py_spring_table", "matlock_curve_difference", "AxialResult", "axial_clay",
     "axial_sand", "relative_difference", "API_SAND_K0", "api_sand_curve_difference",
-    "api_clay_curve_points", "openpile_pisa_curve", "openpile_sand_head", "openpile_sand_springs",
+    "api_clay_curve_points", "openpile_pisa_curve", "openpile_pisa_spring", "pisa_spring_ultimate",
+    "pisa_spring_difference", "openpile_sand_head", "openpile_sand_springs",
 )
