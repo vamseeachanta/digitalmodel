@@ -236,3 +236,58 @@ def test_equality_tracks_every_field():
     other = _parts(_result())
     other["timeseries"].loc[2, "displacement_m"] = 1.0
     assert result != KinematicResult(**other)
+
+
+def test_frame_axes_are_independent_on_construction_and_read():
+    parts = _parts(_result())
+    frame = parts["timeseries"]
+    frame.index = pd.Index([10, 20, 30])
+    result = KinematicResult(**parts)
+    frame.index.to_numpy()[0] = 99
+    read = result.timeseries
+    read.index.to_numpy()[1] = 88
+    names = read.columns.to_numpy()
+    names[[4, 5]] = names[[5, 4]]
+    assert result.timeseries["velocity_m_s"].tolist() == [0, 0.5, 1.5]
+    assert result.timeseries.index.tolist() == [10, 20, 30]
+
+
+def test_array_processing_metadata_compares_by_value():
+    parts = _parts(_result())
+    band = np.array([0.5, 4.0])
+    parts["processing_chain"] = [{"band_hz": band}]
+    result = KinematicResult(**parts)
+    assert result == copy.copy(result)
+    band[1] = 5.0
+    assert result != KinematicResult(**parts)
+
+
+@pytest.mark.parametrize("stale", [True, False])
+def test_legacy_dictionary_pickle_validates_and_detaches(monkeypatch, stale):
+    import copyreg
+
+    result = _result()
+    state = _parts(result)
+    if stale:
+        state["summary"]["pga_m_s2"] = 0.01
+    # Reproduce the old default dictionary state and a second reference to its frame.
+    with monkeypatch.context() as patch:
+        patch.setattr(KinematicResult, "__reduce__",
+                      lambda self: (copyreg.__newobj__, (type(self),), state))
+        payload = pickle.dumps((result, state["timeseries"]))
+    if stale:
+        with pytest.raises(ValueError, match="summary"):
+            pickle.loads(payload)
+    else:
+        restored, frame = pickle.loads(payload)
+        frame.loc[2, "velocity_m_s"] = 45
+        assert restored.timeseries["velocity_m_s"].iloc[-1] == 1.5
+
+
+def test_range_index_does_not_share_cached_values():
+    parts = _parts(_result())
+    original = parts["timeseries"].index.to_numpy()
+    result = KinematicResult(**parts)
+    original[0] = 20
+    result.timeseries.index.to_numpy()[1] = 30
+    assert result.timeseries.index.to_numpy().tolist() == [0, 1, 2]

@@ -34,6 +34,27 @@ _COLUMNS = (
 _RETAINED = ("timeseries", "summary", "processing_chain")
 
 
+def _copy_index(index: pd.Index) -> pd.Index:
+    # RangeIndex.copy(deep=True) still shares the cached NumPy values.
+    if isinstance(index, pd.RangeIndex):
+        return pd.RangeIndex(index.start, index.stop, index.step, name=index.name)
+    return index.copy(deep=True)
+
+
+def _metadata_equal(left: Any, right: Any) -> bool:
+    if isinstance(left, np.ndarray) or isinstance(right, np.ndarray):
+        return np.array_equal(left, right)
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(
+            _metadata_equal(left[key], right[key]) for key in left
+        )
+    if isinstance(left, (list, tuple)) and type(left) is type(right):
+        return len(left) == len(right) and all(
+            _metadata_equal(a, b) for a, b in zip(left, right)
+        )
+    return left == right
+
+
 @dataclass(frozen=True, eq=False)
 class KinematicResult:
     """Computed preprocessing result for one accelerogram.
@@ -95,14 +116,17 @@ class KinematicResult:
             raise TypeError("KinematicResult processing_chain must be a list of dicts")
         if not isinstance(get(self, "method"), str):
             raise TypeError("KinematicResult method must be text")
-        object.__setattr__(self, "timeseries", pd.DataFrame(columns, index=frame.index.copy()))
+        object.__setattr__(self, "timeseries", pd.DataFrame(columns, index=_copy_index(frame.index)))
         object.__setattr__(self, "summary", copy.deepcopy(summary))
         object.__setattr__(self, "processing_chain", copy.deepcopy(chain))
 
     def __getattribute__(self, name: str):
         value = object.__getattribute__(self, name)
         if name == "timeseries":
-            return value.copy(deep=True)
+            frame = value.copy(deep=True)
+            frame.index = _copy_index(value.index)
+            frame.columns = value.columns.copy(deep=True)
+            return frame
         if name in _RETAINED:
             return copy.deepcopy(value)
         return value
@@ -117,9 +141,13 @@ class KinematicResult:
             self.record == other.record
             and get(self, "timeseries").equals(get(other, "timeseries"))
             and get(self, "summary") == get(other, "summary")
-            and get(self, "processing_chain") == get(other, "processing_chain")
+            and _metadata_equal(get(self, "processing_chain"), get(other, "processing_chain"))
             and self.method == other.method
         )
+
+    def __setstate__(self, state: dict) -> None:
+        """Validate and detach results stored by the former dictionary protocol."""
+        self.__init__(**state)
 
     def __reduce__(self):
         # Python pickle reference, object.__reduce__: rebuild through the

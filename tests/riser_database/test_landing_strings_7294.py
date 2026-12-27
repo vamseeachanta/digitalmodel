@@ -126,3 +126,33 @@ def test_payload_gap_names_what_hangs_below_end_b_in_the_example():
         assert f"'{line['Name']}' ({length:g} m of {line_type})" in text
         assert f"3D buoy '{tip['Name']}' ({tip['Mass']:g} te, {tip['Volume']:g} m3)" in text
     assert f"only the {row['string_length_m']:g} m line above" in text
+
+
+def test_matrix_density_uses_caller_source_in_ledger(monkeypatch):
+    from digitalmodel.riser_database import landing_strings
+
+    densities = []
+    analyse = landing_strings.analyse_landing_string
+
+    def capture(case):
+        densities.append(case.external_fluid_density)
+        return analyse(case)
+
+    monkeypatch.setattr(landing_strings, "analyse_landing_string", capture)
+    run_case(base_case_spec(ROW, **CALLER))
+    for spec in expand_matrix(ROW, payloads_n=[100000], overpulls_n=[0],
+                              outside_fluid_densities_kg_m3=[1300, 2200],
+                              gravity_m_s2=9.80665, surface_pressure_pa=0, source="scenario"):
+        run_case(spec)
+    assert densities[0].status == "cited" and densities[0].value == 2200
+    assert [(q.value, q.status, q.source) for q in densities[1:]] == [
+        (1300, "assumed", "scenario"), (2200, "assumed", "scenario")]
+
+
+def test_runner_requires_a_line_type():
+    from digitalmodel.parametrics.case_spec import CaseSpecError
+
+    spec = base_case_spec(ROW, **CALLER)
+    spec["line_types"] = []
+    with pytest.raises(CaseSpecError, match="line_types"):
+        run_case(spec)

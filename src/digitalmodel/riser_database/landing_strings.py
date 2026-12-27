@@ -48,7 +48,7 @@ from digitalmodel.drilling_riser.landing_string import (
     StringSection,
     analyse_landing_string,
 )
-from digitalmodel.parametrics.case_spec import full_factorial, validate_case_spec
+from digitalmodel.parametrics.case_spec import CaseSpecError, full_factorial, validate_case_spec
 from digitalmodel.riser_database.drilling_riser_stackups import _read_include, _walk
 
 DATABASE = "landing_strings"
@@ -206,6 +206,8 @@ def base_case_spec(row_id: str, *, payload_n: float, overpull_n: float,
 def run_case(spec: dict[str, Any]) -> dict[str, float]:
     """Solve one neutral landing-string spec; return hook load, stretch and end stresses."""
     validate_case_spec(spec)
+    if not spec["line_types"]:
+        raise CaseSpecError("line_types requires a landing-string section")
     line, structure, load = spec["line_types"][0], spec["structure"], spec["load_case"]
     cited, assumed = spec["basis"]["statement"], load["load_source"]
 
@@ -217,10 +219,12 @@ def run_case(spec: dict[str, Any]) -> dict[str, float]:
                             q(structure["string_length_m"], "m"),
                             q(line["steel_density_kg_per_m3"], "kg/m3"),
                             q(line["youngs_modulus_pa"], "Pa"))
+    outside = structure["outside_fluid_density_kg_per_m3"]
+    varied = "structure.outside_fluid_density_kg_per_m3" in spec.get("parameters", {})
     case = LandingStringCase(
         (section,), Payload(q(load["payload_n"], "N", "assumed", assumed), "effective"),
         q(structure["inside_fluid_density_kg_per_m3"], "kg/m3"),
-        q(structure["outside_fluid_density_kg_per_m3"], "kg/m3"),
+        q(outside, "kg/m3", "assumed", assumed) if varied else q(outside, "kg/m3"),
         q(load["surface_pressure_pa"], "Pa", "assumed", assumed),
         q(load["overpull_n"], "N", "assumed", assumed),
         q(spec["environment"]["gravity_m_per_s2"], "m/s2", "assumed", assumed),
