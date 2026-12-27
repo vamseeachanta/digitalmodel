@@ -45,10 +45,23 @@ axis spans uses the stored mean. Other queries retain the interpolation path.
 The 1 ms limit applies to the largest benchmark case at 45° and 300,000 t,
 which is a knot. The benchmark does not establish off-grid timing.
 
-The FPSO mooring atlas includes the lookup source in its fingerprint. Rebuilding
-with pandas 2.2.3, the version in the published Parquet metadata, gave atlas
-`708399cbac31`. Its grid and validation files match main's `489f15b2f874`
-byte for byte. The 36 grid tensions and seven holdouts are unchanged.
-`test_exact_ocimf_lookup_preserves_the_published_atlas` checks both files.
+The FPSO mooring atlas includes the lookup source in its fingerprint, so
+merging main and this lookup change needs a rebuild. Main's published atlas
+`b767e4ef0c3b` uses the corrected surge current area, length × draft (#5973).
+Rebuilding the merged sources with pandas 2.2.3, the version in the published
+Parquet metadata, gave atlas `ac1359e36e86`. At the shipped query (Hs 3.5 m,
+Tp 11 s, depth 1,500 m) it returns 11,352,222.69 N, the mean of the Hs 3 m and
+4 m grid values 11,242,281.67 N and 11,462,163.70 N. The 36 grid tensions
+differ from main's by at most 5.2 × 10⁻¹³ relative. The largest validation
+error, 0.0510832 against the 0.10 limit, differs by 4.8 × 10⁻¹² relative.
+On the build host, main's own sources gave the same bytes as this branch, so
+the difference comes from the floating-point environment and not from the
+lookup. Switching the OpenBLAS kernel from Haswell to Sandybridge alone moved
+that error by 7.3 × 10⁻¹³ relative.
+`test_exact_ocimf_lookup_preserves_the_published_atlas` compares the axes,
+counters and pass flag exactly, and every tension and validation figure to
+within 10⁻⁹ relative. The older atlas `e23087293d71`, built before #5973,
+gives 7,705,192.48 N at the same point, 32.13 % lower. That atlas is no
+longer used as a reference.
 
 [pr]: https://github.com/vamseeachanta/digitalmodel/pulls?q=is%3Apr+head%3Adesk%2Fnightly-feed-2
