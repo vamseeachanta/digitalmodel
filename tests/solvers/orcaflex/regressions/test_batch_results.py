@@ -249,7 +249,7 @@ class Solver:
         pass
 
     def SaveSimulation(self, path):
-        Path(path).write_text(self.source)
+        Path(path).write_text(self.source, encoding="utf-8")
 
 
 @pytest.mark.parametrize("runner", OPTIMIZED + [parallel.OrcaFlexParallelAnalysis])
