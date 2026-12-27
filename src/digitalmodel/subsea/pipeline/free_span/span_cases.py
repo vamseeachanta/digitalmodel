@@ -917,7 +917,7 @@ def seabed_span_allowable_for_case(case: dict[str, Any]) -> dict[str, Any]:
         if math.isinf(allowable):
             out["bound"] = "above_figure_6_1"
             out["allowable_span_at_least_m"] = high
-            out["span_within_screen"] = True if span <= high else None
+            out["span_within_screen"] = True if low <= span <= high else None
             gaps.append(f"{NOT_ESTABLISHED}: the screen passes up to {high:.3f} m, the longest "
                         f"span inside {STANDARD} Figure 6-1; a longer allowable length needs "
                         "Leff/L outside the figure")
@@ -926,7 +926,11 @@ def seabed_span_allowable_for_case(case: dict[str, Any]) -> dict[str, Any]:
             out["allowable_span_m"] = allowable
             past = _seabed_span_margins(case, min(allowable * (1.0 + 1e-6), high))
             out["governing_criterion"] = min(past, key=past.get)
-            out["span_within_screen"] = bool(span <= allowable)
+            out["span_within_screen"] = None if span < low else bool(span <= allowable)
+    if span < low and out["bound"] != "below_figure_6_1":
+        gaps.append(f"{NOT_ESTABLISHED}: the case span {span:.3f} m is shorter than {low:.3f} m, "
+                    f"the shortest span inside {STANDARD} Figure 6-1, so it was not screened; "
+                    "its Leff/L lies outside the figure")
     out["source"] = SEABED_SPAN_SCREEN_SOURCE
     out["gaps"] = gaps
     return out

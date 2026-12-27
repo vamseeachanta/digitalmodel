@@ -114,3 +114,10 @@ def test_case_span_outside_the_figure_still_gets_the_allowable():
     assert out["bound"] == "solved" and out["span_within_screen"] is False
     assert out["allowable_span_m"] == pytest.approx(
         seabed_span_allowable_for_case(_case(0.5))["allowable_span_m"], rel=1e-9)
+
+
+@pytest.mark.parametrize("current", [0.0, 0.5])
+def test_case_span_below_the_figure_is_not_screened(current):
+    out = seabed_span_allowable_for_case(_case(current, span=5.0))
+    assert out["span_within_screen"] is None
+    assert any("5.000 m" in gap and "not screened" in gap for gap in out["gaps"])
