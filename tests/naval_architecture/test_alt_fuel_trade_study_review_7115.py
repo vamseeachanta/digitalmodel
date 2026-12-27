@@ -124,3 +124,17 @@ def test_small_integer_passenger_counts():
     result = af.tonnage(10000, 6000, 7, 10, np.uint8(200), np.uint8(60))
     assert result.passenger_term == pytest.approx(1.6 * (200 + 60 / 10))
     assert result.net_tonnage == pytest.approx(1769.876, abs=.001)
+
+
+def test_ambient_methanol_carries_no_excess_vent():
+    # Ambient liquid makes no boil-off, so only the burn is carried:
+    # 5125 kWh x 3.6 MJ/kWh / (0.5 x 19.9 MJ/kg) = 1854.2714 kg. Without the
+    # ambient-liquid guard the excess-gas term added 50.0747 kg (1904.3460 kg).
+    result = af.size_fuel_chain_voyage(
+        [af.SeaLeg(500, 10, 100), af.SeaLeg(1000, 5, 0)], 100, .5, 1, .5,
+        af.TankParameters(insulation_heat_flux_w_per_m2=10),
+        fuel=af.fuel_preset("methanol"), fuel_margin_fraction=0,
+    )
+    assert result.required_fuel_mass_kg == pytest.approx(5125 * 3.6 / (0.5 * 19.9), rel=1e-9)
+    assert result.required_fuel_mass_kg == pytest.approx(1854.2714, abs=1e-4)
+    assert result.bog_lost_kg == 0.0

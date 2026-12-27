@@ -19,6 +19,8 @@ from typing import Dict, List, Optional
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values, in_range, non_negative
+
 from .inventory import ModelCategory
 
 # ---------------------------------------------------------------------------
@@ -67,11 +69,17 @@ def compute_time_domain_stats(
     -------
     TimeDomainStats
 
+    Accepted domain: *signal* is a finite real array (common.validate
+    finite_values). Masked entries, complex values, booleans, NaN, None,
+    time values and text are refused, so an excluded or imaginary sample
+    cannot enter the statistics.
+
     Raises
     ------
-    ValueError: If *signal* is empty.
+    ValueError: If *signal* is empty or holds NaN or infinity.
+    TypeError: If *signal* is masked, complex, boolean, a time value or text.
     """
-    signal = np.asarray(signal, dtype=float)
+    signal = finite_values("signal", signal)
     if signal.size == 0:
         raise ValueError("Cannot compute stats from empty signal")
 
@@ -212,15 +220,22 @@ def compare_frequency_domain(
     rao_computed:      Computed RAO amplitudes.
     phase_reference, phase_computed: Optional phase arrays in degrees.
 
+    Accepted domain: every array is finite and real (common.validate
+    finite_values); the RAOs are real amplitudes. Masked entries, complex
+    values, booleans, NaN, None, time values and text are refused in the
+    frequency, RAO and phase arrays: a masked entry would otherwise be read
+    as data, and a complex RAO would lose its imaginary part.
+
     Raises
     ------
-    ValueError: If arrays are empty or shapes are incompatible.
+    ValueError: If arrays are empty, nonfinite or shapes are incompatible.
+    TypeError: If an array is masked, complex, boolean, a time value or text.
     """
-    frequency_hz = np.asarray(frequency_hz, dtype=float)
-    rao_reference = np.asarray(rao_reference, dtype=float)
-    rao_computed = np.asarray(rao_computed, dtype=float)
-    if frequency_hz.ndim != 1 or not np.isfinite(frequency_hz).all():
-        raise ValueError("frequency_hz must be a finite one-dimensional grid")
+    frequency_hz = finite_values("frequency_hz", frequency_hz)
+    rao_reference = finite_values("rao_reference", rao_reference)
+    rao_computed = finite_values("rao_computed", rao_computed)
+    if frequency_hz.ndim != 1:
+        raise ValueError("frequency_hz must be a one-dimensional grid")
     if len(frequency_hz) == 0:
         raise ValueError(
             f"compare_frequency_domain: frequency array is empty "
@@ -245,10 +260,12 @@ def compare_frequency_domain(
 
     max_phase: Optional[float] = None
     if phase_reference is not None or phase_computed is not None:
-        phase_reference = np.asarray(phase_reference, dtype=float)
-        phase_computed = np.asarray(phase_computed, dtype=float)
+        if phase_reference is None or phase_computed is None:
+            raise ValueError("both phase arrays must be supplied together")
+        phase_reference = finite_values("phase_reference", phase_reference)
+        phase_computed = finite_values("phase_computed", phase_computed)
         for phase in (phase_reference, phase_computed):
-            if phase.shape != frequency_hz.shape or not np.isfinite(phase).all():
+            if phase.shape != frequency_hz.shape:
                 raise ValueError("both phase arrays must be finite and match frequency_hz")
         phase_diff = np.abs(phase_reference - phase_computed)
         phase_diff = np.minimum(
@@ -290,11 +307,14 @@ def classify_benchmark_result(
     tolerance:   The pass threshold.
     warn_factor: PASS when cov < warn_factor * tolerance; WARN when
                  warn_factor * tolerance <= cov <= tolerance; FAIL otherwise.
+
+    Accepted domain (common.validate): *cov* and *tolerance* finite and
+    non-negative real scalars; *warn_factor* a real scalar in [0, 1].
+    Booleans, NaN, None, complex, time values and text are refused.
     """
-    if not 0 <= warn_factor <= 1:
-        raise ValueError("warn_factor must be in [0, 1]")
-    if not (0 <= cov < np.inf and 0 <= tolerance < np.inf):
-        raise ValueError("metric and tolerance must be finite and nonnegative")
+    warn_factor = in_range("warn_factor", warn_factor, 0.0, 1.0)
+    cov = non_negative("metric", cov)
+    tolerance = non_negative("tolerance", tolerance)
     if cov < warn_factor * tolerance:
         return BenchmarkPassFail.PASS
     if cov <= tolerance:
