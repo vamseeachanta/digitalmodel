@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Iterable, Mapping, Set
 from pathlib import Path
 from typing import Any
 
@@ -391,24 +392,30 @@ def base_case_spec(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[st
     return spec
 
 
-def expand_matrix(row_id: str, *, water_depths_m: list[float], mud_densities_kg_m3: list[float],
-                  wave_heights_m: list[float],
+def expand_matrix(row_id: str, *, water_depths_m: Iterable[float], mud_densities_kg_m3: Iterable[float],
+                  wave_heights_m: Iterable[float],
                   directory: str | Path = DATABASE_DIR) -> list[dict[str, Any]]:
     """Water depth x mud density x wave height, last axis fastest.
 
+    Each axis is read once, in the order supplied.
     Wave height may be zero for still water. Depth and mud density must be positive.
     A water depth other than the row's own sets ``structure.riser_length_m``
     to ``None``: the cited length belongs to the cited depth.
     """
     base = base_case_spec(row_id, directory)
-    axes = {"environment.water_depth_m": water_depths_m,
-            "structure.contents_density_kg_per_m3": mud_densities_kg_m3,
-            "environment.wave.height_m": wave_heights_m}
-    for name, values in axes.items():
-        if not isinstance(values, (list, tuple)):
+    axes = {}
+    for name, values, check in (
+        ("environment.water_depth_m", water_depths_m, validate.positive),
+        ("structure.contents_density_kg_per_m3", mud_densities_kg_m3, validate.positive),
+        ("environment.wave.height_m", wave_heights_m, validate.non_negative),
+    ):
+        if isinstance(values, (str, bytes, bytearray, Mapping, Set)):
             raise ValueError(f"{name} needs a sequence of values")
-        check = validate.non_negative if name == "environment.wave.height_m" else validate.positive
-        for value in values:
+        try:
+            axes[name] = list(values)
+        except TypeError:
+            raise ValueError(f"{name} needs a sequence of values") from None
+        for value in axes[name]:
             try:
                 check(name, value)
             except TypeError as exc:

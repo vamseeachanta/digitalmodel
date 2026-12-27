@@ -174,6 +174,23 @@ def test_still_water_reaches_the_generated_model(tmp_path):
     assert env["WaveTrains"][0]["WaveHeight"] == 0.0
 
 
+@pytest.mark.parametrize("depths", [np.array([1020.0, 1100.0]), range(1000, 1200, 100)])
+def test_matrix_iterable_axes_match_lists(depths):
+    cases = drs.expand_matrix(ROW, water_depths_m=depths, mud_densities_kg_m3=iter([2200]),
+                              wave_heights_m=np.array([0.0, 1.5]))
+    expected = drs.expand_matrix(ROW, water_depths_m=list(depths), mud_densities_kg_m3=[2200],
+                                 wave_heights_m=[0.0, 1.5])
+    assert len(cases) == 4
+    assert cases == expected
+
+
+@pytest.mark.parametrize("bad", [1020, np.array(1020), "1020", b"1020", {1020}, {1020: 1}])
+def test_matrix_refuses_non_sequence_depths(bad):
+    with pytest.raises(ValueError, match="water_depth_m"):
+        drs.expand_matrix(ROW, water_depths_m=bad, mud_densities_kg_m3=[2200],
+                          wave_heights_m=[1.5])
+
+
 def test_matrix_preserves_still_water_and_b01_wave_height():
     cases = drs.expand_matrix(ROW, water_depths_m=[1020], mud_densities_kg_m3=[1500],
                               wave_heights_m=[0, 1.5])
