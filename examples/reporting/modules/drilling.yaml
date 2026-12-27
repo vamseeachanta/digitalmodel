@@ -7,6 +7,7 @@ changes:
   - {"revision": "A", "date": "2026-12-25", "change": "Initial module report for #7856: API inventory of the static MASP screens in masp; a synthetic deepwater well worked by hand through pore pressure, shut-in and mudline pressures, the evacuation and shoe cases and the annular volumes; open findings F1 (shoe case below the mud weight returned unflagged), F2 (overbalance above the mud weight gives a negative pore pressure) and F3 (the other eleven modules outside the report)."}
   - {"revision": "B", "date": "2026-12-26", "change": "Fix F1: MaspScreen.shoe_broken_down flags a shoe-limited case below zero (mud weight above FG + dFG); the signed value is kept. Fix F2: bottom_hole_pressure, and every case that uses it, refuses an overbalance dMW_ob of MW or more with ValueError. F3 stays open."}
   - {"revision": "B.1", "date": "2026-12-26", "change": "Correct F1 for nonzero dFG. The breakdown flag compares MW with FG. The signed shoe pressure retains the workbook offset."}
+  - {"revision": "C", "date": "2026-12-27", "change": "Separate shoe capacity from MASP and mud balance from applied pressure. Check shoe and influx geometry and account for rig-floor air gap."}
 sources:
   src/digitalmodel/well/drilling/__init__.py: Drilling package
   src/digitalmodel/well/drilling/masp.py: "[M] Static MASP screens (ft, ppg, in to psi and bbl). Applied Drilling Engineering, SPE Textbook vol. 2 (1986), ch. 4. API Std 53 and IADC Drilling Manual editions unconfirmed."
@@ -46,7 +47,7 @@ ranges:
   dMW_ob: {min: 0}
   f_hc: {min: 0, max: 1}
 charts:
-  Surface pressure cases: [shut_in_surface_psi, masp_partial_psi, masp_full_psi, masp_shoe_psi]
+  Surface pressure loads: [shut_in_surface_psi, masp_partial_psi, masp_full_psi]
 relative_tolerance: 1.0e-12
 # H1–H4 and negative controls from the independent test.
 checks:
@@ -58,7 +59,7 @@ checks:
   mudline_differential_psi: [1196, psi, Mudline differential, H2]
   masp_partial_psi: [3598.4, psi, Partial evacuation, H3]
   masp_full_psi: [11960, psi, Full evacuation, H3]
-  masp_shoe_psi: [1560, psi, Shoe-limited, H3]
+  masp_shoe_psi: [1560, psi, Shoe allowance, H3]
   shoe_broken_down: [false, flag, Shoe breakdown, H3]
   influx_volume_bbl: [22.948243309420096, bbl, Influx volume, H4]
   annulus_below_mudline_bbl: [688.447299282603, bbl, Annulus below mudline, H4]
@@ -66,11 +67,11 @@ checks:
   f1_shoe_broken_down: [true, flag, Breakdown at FG 13 ppg, F1]
   f2_overbalance_refusal: ["ValueError: dMW_ob (12.0) must be less than MW (10.0)", exception, Overbalance refusal, F2]
 summary: |
-  Full evacuation governs the synthetic static screen at {masp_psi:g3} psi against {masp_shoe_psi:g3} psi at the shoe. The signed shut-in pressure is {shut_in_surface_psi:g3} psi with {influx_volume_bbl:g3} bbl of influx. Well-control approval is NOT_EVALUATED.
-basis: Synthetic vertical well with true vertical depths from one datum. Influx at the bit and sea water in the displaced riser.
+  Full evacuation governs the synthetic static screen at {masp_psi:g3} psi of anticipated surface pressure. The separate shoe allowance with the specified mud column is {masp_shoe_psi:g3} psi. The signed shut-in pressure is {shut_in_surface_psi:g3} psi with {influx_volume_bbl:g3} bbl of influx. Well-control approval is NOT_EVALUATED.
+basis: Synthetic vertical well with true vertical depths from sea level. WD is water depth. For a rig-floor datum, mudline depth Z_ml = WD + air_gap_ft. Here air_gap_ft is zero. The shoe lies below the mudline at or above TD, and the influx fits below the mudline. Influx at the bit and sea water in the displaced riser.
 method: |
-  [M] At g = 0.052 psi/ft/ppg, P_bh = g(MW − dMW_ob)TD. Shut-in pressure P_s = P_bh − g ρ_i h_i − g MW (TD − h_i) + P_app. Mudline differential P_ml = P_bh − g ρ_i h_i − g MW (TD − h_i − WD) − g ρ_sw WD + P_app.
-  Partial evacuation gives P_bh − g TD (f_hc ρ_i + (1 − f_hc) MW), full evacuation gives P_bh − g ρ_i TD and the shoe gives g D_shoe (FG + dFG − MW). The largest of the four surface cases governs, uncapped by the shoe. Annular volume is (π/4)(D_h² − D_p²)/144 × L/5.615 bbl.
+  [M] At g = 0.052 psi/ft/ppg, P_bh = g(MW − dMW_ob)TD. Shut-in pressure P_s = P_bh − g ρ_i h_i − g MW (TD − h_i) + P_app. The mud-hold flag uses the balance before adding P_app. Mudline differential P_ml = P_bh − g ρ_i h_i − g MW (TD − h_i − Z_ml) − g ρ_sw WD + P_app.
+  Partial evacuation gives P_bh − g TD (f_hc ρ_i + (1 − f_hc) MW), full evacuation gives P_bh − g ρ_i TD and the shoe gives g D_shoe (FG + dFG − MW). MASP is the largest of shut-in, partial evacuation and full evacuation. The shoe allowance is a separate capacity. Annular volume is (π/4)(D_h² − D_p²)/144 × L/5.615 bbl.
 worked: |
   [H1] P_bh = 0.052 × 13.5 × 20 000 = {bottom_hole_psi:g3} psi. P_s = 14 040 − 0.052 × 2.0 × 500 − 0.052 × 14.0 × 19 500 = 14 040 − 52 − 14 196 = {shut_in_surface_psi:g3} psi.
   [H2] P_ml = 14 040 − 52 − 0.052 × 14.0 × 14 500 − 0.052 × 8.6 × 5000 = 14 040 − 52 − 10 556 − 2236 = {mudline_differential_psi:g3} psi.

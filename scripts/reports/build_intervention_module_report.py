@@ -28,10 +28,15 @@ CHANGES = [{
     "revision": "B", "date": "2026-12-26",
     "change": "Refuse blank output directories and durations as net prices. "
               "Distinguish the synthetic check from the BSEE production example.",
+}, {
+    "revision": "C", "date": "2026-12-27",
+    "change": "Convert rates to petroleum barrels across registries and state the payback conditions.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "screening.py", "methods.py", "conveyance.py")
 ] + [
+    "src/digitalmodel/well/completion/pump_down/_validation.py",
+    "src/digitalmodel/units.py",
     "scripts/reports/build_intervention_module_report.py",
     "tests/reporting/test_intervention_module_report.py",
     "tests/well/intervention/test_review_7995.py",
@@ -208,7 +213,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Economics input</th><th>Value</th><th>Source</th></tr></thead><tbody>{econ_inputs}</tbody></table>
 <p class="caption">Table 3. Economics inputs.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>The decline is Arps: q = qi exp(−Di t) for b = 0 and q = qi (1 + b Di t)<sup>−1/b</sup> otherwise, from the public derivation in Texas A&amp;M PETE 613, Lecture 8 (2023), Appendix B, as cited in the module [S]. The shortfall is 1 − q<sub>measured</sub> / q<sub>fit</sub>. A candidate needs the last N points to be positive and strictly below q<sub>fit</sub> (1 − threshold); N and the threshold are caller criteria, not published damage thresholds [S]. Uplift is u = max(q<sub>fit</sub> − q<sub>measured</sub>, 0) × recovery fraction. The economics use deferred = q0 d, incremental oil = u max(H − d, 0) − q0 min(d, H), net cash = p × oil − C and payback after restart = (C + p q0 d) / (p u). Simple payback follows the DOE definition (investment / net benefit rate, 31 March 2010, item 1), as cited in the module [S]. The bounds come from the eight endpoint combinations of cost, duration and uplift.</p>
+<p>The decline is Arps: q = qi exp(−Di t) for b = 0 and q = qi (1 + b Di t)<sup>−1/b</sup> otherwise, from the public derivation in Texas A&amp;M PETE 613, Lecture 8 (2023), Appendix B, as cited in the module [S]. The shortfall is 1 − q<sub>measured</sub> / q<sub>fit</sub>. A candidate needs the last N points to be positive and strictly below q<sub>fit</sub> (1 − threshold); N and the threshold are caller criteria, not published damage thresholds [S]. Uplift is u = max(q<sub>fit</sub> − q<sub>measured</sub>, 0) × recovery fraction. The economics use deferred = q0 d, incremental oil = u max(H − d, 0) − q0 min(d, H), net cash = p × oil − C and payback after restart = (C + p q0 d) / (p u) only when p &gt; 0 and u &gt; 0. Otherwise there is no finite payback. Simple payback follows the DOE definition (investment / net benefit rate, 31 March 2010, item 1), as cited in the module [S]. The bounds come from the eight endpoint combinations of cost, duration and uplift.</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 4. Public names of the package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>

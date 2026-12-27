@@ -13,5 +13,10 @@
     "change": "Correct F1 for nonzero dFG. The breakdown flag compares MW with FG. The signed shoe pressure retains the workbook offset.",
     "date": "2026-12-26",
     "revision": "B.1"
+  },
+  {
+    "change": "Separate shoe capacity from MASP and mud balance from applied pressure. Check shoe and influx geometry and account for rig-floor air gap.",
+    "date": "2026-12-27",
+    "revision": "C"
   }
 ]

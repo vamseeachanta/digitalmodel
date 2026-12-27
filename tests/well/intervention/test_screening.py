@@ -4,6 +4,7 @@ from datetime import date, timedelta
 import math
 
 import pytest
+from pint import UnitRegistry
 from pint.errors import DimensionalityError
 
 from digitalmodel.units import Q_
@@ -33,6 +34,14 @@ def test_arps_exponential_hyperbolic_harmonic_and_constant():
     assert DeclineFit(1000, 0.01, 1e-12, start, "test").rate_on(
         start + timedelta(days=100)
     ) == pytest.approx(1000 / math.e)
+
+
+def test_foreign_registry_oil_rate_uses_petroleum_barrels():
+    # NIST SP 1038, p. 16. A petroleum barrel contains 42 US gallons.
+    start = date(2023, 1, 1)
+    fit = DeclineFit(UnitRegistry().Quantity(31500, "gallon/day"), 0.002, 1, start, "synthetic")
+    assert fit.qi_bopd == pytest.approx(750)
+    assert fit.rate_on(start + timedelta(days=500)) == pytest.approx(375)
 
 
 def test_rate_and_decline_unit_conversion():

@@ -3,12 +3,17 @@
 import math
 
 from digitalmodel.common.validate import real
+from digitalmodel.units import Q_
 
 
 def scalar(value, unit: str, name: str, *, minimum=0.0, positive=False) -> float:
     """Convert a quantity to a finite scalar; bare values use the stated unit."""
     if hasattr(value, "to"):
         real(name, value.magnitude)
+        if unit == "bbl/day" and not isinstance(value, Q_):
+            # Transfer through US gallons. Pint's default barrel holds 31.5
+            # gallons, while the petroleum registry uses 42 (NIST SP 1038).
+            value = Q_(value.to("gallon/day").magnitude, "gallon/day")
         value = value.to(unit).magnitude
     number = real(name, value)
     if (
