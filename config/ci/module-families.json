@@ -8804,6 +8804,7 @@
   "tests/subsea/on_bottom_stability/test_soil_friction_7297.py": "subsea",
   "tests/subsea/on_bottom_stability/test_stability_cases_7297.py": "subsea",
   "tests/subsea/on_bottom_stability/test_submerged_weight_vectors_4277.py": "subsea",
+  "tests/subsea/on_bottom_stability/test_weight_coats_7297.py": "subsea",
   "tests/subsea/pipeline/__init__.py": "subsea",
   "tests/subsea/pipeline/conftest.py": "subsea",
   "tests/subsea/pipeline/free_span/__init__.py": "subsea",
