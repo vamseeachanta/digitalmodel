@@ -1,1 +1,1 @@
-- `process_piping` module report: the reviewed-revision ancestry test of #8610 is answered on main by revision X (#8784), which binds main commit 428b2eb2; no second revision W is added (#8610).
+- `process_piping` module report: revision Y rebinds the reviewed source revision to main commit 5d4c5dcd (the merge of #8812), since #8812 named branch commit 670b9868, which its squash merge dropped, and records #8812's method-reference change; no reported value changes (#8610).

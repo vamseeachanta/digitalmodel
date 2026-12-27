@@ -86,4 +86,13 @@ def test_report_binds_flexibility_screen_as_revision_x():
     assert "[H19]" in html
     assert "<code>flexibility_screen.py</code> and <code>floater_screen.py</code> are outside" not in html
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "X"
+    assert "flexibility_screen.py" in {c["revision"]: c["change"] for c in changes}["X"]
+
+
+def test_revision_y_rebinds_to_the_merge_of_8812():
+    """#8812 named branch commit 670b9868, which its squash merge left off main (#8610)."""
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["reviewed_source_revision"] == "5d4c5dcde83b5b9288ebda6591f88ad5c2b3381c"
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert [c["revision"] for c in changes][-2:] == ["X", "Y"]
+    assert "5d4c5dcd" in changes[-1]["change"] and "#8812" in changes[-1]["change"]

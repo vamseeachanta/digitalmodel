@@ -27,7 +27,7 @@ SPEC = kit.ReportSpec(
              "Hazen-Williams network checked against EPANET, and a two-anchor pipe "
              "flexibility screen by guided cantilever",
     package=PACKAGE,
-    reviewed_revision="670b986834467e89b5fffae1545ac4d921f34ce3",
+    reviewed_revision="5d4c5dcde83b5b9288ebda6591f88ad5c2b3381c",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -186,7 +186,13 @@ SPEC = kit.ReportSpec(
               "bound source: one symmetric expansion loop (legs 6 m and 6 m) on the "
               "revision R pipe is checked against hand calculation H19. Rebinds the reviewed "
               "source revision to main commit 428b2eb2, since branch commit 0fa774aa of "
-              "revision W was dropped by the squash merge. No earlier reported value changes."}],
+              "revision W was dropped by the squash merge. No earlier reported value changes."},
+             {"revision": "Y", "date": "2026-12-26", "change":
+              "Records #8812, which changed flexibility_screen.py and marked the eq. (16) "
+              "anchor distance U and SI limit as assumed in the method reference. Rebinds "
+              "the reviewed source revision to main commit 5d4c5dcd (the merge of #8812), "
+              "the first main commit that holds the bound bytes; #8812 had named branch "
+              "commit 670b9868, which the squash merge dropped. No reported value changes."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"
@@ -207,7 +213,8 @@ SPEC = kit.ReportSpec(
                   "network-solver contradiction in `NOT_EVALUATED`; revision V\n"
                   "re-exports the flexibility screen from the package. Revision W checks\n"
                   "NumPy scalar arithmetic and numerical limits. Revision X adds\n"
-                  "`flexibility_screen.py` with a symmetric loop (H19). All inputs are\n"
+                  "`flexibility_screen.py` with a symmetric loop (H19); revision Y rebinds\n"
+                  "it after #8812. All inputs are\n"
                   "synthetic; code values and physical validation are `NOT_EVALUATED`."),
 )
 INPUTS = {
