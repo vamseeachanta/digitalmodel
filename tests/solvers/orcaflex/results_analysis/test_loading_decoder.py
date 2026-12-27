@@ -484,3 +484,20 @@ def test_knot_and_mph_speeds_are_converted_9060_r3(col, value):
     df = pd.DataFrame({"Wind velocity (m/s)": [10], col: [value]})
     env = LoadingDecoder()._infer_environmental_from_data(df)
     assert env.wind_speed == pytest.approx(10.0, rel=1e-6)
+
+
+@pytest.mark.parametrize("col", ["Wind speed kph", "Wind speed KPH", "Wind speed kmh", "Wind speed kmph"])
+def test_kph_speed_is_converted_9060_r4(col):
+    # Round 4 point 3: 36 km/h = 36 / 3.6 = 10 m/s.
+    from digitalmodel.solvers.orcaflex.results_analysis.loading_decoder import LoadingDecoder
+
+    df = pd.DataFrame({"Wind velocity (m/s)": [10], col: [36]})
+    assert LoadingDecoder()._infer_environmental_from_data(df).wind_speed == pytest.approx(10.0)
+
+
+def test_stated_unit_precedes_unread_unit_9060_r4():
+    # A column whose unit is not read ("kmhr") is not preferred over m/s.
+    from digitalmodel.solvers.orcaflex.results_analysis.loading_decoder import LoadingDecoder
+
+    df = pd.DataFrame({"Wind speed kmhr": [36], "Wind velocity (m/s)": [10]})
+    assert LoadingDecoder()._infer_environmental_from_data(df).wind_speed == pytest.approx(10.0)

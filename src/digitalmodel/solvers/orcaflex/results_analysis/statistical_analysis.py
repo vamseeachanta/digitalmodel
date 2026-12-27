@@ -138,12 +138,15 @@ class StatisticalAnalysisService:
             
         Returns:
             Dict containing correlation matrix, p-values, significance flags,
-            and reason_matrix. For finite inputs, fewer than three observations
-            makes every cell undefined (insufficient_observations). Otherwise,
-            exact constant columns give constant_left, constant_right or
-            both_constant reasons, including on the diagonal. Undefined cells
-            have None coefficients/p-values and False significance; defined
-            cells have None reasons. Nonfinite inputs are outside this contract.
+            reason_matrix and n_matrix. Each cell uses the rows where both
+            columns are present (NaN is missing), counted in n_matrix;
+            n_samples is the number of rows supplied. Fewer than three such
+            rows make the cell undefined (insufficient_observations), so an
+            all-NaN column has no defined cell, its diagonal included.
+            Otherwise, a column constant on those rows gives constant_left,
+            constant_right or both_constant. Undefined cells have None
+            coefficients/p-values and False significance; defined cells have
+            None reasons. Infinite, complex and masked values are refused.
         """
         try:
             # Validate input
@@ -154,42 +157,51 @@ class StatisticalAnalysisService:
             if data.empty:
                 raise ValueError("Input data is empty")
             
+            # Accepted: real numeric columns, NumPy integers and floats
+            # included; a NaN marks a missing observation. Each column's
+            # present values go through finite_values, which refuses complex,
+            # infinite and masked entries before any float cast (#9060 r4).
             numeric_data = data.select_dtypes(include=[np.number])
-            for col in numeric_data.columns:
-                if numeric_data[col].dtype.kind == "c":
-                    # Complex responses are refused before the float cast,
-                    # which would drop the imaginary part (#9060 r2).
-                    finite_values(str(col), numeric_data[col])
-            numeric_data = numeric_data.astype(float)
             if numeric_data.empty:
                 raise ValueError("No numeric columns found in data")
-            
             n_samples = len(numeric_data)
             columns = numeric_data.columns.tolist()
-            
-            # Detect exact constants once; no scale-dependent tolerance is used.
-            constant_columns = [
-                bool(np.all(numeric_data[col] == numeric_data[col].iloc[0]))
-                for col in columns
-            ]
+            checked, present = {}, []
+            for col in columns:
+                series = numeric_data[col]
+                mask = series.notna().to_numpy()
+                values = np.full(n_samples, np.nan)
+                values[mask] = finite_values(str(col), series[mask].to_numpy())
+                checked[col] = pd.Series(values, index=series.index, name=col)
+                present.append(mask)
+
             shape = (len(columns), len(columns))
             correlation_matrix = np.full(shape, None, dtype=object)
             p_value_matrix = np.full(shape, None, dtype=object)
             significance_matrix = np.zeros(shape, dtype=bool)
             reason_matrix = np.full(shape, None, dtype=object)
-            
-            # Calculate correlations
-            for i, col1 in enumerate(columns):
-                for j, col2 in enumerate(columns):
+            n_matrix = np.zeros(shape, dtype=int)
+
+            # Each cell uses the rows where both columns are present
+            # (pairwise deletion); exact constants on those rows are
+            # detected without a scale-dependent tolerance.
+            for i in range(len(columns)):
+                for j in range(len(columns)):
+                    pair = present[i] & present[j]
+                    a, b = checked[columns[i]][pair], checked[columns[j]][pair]
+                    n = int(pair.sum())
+                    n_matrix[i, j] = n
                     reason = None
-                    if n_samples < 3:
+                    if n < 3:
                         reason = 'insufficient_observations'
-                    elif constant_columns[i] and constant_columns[j]:
-                        reason = 'both_constant'
-                    elif constant_columns[i]:
-                        reason = 'constant_left'
-                    elif constant_columns[j]:
-                        reason = 'constant_right'
+                    else:
+                        const_a, const_b = bool(np.all(a == a.iloc[0])), bool(np.all(b == b.iloc[0]))
+                        if const_a and const_b:
+                            reason = 'both_constant'
+                        elif const_a:
+                            reason = 'constant_left'
+                        elif const_b:
+                            reason = 'constant_right'
                     if reason is not None:
                         reason_matrix[i, j] = reason
                         continue
@@ -199,30 +211,31 @@ class StatisticalAnalysisService:
                         significance_matrix[i, j] = True
                     else:
                         if method == 'pearson':
-                            corr, p_val = pearsonr(numeric_data[col1], numeric_data[col2])
+                            corr, p_val = pearsonr(a, b)
                         else:
-                            corr, p_val = spearmanr(numeric_data[col1], numeric_data[col2])
-                            if n_samples <= 8 and np.isfinite(corr):
+                            corr, p_val = spearmanr(a, b)
+                            if n <= 8 and np.isfinite(corr):
                                 # With fixed ranks the denominator is invariant.
                                 # Count both tails, including tied permutations.
-                                x = stats.rankdata(numeric_data[col1])
-                                y = stats.rankdata(numeric_data[col2])
+                                x = stats.rankdata(a)
+                                y = stats.rankdata(b)
                                 y -= y.mean()
                                 p_val = stats.permutation_test(
-                                    (x,), lambda a, axis: np.abs(np.sum(a * y, axis=axis)),
+                                    (x,), lambda v, axis: np.abs(np.sum(v * y, axis=axis)),
                                     permutation_type="pairings", n_resamples=np.inf,
                                     alternative="greater",
                                 ).pvalue
-                        
+
                         correlation_matrix[i, j] = float(corr)
                         p_value_matrix[i, j] = float(p_val)
                         significance_matrix[i, j] = p_val < (1 - confidence_level)
-            
+
             return {
                 'correlation_matrix': correlation_matrix.tolist(),
                 'p_value_matrix': p_value_matrix.tolist(),
                 'significance_matrix': significance_matrix.tolist(),
                 'reason_matrix': reason_matrix.tolist(),
+                'n_matrix': n_matrix.tolist(),
                 'column_names': columns,
                 'method': method,
                 'n_samples': n_samples,
@@ -476,7 +489,11 @@ class StatisticalAnalysisService:
             trend_method: 'linear', 'polynomial', or 'moving_average'
             
         Returns:
-            Dict with trend analysis results
+            Dict with trend analysis results. ``time_unit`` is ``'s'`` for
+            datetime and timedelta timestamps, whose slope is per second
+            whatever their stored resolution (a datetime intercept is at the
+            earliest timestamp), and None for numeric ones,
+            whose slope is per unit of the timestamp as given.
         """
         try:
             # Validate input
@@ -491,14 +508,24 @@ class StatisticalAnalysisService:
             if len(clean_data) < 3:
                 raise ValueError("Need at least 3 data points for trend analysis")
 
-            # Timestamps: datetime or timedelta (read as nanosecond ticks),
-            # or real numbers, numeric text included ("10" is 10). They are
-            # converted before the chronological sort, so "10" follows "9"
-            # (#9060 r3). Booleans and malformed text are refused.
+            # Timestamps: datetime or timedelta, converted to seconds
+            # whatever their stored resolution, so the slope is per second
+            # (#9060 r4). Datetimes are measured from the earliest one, an
+            # exact integer difference, so steps finer than a microsecond are
+            # not lost to rounding of seconds since 1970; or
+            # real numbers, numeric text included ("10" is 10), with the slope
+            # per their own unit. They are converted before the chronological
+            # sort, so "10" follows "9" (#9060 r3). Booleans and malformed
+            # text are refused.
             times = clean_data[time_column]
-            if (pd.api.types.is_datetime64_any_dtype(times)
-                    or pd.api.types.is_timedelta64_dtype(times)):
-                time_numeric = pd.to_numeric(times)
+            one_second = pd.Timedelta(seconds=1)
+            time_unit = None
+            if pd.api.types.is_datetime64_any_dtype(times):
+                time_numeric = (times - times.min()) / one_second
+                time_unit = 's'
+            elif pd.api.types.is_timedelta64_dtype(times):
+                time_numeric = times / one_second
+                time_unit = 's'
             else:
                 if pd.api.types.is_bool_dtype(times) or any(
                         isinstance(t, (bool, np.bool_)) for t in times):
@@ -525,6 +552,7 @@ class StatisticalAnalysisService:
                 
                 result = {
                     'method': 'linear',
+                    'time_unit': time_unit,
                     'slope': regression_result.slope,
                     'intercept': regression_result.intercept,
                     'r_squared': regression_result.r_squared,
@@ -550,6 +578,7 @@ class StatisticalAnalysisService:
                 
                 result = {
                     'method': 'moving_average',
+                    'time_unit': time_unit,
                     'window_size': window_size,
                     'slope': ma_regression.slope,
                     'r_squared': ma_regression.r_squared,

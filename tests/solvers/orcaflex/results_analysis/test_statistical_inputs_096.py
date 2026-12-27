@@ -126,8 +126,8 @@ def test_numeric_timestamps_int32_and_timedelta(service):
     df = pd.DataFrame({"t": np.array([3, 1, 2, 0], dtype=np.int32), "y": [3.0, 1.0, 2.0, 0.0]})
     assert service.perform_trend_analysis(df, "t", "y")["slope"] == pytest.approx(1.0)
     df = pd.DataFrame({"t": pd.to_timedelta([0, 1, 2, 3], unit="s"), "y": [0.0, 1.0, 2.0, 3.0]})
-    # Timedelta is read as nanosecond ticks: 1 per second = 1e-9 per tick.
-    assert service.perform_trend_analysis(df, "t", "y")["slope"] == pytest.approx(1e-9)
+    # Timedelta is converted to seconds (#9060 r4): 1 per second.
+    assert service.perform_trend_analysis(df, "t", "y")["slope"] == pytest.approx(1.0)
 
 
 @pytest.mark.parametrize("bad", [["0", "bad", "2", "3"], [True, False, True, False]])
@@ -162,3 +162,54 @@ def test_regression_drops_nan_pairs_and_takes_int32(service):
     assert out.slope == pytest.approx(1.0)
     out = service.perform_linear_regression([0.0, 1.0, float("nan"), 3.0], [0, 1, 99, 3])
     assert out.slope == pytest.approx(1.0)
+
+
+# --- second-reader round 4 -------------------------------------------------
+
+
+@pytest.mark.parametrize("unit, per_second", [("s", 1.0), ("ms", 1e3), ("us", 1e6), ("ns", 1e9)])
+@pytest.mark.parametrize("method", ["linear", "moving_average"])
+@pytest.mark.parametrize("kind", ["timedelta", "datetime", "datetime_tz"])
+def test_trend_slope_is_per_second_9060_r4(service, unit, per_second, method, kind):
+    # Point 4: y rises 1 per tick of `unit`, so 1 / (tick in s) per second.
+    ticks = np.arange(6).astype(f"timedelta64[{unit}]")
+    t = pd.Series(ticks)
+    if kind != "timedelta":
+        t = pd.Series(np.datetime64("2026-12-27", unit) + ticks)
+        if kind == "datetime_tz":
+            t = t.dt.tz_localize("UTC")
+    df = pd.DataFrame({"t": t, "y": np.arange(6)})
+    out = service.perform_trend_analysis(df, "t", "y", method)
+    assert out["time_unit"] == "s"
+    assert out["slope"] == pytest.approx(per_second, rel=1e-9)
+
+
+def test_numeric_trend_has_no_time_unit(service):
+    df = pd.DataFrame({"t": np.arange(4, dtype=np.int32), "y": [0.0, 2.0, 4.0, 6.0]})
+    out = service.perform_trend_analysis(df, "t", "y")
+    assert out["time_unit"] is None and out["slope"] == pytest.approx(2.0)
+
+
+def test_correlation_drops_missing_pairs_9060_r4(service):
+    # Point 5: three complete pairs, r = 1, exact p = 2/3! = 1/3.
+    df = pd.DataFrame({"x": [0, 1, 2, 3], "y": [1, np.nan, 3, 4]})
+    out = service.calculate_correlation_matrix(df, method="spearman")
+    assert out["n_matrix"] == [[4, 3], [3, 3]]
+    assert out["correlation_matrix"][0][1] == pytest.approx(1.0)
+    assert out["p_value_matrix"][0][1] == pytest.approx(1 / 3)
+    assert out["significance_matrix"][0][1] is False
+
+
+def test_all_nan_column_has_no_defined_cell_9060_r4(service):
+    df = pd.DataFrame({"x": np.arange(4, dtype=np.int32), "y": [np.nan] * 4})
+    out = service.calculate_correlation_matrix(df)
+    assert out["correlation_matrix"] == [[1.0, None], [None, None]]
+    assert out["significance_matrix"] == [[True, False], [False, False]]
+    assert out["reason_matrix"][1][1] == "insufficient_observations"
+
+
+@pytest.mark.parametrize("bad", [np.inf, -np.inf, 1 + 2j])
+def test_correlation_refuses_nonfinite_9060_r4(service, bad):
+    df = pd.DataFrame({"x": [0.0, 1, 2, 3], "y": [1.0, 2, 3, bad]})
+    with pytest.raises(ValueError):
+        service.calculate_correlation_matrix(df)

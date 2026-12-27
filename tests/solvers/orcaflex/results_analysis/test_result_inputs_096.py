@@ -193,3 +193,54 @@ def test_polar_bare_newton_before_qualifier():
     assert list(out) == ["Tension Max"]
     assert len(out["Tension Max"].values) == 24
     assert max(out["Tension Max"].values) == pytest.approx(2000.0)
+
+
+# --- second-reader round 4 -------------------------------------------------
+
+
+@pytest.mark.parametrize("template", [
+    "Tension {h} deg {u} Maximum",       # point 1
+    "Tension {h} deg {u} Std Dev",
+    "Tension {h} deg {u} Max.",
+    "Tension ({h} deg) ({u}) Max",       # point 2: brackets around the heading
+    "Tension [{h} deg] [{u}] Max",
+])
+def test_polar_unit_next_to_heading_9060_r4(template):
+    # 23 headings at 900 kN; 345 deg at 2,000,000 N = 2,000 kN.
+    cols = {template.format(h=h, u="kN"): [900.0] for h in range(0, 345, 15)}
+    cols[template.format(h=345, u="N")] = [2_000_000.0]
+    out = CSVParser().extract_polar_data(pd.DataFrame(cols))
+    assert len(out) == 1
+    (curve,) = out.values()
+    assert curve.units == "kN"
+    assert len(curve.values) == 24
+    assert max(curve.values) == pytest.approx(2000.0)
+
+
+def test_polar_unread_unit_is_refused_not_split_9060_r4():
+    # "Tension N 345 deg Max": N stands next to the heading, so it is read.
+    cols = {f"Tension kN {h} deg Max": [900.0] for h in range(0, 345, 15)}
+    cols["Tension N 345 deg Max"] = [2_000_000.0]
+    assert max(CSVParser().extract_polar_data(pd.DataFrame(cols))["Tension Max"].values) == 2000
+    # An ambiguous unit word not read as a unit ("N" before "Peak") joins
+    # the group and is refused as incompatible, not split off.
+    cols = {f"Tension {h} deg Max kN Peak": [900.0] for h in range(0, 345, 15)}
+    cols["Tension 345 deg Max N Peak"] = [2_000_000.0]
+    with pytest.raises(ValueError, match="Incompatible polar units"):
+        CSVParser().extract_polar_data(pd.DataFrame(cols))
+
+
+@pytest.mark.parametrize("cell", [True, np.bool_(True), np.inf, "bad", 1 + 2j])
+def test_polar_refuses_invalid_value(cell):
+    cols = {f"F {h} deg (kN)": [1.0] for h in range(0, 360, 15)}
+    cols["F 15 deg (kN)"] = pd.Series([cell], dtype=object)
+    with pytest.raises(ValueError):
+        CSVParser().extract_polar_data(pd.DataFrame(cols))
+
+
+def test_polar_missing_column_and_int32():
+    cols = {f"F {h} deg (kN)": np.array([5], dtype=np.int32) for h in range(0, 360, 15)}
+    cols["F 15 deg (kN)"] = [np.nan]   # a fully missing heading is left out
+    curve = CSVParser().extract_polar_data(pd.DataFrame(cols))["F"]
+    assert len(curve.values) == 23 and 15 not in curve.headings
+    assert set(curve.values) == {5.0}

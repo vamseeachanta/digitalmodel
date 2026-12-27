@@ -410,7 +410,8 @@ class LoadingDecoder:
     # SP 811, appendix B.8).  Spellings are matched in lower case.
     _SPEED_FACTORS = {'m/s': 1, 'km/h': 1 / 3.6, 'cm/s': .01, 'ft/s': .3048,
                       'kt': 1852 / 3600, 'kts': 1852 / 3600, 'knot': 1852 / 3600,
-                      'knots': 1852 / 3600, 'mph': .44704}
+                      'knots': 1852 / 3600, 'mph': .44704,
+                      'kph': 1 / 3.6, 'kmh': 1 / 3.6, 'kmph': 1 / 3.6}
     _ENV_FACTORS = {
         'wave_height': {'m': 1, 'ft': .3048, 'cm': .01},
         'wave_period': {'s': 1},
@@ -421,9 +422,14 @@ class LoadingDecoder:
     def _infer_environmental_from_data(self, df: pd.DataFrame) -> EnvironmentalConditions:
         """Read environmental conditions from columns that name them.
 
-        A value is the mean of the first column whose name is a whole-word
-        match, when that mean lies in the plausible range below. Columns with
-        a direction, force or other quantity in the name are not speeds.
+        A value is the mean, converted to m, s or m/s, of the first column
+        whose name is a whole-word match and whose mean lies in the plausible
+        range below. Columns that state a supported unit come first, then
+        those with no unit read (taken as m, s or m/s); a stated unit
+        that is not supported is refused. Columns with a direction, force
+        or other quantity in the name are not speeds. Cells must be real and
+        finite (``digitalmodel.common.validate.finite``); NaN marks a missing
+        cell and is dropped.
         """
         env_conditions = EnvironmentalConditions()
         from .component_classifier import extract_unit
@@ -431,16 +437,14 @@ class LoadingDecoder:
         plausible = {'wave_height': (0, 10), 'wave_period': (0, 20),
                      'wind_speed': (0, 50), 'current_speed': (0, 5)}
         for attr, (low, high) in plausible.items():
-            columns = df.columns
-            if attr.endswith('_speed'):
-                columns = sorted(columns, key=lambda col: 'speed' not in str(col).lower())
-            for col in columns:
+            factors = self._ENV_FACTORS[attr]
+            candidates = []
+            for col in df.columns:
                 name = str(col).lower()
                 if not self.COLUMN_NAMES[attr].search(name):
                     continue
                 if attr.endswith('_speed') and self.NOT_A_SPEED.search(name.replace('_', ' ')):
                     continue
-                factors = self._ENV_FACTORS[attr]
                 unit = extract_unit(str(col))
                 if unit is None:
                     # A unit may sit before a qualifier ("Wind speed km/h
@@ -452,6 +456,12 @@ class LoadingDecoder:
                     unit = unit.lower()
                 if unit is not None and unit not in factors:
                     raise ValueError(f"Unsupported {attr} unit {unit}")
+                candidates.append((col, unit))
+            # A column that states a unit is converted, so it is used before
+            # one whose unit is not read (#9060 r4); among those, a named
+            # speed is used before a velocity.
+            candidates.sort(key=lambda c: (c[1] is None, 'speed' not in str(c[0]).lower()))
+            for col, unit in candidates:
                 data = df[col].dropna()
                 if data.empty:
                     continue

@@ -16,6 +16,8 @@ from enum import Enum
 import math
 import warnings
 
+from digitalmodel.common.validate import finite
+
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 # Suppress pandas warnings for cleaner logs
@@ -213,43 +215,38 @@ class CSVParser:
             # Sort by heading
             heading_columns.sort(key=lambda x: x[1])
             
-            # Remove only the heading and trailing unit, retaining Max/Min etc.
-            from .component_classifier import classify_quantity
+            # Group by the name without heading and unit, retaining Max/Min
+            # etc.; convert each heading's unit to the first one's (#9060 r4).
             param_groups = {}
             for col, heading, match in heading_columns:
-                prefix, suffix = col[:match.start()].strip(), col[match.end():].strip()
-                label = f"{prefix} {suffix}".strip()
-                info = classify_quantity(label)
-                key = _strip_unit(label, info.unit)
-                param_groups.setdefault(key, []).append((col, heading, info))
+                name, info = _polar_label(col, match)
+                param_groups.setdefault(_group_key(name), []).append((col, heading, info, name))
 
             # Process each parameter group
-            for param_name, columns in param_groups.items():
-                if len(columns) < 12:  # Need reasonable number of points
-                    continue
-                    
+            for columns in param_groups.values():
+                param_name = columns[0][3]
                 headings = []
                 values = []
-                
+
                 reference = columns[0][2]
-                for col, heading, info in columns:
+                for col, heading, info, _ in columns:
                     scale = 1.0
                     if info.unit != reference.unit:
                         if (info.quantity != reference.quantity or info.to_base is None
                                 or reference.to_base is None):
                             raise ValueError(f"Incompatible polar units for {param_name}")
                         scale = info.to_base / reference.to_base
-                    try:
-                        # Use the last non-NaN value for summary data
-                        col_data = df[col].dropna()
-                        if len(col_data) > 0:
-                            value = col_data.iloc[-1]  # Last value for summary
-                            values.append(float(value) * scale)
-                            headings.append(heading)
-                    except (ValueError, IndexError) as e:
-                        self.logger.debug(f"Skipping column {col}: {e}")
-                        continue
-                
+                    # The last present value of the column is the summary
+                    # value; a column with none leaves its heading missing.
+                    col_data = df[col].dropna()
+                    if len(col_data) > 0:
+                        try:
+                            value = finite(str(col), col_data.iloc[-1])
+                        except TypeError as exc:
+                            raise ValueError(f"Invalid polar value in {col}") from exc
+                        values.append(value * scale)
+                        headings.append(heading)
+
                 if len(headings) >= 12:  # Minimum for meaningful polar data
                     # Parse metadata from first column
                     parsed_col = self.parse_column_metadata(columns[0][0])
@@ -473,6 +470,41 @@ class CSVParser:
             validation['issues'].append(f"Validation error: {str(e)}")
         
         return validation
+
+
+def _polar_label(col: str, match: "re.Match") -> tuple:
+    """Return the name and quantity of a polar column without its heading.
+
+    Delimiters enclosing the heading (``"Tension (15 deg) (kN) Max"``) are
+    removed with it. The unit is read from brackets or a whole unit token by
+    ``extract_unit``; failing that, a unit spelling standing next to the
+    heading (``"Tension 345 deg N Maximum"``) is the unit, ``N``, ``s`` and
+    ``in`` included (#9060 r4).
+    """
+    from .component_classifier import (UNIT_QUANTITY_ONLY, UNIT_TABLE,
+                                       classify_quantity, extract_unit)
+    prefix, suffix = col[:match.start()].rstrip(), col[match.end():].lstrip()
+    if prefix[-1:] + suffix[:1] in ('()', '[]'):
+        prefix, suffix = prefix[:-1], suffix[1:]
+    label = f"{prefix} {suffix}".strip()
+    unit = extract_unit(label)
+    if unit is None:
+        before, after = prefix.split()[-1:], suffix.split()[:1]
+        unit = next((t for t in before + after
+                     if t.lower() in UNIT_TABLE or t.lower() in UNIT_QUANTITY_ONLY), None)
+    name = _strip_unit(label, unit)
+    return name, classify_quantity(f"{name} ({unit})" if unit else name)
+
+
+def _group_key(name: str) -> tuple:
+    """Case-blind name tokens without punctuation or unit spellings.
+
+    Columns whose names differ only in these fall in one group, so a heading
+    whose unit was not read is refused as incompatible, not split off.
+    """
+    from .component_classifier import UNIT_QUANTITY_ONLY, UNIT_TABLE
+    tokens = re.findall(r'[a-z0-9]+(?:[./-][a-z0-9]+)*', name.lower())
+    return tuple(t for t in tokens if t not in UNIT_TABLE and t not in UNIT_QUANTITY_ONLY)
 
 
 def _strip_unit(label: str, unit: Optional[str]) -> str:

@@ -171,11 +171,16 @@ def test_report_filters_undefined_cells(service, matrix, expected):
     json.dumps(result, allow_nan=False)
 
 
-def test_nonfinite_policy_is_outside_finite_input_contract(service, method):
+def test_nan_is_missing_and_infinity_refused(service, method):
+    # #9060 r4 point 5: NaN marks a missing observation and is dropped
+    # pairwise; two pairs remain, too few for a defined cell.
     data = pd.DataFrame({"x": [1.0, np.nan, 3.0], "y": [2.0, 4.0, 6.0]})
     result = service.calculate_correlation_matrix(data, method)
-    assert np.isnan(result["correlation_matrix"][0][1])
-    assert np.isnan(result["p_value_matrix"][0][1])
+    assert result["n_matrix"] == [[2, 2], [2, 3]]
+    assert result["correlation_matrix"][0][1] is None
+    assert result["reason_matrix"][0][1] == "insufficient_observations"
     assert result["significance_matrix"][0][1] is False
-    with pytest.raises(ValueError, match="Out of range float"):
-        json.dumps(result, allow_nan=False)
+    json.dumps(result, allow_nan=False)
+    with pytest.raises(ValueError, match="finite"):
+        service.calculate_correlation_matrix(
+            pd.DataFrame({"x": [1.0, np.inf, 3.0], "y": [2.0, 4.0, 6.0]}), method)
