@@ -1,4 +1,34 @@
 {
+  "demand_projection": [
+    {
+      "basis": "scenario",
+      "interventions": 1.2,
+      "rig_days": 24.0,
+      "wells_in_service": 12.0,
+      "year": 2023
+    },
+    {
+      "basis": "scenario",
+      "interventions": 1.4,
+      "rig_days": 28.0,
+      "wells_in_service": 14.0,
+      "year": 2024
+    },
+    {
+      "basis": "scenario",
+      "interventions": 2.6,
+      "rig_days": 52.0,
+      "wells_in_service": 16.0,
+      "year": 2025
+    },
+    {
+      "basis": "scenario",
+      "interventions": 2.8,
+      "rig_days": 56.0,
+      "wells_in_service": 18.0,
+      "year": 2026
+    }
+  ],
   "dry_tree": {
     "events": {
       "light_well_intervention": [
@@ -80,6 +110,27 @@
       }
     },
     "deferred_loss_per_event_days": 90.0,
+    "demand_projection": {
+      "age_curve": [
+        {
+          "age_max_yr": 5,
+          "age_min_yr": 0,
+          "rate_per_well_year": 0.1
+        },
+        {
+          "age_max_yr": 30,
+          "age_min_yr": 5,
+          "rate_per_well_year": 0.2
+        }
+      ],
+      "cohorts": {
+        "2020": 10.0
+      },
+      "duration_days": 20.0,
+      "end_year": 2026,
+      "new_wells_per_year": 2.0,
+      "start_year": 2023
+    },
     "multipliers": {
       "dry_tree_tlp": {
         "light_well_intervention": 1.0,
