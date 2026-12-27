@@ -38457,7 +38457,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/drilling_riser_stackups.py
   symbol: source_tensioners
-  line: 139
+  line: 144
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -38905,7 +38905,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/mooring_rope_cases.py
   symbol: to_orcaflex
-  line: 356
+  line: 422
   families:
   - *a4a6997f7bf
   disposition: needs_review
@@ -40893,7 +40893,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/on_bottom_stability/stability_cases.py
   symbol: hydrodynamic_input_sets
-  line: 92
+  line: 110
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -50672,7 +50672,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/drilling_riser_stackups.py
   symbol: source_current_profile
-  line: 152
+  line: 157
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -54291,7 +54291,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/mooring_rope_cases.py
   symbol: to_orcaflex
-  line: 356
+  line: 422
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -54501,7 +54501,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pipe_soil_inputs.py
   symbol: _resolve
-  line: 110
+  line: 112
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -59135,7 +59135,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/lateral_pile_cases.py
   symbol: run_lateral_pile_case
-  line: 604
+  line: 887
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -61473,14 +61473,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/on_bottom_stability/stability_cases.py
   symbol: hydrodynamic_input_sets
-  line: 92
+  line: 110
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/on_bottom_stability/stability_cases.py
   symbol: evaluate_case
-  line: 315
+  line: 535
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -61564,7 +61564,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/global_buckling/buckling_cases.py
   symbol: evaluate_case
-  line: 307
+  line: 314
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -62208,14 +62208,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pipe_soil_inputs.py
   symbol: Seabed
-  line: 88
+  line: 90
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pipe_soil_inputs.py
   symbol: seabed_spec_from_case
-  line: 427
+  line: 602
   families:
   - linear-wave-kinematics
   disposition: needs_review
@@ -62684,7 +62684,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/on_bottom_stability/stability_cases.py
   symbol: seabed_roughness_from_catalogue
-  line: 155
+  line: 225
   families:
   - linear-wave-kinematics
   disposition: needs_review
