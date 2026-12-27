@@ -125,18 +125,14 @@ class TestFormulaValidation:
             {"OD": 1, "ID": 0.9, "WT": -0.1}   # Negative wall thickness
         ]
 
-        # Note: Current implementation doesn't validate these!
-        # This test documents the missing validation requirement
         for case in invalid_cases:
             cfg_test = self.cfg.copy()
             cfg_test["Outer_Pipe"]["Geometry"]["Nominal_OD"] = case["OD"]
             cfg_test["Outer_Pipe"]["Geometry"]["Nominal_ID"] = case["ID"]
             cfg_test["Outer_Pipe"]["Geometry"]["Design_WT"] = case["WT"]
 
-            # TODO: Should raise ValueError for invalid geometry
-            # Currently this passes - indicating missing validation
-            pipe_sizing_test = PipeSizing(cfg_test)
-            pipe_sizing_test.pipe_properties("Outer_Pipe")
+            with pytest.raises(ValueError):
+                PipeSizing(cfg_test).pipe_properties("Outer_Pipe")
 
 
 class TestUnitConsistency:
@@ -205,6 +201,7 @@ class TestUnitConsistency:
             del cfg_scaled["Outer_Pipe"]["section_properties"]
         cfg_scaled["Outer_Pipe"]["Geometry"]["Nominal_OD"] *= scale_factor
         cfg_scaled["Outer_Pipe"]["Geometry"]["Nominal_ID"] *= scale_factor
+        cfg_scaled["Outer_Pipe"]["Geometry"]["Design_WT"] *= scale_factor
 
         pipe_sizing_scaled = PipeSizing(cfg_scaled)
         pipe_sizing_scaled.pipe_properties("Outer_Pipe")

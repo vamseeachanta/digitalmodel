@@ -238,7 +238,7 @@ nav a {{ margin-right: 1em; }} table {{ display: block; overflow-x: auto; }}
 <li><b>F5, open.</b> Every joint is given material grade API 5L X80 and zero corrosion allowance; the base configuration marks the X80 strengths "Assumed" [S, C].</li>
 <li><b>F6, open.</b> The pound-to-kilogram factor is coded as 0.4536 instead of 0.45359237, which overstates masses by 0.0017 %; the measured branch also assumes the spreadsheet weights are in kip without a unit tag [S, N].</li>
 <li><b>F7, open.</b> <code>save_data</code> and <code>prepare_plots</code> join the result folder and file name without a separator, as the knowledge pack records [S, W].</li>
-<li><b>F8, open.</b> PipeSizing checks positive, consistent main pipe dimensions. Joint length remains unchecked [S].</li>
+<li><b>F8, open.</b> PipeSizing requires positive outer diameter and wall thickness and a consistent nonnegative bore. Joint length remains unchecked [S].</li>
 <li>NOT_EVALUATED: the stack-up tensions and stroke, tensioner and flexible-joint data, p-y selection, the spreadsheet reader, the OrcaFlex and Shear7 model builders and any comparison with a riser analysis or a code check. These need a public stack-up case and, for the builders, a licensed solver run.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>

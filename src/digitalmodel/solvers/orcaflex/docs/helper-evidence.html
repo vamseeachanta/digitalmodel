@@ -331,13 +331,14 @@ loads a module by a name or path that is not a resolvable literal, or a file tha
 read, so the file is not claimed offline. <strong>offline</strong>: none of these. The root
 and OrcaFlex conftest files are offline by the same trace. Subdirectory tests, third-party
 packages and computed names inside <code>digitalmodel</code> modules (for example lazy
-<code>__getattr__</code> registries) are not traced. Test file counts: 135 files; 64 offline, 0 untraced,
+<code>__getattr__</code> registries) are not traced. Test file counts: 136 files; 65 offline, 0 untraced,
 71 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
 <table>
   <caption>Static dependency status of each top-level OrcaFlex test file; no test is executed for this table.</caption>
   <tr><th>Test file</th><th>Dependency status</th></tr>
   <tr data-test-file="test_agent_pack_water_depth_citation.py" data-test-status="offline"><td><code>test_agent_pack_water_depth_citation.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_analysis_and_objects_4966.py" data-test-status="interface-dependent"><td><code>test_analysis_and_objects_4966.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_bom_repair.py" data-test-status="offline"><td><code>test_bom_repair.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_browser_data_server_4957.py" data-test-status="offline"><td><code>test_browser_data_server_4957.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_c13_removed_dat_references.py" data-test-status="offline"><td><code>test_c13_removed_dat_references.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_calculated_positions_failure.py" data-test-status="interface-dependent"><td><code>test_calculated_positions_failure.py</code></td><td>interface-dependent</td></tr>

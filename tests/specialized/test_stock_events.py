@@ -82,6 +82,10 @@ def test_form_four_retrieval(monkeypatch):
     assert result.shape == (1, 12)
     assert result.iloc[0].Date == pd.Timestamp("2024-01-03")
     assert result.iloc[0].Transaction == "Sale" and result.iloc[0].ShareRatio == 0.9
+    data = FinanceGetData(None)
+    monkeypatch.setattr(data, "get_insider_information_from_finviz", lambda ticker: [])
+    cleaned = data.get_insider_information("ABC")
+    assert cleaned.iloc[0].share_holding_ratio == 0.9
 
 
 def test_small_sale():

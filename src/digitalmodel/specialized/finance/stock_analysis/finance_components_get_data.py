@@ -261,17 +261,11 @@ class FinanceGetData():
 
     def insider_data_clean_and_add_share_ratio(self, insider_df):
         insider_df.drop(['SEC Form 4', 'Insider_id'], axis=1, inplace=True, errors='ignore')
-        insider_df['start_shares'] = 0
-        insider_df['share_holding_ratio'] = 0
-        insider_df['average_cost'] = 0
-
-        for row_index in range(0, len(insider_df)):
-            df_temp = insider_df.iloc[[row_index]]
-            start_shares, share_holding_ratio, average_cost = self.sec_data_get_economic_analysis_for_subset_df(
-                df_temp)
-            insider_df['start_shares'].iloc[row_index] = start_shares
-            insider_df['share_holding_ratio'].iloc[row_index] = share_holding_ratio
-            insider_df['average_cost'].iloc[row_index] = average_cost
+        columns = ["start_shares", "share_holding_ratio", "average_cost"]
+        insider_df[columns] = [
+            self.sec_data_get_economic_analysis_for_subset_df(insider_df.iloc[[i]])
+            for i in range(len(insider_df))
+        ]
 
         return insider_df
 
@@ -284,7 +278,7 @@ class FinanceGetData():
             start_shares = df['#Shares Total'].iloc[-1] - noShares
 
         if start_shares > 0:
-            share_holding_ratio = (end_shares / start_shares).__round__(2)
+            share_holding_ratio = end_shares / start_shares
         else:
             share_holding_ratio = 1.01
 

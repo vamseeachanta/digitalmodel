@@ -1077,7 +1077,20 @@ def test_caller_config_survives_batch_cwd(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     Path("case.yml").write_text("WaterDepth: 50\n", encoding="utf-8")
     run = orchestrator.OrcaWaveOrchestrator(config_path="case.yml")
-    assert run.config_path == tmp_path / "case.yml"
+    scripts = tmp_path / "distribution"
+    scripts.mkdir()
+    (scripts / "case.yml").write_text("WaterDepth: 100\n", encoding="utf-8")
+    (scripts / "run_diffraction_analysis.bat").touch()
+    run.scripts_dir = scripts
+    depths = []
+
+    def batch(command, cwd, **kwargs):
+        depths.append(orchestrator.yaml.safe_load((Path(cwd) / command[1]).read_bytes())["WaterDepth"])
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(orchestrator.subprocess, "run", batch)
+    assert run._phase2_orcawave_execution()
+    assert depths == [50]
 
 
 @pytest.mark.parametrize("standalone", [True, False])
@@ -1205,3 +1218,25 @@ def test_hdf5_load_export(tmp_path, monkeypatch):
     data = vessel["FrequencyDependentData"]
     assert data["Directions"] == [210]
     assert data["LoadRAOs"][0]["LoadRAO"]["Surge"]["Phase"] == -90
+
+
+def test_radiation_workbook_carries_no_wave_excitation(tmp_path):
+    import pandas as pd
+
+    with pd.ExcelWriter(tmp_path / "radiation.xlsx", engine="openpyxl") as writer:
+        pd.DataFrame({"Frequency": [0.5]}).to_excel(writer, sheet_name="Frequencies", index=False)
+        pd.DataFrame({"Direction": [30]}).to_excel(writer, sheet_name="Directions", index=False)
+        props = {"Displacement": 1640, "Waterplane Area": 400, "GM": 1.75,
+                 "COG X": 0, "COG Y": 0, "COG Z": 1, "COB X": 0, "COB Y": 0, "COB Z": -2}
+        pd.DataFrame({"Value": props}).to_excel(writer, sheet_name="Vessel_Properties")
+        for sheet, prefix in (("Added_Mass", "A"), ("Damping", "B")):
+            values = {f"{prefix}{i}{j}": [i if i == j else 0]
+                      for i in range(1, 7) for j in range(i, 7)}
+            pd.DataFrame(values).to_excel(writer, sheet_name=sheet, index=False)
+
+    converter = OrcaFlexConverter(tmp_path, tmp_path / "out")
+    vessel = converter.convert_to_orcaflex(converter.load_orcawave_results())["VesselType"]
+    assert vessel["Mass"] == 1640
+    assert vessel["IncludeWaveLoad"] == "No"
+    assert vessel["FrequencyDependentData"]["LoadRAOs"] == []
+    assert vessel["FrequencyDependentData"]["AddedMassAndDamping"][0]["AddedMass"]["HeaveHeave"] == 3
