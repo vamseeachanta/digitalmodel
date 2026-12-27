@@ -395,3 +395,32 @@ def test_closed_cube_stays_closed():
     ok, issues = _checker().check_watertightness(result.vertices, result.panels)
     assert ok, issues
     assert result.total_area == pytest.approx(24)
+
+
+@pytest.mark.parametrize(
+    "bad", [True, np.bool_(True), np.nan, None, "4", 2.5, 0, np.timedelta64(4, "s"), 4 + 0j]
+)
+def test_decimation_target_domain(bad):
+    with pytest.raises((TypeError, ValueError)):
+        decimate_mesh(grid(2, 2), bad)
+
+
+@pytest.mark.parametrize("target", [np.int32(3), np.int64(3), 3.0])
+def test_decimation_numpy_integer_target(target):
+    result = decimate_mesh(grid(2, 2), target)
+    assert result.n_panels <= 3 and result.total_area == pytest.approx(4)
+
+
+@pytest.mark.parametrize(
+    "nodes",
+    [
+        [[0, 0, 0], [1, 0, 0], [0, True, 0]],
+        [[0, 0, 0], [1, 0, 0], [0, None, 0]],
+        [[0, 0, 0], [1, 0, 0], [0, 1j, 0]],
+        np.ma.masked_array(np.eye(3), mask=np.eye(3, dtype=bool)),
+        [[0, 0, 0], [1, 0, 0], [0, np.nan, 0]],
+    ],
+)
+def test_checker_refuses_bad_nodes(nodes):
+    with pytest.raises((TypeError, ValueError)):
+        _checker().check_watertightness(nodes, [[0, 1, 2]])

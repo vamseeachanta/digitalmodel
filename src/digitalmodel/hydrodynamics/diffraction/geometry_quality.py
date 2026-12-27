@@ -74,8 +74,20 @@ class GeometryQualityReport:
 
 
 def _require_finite_nodes(nodes: np.ndarray) -> np.ndarray:
-    """Return *nodes* as a float array; raise ValueError on NaN/inf (D1-08)."""
-    arr = np.asarray(nodes, dtype=float)
+    """Return *nodes* as a float array; raise ValueError on NaN/inf (D1-08).
+
+    Booleans, masked entries, None, complex, time values and text are refused
+    through ``digitalmodel.common.validate.finite_values``.
+    """
+    try:
+        return finite_values("nodes", nodes)
+    except ValueError as exc:
+        try:
+            arr = np.asarray(nodes, dtype=float)
+        except (TypeError, ValueError):
+            raise exc from None
+        if np.all(np.isfinite(arr)):
+            raise
     if not np.all(np.isfinite(arr)):
         bad = int(np.count_nonzero(~np.all(np.isfinite(arr), axis=-1)))
         raise ValueError(

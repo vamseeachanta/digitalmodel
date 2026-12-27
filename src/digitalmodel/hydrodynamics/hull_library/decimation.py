@@ -27,6 +27,8 @@ from typing import Optional
 import numpy as np
 from numpy.typing import NDArray
 
+from digitalmodel.common import validate
+
 from digitalmodel.hydrodynamics.bemrosetta.models.mesh_models import (
     MeshFormat,
     PanelMesh,
@@ -125,15 +127,23 @@ def decimate_mesh(
           constraints prevent further reduction.
         - No external dependencies beyond numpy.
 
+    Accepted inputs: ``target_panels`` is a whole real number >= 1 (int32
+    and other NumPy integers included); booleans, NaN, None, time values,
+    complex values and text are refused through ``digitalmodel.common.validate``.
+    Vertex coordinates must be finite real numbers (``validate.finite_values``).
+
     Raises:
-        ValueError: If target_panels is below 1.
+        ValueError: If target_panels is below 1 or not whole, or a vertex
+            is not finite.
+        TypeError: If target_panels is not a real scalar.
         RuntimeError: If the mesh collapses to nothing. No zero-area stub is
             returned (HL-18).
     """
-    if not target_panels >= 1:
-        raise ValueError(f"target_panels must be >= 1, got {target_panels!r}")
-    if not np.isfinite(mesh.vertices).all():
-        raise ValueError("mesh vertices must be finite")
+    target = validate.finite("target_panels", target_panels)
+    if target < 1 or target != int(target):
+        raise ValueError(f"target_panels must be a whole number >= 1, got {target_panels!r}")
+    target_panels = int(target)
+    validate.finite_values("mesh vertices", mesh.vertices)
     if target_panels >= mesh.n_panels:
         return mesh
 
