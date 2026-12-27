@@ -5,7 +5,9 @@ them with `digitalmodel.subsea.umbilicals.umbilical_catalogue.load_umbilicals`;
 write a configuration as a solver-neutral case spec with `base_case_spec` and
 expand it with `expand_matrix`. A sea water density axis is carried into each
 case's line type masses and arch buoy; axes on those derived values, the
-sections or the total length are refused. `load_case_specs` puts the environmental load
+sections or the total length, and two axes where one path lies inside the
+other (`environment` and `environment.seawater_density_kg_per_m3`), are
+refused. `load_case_specs` puts the environmental load
 cases of `digitalmodel.data_systems.environmental_load_cases.generate_cases`
 into one configuration, with the caller's wave theory and current profile;
 vessel motion at the host end is not established.

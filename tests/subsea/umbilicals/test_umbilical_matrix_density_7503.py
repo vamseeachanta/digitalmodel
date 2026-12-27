@@ -158,3 +158,41 @@ def test_line_type_accepts_real_density(rho):
 def test_axes_that_are_not_a_dict_are_refused():
     with pytest.raises(CaseSpecError, match="dict"):
         uc.expand_matrix("a04-umb", [(DENSITY, [1000.0])])
+
+
+# Second reader, round 2. Hand value at 1025 kg/m^3: A02 arch buoy net
+# buoyancy 1025 x 147 - 99 000 = 150 675 - 99 000 = 51 675 kg.
+@pytest.mark.parametrize("inner", [DENSITY, DEPTH, "environment.wave"])
+@pytest.mark.parametrize("densities", [[1025, 1000], [0, 1000]])
+def test_overlapping_environment_axes_are_refused(inner, densities):
+    env = {"water_depth_m": 100, "seawater_density_kg_per_m3": 1025}
+    values = densities if inner == DENSITY else ([100, 200] if inner == DEPTH else [WAVE])
+    with pytest.raises(CaseSpecError, match="overlap"):
+        uc.expand_matrix("a02-umb-upper", {"environment": [env], inner: values})
+    with pytest.raises(CaseSpecError, match="overlap"):  # either axis order
+        uc.expand_matrix("a02-umb-upper", {inner: values, "environment": [env]})
+
+
+def test_overlap_inside_the_wave_mapping_is_refused():
+    with pytest.raises(CaseSpecError, match="overlap"):
+        uc.expand_matrix("a04-umb", {"environment.wave": [WAVE],
+                                     "environment.wave.hs_m": [1.0, 2.0]})
+
+
+@pytest.mark.parametrize("make", [int, float, np.int32, np.float64])
+def test_each_density_case_gets_its_own_arch_buoyancy(make):
+    cases = uc.expand_matrix("a02-umb-upper", {DENSITY: [make(1025), make(1000)]})
+    nets = [c["structure"]["arch_buoy"]["net_buoyancy_kg"] for c in cases]
+    assert nets[0] == pytest.approx(51675, abs=0.5)
+    assert nets[1] == pytest.approx(48000, abs=0.5)
+
+
+def test_editing_one_case_leaves_the_other_cases_arch_data():
+    a, b = uc.expand_matrix("a02-umb-upper", {DENSITY: [1000, 1025]})
+    arch_a, arch_b = a["structure"]["arch_buoy"], b["structure"]["arch_buoy"]
+    original = arch_b["tethers"][0]["length_m"]
+    arch_a["tethers"][0]["length_m"] = original + 8
+    assert arch_b["tethers"][0]["length_m"] == original
+    for key, value in arch_a.items():
+        if isinstance(value, (dict, list)):
+            assert value is not arch_b[key], key

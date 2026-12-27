@@ -21,7 +21,8 @@ the eight sections of ``digitalmodel.parametrics.case_spec.CASE_SPEC_SCHEMA``;
 water depth changes the configuration, so the cited total length no longer
 applies and is set to ``None``. A varied sea water density is carried into
 each case's line types and arch buoy, whose masses are worked out again from
-it; axes on those derived values, the sections or the total length are refused.
+it; axes on those derived values, the sections or the total length are refused,
+as are two axes where one path lies inside the other.
 
 Not covered (see #7296): cross-section build-up (tubes, hoses, electrical
 and fibre elements), allowable tension and stress, bend stiffener geometry,
@@ -249,6 +250,7 @@ def _source(row: dict[str, Any]) -> str:
 def _arch_buoy(arch: dict[str, Any], seawater_density_kg_m3: float) -> dict[str, Any]:
     """Arch buoy row with displaced mass ``rho_w V``, net buoyancy ``rho_w V - m``
     and the submerged mass per metre of its tether line type."""
+    arch = copy.deepcopy(arch)  # each case owns its tethers, bridles and arrays
     displaced = seawater_density_kg_m3 * arch["volume_m3"]
     chain = arch["tether_line_type"]
     chain_displaced = seawater_density_kg_m3 * math.pi / 4.0 * chain["outer_diameter_m"] ** 2
@@ -326,19 +328,26 @@ def expand_matrix(
     and the arch buoy's net buoyancy. An axis on a derived path (see
     ``_DERIVED_PATHS``: the line types, sections, total length and arch
     buoy), on a path above one (``structure``) or below one is refused.
+    Two axes where one path lies inside the other (``environment`` and
+    ``environment.seawater_density_kg_per_m3``) are refused: both would set
+    the inner value. Each case owns its arch buoy data (a deep copy).
 
     Raises:
-        CaseSpecError: axes are not a dict, are empty or malformed, name a
-            derived path, or give duplicate cases.
+        CaseSpecError: axes are not a dict, are empty or malformed, overlap,
+            name a derived path, or give duplicate cases.
         TypeError: a depth or density is not a real scalar.
         ValueError: unknown configuration, or a depth or density that is not
             finite or not above zero.
     """
     if not isinstance(axes, dict):
         raise CaseSpecError(f"axes must be a dict of paths to value lists, got {axes!r}")
-    for path in axes:
-        if not isinstance(path, str):
-            continue  # full_factorial names the bad path
+    named = [path for path in axes if isinstance(path, str)]  # full_factorial names a bad path
+    for path in named:
+        for other in named:
+            if other.startswith(path + "."):
+                raise CaseSpecError(
+                    f"axes {path!r} and {other!r} overlap: both would set {other}, and "
+                    "the cases would share one value; vary it through one axis only")
         for derived in _DERIVED_PATHS:
             if path == derived or path.startswith(derived + ".") \
                     or derived.startswith(path + "."):
