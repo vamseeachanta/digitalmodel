@@ -1,0 +1,83 @@
+slug: "drilling"
+title: "Drilling module analysis"
+subtitle: "Static maximum anticipated surface pressure (MASP) screens for a vertical well"
+reviewed_revision: "b36466aa8ee07ef084ae8f84c81bc572328459f9"
+report_test: "tests/reporting/test_drilling_module_report.py"
+changes:
+  - {"revision": "A", "date": "2026-12-25", "change": "Initial module report for #7856: API inventory of the static MASP screens in masp; a synthetic deepwater well worked by hand through pore pressure, shut-in and mudline pressures, the evacuation and shoe cases and the annular volumes; open findings F1 (shoe case below the mud weight returned unflagged), F2 (overbalance above the mud weight gives a negative pore pressure) and F3 (the other eleven modules outside the report)."}
+  - {"revision": "B", "date": "2026-12-26", "change": "Fix F1: MaspScreen.shoe_broken_down flags a shoe-limited case below zero (mud weight above FG + dFG); the signed value is kept. Fix F2: bottom_hole_pressure, and every case that uses it, refuses an overbalance dMW_ob of MW or more with ValueError. F3 stays open."}
+  - {"revision": "B.1", "date": "2026-12-26", "change": "Correct F1 for nonzero dFG. The breakdown flag compares MW with FG. The signed shoe pressure retains the workbook offset."}
+sources:
+  src/digitalmodel/well/drilling/__init__.py: Drilling package
+  src/digitalmodel/well/drilling/masp.py: "[M] Static MASP screens (ft, ppg, in to psi and bbl). Applied Drilling Engineering, SPE Textbook vol. 2 (1986), ch. 4. API Std 53 and IADC Drilling Manual editions unconfirmed."
+  src/digitalmodel/well/drilling/casing_seats.py: Pressure gradient constant 0.052 psi/ft/ppg
+  tests/well/drilling/test_masp.py: Workbook golden cases
+  tests/well/drilling/test_masp_revision_b_7856.py: F1 flag and F2 refusal
+functions:
+  drilling.masp_screen: {}
+  drilling.shoe_probe: {FG: 13.0}
+  drilling.overbalance_probe: {MW: 10.0, TD: 10000.0, dMW_ob: 12.0}
+inputs:
+  WD: {value: 5000.0, unit: ft}
+  TD: {value: 20000.0, unit: ft}
+  D_shoe: {value: 15000.0, unit: ft}
+  MW: {value: 14.0, unit: ppg}
+  FG: {value: 16.0, unit: ppg}
+  h_i: {value: 500.0, unit: ft}
+  D_h: {value: 8.5, unit: in}
+  D_p: {value: 5.0, unit: in}
+  rho_i: {value: 2.0, unit: ppg}
+  rho_sw: {value: 8.6, unit: ppg}
+  dMW_ob: {value: 0.5, unit: ppg}
+  dFG: {value: 0.0, unit: ppg}
+  f_hc: {value: 0.33, unit: fraction}
+  P_app: {value: 0.0, unit: psi}
+ranges:
+  TD: {gt: 0}
+  WD: {gt: 0}
+  D_shoe: {gt: 0}
+  MW: {gt: 0}
+  FG: {gt: 0}
+  h_i: {min: 0}
+  D_h: {gt: 0}
+  D_p: {min: 0}
+  rho_i: {gt: 0}
+  rho_sw: {gt: 0}
+  dMW_ob: {min: 0}
+  f_hc: {min: 0, max: 1}
+charts:
+  Surface pressure cases: [shut_in_surface_psi, masp_partial_psi, masp_full_psi, masp_shoe_psi]
+relative_tolerance: 1.0e-12
+# H1–H4 and negative controls from the independent test.
+checks:
+  masp_psi: [11960, psi, Governing MASP, H3]
+  governing_case: [full_evacuation, case, Governing case, H3]
+  bottom_hole_psi: [14040, psi, Pore pressure at TD, H1]
+  shut_in_surface_psi: [-208, psi, Signed shut-in surface pressure, H1]
+  mud_column_holds_well: [true, flag, Mud column holds well, H1]
+  mudline_differential_psi: [1196, psi, Mudline differential, H2]
+  masp_partial_psi: [3598.4, psi, Partial evacuation, H3]
+  masp_full_psi: [11960, psi, Full evacuation, H3]
+  masp_shoe_psi: [1560, psi, Shoe-limited, H3]
+  shoe_broken_down: [false, flag, Shoe breakdown, H3]
+  influx_volume_bbl: [22.948243309420096, bbl, Influx volume, H4]
+  annulus_below_mudline_bbl: [688.447299282603, bbl, Annulus below mudline, H4]
+  f1_shoe_fg_below_mw_psi: [-780, psi, Shoe at FG 13 ppg, F1]
+  f1_shoe_broken_down: [true, flag, Breakdown at FG 13 ppg, F1]
+  f2_overbalance_refusal: ["ValueError: dMW_ob (12.0) must be less than MW (10.0)", exception, Overbalance refusal, F2]
+summary: |
+  Full evacuation governs the synthetic static screen at {masp_psi:g3} psi against {masp_shoe_psi:g3} psi at the shoe. The signed shut-in pressure is {shut_in_surface_psi:g3} psi with {influx_volume_bbl:g3} bbl of influx. Well-control approval is NOT_EVALUATED.
+basis: Synthetic vertical well with true vertical depths from one datum. Influx at the bit and sea water in the displaced riser.
+method: |
+  [M] At g = 0.052 psi/ft/ppg, P_bh = g(MW − dMW_ob)TD. Shut-in pressure P_s = P_bh − g ρ_i h_i − g MW (TD − h_i) + P_app. Mudline differential P_ml = P_bh − g ρ_i h_i − g MW (TD − h_i − WD) − g ρ_sw WD + P_app.
+  Partial evacuation gives P_bh − g TD (f_hc ρ_i + (1 − f_hc) MW), full evacuation gives P_bh − g ρ_i TD and the shoe gives g D_shoe (FG + dFG − MW). The largest of the four surface cases governs, uncapped by the shoe. Annular volume is (π/4)(D_h² − D_p²)/144 × L/5.615 bbl.
+worked: |
+  [H1] P_bh = 0.052 × 13.5 × 20 000 = {bottom_hole_psi:g3} psi. P_s = 14 040 − 0.052 × 2.0 × 500 − 0.052 × 14.0 × 19 500 = 14 040 − 52 − 14 196 = {shut_in_surface_psi:g3} psi.
+  [H2] P_ml = 14 040 − 52 − 0.052 × 14.0 × 14 500 − 0.052 × 8.6 × 5000 = 14 040 − 52 − 10 556 − 2236 = {mudline_differential_psi:g3} psi.
+  [H3] Partial evacuation gives 14 040 − 0.052 × 20 000 × (0.33 × 2.0 + 0.67 × 14.0) = 14 040 − 1040 × 10.04 = {masp_partial_psi:g3} psi. Full evacuation gives 14 040 − 0.052 × 2.0 × 20 000 = {masp_full_psi:g3} psi. Shoe pressure is 0.052 × 15 000 × (16.0 − 14.0) = {masp_shoe_psi:g3} psi.
+  [H4] (π/4)(8.5² − 5.0²)/144 = 0.785398 × 47.25/144 = 0.257709 ft². Multiplying by 500/5.615 gives an influx volume = {influx_volume_bbl:g3} bbl. The volume over 15 000 ft below the mudline is {annulus_below_mudline_bbl:g3} bbl.
+limits: |
+  F1 (fixed, B.1). With FG 13 ppg below MW 14 ppg, signed shoe pressure is {f1_shoe_fg_below_mw_psi:g3} psi. The breakdown flag compares MW > FG directly ({f1_shoe_broken_down} here). An offset can reverse the sign of adjusted pressure without changing FG.
+  F2 (fixed, B). Overbalance at or above MW formerly gave zero or negative pore pressure. The refusal is `{f2_overbalance_refusal}`.
+  F3 (open). The other eleven modules are outside scope. Gas expansion and migration, temperature, circulation, deviation, actual influx properties, API Std 53 conformance and well-control approval are NOT_EVALUATED. The fraction 0.33 comes from the legacy workbook.
+next_step: Extend the review to rig calculations and casing seats.

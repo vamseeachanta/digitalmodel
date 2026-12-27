@@ -1,20 +1,23 @@
 {
   "artifacts": {
-    "README.md": "976a726cc569f175b43e049bae0250c60e2fcbd4f4a9ec005ee29f18f12048ea",
+    "README.md": "7e39100d3388e785c858fa065dc517efccb641d93531421b50184218a2b7199e",
     "changes.json": "90171671134096f0e683c37d251bf82802823034d138ce46ecd76dac742edb9d",
-    "index.html": "b87efba0ac4b2ab31133a754ada1a65441304f89e2d7a8d3d5c0b8315f00ca06",
+    "index.html": "3e1f1a3010593f3feadd1f182e3938bf733077c05c91ccac958c6aa64d3d01de",
     "results.json": "d1af17d844b4a6f94a6a4968ac4d03d2008e1d657a52ef81accc0736267b518e"
   },
+  "config_sha256": "354f1a38522b7a11b292336a5fe0abf4ad03324c3f1373925ed8081d084ff7a4",
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
-  "generator": "scripts/reports/build_marine_analysis_module_report.py",
-  "generator_sha256": "28628eac83673c736fc904919f8ed4778dd445b68dd1c13474f68910e9b3b249",
+  "generator": "scripts/reusable/report_from_config.py",
+  "generator_sha256": "7da2e37e98f0b4bce97f8f135ba86cb701fbcffeb71b41533636775b3ea9a1d1",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "02ebd18d5ec65aa21886c4e5a63007b1a8dca892",
   "schema_version": 1,
+  "slug": "marine_analysis",
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reusable/report_functions/marine_analysis.py": "eb6535c4d383d30a1d0532b00ce78fc997ac10ae6609add4b37164ebb1e8e1a2",
     "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py": "8d16d7edc950b6241577f71c31bcef43ae7ff0dbe762f708752ad0fa179af25e",
     "tests/marine_ops/marine_analysis/test_simplified_catenary_angle_audit_4278.py": "ef69e8e62b6a247ef78930e01c9bf0e11b3bf493232ee791bb06ec1975def283",
     "tests/marine_ops/marine_analysis/test_simplified_catenary_non_finite_6473.py": "43fadb2163d779bfaa5f05e70e6f8ff17e60639fe261fa48332e1cbd3ca98650",
