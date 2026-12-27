@@ -76,7 +76,7 @@ These are descriptions of implemented algorithms, not independent validation ref
 | Frequency parsing, supplemental inventory | `AqwaReader.process_frequency_result` reads the checked table and extracts labels and frequency/value arrays. [src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py:L390-L408] (main 6abf1ce00) |
 | Time-response parsing, supplemental inventory | `AqwaReader.process_timeresponse_result` reads the checked table and parses time/value arrays. [src/digitalmodel/hydrodynamics/aqwa/aqwa_reader.py:L410-L427] (main 6abf1ce00) |
 | Legacy peak/damping selection | `get_natural_periods` averages angular-frequency columns; `get_additional_damping_by_cfg` clamps peaks to tabulated frequency ranges, interpolates and scales additional damping; `get_additional_damping` now validates its inputs and the percent unit, [src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_raos.py:L650-L664] (main 205ab782a) [src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_raos.py:L499-L526][src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_raos.py:L581-L653] |
-| Heading aggregation | `compute_heading_rms` uses square root of the NaN-aware mean of squared amplitudes. [src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py:L61-L69] |
+| Heading aggregation | `compute_heading_rms` requires finite amplitudes and returns the square root of their mean square. [src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py:L64-L74] |
 | Viscous linearization | `derive_viscous_damping_statistical` (name kept; the method is harmonic, see section 4) and `_aggregate_viscous_force` combine density, member drag, area, frequency, heading-quadrature motion amplitude scaled by the declared wave amplitude, and, for rotation, the cube of the absolute lever arm; [src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py:L66-L110] (main 205ab782a) [src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py:L71-L155] |
 | Damping combination | `combine_damping` sums radiation, viscous and external arrays; zero totals yield zero component percentages. [src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py:L157-L200] |
 | Critical ratio | `compute_critical_damping_ratios` uses inertia plus added mass, square-root stiffness/mass frequency and damping divided by twice mass times natural frequency; nonpositive mass or restoring raises; one in-grid resonance is required, and damping is interpolated there. [src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py:L202-L260] |
@@ -100,7 +100,7 @@ The offline harmonic approximation is independently derived in [damping-basis.md
 | `AqwaLISFiles.get_output_transformed_data`, either flag off | Frame returned; velocity omega X, acceleration omega² X (fix F1, #3314) | `tests/hydrodynamics/aqwa/test_lis_transform_flags.py::test_each_flag_combination_returns_the_frame` |
 | `ViscousDampingDetermination._process_case` | LIS restoring takes precedence over DAT; missing LIS falls back per coefficient | `tests/hydrodynamics/aqwa/test_viscous_damping_determination.py::test_restoring_prioritizes_lis_values`; `tests/hydrodynamics/aqwa/test_viscous_damping_determination.py::test_restoring_falls_back_to_dat_when_lis_missing` |
 
-The [AQWA module report](../../../../../docs/reports/modules/aqwa/index.html) works these readers and damping functions on synthetic inputs and records open findings F2–F4.
+The [AQWA module report](../../../../../docs/reports/modules/aqwa/index.html) works these readers and damping functions on synthetic inputs and records open findings F2 and F4.
 
 ## 5. QA gates
 
