@@ -754,8 +754,8 @@ def test_regional_metocean_is_registered_with_resolved_citations(builder):
     # GoM West and West-Central, Buchan Deep, buoy 44008, PIL200, Rottnest Island 02, Exmouth and Cape Naturaliste 02 (#7617).
     # PIL100 (#7311).
     # Albacora P-25 (#7310). NDBC 42002 West Gulf, 42001 Mid Gulf and 42040 shelf edge (#7308).
-    # Ekofisk platform (#7309). Buoy 44017 (#7312). PIRATA 6S 8E, West Africa (#7310). Heidrun platform (#7309).
-    assert row["count"] == len(regions) == 17
+    # Ekofisk platform (#7309). Buoy 44017 (#7312). PIRATA 6S 8E, West Africa (#7310). Heidrun platform (#7309). Buoy 44025 New York Bight (#7312).
+    assert row["count"] == len(regions) == 18
     assert row["unit"] == "regions"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per region and nested entry resolved in sources.yml"
@@ -849,8 +849,8 @@ def test_wave_scatter_is_registered_with_resolved_citations(builder):
     row = rows[0]
     assert row["category"] == "Metocean"
     assert row["selector"] == "records"
-    # NDBC 44008 (2023, 1982-1995, 1999-2007, 2008-2013, 2015-2018 and 2019-2023), NDBC 42002, 42001 and 42040 (2019-2023), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
-    assert row["count"] == len(records) == 12
+    # NDBC 44008 (2023, 1982-1995, 1996-1998, 1999-2007, 2008-2013, 2015-2018 and 2019-2023), NDBC 42002, 42001 and 42040 (2019-2023), NDBC 44017 and 44025 (2015-2022), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
+    assert row["count"] == len(records) == 15
     assert row["unit"] == "buoy scatter diagrams"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
@@ -1253,6 +1253,17 @@ def test_mudmat_soil_reference_to_a_missing_database_row_is_refused(builder, tmp
         builder.count_input(tmp_path, "data/mudmat_soil/data.json", "soils")
 
 
+# #7315: the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness catalogue is a register row.
+def test_pipe_soil_dynamic_stiffness_catalogue_is_registered_and_recounted(builder):
+    path = "data/pipe_soil_dynamic_stiffness/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    # Tables 7-5 and 7-6: three sand and six clay classes.
+    assert rows[0]["category"] == "Soil"
+    assert rows[0]["count"] == len(records) == 9
+
+
 # #7314: the ITTC 7.5-02-01-03 (2011) Tables 3, 4 and Appendix B seawater catalogue is a register row.
 def test_seawater_properties_catalogue_is_registered_and_recounted(builder):
     path = "data/seawater_properties/data.json"
@@ -1318,6 +1329,7 @@ def test_anchor_methods_are_registered_with_resolved_source_ids(builder):
     sources = yaml.safe_load((ROOT / "data/anchors/sources.yml").read_text(encoding="utf-8"))["sources"]
     established = [m for m in methods if m["status"] == "implemented"]
     assert {m["source_id"] for m in established} <= set(sources)
+    assert all(sources[m["source_id"]]["locators"][m["id"]] == m["locator"] for m in established)
     assert [m["id"] for m in methods if m["source_id"] is None] == ["dynamically_installed"]
     rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
     assert len(rows) == 1
@@ -1330,7 +1342,7 @@ def test_anchor_methods_are_registered_with_resolved_source_ids(builder):
     assert len(established) == 3
     assert row["unit"] == "anchor method rows"
     assert row["status"] == "populated"
-    assert row["provenance"] == "source_id per established row resolved in sources.yml"
+    assert row["provenance"] == "source_id and locator per cited row resolved in sources.yml"
 
 
 def test_anchor_unresolved_source_id_stops_generation(builder, inputs):
@@ -1349,3 +1361,47 @@ def test_anchor_implemented_row_without_source_id_stops_generation(builder, inpu
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="drag_embedment has no source"):
         builder.build_register(inputs)
+
+
+@pytest.mark.parametrize("locator", [None, "", " ", "wrong section", True, 0, [], {}])
+def test_anchor_requires_matching_locator(builder, tmp_path, locator):
+    directory = tmp_path / "data/anchors"
+    shutil.copytree(ROOT / "data/anchors", directory)
+    path = directory / "sources.yml"
+    sources = yaml.safe_load(path.read_text(encoding="utf-8"))
+    locators = sources["sources"]["dnv_rp_e302"]["locators"]
+    if locator is None:
+        del locators["vertically_loaded_plate"]
+    else:
+        locators["vertically_loaded_plate"] = locator
+    path.write_text(yaml.safe_dump(sources), encoding="utf-8")
+    with pytest.raises(ValueError, match="vertically_loaded_plate"):
+        builder.count_input(tmp_path, "data/anchors/data.json", "methods")
+
+
+@pytest.mark.parametrize("defect", ["empty", "duplicate", "status", "source_ids", "blank_locator"])
+def test_anchor_invalid_methods_stop_generation(builder, tmp_path, defect):
+    directory = tmp_path / "data/anchors"
+    shutil.copytree(ROOT / "data/anchors", directory)
+    path = directory / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    methods = data["methods"]
+    if defect == "empty":
+        methods.clear()
+    elif defect == "duplicate":
+        methods.append(methods[0])
+    elif defect == "status":
+        methods[0]["status"] = False
+    elif defect == "source_ids":
+        for method in methods:
+            method["source_ids"] = []
+        methods[0]["source_id"] = None
+    else:
+        methods[0]["locator"] = " "
+        source = directory / "sources.yml"
+        sources = yaml.safe_load(source.read_text(encoding="utf-8"))
+        sources["sources"]["navfac_sp2209"]["locators"]["drag_embedment"] = " "
+        source.write_text(yaml.safe_dump(sources), encoding="utf-8")
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="methods|drag_embedment"):
+        builder.count_input(tmp_path, "data/anchors/data.json", "methods")

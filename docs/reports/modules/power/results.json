@@ -1,4 +1,104 @@
 {
+  "bess": {
+    "f11_nan_soc": "ValueError: soc (nan) must be in [0.1, 0.9]",
+    "f11_zero_capacity": "ValueError: capacity_kwh (0.0) must be finite and positive",
+    "f12_nan_request": "ValueError: requested_kw must not be NaN",
+    "f12_negative_dt": "ValueError: dt_hours (-1.0) must be finite and non-negative",
+    "inputs": {
+      "capacity_kwh": 100.0,
+      "dt_hours": 0.5,
+      "max_power_kw": 50.0,
+      "request_kw": 80.0,
+      "soc_max": 0.9,
+      "soc_min": 0.1,
+      "soc_sweep": [
+        0.1,
+        0.12,
+        0.15,
+        0.3,
+        0.32,
+        0.35,
+        0.5,
+        0.85,
+        0.87,
+        0.9
+      ],
+      "start_soc": 0.5
+    },
+    "soc_sweep": [
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 0.0,
+        "max_discharge_kw": 0.0,
+        "soc": 0.1
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 0.0,
+        "max_discharge_kw": 19.99999999999999,
+        "soc": 0.12
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 0.0,
+        "max_discharge_kw": 49.999999999999986,
+        "soc": 0.15
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 0.0,
+        "max_discharge_kw": 50.0,
+        "soc": 0.3
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 19.99999999999996,
+        "max_discharge_kw": 50.0,
+        "soc": 0.32
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 49.999999999999936,
+        "max_discharge_kw": 50.0,
+        "soc": 0.35
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 50.0,
+        "max_discharge_kw": 50.0,
+        "soc": 0.5
+      },
+      {
+        "max_charge_kw": 50.0,
+        "max_discharge_island_kw": 50.0,
+        "max_discharge_kw": 50.0,
+        "soc": 0.85
+      },
+      {
+        "max_charge_kw": 30.00000000000003,
+        "max_discharge_island_kw": 50.0,
+        "max_discharge_kw": 50.0,
+        "soc": 0.87
+      },
+      {
+        "max_charge_kw": 0.0,
+        "max_discharge_island_kw": 50.0,
+        "max_discharge_kw": 50.0,
+        "soc": 0.9
+      }
+    ],
+    "worked": {
+      "charge_request_kw": -30.00000000000003,
+      "discharge_after_kw": 50.0,
+      "f13_energy_asked_kwh": 100.0,
+      "f13_energy_available_kwh": 40.0,
+      "f13_energy_delivered_kwh": 40.0,
+      "f13_soc_after": 0.1,
+      "island_discharge_after_kw": 0.0,
+      "setpoint_kw": 50.0,
+      "soc_after": 0.25
+    }
+  },
   "inputs": {
     "a": {
       "droop_pct": 4.0,
@@ -31,6 +131,185 @@
       0.6,
       0.4
     ]
+  },
+  "load_flow": {
+    "cases": [
+      {
+        "branch_results": [
+          {
+            "from_bus": 1,
+            "p_flow_pu": 0.9999999984111841,
+            "p_loss_pu": 0.0,
+            "q_flow_pu": 0.10102050718417965,
+            "q_loss_pu": 0.10102051396941172,
+            "to_bus": 2
+          }
+        ],
+        "bus_results": [
+          {
+            "angle_deg": 0.0,
+            "bus_id": 1,
+            "p_net_pu": 0.9999999984111843,
+            "q_net_pu": 0.10102050718417921,
+            "v_pu": 1.0
+          },
+          {
+            "angle_deg": -5.768479503108474,
+            "bus_id": 2,
+            "p_net_pu": -0.9999999984111843,
+            "q_net_pu": 6.785231931871749e-09,
+            "v_pu": 0.9949361537104304
+          }
+        ],
+        "converged": true,
+        "iterations": 4,
+        "p_load_pu": 1.0
+      },
+      {
+        "branch_results": [
+          {
+            "from_bus": 1,
+            "p_flow_pu": 1.999999999999543,
+            "p_loss_pu": 0.0,
+            "q_flow_pu": 0.4174243050431603,
+            "q_loss_pu": 0.4174243050438938,
+            "to_bus": 2
+          }
+        ],
+        "bus_results": [
+          {
+            "angle_deg": 0.0,
+            "bus_id": 1,
+            "p_net_pu": 1.9999999999995433,
+            "q_net_pu": 0.41742430504316097,
+            "v_pu": 1.0
+          },
+          {
+            "angle_deg": -11.789089239097102,
+            "bus_id": 2,
+            "p_net_pu": -1.9999999999995433,
+            "q_net_pu": 7.354117315117037e-13,
+            "v_pu": 0.9789063129307919
+          }
+        ],
+        "converged": true,
+        "iterations": 5,
+        "p_load_pu": 2.0
+      },
+      {
+        "branch_results": [
+          {
+            "from_bus": 1,
+            "p_flow_pu": 2.999999998261724,
+            "p_loss_pu": 0.0,
+            "q_flow_pu": 0.9999999963046313,
+            "q_loss_pu": 0.9999999982179606,
+            "to_bus": 2
+          }
+        ],
+        "bus_results": [
+          {
+            "angle_deg": 0.0,
+            "bus_id": 1,
+            "p_net_pu": 2.999999998261724,
+            "q_net_pu": 0.9999999963046324,
+            "v_pu": 1.0
+          },
+          {
+            "angle_deg": -18.43494880590479,
+            "bus_id": 2,
+            "p_net_pu": -2.999999998261724,
+            "q_net_pu": 1.9133299389295644e-09,
+            "v_pu": 0.9486832983461181
+          }
+        ],
+        "converged": true,
+        "iterations": 5,
+        "p_load_pu": 3.0
+      },
+      {
+        "branch_results": [
+          {
+            "from_bus": 1,
+            "p_flow_pu": 3.9999999999973794,
+            "p_loss_pu": 0.0,
+            "q_flow_pu": 1.9999999999931917,
+            "q_loss_pu": 1.9999999999951803,
+            "to_bus": 2
+          }
+        ],
+        "bus_results": [
+          {
+            "angle_deg": 0.0,
+            "bus_id": 1,
+            "p_net_pu": 3.99999999999738,
+            "q_net_pu": 1.999999999993193,
+            "v_pu": 1.0
+          },
+          {
+            "angle_deg": -26.565051177043472,
+            "bus_id": 2,
+            "p_net_pu": -3.99999999999738,
+            "q_net_pu": 1.9912960169676808e-12,
+            "v_pu": 0.8944271910004077
+          }
+        ],
+        "converged": true,
+        "iterations": 6,
+        "p_load_pu": 4.0
+      },
+      {
+        "branch_results": [
+          {
+            "from_bus": 1,
+            "p_flow_pu": 4.899999970679891,
+            "p_loss_pu": 0.0,
+            "q_flow_pu": 4.005012352088765,
+            "q_loss_pu": 4.005012365304651,
+            "to_bus": 2
+          }
+        ],
+        "bus_results": [
+          {
+            "angle_deg": 0.0,
+            "bus_id": 1,
+            "p_net_pu": 4.899999970679891,
+            "q_net_pu": 4.005012352088764,
+            "v_pu": 1.0
+          },
+          {
+            "angle_deg": -39.2608283675291,
+            "bus_id": 2,
+            "p_net_pu": -4.899999970679891,
+            "q_net_pu": 1.3215887051387654e-08,
+            "v_pu": 0.7742730565586744
+          }
+        ],
+        "converged": true,
+        "iterations": 7,
+        "p_load_pu": 4.9
+      },
+      {
+        "converged": false,
+        "iterations": 50,
+        "p_load_pu": 5.5
+      }
+    ],
+    "f8_self_loop": "ValueError: branch 2-2: both ends on the same bus",
+    "f8_unknown_bus": "ValueError: branch 1-9: bus 9 is not in the network",
+    "f9_nan_tap": "ValueError: branch 1-2: tap_ratio must be finite, got nan",
+    "inputs": {
+      "base_mva": 100.0,
+      "p_load_pu": [
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        4.9,
+        5.5
+      ],
+      "x_pu": 0.1
+    }
   },
   "load_sweep": [
     {

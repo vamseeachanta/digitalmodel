@@ -66,23 +66,24 @@ def test_equal_paths_split_evenly():
     assert r["ring_main"]["path_a_flow_m3_h"] == pytest.approx(r["demand_m3_h"] / 2, rel=1e-9)
 
 
+def _pump_case(head=120.0):
+    pumps = [dict(name=f"P{i}", flow_m3_h=flow, head_m=head, common_mode={"power": str(i)},
+                  basis=dict(BASIS, clause=f"duty test {i}"))
+             for i, flow in enumerate([450, 450, 300], 1)]
+    criteria = dict(BASIS, required_independent_systems=2, capacity_fraction=1.0)
+    return dict(deluge_zones=ZONES, rate_basis=BASIS, ring_main=RING, pump_systems=pumps,
+                remote_pressure_required_kpa=700, redundancy=criteria)
+
+
 def test_pump_redundancy_through_foam_system_criteria():
-    redundancy = {"required_independent_systems": 2, "capacity_fraction": 1.0, **BASIS}
-    pumps = [
-        {"name": "P1", "flow_m3_h": 450.0, "head_m": 120.0, "common_mode": {"power": "A"}},
-        {"name": "P2", "flow_m3_h": 450.0, "head_m": 120.0, "common_mode": {"power": "B"}},
-        {"name": "P3", "flow_m3_h": 300.0, "head_m": 120.0, "common_mode": {"power": "C"}},
-    ]
-    r = fire_water_demand(deluge_zones=ZONES, rate_basis=BASIS, ring_main=RING,
-                          remote_pressure_required_kpa=700.0, pump_systems=pumps,
-                          redundancy=redundancy)
+    case = _pump_case()
+    pumps = case["pump_systems"]
+    r = fire_water_demand(**case)
     pump = r["pump_redundancy"]
     assert pump["independent_set"] == ["P1", "P2"]  # P3 is short of 420 m3/h
     assert pump["meets_requirement"] is True
-    pumps[1]["common_mode"] = {"power": "A"}
-    r = fire_water_demand(deluge_zones=ZONES, rate_basis=BASIS, ring_main=RING,
-                          remote_pressure_required_kpa=700.0, pump_systems=pumps,
-                          redundancy=redundancy)
+    pumps[1]["common_mode"] = pumps[0]["common_mode"]
+    r = fire_water_demand(**case)
     assert r["pump_redundancy"]["meets_requirement"] is False
     assert r["pump_redundancy"]["shortfall"] == 1
 
@@ -98,3 +99,49 @@ def test_zone_rejects_text_area_naming_it():
         fire_water_demand(deluge_zones=[{"name": "a", "area_m2": "1",
                                          "application_rate_lpm_m2": 10.0}],
                           rate_basis=BASIS)
+
+
+def test_hydrant_duty_cannot_be_omitted_or_uncited():
+    for kwargs in (dict(hydrant_count=2), dict(hydrant_count=2, hydrant_flow_m3_h=0),
+                   dict(hydrant_count=0, hydrant_flow_m3_h=60)):
+        with pytest.raises(ValueError, match="hydrant"):
+            fire_water_demand(**_pump_case(), **kwargs)
+    result = fire_water_demand(**_pump_case(), hydrant_count=2, hydrant_flow_m3_h=60,
+                               hydrant_basis=BASIS)
+    assert result["demand_m3_h"] == 420 + 2 * 60
+    assert result["pump_redundancy"]["shortfall"] == 2
+
+
+def test_balanced_transition_preserves_required_head():
+    case = _pump_case(head=84.655)
+    case.update(ring_main=dict(RING, inner_diameter_m=0.05, path_b_length_m=120),
+                deluge_zones=[dict(area_m2=1.2897808639312895, application_rate_lpm_m2=10)])
+    result = fire_water_demand(**case)
+    # Colebrook f=0.04800744 at Re=2300 on each 120 m path.
+    v = 2300 * 1.19e-6 / 0.05
+    loss = 0.04800744 * (120 / 0.05) * v**2 / (2 * G)
+    assert result["pump_head_m"] == pytest.approx(700000 / (1025 * G) + 15 + loss, abs=1e-8)
+    assert result["pump_redundancy"]["shortfall"] == 2
+
+
+def test_no_equal_head_split_at_friction_jump():
+    with pytest.raises(ValueError, match="head balance"):
+        fire_water_demand(deluge_zones=[dict(area_m2=5.5, application_rate_lpm_m2=10)],
+                          rate_basis=BASIS, ring_main=RING)
+
+
+def test_pump_duties_need_their_own_citations():
+    case = _pump_case()
+    result = fire_water_demand(**case)
+    for i in range(1, 4):
+        assert any(f"duty test {i}" in ref for ref in result["references"])
+    del case["pump_systems"][1]["basis"]
+    with pytest.raises(ValueError, match=r"pump_systems\[1\].basis"):
+        fire_water_demand(**case)
+
+
+@pytest.mark.parametrize("pressure", [float("nan"), float("inf"), False, "700", 0])
+def test_supplied_remote_pressure_checked_without_ring(pressure):
+    with pytest.raises(ValueError, match="remote_pressure_required_kpa"):
+        fire_water_demand(deluge_zones=ZONES, rate_basis=BASIS,
+                          remote_pressure_required_kpa=pressure)
