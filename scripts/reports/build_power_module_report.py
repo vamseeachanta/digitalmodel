@@ -3,7 +3,8 @@
 
 """Build the power module report (#7106): microgrid droop control core
 (revisions A and B), analysis/load_flow (revision C) and
-microgrid/bess_controller (revisions D and E)."""
+microgrid/bess_controller (revisions D and E); revision G adds the droop
+no-load setting (F7); revision H completes F7 with isochronous saturation."""
 
 import argparse
 import ast
@@ -73,6 +74,38 @@ CHANGES = [{
         "discharge); 50 kW for 2 h from 0.50 SOC returns 40 kWh against the "
         "100 kWh asked."
     ),
+}, {
+    "revision": "F", "date": "2026-12-27",
+    "change": (
+        "Fixes F10 in part: a non-converged load flow returned the last iterate "
+        "as bus and branch values; it now returns none. Each bus result now "
+        "compares the solved voltage with v_min_pu and v_max_pu (inclusive) and "
+        "reports v_status low, high or ok, and the result lists the violating "
+        "buses; at 3 pu the 0.948683 pu load bus is low against a 0.95 pu "
+        "floor. PV reactive limits are still not applied (F10, open)."
+    ),
+}, {
+    "revision": "G", "date": "2026-12-27",
+    "change": (
+        "Fixes F7 in part: GovernorDroop takes an optional no_load_freq_hz that "
+        "shifts the droop line, P = rated (f_nl - f) / (f_nom droop/100). Unset, "
+        "it is the nominal frequency and every earlier result is unchanged. A "
+        "1000 kW, 5 % unit set to 61.5 Hz carries 500 kW at 60 Hz; with an "
+        "isochronous unit it carries 500 kW of a 1200 kW load, and at 300 kW the "
+        "isochronous unit unloads to 0 kW and the island runs at 60.6 Hz. Demand "
+        "above isochronous capacity in a mixed group is still unserved (F7, open)."
+    ),
+}, {
+    "revision": "H", "date": "2026-12-27",
+    "change": (
+        "Completes F7: isochronous saturation. A mixed group reported demand "
+        "above the isochronous rating as unserved at nominal frequency, with "
+        "droop capacity to spare (500 kW isochronous and a 1000 kW, 5 % droop "
+        "unit at 1200 kW: 700 kW unserved). The isochronous units now run at "
+        "their ratings and the droop units carry the excess at a lower "
+        "frequency: 700 kW at 60 - 3 x 0.7 = 57.9 Hz, or 59.4 Hz with the droop "
+        "unit set to 61.5 Hz. Load within the isochronous rating is unchanged."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/microgrid/droop_control.py",
@@ -82,6 +115,8 @@ SOURCES = [
     "tests/reporting/test_power_module_report.py",
     "tests/power/microgrid/test_droop_control.py",
     "tests/power/microgrid/test_droop_inputs_7106.py",
+    "tests/power/microgrid/test_droop_no_load_7106.py",
+    "tests/power/microgrid/test_droop_iso_saturation_7106.py",
     "tests/power/analysis/test_load_flow.py",
     "tests/power/analysis/test_load_flow_inputs_7106.py",
     "tests/power/microgrid/test_bess_controller.py",
@@ -244,9 +279,24 @@ def calculate_load_flow():
         if not r["converged"]:  # the last iterate is not a solution; keep the flag only
             r = {"converged": False, "iterations": r["iterations"]}
         cases.append({"p_load_pu": p, **r})
+    low = lf.Network([lf.Bus(1, lf.BusType.SLACK),
+                      lf.Bus(2, lf.BusType.PQ, p_load_pu=3.0, v_min_pu=0.95)],
+                     [lf.Branch(1, 2, 0.0, LOAD_FLOW["x_pu"])], LOAD_FLOW["base_mva"])
+    r_low = lf.solve_power_flow(low)
+    r_past = lf.solve_power_flow(network(6.0))
     return {
         "inputs": LOAD_FLOW,
         "cases": cases,
+        "f10_low_voltage": {
+            "p_load_pu": 3.0, "v_min_pu": 0.95,
+            "v_pu": r_low.bus_results[1]["v_pu"],
+            "v_status": r_low.bus_results[1]["v_status"],
+            "voltage_violations": r_low.voltage_violations,
+        },
+        "f10_not_converged": {
+            "p_load_pu": 6.0, "converged": r_past.converged,
+            "bus_results": r_past.bus_results, "branch_results": r_past.branch_results,
+        },
         "f8_unknown_bus": refused(lambda: lf.Network(
             [lf.Bus(1, lf.BusType.SLACK)], [lf.Branch(1, 9, 0.0, 0.1)], 100.0)),
         "f8_self_loop": refused(lambda: lf.Branch(2, 2, 0.0, 0.1, tap_ratio=0.9)),
@@ -367,6 +417,8 @@ nav a {{ margin-right: 1em; }}
 <p>Load flow: with r = 0, the received power at bus 2 is P = V<sub>2</sub> sin &delta; / x and the received reactive power is Q<sub>2</sub> = (V<sub>2</sub> cos &delta; − V<sub>2</sub>²) / x, with &delta; the angle of bus 1 over bus 2 and V<sub>1</sub> = 1. Unity power factor sets Q<sub>2</sub> = 0, so V<sub>2</sub> = cos &delta; and P = sin 2&delta; / (2x) = 5 sin 2&delta;. Hence &delta; = 0.5 asin(P / 5), and with C = cos 2&delta; = (1 − (P/5)²)<sup>0.5</sup>, V<sub>2</sub> = ((1 + C) / 2)<sup>0.5</sup>. The slack supplies Q<sub>1</sub> = (1 − V<sub>2</sub> cos &delta;) / x = 10 sin² &delta; = 5 (1 − C), which is also the series loss |I|² x [H]. At P = 3 pu, C = 0.8, V<sub>2</sub> = 0.9<sup>0.5</sup> = 0.948683 pu and Q<sub>1</sub> = 1 pu; at P = 4 pu, C = 0.6, V<sub>2</sub> = 0.8<sup>0.5</sup> = 0.894427 pu and Q<sub>1</sub> = 2 pu. The transfer limit is 1 / (2x) = 5 pu at &delta; = 45°. Below it a second, low-voltage root exists (for 3 pu, C = −0.8 and V<sub>2</sub> = 0.1<sup>0.5</sup> = 0.316228 pu); the flat start reaches the high-voltage root. At 5.5 pu no real solution exists [H].</p>
 <p>Battery: at 0.12 SOC the discharge margin is 0.02, so the limit is 50 &times; 0.02 / 0.05 = 20 kW; in island mode the floor is 0.30, so 0.32 SOC also gives 20 kW. At 0.87 SOC the charge margin is 0.03, so the limit is 30 kW and an 80 kW charge request becomes {bw['charge_request_kw']:.3f} kW. From 0.50 SOC an 80 kW request is clamped to 50 kW; 50 kW for 0.5 h is 25 kWh, or 0.25 of 100 kWh, so SOC falls to 0.25 [H].</p>
 <h2 id="s6">6. Checks</h2>
+<p>For revision G, <code>tests/power/microgrid/test_droop_no_load_7106.py</code> checks the no-load setting against the hand cases of F7 and its input limits.</p>
+<p>For revision H, <code>tests/power/microgrid/test_droop_iso_saturation_7106.py</code> checks isochronous saturation by hand: 500 kW isochronous with a 1000 kW, 5 % droop unit at 1200 kW gives 700 kW on the droop unit at 60 − 3 × 0.7 = 57.9 Hz, and 59.4 Hz with the droop unit set to 61.5 Hz; at 1800 kW, 300 kW is unserved with both units at rating. An isochronous-only group and a load within the isochronous rating keep their earlier results.</p>
 <p><code>tests/power/microgrid/test_droop_inputs_7106.py</code> checks input limits, convergence and that served plus unserved load equals the load at full capacity. <code>tests/reporting/test_power_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call. Frequencies are checked to 1e-4 Hz below saturation, and every row is checked for a power balance within 0.01 kW and utilisation within 0.002 percentage points. The test also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic on synthetic inputs; no measured island data or second implementation is compared.</p>
 <p>For revision C, <code>tests/power/analysis/test_load_flow.py</code> and <code>test_reference_cases.py</code> cover Y, the tap convention and a solved three-bus case. <code>tests/power/analysis/test_load_flow_inputs_7106.py</code> covers F8 and F9. The report test checks each converged two-bus case against the closed form to 1e-5 (the solver stops at a 1e-6 pu mismatch), the zero active loss, and that 5.5 pu does not converge [T].</p>
 <p>For revision D, <code>tests/power/microgrid/test_bess_controller.py</code> covers the derating, clamping and SOC update, and <code>test_bess_inputs_7106.py</code> covers F11 to F13. The report test checks every row of Table 8 against the hand limits to 1e-9 kW, the worked step and the F13 case [T].</p>
@@ -386,17 +438,17 @@ nav a {{ margin-right: 1em; }}
 <li><b>F4, fixed.</b> <code>recommend_droop_settings</code> turned a NaN split into a 10 % droop through its clamp, and accepted splits summing to 0.6. Both are now refused [S, T].</li>
 <li><b>F5, fixed.</b> For equal ratings and fractions 0.9999 and 0.0001, a 5 % mean requires 0.001 % and 9.999 %. The former falls below 0.01 %. Recommendations outside [0.01, 10] % now raise ValueError because clipping changes the split [S, T].</li>
 <li><b>F6, fixed.</b> The solver rejects negative load. Zero load gives zero output at nominal frequency [S, T].</li>
-<li><b>F7, model limit.</b> All governors share the island nominal frequency. At that frequency a droop unit supplies 0 kW. In a mixed group, demand above isochronous capacity is unserved. The recommendation assumes droop units only [S].</li>
+<li><b>F7, fixed in revisions G and H.</b> Every governor had its no-load frequency at the island nominal frequency, so a droop unit supplied 0 kW there. <code>GovernorDroop.no_load_freq_hz</code> (optional, default nominal) now shifts the droop line: a 1000 kW, 5 % unit set to 61.5 Hz carries 500 kW at 60 Hz. With an isochronous unit it takes 500 kW of a 1200 kW load; below 500 kW the isochronous unit unloads to 0 kW and the droop unit sets a frequency above nominal (60.6 Hz at 300 kW; reverse power is not modelled). Revision H adds isochronous saturation: in a mixed group, demand above the isochronous rating was reported as unserved at nominal frequency (700 kW of 1200 kW with a 500 kW isochronous unit and a 1000 kW droop unit). The isochronous units now run at their ratings and the droop units carry the excess at a frequency below nominal (57.9 Hz in that case). An isochronous-only group still reports the excess as unserved at nominal frequency; its frequency collapse is not modelled. The recommendation assumes droop units with a common no-load setting [H, S, T].</li>
 <li><b>F8, fixed.</b> <code>Network</code> accepted a branch to a bus that is not in the network; <code>solve_power_flow</code> then raised <code>KeyError: 9</code>. A branch with both ends on one bus was accepted: with a tap it added a shunt to Y and was reported as a branch flow. Both now raise ValueError (<code>{esc(lfd['f8_unknown_bus'])}</code>; <code>{esc(lfd['f8_self_loop'])}</code>) [S, T].</li>
 <li><b>F9, fixed.</b> A NaN resistance, reactance, charging or tap passed <code>r == 0 and x == 0</code> and <code>tap &lt;= 0</code>, and NaN bus numbers and a NaN upper voltage limit passed the bus checks, so the solve ran on NaN. Bus and branch numbers must now be finite (<code>{esc(lfd['f9_nan_tap'])}</code>) [S, T].</li>
-<li><b>F10, open.</b> When <code>converged</code> is false the bus and branch results are the last iterate, not a solution, and they are not kept in <a href="results.json">results.json</a>. A caller must check the flag. <code>v_min_pu</code> and <code>v_max_pu</code> are stored but not compared with the result, and PV reactive limits are not applied [S].</li>
+<li><b>F10, fixed in revision F except PV reactive limits.</b> When <code>converged</code> was false the bus and branch results were the last iterate, not a solution; at {lfd['f10_not_converged']['p_load_pu']:.1f} pu they are now empty. <code>v_min_pu</code> and <code>v_max_pu</code> were stored but not compared with the result. Each bus result now carries <code>v_status</code> (low, high or ok, limits inclusive), and <code>voltage_violations</code> lists the buses outside their limits: at 3 pu the load bus at {lfd['f10_low_voltage']['v_pu']:.6f} pu is {lfd['f10_low_voltage']['v_status']} against a {lfd['f10_low_voltage']['v_min_pu']:.2f} pu floor. PV reactive limits are still not applied (open) [S, T].</li>
 <li><b>F11, fixed.</b> <code>BESSController</code> accepted a NaN SOC, because NaN fails both <code>soc &lt; soc_min</code> and <code>soc &gt; soc_max</code>. It also accepted zero capacity (a division by zero at the first step), negative or infinite power, and SOC limits outside 0 to 1. Each is now refused (<code>{esc(bd['f11_nan_soc'])}</code>; <code>{esc(bd['f11_zero_capacity'])}</code>) [S, T].</li>
 <li><b>F12, fixed.</b> A NaN request failed <code>requested_kw &gt;= 0</code>, took the charge branch and returned a NaN setpoint. In <code>update_soc</code> a NaN power or time step set SOC to soc_max, because min(0.9, NaN) is 0.9, and a negative time step ran the battery backwards. These are now refused (<code>{esc(bd['f12_nan_request'])}</code>; <code>{esc(bd['f12_negative_dt'])}</code>) [S, T].</li>
 <li><b>F13, fixed in revision E.</b> <code>update_soc</code> clamped SOC to its limits and returned nothing. 50 kW for 2 h from 0.50 SOC asks {bw['f13_energy_asked_kwh']:.0f} kWh, but only {bw['f13_energy_available_kwh']:.0f} kWh lie above soc_min; SOC ends at {bw['f13_soc_after']:.2f}, and the shortfall was not reported. <code>update_soc</code> now returns the energy actually delivered, {bw['f13_energy_delivered_kwh']:.3f} kWh here (positive = discharge), so the caller can compare it with the energy asked [S, T].</li>
 <li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>commissioning</code>, <code>datacenter</code>, the rest of <code>microgrid</code>, <code>protection</code> and <code>protocols</code>.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>A separate no-load speed setting would extend the model (F7). For the load flow, a non-converged result should carry no bus values, and voltage limit flags should be added (F10). The other sub-packages should each receive a report revision. A frequency study for a real island should use the governor settings from the generator data sheets.</p>
+<p>For the load flow, PV reactive limits should be applied (F10). The other sub-packages should each receive a report revision. A frequency study for a real island should use the governor settings from the generator data sheets.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -418,7 +470,8 @@ The [module report](index.html) reviews `{MODULE}` in `{PACKAGE}`.
 It works the droop curves by hand, shares an island load between two
 generators and recommends droop settings for a target split. It also sweeps
 the island load to the total rating and beyond. It records six corrected findings
-and the common no-load frequency assumption.
+and F7, the no-load frequency setting (revision G) and isochronous
+saturation (revision H).
 
 Revision C reviews `{MODULE_C}`: a lossless two-bus load flow is solved in
 closed form from 1 pu to past the 5 pu transfer limit. It records two fixed
@@ -432,6 +485,19 @@ faults (F11: invalid constructor numbers; F12: NaN requests and invalid time
 steps) and one open finding (F13: `update_soc` clamps without reporting the
 energy beyond the limit). Revision E fixes F13: `update_soc` now returns the
 energy actually delivered in kWh.
+
+Revision F fixes F10 except PV reactive limits: a non-converged load flow
+returns no bus or branch values, and each bus result reports `v_status`
+against its voltage limits.
+
+Revision G fixes F7 except isochronous saturation: a droop governor takes an
+optional no-load frequency setting (`no_load_freq_hz`), so a droop unit can
+carry load at nominal frequency.
+
+Revision H completes F7 with isochronous saturation: demand above the
+isochronous rating goes to the droop units at a lower frequency (700 kW at
+57.9 Hz for a 500 kW isochronous and a 1000 kW, 5 % droop unit at 1200 kW)
+instead of being reported as unserved.
 
 Rebuild from the repository root:
 

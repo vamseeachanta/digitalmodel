@@ -4,7 +4,7 @@
 `src/digitalmodel/well/drilling/masp.py` (pore pressure, shut-in and mudline
 pressures, partial and full evacuation, the shoe-limited case and annular
 volumes), works a synthetic vertical well against hand calculations and records
-findings F1 and F2, fixed in revision B, and F3, open. The other modules of the package are outside this
+F1 (fixed in B.1), F2 (fixed in B) and F3 (open). The other modules of the package are outside this
 revision. Well-control approval and code conformance are `NOT_EVALUATED`.
 
 ## Rebuild
