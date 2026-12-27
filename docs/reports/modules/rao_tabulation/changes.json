@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "Reject booleans in single-element NumPy arrays (F1) and preserve existing CSV results unless the caller enables replacement (F3).",
+    "change": "Reject booleans in single-element NumPy arrays (F1) and preserve existing CSV results unless the caller enables replacement, also through the packaged engine default (F3).",
     "date": "2026-12-26",
     "revision": "B"
   }

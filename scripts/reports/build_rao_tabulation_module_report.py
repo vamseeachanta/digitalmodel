@@ -26,7 +26,8 @@ SPEC = kit.ReportSpec(
             + ["src/digitalmodel/hydrodynamics/interpolator.py",
                "tests/hydrodynamics/test_rao_tabulation_workflow.py",
                "tests/hydrodynamics/rao_tabulation/test_reliability.py",
-               "tests/hydrodynamics/rao_tabulation/test_query_validation_8003.py"],
+               "tests/hydrodynamics/rao_tabulation/test_query_validation_8003.py",
+               "src/digitalmodel/base_configs/modules/rao_tabulation/rao_tabulation.yml"],
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #8003: API inventory, a synthetic two-by-two RAO table "
               "interpolated by hand (amplitude bilinear, phase through its unit phasor), the router "
@@ -34,7 +35,8 @@ SPEC = kit.ReportSpec(
               "headings and axis values) and open findings F2 to F4."},
              {"revision": "B", "date": "2026-12-26", "change":
               "Reject booleans in single-element NumPy arrays (F1) and preserve existing "
-              "CSV results unless the caller enables replacement (F3)."}],
+              "CSV results unless the caller enables replacement, also through the packaged "
+              "engine default (F3)."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/hydrodynamics/rao_tabulation`, checks the workflow lookup and\n"
                   "the low-frequency screen against hand calculations and records fixes F1 and F3. Open\n"
@@ -186,13 +188,13 @@ def sections(data):
         "<p>[H3] The router picks the largest heave of the queries: 2.5 m/m at T = 8.377580 s and 45°.</p>"
         "<p>[H4] On the wrap table, 350° lies between 315° (heave 8) and 360° = 0° (heave 1): 8 + (1 − 8)·35/45 = 2.555556 m/m.</p>"
         "<p>[H5] Bound 0.3 rad/s: 0.2 &lt; 0.3 is <code>low_freq_artifact</code>; 0.3 and 0.5 are <code>screening_range</code>; the row at 0.5 keeps <code>irregular_frequency</code>.</p>",
-        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H5 to a relative 1e-12 (1e-9 for the phases, which pass through atan2). A negative control regenerates a consistent report with a wrong Q1 heave and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Tests [T] exercise F1 and F3 at the router and check the CSV on disk.</p>"
+        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H5 to a relative 1e-12 (1e-9 for the phases, which pass through atan2). A negative control regenerates a consistent report with a wrong Q1 heave and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Tests [T] exercise F1 and F3 at the router and through the file-based engine, and check the CSV on disk.</p>"
         + kit.table(["Case", "Message"], refusal_rows, "Table 6.1. Inputs the workflow refuses, with the message raised."),
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (corrected). <code>float()</code> accepted booleans, so a query <code>heading_deg: True</code> returned the RAO at 1° and <code>frequency_rad_s: True</code> at 1 rad/s, and a heading axis <code>[False, True]</code> became 0° and 1°, all without an error. A NaN period or frequency was refused only later, by the interpolator, with a message that did not name the query. Query values and axis values now refuse booleans, and query values refuse non-finite numbers, with a <code>ValueError</code> that names the field. The check includes single-element NumPy arrays [T].</p>"
         f"<p>F2 (open). <code>_check_query_bounds</code> refuses any heading outside the tabulated minimum and maximum, although the interpolator wraps headings modulo 360° when the closing gap is no wider than the table spacing. On a 0 to 315° table a query at 350° is refused, while the interpolator gives {data['wrap_heave_350']:.6f} m/m [H4]; a query at −10° is refused likewise. Whether the workflow should accept wrapped headings is a scope decision; it is not changed here.</p>"
-        "<p>F3 (corrected). A rerun previously replaced <code>&lt;stem&gt;_rao.csv</code> silently. The router now raises <code>FileExistsError</code> and preserves the file unless <code>default.config.overwrite.output</code> is explicitly true [T].</p>"
+        "<p>F3 (corrected). A rerun previously replaced <code>&lt;stem&gt;_rao.csv</code> silently. The router now raises <code>FileExistsError</code> and preserves the file unless <code>default.config.overwrite.output</code> is explicitly true. The packaged default in <code>base_configs/modules/rao_tabulation/rao_tabulation.yml</code> is false, so a file-based engine run that omits the setting also preserves the file [T].</p>"
         "<p>F4 (open). The summary key <code>rao_csv</code> is the absolute path of the CSV when the output lies outside the repository, so a configuration result can carry a local path. The report therefore leaves it out of results.json.</p>"
         "<p>NOT_EVALUATED: the RAO values of any real vessel, the diffraction solver that would produce them, the physical validity of rows above the screening bound, the choice of a screening bound for a given dataset, nearest-neighbour interpolation and physical validation.</p>",
         "<p>F2 should be settled together with the operability consumers: if wrapped headings are accepted, the bounds check should defer to the interpolator's own wrap rule. A published diffraction RAO table for a benchmark hull would be the next validation case.</p>",

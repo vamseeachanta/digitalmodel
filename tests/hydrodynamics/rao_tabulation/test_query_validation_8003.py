@@ -73,3 +73,28 @@ def test_existing_csv_requires_explicit_overwrite(tmp_path):
     cfg["default"] = {"config": {"overwrite": {"output": True}}}
     workflow.router(cfg)
     assert path.read_bytes().startswith(b"period_s,heading_deg,")
+
+
+@pytest.mark.parametrize("setting, replaced", [(None, False), (False, False), (True, True)])
+def test_file_based_engine_keeps_existing_csv_unless_overwrite_true(tmp_path, setting, replaced):
+    """The packaged default must not replace a prior CSV when the caller omits overwrite."""
+    import yaml
+
+    from digitalmodel.engine import engine
+
+    case = {"basename": "rao_tabulation",
+            "rao_tabulation": {"query_points": [{"period_s": 10, "heading_deg": 45}]}}
+    if setting is not None:
+        case["default"] = {"config": {"overwrite": {"output": setting}}}
+    input_path = tmp_path / "case.yml"
+    input_path.write_text(yaml.safe_dump(case), encoding="utf-8")
+    prior = tmp_path / "results" / "case_rao.csv"
+    prior.parent.mkdir()
+    prior.write_bytes(b"prior work")
+    if replaced:
+        engine(inputfile=str(input_path))
+        assert prior.read_bytes().startswith(b"period_s,heading_deg,")
+    else:
+        with pytest.raises(FileExistsError):
+            engine(inputfile=str(input_path))
+        assert prior.read_bytes() == b"prior work"

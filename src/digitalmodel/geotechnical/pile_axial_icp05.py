@@ -105,14 +105,25 @@ def icp05_is_plugged(inner_diameter_m: float, relative_density: float,
                      qc_avg_kpa: float) -> bool:
     """ICP-05 plug test for an open-ended pile (Table 2.2): False if unplugged.
 
-    Unplugged if Di >= 2.0 (Dr - 0.3) or Di >= 0.083 (qc,avg / pref) D_CPT.
-    Domain: Di > 0 (m); Dr in [0, 1]; qc,avg finite and >= 0.
+    Unplugged if Di >= 2.0 (Dr - 0.3) or Di >= 0.083 (qc,avg / pref) D_CPT;
+    equality is unplugged (Prendergast et al. 2020, Eq. 10). Each threshold
+    is a float product that can round above its exact value (2.0 * (0.4 - 0.3)
+    is 0.20000000000000007), so Di within 1e-9 (relative) or 1e-12 m of a
+    threshold counts as equal to it.
+    Domain: Di finite and > 0 (m); Dr finite in [0, 1]; qc,avg finite and
+    >= 0 (kPa); each a real scalar (Python or NumPy), checked by
+    :mod:`digitalmodel.common.validate`.
     """
     inner = positive("inner_diameter_m", inner_diameter_m)
     dr = in_range("relative_density", relative_density, 0.0, 1.0)
     qc_avg = non_negative("qc_avg_kpa", qc_avg_kpa)
-    unplugged = inner >= 2.0 * (dr - 0.3) or inner >= 0.083 * qc_avg / P_REF_KPA * D_CPT_M
-    return not unplugged
+    thresholds = (2.0 * (dr - 0.3), 0.083 * qc_avg / P_REF_KPA * D_CPT_M)
+    return not any(_at_or_above(inner, limit) for limit in thresholds)
+
+
+def _at_or_above(value: float, limit: float) -> bool:
+    """value >= limit, with rounding-level differences read as equality."""
+    return value >= limit or math.isclose(value, limit, rel_tol=1e-9, abs_tol=1e-12)
 
 
 def icp05_base_resistance_kpa(qc_avg_kpa: float, outer_diameter_m: float,
@@ -121,11 +132,14 @@ def icp05_base_resistance_kpa(qc_avg_kpa: float, outer_diameter_m: float,
     """Unit base resistance qb0.1 (kPa), ICP-05 (Table 2.2).
 
     Domain: qc,avg finite and >= 0; D > 0; 0 <= Di < D (0 closed-ended);
-    Dr in [0, 1], required when Di > 0.
+    Dr None or finite in [0, 1], required when Di > 0; each a real scalar,
+    checked by :mod:`digitalmodel.common.validate`.
     """
     qc_avg = non_negative("qc_avg_kpa", qc_avg_kpa)
     diameter = positive("outer_diameter_m", outer_diameter_m)
     inner = in_range("inner_diameter_m", inner_diameter_m, 0.0, diameter, high_inclusive=False)
+    if relative_density is not None:
+        relative_density = in_range("relative_density", relative_density, 0.0, 1.0)
     scale = math.log10(diameter / D_CPT_M)
     if inner == 0.0:
         return qc_avg * max(1.0 - 0.5 * scale, 0.3)
