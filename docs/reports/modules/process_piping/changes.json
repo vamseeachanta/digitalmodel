@@ -130,7 +130,7 @@
     "revision": "Z"
   },
   {
-    "change": "H18 uses the 24 m straight distance for resultant movement. The criterion falls from 218.790 to 175.032 mm²/m². The 3 m leg still fails under the full 30 m run growth. The screen rejects legs that consume the developed length. B31.3-2024 clause references and applicability are assumed. Rebinds the reviewed source revision to the merge of main after revision Z. No floater_screen.py reported value changes.",
+    "change": "H18 uses the 24 m straight distance for resultant movement. The criterion falls from 218.790 to 175.032 mm²/m². The 3 m leg still fails under the full 30 m run growth. The screen rejects legs that consume the developed length. B31.3-2024 clause references and applicability are assumed. Rebinds the reviewed source revision to merge commit 29e280f9. No floater_screen.py reported value changes.",
     "date": "2026-12-27",
     "revision": "AA"
   }
