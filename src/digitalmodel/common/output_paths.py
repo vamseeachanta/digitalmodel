@@ -6,9 +6,11 @@ from pathlib import Path, PurePath
 def _windows_key(path):
     """Name Windows uses for ``path``: case folded, trailing spaces and periods dropped per component.
 
-    Win32 path normalisation strips trailing spaces and periods from each component, and NTFS
-    compares names without case, so ``case.json ``, ``case.json.`` and ``CASE.JSON`` reach one file.
+    Microsoft, "Naming Files, Paths, and Namespaces": "Do not end a file or directory name with a
+    space or a period" and NTFS case sensitivity "is not the default behavior".
     https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+    That Win32 drops the trailing characters, so ``case.json `` and ``case.json.`` open
+    ``case.json``, is assumed from the second reader's reproduction, not from that page.
     """
     return tuple(part.rstrip(" .").casefold() for part in Path(path).parts)
 
