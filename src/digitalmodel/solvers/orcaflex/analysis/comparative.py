@@ -179,29 +179,39 @@ class MooringComparativeAnalysis:
         
         for file in self.pretension_files:
             df = pd.read_csv(file)
-            config_name = df['filename_stem'].iloc[0] if 'filename_stem' in df.columns else file.stem
-            
-            # Statistics over every line. A missing value in a column makes
-            # that statistic missing ("not evaluated" in the report) instead of
-            # a value over the remaining lines (#4966).
-            stats = {
-                'configuration': config_name,
-                'file': file.name,
-                'num_lines': len(df),
-                'avg_target_tension': _stat(df, 'target_tension', 'mean'),
-                'avg_current_tension': _stat(df, 'current_tension', 'mean'),
-                'max_tension': _stat(df, 'current_tension', 'max'),
-                'min_tension': _stat(df, 'current_tension', 'min'),
-                'avg_tension_diff_percent': _stat(df, 'tension_diff_percent', 'mean'),
-                'max_tension_diff_percent': _stat(df, 'tension_diff_percent', 'max'),
-                'max_abs_tension_diff_percent': _abs_max(df, 'tension_diff_percent'),
-                'converged_lines': _converged_lines(df),
-                'total_force_x': _stat(df, 'end_Gx_force', 'sum'),
-                'total_force_y': _stat(df, 'end_Gy_force', 'sum'),
-                'total_force_z': _stat(df, 'end_Gz_force', 'sum'),
-            }
-            pretension_data.append(stats)
-            
+            if {"target_tension", "current_tension"} <= set(df):
+                target = pd.to_numeric(df.target_tension, errors="coerce")
+                current = pd.to_numeric(df.current_tension, errors="coerce")
+                valid = (target > 0) & np.isfinite(target) & np.isfinite(current)
+                if "tension_diff_percent" in df:
+                    valid &= df.tension_diff_percent.notna()
+                df["tension_diff_percent"] = 100 * (current - target) / target.where(valid)
+            elif "tension_diff_percent" in df:
+                df["tension_diff_percent"] = np.nan
+            groups = (df.groupby("filename_stem", sort=False, dropna=False)
+                      if "filename_stem" in df else [(file.stem, df)])
+            for config_name, lines in groups:
+                # Statistics over every line. A missing value in a column makes
+                # that statistic missing ("not evaluated" in the report) instead of
+                # a value over the remaining lines (#4966).
+                stats = {
+                    'configuration': config_name,
+                    'file': file.name,
+                    'num_lines': len(lines),
+                    'avg_target_tension': _stat(lines, 'target_tension', 'mean'),
+                    'avg_current_tension': _stat(lines, 'current_tension', 'mean'),
+                    'max_tension': _stat(lines, 'current_tension', 'max'),
+                    'min_tension': _stat(lines, 'current_tension', 'min'),
+                    'avg_tension_diff_percent': _stat(lines, 'tension_diff_percent', 'mean'),
+                    'max_tension_diff_percent': _stat(lines, 'tension_diff_percent', 'max'),
+                    'max_abs_tension_diff_percent': _abs_max(lines, 'tension_diff_percent'),
+                    'converged_lines': _converged_lines(lines),
+                    'total_force_x': _stat(lines, 'end_Gx_force', 'sum'),
+                    'total_force_y': _stat(lines, 'end_Gy_force', 'sum'),
+                    'total_force_z': _stat(lines, 'end_Gz_force', 'sum'),
+                }
+                pretension_data.append(stats)
+
         self.analysis_results['pretension'] = pd.DataFrame(pretension_data)
         return self.analysis_results['pretension']
     
@@ -223,8 +233,7 @@ class MooringComparativeAnalysis:
         for file in self.stiffness_summary_files:
             df = pd.read_csv(file)
             
-            if len(df) > 0:
-                row = df.iloc[0]
+            for _, row in df.iterrows():
                 config_name = row['filename_stem'] if 'filename_stem' in df.columns else file.stem
                 
                 stats = {
@@ -263,10 +272,9 @@ class MooringComparativeAnalysis:
         
         for file in self.stiffness_analysis_files:
             df = pd.read_csv(file)
-            config_name = df['filename_stem'].iloc[0] if 'filename_stem' in df.columns else file.stem
-            
             # Group analysis by line groups (bow, stern, breast, spring)
             for _, row in df.iterrows():
+                config_name = row.get("filename_stem", file.stem)
                 line_name = row['ObjectName']
                 line_num = int(line_name.replace('Line', ''))
                 
@@ -314,15 +322,16 @@ class MooringComparativeAnalysis:
             # A file that cannot be read stops the analysis: skipping it left
             # the configuration out of the report without a trace (#4966).
             df = pd.read_csv(file)
-            if len(df) > 0:
-                config_name = df['filename_stem'].iloc[0] if 'filename_stem' in df.columns else file.stem
+            groups = (df.groupby("filename_stem", sort=False, dropna=False)
+                      if "filename_stem" in df else [(file.stem, df)])
+            for config_name, df in groups:
 
                 stats = {
                     'configuration': config_name,
                     'file': file.name,
                     'num_fenders': len(df),
                     'total_compression_force': _stat(df, 'current_fender_force', 'sum'),
-                    'max_fender_force': _stat(df, 'current_fender_force', 'max'),
+                    'max_fender_force': _abs_max(df, 'current_fender_force'),
                     'avg_fender_force': _stat(df, 'current_fender_force', 'mean'),
                     'max_compression': _stat(df, 'current_compression', 'max'),
                 }
@@ -532,7 +541,7 @@ class MooringComparativeAnalysis:
             'k_x': 'mean',
             'k_y': 'mean',
             'k_z': 'mean',
-            'force_magnitude': 'mean'
+            'force_magnitude': lambda values: values.mean(skipna=False)
         }).reset_index()
         
         # Plot axial stiffness by group
@@ -612,5 +621,11 @@ class MooringComparativeAnalysis:
         """
         from .report_generator import ReportGenerator
         
+        if output_file is not None:
+            destination = Path(output_file)
+            inputs = (self.pretension_files + self.stiffness_summary_files
+                      + self.stiffness_analysis_files + self.fender_force_files)
+            if destination.exists() and any(destination.samefile(path) for path in inputs):
+                raise ValueError("Report destination is an input CSV")
         generator = ReportGenerator(self.analysis_results, self.csv_dir)
         return generator.generate(output_file)

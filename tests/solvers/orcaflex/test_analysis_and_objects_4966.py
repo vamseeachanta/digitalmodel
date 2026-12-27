@@ -6,6 +6,7 @@ OrcFxAPI is replaced by a small namespace whose constructors return tuples.
 """
 
 import math
+from pathlib import Path
 from enum import IntEnum
 from types import SimpleNamespace
 
@@ -479,3 +480,79 @@ def test_environment_current_index_appended(objects):
         {"ObjectName": "Environment"}, env, ["RefCurrentSpeed"])
     assert names == ["RefCurrentSpeed", 0]
     assert env.SelectedCurrent == "Current2"
+
+
+def test_compressive_peak(csv_dir):
+    _write(csv_dir, "a_fender_force_analysis.csv", current_fender_force=[0, -500])
+    row = MooringComparativeAnalysis(csv_dir).analyze_fender_forces().iloc[0]
+    assert row.max_fender_force == 500
+
+
+@pytest.mark.parametrize("target", [100, 0])
+def test_stale_deviation(csv_dir, target):
+    _write(csv_dir, "a_pretension_analysis.csv", current_tension=[130],
+           target_tension=[target], tension_diff_percent=[0])
+    row = MooringComparativeAnalysis(csv_dir).analyze_pretension().iloc[0]
+    if target:
+        assert row.converged_lines == 0 and row.max_abs_tension_diff_percent == 30
+    else:
+        assert math.isnan(row.converged_lines)
+
+
+def test_report_preserves_input(csv_dir):
+    path = csv_dir / "a_fender_force_analysis.csv"
+    path.write_text("current_fender_force,current_compression\n-500,0.1\n")
+    original = path.read_bytes()
+    assert cli.main(["-d", str(csv_dir), "-r", str(path), "--no-visualizations"]) == 1
+    assert path.read_bytes() == original
+
+
+def test_relative_config_once(csv_dir, monkeypatch):
+    monkeypatch.chdir(csv_dir.parent)
+    csv_dir.joinpath("a.yml").write_text("file_management: {input_directory: inputs}")
+    assert cli.load_config(Path("csv/a.yml"))["input_directory"] == str(csv_dir / "inputs")
+
+
+def test_distinct_cases(csv_dir):
+    _write(csv_dir, "a_pretension_analysis.csv", filename_stem=["A", "B"],
+           target_tension=[100, 100], current_tension=[100, 50], tension_diff_percent=[0, -50])
+    analysis = MooringComparativeAnalysis(csv_dir)
+    assert list(analysis.analyze_pretension().converged_lines) == [1, 0]
+
+
+def test_all_stiffness_rows(csv_dir):
+    _write(csv_dir, "a_mooring_stiffness_summary.csv", filename_stem=["A", "B"], T_surge=[30, 150])
+    assert MooringComparativeAnalysis(csv_dir).analyze_stiffness().T_surge.max() == 150
+
+
+def test_explicit_glob(csv_dir, tmp_path):
+    for case in ("a", "b"):
+        _write(csv_dir, case + "_pretension_analysis.csv",
+               **_pretension_rows(filename_stem=[case] * 3))
+    config = tmp_path / "a.yml"
+    config.write_text("input_directory: csv\npattern: 'a*.csv'")
+    report = tmp_path / "a.md"
+    assert cli.main(["-c", str(config), "-r", str(report), "--no-visualizations",
+                     "--pattern", "*.csv", "--verbose"]) == 0
+    assert "| b |" in report.read_text()
+
+
+def test_unpaired_stiffness(csv_dir, tmp_path):
+    for name, x, y in [("A", 100, NAN), ("B", NAN, 200)]:
+        _write(csv_dir, name + "_mooring_stiffness_summary.csv", K_xx_total=[x], K_yy_total=[y])
+    analysis = MooringComparativeAnalysis(csv_dir)
+    analysis.analyze_stiffness()
+    assert "Kyy/Kxx = not evaluated" in analysis.generate_report(tmp_path / "r.md")
+
+
+def test_incomplete_force_plot(csv_dir, monkeypatch):
+    from matplotlib.axes import Axes
+
+    analysis = MooringComparativeAnalysis(csv_dir)
+    analysis.analysis_results["line_stiffness"] = pd.DataFrame({
+        "configuration": ["A", "A"], "line_group": ["Bow", "Bow"],
+        "k_axial": 1, "k_x": 1, "k_y": 1, "k_z": 1, "force_magnitude": [5, NAN]})
+    bars = []
+    monkeypatch.setattr(Axes, "bar", lambda self, x, height, *a, **kw: bars.append(list(height)))
+    analysis._create_line_group_plots(csv_dir)
+    assert math.isnan(bars[1][0])

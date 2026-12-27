@@ -128,3 +128,61 @@ def test_download_test_mode_does_not_import_from_tests_tree(monkeypatch):
         dae.main()
     assert exc.value.code == 0
     assert calls == [("download", "u1"), ("extract", "u1"), ("catalog",)]
+
+
+@pytest.mark.parametrize("cache", ["General: [", "OrcaFlexModel: {MockConversion: true}"])
+def test_invalid_cache(tmp_path, standin_api, cache):
+    source = tmp_path / "run.dat"
+    source.write_bytes(b"model")
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "run.yml").write_text(cache + "\n#" + "x" * 120)
+    stats = OrcaFlexBatchConverter(tmp_path, out, validate=True).convert_batch()["statistics"]
+    assert stats["failed"] == stats["validation_failed"] == 1
+    assert not stats["successful"] and not stats["skipped"]
+
+
+def test_same_stem(tmp_path, standin_api):
+    result = YamlConverter().convert_batch([tmp_path / "run.dat", tmp_path / "run.sim"])
+    assert [row[0] for row in result] == ["success", "failed"]
+    assert _Model.calls.count(("SaveData", "run.yml")) == 1
+
+
+@pytest.mark.parametrize("text", ["Lines: failed", "unrelated: value"])
+def test_invalid_model(tmp_path, text):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "run.yml"
+    path.write_text(text)
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+    with pytest.raises(ValueError):
+        FeatureAnalyzer().analyze_file(path)
+
+
+def test_native_features(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "run.yml"
+    path.write_text("General: {StageDuration: [2]}\n3DBuoys: [{Name: B}]\n"
+                    "Environment: {WaveTrains: [{WaveHeight: 5, WavePeriod: 9}]}")
+    data = FeatureAnalyzer().analyze_file(path)
+    assert data["environment"]["waves"] == {"height": 5, "period": 9, "type": None}
+    assert data["analysis"]["time_domain_duration"] == 2
+    assert data["analysis"]["dynamic_analysis"] is True
+    assert data["components"]["buoys"]["3d_buoys"] == 1
+
+
+@pytest.mark.parametrize("categories", [("A01", "B02"), ("A01",)])
+def test_example_identity(tmp_path, categories):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer, KnowledgeIntegrator
+
+    for index, code in enumerate(categories, 1):
+        folder = tmp_path / code
+        folder.mkdir()
+        (folder / "model.yml").write_text("Vessels: [{}]\nLines: [" + ", ".join(["{}"] * index) + "]")
+    analyses = FeatureAnalyzer().analyze_directory(tmp_path)
+    integrator = KnowledgeIntegrator(tmp_path)
+    integrator.save_knowledge(integrator.integrate_examples(analyses))
+    saved = integrator.integrate_examples(analyses)
+    assert len(saved["examples"]) == len(categories)
+    assert saved["patterns"]["component_combinations"]["vessel_line_1_1"] == 1

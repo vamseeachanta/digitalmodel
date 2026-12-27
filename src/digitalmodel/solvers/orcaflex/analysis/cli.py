@@ -51,7 +51,7 @@ def load_config(config_path: Path) -> Dict[str, Any]:
         )
     
     # Resolve relative paths based on config file location
-    config_dir = config_path.parent
+    config_dir = config_path.resolve().parent
     
     # Handle file_management block (compatible with OrcaFlex mooring config format)
     if 'file_management' in config:
@@ -158,7 +158,7 @@ def main(argv: Optional[list] = None) -> int:
     parser.add_argument(
         '--pattern',
         type=str,
-        default='*.csv',
+        default=None,
         help='File pattern for CSV files (default: *.csv)'
     )
     
@@ -204,9 +204,12 @@ def main(argv: Optional[list] = None) -> int:
             args.report = config['output']['report']
         if not args.visualizations and 'output' in config and 'visualizations' in config['output']:
             args.visualizations = config['output']['visualizations']
-        if 'pattern' in config and args.pattern == parser.get_default('pattern'):
+        if 'pattern' in config and args.pattern is None:
             args.pattern = config['pattern']
     
+    if args.pattern is None:
+        args.pattern = '*.csv'
+
     # Validate required arguments
     if not args.input_directory:
         parser.error("--input-directory is required (or use --config with input_directory)")

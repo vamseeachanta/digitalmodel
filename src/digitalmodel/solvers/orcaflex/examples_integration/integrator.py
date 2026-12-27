@@ -62,6 +62,9 @@ class KnowledgeIntegrator:
         # Process each analysis
         for analysis in analyses:
             example_name = analysis['metadata']['name']
+            category = analysis['metadata'].get('category')
+            if category:
+                example_name = f"{category}/{example_name}"
             
             # Store example data
             knowledge['examples'][example_name] = {
@@ -69,6 +72,10 @@ class KnowledgeIntegrator:
                 'added': datetime.now().isoformat()
             }
             
+        knowledge['patterns'] = {}
+        knowledge['common_configurations'] = {}
+        for saved in knowledge['examples'].values():
+            analysis = saved['features']
             # Extract patterns
             self._extract_patterns(analysis, knowledge['patterns'])
             
@@ -94,7 +101,7 @@ class KnowledgeIntegrator:
         
         # Track analysis combinations
         analysis_types = analysis['analysis']
-        active_analyses = [k for k, v in analysis_types.items() if v]
+        active_analyses = [k for k, v in analysis_types.items() if v is True]
         if active_analyses:
             pattern_key = '_'.join(sorted(active_analyses))
             patterns.setdefault('analysis_combinations', {})

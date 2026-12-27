@@ -5,12 +5,30 @@ Analyzes OrcaFlex YAML files to extract model features and characteristics.
 """
 
 import json
+import math
 import logging
 from pathlib import Path
 from typing import Dict, List, Any
 import yaml
 
 logger = logging.getLogger(__name__)
+
+
+def validate_model(data):
+    """Check the structure of the model sections used for feature extraction."""
+    sections = ("General", "Environment", "Buoys", "buoys")
+    collections = ("Vessels", "vessels", "Lines", "lines", "3DBuoys", "6DBuoys")
+    if not isinstance(data, dict) or not set(data).intersection(sections + collections):
+        raise ValueError("Expected OrcaFlex model sections")
+    for key in sections:
+        if key in data and not isinstance(data[key], dict):
+            raise ValueError(f"{key} must be a mapping")
+    trains = data.get("Environment", {}).get("WaveTrains", [])
+    if not isinstance(trains, list) or not all(isinstance(train, dict) for train in trains):
+        raise ValueError("WaveTrains must be a list of mappings")
+    for key in collections:
+        if key in data and not isinstance(data[key], (list, dict)):
+            raise ValueError(f"{key} must be a collection")
 
 
 class FeatureAnalyzer:
@@ -50,25 +68,25 @@ class FeatureAnalyzer:
             },
             'analysis': {
                 'static_analysis': False,
-                'dynamic_analysis': False,
+                'dynamic_analysis': None,
                 'modal_analysis': False,
                 'fatigue_analysis': False,
                 'viv_analysis': False,
-                'time_domain_duration': 0.0
+                'time_domain_duration': None
             },
             'environment': {
                 'waves': {
                     'type': None,
-                    'height': 0.0,
-                    'period': 0.0
+                    'height': None,
+                    'period': None
                 },
                 'current': {
                     'profile': None,
-                    'surface_speed': 0.0
+                    'surface_speed': None
                 },
                 'wind': {
                     'type': None,
-                    'speed': 0.0
+                    'speed': None
                 }
             }
         }
@@ -85,52 +103,41 @@ class FeatureAnalyzer:
         """
         features = self._define_feature_schema()
         
-        try:
-            with open(yaml_path, 'r') as f:
-                data = yaml.safe_load(f)
-            
-            # Extract metadata
-            features['metadata']['name'] = yaml_path.stem
-            features['metadata']['file_size'] = yaml_path.stat().st_size
-            
-            # Extract components (simplified for now)
-            if isinstance(data, dict):
-                # Look for vessels
-                if 'Vessels' in data or 'vessels' in data:
-                    vessel_data = data.get('Vessels', data.get('vessels', {}))
-                    features['components']['vessels']['count'] = len(vessel_data)
-                
-                # Look for lines
-                if 'Lines' in data or 'lines' in data:
-                    line_data = data.get('Lines', data.get('lines', {}))
-                    features['components']['lines']['count'] = len(line_data)
-                
-                # Look for buoys
-                if 'Buoys' in data or 'buoys' in data:
-                    buoy_data = data.get('Buoys', data.get('buoys', {}))
-                    # Count different buoy types
-                    for buoy_name, buoy_info in buoy_data.items():
-                        if isinstance(buoy_info, dict):
-                            buoy_type = buoy_info.get('Type', '6DOF')
-                            if '6' in str(buoy_type):
-                                features['components']['buoys']['6d_buoys'] += 1
-                            else:
-                                features['components']['buoys']['3d_buoys'] += 1
-                
-                # Look for environment
-                if 'Environment' in data:
-                    env_data = data['Environment']
-                    if 'Waves' in env_data:
-                        wave_data = env_data['Waves']
-                        features['environment']['waves']['type'] = wave_data.get('Type', 'Unknown')
-                    
-                    if 'Current' in env_data:
-                        current_data = env_data['Current']
-                        features['environment']['current']['profile'] = current_data.get('Profile', 'Unknown')
-            
-        except Exception as e:
-            logger.error(f"Failed to analyze {yaml_path}: {e}")
-        
+        with yaml_path.open(encoding="utf-8-sig") as stream:
+            data = yaml.safe_load(stream)
+        validate_model(data)
+        features["metadata"].update(name=yaml_path.stem, category=yaml_path.parent.name,
+                                    file_size=yaml_path.stat().st_size)
+        components = features["components"]
+        for key in ("Vessels", "Lines"):
+            components[key.lower()]["count"] = len(data.get(key, data.get(key.lower(), [])))
+        buoys = components["buoys"]
+        for dimension in (3, 6):
+            buoys[f"{dimension}d_buoys"] = len(data.get(f"{dimension}DBuoys", []))
+        for buoy in data.get("Buoys", data.get("buoys", {})).values():
+            if isinstance(buoy, dict):
+                key = "6d_buoys" if "6" in str(buoy.get("Type", "6DOF")) else "3d_buoys"
+                buoys[key] += 1
+
+        general = data.get("General", {})
+        stages = general.get("StageDuration")
+        if isinstance(stages, list) and stages and all(
+                type(v) in (float, int) and math.isfinite(v) and v > 0 for v in stages):
+            features["analysis"]["time_domain_duration"] = sum(stages)
+            features["analysis"]["dynamic_analysis"] = True
+
+        env = data.get("Environment", {})
+        trains = env.get("WaveTrains", [])
+        # A single scalar height and period cannot describe multiple wave trains.
+        if len(trains) == 1:
+            wave = trains[0]
+            features["environment"]["waves"].update(
+                type=wave.get("WaveType"), height=wave.get("WaveHeight"), period=wave.get("WavePeriod"))
+        elif "Waves" in env:
+            features["environment"]["waves"]["type"] = env["Waves"].get("Type")
+        if "Current" in env:
+            features["environment"]["current"]["profile"] = env["Current"].get("Profile")
+
         return features
     
     def analyze_directory(self, directory: Path) -> List[Dict]:

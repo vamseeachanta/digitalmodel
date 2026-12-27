@@ -166,7 +166,7 @@ class ReportGenerator:
         # General characteristics
         self.report.append("\n### 1.3 Stiffness Characteristics\n")
         avg_kxx, avg_kyy, avg_kzz = _numeric(
-            df, ['K_xx_total', 'K_yy_total', 'K_zz_total']).mean()
+            df, ['K_xx_total', 'K_yy_total', 'K_zz_total']).mean(skipna=False)
         
         self.report.append(f"- **Average System Stiffness:** Kxx = {_text(avg_kxx, unit=' kN/m')}, "
                            f"Kyy = {_text(avg_kyy, unit=' kN/m')}, Kzz = {_text(avg_kzz, unit=' kN/m')}")

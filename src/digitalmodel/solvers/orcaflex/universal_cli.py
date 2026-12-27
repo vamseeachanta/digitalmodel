@@ -34,8 +34,7 @@ logger = logging.getLogger(__name__)
 
 @click.command()
 @click.option('--pattern', '-p',
-              default='*.yml',
-              show_default=True,
+              default=None,
               help='File pattern to match (e.g., "*.yml", "fsts_*.dat")')
 @click.option('--input-dir', '-i',
               type=click.Path(exists=False),
@@ -50,15 +49,14 @@ logger = logging.getLogger(__name__)
               type=click.Path(exists=True),
               help='Configuration file (YAML)')
 @click.option('--recursive', '-r',
-              is_flag=True,
+              is_flag=True, default=None,
               help='Search directories recursively')
 @click.option('--parallel/--sequential',
-              default=True,
+              default=None,
               help='Enable/disable parallel processing')
 @click.option('--workers', '-w',
               type=int,
-              default=30,
-              show_default=True,
+              default=None,
               help='Maximum number of parallel workers')
 @click.option('--mock',
               is_flag=True,
@@ -83,14 +81,14 @@ logger = logging.getLogger(__name__)
               is_flag=True,
               help='Run in test mode (process first 3 files only)')
 @click.version_option(version='1.0.0')
-def main(pattern: str,
+def main(pattern: Optional[str],
          input_dir: Optional[str],
          output_dir: Optional[str],
          models: tuple,
          config: Optional[str],
-         recursive: bool,
-         parallel: bool,
-         workers: int,
+         recursive: Optional[bool],
+         parallel: Optional[bool],
+         workers: Optional[int],
          mock: bool,
          exclude: tuple,
          verbose: bool,

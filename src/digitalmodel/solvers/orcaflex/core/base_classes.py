@@ -38,6 +38,10 @@ class BaseComponent(ABC):
         self._errors = []
         self._warnings = []
     
+    @property
+    def name(self) -> str:
+        return self._name
+
     def log_info(self, message: str) -> None:
         """Log information message."""
         self._logger.info(message)
@@ -116,11 +120,6 @@ class BaseAnalyzer(BaseComponent, AnalyzerInterface):
         self.clear_warnings()
     
     @property
-    def name(self) -> str:
-        """Get analyzer name."""
-        return self._name
-    
-    @property
     def version(self) -> str:
         """Get analyzer version."""
         return self._metadata.get('version', 'unknown')
@@ -193,9 +192,11 @@ class BaseExtractor(BaseComponent, ExtractorInterface):
 class BaseWorkflow(BaseComponent, WorkflowInterface):
     """Base implementation of workflow interface."""
     
-    def __init__(self, name: str = None):
+    def __init__(self, name: str = None, model: Optional[ModelInterface] = None):
         """Initialize base workflow."""
         super().__init__(name)
+        self._model = model
+        self._next_step = 0
         self._steps = []
         self._step_registry = {}
         self._status = {
@@ -209,7 +210,8 @@ class BaseWorkflow(BaseComponent, WorkflowInterface):
     
     def add_step(self, step: Union[AnalyzerInterface, ProcessorInterface]) -> None:
         """Add a step to the workflow."""
-        step_id = f"{step.name}_{len(self._steps)}"
+        step_id = f"{step.name}_{self._next_step}"
+        self._next_step += 1
         self._steps.append(step_id)
         self._step_registry[step_id] = step
         self._status['total_steps'] = len(self._steps)
@@ -233,6 +235,7 @@ class BaseWorkflow(BaseComponent, WorkflowInterface):
         self._status['state'] = 'running'
         results = {}
         
+        step_result = None
         for step_id in self._steps:
             if self._is_paused:
                 self._status['state'] = 'paused'
@@ -245,9 +248,9 @@ class BaseWorkflow(BaseComponent, WorkflowInterface):
                 self.log_info(f"Executing step: {step_id}")
                 
                 if isinstance(step, AnalyzerInterface):
-                    step_result = step.analyze(None)  # Model would be passed here
+                    step_result = step.analyze(self._model)
                 elif isinstance(step, ProcessorInterface):
-                    step_result = step.process(None)  # Data would be passed here
+                    step_result = step.process(step_result)
                 else:
                     raise AnalysisError(f"Unknown step type: {type(step)}")
                 

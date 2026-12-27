@@ -11,7 +11,7 @@ from pathlib import Path
 from enum import Enum
 import yaml
 from datetime import datetime
-from pydantic import BaseModel, Field, validator, model_validator
+from pydantic import BaseModel, Field, validator, model_validator, field_validator
 from pydantic.types import PositiveInt, PositiveFloat, confloat, conint
 
 from .exceptions import ConfigurationError, ValidationError
@@ -65,12 +65,32 @@ class BaseConfig(BaseModel):
         """Pydantic configuration."""
         use_enum_values = True
         validate_assignment = True
+        allow_inf_nan = False
         extra = "forbid"  # Prevent unknown fields
         json_encoders = {
             datetime: lambda v: v.isoformat(),
             Path: lambda v: str(v)
         }
     
+    @field_validator("tolerance", "max_iterations", "duration", "time_step", "target_value",
+                     "damping", "ramp_time", "log_interval", "step_size",
+                     mode="before", check_fields=False)
+    @classmethod
+    def _reject_bool(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("Expected a numeric analysis setting")
+        return value
+
+    def _explicit(self, mode="python"):
+        """Include assignments below default-created sections without materialising defaults."""
+        data = self.model_dump(mode=mode, exclude_unset=True)
+        for key, value in self:
+            if isinstance(value, BaseConfig):
+                nested = value._explicit(mode)
+                if nested:
+                    data[key] = nested
+        return data
+
     def merge(self, other: 'BaseConfig') -> 'BaseConfig':
         """Merge with another configuration."""
         if not isinstance(other, self.__class__):
@@ -78,8 +98,8 @@ class BaseConfig(BaseModel):
                 f"Cannot merge {self.__class__.__name__} with {type(other).__name__}"
             )
         
-        merged_data = self.dict()
-        other_data = other.dict(exclude_unset=True)
+        merged_data = self._explicit()
+        other_data = other._explicit()
         
         def deep_merge(base: dict, update: dict) -> dict:
             for key, value in update.items():
@@ -410,8 +430,8 @@ class OrcaFlexConfig(BaseConfig):
         
         try:
             with open(file_path, 'w') as f:
-                yaml.dump(
-                    self.dict(exclude_unset=True),
+                yaml.safe_dump(
+                    self._explicit(mode="json"),
                     f,
                     default_flow_style=False,
                     sort_keys=False

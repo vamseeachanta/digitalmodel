@@ -68,11 +68,13 @@ class ExcelCollationReader:
             
         # Extract FST loading (L015 = 15%, L095 = 95%)
         fst_pattern = r'L(\d{3})'
-        fst_matches = re.findall(fst_pattern, name)
+        fst_name, _, carrier = name.partition('KM3')
+        if not carrier and 'FSTS' not in name:
+            fst_name, carrier = '', name
+        fst_matches = re.findall(fst_pattern, fst_name)
         if fst_matches:
             metadata['fst1_loading'] = f"{int(fst_matches[0])}%"
-            if len(fst_matches) > 1:
-                metadata['fst2_loading'] = f"{int(fst_matches[1])}%"
+            metadata['fst2_loading'] = f"{int(fst_matches[-1])}%"
         
         # Extract tide (HWL/LWL)
         if 'HWL' in name:
@@ -87,11 +89,11 @@ class ExcelCollationReader:
             metadata['lngc_capacity'] = f"{capacity_match.group(1)},000 m³"
             
         # Extract LNGC loading
-        if 'L000' in name:
+        if 'L000' in carrier:
             metadata['lngc_loading'] = 'Ballast'
-        elif 'L100' in name:
+        elif 'L100' in carrier:
             metadata['lngc_loading'] = 'Laden'
-        elif 'L050' in name:
+        elif 'L050' in carrier:
             metadata['lngc_loading'] = 'Partial'
             
         # Extract berthing (PB/SB)

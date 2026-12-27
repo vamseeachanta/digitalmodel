@@ -11,6 +11,7 @@ import json
 import hashlib
 import logging
 import zipfile
+from tempfile import NamedTemporaryFile
 from pathlib import Path
 from typing import List, Dict, Optional, Tuple
 from urllib.parse import urljoin, urlparse
@@ -227,52 +228,51 @@ class EnhancedOrcaflexDownloader:
         
         try:
             with zipfile.ZipFile(zip_path, 'r') as zip_ref:
-                # List all files in the ZIP
-                file_list = zip_ref.namelist()
-                
-                # Extract only OrcaFlex files
-                orcaflex_extensions = ['.dat', '.sim', '.yml', '.yaml']
-                
-                for file_name in file_list:
-                    # Check if it's an OrcaFlex file
-                    if any(file_name.lower().endswith(ext) for ext in orcaflex_extensions):
-                        # Extract to category directory
-                        target_path = category_dir / os.path.basename(file_name)
-                        
-                        # Read and write file to avoid nested directories
-                        with zip_ref.open(file_name) as source:
-                            with open(target_path, 'wb') as target:
-                                target.write(source.read())
-                        
-                        extracted_files.append(str(target_path))
-                        
+                # The manifest uses category/basename. Refuse collisions before
+                # writing anything and verify every CRC before opening a target.
+                targets = {}
+                for member in zip_ref.infolist():
+                    name = Path(member.filename).name
+                    suffix = Path(name).suffix.lower()
+                    if member.is_dir():
+                        continue
+                    if suffix in (".dat", ".sim", ".yml", ".yaml"):
+                        if not member.file_size:
+                            raise ValueError(f"Empty model {name}")
+                        target = category_dir / name
+                    elif suffix in (".pdf", ".docx", ".txt", ".md"):
+                        target = category_dir / "docs" / name
+                    else:
+                        continue
+                    if target in targets:
+                        raise ValueError(f"Duplicate output {name}")
+                    targets[target] = member
+                if zip_ref.testzip() is not None:
+                    raise ValueError("Archive checksum failed")
+
+                for target, member in targets.items():
+                    target.parent.mkdir(exist_ok=True)
+                    content = zip_ref.read(member)
+                    with NamedTemporaryFile(dir=target.parent, delete=False) as stream:
+                        temporary = Path(stream.name)
+                        try:
+                            stream.write(content)
+                            stream.close()
+                            temporary.replace(target)
+                        finally:
+                            temporary.unlink(missing_ok=True)
+                    if target.parent == category_dir:
+                        extracted_files.append(str(target))
                         record_example(
-                            self.manifest, self.base_dir, target_path,
+                            self.manifest, self.base_dir, target,
                             category=zip_info['category_code'],
                             zip_file=zip_info['filename'],
-                            original_path=file_name,
+                            original_path=member.filename,
                         )
-                
-                logger.info(f"Extracted {len(extracted_files)} OrcaFlex files from {zip_info['filename']}")
-                
-                # Also extract any documentation files
-                doc_extensions = ['.pdf', '.docx', '.txt', '.md']
-                doc_dir = category_dir / 'docs'
-                
-                for file_name in file_list:
-                    if any(file_name.lower().endswith(ext) for ext in doc_extensions):
-                        doc_dir.mkdir(exist_ok=True)
-                        target_path = doc_dir / os.path.basename(file_name)
-                        
-                        with zip_ref.open(file_name) as source:
-                            with open(target_path, 'wb') as target:
-                                target.write(source.read())
-                        
-                        logger.info(f"Extracted documentation: {os.path.basename(file_name)}")
-                
         except Exception as e:
             logger.error(f"Failed to extract {zip_path}: {e}")
-        
+            return []
+
         self.save_manifest()
         return extracted_files
     

@@ -9,6 +9,7 @@ Replaces duplicate implementations in:
 """
 
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +55,27 @@ def _construct_native_null(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> An
 
 
 OrcaFlexLoader.add_constructor('tag:yaml.org,2002:null', _construct_native_null)
+
+
+class _Loader12(OrcaFlexLoader):
+    """Use YAML 1.2 integer syntax only for documents that declare it."""
+
+
+_INT = "tag:yaml.org,2002:int"
+_Loader12.yaml_implicit_resolvers = {
+    key: [(tag, pattern) for tag, pattern in entries if tag != _INT]
+    for key, entries in OrcaFlexLoader.yaml_implicit_resolvers.items()
+}
+_Loader12.add_implicit_resolver(
+    _INT, re.compile(r"^(?:[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+)$"), list("+-0123456789"))
+
+
+def _integer12(loader, node):
+    token = loader.construct_scalar(node)
+    return int(token, 0 if token.startswith(("0o", "0x")) else 10)
+
+
+_Loader12.add_constructor(_INT, _integer12)
 
 
 class OrcaFlexDumper(NoAliasSafeDumper):
@@ -125,18 +147,18 @@ def orcaflex_load(path: Path) -> tuple[dict, list[str]]:
         for line in f:
             stripped = line.rstrip('\n')
             if in_header:
-                if stripped.startswith(('%YAML', '#', '---')) or stripped == '':
+                if stripped.startswith(('%YAML', '#')) or stripped == '':
                     header_lines.append(stripped)
-                    if stripped == '---':
-                        in_header = False
                     continue
-                else:
-                    in_header = False
+                if re.match(r'^---(?:\s|$)', stripped):
+                    header_lines.append('---')
+                in_header = False
             yaml_lines.append(line)
 
     # The lines keep their newlines; joining with another one would add blank
     # lines inside block scalars.
-    data = yaml.load(''.join(yaml_lines), Loader=OrcaFlexLoader) or {}
+    version12 = any(line.split()[:2] == ["%YAML", "1.2"] for line in header_lines)
+    data = yaml.load(''.join(yaml_lines), Loader=_Loader12 if version12 else OrcaFlexLoader) or {}
     return data, header_lines
 
 

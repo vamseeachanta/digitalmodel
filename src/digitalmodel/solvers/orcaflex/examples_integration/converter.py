@@ -8,6 +8,7 @@ import logging
 from pathlib import Path
 from typing import List, Tuple, Optional
 
+from .analyzer import validate_model
 from digitalmodel.solvers.orcaflex.orcaflex_converter_enhanced import (
     OrcFxAPIUnavailableError,
 )
@@ -55,21 +56,25 @@ class YamlConverter:
             List of tuples (status, path, [error_message])
         """
         results = []
+        destinations = set()
         
         for path in file_paths:
             try:
                 if self.use_mock:
                     # Mock conversion for testing
-                    yaml_path = Path(path).with_suffix('.yml')
                     results.append(('mock', str(path)))
                 else:
+                    yaml_path = Path(path).with_suffix('.yml')
+                    destination = yaml_path.resolve()
+                    if destination in destinations:
+                        raise ValueError(f"Output collision at {yaml_path}")
+                    destinations.add(destination)
                     # Real conversion using OrcFxAPI.  A .sim file holds a
                     # simulation and is opened with LoadSimulation.
                     if Path(path).suffix.lower() == '.sim':
                         self.ofx.LoadSimulation(str(path))
                     else:
                         self.ofx.LoadData(str(path))
-                    yaml_path = Path(path).with_suffix('.yml')
                     self.ofx.SaveData(str(yaml_path))
                     results.append(('success', str(path)))
                     
@@ -95,11 +100,8 @@ class YamlConverter:
             with open(yaml_path, 'r') as f:
                 data = yaml.safe_load(f)
             
-            # Basic validation - check for expected keys
-            if isinstance(data, dict):
-                return True
-            
-            return False
+            validate_model(data)
+            return True
             
         except Exception as e:
             logger.error(f"Validation failed for {yaml_path}: {e}")

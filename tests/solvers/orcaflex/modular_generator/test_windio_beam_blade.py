@@ -449,3 +449,47 @@ def test_command_line_explains_a_bad_file(tmp_path, capsys):
     with pytest.raises(SystemExit):
         windio_orcaflex.main([str(bad), str(tmp_path / "out.yml")])
     assert "version" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("axis", ["x", "y"])
+def test_offset_peak_station(changed, axis):
+    def peak(data):
+        data["components"]["blade"]["outer_shape"][f"section_offset_{axis}"] = {
+            "grid": [0, .35, .37, .39, 1], "values": [0, 0, .15, 0, 0]}
+    profile = to_orcaflex(changed(peak), "Rotor").turbine["beam_blade"]["profile"]
+    assert max(abs(v) for v in profile[f"reference_axis_offset_{axis}"]) == pytest.approx(.15)
+
+
+@pytest.mark.parametrize("coefficient", ["cl", "cd", "cm"])
+@pytest.mark.parametrize("angles", [[-180, 10, 0, 180], [-180, 0, 0, 180]])
+def test_invalid_polar_angles(changed, coefficient, angles):
+    def scramble(data):
+        polar = data["airfoils"][2]["polars"][0]["re_sets"][0]
+        polar[coefficient] = {"grid": angles, "values": [0, 1, 0, 0]}
+    with pytest.raises(WindioError):
+        changed(scramble)
+
+
+@pytest.mark.parametrize("weights", [[1.5, -.5], [float("nan"), .5]])
+def test_invalid_blend(changed, weights):
+    def blend(data):
+        use = data["components"]["blade"]["outer_shape"]["airfoils"][0]
+        use.update(configuration=["default", "default"], weight=weights)
+    with pytest.raises(WindioError):
+        changed(blend)
+
+
+@pytest.mark.parametrize("path,value", [
+    ("assembly.rotor_orientation", None), ("assembly.number_of_blades", 2.9),
+    ("components.hub.diameter", -7.94), ("components.hub.elastic_properties.mass", float("nan")),
+    ("components.drivetrain.gearbox.gear_ratio", 0),
+    ("components.drivetrain.gearbox.gear_ratio", 1001),
+])
+def test_invalid_rotor_inputs(changed, path, value):
+    def edit(data):
+        *parents, key = path.split(".")
+        for part in parents:
+            data = data[part]
+        data[key] = value
+    with pytest.raises(WindioError):
+        changed(edit)

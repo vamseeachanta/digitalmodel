@@ -232,6 +232,9 @@ class OrcaFlexConverterEnhanced:
 
         # Check if already converted
         if all(o.exists() and o.stat().st_size > 0 for o in outputs):
+            if self.validate and not all(self._validate_file(out) for out in outputs):
+                self.stats['validation_failed'] += 1
+                return self._record_failure(input_path, "Invalid cached conversion", attempts=0)
             logger.debug(f"Skipping {input_path.name} - already exists")
             self.stats['skipped'] += 1
             return True, outputs[0], None
@@ -385,7 +388,7 @@ class OrcaFlexConverterEnhanced:
     def _validate_file(self, file_path: Path) -> bool:
         """Validate converted file."""
         try:
-            if file_path.suffix.lower() == '.yml':
+            if file_path.suffix.lower() in ('.yml', '.yaml'):
                 # Validate YAML
                 with open(file_path, 'r') as f:
                     data = yaml.safe_load(f)
@@ -393,6 +396,8 @@ class OrcaFlexConverterEnhanced:
                 if not isinstance(data, dict):
                     return False
 
+                if not self.use_mock and data.get("OrcaFlexModel", {}).get("MockConversion"):
+                    return False
                 # Check for OrcaFlex markers
                 if 'OrcaFlexModel' in data or 'General' in data:
                     return file_path.stat().st_size > 100
@@ -400,6 +405,10 @@ class OrcaFlexConverterEnhanced:
                 return False
 
             else:  # .dat file
+                if not self.use_mock:
+                    with file_path.open("rb") as stream:
+                        if stream.read(13) == b"MOCK_DAT_FILE":
+                            return False
                 # Basic checks for binary files
                 return file_path.stat().st_size > 10
 

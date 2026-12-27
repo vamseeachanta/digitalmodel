@@ -25,6 +25,7 @@ MODEL_TEXT = "General:\n  StageDuration: [10, 100]\nEnvironment:\n  WaterDepth: 
 
 
 class _Model:
+    simulationComplete = True
     stages = [10.0, 100.0]
     made: list = []
 
@@ -240,3 +241,74 @@ def test_mock_statics_does_not_claim_convergence(tmp_path):
     assert result["mock"] is True
     assert result["converged"] is None and result["iterations"] is None
 
+
+
+def test_merge_preserves_model_settings(api, tmp_path):
+    wrapper, general = _wrapper(tmp_path, OrcaFlexConfig().merge(OrcaFlexConfig(name="renamed")))
+    wrapper.run_static_analysis()
+    wrapper.run_dynamic_simulation()
+    assert (general.StageDuration, general.InnerTimeStep, general.StaticsMaxIterations) == (
+        [10, 100], .01, 400)
+
+
+def test_paused_is_incomplete(api, tmp_path):
+    wrapper, general = _wrapper(tmp_path)
+    general.StageDuration = [10, 600]
+    wrapper.model.simulationComplete = False
+    wrapper.model.simulationTimeStatus = SimpleNamespace(CurrentTime=120)
+    with pytest.raises(ModelError):
+        wrapper.run_dynamic_simulation()
+    assert wrapper.state != model_interface.ModelState.DYNAMIC_COMPLETE
+    assert wrapper.progress.percent_complete == pytest.approx(20)
+
+
+@pytest.mark.parametrize("override", [None, 900])
+def test_no_build_up(api, tmp_path, override):
+    wrapper, general = _wrapper(tmp_path)
+    general.FirstStage = 1
+    general.StartTime = 0
+    general.RampFinishTime = 0
+    general.StageDuration = [300, 600]
+    if override:
+        with pytest.raises(ModelError):
+            wrapper.run_dynamic_simulation(duration=override)
+        assert general.StageDuration == [300, 600]
+    else:
+        assert wrapper.run_dynamic_simulation()["duration"] == 900
+
+
+def test_load_completed_history(api, monkeypatch, tmp_path):
+    def load(model, path):
+        model.state = SimpleNamespace(name="SimulationStopped")
+        model.simulationComplete = True
+
+    monkeypatch.setattr(api, "LoadSimulation", load, raising=False)
+    monkeypatch.setattr(api, "__getitem__", lambda self, name: SimpleNamespace(TimeHistory=lambda var: [5]))
+    wrapper = OrcaFlexModelWrapper()
+    wrapper.load_file(_file(tmp_path, "run.sim"))
+    assert wrapper.extract_results("Buoy", "X") == [5]
+
+
+@pytest.mark.parametrize("suffix", [".sim", ".dat"])
+def test_protect_save(api, monkeypatch, tmp_path, suffix):
+    from digitalmodel.solvers.orcaflex.core.exceptions import FileError
+
+    monkeypatch.setattr(api, "SaveData", api.SaveSimulation, raising=False)
+    wrapper, _ = _wrapper(tmp_path)
+    path = tmp_path / ("run" + suffix)
+    path.write_text("original")
+    with pytest.raises(FileError):
+        wrapper.save_simulation(path)
+    assert path.read_text() == "original"
+
+
+def test_text_mock_flag(api):
+    with pytest.raises(ValueError):
+        OrcaFlexModelWrapper(use_mock="False")
+
+
+def test_mock_history_refused(tmp_path):
+    wrapper = OrcaFlexModelWrapper(use_mock=True)
+    wrapper.load_file(_file(tmp_path))
+    with pytest.raises(ModelError):
+        wrapper.model["MissingLine"].TimeHistory("Effective Tension")

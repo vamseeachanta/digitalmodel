@@ -107,3 +107,70 @@ def test_one_row_file_has_no_time_step(server):
     for url in ("/api/load_csv?subfolder=runs&base_name=lngc",
                 "/api/data?subfolder=runs&vesselType=LNGC&tide=lwl"):
         assert server.client.get(url).get_json()["metadata"]["dt"] is None
+
+
+def _peak(server, monkeypatch, **files):
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+
+    monkeypatch.setattr(server.module, "ProcessPoolExecutor", ThreadPoolExecutor)
+    for filename, contents in files.items():
+        (Path(server.module.BASE_DIR) / "runs" / filename).write_text(contents)
+    return server.client.get("/api/max_strut_force?subfolder=runs")
+
+
+def test_governing_compression(server, monkeypatch):
+    peak = _peak(server, monkeypatch, **{"dm_strut_dyn.csv":
+        "fe_filename,Force Min (N),Force Max (N)\nA.sim,-900,100\nB.sim,-20,200"}).get_json()
+    assert (peak["max_force"], peak["sim_basename"]) == (900, "A")
+
+
+def test_peak_in_newtons(server, monkeypatch):
+    peak = _peak(server, monkeypatch, **{
+        "A_strut.csv": "Fx (N)\n500000", "B_strut.csv": "Fx (kN)\n2000"}).get_json()
+    assert (peak["filename"], peak["max_force"]) == ("B_strut.csv", 2_000_000)
+
+
+def test_blank_simulation_name(server, monkeypatch):
+    peak = _peak(server, monkeypatch, **{
+        "dm_strut_dyn.csv": "fe_filename,Fx Max\nA.sim,100\n,800",
+        "B_strut.csv": "Fx\n70"}).get_json()
+    assert peak["max_force"] == 800 and "sim_basename" not in peak
+
+
+@pytest.mark.parametrize("csv", ["Fx Max,Fy Max\n800,20\nbad,50", "Fx Max,Fy Max\n,800"])
+def test_incomplete_scan(server, monkeypatch, csv):
+    response = _peak(server, monkeypatch, **{"dm_strut_dyn.csv": csv, "b_strut.csv": "Fx\n70"})
+    assert response.status_code == 422
+    assert "incomplete" in response.get_json()["error"].lower()
+
+
+def test_non_colinear_peak(server, monkeypatch):
+    peak = _peak(server, monkeypatch, **{
+        "dm_l015_hwl_non-colinear_045deg_strut_dyn.csv": "Fx Max\n400"}).get_json()
+    assert peak["envType"] == "non-colinear"
+
+
+@pytest.mark.parametrize("other", ["Strut Max Stress (Pa)", "Strut Force Max Time (s)"])
+def test_force_only(server, monkeypatch, other):
+    peak = _peak(server, monkeypatch, **{
+        "dm_strut_dyn.csv": f"Strut Force Max (N),{other}\n900000,100000000"}).get_json()
+    assert peak["max_force"] == 900000
+
+
+def test_shared_loading():
+    from digitalmodel.solvers.orcaflex.browser.excel_reader import ExcelCollationReader
+
+    data = ExcelCollationReader().parse_filename_pattern(
+        "demo_dm_fsts_lngc_fsts_l015_hwl_125km3_l100_pb.xlsx")
+    assert (data["fst1_loading"], data["fst2_loading"], data["lngc_loading"]) == ("15%", "15%", "Laden")
+
+
+@pytest.mark.parametrize("route", ["load_csv", "data"])
+def test_elapsed_time(server, route):
+    from pathlib import Path
+
+    path = Path(server.module.BASE_DIR) / "runs" / "lngc_lwl.csv"
+    path.write_text("time,Tension\n-10,1\n0,2\n10,3")
+    url = f"/api/{route}?subfolder=runs&base_name=lngc&vesselType=LNGC&tide=lwl"
+    assert server.client.get(url).get_json()["metadata"]["duration"] == 20

@@ -171,7 +171,9 @@ def _blend_polar(aerofoil: dict, use: dict, reynolds: float | None,
     name = aerofoil["name"]
     sets = {p.get("configuration", "default"): p for p in _get(aerofoil, "polars")}
     tags = use.get("configuration") or [next(iter(sets))]
-    weights = np.asarray(use.get("weight") or [1.0] * len(tags), dtype=float)
+    weights = np.asarray(use.get("weight", [1.0] * len(tags)), dtype=float)
+    if weights.ndim != 1 or not np.all((weights >= 0) & (weights <= 1)):
+        raise WindioError(f"aerofoil {name}: polar weights must be between 0 and 1")
     if len(weights) != len(tags) or abs(weights.sum() - 1) > 1e-6:
         raise WindioError(f"aerofoil {name}: polar weights must match and add up to 1")
     chosen = []
@@ -184,8 +186,15 @@ def _blend_polar(aerofoil: dict, use: dict, reynolds: float | None,
                 f"aerofoil {name} has {len(options)} Reynolds numbers; say which to use")
         chosen.append(options[0] if len(options) == 1 else
                       min(options, key=lambda o: abs(o["re"] - reynolds)))
-    angles = np.unique(np.concatenate(
-        [np.asarray(_get(s, f"{c}.grid"), dtype=float) for s in chosen for c in ("cl", "cd", "cm")]))
+    grids = []
+    for polar in chosen:
+        for c in ("cl", "cd", "cm"):
+            grid = np.asarray(_get(polar, f"{c}.grid"), dtype=float)
+            if (grid.ndim != 1 or not grid.size or not np.isfinite(grid).all()
+                    or not np.all(np.diff(grid) > 0)):
+                raise WindioError(f"aerofoil {name}: {c} angles must increase strictly")
+            grids.append(grid)
+    angles = np.unique(np.concatenate(grids))
     angles = angles[np.insert(np.diff(angles) > 1e-9, 0, True)]
     if abs(angles[0] + 180) > 1e-6 or abs(angles[-1] - 180) > 1e-6:
         raise WindioError(f"aerofoil {name}: the polar must run from -180 to 180 degrees")
@@ -270,18 +279,34 @@ def read_windio_rotor(path: str | Path, reynolds: float | None = None) -> Windio
                      "read, because turning them into coefficients needs the mode frequencies")
     if _maybe(beam, "point_mass.mass") is not None:
         notes.append("blade point masses are in the file and are not read")
+    count = _get(data, "assembly.number_of_blades")
+    orientation = _get(data, "assembly.rotor_orientation")
+    if type(count) is not int or count <= 0:
+        raise WindioError("number_of_blades must be a positive integer")
+    if orientation not in ("Upwind", "Downwind"):
+        raise WindioError("rotor_orientation must be Upwind or Downwind")
+    diameter = _get(hub, "diameter")
+    gearbox = _maybe(data, "components.drivetrain.gearbox") or {}
+    ratio = gearbox.get("gear_ratio", 1.0)
+    for field, value in (("diameter", diameter), ("mass", body.get("mass", 0)), ("gear_ratio", ratio)):
+        if type(value) not in (int, float) or not np.isfinite(value):
+            raise WindioError(f"{field} must be a finite number")
+    if diameter <= 0 or body.get("mass", 0) < 0:
+        raise WindioError("hub diameter must be positive and mass nonnegative")
+    if not 1 <= ratio <= 1000:
+        raise WindioError("gear_ratio must be in [1, 1000]")
     return WindioRotor(
         name=str(data.get("name", "Turbine")),
-        blade_count=int(_get(data, "assembly.number_of_blades")),
-        upwind=str(_get(data, "assembly.rotor_orientation")).lower() == "upwind",
+        blade_count=count,
+        upwind=orientation == "Upwind",
         blade=blade,
         aerofoils=_read_aerofoils(data, reynolds, notes),
-        hub_radius=float(_get(hub, "diameter")) / 2,
+        hub_radius=diameter / 2,
         cone_angle=float(_get(hub, "cone_angle")),
         hub_mass=body.get("mass"),
         hub_inertia=body.get("inertia"),
         hub_location=body.get("location"),
-        gear_ratio=float(_maybe(data, "components.drivetrain.gearbox.gear_ratio") or 1.0),
+        gear_ratio=float(ratio),
         generator_inertia=float(generator[0]) if generator else None,
         notes=notes,
     )

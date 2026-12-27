@@ -35,8 +35,8 @@ from .configuration import OrcaFlexConfig, AnalysisType
 # import binds the DLL before OrcFxAPIConfig.setLibPath() can select a version.
 from ..orcaflex_api import available as _orcaflex_available
 from ..orcaflex_api import lazy_api as _lazy_orcaflex_api
-from ..run_state import check_simulation, check_statics
-from ..simulation_stages import set_main_stage_duration, stage_durations
+from ..run_state import check_simulation, check_statics, state_name
+from ..simulation_stages import has_build_up, set_main_stage_duration, stage_durations
 
 ORCFXAPI_AVAILABLE = _orcaflex_available()
 OrcFxAPI = _lazy_orcaflex_api() if ORCFXAPI_AVAILABLE else None
@@ -167,6 +167,8 @@ class OrcaFlexModelWrapper(LoggerMixin):
         # module was missing -- and so made the NO_MODULE LicenseError below
         # provably dead code. The explicit opt-ins (this argument and the two
         # env vars) all survive.
+        if not isinstance(use_mock, bool):
+            raise ValueError("use_mock must be a boolean")
         if force_mock or skip_real:
             self.use_mock = True
         else:
@@ -288,15 +290,18 @@ class OrcaFlexModelWrapper(LoggerMixin):
                 message=f"Loading {file_path.name}"
             )
             
-            if self.use_mock:
-                self._model = MockOrcaFlexModel()
-                self._model.LoadData(str(file_path))
-            else:
-                self._model = OrcFxAPI.Model()
-                self._model.LoadData(str(file_path))
-            
-            self._file_path = file_path
+            self._model = MockOrcaFlexModel() if self.use_mock else OrcFxAPI.Model()
             self._state = ModelState.LOADED
+            if not self.use_mock and file_path.suffix.lower() == ".sim":
+                self._model.LoadSimulation(str(file_path))
+                state = state_name(self._model)
+                if state == "InStaticState":
+                    self._state = ModelState.STATIC_COMPLETE
+                elif state == "SimulationStopped" and self._model.simulationComplete:
+                    self._state = ModelState.DYNAMIC_COMPLETE
+            else:
+                self._model.LoadData(str(file_path))
+            self._file_path = file_path
             
             self._update_progress(
                 state=ProgressState.COMPLETE,
@@ -501,13 +506,23 @@ class OrcaFlexModelWrapper(LoggerMixin):
                 if time_step is not None:
                     self._apply_general('InnerTimeStep', time_step)
                 stages = stage_durations(self._model.general)
-                duration = sum(stages[1:]) if len(stages) > 1 else sum(stages)
+                build_up = len(stages) > 1 and has_build_up(self._model.general)
+                duration = sum(stages[1:] if build_up else stages)
                 
                 # Run simulation
                 self._model.RunSimulation()
                 # #3838: RunSimulation returns success for a run that went
                 # unstable; only the model state distinguishes the two.
                 check_simulation(self._model, context="dynamic analysis")
+                if not self._model.simulationComplete:
+                    status = getattr(self._model, "simulationTimeStatus", None)
+                    if status is not None and duration > 0:
+                        # The build-up precedes the main stage. StopTime includes both.
+                        stop = getattr(status, "StopTime", duration)
+                        fraction = 1 - (stop - status.CurrentTime) / duration
+                        self._progress.percent_complete = 100 * max(0, min(1, fraction))
+                    self._update_progress(state=ProgressState.ERROR, message="Simulation incomplete")
+                    raise ModelError("Simulation incomplete")
 
             elapsed = time.time() - start_time
             
@@ -568,6 +583,8 @@ class OrcaFlexModelWrapper(LoggerMixin):
                 self.log_info(f"Mock artifact written to {mock_path}")
                 return mock_path
             else:
+                if output_path.exists() and not self.config.file_management.overwrite_existing:
+                    raise FileError(f"Output already exists: {output_path.name}")
                 # Determine save method based on extension
                 if output_path.suffix.lower() == '.sim':
                     self._model.SaveSimulation(str(output_path))
@@ -711,9 +728,10 @@ class MockOrcaFlexModel:
     
     def __getitem__(self, name: str):
         """Mock object access."""
-        return type('obj', (object,), {
-            'TimeHistory': lambda var, period=None: [0.0] * 100
-        })()
+        return self
+
+    def TimeHistory(self, variable, period=None):
+        raise ModelError("No time histories are available in mock mode")
 
 
 # Convenience function for checking OrcaFlex availability
