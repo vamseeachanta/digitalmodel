@@ -106,17 +106,19 @@ def erosional_velocity_api_rp_14e(density_kg_per_m3: float, c_factor: float) -> 
 
         Ve = C / sqrt(rho_m)   [Ve in ft/s, rho_m in lb/ft^3]
 
-    with C = 100 for continuous, non-corrosive, solids-free service (lower C
-    for corrosive or sandy service per the RP). This function converts the
+    Reported screening factors for solids-free service are 100 continuous
+    and 125 intermittent, or 150-200 continuous with corrosion absent or
+    controlled. Applicability with solids is not established by this screen.
+    See Wear 426-427 (2019), doi:10.1016/j.wear.2019.01.119. This function converts the
     field-unit correlation to SI exactly; the C-factor keeps its RP 14E
     field-unit definition and comes from config, never hardcoded.
     """
-    if density_kg_per_m3 <= 0:
-        raise ValueError(f"density must be > 0, got {density_kg_per_m3!r}")
-    if c_factor <= 0:
-        raise ValueError(f"c_factor must be > 0, got {c_factor!r}")
-    density_lb_ft3 = density_kg_per_m3 * _LB_PER_FT3_PER_KG_PER_M3
-    return _M_PER_FT * c_factor / math.sqrt(density_lb_ft3)
+    density = validate.positive("density_kg_per_m3", density_kg_per_m3)
+    c = validate.positive("c_factor", c_factor)
+    # Take square roots separately so subnormal densities do not round to zero.
+    root_density = math.sqrt(density) * math.sqrt(_LB_PER_FT3_PER_KG_PER_M3)
+    # Apply the unit conversion to the denominator so a tiny C survives.
+    return validate.positive("erosional velocity", c / (root_density / _M_PER_FT))
 
 
 # ---------------------------------------------------------------------------
