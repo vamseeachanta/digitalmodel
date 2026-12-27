@@ -41,6 +41,187 @@
     "lay_days": 2.0,
     "total_cost": 17854.81298062
   },
+  "export": {
+    "annual_mmbtu": 80000000.0,
+    "breakeven": {
+      "contract_years": 2,
+      "discount_rate": 0.25,
+      "discounted_fee_usd_per_mmbtu": 2.166666666667,
+      "simple_fee_usd_per_mmbtu": 1.7
+    },
+    "cargo_loaded_mmbtu": 2000000.0,
+    "cargoes_per_year": 40.0,
+    "contracted_mmbtu_per_year": 60000000.0,
+    "inputs": {
+      "fee_cases": [
+        {
+          "source": "assumed [H], revision C",
+          "value": 2.5
+        },
+        {
+          "source": "assumed [H], revision C",
+          "value": 2
+        }
+      ],
+      "plant": {
+        "capacity_mtpa": {
+          "source": "assumed [H], revision C",
+          "value": 2
+        },
+        "capex_usd": {
+          "source": "assumed [H], revision C",
+          "value": 144000000.0
+        },
+        "contract_years": {
+          "source": "assumed [H], revision C",
+          "value": 2
+        },
+        "contracted_share": {
+          "source": "assumed [H], revision C",
+          "value": 0.75
+        },
+        "discount_rate": {
+          "source": "assumed [H], revision C",
+          "value": 0.25
+        },
+        "fuel_share_of_feed": {
+          "source": "assumed [H], revision C",
+          "value": 0.2
+        },
+        "mmbtu_per_tonne": {
+          "source": "assumed [H], revision C",
+          "value": 50
+        },
+        "om_usd_per_mmbtu": {
+          "source": "assumed [H], revision C",
+          "value": 0.375
+        },
+        "utilisation": {
+          "source": "assumed [H], revision C",
+          "value": 0.8
+        }
+      },
+      "prices": {
+        "fixed_fee_usd_per_mmbtu": {
+          "source": "assumed [H], revision C",
+          "value": 2.5
+        },
+        "henry_hub_usd_per_mmbtu": {
+          "source": "assumed [H], revision C",
+          "value": 4
+        },
+        "hh_multiplier": {
+          "source": "assumed [H], revision C",
+          "value": 1.125
+        }
+      },
+      "routes": [
+        {
+          "destination_price_usd_per_mmbtu": {
+            "source": "assumed [H], revision C",
+            "value": 7.1
+          },
+          "name": "Synthetic voyage",
+          "one_way_days": {
+            "source": "assumed [H], revision C",
+            "value": 1
+          },
+          "port_and_canal_usd": {
+            "source": "assumed [H], revision C",
+            "value": 56000
+          }
+        }
+      ],
+      "ship": {
+        "boil_off_per_day": {
+          "source": "assumed [H], revision C",
+          "value": 0.01
+        },
+        "cargo_m3": {
+          "source": "assumed [H], revision C",
+          "value": 100000
+        },
+        "charter_usd_per_day": {
+          "source": "assumed [H], revision C",
+          "value": 100000
+        },
+        "fill": {
+          "source": "assumed [H], revision C",
+          "value": 0.8
+        },
+        "lng_density_kg_m3": {
+          "source": "assumed [H], revision C",
+          "value": 500
+        }
+      }
+    },
+    "method": "digitalmodel.economics.lng_export_economics",
+    "operating_cost": {
+      "fixed_usd_per_mmbtu": 0.375,
+      "fixed_usd_per_year": 30000000.0,
+      "fuel_share_of_feed": 0.2,
+      "fuel_usd_per_mmbtu": 1.0,
+      "power_usd_per_mmbtu": 0.0,
+      "total_usd_per_mmbtu": 1.375
+    },
+    "payback": [
+      {
+        "annual_cash_usd": 120000000.0,
+        "capex_usd": 144000000.0,
+        "contracted_mmbtu_per_year": 60000000.0,
+        "cumulative_cash_usd_bn": [
+          -0.144,
+          -0.024,
+          0.096
+        ],
+        "discount_rate": 0.25,
+        "discounted_years": 1.625,
+        "fee_revenue_usd_per_year": 150000000.0,
+        "fee_usd_per_mmbtu": 2.5,
+        "fixed_opex_usd_per_year": 30000000.0,
+        "label": "",
+        "simple_years": 1.2
+      },
+      {
+        "annual_cash_usd": 90000000.0,
+        "capex_usd": 144000000.0,
+        "contracted_mmbtu_per_year": 60000000.0,
+        "cumulative_cash_usd_bn": [
+          -0.144,
+          -0.054,
+          0.036
+        ],
+        "discount_rate": 0.25,
+        "discounted_years": "NO_RECOVERY_IN_TERM",
+        "fee_revenue_usd_per_year": 120000000.0,
+        "fee_usd_per_mmbtu": 2.0,
+        "fixed_opex_usd_per_year": 30000000.0,
+        "label": "",
+        "simple_years": 1.6
+      }
+    ],
+    "payment_check_usd_per_period": 1854.024720005,
+    "routes": [
+      {
+        "delivered_cost_usd_per_mmbtu": 7.2,
+        "delivered_mmbtu": 1980000.0,
+        "destination_price_usd_per_mmbtu": 7.1,
+        "destination_value_usd": 14058000.0,
+        "fob_usd_per_mmbtu": 7.0,
+        "fob_value_usd": 14000000.0,
+        "loaded_mmbtu": 2000000.0,
+        "margin_usd_per_mmbtu": -0.1,
+        "route": "Synthetic voyage",
+        "shipping_usd_per_mmbtu": 0.2
+      }
+    ],
+    "sales": {
+      "annual_sales_usd": 560000000.0,
+      "capex_over_annual_sales_years": 0.2571428571429,
+      "cargo_fob_value_usd": 14000000.0,
+      "fob_usd_per_mmbtu": 7.0
+    }
+  },
   "inputs": {
     "base": {
       "coating_rate_per_m2": 3.0,
@@ -264,6 +445,119 @@
       "s09",
       "s10"
     ]
+  },
+  "lng_interval": {
+    "confidence": 0.8,
+    "high_usd_per_tpa": 1347.353633,
+    "low_usd_per_tpa": 742.195646,
+    "n": 10,
+    "p": 8,
+    "residual_variance": 0.02,
+    "residuals": {
+      "b1": 0.1,
+      "b2": -0.1,
+      "b3": 0.1,
+      "b4": -0.1,
+      "f_australia": 0.0,
+      "f_brownfield": 0.0,
+      "f_floating": 0.0,
+      "f_integrated": 0.0,
+      "f_other": 0.0,
+      "f_unknown": 0.0
+    },
+    "rows": [
+      [
+        "f_brownfield",
+        "north_america",
+        "brownfield",
+        "onshore",
+        "liquefaction_plant",
+        0.0,
+        null
+      ],
+      [
+        "f_floating",
+        "north_america",
+        "greenfield",
+        "floating",
+        "liquefaction_plant",
+        0.0,
+        null
+      ],
+      [
+        "f_integrated",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "integrated_upstream",
+        0.0,
+        null
+      ],
+      [
+        "f_unknown",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "unknown",
+        0.0,
+        null
+      ],
+      [
+        "f_australia",
+        "australia",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        0.0,
+        null
+      ],
+      [
+        "f_other",
+        "other",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        0.0,
+        null
+      ],
+      [
+        "b1",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        -1.0,
+        0.1
+      ],
+      [
+        "b2",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        -1.0,
+        -0.1
+      ],
+      [
+        "b3",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        1.0,
+        0.1
+      ],
+      [
+        "b4",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        1.0,
+        -0.1
+      ]
+    ],
+    "usd_per_tpa": 1000.0
   },
   "sweep": [
     {

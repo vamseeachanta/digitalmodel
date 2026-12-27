@@ -8,5 +8,20 @@
     "change": "Check RAO coordinates against each endpoint and reject invalid numeric inputs in grids and criteria. Require two times for velocity and use second-order end differences with three or more samples. This reduces the initial velocity error in the worked example from 42.5% to 0.86%.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Review skill and feedback of the measured-motion loop and work them by hand: pooled heave bias 0.125 m and RMSE 0.395285 m over two records, and the operable fraction of eight go/no-go states. Three fixes: a DOF with no finite residual reported RMSE and bias 0.0 from zero samples and now reports None (F9); operability_summary read the text 'GO' as not operable and now refuses any value that is not a DecisionState (F10); error_vs_lead_time returned an empty curve for n_bins 0 or below and read True as one bin, and now refuses them (F11).",
+    "date": "2026-12-26",
+    "revision": "C"
+  },
+  {
+    "change": "Review wave_source, the synthetic phased-sea fallback, and work it by hand: one bin carries the whole variance Hs^2 / 16, so a 2 m sea in one component has amplitude 2 / (2 sqrt 2) = 0.707107 m. Two fixes: n_components 0 returned an empty forecast for any Hs, and a float or True was not refused with the reason (F12); a NaN or infinite heading was put on every component (F13). Both are now refused with ValueError.",
+    "date": "2026-12-27",
+    "revision": "D"
+  },
+  {
+    "change": "Review wave_forecast, the short-crested phased forecast and its horizons, and work the predictable-zone width by hand: two equal components at 0.5 and 1.0 rad/s have deep-water group velocities g and g / 2, so a 1000 m aperture gives 1000 / g = 101.971621 s. Three fixes: n_freq 0 returned a forecast with no components (F14); a NaN or infinite mean heading was put on every component or reported as a degenerate spread (F15); dpz_horizon returned NaN for a NaN aperture and 0 s for an energetic fraction of 0 (F16). All are now refused with ValueError.",
+    "date": "2026-12-27",
+    "revision": "E"
   }
 ]

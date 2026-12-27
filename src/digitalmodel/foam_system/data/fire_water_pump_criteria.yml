@@ -1,6 +1,8 @@
 # Historical regression values supplied in issue #3821 only. Not independently verified
 # against a public primary copy of this edition. No standard text is reproduced.
 # Current design criteria are caller-supplied with their own citation (status: project).
+# Multi-source check against public sources: docs/standards/code-provision-source-check-safety-subsea-integrity-lifting.yaml
+# (row safety.sdp001.fire_water_pumps). Values and status here are unchanged.
 schema_version: 1
 editions:
   s_dp_001_1996_rev2:

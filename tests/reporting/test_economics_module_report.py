@@ -2,7 +2,7 @@
 # Licensed under the MIT License. See LICENSE file for details.
 
 """Hand-calculation oracle and delivery-integrity checks for the economics
-module report (#8241). Expected values are the closed forms H1 to H7 of the
+module report (#8241). Expected values are the closed forms H1 to H10 of the
 report, section 5, never builder output."""
 
 import hashlib
@@ -58,6 +58,48 @@ def assert_oracle(data):
         close(r["steel_mass_kg"], pi * t * (1 - t) * 24000)
         close(r["total_cost"], 2 * pi * t * (1 - t) * 24000 + 72 * pi + 100)
     assert_lng_oracle(data["lng"])
+    assert_export_oracle(data["export"])
+
+
+def assert_export_oracle(case):
+    # H8. 1.6 million tonnes at 50 MMBtu/t, three quarters contracted.
+    close(case["annual_mmbtu"], 80e6)
+    close(case["contracted_mmbtu_per_year"], 60e6)
+    close(case["operating_cost"]["fuel_usd_per_mmbtu"], 1)
+    close(case["operating_cost"]["total_usd_per_mmbtu"], 1.375)
+    close(case["operating_cost"]["fixed_usd_per_year"], 30e6)
+    # H9. One day loses 1% of 2 million MMBtu. Cross-check by cargo value.
+    route, = case["routes"]
+    close(case["cargoes_per_year"], 40)
+    close(case["cargo_loaded_mmbtu"], 2e6)
+    close(route["delivered_mmbtu"], 1.98e6)
+    close(route["fob_usd_per_mmbtu"], 7)
+    close(route["shipping_usd_per_mmbtu"], 396000 / 1.98e6)
+    close(route["delivered_cost_usd_per_mmbtu"], 7.2)
+    close(route["margin_usd_per_mmbtu"], -0.1)
+    close(route["destination_value_usd"] - route["fob_value_usd"] - 256000, -198000)
+    close(case["sales"]["annual_sales_usd"], 560e6)
+    close(case["sales"]["capex_over_annual_sales_years"], 144 / 560)
+    # H10. A = 0.8 + 0.64. The lower fee recovers only 129.6 million USD.
+    close(case["breakeven"]["simple_fee_usd_per_mmbtu"], 102 / 60)
+    close(case["breakeven"]["discounted_fee_usd_per_mmbtu"], 130 / 60)
+    base, low = case["payback"]
+    close(base["annual_cash_usd"], 120e6)
+    close(base["simple_years"], 1.2)
+    close(base["discounted_years"], 1 + 48 / 76.8)
+    assert base["cumulative_cash_usd_bn"] == [-0.144, -0.024, 0.096]
+    close(low["annual_cash_usd"], 90e6)
+    close(low["simple_years"], 1.6)
+    assert low["discounted_years"] == "NO_RECOVERY_IN_TERM"
+    # [P] NumPy Financial v1.0.0, pmt, Examples (payment magnitude).
+    close(case["payment_check_usd_per_period"], 1854.0247200054619)
+
+
+def test_false_recovery_fails_export_oracle():
+    case = builder().calculate_export()
+    case["payback"][1]["discounted_years"] = 1.6
+    with pytest.raises(AssertionError):
+        assert_export_oracle(case)
 
 
 def lng_close(actual, expected):
@@ -155,14 +197,20 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+    assert "Revision C" in text and "NO_RECOVERY_IN_TERM" in text
+    assert "margin of -0.100 USD/MMBtu" in text and "1.625 years" in text
+    assert "NumPy Financial v1.0.0" in text
+    assert json.loads((REPORT / "changes.json").read_text())[-1]["revision"] == "E"
+    assert "[H11]" in text and "742.196 to 1347.354 USD/tpa" in text
+    assert "<b>F3, fixed.</b>" in text and "<b>F3, open.</b>" not in text
 
 
 def test_report_names_every_package_module():
-    words = {4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
+    words = {3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
     modules = sorted(p.stem for p in (ROOT / "src/digitalmodel/economics").glob("*.py") if p.stem != "__init__")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert f"holds {words[len(modules)]} modules" in text
-    assert f"the other {words[len(modules) - 2]} modules" in text
+    assert f"the other {words[len(modules) - 3]} modules" in text
     for name in modules:
         assert f"<code>{name}</code>" in text, name
     assert ("<code>energy_tech_screen</code>, <code>interconnection_queue_screen</code> "
@@ -175,3 +223,19 @@ def test_module_list_drift_refuses_build(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="drifted"):
         module.build(tmp_path)
     assert not any(tmp_path.iterdir())
+
+
+def test_lng_prediction_interval_matches_the_hand_calculation():
+    """Revision E (H11): 2 dof, s^2 = 0.02, variance 0.025, t = 0.8 / sqrt(0.18)."""
+    import math
+
+    li = builder().calculate_lng_interval()
+    assert (li["n"], li["p"]) == (10, 8)
+    assert li["residual_variance"] == pytest.approx(0.02, rel=1e-12)
+    for pid, e in {"b1": 0.1, "b2": -0.1, "b3": 0.1, "b4": -0.1}.items():
+        assert li["residuals"][pid] == pytest.approx(e, abs=1e-12)
+    half = 0.8 / math.sqrt(0.18) * math.sqrt(0.025)
+    assert half == pytest.approx(0.298142, abs=1e-6)
+    assert li["usd_per_tpa"] == pytest.approx(1000.0, rel=1e-12)
+    assert li["low_usd_per_tpa"] == pytest.approx(1000.0 * math.exp(-half), rel=1e-9)  # 742.196
+    assert li["high_usd_per_tpa"] == pytest.approx(1000.0 * math.exp(half), rel=1e-9)  # 1347.354
