@@ -43012,27 +43012,6 @@ rejected_candidates:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/asset_integrity/pipeline_skill.py
-  symbol: _validate_finite
-  line: 281
-  families:
-  - irregular-frequency-treatment
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/asset_integrity/pipeline_skill.py
-  symbol: _validate_positive
-  line: 290
-  families:
-  - irregular-frequency-treatment
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/asset_integrity/pipeline_skill.py
-  symbol: _validate_non_negative
-  line: 296
-  families:
-  - irregular-frequency-treatment
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/riser_joint_report.py
   symbol: _validate_register
   line: 406
