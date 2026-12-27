@@ -1,0 +1,152 @@
+{
+  "base": {
+    "capex_usd_bn": {
+      "FPSO": [
+        5.0,
+        12.0
+      ],
+      "Semi": [
+        4.0,
+        10.0
+      ],
+      "Spar": [
+        3.0,
+        7.0
+      ],
+      "Subsea_Tieback": [
+        0.2,
+        1.2
+      ],
+      "TLP": [
+        2.0,
+        6.0
+      ]
+    },
+    "order": [
+      "TLP",
+      "FPSO",
+      "Semi",
+      "Subsea_Tieback",
+      "Spar"
+    ],
+    "rationale_top": "TLP score=87.0: depth=896m (score 100), reservoir=100 MMbbl (score 73), distance=50 km (score 80), fluid=oil (score 90).",
+    "scores": {
+      "FPSO": 86.0,
+      "Semi": 82.34,
+      "Spar": 0.0,
+      "Subsea_Tieback": 75.17,
+      "TLP": 87.0
+    },
+    "selected": "TLP"
+  },
+  "case": {
+    "distance_to_infra_km": 50.0,
+    "fluid_type": "oil",
+    "reservoir_size_mmbbl": 100.0,
+    "water_depth": 896.0
+  },
+  "probes": {
+    "distance_10_km": {
+      "order": [
+        "Subsea_Tieback",
+        "TLP",
+        "FPSO",
+        "Semi",
+        "Spar"
+      ],
+      "scores": {
+        "FPSO": 86.0,
+        "Semi": 82.34,
+        "Spar": 0.0,
+        "Subsea_Tieback": 90.5,
+        "TLP": 87.0
+      },
+      "selected": "Subsea_Tieback"
+    },
+    "distance_9p99_km": {
+      "order": [
+        "Subsea_Tieback",
+        "TLP",
+        "FPSO",
+        "Semi",
+        "Spar"
+      ],
+      "scores": {
+        "FPSO": 82.0,
+        "Semi": 78.34,
+        "Spar": 0.0,
+        "Subsea_Tieback": 90.5,
+        "TLP": 83.0
+      },
+      "selected": "Subsea_Tieback"
+    },
+    "distance_none": {
+      "order": [
+        "TLP",
+        "FPSO",
+        "Semi",
+        "Spar",
+        "Subsea_Tieback"
+      ],
+      "scores": {
+        "FPSO": 84.0,
+        "Semi": 80.34,
+        "Spar": 0.0,
+        "Subsea_Tieback": 0.0,
+        "TLP": 85.0
+      },
+      "selected": "TLP"
+    },
+    "water_depth_true": {
+      "order": [
+        "TLP",
+        "Spar",
+        "Semi",
+        "FPSO",
+        "Subsea_Tieback"
+      ],
+      "scores": {
+        "FPSO": 0.0,
+        "Semi": 0.0,
+        "Spar": 0.0,
+        "Subsea_Tieback": 0.0,
+        "TLP": 0.0
+      },
+      "selected": null
+    },
+    "weights_tlp_0p5": {
+      "order": [
+        "TLP",
+        "FPSO",
+        "Semi",
+        "Subsea_Tieback",
+        "Spar"
+      ],
+      "scores": {
+        "FPSO": 77.4,
+        "Semi": 74.11,
+        "Spar": 0.0,
+        "Subsea_Tieback": 67.65,
+        "TLP": 83.3
+      },
+      "selected": "TLP"
+    },
+    "weights_unknown_key": {
+      "order": [
+        "TLP",
+        "FPSO",
+        "Semi",
+        "Subsea_Tieback",
+        "Spar"
+      ],
+      "scores": {
+        "FPSO": 77.4,
+        "Semi": 74.11,
+        "Spar": 0.0,
+        "Subsea_Tieback": 67.65,
+        "TLP": 78.3
+      },
+      "selected": "TLP"
+    }
+  }
+}

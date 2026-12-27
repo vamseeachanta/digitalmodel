@@ -14,9 +14,9 @@ Processing reuses ``wind_isd_868905_hourly.py`` (position within 0.1 degree,
 ISD quality codes 1 and 9, calm kept as 0 m/s, a variable wind kept as a speed
 without a direction, the valid record nearest each top of hour within 30
 minutes, calendar years with at least 70 % of hours) with one added rule: only
-report type FM-13 (SYNOP report from a sea station) is read. The station
-reported FM-15 (METAR) to 2016 and FM-13 from 2018; mixing the two would put
-two report types, whose averaging the record does not state, in one statistic.
+report type FM-13 (SHIP) is read. The last FM-15 (METAR) report was on
+25 May 2017 and the first FM-13 report was on 7 December 2017. The record
+does not establish whether the two types use the same averaging period.
 """
 
 from __future__ import annotations

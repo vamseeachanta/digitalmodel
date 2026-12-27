@@ -187,3 +187,8 @@ def test_fully_missing_column_refused(column, which):
     depths, bond = (column, GOOD_BOND) if which == "depths" else (GOOD_DEPTHS, column)
     with pytest.raises(ValueError):
         assess_cement_bond(depths, bond, criteria())
+
+
+def test_negative_md_cannot_extend_bonded_run():
+    with pytest.raises(ValueError):
+        assess_cement_bond([-999.25, 1000, 1005], [.9] * 3, criteria(length=30))

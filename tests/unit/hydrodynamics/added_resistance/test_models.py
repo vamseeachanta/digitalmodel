@@ -4,6 +4,7 @@
 
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.added_resistance import (
@@ -70,7 +71,7 @@ def test_input_arrays_are_copied():
 
 
 # Report finding F1 (#7868): booleans are not physical magnitudes.
-@pytest.mark.parametrize("value", [True, False])
+@pytest.mark.parametrize("value", [True, False, np.bool_(True), np.bool_(False)])
 def test_finite_refuses_booleans(value):
     from digitalmodel.hydrodynamics.added_resistance.models import finite
 
@@ -84,7 +85,8 @@ def test_ship_refuses_boolean_magnitude(field):
         replace(hull(), **{field: True})
 
 
-@pytest.mark.parametrize("speed,heading", [(True, 0.0), (1.0, True), (1.0, False)])
+@pytest.mark.parametrize("speed,heading", [(True, 0.0), (1.0, True), (1.0, False),
+                                           (1.0, np.bool_(True)), (np.bool_(False), 0)])
 def test_operating_point_refuses_booleans(speed, heading):
     with pytest.raises(ValueError, match="boolean"):
         OperatingPoint(speed, heading)

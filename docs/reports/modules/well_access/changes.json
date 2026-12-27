@@ -50,8 +50,13 @@
     "revision": "J"
   },
   {
-    "change": "After-merge read of #8669. A calibration without base rates or age bands is refused, so a capacity verdict always rests on established demand. The queue assesses unrounded realized counts, so display rounding cannot hide an overload, and reads demand within 1e-9 of capacity, relative, as equal to it. Values in this report are unchanged. The manifest hashes identify the updated sources pending a new main revision.",
+    "change": "Closes F5: checks router on the shipped example input.yml and calibration.yml against hand calculation H10: 8 wells over 25 years give 44.16 LWI, 7.8 workover and 3.04 recompletion events, 886.68 downtime days over 73,000 well-days and dry-tree uptime 0.95 x (1 - 0.012146) = 0.9385; the subsea multipliers defer 13.624 events. Two defects fixed: float() read a boolean or text deferred loss and facility availability as numbers (F8); int() truncated a fractional first_production_year and read True as year 1 (F9). All are now refused. Earlier values are unchanged.",
     "date": "2026-12-27",
     "revision": "K"
+  },
+  {
+    "change": "After-merge read of #8669. A calibration without base rates or age bands is refused, so a capacity verdict always rests on established demand. The queue assesses unrounded realized counts, so display rounding cannot hide an overload, and reads demand within 1e-9 of capacity, relative, as equal to it. Values in this report are unchanged. The manifest hashes identify the updated sources pending a new main revision.",
+    "date": "2026-12-27",
+    "revision": "L"
   }
 ]
