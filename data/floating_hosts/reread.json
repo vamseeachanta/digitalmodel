@@ -276,6 +276,6 @@
     }
   },
   "not_reread": {
-    "drill_gustoprd12000_1": "class-level record from worldenergydata drilling_rigs.csv and an Offshore magazine article; not re-read in this slice"
+    "drill_gustoprd12000_1": "class-level record from the worldenergydata vessel_fleet drilling_rigs.csv and an Offshore magazine article; not re-read in this slice"
   }
 }

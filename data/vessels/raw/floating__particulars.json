@@ -596,7 +596,7 @@
         "LBP_m": "gap",
         "beam_m": 39.01,
         "depth_m": "gap",
-        "draft_operating_m": 9.91,
+        "draft_operating_m": "gap",
         "draft_transit_m": "gap",
         "displacement_t": "gap",
         "moonpool": "11.2 m x 9.8 m, just aft of midship (design description)"
@@ -604,6 +604,7 @@
       "gaps": [
         "LBP",
         "depth",
+        "operating draft (the only cited source, the offshore_assets drilling_rigs.csv, is no longer public)",
         "transit draft",
         "displacement range (not published for this class)",
         "mass properties"
@@ -616,15 +617,6 @@
           ],
           "source": "worldenergydata vessel_fleet curated drilling_rigs.csv, columns LOA_M / BEAM_M, DATA_SOURCE bsee_war (BSEE well activity reports), row for a hull of this design class; LOA 187.45 m is the hull value, the curated rig table gives 615 ft deck length",
           "url": "https://github.com/vamseeachanta/worldenergydata/blob/main/packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/_data/curated/drilling_rigs.csv",
-          "access": "public-dataset",
-          "access_date": "2026-09-26"
-        },
-        {
-          "fields": [
-            "draft_operating_m"
-          ],
-          "source": "worldenergydata offshore_assets curated drilling_rigs.csv, columns LENGTH_FT 615 / WIDTH_FT 128 / OPERATING_DRAFT_FT 32.5, VESSEL_DESIGN 'Gusto MSC ... PRD' (upstream source not recorded in that file); 32.5 ft = 9.91 m; 128 ft = 39.01 m",
-          "url": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/offshore_assets/curated/drilling_rigs.csv",
           "access": "public-dataset",
           "access_date": "2026-09-26"
         },

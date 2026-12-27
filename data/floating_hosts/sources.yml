@@ -138,16 +138,6 @@ citations:
     - beam_m
     transcribed_in: data/vessels/raw/floating__particulars.json
     reuse_terms: numerical particulars only, with the source named
-  drill_gustoprd12000_1-2:
-    title: worldenergydata offshore_assets curated drilling_rigs.csv, columns LENGTH_FT 615 / WIDTH_FT
-      128 / OPERATING_DRAFT_FT 32.5, VESSEL_DESIGN 'Gusto MSC ... PRD' (upstream source not recorded in
-      that file); 32.5 ft = 9.91 m; 128 ft = 39.01 m
-    url: https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/offshore_assets/curated/drilling_rigs.csv
-    access_date: '2026-09-26'
-    fields:
-    - draft_operating_m
-    transcribed_in: data/vessels/raw/floating__particulars.json
-    reuse_terms: numerical particulars only, with the source named
   drill_gustoprd12000_1-3:
     title: Offshore Magazine, 'Downsized drillship allows operations in wider depth range' (GustoMSC PRD12,000
       design description; names no individual rig)

@@ -117,3 +117,108 @@ def test_matrix_refuses_bad_inputs(hosts):
     thunder = [row for row in hosts if row["id"] == "thunder_horse_pdq"]
     with pytest.raises(ValueError, match="draft"):
         expand_cases(thunder, water_depths_m=[25.0], sea_states=SEA_STATES)
+
+
+# --- After-merge read of #7433 -------------------------------------------------
+
+import datetime
+
+import numpy as np
+
+VESSELS_RAW = ROOT / "data" / "vessels" / "raw" / "floating__particulars.json"
+# The offshore_assets drilling_rigs.csv was withdrawn from the public worldenergydata
+# tree (now a stub: "held privately pending redistribution-terms review"), so no
+# held value may rest on it.
+WITHDRAWN = "worldenergydata/blob/main/data/modules/offshore_assets/curated/drilling_rigs.csv"
+
+
+def _searose(hosts):
+    return [row for row in hosts if row["id"] == "searose_fpso"]
+
+
+def test_prd12000_draft_is_not_held_from_the_withdrawn_dataset(hosts):
+    row = next(r for r in hosts if r["id"] == "drill_gustoprd12000_1")
+    assert row["principal_dimensions"]["draft_m"] is None
+    assert "draft_m" in row["gaps"]
+    assert all(WITHDRAWN not in c["url"] for host in hosts for c in host["citations"])
+    raw = next(r for r in json.loads(VESSELS_RAW.read_text(encoding="utf-8"))["records"]
+               if r.get("vessel_db_id") == "drill_gustoprd12000_1")
+    assert raw["fields"]["draft_operating_m"] == "gap"
+    assert all(WITHDRAWN not in c["url"] for c in raw["citations"])
+
+
+def test_case_ids_keep_every_digit_of_the_depth(hosts):
+    cases = expand_cases(_searose(hosts), water_depths_m=[1234.567, 1234.568],
+                         sea_states=SEA_STATES[:1])
+    assert [c["case_id"] for c in cases] == ["searose_fpso_wd1234p567_s1",
+                                             "searose_fpso_wd1234p568_s1"]
+    big = expand_cases(_searose(hosts), water_depths_m=[1e6, 1500.5, 500.0],
+                       sea_states=SEA_STATES[:1])
+    assert [c["case_id"] for c in big] == ["searose_fpso_wd1000000_s1",
+                                           "searose_fpso_wd1500p5_s1", "searose_fpso_wd500_s1"]
+
+
+def test_matrix_refuses_duplicate_case_ids(hosts):
+    with pytest.raises(ValueError, match="case_id"):
+        expand_cases(_searose(hosts) * 2, water_depths_m=[500.0], sea_states=SEA_STATES[:1])
+
+
+def test_matrix_accepts_numpy_integer_depths(hosts):
+    cases = expand_cases(_searose(hosts), water_depths_m=np.array([500, 1500], dtype=np.int64),
+                         sea_states=SEA_STATES[:1])
+    assert [c["environment"]["water_depth_m"] for c in cases] == [500.0, 1500.0]
+    assert all(type(c["environment"]["water_depth_m"]) is float for c in cases)
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), None, float("nan"), float("inf"), 0.0, -1.0, "500", " 5e2",
+    complex(500, 0), np.timedelta64(500, "s"), np.datetime64("2026-01-01"),
+    datetime.timedelta(seconds=500), datetime.datetime(2026, 1, 1), np.ma.masked,
+])
+def test_matrix_refuses_bad_depth(hosts, bad):
+    with pytest.raises((TypeError, ValueError)):
+        expand_cases(_searose(hosts), water_depths_m=[500.0, bad], sea_states=SEA_STATES[:1])
+
+
+def test_matrix_refuses_bad_depth_arrays(hosts):
+    for bad in (np.ma.array([500.0, 900.0], mask=[False, True]), np.array([True, False]),
+                np.array([500, 900], dtype="timedelta64[s]"), np.array([[500.0, 900.0]]),
+                np.array(["500", "900"]), np.array([500.0, np.nan]), 500.0, "500"):
+        with pytest.raises((TypeError, ValueError)):
+            expand_cases(_searose(hosts), water_depths_m=bad, sea_states=SEA_STATES[:1])
+
+
+@pytest.mark.parametrize("key", ["hs_m", "tp_s", "gamma"])
+@pytest.mark.parametrize("bad", [True, np.bool_(True), None, float("nan"), 0.0, "1.5",
+                                 complex(1, 0), np.timedelta64(1, "s"), np.ma.masked, "missing"])
+def test_matrix_refuses_bad_sea_state_value(hosts, key, bad):
+    state = dict(SEA_STATES[0])
+    if bad == "missing":
+        del state[key]
+    else:
+        state[key] = bad
+    with pytest.raises((TypeError, ValueError)):
+        expand_cases(_searose(hosts), water_depths_m=[500.0], sea_states=[state])
+
+
+@pytest.mark.parametrize("name", [None, "", " ", "a b", "s/1", 1, True, "missing"])
+def test_matrix_refuses_bad_sea_state_name(hosts, name):
+    state = dict(SEA_STATES[0])
+    if name == "missing":
+        del state["name"]
+    else:
+        state["name"] = name
+    with pytest.raises((TypeError, ValueError)):
+        expand_cases(_searose(hosts), water_depths_m=[500.0], sea_states=[state])
+
+
+def test_matrix_refuses_malformed_rows(hosts):
+    good = _searose(hosts)[0]
+    no_dims = {k: v for k, v in good.items() if k != "principal_dimensions"}
+    bad_draft = {**good, "principal_dimensions": {**good["principal_dimensions"],
+                                                  "draft_m": float("nan")}}
+    bool_draft = {**good, "principal_dimensions": {**good["principal_dimensions"],
+                                                   "draft_m": True}}
+    for rows in ([no_dims], [bad_draft], [bool_draft], [{**good, "id": ""}], ["row"], None):
+        with pytest.raises((TypeError, ValueError)):
+            expand_cases(rows, water_depths_m=[500.0], sea_states=SEA_STATES[:1])
