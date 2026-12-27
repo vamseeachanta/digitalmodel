@@ -35,6 +35,9 @@ from __future__ import annotations
 import matplotlib
 matplotlib.use("Agg")
 
+from digitalmodel.common.validate import positive
+
+from .schematics._counts import count
 from .schematics.subsea_tieback import SubseaTiebackSchematic
 from .schematics.platform_standalone import PlatformSchematic
 from .schematics.fpso_spread import FpsoSpreadSchematic
@@ -82,16 +85,11 @@ def generate_field_schematic(config: dict) -> str:
     # --- Validate required keys ---
     name: str = config["name"]
 
-    water_depth_m = float(config["water_depth_m"])
-    if water_depth_m <= 0:
-        raise ValueError(
-            f"water_depth_m must be positive, got {water_depth_m}"
-        )
-
-    n_templates: int = int(config.get("n_templates", 1))
-    n_wells: int = int(config.get("n_wells", 3))
+    water_depth_m = positive("water_depth_m", config["water_depth_m"])
+    n_templates = count("n_templates", config.get("n_templates", 1), minimum=0)
+    n_wells = count("n_wells", config.get("n_wells", 3))
     host_type: str = config.get("host_type", "FPSO")
-    flowline_length_km: float = float(config.get("flowline_length_km", 5.0))
+    flowline_length_km: float = config.get("flowline_length_km", 5.0)
     output_format: str = config.get("output_format", "png").lower().strip()
     output_path: str = config["output_path"]
     development_type: str | None = config.get("development_type")
@@ -158,22 +156,22 @@ def _build_schematic(
             water_depth_m=water_depth_m,
             n_wells=n_wells,
             host_type=host_type,
-            n_satellite_wells=int(config.get("n_satellite_wells", 0)),
-            satellite_tieback_km=float(config.get("satellite_tieback_km", 3.0)),
+            n_satellite_wells=config.get("n_satellite_wells", 0),
+            satellite_tieback_km=config.get("satellite_tieback_km", 3.0),
         )
         return schematic.render(field_name=name)
 
     if development_type == "fpso_spread":
         schematic = FpsoSpreadSchematic(
             water_depth_m=water_depth_m,
-            n_mooring_lines=int(config.get("n_mooring_lines", 8)),
+            n_mooring_lines=config.get("n_mooring_lines", 8),
             n_subsea_wells=n_wells * max(n_templates, 1),
         )
         return schematic.render(field_name=name)
 
     # Default: subsea_tieback
     schematic = SubseaTiebackSchematic(
-        n_templates=max(n_templates, 1),
+        n_templates=n_templates,
         water_depth_m=water_depth_m,
         flowline_length_km=flowline_length_km,
         host_type=host_type,

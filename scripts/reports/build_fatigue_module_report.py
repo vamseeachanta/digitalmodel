@@ -63,10 +63,8 @@ SPEC = kit.ReportSpec(
               "grid and reject duplicate input frequencies, invalid transfer function "
               "values and nonfinite results. No report result changed."},
              {"revision": "H", "date": "2026-12-26", "change":
-              "Reviewed source revision moved to 3767fce (#6818), the merge commit on "
-              "main; revision G named 3dc40ba, a branch commit the squash merge left "
-              "out of main (#7529). Both commits hold the same bound source bytes. "
-              "No result changed."}],
+              "The reviewed revision is 3767fce, the squash merge of #6818 on main. "
+              "It holds the source files for revision G. All calculated results are unchanged."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records finding F1, fixed for issue #6738. All inputs are\n"

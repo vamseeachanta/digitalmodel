@@ -996,3 +996,78 @@ def test_real_pool_startup_cleanup(
         capture_output=True, text=True, timeout=30,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("setting", [
+    "omitted", None, "", "   ", "missing-dir", "a-file", "${GEOMETRY_PATH}",
+    True, np.bool_(True), 0, np.int32(3), 1.5, float("nan"), 1j, ["geometry"],
+])
+def test_g0_geometry_setting_refused_before_subprocess(workflow, monkeypatch, tmp_path, setting):
+    """G0-GEOMETRY (S011, S012): an absent, malformed or nonexistent geometry
+    directory setting fails phase-1 validation instead of bypassing it."""
+    (tmp_path / "a-file").write_text("not a directory\n", encoding="utf-8")
+    vessel = {}
+    if setting in ("missing-dir", "a-file"):
+        vessel["geometry_path"] = str(tmp_path / setting)
+    elif not (isinstance(setting, str) and setting == "omitted"):
+        vessel["geometry_path"] = setting
+    workflow.config = {"analysis": {"vessel": vessel}}
+
+    def unexpected_run(*args, **kwargs):
+        pytest.fail("refused geometry setting reached the validation subprocess")
+
+    monkeypatch.setattr(orchestrator.subprocess, "run", unexpected_run)
+    assert workflow._validate_geometry_files() is False
+
+
+@pytest.mark.parametrize("relative", [False, True])
+def test_g0_geometry_existing_directory_reaches_validation(
+    workflow, monkeypatch, tmp_path, relative
+):
+    """An existing directory, absolute or repository-relative, is still validated."""
+    geometry_dir = tmp_path / "geometry"
+    geometry_dir.mkdir()
+    monkeypatch.setattr(workflow, "_find_repo_root", lambda: tmp_path)
+    setting = "geometry" if relative else str(geometry_dir)
+    workflow.config = {"analysis": {"vessel": {"geometry_path": setting}}}
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(orchestrator.subprocess, "run", fake_run)
+    assert workflow._validate_geometry_files() is True
+    assert calls[0][calls[0].index("--path") + 1] == str(geometry_dir)
+
+
+@pytest.mark.parametrize("prior", [False, True])
+def test_g5_dry_run_does_not_record_solver_execution(workflow, monkeypatch, prior):
+    """G5-STATE (S006): a dry run skips the solver, so phase 2 passes without
+    recording `orcawave_executed`, and clears a stale True from a prior run."""
+    workflow.dry_run = True
+    workflow.workflow_state["orcawave_executed"] = prior
+
+    def unexpected_run(*args, **kwargs):
+        pytest.fail("dry run reached the solver subprocess")
+
+    monkeypatch.setattr(orchestrator.subprocess, "run", unexpected_run)
+    assert workflow._phase2_orcawave_execution() is True
+    assert workflow.workflow_state["orcawave_executed"] is False
+    assert workflow.failure_kind is None
+
+
+def test_g5_failed_run_clears_stale_solver_execution(workflow, monkeypatch, tmp_path):
+    """G5-STATE (S006): a failed solver run after a successful one leaves
+    `orcawave_executed` False instead of keeping the earlier True."""
+    workflow.dry_run = False
+    workflow.scripts_dir = tmp_path
+    (tmp_path / "run_diffraction_analysis.bat").write_text("", encoding="utf-8")
+    workflow.workflow_state["orcawave_executed"] = True
+    monkeypatch.setattr(
+        orchestrator.subprocess, "run",
+        lambda args, **kwargs: subprocess.CompletedProcess(args, 1, "", "solver error"),
+    )
+    assert workflow._phase2_orcawave_execution() is False
+    assert workflow.workflow_state["orcawave_executed"] is False
+    assert workflow.failure_kind == "solver_error"

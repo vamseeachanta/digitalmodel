@@ -44,12 +44,13 @@ Usage
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from math import isfinite
+from numbers import Integral
 from pathlib import Path
 from typing import Any, Optional, cast
 
 import yaml
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import display_round
 
 from .capex_estimator import estimate_capex
@@ -75,9 +76,6 @@ DEFAULT_WEIGHTS: dict[str, float] = {
 # Blend of decision-axes vs the existing suitability prior.
 _AXES_BLEND = 0.85
 _SUITABILITY_BLEND = 0.15
-# A concept that the suitability prior hard-gates to 0 (outside depth limits,
-# wrong reservoir fit) is penalised, not silently dropped, so the note shows why.
-_GATED_PENALTY = 0.30
 
 _DATA_DIR = Path(__file__).resolve().parent / "data"
 _DEFAULT_PARAMS_PATH = _DATA_DIR / "concept_params.yml"
@@ -105,19 +103,20 @@ class ProspectSpec:
     workover_frequency_per_well_decade: Optional[float] = None
 
     def __post_init__(self) -> None:
-        if self.water_depth_m <= 0:
-            raise ValueError(f"water_depth_m must be > 0, got {self.water_depth_m!r}")
-        if self.well_count <= 0:
-            raise ValueError(f"well_count must be > 0, got {self.well_count!r}")
-        if self.reservoir_size_mmbbl <= 0:
-            raise ValueError(
-                f"reservoir_size_mmbbl must be > 0, got {self.reservoir_size_mmbbl!r}"
-            )
-        if self.production_capacity_bopd <= 0:
-            raise ValueError(
-                f"production_capacity_bopd must be > 0, got "
-                f"{self.production_capacity_bopd!r}"
-            )
+        for key in ("water_depth_m", "reservoir_size_mmbbl", "production_capacity_bopd"):
+            setattr(self, key, _positive(key, getattr(self, key)))
+        if isinstance(self.well_count, bool) or not isinstance(self.well_count, Integral) or self.well_count <= 0:
+            raise ValueError("well_count must be a positive integer")
+        for key in ("distance_to_infra_km", "workover_frequency_per_well_decade"):
+            if getattr(self, key) is not None:
+                setattr(self, key, validate.non_negative(key, getattr(self, key)))
+
+
+def _positive(name: str, value: object) -> float:
+    try:
+        return validate.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 @dataclass
@@ -143,7 +142,7 @@ class ConceptScreenResult:
     gated: bool                 # True if suitability hard-gated to 0
     axes: AxisScores
     weighted_axis_score: float  # 0-100 weighted sum of normalised axes
-    composite: float            # final blended + gate-penalised score (0-100)
+    composite: float            # final blended score, zero when gated (0-100)
 
 
 @dataclass
@@ -158,8 +157,8 @@ class ScreeningResult:
     rig_day_source: str
 
     @property
-    def selected(self) -> HostType:
-        return self.ranked[0].host_type
+    def selected(self) -> Optional[HostType]:
+        return next((r.host_type for r in self.ranked if not r.gated), None)
 
 
 # ---------------------------------------------------------------------------
@@ -211,7 +210,9 @@ def estimate_rig_days(
     optional and default-off to avoid a hard cross-repo dependency.
     """
     rd = params["rig_days"]
-    per_well = float(bsee_benchmark) if bsee_benchmark else float(rd["per_well_rig_days"])
+    per_well = _positive("bsee_benchmark", bsee_benchmark) if bsee_benchmark is not None else float(
+        rd["per_well_rig_days"]
+    )
     factor = float(rd["concept_rig_factor"][_host_key(host)])
     return round(spec.well_count * per_well * factor, 1)
 
@@ -226,9 +227,10 @@ def _override_for_host(
     """
     if not capex_override:
         return None
-    if host in capex_override:
-        return capex_override[host]
-    return capex_override.get(_host_key(host))
+    key = host if host in capex_override else _host_key(host)
+    if key not in capex_override:
+        return None
+    return _positive(f"capex_override for {host.value}", capex_override[key])
 
 
 def capex_line_items(
@@ -270,13 +272,6 @@ def capex_line_items(
 
     override_total = _override_for_host(host, capex_override)
     if override_total is not None:
-        override_total = float(override_total)
-        if not isfinite(override_total) or override_total <= 0:
-            raise ValueError(
-                f"capex_override for {host.value!r} must be finite and > 0, "
-                f"got {override_total!r} "
-                "(absolute CAPEX total in USD bn)."
-            )
         # Absolute override: the supplied total IS the concept CAPEX. No fraction
         # scaling, no uplifts — the caller's calibration already encodes them.
         return {
@@ -427,7 +422,7 @@ def screen_concepts(
         gated = suit[host] <= 0.0
         composite = _AXES_BLEND * weighted + _SUITABILITY_BLEND * suit[host]
         if gated:
-            composite *= _GATED_PENALTY
+            composite = 0.0
         results.append(
             ConceptScreenResult(
                 host_type=host,
@@ -440,9 +435,9 @@ def screen_concepts(
         )
 
     # Deterministic ordering: composite desc, then host.value asc as tiebreak.
-    results.sort(key=lambda r: (-r.composite, r.host_type.value))
+    results.sort(key=lambda r: (r.gated, -r.composite, r.host_type.value))
 
-    governing = _governing_axis(results, weights)
+    governing = _governing_axis([r for r in results if not r.gated], weights)
     return ScreeningResult(
         prospect=spec,
         weights=weights,
@@ -457,6 +452,8 @@ def screen_concepts(
 
 def _governing_axis(results: list[ConceptScreenResult], weights: dict[str, float]) -> str:
     """Axis that most separates the top-two ranked concepts (the trade-off driver)."""
+    if not results:
+        return "n/a (no feasible concept)"
     if len(results) < 2:
         return "n/a (single candidate)"
     top, second = results[0], results[1]
