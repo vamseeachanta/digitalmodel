@@ -62,6 +62,22 @@ class GenericLineType(GenericObject):
     )
     axial_stiffness: float | str | None = Field(default=None, description="EA (kN) or data name ref")
 
+    def validate_pipe_diameters(self, properties: dict[str, Any]) -> None:
+        """Check numeric diameters after overrides, retaining named data references."""
+        def numeric(value):
+            if value is None:
+                return None
+            try:
+                return float(value)
+            except ValueError:
+                return None
+
+        od, bore = (numeric(properties.get(name)) for name in ("OD", "ID"))
+        if (od is not None and (not math.isfinite(od) or od <= 0)
+                or bore is not None and (not math.isfinite(bore) or bore < 0)
+                or od is not None and bore is not None and bore >= od):
+            raise ValueError(f"{self.name}: homogeneous pipe requires 0 <= ID < OD")
+
     def validate_displacement_override(self, properties: dict[str, Any]) -> None:
         """Check the final mass and OD after typed fields override native properties."""
         if self.routed_mass_and_od is None:

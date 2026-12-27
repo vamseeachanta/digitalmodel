@@ -311,6 +311,10 @@ class TestModularToSingleConverter:
         assert any("not found" in w for w in report.warnings)
 
         assert not output.exists()
-        # Master content still preserved in the merge
+        with pytest.raises(ValueError, match="nonexistent.yml"):
+            ModularToSingleConverter().merge_to_dict(master)
+        (modular_dir / "includes").mkdir()
+        (modular_dir / "includes/nonexistent.yml").write_text("WaterDepth: 100")
         data = ModularToSingleConverter().merge_to_dict(master)
         assert data["General"]["StageDuration"] == [8, 16]
+        assert data["Environment"]["WaterDepth"] == 100

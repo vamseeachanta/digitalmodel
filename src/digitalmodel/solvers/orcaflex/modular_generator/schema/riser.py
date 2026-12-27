@@ -437,6 +437,16 @@ class ClumpType(BaseModel):
         default=[1.0, 0.5], min_length=2, max_length=2, description="Ca [normal, axial]"
     )
 
+    @field_validator("drag_area", "drag_coefficient", "added_mass_coefficient")
+    @classmethod
+    def check_hydrodynamics(cls, values, info):
+        if values is not None:
+            if not all(math.isfinite(value) for value in values):
+                raise ValueError(f"{info.field_name} components must be finite")
+            if info.field_name == "drag_area" and min(values) < 0:
+                raise ValueError("drag_area components must be nonnegative")
+        return values
+
 
 class ClumpAttachments(BaseModel):
     """

@@ -5,6 +5,7 @@ from __future__ import annotations
 from enum import Enum
 from pathlib import Path
 
+from .modular_to_single import ModularToSingleConverter
 from ..yaml_utils import load_yaml_document
 from ..yaml_validator import VALID_TOP_LEVEL_SECTIONS
 
@@ -56,10 +57,10 @@ def detect_format(path: Path) -> FormatType:
     if data is None:
         raise ValueError(f"File '{path}' is empty or invalid YAML")
 
-    # Modular master.yml: list of dicts with 'includefile' keys
+    if ModularToSingleConverter._extract_includefiles(data):
+        return FormatType.MODULAR
+
     if isinstance(data, list):
-        if any(isinstance(item, dict) and 'includefile' in item for item in data):
-            return FormatType.MODULAR
         raise ValueError(f"File '{path}' is a YAML list but not a modular master")
 
     if not isinstance(data, dict):

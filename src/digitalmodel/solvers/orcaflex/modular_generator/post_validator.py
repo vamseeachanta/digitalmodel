@@ -612,9 +612,17 @@ class PostGenerationValidator:
                     if not isinstance(link_obj, dict):
                         continue
                     link_name = link_obj.get("Name", "<unknown>")
-                    connection = link_obj.get("Connection")
-                    if isinstance(connection, list):
-                        for target in connection:
+                    for header, rows in link_obj.items():
+                        index = _header_column_index(header, "Connection")
+                        if index is None or not isinstance(rows, list):
+                            continue
+                        for row in rows:
+                            if isinstance(row, list):
+                                if index >= len(row):
+                                    continue
+                                target = row[index]
+                            else:
+                                target = row
                             if (
                                 target
                                 and isinstance(target, str)

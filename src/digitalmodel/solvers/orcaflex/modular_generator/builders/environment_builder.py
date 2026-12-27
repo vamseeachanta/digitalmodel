@@ -5,6 +5,7 @@
 
 from typing import Any
 
+from ...yaml_utils import model_direction
 from .base import BaseBuilder
 from .registry import BuilderRegistry
 
@@ -215,19 +216,16 @@ class EnvironmentBuilder(BaseBuilder):
                         "CurrentSpeedAtSeabed"):
                 if key in raw:
                     environment[key] = raw[key]
-            # current.speed is the surface speed (#4954). Models extracted from
-            # OrcaFlex hold 0 there and the true value in raw_properties, so a
-            # zero does not replace a raw value.
-            if env.current.speed or "CurrentSpeedAtSurface" not in raw:
+            if "speed" in env.current.model_fields_set or "CurrentSpeedAtSurface" not in raw:
                 environment["CurrentSpeedAtSurface"] = env.current.speed
-            environment["RefCurrentDirection"] = env.current.direction
+            environment["RefCurrentDirection"] = self._azimuth(env.current.direction)
             # Do NOT emit RefCurrentSpeed, CurrentDepth/Factor/Rotation
             # — they are Interpolated-mode properties and will cause
             # "Change not allowed" errors in Power law mode.
         else:
             # Interpolated mode (default): emit tabular profile
             environment["RefCurrentSpeed"] = env.current.speed
-            environment["RefCurrentDirection"] = env.current.direction
+            environment["RefCurrentDirection"] = self._azimuth(env.current.direction)
             environment["CurrentDepth, CurrentFactor, CurrentRotation"] = (
                 self._build_current_profile(env.current.profile, raw)
             )
@@ -235,9 +233,12 @@ class EnvironmentBuilder(BaseBuilder):
         # Wind — WindSpeed is dormant for some wind types (e.g. Full field)
         if wind_type not in self._WIND_SPEED_DORMANT:
             environment["WindSpeed"] = env.wind.speed
-        environment["WindDirection"] = env.wind.direction
+        environment["WindDirection"] = self._azimuth(env.wind.direction)
 
         return {"Environment": environment}
+
+    def _azimuth(self, bearing):
+        return model_direction(bearing, self.spec.simulation.north_direction)
 
     def _build_wave_trains(
         self, waves: Any, raw: dict[str, Any] | None = None
@@ -292,12 +293,16 @@ class EnvironmentBuilder(BaseBuilder):
 
             # Always overlay spec-derived values
             wave_train["WaveType"] = wave_type
-            wave_train["WaveDirection"] = train.direction
+            wave_train["WaveDirection"] = self._azimuth(train.direction)
 
             # Emit height/period with correct property names for the wave type
             if wave_type in _DETERMINISTIC_WAVE_TYPES:
                 wave_train["WaveHeight"] = train.height
                 wave_train["WavePeriod"] = train.regular_period
+            elif wave_type == "Ochi-Hubble":
+                wave_train["WaveHs"] = train.height
+                wave_train.pop("WaveTz", None)
+                wave_train.pop("WaveTp", None)
             elif wave_type in _SPECTRAL_WAVE_TYPES:
                 wave_train["WaveHs"] = train.height
                 if train.period is not None:
@@ -420,7 +425,7 @@ class EnvironmentBuilder(BaseBuilder):
         Converts [[depth, factor], ...] to [[depth, factor, rotation], ...].
         The typed spec profile carries no rotation column, so the rotation is
         recovered from the raw ``CurrentDepth, CurrentFactor, CurrentRotation``
-        rows (matched by index on depth and factor) when available; otherwise
+        rows (matched by depth) when available; otherwise
         it defaults to 0.
 
         OrcFxAPI requires NumberOfCurrentLevels >= 2. When only one level is
@@ -441,20 +446,11 @@ class EnvironmentBuilder(BaseBuilder):
         if not isinstance(raw_profile, list):
             raw_profile = []
 
-        result: list[list[float | int]] = []
-        for i, p in enumerate(profile):
-            rotation: float | int = 0
-            if i < len(raw_profile):
-                row = raw_profile[i]
-                if (
-                    isinstance(row, list)
-                    and len(row) >= 3
-                    and row[2] is not None
-                    and float(row[0]) == float(p[0])
-                    and float(row[1]) == float(p[1])
-                ):
-                    rotation = row[2]
-            result.append([p[0], p[1], rotation])
+        rotations = {
+            float(row[0]): row[2] for row in raw_profile
+            if isinstance(row, list) and len(row) >= 3 and row[2] is not None
+        }
+        result = [[depth, factor, rotations.get(depth, 0)] for depth, factor in profile]
         if len(result) < 2:
             seabed_depth = self.spec.environment.water.depth
             last_factor = result[0][1] if result else 1.0

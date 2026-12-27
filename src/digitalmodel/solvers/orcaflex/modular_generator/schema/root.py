@@ -278,11 +278,11 @@ class ProjectInputSpec(BaseModel):
         bm = self.equipment.buoyancy_modules
         total_length = self.get_total_pipeline_length()
 
-        start = bm.start_arc_length or 0
-        end = bm.end_arc_length or total_length
+        start = 0 if bm.start_arc_length is None else bm.start_arc_length
+        end = total_length if bm.end_arc_length is None else bm.end_arc_length
 
-        if end < start:
-            return []
+        if not 0 <= start < end <= total_length:
+            raise ValueError("Buoyancy zone requires 0 <= start < end <= pipeline length")
         # Count first: adding the spacing up drifts and can drop the last module.
         count = math.floor((end - start) / bm.spacing + 1e-9) + 1
         return [round(start + index * bm.spacing, 6) for index in range(count)]

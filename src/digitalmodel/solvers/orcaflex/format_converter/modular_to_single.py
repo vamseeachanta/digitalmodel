@@ -10,7 +10,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from digitalmodel.common import fast_yaml
+import yaml
+
 from ..model_merge import merge_include
 from ..yaml_utils import orcaflex_dump, orcaflex_load
 from .protocols import ConversionReport
@@ -114,7 +115,11 @@ class ModularToSingleConverter:
             Merged dictionary of all include contents.
         """
         master_data, _ = orcaflex_load(master_path)
-        return self._merge_master(master_path, master_data, [])
+        warnings = []
+        merged = self._merge_master(master_path, master_data, warnings)
+        if warnings:
+            raise ValueError("; ".join(warnings))
+        return merged
 
     def _merge_master(
         self, master: Path, master_data: Any, warnings: list[str]
@@ -131,67 +136,52 @@ class ModularToSingleConverter:
           includes in the section's context), while a top-level
           ``includefile`` key merges at the top level.
         """
-        merged: dict[str, Any] = {}
+        active = {master.resolve()}
 
-        if isinstance(master_data, list):
-            for item in master_data:
-                if not isinstance(item, dict):
+        def resolve(node, source, section=None):
+            if isinstance(node, list):
+                return [resolve(item, source) for item in node]
+            if not isinstance(node, dict):
+                return node
+            result = {}
+            for key, value in node.items():
+                if key not in ("includefile", "IncludeFile"):
+                    result = merge_include(result, {key: resolve(value, source, key)})
                     continue
-                if isinstance(item.get("includefile"), str):
-                    inc_data = self._load_include(
-                        master, item["includefile"], warnings
-                    )
-                    if inc_data is not None:
-                        merged = merge_include(merged, inc_data)
-                else:
-                    # Hybrid list item carrying inline sections
-                    merged = merge_include(merged, item)
-        elif isinstance(master_data, dict):
-            for key, value in master_data.items():
-                if key == "includefile" and isinstance(value, str):
-                    inc_data = self._load_include(master, value, warnings)
-                    if inc_data is not None:
-                        merged = merge_include(merged, inc_data)
-                elif isinstance(value, dict) and isinstance(
-                    value.get("includefile"), str
-                ):
-                    # Section-scoped include: content belongs INSIDE this
-                    # section, not at the top level.
-                    section = {
-                        k: v for k, v in value.items() if k != "includefile"
-                    }
-                    inc_data = self._load_include(
-                        master, value["includefile"], warnings
-                    )
-                    if inc_data is not None:
-                        # Tolerate already-wrapped fragments ({Section: {...}})
-                        if set(inc_data.keys()) == {key} and isinstance(
-                            inc_data[key], dict
-                        ):
-                            inc_data = inc_data[key]
-                        section = merge_include(section, inc_data)
-                    merged = merge_include(merged, {key: section})
-                else:
-                    merged = merge_include(merged, {key: value})
+                if not isinstance(value, str) or not value.strip():
+                    warnings.append(f"Invalid include in {source.name}")
+                    continue
+                path = self._resolve_include_path(source, value).resolve()
+                if path in active:
+                    warnings.append(f"Cyclic include: {value}")
+                    continue
+                if not path.is_file():
+                    warnings.append(f"Include file not found: {value}")
+                    continue
+                try:
+                    data, _ = orcaflex_load(path)
+                except (OSError, ValueError, yaml.YAMLError) as exc:
+                    warnings.append(f"Cannot read include {value}: {exc}")
+                    continue
+                if not data or not isinstance(data, dict):
+                    warnings.append(f"Include file has no sections: {value}")
+                    continue
+                if set(data) == {section} and isinstance(data[section], dict):
+                    data = data[section]
+                active.add(path)
+                result = merge_include(result, resolve(data, path, section))
+                active.remove(path)
+            return result
 
+        merged = {}
+        for entry in master_data if isinstance(master_data, list) else [master_data]:
+            if not isinstance(entry, dict) or not entry:
+                warnings.append("Expected a nonempty mapping in the master")
+                continue
+            merged = merge_include(merged, resolve(entry, master))
+        if not merged:
+            warnings.append("Master contains no model sections")
         return merged
-
-    def _load_include(
-        self, master: Path, inc_path_str: str, warnings: list[str]
-    ) -> dict[str, Any] | None:
-        """Load an include file, recording a warning if it is missing or empty."""
-        inc_path = self._resolve_include_path(master, inc_path_str)
-        if not inc_path.exists():
-            warnings.append(f"Include file not found: {inc_path_str}")
-            return None
-
-        with open(inc_path, encoding="utf-8-sig") as f:
-            inc_data = fast_yaml.safe_load(f)
-
-        if inc_data and isinstance(inc_data, dict):
-            return inc_data
-        warnings.append(f"Include file has no sections: {inc_path_str}")
-        return None
 
     @staticmethod
     def _extract_includefiles(data: Any) -> list[str]:
@@ -204,8 +194,8 @@ class ModularToSingleConverter:
         def traverse(obj: Any) -> None:
             if isinstance(obj, dict):
                 for key, value in obj.items():
-                    if key == "includefile" and isinstance(value, str):
-                        includefiles.append(value)
+                    if key in ("includefile", "IncludeFile"):
+                        includefiles.append(str(value))
                     else:
                         traverse(value)
             elif isinstance(obj, list):

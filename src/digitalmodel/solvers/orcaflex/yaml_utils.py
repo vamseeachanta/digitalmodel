@@ -160,3 +160,16 @@ def read_compound_table(properties: dict, required: set[str]) -> tuple[str, list
         if not required.issubset(columns[:len(row)]):
             raise ValueError(f"Missing required cell in table: {key}")
     return key, columns, rows
+
+
+def model_direction(direction, north):
+    """Convert between global azimuth and clockwise bearing from declared North.
+
+    The same reflection converts in either direction. Without a North
+    reference the legacy input convention is global azimuth.
+    """
+    if north is None or north == 0:  # GeneralBuilder omits the zero default.
+        return direction
+    if isinstance(direction, bool) or isinstance(north, bool):
+        raise ValueError("Directions must be numeric angles")
+    return (float(north) - float(direction)) % 360

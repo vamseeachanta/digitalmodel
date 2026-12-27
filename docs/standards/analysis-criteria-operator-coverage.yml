@@ -55,7 +55,7 @@
 # station in schema/beam_blade.py:155; the seabed position in schema/root.py:247;
 # wave phase in schema/wave_drift.py:76), iteration caps (schema/campaign.py:403,
 # :593), the segment boundary snap (builders/riser_lines_builder.py:189), the axis
-# offset input check (slay_probe.py:87) and node and station searches in
+# offset input check (slay_probe.py:130) and node and station searches in
 # slay_readback.py; none compares a response with a limit.
 # hydrodynamics/diffraction is enumerated by sub-package. solver has no row: its hits
 # are complex magnitudes (report_extractors.py:233, :261; orcawave_data_extraction.py:165)
@@ -446,13 +446,13 @@ rows:
       against a positive capacity; only a tension above capacity fails, so the
       signed comparison is the magnitude comparison.
   - module: src/digitalmodel/solvers/orcaflex/modular_generator/slay_probe.py
-    line: 308
+    line: 341
     operator: >-
-      TABLE_B_CRITERIA (line 16) absolute_residual <= 5 m (lift-off arc) and <= 3 deg
+      TABLE_B_CRITERIA (line 17) absolute_residual <= 5 m (lift-off arc) and <= 3 deg
       (departure angle) against Table B, evaluated by criterion.evaluate in _table_b_row
-      (line 300) with absolute round-off of 1e-12 m or 1e-12 deg (#8429, #8455).
+      (line 333) with absolute round-off of 1e-12 m or 1e-12 deg (#8429, #8455).
       The wire length band, End A reaction, S1 conformity and grounded tension rows
-      (lines 272-286) are signed bounds.
+      (lines 305-319) are signed bounds.
     class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/ladder_mesh_gate.py
     line: 198

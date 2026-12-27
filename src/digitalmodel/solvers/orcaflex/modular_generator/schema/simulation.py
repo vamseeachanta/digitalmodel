@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, StrictInt, field_validator, model_validator
+
+from ._numbers import Measurement
 
 
 class Simulation(BaseModel):
@@ -20,15 +22,15 @@ class Simulation(BaseModel):
             is written for it.
     """
 
-    time_step: float = Field(
+    time_step: Measurement = Field(
         default=0.1, gt=0, le=1, description="Outer time step (s)"
     )
-    stages: list[int | float] = Field(
+    stages: list[StrictInt | Measurement] = Field(
         default_factory=lambda: [8, 16],
         min_length=1,
         description="Stage durations (s)",
     )
-    north_direction: float = Field(
+    north_direction: Measurement = Field(
         default=0, ge=0, lt=360, description="North direction (deg)"
     )
     inner_time_step: float | None = Field(

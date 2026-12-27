@@ -26,7 +26,7 @@ from typing import Any
 
 from digitalmodel.common import fast_yaml
 
-from ..yaml_utils import OrcaFlexLoader, read_compound_table
+from ..yaml_utils import OrcaFlexLoader, model_direction, read_compound_table
 from .schema.environment import SPECTRAL_WAVE_TYPES, native_wave_type
 from .schema.generic import (
     FIELD_TO_SECTION,
@@ -42,7 +42,7 @@ SECTION_TO_FIELD: dict[str, str] = {v: k for k, v in FIELD_TO_SECTION.items()}
 ORCAFLEX_TO_TYPED: dict[str, str] = {v: k for k, v in TYPED_FIELD_MAP.items()}
 
 # Keys extracted into the simulation section (excluded from general_properties)
-_SIMULATION_KEYS = {"StageDuration", "ImplicitConstantTimeStep"}
+_SIMULATION_KEYS = {"StageDuration", "ImplicitConstantTimeStep", "NorthDirection"}
 
 # OrcaFlex YAML uses "VariableData" with sub-categories, but the generic
 # schema uses "VariableDataSources" as a flat list section. Map both forms
@@ -165,7 +165,11 @@ class MonolithicExtractor:
         merged: dict[str, Any] = {}
         for doc in fast_yaml.safe_load_all(text):
             if isinstance(doc, dict):
-                merged.update(doc)
+                for section, data in doc.items():
+                    if isinstance(data, dict) and isinstance(merged.get(section), dict):
+                        merged[section].update(data)
+                    else:
+                        merged[section] = data
         return merged
 
     # ------------------------------------------------------------------
@@ -203,7 +207,12 @@ class MonolithicExtractor:
         Returns:
             Dict compatible with the ``Environment`` Pydantic model.
         """
-        env = self._raw.get("Environment", {})
+        env = dict(self._raw.get("Environment", {}))
+        if (env.get("MultipleCurrentDataCanBeDefined") in (True, "Yes")
+                or "ActiveCurrent" in env or "SelectedCurrent" in env):
+            raise ValueError("Multiple current sets cannot be extracted safely")
+        if "CurrentMethod" in env:
+            env["VerticalCurrentVariationMethod"] = env.pop("CurrentMethod")
 
         result: dict[str, Any] = {
             "water": self._extract_water(env),
@@ -247,6 +256,8 @@ class MonolithicExtractor:
                 "SeabedOriginDepth; the water depth is not established, so no spec "
                 "is extracted (#4954)"
             )
+        if isinstance(depth, bool):
+            raise ValueError("Water depth cannot be boolean")
         density = env.get("Density", 1.025)
         return {
             "depth": depth,
@@ -275,19 +286,20 @@ class MonolithicExtractor:
         legitimate zero values (e.g. ``WaveHs: 0``) are preserved.
         """
         wave_trains = env.get("WaveTrains")
-        if not wave_trains or not isinstance(wave_trains, list):
+        if wave_trains is None:
             return None
+        if not isinstance(wave_trains, list):
+            raise ValueError("WaveTrains must be a list of mappings")
 
         trains: list[dict[str, Any]] = []
         for wt in wave_trains:
             if not isinstance(wt, dict):
-                continue
+                raise ValueError("Each WaveTrains entry must be a mapping")
             trains.append(self._extract_wave_train(wt))
 
         return {"trains": trains} if trains else None
 
-    @staticmethod
-    def _extract_wave_train(wt: dict[str, Any]) -> dict[str, Any]:
+    def _extract_wave_train(self, wt: dict[str, Any]) -> dict[str, Any]:
         """Map a single raw OrcaFlex wave train dict to typed train fields."""
         train: dict[str, Any] = {}
 
@@ -321,7 +333,7 @@ class MonolithicExtractor:
 
         direction = wt.get("WaveDirection")
         if direction is not None:
-            train["direction"] = direction
+            train["direction"] = model_direction(direction, self._raw.get("General", {}).get("NorthDirection"))
 
         # Only capture gamma when it fits the typed schema range (1 < g <= 7).
         # Real exports can carry values outside it (e.g. WaveGamma: 1 in
@@ -339,7 +351,8 @@ class MonolithicExtractor:
         Also captures the depth-varying current profile from the
         multi-column ``CurrentDepth, CurrentFactor, CurrentRotation`` key.
         """
-        speed = env.get("RefCurrentSpeed")
+        power = env.get("VerticalCurrentVariationMethod") == "Power law"
+        speed = env.get("CurrentSpeedAtSurface" if power else "RefCurrentSpeed")
         direction = env.get("RefCurrentDirection")
 
         if speed is None and direction is None:
@@ -349,19 +362,24 @@ class MonolithicExtractor:
         if speed is not None:
             result["speed"] = speed
         if direction is not None:
-            result["direction"] = direction
+            result["direction"] = model_direction(direction, self._raw.get("General", {}).get("NorthDirection"))
 
         # Extract current profile from multi-column key
         profile_key = "CurrentDepth, CurrentFactor, CurrentRotation"
-        raw_profile = env.get(profile_key)
-        if raw_profile and isinstance(raw_profile, list):
-            # Convert [[depth, factor, rotation], ...] -> [[depth, factor], ...]
-            profile = []
-            for row in raw_profile:
-                if isinstance(row, list) and len(row) >= 2:
-                    profile.append([float(row[0]), float(row[1])])
-            if profile:
-                result["profile"] = profile
+        for key in list(env):
+            columns = [name.strip() for name in key.split(",")]
+            if not {"CurrentDepth", "CurrentFactor"}.issubset(columns):
+                continue
+            _, columns, rows = read_compound_table(env, {"CurrentDepth", "CurrentFactor"})
+            canonical = []
+            for row in rows:
+                cells = dict(zip(columns, row))
+                canonical.append([cells["CurrentDepth"], cells["CurrentFactor"],
+                                  cells.get("CurrentRotation", 0)])
+            del env[key]
+            env[profile_key] = canonical
+            result["profile"] = [row[:2] for row in canonical]
+            break
 
         return result
 
@@ -377,7 +395,7 @@ class MonolithicExtractor:
         if speed is not None:
             result["speed"] = speed
         if direction is not None:
-            result["direction"] = direction
+            result["direction"] = model_direction(direction, self._raw.get("General", {}).get("NorthDirection"))
         return result
 
     # ------------------------------------------------------------------
@@ -392,6 +410,9 @@ class MonolithicExtractor:
         """
         general = self._raw.get("General", {})
         result: dict[str, Any] = {}
+
+        if general.get("NorthDirection") is not None:
+            result["north_direction"] = general["NorthDirection"]
 
         stages = general.get("StageDuration")
         if stages is not None:

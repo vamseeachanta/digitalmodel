@@ -10,6 +10,7 @@ from pathlib import Path
 import yaml
 
 from digitalmodel.common import validate
+from .builders.linetype_builder import LineTypeBuilder
 from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
 
 # Static-QA tolerances of #2560; maintainer-adopted, not from a published standard.
@@ -73,39 +74,66 @@ def screen_case(campaign: Path, case_id: str) -> dict:
     basis = table["basis"]
     case = next(row for row in table["cases"] if row["id"] == case_id)
     pipe = basis["pipeline"]
-    od = pipe["dimensions"]["outer_diameter"]
-    wall = pipe["dimensions"]["wall_thickness"]
-    mass = basis["steel_density_te_m3"] * math.pi / 4 * (od**2 - (od - 2 * wall)**2)
-    for coating in [pipe["coatings"]["corrosion"], *pipe["coatings"]["weight"]]:
-        outer = od + 2 * coating["thickness"]
-        mass += coating["density"] * math.pi / 4 * (outer**2 - od**2)
+    od = validate.positive("outer diameter", pipe["dimensions"]["outer_diameter"])
+    wall = validate.positive("wall thickness", pipe["dimensions"]["wall_thickness"])
+    if 2 * wall >= od:
+        raise ValueError("Wall thickness must be less than half the outer diameter")
+    steel = validate.positive("steel density", basis["steel_density_te_m3"])
+    water = validate.positive("water density", basis["water_density_te_m3"])
+    gravity = validate.positive("gravity", basis["gravity_m_s2"])
+    mass = steel * math.pi / 4 * (od**2 - (od - 2 * wall)**2)
+    segments = pipe["segments"]
+    length = sum(validate.positive("segment length", seg["length"]) for seg in segments)
+    coatings = pipe["coatings"]
+    layers = {"coating": [coatings["corrosion"]]}
+    for layer in coatings.get("weight", []):
+        name = layer.get("name") or f'CWC{int(layer["thickness"] * 1000)}'
+        layers[f"coating+{name}"] = [coatings["corrosion"], layer]
+    selected = {LineTypeBuilder._resolve_coating_name(seg["type"], list(layers))
+                for seg in segments}
+    if len(selected) != 1 or not selected.issubset(layers):
+        raise ValueError("Screen requires one resolved uniform coating")
+    for coating in layers[selected.pop()]:
+        outer = od + 2 * validate.non_negative("coating thickness", coating["thickness"])
+        density = validate.positive("coating density", coating["density"])
+        mass += density * math.pi / 4 * (outer**2 - od**2)
         od = outer
-    weight = (mass - basis["water_density_te_m3"] * math.pi / 4 * od**2) * basis["gravity_m_s2"]
+    weight = validate.positive("submerged weight", (mass - water * math.pi / 4 * od**2) * gravity)
     stinger = basis["equipment"]["stinger"]
-    radius = stinger["radius"]
-    layout = stinger_layout_for_depth(basis, case["depth_m"])
-    arc = layout["length_m"] if layout else sum(section["length"] for section in stinger["sections"])
+    radius = validate.positive("stinger radius", stinger["radius"])
+    level = validate.non_negative("firing line length", stinger.get("firing_line_length", 0))
+    depth = validate.positive("water depth", case["depth_m"])
+    tension = validate.positive("top tension", case["top_tension_kn"])
+    layout = stinger_layout_for_depth(basis, depth)
+    arc = (layout["length_m"] if layout else
+           sum(validate.positive("section length", part["length"]) for part in stinger["sections"]))
+    validate.positive("supported arc", arc)
     folder = campaign / "models" / case_id / "includes"
     support_types = yaml.safe_load((folder / "13_supports.yml").read_text(encoding="utf-8"))["SupportTypes"]
-    supports = yaml.safe_load((folder / "06_vessels.yml").read_text(encoding="utf-8"))["Vessels"][0]["Supports"]
+    vessel = yaml.safe_load((folder / "06_vessels.yml").read_text(encoding="utf-8"))["Vessels"][0]
+    supports = vessel["Supports"]
     diameter = next(row["Diameter"] for row in support_types if row["Name"] == supports[-1]["SupportType"])
     axis_offset = stinger["rollers"][-1]["z_offset"] + diameter / 2 + od / 2
     origin = stinger["origin_position"]
-    depth = case["depth_m"]
-    tension = case["top_tension_kn"]
-    length = sum(segment["length"] for segment in pipe["segments"])
     line = yaml.safe_load((folder / "07_lines.yml").read_text(encoding="utf-8"))["Lines"][0]
     connection_key = next(key for key in line if key.startswith("Connection, "))
     top, bottom = line[connection_key]
-    span = top[1] - bottom[1]
+    span = validate.positive("span", math.hypot(top[1] - bottom[1], top[2] - bottom[2]))
+    # End A is global. Project it onto the vessel's forward axis for the lead.
+    vx, vy, vz = vessel.get("InitialPosition", [0, 0, 0])
+    heading = math.radians(validate.finite("heading", vessel.get("InitialHeading", 0)))
+    local_x = (top[1] - vx) * math.cos(heading) + (top[2] - vy) * math.sin(heading)
+    effective_depth = validate.positive("effective depth", depth + top[3])
     winch = yaml.safe_load((folder / "11_winches.yml").read_text(encoding="utf-8"))["Winches"][0]
-    lead = winch["Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo"][0][1] - top[1]
-    if origin[1:] != [0, 0] or abs(axis_offset) > 1e-9:
+    lead = winch["Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo"][0][1] - local_x
+    validate.finite("lead", lead)
+    if (origin[1:] != [0, 0] or not math.isclose(axis_offset, 0, abs_tol=1e-9)
+            or not math.isclose(vz + origin[2], top[3], abs_tol=0.0005)):
         raise ValueError("Weight-only screen requires the declared level pipe-axis arc")
 
     def geometry(supported_arc):
         theta = supported_arc / radius
-        z = origin[2] - radius * (1 - math.cos(theta)) + axis_offset
+        z = vz + origin[2] - radius * (1 - math.cos(theta)) + axis_offset
         height = depth + z
         tip_tension = tension + weight * (z - top[3])
         horizontal = tip_tension - weight * height
@@ -115,6 +143,9 @@ def screen_case(campaign: Path, case_id: str) -> dict:
         suspended = math.sqrt(height**2 + 2 * a * height)
         suspended_span = a * math.acosh(1 + height / a)
         projection = radius * math.sin(theta)
+        if (length < level + supported_arc + suspended
+                or span < level + projection + suspended_span):
+            raise ValueError("Screen requires nonnegative grounded length and span")
         taut = supported_arc + suspended + span - projection - suspended_span
         return {"height_m": height, "tip_tension_kn": tip_tension,
                 "horizontal_tension_kn": horizontal, "suspended_length_m": suspended,
@@ -126,11 +157,11 @@ def screen_case(campaign: Path, case_id: str) -> dict:
 
     current = geometry(arc)
     # Change only arc length at the declared radius; solve T_tip cos(theta) = H.
-    lo, hi = 0.0, math.acos(1 - depth / radius)
+    lo, hi = 0.0, math.acos(max(0.0, 1 - effective_depth / radius))
     for _ in range(100):
         theta = (lo + hi) / 2
         drop = radius * (1 - math.cos(theta))
-        residual = (tension - weight * drop) * math.cos(theta) - (tension - weight * depth)
+        residual = (tension - weight * drop) * math.cos(theta) - (tension - weight * effective_depth)
         if residual > 0:
             lo = theta
         else:
@@ -140,7 +171,7 @@ def screen_case(campaign: Path, case_id: str) -> dict:
             "top_tension_kn": tension, "pipe_length_m": length, "lead_m": lead,
             "length_tolerance_m": 0.1, "angle_tolerance_deg": 0.1,
             "tolerance_meaning": "arithmetic reproduction only; not physical model accuracy",
-            "touchdown_assumption": "Seabed surface; omitting coated radius understates excess by 0.2-0.4 m.",
+            "touchdown_assumption": "Touchdown at seabed surface. Coated radius omitted.",
             "current": current,
             "length_only": {"anchor_span_m": current["taut_anchor_span_m"],
                             "excess_m": current["excess_m"] - (current["taut_anchor_span_m"] - span),
@@ -260,6 +291,8 @@ def evaluate_static_acceptance(*, wire_length, end_a_reaction, last_support_forc
         grounded_tension = validate.finite_values("grounded_tension", grounded_tension)
     except (TypeError, ValueError) as error:
         raise ValueError(f"Finite native readings and reference values required: {error}") from error
+    if min(v["lift_off_arc"], v["reference lift_off_arc"]) < 0:
+        raise ValueError("Lift-off arc and reference must be nonnegative")
     if grounded_tension.ndim != 1 or grounded_tension.size == 0:
         raise ValueError("Grounded tension readback is required")
     try:

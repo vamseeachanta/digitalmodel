@@ -11,7 +11,7 @@ from typing import Any
 
 import yaml
 
-from ..yaml_utils import orcaflex_load
+from ..yaml_utils import model_direction, orcaflex_load
 from .modular_to_single import ModularToSingleConverter
 from .protocols import ConversionReport
 
@@ -121,14 +121,17 @@ class ModularToSpecConverter:
         master_data, _ = orcaflex_load(master)
         merged = m2s._merge_master(master, master_data, include_warnings)
 
-        if not merged:
+        units = merged.get("General", {}).get("UnitsSystem", "SI")
+        if units != "SI":
+            include_warnings.append(f"Spec extraction requires SI units, got {units!r}")
+        if include_warnings:
             return ConversionReport(
                 success=False,
                 source_format="modular",
                 target_format="spec",
                 source_path=src,
                 target_path=tgt,
-                warnings=["No data found in modular files", *include_warnings],
+                warnings=include_warnings,
             )
 
         # Prepare flat data with WaveTrain extraction
@@ -151,6 +154,8 @@ class ModularToSpecConverter:
                 value = flat[section].get(key)
 
             if value is not None:
+                if spec_path.endswith(".direction"):
+                    value = model_direction(value, flat.get("General", {}).get("NorthDirection"))
                 self._set_nested(spec, spec_path, value)
                 extracted_count += 1
 
@@ -213,7 +218,7 @@ class ModularToSpecConverter:
         tgt.write_text(f"{header}\n{content}", encoding="utf-8")
 
         return ConversionReport(
-            success=not include_warnings,
+            success=True,
             source_format="modular",
             target_format="spec",
             source_path=src,
@@ -268,7 +273,9 @@ class ModularToSpecConverter:
             raw_type = wt.get("WaveType", "Airy")
             train["type"] = self._WAVE_TYPE_REVERSE.get(raw_type, raw_type)
             if "WaveDirection" in wt:
-                train["direction"] = wt["WaveDirection"]
+                train["direction"] = model_direction(
+                    wt["WaveDirection"], flat.get("General", {}).get("NorthDirection")
+                )
             # Height/period depend on wave type
             if "WaveHeight" in wt:
                 train["height"] = wt["WaveHeight"]

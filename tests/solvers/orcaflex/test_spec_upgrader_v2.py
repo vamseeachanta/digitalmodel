@@ -477,14 +477,16 @@ def test_buoyancy_zone_reaches_fallback_yaml(single_riser, tmp_path, layout):
 
 
 @pytest.mark.parametrize("units", [
-    {"UnitsSystem": "User", "LengthUnits": "ft"}, {"UnitsSystem": "User"},
+    {"UnitsSystem": "US"}, {"UnitsSystem": "User", "LengthUnits": "ft"}, {"UnitsSystem": "User"},
 ])
-def test_explicit_zone_requires_metre_units(single_riser, tmp_path, units):
-    single_riser["generic"]["general_properties"].update(units)
+def test_riser_requires_si_before_extraction_and_rendering(single_riser, tmp_path, units):
     upgraded = upgrade_spec(single_riser, DetectedModelType.RISER)
-    objects_key = "includes/20_generic_objects.yml"
-    plain = generated_mapping(upgraded, tmp_path / "plain")[objects_key]
-    assert plain["Lines"][0][SECTIONS] == single_riser["generic"]["lines"][0]["properties"][SECTIONS]
+    single_riser["generic"]["general_properties"].update(units)
+    with pytest.raises(ValueError, match="metres"):
+        upgrade_spec(single_riser, DetectedModelType.RISER)
+    upgraded["generic"]["general_properties"].update(units)
+    with pytest.raises(ValueError, match="metres"):
+        generated_mapping(upgraded, tmp_path / "plain")
     upgraded["riser"]["lines"][0]["buoyancy_zone"] = {
         "start_arc_length": 10, "end_arc_length": 20, "line_type": "Flexible Riser",
     }
@@ -542,3 +544,45 @@ def test_zone_split_preserves_independent_end_override(single_riser, tmp_path, o
     line = objects["Lines"][0]
     assert len(line[SECTIONS]) == 4
     assert line[override] == 3
+
+
+
+@pytest.mark.parametrize("edit", ["radius", "stiffness", "contents", "diameter", "heading", "torsion"])
+def test_riser_edit_reaches_native_object(single_riser, tmp_path, edit):
+    """Check one edit at a time against the authored native layout."""
+    stiffness = "ConnectionxBendingStiffness, ConnectionyBendingStiffness"
+    generic = single_riser["generic"]
+    generic["line_types"][0]["properties"].update(
+        MinRadius=[2, None], NormalDragLiftDiameter=0.3, AxialDragLiftDiameter=0.3)
+    generic["lines"][0]["properties"].update({
+        stiffness: [[0, None], [0, None]], "IncludeTorsion": "No",
+        "ContentsMethod": "Uniform", "ContentsPressure": 0,
+    })
+    spec = upgrade_spec(single_riser, DetectedModelType.RISER)
+    riser = spec["riser"]
+    pipe, line = riser["line_types"][0], riser["lines"][0]
+    if edit == "radius":
+        pipe["min_bend_radius"] = 5
+    elif edit == "stiffness":
+        line["end_a"]["bending_stiffness"] = 1000
+    elif edit == "contents":
+        line["contents"] = {"density": 1.2, "pressure": 5000}
+    elif edit == "diameter":
+        pipe["drag_diameter"] = 0.45
+    elif edit == "heading":
+        riser["vessel"]["orientation"] = [0, 0, 90]
+    else:
+        line["include_torsion"] = True
+
+    native = generated_mapping(spec, tmp_path / "model")["includes/20_generic_objects.yml"]
+    lt, line = native["LineTypes"][0], native["Lines"][0]
+    assert lt["MinRadius"] == [5 if edit == "radius" else 2, None]
+    # 0.1 rad = 5.72957795 degrees. The native spring is per degree.
+    assert line[stiffness][0][0] * 5.72957795 == pytest.approx(100 if edit == "stiffness" else 0)
+    assert line[stiffness][0][1] is None and line[stiffness][1] == [0, None]
+    assert line["ContentsDensity"] == (1.2 if edit == "contents" else 0.8)
+    assert line["ContentsPressure"] == (5000 if edit == "contents" else 0)
+    assert lt["NormalDragLiftDiameter"] == lt["AxialDragLiftDiameter"] == (
+        0.45 if edit == "diameter" else 0.3)
+    assert native["Vessels"][0]["InitialHeading"] == (90 if edit == "heading" else 25)
+    assert line["IncludeTorsion"] == ("Yes" if edit == "torsion" else "No")

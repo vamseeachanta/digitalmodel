@@ -124,6 +124,11 @@ def _connection_table(properties: dict) -> tuple[str, list[str], list]:
     return read_compound_table(properties, {"Connection", *_POSITION_COLUMNS})
 
 
+def _require_si(general: dict) -> None:
+    if general.get("UnitsSystem", "SI") != "SI" or general.get("LengthUnits", "m") != "m":
+        raise ValueError("Riser conversion requires SI units with lengths in metres")
+
+
 def extract_riser(generic: dict) -> Riser:
     """Extract the supported single-line subset, modifying only a deep copy.
 
@@ -131,6 +136,7 @@ def extract_riser(generic: dict) -> Riser:
     be scalar values supported by RiserLineType; no engineering values are
     inferred. Multiple lines or vessels are deliberately rejected.
     """
+    _require_si(generic.get("general_properties", {}))
     lines = generic.get("lines") or []
     vessels = generic.get("vessels") or []
     if len(lines) != 1 or len(vessels) != 1:
@@ -230,6 +236,7 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
     order. The supplied validated objects are not mutated.
     """
     generic = deepcopy(fallback.model_dump(exclude_unset=True))
+    _require_si(generic.get("general_properties", {}))
     lines = generic.get("lines") or []
     vessels = generic.get("vessels") or []
     if len(lines) != 1 or len(vessels) != 1 or len(riser.lines) != 1:
@@ -251,23 +258,54 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
         raise ValueError("Riser line types must match the generic fallback")
     for line_type in riser.line_types:
         _restore_scalars(type_templates[line_type.name], line_type, _LINE_TYPE_FIELDS)
+        native = type_templates[line_type.name]["properties"]
+        if "min_bend_radius" in line_type.model_fields_set:
+            radius = line_type.min_bend_radius
+            cells = native.get("MinRadius")
+            if isinstance(cells, list):
+                _check_isotropic("MinRadius", cells)
+            explicit_y = isinstance(cells, list) and len(cells) > 1 and cells[1] is not None
+            native["MinRadius"] = [radius, radius if explicit_y else None]
+        if "drag_diameter" in line_type.model_fields_set:
+            native["NormalDragLiftDiameter"] = line_type.drag_diameter
+            native["AxialDragLiftDiameter"] = line_type.drag_diameter
     _restore_scalars(vessels[0], riser.vessel, _VESSEL_FIELDS)
+    if "orientation" in riser.vessel.model_fields_set:
+        vessels[0]["properties"]["InitialHeading"] = riser.vessel.orientation[2]
     line = lines[0]
     typed_line = riser.lines[0]
     line["name"] = typed_line.name
     props = line["properties"]
+    if "include_torsion" in typed_line.model_fields_set:
+        props["IncludeTorsion"] = "Yes" if typed_line.include_torsion else "No"
+    contents = typed_line.contents
+    for field, native in (("density", "ContentsDensity"), ("pressure", "ContentsPressure")):
+        if field in contents.model_fields_set:
+            if props.get("ContentsMethod", "Uniform") != "Uniform":
+                raise ValueError("Riser contents edits require uniform contents")
+            props[native] = getattr(contents, field)
+    for index, end in enumerate((typed_line.end_a, typed_line.end_b)):
+        if {"bending_stiffness", "bending_stiffness_table"} & end.model_fields_set:
+            if not any("ConnectionxBendingStiffness" in key for key in props):
+                if not end.bending_stiffness and not end.bending_stiffness_table:
+                    continue
+                raise ValueError("Cannot edit end stiffness without a native stiffness table")
+            _, names, stiffness = read_compound_table(props, {"ConnectionxBendingStiffness"})
+            if len(stiffness) != 2:
+                raise ValueError("Expected two end stiffness rows")
+            row = stiffness[index]
+            value = RiserLinesBuilder._end_stiffness(end)
+            row[names.index("ConnectionxBendingStiffness")] = value
+            if "ConnectionyBendingStiffness" in names[:len(row)]:
+                y = names.index("ConnectionyBendingStiffness")
+                if row[y] is not None:
+                    row[y] = value
     section_key, columns, rows = read_compound_table(props, set(_SECTION_FIELDS.values()))
     if len(rows) != len(typed_line.sections):
         raise ValueError("Riser section count must match the generic fallback")
     for row, section in zip(rows, typed_line.sections, strict=True):
         for field, native in _SECTION_FIELDS.items():
             row[columns.index(native)] = getattr(section, field)
-    if typed_line.buoyancy_zone is not None:
-        units = fallback.general_properties
-        system = units.get("UnitsSystem", "SI")
-        length_unit = units.get("LengthUnits", "m" if system == "SI" else None)
-        if system not in ("SI", "User") or length_unit != "m":
-            raise ValueError("An explicit buoyancy_zone requires fallback lengths in metres")
     split_rows = RiserLinesBuilder._apply_buoyancy_zone(
         rows, typed_line.buoyancy_zone,
         line_type_column=columns.index("LineType"),

@@ -292,7 +292,9 @@ class LinesBuilder(BaseBuilder):
         x = emitted_mm("S-lay End A x", position[0] + c * origin[0] - s * origin[1])
         y = emitted_mm("S-lay End A y", position[1] + s * origin[0] + c * origin[1])
         z = emitted_mm("S-lay End A z", position[2] + origin[2])
-        height = self.spec.environment.water.depth + z
+        raw = self.spec.environment.raw_properties or {}
+        surface = finite("WaterSurfaceZ", raw.get("WaterSurfaceZ", 0))
+        height = self.spec.environment.water.depth + z - surface
         span = sum(segment.length for segment in pipeline.segments) - height
         if self.spec.equipment.slay_end_b_x is not None:
             span = origin[0] - self.spec.equipment.slay_end_b_x
@@ -314,7 +316,14 @@ class LinesBuilder(BaseBuilder):
         end_b_z = emitted_mm("S-lay End B z", _mm_up(coated_radius))
         # Necessary seed-geometry screen; this does not establish static closure.
         length = sum(segment.length for segment in pipeline.segments)
-        if math.hypot(x - end_b_x, y - end_b_y, height - end_b_z) > length:
+        # Flat seabed slopes uphill along SeabedSlopeDirection. The anchored
+        # z coordinate is an offset above the local plane (Orcina, Seabed data).
+        ox, oy = raw.get("SeabedOrigin", [0, 0])
+        ox, oy = finite("SeabedOrigin x", ox), finite("SeabedOrigin y", oy)
+        uphill = math.radians(finite("SeabedSlopeDirection", raw.get("SeabedSlopeDirection", 0)))
+        run = (end_b_x - ox) * math.cos(uphill) + (end_b_y - oy) * math.sin(uphill)
+        rise = run * math.tan(math.radians(self.spec.environment.seabed.slope))
+        if math.hypot(x - end_b_x, y - end_b_y, height - rise - end_b_z) > length:
             raise ValueError("S-lay End B is beyond pipe reach: endpoint chord exceeds pipe length")
         return [["Free", x, y, z, 180, 90, 0, None],
                 ["Anchored", end_b_x, end_b_y, end_b_z, 180,
@@ -576,8 +585,8 @@ class LinesBuilder(BaseBuilder):
         if not self.spec.equipment.buoyancy_modules:
             return []
 
-        bm_config = self.spec.equipment.buoyancy_modules
-        positions = self.spec.get_buoyancy_module_positions()
+        # The connected parent occupies the first station.
+        positions = self.spec.get_buoyancy_module_positions()[1:]
 
         attachments = []
         for i, arc_length in enumerate(positions):

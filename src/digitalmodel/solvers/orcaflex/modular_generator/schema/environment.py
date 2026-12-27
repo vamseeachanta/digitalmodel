@@ -6,6 +6,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from ._numbers import Measurement, reject_boolean
+
 
 class Water(BaseModel):
     """
@@ -18,8 +20,8 @@ class Water(BaseModel):
             density, air density for in-air models).
     """
 
-    depth: float = Field(..., gt=0, description="Water depth (m)")
-    density: float = Field(
+    depth: Measurement = Field(..., gt=0, description="Water depth (m)")
+    density: Measurement = Field(
         default=1.025,
         gt=0,
         description="Fluid density (te/m3), typical seawater 1.025",
@@ -35,8 +37,8 @@ class SeabedStiffness(BaseModel):
         shear: Shear (lateral) stiffness in kN/m/m2.
     """
 
-    normal: float = Field(default=0, ge=0, description="Normal stiffness (kN/m/m2)")
-    shear: float = Field(default=0, ge=0, description="Shear stiffness (kN/m/m2)")
+    normal: Measurement = Field(default=0, ge=0, description="Normal stiffness (kN/m/m2)")
+    shear: Measurement = Field(default=0, ge=0, description="Shear stiffness (kN/m/m2)")
 
     @field_validator("normal", "shear", mode="before")
     @classmethod
@@ -57,9 +59,9 @@ class Seabed(BaseModel):
             lines have their own ``seabed_lateral_friction``.
     """
 
-    slope: float = Field(default=0, ge=-90, le=90, description="Seabed slope (degrees)")
+    slope: Measurement = Field(default=0, ge=-90, le=90, description="Seabed slope (degrees)")
     stiffness: SeabedStiffness = Field(..., description="Soil stiffness parameters")
-    friction_coefficient: float | None = Field(
+    friction_coefficient: Measurement | None = Field(
         default=None, ge=0, le=1.5,
         description="Pipeline seabed lateral friction (None: line-type default 0.5)",
     )
@@ -116,7 +118,8 @@ class WaveTrain(BaseModel):
 
     - Regular waves (Airy, Dean stream, Stokes' 5th, cnoidal) take ``period``,
       written as ``WavePeriod``.
-    - Spectral waves (JONSWAP, Pierson-Moskowitz, Torsethaugen, Ochi-Hubble)
+    - Automatic Ochi-Hubble takes significant height alone.
+    - Spectral waves (JONSWAP, Pierson-Moskowitz, Torsethaugen)
       take exactly one of ``tp`` (spectral peak period, written as ``WaveTp``)
       or ``tz`` (mean zero-crossing period, written as ``WaveTz``). A bare
       ``period`` is refused for them: it was documented as Tp and written as
@@ -140,24 +143,24 @@ class WaveTrain(BaseModel):
 
     name: str = "Wave 1"
     type: str = Field(default="airy", description="Wave theory type")
-    height: float = Field(default=0, ge=0, description="Wave height Hs (m)")
-    period: float | None = Field(
+    height: Measurement = Field(default=0, ge=0, description="Wave height Hs (m)")
+    period: Measurement | None = Field(
         default=None, gt=0, description="Regular-wave period (s); None: 8 s"
     )
-    tp: float | None = Field(
+    tp: Measurement | None = Field(
         default=None, gt=0, description="Spectral peak period Tp (s)"
     )
-    tz: float | None = Field(
+    tz: Measurement | None = Field(
         default=None, gt=0, description="Spectral zero-crossing period Tz (s)"
     )
-    direction: float = Field(
+    direction: Measurement = Field(
         default=0, description="Wave direction (deg from North)"
     )
-    phase: float = Field(
+    phase: Measurement = Field(
         default=0, ge=0, lt=360,
         description="Wave phase (deg); must be 0 — see class docstring",
     )
-    gamma: float = Field(
+    gamma: Measurement = Field(
         default=3.3, gt=1, le=7, description="JONSWAP gamma (typically 1-7)"
     )
 
@@ -179,6 +182,10 @@ class WaveTrain(BaseModel):
     @model_validator(mode="after")
     def _period_matches_wave_type(self) -> "WaveTrain":
         """Spectral waves take tp or tz; regular waves take period (#4954)."""
+        if native_wave_type(self.type) == "Ochi-Hubble" and any(
+            p is not None for p in (self.period, self.tp, self.tz)
+        ):
+            raise ValueError("Ochi-Hubble derives its periods from the spectrum")
         if self.is_spectral:
             if self.period is not None:
                 raise ValueError(
@@ -214,7 +221,7 @@ class WaveTrain(BaseModel):
         """Normalize direction to [0, 360)."""
         if v is None:
             return 0
-        return float(v) % 360
+        return float(reject_boolean(v)) % 360
 
     @model_validator(mode="after")
     def _reject_unsupported_phase(self) -> "WaveTrain":
@@ -324,8 +331,8 @@ class CurrentProfile(BaseModel):
         factor: Current speed factor at this depth (fraction of surface speed).
     """
 
-    depth: float = Field(..., ge=0, description="Depth below surface (m)")
-    factor: float = Field(..., ge=0, description="Speed factor (fraction of surface speed)")
+    depth: Measurement = Field(..., ge=0, description="Depth below surface (m)")
+    factor: Measurement = Field(..., ge=0, description="Speed factor (fraction of surface speed)")
 
 
 class Current(BaseModel):
@@ -338,11 +345,11 @@ class Current(BaseModel):
         profile: Depth-varying current profile as [[depth, factor], ...].
     """
 
-    speed: float = Field(default=0, ge=0, description="Surface current speed (m/s)")
-    direction: float = Field(
+    speed: Measurement = Field(default=0, ge=0, description="Surface current speed (m/s)")
+    direction: Measurement = Field(
         default=0, description="Current direction (deg from North)"
     )
-    profile: list[list[float]] = Field(
+    profile: list[list[Measurement]] = Field(
         default_factory=lambda: [[0, 1.0]],
         description="Current profile [[depth, factor], ...]",
     )
@@ -353,7 +360,7 @@ class Current(BaseModel):
         """Normalize direction to [0, 360)."""
         if v is None:
             return 0
-        return float(v) % 360
+        return float(reject_boolean(v)) % 360
 
     @field_validator("speed")
     @classmethod
@@ -403,11 +410,11 @@ class Wind(BaseModel):
         reference_height: Height at which wind speed is specified (m).
     """
 
-    speed: float = Field(default=0, ge=0, description="Wind speed (m/s)")
-    direction: float = Field(
+    speed: Measurement = Field(default=0, ge=0, description="Wind speed (m/s)")
+    direction: Measurement = Field(
         default=0, description="Wind direction (deg from North)"
     )
-    reference_height: float = Field(
+    reference_height: Measurement = Field(
         default=10, gt=0, description="Reference height (m)"
     )
 
@@ -417,7 +424,7 @@ class Wind(BaseModel):
         """Normalize direction to [0, 360)."""
         if v is None:
             return 0
-        return float(v) % 360
+        return float(reject_boolean(v)) % 360
 
     @field_validator("speed")
     @classmethod

@@ -1,0 +1,97 @@
+"""Conversion must preserve complete input and leave earlier output intact."""
+
+import pytest
+import yaml
+
+from digitalmodel.solvers.orcaflex.format_converter.cli import main
+from digitalmodel.solvers.orcaflex.format_converter.modular_to_single import ModularToSingleConverter
+from digitalmodel.solvers.orcaflex.format_converter.modular_to_spec import ModularToSpecConverter
+from digitalmodel.solvers.orcaflex.format_converter.spec_to_modular import SpecToModularConverter
+from digitalmodel.solvers.orcaflex.format_converter.spec_to_single import SpecToSingleConverter
+
+
+@pytest.fixture
+def paths(tmp_path):
+    master, output = tmp_path / "master.yml", tmp_path / "previous.yml"
+    master.write_text("Environment: {WaterDepth: 100}")
+    output.write_text("Environment: {WaterDepth: 250}")
+    return master, output
+
+
+def test_non_si_extraction_refused(paths):
+    master, output = paths
+    master.write_text("General: {UnitsSystem: US}\nEnvironment: {WaterDepth: 100, RefCurrentSpeed: 2}")
+    report = ModularToSpecConverter().convert(master, output)
+    assert not report.success and "SI" in str(report.warnings)
+    assert "250" in output.read_text()
+
+
+@pytest.mark.parametrize("depth", [True, float("inf")])
+@pytest.mark.parametrize("converter", [SpecToModularConverter, SpecToSingleConverter])
+def test_invalid_depth_is_not_a_model(tmp_path, depth, converter):
+    source = tmp_path / "spec.yml"
+    data = {
+        "metadata": {"name": "test", "description": "test", "structure": "pipe", "operation": "test"},
+        "environment": {"water": {"depth": depth}, "seabed": {"stiffness": {}}},
+        "generic": {"line_types": [{"name": "Pipe"}]},
+    }
+    source.write_text(yaml.safe_dump(data))
+    output = tmp_path / "output.yml"
+    report = converter().convert(source, output)
+    assert not report.success and "depth" in str(report.warnings)
+    assert not output.exists()
+
+
+def test_dry_run_keeps_previous_model(paths):
+    master, output = paths
+    assert main(["modular2single", str(master), "-o", str(output), "--dry-run"]) == 0
+    assert "250" in output.read_text()
+
+
+def test_failed_extraction_keeps_previous_spec(paths):
+    master, output = paths
+    master.write_text("Environment: {WaterDepth: 100}\nincludefile: missing.yml")
+    assert not ModularToSpecConverter().convert(master, output).success
+    assert "250" in output.read_text()
+
+
+def test_object_includes_follow_containing_file(paths):
+    master, output = paths
+    master.write_text("VesselTypes: [{Name: Hull, IncludeFile: types/hull.yml}]")
+    folder = master.parent / "types"
+    folder.mkdir()
+    (folder / "hull.yml").write_text("includefile: dimensions.yml")
+    (folder / "dimensions.yml").write_text("Length: 240")
+    assert ModularToSingleConverter().convert(master, output).success
+    assert yaml.safe_load(output.read_text()) == {"VesselTypes": [{"Name": "Hull", "Length": 240}]}
+
+
+@pytest.mark.parametrize("child", ["missing.yml", "master.yml"])
+def test_nested_missing_or_cyclic_include_fails(paths, child):
+    master, output = paths
+    master.write_text(f"VesselTypes: [{{Name: Hull, includefile: {child}}}]")
+    assert not ModularToSingleConverter().convert(master, output).success
+    assert "250" in output.read_text()
+
+
+def test_auto_checks_section_includes(paths):
+    master, output = paths
+    master.write_text("Environment: {includefile: missing.yml, WaterDepth: 150}")
+    assert main(["auto", str(master), "--to", "spec", "-o", str(output)]) == 1
+    assert "250" in output.read_text()
+
+
+@pytest.mark.parametrize("text", ["", "pending", "- includefile: env.yml\n- missing.yml", "[]"])
+def test_invalid_master_fails(paths, text):
+    master, output = paths
+    (master.parent / "env.yml").write_text(master.read_text())
+    master.write_text(text)
+    assert not ModularToSingleConverter().convert(master, output).success
+    assert "250" in output.read_text()
+
+
+def test_no_partial_dictionary(paths):
+    master, _ = paths
+    master.write_text("Environment: {WaterDepth: 100}\nincludefile: missing.yml")
+    with pytest.raises(ValueError, match="missing.yml"):
+        ModularToSingleConverter().merge_to_dict(master)

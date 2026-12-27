@@ -41,13 +41,19 @@ class BuoysBuilder(BaseBuilder):
             return False
         if not self.spec.is_s_lay():
             return True
-        return self.spec.equipment.get_effective_rollers() is not None
+        return (self.spec.equipment.buoyancy_modules is not None
+                or self.spec.equipment.get_effective_rollers() is not None)
 
     def build(self) -> dict[str, Any]:
         six_d_buoys: list[dict[str, Any]] = []
         three_d_buoys: list[dict[str, Any]] = []
         buoy_names_6d: list[str] = []
         buoy_names_3d: list[str] = []
+
+        if self.spec.is_s_lay() and self.spec.equipment.get_effective_rollers() is None:
+            module = BuoyancyBuilder(self.spec, self.context).build()
+            self._register_entity("bm_buoy_name", module["name"])
+            return {"6DBuoys": [module["buoy"]]}
 
         # Rollers
         roller_result = RollerBuilder(self.spec, self.context).build()
