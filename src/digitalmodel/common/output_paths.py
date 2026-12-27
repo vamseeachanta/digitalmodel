@@ -27,11 +27,21 @@ def output_paths(cfg, outputs, default_directory, default_summary, *, html=False
     data stream and "is the equivalent of "filename"", and a colon names an alternate stream.
     https://learn.microsoft.com/en-us/windows/win32/fileio/file-streams
     "Naming Files, Paths, and Namespaces" lists the colon, NUL and characters 1 through 31 as reserved.
+
+    Names that start with a Win32 device or extended-length prefix (``\\\\?\\``, ``\\\\.\\`` or
+    ``\\??\\``, with either slash) are refused: Windows skips name normalization for them, so
+    ``\\\\?\\C:\\dir\\case.json`` opens ``C:\\dir\\case.json`` while ``Path.resolve`` keeps the prefix
+    and the comparison below would see two names. Microsoft, "Maximum Path Length Limitation" and
+    "Naming Files, Paths, and Namespaces" (section "Win32 Device Namespaces").
+    https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation
     """
     def name(key, default):
         value = outputs.get(key, default)
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{key} must be a nonempty path string")
+        if value.replace("/", "\\").startswith(("\\\\?\\", "\\\\.\\", "\\??\\")):
+            raise ValueError(f"{key} must not use a Windows device or extended-length prefix "
+                             "(\\\\?\\, \\\\.\\ or \\??\\); it can alias another file")
         pure = PurePath(value)
         for part in pure.parts[1 if pure.anchor else 0:]:
             if part not in (".", "..") and part != part.rstrip(" ."):

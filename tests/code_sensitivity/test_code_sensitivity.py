@@ -298,6 +298,23 @@ def test_windows_aliases_are_refused_before_writes(tmp_path, outputs):
     assert list(tmp_path.iterdir()) == [source]
 
 
+@pytest.mark.parametrize("prefix", ["\\\\?\\", "//?/", "\\\\.\\", "\\??\\", "\\\\?\\UNC\\"])
+@pytest.mark.parametrize("prefixed", ["report_html", "summary_json"])
+def test_extended_length_and_device_prefixes_are_refused_before_writes(tmp_path, prefix, prefixed):
+    # second reader, round 4, point 1: Path.resolve keeps "\\?\", so "\\?\<dir>\case.json"
+    # and "case.json" compared as two names on Windows and the HTML overwrote the JSON.
+    from digitalmodel.code_sensitivity.workflow import router
+
+    source = tmp_path / "input.json"
+    source.write_text("original")
+    names = {"summary_json": "case.json", "report_html": "case.json"}
+    names[prefixed] = prefix + str(tmp_path.resolve() / "case.json")
+    with pytest.raises(ValueError, match="prefix"):
+        router(_output_case(tmp_path, **names))
+    assert source.read_text() == "original"
+    assert list(tmp_path.iterdir()) == [source]
+
+
 def test_dot_components_are_not_windows_aliases(tmp_path):
     from digitalmodel.code_sensitivity.workflow import router
 
