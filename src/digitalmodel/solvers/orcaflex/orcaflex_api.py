@@ -249,7 +249,10 @@ def configure(
                 f"{__name__}.api() instead of importing it directly."
             )
 
-        if requested_version is not None and not re.fullmatch(r"\d+\.\d[a-z]?", str(requested_version)):
+        if requested_version is not None and (
+            not isinstance(requested_version, str)
+            or not re.fullmatch(r"[0-9]+\.[0-9][a-z]?", requested_version)
+        ):
             raise OrcaFlexVersionUnavailableError(f"Invalid OrcaFlex version {requested_version!r}")
         selected: Optional[str] = None
         if lib_path is not None:
@@ -259,7 +262,7 @@ def configure(
                     f"the requested OrcaFlex library does not exist: {selected}"
                 )
         elif requested_version is not None:
-            selected = _resolve_version(str(requested_version))
+            selected = _resolve_version(requested_version)
 
         if selected is not None:
             config = importlib.import_module(_CONFIG_MODULE)
@@ -284,7 +287,7 @@ def configure(
         resolved["resolved_lib_path"] = _current_lib_path() or selected
         resolved["resolved_version"] = _dll_version(binding)
         if requested_version is not None and not re.fullmatch(
-            re.escape(str(requested_version)) + ("" if str(requested_version)[-1].isalpha() else "[a-z]?"),
+            re.escape(requested_version) + ("" if requested_version[-1].isalpha() else "[a-z]?"),
             resolved["resolved_version"] or "",
         ):
             resolved["version_error"] = (

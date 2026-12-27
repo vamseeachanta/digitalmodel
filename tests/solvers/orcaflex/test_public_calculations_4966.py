@@ -468,9 +468,13 @@ def test_theoretical_hmax_never_exceeds_its_stated_cap(utilities):
     assert hmax <= round(1.86 * 4.0, 2)
 
 
-@pytest.mark.parametrize("bad", [{"hs": NAN, "tp": 16.0}, {"hs": 4.0, "tp": NAN}])
-def test_theoretical_hmax_nonfinite_input_is_not_a_number(utilities, bad):
-    assert math.isnan(utilities.get_theoretical_hmax(dict(bad, peakedness=1.0)))
+def test_theoretical_hmax_nonfinite_height_is_refused(utilities):
+    with pytest.raises(ValueError, match="hs"):
+        utilities.get_theoretical_hmax(dict(hs=NAN, tp=16.0, peakedness=1.0))
+
+
+def test_theoretical_hmax_nonfinite_period_is_not_a_number(utilities):
+    assert math.isnan(utilities.get_theoretical_hmax(dict(hs=4.0, tp=NAN, peakedness=1.0)))
 
 
 def test_theoretical_hmax_zero_period_is_refused(utilities):

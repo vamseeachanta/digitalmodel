@@ -216,9 +216,12 @@ def test_catenary_writer(catenary, tmp_path):
     catenary.build_model(False)
     paths = list(tmp_path.glob("case*.yml"))
     assert len(paths) == 2
-    assert all(
-        yaml.safe_load(p.read_text())["Lines"][0]["Name"] == "pipe" for p in paths
-    )
+    for path in paths:
+        model = yaml.safe_load(path.read_text())
+        line = model["Lines"][0]
+        assert line["Name"] == "pipe"
+        ends = next(v for k, v in line.items() if k.startswith("Connection,"))
+        assert ends[0][0] == model["Vessels"][0]["Name"]
 
 
 def test_global_anchor(catenary):

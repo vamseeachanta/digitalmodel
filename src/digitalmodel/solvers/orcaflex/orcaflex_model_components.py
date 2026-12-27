@@ -593,10 +593,8 @@ class OrcaflexModelComponents:
         model.update({"WaveCalculationMethod": "Specified by Environment"})
 
         if self.riser_model.riser_shape == "catenary":
-            model.update(
-                self.line_items_catenary(
-                    self.fea_type, self.loading_index, self.riser_model.cfg, model
-                )
+            model = self.line_items_catenary(
+                self.fea_type, self.loading_index, self.riser_model.cfg, model
             )
             model.update({"PyModel": "(none)"})
         if self.riser_model.riser_shape == "vertical":
@@ -1347,6 +1345,8 @@ class OrcaflexModelComponents:
 
     def line_items_catenary(self, FEAType, LoadingIndex, data, model):
         vessel = data["EnvironmentLoad"][FEAType][LoadingIndex]["Vessel"]
+        vessels = getattr(self, "model2", {}).get("Vessels")
+        vessel_name = vessels[0]["Name"] if vessels else "Vessel1"
         hangoff = data["LazyWaveCatenaryDefinition"]["Hangoff"]
         dx, dy = rotate_to_global(
             (hangoff["from_midship"], hangoff["from_centerline"]), vessel["Orientation"][2]
@@ -1369,7 +1369,7 @@ class OrcaflexModelComponents:
                 {
                     "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzm, ConnectionDec, ConnectionGamma, ReleaseStage": [
                         [
-                            "Vessel1",
+                            vessel_name,
                             data["LazyWaveCatenaryDefinition"]["Hangoff"][
                                 "from_midship"
                             ],
@@ -1414,7 +1414,7 @@ class OrcaflexModelComponents:
                 {
                     "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzm, ConnectionDec, ConnectionGamma, ReleaseStage": [
                         [
-                            "Vessel1",
+                            vessel_name,
                             data["LazyWaveCatenaryDefinition"]["Hangoff"][
                                 "from_midship"
                             ],

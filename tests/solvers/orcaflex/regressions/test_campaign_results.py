@@ -178,3 +178,16 @@ def test_full_campaign_totals(campaign):
     campaign.generate_cummulative_histograms()
     assert campaign.SummaryDFAllFiles[0].Max.max() == 240
     assert campaign.all_histogram_file_dfs[2].stress.item() == (4 + 12) * 0.5 * 8766
+
+
+@pytest.mark.parametrize("requested", ["11.6", "11.6b"])
+def test_matching_build(monkeypatch, tmp_path, requested):
+    dll = tmp_path / "solver.dll"
+    dll.touch()
+    monkeypatch.delitem(sys.modules, "OrcFxAPI", raising=False)
+    monkeypatch.setattr(api, "_record", None)
+    monkeypatch.setattr(api, "installed_versions", lambda: {"11.6": str(dll)})
+    fake = SimpleNamespace(setLibPath=lambda path: None, DLLVersion=lambda: "11.6b")
+    monkeypatch.setattr(api.importlib, "import_module", lambda name: fake)
+    assert api.configure(requested)["resolved_version"] == "11.6b"
+    assert api.api() is fake
