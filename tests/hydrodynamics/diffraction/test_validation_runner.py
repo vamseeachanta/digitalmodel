@@ -229,3 +229,75 @@ def test_passivity_scaling_cases():
     zero_row[0, 1] = zero_row[1, 0] = 1e-6
     assert "zero damping" in _passivity_problem(zero_row)
     assert "scaled" in _passivity_problem(np.diag([1.0, 1, 1, 1, -1e-3, 1]))
+
+
+def _sphere_damping():
+    """Symmetrised SI damping of the WEC-Sim WAMIT hemisphere, one 6x6 per frequency.
+
+    The body origin is 2 m below the centre, so pitch radiation is 2 x surge:
+    B15 = 2 B11 and B55 = 4 B11, a rank-deficient block whose printed
+    7-digit coefficients give scaled eigenvalues down to about -1.3e-5.
+    """
+    import numpy as np
+
+    from digitalmodel.hydrodynamics.diffraction.wamit_files import (
+        read_wamit,
+        to_diffraction_results,
+    )
+
+    stem = Path(__file__).parent / "fixtures" / "wamit_wecsim_sphere" / "sphere"
+    data = read_wamit(stem, rho=1025.0, g=9.80665, length=1.0)
+    results = to_diffraction_results(data, "sphere")
+    return [(m.matrix + m.matrix.T) / 2 for m in results.damping.matrices]
+
+
+def test_genuine_wamit_damping_passes(dense_diffraction_results):
+    import numpy as np
+
+    from digitalmodel.hydrodynamics.diffraction.output_validator import _passivity_problem
+
+    sphere = _sphere_damping()
+    assert len(sphere) == 26
+    assert all(_passivity_problem(b) is None for b in sphere)
+    for target, b in zip(dense_diffraction_results.damping.matrices, sphere):
+        target.matrix = np.array(b)
+    outcome = run_validation(dense_diffraction_results, None, "case")
+    assert outcome.verdict == "PASS", outcome.issues
+    notes = outcome.report["data_integrity"]["passivity_notes"]
+    assert notes and all("within the print tolerance" in n for n in notes)
+
+
+def test_passivity_tolerance_boundary_and_domain():
+    import numpy as np
+
+    from digitalmodel.hydrodynamics.diffraction.output_validator import (
+        PASSIVITY_TOLERANCE,
+        _passivity_problem,
+    )
+
+    assert PASSIVITY_TOLERANCE == 1e-3
+    # [[1, r], [r, 1]] has lowest eigenvalue 1 - r.
+    assert _passivity_problem(np.array([[1.0, 1.0009], [1.0009, 1.0]])) is None  # -9e-4
+    assert "scaled" in _passivity_problem(np.array([[1.0, 1.0011], [1.0011, 1.0]]))  # -1.1e-3
+    tight = np.array([[1.0, 1.0001], [1.0001, 1.0]])  # -1e-4
+    assert _passivity_problem(tight) is None
+    assert "scaled" in _passivity_problem(tight, tolerance=np.float32(1e-5))
+    assert _passivity_problem(tight, tolerance=np.int32(1)) is None
+    for bad in (float("nan"), float("inf"), -1e-3, True, np.bool_(False), None,
+                np.timedelta64(1, "s"), 1e-3 + 0j, "1e-3"):
+        with pytest.raises((TypeError, ValueError)):
+            _passivity_problem(tight, tolerance=bad)
+
+
+def test_passivity_matrix_domain():
+    import numpy as np
+
+    from digitalmodel.hydrodynamics.diffraction.output_validator import _passivity_problem
+
+    assert _passivity_problem(np.eye(2, dtype=np.int32)) is None
+    for bad in (np.array([[1.0, np.nan], [np.nan, 1.0]]), np.ones((2, 3)),
+                np.eye(2, dtype=bool), np.ma.array(np.eye(2), mask=[[1, 0], [0, 0]]),
+                np.eye(2) + 0j, [["1", "0"], ["0", "1"]],
+                np.eye(2).astype("timedelta64[s]")):
+        with pytest.raises((TypeError, ValueError)):
+            _passivity_problem(bad)

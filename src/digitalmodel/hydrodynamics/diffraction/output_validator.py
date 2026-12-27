@@ -19,6 +19,7 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     validate_diffraction_results,
 )
 
+from digitalmodel.common.validate import finite_values, non_negative
 from digitalmodel.hydrodynamics.diffraction.equilibrium_checks import (
     check_cog_cob, check_mass_displacement, check_force_balance,
 )
@@ -38,31 +39,57 @@ def _rao_unit_factor(component: RAOComponent) -> Optional[float]:
     return units.get(str(component.unit).strip().lower())
 
 
-def _passivity_problem(matrix: np.ndarray) -> Optional[str]:
-    """Return why a finite square damping matrix dissipates negative power, or None.
+# Fail below -PASSIVITY_TOLERANCE on the scaled damping eigenvalue. Printed
+# solver coefficients (about 7 significant digits) and panel discretisation
+# leave a rank-deficient block slightly indefinite: the WEC-Sim WAMIT sphere
+# fixture (pitch radiation = 2 x surge) reaches -1.32e-5. 1e-3 is about 75
+# times that and still fails a coupling 0.1 % beyond Cauchy-Schwarz.
+PASSIVITY_TOLERANCE = 1e-3
 
-    Dissipated power v.T B v depends only on the symmetric part S. Its sign
-    test uses the dimensionless congruent matrix C = D^-1/2 S D^-1/2 with
+
+def _lowest_scaled_eigenvalue(matrix: np.ndarray):
+    """Return the lowest eigenvalue of the scaled symmetric part, or a reason string.
+
+    Accepted domain: a square real array of finite values (checked with
+    digitalmodel.common.validate.finite_values). Dissipated power v.T B v
+    depends only on the symmetric part S. The sign test uses the
+    dimensionless congruent matrix C = D^-1/2 S D^-1/2 with
     D = diag(|S_ii|). Congruence keeps the signs of the eigenvalues
     (Sylvester's law of inertia), and C has no units, so translational,
-    rotational and coupling terms are compared on one footing: a large
-    rotational coefficient cannot hide a negative translational block.
-    A degree of freedom with S_ii = 0 is passive only when its row of S is
-    zero, because v = t e_i + e_j gives 2 t S_ij + S_jj, negative for
-    some t when S_ij != 0.
+    rotational and coupling terms are compared on one footing. A degree of
+    freedom with S_ii = 0 is passive only when its row of S is zero,
+    because v = t e_i + e_j gives 2 t S_ij + S_jj, negative for some t when
+    S_ij != 0; that case returns a reason string. With no nonzero diagonal
+    the result is 0.0.
     """
-    sym = (matrix + matrix.T) / 2
+    values = finite_values("damping matrix", matrix)
+    if values.ndim != 2 or values.shape[0] != values.shape[1]:
+        raise ValueError(f"damping matrix must be square, got shape {values.shape}")
+    sym = (values + values.T) / 2
     diag = np.diagonal(sym)
     zero = diag == 0
     if np.any(sym[zero] != 0):
         return "Negative dissipation: coupling to a degree of freedom with zero damping"
     keep = ~zero
     if not keep.any():
-        return None
+        return 0.0
     scale = np.sqrt(np.abs(diag[keep]))
     scaled = sym[np.ix_(keep, keep)] / np.outer(scale, scale)
-    lowest = float(np.linalg.eigvalsh(scaled)[0])
-    if lowest < -1e-10:
+    return float(np.linalg.eigvalsh(scaled)[0])
+
+
+def _passivity_problem(matrix: np.ndarray, tolerance: float = PASSIVITY_TOLERANCE) -> Optional[str]:
+    """Return why a damping matrix dissipates negative power, or None.
+
+    ``matrix``: as for _lowest_scaled_eigenvalue. ``tolerance``: a finite
+    real scalar >= 0 (digitalmodel.common.validate.non_negative). The
+    matrix fails when its scaled eigenvalue is below -tolerance (strict).
+    """
+    limit = non_negative("passivity tolerance", tolerance)
+    lowest = _lowest_scaled_eigenvalue(matrix)
+    if isinstance(lowest, str):
+        return lowest
+    if lowest < -limit:
         return f"Negative dissipation: scaled damping eigenvalue {lowest:g}"
     return None
 
@@ -118,7 +145,7 @@ class OutputValidator:
 
         # Data-integrity checks (D2-01, D2-02): non-finite values, placeholder
         # coefficients and all-zero responses are blocking errors.
-        integrity_errors, provenance = self._validate_data_integrity()
+        integrity_errors, provenance, passivity_notes = self._validate_data_integrity()
 
         equilibrium_issues, not_evaluated = self._validate_equilibrium()
         equilibrium_failed = any(equilibrium_issues.values())
@@ -142,7 +169,8 @@ class OutputValidator:
             'equilibrium_checks': equilibrium_issues,
             'equilibrium_status': equilibrium_status,
             'equilibrium_not_evaluated': not_evaluated,
-            'data_integrity': {'errors': integrity_errors},
+            'data_integrity': {'errors': integrity_errors,
+                               'passivity_notes': passivity_notes},
             'coefficient_provenance': provenance,
             'overall_status': self._determine_overall_status(
                 schema_issues, physical_issues, range_issues,
@@ -188,8 +216,8 @@ class OutputValidator:
                 issues[name] = [f"Invalid evidence: {error}"]
         return issues, not_evaluated
 
-    def _validate_data_integrity(self) -> Tuple[List[str], str]:
-        """Return blocking errors and the coefficient provenance statement.
+    def _validate_data_integrity(self) -> Tuple[List[str], str, List[str]]:
+        """Return blocking errors, the coefficient provenance statement and notes.
 
         Errors (overall FAIL):
         - any non-finite RAO magnitude/phase or coefficient value (D2-01);
@@ -198,13 +226,21 @@ class OutputValidator:
         - coefficient matrices marked ``source="placeholder"`` (D2-02);
         - all-zero diagonal added mass or damping over every frequency (D2-02);
         - all six RAO components identically zero (D2-02).
+        - a damping matrix whose scaled eigenvalue is below
+          -PASSIVITY_TOLERANCE, or that couples to a zero-damping DOF.
 
         The provenance statement is ``"solver"`` when every matrix is marked
         solver output, otherwise ``"NOT_ESTABLISHED: ..."`` naming the
         sources; it is reported without changing the overall status.
+
+        A damping matrix whose scaled eigenvalue lies in
+        [-PASSIVITY_TOLERANCE, 0) is listed in the notes, not the errors:
+        that range is print rounding and discretisation of rank-deficient
+        solver blocks, not negative dissipation.
         """
         errors: List[str] = []
         not_established: List[str] = []
+        notes: List[str] = []
 
         reference = self.results.raos.surge
         for part in (self.results, self.results.raos, self.results.added_mass, self.results.damping):
@@ -266,9 +302,17 @@ class OutputValidator:
             if n_bad:
                 errors.append(f"{label}: {n_bad} non-finite coefficient values")
             elif label == "damping":
-                for i, problem in enumerate(map(_passivity_problem, stack)):
+                for i, matrix in enumerate(stack):
+                    problem = _passivity_problem(matrix)
                     if problem:
                         errors.append(f"{problem} at {matrices[i].frequency:g} rad/s")
+                        continue
+                    lowest = _lowest_scaled_eigenvalue(matrix)
+                    if lowest < 0:
+                        notes.append(
+                            f"Scaled damping eigenvalue {lowest:g} at "
+                            f"{matrices[i].frequency:g} rad/s is within the print "
+                            f"tolerance {PASSIVITY_TOLERANCE:g}; not a failure")
             diag = np.diagonal(stack, axis1=-2, axis2=-1)
             if diag.size and np.all(diag == 0.0):
                 errors.append(
@@ -276,7 +320,7 @@ class OutputValidator:
                     "frequency")
         provenance = ("NOT_ESTABLISHED: " + "; ".join(not_established)
                       if not_established else "solver")
-        return errors, provenance
+        return errors, provenance, notes
 
     def _validate_physical_validity(self) -> Dict[str, List[str]]:
         """
