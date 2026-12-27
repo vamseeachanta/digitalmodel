@@ -14,7 +14,9 @@ catalogue row equal to its extraction.
 
 Spar-buoy rows carry lumped equivalents derived from the cylinder stack:
 - displaced volume: sum of pi/4 (OD^2 - ID^2) L, the cylinder walls and caps;
-- centre of volume: volume-weighted along the stack axis from the stack base;
+- centre of volume: volume-weighted along the stack axis, the cylinders
+  listed top first, as in OrcaFlex (the last one listed sits at the stack
+  base), so the F07 top cap is at the top;
 - drag: normal area sum of OD L (the example sets
   ``NormalDragAreaCalculatedFromGeometry``), axial area sum of
   ``CylinderAxialDragArea``, each Cd area-weighted, so 0.5 rho Cd A v|v| on an
@@ -204,46 +206,115 @@ def _sea_state_or_components(wave: dict[str, Any]) -> dict[str, Any]:
 
 
 def _water_depth(env: dict[str, Any]) -> float:
+    """Water depth of a flat, level seabed, m.
+
+    Accepted domain, each value checked with ``digitalmodel.common.validate``
+    after exponent text such as ``'5e2'`` is read as a number: ``WaterDepth``
+    or else ``SeabedOriginDepth`` a finite real > 0 (``validate.positive``);
+    ``SeabedSlope``, when present, a finite real (``validate.finite``) equal
+    to 0. Python and NumPy integers and floats are accepted. Booleans, NumPy
+    booleans, masked entries, NaN, infinity, None, complex, ``timedelta``,
+    ``datetime``, ``np.timedelta64``, ``np.datetime64`` and other text are
+    refused with ``TypeError`` or ``ValueError``; a missing depth key raises
+    ``KeyError``.
+    """
     if "WaterDepth" in env:
-        return float(env["WaterDepth"])
-    if float(env.get("SeabedSlope", 0)) != 0.0:
+        return validate.positive("WaterDepth", _yaml_number(env["WaterDepth"]))
+    if "SeabedSlope" in env and validate.finite("SeabedSlope", _yaml_number(env["SeabedSlope"])) != 0.0:
         raise ValueError("extract_row reads level seabeds only")
-    return float(env["SeabedOriginDepth"])
+    return validate.positive("SeabedOriginDepth", _yaml_number(env["SeabedOriginDepth"]))
+
+
+def _coefficient_pair(name: str, values: Any) -> list[float]:
+    """Two finite non-negative coefficients (normal, axial) of one spar cylinder."""
+    if not isinstance(values, (list, tuple)) or len(values) != 2:
+        raise ValueError(f"{name} must be a list of two values (normal, axial), got {values!r}")
+    return [float(v) for v in validate.non_negative_values(name, [_yaml_number(v) for v in values])]
 
 
 def _spar_fields(buoy: dict[str, Any]) -> dict[str, Any]:
+    """Cylinder list and lumped equivalents of an OrcaFlex spar buoy (module docstring).
+
+    OrcaFlex lists spar cylinders top first: the first cylinder listed is at
+    the top of the stack and the last sits at ``StackBaseCentre``. The
+    returned ``cylinders`` keep that source order (listed top first, as in
+    OrcaFlex); the centre of volume is summed from the stack base upward,
+    over the cylinders in reverse order.
+
+    Accepted domain, each value checked with ``digitalmodel.common.validate``
+    after exponent text such as ``'1e-6'`` is read as a number:
+    ``StackBaseCentre`` three finite reals with x = y = 0
+    (``validate.finite_values``); ``Cylinders`` a non-empty list of mappings,
+    each with ``CylinderOuterDiameter`` and ``CylinderLength`` finite and > 0
+    (``validate.positive``), ``CylinderInnerDiameter`` in [0, OD]
+    (``validate.in_range``), ``CylinderAxialDragArea``,
+    ``CylinderSlamForceDataEntry`` and ``CylinderSlamForceDataExit`` finite
+    and >= 0 (``validate.non_negative``), and ``DragForceCoefficient`` and
+    ``AddedMassForceCoefficient`` two finite values >= 0
+    (``validate.non_negative_values``); the total displaced volume must be
+    > 0. Python and NumPy integers and floats are accepted. Booleans, NumPy
+    booleans, masked entries, NaN, infinity, None, complex, ``timedelta``,
+    ``datetime``, ``np.timedelta64``, ``np.datetime64`` and other text are
+    refused with ``TypeError`` or ``ValueError`` naming the cylinder (number
+    from 1, as listed) and field. When the total axial drag area is 0 the
+    axial Cd is returned as 0 (no axial drag).
+    """
     if buoy.get("NormalDragAreaCalculatedFromGeometry") not in (True, "Yes"):
         raise ValueError("extract_row reads spar buoys with normal drag area from geometry only")
-    if any(float(v) != 0.0 for v in buoy["StackBaseCentre"][:2]):
+    base = buoy.get("StackBaseCentre")
+    if not isinstance(base, (list, tuple)) or len(base) != 3:
+        raise ValueError(f"StackBaseCentre must be three values, got {base!r}")
+    base_x, base_y, base_z = (float(v) for v in validate.finite_values(
+        "StackBaseCentre", [_yaml_number(v) for v in base]))
+    if base_x != 0.0 or base_y != 0.0:
         raise ValueError("extract_row reads spar buoys with the stack on the local z axis only")
+    listed = buoy.get("Cylinders")
+    if not isinstance(listed, (list, tuple)) or not listed:
+        raise ValueError(f"a spar buoy needs a non-empty Cylinders list, got {listed!r}")
     cylinders = []
-    volume = moment = normal_area = axial_area = normal_cd_area = axial_cd_area = 0.0
-    z = float(buoy["StackBaseCentre"][2])
-    for cyl in buoy["Cylinders"]:
-        od, inner, length = (float(cyl[k]) for k in (
-            "CylinderOuterDiameter", "CylinderInnerDiameter", "CylinderLength"))
-        cd = _floats(cyl["DragForceCoefficient"])
-        axial = float(cyl["CylinderAxialDragArea"])
+    for number, cyl in enumerate(listed, start=1):
+        label = f"cylinder {number}"
+        if not isinstance(cyl, dict):
+            raise TypeError(f"{label} must be a mapping, got {cyl!r}")
+        od = validate.positive(f"{label} CylinderOuterDiameter", _yaml_number(cyl["CylinderOuterDiameter"]))
+        inner = validate.in_range(f"{label} CylinderInnerDiameter",
+                                  _yaml_number(cyl["CylinderInnerDiameter"]), 0.0, od)
+        length = validate.positive(f"{label} CylinderLength", _yaml_number(cyl["CylinderLength"]))
+        axial = validate.non_negative(f"{label} CylinderAxialDragArea", _yaml_number(cyl["CylinderAxialDragArea"]))
         cylinders.append({"outer_diameter_m": od, "inner_diameter_m": inner, "length_m": length,
-                          "axial_drag_area_m2": axial, "drag_coefficient": cd,
-                          "added_mass_coefficient": _floats(cyl["AddedMassForceCoefficient"]),
-                          "slam_coefficient_entry": float(cyl["CylinderSlamForceDataEntry"]),
-                          "slam_coefficient_exit": float(cyl["CylinderSlamForceDataExit"])})
-        part = math.pi / 4.0 * (od**2 - inner**2) * length
-        volume += part
-        moment += part * (z + length / 2.0)
-        z += length
+                          "axial_drag_area_m2": axial,
+                          "drag_coefficient": _coefficient_pair(f"{label} DragForceCoefficient",
+                                                                cyl["DragForceCoefficient"]),
+                          "added_mass_coefficient": _coefficient_pair(
+                              f"{label} AddedMassForceCoefficient", cyl["AddedMassForceCoefficient"]),
+                          **{f"slam_coefficient_{end}": validate.non_negative(
+                              f"{label} CylinderSlamForceData{end.title()}",
+                              _yaml_number(cyl[f"CylinderSlamForceData{end.title()}"]))
+                             for end in ("entry", "exit")}})
+    volume = moment = normal_area = axial_area = normal_cd_area = axial_cd_area = 0.0
+    for cyl in cylinders:
+        od, length, cd = cyl["outer_diameter_m"], cyl["length_m"], cyl["drag_coefficient"]
+        volume += math.pi / 4.0 * (od**2 - cyl["inner_diameter_m"]**2) * length
         normal_area += od * length
         normal_cd_area += cd[0] * od * length
-        axial_area += axial
-        axial_cd_area += cd[1] * axial
+        axial_area += cyl["axial_drag_area_m2"]
+        axial_cd_area += cd[1] * cyl["axial_drag_area_m2"]
+    # Listed top first: walk the stack from its base, the last cylinder listed.
+    z = base_z
+    for cyl in reversed(cylinders):
+        od, inner, length = cyl["outer_diameter_m"], cyl["inner_diameter_m"], cyl["length_m"]
+        moment += math.pi / 4.0 * (od**2 - inner**2) * length * (z + length / 2.0)
+        z += length
+    if volume <= 0.0:
+        raise ValueError("a spar buoy's displaced volume must be positive (every cylinder has ID = OD)")
+    normal_cd = normal_cd_area / normal_area
     return {
         "displaced_volume_m3": volume,
-        "height_m": z - float(buoy["StackBaseCentre"][2]),
+        "height_m": z - base_z,
         "centre_of_volume_m": [0.0, 0.0, moment / volume],
         "drag_area_m2": [normal_area, normal_area, axial_area],
-        "drag_coefficient": [normal_cd_area / normal_area, normal_cd_area / normal_area,
-                             axial_cd_area / axial_area],
+        "drag_coefficient": [normal_cd, normal_cd,
+                             axial_cd_area / axial_area if axial_area > 0.0 else 0.0],
         "added_mass_coefficient": None,
         "cylinders": cylinders,
     }
