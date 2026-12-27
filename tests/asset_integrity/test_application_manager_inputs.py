@@ -1,9 +1,13 @@
 """Synthetic input precedence and invalid inputs for the legacy FFS engine."""
 
+import datetime
 import io
+import json
+import logging
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -104,3 +108,96 @@ def test_default_file_must_be_a_path(manager, tmp_path, monkeypatch, value):
     monkeypatch.setattr(ApplicationManager, "open", open_input, raising=False)
     with pytest.raises(ValueError, match="default_yaml"):
         manager.unify_application_and_default_and_custom_yamls(None)
+
+
+@pytest.fixture
+def batch_dir(tmp_path, monkeypatch):
+    # configure() writes results and logs below the working directory.
+    monkeypatch.chdir(tmp_path)
+    root = logging.getLogger()
+    handlers = list(root.handlers)
+    yield tmp_path
+    for handler in root.handlers[len(handlers):]:
+        handler.close()
+    root.handlers[:] = handlers
+
+
+def configure_row(manager, custom_inputs, default_input_file=None):
+    return manager.configure({
+        "RunName": "case", "DefaultInputFile": default_input_file,
+        "CustomInputs": custom_inputs,
+    })
+
+
+@pytest.mark.parametrize("launcher", [False, True])
+def test_row_applies_its_embedded_defaults(manager, batch_dir, launcher):
+    if launcher:
+        path = batch_dir / "launcher.yml"
+        path.write_text("API579Parameters: {Age: 12}")
+        sys.argv.append(str(path))
+    defaults = batch_dir / "defaults.yml"
+    defaults.write_text("API579Parameters: {Age: 5}")
+    cfg = configure_row(manager, json.dumps({
+        "basename": "API579", "default_yaml": str(defaults),
+        "API579Parameters": {"RSFa": 0.85},
+    }))
+    check_life(cfg)
+    assert cfg["API579Parameters"]["RSFa"] == 0.85
+    assert cfg["Analysis"]["DefaultInputFile"] == str(defaults)
+
+
+def test_row_with_two_different_defaults_is_rejected(manager, batch_dir):
+    first, second = batch_dir / "first.yml", batch_dir / "second.yml"
+    first.write_text("API579Parameters: {Age: 5}")
+    second.write_text("API579Parameters: {Age: 20}")
+    with pytest.raises(ValueError, match="different files"):
+        configure_row(manager, json.dumps({
+            "default_yaml": str(first), "API579Parameters": {"RSFa": 0.85},
+        }), default_input_file=str(second))
+
+
+@pytest.mark.parametrize("launcher", [False, True])
+def test_row_configure_creates_its_output_folders(manager, batch_dir, launcher):
+    if launcher:
+        path = batch_dir / "launcher.yml"
+        path.write_text("API579Parameters: {Age: 12}")
+        sys.argv.append(str(path))
+    cfg = configure_row(manager, '{"API579Parameters":{"Age":5}}')
+    check_life(cfg)
+    assert Path(cfg["Analysis"]["result_folder"]).is_dir()
+    assert Path(cfg["Analysis"]["log_folder"]).is_dir()
+
+
+def test_json_row_keeps_windows_paths(manager, batch_dir):
+    cfg = configure_row(manager, json.dumps({
+        "API579Parameters": {"Age": 5},
+        "ReadingSets": [{"io": r"C:\new\survey.xlsx"}],
+    }))
+    check_life(cfg)
+    assert cfg["ReadingSets"][0]["io"] == r"C:\new\survey.xlsx"
+
+
+def test_legacy_escaped_row_still_decodes(manager, batch_dir):
+    # Older rows store YAML with literal backslash-n line breaks.
+    cfg = configure_row(manager, r"API579Parameters:\n  Age: 5\nNote: \'kept\'")
+    check_life(cfg)
+    assert cfg["Note"] == "kept"
+
+
+@pytest.mark.parametrize("text", ["NaN", "null", "0", "true", '"x"', "[]", "{}"])
+def test_json_row_that_is_not_a_mapping_is_rejected(manager, text):
+    with pytest.raises(ValueError, match="CustomInputs"):
+        manager.unify_application_and_default_and_custom_yamls({
+            "CustomInputs": text, "DefaultInputFile": None,
+        })
+
+
+@pytest.mark.parametrize("value", [float("nan"), 0, np.int32(0), True, np.bool_(True),
+                                   np.timedelta64(0, "s"), datetime.timedelta(0),
+                                   datetime.datetime(2026, 1, 1), 1j, ""])
+def test_row_default_file_must_be_a_path(manager, value):
+    with pytest.raises(ValueError, match="DefaultInputFile"):
+        manager.unify_application_and_default_and_custom_yamls({
+            "CustomInputs": '{"API579Parameters":{"Age":5}}',
+            "DefaultInputFile": value,
+        })
