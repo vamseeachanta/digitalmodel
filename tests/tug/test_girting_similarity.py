@@ -91,3 +91,35 @@ def test_deck_edge_equilibrium_has_zero_margin(scale):
     assert result.critical_towline_t == pytest.approx(100.0 * scale)
     assert result.margin_deg == pytest.approx(0.0)
     assert result.girting_safe is False
+
+
+@pytest.mark.parametrize("curve, force, edge, gz, safe", [
+    ([(0, 0), (10, .30), (30, .34)], 34.5, 20, .32, False),
+    ([(0, 0), (10, .15), (20, .30)], 24, 18, .27, True),
+])
+def test_deck_edge_between_gz_samples(curve, force, edge, gz, safe):
+    result = assess_girting(curve, force, 4, 400, edge)
+    assert result.girting_safe is safe
+    assert result.critical_towline_t == pytest.approx(100 * gz / math.cos(math.radians(edge)))
+    if safe:
+        heel = result.equilibrium_heel_deg
+        assert .015 * heel == pytest.approx(.24 * math.cos(math.radians(heel)))
+
+
+def test_unstable_upright_under_zero_load():
+    curve = [(0, 0), (5, -.02), (10, -.01), (15, .02), (20, .06)]
+    result = assess_girting(curve, 0, 4, 400, 20)
+    assert result.equilibrium_heel_deg == pytest.approx(10 + 5 / 3)
+
+
+@pytest.mark.parametrize("curve", [
+    [], [(0, 0), (10, .15), (10, .35), (20, .4)], [(0, 0), (20, math.nan)],
+])
+def test_unusable_righting_curve(curve):
+    with pytest.raises(ValueError):
+        assess_girting(curve, 25, 4, 400, 20)
+
+
+def test_boolean_lever_has_no_capacity():
+    with pytest.raises(ValueError, match="tow_point_lever_m"):
+        assess_girting([(0, 0), (10, .15), (20, .30)], 24, True, 400, 10)

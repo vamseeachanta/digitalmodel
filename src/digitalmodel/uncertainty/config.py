@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     FiniteFloat,
@@ -13,17 +14,21 @@ from pydantic import (
     model_validator,
 )
 
-from digitalmodel.uncertainty.distributions import Prior
+from digitalmodel.uncertainty.distributions import Prior, _reject_flag
 
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+_Numeric = Annotated[FiniteFloat, BeforeValidator(_reject_flag)]
+_Integer = Annotated[int, BeforeValidator(_reject_flag)]
 
 
 class DoeConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     method: Literal["lhs", "random"]
-    n_samples: int = Field(gt=0)
-    seed: int
+    n_samples: _Integer = Field(gt=0)
+    seed: _Integer
 
 
 class EvaluatorConfig(BaseModel):
@@ -31,7 +36,7 @@ class EvaluatorConfig(BaseModel):
 
     builtin: NonEmptyStr | None = None
     dotted_path: NonEmptyStr | None = None
-    constants: dict[NonEmptyStr, FiniteFloat] = Field(default_factory=dict)
+    constants: dict[NonEmptyStr, _Numeric] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _exactly_one_dispatch_path(self) -> EvaluatorConfig:
@@ -45,7 +50,7 @@ class ScreeningConfig(BaseModel):
 
     metric: NonEmptyStr
     operator: Literal["<=", "<", ">=", ">"]
-    threshold: FiniteFloat
+    threshold: _Numeric
 
 
 class OutputsConfig(BaseModel):

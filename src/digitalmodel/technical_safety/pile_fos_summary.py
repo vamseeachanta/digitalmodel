@@ -47,10 +47,11 @@ a pass.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from digitalmodel.common._screening import require_finite, require_positive
+from digitalmodel.common._screening import require_finite, require_non_negative, require_positive
 from digitalmodel.geotechnical.pile_axial_cases import TENSION_GAPS, TENSION_SOURCE
 from digitalmodel.geotechnical.pile_capacity import PileCapacityResult
 from digitalmodel.geotechnical.piles import AxialCapacityResult
@@ -109,10 +110,12 @@ def _loads(loads: Mapping[str, object] | Iterable[tuple[str, object]]) -> list[t
 
 def _capacity(pile_id: str, value: object) -> tuple[float, str]:
     if isinstance(value, PileCapacityResult):
-        return (
-            require_positive(f"capacity of {pile_id}", value.total_capacity_kn),
-            value.standard,
-        )
+        total = require_positive(f"capacity of {pile_id}", value.total_capacity_kn)
+        shaft = require_non_negative(f"shaft friction of {pile_id}", value.skin_friction_kn)
+        tip = require_non_negative(f"end bearing of {pile_id}", value.end_bearing_kn)
+        if not math.isclose(total, shaft + tip, rel_tol=1e-12):
+            raise ValueError(f"capacity of {pile_id} must equal shaft friction plus end bearing")
+        return total, value.standard
     return require_positive(f"capacity of {pile_id}", value), "caller value [kN]"
 
 

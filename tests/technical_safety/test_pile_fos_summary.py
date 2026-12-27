@@ -223,3 +223,14 @@ def test_tension_load_must_be_a_positive_magnitude(load):
     with pytest.raises(ValueError):
         summarise_pile_tension_fos({"B1": load}, {"B1": 1200.0}, required_fos=2.0,
                                    required_fos_source=SOURCE)
+
+
+@pytest.mark.parametrize("tip", [200, math.nan])
+def test_refuse_inconsistent_compression_total(tip):
+    from digitalmodel.geotechnical.pile_capacity import PileCapacityResult
+
+    # Shaft plus tip gives 1200 kN (FOS 1.2), or is unknown.
+    capacity = PileCapacityResult(1800, 1000, tip, 0.5, 25)
+    with pytest.raises(ValueError):
+        summarise_pile_fos({"A": 1000}, {"A": capacity},
+                           required_fos=1.5, required_fos_source=SOURCE)

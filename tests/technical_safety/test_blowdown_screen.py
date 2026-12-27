@@ -358,3 +358,42 @@ def test_wrong_flux_unit_refused():
         screen_time_to_rupture(
             wall(), rupture(), energy, start_delay_s=0.0, duration_s=60.0
         )
+
+
+@pytest.mark.parametrize("delay, strength", [
+    (117.9, STRENGTH), (180, [(20, 400), (320.5, 249.75)]),
+])
+def test_rupture_before_pressure_or_strength_boundary(delay, strength):
+    result = screen_time_to_rupture(
+        wall(), rupture(strength=strength), FLUX, start_delay_s=delay, duration_s=200
+    )
+    assert result.status == "rupture"
+    assert result.time_to_rupture_s == pytest.approx(300 * RHO_C_T / 1e5)
+
+
+def test_coarse_step_resolves_convective_rupture():
+    thin = wall(wall_thickness_m=0.0012, outside_diameter_m=0.0612,
+                density_kg_m3=8000, convection_coefficient_w_m2_k=200)
+    result = screen_time_to_rupture(
+        thin, rupture(), FLUX, start_delay_s=180, duration_s=60, time_step_s=60
+    )
+    # Capacity/h = 24 s. At 320 C the wall has risen 300 of 500 K.
+    assert result.time_to_rupture_s == pytest.approx(24 * math.log(2.5), rel=1e-4)
+
+
+@pytest.mark.parametrize("initial", [20.2, 19.0])
+def test_initial_strength_boundary_and_peak(initial):
+    result = screen_time_to_rupture(
+        wall(initial_temperature_c=initial), rupture(strength=[(20.2, 240), (620, 100)]),
+        FLUX, start_delay_s=180, duration_s=200,
+    )
+    assert result.peak_wall_temperature_c == pytest.approx(initial)
+    if initial == 20.2:
+        assert result.time_to_rupture_s == 0  # hoop stress 250 MPa > 240 MPa
+    else:
+        assert result.status == "strength_curve_exceeded"
+
+
+def test_positive_inventory_needs_volume():
+    with pytest.raises(ValueError, match="volume"):
+        screen_blowdown_need(need(normally_unmanned=True, hydrocarbon_volume_m3=0), criteria())

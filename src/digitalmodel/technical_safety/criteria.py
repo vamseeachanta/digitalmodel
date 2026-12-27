@@ -15,6 +15,7 @@ from typing import Annotated, Literal, Mapping
 
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     field_serializer,
@@ -23,13 +24,23 @@ from pydantic import (
 )
 import yaml
 
+from digitalmodel.common.validate import finite
 from digitalmodel.foam_system.sizing import Citation
 
 LIBRARY_PATH = (
     Path(__file__).resolve().parent / "data" / "technical_safety_criteria.yml"
 )
-Positive = Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)]
-NonNegative = Annotated[float, Field(strict=True, ge=0, allow_inf_nan=False)]
+
+
+def _quantity(value, info) -> float:
+    try:
+        return finite(info.field_name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+Positive = Annotated[float, Field(gt=0), BeforeValidator(_quantity)]
+NonNegative = Annotated[float, Field(ge=0), BeforeValidator(_quantity)]
 CriterionKey = Literal[
     "supply_vessel_collision_energy",
     "riser_collision_energy",
@@ -83,7 +94,7 @@ class _UniqueKeyLoader(yaml.SafeLoader):
 
 
 class ScreeningModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, revalidate_instances="always")
 
 
 def validate_citation(citation: Citation) -> Citation:

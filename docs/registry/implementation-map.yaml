@@ -49125,28 +49125,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py
   symbol: _validate_material_models
-  line: 374
+  line: 383
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/technical_safety/blowdown_screen.py
   symbol: RuptureResult.lumped_model_valid
-  line: 240
+  line: 246
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/technical_safety/criteria.py
   symbol: validate_citation
-  line: 89
+  line: 100
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/uncertainty/distributions.py
   symbol: Prior._validate_params
-  line: 39
+  line: 49
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -58008,7 +58008,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/uncertainty/study.py
   symbol: resolve_evaluator
-  line: 63
+  line: 64
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -61039,7 +61039,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/specialized/rigging/axial_response.py
   symbol: rigidity_from_force_strain
-  line: 93
+  line: 94
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -61809,21 +61809,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/tug/stability_girting.py
   symbol: critical_towline_force
-  line: 133
+  line: 137
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/tug/towline.py
   symbol: PadeyeForce
-  line: 255
+  line: 257
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/tug/towline.py
   symbol: bridle_forces
-  line: 265
+  line: 267
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

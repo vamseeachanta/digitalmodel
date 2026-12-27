@@ -116,8 +116,13 @@ def _sling(a):
 def _snapback(a):
     from digitalmodel.tug.towline import snapback_recoil_energy
 
+    # marine.cases.snap starts with unloaded length. The Python API takes
+    # stretched length at the applied load, with strain proportional to load.
+    strain_at_break = a["elongation_at_break_percent"] / 100
+    strain = strain_at_break * a["line_load_t"] / a["line_mbl_t"]
+    stretched = a["line_length_m"] * (1 + strain)
     return dict(stored_energy_kj=snapback_recoil_energy(
-        a["line_load_t"], a["line_length_m"], a["line_mbl_t"], a["elongation_at_break_percent"] / 100))
+        a["line_load_t"], stretched, a["line_mbl_t"], strain_at_break))
 
 
 def _drag(a):

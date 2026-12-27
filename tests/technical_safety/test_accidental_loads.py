@@ -138,3 +138,10 @@ def test_zero_speed_and_zero_added_mass(project_criteria):
 def test_overflow_refused(project_criteria):
     with pytest.raises(ValueError, match="finite"):
         screen_ship_impact(impact(speed_m_s=1e308), project_criteria())
+
+
+def test_boolean_is_not_impact_speed():
+    import numpy as np
+
+    with pytest.raises(ValueError, match="speed_m_s"):
+        impact(speed_m_s=np.bool_(False))

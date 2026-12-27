@@ -119,9 +119,9 @@ def speed_amplification_factor(
     v = float(exponent)
     if not (math.isfinite(v) and v >= 0):
         raise ValueError(f"exponent must be finite and >= 0, got {exponent!r}")
-    v = float(cap)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"cap must be finite and > 0, got {cap!r}")
+    cap = _number("cap", cap)
+    if not (math.isfinite(cap) and cap >= 1):
+        raise ValueError(f"cap must be finite and >= 1, got {cap!r}")
     if assist_speed_kn < 0 or reference_speed_kn <= 0:
         raise ValueError("invalid speeds")
     raw = (assist_speed_kn / reference_speed_kn) ** exponent
@@ -213,7 +213,7 @@ def snapback_recoil_energy(
 ) -> float:
     """Elastic energy stored in a loaded towline (snap-back energy proxy), kJ.
 
-    Models the line as a linear spring to break: stiffness k = (MBL*g)/(L*eps),
+    Models the line as a linear spring to break: stiffness k = (MBL*g)/(L0*eps),
     stored energy = 0.5 * F^2 / k, with F the load at parting. Higher values
     mean a more dangerous recoil; synthetic lines (large elongation) store more.
 
@@ -247,7 +247,9 @@ def snapback_recoil_energy(
 
     f = line_load_t * 1000.0 * GRAVITY_M_S2  # N
     mbl_n = line_mbl_t * 1000.0 * GRAVITY_M_S2  # N
-    stiffness = mbl_n / (line_length_m * elongation_at_break)  # N/m
+    # L = L0 (1 + strain), with strain proportional to the applied load.
+    original_length_m = line_length_m / (1 + elongation_at_break * (f / mbl_n))
+    stiffness = mbl_n / (original_length_m * elongation_at_break)  # N/m
     energy_j = 0.5 * f**2 / stiffness
     return energy_j / 1000.0
 

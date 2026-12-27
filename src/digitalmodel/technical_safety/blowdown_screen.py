@@ -84,6 +84,12 @@ class BlowdownNeedInputs(ScreeningModel):
     normally_unmanned: StrictBool
     initiation: Initiation
 
+    @model_validator(mode="after")
+    def check_volume(self) -> BlowdownNeedInputs:
+        if self.hydrocarbon_inventory_t > 0 and self.hydrocarbon_volume_m3 == 0:
+            raise ValueError("positive inventory requires positive hydrocarbon_volume_m3")
+        return self
+
 
 @dataclass(frozen=True)
 class BlowdownNeedResult:
@@ -244,7 +250,7 @@ class RuptureResult:
 
     @property
     def peak_wall_temperature_c(self) -> float:
-        return max(self.wall_temperature_c)
+        return max(self.wall_temperature_c, default=self.wall.initial_temperature_c)
 
 
 def _pressure(t: float, rupture: RuptureInputs, start: float) -> float:
@@ -256,7 +262,8 @@ def _pressure(t: float, rupture: RuptureInputs, start: float) -> float:
 
 def _strength(temp_c: float, rupture: RuptureInputs) -> float | None:
     xs, ys = zip(*rupture.strength_curve)
-    if temp_c < xs[0] or temp_c > xs[-1]:
+    # Converting Kelvin back to Celsius can shift an endpoint by a few ulps.
+    if temp_c < xs[0] - 1e-10 or temp_c > xs[-1] + 1e-10:
         return None
     return float(np.interp(temp_c, xs, ys))
 
@@ -270,7 +277,7 @@ def screen_time_to_rupture(
     duration_s: float,
     time_step_s: float = 1.0,
 ) -> RuptureResult:
-    """Integrate wall temperature (RK4, fixed step) and find the rupture time [s].
+    """Integrate wall temperature (RK4, bounded step) and find the rupture time [s].
 
     Time zero is detection, taken at fire start. ``incident_flux`` is a cited
     kW/m2 value, normally ``FireHeatLoadResult.criterion``. The run stops at
@@ -307,15 +314,23 @@ def screen_time_to_rupture(
         t = wall.wall_thickness_m
         return p_mpa * (wall.outside_diameter_m - t) / (2 * t)
 
+    def advance(temp: float, dt: float) -> float:
+        k1 = rate(temp)
+        k2 = rate(temp + 0.5 * dt * k1)
+        k3 = rate(temp + 0.5 * dt * k2)
+        k4 = rate(temp + dt * k3)
+        return temp + dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6
+
     times, temps, pressures, stresses, strengths = [], [], [], [], []
-    temp_k = wall.initial_temperature_c + KELVIN_OFFSET
-    n_steps = math.ceil(duration_s / time_step_s - 1e-9)
+    temp_c = wall.initial_temperature_c
+    t = 0.0
+    breaks = iter(start_delay_s + x for x, _ in rupture.depressuring_curve)
+    boundary = next(breaks)
+    step = 1
     status: RuptureStatus = "no_rupture"
     rupture_time = None
     stop = float(duration_s)
-    for i in range(n_steps + 1):
-        t = min(i * time_step_s, float(duration_s))
-        temp_c = temp_k - KELVIN_OFFSET
+    while True:
         p = _pressure(t, rupture, start_delay_s)
         strength = _strength(temp_c, rupture)
         if strength is None:
@@ -337,20 +352,39 @@ def screen_time_to_rupture(
                 frac = 1.0 if g1 == g0 else -g0 / (g1 - g0)
                 rupture_time = times[-2] + min(max(frac, 0.0), 1.0) * (t - times[-2])
             break
-        if i == n_steps:
+        if t >= duration_s:
             break
-        dt = min(time_step_s, duration_s - t)
-        k1 = rate(temp_k)
-        k2 = rate(temp_k + 0.5 * dt * k1)
-        k3 = rate(temp_k + 0.5 * dt * k2)
-        k4 = rate(temp_k + dt * k3)
-        temp_k += dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6
-        if not math.isfinite(temp_k) or temp_k <= 0:
-            raise ValueError(
-                "wall temperature integration diverged; reduce time_step_s"
-            )
+        while boundary <= t:
+            boundary = next(breaks, math.inf)
+        if t >= step * time_step_s:
+            step += 1
+        end = min(step * time_step_s, boundary, duration_s)
+        temp_k = temp_c + KELVIN_OFFSET
+        # Bound the fractional change of heating rate by the largest loss
+        # derivative along the step. The initial tangent bounds the rise.
+        dt = end - t
+        while True:
+            upper = temp_k + dt * max(0.0, rate(temp_k))
+            if dt * (h + 4 * eps * STEFAN_BOLTZMANN * upper**3) <= 0.02 * capacity:
+                break
+            dt *= 0.5
+        end = min(end, t + dt)
+        if end <= t:
+            raise ValueError("time_step_s cannot advance the integration")
+        next_c = advance(temp_k, end - t) - KELVIN_OFFSET
+        if not math.isfinite(next_c) or next_c <= -KELVIN_OFFSET:
+            raise ValueError("wall temperature integration diverged")
+        # Check every strength segment, including its last supported point,
+        # before declaring the curve exceeded on the next step.
+        knots = (x for x, _ in rupture.strength_curve
+                 if min(temp_c, next_c) < x < max(temp_c, next_c))
+        knot = (min if next_c > temp_c else max)(knots, default=None)
+        if knot is not None:
+            end = t + (end - t) * (knot - temp_c) / (next_c - temp_c)
+            next_c = knot
+        t, temp_c = end, next_c
 
-    peak_k = max(temps) + KELVIN_OFFSET if temps else temp_k
+    peak_k = max(temps, default=wall.initial_temperature_c) + KELVIN_OFFSET
     h_rad = eps * STEFAN_BOLTZMANN * (peak_k + t_sink) * (peak_k**2 + t_sink**2)
     biot = (h + h_rad) * wall.wall_thickness_m / wall.thermal_conductivity_w_m_k
     return RuptureResult(

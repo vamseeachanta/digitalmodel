@@ -122,9 +122,14 @@ def test_unknown_shackle_part_is_reported(shackles, part_number, empty_table):
         shackles.get_shackle({"subcategory": "G2100", "part_number": part_number})
 
 
-@pytest.mark.parametrize("subcategory", ["twinpathslings", "polyester_endless_round"])
-def test_known_sling_preserves_capacities_and_numeric_types(slings, subcategory):
-    record, model = slings.get_sling({"subcategory": subcategory, "part_number": 101})
+def test_polyester_has_no_twinpath_rating(slings):
+    # Mazzella, Slingmax Twin-Path Extra lists a K-Spec core.
+    with pytest.raises(ValueError, match="polyester"):
+        slings.get_sling({"subcategory": "polyester_endless_round", "part_number": 101})
+
+
+def test_known_sling_preserves_capacities_and_numeric_types(slings):
+    record, model = slings.get_sling({"subcategory": "twinpathslings", "part_number": 101})
     expected = {
         "part_number": 101,
         "wll_vertical_lb": 10000,

@@ -168,3 +168,24 @@ def test_evaluator_config_requires_exactly_one_dispatch_path(evaluator):
                 "outputs": {"primary": "y"},
             }
         )
+
+
+@pytest.mark.parametrize("field", ["threshold", "constants", "std"])
+def test_boolean_is_not_a_study_quantity(field):
+    data = _minimal_study_data()
+    if field == "std":
+        data["priors"] = [dict(name="x", dist="normal", mean=0, std=True)]
+    elif field == "constants":
+        data["evaluator"]["constants"] = {"days": True}
+    else:
+        data["outputs"]["screening"]["threshold"] = True
+    with pytest.raises(ValidationError, match=field):
+        UncertaintyStudy.model_validate(data)
+
+
+def test_uniform_scale_is_interval_width():
+    from digitalmodel.uncertainty.distributions import Prior
+
+    prior = Prior(name="p", dist="uniform", low=10, high=20)
+    assert prior.ppf(.5) == 15
+    assert "scale=high-low" in Prior.__doc__.split("uniform")[1].split("normal")[0]

@@ -12,29 +12,29 @@ The package has no built-in unit conversion.
 
 | Public symbol | Inputs and result | Source |
 | --- | --- | --- |
-| `tornado` | Sample table and response to ranked standardised regression coefficients | [src/digitalmodel/uncertainty/analytics.py:L16-L29] |
-| `spearman_ranks` | Input columns and response to rank correlations and p-values | [src/digitalmodel/uncertainty/analytics.py:L32-L40] |
-| `percentile_summary` | One column to requested percentiles in response units | [src/digitalmodel/uncertainty/analytics.py:L43-L52] |
-| `fan` | Ordered columns to percentile rows per step | [src/digitalmodel/uncertainty/analytics.py:L55-L65] |
-| `DoeConfig` | Sampling method, positive sample count and seed | [src/digitalmodel/uncertainty/config.py:L21-L26] |
-| `EvaluatorConfig` | Exactly one evaluator identifier or dotted path, plus fixed constants | [src/digitalmodel/uncertainty/config.py:L29-L40] |
-| `ScreeningConfig` | Metric, comparison operator and finite threshold | [src/digitalmodel/uncertainty/config.py:L43-L48] |
-| `OutputsConfig` | Primary response and optional screening rule | [src/digitalmodel/uncertainty/config.py:L51-L55] |
-| `UncertaintyStudy` | Priors, design, evaluator and output specifications | [src/digitalmodel/uncertainty/config.py:L58-L64] |
-| `load_study` | YAML path to validated study | [src/digitalmodel/uncertainty/config.py:L67-L71] |
-| `Prior` | Named uniform, normal, lognormal or triangular marginal | [src/digitalmodel/uncertainty/distributions.py:L13-L115] |
-| `Prior.from_dict` | Mapping to validated prior | [src/digitalmodel/uncertainty/distributions.py:L98-L99] |
-| `Prior.frozen` | Parameters to SciPy distribution | [src/digitalmodel/uncertainty/distributions.py:L101-L111] |
-| `Prior.ppf` | Quantiles to physical values | [src/digitalmodel/uncertainty/distributions.py:L113-L115] |
+| `tornado` | Sample table and response to ranked standardised regression coefficients | [src/digitalmodel/uncertainty/analytics.py:L22-L38] |
+| `spearman_ranks` | Input columns and response to rank correlations and p-values | [src/digitalmodel/uncertainty/analytics.py:L41-L52] |
+| `percentile_summary` | One column to requested percentiles in response units | [src/digitalmodel/uncertainty/analytics.py:L55-L64] |
+| `fan` | Ordered columns to percentile rows per step | [src/digitalmodel/uncertainty/analytics.py:L67-L77] |
+| `DoeConfig` | Sampling method, positive sample count and seed | [src/digitalmodel/uncertainty/config.py:L26-L31] |
+| `EvaluatorConfig` | Exactly one evaluator identifier or dotted path, plus fixed constants | [src/digitalmodel/uncertainty/config.py:L34-L45] |
+| `ScreeningConfig` | Metric, comparison operator and finite threshold | [src/digitalmodel/uncertainty/config.py:L48-L53] |
+| `OutputsConfig` | Primary response and optional screening rule | [src/digitalmodel/uncertainty/config.py:L56-L60] |
+| `UncertaintyStudy` | Priors, design, evaluator and output specifications | [src/digitalmodel/uncertainty/config.py:L63-L69] |
+| `load_study` | YAML path to validated study | [src/digitalmodel/uncertainty/config.py:L72-L76] |
+| `Prior` | Named uniform, normal, lognormal or triangular marginal | [src/digitalmodel/uncertainty/distributions.py:L23-L125] |
+| `Prior.from_dict` | Mapping to validated prior | [src/digitalmodel/uncertainty/distributions.py:L108-L109] |
+| `Prior.frozen` | Parameters to SciPy distribution | [src/digitalmodel/uncertainty/distributions.py:L111-L121] |
+| `Prior.ppf` | Quantiles to physical values | [src/digitalmodel/uncertainty/distributions.py:L123-L125] |
 | `sample_lhs` | Priors, count and seed to Latin hypercube rows | [src/digitalmodel/uncertainty/doe.py:L17-L28] |
 | `sample_random` | Priors, count and seed to random rows | [src/digitalmodel/uncertainty/doe.py:L31-L41] |
 | `Evaluator` | Single-sample evaluation protocol | [src/digitalmodel/uncertainty/evaluator.py:L11-L13] |
 | `Evaluator.run` | Named inputs to scalar output mapping | [src/digitalmodel/uncertainty/evaluator.py:L12-L13] |
-| `run_matrix` | Callable or evaluator and input table to combined rows | [src/digitalmodel/uncertainty/evaluator.py:L25-L53] |
-| `arps_decline_evaluator` | qi, decline, b and days to Arps cumulative and rate | [src/digitalmodel/uncertainty/study.py:L35-L53] |
-| `resolve_evaluator` | Study to built-in or dotted-path evaluator callable | [src/digitalmodel/uncertainty/study.py:L63-L83] |
-| `StudyResult` | Run matrix, percentiles, tornado, Spearman and screening share | [src/digitalmodel/uncertainty/study.py:L86-L94] |
-| `run_study` | Study to sampled, evaluated and summarised result | [src/digitalmodel/uncertainty/study.py:L152-L193] |
+| `run_matrix` | Callable or evaluator and input table to combined rows | [src/digitalmodel/uncertainty/evaluator.py:L58-L96] |
+| `arps_decline_evaluator` | qi, decline, b and days to Arps cumulative and rate | [src/digitalmodel/uncertainty/study.py:L36-L54] |
+| `resolve_evaluator` | Study to built-in or dotted-path evaluator callable | [src/digitalmodel/uncertainty/study.py:L64-L84] |
+| `StudyResult` | Run matrix, percentiles, tornado, Spearman and screening share | [src/digitalmodel/uncertainty/study.py:L88-L95] |
+| `run_study` | Study to sampled, evaluated and summarised result | [src/digitalmodel/uncertainty/study.py:L120-L156] |
 | `plot_tornado` | Tornado table and output name to bar figure | [src/digitalmodel/uncertainty/plots.py:L13-L24] |
 | `plot_fan` | Fan table and axis label to P10-P90 band figure | [src/digitalmodel/uncertainty/plots.py:L27-L40] |
 
@@ -44,7 +44,7 @@ Table 1. Public definitions and their implementation.
 
 `doe.py` transforms stratified quantiles through each prior or draws directly
 with column-specific seeds. The uniform scale is high minus low. Lognormal
-spread is in log space [src/digitalmodel/uncertainty/distributions.py:L101-L115].
+spread is in log space [src/digitalmodel/uncertainty/distributions.py:L111-L125].
 `analytics.py` ranks absolute least-squares coefficients after centring and
 scaling inputs and response. Spearman ranks measure monotone association.
 NumPy percentiles operate on the realised response column.
@@ -64,7 +64,8 @@ Check prior validation and unique sample names (G0), reproducible seeded rows
 
 ## 6. Known failure modes and pitfalls
 
-A constant column prevents standardisation. Collinear inputs make individual
+A constant response retains its percentiles and screening fraction.
+Regression and rank sensitivities are undefined (NaN). Collinear inputs make individual
 coefficients ambiguous. An evaluator exception stops the batch and reports
 its row. Keep output names distinct from input names and any `output_` aliases.
 

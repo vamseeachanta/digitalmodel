@@ -25,8 +25,7 @@ def _as_excel_io(data):
     return data
 
 
-# Subcategory labels that identify a (polyester round / twin-path) sling.
-SLING_SUBCATEGORIES = ["twinpathslings", "polyester_endless_round"]
+SLING_SUBCATEGORIES = ["twinpathslings"]
 # Subcategory labels that identify a Crosby shackle grade (= loaded workbooks).
 SHACKLE_SUBCATEGORIES = ["G2100", "G2110", "G2130"]
 
@@ -70,6 +69,8 @@ class Slings:
     def get_sling(self, cfg=None):
         sling = {}
         sling_model = {}
+        if cfg["subcategory"] == "polyester_endless_round":
+            raise ValueError("polyester_endless_round has no matching rating catalogue")
         if cfg["subcategory"] in SLING_SUBCATEGORIES:
             sling = self.get_twinpathslings(cfg)
             sling_model = self.get_twinpathslings_model(sling)
@@ -87,7 +88,7 @@ class Slings:
     def get_twinpathslings_model(self, sling=None):
         # Build a clean, deterministic model dict from the REAL vendor
         # columns of the twinpathslings Sheet1. There is no ``diameter``
-        # column for these polyester round slings, so we surface the rated
+        # column for these Twin-Path slings, so we surface the rated
         # capacities, width range, unit weight, and design factor that the
         # catalog actually provides. (Previously this read a non-existent
         # ``diameter`` key and then recursed into itself.)
@@ -147,11 +148,11 @@ class Shackles:
 
         cfg_G2110_data = {"io": _as_excel_io(self.G2110_datafile)}
         excel_data = read_excel.from_xlsx(cfg_G2110_data)
-        G2110_data = excel_data["Sheet1"]
+        G2110_data = excel_data["Sheet1"].rename(columns={"G-2100_stock": "part_number"})
 
         cfg_G2130_data = {"io": _as_excel_io(self.G2130_datafile)}
         excel_data = read_excel.from_xlsx(cfg_G2130_data)
-        G2130_data = excel_data["Sheet1"]
+        G2130_data = excel_data["Sheet1"].rename(columns={"wll_lb": "w_lb"})
 
         shackle_data = {"G2100": G2100_data, "G2110": G2110_data, "G2130": G2130_data}
 
