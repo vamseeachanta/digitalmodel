@@ -109,6 +109,19 @@ def test_spot_values():
         assert section["id_m"] == pytest.approx(row["riser_pipe_id_m"], rel=1e-12)
 
 
+def _four_run_sections(row):
+    """One source section per run, consistent with the edited section lengths."""
+    top, straked, flowline = row["flex_joint_section"], row["straked_section"], row["flowline_section"]
+    pipe = row["line_length_m"] - top["length_m"] - straked["length_m"] - flowline["length_m"]
+    row["source_sections"] = [
+        {"line_type": top["line_type"], "length_m": top["length_m"],
+         "target_segment_length_m": top["target_segment_length_m"]},
+        {"line_type": straked["line_type"], "length_m": straked["length_m"], "target_segment_length_m": 0.3048},
+        {"line_type": "Riser Pipe", "length_m": pipe, "target_segment_length_m": min(0.3048, pipe)},
+        {"line_type": flowline["line_type"], "length_m": flowline["length_m"], "target_segment_length_m": 0.3048},
+    ]
+
+
 def test_spar_requires_positive_riser_length_beyond_roundoff(tmp_path):
     directory = tmp_path / "catalogue"
     shutil.copytree(DIRECTORY, directory)
@@ -118,10 +131,12 @@ def test_spar_requires_positive_riser_length_beyond_roundoff(tmp_path):
     # 2990.088 - 2.7432 - 600 = 2387.3448 m, leaving no riser pipe.
     row["flowline_section"]["length_m"] = 600
     row["straked_section"]["length_m"] = 2387.3448
+    _four_run_sections(row)
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(catalogues.CatalogueValidationError, match="leave riser pipe"):
         catalogues.load_scr_configurations(directory)
     row["straked_section"]["length_m"] -= 0.001
+    _four_run_sections(row)
     path.write_text(json.dumps(data), encoding="utf-8")
     catalogues.load_scr_configurations(directory)
 
