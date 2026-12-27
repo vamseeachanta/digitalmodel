@@ -176,6 +176,13 @@ class FloaterProperties(BaseModel):
         0.0,
         description="Pitch radius of gyration about the CG, kyy = sqrt(I55/m) (m)",
     )
+    roll_radius_gyration_m: float | None = Field(
+        None,
+        description=(
+            "Roll radius of gyration about the CG, kxx = sqrt(I44/m) (m); "
+            "None means the hull is treated as symmetric (kxx = kyy)"
+        ),
+    )
 
     tendon_pretension_kN: float = Field(0.0, description="Total vertical tendon force (kN)")
     tendon_stabilised: bool = Field(
@@ -245,6 +252,7 @@ def _assemble(
     tendon_heave_period_s: float | None = None,
     tendon_pitch_stiffness: float | None = None,
     pitch_bm_m: float | None = None,
+    k_roll_horizontal_m: float | None = None,
     extra_notes: tuple[str, ...] = (),
 ) -> FloaterProperties:
     """Close the mass balance and assemble a :class:`FloaterProperties`.
@@ -301,6 +309,13 @@ def _assemble(
     i_horizontal = total_mass_t * k_horizontal_m**2
     i55_t_m2 = i_vertical + i_horizontal
     kyy_m = math.sqrt(i55_t_m2 / total_mass_t) if total_mass_t > 0 else 0.0
+    # Roll uses the same vertical term and its own in-plane spread (hull beam
+    # for a barge). Symmetric hulls pass None and keep kxx = kyy.
+    kxx_m = None
+    if k_roll_horizontal_m is not None and total_mass_t > 0:
+        kxx_m = math.sqrt(
+            (i_vertical + total_mass_t * k_roll_horizontal_m**2) / total_mass_t
+        )
 
     if tendon_pitch_stiffness is not None:
         heave_period = tendon_heave_period_s if tendon_heave_period_s else math.nan
@@ -333,6 +348,7 @@ def _assemble(
         heave_natural_period_s=heave_period,
         pitch_natural_period_s=pitch_period,
         pitch_radius_gyration_m=kyy_m,
+        roll_radius_gyration_m=kxx_m,
         tendon_pretension_kN=pretension,
         tendon_stabilised=tendon_stabilised,
         feasible=feasible,
@@ -667,7 +683,9 @@ class Barge(BaseModel):
         kb = self.draft / 2.0
         kg_hull = self.steel_vcg_frac * self.draft
         topside_cg = self.draft + topside.cg_above_waterline_m()
+        # In-plane spread: length for pitch, beam for roll (rms ~ L/sqrt(12), B/sqrt(12)).
         k_horiz = self.length / math.sqrt(12.0)
+        k_roll = self.beam / math.sqrt(12.0)
 
         return _assemble(
             archetype=FloaterArchetype.BARGE,
@@ -682,6 +700,7 @@ class Barge(BaseModel):
             kg_hull_m=kg_hull,
             topside_cg_above_keel_m=topside_cg,
             k_horizontal_m=k_horiz,
+            k_roll_horizontal_m=k_roll,
             ca_heave=self.ca_heave,
             ca_pitch=self.ca_pitch,
         )

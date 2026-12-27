@@ -7,8 +7,9 @@ tidy table with a per-variant verdict.
 
 Checks (closed-form / licence-free first tier)
 ----------------------------------------------
-1. **Stability** -- intact ``GM`` against a caller-set minimum (default 1.0 m;
-   DNV-OS-C301 (April 2011) states no GM minimum, see ``ScreeningCriteria``).
+1. **Stability** -- intact ``GM`` against a caller-set minimum (default 1.0 m,
+   an assumed screening value with no confirmed standard clause; see
+   ``ScreeningCriteria``).
 2. **Motion** -- a dynamic-amplification proxy: the rigid-body natural period vs
    the load-case peak wave period ``Tp``. A hull resonant with the sea state
    amplifies; one well separated does not.
@@ -101,10 +102,10 @@ class ScreeningCriteria(BaseModel):
 
     gm_min_m: float = Field(
         1.0,
-        description=("Minimum intact metacentric height (m). Default 1.0 m: Noble Denton "
-                     "0030/ND (Rev 6.1) 10.2.4 normally requires about 1.0 m for marine "
-                     "transportations; DNV-OS-C301 (April 2011) states no GM minimum. "
-                     "Set the floor that the governing floating-wind standard gives."),
+        description=("Minimum intact metacentric height (m). Default 1.0 m is an "
+                     "assumed screening value; no standard clause for it has been "
+                     "confirmed from an official edition. Set the floor that the "
+                     "governing floating-wind standard gives."),
     )
     daf_limit: float = Field(
         2.0, gt=1.0, description="Max acceptable dynamic-amplification factor"
@@ -183,7 +184,7 @@ def _stability_check(p: FloaterProperties, c: ScreeningCriteria) -> CheckResult:
         limit=limit,
         passed=(p.tendon_stabilised or p.GM_m > 0) and within_limit(limit, p.GM_m),
         margin=margin,
-        basis="intact GM positive without tendons and meets minimum (default 1.0 m, 0030/ND 10.2.4; DNV-OS-C301 states none)",
+        basis="intact GM positive without tendons and meets minimum (default 1.0 m, assumed)",
     )
 
 

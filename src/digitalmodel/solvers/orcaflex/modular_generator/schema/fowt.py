@@ -34,6 +34,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
+
 class _FiniteModel(BaseModel):
     """Base for every fowt model: NaN and infinity are rejected in all float
     fields, including floats nested in vectors, matrices and radiation lists,
@@ -237,6 +239,33 @@ class FowtRotorThrust(_FiniteModel):
         description="Signed shaft tilt (deg); document its basis in source_note. "
                     "No reference-design angle cap is imposed by the force rotation")
     wind_speed: float | None = Field(default=None, ge=0, description="Hub wind speed the thrust belongs to (m/s)")
+
+    @field_validator("thrust", "heading_deg", "shaft_tilt", "wind_speed", mode="before")
+    @classmethod
+    def _real_number(cls, value: object, info) -> object:
+        """Refuse a non-real scalar before pydantic reads ``True`` as 1.
+
+        ``digitalmodel.common.validate.finite`` refuses booleans, NumPy
+        booleans, NaN, infinity, None, text, complex, masked, timedelta and
+        datetime values; the field ranges then apply (heading 0 <= h < 360 deg,
+        thrust and wind speed >= 0). ``wind_speed`` alone may be None.
+        """
+        if value is None and info.field_name == "wind_speed":
+            return value
+        try:
+            return validate.finite(info.field_name, value)
+        except TypeError as exc:  # pydantic reports ValueError as ValidationError
+            raise ValueError(str(exc)) from exc
+
+    @field_validator("hub_position", mode="before")
+    @classmethod
+    def _real_vector(cls, value: object) -> object:
+        if isinstance(value, (list, tuple)):
+            try:
+                return [validate.finite("hub_position entry", v) for v in value]
+            except TypeError as exc:
+                raise ValueError(str(exc)) from exc
+        return value
 
     @field_validator("hub_position")
     @classmethod

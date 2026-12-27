@@ -203,14 +203,17 @@ def build_orcawave_spec(
 
     Inertia comes straight from :class:`FloaterProperties`: mass = moving mass,
     the CoG sits ``KG - draft`` below the still-water line, and the radii of
-    gyration use the screen's pitch radius of gyration (consistent with #1024).
+    gyration are the screen's roll and pitch radii of gyration (consistent
+    with #1024). A hull without a separate roll radius (spar, semi, TLP) uses
+    the pitch radius for roll.
     """
     grid = grid or FrequencyGrid()
     p = variant.properties
     cog_z = p.KG_m - p.draft_m  # relative to the still-water line (z = 0)
     kyy = p.pitch_radius_gyration_m
+    kxx = kyy if p.roll_radius_gyration_m is None else p.roll_radius_gyration_m
     # Yaw radius of gyration ~ horizontal extent; use kyy as a screening proxy.
-    radii = [round(kyy, 3), round(kyy, 3), round(kyy, 3)]
+    radii = [round(kxx, 3), round(kyy, 3), round(kyy, 3)]
 
     return {
         "version": "1.0",

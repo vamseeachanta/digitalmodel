@@ -59,6 +59,55 @@ def set_value(text: str, key: str, value: str) -> str:
     return _value_line(key).sub(lambda m: m.group(1) + value + m.group(3), text)
 
 
+_QUOTED = re.compile(r'"([^"\n]+)"')
+_FILE_KEY_LINE = re.compile(
+    r'^\s*(\S+)\s+(\w*(?:File|FileName|Root|Name)\w*(?:\(\d+\))?)(?=\s|$)',
+    re.MULTILINE | re.IGNORECASE)
+_MAX_SCAN_BYTES = 5_000_000
+_MAX_SCAN_DEPTH = 3
+
+
+def _referenced_files(start: Path) -> set:
+    """Return every existing file reachable from ``start`` by named paths.
+
+    A token is a reference when it is quoted or is the value of a key whose
+    name contains ``File``, ``FileName``, ``Root`` or ``Name``. OpenFAST
+    resolves a relative path from the folder of the file that names it.
+    Referenced text files up to 5 MB are scanned in turn, three levels deep,
+    so module inputs such as MoorDyn, ServoDyn or the ElastoDyn blade and
+    tower files are protected as well as the files the writer copies.
+    """
+    found = {start.resolve()}
+    frontier = [start]
+    for _ in range(_MAX_SCAN_DEPTH):
+        nxt = []
+        for path in frontier:
+            try:
+                if path.stat().st_size > _MAX_SCAN_BYTES:
+                    continue
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            tokens = set(_QUOTED.findall(text))
+            tokens.update(m.group(1).strip('"') for m in _FILE_KEY_LINE.finditer(text))
+            for token in tokens:
+                token = token.strip()
+                if not token or token.lower() in {"unused", "none", "default"}:
+                    continue
+                try:
+                    candidate = (path.parent / token)
+                    if not candidate.is_file():
+                        continue
+                    resolved = candidate.resolve()
+                except (OSError, ValueError):
+                    continue
+                if resolved not in found:
+                    found.add(resolved)
+                    nxt.append(candidate)
+        frontier = nxt
+    return found
+
+
 def write_decay_case(
     fst_path: PathLike,
     dof: str,
@@ -76,7 +125,10 @@ def write_decay_case(
     case's PotFile.  A root with an empty final name (``""``, ``"."``) or
     one that names an existing directory is refused: it would write a
     folder, not a WAMIT root, as PotFile. The ElastoDyn, HydroDyn and SeaState
-    files named by the ``.fst`` must sit in its folder.
+    files named by the ``.fst`` must sit in its folder. No output may be, or
+    link to, a file the case names (any module input such as MooringFile or
+    ServoFile, and the files those name, three levels deep); nothing is
+    written when one would.
 
     Raises:
         FileNotFoundError: the ``.fst`` or a file it names does not exist.
@@ -86,6 +138,7 @@ def write_decay_case(
             ``tmax_s``, a ``wamit_root`` that is empty, ``"."`` or an
             existing directory, a key missing or repeated in an input file, or a
             named file outside the ``.fst`` folder.
+        FileExistsError: an output path is, or links to, a file the case names.
     """
     if not isinstance(dof, str) or dof not in DECAY_DOFS:
         raise ValueError(f"dof must be one of {sorted(DECAY_DOFS)}, got {dof!r}")
@@ -136,8 +189,12 @@ def write_decay_case(
     suffix = {"EDFile": "ElastoDyn", "HydroFile": "HydroDyn", "SeaStFile": "SeaState"}
     out = folder / f"{stem}.fst"
     destinations = [out, *(folder / f"{stem}_{suffix[key]}.dat" for key in texts)]
+    protected = _referenced_files(fst)
+    protected.update(src.resolve() for src in sources)
     for destination in destinations:
-        if destination.exists() and any(destination.samefile(src) for src in sources):
+        if destination.resolve() in protected or (
+            destination.exists() and any(destination.samefile(src) for src in protected)
+        ):
             raise FileExistsError(f"decay output would replace an input: {destination}")
     for key, text in texts.items():
         name = f"{stem}_{suffix[key]}.dat"

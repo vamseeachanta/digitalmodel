@@ -193,3 +193,51 @@ def test_learning_count_is_not_boolean():
 def test_lever_value_is_not_boolean():
     with pytest.raises(ValueError):
         LeverChange(path="capex.turbine", value=np.bool_(True))
+
+
+def _one_cable_criterion():
+    from digitalmodel.floating_wind.qualification import Criterion, QualificationCriteria
+    return QualificationCriteria(criteria=[Criterion(key="cable", weight=1.0)])
+
+
+def test_edited_jip_cannot_earn_credit():
+    """One cable criterion at 0.55: a single 0.10 JIP gives 0.65, conditional."""
+    from digitalmodel.floating_wind.collaboration import (
+        CollaborationProgram, requalify_with_collaboration)
+    concept = ConceptMaturity(name="pilot", scores={"cable": 0.55})
+    jip = JointIndustryProject(name="pilot", targets=["cable"], maturity_uplift=0.10)
+    program = CollaborationProgram(jips=[jip])
+    _, after = requalify_with_collaboration(concept, program, _one_cable_criterion())
+    assert after.score == pytest.approx(0.65)
+    assert after.verdict == "conditional"
+    jip.targets.append("cable")  # mutable list edited after construction
+    with pytest.raises(ValueError, match="duplicate"):
+        JointIndustryProject.model_validate(jip)
+    # The program holds its own validated copy, so the edit does not reach it ...
+    _, after = requalify_with_collaboration(concept, program, _one_cable_criterion())
+    assert after.score == pytest.approx(0.65)
+    # ... and an edit of the program's own project is refused before scoring.
+    program.jips[0].targets.append("cable")
+    with pytest.raises(ValueError, match="duplicate"):
+        requalify_with_collaboration(concept, program, _one_cable_criterion())
+
+
+@pytest.mark.parametrize("uplift", [True, np.True_, float("nan"), None, np.timedelta64(1, "D"),
+                                    np.inf, 1.5, 0.0, -0.1, "0.1x", complex(0.1, 0)])
+def test_edited_uplift_cannot_earn_credit(uplift):
+    from digitalmodel.floating_wind.collaboration import (
+        CollaborationProgram, requalify_with_collaboration)
+    concept = ConceptMaturity(name="pilot", scores={"cable": 0.55})
+    jip = JointIndustryProject(name="pilot", targets=["cable"], maturity_uplift=0.10)
+    program = CollaborationProgram(jips=[jip])
+    with pytest.raises(ValueError):
+        program.jips[0].maturity_uplift = uplift  # assignment is validated
+    object.__setattr__(program.jips[0], "maturity_uplift", uplift)  # bypass it
+    with pytest.raises(ValueError):
+        requalify_with_collaboration(concept, program, _one_cable_criterion())
+
+
+def test_numpy_uplift_still_accepted():
+    from digitalmodel.floating_wind.collaboration import CollaborationProgram
+    jip = JointIndustryProject(name="p", targets=["cable"], maturity_uplift=np.float32(0.25))
+    assert CollaborationProgram(jips=[jip]).total_uplift() == {"cable": pytest.approx(0.25)}

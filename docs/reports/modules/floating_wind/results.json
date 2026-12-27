@@ -20,6 +20,7 @@
       "notes": [],
       "pitch_natural_period_s": 16.554097776543404,
       "pitch_radius_gyration_m": 36.95909464322662,
+      "roll_radius_gyration_m": 35.69745103197589,
       "steel_mass_t": 3000.0,
       "tendon_pretension_kN": 0.0,
       "tendon_stabilised": false,
@@ -878,7 +879,7 @@
   "screening": {
     "checks": [
       {
-        "basis": "intact GM positive without tendons and meets minimum (default 1.0 m, 0030/ND 10.2.4; DNV-OS-C301 states none)",
+        "basis": "intact GM positive without tendons and meets minimum (default 1.0 m, assumed)",
         "limit": 1.0,
         "margin": 21.065711058020455,
         "name": "stability",
@@ -931,6 +932,7 @@
       "notes": [],
       "pitch_natural_period_s": 33.32637466758027,
       "pitch_radius_gyration_m": 69.78667373802772,
+      "roll_radius_gyration_m": null,
       "steel_mass_t": 3000.0,
       "tendon_pretension_kN": 0.0,
       "tendon_stabilised": false,
@@ -949,7 +951,7 @@
   "semi": {
     "checks": [
       {
-        "basis": "intact GM positive without tendons and meets minimum (default 1.0 m, 0030/ND 10.2.4; DNV-OS-C301 states none)",
+        "basis": "intact GM positive without tendons and meets minimum (default 1.0 m, assumed)",
         "limit": 1.0,
         "margin": 2.9886687937734386,
         "name": "stability",
@@ -1001,6 +1003,7 @@
       "notes": [],
       "pitch_natural_period_s": 64.48090121743597,
       "pitch_radius_gyration_m": 54.24522788844167,
+      "roll_radius_gyration_m": null,
       "steel_mass_t": 4000.0,
       "tendon_pretension_kN": 0.0,
       "tendon_stabilised": false,
@@ -1025,6 +1028,7 @@
       "notes": [],
       "pitch_natural_period_s": 59.11327171103581,
       "pitch_radius_gyration_m": 53.227418639327034,
+      "roll_radius_gyration_m": null,
       "steel_mass_t": 4000.0,
       "tendon_pretension_kN": 0.0,
       "tendon_stabilised": false,
@@ -1206,6 +1210,7 @@
       ],
       "pitch_natural_period_s": 4.947939876795011,
       "pitch_radius_gyration_m": 68.16448194749965,
+      "roll_radius_gyration_m": null,
       "steel_mass_t": 3000.0,
       "tendon_pretension_kN": 88634.97096384555,
       "tendon_stabilised": true,

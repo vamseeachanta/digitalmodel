@@ -8,7 +8,7 @@ import math
 
 import pytest
 
-from digitalmodel.floating_wind.floaters import IEA_15MW_RNA, TLP
+from digitalmodel.floating_wind.floaters import IEA_15MW_RNA, TLP, Spar
 from digitalmodel.floating_wind.screening import (
     LoadCase,
     ScreeningCriteria,
@@ -257,3 +257,14 @@ def test_unknown_gm_cannot_dominate():
     cases[0].properties.GM_m = math.nan
     with pytest.raises(ValueError, match="GM_m"):
         pareto_front(cases, [("steel_mass_t", "min"), ("GM_m", "max")])
+
+
+def test_gm_default_is_marked_assumed_without_unconfirmed_clauses():
+    from digitalmodel.floating_wind import screening
+
+    texts = [screening.__doc__, screening.ScreeningCriteria.model_fields["gm_min_m"].description]
+    p = Spar(diameter=20.0, draft=120.0, steel_mass_t=6000.0).properties(IEA_15MW_RNA)
+    texts.append(screening._stability_check(p, screening.ScreeningCriteria()).basis)
+    for text in texts:
+        assert "0030" not in text and "C301" not in text
+    assert "assumed" in texts[1] and "assumed" in texts[2]

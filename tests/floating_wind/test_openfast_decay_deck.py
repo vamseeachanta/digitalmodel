@@ -215,3 +215,59 @@ def test_decay_destinations_cannot_replace_inputs(case, tmp_path):
     with pytest.raises(FileExistsError):
         write_decay_case(fst, "pitch", 5, tmax_s=240)
     assert {p: p.read_bytes() for p in tmp_path.iterdir()} == original
+
+
+MOORING_LINES = (
+    "            3   CompMooring     - Compute mooring system (switch)\n"
+    '"{name}"    MooringFile     - Name of file containing mooring system input parameters (quoted string)\n'
+)
+
+
+def _add_mooring(fst, name="OC4_MoorDyn.dat"):
+    fst.write_text(fst.read_text() + MOORING_LINES.format(name=name))
+
+
+def test_linked_output_cannot_replace_mooring_input(case, tmp_path):
+    fst = case()
+    _add_mooring(fst)
+    mooring = tmp_path / "OC4_MoorDyn.dat"
+    mooring.write_text("MoorDyn input\n")
+    (tmp_path / "OC4_decay_pitch_HydroDyn.dat").symlink_to(mooring)
+    original = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(FileExistsError, match="replace an input"):
+        write_decay_case(fst, "pitch", 8, tmax_s=600)
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == original
+    assert mooring.read_text() == "MoorDyn input\n"
+
+
+@pytest.mark.parametrize("output", ["OC4_decay_pitch_HydroDyn.dat", "OC4_decay_pitch.fst",
+                                    "OC4_decay_pitch_ElastoDyn.dat"])
+def test_directly_named_output_cannot_replace_input(case, tmp_path, output):
+    fst = case()
+    _add_mooring(fst, output)
+    (tmp_path / output).write_text("MoorDyn input\n")
+    original = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(FileExistsError):
+        write_decay_case(fst, "pitch", 8, tmax_s=600)
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == original
+
+
+def test_file_named_by_a_module_input_is_protected(case, tmp_path):
+    fst = case()
+    (tmp_path / "OC4_ElastoDyn.dat").write_text(
+        ED + '"OC4_decay_pitch_HydroDyn.dat"    TwrFile     - Tower file\n')
+    (tmp_path / "OC4_decay_pitch_HydroDyn.dat").write_text("tower input\n")
+    with pytest.raises(FileExistsError):
+        write_decay_case(fst, "pitch", 8, tmax_s=600)
+    assert (tmp_path / "OC4_decay_pitch_HydroDyn.dat").read_text() == "tower input\n"
+
+
+def test_unrelated_mooring_input_still_writes(case, tmp_path):
+    fst = case()
+    _add_mooring(fst)
+    (tmp_path / "OC4_MoorDyn.dat").write_text("MoorDyn input\n")
+    out = write_decay_case(fst, "pitch", 8, tmax_s=600)
+    assert read_value(out.read_text(), "MooringFile") == "OC4_MoorDyn.dat"
+    assert (tmp_path / "OC4_MoorDyn.dat").read_text() == "MoorDyn input\n"
+    # A second run may overwrite its own earlier outputs.
+    assert write_decay_case(fst, "pitch", 8, tmax_s=600) == out

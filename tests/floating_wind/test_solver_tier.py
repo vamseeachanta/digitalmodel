@@ -230,3 +230,38 @@ def test_tlp_does_not_become_catenary():
     assert inertia["mass"] == (4000 + 2280) * 1000
     with pytest.raises(ValueError, match="TLP"):
         build_orcaflex_motion_config(tlp, rao_source="result")
+
+
+def test_barge_roll_radius_uses_beam_not_length():
+    """55 x 40 x 3 m box barge: roll keeps the beam spread, pitch the length.
+
+    Both radii share the vertical term, so kxx^2 = kyy^2 - (L^2 - B^2) / 12
+    = kyy^2 - (3025 - 1600) / 12 = kyy^2 - 118.75 m^2.
+    """
+    res = screen_concept(
+        "barge",
+        dict(length=55.0, beam=40.0, draft=3.0, steel_mass_t=2100.0, block_coeff=1),
+        sweeps=[ParameterSweep(name="beam", values=[40.0])],
+        topside=IEA_15MW_RNA,
+        load_cases=[LoadCase(name="operational", hs_m=3.0, tp_s=10.0)],
+    )
+    v = res.variants[0]
+    p = v.properties
+    assert p.roll_radius_gyration_m**2 == pytest.approx(
+        p.pitch_radius_gyration_m**2 - 118.75, rel=1e-12
+    )
+    radii = build_orcawave_spec(v, mesh_file="hull.gdf")["vessel"]["inertia"][
+        "radii_of_gyration"
+    ]
+    assert radii == [55.495, 56.555, 56.555]
+    # Ixx = m kxx^2 = 6,765 t x 55.495^2 m^2, not 6,765 x 56.555^2.
+    assert p.total_mass_t * radii[0] ** 2 == pytest.approx(20_834_136.844, rel=1e-9)
+
+
+def test_symmetric_hull_roll_radius_equals_pitch():
+    v = _spar_variant()
+    assert v.properties.roll_radius_gyration_m is None
+    radii = build_orcawave_spec(v, mesh_file="hull.gdf")["vessel"]["inertia"][
+        "radii_of_gyration"
+    ]
+    assert radii[0] == radii[1] == round(v.properties.pitch_radius_gyration_m, 3)
