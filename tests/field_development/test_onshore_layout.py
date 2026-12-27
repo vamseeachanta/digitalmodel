@@ -339,3 +339,41 @@ class TestScreenLayoutApi:
         assert all(
             row["screening"]["velocity_ok"] is False for row in result["flowlines"]
         )
+
+
+def test_shared_route_refused():
+    config = load_field_config(DEMO_CONFIG)
+    config["flowlines"][0]["to"] = "W-2"
+    with pytest.raises(ValueError, match="host"):
+        build_layout(config)
+
+
+def test_grid_crossings_resolve_slope():
+    terrain = dict(kind="synthetic", nx=9, ny=2, x_min_m=0, x_max_m=100, y_min_m=0,
+                   y_max_m=10, base_elevation_m=0, amplitude_m=3, x_wavelength_m=50, y_wavelength_m=50)
+    config = _minimal_layout_config(terrain, well_xy=(100, 0))
+    del config["routing"]
+    line = build_layout(config).flowlines[0]
+    assert line.terrain_length_m == pytest.approx(8 * math.hypot(12.5, 3))
+
+
+@pytest.mark.parametrize("spacing", [0, -25, True, math.inf])
+def test_invalid_onshore_spacing(spacing):
+    config = load_field_config(DEMO_CONFIG)
+    config["routing"] = {"sample_spacing_m": spacing}
+    with pytest.raises((TypeError, ValueError), match="sample_spacing_m"):
+        build_layout(config)
+
+
+@pytest.mark.parametrize("key", ["inner_diameter_m", "rate_m3_per_day", "max_velocity_m_per_s",
+                                 "density_kg_per_m3", "viscosity_pa_s", "roughness_m"])
+def test_boolean_hydraulic_inputs(key):
+    from digitalmodel.field_development.onshore_layout import screen_flowline
+
+    config = load_field_config(DEMO_CONFIG)
+    for section in (config["flowlines"][0], config["wells"][0], config["fluid"], config["screening"]):
+        if key in section:
+            section[key] = True
+    with pytest.raises((TypeError, ValueError), match=key):
+        line = build_layout(config).flowlines[0]
+        screen_flowline(line, config["fluid"], config["screening"])

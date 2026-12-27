@@ -108,6 +108,12 @@ def intact_tension_kN(cfg: MooringConfig, met: Metocean,
 
     Returns (value_kN_or_nan, in_range, reason).
     """
+    lines = finite("n_lines", cfg.n_lines)
+    if not lines.is_integer() or lines < 2:
+        raise ValueError("n_lines must be an integer of at least two for one broken line")
+    # parametric.generate._FPSO_REF_MOORING fixes this count outside the grid axes.
+    if lines != 8:
+        return math.nan, False, f"n_lines={lines:g} outside the eight-line reference spread"
     a = _atlas(atlas_root, "fpso_mooring_full")
     p = a.predict({"Hs": met.Hs, "Tp": met.Tp, "water_depth_m": cfg.water_depth_m})
     val = p.value / 1000.0 if p.in_range else math.nan  # N -> kN
@@ -139,6 +145,7 @@ def chain_corrosion_life_factor(grade: float) -> float:
     The E301 studless curve has no such term. The mean load stays at the 20 %
     MBL reference of that curve.
     """
+    grade = finite("chain_corrosion_grade", grade)
     if not 1.0 <= grade <= 7.0:
         raise ValueError("chain corrosion grade must be between 1 and 7")
     return 10.0 ** (-CHAIN_CORROSION_LOG_A_PER_GRADE * (grade - 1.0))
@@ -151,16 +158,17 @@ def _fatigue_life_years(met: Metocean, cfg: MooringConfig,
     Fatigue is driven by the *dynamic* tension range (taken proportional to Hs),
     not the static peak -- a constant-amplitude rainflow-equivalent proxy.
     """
-    non_negative("Hs", met.Hs)
-    positive("line_area_mm2", cfg.line_area_mm2)
-    positive("annual_cycles", f.annual_cycles)
-    tension_range_kN = f.dyn_tension_per_Hs_kN * met.Hs
-    stress_range_MPa = (tension_range_kN * 1e3) / cfg.line_area_mm2  # kN->N / mm^2
+    hs = non_negative("Hs", met.Hs)
+    area = positive("line_area_mm2", cfg.line_area_mm2)
+    cycles = positive("annual_cycles", f.annual_cycles)
+    tension_range_kN = positive("dyn_tension_per_Hs_kN", f.dyn_tension_per_Hs_kN) * hs
+    stress_range_MPa = (tension_range_kN * 1e3) / area  # kN->N / mm^2
     if stress_range_MPa <= 0:
         return math.inf
-    a_d = f.sn_a_D * chain_corrosion_life_factor(f.chain_corrosion_grade)
-    n_allow = a_d * stress_range_MPa ** (-f.sn_m)
-    annual_damage = f.annual_cycles / n_allow
+    a_d = positive("sn_a_D", f.sn_a_D) * chain_corrosion_life_factor(f.chain_corrosion_grade)
+    slope = positive("sn_m", f.sn_m)
+    n_allow = a_d * stress_range_MPa ** (-slope)
+    annual_damage = cycles / n_allow
     return math.inf if annual_damage <= 0 else 1.0 / annual_damage
 
 
@@ -182,19 +190,23 @@ def _at_least_one(name: str, value: object) -> float:
     return number
 
 
-def _check_inputs(cfg: MooringConfig, f: ResilienceFactors) -> None:
+def _check_inputs(cfg: MooringConfig, f: ResilienceFactors) -> tuple[float, ResilienceFactors]:
     """Refuse inputs that would turn a utilisation or fatigue margin into a false GREEN.
 
     A non-positive or NaN MBL gives a negative or dropped utilisation, a safety
     factor or redistribution ratio below 1 relaxes the check, and a NaN or
     negative T-N parameter gives an infinite fatigue margin.
     """
-    positive("mbl_kN", cfg.mbl_kN)
+    if not isinstance(f, ResilienceFactors):
+        raise TypeError("factors must be ResilienceFactors or None")
+    mbl = positive("mbl_kN", cfg.mbl_kN)
+    values = {}
     for name in ("fos_intact", "fos_damaged", "fos_foundation", "redistribution"):
-        _at_least_one(name, getattr(f, name))
-    for name in ("design_life_years", "dyn_tension_per_Hs_kN", "sn_a_D", "sn_m"):
-        positive(name, getattr(f, name))
-    finite("chain_corrosion_grade", f.chain_corrosion_grade)
+        values[name] = _at_least_one(name, getattr(f, name))
+    for name in ("design_life_years", "dyn_tension_per_Hs_kN", "sn_a_D", "sn_m", "annual_cycles"):
+        values[name] = positive(name, getattr(f, name))
+    values["chain_corrosion_grade"] = finite("chain_corrosion_grade", f.chain_corrosion_grade)
+    return mbl, ResilienceFactors(**values)
 
 
 def assess(cfg: MooringConfig, met: Metocean,
@@ -202,12 +214,14 @@ def assess(cfg: MooringConfig, met: Metocean,
            atlas_root: Path | str | None = None) -> ResilienceResult:
     """Full resilience screening for one config + metocean case.
 
+    One broken line requires at least two lines. Only the eight-line
+    reference spread has atlas coverage. Other counts escalate.
+
     Raises ``ValueError`` or ``TypeError`` for a missing, non-finite, boolean or
     non-positive MBL, a safety factor or redistribution ratio below 1, or a
     non-positive design life, dynamic tension coefficient or T-N parameter.
     """
-    f = factors or ResilienceFactors()
-    _check_inputs(cfg, f)
+    mbl, f = _check_inputs(cfg, ResilienceFactors() if factors is None else factors)
     notes: list[str] = []
 
     t_intact, intact_ok, intact_reason = intact_tension_kN(cfg, met, atlas_root)
@@ -229,8 +243,8 @@ def assess(cfg: MooringConfig, met: Metocean,
 
     t_damaged = t_intact * f.redistribution if intact_ok else math.nan
 
-    util_intact = (f.fos_intact * t_intact / cfg.mbl_kN) if intact_ok else math.nan
-    util_damaged = (f.fos_damaged * t_damaged / cfg.mbl_kN) if intact_ok else math.nan
+    util_intact = (f.fos_intact * t_intact / mbl) if intact_ok else math.nan
+    util_damaged = (f.fos_damaged * t_damaged / mbl) if intact_ok else math.nan
     util_found = (f.fos_foundation * t_damaged / cap) if (intact_ok and cap_ok) else math.nan
 
     life = _fatigue_life_years(met, cfg, f) if intact_ok else math.nan

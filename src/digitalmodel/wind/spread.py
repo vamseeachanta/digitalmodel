@@ -38,8 +38,9 @@ from __future__ import annotations
 import math
 import statistics
 from dataclasses import dataclass, replace
-from typing import Callable, Mapping, Sequence
+from typing import Callable, Iterable, Mapping, Sequence
 
+from digitalmodel.common import validate
 from digitalmodel.wind import benchmarks as bm
 from digitalmodel.wind.averaging import ConversionModel, FroyaTypeModel, period_seconds
 from digitalmodel.wind.comparison import DesignWind, WindBasis, evaluate_basis
@@ -227,13 +228,23 @@ def crossed_build(basis_build: Callable[[bm.Element], tuple[WindBasis, float]], 
 
 
 def decompose(basis_build: Callable[[bm.Element], tuple[WindBasis, float]], design: DesignWind,
-              elements: Sequence[bm.Element]) -> tuple[float, dict[str, float], float]:
+              elements: Iterable[bm.Element]) -> tuple[float, dict[str, float], float]:
     """Force (N), step multipliers and averaging period (s) of one run.
 
     Raises if the product of the steps does not give the phase 1 runner's force.
+
+    Accepted inputs: ``design.speed`` a finite real scalar above zero; ``elements``
+    any iterable (a list, a tuple or a one-shot iterator) of elements whose
+    projected areas are finite and at least zero, at least one above zero.
+    Booleans, NaN, None, time values, complex numbers and text are refused for
+    the speed and for every area (``digitalmodel.common.validate``). The
+    elements are read once into a tuple before any check, so an iterator gives
+    the force of the same list (#8838 after-merge read).
     """
-    positive_number(design.speed, "design speed")
-    if not elements or not any(e.projected_area > 0 for e in elements):
+    validate.positive("design speed", design.speed)
+    elements = tuple(elements)
+    areas = [validate.non_negative(f"{e.name} projected area", e.projected_area) for e in elements]
+    if not any(a > 0 for a in areas):
         raise ValueError("elements must provide positive projected area")
     stages = [0.0] * (len(STEPS) + 1)
     period = math.nan
