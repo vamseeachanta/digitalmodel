@@ -75,6 +75,7 @@ import re
 from pathlib import Path
 from typing import Any, Iterable
 
+import numpy as np
 import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
@@ -98,8 +99,27 @@ _CONNECTION = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzi
 _SECTIONS = "LineType, Length, TargetSegmentLength"
 
 
+class _IncludeLoader(_UniqueSafeLoader):
+    """Keep YAML 1.1 base-60 and underscored tokens as text for validation."""
+
+
+def _include_number(loader: _IncludeLoader, node: yaml.ScalarNode) -> object:
+    token = node.value
+    if ":" in token or "_" in token:
+        return token
+    if node.tag == "tag:yaml.org,2002:int":
+        # OrcaFlex decimal lengths with leading zeros are not octal.
+        return int(token, 10) if re.fullmatch(r"[-+]?[0-9]+", token) else token
+    return loader.construct_yaml_float(node)
+
+
+_IncludeLoader.add_constructor("tag:yaml.org,2002:int", _include_number)
+_IncludeLoader.add_constructor("tag:yaml.org,2002:float", _include_number)
+
+
 def _include(source_dir: Path, name: str) -> Any:
-    return yaml.safe_load((source_dir / "includes" / name).read_text(encoding="utf-8"))
+    return yaml.load((source_dir / "includes" / name).read_text(encoding="utf-8"),
+                     Loader=_IncludeLoader)
 
 
 def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
@@ -559,21 +579,22 @@ def _seabed_tether(source_dir: Path, line: dict[str, Any]) -> dict[str, Any] | N
     if (validate.finite("tether line x", _yaml12(on_line[1])) != 0.0
             or validate.finite("tether line y", _yaml12(on_line[2])) != 0.0):
         raise ValueError("extract_row reads a tether on the line axis from End A only")
-    length = sum(validate.positive("line section length", _yaml12(s[1])) for s in line[_SECTIONS])
-    arclength = validate.in_range("tether arclength from End A", _yaml12(on_line[3]), 0.0, length)
+    length = math.fsum(validate.positive("line section length", _yaml12(s[1]))
+                       for s in line[_SECTIONS])
+    arclength = validate.in_range("tether arclength from End A", _yaml12(on_line[3]),
+                                  0.0, math.nextafter(length, math.inf))
     unstretched = validate.positive("tether UnstretchedLength",
                                     _yaml12(link.get("UnstretchedLength")))
     stiffness = validate.positive("tether Stiffness", _yaml12(link.get("Stiffness")))
-    clamps = []
-    for a in line.get(_ATTACHMENTS) or []:
-        x = validate.finite("attachment x", _yaml12(a[1]))
-        y = validate.finite("attachment y", _yaml12(a[2]))
-        z = validate.finite("attachment z", _yaml12(a[3]))
-        if a[4] == "End A" and math.isclose(z, arclength, abs_tol=1e-6):
-            clamps.append((a, x, y, z))
-    if len(clamps) != 1:
+    attachments = line.get(_ATTACHMENTS) or []
+    if len(attachments) != 1:
+        raise ValueError("extract_row needs one clump attachment on the tethered line")
+    (clamp,) = attachments
+    x = validate.finite("attachment x", _yaml12(clamp[1]))
+    y = validate.finite("attachment y", _yaml12(clamp[2]))
+    z = validate.finite("attachment z", _yaml12(clamp[3]))
+    if clamp[4] != "End A" or not math.isclose(z, arclength, abs_tol=1e-6):
         raise ValueError("extract_row needs one clump attachment at the tether arclength")
-    ((clamp, x, y, z),) = clamps
     if x != 0.0 or y != 0.0:
         raise ValueError("extract_row reads a clamp attachment at x = y = 0 only; "
                          "the bridge writes no attachment offset")
@@ -716,21 +737,90 @@ def load_flexible_rows(directory: str | Path = DATABASE_DIR, *,
     return result
 
 
-def _finite_list(values: Iterable[float], name: str, *, positive: bool) -> list[float]:
-    values = list(values)
-    if not values:
-        raise ValueError(f"{name} must not be empty")
-    for value in values:
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
-                or not math.isfinite(value) or (positive and value <= 0)):
-            raise ValueError(f"{name} must be finite" + (" and positive" if positive else ""))
-    if len(set(values)) != len(values):
-        raise ValueError(f"{name} must be unique")
-    return [float(value) for value in values]
+_WAVE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+
+
+def _offsets(values: Iterable[float]) -> list[float]:
+    """Return the offsets as floats, checked with ``validate.finite_values``."""
+    if isinstance(values, (str, bytes, bytearray, memoryview)):
+        raise ValueError("vessel_offsets_m must be a sequence of numbers, not text")
+    # A NumPy array (masked or not) goes to the check as it is, so its mask is seen.
+    array = validate.finite_values(
+        "vessel_offsets_m", values if isinstance(values, np.ndarray) else list(values))
+    if array.ndim != 1:
+        raise ValueError("vessel_offsets_m must be one-dimensional")
+    if array.size == 0:
+        raise ValueError("vessel_offsets_m must not be empty")
+    # + 0.0 turns -0.0 into 0.0, so its ID is _x0, not _xm0.
+    offsets = [float(value) + 0.0 for value in array]
+    if len(set(offsets)) != len(offsets):
+        raise ValueError("vessel_offsets_m must be unique")
+    return offsets
+
+
+def _waves(waves: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the waves with float height and period, checked with ``validate.positive``."""
+    if isinstance(waves, (str, bytes, dict)):
+        raise ValueError("waves must be a list of wave dictionaries")
+    checked = []
+    for wave in list(waves):
+        if not isinstance(wave, dict):
+            raise ValueError(f"each wave must be a dictionary, got {wave!r}")
+        missing = {"name", "height_m", "period_s"} - wave.keys()
+        if missing:
+            raise ValueError(f"wave is missing {sorted(missing)}")
+        name = wave["name"]
+        if not isinstance(name, str) or not _WAVE_NAME.fullmatch(name):
+            raise ValueError("wave name must be text of letters, digits, '_' and '-', "
+                             f"starting with a letter or digit, got {name!r}")
+        checked.append({**wave, "name": name,
+                        "height_m": validate.positive("wave height_m", wave["height_m"]),
+                        "period_s": validate.positive("wave period_s", wave["period_s"])})
+    if not checked:
+        raise ValueError("waves must not be empty")
+    names = [wave["name"] for wave in checked]
+    if len(set(names)) != len(names):
+        raise ValueError(f"wave names must be unique, got {names}")
+    return checked
 
 
 def _tag(value: float) -> str:
     return f"{value:g}".replace(".", "p").replace("-", "m")
+
+
+def _end_a_xy(end_a: dict[str, Any]) -> tuple[float, float]:
+    """Return End A's global (x, y): host position plus the rotated position on the host."""
+    x0, y0 = end_a["host_position_m"][:2]
+    dx, dy = end_a["position_on_host_m"][:2]
+    heading = math.radians(end_a["host_heading_deg"])
+    return (x0 + dx * math.cos(heading) - dy * math.sin(heading),
+            y0 + dx * math.sin(heading) + dy * math.cos(heading))
+
+
+def _anchor_xy(row: dict[str, Any]) -> tuple[float, float]:
+    """Return the global (x, y) of the line system's seabed end.
+
+    A row with a lower line (mid-water arch, spar clamp) has its upper End B
+    on a buoy, so the seabed end is the lower line's End B.
+    """
+    end = row["lower_line"]["end_b"] if "lower_line" in row else row["end_b"]
+    return end["position_m"][0], end["position_m"][1]
+
+
+def _offset_relative_to_anchor(row: dict[str, Any], end_a: dict[str, Any],
+                               offset: float) -> str:
+    if offset == 0.0:
+        return "mean"
+    ax, ay = _anchor_xy(row)
+    mean_x, mean_y = _end_a_xy(row["end_a"])
+    x, y = _end_a_xy(end_a)
+    before = math.hypot(ax - mean_x, ay - mean_y)
+    after = math.hypot(ax - x, ay - y)
+    if after < before:
+        return "near"
+    if after > before:
+        return "far"
+    return "neither: same horizontal distance to the anchor"
 
 
 def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
@@ -738,15 +828,37 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
     """Expand rows x regular waves x mean vessel offsets into neutral case specs.
 
     ``waves`` items: ``name``, ``height_m``, ``period_s`` (Dean stream, in the
-    row's wave direction). A vessel offset moves the host along global x
-    (positive away from the touchdown when the anchor lies at larger x).
+    row's wave direction). A vessel offset is added to the host's global x.
+    A positive offset therefore moves the host toward the anchor (a near
+    offset) when the anchor lies at larger x than End A, as in the A01
+    catenary, lazy-wave and steep-wave rows, and away from it (a far offset)
+    when the anchor lies at smaller x, as in the A02 lazy-S row. Each case's
+    ``load_case["offset_relative_to_anchor"]`` says which: ``"near"`` or
+    ``"far"`` when the horizontal End A to anchor distance falls or grows,
+    ``"mean"`` at offset 0. The anchor is the seabed end of the line system:
+    End B, or the lower line's End B when the row has a lower line.
+
+    Accepted domain (checked with ``digitalmodel.common.validate``):
+
+    - ``rows``: rows returned by ``load_flexible_rows``; ``[]`` gives ``[]``.
+    - ``waves``: a non-empty list of dictionaries. ``height_m`` and
+      ``period_s`` are finite real scalars above zero (``validate.positive``;
+      Python or NumPy integers and floats). ``name`` is text of letters,
+      digits, ``_`` and ``-`` that starts with a letter or digit, and the
+      names are unique.
+    - ``vessel_offsets_m``: a non-empty, one-dimensional sequence of finite
+      real numbers in metres (``validate.finite_values``), with no two equal;
+      ``-0.0`` is read as ``0.0``.
+
+    Booleans, NumPy booleans, masked entries, NaN, infinity, ``None``,
+    timedelta, datetime, complex values and text are refused with
+    ``TypeError`` or ``ValueError``, as is a missing wave key. A case list
+    with two equal case IDs (for example offsets that agree to 6 significant
+    figures, which the ID tag cannot tell apart) is refused, because each
+    case ID names one output folder.
     """
-    offsets = _finite_list(vessel_offsets_m, "vessel_offsets_m", positive=False)
-    if not waves:
-        raise ValueError("waves must not be empty")
-    for wave in waves:
-        _finite_list([wave["height_m"]], "wave height_m", positive=True)
-        _finite_list([wave["period_s"]], "wave period_s", positive=True)
+    offsets = _offsets(vessel_offsets_m)
+    waves = _waves(waves)
     cases = []
     for row in rows:
         env = row["source_environment"]
@@ -798,6 +910,8 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
                     "soil": {**row["seabed"]},
                     "load_case": {"type": "regular_wave", "wave": wave["name"],
                                   "vessel_offset_m": offset,
+                                  "offset_relative_to_anchor":
+                                      _offset_relative_to_anchor(row, end_a, offset),
                                   "offset_source": ("cited: row layout" if offset == 0.0
                                                     else "parametric input")},
                     "criteria": criteria,
@@ -805,6 +919,10 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
                                 "source_dir": row["source_dir"], "line_name": row["line_name"],
                                 "gaps": list(row["gaps"])},
                 })
+    ids = [case["case_id"] for case in cases]
+    if len(set(ids)) != len(ids):
+        repeated = sorted({case_id for case_id in ids if ids.count(case_id) > 1})
+        raise ValueError(f"case IDs must be unique, got repeats {repeated}")
     return cases
 
 

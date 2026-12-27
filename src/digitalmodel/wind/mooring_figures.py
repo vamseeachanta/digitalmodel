@@ -11,6 +11,13 @@ from __future__ import annotations
 import math
 from html import escape
 
+from digitalmodel.common import validate
+from digitalmodel.wind.mooring import KNOT
+from digitalmodel.wind.sources import positive_number
+
+#: Both knot definitions of the package: exact (benchmarks.KNOT) and rounded (mooring.KNOT).
+KNOTS = (1852.0 / 3600.0, KNOT)
+
 INK, MUTED, GRID = "#1b1b1b", "#5a5a5a", "#d9dee5"
 PERIOD_COLOURS = {"1 h": "#0072B2", "10 min": "#009E73", "1 min": "#CC79A7", "30 s": "#D55E00", "3 s": "#E69F00"}
 RECORD = "#56B4E9"
@@ -20,10 +27,21 @@ GROUP_NAMES = {"reference": "Reference: hourly mean", "mooring": "Mooring codes"
                "component": "Component action", "onshore": "Onshore speed step"}
 STEP_COLOURS = {"base": "#0072B2", "averaging": "#56B4E9", "factor": "#D55E00"}
 LOWER, HIGHER = "#0072B2", "#D55E00"
-SHORT_CAUSES = {"BS 6349-1 (2000)": "0.85 factor on the 3 s gust", "API RP 2SK (2005) Method 1": "1 min mean, not 30 s",
-                "PIANC WG 153B (2022), 60 s": "1 min mean, not 30 s", "PIANC WG 153B (2022), 30 s": "same period",
-                "OCIMF MEG4 (2018)": "governing", "UFC (2016), non hurricane": "UFC gust ratio",
-                "UFC (2016), hurricane": "hurricane gust ratio"}
+
+
+def force_basis(row):
+    return f"density {row['rho']:g} kg/m3, A = {row['area_m2']:g} m2, Cf = {row['cf']:g}"
+
+
+def spread_cause(row, governing):
+    if row["code"] == governing:
+        return "governing"
+    if row["code"].startswith("UFC"):
+        return "hurricane gust ratio" if row["code"].endswith(", hurricane") else "UFC gust ratio"
+    if row["code_factor"] != 1:
+        return f"{math.sqrt(row['code_factor']):g} factor on the {row['period_s']:g} s gust"
+    return f"{row['period_s']:g} s mean"
+
 
 _STYLE = ("<style>text{font:13px sans-serif;fill:#1b1b1b}.t{font-size:15px;font-weight:600}"
           ".s{font-size:11.5px;fill:#5a5a5a}.b{font-weight:600}"
@@ -100,7 +118,7 @@ def chart(rows, waterfall=False):
     ys = [top + i*row_h + gap*sum(1 for k in starts if k <= i) + extra*sum(reduced[:i]) for i in range(len(rows))]
     bottom = ys[-1] + row_h + (extra if reduced[-1] else 0)
     height = bottom + 70
-    out = _open("forces", 1160, height, title + "; density 1.225 kg/m3, A = 1 m2, Cf = 1")
+    out = _open("forces", 1160, height, title + "; " + force_basis(rows[0]))
     for tick in range(0, 1000, 100):
         x = x0 + tick*scale
         if tick*scale <= 600:
@@ -153,9 +171,9 @@ def chart(rows, waterfall=False):
 
 def time_trace(speed, rows, dt=0.5, zoom=(900.0, 1400.0)):
     """One simulated hour: the record, and the largest mean on each averaging period."""
+    dt = positive_number(dt, "dt")
     out = _open("trace", 1160, 760, "One hour of the same storm: what each averaging period means (m/s at 10 m)")
-    out.append(_text(15, 46, "Synthetic record: NPD (Froya) spectrum about the hourly mean, seed 0, 0.5 s steps. "
-                     "Simulated, not measured.", "s"))
+    out.append(_text(15, 46, f"Synthetic record from the NPD (Froya) spectrum about the hourly mean, {dt:g} s steps.", "s"))
     lo, hi = 10.0, 38.0
     by = {r["period"]: r for r in rows}
 
@@ -185,7 +203,7 @@ def time_trace(speed, rows, dt=0.5, zoom=(900.0, 1400.0)):
         tops.append(f"{sx(t):.1f},{sy(float(chunk.max())):.1f}")
         bots.append(f"{sx(t):.1f},{sy(float(chunk.min())):.1f}")
     out.append(f'<polygon points="{" ".join(tops + bots[::-1])}" fill="{_tint(RECORD, 0.55)}" stroke="{RECORD}" '
-               f'stroke-width="0.6"><title>Record, 0.5 s samples: {float(speed.min()):.1f} to {float(speed.max()):.1f} m/s</title></polygon>')
+               f'stroke-width="0.6"><title>Record, {dt:g} s samples: {float(speed.min()):.1f} to {float(speed.max()):.1f} m/s</title></polygon>')
     z0, z1 = zoom
     out.append(f'<rect x="{sx(z0):.1f}" y="70" width="{sx(z1)-sx(z0):.1f}" height="230" fill="none" stroke="{INK}" '
                f'stroke-width="1" stroke-dasharray="4 3"/>')
@@ -200,21 +218,23 @@ def time_trace(speed, rows, dt=0.5, zoom=(900.0, 1400.0)):
     out.append(_text(970, yb+4, f"largest 10 min {by['10 min']['record_m_s']:.1f}", "b"))
     out.append(_text(970, 120, "Record", "b"))
     out.append(_text(970, 136, "(band: min to max", "s"))
-    out.append(_text(970, 150, "in each 6 s)", "s"))
+    out.append(_text(970, 150, f"in each {per*dt:g} s)", "s"))
 
     # Panel B: the zoom, every sample, the running 30 s mean and the largest means.
     sx, sy, parts = panel(z0, z1, 380, 680)
     out += parts
-    i0, i1 = int(z0/dt), int(z1/dt)
+    i0, i1 = max(0, math.ceil(z0/dt)), min(n - 1, int(z1/dt))
     points = " ".join(f"{sx(k*dt):.1f},{sy(float(speed[k])):.1f}" for k in range(i0, i1+1))
-    out.append(f'<polyline points="{points}" fill="none" stroke="{RECORD}" stroke-width="1.2"><title>Record, 0.5 s samples</title></polyline>')
-    count = int(30/dt)
+    out.append(f'<polyline points="{points}" fill="none" stroke="{RECORD}" stroke-width="1.2"><title>Record, {dt:g} s samples</title></polyline>')
+    count = round(30/dt)
+    if count < 1 or not math.isclose(count * dt, 30):
+        raise ValueError("dt must divide the 30 s window")
     cumulative = [0.0]
     for v in speed:
         cumulative.append(cumulative[-1] + float(v))
     running = []
     for k in range(i0, i1+1, 4):
-        a, b = k - count//2, k + count//2
+        a, b = k - count//2, k + (count+1)//2
         if a >= 0 and b <= n:
             running.append(f"{sx(k*dt):.1f},{sy((cumulative[b]-cumulative[a])/count):.1f}")
     out.append(f'<polyline points="{" ".join(running)}" fill="none" stroke="{PERIOD_COLOURS["30 s"]}" stroke-width="1.4" '
@@ -225,13 +245,14 @@ def time_trace(speed, rows, dt=0.5, zoom=(900.0, 1400.0)):
         a, b = max(r["start_s"], z0), min(r["end_s"], z1)
         y = sy(r["record_m_s"])
         colour = PERIOD_COLOURS[key]
-        out.append(f'<line x1="{sx(a):.1f}" x2="{sx(b):.1f}" y1="{y:.1f}" y2="{y:.1f}" stroke="{colour}" stroke-width="5">'
-                   f'<title>Largest {key} mean: {r["record_m_s"]:.2f} m/s over {r["start_s"]:g} to {r["end_s"]:g} s; '
-                   f'formula {r["formula_m_s"]:.2f} m/s</title></line>')
-        if r["end_s"] - r["start_s"] < 200:
-            for t in (r["start_s"], r["end_s"]):
-                out.append(_vline(sx(t), y-7, y+7, colour, 2))
-            out.append(_text(sx(a), y-10, key, "b h"))
+        if a < b:
+            out.append(f'<line x1="{sx(a):.1f}" x2="{sx(b):.1f}" y1="{y:.1f}" y2="{y:.1f}" stroke="{colour}" stroke-width="5">'
+                       f'<title>Largest {key} mean: {r["record_m_s"]:.2f} m/s over {r["start_s"]:g} to {r["end_s"]:g} s; '
+                       f'formula {r["formula_m_s"]:.2f} m/s</title></line>')
+            if r["end_s"] - r["start_s"] < 200:
+                for t in (a, b):
+                    out.append(_vline(sx(t), y-7, y+7, colour, 2))
+                out.append(_text(sx(a), y-10, key, "b h"))
         labels.append((key, y))
         # Formula value on the right edge, in the same hue.
         fy = sy(r["formula_m_s"])
@@ -253,8 +274,27 @@ def time_trace(speed, rows, dt=0.5, zoom=(900.0, 1400.0)):
     return "\n".join(out)
 
 
-def mixup_figure(cases, speed_kn=60, dt=0.5, window=(900.0, 1500.0)):
-    """The same number read on two periods, drawn as the two storms it implies."""
+def mixup_figure(cases, speed_kn=None, dt=0.5, window=(900.0, 1500.0)):
+    """The same number read on two periods, drawn as the two storms it implies.
+
+    Accepted inputs (``digitalmodel.common.validate``): ``dt`` and, if given,
+    ``speed_kn`` finite real scalars above zero; booleans, NaN, None, time
+    values, complex numbers and text are refused. ``speed_kn`` must give the
+    quoted speed of ``cases`` in either knot of the package, the exact
+    1852/3600 m/s (``benchmarks.KNOT``) or the rounded 0.514444 m/s
+    (``mooring.KNOT``), within a relative 1e-9. The two differ by 8.6e-7, so
+    a single tolerance would have to admit a wrong speed of that size.
+    """
+    dt = validate.positive("dt", dt)
+    quoted = validate.positive("quoted speed", cases[1]["U0_m_s"])
+    if speed_kn is None:
+        label = f"{quoted / KNOT:g}"
+    else:
+        speed_kn = validate.positive("speed_kn", speed_kn)
+        if not any(math.isclose(speed_kn * knot, quoted, rel_tol=1e-9) for knot in KNOTS):
+            raise ValueError("speed_kn disagrees with the quoted speed")
+        label = f"{speed_kn:g}"
+    speed_kn = label
     out = _open("mixup", 1160, 500, f"{speed_kn} kn read as a 30 s mean and as a one-hour mean: two different storms (m/s at 10 m)")
     out.append(_text(15, 46, "Synthetic records: NPD (Froya) spectrum, seed 0 for both, so the gusts line up. Simulated, not measured.", "s"))
     left, right, top, bottom, lo, hi = 70, 880, 70, 430, 10.0, 50.0
@@ -266,13 +306,12 @@ def mixup_figure(cases, speed_kn=60, dt=0.5, window=(900.0, 1500.0)):
     for t in range(int(t0), int(t1)+1, 100):
         out.append(_vline(sx(t), top, bottom))
         out.append(_text(sx(t), bottom+16, f"{t} s", "s", "middle"))
-    quoted = speed_kn*0.514444
     colours = {"30 s": LOWER, "1 h": HIGHER}
     names = {"30 s": f"A: {speed_kn} kn is the 30 s mean", "1 h": f"B: {speed_kn} kn is the hourly mean"}
     for case in cases:
         c = colours[case["quoted_as"]]
         s = case["series"]
-        pts = " ".join(f"{sx(k*dt):.1f},{sy(float(s[k])):.1f}" for k in range(int(t0/dt), int(t1/dt)+1, 2))
+        pts = " ".join(f"{sx(k*dt):.1f},{sy(float(s[k])):.1f}" for k in range(max(0, math.ceil(t0/dt)), min(len(s), int(t1/dt)+1), 2))
         out.append(f'<polyline points="{pts}" fill="none" stroke="{c}" stroke-width="1.1" opacity="0.75">'
                    f'<title>{names[case["quoted_as"]]}: hourly mean {case["U0_m_s"]:.2f} m/s</title></polyline>')
         out.append(_hline(left, right, sy(case["U0_m_s"]), c, 2, "8 4"))
@@ -295,8 +334,8 @@ def mixup_figure(cases, speed_kn=60, dt=0.5, window=(900.0, 1500.0)):
     out.append(_text(890, 386, f"B: {b['F30_N']:.1f} N = {b['ratio']:.2f} x A", "b"))
     out.append(_text(890, 408, "Reading B's number as A's", "s"))
     out.append(_text(890, 422, f"understates the force by {b['ratio']:.2f}.", "s"))
-    out.append(_text(70, 470, "Dashed: each storm's hourly mean. Thick bar: the record's largest 30 s mean. "
-                     "B's hourly mean sits on the quoted value; A's gusts only reach it.", "s"))
+    out.append(_text(70, 470, "Dashed lines show hourly means. Thick bars show the largest simulated 30 s means. "
+                     "The quote is A's formula 30 s mean. Its instantaneous gusts can exceed it.", "s"))
     out.append('<text x="22" y="250" class="s" transform="rotate(-90 22 250)" text-anchor="middle">Wind speed at 10 m (m/s)</text>')
     out.append("</svg>")
     return "\n".join(out)
@@ -335,10 +374,6 @@ def ratio_chart(rows):
     return "\n".join(out)
 
 
-def _ramp(i: int) -> str:
-    return ("#9cc9ea", "#3c88c6", "#0b4f8a")[i]
-
-
 def period_chart(model, asce_curve, ufc, older_api, speeds_kn=(20, 60, 100), knot=0.514444):
     """Speed ratio against averaging period; every curve drawn to one hour meets 1 there.
 
@@ -361,19 +396,26 @@ def period_chart(model, asce_curve, ufc, older_api, speeds_kn=(20, 60, 100), kno
         out.append(_text(lx(t), bottom+18, f"{t} s", "s", "middle"))
     labels = []
     grid = [3*(1200**(k/60)) for k in range(61)]
+    speeds_kn = [positive_number(kn, "speed_kn") for kn in speeds_kn]
+    if not speeds_kn:
+        raise ValueError("speeds_kn must include at least one speed")
+    knot = positive_number(knot, "knot")
     for i, kn in enumerate(speeds_kn):
+        colour = _tint("#0b4f8a", 0.4 + 0.6*i/max(1, len(speeds_kn)-1))
         u0 = kn*knot
         pts = " ".join(f"{lx(t):.1f},{y(model.speed(u0, t, 10)/u0):.1f}" for t in grid)
-        out.append(f'<polyline points="{pts}" fill="none" stroke="{_ramp(i)}" stroke-width="2.5">'
-                   f'<title>Offshore formula at {kn} kn hourly mean: {model.speed(u0, 3, 10)/u0:.3f} at 3 s</title></polyline>')
-        labels.append((y(model.speed(u0, 3, 10)/u0), f"Offshore formula, {kn} kn hourly: {model.speed(u0, 3, 10)/u0:.3f}", _ramp(i)))
+        out.append(f'<polyline points="{pts}" fill="none" stroke="{colour}" stroke-width="2.5">'
+                   f'<title>Offshore formula at {kn:g} kn hourly mean: {model.speed(u0, 3, 10)/u0:.3f} at 3 s</title></polyline>')
+        labels.append((y(model.speed(u0, 3, 10)/u0), f"Offshore formula, {kn:g} kn hourly: {model.speed(u0, 3, 10)/u0:.3f}", colour))
     series = [("UFC (2016), hurricane", ufc["hurricane"], "#CC79A7"),
               ("UFC (2016), non hurricane", ufc["non_hurricane"], "#D55E00"),
               ("ASCE 7-02 curve", asce_curve, "#009E73"),
               ("Older API gust factor (to 60 s)", older_api, "#E69F00")]
     for name, points, c in series:
         pts = " ".join(f"{lx(t):.1f},{y(r):.1f}" for t, r in points)
-        out.append(f'<polyline points="{pts}" fill="none" stroke="{c}" stroke-width="2" stroke-dasharray="6 3"/>')
+        # Sparse UFC readings do not establish values between ordinates.
+        if not name.startswith("UFC"):
+            out.append(f'<polyline points="{pts}" fill="none" stroke="{c}" stroke-width="2" stroke-dasharray="6 3"/>')
         for t, r in points:
             out.append(f'<circle cx="{lx(t):.1f}" cy="{y(r):.1f}" r="4.5" fill="{c}" stroke="#fff" stroke-width="2">'
                        f'<title>{name}, {t:g} s: {r:.3f}</title></circle>')
@@ -382,9 +424,10 @@ def period_chart(model, asce_curve, ufc, older_api, speeds_kn=(20, 60, 100), kno
     for (v, text, c), ly in zip(labels, ys):
         out.append(f'<path d="M{left-6} {v:.1f} L{left-20} {ly:.1f} H{left-26}" fill="none" stroke="{c}" stroke-width="1.2"/>')
         out.append(_text(left-30, ly+4, text, "", "end"))
-    out.append(_text(left, 490, "Averaging period t, log scale. Solid: ISO, API, DNV formula, which grows with the hourly mean speed "
-                     "(blue, light to dark: 20, 60, 100 kn).", "s"))
-    out.append(_text(left, 506, "Dashed with dots: tabulated curves, one ratio at every speed. Values at 3 s at the left.", "s"))
+    speeds = ", ".join(f"{kn:g}" for kn in speeds_kn)
+    out.append(_text(left, 490, f"Log time axis. ISO, API and DNV formula in blue, light to dark at {speeds} kn.", "s"))
+    out.append(_text(left, 506, "UFC dots show individual readings without interpolation. Dashed curves show ASCE "
+                     "and older API values. The labels give the 3 s ratios.", "s"))
     out.append("</svg>")
     return "\n".join(out)
 
@@ -453,7 +496,9 @@ def spread_chart(rows, governing="OCIMF MEG4 (2018)"):
     base = next(r["F_N"] for r in rows if r["code"] == governing)
     rows = [r for r in rows if r["group"] == "mooring"]
     out = _open("spread", 1160, 140 + len(rows)*40, f"Steady force of each mooring code against {governing}, same storm")
-    mid, scale, top = 600, 9.0, 80
+    # Keep nondefault comparisons clear of the force and cause columns.
+    span = max(abs(r["F_N"]/base - 1) * 100 for r in rows)
+    mid, scale, top = 600, min(9.0, 270 / max(span, 1)), 80
     for pct in range(-15, 35, 5):
         out.append(_vline(mid + pct*scale, top-10, top + len(rows)*40 - 6, INK if pct == 0 else GRID, 1.5 if pct == 0 else 1))
         out.append(_text(mid + pct*scale, top + len(rows)*40 + 10, f"{pct:+d} %" if pct else "0", "s", "middle"))
@@ -464,10 +509,10 @@ def spread_chart(rows, governing="OCIMF MEG4 (2018)"):
         pct = (r["F_N"]/base - 1)*100
         out.append(_text(15, y+15, f"{r['code']}", "b" if r["code"] == governing else ""))
         out.append(_text(330, y+15, f"{r['F_N']:.1f} N", "s"))
-        out.append(_text(930, y+15, SHORT_CAUSES.get(r["code"], ""), "s"))
+        out.append(_text(930, y+15, spread_cause(r, governing), "s"))
         if abs(pct) < 0.05:
             out.append(f'<path d="M{mid} {y+1} l8 9 l-8 9 l-8 -9 z" fill="{INK}"><title>{r["code"]}: {r["F_N"]:.1f} N, 0 %</title></path>')
-            out.append(_text(mid + 14, y+15, "0 %" + (" (governing)" if r["code"] == governing else " (same period)"), "b"))
+            out.append(_text(mid + 14, y+15, "0 %" + (" (governing)" if r["code"] == governing else " (same force)"), "b"))
             continue
         colour = LOWER if pct < 0 else HIGHER
         x = mid + min(pct, 0)*scale
@@ -475,8 +520,8 @@ def spread_chart(rows, governing="OCIMF MEG4 (2018)"):
         tx = mid + pct*scale + (8 if pct > 0 else -8)
         out.append(_text(tx, y+16, f"{pct:+.1f} %", "b", "start" if pct > 0 else "end"))
     out.append(_text(930, top-16, "Cause", "s b"))
-    out.append(_text(15, 124 + len(rows)*40, "Common density 1.225 kg/m3, A = 1 m2, Cf = 1. Blue: lower than the governing code; "
-                     "vermillion: higher. The table below the figure gives the cause of each gap.", "s"))
+    out.append(_text(15, 124 + len(rows)*40, f"Common {force_basis(rows[0])}. Blue indicates a lower force than the governing code. "
+                     "Vermillion indicates a higher force.", "s"))
     out.append("</svg>")
     return "\n".join(out)
 

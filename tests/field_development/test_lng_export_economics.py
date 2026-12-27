@@ -141,3 +141,160 @@ def test_breakeven_fee_repays_capital_exactly():
 
 def test_json_output_has_no_infinities():
     assert ee._finite({"a": [math.inf, 1.0]}) == {"a": [None, 1.0]}
+
+
+def test_published_end_of_period_payment():
+    # NumPy Financial v1.0.0, pmt, Examples. One unit per payment period,
+    # so the fee is the magnitude of the published monthly payment.
+    # https://github.com/numpy/numpy-financial/blob/v1.0.0/numpy_financial/_financial.py
+    fee = ee.breakeven_fee_usd_per_mmbtu(
+        capex_usd=200_000, contracted_mmbtu_per_year=1, fixed_opex_usd_per_year=0,
+        rate=0.075 / 12, years=180,
+    )
+    assert fee == pytest.approx(1854.0247200054619, rel=1e-12)
+
+
+def test_decimal_payback_at_expiry():
+    # Synthetic contract, in millions of USD: 5 × 2.76 × 3 = 41.4.
+    p = ee.payback(
+        capex_usd=s(41.4e6), contracted_mmbtu_per_year=5e6, fixed_fee_usd_per_mmbtu=s(2.76),
+        fixed_opex_usd_per_year=0, discount_rate=s(0.08), years=3,
+    )
+    assert p.simple_years == 3
+    assert p.discounted_years == math.inf
+    assert ee.discounted_payback_years(
+        capex_usd=p.capex_usd, annual_cash_usd=p.annual_cash_usd, rate=0, horizon=3,
+    ) == 3
+
+
+@pytest.mark.parametrize("rate", [0.08, 0.10, 0.25])
+def test_breakeven_fee_recovers_at_contract_expiry(rate):
+    # End-of-period annuity: the 20 discounted net receipts sum to capital.
+    fee = ee.breakeven_fee_usd_per_mmbtu(
+        capex_usd=12e9, contracted_mmbtu_per_year=500e6, fixed_opex_usd_per_year=250e6,
+        rate=rate, years=20,
+    )
+    contract = dict(capex_usd=s(12e9), contracted_mmbtu_per_year=500e6,
+                    fixed_opex_usd_per_year=250e6, discount_rate=s(rate), years=20)
+    assert ee.payback(fixed_fee_usd_per_mmbtu=s(fee), **contract).discounted_years == 20
+    # A shortfall beyond the 1e-9 relative tolerance still misses the term.
+    short = ee.payback(fixed_fee_usd_per_mmbtu=s(fee * (1 - 2e-9)), **contract)
+    assert short.discounted_years == math.inf
+
+
+def test_discounted_payback_still_interpolates_after_a_near_miss_before_expiry():
+    # At 25%, year one pays 80 and year two pays 64. The balance needs part of year two.
+    years = ee.discounted_payback_years(
+        capex_usd=80 + 4e-8, annual_cash_usd=100, rate=0.25, horizon=2,
+    )
+    assert years == pytest.approx(1 + 4e-8 / 64, rel=1e-14)
+
+
+def test_payback_at_and_beyond_term():
+    # 100 + 100 undiscounted, or 80 + 64 at 25%.
+    for rate, limit in [(0, 200), (0.25, 144)]:
+        case = dict(annual_cash_usd=100, rate=rate, horizon=2)
+        assert ee.discounted_payback_years(capex_usd=limit, **case) == 2
+        assert ee.discounted_payback_years(capex_usd=limit + 1, **case) == math.inf
+    p = ee.payback(capex_usd=s(201), contracted_mmbtu_per_year=50, fixed_fee_usd_per_mmbtu=s(2),
+                   fixed_opex_usd_per_year=0, discount_rate=s(0.25), years=2)
+    assert p.simple_years == p.discounted_years == math.inf
+    assert p.cumulative_cash_usd_bn[-1] == pytest.approx(-1e-9)
+
+
+@pytest.mark.parametrize("bad", [None, True, False, "1", math.nan, math.inf, -math.inf, 1j])
+def test_invalid_numbers_are_named(bad):
+    with pytest.raises(ValueError, match="annual_cash_usd"):
+        ee.simple_payback_years(capex_usd=100, annual_cash_usd=bad)
+    with pytest.raises(ValueError, match="rate"):
+        ee.discounted_payback_years(capex_usd=100, annual_cash_usd=20, rate=bad)
+    with pytest.raises(ValueError, match="annual_mmbtu"):
+        ee.operating_cost(henry_hub_usd_per_mmbtu=s(4), fuel_share_of_feed=s(0.2),
+                          om_usd_per_mmbtu=s(1), annual_mmbtu=bad)
+    with pytest.raises(ValueError, match="loaded_mmbtu"):
+        ee.shipping_cost_per_mmbtu(loaded_mmbtu=bad, charter_usd_per_day=s(1), one_way_days=s(1),
+                                    boil_off_per_day=s(0.01), port_and_canal_usd=0, fob_usd_per_mmbtu=1)
+    with pytest.raises(ValueError, match="capacity_mtpa"):
+        ee.annual_output_mmbtu(capacity_mtpa=bad, mmbtu_per_tonne=s(50), utilisation=s(1))
+
+
+@pytest.mark.parametrize("bad", [0, -1, 2.1, 10_001, None, True, "2", math.nan, math.inf])
+def test_term_must_be_whole_and_bounded(bad):
+    with pytest.raises(ValueError, match="years"):
+        ee.breakeven_fee_usd_per_mmbtu(capex_usd=100, contracted_mmbtu_per_year=1,
+                                        fixed_opex_usd_per_year=0, rate=0, years=bad)
+    with pytest.raises(ValueError, match="horizon"):
+        ee.discounted_payback_years(capex_usd=100, annual_cash_usd=20, rate=0, horizon=bad)
+
+
+def test_cited_boolean_and_partial_grid_inputs_refused():
+    # Simulate an invalid legacy record now rejected at Cited construction.
+    fill = s(1)
+    object.__setattr__(fill, "value", True)
+    with pytest.raises(ValueError, match="fill"):
+        ee.cargo_mmbtu(cargo_m3=s(1), fill=fill, lng_density_kg_m3=s(500), mmbtu_per_tonne=s(50))
+    with pytest.raises(ValueError, match="grid_power_usd_per_mwh"):
+        ee.operating_cost(henry_hub_usd_per_mmbtu=s(4), fuel_share_of_feed=s(0.2),
+                          om_usd_per_mmbtu=s(1), annual_mmbtu=100, grid_kwh_per_tonne=s(300))
+
+
+@pytest.mark.parametrize("key,bad", [
+    ("contracted_share", 1.01), ("contract_years", 2.5), ("contract_years", 0),
+    ("fuel_share_of_feed", 1), ("discount_rate", 1), ("capacity_mtpa", None),
+    ("capacity_mtpa", True), ("capacity_mtpa", "10"), ("capacity_mtpa", math.nan),
+])
+def test_bad_plant_fields_refused(key, bad):
+    inputs = json.loads((DATA / "lng_export_inputs.json").read_text(encoding="utf-8"))
+    inputs["plant"][key]["value"] = bad
+    with pytest.raises(ValueError, match=key):
+        ee.run_inputs(inputs)
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("value", True), ("value", "2"), ("value", None), ("value", math.nan),
+    ("source", None), ("source", False), ("source", "  "),
+])
+def test_fee_case_requires_number_and_citation(field, bad):
+    inputs = json.loads((DATA / "lng_export_inputs.json").read_text(encoding="utf-8"))
+    inputs["fee_cases"][0][field] = bad
+    with pytest.raises(ValueError, match="fee_cases"):
+        ee.run_inputs(inputs)
+
+
+def test_missing_port_cost_has_no_margin_and_short_term_has_no_recovery(tmp_path, capsys):
+    inputs = json.loads((DATA / "lng_export_inputs.json").read_text(encoding="utf-8"))
+    inputs["plant"]["contract_years"] = {"value": 1, "source": "assumed"}
+    inputs["routes"][0].pop("port_and_canal_usd")
+    path, out = tmp_path / "input.json", tmp_path / "out.json"
+    path.write_text(json.dumps(inputs), encoding="utf-8")
+    assert ee.main([str(path), "--out", str(out)]) == 0
+    result = json.loads(out.read_text(encoding="utf-8"))
+    assert result["routes"][0]["margin_usd_per_mmbtu"] is None
+    assert result["payback"][0]["discounted_years"] is None
+    assert len(result["payback"][0]["cumulative_cash_usd_bn"]) == 2
+    output = capsys.readouterr().out
+    assert "NOT_EVALUATED" in output and "no recovery in term" in output
+
+
+def test_grid_drive_from_cited_inputs():
+    inputs = json.loads((DATA / "lng_export_inputs.json").read_text(encoding="utf-8"))
+    inputs["plant"]["grid_kwh_per_tonne"] = {"value": 300, "source": "assumed"}
+    with pytest.raises(ValueError, match="grid_power_usd_per_mwh"):
+        ee.run_inputs(inputs)
+    inputs["prices"]["grid_power_usd_per_mwh"] = {"value": 50, "source": "assumed"}
+    inputs["plant"]["mmbtu_per_tonne"] = {"value": 50, "source": "assumed"}
+    # 0.3 MWh/t at 50 USD/MWh, spread over 50 MMBtu/t.
+    assert ee.run_inputs(inputs)["operating_cost"]["power_usd_per_mmbtu"] == pytest.approx(0.3)
+
+
+def test_explicit_null_port_is_invalid():
+    inputs = json.loads((DATA / "lng_export_inputs.json").read_text(encoding="utf-8"))
+    inputs["routes"][0]["port_and_canal_usd"] = None
+    with pytest.raises(ValueError, match="port_and_canal_usd"):
+        ee.run_inputs(inputs)
+
+
+def test_unrepresentable_delivery_refused():
+    with pytest.raises(ValueError, match="delivered_mmbtu"):
+        ee.shipping_cost_per_mmbtu(loaded_mmbtu=2e6, charter_usd_per_day=s(1), one_way_days=s(2000),
+                                    boil_off_per_day=s(0.5), port_and_canal_usd=0, fob_usd_per_mmbtu=7)
