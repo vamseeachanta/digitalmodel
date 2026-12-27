@@ -130,6 +130,8 @@ class TankerSizeClass:
         kinds: Iterable[str] = KINDS,
         include_assumed: bool = False,
     ) -> bool:
+        if not isinstance(include_assumed, bool):
+            raise ValueError("include_assumed must be boolean")
         kinds = tuple(kinds)
         for q in self.dwt_t:
             if q.kind not in kinds:
@@ -321,6 +323,11 @@ def parse_tanker_size_classes(payload: Mapping[str, Any]) -> TankerSizeClassData
     missing_units = [u for u in _REQUIRED_UNITS if not units.get(u)]
     if missing_units:
         raise ValueError(f"meta.units missing entries for {missing_units}")
+    for field_name in _REQUIRED_UNITS:
+        expected = field_name.rsplit("_", 1)[1]
+        # Packaged units may include a parenthesized description.
+        if not isinstance(units[field_name], str) or units[field_name].partition("(")[0].strip() != expected:
+            raise ValueError(f"meta.units.{field_name} must be {expected}")
     schemes = meta.get("schemes", {})
     if not isinstance(schemes, Mapping):
         raise ValueError("meta.schemes: expected a mapping")

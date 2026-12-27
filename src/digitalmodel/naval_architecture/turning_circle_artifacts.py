@@ -96,25 +96,32 @@ def write_turning_circle_results(
     _validate_formats(table_formats, SUPPORTED_TABLE_FORMATS, "table")
     _validate_formats(chart_formats, SUPPORTED_CHART_FORMATS, "chart")
 
+    metadata = result.get("metadata", {})
+    sidecar_names = metadata.get("sidecars", {})
+    provenance_path = output_path / sidecar_names.get("provenance", "turning_circle_provenance.json")
+    manifest_path = output_path / sidecar_names.get("artifact_manifest", "artifact_manifest.json")
+    paths = [provenance_path, manifest_path]
+    if "csv" in table_formats:
+        paths.extend(output_path / f"turning_circle_{key}.csv" for key in ("time_history", "metrics"))
+    if "json" in table_formats:
+        paths.append(output_path / "turning_circle_results.json")
+    charts = metadata.get("required_charts") or REQUIRED_CHARTS
+    paths.extend(output_path / f"{chart}.{fmt}" for chart in charts for fmt in chart_formats)
+    if len({path.resolve() for path in paths}) != len(paths):
+        raise ValueError("turning circle output paths collide")
+
     manifest: dict[str, Any] = {"tables": {}, "charts": {}, "sidecars": {}}
     if "csv" in table_formats:
         manifest["tables"].update(_write_csv_tables(result, output_path))
     if "json" in table_formats:
         manifest["tables"]["json"] = _write_json_table(result, output_path)
 
-    sidecar_names = result.get("metadata", {}).get("sidecars", {})
-    provenance_path = output_path / sidecar_names.get(
-        "provenance", "turning_circle_provenance.json"
-    )
     provenance_path.write_text(
         json.dumps(result["provenance"], indent=2), encoding="utf-8"
     )
     manifest["sidecars"]["provenance"] = provenance_path
 
     manifest["charts"] = write_turning_circle_charts(result, output_path, chart_formats)
-    manifest_path = output_path / sidecar_names.get(
-        "artifact_manifest", "artifact_manifest.json"
-    )
     manifest["sidecars"]["artifact_manifest"] = manifest_path
     manifest_path.write_text(
         json.dumps(_stringify(manifest), indent=2), encoding="utf-8"

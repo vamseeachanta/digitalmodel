@@ -246,3 +246,59 @@ def test_heading_crossing_metrics_use_interpolation():
     assert 0.0 < metric_time < 180.0
     assert math.isfinite(result["metrics"]["advance_m"])
     assert math.isfinite(result["metrics"]["transfer_m"])
+
+
+def test_fractional_duration_terminates(monkeypatch):
+    from digitalmodel.naval_architecture import turning_circle as tc
+
+    original = tc._history_row
+    previous = -1
+
+    def check_progress(*args):
+        nonlocal previous
+        row = original(*args)
+        assert row["time_s"] > previous
+        previous = row["time_s"]
+        return row
+
+    monkeypatch.setattr(tc, "_history_row", check_progress)
+    r = tc.simulate_nomoto_turning_circle(**dict(BASE_CASE, duration_s=1000/3))
+    assert len(r["time_history"]) == 335
+    assert r["time_history"][-1]["time_s"] == 1000/3
+
+
+def test_coarse_turning_output_resolves_crossings():
+    from digitalmodel.naval_architecture.turning_circle import simulate_nomoto_turning_circle
+
+    r = simulate_nomoto_turning_circle(**dict(BASE_CASE, speed_m_s=5, rudder_angle_deg=30, dt_s=10))
+    assert len(r["time_history"]) == 25
+    # Simpson integration at psi = pi/50 * (t - 20 * (1 - exp(-t/20))).
+    for key, expected in zip(("advance_m", "transfer_m", "tactical_diameter_m"),
+                             (156.833, 105.915, 192.078)):
+        assert r["metrics"][key] == pytest.approx(expected, abs=.002)
+
+
+@pytest.mark.parametrize("field", ["speeds", "rudder_angles_deg"])
+def test_scalar_turning_sweep(field):
+    from digitalmodel.naval_architecture import turning_circle as tc
+
+    raw = tc.load_packaged_turning_circle_yaml().raw
+    if field == "speeds":
+        raw["sweep"][field]["values"] = "12"
+    else:
+        raw["sweep"][field] = "30"
+    with pytest.raises(ValueError, match=field):
+        tc.validate_turning_circle_input(raw)
+
+
+def test_turning_sidecar_collision_preserves_files(tmp_path):
+    from digitalmodel.naval_architecture import turning_circle as tc
+
+    r = tc.run_turning_circle_sweep(tc.load_packaged_turning_circle_yaml())
+    name = "turning_circle_results.json"
+    (tmp_path / name).write_text("prior")
+    r["metadata"]["sidecars"]["artifact_manifest"] = "./" + name
+    with pytest.raises(ValueError, match="collid"):
+        tc.write_turning_circle_results(r, tmp_path, ("json",), ())
+    assert (tmp_path / name).read_text() == "prior"
+    assert list(tmp_path.iterdir()) == [tmp_path / name]

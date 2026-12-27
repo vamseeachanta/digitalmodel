@@ -442,3 +442,88 @@ def test_module_lookup():
 
     assert find_module("SWBS weight roll-up") == "weight_control"
     assert find_module("weight control register") == "weight_control"
+
+
+def _weight_sheet(path, *rows):
+    from openpyxl import Workbook
+
+    book = Workbook()
+    book.active.title = "register"
+    for row in rows:
+        book.active.append(row)
+    book.save(path)
+    book.close()
+
+
+_COLUMNS = ["item_id", "group_code", "mass_t", "vcg_m", "lcg_m", "tcg_m"]
+_ITEM = ["1", "164", 100, 4, 0, 0]
+
+
+def test_uncached_weight_formulas(tmp_path):
+    path = tmp_path / "register.xlsx"
+    _weight_sheet(path, _COLUMNS, _ITEM, ["=2", "=164", "=50", "=10", "=0", "=0"])
+    with pytest.raises(ValueError, match="formula"):
+        read_register_xlsx(path, "SWBS")
+
+
+@pytest.mark.parametrize("ext", ["csv", "xlsx"])
+def test_duplicate_weight_headers(ext, tmp_path):
+    path = tmp_path / f"register.{ext}"
+    rows = [_COLUMNS + ["mass_t"], _ITEM + [10]]
+    if ext == "csv":
+        path.write_text("\n".join(",".join(map(str, row)) for row in rows))
+        read = read_register_csv
+    else:
+        _weight_sheet(path, *rows)
+        read = read_register_xlsx
+    with pytest.raises(ValueError, match="mass_t"):
+        read(path, "SWBS")
+
+
+def test_removal_needs_boolean():
+    with pytest.raises(ValueError, match="removed"):
+        RegisterItem("2", "", "164", 50, 10, 0, removed="false")
+
+
+def test_lightship_margin_flag_needs_boolean():
+    r = rollup(_register_abc(), POLICY)
+    with pytest.raises(ValueError, match="include_margins"):
+        compare_lightship(r, ShipCondition(115, 4, 0), include_margins="false")
+
+
+def test_missing_weight_ids():
+    from digitalmodel.naval_architecture.weight_control import register_from_rows
+
+    with pytest.raises(ValueError, match="item_id"):
+        register_from_rows([dict(zip(_COLUMNS, [math.nan, *_ITEM[1:]]))], "SWBS")
+    with pytest.raises(ValueError, match="item_id"):
+        RegisterItem(None, "", "164", 100, 4, 0)
+
+
+def test_weight_boolean_measurements(tmp_path):
+    path = tmp_path / "register.xlsx"
+    _weight_sheet(path, _COLUMNS, [*_ITEM[:3], False, 0, 0])
+    with pytest.raises(ValueError, match="vcg_m"):
+        read_register_xlsx(path, "SWBS")
+    with pytest.raises(ValueError, match="mass_t"):
+        RegisterItem("1", "", "164", True, 4, 0)
+
+
+def test_duplicate_margin_status():
+    raw = {s.value: dict(weight_fraction=.15, vcg_allowance_m=0) for s in WeightStatus}
+    raw["Estimated"] = dict(weight_fraction=0, vcg_allowance_m=0)
+    with pytest.raises(ValueError, match="estimated"):
+        MarginPolicy.from_mapping(raw)
+    with pytest.raises(ValueError, match="estimated"):
+        MarginPolicy({**POLICY.margins, "Estimated": StatusMargin()})
+
+
+def test_growth_from_empty_revision():
+    reg = WeightRegister("SWBS", (
+        RegisterItem("1", "", "164", 100, 4, 0),
+        RegisterItem("1", "", "164", 0, 0, 0, revision="B", removed=True),
+        RegisterItem("2", "", "164", 60, 4, 0, revision="C"),
+    ))
+    last = growth_history(reg, POLICY)[-1]
+    assert last.delta_mass_t == 60
+    assert last.delta_margined_t == pytest.approx(66)

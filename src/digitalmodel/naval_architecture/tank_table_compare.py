@@ -32,7 +32,7 @@ Method
    * pass 1, one to one: every centroid component within ``tolerance_m`` and the gross volume
      within ``volume_tolerance`` of side A's, ``|B - A| / A``;
    * pass 2, groups: one tank on one side against two to ``max_group`` tanks on the other.
-     The group's centroid is the volume-weighted mean of its members and its volume, weight
+     The group's centroid is the gross-volume-weighted mean of its members and its volume, weight
      and free-surface moment are their sums; the same centroid test and the same A-relative
      volume test apply whichever side holds the group;
    * pass 3, one to one on centroid only, every tolerance times ``loose_factor``: these are
@@ -141,6 +141,7 @@ class TableFrame:
     """Origin and sign convention of one table, and the basis of its volume column.
 
     ``origin_m`` is the position of the table's zero in the common frame (x, y, z), and
+    both transverse origins must be on the centreline.
     ``signs`` is +1 or -1 per axis: ``common = origin + sign * table_value``.
     """
 
@@ -152,6 +153,8 @@ class TableFrame:
         origin = tuple(_finite(v, f"origin_m[{i}]") for i, v in enumerate(self.origin_m))
         if len(origin) != 3:
             raise ValueError(f"origin_m needs 3 values (x, y, z), got {len(origin)}")
+        if origin[1] != 0:
+            raise ValueError("transverse origin must be on the centreline")
         signs = tuple(self.signs)
         if len(signs) != 3 or any(s not in (1, -1) for s in signs):
             raise ValueError(f"signs must be three values of +1 or -1, got {self.signs!r}")
@@ -417,14 +420,28 @@ def _cell(value: Any) -> Optional[float]:
     return value if math.isfinite(value) else None
 
 
+def _check_columns(columns):
+    seen = set()
+    for name in columns:
+        if name in seen:
+            raise ValueError(f"duplicate column {name!r}")
+        seen.add(name)
+
+
 def _records(table: Any) -> list:
     if isinstance(table, (str, Path)):
         with Path(table).open(newline="", encoding="utf-8-sig") as fh:
-            return [dict(r) for r in csv.DictReader(fh)]
+            reader = csv.DictReader(fh)
+            _check_columns(reader.fieldnames or [])
+            return list(reader)
     if hasattr(table, "to_dict") and hasattr(table, "columns"):       # pandas DataFrame
+        _check_columns(table.columns)
         return table.to_dict(orient="records")
     if isinstance(table, Mapping):
         keys = list(table)
+        for k in keys:
+            if isinstance(table[k], (str, bytes, bytearray)):
+                raise ValueError(f"column {k} needs a sequence of cells")
         lengths = {len(table[k]) for k in keys}
         if len(lengths) > 1:
             raise ValueError(f"columns of the table have different lengths: {sorted(lengths)}")
@@ -450,8 +467,11 @@ def load_tank_table(table: Any, frame: Optional[TableFrame] = None, *, label: st
     """
     frame = frame or TableFrame()
     rename = dict(column_map or {})
-    records = [{rename.get(str(k).strip(), str(k).strip()): v for k, v in r.items()}
-               for r in _records(table)]
+    records = []
+    for row in _records(table):
+        columns = [rename.get(str(k).strip(), str(k).strip()).strip() for k in row]
+        _check_columns(columns)
+        records.append(dict(zip(columns, row.values())))
     if not records:
         raise ValueError(f"table {label} has no rows")
     present = set().union(*(r.keys() for r in records))
@@ -496,10 +516,13 @@ def load_tank_table(table: Any, frame: Optional[TableFrame] = None, *, label: st
             rejected.append(RejectedRow(label, name, f"gross volume {volume!r} / {perm!r} "
                                         "overflows; it is not a finite number"))
             continue
+        fsm = _cell(r.get("fsm_tm"))
+        if fsm is not None and fsm < 0:
+            raise ValueError(f"table {label} row {index + 1}: fsm_tm must be nonnegative")
         compartments.append(Compartment(
             names=(name,), volume_m3=volume, gross_volume_m3=gross, permeability=perm,
             spgr=spgr, weight_t=_cell(r.get("weight_t")),
-            centroid_m=frame.to_common(*centroid), fsm_tm=_cell(r.get("fsm_tm")),
+            centroid_m=frame.to_common(*centroid), fsm_tm=fsm,
         ))
     return compartments, rejected
 
@@ -526,7 +549,7 @@ def _group(members: Sequence[Compartment]) -> Compartment:
         return members[0]
     gross = sum(m.gross_volume_m3 for m in members)
     volume = sum(m.volume_m3 for m in members)
-    centroid = tuple(sum(m.volume_m3 * m.centroid_m[i] for m in members) / volume
+    centroid = tuple(sum(m.gross_volume_m3 * m.centroid_m[i] for m in members) / gross
                      for i in range(3))
     perms = [m.permeability for m in members]
     perm = None if any(p is None for p in perms) else (

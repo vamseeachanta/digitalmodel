@@ -132,8 +132,8 @@ def tonnage(
             cargo_volume_m3,
             moulded_draught_m,
             moulded_depth_m,
-            passengers_in_cabins_up_to_8_berths,
-            passengers_other,
+            int(passengers_in_cabins_up_to_8_berths),
+            int(passengers_other),
         )
     except (OverflowError, ZeroDivisionError) as error:
         raise ValueError("tonnage inputs exceed the supported numeric range") from error

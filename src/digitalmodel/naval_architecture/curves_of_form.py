@@ -18,7 +18,7 @@ from .integration import simpsons_first_rule
 def displacement_at_draft(vessel: str, draft_ft: float) -> float:
     """Interpolate displacement from curves of form at given draft.
 
-    For vessels with tabular curves of form data (e.g. DDG-51), performs
+    For vessels with tabular curves of form data, performs
     linear interpolation. For registered fleet vessels without tabular data,
     estimates using the block coefficient method: Cb is held at its design
     value, on LOA, at every draft.
@@ -39,6 +39,8 @@ def displacement_at_draft(vessel: str, draft_ft: float) -> float:
         disps = cof["displacement_lt"]
         return _interpolate(drafts, disps, draft_ft)
 
+    if vessel == "DDG-51":
+        raise NotImplementedError("DDG-51 displacement at draft is not established")
     ship = get_ship(vessel)
     if ship is not None:
         hydro = estimate_vessel_hydrostatics(ship)

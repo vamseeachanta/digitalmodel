@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Any, Mapping, Optional
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite
 from digitalmodel.drilling_riser.heave_response import RiserTravelInput, riser_travel
 from digitalmodel.marine_ops.marine_engineering.mooring_analysis.spread_mooring_screen import (
     screen as mooring_screen,
@@ -137,6 +138,13 @@ def validate(inputs: Mapping) -> None:
     _require(inputs["sea_state"], SEA_STATE_REQUIRED, "sea_state")
     _require(inputs["criteria"], CRITERIA_REQUIRED, "criteria")
     _require(inputs["mooring"], MOORING_REQUIRED, "mooring")
+    try:
+        finite("hs_m", inputs["sea_state"]["hs_m"])
+        for key in ("mooring_sf_intact_min", "mooring_sf_line_lost_min"):
+            if finite(key, inputs["criteria"][key]) < 1:
+                raise ValueError(f"{key} must be at least 1")
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     if inputs["hull"].get("compartments") and inputs["criteria"].get("flooded_heel_max_deg") is None:
         raise ValueError("criteria: missing input flooded_heel_max_deg (compartments are listed)")
 
@@ -178,7 +186,7 @@ def _stability_inputs(inputs: Mapping, mooring: dict) -> tuple[dict, dict]:
     hull = copy.deepcopy(dict(inputs["hull"]))
     riser = inputs["riser"]
     draft = float(hull["draft_m"])
-    fairleads = {line["name"]: line["fairlead"] for line in inputs["mooring"]["lines"]}
+    fairleads = {str(line["name"]): line["fairlead"] for line in inputs["mooring"]["lines"]}
     weight = float(hull["weight_t"])
     moments = weight * float(hull["kg_m"])  # vertical moment about the keel
     long_moments = weight * float(hull.get("lcg_m") or 0.0)  # longitudinal, about the centre
@@ -434,6 +442,8 @@ def _varied(inputs: Mapping, name: str, factor: float) -> dict:
         data["hull"]["draft_m"] = new
         # The fairleads and the tensioner are fixed on the hull: they sink with the draft.
         for line in data["mooring"]["lines"]:
+            if not isinstance(line.get("fairlead"), (list, tuple)) or len(line["fairlead"]) != 3:
+                raise ValueError("fairlead requires three coordinates")
             line["fairlead"] = [line["fairlead"][0], line["fairlead"][1],
                                 float(line["fairlead"][2]) - (new - old)]
         data["riser"]["tensioner_elevation_m"] = float(data["riser"]["tensioner_elevation_m"]) - (new - old)

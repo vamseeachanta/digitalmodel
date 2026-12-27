@@ -530,3 +530,19 @@ def test_real_hull_condition_matrix_is_physically_sane():
     assert deep.lwl_m > shallow.lwl_m
     assert deep.displaced_volume_m3 > shallow.displaced_volume_m3
     assert deep.draft_aft_m > deep.draft_fwd_m
+
+
+def test_tumblehome_waterline_excludes_keel():
+    hull = [tuple((x, y * (1 - .02 * z), z) for x, y, z in tri)
+            for tri in _box(0, 100, -10, 10, 0, 10)]
+    r = hydrostatics_at(hull, draft_m=5)
+    assert r.beam_wl_m == pytest.approx(18)
+    assert r.block_coefficient == pytest.approx(9500 / (100 * 18 * 5))
+
+
+def test_reversed_bottom_triangle_preserves_displacement():
+    hull = _box(0, 100, -10, 10, 0, 10)
+    hull[0] = hull[0][::-1]
+    r = hydrostatics_at(hull, draft_m=5)
+    assert r.displaced_volume_m3 == pytest.approx(100 * 20 * 5)
+    assert r.displacement_t == pytest.approx(10250)

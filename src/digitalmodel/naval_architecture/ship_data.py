@@ -3,8 +3,7 @@
 """
 Ship-specific hydrostatic data tables.
 
-Provides principal dimensions, cross curves of stability, and curves
-of form for USN vessel classes. Data sourced from USNA EN400 (DDG-51)
+Provides principal dimensions and cross curves of stability for USN vessel classes. Data sourced from USNA EN400 (DDG-51)
 and publicly available naval architecture references.
 
 References:
@@ -14,6 +13,7 @@ References:
 """
 
 import math
+from numbers import Real
 from typing import Any, Mapping, Optional
 
 # ── Ship Registry ─────────────────────────────────────────────────
@@ -77,33 +77,23 @@ _SHIPS: dict[str, dict] = {
     },
 }
 
-# ── DDG-51 Cross Curves (EN400 p.153, 8600 LT) ──────────────────
+# ── DDG-51 Cross Curves (EN400 AY2021 Example 4.1, p.153, 8600 LT) ──────────────────
 
 _DDG51_CROSS_CURVES = {
     "displacement_lt": 8600.0,
     "heel_angles_deg": [0, 10, 20, 30, 40, 50, 60, 70, 80, 90],
     "kn_values_ft": [
-        0.0, 5.08, 10.10, 15.02, 19.67, 22.98,
-        24.42, 23.73, 21.23, 17.20,
+        0.0, 5.08, 10.10, 15.02, 19.67, 22.96,
+        24.97, 26.04, 26.28, 25.45,
     ],
-}
-
-# ── DDG-51 Curves of Form (EN400 table, p.130) ──────────────────
-
-_DDG51_CURVES_OF_FORM = {
-    "drafts_ft": [16.0, 16.25, 18.0, 20.0, 20.75, 22.0],
-    "displacement_lt": [3992, 4092, 5500, 7200, 8443, 9100],
-    "tpi_lt_per_in": [33.0, 33.2, 34.5, 36.0, 36.5, 37.0],
-    "lcf_ft_aft_mid": [24.03, 24.09, 23.5, 22.8, 22.5, 22.0],
 }
 
 _CROSS_CURVES: dict[str, dict] = {
     "DDG-51": _DDG51_CROSS_CURVES,
 }
 
-_CURVES_OF_FORM: dict[str, dict] = {
-    "DDG-51": _DDG51_CURVES_OF_FORM,
-}
+# EN400 Exercise 3.5 concerns FFG-7. No verified DDG-51 draft table is available.
+_CURVES_OF_FORM: dict[str, dict] = {}
 
 
 # ── Public API ────────────────────────────────────────────────────
@@ -388,7 +378,7 @@ def estimate_vessel_hydrostatics(dims):
 def _is_positive(value):
     if value is None or isinstance(value, bool):
         return False
-    return isinstance(value, (int, float)) and float(value) > 0
+    return isinstance(value, Real) and math.isfinite(value) and float(value) > 0
 
 
 def _coerce_positive_value(value: Any) -> Optional[float]:

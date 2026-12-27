@@ -192,3 +192,17 @@ def test_bad_inputs_refused(kwargs):
     args = {"form": "wigley", "length": 100.0, "beam": 10.0, "draft": 6.25, **kwargs}
     with pytest.raises(ValueError):
         generate_hull(**args)
+
+
+def test_geometry_cannot_diverge_from_cached_mesh():
+    hull = generate_hull("wigley", 100, 10, 4)
+    assert hull.hydrostatics()["volume"] == pytest.approx(4000 * 4 / 9, rel=.002)
+    with pytest.raises(ValueError):
+        hull.vertices[:, 1] *= 2
+    with pytest.raises(ValueError):
+        hull.faces[0] = hull.faces[1]
+
+
+def test_nonfinite_block_coefficient():
+    with pytest.raises(ValueError, match="block coefficient"):
+        generate_hull("wigley", 100, 10, 4, block_coefficient=np.nan)

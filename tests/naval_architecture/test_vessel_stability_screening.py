@@ -701,3 +701,72 @@ def test_crane_case_numpy_int64_moment_matches_float():
     case = CraneHeelingCase(name="main crane", heeling_moment_t_m=np.int64(1500))
     # 1500 / 8200 = 0.18292683 m at zero heel
     assert case.heeling_arm_m(8200.0, 0.0) == pytest.approx(0.18292683, rel=1e-7)
+
+
+def _double_peak(arm):
+    return GZCurve((0, 5, 10, 15, 20, 30, 40, 60), (0, .1, arm, .15, .35, .6, .7, .1))
+
+
+def test_first_equilibrium_at_narrow_peak():
+    r = lifting_check(_double_peak(.197), CraneHeelingCase("lift", 200), 1000,
+                      _lifting_criteria(max_equilibrium_heel_deg=20, residual_area_ratio_min=.25))
+    # Intersect the two linear sides of the peak with 0.2 cos(phi).
+    assert r.equilibrium_heel_deg == pytest.approx(9.99808, abs=.0001)
+    assert r.residual_range_to_deg == pytest.approx(10.00437, abs=.0001)
+    assert r.residual_area_ratio < 1.22e-7
+    assert not r.passed
+
+
+def test_first_kg_failure_before_equilibrium_jumps():
+    curve = _double_peak(.21)
+    kn = [gz + 3 * math.sin(math.radians(p)) for p, gz in zip(curve.heel_deg, curve.gz_m)]
+    case = CraneHeelingCase("lift", 200)
+    criteria = _lifting_criteria(max_equilibrium_heel_deg=20, residual_area_ratio_min=.25)
+    assert not lifting_check(curve, case, 1000, criteria).passed
+    assert lifting_check(gz_from_kn(curve.heel_deg, kn, 3.3), case, 1000, criteria).passed
+    limits = max_kg_screening(curve.heel_deg, kn, 4.15, 1000, lifting_case=case,
+                              lifting=criteria, include_imo=False)
+    phi = math.radians(15)
+    first_loss = 3 + (.15 - .2 * math.cos(phi)) / math.sin(phi)
+    assert first_loss - 1e-4 <= governing_kg_limit(limits).kg_limit_m <= first_loss
+
+
+@pytest.mark.parametrize("kwargs", [{"lifting_case": CraneHeelingCase("lift", 500)},
+                                     {"lifting": _lifting_criteria()}])
+def test_unpaired_lifting_inputs(kwargs):
+    with pytest.raises(ValueError, match="lifting"):
+        max_kg_screening(HEELS, _kn(HEELS), KM_4, W, **kwargs)
+
+
+def test_narrow_lifting_and_weight_products():
+    import numpy as np
+
+    case = CraneHeelingCase.from_hook_load("lift", np.int16(1500), np.int16(50))
+    assert case.heeling_moment_t_m == 75000
+    item = WeightItem("load", np.int16(5000), np.int16(7), np.int16(40))
+    r = build_loading_condition("loaded", [item])
+    assert (r.kg_m, r.lcg_m) == (7, 40)
+
+
+def test_boolean_lifting_and_gm():
+    with pytest.raises(ValueError, match="hook_load_t"):
+        CraneHeelingCase.from_hook_load("lift", True, 10)
+    with pytest.raises(ValueError, match="gm"):
+        imo_intact_criteria(_curve(), True)
+
+
+@pytest.mark.parametrize("value", [None, -1000, 0, math.nan])
+def test_invalid_screening_displacement(value):
+    with pytest.raises(ValueError, match="displacement_t"):
+        max_kg_screening(HEELS, _kn(HEELS), KM_4, value)
+    with pytest.raises(ValueError, match="displacement_t"):
+        equilibrium_heel_deg(_curve(), CraneHeelingCase("lift", 500), value)
+
+
+def test_unavailable_table_intervals():
+    table = HydrostaticTable((HydroRow(2, 900, 4), HydroRow(3, 1100, 4)))
+    for lookup in (table.at_draft, table.at_displacement):
+        with pytest.raises(ValueError, match="finite"):
+            lookup(math.nan)
+    with pytest.raises(ValueError, match="KN grid"):
+        kn_at_displacement([0, 10, 20], [], [], 1000)

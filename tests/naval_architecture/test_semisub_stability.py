@@ -319,3 +319,33 @@ def test_level_trim_gm_is_unchanged():
     i = 4 * (12 * 12**3 / 12 + 144 * 30**2)
     assert r.gm_trans_m == pytest.approx(kb + i / v - 18.0, rel=1e-12)
     assert r.gm_long_m == pytest.approx(kb + i / v - 18.0, rel=1e-12)
+
+
+def test_no_flooding_of_ballast_water():
+    tanks = [dict(name=str(y), x_m=(-8, 8), y_m=(y-5, y+5), z_m=(1, 7)) for y in (30, -30)]
+    # Each tank already contains 16 * 10 * 6 * 1.025 = 984 t.
+    with pytest.raises(ValueError, match="overlap"):
+        _example(weight_t=28732.8, tanks=tanks, compartments=[dict(tanks[0], permeability=1)])
+
+
+def test_intact_slack_tank_trim():
+    r = semisub_stability(_example(lcg_m=.3, compartments=[]))
+    # Wall-sided balance: 0.224750 = t * (4.068686 + 17.538462 * t**2 / 2).
+    assert any("3.952 m by the head" in note for note in r.notes)
+
+
+def test_narrow_integer_weight_moment():
+    import numpy as np
+
+    r = semisub_stability(_example(weight_t=np.int16(23000), kg_m=np.int16(24), compartments=[]))
+    assert r.kg_m == pytest.approx((23000 * 24 + 7700.8 * 3.16796) / 30700.8, abs=1e-5)
+    assert r.gm_trans_m == pytest.approx(4.598, abs=.001)
+    with pytest.raises(ValueError, match="kg_m"):
+        _example(kg_m=True)
+
+
+def test_infinite_ballast_demand():
+    from digitalmodel.naval_architecture.semisub_stability import ballast_balance
+
+    with pytest.raises(ValueError, match="displacement_t"):
+        ballast_balance(_example(), math.inf)

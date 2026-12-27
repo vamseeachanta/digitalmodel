@@ -198,6 +198,12 @@ class GeneratedHull:
     source: str
     _mesh: list = field(default_factory=list, repr=False, compare=False)
 
+    def __post_init__(self) -> None:
+        # Own immutable buffers so aliases cannot change the geometry after validation.
+        for name in ("vertices", "faces"):
+            a = getattr(self, name)
+            object.__setattr__(self, name, np.frombuffer(a.tobytes(), dtype=a.dtype).reshape(a.shape))
+
     @property
     def mesh(self) -> TriMesh:
         """Contract-checked mesh; construction raises if the mesh is not watertight."""
@@ -332,7 +338,9 @@ def generate_hull(
         raise ValueError(f"unknown hull form {form!r}; available: {sorted(FORMS)}")
     info = FORMS[key]
     _check_inputs(length, beam, draft)
-    if block_coefficient is not None and abs(block_coefficient - info.block_coefficient) > CB_TOLERANCE:
+    if block_coefficient is not None and (
+        not np.isfinite(block_coefficient) or abs(block_coefficient - info.block_coefficient) > CB_TOLERANCE
+    ):
         raise ValueError(
             f"the {key} form has a fixed block coefficient {info.block_coefficient:.4f}; "
             f"{block_coefficient!r} cannot be produced by scaling L, B and T"

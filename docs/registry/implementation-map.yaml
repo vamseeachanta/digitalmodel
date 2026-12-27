@@ -46157,14 +46157,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/platform_screen.py
   symbol: validate
-  line: 125
+  line: 126
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/prohaska.py
   symbol: _validated_inputs
-  line: 81
+  line: 83
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -46241,28 +46241,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/trim_ballast.py
   symbol: _validate_transfer
-  line: 71
+  line: 73
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/turning_circle.py
   symbol: validate_turning_circle_input
-  line: 286
+  line: 304
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/turning_circle.py
   symbol: _validate_formats
-  line: 364
+  line: 376
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/turning_circle_artifacts.py
   symbol: _validate_formats
-  line: 337
+  line: 344
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -56419,7 +56419,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/vessel_stability_screening.py
   symbol: solve_equilibrium
-  line: 350
+  line: 365
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -60388,14 +60388,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/semisub_heave.py
   symbol: heave_force_per_amplitude
-  line: 334
+  line: 335
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/semisub_heave.py
   symbol: _cancellation.force
-  line: 360
+  line: 361
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

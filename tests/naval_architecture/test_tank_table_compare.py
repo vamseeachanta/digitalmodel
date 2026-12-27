@@ -657,3 +657,36 @@ def test_fully_missing_volume_column_names_it():
     rows = [{k: x for k, x in _net("A", 100, 1.0).items() if k != "volume_m3"}]
     with pytest.raises(ValueError, match="volume_m3"):
         compare_tank_tables(rows, [_net("B", 100, 1.0)])
+
+
+def test_negative_fsm_cannot_cancel():
+    row = dict(table_a()[0], fsm_tm=-100)
+    with pytest.raises(ValueError, match="fsm_tm"):
+        load_tank_table([row])
+
+
+def test_group_centroid_uses_equal_gross_volumes():
+    a = [box("one", 10, 5, 2, 11.25, 0, 1, perm=1)]
+    b = [box("left", 5, 5, 2, 5, 0, 1, perm=.6), box("right", 5, 5, 2, 15, 0, 1, perm=1)]
+    # Geometric centre = (5 + 15)/2 = 10, outside the 1 m tolerance.
+    assert not compare_tank_tables(a, b).matches
+
+
+def test_duplicate_mapped_measurement():
+    row = {"capacity": 120, **table_a()[0]}
+    with pytest.raises(ValueError, match="volume_m3"):
+        load_tank_table([row], column_map={"capacity": "volume_m3"})
+
+
+def test_transverse_origin_must_identify_centreline():
+    with pytest.raises(ValueError, match="centreline"):
+        TableFrame(origin_m=(0, 10, 0))
+
+
+@pytest.mark.parametrize("column", ["95", b"95"])
+def test_scalar_column_cannot_supply_two_rows(column):
+    rows = table_a()[:2]
+    columns = {k: [r[k] for r in rows] for k in rows[0]}
+    columns["volume_m3"] = column
+    with pytest.raises(ValueError, match="volume_m3"):
+        load_tank_table(columns)

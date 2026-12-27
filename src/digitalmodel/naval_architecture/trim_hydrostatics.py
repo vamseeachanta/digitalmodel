@@ -57,6 +57,7 @@ from digitalmodel.naval_architecture._checks import finite, positive
 from digitalmodel.naval_architecture.appendage_submergence import Attitude
 from digitalmodel.naval_architecture.kcs_geometry import (
     enclosed_volume,
+    orient_consistently,
     wetted_surface_area,
 )
 
@@ -218,19 +219,14 @@ def rotate_for_trim(
 def waterplane_extent(
     tris: Sequence[Tri], waterline_z: float
 ) -> Tuple[float, float]:
-    """``(length, beam)`` of the submerged geometry at ``waterline_z``.
-
-    Measured on the geometry CLIPPED at the waterline: vertices at or below it,
-    plus the interpolated crossing point of every straddling edge. The module
-    docstring records what the unclipped version costs.
-    """
+    """Length and beam from vertices and edge intersections on the waterplane."""
     xs: List[float] = []
     ys: List[float] = []
     for tri in tris:
         for i in range(3):
             p, q = tri[i], tri[(i + 1) % 3]
             p_in, q_in = p[2] <= waterline_z, q[2] <= waterline_z
-            if p_in:
+            if p[2] == waterline_z:
                 xs.append(p[0])
                 ys.append(p[1])
             if p_in != q_in:
@@ -339,7 +335,7 @@ def hydrostatics_at(
     waterline = frame.keel_z + draft_m
 
     attitude_tris = rotate_for_trim(
-        tris, angle_rad=angle, x_pivot=frame.x_midship, z_pivot=waterline
+        orient_consistently(tris), angle_rad=angle, x_pivot=frame.x_midship, z_pivot=waterline
     )
     top_z = max(p[2] for tri in attitude_tris for p in tri)
     if top_z < waterline:

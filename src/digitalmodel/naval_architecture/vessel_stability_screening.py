@@ -66,7 +66,21 @@ from digitalmodel.naval_architecture.reference_constants import (
     RHO_SEAWATER_T_M3 as RHO_SEAWATER_T_M3,
 )
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite, positive
+
+
+def _number(name: str, value: float) -> float:
+    try:
+        return finite(name, value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be finite") from exc
+
+
+def _displacement(value: float) -> float:
+    value = _number("displacement_t", value)
+    if value <= 0:
+        raise ValueError("displacement_t must be > 0 and finite")
+    return value
 
 
 # -- citations (foam_system pattern) ------------------------------------------
@@ -180,6 +194,7 @@ class HydrostaticTable:
     def _interpolate(
         self, target: float, keys: list[float], label: str
     ) -> HydrostaticProperties:
+        target = _number(label, target)
         if target < keys[0] or target > keys[-1]:
             raise ValueError(
                 f"{label}={target:g} outside hydrostatic table range "
@@ -271,8 +286,8 @@ class WeightItem:
 
     def __post_init__(self) -> None:
         for name in ("weight_t", "vcg_m", "lcg_m", "fsm_t_m"):
-            if not math.isfinite(getattr(self, name)):
-                raise ValueError(f"weight item '{self.name}': {name} must be finite")
+            label = f"weight item '{self.name}': {name}"
+            object.__setattr__(self, name, _number(label, getattr(self, name)))
         if self.weight_t <= 0.0:
             raise ValueError(f"weight item '{self.name}': weight_t must be > 0")
         if self.fsm_t_m < 0.0:
@@ -482,6 +497,9 @@ def kn_at_displacement(
 ) -> list[float]:
     """Interpolate a KN cross-curve grid (rows = displacements) linearly in
     displacement. No extrapolation."""
+    displacement_t = _number("displacement_t", displacement_t)
+    if not len(displacements_t) or not len(heel_deg):
+        raise ValueError("KN grid needs displacements and heel angles")
     if len(displacements_t) != len(kn_grid_m):
         raise ValueError("KN grid: displacements_t and kn_grid_m lengths differ")
     if any(len(row) != len(heel_deg) for row in kn_grid_m):
@@ -491,7 +509,7 @@ def kn_at_displacement(
             raise ValueError(f"KN grid: {name} must be finite")
     if any(not math.isfinite(v) for row in kn_grid_m for v in row):
         raise ValueError("KN grid: kn_grid_m must be finite")
-    if displacements_t and displacements_t[0] <= 0.0:
+    if displacements_t[0] <= 0.0:
         raise ValueError(
             f"KN grid displacements must be > 0, got {displacements_t[0]:g}"
         )
@@ -548,8 +566,10 @@ def _evaluate(
     comparison: str,
     citation: Citation,
 ) -> CriterionResult:
-    if not math.isfinite(required) or (value is not None and not math.isfinite(value)):
-        raise ValueError(f"criterion '{key}': value and limit must be finite")
+    label = f"criterion '{key}': value and limit"
+    required = _number(label, required)
+    if value is not None:
+        value = _number(label, value)
     if value is None:
         passed = False
     elif comparison == ">=":
@@ -585,8 +605,8 @@ def check_half_freeboard_against_deck_edge(
     """Refuse a 170.170 T input that contradicts a supplied deck-edge angle.
 
     Half the freeboard immerses before the deck edge, so the half-freeboard
-    angle cannot exceed the deck-edge angle, and it cannot be "not limiting"
-    when the deck edge itself immerses below ``max_heel_deg``. Without a
+    angle must be below the deck-edge angle, and it cannot be "not limiting"
+    when the deck edge itself immerses at or below ``max_heel_deg``. Without a
     deck-edge angle nothing is checked.
 
     Accepted input domain: ``deck_edge_immersion_deg`` is None or a finite
@@ -599,17 +619,17 @@ def check_half_freeboard_against_deck_edge(
     deck_edge = positive("deck_edge_immersion_deg", deck_edge_immersion_deg)
     if (
         half_freeboard_immersion_deg is not None
-        and float(half_freeboard_immersion_deg) > deck_edge
+        and float(half_freeboard_immersion_deg) >= deck_edge
     ):
         raise ValueError(
             f"half_freeboard_immersion_deg {float(half_freeboard_immersion_deg):g} "
-            f"exceeds deck_edge_immersion_deg {deck_edge:g}; half the freeboard "
+            f"equals or exceeds deck_edge_immersion_deg {deck_edge:g}; half the freeboard "
             "immerses before the deck edge"
         )
-    if half_freeboard_not_limiting and deck_edge < max_heel_deg:
+    if half_freeboard_not_limiting and deck_edge <= max_heel_deg:
         raise ValueError(
             f"half_freeboard_not_limiting contradicts deck_edge_immersion_deg "
-            f"{deck_edge:g} below max_heel_deg {max_heel_deg:g}; the half-freeboard "
+            f"{deck_edge:g} at or below max_heel_deg {max_heel_deg:g}; the half-freeboard "
             "angle is lower still and limits T"
         )
 
@@ -835,6 +855,8 @@ class CraneHeelingCase:
     def from_hook_load(
         cls, name: str, hook_load_t: float, transverse_outreach_m: float
     ) -> CraneHeelingCase:
+        hook_load_t = _number("hook_load_t", hook_load_t)
+        transverse_outreach_m = _number("transverse_outreach_m", transverse_outreach_m)
         if hook_load_t <= 0.0 or transverse_outreach_m <= 0.0:
             raise ValueError(
                 f"crane case '{name}': hook_load_t and transverse_outreach_m "
@@ -919,6 +941,8 @@ def equilibrium_heel_deg(
     and bisecting to 1e-4 deg.
     """
 
+    displacement_t = _displacement(displacement_t)
+
     def residual(phi: float) -> float:
         return curve.gz_at(phi) - case.heeling_arm_m(displacement_t, phi)
 
@@ -928,8 +952,8 @@ def equilibrium_heel_deg(
     prev_phi = 0.0
     if residual(0.0) >= 0.0:
         return 0.0
-    for i in range(1, steps + 1):
-        phi = span * i / steps
+    points = {span * i / steps for i in range(1, steps)}
+    for phi in sorted(points.union(curve.heel_deg[1:])):
         if residual(phi) >= 0.0:
             lo, hi = prev_phi, phi
             break
@@ -962,8 +986,7 @@ def lifting_check(
     the least of the configured limit, the downflooding angle, the tabulated GZ
     range and the first angle where the net righting arm is lost.
     """
-    if not math.isfinite(displacement_t) or displacement_t <= 0.0:
-        raise ValueError("lifting check: displacement_t must be > 0 and finite")
+    displacement_t = _displacement(displacement_t)
     _require_supplied_angle("downflooding_angle_deg", downflooding_angle_deg)
     _require_supplied_angle("deck_edge_immersion_deg", deck_edge_immersion_deg)
     eq = equilibrium_heel_deg(curve, case, displacement_t)
@@ -1145,10 +1168,10 @@ def max_kg_screening(
 ) -> list[KgLimit]:
     """Limiting fluid KG per criterion at one displacement (KG-limit row).
 
-    For each criterion, bisects the fluid KG on [0, KM] for the largest
-    value that still passes (criteria margins decrease monotonically with
-    rising KG for the intact set screened here). ``kg_limit_m`` is None
-    when the criterion fails even at KG = 0; ``limited_by_km`` marks
+    Return the upper end of the continuous passing interval from KG = 0,
+    bounded by KM. The lifting ratio can recover when equilibrium moves
+    to a later peak, so check those transitions before bisection.
+    ``kg_limit_m`` is None when the criterion fails even at KG = 0; ``limited_by_km`` marks
     criteria that still pass at KG = KM (not limiting below KM).
     ``include_imo=False`` leaves out the IMO intact set, to match a screen
     that does not apply it.
@@ -1157,6 +1180,10 @@ def max_kg_screening(
     a written ``half_freeboard_not_limiting`` reason (not both). The
     deck-edge angle feeds the lifting check only and never stands in for it.
     """
+    displacement_t = _displacement(displacement_t)
+    if (lifting_case is None) != (lifting is None):
+        raise ValueError("supply lifting_case and lifting together")
+    km_m = _number("km_m", km_m)
     if km_m <= 0.0:
         raise ValueError("max KG screening: km_m must be > 0")
     if weather is not None:
@@ -1234,7 +1261,23 @@ def max_kg_screening(
                 )
             )
             continue
-        if inside(criteria_at(km_m)[idx]):
+        hi = km_m
+        if criterion.key == "lifting_residual_area_ratio":
+            # Before 90 deg the net arm is convex between knots and falls
+            # with KG. The first positive interval can disappear only at
+            # a knot. Check just before each such loss, in increasing KG.
+            transitions = set()
+            for phi, kn in zip(heel_deg, kn_m):
+                if 0 < phi <= 90:
+                    arm = lifting_case.heeling_arm_m(displacement_t, phi)
+                    kg = (kn - arm) / math.sin(math.radians(phi))
+                    if 0 < kg <= km_m:
+                        transitions.add(max(0., kg - min(1e-9, tolerance_m / 2)))
+            for kg in sorted(transitions):
+                if not inside(criteria_at(kg)[idx]):
+                    hi = kg
+                    break
+        if hi == km_m and inside(criteria_at(km_m)[idx]):
             limits.append(
                 KgLimit(
                     key=criterion.key,
@@ -1245,7 +1288,7 @@ def max_kg_screening(
                 )
             )
             continue
-        lo, hi = 0.0, km_m  # passes at lo, fails at hi
+        lo = 0.0  # passes at lo, fails at hi
         while hi - lo > tolerance_m:
             mid = 0.5 * (lo + hi)
             if mid in (lo, hi):  # the tolerance is below float resolution

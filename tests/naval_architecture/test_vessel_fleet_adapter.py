@@ -408,10 +408,10 @@ class TestEstimateVesselHydrostatics:
 
 
 class TestCurvesOfFormHook:
-    def test_ddg51_curves_still_work(self):
+    def test_ddg51_does_not_fall_back_to_estimation(self):
         from digitalmodel.naval_architecture.curves_of_form import displacement_at_draft
-        disp = displacement_at_draft("DDG-51", 20.0)
-        assert disp == pytest.approx(7200, abs=200)
+        with pytest.raises(NotImplementedError, match="DDG-51"):
+            displacement_at_draft("DDG-51", 20.0)
 
     def test_registered_vessel_estimated_displacement(self):
         from digitalmodel.naval_architecture.ship_data import register_fleet_vessels

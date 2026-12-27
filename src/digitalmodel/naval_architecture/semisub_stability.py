@@ -73,6 +73,8 @@ LIMITS = (
 def _require(name: str, value, *, positive: bool = True) -> float:
     if value is None:
         raise ValueError(f"missing input: {name}")
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{name} must be numeric")
     v = float(value)
     if not math.isfinite(v) or (positive and v <= 0.0):
         raise ValueError(f"{name} must be finite{' and positive' if positive else ''}, got {value!r}")
@@ -163,8 +165,8 @@ class SemiInput:
         for name in ("column_length_m", "column_width_m", "column_spacing_long_m",
                      "column_spacing_trans_m", "column_top_m", "pontoon_width_m",
                      "pontoon_height_m", "draft_m", "weight_t", "kg_m", "rho_t_m3"):
-            _require(name, getattr(self, name))
-        _require("lcg_m", self.lcg_m, positive=False)
+            object.__setattr__(self, name, _require(name, getattr(self, name)))
+        object.__setattr__(self, "lcg_m", _require("lcg_m", self.lcg_m, positive=False))
         if self.column_width_m > self.pontoon_width_m:
             raise ValueError("column_width_m must not exceed pontoon_width_m: columns stand on "
                              "the pontoons")
@@ -204,6 +206,8 @@ class SemiInput:
                     if overlap(bounds, other) > 0:
                         raise ValueError(f"tanks {space.name!r} and {name!r} overlap")
                 tanks.append((space.name, bounds))
+            elif any(overlap(bounds, other) > 0 for _, other in tanks):
+                raise ValueError(f"compartment {space.name!r} overlaps a ballast tank")
 
     @classmethod
     def from_dict(cls, data: Mapping) -> "SemiInput":
@@ -320,6 +324,7 @@ class SemiStabilityResult:
 
 def ballast_balance(semi: SemiInput, displacement_t: float) -> BallastBalance:
     """Reserve with one tank unavailable. Negative ballast gives a weight deficit in tonnes."""
+    displacement_t = _require("displacement_t", displacement_t)
     required = displacement_t - semi.weight_t
     usable = [t.usable_volume_m3 * t.density_t_m3 for t in semi.tanks]
     total = math.fsum(usable)
@@ -466,7 +471,8 @@ def semisub_stability(semi: SemiInput) -> SemiStabilityResult:
             notes.append(f"the ballast TCG is {ballast.ballast_tcg_m:+.3f} m; G is kept on the "
                          "centreline (stated limit)")
     fsc, fsc_long = free_surface_correction(semi, ballast.fill_fraction, disp)
-    pos = float_damaged(hull, (), disp, 0.0, lcg_m=lcg - semi.x_ap, vcg_m=kg, x_ap=semi.x_ap,
+    pos = float_damaged(hull, (), disp, 0.0, lcg_m=lcg - semi.x_ap, vcg_m=kg,
+                        trim_vcg_m=kg + fsc_long, x_ap=semi.x_ap,
                         lpp=semi.length_m, rho_t_m3=rho)
     if abs(pos.draft_mid_m - semi.draft_m) > 1e-3 + abs(pos.trim_by_stern_m):
         notes.append(f"the condition floats at {pos.draft_mid_m:.3f} m at the column centre, "

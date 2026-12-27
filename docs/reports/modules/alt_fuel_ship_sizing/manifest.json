@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "f87a7afb008a1d040519431df3a8e4518a393f83073375362d75a6287b1b36d6",
     "changes.json": "687c4b50873c557fb98056ef06d217940ff071e3e8e6cb86676eb85316186ab2",
-    "index.html": "44353dd5aa5f5c2745d0dbefec655cee26c237801673587429215a8df63b03aa",
+    "index.html": "1f5674018c7882e8c6b20d52c940f3e00e7cea8d9b4b9f0b67eebac19b890515",
     "results.json": "49df00a41bcb5e7a92bb8615acf939eb138a9acf31725b5c25655d540a25b575"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -19,11 +19,11 @@
     "src/digitalmodel/alt_fuel_ship_sizing/tonnage.py": "a0ff390aa1be75fd3462d3191ef1b39eef705e47304144b4b312ce6eca41c98e",
     "src/digitalmodel/alt_fuel_ship_sizing/trade_study.py": "00c743fc6a4a4e672c10e8b03b4d917e3d27fcd882472e310b270d534ff28395",
     "src/digitalmodel/alt_fuel_ship_sizing/wind_assist.py": "92c3174f188c3661847788f902e8afb99b82d1e9b90f0eb37790ff6f1417b6d4",
-    "src/digitalmodel/naval_architecture/tonnage.py": "ec1b236a0f786df211fd792988ff0c03b7974a67fe37b6cb39e64e92a5d82820",
+    "src/digitalmodel/naval_architecture/tonnage.py": "bc2f8a67fe2674f60d575cba662758c00b3bd171ddcfd9d2a6ac758adb144d57",
     "tests/naval_architecture/test_alt_fuel_fuel_chain_review_7115.py": "db22e5276a550a5ac7ae0aa8d95e90f7fea00d0d9b8e6d07ee45775c4d47d82c",
     "tests/naval_architecture/test_alt_fuel_review_7115.py": "a4fa068da1e5c30656aba7bf14fd58b6cf91dc7f641c918b0d6b279deec8d32f",
     "tests/naval_architecture/test_alt_fuel_trade_study_review_7115.py": "28f2e0781b2bb409ae4d8bf1d0c25f28cc5188a3afb73d9e837de7e327730830",
-    "tests/naval_architecture/test_tonnage.py": "564a79c1cab12cdbe80eeea3e0197ba1536b0b04b0fda9afd999b0bd2cb7b82f",
+    "tests/naval_architecture/test_tonnage.py": "f9b5dd2b7d1f2e0a2958aef362b15cb435e60c5f226deaeea11d53d583b62ce8",
     "tests/reporting/test_alt_fuel_ship_sizing_module_report.py": "5c7769876e7b077340e892a3dcf6ae5be21f3ade48181ad86cbcb6cdf910292f"
   }
 }

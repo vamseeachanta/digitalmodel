@@ -337,15 +337,13 @@ def test_max_kg_rejects_half_freeboard_above_deck_edge():
 
 
 def test_consistent_angles_still_accepted():
-    # Half freeboard equal to the deck edge, and a reason with the deck edge
-    # at 14 deg or above, are allowed; NumPy scalars compare as numbers.
     limits = max_kg_screening(
         HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
-        deck_edge_immersion_deg=np.float32(10.0),
+        deck_edge_immersion_deg=np.float32(11.0),
         half_freeboard_immersion_deg=np.int32(10),
     )
     assert limits[0].kg_limit_m == pytest.approx(KM - 0.152333794, abs=2e-4)
-    for deck in (np.int32(14), DECK_EDGE):
+    for deck in (np.int32(15), DECK_EDGE):
         limits = max_kg_screening(
             HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
             deck_edge_immersion_deg=deck, half_freeboard_not_limiting="stated",
@@ -472,3 +470,13 @@ def test_workflow_unusable_deck_edge_named(tmp_path, deck_deg):
     # With no half-freeboard input the error names the deck edge.
     with pytest.raises(ValueError, match="deck_edge_immersion_deg"):
         _legacy_run(tmp_path, deck_deg)
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"half_freeboard_immersion_deg": 14},
+    {"half_freeboard_not_limiting": "stated"},
+])
+def test_half_freeboard_must_immerse_first(kwargs):
+    with pytest.raises(ValueError, match="deck_edge_immersion_deg"):
+        max_kg_screening(HEELS, KN, KM, W, weather=WEATHER, include_imo=False,
+                         deck_edge_immersion_deg=14, **kwargs)

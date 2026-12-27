@@ -71,25 +71,19 @@ class TestDDG51Hydrostatics:
         idx = curves["heel_angles_deg"].index(10)
         assert curves["kn_values_ft"][idx] == pytest.approx(5.08, abs=0.1)
 
-    def test_curves_of_form_exist(self):
-        from digitalmodel.naval_architecture.ship_data import (
-            get_curves_of_form,
-        )
+    def test_ddg51_high_angle_kn(self):
+        from digitalmodel.naval_architecture.ship_data import get_cross_curves
 
-        cof = get_curves_of_form("DDG-51")
-        assert cof is not None
-        assert "drafts_ft" in cof
-        assert "displacement_lt" in cof
+        # USNA EN400 AY2021, Example 4.1, 8600 LT.
+        kn = get_cross_curves("DDG-51")["kn_values_ft"]
+        assert kn[-5:] == [22.96, 24.97, 26.04, 26.28, 25.45]
+        assert kn[-1] - 23.84 == pytest.approx(1.61)
 
-    def test_displacement_at_16ft_draft(self):
-        from digitalmodel.naval_architecture.ship_data import (
-            get_curves_of_form,
-        )
+    def test_mixed_curves_of_form_withheld(self):
+        from digitalmodel.naval_architecture.ship_data import get_curves_of_form
 
-        cof = get_curves_of_form("DDG-51")
-        # EN400 table: at T=16.00, delta=3992 LT
-        idx = cof["drafts_ft"].index(16.0)
-        assert cof["displacement_lt"][idx] == pytest.approx(3992, abs=50)
+        # EN400 Exercise 3.5 gives the 16 ft row for FFG-7.
+        assert get_curves_of_form("DDG-51") is None
 
 
 class TestIMOComplianceWithShipData:
@@ -126,3 +120,11 @@ class TestIMOComplianceWithShipData:
             downflooding_not_limiting="test assumption: the table has no opening data",
         )
         assert result["overall_pass"] is True
+
+
+def test_supplied_numpy_kg_controls_gm():
+    import numpy as np
+    from digitalmodel.naval_architecture.ship_data import estimate_vessel_hydrostatics
+
+    r = estimate_vessel_hydrostatics(dict(loa_ft=200, beam_ft=40, draft_ft=15, kg_ft=np.float32(20)))
+    assert r["gm_ft"] == pytest.approx(7.95 + 9.846 - 20, abs=.001)
