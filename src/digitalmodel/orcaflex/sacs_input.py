@@ -18,7 +18,8 @@ JOINT      id 7-10; X, Y, Z 12-18, 19-25, 26-32; extra X, Y, Z        m, cm
 GRUP       id 6-8; taper 9; section 10-16; OD 18-23; WT 24-29;         cm
            gap 30; E 31-35; G 36-40; density 71-76; segment 77-80    1000 kN/cm2, t/m3
 MEMBER     offsets 7; joints 8-11, 12-15; MEMB2 flag 16; group 17-19;
-           gap 22; end releases 23-28 and 29-34; density 65-70
+           gap 22; end releases 23-28 and 29-34; roll 36-41 (flag 2      deg
+           only, blank or zero); density 65-70
 MEMBER     OFFSETS: end A X, Y, Z 36-53, end B X, Y, Z 54-71          cm
 SECT       WF only: name 6-12; type 15-16; A 19-24; J 25-32;            cm2, cm4,
            Iy 33-40; Iz 41-48; flange width 50-55, flange thickness     cm
@@ -46,8 +47,16 @@ UNIF: a blank loaded length runs the load to the member end; a blank
 intensity is zero, so one blank intensity gives a ramp (Bentley LOAD UNIF).
 Supports: ``FIXED`` = ``111111``, ``PINNED`` = ``111000``, or six 0/1 digits.
 
+MEMBER offsets: flag 1 gives global X, Y, Z. Flag 2 gives member local
+axes (#6154): x from joint A to joint B, y = Z_global x x normalised (horizontal),
+z = x x y, as SACS2OrcaFlex 1.0.0 ``decode_offsets`` takes them for a
+non-vertical member with zero roll. Agreement with Bentley's local-axis
+convention is assumed, not established. Flag 2 on a vertical member
+(|x_z| >= 0.999, where that converter switches convention) or with a roll
+angle is refused.
+
 Limits: metric kN files with +Z vertical only; tubular groups given by OD and
-WT on the GRUP card; MEMBER offsets in global axes only (flag 1); no member
+WT on the GRUP card; MEMBER local offsets only as above; no member
 releases; loads in global axes; no LCFAC case factors. Anything else, and any card the reader does
 not know, raises ``SacsInputError`` so that a check never passes on a card it
 did not read. Weights use g = 9.80665 m/s2.
@@ -77,6 +86,8 @@ HEADERS = ("GRUP", "PGRUP", "JOINT", "MEMBER", "PLATE", "LOAD", "SECT")
 # LCFAC is not here: it factors load cases (Bentley LCFAC), so it is refused.
 IGNORED_CARDS = ("LCSEL", "UCPART", "LCOMB", "END", "PCODE", "SLVOPT")
 SPAN_TOL_M = 1.0e-6
+# |x_z| at or above this is vertical for flag-2 offsets (SACS2OrcaFlex 1.0.0).
+VERTICAL_AXIS_Z = 0.999
 
 Point = tuple[float, float, float]
 
@@ -438,6 +449,22 @@ def _blank(line: str, first: int, last: int, what: str, where: str) -> None:
         raise SacsInputError(f"{where}: {what} (columns {first}-{last}) is not supported")
 
 
+def _local_axes(a: Point, b: Point, name: str, where: str) -> tuple[Point, Point, Point]:
+    """Unit local x, y, z of a non-vertical member with zero roll (flag 2)."""
+    d = tuple(b[i] - a[i] for i in range(3))
+    length = math.sqrt(sum(c * c for c in d))
+    if length == 0.0:
+        raise SacsInputError(f"{where}: member {name} has zero length")
+    ex = tuple(c / length for c in d)
+    if abs(ex[2]) >= VERTICAL_AXIS_Z:
+        raise SacsInputError(f"{where}: MEMBER offset flag '2' (local axes) on vertical member {name}; "
+                             "the local y axis of a vertical member is not established")
+    h = math.hypot(ex[0], ex[1])
+    ey = (-ex[1] / h, ex[0] / h, 0.0)  # Z_global x ex, normalised
+    ez = (ex[1] * ey[2] - ex[2] * ey[1], ex[2] * ey[0] - ex[0] * ey[2], ex[0] * ey[1] - ex[1] * ey[0])
+    return ex, ey, ez  # type: ignore[return-value]
+
+
 def _wf_section(line: str, where: str) -> dict[str, float]:
     """One SECT WF card: explicit A, J, Iy, Iz, else three rectangles (cm -> m)."""
     explicit = [_num(_cols(line, a, b), where) for a, b in ((19, 24), (25, 32), (33, 40), (41, 48))]
@@ -466,6 +493,7 @@ def parse_sacinp(source: str | Path) -> SacsModel:
     factor = 1.0
     seastate = False
     last_member: Member | None = None
+    local_offsets = False
     raw_groups: dict[str, tuple[float, float, float, float, float | None]] = {}
     sections: dict[str, dict[str, float]] = {}
     named: dict[str, str] = {}
@@ -544,13 +572,23 @@ def parse_sacinp(source: str | Path) -> SacsModel:
             if last_member is None:
                 raise SacsInputError(f"{where}: MEMBER OFFSETS without a MEMBER that selects offsets")
             vals = [(_num(_cols(line, 36 + 6 * k, 41 + 6 * k), where, 0.0) or 0.0) * CM for k in range(6)]
+            first, second = tuple(vals[:3]), tuple(vals[3:])
+            if local_offsets:
+                ends = [model.joints.get(j) for j in (last_member.joint_a, last_member.joint_b)]
+                if None in ends:
+                    raise SacsInputError(f"{where}: local offsets of {last_member.name} need both JOINT cards first")
+                axes = _local_axes(ends[0], ends[1], last_member.name, where)  # type: ignore[arg-type]
+                first, second = (tuple(sum(v[k] * axes[k][i] for k in range(3)) for i in range(3))
+                                 for v in (first, second))
             model.members[-1] = Member(last_member.joint_a, last_member.joint_b, last_member.group,
-                                       tuple(vals[:3]), tuple(vals[3:]))  # type: ignore[arg-type]
+                                       first, second)  # type: ignore[arg-type]
             last_member = None
         elif line.startswith("MEMBER") and line[6] in " 12":
             flag = line[6].strip()
-            if flag == "2":
-                raise SacsInputError(f"{where}: MEMBER offset flag '2' (local axes) is not supported")
+            local_offsets = flag == "2"
+            if local_offsets and (_num(_cols(line, 36, 41), where, 0.0) or 0.0) != 0.0:
+                raise SacsInputError(f"{where}: MEMBER offset flag '2' with a roll angle (columns 36-41) "
+                                     "is not supported")
             _blank(line, 16, 16, "MEMB2 continuation", where)
             _blank(line, 22, 22, "gap element", where)
             for first in (23, 29):

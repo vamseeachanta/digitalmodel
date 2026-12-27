@@ -41,6 +41,12 @@ Revision H fixes F4: `estimate_pipeline_capex` takes an optional
 OD + 2 t_ac (8.369 m3 against 8.294 m3 for 0.1 m of concrete over a 0.005 m
 coat on the synthetic 1.0 m pipe). Unset, every earlier result is unchanged.
 
+Revision `I` reviews `interconnection_queue_screen` on a synthetic queue of
+eight records: five solar matches, a withdrawal share of 2 / 3 of exited
+records, a median study duration of 365 days and 500 - 370 = 130 MW of
+remaining headroom. It fixes F10: a county name found in two states of the
+ISO was screened as one place; headroom is now not established there.
+
 Rebuild from the repository root:
 
 ```sh

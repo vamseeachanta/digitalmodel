@@ -8,6 +8,7 @@ Split from ``iea15_orcaflex_spec``, which still provides every name here.
 from __future__ import annotations
 
 import math
+from numbers import Integral
 
 from digitalmodel.floating_wind.iea15_orcaflex_spec import _v, build_spec
 
@@ -50,6 +51,9 @@ def tower_sections(data: dict, taper_subsections: int = 4) -> list[dict]:
     end stations. Poisson's ratio follows from the same moduli as
     E / (2 G) - 1.
     """
+    if (isinstance(taper_subsections, bool) or not isinstance(taper_subsections, Integral)
+            or taper_subsections < 1):
+        raise ValueError("taper_subsections must be a positive integer")
     rows = _v(data["floating_tower"])
     moduli = tower_moduli(data)
     sections: list[dict] = []

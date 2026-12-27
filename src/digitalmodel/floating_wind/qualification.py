@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 import yaml
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from digitalmodel.common.validate import finite
 
@@ -161,6 +161,7 @@ class QualificationCriteria(BaseModel):
 class ConceptMaturity(BaseModel):
     """A concept and its per-criterion maturity scores (0..1)."""
 
+    model_config = ConfigDict(revalidate_instances="always")
     name: str
     scores: dict[str, float] = Field(
         ..., description="criterion key -> maturity score in [0, 1]"
@@ -200,6 +201,7 @@ def score_concept(
     A score key that no criterion reads (a misspelt key, for example) is
     refused, so it cannot fall to 0 without a note.
     """
+    concept = ConceptMaturity.model_validate(concept)
     known = {c.key for c in criteria.criteria}
     unknown = sorted(set(concept.scores) - known)
     if unknown:
