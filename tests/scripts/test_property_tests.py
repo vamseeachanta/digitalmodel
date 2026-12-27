@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from scripts.reusable import property_tests
@@ -140,3 +141,49 @@ def test_strict_domain_refuses_zero_and_wrong_sign(monkeypatch):
     assert "POINTS = [-1000000.0, -1.0, -1e-09]" in source
     assert "[np.nan, np.inf, -np.inf, 0.0, 1.0]" in source
     assert "test_array_agrees" not in source
+
+
+MASKED_TARGETS = {
+    # Reviewer reproduction: array result masked at x=1, scalars unmasked.
+    "partial array": lambda x: np.ma.masked_where(x == 1, x) if np.ndim(x) else x,
+    "full array": lambda x: np.ma.masked_array(x, mask=True) if np.ndim(x) else x,
+    "masked scalar": lambda x: np.ma.masked if x == 1 else x,
+    "unmasked numpy.ma": lambda x: np.ma.masked_array(x),
+}
+
+
+@pytest.mark.parametrize("kind", MASKED_TARGETS)
+def test_generated_checks_refuse_masked_results(kind, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "masked_target.py").write_text(
+        "def evaluate(x): return x\n", encoding="utf-8"
+    )
+    record = {
+        "function": "masked_target.evaluate",
+        "vary": "x",
+        "fixed": {},
+        "samples": [0.1, 1, 10],
+        "domain": "real",
+        "monotonic": "increasing",
+        "array": True,
+        "rtol": 0,
+    }
+    output = tmp_path / "test_masked.py"
+    output.write_text(property_tests.render(record), encoding="utf-8")
+
+    def evaluate(x):
+        if not np.isfinite(x).all():
+            raise ValueError
+        return MASKED_TARGETS[kind](x)
+
+    monkeypatch.setitem(
+        sys.modules, "masked_target", SimpleNamespace(evaluate=evaluate)
+    )
+    checks = runpy.run_path(str(output))
+    if kind == "full array" or kind == "partial array":
+        checks["test_limits"](1.0)  # scalar calls are unmasked
+    else:
+        with pytest.raises(AssertionError):
+            checks["test_limits"](1.0)
+    with pytest.raises(AssertionError):
+        checks["test_array_agrees_with_scalars"]()

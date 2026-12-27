@@ -11,6 +11,8 @@ The domain controls whether zero and the opposite sign are legal. Invalid
 inputs must raise ValueError. Choose real, positive, negative, nonnegative
 or nonpositive. Set array to true for elementwise NumPy APIs. Supply rtol
 for array, scale or symmetry comparisons (relative tolerance, zero absolute).
+Each result must be a finite real number or array: a numpy.ma result, even
+with no masked entry, fails, as do boolean, time, text and complex results.
 
 Optional properties:
   monotonic   increasing, decreasing, nondecreasing or nonincreasing
@@ -183,6 +185,7 @@ def render(record):
 import numpy as np
 import pytest
 
+from digitalmodel.common.validate import finite_values
 from {module} import {name} as target
 
 POINTS = {points!r}
@@ -193,10 +196,20 @@ def call(value):
     return target({vary}=value, **FIXED)
 
 
+def checked(raw, value):
+    """Return finite real results; refuse masked, boolean, time, text and complex ones."""
+    # np.asarray drops a numpy.ma mask and reads the hidden number.
+    assert raw is not None and not np.ma.isMaskedArray(raw), (value, raw)
+    assert np.asarray(raw).dtype.kind in "iuf", (value, raw)
+    try:
+        return finite_values("result", raw)
+    except ValueError as exc:
+        raise AssertionError((value, raw)) from exc
+
+
 def scalar(value):
-    result = np.asarray(call(value))
-    assert result.shape == () and result.dtype.kind in "iuf", (value, result)
-    assert np.isfinite(result), (value, result)
+    result = checked(call(value), value)
+    assert result.shape == (), (value, result)
     return result.item()
 
 
@@ -240,9 +253,8 @@ def test_symmetry(value):
 
 def test_array_agrees_with_scalars():
     expected = [scalar(x) for x in POINTS]
-    actual = np.asarray(call(np.array(POINTS)))
+    actual = checked(call(np.array(POINTS)), POINTS)
     assert actual.shape == (len(POINTS),)
-    assert actual.dtype.kind in "iuf" and np.isfinite(actual).all()
     np.testing.assert_allclose(actual, expected, rtol={rtol!r}, atol=0)
 """
     return source
