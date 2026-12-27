@@ -457,7 +457,7 @@ The [module report](index.html) reviews `{MODULE}` in `{PACKAGE}`.
 It works the droop curves by hand, shares an island load between two
 generators and recommends droop settings for a target split. It also sweeps
 the island load to the total rating and beyond. It records six corrected findings
-and the common no-load frequency assumption.
+and F7, the no-load frequency setting (revision G).
 
 Revision C reviews `{MODULE_C}`: a lossless two-bus load flow is solved in
 closed form from 1 pu to past the 5 pu transfer limit. It records two fixed
