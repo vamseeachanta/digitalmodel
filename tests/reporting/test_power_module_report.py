@@ -160,7 +160,9 @@ def assert_fault_oracle(case):
     assert b["fault_current_a"] == pytest.approx(100.0 * fla / 5.75, rel=1e-12)
     assert b["source_percent_impedance"] is None and b["short_circuit_kva"] is None
     assert w["rating_margin_a"] == pytest.approx(30000.0 - 100.0 * fla / (5.75 + zs), rel=1e-12)
-    assert w["rating_satisfied"] is True and w["x_over_r"] is None
+    # FIX 028: 30,000 A lies between the estimate and the infinite-bus bound, so unresolved.
+    assert b["fault_current_a"] > 30000.0 > w["fault_current_a"]
+    assert w["rating_satisfied"] is None and w["x_over_r"] is None
     # Published values, from the article's rounded intermediates (0.97 %, 1,804 A).
     assert w["fault_current_a"] == pytest.approx(26845.0, rel=1e-3)
     assert b["fault_current_a"] == pytest.approx(31374.0, rel=1e-3)
@@ -176,6 +178,91 @@ def test_wrong_fault_value_fails_oracle():
     case["with_source"]["fault_current_a"] = case["infinite_bus"]["fault_current_a"]  # source left out
     with pytest.raises(AssertionError):
         assert_fault_oracle(case)
+
+
+def assert_island_oracle(il):
+    """H18: least-squares ROCOF and the wrapped vector shift, by hand (revision L)."""
+    t, f = il["inputs"]["timestamps_s"], il["inputs"]["frequencies_hz"]
+    tm, fm = sum(t) / len(t), sum(f) / len(f)
+    slope = sum((a - tm) * (b - fm) for a, b in zip(t, f, strict=True)) / sum((a - tm) ** 2 for a in t)
+    assert slope == pytest.approx(-0.95, rel=1e-9)
+    assert il["rocof_hz_per_s"] == pytest.approx(slope, rel=1e-9)
+    assert il["vector_shift_deg"] == pytest.approx(20.0, abs=1e-12)
+    assert il["rocof_tripped"] is False and il["vector_shift_tripped"] is True and il["tripped"] is True
+    assert il["f15_unequal_lengths"].startswith("ValueError: timestamps and frequencies must have the same length")
+    for key in ("f16_nan_frequency", "f16_equal_times", "f16_nan_angle"):
+        assert il[key].startswith("ValueError: "), key
+
+
+def test_island_oracle_on_committed_and_replayed_results():
+    assert_island_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["island"])
+    assert_island_oracle(builder().calculate()["island"])
+
+
+def test_wrong_island_value_fails_oracle():
+    case = builder().calculate()["island"]
+    case["vector_shift_deg"] = 340.0  # the unwrapped angle
+    with pytest.raises(AssertionError):
+        assert_island_oracle(case)
+
+
+def assert_grading_oracle(gr):
+    """H19: very-inverse grading by hand on the module's equation (revision M)."""
+    t_down = 19.61 / (10.0**2 - 1.0) + 0.491
+    t_up = 2.0 * (19.61 / (5.0**2 - 1.0) + 0.491)
+    assert t_down == pytest.approx(0.689080808, rel=1e-9)
+    assert gr["downstream_time_s"] == pytest.approx(t_down, rel=1e-9)
+    assert gr["upstream_time_s"] == pytest.approx(t_up, rel=1e-9)
+    assert gr["margin_s"] == pytest.approx(t_up - t_down, rel=1e-9)
+    assert gr["pass"] is True
+    assert gr["f17_negative_margin"].startswith("ValueError: min_margin_s must not be negative")
+    for key in ("f17_nan_margin", "f18_nan_minimum_operate", "f18_negative_restraint",
+                "f18_zero_instantaneous"):
+        assert gr[key].startswith("ValueError: "), key
+
+
+def test_grading_oracle_on_committed_and_replayed_results():
+    assert_grading_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["grading"])
+    assert_grading_oracle(builder().calculate()["grading"])
+
+
+def test_wrong_grading_value_fails_oracle():
+    case = builder().calculate()["grading"]
+    case["margin_s"] = -case["margin_s"]  # downstream minus upstream
+    with pytest.raises(AssertionError):
+        assert_grading_oracle(case)
+
+
+def assert_arc_oracle(af):
+    """H20: Ralph Lee (1982) incident energy and boundary by hand (revision O)."""
+    numerator = 2.142e6 * 34.5 * 20.0 * 0.1
+    energy = numerator / 914.4**2
+    assert energy == pytest.approx(176.765, rel=1e-5)
+    assert af["lee"]["incident_energy_j_per_cm2"] == pytest.approx(energy, rel=1e-12)
+    assert af["lee"]["incident_energy_cal_per_cm2"] == pytest.approx(energy / 4.184, rel=1e-12)
+    assert af["lee"]["arc_flash_boundary_mm"] == pytest.approx((numerator / (1.2 * 4.184)) ** 0.5, rel=1e-12)
+    assert af["lee"]["within_ieee_1584_voltage_range"] is False
+    # Inshaw and Wilson (2004) eq (9), cal/cm2 constant 5.12e5: agreement to 1e-4.
+    published = 5.12e5 * 34.5 * 20.0 * 0.1 / 914.4**2
+    assert af["lee"]["incident_energy_cal_per_cm2"] == pytest.approx(published, rel=1e-4)
+    # The dispatcher above 15 kV returns the same Lee value with no arcing current.
+    assert af["dispatcher_voa"]["incident_energy_j_per_cm2"] == pytest.approx(energy, rel=1e-12)
+    assert af["dispatcher_voa"]["arcing_current_ka"] is None
+    # F19: the Lee interface takes 100 mm (energy scales with 1/D^2); the dispatcher refuses it.
+    assert af["f19_lee_100_mm_j_per_cm2"] == pytest.approx(energy * (914.4 / 100.0) ** 2, rel=1e-12)
+    assert af["f19_dispatcher_100_mm"].startswith("ValueError: working_distance_mm must be at least 305 mm")
+
+
+def test_arc_oracle_on_committed_and_replayed_results():
+    assert_arc_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["arc_flash"])
+    assert_arc_oracle(builder().calculate()["arc_flash"])
+
+
+def test_wrong_arc_value_fails_oracle():
+    case = builder().calculate()["arc_flash"]
+    case["lee"]["incident_energy_j_per_cm2"] *= 914.4 / 1000.0  # distance read in m x 1000 as 1000 mm once
+    with pytest.raises(AssertionError):
+        assert_arc_oracle(case)
 
 
 def test_committed_results_match_hand_calculation():
@@ -217,6 +304,7 @@ def test_report_has_ten_sections_and_revision_table():
     assert "F10, fixed in revision F except PV reactive limits" not in text
     assert "<b>F7, fixed in revisions G and H.</b>" in text and "57.9 Hz" in text
     assert "<b>F10, open.</b>" not in text
+    assert "<b>F19, open.</b>" in text and "H20" in text
     assert "<b>F14, fixed in revision J.</b>" in text and "<b>F14, open.</b>" not in text and "IAEI Magazine" in text
 
 

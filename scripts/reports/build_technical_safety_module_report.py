@@ -43,8 +43,9 @@ SPEC = kit.ReportSpec(
               "The source digest changed. All calculation results are unchanged."},
              {"revision": "D", "date": "2026-12-26", "change":
               "Rebinds the reviewed source revision to main commit 188dc6de (the merge "
-              "of #6208), which holds the bound bytes. The earlier revision b558a764 is not "
-              "a commit of main. No reported value changes."}],
+              "of #6208), which holds the bound bytes. Revision C named branch commit "
+              "b558a764, which the squash merge dropped, so the reviewed-revision tests "
+              "failed on main (#8783). No reported value changes."}],
     readme_intro=("inventories the public screening API of\n"
                   "`src/digitalmodel/technical_safety`, works one synthetic example of each\n"
                   "screen against independent hand calculations and records fixes F1 and F2.\n"

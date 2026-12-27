@@ -130,3 +130,43 @@ def test_scratch_inside_checkout_is_refused():
 def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
     module = builder()
     module.kit.check_delivery(module.SPEC, module.build, tmp_path)
+
+
+def test_hub_basis_and_conditional_pass():
+    module = builder()
+    summary, _, inputs = module.sections(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))[:3]
+    assert "only with the assumed neck allowables and multiplier" in summary
+    assert "S<sub>n</sub> = 20000 psi, sketch multiplier 1.5</td><td>Assumed" in inputs
+    from digitalmodel.structural.flange_analysis.calculations import analyze
+
+    case = copy.deepcopy(module.CASE)
+    case["design"].update(Sn_seating=17100, Sn_operating=17100)
+    with module._tracked_wiki():
+        result = analyze(case)
+    assert result["governing_utilization"] == pytest.approx(28576.515 / 25650)
+    assert result["screening_status"] == "fail"
+
+
+def test_sweep_inputs_include_both_failed_cases(monkeypatch):
+    module = builder()
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert "P = 100, 300, 500, 550, 600 psi" in module.sections(data)[2]
+    assert [p for p, row in data["sweep"].items() if row["status"] == "fail"] == ["550", "600"]
+    monkeypatch.setattr(module, "PRESSURES_PSI", [100.0, 550.0])
+    assert "P = 100, 550 psi" in module.sections(data)[2]
+
+
+def test_gasket_reference_is_distinct_from_bolt_loads():
+    method = builder().sections(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))[3]
+    assert "Table 2-5.2" in method.split("b = b0")[0]
+    assert "App 2-5(c)" in method.split("outer diameter less 2b")[1].split("W<sub>m1")[0]
+    assert "assumed pending licensed confirmation" in method
+
+
+def test_rounding_basis_is_limited_to_operating_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    checks = builder().sections(data)[5]
+    assert "Operating load and moment" in checks
+    assert "seating load and moment agree" in checks
+    assert round(data["bolt_loads"]["Wm2"]) == 164849
+    assert round(data["moments"]["seating"]) == 269196
