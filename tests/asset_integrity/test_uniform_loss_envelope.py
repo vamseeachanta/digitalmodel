@@ -187,3 +187,10 @@ def test_empty_study_is_rejected_and_invalid_case_cannot_produce_partial_output(
         envelope.prepare_envelope_study([])
     with pytest.raises(ValueError):
         envelope.prepare_envelope_study([inputs(), inputs(width_fraction=2.0)])
+
+
+@pytest.mark.parametrize("cases", [None, [None], [{}], [True], "abc", [inputs(), {"od_in": 20}]])
+def test_malformed_batch_is_an_input_error(cases):
+    """A diameter alone cannot establish Di = OD - 2 * sound wall."""
+    with pytest.raises(ValueError, match="cases"):
+        envelope.prepare_envelope_study(cases)

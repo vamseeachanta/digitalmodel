@@ -245,3 +245,10 @@ def test_run_rejects_missing_input_file(tmp_path):
     exe = _fake_openfast(tmp_path, WRITE_OUT)
     with pytest.raises(FileNotFoundError):
         run_openfast(tmp_path / "absent.fst", executable=exe)
+
+
+def test_first_sample_is_not_units(tmp_path):
+    table = tmp_path / "pitch.out"
+    table.write_text("Time PtfmPitch\n0 -1\n1 1\n2 -1\n3 1\n4 1\n5 -1\n6 1\n")
+    with pytest.raises(ValueError, match="units"):
+        read_openfast_out(table)

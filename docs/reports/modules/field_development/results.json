@@ -2,27 +2,27 @@
   "b_sweep": [
     {
       "b": 0.0,
-      "days_to_limit_after_plateau": 2158.555971204856,
+      "days_to_limit_after_plateau": 2158.5559712048644,
       "eur_bbl": 23616666.66666667
     },
     {
       "b": 0.25,
-      "days_to_limit_after_plateau": 3036.2852813624463,
+      "days_to_limit_after_plateau": 3036.285281362462,
       "eur_bbl": 27237412.914874334
     },
     {
       "b": 0.5,
-      "days_to_limit_after_plateau": 4419.13952783518,
+      "days_to_limit_after_plateau": 4419.139527835211,
       "eur_bbl": 32404624.04158057
     },
     {
       "b": 0.75,
-      "days_to_limit_after_plateau": 6641.741773274858,
+      "days_to_limit_after_plateau": 6641.7417732749145,
       "eur_bbl": 39978828.68692982
     },
     {
       "b": 1.0,
-      "days_to_limit_after_plateau": 10277.777777777785,
+      "days_to_limit_after_plateau": 10277.777777777892,
       "eur_bbl": 51371119.42409711
     }
   ],
@@ -159,7 +159,7 @@
     ]
   },
   "worked": {
-    "days_to_limit_after_plateau": 4419.13952783518,
+    "days_to_limit_after_plateau": 4419.139527835211,
     "eur_bbl": 32404624.04158057,
     "plateau_bbl": 7300000.0,
     "ramp_bbl": 900000.0,

@@ -123,11 +123,11 @@ def test_eq_16_exemption_flags_formal_analysis():
     # D y / (L - U)^2 <= K1 = 208000 SA / Ea, SI units (mm, m)
     k1 = 208000 * 207.0 / 203400.0
     lhs = D * 45.63 / (36.0 - 30.0) ** 2
-    r = screen()
+    r = screen(material=dict(MATERIAL, edition_confirmed_f=1.0))
     assert r["eq16_value"] == pytest.approx(lhs, abs=1e-9)
     assert r["eq16_limit"] == pytest.approx(k1, abs=1e-9)
     assert r["formal_stress_analysis_required"] is (lhs > k1)
-    long = screen(leg_lengths_m=[6.0, 6.0])
+    long = screen(leg_lengths_m=[6.0, 6.0], material=dict(MATERIAL, edition_confirmed_f=1.0))
     assert long["eq16_value"] == pytest.approx(D * 45.63 / 144.0, abs=1e-9)
     assert long["formal_stress_analysis_required"] is False
 
@@ -171,14 +171,14 @@ def test_wall_below_required_is_flagged_and_mawp_below_design():
 
 
 def test_exemption_is_withheld_where_the_legs_do_not_return_to_the_anchor_line():
-    """One leg leaves the anchors off the run line, so eq. (16) has no consistent U.
+    """One leg leaves the anchors off the run line, so U exceeds the run length.
 
     Codex review of PR #8075: with a single 6.1 m leg the screen reported
     D y/(L - U)^2 = 206.4 against K1 = 211.7 and called formal analysis
     unnecessary, taking U as the 30 m run. The anchors are then
     sqrt(30^2 + 6.1^2) = 30.614 m apart, which gives at least 255.1 and fails.
     """
-    r = screen(leg_lengths_m=[6.1])
+    r = screen(leg_lengths_m=[6.1], material=dict(MATERIAL, edition_confirmed_f=1.0))
     assert r["eq16_value"] is None
     assert r["eq16_assessed"] is False
     assert r["formal_stress_analysis_required"] is True
@@ -189,7 +189,7 @@ def test_exemption_is_withheld_where_the_legs_do_not_return_to_the_anchor_line()
 
 
 def test_two_unequal_legs_also_withhold_the_exemption():
-    r = screen(leg_lengths_m=[3.0, 4.5])
+    r = screen(leg_lengths_m=[3.0, 4.5], material=dict(MATERIAL, edition_confirmed_f=1.0))
     assert r["eq16_assessed"] is False
     assert r["eq16_value"] is None
     assert r["formal_stress_analysis_required"] is True
@@ -198,8 +198,88 @@ def test_two_unequal_legs_also_withhold_the_exemption():
 def test_a_symmetric_loop_keeps_the_eq16_exemption():
     # Two equal legs return the run to the anchor line, so U is the anchor spacing.
     k1 = 208000 * 207.0 / 203400.0
-    r = screen(leg_lengths_m=[6.0, 6.0])
+    r = screen(leg_lengths_m=[6.0, 6.0], material=dict(MATERIAL, edition_confirmed_f=1.0))
     assert r["eq16_assessed"] is True
     assert r["eq16_value"] == pytest.approx(D * 45.63 / 144.0, abs=1e-9)
     assert r["eq16_limit"] == pytest.approx(k1, abs=1e-9)
     assert r["formal_stress_analysis_required"] is False
+
+
+def test_assumed_factor_cannot_exempt_a_high_cycle_loop():
+    args = dict(cycles=100000, leg_lengths_m=[4.7, 4.7])
+    r = screen(**args)
+    assert r["stress_range_factor_f"] == pytest.approx(0.60)
+    assert r["leg_bending_stress_mpa"] == pytest.approx(106.05, abs=0.01)
+    assert r["formal_stress_analysis_required"] is True
+    assert any("assumed" in w for w in r["warnings"])
+    # Illustrative f from the 2022 comparison in docs/domains/fatigue/
+    # asmeb31.3_stress_range_factor2022vs.2020.jpg, supplied for this case only.
+    checked = screen(**args, material=dict(MATERIAL, edition_confirmed_f=0.43))
+    assert checked["allowable_displacement_stress_range_mpa"] == pytest.approx(0.43 * 207)
+    assert checked["flexibility_ok"] is False
+    assert checked["formal_stress_analysis_required"] is True
+
+
+@pytest.mark.parametrize("factor", [True, 0, 1.01, math.nan])
+def test_invalid_confirmed_factor_cannot_authorize_exemption(factor):
+    with pytest.raises((TypeError, ValueError), match="edition_confirmed_f"):
+        screen(material=dict(MATERIAL, edition_confirmed_f=factor))
+
+
+def test_displacement_cap_does_not_change_pressure_allowable():
+    mat = dict(MATERIAL, allowable_stress_hot_mpa=150, allowable_stress_cold_mpa=165,
+               edition_confirmed_f=1.0)
+    r = screen(cycles=7776, material=mat, leg_lengths_m=[3.2, 3.2])
+    assert r["pressure_thickness_mm"] == pytest.approx(4 * D / (2 * (150 + 4 * 0.4)))
+    assert r["allowable_displacement_stress_range_mpa"] == pytest.approx(1.5 * 138)
+    assert r["leg_bending_stress_mpa"] == pytest.approx(228.78, abs=0.01)
+    assert r["flexibility_ok"] is False
+    assert r["formal_stress_analysis_required"] is True
+
+
+@pytest.mark.parametrize("wall,y,limit", [(12, 0.4, "D/6"), (11.5, 0.7, "0.385")])
+def test_unestablished_mawp_at_inverse_limits(wall, y, limit):
+    # Available wall 10.000 mm = D/6, or 9.5625 mm giving P/(SE) > 0.385.
+    r = screen(outside_diameter_mm=60, wall_thickness_mm=wall,
+               corrosion_allowance_mm=0.5, material=dict(MATERIAL, y=y))
+    assert r["wall_ok"] is True
+    assert r["mawp_barg"] is None
+    assert any("MAWP" in w and limit in w for w in r["warnings"])
+
+
+def test_cooling_contracts_with_the_same_stress_and_force_magnitudes():
+    cold, hot = screen(design_temp_c=-10), screen(design_temp_c=50)
+    assert cold["thermal_growth_mm"] == pytest.approx(-10.53)
+    for key in ("leg_bending_stress_mpa", "anchor_force_kn", "fully_restrained_force_kn",
+                "required_leg_length_m", "eq16_value"):
+        assert cold[key] == pytest.approx(hot[key])
+        assert cold[key] > 0
+
+
+def test_no_legs_at_zero_growth_cannot_exempt_a_straight_run():
+    r = screen(leg_lengths_m=[], design_temp_c=20, material=dict(MATERIAL, edition_confirmed_f=1.0))
+    assert r["eq16_value"] is None
+    assert r["eq16_assessed"] is False
+    assert r["formal_stress_analysis_required"] is True
+
+
+@pytest.mark.parametrize("design_temp_c", [20, 150])
+def test_straight_run_has_no_eq16_denominator(design_temp_c):
+    r = screen(leg_lengths_m=[], design_temp_c=design_temp_c)
+    assert r["eq16_value"] is None
+    assert not r["eq16_assessed"]
+    assert r["formal_stress_analysis_required"]
+
+
+@pytest.mark.parametrize("legs", [[3, 6, 3], [6, 6, 6, 6]])
+def test_returning_runs_outside_the_assumed_loop(legs):
+    assert sum(legs[::2]) == sum(legs[1::2])
+    r = screen(leg_lengths_m=legs)
+    assert not r["eq16_assessed"]
+    assert r["formal_stress_analysis_required"]
+    assert any("assumed symmetric two-leg loop" in w for w in r["warnings"])
+
+
+def test_eq16_source_is_identified_as_assumed():
+    refs = screen()["method_references"]
+    assert any("319.4.1(c)" in ref and "assumed" in ref and "U" in ref for ref in refs)
