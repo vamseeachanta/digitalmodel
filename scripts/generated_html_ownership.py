@@ -373,6 +373,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "outside docs/api. The economics module report test checks byte reproduction, "
         "hand calculations and the published NPV and IRR examples."
     ),
+    "scripts/reports/build_field_development_hp_modu_supply_module_report.py": (
+        "renders the field_development HP-MODU supply analysis under "
+        "docs/reports/modules/field_development_hp_modu_supply, not docs/api; "
+        "tests/reporting/test_field_development_hp_modu_supply_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_field_development_rig_capability_module_report.py": (
         "renders the field_development rig capability analysis under "
         "docs/reports/modules/field_development_rig_capability, not docs/api; "
