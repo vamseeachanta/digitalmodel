@@ -13,6 +13,7 @@ does not hold yet, the test skips on that pull request and runs after merge.
 foam_system has its own test; tug joined in #8532. technical_safety and
 marine_engineering also keep their own tests; they are listed here too, so one
 test guards every repinned report.
+A manifest's sources_differing_from_baseline (#8978) is left out of the byte check.
 Kept out of the report tests because those files are bound sources.
 """
 import hashlib
@@ -77,7 +78,11 @@ def test_reviewed_revision_is_on_main_and_holds_the_package_bytes(report):
         pytest.skip(f"this change binds package bytes {ref} does not hold yet")
     assert git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
         f"{revision} is not an ancestor of {ref}"
-    assert holds(git, revision, sources), f"{revision} does not hold the bound package bytes"
+    # #8978 (c504e25f): a manifest may name files whose bytes differ from the
+    # reviewed revision on purpose; the revision must hold every other one.
+    differs = manifest.get("sources_differing_from_baseline", {})
+    baseline = {path: digest for path, digest in sources.items() if path not in differs}
+    assert holds(git, revision, baseline), f"{revision} does not hold the bound package bytes"
 
 
 def test_missing_main_cannot_certify_a_branch_commit(monkeypatch):
