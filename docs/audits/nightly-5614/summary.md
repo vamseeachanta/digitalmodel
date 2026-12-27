@@ -56,11 +56,14 @@ differ from main's by at most 5.2 × 10⁻¹³ relative. The largest validation
 error, 0.0510832 against the 0.10 limit, differs by 4.8 × 10⁻¹² relative.
 On the build host, main's own sources gave the same bytes as this branch, so
 the difference comes from the floating-point environment and not from the
-lookup. Switching the OpenBLAS kernel from Haswell to Sandybridge alone moved
-that error by 7.3 × 10⁻¹³ relative.
-`test_exact_ocimf_lookup_preserves_the_published_atlas` compares the axes,
-counters and pass flag exactly, and every tension and validation figure to
-within 10⁻⁹ relative. The older atlas `e23087293d71`, built before #5973,
+lookup. `test_exact_ocimf_lookup_preserves_the_published_atlas` compares the
+axes, counters, pass flag and sample points exactly, and the tensions, the
+predicted and actual holdout values and the largest validation error to
+within 10⁻⁹ relative. It does not compare each sample's relative error
+between the two atlases: at Hs 3.5 m that error is 0.00068, so it magnifies
+drift in the predicted or actual value about 1,460 times. Instead it checks
+that each recorded error equals |predicted − actual| / |actual| exactly and
+that the largest equals the recorded maximum. The older atlas `e23087293d71`, built before #5973,
 gives 7,705,192.48 N at the same point, 32.13 % lower. That atlas is no
 longer used as a reference.
 

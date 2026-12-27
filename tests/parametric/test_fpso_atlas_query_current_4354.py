@@ -41,21 +41,56 @@ def test_default_pointer_names_an_atlas_built_from_the_current_basis():
 # surge current area L x T (#5973), so the rebuild is compared with it, not
 # with an older build.
 PUBLISHED_ID = "b767e4ef0c3b"
-# The rebuild and main differ only in the last digits. On the build host,
-# main's own sources gave the same bytes as this branch; the grid tensions
-# differ from main's file by at most 5.2e-13 relative and the largest
-# validation error by 4.8e-12 relative. Switching the OpenBLAS kernel from
-# Haswell to Sandybridge alone moved that error by 7.3e-13 relative. 1e-9 is
-# far above this drift and far below any physics change.
+# The rebuild and main differ only in the last digits: the grid tensions by
+# at most 5.2e-13 relative, and the predicted, actual and largest validation
+# errors by at most 4.8e-12 relative. 1e-9 is far above this drift and far
+# below any physics change, so those figures are compared at 1e-9 relative.
+# A sample's own rel_error is not: it is |predicted - actual| / |actual|, and
+# at Hs 3.5 m that small difference magnifies drift in either value about
+# 1,460 times. Each rel_error is therefore checked against its own predicted
+# and actual values, which the generator records exactly.
 REL_TOL = 1e-9
 
 
-def _validation_numbers(record: dict) -> dict:
-    numbers = {key: record[key] for key in ("max_rel_error", "threshold")}
-    for index, sample in enumerate(record["worst_samples"]):
-        for key in ("predicted", "actual", "rel_error"):
-            numbers[f"worst_samples[{index}].{key}"] = sample[key]
-    return numbers
+def _assert_same_validation(old_v: dict, new_v: dict) -> None:
+    for key in ("metric", "threshold", "passes", "n_holdout",
+                "undefined_errors", "zero_reference_misses"):
+        assert new_v[key] == old_v[key], key
+    assert new_v["max_rel_error"] == pytest.approx(
+        old_v["max_rel_error"], rel=REL_TOL, abs=0)
+    old_s, new_s = old_v["worst_samples"], new_v["worst_samples"]
+    assert len(new_s) == len(old_s)
+    for index, (old, new) in enumerate(zip(old_s, new_s)):
+        assert new.keys() == old.keys(), index
+        assert (new["point"], new["in_range"]) == (old["point"], old["in_range"]), index
+        for key in ("predicted", "actual"):
+            assert new[key] == pytest.approx(old[key], rel=REL_TOL, abs=0), (index, key)
+        for sample in (old, new):
+            expected = abs(sample["predicted"] - sample["actual"]) / abs(sample["actual"])
+            assert sample["rel_error"] == expected, index
+    assert new_v["max_rel_error"] == max(sample["rel_error"] for sample in new_s)
+
+
+def test_validation_comparison_accepts_drift_magnified_in_a_small_rel_error():
+    """A 2e-12 drift in one actual value moves its rel_error by ~2.9e-9."""
+    record = json.loads((ATLAS_DIR / PUBLISHED_ID / "validation.json").read_text())
+    rebuilt = json.loads(json.dumps(record))
+    sample = rebuilt["worst_samples"][3]
+    assert sample["rel_error"] < 1e-3
+    sample["actual"] *= 1 + 2e-12
+    sample["rel_error"] = abs(sample["predicted"] - sample["actual"]) / abs(sample["actual"])
+    moved = abs(sample["rel_error"] / record["worst_samples"][3]["rel_error"] - 1)
+    assert moved > REL_TOL
+    _assert_same_validation(record, rebuilt)
+
+    # A physics change or an edited rel_error is still refused.
+    sample["actual"] *= 1 + 1e-6
+    with pytest.raises(AssertionError):
+        _assert_same_validation(record, rebuilt)
+    edited = json.loads(json.dumps(record))
+    edited["worst_samples"][3]["rel_error"] *= 1 + 1e-12
+    with pytest.raises(AssertionError):
+        _assert_same_validation(record, edited)
 
 
 def test_exact_ocimf_lookup_preserves_the_published_atlas():
@@ -70,17 +105,12 @@ def test_exact_ocimf_lookup_preserves_the_published_atlas():
     assert len(new) == len(old) == 36
     assert new[axes].equals(old[axes])
     assert new["max_line_tension_N"].tolist() == pytest.approx(
-        old["max_line_tension_N"].tolist(), rel=REL_TOL)
+        old["max_line_tension_N"].tolist(), rel=REL_TOL, abs=0)
 
     old_v = json.loads((source / "validation.json").read_text())
     new_v = json.loads((updated / "validation.json").read_text())
-    for key in ("metric", "passes", "n_holdout", "undefined_errors", "zero_reference_misses"):
-        assert new_v[key] == old_v[key], key
     assert new_v["passes"] is True and new_v["n_holdout"] == 7
-    old_n, new_n = _validation_numbers(old_v), _validation_numbers(new_v)
-    assert new_n.keys() == old_n.keys()
-    for key, value in old_n.items():
-        assert new_n[key] == pytest.approx(value, rel=REL_TOL), key
+    _assert_same_validation(old_v, new_v)
 
 
 def test_shipped_query_interpolates_instead_of_escalating(tmp_path: Path):
