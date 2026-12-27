@@ -58,7 +58,7 @@ def router(cfg: dict) -> dict:
     if not basename:
         raise ValueError("parametric_query.atlas (workflow basename) is required")
     point = settings.get("point") or {}
-    policy = settings.get("policy") or {}
+    policy = settings.get("policy", {})
     for name, block in (("point", point), ("policy", policy)):
         if not isinstance(block, Mapping):
             raise ValueError(f"parametric_query.{name} must be a mapping")
@@ -452,6 +452,14 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
 
 def _capacity_verdict(atlas: Atlas, point: dict[str, Any], demand: float,
                       fos: float) -> dict[str, Any]:
+    # Atlas.predict coerces continuous axes with float(), including True and
+    # numeric text. Do not let either stand in for a measured input.
+    try:
+        for ax in atlas.continuous_axes:
+            if ax.name in point:
+                validate.finite(ax.name, point[ax.name])
+    except (TypeError, ValueError) as exc:
+        return _escalation(atlas, str(exc))
     prediction = atlas.predict(point)
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
@@ -462,6 +470,8 @@ def _capacity_verdict(atlas: Atlas, point: dict[str, Any], demand: float,
     if unvalidated is not None:
         return unvalidated
     capacity = prediction.value
+    if not math.isfinite(capacity):
+        return _withheld(atlas, "interpolated capacity is not finite")
     if capacity <= 0:
         return _withheld(
             atlas,
@@ -471,12 +481,65 @@ def _capacity_verdict(atlas: Atlas, point: dict[str, Any], demand: float,
     e = _verdict_error(atlas, atlas.local_error(point))
     if (bad := _error_escalation(atlas, e)) is not None:
         return bad
-    u = demand * fos / capacity
+    load = demand * fos
+    u = load / capacity
     # capacity truth in capacity / (1 +/- e), so utilisation truth in u (1 -/+ e) (r4)
     band = [u * (1 - e), u * (1 + e)]
+    if not all(map(math.isfinite, band)):
+        return _withheld(atlas, "factored load or utilisation band is not finite")
     result = _utilisation_result(atlas, u, band, e)
     if result["in_range"]:
         result["capacity_kN"] = capacity
+    if result.get("screening_status") == "fail":
+        return _confirm_fail(atlas, point, load, result)
+    return result
+
+
+def _confirm_fail(atlas: Atlas, point: dict[str, Any], load: float,
+                  result: dict[str, Any]) -> dict[str, Any]:
+    """Recheck a provisional capacity fail with the atlas's own direct kernel
+    (#6138 r3).
+
+    Samples overstate pile capacity by up to 5.56 %, inside the 10 % verdict
+    error. Interpolation across the alpha cap understates capacity by
+    10.40 % (0.5 m, 50 m, 30 kPa, 120 kPa), so u (1 - 0.1) > 1 does not prove
+    a fail. A fail is reported only when the direct kernel, run with the
+    atlas's recorded response kwargs and only the axis keys of the point,
+    also fails; otherwise the point escalates. The direct kernel is the
+    generator's, so it is the same calculation the atlas was built from.
+    """
+    from digitalmodel.parametric.generate import RESPONSE_FUNCS
+
+    fn = RESPONSE_FUNCS.get(atlas.basename)
+    if fn is None:
+        return _withheld(
+            atlas, f"utilisation {result['value']:.3f} fails on the atlas, but no direct "
+                   f"kernel is registered for {atlas.basename!r} to confirm it")
+    kwargs = atlas.provenance.get("response_kwargs", {})
+    # Only the axis keys, as Atlas.predict reads them: an extra key such as Nc
+    # or alpha would make the recheck a different calculation from the atlas's.
+    try:
+        axis_point = {ax.name: point[ax.name] for ax in atlas.axes}
+        direct = validate.positive("direct capacity", fn(axis_point, **kwargs))
+        u_direct = validate.finite("direct utilisation", load / direct)
+    except (ValueError, TypeError, KeyError, ArithmeticError) as exc:
+        return _withheld(
+            atlas, f"utilisation {result['value']:.3f} fails on the atlas; the direct "
+                   f"recheck raised {type(exc).__name__}: {exc}")
+    if within_limit(u_direct, 1.0):
+        return _withheld(
+            atlas, f"utilisation {result['value']:.3f} fails on the atlas, but the direct "
+                   f"recheck gives {u_direct:.6f} (capacity {direct:.3f} kN): the atlas "
+                   "understates capacity here, so the verdict needs the direct run")
+    # At the alpha cap the direct value can fall outside the interpolation
+    # band even when both calculations fail. Include the known value.
+    confidence = result["confidence"]
+    low, high = confidence["band"]
+    if not low <= u_direct <= high:
+        confidence["band"] = [min(low, u_direct), max(high, u_direct)]
+        confidence["basis"] += ", extended to include the direct utilisation"
+    result["direct_check"] = {"capacity_kN": direct, "utilisation": u_direct,
+                              "response_kwargs": dict(kwargs)}
     return result
 
 

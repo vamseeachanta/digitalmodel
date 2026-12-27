@@ -160,6 +160,12 @@ def _require_keys(records: list[dict], keys: list[str], what: str) -> None:
     otherwise return every record as the front, or drop the column)."""
     known = set().union(*records) if records else set()
     missing = [k for k in keys if k not in known]
+    if what == "objective":
+        for record in records:
+            for key in keys:
+                value = record.get(key)
+                if value is not None and not math.isfinite(value):
+                    raise ValueError(f"nonfinite objective {key}")
     if records and missing:
         raise ValueError(
             f"unknown {what} key(s) {missing}; metric keys are {sorted(known)}"

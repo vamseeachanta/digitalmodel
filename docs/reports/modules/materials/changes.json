@@ -5,18 +5,23 @@
     "revision": "A"
   },
   {
+    "change": "For 3.000 mm ≤ t ≤ 16.000 mm the EN 10025-2 tensile minima are 410 MPa for S275 and 470 MPa for S355 (#5999). S420 is counted separately because its product standard is unresolved.",
+    "date": "2026-12-26",
+    "revision": "B"
+  },
+  {
     "change": "Follow-up to the after-merge read of revision A. LinePipe now checks its own nps field: nps=True had been labelled NPS 1 and nps=nan NPS nan; nps must now be a finite, positive catalog size whose OD equals od_in. Every numeric input of LinePipe and the four NPS lookups is checked with digitalmodel.common.validate, which also refuses np.timedelta64, masked entries and complex values; LinePipe refuses a grade that is not a MaterialGrade and a schedule that is not non-blank text. Before revision A, math.isfinite rejected text and None dimensions without naming the field. No computed value changes.",
     "date": "2026-12-25",
-    "revision": "B"
+    "revision": "C"
   },
   {
     "change": "The second read found that a direct LinePipe could still label a structural grade as API 5L or give a wall the wrong schedule. Both construction paths now check the grade and the schedule against the product. The catalog rejects rounding onto another NPS. Dimensions must give finite, positive weight and bore volume. The report clarifies optional NPS and the weight conversion tolerance. Calculated results are unchanged.",
     "date": "2026-12-26",
-    "revision": "C"
+    "revision": "D"
   },
   {
     "change": "Exact comparisons rejected valid dimensions converted from millimetres. LinePipe now accepts a relative difference up to 1e-9 in the catalog OD and scheduled wall and stores the tabulated dimensions. The NPS key remains exact. The worked example and wall sweep are unchanged.",
     "date": "2026-12-26",
-    "revision": "D"
+    "revision": "E"
   }
 ]

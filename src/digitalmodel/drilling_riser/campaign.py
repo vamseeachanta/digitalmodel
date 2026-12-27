@@ -62,6 +62,8 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common import validate as _v
+
 from .global_model.open_water import OpenWaterRiserSpec
 from .global_model.spec import RiserGlobalModelSpec
 from .postprocess.stress_range import JOINT_LENGTH_M, SPLIT_MARK
@@ -272,7 +274,7 @@ def seeded_statics(model, spec: RiserGlobalModelSpec, *, seed_pct: float = SEED_
 
 CURRENT_RAMP = (0.25, 0.5, 0.75, 1.0)
 CALIBRATION_TOL = 1.0e-6
-# statics paths, tried in order (W4 batch-1 probes, 2026-09-27): the static state is path-independent but the solver
+# all statics paths (statics_paths sets the order) (W4 batch-1 probes, 2026-09-27): the static state is path-independent but the solver
 # is not - a full-current start diverges for some model variants, a still-water continuation flips the ring to the
 # yawed branch at large offsets for others
 STATICS_PATHS = ("current_at_seed", "ramp_at_seed", "ramp_at_target", "fine_steps", "direct_at_target",
@@ -396,7 +398,8 @@ def calibrate_line_tension(model, spec: RiserGlobalModelSpec, *, solve, tol: flo
 
 
 def _ring_yaw_deg(model) -> float:
-    return (float(model["TensionRing"].StaticResult("Rotation 3")) + 180.0) % 360.0 - 180.0
+    yaw = _v.finite("ring yaw", model["TensionRing"].StaticResult("Rotation 3"))
+    return (yaw + 180.0) % 360.0 - 180.0
 
 
 def _statics_path(model, spec: RiserGlobalModelSpec, path: str, *, speed: float, step: float, solve,
@@ -568,26 +571,38 @@ def _statics_path(model, spec: RiserGlobalModelSpec, path: str, *, speed: float,
 
 
 def robust_statics(model, spec: RiserGlobalModelSpec, params: dict, *, reload=None) -> dict[str, Any]:
-    """Statics by the first of ``STATICS_PATHS`` that converges with the ring on the physical branch (yaw within
-    1 deg after every solve); ``reload()`` restores the loaded model between attempts. Paths:
+    """Statics by the first path that converges with the ring on the physical branch (yaw within 1 deg after every
+    solve); ``reload()`` restores the loaded model between attempts. The paths are ``params["statics_paths"]`` or
+    ``statics_paths(current=...)`` in that order, and the last path that succeeded for the same model variant is
+    tried first. Without ``reload`` only the first path is attempted. ``STATICS_PATHS`` names all 11 paths:
 
     * ``current_at_seed`` - the W2 path: full current, continuation from the -2 % WD seed to the case offset in
       <= ``statics_step_pct`` % WD steps;
     * ``ramp_at_seed`` - still water at the seed, current ramped in 25 % steps there, then the continuation;
     * ``ramp_at_target`` - still-water continuation to the case offset, then the current ramp;
     * ``fine_steps`` - as the first with half steps;
+    * ``direct_at_target`` - a straight start at the case offset with the case current;
+    * ``aid_current`` - the seeded continuation with an aiding current of ``AID_CURRENT_M_S`` (0.05 m/s) along the
+      case heading, removed for the final solve;
+    * ``tension_ramp`` - the seeded continuation at 1.5 x the line tension, stepped down by ``TENSION_RAMP``
+      (1.5, 1.3, 1.15, 1.05, 1.0);
+    * ``neighbour_walk`` - a solve at a neighbouring offset (``NEIGHBOUR_STARTS_PCT``, +/-1 to 3 % WD), then a walk
+      to the case offset in <= ``WALK_STEP_PCT`` (0.25) % WD steps;
     * ``heading_walk`` - a straight start at the case offset along another heading (``HEADING_WALK_STARTS_DEG``),
       then offset and current turned to the case heading in <= 5 deg steps (W408);
     * ``mud_walk`` - a straight start with the bore contents at 1.12 x the case density, stepped down in six steps;
-    * ``tension_walk`` - a solve at 1.10 x the line tension at the case offset, stepped down in 1 % steps.
+    * ``tension_walk`` - the seeded continuation to the case offset at 1.10 x the line tension (with the aiding
+      current in still water, removed before the walk), stepped down in 1 % steps.
 
-    Without current the ramp paths are skipped. Licence faults propagate (the runner retries them); when every path
-    fails the case is ``statics_diverged`` with each path's error. ``calibrate_tension`` (zero-offset still-water
-    cases only) then scales the line tension to the vertical target and returns it (the tensioner setting).
+    Without current, ``statics_paths`` leaves out the two ramp paths and ``heading_walk``. Licence faults propagate
+    (the runner retries them); when every path fails the case is ``statics_diverged`` with each path's error.
+    ``calibrate_tension`` (zero-offset still-water cases only) then scales the line tension to the vertical target
+    and returns it (the tensioner setting).
     """
     from digitalmodel.solvers.orcaflex.parallel_runner import CaseFailed
 
-    step = float(params.get("statics_step_pct", STEP_PCT))
+    step = _v.positive("statics_step_pct", params.get("statics_step_pct", STEP_PCT))
+    heading = _v.finite("heading_deg", params.get("heading_deg", 0.0))
     speed = float(model.environment.RefCurrentSpeed) if spec.current is not None else 0.0
     n_calls = [0]
 
@@ -615,7 +630,7 @@ def robust_statics(model, spec: RiserGlobalModelSpec, params: dict, *, reload=No
         path_start = n_calls[0]
         try:
             _statics_path(model, spec, path, speed=speed, step=step, solve=solve,
-                          heading_deg=float(params.get("heading_deg", 0.0)))
+                          heading_deg=heading)
             chosen = path
             break
         except Exception as exc:  # noqa: BLE001 - a path failure is recorded and the next path tried

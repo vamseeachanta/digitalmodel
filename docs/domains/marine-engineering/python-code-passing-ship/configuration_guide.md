@@ -24,7 +24,7 @@ passing_vessel:          # required, same fields
 
 environment:             # required (may be empty: {})
   water_depth: null      # null or omitted = infinite depth; a depth in m is refused by default
-  water_density: 1025.0  # kg/m³, > 0 (default 1025)
+  water_density: 1025.0  # kg/m³, 958.65 to 1214 (default 1025)
   current_velocity: 0.0  # m/s, >= 0 (default 0)
 
 calculation:             # required (may be empty: {})
@@ -32,7 +32,7 @@ calculation:             # required (may be empty: {})
   lateral_separation: 40.0   # m, >= 10
   passing_velocity: 5.0      # m/s
 
-output_units: "SI"       # stored text, default "SI"; no conversion is applied
+output_units: "SI"       # only SI output is supported
 description: "free text"
 ```
 
@@ -47,7 +47,7 @@ Keys not in the schema (for example `operational_limits` in `offshore.yml`) are 
 | `VesselConfig.length`, `beam`, `draft` | > 0 | required |
 | `VesselConfig.block_coefficient` | 0 < Cb ≤ 1 | required |
 | `EnvironmentalConfig.water_depth` | > 0 or `None` | `None` |
-| `EnvironmentalConfig.water_density` | > 0 | 1025.0 |
+| `EnvironmentalConfig.water_density` | 958.65 to 1214 kg/m³ | 1025.0 |
 | `EnvironmentalConfig.current_velocity` | ≥ 0 | 0.0 |
 | `CalculationConfig.lateral_separation` | ≥ 10 (or `None`) | `None` |
 | `CalculationConfig.num_points` | 10 < n ≤ 500 | 50 |
