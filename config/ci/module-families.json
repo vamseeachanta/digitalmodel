@@ -7152,6 +7152,7 @@
   "tests/reporting/test_field_development_cost_estimators_module_report.py": "ENGINE",
   "tests/reporting/test_field_development_depth_workability_module_report.py": "ENGINE",
   "tests/reporting/test_field_development_economics_module_report.py": "ENGINE",
+  "tests/reporting/test_field_development_hp_modu_supply_module_report.py": "ENGINE",
   "tests/reporting/test_field_development_module_report.py": "ENGINE",
   "tests/reporting/test_field_development_rig_capability_module_report.py": "ENGINE",
   "tests/reporting/test_field_development_timeline_module_report.py": "ENGINE",
