@@ -44,7 +44,7 @@ References
 - ASME BPVC Section VIII, Div 2, Annex 3-F (2021)
 - EN 13445-3:2021, Unfired pressure vessels — Part 3, Section 18
 - PD 5500:2021, Specification for unfired pressure vessels
-- ABS Rules for Building and Classing Steel Vessels (2023)
+- ABS Guide for Fatigue Assessment of Offshore Structures (June 2020), Section 3
 - ISO 19902:2020, Fixed steel offshore structures
 - CSA S16:2019, Design of steel structures
 - HSE OTH 92 390, Background to new fatigue guidance for steel joints …
@@ -228,7 +228,7 @@ class SNCurveRecord(BaseModel):
         curves use the first segment throughout.
 
         Raises :class:`UnconfirmedSNCurveError` for an unconfirmed curve, and
-        ValueError or TypeError for NaN or non-numeric stress (#6489).
+        ValueError or TypeError for negative, nonfinite or non-numeric stress.
         """
         self.require_confirmed()
         return _bilinear_cycles(

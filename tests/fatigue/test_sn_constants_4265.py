@@ -144,6 +144,8 @@ def test_unconfirmed_curves_are_exactly_the_withdrawn_sets():
     assert unconfirmed == sorted(
         [f"API-RP-2A:{cls}:air" for cls in ["X", "X'", "E", "ET", "K", "K2"]]
         + ["BS7608:S1:free_corrosion"]
+        + [f"ISO19902:T{i}:seawater_cp" for i in range(1, 9)]
+        + [f"ABS:{cls}:{env}" for cls in "ACDG" for env in ("air", "seawater_cp")]
         + [f"ASME-VIII:{cls}:air" for cls in ASME_CLASSES]
     )
 
