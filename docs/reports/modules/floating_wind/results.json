@@ -713,7 +713,8 @@
       "pitch": 24.052641,
       "surge": 65.33549,
       "yaw": 125.128545
-    }
+    },
+    "volume_m3": 9905.324324
   },
   "natural_frequency": {
     "cog_m": [
@@ -784,8 +785,8 @@
       "iea15",
       "oc4"
     ],
-    "f44_orcaflex_on_oc4": "ValueError: case builder must be one of ['iea15', 'oc4'] or None, got 'orcaflex'",
-    "f44_upper_case_iea15": "ValueError: case builder must be one of ['iea15', 'oc4'] or None, got 'IEA15'",
+    "f44_orcaflex_on_oc4": "ValueError: case builder must be one of ['iea15', 'oc4'], got 'orcaflex'",
+    "f44_upper_case_iea15": "ValueError: case builder must be one of ['iea15', 'oc4'], got 'IEA15'",
     "known_builds": {
       "iea15": "built",
       "oc4": "built"
@@ -818,10 +819,10 @@
       ],
       "qualified_threshold": 0.7
     },
-    "f27_boolean_trl": "ValueError: TRL must be a number, not a boolean: True",
+    "f27_boolean_trl": "ValueError: TRL must be a real scalar, got True",
     "f27_fractional_trl": "ValueError: TRL must be an integer level, got 3.5",
     "f28_infinite_weight": "ValidationError: Value error, weight must be finite, got inf",
-    "f29_boolean_score": "ValidationError: Value error, score for 'track_record' must be a number, not a boolean: True",
+    "f29_boolean_score": "ValidationError: Value error, score for 'track_record' must be a real scalar, got True",
     "f30_unknown_key": "ValueError: score keys that no criterion reads: ['technology_readines']; criteria are ['cost_confidence', 'supply_chain_readiness', 'technology_readiness', 'track_record']",
     "ranked": [
       {

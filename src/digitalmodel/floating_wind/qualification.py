@@ -28,13 +28,14 @@ References
 
 from __future__ import annotations
 
-import math
 from enum import Enum
 from pathlib import Path
 from typing import Any, Mapping
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from digitalmodel.common.validate import finite
 
 __all__ = [
     "DNV_TRL_MAX",
@@ -61,11 +62,12 @@ _CRITERIA_YML = (
 )
 
 
-def _refuse_bool(value: Any, name: str) -> Any:
-    """Refuse a boolean where a number is expected (True is not 1)."""
-    if isinstance(value, bool):
-        raise ValueError(f"{name} must be a number, not a boolean: {value!r}")
-    return value
+def _finite_number(value: Any, name: str) -> float:
+    """Reject booleans and non-finite scalars before numeric coercion."""
+    try:
+        return finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def trl_to_maturity(trl: int, trl_max: int = DNV_TRL_MAX) -> float:
@@ -73,13 +75,14 @@ def trl_to_maturity(trl: int, trl_max: int = DNV_TRL_MAX) -> float:
 
     A TRL is an integer level; a boolean, NaN or fractional TRL is refused.
     """
-    _refuse_bool(trl, "TRL")
-    _refuse_bool(trl_max, "trl_max")
-    if isinstance(trl, float) and (math.isnan(trl) or (math.isfinite(trl) and not trl.is_integer())):
+    level = _finite_number(trl, "TRL")
+    maximum = _finite_number(trl_max, "trl_max")
+    # Compare the original scalar so float conversion cannot hide a fraction.
+    if trl != int(level):
         raise ValueError(f"TRL must be an integer level, got {trl!r}")
-    if trl < 0 or trl > trl_max:
+    if level < 0 or level > maximum:
         raise ValueError(f"TRL {trl} out of range 0..{trl_max}")
-    return trl / trl_max
+    return level / maximum
 
 
 class QualificationVerdict(str, Enum):
@@ -100,14 +103,7 @@ class Criterion(BaseModel):
     @field_validator("weight", mode="before")
     @classmethod
     def _weight_number(cls, v: Any) -> Any:
-        return _refuse_bool(v, "weight")
-
-    @field_validator("weight")
-    @classmethod
-    def _weight_finite(cls, v: float) -> float:
-        if not math.isfinite(v):
-            raise ValueError(f"weight must be finite, got {v!r}")
-        return v
+        return _finite_number(v, "weight")
 
 
 class QualificationCriteria(BaseModel):
@@ -128,7 +124,7 @@ class QualificationCriteria(BaseModel):
     @field_validator("qualified_threshold", "conditional_threshold", mode="before")
     @classmethod
     def _threshold_number(cls, v: Any) -> Any:
-        return _refuse_bool(v, "threshold")
+        return _finite_number(v, "threshold")
 
     @model_validator(mode="after")
     def _check(self) -> "QualificationCriteria":
@@ -176,7 +172,7 @@ class ConceptMaturity(BaseModel):
     def _scores_numbers(cls, v: Any) -> Any:
         if isinstance(v, Mapping):
             for key, val in v.items():
-                _refuse_bool(val, f"score for {key!r}")
+                _finite_number(val, f"score for {key!r}")
         return v
 
     @model_validator(mode="after")
