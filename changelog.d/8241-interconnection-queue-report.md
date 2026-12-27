@@ -1,0 +1,1 @@
+- Economics module report revision I: `interconnection_queue_screen` checked by hand on a synthetic queue; a county name found in two states of the ISO now leaves headroom not established (F10) (#8241).
