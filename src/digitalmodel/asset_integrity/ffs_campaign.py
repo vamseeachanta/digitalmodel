@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict
 from pathlib import Path
 
@@ -30,11 +31,14 @@ _ROW_KEYS = (
 
 def _read_grid(row: dict, nominal_wt_in: float):
     """Keep missing, nonphysical and mixed-unit readings out of the demo."""
-    grid = np.asarray(row["grid"], dtype=object)
+    grid = np.asarray(row.get("grid"), dtype=object)
     if (grid.ndim != 2 or not grid.size
             or any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in grid.flat)):
         raise ValueError("grid must be a rectangular array of numeric thicknesses")
-    df = GridParser.from_numpy(grid, input_units=row.get("input_units", "in"))
+    units = row.get("input_units", "in")
+    if not isinstance(units, str):
+        raise ValueError("input_units must be text")
+    df = GridParser.from_numpy(grid, input_units=units)
     values = df.to_numpy()
     if not np.isfinite(values).all() or (values <= 0).any() or (values > nominal_wt_in).any():
         raise ValueError("grid thicknesses must be finite, positive and at most nominal wall")
@@ -47,6 +51,8 @@ def _assess(row: dict, params: RBIParameters):
     for key in ("nominal_od_in", "nominal_wt_in", "design_pressure_psi", "smys_psi"):
         finite_number(data, key)
     rate = finite_number(data, "corrosion_rate_in_per_yr", positive=False)
+    if not isinstance(data.get("design_code"), str):
+        raise ValueError("design_code must be text")
     component = FFSComponent(**data)
     if component.nominal_od_in <= 2 * component.nominal_wt_in:
         raise ValueError("nominal_od_in must exceed twice nominal_wt_in")
@@ -60,6 +66,10 @@ def _assess(row: dict, params: RBIParameters):
         raise ValueError("consequence_class must be A-E")
     context = row.get("repair_context")
     if context is not None:
+        if not isinstance(context, Mapping):
+            raise ValueError("repair_context must be a mapping")
+        refuse_unknown_keys("repair_context", context,
+                            (*_REPAIR_ONLY_KEYS, "active_leak", "through_wall_now"))
         for key in ("active_leak", "through_wall_now", "through_wall_within_repair_life", "axial_load"):
             if key in context and not isinstance(context[key], bool):
                 raise ValueError(f"{key} must be a boolean")
@@ -97,6 +107,8 @@ def _priority(row):
 
 def run_campaign(campaign: dict) -> dict:
     """Return one report and its records, keyed or joined by unique component ID."""
+    if not isinstance(campaign, Mapping):
+        raise ValueError("campaign must be a mapping")
     name = campaign.get("campaign_id")
     if not isinstance(name, str) or not name.strip():
         raise ValueError("campaign_id must be a non-empty string")
@@ -111,6 +123,8 @@ def run_campaign(campaign: dict) -> dict:
     seen = set()
     field, register, repairs, not_used = [], [], {}, []
     for row in components:
+        if not isinstance(row, Mapping) or not isinstance(row.get("component"), Mapping):
+            raise ValueError("Each campaign row requires a component mapping")
         refuse_unknown_keys(
             f"ffs_campaign.components[{row.get('component', {}).get('component_id')}]",
             row, _ROW_KEYS,

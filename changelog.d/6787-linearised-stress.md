@@ -1,0 +1,1 @@
+- ANSYS results export: optional `linearised_stress` writer (PATH and PPATH by node pair, PRSECT, then `*GET,…,SECTION`) for membrane and membrane-plus-bending stress per path, with the stress measure recorded in the metadata (part of #6787).
