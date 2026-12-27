@@ -18,7 +18,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/hydrodynamics/passing_ship"
-REVIEWED_REVISION = "f6812329875fea1ced71cfe855c6f4cafd098c5f"
+REVIEWED_REVISION = "cc73875feef544a9c0da21738d9483e1d04fcdee"
 CROSS_CHECK = "docs/domains/passing_ship/wang_benchmark/REPORT.md"
 WANG_PORT = "src/digitalmodel/hydrodynamics/wang_passing_ship.py"
 SLICE = "docs/reports/modules/passing_ship/build_worked_example.py"
