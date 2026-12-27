@@ -75,7 +75,7 @@ def runnable(od, drift, min_radial=0.10) -> bool:
     Representative 0.10 in radial criterion from the task, not a standard or
     a guarantee of passage through doglegs. Confirm vendor pumpability limits.
     """
-    diameter = scalar(od, "inch", "tool OD")
+    diameter = scalar(od, "inch", "tool OD", positive=True)
     drift_diameter = scalar(drift, "inch", "drift", positive=True)
     clearance = scalar(min_radial, "inch", "minimum radial clearance")
     return (drift_diameter - diameter) / 2 >= clearance - 1e-12
