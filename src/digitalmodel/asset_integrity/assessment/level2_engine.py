@@ -58,7 +58,7 @@ from digitalmodel.asset_integrity.applicability import (
     merge,
 )
 from digitalmodel.common.limits import within_limit
-from .ffs_router import _wall_threshold
+from .ffs_router import _wall_threshold, below_wall_cutoff
 from .grid_parser import GridParser
 from .screening_report import finite_number
 
@@ -206,7 +206,9 @@ class Level2Engine:
         lower = self._t_min  # Rt=1 remains supported by the existing engine.
         _, current_lam, _ = self._lml_geometry(grid_df)
         threshold = _wall_threshold(self._nominal_wt, _FLAW_THRESHOLD_RATIO)
-        if current_lam <= _LAMBDA_UPPER and upper >= threshold:
+        # The cell at ``upper`` is outside the flaw down to the threshold itself.
+        if current_lam <= _LAMBDA_UPPER and not below_wall_cutoff(
+                upper, self._nominal_wt, _FLAW_THRESHOLD_RATIO):
             lower = min(lower, threshold)
         return (lower, upper) if lower <= upper else None
 
@@ -262,9 +264,9 @@ class Level2Engine:
         # allowance. That clause is not held in this repository, so both bases
         # are evaluated and the lower RSF governs: t_c = t_min, and
         # t_c = t_rd - FCA with t_rd the mean of the cells outside the flaw.
-        threshold = _wall_threshold(self._nominal_wt, _FLAW_THRESHOLD_RATIO)
         cells = grid_df.to_numpy(dtype=float)
-        remote = cells[np.isfinite(cells) & (cells >= threshold)]
+        remote = cells[np.isfinite(cells)
+                       & ~below_wall_cutoff(cells, self._nominal_wt, _FLAW_THRESHOLD_RATIO)]
         t_rd = float(remote.mean()) if remote.size else None
         # The flaw and remote masks use the measured readings; FCA is deducted
         # afterwards, so corrosion cannot empty the remote region (Codex review
@@ -387,8 +389,9 @@ class Level2Engine:
             length = self._flaw_length
             return (length, self._shell_parameter(length, nominal_id, self._t_min),
                     self._folias_factor(length, nominal_id, self._t_min))
-        threshold = _wall_threshold(self._nominal_wt, _FLAW_THRESHOLD_RATIO)
-        flaw_rows = np.flatnonzero((grid_df < threshold).any(axis=1).to_numpy())
+        flaw = below_wall_cutoff(grid_df.to_numpy(dtype=float), self._nominal_wt,
+                                 _FLAW_THRESHOLD_RATIO)
+        flaw_rows = np.flatnonzero(flaw.any(axis=1))
         if self._row_spacing is not None:
             spacing = self._row_spacing
         elif allow_assumed_spacing and (

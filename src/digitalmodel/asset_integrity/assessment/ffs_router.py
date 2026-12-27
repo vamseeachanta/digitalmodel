@@ -79,10 +79,44 @@ _PART = {"GML": "Part 4", "LML": "Part 5", "PITTING": "Part 6"}
 def _wall_threshold(nominal: float, fraction: float) -> float:
     """Multiply decimal inputs before rounding once to the grid's float precision.
 
-    0.400 × 0.90 is 0.360. A tolerance here would also admit readings just
-    below the cutoff and move the discontinuity in the local-loss life search.
+    0.400 × 0.90 is 0.360, where the float product is 0.36000000000000004,
+    and 0.1 × 0.9 is 0.09, where the float product is 0.09000000000000001.
+    Domain: ``nominal`` real, finite and positive; ``fraction`` in (0, 1].
     """
+    nominal = validate.positive("nominal_wt_in", nominal)
+    fraction = validate.in_range("cutoff fraction", fraction, 0.0, 1.0, low_inclusive=False)
     return float(Decimal(str(nominal)) * Decimal(str(fraction)))
+
+
+def below_threshold(values, threshold: float) -> np.ndarray:
+    """True where a measured cell is strictly below ``threshold``; NaN is never below.
+
+    Domain: ``values`` finite real readings, NaN (or None, pd.NA) for an
+    unmeasured cell; booleans, text, complex and time values are refused.
+    ``threshold`` real, finite and positive.
+    """
+    threshold = validate.positive("threshold", threshold)
+    if np.ma.isMaskedArray(values):
+        values = validate.finite_values("grid readings", values)  # refuses a masked entry
+    raw = np.asarray(values, dtype=object if isinstance(values, (list, tuple)) else None)
+    validate.finite_values("grid readings", raw[~pd.isna(raw)])
+    arr = raw.astype(float)
+    return ~np.isnan(arr) & (arr < threshold)
+
+
+def below_wall_cutoff(values, nominal: float, fraction: float) -> np.ndarray:
+    """The one cutoff rule for degraded, flaw, pit, background and profile cells.
+
+    A measured cell is below the cutoff when it is strictly under the decimal
+    product ``fraction`` × ``nominal`` (:func:`_wall_threshold`): exactly 10 %
+    loss is not degraded, and the next float below it is. The router, the
+    three Level 2 flaw masks, the pit field, the pitting background and the
+    sufficiency profile all use it, so one reading cannot be degraded for one
+    and sound for another. No 1e-9 tolerance is applied: it would move the
+    flaw-extent jump in the local-loss life search off the threshold itself
+    (``tests/asset_integrity/test_local_loss_life.py`` pins it at 0.9 in).
+    """
+    return below_threshold(values, _wall_threshold(nominal, fraction))
 
 
 def _check_cell_types(grid) -> None:
@@ -257,13 +291,13 @@ class FFSRouter:
         grid_df: pd.DataFrame, nominal_wt_in: float, *, require_measured: bool = True
     ) -> float:
         """Return the fraction of cells that have lost more than threshold WT."""
-        threshold = _wall_threshold(nominal_wt_in, 1.0 - _DEGRADED_FRACTION_OF_NOMINAL)
         total_cells = _validate_grid(grid_df, require_measured=require_measured)
         if total_cells == 0:
             # An explicit route still permits an unevaluated assessment.
             return float("nan")
         values = grid_df.to_numpy(dtype=float)
-        degraded_cells = (values < threshold).sum()
+        degraded_cells = below_wall_cutoff(
+            values, nominal_wt_in, 1.0 - _DEGRADED_FRACTION_OF_NOMINAL).sum()
         return float(degraded_cells) / float(total_cells)
 
 

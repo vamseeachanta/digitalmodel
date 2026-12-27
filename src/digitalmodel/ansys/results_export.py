@@ -88,6 +88,36 @@ distribution the end values are ``M + B`` and ``M - B``, so by convexity
 ``f(M) <= (f(M + B) + f(M - B)) / 2 <= max``. A row with negative stress, or
 with membrane above membrane-plus-bending, is a path or export defect and
 fails the parse. The linearised writer has not been run on a licensed host.
+
+Panel stresses (optional, ``tables=STATIC_TABLES + ("panel_stress",)`` with
+``panels=[(component, kcn), ...]``): for each named element component the
+block selects it (``CMSEL,S,<component>``), issues ``SHELL,MID`` and
+``RSYS,<kcn>``, fills the element table with the element volume
+(``ETABLE,DMXPV,VOLU``) and the centroid-averaged component stresses
+``S,X``, ``S,Y`` and ``S,XY``, forms the volume-weighted products with
+``SMULT``, sums them over the selected elements with ``SSUM`` and reads each
+sum with ``*GET,Par,SSUM,0,ITEM,<label>`` (PyMAPDL 0.74.1 ``cmsel``,
+``shell``, ``rsys``, ``etable``, ``smult`` and ``ssum`` docstrings; ``get``
+docstring, "*GET Postprocessing Items, Entity = SSUM"). The ``etable``
+notes state that component results are transformed into the active ``RSYS``
+when ``ETABLE`` is issued and that element results depend on ``SHELL``; the
+``shell`` notes state that ``MID`` averages the TOP and BOT values by
+default (KEYOPT(8) = 2 on SHELL181/281 reads MID directly). The CSV holds the
+raw sums (``volume[mm3]`` and ``vsx``/``vsy``/``vsxy`` in N.mm, i.e. mm3 x
+MPa); :func:`panel_mean_stress` divides them in Python, so no division is
+made in APDL and an unretrieved sum stays at the sentinel and fails the
+parse. The mean is ``sum(S_e V_e) / sum(V_e)``: area-weighted for a panel
+of uniform thickness, thickness-weighted otherwise. ``kcn`` is 0 (global
+Cartesian) or a local system number above 10 that the deck defines; the
+system should be Cartesian with x and y in the panel plane, which the block
+does not check. The block saves the active RSYS and restores it after the
+panels; it leaves ``SHELL,MID`` active and the last panel component
+selected, and it runs last, before ``FINISH``. Whether ``VOLU`` of a shell
+element includes its thickness, and what a non-shell element in the
+component stores, are not established by a licensed run; the component
+should hold the plate-field shell elements only. Which stresses a buckling
+code takes from a panel is the caller's decision. The panel writer has not
+been run on a licensed host.
 """
 
 from __future__ import annotations
@@ -106,7 +136,7 @@ import numpy as np
 
 SCHEMA = "1"
 UNITS = "mm-N-MPa"
-_UNITS = {"N", "MPa", "mm", "deg", "-"}
+_UNITS = {"N", "MPa", "mm", "mm3", "N.mm", "deg", "-"}
 _FORCE = ("node", "fx[N]", "fy[N]", "fz[N]")
 TABLES = {
     "reactions": _FORCE,
@@ -115,6 +145,7 @@ TABLES = {
     "linearised_stress": ("path", "membrane[MPa]", "membrane_bending[MPa]"),
     "element_stress": ("element", "seqv[MPa]"),
     "buckling": ("mode", "factor[-]"),
+    "panel_stress": ("panel", "volume[mm3]", "vsx[N.mm]", "vsy[N.mm]", "vsxy[N.mm]"),
 }
 SENTINEL = 9.876543210123456e90  # preset before each *GET; a value left at it was not retrieved
 _ROW_FMT = "(F10.0,',',E24.16,',',E24.16,',',E24.16)"
@@ -125,7 +156,10 @@ _GATE_TABLES = ("reactions", "applied_loads", "node_rotations")
 STATIC_TABLES = _GATE_TABLES
 _ROW2_FMT = "(F10.0,',',E24.16)"
 _ROW3_FMT = "(F10.0,',',E24.16,',',E24.16)"
-_OPTIONAL = ("element_stress", "linearised_stress")
+_ROW5_FMT = "(F10.0,',',E24.16,',',E24.16,',',E24.16,',',E24.16)"
+_OPTIONAL = ("element_stress", "linearised_stress", "panel_stress")
+_PANEL_ITEMS = (("DMXPSX", "X", "DMXPVX"), ("DMXPSY", "Y", "DMXPVY"), ("DMXPSXY", "XY", "DMXPVXY"))
+_RESERVED_CNAMES = {"ALL", "STAT", "DEFA", "DMXESEL"}
 MEASURES = ("EQV", "INT")
 
 
@@ -173,12 +207,55 @@ def _meta_lines(load_case, mesh_level, deck_hash, extra=()) -> list[str]:
 
 def _static_tables(tables) -> tuple:
     extras = tuple(tables[3:]) if isinstance(tables, (tuple, list)) else None
+    order = [_OPTIONAL.index(t) if t in _OPTIONAL else -1 for t in extras or ()]
     if (extras is None or tuple(tables[:3]) != STATIC_TABLES
-            or extras not in ((), *((t,) for t in _OPTIONAL), _OPTIONAL)):
+            or -1 in order or order != sorted(set(order))):
         raise ResultsExportError(
-            f"tables must be {list(STATIC_TABLES)}, optionally followed by "
-            f"'element_stress' and/or 'linearised_stress' in that order")
+            f"tables must be {list(STATIC_TABLES)}, optionally followed by any of "
+            f"{list(_OPTIONAL)} in that order")
     return tuple(tables)
+
+
+def _panels(panels, wanted: bool) -> tuple:
+    if not wanted:
+        if panels is not None:
+            raise ResultsExportError("panels apply only with 'panel_stress'")
+        return ()
+    if not isinstance(panels, (tuple, list)) or not panels:
+        raise ResultsExportError("'panel_stress' needs a non-empty list of (component, kcn) pairs")
+    out, names = [], set()
+    for i, pair in enumerate(panels, start=1):
+        ok = isinstance(pair, (tuple, list)) and len(pair) == 2
+        name, kcn = pair if ok else (None, None)
+        ok = (ok and isinstance(name, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_.]{0,31}", name)
+              and name.upper() not in _RESERVED_CNAMES
+              and not isinstance(kcn, (bool, np.bool_)) and isinstance(kcn, numbers.Integral)
+              and (int(kcn) == 0 or 10 < int(kcn) < 10**6))
+        if not ok:
+            raise ResultsExportError(
+                f"panel {i}: expected (element component name, RSYS 0 or a local system > 10), "
+                f"got {pair!r}")
+        if name.upper() in names:
+            raise ResultsExportError(f"panel {i}: duplicate component {name!r}")
+        names.add(name.upper())
+        out.append((name, int(kcn)))
+    return tuple(out)
+
+
+def _panel_lines(panels) -> list[str]:
+    lines = ["*GET,DMXPRSYS,ACTIVE,0,RSYS", "SHELL,MID", "*CFOPEN,panel_stress,csv", "*VWRITE",
+             f"('{','.join(TABLES['panel_stress'])}')"]
+    for k, (name, kcn) in enumerate(panels, start=1):
+        lines += [f"! panel {k}: component {name}, results system {kcn}",
+                  f"CMSEL,S,{name}", f"RSYS,{kcn}", "ETABLE,DMXPV,VOLU"]
+        lines += [f"ETABLE,{lab},S,{comp}" for lab, comp, _ in _PANEL_ITEMS]
+        lines += [f"SMULT,{prod},{lab},DMXPV" for lab, _, prod in _PANEL_ITEMS]
+        lines.append("SSUM")
+        for par, lab in (("DMXPV0", "DMXPV"), ("DMXPX", "DMXPVX"), ("DMXPY", "DMXPVY"),
+                         ("DMXPXY", "DMXPVXY")):
+            lines += [f"{par}={SENTINEL:.15E}", f"*GET,{par},SSUM,0,ITEM,{lab}"]
+        lines += [f"DMXK={k}", "*VWRITE,DMXK,DMXPV0,DMXPX,DMXPY,DMXPXY", _ROW5_FMT]
+    return lines + ["*CFCLOS", "RSYS,DMXPRSYS"]
 
 
 def _paths(paths, measure, wanted: bool) -> tuple:
@@ -220,18 +297,24 @@ def _linearised_lines(paths, measure) -> list[str]:
 
 
 def results_export_block(load_case: str, mesh_level: int, deck_hash: str,
-                         tables=STATIC_TABLES, paths=None, measure: str = "EQV") -> str:
+                         tables=STATIC_TABLES, paths=None, measure: str = "EQV",
+                         panels=None) -> str:
     """Return the APDL export block for this case, mesh level and deck hash.
 
     ``tables`` is :data:`STATIC_TABLES` (default), optionally followed by
-    ``"element_stress"`` and/or ``"linearised_stress"``. ``paths`` (node pairs,
-    inside then outside) and ``measure`` (``EQV`` or ``INT``) apply only with
-    ``"linearised_stress"``. The default block text is unchanged by these options.
+    any of ``"element_stress"``, ``"linearised_stress"`` and ``"panel_stress"``
+    in that order. ``paths`` (node pairs, inside then outside) and ``measure``
+    (``EQV`` or ``INT``) apply only with ``"linearised_stress"``; ``panels``
+    (element component name, results coordinate system) only with
+    ``"panel_stress"``. The default block text is unchanged by these options.
     """
     _validate_metadata(load_case, mesh_level, deck_hash)
     tables = _static_tables(tables)
     paths = _paths(paths, measure, "linearised_stress" in tables)
+    panels = _panels(panels, "panel_stress" in tables)
     extra = (("linearised_measure", measure),) if paths else ()
+    extra += tuple((f"panel_{k}", f"{name} rsys {kcn}") for k, (name, kcn) in
+                   enumerate(panels, start=1))
     lines = [f"! ===== Results export (#6787), schema {SCHEMA}, units {UNITS} =====",
              "FINISH", "/POST1", "SET,LAST"]
     if "element_stress" in tables:
@@ -253,14 +336,17 @@ def results_export_block(load_case: str, mesh_level: int, deck_hash: str,
                   "*DO,DMXI,1,DMXEMAX", "*IF,ESEL(DMXI),EQ,1,THEN",
                   f"DMXS={SENTINEL:.15E}", "*GET,DMXS,ELEM,DMXI,ETAB,DMXSEQV",
                   "*VWRITE,DMXI,DMXS", _ROW2_FMT, "*ENDIF", "*ENDDO", "*CFCLOS"]
+    if panels:  # last: it changes SHELL and the element selection
+        lines += _panel_lines(panels)
     return "\n".join(lines + ["FINISH", ""])
 
 
 def append_results_export(deck: str, load_case: str, mesh_level: int,
-                          tables=STATIC_TABLES, paths=None, measure: str = "EQV") -> str:
+                          tables=STATIC_TABLES, paths=None, measure: str = "EQV",
+                          panels=None) -> str:
     """Append the export block to ``deck``; the deck hash is SHA-256 of ``deck`` as given."""
     return _append(deck, results_export_block, load_case, mesh_level, tables=tables,
-                   paths=paths, measure=measure)
+                   paths=paths, measure=measure, panels=panels)
 
 
 def buckling_export_block(load_case: str, mesh_level: int, deck_hash: str) -> str:
@@ -295,6 +381,7 @@ def write_export(folder, meta: dict, tables: dict) -> None:
                                                      ("load_case", "mesh_level", "deck_hash")]
     if "linearised_measure" in meta:
         rows.append(("linearised_measure", meta["linearised_measure"]))
+    rows += [(k, v) for k, v in meta.items() if re.fullmatch(r"panel_[0-9]+", k)]
     _write(folder / "results_meta.csv", ("key", "value"), rows)
     for name, data in tables.items():
         _write(folder / f"{name}.csv", TABLES[name], data)
@@ -313,6 +400,7 @@ class ResultsExport:
     units: str
     tables: dict  # table name -> tuple of rows of floats, columns as in TABLES
     linearised_measure: str | None = None  # EQV or INT when linearised_stress was exported
+    panels: tuple = ()  # (panel id, component name, RSYS) when panel_stress was exported
 
 
 def _read(path: Path) -> list[list[str]]:
@@ -366,7 +454,24 @@ def _table(folder: Path, name: str) -> tuple:
                 raise ResultsExportError(
                     f"{name} line {i}: membrane {m:.6g} and membrane_bending {mb:.6g} MPa "
                     f"must satisfy 0 <= membrane <= membrane_bending (path or export defect)")
+        if name == "panel_stress" and not values[1] > 0:
+            raise ResultsExportError(
+                f"{name} line {i}: volume {values[1]:.6g} mm3 must be positive "
+                f"(empty component or no element volume)")
         out.append(values)
+    return tuple(out)
+
+
+def _panel_meta(meta: dict) -> tuple:
+    out = []
+    for key in sorted((k for k in meta if k.startswith("panel_")), key=lambda k: k[6:].zfill(12)):
+        match = re.fullmatch(r"panel_([1-9][0-9]{0,8})", key)
+        value = re.fullmatch(r"([A-Za-z][A-Za-z0-9_.]{0,31}) rsys (0|[1-9][0-9]{1,5})",
+                             meta[key].strip())
+        if not match or not value or int(value.group(2)) in range(1, 11):
+            raise ResultsExportError(f"bad metadata: {key},{meta[key]!r} is not "
+                                     f"'panel_<k>,<component> rsys <kcn>'")
+        out.append((int(match.group(1)), value.group(1), int(value.group(2))))
     return tuple(out)
 
 
@@ -395,8 +500,41 @@ def parse_results(folder, tables=_GATE_TABLES) -> ResultsExport:
         raise ResultsExportError(f"bad metadata: linearised_measure {measure!r} is not in {list(MEASURES)}")
     if "linearised_stress" in tables and measure is None:
         raise ResultsExportError("bad metadata: linearised_stress needs linearised_measure")
-    return ResultsExport(meta["load_case"], level, meta["deck_hash"], UNITS,
-                         {name: _table(folder, name) for name in tables}, measure)
+    panels = _panel_meta(meta)
+    data = {name: _table(folder, name) for name in tables}
+    if "panel_stress" in tables:
+        ids = sorted(int(row[0]) for row in data["panel_stress"])
+        if ids != [k for k, _, _ in panels]:
+            raise ResultsExportError(
+                f"panel_stress: panel ids {ids} do not match the metadata panels "
+                f"{[k for k, _, _ in panels]}")
+    return ResultsExport(meta["load_case"], level, meta["deck_hash"], UNITS, data, measure,
+                         panels)
+
+
+def panel_mean_stress(export: ResultsExport) -> tuple:
+    """Volume-weighted mean SX, SY and SXY (MPa) of each exported panel.
+
+    Each mean is ``sum(S_e V_e) / sum(V_e)`` over the panel component's
+    elements, in the panel's results coordinate system at the shell
+    mid-surface. Returns one dict per panel in id order.
+    """
+    if not isinstance(export, ResultsExport):
+        raise ResultsExportError(f"export must be a ResultsExport, got {type(export).__name__}")
+    rows = export.tables.get("panel_stress") if isinstance(export.tables, dict) else None
+    if not rows:
+        raise ResultsExportError("panel_mean_stress needs a non-empty 'panel_stress' table")
+    by_id = {int(row[0]): row for row in rows}
+    if sorted(by_id) != [k for k, _, _ in export.panels]:
+        raise ResultsExportError("panel_stress rows do not match the export's panels")
+    out = []
+    for k, name, kcn in export.panels:
+        _, volume, vsx, vsy, vsxy = (_real(v, f"panel {k}") for v in by_id[k])
+        if not volume > 0:
+            raise ResultsExportError(f"panel {k}: volume must be positive")
+        out.append({"panel": k, "component": name, "rsys": kcn, "volume_mm3": volume,
+                    "sx_mpa": vsx / volume, "sy_mpa": vsy / volume, "sxy_mpa": vsxy / volume})
+    return tuple(out)
 
 
 def check_equilibrium(reaction_sum, applied_sum, *, rel_tol=1e-3, abs_floor_n=1.0) -> dict:

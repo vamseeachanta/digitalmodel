@@ -201,3 +201,78 @@ def test_unavailable_route_still_checks_the_reference_wall(wt):
 
     with pytest.raises((TypeError, ValueError), match="nominal_wt_in"):
         routing_basis_or_unavailable(pd.DataFrame([[math.nan]]), 12.75, wt)
+
+
+_CUTOFF = 0.36  # 0.90 x 0.400 in nominal
+
+
+@pytest.mark.parametrize("value, degraded", [
+    (_CUTOFF, False),
+    (np.nextafter(_CUTOFF, 0.0), True),      # 1 ulp below: 0.35999999999999993
+    (_CUTOFF - 1e-10, True),                  # 0.3599999999 in
+    (np.float32(_CUTOFF), False),             # 0.36 as float32 = 0.36000001430511475
+    (np.nextafter(_CUTOFF, 1.0), False),     # 1 ulp above: 0.36000000000000004
+    (0.359, True),
+])
+def test_one_cutoff_rule_in_router_level2_pitting_and_sufficiency(value, degraded):
+    # Review round 3, point 1: one reading is degraded everywhere or nowhere.
+    from digitalmodel.asset_integrity.assessment import MeasurementSufficiency
+    from digitalmodel.asset_integrity.assessment.level2_engine import Level2Engine
+    from digitalmodel.asset_integrity.assessment.pitting import characterize_pit_field
+
+    cells = np.full((8, 8), 0.400)
+    cells[3, 3] = 0.250  # one flaw cell in every case
+    cells[1, 0] = cells[6, 0] = value
+    grid = pd.DataFrame(cells)
+    flawed = 3 if degraded else 1
+
+    assert FFSRouter.classify(grid, 12.75, 0.4)["degraded_fraction"] == flawed / 64
+    assert characterize_pit_field(grid, 0.4).pitted_cell_count == flawed
+    level2 = Level2Engine("LML", 12.75, 0.4, 0.17, row_spacing_in=1.0).evaluate(grid)
+    # Flawed rows 1 to 6 give a 6-row extent; row 3 alone gives 1 row.
+    assert level2["flaw_length_in"] == (6.0 if degraded else 1.0)
+    remote = 0.4 if degraded else (61 * 0.4 + 2 * float(value)) / 63
+    assert level2["t_rd_in"] == pytest.approx(remote, rel=1e-12)
+    field = MeasurementSufficiency().evaluate(
+        grid, nominal_wt_in=0.4, assessment_type="LML",
+        level1_result=dict(verdict="ACCEPT", t_min_in=0.17, t_mm_in=0.25, margin_in=0.08),
+        level2_result=dict(rsf=1.0, rsf_a=0.9))
+    assert field.metrics["profile_cells"] == flawed
+
+
+@pytest.mark.parametrize("nominal, value", [(0.1, 0.09), (1.1, 0.99), (0.27, 0.243)])
+def test_float_product_does_not_move_the_cutoff(nominal, value):
+    # 0.1 x 0.9 = 0.09000000000000001 in floats; 0.09 is exactly 10 % loss.
+    grid = pd.DataFrame([[value, nominal]])
+    assert FFSRouter._compute_degraded_fraction(grid, nominal) == 0
+
+
+@pytest.mark.parametrize("bad", [[True, 0.4], [np.bool_(True)], [np.timedelta64(1, "s")],
+                                 ["0.3"], [1j], np.ma.array([0.3, 0.4], mask=[1, 0])])
+def test_cutoff_refuses_non_measurements(bad):
+    from digitalmodel.asset_integrity.assessment.ffs_router import below_wall_cutoff
+
+    with pytest.raises((TypeError, ValueError), match="grid readings"):
+        below_wall_cutoff(bad, 0.4, 0.9)
+
+
+@pytest.mark.parametrize("nominal, fraction", [(math.nan, 0.9), (True, 0.9), (0, 0.9),
+                                               (None, 0.9), (0.4, 0), (0.4, 1.1),
+                                               (0.4, math.nan), (0.4, np.bool_(True))])
+def test_cutoff_refuses_an_invalid_reference(nominal, fraction):
+    from digitalmodel.asset_integrity.assessment.ffs_router import below_wall_cutoff
+
+    with pytest.raises((TypeError, ValueError)):
+        below_wall_cutoff([0.35], nominal, fraction)
+
+
+def test_cutoff_reads_int32_and_skips_missing_cells():
+    from digitalmodel.asset_integrity.assessment.ffs_router import below_wall_cutoff
+
+    # 0.9 x 400 = 360 exactly; 300 is below, 360 and 400 are not.
+    cells = np.array([[300, 360, 400]], dtype=np.int32)
+    assert below_wall_cutoff(cells, np.int32(400), 0.9).tolist() == [[True, False, False]]
+    assert below_wall_cutoff([0.35, None, math.nan], 0.4, 0.9).tolist() == [True, False, False]
+    grid = pd.DataFrame(np.full((4, 4), 0.4))
+    grid[2] = math.nan  # a fully missing column is not measured
+    assert FFSRouter.classify(grid, 12, 0.4)["degraded_fraction"] == 0
