@@ -5,6 +5,10 @@
 # Read from the free October 2007 PDF at the URL below (retrieved 2026-12-26),
 # with the cell layout checked on the rendered page. One row per axial and
 # lateral pair. Labels and locators only, never the standard's text.
+# Re-read on the rendered table of the same PDF (retrieved 2026-12-27): the
+# axial LB cell spans both maybe_global_buckling rows, and global_buckling
+# has three rows, so the table lists six pairs in all. The loader requires
+# exactly these six pairs.
 schema_version: 1
 citation_schema: "schema.json#/$defs/citation"
 citations:
