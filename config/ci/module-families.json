@@ -6948,6 +6948,7 @@
   "tests/power/microgrid/test_bess_inputs_7106.py": "energy-production",
   "tests/power/microgrid/test_droop_control.py": "energy-production",
   "tests/power/microgrid/test_droop_inputs_7106.py": "energy-production",
+  "tests/power/microgrid/test_droop_no_load_7106.py": "energy-production",
   "tests/power/microgrid/test_island_detector.py": "energy-production",
   "tests/power/microgrid/test_microgrid_ems.py": "energy-production",
   "tests/power/microgrid/test_models.py": "energy-production",
