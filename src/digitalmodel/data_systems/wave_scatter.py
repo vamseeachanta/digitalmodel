@@ -175,6 +175,9 @@ NDBC_44008_2023 = (
 DOTWA_ROTTNEST_02 = (
     _ROOT / "data" / DATABASE / "series" / "dotwa_rottnest_island_02_2005_2010_hourly.csv"
 )
+DOTWA_ROTTNEST_02_COMPONENTS = (
+    _ROOT / "data" / DATABASE / "series" / "dotwa_rottnest_island_02_2005_2010_components_hourly.csv"
+)
 DOTWA_EXMOUTH = _ROOT / "data" / DATABASE / "series" / "dotwa_exmouth_2006_2009_hourly.csv"
 DOTWA_EXMOUTH_COMPONENTS = (
     _ROOT / "data" / DATABASE / "series" / "dotwa_exmouth_2006_2009_components_hourly.csv"
@@ -547,23 +550,33 @@ def _dotwa_record(path: str | Path, row_id: str, station: dict[str, Any],
     }
 
 
-def build_dotwa_rottnest_record(path: str | Path = DOTWA_ROTTNEST_02) -> dict[str, Any]:
+def build_dotwa_rottnest_record(path: str | Path = DOTWA_ROTTNEST_02,
+                                components: str | Path = DOTWA_ROTTNEST_02_COMPONENTS,
+                                ) -> dict[str, Any]:
     """Catalogue row of the WA DoT Rottnest Island 02 buoy, 2005-2010, from the held file.
 
     Station position and depth are the global attributes of the source files
-    (``geospatial_lat_min``, ``geospatial_lon_min``, ``water_depth``).
+    (``geospatial_lat_min``, ``geospatial_lon_min``, ``water_depth``). The
+    swell and wind-sea direction tables come from the Waverider FV01 files of
+    deployment RDW47 (``components``).
     """
-    return _dotwa_record(
+    record = _dotwa_record(
         path, "dotwa-rottnest-island-02-2005-2010",
         {"publisher_id": "ROTTNEST-ISLAND-02", "latitude_deg": -32.0942,
          "longitude_deg": 115.4078, "water_depth_m": 48.0},
         [
             "long-term statistics beyond 2005-2010: later years of the buoy are not counted",
-            "wave direction distribution: the source files hold no direction variable",
+            "total-sea wave direction: the WAVE-PARAMETERS files hold no direction"
+            " variable; component_direction counts the swell and wind-sea peak"
+            " directions of the Waverider FV01 files, referenced to magnetic north"
+            " (the magnetic declination at the buoy is not applied)",
             "deep-water conditions: the buoy lies in 48 m water depth off the south-west"
             " coast of Western Australia, outside the North West Shelf",
         ],
     )
+    record["component_direction"] = component_direction_distribution(
+        components, read_hourly(path), "dotwa-rottnest-island-02-waverider-fv01-2005-2010")
+    return record
 
 
 def build_dotwa_exmouth_record(path: str | Path = DOTWA_EXMOUTH,
