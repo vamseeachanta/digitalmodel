@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "40064418bb79579b9e4dd2459ed64a950a3c5519f6593d1ca402daa7a9e9ad9b",
     "changes.json": "275c1a81215ec09aa0b2694c28ee73482bfea3dcd6c73e14c3743c09e4826e98",
-    "index.html": "6288a08be023e1feeeb8e2034738938ce4d767b3e564a042262cc5210a484f96",
+    "index.html": "9942a227d48b2b343f3d47dbdd7da754e8815157c92d114b8d92ae32e0aa3cfa",
     "results.json": "b3f120942eb310551619606ebb78b526ef2349e7e27dad67835026a14d1df185"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -17,9 +17,9 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/well/drilling/__init__.py": "d427ed28e4c5370097b309b9db7f9877665404372517e2160edc5ad6d9619eed",
     "src/digitalmodel/well/drilling/casing_seats.py": "d12084258466e638006945a720daf66c889a3a1e12c42066f21cbedc2f5ee2ca",
-    "src/digitalmodel/well/drilling/masp.py": "cbd1e68625b306d3529b946795bd83d8e657bfc5ad2f4b05362f711a0cdce0ad",
+    "src/digitalmodel/well/drilling/masp.py": "fdc898b41764196b6883f3bfa61d068a3d1f942d60ffa90cf59cd347aceebca0",
     "tests/reporting/test_drilling_module_report.py": "f5a8ad5b51a24c2e5204257c26b47a6a487462521960d52ef803b3b7d7e21bb2",
-    "tests/well/drilling/test_masp.py": "6795133b36c9d28d519e0daa26ea010324097b7b2d79712be7437c5dbbbfa5d8",
+    "tests/well/drilling/test_masp.py": "57389b7985b9a156a90ea464ff955ac7cd83f048c6964a52e707f4c7b2fe58c1",
     "tests/well/drilling/test_masp_revision_b_7856.py": "2cc4f2a9e079b8e1516fd0e767e927247b9df39a5eb3a639f2951e585a37dcf7"
   }
 }

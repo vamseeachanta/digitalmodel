@@ -465,11 +465,10 @@ def case_concrete_stiffness_factor(case: dict[str, Any]) -> float:
     the screen accepts finite CSF >= 0 (F105 Sec. 6.2.5 assumed). Positive CSF
     needs coating layers for mass and hydrodynamic diameter.
     """
-    value = validated_csf(case["geometry"].get("concrete_stiffness_factor", 0.0),
-                          f"case {case['case_id']!r}: geometry.concrete_stiffness_factor")
+    name = f"case {case.get('case_id')!r}: geometry.concrete_stiffness_factor"
+    value = validated_csf(case["geometry"].get("concrete_stiffness_factor", 0.0), name)
     if value > 0 and not case["geometry"].get("coatings"):
-        raise ValueError(f"case {case['case_id']!r}: positive geometry.concrete_stiffness_factor "
-                         "requires geometry.coatings")
+        raise ValueError(f"{name} requires geometry.coatings when positive")
     return value
 
 
