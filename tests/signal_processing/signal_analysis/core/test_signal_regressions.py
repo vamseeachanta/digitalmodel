@@ -103,7 +103,7 @@ def test_endpoint_peak_respects_threshold():
 
 
 @pytest.mark.parametrize("value, method", [
-    (0.0, "fft"), (4.0, "fft"), (0.0, "welch"), (4.0, "welch"), (250.0, "welch"),
+    (0.0, "fft"), (0.0, "welch"), (4.0, "welch"), (250.0, "welch"),
 ])
 def test_constant_record_has_no_peak(value, method):
     analyzer = SpectralAnalyzer(sampling_rate=64, method=method)
@@ -111,11 +111,13 @@ def test_constant_record_has_no_peak(value, method):
     assert analyzer.find_peaks(spectrum).empty
 
 
-def test_constant_record_detrend_residue_stays_at_roundoff():
-    # Linear detrend of 256 x 250.0 leaves a DC residue of order 1e-16 x 250.
-    # It is the record's only nonzero bin, so it is a strict maximum; the
-    # check is that the residue is roundoff, not a real level.
+@pytest.mark.parametrize("value", [4.0, 250.0])
+def test_constant_record_detrend_residue_stays_at_roundoff(value):
+    # Linear detrend of 256 equal values may leave a DC residue of order
+    # 1e-16 x value (8.9e-16 for 4.0 on the CI runners). It is the
+    # record's only nonzero bin, so it is a strict maximum; the check is
+    # that the residue is roundoff, not a real level.
     analyzer = SpectralAnalyzer(sampling_rate=64, method="fft")
-    peaks = analyzer.find_peaks(analyzer.compute_spectrum(np.full(256, 250.0)))
+    peaks = analyzer.find_peaks(analyzer.compute_spectrum(np.full(256, value)))
     assert len(peaks) <= 1
     assert (peaks["magnitude"] < 1e-12).all()

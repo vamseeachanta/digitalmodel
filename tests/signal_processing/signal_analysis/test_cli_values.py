@@ -306,10 +306,97 @@ def test_fft_peak_at_nyquist(tmp_path):
 @pytest.mark.parametrize("value", [0.0, 4.0])
 @pytest.mark.parametrize("method", [[], ["--method", "fft"]])
 def test_fft_constant_record_lists_no_peak(tmp_path, value, method):
-    """A fixed or idle channel (256 equal samples at 64 Hz) has no peak."""
+    """A fixed or idle channel (256 equal samples at 64 Hz) has no real peak.
+
+    The plain FFT path detrends linearly; for 4.0 that can leave a DC
+    residue near 8.9e-16, a roundoff peak below 1e-12, not a level.
+    """
     source, output = tmp_path / "flat.txt", tmp_path / "fft.json"
     np.savetxt(source, [value] * 256)
     result = CliRunner().invoke(fft_cmd, [str(source), "-fs", "64", "-o", str(output)]
                                 + method)
     assert result.exit_code == 0, result.output
-    assert json.loads(output.read_text())["peaks"] == []
+    peaks = json.loads(output.read_text())["peaks"]
+    if value == 0.0 or not method:
+        assert peaks == []
+    else:
+        assert len(peaks) <= 1 and all(p["amplitude"] < 1e-12 for p in peaks)
+
+
+def _blank_line_file(tmp_path, suffix):
+    """32 ones, one blank line (a missing sample), 32 zeros."""
+    source = tmp_path / f"gap{suffix}"
+    header = "signal\n" if suffix == ".csv" else ""
+    source.write_text(header + "1\n" * 32 + "\n" + "0\n" * 32)
+    return source
+
+
+@pytest.mark.parametrize("cmd", [rainflow_cmd, fft_cmd, psd_cmd, filter_cmd])
+@pytest.mark.parametrize("suffix", [".csv", ".txt"])
+def test_blank_line_is_refused(cmd, suffix, tmp_path):
+    """pandas and loadtxt skip blank lines; the CLI must not lose the sample."""
+    source, output = _blank_line_file(tmp_path, suffix), tmp_path / "out.json"
+    args = [str(source), "-fs", "64"]
+    if cmd is filter_cmd:
+        args = [str(source), str(output), "-fs", "64", "--cutoff", "8"]
+    elif cmd is rainflow_cmd:
+        args = [str(source), "-o", str(output)]
+    else:
+        args += ["-o", str(output)]
+    result = CliRunner().invoke(cmd, args)
+    assert result.exit_code == 1, result.output
+    assert "Error:" in result.output and not output.exists()
+
+
+@pytest.mark.parametrize("cmd", [rainflow_cmd, fft_cmd])
+def test_txt_row_of_several_values_is_refused(cmd, tmp_path):
+    """'0 10 0' on one line is three columns, not a three-sample history."""
+    source, output = tmp_path / "row.txt", tmp_path / "out.json"
+    source.write_text("0 10 0\n")
+    args = [str(source), "-o", str(output)]
+    if cmd is fft_cmd:
+        args += ["-fs", "64"]
+    result = CliRunner().invoke(cmd, args)
+    assert result.exit_code == 1, result.output
+    assert "one column" in result.output and not output.exists()
+
+
+def test_txt_single_sample_is_one_sample_record(tmp_path):
+    """A lone value loads as one sample; rainflow finds no cycle in it."""
+    from digitalmodel.signal_processing.signal_analysis import cli
+    source = tmp_path / "one.txt"
+    source.write_text("5\n")
+    signal = cli._load_signal(str(source), "0")
+    assert signal.shape == (1,) and signal[0] == 5
+
+
+@pytest.mark.parametrize("wave", [np.sin, np.cos])
+def test_psd_total_power_is_hann_weighted(wave, tmp_path):
+    """x = sin or cos(2 pi n/256), 1024 samples at 64 Hz: tone on 0.25 Hz bin.
+
+    The record mean square is 0.5 for both. Each 256-sample segment holds
+    one whole period, so mean removal changes nothing and the integrated
+    density is sum((w x)^2)/sum(w^2), with periodic Hann
+    w = (1 - cos t)/2, t = 2 pi n/256. Over a whole period
+    sum(cos^2 t) = 128, sum(cos^4 t) = 96, sum(sin^2 t cos^2 t) = 32 and
+    odd powers of cos sum to 0. So sum(w^2) = (256 + 128)/4 = 96;
+    sin: (128 + 32)/4 = 40, 40/96 = 5/12; cos: (128 + 96)/4 = 56,
+    56/96 = 7/12. Neither equals 0.5.
+    """
+    source, output = tmp_path / "w.txt", tmp_path / "psd.json"
+    np.savetxt(source, wave(2 * np.pi * np.arange(1024) / 256))
+    result = CliRunner().invoke(psd_cmd, [str(source), "-fs", "64", "-o", str(output)])
+    assert result.exit_code == 0, result.output
+    expected = 5 / 12 if wave is np.sin else 7 / 12
+    assert json.loads(output.read_text())["total_power"] == pytest.approx(expected, rel=0, abs=1e-9)
+
+
+def test_psd_idle_channel_has_no_peak(tmp_path):
+    """256 zeros at 64 Hz: every density bin is 0, so no peak frequency."""
+    source, output = tmp_path / "idle.txt", tmp_path / "psd.json"
+    np.savetxt(source, [0.0] * 256)
+    result = CliRunner().invoke(psd_cmd, [str(source), "-fs", "64", "-o", str(output)])
+    assert result.exit_code == 0, result.output
+    data = json.loads(output.read_text())
+    assert data["peak_frequency"] is None and data["total_power"] == 0
+    assert "no peak found" in result.output

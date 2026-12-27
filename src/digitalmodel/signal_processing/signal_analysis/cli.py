@@ -25,14 +25,27 @@ def _load_signal(input_file, column):
     Accepted domain: a nonempty one-dimensional record of finite real
     numbers. NaN, infinity, an empty cell (read as NaN), text, booleans,
     time values and complex entries are refused through
-    ``digitalmodel.common.validate.finite_values``. Returns None for an
-    unsupported file extension.
+    ``digitalmodel.common.validate.finite_values``. A blank line is a
+    missing sample and is refused in both formats (pandas and NumPy would
+    otherwise skip it). A .txt file must hold exactly one value per line;
+    a row of several values is refused, and a single value is a
+    one-sample record. Returns None for an unsupported file extension.
     """
     if input_file.endswith('.csv'):
-        df = pd.read_csv(input_file)
+        # Keep blank lines as all-NaN rows so finite_values refuses them.
+        df = pd.read_csv(input_file, skip_blank_lines=False)
         signal = df.iloc[:, int(column)] if column.isdigit() else df[column]
     elif input_file.endswith('.txt'):
-        signal = np.loadtxt(input_file)
+        with open(input_file) as f:
+            if any(not line.strip() for line in f.read().splitlines()):
+                raise ValueError("signal has a blank line (missing sample)")
+        # ndmin=2 keeps one row of several values as shape (1, n) instead
+        # of squeezing it into an n-sample record.
+        table = np.loadtxt(input_file, ndmin=2)
+        if table.shape[1] != 1:
+            raise ValueError(
+                f"signal .txt must hold one column; found {table.shape[1]}")
+        signal = table[:, 0]
     else:
         return None
     signal = validate.finite_values("signal", signal)
@@ -180,9 +193,12 @@ def psd_cmd(input_file, column, sampling_rate, output):
     """Compute Power Spectral Density of signal.
 
     Input: a nonempty single column of finite real numbers and a finite
-    positive sampling rate. Total power is the sum of the one-sided Welch
-    density bins times their spacing, the record's mean square for a
-    tone on a bin. The JSON lists every bin.
+    positive sampling rate. Total power is the integrated Welch power:
+    the sum of the one-sided density bins times their spacing. It is the
+    Hann-weighted mean square, which can differ from the record's plain
+    mean square. The peak is the bin of highest density; when that
+    density is shared by more than one bin (a flat or idle channel) no
+    peak is defined and the JSON gives null. The JSON lists every bin.
     """
 
     try:
@@ -197,27 +213,37 @@ def psd_cmd(input_file, column, sampling_rate, output):
         psd = analyzer.compute_psd(signal)
 
         # Welch one-sided density bins already hold the DC and Nyquist bins
-        # undoubled, so mean square = sum(P_k) * df. Trapezoidal integration
-        # would halve the two endpoint bins (SciPy 1.15.3 signal.welch).
+        # undoubled, so integrated power = sum(P_k) * df. Trapezoidal
+        # integration would halve the two endpoint bins (SciPy 1.15.3
+        # signal.welch). This is the window-weighted mean square, not
+        # always the record's plain mean square.
         freq = psd['frequency'].to_numpy()
         spacing = freq[1] - freq[0] if len(freq) > 1 else sampling_rate
         total_power = float(np.sum(psd['psd'])) * spacing
-        peak_freq = psd['frequency'][np.argmax(psd['psd'])]
-        peak_psd = np.max(psd['psd'])
+        density = psd['psd'].to_numpy()
+        peak_psd = float(np.max(density))
+        # argmax would pick the first of several equal maxima arbitrarily.
+        if np.count_nonzero(density == peak_psd) == 1:
+            peak_freq = float(freq[np.argmax(density)])
+        else:
+            peak_freq = None
 
         # Output results
         click.echo("\n=== Power Spectral Density Results ===\n")
         click.echo(f"Sampling Rate:  {sampling_rate} Hz")
         click.echo(f"Total Power:    {total_power:.2e}")
-        click.echo(f"Peak Frequency: {peak_freq:.4f} Hz")
+        if peak_freq is None:
+            click.echo("Peak Frequency: no peak found (highest density shared by several bins)")
+        else:
+            click.echo(f"Peak Frequency: {peak_freq:.4f} Hz")
         click.echo(f"Peak PSD:       {peak_psd:.2e}")
 
         if output:
             output_data = {
                 'sampling_rate': sampling_rate,
                 'total_power': float(total_power),
-                'peak_frequency': float(peak_freq),
-                'peak_psd': float(peak_psd),
+                'peak_frequency': peak_freq,
+                'peak_psd': peak_psd,
                 'psd': {
                     'frequencies': psd['frequency'].tolist(),
                     'psd': psd['psd'].tolist(),
