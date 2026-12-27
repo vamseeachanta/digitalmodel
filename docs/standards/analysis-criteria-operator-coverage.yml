@@ -17,7 +17,10 @@
 # openfoam is enumerated by sub-package (enumerated_paths). Of its 84 top-level modules,
 # 31 have search hits. Five gate modules are enumerated one file each (an enumerated
 # path may name one module): ladder_mesh_gate.py, vent_runup.py, phase_volume_gate.py,
-# convergence_guard.py and heat_run_monitor.py. The other 26 are not yet read.
+# convergence_guard.py and heat_run_monitor.py. Three more are read one file each:
+# near_wall_acceptance.py, convergence_audit.py and grid_convergence.py. grid_convergence.py
+# has no row: its hit (line 61) computes the two-window drift of a coefficient mean,
+# which is reported and compared with no limit. The other 23 are not yet read.
 # warm_start also excludes
 # time-directory ordering (cli.py) and the class bands of mesh levels (admissibility.py:126).
 # validation also excludes modules that only compute an error or record a tolerance in a
@@ -118,6 +121,9 @@ packages:
       - src/digitalmodel/solvers/openfoam/phase_volume_gate.py
       - src/digitalmodel/solvers/openfoam/convergence_guard.py
       - src/digitalmodel/solvers/openfoam/heat_run_monitor.py
+      - src/digitalmodel/solvers/openfoam/near_wall_acceptance.py
+      - src/digitalmodel/solvers/openfoam/convergence_audit.py
+      - src/digitalmodel/solvers/openfoam/grid_convergence.py
 rows:
   - module: src/digitalmodel/solvers/calculix/stress_linearization.py
     line: 96
@@ -487,3 +493,21 @@ rows:
       residual, line 275)
     class: gap
     follow_up: 8984
+  - module: src/digitalmodel/solvers/openfoam/near_wall_acceptance.py
+    line: 92
+    operator: >-
+      lower <= y+_min <= y+_max <= upper, lower and upper = target (1 -/+ tol) (exact rational
+      band, lines 88-91); coverage >= minimum (line 98) and spread <= maximum (line 138)
+    class: signed-by-design
+    reason: >-
+      The y+ check is a two-sided band about the target, written as signed bounds on the
+      measured range so that both ends are held; it compares exact decimal inputs as
+      rationals so that no floating-point slack is added at an inclusive boundary (comment,
+      lines 85-87). Coverage and spread are one-sided against caller limits.
+  - module: src/digitalmodel/solvers/openfoam/convergence_audit.py
+    line: 53
+    operator: >-
+      abs(aitken_total - fit_total) / max(abs(fit_total), 1e-9) < 0.02 (local relative
+      error; the cycle change on line 55 is one-sided against the caller gate)
+    class: gap
+    follow_up: 9017
