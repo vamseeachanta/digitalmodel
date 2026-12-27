@@ -7,6 +7,7 @@ Traceability: #1768, #1592
 """
 from __future__ import annotations
 
+import csv
 from pathlib import Path
 
 import numpy as np
@@ -34,6 +35,7 @@ from digitalmodel.hydrodynamics.models import RAOData
 FIXTURES_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "solver"
 PIPELINE_XLSX = FIXTURES_DIR / "test01_unit_box.xlsx"
 ELLIPSOID_XLSX = FIXTURES_DIR / "ellipsoid.xlsx"
+OC4_XLSX = FIXTURES_DIR / "L02_OC4_semi_sub.xlsx"
 NATIVE_XLSX = FIXTURES_DIR / "L00_test01.xlsx"
 
 
@@ -95,12 +97,43 @@ class TestConvertPipelineXlsx:
 
 
 # ---------------------------------------------------------------------------
-# convert_orcawave_xlsx_to_orcaflex — ellipsoid
+# convert_orcawave_xlsx_to_orcaflex — source mass units
 # ---------------------------------------------------------------------------
 
 
-class TestConvertEllipsoidXlsx:
-    """Pipeline with the ellipsoid fixture (1 freq, 18 headings)."""
+class TestPipelineMassUnit:
+    """Pipeline matrices without a declared mass basis."""
+
+    @pytest.mark.parametrize("workbook, mass, damping", [
+        # AddedMass!C2 and Damping!C2 (surge) with a caller-declared tonne basis.
+        (ELLIPSOID_XLSX, 0.5160629185176445, 1.092889075267672),
+        (OC4_XLSX, 8690.954797668588, 3.304641350466739),
+    ])
+    def test_declared_tonnes_export_si(self, tmp_path, workbook, mass, damping):
+        outputs = convert_orcawave_xlsx_to_orcaflex(
+            workbook, tmp_path, water_depth=100.0, mass_unit="te",
+        )
+        assert all(path.exists() for path in outputs.values())
+        vessel = yaml.safe_load(outputs["vessel_type"].read_text())["VesselType"]
+        assert vessel["Name"] == workbook.stem
+        for key, column, unit, value in (
+            ("added_mass_csv", "AddedMass", "kg", mass),
+            ("damping_csv", "Damping", "N.s/m", damping),
+        ):
+            with outputs[key].open() as stream:
+                row = next(csv.DictReader(stream))
+            assert row["Unit"] == unit
+            assert float(row[column]) == pytest.approx(value * 1000)
+
+    @pytest.mark.parametrize("workbook, unit", [
+        (ELLIPSOID_XLSX, "lb"), (PIPELINE_XLSX, "kg"), (NATIVE_XLSX, "kg"),
+    ])
+    def test_invalid_or_conflicting_unit_stops_export(self, tmp_path, workbook, unit):
+        with pytest.raises(ValueError, match="mass_unit"):
+            convert_orcawave_xlsx_to_orcaflex(
+                workbook, tmp_path / "out", water_depth=100.0, mass_unit=unit,
+            )
+        assert not (tmp_path / "out").exists()
 
     def test_unverified_mass_basis_stops_export(self, tmp_path):
         with pytest.raises(ValueError, match="mass unit"):
@@ -222,6 +255,15 @@ class TestBridgeFunction:
 
 class TestCli:
     """Test the CLI main() function."""
+
+    def test_declared_kg_preserves_surge_mass(self, tmp_path):
+        assert cli_main([
+            str(ELLIPSOID_XLSX), "-o", str(tmp_path),
+            "--water-depth", "100", "--mass-unit", "kg",
+        ]) == 0
+        with (tmp_path / "ellipsoid_AddedMass.csv").open() as stream:
+            row = next(csv.DictReader(stream))
+        assert float(row["AddedMass"]) == pytest.approx(0.5160629185176445)
 
     def test_cli_success(self, tmp_path):
         out_dir = tmp_path / "cli_out"

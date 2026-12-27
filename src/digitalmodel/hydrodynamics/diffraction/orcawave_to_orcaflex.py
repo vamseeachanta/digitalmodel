@@ -7,7 +7,7 @@ produces an OrcaFlex-compatible vessel type YAML + CSV data files.
 Flow:
   .xlsx → RAOData extraction → DiffractionResults → OrcaFlex export
 
-Does NOT require OrcFxAPI — reads xlsx sidecars generated on licensed-win-1.
+Reads xlsx sidecars without OrcFxAPI.
 
 Usage:
     # As library
@@ -17,11 +17,12 @@ Usage:
     outputs = convert_orcawave_xlsx_to_orcaflex(
         xlsx_path="fixtures/test01_unit_box.xlsx",
         output_dir="output/orcaflex",
+        water_depth=100.0,
     )
 
     # As CLI
     uv run python -m digitalmodel.hydrodynamics.diffraction.orcawave_to_orcaflex \\
-        fixtures/test01_unit_box.xlsx -o output/orcaflex
+        fixtures/test01_unit_box.xlsx -o output/orcaflex --water-depth 100
 
 Traceability: #1768, #1592
 """
@@ -297,6 +298,8 @@ def convert_orcawave_xlsx_to_orcaflex(
     output_dir: str | Path,
     vessel_name: str | None = None,
     water_depth: float | str | None = None,
+    *,
+    mass_unit: Literal["kg", "te"] | None = None,
 ) -> dict[str, Path]:
     """Convert an OrcaWave .xlsx results file to OrcaFlex vessel type files.
 
@@ -313,6 +316,10 @@ def convert_orcawave_xlsx_to_orcaflex(
     water_depth : float
         Water depth in meters, or "infinite". Required: the workbook does not
         state it, and no default is assumed.
+    mass_unit : {"kg", "te"}, optional
+        Source mass unit for added mass and damping (kilograms or tonnes).
+        Required when the pipeline workbook's unit is unknown. A declaration
+        must agree with any unit established by the reader.
 
     Returns
     -------
@@ -333,6 +340,14 @@ def convert_orcawave_xlsx_to_orcaflex(
     # Step 1: Extract RAO data and hydro coefficients from xlsx
     rao = xlsx_to_rao_data(xlsx_path, vessel_name=vessel_name)
     coeffs = xlsx_to_hydro_coefficients(xlsx_path)
+    if mass_unit is not None:
+        if not isinstance(mass_unit, str) or mass_unit not in ("kg", "te"):
+            raise ValueError("mass_unit must be 'kg' or 'te'")
+        if coeffs.mass_unit not in ("unknown", mass_unit):
+            raise ValueError(f"mass_unit conflicts with workbook unit {coeffs.mass_unit!r}")
+        coeffs.mass_unit = mass_unit
+    elif coeffs.mass_unit == "unknown":
+        raise ValueError("Unknown mass unit. Supply mass_unit or --mass-unit (kg or te).")
 
     # Step 2: Convert to unified DiffractionResults
     results = rao_data_to_diffraction_results(
@@ -382,6 +397,11 @@ def _build_parser() -> argparse.ArgumentParser:
         required=True,
         help="Water depth in meters; 'inf' for deep water",
     )
+    parser.add_argument(
+        "--mass-unit",
+        choices=("kg", "te"),
+        help="Source mass unit for matrices, required when unknown (kg or tonnes)",
+    )
     return parser
 
 
@@ -400,6 +420,7 @@ def main(argv: list[str] | None = None) -> int:
             output_dir=args.output_dir,
             vessel_name=args.vessel_name,
             water_depth=args.water_depth,
+            mass_unit=args.mass_unit,
         )
     except Exception as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
