@@ -76,9 +76,14 @@ sized over the ordered profile (port dwell accrues BOG against inventory
 with zero burn, see :func:`~digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain.
 size_fuel_chain_voyage`); ``route.distance_nm`` is then optional (the total
 sea distance is derived from the legs). ``route.service_speed_kn`` remains
-required (wind-assist design point and trade-study reference). The trade
-study keeps sweeping the aggregate sea distance as a *single passage* (port
-dwell excluded) -- it is a speed-screening table, not a schedule model.
+required (wind-assist design point and trade-study reference). Sea-leg power
+is unassisted. Explicit leg power takes precedence. Otherwise the workflow
+uses the speed-power curve or, without a curve, scales reference power by
+the leg-to-service speed ratio raised to ``power_speed_exponent`` (default 3).
+Wind savings use each leg's speed and power. ``wind_assist.enabled`` and
+``trade_study.wind_assist`` take only booleans (text such as ``"false"`` is
+refused). A speed-power curve may not give two powers at one speed. The trade study sweeps the
+aggregate sea distance as a *single passage*, excluding port dwell.
 
 Outputs (CSV, under ``output_dir``): ``<stem>_fuel_chain_summary.csv``;
 ``<stem>_voyage_legs.csv`` when a voyage profile is given (per-leg BOG
@@ -91,10 +96,15 @@ tonnage inputs are given. The enriched config carries the same results.
 from __future__ import annotations
 
 import csv
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
+from shutil import copy2, rmtree
+from tempfile import mkdtemp
 from typing import Any
 
+import numpy as np
+
+from digitalmodel.alt_fuel_ship_sizing.constants import METHANOL_NBP_K
 from digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain import (
     FuelProperties,
     PortLeg,
@@ -112,12 +122,14 @@ from digitalmodel.alt_fuel_ship_sizing.trade_study import (
     TradeStudyInputs,
     WindAssistInputs,
     run_trade_study,
+    shaft_power_at_speed,
 )
 from digitalmodel.alt_fuel_ship_sizing.wind_assist import (
     ThrustMatrix,
     WindRoseBin,
     wind_assist_saving,
 )
+from digitalmodel.common.validate import finite
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 _LABEL = "alt_fuel_ship_sizing"
@@ -150,17 +162,42 @@ def router(cfg: dict) -> dict:
 
     fuel_settings = settings.get("fuel") or {}
     fuel = _fuel_properties(fuel_settings)
-    margin = float(fuel_settings.get("margin_fraction", 0.10))
+    margin = _number("margin_fraction", fuel_settings.get("margin_fraction", 0.10))
 
     tank = _tank_parameters(_mapping(settings, "tank"))
 
     wind_settings = settings.get("wind_assist") or {}
-    wind_enabled = bool(wind_settings.get("enabled", bool(wind_settings)))
+    wind_enabled = (
+        _flag(wind_settings["enabled"], "wind_assist.enabled")
+        if "enabled" in wind_settings else bool(wind_settings)
+    )
     wind_inputs = _wind_inputs(wind_settings) if wind_enabled else None
 
     economics = settings.get("economics") or {}
     fuel_price = economics.get("fuel_price_per_kg")
     fuel_price = float(fuel_price) if fuel_price is not None else None
+
+    inputs = TradeStudyInputs(
+        distance_nm=distance_nm,
+        reference_speed_kn=speed_kn,
+        reference_shaft_power_kw=shaft_power_kw,
+        hotel_load_kw=hotel_load_kw,
+        eta_electric_drivetrain=eta_el,
+        eta_fuel_cell_lhv=eta_fc,
+        tank=tank,
+        fuel=fuel,
+        fuel_margin_fraction=margin,
+        power_speed_exponent=_number(
+            "power_speed_exponent", powering.get("power_speed_exponent", 3.0)
+        ),
+        speed_power_curve=_speed_power_curve(powering),
+        wind=wind_inputs,
+        fuel_price_per_kg=fuel_price,
+    )
+    if inputs.speed_power_curve is not None:
+        # Check the whole curve (domain, conflicting powers) even when no
+        # leg or trade-study speed uses it.
+        shaft_power_at_speed(inputs, inputs.speed_power_curve[0][0])
 
     # --- design point: wind assist first, then the fuel chain -------------
     wind_result = None
@@ -178,7 +215,7 @@ def router(cfg: dict) -> dict:
     voyage = None
     if legs is not None:
         voyage = size_fuel_chain_voyage(
-            legs=legs,
+            legs=[_powered_leg(leg, inputs) for leg in legs],
             shaft_power_kw=effective_shaft_power,
             hotel_load_kw=hotel_load_kw,
             eta_electric_drivetrain=eta_el,
@@ -254,24 +291,16 @@ def router(cfg: dict) -> dict:
         "warnings": list(sized.warnings),
     }
 
-    csv_paths: dict[str, Path] = {}
-    csv_paths["fuel_chain_summary_csv"] = _output_path(
-        cfg, settings, "fuel_chain_summary.csv"
-    )
-    _write_csv(csv_paths["fuel_chain_summary_csv"], [summary])
+    tables = {"fuel_chain_summary": [summary]}
 
     if voyage is not None:
         leg_rows = [asdict(item) for item in voyage.legs]
-        csv_paths["voyage_legs_csv"] = _output_path(cfg, settings, "voyage_legs.csv")
-        _write_csv(csv_paths["voyage_legs_csv"], leg_rows)
+        tables["voyage_legs"] = leg_rows
         result["voyage_legs"] = leg_rows
 
     if wind_result is not None:
         bin_rows = [asdict(item) for item in wind_result.bins]
-        csv_paths["wind_assist_bins_csv"] = _output_path(
-            cfg, settings, "wind_assist_bins.csv"
-        )
-        _write_csv(csv_paths["wind_assist_bins_csv"], bin_rows)
+        tables["wind_assist_bins"] = bin_rows
         result["wind_assist"] = {
             "expected_power_saving_kw": wind_result.expected_power_saving_kw,
             "saving_fraction": wind_result.saving_fraction,
@@ -282,23 +311,7 @@ def router(cfg: dict) -> dict:
     trade_settings = settings.get("trade_study") or {}
     if trade_settings:
         rows = run_trade_study(
-            TradeStudyInputs(
-                distance_nm=distance_nm,
-                reference_speed_kn=speed_kn,
-                reference_shaft_power_kw=shaft_power_kw,
-                hotel_load_kw=hotel_load_kw,
-                eta_electric_drivetrain=eta_el,
-                eta_fuel_cell_lhv=eta_fc,
-                tank=tank,
-                fuel=fuel,
-                fuel_margin_fraction=margin,
-                power_speed_exponent=float(
-                    powering.get("power_speed_exponent", 3.0)
-                ),
-                speed_power_curve=_speed_power_curve(powering),
-                wind=wind_inputs,
-                fuel_price_per_kg=fuel_price,
-            ),
+            inputs,
             speeds_kn=_float_list(
                 trade_settings, "speeds_kn", "trade_study.speeds_kn"
             ),
@@ -306,8 +319,7 @@ def router(cfg: dict) -> dict:
                 trade_settings, "wind_assist", "trade_study.wind_assist"
             ),
         )
-        csv_paths["trade_study_csv"] = _output_path(cfg, settings, "trade_study.csv")
-        _write_csv(csv_paths["trade_study_csv"], rows)
+        tables["trade_study"] = rows
         result["trade_study"] = rows
 
     tonnage_settings = settings.get("tonnage") or {}
@@ -327,19 +339,21 @@ def router(cfg: dict) -> dict:
             moulded_depth_m=_positive(
                 tonnage_settings, "moulded_depth_m", "tonnage.moulded_depth_m"
             ),
-            passengers_in_cabins_up_to_8_berths=int(
-                tonnage_settings.get("passengers_in_cabins_up_to_8_berths", 0)
+            passengers_in_cabins_up_to_8_berths=tonnage_settings.get(
+                "passengers_in_cabins_up_to_8_berths", 0
             ),
-            passengers_other=int(tonnage_settings.get("passengers_other", 0)),
+            passengers_other=tonnage_settings.get("passengers_other", 0),
         )
         ton_row = asdict(ton)
-        csv_paths["tonnage_csv"] = _output_path(cfg, settings, "tonnage.csv")
-        _write_csv(csv_paths["tonnage_csv"], [ton_row])
+        tables["tonnage"] = [ton_row]
         result["tonnage"] = ton_row
 
-    result.update(
-        {name: _display_path(path) for name, path in csv_paths.items()}
-    )
+    outputs = {}
+    for name, rows in tables.items():
+        path = _output_path(cfg, settings, f"{name}.csv")
+        outputs[path] = rows
+        result[f"{name}_csv"] = _display_path(path)
+    _publish_csvs(outputs)
     cfg[_LABEL] = result
     return cfg
 
@@ -354,12 +368,22 @@ def _mapping(settings: dict[str, Any], name: str) -> dict[str, Any]:
     return value
 
 
+def _number(name: str, value: object) -> float:
+    """Parse numeric YAML text (e.g. 5e-3) without coercing booleans to 0 or 1."""
+    if isinstance(value, str):
+        try:
+            value = float(value)
+        except ValueError as exc:
+            raise ValueError(f"{name} must be numeric, got {value!r}") from exc
+    return finite(name, value)
+
+
 def _positive(source: dict[str, Any], name: str, label: str | None = None) -> float:
     label = label or name
     value = source.get(name)
     if value is None:
         raise ValueError(f"{_LABEL} {label} is required")
-    value = float(value)
+    value = _number(label, value)
     if value <= 0.0:
         raise ValueError(f"{_LABEL} {label} must be positive")
     return value
@@ -372,7 +396,7 @@ def _non_negative(
     value = source.get(name)
     if value is None:
         raise ValueError(f"{_LABEL} {label} is required")
-    value = float(value)
+    value = _number(label, value)
     if value < 0.0:
         raise ValueError(f"{_LABEL} {label} must be non-negative")
     return value
@@ -382,14 +406,37 @@ def _float_list(source: dict[str, Any], name: str, label: str) -> list[float]:
     value = source.get(name)
     if not isinstance(value, list) or not value:
         raise ValueError(f"{_LABEL} {label} must be a non-empty list")
-    return [float(v) for v in value]
+    return [_number(label, v) for v in value]
 
 
 def _bool_list(source: dict[str, Any], name: str, label: str) -> list[bool]:
     value = source.get(name)
     if not isinstance(value, list) or not value:
         raise ValueError(f"{_LABEL} {label} must be a non-empty list")
-    return [bool(v) for v in value]
+    return [_flag(v, f"{label}[{i}]") for i, v in enumerate(value)]
+
+
+def _flag(value: object, label: str) -> bool:
+    """Accept only a YAML/Python or NumPy boolean; text such as "false" is refused."""
+    if not isinstance(value, (bool, np.bool_)):
+        raise TypeError(f"{_LABEL} {label} must be true or false, got {value!r}")
+    return bool(value)
+
+
+def _powered_leg(leg: VoyageLeg, inputs: TradeStudyInputs) -> VoyageLeg:
+    if isinstance(leg, PortLeg):
+        return leg
+    power = leg.shaft_power_kw
+    if power is None:
+        power = shaft_power_at_speed(inputs, leg.speed_kn)
+    wind = inputs.wind
+    if wind is not None and power > 0:
+        power = wind_assist_saving(
+            wind.matrix, wind.wind_rose, ship_speed_kn=leg.speed_kn,
+            required_shaft_power_kw=power,
+            propulsive_efficiency=wind.propulsive_efficiency,
+        ).effective_shaft_power_kw
+    return replace(leg, shaft_power_kw=power)
 
 
 def _voyage_legs(route: dict[str, Any]) -> list[VoyageLeg] | None:
@@ -411,7 +458,9 @@ def _voyage_legs(route: dict[str, Any]) -> list[VoyageLeg] | None:
                         item, "distance_nm", f"route.legs[{i}].distance_nm"
                     ),
                     speed_kn=_positive(item, "speed_kn", f"route.legs[{i}].speed_kn"),
-                    shaft_power_kw=float(power) if power is not None else None,
+                    shaft_power_kw=(
+                        _number("shaft_power_kw", power) if power is not None else None
+                    ),
                 )
             )
         elif leg_type == "port":
@@ -430,39 +479,41 @@ def _voyage_legs(route: dict[str, Any]) -> list[VoyageLeg] | None:
 def _fuel_properties(fuel_settings: dict[str, Any]) -> FuelProperties:
     preset = fuel_settings.get("preset")
     defaults = fuel_preset(str(preset)) if preset is not None else FuelProperties()
-    return FuelProperties(
-        density_kg_per_m3=float(
-            fuel_settings.get("density_kg_per_m3", defaults.density_kg_per_m3)
-        ),
-        lhv_mj_per_kg=float(
-            fuel_settings.get("lhv_mj_per_kg", defaults.lhv_mj_per_kg)
-        ),
-        heat_of_vaporization_kj_per_kg=float(
-            fuel_settings.get(
-                "heat_of_vaporization_kj_per_kg",
-                defaults.heat_of_vaporization_kj_per_kg,
-            )
-        ),
-        storage_temperature_k=float(
-            fuel_settings.get(
-                "storage_temperature_k", defaults.storage_temperature_k
-            )
-        ),
+    fields = (
+        "density_kg_per_m3", "lhv_mj_per_kg", "heat_of_vaporization_kj_per_kg",
+        "storage_temperature_k",
     )
+    overrides = {
+        key: _number(key, fuel_settings[key]) for key in fields if key in fuel_settings
+    }
+    fuel = replace(defaults, **overrides)
+    if preset == "methanol" and fuel.storage_temperature_k >= METHANOL_NBP_K:
+        raise ValueError(
+            f"methanol storage_temperature_k must be below {METHANOL_NBP_K} K "
+            "for liquid storage at atmospheric pressure"
+        )
+    return fuel
 
 
 def _tank_parameters(tank_settings: dict[str, Any]) -> TankParameters:
     heat_flux = tank_settings.get("insulation_heat_flux_w_per_m2")
     u_value = tank_settings.get("u_value_w_per_m2_k")
     return TankParameters(
-        ullage_fraction=float(tank_settings.get("ullage_fraction", 0.08)),
-        length_to_diameter=float(tank_settings.get("length_to_diameter", 5.0)),
-        insulation_heat_flux_w_per_m2=(
-            float(heat_flux) if heat_flux is not None else None
+        ullage_fraction=_number(
+            "ullage_fraction", tank_settings.get("ullage_fraction", 0.08)
         ),
-        u_value_w_per_m2_k=float(u_value) if u_value is not None else None,
-        ambient_temperature_k=float(
-            tank_settings.get("ambient_temperature_k", 293.15)
+        length_to_diameter=_number(
+            "length_to_diameter", tank_settings.get("length_to_diameter", 5.0)
+        ),
+        insulation_heat_flux_w_per_m2=(
+            _number("insulation_heat_flux_w_per_m2", heat_flux)
+            if heat_flux is not None else None
+        ),
+        u_value_w_per_m2_k=(
+            _number("u_value_w_per_m2_k", u_value) if u_value is not None else None
+        ),
+        ambient_temperature_k=_number(
+            "ambient_temperature_k", tank_settings.get("ambient_temperature_k", 293.15)
         ),
         bog_handling=str(tank_settings.get("bog_handling", "consumed")),
     )
@@ -544,10 +595,57 @@ def _input_stem(cfg: dict) -> str:
     return str(cfg.get("basename", _LABEL))
 
 
+def _publish_csvs(outputs: dict[Path, list[dict]]) -> None:
+    """Stage the whole run beside its targets and roll back failed replacements.
+
+    Each restoration is attempted independently. If any original cannot be put
+    back, the staging folder and its ``.bak`` copies are kept and the error
+    names each unrestored target with its recovery path.
+    """
+    directory = next(iter(outputs)).parent
+    directory.mkdir(parents=True, exist_ok=True)
+    stage = Path(mkdtemp(prefix=".publish-", dir=directory))
+    keep_stage = False
+    try:
+        backups = {}
+        for path, rows in outputs.items():
+            _write_csv(stage / path.name, rows)
+            if path.exists():
+                backups[path] = Path(copy2(path, stage / (path.name + ".bak")))
+        published = []
+        try:
+            for path in outputs:
+                (stage / path.name).replace(path)
+                published.append(path)
+        except OSError as exc:
+            unrestored = []
+            for path in reversed(published):
+                try:
+                    if path in backups:
+                        backups[path].replace(path)
+                    else:
+                        path.unlink()
+                except OSError as restore_exc:
+                    recovery = backups.get(path)
+                    unrestored.append(
+                        f"{path} (original kept at {recovery}: {restore_exc})"
+                        if recovery else f"{path} (new file, not removed: {restore_exc})"
+                    )
+            if unrestored:
+                keep_stage = True
+                raise OSError(
+                    f"{_LABEL} publication failed ({exc}); rollback incomplete for "
+                    + "; ".join(unrestored)
+                ) from exc
+            raise
+    finally:
+        if not keep_stage:
+            rmtree(stage, ignore_errors=True)
+
+
 def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
     if not rows:
         raise ValueError(f"{_LABEL} cannot write empty results")
-    path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(rows[0].keys()))
         writer.writeheader()

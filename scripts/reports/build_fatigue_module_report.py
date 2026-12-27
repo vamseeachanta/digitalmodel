@@ -63,6 +63,9 @@ SPEC = kit.ReportSpec(
               "grid and reject duplicate input frequencies, invalid transfer function "
               "values and nonfinite results. No report result changed."},
              {"revision": "H", "date": "2026-12-26", "change":
+              "The reviewed revision is 3767fce, the squash merge of #6818 on main. "
+              "It holds the source files for revision G. All calculated results are unchanged."},
+             {"revision": "I", "date": "2026-12-27", "change":
               "Reviewed source revision moved to 0e7fb9b (#5433 D7). "
               "CriticalPlaneAnalysis with criterion findley now searches planes "
               "through the shared findley_history_range and refuses bad histories; "
