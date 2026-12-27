@@ -25,6 +25,12 @@
 # built by scripts/data/dotwa_waverider_components_hourly.py from the four Waverider
 # FV01 files of deployment EXM52 (same --start and --end as the row's extract). The
 # DoT WA WAVE-PARAMETERS files of all three DoT WA rows hold no direction variable.
+# Spectral wind-sea/swell split (#7313): data/wave_scatter/series/ndbc_44008w2023_swden_20230101.txt
+# holds the 1 Jan 2023 rows of https://www.ndbc.noaa.gov/data/historical/swden/44008w2023.txt.gz
+# (fetched 27 Dec 2026, sha256 74d80d82e57f62d68c4d9cdc3b67496987961ae621a297e1fb554c229622edeb),
+# read by digitalmodel.data_systems.spectral_partition. Method: NDBC WVHT = 4 sqrt(m0) applied
+# to each part, https://www.ndbc.noaa.gov/faq/wavecalc.shtml. The separation frequency is a
+# caller input; NDBC's rule for it is not established.
 # Not established (#7313): NDBC multi-year (long-term) scatter, wave direction
 # distributions, other buoys; NDBC was not reachable from the run that built this
 # slice.

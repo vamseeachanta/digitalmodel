@@ -5,7 +5,8 @@
 revision B, lng_terminal_cost; revision C, lng_export_economics;
 revision D, the capex_sensitivity key check (F3); revision E, the
 lng_terminal_cost prediction interval; revision F, ppa_vs_grid_screen;
-revision G, energy_tech_screen."""
+revision G, energy_tech_screen; revision H, the concrete bore over the
+anti-corrosion coating (F4)."""
 
 import argparse
 import ast
@@ -95,6 +96,17 @@ CHANGES = [{
         "of capital and fixed O&M, 3 variable and 7.5 x 4 = 30 fuel: 53.000 USD/MWh), "
         "with the capacity-factor and WACC sensitivity rows (43.000 to 73.000 USD/MWh). "
         "No code change; the review found no defect."
+    ),
+}, {
+    "revision": "H", "date": "2026-12-27",
+    "change": (
+        "Fixes F4: estimate_pipeline_capex placed the concrete coat on the steel OD, "
+        "leaving out the anti-corrosion coating. The new optional "
+        "anticorrosion_coating_thickness_m sets the concrete bore to OD + 2 t_ac: on the "
+        "synthetic 1.0 m pipe, 0.1 m of concrete over a 0.005 m coat is "
+        "pi x 0.1 x 1.11 x 24 = 8.369 m3 against 8.294 m3 on the bare OD. Unset, it is "
+        "0 and every earlier result is unchanged; given without the concrete group, "
+        "or negative or not finite, it is refused."
     ),
 }]
 SOURCES = [
@@ -742,7 +754,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F1, fixed.</b> <code>estimate_pipeline_capex</code> read <code>mobilisation_cost</code> only inside the vessel group. Given without <code>vessel_day_rate</code> and <code>lay_rate_m_per_day</code>, a mobilisation of 500 USD, or a NaN, was dropped without a note and installation stayed NOT_EVALUATED. A nonzero value is now refused with ValueError [S, T].</li>
 <li><b>F2, fixed.</b> <code>tie_in_ends</code> was read only with <code>tie_in_cost_per_end</code>. A count of 4, or of −1, without the per-end cost was dropped. A count other than the default 2 is now refused without the per-end cost [S, T].</li>
 <li><b>F3, fixed.</b> <code>capex_sensitivity</code> passed case keys through; a misspelt key such as <code>vesel_day_rate</code> raised TypeError from <code>estimate_pipeline_cost</code>, not the ValueError the other refusals use. A key that neither <code>estimate_pipeline_capex</code> nor <code>estimate_pipeline_cost</code> accepts, in a case or in the common inputs, now raises ValueError naming the key and the case index [S, T].</li>
-<li><b>F4, open.</b> Concrete volume is taken over the steel OD, so the anti-corrosion coating thickness is left out of the concrete inner diameter; the docstring states this [S].</li>
+<li><b>F4, fixed in revision H.</b> Concrete volume was taken over the steel OD, so the anti-corrosion coating thickness was left out of the concrete inner diameter. <code>estimate_pipeline_capex</code> now takes an optional <code>anticorrosion_coating_thickness_m</code> and places the concrete on the bore OD + 2 t<sub>ac</sub>: 0.1 m of concrete over a 0.005 m coat on the synthetic 1.0 m pipe is π × 0.1 × 1.11 × 24 = 8.369 m³, against 8.294 m³ on the bare OD. The default 0 keeps every earlier result; a thickness given without the concrete group, or negative or not finite, is refused [S, T].</li>
 <li><b>F5, fixed.</b> <code>load_reference_class</code> refused a capacity only when it was blank or <code>&lt;= 0</code>; NaN passes that test, and costs, escalation factors and growth were read with no check. A NaN capacity or cost gave NaN coefficients with no error, and a zero or negative cost a log domain error that named no row. Capacity, FID and latest cost and escalation must now be positive and finite, and growth finite; the error names the project and the column [S, T].</li>
 <li><b>F6, fixed.</b> Numeric text, booleans, fractional terms and excess contracted shares could enter the calculation. Missing source text and partial grid inputs are now refused too [S, T].</li>
 <li><b>F7, fixed.</b> The zero-rate path ignored the horizon and fee cases used default years. Recovery at expiry counts. The calculation compares simple payback with the term and discounted receipts with capital, using a relative rounding tolerance of 1e-9 at expiry [S]. The assumed implementation limit of 10,000 periods bounds the cash series [S, T].</li>
@@ -779,7 +791,7 @@ the steel, coating and weld base and the eight installed-cost categories,
 and sweeps the wall thickness. It records two fixed defects (F1, F2: an
 input whose category was not evaluated was dropped) and two open findings;
 revision D fixes one of them (F3: a misspelt `capex_sensitivity` key raised
-TypeError) and leaves F4 open.
+TypeError), and revision H fixes F4 (the concrete bore).
 
 Revision B reviews `lng_terminal_cost` on a synthetic reference class of
 ten rows built on chosen multipliers: the fit, the 10 mtpa estimate and the
@@ -808,6 +820,11 @@ of capital: CRF 1 / 20, (60 + 27.6) / 4.38 = 20 USD/MWh of capital and fixed
 O&M, 3 USD/MWh variable and 7.5 x 4 = 30 USD/MWh fuel give 53.000 USD/MWh;
 the capacity-factor and WACC rows span 43.000 to 73.000 USD/MWh. No code
 changed.
+
+Revision H fixes F4: `estimate_pipeline_capex` takes an optional
+`anticorrosion_coating_thickness_m` and places the concrete coat on the bore
+OD + 2 t_ac (8.369 m3 against 8.294 m3 for 0.1 m of concrete over a 0.005 m
+coat on the synthetic 1.0 m pipe). Unset, every earlier result is unchanged.
 
 Rebuild from the repository root:
 
