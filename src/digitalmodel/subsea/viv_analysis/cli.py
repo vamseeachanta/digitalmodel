@@ -93,6 +93,18 @@ def natural_frequency(length, diameter, thickness, material, boundary, n_modes, 
         sys.exit(1)
 
 
+_STATUS_RANK = {"lock-in": 0, "marginal": 1, "safe": 2}
+
+
+def _governing_rank(result):
+    """Rank screened modes: lock-in before marginal before safe.
+
+    Within one category the lowest safety factor governs, so a susceptible
+    mode is never hidden behind a safe mode with a smaller factor.
+    """
+    return (_STATUS_RANK[str(result.lock_in_status)], float(result.safety_factor))
+
+
 @cli.command('screening')
 @click.option('--length', type=float, required=True, help='Member length (m)')
 @click.option('--diameter', type=float, required=True, help='Outer diameter (m)')
@@ -121,7 +133,7 @@ def screening_cmd(length, diameter, thickness, current, material, boundary, outp
         # Screen
         screening = VIVScreening()
         results = screening.screen_multiple_modes(member, current, n_modes=6)
-        result = min(results, key=lambda item: item.safety_factor)
+        result = min(results, key=_governing_rank)
 
         # Output
         output_data = {
