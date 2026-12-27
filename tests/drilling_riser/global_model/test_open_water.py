@@ -483,3 +483,10 @@ def test_von_mises_static_and_dynamic_extraction_match_the_tube_benchmark(tmp_pa
     m.RunSimulation()  # calm water, no vessel motion: the dynamic maximum stays at the static value
     dyn = orun.open_water_governing_responses(m, s)["riser_von_mises_max_pa"]
     assert dyn == pytest.approx(hand, rel=0.01)
+
+@pytest.mark.parametrize("mass", [True, float("inf")])
+def test_release_requires_a_finite_numeric_rotary_mass(mass):
+    from digitalmodel.drilling_riser.global_model.open_water import OpenWaterRiserSpec
+
+    with pytest.raises(ValueError, match="rotary_mass_kg"):
+        OpenWaterRiserSpec.model_validate(open_water_dict(edp_release={}, rotary_mass_kg=mass))

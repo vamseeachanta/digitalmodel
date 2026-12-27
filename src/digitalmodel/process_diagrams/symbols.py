@@ -13,16 +13,18 @@ system, a diamond for the safety instrumented system.
 
 from __future__ import annotations
 
-from typing import Literal
+import math
+from numbers import Real
+from typing import Literal, get_args
 
 from .geometry import _n, escape
 
 # Signal line dash patterns, keyed by ISA-5.1 signal type.
 SIGNAL_DASH: dict[str, str | None] = {
     "electric": "7 4",
-    "pneumatic": None,      # solid, with double-slash tick marks
-    "data": "12 10",        # internal system link, drawn with small circles
-    "capillary": None,      # solid, with X tick marks
+    "pneumatic": None,      # solid; tick marks are not drawn here
+    "data": "12 10",        # internal system link; small circles are not drawn here
+    "capillary": None,      # solid; tick marks are not drawn here
     "process": None,
 }
 
@@ -118,12 +120,30 @@ def control_valve(cx: float, cy: float, actuator: Actuator = "diaphragm",
     """Control valve: a body, a stem, an actuator, and a fail-action code.
 
     ``fail`` is annotated in text rather than left to the stem arrow, because
-    that is how it is read in practice. Passing ``fail=None`` omits it, which
-    :func:`~digitalmodel.process_diagrams.sheet.Sheet.lint` reports — a missing
+    that is how it is read in practice. Passing ``fail=None`` omits it; for valves
+    added with ``Sheet.add_control_valve``,
+    :func:`~digitalmodel.process_diagrams.sheet.Sheet.lint` reports it — a missing
     fail action is a real drafting defect, not a cosmetic one. On a compressor
     sheet the anti-surge recycle valve is typically the only ``FO`` among
     otherwise ``FC`` valves, and reversing that wrecks the machine.
     """
+    if actuator not in get_args(Actuator):
+        raise ValueError(f"Unknown actuator: {actuator!r}")
+    if not isinstance(vertical_run, bool):
+        raise TypeError("vertical_run must be boolean")
+    if fail is not None and not isinstance(fail, str):
+        raise TypeError("fail must be text or None")
+    half_width, half_height = (9, 12) if vertical_run else (12, 9)
+    for name, value, offset in (("cx", cx, half_width), ("cy", cy, half_height)):
+        if isinstance(value, bool) or not isinstance(value, Real):
+            raise ValueError(f"{name} must be a finite coordinate")
+        try:
+            center = float(value)
+        except OverflowError as exc:
+            raise ValueError(f"{name} must fit in a float") from exc
+        if not math.isfinite(center) or _n(center - offset) == _n(center + offset):
+            raise ValueError(f"{name} must give distinct finite valve edges")
+    cx, cy = float(cx), float(cy)
     out = gate(cx, cy, vertical_run)
     if vertical_run:
         ax, ay = cx + 22, cy
