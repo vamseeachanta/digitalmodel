@@ -1,6 +1,6 @@
 {
   "metric": "max_rel_error",
-  "max_rel_error": 0.0731150683780593,
+  "max_rel_error": 0.07292064463263195,
   "threshold": 0.1,
   "passes": true,
   "n_holdout": 7,
@@ -12,9 +12,9 @@
         "watch_circle_radius": 17.5,
         "mbr_limit_m": 5.0
       },
-      "predicted": 1.1813243817459922,
-      "actual": 1.1008366358432409,
-      "rel_error": 0.0731150683780593,
+      "predicted": 1.1812333671221191,
+      "actual": 1.1009512893906273,
+      "rel_error": 0.07292064463263195,
       "in_range": true
     },
     {
@@ -22,9 +22,9 @@
         "watch_circle_radius": 23.75,
         "mbr_limit_m": 5.0
       },
-      "predicted": 3.144633306017429,
-      "actual": 2.956830277942046,
-      "rel_error": 0.06351498409509455,
+      "predicted": 3.1445487140987263,
+      "actual": 2.9561249861661967,
+      "rel_error": 0.06374010869442183,
       "in_range": true
     },
     {
@@ -32,9 +32,9 @@
         "watch_circle_radius": 12.5,
         "mbr_limit_m": 5.0
       },
-      "predicted": 0.6750175125925935,
-      "actual": 0.6489292667099286,
-      "rel_error": 0.04020198690518661,
+      "predicted": 0.6750154859499021,
+      "actual": 0.64888755873697,
+      "rel_error": 0.040265723793177555,
       "in_range": true
     },
     {
@@ -42,9 +42,9 @@
         "watch_circle_radius": 21.25,
         "mbr_limit_m": 5.0
       },
-      "predicted": 1.9167096754178896,
-      "actual": 1.853911753800519,
-      "rel_error": 0.03387319892040972,
+      "predicted": 1.9165080740340872,
+      "actual": 1.854184470445712,
+      "rel_error": 0.033612407277574564,
       "in_range": true
     },
     {
@@ -52,9 +52,9 @@
         "watch_circle_radius": 7.5,
         "mbr_limit_m": 5.0
       },
-      "predicted": 0.4334724996983267,
-      "actual": 0.42215467747382646,
-      "rel_error": 0.02680965728539614,
+      "predicted": 0.4334751288784787,
+      "actual": 0.42216231685277816,
+      "rel_error": 0.026797304198152072,
       "in_range": true
     },
     {
@@ -62,9 +62,9 @@
         "watch_circle_radius": 20.0,
         "mbr_limit_m": 4.5
       },
-      "predicted": 1.3782542113323122,
-      "actual": 1.3782542113323124,
-      "rel_error": 1.6110569668449493e-16,
+      "predicted": 1.3780898625154956,
+      "actual": 1.3780898625154956,
+      "rel_error": 0.0,
       "in_range": true
     },
     {
@@ -72,8 +72,8 @@
         "watch_circle_radius": 20.0,
         "mbr_limit_m": 5.5
       },
-      "predicted": 1.6845329249617151,
-      "actual": 1.6845329249617151,
+      "predicted": 1.6843320541856055,
+      "actual": 1.6843320541856055,
       "rel_error": 0.0,
       "in_range": true
     }
@@ -81,14 +81,14 @@
   "local_error_map": {
     "": {
       "watch_circle_radius": [
-        0.02680965728539614,
-        0.04020198690518661,
-        0.0731150683780593,
-        0.03387319892040972,
-        0.06351498409509455
+        0.026797304198152072,
+        0.040265723793177555,
+        0.07292064463263195,
+        0.033612407277574564,
+        0.06374010869442183
       ],
       "mbr_limit_m": [
-        1.6110569668449493e-16,
+        0.0,
         0.0
       ]
     }
@@ -98,7 +98,7 @@
       "round": 1,
       "axis": "watch_circle_radius",
       "added_knot": 22.5,
-      "max_rel_error_before": 0.1986473911355029
+      "max_rel_error_before": 0.1987337637177207
     }
   ]
 }
