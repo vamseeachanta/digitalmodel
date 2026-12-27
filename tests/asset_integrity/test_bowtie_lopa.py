@@ -194,6 +194,72 @@ def test_shared_element_credits_lower_pfd_only():
     assert result.consequences[0].frequency_per_year == pytest.approx(3.0e-5)
 
 
+def test_shared_valve_across_top_event_counts_once():
+    """PR #8750 hand case: 0.1/yr × 0.01 = 0.001/yr, so PFD ≤ 1e-4/0.001."""
+    data = base_data()
+    data["threats"] = data["threats"][:1]
+    data["consequences"][0].update(
+        modifiers=[], tolerable_frequency_per_year=1e-4, tolerable_basis=BASIS
+    )
+    _, trip, _, isolation = data["barriers"]
+    isolation.update(pfd=0.01, elements=["SDV-1"])
+    data["barriers"] = [isolation, trip]
+
+    result = analyse_bowtie(BowTie.model_validate(data))
+    assert credit(result, "B2").credited
+    mitigation = credit(result, "B4")
+    assert not mitigation.credited
+    assert mitigation.shared_elements == ("SDV-1",)
+    assert mitigation.conflicts_with == "B2"
+    (path,) = result.consequences
+    assert path.unprotected
+    assert path.frequency_per_year == pytest.approx(1e-3)
+    assert path.sif_requirement.sif_needed
+    assert path.sif_requirement.required_pfd == 0.1
+    assert path.sif_requirement.check(0.1).meets
+    assert not path.sif_requirement.check(0.1001).meets
+
+
+def test_independent_mitigation_still_credited_after_shared_valve():
+    """Only B2 and B4 count, even though the dependent B5 claims a lower PFD."""
+    data = base_data()
+    data["threats"] = data["threats"][:1]
+    _, trip, _, isolation = data["barriers"]
+    shared = dict(isolation, barrier_id="B5", elements=["SDV-1", "GD-1"], pfd=0.01)
+    data["barriers"] = [trip, shared, isolation]
+    result = analyse_bowtie(BowTie.model_validate(data))
+    assert credit(result, "B5").conflicts_with == "B2"
+    (path,) = result.consequences
+    assert path.credited_barrier_ids == ("B4",)
+    # 0.1/yr × 0.01 trip × 0.1 ignition × 0.1 independent isolation.
+    assert path.frequency_per_year == pytest.approx(1e-5)
+
+
+def test_mitigation_cannot_reuse_failed_initiator():
+    """A failed valve cannot isolate. Only ignition reduces 0.1/yr to 0.01/yr."""
+    data = base_data()
+    data["threats"] = data["threats"][:1]
+    data["threats"][0]["initiating_elements"] = ["ESDV-1"]
+    data["barriers"] = data["barriers"][-1:]
+    result = analyse_bowtie(BowTie.model_validate(data))
+    mitigation = credit(result, "B4")
+    assert not mitigation.credited
+    assert mitigation.shared_elements == ("ESDV-1",)
+    assert "initiating cause" in mitigation.reason
+    assert result.consequences[0].frequency_per_year == pytest.approx(0.01)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_rejects_mitigation_credit_that_varies_by_threat(reverse):
+    """SDV-1 has already failed on T1 but could still isolate T2."""
+    data = base_data()
+    data["barriers"][-1]["elements"] = ["SDV-1"]
+    if reverse:
+        data["threats"].reverse()
+    with pytest.raises(ValueError, match="B4.*SDV-1"):
+        analyse_bowtie(BowTie.model_validate(data))
+
+
 def test_shared_element_on_mitigative_path():
     """Two mitigative barriers share ESD-LS: only PFD 0.05 credited.
 

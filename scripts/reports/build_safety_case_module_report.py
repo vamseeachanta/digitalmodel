@@ -24,6 +24,13 @@ CHANGES = [{
         "when the product overflows; it had returned inf to the caller although "
         "it refuses non-finite inputs."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": (
+        "Bow-tie mitigation now checks for elements shared with initiating "
+        "causes and credited preventive barriers. The two-threat example "
+        "has no such overlap and its consequence frequency is unchanged."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -34,6 +41,7 @@ SOURCES = [
     "scripts/reports/build_safety_case_module_report.py",
     "tests/reporting/test_safety_case_module_report.py",
     "tests/asset_integrity/test_alarp_demonstration.py",
+    "tests/asset_integrity/test_bowtie_lopa.py",
     f"{PACKAGE}/data/lopa_criteria.yml",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
@@ -331,7 +339,7 @@ nav a {{ margin-right: 1em; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For a synthetic event frequency of 1.0e-3 per year and a conditional fatality probability of 0.2, the public API gives an individual risk of {data['irpa_per_year']:.1e} per year. Against the module default lines of 1e-3 and 1e-6 per year that risk is in the region <code>{esc(w['region'])}</code>, so an ALARP demonstration is required [H, S]. A measure costing 2.0e6 against a monetised benefit of 1.0e6 with GDF 3 has a ratio of {g['ratio']:.3f}; 2.0e6 &lt; 3 × 1.0e6, so the measure is required [H, S]. The register entries give 0.01 and 0.1 expected fatalities per year for the line-break and collision scenarios; the third entry has no collision probability and stays NOT_EVALUATED [H, S]. In the two-threat bow tie the top event occurs {bt['top_event_frequency_per_year']:.1e} times per year and the jet-fire path {bt['consequence_frequency_per_year']:.1e} times per year; against a tolerable {bi['tolerable_frequency_per_year']:.0e} per year a new SIF needs PFD ≤ {bt['requirement']['required_pfd']:.4f}, the SIL {bt['requirement']['sil']} band, and a 1oo1 SIF with PFDavg {bt['sif_check']['pfd']:.2e} meets it [H, S]. Every value agrees with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
-<p>The code review found one defect, now fixed: <code>risk_from_likelihood_consequence(1e200, 1e200)</code> returned inf, although the function refuses non-finite inputs. It now raises ValueError (F1). The bow-tie review found no defect. Five findings are recorded in section 8 without a change in method. The module sets no acceptance criterion of its own; the default lines are the module's stated R2P2 worker values, and their R2P2 paragraph locators are not established in this report (section 8, F2).</p>
+<p>Two defects are fixed. An overflowing risk product now raises ValueError (F1). A valve credited in prevention can no longer reduce the same consequence frequency a second time (F7). Five findings remain open. The module sets no acceptance criterion of its own; the default lines are the module's stated R2P2 worker values, and their R2P2 paragraph locators are not established in this report (section 8, F2).</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -359,7 +367,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 3. Synthetic bow-tie barriers [H]; T1 is caused by a failure of element BPCS-1.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>Individual risk per annum IRPA = f × P(fatality | event) [S]. The region is Intolerable for IRPA ≥ upper line, Broadly Acceptable for IRPA ≤ lower line, and Tolerable/ALARP between them; a value equal to a line takes the outer region [S]. Gross disproportion: the measure is required if and only if cost &lt; GDF × benefit; the ratio cost / benefit is reported [S]. A register entry's expected fatalities per year is f × N, the PLL contribution of one scenario (the module cites IMO MSC-MEPC.2/Circ.12/Rev.2, appendix 5, section 3.2.3) [S]. The collision frequency is transits per year × collision probability per transit [S]. The register returns no total, because alternative scenarios can overlap [S].</p>
-<p>Bow tie (the module cites CCPS 2001 chapter 7 and the IEC 61511-3:2016 Annex F method): threat path f<sub>i</sub> = F<sub>i</sub> × ∏ credited preventive PFD; top event f<sub>top</sub> = Σ f<sub>i</sub>; consequence path f<sub>c</sub> = f<sub>top</sub> × ∏ modifiers × ∏ credited mitigative PFD; required SIF PFD = f<sub>tol</sub> / f<sub>c</sub> [S]. Credit rules: a barrier sharing an element with its threat's initiating cause is not credited; a BPCS layer is credited at no better than PFD = 1 / RRF<sub>max</sub>; of barriers on one path sharing an element, the lower credited PFD is credited and the other is not [S]. The SIL band follows <code>sil_analysis.classify_sil</code> with the lower edge inclusive; a 1oo1 SIF has PFDavg = λ<sub>DU</sub> T / 2 [S].</p>
+<p>Bow tie (the module cites CCPS 2001 chapter 7 and the IEC 61511-3:2016 Annex F method): threat path f<sub>i</sub> = F<sub>i</sub> × ∏ credited preventive PFD; top event f<sub>top</sub> = Σ f<sub>i</sub>; consequence path f<sub>c</sub> = f<sub>top</sub> × ∏ modifiers × ∏ credited mitigative PFD; required SIF PFD = f<sub>tol</sub> / f<sub>c</sub> [S]. Credit rules: a barrier sharing an element with its threat's initiating cause is not credited; a BPCS layer is credited at no better than PFD = 1 / RRF<sub>max</sub>; of barriers on one path sharing an element, the lower credited PFD is credited and the other is not [S]. Mitigation excludes elements shared with the initiating cause or credited preventive barriers. The analysis refuses conflicting mitigation credit records across threats because it reports one set of credits per consequence [S]. The SIL band follows <code>sil_analysis.classify_sil</code> with the lower edge inclusive; a 1oo1 SIF has PFDavg = λ<sub>DU</sub> T / 2 [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 4. Public names of the package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>
@@ -368,7 +376,7 @@ nav a {{ margin-right: 1em; }}
 <p>Register: catenary top tension T = H + w h, so H = 300 − 1000 × 100 / 1000 = 200 kN; the API returns T = {t['top']:.3f} kN and H = {t['horizontal']:.3f} kN, kept as context only [H, S]. Line break: 0.02 × 0.5 = 0.01 fatalities per year. Collision: 1000 × 0.0002 = 0.2 collisions per year, × 0.5 = 0.1 fatalities per year. Without a collision probability and a consequence, the third entry has no value and lists the missing fields {esc(', '.join(data['collision_missing_inputs']))} [H, S].</p>
 <p>Bow tie, T1: B1 shares BPCS-1 with the initiating cause and is not credited; B2 is credited, so f<sub>1</sub> = 0.1 × 0.01 = 1.0e-3 per year. T2: B3 claims 0.01 but is a BPCS layer, credited at 1 / 10 = 0.1; B5 (0.05) and B4 (0.1) share PT-7, so B5, the lower, is credited and B4 is not; f<sub>2</sub> = 0.4 × 0.1 × 0.05 = 2.0e-3 per year. f<sub>top</sub> = 3.0e-3 per year; shares 1/3 and 2/3; T2 governs. C1: f<sub>c</sub> = 3.0e-3 × 0.1 × 0.5 × 0.1 = 1.5e-5 per year. PFD<sub>req</sub> = 1e-6 / 1.5e-5 = 0.0667, in [0.01, 0.1), so SIL 1. The 1oo1 SIF: 1e-6 × 8760 / 2 = 4.38e-3 ≤ 0.0667, so it meets the requirement (its own band is SIL 2). Register record: 1.5e-5 × 0.5 = 7.5e-6 fatalities per year [H].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_safety_case_module_report.py</code> asserts every value above against the hand arithmetic written out with numbers, checks each sweep row against the boundary rules (the SIL bands against the IEC 61508-1 Table 2 edges written in the test, not by calling <code>classify_sil</code>), rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/asset_integrity/test_alarp_demonstration.py</code> holds the F1 overflow test. The comparator is hand calculation; no independent reference calculation or published worked example exists for this arithmetic in the repository.</p>
+<p><code>tests/reporting/test_safety_case_module_report.py</code> asserts every value above against the hand arithmetic written out with numbers, checks each sweep row against the boundary rules (the SIL bands against the IEC 61508-1 Table 2 edges written in the test, not by calling <code>classify_sil</code>), rebuilds the report byte for byte and checks the manifest digests [T]. <code>tests/asset_integrity/test_alarp_demonstration.py</code> holds the F1 overflow test. <code>tests/asset_integrity/test_bowtie_lopa.py</code> checks the shared valve in F7. The comparator is hand calculation; no independent reference calculation or published worked example exists for this arithmetic in the repository.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>IRPA [1/yr]</th><th>Region</th><th>ALARP demonstration</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 5. IRPA sweep with the default lines; 1e-6 and 1e-3 sit on the lines and take the outer regions.</p>
@@ -391,6 +399,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F4, open.</b> With cost = 0 and benefit = 0 the result is grossly disproportionate (0 ≥ 0) while the ratio reads 0.0, below any GDF [S]. The two fields disagree; the intended disposition of a measure with no benefit needs a decision.</li>
 <li><b>F5, open.</b> <code>ALARPThresholds</code> accepts an upper line above 1 per year, which is not a probability per annum [S].</li>
 <li><b>F6, open.</b> The BPCS credit limit (RRF 10) is read from <code>data/lopa_criteria.yml</code>, whose IEC 61511-1 (2016) entry has status unverified: the sub-clause and page are not established against a held copy [C].</li>
+<li><b>F7, fixed.</b> In a synthetic case with no modifiers, a single valve with PFD 0.01 appeared on both sides of the top event. Counting its failure twice gave 1e-5 per year. Counting it once gives 0.1 × 0.01 = 1e-3 per year, ten times the target of 1e-4 per year. An independent SIF needs PFD ≤ 0.1 [S, T].</li>
 <li>NOT_EVALUATED: failure-rate data, consequence modelling, societal risk (F-N curves), NORSOK Z-013 and ISO 17776 clause checks, and any regulatory acceptance.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -416,8 +425,8 @@ The [module report](index.html) reviews `src/digitalmodel/asset_integrity/safety
 (ALARP classification, gross-disproportion check, MAH register, the two
 scenario helpers and the bow-tie LOPA), works a synthetic case by hand and
 sweeps the individual risk, the measure cost and the tolerable frequency. It
-records one fixed defect (an overflowing risk product returned inf) and five
-open findings.
+records two fixed defects (risk overflow and duplicate credit for a shared
+valve) and five open findings.
 
 Rebuild from the repository root:
 

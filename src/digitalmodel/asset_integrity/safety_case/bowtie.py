@@ -25,6 +25,9 @@ Protection Layers, independence criteria):
 * of barriers on one path that share an element ID, the lower credited PFD is
   credited first; a later barrier sharing an element with one already
   credited is reported as not credited, with the shared element named.
+* mitigation cannot reuse a failed initiating element or an element already
+  credited in prevention. Each consequence has one credit record per barrier,
+  so the analysis refuses conflicting records across threats.
 
 The required SIL is the band of the required PFD from
 ``sil_analysis.classify_sil`` (lower edge inclusive). The SIF's own PFDavg
@@ -451,6 +454,7 @@ def _credit_path(
     barriers: list[Barrier],
     initiating_elements: tuple[str, ...],
     criteria: LopaCriteria,
+    preventive_elements: Mapping[str, str] | None = None,
 ) -> dict[str, BarrierCredit]:
     bpcs_min = criteria.bpcs_min_pfd
     cap_label = criteria.require("bpcs_max_rrf").citation.label()
@@ -477,7 +481,8 @@ def _credit_path(
         effective = max(claimed, bpcs_min) if barrier.bpcs else claimed
         candidates.append((effective, index, barrier, capped))
 
-    used: dict[str, str] = {}
+    # Each consequence starts with the same upstream failures for this threat.
+    used = dict(preventive_elements or {})
     for effective, _, barrier, capped in sorted(candidates, key=lambda c: c[:2]):
         shared = tuple(e for e in barrier.elements if e in used)
         if shared:
@@ -520,19 +525,47 @@ def _credit_path(
 def analyse_bowtie(
     bowtie: BowTie, criteria: LopaCriteria | None = None
 ) -> BowTieResult:
-    """Run the LOPA over every threat and consequence path of ``bowtie``."""
+    """Run the LOPA over every threat and consequence path of ``bowtie``.
+
+    Raise ValueError if a consequence needs different mitigation credit
+    records for different threats. Analyse those threats separately.
+    """
     # Recheck nested model_copy updates before granting barrier credit.
     bowtie = BowTie.model_validate(bowtie)
     criteria = (
         load_lopa_criteria() if criteria is None else LopaCriteria.model_validate(criteria)
     )
     credits: dict[str, BarrierCredit] = {}
+    preventive_elements = {}
     for threat in bowtie.threats:
         on_path = [b for b in bowtie.barriers if b.path == threat.threat_id]
         credits |= _credit_path(on_path, threat.initiating_elements, criteria)
+        preventive_elements[threat.threat_id] = {
+            element: b.barrier_id
+            for b in on_path
+            if credits[b.barrier_id].credited
+            for element in b.elements
+        }
+
+    # A single mitigative PFD product can multiply the summed top-event
+    # frequency only when its credit is valid for every contributing threat.
     for consequence in bowtie.consequences:
         on_path = [b for b in bowtie.barriers if b.path == consequence.consequence_id]
-        credits |= _credit_path(on_path, (), criteria)
+        for threat in bowtie.threats:
+            mitigation = _credit_path(
+                on_path,
+                threat.initiating_elements,
+                criteria,
+                preventive_elements[threat.threat_id],
+            )
+            for barrier_id, credit in mitigation.items():
+                prior = credits.setdefault(barrier_id, credit)
+                if prior != credit:
+                    raise ValueError(
+                        f"{barrier_id} on {consequence.consequence_id}: mitigation "
+                        f"credit differs by threat ({bowtie.threats[0].threat_id}: "
+                        f"{prior.reason}, {threat.threat_id}: {credit.reason})"
+                    )
     ordered = tuple(credits[b.barrier_id] for b in bowtie.barriers)
 
     def credited_on(path: str) -> list[BarrierCredit]:
