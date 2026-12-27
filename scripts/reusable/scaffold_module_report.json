@@ -1,0 +1,9 @@
+{
+  "name": "scaffold_module_report",
+  "need": "Use this when a module calculation needs a reproducible report and a delivery test.",
+  "replaces": "Writing each builder and pytest pair by hand, including imports, paths, command-line arguments and rebuild fixtures.",
+  "input": "report.yaml with slug, package, title, sources and entry_point (module:function).",
+  "output": "scripts/reports/build_<slug>_module_report.py and tests/reporting/test_<slug>_module_report.py",
+  "example": "python scripts/reusable/scaffold_module_report.py examples/reporting/capytaine/report.yaml --dry",
+  "minutes_saved_per_use": 15
+}
