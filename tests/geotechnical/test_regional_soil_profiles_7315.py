@@ -3,6 +3,7 @@
 import json
 import math
 import shutil
+from dataclasses import replace
 
 import pytest
 
@@ -169,3 +170,30 @@ def test_p05_locator_names_the_sections_that_print_the_value(catalogue):
     value = catalogue.profiles["ngts_onsoy_soft_clay_unit_ii"].values["plasticity_index_percent"]
     assert value.locator == "Sec 2.4 (stratigraphy text, Fig. 8) and Sec 4.4"
     assert value.as_dict()["value"] == NOT_ESTABLISHED
+
+
+@pytest.mark.parametrize("index,key,wrong", [
+    (2, "plastic_limit_percent", "P33"), (2, "liquid_limit_percent", "P32"),
+    (0, "su_ratio_triaxial_compression", "P17"),
+])
+def test_same_site_and_unit_do_not_establish_quantity(tmp_path, index, key, wrong):
+    path = _copy(tmp_path) / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["profiles"][index]["parameters"][key] = wrong
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(RegionalSoilError, match=key):
+        load_regional_soil_profiles(path.parent)
+
+
+@pytest.mark.parametrize("field,bad", [("value", math.nan), ("minimum", -math.inf),
+                                       ("maximum", math.inf)])
+def test_nonfinite_soil_values_are_refused(catalogue, field, bad):
+    row = catalogue.profiles["gom_generic_nc_clay"].values["su_mudline_kpa"]
+    with pytest.raises(RegionalSoilError, match="P30"):
+        replace(row, **{field: bad})
+
+
+def test_onsoy_strength_extends_below_unit_ii(catalogue):
+    description = catalogue.profiles["ngts_onsoy_soft_clay_unit_ii"].description
+    assert "below Unit II" in description
+    assert "5 < z <= 20 m" in description

@@ -85,6 +85,7 @@ import json
 import math
 import os
 import re
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable
@@ -301,6 +302,8 @@ def extract_row(source_dir: str | Path, buoy_name: str,
     if env.get("VerticalCurrentVariationMethod") != "Interpolated" or any(
             float(factor) != 1.0 for _depth, factor, _rot in env["CurrentDepth, CurrentFactor, CurrentRotation"]):
         raise ValueError("extract_row reads uniform current profiles only")
+    horizontal = env.get("HorizontalCurrentFactor")
+    scale = 1.0 if horizontal is None else validate.non_negative("HorizontalCurrentFactor", horizontal)
     row = {
         "water_depth_m": _water_depth(env),
         "mass_kg": float(buoy["Mass"]) * 1000.0,
@@ -319,7 +322,7 @@ def extract_row(source_dir: str | Path, buoy_name: str,
         "source_environment": {
             "water_density_kg_m3": float(env["Density"]) * 1000.0,
             "sea_state": _sea_state_or_components(env["WaveTrains"][0]),
-            "current": {"profile": "uniform", "speed_m_s": float(env["RefCurrentSpeed"]),
+            "current": {"profile": "uniform", "speed_m_s": float(env["RefCurrentSpeed"]) * scale,
                         "direction_deg": float(env["RefCurrentDirection"])},
         },
     }
@@ -2165,7 +2168,7 @@ def _depths(values: Iterable[float]) -> list[float]:
 
 def _sea(sea_state: dict[str, Any], row: dict[str, Any]) -> tuple[dict[str, Any], str]:
     if sea_state["name"] == "source":
-        return dict(row["source_environment"]["sea_state"]), "cited: row source environment"
+        return row["source_environment"]["sea_state"], f"{row['status']}: row source environment"
     if sea_state.get("type") != "jonswap":
         raise ValueError("parametric sea states are JONSWAP with hs_m and tp_s")
     hs, tp = (validate.positive(f"sea state {sea_state['name']!r} {key}", sea_state.get(key))
@@ -2259,20 +2262,20 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
                                          else "not established: the source attaches no "
                                               "separate slam buoy to the structure"
                                          for end in ("entry", "exit")},
-                                      "cylinders": [dict(c) for c in row.get("cylinders", [])],
-                                      "child_buoys": json.loads(json.dumps(row.get("child_buoys", []))),
+                                      "cylinders": deepcopy(row.get("cylinders", [])),
+                                      "child_buoys": deepcopy(row.get("child_buoys", [])),
                                       "axes": "structure local"},
                     "environment": {"water_depth_m": row["water_depth_m"],
                                     "water_density_kg_m3": env["water_density_kg_m3"],
-                                    "sea_state": sea, "sea_state_source": sea_source,
-                                    "current": dict(env["current"]),
-                                    "current_source": "cited: row source environment"},
+                                    "sea_state": deepcopy(sea), "sea_state_source": sea_source,
+                                    "current": deepcopy(env["current"]),
+                                    "current_source": f"{row['status']}: row source environment"},
                     "soil": "not included: lowering only, no landing",
                     "load_case": {"type": "lowering", "sea_state": sea_state["name"],
                                   "depth_m": depth, "depth_source": "parametric input"},
-                    "hand_checks": checks,
-                    "sources": {"row_id": row["id"], "citation_id": row["citation_id"],
-                                "source_dir": row["source_dir"], "buoy_name": row["buoy_name"],
-                                "gaps": list(row["gaps"])},
+                    "hand_checks": deepcopy(checks),
+                    "sources": {"row_id": row["id"], "status": row["status"],
+                                "citation_id": row["citation_id"], "source_dir": row["source_dir"],
+                                "buoy_name": row["buoy_name"], "gaps": list(row["gaps"])},
                 })
     return cases

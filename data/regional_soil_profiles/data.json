@@ -35,7 +35,7 @@
       "region": "norway_ngts",
       "soil_type": "clay",
       "sites": ["Onsøy", "Onsøy, Norway"],
-      "description": "NGTS Onsøy soft clay, Unit II: total unit weight, su in triaxial compression at 2-5 m and su ratio at 5-20 m",
+      "description": "NGTS Onsøy soft clay. Unit II ends at about 8 or 10.5 m depending on location (Sec 2.4). The site strength profile extends below Unit II, with triaxial compression su at 2 to 5 m (Eq 9a) and strength ratio at 5 < z <= 20 m (Eq 9b).",
       "parameters": {
         "total_unit_weight_kn_m3": "P02",
         "su_triaxial_compression_kpa": "P11",

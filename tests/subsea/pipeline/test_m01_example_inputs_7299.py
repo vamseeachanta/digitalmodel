@@ -66,8 +66,8 @@ def test_variant_geometry_spot_values():
     assert walk["line_length_m"] == 3000.0
     assert (lb["end_a"], lb["end_b"]) == ("Anchored", "Anchored")
     assert (walk["end_a"], walk["end_b"]) == ("Anchored", "Free")
-    assert lb["sleepers"]["x_m"] == [250.0, 750.0]
-    assert walk["sleepers"]["x_m"] == [250.0, 750.0, 1250.0, 1750.0, 2250.0, 2750.0]
+    assert lb["sleepers"]["buoy_origin_x_m"] == [250.0, 750.0]
+    assert walk["sleepers"]["buoy_origin_x_m"] == [250.0, 750.0, 1250.0, 1750.0, 2250.0, 2750.0]
 
 
 def test_submerged_weight_is_the_hand_value():
@@ -108,3 +108,11 @@ def test_worked_matrix_two_models_three_temperatures_two_pressures():
              if c["geometry"]["pipe"] == "m01-lateral_buckling"
              and c["load_case"]["internal_pressure_pa"] == 0.0]
     assert lb_p0 == sorted(lb_p0) and len(lb_p0) == 3
+
+
+def test_one_pass_ranges_apply_to_both_models():
+    cases = m01_cases(gravity_m_s2=G, temperature_rises_K=iter([40, 70, 100]),
+                      internal_pressures_pa=iter([0, 1e7]), axial_frictions=iter([0.5]),
+                      lateral_frictions=iter([0.5]))
+    assert len(cases) == 12
+    assert [c["load_case"] for c in cases[:6]] == [c["load_case"] for c in cases[6:]]

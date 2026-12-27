@@ -10,7 +10,8 @@ sections and parameter ranges into solver-neutral case specs (geometry,
 material, environment, soil, load case, criteria). ``evaluate_case`` screens
 one spec with the existing engine: natural frequencies by
 :class:`SpanNaturalFrequency` (fundamental mode, Sec. 6.7.2 assumed) and the allowable span by
-:class:`SpanAllowableLength` (Sec. 2.3).
+:class:`SpanAllowableLength` (Sec. 2.3 assumed). The modified in-line screen uses
+Uc + Uw even when the current fraction falls below 0.6.
 
 Pipe sections, steel and content densities, span lengths, gaps, currents and
 the effective axial force are caller inputs. The catalogue holds factors only.
@@ -297,7 +298,11 @@ def expand_cases(
             "wave_velocity_ms": 0.0, "water_density_kgm3": float(water_density_kgm3)}
         coatings = _coatings(pipe)
         outer_diameter = float(pipe["od_m"]) + 2 * sum(c["thickness_m"] for c in coatings)
+        method = (f"{STANDARD} Sec. 2.3 screening, "
+                  "Sec. 6.7.2 natural frequency (fundamental mode, clause assumed)")
         if state is not None:
+            method += (". The modified in-line screen uses Uc + Uw without a minimum current "
+                       "fraction (Sec. 2.3.3 assumed pending edition verification)")
             case_id += f"-hs{state['hs_m']:g}-tp{state['tp_s']:g}"
             # Kinematics at the centre of the coated pipe (gap + outer diameter / 2).
             wave = compute_wave_velocity(Hs=state["hs_m"], Tp=state["tp_s"],
@@ -323,9 +328,10 @@ def expand_cases(
                           "effective_axial_force_n": float(effective_axial_force_n)},
             "criteria": {"safety_class": safety_class,
                          **{name: dict(factors[name]) for name in CRITERIA}},
-            "method": f"{STANDARD} Sec. 2.3 screening, "
-                      "Sec. 6.7.2 natural frequency (fundamental mode, clause assumed)",
+            "method": method,
         })
+    if len({case["case_id"] for case in cases}) != len(cases):
+        raise ValueError("duplicate case_id in free-span cases")
     return cases
 
 
@@ -447,6 +453,8 @@ def region_sea_states(region_id: str, *, min_probability: float = 0.0) -> dict[s
 
 def _span_input(case: dict[str, Any]) -> PipeSpanInput:
     g, m, env, load = case["geometry"], case["material"], case["environment"], case["load_case"]
+    if env.get("sea_state") is not None and env.get("wave_velocity_ms") is None:
+        raise ValueError("wave_velocity_ms must be resolved for a sea state")
     crit = {name: case["criteria"][name]["value"] for name in FACTORS}
     return PipeSpanInput(
         od_m=g["od_m"], wt_m=g["wt_m"], span_length_m=g["span_length_m"],

@@ -179,6 +179,8 @@ def pisa_conic(x: float, *, x_u: float, n: float, k: float, y_u: float) -> float
         )
     if x >= x_u:
         return y_u
+    if math.isclose(k, y_u / x_u, rel_tol=1e-12):
+        return y_u * (x / x_u)
     a = 1.0 - 2.0 * n
     b = 2.0 * n * x / x_u - (1.0 - n) * (1.0 + x * k / y_u)
     c = x * (k / y_u) * (1.0 - n) - n * (x / x_u) ** 2
@@ -325,6 +327,9 @@ def _spring(component: str, x_u: float, n: float, k: float, y_u: float,
             f"not established: {component} calibration gives x_u={x_u:.4g}, n={n:.4g}, "
             f"k={k:.4g}, y_u={y_u:.4g} at {where}"
         )
+    # The constant tail starts at ultimate deformation, even on a partial grid.
+    if fractions[-1] < 1.0:
+        fractions += (1.0,)
     xs = [0.0] + [f * x_u for f in fractions]
     ys = [0.0] + [pisa_conic(x, x_u=x_u, n=n, k=k, y_u=y_u) for x in xs[1:]]
     x_unit, y_unit = _COMPONENTS[component]
@@ -450,7 +455,7 @@ def pisa_dunkirk_sand_mt(*, depth_m: float, sigma_v_kpa: float, relative_density
     Normalisation: psi = theta G0 / sigma'_v, m_bar = m / (|p| D), where
     ``p_kn_per_m`` is the distributed lateral load acting at the same depth
     (from the p-y spring). The moment spring therefore changes with the
-    lateral load; a solver must update it in each iteration.
+    lateral load. A solver must update it in each iteration. Zero load gives zero moment.
     """
     sig, g0, d = _positive(sigma_v_kpa, "sigma_v_kpa"), _positive(g0_kpa, "g0_kpa"), _positive(diameter_m, "diameter_m")
     length = _positive(embedded_length_m, "embedded_length_m")
@@ -458,7 +463,7 @@ def pisa_dunkirk_sand_mt(*, depth_m: float, sigma_v_kpa: float, relative_density
     dr = _fraction(relative_density)
     if isinstance(p_kn_per_m, bool) or not isinstance(p_kn_per_m, (int, float)):
         raise ValueError("p_kn_per_m must be a finite number")
-    p = _positive(abs(p_kn_per_m), "p_kn_per_m")
+    p = abs(validate.finite("p_kn_per_m", p_kn_per_m))
     c = DUNKIRK_SAND_MT
     k = c["k_m1"] + c["k_m2"] * z / d
     m_u = c["m_u1"] + (c["m_u2_0"] + c["m_u2_dr"] * dr) * z / length

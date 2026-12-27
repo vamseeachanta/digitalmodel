@@ -845,6 +845,15 @@ def test_pisa_spring_refuses_out_of_domain(monkeypatch, component, model, change
         crosscheck.openpile_pisa_spring(component, model, **(base | change))
 
 
+def test_zero_load_has_zero_moment_but_no_relative_comparison(monkeypatch):
+    args = PISA_SPRING_CASES[3][2] | {"p": 0}
+    _, moment = crosscheck.pisa_spring_ultimate("distributed_moment", "dunkirk_sand", **args)
+    assert moment == 0
+    monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: pytest.fail("zero denominator"))
+    with pytest.raises(ValueError, match="zero ultimate resistance"):
+        crosscheck.pisa_spring_difference("distributed_moment", "dunkirk_sand", **args)
+
+
 def test_pisa_spring_domain_edges(monkeypatch):
     monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: _spring_reply())
     mt = PISA_SPRING_CASES[3][2]

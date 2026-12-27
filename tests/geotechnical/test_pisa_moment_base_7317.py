@@ -15,6 +15,7 @@ import pytest
 
 from digitalmodel.geotechnical.pisa_py import (
     PisaSpring,
+    pisa_conic,
     pisa_cowden_clay_hb,
     pisa_cowden_clay_mb,
     pisa_cowden_clay_mt,
@@ -87,7 +88,28 @@ def test_cowden_base_moment_is_refused_where_curvature_exceeds_one():
         pisa_cowden_clay_mb(embedded_length_m=4.0, **CLAY)
 
 
-@pytest.mark.parametrize("bad", [{"p_kn_per_m": 0.0}, {"p_kn_per_m": float("nan")},
+def test_secant_limit_is_linear_even_near_ultimate():
+    assert pisa_conic(1 / 3, x_u=1, y_u=1, n=0.75, k=1) == pytest.approx(1 / 3)
+    spring = pisa_dunkirk_sand_mt(depth_m=4, sigma_v_kpa=40, p_kn_per_m=1000,
+                                  embedded_length_m=32, normalized_displacements=(0.9999999999,),
+                                  **SAND)
+    assert spring.resistances[1] == pytest.approx(2036.525 * 0.9999999999, rel=1e-12)
+
+
+def test_partial_grid_reaches_ultimate_before_constant_tail():
+    spring = pisa_cowden_clay_mt(depth_m=4, normalized_displacements=(0.1, 0.5), **CLAY)
+    assert spring.resistances[2] == pytest.approx(851.28)
+    assert spring.resistance_at(0.001) == pytest.approx(1702.56)
+
+
+def test_zero_lateral_load_gives_zero_moment():
+    # Burd et al. (2020), Eq. 6, dimensional moment scales with |p| D.
+    spring = pisa_dunkirk_sand_mt(depth_m=4, sigma_v_kpa=40, p_kn_per_m=0,
+                                  embedded_length_m=32, normalized_displacements=FRACTIONS, **SAND)
+    assert spring.resistances == (0.0, 0.0, 0.0)
+
+
+@pytest.mark.parametrize("bad", [{"p_kn_per_m": float("inf")}, {"p_kn_per_m": float("nan")},
                                  {"relative_density": 75.0}, {"depth_m": 40.0}])
 def test_dunkirk_distributed_moment_refuses_bad_inputs(bad):
     args = {"depth_m": 4.0, "sigma_v_kpa": 40.0, "p_kn_per_m": 1000.0,
