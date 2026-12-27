@@ -1,0 +1,9 @@
+{
+  "name": "module_report_tools",
+  "need": "Use this command when maintaining a module report and checking its evidence against the existing builder.",
+  "replaces": "Manual revision edits, copied regression tests, SVG coordinate arithmetic, refusal tables, HTML ownership entries, reviewed commit searches and source digest comparisons.",
+  "input": "A reviewed YAML specification, a module manifest.json or a changed-files.json array of repository paths.",
+  "output": "Checked builder and report edits, pytest or SVG on stdout, a validated ownership registration or a digest-only patch.",
+  "example": "python scripts/reusable/module_report_tools.py ownership docs/reports/modules/thermal/manifest.json --dry",
+  "minutes_saved_per_use": 15
+}
