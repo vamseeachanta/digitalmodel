@@ -51,6 +51,8 @@ def material_strength_factor(supplementary_requirement_u: bool) -> float:
 
     1.00 when the line pipe meets supplementary requirement U, otherwise 0.96.
     """
+    if not isinstance(supplementary_requirement_u, bool):
+        raise ValueError("supplementary_requirement_u must be boolean")
     return 1.0 if supplementary_requirement_u else 0.96
 
 
@@ -193,6 +195,8 @@ def propagating_buckle_utilisation(
     require_inputs(propagation_resistance=(propagation_resistance, "positive"),
                    gamma_sc=(gamma_sc, "positive"), gamma_m=(gamma_m, "positive"),
                    gamma_c=(gamma_c, "positive"))
+    if gamma_c not in (0.9, 1.0):
+        raise ValueError("gamma_c must be 0.9 or 1.0")
     return net_external_pressure * (gamma_m * gamma_sc * gamma_c) / propagation_resistance
 
 

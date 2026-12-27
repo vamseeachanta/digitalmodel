@@ -28,18 +28,30 @@ CLOSURE_M = 1e-6
 INEXTENSIBLE_EA_N = 1e20
 
 
+def _number(value, name: str) -> float:
+    if isinstance(value, (bool, np.bool_)) or value is None:
+        raise ValueError(f"{name} must be a finite measurement")
+    try:
+        value = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a finite measurement") from exc
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite")
+    return value
+
+
 def _positive(data: dict, name: str) -> float:
-    value = float(data[name])
-    if not math.isfinite(value) or value <= 0:
+    value = _number(data[name], name)
+    if value <= 0:
         raise ValueError(f"{name} must be finite and positive")
     return value
 
 
 def _excursion_span(span: float, offset: float | dict) -> float:
     if isinstance(offset, dict):
-        target = math.hypot(span + float(offset["x_m"]), float(offset["y_m"]))
+        target = math.hypot(span + _number(offset["x_m"], "offsets_m"), _number(offset["y_m"], "offsets_m"))
     else:
-        target = span + float(offset)
+        target = span + _number(offset, "offsets_m")
     if not math.isfinite(target) or target <= 0:
         raise ValueError("excursion span must be finite and positive")
     return target
@@ -139,8 +151,11 @@ def lazy_wave_offsets(data: dict, offsets: list[float | dict]) -> list[dict]:
         ValueError: If buoyancy is insufficient or an excursion cannot close.
     """
     depth = _positive(data, "water_depth_m")
-    parameters = [float(data["hangoff_angle_deg"]), depth * float(data["sag_fraction"]),
-                  depth * (float(data["hog_fraction"]) - float(data["sag_fraction"]))]
+    sag = _number(data["sag_fraction"], "sag_fraction")
+    hog = _number(data["hog_fraction"], "hog_fraction")
+    if hog >= 1:
+        raise ValueError("hog bend must be below the water surface")
+    parameters = [_positive(data, "hangoff_angle_deg"), depth * sag, depth * (hog - sag)]
     baseline = _lazy(data, parameters)
     start, buoyed = _buoyancy_lengths(baseline)
     ground = _positive(data, "grounded_length_m")
@@ -159,6 +174,8 @@ def lazy_wave_offsets(data: dict, offsets: list[float | dict]) -> list[dict]:
                             xtol=1e-12, ftol=1e-12, gtol=1e-12)
         if not fit.success or max(abs(v) * depth for v in residual(fit.x)) > CLOSURE_M:
             raise ValueError("fixed-buoyancy excursion did not converge")
+        if sum(fit.x[1:]) >= depth:
+            raise ValueError("excursion hog bend must be below the water surface")
         rows.append(_lazy_row(data, _lazy(data, fit.x), offset, target, length))
     return rows
 

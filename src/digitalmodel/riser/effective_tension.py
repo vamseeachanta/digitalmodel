@@ -33,7 +33,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from math import cos, fsum, isfinite, pi, sin, sqrt
+from math import cos, fsum, isfinite, pi, sin, sqrt, ulp
 
 from digitalmodel.drilling_riser.section import cross_sectional_area, moment_of_inertia
 from digitalmodel.common.limits import within_limit
@@ -67,13 +67,13 @@ class Pipe:
             raise ValueError("Wall force and pressures must be finite")
         bore_area = cross_sectional_area(self.inner_diameter_m, 0)
         displaced_area = cross_sectional_area(self.outer_diameter_m, 0)
-        return fsum(
-            (
-                true_tension_n,
-                -internal_pressure_pa * bore_area,
-                external_pressure_pa * displaced_area,
-            )
-        )
+        terms = (true_tension_n, -internal_pressure_pa * bore_area,
+                 external_pressure_pa * displaced_area)
+        force = fsum(terms)
+        # Allow for rounding of each pressure thrust and the supplied wall force.
+        if min(terms) < 0 < max(terms) and abs(force) <= sum(map(ulp, terms)):
+            return 0.0
+        return force
 
 
 @dataclass(frozen=True)

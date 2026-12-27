@@ -1,0 +1,1 @@
+- Riser screening now uses a common pressure reference, checks submerged geometry and resolves touchdown stress jumps. Joint procurement, fatigue evidence and simulation exports now reject inconsistent inputs and summaries.

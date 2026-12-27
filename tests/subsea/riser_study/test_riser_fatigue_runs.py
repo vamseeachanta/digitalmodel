@@ -126,7 +126,7 @@ def test_schema_nested_validation(mutation):
         schema().validate_result(data, "fatigue")
 
 
-def test_strength_exchange_schema():
+def strength_record():
     data = {
         "case_id": "R08-W1-SCR", "software": {"name": "synthetic", "version": "ASSUMED"},
         "load_case": {"id": "synthetic", "wave": {}, "current": {}, "offset": {}},
@@ -139,6 +139,11 @@ def test_strength_exchange_schema():
         "hang_off_tension_kN": {"static": 100.0, "dynamic_max": 110.0},
         "run": record()["run"],
     }
+    return data
+
+
+def test_strength_exchange_schema():
+    data = strength_record()
     schema().validate_result(data, "strength")
     data["top_angle_deg"].update(dynamic_min=11.0, dynamic_max=9.0)
     with pytest.raises(ValueError, match="extrema are reversed"):
@@ -741,3 +746,61 @@ def test_command_line_reports_invalid_exports(tmp_path, monkeypatch, capsys):
 def test_unknown_exchange_kind_is_rejected():
     with pytest.raises(ValueError, match="unknown result kind"):
         schema().validate_result(record(), "motion")
+
+
+@pytest.mark.parametrize("field", ["peak", "coordinate", "touchdown"])
+def test_sampled_strength(field):
+    data = strength_record()
+    if field == "peak":
+        data["von_mises_utilisation"][0] = 1.25
+    elif field == "coordinate":
+        data["max_utilisation"]["arc_length_m"] = 0
+    else:
+        data["touchdown"]["utilisation"] = 0.1
+    with pytest.raises(ValueError):
+        schema().validate_result(data, "strength")
+
+
+@pytest.mark.parametrize("field", ["arc_length_m", "von_mises_utilisation"])
+def test_nonfinite_sample(field):
+    import numpy as np
+
+    data = strength_record()
+    data[field][0] = np.float32("nan")
+    with pytest.raises(ValueError, match="nonfinite"):
+        schema().validate_result(data, "strength")
+
+
+def test_impossible_g4():
+    checks = g4_evidence()
+    checks["mesh_step"]["wall_delta_pct"] = -100.2
+    with pytest.raises(ValueError, match="wall_delta_pct"):
+        schema().validate_result(checks, "g4_checks")
+
+
+def test_g4_equal_deviation():
+    checks = g4_evidence()
+    for field in ("mesh_step", "half_hour"):
+        checks[field]["wall_delta_pct"] = -2
+    paired = [{"case_id": case} for case in checks["comparison_cases"]]
+    # A 1% reduction and 1 percentage point deviation coincide within roundoff.
+    result = api()._resolution(-1.0000000000002642, paired, checks)
+    assert result["status"] == "not resolved"
+    assert api()._resolution(-1.01, paired, checks)["status"] == "resolved"
+
+
+def test_corrected_endurance_limit():
+    data = record()
+    data["sn_curve"]["endurance_limit_MPa"] = 60
+    assert api().calculate(data)[1]["damage_per_year"] == 0
+    data["hot_spots"][1]["scf"] = 2
+    assert api().calculate(data)[1]["damage_per_year"] == pytest.approx(0.2)
+
+
+def test_sn_reference():
+    data = record()
+    data["sn_curve"].update(reference_cycles=500000, reference_range_MPa=100)
+    with pytest.raises(ValueError, match="reference"):
+        api().calculate(data)
+    data["sn_curve"]["reference_cycles"] = 1000000
+    assert api().calculate(data)[0]["damage_per_year"] == pytest.approx(0.2)

@@ -196,3 +196,12 @@ def test_wall_contact_helix_quarter_pitch_and_invalid_distance():
     for distance in (nan, inf):
         with pytest.raises(ValueError, match="Axial distance"):
             screen.wall_contact_offset_m(distance)
+
+
+def test_neutral_pressure_balance():
+    # Sparks (1984), wall force = Pi Ai - Pe Ao.
+    pipe = Pipe(0.10, 0.12)
+    wall = 20e6 * (pi * 0.10**2 / 4) - 1e6 * (pi * 0.12**2 / 4)
+    stations = [Station(z, wall, 20e6, 1e6) for z in (100, 200)]
+    assert tension_profile(pipe, stations).neutral_intervals_m == ((100, 200),)
+    assert pipe.effective_tension_n(wall + 1e-6, 20e6, 1e6) > 0

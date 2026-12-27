@@ -27,6 +27,9 @@ CHANGES = [{
         "float(); a true fatigue_stationary_seconds accepted a 1 s history. It "
         "is now refused."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": "Contact uses line nodes and adjacent stress stations. The exchange checks stress identity and units, strength and fatigue summaries, and station, fibre and sea-state coverage on retry.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in MODULES] + [
     "src/digitalmodel/structural/rainflow_cycles.py",

@@ -179,7 +179,11 @@ def _solve(layout, riser, offsets, section, step, margin, source, clearance):
     count = total / step
     count = round(count) if math.isclose(count, round(count), rel_tol=1e-9) else math.ceil(count)
     arc = np.linspace(0.0, total, max(count, 1) + 1)
-    touchdowns = [r["suspended_length_m"] for r in rows]
+    # Resolve the curvature jump on a common grid, even if every
+    # excursion touches down inside one regular station interval.
+    touchdowns = np.array([r["suspended_length_m"] for r in rows])
+    arc = np.unique(np.concatenate((arc, touchdowns, np.nextafter(touchdowns, 0),
+                                    np.nextafter(touchdowns, total))))
     excursions = tuple(
         ExcursionResponse(name, _stress(arc, row, weight, factor, section),
                           row["top_tension_n"], row["sag_radius_m"], row["hog_radius_m"],

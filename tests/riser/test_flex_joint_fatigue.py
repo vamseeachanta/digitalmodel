@@ -107,3 +107,10 @@ def test_stress_range_in_pa_is_converted_to_the_sn_unit():
     s_pa = fj.nominal_stress_range(1e5, 1e-2, 2e4, 1e-3, 0.5)
     d = fj.two_slope_damage(1e6, s_pa / 1e6, 12.164, 3, 15.606, 5, 52.63)
     assert d == pytest.approx(0.0007927750584426521, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("count", [-1e6, float("nan"), float("inf")])
+@pytest.mark.parametrize("stress", [0, 100])
+def test_miner_count_before_zero_stress(count, stress):
+    with pytest.raises(ValueError, match="cycles"):
+        fj.two_slope_damage(count, stress, 12, 3, 16, 5, 100)

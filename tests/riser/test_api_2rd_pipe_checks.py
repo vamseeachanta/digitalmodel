@@ -44,3 +44,9 @@ def test_capacities():
         R.axial_stress(1.0, 1.0, 1.0, 1.0, 0.3, 0.02, 0)
     with pytest.raises(ValueError):
         R.hoop_stress(1.0, 0.0, 0.3, 0.2)
+
+
+def test_fabrication_fraction():
+    with pytest.raises(ValueError, match="fabrication_factor"):
+        R.plastic_collapse_pressure(300, 15, 400, 85)
+    assert R.plastic_collapse_pressure(300, 15, 400, 0.85) == pytest.approx(34)

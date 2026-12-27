@@ -256,6 +256,7 @@
     },
     "touchdown": {
       "arc_length_m": 20.0,
+      "contact_arc_m": null,
       "dynamic_arc_max_m": 20.0,
       "dynamic_arc_min_m": 20.0,
       "earlier_contacts_m": [
@@ -671,6 +672,7 @@
     },
     "touchdown": {
       "arc_length_m": 20.0,
+      "contact_arc_m": 20.0,
       "dynamic_arc_max_m": null,
       "dynamic_arc_min_m": null,
       "earlier_contacts_m": [

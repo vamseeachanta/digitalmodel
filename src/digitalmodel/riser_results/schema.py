@@ -73,6 +73,18 @@ def _validate_run(run: Document) -> None:
     datetime.fromisoformat(date.replace("Z", "+00:00"))
 
 
+def _stress_zone(arcs: list[float], low: float, high: float) -> list[float]:
+    """Include both bounding stress stations when contact is between stations."""
+    if not arcs[0] <= low <= high <= arcs[-1]:
+        raise ValueError("touchdown outside stress grid")
+    left = max(s for s in arcs if s <= low)
+    right = min(s for s in arcs if s >= high)
+    return [s for s in arcs if left <= s <= right]
+
+
+_CASE_FACTORS = {"functional": 1.0, "extreme": 1.2}
+
+
 def _strength(doc: Document) -> None:
     _keys(doc, ("software", "load_case", "arc_length_m", "effective_tension_kN",
                 "bending_moment_kNm", "von_mises_stress_MPa", "envelopes",
@@ -99,6 +111,12 @@ def _strength(doc: Document) -> None:
     allowable = number(method["allowable_MPa"], "allowable_MPa", 0)
     if allowable == 0:
         raise ValueError("allowable_MPa: must be positive")
+    factor = _CASE_FACTORS.get(method["load_condition"])
+    smys = number(method["smys_MPa"], "smys_MPa", 0)
+    if (factor is None or number(method["design_case_factor"], "design_case_factor") != factor
+            or number(method["basic_factor"], "basic_factor") != 2 / 3
+            or not math.isclose(allowable, smys * (2 / 3) * factor)):
+        raise ValueError("allowable_MPa: inconsistent screening factors or SMYS")
     stresses = vector(doc["von_mises_stress_MPa"], "von_mises_stress_MPa", len(arcs))
     for stress, utilisation in zip(stresses, util):
         number(stress, "equivalent stress", 0)
@@ -133,7 +151,11 @@ def _strength(doc: Document) -> None:
             if any(a > b for a, b in zip(low, high)):
                 raise ValueError("envelope: inverted range")
             governing = [max(a, b) for a, b in zip(static_values, high)]
-        if field == "von_mises_stress_MPa":
+        if field != "von_mises_stress_MPa":
+            summary = static_values if static else high
+            if any(not math.isclose(a, b) for a, b in zip(doc[field], summary)):
+                raise ValueError(f"{field}: inconsistent load envelope")
+        else:
             for values in envelope.values():
                 if values is not None:
                     for value in values:
@@ -151,7 +173,9 @@ def _strength(doc: Document) -> None:
     number(angles["static"], "static angle", 0)
     tension = doc["hang_off_tension_kN"]
     _keys(tension, ("static", "dynamic_max"), "hang_off_tension_kN")
-    number(tension["static"], "static tension")
+    env = doc["envelopes"]["effective_tension_kN"]
+    if not math.isclose(number(tension["static"], "static tension"), env["static"][0]):
+        raise ValueError("hang-off tension differs from static envelope")
     if static:
         if any(v is not None for v in (angles["dynamic_min"], angles["dynamic_max"], tension["dynamic_max"])):
             raise ValueError("static result: dynamic quantities must be null")
@@ -160,7 +184,8 @@ def _strength(doc: Document) -> None:
         high = number(angles["dynamic_max"], "maximum angle", 0)
         if high < low:
             raise ValueError("angle: inverted dynamic range")
-        number(tension["dynamic_max"], "maximum tension")
+        if not math.isclose(number(tension["dynamic_max"], "maximum tension"), env["max"][0]):
+            raise ValueError("hang-off tension differs from maximum envelope")
 
 
 def _fatigue(doc: Document) -> None:
@@ -221,18 +246,21 @@ def _fatigue(doc: Document) -> None:
             raise ValueError("histogram: expected array")
         cycles = []
         contributions = []
+        largest = 0.0
         for row in hot["range_histogram"]:
             _keys(row, ("stress_range_MPa", "cycles"), "histogram")
             stress_range = number(row["stress_range_MPa"], "stress range", 0)
             count = number(row["cycles"], "cycle count", 0)
+            if count > 0:
+                largest = max(largest, stress_range)
             cycles.append(count)
             contributions.append(count * (stress_range * scf * thickness) ** slope / intercept)
         expected_cycles = number(math.fsum(cycles) * year_multiplier, "derived annual cycles", 0)
         expected_damage = number(math.fsum(contributions) * year_multiplier, "derived station damage", 0)
         if not math.isclose(annual_cycles, expected_cycles, rel_tol=1e-9, abs_tol=0):
             raise ValueError("annual cycles: inconsistent histogram or annualisation")
-        if "stress_range_MPa" in hot:
-            number(hot["stress_range_MPa"], "stress range", 0)
+        if not math.isclose(number(hot["stress_range_MPa"], "stress range", 0), largest):
+            raise ValueError("histogram maximum differs from recorded stress range")
         station_damage = number(hot["damage_per_year"], "station damage", 0)
         if not math.isclose(station_damage, expected_damage, rel_tol=1e-9, abs_tol=0):
             raise ValueError("station damage: inconsistent histogram or S-N curve")

@@ -20,6 +20,12 @@ def fake_binding():
 
     class Line:
         LineType = ["pipe"]
+        NodeArclengths = [0, 10, 20, 30]
+        stress_units = "kPa"
+
+        def varDetails(self, *args, **kwargs):
+            return [SimpleNamespace(VarName=name, VarUnits=self.stress_units)
+                    for name in ("Max von Mises stress", "ZZ stress")]
 
         def RangeGraph(self, variable, period):
             calls.append(("RangeGraph", variable, period))
@@ -27,11 +33,11 @@ def fake_binding():
 
         def StaticResult(self, variable, extra):
             calls.append(("StaticResult", variable, extra))
-            return 0 if variable == "clearance" and extra >= 20 else 1
+            return 0 if variable == "Seabed clearance" and extra >= 20 else 1
 
         def TimeHistory(self, variable, period, objectExtra):
             calls.append(("TimeHistory", variable, objectExtra))
-            if variable == "clearance":
+            if variable == "Seabed clearance":
                 return [0, 0, 0] if objectExtra >= 20 else [1, 1, 1]
             return [1, 2, 1]
 
@@ -52,6 +58,7 @@ def fake_binding():
             return objects[name]
 
     binding = SimpleNamespace(
+        rtRangeGraph=1, rtTimeHistory=2,
         Model=lambda filename: Model(), DLLVersion=lambda: "synthetic",
         SpecifiedPeriod=lambda start, end: (start, end), pnStaticState="static",
         oeArcLength=lambda arc: arc,
@@ -60,9 +67,9 @@ def fake_binding():
     options = {
         "line": "riser", "analysis_type": "dynamic", "period_s": [150, 3750],
         "fibres_deg": [0, 180], "contact_tolerance_m": 0,
-        "variables": {name: name for name in (
-            "effective_tension", "bending_moment", "von_mises_stress", "top_angle",
-            "longitudinal_stress", "clearance")},
+        "variables": {"effective_tension": "Effective tension", "bending_moment": "Bend moment",
+                      "von_mises_stress": "Max von Mises stress", "top_angle": "Declination",
+                      "longitudinal_stress": "ZZ stress", "clearance": "Seabed clearance"},
     }
     return binding, options, objects, calls
 
@@ -77,8 +84,8 @@ def test_adapter_reads_graphs_fixed_fibres_and_static_values():
         ("touchdown", 20, 0), ("touchdown", 20, 180),
         ("hang_off", 0, 0), ("hang_off", 0, 180),
     }
-    assert ("TimeHistory", "longitudinal_stress", (20, 180)) in calls
-    assert ("StaticResult", "top_angle", 0) in calls
+    assert ("TimeHistory", "ZZ stress", (20, 180)) in calls
+    assert ("StaticResult", "Declination", 0) in calls
 
 
 def test_native_unit_readback_rejects_unsupported_system():
@@ -97,7 +104,7 @@ def test_native_grid_mismatch_fails_without_interpolation():
 
     def graph(variable, period):
         result = original(variable, period)
-        if variable == "bending_moment":
+        if variable == "Bend moment":
             result.X[1] = 11
         return result
 
@@ -157,3 +164,32 @@ def test_load_adapter_wraps_the_installed_binding(monkeypatch):
     binding = SimpleNamespace()
     monkeypatch.setitem(sys.modules, "OrcFxAPI", binding)
     assert load_adapter().api is binding
+
+
+@pytest.mark.parametrize("fault", ["name", "units"])
+def test_native_stress_identity(fault):
+    binding, options, objects, _ = fake_binding()
+    if fault == "name":
+        options["variables"]["von_mises_stress"] = "Effective tension"
+    else:
+        objects["riser"].stress_units = "kN"
+    with pytest.raises(ValueError, match="stress"):
+        NativeAdapter(binding).read("synthetic.sim", {}, options)
+
+
+def test_contact_nodes_distinct_from_stress_stations():
+    binding, options, objects, _ = fake_binding()
+    line = objects["riser"]
+    line.NodeArclengths = [0, 10, 20, 30, 40]
+    line.RangeGraph = lambda *args: SimpleNamespace(
+        X=[0, 5, 15, 25, 35, 40], Min=[1]*6, Max=[2]*6)
+
+    def history(variable, period, objectExtra):
+        if variable == "Seabed clearance":
+            return [1 if objectExtra < 30 else 0] * 3
+        return [1, 2, 1]
+
+    line.TimeHistory = history
+    result = NativeAdapter(binding).read("synthetic.sim", {}, options)
+    assert result["touchdown_arc_length"] == [30] * 3
+    assert {row["arc_length"] for row in result["stress_histories"]} == {0, 25, 35}

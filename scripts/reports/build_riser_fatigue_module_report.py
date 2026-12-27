@@ -30,6 +30,9 @@ CHANGES = [{
         "numeric text and SCF below unity. The calculation shows the actual "
         "knee continuation, histogram duration check and usage margin."
     ),
+}, {
+    "revision": "C", "date": "2026-12-26",
+    "change": "The touchdown calculation rejects masked bins. Reports preserve short histogram periods and fractional cycles.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py", "touchdown.py", "validation.py")] + [
     f"{PACKAGE}/workflow.py",

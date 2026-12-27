@@ -25,7 +25,9 @@ from typing import Any, Protocol
 
 from digitalmodel.structural.rainflow_cycles import count_cycles
 
-from .schema import Document, number, read_document, text, validate_document, vector
+from .schema import (
+    Document, _CASE_FACTORS, _stress_zone, number, read_document, text, validate_document, vector,
+)
 
 METHOD_SOURCE = "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py:ApiRp2rdStrategy"
 SN_SOURCE = "https://strathprints.strath.ac.uk/52862/ section 3.2.1 / Figure 16"
@@ -88,16 +90,18 @@ def _array(values: Any, scale: float, label: str, size: int | None = None) -> li
     return [value * scale for value in vector(values, label, size)]
 
 
-def _histories(snapshot: Document, options: Document, arcs: list[float],
-               touchdown_arcs: list[float], length: float, stress: float,
-               samples: int) -> list[Document]:
+def _required_histories(options: Document, arcs: list[float], zone: list[float]) -> set:
+    """Every material station swept by touchdown needs each requested fibre."""
     fibres = vector(options["fibres_deg"], "fibres_deg")
     if len(set(fibres)) != len(fibres) or any(not 0 <= f < 360 for f in fibres):
         raise ValueError("fibres_deg: expected unique angles in [0,360)")
-    # Every material station swept by the final touchdown gets its own history.
-    zone = {arc for arc in arcs if min(touchdown_arcs) <= arc <= max(touchdown_arcs)}
     expected = {("touchdown", arc, fibre) for arc in zone for fibre in fibres}
     expected |= {("hang_off", arcs[0], fibre) for fibre in fibres}
+    return expected
+
+
+def _histories(snapshot: Document, expected: set, length: float, stress: float,
+               samples: int) -> list[Document]:
     found = set()
     rows = []
     for history in snapshot["stress_histories"]:
@@ -180,7 +184,7 @@ def _build(snapshot: Document, case: Document, options: Document,
     if not dynamic and options.get("sea_state"):
         raise ValueError("fatigue requires dynamic histories")
     condition = options["load_condition"]
-    factors = {"functional": 1.0, "extreme": 1.2}
+    factors = _CASE_FACTORS
     if condition not in factors or number(options["design_case_factor"], "design_case_factor") != factors[condition]:
         raise ValueError("load condition or factor differs from versioned screening basis")
     allowable = _positive(options["smys_MPa"], "smys_MPa") * (2 / 3) * factors[condition]
@@ -214,15 +218,18 @@ def _build(snapshot: Document, case: Document, options: Document,
         if times[0] != start or times[-1] != end or end <= start:
             raise ValueError("recorded history does not cover the specified stationary period")
     touchdown_arcs = _array(snapshot["touchdown_arc_length"], length, "touchdown", len(times) if dynamic else 1)
-    if any(arc not in arcs for arc in touchdown_arcs):
+    nodes = _array(snapshot["contact_nodes"], length, "contact nodes") if "contact_nodes" in snapshot else arcs
+    if any(arc not in nodes for arc in touchdown_arcs):
         raise ValueError("final touchdown must be on an extracted material station")
-    rows = _histories(snapshot, options, arcs, touchdown_arcs, length, stress, len(times)) if dynamic else []
+    zone = _stress_zone(arcs, min(touchdown_arcs), max(touchdown_arcs))
+    rows = _histories(snapshot, _required_histories(options, arcs, zone),
+                      length, stress, len(times)) if dynamic else []
     critical = max((row for row in rows if row["name"] == "touchdown"),
                    key=lambda row: row["stress_range_MPa"]) if dynamic else None
-    td_arc = critical["arc_length_m"] if critical else touchdown_arcs[0]
+    td_arc = critical["arc_length_m"] if critical else max(zone, key=lambda s: utilisation[arcs.index(s)])
     peak_index = utilisation.index(max(utilisation))
     peak_arc = arcs[peak_index]
-    location = "hang_off" if peak_arc == 0 else ("touchdown" if min(touchdown_arcs) <= peak_arc <= max(touchdown_arcs) else "span")
+    location = "hang_off" if peak_arc == 0 else ("touchdown" if peak_arc in zone else "span")
     common = {"case_id": text(case["case_id"], "case_id"), "analysis_type": mode,
               "data_basis": text(snapshot["data_basis"], "data_basis"),
               "load_case": dict(options["load_case"]),
@@ -233,8 +240,8 @@ def _build(snapshot: Document, case: Document, options: Document,
     angle_history = _array(top["history"], angle, "top angle", len(times)) if dynamic else []
     hang_history = _array(hang["history"], force, "hang-off tension", len(times)) if dynamic else []
     strength = {**common, "software": dict(snapshot["software"]), "load_case": dict(options["load_case"]),
-                "arc_length_m": arcs, "effective_tension_kN": envelopes["effective_tension_kN"]["max" if dynamic else "static"],
-                "bending_moment_kNm": envelopes["bending_moment_kNm"]["max" if dynamic else "static"],
+                "arc_length_m": arcs, "effective_tension_kN": envelopes["effective_tension_kN"]["max" if dynamic else "static"].copy(),
+                "bending_moment_kNm": envelopes["bending_moment_kNm"]["max" if dynamic else "static"].copy(),
                 "von_mises_stress_MPa": governing, "von_mises_utilisation": utilisation,
                 "envelopes": envelopes,
                 "utilisation_method": {"name": "API RP 2RD legacy WSD equivalent stress / allowable",
@@ -249,6 +256,7 @@ def _build(snapshot: Document, case: Document, options: Document,
                 "touchdown": {"arc_length_m": td_arc, "utilisation": utilisation[arcs.index(td_arc)],
                               "stress_range_MPa": critical["stress_range_MPa"] if critical else None,
                               "fibre_deg": critical["fibre_deg"] if critical else None,
+                              "contact_arc_m": None if dynamic else touchdown_arcs[0],
                               "dynamic_arc_min_m": min(touchdown_arcs) if dynamic else None,
                               "dynamic_arc_max_m": max(touchdown_arcs) if dynamic else None,
                               "earlier_contacts_m": [[number(v, "earlier contact") * length for v in contact]
@@ -275,6 +283,8 @@ def _sha256(path: Path) -> str:
 def export_results(sim: Path, input_file: Path, case: Document, options: Document,
                    out: Path, adapter: ResultsAdapter) -> list[Path]:
     """Read once, validate everything, then write exchange files without NaN."""
+    if not isinstance(options, dict):
+        raise ValueError("extraction must be an object")
     input_digest, result_digest = _sha256(input_file), _sha256(sim)
     row_digest = hashlib.sha256(json.dumps(case, sort_keys=True, allow_nan=False).encode()).hexdigest()
     extraction_digest = hashlib.sha256(json.dumps(options, sort_keys=True, allow_nan=False).encode()).hexdigest()
@@ -288,12 +298,26 @@ def export_results(sim: Path, input_file: Path, case: Document, options: Documen
     if any(path.exists() for path in paths):
         if not all(path.is_file() for path in paths):
             raise FileExistsError("partial output exists; preserve it and select a new output directory")
+        saved = {}
         for path, kind in zip(paths, ["strength", "fatigue"]):
             existing = read_document(path)
             validate_document(existing, kind)
+            saved[kind] = existing
             if existing["case_id"] != case["case_id"] or any(
                     existing["run"].get(key) != value for key, value in identity.items()):
                 raise FileExistsError("different results already exist; select a distinct output directory")
+        if sea:
+            strength, fatigue = saved["strength"], saved["fatigue"]
+            start, end = vector(options["period_s"], "period_s", 2)
+            if fatigue["sea_state"] != sea or fatigue["duration_s"] != end - start:
+                raise ValueError("saved sea state or duration differs from extraction")
+            arcs, td = strength["arc_length_m"], strength["touchdown"]
+            zone = _stress_zone(arcs, number(td.get("dynamic_arc_min_m"), "minimum touchdown"),
+                                number(td.get("dynamic_arc_max_m"), "maximum touchdown"))
+            found = {(hot["name"], hot["arc_length_m"], hot.get("fibre_deg"))
+                     for hot in fatigue["hot_spots"]}
+            if found != _required_histories(options, arcs, zone):
+                raise ValueError("saved station/fibre coverage differs from extraction")
         return paths
     snapshot = adapter.read(sim, case, options)
     if _sha256(input_file) != input_digest or _sha256(sim) != result_digest:

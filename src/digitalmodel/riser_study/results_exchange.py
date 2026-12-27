@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import math
 from functools import lru_cache
+from numbers import Real
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
@@ -191,7 +192,7 @@ def exchange_schema() -> dict:
 
 
 def _finite(value: object) -> None:
-    if isinstance(value, float) and not math.isfinite(value):
+    if isinstance(value, Real) and not math.isfinite(value):
         raise ValueError("result contains a nonfinite number")
     if isinstance(value, dict):
         for item in value.values():
@@ -230,9 +231,26 @@ def validate_result(data: dict, kind: Literal["fatigue", "strength", "g4_checks"
         for field in ("effective_tension_kN", "bending_moment_kNm", "von_mises_utilisation"):
             if len(data[field]) != len(arc):
                 raise ValueError("strength array length differs from arc length")
+        samples = data["von_mises_utilisation"]
+        peak = data["max_utilisation"]
+        position = peak["arc_length_m"]
+        if (position not in arc or not math.isclose(peak["value"], max(samples))
+                or not math.isclose(peak["value"], samples[arc.index(position)])):
+            raise ValueError("max_utilisation disagrees with sampled strength")
+        touchdown = data["touchdown"]
+        position = touchdown["arc_length_m"]
+        if position in arc and not math.isclose(touchdown["utilisation"], samples[arc.index(position)]):
+            raise ValueError("touchdown utilisation disagrees with sampled strength")
         if data["top_angle_deg"]["dynamic_min"] > data["top_angle_deg"]["dynamic_max"]:
             raise ValueError("dynamic angle extrema are reversed")
         return
+    curve = data["sn_curve"]
+    if "reference_cycles" in curve or "reference_range_MPa" in curve:
+        if not {"reference_cycles", "reference_range_MPa"} <= curve.keys():
+            raise ValueError("incomplete S-N reference pair")
+        log_a = math.log10(curve["reference_cycles"]) + curve["m"] * math.log10(curve["reference_range_MPa"])
+        if not math.isclose(log_a, curve["log_a"], rel_tol=0, abs_tol=1e-8):
+            raise ValueError("S-N reference disagrees with benchmark curve")
     spots = data["hot_spots"]
     if len({point["name"] for point in spots}) != len(spots):
         raise ValueError("duplicate hot spot name")

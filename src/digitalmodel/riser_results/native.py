@@ -15,7 +15,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from .schema import Document, number, vector
+from .schema import Document, _stress_zone, number, vector
 
 
 def final_touchdown(arcs: list[float], clearance: list[float],
@@ -65,6 +65,20 @@ class NativeAdapter:
             times = []
         line = model[options["line"]]
         variables = options["variables"]
+        # Result identifiers and SI units from the exchange manifest and
+        # Orcina line stress results. UnitsSystem alone cannot identify a stress.
+        if variables["clearance"] != "Seabed clearance":
+            raise ValueError("expected seabed clearance at nodes")
+        stresses = [("von_mises_stress", "Max von Mises stress", api.rtRangeGraph, None)]
+        if dynamic:
+            extra = api.oeLine(ArcLength=0, RadialPos=1, Theta=0)
+            stresses.append(("longitudinal_stress", "ZZ stress", api.rtTimeHistory, extra))
+        for key, expected, kind, extra in stresses:
+            if variables[key] != expected:
+                raise ValueError(f"unexpected native stress variable for {key}")
+            units = {v.VarName: v.VarUnits for v in line.varDetails(kind, objectExtra=extra)}
+            if units.get(expected) != "kPa":
+                raise ValueError(f"native stress units for {key} must be kPa")
         profiles = {}
         arcs = None
         for name in ("effective_tension", "bending_moment", "von_mises_stress"):
@@ -84,21 +98,22 @@ class NativeAdapter:
         def history(variable: str, arc: float) -> list[float]:
             return list(line.TimeHistory(variables[variable], period, objectExtra=api.oeArcLength(arc)))
 
+        nodes = list(line.NodeArclengths)
         clearances = [history("clearance", arc) if dynamic else
                       [float(line.StaticResult(variables["clearance"], api.oeArcLength(arc)))]
-                      for arc in arcs]
+                      for arc in nodes]
         size = len(times) if dynamic else 1
         for values in clearances:
             vector(values, "clearance history", size)
         touchdowns, earlier = [], []
         for sample in range(size):
-            td, contacts = final_touchdown(arcs, [row[sample] for row in clearances],
+            td, contacts = final_touchdown(nodes, [row[sample] for row in clearances],
                                           options["contact_tolerance_m"])
             touchdowns.append(td)
             earlier.append(contacts)
         histories = []
         if dynamic:
-            zone = [s for s in arcs if min(touchdowns) <= s <= max(touchdowns)]
+            zone = _stress_zone(arcs, min(touchdowns), max(touchdowns))
             stations = [("hang_off", arcs[0])] + [("touchdown", s) for s in zone]
             for name, arc in stations:
                 for fibre in options["fibres_deg"]:
@@ -124,7 +139,7 @@ class NativeAdapter:
         return {"data_basis": "native; engineering qualification pending readback",
                 "software": {"name": "native time-domain line solver", "version": str(api.DLLVersion())},
                 "units": {"length": "m", "force": "kN", "moment": "kN.m", "stress": "kPa", "angle": "deg"},
-                "arc_length": arcs, "profiles": profiles, "times_s": times,
+                "arc_length": arcs, "contact_nodes": nodes, "profiles": profiles, "times_s": times,
                 "touchdown_arc_length": touchdowns, "earlier_contacts": earlier,
                 "top_angle": top, "hang_off_tension": hang, "stress_histories": histories,
                 "stress_geometry": {"outside_diameter_m": sections[0][0], "checked_wall_m": sections[0][1]}}

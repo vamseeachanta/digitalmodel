@@ -282,3 +282,18 @@ def test_report_markdown_contains_key_fields():
     assert res.pass_fail in md
     assert "F1" in md
     assert "Usage factor" in md
+
+
+@pytest.mark.parametrize("key", ["cycles", "stress_ranges_mpa"])
+def test_masked_histogram(key):
+    with pytest.raises(ValueError, match="mask"):
+        assess_touchdown_fatigue(_e_class_40mm(**{key: np.ma.array([100], mask=[True])}))
+
+
+def test_report_hour_and_half_cycle():
+    period = 1 / 8766
+    inp = _e_class_40mm(cycles=[0.5], histogram_period_years=period,
+                        histogram_basis={"period_years": period, "evidence": "One hour"})
+    report = report_markdown(inp, assess_touchdown_fatigue(inp))
+    assert f"{period:.8g} yr" in report
+    assert "| 0.5 |" in report

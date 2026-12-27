@@ -690,3 +690,95 @@ def test_f2_case_row_boolean_is_refused(value):
 def test_case_row_text_and_numbers_still_accepted():
     assert _row_float({"d": "273.100"}, "d") == 273.1
     assert _row_float({"d": 3600}, "d") == 3600.0
+
+
+def test_allowable_matches_strength(case, settings, snapshot, run):
+    snapshot["profiles"]["von_mises_stress"]["max"][2] = 330e6
+    strength, _ = build_documents(snapshot, case, settings, run)
+    strength["utilisation_method"]["smys_MPa"] = 375  # 300 MPa allowable, utilisation 1.10
+    with pytest.raises(ValueError, match="allowable"):
+        validate_document(strength, "strength")
+
+
+@pytest.mark.parametrize("field", ["effective_tension_kN", "bending_moment_kNm", "hang_off_tension_kN"])
+def test_load_summaries(case, settings, snapshot, run, field):
+    strength, _ = build_documents(snapshot, case, settings, run)
+    if field == "hang_off_tension_kN":
+        snapshot["hang_off_tension"]["history"] = [1000, 1500, 1000]
+        with pytest.raises(ValueError, match="tension"):
+            build_documents(snapshot, case, settings, run)
+    else:
+        strength[field][2] /= 10
+        with pytest.raises(ValueError, match="envelope"):
+            validate_document(strength, "strength")
+
+
+@pytest.mark.parametrize("fault", ["fibre", "sea", "duration", "occurrence"])
+def test_retry_checks_request(tmp_path, case, settings, snapshot, fault):
+    sim, inp = tmp_path / "test.sim", tmp_path / "test.dat"
+    sim.write_bytes(b"simulation")
+    inp.write_bytes(b"input")
+
+    class Adapter:
+        def read(self, *args):
+            return snapshot
+
+    args = sim, inp, case, settings, tmp_path / "out", Adapter()
+    _, path = export_results(*args)
+    doc = read_document(path)
+    if fault == "fibre":
+        doc["hot_spots"].pop(1)
+    elif fault == "sea":
+        doc["sea_state"]["id"] = "F04"
+    else:
+        if fault == "duration":
+            doc["duration_s"] *= 10
+        else:
+            doc["sea_state"]["occurrence"] /= 10
+        for hot in doc["hot_spots"]:
+            hot["cycles_per_year"] /= 10
+            hot["damage_per_year"] /= 10
+        doc["damage_per_year"] /= 10
+        doc["life_years"] *= 10
+    validate_document(doc, "fatigue")
+    path.write_text(json.dumps(doc))
+    with pytest.raises(ValueError):
+        export_results(*args)
+
+
+@pytest.mark.parametrize("recorded", [0, 20])
+def test_missing_counted_peak(case, settings, snapshot, run, recorded):
+    _, doc = build_documents(snapshot, case, settings, run)
+    for hot in doc["hot_spots"]:
+        if not recorded:
+            hot.update(range_histogram=[], cycles_per_year=0, damage_per_year=0)
+        else:
+            hot["stress_range_MPa"] = recorded
+    if not recorded:
+        doc.update(damage_per_year=0, life_years=None)
+    with pytest.raises(ValueError, match="histogram"):
+        validate_document(doc, "fatigue")
+
+
+def test_null_extraction(tmp_path, case):
+    from digitalmodel.riser_results.__main__ import main
+
+    sim = tmp_path / "test.sim"
+    sim.touch()
+    sim.with_suffix(".dat").touch()
+    sim.with_suffix(".export.json").write_text(json.dumps(
+        {"input_file": "test.dat", "case_row": case, "extraction": None}))
+    assert main(["export", "--sim", str(sim), "--case", case["case_id"], "--out", str(tmp_path)]) == 2
+
+
+def test_export_brackets_node_contact(case, settings, snapshot, run):
+    # Contact at 15 m lies between two fixed stress samples.
+    snapshot.update(contact_nodes=[0, 5, 15, 25, 30], touchdown_arc_length=[15]*3,
+                    earlier_contacts=[[], [], []])
+    for fibre in settings["fibres_deg"]:
+        snapshot["stress_histories"].append(
+            {"name": "touchdown", "arc_length": 10, "fibre_deg": fibre, "stress": [0, 80e6, 0]})
+    strength, fatigue = build_documents(snapshot, case, settings, run)
+    assert strength["touchdown"]["dynamic_arc_min_m"] == 15
+    assert strength["touchdown"]["arc_length_m"] == 10
+    assert fatigue["damage_per_year"] == pytest.approx(131.4 * 1.2**3 / 2e6)

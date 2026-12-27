@@ -4,10 +4,10 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-from decimal import localcontext
+from dataclasses import fields, replace
+from decimal import Decimal, localcontext
 from fractions import Fraction
-from math import isfinite
+from math import isclose, isfinite
 from typing import TYPE_CHECKING, Protocol
 
 from digitalmodel.citations import Citation
@@ -24,6 +24,24 @@ class LazyWaveLength(Protocol):
     """Length interface of the analytical LazyWaveResults object."""
 
     total_arc_length: float
+
+
+def _precise_length(wave: LazyWaveConfiguration) -> Decimal:
+    """Resolve a joint boundary from decimal geometry, before float rounding."""
+    from sympy import Rational, pi, sin, sqrt
+
+    angle = Rational(str(wave.hangoff_angle)) * pi / 180
+    sag = Rational(str(wave.sag_bend_elevation))
+    hog = Rational(str(wave.hog_bend_above_seabed))
+    drop = Rational(str(wave.vertical_distance)) - sag
+    radius = drop * sin(angle) / (1 - sin(angle))
+    # On each side of the hog, the two spans divide in proportion
+    # to their radii. Their lengths therefore add as one catenary.
+    ratio = Rational(str(wave.weight_without_buoyancy)) / -Rational(str(wave.weight_with_buoyancy))
+    combined = radius * (1 + ratio)
+    length = sqrt(drop * (2 * radius + drop))
+    length += sum(sqrt(d * (2 * combined + d)) for d in (hog - sag, hog))
+    return Decimal(str(length.evalf(60)))
 
 
 def configuration_from_lazy_wave(
@@ -50,7 +68,10 @@ def configuration_from_lazy_wave(
     This check does not qualify structural behavior, dynamic clearance or a hog
     at or above hang-off. Solved lengths carry no geometry checks here.
     """
+    wave = None
     if not hasattr(result, "total_arc_length"):
+        import numpy as np
+
         from digitalmodel.marine_ops.marine_analysis.catenary.lazy_wave import (
             LazyWaveConfiguration,
             LazyWaveSolver,
@@ -60,6 +81,9 @@ def configuration_from_lazy_wave(
             raise TypeError(
                 "result must provide total_arc_length or be a LazyWaveConfiguration"
             )
+        for field in fields(result):
+            if isinstance(getattr(result, field.name), (bool, np.bool_)):
+                raise ValueError(f"{field.name} cannot be boolean")
         depth = number(result.vertical_distance, "vertical_distance", positive=True)
         hangoff = number(result.hangoff_below_msl, "hangoff_below_msl")
         hog = number(
@@ -79,9 +103,15 @@ def configuration_from_lazy_wave(
                 "hog_bend_above_seabed must be less than vertical_distance + "
                 "hangoff_below_msl (mean sea level)"
             )
-        result = LazyWaveSolver().solve(replace(result))
+        wave = replace(result)
+        result = LazyWaveSolver().solve(wave)
     suspended = number(result.total_arc_length, "total_arc_length", positive=True)
     grounded = number(grounded_length_m, "grounded_length_m")
+    if wave is not None:
+        joint = number(joint_length_m, "joint_length_m", positive=True)
+        count = (Fraction(suspended) + Fraction(grounded)) / Fraction(joint)
+        if isclose(count, round(count), rel_tol=1e-12):
+            suspended = _precise_length(wave)
     with localcontext() as context:
         context.prec = arithmetic_precision([suspended, grounded])
         installed = suspended + grounded

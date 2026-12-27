@@ -139,3 +139,14 @@ def test_private_basis_keeps_privacy_marker(tmp_path):
     )
     assert result["data_kind"] == "private"
     assert result["basis_revision"] == "1"
+
+
+@pytest.mark.parametrize("key,value", [("value", "_0_"), ("value", "1_e2"), ("note", 1.5)])
+def test_invalid_external_rate_or_note(tmp_path, key, value):
+    data = payload()
+    rate = data["rates"][0]
+    (rate["citation"] if key == "note" else rate)[key] = value
+    external = tmp_path / "basis.json"
+    external.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="external cost basis"):
+        load_cost_basis(external)

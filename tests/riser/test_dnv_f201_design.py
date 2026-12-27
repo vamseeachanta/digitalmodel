@@ -70,3 +70,14 @@ def test_flow_stress_terms():
 def test_design_load_effect():
     assert D.design_load_effect(100.0, 50.0, 0.0, 1.1, 1.3, 1.0) == pytest.approx(175.0)
     assert D.design_load_effect(100.0, 50.0, 0.0, 1.1, 1.3, 1.0, 0.8) == pytest.approx(140.0)
+
+
+def test_supplementary_flag_requires_boolean():
+    with pytest.raises(ValueError, match="supplementary"):
+        D.material_strength_factor("False")
+
+
+def test_propagation_condition_factors():
+    with pytest.raises(ValueError, match="gamma_c"):
+        D.propagating_buckle_utilisation(36, 40, 1.14, 1.1, 0.5)
+    assert D.propagating_buckle_utilisation(36, 40, 1.14, 1.1, 0.9) == pytest.approx(1.01574)

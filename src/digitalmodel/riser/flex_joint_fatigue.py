@@ -176,6 +176,8 @@ def two_slope_damage(cycles: float, stress_range: float, log_a1: float, m1: floa
     in MPa, so a stress range from :func:`nominal_stress_range` in Pa must be
     divided by 1e6 first. The knee comparison uses the factored stress ``S``.
     """
+    if not math.isfinite(cycles) or cycles < 0:
+        raise ValueError("cycles must be finite and nonnegative")
     if stress_range == 0.0:
         return 0.0
     s = stress_range * scf * thickness_factor

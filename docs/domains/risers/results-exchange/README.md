@@ -108,8 +108,14 @@ across simulations nor selects a governing simulation for the study.
 
 SI native outputs are read as m, kN, kN.m, kPa and degrees; other native unit
 systems are rejected. The adapter boundary also supports explicit N, N.m, Pa,
-MPa, mm and radians, with dimensional conversions tested independently. Range
-graph grids must agree exactly; missing curves are not interpolated.
+MPa, mm and radians, with dimensional conversions tested independently. The three strength
+range graphs must share a grid. The adapter checks the equivalent and signed
+stress identifiers and their kPa units against native variable metadata.
+Clearance is sampled on the separate line node grid. When contact falls
+between stress stations, both adjacent stations enter the assessment.
+The touchdown arc in the strength summary identifies the governing stress
+station. The dynamic arc bounds or static `contact_arc_m` retain the physical
+contact position. No stress interpolation is used.
 
 `von_mises_utilisation` uses the larger of static and dynamic maximum equivalent
 stress at each station. The allowable is `C_f * (2/3) * SMYS`, labelled

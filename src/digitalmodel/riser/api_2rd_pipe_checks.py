@@ -149,6 +149,8 @@ def plastic_collapse_pressure(outer_diameter: float, t: float, yield_strength: f
     """Plastic collapse pressure ``p_p = 2 f_y alpha_fab t / D`` (DNV-OS-F201 form)."""
     _wall(outer_diameter, t)
     _positive(yield_strength=yield_strength, fabrication_factor=fabrication_factor)
+    if fabrication_factor > 1:
+        raise ValueError("fabrication_factor must be a fraction in (0, 1]")
     return 2.0 * yield_strength * fabrication_factor * t / outer_diameter
 
 

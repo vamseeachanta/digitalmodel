@@ -55,6 +55,8 @@ def load_cost_basis(path: str | Path) -> CostBasis:
                 "citation",
             }:
                 raise ValueError("Unexpected rate fields")
+            if not isinstance(row["citation"], dict) or not isinstance(row["citation"].get("note", ""), str):
+                raise ValueError("Citation note must be text")
             rates.append(
                 Rate(
                     row["component"],
