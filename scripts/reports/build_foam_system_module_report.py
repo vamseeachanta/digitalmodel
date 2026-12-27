@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy and the cited criteria library",
     package=PACKAGE,
-    reviewed_revision="87afd5a3a9509138f7e35e883f37c5684d321db2",
+    reviewed_revision="d2d91cec673be4fd658ffeea2fe3f48134e43f57",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -65,7 +65,12 @@ SPEC = kit.ReportSpec(
               "commit on main. No earlier reported value changes."},
              {"revision": "G", "date": "2026-12-26", "change":
               "Binds revision F to main commit 31423c7e (#8528), which holds the reviewed "
-              "criteria library and all other bound sources (#8557). No reported value changes."}],
+              "criteria library and all other bound sources (#8557). No reported value changes."},
+             {"revision": "H", "date": "2026-12-26", "change":
+              "Binds the report to main commit d2d91cec (#8824), which holds all bound sources. "
+              "#8824 made the F7 match ignore every inner space (gen- 1 and gen-1 are one generator) "
+              "and named 87afd5a3, a pull request branch commit the squash merge left out of main "
+              "(#8876). No reported value changes."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"
@@ -344,6 +349,8 @@ def sections(data):
 
 def build(scratch, output_dir):
     """Write the five deliverables."""
+    if not str(output_dir).strip() or Path(output_dir).resolve() == Path.cwd():
+        raise ValueError("--output-dir must name a nonblank directory other than the working directory")
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
 
