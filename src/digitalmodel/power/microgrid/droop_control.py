@@ -328,7 +328,22 @@ def _solve_with_isochronous(
         # Isochronous saturation (#7106, F7): at their ratings the isochronous
         # units cannot hold nominal frequency, so it falls and the droop units
         # carry the excess on their droop lines.
-        result = _solve_droop_only(droop_units, total_load_kw - iso_capacity, nominal_freq_hz)
+        residual = total_load_kw - iso_capacity
+        droop_capacity = sum(float(g.governor.rated_power_kw) for g in droop_units)
+        if not math.isfinite(droop_capacity):
+            raise ValueError("generator capacity exceeds the finite range")
+        if residual >= droop_capacity:
+            # Every unit at rating: report the highest frequency at which every
+            # droop unit is at rating, never above nominal (an isochronous unit
+            # above nominal would unload, not stay saturated).
+            full = min(_no_load_freq(g.governor) - nominal_freq_hz * g.governor.droop_percent / 100.0
+                       for g in droop_units)
+            freq = max(0.0, min(nominal_freq_hz, full))
+            outputs = [{"gen_id": g.gen_id, "power_kw": float(g.governor.rated_power_kw),
+                        "pct_rated": 100.0} for g in generators]
+            return {"frequency_hz": freq, "gen_outputs": outputs,
+                    "unserved_kw": residual - droop_capacity}
+        result = _solve_droop_only(droop_units, residual, nominal_freq_hz)
         by_id = {o["gen_id"]: o for o in result["gen_outputs"]}
         outputs = [by_id[g.gen_id] if not g.is_isochronous else
                    {"gen_id": g.gen_id, "power_kw": float(g.governor.rated_power_kw),

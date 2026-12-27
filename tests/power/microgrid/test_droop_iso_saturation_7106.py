@@ -66,3 +66,17 @@ def test_load_within_isochronous_rating_is_unchanged():
     r = parallel_load_sharing([gen("iso", 500.0, iso=True), gen("d", 1000.0)], 400.0)
     assert outputs(r) == {"iso": 400.0, "d": 0.0}
     assert (r["frequency_hz"], r["unserved_kw"]) == (60.0, 0.0)
+
+
+def test_overload_frequency_stays_at_or_below_nominal():
+    # Droop unit set to 64 Hz is at rating (1000 kW) from 61 Hz down. At 1501 kW
+    # both units are at rating and 1 kW is unserved; the frequency must not rise
+    # above nominal (an isochronous unit above nominal would unload).
+    units = [gen("iso", 500.0, iso=True), gen("d", 1000.0, no_load=64.0)]
+    r = parallel_load_sharing(units, 1501.0)
+    assert outputs(r) == pytest.approx({"iso": 500.0, "d": 1000.0}, rel=1e-12)
+    assert r["unserved_kw"] == pytest.approx(1.0, rel=1e-9)
+    assert r["frequency_hz"] <= 60.0
+    # The 1800 kW case of a nominal-setting droop unit: full droop is at 57 Hz.
+    r = parallel_load_sharing([gen("iso", 500.0, iso=True), gen("d", 1000.0)], 1800.0)
+    assert r["frequency_hz"] == pytest.approx(57.0, abs=1e-9)
