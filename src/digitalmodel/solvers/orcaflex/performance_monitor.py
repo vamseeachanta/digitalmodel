@@ -80,7 +80,7 @@ class PerformanceMonitor:
     def save_report(self, filepath: str):
         """Save performance report to file."""
         content = json.dumps(self.get_summary(), indent=2)
-        f = NamedTemporaryFile("w", dir=Path(filepath).parent, delete=False)
+        f = NamedTemporaryFile("w", encoding="utf-8", dir=Path(filepath).parent, delete=False)
         temp = Path(f.name)
         try:
             with f:
