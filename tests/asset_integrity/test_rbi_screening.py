@@ -8,8 +8,10 @@ higher risk -> shorter interval), 5x5 matrix corners, interval guardrails
 run over the real anonymized GML results register (regression-anchored).
 """
 
+from decimal import Decimal
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -348,6 +350,68 @@ def test_summary_refuses_a_row_it_would_otherwise_skip(register, column, value):
 def test_summary_refuses_an_empty_ranking(register):
     with pytest.raises(ValueError, match="no rows"):
         summarize_ranking(rbi_rank_register(register, default_cof="C").iloc[:0])
+
+
+@pytest.mark.parametrize("bad", [1.9, 5.9, 4.5, float("inf"), float("-inf")])
+def test_cof_category_rejects_non_integral_before_truncation(bad):
+    # int(1.9) == 1 and int(5.9) == 5 would pass the 1-5 check; int(inf)
+    # raises OverflowError, not ValueError.
+    with pytest.raises(ValueError, match="consequence category"):
+        cof_category(bad)
+
+
+def test_cof_category_accepts_integral_float_and_numpy():
+    assert cof_category(4.0) == (4, "D")
+    assert cof_category(np.int32(2)) == (2, "B")
+
+
+@pytest.mark.parametrize("edges", [(25, 9, 15), (4, 9), (4, 9, 9), (4, float("nan"), 15)])
+def test_risk_band_rejects_malformed_edges(edges):
+    # (25, 9, 15) would label score 16 LOW.
+    with pytest.raises(ValueError, match="risk_band_edges"):
+        risk_band(4, 4, RBIParameters(risk_band_edges=edges))
+
+
+@pytest.mark.parametrize("bad", ["1.0000000000000001", "4.9999999999999999", "5.0000000000000001"])
+def test_cof_category_rejects_decimal_fraction_hidden_by_float(bad):
+    # float(Decimal("1.0000000000000001")) == 1.0, yet the input is not 1.
+    with pytest.raises(ValueError, match="consequence category"):
+        cof_category(Decimal(bad))
+
+
+def test_cof_category_accepts_integral_decimal_and_int64():
+    assert cof_category(Decimal("3")) == (3, "C")
+    assert cof_category(Decimal("3.000")) == (3, "C")
+    assert cof_category(np.int64(5)) == (5, "E")
+
+
+# --- second reader, round 3 ----------------------------------------------
+
+
+def test_risk_band_keeps_exact_decimal_edges():
+    # 4 x 4 = 16 > 15.9999999999999999 by 1e-16: HIGH. float() rounds the
+    # edge to 16.0 and gave MEDIUM-HIGH.
+    params = RBIParameters(risk_band_edges=(4, 9, Decimal("15.9999999999999999")))
+    assert risk_band(4, 4, params) == (16, "HIGH")
+    # 16 <= 16.0000000000000001: MEDIUM-HIGH.
+    params = RBIParameters(risk_band_edges=(4, 9, Decimal("16.0000000000000001")))
+    assert risk_band(4, 4, params) == (16, "MEDIUM-HIGH")
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), 1.9, Decimal("1.0000000000000001"),
+                                 Decimal("sNaN"), np.array([1])])
+@pytest.mark.parametrize("axis", ["pof", "cof"])
+def test_matrix_refuses_invalid_category(axis, bad):
+    args = {"pof": 3, "cof": 3, axis: bad}
+    with pytest.raises(ValueError, match=axis):
+        risk_band(**args)
+
+
+@pytest.mark.parametrize("edges", [b"123", {1, 2, 3}, {4: 0, 9: 0, 15: 0}])
+def test_band_edges_require_ordered_numbers(edges):
+    # ASCII 49, 50, 51 would put even 5 x 5 = 25 in LOW.
+    with pytest.raises(ValueError, match="risk_band_edges"):
+        risk_band(5, 5, RBIParameters(risk_band_edges=edges))
 
 
 def test_decimal_rsf_boundary_governs_interval():

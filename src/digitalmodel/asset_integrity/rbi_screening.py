@@ -55,10 +55,13 @@ a parameter (default 10 yr) rather than a hard-coded code citation.
 from __future__ import annotations
 
 import math
+from collections.abc import Set
 from dataclasses import asdict, dataclass, field
+from decimal import Decimal
 from fractions import Fraction
 from typing import Any, Mapping, Optional, Sequence
 
+import numpy as np
 import pandas as pd
 
 from .inspection_planning import InspectionPlan, plan_inspection
@@ -239,14 +242,7 @@ def cof_category(consequence_class: str | int) -> tuple[int, str]:
                 f"consequence class must be A-E or 1-5, got {consequence_class!r}"
             )
         return _COF_CLASS_TO_CATEGORY[cls], cls
-    # A bool, a non-whole or an infinite number must not truncate to a class
-    # (int(1.9) is 1, int(True) is 1, int(inf) raises OverflowError).
-    value = _v.finite("consequence class", consequence_class)
-    if not (value.is_integer() and 1 <= value <= 5):
-        raise ValueError(
-            f"consequence category must be a whole number 1-5, got {consequence_class!r}"
-        )
-    cat = int(value)
+    cat = exact_category("consequence category", consequence_class)
     return cat, "ABCDE"[cat - 1]
 
 
@@ -330,16 +326,68 @@ def pof_category(
     return min(5, category + (bump or 0)), subscores
 
 
+def exact_value(name: str, value: object) -> Fraction:
+    """Exact value of a finite real scalar, for comparisons and sums.
+
+    Python and NumPy integers, Decimals and Fractions keep their exact value
+    (``float()`` would round ``Decimal("4.0000000000000001")`` to 4.0). A
+    float is read as its shortest decimal in its own dtype: ``float32(0.1)``
+    is 0.1, not the 0.100000001490116... that widening to float64 shows.
+    """
+    _v.finite(name, value)  # type, NaN, infinity and float-range checks
+    scalar = _v._real_scalar(name, value)
+    if isinstance(scalar, np.floating):
+        return Fraction(Decimal(np.format_float_scientific(scalar, unique=True)))
+    if isinstance(scalar, float):
+        return Fraction(repr(scalar))
+    if isinstance(scalar, np.integer):
+        return Fraction(int(scalar))
+    try:
+        exact = Fraction(scalar)  # int, Decimal, Fraction and other Rationals
+    except TypeError:  # another Real type with no exact ratio
+        return Fraction(repr(float(scalar)))
+    # Fraction(Fraction(np.int64(1), np.int64(10**18))) keeps the int64 parts,
+    # so 16 <= that edge computes 16 * 10**18, which wraps past 2**63 - 1.
+    return Fraction(int(exact.numerator), int(exact.denominator))
+
+
+def exact_category(name: str, value: object) -> int:
+    """Require a whole category before conversion can round or truncate it."""
+    try:
+        category = exact_value(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if category.denominator != 1 or not 1 <= category <= 5:
+        raise ValueError(f"{name} must be a whole number 1-5, got {value!r}")
+    return int(category)
+
+
+def exact_edges(name: str, edges: object) -> tuple[Fraction, ...]:
+    """Read ordered numeric cutoffs without treating bytes or keys as values."""
+    if isinstance(edges, (str, bytes, bytearray, Mapping, Set)):
+        raise ValueError(f"{name} must be an ordered sequence of numbers")
+    try:
+        return tuple(exact_value(name, edge) for edge in edges)
+    except TypeError as exc:
+        raise ValueError(f"{name}: {exc}") from exc
+
+
+def check_risk_band_edges(edges: object) -> tuple[Fraction, Fraction, Fraction]:
+    """Three finite, strictly ascending band edges, compared exactly."""
+    values = exact_edges("risk_band_edges", edges)
+    if len(values) != 3 or not values[0] < values[1] < values[2]:
+        raise ValueError(
+            f"risk_band_edges must be three finite, strictly ascending values, got {edges!r}"
+        )
+    return values  # type: ignore[return-value]
+
+
 def risk_band(
     pof: int, cof: int, params: RBIParameters = RBIParameters()
 ) -> tuple[int, str]:
     """5x5 matrix cell -> (score = PoF*CoF, band) with symmetric banding."""
-    pof = _v.finite("pof", pof)
-    cof = _v.finite("cof", cof)
-    if not (pof.is_integer() and cof.is_integer() and 1 <= pof <= 5 and 1 <= cof <= 5):
-        raise ValueError(f"PoF and CoF categories must be 1-5, got ({pof}, {cof})")
-    score = int(pof * cof)
-    low, med, med_high = params.risk_band_edges
+    score = exact_category("pof", pof) * exact_category("cof", cof)
+    low, med, med_high = check_risk_band_edges(params.risk_band_edges)
     if score <= low:
         return score, "LOW"
     if score <= med:

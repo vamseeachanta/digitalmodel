@@ -8,6 +8,7 @@ corrected workbook method stated there.
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import pytest
 
@@ -209,3 +210,62 @@ def test_hs_from_hmax():
     assert hs_from_hmax(2.0, ratio=2.0) == 1.0
     with pytest.raises(ValueError):
         hs_from_hmax(-1.0)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("sling_swl_te", {**LIMITS.sling_swl_te, "sling1": math.nan}),
+    ("hook_capacity_te", math.nan), ("crane_swl_te", math.inf),
+    ("hoist_factor", 0), ("daf_max", math.nan),
+    ("daf_max_per_item", {"sling4": math.nan}), ("daf_max_per_item", {"typo": 1.1}),
+    ("g", 0), ("off_lead_deg", 0), ("side_lead_deg", 0),
+    ("landing_speed_m_s", 0), ("lowering_speed_m_s", -0.1), ("velocity_reduction", 0),
+])
+def test_invalid_limits_cannot_hide_case2_overloads(field, value):
+    with pytest.raises(ValueError, match=field):
+        screen_lift_cases(_table(PERTURB[2]), STATICS_KN, replace(LIMITS, **{field: value}))
+
+
+def test_case2_requires_both_sling_ends():
+    cases = _table(PERTURB[2])
+    row = next(c for c in cases if (c["hs"], c["tp"], c["heading"]) == (1, 8, 105))
+    sling = row["tension_kn"]["sling1"]
+    assert sling["max"].pop() == pytest.approx(12.3 * G)
+    with pytest.raises(ValueError, match="sling1"):
+        screen_lift_cases(cases, STATICS_KN, LIMITS)
+    sling["min"].pop()
+    with pytest.raises(ValueError, match="sling1"):
+        screen_lift_cases(cases, STATICS_KN, LIMITS)
+
+
+def test_case2_cannot_drop_a_sling_from_the_screen():
+    swls = dict(LIMITS.sling_swl_te)
+    del swls["sling1"]
+    limits = replace(LIMITS, sling_swl_te=swls)
+    for statics in (STATICS_KN, {k: v for k, v in STATICS_KN.items() if k != "sling1"}):
+        with pytest.raises(ValueError, match="sling1"):
+            screen_lift_cases(_table(PERTURB[2]), statics, limits)
+
+
+def test_slack_requires_more_than_ten_percent_of_static():
+    # #7825 case 1, sling 1 at 10% of 9 te. Equality stops the walk at Hs = 1 m.
+    cases = _table([((1, 105, 8), ("tension_kn", "sling1", "min", 0), 0.9)])
+    result = screen_lift_cases(cases, STATICS_KN, LIMITS)
+    check = result.case(1, 8, 105).checks["sling1_slack"]
+    assert check.demand * G == pytest.approx(8.829)
+    assert check.utilisation == pytest.approx(1)
+    assert not check.passed
+    assert result.groups[(8,)].allowable_hs == 0.75
+    assert not result.groups[(8,)].capped
+
+
+@pytest.mark.parametrize("key", ["velocity_m_s", "off_lead_deg", "side_lead_deg", "sling1"])
+def test_reversed_extrema_are_rejected(key):
+    cases = _table(PERTURB[2])
+    row = next(c for c in cases if (c["hs"], c["tp"], c["heading"]) == (0.75, 10, 75))
+    if key == "sling1":
+        sling = row["tension_kn"][key]
+        sling["min"][1], sling["max"][1] = sling["max"][1], sling["min"][1]
+    else:
+        row[key].reverse()
+    with pytest.raises(ValueError, match=key):
+        screen_lift_cases(cases, STATICS_KN, LIMITS)
