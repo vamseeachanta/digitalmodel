@@ -51,6 +51,10 @@ Use these estimates only to reproduce the buoyancy calculation. The published
 OD, ID, SMYS and top-tension unit remain **not established**. The catalogue
 keeps the three pipe fields null. The following call returns a separate
 mapping keyed by row ID. It supplies no load or design verdict.
+The call checks the Table 4 inputs itself (NPS 12, X70, wall 0.0275 m,
+contents 600 kg/m³, buoyancy 500 kg/m³, OD, ID and SMYS null), whatever
+schema the directory holds. A missing, non-finite or differing value raises
+`CatalogueValidationError`.
 
 ```python
 from digitalmodel.data_systems.slwr_pipe import ogbeifun_pipe_estimates

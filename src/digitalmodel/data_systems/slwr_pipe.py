@@ -17,6 +17,7 @@ from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     load_slwr_design_bases,
 )
+from digitalmodel.common import validate
 from digitalmodel.materials.line_pipe import line_pipe
 
 _WATER_KG_M3 = 1025.0  # assumed seawater
@@ -26,27 +27,71 @@ _FAMILY = {
     for number, amr, thickness in ((92, -1.5, 0.34), (107, -1.75, 0.36))
     for suffix in ("a", "b")
 }
+# Section 3.1 and Table 4, checked here so an older or edited schema cannot
+# admit another grade, size, wall or density.
+_TABLE_4 = {
+    ("pipe", "nominal_size_in"): 12.0,
+    ("pipe", "wall_thickness_m"): 0.0275,
+    ("contents_density_kg_m3",): 600.0,
+    ("buoyancy_material_density_kg_m3",): 500.0,
+}
+_NULL_PIPE = ("od_m", "id_m", "smys_mpa")  # assumed values stay out of the cited row
+
+
+def _field(row: Any, key: str, path: tuple[str, ...]) -> Any:
+    value = row
+    for part in path:
+        if not isinstance(value, dict) or part not in value:
+            raise CatalogueValidationError(f"{key}: missing {'.'.join(path)}")
+        value = value[part]
+    return value
+
+
+def _number(row: Any, key: str, path: tuple[str, ...]) -> float:
+    name = f"{key}: {'.'.join(path)}"
+    try:
+        return validate.finite(name, _field(row, key, path))
+    except (TypeError, ValueError) as exc:
+        raise CatalogueValidationError(str(exc)) from exc
+
+
+def _check_table_4(row: Any, key: str) -> None:
+    for path, published in _TABLE_4.items():
+        if _number(row, key, path) != published:
+            raise CatalogueValidationError(f"{key}: {'.'.join(path)} disagrees with Table 4")
+    grade = _field(row, key, ("pipe", "grade_printed"))
+    if not isinstance(grade, str) or grade != "X70":
+        raise CatalogueValidationError(f"{key}: pipe.grade_printed disagrees with section 3.1")
+    for name in _NULL_PIPE:
+        if _field(row, key, ("pipe", name)) is not None:
+            raise CatalogueValidationError(f"{key}: pipe.{name} must stay null (not printed)")
 
 
 def ogbeifun_pipe_estimates(directory: str | Path) -> dict[str, dict[str, Any]]:
     """Return assumed SI properties keyed by design-basis ID, outside the cited rows.
 
-    Reproduce the published smeared thickness to within half a printed step
-    for every configuration. Refuse incomplete or inconsistent families.
+    Accepted input: a catalogue directory whose four Ogbeifun rows hold the
+    Table 4 values (NPS 12, X70, wall 0.0275 m, contents 600 and buoyancy
+    500 kg/m3, OD, ID and SMYS null) and the Table 10 and 11 ratio and
+    thickness. These are checked here, whatever schema the directory holds;
+    a missing, non-finite, boolean or differing value raises
+    CatalogueValidationError. Reproduce the published smeared thickness to
+    within half a printed step for every configuration.
     Gross area times SMYS is a dimensional check only. No design resistance
     or top tension is established.
     """
     rows = {
-        r["id"]: r for r in load_slwr_design_bases(directory)
-        if r["citation_id"] == "ogbeifun-et-al-2021"
+        r.get("id"): r for r in load_slwr_design_bases(directory)
+        if isinstance(r, dict) and r.get("citation_id") == "ogbeifun-et-al-2021"
     }
     if rows.keys() != _FAMILY.keys():
         raise CatalogueValidationError("expected Ogbeifun configurations 92a, 92b, 107a and 107b")
 
     estimates = {}
     for key, row in rows.items():
-        wave = row["lazy_wave"]
-        amr = wave["apparent_mass_ratio"]
+        _check_table_4(row, key)
+        amr = _number(row, key, ("lazy_wave", "apparent_mass_ratio"))
+        printed = _number(row, key, ("lazy_wave", "smeared_buoyancy_thickness_m"))
         expected_amr, expected_thickness = _FAMILY[key]
         if amr != expected_amr:
             raise CatalogueValidationError(f"{key}: apparent_mass_ratio disagrees with Table 10")
@@ -71,7 +116,6 @@ def ogbeifun_pipe_estimates(directory: str | Path) -> dict[str, dict[str, Any]]:
             raise CatalogueValidationError("expected positive submerged mass and net buoyancy")
         buoy_area = (1 - amr) * bare / uplift
         thickness = (math.sqrt(od**2 + 4 * buoy_area / math.pi) - od) / 2
-        printed = wave["smeared_buoyancy_thickness_m"]
         if printed != expected_thickness:
             raise CatalogueValidationError(f"{key}: printed thickness disagrees with Table 11")
         if not math.isfinite(thickness) or abs(thickness - printed) >= 0.005:

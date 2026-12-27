@@ -184,3 +184,43 @@ def test_refuse_a_pipe_that_misses_the_published_thickness(monkeypatch):
     monkeypatch.setattr("digitalmodel.data_systems.slwr_pipe._WATER_KG_M3", 1000.0)
     with pytest.raises(CatalogueValidationError, match="does not reproduce"):
         ogbeifun_pipe_estimates(DATA)
+
+
+def _old_schema_copy(tmp_path, mutate):
+    """Catalogue under the earlier version-1 schema, which had no Ogbeifun if/then."""
+    target = _copy(tmp_path, mutate)
+    schema = json.loads((target / "schema.json").read_text(encoding="utf-8"))
+    record = schema["$defs"]["record"]
+    record.pop("if")
+    record.pop("then")
+    (target / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    return target
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda row: row["pipe"].update(grade_printed="X80"),
+    lambda row: row["pipe"].update(grade_printed="x70"),
+    lambda row: row["pipe"].update(nominal_size_in=10),
+    lambda row: row["pipe"].update(wall_thickness_m=0.03),
+    lambda row: row["pipe"].update(wall_thickness_m=float("nan")),
+    lambda row: row["pipe"].update(od_m=0.32385),
+    lambda row: row["pipe"].pop("wall_thickness_m"),
+    lambda row: row["pipe"].pop("grade_printed"),
+    lambda row: row.pop("contents_density_kg_m3"),
+    lambda row: row.update(contents_density_kg_m3=700),
+    lambda row: row.pop("buoyancy_material_density_kg_m3"),
+    lambda row: row.pop("lazy_wave"),
+])
+@pytest.mark.parametrize("row_id", IDS)
+def test_estimator_enforces_table_4_under_an_older_schema(tmp_path, row_id, mutate):
+    # X80 would give 555 MPa and 12.41736 x 555/485 = 14.20956 MN (+14.43 %).
+    directory = _old_schema_copy(tmp_path, lambda records: mutate(records[row_id]))
+    with pytest.raises(CatalogueValidationError):
+        ogbeifun_pipe_estimates(directory)
+
+
+def test_older_schema_with_published_rows_still_reproduces(tmp_path):
+    estimates = ogbeifun_pipe_estimates(_old_schema_copy(tmp_path, lambda records: None))
+    assert {e["smys_mpa"] for e in estimates.values()} == {485}
+    for estimate in estimates.values():
+        assert estimate["gross_yield_force_mn"] == pytest.approx(12.41736, abs=0.00001)
