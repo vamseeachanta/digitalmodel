@@ -15,9 +15,9 @@ import csv
 import json
 import math
 from collections.abc import Sequence
-from numbers import Real
 from dataclasses import dataclass
 from importlib import resources
+from numbers import Real
 from pathlib import Path
 from typing import Any, Iterable
 

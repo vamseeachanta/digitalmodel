@@ -105,7 +105,8 @@ class IncliningFit:
         tol = 1e-12 * max(map(abs, self.moments_t_m))
         return (
             within_limit(self.min_r_squared, self.r_squared)
-            and min(self.moments_t_m) < -tol and max(self.moments_t_m) > tol
+            and not within_limit(-tol, min(self.moments_t_m))
+            and not within_limit(max(self.moments_t_m), tol)
             and within_limit(max(map(abs, self.tangents)),
                              math.tan(math.radians(self.max_heel_deg)))
         )

@@ -374,7 +374,7 @@ survey. For WRK-1150 implementation:
 - CT*/CQ* ↔ KT/KQ conversion (Roddy et al. Eqs. 2–6)
 - FourQuadrantPropeller class with Q1 polynomial + Q2-Q4 physics estimates
 - Fourier coefficient loading interface (load_fourier()) for MARIN data
-- Dimensional thrust/torque output at any operating point
+- Dimensional thrust and torque within model coverage. Reverse rotation requires signed Fourier data for torque.
 
 **Pending (requires MARIN Report 60482-1 or Carlton Table 4.3):**
 - Validated Fourier coefficients for B4-70 and other B-series geometries

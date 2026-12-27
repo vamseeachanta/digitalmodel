@@ -268,6 +268,7 @@ def ct_star_from_kt(KT: float, J: float) -> float:
 
     CT* = 8·KT / (π·(J² + (0.7π)²))
     """
+    finite(KT=KT, J=J)
     denom = math.pi * (J**2 + (0.7 * math.pi) ** 2)
     return 8.0 * KT / denom
 
@@ -277,6 +278,7 @@ def cq_star_from_kq(KQ: float, J: float) -> float:
 
     CQ* = 8·KQ / (π·(J² + (0.7π)²))
     """
+    finite(KQ=KQ, J=J)
     denom = math.pi * (J**2 + (0.7 * math.pi) ** 2)
     return 8.0 * KQ / denom
 
@@ -286,6 +288,7 @@ def kt_from_ct_star(ct_star: float, J: float) -> float:
 
     KT = CT* · π · (J² + (0.7π)²) / 8
     """
+    finite(ct_star=ct_star, J=J)
     return ct_star * math.pi * (J**2 + (0.7 * math.pi) ** 2) / 8.0
 
 
@@ -294,6 +297,7 @@ def kq_from_cq_star(cq_star: float, J: float) -> float:
 
     KQ = CQ* · π · (J² + (0.7π)²) / 8
     """
+    finite(cq_star=cq_star, J=J)
     return cq_star * math.pi * (J**2 + (0.7 * math.pi) ** 2) / 8.0
 
 

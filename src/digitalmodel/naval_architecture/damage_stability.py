@@ -313,7 +313,7 @@ def lost_buoyancy_sinkage(
     Args:
         compartment_volume_m3: volume of flooded compartment
         permeability: fraction of volume flooded (0.0-1.0)
-        waterplane_area_m2: intact waterplane area
+        waterplane_area_m2: remaining effective waterplane area
     """
     if not 0.0 <= permeability <= 1.0:
         raise ValueError(

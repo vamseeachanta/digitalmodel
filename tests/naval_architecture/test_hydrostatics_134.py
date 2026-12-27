@@ -95,16 +95,16 @@ def test_forward_section():
 @pytest.mark.parametrize(
     "fn,args",
     [
-        (kg.enclosed_volume, ()),
-        (kg.wetted_surface_area, ()),
-        (sections.section, (2,)),
-        (sections.section, ()),
-        (sections.waterplane, ()),
+        (kg.enclosed_volume, (math.nan,)),
+        (kg.wetted_surface_area, (math.nan,)),
+        (sections.section, (2, math.nan)),
+        (sections.section, (math.nan,)),
+        (sections.waterplane, (True,)),
     ],
 )
 def test_invalid_cut(fn, args):
     with pytest.raises(ValueError):
-        fn(pontoon(), *args, math.nan)
+        fn(pontoon(), *args)
 
 
 def test_flooding_remaining_area():
@@ -147,6 +147,8 @@ def test_trim_limits():
 
 def test_scribanti_integral():
     result = lc.intact_stability(equilibrium(50, 3.9), 40, 10, 45)
+    off_grid = lc.intact_stability(equilibrium(50, 3.9), 40, 12, 45)
+    assert off_grid.area_0_40_m_rad == pytest.approx(result.area_0_40_m_rad)
     c = math.cos(math.pi / 6)
     assert result.area_0_30_m_rad == pytest.approx(
         4 / 15 * (1 - c) + 5 / 6 * (1 / c + c - 2)
@@ -199,6 +201,8 @@ def test_no_rudder():
 def test_boolean_advance():
     with pytest.raises(ValueError):
         me.imo_turning_compliance(True, 950, 200, water_depth_m=60, draft_m=10)
+    with pytest.raises(ValueError):
+        me.imo_turning_compliance(720, 950, 200, water_depth_m=60, draft_m=True)
 
 
 @pytest.fixture

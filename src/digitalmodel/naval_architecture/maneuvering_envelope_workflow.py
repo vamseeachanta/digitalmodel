@@ -18,10 +18,10 @@ import csv
 import dataclasses
 import json
 import math
-from numbers import Real
 from collections.abc import Sequence
 from dataclasses import dataclass
 from importlib import resources
+from numbers import Real
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -214,7 +214,7 @@ def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringE
     if any(lc.Cb > 1 for lc in loadings):
         raise ValueError("loading.Cb must be in (0, 1]")
     angle = _positive("imo.rudder_angle_deg", imo.get("rudder_angle_deg", 35.0))
-    if angle > 35:
+    if angle > me.MAX_RUDDER_ANGLE_DEG:
         raise ValueError("imo.rudder_angle_deg exceeds the 35 degree trial limit")
 
     speeds = payload["sweep"]["current_speeds"]

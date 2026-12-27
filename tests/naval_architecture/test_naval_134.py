@@ -77,6 +77,8 @@ def test_fourier_validation(bad):
 def test_boolean_propulsion():
     prop = propeller.FourQuadrantPropeller(4, 0.7, 1)
     with pytest.raises(ValueError):
+        propeller.ct_star_from_kt(True, 0.5)
+    with pytest.raises(ValueError):
         prop.thrust(6, 2, 5, True)
     with pytest.raises(ValueError):
         resistance.resistance_from_coefficient_lbf(False, 10000, 15, 1.99)
@@ -212,8 +214,11 @@ def test_diagonal_blade():
     solid = SolidIndex(
         [tuple(((s - d) / 2, (s + d) / 2, z) for s, d, z in tri) for tri in blade]
     )
-    split = classify_wetted_area(triangles(), 3, [solid], max_depth=6)
     exact = 6 - (0.94**2 - 0.85**2) - 2 * 0.09
+    coarse = classify_wetted_area(triangles(), 3, [solid])
+    assert coarse.external_m2 == pytest.approx(exact, abs=0.01)
+    split = classify_wetted_area(triangles(), 3, [solid], max_depth=6)
+    assert split.undecided_m2 < coarse.undecided_m2
     assert split.external_m2 == pytest.approx(exact, abs=0.01)
     assert abs(split.external_m2 - exact) <= split.undecided_m2
 

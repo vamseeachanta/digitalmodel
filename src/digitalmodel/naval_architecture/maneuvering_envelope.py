@@ -130,7 +130,7 @@ def clarke_derivatives(lbp_m: float, beam_m: float, draft_m: float, Cb: float) -
     0 < Cb <= 1 (NB-06).
     """
     _require_positive_finite(lbp_m=lbp_m, beam_m=beam_m, draft_m=draft_m)
-    if not 0.0 < Cb <= 1.0:
+    if not finite_real(Cb) or not 0.0 < Cb <= 1.0:
         raise ValueError(f"Cb must be in (0, 1], got {Cb}")
     L, B, T = lbp_m, beam_m, draft_m
     BT = B / T
@@ -176,8 +176,7 @@ def rudder_lift_slope_per_rad(area_m2: float, span_m: float, behind_hull: bool =
     AR_eff doubles for a rudder behind the hull (reflection-plane effect) —
     the same convention used in :func:`maneuverability.rudder_lift_coefficient`.
     """
-    if area_m2 <= 0 or span_m <= 0:
-        raise ValueError("area_m2 and span_m must be > 0")
+    _require_positive_finite(area_m2=area_m2, span_m=span_m)
     ar_geo = span_m**2 / area_m2
     ar_eff = 2.0 * ar_geo if behind_hull else ar_geo
     return 6.13 * ar_eff / (ar_eff + 2.25)
@@ -195,6 +194,7 @@ def steady_turning_radius_over_L(K_prime: float, rudder_angle_deg: float) -> flo
     This is exactly why the turning circle (in lengths) is essentially the
     same from sea speed down to the steerage threshold.
     """
+    _require_finite(K_prime=K_prime, rudder_angle_deg=rudder_angle_deg)
     delta = math.radians(rudder_angle_deg)
     if abs(K_prime * delta) < 1e-12:
         raise ValueError("K_prime * delta must be non-zero (infinite radius)")
@@ -234,6 +234,8 @@ def imo_turning_compliance(
     Missing depth warns and returns depth_applicability='unverified'; pass
     flags then describe the numerical limits only, not IMO compliance.
     """
+    if isinstance(draft_m, bool) or isinstance(water_depth_m, bool):
+        raise ValueError("draft_m and water_depth_m cannot be boolean")
     depth_warning = turning_depth_warning(water_depth_m, draft_m)
     if depth_warning:
         warnings.warn(depth_warning, UserWarning, stacklevel=2)
@@ -369,7 +371,7 @@ def rudder_angle_to_hold_heading(
         ship_speed_m_s=ship_speed_m_s,
         shaft_speed_rev_s=shaft_speed_rev_s,
     )
-    if not (math.isfinite(max_rudder_angle_deg) and 0.0 < max_rudder_angle_deg <= 90.0):
+    if not (finite_real(max_rudder_angle_deg) and 0.0 < max_rudder_angle_deg <= 90.0):
         raise ValueError("max_rudder_angle_deg must be finite and in (0, 90]")
     _require_positive_finite(rudder_area_m2=rudder.area)
     forces: RudderForces = soding_forces(

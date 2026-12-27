@@ -27,14 +27,14 @@ relations for a box hull are::
     KM                    = KB + BM
     GM                    = KM - KG
 
-The GZ curve uses the wall-sided / Scribanti formula, valid up to deck-edge
-immersion::
+The GZ curve uses the wall-sided / Scribanti formula up to first deck-edge
+immersion or bilge emergence at either end::
 
     GZ(phi) = (GM + 0.5 * BM_T * tan^2(phi)) * sin(phi)
 
 This module REUSES the SI-unit primitives in
-``digitalmodel.naval_architecture.damage_stability`` for the IMO criteria, GZ
-area integration / interpolation, and lost-buoyancy parallel sinkage.
+``digitalmodel.naval_architecture.damage_stability`` for the IMO criteria and lost-buoyancy
+parallel sinkage. The GZ areas use the analytic wall-sided integral.
 
 Units are SI throughout: lengths in metres, mass / weight in tonnes (t),
 forces reported as tonnes-force (t) and bending moments as tonne-metres (t·m)
@@ -384,8 +384,8 @@ def intact_stability(
     Without a downflooding angle, or the reason no opening limits the curve,
     the verdict is "not_evaluated" or "fail", never "pass" (#2597).
     """
-    n = int(round(max_heel_deg / step_deg))
-    angles = [i * step_deg for i in range(n + 1)]
+    n = math.ceil(max_heel_deg / step_deg)
+    angles = [i * step_deg for i in range(n)] + [max_heel_deg]
     gz = [gz_wall_sided(eq.gm_t_m, eq.bm_t_m, a) for a in angles]
 
     max_gz = max(gz)

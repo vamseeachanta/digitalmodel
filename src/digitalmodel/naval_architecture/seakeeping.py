@@ -4,7 +4,7 @@
 Seakeeping calculations for frequency-domain ship motion analysis.
 
 Covers natural periods (heave, pitch, roll), simplified RAO estimation,
-motion sickness incidence, and operability criteria.
+an unqualified motion sickness index, and operability criteria.
 
 References:
 - PNA Vol III — Motions in Waves

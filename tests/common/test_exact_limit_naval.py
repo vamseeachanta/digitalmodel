@@ -67,10 +67,12 @@ EQ = lc.solve_equilibrium(HULL, ITEMS, 1.025)
 
 
 def _lc_damage(z):
-    hull = lc.BoxHull(length_m=90.0, beam_m=27.0, depth_m=10.0)
+    # Remaining waterplane 805 m² gives 7.27 m draft and KM about 4.78 m.
+    # Vary KG across the residual GM floor without first submerging the deck.
+    hull = lc.BoxHull(length_m=90.0, beam_m=10.0, depth_m=10.0)
     items = [lc.WeightItem("lightship", 2500.0, 45.0, z, length_m=90.0), *ITEMS[1:]]
     eq = lc.solve_equilibrium(hull, items, 1.025)
-    case = lc.DamageCase("d", length_m=85.0, x_center_m=45.0, permeability=0.95)
+    case = lc.DamageCase("d", length_m=10.0, x_center_m=45.0, permeability=0.95)
     return lc.damage_stability(hull, eq, case, 1.025).screening_status == "pass"
 
 
@@ -156,7 +158,7 @@ PROBES = [
     Probe(NA + "inclining_experiment", lambda r: _fit(r_squared=r), 1.0, 0.9, "incl_r2"),
     Probe(NA + "inclining_experiment",
           lambda t: _fit(tangents=(-t, t)), 0.01, 0.1, "incl_heel"),
-    Probe(NA + "loading_computer", _lc_damage, 5.0, 6.0, "lc_damage_gm"),
+    Probe(NA + "loading_computer", _lc_damage, 5.0, 5.8, "lc_damage_gm"),
     Probe(NA + "loading_computer", _lc_strength, 1e5, 1.0, "lc_strength"),
     Probe(NA + "maneuvering_envelope", _turning("a"), 3.0, 6.0, "turning_advance"),
     Probe(NA + "maneuvering_envelope", _turning("td"), 3.0, 7.0, "turning_td"),

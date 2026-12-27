@@ -1760,7 +1760,8 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["natural_pitch_period_s"] == pytest.approx(6.142299697)
         assert result["encounter_frequency_rad_s"] == pytest.approx(1.321916412)
         assert result["simple_heave_rao"] == pytest.approx(1.267131324)
-        assert result["motion_sickness_incidence_pct"] == pytest.approx(8.485281374)
+        assert "motion_sickness_incidence_pct" not in result
+        assert result["motion_sickness_index_unqualified"] == pytest.approx(8.485281374)
         assert result["significant_motion_m"] == pytest.approx(2.0)
     elif workflow["id"] == "propeller-rudder-interaction":
         block = cfg["propeller_rudder"]

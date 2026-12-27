@@ -135,7 +135,7 @@ class SolidIndex:
     def _gz(self, z: float) -> int:
         return min(self._n - 1, max(0, int((z - self._z0) / self._dz)))
 
-    def surface_candidates(self, tri: Tri):
+    def _surface_candidates(self, tri: Tri):
         """Nearby faces from the same spatial index used for ray casting."""
         lo, hi = _bounds((tri,))
         seen = set()
@@ -279,6 +279,13 @@ def classify_wetted_area(
         if not _may_touch(tri, others):
             external += wet
             continue
+        # Check original faces before centroid votes can hide a common patch.
+        if not _possible_crossing(tri, others):
+            if _inside_any(_centroid(tri), others):
+                occluded += wet
+            else:
+                external += wet
+            continue
         ext, occ, und = _split_triangle(
             tri, waterline_z, others, max_depth, feature
         )
@@ -342,8 +349,9 @@ def _possible_crossing(tri: Tri, others: Sequence[SolidIndex]) -> bool:
     """A separating face plane rules out intersection even for a thin blade."""
     normal = _normal(*tri)
     offset = _dot(normal, tri[0])
+    crossing = False
     for solid in others:
-        for face in solid.surface_candidates(tri):
+        for face in solid._surface_candidates(tri):
             distances = [_dot(normal, p) - offset for p in face]
             if max(map(abs, distances)) <= 1e-10:
                 if _overlap_in_plane(tri, face, normal):
@@ -355,8 +363,8 @@ def _possible_crossing(tri: Tri, others: Sequence[SolidIndex]) -> bool:
             level = _dot(other, face[0])
             projections = [_dot(other, p) for p in tri]
             if min(projections) <= level <= max(projections):
-                return True
-    return False
+                crossing = True
+    return crossing
 
 
 def _inside_any(point: Vec3, others: Sequence[SolidIndex]) -> bool:
