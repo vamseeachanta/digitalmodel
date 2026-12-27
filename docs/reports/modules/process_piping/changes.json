@@ -123,5 +123,10 @@
     "change": "Adds floater_screen.py (#7720) as a bound source. Its line_pressure_drop runs one synthetic seawater line (200 m3/h, 0.2 m bore, 50 m, K = 3.5, 4 m rise), checked against hand calculation H20: Colebrook-White by bisection and Swamee-Jain in closed form. ballast_time, ballast_list_trim, ring_main_network, ring_main_mesh and fire_water_demand stay outside the report. Rebinds the reviewed source revision to main commit 5ade34a4. No earlier reported value changes.",
     "date": "2026-12-27",
     "revision": "Y"
+  },
+  {
+    "change": "Adds ballast_time of floater_screen.py: 1200 m3 with two pumps at 200 m3/h, with the suction check on the revision Y line, and the same volume in a 4 h target time, checked against hand calculation H21. ballast_list_trim, ring_main_network, ring_main_mesh and fire_water_demand stay outside the report. floater_screen.py is unchanged since 5ade34a4. No earlier reported value changes.",
+    "date": "2026-12-27",
+    "revision": "Z"
   }
 ]
