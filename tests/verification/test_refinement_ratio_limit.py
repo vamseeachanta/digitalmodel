@@ -44,3 +44,13 @@ def test_ratio_below_limit_still_refused(coarse):
         grid_convergence([1.0, 1.1, coarse], values)
     with pytest.raises(GridConvergenceError):
         mesh_independence([1.0, 1.1, coarse], values, target_gci_pct=100)
+
+
+def test_gmsh_mesh_convergence_accepts_ratio_on_limit():
+    # The #9051 driver passes the three finest meshes to grid_convergence.
+    from digitalmodel.solvers.gmsh_meshing.convergence import mesh_convergence
+
+    rec = mesh_convergence(SIZES, VALUES)
+    assert rec.p == pytest.approx(2)
+    assert rec.f_ext == pytest.approx(1.0)
+    assert rec.gci_fine_pct == pytest.approx(62.5)

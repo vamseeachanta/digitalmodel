@@ -1,0 +1,1 @@
+- `verification.grid_convergence`, `verification.mesh_independence` and `solvers.gmsh_meshing.convergence.mesh_convergence` accept a refinement ratio of exactly 1.1 built from decimal sizes (1.21 / 1.1 = 1.0999999999999999 was refused); a ratio within `rel_tol=1e-9` of 1.1 is on the limit (#9059).
