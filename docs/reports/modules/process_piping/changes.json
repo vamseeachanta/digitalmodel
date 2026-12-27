@@ -130,8 +130,13 @@
     "revision": "Z"
   },
   {
-    "change": "Rebinds floater_screen.py after #7720 adds service_line_pressure_drop, fitting K and service velocity checks. The ballast_time suction result now also reports its minor-loss K and basis, a velocity check and warnings. No earlier reported value changes.",
+    "change": "Adds fire_water_demand of floater_screen.py: two synthetic deluge zones and two hydrants on a symmetric two-path ring main, with the pump discharge pressure and head for a 700 kPa remote requirement, checked against hand calculation H22. The pump redundancy check, ballast_list_trim, ring_main_network and ring_main_mesh stay outside the report. floater_screen.py is unchanged since 5ade34a4. No earlier reported value changes.",
     "date": "2026-12-27",
     "revision": "AA"
+  },
+  {
+    "change": "Rebinds floater_screen.py after #7720 adds service_line_pressure_drop, fitting K and service velocity checks. The ballast_time suction result now also reports its minor-loss K and basis, a velocity check and warnings; the fire_water_demand ring paths report the same. No earlier reported value changes.",
+    "date": "2026-12-27",
+    "revision": "AB"
   }
 ]

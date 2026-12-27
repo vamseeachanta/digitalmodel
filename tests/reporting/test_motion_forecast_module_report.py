@@ -200,3 +200,21 @@ def test_committed_wave_forecast_results_match_hand_case():
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     assert data["wave_forecast"]["dpz_two_components"]["horizon_s"] == pytest.approx(
         101.971621, abs=5e-7)
+
+
+def test_rao_mirror_hand_case_and_refusals():
+    """Revision F (F7): the xz-plane mirror negates sway and yaw at -beta, keeps heave."""
+    rm = builder().calculate_rao_mirror()
+    assert rm["sway_270"]["amplitude"] == pytest.approx(0.6, rel=1e-12)
+    assert rm["sway_270"]["phase_deg"] == pytest.approx(40.0 - 180.0, abs=1e-9)
+    assert rm["yaw_270"]["amplitude"] == pytest.approx(0.2, rel=1e-12)
+    assert rm["yaw_270"]["phase_deg"] == pytest.approx(100.0 - 180.0, abs=1e-9)
+    assert rm["heave_270"]["amplitude"] == pytest.approx(1.0, rel=1e-12)
+    assert rm["heave_270"]["phase_deg"] == pytest.approx(0.0, abs=1e-9)
+    assert "outside the RAO grid" in rm["unmirrored_270_refusal"]
+    assert "0 to 180" in rm["quarter_grid_refusal"]
+
+
+def test_committed_rao_mirror_results_match_hand_case():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert data["rao_mirror"]["yaw_270"]["phase_deg"] == pytest.approx(-80.0, abs=1e-9)
