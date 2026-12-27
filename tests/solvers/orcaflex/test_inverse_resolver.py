@@ -528,3 +528,62 @@ def test_offset_vessel_chords():
     spec, _ = resolve("mooring_strength", {"num_lines": 4, "partial_spec": {"generic": {"vessels": [vessel]}}})
     for i, span in [(0, 910), (2, 610)]:
         assert spec.mooring.lines[i].segments[0].length == pytest.approx(1.15 * math.hypot(span, 100), abs=0.0005)
+
+
+def _onbottom_spec(**environment):
+    seabed = {"stiffness": {"normal": 100}}
+    spec, _ = resolve("pipeline_onbottom", {"partial_spec": {"environment": {"seabed": seabed, **environment}}})
+    return spec
+
+
+def test_onbottom_pipe_has_no_default_ramps(tmp_path):
+    # Review round 2, point 2: at 8 m depth the pipe start (0, 0, -7.743) sat
+    # inside the default "Ramp inclined" block (block-local 126.359, 25, 2.264).
+    import yaml
+
+    spec = _onbottom_spec(water={"depth": 8})
+    ModularModelGenerator.from_spec(spec).generate(tmp_path)
+    shapes = tmp_path.rglob("09_shapes.yml")
+    names = [s["Name"] for f in shapes for s in (yaml.safe_load(f.read_text()) or {}).get("Shapes") or []]
+    assert names == []
+
+
+def test_onbottom_refuses_buoyancy_modules(tmp_path):
+    # Review round 2, point 3: attachments named BM without a BM buoy.
+    data = _onbottom_spec().model_dump()
+    data["equipment"]["buoyancy_modules"] = {"spacing": 100, "properties": {"volume": 0.5}}
+    spec = ProjectInputSpec(**data)
+    with pytest.raises(ValueError, match="buoyancy"):
+        ModularModelGenerator.from_spec(spec).generate(tmp_path)
+
+
+@pytest.mark.parametrize("stiffness", [{}, {"normal": 0}])
+def test_onbottom_generation_requires_support(tmp_path, stiffness):
+    # Review round 2, point 4: the builder must not rely on the resolver check.
+    data = _onbottom_spec().model_dump()
+    data["environment"]["seabed"]["stiffness"] = stiffness
+    spec = ProjectInputSpec(**data)
+    with pytest.raises(ValueError, match="normal"):
+        ModularModelGenerator.from_spec(spec).generate(tmp_path)
+
+
+def test_onbottom_operation_under_lay_outcome_requires_support():
+    with pytest.raises(ValueError, match="normal"):
+        resolve("pipeline_lay", {"partial_spec": {"metadata": {"operation": "pipeline_onbottom"}}})
+
+
+@pytest.mark.parametrize("normal", [True, "100", float("nan"), float("inf"), -5])
+def test_onbottom_support_refuses_malformed_stiffness(tmp_path, normal):
+    data = _onbottom_spec().model_dump()
+    data["environment"]["seabed"]["stiffness"] = {"normal": normal}
+    with pytest.raises(ValueError):
+        ModularModelGenerator.from_spec(ProjectInputSpec(**data)).generate(tmp_path)
+
+
+def test_onbottom_support_accepts_numpy_integer(tmp_path):
+    import numpy as np
+
+    data = _onbottom_spec().model_dump()
+    data["environment"]["seabed"]["stiffness"] = {"normal": np.int32(100)}
+    ModularModelGenerator.from_spec(ProjectInputSpec(**data)).generate(tmp_path)
+    assert (tmp_path / "master.yml").exists()

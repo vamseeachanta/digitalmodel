@@ -12,7 +12,11 @@ from assetutilities.common.data import SaveData, TransformData
 # Reader imports
 from digitalmodel.solvers.orcaflex.opp_range_graph import OPPRangeGraph
 from digitalmodel.solvers.orcaflex.opp_time_series import OPPTimeSeries
-from digitalmodel.solvers.orcaflex.opp_config_expansion import check_labels
+from digitalmodel.solvers.orcaflex.opp_config_expansion import (
+    check_export_paths,
+    check_labels,
+    recorded_exports,
+)
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
 from digitalmodel.solvers.orcaflex.orcaflex_utilities import OrcaflexUtilities
 
@@ -151,13 +155,21 @@ class OPPSummary:
         if "csv_decimal" in cfg.orcaflex["postprocess"]["summary"]:
             csv_decimal = cfg.orcaflex["postprocess"]["summary"]["csv_decimal"]
 
-        summary_array = []
-        for key in summary.keys():
-            df = summary[key]
-            file_name = os.path.join(
+        paths = {
+            key: os.path.join(
                 cfg["Analysis"]["result_folder"],
                 cfg["Analysis"]["file_name"] + "_" + key + ".csv",
             )
+            for key in summary
+        }
+        check_export_paths(
+            recorded_exports(cfg, skip="summary")
+            + [("summary", path) for path in paths.values()]
+        )
+        summary_array = []
+        for key in summary.keys():
+            df = summary[key]
+            file_name = paths[key]
 
             statistics_cfg = cfg["orcaflex"]["postprocess"]["summary"].get("statistics", {})
             if any(statistics_cfg.get(key) for key in ("Minimum", "Maximum", "Mean", "StdDev")):

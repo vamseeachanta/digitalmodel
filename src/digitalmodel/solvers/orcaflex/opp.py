@@ -23,7 +23,9 @@ from digitalmodel.solvers.orcaflex.opp_linkedstatistics import OPPLinkedStatisti
 from digitalmodel.solvers.orcaflex.opp_range_graph import OPPRangeGraph
 from digitalmodel.solvers.orcaflex.opp_summary import OPPSummary
 from digitalmodel.solvers.orcaflex.opp_config_expansion import (
+    check_export_paths,
     expand_high_level_postprocess,
+    planned_exports,
     get_object_names_from_model,
 )
 from digitalmodel.solvers.orcaflex.opp_time_series import OPPTimeSeries
@@ -404,10 +406,8 @@ class OrcaFlexPostProcess:
     def post_process(self, cfg):
         """Process multiple simulation files with smart parallel processing."""
         
-        if (cfg["orcaflex"]["postprocess"].get("time_series", {}).get("flag")
-                and cfg.get("time_series_settings", {}).get("data")):
-            opp_ts.check_destinations(cfg["file_management"]["input_files"]["sim"],
-                                      cfg["time_series_settings"]["groups"])
+        # Every CSV of every export type, checked before the first is written.
+        check_export_paths(planned_exports(cfg))
         # Initialize output controller
         output_controller = OutputController.from_config(cfg)
         start_time = time.time()

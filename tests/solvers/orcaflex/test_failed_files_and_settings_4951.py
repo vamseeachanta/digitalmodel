@@ -566,3 +566,31 @@ def test_empty_history_cannot_replace_results(tmp_path, monkeypatch):
     record = opp.opp_ts.get_time_series_data(cfg, MODEL, "a.sim")
     assert record["not_evaluated"][0]["column"] == "tension"
     assert not list(tmp_path.glob("*.csv"))
+
+
+def test_summary_and_linked_cannot_share_a_file(tmp_path, monkeypatch):
+    # Review round 2, point 1: summary "linked_T" and linked "T" both mapped to
+    # case_linked_T.csv, and the 400 kN linked result replaced the 900 kN summary.
+    cfg = _cfg(tmp_path, [], linked=True)
+    monkeypatch.setattr(opp_linkedstatistics.ou, "add_basic_statistics_to_df", lambda df: df)
+    opp.opp_summary.save_summary({"linked_T": pd.DataFrame({"max": [900]})}, cfg)
+    with pytest.raises(ValueError, match="collision"):
+        opp.opp_ls.save_linked_statistics({"T": pd.DataFrame({"max": [400]})}, cfg)
+    assert pd.read_csv(tmp_path / "case_linked_T.csv")["max"][0] == 900
+    assert "linked_statistics" not in cfg["orcaflex_post_process"]
+
+
+@pytest.mark.parametrize("parallel", [False, True])
+def test_export_collisions_across_types_refused_before_writes(tmp_path, monkeypatch, parallel):
+    cfg = _cfg(tmp_path, ["case.sim"], [_column()], [_period_column()], linked=True)
+    cfg["summary_settings"]["groups"][0]["Label"] = "linked_T"
+    cfg["linked_statistics_settings"] = {"groups": [{"Label": "T", "Columns": []}]}
+    with pytest.raises(ValueError, match="collision"):
+        _run(monkeypatch, cfg, parallel)
+    assert not list(tmp_path.glob("*.csv"))
+    # A time-series group can also land on a summary file: case.sim + "s".
+    cfg = _cfg(tmp_path, ["case.sim"], [_column()], [_period_column()])
+    cfg["time_series_settings"]["groups"][0]["Label"] = "S"
+    with pytest.raises(ValueError, match="collision"):
+        _run(monkeypatch, cfg, parallel)
+    assert not list(tmp_path.glob("*.csv"))

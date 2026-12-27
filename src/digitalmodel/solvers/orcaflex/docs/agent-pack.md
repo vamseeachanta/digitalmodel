@@ -155,7 +155,7 @@ utilisations are refused. The standard edition and clause are not established
 by the channel name.
 [Orcina version history, 10.2a](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Whatwasnewinpreviousversions.htm)
 [src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L127-L149]
-[src/digitalmodel/solvers/orcaflex/opp_summary.py:L290-L309]
+[src/digitalmodel/solvers/orcaflex/opp_summary.py:L302-L321]
 
 Legacy installation generation emits elevation variants and orientation
 overrides and declares replacement by `CampaignSpec`; the two umbilical

@@ -33,6 +33,8 @@ detailed strength inputs keep working exactly as before.
 # Standard library imports
 import copy
 import logging
+import os
+from pathlib import Path
 
 # AdditionalData names consumed by opp_range_graph.postProcessRange when building
 # the per-variable RangeGraph DataFrame. "Max" is the canonical strength stat.
@@ -49,6 +51,65 @@ def check_labels(items, reserved=()):
         if label in seen:
             raise ValueError(f"duplicate or reserved label {label!r}")
         seen.add(label)
+
+
+def _destination_key(path):
+    return os.path.normcase(os.path.abspath(path)).casefold()
+
+
+def recorded_exports(cfg, skip=None):
+    """Return the CSV paths already recorded in ``cfg[basename]``, by type.
+
+    ``skip`` leaves out one export type, the one about to be rewritten.
+    """
+    block = cfg.get(cfg["meta"]["basename"]) or {}
+    found = []
+    for kind in ("summary", "linked_statistics"):
+        if kind != skip:
+            found += [(kind, group) for group in (block.get(kind) or {}).get("groups", [])]
+    if skip != "time_series":
+        for record in block.get("time_series") or []:
+            found += [("time_series", group) for group in record["time_series"]["groups"]]
+    # Only file records carry a path under "data".
+    return [(kind, group["data"]) for kind, group in found
+            if isinstance(group, dict) and isinstance(group.get("data"), str)]
+
+
+def check_export_paths(exports):
+    """Refuse two exports, of any type, that would write the same file.
+
+    ``exports`` is a sequence of ``(kind, path)``. Paths are compared after
+    case folding, as on a case-insensitive file system.
+    """
+    seen = {}
+    for kind, path in exports:
+        key = _destination_key(path)
+        if key in seen:
+            raise ValueError(
+                f"output collision: {kind} and {seen[key]} exports both write {path}"
+            )
+        seen[key] = kind
+
+
+def planned_exports(cfg):
+    """Return ``(kind, path)`` for every CSV post-processing will write."""
+    post = cfg["orcaflex"]["postprocess"]
+    folder = cfg["Analysis"]["result_folder"]
+    exports = []
+    if post.get("summary", {}).get("flag"):
+        for group in cfg.get("summary_settings", {}).get("groups", []):
+            name = f"{cfg['Analysis']['file_name']}_{group['Label']}.csv"
+            exports.append(("summary", os.path.join(folder, name)))
+    if post.get("linked_statistics", {}).get("flag"):
+        for group in cfg.get("linked_statistics_settings", {}).get("groups", []):
+            name = f"{cfg['Analysis']['file_name_for_overwrite']}_linked_{group['Label']}.csv"
+            exports.append(("linked_statistics", os.path.join(folder, name)))
+    if post.get("time_series", {}).get("flag") and cfg.get("time_series_settings", {}).get("data"):
+        for sim in cfg["file_management"]["input_files"]["sim"]:
+            for group in cfg["time_series_settings"]["groups"]:
+                name = f"{Path(sim).stem}_{group['Label']}.csv"
+                exports.append(("time_series", os.path.join(folder, name)))
+    return exports
 
 
 def _high_level_flag(cfg, name):

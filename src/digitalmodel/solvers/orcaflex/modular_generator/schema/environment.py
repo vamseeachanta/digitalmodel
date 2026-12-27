@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import numpy as np
+
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
@@ -41,7 +43,12 @@ class SeabedStiffness(BaseModel):
     @field_validator("normal", "shear", mode="before")
     @classmethod
     def _coerce_none_to_zero(cls, v: Any) -> float:
-        """Treat YAML null (~) as 0 for stiffness fields."""
+        """Treat YAML null (~) as 0 for stiffness fields.
+
+        Booleans and text are refused rather than coerced to 1 or a number.
+        """
+        if isinstance(v, (bool, np.bool_, str, bytes)):
+            raise ValueError(f"seabed stiffness must be a number, got {v!r}")
         return 0 if v is None else v
 
 

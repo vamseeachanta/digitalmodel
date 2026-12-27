@@ -196,6 +196,11 @@ class ShapesBuilder(BaseBuilder):
         # configured ramps may add fixed solids to a vessel installation.
         if self.spec.equipment.vessel is not None:
             return []
+        # An on-bottom pipe starts at x = 0 on the seabed. The default ramp
+        # block (origin -126.35, -25, -5 m; size 150 x 50 x 10 m) is fixed in
+        # global coordinates, so in shallow water it encloses the first nodes.
+        if self.spec.metadata.operation == "pipeline_onbottom":
+            return []
 
         seabed_slope = self.spec.environment.seabed.slope
 

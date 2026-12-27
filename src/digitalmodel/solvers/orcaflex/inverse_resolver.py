@@ -252,11 +252,13 @@ def resolve(
 
     _resolve_metadata(data, resolver_inputs, outcome, family, ledger)
     _resolve_environment(data, resolver_inputs, ledger)
-    if outcome == Outcome.PIPELINE_ONBOTTOM:
+    operation = (data.get("metadata") or {}).get("operation")
+    if Outcome.PIPELINE_ONBOTTOM in (outcome, operation):
+        # Either selects the on-bottom geometry, which needs elastic support.
         seabed = data["environment"]["seabed"]
         stiffness = _as_mapping(seabed["stiffness"])
         positive("seabed.stiffness.normal", stiffness.get("normal", 0))
-        if data["metadata"]["operation"] != outcome.value:
+        if operation != outcome.value:
             raise ValueError("pipeline_onbottom requires a matching metadata.operation")
     if family == "mooring":
         _resolve_mooring(data, resolver_inputs, ledger)

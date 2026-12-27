@@ -12,7 +12,7 @@ This builder generates Lines with pipeline configuration including:
 import math
 from typing import Any
 
-from digitalmodel.common.validate import finite
+from digitalmodel.common.validate import finite, positive
 
 from .base import BaseBuilder
 from .registry import BuilderRegistry
@@ -225,6 +225,12 @@ class LinesBuilder(BaseBuilder):
 
             if is_s_lay or self.spec.equipment.jlay or self.spec.equipment.tugs:
                 raise ValueError("pipeline_onbottom does not support installation equipment")
+            if self.spec.equipment.buoyancy_modules:
+                # The buoy section, which defines the module type, is not
+                # written for an on-bottom pipe.
+                raise ValueError("pipeline_onbottom does not support buoyancy modules")
+            # Both ends rest on the seabed; zero stiffness gives no support.
+            positive("seabed.stiffness.normal", self.spec.environment.seabed.stiffness.normal)
             environment = EnvironmentBuilder(self.spec, BuilderContext()).build()["Environment"]
             if seabed_slope or environment.get("SeabedType", "Flat") != "Flat":
                 raise ValueError("pipeline_onbottom requires a flat, level seabed")

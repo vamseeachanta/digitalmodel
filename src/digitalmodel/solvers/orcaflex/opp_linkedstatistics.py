@@ -5,7 +5,11 @@ from typing import Any, Dict
 
 # Third party imports
 import pandas as pd
-from digitalmodel.solvers.orcaflex.opp_config_expansion import check_labels
+from digitalmodel.solvers.orcaflex.opp_config_expansion import (
+    check_export_paths,
+    check_labels,
+    recorded_exports,
+)
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
 from digitalmodel.solvers.orcaflex.orcaflex_utilities import OrcaflexUtilities
 
@@ -125,12 +129,20 @@ class OPPLinkedStatistics:
                 "csv_decimal"
             ]
 
+        paths = {
+            key: os.path.join(
+                cfg["Analysis"]["result_folder"],
+                cfg["Analysis"]["file_name_for_overwrite"] + "_linked_" + key + ".csv",
+            )
+            for key in linked_statistics
+        }
+        check_export_paths(
+            recorded_exports(cfg, skip="linked_statistics")
+            + [("linked_statistics", path) for path in paths.values()]
+        )
         linked_statistics_array = []
         for key in linked_statistics.keys():
-            file_name = cfg["Analysis"]["file_name_for_overwrite"] + "_linked_" + key + ".csv"
-            file_name_with_path = os.path.join(
-                cfg["Analysis"]["result_folder"], file_name
-            )
+            file_name_with_path = paths[key]
             df = linked_statistics[key]
 
             df = ou.add_basic_statistics_to_df(df)
