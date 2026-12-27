@@ -5,11 +5,13 @@ Provides a Flask blueprint with dropdown-based field selection for
 browsing and downloading BSEE offshore field data.
 """
 
-from flask import (Blueprint, abort, jsonify, make_response, render_template,
-                   request, url_for)
+import json
+import os
+from pathlib import Path
+
+from flask import Blueprint, abort, render_template, request, session
 from flask_httpauth import HTTPBasicAuth
-from flask_restful import (Api, Resource, fields, marshal, marshal_with,
-                           reqparse)
+from flask_restful import Api
 from flask_wtf import FlaskForm
 from wtforms import SelectField, SubmitField
 
@@ -47,38 +49,7 @@ menu_items = [
     },
 ]
 default_menu_item_id = menu_items[0]['id']
-context = {}
-form_sumbit_variable = 'dropDownSelection'
-
-
-def assignFieldList():
-    """Load and assign the list of available BSEE fields from data files."""
-    from common.data import ReadDataFromSystemFiles
-    read_data = ReadDataFromSystemFiles()
-    folder_with_file_type = os.path.join(os.getcwd(), 'services', 'bseedata', 'static', 'bseedata', 'data', '*.json')
-    FieldFiles = read_data.get_file_list_from_folder(folder_with_file_type=folder_with_file_type,
-                                                     with_path=False,
-                                                     with_extension=False)
-    context['fields'] = FieldFiles
-    context['choices'] = [''] + FieldFiles
-
-
-assignFieldList()
-
-
-def set_up_app():
-    """Initialize the application context with default BSEE data configuration."""
-    context['AppName'] = AppName
-    context['AppNameAlias'] = 'BSEE Data'
-    context['title'] = 'BSEE Data'
-    context['dropDownSelectionLabel'] = 'Select Field:'
-    context['choices'] = [''] + context['fields']
-    context['data'] = None
-    context['menu_items'] = None
-    context['form_submitted_value'] = None
-
-
-set_up_app()
+DATA_DIR = Path("services") / AppName / "static" / AppName / "data"
 
 
 class dropDownSelectionForm(FlaskForm):
@@ -88,13 +59,9 @@ class dropDownSelectionForm(FlaskForm):
         dropDownSelection: SelectField for choosing from available BSEE fields.
         downloadFieldData: Submit button to download field data as CSV.
     """
-    dropDownSelection = SelectField(context['dropDownSelectionLabel'],
-                                    choices=context['choices'],
-                                    render_kw={
-                                        "onchange": "this.form.submit()",
-                                        "class": "browser-default custom-select",
-                                        "value": context['choices'][0]
-                                    })
+    dropDownSelection = SelectField('Select Field:', render_kw={
+        'onchange': 'this.form.submit()', 'class': 'browser-default custom-select'
+    })
     downloadFieldData = SubmitField(label='Download as CSV', render_kw={"onclick": ""})
 
 
@@ -105,15 +72,7 @@ def index():
     Returns:
         Rendered HTML template with dropdown form and context data.
     """
-    set_up_app()
-    form = dropDownSelectionForm()
-    context['form'] = form
-
-    if form.is_submitted():
-        performFormSubmissionActions()
-
-    url_path = AppName + '/index.html'
-    return render_template(url_path, form=context['form'], context=context)
+    return _render_field("index")
 
 
 @AppBlueprint.route('/<selectedMenuID>', methods=['GET', 'POST'])
@@ -126,34 +85,29 @@ def app_menuitem(selectedMenuID):
     Returns:
         Rendered HTML template for the selected menu item.
     """
-    url_path = context['AppName'] + '/' + selectedMenuID + '.html'
-
-    if request.method == 'GET':
-        if context['data'] is not None:
-            return render_template(url_path, form=context['form'], context=context)
-        elif context['form_submitted_value'] is not None:
-            pass
-    elif request.method == 'POST':
-        performFormSubmissionActions()
-        return render_template(url_path, form=context['form'], context=context)
+    return _render_field(selectedMenuID)
 
 
-def performFormSubmissionActions():
-    """Process form submission by updating context data and menu items."""
-    form_submitted_value = request.form.get(form_sumbit_variable)
-    if form_submitted_value is not None:
-        if form_submitted_value != context['form_submitted_value']:
-            context['form_submitted_value'] = form_submitted_value
-            assignContextData()
-            context['menu_items'] = menu_items
-
-
-def assignContextData():
-    """Load selected field data from JSON files into the application context."""
-    from common.data import ReadDataFromSystemFiles
-    read_data = ReadDataFromSystemFiles()
-    context['FieldName'] = context['form_submitted_value']
-    project = context['FieldName']
-    filename = os.path.join(os.getcwd(), 'services', context['AppName'], 'static', context['AppName'], 'data',
-                            context['FieldName'] + '.json')
-    context['data'] = read_data.get_data_from_json(filename)
+def _render_field(page):
+    """Keep only the selected field name in the session. Reload the file for each view."""
+    files = {path.stem: path for path in DATA_DIR.glob("*.json")}
+    form = dropDownSelectionForm()
+    form.dropDownSelection.choices = ["", *files]
+    if request.method == "POST":
+        selected = form.dropDownSelection.data
+        if selected not in files:
+            abort(400)
+        session["bsee_field"] = selected
+    selected = session.get("bsee_field")
+    if selected not in files:
+        if page != "index":
+            abort(400)
+        selected = None
+    form.dropDownSelection.data = selected
+    context = {
+        "AppName": AppName, "AppNameAlias": "BSEE Data", "title": "BSEE Data",
+        "FieldName": selected, "form_submitted_value": selected,
+        "data": json.loads(files[selected].read_text(encoding="utf-8")) if selected else None,
+        "menu_items": menu_items if selected else None,
+    }
+    return render_template(f"{AppName}/{page}.html", form=form, context=context)

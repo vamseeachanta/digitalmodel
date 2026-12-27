@@ -40,6 +40,8 @@ def _client(blueprint):
         (feed_dtf, "/contact", "General Contact"),
         (dtf, "/", "Introduction"),
         (dtf, "/index", "Introduction"),
+        (dtf, "/insights", "Insights"),
+        (dtf, "/capabilities", "Capabilities"),
         (dtf, "/services", "Services"),
         (dtf, "/contact", "General Contact"),
     ],

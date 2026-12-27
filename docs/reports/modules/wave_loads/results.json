@@ -1,8 +1,8 @@
 {
   "by_step": {
     "coefficient_rule": {
-      "moment": 0.97928241,
-      "shear": 0.9538391
+      "moment": 1.0,
+      "shear": 1.0
     },
     "current": {
       "moment": 1.594288,

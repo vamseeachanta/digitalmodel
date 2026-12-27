@@ -1,0 +1,70 @@
+"""Independent checks on Morison integration, wave bases and response."""
+import json
+import sys
+
+import numpy as np
+import pytest
+
+from digitalmodel.current_loads.profiles import TabulatedProfile
+from digitalmodel.wave_loads import codes, dynamic, dynamic_report
+from digitalmodel.wave_loads.loads import morison_member_load
+from digitalmodel.wave_loads.theory import AiryWave
+
+
+def test_unsigned_step():
+    y = dynamic.response(np.array([100, 100], dtype=np.uint16), .1, 10, 0)
+    assert y[1] == pytest.approx(.1*.1**2 / (2*(1+(np.pi*.1/10)**2)))
+
+
+@pytest.mark.parametrize("period", [6, 10])
+def test_override_cannot_bypass_breaking(period, monkeypatch):
+    # Force a breaking apparent period even when the absolute period is viable.
+    monkeypatch.setattr(codes, "apparent_period", lambda *args: (6, 0, 0))
+    with pytest.raises(ValueError, match="break"):
+        codes.evaluate(codes.reference_bases()[6], 10, period, 100, 1, 0)
+
+
+def test_unknown_coefficient_rule():
+    with pytest.raises(ValueError, match="coefficient_rule"):
+        codes.WaveBasis(codes.DNV, "rough", "DNV", 1, "power_1_7").coefficients(6.6272)
+
+
+def test_profile_kinks():
+    profile = TabulatedProfile((0, 40, 45, 1000), (1, 1, 0, 0), 1000)
+    wave = AiryWave(1, 10, 1000, "none")
+    # Integral of U^2 + 2 U u + u^2 at crest, u = pi/10 exp(-ks).
+    expected = 512.5 * (40 + 5/3 + 12.78267 + 1.22583)
+    assert morison_member_load(wave, 1, 1, 0, current=profile).base_shear == pytest.approx(expected, rel=1e-5)
+
+
+def test_detuned_water_peak():
+    cfg = dict(dynamic.DEFAULT, periods_s=[16.16], damping_ratios=[.01], mass_kg=1e7)
+    row = next(r for r in dynamic.study(cfg) if r["case"] == "wave_current")
+    # Periodic steady state by transfer function, independent of Newmark.
+    force = dynamic.water_force(np.arange(4096)*16/4096)
+    r = np.arange(2049)*16.16/16
+    spring_force = np.fft.irfft(np.fft.rfft(force)/(1-r*r+.02j*r))
+    peak = np.abs(spring_force).max() / (1e7*(2*np.pi/16.16)**2)
+    assert peak == pytest.approx(.630006, abs=1e-6)
+    assert row["peak_response_m"] == pytest.approx(peak, rel=.005)
+
+
+def test_coefficient_step_holds_profile_fixed():
+    # Both rough rows use Cd 1.05 and Cm 1.2 at reference KC.
+    assert codes.spread_by_step(codes.reference_spread())["coefficient_rule"] == pytest.approx(
+        {"shear": 1, "moment": 1})
+
+
+@pytest.mark.parametrize("name", ["n_z", "n_phase"])
+@pytest.mark.parametrize("count", [True, 1, 8.5])
+def test_integration_resolution(name, count):
+    with pytest.raises(ValueError, match=name):
+        morison_member_load(AiryWave(2, 16, 100, "none"), 1, 1, 0, **{name: count})
+
+
+def test_fractional_damping(tmp_path, monkeypatch):
+    config = tmp_path / "input.json"
+    config.write_text(json.dumps(dict(dynamic.DEFAULT, periods_s=[20], damping_ratios=[.005])))
+    monkeypatch.setattr(sys, "argv", ["report", "--input", str(config), "--output", str(tmp_path)])
+    dynamic_report.main()
+    assert "| wave_current | 20 | 0.5% |" in (tmp_path / "dynamic-tables.md").read_text()

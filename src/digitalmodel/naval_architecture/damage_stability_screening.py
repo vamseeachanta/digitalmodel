@@ -178,6 +178,8 @@ class DirectDamageCondition:
                 raise ValueError(f"damaged condition: {name} must be finite")
         if self.displacement_t <= 0.0:
             raise ValueError("damaged condition: displacement_t must be > 0")
+        if self.draft_m is not None and self.draft_m <= 0:
+            raise ValueError("damaged condition: draft_m must be positive")
         if self.heel_deg is not None and self.heel_deg < 0.0:
             raise ValueError(
                 "damaged condition: heel_deg must be >= 0 (heel magnitude "

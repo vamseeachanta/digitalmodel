@@ -90,6 +90,8 @@ def workable_hours(metocean: pd.DataFrame, limits: AccessLimits, *, alpha: float
             )
         if field == "hs_max_m":
             limit = factor * limit
+        if any(isinstance(value, (bool, np.bool_)) for value in metocean[column]):
+            raise ValueError(f"{column} contains a boolean measurement")
         values = pd.to_numeric(metocean[column], errors="coerce").to_numpy(dtype=float)
         ok &= (values >= 0) & within_limit_each(values, limit)
     return ok

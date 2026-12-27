@@ -75,7 +75,7 @@ def main():
         chart(args.output/(metric+'.svg'), summary, metric, title)
     table = ['# Dynamic response table views', '', '| Case | T (s) | Damping | Mean x (m) | Peak x (m) | Peak/static peak, mean +/- SD | Peak/static 30 s, mean +/- SD |', '|---|---:|---:|---:|---:|---:|---:|']
     for r in summary:
-        table.append(f"| {r['case']} | {r['period_s']} | {r['damping_ratio']:.0%} | {r['mean_response_m_mean']:.5g} | {r['peak_response_m_mean']:.5g} | {r['amplification_peak_mean']:.4f} +/- {r['amplification_peak_sd']:.4f} | {r['amplification_30s_mean']:.4f} +/- {r['amplification_30s_sd']:.4f} |")
+        table.append(f"| {r['case']} | {r['period_s']} | {100*r['damping_ratio']:g}% | {r['mean_response_m_mean']:.5g} | {r['peak_response_m_mean']:.5g} | {r['amplification_peak_mean']:.4f} +/- {r['amplification_peak_sd']:.4f} | {r['amplification_30s_mean']:.4f} +/- {r['amplification_30s_sd']:.4f} |")
     table += ['', 'Table 1. Both figures in numerical form. Peak displacement is the seed mean of absolute peaks. CSV includes force statistics and min/max scatter. Wave-current repeats identically across seeds.']
     (args.output/'dynamic-tables.md').write_text('\n'.join(table)+'\n', encoding='utf-8')
     report = args.output/'dynamic-check.md'

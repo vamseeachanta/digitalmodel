@@ -1056,8 +1056,9 @@ class ONGFDComponents():
     def add_relative_WH_positions(self, api12, survey_xyz):
         api12_df = self.output_data_api12_df[self.output_data_api12_df.API12 == api12].copy()
         survey_xyz_wh_adjusted = survey_xyz.copy()
-        survey_xyz_wh_adjusted['x_coor'] = survey_xyz_wh_adjusted['x_coor'] + api12_df.SURF_x_rel.iloc[0]
-        survey_xyz_wh_adjusted['y_coor'] = survey_xyz_wh_adjusted['y_coor'] + api12_df.SURF_y_rel.iloc[0]
+        # Survey x/y are north/east in feet. Field coordinates are east/north in metres.
+        survey_xyz_wh_adjusted['x_coor'] = survey_xyz['y_coor'] + api12_df.SURF_x_rel.iloc[0] / 0.3048
+        survey_xyz_wh_adjusted['y_coor'] = survey_xyz['x_coor'] + api12_df.SURF_y_rel.iloc[0] / 0.3048
 
         return survey_xyz_wh_adjusted
 

@@ -58,7 +58,9 @@ class WaveBasis:
     def coefficients(self, kc: float) -> Coefficients:
         if self.coefficient_rule == "dnv":
             return dnv_coefficients(kc, self.roughness_ratio, self.psi_high_kc)
-        return api_coefficients(self.surface)
+        if self.coefficient_rule == "api":
+            return api_coefficients(self.surface)
+        raise ValueError(f"unknown coefficient_rule: {self.coefficient_rule!r}")
 
     def statuses(self, coeff: Coefficients) -> list[str]:
         reg = load_register()
@@ -107,10 +109,9 @@ class SpreadRow:
 def evaluate(basis: WaveBasis, height: float, period: float, depth: float, diameter: float,
              current_surface: float, order: int = 18) -> SpreadRow:
     choice = select_theory(height, period, depth)
-    method = basis.theory_override or choice.method
-    if method == "none":
+    if choice.method == "none":
         raise ValueError(f"H = {height} m breaks at T = {period} s, d = {depth} m")
-    wave = make_wave(method, height, period, depth, order)
+    wave = make_wave(basis.theory_override or choice.method, height, period, depth, order)
     u_m = float(wave.kinematics(0.0, [0.0])[0][0])
     kc = keulegan_carpenter(basis.kinematics_factor * u_m, period, diameter)
     coeff = basis.coefficients(kc)
@@ -121,7 +122,10 @@ def evaluate(basis: WaveBasis, height: float, period: float, depth: float, diame
         t_app, _, vi = apparent_period(period, depth, profile.speed)
     else:
         t_app, vi = period, 0.0
-    method_c = basis.theory_override or select_theory(height, t_app, depth).method
+    combined_choice = select_theory(height, t_app, depth)
+    if combined_choice.method == "none":
+        raise ValueError(f"H = {height} m breaks at apparent T = {t_app} s, d = {depth} m")
+    method_c = basis.theory_override or combined_choice.method
     wave_c = make_wave(method_c, height, t_app, depth, order)
     combined = morison_member_load(wave_c, diameter, coeff.cd, coeff.cm, current=profile,
                                    kinematics_factor=basis.kinematics_factor, blockage=basis.blockage,
@@ -162,17 +166,18 @@ def spread_by_step(rows: list[SpreadRow]) -> dict[str, dict[str, float]]:
     ``roughness``: API rough / smooth; ``kinematics_factor``: API F_k 1.0 / 0.85 (rough);
     ``theory``: stream function / Airy + Wheeler; ``doppler``: with / without;
     ``current``: wave plus current / wave only; ``current_profile``: slab / 1/7 power law;
-    ``coefficient_rule``: DNV rough / API rough (DNV also uses the 1/7 profile).
+    ``coefficient_rule``: DNV rough / API rough (both use the 1/7 profile).
     """
     base = _find(rows, API, "rough")
+    power = _find(rows, API, "rough", sensitivity="current: 1/7 power law").combined
     pairs = {
         "roughness": (base.combined, _find(rows, API, "smooth").combined),
         "kinematics_factor": (base.combined, _find(rows, API, "rough", 0.85).combined),
         "theory": (base.combined, _find(rows, API, "rough", sensitivity="theory: Airy + Wheeler").combined),
         "doppler": (base.combined, _find(rows, API, "rough", sensitivity="no Doppler shift").combined),
         "current": (base.combined, base.wave_only),
-        "current_profile": (base.combined, _find(rows, API, "rough", sensitivity="current: 1/7 power law").combined),
-        "coefficient_rule": (_find(rows, DNV, "rough").combined, base.combined),
+        "current_profile": (base.combined, power),
+        "coefficient_rule": (_find(rows, DNV, "rough").combined, power),
     }
     return {k: {"shear": a.base_shear / b.base_shear, "moment": a.overturning_moment / b.overturning_moment}
             for k, (a, b) in pairs.items()}

@@ -134,7 +134,7 @@ Table: reference-case spread across code rows (`codes.spread_summary`).
 | Kinematics factor: 1.0 / 0.85 | 1.259 | 1.276 |
 | Current profile: slab / 1/7 power law | 1.048 | 1.021 |
 | Doppler: with / without | 1.000 | 0.975 |
-| Coefficient rule: DNV rough (1/7 profile) / API rough (slab) | 0.954 | 0.979 |
+| Coefficient rule, DNV rough / API rough, both 1/7 profile | 1.000 | 1.000 |
 
 Table: spread by step for the reference case (`codes.spread_by_step`).
 

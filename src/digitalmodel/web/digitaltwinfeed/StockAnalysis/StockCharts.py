@@ -4,7 +4,6 @@ Provides chart creation methods for stock analysis data including
 insider trading, institutional holdings, price, volume, and technical indicators.
 """
 
-import datetime
 import json
 
 
@@ -179,7 +178,7 @@ class StockCharts:
                 'size': [],
                 'sizemode': 'area',
                 'sizeref': sizeref,
-                'sizecolumn': '#Shares Total',
+                'sizecolumn': 'start_shares',
                 'sizerefcolumn': 'start_shares',
                 'sizemin': 4,
                 'sizemax': 40,
@@ -394,17 +393,9 @@ class StockCharts:
         df = cfg['df_daily_data']
         df_insider_buy = cfg['df_insider_buy']
         df_insider_sell = cfg['df_insider_sell']
-        if len(df_insider_buy) > 0:
-            df_insider_buy_min_date = df_insider_buy.Date.min()
-        else:
-            df_insider_buy_min_date = datetime.datetime.now()
-        if len(df_insider_sell) > 0:
-            df_insider_sell_min_date = df_insider_sell.Date.min()
-        else:
-            df_insider_sell_min_date = datetime.datetime.now()
-
-        min_date = min(df_insider_buy_min_date, df_insider_sell_min_date)
-        df = df[df.Date >= min_date]
+        dates = [trades.Date.min() for trades in (df_insider_buy, df_insider_sell) if not trades.empty]
+        if dates:
+            df = df[df.Date >= min(dates)]
 
         cfg_plot_data = {
             'data_source': df,
@@ -856,8 +847,8 @@ class StockCharts:
             ],
             'x': ['index'],
             'y': [
-                'volatility_bbp', 'volatility_bbhi', 'volatility_bbli', 'volatility_kcp', 'volatility_kchi',
-                'volatility_bbli', 'volatility_dcp', 'volatility_ui'
+                'volatility_bbw', 'volatility_bbhi', 'volatility_bbli', 'volatility_kcw', 'volatility_kchi',
+                'volatility_kcli', 'volatility_dcw', 'volatility_ui'
             ],
             'line': {
                 'color': None
@@ -891,7 +882,7 @@ class StockCharts:
             'mode': "lines",
             'name': ['Bollinger (Boll.) % Width', 'Keltner ATR Channel (KC) % Width', 'Doncian Channel % Width'],
             'x': ['index'],
-            'y': ['volatility_bbp', 'volatility_kcp', 'volatility_dcp'],
+            'y': ['volatility_bbw', 'volatility_kcw', 'volatility_dcw'],
             'line': {
                 'color': None
             }

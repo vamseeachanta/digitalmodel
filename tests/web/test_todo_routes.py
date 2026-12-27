@@ -1,13 +1,15 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Exercise both in-memory task APIs through their authenticated HTTP routes."""
+"""Exercise the in-memory task APIs through their authenticated HTTP routes."""
 
 import secrets
 from copy import deepcopy
+from itertools import count
 
 import pytest
 from flask import Flask
 
+from digitalmodel.web.digitaltwinfeed.BuoyCALM import BuoyCALM as buoy
 from digitalmodel.web.digitaltwinfeed.todobasic import todobasic as basic
 from digitalmodel.web.digitaltwinfeed.todorestful import todorestful as restful
 
@@ -23,9 +25,10 @@ def auth(monkeypatch):
 def _client(module, monkeypatch):
     # PUT changes individual dictionaries, so a shallow list copy would leak state.
     monkeypatch.setattr(module, "tasks", deepcopy(module.tasks))
+    monkeypatch.setattr(module, "task_ids", count(3))
     app = Flask(__name__)
     app.testing = True
-    blueprint = basic.todobasic if module is basic else restful.AppBlueprint
+    blueprint = basic.todobasic if module is basic else module.AppBlueprint
     app.register_blueprint(blueprint, url_prefix="/api")
     return app.test_client()
 
@@ -171,3 +174,40 @@ def test_wrong_password_leaves_tasks_unchanged(client, auth, method, path):
     assert response.status_code == 403
     assert response.get_json() == {"error": "Unauthorized access"}
     assert client.get("/api/tasks", auth=auth).get_json() == before.get_json()
+
+
+@pytest.fixture(params=[basic, restful, buoy])
+def task_client(request, monkeypatch):
+    return _client(request.param, monkeypatch)
+
+
+@pytest.mark.parametrize("empty", [False, True])
+def test_deleted_id_stays_deleted(task_client, auth, empty):
+    client = task_client
+    assert client.delete("/api/tasks/2", auth=auth).status_code == 200
+    if empty:
+        assert client.delete("/api/tasks/1", auth=auth).status_code == 200
+    created = client.post("/api/tasks", json={"title": "Inspect"}, auth=auth)
+    assert created.status_code == 201
+    assert client.delete("/api/tasks/2", auth=auth).status_code == 404
+    assert client.get(created.get_json()["task"]["uri"], auth=auth).status_code == 200
+
+
+@pytest.mark.parametrize("data", [True, {"title": None}])
+def test_invalid_task_creation(task_client, auth, data):
+    assert task_client.post("/api/tasks", json=data, auth=auth).status_code == 400
+    assert len(task_client.get("/api/tasks", auth=auth).get_json()["tasks"]) == 2
+
+
+def test_nonobject_task_update(task_client, auth):
+    assert task_client.put("/api/tasks/1", json=True, auth=auth).status_code == 400
+
+
+@pytest.mark.parametrize("module", [restful, buoy])
+@pytest.mark.parametrize("method,path", [("POST", "/api/tasks"), ("PUT", "/api/tasks/1")])
+def test_text_is_not_completion(module, method, path, auth, monkeypatch):
+    client = _client(module, monkeypatch)
+    before = client.get("/api/tasks", auth=auth).get_json()
+    response = client.open(path, method=method, json={"title": "Inspect", "done": "false"}, auth=auth)
+    assert response.status_code == 400
+    assert client.get("/api/tasks", auth=auth).get_json() == before

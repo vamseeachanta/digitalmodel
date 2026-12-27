@@ -25,6 +25,9 @@ CHANGES = [{
         "coefficient (psi -2: Cd -1.3) and is now refused; keulegan_carpenter "
         "refuses non-finite, bool and text inputs."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": "Compare coefficient rules on the same 1/7 profile. Reject breaking waves and invalid integration counts. Split quadrature at current profile knots.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -36,6 +39,7 @@ SOURCES = [
     "scripts/reports/build_wave_loads_module_report.py",
     "tests/reporting/test_wave_loads_module_report.py",
     "tests/wave_loads/test_wave_loads_review_7111.py",
+    "tests/wave_loads/test_response_inputs.py",
     "docs/domains/wave/README.md",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
@@ -191,7 +195,7 @@ nav a {{ margin-right: 1em; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the reference case (D 1 m, depth 100 m, Hmax 18.6 m, THmax 12.6 s, surface current 1.0 m/s), the wave-plus-current base shear ranges from {s['combined_shear_min'] / 1e3:.1f} kN to {s['combined_shear_max'] / 1e3:.1f} kN over the code rows, a ratio of {s['combined_shear_ratio']:.3f}; the overturning moment ratio is {s['combined_moment_ratio']:.3f} [S, R]. Roughness and the wave kinematics factor cause most of the spread (section 7). The worked example, a 2 m, 8 s Airy wave in 30 m on a 1 m smooth member, gives a base shear of {ld['base_shear_N'] / 1e3:.4f} kN and a seabed moment of {ld['overturning_moment_Nm'] / 1e3:.3f} kN m, equal to the closed-form Morison integrals to a relative tolerance of 1e-9 [H, T].</p>
-<p>The code review found two defects, now fixed: a zero, negative or non-finite <code>psi_high_kc</code> passed to <code>dnv_wake_amplification</code> or <code>dnv_coefficients</code> gave a zero or negative drag coefficient (psi -2: Cd -1.3), and <code>keulegan_carpenter</code> returned NaN or infinity for a non-finite input and read a bool as a number. The reference spread passes psi 1.0 through <code>reference_bases</code>, which already refused such values, so no published number changes. Four further findings are recorded in section 8. Rows marked <code>to verify</code> are not checked against the publisher copy.</p>
+<p>The code review found two defects, now fixed: a zero, negative or non-finite <code>psi_high_kc</code> passed to <code>dnv_wake_amplification</code> or <code>dnv_coefficients</code> gave a zero or negative drag coefficient (psi -2: Cd -1.3), and <code>keulegan_carpenter</code> returned NaN or infinity for a non-finite input and read a bool as a number. The reference spread passes psi 1.0 through <code>reference_bases</code>, which already refused such values, so those two fixes left the loads unchanged. The corrected coefficient comparison holds the profile fixed and gives 1.000 for both ratios. Rows marked <code>to verify</code> are not checked against the publisher copy.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -229,14 +233,14 @@ nav a {{ margin-right: 1em; }}
 <ul>
 <li><b>F1, fixed.</b> <code>dnv_coefficients(15, 0.0, -2.0)</code> returned Cd -1.3; a zero psi gave Cd 0. A psi that is not finite and above zero now raises ValueError, as <code>reference_bases</code> already did [S, T].</li>
 <li><b>F2, fixed.</b> <code>keulegan_carpenter</code> returned NaN or infinity for a non-finite input, read True as 1 and raised TypeError for text. It now uses the package's own real-number check (#6378) [S, T].</li>
-<li><b>F3, open.</b> <code>morison_member_load</code> does not check <code>n_z</code> or <code>n_phase</code>; <code>n_phase = 1</code> raises IndexError [S].</li>
+<li><b>F3, fixed.</b> <code>morison_member_load</code> requires integer depth and phase counts of at least eight [S, T].</li>
 <li><b>F4, open.</b> psi at KC &ge; 12 is not held (DNV-RP-C205 Figure 6-5 not transcribed); every DNV row of the reference case (KC 57) uses the caller value 1.0 [R].</li>
 <li><b>F5, open.</b> The API RP 2A-WSD Cd and Cm, the DNV psi and C<sub>M</sub> equations and the chart boundaries are <code>to verify</code>: not checked against the publisher copies [R].</li>
 <li><b>F6, open.</b> <code>WaveLoad.lever_above_seabed</code> returns NaN at zero base shear instead of refusing [S].</li>
 <li>NOT_EVALUATED: dynamic amplification (outside this report), diffraction (D/L small assumed), shielding, slamming above the crest, marine growth on D, irregular seas, and any code acceptance of a member.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F4 and F5 need the publisher copies; until then the DNV rows at KC &ge; 12 and the <code>to verify</code> rows are screening values. F3 and F6 should be refused with ValueError, in line with the other inputs of <code>morison_member_load</code>.</p>
+<p>F4 and F5 need the publisher copies; until then the DNV rows at KC &ge; 12 and the <code>to verify</code> rows are screening values. F6 should be refused with ValueError, in line with the other inputs of <code>morison_member_load</code>.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -258,7 +262,7 @@ README = f"""# Wave loads module report
 The [module report](index.html) reviews `{PACKAGE}`, works a 2 m, 8 s Airy
 wave on a 1 m member in 30 m of water by hand (dispersion, KC, DNV-RP-C205
 smooth coefficients, closed-form Morison base shear and moment) and tabulates
-the reference-case spread across codes. It records two fixed defects and four
+the reference-case spread across codes. It records three fixed defects and three
 open findings.
 
 Rebuild from the repository root:

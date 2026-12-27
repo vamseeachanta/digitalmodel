@@ -27,7 +27,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from digitalmodel.current_loads.profiles import CurrentProfile
+from digitalmodel.current_loads.profiles import CurrentProfile, _breakpoints
 from digitalmodel.wave_loads.theory import AiryWave, StreamFunctionWave, _positive, _real
 
 RHO_SEAWATER = 1025.0
@@ -63,7 +63,7 @@ def _current_lookup(profile: CurrentProfile | None, depth: float):
         return None
     if abs(profile.water_depth - depth) > 1e-9 * depth:
         raise ValueError("current profile water depth differs from the wave depth")
-    s = np.linspace(0.0, depth, 4001)
+    s = np.union1d(np.linspace(0.0, depth, 4001), list(_breakpoints(profile)))
     v = profile.speeds(s)
     return lambda q: np.interp(q, s, v)
 
@@ -101,7 +101,8 @@ def morison_member_load(wave: AiryWave | StreamFunctionWave, diameter: float, cd
     Numeric inputs are ``int``, ``float`` or NumPy integer/floating scalars;
     ``diameter``, ``rho`` and ``kinematics_factor`` are > 0, ``cd``, ``cm``
     and ``blockage`` are >= 0, ``accel_scale`` and the steady actions are any
-    finite value. Booleans, ``None``, text, NaN and infinity raise
+    finite value. Depth and phase counts must be integers of at least eight.
+    Booleans, ``None``, text, NaN and infinity raise
     ``ValueError``.
     """
     # Signed external actions, e.g. steady wind, enter before peak extraction.
@@ -117,7 +118,17 @@ def morison_member_load(wave: AiryWave | StreamFunctionWave, diameter: float, cd
             raise ValueError(f"{n} must be finite and >= 0")
     d = wave.depth
     cur = _current_lookup(current, d)
-    x, w = np.polynomial.legendre.leggauss(n_z)
+    for name, count in (("n_z", n_z), ("n_phase", n_phase)):
+        if isinstance(count, (bool, np.timedelta64)) or not isinstance(count, (int, np.integer)) or count < 8:
+            raise ValueError(f"{name} must be an integer >= 8")
+    x, w = np.polynomial.legendre.leggauss(int(n_z))
+    # Split in normalized depth so the panel boundaries follow the moving surface.
+    knots = sorted(s for s in _breakpoints(current) if 0 < s < d)
+    if knots:
+        edges = 1 - 2 * np.array([d, *reversed(knots), 0]) / d
+        half_width = np.diff(edges)[:, None] / 2
+        x = (edges[:-1, None] + half_width * (1 + x)).ravel()
+        w = (half_width * w).ravel()
 
     def integrals(theta: float) -> tuple[float, float]:
         top = wave.top(theta)

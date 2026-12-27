@@ -18,7 +18,7 @@ def response(force, dt, period, damping, mass=1000., initial=0.):
 
     The solver's absolute acceleration is not a physical output of this mapping.
     """
-    return integrate_sdof(np.arange(len(force))*dt, -np.asarray(force)/mass,
+    return integrate_sdof(np.arange(len(force))*dt, -np.asarray(force, dtype=float)/mass,
                           natural_period_s=period, damping_ratio=damping,
                           mass_kg=mass, initial_displacement_m=initial).relative_displacement_m
 
@@ -84,14 +84,26 @@ def study(config=None):
     rows = []
     for period in cfg['periods_s']:
         # Divide source interval exactly, retaining a common time grid.
-        dt = .5/np.ceil(.5/min(cfg['max_dt_s'], period/40))
+        base_dt = .5/np.ceil(.5/min(cfg['max_dt_s'], period/40))
         k = cfg['mass_kg']*(2*np.pi/period)**2
         for damping in cfg['damping_ratios']:
-            burn = int(np.ceil(cfg['settling_efolds']*period/(2*np.pi*damping)/dt))
-            n = int(round(duration/dt))
-            time = (np.arange(burn+n)-burn)*dt
-            water = water_force(time)
-            yw = response(water, dt, period, damping, cfg['mass_kg'], water.mean()/k)[burn:]
+            dt = base_dt
+            # Check the water peak near either harmonic of the 16 s forcing.
+            near_resonance = any(abs(period / t - 1) <= .1 for t in (8, 16))
+            previous = None
+            for _ in range(7):
+                burn = int(np.ceil(cfg['settling_efolds']*period/(2*np.pi*damping)/dt))
+                n = int(round(duration/dt))
+                time = (np.arange(burn+n)-burn)*dt
+                water = water_force(time)
+                yw = response(water, dt, period, damping, cfg['mass_kg'], water.mean()/k)[burn:]
+                peak = np.max(np.abs(yw))
+                if not near_resonance or (previous is not None and abs(peak-previous) <= .005*peak):
+                    break
+                previous = peak
+                dt /= 2
+            else:
+                raise ValueError("wave-current peak did not converge under step refinement")
             for seed, source in winds.items():
                 force = np.interp(time % duration, np.arange(len(source)+1)*.5, np.r_[source, source[0]])
                 y = response(force, dt, period, damping, cfg['mass_kg'], force.mean()/k)[burn:]

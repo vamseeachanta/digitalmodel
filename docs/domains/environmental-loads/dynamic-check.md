@@ -68,12 +68,12 @@ The CSVs retain signed means, absolute peaks, sample SD, minimum and maximum.
 <!-- generated:dynamic-summary -->
 | Case | T (s) | Damping | Mean x (m) | Peak x (m) | Peak/static peak, mean +/- SD | Peak/static 30 s, mean +/- SD |
 |---|---:|---:|---:|---:|---:|---:|
-| wind | 16 | 1% | 2.4921 | 10.275 | 1.8965 +/- 0.1801 | 2.7154 +/- 0.1957 |
-| wave_current | 16 | 1% | 342.67 | 8619.1 | 16.6543 +/- 0.0000 | 2277.6939 +/- 0.0000 |
-| combined | 16 | 1% | 345.17 | 8627.7 | 16.5204 +/- 0.0085 | 2279.9761 +/- 0.3794 |
-| wind | 16 | 20% | 2.4921 | 5.29 | 0.9742 +/- 0.0520 | 1.3979 +/- 0.0893 |
-| wave_current | 16 | 20% | 342.68 | 760.9 | 1.4703 +/- 0.0000 | 201.0771 +/- 0.0000 |
-| combined | 16 | 20% | 345.17 | 765.72 | 1.4662 +/- 0.0007 | 202.3505 +/- 0.0917 |
+| wind | 16 | 1% | 2.4921 | 10.305 | 1.9021 +/- 0.1851 | 2.7231 +/- 0.1991 |
+| wave_current | 16 | 1% | 342.67 | 8649.9 | 16.7073 +/- 0.0000 | 2285.8466 +/- 0.0000 |
+| combined | 16 | 1% | 345.17 | 8658.6 | 16.5758 +/- 0.0078 | 2288.1280 +/- 0.3936 |
+| wind | 16 | 20% | 2.4921 | 5.2919 | 0.9746 +/- 0.0520 | 1.3984 +/- 0.0895 |
+| wave_current | 16 | 20% | 342.68 | 761.17 | 1.4702 +/- 0.0000 | 201.1488 +/- 0.0000 |
+| combined | 16 | 20% | 345.17 | 765.99 | 1.4664 +/- 0.0007 | 202.4223 +/- 0.0919 |
 | wind | 200 | 1% | 389.4 | 1326.9 | 1.5676 +/- 0.1243 | 2.2441 +/- 0.1086 |
 | wave_current | 200 | 1% | 53543 | 53708 | 0.6642 +/- 0.0000 | 90.8354 +/- 0.0000 |
 | combined | 200 | 1% | 53933 | 55023 | 0.6743 +/- 0.0007 | 93.0585 +/- 0.0986 |
@@ -87,7 +87,7 @@ Displacements are metres. Huge displacements under weak synthetic stiffness
 show where this linear normalization ceases to represent a physical member.
 They cannot be used as predictions of actual geometry or clearance.
 
-At 16 s and 1% damping, the wave-current dynamic/static-peak ratio is 16.654.
+At 16 s and 1% damping, the wave-current dynamic/static-peak ratio is 16.707.
 The nonzero current mean explains why the total-force ratio differs from
 the pure harmonic resonance factor 1/(2 zeta) = 50. At 200 s, the same
 water-force ratio is 0.664: rapid wave fluctuations are filtered while the
@@ -109,6 +109,9 @@ Figure 2. Seed-mean A30 on the same period grid and damping patterns.
 ## Verification and numerical limits
 
 The time step divides 0.5 s exactly and is no greater than min(0.25 s,Tn/40).
+Within 10% of 16 s or 8 s, the study halves the step until successive
+wave-current peaks differ by at most 0.5% of the finer peak. The wind and
+combined cases use that same refined grid.
 The source record repeats periodically during settling. Initial displacement
 is mean force/k, initial velocity zero. At least eight decay e-folds are
 discarded: 8 Tn/(2 pi zeta), up to 25465 s at 200 s and 1% damping.
