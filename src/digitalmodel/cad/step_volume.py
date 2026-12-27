@@ -21,13 +21,47 @@ from .models import CadReadError
 from .step_mesh import tessellate_step
 
 
+def _mesh_arrays(nodes: object, tets: object) -> tuple[np.ndarray, np.ndarray]:
+    points = validate.finite_values("nodes", nodes)
+    if points.ndim != 2 or points.shape[1] != 3 or len(points) == 0:
+        raise ValueError(f"nodes must have shape (n, 3) with n >= 1, got {points.shape}")
+    if not isinstance(tets, np.ndarray):
+        # Mixed integer/boolean lists lose their boolean type in np.asarray.
+        if any(isinstance(i, (bool, np.bool_)) for i in np.asarray(tets, dtype=object).flat):
+            raise TypeError("tets must not contain booleans")
+        if np.ma.is_masked(np.ma.asarray(tets)):
+            raise ValueError("tets must not contain masked indices")
+    elements = np.asarray(tets)
+    if np.ma.isMaskedArray(tets) or elements.dtype.kind not in "iu":
+        raise TypeError(f"tets must be an integer array, got dtype {elements.dtype}")
+    if elements.ndim != 2 or elements.shape[1] != 4 or len(elements) == 0:
+        raise ValueError(f"tets must have shape (m, 4) with m >= 1, got {elements.shape}")
+    elements = elements.astype(np.int64)
+    if elements.min() < 0 or elements.max() >= len(points):
+        raise ValueError("tets index a node outside nodes")
+    return points, elements
+
+
 def tet_volumes(nodes: np.ndarray, tets: np.ndarray) -> np.ndarray:
     """Signed volume of each tetrahedron, (b - a) x (c - a) . (d - a) / 6."""
+    return _signed_volumes(*_mesh_arrays(nodes, tets))
+
+
+def _signed_volumes(nodes: np.ndarray, tets: np.ndarray) -> np.ndarray:
     a, b, c, d = (nodes[tets[:, k]] for k in range(4))
-    return np.einsum("ij,ij->i", np.cross(b - a, c - a), d - a) / 6.0
+    u, v, w = b - a, c - a, d - a
+    det = np.einsum("ij,ij->i", np.cross(u, v), w)
+    # Bound roundoff by the sum of absolute determinant products. A sign
+    # inside this bound cannot establish a positive element orientation.
+    products = np.abs(u * np.roll(v, -1, axis=1)) + np.abs(v * np.roll(u, -1, axis=1))
+    scale = np.einsum("ij,ij->i", products, np.abs(np.roll(w, 1, axis=1)))
+    return np.where(np.abs(det) <= 8 * np.finfo(float).eps * scale, 0.0, det / 6.0)
 
 
 def _surface_volume(points: np.ndarray, triangles: np.ndarray) -> float:
+    # A closed surface has the same volume about any common origin.
+    points = np.asarray(points, dtype=float)
+    points = points - points[triangles[0, 0]]
     a, b, c = (points[triangles[:, k]] for k in range(3))
     return float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6.0)
 
@@ -117,18 +151,8 @@ def write_c3d4_inp(nodes: object, tets: object, destination: str | os.PathLike[s
     elements are numbered from 1 in array order, with 17 significant digits so
     binary64 coordinates read back exactly.
     """
-    points = validate.finite_values("nodes", nodes)
-    if points.ndim != 2 or points.shape[1] != 3 or len(points) == 0:
-        raise ValueError(f"nodes must have shape (n, 3) with n >= 1, got {points.shape}")
-    elements = np.asarray(tets)
-    if np.ma.isMaskedArray(tets) or elements.dtype.kind not in "iu":
-        raise TypeError(f"tets must be an integer array, got dtype {elements.dtype}")
-    if elements.ndim != 2 or elements.shape[1] != 4 or len(elements) == 0:
-        raise ValueError(f"tets must have shape (m, 4) with m >= 1, got {elements.shape}")
-    elements = elements.astype(np.int64)
-    if elements.min() < 0 or elements.max() >= len(points):
-        raise ValueError("tets index a node outside nodes")
-    if not (tet_volumes(points, elements) > 0.0).all():
+    points, elements = _mesh_arrays(nodes, tets)
+    if not (_signed_volumes(points, elements) > 0.0).all():
         raise ValueError("every C3D4 element must have positive volume")
     lines = ["*HEADING", "digitalmodel cad mesh; units m", "*NODE"]
     lines += [f"{i}, {x:.17g}, {y:.17g}, {z:.17g}" for i, (x, y, z) in enumerate(points, 1)]

@@ -595,3 +595,32 @@ def test_criterion_snapshot_survives_caller_mutation_before_rendering():
     assert "original synthetic criterion" in report
     assert "replacement synthetic criterion" not in report
     assert f"assessments.{case['case_id']}.criterion.ratio</td><td>0.5" in report
+
+
+def test_report_requires_full_active_inventory():
+    case = next(c for c in build_case_table(ROOT) if c["condition"] == "damaged")
+    case.update(active_lines=["A", "C"], removed_line="B")
+    limit = {"ratio": 0.6, "source": "synthetic"}
+    full = assess_case(case, dict(metric(case), tensions_kn={"A": 500, "C": 400}),
+                       capacities_kn={"A": 1000, "C": 500}, limit=limit)
+    assert full["status"] == "FAIL"
+    assert full["utilisation"] == pytest.approx(4 / 3)
+    partial = dict(case, active_lines=["A"])
+    item = assess_case(partial, dict(metric(partial), tensions_kn={"A": 500}),
+                       capacities_kn={"A": 1000}, limit=limit)
+    with pytest.raises(ValueError, match="active lines"):
+        render_report([case], {case["case_id"]: item}, revision="00", date="2026-10-20")
+
+
+@pytest.mark.parametrize("removed", ["", "  ", "B"])
+def test_damaged_line_must_be_identified_and_inactive(removed):
+    case = next(c for c in build_case_table(ROOT) if c["condition"] == "damaged")
+    case.update(active_lines=["A", "B", "C"], removed_line=removed)
+    result = assess_case(case, metric(case), capacities_kn=dict.fromkeys("ABC", 1000),
+                         limit={"ratio": 0.6, "source": "synthetic"})
+    assert result["status"] == "NOT_EVALUATED"
+
+
+def test_offset_rejects_mapping_keys():
+    with pytest.raises(ValueError):
+        linear_offset({0: 10, 1: 8}, [[4, 1], [1, 3]])

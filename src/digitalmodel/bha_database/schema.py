@@ -93,7 +93,9 @@ class Component(StrictModel):
         if self.type not in COMPONENT_TYPES:
             raise ValueError('unknown component type')
         od = physical(self.od, 'm')
-        if physical(self.id, 'm', zero=True) >= od:
+        tubular = self.type in ('drill_pipe', 'hwdp', 'drill_collar', 'nm_drill_collar', 'pony_collar')
+        bore = physical(self.id, 'm', zero=not tubular)
+        if bore >= od or math.isclose(bore, od, rel_tol=1e-12):
             raise ValueError('bore must be less than OD')
         if physical(self.od_max, 'm') < od:
             raise ValueError('maximum OD below body OD')
@@ -110,6 +112,8 @@ class Component(StrictModel):
                 raise ValueError('blade envelope exceeds component length')
         if self.type == 'stabilizer' and not self.blade_od:
             raise ValueError('stabilizer needs blade OD')
+        if self.blade_od and self.blade_od.to('m') < od:
+            raise ValueError('blade OD below body OD')
         if self.type != 'stabilizer' and self.role is not None:
             raise ValueError('stabilizer role on another component')
         return self
@@ -145,8 +149,11 @@ class Assembly(StrictModel):
                            ('material_density', 'kg/m^3'), ('planned_wob', 'N')):
             if (q := getattr(self, name)) is not None:
                 physical(q, unit, zero=name != 'material_density')
-        if self.wob_margin and not 0 <= self.wob_margin.to('dimensionless') < 1:
-            raise ValueError('margin must be in [0,1)')
+        if self.wob_margin:
+            if self.wob_margin.unit not in ('dimensionless', '1', '%', 'percent'):
+                raise ValueError('margin must be a ratio or percentage')
+            if not 0 <= self.wob_margin.to('dimensionless') < 1:
+                raise ValueError('margin must be in [0,1)')
         if self.mud_weight_basis and self.material_density:
             if self.mud_weight_basis.to('kg/m^3') >= self.material_density.to('kg/m^3'):
                 raise ValueError('mud density must be below material density')

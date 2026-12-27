@@ -243,3 +243,10 @@ def test_kernel_itself_refuses_below_the_limits():
     for linear, angular in ((9.99e-8, 0.5), (1e-3, 9.99e-13)):
         with pytest.raises(Exception, match="invalid parameter"):
             BRepMesh_IncrementalMesh(box, linear, False, angular, True)
+
+
+def test_angular_deflection_describes_edge_discretisation():
+    # OpenCASCADE meshing guide, BRepMesh edge discretisation.
+    doc = tessellate_step.__doc__
+    assert "successive polyline segments" in doc
+    assert "adjacent facet normals" not in doc

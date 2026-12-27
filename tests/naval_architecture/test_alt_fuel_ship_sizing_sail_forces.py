@@ -141,3 +141,14 @@ class TestTables:
             matrix, [WindRoseBin(10.0, 90.0, 1.0)], 10.0, 5000.0, 0.7
         )
         assert result.expected_power_saving_kw == pytest.approx(expected_kn * v / 0.7)
+
+
+def test_sail_matrix_is_speed_specific():
+    def saving(kn):
+        matrix = thrust_matrix_from_sail(SYNTH, 1000, kn * KNOT_MPS, [10, 12], [90, 180], RHO)
+        return wind_assist_saving(matrix, [WindRoseBin(12, 180, 1)], 15, 500, .65)
+
+    v = 15 * KNOT_MPS
+    assert saving(15).expected_power_saving_kw == pytest.approx(.5 * RHO * (12 - v)**2 * v / .65)
+    with pytest.raises(ValueError, match="speed"):
+        saving(10)

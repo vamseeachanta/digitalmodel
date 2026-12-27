@@ -98,9 +98,15 @@ def validate_catalog(data: dict) -> dict[tuple[str, str], dict]:
         )
     index = {}
     for item in data["sections"]:
-        if not math.isfinite(item["area"]):
-            raise ValueError(f"Invalid area for {item['name']}")
         _check_dimensions(item)
+        dims = item["dimensions"]
+        depth = dims["d"]
+        if item["family"] in {"PIPE", "HSS_ROUND"}:
+            envelope = math.pi * (depth / 2) ** 2
+        else:
+            envelope = depth * (dims["bf"] if "bf" in dims else dims["b"])
+        if not math.isfinite(item["area"]) or not 0 < item["area"] <= envelope:
+            raise ValueError(f"Invalid area for {item['name']}")
         names_by_system = {
             "imperial": [item["name"], *item["aliases"]],
             "metric": [item["metric_name"], *item.get("metric_aliases", [])],

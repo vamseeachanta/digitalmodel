@@ -12,6 +12,7 @@ import copy
 import hashlib
 import json
 import math
+from collections.abc import Mapping
 from pathlib import Path
 
 import yaml
@@ -253,6 +254,10 @@ def linear_offset(force_xy_kn, stiffness_kn_m) -> tuple[float, float]:
     independently established for this arrangement AND damage condition.
     Yaw, slack-line changes and nonlinear load redistribution are excluded.
     """
+    if isinstance(force_xy_kn, Mapping) or isinstance(stiffness_kn_m, Mapping) or any(
+        isinstance(row, Mapping) for row in stiffness_kn_m
+    ):
+        raise ValueError("force and stiffness require ordered components")
     if len(force_xy_kn) != 2 or len(stiffness_kn_m) != 2:
         raise ValueError("force and stiffness must have two horizontal dimensions")
     if any(len(row) != 2 for row in stiffness_kn_m):
@@ -376,9 +381,14 @@ def assess_case(case, result=None, *, capacities_kn=None, limit=None, screen=Non
     out["solver_version"] = result["solver_version"]
     out["source"] = result["source"]
     out["reason"] = "condition-specific capacity or criterion absent"
-    if case["condition"] == "damaged" and case["removed_line"] is None:
-        out["reason"] = "damaged line unspecified"
-        return out
+    if case["condition"] == "damaged":
+        removed = case.get("removed_line")
+        if not isinstance(removed, str) or not removed.strip():
+            out["reason"] = "damaged line unspecified"
+            return out
+        if removed.strip() in tensions:
+            out["reason"] = "removed line still active"
+            return out
     if capacities_kn is not None and limit is not None:
         if set(capacities_kn) != set(tensions):
             raise ValueError("capacities must cover exactly the active lines")
@@ -478,6 +488,11 @@ def render_report(cases, assessments, *, revision, date) -> str:
             raise ValueError("assessment case identity mismatch")
         if item.get("basis_sha256") != case["basis_sha256"]:
             raise ValueError("assessment basis digest mismatch")
+
+        if item["status"] in ("PASS", "FAIL"):
+            for field in ("tensions_kn", "capacities_kn"):
+                if set(item.get(field, {})) != set(case["active_lines"]):
+                    raise ValueError(f"{field} must cover exactly the active lines")
 
         def fmt(value, places=1, limit=None):
             # A missing value reads "not evaluated" (#5438); a ratio beyond its

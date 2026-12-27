@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from pathlib import Path
 
 import yaml
@@ -20,6 +21,17 @@ class BhaDatabaseError(ValueError):
 
 class UniqueLoader(yaml.SafeLoader):
     """SafeLoader that rejects silent mapping-key overrides."""
+
+
+# Keep padded decimal quantities out of SafeLoader's YAML 1.1 octal parser.
+UniqueLoader.yaml_implicit_resolvers = {
+    key: list(entries) for key, entries in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+for prefix in '0+-':
+    UniqueLoader.yaml_implicit_resolvers[prefix].insert(
+        0, ('!padded_decimal', re.compile(r'^[+-]?0[0-9]+$'))
+    )
+UniqueLoader.add_constructor('!padded_decimal', lambda loader, node: int(node.value, 10))
 
 
 def unique_mapping(loader, node):

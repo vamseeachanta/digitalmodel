@@ -213,3 +213,36 @@ def test_pole_and_apex_solids_fill(tmp_path, shape, exact, angular):
     assert (volumes > 0).all()
     assert 0.99 * exact < volumes.sum() < exact
     assert not gmsh.isInitialized()
+
+
+def test_coplanar_roundoff_cannot_make_an_element(tmp_path):
+    nodes = [[0, 0, 0], [.1, 0, .3], [0, .1, .3], [.1, .1, .6]]
+    with pytest.raises(ValueError, match="positive volume"):
+        write_c3d4_inp(nodes, UNIT_TET, tmp_path / "flat.inp")
+
+
+def test_unsigned_nodes_keep_signed_orientation():
+    assert tet_volumes(UNIT_NODES.astype(np.uint16), np.array([[0, 2, 1, 3]])) == pytest.approx([-1 / 6])
+
+
+def test_closed_surface_at_survey_coordinates():
+    from digitalmodel.cad.step_volume import _surface_volume
+
+    points = UNIT_NODES * .1 + [500000, 4000000, 100]
+    faces = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+    assert _surface_volume(points, faces) == pytest.approx(.1**3 / 6)
+
+
+@pytest.mark.parametrize("tets", [
+    np.array([[0, 1, 2, -1]]), np.ma.array(UNIT_TET, mask=[[0, 0, 0, 1]]),
+])
+def test_bad_indices_cannot_give_volume(tets):
+    with pytest.raises((TypeError, ValueError)):
+        tet_volumes(UNIT_NODES, tets)
+
+
+def test_boolean_index_cannot_enter_deck(tmp_path):
+    path = tmp_path / "bad.inp"
+    with pytest.raises(TypeError):
+        write_c3d4_inp(UNIT_NODES, [[0, True, 2, 3]], path)
+    assert not path.exists()

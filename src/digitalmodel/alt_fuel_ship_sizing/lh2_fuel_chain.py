@@ -24,10 +24,8 @@ routed to the fuel cell) the lost mass over the voyage is added to the
 required fuel mass, which grows the tank, which grows the heat leak -- a
 fixed-point iteration that converges in a handful of passes at concept
 scale. When BOG is *consumed* (fed to the fuel-cell plant, the normal LH2
-arrangement) no extra fuel is carried, and the result flags whether the BOG
-generation rate ever exceeds the average consumption rate (in which case
-excess BOG must be vented or reliquefied and the "consumed" assumption is
-optimistic).
+arrangement), each leg can consume at most its fuel burn. Excess gas is
+flagged and counted as vented, with no reliquefaction credit.
 
 Voyage profiles: :func:`size_fuel_chain_voyage` generalises the single sea
 passage to an ordered list of legs -- :class:`SeaLeg` (distance at speed)
@@ -424,6 +422,8 @@ def boil_off(
     The conventional BOR (%/day) is referenced to the full-load liquid mass
     ``rho * V_gross * (1 - ullage)``.
     """
+    for name in ("gross_volume_m3", "diameter_m", "length_m", "surface_area_m2"):
+        _require_finite(name, getattr(tank_geometry, name))
     q = tank.heat_flux_w_per_m2(fuel.storage_temperature_k)
     heat_leak_w = q * tank_geometry.surface_area_m2
     bog_kg_per_s = heat_leak_w / (fuel.heat_of_vaporization_kj_per_kg * 1000.0)
@@ -433,7 +433,7 @@ def boil_off(
         * tank_geometry.gross_volume_m3
         * (1.0 - tank.ullage_fraction)
     )
-    bor = 100.0 * bog_kg_per_day / full_load_mass if full_load_mass > 0.0 else 0.0
+    bor = 100.0 * bog_kg_per_day / full_load_mass
     return BoilOffResult(
         heat_leak_w=heat_leak_w,
         bog_kg_per_day=bog_kg_per_day,
@@ -461,10 +461,8 @@ def size_fuel_chain_voyage(
     drivetrain / fuel-cell efficiency chain). Port legs burn nothing but
     keep generating BOG against the inventory:
 
-    - ``bog_handling == "consumed"``: sea-leg BOG feeds the fuel cell (no
-      extra fuel carried; flagged when generation exceeds the leg's average
-      consumption rate), while *port* BOG has no burn to absorb it and is
-      always added to the required fuel.
+    - ``bog_handling == "consumed"``: sea-leg BOG feeds the fuel cell up to
+      the leg burn. Excess and all port BOG are vented and replaced.
     - ``bog_handling == "lost"``: all BOG (sea and port) is vented and
       added to the required fuel.
 
@@ -512,13 +510,8 @@ def size_fuel_chain_voyage(
 
     voyage_fuel = sum(burns_kg) * (1.0 + fuel_margin_fraction)
 
-    def _bog_lost_total(bog_kg_per_day: float) -> float:
-        lost = 0.0
-        for leg, hours in zip(legs, durations_h):
-            generated = bog_kg_per_day * hours / HOURS_PER_DAY
-            if tank.bog_handling == "lost" or isinstance(leg, PortLeg):
-                lost += generated
-        return lost
+    def _leg_loss(generated: float, burn: float) -> float:
+        return generated if tank.bog_handling == "lost" else max(0.0, generated - burn)
 
     required = voyage_fuel
     for _ in range(max_iterations):
@@ -526,10 +519,24 @@ def size_fuel_chain_voyage(
         gross_volume = net_volume / (1.0 - tank.ullage_fraction)
         geometry = cylindrical_tank_geometry(gross_volume, tank.length_to_diameter)
         bog = boil_off(geometry, tank, fuel)
-        new_required = voyage_fuel + _bog_lost_total(bog.bog_kg_per_day)
+        new_required = voyage_fuel + sum(
+            _leg_loss(bog.bog_kg_per_day * hours / HOURS_PER_DAY, burn)
+            for hours, burn in zip(durations_h, burns_kg)
+        )
         if abs(new_required - required) <= tolerance_kg:
             required = new_required
             break
+        # At high heat flux ordinary iteration can take more than 50 passes.
+        # Vented generation scales as M**(2/3). Its fixed point alone is
+        # a lower bound because remaining burn and reserve are nonnegative.
+        if tank.bog_handling == "consumed":
+            venting = sum(
+                bog.bog_kg_per_day * hours / HOURS_PER_DAY
+                for hours, burn in zip(durations_h, burns_kg)
+                if bog.bog_kg_per_day * hours / HOURS_PER_DAY > burn
+            )
+            if venting > required:
+                new_required = max(new_required, required * (venting / required) ** 3)
         required = new_required
     else:
         raise RuntimeError(
@@ -550,12 +557,8 @@ def size_fuel_chain_voyage(
     ):
         generated = bog.bog_kg_per_day * hours / HOURS_PER_DAY
         is_sea = isinstance(leg, SeaLeg)
-        if tank.bog_handling == "lost" or not is_sea:
-            leg_lost = generated
-            leg_consumed = 0.0
-        else:
-            leg_lost = 0.0
-            leg_consumed = generated
+        leg_lost = _leg_loss(generated, burn)
+        leg_consumed = generated - leg_lost
         bog_lost += leg_lost
         exceeds = is_sea and not within_limit(bog.bog_kg_per_day, mdot * HOURS_PER_DAY)
         if exceeds and tank.bog_handling == "consumed":
@@ -581,8 +584,7 @@ def size_fuel_chain_voyage(
         legs_note = ", ".join(str(i) for i in exceeding_legs)
         warnings.append(
             "BOG generation exceeds the average fuel-cell consumption rate; "
-            "excess BOG must be vented or reliquefied (the 'consumed' "
-            f"assumption is optimistic) on sea leg(s) {legs_note}"
+            f"excess BOG counted as vented on sea leg(s) {legs_note}"
         )
 
     return VoyageFuelChainResult(

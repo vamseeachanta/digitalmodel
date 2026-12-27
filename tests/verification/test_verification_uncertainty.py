@@ -349,3 +349,31 @@ def test_sloshing_record_with_five_grids():
     assert result.uncertainty == pytest.approx(3.98e-4, abs=1e-6)
     gap = result.f[0] - record["analytical_freq_hz"]
     assert abs(gap) / result.uncertainty == pytest.approx(5.65, abs=0.02)
+
+
+def test_decimal_rss_boundary():
+    # sqrt(.06^2 + .08^2) = .1 exactly in decimal.
+    for result, expected in [(10.1, False), (9.9, False), (10.09999, True)]:
+        assert validation_statement(result, 10, u_data=.06, u_input=.08, u_numerical=0).validated is expected
+
+
+@pytest.mark.parametrize("key", ["result", "data", "u_data", "u_input", "u_numerical"])
+def test_validation_refuses_boolean(key):
+    args = dict(result=1.5, data=1, u_data=.1, u_input=0, u_numerical=0)
+    args[key] = True
+    with pytest.raises(ValueError):
+        validation_statement(**args)
+
+
+def test_masked_window_is_not_settled():
+    import numpy as np
+
+    with pytest.raises(ValueError):
+        settled_window_uncertainty(np.ma.array([10.] * 8, mask=True), samples_per_period=4)
+
+
+def test_masked_grid_cannot_be_fitted():
+    import numpy as np
+
+    with pytest.raises(GridConvergenceError):
+        least_squares_uncertainty([1, 2, 3, 4], np.ma.array([101, 104, 109, 116], mask=True))

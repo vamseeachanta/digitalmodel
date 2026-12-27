@@ -283,3 +283,40 @@ class TestEdgeCases:
             assert d["name"]
             assert d["category"]
             json.dumps(d)
+
+
+def test_phase_exceedance_fails_summary():
+    metrics = compare_frequency_domain("m", np.array([.1]), np.ones(1), np.ones(1),
+                                       np.array([0]), np.array([180]))
+    result = build_benchmark_summary("m", ModelCategory.FREQUENCY_DOMAIN, True, None, metrics)
+    assert result.frequency_domain_status == result.overall_status == BenchmarkPassFail.FAIL
+
+
+@pytest.mark.parametrize("category,passed", [
+    (ModelCategory.STATICS_ONLY, "False"), (ModelCategory.STATICS_ONLY, math.nan),
+    ("frequency-domain", True),
+])
+def test_invalid_summary_input(category, passed):
+    with pytest.raises(ValueError):
+        build_benchmark_summary("m", category, passed, None, None)
+
+
+def test_integer_metrics_preserve_range():
+    stats = compute_time_domain_stats(np.array([-300, 300], dtype=np.int16), 1)
+    assert stats.rms == 300
+    ref = np.array([100], dtype=np.uint16)
+    metrics = compare_frequency_domain("m", np.array([.1]), ref, ref + 1)
+    assert metrics.max_amp_diff_pct == pytest.approx(1)
+
+
+@pytest.mark.parametrize("freq,phase", [([math.nan, .2], [0, 90]), ([.1, .2], [[0], [90]])])
+def test_invalid_frequency_or_phase_grid(freq, phase):
+    with pytest.raises(ValueError):
+        compare_frequency_domain("m", np.array(freq), np.ones(2), np.ones(2),
+                                 np.array(phase), np.array([0, 90]))
+
+
+@pytest.mark.parametrize("metric,factor", [(.12, 1.5), (.12, -.1), (-.1, .8)])
+def test_invalid_threshold_inputs(metric, factor):
+    with pytest.raises(ValueError):
+        classify_benchmark_result(metric, .1, factor)

@@ -45,7 +45,7 @@ screening forces, not a performance prediction.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from digitalmodel.alt_fuel_ship_sizing.wind_assist import ThrustMatrix, fold_twa_deg
 
@@ -260,7 +260,7 @@ def thrust_matrix_from_sail(
             )
             row.append(forces.thrust_n / 1000.0)
         rows.append(row)
-    return ThrustMatrix.from_lists(tws_mps, twa_deg, rows)
+    return replace(ThrustMatrix.from_lists(tws_mps, twa_deg, rows), ship_speed_mps=ship_speed_mps)
 
 
 def _check_finite(name: str, value: float) -> None:

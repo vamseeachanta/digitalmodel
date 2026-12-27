@@ -109,6 +109,8 @@ class LeastSquaresUncertainty:
 
 
 def _grids(h: Sequence[float], f: Sequence[float]) -> tuple[np.ndarray, np.ndarray]:
+    if np.ma.is_masked(h) or np.ma.is_masked(f):
+        raise GridConvergenceError("masked grid sizes or values")
     sizes, values = np.asarray(h, dtype=float), np.asarray(f, dtype=float)
     if sizes.ndim != 1 or sizes.shape != values.shape:
         raise GridConvergenceError("need paired one-dimensional sizes and values")
@@ -284,6 +286,8 @@ def least_squares_uncertainty(
 
 
 def _finite_series(values: Sequence[float], minimum: int, what: str) -> np.ndarray:
+    if np.ma.is_masked(values):
+        raise ValueError(f"{what}: masked observations")
     series = np.asarray(values, dtype=float)
     if series.ndim != 1 or len(series) < minimum:
         raise ValueError(f"{what}: need at least {minimum} values in one dimension")
@@ -357,7 +361,7 @@ def repeat_run_uncertainty(results: Sequence[float]) -> RepeatRunUncertainty:
 
 def _uncertainties(**terms: float) -> list[float]:
     for name, value in terms.items():
-        if not (math.isfinite(value) and value >= 0):
+        if isinstance(value, (bool, np.bool_)) or not (math.isfinite(value) and value >= 0):
             raise ValueError(f"{name} must be finite and not negative, got {value}")
     return [float(value) for value in terms.values()]
 
@@ -410,11 +414,13 @@ def validation_statement(
     "Validated at level U_V" means the error is inside the noise of the
     comparison. A large U_V makes that easy, so quote U_V with the verdict.
     """
-    if not (math.isfinite(result) and math.isfinite(data)):
+    if any(isinstance(x, (bool, np.bool_)) or not math.isfinite(x) for x in (result, data)):
         raise ValueError("result and data must be finite")
     u_v = math.hypot(*_uncertainties(u_data=u_data, u_input=u_input, u_numerical=u_numerical))
     error = float(result) - float(data)
-    validated = abs(error) < u_v
+    # Subtraction can lose several ulps of the much smaller comparison error.
+    rounding = sum(math.ulp(x) for x in (result, data, error, u_v))
+    validated = abs(error) < u_v and u_v - abs(error) > rounding
     if validated:
         text = f"validated at level U_V = {u_v:.4g} (|E| = {abs(error):.4g} < U_V)"
     else:

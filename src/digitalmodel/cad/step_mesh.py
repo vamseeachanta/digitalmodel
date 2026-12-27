@@ -33,7 +33,8 @@ def tessellate_step(
     file (else ``TypeError``, or ``CadReadError`` when absent);
     ``linear_deflection_m`` is a real, finite value >= 1e-7 (the largest chord
     to surface distance, metres); ``angular_deflection_rad`` is a real, finite
-    value in [1e-12, pi] (the largest angle between adjacent facet normals).
+    value in [1e-12, pi] limiting the angle between successive polyline segments
+    when tessellating an edge.
     The lower limits are the kernel's own (Precision::Confusion and
     Precision::Angular); smaller values raise ``ValueError``.
     Booleans, None, NaN, complex, text, datetime and timedelta values are

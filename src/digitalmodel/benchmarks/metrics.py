@@ -71,6 +71,7 @@ def compute_time_domain_stats(
     ------
     ValueError: If *signal* is empty.
     """
+    signal = np.asarray(signal, dtype=float)
     if signal.size == 0:
         raise ValueError("Cannot compute stats from empty signal")
 
@@ -134,6 +135,8 @@ def check_seed_equivalence(
         )
 
     seeds = [s.seed for s in stats_list]
+    if len(set(seeds)) != len(seeds):
+        raise ValueError("seed statistics require distinct seed IDs")
 
     # Amplitude reference: mean rms across seeds
     rms_arr = np.array([s.rms for s in stats_list])
@@ -213,6 +216,11 @@ def compare_frequency_domain(
     ------
     ValueError: If arrays are empty or shapes are incompatible.
     """
+    frequency_hz = np.asarray(frequency_hz, dtype=float)
+    rao_reference = np.asarray(rao_reference, dtype=float)
+    rao_computed = np.asarray(rao_computed, dtype=float)
+    if frequency_hz.ndim != 1 or not np.isfinite(frequency_hz).all():
+        raise ValueError("frequency_hz must be a finite one-dimensional grid")
     if len(frequency_hz) == 0:
         raise ValueError(
             f"compare_frequency_domain: frequency array is empty "
@@ -236,7 +244,12 @@ def compare_frequency_domain(
     amp_diff_pct = np.abs(rao_reference - rao_computed) / denom * 100.0
 
     max_phase: Optional[float] = None
-    if phase_reference is not None and phase_computed is not None:
+    if phase_reference is not None or phase_computed is not None:
+        phase_reference = np.asarray(phase_reference, dtype=float)
+        phase_computed = np.asarray(phase_computed, dtype=float)
+        for phase in (phase_reference, phase_computed):
+            if phase.shape != frequency_hz.shape or not np.isfinite(phase).all():
+                raise ValueError("both phase arrays must be finite and match frequency_hz")
         phase_diff = np.abs(phase_reference - phase_computed)
         phase_diff = np.minimum(
             phase_diff % 360.0, 360.0 - phase_diff % 360.0)
@@ -278,6 +291,10 @@ def classify_benchmark_result(
     warn_factor: PASS when cov < warn_factor * tolerance; WARN when
                  warn_factor * tolerance <= cov <= tolerance; FAIL otherwise.
     """
+    if not 0 <= warn_factor <= 1:
+        raise ValueError("warn_factor must be in [0, 1]")
+    if not (0 <= cov < np.inf and 0 <= tolerance < np.inf):
+        raise ValueError("metric and tolerance must be finite and nonnegative")
     if cov < warn_factor * tolerance:
         return BenchmarkPassFail.PASS
     if cov <= tolerance:
@@ -344,6 +361,9 @@ def build_benchmark_summary(
     seed_equiv_result: Output of check_seed_equivalence (None if N/A).
     freq_metrics:      Output of compare_frequency_domain (None if N/A).
     """
+    category = ModelCategory(category)
+    if not isinstance(statics_pass, bool):
+        raise ValueError("statics_pass must be boolean")
     if not statics_pass:
         return BenchmarkSummary(
             model_name=model_name,
@@ -379,6 +399,11 @@ def build_benchmark_summary(
                 cov=freq_metrics.max_amp_diff_pct / 100.0,
                 tolerance=RAO_AMP_TOLERANCE_PCT / 100.0,
             )
+            if freq_metrics.max_phase_diff_deg is not None:
+                phase_status = classify_benchmark_result(
+                    freq_metrics.max_phase_diff_deg, RAO_PHASE_TOLERANCE_DEG
+                )
+                fd_status = _worst_status(fd_status, phase_status)
 
     non_skip = [s for s in (td_status, fd_status, seed_status)
                 if s != BenchmarkPassFail.SKIP]

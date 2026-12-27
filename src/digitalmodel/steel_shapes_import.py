@@ -54,6 +54,9 @@ def _header_indices(header: tuple) -> tuple[dict, dict]:
         "tdes",
         "kdes",
     }
+    for heading in required:
+        if header[: edi[1]].count(heading) > 1:
+            raise ValueError(f"Duplicate imperial dimension heading: {heading}")
     missing = required - imperial.keys()
     if missing:
         raise ValueError(f"Missing AISC dimension heading(s): {sorted(missing)}")

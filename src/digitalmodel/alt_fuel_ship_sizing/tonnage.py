@@ -116,8 +116,8 @@ def tonnage(
     cargo_term_floor_applied = cargo_term < cargo_floor
     cargo_term = max(cargo_term, cargo_floor)
 
-    n1 = passengers_in_cabins_up_to_8_berths
-    n2 = passengers_other
+    n1 = int(passengers_in_cabins_up_to_8_berths)
+    n2 = int(passengers_other)
     if n1 + n2 < 13:  # Reg 4: fewer than 13 passengers -> both taken as zero
         n1 = n2 = 0
     passenger_term = k3 * (n1 + n2 / 10.0)

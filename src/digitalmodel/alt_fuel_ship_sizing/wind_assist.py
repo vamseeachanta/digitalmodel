@@ -31,6 +31,7 @@ scales with dynamic pressure), reaching zero in a calm.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 from digitalmodel.alt_fuel_ship_sizing.constants import KNOT_MPS
@@ -43,6 +44,7 @@ class ThrustMatrix:
     tws_mps: tuple[float, ...]
     twa_deg: tuple[float, ...]
     thrust_kn: tuple[tuple[float, ...], ...]  # [i_tws][j_twa]
+    ship_speed_mps: float | None = None  # set for matrices derived from a sail polar
 
     def __post_init__(self) -> None:
         if len(self.tws_mps) < 2 or len(self.twa_deg) < 2:
@@ -178,6 +180,8 @@ def wind_assist_saving(
         )
 
     speed_mps = ship_speed_kn * KNOT_MPS
+    if matrix.ship_speed_mps is not None and not math.isclose(speed_mps, matrix.ship_speed_mps):
+        raise ValueError("sail thrust matrix was generated for a different ship speed")
     bins: list[WindAssistBinResult] = []
     expected = 0.0
     for item in wind_rose:

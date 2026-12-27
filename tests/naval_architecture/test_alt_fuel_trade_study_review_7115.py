@@ -83,3 +83,44 @@ def test_saving_without_a_no_wind_baseline_is_not_reported_as_zero():
     both = af.run_trade_study(_inputs(wind=wind), [10.0], [False, True])
     assert both[0]["fuel_saving_vs_no_wind_percent"] == 0.0
     assert both[1]["fuel_saving_vs_no_wind_percent"] > 0.0
+
+
+@pytest.mark.parametrize("curve", [
+    [], [(8, 200), (math.nan, 300), (12, 400)], [(8, 200), (8, 300), (12, 400)],
+    [(8, -5), (12, 400)], [(8, 200), (12, math.inf)],
+])
+def test_invalid_power_curve_refused(curve):
+    with pytest.raises(ValueError, match="speed_power_curve"):
+        af.shaft_power_at_speed(_inputs(speed_power_curve=curve), 10)
+
+
+def test_text_cannot_enable_wind():
+    matrix = af.ThrustMatrix((5, 10), (90, 180), ((20, 20), (20, 20)))
+    wind = af.WindAssistInputs(matrix, [af.WindRoseBin(10, 180, 1)], .65)
+    with pytest.raises(ValueError, match="wind_assist_options"):
+        af.run_trade_study(_inputs(wind=wind), [10], ["False"])
+
+
+def test_excess_boil_off_is_lost():
+    result = af.size_fuel_chain_voyage(
+        [af.SeaLeg(1000, 10, 1000), af.SeaLeg(240, 5, 10)], 1000, 0, 1, .5, TANK,
+        fuel_margin_fraction=0,
+    )
+    # Burn + q A(M) t / h_vap - slow-leg burn, without reliquefaction.
+    slow = result.legs[1]
+    assert slow.bog_consumed_kg == pytest.approx(10 * 48 * 3.6 / .5 / 119.96)
+    assert result.bog_lost_kg == pytest.approx(slow.bog_generated_kg - slow.fuel_burned_kg)
+    assert result.required_fuel_mass_kg == pytest.approx(6284.77, abs=.01)
+
+
+def test_invalid_volume_cannot_give_zero_bor():
+    with pytest.raises(ValueError, match="gross_volume"):
+        af.boil_off(af.TankGeometry(math.nan, 3, 15, 155), TANK)
+
+
+def test_small_integer_passenger_counts():
+    import numpy as np
+
+    result = af.tonnage(10000, 6000, 7, 10, np.uint8(200), np.uint8(60))
+    assert result.passenger_term == pytest.approx(1.6 * (200 + 60 / 10))
+    assert result.net_tonnage == pytest.approx(1769.876, abs=.001)

@@ -249,3 +249,18 @@ def test_unmarked_table_does_not_imply_verified(tmp_path):
     loaded = iso_table14.load_table14(saved)
     assert loaded['pending_cells'] == []
     assert loaded['components'] == data['components']
+
+
+@pytest.mark.parametrize('weight,bevel', [(120, 140), (85.44, 50)])
+def test_synthetic_collar_checks_weight_and_bevel(tmp_path, weight, bevel):
+    data = iso_table14.load_table14()
+    row = data['components'][0]
+    # Synthetic 6 in OD, 2 in bore. Assumed weight = 2.67 * (36 - 4).
+    row['od']['value'] = 152.4
+    row['id']['value'] = 50.8
+    row['bevel_diameter']['value'] = bevel
+    row['weight_per_length']['value'] = weight
+    path = tmp_path / 'rows.yml'
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(BhaDatabaseError):
+        iso_table14.load_table14(path)

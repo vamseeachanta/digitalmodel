@@ -199,3 +199,19 @@ def test_from_cfg_carries_solver_availability_through() -> None:
     }
 
     assert from_cfg(cfg).solver_available is False
+
+
+@pytest.mark.parametrize("outputs", [{"files": [True]}, {"input_file": "   "}, {"files": [" "]}])
+def test_completion_needs_a_nonblank_path(outputs):
+    from digitalmodel.run_contract import exit_status_for, from_cfg
+
+    section = {"validation_verdict": "PASS", "outputs": outputs}
+    assert exit_status_for(from_cfg({"diffraction": section})) == 1
+
+
+def test_null_verdict_refuses_run():
+    from digitalmodel.run_contract import exit_status_for, from_cfg
+
+    verdict = from_cfg({"diffraction": {"validation_verdict": None}})
+    assert verdict is not None
+    assert exit_status_for(verdict) == 1

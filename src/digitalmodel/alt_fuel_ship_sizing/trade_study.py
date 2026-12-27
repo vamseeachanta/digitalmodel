@@ -62,10 +62,14 @@ def shaft_power_at_speed(inputs: TradeStudyInputs, speed_kn: float) -> float:
     if speed_kn <= 0.0:
         raise ValueError("speed_kn must be positive")
     curve = inputs.speed_power_curve
-    if curve:
+    if curve is not None:
         points = sorted((float(s), float(p)) for s, p in curve)
         if len(points) < 2:
             raise ValueError("speed_power_curve needs at least 2 points")
+        if any(not math.isfinite(s) or not math.isfinite(p) or p < 0 for s, p in points):
+            raise ValueError("speed_power_curve needs finite speeds and finite nonnegative powers")
+        if len({s for s, _ in points}) != len(points):
+            raise ValueError("speed_power_curve speeds must be distinct")
         if not points[0][0] <= speed_kn <= points[-1][0]:
             raise ValueError(
                 f"speed {speed_kn} kn outside speed_power_curve range "
@@ -73,8 +77,6 @@ def shaft_power_at_speed(inputs: TradeStudyInputs, speed_kn: float) -> float:
             )
         for (s0, p0), (s1, p1) in zip(points, points[1:]):
             if s0 <= speed_kn <= s1:
-                if s1 == s0:
-                    return p0
                 return p0 + (p1 - p0) * (speed_kn - s0) / (s1 - s0)
     for name in ("reference_speed_kn", "reference_shaft_power_kw", "power_speed_exponent"):
         value = getattr(inputs, name)
@@ -95,6 +97,8 @@ def run_trade_study(
         raise ValueError("speeds_kn must be a non-empty list")
     if not wind_assist_options:
         raise ValueError("wind_assist_options must be a non-empty list")
+    if not all(isinstance(opt, bool) for opt in wind_assist_options):
+        raise ValueError("wind_assist_options must contain booleans")
     if any(opt for opt in wind_assist_options) and inputs.wind is None:
         raise ValueError(
             "wind_assist_options includes True but no wind-assist inputs given"

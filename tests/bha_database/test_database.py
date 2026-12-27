@@ -282,3 +282,66 @@ def test_public_loader_refuses_restricted_rows(catalogue):
     for row in original['components'] + original['assemblies']:
         text = yaml.safe_dump(row)
         assert '@' not in text and '/home/' not in text and 'https://' not in text
+
+
+def test_yaml12_padded_weight_is_decimal(catalogue):
+    from digitalmodel.bha_database.loader import read_yaml
+
+    path = catalogue / 'examples.yml'
+    path.write_text('%YAML 1.2\n---\nplanned_wob: 02000\n')
+    assert read_yaml(path)[1]['planned_wob'] == 2000
+
+
+def test_mixed_unit_zero_wall(catalogue):
+    doc = read(catalogue)
+    collar = next(c for c in doc['components'] if c['component_id'] == 'SYN-PILOT-DC')
+    for key in ('od', 'od_max'):
+        collar[key].update(value=152.4, unit='mm')
+    collar['id'].update(value=6, unit='in')
+    write(catalogue, doc)
+    with pytest.raises(BhaDatabaseError):
+        load_database(catalogue)
+
+
+def test_margin_must_be_a_ratio(catalogue):
+    doc = read(catalogue)
+    assembly = doc['assemblies'][0]
+    assembly['planned_wob'].update(value=2000, unit='lbf')
+    assembly['wob_margin'].update(value=.15, unit='degree')
+    write(catalogue, doc)
+    with pytest.raises(BhaDatabaseError):
+        load_database(catalogue)
+    assembly['wob_margin'].update(value=15, unit='%')
+    write(catalogue, doc)
+    assert load_database(catalogue).summary(assembly['bha_id'])['r7']['state'] == 'EXCEEDED'
+
+
+def test_repeated_blade_positions(catalogue):
+    doc = read(catalogue)
+    blade = deepcopy(doc['components'][4])
+    doc['components'].append(blade)
+    blade.update(component_id='SYN-STRING', role='string')
+    blade['bottom_connection']['gender'] = 'pin'
+    assembly = doc['assemblies'][0]
+    assembly['items'][2].update(component_id=blade['component_id'], count=2)
+    write(catalogue, doc)
+    sections = load_database(catalogue).sections(assembly['bha_id'])
+    centres = [s['blade_centre_from_bit']['value'] for s in sections if 'blade_centre_from_bit' in s]
+    assert centres == pytest.approx([32 * .3048, 35 * .3048])
+
+
+def test_blade_cannot_be_inside_stabilizer(catalogue):
+    doc = read(catalogue)
+    doc['components'][4]['blade_od'].update(value=1, unit='in')
+    write(catalogue, doc)
+    with pytest.raises(BhaDatabaseError):
+        load_database(catalogue)
+
+
+@pytest.mark.parametrize('kind', ['drill_pipe', 'hwdp', 'drill_collar'])
+def test_flow_bore_is_positive(catalogue, kind):
+    doc = read(catalogue)
+    next(c for c in doc['components'] if c['type'] == kind)['id']['value'] = 0
+    write(catalogue, doc)
+    with pytest.raises(BhaDatabaseError):
+        load_database(catalogue)
