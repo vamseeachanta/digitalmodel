@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 from math import isfinite
-from typing import Sequence
+from typing import Iterable, Sequence
 
 from digitalmodel.common.limits import within_limit
 
@@ -118,11 +118,14 @@ def calculate_air_gap(basis: AirGapBasis, subsidence_m: float) -> AirGapResult:
             or derived arithmetic is nonfinite.
     """
     _validate_air_gap_inputs(basis, subsidence_m)
-    clearance = (
-        basis.deck_underside.value_m - subsidence_m
-        - basis.still_water.value_m - basis.crest_height_m
-    )
-    margin = clearance - basis.required_clearance_m
+    # Use the same exact elevation differences as the inundation screen.
+    gap = (Fraction(basis.deck_underside.value_m) - Fraction(subsidence_m)
+           - Fraction(basis.still_water.value_m) - Fraction(basis.crest_height_m))
+    try:
+        clearance = float(gap)
+        margin = float(gap - Fraction(basis.required_clearance_m))
+    except OverflowError as exc:
+        raise ValueError("clearance and margin must be finite") from exc
     _finite_number(clearance, "clearance")
     _finite_number(margin, "margin")
     return AirGapResult(
@@ -150,12 +153,14 @@ def evaluate_sampled_air_gap(
         ValueError: Samples are empty, labels are invalid, duplicated or unordered,
             or any sample fails the scalar input contract.
     """
-    if not samples:
-        raise ValueError("At least one subsidence sample is required")
+    if not isinstance(samples, Iterable):
+        raise ValueError("samples must contain subsidence records")
     rows = []
     previous = None
     first_breach = None
     for sample in samples:
+        if not isinstance(sample, SubsidenceSample):
+            raise ValueError("Each sample must be a SubsidenceSample")
         label = sample.date_label
         if isinstance(label, bool) or not isinstance(label, int):
             raise ValueError("Each annual date label must be an integer")
@@ -166,6 +171,8 @@ def evaluate_sampled_air_gap(
         if first_breach is None and not result.meets_required_clearance:
             first_breach = label
         previous = label
+    if not rows:
+        raise ValueError("At least one subsidence sample is required")
     return SampledAirGap(tuple(rows), first_breach)
 
 
