@@ -13,10 +13,10 @@ from digitalmodel.cad.units import resolve_units
 
 
 @pytest.mark.parametrize("suffix", ["step", "stp", "iges", "igs"])
-def test_kernel_formats_are_explicitly_deferred(tmp_path, suffix):
+def test_empty_kernel_files_are_refused(tmp_path, suffix):
     path = tmp_path / f"synthetic.{suffix}"
     path.touch()
-    with pytest.raises(CadReadError, match="kernel adapters are not implemented"):
+    with pytest.raises(CadReadError, match="empty"):
         read_cad(path, units="m")
 
 
@@ -36,17 +36,17 @@ def test_missing_or_directory_input(tmp_path, is_directory):
 
 @pytest.mark.parametrize(
     ("suffix", "dependency", "extra"),
-    [("dxf", "ezdxf", "drawings"), ("stl", "meshio", "mesh")],
+    [("dxf", "ezdxf", "drawings"), ("stl", "meshio", "mesh"), ("step", "OCP", "cad")],
 )
 def test_missing_dependency_has_actionable_error(
     tmp_path, monkeypatch, suffix, dependency, extra
 ):
     path = tmp_path / f"synthetic.{suffix}"
-    path.touch()
+    path.write_bytes(b"invalid content")
     actual_import = builtins.__import__
 
     def missing(name, *args, **kwargs):
-        if name == dependency:
+        if name.split(".")[0] == dependency:
             raise ModuleNotFoundError(name)
         return actual_import(name, *args, **kwargs)
 
