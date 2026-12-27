@@ -318,3 +318,28 @@ def test_report_collision(api, tmp_path, monkeypatch, report):
     result = _file(tmp_path / "sim", "a.sim")
     assert _cli(monkeypatch, tmp_path, "--mock", "models=a.yml", "--report", report) != 0
     assert model.read_text() == result.read_text() == MODEL_TEXT
+
+
+@pytest.mark.parametrize("report", ["a.yml", "sim/b.sim"])
+def test_report_never_overwrites_an_unselected_model(api, tmp_path, monkeypatch, report):
+    # #9060 r2 point 1: discovery finds nothing, the model must still survive.
+    model = _file(tmp_path)
+    result = _file(tmp_path / "sim", "b.sim")
+    assert _cli(monkeypatch, tmp_path, "--mock", "--pattern", "Z*.yml", "--report", report) != 0
+    assert model.read_text() == result.read_text() == MODEL_TEXT
+
+
+def test_literal_name_is_still_searched_recursively(api, tmp_path):
+    # #9060 r2 point 2: a.yml at the top must not hide sub/a.yml.
+    _file(tmp_path)
+    _file(tmp_path / "sub")
+    out = UniversalOrcaFlexRunner(base_dir=tmp_path).run(pattern="a.yml", recursive=True)
+    assert out.total == 2
+    assert sum(r["success"] for r in out.results) == 1
+
+
+def test_literal_name_only_in_a_subfolder(api, tmp_path):
+    _file(tmp_path / "sub", "Case (1).yml")
+    _file(tmp_path / "sub", "Case 1.yml")
+    out = UniversalOrcaFlexRunner(base_dir=tmp_path).run(pattern="Case (1).yml", recursive=True)
+    assert [r["model"] for r in out.results] == ["Case (1).yml"]

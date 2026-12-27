@@ -139,3 +139,29 @@ def test_missing_polar_values():
     curve = PolarData(np.arange(0, 360, 15), np.array([100]))
     out = CSVParser().validate_polar_data(curve)
     assert not out["is_valid"] and out["completeness"] == pytest.approx(1 / 24)
+
+
+# --- second-reader round 2 -------------------------------------------------
+
+
+def test_time_rms_integrates_in_time_order():
+    # Point 3: sorted pairs t=[0,1,2,3], y=[0,10,0,0]; trapezoids 50+50+0 over
+    # 3 s give sqrt(100/3) = 5.77350.
+    df = pd.DataFrame({"time": [0, 2, 1, 3, 4], "T": [0, 0, 10, 0, None]})
+    assert extract_time_series_stats(df)["T"]["time_rms"] == pytest.approx(np.sqrt(100 / 3))
+
+
+def test_time_rms_omitted_for_repeated_timestamp():
+    df = pd.DataFrame({"time": [0, 1, 1, 2], "T": [1.0, 2.0, 3.0, 4.0]})
+    assert "time_rms" not in extract_time_series_stats(df)["T"]
+
+
+@pytest.mark.parametrize("template", ["Tension {h} deg ({u}) Max", "Tension {u} {h} deg Max"])
+def test_polar_unit_before_qualifier(template):
+    # Point 4: 23 headings at 900 kN and 345 deg at 2 MN = 2,000 kN.
+    cols = {template.format(h=h, u="kN"): [900.0] for h in range(0, 345, 15)}
+    cols[template.format(h=345, u="MN")] = [2.0]
+    out = CSVParser().extract_polar_data(pd.DataFrame(cols))
+    assert list(out) == ["Tension Max"]
+    assert len(out["Tension Max"].values) == 24
+    assert max(out["Tension Max"].values) == pytest.approx(2000.0)

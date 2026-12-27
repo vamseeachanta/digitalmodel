@@ -10,7 +10,7 @@ Provides environmental sensitivity analysis capabilities including:
 """
 
 import numpy as np
-from digitalmodel.common.validate import finite
+from digitalmodel.common.validate import finite, in_range
 import pandas as pd
 from scipy import stats
 from scipy.optimize import minimize_scalar
@@ -289,8 +289,15 @@ class SensitivityAnalysisService:
             return result
 
         base_value = finite(param, base_value)
-        base_response = finite(metric, base_response)
         rows = response_data[[param, metric]].dropna()
+        if rows.empty:
+            # A response with no observations (all missing or NaN) has no
+            # mean; it is undefined, not an error, so the other responses
+            # are still analysed (#9060 r2).
+            result['status'] = 'undefined'
+            result['undefined_reason'] = 'insufficient_samples'
+            return result
+        base_response = finite(metric, base_response)
         param_values = rows[param].astype(float).tolist()
         response_values = rows[metric].astype(float).tolist()
         for value, response in zip(param_values, response_values):
@@ -363,8 +370,21 @@ class SensitivityAnalysisService:
             range1 = parameter_ranges[parameter1]
             range2 = parameter_ranges[parameter2]
             
-            param1_values = np.linspace(range1.min_value, range1.max_value, grid_size)
-            param2_values = np.linspace(range2.min_value, range2.max_value, grid_size)
+            # grid_size: a whole number of at least 2 points per axis.
+            points = in_range('grid_size', grid_size, 2, 10_000)
+            if points != int(points):
+                raise ValueError(f"grid_size must be a whole number, got {grid_size!r}")
+            grid_size = int(points)
+            # Each range: finite endpoints with min_value <= max_value; equal
+            # endpoints are a fixed parameter.
+            axes = []
+            for rng in (range1, range2):
+                low = finite(f"{rng.name} min_value", rng.min_value)
+                high = finite(f"{rng.name} max_value", rng.max_value)
+                if high < low:
+                    raise ValueError(f"{rng.name} max_value is below min_value")
+                axes.append(np.linspace(low, high, grid_size))
+            param1_values, param2_values = axes
             
             param1_grid, param2_grid = np.meshgrid(param1_values, param2_values)
             
@@ -405,12 +425,32 @@ class SensitivityAnalysisService:
                 'response': response_surface[max_idx]
             }
             
-            # Calculate gradients (sensitivity)
-            grad_param2, grad_param1 = np.gradient(response_surface, param2_values, param1_values)
-            
-            # Find steepest gradient locations
-            gradient_magnitude = np.sqrt(grad_param1**2 + grad_param2**2)
-            steepest_idx = np.unravel_index(np.nanargmax(gradient_magnitude), gradient_magnitude.shape)
+            # Calculate gradients (sensitivity). A parameter whose range is a
+            # single value has no derivative; it is reported as not evaluated
+            # and the magnitude uses the evaluable axes only (#9060 r2).
+            not_evaluated = {}
+            grad_param1 = grad_param2 = None
+            if param1_values[0] != param1_values[-1]:
+                grad_param1 = np.gradient(response_surface, param1_values, axis=1)
+            else:
+                not_evaluated['gradient_param1'] = 'fixed_parameter'
+            if param2_values[0] != param2_values[-1]:
+                grad_param2 = np.gradient(response_surface, param2_values, axis=0)
+            else:
+                not_evaluated['gradient_param2'] = 'fixed_parameter'
+            evaluable = [g for g in (grad_param1, grad_param2) if g is not None]
+            if evaluable:
+                gradient_magnitude = np.sqrt(sum(g**2 for g in evaluable))
+                steepest_idx = np.unravel_index(
+                    np.nanargmax(gradient_magnitude), gradient_magnitude.shape)
+                steepest = {
+                    parameter1: param1_grid[steepest_idx],
+                    parameter2: param2_grid[steepest_idx],
+                    'magnitude': gradient_magnitude[steepest_idx]
+                }
+            else:
+                gradient_magnitude = steepest = None
+                not_evaluated['gradient_magnitude'] = 'fixed_parameter'
             
             return {
                 'parameter1': parameter1,
@@ -419,19 +459,17 @@ class SensitivityAnalysisService:
                 'param1_grid': param1_grid.tolist(),
                 'param2_grid': param2_grid.tolist(),
                 'response_surface': response_surface.tolist(),
-                'gradient_param1': grad_param1.tolist(),
-                'gradient_param2': grad_param2.tolist(),
-                'gradient_magnitude': gradient_magnitude.tolist(),
+                'gradient_param1': None if grad_param1 is None else grad_param1.tolist(),
+                'gradient_param2': None if grad_param2 is None else grad_param2.tolist(),
+                'gradient_magnitude': (
+                    None if gradient_magnitude is None else gradient_magnitude.tolist()),
+                'not_evaluated': not_evaluated,
                 'extrema': {
                     'minimum': min_point,
                     'maximum': max_point,
                     'range': max_point['response'] - min_point['response']
                 },
-                'steepest_gradient': {
-                    parameter1: param1_grid[steepest_idx],
-                    parameter2: param2_grid[steepest_idx],
-                    'magnitude': gradient_magnitude[steepest_idx]
-                },
+                'steepest_gradient': steepest,
                 'grid_size': grid_size
             }
             

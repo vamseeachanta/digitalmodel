@@ -337,6 +337,7 @@ class UniversalOrcaFlexRunner:
         report_path = kwargs.pop('report_path', None)
         if report_path is not None:
             from ..core.mock_artifacts import mock_artifact_path
+            from .model_discovery import ModelDiscovery
 
             report = Path(report_path).resolve()
             protected = set(model_files)
@@ -347,6 +348,11 @@ class UniversalOrcaFlexRunner:
                 protected.add(sim)
                 if self.mock_mode:
                     protected.add(mock_artifact_path(sim))
+            # An existing model or simulation file is never a report target,
+            # even when discovery left it out or found nothing (#9060 r2).
+            if report.is_file() and (report.suffix.lower()
+                                     in ModelDiscovery.ORCAFLEX_EXTENSIONS):
+                raise ValueError("Report path is an existing model or simulation file")
             if any(report == path.resolve() or
                    (report.exists() and path.exists() and report.samefile(path))
                    for path in protected):

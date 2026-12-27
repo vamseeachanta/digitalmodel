@@ -88,3 +88,42 @@ def test_invalid_normalization(service, bad):
         _effect(service, bad)
     with pytest.raises((ValueError, TypeError)):
         _analysis(service, nominal=bad, method="one_at_a_time")
+
+
+@pytest.mark.parametrize("missing", [None, np.nan])
+def test_missing_response_is_undefined_not_fatal(service, missing):
+    # Point 6: z has no observations; y is still analysed.
+    df = pd.DataFrame({"x": [1, 2, 3], "y": [100, 200, 300], "z": [missing] * 3})
+    out = service.perform_environmental_load_case_analysis(
+        {"x": 2}, df, {"x": [1, 2, 3]}, ["y", "z"])["load_case_analysis"]
+    z = out["z"]["parameter_effects"]["x"]
+    assert z["status"] == "undefined" and z["undefined_reason"] == "insufficient_samples"
+    y = out["y"]["parameter_effects"]["x"]
+    # slope 100, base x 2, base response 200: elasticity 100*2/200 = 1
+    assert y["status"] == "ok" and y["sensitivity_coefficient"] == pytest.approx(1.0)
+
+
+def test_fixed_axis_keeps_other_derivative(service):
+    # Point 7: x fixed at 2, response x+t, so dR/dt = 1 and magnitude 1.
+    ranges = {"x": ParameterRange("x", 2, 2, 2), "t": ParameterRange("t", 1, 3, 2)}
+    out = service.generate_response_surface(
+        "x", "t", "R", ranges, lambda p: p["x"] + p["t"], grid_size=3)
+    assert out["gradient_param1"] is None
+    assert out["not_evaluated"] == {"gradient_param1": "fixed_parameter"}
+    np.testing.assert_allclose(out["gradient_param2"], 1)
+    np.testing.assert_allclose(out["gradient_magnitude"], 1)
+    assert out["steepest_gradient"]["magnitude"] == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("grid", [1, 2.5, np.nan, True, None, np.timedelta64(3)])
+def test_grid_size_domain(service, grid):
+    ranges = {"x": ParameterRange("x", 1, 3, 2), "t": ParameterRange("t", 1, 3, 2)}
+    with pytest.raises((TypeError, ValueError)):
+        service.generate_response_surface("x", "t", "R", ranges, lambda p: p["x"], grid_size=grid)
+
+
+def test_grid_size_numpy_integer(service):
+    ranges = {"x": ParameterRange("x", 1, 3, 2), "t": ParameterRange("t", 1, 3, 2)}
+    out = service.generate_response_surface(
+        "x", "t", "R", ranges, lambda p: p["x"], grid_size=np.int32(3))
+    assert out["grid_size"] == 3

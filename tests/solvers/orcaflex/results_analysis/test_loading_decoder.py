@@ -457,3 +457,15 @@ def test_invalid_sea_state(decoder, hs, tp):
     case.environmental.wave_height = hs
     case.environmental.wave_period = tp
     assert not decoder.validate_conditions(case)["is_valid"]
+
+
+def test_speed_unit_before_qualifier_9060():
+    # Point 5: 36 km/h = 36/3.6 = 10 m/s, the same as the m/s column.
+    from digitalmodel.solvers.orcaflex.results_analysis.loading_decoder import LoadingDecoder
+
+    df = pd.DataFrame({"Wind velocity (m/s)": [10], "Wind speed km/h Mean": [36]})
+    env = LoadingDecoder()._infer_environmental_from_data(df)
+    assert env.wind_speed == pytest.approx(10.0)
+    with pytest.raises(ValueError, match="Unsupported"):
+        LoadingDecoder()._infer_environmental_from_data(
+            pd.DataFrame({"Wind speed mi/h Mean": [10]}))

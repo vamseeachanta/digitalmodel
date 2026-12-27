@@ -15,6 +15,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 from scipy.stats import pearsonr, spearmanr
+
+from digitalmodel.common.validate import finite_values
 from sklearn.linear_model import LinearRegression
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import r2_score
@@ -152,7 +154,13 @@ class StatisticalAnalysisService:
             if data.empty:
                 raise ValueError("Input data is empty")
             
-            numeric_data = data.select_dtypes(include=[np.number]).astype(float)
+            numeric_data = data.select_dtypes(include=[np.number])
+            for col in numeric_data.columns:
+                if numeric_data[col].dtype.kind == "c":
+                    # Complex responses are refused before the float cast,
+                    # which would drop the imaginary part (#9060 r2).
+                    finite_values(str(col), numeric_data[col])
+            numeric_data = numeric_data.astype(float)
             if numeric_data.empty:
                 raise ValueError("No numeric columns found in data")
             
@@ -266,6 +274,9 @@ class StatisticalAnalysisService:
         """
         try:
             # Validate input
+            for name, values in (("x_data", x_data), ("y_data", y_data)):
+                if np.iscomplexobj(values):
+                    finite_values(name, values)  # refuses complex before the cast
             x_data = np.asarray(x_data, dtype=float)
             y_data = np.asarray(y_data, dtype=float)
             if x_data.ndim != 1 or y_data.ndim != 1:
@@ -383,8 +394,23 @@ class StatisticalAnalysisService:
         try:
             # Remove NaN values
             confidence_level = _confidence(confidence_level)
-            data = np.asarray(data, dtype=float)
-            clean_data = data[~np.isnan(data)]
+            # Accepted: real numbers; NaN in a float array marks a missing
+            # value and is dropped. Complex, boolean, time, text, None and
+            # masked entries are refused by finite_values (#9060 r2).
+            # A list is read cell by cell so a boolean or time cell is not
+            # hidden by the float cast; only float NaN cells are dropped.
+            if np.ma.isMaskedArray(data):
+                data = finite_values("data", data)
+            if hasattr(data, "dtype"):
+                raw = np.asarray(data).ravel()
+            else:
+                raw = np.asarray(data, dtype=object).ravel()
+            if raw.dtype.kind == "f":
+                raw = raw[~np.isnan(raw)]
+            elif raw.dtype == object:
+                raw = raw[[not (isinstance(c, (float, np.floating)) and np.isnan(c))
+                           for c in raw]]
+            clean_data = finite_values("data", raw)
             
             if len(clean_data) == 0:
                 raise ValueError("No valid data points found")
@@ -533,8 +559,23 @@ class StatisticalAnalysisService:
                 distribution_tests = ['shapiro', 'kstest', 'jarque_bera']
             
             # Remove NaN values
-            data = np.asarray(data, dtype=float)
-            clean_data = data[~np.isnan(data)]
+            # Accepted: real numbers; NaN in a float array marks a missing
+            # value and is dropped. Complex, boolean, time, text, None and
+            # masked entries are refused by finite_values (#9060 r2).
+            # A list is read cell by cell so a boolean or time cell is not
+            # hidden by the float cast; only float NaN cells are dropped.
+            if np.ma.isMaskedArray(data):
+                data = finite_values("data", data)
+            if hasattr(data, "dtype"):
+                raw = np.asarray(data).ravel()
+            else:
+                raw = np.asarray(data, dtype=object).ravel()
+            if raw.dtype.kind == "f":
+                raw = raw[~np.isnan(raw)]
+            elif raw.dtype == object:
+                raw = raw[[not (isinstance(c, (float, np.floating)) and np.isnan(c))
+                           for c in raw]]
+            clean_data = finite_values("data", raw)
             
             if len(clean_data) == 0:
                 raise ValueError("No valid data points found")
@@ -561,7 +602,12 @@ class StatisticalAnalysisService:
             # Distribution tests
             test_results = {}
 
-            if constant:
+            # Two distinct points always standardise to -1/sqrt(2) and
+            # +1/sqrt(2), so every fitted-normal statistic takes one value
+            # whatever the sample: the tests cannot discriminate and are
+            # reported as unevaluable (#9060 r2). Shapiro-Wilk needs 3.
+            too_few = not constant and len(clean_data) < 3
+            if constant or too_few:
                 names = {'shapiro': 'shapiro', 'kstest': 'kolmogorov_smirnov',
                          'jarque_bera': 'jarque_bera'}
                 for test in distribution_tests:
@@ -571,7 +617,7 @@ class StatisticalAnalysisService:
                             'statistic': float('nan'),
                             'p_value': float('nan'),
                             'is_normal': False,
-                            'reason': 'constant_data',
+                            'reason': 'constant_data' if constant else 'too_few_samples',
                         }
             elif 'shapiro' in distribution_tests and len(clean_data) <= 5000:
                 stat, p_val = stats.shapiro(clean_data)
@@ -581,7 +627,7 @@ class StatisticalAnalysisService:
                     'is_normal': p_val > 0.05
                 }
             
-            if 'kstest' in distribution_tests and not constant:
+            if 'kstest' in distribution_tests and not (constant or too_few):
                 stat, p_val = stats.kstest(clean_data, 'norm', 
                                          args=(basic_stats['mean'], basic_stats['std_dev']))
                 p_val = _normal_tail(len(clean_data), "kstest", stat)
@@ -591,7 +637,7 @@ class StatisticalAnalysisService:
                     'is_normal': p_val > 0.05
                 }
             
-            if 'jarque_bera' in distribution_tests and not constant:
+            if 'jarque_bera' in distribution_tests and not (constant or too_few):
                 stat, p_val = stats.jarque_bera(clean_data)
                 if len(clean_data) < 2000:
                     p_val = _normal_tail(len(clean_data), "jarque_bera", stat)

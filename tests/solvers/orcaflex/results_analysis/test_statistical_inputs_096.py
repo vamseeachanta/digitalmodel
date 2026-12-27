@@ -74,3 +74,38 @@ def test_flat_series(service, method):
     assert trend["trend_direction"] == "flat"
     report = service.generate_statistical_report({"regression": trend})
     assert report["summary"]["trend_direction"] == "flat"
+
+
+@pytest.mark.parametrize("sample", [[1, 2], [1, 1.01], [-5e6, 7.0]])
+def test_two_point_fitted_tests_unevaluable(service, sample):
+    # Point 8: any two distinct points standardise to -+1/sqrt(2).
+    out = service.analyze_distribution(np.array(sample), ["kstest", "jarque_bera", "shapiro"])
+    for row in out["normality_tests"].values():
+        assert row["reason"] == "too_few_samples" and np.isnan(row["p_value"])
+
+
+def test_complex_responses_refused(service):
+    # Point 9: the float cast would drop the imaginary parts.
+    a = np.arange(1, 6)
+    with pytest.raises((TypeError, ValueError), match="finite numbers|complex"):
+        service.calculate_correlation_matrix(pd.DataFrame({"x": a + 1j * a, "y": a - 1j * a}))
+    for call in (service.analyze_distribution, service.calculate_confidence_interval):
+        with pytest.raises((TypeError, ValueError), match="finite numbers|complex"):
+            call(a + 1j * a)
+    with pytest.raises((TypeError, ValueError), match="finite numbers|complex"):
+        service.perform_linear_regression(a + 1j * a, a)
+
+
+@pytest.mark.parametrize("bad", [
+    [1.0, True, 3.0], [1.0, None, 3.0], np.array([1, 2, 3], dtype="timedelta64[s]"),
+    np.ma.array([1.0, 2.0, 3.0], mask=[0, 1, 0]), ["1", "2", "3"], [1.0, np.inf, 2.0]])
+def test_distribution_refuses_hidden_values(service, bad):
+    with pytest.raises((TypeError, ValueError)):
+        service.analyze_distribution(bad, ["kstest"])
+
+
+def test_distribution_drops_nan_and_takes_int32(service):
+    out = service.analyze_distribution(np.array([1, 2, 3, 4], dtype=np.int32), ["kstest"])
+    assert out["basic_statistics"]["mean"] == 2.5
+    out = service.analyze_distribution([1.0, np.nan, 3.0], ["kstest"])
+    assert out["basic_statistics"]["n_samples"] == 2

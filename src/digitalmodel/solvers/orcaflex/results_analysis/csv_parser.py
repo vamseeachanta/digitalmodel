@@ -220,10 +220,7 @@ class CSVParser:
                 prefix, suffix = col[:match.start()].strip(), col[match.end():].strip()
                 label = f"{prefix} {suffix}".strip()
                 info = classify_quantity(label)
-                if info.unit and suffix:
-                    suffix = re.sub(r'[\[(]?\s*' + re.escape(info.unit) + r'\s*[\])]?$',
-                                    '', suffix).strip()
-                key = f"{prefix} {suffix}".strip()
+                key = _strip_unit(label, info.unit)
                 param_groups.setdefault(key, []).append((col, heading, info))
 
             # Process each parameter group
@@ -478,6 +475,27 @@ class CSVParser:
         return validation
 
 
+def _strip_unit(label: str, unit: Optional[str]) -> str:
+    """Remove the unit that ``extract_unit`` read from ``label``.
+
+    The unit may stand before or after a qualifier such as Max, so it is
+    removed wherever it was read: from brackets anywhere, or as a whole token
+    after the first (#9060 r2).
+    """
+    if unit:
+        bracket = re.compile(r'[\[(]\s*' + re.escape(unit) + r'\s*[\])]')
+        if bracket.search(label):
+            label = bracket.sub(' ', label, count=1)
+        else:
+            parts = [t for t in re.split(r'[\s_]+', label.strip()) if t]
+            for i in range(1, len(parts)):
+                if parts[i] == unit:
+                    del parts[i]
+                    break
+            label = ' '.join(parts)
+    return ' '.join(label.split())
+
+
 # Utility functions for common parsing tasks
 def quick_parse(file_path: Union[str, Path], chunk_size: int = 10000) -> Dict:
     """Quick parse with default settings"""
@@ -532,10 +550,14 @@ def extract_time_series_stats(df: pd.DataFrame, time_col: str = 'time') -> Dict:
                 }
                 
                 # Additional statistics for time series
+                # Pairs are integrated in time order; a repeated timestamp
+                # leaves the integral undefined, so no time RMS is given.
                 paired = times.notna() & df[col].notna()
                 t = times[paired].to_numpy(dtype=float)
-                if len(t) >= 2 and t[-1] > t[0]:
-                    y = df.loc[paired, col].to_numpy(dtype=float)
+                y = df.loc[paired, col].to_numpy(dtype=float)
+                order = np.argsort(t, kind='stable')
+                t, y = t[order], y[order]
+                if len(t) >= 2 and np.all(np.diff(t) > 0):
                     col_stats['time_rms'] = float(np.sqrt(_trapezoid(y**2, t) / (t[-1] - t[0])))
 
                 stats[col] = col_stats

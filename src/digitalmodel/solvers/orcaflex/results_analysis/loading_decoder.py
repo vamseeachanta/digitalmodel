@@ -439,9 +439,11 @@ class LoadingDecoder:
                 factors = self._ENV_FACTORS[attr]
                 unit = extract_unit(str(col))
                 if unit is None:
-                    token = re.split(r'[\s_]+', str(col))[-1]
-                    if token in factors or '/' in token:
-                        unit = token
+                    # A unit may sit before a qualifier ("Wind speed km/h
+                    # Mean"), so every token after the first is checked.
+                    tokens = [t for t in re.split(r'[\s_]+', str(col).strip()) if t][1:]
+                    unit = next((t for t in tokens if t in factors),
+                                next((t for t in tokens if '/' in t), None))
                 if unit is not None and unit not in factors:
                     raise ValueError(f"Unsupported {attr} unit {unit}")
                 data = df[col].dropna()

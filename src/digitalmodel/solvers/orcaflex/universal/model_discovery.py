@@ -91,9 +91,19 @@ class ModelDiscovery:
         is_regex = self._is_regex_pattern(pattern)
         
         # Find matching files
-        literal = directory / pattern
-        if Path(pattern).name == pattern and literal.is_file():
-            models = [literal]
+        # A pattern that is the exact name of a file is matched literally,
+        # so brackets or parentheses in a name are not read as glob or regex
+        # syntax.  A recursive search still looks in every subfolder.
+        literal_matches: List[Path] = []
+        if Path(pattern).name == pattern:
+            if recursive:
+                literal_matches = sorted(
+                    p for p in directory.rglob('*')
+                    if p.name == pattern and p.is_file())
+            elif (directory / pattern).is_file():
+                literal_matches = [directory / pattern]
+        if literal_matches:
+            models = literal_matches
         elif recursive:
             models = self._find_recursive(directory, pattern, is_regex)
         else:
