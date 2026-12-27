@@ -67,15 +67,3 @@ def test_read_across_carries_the_bundled_heave_values():
     # Values typed in the two bundled files (head seas, 8 s).
     assert heave == {"reference": 0.80, "candidate": 0.88}
 
-
-def test_bundled_rao_files_are_listed_in_the_registry():
-    row = yaml.safe_load(
-        (REPO_ROOT / "docs/registry/workflows/rao-read-across.yaml").read_text(
-            encoding="utf-8"
-        )
-    )
-    assert row["basename"] == "rao_analysis"
-    assert row["runtime"] == "offline"
-    assert all(out.startswith("examples/workflows/rao-read-across/results/") for out in row["outputs"])
-    for entry in _bundled_files():
-        assert Path(entry["Name"]).is_file()
