@@ -275,3 +275,24 @@ def test_legacy_bandpass_round_trip():
     raw, filtered = adapter.fft_analysis({"fft": {"filter": {"band_pass": band}}}, x, 1/64)
     assert "fft_freq" in raw["fft"] and "fft" in filtered["fft"]
     np.testing.assert_allclose(filtered["time_trace"], x, atol=1e-12)
+
+
+def test_window_averaged_spectrum_cannot_be_band_passed():
+    """A magnitude-only spectrum would return the unfiltered trace (mean 3)."""
+    x = 3 + np.tile([1, -1, -1, 1], 256)
+    with pytest.warns(DeprecationWarning):
+        adapter = adapters.TimeSeriesComponentsAdapter()
+    spectrum = adapter.fft_window_analysis(None, x, 1/64, time_window=64)
+    cfg = {"filter": {"band_pass": {"flag": True, "frequency_minimum": 1}}}
+    with pytest.raises(ValueError, match="fft_complex"):
+        adapter.get_filtered_signal(cfg, {"time_trace": x, "fft": spectrum})
+
+
+def test_full_fft_band_pass_removes_mean():
+    """With complex coefficients, a 1 Hz minimum removes DC: mean 3 -> 0."""
+    x = 3 + np.tile([1, -1, -1, 1], 256)
+    band = {"flag": True, "frequency_minimum": 1}
+    with pytest.warns(DeprecationWarning):
+        adapter = adapters.TimeSeriesComponentsAdapter()
+    _, filtered = adapter.fft_analysis({"fft": {"filter": {"band_pass": band}}}, x, 1/64)
+    assert np.mean(filtered["time_trace"]) == pytest.approx(0, abs=1e-12)

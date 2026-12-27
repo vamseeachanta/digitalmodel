@@ -11,10 +11,34 @@ import numpy as np
 import pandas as pd
 from pathlib import Path
 
-from . import __version__, RainflowCounter, SpectralAnalyzer
-from .filters.frequency import FrequencyFilter
+import scipy.signal
 
-_trapezoid = getattr(np, "trapezoid", None) or np.trapz
+from digitalmodel.common import validate
+
+from . import __version__, RainflowCounter, SpectralAnalyzer
+
+
+
+def _load_signal(input_file, column):
+    """Read one column of a .csv or a single-column .txt as a float record.
+
+    Accepted domain: a nonempty one-dimensional record of finite real
+    numbers. NaN, infinity, an empty cell (read as NaN), text, booleans,
+    time values and complex entries are refused through
+    ``digitalmodel.common.validate.finite_values``. Returns None for an
+    unsupported file extension.
+    """
+    if input_file.endswith('.csv'):
+        df = pd.read_csv(input_file)
+        signal = df.iloc[:, int(column)] if column.isdigit() else df[column]
+    elif input_file.endswith('.txt'):
+        signal = np.loadtxt(input_file)
+    else:
+        return None
+    signal = validate.finite_values("signal", signal)
+    if signal.ndim != 1 or signal.size == 0:
+        raise ValueError("signal must be a nonempty single-column record")
+    return signal
 
 
 @click.group()
@@ -31,19 +55,15 @@ def cli():
 @click.option('--output', '-o', type=click.Path(), help='Output JSON file')
 @click.option('--bins', type=int, default=64, help='Number of bins for histogram')
 def rainflow_cmd(input_file, column, method, output, bins):
-    """Perform rainflow cycle counting on signal data"""
+    """Perform rainflow cycle counting on signal data.
+
+    Input: a nonempty single column of finite real numbers. The JSON
+    output lists every grouped cycle (range, mean, count).
+    """
 
     try:
-        # Load data
-        if input_file.endswith('.csv'):
-            df = pd.read_csv(input_file)
-            if column.isdigit():
-                signal = df.iloc[:, int(column)].values
-            else:
-                signal = df[column].values
-        elif input_file.endswith('.txt'):
-            signal = np.loadtxt(input_file)
-        else:
+        signal = _load_signal(input_file, column)
+        if signal is None:
             click.echo(f"Error: Unsupported file format. Use .csv or .txt", err=True)
             sys.exit(1)
 
@@ -71,7 +91,7 @@ def rainflow_cmd(input_file, column, method, output, bins):
                     'mean_range': float(stats['weighted_mean_range']),
                     'std_range': float(stats['weighted_std_range']),
                 },
-                'cycles': cycles[['range', 'mean', 'count']].head(100).to_dict('records')
+                'cycles': cycles[['range', 'mean', 'count']].to_dict('records')
             }
             if stats['total_cycles'] == 0:
                 # JSON has no NaN literal for undefined cycle statistics.
@@ -93,23 +113,21 @@ def rainflow_cmd(input_file, column, method, output, bins):
 @click.option('--output', '-o', type=click.Path(), help='Output JSON file')
 @click.option('--n-peaks', type=int, default=5, help='Number of peaks to identify')
 def fft_cmd(input_file, column, sampling_rate, method, output, n_peaks):
-    """Perform FFT/spectral analysis on signal data"""
+    """Perform FFT/spectral analysis on signal data.
+
+    Input: a nonempty single column of finite real numbers and a finite
+    positive sampling rate. The JSON spectrum holds every one-sided bin
+    from 0 Hz to the last bin (Nyquist for an even record).
+    """
 
     try:
-        # Load data
-        if input_file.endswith('.csv'):
-            df = pd.read_csv(input_file)
-            if column.isdigit():
-                signal = df.iloc[:, int(column)].values
-            else:
-                signal = df[column].values
-        elif input_file.endswith('.txt'):
-            signal = np.loadtxt(input_file)
-        else:
+        signal = _load_signal(input_file, column)
+        if signal is None:
             click.echo(f"Error: Unsupported file format. Use .csv or .txt", err=True)
             sys.exit(1)
 
         # Perform spectral analysis
+        sampling_rate = validate.positive("sampling_rate", sampling_rate)
         analyzer = SpectralAnalyzer(sampling_rate=sampling_rate, method=method)
         spectrum = analyzer.compute_spectrum(signal)
 
@@ -140,8 +158,8 @@ def fft_cmd(input_file, column, sampling_rate, method, output, n_peaks):
                     for p in peaks
                 ],
                 'spectrum': {
-                    'frequencies': spectrum['frequency'][:500].tolist(),
-                    'amplitudes': spectrum['magnitude'][:500].tolist(),
+                    'frequencies': spectrum['frequency'].tolist(),
+                    'amplitudes': spectrum['magnitude'].tolist(),
                 }
             }
             with open(output, 'w') as f:
@@ -159,28 +177,31 @@ def fft_cmd(input_file, column, sampling_rate, method, output, n_peaks):
 @click.option('--sampling-rate', '-fs', type=float, required=True, help='Sampling rate (Hz)')
 @click.option('--output', '-o', type=click.Path(), help='Output JSON file')
 def psd_cmd(input_file, column, sampling_rate, output):
-    """Compute Power Spectral Density of signal"""
+    """Compute Power Spectral Density of signal.
+
+    Input: a nonempty single column of finite real numbers and a finite
+    positive sampling rate. Total power is the sum of the one-sided Welch
+    density bins times their spacing, the record's mean square for a
+    tone on a bin. The JSON lists every bin.
+    """
 
     try:
-        # Load data
-        if input_file.endswith('.csv'):
-            df = pd.read_csv(input_file)
-            if column.isdigit():
-                signal = df.iloc[:, int(column)].values
-            else:
-                signal = df[column].values
-        elif input_file.endswith('.txt'):
-            signal = np.loadtxt(input_file)
-        else:
+        signal = _load_signal(input_file, column)
+        if signal is None:
             click.echo(f"Error: Unsupported file format", err=True)
             sys.exit(1)
 
         # Compute PSD using Welch method
+        sampling_rate = validate.positive("sampling_rate", sampling_rate)
         analyzer = SpectralAnalyzer(sampling_rate=sampling_rate, method='welch')
         psd = analyzer.compute_psd(signal)
 
-        # Calculate statistics
-        total_power = _trapezoid(psd['psd'], psd['frequency'])
+        # Welch one-sided density bins already hold the DC and Nyquist bins
+        # undoubled, so mean square = sum(P_k) * df. Trapezoidal integration
+        # would halve the two endpoint bins (SciPy 1.15.3 signal.welch).
+        freq = psd['frequency'].to_numpy()
+        spacing = freq[1] - freq[0] if len(freq) > 1 else sampling_rate
+        total_power = float(np.sum(psd['psd'])) * spacing
         peak_freq = psd['frequency'][np.argmax(psd['psd'])]
         peak_psd = np.max(psd['psd'])
 
@@ -198,8 +219,8 @@ def psd_cmd(input_file, column, sampling_rate, output):
                 'peak_frequency': float(peak_freq),
                 'peak_psd': float(peak_psd),
                 'psd': {
-                    'frequencies': psd['frequency'][:500].tolist(),
-                    'psd': psd['psd'][:500].tolist(),
+                    'frequencies': psd['frequency'].tolist(),
+                    'psd': psd['psd'].tolist(),
                 }
             }
             with open(output, 'w') as f:
@@ -221,30 +242,43 @@ def psd_cmd(input_file, column, sampling_rate, output):
               help='Cutoff in Hz. For bandpass, supply twice in ascending order.')
 @click.option('--order', type=int, default=4, help='Filter order')
 def filter_cmd(input_file, output_file, column, sampling_rate, filter_type, cutoff, order):
-    """Apply frequency domain filter to signal"""
+    """Apply a zero-phase Butterworth filter to the signal.
+
+    Input: a single column of finite real numbers, longer than the
+    filter's edge padding; a finite positive sampling rate; a positive
+    integer order; cutoffs finite and strictly between 0 Hz and Nyquist,
+    two ascending values for bandpass. The filter runs as second-order
+    sections forward and backward; a non-finite result is refused and no
+    file is written.
+    """
 
     try:
-        # Load data
-        if input_file.endswith('.csv'):
-            df = pd.read_csv(input_file)
-            if column.isdigit():
-                signal = df.iloc[:, int(column)].values
-            else:
-                signal = df[column].values
-        elif input_file.endswith('.txt'):
-            signal = np.loadtxt(input_file)
-        else:
+        signal = _load_signal(input_file, column)
+        if signal is None:
             click.echo(f"Error: Unsupported file format", err=True)
             sys.exit(1)
 
         # Apply filter
+        sampling_rate = validate.positive("sampling_rate", sampling_rate)
+        order = int(validate.positive("order", order))
         expected = 2 if filter_type == 'bandpass' else 1
         if len(cutoff) != expected:
             raise ValueError(f"{filter_type} requires {expected} cutoff value(s)")
-        cutoff = cutoff if expected == 2 else cutoff[0]
-        processor = FrequencyFilter(order=order)
-        b, a = processor.design_filter(cutoff, sampling_rate, btype=filter_type)
-        filtered = processor.apply_filter(signal, b, a)
+        nyquist = sampling_rate / 2
+        edges = [validate.in_range("cutoff", f, 0, nyquist,
+                                   low_inclusive=False, high_inclusive=False)
+                 for f in cutoff]
+        if expected == 2 and not edges[0] < edges[1]:
+            raise ValueError("bandpass cutoffs must be in ascending order")
+        cutoff = tuple(edges) if expected == 2 else edges[0]
+        # Second-order sections: the transfer-function (b, a) form loses
+        # its poles to rounding for narrow bands at high sampling rates
+        # (SciPy 1.15.3 signal.butter, numerical stability note).
+        sos = scipy.signal.butter(order, cutoff, btype=filter_type,
+                                  fs=sampling_rate, output='sos')
+        filtered = scipy.signal.sosfiltfilt(sos, signal)
+        if not np.all(np.isfinite(filtered)):
+            raise ValueError("filter produced non-finite values; nothing written")
 
         # Save filtered signal
         if output_file.endswith('.csv'):

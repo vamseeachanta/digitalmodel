@@ -392,6 +392,8 @@ class SpectralAnalyzer:
         ----------
         spectrum : pd.DataFrame, optional
             Spectrum with finite non-negative power (defaults to last_spectrum).
+            The first and last bins are candidates: an endpoint is a peak
+            when its power exceeds that of its single neighbour.
         threshold : float, optional
             Finite minimum peak height (inclusive)
         n_peaks : int, optional
@@ -448,7 +450,13 @@ class SpectralAnalyzer:
                 raise ValueError("power must be non-negative")
             if threshold is not None:
                 height = bisect.bisect_left(levels.tolist(), threshold)
-        peak_indices, _ = scipy.signal.find_peaks(scores, height=height)
+        # scipy.signal.find_peaks never returns the first or last sample.
+        # The first and last rows are real spectral bins (DC and, for an
+        # even record, Nyquist), so a -1 sentinel below every score on each
+        # side lets an endpoint above its one neighbour count as a peak.
+        padded = np.concatenate(([-1], scores, [-1]))
+        peak_indices, _ = scipy.signal.find_peaks(padded, height=height)
+        peak_indices = peak_indices - 1
         if min_distance is not None:
             peak_indices = self._select_peaks_by_hz(
                 peak_indices, freq, scores, min_distance)

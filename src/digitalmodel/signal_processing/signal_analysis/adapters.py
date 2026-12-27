@@ -237,15 +237,34 @@ class TimeSeriesComponentsAdapter:
         cfg_fft : dict
             FFT configuration
         signal_dict : dict
-            Signal dictionary
+            Signal dictionary with 'time_trace' and an 'fft' spectrum.
+            When band-pass filtering is enabled the spectrum must carry
+            'fft_complex' coefficients (a full FFT from ``fft_analysis``);
+            frequency bounds follow ``SpectralAnalyzer.filter_spectrum``.
             
         Returns
         -------
         dict
-            Filtered signal dictionary
+            Filtered signal dictionary: the trace rebuilt from the
+            filtered coefficients and the filtered spectrum.
+
+        Raises
+        ------
+        ValueError
+            If filtering is enabled and the spectrum has no 'fft_complex'
+            column, as for a window-averaged spectrum.
         """
         if not cfg_fft.get('filter', {}).get('band_pass', {}).get('flag', False):
             return signal_dict
+        # A window-averaged spectrum holds magnitudes only. Filtering it
+        # without the complex coefficients would pair a filtered spectrum
+        # with the unfiltered trace, so refuse before any work is done.
+        if 'fft_complex' not in signal_dict['fft']:
+            raise ValueError(
+                "band-pass reconstruction needs the 'fft_complex' column; "
+                "a window-averaged spectrum has none. Filter the trace with "
+                "FrequencyFilter.fft_filter instead."
+            )
             
         # Extract filter parameters
         min_freq = cfg_fft['filter']['band_pass'].get('frequency_minimum', 0)
@@ -263,11 +282,8 @@ class TimeSeriesComponentsAdapter:
             high_freq=max_freq
         )
         
-        # Reconstruct time domain signal if possible
-        if 'fft_complex' in filtered_fft.columns:
-            filtered_signal = self.spectral_analyzer.inverse_transform(filtered_fft)
-        else:
-            filtered_signal = signal_dict['time_trace']
+        # Reconstruct the time-domain signal from the filtered coefficients.
+        filtered_signal = self.spectral_analyzer.inverse_transform(filtered_fft)
         
         if legacy:
             filtered_fft = filtered_fft.rename(columns={'frequency': 'fft_freq', 'magnitude': 'fft'})

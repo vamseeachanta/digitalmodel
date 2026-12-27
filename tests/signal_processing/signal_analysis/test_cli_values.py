@@ -154,3 +154,150 @@ def test_constant_history_json(tmp_path):
     assert result.exit_code == 0, result.output
     data = json.loads(output.read_text())
     assert data["cycles"] == [] and data["statistics"]["mean_range"] is None
+
+
+def test_psd_total_power_keeps_nyquist_bin(tmp_path):
+    """[1, -1] * 512 at 64 Hz has mean square 1, all at Nyquist (32 Hz).
+
+    Welch with 256-sample Hann segments: df = 64/256 = 0.25 Hz. The last
+    two density bins are 4/3 and 8/3; (4/3 + 8/3) * 0.25 = 1. A trapezoid
+    halves both endpoint terms and gives 0.666667 instead.
+    """
+    source, output = tmp_path / "alt.txt", tmp_path / "psd.json"
+    np.savetxt(source, [1, -1] * 512)
+    result = CliRunner().invoke(psd_cmd, [str(source), "-fs", "64", "-o", str(output)])
+    assert result.exit_code == 0, result.output
+    data = json.loads(output.read_text())
+    assert data["total_power"] == pytest.approx(1, rel=0, abs=1e-12)
+    assert data["psd"]["frequencies"][-1] == 32
+    assert len(data["psd"]["frequencies"]) == 129
+
+
+@pytest.mark.parametrize("fs", [500, 1000])
+def test_narrow_bandpass_is_stable(fs, tmp_path):
+    """60 s of sin(2 pi 1.5 t) through a fourth-order 1-2 Hz Butterworth band.
+
+    The bilinear map prewarps W(f) = 2 fs tan(pi f / fs). The low-pass
+    prototype frequency at 1.5 Hz is (W^2 - W1 W2) / (W (W2 - W1)), about
+    0.16665, so |H|^2 = 1 / (1 + 0.16665^8) = 0.9999994. Forward-backward
+    filtering applies |H|^2, so the steady-state RMS is 0.9999994 / sqrt(2)
+    = 0.7071064. The 20-40 s window holds 30 whole periods. The (b, a)
+    form gave a 1.42e9 peak at 500 Hz (10 s) and NaN at 1000 Hz.
+    """
+    source, output = tmp_path / "tone.txt", tmp_path / "out.txt"
+    t = np.arange(60 * fs) / fs
+    np.savetxt(source, np.sin(2 * np.pi * 1.5 * t))
+    result = CliRunner().invoke(filter_cmd, [
+        str(source), str(output), "-fs", str(fs), "--filter-type", "bandpass",
+        "--cutoff", "1", "--cutoff", "2"])
+    assert result.exit_code == 0, result.output
+    values = np.loadtxt(output)
+    warp = lambda f: 2 * fs * np.tan(np.pi * f / fs)
+    w1, w2, w = warp(1), warp(2), warp(1.5)
+    gain2 = 1 / (1 + ((w**2 - w1 * w2) / (w * (w2 - w1))) ** 8)
+    window = (t >= 20) & (t < 40)
+    rms = np.sqrt(np.mean(values[window] ** 2))
+    assert rms == pytest.approx(gain2 / np.sqrt(2), rel=0, abs=1e-6)
+    assert np.max(np.abs(values)) < 1.2
+
+
+@pytest.mark.parametrize("extra", [
+    ["--cutoff", "nan"], ["--cutoff", "inf"], ["--cutoff", "0"], ["--cutoff", "32"],
+    ["--cutoff", "-1"], ["--cutoff", "8", "--sampling-rate", "nan"],
+    ["--cutoff", "8", "--order", "0"],
+    ["--filter-type", "bandpass", "--cutoff", "9", "--cutoff", "8"],
+])
+def test_invalid_filter_parameters_write_nothing(extra, tmp_path):
+    source, output = tmp_path / "alt.txt", tmp_path / "out.txt"
+    np.savetxt(source, [1, -1] * 512)
+    args = [str(source), str(output)]
+    if "--sampling-rate" not in extra:
+        args += ["-fs", "64"]
+    result = CliRunner().invoke(filter_cmd, args + extra)
+    assert result.exit_code == 1, result.output
+    assert "Error:" in result.output and not output.exists()
+
+
+@pytest.mark.parametrize("cmd", [rainflow_cmd, fft_cmd, psd_cmd, filter_cmd])
+@pytest.mark.parametrize("cells", ["one_missing", "all_missing", "infinite"])
+def test_nonfinite_samples_are_refused(cmd, cells, tmp_path):
+    """One empty cell in 400, an all-empty column or an infinity: no output."""
+    source, output = tmp_path / "s.csv", tmp_path / "out.json"
+    signal = np.sin(2 * np.pi * np.arange(400) / 16).astype(object)
+    if cells == "one_missing":
+        signal[200] = ""
+    elif cells == "all_missing":
+        signal[:] = ""
+    else:
+        signal[7] = "inf"
+    pd.DataFrame({"signal": signal}).to_csv(source, index=False)
+    result = CliRunner().invoke(cmd, _arguments(cmd, source, output))
+    assert result.exit_code == 1, result.output
+    assert "Error:" in result.output and not output.exists()
+
+
+def test_int32_column_is_accepted(tmp_path):
+    """A NumPy int32 record reaches the filter as finite floats: DC 4 stays 4."""
+    source, output = tmp_path / "c.csv", tmp_path / "f.csv"
+    pd.DataFrame({"signal": np.full(64, 4, dtype=np.int32)}).to_csv(source, index=False)
+    result = CliRunner().invoke(filter_cmd, _arguments(filter_cmd, source, output))
+    assert result.exit_code == 0, result.output
+    assert pd.read_csv(output)["filtered"].to_numpy() == pytest.approx(4, abs=1e-9)
+
+
+def test_filter_refuses_nonfinite_result(tmp_path, monkeypatch):
+    from digitalmodel.signal_processing.signal_analysis import cli
+    monkeypatch.setattr(cli.scipy.signal, "sosfiltfilt", lambda sos, x: x * np.nan)
+    source, output = tmp_path / "alt.txt", tmp_path / "out.txt"
+    np.savetxt(source, [1, -1] * 512)
+    result = CliRunner().invoke(filter_cmd, [str(source), str(output), "-fs", "64", "--cutoff", "8"])
+    assert result.exit_code == 1 and "non-finite" in result.output
+    assert not output.exists()
+
+
+def test_rainflow_json_lists_every_cycle(tmp_path):
+    """History 0,1,0,2,...,0,101,0 gives one cycle of each range 1..101.
+
+    Damage with m = 3 is proportional to sum k^3 = (101*102/2)^2 = 26,532,801;
+    dropping range 101 loses 101^3 = 1,030,301, which is 3.88 %.
+    """
+    history = [0]
+    for k in range(1, 102):
+        history += [k, 0]
+    source, output = tmp_path / "h.txt", tmp_path / "rf.json"
+    np.savetxt(source, history)
+    result = CliRunner().invoke(rainflow_cmd, [str(source), "-o", str(output)])
+    assert result.exit_code == 0, result.output
+    cycles = json.loads(output.read_text())["cycles"]
+    assert sum(c["count"] for c in cycles) == 101
+    assert sorted(c["range"] for c in cycles) == list(range(1, 102))
+    assert sum(c["count"] * c["range"] ** 3 for c in cycles) == 26_532_801
+
+
+def test_fft_json_lists_whole_spectrum(tmp_path):
+    """2,048 samples at 64 Hz give 1,025 bins, 0 to 32 Hz in 1/32 Hz steps.
+
+    A unit cosine at 30 Hz is bin 960; its one-sided amplitude is 1
+    (linear detrending moves it by under 2e-6).
+    """
+    source, output = tmp_path / "c.txt", tmp_path / "fft.json"
+    np.savetxt(source, np.cos(2 * np.pi * 30 * np.arange(2048) / 64))
+    result = CliRunner().invoke(fft_cmd, [str(source), "-fs", "64", "--method", "fft", "-o", str(output)])
+    assert result.exit_code == 0, result.output
+    spectrum = json.loads(output.read_text())["spectrum"]
+    assert len(spectrum["frequencies"]) == 1025 and spectrum["frequencies"][-1] == 32
+    peak = int(np.argmax(spectrum["amplitudes"]))
+    assert spectrum["frequencies"][peak] == 30
+    assert spectrum["amplitudes"][peak] == pytest.approx(1, rel=0, abs=2e-6)
+
+
+def test_fft_peak_at_nyquist(tmp_path):
+    """[1, -1] * 128 at 64 Hz is a unit tone at Nyquist, 32 Hz, an end bin."""
+    source, output = tmp_path / "a.txt", tmp_path / "fft.json"
+    np.savetxt(source, [1, -1] * 128)
+    result = CliRunner().invoke(fft_cmd, [str(source), "-fs", "64", "--method", "fft",
+                                          "--n-peaks", "1", "-o", str(output)])
+    assert result.exit_code == 0, result.output
+    peak = json.loads(output.read_text())["peaks"][0]
+    assert peak["frequency"] == 32
+    assert peak["amplitude"] == pytest.approx(1, rel=0, abs=1e-3)
