@@ -14,7 +14,7 @@ import math
 
 import numpy as np
 
-from digitalmodel.common.validate import finite, finite_values
+from digitalmodel.common.validate import finite, finite_values, non_negative_values
 from digitalmodel.solvers.calculix.beam_connectivity import (
     beam_connectivity,
     validate_beam_node_order,
@@ -27,15 +27,29 @@ LINE_WIDTHS = {"Line 2": 2, "Line 3": 3}
 
 
 def _rows(name, data, count, order):
+    """Return the two-node members of one line group.
+
+    Accepted input: ``data["connectivity"]`` is a nonempty ``(rows, width)``
+    integer or unsigned-integer array of zero-based indices below ``count``
+    (``non_negative_values``: bool, NaN, None, complex, masked, time and text
+    refused); a "Line 3" row needs three distinct node IDs in either order,
+    as CalculiX 2.21 refuses a B32 row with a repeated node.
+    """
     if name not in LINE_WIDTHS:
         raise ValueError(f"Element group {name!r} is not a line group {tuple(LINE_WIDTHS)}")
-    conn = data["connectivity"] if isinstance(data, dict) else None
-    conn = np.asarray(conn) if conn is not None else None
     width = LINE_WIDTHS[name]
-    if (conn is None or conn.ndim != 2 or conn.shape[1] != width or not len(conn)
-            or conn.dtype.kind not in "iu" or (conn < 0).any() or (conn >= count).any()):
-        raise ValueError(f"{name} needs a nonempty ({width}-column) zero-based integer connectivity")
+    message = f"{name} needs a nonempty ({width}-column) zero-based integer connectivity"
+    raw = data.get("connectivity") if isinstance(data, dict) else None
+    if raw is None:
+        raise ValueError(message)
+    non_negative_values(f"{name} connectivity", raw)
+    conn = np.asarray(raw)
+    if (conn.ndim != 2 or conn.shape[1] != width or not len(conn)
+            or conn.dtype.kind not in "iu" or (conn >= count).any()):
+        raise ValueError(message)
     if width == 3:  # calculix order is (start, midpoint, end)
+        if any(len(set(row.tolist())) != 3 for row in conn):
+            raise ValueError(f"{name} requires three distinct node IDs per row")
         conn = np.asarray(beam_connectivity(conn, "B32", order, count)).astype(int)
         return [pair for a, m, b in conn for pair in ((a, m), (m, b))]
     return [tuple(row) for row in conn]
@@ -64,8 +78,9 @@ def solve_frame_mesh(nodes, elements, node_sets, supports, nodal_loads, *,
     ``elements`` maps "Line 2" and/or "Line 3" to ``{"connectivity": rows}``
     of in-range zero-based integer indices, "Line 3" rows in
     ``beam_node_order`` ("calculix": start, midpoint, end; "gmsh": start,
-    end, midpoint), each split into two members at its midpoint node; other
-    groups are refused. ``node_sets`` maps a name to nonempty zero-based
+    end, midpoint), each with three distinct node IDs and split into two
+    members at its midpoint node; other groups, and a group without a
+    "connectivity" key, are refused with ValueError. ``node_sets`` maps a name to nonempty zero-based
     indices (bools refused). ``supports`` maps a set name to six flags (DX..RZ)
     applied at each of its nodes; a node may be in one support set only.
     ``nodal_loads`` is a list of (set name, direction, value): like a CalculiX
@@ -76,7 +91,9 @@ def solve_frame_mesh(nodes, elements, node_sets, supports, nodal_loads, *,
     "max_displacement"}``: ``fields["displacements"]`` and
     ``fields["rotations"]`` map the 1-based node number to ``dx, dy, dz,
     magnitude`` and ``rx, ry, rz``; ``reactions`` lists the force total of
-    each support set.
+    each support set, as PyNite reports it: a load on a restrained DOF is
+    included (CalculiX's RF leaves it out), and a repeated ID in a support set
+    counts once.
     """
     validate_beam_node_order(beam_node_order)
     xyz = finite_values("mesh nodes", nodes)
