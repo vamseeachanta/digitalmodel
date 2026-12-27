@@ -1,1 +1,1 @@
-- `process_piping` module report: the reviewed-revision ancestry test of #8610 is answered on main by revision X (#8784), which binds main commit 428b2eb2; no second revision W is added (#8610).
+- `process_piping` module report: revision Y rebinds the reviewed source revision to main commit 5d4c5dcd (the merge of #8812), the first main commit that holds the bound bytes, and records #8812's change to `flexibility_screen.py`; branch commit 670b9868, named by #8812, is not on main (#8610).
