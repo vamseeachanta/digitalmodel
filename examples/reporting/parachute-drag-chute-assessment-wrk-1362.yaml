@@ -33,7 +33,7 @@ scope:
 design_basis:
   codes:
     - "2026 NHRA Heritage Series rulebook, p. 78 — dual chutes at or above 200 MPH (quarter-mile)"
-    - "Stroud Safety Parachute Sizing Chart (2024 catalog)"
+    - "Stroud Safety Drag Chute Sizing Chart (2013; same chart in the 2017 catalogue, p. 6)"
   design_life: "N/A — single-event deployment loading"
   safety_class: "High — driver safety system"
   environment: "Sea-level atmosphere, ρ = 0.002378 slug/ft³"
@@ -105,7 +105,7 @@ methodology:
 
     - **Case 1**: Single chute at 200 MPH (NHRA threshold)
     - **Case 2**: Single chute at 250 MPH (design maximum)
-    - **Case 3**: Dual chutes at 250 MPH (Stroud recommendation for 3,600 lbs)
+    - **Case 3**: Dual chutes at 250 MPH (dual threshold; the Stroud chart gives no model for 3,600 lbs at 250 MPH)
 
     The governing case (maximum drag force) drives the frame design load.
 
@@ -116,7 +116,7 @@ methodology:
     Stroud Safety sizing charts determine the single vs. dual chute threshold
     (200 MPH per NHRA rules) and recommend specific chute models by vehicle
     weight and speed.
-  standard: "NHRA Safety Rules; Stroud Safety Parachute Sizing Chart (2024)"
+  standard: "NHRA Safety Rules; Stroud Safety Drag Chute Sizing Chart (2013)"
   equations:
     - id: 1
       name: "Parachute Drag Force"
@@ -245,7 +245,7 @@ outputs:
     symbol: "F_3"
     value: 52712
     unit: "lbs"
-    notes: "Two 10 ft chutes (430-28/430-30 Pro-Mod)"
+    notes: "Two 10 ft chutes (assumed; no Stroud chart model for 3,600 lbs at 250 MPH)"
   - name: "Governing Load Case"
     symbol: "F_{gov}"
     value: 52712
@@ -289,12 +289,12 @@ outputs:
     notes: "N_eff > 0 at both speeds (no tire liftoff)"
   - name: "Stroud Recommendation (200 MPH)"
     symbol: "-"
-    value: "Dual — 430-28 / 430-30 Pro-Mod"
+    value: "Dual — 430-30 Pro-Mod"
     unit: "-"
     source: "Stroud sizing chart"
   - name: "Stroud Recommendation (250 MPH)"
     symbol: "-"
-    value: "Dual — 430-28 / 430-30 Pro-Mod"
+    value: "Dual — no chart model (chart region ends at 3,286 lbs)"
     unit: "-"
     source: "Stroud sizing chart"
 
@@ -321,7 +321,7 @@ assumptions:
 
 references:
   - "NHRA Safety Rules — parachute requirements by speed class"
-  - "Stroud Safety Parachute Sizing Chart (2024 catalog)"
+  - "Stroud Safety Drag Chute Sizing Chart (2013; same chart in the 2017 catalogue, p. 6)"
   - "Hoerner, S.F. — Fluid-Dynamic Drag (1965), Chapter 14: Parachutes"
   - "WRK-5082 — Parachute frame force calculation master work item"
   - "digitalmodel/src/digitalmodel/structural/parachute/parachute_drag.py"
@@ -354,11 +354,11 @@ conclusions:
     must accommodate this load at the parachute mount points.
   governing_check: "Case 3 — Dual chutes at 250 MPH: 52,712 lbs"
   recommendations:
-    - "Confirm dual chute diameter with Stroud catalog (430-28 or 430-30 Pro-Mod)"
+    - "Confirm dual chute model with Stroud: the chart gives 430-30 Pro-Mod for 3,600 lbs up to 220 MPH and no model above"
     - "Obtain GT1R-specific Cl from CFD or coast-down testing"
     - "Consider wet pavement traction case (μ = 0.5) for completeness"
     - "Feed governing load (52,712 lbs) to WRK-1363 (2D frame analysis) and WRK-1364 (3D FEM)"
-  compliance_statement: "Stroud sizing and NHRA dual-chute threshold requirements satisfied"
+  compliance_statement: "NHRA dual-chute threshold met at 200 and 250 MPH; Stroud chart model for 3,600 lbs at 250 MPH not established"
 
 charts:
   - id: "drag_vs_speed"
@@ -446,5 +446,5 @@ data_tables:
       - name: "NHRA Requirement"
         unit: "-"
     rows:
-      - [200, "Dual", "430-28 / 430-30 Pro-Mod", "Dual threshold reached"]
-      - [250, "Dual", "430-28 / 430-30 Pro-Mod", "Dual mandatory ≥ 200 MPH"]
+      - [200, "Dual", "430-30 Pro-Mod", "Dual threshold reached"]
+      - [250, "Dual", "No chart model above 3,286 lbs", "Dual mandatory ≥ 200 MPH"]
