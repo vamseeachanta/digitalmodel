@@ -2,16 +2,14 @@
 
 Engine of the planned Deckhand tool ``generator_sizing_screen``. Screening only.
 
-- Site derating: ISO 8528-1 rates a genset at the ISO 3046-1 standard reference
-  conditions and leaves site derating to the manufacturer. No published derating
-  factors are held here, so the caller gives the manufacturer's linear rates
+- Site derating: the caller supplies the manufacturer's linear rates
   (percent per 100 m above an altitude, percent per degree C above a
   temperature). Without them the rated kW and the unit count are not established.
 - Unit count: ``N = ceil(required rated kW / unit rating)`` running units, then
   redundancy ``n`` (+0), ``n+1``, ``n+2`` or ``2n``.
-- Voltage dip on the step: the generator behind its subtransient reactance
-  ``Xd''`` feeds a constant-impedance block load, as in the impedance method of
-  motor-starting studies (IEEE 3002.7). On the base of the ``N`` running units,
+- Voltage dip upper bound: assume an unloaded generator behind its subtransient
+  reactance ``Xd''`` and a purely inductive constant-impedance step of the
+  calculated kVA. On the base of the ``N`` running units,
   ``dip = Xd'' S / (1 + Xd'' S)`` with ``S`` the step kVA per unit of the
   running units' nameplate kVA (``unit_rating_kw / power_factor`` each).
   Voltage regulator action and the motor's own power factor are not modelled.
@@ -32,9 +30,8 @@ SCREENING_NOTICE = (
 )
 
 REFERENCES = [
-    "ISO 8528-1: genset ratings at the ISO 3046-1 standard reference conditions; "
-    "site derating from the manufacturer (factors not held here; edition not checked)",
-    "IEEE 3002.7: motor-starting studies, impedance method (edition not checked)",
+    "Site derating rates and thresholds from the manufacturer, supplied by the caller",
+    "Voltage divider with a purely inductive step (assumed)",
 ]
 
 _REDUNDANCY = {"n": lambda n: n, "n+1": lambda n: n + 1, "n+2": lambda n: n + 2, "2n": lambda n: 2 * n}
@@ -65,7 +62,9 @@ def generator_sizing_screen(
     derate_above_temp_c: float | None = None,
     xd_subtransient_pu: float | None = None,
 ) -> dict[str, Any]:
-    """Required genset kW and kVA, unit count and voltage dip on the largest step.
+    """Required genset kW and kVA, unit count and voltage dip upper bound.
+
+    The bound assumes a purely inductive step at the calculated kVA.
 
     Inputs: ``load_profile_kw`` finite, non-negative values with a positive peak
     [kW]; ``step_load_kw`` and ``motor_starting_kva`` non-negative [kW, kVA];
@@ -135,8 +134,9 @@ def generator_sizing_screen(
     elif running is not None:
         dip = 0.0
     warnings.append(
-        "voltage dip with the N running units and no regulator action; transient "
-        "frequency dip of the engine is not checked here"
+        "Voltage dip is an upper bound for a purely inductive step at the calculated "
+        "kVA on unloaded running units without regulator action. Engine frequency "
+        "dip is not checked here."
     )
     return {
         "peak_load_kw": peak,
@@ -153,6 +153,6 @@ def generator_sizing_screen(
         "warnings": warnings,
         "review": [],
         "screening_notice": SCREENING_NOTICE,
-        "edition_basis": "ISO 8528-1 and IEEE 3002.7 cited by title; derating factors user supplied",
+        "edition_basis": "Caller-supplied manufacturer rates and assumed inductive step",
         "references": list(REFERENCES),
     }

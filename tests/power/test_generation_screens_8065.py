@@ -22,6 +22,7 @@ import math
 
 import pytest
 
+from digitalmodel.power import generation_screens
 from digitalmodel.power.generation_screens import (
     capacity_outage_table,
     generation_capacity_reliability,
@@ -209,7 +210,7 @@ def test_settling_time_band_holds_over_cases(tg, d):
     if out["damping_ratio"] < 1.0:
         for t in (ts, ts + 3.0, ts + 30.0):
             assert _exact_deviation(h, droop / 100, d, tg, p, t) == pytest.approx(x_ss, rel=0.02)
-    # An overdamped response has no interior nadir: the minimum is the steady state.
+    # Only the monotonic case in this sweep reaches its minimum at steady state.
     if out["time_to_nadir_s"] is None:
         assert out["frequency_nadir_deviation_hz"] == pytest.approx(out["steady_state_deviation_hz"])
     else:
@@ -284,3 +285,28 @@ def test_n_plus_k_passes_at_zero_margin_with_decimal_ratings():
 def test_n_plus_k_still_fails_beyond_the_tolerance():
     r = generation_capacity_reliability([10.1, 20.2, 60.7], [0.02, 0.02, 0.02], 30.300001, 1)
     assert r["n_plus_k"]["passes"] is False
+
+
+def test_critical_envelope_takes_the_absolute_value_after_summing():
+    # For the repeated pole at -4 the normalized error is |1 - 4t| exp(-4t).
+    out = microgrid_load_step_screen(
+        5, 5, 100, 10, 20, governor_time_constant_s=0.5, load_damping_pu=60
+    )
+    t = out["settling_time_s"]
+    assert t == pytest.approx(1.347938, abs=1e-6)
+    assert abs(1 - 4 * t) * math.exp(-4 * t) == pytest.approx(0.02)
+    assert "|c1 + c2 t|" in generation_screens.__doc__
+    assert "|c1| exp(r1 t) + |c2| exp(r2 t)" in generation_screens.__doc__
+
+
+def test_overdamped_step_can_have_an_interior_nadir():
+    # Stationary point for 40s² + 62s + 23 = 0, checked against the two-state ODE.
+    out = microgrid_load_step_screen(
+        1, 5, 100, 10, 20, governor_time_constant_s=20, load_damping_pu=3
+    )
+    assert out["damping_ratio"] > 1
+    assert out["time_to_nadir_s"] == pytest.approx(1.402404, abs=1e-6)
+    nadir = 60 * (1 + _rk4_nadir(1, 0.05, 3, 20, 0.1, t_end=3))
+    assert out["frequency_nadir_hz"] == pytest.approx(nadir, abs=1e-6)
+    assert nadir < 60 * (1 - 0.1 / 23)
+    assert "interior nadir" in generation_screens.__doc__

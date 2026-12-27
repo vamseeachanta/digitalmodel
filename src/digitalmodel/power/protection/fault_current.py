@@ -8,27 +8,33 @@ point-to-point method; the conductor-run part is not implemented (see
 Method
 ------
 Per-unit on the transformer base, with the transformer and the utility source
-in series:
+in series, with voltages in V and currents in A:
 
-- Secondary full-load current ``I_FL = kVA / (sqrt(3) V_LL)`` [A].
+- Secondary full-load current ``I_FL = 1000 kVA / (sqrt(3) V_LL)`` [A].
 - Utility source impedance referred to the transformer base, as a percentage:
   ``%Z_source = 100 kVA_transformer / kVA_short_circuit`` with
-  ``kVA_short_circuit = sqrt(3) V_LL,primary I_SC,primary``.
-- Bolted three-phase fault current at the secondary bus:
+  ``kVA_short_circuit = sqrt(3) V_LL,primary I_SC,primary / 1000``.
+- Bolted three-phase fault current assuming equal impedance angles:
   ``I_SC = 100 I_FL / (%Z_transformer + %Z_source)`` [A]; with an infinite
   source (source impedance neglected) ``I_SC = 100 I_FL / %Z_transformer``.
 
 Source: James Phillips, "Short-circuit calculations using transformer and
 source impedance", IAEI Magazine, July/August 2018 (published 27 Sep 2018),
 https://iaeimagazine.org/magazine/topics/short-circuit-calculations — free,
-and its worked example is pinned in the tests. The same relations are in
-IEEE 141 and IEEE 551 (locators not held here; the free article is the
-comparator).
+and its worked example is pinned in the tests.
+
+Adding magnitudes gives the largest series impedance and the lowest fault
+current. For passive resistive-inductive impedances the infinite-bus current
+bounds the current above. The margin uses the equal-angle estimate. A rating
+between that estimate (inclusive) and the upper bound is unresolved because
+the utility angle is unknown.
 
 Interrupting-rating check: the computed fault current is compared with the
 equipment rating the caller supplies, with equality judged to 1e-9 relative by
-``common.limits.within_limit`` (F14, #7106). The result reports the margin; it
-does not select equipment.
+``common.limits.within_limit`` (F14, #7106). A rating below the estimate fails;
+a rating at or above the infinite-bus bound (same tolerance) passes; between
+them the result is unresolved. The result reports the margin; it does not
+select equipment.
 
 Not established by this module
 -----------------------------
@@ -39,10 +45,8 @@ Not established by this module
 - Conductor runs (the f-factor step of the point-to-point method). Its
   conductor constants C come from a vendor table that is not held here, so no
   downstream bus is computed.
-- Motor contribution, transformer impedance tolerance (IEEE C57.12.00 permits
-  +/- 7.5 % on %Z for a two-winding transformer; value not held here, so no
-  tolerance band is applied), single-phase and line-to-ground faults, arcing
-  faults and any time-current or arc-flash result.
+- Motor contribution, transformer impedance tolerance, single-phase and
+  line-to-ground faults, arcing faults and any time-current or arc-flash result.
 
 Every result is a screening value from the caller's own data. It is not a
 short-circuit study and no equipment is qualified by it.
@@ -72,7 +76,6 @@ REFERENCES = [
     'James Phillips, "Short-circuit calculations using transformer and source impedance", '
     "IAEI Magazine, July/August 2018: SCA_secondary = 100 FLA_secondary / (%Z_transformer + %Z_source); "
     "%Z_source = 100 kVA_transformer / kVA_short-circuit",
-    "IEEE 141 and IEEE 551 point-to-point method (locators not held here; the free article above is the comparator)",
     "Transformer impedance, utility short-circuit current and equipment ratings: caller supplied",
 ]
 
@@ -117,7 +120,7 @@ class FaultCurrentResult:
 
 
 def full_load_current(transformer_kva: float, secondary_volts_ll: float) -> float:
-    """Secondary full-load current ``kVA / (sqrt(3) V_LL)`` [A]."""
+    """Secondary full-load current ``1000 kVA / (sqrt(3) V_LL)`` [A]."""
     kva = _positive("transformer_kva", transformer_kva)
     volts = _positive("secondary_volts_ll", secondary_volts_ll)
     return _normal("full-load current", kva * 1000.0 / (ROOT_THREE * volts))
@@ -126,7 +129,7 @@ def full_load_current(transformer_kva: float, secondary_volts_ll: float) -> floa
 def source_percent_impedance(
     transformer_kva: float, primary_volts_ll: float, primary_short_circuit_a: float
 ) -> tuple[float, float]:
-    """Utility source impedance on the transformer base [%] and the source kVA."""
+    """Utility source impedance [%] and source kVA = sqrt(3) V_LL,primary I_SC,primary / 1000."""
     kva = _positive("transformer_kva", transformer_kva)
     volts = _positive("primary_volts_ll", primary_volts_ll)
     amps = _positive("primary_short_circuit_a", primary_short_circuit_a)
@@ -152,6 +155,8 @@ def fault_current_point_to_point(
     value. ``transformer_percent_r`` and ``transformer_percent_x`` are used only
     to report X/R, which is otherwise not established. ``equipment_rating_a`` is
     the interrupting or short-circuit rating the bus equipment is marked with.
+    The margin assumes equal impedance angles. A nonnegative margin alone
+    cannot establish a pass below the infinite-bus current.
     """
     percent_z = _positive("transformer_percent_z", transformer_percent_z)
     if percent_z > 100.0:
@@ -176,6 +181,10 @@ def fault_current_point_to_point(
             transformer_kva, primary_volts_ll, primary_short_circuit_a
         )
         total = percent_z + percent_source
+        warnings.append(
+            "The fault current and rating margin assume equal impedance angles. "
+            "The utility angle is unknown and the actual current may be higher."
+        )
 
     fault = _normal("fault current", 100.0 * fla / total)
     infinite = _normal("infinite-bus fault current", 100.0 * fla / percent_z)
@@ -208,7 +217,13 @@ def fault_current_point_to_point(
     else:
         rating = _positive("equipment_rating_a", equipment_rating_a)
         margin = rating - fault
-        satisfied = within_limit(fault, rating)
+        if not within_limit(fault, rating):
+            satisfied = False
+        elif within_limit(infinite, rating):
+            satisfied = True
+        else:
+            satisfied = None
+            warnings.append("Rating adequacy is not established below the infinite-bus current.")
 
     warnings.append(
         "screening value from the caller's data: motor contribution, transformer impedance "
