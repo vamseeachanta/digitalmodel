@@ -34,9 +34,9 @@ Open points:
 * A negative ``P_s`` means the mud column alone holds the well. The signed
   value is returned and :attr:`MaspScreen.mud_column_holds_well` is set; it is
   never clamped.
-* A negative shoe-limited value means the mud weight exceeds ``FG + dFG``, so
-  the static column alone already breaks down the shoe. The signed value is
-  returned and :attr:`MaspScreen.shoe_broken_down` is set; it is never clamped.
+* The static shoe breakdown flag compares MW directly with FG. A negative
+  signed shoe pressure warns that MW exceeds the adjusted limit FG + dFG.
+  The workbook offset does not change the physical fracture gradient.
 * The workbook's kick-height formula omits the mud column between the shoe and
   the bubble top and is not ported; use :func:`casing_seats.kick_tolerance`.
 * ``f_hc = 0.33`` is a legacy workbook choice, not a code value.
@@ -184,7 +184,7 @@ def masp_full_evacuation(
 
 
 def masp_shoe(D_shoe: float, FG: float, MW: float, dFG: float = 0.0) -> float:
-    """Surface pressure, psi, that breaks down the shoe: ``0.052*D_shoe*(FG + dFG - MW)``."""
+    """Signed pressure to the adjusted shoe limit, psi: ``0.052*D_shoe*(FG + dFG - MW)``."""
     return _G * _pos("D_shoe", D_shoe) * (
         _pos("FG", FG) + finite("dFG", dFG) - _pos("MW", MW))
 
@@ -255,7 +255,7 @@ def masp_screen(
         masp_partial_psi=cases["partial_evacuation"],
         masp_full_psi=cases["full_evacuation"],
         masp_shoe_psi=cases["shoe_limited"],
-        shoe_broken_down=cases["shoe_limited"] < 0.0,
+        shoe_broken_down=float(MW) > float(FG),
         influx_volume_bbl=annular_volume_bbl(D_h, D_p, h_i),
         annulus_below_mudline_bbl=annular_volume_bbl(D_h, D_p, td - wd),
         masp_psi=cases[governing],

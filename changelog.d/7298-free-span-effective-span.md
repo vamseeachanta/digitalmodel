@@ -1,0 +1,1 @@
+- Free-span cases: `effective_span_for_case` gives Leff/L of DNV-RP-F105 (2006) Sec. 6.7.9 from the recorded KV and KL; reported, not yet applied to the screens (#7298).
