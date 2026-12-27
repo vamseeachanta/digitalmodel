@@ -1,1 +1,1 @@
-- Pin the Deckhand tool `mattress_restraint_spacing` (`subsea.pipeline.mattress_restraint`) in the MCP contract table, with the two check cases of aceengineer-website#684 and the net-uplift case.
+- Pin the Deckhand tool `mattress_restraint_spacing` (`subsea.pipeline.mattress_restraint`) in the MCP contract table at its net-uplift case (largest spacing 15.625 m), with the two check cases of aceengineer-website#684.
