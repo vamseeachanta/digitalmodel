@@ -3,6 +3,8 @@
 F1: a NaN walk speed scored full pad mobility (1.0) and a negative one scored
 below zero. F2: a negative ``mud_max_circulating_psi`` became a negative mud gate
 that every rig passed. F3: a NaN scoring weight returned a NaN fit score.
+F4: an unknown class key in ``source`` gave a rig with no capability values and
+no warning, so it failed every numeric gate at 0.
 """
 
 from __future__ import annotations
@@ -11,7 +13,12 @@ import math
 
 import pytest
 
-from digitalmodel.field_development.rig_capability import assess, derive_required_capability
+from digitalmodel.field_development.rig_capability import (
+    RIG_CLASS_DEFAULTS,
+    assess,
+    derive_required_capability,
+    resolve_rig,
+)
 
 
 def _flexrig(**overrides):
@@ -54,3 +61,16 @@ def test_hand_fit_score_of_default_flexrig_is_unchanged():
     # fit = 0.20 + 0.20 + 0.15 + 0.20 x 0.5 = 0.65.
     rig = assess({"candidate_rigs": [_flexrig()]})["ranked_rigs"][0]
     assert rig["fit_score"] == pytest.approx(0.65, abs=1e-12)
+
+
+def test_unknown_class_key_in_source_is_refused():
+    # F4: "hp_flexrg" (misspelt) used to resolve to a rig with no values.
+    with pytest.raises(ValueError, match="hp_flexrg") as err:
+        assess({"candidate_rigs": [{"id": "r", "source": "hp_flexrg"}]})
+    for key in RIG_CLASS_DEFAULTS:
+        assert key in str(err.value)
+
+
+def test_a_rig_without_source_is_still_built_from_its_overrides():
+    rig = resolve_rig({"id": "own", "overrides": {"hookload_lbf": 750000}})
+    assert rig["rig_id"] == "own" and rig["hookload_lbf"] == 750000
