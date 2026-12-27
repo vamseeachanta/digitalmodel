@@ -69,7 +69,9 @@ STANDARDS: dict[str, list[dict[str, str]]] = {
                      {"id": "DNV-RP-C205", "edition": "2010-10"}],
     "weather_window": [{"id": "DNV-OS-H101", "edition": "2011-10"},
                        {"id": "DNV-RP-H103", "edition": "2014-04"}],
-    "mudmat_bearing_capacity": [{"id": "DNV-RP-C212", "edition": "2021-09"}],
+    "mudmat_bearing_capacity": [
+        {"id": "DNV-RP-C212", "edition": "2019-09", "amendment": "2021-09"},
+    ],
     "inspection_planning": [{"id": "API-510", "edition": "2014"},
                             {"id": "API-570", "edition": "2016"},
                             {"id": "API-653", "edition": "2014"}],
