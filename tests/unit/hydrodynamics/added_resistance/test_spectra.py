@@ -210,3 +210,15 @@ def test_rows_without_operating_point_are_refused():
     rows = [replace(row, speed_m_s=None) for row in _rows(5)]
     with pytest.raises(ValueError, match="speed and heading"):
         integrate_regular_table(rows, [1, 2, 3], [0, 0.25, 0], omega_min=1, omega_max=3)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(False), "1", None, float("nan"), -1])
+def test_spectral_inputs_are_checked_before_conversion(bad):
+    for index in range(3):
+        args = [[1, 2, 3], [0, 1, 0], [1, 1, 1]]
+        args[index][0] = bad
+        with pytest.raises((TypeError, ValueError)):
+            mean_added_resistance(*args, omega_min=1, omega_max=3)
+    rows = [replace(row, resistance_n=bad) for row in _rows(5)]
+    with pytest.raises((TypeError, ValueError)):
+        integrate_regular_table(rows, [1, 2, 3], [0, 1, 0], omega_min=1, omega_max=3)

@@ -88,6 +88,21 @@ def horizontal_torsion_sliding(
         return {**out, "horizontal_capacity_kn": 0.0, "torsion_path_capacity_knm": t_max,
                 "rotation_centre_m": 0.0, "utilisation": torsion / t_max}
     ratio = torsion / horizontal
+    # Near pure torsion the two q terms cancel. Expand about y0 = 0:
+    # H_c = k y0 + O(y0^3), dT_c = -y0 dH_c. Solve the resulting
+    # quadratic on the load ray, keeping the small loss separate from T_max.
+    k = 4.0 * su * b * math.asinh(a / b)
+    if ratio > t_max / (1e-4 * b * k):
+        y0 = (2.0 * t_max / k) / (ratio + math.hypot(ratio, math.sqrt(2.0 * t_max / k)))
+        h_c = k * y0
+        loss = 0.5 * y0 * h_c
+        t_c = t_max - loss
+        utilisation = torsion / t_c
+        # Only H = 0 is feasible at T_max, even when the loss rounds away.
+        if utilisation == 1.0 and (torsion == t_max or loss > t_max - torsion):
+            utilisation = math.nextafter(1.0, math.inf)
+        return {**out, "horizontal_capacity_kn": h_c, "torsion_path_capacity_knm": t_c,
+                "rotation_centre_m": y0, "utilisation": utilisation}
     scale = math.hypot(a, b)
     low, high = 0.0, 1.0  # y0 = scale * s / (1 - s); T_c / H_c falls as s rises
     for _ in range(200):
